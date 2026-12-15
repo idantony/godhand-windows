@@ -1625,6 +1625,35 @@ static int r100_em02_capture_actor(const gh_title_player_view *actor)
     (!p[0x1650]&&((stamp==29&&home==2)||(stamp==32&&!home))));
 }
 
+/* 22360C: validate the real 6E8 C1 at issue. The emitter continues with
+ * the same registered model and part, independently of later AI choices. */
+static int em02_capture_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!registered_enemy_resource_owner(model,actor)||!gh_enemy_entry_model_is_default_counter(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return entry->request.dependency_kind==0x202&&!entry->request.dependency_flags&&
+    entry->initialize.model.occurrence==4&&model->part_count>25;
+}
+static int em02_capture_motion(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!em02_capture_owner(model,actor))return 0;
+ const gh_actor_motion *motion=model->motion_owner;
+ const gh_object_view *r=&model->enemy_entry->resource;
+ if(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||motion->b.model!=model||
+    motion->b.resource!=r->bytes||motion->b.resource_bytes!=r->file_extent||r->file_extent<0x6f4||
+    motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
+    motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
+    motion->motion.bytes!=r->bytes||motion->motion.size!=r->file_extent||
+    motion->motion.offset!=w(r->bytes+0x6e8)||motion->start_frame_bits||motion->blend_frames!=3||
+    motion->flags!=(actor->bytes[0x17c3]?2:0)||!(h(actor->bytes+0x3ac)&2u)||w(actor->bytes+0x5f4)||
+    (motion->sequence_offset!=w(r->bytes+0x6ec)&&motion->sequence_offset!=w(r->bytes+0x6f0)))return 0;
+ const gh_actor_motion_invocation *call=&motion->original_call;
+ return call->complete&&call->model==model&&call->work==model->work&&call->resource==r->bytes&&
+    call->resource_bytes==r->file_extent&&call->motion_offset==motion->motion.offset&&
+    call->candidate_offset==motion->sequence_offset&&!call->start_frame_bits&&call->blend_frames==3&&
+    call->flags==motion->flags&&call->release_previous;
+}
+
 static int r100_em02_capture_row(const uint8_t *row)
 {
  if(row[0xbe]!=25||row[0x128]||row[0x136]||w(row+4)!=0x00c00000u)return 0;
@@ -2021,7 +2050,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  if(c->request.bank==0x58&&c->request.index==0x29){
   const gh_title_player_view *actor=c->request.actor;
-  if(b->work->room!=0x100||!r100_em02_capture_actor(actor)||
+  if((!(b->work->room==0x100&&r100_em02_capture_actor(actor))&&
+      (!em02_capture_motion(b->model,actor)||b->model->work!=b->work))||
      actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x18||actor->bytes[0x2f6]!=1||
      c->request.mode||c->request.selector!=-1||c->count!=3)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -3351,7 +3381,8 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
   return 0;
  }
  if(profile==0x00290058u)
-  return v->model->work&&v->model->work->room==0x100&&r100_em02_capture_actor(v->actor)&&
+  return ((v->model->work&&v->model->work->room==0x100&&r100_em02_capture_actor(v->actor))||
+     em02_capture_owner(v->model,v->actor))&&
      r100_em02_capture_row(v->record.bytes)&&v->model->part_count>25&&v->part==v->model->parts+25;
  if(profile==0x005c0058u){
   const unsigned part=v->record.bytes[0xbe];
@@ -4764,6 +4795,13 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
    if(v->record.bytes==est.bytes+16+i*0x2f0)
     return v->type==v->record.bytes[0x133]&&r103_em0a_slide_row(v->record.bytes,slide_group,i);
   return 0;
+ }
+ if(profile==0x00290058u&&!r100_em02_capture_actor(v->actor)){
+  gh_effect_emitter_view source;
+  return (v->type==0||v->type==0x1a)&&v->type==v->record.bytes[0x133]&&
+      !gh_effect_create_emitter_at(owner,v->emitter_slot,&source)&&source.serial==v->emitter_serial&&
+      source.actor==v->actor&&source.selector==v->selector&&source.record.bytes==v->record.bytes&&
+      em02_capture_owner(source.model,v->actor)&&gh_effect_em00_attack_emitter_is_bound(&source);
  }
  const int capture=profile==0x00290058u&&
      r100_em02_capture_actor(v->actor)&&(v->type==0||v->type==0x1a)&&
