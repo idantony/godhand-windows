@@ -1,0 +1,116 @@
+/* Reuse the published Give12 ledger, interrupt a real 21FD50 clip,
+ * then stop both sides of 253DE8 at C1 release and at the direct voice. */
+static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes)
+{
+ gh_enemy_entry *e=&enemy->entry;gh_actor_motion *m=&enemy->motion.motion;
+ gh_game_init_state *init=e->b.init;const gh_game_mt saved=init->random;
+ const gh_actor_motion old=*m;const gh_object_view resource=e->resource;
+ const uint32_t player_flags=word(player->bytes+0x15f4);
+ uint8_t *p=e->object.view.bytes,prior[0x1980],heat[sizeof(init->heat)];
+ memcpy(prior,p,sizeof(prior));memcpy(heat,init->heat,sizeof(heat));
+ put(player->bytes+0x15f4,0x520);
+ size_t room_bytes,core_bytes;
+ uint8_t *room_data=load(disc,"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
+ gh_bundle room;C(!gh_bundle_open(room_data,room_bytes,&room));
+ gh_game_effects *previous=e->b.effects,*fx=calloc(1,sizeof(*fx));
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ C(fx&&esp&&emit&&!gh_game_effects_initialize_00305a68(fx,esp,0x100180,emit,0x26060,core,core_bytes,&room));
+ e->b.effects=fx;
+ const gh_effect_create_bindings effects={.storage={.effects=fx,.esp=esp,.esp_bytes=0x100180,.emitters=emit,
+   .emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=fx},.work=e->b.work,
+   .random=&init->random,.model=m->b.model,.atan_coeff=enemy->b.atan_coeff};
+ for(unsigned side=0;side<2;side++){
+  const unsigned row=side?0x5e8:0x5e0,index=0x2f+side;
+  *m=old;memcpy(p,prior,sizeof(prior));m->sequence_valid=0;
+  memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+  put(p+0x2f4,0x11600);put(p+0x570,0xffff);p[0x17c3]=(uint8_t)side;put(p+0x5a8,0x3f800000);
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+0x138),
+    word(resource.bytes+0x13c),0,10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x560,0x3e3);put(p+0x548,0x01420142);put(p+0x54c,0);put(p+0x16d0,0x04200002);
+  put(p+0x16d4,0x08000400);put(p+0x6ec,0);put(p+0x760,996429952u);
+  put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  put(p+0x17a4,0);put(p+0x17a8,0);p[0x17bf]=0;p[0x17c1]=0;
+  put(p+0x5b4,0);memset(p+0x17ca,0,2);put(p+0x3ac,0x9c0);
+  m->sequence_time=14;memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){15},4);
+  gh_enemy202_hit_call hit={0};uint32_t pc=0;
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc)&&hit.reacted&&
+    gh_enemy_em27_critical_post(m->b.model)&&(word(p+0x548)>>16)==298);
+  const gh_game_mt before=init->random;
+  p[0x570]=65;p[0x571]=1;put(p+0x574,2);
+  turn_release_probe release={.pause=1};stamp9_6b_sound_probe audio={.pause=1};
+  m->b.effect=turn_release;m->b.context=&release;m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&audio;
+  gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0};
+  gh_effect_create_bindings paused=effects;paused.storage.emitter_bytes=0;
+  C(!gh_enemy202_move_bind_impact(&move,&paused));
+  p[0x17c3]^=1;
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x24c0f0&&!release.sentinel_calls);
+  p[0x17c3]^=1;
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x306200&&
+    move.reaction_resource_offset==row&&move.state1_phase==7&&release.sentinel_calls==1);
+  release.pause=0;move.substate67_motion.flags^=2;
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x253de8&&release.sentinel_calls==1);
+  move.substate67_motion.flags^=2;
+  gh_effect_create_call *effect=&move.death_effect_create;
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.state1_phase==8&&
+    effect->active&&!effect->complete&&release.sentinel_calls==2&&!audio.calls);
+  C(!gh_enemy202_move_bind_impact(&move,&effects));
+  effect->request.index=0x30-side;
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x253de8&&!audio.calls);
+  effect->request.index=index;
+  C(!memcmp(&before,&init->random,sizeof(before)));
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
+  if(move.frontier!=0x2cba48)fprintf(stderr,"CARD_FALL_PAIR side%u status%u pc%X phase%u\n",side,status,move.frontier,move.state1_phase);
+  C(status&&move.frontier==0x2cba48&&
+    move.state1_phase==9&&release.sentinel_calls==2&&audio.calls==1&&audio.bank==1&&
+    m->motion.offset==word(resource.bytes+row)&&m->sequence_offset==word(resource.bytes+row+4)&&
+    m->motion.frames==48&&m->original_call.release_previous&&m->blend_frames==5&&m->flags==side*2);
+  C(effect->complete&&effect->request.index==index&&effect->request.bank==0x58&&effect->count==6&&
+    effect->configuration_nested_flags==side*0x80);
+  const gh_game_mt after=init->random;const uint32_t serial=effect->serial;
+  p[0x17c3]^=1;
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x253de8&&audio.calls==1);
+  p[0x17c3]^=1;audio.pause=0;
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x26ef60&&
+    word(p+0x2f4)==0x10701&&effect->serial==serial&&audio.calls==2&&release.sentinel_calls==2&&
+    !memcmp(&after,&init->random,sizeof(after)));
+  for(unsigned frame=1;frame<=14;frame++){
+   gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
+   C(!gh_enemy202_move_bind_impact(&step,&effects));
+   p[0x434]&=(uint8_t)~8u;put(p+0x16d0,word(p+0x16d0)&0x77288b82u);
+   status=gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
+   if(step.frontier!=0x26ef60||m->sequence_time!=frame)
+    fprintf(stderr,"CARD_FALL_PAIR side%u frame%u pc%X phase%u sample%f flags%X\n",
+       side,frame,step.frontier,step.state1_phase,m->sequence_time,word(p+0x3ac));
+   C(status&&step.frontier==0x26ef60&&m->sequence_time==frame&&
+     (word(p+0x3ac)&0xffff)==(frame<13?4u:frame==13?0x20cu:0x208u)&&audio.calls==(frame<13?2u:3u));
+   if(frame==13){
+    gh_effect_emitter_view dust;
+    C(!audio.bank&&audio.program==0xb4&&word(p+0x3ac)>>16==1&&
+      (p[0x410]&0x80)&&(word(p+0x3b0)&0xffffu)==0x0258u&&word(p+0x3b4)==UINT32_MAX&&
+      step.death_effect_create.complete&&step.death_effect_cursor==1&&
+      !gh_effect_create_emitter_at(fx,step.death_effect_create.slot,&dust)&&
+      gh_effect_stamp19_death_part_is_bound(&dust));
+   }
+   else C(!(word(p+0x3ac)>>16));
+  }
+  gh_effect_view est;C(!gh_effect_est_at_00306030(fx,0x58,index,&est));
+  p[0x17c3]^=1; /* EST persists across the next decision. */
+  for(unsigned i=0;i<6;i++){
+   gh_effect_emitter_view v;
+   C(!gh_effect_create_emitter_at(fx,side*7+i,&v)&&v.record.bytes==est.bytes+16+i*0x2f0&&
+     v.model==m->b.model&&gh_effect_knockdown_emitter_is_bound(&v));
+   v.part=v.model->parts;C(!gh_effect_knockdown_emitter_is_bound(&v));
+   v.part=v.model->parts+v.record.bytes[0xbe];++e->resource.source.generation;
+   C(!gh_effect_knockdown_emitter_is_bound(&v));e->resource=resource;
+   put(v.payload+0x18c,((0x30-side)<<16)|0x58);
+   C(!gh_effect_knockdown_emitter_is_bound(&v));put(v.payload+0x18c,(index<<16)|0x58);
+  }
+ }
+ e->b.effects=previous;C(!gh_effect_create_begin_native_shutdown(fx));
+ free(fx);free(esp);free(emit);free(core);free(room_data);
+ *m=old;memcpy(p,prior,sizeof(prior));memcpy(init->heat,heat,sizeof(heat));init->random=saved;
+ put(player->bytes+0x15f4,player_flags);
+ puts("PASS R101 253DE8 paired 5E0/5E8 C1 retries, 58:2F/30 six registered rows each");
+}

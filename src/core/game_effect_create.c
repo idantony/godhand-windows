@@ -3702,7 +3702,7 @@ static int r100_stamp20_dead_actor(const gh_title_player_view *actor)
 
 /* The original six CORE58:2F rows retain their registered skeleton owner,
  * independently of room, mutable AI state and the emitter's later children. */
-static int registered_knockdown_row(const gh_effect_emitter_view *v)
+static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned index)
 {
  const int default_model=gh_enemy_entry_model_is_default_counter(v->model);
  const unsigned dep=default_model?v->model->enemy_entry->request.dependency_kind:0;
@@ -3710,19 +3710,21 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v)
     v->model->work==v->model->enemy_entry->b.work&&
     registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x203?1:0,0x5f0);
  const int md2=registered_em0a_owner(v->model,v->actor);
- /* 440388 selects 253F04 on the linked MD0 too. Keep the published
-  * skeleton for all six rows even after the interrupted action ends. */
+ /* 440388/440568 select the paired falls for the linked MD0. Once
+  * published, the EST owns its side even after 17C3 changes again. */
+ const int mirror=index==0x30;
  const int linked=gh_effect_registered_r101_em27_short_owner(v->model,v->actor)&&
-    v->model->work==v->model->enemy_entry->b.work&&v->model->enemy_entry->resource.file_extent>=0x5e8;
- if(!canonical&&!md2&&!linked)return 0;
+    v->model->work==v->model->enemy_entry->b.work&&
+    v->model->enemy_entry->resource.file_extent>=(mirror?0x5f0u:0x5e8u);
+ if(!linked&&(mirror||(!canonical&&!md2)))return 0;
  const gh_enemy_entry *entry=v->model->enemy_entry;
  gh_effect_view est;
- if(!entry->b.effects||gh_effect_est_at_00306030(entry->b.effects,0x58,0x2f,&est)||
+ if(!entry->b.effects||gh_effect_est_at_00306030(entry->b.effects,0x58,index,&est)||
     !est.bytes||est.size!=16+6*0x2f0||w(est.bytes)!=0x00545345u||w(est.bytes+4)!=6)return 0;
- static const uint8_t parts[6]={25,20,21,25,25,25};
+ static const uint8_t parts[2][6]={{25,20,21,25,25,25},{20,25,21,25,25,25}};
  static const uint8_t types[6]={9,9,0,0,0x1a,0};
  for(unsigned i=0;i<6;i++)if(v->record.bytes==est.bytes+16+i*0x2f0)
-  return v->record.size==0x2f0&&v->record.bytes[0xbe]==parts[i]&&
+  return v->record.size==0x2f0&&v->record.bytes[0xbe]==parts[mirror][i]&&
     v->record.bytes[0x133]==types[i]&&w(v->record.bytes+4)==0x00c00000u;
  return 0;
 }
@@ -3777,7 +3779,7 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
  const int r200_recoil=recoil&&v->model->work&&v->model->work->room==0x200&&r200_shockwave_actor(v->actor);
  const int west_recoil=recoil&&v->model->work&&v->model->work->room==0x100&&r100_stamp10_recoil_owner(v->actor);
  /* A retained emitter follows its original row after Move/phase advances. */
- const int registered_fall=program==0x002f0058u&&registered_knockdown_row(v);
+ const int registered_fall=!recoil&&registered_knockdown_row(v,program>>16);
  const int arena_recoil=arena&&recoil&&v->actor->size>=0x17b8&&
        (dependency==0x200||dependency==0x203)&&w(v->actor->bytes+0x17b4)==80&&
        gh_enemy_entry_model_has_registered_resource(v->model);
