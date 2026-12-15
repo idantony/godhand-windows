@@ -47,6 +47,18 @@ class CpuFrontierSummaryTests(unittest.TestCase):
         self.assertIn('last prop event: drop tick 9 room 261(0x0105) handle 865 kind 777(0x0309)', result['summary_text'])
         self.assertIn('last prop request stop: pc 001C8AB0 handle 866 kind 778(0x030A)', result['summary_text'])
 
+    def test_same_pcm_frontier_keeps_distinct_direct_and_sequence_records(self):
+        for request, selected, kind, offset in [('2/0', '2/0', '0309', '0000CAB0'),
+                                               ('0/204', '3/4', '0100', '00002440')]:
+            (self.case / 'stderr.log').write_text(
+                f'QA_SE_PCM where=FAIL line=17 request={request} selected={selected} room=0105 kind={kind} '
+                f'state=00000002 sample={offset},00003E80,5FC080FF,00000000\n'
+                'QA_NATIVE_STATE {"tick":12,"frontier":"000035FC"}\n')
+            result = self.summary()
+            self.assertIn(f'last PCM check: line 17 request {request} selected {selected} room 0105 '
+                          f'kind {kind} state 00000002 sample {offset}', result['summary_text'])
+            self.assertIsNone(result['voice_stage']['pcm_metadata_matches_last_request'])
+
     def test_missing_is_not_negative_observation_or_tick_prediction(self):
         self.rows(('QA_NATIVE_STATE', {'tick': 99999, 'frontier': '00000000'}))
         result = self.summary()

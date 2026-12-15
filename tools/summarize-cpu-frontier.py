@@ -295,6 +295,14 @@ def summarize(case, *, source=None, receipt=None):
                      f"contact effect/power {contact.get('effect')}/{contact.get('power')} "
                      f"bank/program {contact.get('bank')}/{contact.get('program')} flags {contact.get('flags')}; "
                      f"work_clock {v.get('work_clock')} Heat {v.get('heat_active')}")
+    # The same 35FC stop can refer to a different actor, remapped bank
+    # or sample. Preserve raw PCM tags even when no request was published.
+    if fields:
+        sample = pcm.get('sample_words')
+        lines.append(f"last PCM check: line {fields.get('line', 'missing')} "
+                     f"request {fields.get('request', 'missing')} selected {fields.get('selected', 'missing')} "
+                     f"room {fields.get('room', 'missing')} kind {fields.get('kind', 'missing')} "
+                     f"state {fields.get('state', 'missing')} sample {sample[0] if sample else 'missing'}")
     identity = source_identity(case, source, receipt)
     lines += [f"PCM metadata: {observations['QA_SE_PCM']['status']}; where {fields.get('where', 'missing')}; matches last request {pcm_match}",
               f"source: {identity['current_source']['status']} (compiled inputs only)"]
