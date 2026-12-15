@@ -1,3 +1,5 @@
+#include "game_actor_motion_arena_md2.h"
+
 static gh_actor_motion_status death_effect(gh_enemy202_move *s,int32_t effect,uint32_t mode)
 {
     gh_actor_motion *motion=s->runtime.motion;
@@ -577,8 +579,17 @@ static int registered_em0a_death_owner(const gh_enemy202_move *s,const uint8_t *
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
     if(entry!=&s->enemy->entry||motion!=&s->enemy->motion.motion||
-       motion->b.model->root.bytes!=p||p[0x1650]!=entry->request.appearance||
-       !gh_actor_motion_registered_em0a_resource(&motion->b))return 0;
+       motion->b.model->root.bytes!=p||p[0x1650]!=entry->request.appearance)return 0;
+    if(r103_arena_em0a(entry)){
+        if(!gh_actor_motion_arena_md2_standing_death(&motion->b)||invalid_registered_motion_witness(s))return 0;
+        if(p[0x2f6])return completed_registered_motion_call(s,0,5,p[0x17c3]?2:0)&&
+            gh_actor_motion_bound_em0a_standing_death(motion);
+        const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x443ad4,4);
+        return leaf&&word(leaf)==0x25e8d4&&half(p+0x3ac)==0x10&&
+            completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
+            gh_actor_motion_arena_md2_flip_sample(motion,p);
+    }
+    if(!gh_actor_motion_registered_em0a_resource(&motion->b))return 0;
     if(p[0x2f6])return 1;
     const gh_actor_motion_invocation *call=&motion->original_call;
     return completed_registered_motion_call(s,call->start_frame_bits,call->blend_frames,call->flags);
@@ -787,6 +798,32 @@ static gh_actor_motion_status stamp8_transform_death_0025fa18(gh_enemy202_move *
     return advance_state0_tail(s,p);
 }
 
+/* A suspended 25E790 must retain its own source after 2A8578 releases
+ * the flip. Do not repeat the draw, release, or bank-1 request on retry. */
+static int arena_md2_standing_death_retry(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *m=s->runtime.motion;
+    const gh_object_source_witness *a=&s->wait_resource,*b=&entry->resource.source;
+    const size_t row=s->reaction_resource_offset;
+    if(!s->enemy||entry!=&s->enemy->entry||m!=&s->enemy->motion.motion||m->b.model!=&entry->initialize.model.model||
+       !gh_actor_motion_arena_md2_standing_death(&m->b)||!a->owner||a->owner!=b->owner||
+       a->owner_identity!=b->owner_identity||a->generation!=b->generation||a->bytes!=b->bytes||
+       a->size!=b->size||a->kind!=b->kind||(row!=0xacc&&row!=0xad4))return 0;
+    if(s->death_phase==2){
+        const gh_actor_motion_call *call=&s->substate67_motion;
+        if(!call->active)return registered_em0a_death_owner(s,p);
+        return recovery_call_has_row(s,row)&&call->release_previous&&!call->start_frame_bits&&
+            call->blend_frames==5&&call->flags==(p[0x17c3]?2u:0u)&&call->next.model==m->b.model&&
+            gh_actor_motion_arena_md2_standing_death(&call->next);
+    }
+    const gh_motion_sound_request *cue=&s->reaction_sound;
+    if(s->death_phase==4&&cue->actor&&(cue->actor!=&entry->object.view||cue->model!=m->b.model||
+       cue->bank!=1||cue->program!=(int16_t)(half(p+0x424)+8u)||cue->sequence_owner))return 0;
+    return p[0x2f6]==(s->death_phase>=5)&&completed_registered_motion_call(s,0,5,p[0x17c3]?2:0)&&
+        bound_recovery_row(s,row);
+}
+
 static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -879,17 +916,28 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         s->pending_ai_pc=word(descriptor+4);
         s->death_phase=1;
     }
+    if(s->wait_resource.owner&&s->death_phase<=7&&s->wait_resource.kind==0x204&&
+       (!r103_arena_em0a(entry)||s->pending_ai_pc!=0x25e790))
+        return stop(s,0x25e790,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->pending_ai_pc==0x25fa18&&half(p+0x640)==8)
         return stamp8_transform_death_0025fa18(s,p);
     if(s->pending_ai_pc==0x25f1f0)return death_fade_0025f1f0(s,p);
     if(s->pending_ai_pc==0x25ed00)return advance_knockdown_death_0025ed00(s,p);
     if(s->pending_ai_pc!=0x25e790)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int arena_md2=r103_arena_em0a(entry);
+    if(s->death_phase>=2&&s->death_phase<=7&&arena_md2&&
+       !arena_md2_standing_death_retry(s,p))return stop(s,0x25e790,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->death_phase==1){
+        if(arena_md2){
+            if(!registered_em0a_death_owner(s,p))return stop(s,0x25e790,GH_ACTOR_MOTION_UNSUPPORTED);
+            s->wait_resource=entry->resource.source;
+            if(p[0x2f6])s->reaction_resource_offset=bound_recovery_row(s,0xacc)?0xacc:0xad4;
+        }
         if(p[0x2f6]>1){s->substate67_stage=5;s->death_phase=9;return advance_state0_tail(s,p);}
         if(p[0x2f6])s->death_phase=5;
         else{
             const gh_object_view *resource=&entry->resource;
-            const int gate_em0a=r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p);
+            const int gate_em0a=arena_md2||r102_gate_em0a(work,p)||registered_em0a_death_owner(s,p);
             const size_t required=gate_em0a?0xadc:0x348;
             if(!resource->file_extent_known||resource->file_extent<required||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)

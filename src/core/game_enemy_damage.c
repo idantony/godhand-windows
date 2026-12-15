@@ -1,3 +1,4 @@
+#include "game_actor_motion_arena_md2.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_counter_timer.h"
 #include "registered_em27_room363.h"
@@ -910,26 +911,6 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  return kind&&m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)?kind:0;
 }
 
-/* 443170[20A-205] -> 259C08 chooses B2C/B34 using the *prior* SEQ200.
- * Both flips later publish SEQ10. Verify the completed sample at +41C,
- * not the next time at +430 or a guessed choice from the new flags. */
-static int md2_flip_sample(const gh_actor_motion *m,const uint8_t *p)
-{
- const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
- if(n<0xb3c||o>n||n-o<0x1c||m->step_stage||m->sequence_stage||m->sequence_pending||
-    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
- const size_t row=m->motion.offset==word(r+0xb2c)?0xb2c:0xb34;
- gh_motion_view clip;
- if(m->motion.offset!=word(r+row)||o!=word(r+row+4)||
-    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
-    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
-    r[o+0x1b]!=1||half(r+o+0x12)!=2)return 0;
- const size_t table=half(r+o+0x10);
- if(table>n-o||n-o-table<16)return 0;
- const uint8_t *interval=r+o+table+8;
- return half(interval+4)==0x10&&m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2);
-}
-
 /* Check each registered EM04 MD2 reaction against the actual motion
  * invocation and the published Take, independently of the current skill. */
 static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
@@ -985,7 +966,7 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     m->blend_frames!=blend||m->flags!=((grab||reaction==R103_MD2_FLIP)&&p[0x17c3]?2:0))return 0;
  if(reaction==R103_MD2_FLIP)
     return half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&
-        word(body->bytes+0x4c)==4&&md2_flip_sample(m,p)?reaction:0;
+        word(body->bytes+0x4c)==4&&gh_actor_motion_arena_md2_flip_sample(m,p)?reaction:0;
  if(reaction==MD2_GETUP){
     row=md2_getup_row(enemy);
     if(!row||flags!=(row==0xb0c?8u:0x208u))return 0;

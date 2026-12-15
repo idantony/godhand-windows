@@ -1,5 +1,6 @@
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
+#include "game_actor_motion_arena_md2.h"
 #include "game_player_square_attack.h"
 #include "game_player_frame.h"
 #include "game_actor_motion_ik.h"
@@ -381,9 +382,47 @@ int gh_actor_motion_registered_em0a_wall_clip(const gh_actor_motion_bindings *b,
  return motion==rd(b->resource+row)&&sequence==rd(b->resource+row+4);
 }
 
+/* 443170[20A-205] -> 259C08 chooses B2C/B34 using the *prior* SEQ200.
+ * Both flips later publish SEQ10. Verify the completed sample at +41C,
+ * not the next time at +430 or a guessed choice from the new flags. */
+int gh_actor_motion_arena_md2_flip_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!m||!m->b.resource||!p)return 0;
+ const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
+ if(n<0xb3c||o>n||n-o<0x1c||m->step_stage||m->sequence_stage||m->sequence_pending||
+    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
+ const size_t row=m->motion.offset==rd(r+0xb2c)?0xb2c:0xb34;
+ gh_motion_view clip;
+ if(m->motion.offset!=rd(r+row)||o!=rd(r+row+4)||
+    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
+    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
+    r[o+0x1b]!=1||half(r+o+0x12)!=2)return 0;
+ const size_t table=half(r+o+0x10);
+ if(table>n-o||n-o-table<16)return 0;
+ const uint8_t *interval=r+o+table+8;
+ return half(interval+4)==0x10&&m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2);
+}
+
+/* 25E790 sends EM04's own dependency 20A to the 25E8D4 pair.
+ * The old flip is replaced during 2A8578, before the sound callback. */
+int gh_actor_motion_arena_md2_standing_death(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->model->root.bytes||b->model->root.size<0x17c4)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==2&&p[0x2f6]<=1&&!p[0x2f7]&&!half(p+0x54a)&&p[0x17c3]<=1&&
+    rd(p+0x17ac)>0&&rd(p+0x17ac)<=4&&rd(p+0x17b4)==4&&
+    !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&
+    !rd(p+0x704)&&!rd(p+0x708)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738)&&
+    registered_arena_md2_resource(b,0xb3c);
+}
+
 int gh_actor_motion_bound_em0a_standing_death(const gh_actor_motion *motion)
 {
- if(!motion||!gh_actor_motion_registered_em0a_resource(&motion->b))return 0;
+ if(!motion)return 0;
+ if(gh_actor_motion_arena_md2_standing_death(&motion->b))
+  return !motion->start_frame_bits&&motion->blend_frames==5&&
+     motion->flags==(motion->b.model->root.bytes[0x17c3]?2u:0u)&&bound_resource_rows(motion,0xacc,0xad4);
+ if(!gh_actor_motion_registered_em0a_resource(&motion->b))return 0;
  const uint8_t *p=motion->b.model->root.bytes;
  return half(p+0x2f4)==2&&p[0x2f6]<=1&&!p[0x2f7]&&!half(p+0x54a)&&
     bound_resource_rows(motion,0xacc,0xad4);
@@ -836,8 +875,15 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
 {
  const gh_actor_model *model=b->model;
  const uint8_t *p=model->root.bytes;
- if(flags!=2||start||p[0x17c3]!=1||
-    !half(p+0x54a)||half(p+0x54a)>=0x8000u||rd(p+0x6e4)||rd(p+0x6e8)||
+ if(flags!=2||start||p[0x17c3]!=1)return 0;
+ if(rd(p+0x2f4)==2&&blend==5&&gh_actor_motion_arena_md2_standing_death(b)){
+  const gh_actor_motion *owner=model->motion_owner;
+  return owner&&owner->b.model==model&&owner->b.resource==b->resource&&owner->b.work==b->work&&
+     owner->b.resource_bytes==b->resource_bytes&&model->part_count&&model->part_count==model->parts_allocated&&
+     ((motion==rd(b->resource+0xacc)&&candidate==rd(b->resource+0xad0))||
+      (motion==rd(b->resource+0xad4)&&candidate==rd(b->resource+0xad8)));
+ }
+ if(!half(p+0x54a)||half(p+0x54a)>=0x8000u||rd(p+0x6e4)||rd(p+0x6e8)||
     rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738))return 0;
  const unsigned state=half(p+0x2f4),variant=p[0x2f7];
  if(state!=0x0901&&(blend!=10||p[0x2f6]))return 0;
