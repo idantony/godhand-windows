@@ -3782,9 +3782,10 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  const int getup=grounded&&word(p+0x2f4)==0x00010d01u;
  const int landed=grounded&&!getup;
  const size_t row=getup?0x358:mirror?0x5e8:0x5e0;
- /* 432464 -> 20DB14 takes the airborne modulo from selector 17B8,
-  * independently of rank. Keep the SEQ8 registration separate. */
- return (rank==1||(!grounded&&rank==2))&&stamp<2&&word(p+0x564)==0x214u+stamp&&
+ /* 432464 -> 20DB14 uses the airborne selector 17B8. On the ground
+  * both 430FF0 entries select 20B630 and take one draw. The second
+  * draw at 20B668 needs rank >= 3, outside these captured contacts. */
+ return (rank==1||rank==2)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
     (getup||word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u))&&
     (getup?behavior==0x04200082u:(behavior&~0x80u)==0x04201002u)&&word(p+0x16d4)==0x08001000u&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&

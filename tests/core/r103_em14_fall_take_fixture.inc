@@ -66,7 +66,13 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
         /* duck47/right tick 5828, then the positive recovery on EM15.
          * The stagger values exercise both sides of zero after binding. */
         {5,0,1,316,0x41200000,0x04200082,47, 16,1548374283u,1649642470u,0},
-        {5,1,1,417,0xbe514600,0x04200082,47,376,1548374283u,1581213368u,1}
+        {5,1,1,417,0xbe514600,0x04200082,47,376,1548374283u,1581213368u,1},
+        /* trade50/right at 6615. Grounded rank 2 takes the same 1-in-8
+         * roll. Cover a successful roll and both landed boundaries too. */
+        {5,0,2,100,0xbeb91480,0x04200082,54,202,4210877401u,2228633569u,0},
+        {1,1,2,417,0xbe514600,0x04200082,47,376,1548374283u,1581213368u,1},
+        {2,1,2,407,0xbda61300,0x04201082,45,148,1883600583u,1624267610u,0},
+        {3,0,2,244,0xbf1999a0,0x04201082,52,471,1850257890u,1271011927u,0}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
         if(cases[i].stamp!=stamp||cases[i].clip!=clip)continue;
@@ -113,7 +119,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==23){m->flags^=2;m->original_call.flags=m->flags;}
             memcpy(pre,p,n);gh_enemy202_hit_call call={0};
             if(!trial)init->random.index=626; /* Pause after damage, before either recovery draw. */
-            gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?(ground?2:3):rank,&pc);
+            gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?3:rank,&pc);
             if(trial){
                 if(!status||call.phase)fprintf(stderr,"EM14 air trial%d pc%X phase%u\n",trial,pc,call.phase);
                 CHECK(status&&!call.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
