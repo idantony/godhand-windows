@@ -65,39 +65,75 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
    const gh_actor_motion issued=*m;
    uint8_t standing[GH_EM202_BYTES];memcpy(standing,e,sizeof(standing));
    gh_game_init_state *checkpoint=malloc(sizeof(*checkpoint));CHECK(checkpoint);*checkpoint=*init;
-   unsigned seen=0;
-   for(unsigned seed=0;seed<100&&seen!=3;seed++){
+   /* Last two rolls come from the actual Retry contacts. The same
+    * selector can rescue 12 -> 0 or leave 2 -> 0 in the existing fall. */
+   static const struct {unsigned before,skip,roll;} retake[]={
+     {50,0,0},{50,0,0},{12,86168,0x276c7fb0},{2,88863,0x243211ae}
+   };
+   for(unsigned i=0;i<sizeof(retake)/sizeof(retake[0]);i++){
     *init=*checkpoint;*m=issued;memcpy(e,standing,sizeof(standing));
-    gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt mt=init->random;uint32_t roll,pc=0;
-    CHECK(!gh_game_mt_next_0030f348(&mt,&roll));
+    const unsigned saved=retake[i].before,hp=saved>12?saved-12:0;
+    gh_game_mt mt;uint32_t roll,pc=0;
+    for(unsigned seed=0;;seed++){
+     CHECK(seed<100);
+     gh_game_mt_seed_0030f2b0(&init->random,retake[i].skip?0xd8a9523du:seed);
+     for(unsigned j=0;j<retake[i].skip;j++)CHECK(!gh_game_mt_next_0030f348(&init->random,&roll));
+     mt=init->random;CHECK(!gh_game_mt_next_0030f348(&mt,&roll));
+     if(retake[i].skip){CHECK(roll==retake[i].roll);break;}
+     if((roll%6u==0)==i)break;
+    }
     const int recover=roll%6u==0;
-    if(seen&(1u<<recover))continue;
     memcpy(e+0x2f4,&(uint32_t){0x10701},4);
     memcpy(e+0x16d0,&(uint32_t){0x04201002},4);
-    memcpy(e+0x17ac,&(uint32_t){50},4);memcpy(e+0x17b4,&(uint32_t){12},4);
-    memcpy(e+0x54a,&(uint16_t){38},2);memcpy(e+0x3ac,&(uint16_t){4},2);
+    memcpy(e+0x17ac,&(uint32_t){saved},4);memcpy(e+0x17b4,&(uint32_t){12},4);
+    memcpy(e+0x54a,&(uint16_t){hp},2);memcpy(e+0x3ac,&(uint16_t){4},2);
     e[0x17b8]=1;m->sequence_time=2;memcpy(e+0x41c,&m->sequence_time,4);
     memcpy(e+0x430,&(float){3},4);
     gh_enemy202_hit_call hit={.phase=3,.effect=0x12};
     for(unsigned bad=0;bad<4;bad++){
      const gh_game_mt old=init->random;
      if(!bad)m->original_call.candidate_offset+=4;
-     if(bad==1)e[0x17ac]++;
+     if(bad==1)e[0x17ac]=hp?51:13;
      if(bad==2)e[0x17c3]=1;
      if(bad==3)memcpy(e+0x41c,&(float){3},4);
      gh_enemy202_hit_call denied=hit;
      CHECK(gh_enemy202_hit_0020a178(&denied,enemy,&player->view,1,&pc)&&denied.phase==3&&
-       !memcmp(&old,&init->random,sizeof(old))&&death_half(e+0x54a)==38);
-     m->original_call.candidate_offset=m->sequence_offset;e[0x17ac]=50;e[0x17c3]=0;
+       !memcmp(&old,&init->random,sizeof(old))&&death_half(e+0x54a)==hp);
+     m->original_call.candidate_offset=m->sequence_offset;e[0x17ac]=saved;e[0x17c3]=0;
      memcpy(e+0x41c,&m->sequence_time,4);
     }
     gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc);
     if(result)fprintf(stderr,"MD0 in-flight Give12 failed %08X phase%u\n",pc,hit.phase);
     CHECK(!result&&hit.phase==5&&hit.reacted==!recover&&word(e+0x2f4)==(recover?0x901u:0x10701u)&&
-     death_half(e+0x54a)==(recover?50:38)&&!memcmp(&mt,&init->random,sizeof(mt)));
-    seen|=1u<<recover;
+     death_half(e+0x54a)==(recover?saved:hp)&&!memcmp(&mt,&init->random,sizeof(mt)));
+    if(!hp){
+     memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
+     memcpy(e+0x5f0,&(uint32_t){1},4);
+     if(!recover){
+      for(unsigned bad=0;bad<4;bad++){
+       if(!bad)m->original_call.candidate_offset++;
+       if(bad==1)e[0x17ac]=13;
+       if(bad==2)e[0x17c3]=1;
+       if(bad==3)enemy->timers.room_weapon_handle=7;
+       gh_enemy202_move denied={.stage=8,.dispatch_pc=0x24c0f0};
+       CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,elf_size)&&
+         denied.frontier==0x24c0f0&&m->sequence_time==2&&!memcmp(&mt,&init->random,sizeof(mt)));
+       m->original_call.candidate_offset=m->sequence_offset;e[0x17ac]=saved;
+       e[0x17c3]=0;enemy->timers.room_weapon_handle=0;
+      }
+     }else CHECK(!gh_game_mt_next_0030f348(&mt,&roll));
+     gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0};
+     const int rc=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+     const unsigned row=recover?0x5d0:0x5e0;
+     CHECK(rc&&move.frontier==(recover?0x2cba48:0x26ef60)&&move.state1_phase==(recover?9:14)&&
+      m->motion.offset==word(r+row)&&m->sequence_offset==word(r+row+4)&&
+      m->original_call.complete&&m->original_call.release_previous&&
+      m->original_call.blend_frames==(recover?3:5)&&m->original_call.flags==(recover?2*(roll&1u):0)&&
+      (recover||m->sequence_time==3)&&!memcmp(&mt,&init->random,sizeof(mt)));
+    }
    }
-   CHECK(seen==3);*init=*checkpoint;free(checkpoint);*m=issued;memcpy(e,standing,sizeof(standing));
+   puts("PASS MD0 falling Give12: exact lethal counter and overkill continuation, archived RNG cursors");
+   *init=*checkpoint;free(checkpoint);*m=issued;memcpy(e,standing,sizeof(standing));
   }
   m->original_call.candidate_offset++;
   CHECK(gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size)&&fall.frontier==0x253de8&&

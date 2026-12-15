@@ -4896,9 +4896,15 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
        !same_wait_resource(s,entry)||!registered_own_motion_resource(s)||
        word(p+0x6ec)||word(p+0x6f0)||word(p+0x708)||t->held||t->loose||
        t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage||
-       p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||
+       p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
        word(p+0x17ac)>half(p+0x548))return 0;
     const unsigned power=word(p+0x17b4);
+    /* 20BA0C keeps the issued fall after a lethal retake. Subsequent
+     * hits can snapshot zero. Only 0701 phase 1 can still own this row. */
+    if(!positive_hp(p))
+        return md0&&!half(p+0x54a)&&word(p+0x2f4)==0x10701&&p[0x17b8]==1&&
+            power==12&&word(p+0x17ac)<=12&&
+            gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
     if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8))
         return power==12&&word(p+0x17ac)==half(p+0x54a)&&entry->resource.file_extent>=0x620;
     return (power==24||(power==12&&(!md0||p[0x17b8]==1)))&&word(p+0x17ac)==half(p+0x54a)+power;

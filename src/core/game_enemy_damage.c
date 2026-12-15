@@ -5889,16 +5889,22 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * Validate the completed sample and the post-Take ledger here. */
         const int live_arena_fall=saved_hp>12&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==saved_hp-12;
-        const int ordinary_fall=live_arena_fall&&canonical_triangle&&source==player&&
+        /* 20DA68 reads the HP saved before 28FB88 clamped it. Even
+         * an exact or excess hit on a falling MD0 can be undone. */
+        const int clamped_md0_fall=dependency==0x200&&saved_hp&&saved_hp<=12&&
+            !half(p+0x54a)&&word(p+0x17b4)==12&&
+            registered_default_contact_owner(enemy,p,effect)&&
+            gh_enemy_entry_model_is_default_counter(fall_motion->b.model);
+        const int ordinary_fall=(live_arena_fall||clamped_md0_fall)&&canonical_triangle&&source==player&&
             (rank==1||rank==2)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
             behavior==0x04201002u&&status==0x08000000u&&
-            (attached_fall||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
+            ((live_arena_fall&&attached_fall)||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
               (dependency==0x200&&!enemy->entry.initialize.model.occurrence&&
                !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&!enemy->timers.room_weapon_stage))&&
              p[0x17c3]<=1&&fall_motion->flags==2u*p[0x17c3]&&
              !enemy->timers.held&&!enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage&&
              saved_hp<=half(p+0x548)&&default_falling_sample(enemy,p))||
-             (r103_arena_punch_target(enemy,dependency)&&owned_reaction_invocation(enemy)&&
+             (live_arena_fall&&r103_arena_punch_target(enemy,dependency)&&owned_reaction_invocation(enemy)&&
              arena_motion_sample(fall_motion,p,0x5e0,5,3,4)));
         const int md2_fall=(live_arena_fall&&md2_contact==R103_MD2_FALL)||(effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
             registered_md2_player_contact(enemy,body,player)&&

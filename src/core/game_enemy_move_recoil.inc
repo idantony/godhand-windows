@@ -1842,6 +1842,13 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const int card_fall=regular&&p[0x2f5]==7&&registered_card_knockdown(s,p);
     const int combo_fall=regular&&p[0x2f5]==7&&
         (registered_md1_combo_fall(s,p)||registered_unarmed_fall(s,p));
+    /* A lethal MD0 retake still needs the issued 5E0/5E8. The older
+     * zero-HP placement cases below do not authenticate that call. */
+    if(regular&&!combo_fall&&entry->request.object_kind==0x202&&
+       entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
+       word(p+0x2f4)==0x10701&&!half(p+0x54a)&&word(p+0x17b4)==12&&
+       !registered_room363_fall(s,p))
+        return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     /* A registered 361 can have a zero guest +6EC both before and after
      * 26B1E8. Never let an invalid Take fall through as an unarmed death. */
     if(regular&&!combo_fall&&half(p+0x2f4)==0x0701&&work->room==0x101&&
