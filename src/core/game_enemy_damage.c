@@ -1520,6 +1520,24 @@ static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_act
         ((!action||action==0x71600)&&arena_motion_sample_flags(m,p,0x4e0,2,m->flags,3,flags));
 }
 
+static int unarmed_md1_critical_sample(const gh_actor_model *model,int move)
+{
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const uint8_t *p=model->root.bytes;
+ /* 271D5C also follows the unarmed MD1 swing. 20BFFC has already
+  * replaced 1500 with 0701. The issued 6A4/6A8 still supplies SEQ100.
+  * Both the old opening call and the ordinary releasing C1 reach it. */
+ return word(p+0x564)==0x203&&entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+    entry->initialize.model.occurrence==1&&model->root.size>=0x17b8&&
+    gh_enemy_entry_model_has_registered_resource(model)&&!word(p+0x6ec)&&
+    word(p+0x2f4)==0x701&&word(p+0x17b4)==24&&half(p+0x54a)&&
+    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==(move?0x08000000u:0x08000400u)&&
+    (registered_reaction_invocation(entry,model->motion_owner,0)||
+     registered_reaction_call(entry,model->motion_owner,0,0))&&
+    arena_motion_sample(model->motion_owner,p,0x6a4,10,5,0x9c0);
+}
+
 /* 20C2D4 replaces 4700 with 0301. Give12 instead selects 0701 for
  * an amplified combo interruption. At 271CF8..271D74 the receiver
  * still owns the interrupted C1 and the corresponding doubled loss.
@@ -1529,18 +1547,7 @@ int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
  if(!gh_enemy_entry_model_is_default_counter(model)||!model->motion_owner)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const uint8_t *p=model->root.bytes;
- /* 271D5C also follows the unarmed MD1 swing. 20BFFC has already
-  * replaced 1500 with 0701. The issued 6A4/6A8 still supplies SEQ100.
-  * Both the old opening call and the ordinary releasing C1 reach it. */
- if(entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
-    entry->initialize.model.occurrence==1&&model->root.size>=0x17b8&&
-    gh_enemy_entry_model_has_registered_resource(model)&&!word(p+0x6ec)&&
-    word(p+0x2f4)==0x701&&word(p+0x17b4)==24&&half(p+0x54a)&&
-    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
-    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
-    (registered_reaction_invocation(entry,model->motion_owner,0)||
-     registered_reaction_call(entry,model->motion_owner,0,0))&&
-    arena_motion_sample(model->motion_owner,p,0x6a4,10,5,0x9c0))return 1;
+ if(unarmed_md1_critical_sample(model,0))return 1;
  if(!model->external_borrowers)return 0;
  return entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
     entry->initialize.model.occurrence==1&&!entry->request.appearance&&
@@ -1984,6 +1991,20 @@ static int registered_triangle_take(const gh_enemy_actor *enemy,const uint8_t *a
        half(source->bytes+0x2fe)==0x100&&half(body->bytes+0x46)==0x12&&
        word(body->bytes+0x4c)==12&&word(body->bytes+0x60)==3&&
        !word(body->bytes+0x40)&&half(body->bytes+0x44)==10;
+}
+
+/* 2090C4 has ticked both timers and cleared 16D4:400. The hit
+ * ledger belongs to the first 253DE8 only, until C1 takes ownership. */
+int gh_enemy_em03_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player)return 0;
+ const gh_actor_model *model=&enemy->entry.initialize.model.model;
+ const uint8_t *p=model->root.bytes;
+ const gh_title_player_view *source=NULL;
+ return gh_enemy_entry_model_is_default_counter(model)&&model->motion_owner==&enemy->motion.motion&&
+    model->root.size>0x17cb&&half(p+0x17ca)==9&&p[0x17b0]==14&&
+    unarmed_md1_critical_sample(model,1)&&registered_triangle_take(enemy,p)&&
+    !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)

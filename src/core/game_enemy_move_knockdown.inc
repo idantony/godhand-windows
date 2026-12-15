@@ -185,6 +185,32 @@ static int registered_default_fall_call(const gh_enemy202_move *s,const uint8_t 
         call->next.resource_bytes==entry->resource.file_extent;
 }
 
+/* 253E38 skips the drop draw when the slot is empty. Dependency
+ * 203 goes directly to the paired 5E0/5E8 calls below both tables.
+ * A suspended release owns the validated pending call, then the
+ * issued fall takes over from the interrupted 6A4 sample. */
+static int registered_md1_unarmed_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_enemy_timers *t=s->runtime.timers;
+    if(!s->enemy||entry!=&s->enemy->entry||t!=&s->enemy->timers||
+       entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
+       entry->initialize.model.occurrence!=1||entry->object.view.bytes!=p||
+       word(p+0x564)!=0x203||!gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)||
+       entry->resource.file_extent<0x5f0||invalid_registered_motion_witness(s)||
+       !same_wait_resource(s,entry)||!registered_own_motion_resource(s)||
+       word(p+0x6ec)||word(p+0x6f0)||word(p+0x708)||t->held||t->loose||
+       t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage||
+       p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||
+       word(p+0x17b4)!=24||word(p+0x17ac)!=half(p+0x54a)+24u||
+       word(p+0x17ac)>half(p+0x548))return 0;
+    const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
+        (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
+    if(!selected&&half(p+0x2f4)!=0x0701)return 0;
+    if(p[0x2f6]||s->state1_phase>=7)return registered_default_fall_call(s,p);
+    return gh_enemy_em03_unarmed_knockdown(s->enemy,s->player);
+}
+
 /* 203 is below the first entries of both 253E40 and 253ED8.
  * Equipped +6EC takes the one-in-four drop probe, then the original
  * variant-zero call selects 5E0/5E8. Only the opening tick owns
@@ -369,8 +395,9 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int pickup=!card&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200;
     const int md1=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x203&&
-        enemy->entry.request.object_kind==0x202&&enemy->entry.b.work->room==0x101;
-    if(md1&&!registered_md1_combo_fall(s,p))
+        enemy->entry.request.object_kind==0x202;
+    const int unarmed=md1&&registered_md1_unarmed_fall(s,p);
+    if(md1&&!unarmed&&!registered_md1_combo_fall(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int boss=r103_arena_boss(&enemy->entry);
     const int mirror=(em03||boss||card||md1)&&p[0x17c3];
@@ -395,7 +422,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
         if(p[0x2f6])s->state1_phase=10;
-        else if(pickup||md1){
+        else if(pickup||(md1&&!unarmed)){
             /* 253E6C draws exactly once, before changing attachment or yaw. */
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
@@ -404,7 +431,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         }else s->state1_phase=19;
     }
     if(s->state1_phase==18){
-        if(!pickup&&!md1)return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(unarmed||(!pickup&&!md1))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_actor_motion_status drop=md1?gh_enemy_timers_drop_equipped_0026b1e8(
             &enemy->timers,&enemy->entry,enemy->b.actors,&pc):gh_enemy_timers_drop_room_weapon_0026b1e8(
             &enemy->timers,&enemy->entry,enemy->b.actors,enemy->b.weapon_scroll,&pc);

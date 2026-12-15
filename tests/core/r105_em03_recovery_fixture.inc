@@ -236,6 +236,51 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
   }
  }
  puts("PASS registered MD1 turns into timed home walk, both ranges and retry");
+ /* Publish an actual Give12 collision, then interrupt the unarmed 6A4.
+  * 253E38 skips the random drop. Release can suspend before the EST. */
+ put(pl+0x2f4,0x10b00);put(pl+0x5e8,29);put(pl+0x15f4,0x520);put(pl+0x5fc,0);
+ put(pl+0x250,word(pl+0x250)&~0x8000u);put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
+ memcpy(actor->view.alias_f0,from,16);memcpy(player.alias_f0,to,16);
+ gh_hitarea_object give[5],take,original_body=enemy->hitareas.units[0];
+ gh_hitarea_frame_bindings ledger;uint32_t pause[2];float matrices[2][16];
+ publish_em27_strike(enemy,actor,&player,elf,elfBytes,12,give,&take,matrices,&ledger,pause);
+ enemy->hitareas.units[0]=take;
+ gh_actor_motion_call swing={0};
+ C(!gh_actor_motion_call_open_parameters_002a8578(&swing,m,&m->b,word(m->b.resource+0x6a4),
+   word(m->b.resource+0x6a8),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&swing)&&swing.complete);
+ put(a+0x548,(17u<<16)|74u);put(a+0x17ac,41);put(a+0x17b4,24);put(a+0x2f4,0x701);
+ put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);put(a+0x3ac,0x9c0);
+ a[0x17c3]=0;a[0x17b0]=14;a[0x17ca]=9;a[0x17cb]=0;
+ m->sequence_time=29;memcpy(a+0x41c,&m->sequence_time,4);put(a+0x430,0x41f00000);
+ C(gh_enemy_em03_unarmed_knockdown(enemy,&player)&&!gh_enemy_em03_swing_critical_post(live.model));
+ C(!gh_enemy_em03_unarmed_knockdown(enemy,&actor->view));
+ expected=b->entry.init->random;
+ for(unsigned bad=0;bad<5;bad++){
+  if(!bad)put(take.bytes+0x4c,11);
+  if(bad==1)m->original_call.candidate_offset++;
+  if(bad==2)a[0x17ca]=10;
+  if(bad==3)enemy->timers.room_weapon_handle=1;
+  if(bad==4)put(a+0x6ec,1);
+  gh_enemy202_move no={.stage=8,.dispatch_pc=0x24c0f0};
+  C(gh_enemy202_move_00208be0(&no,enemy,&player,elf,elfBytes)&&no.frontier==0x24c0f0&&
+    !no.substate67_motion.active&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  put(take.bytes+0x4c,12);if(bad==1)m->original_call.candidate_offset--;
+  a[0x17ca]=9;enemy->timers.room_weapon_handle=0;put(a+0x6ec,0);
+ }
+ release=(turn_release_probe){.pause=1};a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+ gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
+ C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.frontier==0x306200&&
+   fall.reaction_resource_offset==0x5e0&&fall.state1_phase==7&&release.sentinel_calls==1&&
+   !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ release.pause=0;
+ C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.state1_phase==8&&
+   release.sentinel_calls==2&&m->motion.offset==word(m->b.resource+0x5e0)&&
+   !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ enemy->hitareas.units[0]=original_body;
+ for(unsigned i=0;i<5;i++)
+  C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&!gh_hitarea_object_release_empty_001fe278(&give[i],&pc));
+ C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ puts("PASS unarmed MD1 Give12 critical fall, retained ledger, no drop draw and C1 retry");
  free(pl);
  C(!gh_enemy_ems_release_native(&owner,&pc));
 }
