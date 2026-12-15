@@ -105,23 +105,26 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
    (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
    C(move.frontier!=0x262aa8&&read_word(raw+0x2f4)==0x1300&&
      !memcmp(&next,&enemy->entry.b.init->random,sizeof(next)));
-   /* The turn can call the same selector at motion end or after the
-    * rank test. Exercise both resource pairs and retry a denied owner
+   /* Turns and sidesteps call the same selector at motion end or after
+    * the rank test. Exercise both pairs for each and retry a denied owner
     * without restarting the call or consuming another draw. */
-   for(unsigned side=0;side<2;side++){
-    const size_t row=side?0x684:0x67c;
+   for(unsigned step=0;step<2;step++)for(unsigned side=0;side<2;side++){
+    const size_t row=(step?0x66c:0x67c)+8*side;
+    const unsigned blend=step?10:5;
     gh_actor_motion *motion=&enemy->motion.motion;
     gh_actor_motion_call turn={0};
     C(!gh_actor_motion_call_open_parameters_002a8578(&turn,motion,&motion->b,
-      read_word(resource->bytes+row),read_word(resource->bytes+row+4),0,5,0,1));
+      read_word(resource->bytes+row),read_word(resource->bytes+row+4),0,blend,0,1));
     C(!gh_actor_motion_call_step_002a8578(&turn)&&turn.complete);
-    word_at(raw+0x2f4,0x10800);word_at(raw+0x16d4,0x08000001);
+    word_at(raw+0x2f4,step?(0x10900u|(side<<24)):0x10800u);
+    word_at(raw+0x16d4,step?0x08000000:0x08000001);
     word_at(raw+0x16d8,0);word_at(raw+0x16c0,0x3f800000);
     word_at(raw+0x618,0x41800000);
-    move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x214298,.substate67_stage=side?56:59};
+    move=(gh_enemy202_move){.stage=10,.pending_ai_pc=step?0x2147d0:0x214298,
+      .substate67_stage=step?109:side?56:59};
     memcpy(before,raw,sizeof(before));
     for(unsigned bad=0;bad<3;bad++){
-     motion->original_call.blend_frames=bad==0?10:5;
+     motion->original_call.blend_frames=bad==0?(step?5:10):blend;
      motion->original_call.candidate_offset=motion->sequence_offset+(bad==1?4:0);
      enemy->entry.initialize.model.occurrence=bad==2?0:occurrence;
      C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
