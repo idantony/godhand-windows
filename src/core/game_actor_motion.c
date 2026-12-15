@@ -890,10 +890,13 @@ static int registered_wave_counter_seek(const gh_actor_motion_bindings *b,size_t
  const gh_enemy_entry *e=b->model->enemy_entry;
  const uint32_t cooldown=rd(p+0x54c);
  const size_t row=cooldown==0x41200000u?0x3b4:0x3ac;
- const int owner=b->work->room==0x101?
+ const int card=b->work->room==0x101&&rd(p+0x564)==0x227&&half(p+0x2fe)==0x202&&
+    gh_effect_registered_r101_em27_short_owner(b->model,&e->object.view)&&
+    e->request.entry_number==half(p+0x640)&&p[0x17c3]<=1&&p[0x17b8]==2;
+ const int owner=card||(b->work->room==0x101?
     registered_unarmed_resource(b,0x200,0,0x3bc)&&gh_enemy_entry_model_is_default_counter(b->model)&&
     half(p+0x2fe)==0x202&&!e->initialize.model.occurrence&&e->request.entry_number==half(p+0x640):
-    p[0x1650]==15&&gh_enemy204_is_r103_entry(&e->request,b->work->room)&&e->request.entry_number<2;
+    p[0x1650]==15&&gh_enemy204_is_r103_entry(&e->request,b->work->room)&&e->request.entry_number<2);
  return owner&&(cooldown==0x40a00000u||cooldown==0x41200000u)&&
     b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
     span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
@@ -1290,7 +1293,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x7000&&b->work&&
     ((b->work->room==0x103&&half(root+0x2fe)==0x204&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||
-     (b->work->room==0x101&&half(root+0x2fe)==0x202&&rd(root+0x564)==0x200)))
+     (b->work->room==0x101&&half(root+0x2fe)==0x202&&(rd(root+0x564)==0x200||rd(root+0x564)==0x227))))
   return registered_wave_counter_seek(b,motion,candidate,start,blend,flags);
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x0901&&b->work&&
     ((b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||

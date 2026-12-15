@@ -459,7 +459,8 @@ static int registered_em02_square_owner(const gh_enemy_actor *enemy,const uint8_
 static float number(const uint8_t *);
 static int registered_em03_attached_triangle(const gh_enemy_actor *,const uint8_t *);
 static int registered_em00_heat_triangle(const gh_enemy_actor *,const uint8_t *);
-static int registered_card_triangle_sample(const gh_enemy_actor *,const uint8_t *,int);
+enum card_sample_role { CARD_INCOMING, CARD_REACTION, CARD_COUNTER };
+static int registered_card_triangle_sample(const gh_enemy_actor *,const uint8_t *,enum card_sample_role);
 
 static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
@@ -476,7 +477,7 @@ static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const u
 static int registered_default_triangle_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
  if(effect==0x12&&(half(actor+0x3ac)&0x100u)&&word(actor+0x564)==0x227&&
-    gh_enemy_em27_triangle_take(enemy,actor)&&registered_card_triangle_sample(enemy,actor,1))return 1;
+    gh_enemy_em27_triangle_take(enemy,actor)&&registered_card_triangle_sample(enemy,actor,CARD_REACTION))return 1;
  if(!(half(actor+0x3ac)&0x100u)||(!registered_default_triangle_owner(enemy,actor,effect)&&
     !registered_room363_triangle_contact(enemy,actor,effect)))return 0;
  const uint32_t power=2u*word(enemy->hitareas.units[0].bytes+0x4c);
@@ -859,7 +860,7 @@ int gh_enemy_em27_triangle_take(const gh_enemy_actor *enemy,const uint8_t *p)
         registered_player_take_mode(enemy,body,player,0x202,heat)&&
         half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
         (!heat||((word(player->bytes+0x15f4)&0x10u)&&registered_card_triangle_sample(enemy,p,
-            word(p+0x2f4)==0x101u||word(p+0x2f4)==0x701u)));
+            (word(p+0x2f4)==0x101u||word(p+0x2f4)==0x701u)?CARD_REACTION:CARD_INCOMING)));
 }
 
 static int registered_md2_player_contact(const gh_enemy_actor *enemy,
@@ -1093,8 +1094,9 @@ int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_
 /* 21A538, 21FD50 and 230F20 own the attack and turn samples. The action
  * can be replaced by 0101/0701 before 208F34 and 271810 read its flags.
  * 28FCB0 applies Heat separately from the enlarged Give retained in 17B4. */
-static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uint8_t *p,enum card_sample_role role)
 {
+ const int post=role!=CARD_INCOMING;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned action=word(p+0x2f4),flags=half(p+0x3ac);
  if(!post&&action==0x10701&&registered_card_fall_interval(enemy,p)){
@@ -1106,7 +1108,12 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
  if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!owned_reaction_invocation(enemy)||
     !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- if(post){
+ if(role==CARD_COUNTER){
+    /* 20D398 restores the pre-hit HP without a reaction. 23E6B0
+     * still owns the same completed sample until the next C1 opens. */
+    if(action!=0x7000u||(flags&0x12cu)||!half(p+0x54a)||word(p+0x17b4)!=12||
+       word(p+0x17ac)!=half(p+0x54a)||word(p+0x17ac)>half(p+0x548))return 0;
+ }else if(post){
     const unsigned power=flags&0x100u?24u:12u;
     if(action!=((flags&0x120u)?0x701u:0x101u)||!half(p+0x54a)||word(p+0x17b4)!=power||
        word(p+0x17ac)!=half(p+0x54a)+power*(enemy->entry.b.init->heat[0x10]?2u:1u))return 0;
@@ -1133,9 +1140,17 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
      * separately from the power of this Take. 20A5DC snapshots HP again
      * immediately before its nested 28FB88 call. */
     const unsigned loss=word(p+0x17ac)-half(p+0x54a);
-    return loss==12||loss==24||(!post&&!loss&&half(p+0x17ca)==10);
+    return loss==12||loss==24||role==CARD_COUNTER||(!post&&!loss&&half(p+0x17ca)==10);
  }
  return card_attack_sample(m,p,action,post,flags);
+}
+
+int gh_enemy_em27_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ return enemy&&enemy->entry.b.init&&!enemy->entry.b.init->heat[0x10]&&
+    enemy->entry.object.view.size>=0x17ca&&gh_enemy_em27_triangle_take(enemy,p)&&
+    word(p+0x54c)==0x40000000u&&word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&
+    registered_card_triangle_sample(enemy,p,CARD_COUNTER);
 }
 
 /* 230F20 binds the same 1B8 turn throughout its response. Validate the
@@ -4734,7 +4749,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
     const int card_triangle=triangle&&dependency==0x227&&(rank==1||rank==2)&&gh_enemy_em27_triangle_take(enemy,p)&&
-        registered_card_triangle_sample(enemy,p,0);
+        registered_card_triangle_sample(enemy,p,CARD_INCOMING);
     /* 20A7D0 reaches 20A800 for the selector-2 exhaustion hit at rank 2.
      * Its retained five power selects +5, subject to the same +16EC gate. */
     const int card_pressure=card_triangle||card_turn||card_exhaustion||(effect==7&&registered_card_square_motion(enemy,p));

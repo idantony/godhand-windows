@@ -11820,12 +11820,12 @@ static int r101_em00_counter_sample(const gh_enemy202_move *s,const uint8_t *p,u
 
 /* 20D398 restores HP and returns false to Take. 23E6B0 must consume
  * that invocation once, then follow the issued C1 across later ticks. */
-static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigned rank,int em00)
+static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigned rank,int em00,int card)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_hitarea_object *body=&s->enemy->hitareas.units[0];
     const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
-    if(rank<2||word(p+0x564)!=entry->request.dependency_kind||half(p+0x640)!=entry->request.entry_number||
+    if(rank<2||(!card&&word(p+0x564)!=entry->request.dependency_kind)||half(p+0x640)!=entry->request.entry_number||
        s->damage.phase!=5||s->damage.reacted||s->damage.effect!=0x12||
        word(p+0x17ac)!=half(p+0x54a)||word(p+0x17b4)!=12||
        word(p+0x17c4)!=UINT32_MAX||half(p+0x17c8)||(half(p+0x3ac)&0x12c)||
@@ -11839,6 +11839,11 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
        word(body->bytes+0x4c)!=12||word(body->bytes+0x60)!=3)return 0;
     /* Opening a C1 clears the previous original_call before its effects
      * are released. The BIND retry validates the outstanding call instead. */
+    if(card){
+        if(rank!=2||entry->b.init->heat[0x10])return 0;
+        return s->substate67_motion.active?gh_enemy_em27_triangle_take(s->enemy,p):
+            gh_enemy_em27_counter_sample(s->enemy,p);
+    }
     if(s->substate67_motion.active)return 1;
     if(em00)return r101_em00_counter_sample(s,p,rank);
     /* The previous C1 can also be 10A8 idle or the 24DD10 front recoil. */
@@ -11866,13 +11871,19 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         gh_enemy_entry_model_is_default_counter(motion->b.model)&&p[0x17c3]<=1&&
         half(p+0x640)==enemy->entry.request.entry_number&&!word(p+0x6e4)&&!word(p+0x6e8)&&
         !word(p+0x70c)&&!word(p+0x730)&&!word(p+0x738);
+    /* The TXE changes 200 to 227. 43B5C4 and 43B7CC select the same
+     * 23E784 draw and 23EE04 exit as unarmed EM00. */
+    const int card=work->room==0x101&&actor->size>=0x1898&&registered_unarmed16_owner(s,p)&&
+        gh_effect_registered_r101_em27_short_owner(motion->b.model,actor)&&
+        half(p+0x640)==enemy->entry.request.entry_number&&p[0x17c3]<=1&&p[0x17b8]==2;
+    const int registered_counter=boss||em00||card;
     /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.
      * 43B730[202-200] selects the same 23EE04 level-dependent exit. */
     const int released=released_em02_action(s,p,0x7000,0x3ac,0x40000000u,2);
-    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!boss&&!em00&&!released)||p[0x2f7]||
+    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released)||p[0x2f7]||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(boss||em00){
+    if(registered_counter){
         const gh_actor_motion_bindings *b=&motion->b;
         const unsigned stage=s->substate67_stage;
         const int opening=!p[0x2f6]&&(!stage||stage==OPEN||stage==BIND);
@@ -11885,7 +11896,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
            b->resource_bytes!=enemy->entry.resource.file_extent||b->resource_bytes<0x3bc||
            b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
            b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
-           (opening&&((stage!=BIND&&s->substate67_motion.active)||!wave_counter_entry(s,p,heat_category(s),em00)))||
+           (opening&&((stage!=BIND&&s->substate67_motion.active)||!wave_counter_entry(s,p,heat_category(s),em00,card)))||
            (!opening&&(!completed_registered_motion_call(s,0x40000000u,2,p[0x17c3]?2:0)||
               (!bound_recovery_row(s,0x3ac)&&!bound_recovery_row(s,0x3b4)))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11900,7 +11911,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         put(p+0x54c,0x40a00000u);
         stamp19_attack_parameters(p,20,0,0x37);
         s->reaction_resource_offset=0x3ac;
-        if((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north||boss||em00){
+        if((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north||registered_counter){
             /* 43B578/57C send both bosses to EM00's 23E784 draw. At heat category three
              * or higher the even draw selects the alternate and cooldown ten. */
             uint32_t draw;
@@ -11916,7 +11927,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     if(s->substate67_stage==BIND){
         gh_actor_motion_call *call=&s->substate67_motion;
         const gh_object_view *resource=&enemy->entry.resource;
-        if((boss||em00)&&call->active){
+        if(registered_counter&&call->active){
             const size_t row=s->reaction_resource_offset;
             if((row!=0x3ac&&row!=0x3b4)||call->current!=motion||call->complete||!call->release_previous||
                call->next.model!=motion->b.model||call->next.work!=work||
