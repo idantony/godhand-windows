@@ -1330,6 +1330,8 @@ gh_actor_motion_status gh_enemy_timer_effect_00268788(gh_enemy202_move *s)
     return GH_ACTOR_MOTION_OK;
 }
 
+static int registered_boss_stun_owner(const gh_enemy202_move *,const uint8_t *);
+
 static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *actor=&s->runtime;
@@ -1371,7 +1373,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                 gh_enemy_entry_model_is_default_counter(&actor->entry->initialize.model.model);
             const int md2=actor->motion&&actor->motion->b.model==&actor->entry->initialize.model.model&&
                 gh_actor_motion_registered_em0a_resource(&actor->motion->b);
-            if(!md2&&!arena&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
+            const int boss=(word(p+0x564)==0x214||word(p+0x564)==0x215)&&registered_boss_stun_owner(s,p);
+            if(!md2&&!arena&&!boss&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
                 return stop(s,timer>0?0x306900:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
             gh_effect_create_bindings bindings=s->impact_bindings;
             bindings.model=&actor->entry->initialize.model.model;
@@ -1382,6 +1385,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             if(timer>0){
                 if(!pending->active||pending->complete){
                     if((md2?gh_effect_create_registered_em0a_stun_part4_00306900(pending,view,bindings.model):
+                       boss?gh_effect_create_registered_boss_stun_part4_00306900(pending,view,bindings.model):
                        arena?gh_effect_create_em0a_stun_part4_00306900(pending,view):
                        gh_effect_create_em00_stun_part4_00306900(pending,view)))
                         return stop(s,0x306900,GH_ACTOR_MOTION_ARGUMENT);

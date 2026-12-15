@@ -16,8 +16,13 @@ static gh_actor_motion_status r103_stun_cue(void *context,const gh_motion_sound_
  *voice=++audio->cues;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
+static uint32_t boss_stun_clock(void *context)
+{
+ return (*(uint32_t *)context)++;
+}
+
 static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const uint8_t *elf,
- size_t elf_size,const gh_effect_create_bindings *effects,unsigned stamp,unsigned odd)
+ size_t elf_size,const uint8_t *core,size_t core_size,const gh_bundle *room,unsigned stamp,unsigned odd)
 {
  gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
@@ -43,7 +48,12 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
  memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
  gh_object_opacity_environment opacity={init,&camera,&player.view,1};
  r103_stun_audio audio={.entry=entry};m->b.sound=r103_stun_cue;m->b.sound_context=&audio;
- m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ gh_game_effects *provider=calloc(1,sizeof(*provider));
+ CHECK(esp&&emit&&provider&&!gh_game_effects_initialize_00305a68(provider,esp,0x100180,emit,0x26060,core,core_size,room));
+ const gh_effect_create_bindings effects={.storage={provider,esp,emit,0x100180,0x26060,gh_effect_create_actor_match,provider},
+   .work=entry->b.work,.random=&init->random,.model=live.model,.atan_coeff=enemy->b.atan_coeff};
+ m->b.effect=r103_md2_release;m->b.context=provider;
  memcpy(p+0x2f4,&(uint32_t){0x0101},4);p[0x17c3]=0;
  memset(actor->view.alias_f0,0,12);memset(p+0x104,0,4);
  memcpy(p+0x548,&(uint32_t){409u<<16|621},4);memcpy(p+0x5a8,&(float){1},4);
@@ -94,7 +104,7 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
    if(odd){memset(p+0x5f4,0,4);memset(p+0x1740,0,4);p[0x17bb]=1;memset(p+0x618,0,4);}
   }
   gh_enemy202_move move={.stage=8,.player_aux_698_known=1};
-  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,effects));
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,&effects));
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
   if(move.frontier!=0x2714e8)fprintf(stderr,"BOSS stamp%u tick%u result%u pc%08X phase%u state%X\n",
     stamp,tick,status,move.frontier,move.state1_phase,word(p+0x2f4));
@@ -105,6 +115,74 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
      word(p+0x604)==(tick?0u:0x3f800000u)&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(m->original_call.complete&&m->original_call.release_previous&&m->motion.offset==word(resource.bytes+row)&&
      m->sequence_offset==word(resource.bytes+row+4)&&!m->flags&&!m->start_frame_bits&&m->blend_frames==2);
+  if(tick==14){
+   gh_effect_create_call probe={0};gh_title_player_view copy=entry->object.view;
+   CHECK(gh_effect_create_registered_boss_stun_part4_00306900(&probe,&copy,live.model)==GH_EFFECT_UNSUPPORTED&&!probe.active);
+   for(unsigned bad=0;bad<7;bad++){
+    gh_effect_create_call denied={0};
+    CHECK(!gh_effect_create_registered_boss_stun_part4_00306900(&denied,&entry->object.view,live.model));
+    switch(bad){
+     case 0:entry->resource.source.generation++;break;
+     case 1:denied.request.mode=2;break;
+     case 2:denied.request.bank=1;break;
+     case 3:denied.request.index=3;break;
+     case 4:denied.request.selector=0;break;
+     case 5:denied.configuration_model=NULL;break;
+     case 6:denied.request.actor=&copy;break;
+    }
+    CHECK(gh_game_effect_create_00306528(&denied,&effects)==GH_EFFECT_UNSUPPORTED&&
+          denied.frontier==0x303a30&&!denied.stage&&!word(emit+0x26000)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    entry->resource=resource;
+   }
+   gh_cloth_templates templates={0};gh_cloth_runtime_globals globals={0};gh_player_shared_vector pivot={0};
+   CHECK(!gh_cloth_templates_from_elf(&templates,elf,elf_size)&&!gh_cloth_templates_initialize_00100fb8(&templates,1,0xffff)&&
+         !gh_cloth_runtime_from_elf(&globals,elf,elf_size)&&!gh_cloth_runtime_initialize_00107de0(&globals,1,0xffff)&&
+         !gh_player_shared_vector_from_elf(&pivot,elf,elf_size));
+   gh_cloth_step_bindings cloth={.templates=&templates,.globals=&globals,.random=&init->random,
+    .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+   CHECK(enemy->tail.spring_records.pointer&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot));
+   uint8_t springs[0x1b80];memcpy(springs,enemy->tail.spring_records.pointer,sizeof(springs));
+   status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
+   CHECK((status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2dcd50)||(!status&&move.original_returned));
+   CHECK(move.stun_effect_create.complete&&move.stun_effect_create.count==2&&(word(p+0x16d0)&0x80u));
+   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
+   const gh_game_mt created=init->random;
+   CHECK(!gh_game_effect_create_00306528(&move.stun_effect_create,&effects)&&!memcmp(&created,&init->random,sizeof(created)));
+   unsigned serial[2];
+   for(unsigned i=0;i<2;i++){
+    gh_effect_emitter_view view;
+    CHECK(!gh_effect_create_emitter_at(provider,i,&view)&&view.initialized&&view.actor==&entry->object.view&&
+       view.part==live.model->parts+4&&word(view.payload+0x18c)==0x40000&&word(view.payload+0x110)==3&&
+       gh_effect_player_attachment_emitter_is_bound(&view));
+    serial[i]=view.serial;
+    entry->resource.source.generation++;
+    CHECK(!gh_effect_player_attachment_emitter_is_bound(&view));entry->resource=resource;
+   }
+   gh_effects_frame_globals frame_globals={0};gh_game_scene_aux profile={0};gh_game_effects_frame frame={0};
+   CHECK(!gh_effect_create_bind_trail_pools(provider,entry->b.pools)&&!gh_effects_frame_globals_from_elf(&frame_globals,elf,elf_size));
+   uint32_t clock=0;
+   const gh_effects_frame_bindings update={.storage=effects.storage,.work=effects.work,.init=init,.current_player=&player.view,
+     .globals=&frame_globals,.profile=&profile,.clock=boss_stun_clock,.clock_context=&clock,.atan_coeff=enemy->b.atan_coeff,
+     .policy=GH_STATIC_BINARY32_REFERENCE,.actors=enemy->b.actors};
+   unsigned children=0;
+   for(unsigned age=0;age<12;age++){
+    gh_effect_status result=gh_game_effects_frame_update_0030f228(&frame,&update);
+    if(result)fprintf(stderr,"BOSS EST age%u pc%08X status%u\\n",age,frame.frontier,result);
+    CHECK(!result);
+    for(unsigned i=0;i<1024;i++){
+     gh_effect_esp_view child;
+     if(!gh_effect_create_esp_at(provider,i,&child)){
+      CHECK(child.actor==&entry->object.view&&gh_effect_player_attachment_esp_is_bound(provider,&child));children++;
+     }
+    }
+   }
+   CHECK(children);
+   unsigned slot=0;uint32_t pc=0;
+   CHECK(!gh_game_effect_release_00306200(&effects.storage,&actor->view,3,2,&pc,&slot));
+   for(unsigned age=0;age<80;age++)CHECK(!gh_game_effects_frame_update_0030f228(&frame,&update));
+   for(unsigned i=0;i<2;i++){gh_effect_emitter_view gone;CHECK(gh_effect_create_emitter_at(provider,i,&gone)||gone.serial!=serial[i]);}
+   for(unsigned i=0;i<1024;i++){gh_effect_esp_view gone;CHECK(gh_effect_create_esp_at(provider,i,&gone));}
+  }
   if(!tick)CHECK(move.reaction_resource_offset==row&&audio.cues==2&&word(p+0x430)==0x3f800000);
  }
  CHECK(audio.cues==(odd?2u:4u));
@@ -113,7 +191,8 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+i*0x220,0x220);
  init->hitarea_native->last_hit_actors[body->index]=last;
  init->random=random;memcpy(init->heat,heat,sizeof(heat));
+ gh_effect_create_forget_on_owner_destroy(provider);free(provider);free(esp);free(emit);
  free(saved);free(bound);free(parts);
- printf("PASS R103 boss%u 24DA80 row%X C1, 26F120 stun, 15 countdown frames to 0F01, 3 MT and 12 refusals before spring\n",stamp,row);
+ printf("PASS R103 boss%u 24DA80 row%X C1, 26F120 stun, 15 countdown frames to 0F01, 3 MT and 12 refusals before spring, 268508 CORE4 two emitters, ESP update and retirement\n",stamp,row);
  return 0;
 }
