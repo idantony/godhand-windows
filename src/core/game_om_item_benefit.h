@@ -24,6 +24,10 @@ typedef struct gh_om_item_heat_benefit {
 } gh_om_item_heat_benefit;
 /* Exact registered E2 benefit owner, independent of constructor capability. */
 int gh_om_item_heat_benefit_owner(const gh_om_factory *,const gh_title_player_view *,const gh_om_object **);
+/* 1C0678 registered E0/E1/DE and E2 share 1C2408 and the pending player
+ * sound lifetime. The heat-specific entry below still accepts only E2. */
+gh_object_step_status gh_om_item_registered_benefit_001c0678(gh_om_item_heat_benefit *,
+ const gh_om_item_heat_benefit_bindings *,const gh_title_player_view *,uint32_t *);
 /* Original 1C1370: optional 1C2408(1000), force1 Heat120,12C530,2CBA48.
  * Unbound/unsupported sound pauses after the completed gold/Heat prefix. */
 gh_object_step_status gh_om_item_heat_benefit_001c1370(gh_om_item_heat_benefit *,

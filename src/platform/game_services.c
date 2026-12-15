@@ -7591,11 +7591,11 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
    opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
   }else if(kind==0x30a||kind==0x304||kind==0x33f||
       (kind==0x309&&gh_om309_break_factory(model)==&s->om_factory))opened=gh_effect_create_om30a_break_begin_0018c580(call,position);
-  else if(kind==0x363||(s->b.work->room==0x101&&(kind==0x3c3||kind==0x3e0))||
-      ((kind==0x3e0||kind==0x3c1)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
+  else if(kind==0x363||(s->b.work->room==0x101&&kind==0x3c3)||
+      ((gh_om_roulette_orbs(kind)||kind==0x3c1)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
        gh_om_factory_runtime_item_owner(&s->om_factory,&model->root,kind,&registered_item)&&
        &registered_item->initialization->model==model)||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
-      ((s->b.work->room==0x100||s->b.work->room==0x104)&&(kind==0x3e0||kind==0x3e1))||(s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
+      (s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
    opened=gh_effect_create_om_sparkle_begin_00306838(call,position);
   else if(kind==0x305)opened=gh_effect_create_om305_break_begin_001c2ce0(call,position);
   else if(kind==0x346&&s->b.work->room==0x100&&model->root.original_vtable214==0x426e78&&
@@ -8457,17 +8457,17 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   return GH_OBJSTEP_ARGUMENT;
  const int16_t room=s->b.work->room;
  const uint32_t kind=u32(item->bytes+0x2fc)>>16;
- if(kind==0x3e2){
+ if(kind==0x3e2||gh_om_roulette_orbs(kind)){
   gh_om_item_heat_benefit *call=&pickup->heat_benefit;
   const gh_om_item_heat_benefit_bindings b={.factory=&s->om_factory,.init=s->b.init,.work=s->b.work,
       .save=s->om_factory.bindings.initializer->save,.player=&s->title_player,.player_model=&s->player_model};
-  gh_object_step_status status=gh_om_item_heat_benefit_001c1370(call,&b,item,frontier);
+  gh_object_step_status status=gh_om_item_registered_benefit_001c0678(call,&b,item,frontier);
   if(call->bound)pickup->stage=1;
   if(status==GH_OBJSTEP_UNSUPPORTED&&*frontier==0x2cba48&&call->stage==3&&!call->cancelled&&
      (!call->sound_source||!call->sound_source->bound)){
    if(actor_sound_prepare(s,&s->om_sound,frontier))return GH_OBJSTEP_CALLEE;
    call->sound_source=&s->om_sound;
-   status=gh_om_item_heat_benefit_001c1370(call,&b,item,frontier);
+   status=gh_om_item_registered_benefit_001c0678(call,&b,item,frontier);
   }
   if(!status){w32((uint8_t *)s->b.work+0x610,kind);pickup->stage=2;}
   return status;
@@ -8500,16 +8500,13 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   * and issues CORE DE or the transformed player's 2:C8. */
  const int d7_currency=kind==0x3d7;
  const int devil_currency=room==0x100&&kind==0x3d8;
- const gh_om_object *registered_orb=NULL;
- const int roulette_orb=kind==0x3e0&&(room==0x101||(gh_om_runtime_pickup_supported(room,kind)&&
-     gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&registered_orb)));
  const int key_card=room==0x101&&kind==0x3e3;
  const int road_key=room==0x200&&kind==0x3d9;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  const int large_currency=room==0x101&&kind==0x3c3;
  if((room==0x100||room==0x101||room==0x102)&&kind==0x3df)return om_attack_boost_0012c708(s,pickup,item,frontier);
  if(!(((room>=0x100&&room<=0x103)&&kind==0x3d6)||
-      (room>=0x100&&room<=0x103&&kind==0x3c4)||heal||d7_currency||key_card||road_key||placed_currency||large_currency||roulette_orb||devil_currency))return GH_OBJSTEP_ARGUMENT;
+      (room>=0x100&&room<=0x103&&kind==0x3c4)||heal||d7_currency||key_card||road_key||placed_currency||large_currency||devil_currency))return GH_OBJSTEP_ARGUMENT;
  *frontier=0;
  const gh_title_player_view *player=&s->title_player.view;
  uint8_t *work=(uint8_t *)s->b.work;
@@ -8525,17 +8522,6 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   const int premium=bonus||(u32(work+0x59c)&0x40000u);
   const uint32_t hp_pair=u32(player->bytes+0x548);
   const uint16_t maximum=(uint16_t)hp_pair, hp=(uint16_t)(hp_pair>>16);
-  int roulette_full=0;
-  unsigned roulette_slots=0;
-  if(roulette_orb){
-   /* 1C0678 checks 1FABB0 before 1FAEE0, then calls 1FAB50 with 1. */
-   unsigned stock=0;
-   for(unsigned i=0;i<6&&i<save[0x156];++i)
-    stock+=save[0xa8+i]!=0;
-   if(u32(work+0x598)&0x08000000u)save[0x156]=6;
-   roulette_slots=save[0x156]>6?6:save[0x156];
-   roulette_full=save[0x156]<=stock;
-  }
   if(key_card||road_key){
    /* OM03D9 calls 1FAA18, using the key count at +6C. */
    const size_t offset=road_key?0x6c:0x68;
@@ -8543,8 +8529,8 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    memcpy(&count,save+offset,sizeof(count));
    count=count>=8?9:count<-1?0:count+1;
    memcpy(save+offset,&count,sizeof(count));
-  }else if(roulette_orb?roulette_full:!heal||hp==maximum){
-   const int payout=heal?heal->gold:devil_currency?2000:roulette_orb?300:d7_currency?1000:large_currency?500:placed_currency?placed_currency:200;
+  }else if(!heal||hp==maximum){
+   const int payout=heal?heal->gold:devil_currency?2000:d7_currency?1000:large_currency?500:placed_currency?placed_currency:200;
    const int32_t amount=(premium?2:1)*payout;
    int32_t count,money;
    memcpy(&count,save+0x24,4);memcpy(&money,save+0x20,4);
@@ -8557,11 +8543,6 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    const int64_t total=(int64_t)money+amount;
    const int32_t changed=(u32(work+0x594)&0x2000000u)||total>999999?999999:total<0?0:(int32_t)total;
    memcpy(save+0x20,&changed,4);
-  }
-  for(unsigned i=0;i<roulette_slots;++i){
-   if(save[0xa8+i])continue;
-   save[0xa8+i]=1;
-   break;
   }
   /* 1C0E50 replenishes current HP and clears stagger. */
   if(heal){

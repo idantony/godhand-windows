@@ -7,11 +7,11 @@ static void put(uint8_t *p,uint32_t v){memcpy(p,&v,4);}
 static gh_object_step_status stop(gh_om_item_heat_benefit *c,uint32_t pc,uint32_t *out,gh_object_step_status status)
 {c->frontier=pc;*out=pc;return status;}
 
-int gh_om_item_heat_benefit_owner(const gh_om_factory *factory,const gh_title_player_view *view,const gh_om_object **out)
+static int benefit_owner(const gh_om_factory *factory,const gh_title_player_view *view,uint16_t kind,const gh_om_object **out)
 {
  if(out)*out=NULL;
  const gh_om_object *o=NULL;
- if(!out||!gh_om_factory_runtime_item_owner(factory,view,0x3e2,&o)||
+ if(!out||!gh_om_factory_runtime_item_owner(factory,view,kind,&o)||
     !gh_om_runtime_item_resource(o)||!o->initialization||!o->initialization->model.ready||
     view->bytes[0x2f4]||view->bytes[0x2f5]||view->bytes[0x2f6]!=4||view->bytes[0x2f7])return 0;
  gh_bundle bundle;gh_bundle_entry md;
@@ -21,6 +21,8 @@ int gh_om_item_heat_benefit_owner(const gh_om_factory *factory,const gh_title_pl
     o->initialization->model.script.size!=md.size)return 0;
  *out=o;return 1;
 }
+int gh_om_item_heat_benefit_owner(const gh_om_factory *factory,const gh_title_player_view *view,const gh_om_object **out)
+{return benefit_owner(factory,view,0x3e2,out);}
 static int actual_player(const gh_om_item_heat_benefit_bindings *b)
 {
  const gh_game_title_player *player=b->player;const gh_actor_model *model=b->player_model;
@@ -37,13 +39,13 @@ static int same_bindings(const gh_om_item_heat_benefit_bindings *a,const gh_om_i
 }
 /* Actual 1C2408 ->1FA6C0/1FA750(a2=0), then13E2F8 returns immediately.
  * Preserve original wrapping addition before signed money saturation. */
-static gh_object_step_status full_gold(gh_om_item_heat_benefit *c,uint32_t *pc)
+static gh_object_step_status full_gold(gh_om_item_heat_benefit *c,unsigned price,uint32_t *pc)
 {
  uint8_t *save=c->bindings.save.bytes;const uint8_t *work=(const uint8_t *)c->bindings.work;
  int32_t count;memcpy(&count,save+0x24,4);
  if(count<0)return stop(c,0x1fa750,pc,GH_OBJSTEP_UNSUPPORTED);
  const int premium=save[0x10]||save[0x11]||(word(work+0x59c)&0x40000u);
- const uint32_t amount=premium?2000u:1000u;
+ const uint32_t amount=premium?2u*price:price;
  if(count<16){put(save+0x28+4*(size_t)count,amount);put(save+0x24,(uint32_t)count+1u);}
  const uint32_t sum=word(save+0x20)+amount;
  const int64_t signed_sum=sum<=INT32_MAX?(int64_t)sum:(int64_t)sum-INT64_C(4294967296);
@@ -51,40 +53,67 @@ static gh_object_step_status full_gold(gh_om_item_heat_benefit *c,uint32_t *pc)
     signed_sum<0?0u:(uint32_t)signed_sum;
  put(save+0x20,money);return GH_OBJSTEP_OK;
 }
-gh_object_step_status gh_om_item_heat_benefit_001c1370(gh_om_item_heat_benefit *c,
- const gh_om_item_heat_benefit_bindings *b,const gh_title_player_view *item,uint32_t *pc)
+/* 429B50, 429B54 and 429B48: count stock once (1FABB0), then obtain
+ * capacity (1FAEE0). The six-slot override is applied after the count. */
+static int roulette_full(const gh_om_item_heat_benefit_bindings *b)
+{
+ uint8_t *save=b->save.bytes;
+ unsigned stock=0;
+ for(unsigned i=0;i<6&&i<save[0x156];++i)stock+=save[0xa8+i]!=0;
+ if(word((const uint8_t *)b->work+0x598)&0x08000000u)save[0x156]=6;
+ return save[0x156]<=stock;
+}
+
+static gh_object_step_status benefit(gh_om_item_heat_benefit *c,
+ const gh_om_item_heat_benefit_bindings *b,const gh_title_player_view *item,uint16_t kind,uint32_t *pc)
 {
  if(pc)*pc=0;
  if(!c||!b||!pc)return GH_OBJSTEP_ARGUMENT;
- if(c->complete)return c->identity==c?GH_OBJSTEP_OK:GH_OBJSTEP_ARGUMENT;
- if(c->cancelled)return stop(c,0x1c1370,pc,GH_OBJSTEP_UNSUPPORTED);
+ const unsigned orbs=gh_om_roulette_orbs(kind);
+ if(!orbs&&kind!=0x3e2)return GH_OBJSTEP_ARGUMENT;
+ static const struct {uint32_t pc;unsigned price;int16_t program;} awards[]={
+  {0x1c1370,1000,0xde},{0x1c11e4,300,0xd4},{0x1c125c,700,0xdf},{0x1c12e0,1500,0xdf}
+ };
+ const uint32_t leaf=awards[orbs].pc;
+ if(c->complete)return c->identity==c&&c->source.kind==kind?GH_OBJSTEP_OK:GH_OBJSTEP_ARGUMENT;
+ if(c->cancelled)return stop(c,leaf,pc,GH_OBJSTEP_UNSUPPORTED);
  const gh_om_object *o=NULL;
  if(!b->factory||!b->init||!b->work||!b->save.bytes||b->save.size<GH_CORE_SAVE_BYTES||
     b->factory->bindings.work!=b->work||!actual_player(b)||
-    !gh_om_item_heat_benefit_owner(b->factory,item,&o)||o->initialization->bindings->init!=b->init||
+    !benefit_owner(b->factory,item,kind,&o)||o->initialization->bindings->init!=b->init||
     o->initialization->bindings->save.bytes!=b->save.bytes||o->initialization->bindings->save.size!=b->save.size)
-  return stop(c,0x1c1370,pc,GH_OBJSTEP_UNSUPPORTED);
+  return stop(c,leaf,pc,GH_OBJSTEP_UNSUPPORTED);
  if(c->bound){
-  if(c->identity!=c||!c->stage||c->stage>3||!same_bindings(&c->bindings,b)||c->object!=o||c->handle!=o->handle||
+  if(c->identity!=c||!c->stage||c->stage>3||c->source.kind!=kind||!same_bindings(&c->bindings,b)||c->object!=o||c->handle!=o->handle||
      gh_game_objects_validate_source(o->resource_manager,&c->source,o->resource.bytes,o->resource.file_extent))
-   return stop(c,0x1c1370,pc,GH_OBJSTEP_UNSUPPORTED);
+   return stop(c,leaf,pc,GH_OBJSTEP_UNSUPPORTED);
  }else{
-  float maximum,current;memcpy(&maximum,b->init->heat,4);memcpy(&current,b->init->heat+4,4);
-  if(!isfinite(maximum)||!isfinite(current))return stop(c,0x2a9978,pc,GH_OBJSTEP_UNSUPPORTED);
+  if(orbs)c->full=(uint8_t)roulette_full(b);
+  else{
+   float maximum,current;memcpy(&maximum,b->init->heat,4);memcpy(&current,b->init->heat+4,4);
+   if(!isfinite(maximum)||!isfinite(current))return stop(c,0x2a9978,pc,GH_OBJSTEP_UNSUPPORTED);
+   c->full=(uint8_t)(current>=maximum);
+  }
   c->identity=c;c->bindings=*b;c->object=o;c->handle=o->handle;c->source=o->resource.source;
-  c->full=(uint8_t)(current>=maximum);c->stage=1;c->bound=1;
+  c->stage=1;c->bound=1;
  }
  if(c->stage==1){
-  if(c->full){gh_object_step_status status=full_gold(c,pc);if(status)return status;}
+  if(c->full){gh_object_step_status status=full_gold(c,awards[orbs].price,pc);if(status)return status;}
   c->stage=2;
  }
  if(c->stage==2){
   uint32_t next=0;
-  if(gh_game_heat_gain_parameters_002a9978(b->init,b->work,b->save,1,120.0f,&b->player->view,&next))
+  if(orbs){
+   /* Each 1FAB50(1) fills the first empty slot. A partial fill never
+    * rechecks capacity for another payout. */
+   uint8_t *save=b->save.bytes;unsigned left=orbs;
+   for(unsigned i=0;left&&i<6&&i<save[0x156];++i)
+    if(!save[0xa8+i]){save[0xa8+i]=1;--left;}
+  }else if(gh_game_heat_gain_parameters_002a9978(b->init,b->work,b->save,1,120.0f,&b->player->view,&next))
    return stop(c,next?next:0x2a9978,pc,GH_OBJSTEP_UNSUPPORTED);
   const int devil=(word(b->player->view.bytes+0x15f4)&0x1000u)!=0;
   c->sound=(gh_motion_sound_request){.model=b->player_model,.actor=&b->player->view,
-      .bank=devil?2:0,.program=devil?0xc8:0xde};
+      .bank=devil?2:0,.program=devil?0xc8:awards[orbs].program};
   c->stage=3;
  }
  if(c->stage==3){
@@ -99,6 +128,18 @@ gh_object_step_status gh_om_item_heat_benefit_001c1370(gh_om_item_heat_benefit *
  }
  c->frontier=0;return GH_OBJSTEP_OK;
 }
+gh_object_step_status gh_om_item_heat_benefit_001c1370(gh_om_item_heat_benefit *c,
+ const gh_om_item_heat_benefit_bindings *b,const gh_title_player_view *item,uint32_t *pc)
+{return benefit(c,b,item,0x3e2,pc);}
+
+gh_object_step_status gh_om_item_registered_benefit_001c0678(gh_om_item_heat_benefit *c,
+ const gh_om_item_heat_benefit_bindings *b,const gh_title_player_view *item,uint32_t *pc)
+{
+ if(pc)*pc=0;
+ if(!item||!item->bytes||item->size<0x300)return GH_OBJSTEP_ARGUMENT;
+ return benefit(c,b,item,(uint16_t)(word(item->bytes+0x2fc)>>16),pc);
+}
+
 gh_object_step_status gh_om_item_heat_benefit_abort(gh_om_item_heat_benefit *c,uint32_t *pc)
 {
  if(pc)*pc=0;if(!c||!pc)return GH_OBJSTEP_ARGUMENT;

@@ -3853,14 +3853,16 @@ static const gh_om_object *registered_item_spawn_owner(const gh_actor_model *mod
 {
  if(factory)*factory=NULL;
  if(!model||model->native_identity!=model||!model->ready||!model->pools||
-    !model->pools->initialized||!model->pools->objects||
+    !model->pools->initialized||!model->pools->objects||!model->root.bytes||model->root.size<0x300||
     model->pools->object_slots>model->pools->object_capacity)return NULL;
+ const uint16_t kind=h(model->root.bytes+0x2fe);
+ if(kind!=0x3e2&&!gh_om_roulette_orbs(kind))return NULL;
  for(size_t i=0;i<model->pools->object_slots;++i){
   const gh_room_object_binding *binding=model->pools->objects+i;
   if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->owner||!binding->object)continue;
   const gh_om_factory *f=binding->owner;const gh_om_object *o=NULL;
   if(f->bindings.pools!=model->pools||f->bindings.work!=model->work||
-     !gh_om_factory_runtime_item_owner(f,&model->root,0x3e2,&o)||
+     !gh_om_factory_runtime_item_owner(f,&model->root,kind,&o)||
      o!=binding->object||o->handle!=binding->handle||&o->initialization->model!=model)continue;
   if(factory)*factory=f;
   return o;
@@ -3893,8 +3895,8 @@ static int item_drop_profile(const struct voice *v)
  const int16_t room=model->work->room;
  const unsigned program=(unsigned)v->requested_program;
  if(v->registered_item_spawn&&(!registered_item_spawn_live(v)||program!=0xfa))return 0;
- const int drop=program==0xfa&&(v->registered_item_spawn||gh_om_runtime_pickup_supported(room,(uint16_t)kind)||
-    ((room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1)));
+ const int drop=program==0xfa&&((kind==0x3e2||gh_om_roulette_orbs(kind))?
+    v->registered_item_spawn:gh_om_runtime_pickup_supported(room,(uint16_t)kind));
  const int collect=program==0xfc&&(room==0x100||room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
  if(!drop&&!collect)return 0;
  return !h(p)&&h(p+2)==program&&h(p+4)==(collect?0x7cu:0x7au)&&
@@ -4421,8 +4423,14 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data)==0x23fa0&&w(descriptor.data+4)==16000;
  const gh_actor_model *pickup_model=candidate->model;
  const unsigned pickup_room=pickup_model&&pickup_model->work?pickup_model->work->room:0;
+ /* 1C125C and 1C12E0 also issue CORE DF on the ordinary PL00 owner,
+  * independent of the attack-boost timer. Verify the SES and sample below. */
+ const int direct_pickup=candidate->direct_request&&player&&pickup_model->work&&pickup_model->ready&&
+    pickup_model->native_identity==pickup_model&&pickup_model->root.size>=0x15f8&&
+    w(player+0x214)==0x41d220&&pickup_model->pools&&pickup_model->parts_ready;
  const int boost_or_heal_cue=program==0x17&&candidate->requested_program==0xdf&&player&&
-    (((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
+    (direct_pickup||((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&
+      pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
  /* Original1C1370 also requests the same global CORE DE ->PL00 row16.
   * Its complete player/descriptor/sample certificate below is room independent. */
  const int large_currency_cue=program==0x16&&candidate->requested_program==0xde;
@@ -4431,7 +4439,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int pickup_d3_cue=program==11&&candidate->requested_program==0xd3&&
     pickup_model&&pickup_model->work;
  const int currency_cue=program==12&&candidate->requested_program==0xd4&&
-     (pickup_room==0x100||pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
+    (direct_pickup||(pickup_room>=0x100&&pickup_room<=0x103));
  const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&
     (pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
  const int partial_heal_cue=program==10&&candidate->requested_program==0xd2&&
@@ -5797,7 +5805,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(flags||delay)return unsupported(s,0x2cdff0);
  gh_object_source_witness birth_source={0};int birth_source_known=0;
  const gh_om_factory *item_factory=NULL;const gh_om_object *item_spawn=NULL;
- if(!bank&&program==0xfa&&h(model->root.bytes+0x2fe)==0x3e2){
+ if(!bank&&program==0xfa&&(h(model->root.bytes+0x2fe)==0x3e2||gh_om_roulette_orbs(h(model->root.bytes+0x2fe)))){
   item_spawn=registered_item_spawn_owner(model,&item_factory);
   if(origin||part!=-1||!item_spawn)return unsupported(s,0x2cbf78);
  }

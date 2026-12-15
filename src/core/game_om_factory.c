@@ -206,23 +206,28 @@ int gh_om_currency_item(const gh_om_object *o,int16_t room)
  return !o->runtime_created||(!o->source.bytes&&o->runtime_resource_id==0xffff);
 }
 
+unsigned gh_om_roulette_orbs(uint32_t kind)
+{
+ return kind==0x3e0?1u:kind==0x3e1?2u:kind==0x3de?3u:0u;
+}
+
 /* Runtime drops which already share the cOmItem constructor, frame and cleanup. */
 int gh_om_runtime_field_item(uint32_t kind)
 {
  switch(kind){
  case 0x3c1: case 0x3c3: case 0x3c4: case 0x3c8:
  case 0x3d0: case 0x3d1: case 0x3d6: case 0x3d7: case 0x3d8: case 0x3d9:
- case 0x3df: case 0x3e0: case 0x3e1: case 0x3e2: case 0x3e3:
+ case 0x3df: case 0x3e2: case 0x3e3:
   return 1;
  default:
-  return 0;
+  return gh_om_roulette_orbs(kind)!=0;
  }
 }
 
 int gh_om_item_factory_class(uint16_t kind)
 {
  /* The registered 316540 / 1C0068 factory supplies these global DATs. */
- return kind==0x3c1||kind==0x3d7||kind==0x3e2;
+ return kind==0x3c1||kind==0x3d7||kind==0x3e2||gh_om_roulette_orbs(kind);
 }
 
 int gh_om_runtime_item_class(const gh_om_object *o)
@@ -262,7 +267,7 @@ int gh_om_runtime_item_resource(const gh_om_object *o)
 
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
- return gh_om_item_factory_class(kind)||(kind==0x3e0&&room>=0x101&&room<=0x103)||
+ return gh_om_item_factory_class(kind)||
         (kind==0x3d6&&room>=0x100&&room<=0x104)||
         (kind==0x3c4&&room>=0x100&&room<=0x103)||
         (room==0x100&&(kind==0x3c8||kind==0x3d8))||
@@ -316,7 +321,7 @@ gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_ru
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
  const int catapult=kind==0x3bd&&room==0x200;
  const int projectile=kind==0x3be&&(room==0x100||room==0x103||room==0x104||room==0x200);
- const int item=gh_om_item_factory_class(kind)||gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind)||((room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1));
+ const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
  if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!em0f_throw&&!mount&&!catapult&&!projectile&&!item&&!ticket))
   return fail(f,0x30fe68,kind,GH_PLACE_UNSUPPORTED);
  const int weapon=paper||room_weapon;
@@ -509,7 +514,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_item_001c0128(gh_om_f
  const int16_t room=f->bindings.work->room;
  const uint16_t kind=o->runtime_kind;
  if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
- if(!gh_om_runtime_item_resource(o)&&!gh_om_currency_item(o,room)&&!gh_om_runtime_pickup_supported(room,kind)&&((room!=0x100&&room!=0x104)||(kind!=0x3e0&&kind!=0x3e1)))
+ if(!gh_om_currency_item(o,room)&&!gh_om_runtime_pickup_supported(room,kind))
   return GH_PLACE_ARGUMENT;
  void *same=NULL;
  if(gh_room_object_lookup(f->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,f,&same)||same!=o)return GH_PLACE_ARGUMENT;

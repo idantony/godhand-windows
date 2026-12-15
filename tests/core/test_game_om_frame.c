@@ -129,14 +129,14 @@ static uint8_t *runtime_pickup_checks(gh_disc *disc,gh_om_factory_bindings *bind
  const size_t baseline=gh_heap_used(initializer->packet_heap);
  C(!gh_om_factory_bind(&factory,&b,4));gh_om_runtime_create create={0};gh_om_object *object=NULL;
  initializer->work->room=0x200;
- C(gh_om_factory_create_0030fa98(&factory,&create,kind,0xffff,&object)==GH_PLACE_UNSUPPORTED&&!object&&factory.frontier==0x30fe68&&!factory.count);
+ C(gh_om_factory_create_0030fa98(&factory,&create,kind,kind==0x3e0?0:0xffff,&object)==GH_PLACE_UNSUPPORTED&&!object&&factory.frontier==0x30fe68&&!factory.count);
  initializer->work->room=room;
  C(!gh_om_factory_create_0030fa98(&factory,&create,kind,0xffff,&object)&&object&&object->registered&&object->view.size==0x690);
  const uint32_t handle=object->handle;const uint8_t serial=*b.factory_serial;
  C(!gh_om_factory_create_0030fa98(&factory,&create,kind,0xffff,&object)&&object->handle==handle&&*b.factory_serial==serial);
  int original;C(!gh_om_factory_initialize_runtime_item_001c0128(&factory,object,&original)&&original&&object->initialization->model.ready&&
      object->initialization->geometry.bytes&&object->initialization->texture.bytes&&h(save+0x28a)==room&&h(save+0x28c)==kind);
- C(gh_om_runtime_pickup_supported(room,kind)&&!gh_om_runtime_pickup_supported(0x200,kind)&&gh_om_runtime_pickup_supported(0x200,0x3d9));
+ C(gh_om_runtime_pickup_supported(room,kind)&&gh_om_runtime_pickup_supported(0x200,kind)==(kind==0x3e0)&&gh_om_runtime_pickup_supported(0x200,0x3d9));
  uint8_t *raw=object->view.bytes;
  if(kind==0x3e3)C(raw[0x531]==1&&h(raw+0x2fe)==kind&&!w(save+0x68));
  /* Component entry at original settled step3; real fall/proximity remains

@@ -39,15 +39,17 @@ static void box_lottery(gh_om_factory *factory,gh_om_initializer_bindings *initi
  gh_game_collision_solids solids={0};float rate=1;
  gh_game_title_player enemy={0};uint8_t enemy_raw[GH_EM202_BYTES]={0};uint32_t enemy_handle=0;
  static const unsigned rooms[]={0x101,0x100,0x103};
- for(unsigned index=0;index<sizeof(rooms)/sizeof(*rooms);++index)for(unsigned trial=0;trial<4;++trial){
+ static const unsigned seeds[]={2,1,2,1,15,23,42};
+ static const uint16_t drops[]={0x3d7,0x3d7,0,0x3df,0x3e0,0x3e1,0x3de};
+ for(unsigned index=0;index<sizeof(rooms)/sizeof(*rooms);++index)for(unsigned trial=0;trial<sizeof(seeds)/sizeof(*seeds);++trial){
   const unsigned room=rooms[index];
   memcpy(object->view.bytes,original,sizeof(original));initializer->work->room=(int16_t)room;
   write_word(init->enemies+0x534,100);write_word(object->view.bytes+0x560,0xffff);object->view.bytes[0x2f4]=2;
   if(trial==2)object->view.bytes[0x2fe]^=1; /* A mismatched live kind cannot use the lottery. */
-  gh_game_mt_seed_0030f2b0(&init->random,(trial==1||trial==3)?1:2);gh_game_mt expected=init->random;uint32_t draw;
+  gh_game_mt_seed_0030f2b0(&init->random,seeds[trial]);gh_game_mt expected=init->random;uint32_t draw;
   C(!gh_game_mt_next_0030f348(&expected,&draw)); /* Original 2925C0 pity draw. */
   if(trial!=2)for(unsigned i=0;i<(trial==3?2u:3u);++i)C(!gh_game_mt_next_0030f348(&expected,&draw));
-  lottery_probe probe={.factory=factory,.expected_kind=trial==3?0x3df:0x3d7,.reject_once=trial==3};
+  lottery_probe probe={.factory=factory,.expected_kind=drops[trial],.reject_once=trial==3};
   if(trial==3){
    C(!gh_enemy202_construct_00201fa0(enemy_raw,sizeof(enemy_raw),&enemy.view));
    uint16_t kind=0x202,hp=10;memcpy(enemy_raw+0x2fe,&kind,2);memcpy(enemy_raw+0x54a,&hp,2);write_word(enemy_raw+0x564,0x202);

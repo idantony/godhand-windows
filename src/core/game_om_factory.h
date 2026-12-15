@@ -50,6 +50,8 @@ unsigned gh_om_placed_currency_value(int16_t room,uint32_t kind);
 int gh_om_currency_item(const gh_om_object *,int16_t room);
 /* Authored runtime kinds with the ordinary 1C24E8 collection path. */
 int gh_om_runtime_field_item(uint32_t kind);
+/* Number of 1FAB50 calls from the three roulette pickup leaves of 1C0678. */
+unsigned gh_om_roulette_orbs(uint32_t kind);
 /* Class support is independent of the original pickup benefit. E2 uses the
  * original 312238 -> 316540 -> 1C0068 factory branch. */
 int gh_om_item_factory_class(uint16_t kind);

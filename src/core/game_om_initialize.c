@@ -133,9 +133,8 @@ gh_scene_placement_status gh_om_r101_item_initialize_001c0128(gh_om_init_state *
  const int16_t room=b->work->room;
  if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
  const int pickup=o->runtime_created&&gh_om_runtime_pickup_supported(room,kind);
- const int unscaled=o->runtime_created&&(room==0x100||room==0x104)&&(kind==0x3e0||kind==0x3e1);
  const int restored=o->runtime_created&&gh_om_currency_item(o,room);
- if(!ticket&&!placed&&!restored&&!pickup&&!unscaled&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
+ if(!ticket&&!placed&&!restored&&!pickup)return GH_PLACE_ARGUMENT;
  *out=0;
  int original=0;
  gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(s,o,b,&original);

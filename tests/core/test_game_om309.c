@@ -180,11 +180,13 @@ static void verify_placed_item_retirement(gh_om_factory *factory, gh_game_scene_
 }
 
 #include "e2_heat_benefit_fixture.inc"
+#include "roulette_orb_fixture.inc"
 static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bindings *base,
  gh_game_scene_tables *tables,gh_game_collision_solids *solids,uint16_t kind,int16_t room)
 {
  const int heat=kind==0x3e2;
- size_t bytes;uint8_t *data=load(disc,heat?"om/ome2.dat":"om/omd7.dat",&bytes);C(bytes==(heat?5472u:10208u));
+ char path[24];snprintf(path,sizeof(path),"om/om%02x.dat",kind&255u);
+ size_t bytes;uint8_t *data=load(disc,path,&bytes);C(bytes==(kind==0x3d7?10208u:5472u));
  gh_stage_slots slots={0};gh_game_objects *resources=NULL;
  C(!gh_game_objects_create(&slots,1,&resources)&&!gh_stage_slots_reset(&slots,NULL));
  int added=0;C(!gh_game_objects_add_pinned_001fece0(resources,kind,data,bytes,&added)&&added);
@@ -214,7 +216,7 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
  C(gh_om_runtime_pickup_supported(work->room,kind));
  const gh_om_object *owned=NULL;
  C(gh_om_factory_runtime_item_owner(&factory,&object->view,kind,&owned)&&owned==object);
- C(object->initialization->model.ready&&w(object->view.bytes+0x110)==(heat?0x3f800000u:0x40000000u));
+ C(object->initialization->model.ready&&w(object->view.bytes+0x110)==(kind==0x3d7?0x40000000u:0x3f800000u));
  C((w(save+0x28a)&0xffff)==(unsigned)room&&w(save+0x28a)>>16==kind);
  const float position[4]={3.25f,2.0f,-1.5f,1.0f};
  C(!gh_om_r101_item_position_001c2630(object->initialization,(const uint8_t *)position));
@@ -269,6 +271,7 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
  else {
   const gh_om_object *wrong=NULL;
   C(!gh_om_item_heat_benefit_owner(&factory,&object->view,&wrong)&&!wrong);
+  if(gh_om_roulette_orbs(kind))check_orb_benefit(disc,&factory,object,tables);
   object->view.bytes[0x2f6]=3;
   C(!gh_om_r101_item_collect_001c24e8(object->initialization));
   C((w(save+0x28a)&0xffff)==0xffff);
@@ -419,6 +422,9 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e2,0x102);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x103);
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e1,0x101);
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e0,0x101);
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3de,0x101);
  /* Actual CreateObj and 1C0128 dispatch on the registered runtime kind. */
  const struct {uint16_t room,kind;const char *path;uint32_t scale;} drops[]={
   {0x101,0x3c1,"om/omc1.dat",0x3f800000},
