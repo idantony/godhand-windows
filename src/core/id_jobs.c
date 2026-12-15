@@ -7,6 +7,24 @@
 #include <stdint.h>
 #include <math.h>
 #include <string.h>
+#ifdef GH_NATIVE_STARTUP_QA
+#include <stdio.h>
+static unsigned layout_bits(float value){uint32_t bits;memcpy(&bits,&value,4);return bits;}
+static void qa_layout_failure(const gh_id_base *o,const gh_id_frontier *f,int reference)
+{
+ if(!f||f->entry_index>=o->entry_count)return;
+ const gh_id_entry *e=o->entries+f->entry_index;
+ fprintf(stderr,"QA_ID_LAYOUT_STOP {\"pc\":\"%08X\",\"reference\":%d,\"frame\":%u,"
+   "\"entry\":%u,\"count\":%u,\"kind\":%u,\"flags\":%u,\"parent\":%d,"
+   "\"position\":[%u,%u],\"scale\":[%u,%u],\"offset\":[%u,%u],\"speed\":%u,"
+   "\"draw\":[%u,%u,%u,%u]}\n",
+   (unsigned)f->address,reference,(unsigned)o->frame,(unsigned)f->entry_index,
+   (unsigned)o->entry_count,(unsigned)e->kind,(unsigned)e->flags,(int)e->parent_ref,
+   layout_bits(e->pos_x),layout_bits(e->pos_y),layout_bits(e->scale_x),layout_bits(e->scale_y),
+   layout_bits(e->off_x),layout_bits(e->off_y),layout_bits(e->rotation_speed),
+   layout_bits(e->draw_x),layout_bits(e->draw_y),layout_bits(e->draw_scale_x),layout_bits(e->draw_scale_y));
+}
+#endif
 static uint32_t u32(const unsigned char *p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static int s16(const unsigned char *p){unsigned n=p[0]|(unsigned)p[1]<<8;return n>=32768?(int)n-65536:(int)n;}
 static float f32(const unsigned char *p){uint32_t n=u32(p);float f;memcpy(&f,&n,4);return f;}
@@ -79,7 +97,14 @@ static gh_id_error move_policy(gh_id_base *o,gh_id_post_message post,void *ctx,g
  static const uint32_t entry[]={0x2abdc0,0x2ac048,0x2ac1c0,0x2ac298,0x2ac378};
  if(!o)return GH_ID_ARGUMENT;if(f){f->address=0;f->entry_index=0;f->kind=0;}o->first_unported=0;
  if(o->stop||!o->entries)return GH_ID_OK;
- error=reference_rotation?gh_id_layout_rotation_reference(o,f):layout(o,f);if(error)return error;if(!o->playing)return GH_ID_OK;
+ error=reference_rotation?gh_id_layout_rotation_reference(o,f):layout(o,f);
+ if(error){
+#ifdef GH_NATIVE_STARTUP_QA
+  qa_layout_failure(o,f,reference_rotation);
+#endif
+  return error;
+ }
+ if(!o->playing)return GH_ID_OK;
  o->frame=(uint16_t)(o->frame+1);if(o->frame<0x8000&&o->frame>=10000)o->frame=0;
  for(i=0;i<o->entry_count;i++){
   gh_id_entry *e=&o->entries[i];unsigned j;uintptr_t src=(uintptr_t)e->source,base=(uintptr_t)o->source_records.bytes;

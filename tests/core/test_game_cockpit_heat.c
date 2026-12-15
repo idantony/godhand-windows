@@ -128,6 +128,22 @@ int main(int argc,char**argv){
     entry(s,0xa4)->scale_x==1&&!(entry(s,0xc0)->flags&0x8000000)&&word(init->heat+0x14)==1);
   C(fegetround()==modes[mode]);
 
+  /* A full bar falls to zero target. At step 809 the single-precision
+   * correction would be 007420CB. The EE flushes this product before
+   * subtracting it from the still normal width 021128FD. */
+  C(b[0]->entry_count==34&&entry(s,0xa4)==&b[0]->entries[27]);
+  put(init->heat+4,0);put(init->heat+8,0);
+  C(!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
+  for(unsigned i=1;i<=1024;i++){
+   C(!gh_game_cockpit_heat_move_00142060(s,&work,&callbacks));
+   if(i>=808)C(word(fields+0x460+0x268)==0x021128fdu&&
+      word((const uint8_t *)&entry(s,0xa4)->scale_x)==0x021128fdu);
+  }
+  C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
+  put(init->heat+4,0x42f00000);
+  C(!gh_game_cockpit_heat_move_00142060(s,&work,&callbacks)&&
+    word(fields+0x460+0x268)==0x3d4ccccd&&word(init->heat+4)==0x42f00000);
+
   /* Exact max==zero fallback and signed-zero current are valid. */
   put(init->heat,0);put(init->heat+4,0x80000000);
   C(!gh_game_cockpit_room_quit_00141628(s,save,init->heat)&&

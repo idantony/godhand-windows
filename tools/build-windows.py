@@ -216,7 +216,7 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
             "game_enemy_damage", "game_player_frame", "game_om_frame", "se_voice", "audio_events",
             "game_effect_create", "game_room_death_dispatch", "game_enemy_ems",
             "game_actor_motion_step", "game_actor_hierarchy", "game_actor_finish_model",
-            "game_actor_model_trans", "game_actor_shadow_draw", "game_actor_model_draw",
+            "game_actor_model_trans", "game_actor_shadow_draw", "game_actor_model_draw", "id_jobs",
         ):
             driver += ["-DGH_NATIVE_STARTUP_QA=1"]
         compile_object("compile-" + name, driver + ["-c", source, "-o", obj], source, obj)

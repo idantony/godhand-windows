@@ -351,6 +351,17 @@ in each launch receipt to resolve diagnostic line numbers.
   from the original selector and reject mixed motion/SEQ rows. Check HP,
   MT and the room counter on retry. Preserve exit failures separately.
   Batch 182 fixed the stopped CORE4A attachment leak on west-aim92.
+- From batch 184 the private opening verifier and status reader require
+  both west-center and west-aim89 in the same build receipt. Check
+  Completed, FirstZero, FirstContinue and PeakBeforeDeath separately.
+  D/opening187.json binds 3dbba679. The center probe ended after a
+  Retry at tick 11862. The other recording reached eight defeats with
+  22 HP on tick 13623. D/approach-187-walkA.json and walkB record
+  two controller-only alternatives. Neither cleared the room.
+  For an ID layout stop, record the entry and its float bit patterns.
+  Check the producing HUD arithmetic before extending renderer input.
+  In the heat bar, 1426E0 underflows before the width at 1426E4.
+  Keep recorded controls and score separate from any diagnostic build.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

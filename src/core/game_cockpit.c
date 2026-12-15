@@ -220,6 +220,18 @@ static gh_id_error reset_family(gh_game_cockpit*s,unsigned o,int id,int16_t hidd
 static gh_id_error flag_entry(gh_game_cockpit*s,unsigned o,int id,uint32_t set,uint32_t clear){gh_id_entry*e;TRY(work(s,o,id,0,&e));e->flags=(e->flags&~clear)|set;return GH_ID_OK;}
 /* 2A9C98 uses the live canonical current and maximum. Keep the
  * binary32 division under an explicit reference FEnv for room entry too. */
+/* 1426C8, 1426E0, 1426E4 are separate single-precision operations.
+ * In particular, the correction can underflow while the displayed
+ * width is still normal. Keep the EE signed-zero rule local to the
+ * gauge and leave the host floating-point environment untouched. */
+static float heat_result(float value)
+{
+ uint32_t bits;memcpy(&bits,&value,sizeof(bits));
+ if(!(bits&0x7f800000u)){
+  bits&=0x80000000u;memcpy(&value,&bits,sizeof(value));
+ }
+ return value;
+}
 static int heat_ratio_002a9c98(const uint8_t heat[0x18],float *ratio)
 {
  float maximum,current;
@@ -973,7 +985,9 @@ static gh_id_error gameplay_heat_body(gh_game_cockpit*s,const gh_boot_work*work_
   if(lev<0||lev>3||oldlev>3||s->fields[o+0x260]>6)return frame_stop(s,0x142060);
   uint32_t heat_flags=u32(s->fields+o+0x90);
   float smoothed=heat_flags&0x40000000?frame_number(s->fields+o+0x268):heat_ratio;
-  smoothed=add(smoothed,-mul(add(smoothed,-heat_ratio),.1f));
+  const float delta=heat_result(add(smoothed,-heat_ratio));
+  const float correction=heat_result(mul(delta,.1f));
+  smoothed=heat_result(add(smoothed,-correction));
   float gap=add(heat_ratio,-smoothed);
   if(!isfinite(smoothed)||!isfinite(gap))return frame_stop(s,0x2a9c98);
   if(!h[0x10]&&(smoothed>.999f||current>=120.0f)&&!isfinite(frame_number(h+0xc)))

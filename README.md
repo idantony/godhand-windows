@@ -15,6 +15,11 @@ positions from tick 3,330 on the recorded New Game route. Earlier R105
 results below apply to the listed builds. The corrected route still
 needs a fresh run through R100 and R105.
 
+**Corrected New Game replay on `3dbba679`.** A controller recording with
+one changed steering sample reached eight defeats in R100. Gene had 22 HP
+after 13,623 completed ticks with no Retry. The CPU replay stopped on the
+next HUD update. It did not present frames or verify the room exit.
+
 **Windows rendering from New Game into R105.** On `4e4db223`, a hidden
 Direct3D 11 window presented 24,440 scene frames and 90 movie frames in
 24,592 ticks. The run went through R100 and the R003 cutscene into R105
@@ -280,6 +285,10 @@ substantial verified milestones.
 **`92b6f6ae` 的回放变化。** 原版用无符号除法选择敌人的恢复动作。修正这一选择后，
 同一份新游戏输入从第 3,330 步开始出现 R100 位置差异。下列 R105 成绩只适用于
 各自标注的版本。修正后的路线还需重新验证 R100 和 R105。
+
+**修正后的新游戏回放。** 在 `3dbba679` 上，只改动一次摇杆转向输入，R100 的
+击败数达到 8。完成 13,623 步后，玩家还剩 22 点血，全程没有重试。下一步更新
+界面时停止。本次 CPU 回放没有显示画面，也未验证离开该房间。
 
 **Windows 实机从新游戏进入 R105。** 在 `4e4db223` 上，Direct3D 11 隐藏窗口运行
 24,592 步，呈现 24,440 帧场景和 90 帧影片。程序经过 R100 和 R003 过场，进入 R105 时
