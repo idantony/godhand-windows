@@ -163,6 +163,43 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
             !memcmp(&expected,&b.entry.init->random,sizeof(expected)));
     }
     CHECK(release.completed&&release.attempts==release.completed+1);
+    /* 234D30 uses C5C with either original SEQ. Rank is sampled on
+     * entry only. Keep the active pair when the live rank changes. */
+    for(unsigned high=0;high<2;high++){
+        const uint16_t heat=high?0x7fff:0;
+        memcpy(b.entry.save.bytes+0x1c,&heat,2);
+        memcpy(p+0x2f4,&(uint32_t){0x4b00},4);
+        memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+        memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+        p[0x17c3]=(uint8_t)high;
+        const gh_game_mt before=b.entry.init->random;
+        if(!high)for(unsigned bad=0;bad<4;bad++){
+            if(!bad)motion->b.borrowed_resource_handle=1;
+            if(bad==1)p[0x2f6]=1;
+            if(bad==2)p[0x2f7]=1;
+            if(bad==3)enemy->timers.room_weapon_handle=1;
+            gh_enemy202_move denial={.stage=10,.pending_ai_pc=0x234d30};
+            CHECK(gh_enemy202_move_00208be0(&denial,enemy,&player->view,elf,elf_size)&&
+                denial.frontier==0x234d30&&!denial.substate67_motion.active&&
+                !memcmp(&before,&b.entry.init->random,sizeof(before)));
+            p[0x2f7]=p[0x2f6]=0;motion->b.borrowed_resource_handle=0;enemy->timers.room_weapon_handle=0;
+        }
+        for(unsigned step=0;step<2;step++){
+            if(step)memcpy(b.entry.save.bytes+0x1c,&(uint16_t){high?0:0x7fff},2);
+            gh_enemy202_move grab={.stage=10,.pending_ai_pc=0x234d30};
+            const int status=gh_enemy202_move_00208be0(&grab,enemy,&player->view,elf,elf_size);
+            if(grab.frontier!=0x26ea50)fprintf(stderr,"MD2 grab rank%u step%u status%d pc%X phase%u state%X\n",
+                high,step,status,grab.frontier,grab.substate67_stage,word(p+0x2f4));
+            CHECK(status&&grab.frontier==0x26ea50&&word(p+0x2f4)==0x14b00&&
+                (step?!grab.substate67_motion.active:grab.substate67_motion.complete)&&
+                motion->motion.offset==word(res->bytes+0xc5c)&&motion->sequence_offset==word(res->bytes+(high?0xc64:0xc60))&&
+                motion->original_call.blend_frames==10&&motion->original_call.release_previous&&
+                motion->original_call.flags==2*high&&word(p+0x5f0)==(high?39u:29u)-step&&
+                word(p+0x5f4)==29u-step&&(word(p+0x16d0)&0x800000)&&
+                !memcmp(&before,&b.entry.init->random,sizeof(before)));
+        }
+    }
+    puts("PASS registered MD2 C5C grab, both rank pairs, mirror and tracking through rank change");
     memcpy(b.entry.save.bytes+0x1c,saved_heat,2);
     puts("PASS registered unarmed MD2 selector at both distances, release retry and continuation");
     CHECK(!gh_enemy_actor_shutdown_native(enemy));

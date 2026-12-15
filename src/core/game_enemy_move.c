@@ -4502,11 +4502,15 @@ static int registered_em02_pursuit_step(const gh_enemy202_move *s,const uint8_t 
 
 /* The 213E58 call still owns the 2137A4 pair even if the intervening
  * 2705D8 changed the actor state. Authenticate that call on both paths. */
-static int registered_md1_approach_call(const gh_enemy202_move *s,const uint8_t *p)
+static int bound_md1_approach(const gh_enemy202_move *s)
 {
-    if(s->pending_ai_pc!=0x213710||!registered_md1_unarmed_walk(s,p))return 0;
     const unsigned flags=s->runtime.motion->original_call.flags;
     return !(flags&~2u)&&bound_recovery_row(s,0x660)&&completed_registered_motion_call(s,0,10,flags);
+}
+
+static int registered_md1_approach_call(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->pending_ai_pc==0x213710&&registered_md1_unarmed_walk(s,p)&&bound_md1_approach(s);
 }
 
 static int registered_em02_after_drop(const gh_enemy202_move *s,const uint8_t *p);
@@ -9796,6 +9800,9 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
         if(word(p+0x16c4)||!registered_md1_unarmed_walk(s,p)||!registered_own_motion_resource(s)||
            t!=&s->enemy->timers||t->held||t->loose||t->room_weapon_handle||t->room_weapon_factory||
            t->room_weapon_stage||t->room_weapon_drop_stage)return 0;
+        /* The first mode-zero call must still own 213710's 660/664.
+         * A release retry already carries its original selected call. */
+        if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s))return 0;
     }
     if(post_sample)return 1;
     if(half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]||p[0x17c3])return 0;
@@ -11433,6 +11440,21 @@ static int bound_em00_attack_pair(const gh_enemy202_move *s)
 /* 437170 dispatches 20A to 21CD78. Its distance, angle and Heat
  * tests select from these eight MD2 pairs. A resumed attack keeps
  * the SEQ originally issued at 21F658 even if Heat changed. */
+static int registered_unarmed_em0a_grab(const gh_enemy202_move *s,const uint8_t *p)
+{
+    static const uint16_t rows[]={0xc5c};
+    if(s->pending_ai_pc!=0x234d30||!registered_em0a_locomotion_owner(s,p)||
+       s->enemy->timers.room_weapon_factory||!registered_own_motion_resource(s))return 0;
+    const int followup=(s->substate67_stage>=175&&s->substate67_stage<=180)||
+        (s->substate67_stage>=5&&s->substate67_stage<=32);
+    if(!followup){
+        if(half(p+0x2f4)!=0x4b00||p[0x2f6]>1||p[0x2f7])return 0;
+        if(!p[0x2f6])return 1;
+    }
+    const unsigned flags=s->runtime.motion->original_call.flags;
+    return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&bound_attack_pair(s,rows,1);
+}
+
 static int registered_unarmed_em0a_attack(const gh_enemy202_move *s,const uint8_t *p)
 {
     static const uint16_t rows[]={0x93c,0x8d8,0x918,0x8cc,0x924,0x930,0x8f0,0x8e4};
@@ -13325,11 +13347,12 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     /* The AT0F gate guard also takes the original 234DE0 unarmed rows. */
     const int gate_guard=work->room==0x102&&dependency==0x200&&half(p+0x640)==0x10&&
         !p[0x1650]&&!word(p+0x16c4)&&!p[0x2f7];
-    const int registered_grab=registered_default_grab_owner(s,p);
+    const int md2_grab=registered_unarmed_em0a_grab(s,p);
+    const int registered_grab=md2_grab||registered_default_grab_owner(s,p);
     const int wave_em02=dependency==0x202&&(r100_at2_enemy(work,p)||r100_at3_enemy(work,p))&&!p[0x2f7];
     const int gate_em0a=r102_gate_em0a(work,p)&&!p[0x2f7];
     const int arena_em0a=r103_arena_em0a(runtime->entry)&&!p[0x2f7];
-    const int em0a=arena_em0a||(dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||gate_em0a;
+    const int em0a=md2_grab||arena_em0a||(dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||gate_em0a;
     const int arena=r103_arena_jumper(runtime->entry)&&!p[0x2f7];
     /* Both original table rows take 235338; only EM15's success goes to 235A9C. */
     const int boss_grab=r103_arena_boss(runtime->entry)&&!p[0x2f7];
