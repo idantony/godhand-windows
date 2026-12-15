@@ -9,18 +9,19 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R103 arena, all three waves and the start of the twin boss fight.**
-On `d0d40565`, a separate run from a prepared R103 save registered six
-enemy defeats. The sixth enemy reached zero HP at tick 3,832. The room
-counted that defeat at 3,929 and started the boss fight at 3,988. Both
-bosses entered with 621 HP each. Gene stopped attacking after the third
-wave and reached zero HP at 4,951.
+**R103 arena, twin boss fight and Retry.** On `9c92a18b`, a prepared R103
+save led through all three waves. The room registered the sixth defeat at
+tick 3,929. Both bosses entered at 3,988 with 621 HP each. At 5,715 the CPU
+trace showed 414 and 347 HP. Gene fell at 5,846. Choosing Continue restored
+him to 100 HP and reset the encounter. The next attempt reached wave two
+at 7,121. Gene had 50 HP at the 7,139-tick limit.
 
-CPU and native Direct3D replays matched all 4,990 input and state pairs
-and 13 audio waits. Direct3D presented 4,607 scene frames with no draw
-skips or renderer errors. All 445 selected native tests passed. Separate
-CPU runs damaged both bosses. A win and the next story transition remain
-unverified.
+CPU and native Direct3D matched all 7,139 controller samples and gameplay
+states, including the restart, and all 26 audio waits. Direct3D presented
+6,755 scene frames with no draw skips or reported renderer errors. The run
+captured 24 paired world and composite frames. All 445 selected native tests
+passed on this build. A later CPU run on `5786108c` continued through tick
+7,363. Boss victory and the next story transition remain unverified.
 
 **From the R102 gate to the R103 arena.** Starting with a prepared R102 save,
 Gene fought through the double gate with 1 HP and took the next exit.
@@ -58,7 +59,12 @@ frames. Each replay skipped two early drawing intervals. Both reported
 zero renderer errors. All 444 selected native tests passed on this build.
 Twenty optional checks were outside the run.
 
-**R100 New Game.** On `9c233e4f`, the room counter reached eight at tick
+**R100 New Game.** A separate CPU run on `5786108c` matched the recorded
+input and state through tick 17,910. The transformed enemy reached zero
+HP at 17,897. The room count stayed at 9 of 12 and the run stopped during
+an attached effect update. The route from New Game to R103 remains open.
+
+**Earlier R100 Direct3D run.** On `9c233e4f`, the room counter reached eight at tick
 9,448. This count includes scripted events. The 11,000-tick Direct3D run
 presented 10,850 scene frames and 90 movie frames. All 9,135 player
 updates matched the CPU run with identical timing. The last gate sample
@@ -159,14 +165,16 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R103 竞技场三波战斗与双 Boss 开场。** 在 `d0d40565` 上，从单独准备的 R103 存档开始，
-游戏共登记六次击破。第六名敌人在第 3,832 步生命归零，第 3,929 步房间登记击破，
-第 3,988 步进入双 Boss 战。两名 Boss 登场时各有 621 点生命。第三波结束后停止攻击，
-Gene 在第 4,951 步生命归零。
+**R103 竞技场、双 Boss 战与重试。** 在 `9c92a18b` 上，从单独准备的 R103 存档打完三波敌人。
+房间在第 3,929 步登记第六次击破，第 3,988 步两名 Boss 各以 621 点生命登场。
+第 5,715 步的 CPU 记录中，两人分别剩 414 和 347 点生命。Gene 在第 5,846 步倒下。
+选择「继续」后，Gene 恢复到 100 点生命，战斗重置。第二次挑战在第 7,121 步进入第二波，
+到第 7,139 步的测试上限时 Gene 剩 50 点生命。
 
-CPU 与原生 Direct3D 回放的 4,990 组输入和状态、13 次音频等待全部吻合。
-Direct3D 全程未跳绘，实际呈现 4,607 帧场景，渲染器未报错。选中的 445 项原生测试全部通过。
-另行测试的 CPU 路线中，两名 Boss 均已受到伤害。尚未验证战胜两人和后续剧情转换。
+CPU 与原生 Direct3D 的 7,139 组手柄输入和游戏状态全部吻合，覆盖重试过程，26 次音频等待一致。
+Direct3D 全程未跳绘，实际呈现 6,755 帧场景，渲染器未报错。采集了 24 对场景与界面合成画面。
+该版本选中的 445 项原生测试全部通过。后续 `5786108c` 的 CPU 回放推进到第 7,363 步。
+尚未验证击败双 Boss 和后续剧情转换。
 
 **从 R102 双扇门抵达 R103 竞技场。** 从 R102 预备存档开始，Gene 经战斗后以 1 点生命
 穿过双扇门。在 `6b6a8043` 的回放中，第 17,391 步按圆圈键走向出口，
@@ -193,7 +201,11 @@ Direct3D 回放的 17,004 组输入与状态全部吻合，前段跳过两段绘
 16,781 组输入和状态全部匹配，实际呈现 758 帧场景。两次回放均跳过前段两段绘制，
 渲染器均未报错。该版本通过了本轮选中的 444 项原生测试，另有 20 项可选检查未运行。
 
-**R100 新游戏实测。** 在 `9c233e4f` 上，第 9,448 步登记第 8 次击破，房间计数包含脚本事件。
+**R100 新游戏实测。** 在 `5786108c` 的独立 CPU 回放中，前 17,910 步的输入和状态全部一致。
+变身敌人在第 17,897 步生命归零。房间计数仍为 9／12，随后在附着特效更新时停止。
+从新游戏连续打到 R103 的路线尚未打通。
+
+**此前的 R100 Direct3D 实测。** 在 `9c233e4f` 上，第 9,448 步登记第 8 次击破，房间计数包含脚本事件。
 Direct3D 运行 11,000 步，呈现 10,850 帧场景和 90 帧过场影像。
 9,135 次主角更新的状态和时序均与 CPU 记录一致。最后一次检查门状态时，
 还有 4 名活跃敌人，两扇门都未打开。Gene 剩 2 点生命。

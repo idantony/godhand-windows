@@ -9,6 +9,18 @@ below. Sync the installed skill separately from tracked Git blobs.
 
 ## R103 arena retry and R100 New Game integration
 
+- D/ids43device.json ties CPU and Direct3D to the same D/source43 freeze
+  as D/native43f.json (445 passed). D/device43b matched all 7,139 inputs
+  and states plus 26 audio waits. 6,755 scene presentations and 24 paired
+  captures, no skips or reported renderer errors. The earlier device43
+  requested a world capture during Retry at tick 6072 and failed. Retain
+  that evidence separately. Use 6126 to see gameplay after the reset.
+- D/source44 (`5786108c`) covers the post-Retry MD0 guard at 7140.
+  D/ids44.json binds five routes including two through tick 7363 with
+  different comparison bounds and observed waits. D/ids44special.json
+  binds the separate New Game replay through 17910. Try the new inline
+  segment plan in D/batch/fan44b.json. Its back branch is exploratory
+  after 6710 and stops at 6760 in the second twin's 1250 recoil counter.
 - D/source43 (`9c92a18b`) includes both paths. D/ids43cpus.json ties the
   two CPU launches and 11 focused tests to this freeze. D/retry43 compared
   all 7,139 raw/state pairs against D/batch/run42/press. Its arena report
@@ -16,7 +28,7 @@ below. Sync the installed skill separately from tracked Git blobs.
   becomes available at 6010, the continue count increments at 6016, player
   HP is 100 at 6072 and both bosses return to 621 at 6092. Epoch 3 begins
   wave one at 6126 and wave two at 7121. This proves no boss victory. The
-  longer recording fails on a new stamp 2 contact at 7140 after retry.
+  longer recording on the previous build stops on a stamp 2 contact at 7140.
 - The separate New Game input is in the R100 nine-counter evidence folder.
   Follow SPECIAL-HANDOFF.md and SPECIAL-REPLAY.ps1. arenaSpecial43 matches
   all 17,910 completed ticks against special25. It stops at 003041B8 in
