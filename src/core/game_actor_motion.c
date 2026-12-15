@@ -1076,14 +1076,14 @@ static int transform_recoil_row(const gh_actor_motion_bindings *b,size_t motion,
 
 int gh_actor_motion_bound_transform_recoil(const gh_actor_motion *m,int landing)
 {
- return bound_transform_call(m,landing?5:2)&&
+ return bound_zero_start_call(m,landing?5:2)&&
     transform_recoil_row(&m->b,m->motion.offset,m->sequence_offset,landing)&&
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }
 
 int gh_actor_motion_bound_transform_wall(const gh_actor_motion *m,int recovery)
 {
- return bound_transform_call(m,3)&&
+ return bound_zero_start_call(m,3)&&
     (registered_transform_row(&m->b,recovery?0x584:0x578,m->motion.offset,m->sequence_offset)||
      registered_transform_row(&m->b,recovery?0x5a8:0x59c,m->motion.offset,m->sequence_offset))&&
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
