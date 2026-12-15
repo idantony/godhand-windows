@@ -48,7 +48,26 @@ use different controllers and builds. Do not substitute their exit setup.
   on row 138. At 24923, row 1AC, the second hit selected 20D348 after
   temporary damage. Use QA_SQUARE_COUNTER_STOP to distinguish this from
   a rejected contact. west-forward101 matched 25227 ticks and finished
-  25466 at full health. EM27 returned to idle. Check stamp 3 at 218C48.
+  25466 at full health. EM27 returned to idle. Stamp 3 reached 218C48.
+- D/source105 at d18c6b56 passed 445 selected native tests. D/ids105all.json
+  binds main, CPU, the native report and both launches. The second Square
+  reached the original 20D348 timer class 27438C and cue 7C. It restored
+  HP to 318. The counter used MD0 row 39C. At 24943 west-punch105 met that
+  guard on a third strike (power 6, program 10, sample 19, flags C0).
+  The isolated owner tests include a paused cue, timer RNG and mirrored
+  entry and exit. The control case west-forward105 matched 25553 ticks
+  at full health. Stamp 3 advanced from mode 2 walk (840/844) to the
+  21CD78 selector, row 8CC. Its original 58:1E record stopped at 14FB48.
+  Never infer that the room is cleared from a verified replay prefix.
+- D/source107 at 5b6d442a passed seven focused tests. D/ids107all.json pins
+  the new Windows main, CPU, test report and two launches. west-punch107
+  matched the 24942 complete states from west-punch106. At 24943 the
+  expired timer reached 20B1E8 and restored HP. 43B140[227 - 205] selects
+  23D860 and the 3BC/3C0 pair. The deflection now runs through 24952.
+  Next inspect 26EE40, stage 107 at tick 24953, in default_deflect.decision.
+  west-forward107 matched 25553 states before the same 58:1E stop. Use
+  each route's own -post.txt and -exact.json. D/source105 is the last
+  445-test run. Keep the two results distinct.
 
 ## Single integration source and exit tests
 

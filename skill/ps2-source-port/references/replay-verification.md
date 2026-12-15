@@ -414,16 +414,22 @@ Version recorded input formats and preserve changed analog fields during
 deduplication. Keep the comparable archive schema stable when accepting an
 older recording or adding supported input columns.
 
-## Bring parallel gameplay branches together
+## Keep one integration checkout
 
-When two rooms share motion, damage or save code, merge their pinned commits
-in a separate worktree while development continues. Read both parents and the
-common ancestor for each overlapping change. Run each room's existing
-recording with its own starting profile and input clock on the same combined
-executable. A controller tape indexed by a player update can issue several
-samples in one update. Preserve that indexing when the other room uses a raw
-sample per game tick. If RNG or event timing changes, keep the first differing
-state and verify the actual outcome on the new build.
+Choose one writer for shared motion, damage and save code. Before a build,
+verify the repository, active path and branch, and check for unresolved
+index entries. For a reproducible snapshot also require a clean checkout.
+When consolidating existing branches, record each handoff commit and its
+integrated revision. Preserve unfinished changes separately. Review both
+parents and their common ancestor where edits overlap. Leave other writers
+idle after the handoff.
+
+Use the same frozen executable for independent routes. Give each run its
+own profile and output directory. Compare with the matching earlier input
+clock and state history. A controller tape indexed by a player update can
+issue several samples in one update. Preserve that indexing when the other
+room uses a raw sample per game tick. If RNG or event timing changes, keep
+the first differing state and verify the actual outcome on the new build.
 
 ## Reuse verified static inputs
 
