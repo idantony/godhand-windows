@@ -80,7 +80,9 @@ static gh_player_frame_status player_action_prompt(
  *frontier=0;
  if(!target->handle)return GH_PLAYER_FRAME_OK;
  const gh_player_frame_bindings *b=&bindings->frame;
- if(!b->work||(b->work->room!=0x100&&b->work->room!=0x101&&b->work->room!=0x102&&b->work->room!=0x103)){
+ /* 2DC108 and 2DBD40 test the player and battle state before
+  * 2DB7E0 chooses priority 8 or 7. Neither reads a room number. */
+ if(!b->work){
   *frontier=entry;return GH_PLAYER_FRAME_UNSUPPORTED;
  }
  const gh_title_player_view *player=b->current_player;

@@ -392,6 +392,19 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
    buttons.entries[1].callback_id10==0x2dc1d0);
  put(init->enemies+0x514,1);prompt.view.alias_f0=NULL;
  C(!gh_game_player_interact_prompt_002dc108(&b,&prompt,&pc)&&!pc&&!buttons.entries[2].callback_id10);
+ /* Both priority paths are selected by the target, not the room.
+  * R105 can publish this command while running between encounters. */
+ work.room=0x105;
+ C(!gh_game_player_interact_prompt_002dc108(&b,&prompt,&pc)&&!pc&&!buttons.entries[2].callback_id10);
+ put(init->enemies+0x514,0);
+ C(gh_game_player_interact_prompt_002dc108(&b,&prompt,&pc)==GH_PLAYER_FRAME_ARGUMENT&&pc==0x2dc108);
+ prompt.view.alias_f0=(uint8_t *)target_pos;
+ C(!gh_game_player_interact_prompt_002dc108(&b,&prompt,&pc)&&!pc&&
+   buttons.entries[2].priority==7&&buttons.entries[2].life==7&&buttons.entries[2].callback_id10==0x2dc1d0);
+ target_pos[0]=1.25f;
+ C(!gh_game_player_interact_prompt_002dc108(&b,&prompt,&pc)&&!pc&&
+   buttons.entries[3].priority==8&&buttons.entries[3].life==7&&buttons.entries[3].callback_id10==0x2dc1d0);
+ work.room=0x101;put(init->enemies+0x514,1);
  /* Original 1FAC58 reads CoreSave+0xA8 on Circle's local skill gate. */
  uint8_t save[0xa9]={0};
  b.frame.save=(gh_core_save_view){save,sizeof(save)};
