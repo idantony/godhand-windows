@@ -456,6 +456,7 @@ static int registered_em02_square_owner(const gh_enemy_actor *enemy,const uint8_
     gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
 }
 
+static float number(const uint8_t *);
 static int registered_em03_attached_triangle(const gh_enemy_actor *,const uint8_t *);
 static int registered_em00_heat_triangle(const gh_enemy_actor *,const uint8_t *);
 static int registered_card_triangle_sample(const gh_enemy_actor *,const uint8_t *,int);
@@ -1244,6 +1245,13 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     word(p+0x16d4)!=0x08000000u||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned state=word(p+0x2f4);
+ /* 23B094..23B240 selects 7C4/7C8 for both variants. 274238
+  * can suspend on its cue with the original guard still bound. */
+ if(word(p+0x16d0)==0x04202402u)
+    return effect==0x12&&enemy->entry.request.object_kind==0x202&&
+       enemy->entry.initialize.model.occurrence==1&&p[0x1650]==enemy->entry.request.appearance&&
+       isfinite(number(p+0x173c))&&owned_reaction_invocation_flags(enemy,0)&&
+       arena_motion_sample(m,p,0x7c4,3,0,0);
  const int post=state==0x0101u||(state==0x7000u&&effect==0x12);
  if(word(p+0x16d0)==0x04200402u){
     if(effect==0x12&&(post||attached_recovery_action(state))&&
@@ -1276,6 +1284,14 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
     if(word(p+0x2f4)==0x14700)return 1;
  }else{
     if(!registered_em03_attached_sample(enemy,p,0x12))return 0;
+    if(word(p+0x16d0)==0x04202402u){
+       const unsigned state=word(p+0x2f4),hp=half(p+0x54a);
+       if((state&~0x01000000u)==0x16900u)return hp<=half(p+0x548);
+       /* 20B1E8's expired branch still needs stun and impact. Both
+        * outputs must carry the HP saved by this exact contact. */
+       return state==(number(p+0x173c)>0?0x01006900u:0x6f00u)&&hp>12&&hp<=half(p+0x548)&&
+          word(p+0x17ac)==hp&&word(p+0x17b4)==12;
+    }
     if(word(p+0x2f4)==0x00071600u)return 1;
     if(p[0x2f6]==1)return word(p+0x16d0)==0x04200402u||word(p+0x17b4)==12||word(p+0x17b4)==10;
  }
@@ -3663,7 +3679,7 @@ static gh_actor_motion_status finish_transform_d140_counter(gh_enemy202_hit_call
 
 /* 430E3C and 430E5C map Give07 and Give12 to 20B05C. After
  * 23AFD8 sets 2000, 274258 skips the duration draw on re-entry. */
-enum { MD2_GUARD_CUE = 56, MD0_GUARD_CUE = 57 };
+enum { MD2_GUARD_CUE = 56, ORDINARY_GUARD_CUE = 57 };
 static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
     const gh_title_player_view *player,unsigned rank,int resumed)
 {
@@ -3684,24 +3700,27 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
         m->motion.offset==word(m->b.resource+0xb74)&&m->sequence_offset==word(m->b.resource+0xb78);
 }
 
-/* 430E5C sends Give12 to 20B05C. On the 39C guard, 20B190
- * restores saved HP even when the preceding damage clamped it to zero. */
-static int arena_md0_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+/* 430E5C sends Give12 to 20B05C. 20B190 restores saved HP.
+ * The 39C guard also covers a lethal contact, while the attached
+ * MD1 profile retains the existing nonlethal Take precondition. */
+static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
     const gh_title_player_view *player,unsigned rank,int resumed)
 {
     const gh_enemy_entry *entry=&enemy->entry;
     const uint8_t *p=entry->object.view.bytes;
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
-    return rank==1&&r103_first_wave_em00(enemy)&&entry->initialize.model.occurrence==0&&
+    const int attached=entry->request.dependency_kind==0x203;
+    return rank==1&&
         (resumed?state==0x01006900u:(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
-        p[0x1650]==entry->request.appearance&&registered_default_triangle_owner(enemy,p,0x12)&&
-        isfinite(number(p+0x173c))&&(!resumed||number(p+0x173c)>0)&&
-        registered_player_take(enemy,body,player,0x204)&&
+        p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&(!resumed||number(p+0x173c)>0)&&
+        registered_player_take(enemy,body,player,attached?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
-        owned_reaction_invocation(enemy)&&
-        arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac));
+        (attached?(saved>12&&registered_em03_attached_sample(enemy,p,0x12)):
+            (r103_first_wave_em00(enemy)&&entry->initialize.model.occurrence==0&&
+             registered_default_triangle_owner(enemy,p,0x12)&&owned_reaction_invocation(enemy)&&
+             arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac))));
 }
 
 static gh_actor_motion_status finish_default_d140_counter(gh_enemy202_hit_call *call,
@@ -4389,15 +4408,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return selected?GH_ACTOR_MOTION_OK:stop(frontier,0x20d140);
     }
     if(call->phase==55)return stop(frontier,0x20d140);
-    if(call->phase==MD2_GUARD_CUE||call->phase==MD0_GUARD_CUE){
-        const int md0=call->phase==MD0_GUARD_CUE;
-        if(!(md0?arena_md0_guard_take(enemy,body,player,rank,1):arena_md2_guard_take(enemy,body,player,rank,1))||
+    if(call->phase==MD2_GUARD_CUE||call->phase==ORDINARY_GUARD_CUE){
+        const int ordinary=call->phase==ORDINARY_GUARD_CUE;
+        if(!(ordinary?ordinary_guard_take(enemy,body,player,rank,1):arena_md2_guard_take(enemy,body,player,rank,1))||
            call->reacted||call->effect!=(half(body->bytes+0x46)==0x12?0x12:0)||
            call->counter.owner!=&enemy->entry||call->counter.phase!=1||
            call->counter.sound.model!=&enemy->entry.initialize.model.model||
            call->counter.sound.actor!=&enemy->entry.object.view||
            call->counter.sound.bank||call->counter.sound.program!=0x7c)return stop(frontier,0x274238);
-        return finish_kind_one_counter(call,&enemy->entry,rank,md0?COUNTER_ORDINARY:COUNTER_MD2_FRONT,frontier);
+        return finish_kind_one_counter(call,&enemy->entry,rank,ordinary?COUNTER_ORDINARY:COUNTER_MD2_FRONT,frontier);
     }
 
     /* 20A2F4 rejects a new contact while the existing hit is cooling. */
@@ -4542,8 +4561,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * threshold after CAC8. D398 has no rank-one draw. */
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
     const int attached_hurt=attached&&word(p+0x2f4)==0x10101u;
+    const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
+    if(attached_guard&&(rank!=1||(call->phase&&call->effect!=effect)||
+       (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
+        return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==1&&(attached_recovery||attached_swing||attached_hurt)))||(!finishing_swing&&p[0x2f6]!=1)||
+       ((rank!=2&&!(rank==1&&(attached_recovery||attached_swing||attached_hurt||attached_guard)))||(!finishing_swing&&p[0x2f6]!=1)||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
@@ -5181,12 +5204,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 word(p+0x17ac),rank,word(p+0x760),word(p+0x173c),p[0x17bc],flags,behavior,status,
                 body->state->heat[0x10],word(player->bytes+0x5fc),body->state->random.index);
 #endif
-        const int md0_guard=effect==0x12&&arena_md0_guard_take(enemy,body,player,rank,0);
-        if(ordinary_counter_retake||md0_guard){
+        const int ordinary_guard=effect==0x12&&ordinary_guard_take(enemy,body,player,rank,0);
+        if(attached_guard&&!ordinary_guard)return stop(frontier,0x20b05c);
+        if(ordinary_counter_retake||ordinary_guard){
             /* Give07/12 default ->20B05C, before the ordinary probes.
              * The registered 39C guard restores even a lethal contact. */
             const float facing=number(p+0x760),timer=number(p+0x173c);
-            if((!md0_guard&&!half(p+0x54a))||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
+            if((!ordinary_guard&&!half(p+0x54a))||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
                !enemy->entry.object.view.alias_f0||!player->alias_f0)
                 return stop(frontier,0x20b05c);
             float from[3],to[3],angle;
@@ -5200,7 +5224,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             if(fabsf(angle)>1.5707964f||facing>=1.5707964f)
                 return stop(frontier,0x20b05c);
             if(timer>0){
-                if(md0_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
+                if(ordinary_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
                    call->effect!=0x12||call->reacted))return stop(frontier,0x20b1b0);
                 /* CAC8 selector1 draws once, then Give07/12 necessarily fail.
                  * 20B15C skips B168's frand at levels 1 and 2. 274238 sees existing2000 and
@@ -5209,8 +5233,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 if(gh_game_mt_next_0030f348(&body->state->random,&draw))
                     return stop(frontier,0x31cfe0);
                 restore_counter_hp(p);
-                if(md0_guard){
-                    call->phase=MD0_GUARD_CUE;
+                if(ordinary_guard){
+                    call->phase=ORDINARY_GUARD_CUE;
                     return finish_kind_one_counter(call,&enemy->entry,rank,COUNTER_ORDINARY,frontier);
                 }
                 if(rank2_counter_retake){
