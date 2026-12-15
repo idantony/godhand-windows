@@ -1051,15 +1051,17 @@ static int card_behavior(const uint8_t *p,unsigned expected)
  * 20B05C via 430E30. Bind the actual 23B074 counter SEQ and keep
  * the positive-timer 20B140 probe separate from 20B1E8. */
 static int r105_expired_counter_take(const gh_enemy_actor *enemy,const uint8_t *p,
- const gh_hitarea_object *body,const gh_title_player_view *player)
+ const gh_hitarea_object *body,const gh_title_player_view *player,int deflected)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
- return word(p+0x2f4)==0x01016900u&&word(p+0x16d0)==0x04202402u&&
+ /* 20B1E8 restores saved HP and replaces the state, but both post
+  * calls still observe the counter motion and the same published Take. */
+ return word(p+0x2f4)==(deflected?0x6f00u:0x01016900u)&&word(p+0x16d0)==0x04202402u&&
     word(p+0x16d4)==0x08000000u&&p[0x17bc]==2&&p[0x17bd]==2&&
     !word(p+0x6ec)&&word(p+0x560)==0x3c3&&isfinite(number(p+0x173c))&&
-    number(p+0x173c)<=0&&!body->state->heat[0x10]&&
-    registered_player_ledger(enemy,body,player)&&!word(player->bytes+0x5fc)&&
-    square_combo_packet(body)&&half(p+0x54a)>word(body->bytes+0x4c)&&
+    number(p+0x173c)<=0&&registered_player_ledger(enemy,body,player)&&
+    !word(player->bytes+0x5fc)&&square_combo_packet(body)&&half(p+0x54a)>word(body->bytes+0x4c)&&
+    (!deflected||(word(p+0x17ac)==half(p+0x54a)&&word(p+0x17b4)==word(body->bytes+0x4c)))&&
     gh_enemy_entry_model_is_r105_em27(m->b.model)&&owned_reaction_invocation_flags(enemy,2)&&
     arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
@@ -4916,7 +4918,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         opening_move==0x01016900u&&effect==7&&
         registered_default_contact_owner(enemy,p,effect)&&registered_default_counter_owner(enemy,body,player);
     const int expired_em27=dependency==0x227&&rank==1&&effect==7&&
-        r105_expired_counter_take(enemy,p,body,player);
+        r105_expired_counter_take(enemy,p,body,player,0);
     const int ordinary_counter_retake=(rank2_counter_retake||(opening_square_contact&&opening_move==0x01016900u)||
         (rank==1&&(r103_md1_counter_retake(enemy,body,player)||registered_default_counter_owner(enemy,body,player)||
             (canonical_triangle&&isfinite(number(p+0x173c))&&number(p+0x173c)<=0))))&&
@@ -6199,7 +6201,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
         (registered_md2_amplified_post(enemy,body,amplified_source,0)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
-    const int r105_square=effect==7&&r105_combo_square(enemy,p,body,amplified_source,1);
+    const int r105_square=effect==7&&(r105_combo_square(enemy,p,body,amplified_source,1)||
+        r105_expired_counter_take(enemy,p,body,amplified_source,1));
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
@@ -6716,7 +6719,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         return stop(frontier, 0x271d7c);
     const int charge_body=call->effect==0x2f&&!manager_active&&!amplified&&
         reaction==0x0301&&!p[0x2f6]&&!p[0x2f7]&&registered_em0a_body_take(enemy,0x2f);
-    const int r105_square=take_effect==7&&!call->effect&&r105_combo_square(enemy,p,body,player,1);
+    const int r105_square=take_effect==7&&!call->effect&&(r105_combo_square(enemy,p,body,player,1)||
+        r105_expired_counter_take(enemy,p,body,player,1));
     if ((!r105_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&

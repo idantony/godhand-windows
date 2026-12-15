@@ -79,7 +79,25 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   C(!stopped&&deflection.phase==5&&deflection.reacted&&word(a+0x2f4)==0x6f00&&
     (word(a+0x548)>>16)==318&&word(a+0x17ac)==318&&word(a+0x17b4)==6&&
     !memcmp(&initial,&b->entry.init->random,sizeof(initial)));
-  puts("PASS R105 EM27 expired counter restores the third Give07 and selects 6F without a draw");
+  deflection.phase=8;
+  put(a+0x5b4,0);put(a+0x17ac,312);
+  C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
+  put(a+0x17ac,318);put(a+0x17b4,4);
+  C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
+  put(a+0x17b4,6);
+  C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==10&&
+    word(a+0x5b8)==0x42b40000&&!memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+  deflection.phase=9;
+  a[0x2f6]=1;
+  C(gh_enemy202_impact_00271810(&deflection,enemy,&player,&pc)&&pc==0x271810&&deflection.phase==9);
+  a[0x2f6]=0;
+  gh_game_mt after=initial;
+  uint32_t draw;
+  for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&after,&draw));
+  C(!gh_enemy202_impact_00271810(&deflection,enemy,&player,&pc)&&deflection.phase==10&&
+    deflection.impact.bank==0x58&&deflection.impact.index==0x10&&
+    !memcmp(&after,&b->entry.init->random,sizeof(after)));
+  puts("PASS R105 EM27 counter deflects the third Give07, with retained stun and three impact draws");
   goto release_contact;
  }
  /* The transition must reject an incorrect bind before charging Heat,
