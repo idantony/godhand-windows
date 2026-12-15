@@ -192,9 +192,11 @@ static int arena_md2_rear_dispatch(const gh_enemy202_move *s)
  return steps&&word(steps)==0x24e6f4&&word(steps+4)==0x24eb58&&leaf&&word(leaf)==0x24e75c;
 }
 
-/* Before C1 the 930 sample owns the Take. 24DB6C sets step 2 only
+static int registered_md2_square_input(const gh_enemy202_move *,const uint8_t *,int);
+
+/* The original sample owns the Take until C1. 24DB6C sets step 2 only
  * after the angle test. The rear 43E318 leaf has no row-selection draw. */
-static int arena_md2_amplified_reaction(const gh_enemy202_move *s,const uint8_t *p)
+static int arena_md2_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  const int continuation=s->state1_phase==6&&p[0x2f6]==3;
  const int rear_phase=s->state1_phase>=30&&s->state1_phase<=40;
@@ -213,13 +215,13 @@ static int arena_md2_amplified_reaction(const gh_enemy202_move *s,const uint8_t 
  }else{
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0d8,4);
     if(!leaf||word(leaf)!=0x24dd3c||s->state1_phase>18)return 0;
-    if(s->state1_phase<=6)return !row&&gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
+    if(s->state1_phase<=6)return !row&&registered_md2_square_input(s,p,1);
     if(row!=0x9d0&&row!=0x9d8)return 0;
  }
  const uint16_t flags=rear?0x40:0;
  if(s->state1_phase==(rear?30:7)){
     const gh_actor_motion_call *call=&s->substate67_motion;
-    if(!call->active)return !rear&&gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
+    if(!call->active)return !rear&&registered_md2_square_input(s,p,1);
     return recovery_call_has_row(s,row)&&call->next.model==s->runtime.motion->b.model&&
         call->next.work==s->runtime.entry->b.work&&call->next.resource_bytes==s->runtime.entry->resource.file_extent&&
         !call->start_frame_bits&&call->blend_frames==2&&call->flags==flags&&call->release_previous;
@@ -230,14 +232,18 @@ static int arena_md2_amplified_reaction(const gh_enemy202_move *s,const uint8_t 
 /* Ordinary4B/SEQ100 and a positive-stun ADC both let player Give7 select
  * 0101. That selector shares24DA80/43E0D8 with Triangle. Authenticate the
  * committed Take and distinct issued receipts, not the player's next AI. */
-static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_md2_square_input(const gh_enemy202_move *s,const uint8_t *p,int arena)
 {
- if(s->enemy&&s->runtime.entry->request.object_kind==0x204)
-    return word(p+0x2f4)==0x101u&&arena_md2_amplified_reaction(s,p);
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
-    !registered_md2_stun_context_owner(s)||invalid_registered_motion_witness(s)||
+    (!arena&&!registered_md2_stun_context_owner(s))||invalid_registered_motion_witness(s)||
     s->runtime.motion->b.borrowed_resource_snapshot_known||
     !positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]||p[0x2f7]||p[0x17c3])return 0;
+ if(arena){
+    if(half(p+0x3ac)==0x900)return gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
+    if(half(p+0x3ac)||word(p+0x16d0)!=0x04200082u||word(p+0x16d4)!=0x08000000u||
+       !isfinite(number(word(p+0x17cc)))||!(number(word(p+0x17cc))>0)||
+       s->enemy->timers.held||s->enemy->timers.room_weapon_handle||s->enemy->timers.room_weapon_stage)return 0;
+ }
  const int amplified=(half(p+0x3ac)&0x100u)&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xc5c);
  const int stunned=!(half(p+0x3ac)&0x100u)&&isfinite(number(word(p+0x17cc)))&&
     number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
@@ -259,6 +265,13 @@ static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *
  return (((power==3||power==4)&&program==100)||(power==6&&program==10))&&
     word(p+0x17b4)==power*(amplified?2u:1u)&&
     word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4);
+}
+
+static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(s->enemy&&s->runtime.entry->request.object_kind==0x204)
+    return word(p+0x2f4)==0x101u&&arena_md2_square_reaction(s,p);
+ return registered_md2_square_input(s,p,0);
 }
 
 /* The registered EM0A front leaf at43E0D8 uses the existing9D0/9D8
@@ -333,7 +346,7 @@ static int registered_md2_front_stun_motion(const gh_enemy202_move *s,const uint
     if(b->model!=&s->runtime.entry->initialize.model.model||b->model->motion_owner!=motion||
        b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
        b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
-       !gh_actor_motion_registered_em0a_resource(b)||!motion->complete||
+       (!gh_actor_motion_registered_em0a_resource(b)&&!arena_md2_recovery_actor(s,p,0x9e0))||!motion->complete||
        motion->motion.size!=b->resource_bytes||!call->complete||!call->release_previous||
        call->model!=b->model||call->work!=b->work||call->resource!=b->resource||
        call->resource_bytes!=b->resource_bytes||call->motion_offset!=motion->motion.offset||
@@ -967,8 +980,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int em27_rear_probe=triangle&&s->state1_phase==6&&!p[0x2f6]&&
         positive_hp(p)&&half(p+0x2f4)==0x0101&&registered_unarmed16_owner(s,p);
     const int md2_rear=triangle&&arena_em0a&&
-        ((s->state1_phase==6&&(!p[0x2f6]||p[0x2f6]==3))||s->state1_phase>=30)&&
-        arena_md2_amplified_reaction(s,p);
+        ((s->state1_phase==6&&((!p[0x2f6]&&half(p+0x3ac)==0x900)||p[0x2f6]==3))||s->state1_phase>=30)&&
+        arena_md2_square_reaction(s,p);
     if(triangle&&arena_em0a&&s->state1_phase>=30&&!md2_rear)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     if(md2_rear&&s->state1_phase==6&&p[0x2f6]==3){
@@ -1127,9 +1140,11 @@ rear_reaction:
     }
     /* Reject a stale paused call before turning or advancing its sample.
      * 24E140 clears 568 and 24E168 skips the short wait during stun. */
-    const int boss_stun=boss_triangle&&s->state1_phase>=11&&s->state1_phase<=16&&
-        number(word(p+0x17cc))>0;
-    if(boss_stun&&(half(p+0x568)||!registered_boss_front_stun_motion(s,p)||
+    const int front_stun=triangle&&s->state1_phase>=11&&s->state1_phase<=16&&number(word(p+0x17cc))>0;
+    const int boss_stun=boss_triangle&&front_stun;
+    const int arena_stun=arena_em0a&&front_stun&&(word(p+0x16d0)&0x80u)&&!p[0x17c3];
+    if((boss_stun||arena_stun)&&(half(p+0x568)||
+       !(arena_stun?registered_md2_front_stun_motion(s,p):registered_boss_front_stun_motion(s,p))||
        (word(p+0x2f4)!=0x00010101u&&(s->state1_phase<14||word(p+0x2f4)!=0x0f01u))))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==11){
@@ -1202,7 +1217,7 @@ rear_reaction:
      * motion, including the frame270C78 selects010F. The extra positive-
      * resistance counter arm requires568; retain its unsupported boundary. */
     const int bound_front_stun=triangle&&positive_hp(p)&&
-        number(word(p+0x17cc))>0&&!half(p+0x568)&&(boss_stun||registered_md2_front_stun_motion(s,p));
+        number(word(p+0x17cc))>0&&!half(p+0x568)&&(boss_stun||arena_stun||registered_md2_front_stun_motion(s,p));
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
             if(!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);

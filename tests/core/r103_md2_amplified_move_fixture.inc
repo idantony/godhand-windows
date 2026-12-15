@@ -10,6 +10,87 @@ static gh_actor_motion_status amp_front_sound(void *context,const gh_motion_soun
  *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
+/* Start with the issued ADC and then interrupt each newly selected front
+ * clip with another Give07. Only the final hit runs the full stun delay. */
+static int check_md2_stunned_square(gh_enemy_actor *enemy,gh_game_title_player *player,amp_front_probe *probe,
+ const gh_object_opacity_environment *opacity)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=entry->object.view.bytes;
+ const gh_object_view r=entry->resource;
+ const void *elf=entry->b.boot_elf;const size_t size=entry->b.boot_elf_bytes;
+ memcpy(player->view.alias_f0,(float[]){0,0,2},12);
+ memcpy(p+0x16d0,&(uint32_t){0x04200082},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+ memcpy(p+0x2f4,&(uint32_t){0xf01},4);memcpy(p+0x54a,&(uint16_t){68},2);
+ memcpy(p+0x17cc,&(float){150},4);memset(p+0x54c,0,4);memset(p+0x17ca,0,2);
+ memset(p+0x5b4,0,4);memset(p+0x568,0,2);
+ uint32_t pc=0;
+ for(unsigned i=0;i<20;i++){
+  gh_enemy202_move stun={.stage=3,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&stun,opacity));
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&stun,enemy,&player->view,elf,size);
+  CHECK(!status&&stun.original_returned&&stun.pending_ai_pc==0x2580b8);
+ }
+ CHECK(m->motion.offset==0x38cf00&&m->sequence_offset==0x38fc40&&word(p+0x430)==0x41a00000);
+ gh_game_mt expected;uint32_t draw=0,delay=0;unsigned remaining=0;
+ for(unsigned hit=0;hit<3;hit++){
+  memset(p+0x54c,0,4);probe->calls=0;
+  gh_enemy202_hit_call take={0};expected=init->random;
+  const unsigned before=68-hit*3;
+  CHECK(!gh_enemy202_hit_0020a178(&take,enemy,&player->view,2,&pc)&&take.phase==5&&take.reacted&&
+     word(p+0x2f4)==0x101&&word(p+0x17ac)==before&&(word(p+0x548)>>16)==before-3&&word(p+0x17b4)==3&&
+     !gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  for(unsigned bad=0;bad<8;bad++){
+   const gh_actor_motion prior=*m;
+   const uint32_t timer=word(p+0x17cc);
+   gh_enemy202_move denied={.stage=8,.player_aux_698_known=1};
+   if(!bad)m->original_call.release_previous=0;
+   if(bad==1)m->original_call.blend_frames++;
+   if(bad==2)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x9b4);
+   if(bad==3)entry->resource.source.generation++;
+   if(bad==4)memset(p+0x17cc,0,4);
+   if(bad==5)p[0x17b4]++;
+   if(bad==6)p[0x16d0]^=0x80;
+   if(bad==7)enemy->hitareas.units[0].bytes[0x44]++;
+   CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,size)&&denied.frontier==0x24c0f0&&
+      !denied.state1_phase&&!probe->calls&&!memcmp(&expected,&init->random,sizeof(expected)));
+   *m=prior;entry->resource=r;memcpy(p+0x17cc,&timer,4);
+   if(bad==5)p[0x17b4]--;
+   if(bad==6)p[0x16d0]^=0x80;
+   if(bad==7)enemy->hitareas.units[0].bytes[0x44]--;
+  }
+  for(unsigned seed=0;seed<100;seed++){
+   gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   if((draw&1u)==(hit&1u))break;
+  }
+  gh_enemy202_move square={.stage=3,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&square,opacity));
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&square,enemy,&player->view,elf,size);
+  const size_t row=(hit&1u)?0x9d0:0x9d8;
+  CHECK(status==GH_ACTOR_MOTION_CALLEE&&square.frontier==0x2cba48&&probe->calls==1&&
+    square.reaction_resource_offset==row&&m->motion.offset==word(r.bytes+row)&&m->sequence_offset==word(r.bytes+row+4)&&
+    m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==2&&!m->flags&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_game_mt_next_0030f348(&expected,&delay)&&!gh_game_mt_next_0030f348(&expected,&draw));
+  remaining=delay%45+44; /* The first sample already decrements the wait. */
+  CHECK(!gh_enemy202_move_00208be0(&square,enemy,&player->view,elf,size)&&square.original_returned&&probe->calls==2&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x2f4)==0x10101&&
+    !(word(p+0x568)&0xffffu)&&word(p+0x5f4)==remaining&&word(p+0x600)==0x41600000);
+ }
+ for(unsigned i=1;i<=15;i++){
+  gh_enemy202_move next={.stage=3,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&next,opacity));
+  CHECK(!gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,size)&&next.original_returned&&
+     word(p+0x2f4)==(i<14?0x10101u:i==14?0xf01u:0x10f01u)&&
+     word(p+0x5f4)==remaining-(i==15?14:i)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ CHECK(m->motion.offset==word(r.bytes+0xadc)&&m->sequence_offset==word(r.bytes+0xae0)&&
+     m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&!m->flags);
+ puts("PASS MD2 ADC and both front clips interrupted, 3 draws per hit, 15 ticks to ADC, 24 refusals");
+ return 0;
+}
+
 static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_player *player)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
@@ -134,6 +215,11 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
     !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x2f4)==0x10101&&word(p+0x5f0)==9&&
     (word(p+0x568)&0xffffu)==(short_wait%3u==0)&&word(p+0x5f4)+1==(short_wait%3u?delay%45+45:20));
  }
+ /* Continue from an actual 2580B8 ADC sample into Square while stunned. */
+ memcpy(p,saved,entry->object.view.size);*m=active;entry->resource=r;probe.calls=0;
+ *m->b.model=model;
+ for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
+ CHECK(!check_md2_stunned_square(enemy,player,&probe,&opacity));
  init->active_camera=old_camera;init->camera=identity;memcpy(score,&old_score,4);
  free(parts);free(saved);
  puts("PASS R103 MD2 930 amplified Move, 9D0/9D8 and 9F0 C1, 3 draws, 12 entry, 7 retry and 5 rear refusals");
