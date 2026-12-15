@@ -42,6 +42,17 @@ earlier build as current. Omit that option for an explicitly historical run.
 Matching build identities establish provenance only. Verify the completed
 gameplay ticks and final room independently.
 
+## Trace the first change across actors
+
+When a player coordinate diverges, compare the preceding per-actor states
+by room epoch, handle and tick. An enemy can have changed its final root
+delta one tick earlier, even with identical HP, AI state and RNG. Check
+the branch delay slots after the reaction selects its next mode. Test both
+the selection and the last timer and root updates on a real motion.
+Keep the failed prefix comparison. If the original instructions support a
+changed trajectory, replay the same input from startup against the revised
+build twice and label each comparison with its own references.
+
 ## Follow the second contact
 
 When two identical button presses reach the same opponent, record both

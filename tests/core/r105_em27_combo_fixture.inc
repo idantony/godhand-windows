@@ -23,6 +23,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(turn)sample=(interrupted){0x01010800,318,318,6,4};
  if(recoil)sample=(interrupted){0x10101,171,183,12,29};
+ if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  const uint32_t behavior=waiting?0x04200402:0x04200002;
  const uint32_t status_bits=turn?0x08000001:(waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
@@ -275,6 +276,58 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==(amplified?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   if(amplified&&row==0x138)check_card_fall_pair(disc,enemy,&player,elf,elfBytes);
+  if(!amplified&&row==0x138){
+   put(a+0x104,0);put(a+0x16d4,0x08000000);
+   stamp9_6b_sound_probe sound={0};turn_release_probe release={0};
+   m->b.effect=turn_release;m->b.context=&release;
+   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
+   /* Exercise 24E338 with a positive wait at the actual clip end. */
+   for(unsigned seed=0;;seed++){
+    C(seed<64);
+    gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+    expected=b->entry.init->random;
+    for(unsigned i=0;i<3;i++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+    if(draw%3)break;
+   }
+   for(unsigned tick=0;tick<80;tick++){
+    a[0x434]&=(uint8_t)~8u;
+    gh_enemy202_move move={.stage=8,.damage=hit};
+    const unsigned wait=word(a+0x5f4);
+    int rc=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+    if(move.frontier!=0x26ef60)fprintf(stderr,"R105 hit end tick%u pc%X phase%u state%X wait%u\n",tick,move.frontier,move.state1_phase,word(a+0x2f4),wait);
+    C(rc&&move.frontier==0x26ef60);
+    if(word(a+0x2f4)!=0x10101){
+     C(tick&&a[0x436]&&wait&&!a[0x2f7]&&word(a+0x5f4)==wait-1);
+     break;
+    }
+    C(tick<79);
+   }
+   puts("PASS R105 EM27 24E330 consumes wait on the final frame after 2705D8");
+   gh_actor_motion_call long_call={0};
+   put(a+0x2f4,0x11500);a[0x17c3]=0;
+   C(!gh_actor_motion_call_open_parameters_002a8578(&long_call,m,&m->b,
+     word(resource->bytes+0x6b8),word(resource->bytes+0x6c0),0,10,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&long_call)&&long_call.complete);
+   const gh_effect_create_request req={.bank=0x58,.index=0x31,.actor=&actor->view,.selector=-1};
+   int ended=0;
+   for(unsigned f=0;f<3;f++){
+    C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+    C(gh_effect_registered_em27_long_source(live.model,&actor->view));
+    gh_effect_create_call effect={0};
+    if(f!=1){
+     C(!gh_effect_registered_em27_long_record(live.model,&actor->view)&&
+       gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
+     continue;
+    }
+    C(gh_effect_registered_em27_long_record(live.model,&actor->view));
+    m->original_call.candidate_offset+=4;
+    C(gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
+    m->original_call.candidate_offset-=4;
+    C(!gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)&&
+      effect.active&&effect.configuration_model==live.model);
+   }
+   puts("PASS R105 exchanged EM27 6B8/6C0 issues 58:31 only at the authored frame");
+  }
   if(recovery){
    put(a+0x104,0);put(a+0x5b4,201);
    stamp9_6b_sound_probe sound={.pause=1};
@@ -312,7 +365,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   /* CD00 misses, D140 rolls threshold 4, D30C selects counter variant 1. */
   gh_game_mt expected;
   uint32_t probe,threshold,retry,delay,reset;
-  C(second&&a[0x17c1]);
+  C((second||triangle)&&a[0x17c1]);
   a[0x17bf]=3;
   for(unsigned seed=0;;seed++){
    C(seed<1024);

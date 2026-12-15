@@ -197,6 +197,27 @@ in each launch receipt to resolve diagnostic line numbers.
   The last full native suite above was on source154. These are CPU
   input runs, with no new D3D capture or R105 clearance.
 
+- D/source158 at d0b9bdce passed 446 native tests with 20 opt-ins
+  skipped. D/ids158current.json checked the actual source, both shared
+  Windows executables and three CPU launches. west-throw158 and
+  west-interact158 matched all 27089 states. The latter recorded a
+  single 400 to 600 credit at 27019. west-mixlong158 passed OM339
+  and reached a new 24CCF0 stop on stamp 2 at 26846.
+- D/source159 at 30261be5 passed 446 native tests with 20 opt-ins
+  skipped. D/ids159current.json verified both builds and all three
+  launches. west-step159 matched 25694 states and hit through 24C0F0
+  at 25695, 287 to 281 HP. Gene died at 26419, input ended at 26609.
+  The two other prefix checks FAILED against their earlier versions.
+  Keep both -exact.json files. For west-mixlong159 and west-shift159
+  the first changed enemy position was stamp 2 at 26066. Player X first
+  changed at 26067. The original 24E2B8 reads the variant selected by
+  2705D8. With a positive wait, 24E338 decrements 5F4, then 24E578
+  still applies the root rotation and translation for variant zero.
+  D/native160c.json tests this final wait and the 6B8/6C0 effect window.
+  Compare new runs separately with the source159 inputs through 26446
+  (long attack, CORE 58/31) and 26473 (138/13C, counter). Retain the
+  pre-change comparison. No R105 victory or newer D3D result is implied.
+
 ## Single integration source and exit tests
 
 In PowerShell run `& E:\godhand_windows\.work\Enter-GodHand.ps1` to select

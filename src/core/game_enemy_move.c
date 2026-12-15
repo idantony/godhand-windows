@@ -1726,6 +1726,12 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(!entry||!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
        !entry->object.view.bytes)return 0;
     const uint8_t *actor=entry->object.view.bytes;
+    if(s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
+       s->pending_ai_pc==0x21a538&&motion->b.model==&entry->initialize.model.model&&
+       motion->b.model->motion_owner==motion&&gh_enemy_entry_model_is_r105_em27(motion->b.model)){
+        *effect_record=gh_effect_registered_em27_long_record(motion->b.model,&entry->object.view);
+        return *effect_record!=NULL;
+    }
     const int formation=s->enemy&&registered_released_formation_owner(s,actor)&&
         s->pending_ai_pc==0x21a538&&half(actor+0x2f4)==0x1500&&actor[0x2f6]==1&&!actor[0x2f7];
     /* 21A538 selects the same 69C..6F4 family for dependencies202/203.
@@ -1790,7 +1796,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
        motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
     /* 21ADA0/21ADA8 replace the short pair with 6B8/6C0 for EM27. */
     if(r101_short&&motion->motion.offset==word(resource->bytes+0x6b8)){
-        *effect_record=gh_effect_registered_r101_em27_long_record(motion->b.model,&entry->object.view);
+        *effect_record=gh_effect_registered_em27_long_record(motion->b.model,&entry->object.view);
         return *effect_record!=NULL;
     }
     static const uint16_t rows[]={0x12c,0x150,0x1ac,0x21c,0x22c,0x1fc,0x144,0x18c,0x19c,0x6b8,0x1ef0,0x1f00,
@@ -3072,7 +3078,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const gh_object_view *return_resource=&enemy->entry.resource;
     int registered_short_return=0;
     if(s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&p[0x1864]<=1&&
-       gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)){
+       (gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)||
+        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model))){
         const uint8_t *record=NULL;
         /* 21F8B8 consumes the ended 6B8/6C0 call, independently of its frame-one EST. */
         if(return_motion&&return_resource->file_extent>=0x6c4&&
@@ -3080,7 +3087,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
             registered_short_return=s->substate67_stage==166&&s->state71_exit&&
                 return_motion==&enemy->motion.motion&&return_motion->b.model==&enemy->entry.initialize.model.model&&
                 return_motion->b.model->motion_owner==return_motion&&card_attack_ended(return_motion,p,176,0xd0)&&
-                gh_effect_registered_r101_em27_long_source(return_motion->b.model,&enemy->entry.object.view);
+                gh_effect_registered_em27_long_source(return_motion->b.model,&enemy->entry.object.view);
         else registered_short_return=registered_attack_sequence(s,&record);
     }
     /* 2310AC follows only a nonzero 157C18 return. Runtime 227 uses the

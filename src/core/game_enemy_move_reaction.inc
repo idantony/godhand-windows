@@ -834,7 +834,7 @@ static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
         bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
 }
 
-static int registered_em27_strong_square(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t *p)
 {
  const uint32_t power=word(p+0x17b4);
  if(half(p+0x2f4)!=0x101||p[0x2f6]>1||p[0x2f7]||!positive_hp(p)||
@@ -1087,10 +1087,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int card_amplified_recovery=triangle&&word(p+0x2f4)==0x00010101u&&
         word(p+0x17b4)==6&&registered_motion(runtime)&&
         gh_effect_registered_r101_em27_short_owner(&owner->initialize.model.model,&owner->object.view);
-    /* 24DA80 handles both amplified Square contacts. R102 retains
-     * OM363 while the exchanged R105 MD0 must be unarmed. */
-    const int strong_square=triangle&&registered_em27_strong_square(s,p);
-    const int triangle_wait=strong_square||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
+    /* 24DA80 handles amplified Square and ordinary Triangle contacts.
+     * After C1 both have the same 2E0/2E8 invocation and wait logic. */
+    const int strong_front=triangle&&registered_em27_strong_front(s,p);
+    const int triangle_wait=strong_front||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&
         work->room==0x102&&!p[0x1650])||gate_em0a_reaction;
@@ -1420,8 +1420,10 @@ rear_reaction:
             const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
                 choose_after_substate_002705d8(s,p);
             if(status)return status;
-            /* 24CD64 returns immediately. 24E2BC checks the new variant. */
-            s->state1_phase=strike||((devil||strong_square)&&triangle&&!p[0x2f7])?14:17;
+            /* At 24E2BC the new variant is read even when 2705D8
+             * selected idle. 24E338 still consumes the wait, then
+             * 24E578 applies the final root deltas on variant zero. */
+            s->state1_phase=strike||((devil||strong_front)&&triangle&&!p[0x2f7])?14:17;
         }
     }
     const int stunned=triangle&&(arena_em0a||side_em27_stun||bound_front_stun)&&number(word(p+0x17cc))>0;

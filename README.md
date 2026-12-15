@@ -19,6 +19,12 @@ show the player and HUD. Translucent shapes on the ground and health bar
 placement need visual checks. R100 averaged 74.65 ms per loop during
 concurrent tests. Real-time performance and rendering after Retry remain open.
 
+**R105 reaction checks.** In a CPU replay on `30261be5`, a sidestep
+and a sequence of punches reached a double-damage hit at tick 25,695.
+The opponent went from 287 to 281 HP. Gene died at 26,419. Two other
+input sequences diverged from earlier runs after the final movement of
+an enemy's recoil. R105 remains uncleared.
+
 **Carrying, throwing and collecting gold.** On `98b690b3`, two CPU
 replays picked up the same prop at tick 26,851 after Retry. Throwing
 it reduced one enemy from 74 to 44 HP. In the other run a hit knocked it
@@ -258,6 +264,10 @@ substantial verified milestones.
 27 次声音等待全部吻合，四项图形错误计数为零。连续三帧截图可见人物和界面，地面半透明
 轮廓和血条位置仍需核对。并行测试期间 R100 平均每帧循环耗时 74.65 毫秒。实时性能和
 战败重试后的画面仍待验证。
+
+**R105 受击验证。** 在 `30261be5` 的 CPU 回放中，侧闪接连续出拳在第 25,695 步
+触发双倍伤害，敌人血量从 287 降至 281。Gene 在第 26,419 步死亡。另两条路线中，
+敌人在受击动作结束时的位移发生变化，后续结果与旧回放出现差异。尚未打通 R105。
 
 **搬运、投掷与拾取金币。** 在 `98b690b3` 上，两条 CPU 回放均在重试后第 26,851 步
 拿起同一个道具。第一条路线中，Gene 抛出的道具击中敌人，敌人血量从 74 降至 44。

@@ -6,6 +6,7 @@
 #include "enemy_se_banks.h"
 #include "game_enemy_ems.h"
 #include "game_effect_release.h"
+#include "game_effect_attack.h"
 #include "game_room_death_dispatch.h"
 #include "game_enemy_request.h"
 #include "game_enemy_move.h"
@@ -1243,7 +1244,7 @@ int main(int argc,char**argv){
   {0x98,6,4,0},{0x98,0,3,0},{0x98,10,6,0},{0x98,6,4,1},
   {0x50c,5,4,0},{0x50c,9,3,0},{0x50c,10,6,0},{0x50c,19,4,1},
   {0x3e4,73,4,0},{0x3c4,0,3,0},{0x3cc,40,6,0},{0x3d4,25,4,1},
-  {0x3dc,35,4,0},{0x3ec,72,4,0},{0x3ec,53,12,0},{0x2e0,2,12,1},
+  {0x3dc,35,4,0},{0x3ec,72,4,0},{0x3ec,53,12,0},{0x2e0,2,12,1},{0x138,11,12,1},
   {0xe4,6,3,0},{0xdc,0,4,0},{0xe4,10,6,0},{0xdc,6,4,1}
  };
  for(unsigned i=0;i<sizeof(contacts)/sizeof(contacts[0]);i++)run_room(disc,0x105,contacts[i]);

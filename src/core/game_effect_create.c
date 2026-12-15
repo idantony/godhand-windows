@@ -213,6 +213,15 @@ static int registered_boss_stun_actor(const gh_actor_model *model,const gh_title
     model->part_count>4&&model->part_count==model->parts_allocated;
 }
 
+/* The long attack, 253DE8 fall and 58:2 dust keep their registered
+ * skeleton after the originating Take or motion has been replaced. */
+static int linked_md0_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
+ return gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
+    actor->size>0x1650&&w(actor->bytes+0x564)==0x227;
+}
+
 static int registered_card_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  return (gh_effect_registered_r101_em27_short_owner(model,actor)||
@@ -1506,20 +1515,20 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
 
 /* 21F658 calls 2A8578 with a3=10 and t1=0. 2C7F00 emits 58:31
  * only in the frame-one window. The caller can already have advanced +430. */
-const uint8_t *gh_effect_registered_r101_em27_long_source(const gh_actor_model *model,
+const uint8_t *gh_effect_registered_em27_long_source(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
- if(!gh_effect_registered_r101_em27_short_owner(model,actor)||actor->size<=0x17c3||
+ if(!linked_md0_owner(model,actor)||actor->size<=0x17c3||
     w(actor->bytes+0x2f4)!=0x00011500u)return NULL;
  const uint8_t *record=own_attack_record(model,0x6b8,10,0x31);
  if(!record||record[6]||record[11])return NULL;
  return record;
 }
 
-const uint8_t *gh_effect_registered_r101_em27_long_record(const gh_actor_model *model,
+const uint8_t *gh_effect_registered_em27_long_record(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
- const uint8_t *record=gh_effect_registered_r101_em27_long_source(model,actor);
+ const uint8_t *record=gh_effect_registered_em27_long_source(model,actor);
  if(!record)return NULL;
  const gh_actor_motion *m=model->motion_owner;
  if(m->sequence_stage||!m->sequence_effect_gate||!(actor->bytes[0x410]&0x80)||
@@ -1532,8 +1541,9 @@ const uint8_t *gh_effect_registered_r101_em27_long_record(const gh_actor_model *
 static int registered_attack_request(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
- if(member==0x31&&model&&model->native_identity==model&&model->work&&model->work->room==0x101)
-  return gh_effect_registered_r101_em27_long_record(model,actor)!=NULL;
+ if(member==0x31&&model&&model->native_identity==model&&model->work&&
+    (model->work->room==0x101||model->work->room==0x105))
+  return gh_effect_registered_em27_long_record(model,actor)!=NULL;
  return r200_attack_owner(model,actor,member);
 }
 
@@ -3067,7 +3077,8 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
 {
  /* The same registered EM27 owns the four-, six- and eleven-row attacks
   * even after its motion changes. */
- if((member==0x2c||member==0x2b||member==0x31)&&gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
+ if(member==0x31&&linked_md0_owner(model,actor))return 1;
+ if((member==0x2c||member==0x2b)&&gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  /* The real R102 EM27 request200/flag1 keeps EM02 MD occurrence0.
@@ -3771,15 +3782,6 @@ static int r100_stamp20_dead_actor(const gh_title_player_view *actor)
     !(w(p+0x548)>>16)&&p[0x2f4]==2;
 }
 
-/* 253DE8 binds the same linked MD0 skeleton for the fall and the
- * later 58:2 dust. The original Take may be gone when either updates. */
-static int linked_md0_fall_owner(const gh_actor_model *model,const gh_title_player_view *actor)
-{
- if(gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
- return gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
-    actor->size>0x1650&&w(actor->bytes+0x564)==0x227;
-}
-
 /* The original six CORE58:2F rows retain their registered skeleton owner,
  * independently of room, mutable AI state and the emitter's later children. */
 static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned index)
@@ -3793,7 +3795,7 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
  /* 440388/440568 select the paired falls for the linked MD0. Once
   * published, the EST owns its side even after 17C3 changes again. */
  const int mirror=index==0x30;
- const int linked=linked_md0_fall_owner(v->model,v->actor)&&
+ const int linked=linked_md0_owner(v->model,v->actor)&&
     v->model->work==v->model->enemy_entry->b.work&&
     v->model->enemy_entry->resource.file_extent>=(mirror?0x5f0u:0x5e8u);
  const int md1=canonical&&dep==0x203&&v->model->work&&v->model->work->room==0x101&&
@@ -3932,7 +3934,7 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
    * MD0 has a different runtime selector even though the factory says 200.
    * Its node and children can outlive both the landing and the hit. */
   const int owner=entry->request.dependency_flags?
-     (linked_md0_fall_owner(v->model,v->actor)&&entry->resource.file_extent>=0x5c8):
+     (linked_md0_owner(v->model,v->actor)&&entry->resource.file_extent>=0x5c8):
      (gh_enemy_entry_model_is_default_counter(v->model)&&(dep==0x200||dep==0x202||dep==0x203)&&
       registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0));
   gh_effect_view est;

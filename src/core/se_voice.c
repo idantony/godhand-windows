@@ -2877,7 +2877,7 @@ static int card_swing_aged_voice(const struct voice *v,const gh_sequence_sound_p
     w(p+24)!=0x0064ff38||w(p+28)||w(p+32)!=0x003c0085||w(p+36)!=0x400)return 0;
  if(v->registered_finite_voice)return 1;
  if(!origin||origin->source_bank!=1||origin->source_program!=0x23||origin->record_index!=8||
-    !v->model->enemy_entry||!gh_effect_registered_r101_em27_long_source(
+    !v->model->enemy_entry||!gh_effect_registered_em27_long_source(
       v->model,&v->model->enemy_entry->object.view))return 0;
  const gh_actor_motion *m=v->model->motion_owner;
  return v->request_key==&m->pending_sound&&h(m->pending_sound.sequence_record)==66;
