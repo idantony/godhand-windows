@@ -880,8 +880,15 @@ static int registered_default_evade_motion(const gh_actor_motion_bindings *b,siz
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=b->model->root.bytes;
  const unsigned dependency=rd(p+0x564);
- const unsigned kind=dependency==0x227?0x202u:0x204u;
- return (dependency==0x227||dependency==0x214||dependency==0x215)&&
+ /* MD0's nonzero seek belongs to 20CEE8's unmirrored Square counter.
+  * The ordinary zero-start mirror is already handled by 157568. */
+ const int em00=dependency==0x200&&start&&!p[0x2f6]&&!p[0x17c3]&&
+    registered_unarmed_resource(b,0x200,0,0xf4)&&
+    gh_enemy_entry_model_is_default_counter(b->model)&&gh_enemy_entry_model_has_registered_resource(b->model)&&
+    p[0x17b9]==1&&!b->borrowed_resource_owner&&!b->borrowed_resource_entry&&
+    !b->borrowed_resource_pools&&!b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known;
+ const unsigned kind=dependency==0x227||em00?0x202u:0x204u;
+ return (em00||dependency==0x227||dependency==0x214||dependency==0x215)&&
     entry->request.object_kind==kind&&entry->resource.kind==kind&&
     b->work==entry->b.work&&half(p+0x2f4)==0x0a00&&
     p[0x2f7]<=1&&start==(p[0x2f7]?0u:0x40a00000u)&&flags==(p[0x17c3]?0x42u:0x40u)&&

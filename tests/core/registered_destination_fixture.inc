@@ -111,6 +111,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
+  if(d==3||d==5)registered_rear_evade(elf,elf_bytes,enemy,&player,&ik,baseline);
   if(d==4||d==5){
    r101_linked_partner(elf,elf_bytes,enemy,&player,&ik);
    goto cleanup;
