@@ -1,3 +1,4 @@
+#include "registered_stun_offer_cases.inc"
 /* Real EM04 twins, 24DD10 front choice through 26F120 and 270C78. */
 typedef struct {
  gh_enemy_entry *entry;
@@ -143,7 +144,8 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
    CHECK(enemy->tail.spring_records.pointer&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot));
    uint8_t springs[0x1b80];memcpy(springs,enemy->tail.spring_records.pointer,sizeof(springs));
    status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
-   CHECK((status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2dcd50)||(!status&&move.original_returned));
+   CHECK(!status&&move.original_returned);
+   CHECK(!registered_stun_offer_cases(enemy,&player,elf,elf_size,1));
    CHECK(move.stun_effect_create.complete&&move.stun_effect_create.count==2&&(word(p+0x16d0)&0x80u));
    memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
    const gh_game_mt created=init->random;

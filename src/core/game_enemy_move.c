@@ -989,44 +989,77 @@ static int registered_md2_stun_context_owner(const gh_enemy202_move *s)
     gh_actor_motion_registered_em0a_resource(&r->motion->b);
 }
 
-static gh_actor_motion_status em0a_stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p)
+static int r103_arena_boss(const gh_enemy_entry *enemy);
+
+static int registered_boss_stun_context_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
-    const gh_game_init_state *init=s->runtime.entry->b.init;
-    const gh_title_player_view *actor=&s->runtime.entry->object.view;
-    const gh_title_player_view *player=s->player;
-    if(!player||!player->bytes||player->size<0x15f8)
-        return stop(s,0x2db6b0,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(init->enemies[0x53c]||(int16_t)half(player->bytes+0x54a)<=0||
-       (word(player->bytes+0x15f4)&0x400000u)||(int32_t)word(init->enemies+0x514)>0)
-        return GH_ACTOR_MOTION_OK;
-    float from[3],to[3],angle;
-    uint32_t pc=0;
-    if(!position(player,from)||!position(actor,to))
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *motion=s->runtime.motion;
+    return s->enemy&&entry==&s->enemy->entry&&r103_arena_boss(entry)&&
+        motion==&s->enemy->motion.motion&&motion->b.model==&entry->initialize.model.model&&
+        motion->b.work==entry->b.work&&entry->object.view.bytes==p&&
+        motion->b.model->root.bytes==p&&gh_enemy_entry_model_has_registered_resource(motion->b.model)&&
+        half(p+0x2fe)==0x204&&word(p+0x564)==entry->request.dependency_kind&&
+        half(p+0x640)==entry->request.entry_number&&p[0x1650]==entry->request.appearance;
+}
+
+/* 2DCD50 checks the same manager, geometry and visibility gates for all
+ * admitted recipients. The actor selects the prompt only after ChkLine. */
+static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p)
+{
+    const gh_enemy_move_actor *r=&s->runtime;
+    const gh_enemy_entry *entry=r->entry;
+    const gh_boot_work *work=entry->b.work;
+    const int em0a=r103_arena_em0a(entry)||registered_md2_stun_context_owner(s);
+    const int boss=registered_boss_stun_context_owner(s,p);
+    const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
+    const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
+    const int wave4=r101_arena_em27(work,p);
+    if(!em0a&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!wave4&&!boss&&
+        !registered_r102_em03_context_owner(s,p)&&!registered_r102_area11_stun_owner(s,p))))
         return stop(s,0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
-    /* 1F7EB0 measures the horizontal distance and uses a separate height test. */
-    const float dx=sub(to[0],from[0]),dz=sub(to[2],from[2]);
-    const float distance=add(mul(dx,dx),mul(dz,dz));
-    if(distance>(p[0x620]?9.0f:4.0f)||fabsf(sub(to[1],from[1]))>0.5f)
+    if(!s->player||!s->player->bytes||s->player->size<0x15f8)
+        return stop(s,em0a?0x2db6b0:0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
+    const uint8_t *player=s->player->bytes,*manager=entry->b.init->enemies;
+    if(manager[0x53c]||(int16_t)half(player+0x54a)<=0||
+       (word(player+0x15f4)&0x400000u)||(int32_t)word(manager+0x514)>0)
         return GH_ACTOR_MOTION_OK;
-    if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,from,to,
-       number(word(player->bytes+0x104)),3.1415927f,&angle,&pc))
-        return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(fabsf(angle)>0.7853982f)return GH_ACTOR_MOTION_OK;
+
     gh_scene_ray_request ray={.mask=7,.segmented=1};
-    memcpy(ray.from,from,sizeof(from));memcpy(ray.to,to,sizeof(to));
-    ray.from[1]=add(from[1],0.5f);ray.to[1]=add(to[1],0.5f);
+    uint32_t pc=0;
+    if(entry->object.view.size<0x168c||!position(s->player,ray.from)||!position(&entry->object.view,ray.to))
+        return stop(s,0x275978,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* vtable +6C calls 275978. Its ordinary arm caches XYZ before range testing. */
+    memcpy(p+0x1680,ray.to,3*sizeof(float));
+    fenv_t env;
+    if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x2dce58,GH_ACTOR_MOTION_CALLEE);
+    const float range=distance_xz(ray.from,ray.to);
+    const float height=ordered_abs(sub(ray.from[1],ray.to[1]));
+    if(fesetenv(&env)||!isfinite(range)||!isfinite(height))
+        return stop(s,0x2dce58,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(range>(p[0x620]?9.0f:4.0f)||height>0.5f)return GH_ACTOR_MOTION_OK;
+    float angle;
+    if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,ray.from,ray.to,
+       number(word(player+0x104)),number(0x40490fdb),&angle,&pc))
+        return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(ordered_abs(angle)>number(0x3f490fdb))return GH_ACTOR_MOTION_OK;
+    if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x2dcfe0,GH_ACTOR_MOTION_CALLEE);
+    ray.from[1]=add(ray.from[1],0.5f);
+    ray.to[1]=add(ray.to[1],0.5f);
     ray.from[3]=ray.to[3]=1;
+    if(fesetenv(&env))return stop(s,0x2dcfe0,GH_ACTOR_MOTION_CALLEE);
     int hit;
-    if(gh_scene_ray_query_00131e10(s->runtime.bindings->actors,&ray,&hit,&pc))
+    if(gh_scene_ray_query_00131e10(r->bindings->actors,&ray,&hit,&pc))
         return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
     if(hit)return GH_ACTOR_MOTION_OK;
     if(!s->grab_buttons)return stop(s,0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
-    /* The original EM0A offer uses action text 10, life 10h and 2DD480. */
-    const gh_action_set_request request={.priority=10,.life=0x10,.callback_id=0x2dd480,
-        .argument=p};
-    int emitted;unsigned slot;
-    p[0x620]=1; /* Original2DCD50 publishes hysteresis before 1F7858. */
-    if(gh_action_button_set_001f7858(s->grab_buttons,&request,&emitted,&slot,&pc))
+    const int alternate=boss||(wave4&&p[0x621]==1);
+    const gh_action_set_request offer={.priority=10,.life=em0a?0x10:alternate?0x12:0x0d,
+        .callback_id=em0a?0x2dd480:alternate?0x2dd270:0x2dd300,.argument=p};
+    int emitted;
+    unsigned index;
+    p[0x620]=1;
+    if(gh_action_button_set_001f7858(s->grab_buttons,&offer,&emitted,&index,&pc))
         return stop(s,pc?pc:0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
     return GH_ACTOR_MOTION_OK;
 }
@@ -1153,61 +1186,8 @@ static gh_actor_motion_status advance_terrain_tail(gh_enemy202_move *s,uint8_t *
     }
     if(flags&2u)runtime->entry->b.init->enemies[0x53a]=2;
     if((flags&0x40000u)||(number(word(p+0x17cc))>0&&positive_hp(p)&&!(half(p+0x3ac)&0xcu))){
-        if(r103_arena_em0a(runtime->entry)||registered_md2_stun_context_owner(s)){
-            const gh_actor_motion_status status=em0a_stun_offer_002dcd50(s,p);
-            if(status)return status;
-        }else{
-            const gh_boot_work *work=runtime->entry->b.work;
-            const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
-            const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
-            const int wave4=r101_arena_em27(work,p);
-            if((!gate&&!side&&!wave4&&!registered_r102_em03_context_owner(s,p)&&!registered_r102_area11_stun_owner(s,p))||(flags&0x40000u)||!s->player||s->player->size<0x15f8)
-                return stop(s,0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 2DCD50 determines whether the original contextual finish is available. */
-            const uint8_t *player=s->player->bytes,*manager=runtime->entry->b.init->enemies;
-            if(!manager[0x53c]&&(int16_t)half(player+0x54a)>0&&
-               !(word(player+0x15f4)&0x400000u)&&(int32_t)word(manager+0x514)<=0){
-                gh_scene_ray_request ray={.mask=7,.segmented=1};
-                float angle;
-                uint32_t pc=0;
-                if(!position(s->player,ray.from)||!position(actor,ray.to))
-                    return stop(s,0x275978,GH_ACTOR_MOTION_UNSUPPORTED);
-                memcpy(p+0x1680,ray.to,3*sizeof(float));
-                fenv_t env;
-                if(!set_round(&env,FE_TOWARDZERO))
-                    return stop(s,0x2dce58,GH_ACTOR_MOTION_CALLEE);
-                const float range=distance_xz(ray.from,ray.to);
-                const float height=ordered_abs(sub(ray.from[1],ray.to[1]));
-                if(fesetenv(&env)||!isfinite(range)||!isfinite(height))
-                    return stop(s,0x2dce58,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(range<=(p[0x620]?9.0f:4.0f)&&height<=0.5f){
-                    if(gh_player_target_angle_002da038(s->elf,s->elf_bytes,ray.from,ray.to,
-                        number(word(player+0x104)),number(0x40490fdb),&angle,&pc))
-                        return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
-                    if(ordered_abs(angle)<=number(0x3f490fdb)){
-                        if(!set_round(&env,FE_TOWARDZERO))
-                            return stop(s,0x2dcfe0,GH_ACTOR_MOTION_CALLEE);
-                        ray.from[1]=add(ray.from[1],0.5f);
-                        ray.to[1]=add(ray.to[1],0.5f);
-                        if(fesetenv(&env))return stop(s,0x2dcfe0,GH_ACTOR_MOTION_CALLEE);
-                        int hit;
-                        if(gh_scene_ray_query_00131e10(runtime->bindings->actors,&ray,&hit,&pc))
-                            return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
-                        if(!hit){
-                            if(!s->grab_buttons)return stop(s,0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
-                            const int alternate=wave4&&p[0x621]==1;
-                            const gh_action_set_request offer={.priority=10,.life=alternate?18:13,
-                                .callback_id=alternate?0x2dd270:0x2dd300,.argument=p};
-                            int emitted;
-                            unsigned index;
-                            p[0x620]=1;
-                            if(gh_action_button_set_001f7858(s->grab_buttons,&offer,&emitted,&index,&pc))
-                                return stop(s,pc?pc:0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
-                        }
-                    }
-                }
-            }
-        }
+        const gh_actor_motion_status status=stun_offer_002dcd50(s,p);
+        if(status)return status;
     }else p[0x620]=0;
     if(word(p+0x16c4)==0x10&&number(word(p+0x16c0))>0)
         return stop(s,0x209f50,GH_ACTOR_MOTION_UNSUPPORTED);
