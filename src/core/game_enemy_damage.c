@@ -674,8 +674,8 @@ static int r102_stamp2_punch(const gh_enemy_actor *enemy, const uint8_t *actor, 
 
 /* Both registered MD2 and exchanged MD0 use the retained PL00 Give.
  * Power comes from the published Take, never the player's later skill. */
-static int registered_player_take(const gh_enemy_actor *enemy,
-    const gh_hitarea_object *body,const gh_title_player_view *player,unsigned kind)
+static int registered_player_take_mode(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player,unsigned kind,unsigned heat)
 {
     if(!enemy||!body||!player||!player->bytes||player->size<0x15f8||
        !enemy->entry.b.init||!enemy->entry.b.work)return 0;
@@ -686,13 +686,19 @@ static int registered_player_take(const gh_enemy_actor *enemy,
        enemy->motion.motion.b.model!=model||
        !enemy->hitareas.created[0]||body!=&enemy->hitareas.units[0]||
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||
-       body->state!=enemy->entry.b.init||body->state->heat[0x10]||
+       body->state!=enemy->entry.b.init||body->state->heat[0x10]!=heat||
        gh_hitarea_object_actor(body,&owner)||owner!=&enemy->entry.object.view||
        gh_hitarea_object_last_hit_actor(body,&source)||source!=player||
        player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||
        half(player->bytes+0x2fe)!=0x100||word(player->bytes+0x5fc)||
        word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
     return 1;
+}
+
+static int registered_player_take(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player,unsigned kind)
+{
+    return registered_player_take_mode(enemy,body,player,kind,0);
 }
 
 static int registered_player_ledger(const gh_enemy_actor *enemy,
@@ -1172,11 +1178,38 @@ static int r103_heat_exhaustion_contact(const gh_enemy_actor *enemy,
         !enemy->entry.b.init->heat[0x10];
 }
 
-static int r103_heat_transition_contact(const gh_enemy_actor *enemy,
+/* 11B2E8..11B330 sets both sides to shape17 / Give2A / power10,
+ * mode zero. 114120 and 1142E0 instead publish power5 with mode one. */
+static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
+    const gh_title_player_view *player,uint16_t effect,int32_t power)
+{
+    if(effect!=0x2a||power!=10||player->size<=0x1684)return 0;
+    const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];const uint8_t *src=player->bytes;
+    const gh_actor_motion *m=&enemy->motion.motion;const gh_object_view *r=&entry->resource;
+    if(!r103_boss_player_strike_target(enemy,p)||!registered_player_take_mode(enemy,body,player,0x204,1)||
+       word(src+0x2f4)!=0x01010401u||src[0x1684]||!(word(src+0x15f4)&0x10u)||
+       half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=10)return 0;
+    for(unsigned i=0;i<2;i++)
+        if(word(src+0x1660+4*i)!=0x17||word(src+0x1668+4*i)!=10||word(src+0x1670+4*i)!=0x2a||
+           word(src+0x1678+4*i)||half(src+0x1680+2*i)!=10)return 0;
+    /* 22FC0C publishes 1B38/1B3C. It is still bound at stun and
+     * impact, after 20C8D8 has changed the action to 0101. */
+    return p[0x622]==1&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+        !half(p+0x3ac)&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+        gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+        owned_reaction_invocation(enemy)&&m->blend_frames==3&&m->flags==(p[0x17c3]?2:0)&&
+        r->file_extent>=0x1b40&&m->motion.offset==word(r->bytes+0x1b38)&&m->sequence_offset==word(r->bytes+0x1b3c)&&
+        (word(p+0x2f4)==0x01011700u||(word(p+0x2f4)==0x0101u&&half(p+0x54a)&&
+         word(p+0x17ac)==half(p+0x54a)+10u&&word(p+0x17b4)==10));
+}
+
+static int r103_give2a_contact(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
     return r103_heat_activation_contact(enemy,player,effect,power)||
-        r103_heat_exhaustion_contact(enemy,player,effect,power);
+        r103_heat_exhaustion_contact(enemy,player,effect,power)||
+        registered_boss_wake_kick(enemy,player,effect,power);
 }
 
 static int r100_amplified_triangle_receiver(const gh_enemy_actor *enemy,const uint8_t *actor)
@@ -1274,10 +1307,12 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
             !back_circle_contact(enemy,player,half(body->bytes+0x46)) &&
             !((half(body->bytes+0x46)==0x19||half(body->bytes+0x46)==0x22)&&
               (uint32_t)power==word(body->bytes+0x4c)&&r103_standing_take(enemy,player,half(body->bytes+0x46))) &&
-            !r103_heat_transition_contact(enemy,player,half(body->bytes+0x46),power)))
+            !r103_give2a_contact(enemy,player,half(body->bytes+0x46),power)))
         return stop(frontier, 0x20a5dc);
 
-    return take_player_power_0028fb88(view->bytes,player,body->state,power,0,frontier);
+    /* 430B18 -> 20A5C0 sets t0=1. 28FCB0 skips Heat scaling. */
+    const int wake_kick=half(body->bytes+0x46)==0x2a&&power==10;
+    return take_player_power_0028fb88(view->bytes,player,body->state,power,wake_kick,frontier);
 }
 
 static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *actor,const gh_title_player_view *player,
@@ -3549,7 +3584,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
 #endif
     const int triangle = triangle_take_supported(enemy, p, effect);
-    const int heat_contact=r103_heat_transition_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
+    const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
+    if(heat_contact&&word(body->bytes+0x4c)==10&&call->phase<5&&
+       (rank!=2||word(p+0x2f4)!=0x01011700u||
+        (!call->phase&&(half(p+0x54a)<=10||number(p+0x1734)>0||number(p+0x1740)>0))||
+        (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||
+         word(p+0x17b4)!=10))))return stop(frontier,0x20a178);
     const int back_circle=back_circle_contact(enemy,player,effect);
     const int standing_take=rank==1&&(effect==0x19||effect==0x22)&&r103_standing_take(enemy,player,effect);
     const int combo19=standing_take&&effect==0x19;
@@ -4784,7 +4824,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int has_source=(effect==0x2a||effect==0x0f||effect==0x30||effect==0x19||effect==0x22)&&body->bytes&&body->size>=0x50&&
         !gh_hitarea_object_last_hit_actor(body,&source)&&source&&source->bytes&&source->size>=0x600;
     const int heat_contact=has_source&&
-        (r103_heat_transition_contact(enemy,source,effect,(int32_t)word(body->bytes+0x4c))||
+        (r103_give2a_contact(enemy,source,effect,(int32_t)word(body->bytes+0x4c))||
          (r100_stamp31_heat_receiver(&enemy->entry)&&word(p+0x2f4)==0x0101&&word(p+0x17b4)==5&&
           r100_heat_wave_source(&enemy->entry,body,source,source)));
     const int back_circle=has_source&&back_circle_contact(enemy,source,effect);
@@ -4893,11 +4933,11 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int registered_heat=enemy&&call->effect==0x2a&&body->size>=0x64&&
         !manager_active&&!(half(p+0x3ac)&0x100u)&&!word(player->bytes+0x5fc)&&
         word(p+0x2f4)==0x0101u&&(int32_t)word(p+0x17b4)>0&&
-        half(body->bytes+0x46)==0x2a&&word(body->bytes+0x4c)==5&&
+        half(body->bytes+0x46)==0x2a&&
         !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&word(body->bytes+0x60)==3&&
         !gh_hitarea_object_actor(body,&exhausted_owner)&&exhausted_owner==actor&&
         !gh_hitarea_object_last_hit_actor(body,&exhausted_source)&&exhausted_source==player&&
-        r103_heat_transition_contact(enemy,player,0x2a,5)&&
+        r103_give2a_contact(enemy,player,0x2a,(int32_t)word(body->bytes+0x4c))&&
         gh_enemy_entry_model_is_registered(exhausted_model)&&
         enemy->motion.motion.b.model==exhausted_model&&exhausted_resource->file_extent_known&&
         exhausted_resource->file_extent<=exhausted_resource->size&&
