@@ -997,11 +997,13 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
  return arena_motion_sample_flags(m,p,row,blend,0,count,expected);
 }
 
-/* 24DC38 draws the front recoil once. A later Take reads its sampled
- * SEQ10 without reselecting the clip or consuming the next draw. */
-static int front_recoil_seq10(const gh_actor_motion *m,const uint8_t *p)
+/* 24DC38 draws the front recoil once. 20A4CC/20B528/20B960 and
+ * 20D45C read neither the next frame nor bit 10 as a damage gate.
+ * Match the published flags to the selected row's actual interval. */
+static int front_recoil_sample(const gh_actor_motion *m,const uint8_t *p,unsigned flags)
 {
- return arena_motion_sample(m,p,0x2e0,2,1,0x10)||arena_motion_sample(m,p,0x2e8,2,1,0x10);
+ return (flags==0||flags==0x10)&&
+    (arena_motion_sample(m,p,0x2e0,2,1,flags)||arena_motion_sample(m,p,0x2e8,2,1,flags));
 }
 
 /* 21A538, 21FD50 and 230F20 own the attack and turn samples. The action
@@ -1035,11 +1037,14 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     return 0;
  }
  if(word(p+0x16d0)!=0x04200002u||(word(p+0x16d4)&~0x400u)!=0x08000000u)return 0;
- if((post||action==0x10101u)&&flags==0x10&&enemy->entry.b.init->heat[0x10]==1&&
-    word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&half(p+0x54a)&&
-    word(p+0x17ac)<=half(p+0x548)&&
-    (word(p+0x17ac)==half(p+0x54a)+24u||(!post&&word(p+0x17ac)==half(p+0x54a)))&&
-    front_recoil_seq10(m,p))return 1;
+ if((post||action==0x10101u)&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
+    half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&front_recoil_sample(m,p,flags)){
+    /* Heat can expire during 24E330. Retain the preceding hit's loss
+     * separately from the power of this Take. 20A5DC snapshots HP again
+     * immediately before its nested 28FB88 call. */
+    const unsigned loss=word(p+0x17ac)-half(p+0x54a);
+    return loss==12||loss==24||(!post&&!loss&&half(p+0x17ca)==10);
+ }
  static const struct {unsigned action,row,count;} bindings[]={
     {0x11500,0x144,5},{0x11500,0x150,5},{0x11500,0x18c,4},{0x11500,0x19c,5},
     {0x11500,0x1ac,4},{0x11500,0x6b8,6},{0x11600,0x138,8},{0x14200,0x1b8,6}};
@@ -1163,7 +1168,7 @@ static int registered_em00_heat_triangle(const gh_enemy_actor *enemy,const uint8
     half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=12||p[0x622]||
     word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
     p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||
-    !front_recoil_seq10(m,p))return 0;
+    !front_recoil_sample(m,p,0x10))return 0;
  return word(p+0x2f4)==0x00010101u||(word(p+0x2f4)==0x0101u&&half(p+0x54a)&&
     word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17b4)==12);
 }
@@ -4440,9 +4445,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
-        /* Validate the previous Heat hit before 20A5DC replaces +17AC
-         * with current HP for the nested 28FB88 damage call. */
-        if(call->phase<2&&word(p+0x2f4)==0x10101u&&word(p+0x17ac)!=half(p+0x54a)+damage)
+        /* An equal HP snapshot is valid only inside 20A5DC, never at entry. */
+        if(call->phase<2&&word(p+0x2f4)==0x10101u&&word(p+0x17ac)==half(p+0x54a))
             return stop(frontier,0x20a178);
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
            !(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||!isfinite(number(p+0x760))||

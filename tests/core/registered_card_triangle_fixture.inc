@@ -31,7 +31,9 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
    {0x14200,0x1b8,32,0x100},{0x14200,0x1b8,33,0},{0x14200,0x1b8,10,0x820},{0x14200,0x1b8,25,0x921},
    {0x10500,0xb0,11,0},{0x10600,0xc0,12,0},{0x10700,0xb8,14,0},{0x01010700,0xb8,15,0},
    {0x10900,0xcc,10,0},{0x01010900,0xd4,9,0},{0x02010900,0xcc,11,0},{0x02010900,0xd4,12,0},
-   {0x10101,0x2e0,44,0x10},{0x10101,0x2e8,33,0x10}};
+   {0x10101,0x2e0,44,0x10},{0x10101,0x2e8,2,0},
+   {0x10101,0x2e0,40,0},{0x10101,0x2e0,41,0x10},
+   {0x10101,0x2e8,32,0},{0x10101,0x2e8,33,0x10}};
  /* The full-HP walk and Heat re-hit retain the same seed, at different
   * block/index pairs. The first two draws belong to CD00 and D140 only
   * on the cold contact. Heat keeps the next draw for stun. */
@@ -45,12 +47,13 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
  }
  gh_game_mt retake=direct;
  for(unsigned j=208;j<217;j++){uint32_t draw;C(!gh_game_mt_next_0030f348(&retake,&draw));}
- C(walk.words[0]==688584119u&&retake.words[0]==2889251562u);
+ gh_game_mt ordinary=retake;
+ for(unsigned j=217;j<254;j++){uint32_t draw;C(!gh_game_mt_next_0030f348(&ordinary,&draw));}
+ C(walk.words[0]==688584119u&&retake.words[0]==2889251562u&&ordinary.index==254);
  unsigned covered=0;
  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
   const unsigned row=cases[i].row,sample=cases[i].sample,flags=cases[i].flags;
   const int stride=row<0x100,recoil=cases[i].action==0x10101;
-  const unsigned initial=recoil?274:322;
   const int amplified=(flags&0x100)!=0,air=(flags&0x20)!=0;
   *m=old;memcpy(a,actor,sizeof(actor));m->sequence_valid=0;
   put(a+0x2f4,cases[i].action);
@@ -59,10 +62,10 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),
     word(resource.bytes+row+(row==0x6b8?8:4)),0,recoil?2:row==0x1b8?5:10,0,1)&&
     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  put(a+0x560,0x3e3);put(a+0x548,(initial<<16)|322);put(a+0x54c,0);put(a+0x16d0,stride?0x04200402:0x04200002);
+  put(a+0x560,0x3e3);put(a+0x548,0x01420142);put(a+0x54c,0);put(a+0x16d0,stride?0x04200402:0x04200002);
   put(a+0x16d4,stride||recoil||row==0x1b8?0x08000000:0x08000400);put(a+0x6ec,0);
-  put(a+0x760,stride?1027094912u:recoil?1032904264u:996429952u);
-  if(stride||recoil){put(a+0x17ac,recoil?298:322);put(a+0x17b4,recoil?12:0);}
+  put(a+0x760,stride?1027094912u:996429952u);
+  if(stride){put(a+0x17ac,322);put(a+0x17b4,0);}
   put(a+0x16e8,0);put(a+0x16ec,0);put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);
   put(a+0x17a4,0);put(a+0x17a8,0);a[0x17bf]=0;a[0x17c1]=0;
   put(a+0x5b4,0);memset(a+0x17ca,0,2);put(a+0x3ac,flags);
@@ -70,16 +73,21 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
   memcpy(a+0x430,&(float){sample+1.0f},4);
   uint8_t baseline[sizeof(actor)];memcpy(baseline,a,sizeof(actor));const gh_actor_motion bound=*m;
 
-  const unsigned trials=(row==0xb0||row==0x2e0)?21u:!i?17u:recoil?1u:3u;
+  const unsigned trials=recoil?22u:row==0xb0?21u:!i?17u:3u;
   for(unsigned trial=0;trial<trials;trial++){
-   if(recoil&&trial>0&&trial<5)continue;
+   if(recoil&&(trial==1||trial==3||trial==4))continue;
    if((stride||recoil)&&trial==16)continue;
    *m=bound;memcpy(a,baseline,sizeof(actor));enemy->entry.resource=resource;
    memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
    const unsigned rank=trial==1?1:2;uint32_t draw=0;
-   const int active=recoil||trial==2||trial==14||trial==15;init->heat[0x10]=(uint8_t)active;
+   const int active=trial==2||trial==14||trial==15;init->heat[0x10]=(uint8_t)active;
+   const unsigned initial=recoil?(active?274:310):322;
+   if(recoil){
+    put(a+0x548,(initial<<16)|322);put(a+0x760,active?1032904264u:1007530478u);
+    put(a+0x17ac,active?298:322);put(a+0x17b4,12);
+   }
    put(player->bytes+0x15f4,active?0x510:0x520);
-   init->random=recoil?retake:stride&&rank==1?walk:active?heat_start:direct;
+   init->random=recoil?(active?retake:ordinary):stride&&rank==1?walk:active?heat_start:direct;
    /* Seed 2 chooses 20D9A8. Seed 18 misses it and reaches 20CED8
     * with low five bits 19, distinguishing the rank-two four-bit test. */
    if(trial==3||trial==4)gh_game_mt_seed_0030f2b0(&init->random,trial==3?2:18);
@@ -100,7 +108,8 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
     case 17:put(a+0x2f4,0x10600);break;
     case 18:if(recoil)put(a+0x17ac,297);else put(a+0x16d0,0x04200002);break;
     case 19:if(recoil)put(a+0x17b4,24);else put(a+0x6ec,1);break;
-    case 20:if(recoil)put(a+0x17ac,274);else put(a+0x16d4,0x08000400);break;
+    case 20:if(recoil){put(a+0x17ac,initial);a[0x17ca]=10;}else put(a+0x16d4,0x08000400);break;
+    case 21:a[0x3ac]^=0x10;break;
    }
    gh_enemy202_hit_call hit={0};
    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
@@ -117,7 +126,7 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
    if(!amplified&&!active){
     if(air||rank==2){
      C(!gh_game_mt_next_0030f348(&expected,&draw));
-     if(!trial)C(draw==1343832029u);
+     if(!trial)C(draw==(recoil?864697374u:1343832029u));
      if(!(draw&3u))state=air?0x901:0x7000;
     }
     if(state==0x101){
@@ -140,7 +149,8 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
     C(!gh_game_mt_next_0030f348(&expected,&draw));
     if(active)C(draw==(recoil?211259843u:4065897754u));
     if(stride&&rank==1)C(draw==3352957812u&&hp==310);
-    if(recoil)C(hp==250&&word(a+0x17ac)==274&&word(a+0x17b4)==12);
+    if(recoil)C(hp==(active?250:298)&&word(a+0x17ac)==initial&&word(a+0x17b4)==12&&
+      (active||draw==3662084139u));
     C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(15u<<(draw&1u))*(amplified?3u:1u)&&
       !memcmp(&expected,&init->random,sizeof(before)));
     hit.phase=9;status=gh_enemy202_impact_00271810(&hit,enemy,player,&pc);
@@ -181,4 +191,5 @@ static void check_registered_card_triangle(gh_enemy_actor *enemy,gh_title_player
  memcpy(init->heat,heat,sizeof(heat));init->random=saved_rng;put(player->bytes+0x15f4,player_flags);
  puts("PASS R101 registered card Give12 attack/turn, Heat on/off, amplified and air, both selector-2 probes and pressure");
  puts("PASS R101 Give12 walk 322->310, approach, chase, sidestep and Heat front recoil 274->250");
+ puts("PASS R101 Give12 front recoil 310->298, both sides of SEQ10 on 2E0/2E8 with and without Heat");
 }
