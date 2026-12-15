@@ -4565,9 +4565,36 @@ static int registered_em02_pursuit(const gh_enemy202_move *s,const uint8_t *p)
         !t->room_weapon_factory&&!t->room_weapon_stage&&!t->room_weapon_drop_stage&&
         !s->runtime.motion->b.borrowed_resource_snapshot_known&&equipped_resource_matches(s);
 }
+/* 435500[0] selects 2137A4 for unarmed MD4, as for MD1. A mode-zero
+ * approach can begin with the completed 648 idle. During release only
+ * the pending 660 call is authoritative. After 213A6C the new pair
+ * survives a selector change until the caller's tail finishes. */
+static int registered_md4_approach(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_enemy_timers *t=s->runtime.timers;
+    if(!s->enemy||entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+       s->pending_ai_pc!=0x213710||entry->request.dependency_kind!=0x202||
+       entry->initialize.model.occurrence!=4||!registered_unarmed_destination_kind(s,p,0)||
+       !registered_canonical_em02_grab_owner(s,p)||!registered_own_motion_resource(s)||
+       t!=&s->enemy->timers||t->held||t->loose||t->room_weapon_handle||
+       t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage)return 0;
+    if(s->substate67_stage&&s->substate67_stage!=72)return em02_locomotion_call(s,0);
+    if(half(p+0x2f4)!=0x600||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1)return 0;
+    if(p[0x2f6])return em02_locomotion_call(s,0);
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(call->active)
+        return s->substate67_stage==72&&recovery_call_has_row(s,0x660)&&
+            call->release_previous&&!call->start_frame_bits&&call->blend_frames==10&&
+            call->flags==(p[0x17c3]?2:0)&&call->next.model==s->runtime.motion->b.model&&
+            call->next.work==entry->b.work&&call->next.resource_bytes==entry->resource.file_extent;
+    const unsigned flags=s->runtime.motion->original_call.flags;
+    return !(flags&~2u)&&bound_recovery_row(s,0x648)&&completed_registered_motion_call(s,0,10,flags);
+}
+
 static int registered_em02_pursuit_choice(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return registered_em02_pursuit(s,p)&&em02_locomotion_call(s,0);
+    return registered_md4_approach(s,p)||(registered_em02_pursuit(s,p)&&em02_locomotion_call(s,0));
 }
 static int registered_em02_pursuit_step(const gh_enemy202_move *s,const uint8_t *p,uint16_t mode)
 {
@@ -7668,7 +7695,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
          (p[0x2f6]?registered_md1_approach_call(s,p):registered_md1_unarmed_walk(s,p)));
     const int equipped_em02=em02_equipped_approach(s,p,0x600,0);
     const int canonical_approach=md2_approach||registered_unarmed_em00_approach(s,p)||equipped_em02||
-        registered_em02_pursuit_step(s,p,0x600);
+        registered_md4_approach(s,p)||registered_em02_pursuit_step(s,p,0x600);
     if(registered_unarmed_em00_choice_owner(s,p)&&!canonical_approach)
         return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_em03=r101_em03_stamp0(work->room,p)&&

@@ -146,13 +146,80 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
 }
 
 /* Real factory/resource ownership; original mode1 rows, no room/stamp gate. */
+/* The mode-zero 213710 starts with a real unarmed MD4 idle. It can
+ * yield while releasing the old call before the one duration draw. */
+static void check_md4_approach(const uint8_t *elf,size_t size,gh_enemy_actor *enemy,
+ const gh_title_player_view *player,const gh_motion_ik_globals *ik,const uint8_t *baseline)
+{
+ gh_enemy_entry *e=&enemy->entry;
+ gh_actor_model *model=&e->initialize.model.model;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const uint8_t *r=e->resource.bytes;
+ uint8_t *p=model->root.bytes;
+ C(e->initialize.model.occurrence==4&&e->request.dependency_kind==0x202);
+ memcpy(p,baseline,GH_EM202_BYTES);
+ landing_release_probe release={.actor=&model->root};
+ *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=model,.work=e->b.work,
+   .resource=r,.resource_bytes=e->resource.file_extent,.ik_globals=ik,.effect=landing_release,.context=&release}};
+ model->motion_owner=m;
+ word_at(p+0x570,7);word_at(p+0x574,2);
+ gh_actor_motion_call idle={0};
+ C(!gh_actor_motion_call_open_parameters_002a8578(&idle,m,&m->b,read_word(r+0x648),
+   read_word(r+0x64c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&idle));
+ word_at(p+0x548,0x004a004a);word_at(p+0x618,0x4315eade);
+ word_at(p+0x16c4,0);word_at(p+0x16d0,0x24200102);word_at(p+0x16d4,0x08000000);
+ word_at(p+0x2f4,0x600);word_at(p+0x570,7);word_at(p+0x574,2);
+ word_at(p+0x6e4,0);word_at(p+0x6e8,0);word_at(p+0x6ec,0);p[0x17c3]=0;
+ word_at(p+0x5a8,0x3f800000);word_at((uint8_t *)e->b.work+0x55c,0x3f800000);
+ enemy->b.canonical_rate=NULL;
+ gh_game_mt_seed_0030f2b0(&e->b.init->random,11);
+ gh_game_mt expected=e->b.init->random;
+ release=(landing_release_probe){.actor=&model->root,.reject=1};
+ for(unsigned bad=0;bad<5;bad++){
+  if(!bad)m->original_call.candidate_offset++;
+  if(bad==1)enemy->timers.room_weapon_handle=7;
+  if(bad==2)m->b.borrowed_resource_handle=1;
+  if(bad==3)e->initialize.model.occurrence=1;
+  if(bad==4)p[0x2f6]=1;
+  gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x213710};
+  (void)gh_enemy202_move_00208be0(&denied,enemy,player,elf,size);
+  C(denied.frontier==0x213710&&!denied.substate67_motion.active&&!release.attempts&&
+    !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  m->original_call.candidate_offset=m->sequence_offset;enemy->timers.room_weapon_handle=0;
+  m->b.borrowed_resource_handle=0;e->initialize.model.occurrence=4;p[0x2f6]=0;
+ }
+ gh_enemy202_move move={.stage=10,.pending_ai_pc=0x213710};
+ (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
+ if(move.frontier!=0x306200)fprintf(stderr,"MD4 approach pc%X stage%u\n",move.frontier,move.substate67_stage);
+ C(move.frontier==0x306200&&move.substate67_motion.pending&&release.attempts==1&&
+   move.substate67_motion.motion_offset==read_word(r+0x660)&&move.substate67_motion.candidate_offset==read_word(r+0x664));
+ move.substate67_motion.candidate_offset++;
+ (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
+ C(move.frontier==0x213710&&release.attempts==1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ move.substate67_motion.candidate_offset--;
+ release.reject=0;uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));
+ (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
+ if(move.frontier!=0x157c18)fprintf(stderr,"MD4 retry pc%X stage%u\n",move.frontier,move.substate67_stage);
+ C(move.frontier==0x157c18&&move.substate67_motion.complete&&release.accepted==1&&
+   read_word(p+0x5f0)==90&&read_word(p+0x5f4)==120+draw%60&&p[0x2f6]==1&&
+   !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ m->original_call.motion_offset++;
+ (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
+ C(move.frontier==0x213710&&release.accepted==1);
+ m->original_call.motion_offset--;
+ (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
+ C(move.frontier==0x157c18&&release.accepted==1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ puts("PASS MD4 unarmed 648 to 660 approach, release retry, one MT and stale issued call rejection");
+}
+
 static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
  const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
 {
  static const struct {uint16_t room,dependency;uint8_t appearance,stamp;uint32_t flags;} cases[]={
   {0x100,0x200,5,10,0x04000000u},{0x100,0x202,9,18,0x14000004u},
   {0x100,0x203,5,11,0x04000000u},{0x101,0x203,1,0,0},{0x101,0x203,0,13,1},
-  {0x101,0x200,4,12,0},{0x100,0x200,5,8,0x48800000u}
+  {0x101,0x200,4,12,0},{0x100,0x200,5,8,0x48800000u},
+  {0x100,0x202,0,32,0x04000000u}
  };
  for(unsigned d=0;d<sizeof(cases)/sizeof(*cases);++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
@@ -183,6 +250,10 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
+  if(d==7){
+   check_md4_approach(elf,elf_bytes,enemy,&player,&ik,baseline);
+   goto cleanup;
+  }
   if(d==3||d==5||d==6)registered_rear_evade(elf,elf_bytes,enemy,&player,&ik,baseline);
   if(d==6){
    registered_deflect_combo(elf,elf_bytes,enemy,&player,&ik,heap);

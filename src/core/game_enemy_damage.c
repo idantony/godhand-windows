@@ -1777,11 +1777,11 @@ int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint
      * The completed call still names the attack or the grab windup. */
     if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
        !owned_reaction_invocation(enemy))return 0;
-    /* The selector can precede C1 for 1500. That tick still samples
-     * 211F1C idle. 23C6A4 instead retains its own issued 6C pair. */
+    /* 211F1C's idle pair supplies both 010000 and the first 1500
+     * before the next C1. 23C6A4 retains its own issued 6C pair. */
     if(word(p+0x16d0)==0x24200602u){
         if(word(p+0x16d4)!=0x08000000u||m->flags)return 0;
-        return ((action==0x1500u||action==0xa00u)&&arena_motion_sample(m,p,0x98,10,0,0))||
+        return ((action==0x10000u||action==0x1500u||action==0xa00u)&&arena_motion_sample(m,p,0x98,10,0,0))||
             ((action==0x16c00u||action==0xa00u)&&default_6c_sample(m,p));
     }
     if(word(p+0x16d0)!=0x24200202u)return 0;
@@ -1801,7 +1801,7 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
     /* 20CE78 sees the completed MD0 sample during the R100 approach.
      * Authenticate the bound clip and recompute its flag intervals. */
     const int advancing=(((action==0x11500u||action==0x14b00u)&&behavior==0x24200202u&&status==0x08000400u)||
-        ((action==0x1500u||action==0x16c00u)&&behavior==0x24200602u&&status==0x08000000u))&&
+        ((action==0x10000u||action==0x1500u||action==0x16c00u)&&behavior==0x24200602u&&status==0x08000000u))&&
         r100_stamp8(enemy,p)&&word(p+0x16c4)==3;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     const gh_actor_motion *m=&enemy->motion.motion;

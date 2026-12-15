@@ -5979,8 +5979,14 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
  uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);
  memcpy(saved,e,enemy->entry.object.view.size);
  const gh_actor_motion bound=*m;
- for(unsigned trial=0;trial<6;++trial){
+ for(unsigned trial=0;trial<(offset==0x98?8u:6u);++trial){
   memcpy(e,saved,enemy->entry.object.view.size);*m=bound;
+  if(trial>=6){
+   memcpy(e+0x2f4,&(uint32_t){0x10000},4);
+   memcpy(e+0x54a,&(uint16_t){5},2);memcpy(e+0x430,&(float){14},4);
+   CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&!death_half(e+0x3ac));
+   memcpy(e+0x430,&(float){15},4);
+  }
   if(trial==2)m->original_call.release_previous=0;
   if(trial==3)m->original_call.candidate_offset+=4;
   if(trial==4)m->sequence_time=sample+1;
@@ -5989,22 +5995,24 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
   for(unsigned seed=1;;++seed){
    CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
-   if(((draw&31)==3)==(trial==1))break;
+   if(((draw&31)==3)==(trial==1||trial==7))break;
   }
   gh_enemy202_hit_call call={0};
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
-  if(trial>=2){
+  if(trial>=2&&trial<6){
    CHECK(status&&pc==0x20cd00&&call.phase==3&&death_half(e+0x54a)==hp-power);
    const gh_game_mt paused=init->random;
    CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&pc==0x20cd00&&
          death_half(e+0x54a)==hp-power&&!memcmp(&paused,&init->random,sizeof(paused)));
    continue;
   }
-  if(!trial)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-  CHECK(!status&&!pc&&call.phase==5&&word(e+0x2f4)==(trial?0xa00u:1u)&&
-        death_half(e+0x54a)==(trial?hp:hp-power)&&e[0x17bf]==(trial?0:1)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  const unsigned before=trial>=6?5:hp;
+  const int counter=trial==1||trial==7;
+  if(!counter)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!status&&!pc&&call.phase==5&&word(e+0x2f4)==(counter?0xa00u:1u)&&
+        death_half(e+0x54a)==(counter?before:before-power)&&e[0x17bf]==(counter?0:1)&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&
-        death_half(e+0x54a)==(trial?hp:hp-power)&&!memcmp(&expected,&init->random,sizeof(expected)));
+        death_half(e+0x54a)==(counter?before:before-power)&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  free(saved);
  return 0;

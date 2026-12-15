@@ -436,6 +436,20 @@ in each launch receipt to resolve diagnostic line numbers.
   tests. A capped tick does not establish controller input on that tick.
   Preserve all repeated Move labels in paused intervals. Compare actual
   physical samples in order, including their within-Move ordinal.
+- D/ids201slope.json on 92c733c0 reached 20619 without Retry. The MD4
+  mode-zero approach at 20620 retains the completed 648 before 660.
+  D/ids201forks.json separately certifies the two rank-two Square routes.
+  D/ids201steer.json moves the right stick to either side at Move 9991. The
+  left dodge holds 35 HP until tick 13270 but later dies at 13864.
+- Run the private .work/Verify-GodHandBatch.py OLD NEW in the active
+  clean worktree to plan one build. Add --run to execute it. The optional
+  --forks slipL slipR uses the OLD forks identity by default, or specify
+  --fork-source steer and --fork-base N for verified steering inputs.
+  Compare the four opening routes and the additional fork report separately.
+  --recheck checks the four published opening comparisons only. After an
+  interrupted comparison with both identities and no comparison files,
+  .work/Confirm-GodHandOpening.py OLD NEW --resume first revalidates all
+  build and launch identities. These private tools belong to this checkout.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.
