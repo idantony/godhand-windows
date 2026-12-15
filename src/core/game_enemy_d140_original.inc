@@ -25,6 +25,7 @@ struct gh_enemy_d140_invocation {
     uint8_t *actor_prefix;
     size_t actor_size;
     unsigned rank;
+    counter_domain domain;
     gh_actor_motion_status status;
     uint32_t frontier;
     int result,completed,suspended,cancelled,failed,entered;
@@ -48,8 +49,8 @@ static void original_d140_save_prefix(struct gh_enemy_d140_invocation *s)
 static void original_d140_counter(struct gh_enemy_d140_invocation *s)
 {
     for(;;){
-        s->status=gh_enemy_default_counter_00274238(&s->call->counter,
-            &s->enemy->entry,&s->enemy->motion.motion,s->rank,1,&s->frontier);
+        s->status=counter_cue_00274238(&s->call->counter,
+            &s->enemy->entry,&s->enemy->motion.motion,s->rank,1,s->domain,&s->frontier);
         if(!s->status)return;
         original_d140_save_prefix(s);
         s->suspended=1;
@@ -170,12 +171,15 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
         return stop(frontier,0x20d140);
     struct gh_enemy_d140_invocation *s=enemy->d140_invocation;
     if(!s){
+        const int boss=r103_boss_player_strike_target(enemy,enemy->entry.object.view.bytes);
+        if(boss&&!boss_front_counter_take(enemy,body,player))return stop(frontier,0x20d140);
         if(rank!=1||!body||body->size>0x70||call->counter.owner||call->counter.phase||
-           !ordinary_counter_model(
-            &enemy->entry.initialize.model.model)||enemy->entry.b.init->random.index>624)
+           (!boss&&!ordinary_counter_model(&enemy->entry.initialize.model.model))||
+           enemy->entry.b.init->random.index>624)
             return original_d140_unstarted_abort(call,enemy,frontier);
         s=calloc(1,sizeof(*s));
         if(!s)return original_d140_unstarted_abort(call,enemy,frontier);
+        s->domain=boss?COUNTER_BOSS_FRONT:COUNTER_ORDINARY;
         s->actor_size=enemy->entry.object.view.size;
         s->actor_bytes=enemy->entry.object.view.bytes;
         s->actor_prefix=malloc(s->actor_size);
@@ -213,11 +217,13 @@ static gh_actor_motion_status original_d140_step(gh_enemy202_hit_call *call,
            s->resource.source.generation!=r->source.generation||
            (s->resource.source.owner&&gh_game_objects_validate_source(s->resource.source.owner,
                &s->resource.source,s->resource.bytes,s->resource.file_extent))||
-           !ordinary_counter_model(&enemy->entry.initialize.model.model)||
+           !(s->domain==COUNTER_BOSS_FRONT?boss_front_counter_clip(enemy):
+             ordinary_counter_model(&enemy->entry.initialize.model.model))||
            !gh_task_threads_manager(s->threads)||
            (!s->completed&&(memcmp(s->take,body->bytes,body->size)||
               memcmp(s->counter,&call->counter,sizeof(s->counter))||
-              (!s->entered&&(memcmp(s->actor_prefix,enemy->entry.object.view.bytes,s->actor_size)||
+              ((!s->entered||s->domain==COUNTER_BOSS_FRONT)&&
+               (memcmp(s->actor_prefix,enemy->entry.object.view.bytes,s->actor_size)||
                 memcmp(&s->paused_random,&enemy->entry.b.init->random,sizeof(s->paused_random)))))))
             return stop(frontier,0x20d140);
     }

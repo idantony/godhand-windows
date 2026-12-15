@@ -662,6 +662,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_md2_timed_fixture.inc"
 #include "r103_md2_air_fixture.inc"
 #include "r103_boss_stun_fixture.inc"
+#include "r103_boss_front_counter_fixture.inc"
 #include "r103_md2_mirror_fixture.inc"
 #include "r103_boss_recovery_fixture.inc"
 #include "r103_boss_knockdown_fixture.inc"
@@ -968,6 +969,8 @@ int main(int argc,char **argv)
         CHECK(!registered_linked_voice(owner,init,disc,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_square_counter(owner,init,elf,elf_size,stamp));
+    for(unsigned stamp=0;stamp<2;++stamp)for(size_t row=0x1238;row<=0x1240;row+=8)
+        CHECK(!check_boss_front_counter(owner,init,elf,elf_size,stamp,row));
     for(unsigned stamp=0;stamp<2;++stamp){
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b80,0));
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b38,0));

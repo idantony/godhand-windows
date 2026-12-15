@@ -2866,23 +2866,61 @@ static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
+/* 24C62C selects the two EM14/15 front rows. The original 20CEA4
+ * selector-one probe returns before the CD00 roll at rank one. D140 then
+ * owns pressure, facing, recovery and the 274310 short timer. The old
+ * front clip stays bound even while the 6900 cue is suspended. */
+static int boss_front_counter_clip(const gh_enemy_actor *enemy)
+{
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const gh_object_view *r=&entry->resource;
+    const uint8_t *p=entry->object.view.bytes;
+    if(!r103_boss_player_strike_target(enemy,p)||!entry->published||
+       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
+       !owned_reaction_invocation(enemy)||m->blend_frames!=2||m->flags||p[0x17c3]||
+       m->step_stage||m->sequence_stage||m->sequence_pending||r->file_extent<0x1248)return 0;
+    const size_t row=m->motion.offset==word(r->bytes+0x1238)?0x1238:0x1240;
+    return m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4);
+}
+
+static int boss_front_counter_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+    const gh_title_player_view *player)
+{
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const uint32_t power=word(body->bytes+0x4c);
+    const unsigned program=half(body->bytes+0x44);
+    return word(p+0x2f4)==0x00010001u&&registered_player_take(enemy,body,player,0x204)&&
+        half(body->bytes+0x46)==7&&((program==100&&(power==3||power==4))||(program==10&&power==6))&&
+        word(p+0x17b4)==power&&word(p+0x17ac)==half(p+0x54a)+power&&
+        !half(p+0x3ac)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+        isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&boss_front_counter_clip(enemy);
+}
+
+typedef enum { COUNTER_ORDINARY, COUNTER_TRANSFORM, COUNTER_BOSS_FRONT } counter_domain;
+
 static gh_actor_motion_status counter_cue_00274238(
     gh_enemy_default_counter_call *call,const gh_enemy_entry *entry,const gh_actor_motion *motion,
-    unsigned rank,unsigned kind,int transform,uint32_t *frontier)
+    unsigned rank,unsigned kind,counter_domain domain,uint32_t *frontier)
 {
     if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
     if(!call||!entry||!motion||rank<1||rank>5||kind!=1||call->phase>2)
         return stop(frontier,0x274238);
     gh_actor_model *model=motion->b.model;
     if(model!=&entry->initialize.model.model)return stop(frontier,0x274238);
-    if(transform){
+    if(domain==COUNTER_BOSS_FRONT){
+        if(rank!=1||!gh_enemy_entry_model_has_registered_resource(model)||
+           !gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)||
+           entry->request.entry_number>=2||model->motion_owner!=motion)
+            return stop(frontier,0x274238);
+    }else if(domain==COUNTER_TRANSFORM){
         if(model->motion_owner!=motion||motion->b.work!=entry->b.work||
            motion->b.resource!=entry->resource.bytes||motion->b.resource_bytes!=entry->resource.file_extent||
            motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
            motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
            motion->b.borrowed_resource_snapshot_known||!gh_enemy_entry_has_registered_transform_resource(entry))
             return stop(frontier,0x274238);
-    }else if(!ordinary_counter_model(model))
+    }else if(domain!=COUNTER_ORDINARY||!ordinary_counter_model(model))
         return stop(frontier,0x274238);
     const gh_object_view *resource=&entry->resource;
     if(!call->owner){
@@ -2916,7 +2954,7 @@ static gh_actor_motion_status counter_cue_00274238(
         return stop(frontier,0x274238);
     uint8_t *p=entry->object.view.bytes;
     if(!call->phase){
-        gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,rank,transform,frontier);
+        gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,rank,domain!=COUNTER_ORDINARY,frontier);
         if(status)return status;
         p[0x2f4]=p[0x2f6]=0;
         p[0x2f5]=0x69;
@@ -2945,7 +2983,7 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
     gh_enemy_default_counter_call *call,gh_enemy_entry *entry,gh_actor_motion *motion,unsigned rank,
     unsigned kind,uint32_t *frontier)
 {
-    return counter_cue_00274238(call,entry,motion,rank,kind,0,frontier);
+    return counter_cue_00274238(call,entry,motion,rank,kind,COUNTER_ORDINARY,frontier);
 }
 
 /* 20D350 follows the completed kind-one call. Retain the timer and the
@@ -2954,7 +2992,7 @@ static gh_actor_motion_status finish_transform_d140_counter(gh_enemy202_hit_call
     const gh_enemy_entry *entry,unsigned rank,uint32_t *frontier)
 {
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
-    gh_actor_motion_status status=counter_cue_00274238(&call->counter,entry,motion,rank,1,1,frontier);
+    gh_actor_motion_status status=counter_cue_00274238(&call->counter,entry,motion,rank,1,COUNTER_TRANSFORM,frontier);
     if(status)return status;
     uint8_t *p=entry->object.view.bytes;
     put_half(p+0x17c8,0);
@@ -4654,10 +4692,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* Bind the certified published Take as well as its canonical owner.
          * Original C must not turn an unsupported/corrupted host contract
          * into a newly admitted caller merely because its model is valid. */
-        if(rank==1&&source==player&&isfinite(number(p+0x760))&&number(p+0x760)<=1.5707964f&&
-           isfinite(number(p+0x17cc))&&
-           registered_default_contact_profile(enemy,p,effect,1)&&
-           ordinary_counter_model(&enemy->entry.initialize.model.model)){
+        const int front_counter=rank==1&&boss_strike&&effect==7&&word(p+0x2f4)==0x00010001u&&
+            !flags&&behavior==0x04200002u&&status==0x08001000u&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc);
+        if(front_counter||(rank==1&&source==player&&isfinite(number(p+0x760))&&number(p+0x760)<=1.5707964f&&
+           isfinite(number(p+0x17cc))&&registered_default_contact_profile(enemy,p,effect,1)&&
+           ordinary_counter_model(&enemy->entry.initialize.model.model))){
             int selected=0;
             const gh_actor_motion_status status=original_d140_step(call,enemy,body,player,rank,&selected,frontier);
             if(status)return status;
