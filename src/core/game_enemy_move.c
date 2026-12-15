@@ -1865,6 +1865,23 @@ static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
     motion->sequence_offset==word(r->bytes+row+4);
 }
 
+static int completed_registered_motion_call(const gh_enemy202_move *,uint32_t,unsigned,uint16_t);
+
+/* 254344 consumes the landing trigger before the rank/selector roll.
+ * On success 254414 enters 01/14 with the ABC motion still bound.
+ * 20B630 can also restore HP while the same fall is grounded. */
+static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ const unsigned flags=half(p+0x3ac),hp=half(p+0x54a);
+ if(word(p+0x17b4)!=12||p[0x17b8]!=1||!bound_recovery_row(s,0xabc)||
+    !completed_registered_motion_call(s,0,5,0)||
+    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_handle||
+    m->b.borrowed_resource_pools||m->b.borrowed_resource_snapshot_known)return 0;
+ if(flags==0x218)return word(p+0x17ac)==hp;
+ return flags==0x20c&&word(p+0x17ac)==hp+12&&!word(p+0x5f0)&&heat_category(s)>=2;
+}
+
 /* The ordinary 20A entry in 443170 selects 259C08. The 20B630
  * recovery keeps the prior get-up bound until the new 2A8578 call. */
 static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
@@ -1881,8 +1898,9 @@ static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
     word(p+0x700)||word(p+0x704)||!positive_hp(p))return 0;
  if(!tail){
   if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7])return 0;
-  if(!p[0x2f6])return word(p+0x17b4)==20&&word(p+0x17ac)==half(p+0x54a)&&
-     (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14));
+  if(!p[0x2f6])return arena_md2_fall_flip(s,p)||
+     (word(p+0x17b4)==20&&word(p+0x17ac)==half(p+0x54a)&&
+      (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
  }
  return m->complete&&m->motion.size==m->b.resource_bytes&&!m->start_frame_bits&&m->blend_frames==3&&
     m->flags==(p[0x17c3]?2u:0u)&&(bound_recovery_row(s,0xb2c)||bound_recovery_row(s,0xb34));

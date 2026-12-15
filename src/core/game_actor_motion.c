@@ -700,7 +700,11 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
    return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
   }
  }
- if(half(p+0x2f4)==0x1300&&!p[0x2f6]&&!p[0x2f7]&&rd(p+0x16c4)==6&&blend==10)
+ /* 21375C reads mirror through 276468. 213814 and 213AD0 use the
+  * same 840/844 pair as 218C48 with blend 10 and raw t1 zero. */
+ const int approach=arena&&rd(p+0x2f4)==0x0600;
+ const int walk=rd(p+0x2f4)==0x1300&&rd(p+0x16c4)==6;
+ if((approach||walk)&&blend==10)
   return motion==rd(b->resource+0x840)&&candidate==rd(b->resource+0x844);
  /* Matched214298 chooses either turn row after XOR with this same bit. */
  if(half(p+0x2f4)==0x0800&&!p[0x2f6]&&p[0x2f7]<=1&&blend==5)

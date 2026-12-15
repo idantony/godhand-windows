@@ -77,9 +77,12 @@ static int check_r103_ground_charge(gh_enemy_ems *owner,gh_game_init_state *init
     CHECK(gh_actor_motion_parameters_supported(b,word(b->resource+row),word(b->resource+row+4),0,3,2));
     CHECK(!gh_actor_motion_parameters_supported(b,word(b->resource+row),word(b->resource+row+4)+1,0,3,2));
    }
-   for(unsigned phase=0;phase<=2;phase+=2){
-    memcpy(p+0x2f4,&(uint32_t){phase<<16},4);
-    const size_t row=phase?0x830:0x828;
+   /* All three mode changes retain 276468's MD2 mirror. */
+   const unsigned modes[]={0,0x00020000,0x600};
+   const size_t rows[]={0x828,0x830,0x840};
+   for(unsigned mode=0;mode<3;++mode){
+    memcpy(p+0x2f4,&modes[mode],4);
+    const size_t row=rows[mode];
     const uint32_t mot=word(b->resource+row),seq=word(b->resource+row+4);
     CHECK(gh_actor_motion_parameters_supported(b,mot,seq,0,10,2));
     CHECK(!gh_actor_motion_parameters_supported(b,mot,seq+1,0,10,2));
@@ -87,6 +90,13 @@ static int check_r103_ground_charge(gh_enemy_ems *owner,gh_game_init_state *init
     gh_actor_motion_bindings stale=*b;--stale.resource_bytes;
     CHECK(!gh_actor_motion_parameters_supported(&stale,mot,seq,0,10,2));
     p[0x17c3]=0;CHECK(!gh_actor_motion_parameters_supported(b,mot,seq,0,10,2));p[0x17c3]=1;
+    if(modes[mode]==0x600){
+     CHECK(!gh_actor_motion_parameters_supported(b,mot,seq,1,10,2));
+     stale=*b;stale.borrowed_resource_handle=1;
+     CHECK(!gh_actor_motion_parameters_supported(&stale,mot,seq,0,10,2));
+     p[0x2f6]=1;CHECK(!gh_actor_motion_parameters_supported(b,mot,seq,0,10,2));p[0x2f6]=0;
+     p[0x2f7]=1;CHECK(!gh_actor_motion_parameters_supported(b,mot,seq,0,10,2));p[0x2f7]=0;
+    }
    }
   }
   seen|=blocked?4u:recovered?2u:1u;
