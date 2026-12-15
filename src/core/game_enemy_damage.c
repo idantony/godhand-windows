@@ -498,8 +498,12 @@ static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *act
 
 /* Retained default Give07 amplified result, authenticated by its published
  * power and canonical owner. 208F34/271810 consume this same invocation. */
+static int registered_em02_combo_post(const gh_enemy_actor *,const uint8_t *,uint16_t);
+
 static int registered_default_amplified_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
+ if(enemy->entry.request.dependency_kind==0x202)
+    return registered_em02_combo_post(enemy,actor,effect);
  return effect==7&&registered_default_contact_profile(enemy,actor,effect,1)&&
     (half(actor+0x3ac)&0x100u)&&
     word(actor+0x17b4)==(word(enemy->hitareas.units[0].bytes+0x4c)<<1);
@@ -1560,6 +1564,31 @@ static int registered_em02_combo_square(const gh_enemy_actor *enemy,const uint8_
  const unsigned damage=word(enemy->hitareas.units[0].bytes+0x4c)*2u;
  const unsigned hp=half(p+0x54a);
  return committed?(hp&&word(p+0x17ac)==hp+damage&&word(p+0x17b4)==damage):hp>damage;
+}
+
+/* 208F34 and 271810 run before the 24DA80 clip replacement. CORE01
+ * and CORE121 see the new action but the original two-frame blend. */
+int gh_enemy_em02_combo_critical_post(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_default_counter(model)||!model->motion_owner||
+    !model->external_borrowers||model->root.size<0x17d0)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ const uint8_t *p=model->root.bytes;
+ const unsigned power=word(p+0x17b4);
+ return e->request.dependency_kind==0x202&&e->initialize.model.occurrence==4&&
+    !e->request.dependency_flags&&word(p+0x564)==0x202&&!word(p+0x6ec)&&
+    word(p+0x2f4)==0x101&&half(p+0x17ca)==10&&(half(p+0x3ac)&0x100u)&&
+    !(half(p+0x3ac)&0x2cu)&&(word(p+0x16d0)&~0x100u)==0x04200002u&&
+    (power==6||power==8||power==12)&&half(p+0x54a)&&
+    word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17ac)<=half(p+0x548)&&
+    registered_combo_sample(e,model->motion_owner,p,0);
+}
+
+static int registered_em02_combo_post(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
+{
+ return effect==7&&enemy->timers.held&&registered_default_contact_profile(enemy,p,effect,1)&&
+    word(p+0x17b4)==2u*word(enemy->hitareas.units[0].bytes+0x4c)&&
+    gh_enemy_em02_combo_critical_post(&enemy->entry.initialize.model.model);
 }
 
 static int unarmed_md1_critical_sample(const gh_actor_model *model,int move)
@@ -6668,7 +6697,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
     const int r105_square=effect==7&&(r105_combo_square(enemy,p,body,amplified_source,R105_DAMAGE)||
         r105_expired_counter_take(enemy,p,body,amplified_source,1));
-    if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
+    if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !body_collateral &&
+         !registered_em02_combo_post(enemy,p,effect) && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy,p,effect)) ||

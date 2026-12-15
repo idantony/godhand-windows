@@ -86,6 +86,7 @@ int gh_enemy_r105_strong_square_post(const gh_enemy_actor *,const gh_title_playe
 int gh_enemy_em27_knockdown_owner(const gh_actor_model *);
 int gh_enemy_em27_critical_post(const gh_actor_model *);
 int gh_enemy_em03_swing_critical_post(const gh_actor_model *);
+int gh_enemy_em02_combo_critical_post(const gh_actor_model *);
 int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em03_unarmed_knockdown(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *,const gh_title_player_view *);

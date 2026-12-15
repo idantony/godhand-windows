@@ -103,8 +103,31 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(hit.reacted&&word(p+0x17ac)==74);
  }
- const gh_game_mt after=init->random;uint8_t completed[sizeof(saved)];memcpy(completed,p,sizeof(completed));
+ gh_game_mt after=init->random;uint8_t completed[sizeof(saved)];memcpy(completed,p,sizeof(completed));
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&!memcmp(completed,p,sizeof(completed))&&!memcmp(&after,&init->random,sizeof(after)));
+ if(square){
+  const gh_actor_model *model=&enemy->entry.initialize.model.model;
+  const uint32_t stun=word(p+0x5b4);
+  CHECK(gh_enemy_em02_combo_critical_post(model));
+  m->original_call.candidate_offset+=4;
+  CHECK(!gh_enemy_em02_combo_critical_post(model)&&gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+    pc==0x208f34&&word(p+0x5b4)==stun);
+  m->original_call.candidate_offset-=4;
+  memcpy(p+0x17ac,&(uint32_t){73},4);
+  CHECK(!gh_enemy_em02_combo_critical_post(model)&&gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+    pc==0x208f34&&word(p+0x5b4)==stun);
+  memcpy(p+0x17ac,&(uint32_t){74},4);
+  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==stun+30&&word(p+0x5b8)==0x42b40000);
+  CHECK(!memcmp(&init->random,&after,sizeof(after)));
+  uint32_t draw;
+  for(unsigned axis=0;axis<3;axis++)CHECK(!gh_game_mt_next_0030f348(&after,&draw));
+  hit.phase=9;
+  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player->view,&pc)&&hit.phase==10&&
+    hit.impact.bank==0x58&&hit.impact.index==(init->enemies[0x538]?0:0x12)&&
+    hit.impact.heat_after_critical&&!memcmp(&init->random,&after,sizeof(after)));
+  CHECK(gh_enemy_em02_combo_critical_post(model)&&!gh_enemy202_impact_00271810(&hit,enemy,&player->view,&pc)&&
+    !memcmp(&init->random,&after,sizeof(after)));
+ }
  /* The just-settled Take enters the original24C0F0 ->24DA80 table. */
  CHECK((word(p+0x548)>>16)==remaining&&word(p+0x2f4)==0x0101&&word(p+0x17b4)==damage);
  enemy->motion.motion.b.sound=record_stamp19_attack_sound;enemy->motion.motion.b.sound_context=enemy;
@@ -161,6 +184,7 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
  CHECK(!gh_game_mt_next_0030f348(&reaction_mt,&clip_draw)&&!gh_game_mt_next_0030f348(&reaction_mt,&delay_draw)&&
    !gh_game_mt_next_0030f348(&reaction_mt,&short_draw));
  CHECK(reaction.reaction_resource_offset==0x784+(held?0u:(clip_draw&1u)*8u)&&!memcmp(&reaction_mt,&init->random,sizeof(reaction_mt)));
+ if(square)CHECK(!gh_enemy_em02_combo_critical_post(&enemy->entry.initialize.model.model));
  if(held)CHECK((clip_draw&1u)&&gh_enemy_timers_held_weapon(&enemy->timers)==held);
  for(unsigned frame=0;frame<80&&p[0x2f4]==1;++frame){
   reaction=(gh_enemy202_move){0};
@@ -175,7 +199,7 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
  CHECK(!p[0x2f4]&&(word(p+0x548)>>16)==remaining);
  for(unsigned i=0;i<5;++i){memcpy(tail->give_objects[i].bytes,gives[i],tail->give_objects[i].size);memcpy(shapes[i].record,geometry[i],sizeof(geometry[i]));}
  memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));memcpy(body->bytes,saved_body,body->size);memcpy(init->heat,heat,sizeof(heat));init->random=random;enemy->motion.motion=saved_motion;
- puts(square?"PASS equipped EM02 skill4 vs 4CC, 74 to 66, 19 negatives, MT, drop retry, 784 and recovery":held?"PASS equipped EM02 real PL00 skill29 -> Take 74 to 62, 12 negative retries, 784 override after draw, delay and recovery":
+ puts(square?"PASS equipped EM02 skill4 vs 4CC, 74 to 66, 19 negatives, stun +30, impact 3 MT, drop retry, 784 and recovery":held?"PASS equipped EM02 real PL00 skill29 -> Take 74 to 62, 12 negative retries, 784 override after draw, delay and recovery":
   "PASS released canonical formation real PL00 skill29 Give12/12 -> Take, 9 rejected identities/payloads retry without HP/state/MT, idempotent hit, original clip+delay+short-wait draws and recoil -> live decision");
  return 0;
 }

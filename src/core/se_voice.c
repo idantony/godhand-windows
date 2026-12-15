@@ -3701,16 +3701,18 @@ static int r103_boss_throw_player_voice_model(const struct voice *v)
  return h(actor+0x2f4)==0x0f01&&actor[0x2f6]==1&&actor[0x2f7]==1;
 }
 
-/* Original271810 direct CORE01/0121 for the registered own-MD2 amplified
+/* Original271810 direct CORE01/0121 for the registered MD2 or MD4 amplified
  * recipient. Reuse the established CORE transport and descriptor checks;
  * an authored/claimed SEQ must not inherit this direct-call admission. */
-static int registered_md2_amplified_recipient_voice(const struct voice *v)
+static int registered_amplified_recipient_voice(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||!model||!model->work||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const uint8_t *actor=model->root.bytes;
+ if(entry->request.dependency_kind==0x202)
+    return gh_enemy_em02_combo_critical_post(model);
  if(model->root.size<0x17b8||entry->resource.kind!=0x202||
     entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x20a||
     entry->request.dependency_flags||entry->initialize.model.occurrence!=2||
@@ -3724,7 +3726,7 @@ static int registered_md2_amplified_recipient_voice(const struct voice *v)
 static int core_fall_impact_profile(const struct voice *v,const uint8_t *p)
 {
  const int16_t program=v->info.program;
- const int throw_impact=program==0x121&&(r103_boss_throw_player_voice_model(v)||registered_md2_amplified_recipient_voice(v));
+ const int throw_impact=program==0x121&&(r103_boss_throw_player_voice_model(v)||registered_amplified_recipient_voice(v));
  return (throw_impact||(program==0x123&&(player_fall_voice_model(v)||em00_counter_voice_model(v))))&&
     !v->requested_bank&&v->requested_program==program&&!v->info.bank&&
     h(p+4)==(throw_impact?147u:149u)&&w(p+6)==0x00640100u&&
@@ -5097,7 +5099,7 @@ static int core_critical_sequence(const struct voice *v)
  const int transform_amplified=registered_transform_critical_source(v)&&
     h(actor+0x2fe)==0x220&&dependency==0x220&&stamp==0xff&&
     (w(actor+0x2f4)==0x0101u||gh_enemy_transform_lethal_critical_post(model));
- return (registered_critical_live(v)||registered_room363_critical(v)||registered_md2_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
+ return (registered_critical_live(v)||registered_room363_critical(v)||registered_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
     (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&
     !v->requested_bank&&v->requested_program==1&&!v->info.bank&&v->info.program==1&&
@@ -6050,7 +6052,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
 
   if(!origin&&!bank&&(program==1||program==0x121)&&
-     registered_md2_amplified_recipient_voice(v))v->registered_amplified_direct=1;
+     registered_amplified_recipient_voice(v))v->registered_amplified_direct=1;
   if(!origin&&registered_critical_birth(v)){
    v->registered_critical=1;v->critical_resource=model->enemy_entry->resource;
   }
