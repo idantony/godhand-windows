@@ -218,6 +218,25 @@ in each launch receipt to resolve diagnostic line numbers.
   (long attack, CORE 58/31) and 26473 (138/13C, counter). Retain the
   pre-change comparison. No R105 victory or newer D3D result is implied.
 
+- D/source160 at 9031e257 passed 446 native checks with 20 opt-ins
+  skipped. D/ids160current.json and D/combined160.json cover three
+  launches. Against source159 the native state and observed roster and
+  enemy records match through 26609 (step), 26446 (mixlong) and 26473
+  (shift). The two attack paths now reach 39C sample 2 with C0 flags.
+- D/source161 at 2fd3f3d4 passed five focused checks. D/ids161current.json
+  and D/combined161.json verify west-mixlong161 through 26528 and
+  west-shift161 through 26476. Both passed the active timer 39C guard
+  and completed 26577 with Gene at 13 HP. At 26578 the incoming Give12
+  meets 98/9C idle (171 HP) and 50C/510 grab windup (219 HP), both at
+  sample 4. Keep the two input files distinct despite the common tick.
+- For two consecutive checks use the local .work/Check-GodHandReplays.py
+  with previous and current ids files, one old-case=new-case argument
+  per route and a fresh --output path. It compares matched inputs only.
+  It requires a clean current Git revision and live executables and
+  rejects logs that no longer match the corresponding launch proofs.
+  Inspect terminal and prefix_ok separately. The older ids files are
+  records of the checks at their own revision, never a live status.
+
 ## Single integration source and exit tests
 
 In PowerShell run `& E:\godhand_windows\.work\Enter-GodHand.ps1` to select

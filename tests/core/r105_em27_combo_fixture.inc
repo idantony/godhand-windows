@@ -14,8 +14,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  interrupted sample={0x11500,318,322,4,10};
  if(!second)sample=(interrupted){0x11600,322,0,0,4};
  if(triangle)sample=frame==13?(interrupted){sample.state,306,306,12,29}:(interrupted){sample.state,318,318,6,29};
- if(grab)sample=(interrupted){0x14b00,301,307,6,4};
- if(row==0x98)sample=(interrupted){0x10000,315,318,3,4};
+ if(grab)sample=triangle?(interrupted){0x14b00,219,219,12,29}:(interrupted){0x14b00,301,307,6,4};
+ if(row==0x98)sample=triangle?(interrupted){0x10000,171,171,12,29}:(interrupted){0x10000,315,318,3,4};
  if(stride)sample=(interrupted){row==0xcc?0x10900:0x01010900,291,291,4,29};
  if(tail)sample=(interrupted){0x11600,294,294,4,0};
  if(row==0x144)sample=(interrupted){0x11500,287,287,6,0};

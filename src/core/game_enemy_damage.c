@@ -5066,21 +5066,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * an MD0 attack. 20A4CC still tests the sampled +3AC,
      * not the flags at the next +430 cursor. */
     const unsigned kick_flags=half(p+0x3ac),kick_power=kick_flags&0x100u?24u:12u;
+    /* Give12 and Give07 can interrupt the same issued MD0 attack,
+     * stride, idle or grab windup. Only the pre-reaction action is
+     * eligible here. The 0101 recoil uses its own Take path below. */
     const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
-        word(p+0x560)==0x3c3&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
+        !p[0x2f4]&&word(p+0x560)==0x3c3&&enemy->motion.motion.blend_frames==10&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
-        !(kick_flags&~0x9d0u)&&number(p+0x1734)<=0&&number(p+0x1740)<=0&&number(p+0x17cc)<=0&&
+        number(p+0x1734)<=0&&number(p+0x1740)<=0&&number(p+0x17cc)<=0&&
         (call->phase||kick_power!=24||!half(p+0x17ca))&&
         (call->phase<3?half(p+0x54a)>kick_power:
            half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power)&&
-        enemy->motion.motion.sequence_time>=0&&enemy->motion.motion.sequence_time<enemy->motion.motion.motion.frames&&
-        owned_reaction_invocation_flags(enemy,2)&&enemy->motion.motion.blend_frames==10&&
-        (((word(p+0x2f4)==0x11500||word(p+0x2f4)==0x11600)&&
-          word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
-          md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags))||
-         (word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
-          (em27_stride_sample(&enemy->motion.motion,p,word(p+0x2f4),0)||
-           (word(p+0x2f4)==0x16c00&&default_6c_sample(&enemy->motion.motion,p)))));
+        r105_interrupted_sample(enemy,1);
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
