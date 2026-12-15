@@ -6731,11 +6731,21 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
    * when the map fade started. Both use 2CEA00's same +64 gain commands;
    * this admission is only for an already submitted canonical PL00 voice. */
   const uint8_t *p=v->descriptor;
-  const int walk_variant=v->requested_bank==0&&v->requested_program==0x1e&&v->info.program==0x1f&&
-      !v->external_channels&&!v->info.position_mode&&v->info.sample_slot==24&&
-      v->flags18==5&&v->flags1c==3&&v->model->native_identity==v->model&&
-      v->model->bound&&v->model->parts_ready&&v->model->root.original_vtable214==0x41d220&&
-      w(actor+0x214)==0x41d220&&w(actor+0x5a8)==0x3f800000&&
+  const int live_player=!v->requested_bank&&!v->external_channels&&!v->info.position_mode&&
+      v->flags18==5&&v->model->native_identity==v->model&&v->model->bound&&
+      v->model->parts_ready&&v->model->root.original_vtable214==0x41d220&&
+      w(actor+0x214)==0x41d220&&w(actor+0x5a8)==0x3f800000;
+  /* The R102 return ramp selects CORE52 or its 53 variant. The active
+   * voice already owns the selected PCM and pitch when JMP1 fades. */
+  if(live_player&&v->requested_program==0x52&&(v->info.program==0x52||v->info.program==0x53)){
+   const unsigned variant=v->info.program-0x52;
+   return v->info.sample_slot==57u+variant&&v->flags1c==5&&w(p)==(0x52u+variant)<<16&&
+      w(p+4)==0x021c0039u+variant&&w(p+8)==0x41&&w(p+12)==0x00200000&&
+      w(p+16)==0x00320032&&w(p+20)==0x005a0040&&w(p+24)==0x0100ff00&&!w(p+28)&&
+      w(p+32)==(variant?5u:0x105u)&&w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44);
+  }
+  const int walk_variant=live_player&&v->requested_program==0x1e&&v->info.program==0x1f&&
+      v->info.sample_slot==24&&v->flags1c==3&&
       w(p)==0x001f0000&&w(p+4)==0x021e0018&&w(p+8)==0x41&&w(p+12)==0x00100000&&
       w(p+20)==0x005a0040&&w(p+24)==0x0080ff80&&!w(p+28)&&w(p+32)==5&&
       w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);

@@ -1,17 +1,27 @@
 /* jmp123/17454: started CORE1E variation1F, PL00 state02010000,
  * normal rate1, mode0, flags5/3; scene fade+64=.9 reaches2CEA00. */
-static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *disc)
+static gh_voice_status walk_choice(void *ctx,uint32_t *word,uint32_t *pc)
 {
+ ++random_calls;*word=*(const unsigned *)ctx;*pc=0;return GH_VOICE_OK;
+}
+
+static void check_r102_walk(gh_audio_registry *registry,gh_disc *disc,
+ unsigned request,unsigned variant)
+{
+ const int slope=request==0x52;
+ const unsigned program=request+variant,slot=slope?57+variant:24;
+ const unsigned authored=slope?50:25,faded=slope?45:22;
  gh_sound_span programs,sys,samples,afd;
  C(!gh_audio_bank_views(registry,0,&programs,&sys,&samples,&afd));
  uint32_t table;memcpy(&table,programs.data+4,4);
- uint8_t *row=(uint8_t*)programs.data+table+31*48,saved_row[48];memcpy(saved_row,row,48);
+ uint8_t *row=(uint8_t*)programs.data+table+program*48,saved_row[48];memcpy(saved_row,row,48);
  unsigned accepted=0,rejected=0;
  for(unsigned trial=0;trial<14;trial++){
+  if(trial==12&&!variant)continue;
   defaults();memcpy(row,saved_row,48);
   environment.game_flags_5d8=0xfed50000u; /* Actual jmp123 policy snapshot. */
   gh_boot_work work={.room=0x102};uint8_t raw[OBS_ROOT_SIZE]={0};observed_actor(raw,sizeof(raw));
-  memcpy(raw+0x214,&(uint32_t){OBS_VTABLE},4);memcpy(raw+0x2f4,&(uint32_t){0x02010000},4);
+  memcpy(raw+0x214,&(uint32_t){OBS_VTABLE},4);memcpy(raw+0x2f4,&(uint32_t){variant?0x02010000:0x00010000},4);
   gh_actor_model model={.bound=1,.parts_ready=1,.work=&work,.root={.bytes=raw,.size=sizeof(raw),
       .alias_f0=raw+OBS_ALIAS_OFFSET,.original_vtable214=OBS_VTABLE}};
   model.native_identity=&model;
@@ -20,17 +30,17 @@ static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *di
     !gh_se_voice_create(registry,(gh_audio_output*)&rec,&mix,&engine)&&!gh_se_voice_bind_pitch_reference(engine,disc));
   if(trial==11)row[8]^=1; /* Still playable priority, not the original descriptor. */
   int owner=0,key=0;uint32_t handle=0;
-  C(!gh_se_voice_request_attached(engine,&owner,&key,&model,-1,0,trial==12?0x1f:0x1e,0,0,
-       probe,NULL,random_word,NULL,&handle)&&handle);
+  C(!gh_se_voice_request_attached(engine,&owner,&key,&model,-1,0,trial==12?program:request,0,0,
+       probe,NULL,walk_choice,&variant,&handle)&&handle);
   gh_se_voice_info info;C(!gh_se_voice_query(engine,handle,&info)&&info.pending&&info.bank==0&&
-       info.program==31&&info.sample_slot==24&&random_calls==(trial==12?0u:1u));
+       info.program==(int)program&&info.sample_slot==slot&&random_calls==(trial==12?0u:1u));
   if(trial==1){
    environment.system_flags_5e4=0x0a000000;environment.gain64_bits=0x3f666666;
    C(gh_se_voice_update(engine)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(engine)==0x2ce588&&!rec.plays);
    environment.system_flags_5e4=0;environment.gain64_bits=0x3f800000;rejected++;
   }
   C(!gh_se_voice_update(engine)&&!gh_se_voice_query(engine,handle,&info)&&!info.pending&&info.native_voice&&
-       info.level_q14==command_level(25)&&rec.plays==1&&rec.frames==info.frames&&rec.hash);
+       info.level_q14==command_level(authored)&&rec.plays==1&&rec.frames==info.frames&&rec.hash);
   const uint64_t pcm_hash=rec.hash;
   environment.system_flags_5e4=0x0a000000;environment.gain64_bits=0x3f666666;
   if(trial==2)model.native_identity=NULL;
@@ -47,7 +57,7 @@ static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *di
    const gh_voice_status rejected_status=gh_se_voice_update(engine);
    const gh_voice_status expected_status=(trial==2||trial==3)?GH_VOICE_ARGUMENT:GH_VOICE_UNSUPPORTED;
    if(rejected_status!=expected_status||rec.gains||rec.plays!=1||rec.pitches||rec.hash!=pcm_hash)
-    fprintf(stderr,"R102 CORE1F negative trial%u status%u frontier%X gains%u plays%u pitches%u\n",trial,rejected_status,gh_se_voice_frontier(engine),rec.gains,rec.plays,rec.pitches);
+    fprintf(stderr,"R102 walk negative trial%u status%u frontier%X gains%u plays%u pitches%u\n",trial,rejected_status,gh_se_voice_frontier(engine),rec.gains,rec.plays,rec.pitches);
    C(rejected_status==expected_status&&!rec.gains&&rec.plays==1&&!rec.pitches&&rec.hash==pcm_hash);
    C(gh_se_voice_frontier(engine)==((trial==2||trial==3)?0x2cea00u:trial==10?0x37d680u:trial==13?0x2cda80u:0x2ce588u));rejected++;
   }else{
@@ -55,19 +65,31 @@ static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *di
    gh_se_voice_info unchanged;C(!gh_se_voice_query(engine,handle,&unchanged)&&
        unchanged.native_voice==info.native_voice&&unchanged.pitch_q12==info.pitch_q12&&
        unchanged.level_q14==info.level_q14&&unchanged.left_q14==info.left_q14&&unchanged.right_q14==info.right_q14);
-   C(!gh_se_voice_update(engine));same_voice(engine,handle,&info,command_level(22));
+   C(!gh_se_voice_update(engine));same_voice(engine,handle,&info,command_level(faded));
    C(!gh_se_voice_detach_actor_002ce488(engine,&model)&&!model.sound_borrowers);
    environment.gain64_bits=0;
-   const unsigned down[]={16,10,4,0};
-   for(unsigned j=0;j<4;j++){C(!gh_se_voice_update(engine));same_voice(engine,handle,&info,command_level(down[j]));}
+   for(unsigned level=faded;level;){
+    level=level>6?level-6:0;
+    C(!gh_se_voice_update(engine));same_voice(engine,handle,&info,command_level(level));
+   }
    environment.gain64_bits=0x3f800000;
-   const unsigned up[]={6,12,18,24,25};
-   for(unsigned j=0;j<5;j++){C(!gh_se_voice_update(engine));same_voice(engine,handle,&info,command_level(up[j]));}
+   for(unsigned level=0;level<authored;){
+    level=level+6<authored?level+6:authored;
+    C(!gh_se_voice_update(engine));same_voice(engine,handle,&info,command_level(level));
+   }
    C(rec.hash==pcm_hash&&rec.plays==1&&!rec.pitches&&random_calls==1);accepted++;
   }
   model.native_identity=&model;model.bound=1;
   C(!gh_se_voice_abort_attached_owner(engine,&owner)&&!model.sound_borrowers&&rec.stops==1);
   gh_se_voice_destroy(engine);memcpy(row,saved_row,48);
  }
- printf("PASS R102 started CORE1E->1F real sample24 PCM: %u full fade/retry/detach lifetimes, %u pending/identity/descriptor/origin guards; exact6-step gain, no replay/pitch/extra MT\n",accepted,rejected);
+ printf("PASS R102 started CORE%X->%X real sample%u PCM: %u full fade/retry/detach lifetimes, %u pending/identity/descriptor/origin guards; exact6-step gain, no replay/pitch/extra MT\n",request,program,slot,accepted,rejected);
+}
+
+static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *disc)
+{
+ check_r102_walk(registry,disc,0x1e,1);
+ /* R102 JMP1 at 9041 and 9043 retains both floor-four variants. */
+ check_r102_walk(registry,disc,0x52,0);
+ check_r102_walk(registry,disc,0x52,1);
 }
