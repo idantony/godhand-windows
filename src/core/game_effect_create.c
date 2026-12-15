@@ -1648,7 +1648,10 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
       row[0x128]||row[0x133]!=0x1a||row[0x136]))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
- if(c->configuration_model&&!c->configuration_part4_stun&&!registered_short_counter_effect(c->configuration_model,c->request.actor,c->request.index)){
+ /* The timed strike uses the shared EM0A row checks below. */
+ if(c->configuration_model&&!c->configuration_part4_stun&&
+    !(c->request.bank==0x58&&c->request.index==0x20)&&
+    !registered_short_counter_effect(c->configuration_model,c->request.actor,c->request.index)){
   const int charge=gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor)&&
       (c->request.index==0x1a||c->request.index==0x1b||c->request.index==0x1c||c->request.index==0x23);
   const int slide=r100_slide_owner(c->configuration_model,c->request.actor,c->request.index);
@@ -1825,8 +1828,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   static const uint8_t parts[]={16,16,10,10,0,0};
   static const uint8_t types[]={9,0x12,9,0x12,0,0};
   const int16_t room=em0a_attack_room(c->request.actor);
-  if(index==0x20&&(b->model!=c->configuration_model||!b->model||b->work!=b->model->work||
-     !gh_effect_registered_em0a_timed_record(b->model,c->request.actor)))
+  if(index==0x20&&!c->configuration_model)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   if(!b->work||!((b->model==c->configuration_model&&
       gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,index)&&c->count==6)||
@@ -2440,7 +2442,9 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
      !registered_short_counter_effect(b->model,c->request.actor,c->request.index)&&
      !r100_slide_owner(b->model,c->request.actor,c->request.index)&&
      !gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,c->request.index)&&
-     !gh_effect_registered_em0a_charge_owner(b->model,c->request.actor)&&
+     !(c->request.bank==0x58&&c->request.index==0x20&&!c->request.mode&&c->request.selector==-1&&
+       c->configuration_nested_scale&&gh_effect_registered_em0a_timed_record(b->model,c->request.actor))&&
+     !registered_em0a_charge_request(b->model,&c->request)&&
      !(c->configuration_part4_stun&&registered_md2_stun_owner(b->model,c->request.actor)))))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(!c->stage){e=select_est(c,b);if(e||c->complete)return e;}
