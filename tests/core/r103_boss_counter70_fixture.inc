@@ -80,6 +80,59 @@ static int check_twin_amplified_attack(gh_enemy_actor *enemy,const gh_title_play
  return 0;
 }
 
+/* Give18 arrives one tick after the PL00 strike box was published. */
+static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *player,int counter)
+{
+ gh_game_init_state *init=enemy->entry.b.init;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];
+ uint8_t *p=enemy->entry.object.view.bytes,*q=player->bytes;
+ gh_actor_motion *m=&enemy->motion.motion;
+ memcpy(q+0x2f4,&(uint32_t){0x10d00},4);memcpy(q+0x15f4,&(uint32_t){0x40020},4);
+ memcpy(body->bytes+0x46,&(uint16_t){0x18},2);memcpy(body->bytes+0x4c,&(uint32_t){8},4);
+ memcpy(enemy->entry.b.save.bytes+0x1c,&(uint16_t){1000},2);
+ p[0x17bf]=0;p[0x17c1]=1;
+ memset(p+0x5b4,0,8);
+ gh_game_mt expected;uint32_t d,pc=0;unsigned seed;
+ for(seed=1;seed<64;seed++){
+  gh_game_mt_seed_0030f2b0(&expected,seed);
+  CHECK(!gh_game_mt_next_0030f348(&expected,&d));
+  if((!(d&7u))==counter)break;
+ }
+ CHECK(seed<64);
+ gh_game_mt_seed_0030f2b0(&init->random,seed);
+ const gh_game_mt before=init->random;
+ const uint32_t gauge=word(init->heat+4);
+ for(unsigned i=0;i<12;i++){
+  gh_enemy202_hit_call bad={0};
+  uint8_t *which[]={q+0x2f5,q+0x15f6,body->bytes+0x44,body->bytes+0x4c,body->bytes+0x60,
+    p+0x2f6,p+0x17c3,p+0x17c1,p+0x3ac,&m->original_call.release_previous};
+  if(i<10)*which[i]^=i==1?4:1;
+  if(i==11)memcpy(p+0x54a,&(uint16_t){8},2);
+  CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,i==10?3:2,&pc)&&pc==0x20a178&&
+    !bad.phase&&word(p+0x548)>>16==(i==11?8:280)&&!memcmp(&before,&init->random,sizeof(before))&&word(init->heat+4)==gauge);
+  if(i<10)*which[i]^=i==1?4:1;
+  if(i==11)memcpy(p+0x54a,&(uint16_t){280},2);
+ }
+ if(!counter)CHECK(!gh_game_mt_next_0030f348(&expected,&d));
+ gh_enemy202_hit_call hit={0};
+ for(unsigned repeat=0;repeat<2;repeat++){
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc);
+  CHECK(!status&&!pc&&hit.phase==5&&hit.effect==0x18&&hit.reacted==!counter&&
+    word(p+0x2f4)==(counter?0xa00:0x1000201)&&word(p+0x548)>>16==(counter?280:272)&&
+    word(p+0x17ac)==280&&word(p+0x17b4)==8&&word(p+0x54c)==0x40400000&&
+    p[0x17bf]==!counter&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ if(!counter){
+  CHECK(!gh_game_mt_next_0030f348(&expected,&d)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+    word(p+0x5b4)==(15u<<(d&1))&&word(p+0x5b8)==0x42b40000&&!memcmp(&expected,&init->random,sizeof(expected)));
+  hit.phase=9;
+  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.impact.bank==0x58&&hit.impact.index==0x10);
+ }
+ memcpy(q+0x2f4,&(uint32_t){0x10b00},4);memset(q+0x15f4,0,4);
+ memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
+ return 0;
+}
+
 static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *init,
  const uint8_t *elf,size_t elf_size,unsigned stamp)
 {
@@ -238,6 +291,10 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    CHECK(word(p+0x41c)==(rank==5?0x3fbffffcu:0x3f800000u)&&
     word(p+0x430)==(rank==5?0x403ffffcu:0x40000000u)&&!(word(p+0x3ac)&0xffffu));
   }
+  if(pass>=step_start+4){
+   CHECK(!check_twin_evade_take(enemy,&player.view,trial>=2));
+   continue;
+  }
   gh_game_mt expected;unsigned seed;uint32_t counter,draw,finish;
   for(seed=1;seed<4096;seed++){
    gh_game_mt_seed_0030f2b0(&expected,seed);
@@ -383,6 +440,6 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
- printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 10E4/10EC sidestep, 1B40 thrust, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
+ printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 10E4/10EC sidestep with Give18, 1B40 thrust, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
  return 0;
 }
