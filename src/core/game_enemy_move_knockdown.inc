@@ -171,8 +171,9 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
     if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||stamp>1||
-       !registered_boss_stun_owner(s,p)||s->runtime.entry->initialize.model.occurrence!=3u+stamp||
-       !same_wait_resource(s,s->runtime.entry)||!gh_twin_live_fall_damage(p))return 0;
+       !registered_boss_reaction_owner(s,p)||s->runtime.entry->initialize.model.occurrence!=3u+stamp||
+       !same_wait_resource(s,s->runtime.entry)||
+       !(gh_twin_live_fall_damage(p)||gh_twin_lethal_fall_damage(p)))return 0;
     const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0,flags=mirror?2:0;
     const uint8_t *desc=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,(mirror?0x44051c:0x44033c)+4u*stamp,4);
@@ -189,6 +190,15 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             !call->start_frame_bits&&call->blend_frames==5&&call->flags==flags&&call->release_previous;
     }
     if(!gh_enemy_em14_triangle_contact(s->enemy,s->player))return 0;
+    if(!positive_hp(p)){
+        /* 253EC0 still reads the mirror at zero HP. A lethal Give12
+         * can interrupt a 24DD10 recoil or a regular 21F658 windup. */
+        if((word(p+0x16d0)&~0x1000u)!=0x04200002u||word(p+0x16d4)!=0x08001000u)return 0;
+        if(s->runtime.motion->blend_frames==2)return boss_counter_front_recoil(s,p);
+        return completed_registered_motion_call(s,0,10,flags)&&
+            (gh_actor_motion_twin_attack_window(s->runtime.motion,p,0,0)||
+             gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,0));
+    }
     if(power==12&&half(p+0x3ac)==0x218){
         /* 20B798 can restart 0701 from the end of the preceding fall,
          * including 0D01p0 before the first 257948 call. The 20905C
@@ -235,7 +245,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         r104_knockdown_motion(p);
     const int registered=registered_md2_knockdown(s,p);
     const int pickup=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200;
-    const int boss=r103_arena_boss(&enemy->entry)&&(positive_hp(p)||s->wait_resource.owner);
+    const int boss=r103_arena_boss(&enemy->entry);
     const int mirror=(em03||boss)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))

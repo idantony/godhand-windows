@@ -26,6 +26,15 @@ static inline int gh_twin_live_fall_damage(const uint8_t *p)
  return (hp&&hp<0x8000&&(power==12||power==24)&&prior==hp+power)||gh_twin_heat_fall_damage(p);
 }
 
+/* Give12 can consume fewer than twelve remaining HP. The original
+ * Take keeps the pre-hit HP and the full power even after clamping. */
+static inline int gh_twin_lethal_fall_damage(const uint8_t *p)
+{
+ uint16_t hp;uint32_t prior,power;
+ memcpy(&hp,p+0x54a,2);memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
+ return !hp&&power==12&&prior&&prior<=power;
+}
+
 /* Read only completed format-1 SEQ samples. Contact needs the end byte
  * at +436; an attack only needs the sampled time through +41F. */
 static inline const uint8_t *gh_twin_sample_intervals(const gh_actor_motion *m,

@@ -246,7 +246,8 @@ static int registered_em14_reaction_voice(const struct voice *v,unsigned phase,i
  if(strike){
   if(phase||h(p+0x2f4)!=0x201||p[0x2f6]||p[0x2f7]!=1-p[0x17c3]||
      !h(p+0x54a)||w(p+0x17ac)!=h(p+0x54a)+8u||w(p+0x17b4)!=8)return 0;
- }else if(w(p+0x2f4)!=(0x0701u|(phase<<16))||!gh_twin_live_fall_damage(p))return 0;
+ }else if(w(p+0x2f4)!=(0x0701u|(phase<<16))||
+           !(gh_twin_live_fall_damage(p)||gh_twin_lethal_fall_damage(p)))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const gh_object_view *r=&entry->resource;

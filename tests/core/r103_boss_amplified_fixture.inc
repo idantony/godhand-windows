@@ -87,7 +87,12 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
          * SEQ900 at sample 15, cursor 16, when Give12 takes 424 to 400. */
         {0x1b24,15,0x900,424},
         /* heat50/late tick 6882: crossed strikes, player enters 0002p1. */
-        {0x1ac,28,0x902,196}
+        {0x1ac,28,0x902,196},
+        /* finish52/back at 7004. Give12 hits the last four HP before
+         * the 150 amplification interval. Keep both C1 mirrors. */
+        {0x150,11,0x880,4},
+        /* cross52 at 7232 interrupts a 1250 front recoil after SEQ10. */
+        {0x1250,50,0x10,4}
     };
     enum { ATTACK=14, STUN=ATTACK+2*sizeof(attacks)/sizeof(*attacks) };
     for(unsigned trial=stamp?ATTACK:0;trial<STUN+sizeof(stun_cases)/sizeof(stun_cases[0]);trial++){
@@ -128,10 +133,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             if(row==0x1b24&&stamp)continue;
             const float sample=(float)attacks[i].sample,next=sample+1;
             gh_actor_motion_call attack={0};
-            memcpy(p+0x2f4,&(uint32_t){row==0x1b24?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
+            memcpy(p+0x2f4,&(uint32_t){row==0x1250?0x0101:row==0x1b24?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
             m->b.sound=twin_attack_sample_sound;m->b.sound_context=live.model;
             CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(resource.bytes+row),
-                word(resource.bytes+row+4),0,10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
+                word(resource.bytes+row+4),0,row==0x1250?2:10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
             p[0x2f6]=1;memcpy(p+0x430,&sample,4);
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==attacks[i].flags);
@@ -141,6 +146,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==13)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 word(p+0x430)==0x41880000u&&(word(p+0x3ac)&0xffffu)==0x900);
         }
+        const int lethal=(word(p+0x548)>>16)==4;
         const int heated=(word(p+0x3ac)&0xffffu)==0x902;
         if(heated){
             init->heat[0x10]=1;p[0x622]=1;
@@ -150,6 +156,14 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
         gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
         CHECK(!memcmp(&init->random,&random,sizeof(random)));
+        if(lethal){
+            if(result||pc||word(p+0x2f4)!=0x0701)fprintf(stderr,"twin lethal status%d pc%08X state%X phase%u hp%u prior%u power%u\n",
+                result,pc,word(p+0x2f4),hit.phase,word(p+0x548)>>16,word(p+0x17ac),word(p+0x17b4));
+            CHECK(!result&&!pc&&hit.reacted&&word(p+0x2f4)==0x0701&&!(word(p+0x548)>>16)&&
+                word(p+0x17ac)==4&&word(p+0x17b4)==12&&p[0x17c3]==pre[0x17c3]);
+            CHECK(!em14_knockdown(enemy,&player,disc,elf,elf_size,effects));
+            continue;
+        }
         if(trial>=12){
             CHECK(!result&&!pc&&hit.reacted&&word(p+0x2f4)==0x0701&&
                 (word(p+0x548)>>16)==(word(pre+0x548)>>16)-(heated?36u:trial>=STUN?12u:24u)&&

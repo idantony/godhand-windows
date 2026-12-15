@@ -1724,7 +1724,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int arena_em0a=r103_arena_em0a(entry);
         const int arena_boss=r103_arena_boss(entry)&&
             (p[0x2f5]<=1||strike||p[0x2f5]==3||p[0x2f5]==4||
-             (p[0x2f5]==7&&(!positive_hp(p)||registered_em14_knockdown(s,p))));
+             (p[0x2f5]==7&&registered_em14_knockdown(s,p)));
         const int gate_em0a_reaction=r102_gate_em0a(work,p)&&p[0x2f5]==1&&
             !p[0x2f7]&&(p[0x2f6]<=1||r102_gate_rear_reaction(s,p));
         const int gate_em0a_blowaway=r102_gate_em0a(work,p)&&p[0x2f5]==8&&p[0x2f7]==2;
@@ -1801,7 +1801,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     }
     if(!s->state1_phase){
         if(wait||front||wave||wall||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;
-        if(p[0x2f5]==7&&positive_hp(p)&&r103_arena_boss(entry))s->wait_resource=entry->resource.source;
+        if(p[0x2f5]==7&&r103_arena_boss(entry))
+            s->wait_resource=entry->resource.source;
         if(twin_recovery||strike)s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){

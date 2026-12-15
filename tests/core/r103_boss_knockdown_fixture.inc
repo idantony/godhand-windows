@@ -35,6 +35,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=entry->object.view.bytes;
  const gh_object_view resource=entry->resource;
  const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0;
+ const int lethal=!(word(p+0x548)>>16);
  const gh_game_mt saved=init->random;
  const uint32_t score=word(entry->b.save.bytes+0x1c);
  memset(entry->b.save.bytes+0x1c,0,2);
@@ -49,7 +50,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  for(unsigned bad=0;bad<12;bad++){
   gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
   if(!bad)++entry->resource.source.generation;
-  if(bad==1)++p[0x17ac];
+  if(bad==1)p[0x17ac]^=0x40;
   if(bad==2)++p[0x17b4];
   if(bad==3)++body->bytes[0x44];
   if(bad==4)++p[0x640];
@@ -64,7 +65,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
     probe.frontier==0x24c0f0&&!probe.state1_phase&&!probe.substate67_motion.active&&
     !memcmp(&init->random,&saved,sizeof(saved)));
   if(!bad)entry->resource=resource;
-  if(bad==1)--p[0x17ac];
+  if(bad==1)p[0x17ac]^=0x40;
   if(bad==2)--p[0x17b4];
   if(bad==3)--body->bytes[0x44];
   if(bad==4)--p[0x640];
@@ -144,14 +145,19 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   CHECK(!gh_se_voice_update(audio.voices));
   if(word(p+0x2f4)!=0x10701u)break;
  }
- CHECK(tick==47&&word(p+0x2f4)==(far||word(p+0x17cc)?0xd01u:0x1401u)&&audio.count==2);
- CHECK(!check_twin_recovery(enemy,player,audio.voices,elf,elf_size,effects,&opacity,&cloth,&pivot,far));
+ if(lethal){
+  CHECK(tick==34&&word(p+0x2f4)==0x102&&audio.count==2&&
+    (word(p+0x3ac)&0x10)&&!(word(p+0x548)>>16));
+ }else{
+  CHECK(tick==47&&word(p+0x2f4)==(far||word(p+0x17cc)?0xd01u:0x1401u)&&audio.count==2);
+  CHECK(!check_twin_recovery(enemy,player,audio.voices,elf,elf_size,effects,&opacity,&cloth,&pivot,far));
+ }
  CHECK(!gh_se_voice_abort_attached_owner(audio.voices,enemy)&&!m->b.model->sound_borrowers);
  gh_se_voice_destroy(audio.voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
  init->active_camera=active;init->camera=identity;init->random=saved;
  memcpy(entry->b.save.bytes+0x1c,&score,4);
- printf("PASS registered EM%02X HP%u -> %u, 0701 live fall, %X, local voice, frame13 B4/58:02, Move to %04X\n",
+ printf("PASS registered EM%02X HP%u -> %u, 0701 fall, %X, local voice, frame13 B4/58:02, Move to %04X\n",
    word(p+0x564)-0x200,word(p+0x17ac),word(p+0x548)>>16,row,word(p+0x2f4));
  return 0;
 }
