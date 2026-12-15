@@ -2,22 +2,24 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
+
+if __package__:
+    from .git_test_support import git_template, private_repo
+else:
+    from git_test_support import git_template, private_repo
 
 
 TOOL = Path(__file__).resolve().parents[2] / 'tools' / 'check-public-tree.py'
 
 
 class PublicTreeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.template = git_template(cls, 'Public check test', 'public-check@example.invalid')
+
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.repo = Path(temporary.name)
-        self.git('init', '-q')
-        self.git('config', 'core.autocrlf', 'false')
-        self.git('config', 'user.name', 'Public check test')
-        self.git('config', 'user.email', 'public-check@example.invalid')
+        self.repo = private_repo(self, self.template)
 
     def git(self, *arguments):
         return subprocess.check_output(['git', *arguments], cwd=self.repo)

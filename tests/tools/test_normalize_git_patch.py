@@ -3,8 +3,12 @@ import importlib.util
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
+
+if __package__:
+    from .git_test_support import git_template, private_repo
+else:
+    from git_test_support import git_template, private_repo
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,19 +31,14 @@ def git(cwd, *args, data=None):
 
 
 class NormalizeGitPatchTests(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         BUILD_ROOT.mkdir(parents=True, exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(dir=BUILD_ROOT)
-        self.repo = Path(self.temp.name) / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q")
-        git(self.repo, "config", "user.email", "test@example.invalid")
-        git(self.repo, "config", "user.name", "Patch Test")
-        git(self.repo, "config", "core.autocrlf", "false")
-        git(self.repo, "commit", "--allow-empty", "-qm", "empty base")
+        cls.template = git_template(cls, "Patch Test", "test@example.invalid", directory=BUILD_ROOT)
+        git(cls.template, "commit", "--allow-empty", "-qm", "empty base")
 
-    def tearDown(self):
-        self.temp.cleanup()
+    def setUp(self):
+        self.repo = private_repo(self, self.template)
 
     def make_patch(self, files, new_files=()):
         for name, content in files.items():

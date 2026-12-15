@@ -7,9 +7,13 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
+
+if __package__:
+    from .git_test_support import git_template, private_repo
+else:
+    from git_test_support import git_template, private_repo
 
 TOOLS = Path(__file__).resolve().parents[2] / 'tools'
 sys.path.insert(0, str(TOOLS))
@@ -22,23 +26,35 @@ finally:
 
 
 class CleanHeadTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.template = git_template(cls, 'Fixture', 'fixture@example.invalid')
+        files = {
+            '.gitignore': '/.work/\n/.tools/\n/analysis/\nreference/*\n!reference/.gitkeep\n',
+            'reference/.gitkeep': '\n',
+            'reference/private.iso': 'private game sentinel',
+            '.tools/tool.exe': 'private tool sentinel',
+            'analysis/disc-baseline.json': '{}',
+            'src/base.c': 'int base;\n',
+            'README.md': 'fixture\n',
+        }
+        for name, text in files.items():
+            path = cls.template / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding='utf-8')
+        subprocess.check_call(['git', 'add', '.'], cwd=cls.template)
+        subprocess.check_call(['git', 'commit', '-qm', 'fixture'], cwd=cls.template)
+
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name).resolve()
-        self.git('init', '-q')
-        self.git('config', 'user.email', 'fixture@example.invalid')
-        self.git('config', 'user.name', 'Fixture')
-        self.git('config', 'core.autocrlf', 'false')
-        self.put('.gitignore', '/.work/\n/.tools/\n/analysis/\nreference/*\n!reference/.gitkeep\n')
-        self.put('reference/.gitkeep', '\n')
-        self.put('reference/private.iso', 'private game sentinel')
-        self.put('.tools/tool.exe', 'private tool sentinel')
-        self.put('analysis/disc-baseline.json', '{}')
-        self.put('src/base.c', 'int base;\n')
-        self.put('README.md', 'fixture\n')
-        self.commit()
+        self.root = private_repo(self, self.template)
         self.count = 0
+
+    def test_fixture_copies_worktree_index_config_and_objects(self):
+        for name in ('src/base.c', '.git/index', '.git/config', '.git/HEAD'):
+            self.assertFalse((self.root / name).samefile(self.template / name))
+        for obj in (self.template / '.git/objects').rglob('*'):
+            if obj.is_file():
+                self.assertFalse((self.root / obj.relative_to(self.template)).samefile(obj))
 
     def git(self, *args):
         return subprocess.check_output(['git', *args], cwd=self.root, stderr=subprocess.PIPE)
