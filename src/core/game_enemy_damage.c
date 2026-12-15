@@ -931,6 +931,30 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  return kind&&m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4)?kind:0;
 }
 
+/* The owning C1 and its exact MOT/SEQ pair must still describe the
+ * completed sample. The next frame in +430 may cross an interval boundary. */
+static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,unsigned blend,unsigned count,unsigned expected)
+{
+ if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags||p[0x17c3]||
+    m->step_stage||m->sequence_stage||m->sequence_pending||
+    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
+ const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
+ gh_motion_view clip;
+ if(!row||n<row+8||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+row+4)||
+    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
+    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
+    r[o+0x1b]!=1||half(r+o+0x12)!=count)return 0;
+ const size_t table=half(r+o+0x10);
+ if(table>n-o||n-o-table<count*8u)return 0;
+ unsigned flags=0;
+ for(unsigned i=0;i<count;i++){
+    const uint8_t *interval=r+o+table+i*8;
+    if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
+ }
+ return flags==expected;
+}
+
 /* Check each registered EM04 MD2 reaction against the actual motion
  * invocation and the published Take, independently of the current skill. */
 static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
@@ -954,10 +978,13 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     /* 234D30's C5C grab retains 800000 before the trigger. 20AF20
      * bypasses the block timer and 20B3B4 keeps Move via 26A338. */
     row=0xc5c;blend=10;reaction=R103_MD2_BRACED;
- }else if(action==0x00010102u&&!half(p+0x54a)&&behavior==0x04200002u){
+ }else if(action==0x00010102u&&!half(p+0x54a)){
     /* 25EE6C selects the MD2 death pair by SEQ200. 25F07C binds
-     * start0/blend5 with release. Both clips publish SEQ8. */
-    if(p[0x17c3]||(flags!=8&&flags!=0x208))return 0;
+     * start0/blend5 with release. 268508 keeps the EST bit while
+     * +17CC is positive. It does not change 20B528's SEQ8 test. */
+    float stun;memcpy(&stun,p+0x17cc,4);
+    if((behavior!=0x04200002u&&!(behavior==0x04200082u&&isfinite(stun)&&stun>0))||
+       (flags!=8&&flags!=0x208))return 0;
     row=flags==0x208?0xb44:0xb3c;blend=5;reaction=MD2_LANDED;
  }else if(action==0x00010d01u&&behavior==0x04200082u){
     /* 20B528 tests SEQ8. Dep20A dispatches through 430FC8 to 20B630
@@ -985,6 +1012,8 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  if(reaction==MD2_GETUP){
     row=md2_getup_row(enemy);
     if(!row||flags!=(row==0xb0c?8u:0x208u))return 0;
+ }else if(reaction==MD2_LANDED){
+    if(!arena_motion_sample(m,p,row,blend,1,flags))return 0;
  }else if(r->file_extent<row+8||m->motion.offset!=word(r->bytes+row)||
     m->sequence_offset!=word(r->bytes+row+4))return 0;
  if(grab)return square_combo_packet(body)?reaction:0;
@@ -1000,30 +1029,6 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
     return registered_md2_player_contact(enemy,body,player)&&
         r102_stamp2(enemy,enemy->entry.object.view.bytes)&&
         enemy->entry.request.entry_number==2&&enemy->entry.request.appearance==5;
-}
-
-/* The owning C1 and its exact MOT/SEQ pair must still describe the
- * completed sample. The next frame in +430 may cross an interval boundary. */
-static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
-    size_t row,unsigned blend,unsigned count,unsigned expected)
-{
- if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags||p[0x17c3]||
-    m->step_stage||m->sequence_stage||m->sequence_pending||
-    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
- const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
- gh_motion_view clip;
- if(!row||n<row+8||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+row+4)||
-    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
-    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
-    r[o+0x1b]!=1||half(r+o+0x12)!=count)return 0;
- const size_t table=half(r+o+0x10);
- if(table>n-o||n-o-table<count*8u)return 0;
- unsigned flags=0;
- for(unsigned i=0;i<count;i++){
-    const uint8_t *interval=r+o+table+i*8;
-    if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
- }
- return flags==expected;
 }
 
 /* 25EE1C..60 selects one of two ordinary death clips on each side.
