@@ -176,6 +176,25 @@ class Pipeline(unittest.TestCase):
                 self.pipeline(compiler, commands=lambda c: [self.path(c[0]), arg])
         compiler.assert_not_called()
 
+    def test_precompile_only_for_focused_native_contention(self):
+        flag = '--precompile-focus-on-wait'
+        options = ['--focus', 'game-enemy-first-damage']
+        with patch.object(project.subprocess, 'run', return_value=Mock(returncode=0)) as child, patch('builtins.print'):
+            self.assertEqual(project.main(['--only', 'native-tests', *options, flag]), 0)
+            self.assertIn(flag, child.call_args.args[0])
+        for flags in ([], [flag]):
+            with patch.object(sys, 'argv', ['build-native.py', *options, *flags]), \
+                    patch.object(build, 'BuildDirectoryLock') as lock, patch.object(build, 'build_native'), \
+                    patch.object(build.FocusPrecompile, 'prepare') as prepare:
+                build.main()
+                self.assertEqual(bool(lock.call_args.kwargs['on_wait']), bool(flags))
+                prepare.assert_not_called()
+        for extra in ([], ['--focus', 'qa-tick-cap'], [*options, '--no-object-cache']):
+            with contextlib.redirect_stderr(io.StringIO()), patch.object(build, 'BuildDirectoryLock') as lock, \
+                    patch.object(sys, 'argv', ['build-native.py', flag, *extra]), self.assertRaises(SystemExit):
+                build.main()
+            lock.assert_not_called()
+
     def test_cli_opt_in_and_forwarding(self):
         options = ["--keep-going", "--archive-report", str(self.archive), "--private-independent-tests"]
         flag = "--pipeline-native-tests"

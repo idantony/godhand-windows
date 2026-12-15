@@ -46,7 +46,7 @@ class NativeFailureEvidence(unittest.TestCase):
         return project, source
 
     def run_case(self, project, *, corrupt=False, change_source=False, success=False,
-                 cache=False, suffix='', corrupt_module=False):
+                 cache=False, suffix='', corrupt_module=False, precompile=False):
         archive = self.root / (project.name + suffix + '.json')
         original_inputs = build.project_inputs
         def inputs(root, modules, names):
@@ -69,6 +69,8 @@ class NativeFailureEvidence(unittest.TestCase):
                 '--archive-report', str(archive)]
         if not cache:
             args.append('--no-object-cache')
+        if precompile:
+            args.append('--precompile-focus-on-wait')
         with patch.object(build, 'PROJECT', project), patch.object(build, 'NATIVE_MODULES', [('tiny', 'src/core/tiny.c')]), \
                 patch.object(build, 'project_inputs', inputs), patch.object(build, 'check_contracts', return_value={}), \
                 patch.object(NativeBuildEvidence, 'compiled_output', record), \
@@ -203,6 +205,45 @@ class NativeFailureEvidence(unittest.TestCase):
             (project / 'src/core/tiny.h').write_text('int tiny(void); /* new */\n')
             changed = self.run_case(project, cache=True, suffix='-header', success=True)
             self.assertTrue(next(s for s in changed['steps'] if s['name'] == 'compile-tiny')['process_executed'])
+
+    def test_contended_split_focus_revalidates_before_link_and_runs(self):
+        project, source = self.case('precompile')
+        fixture = source.with_suffix('.inc')
+        fixture.write_text('int main(void){return 0;}\n')
+        source.write_text('#include "test_task_threads.inc"\n')
+        prepare = build.FocusPrecompile.prepare
+        target = self.shared / 'build/native/test_task_threads.o'
+        def while_locked(candidate, *args):
+            prepare(candidate, *args)
+            self.assertEqual(candidate.report['status'], 'unused')
+            self.assertFalse(Path(candidate.report['command'][-1]).parent.exists())
+            self.assertFalse(build.ObjectCache(self.root / 'objects').entry(candidate.report['key']).exists())
+            self.assertEqual(target.read_bytes() if target.exists() else None, prior)
+            if changed:
+                fixture.write_text('int main(void){return 0;} /* edited before lock */\n')
+            writer.__exit__(None, None, None)
+        with patch.dict(build.SPLIT_TEST_SOURCES, {'task-threads': 'tests/platform/test_task_threads.c'}), \
+                patch.object(build.FocusPrecompile, 'prepare', while_locked):
+            for changed in (False, True):
+                if changed:
+                    # A distinct edit also defeats the earlier object and exe caches.
+                    fixture.write_text('int main(void){return 1;}\n')
+                prior = target.read_bytes() if target.exists() else None
+                with build.BuildDirectoryLock(self.shared / 'locks/native-tests') as writer:
+                    report = self.run_case(project, cache=True, precompile=True, success=True, suffix=str(changed))
+                by_name = {s['name']: s for s in report['steps']}
+                info = report['focus_precompile']
+                obj = by_name['compile-task-threads-tests-object']
+                self.assertEqual(info['used'], not changed)
+                self.assertEqual(info['status'], 'mismatch' if changed else 'used')
+                self.assertEqual(obj['process_executed'], changed)
+                self.assertTrue(by_name['compile-task-threads-tests-dependencies']['process_executed'])
+                self.assertTrue(by_name['compile-task-threads-tests']['process_executed'])
+                self.assertTrue(by_name['test-task-threads']['process_executed'])
+                self.assertEqual(report['initial_source_sha256'], report['source_sha256'])
+                if not changed:
+                    self.assertEqual(obj['precompiled_object'], info['key'])
+                    self.assertEqual(hashlib.sha256(Path(obj['command'][-1]).read_bytes()).hexdigest(), info['sha256'])
 
     def test_no_module_publication_for_unverified_or_incomplete_failure(self):
         for name, options in [('source', {'change_source': True}), ('object', {'corrupt_module': True}),

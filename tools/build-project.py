@@ -36,6 +36,8 @@ def build_commands(args, project=None):
         verification.append("--private-independent-tests")
     if getattr(args, "pipeline_native_tests", False):
         verification.append("--pipeline-native-tests")
+    if getattr(args, "precompile_focus_on_wait", False):
+        verification.append("--precompile-focus-on-wait")
     for name in args.focus:
         verification.extend(["--focus", name])
     if args.hardware_audio:
@@ -217,6 +219,8 @@ def main(argv=None):
                         help="run reviewed native tests privately after releasing the shared build lock")
     parser.add_argument("--pipeline-native-tests", action="store_true",
                         help="overlap serial native tests with later links in a full non-device verification")
+    parser.add_argument("--precompile-focus-on-wait", action="store_true",
+                        help="experimentally compile one split test object only on native writer contention")
     reuse = parser.add_mutually_exclusive_group()
     reuse.add_argument("--reuse-test-executables", action="store_true",
                        help="opt in to verified in-place native test EXE reuse; every test runs")
@@ -237,6 +241,8 @@ def main(argv=None):
         parser.error("--test-jobs >1 requires full native verification with --keep-going")
     if args.focus and args.only != "native-tests":
         parser.error("--focus requires --only native-tests")
+    if args.precompile_focus_on_wait and not args.focus:
+        parser.error("--precompile-focus-on-wait requires --only native-tests and --focus")
     if (args.reuse_test_executables or args.reuse_frozen_test_executables or args.no_test_executable_reuse) and args.only not in NATIVE_GROUPS:
         parser.error("test executable reuse options require native verification")
     if args.keep_going and args.only not in NATIVE_GROUPS:

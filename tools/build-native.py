@@ -60,10 +60,10 @@ def compiler_link_command(command, compiler):
             and not any(flag in command for flag in ("-c", "-fsyntax-only", "-E", "-M", "-MM")))
 
 
-def test_object_dependencies(project, library, source, depfile, initial):
+def test_object_inputs(project, library, source, depfile):
     """Use the compiler's fresh graph, including nested/macro .inc includes."""
     project, library = project.resolve(), library.resolve()
-    names, volatile = set(), set()
+    hashes, volatile = {}, set()
     for value in dependencies(depfile.read_bytes()):
         path = (project / value).resolve()
         try:
@@ -73,14 +73,20 @@ def test_object_dependencies(project, library, source, depfile, initial):
                 raise ValueError("Test dependency outside authenticated source/toolchain: " + str(path))
             continue
         data = path.read_bytes()
-        if name not in initial or hashlib.sha256(data).hexdigest() != initial[name]:
-            raise ValueError("Test dependency differs from build snapshot: " + name)
-        names.add(name)
+        hashes[name] = hashlib.sha256(data).hexdigest()
         if any(token in data for token in (b"__DATE__", b"__TIME__", b"__TIMESTAMP__")):
             volatile.add(name)
-    if source not in names:
+    if source not in hashes:
         raise ValueError("Test dependency graph omits its source")
-    return {source: sorted(names - {source})}, volatile
+    return hashes, {source: sorted(hashes.keys() - {source})}, volatile
+
+
+def test_object_dependencies(project, library, source, depfile, initial):
+    hashes, graph, volatile = test_object_inputs(project, library, source, depfile)
+    for name, digest in hashes.items():
+        if initial.get(name) != digest:
+            raise ValueError("Test dependency differs from build snapshot: " + name)
+    return graph, volatile
 
 
 
@@ -109,6 +115,85 @@ def extra_test_link_inputs(name, source, transport, archive):
         return [source]
     return ["-Isrc/core", "-Isrc/platform", "-Isrc/rooms", "-Isrc/assets",
             source, *transport, archive]
+
+
+class FocusPrecompile:
+    """A single private candidate. Only the normal locked build can publish it."""
+    def __init__(self):
+        self.report = {"status": "uncontended", "used": False}
+        self.payload = None
+
+    def prepare(self, names, scratch, compiler, compiler_cache, cache_root):
+        started = time.perf_counter()
+        try:
+            name = max(names, key=lambda n: (PROJECT / SPLIT_TEST_SOURCES[n]).stat().st_size)
+            source = SPLIT_TEST_SOURCES[name]
+            self.report.update(test=name, source=source)
+            root = scratch / "cache/tmp"
+            root.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(prefix="focus-", dir=root) as tmp:
+                env = dict(os.environ, TEMP=tmp, TMP=tmp, TMPDIR=tmp, PYTHONDONTWRITEBYTECODE="1",
+                           ZIG_GLOBAL_CACHE_DIR=str(compiler_cache), ZIG_LOCAL_CACHE_DIR=str(Path(tmp) / "local"))
+                cache = ObjectCache.for_build(cache_root, compiler, env)
+                if not cache:
+                    self.report.update(status="uncacheable-toolchain")
+                    return
+                # Derive the same test prefix as compile_extra_test. No link inputs
+                # are read, and a changed driver will miss the locked recipe check.
+                inputs = extra_test_link_inputs(name, source, [], None)
+                driver = c_driver(compiler)
+                driver.insert(2, "-UNDEBUG")
+                driver.extend(inputs[:inputs.index(source)])
+                depfile = Path(tmp) / "test.d"
+                target = Path(tmp) / (Path(source).stem + ".o")
+                dep = [*driver, "-ffile-prefix-map=" + str(PROJECT) + "=.", "-M", "-MT",
+                       "gh-test-output", "-MF", depfile, source]
+                subprocess.run(dep, cwd=PROJECT, env=env, capture_output=True, check=True)
+                hashes, graph, volatile = test_object_inputs(PROJECT, compiler.parent / "lib", source, depfile)
+                key, command = cache.prepare(PROJECT, [*driver, "-c", source, "-o", target],
+                                             source, hashes, graph, volatile)
+                if not key or cache.entry(key).is_file():
+                    self.report.update(status="cache-present" if key else "volatile")
+                    return
+                self.report.update(key=key, command=list(map(str, command)), cwd=str(PROJECT),
+                                   dependencies=list(map(str, dep)))
+                before = time.perf_counter()
+                result = subprocess.run(command, cwd=PROJECT, env=env, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, errors="replace", check=True)
+                self.report["compile_seconds"] = round(time.perf_counter() - before, 6)
+                payload = target.read_bytes()
+                if not payload or source_hashes(PROJECT, hashes) != hashes:
+                    raise ValueError("Missing object or changed precompile inputs")
+                self.report.update(sha256=hashlib.sha256(payload).hexdigest(), size=len(payload))
+            # Drop every private file before attempting the writer lock again.
+            self.payload = payload
+            self.output = result.stdout
+            self.report.update(status="unused")
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            self.report.update(status="fallback", error=str(error))
+        finally:
+            self.report["seconds"] = round(time.perf_counter() - started, 6)
+
+    def restore(self, key, command):
+        # key is rebuilt from the normal fresh -M, authenticated source
+        # manifest and toolchain under the lock. Only -o's path may differ.
+        if self.payload is None or not key:
+            return False
+        started = time.perf_counter()
+        if (key != self.report["key"] or list(map(str, command[:-1])) != self.report["command"][:-1]
+                or hashlib.sha256(self.payload).hexdigest() != self.report["sha256"]):
+            self.report.update(status="mismatch")
+            return False
+        try:
+            target = Path(command[-1])
+            target.write_bytes(self.payload)
+            if target.read_bytes() != self.payload:
+                raise ValueError("Installed precompile bytes changed")
+        except (OSError, ValueError) as error:
+            self.report.update(status="fallback", error=str(error))
+            return False
+        self.report.update(status="used", used=True, install_seconds=round(time.perf_counter() - started, 6))
+        return True
 
 
 def standalone_focused_tests(focused):
@@ -436,6 +521,8 @@ def main():
                         help="Run reviewed tests from private archive copies after releasing the shared build lock")
     parser.add_argument("--pipeline-native-tests", action="store_true",
                         help="Overlap serial extra tests with later links under the shared writer lock")
+    parser.add_argument("--precompile-focus-on-wait", action="store_true",
+                        help="On writer contention, privately compile the largest focused split C test source")
     parser.add_argument("--hardware-audio", action="store_true", help="Run muted real-device voice, ADX, BGM and scene-flow checks")
     parser.add_argument("--adx-reference-wave", type=Path, help="Independent vgmstream WAV for the full native ADX sample comparison")
     parser.add_argument("--event-adx-reference-wave", type=Path,
@@ -458,6 +545,9 @@ def main():
     parser.add_argument("--archive-report", type=Path,
                         help="Also preserve report updates and the final result at a fresh experiment path")
     args = parser.parse_args()
+    candidates = [name for name in args.focus if name in SPLIT_TEST_SOURCES]
+    if args.precompile_focus_on_wait and (not candidates or args.no_object_cache):
+        parser.error("--precompile-focus-on-wait requires a split --focus test and the object cache")
     if args.private_independent_tests and (not args.archive_report or not args.keep_going or args.skip_tests):
         parser.error("--private-independent-tests requires --archive-report, --keep-going and executed tests")
     if args.pipeline_native_tests and (not args.private_independent_tests or args.focus or not 2 <= args.jobs <= 4
@@ -494,16 +584,20 @@ def main():
         parser.error("Object cache must stay outside authored source directories")
     if overlaps_authored_tree(scratch, PROJECT):
         parser.error("Build scratch must stay outside authored source directories")
+    precompile = FocusPrecompile() if args.precompile_focus_on_wait else None
+    def on_wait():
+        precompile.prepare(candidates, scratch, args.compiler.resolve(), compiler_cache, cache_root)
     lock_started = time.monotonic()
-    with BuildDirectoryLock(scratch / "locks/native-tests", wait=True) as build_lock:
+    with BuildDirectoryLock(scratch / "locks/native-tests", wait=True, on_wait=on_wait if precompile else None) as build_lock:
         lock_wait = time.monotonic() - lock_started
         if archive_report and archive_report.exists():
             parser.error("Archived report appeared while waiting for the shared build directory")
         return build_native(args, parser, scratch, compiler_cache, cache_root, archive_report,
-                            build_lock=build_lock, lock_wait=lock_wait)
+                            build_lock=build_lock, lock_wait=lock_wait, precompile=precompile)
 
 
-def build_native(args, parser, scratch, compiler_cache, cache_root, archive_report, *, build_lock=None, lock_wait=0):
+def build_native(args, parser, scratch, compiler_cache, cache_root, archive_report, *,
+                 build_lock=None, lock_wait=0, precompile=None):
     build_started = time.monotonic()
     execution_cwd = PROJECT
     sealed_artifacts = None
@@ -531,6 +625,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 "test_audio_session_percent_requested": 10,
                 "is_playable_game": False, "purpose": "Verify recovered game functions and native original-disc resource access"}
     manifest['timing'] = dict(lock_wait_seconds=round(lock_wait,6))
+    if precompile:
+        manifest["focus_precompile"] = precompile.report
     report = logs / "focused-verification.json" if args.focus else native_build_report(scratch)
     latest_report = PROJECT / "analysis/native-verification.json"
 
@@ -547,7 +643,11 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     executable_reuse = None
     evidence = None
 
-    def run(label, command, *, test_object=None):
+    def install_precompile(key, command):
+        with report_lock:
+            return precompile.restore(key, command)
+
+    def run(label, command, *, test_object=None, split_key=None):
         nonlocal last_report
         started = time.monotonic()
         started_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -619,6 +719,9 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                 result = subprocess.CompletedProcess(command, 1, details['identity_error'] + "\n")
             elif plan and plan['hit']:
                 result = subprocess.CompletedProcess(command,0,"Reused verified existing test executable " + plan['fingerprint'] + "\n")
+            elif split_key and install_precompile(split_key, command):
+                details["precompiled_object"] = split_key
+                result = subprocess.CompletedProcess(command, 0, precompile.output)
             else:
                 if args.pipeline_native_tests and compiler_recipe and "-o" in compiler_recipe:
                     # A successful process without a new output must never
@@ -1222,7 +1325,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                     "log": str(log), "object_cache": key})
                 print(label + ": PASS (cache)", flush=True)
             return
-        run(label, command)
+        candidate = driver is not None and precompile and source == precompile.report.get("source")
+        run(label, command, split_key=key if candidate else None)
         if key:
             # A focused fail-fast test exits before finish_build. Only retain
             # identities for ordinary module misses, never test TUs or shims.

@@ -6,6 +6,7 @@ import sys
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 spec = importlib.util.spec_from_file_location('test_object_build', Path(__file__).resolve().parents[2] / 'tools/build-native.py')
@@ -19,6 +20,50 @@ class TestObjectDependencies(unittest.TestCase):
     def setUp(self):
         self.scratch = build.work_root(build.PROJECT) / 'verification/native-test-object-unit'
         self.scratch.mkdir(parents=True, exist_ok=True)
+
+    def test_wait_candidate_rejects_wrong_recipe_key_and_payload_without_publication(self):
+        with tempfile.TemporaryDirectory(dir=self.scratch) as directory:
+            root = Path(directory)
+            source = 'fixture.c'
+            (root / source).write_text('int ok;')
+            cache = build.ObjectCache(root / 'objects', 'compiler-id')
+            candidate = build.FocusPrecompile()
+            def compiler(command, **kwargs):
+                path = Path(command[command.index('-MF') + 1] if '-M' in command else command[-1])
+                self.assertEqual(path.parent.parent, root / 'cache/tmp')
+                self.assertEqual(kwargs['env']['TEMP'], str(path.parent))
+                if '-M' in command:
+                    path.write_text('gh-test-output: fixture.c\n')
+                else:
+                    path.write_bytes(b'private object')
+                return subprocess.CompletedProcess(command, 0, '')
+            args = (['fixture'], root, root / 'zig', root / 'zig-global', cache.root)
+            with patch.object(build, 'PROJECT', root), patch.dict(build.SPLIT_TEST_SOURCES, fixture=source), \
+                    patch.object(build.ObjectCache, 'for_build', return_value=cache), \
+                    patch.object(build.subprocess, 'run', side_effect=compiler) as run:
+                candidate.prepare(*args)
+                key = candidate.report['key']
+                target = root / 'shared.o'
+                target.write_bytes(b'previous object')
+                command = [*candidate.report['command'][:-1], target]
+                self.assertFalse(candidate.restore('different-toolchain-key', command))
+                self.assertFalse(candidate.restore(key, [v for v in command if v != '-UNDEBUG']))
+                candidate.payload = b'corrupt'
+                self.assertFalse(candidate.restore(key, command))
+                self.assertEqual(target.read_bytes(), b'previous object')
+                self.assertFalse(cache.root.exists())
+                cache.store(key, target)
+                run.reset_mock()
+                warm = build.FocusPrecompile()
+                warm.prepare(*args)
+                self.assertEqual(warm.report['status'], 'cache-present')
+                self.assertEqual(run.call_count, 1)
+                run.side_effect = subprocess.CalledProcessError(1, 'failed -M')
+                failed = build.FocusPrecompile()
+                failed.prepare(*args)
+                self.assertEqual(failed.report['status'], 'fallback')
+                self.assertFalse(failed.restore(key, command))
+                self.assertEqual(list((root / 'cache/tmp').iterdir()), [])
 
     def test_split_tests_have_distinct_object_targets_and_current_archive(self):
         # Split objects use the source stem in the same directory as modules.

@@ -23,9 +23,10 @@ class BuildDirectoryLock:
     Keep the lock container in place: unlinking it lets two writers lock different
     files under the same name. All writers must use this build entry point.
     """
-    def __init__(self, directory, *, wait=False):
+    def __init__(self, directory, *, wait=False, on_wait=None):
         self.path = Path(directory) / '.windows-build.lock'
         self.wait = wait
+        self.on_wait = on_wait
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -54,6 +55,9 @@ class BuildDirectoryLock:
                     if not announced:
                         print('Waiting for shared build directory ' + str(self.path.parent), flush=True)
                         announced = True
+                        if self.on_wait:
+                            self.on_wait()
+                            continue  # Retry the same OS lock immediately after the one-shot work.
                     time.sleep(0.25)
         except BaseException:
             self.stream.close()
