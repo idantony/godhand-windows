@@ -86,6 +86,18 @@ Use fresh private output paths. Verify the motion and sequence pair against
 the original caller, including the start time, blend, flags and release.
 Test the sampled frame and both sides of each interval boundary. Keep
 controller input, gameplay state and sound observations as separate checks.
+[The interval test helper](../tests/core/attack_interval_fixture.h) expands
+the original flag intervals into one value per frame. The EM27 and attached
+MD1 tests apply these values to both mirror directions. Use the same owner
+and resource checks when the action changes after a hit. The MD1 body hit
+and the player's Triangle hit share the six recovery rows. Their collision
+sources, RNG and reaction checks remain separate.
+
+[区间测试工具](../tests/core/attack_interval_fixture.h)从原始动作资源逐帧展开标志，
+供 EM27 和 MD1 的左右镜像测试复用。受击切换动作后仍要核对动作归属与资源代次。
+MD1 撞击和玩家三角键攻击共用六条恢复动作，但碰撞来源、随机数消耗和反应要分别验证。
+手动提供动作帧或碰撞记录的测试只证明对应函数的行为，整条路线仍需实际输入回放。
+
 The optional CPU probe setting `--fast-movie-polls` omits host sleeps with
 a recorded movie schedule. In one comparison all 9,828 controller and
 state samples agreed, but 11 sound observations differed. Use normal

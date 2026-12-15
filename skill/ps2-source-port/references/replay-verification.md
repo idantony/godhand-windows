@@ -40,6 +40,31 @@ sources invalidates a frozen build. Keep the namespace check and investigate
 the added path. Keep normal movie polling for acceptance when audio samples
 diverge, even if every controller and gameplay state matches.
 
+## Validate a family of interrupted motions
+
+Work from the selection table and the published motion call. Share the row
+list between the producer and later consumers. Keep a one-frame event
+condition local to the event. After a hit changes the action, identify the
+interrupted clip by its recorded owner, generation, motion, sequence, start,
+blend, mirror and release fields. Once the next motion binds, switch to the
+new evidence. Requiring an old action or a first-frame flag throughout the
+clip can reject a valid recovery several steps later.
+
+Expand the actual intervals independently of the production query. For an
+inclusive track, populate a test array by OR-ing each interval into its
+covered ticks. Check both sides, adjacent intervals, overlaps and a timer
+change. Sample the completed frame even when the next frame has already
+advanced. This port uses `tests/core/attack_interval_fixture.h` for this
+check. Test mismatches in caller, row, mirror, effective input and resource
+lifetime. Keep a negative control from another action on the same skeleton.
+
+Feed more than one original contact type through a shared clip. Independently
+verify damage, restoration and the generator position after each service.
+The same falling animation here uses different draws for two actors. A
+correct HP total can still leave the next choice wrong. Include the resumed
+move and effect retries, then run a real input tape. A test with an injected
+sample or collision ledger is evidence about the isolated caller only.
+
 ## Schedule verification from one frozen revision
 
 With separate native-test and Windows build locks, overlap the CPU

@@ -7,6 +7,30 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R101 recovery and interruption coverage
+
+- On the New Game track, read WEST77-HANDOFF.md in the R100 directory
+  below. The room credited twelve defeats before the new reinforcements.
+  Gate crossing is verified at 20782, not a transition to another room.
+  Use the separate thread's west-aim suffixes to choose a new exit input.
+- D/source80 at 89d9b7d0 passed 16 focused tests and matched all four
+  incoming prefixes. D/source83 at 93ae6d18 passed ten focused tests.
+  D/batch/run83/alt completed the short Retry route to the input cap
+  2104 with player HP 100, carrier HP 166 and the adjacent MD1 at 38.
+  D/batch/repeat83/{tri,power,left,wait} all stop at 2121 on MD1 0D01.
+  Reproduce with one input, then check all four. No card collected here.
+- Use tests/core/attack_interval_fixture.h to cover the entire integer
+  flag timeline. The EM27 fixture expands 577 ticks to 2308 combinations
+  and applies three contact trials per combination. MD1 covers another
+  206 mirrored combo samples. Keep 20DA18 selector 1 and 2 separate even
+  on matching 5E0/5E8 clips. The two mirrored falls use the same interval
+  timings but not the same EST parts.
+- Compare old and new prefixes with normal polling. D/batch/run81/heat
+  reached 10398, HP 149 on the linked carrier, with a positive stun
+  after the mirrored 3E4 sample. D/batch/run83/turn reaches the dropped
+  OM361 at 1C9860, while late still rejects the MD1 body at 952.
+  The isolated 6C body fixture cannot certify that live contact.
+
 ## R100 open gates and R101 private slot route
 
 - D/ids72all.json binds 75d1b533, both binaries, native72pipe.json
