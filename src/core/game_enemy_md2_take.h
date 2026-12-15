@@ -4,4 +4,6 @@
 
 /* Validate the retained 930 Take after the Move timer sweep. */
 int gh_enemy_r103_md2_amplified_square_move(const gh_enemy_actor *,const gh_title_player_view *);
+/* 24DB6C can select 24E75C from a non-amplified Give12. */
+int gh_enemy_r103_md2_triangle_rear_move(const gh_enemy_actor *,const gh_title_player_view *);
 #endif

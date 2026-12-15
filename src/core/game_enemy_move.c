@@ -11176,8 +11176,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 &s->substate67_motion,motion,&motion->b,word(resource->bytes+row),
                 word(resource->bytes+seq),0,reverse?3:10,p[0x17c3]?2:0,
-                /* 21F658 clears raw t1, so 2A85B8 releases the previous SEQ.
-                 * The reverse kick above is a separate blend-three caller. */
+                /* Both 21F658 (blend 10) and 232090 (reverse, blend 3)
+                 * clear raw t1, so 2A85B8 releases the previous SEQ. */
+                (arena_em0a&&reverse)||
                 ((arena_em0a||boss||r103_arena_em03(runtime->entry))&&s->pending_ai_pc==0x21a538)||
                 canonical_attack||recovered_selector||wide_kick||
                 devil||west_patrol||unarmed_attack||released_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));

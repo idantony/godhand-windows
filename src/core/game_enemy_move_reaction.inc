@@ -199,7 +199,7 @@ static int registered_md2_square_input(const gh_enemy202_move *,const uint8_t *,
 
 /* The original sample owns the Take until C1. 24DB6C sets step 2 only
  * after the angle test. The rear 43E318 leaf has no row-selection draw. */
-static int arena_md2_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
+static int arena_md2_hit_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  const int continuation=s->state1_phase==6&&p[0x2f6]==3;
  const int rear_phase=s->state1_phase>=30&&s->state1_phase<=40;
@@ -212,7 +212,11 @@ static int arena_md2_square_reaction(const gh_enemy202_move *s,const uint8_t *p)
     (!rear&&s->state1_phase<=10&&word(p+0x2f4)!=0x101u))return 0;
  const size_t row=continuation?0x9f0:s->reaction_resource_offset;
  if(rear){
-    if(!arena_md2_rear_dispatch(s)||row!=0x9f0||word(p+0x17b4)!=6||word(p+0x17ac)!=half(p+0x54a)+6u||
+    /* Once 24E980 has replaced the incoming motion, both the doubled
+     * Square and the unamplified Triangle retain the same 9F0 C1. */
+    const unsigned power=word(p+0x17b4);
+    if(!arena_md2_rear_dispatch(s)||row!=0x9f0||(power!=6&&power!=12)||
+       word(p+0x17ac)!=half(p+0x54a)+power||
        (s->state1_phase>=30&&s->state1_phase<=32&&word(p+0x2f4)!=0x20101u)||
        ((continuation||s->state1_phase==33)&&word(p+0x2f4)!=0x30101u))return 0;
  }else{
@@ -273,7 +277,7 @@ static int registered_md2_square_input(const gh_enemy202_move *s,const uint8_t *
 static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(s->enemy&&s->runtime.entry->request.object_kind==0x204)
-    return word(p+0x2f4)==0x101u&&arena_md2_square_reaction(s,p);
+    return word(p+0x2f4)==0x101u&&arena_md2_hit_reaction(s,p);
  return registered_md2_square_input(s,p,0);
 }
 
@@ -1014,9 +1018,13 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
      * frontal wait eligibility or choosing a row from the current trace. */
     const int em27_rear_probe=triangle&&s->state1_phase==6&&!p[0x2f6]&&
         positive_hp(p)&&half(p+0x2f4)==0x0101&&registered_unarmed16_owner(s,p);
-    const int md2_rear=triangle&&arena_em0a&&
+    const int interrupted_md2=triangle&&arena_em0a&&s->state1_phase==6&&!p[0x2f6]&&
+        !s->reaction_resource_offset&&arena_md2_recovery_actor(s,p,0x9f8)&&
+        !invalid_registered_motion_witness(s)&&s->runtime.hitareas==&s->enemy->hitareas&&
+        arena_md2_rear_dispatch(s)&&gh_enemy_r103_md2_triangle_rear_move(s->enemy,s->player);
+    const int md2_rear=interrupted_md2||(triangle&&arena_em0a&&
         ((s->state1_phase==6&&((!p[0x2f6]&&half(p+0x3ac)==0x900)||p[0x2f6]==3))||s->state1_phase>=30)&&
-        arena_md2_square_reaction(s,p);
+        arena_md2_hit_reaction(s,p));
     if(triangle&&arena_em0a&&s->state1_phase>=30&&!md2_rear)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     if(md2_rear&&s->state1_phase==6&&p[0x2f6]==3){
@@ -1061,6 +1069,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                         s->state1_phase=19;
                         return stop(s,triangle?entry:0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
                     }
+                    if(interrupted_md2)s->wait_resource=owner->resource.source;
                     s->state1_phase=30;
                     goto rear_reaction;
                 }

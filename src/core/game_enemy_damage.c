@@ -1084,6 +1084,28 @@ int gh_enemy_r103_md2_amplified_square_move(const gh_enemy_actor *enemy,const gh
         registered_md2_amplified_post(enemy,&enemy->hitareas.units[0],player,1);
 }
 
+/* The 21A538 timed kick can be interrupted after its attack windows.
+ * 231AC0 can be interrupted before its first amplified frame. Neither
+ * changes the rear table selected by the 24DB6C heading test. */
+int gh_enemy_r103_md2_triangle_rear_move(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!enemy->entry.object.view.bytes)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(word(p+0x2f4)!=0x101u||word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    p[0x17b8]!=1||!half(p+0x54a)||half(p+0x54a)>=0x8000||
+    word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
+    !registered_r103_md2_take_owner(enemy,body,player)||
+    half(body->bytes+0x46)!=0x12||word(body->bytes+0x4c)!=12||half(body->bytes+0x44)!=10)return 0;
+ float timer;memcpy(&timer,p+0x17cc,4);
+ if(!isfinite(timer)||timer>0||p[0x436]||!(m->sequence_time<m->motion.frames))return 0;
+ const unsigned flags=half(p+0x3ac);
+ return (m->sequence_time>38&&(flags==0||flags==0x10)&&arena_motion_sample(m,p,0x8e4,10,7,flags))||
+    (m->sequence_time>=0&&m->sequence_time<13&&(flags==0||flags==0x800)&&
+     arena_motion_sample(m,p,0x8fc,3,4,flags));
+}
+
 static int r104_em03_damage_receiver(const gh_enemy_actor *enemy,const uint8_t *actor)
 {
     return gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
