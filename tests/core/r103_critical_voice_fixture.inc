@@ -1,0 +1,55 @@
+/* CORE 01 is a separate 271D5C request after the reaction has changed.
+ * Verify the queued AFD row even when the actor starts another motion. */
+static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *elf,size_t elf_size)
+{
+    gh_actor_model *model=&enemy->entry.initialize.model.model;
+    uint8_t *p=model->root.bytes;
+    const uint8_t power=p[0x17b4];
+    gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
+    gh_sound_control control={0};gh_se_mix mix;gh_se_voice_engine *voices=NULL;
+    CHECK(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc)&&
+        !gh_audio_output_create(&output,&native)&&!gh_audio_output_set_gain(output,0)&&
+        !gh_sound_control_from_startup(&control,disc,registry)&&
+        !gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+        !gh_se_voice_create(registry,output,&mix,&voices)&&!gh_se_voice_bind_pitch_reference(voices,disc)&&
+        !gh_se_voice_bind_external_adx(voices,disc,&control,elf,elf_size));
+    linked_voice_environment env={0};linked_voice_random random={0};uint32_t handle=0;
+    gh_se_voice_info info;
+    for(unsigned trial=0;trial<7;trial++){
+        if(trial==0)++enemy->entry.resource.source.generation;
+        if(trial==1)++p[0x17ac];
+        if(trial==2)p[0x17b4]=12;
+        if(trial==3)++p[0x2f6];
+        if(trial==4)p[0x3ad]=8;
+        if(trial==5)enemy->entry.published=0;
+        gh_voice_status status=gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,1,0,0,
+            linked_voice_probe,&env,linked_voice_draw,&random,&handle);
+        if(trial==0)--enemy->entry.resource.source.generation;
+        if(trial==1)--p[0x17ac];
+        if(trial==2)p[0x17b4]=power;
+        if(trial==3)--p[0x2f6];
+        if(trial==4)p[0x3ad]=9;
+        if(trial==5)enemy->entry.published=1;
+        if(trial<6){
+            CHECK(status&&!handle&&!random.calls);
+            CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
+        }else{
+            if(status)fprintf(stderr,"amplified voice %d pc%08x\n",status,gh_se_voice_frontier(voices));
+            CHECK(!status&&handle&&!random.calls&&!gh_se_voice_query(voices,handle,&info)&&
+                info.pending&&!info.native_voice&&info.sample_slot==26&&info.rate==48000);
+        }
+    }
+    p[0x2f6]=1;p[0x3ad]=8;enemy->entry.resource.source.generation++;
+    CHECK(gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice);
+    enemy->entry.resource.source.generation--;
+    CHECK(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice);
+    CHECK(!gh_se_voice_update(voices)&&!random.calls);
+    CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
+    p[0x2f6]=0;p[0x3ad]=9;
+    gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
+    printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, six guards and resource retry\n",word(p+0x564));
+    return 0;
+}
+
+/* 21FD50 binds EM14 row 1B24. The next published Give12 arrives
+ * while its real sequence has the amplified bit set. */

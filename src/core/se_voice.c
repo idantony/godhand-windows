@@ -6,6 +6,7 @@
 #include "../assets/adx.h"
 #include "game_actor_model.h"
 #include "game_actor_motion.h"
+#include "game_actor_motion_arena_md2.h"
 #include "game_actor_sequence.h"
 #include "game_player_square_attack.h"
 #include "game_actor_motion_step.h"
@@ -4736,6 +4737,9 @@ static int registered_critical_birth(const struct voice *v)
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
     v->requested_program!=1||!gh_enemy_entry_model_has_registered_resource(m))return 0;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
+ if(e->request.object_kind==0x204&&r103_em0a_voice_actor(v))
+  return m->motion_owner&&m->motion_owner->b.model==m&&
+     gh_actor_motion_arena_md2_critical(m->motion_owner);
  /* 271D5C after 20BFFC selected the amplified Give12 fall. */
  if(e->request.object_kind==0x204)
   return m->root.size>=0x17b8&&r103_boss_voice_actor(v)&&
@@ -4789,8 +4793,13 @@ static int core_critical_sequence(const struct voice *v)
     model->root.size>0x1650&&actor[0x1650]==5&&w(actor+0x564)==0x20a;
  const int arena_em00=r103_em00_voice_actor(v)!=NULL;
  const int arena_boss=r103_boss_voice_actor(v)&&!actor[0x2f7];
+ /* The authenticated 930 kick must not fall back to the generic
+  * front reaction if its owner or damage fields change on retry. */
+ const int md2_front=r103_em0a_voice_actor(v)&&
+    (!model->motion_owner||model->root.size<0x17b8||
+     (w(actor+0x17b4)!=6&&h(actor+0x3ac)!=0x900));
  const int arena=actor[0x2f6]==0&&
-    ((state==0x0101&&(arena_em00||r103_em0a_voice_actor(v)||arena_boss))||(state==0x0701&&arena_em00));
+    ((state==0x0101&&(arena_em00||md2_front||arena_boss))||(state==0x0701&&arena_em00));
  const unsigned dependency=w(actor+0x564);
  const int r101_actor=model->work->room==0x101&&model->root.size>0x1650&&
     !actor[0x2f6]&&!actor[0x2f7];

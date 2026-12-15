@@ -1067,6 +1067,21 @@ static int bound_zero_start_call(const gh_actor_motion *m,uint32_t blend)
     !call->start_frame_bits&&call->blend_frames==blend&&call->flags==m->flags;
 }
 
+/* The two intervals published by 20A574 keep the outgoing C1 through
+ * 271D5C, even though the receiver now owns a reaction selector. */
+int gh_actor_motion_arena_md2_critical(const gh_actor_motion *m)
+{
+ if(!m||!registered_arena_md2_resource(&m->b,0xc64)||!bound_zero_start_call(m,10)||
+    m->flags||m->b.model->root.size<=0x17c3)return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ const int grab=rd(p+0x2f4)==0x0701;
+ const size_t row=grab?0xc5c:0x930;
+ return (grab||rd(p+0x2f4)==0x0101)&&!p[0x17c3]&&half(p+0x3ac)==0x900&&
+    rd(p+0x17b4)==(grab?24u:6u)&&half(p+0x54a)&&
+    rd(p+0x17ac)==half(p+0x54a)+rd(p+0x17b4)&&rd(p+0x17ac)<=half(p+0x548)&&
+    bound_resource_rows(m,row,row);
+}
+
 /* 24CCD4 sets bit 8 for the 24CD20 sample after 24CB40 released
  * the previous motion. Only the issued 24C658 front pairs qualify. */
 int gh_actor_motion_bound_arena_md2_front(const gh_actor_motion *m)

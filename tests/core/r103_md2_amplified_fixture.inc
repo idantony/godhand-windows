@@ -1,6 +1,7 @@
 /* C5C grab and 930 kick, both before the first trigger. Run the
  * original C1 and Step, then retain that sample across the Take. */
-static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
+static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,
+ gh_disc *disc,const void *elf,size_t elf_size)
 {
  gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
@@ -105,6 +106,7 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
    call.impact.bank==0x58&&call.impact.index==0x12&&call.impact.heat_after_critical&&
    !gh_enemy202_impact_00271810(&call,enemy,&player.view,&pc)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!arena_critical_voice(enemy,disc,elf,elf_size));
  }
  *source=previous;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
  entry->resource=r;entry->published=1;memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
