@@ -59,6 +59,7 @@ struct voice {
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_arena_wall;
+ uint8_t sequence_transform_wall;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
  uint16_t default_grab_program;
  gh_object_source_witness default_grab_source;
@@ -2905,13 +2906,28 @@ static int ema2_poison_landing_motion(const gh_actor_model *model)
     !c->flags&&c->release_previous==1;
 }
 
+/* 251620 and 2519F8 consume the first SEQ record of the two wall clips.
+ * Keep the published model/resource generation through deferred playback
+ * even when the issuing C1 has already been replaced by recovery. */
+static int transform_wall_voice(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ if(!v->sequence_transform_wall||!v->source_owner||v->part_index!=-1||
+    !model||!v->finite_source_known||!gh_enemy_entry_model_is_registered(model))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ return gh_enemy_entry_has_registered_transform_resource(e)&&
+    e->resource.bytes==v->sequence_resource&&same_finite_source(&e->resource.source,&v->finite_source);
+}
+
 /* CORE B4 is the attached impact of the original knockdown motions. */
 static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
  if(!v->source_owner||bank||program!=180||v->requested_bank||v->requested_program!=180||
     v->part_index!=-1||w(p)!=0x00b40000u)return 0;
- if(v->model&&v->sequence_landing_impact&&gh_enemy_entry_model_is_registered_heavy(v->model)){
+ if(v->sequence_transform_wall){
+  if(!v->sequence_landing_impact||!transform_wall_voice(v))return 0;
+ }else if(v->model&&v->sequence_landing_impact&&gh_enemy_entry_model_is_registered_heavy(v->model)){
   const gh_title_player_view *root=&v->model->root;
   const gh_actor_motion *motion=v->model->motion_owner;
   if(!ema2_poison_landing_motion(v->model)&&
@@ -4678,6 +4694,7 @@ static int core_grab_sequence(const struct voice *v)
     motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
     gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset)&&
     p_actor[0x2f6]==3;
+ if(v->sequence_transform_wall&&!transform_wall_voice(v))return 0;
  return (registered||em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall||em0a_wall||
          v->sequence_wall_impact)&&
     !v->requested_bank&&v->requested_program==7&&
@@ -5803,20 +5820,24 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(((program==7&&wall_phase==3)||(program==0xb4&&wall_phase==5))&&
       origin->source_program==program&&!origin->source_bank&&!origin->source_flags&&
       !origin->variations&&!origin->record_index&&wall&&wall->b.model==model&&
-      (gh_actor_motion_bound_em00_wall(wall)||gh_actor_motion_bound_arena_wall(wall))&&
       origin->resource==wall->b.resource&&origin->resource_bytes==wall->b.resource_bytes&&
       origin->sequence_offset==wall->sequence_offset){
-    /* 2512A8/25142C and 25174C/2518A8 emit 07 and B4 at frame one.
-     * The arena model may advance before the voice reaches the endpoint. */
-    if(gh_actor_motion_bound_arena_wall(wall)){
-     if(h(wall->pending_sound.sequence_record)!=1||!birth_source_known){
-      drop(s,(int)index,0);return unsupported(s,0x2cbf78);
-     }
-     v->sequence_arena_wall=1;
+    const uint8_t *actor=model->root.bytes;
+    const int transform=!bank&&origin->model==model&&birth_source_known&&
+        model->root.size>=0x17b8&&h(actor+0x2f4)==0x0401&&actor[0x2f7]<=1&&
+        w(actor+0x17b4)==80&&gh_actor_motion_bound_transform_wall(wall,wall_phase==5);
+    /* Capture the verified arena source before its next move changes the row. */
+    const int arena=gh_actor_motion_bound_arena_wall(wall);
+    if(arena&&(h(wall->pending_sound.sequence_record)!=1||!birth_source_known)){
+     drop(s,(int)index,0);return unsupported(s,0x2cbf78);
     }
-    if(program==7)v->sequence_wall_impact=1;
-    else v->sequence_landing_impact=1;
-    v->sequence_resource=origin->resource;
+    if(transform||arena||gh_actor_motion_bound_em00_wall(wall)){
+     v->sequence_arena_wall=(uint8_t)arena;
+     v->sequence_transform_wall=(uint8_t)transform;
+     if(program==7)v->sequence_wall_impact=1;
+     else v->sequence_landing_impact=1;
+     v->sequence_resource=origin->resource;
+    }
    }
    if(program==0xcc)v->sequence_square_cc=(uint8_t)player_square_cc_record(origin);
    if(origin->borrowed_grab_impact){

@@ -32,7 +32,7 @@ static void tf_wall_radial_component(gh_game_effects *effects,const gh_title_pla
 
 /* No playback in this component. Refuse each direct request once and verify
  * that resuming Move only repeats the outstanding operation. */
-typedef struct {const gh_enemy_entry *entry;unsigned pending,done;} tf_recoil_cues;
+typedef struct {const gh_enemy_entry *entry;unsigned pending,done,wall;} tf_recoil_cues;
 static gh_actor_motion_status tf_recoil_sound(void *context,const gh_motion_sound_request *cue,
  uint32_t *handle,uint32_t *pc)
 {
@@ -43,6 +43,15 @@ static gh_actor_motion_status tf_recoil_sound(void *context,const gh_motion_soun
    cue->program==(check->done==0?0x2b:check->done==1?0x2e:(int)word(cue->actor->bytes+0x424)+12));
   if(!check->pending){check->pending=1;*handle=0;*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
   check->pending=0;++check->done;
+ }else if(death_half(cue->actor->bytes+0x2f4)==0x401){
+  gh_sequence_sound_proof proof;
+  TM_CHECK(check->wall<2&&gh_actor_motion_sequence_sound_proof(cue,&proof)&&
+    proof.model==cue->model&&!proof.source_bank&&!proof.source_flags&&!proof.variations&&
+    !proof.record_index&&proof.source_program==(check->wall?0xb4:7)&&proof.source_program==cue->program&&
+    proof.resource==e->resource.bytes&&proof.resource_bytes==e->resource.file_extent&&
+    proof.sequence_offset==word(proof.resource+(check->wall?0x588:0x57c))&&
+    gh_actor_motion_bound_transform_wall(cue->sequence_owner,check->wall));
+  ++check->wall;
  }
  *pc=0;*handle=1;return GH_ACTOR_MOTION_OK;
 }
@@ -178,7 +187,7 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
     word(finish->hitareas.units[5].bytes+0x4c)==1);
   ++wall_frames;
  }
- TM_CHECK(wall_frames<180&&recovered==1&&root_packets==2&&word(p+0x2f4)==0xe01&&sound.done==3&&
+ TM_CHECK(wall_frames<180&&recovered==1&&root_packets==2&&word(p+0x2f4)==0xe01&&sound.done==3&&sound.wall==2&&
    !memcmp(&wall_start,&e->b.init->random,sizeof(wall_start)));
  printf("PASS own220 wall 0401 step2 -> 0E01 in %u updates, no second charge or short-range MT\n",wall_frames);
  gh_game_mt expected=wall_start;uint32_t draw;
