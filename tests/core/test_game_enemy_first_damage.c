@@ -5916,16 +5916,36 @@ static int check_registered_em03_square(gh_enemy_actor *enemy,gh_game_title_play
 
 /* Same actual published PL00 ledger on a registered EM00, independently
  * varied room/appearance/home and later skill; no copied Give parameters. */
+typedef struct {
+ const gh_actor_model *actor;
+ int16_t program,bank;
+ unsigned calls;
+} close_sample_cue;
+
+static gh_actor_motion_status close_sample_sound(void *context,const gh_motion_sound_request *r,
+    uint32_t *handle,uint32_t *frontier)
+{
+ close_sample_cue *cue=context;
+ if(!r||r->model!=cue->actor||!r->actor||r->actor->bytes!=r->model->root.bytes||
+    !r->sequence_owner||cue->calls)return GH_ACTOR_MOTION_ARGUMENT;
+ cue->calls++;cue->bank=r->bank;cue->program=r->program;
+ *handle=1;*frontier=0;return GH_ACTOR_MOTION_OK;
+}
+
 /* Reuse the real published PL00 Square Take and registered MD0 actor.
  * R101 stamp12 was hit between samples 5 and 6 of 21A654's row 1AC.
- * R100 stamp8 reaches the same selector with 19C's SEQ800 sample 9. */
-static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *player,unsigned power)
+ * R100 stamp8 reaches the same selector on rows 18C, 19C and 1AC. */
+static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *player,unsigned power,unsigned offset)
 {
  gh_actor_motion *m=&enemy->motion.motion;gh_game_init_state *init=enemy->entry.b.init;
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
- const int slope=power==4;
- const uint8_t *row=enemy->entry.resource.bytes+(slope?0x19c:0x1ac);
- CHECK(word(row)==(slope?0x1a8280:0x1a98c0)&&word(row+4)==(slope?0x1a9680:0x1ab340));
+ const int slope=power!=3;
+ const uint8_t *row=enemy->entry.resource.bytes+offset;
+ const unsigned hp=power==6?70:74;
+ const float sample=offset==0x19c?9:slope?7:5;
+ if(offset==0x18c)CHECK(word(row)==0x1a6dc0&&word(row+4)==0x1a8100);
+ else if(offset==0x19c)CHECK(word(row)==0x1a8280&&word(row+4)==0x1a9680);
+ else CHECK(offset==0x1ac&&word(row)==0x1a98c0&&word(row+4)==0x1ab340);
  const uint16_t stamp=slope?8:12;
  enemy->entry.b.work->room=slope?0x100:0x101;enemy->entry.request.entry_number=stamp;
  memcpy(e+0x640,&stamp,2);enemy->entry.request.appearance=e[0x1650]=slope?5:4;
@@ -5934,10 +5954,19 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
  gh_actor_motion_call bind={0};uint32_t pc=0;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,10,0,1)&&
        !gh_actor_motion_call_step_002a8578(&bind));
- memcpy(e+0x430,&(float){slope?9:5},4);
- CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==(slope?0x800:0));
- memcpy(e+0x430,&(float){slope?10:6},4);
- memcpy(e+0x548,&(uint32_t){(74u<<16)|74},4);
+ memcpy(e+0x430,&sample,4);
+ close_sample_cue cue={.actor=m->b.model};
+ const gh_motion_sound_consumer sound=m->b.sound;void *context=m->b.sound_context;
+ m->b.sound=close_sample_sound;m->b.sound_context=&cue;
+ const gh_actor_motion_status sampled=gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+ m->b.sound=sound;m->b.sound_context=context;
+ /* Row 18C emits its bank 1 event at sample 7, before the counter. */
+ CHECK(offset==0x18c?(cue.calls==1&&cue.bank==1&&cue.program==6):!cue.calls);
+ if(sampled||death_half(e+0x3ac)!=(offset==0x1ac?0:0x800))
+  fprintf(stderr,"close row %X sample%.1f pc%08X error%d flags%04x\n",offset,sample,pc,sampled,death_half(e+0x3ac));
+ CHECK(!sampled&&death_half(e+0x3ac)==(offset==0x1ac?0:0x800));
+ memcpy(e+0x430,&(float){sample+1},4);
+ memcpy(e+0x548,&(uint32_t){(hp<<16)|74},4);
  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
  memcpy(e+0x16d0,&(uint32_t){slope?0x24200202u:0x04200002u},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
  memset(e+0x17ca,0,2);memset(e+0x16e8,0,8);memset(e+0x17b9,1,5);e[0x17bf]=e[0x17c1]=0;
@@ -5961,17 +5990,17 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
   gh_enemy202_hit_call call={0};
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
   if(trial>=2){
-   CHECK(status&&pc==0x20cd00&&call.phase==3&&death_half(e+0x54a)==74u-power);
+   CHECK(status&&pc==0x20cd00&&call.phase==3&&death_half(e+0x54a)==hp-power);
    const gh_game_mt paused=init->random;
    CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&pc==0x20cd00&&
-         death_half(e+0x54a)==74u-power&&!memcmp(&paused,&init->random,sizeof(paused)));
+         death_half(e+0x54a)==hp-power&&!memcmp(&paused,&init->random,sizeof(paused)));
    continue;
   }
   if(!trial)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   CHECK(!status&&!pc&&call.phase==5&&word(e+0x2f4)==(trial?0xa00u:1u)&&
-        death_half(e+0x54a)==(trial?74u:74u-power)&&e[0x17bf]==(trial?0:1)&&!memcmp(&expected,&init->random,sizeof(expected)));
+        death_half(e+0x54a)==(trial?hp:hp-power)&&e[0x17bf]==(trial?0:1)&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&
-        death_half(e+0x54a)==(trial?74u:74u-power)&&!memcmp(&expected,&init->random,sizeof(expected)));
+        death_half(e+0x54a)==(trial?hp:hp-power)&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  free(saved);
  return 0;
@@ -5993,7 +6022,16 @@ static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_titl
  uint8_t hit[0x64],heat[sizeof(init->heat)];memcpy(hit,body->bytes,sizeof(hit));memcpy(heat,init->heat,sizeof(heat));
  const uint32_t power=word(hit+0x4c);CHECK(power==3||power==4||power==6);
  CHECK(!check_em00_idle_counter(enemy,player,power));
- if(power==3||power==4)CHECK(!check_em00_close_probe(enemy,player,power));
+ for(unsigned i=0;i<(power==4?2u:1u);i++){
+  /* A negative invocation test leaves the preceding motion invalid.
+   * Each candidate starts with the original actor, parts and ledger. */
+  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+  enemy->motion.motion=saved_motion;
+  for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
+  memcpy(body->bytes,hit,sizeof(hit));memcpy(init->heat,heat,sizeof(heat));
+  enemy->entry.request=request;enemy->entry.b.work->room=room;init->random=rng;
+  CHECK(!check_em00_close_probe(enemy,player,power,power==4?(i?0x18c:0x19c):0x1ac));
+ }
  for(unsigned amplified=0;amplified<3;++amplified)for(unsigned placement=0;placement<2;++placement)for(unsigned test=0;test<9;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   enemy->motion.motion=saved_motion;

@@ -373,8 +373,12 @@ in each launch receipt to resolve diagnostic line numbers.
   D/ids190slope.json and D/engage-190-slopeA.json and slopeB cover the
   shorter turns at Move 9177. Each preserves 11040 earlier scheduler
   ticks and 9176 applied controls. Both reached stamp 8 on the platform
-  at tick 11163, rank 2, row 19C, sample 9. Use these as the attack
-  controls, separate from the long Retry regression.
+  at tick 11163, rank 2. A used 19C sample 9, B used 18C sample 7.
+  A then reached 1AC sample 7 at tick 11183 on D/source191. Check
+  D/compared-slope-191.json and the two QA_ENEMY_STOP records before
+  reusing a contact. Equal tick and PC do not identify the active clip.
+  Keep the long Retry regression separate. Use Get-GodHandStatus.ps1
+  with -RouteSet slope -RequireCurrent to bind all four comparisons.
 - Run .work/Get-GodHandReplayLimit.py with the verified ids file and
   case names for these R100 controls. Keep the entire through range in
   the contiguous comparison. Use pad_through for the selected input
