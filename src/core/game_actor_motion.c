@@ -730,9 +730,7 @@ int gh_actor_motion_registered_arena_counter(const gh_actor_motion_bindings *b)
     b->resource_bytes>=(dep==0x203?0x7ccu:0x3acu);
 }
 
-/* 23D860 uses the default row in the EM04 owner's own MD1 package.
- * The 6F selector can change before the enclosing Move returns. */
-int gh_actor_motion_registered_arena_deflect(const gh_actor_motion_bindings *b)
+static int registered_arena_md1_resource(const gh_actor_motion_bindings *b)
 {
  if(!b||!b->model||!b->work||b->work->room!=0x103||b->work!=b->model->work||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
@@ -741,6 +739,13 @@ int gh_actor_motion_registered_arena_deflect(const gh_actor_motion_bindings *b)
  const gh_enemy_entry *e=b->model->enemy_entry;
  return e->request.object_kind==0x204&&e->request.dependency_kind==0x203&&
     b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent;
+}
+
+/* 23D860 uses the default row in the EM04 owner's own MD1 package.
+ * The 6F selector can change before the enclosing Move returns. */
+int gh_actor_motion_registered_arena_deflect(const gh_actor_motion_bindings *b)
+{
+ return registered_arena_md1_resource(b);
 }
 
 int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
@@ -1075,14 +1080,24 @@ static int bound_zero_start_call(const gh_actor_motion *m,uint32_t blend)
     !call->start_frame_bits&&call->blend_frames==blend&&call->flags==m->flags;
 }
 
-/* The two intervals published by 20A574 keep the outgoing C1 through
- * 271D5C, even though the receiver now owns a reaction selector. */
-int gh_actor_motion_arena_md2_critical(const gh_actor_motion *m)
+/* 20A574 keeps the outgoing C1 through 271D5C, even though
+ * the receiver now owns a reaction selector. */
+int gh_actor_motion_arena_critical(const gh_actor_motion *m)
 {
- if(!m||!registered_arena_md2_resource(&m->b,0xc64)||!bound_zero_start_call(m,10)||
-    m->flags||m->b.model->root.size<=0x17c3)return 0;
+ if(!bound_zero_start_call(m,10)||m->flags||m->b.model->root.size<=0x17c3||
+    !m->b.model->root.bytes)return 0;
  const uint8_t *p=m->b.model->root.bytes;
  const int grab=rd(p+0x2f4)==0x0701;
+ if(rd(p+0x564)==0x203){
+    /* 6A4 intervals 29..34 and 10..31 share SEQ9C0 only at 29..31.
+     * The lethal Give12 retains the full doubled power after HP clamps. */
+    return grab&&registered_arena_md1_resource(&m->b)&&bound_resource_rows(m,0x6a4,0x6a4)&&
+        !p[0x17c3]&&!m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&
+        m->sequence_time>=29&&m->sequence_time<=31&&!memcmp(p+0x41c,&m->sequence_time,4)&&
+        half(p+0x3ac)==0x9c0&&!half(p+0x54a)&&rd(p+0x17b4)==24&&
+        rd(p+0x17ac)>0&&rd(p+0x17ac)<=24&&rd(p+0x17ac)<=half(p+0x548);
+ }
+ if(!registered_arena_md2_resource(&m->b,0xc64))return 0;
  const size_t row=grab?0xc5c:0x930;
  return (grab||rd(p+0x2f4)==0x0101)&&!p[0x17c3]&&half(p+0x3ac)==0x900&&
     rd(p+0x17b4)==(grab?24u:6u)&&half(p+0x54a)&&

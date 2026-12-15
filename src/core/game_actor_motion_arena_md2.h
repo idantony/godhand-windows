@@ -7,7 +7,7 @@
 int gh_actor_motion_arena_md2_flip_sample(const gh_actor_motion *,const uint8_t *);
 int gh_actor_motion_arena_md2_standing_death(const gh_actor_motion_bindings *);
 
-int gh_actor_motion_arena_md2_critical(const gh_actor_motion *);
+int gh_actor_motion_arena_critical(const gh_actor_motion *);
 
 int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *);
 
