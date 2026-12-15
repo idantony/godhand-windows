@@ -246,14 +246,19 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
 {
  if(!s||!enemy||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
  gh_enemy_weapon_init *init=registered_weapon(s);
+ const unsigned kind=init&&init->weapon==&s->held->factory?init->weapon->kind:0;
+ /* 26B208 bypasses dep279. Both registered 202/363 and 203/361
+  * call 1CF4A8 before the write to +6EC in 26B228. */
  if(!init||s->loose||s->room_weapon_handle||s->room_weapon_factory||s->room_weapon_stage||
-    s->room_weapon_drop_stage>3||init->weapon!=&s->held->factory||
-    init->weapon->kind!=0x363||!actors||init->actors!=actors||init->attach_stage!=5||
+    s->room_weapon_drop_stage>3||(kind!=0x361&&kind!=0x363)||
+    !actors||init->actors!=actors||init->attach_stage!=5||
     init->parent!=&enemy->object.view||init->parent_model!=&enemy->initialize.model.model||
     !enemy->object.view.alias_f0||!gh_enemy_entry_model_has_registered_resource(init->parent_model)||
-    enemy->request.dependency_kind!=0x202||enemy->request.object_kind!=0x202||
-    word(enemy->object.view.bytes,0x564)!=0x202||word(enemy->object.view.bytes,0x6ec)||
-    (s->room_weapon_drop_stage<3&&!gh_registered_em02_held363(enemy,init)))
+    (kind==0x361?!gh_registered_em03_owner361(enemy):
+      (enemy->request.dependency_kind!=0x202||enemy->request.object_kind!=0x202||
+       word(enemy->object.view.bytes,0x564)!=0x202||word(enemy->object.view.bytes,0x6ec)))||
+    (s->room_weapon_drop_stage<3?!gh_registered_equipment_owner(enemy,init,kind):
+      (init->model.external_owner||init->model.external_parent)))
   return drop_stop(s,frontier,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
  gh_enemy_weapon *factory=init->weapon;
  gh_actor_model *model=&init->model;
@@ -264,7 +269,7 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
     model->pools!=enemy->b.pools||model->root.bytes!=factory->object.view.bytes||
     !model->root.bytes||model->root.alias_f0!=factory->object.view.alias_f0||
     !model->root.alias_f0||!model->part_count||!model->parts[0].alias_f0||
-    word(model->root.bytes,0x214)!=0x42aa98||(word(model->root.bytes,0x2fc)>>16)!=0x363||
+    word(model->root.bytes,0x214)!=0x42aa98||(word(model->root.bytes,0x2fc)>>16)!=kind||
     !factory->resource_owner||gh_game_objects_find(factory->resource_owner,factory->kind,&resource)||
     !resource.file_extent_known||resource.file_extent>resource.size||
     resource.bytes!=factory->resource.bytes||resource.size!=factory->resource.size||
@@ -278,7 +283,7 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
  if(status)return status;
  init->parent=NULL;init->parent_model=NULL;
  /* Retain the exact resolved extent for deferred landing sound/EST. */
- factory->resource=resource;factory->loose_model=model;
+ factory->resource=resource;factory->loose_model=model;factory->loose_source_handle=enemy->handle;
  s->loose=s->held;s->held=NULL;
  return GH_ACTOR_MOTION_OK;
 }

@@ -24,6 +24,7 @@ typedef struct {
     uint32_t handle, frontier;
     uint8_t stage;
     uint16_t kind;
+    uint32_t loose_source_handle; /* EMS owner before 26B228 clears +6EC */
     const gh_actor_model *loose_model; /* published only after 1CF4A8 */
 } gh_enemy_weapon;
 

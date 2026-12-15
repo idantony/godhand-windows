@@ -1,4 +1,5 @@
 #include "r101_attached_swing_fixture.inc"
+#include "r101_attached_drop_fixture.inc"
 #include "r101_attached_combo_take_fixture.inc"
 #include "r101_attached_guard_fixture.inc"
 
@@ -196,6 +197,7 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
  if(!combo)CHECK(!check_r101_attached_guard(enemy,player,held));
  CHECK(!check_r101_attached_swings(disc,room_bundle,effects,enemy,player,held));
  CHECK(!check_r101_attached_recoveries(enemy,player,held));
+ if(combo)CHECK(!check_r101_attached_drop(enemy,held));
  CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;
  memcpy(init->enemies+0x514,&manager,4);init->random=random;*m=motion;entry->request=request;entry->b.work->room=room;
  for(unsigned j=0;j<model->part_count;j++)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);

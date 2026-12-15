@@ -95,13 +95,13 @@ static inline int gh_registered_em02_loose363(const gh_enemy_entry *entry,const 
 /* Resolve a retained EMS registration before touching its borrowed model.
  * 1C9D24 samples the landing pose only once. Pending clients recheck
  * registration and generation, as the live actor may have reached phase2. */
-static inline int gh_ems363_live(const gh_room_pools *pools,const gh_enemy_weapon *item,
- uint32_t handle,const gh_actor_model *model)
+static inline int gh_ems_dropped_live(const gh_room_pools *pools,const gh_enemy_weapon *item,
+ uint32_t handle,const gh_actor_model *model,unsigned kind)
 {
  void *object=NULL;
  if(!pools||!item||!handle||!model||
     gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_ENEMY_WEAPON,item,&object)||
-    object!=&item->object||item->loose_model!=model||item->handle!=handle||item->kind!=0x363||
+    object!=&item->object||item->loose_model!=model||item->handle!=handle||item->kind!=kind||
     item->bindings.pools!=pools||!item->resource_owner||
     (item->resource_owner!=item->bindings.global_objects&&item->resource_owner!=item->bindings.room_objects))return 0;
  const gh_object_view *r=&item->resource;
@@ -109,9 +109,31 @@ static inline int gh_ems363_live(const gh_room_pools *pools,const gh_enemy_weapo
     model->work==item->bindings.work&&model->pools==pools&&model->root.bytes==item->object.view.bytes&&
     model->root.bytes&&model->root.size==GH_ENEMY_WEAPON_363_BYTES&&
     model->root.original_vtable214==0x42aa98&&gh_pickup_word(model->root.bytes+0x214)==0x42aa98&&
-    (gh_pickup_word(model->root.bytes+0x2fc)>>16)==0x363&&r->kind==0x363&&r->source.kind==r->kind&&
+    (gh_pickup_word(model->root.bytes+0x2fc)>>16)==kind&&r->kind==kind&&r->source.kind==r->kind&&
     r->bytes&&r->file_extent_known&&r->file_extent&&r->file_extent<=r->size&&
     !gh_game_objects_validate_source(item->resource_owner,&r->source,r->bytes,r->file_extent);
+}
+static inline int gh_ems363_live(const gh_room_pools *pools,const gh_enemy_weapon *item,
+ uint32_t handle,const gh_actor_model *model)
+{
+ return gh_ems_dropped_live(pools,item,handle,model,0x363);
+}
+static inline int gh_registered_em03_owner361(const gh_enemy_entry *entry)
+{
+ return entry&&entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+    entry->initialize.model.occurrence==1&&gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
+    gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+    gh_pickup_word(entry->object.view.bytes+0x564)==0x203&&!gh_pickup_word(entry->object.view.bytes+0x6ec);
+}
+/* +600 and +6EC are both clear. Link the released model back to its exact
+ * generation of the original EMS rather than any loose OM in the room. */
+static inline int gh_registered_em03_loose361(const gh_enemy_entry *entry,const gh_enemy_weapon_init *loose)
+{
+ return gh_registered_em03_owner361(entry)&&loose&&loose->weapon&&loose->attach_stage==5&&
+    !loose->parent&&!loose->parent_model&&!loose->model.external_parent&&!loose->model.external_owner&&
+    loose->weapon->loose_source_handle==entry->handle&&loose->weapon->bindings.work==entry->b.work&&
+    gh_ems_dropped_live(entry->b.pools,loose->weapon,loose->weapon->handle,&loose->model,0x361)&&
+    !gh_pickup_word(loose->model.root.bytes+0x600);
 }
 static inline const gh_enemy_weapon *gh_ems363_landing_owner(const gh_actor_model *model,
  const gh_title_player_view *actor)
