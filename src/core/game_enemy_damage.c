@@ -3748,7 +3748,9 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
 
 /* 274FE8 can select 0D01 before 2579C0 has issued 358. The ended
  * 5E0/5E8 still supplies SEQ 218 to 20B528, just as on the preceding
- * 0701 ticks. Only a bound 358 belongs to the get-up itself. */
+ * 0701 ticks. Only a bound 358 belongs to the get-up itself.
+ * 257988 saves 276468(+17C3) in s4. 257D74 passes it as flags
+ * to the same 358 binding on either side, with blend 10. */
 static int registered_twin_retake(const gh_enemy_actor *enemy,
  const gh_title_player_view *player,unsigned rank,int grounded)
 {
@@ -3764,7 +3766,8 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     (getup||word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u))&&
     (getup?behavior==0x04200082u:(behavior&~0x80u)==0x04201002u)&&word(p+0x16d4)==0x08001000u&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-    mirror<=1&&(!getup||!mirror)&&!word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
+    mirror<=1&&(!getup||(!p[0x436]&&gh_twin_live_fall_damage(p)))&&
+    !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
     entry->initialize.model.occurrence==3u+stamp&&gh_enemy_em14_triangle_contact(enemy,player)&&
     gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&

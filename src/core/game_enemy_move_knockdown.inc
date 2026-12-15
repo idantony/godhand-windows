@@ -201,9 +201,9 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         /* 20B798 -> 20CA90 has already replaced 0D01 by 0701p0.
          * The 358 binding still identifies the interrupted get-up. */
         const uint8_t *rise=elf_span(s->elf,s->elf_bytes,0x442478+4u*stamp,4);
-        return !mirror&&rise&&word(rise)==0x2579c0&&(word(p+0x16d0)&~0x1000u)==0x04200082u&&
+        return !p[0x436]&&rise&&word(rise)==0x2579c0&&(word(p+0x16d0)&~0x1000u)==0x04200082u&&
             word(p+0x16d4)==0x08001000u&&isfinite(number(word(p+0x17cc)))&&
-            completed_registered_motion_call(s,0,10,0)&&
+            completed_registered_motion_call(s,0,10,flags)&&
             gh_actor_motion_twin_retake_sample(s->runtime.motion,p,0x358);
     }
     if(power==12){
