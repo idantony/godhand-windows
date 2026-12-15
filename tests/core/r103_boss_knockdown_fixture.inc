@@ -47,7 +47,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  memset(entry->object.view.alias_f0,0,12);memset(p+0x104,0,4);
  memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
  gh_hitarea_object *body=&enemy->hitareas.units[0];
- for(unsigned bad=0;bad<12;bad++){
+ for(unsigned bad=0;bad<(lethal?13u:12u);bad++){
   gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
   if(!bad)++entry->resource.source.generation;
   if(bad==1)p[0x17ac]^=0x40;
@@ -61,6 +61,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==9)p[0x17c3]^=1;
   if(bad==10)m->original_call.flags^=2;
   if(bad==11)++m->sequence_offset;
+  if(bad==12)p[0x17ac]=0;
   CHECK(gh_enemy202_move_00208be0(&probe,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
     probe.frontier==0x24c0f0&&!probe.state1_phase&&!probe.substate67_motion.active&&
     !memcmp(&init->random,&saved,sizeof(saved)));
@@ -76,6 +77,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==9)p[0x17c3]^=1;
   if(bad==10)m->original_call.flags^=2;
   if(bad==11)--m->sequence_offset;
+  if(bad==12)p[0x17ac]=4;
  }
  gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
  gh_se_mix mix;em14_fall_audio audio={.enemy=enemy};
@@ -104,6 +106,27 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  m->b.sound=NULL;m->b.sound_context=&audio;
  unsigned tick=0;
  for(;tick<48;tick++){
+  if(lethal&&tick==3){
+   /* The second packet reaches the airborne 5E0/5E8 three ticks later.
+    * The 20DA18 early return must leave the same fall and draw no MT. */
+   const gh_game_mt before=init->random;
+   gh_enemy202_hit_call hit={0};uint32_t pc=0;
+   CHECK((word(p+0x3ac)&0xffff)==4&&word(p+0x17ac)==4&&word(p+0x17b4)==12);
+   /* This fixture normally enters just after the actor tick. Verify
+    * 20A2F4's cooldown refusal, then supply the expired three-tick timer. */
+   CHECK(word(p+0x54c)==0x40400000u&&!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&!hit.phase);
+   memset(p+0x54c,0,4);
+   memcpy(p+0x16d0,&(uint32_t){word(p+0x16d0)&~0x1000u},4);
+   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc);
+   CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&
+     word(p+0x2f4)==0x10701&&!word(p+0x17ac)&&word(p+0x17b4)==12&&!(word(p+0x548)>>16)&&
+     !memcmp(&before,&init->random,sizeof(before))&&m->motion.offset==word(resource.bytes+row));
+   gh_enemy202_move wrong={.stage=8,.player_aux_698_known=1};
+   ++p[0x17b4];
+   CHECK(gh_enemy202_move_00208be0(&wrong,enemy,player,elf,elf_size)&&wrong.frontier==0x24c0f0&&
+    !wrong.state1_phase&&!memcmp(&before,&init->random,sizeof(before)));
+   --p[0x17b4];
+  }
   gh_enemy202_move move={.stage=!tick&&amplified?3:8,.player_aux_698_known=1};
   CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot));
   if(!tick){

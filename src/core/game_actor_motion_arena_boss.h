@@ -32,7 +32,11 @@ static inline int gh_twin_lethal_fall_damage(const uint8_t *p)
 {
  uint16_t hp;uint32_t prior,power;
  memcpy(&hp,p+0x54a,2);memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
- return !hp&&power==12&&prior&&prior<=power;
+ /* 20A2F4 permits a follow-up once the three-tick wait expires.
+  * That Take records HP zero and 20DA18 preserves the issued fall.
+  * A zero prior cannot start a fall. Both consumers check its C1. */
+ uint32_t state;memcpy(&state,p+0x2f4,4);
+ return !hp&&power==12&&prior<=power&&(prior||state==0x00010701u);
 }
 
 /* Read only completed format-1 SEQ samples. Contact needs the end byte

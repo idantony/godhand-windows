@@ -210,6 +210,7 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         "\"effect_cursor\":%u,\"death_phase\":%u,\"drop_kind\":%u,"
         "\"hp\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
         "\"death_context\":{\"manager_known\":%u,\"manager53e\":%u,\"raw1644\":%u,\"sequence_flags\":%u,\"sample430\":%u,"
+        "\"saved_hp\":%u,\"retained_power\":%u,\"last_sample_bits\":%u,\"end_count\":%u,"
         "\"registered\":%u,\"default_counter\":%u,\"parts_ready\":%u,\"part_count\":%u,\"resource_extent\":%zu,"
         "\"resource_same\":%u,\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"motion_offset\":%zu,\"sequence_offset\":%zu,"
         "\"call_complete\":%u,\"call_same_owner\":%u,\"call_motion\":%zu,\"call_candidate\":%zu,\"call_start\":%u,\"call_blend\":%u,\"call_flags\":%u,\"call_release\":%u}}\n",
@@ -222,7 +223,10 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         p&&view->size>=0x16d8?word(p+0x16d0):0,p&&view->size>=0x16d8?word(p+0x16d4):0,
         !!(entry&&entry->b.init),entry&&entry->b.init?entry->b.init->enemies[0x53e]:0,
         p&&view->size>=0x1648?word(p+0x1644):0,p&&view->size>=0x3ae?half(p+0x3ac):0,
-        p&&view->size>=0x434?word(p+0x430):0,gh_enemy_entry_model_is_registered(death_model),
+        p&&view->size>=0x434?word(p+0x430):0,
+        p&&view->size>=0x17b0?word(p+0x17ac):0,p&&view->size>=0x17b8?word(p+0x17b4):0,
+        p&&view->size>=0x420?word(p+0x41c):0,p&&view->size>=0x437?p[0x436]:0,
+        gh_enemy_entry_model_is_registered(death_model),
         gh_enemy_entry_model_is_default_counter(death_model),death_model?death_model->parts_ready:0,
         death_model?death_model->part_count:0,entry?entry->resource.file_extent:0,
         !!(entry&&death_motion&&death_motion->b.model==death_model&&death_motion->b.resource==entry->resource.bytes&&
