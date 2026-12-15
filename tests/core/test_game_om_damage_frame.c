@@ -88,7 +88,46 @@ static gh_voice_status fragment_audio_environment(void *context,const float posi
  return GH_VOICE_OK;
 }
 
-static void fragment_audio(gh_disc *disc,gh_actor_model *model)
+static void rocker_audio(gh_om_factory *factory,gh_se_voice_engine *voices,gh_audio_registry *registry,gh_boot_work *work)
+{
+ gh_om_object *o=NULL;
+ for(size_t i=0;i<factory->count;i++)if(factory->objects[i].source.type==0x310){o=factory->objects+i;break;}
+ C(o&&o->initialization);
+ gh_actor_model *model=&((gh_om310_state *)o->initialization)->base.common.model;
+ C(gh_om310_rocker_factory(model)==factory&&model->work==work&&work->room==0x100);
+ uint8_t p[48];gh_sound_span sample,raw;gh_adpcm_pcm pcm={0};
+ C(!gh_audio_get_program(registry,2,7,0,p)&&h(p+4)==3&&w(p+16)==0x00780078&&
+   !gh_audio_sample_at(registry,2,3,&sample,&raw)&&sample.size==16&&
+   !w(sample.data)&&w(sample.data+4)==16000&&w(sample.data+8)==0x5fc080ff&&
+   !gh_audio_decode_ps_adpcm(raw.data,raw.size,&pcm)&&pcm.frames==19460);
+ gh_audio_pcm_release(&pcm);
+ /* R102 uses 127, R100 uses 120. The same sample does not license
+  * a descriptor from the wrong room or a copy of a registered actor. */
+ gh_actor_model copy=*model;copy.native_identity=&copy;
+ uint32_t id=0,duplicate=0;
+ for(unsigned i=0;i<3;i++){
+  gh_actor_model *source=i?model:&copy;
+  work->room=i==1?0x102:i==2?0x101:0x100;
+  const gh_voice_status rejected=gh_se_voice_request_attached(voices,source,&id,source,-1,2,7,0,0,
+    fragment_audio_environment,NULL,NULL,NULL,&id);
+  C(rejected==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cbf78&&
+     !id&&source->sound_borrowers==1&&gh_se_voice_attached_reservations(voices)==1);
+  C(!gh_se_voice_abort_attached_owner(voices,source)&&!source->sound_borrowers&&
+     !gh_se_voice_attached_reservations(voices));
+ }
+ work->room=0x100;
+ C(!gh_se_voice_request_attached(voices,model,&id,model,-1,2,7,0,0,
+    fragment_audio_environment,NULL,NULL,NULL,&id)&&id&&model->sound_borrowers==1);
+ C(!gh_se_voice_request_attached(voices,model,&duplicate,model,-1,2,7,0,0,
+    fragment_audio_environment,NULL,NULL,NULL,&duplicate)&&!duplicate&&model->sound_borrowers==1);
+ gh_se_voice_info info;
+ C(!gh_se_voice_query(voices,id,&info)&&info.pending&&info.bank==2&&info.program==7&&
+   info.sample_slot==3&&info.rate==16000&&info.position_mode==2&&info.adsr2==0x5fc0);
+ C(!gh_se_voice_abort_attached_owner(voices,model)&&!model->sound_borrowers&&
+    gh_om310_rocker_factory(model)==factory&&!gh_se_voice_attached_reservations(voices));
+}
+
+static void fragment_audio(gh_disc *disc,gh_actor_model *model,gh_om_factory *factory,gh_boot_work *work)
 {
  size_t bytes;
  uint8_t *data=load(disc,"se/r100.ses",&bytes);
@@ -125,6 +164,7 @@ static void fragment_audio(gh_disc *disc,gh_actor_model *model)
  C(!gh_se_voice_query(voices,first,&info)&&info.pending&&info.bank==2&&info.program==0&&
     info.sample_slot==0&&info.rate==16000&&info.position_mode==2&&info.adsr2==0x5fc0);
  C(!gh_se_voice_abort_attached_owner(voices,model)&&!model->sound_borrowers);
+ rocker_audio(factory,voices,registry,work);
  gh_se_voice_destroy(voices);
  gh_audio_registry_destroy(registry);
  free(data);
@@ -143,7 +183,7 @@ static void fragment_positive(gh_disc *disc,const gh_bundle *room,const void *el
  C(h(raw+0x5f6)==0&&w(raw+0x5ec)==0xc9&&raw[0x60c]==6&&model->part_count>=6);
  const uint16_t fixture_room=work->room;
  work->room=0x100;
- fragment_audio(disc,model);
+ fragment_audio(disc,model,factory,work);
  size_t core_size;
  uint8_t *core=load(disc,"etc/core.dat",&core_size);
  uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);
