@@ -707,6 +707,35 @@ static int registered_em0a_death_owner(const gh_enemy202_move *s,const uint8_t *
     return completed_registered_motion_call(s,call->start_frame_bits,call->blend_frames,call->flags);
 }
 
+/* 443CDC/443CE0 both select 25EDF4. SEQ200 survives the 253DE8
+ * landing. 25EDBC passes the original mirror through the single draw
+ * to 25F07C. A queued call already owns its selected row. */
+static int registered_twin_landing_death(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!registered_boss_reaction_owner(s,p)||half(p+0x54a)||half(p+0x2f4)!=0x0102||
+       p[0x2f6]>1||word(p+0x17b4)!=12||word(p+0x17ac)>12)return 0;
+    const unsigned stamp=half(p+0x640),flags=p[0x17c3]?2:0;
+    const uint8_t *choice=elf_span(s->elf,s->elf_bytes,0x443cdcu+4u*stamp,4);
+    const gh_object_view *r=&s->runtime.entry->resource;
+    if(!choice||word(choice)!=0x25edf4||!r->file_extent_known||r->file_extent<0x5f0||
+       r->file_extent>r->size)return 0;
+    if(!p[0x2f6]&&s->death_phase<=2){
+        const gh_actor_motion_call *call=&s->substate67_motion;
+        if(s->death_phase==2){
+            const size_t row=s->reaction_resource_offset;
+            if(row!=0x380&&row!=0x388)return 0;
+            if(call->active)return recovery_call_has_row(s,row)&&!call->complete&&
+                call->next.model==s->runtime.motion->b.model&&call->next.work==s->runtime.entry->b.work&&
+                call->next.resource_bytes==r->file_extent&&!call->start_frame_bits&&
+                call->blend_frames==5&&call->flags==flags&&call->release_previous;
+        }
+        return completed_registered_motion_call(s,0,5,flags)&&
+            gh_actor_motion_twin_contact_sample(s->runtime.motion,p,flags?0x5e8:0x5e0,1);
+    }
+    return completed_registered_motion_call(s,0,5,flags)&&
+        (bound_recovery_row(s,0x380)||bound_recovery_row(s,0x388));
+}
+
 static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -728,8 +757,11 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
     /* Actual 25ED00 default dependency203 keeps276468's mirror bit and
      * selects the original 370/378 or380/388 pair with one irand. */
     const int om307_death=r100_om307_knockdown_death_owner(s,p);
+    const int twin=r103_arena_boss(entry)&&(p[0x17c3]||word(p+0x17b4)==12);
+    if(twin&&!registered_twin_landing_death(s,p))
+        return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->death_phase==1){
-        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!grenade&&!r200_stamp0&&!west&&!devil&&!om307_death&&p[0x17c3]))
+        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!grenade&&!r200_stamp0&&!west&&!devil&&!om307_death&&!twin&&p[0x17c3]))
             return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f6])s->death_phase=5;
         else{

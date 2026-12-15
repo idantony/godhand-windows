@@ -4,7 +4,7 @@ typedef struct {
  gh_se_voice_engine *voices;
  linked_voice_environment env;
  linked_voice_random random;
- uint32_t handles[2];
+ uint32_t handles[3];
  unsigned count;
 } em14_fall_audio;
 
@@ -13,18 +13,18 @@ static gh_actor_motion_status em14_fall_cue(void *opaque,const gh_motion_sound_r
 {
  em14_fall_audio *a=opaque;
  const unsigned i=a->count;
- CHECK(i<2&&cue->model==&a->enemy->entry.initialize.model.model&&
-  cue->bank==(int)!i&&cue->program==(i?0xb4:0)&&!cue->part&&!cue->other_actor);
- CHECK(i?(cue->sequence_owner==cue->model->motion_owner&&!cue->sequence_record_index&&
+ CHECK(i<3&&cue->model==&a->enemy->entry.initialize.model.model&&
+  cue->bank==(int)(i!=1)&&cue->program==(i==2?8:i?0xb4:0)&&!cue->part&&!cue->other_actor);
+ CHECK(i==1?(cue->sequence_owner==cue->model->motion_owner&&!cue->sequence_record_index&&
   cue->sequence_record[0]==13&&cue->actor==&cue->model->root):
   (!cue->sequence_owner&&cue->actor==&a->enemy->entry.object.view));
  uint32_t *key=a->handles+i;
  const gh_voice_status status=gh_se_voice_request_attached_sequence(a->voices,a->enemy,key,
-  cue->model,-1,cue->bank,cue->program,0,0,linked_voice_probe,&a->env,linked_voice_draw,&a->random,key,i?cue:NULL);
+  cue->model,-1,cue->bank,cue->program,0,0,linked_voice_probe,&a->env,linked_voice_draw,&a->random,key,i==1?cue:NULL);
  if(status)fprintf(stderr,"EM14 fall cue%u status%u pc%X\n",i,status,gh_se_voice_frontier(a->voices));
  gh_se_voice_info info;
  CHECK(!status&&*key&&!gh_se_voice_query(a->voices,*key,&info)&&info.pending&&!info.native_voice&&
-  info.sample_slot==(i?108u:0u)&&info.rate==(i?16000u:11025u));
+  info.sample_slot==(i==2?7u+a->random.selection:i?108u:0u)&&info.rate==(i==1?16000u:11025u));
  *handle=*key;*pc=0;++a->count;return GH_ACTOR_MOTION_OK;
 }
 
@@ -171,6 +171,29 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  if(lethal){
   CHECK(tick==34&&word(p+0x2f4)==0x102&&audio.count==2&&
     (word(p+0x3ac)&0x10)&&!(word(p+0x548)>>16));
+  gh_game_mt next=init->random;uint32_t draw;
+  for(unsigned bad=0;bad<5;bad++){
+   gh_enemy202_move reject={.stage=8,.player_aux_698_known=1};
+   uint8_t *key[]={p+0x17c3,p+0x3ac,p+0x41c,p+0x436,&m->original_call.release_previous};
+   *key[bad]^=1;
+   CHECK(gh_enemy202_move_00208be0(&reject,enemy,player,elf,elf_size)&&reject.frontier==0x25ed00&&
+     audio.count==2&&!memcmp(&init->random,&next,sizeof(next)));
+   *key[bad]^=1;
+  }
+  CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+  const size_t death=draw&1?0x380:0x388;
+  gh_enemy202_move finish={.stage=8,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&finish,&opacity)&&!gh_enemy204_move_bind_springs(&finish,&cloth,&pivot)&&
+    !gh_enemy202_move_bind_impact(&finish,effects));
+  m->b.sound=NULL;
+  CHECK(gh_enemy202_move_00208be0(&finish,enemy,player,elf,elf_size)&&finish.frontier==0x2cba48&&
+    finish.death_phase==4&&finish.reaction_resource_offset==death&&audio.count==2&&
+    !memcmp(&init->random,&next,sizeof(next))&&m->original_call.release_previous&&
+    m->original_call.flags==2*mirror&&m->motion.offset==word(resource.bytes+death)&&
+    m->sequence_offset==word(resource.bytes+death+4));
+  m->b.sound=em14_fall_cue;audio.random.selection=mirror;
+  CHECK(!gh_enemy202_move_00208be0(&finish,enemy,player,elf,elf_size)&&finish.original_returned&&
+    finish.spring_frame.finish.complete&&word(p+0x2f4)==0x10102&&audio.count==3&&!gh_se_voice_update(audio.voices));
  }else{
   CHECK(tick==47&&word(p+0x2f4)==(far||word(p+0x17cc)?0xd01u:0x1401u)&&audio.count==2);
   CHECK(!check_twin_recovery(enemy,player,audio.voices,elf,elf_size,effects,&opacity,&cloth,&pivot,far));
