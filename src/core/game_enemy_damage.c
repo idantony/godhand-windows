@@ -1048,6 +1048,31 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  return card_attack_sample(m,p,0,1,half(p+0x3ac));
 }
 
+/* Give12 during the first interval of 253F04's 5E0. The selector-2
+ * roll at 20DA18 either retains the fall or restores HP and enters 0901.
+ * A later sample may be reached after the attacking player has moved. */
+static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return word(p+0x560)==0x3e3&&p[0x17b8]==2&&!p[0x622]&&
+    word(p+0x16d0)==0x04201002u&&word(p+0x16d4)==0x08000000u&&
+    gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)&&
+    owned_reaction_invocation_flags(enemy,0)&&m->sequence_time>=0&&
+    m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x5e0,5,3,4);
+}
+
+int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17c4)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_title_player_view *source=NULL;
+ return word(p+0x2f4)==0x901&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
+    word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
+    word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&
+    gh_enemy_em27_triangle_take(enemy,p)&&registered_card_fall_interval(enemy,p)&&
+    !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
+}
+
 /* 21A538, 21FD50 and 230F20 own the attack and turn samples. The action
  * can be replaced by 0101/0701 before 208F34 and 271810 read its flags.
  * 28FCB0 applies Heat separately from the enlarged Give retained in 17B4. */
@@ -1055,6 +1080,12 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned action=word(p+0x2f4),flags=half(p+0x3ac);
+ if(!post&&action==0x10701&&registered_card_fall_interval(enemy,p)){
+    const unsigned previous=word(p+0x17ac),power=word(p+0x17b4);
+    return !enemy->entry.b.init->heat[0x10]&&half(p+0x54a)&&previous<=half(p+0x548)&&
+       (power==12||power==24)&&(previous==half(p+0x54a)+power||
+       (previous==half(p+0x54a)&&half(p+0x17ca)==10));
+ }
  if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!owned_reaction_invocation(enemy)||
     !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
@@ -4594,7 +4625,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
         /* An equal HP snapshot is valid only inside 20A5DC, never at entry. */
-        if(call->phase<2&&word(p+0x2f4)==0x10101u&&word(p+0x17ac)==half(p+0x54a))
+        if(call->phase<2&&(word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10701u)&&word(p+0x17ac)==half(p+0x54a))
             return stop(frontier,0x20a178);
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
            !(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||!isfinite(number(p+0x760))||
@@ -5040,7 +5071,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
             (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
         const int airborne_triangle=twin_interrupted||(card_triangle&&(flags&0x20u));
-        if (airborne_square||airborne_triangle||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
+        const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&live_arena_fall;
+        if (airborne_square||airborne_triangle||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall||card_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;

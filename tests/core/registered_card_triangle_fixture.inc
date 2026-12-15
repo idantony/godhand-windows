@@ -1,3 +1,67 @@
+/* 253DE8 has issued 5E0. A new skill29 contact can land while the
+ * same clip is falling. Check both real random positions and boundaries. */
+static void check_card_falling_take(gh_enemy_actor *enemy,gh_title_player_view *player)
+{
+ gh_actor_motion *m=&enemy->motion.motion,fall=*m;
+ gh_game_init_state *init=enemy->entry.b.init;
+ const gh_game_mt saved_mt=init->random;
+ uint8_t *a=enemy->entry.object.view.bytes,saved[0x1944],old_heat[sizeof(init->heat)];
+ memcpy(saved,a,sizeof(saved));memcpy(old_heat,init->heat,sizeof(old_heat));
+ const unsigned prior_power=word(a+0x17b4);
+ C(prior_power==24&&m->blend_frames==5&&m->original_call.release_previous);
+ gh_game_mt sequence,mt[2];uint32_t draw;
+ gh_game_mt_seed_0030f2b0(&sequence,0xd8a9523d);
+ for(unsigned j=0;j<84*624+64;++j){
+  if(j==9*624+529)mt[0]=sequence;
+  C(!gh_game_mt_next_0030f348(&sequence,&draw));
+ }
+ mt[1]=sequence;
+ C(mt[0].words[0]==387749914u&&mt[1].words[0]==1272738663u);
+ for(unsigned rank=1;rank<=2;++rank)for(unsigned t=0;t<=12;t++){
+  *m=fall;memcpy(a,saved,sizeof(saved));
+  init->random=mt[rank-1];memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+  const unsigned hp=rank==1?202:173;
+  put(a+0x548,(hp<<16)|322);put(a+0x17ac,hp+24);put(a+0x2f4,0x10701);
+  put(a+0x16d0,0x04201002);put(a+0x16d4,0x08000000);
+  put(a+0x54c,0);put(a+0x16e8,0);put(a+0x16ec,0);
+  memcpy(a+0x17ca,&(uint16_t){7},2);
+  const float sample=(float)t;memcpy(a+0x41c,&sample,4);m->sequence_time=sample;
+  put(a+0x3ac,4);
+  const unsigned tests=t==2?10:1;
+  for(unsigned bad=0;bad<tests;bad++){
+   uint8_t before[0x1944];memcpy(before,a,sizeof(before));const gh_actor_motion live=*m;
+   if(bad==1)m->original_call.release_previous=0;
+   if(bad==2)m->original_call.candidate_offset+=4;
+   if(bad==3)put(a+0x17ac,hp+23);
+   if(bad==4)put(a+0x17b4,12);
+   if(bad==5)put(a+0x3ac,8);
+   if(bad==6)a[0x17b8]=1;
+   if(bad==7)put(a+0x16d0,0x04200002);
+   if(bad==8)m->sequence_time=13;
+   if(bad==9)put(a+0x17ac,hp);
+   gh_enemy202_hit_call hit={0};uint32_t pc=0;
+   gh_game_mt expected=init->random;
+   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
+   if(bad){
+    C(status&&pc==0x20a178&&!hit.phase&&(word(a+0x548)>>16)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }else{
+    C(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==(rank==1?1126504572u:2703649265u));
+    const int restored=!(draw&3u);
+    if(status||hit.phase!=5)fprintf(stderr,"CARD_FALL rank%u t%u phase%u pc%X state%X hp%u rng%u/%u\n",
+      rank,t,hit.phase,pc,word(a+0x2f4),word(a+0x548)>>16,init->random.index,expected.index);
+    C(!status&&hit.phase==5&&hit.reacted==!restored&&word(a+0x2f4)==(restored?0x901:0x10701)&&
+      (word(a+0x548)>>16)==(restored?hp:hp-12)&&word(a+0x17ac)==hp&&word(a+0x17b4)==12&&
+      word(a+0x16e8)==(rank==2?20u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    C(gh_enemy_em27_fall_recovery_post(enemy,player)==restored);
+    C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   *m=live;memcpy(a,before,sizeof(before));init->random=mt[rank-1];
+  }
+ }
+ *m=fall;memcpy(a,saved,sizeof(saved));init->random=saved_mt;memcpy(init->heat,old_heat,sizeof(old_heat));
+ puts("PASS linked 5E0 SEQ4 selector2, 26 samples, restored HP and retained fall, nine negatives per rank");
+}
+
 /* R101 registered MD0/TXE0 actor. The script's item assignment and
  * sampled SEQ fields are explicit inputs. Publish Give12 through 1FDFD8. */
 static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
@@ -196,6 +260,7 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
      enemy->entry.resource=resource;
      C(gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes)&&fall.frontier==0x2a8608&&
        fall.state1_phase==8&&!memcmp(&prior,&init->random,sizeof(prior)));
+     if(!trial)check_card_falling_take(enemy,player);
     }
     if((!i&&!trial)||(i==1&&active)||(row==0xb0&&rank==1)||recoil){
      put(a+0x104,0);
