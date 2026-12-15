@@ -2208,6 +2208,23 @@ static void test_om324_break(const void *core,size_t core_size,const gh_bundle *
     !view.actor&&!view.selector&&!memcmp(view.payload+0x40,position,12));
  }
  puts("PASS actual CORE0:C counter and CORE58:12 amplified hit source rows");
+ /* 271D94 follows the optional 58:12 impact with a positioned 0:40.
+  * All six rows come from CORE, even when the current area is R105. */
+ work.room=0x105;
+ gh_effect_create_call follow={0};
+ C(!gh_effect_create_enemy_boosted_impact_begin_00306838(&follow,position));
+ C(!gh_game_effect_create_00306528(&follow,&b)&&follow.complete&&follow.row==6);
+ C(!gh_effect_est_at_00306030(effects,0,0x40,&est)&&w(est.bytes+4)==6);
+ const uint8_t texture[]={11,57,51,1,76,15};
+ for(unsigned i=0;i<6;i++){
+  C(!gh_effect_create_emitter_at(effects,11+i,&view)&&view.initialized&&
+    view.record.bytes==est.bytes+16+i*0x2f0&&view.record.bytes[0x133]==(i==5?9:0)&&
+    view.record.bytes[0x12e]==texture[i]&&!view.actor&&!memcmp(view.payload+0x40,position,12));
+ }
+ const gh_game_mt completed=random;
+ C(!gh_game_effect_create_00306528(&follow,&b)&&follow.row==6&&
+   !memcmp(&completed,&random,sizeof(random))&&w(emit+0x26000)==0xffff8000u);
+ puts("PASS six positioned CORE0:40 rows after amplified hit in R105 and retry");
  gh_effect_create_forget_on_owner_destroy(effects);
  free(effects);free(esp);free(emit);
 }

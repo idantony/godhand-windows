@@ -2333,7 +2333,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(c->configuration_positioned&&c->request.bank==0&&c->request.index==0x40){
   static const uint8_t texture[]={11,57,51,1,76,15};
   static const uint32_t flags[]={0x1efe8010,0x1efe8010,0x1efee010,0x1efee010,0x1efee010,0x1e3ea010};
-  if(b->work->room<0x100||b->work->room>0x103||c->count!=sizeof(texture))
+  /* 271D94 and 271DE0 both select CORE 0:40 by bank and index.
+   * Authenticate its shared EST rows across room transitions. */
+  if(c->count!=sizeof(texture))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<sizeof(texture);++i){
    const uint8_t *row=entry.bytes+16+i*0x2f0;
