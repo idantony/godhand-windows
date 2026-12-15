@@ -52,7 +52,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
      * The adjacent 144 cases include wake 5787 and flank09 6301. */
     static const struct {unsigned row,sample,flags,hp;} attacks[]={
         {0x12c,16,0x940,448},{0x144,20,0x940,438},{0x144,22,0x941,335},
-        {0x150,18,0x980,448},{0x18c,14,0x900,448},{0x19c,18,0x900,448},{0x1ac,27,0x900,448}
+        {0x150,18,0x980,448},{0x18c,14,0x900,448},{0x19c,18,0x900,448},{0x1ac,27,0x900,448},
+        /* dodge48/back 6158: EM14's mirrored 1600 retains 1B24 and
+         * SEQ900 at sample 15, cursor 16, when Give12 takes 424 to 400. */
+        {0x1b24,15,0x900,424}
     };
     enum { ATTACK=14, STUN=ATTACK+2*sizeof(attacks)/sizeof(*attacks) };
     for(unsigned trial=stamp?ATTACK:0;trial<STUN+sizeof(stun_cases)/sizeof(stun_cases[0]);trial++){
@@ -90,9 +93,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
         }else if(trial>=ATTACK){
             const unsigned i=(trial-ATTACK)/2,row=attacks[i].row;
+            if(row==0x1b24&&stamp)continue;
             const float sample=(float)attacks[i].sample,next=sample+1;
             gh_actor_motion_call attack={0};
-            memcpy(p+0x2f4,&(uint32_t){0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
+            memcpy(p+0x2f4,&(uint32_t){row==0x1b24?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
             m->b.sound=twin_attack_sample_sound;m->b.sound_context=live.model;
             CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(resource.bytes+row),
                 word(resource.bytes+row+4),0,10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
@@ -133,6 +137,6 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     memcpy(init->heat,heat,sizeof(heat));
     for(unsigned i=0;i<live.model->part_count;i++)memcpy(live.model->parts[i].bytes,parts+i*0x220,0x220);
     free(parts);free(pre);free(bound);free(saved);
-    if(!stamp)puts("PASS EM14 1B24 sample16 1600p1 amplified Give12 541-24, 0701 without counter RNG, retry and 11 rejects");
+    if(!stamp)puts("PASS EM14 1B24 sample16 1600p1 amplified Give12 541-24 and both mirrors 424-24, 0701 without counter RNG, retry and 11 rejects");
     return 0;
 }

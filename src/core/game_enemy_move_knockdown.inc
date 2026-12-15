@@ -217,12 +217,12 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             ((word(p+0x16d0)&~0x1000u)==0x04200082u&&word(p+0x16d4)==0x08001000u&&
              registered_boss_front_stun_motion(s,p));
     }
-    if((word(p+0x16d0)&~0x1000u)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
-       completed_registered_motion_call(s,0,10,flags)&&
-       gh_actor_motion_twin_attack_sample(s->runtime.motion,p))return 1;
-    /* 21FD50 uses only the first twin's 1B24 combo here. */
-    return !stamp&&!mirror&&half(p+0x3ac)==0x900&&!(word(p+0x16d0)&0x80u)&&
-        bound_recovery_row(s,0x1b24)&&completed_registered_motion_call(s,0,10,0);
+    if((word(p+0x16d0)&~0x1000u)!=0x04200002u||word(p+0x16d4)!=0x08001000u||
+       !completed_registered_motion_call(s,0,10,flags))return 0;
+    if(gh_actor_motion_twin_attack_sample(s->runtime.motion,p))return 1;
+    /* 21FF08 retains 276468's flags for 221718, including EM14's
+     * 220394 pair. 253EC0 reads the same mirror to select 5E0/5E8. */
+    return !stamp&&half(p+0x3ac)==0x900&&bound_recovery_row(s,0x1b24);
 }
 
 static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_move *s,uint8_t *p)
