@@ -757,8 +757,9 @@ static uint32_t death_sprite_clock(void *opaque);
 static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const void *core,
  size_t core_size,const void *elf,size_t elf_size,unsigned dependency,int16_t room_id)
 {
+ const int linked=dependency==0x227;
  size_t room_size,enemy_size;
- uint8_t *room_data=load(disc,"st1/r100.dat",&room_size);
+ uint8_t *room_data=load(disc,linked?"st1/r101.dat":"st1/r100.dat",&room_size);
  uint8_t *enemy_data=load(disc,"em/em02.dat",&enemy_size);
  gh_bundle room;gh_room_pools pools={0};gh_boot_work work={.room=room_id,.canonical_rate574=1};
  put((uint8_t*)&work+0x5e4,0x20000000);
@@ -781,18 +782,22 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
  const gh_enemy_entry_bindings eb={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
    .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save=save,.scenario14=&scenario,
    .factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE,.effects=effects};
- const gh_enemy_request er={.object_kind=0x202,.flags=0x04000000u,.dependency_kind=dependency,
-   .entry_number=dependency==0x202?4:dependency==0x203?11:10,.appearance=dependency==0x202?2:5};
+ const gh_enemy_request er={.object_kind=0x202,.flags=linked?0:0x04000000u,
+   .dependency_kind=linked?0x200:dependency,.dependency_flags=linked,
+   .entry_number=linked?9:dependency==0x202?4:dependency==0x203?11:10,.appearance=linked?4:dependency==0x202?2:5};
  gh_enemy_actor *native=calloc(1,sizeof(*native));C(native);
  const gh_actor_model_status created=gh_enemy_entry_002905d0(&native->entry,&eb,&er,0,0,&original);
  C((created==GH_ACTOR_MODEL_OK||created==GH_ACTOR_MODEL_UNSUPPORTED)&&native->entry.published);
  gh_enemy_entry *entry=&native->entry;gh_title_player_view *actor=&entry->object.view;
  gh_actor_model *model=&entry->initialize.model.model;
- C(entry->resource.bytes==enemy_data&&entry->resource.kind==0x202&&entry->request.dependency_kind==dependency&&
+ C(entry->resource.bytes==enemy_data&&entry->resource.kind==0x202&&entry->request.dependency_kind==er.dependency_kind&&
    model->parts_ready&&model->enemy_entry==entry&&model->root.bytes==actor->bytes);
  C(entry->initialize.model.occurrence==(dependency==0x202?4u:dependency==0x203?1u:0u));
- C(gh_enemy_entry_model_is_default_counter(model));
- test_registered_actor_ambient(core,core_size,&room,entry,0xb);
+ if(linked)C(gh_effect_registered_r101_em27_short_owner(model,actor));
+ else{
+  C(gh_enemy_entry_model_is_default_counter(model));
+  test_registered_actor_ambient(core,core_size,&room,entry,0xb);
+ }
  put(actor->bytes+0x16c4,1);
  gh_effect_create_bindings bindings={.storage={.effects=effects,.esp=esp,.emitters=emit,
    .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.model=model,.random=&init->random};
@@ -813,8 +818,11 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
  memcpy(actor->bytes+0x3ac,&(uint16_t){0},2);
  memcpy(actor->bytes+0x54a,&(uint16_t){0},2);
  put(actor->bytes+0x114,0x3f800000);
- /* Actual default fall SEQ frame13 submits CORE58:2 at part0. HP0 keeps
-  * the same registered actor alive until the native retirement sequence. */
+ /* Both the fatal 5E0 fall and the surviving 5C0 landing issue CORE58:2. */
+ if(linked){
+  put(actor->bytes+0x2f4,0x01030801);put(actor->bytes+0x17b4,3);
+  put(actor->bytes+0x548,0x013f0142);
+ }
  gh_effect_view attached_est;C(!gh_effect_est_at_00306030(effects,0x58,2,&attached_est)&&
    attached_est.size==16+0x2f0&&w(attached_est.bytes+4)==1);
  gh_effect_create_call attached={0};
@@ -851,13 +859,13 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
  C(!gh_game_esp_create_00300e30(&attached_child,&cb)&&!memcmp(&attached_after,&random,sizeof(random)));
  put(actor->bytes+0x2f4,0x00011100);
  C(gh_effect_stamp19_death_part_is_bound(&attached_view)&&gh_effect_knockdown_esp_is_bound(effects,&attached_esp));
- put(actor->bytes+0x2f4,0x0701);
- printf("PASS registered default dep%X CORE58:2 real part0/node/ESP1A, seven owner exclusions, HP0 lifetime and completed retry\n",dependency);
- if(dependency==0x202){
-  /* The real MD4 standing-death frame reaches 3029C0 with a live part0.
+ put(actor->bytes+0x2f4,linked?0x01030801:0x0701);
+ printf("PASS registered dep%X CORE58:2 part0/node/ESP1A, seven owner exclusions, state change and retry\n",dependency);
+ if(dependency==0x202||linked){
+  /* Both the live landing and MD4 standing death reach 3029C0 on part0.
    * Exercise that full emitter/ESP update, including a retained failure
    * after the emitter's flags prefix; a bare node query misses this path. */
-  put(actor->bytes+0x2f4,0x00010002);
+  if(!linked)put(actor->bytes+0x2f4,0x00010002);
   gh_game_scene_aux profile={0};uint32_t clock=0;
   const gh_effects_frame_bindings update={.storage=bindings.storage,.work=&work,.init=init,
    .current_player=actor,.globals=&globals,.profile=&profile,.clock=death_sprite_clock,
@@ -871,12 +879,12 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
     !memcmp(retained,attached_view.payload,sizeof(retained))&&!memcmp(&paused,&init->random,sizeof(paused)));
   model->native_identity=model;
   const gh_effect_status moved=gh_game_effects_frame_update_0030f228(&frame,&update);
-  if(moved)fprintf(stderr,"MD4 landing update status%u pc%08X stage%u emitter%u esp%u\n",
-    moved,frame.frontier,frame.stage,frame.emitter_index,frame.esp_index);
+  if(moved)fprintf(stderr,"dep%X landing update status%u pc%08X stage%u emitter%u esp%u\n",
+    dependency,moved,frame.frontier,frame.stage,frame.emitter_index,frame.esp_index);
   C(!moved&&(w(attached_view.payload+0x114)&0x800000u)&&
-    w(actor->bytes+0x2f4)==0x00010002&&!(w(actor->bytes+0x548)>>16)&&
-    gh_enemy_entry_model_is_default_counter(model));
-  puts("PASS registered MD4 CORE58:2 full3029C0 part0 transform/emitter/ESP update, retained owner failure/retry");
+    w(actor->bytes+0x2f4)==(linked?0x01030801:0x00010002)&&(w(actor->bytes+0x548)>>16)==(linked?319:0)&&
+    (linked?gh_effect_registered_r101_em27_short_owner(model,actor):gh_enemy_entry_model_is_default_counter(model)));
+  printf("PASS registered dep%X CORE58:2 full3029C0 part0 transform/emitter/ESP update, retained owner failure/retry\n",dependency);
  }else{
  gh_effect_view fall_est;C(!gh_effect_est_at_00306030(effects,0x58,0x2f,&fall_est));
  C(fall_est.size>=16&&w(fall_est.bytes)==0x545345);
@@ -2166,6 +2174,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x200,0x105);
  test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x202,0x100);
  test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x203,0x107);
+ test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x227,0x101);
  test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size,0);
  test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size,1);

@@ -3828,12 +3828,18 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
  if(transform_root_emitter(v,2)||enemy_landing_emitter(v)||r100_west_death_owner(v->actor,v->model->work))return 1;
  /* The original default fall SEQ retains its registered part-zero owner
   * for CORE58:2 while the emitter and its children finish. */
- if(v->initialized&&gh_enemy_entry_model_is_default_counter(v->model)){
+ if(v->initialized&&gh_enemy_entry_model_is_registered(v->model)){
   const gh_enemy_entry *entry=v->model->enemy_entry;
   const unsigned dep=entry->request.dependency_kind;
+  /* The 254D1C landing also issues this row from its 5C0 clip. A linked
+   * MD0 has a different runtime selector even though the factory says 200.
+   * Its node and children can outlive both the landing and the hit. */
+  const int owner=entry->request.dependency_flags?
+     (gh_effect_registered_r101_em27_short_owner(v->model,v->actor)&&entry->resource.file_extent>=0x5c8):
+     (gh_enemy_entry_model_is_default_counter(v->model)&&(dep==0x200||dep==0x202||dep==0x203)&&
+      registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0));
   gh_effect_view est;
-  if((dep==0x200||dep==0x202||dep==0x203)&&
-     registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0)&&
+  if(owner&&
      entry->b.effects&&!gh_effect_est_at_00306030(entry->b.effects,0x58,2,&est)&&
      est.bytes&&est.size==16+0x2f0&&w(est.bytes)==0x00545345u&&w(est.bytes+4)==1&&
      v->record.bytes==est.bytes+16&&w(v->record.bytes)==0x1e3e8010u&&
