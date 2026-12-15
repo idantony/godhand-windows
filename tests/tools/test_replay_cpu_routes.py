@@ -112,8 +112,10 @@ class TestRawRouteOptions(unittest.TestCase):
         self.base = Path(self.temp.name).resolve()
         self.reference = self.base / 'reference'
         self.reference.mkdir()
+        self.tape = self.reference / 'segments-pad.txt'
+        self.tape.write_text(' '.join(f'{index} 0 0 0 0 0 0 0 1' for index in range(20)))
         (self.reference / 'launch.json').write_text(json.dumps({
-            'argv': ['probe.exe', 'iso', 'profile', 'ffmpeg', '20', '--raw-r200-tape', 'tape.csv']
+            'argv': ['probe.exe', 'iso', 'profile', 'ffmpeg', '20', '--raw-r200-tape', 'old/segments-pad.txt']
         }), encoding='utf-8')
         self.plan = self.base / 'plan.json'
         self.destination = self.base / 'results'
@@ -135,6 +137,50 @@ class TestRawRouteOptions(unittest.TestCase):
         for options, message in invalid:
             with self.subTest(options=options), self.assertRaisesRegex(ValueError, message):
                 self.plan_route(options)
+
+    def test_tail_expands_to_existing_windows_with_inherited_or_explicit_limit(self):
+        short = self.plan_route(dict(observe_from_tick=9))
+        self.assertEqual(self.plan_route(dict(observe_enemies=[9, 20], observe_r102_room=[9, 20])), short)
+        self.assertEqual(dict(tick_cap=12, observe_enemies=[9, 12], observe_r102_room=[9, 12]),
+                         self.plan_route(dict(tick_cap=12, observe_from_tick=9))[6])
+        for settings in (dict(observe_from_tick=True), dict(observe_from_tick=-1),
+                         dict(observe_from_tick=21), dict(observe_before_stop=0),
+                         dict(observe_from_tick=9, observe_before_stop=1),
+                         dict(observe_from_tick=9, observe_r102_room=[9, 20]),
+                         dict(observe_from_tick=9, observe_enemies=[9, 20]),
+                         dict(observe_enemies=[1, 21]), dict(window_cadence_from_tick=21)):
+            with self.subTest(settings=settings), self.assertRaises(ValueError):
+                self.plan_route(settings)
+
+    def test_oversized_second_route_aborts_batch_before_any_launch(self):
+        row = dict(reference='reference', through_tick=10)
+        self.plan.write_text(json.dumps([dict(row, name='ok'), dict(row, name='flip', tick_cap=21)]))
+        args = ['routes', '--plan', str(self.plan), '--destination', str(self.destination),
+                '--receipt', str(self.base / 'unused')]
+        with patch.object(routes.sys, 'argv', args), patch.object(routes.runner, 'pinned_build') as build, \
+                patch.object(routes.subprocess, 'run') as run, patch.object(routes.sys, 'stderr') as stderr, \
+                patch.object(routes.raw_runner, 'parse_tape', wraps=routes.raw_runner.parse_tape) as parse:
+            with self.assertRaises(SystemExit) as failure:
+                routes.main()
+            self.assertEqual(1, failure.exception.code)
+            self.assertIn('flip: tick_cap 21 exceeds the 20-sample input tape', str(stderr.write.call_args))
+            parse.assert_called_once()
+            build.assert_not_called()
+            run.assert_not_called()
+        self.assertFalse(self.destination.exists())
+
+    def test_raw_preflight_uses_recorded_hash_and_parser_not_line_count(self):
+        self.assertEqual({}, self.plan_route({})[6])
+        self.tape.write_text(self.tape.read_text().replace('19 0 ', '22 0 '))
+        with self.assertRaisesRegex(ValueError, 'continuous'):
+            self.plan_route({})
+        self.tape.write_text('0 0 0 0 0 0 0 0 1')
+        with self.assertRaisesRegex(ValueError, '20 exceeds the 1-sample'):
+            self.plan_route({})
+        launch = self.reference / 'launch.json'
+        launch.write_text(json.dumps(dict(json.loads(launch.read_text()), tape_sha256='stale')))
+        with self.assertRaisesRegex(ValueError, 'physical input tape has changed'):
+            self.plan_route({})
 
     def test_bounded_cadence_cannot_be_combined_with_full_cadence(self):
         self.plan.write_text(json.dumps([dict(name='route', reference='reference', through_tick=10,
@@ -348,7 +394,6 @@ class TestAdoptedRoutes(unittest.TestCase):
         plan = self.base / 'plan.json'
         self.write(plan, [dict(name='case', reference='reference', through_last_complete=True,
                                match_movie_polls=True, tick_cap=2)])
-        self.route = routes.read_plan(plan, self.base / 'fresh')[0]
         first = dict(self.state, phase=0, frontier='00000000')
         for path, stop in ((self.reference, 1), (self.trial, phase)):
             last = dict(first, tick=2, phase=stop, frontier='0020A7E0' if stop else '00000000')
@@ -360,6 +405,7 @@ class TestAdoptedRoutes(unittest.TestCase):
             proof = dict(self.verification, terminal=last, host_cleanup={'status': 'complete'},
                          applied_samples=2, exit=4 if stop else 3, trace_sha256=routes.runner.digest(path / 'stderr.log'))
             self.write(path / 'verification.json', proof)
+        self.route = routes.read_plan(plan, self.base / 'fresh')[0]
         bound = routes.raw_runner.last_complete_bound(self.reference)
         self.launch.update(through_tick=1, comparison_bound=bound, baseline_sha256=bound['trace_sha256'])
         baseline = routes.raw_runner.watch.Baseline(self.reference / 'stderr.log', 1, 1, raw_from_index=0)
@@ -371,6 +417,53 @@ class TestAdoptedRoutes(unittest.TestCase):
             movie_read_timing=timing)
         self.write(self.trial / 'launch.json', self.launch)
         self.write(self.trial / 'verification.json', self.verification)
+
+    def test_relative_tail_uses_authenticated_failed_tick_and_requires_both_observers_on_resume(self):
+        self.prepare_last_complete(0)
+        plan = self.base / 'plan.json'
+        row = dict(name='case', reference='reference', through_last_complete=True)
+        for lead, expected in ((0, 2), (1, 1), (100, 1)):
+            self.write(plan, [dict(row, observe_before_stop=lead)])
+            self.route = routes.read_plan(plan, self.base / 'fresh')[0]
+            self.assertEqual(dict(through_last_complete=True, observe_enemies=[expected, 2],
+                                  observe_r102_room=[expected, 2]), self.route[6])
+        with patch.object(routes.subprocess, 'run') as run:
+            self.assertTrue(self.adopt()['error'].startswith('missing or different'))
+            run.assert_not_called()
+        for settings in (dict(observe_before_stop=True), dict(observe_before_stop=-1),
+                         dict(observe_before_stop=0, tick_cap=1), dict(reference='old/case', observe_before_stop=1)):
+            self.write(plan, [dict(row, **settings)])
+            with self.subTest(settings=settings), self.assertRaises(ValueError):
+                routes.read_plan(plan, self.base / 'fresh')
+
+    def test_relative_tail_adopts_existing_explicit_window_without_relaunch(self):
+        self.prepare_last_complete(1)
+        plan = self.base / 'plan.json'
+        self.write(plan, [dict(name='case', reference='reference', through_last_complete=True, observe_before_stop=0)])
+        self.route = routes.read_plan(plan, self.base / 'fresh')[0]
+        raw = routes.raw_runner
+        argv = self.launch['argv']
+        enemy = raw.enemy_observation.prepare([2, 2], 2, argv)
+        room = raw.r102_room_observation.prepare([2, 2], 2, argv)
+        self.launch.update(enemy_observation_requested=enemy, r102_room_observation_requested=room.request)
+        roster = dict(tick=2, room=258, room_epoch=1, count=0, status=0, player_yaw_bits=0)
+        post = dict.fromkeys(raw.r102_room_observation.FIELDS)
+        post.update(tick=2, room=258, completed=False, room_known=False, area15_known=False)
+        trace = self.trial / 'stderr.log'
+        lines = trace.read_text().splitlines(keepends=True)
+        lines[3:3] = ['NATIVE_ENEMY_ROSTER ' + json.dumps(roster) + '\n', 'QA_R102_ROOM_POST ' + json.dumps(post) + '\n']
+        trace.write_text(''.join(lines))
+        for line in lines:
+            room.feed(line)
+        self.verification.update(trace_sha256=routes.runner.digest(trace),
+                                 **raw.enemy_observation.verify(trace, enemy, 2),
+                                 **raw.r102_room_observation.finalize(room, 2))
+        with patch.object(routes.subprocess, 'run', side_effect=AssertionError('launch')):
+            result = self.adopt()
+            self.assertTrue(result['passed'], result)
+            self.assertEqual(1, result['matched'])
+            with patch.dict(self.verification['r102_room_observation'], count=0):
+                self.assertFalse(self.adopt()['passed'])
 
     def test_last_complete_forwards_flags_once_and_reports_only_completed_suffix(self):
         self.prepare_last_complete(0, movie=True)

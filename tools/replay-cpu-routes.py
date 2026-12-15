@@ -16,8 +16,10 @@ TOOLS = Path(__file__).resolve().parent
 R100 = TOOLS / 'replay-r100-newgame-cpu-case.py'
 RAW = TOOLS / 'replay-startup-cpu-case.py'
 RAW_FLAGS = {'through_last_complete', 'match_movie_polls'}
-RAW_OPTIONS = RAW_FLAGS | {'tick_cap', 'window_cadence_from_tick', 'window_cadence_through_tick',
-                           'observe_enemies', 'observe_r102_room'}
+RAW_WINDOWS = ('observe_enemies', 'observe_r102_room')
+RAW_TAIL = {'observe_from_tick', 'observe_before_stop'}
+RAW_OPTIONS = RAW_FLAGS | RAW_TAIL | {*RAW_WINDOWS, 'tick_cap', 'window_cadence_from_tick',
+                                      'window_cadence_through_tick'}
 spec = importlib.util.spec_from_file_location('r100_cpu_routes', R100)
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
@@ -26,12 +28,67 @@ raw_runner = importlib.util.module_from_spec(raw_spec)
 raw_spec.loader.exec_module(raw_runner)
 
 
+def preflight_raw(reference, launch, through, pace, options, tapes):
+    """Check each distinct pad once before any worker starts. The runner rechecks its own inputs."""
+    argv = launch.get('argv', launch.get('command'))
+    for key in ('tick_cap', 'window_cadence_from_tick', 'window_cadence_through_tick'):
+        if key in options and (type(options[key]) is not int or options[key] <= 0):
+            raise ValueError(f'{key} must be a positive integer')
+    limit = options.get('tick_cap', argv[4])
+    if type(limit) not in (str, int) or int(limit) <= 0:
+        raise ValueError('invalid recorded tick cap')
+    cap = int(limit)
+    start, end = (options.get(key) for key in ('window_cadence_from_tick', 'window_cadence_through_tick'))
+    if (pace and start is not None) or (end is not None and (start is None or end < start)):
+        raise ValueError('inconsistent bounded window cadence')
+    if any(t is not None and t > cap for t in (start, end)):
+        raise ValueError('tick_cap does not cover cadence')
+
+    tape = Path(argv[6]).resolve()
+    if tape not in tapes:
+        data = tape.read_bytes()
+        tapes[tape] = (runner.hashlib.sha256(data).hexdigest(), len(raw_runner.parse_tape(data.decode('ascii'))))
+    digest, samples = tapes[tape]
+    if launch.get('tape_sha256', digest) != digest:
+        raise ValueError('physical input tape has changed since the recording')
+    if cap > samples:
+        raise ValueError(f'tick_cap {cap} exceeds the {samples}-sample input tape {tape}')
+    bound = raw_runner.last_complete_bound(reference) if options.get('through_last_complete') else None
+    prefix = bound['through_tick'] if bound else through
+    if cap < prefix:
+        raise ValueError(f'tick_cap {cap} does not cover comparison through tick {prefix}')
+
+    # Expand before forwarding or adopting, so both paths authenticate the same two windows.
+    if RAW_TAIL.intersection(options):
+        if RAW_TAIL.issubset(options) or any(key in options for key in RAW_WINDOWS):
+            raise ValueError('choose one observation shorthand or explicit windows')
+        if 'observe_before_stop' in options:
+            lead = options.pop('observe_before_stop')
+            if type(lead) is not int or lead < 0 or not bound or bound['terminal_phase'] != 1:
+                raise ValueError('observe_before_stop needs a nonnegative integer and a failed through_last_complete reference')
+            first = max(1, bound['terminal_tick'] - lead)
+        else:
+            first = options.pop('observe_from_tick')
+        if type(first) is not int or not 1 <= first <= cap:
+            raise ValueError('observation start must be a positive integer within tick_cap')
+        for key in RAW_WINDOWS:
+            options[key] = [first, cap]
+    for key in RAW_WINDOWS:
+        if key not in options:
+            continue
+        span = options[key]
+        if (not isinstance(span, list) or len(span) != 2 or
+                any(type(value) is not int for value in span) or not 1 <= span[0] <= span[1] <= cap):
+            raise ValueError(f'{key} must be an ordered two-tick range within tick_cap')
+
+
 def read_plan(path, destination):
     rows = runner.read(path)
     if not isinstance(rows, list) or not rows:
         raise ValueError('route plan must be a nonempty JSON array')
     routes = []
     names = set()
+    tapes = {}
     for row in rows:
         if not isinstance(row, dict) or row.keys() - ({'name', 'reference', 'through_tick', 'sound_exit_reference', 'window_cadence'} | RAW_OPTIONS):
             raise ValueError('unexpected route plan fields')
@@ -44,8 +101,8 @@ def read_plan(path, destination):
         reference = (path.parent / row['reference']).resolve()
         if destination == reference or reference in destination.parents:
             raise ValueError('destination overlaps a reference')
-        launch = runner.read(reference / 'launch.json')
-        argv = launch.get('command', launch.get('argv'))
+        launch = raw_runner.recorded_launch(reference)
+        argv = launch.get('argv', launch.get('command'))
         mode = argv[5] if isinstance(argv, list) and len(argv) >= 7 else None
         through = row.get('through_tick')
         pace = row.get('window_cadence', False)
@@ -73,23 +130,11 @@ def read_plan(path, destination):
         options = {key: row[key] for key in RAW_OPTIONS if key in row}
         if options and mode != '--raw-r200-tape':
             raise ValueError(f'{name}: bounded pacing, caps and observations require a raw controller recording')
-        for key in ('tick_cap', 'window_cadence_from_tick', 'window_cadence_through_tick'):
-            if key in options and (type(options[key]) is not int or options[key] <= 0):
-                raise ValueError(f'{name}: {key} must be a positive integer')
-        start, end = (options.get(key) for key in ('window_cadence_from_tick', 'window_cadence_through_tick'))
-        if (pace and start is not None) or (end is not None and (start is None or end < start)):
-            raise ValueError(f'{name}: inconsistent bounded window cadence')
-        cap = options.get('tick_cap')
-        if cap is not None and any(t is not None and t > cap for t in (through, start, end)):
-            raise ValueError(f'{name}: tick_cap does not cover comparison or cadence')
-        for key in ('observe_enemies', 'observe_r102_room'):
-            if key not in options:
-                continue
-            span = options[key]
-            if (not isinstance(span, list) or len(span) != 2 or
-                    any(type(value) is not int or value <= 0 for value in span) or
-                    span[1] < span[0] or (cap is not None and span[1] > cap)):
-                raise ValueError(f'{name}: {key} must be an ordered two-tick range within tick_cap')
+        if mode == '--raw-r200-tape':
+            try:
+                preflight_raw(reference, launch, through, pace, options, tapes)
+            except (OSError, ValueError, TypeError) as error:
+                raise ValueError(f'{name}: {error}') from error
         routes.append((name, reference, mode, through, donor, pace, options))
     return routes
 
@@ -528,8 +573,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan', required=True, type=Path,
                         help='JSON array of name and reference, with through_tick or through_last_complete=true '
-                             'for raw recordings (match_movie_polls=true is implicit) '
-                             'or optional sound_exit_reference for R100 pad recordings')
+                             'for raw recordings (match_movie_polls=true is implicit). Raw tick_cap defaults '
+                             'to the recorded limit. Set observe_from_tick=N or observe_before_stop=N '
+                             '(N ticks before a failed through_last_complete terminal, minimum tick 1) '
+                             'for both observations through the cap. R100 pad recordings also accept '
+                             'sound_exit_reference.')
     parser.add_argument('--receipt', required=True, type=Path, help='archived startup-cpu-qa link receipt')
     parser.add_argument('--destination', required=True, type=Path, help='fresh result directory')
     parser.add_argument('--jobs', type=int, choices=range(1, 5), default=2)
