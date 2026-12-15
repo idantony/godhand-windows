@@ -1,6 +1,7 @@
 #include "game_actor_sequence.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_row2.h"
 #include "game_effect_create.h"
 #include "../assets/core_bundle.h"
 #include <string.h>
@@ -69,11 +70,23 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
     * the R102 type-200 actor can use an exchanged EM02 resource. */
    const int escape=entry->request.dependency_kind==0x200&&state==0x00013900u&&
       (!entry->request.dependency_flags||gh_effect_registered_r101_em27_short_owner(owner,&entry->object.view));
-   /* 11BAF8's phase4 bind becomes phase5 while consuming C90/C94.
-    * This is ordinary SEQ provenance, not C88's special impact permission. */
-   const int paired_release=m->work->room==0x102&&state==0x00050801u&&
-      entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags&&
-      entry->request.entry_number==2&&entry->request.appearance==5;
+   /* 11BAF8 borrows MD2 C88 in phase 2 and C90 in phase 4. The phase
+    * increments before sampling. Only C88 is the frame-25 ground impact.
+    * EM04 is registered through the live lender, not the EM02 callback. */
+   const int arena_pair=(state==0x00030801u||state==0x00050801u)&&
+      entry->request.dependency_kind==0x20a&&entry->initialize.model.occurrence==2&&
+      gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
+      gh_enemy_entry_model_has_registered_resource(owner);
+   if(arena_pair){
+    const gh_actor_motion_invocation *call=&s->original_call;
+    if(!call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
+       call->resource!=data||call->resource_bytes!=n||call->motion_offset!=s->motion.offset||
+       call->candidate_offset!=o||call->start_frame_bits||call->flags||call->blend_frames!=3)return 0;
+    borrowed=state==0x00030801u;
+   }
+   const int paired_release=state==0x00050801u&&(arena_pair||
+      (m->work->room==0x102&&entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags&&
+       entry->request.entry_number==2&&entry->request.appearance==5));
    /* Canonical202 uses the same original type3 player rows. The resource
     * lender is authenticated separately from PL00's own MD and actor. */
    gh_bundle_entry lender_md;
@@ -100,10 +113,10 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       ((!owner->root.bytes[0x2f4]&&
         (owner->root.bytes[0x2f5]==0x50||owner->root.bytes[0x2f5]==0x6c)&&
         owner->root.bytes[0x2f6]<=1&&!owner->root.bytes[0x2f7])||gh_actor_motion_bound_devil_hold(s));
-   const size_t row=devil_hold?0x1da0:boss_throw?(m->root.bytes[0x2f7]?0x1bb0:0x1bb8):paired_release?0xc90:escape?0x538:short_grab?0x520:dead_long?0x810:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
-   if((!short_grab&&!long_grab&&!escape&&!paired_release&&!boss_throw&&!devil_hold)||!span(resource->file_extent,row,8)||
+   const size_t row=borrowed?0xc88:devil_hold?0x1da0:boss_throw?(m->root.bytes[0x2f7]?0x1bb0:0x1bb8):paired_release?0xc90:escape?0x538:short_grab?0x520:dead_long?0x810:state==0x00070b01?0x800:state==0x00030b01?0x7f8:0x808;
+   if((!borrowed&&!short_grab&&!long_grab&&!escape&&!paired_release&&!boss_throw&&!devil_hold)||!span(resource->file_extent,row,8)||
       s->motion.offset!=w(data+row)||s->sequence_offset!=w(data+row+4)||
-      s->start_frame_bits||s->flags||s->blend_frames!=((long_grab&&(state==0x00070b01||dead_long))||paired_release?3:0))return 0;
+      s->start_frame_bits||s->flags||s->blend_frames!=((long_grab&&(state==0x00070b01||dead_long))||paired_release||borrowed?3:0))return 0;
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
    literal_core_origin=escape||paired_release||boss_throw||devil_hold;
