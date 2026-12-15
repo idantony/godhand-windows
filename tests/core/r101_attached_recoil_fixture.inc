@@ -35,6 +35,8 @@ static gh_actor_motion_status attached_release(void *opaque,const gh_title_playe
  return release_held_effect(release->storage,actor,kind,mode,pc);
 }
 
+#include "r101_md1_wall_fixture.inc"
+
 static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle,
  const gh_effect_create_bindings *effects,gh_enemy_actor *enemy,gh_game_title_player *player,
  gh_enemy_weapon_init *held,gh_enemy202_hit_call call,gh_enemy_actor *receiver)
@@ -120,6 +122,7 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
    CHECK(!gh_se_voice_query(rig.voices,sound.keys[j],&info)&&info.native_voice&&!info.pending&&info.frames);
   }
   CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&sound)&&!m->b.model->sound_borrowers);
+  if(original.sequence_time==17)CHECK(!check_r101_md1_wall(disc,enemy,player,&owned,held));
   /* The airborne C1 owns the next step, even when the original
    * 233738 contact is no longer available. */
   e[0x17ca]--;e[0x17b0]--;e[0x16d1]&=~0x10u;

@@ -352,8 +352,9 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     return advance_state0_tail(s,p);
 }
 
-/* The room-0103 recoil path uses the two ordinary 271EB0 wall rays.
- * A hit still needs the authored wall-specific reaction. */
+/* The ordinary 271EB0 rays share a single damage and facing decision
+ * across all supported recoil sources. */
+static int registered_md1_swing_recoil(const gh_enemy202_move *,const uint8_t *);
 static int r200_shockwave_recoil_actor(const gh_enemy_entry *,const uint8_t *);
 
 static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t *p);
@@ -393,19 +394,21 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
             const int west=enemy&&r100_west_em00_patrol(enemy->entry.b.work,p)&&
                 half(p+0x2f4)==0x0301&&!positive_hp(p)&&word(p+0x17b4)==80;
             const int em0a=enemy&&enemy->entry.b.work->room==0x100&&registered_em0a_heavy_recoil(s,p);
-            const int em00=enemy&&positive_hp(p)&&s->runtime.entry==&enemy->entry&&
+            const int live_default=enemy&&positive_hp(p)&&s->runtime.entry==&enemy->entry&&
                 s->runtime.motion==&enemy->motion.motion&&enemy->entry.object.view.bytes==p&&
-                gh_actor_motion_bound_em00_recoil(s->runtime.motion);
+                (gh_actor_motion_bound_em00_recoil(s->runtime.motion)||
+                 (enemy->entry.b.work->room==0x101&&(p[0x2f6]==1||p[0x2f6]==2)&&
+                  registered_md1_swing_recoil(s,p)));
             const int arena=enemy&&s->runtime.entry==&enemy->entry&&enemy->entry.object.view.bytes==p&&
                 s->runtime.motion==&enemy->motion.motion&&gh_actor_motion_bound_arena_recoil(s->runtime.motion);
-            if((!transform&&!r103_arena_boss(&enemy->entry)&&!r200_shockwave_recoil_actor(&enemy->entry,p)&&!west&&!em0a&&!em00&&!arena)||
+            if((!transform&&!r103_arena_boss(&enemy->entry)&&!r200_shockwave_recoil_actor(&enemy->entry,p)&&!west&&!em0a&&!live_default&&!arena)||
                !report.attributes||report.attribute_bytes<8||
                (word(report.attributes+4)&2u))
                 return stop(s,0x2722a0,GH_ACTOR_MOTION_UNSUPPORTED);
             float facing;
             if(gh_id_angle_reference_001f7d48(sub(yaw,number(word(p+0x104))),&facing))
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(transform||em0a||em00){
+            if(transform||em0a||live_default){
                 const gh_actor_motion_status status=direct_damage_0028fb88(s,p,10,0);
                 if(status)return status;
             }else{
