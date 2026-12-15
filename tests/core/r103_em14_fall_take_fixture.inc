@@ -1,6 +1,6 @@
-/* Rebuild the run31/run33 MT positions from the startup seed. The
+/* Rebuild the recorded MT positions from the startup seed. The
  * observed index and block word are checked before the counter draw. */
-static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,unsigned getup,
+static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,unsigned clip,
     const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc)
 {
     gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
@@ -19,17 +19,20 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
     m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
     CHECK(p[0x17b8]==1&&entry->initialize.model.occurrence==3+stamp);
-    const size_t row=getup?0x358:0x5e0;
-    const float sample=getup?5:2;
-    memcpy(p+0x2f4,&(uint32_t){getup?0xd01:0x701},4);p[0x17c3]=0;
+    const int getup=clip==1,landed=clip>=2,ended_fall=clip==3,ground=landed||getup;
+    const unsigned mirror=ended_fall,expected_flags=landed?0x218:getup?0x208:4;
+    const size_t fall=mirror?0x5e8:0x5e0,row=getup?0x358:fall;
+    const float sample=ended_fall?47:landed?40:getup?5:2;
+    memcpy(p+0x2f4,&(uint32_t){getup?0xd01:0x701},4);p[0x17c3]=(uint8_t)mirror;
     gh_actor_motion_call bind={0};
     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),
-        word(resource.bytes+row+4),0,getup?10:5,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+        word(resource.bytes+row+4),0,getup?10:5,mirror?2:0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
     p[0x2f6]=1;memcpy(p+0x430,&sample,4);memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
-    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-        word(p+0x430)==(getup?0x40c00000u:0x40400000u)&&
-        (word(p+0x3ac)&0xffffu)==(getup?0x208u:4u)&&m->sequence_time==sample);
+    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended==ended_fall&&
+        word(p+0x430)==(ended_fall?0x423c0000u:landed?0x42240000u:getup?0x40c00000u:0x40400000u)&&
+        (word(p+0x3ac)&0xffffu)==expected_flags&&m->sequence_time==sample&&p[0x436]==ended_fall);
+    if(ended_fall)memcpy(p+0x2f4,&(uint32_t){0xd01},4); /* 274FE8 selected before 257948 */
     gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
     CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
     memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
@@ -38,23 +41,26 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x770,0,4);memset(p+0x5b4,0,8);
     memset(p+0x17a4,0,8);memcpy(p+0x17ca,&(uint16_t){7},2);
     memcpy(bound,p,n);const gh_actor_motion issued=*m;
-    static const struct {unsigned getup,stamp,hp,timer,behavior,blocks,index,first,next,recover;} cases[]={
+    static const struct {unsigned clip,stamp,hp,timer,behavior,blocks,index,first,next,recover;} cases[]={
         {0,0,520,0,         0x04201002,37,376,2444049418u,1786223899u,0},
         {0,0,438,0xbd209300,0x04201002,42,175,4006864138u,3393621522u,1},
         {0,0,400,0xbefdb680,0x04201082,42, 99,4006864138u,2123081516u,0},
         {0,1,417,0xbe514600,0x04201082,47,376,1548374283u,1581213368u,0},
         {1,0,388,0xbefdb680,0x04200082,42,368,4006864138u,1845157677u,0},
         /* Independent positive recovery case using the other twin's MT position. */
-        {1,1,417,0xbe514600,0x04200082,47,376,1548374283u,1581213368u,1}
+        {1,1,417,0xbe514600,0x04200082,47,376,1548374283u,1581213368u,1},
+        /* turn05 tick 5543 and dodge06 tick 6477 on opposite sides of 274FE8. */
+        {2,1,407,0xbda61300,0x04201082,45,148,1883600583u,1624267610u,0},
+        {3,0,244,0xbf1999a0,0x04201082,52,471,1850257890u,1271011927u,0}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
-        if(cases[i].stamp!=stamp||cases[i].getup!=getup)continue;
+        if(cases[i].stamp!=stamp||cases[i].clip!=clip)continue;
         const unsigned hp=cases[i].hp,recover=cases[i].recover;
         gh_game_mt expected;gh_game_mt_seed_0030f2b0(&expected,0xd8a9523du);uint32_t draw;
         for(unsigned j=0;j<cases[i].blocks*624+cases[i].index;j++)
             CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         CHECK(expected.index==cases[i].index&&expected.words[0]==cases[i].first);
-        for(int trial=i&&!stamp&&!getup?0:19;trial>=0;--trial){
+        for(int trial=landed?21:i&&!stamp&&!getup?0:19;trial>=0;--trial){
             memcpy(p,bound,n);*m=issued;entry->resource=resource;live.model->motion_owner=m;
             init->random=expected;memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
             memcpy(p+0x548,&(uint32_t){hp<<16|621},4);memcpy(p+0x17cc,&cases[i].timer,4);
@@ -75,12 +81,14 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==10){m->sequence_time=getup?44:13;memcpy(p+0x41c,&m->sequence_time,4);}
             if(trial==11)p[0x17b8]=2;
             if(trial==12)p[0x2f7]=1;
-            if(trial==13)p[0x17c3]=1;
+            if(trial==13)p[0x17c3]^=1;
             if(trial==14)memcpy(p+0x54a,&(uint16_t){12},2);
             if(trial==15)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
             if(trial==16)p[0x16d5]^=4;
             if(trial==17)live.model->motion_owner=NULL;
             if(trial==19)p[0x640]^=1;
+            if(trial==20)p[0x436]^=1;
+            if(trial==21){m->sequence_time=33;memcpy(p+0x41c,&m->sequence_time,4);}
             memcpy(pre,p,n);gh_enemy202_hit_call call={0};
             if(!trial)init->random.index=626; /* Pause after damage, before either recovery draw. */
             gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?3:1,&pc);
@@ -99,12 +107,12 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&pc==0x20a7e0&&call.phase==3&&
                 !memcmp(&expected,&init->random,sizeof(expected)));--p[0x17b4];
             CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==cases[i].next&&
-                (getup?(draw&7u)==0:draw%6==0)==recover);
+                (ground?(draw&7u)==0:draw%6==0)==recover);
             CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&call.phase==5&&call.reacted==!recover&&
-                word(p+0x2f4)==(getup?(recover?0x1401u:0x701u):(recover?0x901u:0x10701u))&&(word(p+0x548)>>16)==(recover?hp:hp-12)&&
-                word(p+0x54c)==(recover?(getup?0x40a00000u:0x40000000u):0x40400000u)&&word(p+0x17a4)==12&&word(p+0x17a8)==12&&
+                word(p+0x2f4)==(ground?(recover?0x1401u:0x701u):(recover?0x901u:0x10701u))&&(word(p+0x548)>>16)==(recover?hp:hp-12)&&
+                word(p+0x54c)==(recover?(ground?0x40a00000u:0x40000000u):0x40400000u)&&word(p+0x17a4)==12&&word(p+0x17a8)==12&&
                 !memcmp(&issued,m,sizeof(issued))&&!memcmp(gained,init->heat,sizeof(gained)));
-            if(recover)CHECK(word(p+0x17c4)==UINT32_MAX&&!(word(p+0x17c8)&0xffffu)&&!p[getup?0x1866:0x1867]);
+            if(recover)CHECK(word(p+0x17c4)==UINT32_MAX&&!(word(p+0x17c8)&0xffffu)&&!p[ground?0x1866:0x1867]);
             memcpy(pre,p,n);
             CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&!memcmp(pre,p,n)&&
                 !memcmp(&expected,&init->random,sizeof(expected)));
@@ -116,18 +124,18 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                 CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&call.phase==10&&
                     call.impact.bank==0x58&&call.impact.index==0x10&&!call.impact.heat_after_critical&&
                     !gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
-            }else if(!getup)CHECK(!check_twin_air(enemy,&player,elf,elf_size,effects,disc));
+            }else if(!ground)CHECK(!check_twin_air(enemy,&player,elf,elf_size,effects,disc));
             printf("PASS EM%02X %zX SEQ%X HP%u to%u state%X draw%u, damage retry and MT verified\n",
-                0x14+stamp,row,getup?0x208:4,hp,word(p+0x548)>>16,word(p+0x2f4),cases[i].next);
-            if(getup&&!recover){
-                /* The next Move must rebind 5E0. Pause at the missing
+                0x14+stamp,row,expected_flags,hp,word(p+0x548)>>16,word(p+0x2f4),cases[i].next);
+            if(ground&&!recover){
+                /* The next Move must rebind the fall. Pause at the missing
                  * effect owner after C1 and check the new call on retry. */
                 memcpy(player.alias_f0,(float[]){0,0,2},12);
                 memset(actor->view.alias_f0,0,12);memset(p+0x104,0,4);
                 for(unsigned bad=0;bad<6;bad++){
                     gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
                     if(!bad)m->original_call.release_previous=0;
-                    if(bad==1)m->original_call.blend_frames=m->blend_frames=5;
+                    if(bad==1)m->original_call.blend_frames=m->blend_frames=getup?5:10;
                     if(bad==2)m->sequence_time=44;
                     if(bad==3)++entry->resource.source.generation;
                     if(bad==4)++body->bytes[0x44];
@@ -143,12 +151,13 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                 for(unsigned retry=0;retry<2;retry++){
                     CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
                         move.frontier==0x2a8608&&move.state1_phase==8&&move.pending_ai_pc==0x253de8&&
-                        move.substate67_motion.complete&&move.reaction_resource_offset==0x5e0&&
-                        m->motion.offset==word(resource.bytes+0x5e0)&&m->sequence_offset==word(resource.bytes+0x5e4)&&
-                        m->blend_frames==5&&!m->flags&&m->original_call.release_previous&&
+                        move.substate67_motion.complete&&move.reaction_resource_offset==fall&&
+                        m->motion.offset==word(resource.bytes+fall)&&m->sequence_offset==word(resource.bytes+fall+4)&&
+                        m->blend_frames==5&&m->flags==2*mirror&&p[0x17c3]==mirror&&m->original_call.release_previous&&
                         !memcmp(&expected,&init->random,sizeof(expected)));
                 }
-                puts("PASS EM14 358 interrupted get-up -> 0701p0, rebound 5E0, effect retry and six refusals");
+                printf("PASS EM%02X %zX interrupted -> 0701p0, rebound %zX, effect retry and six refusals\n",
+                    0x14+stamp,row,fall);
             }
         }
     }
@@ -164,5 +173,7 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
 {
     for(unsigned stamp=0;stamp<2;stamp++)for(unsigned getup=0;getup<2;getup++)
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,getup,elf,elf_size,effects,disc));
+    CHECK(!check_r103_twin_fall_clip(owner,init,1,2,elf,elf_size,effects,disc));
+    CHECK(!check_r103_twin_fall_clip(owner,init,0,3,elf,elf_size,effects,disc));
     return 0;
 }

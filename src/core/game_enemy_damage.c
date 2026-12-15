@@ -3603,25 +3603,28 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
 }
 
-/* 44033C/440340 bind 5E0 for the fall. 442478/44247C select
- * 2579C0 for get-up: 358 was chosen while the stun was active.
- * The timer can expire before the next Take reaches that clip. */
+/* 274FE8 can select 0D01 before 2579C0 has issued 358. The ended
+ * 5E0/5E8 still supplies SEQ 218 to 20B528, just as on the preceding
+ * 0701 ticks. Only a bound 358 belongs to the get-up itself. */
 static int registered_twin_retake(const gh_enemy_actor *enemy,
- const gh_title_player_view *player,unsigned rank,int getup)
+ const gh_title_player_view *player,unsigned rank,int grounded)
 {
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
- const unsigned stamp=half(p+0x640),behavior=word(p+0x16d0);
+ const unsigned stamp=half(p+0x640),behavior=word(p+0x16d0),mirror=p[0x17c3];
+ const int getup=grounded&&word(p+0x2f4)==0x00010d01u;
+ const int landed=grounded&&!getup;
+ const size_t row=getup?0x358:mirror?0x5e8:0x5e0;
  return rank==1&&stamp<2&&word(p+0x564)==0x214u+stamp&&
-    word(p+0x2f4)==(getup?0x00010d01u:0x00010701u)&&
+    (getup||word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u))&&
     (getup?behavior==0x04200082u:(behavior&~0x80u)==0x04201002u)&&word(p+0x16d4)==0x08001000u&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-    !p[0x17c3]&&!word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
+    mirror<=(unsigned)landed&&!word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
     entry->initialize.model.occurrence==3u+stamp&&gh_enemy_em14_triangle_contact(enemy,player)&&
     gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
-    owned_reaction_invocation(enemy)&&m->blend_frames==(getup?10u:5u)&&!m->flags&&
-    gh_actor_motion_twin_retake_sample(m,p,getup?0x358:0x5e0);
+    owned_reaction_invocation(enemy)&&m->blend_frames==(getup?10u:5u)&&m->flags==2*mirror&&
+    gh_actor_motion_twin_contact_sample(m,p,row,landed);
 }
 
 /* Original 432420 maps Give07 and Give12 to 20DB14. A successful recovery is
@@ -3912,8 +3915,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int twin_fall=live_twin&&half(p+0x2f4)==0x0701&&(half(p+0x3ac)&4u);
     /* 20B528 tests SEQ8 first. 430FF0/430FF4 select 20B630.
      * A declined roll reaches 4311E4 -> 20B798 and restarts 0701. */
-    const int twin_getup=live_twin&&half(p+0x2f4)==0x0d01&&(half(p+0x3ac)&8u);
-    if((twin_fall||twin_getup)&&(!registered_twin_retake(enemy,player,rank,twin_getup)||
+    const int twin_ground=live_twin&&(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x0701)&&(half(p+0x3ac)&8u);
+    if((twin_fall||twin_ground)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
         (call->phase<3?half(p+0x54a)<=12:
          (call->effect!=0x12||word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17b4)!=12))))
         return guarded_damage_stop(frontier,0x20a7e0,"twin_retake",__func__,
@@ -4318,7 +4321,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
-        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||slide_ground||twin_getup)&&
+        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||slide_ground||twin_ground)&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
         if(corpse_sequence||grounded_kick){
