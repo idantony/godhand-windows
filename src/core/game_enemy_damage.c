@@ -1063,6 +1063,33 @@ static int card_attack_sample(const gh_actor_motion *m,const uint8_t *p,
  return 0;
 }
 
+/* 21FD50 uses 138/13C below rank five. The 114120 contact replaces
+ * 1600 but retains the C1 sample until 24DA80. 430A28 -> 20A578 and
+ * 430B18 -> 20A5C0 keep power five even on the last SEQ100 sample. */
+static int card_activation_clip(const gh_actor_model *model)
+{
+ if(!model||!model->enemy_entry||!model->motion_owner||model->root.size<0x17c4||
+    !gh_effect_registered_r101_em27_short_owner(model,&model->enemy_entry->object.view))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;
+ return p&&p==e->object.view.bytes&&e->b.init&&e->b.init->heat[0x10]==1&&
+    word(p+0x560)==0x3e3&&!p[0x622]&&!word(p+0x6ec)&&p[0x17b8]==2&&
+    p[0x17b9]==2&&p[0x17ba]==2&&p[0x17bb]==1&&p[0x17bc]==2&&p[0x17bd]==2&&
+    word(p+0x16d0)==0x04200002u&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
+    half(p+0x54a)&&half(p+0x54a)<=half(p+0x548)&&registered_reaction_invocation(e,m,2u)&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    card_attack_sample(m,p,0x11600u,0,half(p+0x3ac));
+}
+
+static int card_activation_post(const gh_actor_model *model)
+{
+ if(!card_activation_clip(model))return 0;
+ const uint8_t *p=model->root.bytes;
+ return word(p+0x2f4)==0x101u&&word(p+0x17b4)==5&&word(p+0x17ac)==half(p+0x54a)+5u&&
+    word(p+0x17ac)<=half(p+0x548);
+}
+
 /* 271D5C is issued after the Take replaced the action. Check the actual
  * interrupted swing and committed HP loss before admitting direct CORE01.
  * Later sound updates hold the same resource, not the old actor state. */
@@ -1073,6 +1100,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;
+ if(p&&word(p+0x2f4)==0x101u)return (half(p+0x3ac)&0x100u)&&card_activation_post(model);
  if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
     word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||word(p+0x6ec)||
     !card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
@@ -1745,6 +1773,17 @@ static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *a
         r103_boss_player_strike_target(enemy,actor)||r200_em02_triangle(enemy,actor)||r200_em1a_triangle(enemy,actor));
 }
 
+/* 114120 and 1142E0 publish the same centered Give on both sides. */
+static int centered_heat_give(const gh_title_player_view *player)
+{
+ if(player->size<=0x1684||player->bytes[0x1684]!=1)return 0;
+ const uint8_t *src=player->bytes;
+ for(unsigned i=0;i<2;i++)
+    if(word(src+0x1660+i*4)!=0x17||word(src+0x1668+i*4)!=5||
+       word(src+0x1670+i*4)!=0x2a||word(src+0x1678+i*4)||half(src+0x1680+i*2)!=10)return 0;
+ return 1;
+}
+
 /* 21A654 selects 18C/19C for the long unarmed attack. The sampled
  * recovery interval and its original C1 survive 20C8D8 writing 0101.
  * Authenticate that same Take for the later stun and impact calls. */
@@ -1761,6 +1800,9 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
         if(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5)return 0;
     }
     if(enemy->entry.request.dependency_kind==0x203)return registered_em03_attached_sample(enemy,p,0x2a);
+    if(word(p+0x564)==0x227)return registered_em27_contact_owner(enemy,p)&&centered_heat_give(player)&&
+        m->b.model->motion_owner==m&&
+        (word(p+0x2f4)==0x11600u?card_activation_clip(m->b.model):card_activation_post(m->b.model));
     if(enemy->entry.request.dependency_kind!=0x200||!registered_default_heat_owner(enemy)||
        (word(p+0x2f4)!=0x0101u&&word(p+0x2f4)!=0x00011500u)||
        word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
@@ -1809,11 +1851,7 @@ static int registered_card_exhaustion(const gh_enemy_actor *enemy,const uint8_t 
     !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
-    !front_recoil_sample(m,p,half(p+0x3ac)))return 0;
- const uint8_t *src=player->bytes;
- for(unsigned i=0;i<2;i++)
-    if(word(src+0x1660+i*4)!=0x17||word(src+0x1668+i*4)!=5||
-       word(src+0x1670+i*4)!=0x2a||word(src+0x1678+i*4)||half(src+0x1680+i*2)!=10)return 0;
+    !front_recoil_sample(m,p,half(p+0x3ac))||!centered_heat_give(player))return 0;
  const unsigned action=word(p+0x2f4),hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4);
  if(!hp||saved>half(p+0x548))return 0;
  if(power==5)return (action==0x10101u||action==0x101u)&&saved==hp+5u;
@@ -1841,6 +1879,13 @@ int gh_enemy_em27_exhaustion_post(const gh_enemy_actor *enemy,const uint8_t *p,
  return enemy&&enemy->entry.object.view.bytes==p&&
     registered_heat_exhaustion_contact(enemy,player,0x2a,5)&&word(p+0x2f4)==0x101&&
     half(p+0x54a)>0&&word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17b4)==5;
+}
+
+int gh_enemy_em27_activation_take(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ return enemy&&p&&enemy->entry.object.view.bytes==p&&enemy->entry.object.view.size>=0x17c4&&
+    word(p+0x2f4)==0x101u&&word(p+0x564)==0x227&&registered_default_heat_activation(enemy,player);
 }
 
 /* 1142E0 sends the same Give2A at the start of the exhaustion clip.
@@ -4653,6 +4698,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int default_activation=heat_contact&&enemy->entry.request.object_kind==0x202&&
         (enemy->entry.request.dependency_kind==0x200||enemy->entry.request.dependency_kind==0x203)&&
         half(player->bytes+0x2f4)==0x0800;
+    const int card_activation=default_activation&&word(p+0x564)==0x227&&enemy->entry.request.entry_number==9;
+    if(card_activation&&call->phase<5&&(word(p+0x2f4)!=0x11600u||!(number(p+0x17cc)<=0)||
+       (!call->phase&&half(p+0x17ca)&&(half(p+0x3ac)&0x100u))))return stop(frontier,0x20a178);
     /* Mode 1 reaches the pressure increment only at rank three and up.
      * Keep unverified pressure, armor and lethal paths before the HP write. */
     if(default_activation&&call->phase<5&&(!rank||rank>2||p[0x2f6]!=1||
@@ -4847,9 +4895,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
     const int card_triangle=triangle&&dependency==0x227&&(rank==1||rank==2)&&gh_enemy_em27_triangle_take(enemy,p)&&
         registered_card_triangle_sample(enemy,p,CARD_INCOMING);
-    /* 20A7D0 reaches 20A800 for the selector-2 exhaustion hit at rank 2.
+    /* 20A7D0 reaches 20A800 for either selector-2 Heat hit at rank 2.
      * Its retained five power selects +5, subject to the same +16EC gate. */
-    const int card_pressure=card_triangle||card_turn||card_exhaustion||(effect==7&&registered_card_square_motion(enemy,p));
+    const int card_pressure=card_triangle||card_turn||card_exhaustion||card_activation||(effect==7&&registered_card_square_motion(enemy,p));
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
@@ -5099,7 +5147,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u;
         /* Original20A4CC tests SEQ100, then awards Heat and doubles ordinary
          * Give power. The registered21FD50 row138 is the same caller branch. */
-        const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
+        const int card_combo=card_activation||(effect==7&&registered_card_combo_take(enemy,p));
         /* 20A4CC..20A574 tests SEQ100 and the published Take kind, not
          * EM00 versus EM03 or the current attack row.  Keep the same live
          * default owner, unarmed selectors and retained Give contract. */
@@ -6376,7 +6424,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         if((int32_t)word(init->enemies+0x514)>0)return stop(frontier,0x271ca8);
     }
     /* 271CF8 routes an unamplified Take to the common Heat/costume impact. */
-    if(call->effect==0x32&&(half(p+0x3ac)&0x100u)){
+    const int card_critical=call->effect==0x2a&&call->reacted&&(half(p+0x3ac)&0x100u)&&
+        (int32_t)word(init->enemies+0x514)<=0&&gh_enemy_em27_activation_take(enemy,p,player);
+    if((call->effect==0x32||card_critical)&&(half(p+0x3ac)&0x100u)){
         gh_actor_motion_status status=gh_enemy202_impact_position_00271518(
             enemy,call->impact.position,frontier);
         if(status)return status;

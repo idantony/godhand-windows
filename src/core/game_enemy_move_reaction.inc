@@ -899,7 +899,8 @@ static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p
         s->runtime.motion->b.model,&s->enemy->entry.object.view)))return 0;
  if(!p[0x2f6]){
     const gh_title_player_view *source=NULL;
-    return (word(p+0x17b4)==5?gh_enemy_em27_exhaustion_post(s->enemy,p,s->player):
+    return (word(p+0x17b4)==5?(gh_enemy_em27_exhaustion_post(s->enemy,p,s->player)||
+        gh_enemy_em27_activation_take(s->enemy,p,s->player)):
         gh_enemy_em27_triangle_take(s->enemy,p))&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
  }

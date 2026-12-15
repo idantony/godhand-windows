@@ -5,6 +5,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     gh_actor_model *model=&enemy->entry.initialize.model.model;
     uint8_t *p=model->root.bytes;
     const uint8_t power=p[0x17b4];
+    const uint8_t flags_hi=p[0x3ad];
     const uint32_t saved_hp=word(p+0x17ac);
     const int md1=word(p+0x564)==0x203;
     const int swing=md1&&enemy->entry.request.object_kind==0x202;
@@ -56,9 +57,10 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         if(trial==1)memcpy(p+0x17ac,&saved_hp,4);
         if(trial==2)p[0x17b4]=power;
         if(trial==3)--p[0x2f6];
-        if(trial==4)p[0x3ad]=9;
+        if(trial==4)p[0x3ad]=flags_hi;
         if(trial==5)enemy->entry.published=1;
         if(trial<6){
+            if(!status||handle||random.calls)fprintf(stderr,"amplified negative %u status%d handle%u\n",trial,status,handle);
             CHECK(status&&!handle&&!random.calls);
             CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
         }else{
@@ -68,7 +70,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         }
     }
     uint32_t follow=0;
-    if(!md1&&saved_hp==(word(p+0x548)>>16)+36u){
+    if(!md1&&(saved_hp==(word(p+0x548)>>16)+36u||(power==5&&word(p+0x564)==0x227))){
         /* The separate 271DF4 request uses the existing finite CORE transport. */
         CHECK(!gh_se_voice_request_attached(voices,enemy,&follow,model,-1,0,0x121,0,0,
             linked_voice_probe,&env,linked_voice_draw,&random,&follow)&&follow&&
@@ -81,7 +83,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     CHECK(!gh_se_voice_update(voices)&&!random.calls);
     if(follow)CHECK(!gh_se_voice_query(voices,follow,&info)&&!info.pending&&info.native_voice);
     CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
-    p[0x2f6]=0;p[0x3ad]=9;
+    p[0x2f6]=0;p[0x3ad]=flags_hi;
     gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
     printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, %u guards and resource retry\n",word(p+0x564),swing?16:md1?12:6);
     return 0;

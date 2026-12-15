@@ -727,7 +727,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   short_motion->b.effect=turn_release;short_motion->b.context=&release;
   short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
   check_registered_card_turn(candidate,&player.view,elf,elfBytes);
-  check_card_exhaustion(candidate,&player.view,&give,&lb,elf,elfBytes);
+  check_card_exhaustion(disc,candidate,&player.view,&give,&lb,elf,elfBytes);
   check_registered_card_triangle(disc,candidate,&player.view,&give,&lb,elf,elfBytes);
   check_card_fall_pair(disc,candidate,&player.view,elf,elfBytes);
   check_card_counter(disc,candidate,&player.view,&opacity,elf,elfBytes);

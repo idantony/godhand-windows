@@ -4983,9 +4983,14 @@ static int core_critical_sequence(const struct voice *v)
     dependency==0x202&&stamp==1&&!actor[0x1650]&&w(actor+0x2f4)==0x0101u&&w(actor+0x17b4)==24;
  /* 271D5C is shared by registered cEm202 amplified Take recipients.
   * The native damage path has already selected 0101 or scenery1101. */
+ /* A linked 114120 impact uses the registered birth above. Do not let
+  * the generic 0101 profile bypass a stale C1 or a mismatched HP delta. */
+ const int card_activation=model->work->room==0x101&&stamp==9&&dependency==0x227&&
+    state==0x0101&&model->root.size>=0x17b8&&
+    (w(actor+0x17b4)==5||w(actor+0x17ac)==h(actor+0x54a)+5u);
  const int registered_amplified=gh_enemy_entry_model_is_registered(model)&&
     model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
-    (state==0x1101||state==0x0101)&&!actor[0x2f6]&&!actor[0x2f7];
+    (state==0x1101||state==0x0101)&&!actor[0x2f6]&&!actor[0x2f7]&&!card_activation;
  /* 271D5C still queues the direct CORE01 after 20B938 selected 0202.
   * Qualify the lethal Give7 at birth. Submission keeps the same issued
   * resource witness even after 25F1F0 advances the actor's step. */

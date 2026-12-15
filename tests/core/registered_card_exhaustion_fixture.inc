@@ -1,6 +1,7 @@
 /* The same registered stamp9, real sphere collision and 1FDFD8 publication
  * as the card Triangle tests. PL00 has left Heat during 24DC38 recovery. */
-static void check_card_exhaustion(gh_enemy_actor *enemy,gh_title_player_view *player,
+#include "registered_card_activation_fixture.inc"
+static void check_card_exhaustion(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_hitarea_object *give,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elfBytes)
 {
  gh_game_init_state *init=enemy->entry.b.init;gh_actor_motion *m=&enemy->motion.motion,old=*m;
@@ -98,6 +99,8 @@ static void check_card_exhaustion(gh_enemy_actor *enemy,gh_title_player_view *pl
   }
   enemy->entry.resource=resource;
  }
+ *m=old;memcpy(a,actor,sizeof(actor));put(p+0x166c,5);p[0x1684]=1;
+ check_card_activation(disc,enemy,player,elf,elfBytes);
  *m=old;memcpy(a,actor,sizeof(actor));memcpy(p,pl,sizeof(pl));memcpy(init->heat,heat,sizeof(heat));init->random=saved;
  puts("PASS R101 registered exhaustion Give2A/5 interrupts 2E0/2E8, HP202->197, rank pressure, MT and Move retries");
 }
