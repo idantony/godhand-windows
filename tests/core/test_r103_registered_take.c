@@ -667,6 +667,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_boss_knockdown_fixture.inc"
 #include "r103_boss_amplified_fixture.inc"
 #include "r103_boss_deflect_fixture.inc"
+#include "r103_em14_fall_take_fixture.inc"
 
 /* PL00 11B280 wake-up strike configured by 10A408/10A420, mode zero.
  * The shape shares Give2A with Heat transitions but publishes power ten. */
@@ -1054,6 +1055,7 @@ int main(int argc,char **argv)
         CHECK(!check_boss_stun(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle,stamp,odd));
     for(unsigned stamp=0;stamp<2;stamp++)
         CHECK(!registered_em14_amplified(owner,init,disc,elf,elf_size,&deflect_effects,stamp));
+    CHECK(!check_r103_em14_fall_take(owner,init));
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));
     puts("PASS R103 registered EM00 Take3D/15 uses existing consumer; owner/clone/parameters and repeated commit guarded");
