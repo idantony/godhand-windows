@@ -99,7 +99,6 @@ static gh_object_step_status fail_at(gh_om_frame_state*s,uint32_t pc,uint32_t*f,
   fputs(",\"source_bytes\":\"",stderr);for(size_t i=0;o->source.bytes&&i<o->source.size;i++)fprintf(stderr,"%02x",o->source.bytes[i]);fputs("\"}\n",stderr);
  }
  if(s&&s->factory&&s->factory->bindings.work&&
-    (s->factory->bindings.work->room==0x100||s->factory->bindings.work->room==0x101)&&
     (pc==0x31d000||pc==0x291010||pc==0x30fa98||pc==0x30fe68)&&s->object&&s->object->view.bytes&&s->object->view.size>=0x5b4){
   const uint8_t *p=s->object->view.bytes;
   fprintf(stderr,"QA_R%03X_OM_FRONTIER {\"source_line\":%u,\"pc\":%u,\"handle\":%u,\"kind\":%u,\"runtime_kind\":%u,"
