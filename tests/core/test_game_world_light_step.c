@@ -18,6 +18,59 @@ static gh_light_status actor_view(void*opaque,uint32_t handle,gh_title_player_vi
  for(unsigned i=0;i<6;i++)if(handle==c->handles[i]&&identity==&c->views[i]){*out=c->views[i];return GH_LIGHT_OK;}
  *pc=0x2d74b8;return GH_LIGHT_UNSUPPORTED;
 }
+static void test_restore(const gh_game_world_light *initial,const gh_bundle *room,const gh_room_pools *pools,
+                         const gh_light_player_parts *player)
+{
+ gh_game_world_light *s=malloc(sizeof(*s));C(s);*s=*initial;
+ gh_boot_work work={0};
+ gh_scene_filters filters={0};
+ C(!gh_scene_filters_initialize_002993a0(&filters,room)&&filters.ready);
+ C(!gh_scene_filter_select_002a2818(&filters,1,NULL));
+ gh_scene_filters expected=filters;
+ C(!gh_scene_filter_select_002a2818(&expected,0,NULL));
+ gh_game_mt rng;gh_game_mt_seed_0030f2b0(&rng,90);const gh_game_mt before=rng;
+ gh_light_move_bindings b={.parts=player,.filters=&filters,.world_random=&rng};
+ uint8_t *p=s->scalar;
+ C(!gh_game_world_light_select_002d8408(s,1,player));
+ put(p+0x16284,0x21);
+ C(!gh_game_world_light_restore_002d8e18(s,&work,60)&&word(p+0x16284)==0x11);
+ C(!p[0x16168]&&word(p+0x16280)==0x003c0000&&!word(p+0x1616c));
+ uint8_t fog[20];memcpy(fog,p+0x16150,sizeof(fog));
+ fenv_t saved;C(!fegetenv(&saved)&&!fesetround(FE_UPWARD)&&!feraiseexcept(FE_DIVBYZERO));
+ int exceptions=fetestexcept(FE_ALL_EXCEPT);
+ for(unsigned i=0;i<60;i++){
+  C(!gh_game_world_light_move_native_002d7560(s,&work,pools,&b,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+  C(word(p+0x16280)==0x003c0001+i&&word(p+0x16284)==0x11&&word(p+0x16288)==1);
+  C(!memcmp(p+0x16150,fog,20)&&fegetround()==FE_UPWARD&&fetestexcept(FE_ALL_EXCEPT)==exceptions);
+  if(!i)C(word(p+0x30)==0x3f547af4&&!word(p+0x1616c));
+  if(i==1)C(word(p+0x30)==0x3f56c8c6&&word(p+0x40)==0x3e20c494);
+  if(i==10){
+   C(word(p+0x30)==0x3f954c30&&word(p+0x34)==0x3f98774c&&word(p+0x40)==0x3ed2c1fc);
+   C(!gh_game_world_light_restore_002d8e18(s,&work,30)&&word(p+0x16280)==0x003c000b);
+  }
+ }
+ C(!fesetenv(&saved));
+ uint8_t *snapshot=malloc(sizeof(s->scalar));C(snapshot);memcpy(snapshot,p,sizeof(s->scalar));
+ gh_boot_work prior=work;
+ b.filters=NULL;
+ C(gh_game_world_light_move_native_002d7560(s,&work,pools,&b,GH_CAMERA_NATIVE_BINARY32_REFERENCE)==GH_LIGHT_UNSUPPORTED&&s->frontier==0x2a2818);
+ C(!memcmp(snapshot,p,sizeof(s->scalar))&&!memcmp(&work,&prior,sizeof(work)));
+ b.filters=&filters;b.parts=NULL;
+ C(gh_game_world_light_move_native_002d7560(s,&work,pools,&b,GH_CAMERA_NATIVE_BINARY32_REFERENCE)==GH_LIGHT_UNSUPPORTED&&s->frontier==0x2db6b0);
+ C(!memcmp(snapshot,p,sizeof(s->scalar))&&!memcmp(&work,&prior,sizeof(work)));
+ b.parts=player;
+ C(!gh_game_world_light_move_native_002d7560(s,&work,pools,&b,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ C(word(p+0x16280)==0x003c003d&&word(p+0x16284)==1&&!word(p+0x16288)&&word(p+0x78)==13);
+ C(!memcmp(filters.work.active140c8,expected.work.active140c8,sizeof(filters.work.active140c8)));
+ C(!memcmp(p+0x16150,fog,20)&&word(p+0x1616c)==0x3f800000&&word(p+0x30)==0x3faf5c08);
+ C(!memcmp(&rng,&before,sizeof(before)));
+ put((uint8_t *)&work+0x5e4,0x20000000u);
+ C(!gh_game_world_light_restore_002d8e18(s,&work,60)&&!word(p+0x16280)&&word(p+0x1616c)==0x3f800000);
+ C(!gh_game_world_light_move_native_002d7560(s,&work,pools,&b,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ C(!word(p+0x16280)&&word(p+0x16284)==1);
+ free(snapshot);free(s);
+ puts("PASS 2D8E18 actual R100 presets, 0..60, frozen fog, owner/filter retry, 13 records and no extra MT");
+}
 static void live_models(gh_game_world_light*s,gh_boot_work*work,gh_room_pools*pools){
  const uint16_t yes[]={0x100,0x1ff,0x200,0x300,0x500,0x5ff,0x600,0xff01,0xff02};
  const uint16_t no[]={0,0xff,0x601,0xff00,0xff03,0xffff};
@@ -209,6 +262,7 @@ int main(int argc,char**argv){gh_disc*d;C(argc==2&&!gh_disc_open(argv[1],&d));si
  gh_boot_work before=work;memcpy(snapshot,p,sizeof(s->scalar));int actor;uint32_t handle;
  C(!gh_room_object_register(&pools,&actor,&actor,999,8,&handle));C(gh_game_world_light_move_002d7560(s,&work,&pools,GH_CAMERA_NATIVE_BINARY32_REFERENCE)==GH_LIGHT_UNSUPPORTED&&s->frontier==0x2d74b8&&!memcmp(snapshot,p,sizeof(s->scalar))&&!memcmp(&before,&work,sizeof(work)));C(!gh_room_object_unregister(&pools,handle,&actor));
  put(p+0x80+4,1);C(gh_game_world_light_move_002d7560(s,&work,&pools,GH_CAMERA_NATIVE_BINARY32_REFERENCE)==GH_LIGHT_UNSUPPORTED&&s->frontier==0x2d7560);put(p+0x80+4,0);
+ test_restore(s,&room,&pools,&parts);
  actual_ev04_waves(d,s,&work,&pools);
  live_models(s,&work,&pools);
  C(!gh_game_set_background_0030e5c0(&work,0,0,0,0)&&word(w+0x60c)==0x97976f&&(wide(w+0x270)&0x7fff)==0x10);before=work;C(!gh_game_set_background_0030e5c0(&work,99,1,2,3)&&!memcmp(&before,&work,sizeof(work)));

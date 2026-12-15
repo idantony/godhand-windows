@@ -6,6 +6,7 @@
 #include "game_camera.h"
 #include "game_scene_at.h"
 #include "game_title_player.h"
+#include "game_scene_filters.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -23,7 +24,10 @@ enum { GH_WORLD_LIGHT_WAVE_SLOTS=48, GH_WORLD_LIGHT_WAVE_BYTES=0x14 };
 const uint8_t *gh_game_world_light_wave_002d9018(const gh_game_world_light *,unsigned index);
 typedef gh_light_status (*gh_light_actor_view)(void *,uint32_t handle,gh_title_player_view *,uint32_t *frontier);
 typedef struct {const gh_scene_at_manager *scene_at;gh_light_actor_view actor_view;void *context;
- const gh_title_player_view *player;gh_game_mt *world_random;} gh_light_move_bindings;
+ const gh_title_player_view *player;gh_game_mt *world_random;
+ const gh_light_player_parts *parts;gh_scene_filters *filters;} gh_light_move_bindings;
+/* 291F48 requests preset zero, with the original signed frame count. */
+gh_light_status gh_game_world_light_restore_002d8e18(gh_game_world_light *,const gh_boot_work *,int16_t);
 /* Same model registry3 and actor bytes, plus original FAR/LAR region selection.
  * Missing typed resolution/visibility-mask backing is an explicit frontier.
  * Native preflight commits no fog or actor writes on an unsupported branch. */

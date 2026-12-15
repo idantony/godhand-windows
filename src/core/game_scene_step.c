@@ -136,8 +136,12 @@ static gh_scene_step_status enemies(gh_game_scene_step*s,const gh_game_scene_ste
   else if(!e[0x518]&&s->enemy_special_music){
    e[0x518]=1;
    s->enemy_stage=4;
-  }else if((e[0x518]!=0)!=(s->enemy_special_music!=0))
-   return fail(s,0x291d48,GH_SCENE_STEP_UNSUPPORTED,0);
+  }else if(e[0x518]&&!s->enemy_special_music){
+   /* 291EF0 clears the latch before stopping kind 1. A failed callee
+    * resumes at that callee, without rescanning the changed list. */
+   e[0x518]=0;
+   s->enemy_stage=6;
+  }
  }
  if(s->enemy_stage==4){
   /* 291D48: start the authored stage effect before the side counter and light. */
@@ -150,6 +154,23 @@ static gh_scene_step_status enemies(gh_game_scene_step*s,const gh_game_scene_ste
  }
  if(s->enemy_stage==5){
   gh_scene_step_status status=call(s,b,0x2d8408,1);
+  if(status)return status;
+ }
+ if(s->enemy_stage==6){
+  gh_scene_step_status status=call(s,b,0x306200,1);
+  if(status)return status;
+  s->enemy_stage=7;
+ }
+ if(s->enemy_stage==7){
+  gh_scene_step_status status=call(s,b,0x306528,10);
+  if(status)return status;
+  b->init->side_counter[4]=0;
+  p32(b->init->side_counter+12,60);
+  p32(b->init->side_counter+8,60);
+  s->enemy_stage=8;
+ }
+ if(s->enemy_stage==8){
+  gh_scene_step_status status=call(s,b,0x2d8e18,60);
   if(status)return status;
  }
  s->enemy_stage=0;return GH_SCENE_STEP_OK;

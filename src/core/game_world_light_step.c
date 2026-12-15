@@ -125,6 +125,8 @@ static gh_light_status fog_region(gh_game_world_light *s,const gh_light_move_bin
   if(inside){plan->area=area[2];break;}
  }
 
+ /* 2D76B0 keeps FAR area selection but skips fog lookup during a blend. */
+ if(word(p+0x16284)&0x10u)return GH_LIGHT_OK;
  /* 2D8EB0 takes the active LI33 preset's 16-byte fog rows, whose ID
   * is the last word. Guest +16100 pointers are borrowed native slots. */
  uint32_t preset=word(p+0x16288);
@@ -189,6 +191,60 @@ gh_light_status gh_game_set_background_0030e5c0(gh_boot_work*work,unsigned mode,
  memcpy(p+0x3e0,&a,8);memcpy(p+0x270,&c,8);return GH_LIGHT_OK;
 }
 
+gh_light_status gh_game_world_light_restore_002d8e18(gh_game_world_light *s,const gh_boot_work *work,int16_t frames)
+{
+ if(!s||!s->constructed||!s->ready||!work)return GH_LIGHT_ARGUMENT;
+ uint8_t *p=s->scalar;
+ const uint32_t flags=word(p+0x16284);
+ if(flags&0x10u)return GH_LIGHT_OK;
+ if(word((const uint8_t *)work+0x5e4)&0x20000000u)frames=0;
+ if(frames<0)return fail(s,0x2d8e18,frames,GH_LIGHT_UNSUPPORTED);
+ p[0x16168]=0;
+ put(p+0x16280,(uint32_t)frames<<16);
+ put_float(p+0x1616c,frames?0.0f:1.0f);
+ put(p+0x16284,(flags|0x10u)&~0x20u);
+ return GH_LIGHT_OK;
+}
+
+typedef struct {
+ float weight,channels[3][3];
+ uint8_t rgb[3];
+ uint16_t next;
+} light_blend;
+
+/* 2D7BBC uses the old counter for the quotient. 2D8C60 blends from
+ * the current value each frame, with a separate integer RGB delta. */
+static gh_light_status plan_blend(gh_game_world_light *s,light_blend *out)
+{
+ const uint8_t *p=s->scalar,*target=p+0x15d00;
+ const int elapsed=(int16_t)half(p+0x16280),duration=(int16_t)half(p+0x16282);
+ if(p[0x16168]||elapsed<0||duration<0||elapsed>duration)
+  return fail(s,0x2d8c60,p[0x16168],GH_LIGHT_UNSUPPORTED);
+ out->weight=duration?divide((float)elapsed,(float)duration):scalar(p+0x1616c);
+ if(!isfinite(out->weight)||(!duration&&out->weight!=1.0f))
+  return fail(s,0x2d8c60,duration,GH_LIGHT_UNSUPPORTED);
+ out->next=(uint16_t)(elapsed+(duration!=0));
+ for(unsigned i=0;i<3;i++){
+  for(unsigned j=0;j<3;j++){
+   const unsigned offset=i*16+j*4;
+   const float value=scalar(p+0x30+offset);
+   out->channels[i][j]=add(value,mul(add(scalar(target+offset),-value),out->weight));
+   if(!isfinite(out->channels[i][j]))return fail(s,0x2d8c60,(int)offset,GH_LIGHT_UNSUPPORTED);
+  }
+  const int delta=(int)target[0x30+i]-(int)p[i];
+  out->rgb[i]=(uint8_t)(p[i]+(int)mul((float)delta,out->weight));
+ }
+ return GH_LIGHT_OK;
+}
+
+static void apply_blend(uint8_t *p,const light_blend *blend)
+{
+ memcpy(p+0x16280,&blend->next,2);
+ put_float(p+0x1616c,blend->weight);
+ for(unsigned i=0;i<3;i++)memcpy(p+0x30+i*16,blend->channels[i],12);
+ memcpy(p,blend->rgb,3);
+}
+
 gh_light_status gh_game_world_light_move_native_002d7560(gh_game_world_light*s,gh_boot_work*work,const gh_room_pools*pools,const gh_light_move_bindings*b,gh_camera_numeric_policy policy){
  if(!s||!s->constructed||!work)return GH_LIGHT_ARGUMENT;s->frontier=0;s->detail=0;
  uint8_t*p=s->scalar;const uint8_t*w=(const uint8_t*)work;
@@ -196,7 +252,7 @@ gh_light_status gh_game_world_light_move_native_002d7560(gh_game_world_light*s,g
  if(!s->ready)return GH_LIGHT_ARGUMENT;
  if(policy!=GH_CAMERA_NATIVE_BINARY32_REFERENCE)return fail(s,0x2d7560,0,GH_LIGHT_UNSUPPORTED);
 
- if(word(p+0x16284)&0x10u)return fail(s,0x2d8c60,0,GH_LIGHT_UNSUPPORTED);
+ const int fading=(word(p+0x16284)&0x10u)!=0;
  const gh_room_vector*objects;gh_room_pool_status ps=gh_room_registry_view(pools,0x754c58,&objects);
  if(ps)return fail(s,0x2d7560,ps,GH_LIGHT_ARGUMENT);
  if(objects->count&&(!b||!b->actor_view))return fail(s,0x2d74b8,0,GH_LIGHT_UNSUPPORTED);
@@ -213,23 +269,50 @@ gh_light_status gh_game_world_light_move_native_002d7560(gh_game_world_light*s,g
  wave.draws=0;
  gh_light_status status=fog_region(s,b,&fog);
  if(!status)status=models(s,objects,b,plans);
- if(!status)status=animate_waves(s,count,b,&wave);
- if(status){(void)fesetenv(&saved);free(plans);return status;}
+ light_blend blend={0};
+ gh_game_world_light *selected=NULL;
+ if(!status&&fading)status=plan_blend(s,&blend);
+ if(!status&&fading&&blend.weight>=1.0f){
+  /* Only the final tick needs speculative dense records. Their waves
+   * consume the same world MT, after the original select and filter. */
+  if(!b||!b->filters||!b->filters->ready)status=fail(s,0x2a2818,0,GH_LIGHT_UNSUPPORTED);
+  else if(!(selected=malloc(sizeof(*selected))))status=fail(s,0x2d8408,0,GH_LIGHT_MEMORY);
+  else{
+   *selected=*s;
+   apply_blend(selected->scalar,&blend);
+   status=gh_game_world_light_select_002d8408(selected,0,b->parts);
+   count=word(selected->scalar+0x78);
+  }
+ }
+ if(!status)status=animate_waves(selected?selected:s,count,b,&wave);
+ if(status){
+  if(selected)fail(s,selected->frontier?selected->frontier:0x2d8408,selected->detail,status);
+  (void)fesetenv(&saved);free(selected);free(plans);return status;
+ }
  if(fog.fog){
   target[0]=scalar(fog.fog+4);target[1]=scalar(fog.fog+8);
   for(unsigned i=0;i<3;i++)target[2+i]=(float)fog.fog[i];
  }
- int valid=1;for(unsigned i=0;i<5;i++){next[i]=add(mul(scalar(p+0x16150+4*i),.96f),mul(target[i],.04f));if(!isfinite(next[i]))valid=0;}
- int restore=fesetenv(&saved);if(!valid||restore){free(plans);return fail(s,0x2d7560,0,GH_LIGHT_UNSUPPORTED);}
+ int valid=1;if(!fading)for(unsigned i=0;i<5;i++){next[i]=add(mul(scalar(p+0x16150+4*i),.96f),mul(target[i],.04f));if(!isfinite(next[i]))valid=0;}
+ int restore=fesetenv(&saved);if(!valid||restore){free(selected);free(plans);return fail(s,0x2d7560,0,GH_LIGHT_UNSUPPORTED);}
+ /* 30E5C0 samples the pre-blend bytes. No host writes before preflight. */
+ const uint8_t red=p[0],green=p[1],blue=p[2];
+ if(selected){
+  if(gh_scene_filter_select_002a2818(b->filters,0,NULL)){
+   free(selected);free(plans);return fail(s,0x2a2818,0,GH_LIGHT_UNSUPPORTED);
+  }
+  *s=*selected;free(selected);
+  put(p+0x16284,word(p+0x16284)&~0x10u);
+ }else if(fading)apply_blend(p,&blend);
  put(p+0x16124,fog.area);put(p+0x16128,fog.cached_area);put(p+0x1612c,fog.cached_row);
- memcpy(p+0x16150,next,sizeof(next));
+ if(!fading)memcpy(p+0x16150,next,sizeof(next));
  put(p+0x16138,255);put(p+0x16134,0);put(p+0x16140,255);put(p+0x1613c,255);
  for(uint32_t i=0;i<objects->count;i++){model_plan*q=plans+i;if(q->write_flags)put(q->bytes+0x250,q->flags);if(q->write_area)q->bytes[0x2cc]=q->area;}free(plans);
  for(unsigned i=0;i<count&&i<GH_WORLD_LIGHT_WAVE_SLOTS;i++)
   if(wave.changed[i])memcpy(p+0x7080+(size_t)i*GH_WORLD_LIGHT_WAVE_BYTES,
    wave.wave[i],GH_WORLD_LIGHT_WAVE_BYTES);
  if(wave.draws)*b->world_random=wave.rng;
- gh_game_set_background_0030e5c0(work,1,p[0],p[1],p[2]);
+ gh_game_set_background_0030e5c0(work,1,red,green,blue);
  put(p+0x16144,word(p+0x16138));put(p+0x16148,word(p+0x1613c));put(p+0x1614c,word(p+0x16140));
  return GH_LIGHT_OK;
 }

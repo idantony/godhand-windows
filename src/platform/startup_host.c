@@ -1463,6 +1463,16 @@ static gh_game_event_status event_player_clear(void *context,uint32_t*frontier)
         .pools=s.pools,.room_objects=s.room_objects,.player_abort=&abort,.context=h};
     return gh_game_services_event_player_clear(h->services,&b,frontier);
 }
+static int scene_player_light_parts(const gh_game_services_scene_view *s,
+                                    const void **parts,gh_light_player_parts *out)
+{
+    const gh_actor_model *model=s->player_model;
+    if(!model||!model->ready||!s->title_player||model->root.bytes!=s->title_player->view.bytes||
+       model->part_count>255)return 0;
+    for(unsigned i=0;i<model->part_count;i++)parts[i]=model->parts[i].bytes;
+    *out=(gh_light_player_parts){.owner=model->root.bytes,.parts=parts,.count=model->part_count};
+    return 1;
+}
 #ifdef GH_NATIVE_STARTUP_QA
 /* CPU probe alone calls this internal QA entry. No environment setting can
  * enable it in the ordinary or device executables. Original profile clocks
@@ -1492,16 +1502,25 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     if(address==0x125f38&&(argument==14||(argument==7&&h->work.room==0x103))&&
        (h->work.room==0x100||h->work.room==0x103||h->work.room==0x104||h->work.room==0x200))
         return gh_game_services_roulette_command_00125f38(h->services,argument,frontier);
-    if(address==0x306528&&argument==9){
-        gh_effect_create_call *effect=&h->enemy_light_effect;
-        if(!effect->active||effect->complete){
-            const gh_effect_create_request request={.bank=0,.index=9,.mode=1,.selector=-1};
-            if(gh_effect_create_begin(effect,&request))return GH_SCENE_STEP_ARGUMENT;
+    if((address==0x306528&&(argument==9||argument==10))||(address==0x306200&&argument==1)){
+        const gh_effect_release_bindings storage={.effects=s.effects,.esp=s.scene_buffer_a,
+            .esp_bytes=s.scene_buffer_a_size,.emitters=s.scene_buffer_b,.emitter_bytes=s.scene_buffer_b_size,
+            .actor_match=gh_effect_create_actor_match,.context=s.effects};
+        if(address==0x306200){
+            unsigned slot=0;
+            const gh_effect_status stopped=gh_game_effect_release_00306200(&storage,NULL,1,2,frontier,&slot);
+            return stopped==GH_EFFECT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:
+                stopped?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
         }
+        gh_effect_create_call *effect=&h->enemy_light_effect;
+        const gh_effect_create_request request={.bank=0,.index=argument,.mode=argument==9?1:-1,.selector=-1};
+        if(!effect->active||effect->complete){
+            if(gh_effect_create_begin(effect,&request))return GH_SCENE_STEP_ARGUMENT;
+        }else if(effect->request.index!=request.index||effect->request.mode!=request.mode||
+                 effect->request.actor||effect->request.bank||effect->request.selector!=-1)
+            return GH_SCENE_STEP_ARGUMENT;
         const gh_effect_create_bindings bindings={
-            .storage={.effects=s.effects,.esp=s.scene_buffer_a,.esp_bytes=s.scene_buffer_a_size,
-                .emitters=s.scene_buffer_b,.emitter_bytes=s.scene_buffer_b_size,
-                .actor_match=gh_effect_create_actor_match,.context=s.effects},
+            .storage=storage,
             .work=&h->work,.random=&h->game_init.random
         };
         gh_effect_status effect_status=gh_game_effect_create_00306528(effect,&bindings);
@@ -1510,13 +1529,14 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             return effect_status==GH_EFFECT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:GH_SCENE_STEP_CALLEE;
         }
         return effect->complete?GH_SCENE_STEP_OK:GH_SCENE_STEP_CALLEE;
+    }else if(address==0x2d8e18&&argument==60){
+        const gh_light_status light=gh_game_world_light_restore_002d8e18(s.world_light,&h->work,(int16_t)argument);
+        if(light&&frontier)*frontier=address;
+        return light?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }else if(address==0x2d8408&&argument==1){
-        const gh_actor_model *model=s.player_model;
         const void *parts[255];
-        if(!s.world_light||!model||!model->ready||!s.title_player||model->root.bytes!=s.title_player->view.bytes||
-           model->part_count>sizeof(parts)/sizeof(*parts))return GH_SCENE_STEP_ARGUMENT;
-        for(unsigned i=0;i<model->part_count;i++)parts[i]=model->parts[i].bytes;
-        const gh_light_player_parts player={.owner=model->root.bytes,.parts=parts,.count=model->part_count};
+        gh_light_player_parts player;
+        if(!s.world_light||!scene_player_light_parts(&s,parts,&player))return GH_SCENE_STEP_ARGUMENT;
         const gh_light_status light=gh_game_world_light_select_002d8408(s.world_light,1,&player);
         if(light&&frontier)*frontier=s.world_light->frontier?s.world_light->frontier:address;
         return light==GH_LIGHT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:
@@ -1600,8 +1620,13 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         gh_object_status e=gh_game_objects_update_bound_001fe748(objects,&resources,frontier);
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }else if(address==0x2d7560){
+        const void *parts[255];
+        gh_light_player_parts player;
         gh_light_move_bindings bindings={.scene_at=s.scene_at,.actor_view=light_actor_view,.context=h,
-            .player=s.title_player->ready?&s.title_player->view:NULL,.world_random=&h->game_init.random};
+            .player=s.title_player->ready?&s.title_player->view:NULL,.world_random=&h->game_init.random,
+            .filters=s.filters};
+        if(s.world_light&&(s.world_light->scalar[0x16284]&0x10u)&&scene_player_light_parts(&s,parts,&player))
+            bindings.parts=&player;
         gh_light_status e=gh_game_world_light_move_native_002d7560(s.world_light,&h->work,s.pools,&bindings,GH_CAMERA_NATIVE_BINARY32_REFERENCE);
         if(e&&frontier)*frontier=s.world_light->frontier?s.world_light->frontier:address;
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;

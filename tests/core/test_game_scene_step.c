@@ -54,13 +54,30 @@ static void test_fibers(int mode){fibers*f=calloc(1,sizeof(*f));C(f);f->mode=mod
 }
 typedef struct {
  gh_game_init_state *init;
- unsigned produced, light_attempts;
+ unsigned produced, light_attempts, stop_attempts, exit_attempts, fade_attempts;
 } enemy_light_probe;
 
 static gh_scene_step_status probe_enemy_light(void *context,uint32_t address,
  uint32_t argument,uint32_t *frontier)
 {
  enemy_light_probe *probe=context;
+ if(address==0x306200){
+  C(argument==1&&!probe->init->enemies[0x518]&&probe->init->side_counter[4]==1);
+  C(!probe->exit_attempts&&!probe->fade_attempts);
+  if(!probe->stop_attempts++){*frontier=0x2fbe50;return GH_SCENE_STEP_CALLEE;}
+  return GH_SCENE_STEP_OK;
+ }
+ if(address==0x306528&&argument==10){
+  C(probe->stop_attempts==2&&!probe->fade_attempts&&probe->init->side_counter[4]==1);
+  if(!probe->exit_attempts++){*frontier=0x305fb0;return GH_SCENE_STEP_CALLEE;}
+  return GH_SCENE_STEP_OK;
+ }
+ if(address==0x2d8e18){
+  C(argument==60&&probe->exit_attempts==2&&!probe->init->side_counter[4]);
+  C(get(probe->init->side_counter+8)==60&&get(probe->init->side_counter+12)==60);
+  if(!probe->fade_attempts++){*frontier=address;return GH_SCENE_STEP_CALLEE;}
+  return GH_SCENE_STEP_OK;
+ }
  if(address==0x306528){
   C(argument==9&&probe->init->enemies[0x518]==1&&!probe->produced&&!probe->light_attempts);
   C(probe->init->side_counter[4]==0xa5&&get(probe->init->side_counter+8)==0xa5a5a5a5u);
@@ -128,6 +145,19 @@ static void test_live_enemies(gh_game_scene_step_bindings b,uint16_t room)
  state=(gh_game_scene_step){.stage=10};
  C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_UNSUPPORTED&&state.frontier==0x2d7560);
  C(probe.produced==1&&probe.light_attempts==2&&init->enemies[0x518]==1);
+ put(actor_bytes[1]+0x564,0x202);
+ state=(gh_game_scene_step){.stage=10};
+ const gh_game_mt rng=init->random;
+ init->enemies[0x538]=5;
+ C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_CALLEE&&state.frontier==0x2fbe50&&state.enemy_stage==6);
+ C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_CALLEE&&state.frontier==0x305fb0&&state.enemy_stage==7);
+ C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_CALLEE&&state.frontier==0x2d8e18&&state.enemy_stage==8);
+ C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_UNSUPPORTED&&state.frontier==0x2d7560&&state.stage==11);
+ C(init->enemies[0x538]==4&&!state.enemy_stage&&!memcmp(&rng,&init->random,sizeof(rng)));
+ state=(gh_game_scene_step){.stage=10};
+ C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_UNSUPPORTED&&state.frontier==0x2d7560);
+ C(probe.stop_attempts==2&&probe.exit_attempts==2&&probe.fade_attempts==2&&!init->enemies[0x518]);
+ put(actor_bytes[1]+0x564,0x220);
  work.room=0x4c;init->enemies[0x518]=0;
  state=(gh_game_scene_step){.stage=10};
  C(gh_game_scene_step_002a6690(&state,&b)==GH_SCENE_STEP_UNSUPPORTED&&state.frontier==0x2d7560);
