@@ -1,4 +1,5 @@
 #include "game_enemy_retire.h"
+#include "game_om_initialize.h"
 #include "game_enemy_2ad.h"
 #include "game_enemy_row2.h"
 #include "game_hitarea_internal.h"
@@ -73,6 +74,49 @@ static gh_actor_motion_status mark_202(gh_enemy_death_mark *state,
     solids->unit=NULL;
     solids->sphere=NULL;
     return GH_ACTOR_MOTION_OK;
+}
+
+/* 284AB8 calls 1C2370 on the item before clearing the carrier slot.
+ * The item remains registered for its own destructor in room order. */
+gh_actor_motion_status gh_enemy_detach_offer_001c2370(const gh_actor_model *carrier,uint32_t *frontier)
+{
+    if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+    *frontier=0x1c2370;
+    if(!gh_enemy_entry_model_is_registered_heavy(carrier)||carrier->root.size<0x15c8||
+       carrier->work->room!=0x100||word(carrier->root.bytes+0x560)!=0x3c8)
+        return GH_ACTOR_MOTION_UNSUPPORTED;
+    uint8_t *p=carrier->root.bytes;
+    const uint32_t handle=word(p+0x15c4);
+    if(!handle){*frontier=0;return GH_ACTOR_MOTION_OK;}
+    const gh_room_pools *pools=carrier->pools;
+    if(!pools->objects||pools->object_slots>pools->object_capacity)return GH_ACTOR_MOTION_UNSUPPORTED;
+    for(size_t i=0;i<pools->object_slots;++i){
+        const gh_room_object_binding *link=pools->objects+i;
+        if(link->handle!=handle)continue;
+        if(link->kind!=GH_ROOM_OBJECT_OM||!link->object||!link->owner)return GH_ACTOR_MOTION_UNSUPPORTED;
+        const gh_om_factory *factory=link->owner;
+        gh_om_object *item=link->object;
+        if(!factory->bound||!factory->objects||factory->count>factory->capacity||
+           factory->bindings.pools!=pools||factory->bindings.work!=carrier->work)
+            return GH_ACTOR_MOTION_UNSUPPORTED;
+        size_t slot=0;
+        while(slot<factory->count&&factory->objects+slot!=item)++slot;
+        if(slot==factory->count||!item->registered||item->handle!=handle||!item->runtime_created||
+           item->runtime_kind!=0x3c8||!item->view.bytes||item->view.size<0x690||!item->initialization)
+            return GH_ACTOR_MOTION_UNSUPPORTED;
+        gh_om_init_state *init=item->initialization;
+        uint8_t *data=item->view.bytes;
+        if(init->object!=item||init->item_attachment_owner!=carrier||init->model.root.bytes!=data||
+           init->model.pools!=pools||init->model.native_identity!=&init->model||
+           word(data+0x630)!=carrier->enemy_entry->handle||word(data+0x634)!=10)
+            return GH_ACTOR_MOTION_UNSUPPORTED;
+        put(data+0x630,0);
+        init->item_attachment_owner=NULL;
+        put(p+0x15c4,0);
+        *frontier=0;
+        return GH_ACTOR_MOTION_OK;
+    }
+    return GH_ACTOR_MOTION_UNSUPPORTED;
 }
 
 static gh_actor_motion_status mark_2a2(gh_enemy_death_mark *state,
@@ -308,7 +352,10 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                !r200_exchanged_destructor_owner(&entry,dependency)&&!r102_runner&&!r101_grenade&&!devil)
                 return stop(frontier,0x202098);
         }else if(heavy){
-            if(word(bytes+0x15c4))return stop(frontier,0x1c2370);
+            if(word(bytes+0x15c4)){
+                const gh_actor_motion_status status=gh_enemy_detach_offer_001c2370(entry.model,frontier);
+                if(status)return status;
+            }
         }else{
             gh_actor_motion_status status=gh_enemy_ems_2ad_dtor_bank_00305778(owner,handle,frontier);
             if(status)return status;

@@ -26,6 +26,9 @@ typedef struct {
     uint8_t r200_intermediate;
 } gh_enemy_death_mark;
 
+/* Original 284AC4. The carrier and its runtime item must still own one another. */
+gh_actor_motion_status gh_enemy_detach_offer_001c2370(const gh_actor_model *,uint32_t *frontier);
+
 /* Original first 312708 call for canonical R100 kind 0202 or 02A2.
  * Retains the cursor on strict attachment/resource boundaries. */
 gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *,

@@ -10174,6 +10174,42 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         gh_actor_model *model=heavy_live.model;
         CHECK(gh_enemy_entry_model_is_registered_heavy(model)&&!gh_enemy_entry_model_is_registered(model));
         gh_enemy_entry *entry=(gh_enemy_entry *)model->enemy_entry;
+        /* A live R100 heavy owns the offered item through both handles.
+         * No unregistration, item collection or room credit on detach. */
+        {
+            gh_room_pools *pools=entry->b.pools;
+            uint8_t data[0x690]={0},*p=model->root.bytes;
+            gh_om_object item={.runtime_created=1,.runtime_kind=0x3c8,.registered=1};
+            item.view.bytes=data;item.view.size=sizeof(data);
+            gh_om_factory factory={.objects=&item,.count=1,.capacity=1,.bound=1,
+                .bindings={.pools=pools,.work=entry->b.work}};
+            gh_om_init_state attachment={.object=&item,.item_attachment_owner=model};
+            attachment.model=(gh_actor_model){.root=item.view,.pools=pools,.native_identity=&attachment.model};
+            item.initialization=&attachment;
+            const uint32_t reward=word(p+0x560);
+            CHECK(!word(p+0x15c4)&&!gh_room_object_register(pools,&item,&factory,GH_ROOM_OBJECT_OM,9,&item.handle));
+            memcpy(p+0x560,&(uint32_t){0x3c8},4);
+            memcpy(p+0x15c4,&item.handle,4);memcpy(data+0x630,&entry->handle,4);
+            memcpy(data+0x634,&(uint32_t){10},4);
+            uint32_t at=0;
+            for(unsigned bad=1;bad<=6;bad++){
+                if(bad==1)attachment.item_attachment_owner=NULL;
+                if(bad==2)data[0x630]^=1;
+                if(bad==3)item.runtime_kind++;
+                if(bad==4)item.registered=0;
+                if(bad==5)data[0x634]++;
+                if(bad==6)factory.count=0;
+                const uint32_t owner_before=word(data+0x630);
+                CHECK(gh_enemy_detach_offer_001c2370(model,&at)==GH_ACTOR_MOTION_UNSUPPORTED&&at==0x1c2370&&
+                    word(p+0x15c4)==item.handle&&word(data+0x630)==owner_before);
+                attachment.item_attachment_owner=model;item.runtime_kind=0x3c8;item.registered=1;
+                memcpy(data+0x630,&entry->handle,4);data[0x634]=10;factory.count=1;
+            }
+            CHECK(!gh_enemy_detach_offer_001c2370(model,&at)&&!at&&!word(p+0x15c4)&&!word(data+0x630)&&
+                !attachment.item_attachment_owner&&word(data+0x634)==10&&!data[0x660]&&item.registered&&
+                !gh_enemy_detach_offer_001c2370(model,&at)&&!gh_room_object_unregister(pools,item.handle,&factory));
+            memcpy(p+0x560,&reward,4);
+        }
         gh_actor_motion *motion=&heavy_live.enemy2a2->prefix.motion;
         const gh_actor_motion saved=*motion;const gh_actor_motion *saved_owner=model->motion_owner;
         const gh_game_mt random_before=init->random;const uint32_t hp=word(model->root.bytes+0x548);
