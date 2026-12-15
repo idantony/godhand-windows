@@ -64,7 +64,9 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
   }
   memcpy(p,saved,sizeof(saved));
  }
+ for(unsigned rank=1;rank<=(md4?2u:1u);rank++)
  for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<(md4?17u:13u);test++){
+  if(rank==2&&(test==11||test==12||test>=15))continue;
   const int live=md4&&(test==11||test==12);
   const int orthogonal=md4?test>=13:test>=11;
   memcpy(p,saved,sizeof(saved));memcpy(body->bytes,take,sizeof(take));enemy->motion.motion=motion;
@@ -73,12 +75,13 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
   for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);
   init->random=random;memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;memset(init->heat+4,0,4);
   memcpy(p+0x2f4,&(uint32_t){pose?0x00011500:0x00010000},4);
-  const uint16_t hp=live?74:test==1?6:1;
+  const uint16_t hp=live?74:test==1?6:rank==2?2:1;
   memcpy(p+0x54a,&hp,2);memset(p+0x54c,0,4);memset(p+0x3ac,0,2);
   memcpy(p+0x16d0,&(uint32_t){0x04200402},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
   memset(p+0x770,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x17ca,0,2);
   p[0x17b9]=enemy->entry.request.dependency_kind==0x200?1:0;p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;
   if(live||orthogonal)memcpy(p+0x3ac,&(uint16_t){test&1u?0x80:0x880},2);
+  if(rank==2&&pose)memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
   if(live){memset(p+0x17cc,0,4);p[0x17bf]=0;p[0x17c1]=0;}
   if(test==2)model->native_identity=NULL;
   if(test==3)enemy->entry.resource.file_extent_known=0;
@@ -116,7 +119,7 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
    memcpy(player->view.alias_f0,xyz,12);continue;
   }
   gh_title_player_view copied=player->view;const gh_title_player_view *consumer=test==10?&copied:&player->view;
-  gh_enemy202_hit_call call={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,consumer,1,&pc);
+  gh_enemy202_hit_call call={0};const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,consumer,rank,&pc);
   if(test>=2&&test<=10){CHECK(status&&word(p+0x2f4)!=(uint32_t)2&&!memcmp(&random,&init->random,sizeof(random)));continue;}
   if(live){
    if(status)fprintf(stderr,"MD4 live Square pose%u test%u status%d pc%08X phase%u\n",pose,test,status,pc,call.phase);
@@ -160,10 +163,10 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
   }
   if(status)fprintf(stderr,"registered Square lethal dep%X pose%u test%u status%d pc%08X phase%u\n",word(p+0x564),pose,test,status,pc,call.phase);
   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(p+0x2f4)==2&&!death_half(p+0x54a)&&
-    word(p+0x17ac)==(test==1?6u:1u)&&word(p+0x17b4)==6&&!memcmp(&random,&init->random,sizeof(random))&&
+    word(p+0x17ac)==hp&&word(p+0x17b4)==6&&!memcmp(&random,&init->random,sizeof(random))&&
     word(room->active+0x1610)==defeats);
   uint8_t after[sizeof(saved)];memcpy(after,p,sizeof(saved));
-  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,consumer,1,&pc)&&!memcmp(after,p,sizeof(saved))&&
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,consumer,rank,&pc)&&!memcmp(after,p,sizeof(saved))&&
     !memcmp(&random,&init->random,sizeof(random))&&word(room->active+0x1610)==defeats);
  }
  memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));memcpy(body->bytes,saved_body,body->size);

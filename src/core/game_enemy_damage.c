@@ -4974,7 +4974,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * branch writes02/00/00/00. It does not read placement/home/pose
          * or run the live counter probes. Keep the certified PL00 Take
          * profile and the original outer flags/status branches intact. */
-        const int registered_square_lethal=rank==1&&effect==7&&source==player&&ordinary_square_sequence(p)&&
+        /* The level-two MD4 Take has the same 431638 -> 20BB80 entry.
+         * Neither level enters the level-three pressure prefix. */
+        const int registered_square_lethal=(rank==1||(rank==2&&dependency==0x202&&
+            enemy->entry.initialize.model.occurrence==4))&&effect==7&&source==player&&ordinary_square_sequence(p)&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
         /* 20A7B8 skips mode-1 pressure at rank two. SEQ10 clears the
