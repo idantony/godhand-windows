@@ -16,14 +16,14 @@ static int check_r101_attached_swings(gh_disc *disc,const gh_bundle *room_bundle
  memset(heat+4,0,4);
  static const struct {unsigned row,frame,flags;} cases[]={
   {0x474,7,0},{0x4a4,17,0x900},{0x474,3,0},{0x474,14,0},{0x474,15,0x800},
-  {0x474,29,0x800},{0x474,30,0x900},{0x474,33,0x900},{0x4a4,2,0},
-  {0x4a4,3,0x800},{0x4a4,12,0x800},{0x4a4,13,0x900},{0x474,7,0}
+  {0x474,29,0x800},{0x474,7,0},{0x474,33,0x900},{0x4a4,2,0},
+  {0x4a4,3,0x800},{0x4a4,12,0x800},{0x4a4,13,0x900},{0x474,30,0x900}
  };
  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
   const unsigned row=cases[i].row,flags=cases[i].flags;
   const int amplified=!!(flags&0x100);
   /* One later cursor also takes D398's 7000 counter. */
-  const int counter=i==12;
+  const int counter=i==6;
   if(!combo&&(amplified||counter))continue;
   const unsigned damage=combo?(amplified?20:10):12;
   *m=prior;memcpy(e,saved,sizeof(saved));memcpy(init->heat,heat,sizeof(heat));

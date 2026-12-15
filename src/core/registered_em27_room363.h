@@ -127,13 +127,32 @@ static inline int gh_registered_em03_owner361(const gh_enemy_entry *entry)
 }
 /* +600 and +6EC are both clear. Link the released model back to its exact
  * generation of the original EMS rather than any loose OM in the room. */
+static inline int gh_em03_release_matches361(const gh_enemy_entry *entry,const gh_enemy_weapon *item,
+ uint32_t handle,const gh_actor_model *model)
+{
+ return item&&model&&item->loose_source_handle==entry->handle&&item->bindings.work==entry->b.work&&
+    gh_ems_dropped_live(entry->b.pools,item,handle,model,0x361)&&
+    !model->external_parent&&!model->external_owner&&!gh_pickup_word(model->root.bytes+0x600);
+}
+/* Motion bindings carry the registered parent model but not its timers. */
+static inline int gh_registered_em03_released361(const gh_enemy_entry *entry)
+{
+ if(!gh_registered_em03_owner361(entry))return 0;
+ const gh_room_pools *pools=entry->b.pools;
+ if(!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *b=pools->objects+i;
+  if(b->kind!=GH_ROOM_OBJECT_ENEMY_WEAPON||!b->owner||!b->object)continue;
+  const gh_enemy_weapon *item=b->owner;
+  if(gh_em03_release_matches361(entry,item,b->handle,item->loose_model))return 1;
+ }
+ return 0;
+}
 static inline int gh_registered_em03_loose361(const gh_enemy_entry *entry,const gh_enemy_weapon_init *loose)
 {
  return gh_registered_em03_owner361(entry)&&loose&&loose->weapon&&loose->attach_stage==5&&
-    !loose->parent&&!loose->parent_model&&!loose->model.external_parent&&!loose->model.external_owner&&
-    loose->weapon->loose_source_handle==entry->handle&&loose->weapon->bindings.work==entry->b.work&&
-    gh_ems_dropped_live(entry->b.pools,loose->weapon,loose->weapon->handle,&loose->model,0x361)&&
-    !gh_pickup_word(loose->model.root.bytes+0x600);
+    !loose->parent&&!loose->parent_model&&
+    gh_em03_release_matches361(entry,loose->weapon,loose->weapon->handle,&loose->model);
 }
 static inline const gh_enemy_weapon *gh_ems363_landing_owner(const gh_actor_model *model,
  const gh_title_player_view *actor)

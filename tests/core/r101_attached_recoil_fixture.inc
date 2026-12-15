@@ -57,12 +57,14 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
  CHECK(!r103_md2_voice_open(&rig,disc,m->b.model)&&
    !gh_se_voice_bind_external_adx(rig.voices,disc,&rig.control,elf,elf_size)&&!gh_enemy_se_resolve_002cb418(rig.banks,0x203,&bank)&&bank>0);
  gh_enemy_se_banks *saved_banks=entry->b.banks;entry->b.banks=rig.banks;
- for(unsigned bad=0;bad<13;bad++){
+ /* End this sequence of samples with a real detach from the 474 row. */
+ const int drop=m->sequence_time==30;
+ for(int bad=11;bad>=0;bad--){
   memcpy(e,saved,sizeof(saved));*m=original;held->attach_stage=5;
   e[0x17b0]=14;e[0x17ca]=9;memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   init->enemies[0x538]=0;init->random=original_mt;
-  const unsigned offset=m->sequence_time==17?3:m->sequence_time==30?4:m->sequence_time==33?5:6;
-  if(bad!=12)for(unsigned j=0;j<offset;j++)CHECK(!gh_game_mt_next_0030f348(&init->random,&draw));
+  const unsigned offset=drop?0:m->sequence_time==17?3:m->sequence_time==33?5:6;
+  for(unsigned j=0;j<offset;j++)CHECK(!gh_game_mt_next_0030f348(&init->random,&draw));
   gh_game_mt expected=init->random;attached_recoil_cues sound={.enemy=enemy,.rig=&rig,.bank=bank};
   m->b.sound=attached_recoil_sound;m->b.sound_context=&sound;
   gh_enemy202_move move={.stage=8,.damage=call,.impact_bindings=owned};
@@ -79,26 +81,33 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
     case 10:move.damage.reacted=0;break;
     case 11:e[0x17ca]++;break;
   }
-  const int result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
-  if(bad&&bad!=12){
+  if(drop&&!bad)enemy->b.actors->actors_ready=0;
+  int result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+  if(bad){
    CHECK(result&&move.frontier==0x24c0f0&&!move.state1_phase&&!sound.next&&
     !memcmp(&expected,&init->random,sizeof(expected)));continue;
   }
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-  if(bad==12){
-   CHECK(!(draw&3u)&&result&&move.frontier==0x26b1e8&&!sound.next&&
+  if(drop){
+   CHECK(!(draw&3u)&&result&&move.frontier==0x131e10&&!sound.next&&enemy->timers.room_weapon_drop_stage==1&&
     !memcmp(&expected,&init->random,sizeof(expected)));
-   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x26b1e8&&
-    !memcmp(&expected,&init->random,sizeof(expected)));continue;
-  }
-  CHECK((draw&3u)&&(offset!=3||draw==2876676825u));
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x131e10&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   enemy->b.actors->actors_ready=1;e[0x17ca]--;
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size)&&move.frontier==0x24f638&&
+    enemy->timers.room_weapon_drop_stage==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+   e[0x17ca]++;
+   result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+   CHECK(gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held&&!gh_enemy_timers_held_weapon(&enemy->timers));
+  }else CHECK((draw&3u)&&(offset!=3||draw==2876676825u));
   for(unsigned j=0;j<7;j++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-  /* 2740D8 sees the retained OM361 and skips the mirror draw. */
+  /* 2740D8 only draws a new mirror when 26B228 cleared +6EC. */
+  if(drop)CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&(draw&1u));
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned row=0x548+(draw%3u)*8u;
   if(result)fprintf(stderr,"row recoil pc%X state%X phase%u timer%u row%X cues%u flags%X idx%u result%d\n",
     move.frontier,word(e+0x2f4),move.state1_phase,e[0x17ca],move.reaction_resource_offset,sound.next,death_half(e+0x434),init->random.index,result);
   CHECK(!result&&!move.frontier&&move.original_returned&&move.pending_ai_pc==0x24f638&&sound.next==3&&
-     word(e+0x2f4)==0x10301&&move.reaction_resource_offset==row&&!m->flags&&!e[0x17c3]&&
+     word(e+0x2f4)==0x10301&&move.reaction_resource_offset==row&&m->flags==2u*drop&&e[0x17c3]==drop&&
      move.substate67_motion.complete&&move.substate67_motion.release_previous);
   CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
   const int update=gh_se_voice_update(rig.voices);
@@ -117,14 +126,26 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
   CHECK(gh_enemy202_move_00208be0(&step,enemy,&player->view,elf,elf_size)&&step.frontier==0x24c0f0&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   m->original_call.release_previous=1;
+  if(drop){
+   held->weapon->loose_source_handle++;
+   CHECK(gh_enemy202_move_00208be0(&step,enemy,&player->view,elf,elf_size)&&step.frontier==0x24c0f0&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   held->weapon->loose_source_handle--;
+  }
   CHECK(!gh_enemy202_move_00208be0(&step,enemy,&player->view,elf,elf_size)&&step.original_returned&&
      !memcmp(&expected,&init->random,sizeof(expected)));
   const uint8_t *r=entry->resource.bytes;
   CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+row),word(r+row+4),0,2,0));
   e[0x2f6]=2;e[0x434]&=~8u;
+  CHECK(gh_actor_motion_parameters_supported(&m->b,word(r+0x560),word(r+0x564),0,5,m->flags));
+  if(drop){
+   held->weapon->loose_source_handle++;
+   CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x560),word(r+0x564),0,5,m->flags));
+   held->weapon->loose_source_handle--;
+  }
   CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+row),word(r+row+4),0,5,0)&&
     !gh_actor_motion_parameters_supported(&m->b,word(r+0x560),word(r+0x56c),0,5,0)&&
-    !gh_actor_motion_parameters_supported(&m->b,word(r+0x560),word(r+0x564),0,5,2));
+    !gh_actor_motion_parameters_supported(&m->b,word(r+0x560),word(r+0x564),0,5,m->flags^2u));
   step=(gh_enemy202_move){.stage=8,.impact_bindings=owned};
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   const unsigned landing=draw%3u==2?0x568:0x560;
@@ -144,11 +165,11 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
   if(landed)fprintf(stderr,"row landing pc%X move%X phase%u idx%u sound%u\n",step.frontier,
     word(e+0x2f4),step.state1_phase,init->random.index,sound.next);
   CHECK(!landed&&release.attempts>1&&step.original_returned&&step.reaction_resource_offset==landing&&word(e+0x2f4)==0x30301&&
-    m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==5&&!m->flags&&
+    m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==5&&m->flags==2u*drop&&
     m->motion.offset==word(r+landing)&&m->sequence_offset==word(r+landing+4)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
-  printf("PASS R101 OM361 amplified Give19 row%X -> 0301 %X/%X C1, retained mirror, real 2B/2E/0C and EST\n",
-    original.motion.offset==word(r+0x474)?0x474:0x4a4,row,landing);
+  printf("PASS R101 OM361 amplified Give19 row%X -> 0301 %X/%X C1, mirror %u, real 2B/2E/0C and EST\n",
+    original.motion.offset==word(r+0x474)?0x474:0x4a4,row,landing,(unsigned)drop);
  }
  entry->b.banks=saved_banks;CHECK(!r103_md2_voice_close(&rig));
  gh_effect_create_forget_on_owner_destroy(local);free(local);free(esp);free(emit);free(core);

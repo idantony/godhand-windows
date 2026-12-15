@@ -171,6 +171,17 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
  printf("PASS R101 OM361 Give%X 24DA80 retakes, 784/78C both sides of SEQ10, previous loss, HP/MT, stun and impact\n",combo?0x19:0x12);return 0;
 }
 
+static int bind_r101_attached_test_item(gh_enemy_actor *enemy,gh_enemy_weapon_init **held)
+{
+ enemy->timers=(gh_enemy_timers){0};
+ CHECK(gh_enemy_timers_with_weapon_00205ae4(&enemy->timers,&enemy->nodes,enemy->b.numeric_policy,
+    enemy->b.actors,enemy->b.weapon_scroll,&enemy->b.shapes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    enemy->timers.frontier==0x2064fc);
+ *held=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
+ CHECK(*held&&gh_registered_equipment_owner(&enemy->entry,*held,0x361));
+ return 0;
+}
+
 /* The caller has published skill29 or 37 through the collision ledger. */
 static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
  gh_enemy_actor *enemy,gh_game_title_player *player)
@@ -190,12 +201,8 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
  for(unsigned j=0;j<model->part_count;j++)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
  entry->b.work->room=0x101;entry->request.entry_number=13;entry->request.appearance=e[0x1650]=0;
  entry->request.flags=1;memcpy(e+0x640,&(uint16_t){13},2);memcpy(e+0x1644,&entry->request.flags,4);
- enemy->timers=(gh_enemy_timers){0};
- CHECK(gh_enemy_timers_with_weapon_00205ae4(&enemy->timers,&enemy->nodes,enemy->b.numeric_policy,
-    enemy->b.actors,enemy->b.weapon_scroll,&enemy->b.shapes)==GH_ACTOR_MOTION_UNSUPPORTED&&
-    enemy->timers.frontier==0x2064fc);
- gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
- CHECK(held&&held->weapon->kind==0x361&&held->attach_stage==5&&held->parent_model==model);
+ gh_enemy_weapon_init *held=NULL;
+ CHECK(!bind_r101_attached_test_item(enemy,&held));
  memcpy(p+0x2f4,&(uint32_t){0x10b00},4);memcpy(p+0x15f4,&(uint32_t){0x520},4);
  memset(p+0x5fc,0,4);init->heat[0x10]=0;memset(init->enemies+0x514,0,4);
  memcpy(e+0x548,&(uint32_t){0x004a004a},4);memset(e+0x54c,0,4);memset(e+0x770,0,4);
@@ -208,6 +215,10 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
  if(!combo)CHECK(!check_r101_combo_take(disc,room_bundle,effects,enemy,player,held));
  if(!combo)CHECK(!check_r101_attached_guard(enemy,player,held));
  CHECK(!check_r101_attached_swings(disc,room_bundle,effects,enemy,player,held));
+ if(combo){
+  CHECK(gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held&&!gh_enemy_timers_release_native(&enemy->timers));
+  CHECK(!bind_r101_attached_test_item(enemy,&held));
+ }
  CHECK(!check_r101_attached_recoveries(enemy,player,held,&drop));
  if(!combo)CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&drop,1));
  if(combo)CHECK(!check_r101_attached_drop(enemy,held));

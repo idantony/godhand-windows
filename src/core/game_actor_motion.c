@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
 #include "game_actor_motion_arena_md2.h"
@@ -1162,16 +1163,17 @@ static int bound_zero_start_call(const gh_actor_motion *m,uint32_t blend)
 }
 
 /* 24F958 and 250210 use the same default 548..568 rows as EM00.
- * The actual OM361 attachment is validated by Move. Rendering and
- * sound see the registered MD1 and its still-active external borrower. */
+ * Only a registered release can remove the attachment and let 2740D8
+ * select a new mirror. Move also checks the actual typed timer slot. */
 static int registered_md1_recoil_resource(const gh_actor_motion_bindings *b)
 {
- if(!registered_unarmed_resource(b,0x203,1,0x570)||!b->model->external_borrowers||
+ if(!registered_unarmed_resource(b,0x203,1,0x570)||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
     b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
     !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
  const uint8_t *p=b->model->root.bytes;
- return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&!p[0x17c3]&&
+ return half(p+0x2f4)==0x0301&&p[0x2f6]<=3&&!p[0x2f7]&&p[0x17c3]<=1&&
+    ((!p[0x17c3]&&b->model->external_borrowers)||gh_registered_em03_released361(b->model->enemy_entry))&&
     (p[0x2f6]||(rd(p+0x16d0)&0x1000u))&&(int16_t)half(p+0x54a)>0&&
     rd(p+0x17b4)==20&&rd(p+0x17ac)==half(p+0x54a)+20u&&rd(p+0x17ac)<=half(p+0x548);
 }
@@ -1180,7 +1182,7 @@ int gh_actor_motion_bound_md1_recoil(const gh_actor_motion *m)
 {
  if(!m||!registered_md1_recoil_resource(&m->b))return 0;
  const int landed=m->b.model->root.bytes[0x2f6]==3;
- return bound_zero_start_call(m,landed?5:2)&&!m->flags&&
+ return bound_zero_start_call(m,landed?5:2)&&m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u)&&
     bound_resource_rows(m,landed?0x560:0x548,landed?0x568:0x558);
 }
 
@@ -1291,7 +1293,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     half(root+0x2fe)==0x202&&half(root+0x2f4)==0x0301&&rd(root+0x17b4)==20){
     const int landing=root[0x2f6]==2;
     if((root[0x2f6]&&!landing)||start||blend!=(landing?5u:2u)||
-       flags||!registered_md1_recoil_resource(b))return 0;
+       flags!=(root[0x17c3]?2u:0u)||!registered_md1_recoil_resource(b))return 0;
     for(size_t row=landing?0x560:0x548;row<=(landing?0x568:0x558);row+=8)
        if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
     return 0;

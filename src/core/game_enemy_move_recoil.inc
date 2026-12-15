@@ -487,13 +487,23 @@ static int registered_charge_recoil_entry(const gh_enemy202_move *s,const uint8_
 
 /* The OM361 represented by the native attachment corresponds to +6EC.
  * After 24FFAC only the selected C1 survives, not the old Take. */
+static int md1_recoil_equipment(const gh_enemy202_move *s)
+{
+ const gh_enemy_timers *t=s->runtime.timers;
+ const gh_enemy_entry *e=s->runtime.entry;
+ if(t!=&s->enemy->timers||t->room_weapon_factory||t->room_weapon_handle||t->room_weapon_stage||
+    t->room_weapon_drop_stage)return 0;
+ return t->held?(!t->loose&&!e->object.view.bytes[0x17c3]&&
+    gh_registered_equipment_owner(e,gh_enemy_timers_held_weapon(t),0x361)):
+    gh_registered_em03_loose361(e,gh_enemy_timers_loose_weapon_runtime(t));
+}
+
 static int registered_md1_swing_recoil(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_enemy_actor *enemy=s->enemy;
  if(!enemy||s->runtime.entry!=&enemy->entry||s->runtime.motion!=&enemy->motion.motion||
     enemy->entry.object.view.bytes!=p||word(p+0x564)!=0x203||half(p+0x2f4)!=0x0301||
-    invalid_registered_motion_witness(s)||!gh_registered_equipment_owner(&enemy->entry,
-       gh_enemy_timers_held_weapon(&enemy->timers),0x361))return 0;
+    invalid_registered_motion_witness(s)||!md1_recoil_equipment(s))return 0;
  if(p[0x2f6])return gh_actor_motion_bound_md1_recoil(s->runtime.motion);
  return s->damage.phase==12&&s->damage.reacted&&s->damage.effect==0x19&&
     gh_enemy_em03_swing_recoil_entry(enemy,s->player);
@@ -563,14 +573,17 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         word(p+0x17b4)==80;
     const int registered_em0a=registered_em0a_heavy_recoil(s,p);
     const int attached=s->enemy&&word(p+0x564)==0x203&&half(p+0x2fe)==0x202&&word(p+0x17b4)==20;
-    if(s->state1_phase==DROP_361)return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(s->state1_phase==DROP_361&&(!attached||p[0x2f6]||s->runtime.timers!=&s->enemy->timers||
+       s->damage.phase!=12||!s->damage.reacted||s->damage.effect!=0x19||
+       half(p+0x17ca)!=9||p[0x17b0]!=14||half(p+0x3ac)!=0x900||
+       word(p+0x17ac)!=half(p+0x54a)+20u||word(p+0x17ac)>half(p+0x548)))
+        return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
     if(attached){
-        /* Bind resumable effects and cues to the original live attachment.
-         * The 233738 sample is replaced by the new C1 at 24FFAC. */
+        /* During 1CF4A8 the helper validates the partial detach. Other
+         * phases require either the attached OM or the same released OM. */
         if(!s->wait_resource.owner||!same_wait_resource(s,entry)||
            (s->state1_phase==START?!registered_md1_swing_recoil(s,p):
-              (invalid_registered_motion_witness(s)||!gh_registered_equipment_owner(entry,
-                 gh_enemy_timers_held_weapon(&s->enemy->timers),0x361)))||
+              (invalid_registered_motion_witness(s)||(s->state1_phase!=DROP_361&&!md1_recoil_equipment(s))))||
            (s->state1_phase>=VOICE&&s->state1_phase<=ADVANCE&&!gh_actor_motion_bound_md1_recoil(motion)))
             return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
     }
@@ -584,7 +597,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
            !(word(p+0x16d0)&0x4000000u))return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=p[0x2f6]==2?CHOOSE_MOTION:ADVANCE;
     }
-    if(s->state1_phase==START){
+    if(s->state1_phase==START||s->state1_phase==DROP_361){
         if(p[0x2f7]||(!em03&&!r200&&!west&&!positive_hp(p))||word(p+0x6ec))
             return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_hitarea_object *body=&s->runtime.hitareas->units[0];
@@ -595,16 +608,19 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
             !attached&&!registered_charge_recoil_entry(s,p))||
            gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes)
             return stop(s,0x24f788,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(attached){
+        if(attached&&s->state1_phase==START){
             /* 24F6F8..24F744 probes the equipped slot before direction,
              * screen and impact. Do not redraw on a suspended detach. */
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(!(draw&3u)){
-                s->state1_phase=DROP_361;
-                return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
-            }
+            if(!(draw&3u))s->state1_phase=DROP_361;
+        }
+        if(s->state1_phase==DROP_361){
+            if(source!=s->player)return stop(s,0x24f788,GH_ACTOR_MOTION_UNSUPPORTED);
+            const gh_actor_motion_status status=gh_enemy_timers_drop_equipped_0026b1e8(
+                &s->enemy->timers,&s->enemy->entry,s->enemy->b.actors,&pc);
+            if(status)return stop(s,pc?pc:0x26b1e8,status);
         }
         float direction[3],yaw;
         memcpy(direction,body->bytes+0x10,sizeof(direction));
@@ -643,7 +659,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         uint32_t draw;
         /* A retained +6EC makes 2740D8 return zero. 24F8F8
          * preserves the existing mirror without consuming an MT draw. */
-        if(!p[0x2f6]&&!attached){
+        if(!p[0x2f6]&&(!attached||!s->enemy->timers.held)){
             if(word(p+0x6f0)||word(p+0x700)||word(p+0x704))
                 return stop(s,0x2740d8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
