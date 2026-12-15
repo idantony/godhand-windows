@@ -264,19 +264,25 @@ int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
  return !half(p+0x54a)||p[0x2f6]!=0||(rd(p+0x16d0)&0x1000u)!=0;
 }
 
+static int registered_arena_md2_resource(const gh_actor_motion_bindings *,size_t);
+
 int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
 {
- if(!motion||!registered_unarmed_resource(&motion->b,0x200,0,0x5e0)||
-    !gh_enemy_entry_model_has_registered_resource(motion->b.model))return 0;
+ if(!motion)return 0;
+ const int arena=registered_arena_md2_resource(&motion->b,0xa94);
+ if(!arena&&(!registered_unarmed_resource(&motion->b,0x200,0,0x5e0)||
+    !gh_enemy_entry_model_has_registered_resource(motion->b.model)))return 0;
  const uint8_t *p=motion->b.model->root.bytes;
  if(half(p+0x2f4)!=0x0901||p[0x2f7]||p[0x2f6]<1||p[0x2f6]>3||
     (int16_t)half(p+0x54a)<=0||rd(p+0x6f0)||rd(p+0x700)||rd(p+0x704))return 0;
  /* The floor ray commits phase 2 before the final airborne sample.
   * Phase 3 alone owns the landing row and its zero-frame blend. */
- const size_t row=p[0x2f6]==3?0x5d8u:0x5d0u;
+ if(arena&&(p[0x17c3]>1||rd(p+0x6e4)||rd(p+0x6e8)||rd(p+0x6ec)||
+    rd(p+0x70c)||rd(p+0x730)||rd(p+0x738)))return 0;
+ const size_t row=(arena?0xa84u:0x5d0u)+(p[0x2f6]==3?8u:0u);
  const gh_actor_motion_invocation *call=&motion->original_call;
  return bound_resource_rows(motion,row,row)&&!motion->start_frame_bits&&
-    motion->blend_frames==(row==0x5d0?3u:0u)&&motion->flags==(p[0x17c3]?2u:0u)&&
+    motion->blend_frames==(p[0x2f6]==3?0u:3u)&&motion->flags==(p[0x17c3]?2u:0u)&&
     call->complete&&call->release_previous&&call->model==motion->b.model&&
     call->resource==motion->b.resource&&call->resource_bytes==motion->b.resource_bytes&&
     call->work==motion->b.work&&call->motion_offset==motion->motion.offset&&
@@ -801,20 +807,26 @@ static int arena_md2_attack_pair(const uint8_t *p,const uint8_t *resource,
  return 0;
 }
 
-/* EM04's own MD2 shares EM02's skeleton checks below. These six calls
- * alone add mirror2 at start0/blend10, with raw t1 zero in each caller.
- * Keep the original per-action pair, including the rank-five SEQ switch. */
+/* EM04's own MD2 shares EM02's skeleton checks below. Keep 2557F8's
+ * separate air/landing blends and the movement callers' rank-five SEQ switch. */
 static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  const gh_actor_model *model=b->model;
  const uint8_t *p=model->root.bytes;
- if(flags!=2||start||blend!=10||p[0x17c3]!=1||p[0x2f6]||
+ if(flags!=2||start||p[0x17c3]!=1||
     !half(p+0x54a)||half(p+0x54a)>=0x8000u||rd(p+0x6e4)||rd(p+0x6e8)||
     rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738))return 0;
  const unsigned state=half(p+0x2f4),variant=p[0x2f7];
+ if(state!=0x0901&&(blend!=10||p[0x2f6]))return 0;
  size_t row;
  switch(state){
+ case 0x0901:
+  if(variant||rd(p+0x6f0)||rd(p+0x700)||rd(p+0x704))return 0;
+  if(!p[0x2f6]&&blend==3)row=0xa84;
+  else if(p[0x2f6]==2&&!blend)row=0xa8c;
+  else return 0;
+  break;
  case 0x0500: if(variant)return 0;row=0x830;break; /* 2133D0 */
  case 0x0700: if(variant>1)return 0;row=0x838;break; /* 214138 */
  case 0x0900: /* 21481C resolves variant2 once before 214BD8. */

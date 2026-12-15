@@ -902,12 +902,31 @@ static gh_actor_motion_status enemy_vertical_ray(gh_enemy202_move *s,uint8_t *p,
     return GH_ACTOR_MOTION_OK;
 }
 
-/* 2557F8 uses the default MD0 pair after the original 20DA18 roll.
- * A subsequent frame must still own the C1 selected by the preceding phase. */
+/* 20DA18 restores HP while the airborne ABC call is still bound. 2557F8
+ * indexes 441390/441580 with dependency minus 205 for lift and landing. */
+static int arena_md2_air_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    const uint8_t *lift=elf_span(s->elf,s->elf_bytes,0x4413a4,4);
+    const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x441594,4);
+    return word(p+0x564)==0x20a&&lift&&word(lift)==0x255914&&land&&word(land)==0x255d10&&
+        arena_md2_recovery_actor(s,p,0xac4)&&
+        !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_handle&&
+        !m->b.borrowed_resource_pools&&!m->b.borrowed_resource_snapshot_known&&
+        !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x70c)&&!word(p+0x730)&&!word(p+0x738);
+}
+
+/* A subsequent frame must still own the C1 selected by the preceding phase. */
 static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return half(p+0x2f4)==0x0901&&p[0x2f6]<=3&&!p[0x2f7]&&positive_hp(p)&&
-        registered_unarmed_em00_choice_owner(s,p)&&
+    if(half(p+0x2f4)!=0x0901||p[0x2f6]>3||p[0x2f7]||!positive_hp(p))return 0;
+    if(word(p+0x564)==0x20a){
+        if(!arena_md2_air_owner(s,p))return 0;
+        if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(s->runtime.motion);
+        return !p[0x17c3]&&p[0x17b8]==1&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)&&
+            half(p+0x3ac)==4&&bound_recovery_row(s,0xabc)&&completed_registered_motion_call(s,0,5,0);
+    }
+    return registered_unarmed_em00_choice_owner(s,p)&&
         gh_enemy_entry_model_is_default_counter(s->runtime.motion->b.model)&&
         gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)&&
         s->runtime.motion->b.resource_bytes>=0x5e0&&!word(p+0x6e4)&&!word(p+0x6e8)&&
@@ -926,6 +945,21 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->entry.b.work;
     uint32_t pc=0;
+    const int arena=enemy->entry.request.dependency_kind==0x20a||word(p+0x564)==0x20a;
+    /* A parked direct cue owns the new C1 before the phase byte advances.
+     * A parked dust effect similarly owns A8C while that byte is still 2. */
+    if(arena&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
+        const int landing=s->state1_phase>=DUST;
+        const unsigned phase=p[0x2f6];
+        if(!arena_md2_air_owner(s,p)||half(p+0x2f4)!=0x0901||p[0x2f7]||
+           (s->state1_phase==OPEN?(phase!=0&&phase!=2):
+            s->state1_phase<=JITTER?phase!=0:
+            s->state1_phase<DUST?(phase!=1&&phase!=2):
+            phase!=(s->state1_phase==DUST?2u:3u))||
+           (s->state1_phase>OPEN&&(!bound_recovery_row(s,landing?0xa8c:0xa84)||
+            !completed_registered_motion_call(s,0,landing?0:3,p[0x17c3]?2:0))))
+            return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     if(s->state1_phase==START){
         float xyz[3];
         if(!registered_air_recovery(s,p)||!position(actor,xyz)||!enemy->entry.b.init)
@@ -951,7 +985,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     }
     if(s->state1_phase==OPEN){
         const int landing=p[0x2f6]==2;
-        const unsigned row=landing?0x5d8u:0x5d0u;
+        const unsigned row=(arena?0xa84u:0x5d0u)+(landing?8u:0u);
         gh_actor_motion_call *call=&s->substate67_motion;
         s->reaction_resource_offset=row;
         if(!call->active){
@@ -960,6 +994,13 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
                 call,motion,&motion->b,word(pair),word(pair+4),0,landing?0:3,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
+        if(arena&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
+           call->blend_frames!=(landing?0u:3u)||call->flags!=(p[0x17c3]?2u:0u)||
+           call->next.model!=motion->b.model||call->next.work!=work||
+           call->next.resource_bytes!=motion->b.resource_bytes||call->next.borrowed_resource_owner||
+           call->next.borrowed_resource_entry||call->next.borrowed_resource_handle||
+           call->next.borrowed_resource_pools||call->next.borrowed_resource_snapshot_known))
+            return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         s->state1_phase=landing?DUST:VOICE;

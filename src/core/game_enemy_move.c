@@ -1885,20 +1885,27 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
     !word(p+0x5f0)&&heat_category(s)>=2;
 }
 
-/* The ordinary 20A entry in 443170 selects 259C08. The 20B630
- * recovery keeps the prior get-up bound until the new 2A8578 call. */
-static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
+static int arena_md2_recovery_actor(const gh_enemy202_move *s,const uint8_t *p,size_t extent)
 {
  const gh_enemy_entry *entry=s->runtime.entry;
  const gh_actor_motion *m=s->runtime.motion;
  if(!s->enemy||entry!=&s->enemy->entry||entry->object.view.bytes!=p||
     m!=&s->enemy->motion.motion||m->b.model!=&entry->initialize.model.model||
-    entry->b.work->room!=0x103||!r103_arena_em0a(entry)||
+    !entry->b.work||entry->b.work->room!=0x103||!r103_arena_em0a(entry)||
     !gh_effect_registered_em0a_charge_owner(m->b.model,&entry->object.view)||
     m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
     m->b.resource!=entry->resource.bytes||m->b.resource_bytes!=entry->resource.file_extent||
-    m->b.resource_bytes<0xb3c||p[0x17c3]>1||word(p+0x6ec)||word(p+0x6f0)||
+    m->b.resource_bytes<extent||p[0x17c3]>1||word(p+0x6ec)||word(p+0x6f0)||
     word(p+0x700)||word(p+0x704)||!positive_hp(p))return 0;
+ return 1;
+}
+
+/* The ordinary 20A entry in 443170 selects 259C08. The 20B630
+ * recovery keeps the prior get-up bound until the new 2A8578 call. */
+static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ if(!arena_md2_recovery_actor(s,p,0xb3c))return 0;
  if(!tail){
   if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7])return 0;
   if(!p[0x2f6])return arena_md2_fall_flip(s,p)||
