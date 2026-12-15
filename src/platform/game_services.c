@@ -8544,29 +8544,10 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   if(!status){w32((uint8_t *)s->b.work+0x610,kind);pickup->stage=2;}
   return status;
  }
- /* The four health pickups share the full-HP payout, recovery and sound
-  * calls. Each row carries the arguments of its original 1C0678 case. */
- static const struct health_pickup {
-  uint16_t kind;
-  float fraction;
-  int16_t gold,program;
- } health_items[]={
-  {0x3c1,0.2f,100,0xd3},
-  {0x3c8,0.3f,200,0xd2},
-  {0x3d0,1.0f,1000,0xdc},
-  {0x3d1,0.5f,500,0xdf}
- };
- if(kind==0x3c1||kind==0x3d6||kind==0x3d7||((kind==0x3c3||kind==0x3c4)&&room==0x105)){
+ const gh_om_health_pickup *heal=gh_om_item_health_001c0678(&s->om_factory,item,(uint16_t)kind);
+ if(kind==0x3d6||kind==0x3d7||((kind==0x3c3||kind==0x3c4)&&room==0x105)){
   const gh_om_object *owner=NULL;
   if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
- }
- const struct health_pickup *heal=NULL;
- for(size_t i=0;i<sizeof(health_items)/sizeof(health_items[0]);++i){
-  if(health_items[i].kind==kind&&gh_om_runtime_pickup_supported(room,kind)&&
-     (room!=0x100||(item->bytes[0x660]==1&&u32(item->bytes+0x634)==10))){
-   heal=&health_items[i];
-   break;
-  }
  }
  /* 429AC0[3D7-3BC] ->1C15CC. The registered D7 drop awards 1000
   * and issues CORE DE or the transformed player's 2:C8. */
@@ -8619,6 +8600,11 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    const uint16_t health=(uint16_t)(healed>maximum?maximum:healed);
    memcpy(player->bytes+0x54a,&health,2);
    w32(player->bytes+0x5f4,0);
+#ifdef GH_NATIVE_STARTUP_QA
+   fprintf(stderr,"QA_ITEM_RECOVERY {\"tick\":%u,\"room\":%u,\"kind\":%u,\"before\":%u,"
+     "\"after\":%u,\"maximum\":%u}\n",u32(work+0x210),room,(unsigned)kind,(unsigned)hp,
+     (unsigned)health,(unsigned)maximum);
+#endif
   }
   /* Original 13E2F8 returns without drawing. The live HUD consumes +24/+28. */
   const int devil=(u32(player->bytes+0x15f4)&0x1000u)!=0;

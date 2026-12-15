@@ -189,7 +189,7 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
  char path[24];snprintf(path,sizeof(path),"om/om%02x.dat",kind&255u);
  const int currency=kind==0x3c3||kind==0x3c4||kind==0x3d6||kind==0x3d7;
  size_t bytes;uint8_t *data=load(disc,path,&bytes);
- C(bytes==(kind==0x3c3?16480u:kind==0x3c4?16352u:currency?10208u:5472u));
+ C(bytes==(kind==0x3c8?9056u:kind==0x3c3?16480u:kind==0x3c4?16352u:currency?10208u:5472u));
  gh_stage_slots slots={0};gh_game_objects *resources=NULL;
  C(!gh_game_objects_create(&slots,1,&resources)&&!gh_stage_slots_reset(&slots,NULL));
  int added=0;C(!gh_game_objects_add_pinned_001fece0(resources,kind,data,bytes,&added)&&added);
@@ -225,6 +225,25 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
  C(!gh_om_r101_item_position_001c2630(object->initialization,(const uint8_t *)position));
  C(!memcmp(object->view.alias_f0,position,12)&&!memcmp(object->view.bytes+0x490,position,12));
  C((int16_t)(save[0x292]|save[0x293]<<8)==32);
+ if(kind==0x3c8){
+  uint8_t *p=object->view.bytes;
+  const uint32_t original_phase=w(p+0x2f4);
+  const uint8_t collected=p[0x660];
+  memcpy(p+0x2f4,&(uint32_t){0x40000},4);p[0x660]=1;
+  C(!w(p+0x630)&&!w(p+0x634));
+  const gh_om_health_pickup *row=gh_om_item_health_001c0678(&factory,&object->view,kind);
+  C(row&&row->fraction==0.3f&&row->gold==200&&row->program==0xd2);
+  memcpy(p+0x634,&(uint32_t){10},4);
+  C(row==gh_om_item_health_001c0678(&factory,&object->view,kind));
+  memset(p+0x634,0,4);p[0x660]=0;
+  C(!gh_om_item_health_001c0678(&factory,&object->view,kind));p[0x660]=1;
+  p[0x2f6]=5;C(!gh_om_item_health_001c0678(&factory,&object->view,kind));p[0x2f6]=4;
+  object->registered=0;C(!gh_om_item_health_001c0678(&factory,&object->view,kind));object->registered=1;
+  C(!gh_om_item_health_001c0678(&factory,&object->view,0x3c1));
+  memcpy(p+0x2f4,&original_phase,4);p[0x660]=collected;
+  C(!gh_om_factory_release(&factory));gh_game_objects_destroy(resources);free(data);work->room=old_room;
+  return;
+ }
  /* A vtable/MD match does not replace the creator, registry or source proof. */
  const uint32_t creator=object->item_creator;object->item_creator=0x3165b0;
  C(!gh_om_factory_runtime_item_owner(&factory,&object->view,kind,&owned));object->item_creator=creator;
@@ -480,6 +499,7 @@ int main(int argc,char**argv){C(argc==3);check_gold_queue();check_carry_entries(
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c4,0x105);
  C(!gh_om_runtime_pickup_supported(0x105,0x3e3)&&!gh_om_runtime_pickup_supported(0x104,0x3c3)&&
    !gh_om_runtime_pickup_supported(0x104,0x3c4));
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c8,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e1,0x101);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e0,0x101);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3de,0x101);

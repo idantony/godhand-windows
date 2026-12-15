@@ -7,6 +7,27 @@ static void put(uint8_t *p,uint32_t v){memcpy(p,&v,4);}
 static gh_object_step_status stop(gh_om_item_heat_benefit *c,uint32_t pc,uint32_t *out,gh_object_step_status status)
 {c->frontier=pc;*out=pc;return status;}
 
+/* 429AC0 -> 1C10F4 / 1C1004 / 1C0E50 / 1C0F18. +634 selects an
+ * attachment node in 1C2378. Ground drops reach the same benefit without one. */
+const gh_om_health_pickup *gh_om_item_health_001c0678(const gh_om_factory *factory,
+ const gh_title_player_view *view,uint16_t kind)
+{
+ static const gh_om_health_pickup rows[]={
+  {0x3c1,0.2f,100,0xd3},
+  {0x3c8,0.3f,200,0xd2},
+  {0x3d0,1.0f,1000,0xdc},
+  {0x3d1,0.5f,500,0xdf}
+ };
+ for(size_t i=0;i<sizeof(rows)/sizeof(rows[0]);++i){
+  if(rows[i].kind!=kind)continue;
+  const gh_om_object *owner=NULL;
+  if(!gh_om_factory_runtime_item_owner(factory,view,kind,&owner)||
+     word(view->bytes+0x2f4)!=0x40000u||view->bytes[0x660]!=1)return NULL;
+  return &rows[i];
+ }
+ return NULL;
+}
+
 static int benefit_owner(const gh_om_factory *factory,const gh_title_player_view *view,uint16_t kind,const gh_om_object **out)
 {
  if(out)*out=NULL;

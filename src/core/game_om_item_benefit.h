@@ -23,6 +23,12 @@ typedef struct gh_om_item_heat_benefit {
  uint8_t stage,bound,full,complete,cancelled;
 } gh_om_item_heat_benefit;
 /* Apply the price once before requesting the pickup cue. */
+typedef struct {
+ uint16_t kind;
+ float fraction;
+ int16_t gold,program;
+} gh_om_health_pickup;
+const gh_om_health_pickup *gh_om_item_health_001c0678(const gh_om_factory *,const gh_title_player_view *,uint16_t);
 gh_object_step_status gh_om_item_gold_001c2408(gh_core_save_view,const gh_boot_work *,uint32_t);
 /* Typed direct request from the live stage-3 roulette benefit. */
 int gh_om_item_roulette_sound_owner(const gh_om_item_heat_benefit *);
