@@ -4444,9 +4444,14 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
     const int grab=s->pending_ai_pc==0x234d30&&s->substate67_stage==180&&
         registered_default_grab_motion(s);
     const int released=(walking||chasing||manoeuvre||grab)&&registered_released_formation_owner(s,p);
+    /* 2146F0 (motion end) and 2147AC (rank check after root motion)
+     * share 262AA8. Keep the incoming 67C/684 pair and the original
+     * start/blend witness even when 2705D8 has chosen the next state. */
+    const int md1_turn=turn&&manoeuvre&&registered_md1_unarmed_walk(s,p)&&
+        completed_registered_motion_call(s,0,5,0);
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||(grab&&registered_exchanged_grab_owner(s,p))||registered_unarmed_destination_owner(s,p)||registered_released_triangle_reaction(s,p)||
-         registered_md1_approach_call(s,p)||
+         registered_md1_approach_call(s,p)||md1_turn||
          (word(p+0x564)==0x203&&registered_em02_destination_idle(s,p))||
          (word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||
