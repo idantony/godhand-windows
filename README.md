@@ -9,15 +9,27 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Standalone Windows input and rendering.** On `ec5f5969`, the ordinary
-Windows executable loaded a private copy of a prepared save through Load
-and Continue. Gene entered R103 at tick 538 and regained control at 1,463.
-The [hidden keyboard check](tools/hidden-r103.md) observed 45 ticks of
-forward movement, a Square attack at 1,512 and a captured backbuffer
-between ticks 1,517 and 1,518. The process presented 1,230 scene frames
-and exited normally. No enemy lost HP during this short check. The run used
-software mute and targeted window messages. Audible playback and physical
-controllers remain separate checks.
+**R103 clear and return to R101.** A CPU replay on `83e685d8` loaded
+a copy of a prepared R103 save. Gene defeated all three waves and both
+bosses. They reached zero HP at ticks 7,232 and 8,140. The room confirmed
+the defeats at 7,318 and 8,236. Gene returned through R102, chose Continue
+at the save map and regained control in R101 at 9,512 with 28 HP and no
+keycards. A second run matched all 9,828 controller samples and states
+plus 39 sound exit waits. All six profile files stayed unchanged. All 445 selected native tests
+passed on this build. Twenty optional checks were outside the run.
+
+**Direct3D verification.** On `413e2533`, the R103 fight and its aftermath
+matched the CPU replay for 8,790 controller samples, 8,790 states and 13
+sound exit waits. The device presented 8,407 scene frames and captured
+26 world and composite pairs with no reported renderer errors. This
+graphics check ends in R103. The two return doors were checked on CPU.
+
+**First hit in the standalone program.** The [hidden keyboard check](tools/hidden-r103.md)
+on `bb41ed94` loaded the save through Load and Continue. Square at tick
+1,648 hit enemy 2 at 1,659, reducing HP from 74 to 71. The test captured
+the next backbuffer and exited normally at 1,673 after 1,366 scene
+presentations. It used software mute and targeted window messages.
+Audible playback and physical controllers remain separate checks.
 
 **R103 arena, twin boss fight and Retry.** On `9c92a18b`, a prepared R103
 save led through all three waves. The room registered the sixth defeat at
@@ -31,7 +43,7 @@ states, including the restart, and all 26 audio waits. Direct3D presented
 6,755 scene frames with no draw skips or reported renderer errors. The run
 captured 24 paired world and composite frames. All 445 selected native tests
 passed on this build. A later CPU run on `5786108c` continued through tick
-7,363. Boss victory and the next story transition remain unverified.
+7,363. These earlier runs cover the defeat and retry branch.
 
 **From the R102 gate to the R103 arena.** Starting with a prepared R102 save,
 Gene fought through the double gate with 1 HP and took the next exit.
@@ -69,7 +81,12 @@ frames. Each replay skipped two early drawing intervals. Both reported
 zero renderer errors. All 444 selected native tests passed on this build.
 Twenty optional checks were outside the run.
 
-**R100 New Game.** A CPU run on `bb41ed94` with no existing save matched
+**R100 New Game.** On `83e685d8`, the room credited the eleventh of
+twelve defeats at tick 18,454. The CPU replay matched 19,613 recorded
+states. Gene had 2 HP and the last counted enemy had 50 HP. The gate
+was still closed. This route has yet to reach the prepared-save runs.
+
+**Earlier R100 run.** A CPU run on `bb41ed94` with no existing save matched
 18,500 recorded states and all 16,314 controller updates through the last
 poll at tick 18,458. The transformed enemy reached zero HP at 17,897.
 The room credited defeat 10 of 12 at 17,973. The two remaining targets
@@ -178,11 +195,21 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**独立 Windows 版的操作与画面。** 在 `ec5f5969` 上，普通版主程序通过「读档」和「继续」
-加载预备存档副本，第 538 步进入 R103，第 1,463 步恢复控制。
-[隐藏窗口键盘检查](tools/hidden-r103.md)记录到连续 45 步前进，第 1,512 步触发方块键攻击，
-在第 1,517 和 1,518 步之间截获实际后缓冲画面。程序共呈现 1,230 帧场景，正常退出。
-这次短测期间敌人没有掉血。测试使用软件静音和定向窗口消息，外放声音与实体手柄需单独验证。
+**打完 R103 后返回 R101。** 在 `83e685d8` 上，CPU 回放从 R103 预备存档副本开始，
+清完三波敌人并击败双 Boss。两名 Boss 分别在第 7,232 和 8,140 步血量归零，
+房间在第 7,318 和 8,236 步确认击败。Gene 经 R102 返回，在存档地图选择「继续」，
+第 9,512 步在 R101 恢复操作，剩 28 点血，持有 0 张钥匙卡。
+复跑的 9,828 组手柄输入和游戏状态、39 次声音退出等待全部一致，六个存档文件均未改变。
+该版本 445 项选定原生测试全部通过，另有 20 项可选检查未运行。
+
+**Direct3D 画面验证。** 在 `413e2533` 上，R103 战斗及战后阶段的 8,790 次手柄输入、
+8,790 步状态和 13 次声音退出等待均与 CPU 回放一致。实际呈现 8,407 帧场景，
+采集 26 对场景和界面合成画面，渲染器未报错。图形检查止于 R103，回程两扇门已通过 CPU 验证。
+
+**独立 Windows 版首次命中。** 在 `bb41ed94` 上，[隐藏窗口键盘检查](tools/hidden-r103.md)
+通过「读档」和「继续」加载存档。第 1,648 步按方块键，第 1,659 步命中编号 2 的敌人，
+使其血量从 74 降到 71。测试截取了紧接着呈现的后缓冲画面。程序共呈现 1,366 帧场景，
+第 1,673 步正常退出。测试使用软件静音和定向窗口消息，实体手柄和外放声音仍需单独验证。
 
 **R103 竞技场、双 Boss 战与重试。** 在 `9c92a18b` 上，从单独准备的 R103 存档打完三波敌人。
 房间在第 3,929 步登记第六次击破，第 3,988 步两名 Boss 各以 621 点生命登场。
@@ -193,7 +220,7 @@ substantial verified milestones.
 CPU 与原生 Direct3D 的 7,139 组手柄输入和游戏状态全部吻合，覆盖重试过程，26 次音频等待一致。
 Direct3D 全程未跳绘，实际呈现 6,755 帧场景，渲染器未报错。采集了 24 对场景与界面合成画面。
 该版本选中的 445 项原生测试全部通过。后续 `5786108c` 的 CPU 回放推进到第 7,363 步。
-尚未验证击败双 Boss 和后续剧情转换。
+这两次较早的回放覆盖了阵亡和重试分支。
 
 **从 R102 双扇门抵达 R103 竞技场。** 从 R102 预备存档开始，Gene 经战斗后以 1 点生命
 穿过双扇门。在 `6b6a8043` 的回放中，第 17,391 步按圆圈键走向出口，
@@ -220,7 +247,11 @@ Direct3D 回放的 17,004 组输入与状态全部吻合，前段跳过两段绘
 16,781 组输入和状态全部匹配，实际呈现 758 帧场景。两次回放均跳过前段两段绘制，
 渲染器均未报错。该版本通过了本轮选中的 444 项原生测试，另有 20 项可选检查未运行。
 
-**R100 新游戏实测。** 在 `bb41ed94` 上，从没有存档的新游戏开始，CPU 回放的 18,500 步状态
+**R100 新游戏实测。** 在 `83e685d8` 上，房间在第 18,454 步登记第 11 次击破，目标为 12 次。
+CPU 回放的 19,613 步状态全部一致。Gene 剩 2 点血，最后一名计数敌人剩 50 点血，门仍关闭。
+从新游戏出发的路线尚未接上上述预备存档流程。
+
+**较早的 R100 实测。** 在 `bb41ed94` 上，从没有存档的新游戏开始，CPU 回放的 18,500 步状态
 和截至第 18,458 步最后一次采样的 16,314 次手柄更新全部匹配。变身敌人在第 17,897 步生命归零，
 第 17,973 步房间登记第 10 次击破。剩余两名目标分别有 71 和 74 点生命，Gene 随后阵亡，
 门仍关闭。从新游戏连续打到 R103 的路线尚未打通。此版本 445 项选定原生测试全部通过，

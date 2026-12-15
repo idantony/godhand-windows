@@ -496,6 +496,15 @@ occur on three different updates. Track each with its own tick, room epoch
 and comparison coverage. In God Hand, pair `GODHAND_QA_R103_WAVE_TRACE=1`
 and enemy observations with `tools/summarize-r103-arena.py CASE --output NEW_JSON`.
 Use each epoch's `boss_hp.minimum_total` for a simultaneous reading.
+For multiple runs, use `--batch CASE_A CASE_B --output NEW_JSON`. Inspect
+integrity first, then the player's HP and heat at the shared minimum.
+Read each stamp's first zero and first positive death poll independently.
+If an input branch leads beyond its matched prefix, rerun the extension
+as the next reference before calling it reproduced. Carry room epoch,
+script clock and sample tick through that comparison. Reuse one original
+motion sample check for the Take and the Move after it changes the action.
+When a timer selects a clip, verify the clip that was actually bound. By
+the next contact the timer may have expired.
 Never combine separate minima from different ticks or room attempts.
 Read the emitted aggregate and script boundaries. A missing poll stays
 unknown even if every visible actor disappears.

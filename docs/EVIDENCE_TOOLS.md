@@ -829,6 +829,25 @@ same tick within one room epoch. An observed extension has no prior match.
 并行任务耗时有重叠。竞技场摘要中的 `boss_hp` 按房间轮次记录同一步的双人血量。
 不同步的最低值不可相加。新探索的部分只作观察。
 
+Compare several arena routes with both enemy observations and
+`GODHAND_QA_R103_WAVE_TRACE=1`. The report keeps each attempt separate.
+
+```powershell
+python -B tools/summarize-r103-arena.py --batch $left $right --output $report
+```
+
+Check `integrity` first. `minimum_total_player_alive` reads the three HP
+values on one tick. In `bosses_by_stamp`, compare `first_zero_hp` with
+`first_dead_poll_true`. The latter includes the room clock. Check comparison
+coverage for each event. `first_all_dead` requires both complete masks
+and an explicit confirmation on one poll. Check the exit separately.
+
+多条竞技场回放可用上面的批量命令比对。录制时需开启敌人观测与房间脚本跟踪。
+先查 `integrity`，再看各轮次 `minimum_total_player_alive` 中同一步的三方血量。
+`bosses_by_stamp` 分开记录每名敌人首次血量归零与房间首次确认死亡的时点，并标明
+比对范围。只有同一次轮询的两个掩码均完整且明确确认双 Boss 死亡，才会记录
+`first_all_dead`。另行核对离场与房间切换。
+
 To reconstruct the next MT draw for a focused test, run
 `python -B tools/inspect-replay-rng.py CASE_A CASE_B`. This reads the
 terminal state of each CPU replay in one bounded scan. Block zero starts

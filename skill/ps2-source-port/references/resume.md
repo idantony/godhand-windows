@@ -7,6 +7,35 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 clear, return doors and R100 eleventh credit
+
+- D/ordinary50-lab/hit01/checked.json records the first ordinary executable
+  hit, verified by `tools/check_hidden_r103.py CASE --require-first-hit`.
+  Square at 1648, stamp 2 HP 74 to 71 at 1659, present 1636, exit 0 at 1673.
+- D/ids57all.json binds source57 (413e2533), 445 selected tests, main and
+  both QA builds. D/device57 matches D/batch/win57/wait for 8790 input
+  and state pairs and 13 exit waits, 8407 scene frames, 26 capture pairs.
+  Tick 8140 shows the last hit and 8236 confirms the room poll in the
+  CPU trace. Use the recorded capture mapping to export private PNGs.
+- D/ids60all.json binds D/source60 (83e685d8), 445 tests, main, CPU
+  and eight launches. The controller route follows the R103 save route all the way back.
+  D/cont60proof matches D/batch/cont60/start through 9828 with 39 waits.
+  D/hp60proof.json shows the paired room polls. Do not substitute the
+  earlier D/batch/run55/first HP minimum for a room confirmation.
+  The left path releases Triangle after 8140. Right on source58 gets
+  both credits at 8134 with 52 HP, a different input branch.
+- From the clear, D/batch/face57.json turns toward the door and uses
+  Circle. R102 setup reads stamp 18 with flags cleared by 295498 and 37
+  HP. Use QA_EMS_SPAWN_STOP to compare a live page with its authored row.
+  The run43 path in D/batch/slope59.json climbs the ramp. Both CORE52
+  footsteps must retain native pitch and gain through the save map.
+  After tick 9412 use raw buttons 2 then 4096 as in D/batch/cont60.json. R101
+  starts at 9460. Control returns at 9512, with 28 HP and zero cards.
+  D/batch/key60/dash49 reaches the west room, interrupted at 9841.
+- The R100 verification directory's arenaWest60-exact.json compares
+  19613 states with west-last48. Credit 11 at 18454. The last target
+  has 50 HP. Keep this New Game branch separate from save-based routes.
+
 ## Standalone keyboard and R100 tenth room credit
 
 - D/main48/native and D/source48 identify ec5f5969. From a copy of
