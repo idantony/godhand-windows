@@ -16,6 +16,7 @@
 #include "game_enemy_row2.h"
 #include "game_enemy_damage.h"
 #include "game_effect_create.h"
+#include "game_effect_attack.h"
 #include "enemy_se_banks.h"
 #include "native_frontier_summary.h"
 #include "game_om_frame.h"
@@ -2842,8 +2843,24 @@ static int transform_fade_voice(const gh_se_voice_engine *s,const struct voice *
  return v->info.program==3&&w(p)==0x30000&&w(p+4)==0x01020002&&w(p+8)==0x26e&&
     w(p+12)==0x00230000&&w(p+28)==0x00ff0000&&w(p+32)==0x00060005&&w(p+40)==0xffff;
 }
+/* 21ADA8 chooses 6C0. Its ninth record requests EM27:23 on frame 66.
+ * 2CBF78 mode 2 uses the authored age 60. Authenticate C1 at reservation,
+ * then retain the certified descriptor/sample across subsequent AI changes. */
+static int card_swing_aged_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
+{
+ const uint8_t *p=v->descriptor;
+ if(v->direct_request||v->requested_program!=0x23||v->info.program!=0x23||v->info.bank<1||
+    w(p+4)!=0x0226000fu||w(p+8)!=0x255||w(p+12)!=0x00200000||w(p+16)!=0x00780078||
+    w(p+24)!=0x0064ff38||w(p+28)||w(p+32)!=0x003c0085||w(p+36)!=0x400)return 0;
+ if(v->registered_finite_voice)return 1;
+ if(!origin||origin->source_bank!=1||origin->source_program!=0x23||origin->record_index!=8||
+    !v->model->enemy_entry||!gh_effect_registered_r101_em27_long_source(
+      v->model,&v->model->enemy_entry->object.view))return 0;
+ const gh_actor_motion *m=v->model->motion_owner;
+ return v->request_key==&m->pending_sound&&h(m->pending_sound.sequence_record)==66;
+}
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
- gh_sound_span *sample,gh_sound_span *tail)
+ gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
  const uint8_t *p=v->descriptor;
  const unsigned flags=p[0x20],gain_flags=p[0x25];
@@ -2867,12 +2884,13 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
     high-low<0||high-low>32767||h(p+28)||p[31]||
-    (flags&~0x45u)||!(flags&4u)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
+    ((flags&~0x45u)&&!card_swing_aged_voice(v,origin))||!(flags&4u)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
     w(sample->data+4)>48000||h(sample->data+8)!=0x80ff||
     (h(sample->data+10)!=0x5fc0&&h(sample->data+10)!=0x5fcb)||w(sample->data+12))return 0;
+ if(flags==0x85&&(w(sample->data)||w(sample->data+4)!=16000||h(sample->data+10)!=0x5fcb))return 0;
  if(v->registered_transform_fade&&
     (w(sample->data)!=0x25fd0||w(sample->data+4)!=20000||w(sample->data+8)!=0x5fc080ffu))return 0;
  return 1;
@@ -2883,7 +2901,7 @@ static int registered_finite_voice_profile(const gh_se_voice_engine *s,const str
  if(!v->registered_finite_voice||!finite_voice_owner(s,v,v->finite_resource,v->finite_resource_bytes))return 0;
  uint8_t descriptor[48];gh_sound_span sample,tail;
  return !gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,descriptor)&&
-    !memcmp(descriptor,v->descriptor,48)&&finite_voice_parameters(s,v,&sample,&tail)&&
+    !memcmp(descriptor,v->descriptor,48)&&finite_voice_parameters(s,v,&sample,&tail,NULL)&&
     sample.data==v->finite_sample&&tail.data==v->finite_sample_tail&&tail.size==v->finite_sample_tail_bytes&&
     !memcmp(sample.data,v->finite_sample_descriptor,16)&&
     (!sample_bytes||!memcmp(sample_bytes,v->finite_sample_descriptor,16));
@@ -2964,7 +2982,7 @@ static void bind_finite_voice(gh_se_voice_engine *s,struct voice *v,const gh_seq
  FINITE_STAGE(4);
  if(!finite_voice_owner(s,v,resource,bytes))return;
  FINITE_STAGE(5);
- if(!finite_voice_parameters(s,v,&sample,&tail))return;
+ if(!finite_voice_parameters(s,v,&sample,&tail,origin))return;
  FINITE_STAGE(6);
  /* Direct finite calls arrive here without a SEQ birth witness. Capture
   * once; a later valid registration at the same address cannot renew it. */

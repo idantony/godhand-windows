@@ -1452,13 +1452,21 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
 
 /* 21F658 calls 2A8578 with a3=10 and t1=0. 2C7F00 emits 58:31
  * only in the frame-one window. The caller can already have advanced +430. */
-const uint8_t *gh_effect_registered_r101_em27_long_record(const gh_actor_model *model,
+const uint8_t *gh_effect_registered_r101_em27_long_source(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
  if(!gh_effect_registered_r101_em27_short_owner(model,actor)||actor->size<=0x17c3||
     w(actor->bytes+0x2f4)!=0x00011500u)return NULL;
  const uint8_t *record=own_attack_record(model,0x6b8,10,0x31);
  if(!record||record[6]||record[11])return NULL;
+ return record;
+}
+
+const uint8_t *gh_effect_registered_r101_em27_long_record(const gh_actor_model *model,
+ const gh_title_player_view *actor)
+{
+ const uint8_t *record=gh_effect_registered_r101_em27_long_source(model,actor);
+ if(!record)return NULL;
  const gh_actor_motion *m=model->motion_owner;
  if(m->sequence_stage||!m->sequence_effect_gate||!(actor->bytes[0x410]&0x80)||
     h(actor->bytes+0x3ae)!=1||memcmp(actor->bytes+0x41c,&m->sequence_time,4)||

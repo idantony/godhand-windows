@@ -173,8 +173,9 @@ static void verify_registered_default_core7(gh_enemy_entry *entry,gh_disc *disc,
  printf("PASS registered %s literalSEQ7 C1: %u original AFD20 stereo recordings/%u source/descriptor rejects, duplicate suppression, bind/AFD/output/source retries and detach; original zeroMT plus one committed altered-variant prefix, no audible/live claim\n",exchanged?"exchanged227":"default",positives,negatives);
 }
 #include "registered_card_fall_b4_fixture.inc"
+#include "registered_card_long_voice_fixture.inc"
 static void verify_registered_exchanged_core7(gh_enemy_entry *template,gh_disc *disc,
- gh_audio_registry *registry,const gh_actor_attached_sound_bindings *input)
+ gh_audio_registry *registry,const gh_actor_attached_sound_bindings *input,gh_dvd_jobs *dvd)
 {
  const int16_t room=template->b.work->room;
  const uint32_t flags=word((uint8_t *)template->b.work+0x5e4);
@@ -207,6 +208,7 @@ static void verify_registered_exchanged_core7(gh_enemy_entry *template,gh_disc *
  verify_registered_default_core7(&entry,disc,registry,input,1);
  verify_registered_default_grab134(&entry,disc,registry,input,1);
  check_card_fall_b4(&entry,disc,registry,input,&bundle);
+ check_card_long_voice(&entry,disc,registry,input,&bundle,dvd);
  C(!gh_enemy_entry_abort_prefix(&entry));free(data);
  template->b.work->room=room;*input->random=random;
 }

@@ -2475,7 +2475,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   if(!em03)check_registered_md1_lethal_core01(disc,&eb,&rr,registry,&binding,&rt);
   if(!em03){
    verify_registered_default_core7(entry,disc,registry,&binding,0);
-   verify_registered_exchanged_core7(entry,disc,registry,&binding);
+   verify_registered_exchanged_core7(entry,disc,registry,&binding,&dvd);
   }
   verify_registered_default_grab134(entry,disc,registry,&binding,0);
   {
