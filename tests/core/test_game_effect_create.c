@@ -70,7 +70,7 @@ static void test_r100_item_and_roulette_player_effects(const void *core,size_t c
  const uint32_t original_boost=w(player->bytes+0x5fc);
  const struct {unsigned index;int32_t mode;uint16_t existing_room,excluded_room;} groups[]={
   {0x0e,-1,0x103,0x101},{0x19,-1,0x103,0x101},{0x2e,-1,0x103,0x101},
-  {0x39,0,0x103,0x101},{0x4e,5,0x101,0x103}};
+  {0x39,0,0x103,0x101},{0x4e,5,0x101,0x103},{0x25,3,0x003,0}};
  work->room=0x100;put(player->bytes+0x2f4,0x00012b00);
  for(unsigned group=0;group<sizeof(groups)/sizeof(groups[0]);++group){
   put(player->bytes+0x5fc,groups[group].index==0x4e?600:original_boost);
@@ -103,7 +103,18 @@ static void test_r100_item_and_roulette_player_effects(const void *core,size_t c
    work->room=0x100;
    C(gh_effect_player_attachment_emitter_is_bound(&view)==existing);
    bound+=(unsigned)existing;
-   work->room=groups[group].excluded_room;C(!gh_effect_player_attachment_emitter_is_bound(&view));
+   if(groups[group].index==0x25){
+    C(existing);
+    gh_effect_emitter_view stale=view;stale.creator_identity=0;
+    C(!gh_effect_player_attachment_emitter_is_bound(&stale));
+    stale=view;stale.serial++;
+    C(!gh_effect_player_attachment_emitter_is_bound(&stale));
+    stale=view;stale.part=model->parts;
+    C(!gh_effect_player_attachment_emitter_is_bound(&stale));
+   }else{
+    work->room=groups[group].excluded_room;
+    C(!gh_effect_player_attachment_emitter_is_bound(&view));
+   }
    work->room=0x100;
    if(existing){
     gh_effect_emitter_view foreign=view;foreign.selector=NULL;
@@ -116,6 +127,7 @@ static void test_r100_item_and_roulette_player_effects(const void *core,size_t c
   if(!bound)fprintf(stderr,"R100 Roulette effect%02X returned%d rows%u occupancy%08X has no bound player emitter\n",
     groups[group].index,call.original_return,call.row,w(emitters+0x26000));
   C(bound&&!memcmp(&random,&completed,sizeof(random)));
+  if(groups[group].index==0x25)C(bound==11);
   gh_game_effects *copied=malloc(sizeof(*copied));C(copied);*copied=*effects;
   struct gh_effect_native *native=effects->native;C(native);
   C(gh_effect_create_begin_native_shutdown(copied)==GH_EFFECT_ARGUMENT&&

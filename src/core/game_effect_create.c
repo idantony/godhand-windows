@@ -2882,8 +2882,11 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
   for(unsigned i=0;i<15;++i)if(player_attack_boost_row(record,i))return 1;
   return 0;
  }
+ /* The player Heat update selects CORE 25 by gauge and costume, including
+  * after a room change. Require the live creator checked above and its
+  * authored row instead of inferring the emitter's owner from the room. */
  if(profile==0x00250000u&&w(payload+0x110)==3&&view->model->work&&
-    view->model->work->room>=0x100&&view->model->work->room<=0x103){
+    view->creator_identity&&view->model->parts_ready){
   const unsigned part=record[0xbe],type=record[0x133];
   const uint32_t flags=w(record+4),header=w(record);
   if(part>=view->model->part_count||view->part!=view->model->parts+part||
@@ -4035,7 +4038,10 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
      w(payload+4)||w(payload+8)||w(payload+0x10))return GH_EFFECT_UNSUPPORTED;
  }else if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
- *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=n->emitters+(size_t)slot*0x260,.payload_size=0x260,.first_esp_child=m->first_esp_child,.creator=(m->counter_handle||m->burst.handle)?s:NULL,.creator_identity=(m->counter_handle||m->burst.handle)?n->identity:0,.cleanup_only=m->ambient_destroying};return GH_EFFECT_OK;
+ uint8_t *payload=n->emitters+(size_t)slot*0x260;
+ const int with_owner=m->counter_handle||m->burst.handle||w(payload+0x18c)==0x00250000u;
+ *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=payload,.payload_size=0x260,.first_esp_child=m->first_esp_child,
+   .creator=with_owner?s:NULL,.creator_identity=with_owner?n->identity:0,.cleanup_only=m->ambient_destroying};return GH_EFFECT_OK;
 }
 
 static int om307_esp04_row(const gh_game_effects *owner,uint32_t profile,gh_effect_view row)
