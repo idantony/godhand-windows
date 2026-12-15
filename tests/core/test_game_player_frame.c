@@ -12,6 +12,7 @@
 #include "game_scene_exit_leaves.h"
 #include "game_om307.h"
 #include "game_om346.h"
+#include "game_om323.h"
 #include "disc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -524,7 +525,7 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   C(!gh_core_save_game_level_001fa010((gh_core_save_view){save,sizeof(save)},elf,elf_size,&rank));
   if(rank==2){rank2_points=points;break;}}
  C(rank==2);
- for(unsigned trial=0;trial<=21;++trial){
+ for(unsigned trial=0;trial<=30;++trial){
   memset(player_raw,0,sizeof(player_raw));C(!gh_title_player_construct_00107e40(player_raw,sizeof(player_raw),&player.view));
   memset(source_raw,0,sizeof(source_raw));C(!gh_om307_construct_00188f80(source_raw,0xce0,&source));
   put(source_raw+0x2f4,0x00000202);memcpy(source_raw+0x2fe,&(uint16_t){0x307},2);work.room=0x100;memcpy(take.bytes,take_original,sizeof(take_original));
@@ -552,6 +553,17 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   if(trial==19)put(source_raw+0x2f4,0x00000302);
   if(trial==20)put(source_raw+0x2f4,0x00000402);
   if(trial==21)put(source_raw+0x2f4,0x00010102);
+  if(trial>=22){
+   C(!gh_om323_construct_00197680(source_raw,0x9e0,&source));
+   const unsigned phase=trial<=24?trial-21:trial==25?4:1;
+   put(source_raw+0x2f4,(phase<<8)|2u);memcpy(source_raw+0x2fe,&(uint16_t){0x323},2);
+   put(source_raw+0x9d0,phase>=3?0xc0000000u:0x80000000u);
+   if(trial==26)put(source_raw+0x9d0,0);
+   if(trial==27)put(take.bytes+0x60,1);
+   if(trial==28)put(source_raw+0x214,0x426e78);
+   if(trial==29)source_raw[0x2f6]=1;
+   if(trial==30)source.size--;
+  }
   om307_take_probe probe={.reject_sound=1,.reject_abort=1,.player=&player.view};
   gh_actor_model model={.root=player.view,.work=&work};model.native_identity=&model;
   gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,.save={save,sizeof(save)},.elf=elf,.elf_bytes=elf_size,
@@ -561,7 +573,7 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   gh_game_player_frame frame={.b=b,.bound=1,.stage=10,.damage_stage=trial==16?4:3,
     .pending_damage=10,.pending_damage_kind=0x53};
   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK);
-  if((trial>=5&&trial<=17)||trial>=20){C(frame.frontier==0x12c0f8&&frame.damage_stage==4&&
+  if((trial>=5&&trial<=17)||trial==20||trial==21||trial>=25){C(frame.frontier==0x12c0f8&&frame.damage_stage==4&&
     (w(player_raw+0x548)>>16)==old_hp&&!w(init->heat+4)&&!probe.sounds);}
   else{
    const unsigned next_hp=trial==1?82:trial==2?0:trial==3?6:trial==18?64:85;
@@ -588,7 +600,7 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
  }
  C(!gh_hitarea_shapes_abort(init,&pc)&&!gh_game_object_pool_release_001fdfa8(init,&pc));
  int freed;C(!gh_collision_pairs_free_002a7280(&pairs,&freed)&&freed&&!gh_collision_pairs_release(&pairs)&&!gh_heap_destroy(heap));
- free(init);puts("PASS real OM307->PL00 collision ledger Give53/raw10: states0102/0202/0302, observed rank1 HP69->64, rank2/5/lethal, oldOM346,15 typed/tuple negatives, CORE6E+abort retry and common53 selectors without RNG");
+ free(init);puts("PASS real OM307->PL00 collision ledger Give53/raw10: states0102/0202/0302, observed rank1 HP69->64, rank2/5/lethal, OM346 and OM323 substate1..3, inactive and invalid sources, CORE6E+abort retry and common53 selectors without RNG");
 }
 
 static gh_player_init_status pause_rise_bind(void *opaque,const gh_player_motion_request *request,uint32_t *pc)

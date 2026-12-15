@@ -7622,6 +7622,9 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   else if(((kind==0x331&&s->b.work->room==0x102)||(kind==0x332&&s->b.work->room==0x104))&&
           model->root.original_vtable214==0x425c78)
    opened=gh_effect_create_om331_break_begin_0019ca58(call,position);
+  else if(kind==0x323&&s->b.work->room==0x100&&model->root.original_vtable214==0x424f28&&
+          model->root.size==0x9e0&&u32(model->root.bytes+0x2f4)==2&&u32(model->root.bytes+0x5f0)==1)
+   opened=gh_effect_create_om307_break_begin_00306838(call,u32(model->root.bytes+0x5ec));
   else if(kind==0x307&&s->b.work->room==0x100&&model->root.original_vtable214==0x423608&&
           model->root.size>=0xce0&&u32(model->root.bytes+0x5f0)==1)
    opened=gh_effect_create_om307_break_begin_00306838(call,u32(model->root.bytes+0x5ec));
@@ -9710,6 +9713,7 @@ gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh
      (q->original_entry==0x1a8730&&q->original_vtable==0x427880)||
      (q->original_entry==0x199df8&&q->original_vtable==0x4251c0)||
      (q->original_entry==0x19f130&&q->original_vtable==0x4267f8)||
+     (s->b.work->room==0x100&&q->original_entry==0x197708&&q->original_vtable==0x424f28)||
      (q->original_entry==0x1a0df0&&q->original_vtable==0x426e78)||
      (q->original_entry==0x1c91b0&&q->original_vtable==0x42aa98)||
      (s->b.work->room==0x200&&q->original_entry==0x1b87f0&&q->original_vtable==0x428c20)||
