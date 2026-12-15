@@ -1768,6 +1768,21 @@ int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_pla
 /* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
  * table and the clear prefix of 21A654's 1AC both reach 20CE78 for
  * Give07. Check the completed sample, not the advanced +430 cursor. */
+int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    if(!enemy||!p||p!=enemy->entry.object.view.bytes||!r100_stamp8(enemy,p)||
+       word(p+0x16c4)!=3||word(p+0x16d0)!=0x24200202u||!ordinary_square_sequence(p))return 0;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const unsigned action=word(p+0x2f4);
+    /* 20CEE8 replaces the action with 0A00 before the next Move.
+     * The completed call still names the attack or the grab windup. */
+    if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+       !owned_reaction_invocation(enemy))return 0;
+    if((action==0x14b00u||action==0xa00u)&&md0_grab_windup(m,p))return 1;
+    return (action==0x11500u||action==0xa00u)&&
+        md0_attack_sample(m,p,0x11500u,0,half(p+0x3ac));
+}
+
 static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_t *p,
     uint16_t effect,uint32_t action,uint32_t behavior,uint32_t status)
 {
@@ -1782,12 +1797,7 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
     if((!idle&&!close&&!advancing)||!registered_em00_square(enemy,p,effect)||
        !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model)||
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
-    if(advancing){
-        /* ordinary_square_sequence already rejects 012C. Preserve the
-         * other clip bits and validate them against the actual frame. */
-        if(action==0x14b00u)return md0_grab_windup(m,p);
-        return m->sequence_time<m->motion.frames&&md0_attack_sample(m,p,action,0,half(p+0x3ac));
-    }
+    if(advancing)return gh_enemy_em00_approach_counter_sample(enemy,p);
     if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x98,10,0,0);
     return m->sequence_time<10&&arena_motion_sample(m,p,0x1ac,10,4,0);
 }
@@ -5231,8 +5241,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * counter is active. Its current skill may already name the next punch. */
     /* 20AF18/B02C/B05C do not read packed state or authored flag20000000.
      * The registered owner and retained Take select the same counter window. */
-    const int rank2_counter_retake=rank==2&&dependency==0x202&&enemy->entry.initialize.model.occurrence==4&&
-        opening_move==0x01016900u&&effect==7&&
+    const gh_actor_motion *guard_motion=&enemy->motion.motion;
+    const int approach_guard=rank==2&&effect==7&&opening_move==0x01016900u&&
+        dependency==0x200&&r100_stamp8(enemy,p)&&
+        enemy->entry.initialize.model.occurrence==0&&word(p+0x16c4)==3&&
+        word(p+0x16d0)==0x24202602u&&guard_motion->sequence_time>=0&&
+        guard_motion->sequence_time<guard_motion->motion.frames&&
+        gh_enemy_entry_model_has_registered_resource(guard_motion->b.model)&&
+        owned_reaction_invocation(enemy)&&arena_motion_sample(guard_motion,p,0x39c,3,1,0xc0);
+    const int rank2_counter_retake=rank==2&&opening_move==0x01016900u&&effect==7&&
+        ((dependency==0x202&&enemy->entry.initialize.model.occurrence==4)||approach_guard)&&
         registered_default_contact_owner(enemy,p,effect)&&registered_default_counter_owner(enemy,body,player);
     const int expired_em27=dependency==0x227&&rank==1&&effect==7&&
         r105_expired_counter_take(enemy,p,body,player,0);

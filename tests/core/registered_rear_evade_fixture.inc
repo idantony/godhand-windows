@@ -19,12 +19,13 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
  const float *saved_rate=enemy->b.canonical_rate;
  const gh_game_mt saved_mt=e->b.init->random;
  const gh_boot_work saved_work=*work;
- const unsigned rows[]={0x2e8,0x2e0,0x98,0x1ac,0x784,0x78c};
- const float samples[]={72,40,12,9,42,41};
+ const unsigned rows[]={0x2e8,0x2e0,0x98,0x1ac,0x784,0x78c,0x12c,0x50c};
+ const float samples[]={72,40,12,9,42,41,11,11};
  work->canonical_rate574=1;enemy->b.canonical_rate=&work->canonical_rate574;
  word_at((uint8_t *)work+0x55c,0x3f800000);
- for(unsigned trial=md1?4:0;trial<6;trial++){
-  const unsigned row=rows[trial],variant=trial!=2&&trial!=3,mirror=trial==1;
+ const int approach=work->room==0x100&&e->request.entry_number==8;
+ for(unsigned trial=approach?6:md1?4:0;trial<(approach?8u:6u);trial++){
+  const unsigned row=rows[trial],variant=trial<2||trial==4||trial==5,mirror=trial==1;
   memcpy(p,baseline,GH_EM202_BYTES);unsigned cues=0;
   landing_release_probe release={.actor=&model->root,.reject=1};
   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=model,.work=work,.resource=r,
@@ -34,6 +35,11 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
   p[0x17b9]=!md1;p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;p[0x17c3]=(uint8_t)mirror;
   word_at(p+0x548,variant?0x003e004a:0x004a004a);word_at(p+0x17ac,74);word_at(p+0x17b4,variant?12:4);
   word_at(p+0x17c4,UINT32_MAX);word_at(p+0x2f4,variant?0x101:trial==2?0:0x1500);
+  if(approach){
+   word_at(p+0x2f4,row==0x50c?0x14b00:0x11500);
+   word_at(p+0x548,(53u<<16)|74u);word_at(p+0x17ac,53);word_at(p+0x17b4,6);
+   word_at(p+0x16c4,3);word_at(p+0x16d0,0x24200202);word_at(p+0x16d4,0x08000000);
+  }
   gh_actor_motion_call old={0};uint32_t pc=0;int ended=0;
   C(!gh_actor_motion_call_open_parameters_002a8578(&old,m,&m->b,read_word(r+row),read_word(r+row+4),
       0,variant?2:10,mirror?2:0,1)&&!gh_actor_motion_call_step_002a8578(&old));
@@ -47,7 +53,7 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
    gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x214de0};
    const gh_actor_motion saved=*m;const gh_object_view resource=e->resource;
    switch(bad){
-   case 0:if(trial<4)p[0x640]^=1;break;
+   case 0:if(trial<4||approach)p[0x640]^=1;break;
    case 1:e->resource.source.owner=NULL;break;
    case 2:m->original_call.release_previous=0;break;
    case 3:m->original_call.candidate_offset++;break;
@@ -70,14 +76,18 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
      !memcmp(&before,&e->b.init->random,sizeof(before)));
    *m=saved;e->resource=resource;memcpy(p,raw,sizeof(raw));enemy->timers.room_weapon_handle=0;
   }
-  if(trial>=4)continue;
+  if(trial==4||trial==5)continue;
   if(!variant){
    C(!gh_actor_motion_parameters_supported(&m->b,read_word(r+0xec),read_word(r+0xf0),0x40800000,3,0x40));
    C(!gh_actor_motion_parameters_supported(&m->b,read_word(r+0xec),read_word(r+0xf0)+4,0x40a00000,3,0x40));
   }
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x214de0};
   gh_actor_motion_call *call=&move.substate67_motion;
-  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x306200&&
+  const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
+  if(move.frontier!=0x306200)fprintf(stderr,"evade binding row%X pc%X at %g flags%X check%d hp%u release%u\n",
+    row,move.frontier,m->sequence_time,p[0x3ac]|(p[0x3ad]<<8),gh_enemy_em00_approach_counter_sample(enemy,p),
+    read_word(p+0x548)>>16,release.attempts);
+  C(status&&move.frontier==0x306200&&
     release.attempts==1&&call->release_previous&&call->start_frame_bits==(variant?0:0x40a00000u)&&
     call->flags==(mirror?0x42:0x40)&&call->blend_frames==3&&
     call->motion_offset==read_word(r+0xec)&&call->candidate_offset==read_word(r+0xf0)&&
