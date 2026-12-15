@@ -63,7 +63,8 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   const unsigned split=kind==0x3e||kind==0x42;
   const unsigned deflect=kind==0x49;
   const unsigned charge=kind==0x42&&bank==0&&cue==0xf5;
-  const unsigned resume_sound=split||bank==0||timed_md2;
+  const unsigned boss_short=arena_boss&&kind==0x37;
+  const unsigned resume_sound=split||bank==0||timed_md2||boss_short;
   const unsigned retained=split?take_power/4u:0u;
   gh_game_init_state *init = bindings->entry.init;
   const gh_game_mt saved_random=init->random;
@@ -106,13 +107,15 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
    * leaves PL00's abort and stop handles untouched. */
   uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
   CHECK(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
-  memcpy(raw + 0x548, &(uint32_t){0x00640064}, 4);
+  const uint32_t initial_hp=boss_short?55u:100u;
+  const uint32_t health=(initial_hp<<16)|100u;
+  memcpy(raw + 0x548, &health, 4);
   memcpy(raw + 0x54c, &(uint32_t){0}, 4);
   memcpy(player.view.alias_f0, actor->view.alias_f0, 16);
   if(!md1_deflect){
-    memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:arena_boss?0x00014200:charge?0x00031a00:kind==0x42?0x00014500:0x00011500}, 4);
+    memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:arena_boss&&split?0x00014200:charge?0x00031a00:kind==0x42?0x00014500:0x00011500}, 4);
     memcpy(p + 0x76c, &scale, 4);
-    memcpy(p + 0x3ac, &(uint16_t){1}, 2);
+    memcpy(p + 0x3ac, &(uint16_t){boss_short?0x941:1}, 2);
     const uint32_t give[5] = {profile, give_power, kind, bank, cue};
     memcpy(p + 0x1870, give, 18);
     memcpy(p + 0x1884, give, 18);
@@ -121,7 +124,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
                            .runtime = {&enemy->entry, &enemy->b, &enemy->nodes,
                                        &enemy->hitareas, &enemy->motion.motion,
                                        &enemy->timers},
-                           .pending_ai_pc = arena_boss?0x230f20:charge?0x224090:kind==0x42?0x232500:0x21a538};
+                           .pending_ai_pc = arena_boss&&split?0x230f20:charge?0x224090:kind==0x42?0x232500:0x21a538};
   if(md1_deflect){
     /* The caller just finished the actual Move, including the 3BC bind,
      * impact, F6 and Give. Preserve that unit and its original motion. */
@@ -192,9 +195,10 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         source == &actor->view && word(take.bytes + 0x4c) == take_power &&
         word(take.bytes + 0x44) == (kind<<16|cue) &&
         word(take.bytes + 0x40) == bank && (word(take.bytes + 0x60) & 1));
-  /* The committed ledger remains valid after the producer changes AI rows. */
-  if(!deflect&&(!arena_md2||stamp==4||timed_md2))memcpy(p + 0x2f4, &(uint32_t){0}, 4);
-  if(arena_boss||(arena_md2&&stamp==4)||timed_md2){
+  /* Keep EM14 on the observed 1500p1 row. EM15 advances after Give. */
+  const unsigned keep_short=boss_short&&stamp==0;
+  if(!deflect&&!keep_short&&(!arena_md2||stamp==4||timed_md2))memcpy(p + 0x2f4, &(uint32_t){0}, 4);
+  if((arena_boss&&!keep_short)||(arena_md2&&stamp==4)||timed_md2){
     /* Later AI parameters cannot rescale or replace the published Take. */
     memcpy(p+0x1874,&(uint32_t){999},4);
     memcpy(p+0x76c,&(uint32_t){0},4);
@@ -238,7 +242,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     CHECK(gh_game_player_frame_00108ab0(&frame, &pb) ==
               GH_PLAYER_FRAME_UNSUPPORTED &&
           frame.frontier == 0x12c0f8 && frame.damage_stage == 4 &&
-          word(raw + 0x548) == 0x00640064 && !probe.sounds &&
+          word(raw + 0x548) == health && !probe.sounds &&
           !word(init->heat + 4));
   }
   init->enemy_actors[slot] = published;
@@ -282,7 +286,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     if (wrong == 8)
       memcpy(take.bytes + 0x60, &(uint32_t){0}, 4);
     if (wrong == 9)
-      memcpy(take.bytes + 0x46, &(uint16_t){split?0x37:0x3e}, 2);
+      memcpy(take.bytes + 0x46, &(uint16_t){split?0x37:boss_short?0x3d:0x3e}, 2);
     if (wrong == 10)
       frame.pending_damage = (int32_t)take_power + 1;
     if (wrong == 11)
@@ -326,7 +330,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     for (unsigned retry = 0; retry < 2; ++retry)
       CHECK(gh_game_player_frame_00108ab0(&frame, &pb) ==
                 GH_PLAYER_FRAME_UNSUPPORTED &&
-            frame.frontier == 0x12c0f8 && word(raw + 0x548) == 0x00640064 &&
+            frame.frontier == 0x12c0f8 && word(raw + 0x548) == health &&
             !word(init->heat + 4) && !probe.sounds);
     memcpy(take.bytes + 0x44, &cue, 2);
     memcpy(take.bytes + 0x40, &bank, 4);
@@ -466,7 +470,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     for(unsigned i=0;i<64;++i)if(init->enemy_actors[i])memcpy(((gh_game_title_player *)init->enemy_actors[i])->view.bytes+0x54c,&saved_cooldown[i],4);
     memcpy((uint8_t*)bindings->entry.work+0xac,&saved_ac,4);memcpy((uint8_t*)bindings->entry.work+0xb0,&saved_b0,4);memcpy((uint8_t*)bindings->entry.work+0x210,&saved_clock,4);
   }
-  printf("PASS registered unarmed stamp%u kind%02X real Give%u -> Take%u HP100->%u once; retained source and rejection/retry checks\n",stamp,kind,give_power,take_power,expected_hp);
+  printf("PASS registered unarmed stamp%u kind%02X real Give%u -> Take%u HP%u->%u once; retained source and rejection/retry checks\n",stamp,kind,give_power,take_power,initial_hp,expected_hp);
   if(split)printf("SPLIT_TAKE kind%X immediate%u retained%u CORE%X score900->580 single-successful-sound\n",kind,take_power-retained,retained,probe.program);
   return 0;
 }

@@ -1365,10 +1365,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        ((flank_take_power==40&&s->pending_damage==30&&flank_residual==10)||
         (flank_take_power==60&&s->pending_damage==45&&flank_residual==15&&
          w(source->bytes+0x1874)==40&&w(source->bytes+0x1878)==0x3e))));
-   /* 109928 forwards a default-bank Take3D without the quarter-power
-    * residual used by falls. Its source may have advanced its Give sequence. */
-   const int boss_light_take=source_kind==0x204&&s->pending_damage_kind==0x3d&&
-     half(take+0x46)==0x3d&&w(take+0x60)==3&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+   /* 41B950 and 41B968 both dispatch to 109A04. Use the committed
+    * Take37/3D power, already scaled at 260C4C, even after the AI advances. */
+   const int boss_light_take=source_kind==0x204&&
+     (s->pending_damage_kind==0x37||s->pending_damage_kind==0x3d)&&
+     half(take+0x46)==s->pending_damage_kind&&w(take+0x60)==3&&
+     override_bank==UINT32_MAX&&!half(take+0x44)&&
      !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
      registered_arena_boss_source(b,source,stamp);
    /* 109928's original 3E dispatch splits the committed Take power at
