@@ -1025,6 +1025,7 @@ static int registered_arena_boss_owner(const gh_enemy202_move *s,const uint8_t *
 /* 2DCD50 checks the same manager, geometry and visibility gates for all
  * admitted recipients. The actor selects the prompt only after ChkLine. */
 static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
+static int card_getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
 
 static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p)
@@ -4350,7 +4351,16 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
             enemy_decision(p,0,0x6c,1);
         }else{
             if(manager[0x53c])return GH_ACTOR_MOTION_OK;
-            if(special>0)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(special>0){
+                /* 262CB4..262CD0 checks stun after 293100, before
+                 * the periodic pickup or any further attack choice. */
+                if(!registered_card_stun_owner(s,p)||half(p+0x2f4)!=0x0d01||
+                   !registered_em00_getup_motion(s)||!card_getup_stun_interval(s,p))
+                    return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+                enemy_decision(p,1,0xf,0);
+                *chosen=1;
+                return GH_ACTOR_MOTION_OK;
+            }
             if(distance<25.0f&&((word(work+0x210)^word(p+0x17d0))&7u)==0&&
                 !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&!word(p+0x6f0)){
                 gh_actor_motion_status status=enemy_periodic_pickup_00272588(s,p,chosen);

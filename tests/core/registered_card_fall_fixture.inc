@@ -12,6 +12,7 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
  put(player->bytes+0x15f4,0x520);
  size_t room_bytes,core_bytes;
  const int west=e->b.work->room==0x105;
+ const uint8_t busy=init->enemies[0x53c];
  C(west||e->b.work->room==0x101);
  uint8_t *room_data=load(disc,west?"st1/r105.dat":"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
  gh_bundle room;C(!gh_bundle_open(room_data,room_bytes,&room));
@@ -81,7 +82,7 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x26ef60&&
     word(p+0x2f4)==0x10701&&effect->serial==serial&&audio.calls==2&&release.sentinel_calls==2&&
     !memcmp(&after,&init->random,sizeof(after)));
-  if(side&&!stunned)check_card_falling_take(disc,enemy,player,elf,elfBytes);
+  if(side||stunned)check_card_falling_take(disc,enemy,player,elf,elfBytes);
   for(unsigned frame=1;frame<=14;frame++){
    gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
    C(!gh_enemy202_move_bind_impact(&step,&effects));
@@ -102,20 +103,51 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
    }
    else C(!(word(p+0x3ac)>>16));
   }
-  if(west&&!stunned){
+  if(west){
    const gh_game_mt landed=init->random;
    gh_game_mt expected=landed;uint32_t mirror=0;
    if(flip)C(!gh_game_mt_next_0030f348(&expected,&mirror));
-   for(unsigned frame=15;frame<=(flip?50u:77u);frame++){
+   /* Give12 can leave a live stun, or reach the threshold as the
+    * fall ends. Only the latter should select 368 and play 8C. */
+   const int fresh=stunned&&!side;
+   const unsigned rise=stunned&&!fresh?0x358:0x368;
+   const unsigned last=stunned==2?(fresh?93u:118u):(fresh?83u:105u);
+   if(stunned)init->enemies[0x53c]=stunned==2;
+   uint32_t wake=0;
+   for(unsigned frame=15;frame<=(flip?50u:stunned?last+1:77u);frame++){
     if(flip&&frame==47)put(p+0x1734,0x3f800000);
-    gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
+    gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
     C(!gh_enemy202_move_bind_impact(&step,&effects));
     p[0x434]&=(uint8_t)~8u;put(p+0x16d0,word(p+0x16d0)&0x77288b82u);
+    if(stunned&&frame==last+1){
+     const gh_game_mt prior_rng=init->random;
+     C(word(p+0x2f4)==0xf01&&p[0x436]==(stunned==2)&&(word(p+0x3ac)&0xffff)==0x10);
+     for(unsigned bad=0;bad<2;bad++){
+      gh_enemy202_move denied=step;
+      if(bad)m->original_call.candidate_offset+=4;
+      else put(p+0x3ac,0);
+      C(gh_enemy202_move_00208be0(&denied,enemy,player,elf,elfBytes)&&denied.frontier==0x24c0f0&&
+        word(p+0x2f4)==0xf01&&!memcmp(&prior_rng,&init->random,sizeof(prior_rng)));
+      if(bad)m->original_call.candidate_offset-=4;
+      else put(p+0x3ac,0x10);
+     }
+    }
     if(frame==48){
      C(word(p+0x2f4)==(flip?0x1401:0xd01)&&p[0x436]&&m->sequence_time==47);
      m->original_call.flags^=2;
      C(gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes)&&step.frontier==0x24c0f0);
      m->original_call.flags^=2;
+     if(fresh){
+      put(p+0x17cc,0);put(p+0x5b4,200);put(p+0x16d0,word(p+0x16d0)&~0x80u);
+      audio.pause=1;const unsigned n=audio.calls;
+      C(gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes)&&step.frontier==0x2cba48&&
+        step.recovery.phase==1&&audio.calls==n+1&&!audio.bank&&audio.program==0x8c&&
+        word(p+0x17cc)==0x43160000&&!word(p+0x5b4)&&!memcmp(&expected,&init->random,sizeof(expected)));
+      m->original_call.flags^=2;
+      C(gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes)&&audio.calls==n+1);
+      m->original_call.flags^=2;audio.pause=0;
+      C(!gh_game_mt_next_0030f348(&expected,&wake));
+     }
     }
     status=gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
     if(step.frontier!=0x26ef60)
@@ -139,12 +171,34 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
      }
      continue;
     }
-    if(frame>=48)C(word(p+0x2f4)==0x10d01&&m->motion.offset==word(resource.bytes+0x368)&&
-      m->sequence_offset==word(resource.bytes+0x36c)&&m->original_call.blend_frames==10&&
+    if(stunned&&frame==last+1){
+     C(word(p+0x2f4)==0x10f01&&m->motion.offset==word(resource.bytes+0x5f0)&&
+       m->original_call.blend_frames==3&&m->sequence_time==0);
+     continue;
+    }
+    if(frame>=48)C(word(p+0x2f4)==(stunned&&frame==last?0xf01u:0x10d01u)&&m->motion.offset==word(resource.bytes+rise)&&
+      m->sequence_offset==word(resource.bytes+rise+4)&&m->original_call.blend_frames==10&&
       m->original_call.release_previous&&m->original_call.flags==side*2&&m->sequence_time==frame-48);
     /* No camera is installed in this fixture. Feed the sampled record
      * into the actual post-camera consumer, without another sample. */
-    if(frame==76){
+    if(fresh&&frame==48){
+     C(!step.recovery.phase&&p[0x621]==(wake&1u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+     C(step.substate67_stage==8);
+     gh_game_camera *previous_camera=init->active_camera;
+     gh_game_pl_camera camera={0};
+     C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+     init->active_camera=camera.identity;
+     memcpy(camera.fields+0x200,e->object.view.alias_f0,12);
+     const float eye[3]={1000,1,1005};memcpy(camera.fields+0x210,eye,12);
+     gh_object_opacity_environment opacity={.init=init,.camera=&camera,.current_player=player,.player_binding_known=1};
+     C(!gh_enemy202_move_bind_opacity(&step,&opacity));
+     status=gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
+     init->active_camera=previous_camera;
+     if(status||!step.stun_effect_create.complete)fprintf(stderr,"CARD_FALL wake pc%X stage%u sub%u active%u behavior%X power%u\n",
+        step.frontier,step.stage,step.substate67_stage,step.stun_effect_create.active,word(p+0x16d0),word(p+0x17b4));
+     C(!status&&step.original_returned&&step.stun_effect_create.complete&&(word(p+0x16d0)&0x80u));
+    }
+    if(frame==76&&rise==0x368){
      C(word(p+0x3ac)>>16==1&&step.substate67_stage==8);
      step.substate67_stage=9;
      (void)gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
@@ -152,14 +206,15 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
      C(step.death_effect_create.complete&&step.death_effect_cursor==1&&
        step.death_effect_create.request.bank==0x58&&step.death_effect_create.request.index==2);
     }
-    if(frame==49)C(!memcmp(&landed,&init->random,sizeof(landed)));
+    if(frame==49&&!fresh)C(!memcmp(&landed,&init->random,sizeof(landed)));
    }
   }
+  init->enemies[0x53c]=busy;
   gh_effect_view est;C(!gh_effect_est_at_00306030(fx,0x58,index,&est));
   p[0x17c3]^=1; /* EST persists across the next decision. */
   for(unsigned i=0;i<6;i++){
    gh_effect_emitter_view v;
-   C(!gh_effect_create_emitter_at(fx,side*(west&&!flip&&!stunned?8:7)+i,&v)&&v.record.bytes==est.bytes+16+i*0x2f0&&
+   C(effect->slot>=5&&!gh_effect_create_emitter_at(fx,effect->slot-5+i,&v)&&v.record.bytes==est.bytes+16+i*0x2f0&&
      v.model==m->b.model&&gh_effect_knockdown_emitter_is_bound(&v));
    v.part=v.model->parts;C(!gh_effect_knockdown_emitter_is_bound(&v));
    v.part=v.model->parts+v.record.bytes[0xbe];++e->resource.source.generation;

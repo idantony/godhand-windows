@@ -1091,11 +1091,16 @@ int gh_enemy_r105_stunned_kick_post(const gh_enemy_actor *enemy)
     word(p+0x17ac)<=half(p+0x548)&&r105_short_kick_sample(enemy,p,1);
 }
 
-static int r105_active_guard_kick(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+/* Both 23AFD8 variants issue the same 39C guard. Only 20B140 may
+ * suspend for the 7C cue. 20B1E8 restores HP and selects 6F without
+ * a draw when the timer has reached or crossed zero. */
+static int r105_guard_kick(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
  const gh_title_player_view *player,int resumed)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
- return word(p+0x2f4)==(resumed?0x01006900u:0x01016900u)&&number(p+0x173c)>0&&
+ const unsigned action=word(p+0x2f4);
+ return (resumed?(action==0x01006900u&&number(p+0x173c)>0):
+    ((action&~0x01000000u)==0x16900u))&&
     !enemy->entry.b.init->heat[0x10]&&registered_player_ledger(enemy,body,player)&&
     gh_enemy_em27_triangle_take(enemy,p)&&r105_counter_clip(enemy,p);
 }
@@ -1313,6 +1318,15 @@ static int default_held_ground_sample(const gh_enemy_actor *enemy,const uint8_t 
     arena_motion_sample_flags(m,p,(flags&0x200)?0x7a4:0x7ac,10,m->flags,1,flags);
 }
 
+/* 20DA48 tests the same timer before drawing on a falling Take.
+ * Keep the live 80 bit tied to the R105 fall issued during stun. */
+static int r105_stunned_fall(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ return enemy->entry.object.view.size>=0x17d0&&word(p+0x560)==0x3c3&&
+    word(p+0x2f4)==0x10701u&&word(p+0x16d0)==0x04201082u&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)>0&&word(p+0x17b4)==12;
+}
+
 /* Give12 during the first interval of 253F04's 5E0. The selector-2
  * roll at 20DA18 either retains the fall or restores HP and enters 0901.
  * A later sample may be reached after the attacking player has moved. */
@@ -1322,7 +1336,8 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
  /* After 20DA18 changes the selector, 2090C4 clears the falling bit
   * before 24C0F0. The original 0701 Take still requires that bit. */
  return gh_enemy_em27_knockdown_owner(m->b.model)&&!p[0x622]&&
-    (card_behavior(p,0x04201002u)||(card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))&&
+    (card_behavior(p,0x04201002u)||r105_stunned_fall(enemy,p)||
+     (card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))&&
     word(p+0x16d4)==0x08000000u&&default_falling_sample(enemy,p);
 }
 
@@ -4125,7 +4140,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
     const int md1=entry->request.dependency_kind==0x203;
     if(word(p+0x564)==0x227)
-        return rank==1&&r105_active_guard_kick(enemy,body,player,resumed)&&
+        return rank==1&&r105_guard_kick(enemy,body,player,resumed)&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
     /* A placed MD0 and the arena wrapper enter the same 39C guard.
@@ -5124,13 +5139,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(call->phase<2&&(word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10701u)&&word(p+0x17ac)==half(p+0x54a))
             return stop(frontier,0x20a178);
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
-           !(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||!isfinite(number(p+0x760))||
+           !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!r105_stunned_fall(enemy,p))||
+           !isfinite(number(p+0x760))||
            !isfinite(number(p+0x5a8))||(call->phase<3?half(p+0x54a)<=damage:
              (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage||word(p+0x17b4)!=power)))
             return stop(frontier,0x20a178);
     }
     const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
-    const int em27_guard=triangle&&dependency==0x227&&rank==1&&r105_active_guard_kick(enemy,body,player,0);
+    const int em27_guard=triangle&&dependency==0x227&&rank==1&&r105_guard_kick(enemy,body,player,0);
     const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);

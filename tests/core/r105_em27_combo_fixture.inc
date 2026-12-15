@@ -108,8 +108,29 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   stamp9_6b_sound_probe sound={.pause=1};
   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
   gh_enemy202_hit_call hit={0};
+  if(exchanged_guard&&counter>1){
+   /* The zero crossing and the negative sample both take 20B1E8.
+    * There is no 7C sound or counter reset, even on a repeated call. */
+   const uint32_t expired=counter==2?0:3184428928u;
+   put(a+0x173c,expired);put(a+0x2f4,counter==2?0x01016900:0x16900);
+   put(a+0x548,(147u<<16)|322u);put(a+0x17ac,159);
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&hit.reacted&&hit.phase==5&&
+     word(a+0x2f4)==0x6f00&&word(a+0x17ac)==147&&word(a+0x17b4)==12&&
+     word(a+0x548)>>16==147&&word(a+0x173c)==expired&&!sound.calls&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&!sound.calls&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   put(a+0x5b4,0);
+   C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+     word(a+0x5b4)==(15u<<(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   hit.phase=9;
+   for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&
+     hit.impact.bank==0x58&&hit.impact.index==0x10&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   goto release_contact;
+  }
   if(exchanged_guard){
-   put(a+0x173c,0);
+   put(a+0x173c,0x7fc00000);
    C(gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&!hit.phase&&
      (word(a+0x548)>>16)==before&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    put(a+0x173c,timer);
@@ -297,6 +318,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(stunned){
    C(gh_enemy_r105_stunned_kick_post(enemy)&&!gh_enemy_em27_critical_post(m->b.model));
    check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,1);
+   check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,2);
    put(a+0x17cc,0);C(!gh_enemy_r105_stunned_kick_post(enemy));put(a+0x17cc,0x42ea0000);
    m->original_call.candidate_offset+=4;C(!gh_enemy_r105_stunned_kick_post(enemy));m->original_call.candidate_offset-=4;
   }

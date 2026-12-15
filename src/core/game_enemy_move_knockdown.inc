@@ -944,7 +944,14 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         s->substate67_stage=WAKE;
     }
     if(s->substate67_stage==WAKE){
-        if(twin&&!flip){
+        /* 257D88 checks the accumulated stun after C1 has chosen the
+         * get-up row. A paused 8C must resume on that row even though
+         * 26F120 has already cleared +5B4 and written the new timer. */
+        const int card=canonical_getup&&registered_card_stun_owner(s,p)&&
+            registered_em00_getup_motion(s)&&motion->flags==2u*p[0x17c3]&&
+            (bound_recovery_row(s,0x358)||bound_recovery_row(s,0x368));
+        if(s->recovery.phase&&!twin&&!card)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!flip&&(twin||card)){
             int triggered;
             const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,actor,motion->b.model,
                 motion->b.sound,motion->b.sound_context,&enemy->entry.b.init->random,&triggered,&pc);
@@ -1016,15 +1023,27 @@ static int registered_md2_stun_motion(const gh_enemy202_move *s,const uint8_t *p
 
 /* 257DA4 takes the 270C78 stun exit when the 358 get-up ends with
  * time left. Unlike 24DD10 front recoil, this C1 uses a ten-frame blend. */
-static int completed_twin_getup_for_stun(const gh_enemy202_move *s,const uint8_t *p)
+static int getup_stun_interval(const gh_enemy202_move *s,const uint8_t *p,int card)
 {
  const gh_actor_motion *m=s->runtime.motion;
- if(!gh_twin_live_fall_damage(p)||!completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)||
-    !bound_recovery_row(s,0x358)||m->motion.frames!=71||word(p+0x430)!=bits(70.0f)||p[0x436]!=1)return 0;
+ /* A new stun at 257D88 leaves the shorter 368 in flight. */
+ const int fresh=card&&bound_recovery_row(s,0x368);
+ const unsigned frames=fresh?46u:71u,first=fresh?35u:57u;
+ if(!completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)||
+    (!fresh&&!bound_recovery_row(s,0x358))||m->motion.frames!=frames||
+    (!card&&!p[0x436])||p[0x436]>1||
+    (p[0x436]&&word(p+0x430)!=bits((float)(frames-1))))return 0;
  uint16_t count,flags;
  const uint8_t *intervals=gh_twin_sample_intervals(m,p,1,&count,&flags);
- return intervals&&count==2&&flags==0x10&&half(intervals+8)==57&&half(intervals+10)==71&&
-    half(intervals+12)==flags&&m->sequence_time>=57&&m->sequence_time<=70;
+ return intervals&&count==2&&flags==0x10&&half(intervals+8)==first&&half(intervals+10)==frames&&
+    half(intervals+12)==flags&&m->sequence_time>=first&&m->sequence_time<=frames-1;
+}
+
+/* With the manager free, 262CC4 can select the same 0F01 at
+ * interval 10 before the final frame reaches 257DBC. */
+static int card_getup_stun_interval(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return (word(p+0x16d0)&0x80u)&&getup_stun_interval(s,p,1);
 }
 
 /* 258114 leaves 214/215 in phase zero. The first dispatch indexes
@@ -1040,7 +1059,7 @@ static int registered_boss_stun_motion(const gh_enemy202_move *s,const uint8_t *
  if(!start||word(start)!=0x2581fc||!recover||word(recover)!=0x2588ac)return 0;
  const unsigned phase=p[0x2f6];
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
-    (registered_boss_front_stun_motion(s,p)||completed_twin_getup_for_stun(s,p));
+    (registered_boss_front_stun_motion(s,p)||(gh_twin_live_fall_damage(p)&&getup_stun_interval(s,p,0)));
  const uint16_t flags=p[0x17c3]?2:0;
  if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,flags)&&bound_recovery_row(s,0x5f0);
  return phase==9&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,0x10a8);
@@ -1054,7 +1073,7 @@ static int registered_card_stun_motion(const gh_enemy202_move *s,const uint8_t *
  if(!start||word(start)!=0x2581fc||!recover||word(recover)!=0x25886c)return 0;
  const unsigned phase=p[0x2f6];
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
-    !half(p+0x568)&&registered_card_front_clip(s,p);
+    !half(p+0x568)&&(registered_card_front_clip(s,p)||card_getup_stun_interval(s,p));
  const uint16_t flags=p[0x17c3]?2:0;
  if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,flags)&&bound_recovery_row(s,0x5f0);
  return phase==9&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,0x98);
