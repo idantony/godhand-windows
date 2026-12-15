@@ -781,6 +781,37 @@ static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint
     em27_continuation;
 }
 
+static int arena_md2_front(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *motion=s->runtime.motion;
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43db68,4);
+    if(!leaf||word(leaf)!=0x24c658||invalid_registered_motion_witness(s)||
+       !gh_actor_motion_registered_arena_md2_front(&motion->b)||
+       motion->b.model->motion_owner!=motion||s->runtime.hitareas!=&s->enemy->hitareas||
+       s->enemy->timers.held||s->enemy->timers.room_weapon_handle||s->enemy->timers.room_weapon_stage)return 0;
+    /* Before C1 the incoming clip belongs to the previous action. On
+     * continuation only the three original 24C658 motion/SEQ pairs qualify. */
+    if(!p[0x2f6]&&s->state1_phase<=7){
+        if(s->state1_phase==6){
+            const gh_actor_motion_invocation *prior=&motion->original_call;
+            return motion->bound&&motion->complete&&motion->sequence_valid&&prior->complete&&
+                prior->model==motion->b.model&&prior->work==motion->b.work&&
+                prior->resource==motion->b.resource&&prior->resource_bytes==motion->b.resource_bytes&&
+                motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
+                prior->motion_offset==motion->motion.offset&&prior->candidate_offset==motion->sequence_offset&&
+                prior->start_frame_bits==motion->start_frame_bits&&prior->blend_frames==motion->blend_frames&&
+                prior->flags==motion->flags;
+        }
+        const size_t row=s->reaction_resource_offset;
+        const gh_actor_motion_call *call=&s->substate67_motion;
+        return (row==0x9b0||row==0x9b8||row==0x9c0)&&
+            (!call->active||(recovery_call_has_row(s,row)&&!call->start_frame_bits&&
+             call->blend_frames==2&&!call->flags&&call->release_previous));
+    }
+    return completed_registered_motion_call(s,0,2,0)&&
+        (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
+}
+
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;
@@ -801,7 +832,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int em0a_square=!triangle&&dependency==0x20a;
     const int registered_em0a_square=em0a_square&&s->enemy&&owner==&s->enemy->entry&&
         motion==&s->enemy->motion.motion&&motion->b.model==&owner->initialize.model.model&&
-        owner->object.view.bytes==p&&gh_actor_motion_registered_em0a_resource(&motion->b);
+        owner->object.view.bytes==p&&(gh_actor_motion_registered_em0a_resource(&motion->b)||
+        (r103_arena_em0a(owner)&&arena_md2_front(s,p)));
+    if(em0a_square&&work->room==0x103&&s->state1_phase<=16&&!registered_em0a_square)
+        return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r102_em02_short=triangle&&registered_r102_area11_stun_owner(s,p)&&
         positive_hp(p)&&half(p+0x2f4)==0x0101&&p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3;
     const int r102_em03_short=triangle&&registered_r102_em03_context_owner(s,p)&&

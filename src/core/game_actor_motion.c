@@ -330,6 +330,17 @@ static int registered_arena_md2_resource(const gh_actor_motion_bindings *b,size_
     b->resource_bytes>=extent;
 }
 
+/* The ordinary front response uses EM04's own MD2, not a borrowed EM02. */
+int gh_actor_motion_registered_arena_md2_front(const gh_actor_motion_bindings *b)
+{
+ if(!registered_arena_md2_resource(b,0x9c8))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==1&&p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&
+    half(p+0x54a)>0&&half(p+0x54a)<0x8000&&
+    !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&
+    !rd(p+0x700)&&!rd(p+0x704)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738);
+}
+
 int gh_actor_motion_registered_em0a_recoil(const gh_actor_motion_bindings *b)
 {
  if(b&&b->work&&b->work->room==0x103){
