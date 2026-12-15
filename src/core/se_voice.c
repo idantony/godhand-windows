@@ -47,7 +47,7 @@ struct voice {
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_om363_ground;gh_object_view om363_resource;
  uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
- uint8_t registered_em00_parry,registered_r103_md1_deflect,registered_r103_md2_air,registered_r103_boss_air;gh_object_view parry_resource;
+ uint8_t registered_em00_parry,registered_r103_md1_deflect,registered_r103_md2_deflect,registered_r103_md2_air,registered_r103_boss_air;gh_object_view parry_resource;
  uint8_t registered_critical;gh_object_view critical_resource;
  gh_object_view item_spawn_resource;
  size_t default_knockdown_resource_bytes;
@@ -3421,7 +3421,7 @@ static int registered_r103_parry_voice(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
  if(!v->direct_request||v->part_index!=-1)return 0;
- if(v->registered_r103_md2_air||v->registered_r103_boss_air){
+ if(v->registered_r103_md2_air||v->registered_r103_boss_air||v->registered_r103_md2_deflect){
   if(!gh_enemy_entry_model_has_registered_resource(m))return 0;
  }else if(!v->registered_r103_md1_deflect||!gh_enemy_entry_model_is_long_grab_lender(m))return 0;
  const gh_object_view *now=&m->enemy_entry->resource,*birth=&v->parry_resource;
@@ -5736,11 +5736,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     (program==0xf6||program==0xf7||program==4||program==0x14);
  if(arena_air&&(origin||part!=-1||!arena_air_cue(model,bank,program,boss_air)))return unsupported(s,0x2cbf78);
  const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&
-    h(model->root.bytes+0x2fe)==0x204&&w(model->root.bytes+0x564)==0x203;
+    h(model->root.bytes+0x2fe)==0x204&&(air_kind==0x203||(air_kind==0x20a&&!arena_air));
+ const int md2_deflect=arena_deflect&&air_kind==0x20a;
  if(arena_deflect&&(origin||part!=-1||w(model->root.bytes+0x2f4)!=0x6f00||
     !model->motion_owner||model->motion_owner->b.model!=model||
-    !gh_actor_motion_registered_arena_deflect(&model->motion_owner->b)||
-    !gh_actor_motion_bound_deflect(model->motion_owner,0x3bc)))return unsupported(s,0x2cbf78);
+    !(md2_deflect?gh_actor_motion_arena_md2_deflect(&model->motion_owner->b):
+      gh_actor_motion_registered_arena_deflect(&model->motion_owner->b))||
+    !gh_actor_motion_bound_deflect(model->motion_owner,md2_deflect?0xb64:0x3bc)))return unsupported(s,0x2cbf78);
  if(index==64&&!bank&&program==0x11e&&h(model->root.bytes+0x2fe)==0x363){
   if(origin||part!=-1||!(landing_363=gh_om_landing_363_owner(model,&model->root)))return unsupported(s,0x2cbf78);
   for(size_t i=0;i<model->pools->object_slots;i++)if(model->pools->objects[i].object==landing_363&&
@@ -5786,7 +5788,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->parry_resource=model->enemy_entry->resource;
   }
   if(arena_deflect){
-   v->registered_r103_md1_deflect=1;v->parry_resource=model->enemy_entry->resource;
+   v->registered_r103_md1_deflect=(uint8_t)!md2_deflect;
+   v->registered_r103_md2_deflect=(uint8_t)md2_deflect;v->parry_resource=model->enemy_entry->resource;
   }
   if(!origin&&!bank&&program==0xf6&&part==-1&&em00_parry_resource(model)&&
      w(model->root.bytes+0x2f4)==0x0901&&
@@ -6709,7 +6712,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_deflect&&v->info.pending&&!registered_transform_deflect_voice(v))
   return unsupported(s,0x2cbf78);
- if((v->registered_r103_md1_deflect||v->registered_r103_md2_air||v->registered_r103_boss_air)&&v->info.pending&&!registered_r103_parry_voice(v))
+ if((v->registered_r103_md1_deflect||v->registered_r103_md2_deflect||v->registered_r103_md2_air||v->registered_r103_boss_air)&&v->info.pending&&!registered_r103_parry_voice(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_em00_parry&&v->info.pending&&v->model&&!registered_em00_parry_voice(v))
   return unsupported(s,0x2cbf78);

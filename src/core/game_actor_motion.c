@@ -741,10 +741,16 @@ int gh_actor_motion_registered_arena_deflect(const gh_actor_motion_bindings *b)
     b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent;
 }
 
+int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
+{
+ return registered_arena_md2_resource(b,0xb6c)&&b->model->root.size>0x17c3&&
+    b->model->root.bytes[0x17c3]<=1;
+}
+
 int gh_actor_motion_bound_deflect(const gh_actor_motion *m,size_t row)
 {
  if((row!=0x3bc&&row!=0xb64&&row!=0x1d60)||!bound_resource_rows(m,row,row))return 0;
- if(row==0x3bc&&(!m->b.model->root.bytes||m->b.model->root.size<=0x17c3||
+ if((row==0x3bc||(row==0xb64&&m->b.work&&m->b.work->room==0x103))&&(!m->b.model->root.bytes||m->b.model->root.size<=0x17c3||
     m->b.model->root.bytes[0x17c3]>1||m->flags!=2u*m->b.model->root.bytes[0x17c3]))return 0;
  const gh_actor_motion_invocation *c=&m->original_call;
  return c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
@@ -1176,6 +1182,11 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
     root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
     registered_transform_row(b,0x1d60,motion,candidate))return 1;
+ /* 43B154 -> 23D8A0 supplies B64/B68 to the same mirror call as MD1. */
+ if(root&&b->model->root.size>=0x568&&rd(root+0x2f4)==0x6f00&&
+    half(root+0x2fe)==0x204&&rd(root+0x564)==0x20a&&b->work&&b->work->room==0x103)
+  return !start&&blend==1&&gh_actor_motion_arena_md2_deflect(b)&&flags==2u*root[0x17c3]&&
+     motion==rd(b->resource+0xb64)&&candidate==rd(b->resource+0xb68);
  /* 23DA28 passes 276468's mirror only with this own 3BC/3C0 pair. */
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
     root[0x17c3]==1&&rd(root+0x2f4)==0x6f00&&gh_actor_motion_registered_arena_deflect(b)&&

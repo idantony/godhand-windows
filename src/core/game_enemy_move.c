@@ -8,6 +8,7 @@
 #include "game_player_targets.h"
 #include "game_enemy_move.h"
 #include "game_actor_motion_arena_boss.h"
+#include "game_actor_motion_arena_md2.h"
 #include "game_enemy_md2_take.h"
 #include "game_enemy_manager.h"
 #include "game_enemy_resources.h"
@@ -8536,15 +8537,18 @@ static int registered_em0a_deflect_owner(const gh_enemy202_move *s,const uint8_t
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
+    const int arena=half(p+0x2fe)==0x204;
+    const unsigned rank=heat_category(s);
     return s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
-        entry->object.view.bytes==p&&word(p+0x564)==0x20a&&half(p+0x2fe)==0x202&&
+        entry->object.view.bytes==p&&word(p+0x564)==0x20a&&(arena||half(p+0x2fe)==0x202)&&
         motion->b.model==&entry->initialize.model.model&&motion->b.model->motion_owner==motion&&
         !motion->b.borrowed_resource_owner&&!motion->b.borrowed_resource_entry&&
         !motion->b.borrowed_resource_pools&&!motion->b.borrowed_resource_handle&&
         !motion->b.borrowed_resource_snapshot_known&&entry->resource.file_extent>=0xb6c&&
-        gh_actor_motion_registered_em0a_resource(&motion->b)&&positive_hp(p)&&
-        !word(p+0x708)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
-        !s->enemy->timers.room_weapon_stage&&heat_category(s)==1;
+        (arena?(same_wait_resource(s,entry)&&!word(p+0x6ec)&&!word(p+0x6f0)&&
+           gh_actor_motion_arena_md2_deflect(&motion->b)):gh_actor_motion_registered_em0a_resource(&motion->b))&&
+        positive_hp(p)&&!word(p+0x708)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
+        !s->enemy->timers.room_weapon_stage&&(rank==1||(arena&&rank==2));
 }
 
 /* Original 23D7D0 after a frontal recovery guard. */
@@ -8555,7 +8559,10 @@ static gh_actor_motion_status deflect_attack_0023dc58(gh_enemy202_move *s,
 {
     uint32_t draw;
     int height_known=0,level=0;
-    if(rank>1){
+    /* 43B358 sends 20A directly to 23E5E4 on every rank. The
+     * 23DC58 rank tests belong to the twin bosses (43B380/84). */
+    int ranked=rank>1&&s->runtime.entry->request.dependency_kind!=0x20a;
+    if(ranked){
         if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(draw%6u==0){
             *selector=10;
@@ -8564,7 +8571,7 @@ static gh_actor_motion_status deflect_attack_0023dc58(gh_enemy202_move *s,
         }
         if(rank<5){
             if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(draw&3u)rank=1; /* same fallthrough as level one */
+            if(draw&3u)ranked=0; /* 23DCD8 falls through to 23E5E8. */
         }
     }
     for(;;){
@@ -8582,12 +8589,12 @@ static gh_actor_motion_status deflect_attack_0023dc58(gh_enemy202_move *s,
             }
             if(level){*selector=0x4b;return GH_ACTOR_MOTION_OK;}
         }
-        if(rank!=5)break;
+        if(!ranked||rank!=5)break;
         if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(draw%6u)break;
-        rank=1;
+        ranked=0;
     }
-    *selector=rank==1?0x15:0x16;
+    *selector=ranked?0x16:0x15;
     return GH_ACTOR_MOTION_OK;
 }
 
@@ -8623,9 +8630,10 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const int issued=md1_owner||md2_owner||transform;
     const int issued_bound=issued&&gh_actor_motion_bound_deflect(motion,row);
     const int body_tail=(tail>=5&&tail<=32)||tail==37||tail==38;
-    const int md1_stage_ok=!md1_owner||!tail||(!p[0x2f6]?(tail>=OPEN&&tail<=GIVE):
+    const int arena_md2=md2_owner&&half(p+0x2fe)==0x204;
+    const int arena_stage_ok=(!md1_owner&&!arena_md2)||!tail||(!p[0x2f6]?(tail>=OPEN&&tail<=GIVE):
         (tail>=TURN&&tail<=TRANSLATE)||body_tail);
-    const int issued_deflect=issued&&md1_stage_ok&&half(p+0x2f4)==0x6f00&&p[0x2f6]<=1&&!p[0x2f7]&&
+    const int issued_deflect=issued&&arena_stage_ok&&half(p+0x2f4)==0x6f00&&p[0x2f6]<=1&&!p[0x2f7]&&
         ((!p[0x2f6]&&(!tail||tail==OPEN))||issued_bound);
     const int retained_boss=s->substate67_phase==0x6f&&registered_boss_deflect(s,p);
     const int retained_issued=s->substate67_phase==0x6f&&(issued_bound||retained_boss);
@@ -8640,7 +8648,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     if((!(enemy&&r103_arena_boss(entry))&&!normal_default&&!issued_deflect&&!resumed_default_root)||
        p[0x2f7]||!s->runtime.bindings->canonical_rate)
         return stop(s,0x23d7d0,GH_ACTOR_MOTION_UNSUPPORTED);
-    if((md1_owner||transform)&&!s->wait_resource.owner)s->wait_resource=entry->resource.source;
+    if((md1_owner||arena_md2||transform)&&!s->wait_resource.owner)s->wait_resource=entry->resource.source;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         if(p[0x2f6]>1)s->substate67_stage=5;
@@ -8665,6 +8673,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         if(issued&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
            call->blend_frames!=1||call->flags!=(p[0x17c3]?2:0)||call->next.model!=motion->b.model||
            call->next.work!=work||call->next.resource_bytes!=resource->file_extent||
+           (arena_md2&&!gh_actor_motion_arena_md2_deflect(&call->next))||
            (md1_owner&&!gh_actor_motion_registered_arena_deflect(&call->next))))
             return stop(s,0x23da08,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -8767,8 +8776,8 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             return default_deflect_frontier(s,0x26ee40);
         const unsigned rank=heat_category(s);
         const int boss=enemy&&r103_arena_boss(entry);
-        if(!rank||word(p+0x6ec)||(rank>1&&(!boss||word(p+0x2f4)!=0x00016f00u||
-           !(half(p+0x3ac)&0x10u)||!registered_boss_deflect(s,p))))
+        if(!rank||word(p+0x6ec)||(rank>1&&(word(p+0x2f4)!=0x00016f00u||
+           !(half(p+0x3ac)&0x10u)||!(arena_md2?issued_bound:boss&&registered_boss_deflect(s,p)))))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
         put(p+0x16dc,0);

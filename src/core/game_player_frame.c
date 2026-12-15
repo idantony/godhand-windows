@@ -1,5 +1,6 @@
 #include "sdk_rotation_trig.h"
 #include "game_player_frame.h"
+#include "game_actor_motion_arena_md2.h"
 #include "game_om307.h"
 #include "game_player_attack_hitarea.h"
 #include "game_action_button_set.h"
@@ -1214,14 +1215,24 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* R103's 23D860 own MD1 arm joins 23DB24 too. Keep the issuing
     * motion and the exact player Take owner bound across admission retries. */
    gh_title_player_view *deflect_owner=NULL;
-   const gh_actor_model *deflect_source=deflect_packet&&source_kind==0x204&&dependency==0x203&&
+   const int arena_deflect=deflect_packet&&source_kind==0x204&&
      b->take_object->state==b->init&&b->take_object->group==2&&
-     !gh_hitarea_object_actor(b->take_object,&deflect_owner)&&deflect_owner==&b->player->view?
-     gh_enemy_ems_r103_md1_deflect_model(b->enemies,source):unarmed;
+     !gh_hitarea_object_actor(b->take_object,&deflect_owner)&&deflect_owner==&b->player->view;
+   const gh_actor_model *deflect_source=unarmed;
+   if(arena_deflect&&dependency==0x203)
+    deflect_source=gh_enemy_ems_r103_md1_deflect_model(b->enemies,source);
+   if(arena_deflect&&dependency==0x20a&&source->size>=0x70c&&
+      !w(source->bytes+0x6f0)&&!w(source->bytes+0x708)){
+    const gh_actor_model *model=gh_enemy_ems_r103_em0a_take_model(b->enemies,source);
+    const gh_actor_motion *m=model?model->motion_owner:NULL;
+    if(m&&m->b.model==model&&gh_actor_motion_arena_md2_deflect(&m->b)&&
+       gh_actor_motion_bound_deflect(m,0xb64))deflect_source=model;
+   }
    const int registered_deflect=deflect_packet&&deflect_source&&deflect_source->work==b->work&&
      deflect_source->enemy_entry->b.init==b->init&&
      ((deflect_source->enemy_entry->request.dependency_kind>=0x200&&
-       deflect_source->enemy_entry->request.dependency_kind<=0x204)||registered_deflect_md2);
+       deflect_source->enemy_entry->request.dependency_kind<=0x204)||registered_deflect_md2||
+      (arena_deflect&&dependency==0x20a));
    /* 21FD50 pairs the light hit with the later fall. 21A538 can emit the
     * stronger fall directly from the low-rank 19D0 sequence. */
    const int r104_combo=r104_close&&source_move==0x1600&&

@@ -1,4 +1,4 @@
-/* Original23D860 default MD1 arm, exercised on the genuine R103 EMS entry. */
+/* R103 EMS deflects, default MD1 at 23D860 and MD2 at 23D8A0. */
 typedef struct {
  const gh_enemy_entry *entry;unsigned calls;int blocked;
  gh_se_voice_engine *voices;linked_voice_environment env;uint32_t voice;
@@ -27,7 +27,10 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
  memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
  gh_effect_view impact;CHECK(!gh_effect_est_at_00306030(effects->storage.effects,0x58,0x11,&impact)&&impact.size>=16);
  const uint32_t rows=word(impact.bytes+4);CHECK(rows&&rows<=(impact.size-16)/0x2f0);
- for(unsigned stamp=6;stamp<=7;++stamp){
+ const uint32_t saved_score=word(b->entry.save.bytes+0x1c);
+ for(unsigned stamp=4;stamp<=7;++stamp){
+  const int md2=stamp<6;const size_t row=md2?0xb64:0x3bc;
+  memcpy(b->entry.save.bytes+0x1c,&(uint16_t){md2?1000:0},2);
   gh_game_title_player *actor=NULL;uint32_t handle;gh_enemy_ems_live live={0};
   CHECK(!gh_enemy_manager_get_00290868(b->entry.init,stamp,&actor)&&actor&&
    !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
@@ -51,7 +54,7 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
   memcpy(raw+0x2fe,&(uint16_t){0x100},2);float to[3]={0,0,1};memcpy(player.view.alias_f0,to,12);
   memcpy(p+0x2f4,&(uint32_t){0x6f00},4);memcpy(p+0x548,&(uint32_t){0x001a004a},4);
-  memset(p+0x6ec,0,4);memset(p+0x6f0,0,4);memset(p+0x708,0,4);memset(p+0x3ac,0,4);CHECK(p[0x2b4]>=5);p[0x17c3]=(uint8_t)(stamp==6);
+  memset(p+0x6ec,0,4);memset(p+0x6f0,0,4);memset(p+0x708,0,4);memset(p+0x3ac,0,4);CHECK(p[0x2b4]>=5);p[0x17c3]=(uint8_t)(!(stamp&1u));
   memset(actor->view.alias_f0,0,12);memset(p+0x104,0,4);memcpy(p+0x5a8,&(uint32_t){0x3f800000},4);
   memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
   b->entry.init->hitarea_native->last_hit_actors[body->index]=&player.view;
@@ -72,8 +75,8 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
     !memcmp(before,p,bytes)&&!memcmp(&random,&init->random,sizeof(random))&&!cue.calls);
   }
   memcpy(p,initial,bytes);e->request=request;e->resource=resource;e->initialize.model.occurrence=occurrence;m->b=binding;
-  if(stamp==6){
-   const size_t clip=word(resource.bytes+0x3bc),sequence=word(resource.bytes+0x3c0);
+  if(!(stamp&1u)){
+   const size_t clip=word(resource.bytes+row),sequence=word(resource.bytes+row+4);
    CHECK(gh_actor_motion_parameters_supported(&m->b,clip,sequence,0,1,2)&&
     !gh_actor_motion_parameters_supported(&m->b,clip+4,sequence,0,1,2)&&
     !gh_actor_motion_parameters_supported(&m->b,clip,sequence+4,0,1,2)&&
@@ -84,7 +87,7 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   gh_enemy202_move move={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x20fa64,.impact_bindings=*effects};
   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2cba48&&cue.calls==1&&
    m->original_call.complete&&m->original_call.release_previous&&m->original_call.blend_frames==1&&m->original_call.flags==2u*p[0x17c3]&&
-   !m->original_call.start_frame_bits&&m->motion.offset==word(resource.bytes+0x3bc)&&m->sequence_offset==word(resource.bytes+0x3c0));
+   !m->original_call.start_frame_bits&&m->motion.offset==word(resource.bytes+row)&&m->sequence_offset==word(resource.bytes+row+4));
   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2cba48&&cue.calls==2&&
    !memcmp(&expected,&init->random,sizeof(expected)));
   gh_se_voice_engine *voices=NULL;
@@ -149,9 +152,9 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   CHECK(!status&&move.original_returned&&cue.calls==3&&p[0x2f6]==1&&word(p+0x5f0)==9&&((unsigned)give->bytes[0x46]|(unsigned)give->bytes[0x47]<<8)==0x49&&
    !word(give->bytes+0x4c)&&word(give->bytes+0x40)==UINT32_MAX&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!verify_registered_unarmed_take(owner,b,elf,elf_size,stamp,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
-  p[0x17b9]=0;memset(p+0x760,0,4);memcpy(p+0x618,&(float){1},4);
-  /* First roll enters 268068 at close range. Dependency 203 still falls
-   * through to the second draw, without MD2's 45 choice or extra MT. */
+  p[0x17b9]=0;memset(p+0x760,0,4);memcpy(p+0x618,&(float){md2?5:1},4);
+  /* Both take the second draw. MD1 is excluded from 45 by its
+   * dependency, while MD2 is outside the four-unit distance. */
   uint32_t dodge,grab;unsigned seed=0;
   for(;seed<1024;++seed){
    gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
@@ -164,7 +167,7 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    if(tick==11){
     /* The body tail applies gravity to the EMS actor. Supply PL00's
      * height at the decision, on either side of 270D00's 0.1 cutoff. */
-    float y;memcpy(&y,actor->view.alias_f0+4,4);if(stamp==7)y+=0.2f;
+    float y;memcpy(&y,actor->view.alias_f0+4,4);if(stamp&1u)y+=0.2f;
     memcpy(player.view.alias_f0+4,&y,4);
     CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x26ef60&&
      move.substate67_stage==8&&move.substate67_phase==0x6f&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -175,7 +178,7 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
    CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
    CHECK(!gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.original_returned&&cue.calls==3&&
     word(p+0x5f0)==(tick<10?10-tick:0)&&!memcmp(tick==11?&expected:&pre_choice,&init->random,sizeof(expected)));
-   CHECK(word(p+0x2f4)==(tick<11?0x16f00u:stamp==6?0x4b00u:0x1500u));
+   CHECK(word(p+0x2f4)==(tick<11?0x16f00u:!(stamp&1u)?0x4b00u:0x1500u));
   }
   CHECK(word(p+0x430)==0x41300000u&&(word(p+0x17ca)&0xffff)==30&&!word(p+0x16dc));
   gh_se_voice_destroy(voices);free(initial);free(before);
@@ -185,8 +188,9 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   CHECK(!gh_hitarea_object_set_node_scalar_001fd7b0(give,(int16_t)word(p+0x684),old_scalar,&pc));
   init->hitarea_native->last_hit_actors[body->index]=old_source;free(saved);free(parts);
  }
+ memcpy(b->entry.save.bytes+0x1c,&saved_score,4);
  init->active_camera=active;init->camera=identity;
  gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
- puts("PASS R103 MD1 23D7D0 stamps6/7: 11 Move returns each, both 3BC mirrors, EST 58:11, CORE F6 PCM, same-address replacement, Give49, 2 MT, height 4B/15, camera retry");
+ puts("PASS R103 MD1/2 23D7D0 stamps4..7, 11 Move returns each, both B64/3BC mirrors, EST 58:11, CORE F6 PCM, same-address replacement, Give49, 2 MT, height 4B/15, camera retry");
  return 0;
 }

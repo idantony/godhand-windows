@@ -9,4 +9,6 @@ int gh_actor_motion_arena_md2_standing_death(const gh_actor_motion_bindings *);
 
 int gh_actor_motion_arena_md2_critical(const gh_actor_motion *);
 
+int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *);
+
 #endif
