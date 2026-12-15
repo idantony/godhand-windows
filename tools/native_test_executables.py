@@ -3,6 +3,7 @@
 No executable cache copies: only small receipts live beside the existing outputs.
 Compiler-generated dependencies include system headers and arbitrary .inc suffixes.
 """
+from functools import cache
 import hashlib
 import json
 import os
@@ -58,6 +59,34 @@ def encoded_hash(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
+def _project_relative(project, spelling):
+    try:
+        return Path(spelling).relative_to(project).as_posix()
+    except ValueError:
+        return None
+
+
+def _parent_includes(data, frozen_equivalence):
+    """Validate directives and retain only the relative lookups needing extra coverage."""
+    parents = []
+    if (any(token in data for token in (b'__has_include',b'.incbin',b'.include',b'#embed')) or
+            re.search(rb'#\s*pragma\s+comment\s*\(\s*lib',data)):
+        raise ValueError('unsupported dependency mechanism')
+    if frozen_equivalence:
+        if (any(token in data for token in (b'##',b'_Pragma',b'__pragma')) or
+                re.search(rb'(?m)^\s*#\s*(line|embed|import)\b',data) or
+                re.search(rb'(?m)^\s*#\s*pragma\s+(?!(once|pack)\b)',data)):
+            raise ValueError('unsupported macro or source naming mechanism')
+    for kind,expression in re.findall(rb'(?m)^\s*#\s*(include_next|include)\s+([^\r\n]+)',data):
+        literal = re.fullmatch(rb'\s*(["<])([^">]+)[">]\s*(?:(?://|/\*).*)?',expression)
+        if kind == b'include_next' or not literal:
+            raise ValueError('unresolved project include mechanism')
+        name = literal[2].decode('utf-8').replace('\\','/')
+        if '..' in name.split('/'):
+            parents.append((literal[1] == b'"',name))
+    return tuple(parents)
+
+
 class NativeTestExecutables:
     def __init__(self, project, output, compiler, environment, object_cache, initial_sources, frozen_equivalence=False):
         self.project, self.output = project.resolve(), output.resolve()
@@ -70,6 +99,11 @@ class NativeTestExecutables:
         self.hashes, self.catalogs, self.observed, self.pending = {}, {}, {}, []
         self.resolved = {}
         self.text = {}
+        # A shared header appears across hundreds of depfiles and in both
+        # receipt fingerprints. Cache only pure syntax by exact bytes and
+        # policy for this build. Paths, -I lookups and catalogs stay per plan.
+        self._parent_includes = cache(_parent_includes)
+        self._project_relative = cache(_project_relative)
         self.volatile, self.lock = set(), threading.RLock()
         self.hits = self.misses = self.bytes_hashed = 0
         self.miss_reasons, self.miss_components = {}, {}
@@ -260,10 +294,9 @@ class NativeTestExecutables:
             return result
 
     def project_path(self, path):
-        try:
-            return path.relative_to(self.project).as_posix()
-        except ValueError:
-            return None
+        # Pure spelling conversion only. Path equality on Windows would
+        # conflate case variants in the raw names used by the fingerprint.
+        return self._project_relative(self.project, str(path))
 
     def allowed_dependency(self, path):
         name = self.project_path(path)
@@ -300,7 +333,7 @@ class NativeTestExecutables:
             return result
 
     def validate_include_search(self, paths, include_roots):
-        known, extra_roots = set(paths), set()
+        extra_roots = set()
         def cover(candidate):
             name = self.project_path(candidate)
             if not name or name.split('/')[0] not in ('src','tests'):
@@ -315,32 +348,18 @@ class NativeTestExecutables:
         for path in paths:
             if not self.project_path(path):
                 continue
-            data = self.text[path]
-            if (any(token in data for token in (b'__has_include',b'.incbin',b'.include',b'#embed')) or
-                    re.search(rb'#\s*pragma\s+comment\s*\(\s*lib',data)):
-                raise ValueError('unsupported dependency mechanism')
-            if self.frozen_equivalence:
-                if (any(token in data for token in (b'##',b'_Pragma',b'__pragma')) or
-                        re.search(rb'(?m)^\s*#\s*(line|embed|import)\b',data) or
-                        re.search(rb'(?m)^\s*#\s*pragma\s+(?!(once|pack)\b)',data)):
-                    raise ValueError('unsupported macro or source naming mechanism')
-            for kind,expression in re.findall(rb'(?m)^\s*#\s*(include_next|include)\s+([^\r\n]+)',data):
-                literal = re.fullmatch(rb'\s*(["<])([^">]+)[">]\s*(?:(?://|/\*).*)?',expression)
-                if kind == b'include_next' or not literal:
-                    raise ValueError('unresolved project include mechanism')
-                name = literal[2].decode('utf-8').replace('\\','/')
-                if '..' in name.split('/'):
-                    first = self.resolve(path.parent/name)
-                    if literal[1] == b'"' and first.is_file():
-                        # The quoted first lookup already wins; namespace
-                        # removal is covered even for an inactive include.
-                        cover(first)
-                    else:
-                        # Clang may resolve ../ through -I (e.g. test->src
-                        # platform headers). Cover every earlier candidate's
-                        # namespace too, without scanning private input trees.
-                        roots = [path.parent,*include_roots] if literal[1] == b'"' else include_roots
-                        for root in roots:cover(self.resolve(root/name))
+            for quoted, name in self._parent_includes(self.text[path], self.frozen_equivalence):
+                first = self.resolve(path.parent/name)
+                if quoted and first.is_file():
+                    # The quoted first lookup already wins; namespace
+                    # removal is covered even for an inactive include.
+                    cover(first)
+                else:
+                    # Clang may resolve ../ through -I (e.g. test->src
+                    # platform headers). Cover every earlier candidate's
+                    # namespace too, without scanning private input trees.
+                    roots = [path.parent,*include_roots] if quoted else include_roots
+                    for root in roots:cover(self.resolve(root/name))
         return extra_roots
 
     @staticmethod
@@ -387,7 +406,7 @@ class NativeTestExecutables:
             if self.equivalence_error:raise ValueError(self.equivalence_error)
             self.authenticate_snapshot(self.project)
             def name(path):
-                relative=self.project_path(Path(path))
+                relative=self.project_path(path)
                 return 'project:'+relative if relative else 'external:'+path
             recipe=self.equivalent_recipe(plan)
             mapped_hashes={name(p):h for p,h in hashes.items()}

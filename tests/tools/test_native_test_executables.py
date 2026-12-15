@@ -99,6 +99,46 @@ class ExistingTestExecutable(unittest.TestCase):
    p['depfile'].write_text('gh-test-output: tests/case.c src/h.h src/nested.inc\n')
    c.record(p);self.assertEqual(c.pending,[],p.get('reason'))
 
+ def test_project_relative_names_preserve_case_and_root_boundaries(self):
+  c=self.cache()
+  self.assertEqual(c.project_path(self.header),'src/h.h')
+  self.assertEqual(c.project_path(str(self.header)),'src/h.h')
+  self.assertEqual(c.project_path(self.header.with_name('H.h')),'src/H.h')
+  self.assertIsNone(c.project_path(self.project.with_name('project-other')/'src/h.h'))
+  self.assertEqual(c._project_relative.cache_info().hits,1)
+  self.assertEqual(self.cache()._project_relative.cache_info().currsize,0)
+
+ def test_shared_include_syntax_still_checks_each_lookup_context(self):
+  other=self.project/'tests/other/fixture.c';other.parent.mkdir()
+  source=self.project/'tests/core/fixture.c';source.parent.mkdir()
+  local=self.project/'tests/platform/h.h';local.parent.mkdir();local.write_bytes(b'local')
+  fallback=self.project/'src/platform/h.h';fallback.parent.mkdir();fallback.write_bytes(b'fallback')
+  for path in (source,other):
+   path.write_bytes(b'#include "../platform/h.h"\n#include <../extra/header.h>\n')
+  root1=self.project/'src/core';root2=self.project/'tests/core'
+  root1.mkdir();(self.project/'src/extra').mkdir();(self.project/'tests/extra').mkdir()
+  c=self.cache()
+  for path in (source,other):c.digest(path)
+  self.assertEqual(c.validate_include_search([source],{root1}),{local.parent,self.project/'src/extra'})
+  self.assertEqual(c.validate_include_search([other],{root2}),{local.parent,self.project/'tests/extra'})
+  self.assertEqual(c._parent_includes.cache_info().misses,1)
+  # Identical bytes can lose the quoted first lookup within this build.
+  local.unlink()
+  self.assertEqual(c.validate_include_search([source],{root1}),
+                   {local.parent,fallback.parent,self.project/'src/extra'})
+  self.assertEqual(c._parent_includes.cache_info().hits,2)
+
+ def test_include_syntax_cache_is_per_build_and_exact_bytes_and_policy(self):
+  c=self.cache();parse=c._parent_includes
+  self.assertEqual(parse(b'#include "../ok.h"\n',False),((True,'../ok.h'),))
+  with self.assertRaisesRegex(ValueError,'unresolved project include'):
+   parse(b'#include HEADER\n',False)
+  code=b'#line 1 "name.c"\n'
+  self.assertEqual(parse(code,False),())
+  with self.assertRaisesRegex(ValueError,'unsupported macro'):
+   parse(code,True)
+  self.assertEqual(self.cache()._parent_includes.cache_info().currsize,0)
+
  def test_parent_I_fallback_tracks_new_earlier_sibling_header(self):
   self.source=self.project/'tests/core/case.c';self.source.parent.mkdir();self.source.write_bytes(b'#include "../platform/h.h"\n')
   header=self.project/'src/platform/h.h';header.parent.mkdir();header.write_bytes(b'original header')
