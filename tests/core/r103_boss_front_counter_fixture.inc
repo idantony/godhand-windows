@@ -14,11 +14,11 @@ static gh_actor_motion_status arena_front_sound(void *context,const gh_motion_so
 
 #include "r103_md2_guard_retake_fixture.inc"
 
-static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row,const gh_effect_create_bindings *effects)
+static int check_arena_front_counter_case(gh_enemy_ems *owner,gh_game_init_state *init,
+ const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row,const gh_effect_create_bindings *effects,unsigned mirror)
 {
  const int md2=stamp>=4,attack=row==0x8cc||row==0x8e4;
- const unsigned rank=md2?2:1,hp=attack?91:md2?122:612,guard=md2?0xb74:0x1b80;
+ const unsigned rank=md2?2:1,hp=attack?91:md2?122:mirror?217:612,guard=md2?0xb74:0x1b80;
  const unsigned state=attack?0x11500:md2?0x1500:0x10001,power=attack?3:4;
  gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
@@ -47,13 +47,15 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
   memset(p+0x760,0,4);memcpy(score,&(uint16_t){1000},2);
  }
  gh_actor_motion_call bind={0};
+ p[0x17c3]=mirror;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),
-  word(r.bytes+row+4),0,attack?10:2,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  word(r.bytes+row+4),0,attack?10:2,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  p[0x2f6]=1;
  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
  int ended;
- for(unsigned i=0;i<(attack?9:16);i++)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
- CHECK(word(p+0x3ac)==(attack?0x8800u:0u)&&word(p+0x430)==(attack?0x41100000u:0x41800000u));
+ for(unsigned i=0;i<(attack?9:mirror?13:16);i++)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+ CHECK(word(p+0x3ac)==(attack?0x8800u:0u)&&word(p+0x430)==(attack?0x41100000u:mirror?0x41500000u:0x41800000u));
+ if(row==0x1238)CHECK(m->motion.offset==4558336&&m->sequence_offset==4562176);
  if(row==0x8cc)CHECK(m->motion.offset==0x33e680&&m->sequence_offset==0x340140);
  if(row==0x9b0)CHECK(m->motion.offset==0x35f7c0&&m->sequence_offset==0x360580);
  if(md2&&!attack)memcpy(p+0x2f4,&state,4);
@@ -80,7 +82,7 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
   if((threshold&3u)==(md2?2u:0u)&&!(face&3u))break;
  }
  CHECK(seed<1024&&!gh_game_mt_next_0030f348(&expected,&timer));
- for(unsigned trial=0;trial<(attack?19:14);trial++){
+ for(unsigned trial=0;trial<(attack?22:17);trial++){
   memcpy(p,bound,actor->view.size);*m=active;init->heat[0x10]=0;
   memcpy(p+0x54a,&(uint16_t){hp-power},2);memcpy(p+0x17ac,&(uint32_t){hp},4);
   memcpy(p+0x17b4,&power,4);
@@ -106,12 +108,15 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
      if(!(threshold&3u)&&(face&3u))break;
     }
     CHECK(!(threshold&3u)&&(face&3u));break;
-   case 14:m->sequence_time++;break;
-   case 15:
+   case 14:p[0x17c3]^=1;break;
+   case 15:p[0x17c3]=2;m->original_call.flags=m->flags=2;break;
+   case 16:m->original_call.flags=m->flags=2*(mirror^1);if(md2)p[0x17c3]=1;break;
+   case 17:m->sequence_time++;break;
+   case 18:
     m->sequence_time=row==0x8cc?17:10;memcpy(p+0x41c,&m->sequence_time,4);break;
-   case 16:p[0x5f4]^=1;break;
-   case 17:m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+row+8);break;
-   case 18:m->step_stage=1;break;
+   case 19:p[0x5f4]^=1;break;
+   case 20:m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+row+8);break;
+   case 21:m->step_stage=1;break;
   }
   gh_game_mt before=init->random;
   gh_enemy202_hit_call denied={.phase=3,.effect=7};
@@ -138,7 +143,7 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
  float delta;memcpy(&delta,&unit,4);
  volatile float duration=(md2?30.0f:10.0f)+4.0f*delta;
  CHECK(word(p+0x173c)==word((const uint8_t *)&duration)&&p[0x17bf]==(md2?8:4));
- for(unsigned bad=0;bad<7;bad++){
+ for(unsigned bad=0;bad<8;bad++){
   const gh_enemy202_hit_call paused=call;
   gh_enemy202_hit_call copy=call;
   if(!bad)entry->resource.source.generation++;
@@ -147,9 +152,10 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
   if(bad==3)body->bytes[0x4c]++;
   if(bad==4)p[0x54a]++;
   if(bad==5)init->random.index++;
+  if(bad==7)m->original_call.flags=m->flags=2*(mirror^1);
   CHECK(gh_enemy202_hit_0020a178(bad==6?&copy:&call,enemy,&player.view,rank,&pc)&&
         pc==0x20d140&&probe.calls==1&&enemy->d140_invocation);
-  entry->resource=r;m->original_call=active.original_call;call=paused;
+  entry->resource=r;m->original_call=active.original_call;m->flags=active.flags;call=paused;
   if(bad==3)body->bytes[0x4c]--;
   if(bad==4)p[0x54a]--;
   if(bad==5)init->random.index--;
@@ -167,7 +173,7 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
  CHECK(status==(md2?GH_ACTOR_MOTION_OK:GH_ACTOR_MOTION_UNSUPPORTED)&&(md2?move.original_returned:move.frontier==0x2714e8)&&
        m->motion.offset==word(r.bytes+guard));
  CHECK(move.pending_ai_pc==0x23afd8&&word(p+0x2f4)==0x01016900u&&m->sequence_offset==word(r.bytes+guard+4)&&
-       m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&!m->flags&&
+       m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&m->flags==2*mirror&&
        !gh_game_mt_next_0030f348(&expected,&face)&&!gh_game_mt_next_0030f348(&expected,&face)&&
        !memcmp(&expected,&init->random,sizeof(expected)));
  if(md2&&row==0x9b8)CHECK(!check_md2_triangle_guard(enemy,&player,&probe,&opacity));
@@ -177,6 +183,14 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
- printf("PASS R103 stamp%u front row%zX rank%u D140, %X C1, 3 declines, %u entry and 7 retry refusals\n",stamp,row,rank,guard,attack?16:11);
+ printf("PASS R103 stamp%u front row%zX mirror%u rank%u D140, %X C1, 3 declines, %u entry and 8 retry refusals\n",stamp,row,mirror,rank,guard,attack?19:14);
+ return 0;
+}
+
+static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *init,
+ const uint8_t *elf,size_t elf_size,unsigned stamp,size_t row,const gh_effect_create_bindings *effects)
+{
+ CHECK(!check_arena_front_counter_case(owner,init,elf,elf_size,stamp,row,effects,0));
+ if(stamp<2)CHECK(!check_arena_front_counter_case(owner,init,elf,elf_size,stamp,row,effects,1));
  return 0;
 }

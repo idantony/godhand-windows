@@ -3024,7 +3024,11 @@ static int arena_front_counter_clip(const gh_enemy_actor *enemy,counter_domain d
         const unsigned timed=word(p+0x5f4);
         return timed<=1&&arena_motion_sample(m,p,timed?0x8e4:0x8cc,10,timed?7:5,0x8800);
     }
-    if(m->blend_frames!=2||m->flags||p[0x17c3]||m->step_stage||m->sequence_stage||m->sequence_pending)return 0;
+    /* 24CB20 uses 276468 to mirror the twin's front clip before D140.
+     * Keep the MD2 front rows restricted to the observed unmirrored call. */
+    const unsigned mirror=p[0x17c3];
+    if(mirror>(md2?0u:1u)||m->flags!=2*mirror||m->blend_frames!=2||
+       m->step_stage||m->sequence_stage||m->sequence_pending)return 0;
     const size_t last=md2?0x9c0:0x1240;
     if(r->file_extent<last+8)return 0;
     for(size_t row=md2?0x9b0:0x1238;row<=last;row+=8)
