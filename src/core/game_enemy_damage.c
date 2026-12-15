@@ -2694,14 +2694,22 @@ static int registered_heat_scenery_post(const gh_enemy_actor *enemy,const gh_tit
  const gh_enemy_entry *entry=&enemy->entry;
  const uint8_t *p=entry->object.view.bytes;
  const unsigned hp=half(p+0x54a);
+ /* At 271DA8 an ordinary MD0 pursuit contact uses the same active Heat
+  * arm as the exchanged receiver. The registered collision retains HP,
+  * including after an earlier hit. No placement number selects the effect. */
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const int pursuit=entry->b.work&&entry->b.work->room==0x100&&word(p+0x16c4)==1&&
+    entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
+    entry->request.appearance==5&&!entry->initialize.model.occurrence&&
+    gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model);
  if(!hp||hp>INT16_MAX||hp>half(p+0x548)||word(p+0x17ac)!=hp||word(p+0x17b4)||
     word(p+0x2f4)!=0x1101||(half(p+0x3ac)&0x100u)||!enemy->hitareas.created[0]||
-    !r101_scenery_reaction_enemy(enemy,p)||entry->request.appearance!=p[0x1650]||
-    !registered_em27_contact_owner(enemy,p)||
+    entry->request.appearance!=p[0x1650]||
+    (!pursuit&&(!r101_scenery_reaction_enemy(enemy,p)||!registered_em27_contact_owner(enemy,p)))||
     player->size<0x15f8||player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||
     half(player->bytes+0x2fe)!=0x100||!(word(player->bytes+0x15f4)&0x10u))return 0;
  const gh_om_object *object=registered_zero_power_scenery(enemy,&enemy->hitareas.units[0],player);
- if(!object||!object->initialization||!object->acquired||!object->resource_manager||
+ if(!object||(pursuit&&object->source.type!=0x303)||!object->initialization||!object->acquired||!object->resource_manager||
     (object->resource_manager!=entry->b.global_objects&&object->resource_manager!=entry->b.room_objects))return 0;
  const gh_object_view *r=&object->resource;
  if(r->kind!=object->source.type||!r->file_extent_known||!r->file_extent||r->file_extent>r->size||

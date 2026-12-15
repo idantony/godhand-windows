@@ -450,6 +450,22 @@ in each launch receipt to resolve diagnostic line numbers.
   interrupted comparison with both identities and no comparison files,
   .work/Confirm-GodHandOpening.py OLD NEW --resume first revalidates all
   build and launch identities. These private tools belong to this checkout.
+- D/ids204slope.json and D/ids204forks.json bind the six checks to
+  2a053bee. Use .work/Get-GodHandStatus.ps1 -Batch 204 -RouteSet slope
+  -IncludeForks -RequireCurrent only while that build is current. A fork
+  may use an older verified tape than the control group. Check both ends
+  of its own comparison. On slopeA204 the last physical PAD is tick
+  21244. The scheduler ran to 32620 at 7 HP and eight defeats. Preserve
+  all prior ticks and add one comparison sample when a verified tape has
+  run out at the configured cap with no error. Give actual repaired stops
+  room to continue. Never infer controller coverage from a neutral tail.
+- For marker quads keep the complete packed XYZ2 unsigned Z until pixel
+  interpolation. Signed X can spill into both Y and Z. Exercise mixed
+  corners crossing zero, high unsigned values and a uniformly saturated
+  case with full color and depth readback. The model-qa test uses a real
+  R100 texture and analytic triangles. It does not present gameplay.
+  Both bridge routes now pass 15BCF0 but subsequently die. D/ids203steer.json
+  retains the lateL and lateR pursuit contacts at 271810 before Retry.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

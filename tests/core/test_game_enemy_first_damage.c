@@ -633,6 +633,54 @@ static int west_boosted_scenery_impact(gh_enemy_actor *enemy,const gh_title_play
     return 0;
 }
 
+/* Collision resolution and the original 20A178 reaction have already
+ * run against the placed OM303. Verify the following unmanaged Heat arm. */
+static int pursuit_heat_impact(gh_enemy_actor *enemy,const gh_title_player_view *player,
+    gh_om_object *source,gh_enemy202_hit_call hit)
+{
+    gh_game_init_state *init=enemy->entry.b.init;
+    uint8_t *actor=enemy->entry.object.view.bytes;
+    const uint32_t flags=word(player->bytes+0x15f4),boost=word(player->bytes+0x5fc);
+    const uint32_t manager=word(init->enemies+0x514);
+    const uint8_t heat=init->heat[0x10];
+    const gh_game_mt before=init->random;
+    CHECK(hit.reacted&&hit.phase==5&&hit.effect==0x2e&&word(actor+0x17ac)==59&&!word(actor+0x17b4));
+    hit.phase=9;
+    init->heat[0x10]=1;
+    memset(init->enemies+0x514,0,4);memset(player->bytes+0x5fc,0,4);
+    memcpy(player->bytes+0x15f4,&(uint32_t){flags|0x10u},4);
+    memcpy(actor+0x16c4,&(uint32_t){1},4);
+    uint32_t pc;
+    for(unsigned bad=0;bad<7;bad++){
+        gh_enemy202_hit_call denied=hit;
+        if(!bad)source->resource.source.generation++;
+        if(bad==1)enemy->entry.resource.source.generation++;
+        if(bad==2)memcpy(actor+0x17ac,&(uint32_t){74},4);
+        if(bad==3)memcpy(actor+0x17b4,&(uint32_t){1},4);
+        if(bad==4)denied.reacted=0;
+        if(bad==5)memcpy(actor+0x16c4,&(uint32_t){5},4);
+        if(bad==6)source->registered=0;
+        CHECK(gh_enemy202_impact_00271810(&denied,enemy,player,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+            pc==0x271810&&denied.phase==9&&!memcmp(&before,&init->random,sizeof(before)));
+        if(!bad)source->resource.source.generation--;
+        if(bad==1)enemy->entry.resource.source.generation--;
+        memcpy(actor+0x17ac,&(uint32_t){59},4);memset(actor+0x17b4,0,4);
+        memcpy(actor+0x16c4,&(uint32_t){1},4);source->registered=1;
+    }
+    gh_game_mt expected=before;uint32_t ignored;
+    for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&ignored));
+    CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&!pc&&hit.phase==10&&
+        !hit.impact.bank&&hit.impact.index==0x40&&hit.impact.scale==1&&hit.impact.mode==-1&&
+        !hit.impact.heat_after_critical&&!memcmp(&expected,&init->random,sizeof(expected)));
+    CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&!pc&&hit.phase==10&&
+        word(actor+0x548)>>16==59&&!memcmp(&expected,&init->random,sizeof(expected)));
+    init->heat[0x10]=heat;init->random=before;
+    memcpy(init->enemies+0x514,&manager,4);memcpy(player->bytes+0x5fc,&boost,4);
+    memcpy(player->bytes+0x15f4,&flags,4);
+    puts("PASS registered MD0 pursuit OM303 active Heat at HP59, CORE40 once, 3 draws, 7 invalid contacts rejected");
+    return 0;
+}
+
 static int scenery_contact(const gh_bundle *room_bundle,unsigned kind,
     const gh_room_state *room, const gh_enemy_actor_bindings *b,
     gh_enemy_actor *waiting, const gh_title_player_view *player,
@@ -731,6 +779,7 @@ static int scenery_contact(const gh_bundle *room_bundle,unsigned kind,
             !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
         CHECK(!gh_enemy202_hit_0020a178(&call,waiting,player,1,&frontier)&&
             !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+        CHECK(!pursuit_heat_impact(waiting,player,source,call));
         memcpy(actor,actor_before,sizeof(actor_before));
         b->entry.init->random=rng;
         CHECK(!gh_om_factory_release(&factory));
