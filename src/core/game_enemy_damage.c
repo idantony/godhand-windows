@@ -1555,7 +1555,8 @@ static int registered_arena_recoil_take(const gh_enemy_actor *enemy,int committe
      * Retries and the post-hit services must see the actual committed loss. */
     const int hp=(int16_t)half(p+0x54a);
     if(word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08000000u||
-       half(p+0x3ac)||p[0x17bc]!=1||number(p+0x1740)>0||number(p+0x1734)>0)return 0;
+       half(p+0x3ac)||p[0x17bc]!=1||!isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||
+       number(p+0x1740)>0||number(p+0x1734)>0)return 0;
     if(committed){
         if(word(p+0x2f4)!=0x1101||hp<=0||word(p+0x17ac)!=(uint32_t)hp+10||
            word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u)return 0;
@@ -1578,7 +1579,7 @@ static int registered_arena_recoil_take(const gh_enemy_actor *enemy,int committe
 
 /* Shared Move stun gate. For MD1, 4300A0 -> 208E48 reaches the same
  * 208E84 draw as the registered R102 response. */
-int gh_enemy_r102_body_collateral_take(const gh_enemy_actor *enemy)
+int gh_enemy_registered_body_collateral_take(const gh_enemy_actor *enemy)
 {
     return registered_em0a_body_take(enemy,0x2e)||registered_r102_recoil_response(enemy)||
         registered_arena_recoil_take(enemy,1);
@@ -2169,7 +2170,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
          * no grounded bit, so it must not use the nested26A338 table. */
         int r102_rear_body=0;
         if(enemy&&source_kind==0x202&&effect==0x2e&&call->effect==0x2e&&rank==1&&
-           gh_enemy_r102_body_collateral_take(enemy)&&entry->b.init&&
+           gh_enemy_registered_body_collateral_take(enemy)&&entry->b.init&&
            player&&player->bytes&&player->size>=0x600&&
            !entry->b.init->heat[0x10]&&!word(player->bytes+0x5fc)&&
            word(p+0x2f4)==0x01016900u&&behavior==0x04202402u&&
@@ -4638,7 +4639,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (((half(p+0x2f4)==0x0101||half(p+0x2f4)==0x0001)&&!p[0x2f6]&&!p[0x2f7])||
          ((half(p+0x2f4)==0x2100||r104_square_brace_is_exposed(p))&&r104_player_punch(enemy,p,effect)));
     const int stamp8_square=r100_stamp8_square_post(enemy,p,body);
-    const int body_collateral=effect==0x2e?gh_enemy_r102_body_collateral_take(enemy):
+    const int body_collateral=effect==0x2e?gh_enemy_registered_body_collateral_take(enemy):
         registered_em0a_body_take(enemy,effect);
     const gh_title_player_view *amplified_source=NULL;
     const int registered_amplified=(effect==7||triangle)&&
