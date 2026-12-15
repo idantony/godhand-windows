@@ -149,7 +149,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                     if(bad==4)--body->bytes[0x44];
                     if(bad==5)--p[0x3ac];
                 }
-                /* Start at TIMERS for the landed cases. 2090C4 clears
+                /* Start at TIMERS for the landed cases. 20905C clears
                  * the preceding fall's 1000 before the 24C0F0 dispatch. */
                 gh_enemy202_move move={.stage=landed?3:8,.player_aux_698_known=1};
                 for(unsigned retry=0;retry<2;retry++){

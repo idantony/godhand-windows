@@ -192,7 +192,7 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(!gh_enemy_em14_triangle_contact(s->enemy,s->player))return 0;
     if(power==12&&half(p+0x3ac)==0x218){
         /* 20B798 can restart 0701 from the end of the preceding fall,
-         * including 0D01p0 before the first 257948 call. The 2090C4
+         * including 0D01p0 before the first 257948 call. The 20905C
          * timer mask clears 1000 before dispatch; 253E14 sets it again. */
         return (word(p+0x16d0)&~0x1000u)==0x04200082u&&word(p+0x16d4)==0x08001000u&&
             isfinite(number(word(p+0x17cc)))&&completed_registered_motion_call(s,0,5,flags)&&
