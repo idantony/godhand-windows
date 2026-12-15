@@ -115,9 +115,10 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
   }
   memcpy(pl+0x5e8,&(uint32_t){13},4);
  }
- for(unsigned rank=1;rank<=(md4?2u:1u);rank++)
+ const int md0=enemy->entry.request.dependency_kind==0x200;
+ for(unsigned rank=1;rank<=((md0||md4)?2u:1u);rank++)
  for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<(md4?17u:13u);test++){
-  if(rank==2&&(test==11||test==12||test>=15))continue;
+  if(rank==2&&md4&&(test==11||test==12||test>=15))continue;
   const int live=md4&&(test==11||test==12);
   const int orthogonal=md4?test>=13:test>=11;
   memcpy(p,saved,sizeof(saved));memcpy(body->bytes,take,sizeof(take));enemy->motion.motion=motion;

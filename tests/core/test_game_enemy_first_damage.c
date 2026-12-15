@@ -5944,7 +5944,8 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
  const uint8_t *row=enemy->entry.resource.bytes+offset;
  const int recovery=offset==0x98||offset==0x3ec;
  const unsigned hp=recovery?29:power==6?70:power==3&&slope?64:74;
- const float sample=recovery?(offset==0x98?0:69):power==3&&slope?11:offset==0x19c?9:slope?7:5;
+ const int lethal=power==4&&offset==0x150;
+ const float sample=lethal?5:recovery?(offset==0x98?0:69):power==3&&slope?11:offset==0x19c?9:slope?7:5;
  const unsigned flags=recovery||offset==0x1ac?0:offset==0x150?0x880:offset==0x144||offset==0x12c?0x840:
     offset==0x6b8?0xc0:0x800;
  if(offset==0x150)CHECK(word(row)==0x19a500&&word(row+4)==0x19bcc0);
@@ -5979,6 +5980,21 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
  uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);
  memcpy(saved,e,enemy->entry.object.view.size);
  const gh_actor_motion bound=*m;
+ if(lethal){
+  /* Authentic Give07/4 during C1 sample 5. 20BB9C sets 02 with no
+   * counter draw and does not credit the room until later Move. */
+  const gh_game_mt before=init->random;
+  memcpy(e+0x54a,&(uint16_t){2},2);
+  gh_enemy202_hit_call take={0};
+  CHECK(!gh_enemy202_hit_0020a178(&take,enemy,&player->view,2,&pc)&&!pc&&
+        take.phase==5&&take.reacted&&word(e+0x2f4)==2&&!death_half(e+0x54a)&&
+        word(e+0x17ac)==2&&word(e+0x17b4)==4&&!memcmp(&before,&init->random,sizeof(before)));
+  memcpy(saved,e,enemy->entry.object.view.size);
+  CHECK(!gh_enemy202_hit_0020a178(&take,enemy,&player->view,2,&pc)&&
+        !memcmp(saved,e,enemy->entry.object.view.size)&&!memcmp(&before,&init->random,sizeof(before)));
+  free(saved);
+  return 0;
+ }
  for(unsigned trial=0;trial<(offset==0x98?8u:6u);++trial){
   memcpy(e,saved,enemy->entry.object.view.size);*m=bound;
   if(trial>=6){
@@ -6121,7 +6137,8 @@ static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_titl
  const uint32_t power=word(hit+0x4c);CHECK(power==3||power==4||power==6);
  CHECK(!check_em00_idle_counter(enemy,player,power));
  static const unsigned attacks[]={0x1ac,0x150,0x50c,0x12c,0x144,0x21c,0x6b8,0x98,0x3ec};
- const unsigned count=power==3?1u+sizeof(attacks)/sizeof(*attacks):2u;
+ static const unsigned four[]={0x19c,0x18c,0x150};
+ const unsigned count=power==3?1u+sizeof(attacks)/sizeof(*attacks):power==4?sizeof(four)/sizeof(*four):2u;
  for(unsigned i=0;i<count;i++){
   /* A negative invocation test leaves the preceding motion invalid.
    * Each candidate starts with the original actor, parts and ledger. */
@@ -6131,7 +6148,7 @@ static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_titl
   memcpy(body->bytes,hit,sizeof(hit));memcpy(init->heat,heat,sizeof(heat));
   enemy->entry.request=request;enemy->entry.b.work->room=room;init->random=rng;
   if(power!=4&&i==count-1)CHECK(!check_em00_approach_guard(enemy,player,power));
-  else CHECK(!check_em00_close_probe(enemy,player,power,power==4?(i?0x18c:0x19c):attacks[i]));
+  else CHECK(!check_em00_close_probe(enemy,player,power,power==4?four[i]:attacks[i]));
  }
  for(unsigned amplified=0;amplified<3;++amplified)for(unsigned placement=0;placement<2;++placement)for(unsigned test=0;test<9;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
