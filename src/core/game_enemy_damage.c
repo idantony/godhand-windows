@@ -2612,22 +2612,27 @@ int gh_enemy_em14_triangle_contact(const gh_enemy_actor *enemy,const gh_title_pl
         half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
 }
 
-/* 21FD50 selects EM14 row 1B24 and its ordinary-rank sequence. This
- * contact survives on the published body when PL00 is already advancing. */
-static int registered_em14_amplified_take(const gh_enemy_actor *enemy,
+/* 21FD50 selects EM14 row 1B24. The twins' 21F658 attacks share
+ * the same Take packet but require the overlapping SEQ masks at +41C. */
+static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
     const gh_enemy_entry *entry=&enemy->entry;
     const gh_object_view *r=&entry->resource;
     const uint8_t *p=entry->object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
-    return rank==1&&word(p+0x564)==0x214&&!half(p+0x640)&&
-        word(p+0x2f4)==0x00011600u&&half(p+0x3ac)==0x900&&
-        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u&&
+    const unsigned stamp=half(p+0x640);
+    if(!(word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
         body==&enemy->hitareas.units[0]&&gh_enemy_em14_triangle_contact(enemy,player)&&
         gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
-        owned_reaction_invocation(enemy)&&m->blend_frames==10&&m->flags==(p[0x17c3]?2:0)&&
+        owned_reaction_invocation(enemy)&&m->blend_frames==10&&m->flags==(p[0x17c3]?2:0)))return 0;
+    if(rank==2&&word(p+0x2f4)==0x00011500u)
+        return stamp<2&&word(p+0x564)==0x214u+stamp&&entry->initialize.model.occurrence==3u+stamp&&
+            p[0x17c3]<=1&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
+            gh_actor_motion_twin_attack_sample(m,p);
+    return rank==1&&word(p+0x564)==0x214&&!stamp&&
+        word(p+0x2f4)==0x00011600u&&half(p+0x3ac)==0x900&&
         r->file_extent>=0x1b2c&&m->motion.offset==word(r->bytes+0x1b24)&&
         m->sequence_offset==word(r->bytes+0x1b28);
 }
@@ -3878,9 +3883,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle)&&r103_boss_player_strike_target(enemy,p);
-    const int boss_amplified=boss_strike&&triangle&&half(p+0x2f4)==0x1600&&
+    const int boss_amplified=boss_strike&&triangle&&
+        (half(p+0x2f4)==0x1600||(rank==2&&half(p+0x2f4)==0x1500))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
-    if(boss_amplified&&(!registered_em14_amplified_take(enemy,body,player,rank)||
+    if(boss_amplified&&(!registered_twin_amplified_take(enemy,body,player,rank)||
         (call->phase<=2&&half(p+0x54a)<=24)||
         ((call->phase==3||call->phase==4)&&(!half(p+0x54a)||
          word(p+0x17ac)!=half(p+0x54a)+24u||word(p+0x17b4)!=24))))
@@ -4668,10 +4674,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * rejecting effect 7. 20D398 requires selector 3 for effect 7,
          * and 20CD00 rejects selector 0. Selector 1 returns at rank 1.
          * The rank2+ selector1 branch has an additional counter draw. */
-        /* The registered twins' unamplified Give12 reaches the same
-         * selector2 D398 then selector1 CD00 probes as the existing helper.
-         * Selector0 CAC8 returns without drawing; do not prepend its MT. */
-        if (boss_strike && triangle && rank >= 2 && (flags&0x100u))
+        /* Selector zero returns from CAC8 without a draw. For the verified
+         * amplified Give12, 20D45C, 20CD60 and 20D210 each decline on
+         * SEQ100 before any MT draw. Keep the ordinary probe order below. */
+        if (boss_strike && triangle && rank >= 2 && (flags&0x100u)&&!boss_amplified)
             return stop(frontier, 0x20d398);
         const int opening_collateral_counter=(opening_square_pressure&&opening_square_collateral)||stamp8_square_contact;
         /* Matched20CD00's default Give07/selector1 at the observed rank2 uses the

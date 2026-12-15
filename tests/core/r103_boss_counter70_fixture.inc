@@ -31,6 +31,53 @@ static int boss70_finish(gh_enemy202_move *move,const gh_cloth_step_bindings *cl
  return 0;
 }
 
+/* SEQ100 rejects all three counter probes before the first draw.
+ * Keep Take independent of the subsequent 24C0F0 Move. */
+static int check_twin_amplified_attack(gh_enemy_actor *enemy,const gh_title_player_view *player,
+ unsigned index,unsigned mirror)
+{
+ static const struct {uint16_t row,sample,mask;} rows[]={
+  {0x12c,16,0x940},{0x144,22,0x941},{0x150,18,0x980},
+  {0x18c,14,0x900},{0x19c,18,0x900},{0x1ac,27,0x900}
+ };
+ const gh_object_view r=enemy->entry.resource;
+ gh_actor_motion *m=&enemy->motion.motion;
+ gh_game_init_state *init=enemy->entry.b.init;
+ uint8_t *p=enemy->entry.object.view.bytes;
+ const size_t row=rows[index].row;
+ uint32_t pc=0;
+ memcpy(p+0x2f4,&(uint32_t){0x1500},4);p[0x17c3]=(uint8_t)mirror;
+ gh_actor_motion_call attack={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(r.bytes+row),
+  word(r.bytes+row+4),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
+ p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+ memcpy(p+0x430,&(float){rows[index].sample},4);int ended=0;
+ CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+  (uint16_t)word(p+0x3ac)==rows[index].mask);
+ memcpy(p+0x54a,&(uint16_t){383},2);memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
+ const gh_game_mt expected=init->random;
+ const gh_actor_motion issued=*m;
+ if(!index)for(unsigned bad=0;bad<7;bad++){
+  gh_enemy202_hit_call rejected={0};
+  if(!bad)m->original_call.release_previous=0;
+  if(bad==1)m->original_call.blend_frames=m->blend_frames=3;
+  if(bad==2)m->sequence_time=17;
+  if(bad==3)p[0x3ac]^=1;
+  if(bad==4)p[0x17c3]^=1;
+  if(bad==5)enemy->entry.resource.source.generation++;
+  if(bad==6)m->b.borrowed_resource_handle=1;
+  CHECK(gh_enemy202_hit_0020a178(&rejected,enemy,player,2,&pc)&&pc==0x20a4e8&&
+   !rejected.phase&&word(p+0x2f4)==0x11500&&word(p+0x548)>>16==383&&!memcmp(&expected,&init->random,sizeof(expected)));
+  *m=issued;enemy->entry.resource=r;p[0x17c3]=(uint8_t)mirror;memcpy(p+0x3ac,&rows[index].mask,2);
+ }
+ gh_enemy202_hit_call hit={0};
+ for(unsigned repeat=0;repeat<2;repeat++)
+  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&!pc&&hit.reacted&&hit.phase==5&&
+   word(p+0x2f4)==0x701&&word(p+0x17ac)==383&&word(p+0x548)>>16==359&&word(p+0x17b4)==24&&
+   p[0x17c3]==mirror&&!memcmp(&expected,&init->random,sizeof(expected)));
+ return 0;
+}
+
 static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *init,
  const uint8_t *elf,size_t elf_size,unsigned stamp)
 {
@@ -82,6 +129,12 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
   .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
  memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
+ for(unsigned index=0;index<6;index++)for(unsigned mirror=0;mirror<2;mirror++){
+  memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
+  memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  memcpy(score,&(uint16_t){1000},2);
+  CHECK(!check_twin_amplified_attack(enemy,&player.view,index,mirror));
+ }
  for(unsigned pass=0;pass<12;pass++){
   const unsigned trial=pass&3;
   const int recovery=pass>=8,grab=pass>=4&&!recovery;
