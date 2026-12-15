@@ -19,7 +19,7 @@ static void check_default_deflect_forced45(gh_disc *disc,gh_enemy_actor *enemy,
  gh_actor_model *model=&enemy->entry.initialize.model.model;
  const uint8_t *motion_resource=enemy->motion.motion.b.resource;
  const uint32_t resource_kind=enemy->entry.resource.kind;
- for(unsigned bad=0;bad<25;++bad){
+ for(unsigned bad=0;bad<32;++bad){
   memcpy(p,saved,enemy->entry.object.view.size);enemy->entry.request=original_request;
   memcpy(player->alias_f0,saved_player_position,12);
   model->native_identity=model;enemy->entry.published=1;enemy->entry.resource.kind=resource_kind;
@@ -53,14 +53,31 @@ static void check_default_deflect_forced45(gh_disc *disc,gh_enemy_actor *enemy,
    p[0x17b9]=1;word_at(p+0x618,1084167673);word_at(p+0x760,1025398715);
    word_at(p+0x16d0,0x24200402);word_at(p+0x16d4,0x08000000);
   }
+  if(bad>=25){
+   /* Level 2. Exercise both 23DD00 and 23E610 and both height results,
+    * plus the early 0A return, with actual shared MT stream values. */
+   memcpy(save+0x1c,&(uint16_t){1000},2);
+   float target[3];memcpy(target,enemy->entry.object.view.alias_f0,12);
+   if(bad==30||bad==31)target[1]+=.2f;
+   target[2]+=1;memcpy(player->alias_f0,target,12);
+   for(unsigned seed=1;;++seed){
+    C(seed<10000);gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt q=init->random;
+    uint32_t d[4];for(unsigned i=0;i<4;i++)C(!gh_game_mt_next_0030f348(&q,d+i));
+    if(bad==25){if(!(d[0]&3u)&&!(d[1]%6u))break;continue;}
+    if(d[1]%6u&&(!(d[2]&3u))==(bad==26||bad==28||bad==30)&&
+       (!(d[3]&7u))==(bad>=28))break;
+   }
+  }
   const gh_game_mt before=init->random;const uint32_t state=read_word(p+0x2f4),lock=read_word(p+0x16dc);
   const uint16_t timer=(uint16_t)read_word(p+0x17ca);uint8_t pose[0x20];memcpy(pose,p+0x100,sizeof(pose));
   gh_enemy202_move call={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x23d7d0,.substate67_stage=107};
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&call,enemy,player,elf,elf_size);
   if(!bad||bad==17||bad>=22){
    gh_game_mt fallback=before;uint32_t first,second;C(!gh_game_mt_next_0030f348(&fallback,&first)&&
-     !gh_game_mt_next_0030f348(&fallback,&second)&&((!bad||bad==24)?!(first&3u):(first&3u)));
-   const uint32_t selected=bad==22?0x4b00u:0x1500u;
+     !gh_game_mt_next_0030f348(&fallback,&second)&&(bad>=25||((!bad||bad==24)?!(first&3u):(first&3u))));
+   if(bad>25)C(!gh_game_mt_next_0030f348(&fallback,&draw)&&!gh_game_mt_next_0030f348(&fallback,&draw));
+   const uint32_t selected=bad==25?0x01000a00u:(bad==26||bad==30)?0x1600u:
+    (bad==22||bad==28||bad==29)?0x4b00u:0x1500u;
    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&call.frontier==0x26ea50&&call.substate67_stage==5&&call.substate67_phase==0x6f&&
      read_word(p+0x2f4)==selected&&(uint16_t)read_word(p+0x17ca)==30&&!read_word(p+0x16dc)&&
      !memcmp(&fallback,&init->random,sizeof(fallback)));

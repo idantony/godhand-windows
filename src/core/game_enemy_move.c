@@ -4336,14 +4336,24 @@ static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const 
     return registered_unarmed_destination_kind(s,p,1);
 }
 
-/* Original211C08 reaches212670 after262AA8 returns zero for MD1 too.
- * Authenticate its real idle/turn invocation, not a placement or room. */
-static int registered_em03_destination_idle(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em02_after_drop(const gh_enemy202_move *s,const uint8_t *p);
+/* 212634..212648 branches to 212670 for either dependency after a zero
+ * choice. Both own the 648/650 idle records, including MD4 after release. */
+static int registered_em02_destination_idle(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return s->pending_ai_pc==0x211c08&&word(p+0x564)==0x203&&
-        registered_unarmed_destination_owner(s,p)&&registered_canonical_em02_grab_owner(s,p)&&
-        s->runtime.entry->initialize.model.occurrence==1&&
-        completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
+    if(s->pending_ai_pc!=0x211c08||!s->enemy)return 0;
+    const uint32_t dependency=word(p+0x564);
+    const unsigned md=s->runtime.entry->initialize.model.occurrence;
+    unsigned mirror=p[0x17c3]?2u:0u;
+    if(dependency==0x202&&md==4){
+        /* The zero return selects by +564, not the home mode. Use the
+         * mirror of the issued 211C08 call before the chooser ran. */
+        if(!registered_em02_after_drop(s,p))return 0;
+        mirror=s->runtime.motion->original_call.flags;
+        if(mirror!=0&&mirror!=2)return 0;
+    }else if(dependency!=0x203||md!=1||!registered_unarmed_destination_owner(s,p)||
+             !registered_canonical_em02_grab_owner(s,p))return 0;
+    return completed_registered_motion_call(s,0,10,mirror)&&
         (bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650));
 }
 
@@ -5474,7 +5484,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                 const int r100_far_em03=room_work->room==0x100&&dependency==0x203&&
                     ((stamp==19&&!p[0x1650])||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6))&&
                     isfinite(distance)&&distance>144.0f;
-                if(registered_unarmed_em00_choice_owner(s,p)||registered_em03_destination_idle(s,p)||registered_em0a_locomotion_choice(s,p)||r104_boss||r101_em00_stamp12(room_work->room,p)||r101_em00_stamp15(room_work->room,p)||
+                if(registered_unarmed_em00_choice_owner(s,p)||registered_em02_destination_idle(s,p)||registered_em0a_locomotion_choice(s,p)||r104_boss||r101_em00_stamp12(room_work->room,p)||r101_em00_stamp15(room_work->room,p)||
                     r101_em02_stamp5(room_work->room,p)||r101_em03_stamp0(room_work->room,p)||r101_em03_stamp13(room_work->room,p)||r102_em00||r103_arena_jumper(actor_state->entry)||r103_arena_boss(actor_state->entry)||
                     r103_arena_em0a(actor_state->entry)||r100_em0a||r102_gate_em0a(room_work,p)||
                     r100_stamp18_armed_approach(s->enemy,p)||r100_far_stamp18(s->enemy,p,distance)||
@@ -5495,6 +5505,16 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     if(s->substate67_stage!=101)s->substate67_stage=5;
                     goto close_tail;
                 }
+#ifdef GH_NATIVE_STARTUP_QA
+                if(dependency==0x202&&s->enemy&&registered_motion(actor_state)){
+                    fprintf(stderr,"QA_IDLE_AFTER_CHOICE {\"dep\":%u,\"md\":%u,\"home\":%u,\"mirror\":%u,"
+                        "\"canonical\":%d,\"loose\":%d,\"released_owner\":%d,\"call\":%d,\"row648\":%d,\"row650\":%d}\n",
+                        dependency,actor_state->entry->initialize.model.occurrence,word(p+0x16c4),p[0x17c3],
+                        registered_canonical_em02_grab_owner(s,p),s->enemy->timers.loose!=NULL,registered_em02_after_drop(s,p),
+                        completed_registered_motion_call(s,0,10,motion->original_call.flags),
+                        bound_recovery_row(s,0x648),bound_recovery_row(s,0x650));
+                }
+#endif
                 if(dependency!=0x200||distance<=144.0f)
                     return stop(s,0x212670,GH_ACTOR_MOTION_UNSUPPORTED);
                 const uint32_t wait=word(p+0x5f4);
@@ -8028,7 +8048,10 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     const int side_em27=r101_arena_em27(work,p);
     const int registered_em27=word(p+0x564)==0x227&&registered_motion(&s->runtime)&&
         s->runtime.entry==&enemy->entry&&enemy->entry.object.view.bytes==p;
-    if((!opening&&!arena&&!boss&&!r104&&!side_em00&&!side_em0f&&!side_em27&&!registered_em27)||
+    /* 214DE0 default EC/F0, then 215374's ordinary 202 choice. */
+    const int released_em02=variant==1&&word(p+0x564)==0x202&&
+        enemy->entry.initialize.model.occurrence==4&&registered_em02_after_drop(s,p);
+    if((!opening&&!arena&&!boss&&!r104&&!side_em00&&!side_em0f&&!side_em27&&!registered_em27&&!released_em02)||
        (variant!=1&&!(variant==0&&(r104||boss||registered_em27))))
         return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -8046,7 +8069,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
             gh_enemy_entry_model_is_registered(motion->b.model);
         if(boss&&!variant&&!registered_boss)
             return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!registered_boss&&!registered_em27)
+        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!registered_boss&&!registered_em27&&!released_em02)
             return stop(s,0x276468,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
@@ -8528,12 +8551,13 @@ static int registered_em03_45_owner(const gh_enemy202_move *s,const uint8_t *p)
 }
 
 static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *,uint8_t *,gh_game_mt *,int *);
-/* Rank1 normal200..204 uses original268068's default zero arm for
+/* Rank1/2 normal200..204 uses original268068's default zero arm for
  * selectors0/1 and frontal facing. Distance does not turn these into45. */
 static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8_t *p)
 {
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
-    return heat_category(s)==1&&p[0x2f6]==1&&!p[0x2f7]&&p[0x17b9]<=1&&
+    const unsigned level=heat_category(s);
+    return (level==1||level==2)&&p[0x2f6]==1&&!p[0x2f7]&&p[0x17b9]<=1&&
         !word(p+0x6ec)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
         !s->enemy->timers.room_weapon_stage&&isfinite(distance)&&distance>=0&&
         isfinite(face)&&face>=0&&face<=number(0x3fa78d36)&&
@@ -8585,7 +8609,7 @@ static gh_actor_motion_status deflect_attack_0023dc58(gh_enemy202_move *s,
     uint32_t draw;
     int height_known=0,level=0;
     /* 43B358 sends 20A directly to 23E5E4 on every rank. The
-     * 23DC58 rank tests belong to the twin bosses (43B380/84). */
+     * 23DC58 rank tests also serve default 200..204 and twins 214/215. */
     int ranked=rank>1&&s->runtime.entry->request.dependency_kind!=0x20a;
     if(ranked){
         if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -8665,6 +8689,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const int retained_default=(enemy&&registered_default_deflect_owner(s,p)&&s->substate67_phase==0x6f)||retained_issued;
     const int resumed_default=retained_default&&body_tail&&
         ((!md1_owner&&retained_state==0x4500u)||retained_state==0x1500u||retained_state==0x4b00u||
+         (enemy&&!issued&&heat_category(s)==2&&(retained_state==0x01000a00u||retained_state==0x1600u))||
          (retained_issued&&!md1_owner&&(retained_state==0x01000800u||retained_state==0x01000a00u||
             (transform&&retained_state==0x01001200u))));
     const int resumed_default_root=retained_default&&(tail==ROTATE||tail==TRANSLATE)&&retained_state==0x1500u;
@@ -8801,7 +8826,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             return default_deflect_frontier(s,0x26ee40);
         const unsigned rank=heat_category(s);
         const int boss=enemy&&r103_arena_boss(entry);
-        if(!rank||word(p+0x6ec)||(rank>1&&(word(p+0x2f4)!=0x00016f00u||
+        if(!rank||word(p+0x6ec)||(rank>1&&!(normal_default&&rank==2)&&(word(p+0x2f4)!=0x00016f00u||
            !(half(p+0x3ac)&0x10u)||!(arena_md2?issued_bound:boss&&registered_boss_deflect(s,p)))))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
