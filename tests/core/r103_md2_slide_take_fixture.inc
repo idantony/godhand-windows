@@ -13,7 +13,7 @@ static gh_actor_motion_status r103_md2_release(void *context,const gh_title_play
 
 /* third-roll147: grounded slide. third-roll151: the next contact is
  * sampled at frame 3 of the real EM04 MD2 knockdown. */
-static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor_bindings *bindings,int stage)
+static int check_r103_md2_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor_bindings *bindings,int stage,size_t getup)
 {
  const int fall=stage!=0,landed=stage==2,airborne=stage==1;
  gh_game_init_state *init=bindings->entry.init;gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
@@ -52,6 +52,20 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
    CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
     (word(p+0x3ac)&0xffffu)==0x218);
   }
+  if(getup){
+   /* At contact, the previous Step sampled 9 and advanced +430 to 10.
+    * Read the flags from the actual C1 pair before publishing the Give. */
+   memcpy(p+0x2f4,&(uint32_t){0x0d01},4);
+   gh_actor_motion_call rise={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&rise,m,&m->b,
+    word(resource.bytes+getup),word(resource.bytes+getup+4),0,10,0,1)&&
+    !gh_actor_motion_call_step_002a8578(&rise)&&rise.complete&&m->original_call.release_previous);
+   if(getup==0xb14)CHECK(m->motion.offset==0x39c900&&m->sequence_offset==0x39ec00);
+   p[0x2f6]=1;memcpy(p+0x430,&(float){9},4);
+   int ended;
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&word(p+0x430)==0x41200000&&(word(p+0x3ac)&0xffffu)==(getup==0xb0c?8u:0x208u));
+  }
   /* 20DB40 or 20B630: select both outcomes independently of the call. */
   unsigned found=0;
   for(unsigned seed=1;seed<=1024&&found!=3;seed++){
@@ -64,13 +78,13 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
  memcpy(bound,p,actor->view.size);gh_actor_motion canonical=*m;
  gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
- const unsigned initial_hp=landed?124u:fall?136u:148u;
+ const unsigned initial_hp=getup?28u:landed?124u:fall?136u:148u;
  for(unsigned rank=1;rank<=(fall?2u:1u);++rank)
- for(unsigned trial=0;trial<(fall?22u:16u);trial++){
+ for(unsigned trial=0;trial<(getup?24u:fall?22u:16u);trial++){
   memcpy(p,bound,actor->view.size);*m=canonical;entry->resource=resource;entry->request=request;entry->published=1;
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;live.model->motion_owner=m;
   memcpy(p+0x548,&(uint32_t){(initial_hp<<16)|148u},4);memset(p+0x54c,0,4);
-  memcpy(p+0x16d0,&(uint32_t){fall?0x04201002:0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+  memcpy(p+0x16d0,&(uint32_t){getup?0x04200082:fall?0x04201002:0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
   p[0x17b9]=p[0x17ba]=p[0x17bc]=0;p[0x17bb]=p[0x17bd]=1;
   memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x6ec,0,4);
   memcpy(body->bytes,packet,sizeof(packet));memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x44,&(uint16_t){10},2);
@@ -88,16 +102,19 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
   if(trial==12)p[0x2f6]=fall?2:5;
   if(trial==13)m->b.resource++;
   if(trial==14)entry->initialize.model.occurrence=1;
-  if(trial==16)p[0x17b8]=2;
+  if(trial==16)p[getup?0x17b9:0x17b8]=2;
   if(trial==17)p[0x17c3]=1;
   if(trial==18)m->original_call.blend_frames=2;
-  if(trial==19)memcpy(p+0x3ac,&(uint16_t){8},2);
+  if(trial==19)memcpy(p+0x3ac,&(uint16_t){getup==0xb0c?0x208:8},2);
   if(trial==20)m->motion.offset=m->original_call.motion_offset=word(resource.bytes+0x9a8);
   if(trial==21)m->b.borrowed_resource_handle=1;
+  if(trial==22)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(getup==0xb14?0xb08:0xb18));
+  if(trial==23)p[0x16d0]^=0x80;
   gh_game_mt_seed_0030f2b0(&init->random,seeds[trial==1||trial==2||trial==15]);gh_game_mt expected=init->random;uint32_t draw;
   if(trial==2)memcpy(p+0x17cc,&(float){1},4);
   if(trial==15)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
   gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc);
+  if(getup&&!trial&&status)fprintf(stderr,"MD2 getup %zX rank%u pc%08X phase%u\n",getup,rank,pc,call.phase);
   if(trial==15&&landed){
    CHECK(status&&pc==0x20a178&&!call.phase&&!memcmp(&expected,&init->random,sizeof(expected))&&
     (word(p+0x548)>>16)==initial_hp);
@@ -109,6 +126,7 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
   }
   if(trial>=3&&trial!=15){
    CHECK(status&&pc&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(getup)CHECK(!call.phase&&(word(p+0x548)>>16)==initial_hp);
    entry->initialize.model.occurrence=2;continue;
   }
   if(!airborne||trial!=2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -128,7 +146,7 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
    CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player.view,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
  }
- if(landed){
+ if(landed&&!getup){
   /* A subsequent landing trigger can select 259A88 at sample13, while
    * the same 253DE8 invocation still owns the animation. */
   const uint32_t old_score=word(entry->b.save.bytes+0x1c);
@@ -229,7 +247,19 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
  memcpy(p,saved,actor->view.size);*m=*old;live.model->motion_owner=old_owner;entry->resource=resource;entry->request=request;entry->published=1;entry->initialize.model.occurrence=2;
  memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old_source;init->random=random;memcpy(init->heat,heat,sizeof(heat));
  free(old);free(bound);free(saved);
+ if(getup){
+  printf("PASS R103 MD2 %zX get-up frame10 ranks1/2 HP28 to16 or restored, one draw, retry and 20 refusals\n",getup);
+  return 0;
+ }
  puts(landed?"PASS R103 MD2 ABC sample49 SEQ218 ranks1/2: Give12 HP124 to112 or restored, grounded draw, preflight retry and 18 refusals":
   fall?"PASS R103 EM04 MD2 slide to ABC/AC0 blend5 SEQ4 ranks1/2: Give12 136to124, 20DA18 recover/keep fall, stagger bypass, exact retry and 18 refusals":
   "PASS registered R103 MD2 real9A8/9AC start0 blend2 SEQ8: Give12 148to136, original grounded1MT recovery/fall/stun refusal, exact retry and12 ownership/C1/packet refusals");return 0;
+}
+
+static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor_bindings *bindings,int stage)
+{
+ CHECK(!check_r103_md2_reaction_clip(owner,bindings,stage,0));
+ if(stage==2)for(size_t row=0xb04;row<=0xb14;row+=8)
+  CHECK(!check_r103_md2_reaction_clip(owner,bindings,stage,row));
+ return 0;
 }

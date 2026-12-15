@@ -868,6 +868,18 @@ static int md2_owned_invocation(const gh_enemy_actor *enemy)
  * landed death. Only positive saved HP allows a successful recovery. */
 enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP, MD2_GROUNDED_FALL,
        R103_MD2_SLIDE_GROUND, R103_MD2_FALL, R103_MD2_BRACED };
+/* 257AC4 chooses B0C or draws between B04/B14, then 257D80 binds
+ * the selected pair. A later contact must not repeat that draw. */
+static size_t md2_getup_row(const gh_enemy_actor *enemy)
+{
+ const gh_object_view *r=&enemy->entry.resource;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!r->bytes||!r->file_extent_known||r->file_extent>r->size||r->file_extent<0xb1c)return 0;
+ for(size_t row=0xb04;row<=0xb14;row+=8)
+    if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))return row;
+ return 0;
+}
+
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
@@ -878,12 +890,8 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  if(p[0x2f6]!=1||p[0x2f7]||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
     !md2_owned_invocation(enemy)||r->file_extent<0xb4c)return 0;
- if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208)){
-    for(size_t row=0xb04;row<=0xb14;row+=8)
-        if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))
-            return MD2_GETUP;
-    return 0;
- }
+ if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208))
+    return md2_getup_row(enemy)?MD2_GETUP:0;
  /* The ABC fall itself can publish SEQ8 before the get-up handler.
   * 20B528 tests bit 8, while 20B7BC keeps 0701 only on bit 4. */
  if(state==0x0701&&flags==0x218&&m->blend_frames==5&&!m->flags&&
@@ -916,6 +924,11 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     /* 234D30's C5C grab retains 800000 before the trigger. 20AF20
      * bypasses the block timer and 20B3B4 keeps Move via 26A338. */
     row=0xc5c;blend=10;reaction=R103_MD2_BRACED;
+ }else if(action==0x00010d01u&&behavior==0x04200082u){
+    /* 20B528 tests SEQ8. Dep20A dispatches through 430FC8 to 20B630
+     * for both ranks. Only the B04/B14 rows retain bit 200. */
+    if(p[0x17c3]||(flags!=8&&flags!=0x208))return 0;
+    row=0;blend=10;reaction=MD2_GETUP;
  }else if(action==0x00010701u&&(flags==4||flags==0x218)&&behavior==0x04201002u){
     /* 253E14 sets bit1000. Dep20A selects 253F14 (ABC/AC0), then
      * 254028 starts at zero with blend5. 42EAC0 selects 206588. */
@@ -931,9 +944,13 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
     word(p+0x16d4)!=(grab?0x08000400u:0x08000000u)||
     p[0x17b9]||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
-    entry->initialize.model.occurrence!=2||!md2_owned_invocation(enemy)||r->file_extent<row+8||
-    m->motion.offset!=word(r->bytes+row)||m->sequence_offset!=word(r->bytes+row+4)||
+    entry->initialize.model.occurrence!=2||!md2_owned_invocation(enemy)||
     m->blend_frames!=blend||m->flags!=(grab&&p[0x17c3]?2:0))return 0;
+ if(reaction==MD2_GETUP){
+    row=md2_getup_row(enemy);
+    if(!row||flags!=(row==0xb0c?8u:0x208u))return 0;
+ }else if(r->file_extent<row+8||m->motion.offset!=word(r->bytes+row)||
+    m->sequence_offset!=word(r->bytes+row+4))return 0;
  if(grab){
     if(half(body->bytes+0x46)!=7||half(body->bytes+0x44)!=100||
        (word(body->bytes+0x4c)!=3&&word(body->bytes+0x4c)!=4))return 0;
