@@ -6895,9 +6895,9 @@ static int check_equipped_approach(gh_enemy_ems *owner,gh_enemy_actor *enemy,con
  return 0;
 }
 
-static int check_mode1_approach(const gh_enemy_ems_live *live,const gh_title_player_view *player,
+static int check_md1_approach(const gh_enemy_ems_live *live,const gh_title_player_view *player,
  const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
- const uint8_t *elf,size_t elf_size)
+ const uint8_t *elf,size_t elf_size,uint32_t mode)
 {
  gh_enemy_actor *enemy=live->enemy202;gh_enemy_entry *entry=&enemy->entry;
  gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *motion=&enemy->motion.motion;
@@ -6910,8 +6910,8 @@ static int check_mode1_approach(const gh_enemy_ems_live *live,const gh_title_pla
  for(unsigned bad=0;bad<7;++bad){
   memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->b.init->random=saved_rng;
   entry->published=published;entry->resource=resource;entry->request=request;
-  memcpy(actor+0x2f4,&(uint32_t){0x0600},4);memcpy(actor+0x16c4,&(uint32_t){1},4);
-  if(bad==0)memset(actor+0x16c4,0,4);
+  memcpy(actor+0x2f4,&(uint32_t){0x0600},4);memcpy(actor+0x16c4,&mode,4);
+  if(bad==0)memcpy(actor+0x16c4,&(uint32_t){2},4);
   if(bad==1)actor[0x2f6]=2;
   if(bad==2)actor[0x2f7]=1;
   if(bad==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
@@ -6925,7 +6925,9 @@ static int check_mode1_approach(const gh_enemy_ems_live *live,const gh_title_pla
  }
  memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->b.init->random=saved_rng;
  entry->published=published;entry->resource=resource;entry->request=request;
- memcpy(actor+0x2f4,&(uint32_t){0x0600},4);memcpy(actor+0x16c4,&(uint32_t){1},4);
+ /* 213768 indexes 435500 by dependency, so both unarmed modes
+  * reach 2137A4 (660/664) for EM03. */
+ memcpy(actor+0x2f4,&(uint32_t){0x0600},4);memcpy(actor+0x16c4,&mode,4);
  memset(actor+0x6ec,0,4);actor[0x17c3]=0;
  memcpy(actor+0x618,&(uint32_t){0x41a88173},4);memcpy(actor+0x16a0,player->alias_f0,12);
  memcpy(actor+0x5a8,&(float){1},4);
@@ -6937,20 +6939,26 @@ static int check_mode1_approach(const gh_enemy_ems_live *live,const gh_title_pla
  gh_enemy202_move frame={.stage=10};
  CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,opacity));
  gh_actor_motion_status result=gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size);
- fprintf(stderr,"mode1 approach status%d pc%08X stage%u row%zx/%zx rng%d\n",result,frame.frontier,frame.substate67_stage,frame.substate67_motion.motion_offset,frame.substate67_motion.candidate_offset,memcmp(&expected,&entry->b.init->random,sizeof(expected)));
  CHECK(result==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x157c18&&frame.substate67_stage==75&&
    frame.substate67_motion.complete&&frame.substate67_motion.release_previous&&
    frame.substate67_motion.motion_offset==word(resource.bytes+0x660)&&frame.substate67_motion.candidate_offset==word(resource.bytes+0x664)&&
-   !motion->flags&&!motion->start_frame_bits&&motion->blend_frames==10&&actor[0x2f6]==1&&
+   !motion->flags&&!motion->start_frame_bits&&motion->blend_frames==10&&actor[0x2f6]==1&&word(actor+0x16c4)==mode&&
    word(actor+0x5f0)==90&&word(actor+0x5f4)==120+draw%60u&&!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
  uint8_t *paused=malloc(bytes);CHECK(paused);memcpy(paused,actor,bytes);
+ if(!mode){
+  /* A resumed mode-zero walk needs the completed 2137A4 call. */
+  motion->original_call.candidate_offset^=4;
+  CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    frame.frontier==0x213710&&!memcmp(paused,actor,bytes)&&!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
+  motion->original_call.candidate_offset^=4;
+ }
  CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x157c18&&
    !memcmp(paused,actor,bytes)&&!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
  enemy->b.canonical_rate=rate;
  for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*part_bytes,part_bytes);
  memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->b.init->random=saved_rng;
  free(paused);free(parts);free(before);
- puts("PASS actual stamp11 mode1 registered660/664 bind, original C1/flags0/blend10, one MT draw, exact suspended retry and7 owner/domain negatives");
+ printf("PASS actual stamp11 mode%u registered660/664 bind, original C1/flags0/blend10, one MT draw, exact suspended retry and 7 owner/domain negatives\n",mode);
  return 0;
 }
 
@@ -7397,7 +7405,8 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     CHECK(scenery&&!gh_game_objects_add_pinned_001fece0(global,0x304,scenery,scenery_bytes,&original)&&
         original&&!gh_game_objects_set_file_extent(global,0x304,scenery,scenery_bytes));
     CHECK(!scenery_contact(room_bundle,0x304,room,b,waiting_enemy,&player.view,&lb,&ledger,effect_bind,navigation,&opacity));
-    if(!attack_effect)CHECK(!check_mode1_approach(stamp11,&player.view,navigation,&opacity,elf,elf_size));
+    if(!attack_effect)for(uint32_t mode=0;mode<=1;++mode)
+     CHECK(!check_md1_approach(stamp11,&player.view,navigation,&opacity,elf,elf_size,mode));
     if(!attack_effect)CHECK(!check_mode1_attack(stamp11,&player.view,navigation,&opacity,elf,elf_size));
     if(!attack_effect)CHECK(!check_mode1_short_catch(stamp10,&player.view,navigation,&opacity,elf,elf_size));
     CHECK(stamp11->actor->view.bytes[0x640]==11 && word(stamp11->actor->view.bytes+0x564)==0x203);
