@@ -288,7 +288,7 @@ static int ordinary_counter_model(const gh_actor_model *model)
  * player skill. Authenticate this unarmed selector profile through its owner. */
 static int registered_default_contact_domain(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified,const gh_om_object *room_weapon)
 {
- if((effect!=7&&effect!=0x12)||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd)return 0;
+ if((effect!=7&&effect!=0x12&&effect!=0x2a)||!enemy||enemy->entry.object.view.bytes!=actor||enemy->entry.object.view.size<=0x17bd)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
@@ -296,6 +296,8 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
   * keeps its 0/1/1/1/1 selectors when 26AB20 owns an attached OM363.
   * A stale registration cannot be treated as an empty hand. */
  const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+ const int activation=effect==0x2a;
+ if(activation&&(!amplified||!held||room_weapon||entry->request.dependency_kind!=0x203))return 0;
  const int equipped=entry->request.dependency_kind==0x202&&enemy->timers.held;
  const int dropped=entry->request.dependency_kind==0x202&&enemy->timers.loose;
  if(dropped&&(equipped||room_weapon||enemy->timers.room_weapon_drop_stage||
@@ -318,7 +320,7 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
     !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
     gh_hitarea_object_last_hit_actor(body,&source)||!source||source->size<0x1684||
     source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||half(source->bytes+0x2fe)!=0x100||
-    body->state->heat[0x10]||word(source->bytes+0x5fc)||
+    body->state->heat[0x10]!=activation||word(source->bytes+0x5fc)||
     half(body->bytes+0x46)!=effect||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
  /* 20A4CC..20A574 does not test +6EC. Keep ordinary unarmed probes
   * separate; the amplified caller can retain a real 26AB20-bound OM361. */
@@ -328,6 +330,7 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
     held->model.external_owner!=held||held->model.external_parent!=model||
     held->weapon->bindings.pools!=entry->b.pools||held->weapon->bindings.work!=entry->b.work))return 0;
  const uint32_t power=word(body->bytes+0x4c);const unsigned program=half(body->bytes+0x44);
+ if(activation)return power==5&&program==10;
  return effect==0x12?(power==12&&program==10):
     ((power==3||power==4)&&program==100)||(power==6&&program==10);
 }
@@ -878,7 +881,7 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
 
 /* Validate the actor's own issued C1 before choosing a reaction by
  * motion row. Neither a borrowed clip nor a stale call is sufficient. */
-static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned allowed)
+static int owned_invocation_contract(const gh_enemy_actor *enemy,unsigned allowed,unsigned release)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion_invocation *c=&m->original_call;
@@ -889,11 +892,16 @@ static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned 
     m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
-    !c->complete||!c->release_previous||c->model!=m->b.model||c->work!=m->b.work||
+    !c->complete||c->release_previous!=release||c->model!=m->b.model||c->work!=m->b.work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
     c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~allowed))return 0;
  return 1;
+}
+
+static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned allowed)
+{
+ return owned_invocation_contract(enemy,allowed,1);
 }
 
 static int owned_reaction_invocation(const gh_enemy_actor *enemy)
@@ -1004,31 +1012,41 @@ static int registered_card_turn_square(const gh_enemy_actor *enemy,const gh_titl
     arena_motion_sample(m,p,0x1b8,5,6,half(p+0x3ac));
 }
 
-/* 213A5C's attached MD1 walk has an empty flag track. 20BEE0 tests
- * stun/SEQ100, not the attachment. Keep the real 26AB20 owner through
- * the 0101 postprocessing, using the same attachment checks as 20A4CC. */
-static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
+/* The OM361 overrides at 213398, 213A58, 214110 and 214BA0
+ * all select empty flag tracks. A sidestep with variant 2 draws its
+ * side once at entry. Preserve the selected pair after Take commits. */
+static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uint8_t *p,unsigned effect)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  if(!gh_enemy_timers_held_weapon(&enemy->timers)||
-    !registered_default_contact_profile(enemy,p,0x12,1)||
-    !gh_enemy_entry_model_has_registered_resource(m->b.model)||!owned_reaction_invocation(enemy)||
+    !registered_default_contact_profile(enemy,p,effect,1)||
+    !gh_enemy_entry_model_has_registered_resource(m->b.model)||
     word(p+0x16d4)!=0x08000000u||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- const int walk=word(p+0x16d0)==0x04200402u;
- if(walk){
-    if(!arena_motion_sample(m,p,0x4b8,10,0,0))return 0;
-    if(word(p+0x2f4)==0x00010600u)return 1;
- }else{
-    /* 20A2DC checks the published Take and cooldown, not the last
-     * power. A new Give can interrupt either 24DA80 row before SEQ10. */
-    if(word(p+0x16d0)!=0x04200002u||
-       !((m->sequence_time<39&&arena_motion_sample(m,p,0x784,2,1,0))||
-         (m->sequence_time<30&&arena_motion_sample(m,p,0x78c,2,1,0))))return 0;
-    /* 20A524 refreshes +17AC before the 20A5DC callee checks the
-     * published owner again. Validate the prior HP at entry below. */
-    if(word(p+0x2f4)==0x00010101u)return word(p+0x17b4)==12;
+ const unsigned state=word(p+0x2f4);
+ const int post=state==0x0101u||(state==0x7000u&&effect==0x12);
+ if(word(p+0x16d0)==0x04200402u){
+    static const struct {unsigned action,row;} moves[]={
+        {0x00010500,0x454},{0x00010600,0x4b8},{0x00010700,0x45c},
+        {0x00010900,0x464},{0x01010900,0x46c}
+    };
+    for(unsigned i=0;i<sizeof(moves)/sizeof(moves[0]);++i){
+        const unsigned row=moves[i].row;
+        if((post||state==moves[i].action||(state==0x02010900u&&(row==0x464||row==0x46c)))&&
+           arena_motion_sample(m,p,row,10,0,0)&&owned_invocation_contract(enemy,0,row!=0x45c))return 1;
+    }
+    return 0;
  }
+ /* A new Give can interrupt either 24DA80 row before SEQ10. */
+ return (post||state==0x00010101u)&&word(p+0x16d0)==0x04200002u&&owned_reaction_invocation(enemy)&&
+    ((m->sequence_time<39&&arena_motion_sample(m,p,0x784,2,1,0))||
+     (m->sequence_time<30&&arena_motion_sample(m,p,0x78c,2,1,0)));
+}
+
+static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ if(!registered_em03_attached_sample(enemy,p,0x12))return 0;
+ if(p[0x2f6]==1)return word(p+0x16d0)==0x04200402u||word(p+0x17b4)==12;
  /* The D398 counter restores HP. Both committed results can be observed
   * again without re-running the prefix or advancing the generator. */
  if(!half(p+0x54a)||word(p+0x17b4)!=12)return 0;
@@ -1323,21 +1341,23 @@ static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *a
 /* 21A654 selects 18C/19C for the long unarmed attack. The sampled
  * recovery interval and its original C1 survive 20C8D8 writing 0101.
  * Authenticate that same Take for the later stun and impact calls. */
-static int registered_em00_heat_activation(const gh_enemy_actor *enemy,
+static int registered_default_heat_activation(const gh_enemy_actor *enemy,
     const gh_title_player_view *player)
 {
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     const gh_actor_motion *m=&enemy->motion.motion;
     const uint8_t *p=enemy->entry.object.view.bytes;
-    if(enemy->entry.request.dependency_kind!=0x200||!registered_default_heat_owner(enemy)||
-       !registered_player_take_mode(enemy,body,player,0x202,1)||
+    if(!registered_player_take_mode(enemy,body,player,0x202,1)||
        word(player->bytes+0x2f4)!=0x00010800u||word(player->bytes+0x15f4)!=0x10||
-       half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=5||
-       word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
-       p[0x17bc]!=1||p[0x17bd]!=1||!owned_reaction_invocation(enemy))return 0;
+       half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=5)return 0;
     if(word(p+0x2f4)==0x0101u){
         if(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5)return 0;
-    }else if(word(p+0x2f4)!=0x00011500u)return 0;
+    }
+    if(enemy->entry.request.dependency_kind==0x203)return registered_em03_attached_sample(enemy,p,0x2a);
+    if(enemy->entry.request.dependency_kind!=0x200||!registered_default_heat_owner(enemy)||
+       (word(p+0x2f4)!=0x0101u&&word(p+0x2f4)!=0x00011500u)||
+       word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
+       p[0x17bc]!=1||p[0x17bd]!=1||!owned_reaction_invocation(enemy))return 0;
     /* 21ACD4/21AD2C: the last attack interval ends before SEQ10
      * opens. Take reads the completed sample, even if +430 is
      * already over that boundary. Exclude the trailing idle sample. */
@@ -1358,7 +1378,7 @@ static int r103_heat_activation_contact(const gh_enemy_actor *enemy,
         player->bytes[0x1684]==1&&enemy->entry.b.init->heat[0x10]&&
         (word(player->bytes+0x15f4)&0x10u)&&
         (r103_first_wave_em00(enemy)||r103_boss_player_strike_target(enemy,target)||side_em02||
-         r101_wave4_em27(enemy,target)||registered_em00_heat_activation(enemy,player));
+         r101_wave4_em27(enemy,target)||registered_default_heat_activation(enemy,player));
 }
 
 static int back_circle_contact(const gh_enemy_actor *enemy,
@@ -4142,11 +4162,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #endif
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
-    const int em00_activation=heat_contact&&enemy->entry.request.object_kind==0x202&&
-        enemy->entry.request.dependency_kind==0x200&&half(player->bytes+0x2f4)==0x0800;
+    const int default_activation=heat_contact&&enemy->entry.request.object_kind==0x202&&
+        (enemy->entry.request.dependency_kind==0x200||enemy->entry.request.dependency_kind==0x203)&&
+        half(player->bytes+0x2f4)==0x0800;
     /* Mode 1 reaches the pressure increment only at rank three and up.
      * Keep unverified pressure, armor and lethal paths before the HP write. */
-    if(em00_activation&&call->phase<5&&(!rank||rank>2||word(p+0x2f4)!=0x00011500u||
+    if(default_activation&&call->phase<5&&(!rank||rank>2||p[0x2f6]!=1||
        !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
        (call->phase<3?half(p+0x54a)<=5:(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||
         word(p+0x17b4)!=5))))return stop(frontier,0x20a178);
@@ -4215,7 +4236,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached_retake=attached&&word(p+0x16d0)==0x04200002u;
     const unsigned retake_damage=heat_retake?24u:12u;
     if((heat_retake||attached)&&call->phase<5&&
-       (rank!=2||word(p+0x2f4)!=(heat_retake||attached_retake?0x00010101u:0x00010600u)||
+       (rank!=2||p[0x2f6]!=1||
         (attached_retake&&call->phase<2&&word(p+0x17ac)!=half(p+0x54a)+12u)||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
@@ -4328,7 +4349,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==0xa&&rank==1&&
         word(player->bytes+0x2f4)==0x00010b00u;
     const int hit_probe_selector = opening_pair || (ordinary_punch && !boss_strike) ||
-        r102_at0b_em02_punch(enemy,p,effect)||r200_triangle||side_heat||em00_activation;
+        r102_at0b_em02_punch(enemy,p,effect)||r200_triangle||side_heat||default_activation;
     const int r104_punch=r104_player_punch(enemy,p,effect)&&
         word(body->bytes+0x4c)==3&&rank==1&&!body->state->heat[0x10];
     /* The charge recovery, rear turn and early melee reach the same ordinary dep0250 probes. */
@@ -4706,9 +4727,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 standing_resource->file_extent<=standing_resource->size&&
                 enemy->motion.motion.b.resource==standing_resource->bytes&&
                 enemy->motion.motion.b.resource_bytes==standing_resource->file_extent;
-            if((rank!=1&&!registered_standing&&!em00_activation)||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
+            if((rank!=1&&!registered_standing&&!default_activation)||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
                 (flags&0x2cu)||(behavior&0x80e020u)||
-                (wave4?(status&0x01401400u)!=0:!(ordinary||registered_standing||em00_activation)))
+                (wave4?(status&0x01401400u)!=0:!(ordinary||registered_standing||default_activation)))
                 return guarded_damage_stop(frontier,0x20bce8,"heat_standing_reaction",__func__,
                     __LINE__,call,&enemy->entry,body,source,player,rank);
             if(p[0x17bc]==1){
