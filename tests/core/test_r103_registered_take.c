@@ -811,6 +811,7 @@ int main(int argc,char **argv)
         .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
         .work=&work,.random=&init->random,.atan_coeff=camera.atan_coeff};
     CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
+    for(unsigned i=0;i<2;i++)CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,i,&deflect_effects));
     CHECK(!check_r103_md1_ordinary_counter(owner,&bindings.actor));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,0));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,1));

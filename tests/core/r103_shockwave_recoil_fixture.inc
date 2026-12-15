@@ -74,3 +74,107 @@ static int check_r103_shockwave_clips(gh_enemy_ems *owner,gh_game_init_state *in
  memcpy(p,saved,actor->view.size);free(saved);
  return 0;
 }
+
+/* Start with the retained 262750 Give on the real EMS receiver's body.
+ * Exercise Move from HIT_CHECK through the EST and CORE sound request. */
+static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *init,
+ const uint8_t *elf,size_t elf_size,unsigned sibling,const gh_effect_create_bindings *effects)
+{
+ gh_game_title_player *a[2]={0};gh_enemy_ems_live live[2]={0};
+ for(unsigned i=0;i<2;i++){
+  uint32_t handle;
+  CHECK(!gh_enemy_manager_get_00290868(init,2+4*i+sibling,&a[i])&&a[i]&&
+   !gh_enemy_ems_handle_for_actor(owner,a[i],&handle)&&!gh_enemy_ems_live_at(owner,handle,&live[i])&&live[i].enemy202);
+ }
+ gh_enemy_actor *enemy=live[1].enemy202;
+ gh_actor_motion *m=&live[0].enemy202->motion.motion;
+ const gh_actor_motion old_motion=*m;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];
+ CHECK(body->bytes&&body->size>=0x64);
+ uint8_t *p=a[1]->view.bytes,*s=a[0]->view.bytes;
+ uint8_t *target=malloc(a[1]->view.size),*sender=malloc(a[0]->view.size),*before=malloc(a[1]->view.size);
+ CHECK(target&&sender&&before);
+ memcpy(target,p,a[1]->view.size);memcpy(sender,s,a[0]->view.size);
+ gh_title_player_view *old=init->hitarea_native->last_hit_actors[body->index],copy=a[0]->view;
+ uint8_t packet[0x64];memcpy(packet,body->bytes,sizeof(packet));
+ const gh_game_mt initial=init->random;
+ const uint8_t heat=init->heat[0x10];const uint32_t manager=word(init->enemies+0x514);
+ uint8_t *save=enemy->entry.b.save.bytes;const uint32_t saved_score=word(save+0x1c);
+ const int retries=init->continue_count;
+ init->continue_count=0;init->heat[0x10]=0;memset(init->enemies+0x514,0,4);memcpy(save+0x1c,&(uint32_t){0x01000000},4);
+ gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
+ CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00012300},4);
+ memset(s+0x54a,0,2);memcpy(s+0x17b4,&(uint32_t){80},4);
+ memcpy(s+0x2f4,&(uint32_t){sibling?0x00010301:0x00020301},4);memcpy(s+0x16d0,&(uint32_t){0x04201002},4);
+ r103_recoil_clip(m,sibling?0x548:0x558);CHECK(gh_actor_motion_bound_arena_recoil(m));
+ memcpy(p+0x548,&(uint32_t){0x004a004a},4);memset(p+0x54c,0,4);
+ memcpy(p+0x2f4,&(uint32_t){0x00010000},4);memset(p+0x3ac,0,2);
+ memcpy(p+0x16d0,&(uint32_t){0x04200402},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+ memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x17cc,0,4);
+ memset(p+0x5b4,0,4);p[0x17bc]=1;
+ init->hitarea_native->last_hit_actors[body->index]=&a[0]->view;
+ memcpy(body->bytes+0x40,&(uint32_t){UINT32_MAX},4);
+ memcpy(body->bytes+0x44,&(uint32_t){0x002e0000},4);
+ memcpy(body->bytes+0x4c,&(uint32_t){10},4);memcpy(body->bytes+0x60,&(uint32_t){3},4);
+ uint32_t pc=0;
+ for(unsigned bad=0;bad<18;bad++){
+  static const unsigned offsets[]={0x40,0x44,0x4c,0x60};
+  uint8_t *flip=bad<4?body->bytes+offsets[bad]:
+    bad==4?s+0x54a:bad==5?s+0x17b4:bad==6?s+0x2f5:bad==7?s+0x2f7:bad==8?p+0x2f5:
+    bad==9?p+0x3ac:bad==10?p+0x17bc:bad==11?raw+0x5fc:NULL;
+  if(flip)*flip^=1;
+  if(bad==12)init->hitarea_native->last_hit_actors[body->index]=&copy;
+  if(bad==13||bad==14)++live[bad-13].enemy202->entry.resource.source.generation;
+  if(bad==15)++m->sequence_offset;
+  if(bad==16)++live[1].enemy202->entry.initialize.model.occurrence;
+  memcpy(before,p,a[1]->view.size);
+  gh_enemy202_hit_call call={0};
+  for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player.view,bad==17?2:1,&pc)&&
+    pc==0x20a178&&!call.phase&&!memcmp(before,p,a[1]->view.size)&&!memcmp(&initial,&init->random,sizeof(initial)));
+  if(flip)*flip^=1;
+  if(bad==12)init->hitarea_native->last_hit_actors[body->index]=&a[0]->view;
+  if(bad==13||bad==14)--live[bad-13].enemy202->entry.resource.source.generation;
+  if(bad==15)--m->sequence_offset;
+  if(bad==16)--live[1].enemy202->entry.initialize.model.occurrence;
+ }
+ gh_game_mt expected=initial;uint32_t draw;
+ CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+ const unsigned stun=15u<<(draw&1u);
+ for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ gh_enemy202_move move={.stage=2};
+ for(unsigned retry=0;retry<2;retry++){
+  const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
+  if(move.frontier!=0x306838)fprintf(stderr,"arena body %d pc%08X phase%u state%08X\n",status,move.frontier,move.damage.phase,word(p+0x2f4));
+  CHECK(status&&move.frontier==0x306838&&move.damage.phase==10&&move.damage.reacted&&move.damage.effect==0x2e&&
+   word(p+0x2f4)==0x1101&&word(p+0x17ac)==74&&word(p+0x17b4)==10&&(word(p+0x548)>>16)==64&&
+   word(p+0x54c)==0x41700000u&&word(p+0x5b4)==stun&&word(p+0x5b8)==0x42b40000u&&
+   (uint16_t)word(save+0x1c)==24&&move.damage.impact.bank==0x58&&move.damage.impact.index==0x10&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ ++live[0].enemy202->entry.resource.source.generation;
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x20a178&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+ --live[0].enemy202->entry.resource.source.generation;
+ /* Supply the real 58:10 EST after the blocked retry. Its particles use
+  * separate RNG draws. No further draws may occur on the CORE10 retry. */
+ const gh_actor_motion_bindings binding=enemy->motion.motion.b;
+ enemy->motion.motion.b.sound=NULL;
+ CHECK(!gh_enemy202_move_bind_impact(&move,effects));
+ gh_game_mt after_effect={0};
+ for(unsigned retry=0;retry<2;retry++){
+  const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
+  if(move.frontier!=0x2cba48)fprintf(stderr,"arena EST %d pc%08X phase%u\n",status,move.frontier,move.damage.phase);
+  CHECK(status&&move.frontier==0x2cba48&&move.damage.phase==11&&move.impact_create.complete&&
+   move.hit_sound.model==live[1].model&&move.hit_sound.actor==&a[1]->view&&!move.hit_sound.bank&&move.hit_sound.program==10&&
+   (uint16_t)word(save+0x1c)==24&&(word(p+0x548)>>16)==64&&word(p+0x5b4)==stun);
+  if(!retry)after_effect=init->random;else CHECK(!memcmp(&after_effect,&init->random,sizeof(after_effect)));
+ }
+ enemy->motion.motion.b=binding;
+ memcpy(p,target,a[1]->view.size);memcpy(s,sender,a[0]->view.size);free(target);free(sender);free(before);
+ *m=old_motion;memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old;
+ memcpy(save+0x1c,&saved_score,4);memcpy(init->enemies+0x514,&manager,4);
+ init->random=initial;init->continue_count=retries;init->heat[0x10]=heat;
+ printf("PASS arena MD0 stamp%u recoil -> MD1 stamp%u Give2E10, HP74->64 1101, score24, stun%u, five pre-EST draws, EST58:10 and CORE10 retry, 18 rejects and stale retry\n",2+sibling,6+sibling,stun);
+ return 0;
+}
