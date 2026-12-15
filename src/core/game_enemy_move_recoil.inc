@@ -1664,6 +1664,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
        !registered_em00_escape_counter_owner(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int regular=!s->state1_phase&&!wait&&!front&&!wave&&!wall;
     const int stun=regular&&registered_stun_motion(s,p);
+    const int twin_recovery=regular&&(p[0x2f5]==0x0d||p[0x2f5]==0x14)&&
+        registered_twin_recovery(s,p);
     if(regular){
         /* The same original 24C2E8 table reaches 24C3C8 for stamp19's
          * state 01/00. Its dependency 203 takes the ordinary 774/77C rows. */
@@ -1712,7 +1714,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             p[0x1650]==3&&!p[0x2f7]&&(impact_power==0||impact_power==20);
         const int scenery=p[0x2f5]==0x11&&(twin_collateral||r101_scenery_enemy(work,p)||
             r102_east_em27(work,p)||west_em0a_scenery);
-        const int boss_getup=p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p));
+        const int boss_getup=twin_recovery||
+            (p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p)));
         const int r104=gh_enemy203_is_r104_entry(&entry->request,work->room)&&
             ((p[0x2f5]<=1&&positive_hp(p))||(p[0x2f5]==3&&word(p+0x17b4)==80)||
              (p[0x2f5]==7&&r104_knockdown_motion(p)))&&
@@ -1766,6 +1769,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(!s->state1_phase){
         if(wait||front||wave||wall||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||registered_md2_square_front(s,p))s->wait_resource=entry->resource.source;
         if(p[0x2f5]==7&&positive_hp(p)&&r103_arena_boss(entry))s->wait_resource=entry->resource.source;
+        if(twin_recovery)s->wait_resource=entry->resource.source;
         p[0x1864]=0;
         if(p[0x2f6]==0){
             put(p+0x16d0,(word(p+0x16d0)&~0x8000u)|2u);

@@ -615,6 +615,47 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
     return advance_state0_tail(s,p);
 }
 
+/* The twins use ordinary recovery rows after 253F04. Follow the previous
+ * C1 at entry and the new C1 after binding, including a selected AI tail. */
+static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *e=s->runtime.entry;
+    const gh_actor_motion *m=s->runtime.motion;
+    const unsigned stamp=half(p+0x640),power=word(p+0x17b4);
+    if(stamp>1||!positive_hp(p)||(power!=12&&power!=24)||word(p+0x17ac)!=half(p+0x54a)+power||
+       !registered_arena_boss_owner(s,p)||e->initialize.model.occurrence!=3+stamp||
+       invalid_registered_motion_witness(s)||m->b.model->motion_owner!=m||m->b.borrowed_resource_snapshot_known||
+       !same_wait_resource(s,e)||e->resource.file_extent<0x620||word(p+0x6ec)||
+       gh_enemy_timers_weapon_kind(&s->enemy->timers)||p[0x17c3]>1)return 0;
+    const int resuming=s->wait_resource.owner&&s->state1_phase>=6&&
+        (s->pending_ai_pc==0x257948||s->pending_ai_pc==0x259a88);
+    const int flip=resuming?s->pending_ai_pc==0x259a88:half(p+0x2f4)==0x1401;
+    if(!resuming&&(half(p+0x2f4)!=(flip?0x1401:0xd01)||p[0x2f6]>1||p[0x2f7]))return 0;
+    const uint8_t *row=elf_span(s->elf,s->elf_bytes,(flip?0x4431ac:0x442478)+4u*stamp,4);
+    if(!row||word(row)!=(flip?0x259be0:0x2579c0))return 0;
+    if(flip){
+        const uint8_t *mode=elf_span(s->elf,s->elf_bytes,0x443014+4u*stamp,4);
+        const uint8_t *mirror=elf_span(s->elf,s->elf_bytes,0x446f7c+4u*stamp,4);
+        if(!mode||word(mode)!=0x259b50||!mirror||word(mirror)!=0x274138)return 0;
+    }
+    const unsigned flags=flip&&p[0x17c3]?2u:0u,blend=flip?3u:10u;
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(resuming&&call->active&&!call->complete){
+        const size_t offset=flip?0x618:number(word(p+0x17cc))>0?0x358:0x368;
+        return recovery_call_has_row(s,offset)&&call->next.model==m->b.model&&call->next.work==e->b.work&&
+            !call->next.borrowed_resource_owner&&!call->next.borrowed_resource_handle&&
+            !call->next.borrowed_resource_entry&&!call->next.borrowed_resource_pools&&
+            !call->next.borrowed_resource_snapshot_known&&
+            call->next.resource_bytes==e->resource.file_extent&&!call->start_frame_bits&&
+            call->blend_frames==blend&&call->flags==flags&&call->release_previous;
+    }
+    if(!p[0x2f6]&&(!resuming||!s->substate67_stage))
+        return !p[0x17c3]&&(half(p+0x3ac)&0x200u)&&bound_recovery_row(s,0x5e0)&&
+            completed_registered_motion_call(s,0,5,0);
+    return completed_registered_motion_call(s,0,blend,flags)&&
+        (flip?bound_recovery_row(s,0x618):!p[0x17c3]&&(bound_recovery_row(s,0x358)||bound_recovery_row(s,0x368)));
+}
+
 static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=230, WAKE, SAMPLE, CHOOSE, ROTATE, TRANSLATE, ATTACK, SELECT, VOICE, FLIP_SELECT };
@@ -630,7 +671,10 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     const int em0a=registered_getup||(r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
         r103_arena_em0a(&enemy->entry);
     const int em03_getup=r104_heavy_recoil_getup(enemy,p);
-    const int boss_getup=r103_heavy_recoil_getup(enemy,p)||em03_getup;
+    const int twin=registered_twin_recovery(s,p);
+    if(s->wait_resource.owner&&r103_arena_boss(&enemy->entry)&&!twin)
+        return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int boss_getup=r103_heavy_recoil_getup(enemy,p)||em03_getup||twin;
     const int r200=work->room==0x200&&word(p+0x564)==0x21a&&!half(p+0x640)&&
         p[0x2f6]<=1&&!p[0x2f7]&&half(p+0x2f4)==0x0d01;
     /* Dependency 0227 selects the ordinary 2579C0 motion rows. */
@@ -639,7 +683,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             &enemy->entry.initialize.model.model,actor);
     const int wave4=(r101_arena_em27(work,p)||card_flip)&&p[0x2f6]<=1&&!p[0x2f7];
     const int arena_flip=s->pending_ai_pc==0x259a88&&arena_md2_flip(s,p,0);
-    const int flip=(wave4||arena_flip)&&s->pending_ai_pc==0x259a88;
+    const int flip=(wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!canonical_getup&&!opening&&!r103_arena_em00(&enemy->entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
        !em0a&&!boss_getup&&!r200&&!wave4&&!registered_em00_wall_getup(s,p))
@@ -722,7 +766,12 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         s->substate67_stage=WAKE;
     }
     if(s->substate67_stage==WAKE){
-        if(!flip&&(int32_t)word(p+0x5b4)>199)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(twin&&!flip){
+            int triggered;
+            const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,actor,motion->b.model,
+                motion->b.sound,motion->b.sound_context,&enemy->entry.b.init->random,&triggered,&pc);
+            if(status)return stop(s,pc?pc:0x26f120,status);
+        }else if(!flip&&(int32_t)word(p+0x5b4)>199)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
         p[0x2f6]=1;
         s->substate67_stage=SAMPLE;
     }
@@ -736,8 +785,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     }
     if(s->substate67_stage==CHOOSE){
         if(!flip&&number(word(p+0x17cc))>0){
-            if(!canonical_getup&&!registered_getup)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* Original270C78 has no auxiliary call for200 or20A. */
+            if(!canonical_getup&&!registered_getup&&!twin)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* 270C78 special-cases only dependencies 265 and 279. */
             enemy_decision(p,1,0xf,0);
         }else{
             const gh_actor_motion_status status=choose_after_substate_002705d8(s,p);

@@ -129,6 +129,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(word(p+0x2f4)!=0x10701u)break;
  }
  CHECK(tick==47&&word(p+0x2f4)==(word(p+0x17cc)?0xd01u:0x1401u)&&audio.count==2);
+ CHECK(!check_twin_recovery(enemy,player,audio.voices,elf,elf_size,effects,&opacity,&cloth,&pivot));
  CHECK(!gh_se_voice_abort_attached_owner(audio.voices,enemy)&&!m->b.model->sound_borrowers);
  gh_se_voice_destroy(audio.voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));

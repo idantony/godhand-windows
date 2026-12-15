@@ -2507,6 +2507,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     return GH_ACTOR_MOTION_OK;
 }
 
+static int registered_twin_recovery(const gh_enemy202_move *,const uint8_t *);
+
 static int r103_heavy_recoil_getup(const gh_enemy_actor *enemy,const uint8_t *p)
 {
     const uint32_t power=word(p+0x17b4);
@@ -2580,7 +2582,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
         p[0x2f6]==1&&!p[0x2f7];
     const int getup=s->pending_ai_pc==0x257948&&
         (registered_em00_getup_part0(s,p)||opening_getup||wave4_getup||r102_em00_stamp11(work,p)||r102_em00_stamp7_grab(work,p)||r103_heavy_recoil_getup(s->enemy,p)||
-         registered_em0a_recovery_tail(s,p));
+         registered_twin_recovery(s,p)||registered_em0a_recovery_tail(s,p));
     const int r200_landing=work->room==0x200&&word(p+0x564)==0x21a&&!half(p+0x640)&&
         word(p+0x2f4)==0x02030801u;
     const int grenade=s->pending_ai_pc==0x254450&&r101_grenade_knockdown(s->enemy,p);
@@ -2655,6 +2657,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
     const int west_counter=counter_tail&&r100_west_short_grab(work,p);
     const int card_counter=(counter_tail||wave4_getup)&&gh_effect_registered_r101_em27_short_owner(
         &s->runtime.entry->initialize.model.model,&s->runtime.entry->object.view);
+    const int twin=(s->pending_ai_pc==0x259a88||s->pending_ai_pc==0x257948)&&registered_twin_recovery(s,p);
     const int arena_flip=s->pending_ai_pc==0x259a88&&arena_md2_flip(s,p,1);
     const int counter=s->dispatch_pc==0x24c0f0&&(opening_counter||arena_counter||story_counter||wave4_counter||west_counter||card_counter||getup_pitch||canonical_counter||arena_flip);
     const int em0a_formation=s->pending_ai_pc==0x23a950&&word(p+0x564)==0x20a&&
@@ -2676,7 +2679,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
         ((s->pending_ai_pc==0x254450&&((state==0x0801&&p[0x2f6]==3&&p[0x2f7]==2)||
            (state==0x0d01&&!p[0x2f6]&&!p[0x2f7])))||
          (s->pending_ai_pc==0x257948&&state==0x0d01&&p[0x2f6]==1&&!p[0x2f7]));
-    return r100_om307_landing_sequence(s,p)||catapult_landing||counter||em0a_formation||
+    return r100_om307_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
         bound_em0a_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
         (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
                                    s->pending_ai_pc==0x25f1f0))||

@@ -663,6 +663,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_md2_air_fixture.inc"
 #include "r103_boss_stun_fixture.inc"
 #include "r103_md2_mirror_fixture.inc"
+#include "r103_boss_recovery_fixture.inc"
 #include "r103_boss_knockdown_fixture.inc"
 #include "r103_boss_amplified_fixture.inc"
 #include "r103_boss_deflect_fixture.inc"
