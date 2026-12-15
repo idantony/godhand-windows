@@ -644,7 +644,9 @@ static int pursuit_heat_impact(gh_enemy_actor *enemy,const gh_title_player_view 
     const uint32_t manager=word(init->enemies+0x514);
     const uint8_t heat=init->heat[0x10];
     const gh_game_mt before=init->random;
-    CHECK(hit.reacted&&hit.phase==5&&hit.effect==0x2e&&word(actor+0x17ac)==59&&!word(actor+0x17b4));
+    const uint32_t home=word(actor+0x16c4),hp=word(actor+0x548)>>16;
+    CHECK(hit.reacted&&hit.phase==5&&hit.effect==0x2e&&word(actor+0x17ac)==hp&&!word(actor+0x17b4));
+    CHECK(hp==(enemy->entry.request.dependency_kind==0x200?59u:74u));
     hit.phase=9;
     init->heat[0x10]=1;
     memset(init->enemies+0x514,0,4);memset(player->bytes+0x5fc,0,4);
@@ -655,7 +657,7 @@ static int pursuit_heat_impact(gh_enemy_actor *enemy,const gh_title_player_view 
         gh_enemy202_hit_call denied=hit;
         if(!bad)source->resource.source.generation++;
         if(bad==1)enemy->entry.resource.source.generation++;
-        if(bad==2)memcpy(actor+0x17ac,&(uint32_t){74},4);
+        if(bad==2)memcpy(actor+0x17ac,&(uint32_t){hp-1},4);
         if(bad==3)memcpy(actor+0x17b4,&(uint32_t){1},4);
         if(bad==4)denied.reacted=0;
         if(bad==5)memcpy(actor+0x16c4,&(uint32_t){5},4);
@@ -664,7 +666,7 @@ static int pursuit_heat_impact(gh_enemy_actor *enemy,const gh_title_player_view 
             pc==0x271810&&denied.phase==9&&!memcmp(&before,&init->random,sizeof(before)));
         if(!bad)source->resource.source.generation--;
         if(bad==1)enemy->entry.resource.source.generation--;
-        memcpy(actor+0x17ac,&(uint32_t){59},4);memset(actor+0x17b4,0,4);
+        memcpy(actor+0x17ac,&hp,4);memset(actor+0x17b4,0,4);
         memcpy(actor+0x16c4,&(uint32_t){1},4);source->registered=1;
     }
     gh_game_mt expected=before;uint32_t ignored;
@@ -673,11 +675,13 @@ static int pursuit_heat_impact(gh_enemy_actor *enemy,const gh_title_player_view 
         !hit.impact.bank&&hit.impact.index==0x40&&hit.impact.scale==1&&hit.impact.mode==-1&&
         !hit.impact.heat_after_critical&&!memcmp(&expected,&init->random,sizeof(expected)));
     CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&!pc&&hit.phase==10&&
-        word(actor+0x548)>>16==59&&!memcmp(&expected,&init->random,sizeof(expected)));
+        (word(actor+0x548)>>16)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));
+    memcpy(actor+0x16c4,&home,4);
     init->heat[0x10]=heat;init->random=before;
     memcpy(init->enemies+0x514,&manager,4);memcpy(player->bytes+0x5fc,&boost,4);
     memcpy(player->bytes+0x15f4,&flags,4);
-    puts("PASS registered MD0 pursuit OM303 active Heat at HP59, CORE40 once, 3 draws, 7 invalid contacts rejected");
+    printf("PASS registered MD%u pursuit OM303 active Heat at HP%u, CORE40 once, 3 draws, 7 invalid contacts rejected\n",
+        (unsigned)enemy->entry.initialize.model.occurrence,(unsigned)hp);
     return 0;
 }
 
@@ -807,6 +811,7 @@ static int scenery_contact(const gh_bundle *room_bundle,unsigned kind,
     CHECK(!gh_enemy202_hit_0020a178(&call,waiting,player,1,&frontier) &&
         !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
     if (active_scenery) {
+        CHECK(!pursuit_heat_impact(waiting,player,source,call));
         /* Original 271CA8 tests the manager for a positive value after
          * positioning the actual stamp11/OM303 contact. */
         uint8_t *manager_counter=b->entry.init->enemies+0x514;

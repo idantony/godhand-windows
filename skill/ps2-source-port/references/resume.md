@@ -459,6 +459,15 @@ in each launch receipt to resolve diagnostic line numbers.
   all prior ticks and add one comparison sample when a verified tape has
   run out at the configured cap with no error. Give actual repaired stops
   room to continue. Never infer controller coverage from a neutral tail.
+- With a recurring stop, add --forks-only to --run --forks to check
+  only those inputs after building both binaries and the selected tests.
+  Run the same OLD NEW with --finish-controls to add the four controls
+  while the build is still current. The partial mode produces no opening
+  proof. Check Get-GodHandStatus with both -IncludeForks and -RequireCurrent
+  before reporting a combined result. Compare the previous and current
+  actor stamp and dependency as well as the first failing tick and PC.
+  In the two late pursuit routes, the same 271810 stop moved from EM00
+  stamp 10 to EM03 stamp 11 on the same tick between batches 203 and 205.
 - For marker quads keep the complete packed XYZ2 unsigned Z until pixel
   interpolation. Signed X can spill into both Y and Z. Exercise mixed
   corners crossing zero, high unsigned values and a uniformly saturated
