@@ -3460,12 +3460,16 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
            (!(flags&0x100u)&&(p[0x17ba]==3||rank!=1))))
             return guarded_damage_stop(frontier,0x20d398,"transform_punch.counter",
                 __func__,__LINE__,call,entry,body,player,player,rank);
-        /* Standing Take only; retain the original airborne, armor,
-         * special-status and forced-counter boundaries before damage. */
+        /* 20B3C0 compares 1601, not 0E01. An interruptible 257E90 wait
+         * follows the same grounded Give7 path. Check its original bind
+         * only on entry, before the reaction replaces the selector. */
+        const gh_actor_model *model=&entry->initialize.model.model;
+        const gh_actor_motion *motion=model->motion_owner;
         if(drain>0||block>0||armor>0||
            (flags&0x2cu)||(word(p+0x16d0)&(recovering?0x80c020u:0x80e020u))||
            (word(p+0x16d4)&0x04080040u)||
-           (p[0x2f4]&&word(p+0x2f4)!=0x00010001u&&word(p+0x2f4)!=0x00010101u))
+           (p[0x2f4]&&word(p+0x2f4)!=0x00010001u&&word(p+0x2f4)!=0x00010101u&&
+            (!motion||motion->b.model!=model||!gh_actor_motion_bound_transform_wait(motion))))
             return stop(frontier,0x20a394);
         /* Evaluate cleared-then-forced SEQ100 before publication. Ordinary
          * standing death uses20BB80; keep the distinct recovery restore-HP,

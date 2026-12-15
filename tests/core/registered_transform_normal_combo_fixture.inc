@@ -43,16 +43,51 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
  const size_t threshold_offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=threshold_offset+20);
  transform_standing_lethal_checks(e,finish,&player.view,base_power,1,save,(const uint8_t*)e->b.boot_elf+threshold_offset);
  /* Each packet above is published by the real collision ledger, never fabricated. */
- for(unsigned previous=0;previous<2;++previous)for(unsigned selector=0;selector<3;++selector)
+ const gh_actor_motion saved_motion=*motion;
+ for(unsigned previous=0;previous<8;++previous)for(unsigned selector=0;selector<3;++selector)
  for(unsigned vector=0;vector<7;++vector){
+  /* Reuse the three real ledgers for both wait/exit pairs. The existing
+   * selector matrix below includes a paused wall probe and counter retries. */
+  if(previous>=2&&selector)continue;
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
   tf_put(a+0x548,0x014a014a);tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
   tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100000);tf_put(a+0x2f4,previous?0x00010101:0x00010001);
   memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;a[0x17ba]=0;
   a[0x17bb]=(uint8_t)(vector!=0);a[0x17bf]=(uint8_t)(vector>=5?100:0);a[0x17c1]=0;
-  tf_put(a+0x760,(vector==1||vector==6)?0x40000000:0);tf_put(a+0x5a8,vector==2?0:0x3f800000);
+  tf_put(a+0x760,(vector==1||vector==6)?0x40000000:0);tf_put(a+0x5a8,0x3f800000);
   tf_put(player_bytes+0x2f4,0x00010b00);tf_put(player_bytes+0x5fc,0);tf_put(player_bytes+0x15f4,0x500);
   tf_put(init->heat,0);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);init->heat[0x10]=0;
+  if(previous>=2){
+   const unsigned step=(previous-2)%3+1,side=previous>=5;
+   const size_t row=(step==3?0x1d40:0x1ce8)+8*side;
+   tf_put(a+0x2f4,step==3?0x00020e01:0x0e01);tf_put(a+0x17b4,80);
+   a[0x17c3]=(uint8_t)side;memcpy(a+0x3ac,&(uint16_t){side?0:0x200},2);
+   gh_actor_motion_call bind={0};
+   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&motion->b,
+    word(resource.bytes+row),word(resource.bytes+row+4),0,3,side?2:0,1)&&
+    !gh_actor_motion_call_step_002a8578(&bind));
+   a[0x2f6]=(uint8_t)step;memset(a+0x3ac,0,2);
+   TM_CHECK(gh_actor_motion_bound_transform_wait(motion));
+   if(!vector){
+    const gh_actor_motion bound=*motion;const gh_game_mt initial=init->random;
+    for(unsigned bad=0;bad<7;++bad){
+     if(bad==0)a[0x2f6]=step==3?1:3;
+     if(bad==1)a[0x2f7]=1;
+     if(bad==2)a[0x2f6]=0;
+     if(bad==3)motion->original_call.release_previous=0;
+     if(bad==4)motion->original_call.candidate_offset++;
+     if(bad==5)motion->b.borrowed_resource_handle=1;
+     if(bad==6)a[0x17c3]^=1;
+     gh_enemy202_hit_call denied={0};uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
+     TM_CHECK(!gh_actor_motion_bound_transform_wait(motion)&&
+      gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
+      !denied.phase&&!memcmp(a,before,sizeof(before))&&!memcmp(&initial,&init->random,sizeof(initial)));
+     *motion=bound;a[0x2f6]=(uint8_t)step;a[0x2f7]=0;a[0x17c3]=(uint8_t)side;
+    }
+   }
+  }
+  /* The CD00 zero-rate vector applies at Take, after the positive-rate bind. */
+  if(vector==2)tf_put(a+0x5a8,0);
   /* Seed search is bounded, and checks the ordered original draws rather than
    * relying on a particular host MT index. CD00 draws only facing/rate eligible. */
   gh_game_mt expected={0};uint32_t draw=0;int counter=0,found=0;
@@ -132,6 +167,7 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
     !memcmp(&expected,&init->random,sizeof(expected)));
   }
   motion->b.sound=old_sound;motion->b.sound_context=old_context;
+  if(previous>=2)*motion=saved_motion;
  }
  /* A second contact during the same 69 reaction has a separate timer
   * branch. Use the original collision record even after a skill change. */
@@ -181,5 +217,5 @@ static void transform_normal_combo_component(gh_enemy_entry *e,gh_enemy_devil_fi
  transform_normal_combo_packet(e,finish,b,3,100,motion);
  transform_normal_combo_packet(e,finish,b,4,100,motion);
  transform_normal_combo_packet(e,finish,b,6,10,motion);
- puts("PASS registered own220 ordinary Give7: real three-packet ledger, chained states, CD00 dodge and D140 decline/real own220 callee timer and CORE7C retry, exact ordered MT and ray retry");
+ puts("PASS registered own220 ordinary Give7: real three-packet ledger, chained states, 257E90 wait steps 1..3 both pairs, CD00 dodge and D140 decline/real own220 callee timer and CORE7C retry, exact ordered MT and ray retry");
 }

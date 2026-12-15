@@ -1146,6 +1146,19 @@ int gh_actor_motion_bound_transform_wall(const gh_actor_motion *m,int recovery)
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }
 
+/* 257E90 selects the row from the old SEQ before 2A8578 replaces it.
+ * Step 2 still owns the wait clip. Only step 3 owns the exit clip. */
+int gh_actor_motion_bound_transform_wait(const gh_actor_motion *m)
+{
+ if(!bound_zero_start_call(m,3)||!m->b.model->root.bytes||m->b.model->root.size<=0x17c3)return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ if(half(p+0x2f4)!=0x0e01||p[0x2f7]||!p[0x2f6]||p[0x2f6]>3||
+    m->flags!=(p[0x17c3]?2u:0u))return 0;
+ const size_t row=p[0x2f6]==3?0x1d40:0x1ce8;
+ return registered_transform_row(&m->b,row,m->motion.offset,m->sequence_offset)||
+    registered_transform_row(&m->b,row+8,m->motion.offset,m->sequence_offset);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {

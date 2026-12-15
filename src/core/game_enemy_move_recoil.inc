@@ -1521,17 +1521,7 @@ static int registered_devil_wait(const gh_enemy202_move *s,const uint8_t *p)
     if(!p[0x2f6]&&positive_hp(p)&&word(p+0x17b4)==80&&
        (gh_actor_motion_bound_transform_wall(motion,1)||
         gh_actor_motion_bound_transform_recoil(motion,1)))return 1;
-    if(!initializer){
-        if(!p[0x2f6])return 0;
-        const size_t row=p[0x2f6]==3?0x1d40:0x1ce8;
-        const gh_actor_motion_invocation *call=&motion->original_call;
-        return call->complete&&call->release_previous&&call->model==motion->b.model&&
-            call->work==entry->b.work&&call->resource==entry->resource.bytes&&
-            call->resource_bytes==entry->resource.file_extent&&call->motion_offset==motion->motion.offset&&
-            call->candidate_offset==motion->sequence_offset&&!call->start_frame_bits&&
-            call->blend_frames==3&&call->flags==motion->flags&&motion->flags==(p[0x17c3]?2u:0u)&&
-            (bound_recovery_row(s,row)||bound_recovery_row(s,row+8));
-    }
+    if(!initializer)return gh_actor_motion_bound_transform_wait(motion);
     /* The tested phase-zero entry was bound by this child's own initializer.
      * The initializer has no C1 invocation; 257E90 must still rebind the row. */
     return p[0x2f6]||((half(p+0x3ac)&0x200u)&&bound_recovery_row(s,0x1ce8));
