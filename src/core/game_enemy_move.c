@@ -4900,10 +4900,10 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
        word(p+0x17ac)>half(p+0x548))return 0;
     const unsigned power=word(p+0x17b4);
     /* 20BA0C keeps the issued fall after a lethal retake. Subsequent
-     * hits can snapshot zero. Only 0701 phase 1 can still own this row. */
+     * hits can snapshot zero. A fresh knockdown needs positive saved HP. */
     if(!positive_hp(p))
-        return md0&&!half(p+0x54a)&&word(p+0x2f4)==0x10701&&p[0x17b8]==1&&
-            power==12&&word(p+0x17ac)<=12&&
+        return md0&&!half(p+0x54a)&&half(p+0x2f4)==0x701&&p[0x17b8]==1&&
+            power==12&&(word(p+0x17ac)||p[0x2f6])&&word(p+0x17ac)<=12&&
             gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model);
     if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8))
         return power==12&&word(p+0x17ac)==half(p+0x54a)&&entry->resource.file_extent>=0x620;

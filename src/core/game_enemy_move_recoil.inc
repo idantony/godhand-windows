@@ -1846,7 +1846,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
      * zero-HP placement cases below do not authenticate that call. */
     if(regular&&!combo_fall&&entry->request.object_kind==0x202&&
        entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
-       word(p+0x2f4)==0x10701&&!half(p+0x54a)&&word(p+0x17b4)==12&&
+       (word(p+0x2f4)==0x10701||(word(p+0x2f4)==0x701&&p[0x17c3]))&&
+       !half(p+0x54a)&&word(p+0x17b4)==12&&
        !registered_room363_fall(s,p))
         return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     /* A registered 361 can have a zero guest +6EC both before and after

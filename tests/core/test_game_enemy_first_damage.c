@@ -4255,7 +4255,7 @@ static int check_heat_wave_receiver(const gh_enemy_actor_bindings *b,gh_enemy_en
             CHECK(!check_r101_registered_take(normal_enemy,player,r101_attached_rows[i],lb));
         }
     }else if(far_attack)CHECK(!check_em00_heat_recovery(normal_enemy,player));
-    for(unsigned mode=0;!far_attack&&mode<22;++mode){
+    for(unsigned mode=0;!far_attack&&mode<(normal?22u:25u);++mode){
         memcpy(p,saved,sizeof(saved));memcpy(pl,wave_player,sizeof(wave_player));
         memcpy(body->bytes,published,body->size);memset(init->heat,0,sizeof(init->heat));
         memcpy(init->heat,&(uint32_t){0x42f00000},4);memcpy(init->heat+4,&(uint32_t){0x42ef3333},4);
@@ -4290,12 +4290,17 @@ static int check_heat_wave_receiver(const gh_enemy_actor_bindings *b,gh_enemy_en
         if(mode==19)memcpy(p+0x564,&(uint32_t){0x21f},4);
         if(mode==20)memcpy(body->bytes+0x46,&(uint16_t){0x2b},2);
         if(mode==21)memcpy(pl+0x2fe,&(uint16_t){0x101},2);
+        if(mode>=22){
+            memcpy(p+0x2f4,&(uint32_t){0x31600u+(mode-22)*0x20000u},4);
+            memcpy(p+0x16d0,&(uint32_t){0x04200102},4);
+            memcpy(p+0x16d4,&(uint32_t){0x08100000},4);
+        }
         gh_game_mt_seed_0030f2b0(&init->random,4);gh_game_mt expected=init->random;uint32_t draw;
         if(mode==2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         uint8_t before[0x1944],heat_before[sizeof(init->heat)];memcpy(before,p,sizeof(before));
         memcpy(heat_before,init->heat,sizeof(heat_before));gh_enemy202_hit_call hit={0};
         const gh_actor_motion_status status=fixture_heat_wave_take(&hit,entry,hitareas,normal_enemy,&player->view,rank,&pc); /* 2A must not need the ordinary wall probe. */
-        if(mode>=5){
+        if(mode>=5&&mode<22){
             CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20a178&&!hit.phase&&
                 !memcmp(before,p,sizeof(before))&&!memcmp(heat_before,init->heat,sizeof(heat_before))&&
                 !memcmp(&expected,&init->random,sizeof(expected)));continue;

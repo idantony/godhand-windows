@@ -2171,10 +2171,15 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
     entry->initialize.model.occurrence==0&&word(p+0x564)==0x200&&
     gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
     !word(p+0x6ec)&&word(p+0x2f4)==0x701&&half(p+0x17ca)==9&&p[0x17b0]==14&&
-    half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
-    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
-    (word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
-     (word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
+    word(p+0x17ac)<=half(p+0x548)&&word(p+0x16d4)==0x08000000u&&
+    (!half(p+0x54a)?
+     /* 2557F8's pressure timer can outlive recovery. A lethal Give
+      * before SEQ100 keeps its ordinary power and the attack's mirror. */
+     (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
+      card_behavior(p,0x04200002u)&&p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
+      arena_motion_sample_flags(&enemy->motion.motion,p,0x1ac,10,2u*p[0x17c3],4,0)):
+     word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
+     (word(p+0x16d0)==0x04200002u&&word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
       (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
       /* 4B's 50C windup acquires SEQ100 after the early grab window. */
       (md0_attack_sample(&enemy->motion.motion,p,0,1,half(p+0x3ac))||
@@ -4643,8 +4648,12 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         uint16_t flags=half(p+0x3ac);
         if(half(p+0x17ca))flags&=(uint16_t)~0x100u;
         const int exhausted=!normal_enemy&&effect==0x2a&&registered_transform_exhaustion(entry,body,player);
+        /* 20B920 skips the 100000 death selector while HP stays positive.
+         * Active 2A uses five raw damage with no Heat multiplier here. */
+        const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
+            r100_heat_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(flags&0x12cu)||
-           (behavior&0x840020u)||(status&((exhausted||registered_transform_triangle(entry,body,player))?0x080040u:0x180040u))||
+           (behavior&0x840020u)||(status&((exhausted||live_wave||registered_transform_triangle(entry,body,player))?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
            (exhausted&&(hp<=5||!rank||rank>5||
@@ -4785,11 +4794,11 @@ static int registered_transform_punch(const gh_enemy_entry *entry,
     /* 3BC7D0 and the two 10A408 sides for skills 0, 4, 10 and 13. */
     if(!((power==6&&program==10)||((power==3||power==4)&&program==100)))return 0;
     if(!entry->b.init->heat[0x10])return 1;
-    /* The previous attack's Give can arrive after 123ACC has already
-     * reset the player to phase zero for the buffered next strike. */
-    return player->size>0x1684&&
-        half(player->bytes+0x2f4)==0x0b00&&player->bytes[0x2f6]<=1&&!player->bytes[0x2f7]&&
-        (word(player->bytes+0x15f4)&0x10u)&&entry->b.init->heat[0x10]==1;
+    /* 1FDFD8 publishes both sides before either Move. The same Give
+     * survives a buffered punch and the player's own hit reaction. */
+    if(player->size<=0x1684||entry->b.init->heat[0x10]!=1||!(word(player->bytes+0x15f4)&0x10u))return 0;
+    const uint32_t action=word(player->bytes+0x2f4);
+    return action==0x0b00||action==0x10b00||action==0x10001;
 }
 /* 20A608 retains the doubled Give7 power even when 28FCB0 has
  * applied Heat. The registered PL00 contact excludes the separate 5FC boost.
@@ -5011,9 +5020,14 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     const uint32_t cooldown_bits=word(p+0x54c);
     const int cooling=!(cooldown_bits&0x80000000u)&&(cooldown_bits&0x7fffffffu)&&
         (cooldown_bits&0x7f800000u)!=0x7f800000u;
+    /* 21FD50 issues its three attacks on phases 2/4/6. On the
+     * following sampling phases an activation can interrupt any of them. */
+    const int combo=half(p+0x2f4)==0x1600&&!p[0x2f7]&&
+        (p[0x2f6]==3||p[0x2f6]==5||p[0x2f6]==7)&&
+        !word(p+0x6ec)&&!(half(p+0x3ac)&0x12cu)&&registered_transform_contact(entry,body,player);
     const int heat_wave=opening&&r100_heat_wave_source(entry,body,source,player)&&
         rank==2&&!p[0x1650]&&!word(p+0x16c4)&&
-        (word(p+0x2f4)==0x00051200u||(call->phase&&call->effect==0x2a)||
+        (word(p+0x2f4)==0x00051200u||combo||(call->phase&&call->effect==0x2a)||
          (!call->phase&&cooling));
     if(!opening||source!=player||half(player->bytes+0x2fe)!=0x100||(effect!=0x12&&!heat_wave)||
        word(body->bytes+0x40)||half(body->bytes+0x44)!=10){

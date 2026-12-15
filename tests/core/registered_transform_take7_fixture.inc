@@ -191,7 +191,7 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
  if(!normal)transform_plain_punch_checks(e,finish,b,&player.view,base_power,save,thresholds);
  transform_standing_lethal_checks(e,finish,&player.view,base_power,normal,save,thresholds);
  if(normal&&base_power==4)transform_expired_counter_checks(e,finish,&player.view,thresholds);
- for(unsigned attack=0;attack<3;++attack)for(unsigned amplified=0;amplified<2;++amplified)
+ for(unsigned attack=0;attack<(normal?3u:4u);++attack)for(unsigned amplified=0;amplified<2;++amplified)
  for(unsigned selector=0;selector<3;++selector){
   if(normal&&!amplified)continue;
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
@@ -201,7 +201,12 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
   tf_put(player_bytes+0x2f4,normal?0x00010600u:attack==2?0x0b00:0x00010b00);
   tf_put(player_bytes+0x5e8,normal?29u:13u);tf_put(player_bytes+0x15f4,normal?0x500u:0x510u);
   tf_put(a+0x5b4,0);tf_put(a+0x5b8,0);
-  const uint16_t seq=amplified?0x940:0;memcpy(a+0x3ac,&seq,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;
+  if(attack==3){
+   tf_put(a+0x2f4,0x31600);tf_put(a+0x16d0,0x04300102);tf_put(a+0x16d4,0x08100000);
+   tf_put(player_bytes+0x2f4,0x10001);tf_put(player_bytes+0x15f4,0x10);
+  }
+  const uint16_t seq=attack==3?(amplified?0x9c1:0x8c1):amplified?0x940:0;
+  memcpy(a+0x3ac,&seq,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;
   tf_put(init->heat,0x42f00000);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);init->heat[0x10]=(uint8_t)!normal;
   tf_put(init->enemies+0x514,0);gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;uint32_t draw;
   if(selector==1)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
