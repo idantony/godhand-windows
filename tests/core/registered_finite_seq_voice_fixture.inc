@@ -30,7 +30,9 @@ static void check_registered_finite_sequence_voice(gh_enemy_entry *entry,gh_disc
  const int16_t room=entry->b.work->room;const uint8_t phase=entry->b.work->phase569;
  uint8_t *saved=malloc(model->root.size);C(saved);memcpy(saved,actor,model->root.size);
  size_t ses_bytes;uint8_t *ses=read_file(disc,"se/em0a.ses",&ses_bytes);
+ for(int16_t program=4;program<=5;program++)check_original_ses_row(registry,ses,ses_bytes,(int16_t)bank,program);
  check_original_ses_row(registry,ses,ses_bytes,(int16_t)bank,13);free(ses);
+ check_md2_local_melee(entry,registry,voices,source,binding,tables,(int16_t)bank);
  gh_sound_span programs,sys,samples,afd,sample,tail;
  C(!gh_audio_bank_views(registry,(int16_t)bank,&programs,&sys,&samples,&afd)&&
    !gh_audio_sample_at(registry,(int16_t)bank,11,&sample,&tail));

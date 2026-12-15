@@ -1949,6 +1949,18 @@ static int arena_md2_strike_origin(const struct voice *v,const gh_sequence_sound
     call->flags==m->flags;
 }
 
+static int em0a_local_voice_pcm(int16_t program,const uint8_t *p,const uint8_t *sample)
+{
+ if(program<4||program>6)return 0;
+ static const uint32_t offsets[]={0x9c80u,0xae40u,0xbbb0u};
+ const uint32_t gain=program==5?0x00780078u:0x007d007du;
+ return w(p+4)==(0x022a0000u|(unsigned)(program-1))&&w(p+8)==0x250&&
+    w(p+16)==gain&&!w(p+24)&&w(p+28)==0x00060000u&&
+    w(p+32)==(program==4?0x00010185u:0x00010085u)&&w(p+36)==0x400&&
+    (!sample||(w(sample)==offsets[program-4]&&w(sample+4)==11025&&
+              w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+}
+
 static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
@@ -2032,13 +2044,7 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
                 w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  if(!((v->requested_program==4&&(program==4||program==5))||
       (v->requested_program==6&&program==6)))return 0;
- static const uint32_t offsets[]={0x9c80u,0xae40u,0xbbb0u};
- const uint32_t gain=program==5?0x00780078u:0x007d007du;
- return w(p+4)==(0x022a0000u|(unsigned)(program-1))&&w(p+8)==0x250&&
-    w(p+16)==gain&&!w(p+24)&&w(p+28)==0x00060000u&&
-    w(p+32)==(program==4?0x00010185u:0x00010085u)&&w(p+36)==0x400&&
-    (!sample||(w(sample)==offsets[program-4]&&w(sample+4)==11025&&
-              w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+ return em0a_local_voice_pcm(program,p,sample);
 }
 
 static unsigned r101_side_arena_landing_dependency(const struct voice *v)
@@ -2872,11 +2878,26 @@ static int card_swing_aged_voice(const struct voice *v,const gh_sequence_sound_p
  const gh_actor_motion *m=v->model->motion_owner;
  return v->request_key==&m->pending_sound&&h(m->pending_sound.sequence_record)==66;
 }
+/* Local 4 selects 4 or 5 before 2CBF78's age-one duplicate check.
+ * Certify the SEQ at reservation. The same sample can still be queued
+ * when the caller has already replaced the attack motion. */
+static int md2_melee_variant(const struct voice *v,const gh_sequence_sound_proof *origin)
+{
+ if(v->direct_request||v->requested_program!=4||v->info.bank<1||
+    (v->info.program!=4&&v->info.program!=5)||v->variants!=1||
+    w(v->descriptor+12)!=0x00200000u)return 0;
+ if(v->registered_finite_voice)return 1;
+ const gh_actor_motion *m=v->model->motion_owner;
+ return origin&&origin->source_bank==1&&origin->source_program==4&&m&&
+    v->request_key==&m->pending_sound&&gh_actor_motion_registered_em0a_resource(&m->b);
+}
+
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail,const gh_sequence_sound_proof *origin)
 {
  const uint8_t *p=v->descriptor;
  const unsigned flags=p[0x20],gain_flags=p[0x25];
+ const int melee=flags==0x85&&md2_melee_variant(v,origin);
  int low=(int16_t)h(p+0x18),high=(int16_t)h(p+0x1a);
  /* Existing mode-zero impact mixing skips distance curves. Its authored
   * 23 flags and FF curve sentinel are already consumed by spatial_update;
@@ -2897,13 +2918,15 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
     high-low<0||high-low>32767||h(p+28)||p[31]||
-    ((flags&~0x45u)&&!card_swing_aged_voice(v,origin))||!(flags&4u)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
+    ((flags&~0x45u)&&!melee&&!card_swing_aged_voice(v,origin))||!(flags&4u)||p[0x23]||p[0x24]>1||gain_flags>7||p[0x26]||p[0x27]||
     h(p+40)!=0xffff||h(p+42)||w(p+44))return 0;
  if(gh_audio_sample_at(s->registry,v->info.bank,(int16_t)h(p+4),sample,tail)||
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
     w(sample->data+4)>48000||h(sample->data+8)!=0x80ff||
     (h(sample->data+10)!=0x5fc0&&h(sample->data+10)!=0x5fcb)||w(sample->data+12))return 0;
- if(flags==0x85&&(w(sample->data)||w(sample->data+4)!=16000||h(sample->data+10)!=0x5fcb))return 0;
+ if(melee){
+    if(!em0a_local_voice_pcm(v->info.program,p,sample->data))return 0;
+ }else if(flags==0x85&&(w(sample->data)||w(sample->data+4)!=16000||h(sample->data+10)!=0x5fcb))return 0;
  if(v->registered_transform_fade&&
     (w(sample->data)!=0x25fd0||w(sample->data+4)!=20000||w(sample->data+8)!=0x5fc080ffu))return 0;
  return 1;

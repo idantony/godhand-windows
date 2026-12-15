@@ -221,6 +221,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
  return status;
 }
 
+#include "registered_md2_local_melee_voice_fixture.inc"
 #include "registered_finite_seq_voice_fixture.inc"
 #include "registered_md2_critical_retry_fixture.inc"
 #include "registered_long_grab_death_voice_fixture.inc"
