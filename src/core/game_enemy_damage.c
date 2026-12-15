@@ -1409,9 +1409,15 @@ int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_pla
     enemy->entry.request.dependency_kind!=0x203||enemy->entry.initialize.model.occurrence!=1)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_title_player_view *source=NULL;
- return word(p+0x2f4)==0x701&&half(p+0x54a)&&half(p+0x17ca)==9&&p[0x17b0]==14&&
-    word(p+0x17b4)==24&&registered_em03_attached_triangle(enemy,p)&&
-    !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
+ if(word(p+0x2f4)!=0x701||half(p+0x17ca)!=9||p[0x17b0]!=14||
+    gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)||source!=player)return 0;
+ if(half(p+0x54a))return word(p+0x17b4)==24&&registered_em03_attached_triangle(enemy,p);
+ /* 20BBB0 also reaches this Move on a lethal 24DA80 retake. Keep
+  * attached_front_finish's pre-timer (10) witness exclusive to Take. */
+ const unsigned prior=word(p+0x17ac);
+ return prior&&prior<=12&&prior<=half(p+0x548)&&word(p+0x17b4)==12&&
+    gh_enemy_timers_held_weapon(&enemy->timers)&&registered_default_contact_profile(enemy,p,0x12,1)&&
+    attached_front_sample(enemy,p);
 }
 
 /* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval

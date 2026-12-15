@@ -5,7 +5,8 @@
 
 /* 431664 routes Give12 to 20BBB0 before the living counter probes.
  * Exercise the complete lethal HP range against each real 24DA80 sample. */
-static int check_attached_front_finish(gh_enemy_actor *enemy,gh_game_title_player *player,unsigned prior)
+static int check_attached_front_finish(gh_enemy_actor *enemy,gh_game_title_player *player,unsigned prior,
+ md1_combo_fall_snapshot *drop)
 {
  gh_game_init_state *init=enemy->entry.b.init;uint8_t *e=enemy->entry.object.view.bytes;
  uint8_t saved[0x1944],heat[sizeof(init->heat)];
@@ -46,6 +47,15 @@ static int check_attached_front_finish(gh_enemy_actor *enemy,gh_game_title_playe
   call.phase=9;for(unsigned j=0;j<3;j++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
     call.impact.bank==0x58&&call.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_enemy_em03_combo_knockdown(enemy,&player->view));
+  e[0x17b0]=14;memcpy(e+0x17ca,&(uint16_t){9},2);
+  CHECK(gh_enemy_em03_combo_knockdown(enemy,&player->view)&&
+    !gh_enemy_em03_combo_knockdown(enemy,&enemy->entry.object.view));
+  if(rank==1&&hp==2&&enemy->motion.motion.sequence_time==50&&
+     enemy->motion.motion.motion.offset==word(enemy->entry.resource.bytes+0x78c)){
+   drop->motion=enemy->motion.motion;drop->call=call;drop->mt=expected;
+   memcpy(drop->actor,e,sizeof(drop->actor));
+  }
  }
  memcpy(e,saved,sizeof(saved));memcpy(init->heat,heat,sizeof(heat));init->random=original;
  return 0;
@@ -53,7 +63,8 @@ static int check_attached_front_finish(gh_enemy_actor *enemy,gh_game_title_playe
 
 /* 23C308 and 23D0F4 both override the draw for OM361. A later hit
  * can interrupt either 24DA80 front row on either side of SEQ10. */
-static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_weapon_init *held)
+static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_player *player,
+ gh_enemy_weapon_init *held,md1_combo_fall_snapshot *drop)
 {
  gh_actor_motion *m=&enemy->motion.motion;gh_game_init_state *init=enemy->entry.b.init;
  const uint8_t *r=enemy->entry.resource.bytes;uint8_t *e=enemy->entry.object.view.bytes;
@@ -106,7 +117,7 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
         cue.sequence_count==(row==0x784&&sample==38));
   if(sample+1<m->motion.frames)sample++;
   memcpy(e+0x430,&sample,4);
-  if(hurt&&!combo)CHECK(!check_attached_front_finish(enemy,player,word(e+0x17b4)));
+  if(hurt&&!combo)CHECK(!check_attached_front_finish(enemy,player,word(e+0x17b4),drop));
   const gh_actor_motion sampled=*m;uint8_t current[0x1944];memcpy(current,e,sizeof(current));
   for(unsigned bad=hurt?17:12;;bad--){
    *m=sampled;memcpy(e,current,sizeof(current));held->attach_stage=5;
@@ -194,10 +205,10 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
  e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
  memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
  md1_combo_fall_snapshot drop={0};
- if(!combo)CHECK(!check_r101_combo_take(disc,room_bundle,effects,enemy,player,held,&drop));
+ if(!combo)CHECK(!check_r101_combo_take(disc,room_bundle,effects,enemy,player,held));
  if(!combo)CHECK(!check_r101_attached_guard(enemy,player,held));
  CHECK(!check_r101_attached_swings(disc,room_bundle,effects,enemy,player,held));
- CHECK(!check_r101_attached_recoveries(enemy,player,held));
+ CHECK(!check_r101_attached_recoveries(enemy,player,held,&drop));
  if(!combo)CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&drop,1));
  if(combo)CHECK(!check_r101_attached_drop(enemy,held));
  CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;

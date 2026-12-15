@@ -187,27 +187,24 @@ static int registered_default_fall_call(const gh_enemy202_move *s,const uint8_t 
 
 /* 203 is below the first entries of both 253E40 and 253ED8.
  * Equipped +6EC takes the one-in-four drop probe, then the original
- * variant-zero call selects 5E0/5E8. Only the opening tick
- * owns the interrupted 21FD50 Take. */
+ * variant-zero call selects 5E0/5E8. Only the opening tick owns
+ * the interrupted 21FD50 or 24DA80 Take. */
 static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
     if(!enemy||entry!=&enemy->entry||s->runtime.motion!=&enemy->motion.motion||
        s->runtime.timers!=&enemy->timers||entry->object.view.bytes!=p||
-       entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
-       entry->b.work->room!=0x101||entry->request.flags!=1||entry->request.appearance||
-       entry->initialize.model.occurrence!=1||word(p+0x564)!=0x203||
-       !gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)||
-       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
+       !entry->b.work||entry->b.work->room!=0x101||entry->request.flags!=1||
+       entry->request.appearance||!gh_registered_em03_owner361(entry)||
        invalid_registered_motion_witness(s)||!same_wait_resource(s,entry)||
        entry->resource.file_extent<0x5f0||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
-       word(p+0x6ec)||word(p+0x6f0)||word(p+0x708)||!positive_hp(p)||
-       word(p+0x17ac)>half(p+0x548))return 0;
-    const unsigned power=word(p+0x17b4);
-    if((power!=24&&!(p[0x2f6]&&power==12))||word(p+0x17ac)!=half(p+0x54a)+power)return 0;
+       word(p+0x6f0)||word(p+0x708))return 0;
+    const unsigned hp=half(p+0x54a),prior=word(p+0x17ac),power=word(p+0x17b4);
+    if(!prior||prior>half(p+0x548)||
+       (hp?(!positive_hp(p)||(power!=24&&!(p[0x2f6]&&power==12))||prior!=hp+power):(power!=12||prior>12||p[0x17c3])))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
-        (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
+        (hp?(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401):half(p+0x2f4)==0x0102);
     if(half(p+0x2f4)!=0x0701&&!selected)return 0;
     const gh_enemy_timers *t=&enemy->timers;
     if(t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||

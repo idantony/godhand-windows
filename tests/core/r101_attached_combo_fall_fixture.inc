@@ -1,5 +1,5 @@
-/* run80/alt 2073 reaches Move at index 328. Park the same post-Take
- * actor for an independent detach trial just before fixture teardown. */
+/* Two 253DE8 entries. Use the real 78C retake for detach at the end
+ * of the fixture, after both 4CC mirrors have reused the attachment. */
 typedef struct {
  gh_actor_motion motion;gh_game_mt mt;gh_enemy202_hit_call call;uint8_t actor[0x1944];
 } md1_combo_fall_snapshot;
@@ -37,15 +37,16 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=entry->object.view.bytes;
  const uint8_t *elf=entry->b.boot_elf;const size_t bytes=entry->b.boot_elf_bytes;
  const gh_object_view resource=entry->resource;
- CHECK(post->mt.index==320&&post->mt.words[0]==909564390&&post->call.phase==10);
+ CHECK(post->mt.index==(detach?546:320)&&post->mt.words[0]==(detach?387749914u:909564390u)&&
+   post->call.phase==10);
  *m=post->motion;memcpy(p,post->actor,sizeof(post->actor));
  const unsigned side=p[0x17c3],row=side?0x5e8:0x5e0;
  gh_game_mt next=post->mt;uint32_t draw;
  /* The isolated impact stops at phase 10. Replay the observed MT cursor
-  * after the remaining services. Use 320 only for the detach control. */
- if(!detach)for(unsigned i=0;i<8;i++)CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+  * after the remaining services, run80/alt 2073 and run80/turn 1983. */
+ for(unsigned i=0;i<(detach?1u:8u);i++)CHECK(!gh_game_mt_next_0030f348(&next,&draw));
  init->random=next;
- CHECK(!gh_game_mt_next_0030f348(&next,&draw)&&draw==(detach?3685725992u:3149911541u));
+ CHECK(!gh_game_mt_next_0030f348(&next,&draw)&&draw==(detach?2455308016u:3149911541u));
  gh_enemy202_hit_call hit=post->call;hit.phase=12;
  for(unsigned fault=0;fault<8;fault++){
   gh_enemy202_move bad={.stage=8,.damage=hit};
@@ -53,7 +54,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   if(!fault)held->attach_stage=4;
   if(fault==1)m->original_call.release_previous=0;
   if(fault==2)p[0x17ca]++;
-  if(fault==3)p[0x17ac]--;
+  if(fault==3)p[0x17ac]=0;
   if(fault==4)++entry->resource.source.generation;
   if(fault==5)p[0x17c3]^=1;
   if(fault==6)bad.damage.effect=0x19;
@@ -79,6 +80,15 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  m->b.effect=attached_release;m->b.context=&release;
  p[0x570]=65;p[0x571]=1;memcpy(p+0x574,&(uint32_t){2},4);
  gh_enemy202_move move={.stage=8,.damage=hit,.impact_bindings=impact};
+ if(detach){
+  gh_game_scene_tables *actors=enemy->b.actors;
+  CHECK(actors&&actors->actors_ready);actors->actors_ready=0;
+  for(unsigned retry=0;retry<2;retry++)
+    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes)&&move.frontier==0x131e10&&
+       move.state1_phase==18&&enemy->timers.room_weapon_drop_stage==1&&!release.attempts&&
+       !audio.issued&&!memcmp(&init->random,&next,sizeof(next)));
+  actors->actors_ready=1;
+ }
  int result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
  if(!result||move.frontier!=0x306200)fprintf(stderr,"MD1 fall drop%d side%u pc%X phase%u idx%u row%X\n",
     detach,side,move.frontier,move.state1_phase,init->random.index,move.reaction_resource_offset);
@@ -90,7 +100,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes)&&move.frontier==0x253de8&&
    !audio.issued&&release.attempts==1&&!memcmp(&next,&init->random,sizeof(next)));
  move.substate67_motion.flags^=2;
- for(unsigned frame=0;frame<=14;frame++){
+ for(unsigned frame=0;frame<=(detach?34u:14u);frame++){
   if(frame){
    move=(gh_enemy202_move){.stage=8,.impact_bindings=impact};
    p[0x434]&=(uint8_t)~8u;p[0x16d1]&=(uint8_t)~0x10u;
@@ -99,7 +109,8 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   if((result&&move.frontier!=0x26ef60)||m->sequence_time!=frame)fprintf(stderr,"MD1 fall drop%d side%u frame%u pc%X phase%u idx%u time%f cues%u\n",
     detach,side,frame,move.frontier,move.state1_phase,init->random.index,m->sequence_time,audio.issued);
   CHECK(result&&move.frontier==0x26ef60&&move.pending_ai_pc==0x253de8&&m->sequence_time==frame&&
-     word(p+0x2f4)==0x10701&&death_half(p+0x54a)==50&&m->motion.offset==word(resource.bytes+row)&&
+     word(p+0x2f4)==(frame==34?0x102u:0x10701u)&&death_half(p+0x54a)==(detach?0:50)&&
+     m->motion.offset==word(resource.bytes+row)&&
      m->sequence_offset==word(resource.bytes+row+4)&&m->original_call.flags==2*side&&
      m->original_call.release_previous&&m->blend_frames==5&&audio.issued==(frame<13?1u:2u));
   if(!frame){
@@ -116,7 +127,8 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&audio)&&!m->b.model->sound_borrowers);
  entry->b.banks=banks;CHECK(!r103_md2_voice_close(&rig));entry->b.effects=prior;
  gh_effect_create_forget_on_owner_destroy(fx);free(fx);free(esp);free(emit);free(core);
- printf("PASS R101 253DE8 MD1 74->50 %X drop%d C1 retry and 58:%X, frame13 B4 and dust\n",row,detach,0x2f+side);
+ printf("PASS R101 253DE8 MD1 %s %X drop%d C1 retry and 58:%X, frame13 B4 and dust\n",
+    detach?"2->0, frame34 0102":"74->50",row,detach,0x2f+side);
  *m=post->motion;memcpy(p,post->actor,sizeof(post->actor));init->random=post->mt;
  return 0;
 }
