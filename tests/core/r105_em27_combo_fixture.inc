@@ -131,6 +131,32 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     gh_enemy_ems_r105_escape(owner,handle,&player,&actor->view,resource));
   put(pl+0x2f4,0x13900);put(pl+0x56c,0);
   C(gh_enemy_ems_em27_escape_motion(owner,handle,&player,&borrowed)==1&&borrowed->bytes==resource->bytes);
+  /* Player 117600 borrows EM02's 538/53C. SEQ record two emits CORE 29. */
+  gh_actor_model receiving={.root=player,.work=b->entry.work,.bound=1,.parts_ready=1};
+  receiving.native_identity=&receiving;
+  gh_actor_motion motion={.b={.model=&receiving,.resource=resource->bytes,.resource_bytes=resource->size,
+    .work=receiving.work,.borrowed_resource_owner=live.model,.borrowed_resource_entry=&enemy->entry,
+    .borrowed_resource_pools=enemy->entry.b.pools,.borrowed_resource_handle=handle},
+    .bound=1,.complete=1,.sequence_valid=1,.sequence_stage=1,.sequence_pending=4,.sequence_index=2,
+    .sequence_offset=word(resource->bytes+0x53c)};
+  receiving.motion_owner=&motion;
+  C(!gh_motion_open_mtb3(resource->bytes,resource->size,word(resource->bytes+0x538),&motion.motion));
+  motion.original_call=(gh_actor_motion_invocation){.model=&receiving,.work=receiving.work,
+    .resource=resource->bytes,.resource_bytes=resource->size,.motion_offset=motion.motion.offset,
+    .candidate_offset=motion.sequence_offset,.complete=1,.release_previous=1};
+  const uint8_t *seq=resource->bytes+motion.sequence_offset;
+  const uint8_t *cue=seq+(word(seq+12)&0xffff)+24;
+  C((word(seq+12)>>16)>2&&(word(cue)>>16)==0x29);
+  motion.pending_sound=(gh_motion_sound_request){.model=&receiving,.actor=&receiving.root,
+     .program=0x29,.sequence_owner=&motion,.sequence_record_index=2};
+  memcpy(motion.pending_sound.sequence_record,cue,12);motion.sequence_source_flags=cue[6];
+  gh_sequence_sound_proof proof;
+  C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof)&&proof.source_program==0x29);
+  motion.original_call.release_previous=0;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+  motion.original_call.release_previous=1;motion.b.borrowed_resource_handle++;
+  C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+  motion.b.borrowed_resource_handle=handle;motion.pending_sound.sequence_record[2]++;
+  C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
   /* From the actual hold, 25BCC0 previews 50 damage before committing
    * either the surviving or lethal counter. */
   const unsigned prior_hp=frame==20?75:40;
@@ -397,6 +423,29 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    release.pause=0;
    C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.state1_phase==8&&
      release.sentinel_calls==2&&!(word(a+0x548)>>16)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   put(a+0x2f4,0x10701);put(a+0x3ac,4);put(a+0x54c,0);
+   put(a+0x16d0,0x04201002);put(a+0x16d4,0x08000000);
+   m->sequence_time=2;memcpy(a+0x41c,&m->sequence_time,4);put(a+0x430,0x40400000);
+   for(unsigned bad=0;bad<5;bad++){
+    if(!bad)m->original_call.flags^=2;
+    if(bad==1)put(a+0x17ac,13);
+    if(bad==2)put(a+0x3ac,0x20c);
+    if(bad==3)put(a+0x41c,0x41500000);
+    if(bad==4)put(a+0x16d0,0x04200002);
+    gh_enemy202_hit_call rejected={0};
+    C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,1,&pc)&&pc==0x20a178&&!rejected.phase&&
+      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    m->original_call.flags=m->flags;put(a+0x17ac,hp);put(a+0x3ac,4);put(a+0x16d0,0x04201002);
+    memcpy(a+0x41c,&m->sequence_time,4);
+   }
+   gh_enemy202_hit_call follow={0};
+   const int rc=gh_enemy202_hit_0020a178(&follow,enemy,&player,1,&pc);
+   if(rc)fprintf(stderr,"CARD_FALL lethal follow %d pc%X phase%u\n",rc,pc,follow.phase);
+   C(!rc&&follow.phase==5&&follow.reacted&&word(a+0x2f4)==0x10701&&!(word(a+0x548)>>16)&&
+     !word(a+0x17ac)&&word(a+0x17b4)==12&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
+   C(gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes)&&next.frontier==0x26ef60&&
+     m->sequence_time==3&&release.sentinel_calls==2);
    goto release_contact;
   }
   if(stunned){

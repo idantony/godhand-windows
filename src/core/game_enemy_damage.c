@@ -5178,6 +5178,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
            half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power))&&
         ((!p[0x2f4]&&enemy->motion.motion.blend_frames==10&&number(p+0x17cc)<=0&&
            r105_interrupted_sample(enemy,1))||r105_short_kick_sample(enemy,p,0)||rise_kick);
+    /* 20B988 retains a lethal 0701 when another published Give12 arrives
+     * on the falling interval. 20A5DC then snapshots the clamped HP. */
+    const int lethal_follow=triangle&&dependency==0x227&&rank==1&&!half(p+0x54a)&&
+        word(p+0x2f4)==0x10701&&word(p+0x560)==0x3c3&&word(p+0x17b4)==12&&
+        word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&!body->state->heat[0x10]&&
+        !word(p+0x6ec)&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
+        registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
+        registered_card_fall_interval(enemy,p);
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
@@ -5202,7 +5210,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     const int em27_guard=triangle&&dependency==0x227&&rank==1&&r105_guard_kick(enemy,body,player,0);
-    const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||card_triangle||
+    const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||lethal_follow||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&
@@ -5296,7 +5304,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const unsigned md2_contact=enemy->entry.request.object_kind==0x204?
         registered_r103_md2_reaction_take(enemy,body,player,rank):
         registered_md2_ground_contact(enemy,body,player,rank);
-    const int continued_fall=triangle&&(md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
+    const int continued_fall=triangle&&(lethal_follow||md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
 

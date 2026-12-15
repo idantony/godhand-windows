@@ -266,6 +266,23 @@ in each launch receipt to resolve diagnostic line numbers.
   grounded contacts at 25626 and 26582 after the stun expired. The
   dispatch at 430FB0 has 45 one-bit and 78 three-bit masks. The rank
   draw precedes the timer check on ground hits, unlike airborne hits.
+- D/source168 at b4f0daaf passed 446 selected native tests with 20 opt-ins
+  skipped. D/combined168.json matches roll, earlyturn and earlylong to
+  ticks 25625, 26581 and 28169. The two new stops were a mirrored recoil
+  and a short hold at the first escape sample.
+- D/source169 at 3891123a passed six focused tests. D/combined169.json
+  confirms all earlier states through 25784, 26755 and 28169. At 26366
+  west-roll169 hit a 50C grab windup with 3 HP left on stamp 2. At
+  26757 west-earlyturn169 reached the first 24C0F0 after escaping.
+- D/source170 at fb4bafa2 passed 446 native checks with 20 opt-ins skipped.
+  D/combined170.json matched roll through 26365, earlyturn through 26756
+  and earlylong through 28169. On west-roll170 stamp 2 went from 3 HP to
+  0 at 26366, then received a second Give12 in 5E8 at sample 2 (SEQ4)
+  at 26369. Gene still had 67 HP. Check that 20DA18 keeps the issued
+  fall and updates the saved HP to zero. On west-earlyturn170 Gene
+  escaped the hold. The borrowed 538/53C sound record 2 stopped on
+  CORE 29 at 26766. Inspect both the original call and the live lender.
+  No post-Retry rendering or room clear is implied.
 - For two consecutive checks use the local .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.
@@ -285,6 +302,12 @@ Use only W on codex/r102-after-two for changes and the two shared build
 directories. Earlier working trees are historical sources. D/single-owner-90.json
 maps integrated revisions. The unfinished wall patch was preserved separately
 and corrected in 408994b7. Do not apply it a second time.
+
+The project-local `.work/Get-GodHandStatus.ps1` reads the latest numbered
+combined report and the matching build identities. Use `-Batch N` to
+inspect an older batch. `-RequireCurrent` rejects a different Git commit,
+a dirty tree or a change in either executable. A documentation commit
+also changes HEAD. The report does not re-run the full log comparison.
 
 - D/source89 at 408994b7 passed 18 focused tests and matched the late
   and power prefixes. D/batch/run89/late passes the 0401 entry and stops

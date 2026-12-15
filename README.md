@@ -19,6 +19,12 @@ show the player and HUD. Translucent shapes on the ground and health bar
 placement need visual checks. R100 averaged 74.65 ms per loop during
 concurrent tests. Real-time performance and rendering after Retry remain open.
 
+**R105 combat after Retry.** On `fb4bafa2`, a kick interrupted a grab
+and reduced the enemy's HP from 3 to 0 at tick 26,366. Gene had 67 HP.
+That CPU replay stopped on a follow-up hit during the fall. In another
+replay Gene escaped a hold and reached the sound cue for the escape.
+Enemy retirement and the room clear remain unverified on these routes.
+
 **R105 knockdowns after Retry.** On `6492cd5c`, a CPU replay followed
 an enemy through stun, a knockdown and hits during the get-up. Gene had
 1 HP at tick 27,089 and that enemy had 3 HP. Extending the same controller
@@ -271,6 +277,11 @@ substantial verified milestones.
 27 次声音等待全部吻合，四项图形错误计数为零。连续三帧截图可见人物和界面，地面半透明
 轮廓和血条位置仍需核对。并行测试期间 R100 平均每帧循环耗时 74.65 毫秒。实时性能和
 战败重试后的画面仍待验证。
+
+**R105 重试后的战斗。** 在 `fb4bafa2` 的 CPU 回放中，第 26,366 步的一脚打断了敌人
+的抓取动作，敌人的生命从 3 降到 0，Gene 还有 67 点生命。这条回放停在敌人倒地时的
+追加命中。另一条回放中，Gene 挣脱抓取，运行到了挣脱动作的音效触发点。这两条路线
+仍需验证敌人退场和房间通关。
 
 **R105 重试后的倒地与起身。** 在 `6492cd5c` 的 CPU 回放中，敌人先眩晕、倒地，随后在
 起身时再次被击中。第 27,089 步，Gene 剩 1 点生命，该敌人剩 3 点。将输入延长 1,080 次后，

@@ -68,8 +68,11 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    /* 117600 binds the same live EM00 lender's 538/53C escape pair.
     * Resource identity comes from its registry entry, not the DAT filename:
     * the R102 type-200 actor can use an exchanged EM02 resource. */
+   const int exchanged_escape=state==0x00013900u&&gh_enemy_entry_model_is_r105_em27(owner)&&
+      w(owner->root.bytes+0x564)==0x227&&h(owner->root.bytes+0x640)==2;
    const int escape=entry->request.dependency_kind==0x200&&state==0x00013900u&&
-      (!entry->request.dependency_flags||gh_effect_registered_r101_em27_short_owner(owner,&entry->object.view));
+      (!entry->request.dependency_flags||exchanged_escape||
+       gh_effect_registered_r101_em27_short_owner(owner,&entry->object.view));
    /* 11BAF8 borrows MD2 C88 in phase 2 and C90 in phase 4. The phase
     * increments before sampling. Only C88 is the frame-25 ground impact.
     * EM04 is registered through the live lender, not the EM02 callback. */
@@ -86,7 +89,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
       entry->b.init->enemy_r103_boss[0]==&entry->object&&owner->root.bytes[0x1650]==15&&
       !s->b.borrowed_resource_snapshot_known&&gh_enemy_entry_model_has_registered_resource(owner);
-   if(arena_pair||twin_grab){
+   if(arena_pair||twin_grab||exchanged_escape){
     const gh_actor_motion_invocation *call=&s->original_call;
     if(!call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
        call->resource!=data||call->resource_bytes!=n||call->motion_offset!=s->motion.offset||

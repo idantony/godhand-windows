@@ -18,6 +18,22 @@ alone cannot distinguish a looping stun from a dodge. Follow the damage
 through the reaction and the next motion's release, effect and sound
 retries. Check HP and random state as well as the action number.
 
+## Check both sides of a paired action
+
+Record the actor, resource generation, issued motion and sampled interval
+before the player borrows an animation. Follow the original condition that
+ends the borrow. The actor can change motion, leave the manager or retire
+while the player's clip is still running. Check copied views, reused slots,
+stale resource handles and expired timers separately.
+
+The same field can have two roles during a single update. In God Hand,
+236190 reads a signed timer and the sampled hold interval. During 25BCC0
+the enemy previews 50 damage, restores HP, then stores a lethal selector
+in the timer field. Suspend while releasing the hold. Verify both possible
+new motions, including a mismatched pending call. Resume the selected call
+and check the eventual damage and Heat separately. For lethal interruption
+record HP before the hit, power and clamped HP independently.
+
 ## Measure queued work separately
 
 If simultaneous launch requests finish in waves, look for a second
