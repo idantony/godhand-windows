@@ -78,13 +78,14 @@ static int check_r103_md2_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor
  memcpy(bound,p,actor->view.size);gh_actor_motion canonical=*m;
  gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
- const unsigned initial_hp=getup?28u:landed?124u:fall?136u:148u;
  for(unsigned rank=1;rank<=(fall?2u:1u);++rank)
+ for(unsigned repeat=0;repeat<=(unsigned)(landed&&!getup);++repeat)
  for(unsigned trial=0;trial<(getup?24u:fall?22u:16u);trial++){
+  const unsigned initial_hp=repeat?4u:getup?28u:landed?124u:fall?136u:148u;
   memcpy(p,bound,actor->view.size);*m=canonical;entry->resource=resource;entry->request=request;entry->published=1;
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;live.model->motion_owner=m;
   memcpy(p+0x548,&(uint32_t){(initial_hp<<16)|148u},4);memset(p+0x54c,0,4);
-  memcpy(p+0x16d0,&(uint32_t){getup?0x04200082:fall?0x04201002:0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+  memcpy(p+0x16d0,&(uint32_t){getup?0x04200082:repeat?0x04201082:fall?0x04201002:0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
   p[0x17b9]=p[0x17ba]=p[0x17bc]=0;p[0x17bb]=p[0x17bd]=1;
   memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x6ec,0,4);
   memcpy(body->bytes,packet,sizeof(packet));memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x44,&(uint16_t){10},2);
@@ -133,7 +134,7 @@ static int check_r103_md2_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor
   CHECK(!status&&!pc&&call.phase==5&&!memcmp(&expected,&init->random,sizeof(expected)));
   const int recovered=trial==1||trial==15;
   CHECK(word(p+0x2f4)==(airborne?(recovered?0x0901u:0x00010701u):(recovered?0x1401u:0x0701u))&&
-   word(p+0x17ac)==initial_hp&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==initial_hp-(recovered?0u:12u)&&
+   word(p+0x17ac)==initial_hp&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==(recovered?initial_hp:repeat?0u:initial_hp-12)&&
    call.reacted==!recovered&&!memcmp(m,&canonical,sizeof(canonical)));
   if(recovered)CHECK(word(p+0x54c)==(airborne?0x40000000u:0x40a00000u)&&word(p+0x17c4)==UINT32_MAX&&
    !(word(p+0x17c8)&0xffffu)&&!p[airborne?0x1867:0x1866]);
@@ -147,6 +148,7 @@ static int check_r103_md2_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor
   }
  }
  if(landed&&!getup){
+  puts("PASS MD2 repeated grounded Take, retained get-up bit, HP4 to zero or restored, retry and refusal cases");
   /* The overlap at 12 and the last 208-only sample at 34 can both
    * select 259A88 with the same 253DE8 invocation still bound. */
   const uint32_t old_score=word(entry->b.save.bytes+0x1c);

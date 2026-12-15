@@ -929,7 +929,10 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
      * for both ranks. Only the B04/B14 rows retain bit 200. */
     if(p[0x17c3]||(flags!=8&&flags!=0x208))return 0;
     row=0;blend=10;reaction=MD2_GETUP;
- }else if(action==0x00010701u&&(flags==4||flags==0x218)&&behavior==0x04201002u){
+ }else if(action==0x00010701u&&
+    ((flags==4&&behavior==0x04201002u)||(flags==0x218&&(behavior&~0x80u)==0x04201002u))){
+    /* A repeated knockdown can retain the get-up bit. 20B528 tests
+     * SEQ8 and 20B630 uses saved HP even if the latest hit was lethal. */
     /* 253E14 sets bit1000. Dep20A selects 253F14 (ABC/AC0), then
      * 254028 starts at zero with blend5. 42EAC0 selects 206588. */
     if(p[0x17c3]||p[0x17b8]!=1)return 0;
