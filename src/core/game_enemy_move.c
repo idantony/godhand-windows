@@ -7,6 +7,7 @@
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
 #include "game_enemy_move.h"
+#include "game_effect_attack.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_enemy_md2_take.h"
@@ -1762,6 +1763,11 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
        motion->b.model!=&entry->initialize.model.model||motion->b.work!=entry->b.work||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
        motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
+    /* 21ADA0/21ADA8 replace the short pair with 6B8/6C0 for EM27. */
+    if(r101_short&&motion->motion.offset==word(resource->bytes+0x6b8)){
+        *effect_record=gh_effect_registered_r101_em27_long_record(motion->b.model,&entry->object.view);
+        return *effect_record!=NULL;
+    }
     static const uint16_t rows[]={0x12c,0x150,0x1ac,0x21c,0x22c,0x1fc,0x144,0x18c,0x19c,0x6b8,0x1ef0,0x1f00,
         0x69c,0x6a4,0x6b0,0x6dc,0x6f4,0x528,0x530};
     for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++){
@@ -2354,8 +2360,9 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int default_sequence=s->pending_ai_pc==0x21a538&&
         s->runtime.entry->request.dependency_kind==0x200&&!s->runtime.entry->request.dependency_flags&&
         gh_enemy_entry_model_is_default_counter(&s->runtime.entry->initialize.model.model);
-    if(count&&(default_sequence||gh_effect_registered_r101_em27_short_owner(&s->runtime.entry->initialize.model.model,
-            &s->runtime.entry->object.view))&&!registered_sequence)
+    /* A stale registration must not fall through to the room-only request. */
+    if(count&&!registered_sequence&&(default_sequence||(s->pending_ai_pc==0x21a538&&r101_scenery_enemy(work,p))||
+       gh_effect_registered_r101_em27_short_owner(&s->runtime.entry->initialize.model.model,&s->runtime.entry->object.view)))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     /* Actual EM20 SEQ127300 has no particle records. Its voice is consumed
      * separately; an unexpected nonempty queue remains unsupported. */

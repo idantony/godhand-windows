@@ -1,5 +1,6 @@
 #include "registered_em27_room363.h"
 #include "game_effect_create.h"
+#include "game_effect_attack.h"
 #include "id_layout_rotation.h"
 #include "game_effects_frame.h"
 #include "game_actor_matrix.h"
@@ -1418,32 +1419,60 @@ static uint64_t next_effect_owner_identity(void)
       memory_order_relaxed,memory_order_relaxed))return (uint64_t)old+1;
  return 0;
 }
-/* Both attacks issue one bank 58 record at frame zero. Check the actual
+/* Each attack issues one bank 58 record. Check the actual
  * completed call, including the previous SEQ release, before reading the owner's SEQ. */
 static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
  unsigned blend,unsigned index)
 {
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
- if(!r->bytes||r->file_extent<row+8)return NULL;
+ const int long_em27=row==0x6b8;
+ const size_t candidate=row+(long_em27?8u:4u);
+ const unsigned mirror=long_em27&&entry->object.view.bytes[0x17c3]?2u:0u;
+ if(!r->bytes||r->file_extent<candidate+4)return NULL;
  const gh_actor_motion *m=model->motion_owner;
  if(!m||!m->bound||!m->complete||!m->sequence_valid||m->b.model!=model||m->b.work!=entry->b.work||
     m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||m->motion.bytes!=r->bytes||
     m->motion.size!=r->file_extent||m->motion.offset!=w(r->bytes+row)||
-    m->sequence_offset!=w(r->bytes+row+4)||m->flags||m->start_frame_bits||m->blend_frames!=blend||
+    m->sequence_offset!=w(r->bytes+candidate)||m->flags!=mirror||m->start_frame_bits||m->blend_frames!=blend||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known)return NULL;
  const gh_actor_motion_invocation *call=&m->original_call;
  if(!call->complete||call->model!=model||call->work!=entry->b.work||call->resource!=r->bytes||
     call->resource_bytes!=r->file_extent||call->motion_offset!=m->motion.offset||
     call->candidate_offset!=m->sequence_offset||call->start_frame_bits||call->blend_frames!=blend||
-    call->flags||!call->release_previous||m->sequence_offset>r->file_extent||
+    call->flags!=mirror||!call->release_previous||m->sequence_offset>r->file_extent||
     r->file_extent-m->sequence_offset<0x20)return NULL;
  const uint8_t *seq=r->bytes+m->sequence_offset;const size_t offset=h(seq+0x14);
  if(memcmp(seq,"SEQ\0",4)||seq[0x1c]!=1||h(seq+0x16)!=1||
     offset<0x20||offset>r->file_extent-m->sequence_offset||r->file_extent-m->sequence_offset-offset<12)return NULL;
  const uint8_t *record=seq+offset;
- return !w(record)&&!h(record+4)&&record[7]==0x58&&record[8]==index&&
-    record[9]==0xff&&record[10]==7?record:NULL;
+ return !w(record)&&h(record+4)==(long_em27?1:0)&&record[7]==0x58&&record[8]==index&&
+    record[9]==0xff&&record[10]==(long_em27?3:7)?record:NULL;
+}
+
+/* 21F658 calls 2A8578 with a3=10 and t1=0. 2C7F00 emits 58:31
+ * only in the frame-one window. The caller can already have advanced +430. */
+const uint8_t *gh_effect_registered_r101_em27_long_record(const gh_actor_model *model,
+ const gh_title_player_view *actor)
+{
+ if(!gh_effect_registered_r101_em27_short_owner(model,actor)||actor->size<=0x17c3||
+    w(actor->bytes+0x2f4)!=0x00011500u)return NULL;
+ const uint8_t *record=own_attack_record(model,0x6b8,10,0x31);
+ if(!record||record[6]||record[11])return NULL;
+ const gh_actor_motion *m=model->motion_owner;
+ if(m->sequence_stage||!m->sequence_effect_gate||!(actor->bytes[0x410]&0x80)||
+    h(actor->bytes+0x3ae)!=1||memcmp(actor->bytes+0x41c,&m->sequence_time,4)||
+    !isfinite(m->sequence_time)||!isfinite(m->sequence_window)||m->sequence_time<1.0f||
+    m->sequence_time>=1.0f+m->sequence_window)return NULL;
+ return record;
+}
+
+static int registered_attack_request(const gh_actor_model *model,
+ const gh_title_player_view *actor,unsigned member)
+{
+ if(member==0x31&&model&&model->native_identity==model&&model->work&&model->work->room==0x101)
+  return gh_effect_registered_r101_em27_long_record(model,actor)!=NULL;
+ return r200_attack_owner(model,actor,member);
 }
 
 static int registered_default_counter_effect(const gh_actor_model *model,
@@ -1469,7 +1498,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  const int charge=registered_em0a_charge_request(model,request);
  const int card=!request->mode&&registered_short_counter_effect(model,request->actor,request->index);
  if((!charge&&request->mode)||
-    (!charge&&!card&&!r200_attack_owner(model,request->actor,request->index)&&
+    (!charge&&!card&&!registered_attack_request(model,request->actor,request->index)&&
      !(request->index==0x20&&gh_effect_registered_em0a_timed_record(model,request->actor))&&
      !(gh_effect_registered_em0a_sweep_owner(model,request->actor,request->index)&&
        w(request->actor->bytes+0x2f4)==0x00011500u)&&
@@ -2594,7 +2623,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(c->configuration_model&&(b->model!=c->configuration_model||
     b->work!=c->configuration_model->work||
-    (!r200_attack_owner(b->model,c->request.actor,c->request.index)&&
+    (!registered_attack_request(b->model,c->request.actor,c->request.index)&&
      !registered_short_counter_effect(b->model,c->request.actor,c->request.index)&&
      !r100_slide_owner(b->model,c->request.actor,c->request.index)&&
      !gh_effect_registered_em0a_sweep_owner(b->model,c->request.actor,c->request.index)&&
@@ -2944,38 +2973,28 @@ static int em02_em03_attack_actor(const gh_title_player_view *actor)
          (stamp==0x17||stamp==32||(stamp==0x19&&actor->size>=0x16c8&&w(actor->bytes+0x16c4)==2)));
 }
 
-/* Same original positive-part attack operation. The room registry and
- * acquired EM01 holder outlive manager unlink; mutable AI fields are not owner
- * authentication. Detached ESPs retain creator provenance below. */
+/* The EM02 MD0 factory owns both the short and long EM27 attacks.
+ * Current action and sample are dispatch conditions, not lifetime proofs. */
 int gh_effect_registered_r101_em27_short_owner(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
- if(!model||!actor||!gh_enemy_entry_model_is_registered(model))return 0;
+ if(!actor||!model||model->native_identity!=model||!model->work||model->work->room!=0x101||
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- if(!entry||!model->work||model->work->room!=0x101||actor!=&entry->object.view||
-    entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200||
-    entry->request.dependency_flags!=1||entry->request.flags||
-    entry->request.entry_number!=9||entry->request.appearance!=4||
-    actor->size<=0x1650||w(actor->bytes+0x564)!=0x227||actor->bytes[0x1650]!=4||
-    entry->initialize.model.occurrence!=0||entry->resource.kind!=0x202||
-    !entry->resource.bytes||!entry->resource.file_extent_known||
-    entry->resource.file_extent<0x150||entry->resource.file_extent>entry->resource.size||
-    entry->initialize.model.resource!=entry->resource.bytes)return 0;
- gh_bundle_entry md;
- gh_object_view held;
- gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
- return !gh_enemy_bundle_find(entry->resource.bytes,entry->resource.file_extent,"MD",0,&md)&&
-    model->script.bytes==md.bytes&&model->script.size==md.size&&holder&&
-    !gh_game_objects_find(holder,0x202,&held)&&held.bytes==entry->resource.bytes&&
-    held.file_extent_known&&held.file_extent==entry->resource.file_extent&&held.file_extent<=held.size;
+ return actor==&entry->object.view&&actor->size>0x1650&&
+    entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+    entry->request.dependency_flags==1&&!entry->request.flags&&
+    entry->request.entry_number==9&&entry->request.appearance==4&&
+    w(actor->bytes+0x564)==0x227&&actor->bytes[0x1650]==4&&
+    entry->initialize.model.occurrence==0&&entry->resource.file_extent>=0x150;
 }
 
 static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_view *actor,
     unsigned member)
 {
- /* Same original four-row58:2C lifetime for the entered R101 factory.
-  * Other members and direct/unregistered requests stay unchanged. */
- if((member==0x2c||member==0x2b)&&gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
+ /* The same registered EM27 owns the four-, six- and eleven-row attacks
+  * even after its motion changes. */
+ if((member==0x2c||member==0x2b||member==0x31)&&gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  /* The real R102 EM27 request200/flag1 keeps EM02 MD occurrence0.

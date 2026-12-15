@@ -2,6 +2,7 @@
 #include "game_effect_node.h"
 #include "game_enemy_move.h"
 #include "game_actor_sequence.h"
+#include "game_actor_motion_step.h"
 #include "game_actor_motion_ik.h"
 #include "game_enemy_manager.h"
 #include "game_ray_static.h"
@@ -68,7 +69,7 @@ static void r101_card_attack_area(gh_test_r200_entry *f,gh_actor_motion *motion,
  puts("PASS registered R101 factory9 row144 profile1 Give37/20, original HitArea initializer, source/SEQ/parameter negatives and unchanged RNG");
 }
 static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,int interrupted){
- const int r101_card=room_id==0x101&&stamp==9&&(member==0x2c||member==0x2b);
+ const int r101_card=room_id==0x101&&stamp==9&&(member==0x2c||member==0x2b||member==0x31);
  const int default_em00=room_id==0x100&&stamp==10&&(member==0x2c||member==0x5a||member==0x2b||member==0x46);
  gh_test_r200_entry*f=room_id==0x200?gh_test_r200_entry_create(d,stamp):gh_test_room_entry_create(d,room_id,"em/em02.dat",stamp);
  size_t cn;uint8_t*core=gh_test_r200_asset(d,"etc/core.dat",&cn);
@@ -172,8 +173,16 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
   /* Original effect records are at time0, except6B8 time1. Every sound in
    * these five original SEQs begins at frame>=5, so no sound provider is
    * replaced or suppressed in this bounded producer fixture. */
-  const float time=member==0x31?1.0f:0.0f;memcpy(m->root.bytes+0x430,&time,4);
-  C(!gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&frontier));
+  if(r101_card&&member==0x31){
+   int ended=0;
+   C(!gh_actor_motion_step_00157c18(&motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)&&!ended&&
+     !(w(m->root.bytes+0x3ac)>>16)&&w(m->root.bytes+0x430)==0x3f800000u);
+   C(!gh_actor_motion_step_00157c18(&motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&frontier)&&!ended&&
+     w(m->root.bytes+0x430)==0x40000000u);
+  }else{
+   const float time=member==0x31?1.0f:0.0f;memcpy(m->root.bytes+0x430,&time,4);
+   C(!gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&frontier));
+  }
   if((w(m->root.bytes+0x3ac)>>16)!=1)fprintf(stderr,"stamp%02X member%02X queue%u valid%u seq%zX time%08X rate%08X speed%08X gate%02X\n",stamp,member,w(m->root.bytes+0x3ac)>>16,motion.sequence_valid,motion.sequence_offset,w(m->root.bytes+0x430),w(m->root.bytes+0x444),w(m->root.bytes+0x3a8),m->root.bytes[0x420]);
   C((w(m->root.bytes+0x3ac)>>16)==1);
   const uint8_t *queued=m->root.bytes+0x3b0;
@@ -211,6 +220,34 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
    C(gh_enemy_sequence_effects_0014fb48(&producer)==GH_ACTOR_MOTION_UNSUPPORTED&&!producer.death_effect_create.active&&
      !w(emit+0x26000)&&!memcmp(&before_bad,&f->init->random,sizeof(before_bad)));
    motion.sequence_offset=sequence;producer.frontier=0;
+   if(r101_card&&member==0x31){
+    C(motion.motion.offset==0x297400&&sequence==0x29b780&&motion.sequence_time==1&&
+      w(m->root.bytes+0x41c)==0x3f800000u&&(w(m->root.bytes+0x3ac)&0xffffu)==0xc0);
+    const gh_actor_motion saved=motion;
+    const gh_object_view resource=f->entry->resource;
+    for(unsigned bad=0;bad<12;bad++){
+     switch(bad){
+      case 0:motion.original_call.release_previous=0;break;
+      case 1:motion.original_call.blend_frames=3;break;
+      case 2:motion.original_call.flags=2;break;
+      case 3:motion.original_call.candidate_offset=w(mb.resource+0x6bc);break;
+      case 4:f->entry->resource.source.generation++;break;
+      case 5:motion.sequence_time=0;break;
+      case 6:m->root.bytes[0x410]&=0x7f;break;
+      case 7:motion.sequence_window=0;break;
+      case 8:motion.original_call.resource++;break;
+      case 9:motion.motion.offset+=4;break;
+      case 10:motion.sequence_effect_gate=0;break;
+      case 11:motion.sequence_time=2;memcpy(m->root.bytes+0x41c,&motion.sequence_time,4);break;
+     }
+     C(gh_enemy_sequence_effects_0014fb48(&producer)==GH_ACTOR_MOTION_UNSUPPORTED&&
+       producer.frontier==0x14fb48&&!producer.death_effect_create.active);
+     C(gh_effect_create_actor_sequence_model_0014fb48(&create,&request,effect_scale,m)==GH_EFFECT_UNSUPPORTED&&
+       !create.active&&!w(emit+0x26000)&&!memcmp(&before_bad,&f->init->random,sizeof(before_bad)));
+     motion=saved;f->entry->resource=resource;m->root.bytes[0x410]|=0x80;producer.frontier=0;
+     memcpy(m->root.bytes+0x41c,&motion.sequence_time,4);
+    }
+   }
   }
   gh_game_mt before=f->init->random;
   gh_boot_work *work=f->entry->b.work;f->entry->b.work=NULL;
@@ -245,6 +282,12 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
   C(gh_game_effect_create_00306528(&producer.death_effect_create,&wrong)==GH_EFFECT_UNSUPPORTED&&
       producer.death_effect_create.frontier==0x303a30&&!w(emit+0x26000)&&!memcmp(&before,&f->init->random,sizeof(before)));
   free(copy);
+  if(r101_card&&member==0x31){
+   motion.original_call.release_previous=0;
+   C(gh_game_effect_create_00306528(&producer.death_effect_create,&cb)==GH_EFFECT_UNSUPPORTED&&
+     producer.death_effect_create.frontier==0x303a30&&!w(emit+0x26000)&&!memcmp(&before,&f->init->random,sizeof(before)));
+   motion.original_call.release_previous=1;
+  }
   /* A later scalar mutation cannot renormalize a suspended original call. */
   const uint32_t unit=0x3f800000u;memcpy(m->root.bytes+0x114,&unit,4);
   C(!gh_enemy_sequence_effects_0014fb48(&producer)&&producer.death_effect_create.complete&&producer.death_effect_create.row==expected_rows);
@@ -252,6 +295,13 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
   memcpy(m->root.bytes+0x114,&effect_scale,4);
   before=f->init->random;uint32_t mask=w(emit+0x26000);
   C(!gh_enemy_sequence_effects_0014fb48(&producer)&&w(emit+0x26000)==mask&&!memcmp(&before,&f->init->random,sizeof(before)));
+  if(r101_card&&member==0x31&&interrupted){
+   /* Original emitters survive a later action change until 306200. */
+   memset(m->root.bytes+0x2f4,0,4);motion.original_call.complete=0;
+   C(gh_effect_create_actor_sequence_model_0014fb48(&create,&request,effect_scale,m)==GH_EFFECT_UNSUPPORTED&&!create.active);
+   C(gh_enemy_sequence_effects_0014fb48(&producer)==GH_ACTOR_MOTION_UNSUPPORTED&&producer.frontier==0x14fb48&&
+     w(emit+0x26000)==mask&&!memcmp(&before,&f->init->random,sizeof(before)));
+  }
  }
  C(!gh_effect_create_bind_trail_pools(e,&f->pools));
  gh_effect_view est;C(!gh_effect_est_at_00306030(e,0x58,member,&est)&&w(est.bytes+4)==expected_rows);
@@ -354,6 +404,8 @@ int main(int argc,char **argv)
  run_room(disc,0x101,9,0x2c,1);
  run_room(disc,0x101,9,0x2b,0);
  run_room(disc,0x101,9,0x2b,1);
+ run_room(disc,0x101,9,0x31,0);
+ run_room(disc,0x101,9,0x31,1);
  run_room(disc,0x100,11,0x2d,0);
  run_room(disc,0x100,11,0x2d,1);
  run_room(disc,0x100,10,0x2c,0);
