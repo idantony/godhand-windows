@@ -10,6 +10,10 @@ Give dispatches on the project's pinned boot ELF. Override the sites with
 repeatable --dispatch NAME:FUNCTION_VA:INDEX_VA (hex ADDIU address).
 Function labels are navigation hints. The local instruction checks do not
 establish which branches a caller actually reaches.
+
+Use --site 25465c,25477c,2740d8 --selector 0x227,0x20a for local
+LW +564 dispatches on the pinned boot ELF. Both lists use hex and are
+repeatable. The guarded form reports the zero prerequisites separately.
 """
 from __future__ import annotations
 import argparse
@@ -62,45 +66,48 @@ def signed16(word):
     return (word & 0x7fff) - (word & 0x8000)
 
 
-def give_dispatch(name, function, site, values, read):
-    """Recognize only the local LH/ADDIU/SLTIU/BEQ and indexed LW/JR form."""
+def rs(word):
+    return (word >> 21) & 31
+
+
+def rt(word):
+    return (word >> 16) & 31
+
+
+def rd(word):
+    return (word >> 11) & 31
+
+
+def move(word):
+    return word >> 26 == 0 and rt(word) == 0 and word & 0x7ff == 0x2d
+
+
+def indexed_dispatch(site, start, source, values, read, *, actor=0, float_store=False):
+    """Check register flow from the identified load to JR, including both delays."""
     def require(condition):
         if not condition:
-            raise ValueError(f"{name} at {site:08x}: unsupported Give dispatch")
+            raise ValueError(f"unsupported indexed dispatch at {site:08x}")
 
-    def rs(word):
-        return (word >> 21) & 31
-
-    def rt(word):
-        return (word >> 16) & 31
-
-    def rd(word):
-        return (word >> 11) & 31
-
-    def move(word):
-        return word >> 26 == 0 and rt(word) == 0 and word & 0x7ff == 0x2d
-
-    require(0 < function <= site - 4 and site <= 0xffffffff and ((function | site) & 3) == 0)
-    read(function, 4)
     adjust, limit, branch, delay = struct.unpack("<4I", read(site, 16))
-    src, index, flag = rs(adjust), rt(adjust), rt(limit)
-    require(adjust >> 26 == 9 and src and index and flag and flag != index)
-    load_pc = site - 4
-    previous, = struct.unpack("<I", read(load_pc, 4))
-    if move(previous) and rd(previous) != src:
-        load_pc -= 4
-        previous, = struct.unpack("<I", read(load_pc, 4))
-    require(load_pc >= function and previous >> 26 == 33 and rt(previous) == src
-            and signed16(previous) == 0x46)
+    index, flag = rt(adjust), rt(limit)
+    require(adjust >> 26 == 9 and source and rs(adjust) == source and index and flag and flag != index)
     require(limit >> 26 == 11 and rs(limit) == index)
     require(branch >> 26 == 4 and rs(branch) == flag and rt(branch) == 0)
     first, count = -signed16(adjust), signed16(limit)
-    default = (site + 12 + 4 * signed16(branch)) & 0xffffffff
-    # The stun dispatch clears a separate register in the BEQ delay slot.
+    default = site + 12 + 4 * signed16(branch)
+    require(0 < default <= 0xffffffff and 1 <= count <= 2048)
     high_pc = site + 12
-    if move(delay) and not rs(delay) and rd(delay) != index:
+    if actor:
+        require(first >= 0)
+        # Only the observed SW zero,+5F4 and SWC1 f0,+600 may precede LUI.
+        if float_store or delay >> 26 == 43:
+            require(actor not in (index, flag) and rs(delay) == actor and not rt(delay))
+            require((delay >> 26, signed16(delay)) == ((57, 0x600) if float_store else (43, 0x5f4)))
+            high_pc += 4
+    elif move(delay) and not rs(delay) and rd(delay) != index:
+        # The Give stun dispatch clears a separate register in the BEQ delay.
         high_pc += 4
-    high, shift, low, add, load, jump, nop = struct.unpack("<7I", read(high_pc, 28))
+    high, shift, low, add, load, jump, tail = struct.unpack("<7I", read(high_pc, 28))
     base, scaled, slot, dest = rt(high), rd(shift), rd(add), rt(load)
     require(high >> 26 == 15 and not rs(high) and base and base != index)
     require(shift >> 21 == 0 and rt(shift) == index and scaled and scaled != base
@@ -109,25 +116,134 @@ def give_dispatch(name, function, site, values, read):
     require(add >> 26 == 0 and rs(add) == scaled and rt(add) == base and slot
             and add & 0x7ff == 0x21)
     require(load >> 26 == 35 and rs(load) == slot and dest and not signed16(load))
-    require(jump == ((dest << 21) | 8) and not nop)
-    address = ((high << 16) + signed16(low)) & 0xffffffff
+    require(jump == ((dest << 21) | 8))
+    if tail:
+        # 254FE8 loads the resource in the JR delay. Its base must survive.
+        require(actor and actor not in (index, flag, base, scaled, slot, dest)
+                and tail >> 26 == 35 and rs(tail) == actor and rt(tail) == 5 and signed16(tail) == 0x304)
+    address = ((high & 0xffff) << 16) + signed16(low)
+    require(0 < address <= 0x100000000 - 4*count)
+    if actor:
+        # Reject aliases into the index calculation, JR delay or table data.
+        require(address + 4*count <= start or high_pc + 28 <= address)
     result = table(address, count, read)
     entries = result.pop("entries")
     fallback = target_prefix(default, read)
+    if actor:
+        for row in [fallback, *entries]:
+            target = int(row["target"], 16)
+            require(not site <= target < high_pc + 28 and not address <= target < address + 4*count)
     selected = []
     for value in values:
         i = value - first
         inside = 0 <= i < count
         entry = entries[i] if inside else fallback
-        selected.append(dict(give=value, index=i, slot=f"{address+4*i:08x}" if inside else None,
-                             out_of_range=not inside, target=entry["target"],
-                             prefix32_sha256=entry["prefix32_sha256"]))
-    span = read(load_pc, high_pc + 28 - load_pc)
-    return dict(result, name=name, function_hint=f"{function:08x}", index_va=f"{site:08x}",
-                dispatch_start=f"{load_pc:08x}", dispatch_bytes=len(span),
+        selected.append({"selector" if actor else "give": value, "index": i,
+                         "slot": f"{address+4*i:08x}" if inside else None,
+                         "out_of_range": not inside, "target": entry["target"],
+                         "prefix32_sha256": entry["prefix32_sha256"]})
+    if actor:
+        groups = {}
+        for entry in entries:
+            groups.setdefault(entry["target"], []).append(first + entry["index"])
+        result.update(last=first + count - 1, groups=groups)
+    span = read(start, high_pc + 28 - start)
+    return dict(result, index_va=f"{site:08x}",
+                dispatch_start=f"{start:08x}", dispatch_bytes=len(span),
                 dispatch_sha256=hashlib.sha256(span).hexdigest(), first=first,
                 default_target=fallback["target"], default_prefix32_sha256=fallback["prefix32_sha256"],
                 entries=selected)
+
+
+def give_dispatch(name, function, site, values, read):
+    """Recognize only the local LH/ADDIU/SLTIU/BEQ and indexed LW/JR form."""
+    if not (0 < function <= site - 4 and site <= 0xffffffff and ((function | site) & 3) == 0):
+        raise ValueError(f"{name}: invalid Give site")
+    read(function, 4)
+    adjust, = struct.unpack("<I", read(site, 4))
+    load_pc = site - 4
+    previous, = struct.unpack("<I", read(load_pc, 4))
+    if move(previous) and rd(previous) != rs(adjust):
+        load_pc -= 4
+        previous, = struct.unpack("<I", read(load_pc, 4))
+    if not (load_pc >= function and previous >> 26 == 33 and signed16(previous) == 0x46):
+        raise ValueError(f"{name}: unsupported Give load")
+    result = indexed_dispatch(site, load_pc, rt(previous), values, read)
+    return dict(result, name=name, function_hint=f"{function:08x}")
+
+
+def actor_dispatch(site, values, read):
+    """Start at an explicit LW. Never search forward for a plausible index."""
+    def require(condition):
+        if not condition:
+            raise ValueError(f"unsupported actor+564 dispatch at {site:08x}")
+
+    def word(pc):
+        return struct.unpack("<I", read(pc, 4))[0]
+
+    require(0 < site <= 0xffffffff and not site & 3)
+    require(values and all(0 <= value <= 0xffffffff for value in values))
+    load_pc = site
+    load = word(site)
+    guards = []
+    if signed16(load) == 0x6ec:
+        # 2740D8: three BNEs and one BEQL. Only the taken BEQL executes
+        # the selector load in its delay slot, skipping the early return.
+        guards = [0x6ec, 0x6f0, 0x700, 0x704]
+        early_pc = site + 48
+        for i, offset in enumerate(guards):
+            pc = site + 12*i
+            field, branch, delay = struct.unpack("<3I", read(pc, 12))
+            require(field >> 26 == 35 and rs(field) == 4 and rt(field) == 2 and signed16(field) == offset)
+            require(rs(branch) == 2 and rt(branch) == 0)
+            target = pc + 8 + 4*signed16(branch)
+            if i < 3:
+                require(branch >> 26 == 5 and target == early_pc and delay == 0)
+            else:
+                require(branch >> 26 == 20 and target == early_pc + 8)
+        ret, zero = struct.unpack("<2I", read(early_pc, 8))
+        require(ret == (31 << 21 | 8) and move(zero) and rs(zero) == 0 and rd(zero) == 2)
+        load_pc = early_pc - 4
+        load = word(load_pc)
+        require(rs(load) == 4 and rt(load) == 2)
+        index_pc = early_pc + 8
+    else:
+        index_pc = site + 4
+    actor, source = rs(load), rt(load)
+    require(load >> 26 == 35 and signed16(load) == 0x564 and actor and source and actor != source)
+    float_store = False
+    mask = word(index_pc)
+    if mask >> 26 == 12:  # ANDI unrelated to the selector
+        require(rs(mask) == 2 and rt(mask) == 20 and mask & 0xffff == 0xffff
+                and 20 not in (source, actor))
+        index_pc += 4
+        high = word(index_pc)
+        if high >> 26 == 15:
+            # LUI at,3F80 / MTC1 at,f0 paired with SWC1 in the BEQ delay.
+            require(rs(high) == 0 and rt(high) == 1 and high & 0xffff == 0x3f80
+                    and 1 not in (source, actor) and word(index_pc+4) == (17 << 26 | 4 << 21 | 1 << 16))
+            float_store = True
+            index_pc += 8
+    result = indexed_dispatch(index_pc, site, source, values, read, actor=actor, float_store=float_store)
+    return dict(result, selector_load=f"{load_pc:08x}", base_register=actor, required_zero_offsets=guards,
+                early_return=f"{early_pc:08x}" if guards else None)
+
+
+def require_boot(digest):
+    baseline = Path(__file__).resolve().parents[1] / "analysis/disc-baseline.json"
+    pinned = json.loads(baseline.read_text(encoding="utf-8-sig"))
+    boot = pinned.get("boot") if isinstance(pinned, dict) else None
+    if not isinstance(boot, dict) or boot.get("sha256") != digest:
+        raise ValueError("dispatch mode requires the project boot ELF hash")
+
+
+def hex_list(groups):
+    values = {}
+    for token in (v.strip() for group in groups for v in group.split(",")):
+        if not re.fullmatch(r"(?:0[xX])?[0-9a-fA-F]{1,8}", token) or int(token, 16) in values:
+            raise ValueError("expected unique comma-separated hex words")
+        values[int(token, 16)] = None
+    return values
 
 
 def give_rows(args, elf, digest):
@@ -146,16 +262,26 @@ def give_rows(args, elf, digest):
             raise ValueError("invalid or duplicate dispatch name")
         sites.append((name, int(function, 16), int(site, 16)))
     if not sites:
-        baseline = Path(__file__).resolve().parents[1] / "analysis/disc-baseline.json"
-        pinned = json.loads(baseline.read_text(encoding="utf-8-sig"))
-        boot = pinned.get("boot") if isinstance(pinned, dict) else None
-        if not isinstance(boot, dict) or boot.get("sha256") != digest:
-            raise ValueError("Give preset requires the project boot ELF hash")
+        require_boot(digest)
     return [give_dispatch(*site, values, elf.read) for site in sites or GIVE_SITES]
 
 
 def compact(rows):
     for row in rows:
+        if "groups" in row:
+            grouped = {}
+            for entry in row["entries"]:
+                selected = f"{entry['selector']:#x}[{entry['index']}]@{entry['slot'] or 'default'}"
+                grouped.setdefault(entry["target"], []).append(selected)
+            cases = " ".join(f"{','.join(group)}->{target}" for target, group in grouped.items())
+            guard = ""
+            if row["required_zero_offsets"]:
+                fields = ",".join(f"+{offset:x}" for offset in row["required_zero_offsets"])
+                guard = f" if_zero({fields}) else@{row['early_return']}"
+            print(f"site@{row['dispatch_start']}{guard} lw@{row['selector_load']} "
+                  f"table@{row['address']} [{row['first']:#x}..{row['last']:#x}] "
+                  f"default={row['default_target']}  {cases}")
+            continue
         cases = " ".join(f"{e['give']}[{e['index']}]@{e['slot'] or 'default'}->{e['target']}"
                          for e in row["entries"])
         print(f"{row['name']} fn~{row['function_hint']} index@{row['index_va']} "
@@ -191,14 +317,20 @@ def main():
                    help="Query decimal or 0x Give values (0..32767), repeatable")
     p.add_argument("--dispatch", action="append", default=[], metavar="NAME:FUNCTION_VA:INDEX_VA",
                    help="Override the eight project sites in Give mode, addresses in hex")
+    p.add_argument("--site", action="append", default=[], metavar="VA[,VA...]",
+                   help="Hex actor+564 LW site or checked guard entry, repeatable")
+    p.add_argument("--selector", action="append", default=[], metavar="HEX[,HEX...]",
+                   help="32-bit hex selector(s) for --site, repeatable")
     p.add_argument("--output", type=Path)
     p.add_argument("--self-test", action="store_true")
     args = p.parse_args()
     if args.self_test:
         self_test()
         return 0
-    if not args.elf or not args.output or bool(args.table) == bool(args.give):
-        p.error("require --elf, --output and exactly one of --table or --give")
+    if not args.elf or not args.output or sum(map(bool, (args.table, args.give, args.site))) != 1:
+        p.error("require --elf, --output and exactly one of --table, --give or --site")
+    if bool(args.site) != bool(args.selector):
+        p.error("--site and --selector must be used together")
     if args.dispatch and not args.give:
         p.error("--dispatch requires --give")
     dependency = Path(__file__).with_name("function-context.py")
@@ -207,6 +339,10 @@ def main():
     elf = shared["Elf"](raw)
     digest = hashlib.sha256(raw).hexdigest()
     rows = give_rows(args, elf, digest) if args.give else []
+    if args.site:
+        require_boot(digest)
+        values = hex_list(args.selector)
+        rows = [actor_dispatch(site, values, elf.read) for site in hex_list(args.site)]
     for spec in args.table:
         name, address, count = spec.split(":")
         if not name:
@@ -214,15 +350,20 @@ def main():
         rows.append(dict(name=name, **table(int(address, 16), int(count), elf.read)))
     result = {"scope": "actual table indices and target prefixes only; caller dispatch/case labels require independent instruction review",
               "elf_sha256": digest, "reader_sha256": hashlib.sha256(dependency.read_bytes()).hexdigest(), "tables": rows}
+    if args.site or args.give:
+        result["audit_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    if args.site:
+        result["scope"] = ("Local LW +564 selector dispatch only. Groups list in-range selectors "
+                           "by target. Execution, actor identity and target behavior are unverified.")
+        result["sites"] = "actor_word"
     if args.give:
         result["scope"] = ("Local signed-halfword dispatch and table observations only. Function labels "
                            "are hints. Reachability, control flow outside this site and behavior remain unverified.")
         result["sites"] = "explicit" if args.dispatch else "project_boot_elf"
-        result["audit_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     with args.output.open("x", encoding="utf-8") as file:
         json.dump(result, file, indent=2)
         file.write("\n")
-    if args.give:
+    if args.give or args.site:
         compact(rows)
     else:
         print(json.dumps({"status": "verified", "tables": len(rows), "output": str(args.output)}))

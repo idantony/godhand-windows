@@ -55,6 +55,45 @@ def fixture(changes=None):
     return bytes(data)
 
 
+def actor_fixture(changes=None):
+    """Five synthetic dispatch shapes with a shared, signed-low-half table."""
+    data = bytearray(fixture())
+    for offset, shape in [(0x200, "plain"), (0x280, "sw"), (0x300, "float"),
+                          (0x380, "resource"), (0x600, "guards")]:
+        base, src = (4, 2) if shape == "guards" else (8, 9)
+        words = []
+        if shape == "guards":
+            for i, field in enumerate((0x6ec, 0x6f0, 0x700, 0x704)):
+                words.append(immediate(35, base, src, field))
+                if i < 3:
+                    words.extend([immediate(5, src, 0, 10-3*i), 0])
+                else:
+                    words.append(immediate(20, src, 0, 3))
+        words.append(immediate(35, base, src, 0x564))
+        if shape == "guards":
+            words.extend([special(31, 0, 0, 0, 8), special(0, 0, 2, 0, 45)])
+        if shape in ("sw", "float", "resource"):
+            words.append(immediate(12, 2, 20, 0xffff))
+        if shape == "float":
+            words.extend([immediate(15, 0, 1, 0x3f80), immediate(17, 4, 1, 0)])
+        index = offset + 4*len(words)
+        words.extend([immediate(9, src, 10, -0x205), immediate(11, 10, 11, 3),
+                      immediate(4, 11, 0, (0x100-index-12)//4)])
+        if shape == "sw":
+            words.append(immediate(43, base, 0, 0x5f4))
+        if shape == "float":
+            words.append(immediate(57, base, 0, 0x600))
+        words.extend([immediate(15, 0, 12, 1), special(0, 10, 13, 2, 0),
+                      immediate(9, 12, 12, -0xc00), special(13, 12, 14, 0, 33),
+                      immediate(35, 14, 15, 0), special(15, 0, 0, 0, 8),
+                      immediate(35, base, 5, 0x304) if shape == "resource" else 0])
+        struct.pack_into(f"<{len(words)}I", data, offset, *words)
+    struct.pack_into("<3I", data, 0x400, 0xf500, 0xf100, 0xf100)
+    for offset, word in (changes or {}).items():
+        struct.pack_into("<I", data, offset, word)
+    return bytes(data)
+
+
 class SwitchAuditTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -124,6 +163,67 @@ class SwitchAuditTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.invoke("--give", "3", "--dispatch", "example:f080:f200")
         self.assertEqual(saved, self.output.read_bytes())
+
+    def test_actor_site_groups_bounds_delays_and_guarded_return(self):
+        raw = actor_fixture()
+        self.elf.write_bytes(raw)
+        with patch.object(audit, "require_boot") as check:
+            text, result = self.invoke("--site", "f200,0xf280,f300,f380", "--site", "F600",
+                                       "--selector", "0x204,205,206,207,208", "--selector", "FFFFFFFF")
+        check.assert_called_once_with(hashlib.sha256(raw).hexdigest())
+        self.assertEqual(len(text.splitlines()), 5)
+        self.assertIn("0x206[1]@0000f404,0x207[2]@0000f408", text)
+        self.assertIn("if_zero(+6ec,+6f0,+700,+704) else@0000f630", text)
+        self.assertEqual(result["tables"][-1]["selector_load"], "0000f62c")
+        self.assertEqual(result["tables"][-1]["index_va"], "0000f638")
+        for row in result["tables"]:
+            self.assertEqual((row["address"], row["first"], row["last"]), ("0000f400", 0x205, 0x207))
+            self.assertEqual(row["groups"], {"0000f500": [0x205], "0000f100": [0x206, 0x207]})
+            self.assertEqual(row["default_target"], "0000f100")
+            self.assertEqual([x["slot"] for x in row["entries"]],
+                             [None, "0000f400", "0000f404", "0000f408", None, None])
+            self.assertEqual([x["out_of_range"] for x in row["entries"]],
+                             [True, False, False, False, True, True])
+            start = int(row["dispatch_start"], 16) - 0xf000
+            expected = raw[start:start+row["dispatch_bytes"]]
+            self.assertEqual(row["dispatch_sha256"], hashlib.sha256(expected).hexdigest())
+
+    def test_actor_rejects_unverified_load_adjust_delay_guard_or_slot(self):
+        for start, edits in [
+            (0x200, [(0x200, immediate(35, 8, 9, 0x560)), (0x204, immediate(9, 7, 10, -0x205)),
+                     (0x208, immediate(11, 10, 11, -1)), (0x20c, immediate(4, 11, 0, 0x500)),
+                     (0x210, immediate(15, 0, 10, 1)), (0x214, special(0, 10, 13, 1, 0)),
+                     (0x220, immediate(35, 14, 15, 4)), (0x224, special(14, 0, 0, 0, 8)),
+                     (0x228, immediate(35, 7, 5, 0x304)), (0x20c, immediate(4, 11, 0, 0)),
+                     (0x408, 0xf224), (0x408, 0xf400), (0x408, 0xf7fc)]),
+            (0x280, [(0x284, immediate(12, 2, 9, 0xffff)), (0x294, immediate(43, 8, 1, 0x5f4))]),
+            (0x300, [(0x308, immediate(15, 0, 9, 0x3f80)), (0x30c, 0), (0x31c, immediate(57, 8, 1, 0x600))]),
+            (0x380, [(0x3ac, immediate(35, 8, 5, 0x308))]),
+            (0x600, [(0x604, immediate(5, 2, 0, 9)), (0x608, 1), (0x628, immediate(4, 2, 0, 3)),
+                     (0x62c, immediate(35, 3, 2, 0x564)), (0x630, 0), (0x634, 0)])]:
+            for offset, mutation in edits:
+                with self.subTest(offset=offset, mutation=mutation), self.assertRaises(ValueError):
+                    audit.actor_dispatch(0xf000+start, [0x205], Elf(actor_fixture({offset: mutation})).read)
+        for invalid in ([], [-1], [0x100000000]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                audit.actor_dispatch(0xf200, invalid, Elf(actor_fixture()).read)
+
+    def test_actor_requires_hash_and_exclusive_mode(self):
+        self.elf.write_bytes(actor_fixture())
+        with self.assertRaisesRegex(ValueError, "boot ELF"):
+            self.invoke("--site", "f200", "--selector", "205")
+        for args in [("--site", "f200"), ("--selector", "205"), ("--give", "2", "--selector", "205"),
+                     ("--site", "f200", "--selector", "205", "--dispatch", "test:f080:f200")]:
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.invoke(*args)
+        with patch.object(audit, "require_boot"):
+            for value in ("", "-1", "0x", "1,", "0x100000000", "227,0x227"):
+                with self.subTest(value=value), self.assertRaises(ValueError):
+                    self.invoke("--site", "f200", "--selector", value)
+            for sites in ("f200,f200", "f200,f201", "f200,f204", "f200,f62c", "f200,f7fc"):
+                with self.subTest(sites=sites), self.assertRaises(ValueError):
+                    self.invoke("--site", sites, "--selector", "0x205")
+        self.assertFalse(self.output.exists())
 
 
 if __name__ == "__main__":
