@@ -191,9 +191,14 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
    * passes. Either phase2 or the final phase5 owner release can reach
    * the last destruction bit, depending on the disk request's timing. */
   const gh_boot_work *work=b->player.model?b->player.model->work:NULL;
-  /* 30F8B0 retires the player after the global stop regardless of HP. */
-  const int exiting_player=kind==0x100&&work&&
-      (work->room==0x100||work->room==0x102||work->room==0x103||work->room==0x104)&&
+  /* R101 Retry has the same stopped CORE 0:25 attachments as its
+   * neighbours. Verify PL00's registered model before ending any borrows. */
+  const int exiting_player=kind==0x100&&work&&work->room>=0x100&&work->room<=0x104&&
+      b->player.factory&&b->player.factory->handle==handle&&
+      b->player.factory->b.work==work&&b->player.factory->b.pools==pools&&
+      b->player.model->native_identity==b->player.model&&b->player.model->ready&&
+      b->player.model->pools==pools&&b->player.model->root.bytes==actor->bytes&&
+      actor->original_vtable214==0x41d220&&word(actor->bytes+0x214)==0x41d220&&
       (flags&0xe0000000u)==0xe0000000u;
   if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_player)||b->enemy.effects!=b->effects||
      gh_effect_create_quiesce_actor_room_exit(b->enemy.effects,actor))){
