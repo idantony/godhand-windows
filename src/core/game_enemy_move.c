@@ -4357,6 +4357,24 @@ static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const 
     return registered_unarmed_destination_kind(s,p,1);
 }
 
+/* Mode 0 and mode 1 share the EM03 idle and approach branches after
+ * 218C48. Neither 21263C nor the 435500 row switch selects by home mode. */
+static int registered_md1_unarmed_walk(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const uint32_t mode=word(p+0x16c4);
+    return mode<=1&&word(p+0x564)==0x203&&s->runtime.entry->initialize.model.occurrence==1&&
+        registered_unarmed_destination_kind(s,p,mode)&&registered_canonical_em02_grab_owner(s,p);
+}
+
+/* The 213E58 call still owns the 2137A4 pair even if the intervening
+ * 2705D8 changed the actor state. Authenticate that call on both paths. */
+static int registered_md1_approach_call(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x213710||!registered_md1_unarmed_walk(s,p))return 0;
+    const unsigned flags=s->runtime.motion->original_call.flags;
+    return !(flags&~2u)&&bound_recovery_row(s,0x660)&&completed_registered_motion_call(s,0,10,flags);
+}
+
 static int registered_em02_after_drop(const gh_enemy202_move *s,const uint8_t *p);
 /* A new invocation owns no row until 2A8578 finishes. On later updates
  * and on a paused return, retain the original 276468 choice and both C1
@@ -4386,8 +4404,7 @@ static int registered_em02_destination_idle(const gh_enemy202_move *s,const uint
         if(!registered_em02_after_drop(s,p))return 0;
         mirror=s->runtime.motion->original_call.flags;
         if(mirror!=0&&mirror!=2)return 0;
-    }else if(dependency!=0x203||md!=1||!registered_unarmed_destination_owner(s,p)||
-             !registered_canonical_em02_grab_owner(s,p))return 0;
+    }else if(!registered_md1_unarmed_walk(s,p))return 0;
     return completed_registered_motion_call(s,0,10,mirror)&&
         (bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650));
 }
@@ -4429,6 +4446,8 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
     const int released=(walking||chasing||manoeuvre||grab)&&registered_released_formation_owner(s,p);
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||(grab&&registered_exchanged_grab_owner(s,p))||registered_unarmed_destination_owner(s,p)||registered_released_triangle_reaction(s,p)||
+         registered_md1_approach_call(s,p)||
+         (word(p+0x564)==0x203&&registered_em02_destination_idle(s,p))||
          (word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
          (room==0x101&&stamp==13&&p[0x1650]==0)||r103_arena_em03(&s->enemy->entry)||
          r102_em03_stamp8(s->enemy->b.entry.work,p))));
@@ -7230,10 +7249,11 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
      * releases prior effects (2A85B8), and retains the common 24BDA0 tail. */
     const gh_enemy_request *registered=&enemy->entry.request;
     const int released_formation=registered_released_formation_owner(s,p)&&half(p+0x2f4)==0x600&&p[0x2f6]<=1&&!p[0x2f7];
-    /* Mode1 is an original mutable destination mode, not a new placement.
-     * Reuse its existing canonical/unarmed registry-resource proof. */
-    const int registered_destination=registered_unarmed_destination_owner(s,p)&&
-        half(p+0x2f4)==0x0600&&p[0x2f6]<=1&&!p[0x2f7];
+    /* A resumed mode 0 MD1 approach needs its own 2137A4 pair, not just
+     * a matching state left by an earlier destination walk. */
+    const int registered_destination=half(p+0x2f4)==0x0600&&p[0x2f6]<=1&&!p[0x2f7]&&
+        (registered_unarmed_destination_owner(s,p)||
+         (p[0x2f6]?registered_md1_approach_call(s,p):registered_md1_unarmed_walk(s,p)));
     const int canonical_approach=md2_approach||registered_unarmed_em00_approach(s,p);
     if(registered_unarmed_em00_choice_owner(s,p)&&!canonical_approach)
         return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -7754,7 +7774,11 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     if(mode==8&&enemy->entry.request.dependency_kind==0x200&&
        (enemy->entry.request.dependency_flags&1u)&&!registered_exchanged_pickup_owner(s,p))
         return stop(s,0x218c48,GH_ACTOR_MOTION_UNSUPPORTED);
-    const size_t destination_row=dependency==0x200?0xb0:0x650;
+    /* 436690[0] -> 218D04: unarmed EM00 uses C0/C4, EM02 and EM03
+     * variant zero use 4366E0 -> 218DA4 -> 660/664. Keep this pair
+     * when checking a resumed call after 219434 changed the state. */
+    const size_t destination_row=mode==0?(dependency==0x200?0xc0:0x660):
+        (dependency==0x200?0xb0:0x650);
     const gh_actor_motion_call *destination_call=&s->substate67_motion;
     const int destination_resume=s->substate67_stage>=95&&s->substate67_stage<=104&&
         destination_call->active&&destination_call->complete&&destination_call->current==motion&&
@@ -7767,7 +7791,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     /* Original mode1 (the deferred 295F80 destination) shares this handler
      * across registered unarmed defaults. 436690 selects 218FC4, whose
      * dependency table selects B0/B4 or 650/654, not the mode0 walk rows. */
-    const int registered_destination=registered_unarmed_destination_owner(s,p)&&
+    const int registered_destination=(mode<=1&&registered_unarmed_destination_kind(s,p,mode))&&
         ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume);
     /* Original436690 mode3 shares mode1's 218FC4 dependency row table.
      * Its tail additionally performs the original near-player ray/choice. */

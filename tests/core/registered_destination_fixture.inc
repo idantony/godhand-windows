@@ -10,8 +10,9 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
  const unsigned occurrence=enemy->entry.initialize.model.occurrence;
  C(occurrence==1&&request->dependency_kind==0x203);
  const uint32_t player_hp=read_word(player->bytes+0x548);
+ uint8_t saved_player_pose[24];memcpy(saved_player_pose,player->bytes+0xf0,sizeof(saved_player_pose));
  word_at(player->bytes+0x548,0x00640002); /* Live two-HP caller, as in the replay. */
- for(unsigned trial=0;trial<11;++trial){
+ for(unsigned mode=0;mode<2;++mode)for(unsigned trial=0;trial<11;++trial){
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,GH_EM202_BYTES);
   enemy->entry.request=*request;enemy->entry.resource=*resource;enemy->entry.published=1;
   enemy->entry.initialize.model.occurrence=occurrence;model->native_identity=model;
@@ -26,13 +27,21 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
   C(!gh_actor_motion_call_open_parameters_002a8578(&call,&enemy->motion.motion,
    &enemy->motion.motion.b,read_word(resource->bytes+0x648),read_word(resource->bytes+0x64c),0,10,0,1));
   C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
-  word_at(raw+0x2f4,0x10000);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,1);
+  word_at(raw+0x2f4,0x10000);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,mode);
   word_at(raw+0x16c0,0);word_at(raw+0x1734,0);word_at(raw+0x770,0);word_at(raw+0x17cc,0);
-  word_at(raw+0x16d0,0x04000402);word_at(raw+0x16d4,0x08000000);word_at(raw+0x16d8,trial==1?4:0);
-  word_at(raw+0x1644,0x40000000);word_at(raw+0x768,0);word_at(raw+0x760,0);
+  word_at(raw+0x16d0,mode?0x04000402:0x24200402);word_at(raw+0x16d4,mode?0x08000000:0);word_at(raw+0x16d8,trial==1?4:0);
+  word_at(raw+0x1644,mode?0x40000000:0x04000000);word_at(raw+0x768,0);word_at(raw+0x760,0);
   word_at(raw+0x104,0);word_at(raw+0x618,0x43800000);word_at(raw+0x5f4,trial==1?2:0);
   float target[3];memcpy(target,model->root.alias_f0,12);target[2]+=16;
   memcpy(raw+0x16a0,target,12);
+  memcpy(player->bytes+0xf0,saved_player_pose,sizeof(saved_player_pose));
+  if(!mode){
+   /* Face each other at the specified distance for the 26367C clock. */
+   memcpy(player->bytes+0xf0,target,12);word_at(player->bytes+0x104,0x40490fdb);
+   /* A zero-radius home would send 26E588 straight back to 1300. */
+   memcpy(raw+0x1660,player->alias_f0,12);word_at(raw+0x16c8,0x42000000);
+   memcpy(raw+0x1690,target,12);
+  }
   word_at(raw+0x6ec,0);word_at(raw+0x16ec,0);word_at(raw+0x17d0,0);raw[0x17c3]=0;
   switch(trial){
    case 2:model->native_identity=NULL;break;
@@ -62,15 +71,47 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
    (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
    C(move.substate67_stage==stage);
   }else{
+   /* At Heat 1 the completed facing branch 26367C..263688 writes 600
+    * before returning zero. A later 212670 rejection retains this write;
+    * an earlier owner rejection must leave the entire actor untouched. */
+   if(!mode&&move.frontier==0x212670)word_at(before+0x171c,0x44160000);
+   if(status==GH_ACTOR_MOTION_OK||memcmp(before,raw,sizeof(before))){
+    size_t changed=0;
+    while(changed<sizeof(before)&&raw[changed]==before[changed])++changed;
+    fprintf(stderr,"MD1 idle negative mode%u trial%u pc%X status%d first +%zX\n",
+      mode,trial,move.frontier,(int)status,changed);
+   }
    C(status!=GH_ACTOR_MOTION_OK&&!memcmp(before,raw,sizeof(before)));
   }
   C(!memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected))&&
     read_word(raw+0x548)==0x004a004a);
+  if(!mode&&!trial){
+   gh_game_mt next=expected;uint32_t draw;
+   C(!gh_game_mt_next_0030f348(&next,&draw));
+   move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x213710};
+   enemy->b.canonical_rate=NULL;
+   for(unsigned retry=0;retry<2;retry++){
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
+      move.frontier==0x157c18&&move.substate67_stage==75);
+    C(move.substate67_motion.complete&&move.substate67_motion.motion_offset==read_word(resource->bytes+0x660)&&
+      move.substate67_motion.candidate_offset==read_word(resource->bytes+0x664));
+    C(read_word(raw+0x5f4)==120+draw%60&&read_word(raw+0x2f4)==0x10600&&
+      !memcmp(&next,&enemy->entry.b.init->random,sizeof(next)));
+   }
+   /* Exactly at 12 units use the common choice, not the >144 far helper.
+    * A positive destination timer must select 1300 with no further draw. */
+   word_at(raw+0x618,0x43100000);word_at(raw+0x16c0,0x3f800000);
+   move.substate67_stage=79;
+   (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
+   C(move.frontier!=0x262aa8&&read_word(raw+0x2f4)==0x1300&&
+     !memcmp(&next,&enemy->entry.b.init->random,sizeof(next)));
+  }
  }
  enemy->entry.request=*request;enemy->entry.resource=*resource;enemy->entry.published=1;
  enemy->entry.initialize.model.occurrence=occurrence;model->native_identity=model;
+ memcpy(player->bytes+0xf0,saved_player_pose,sizeof(saved_player_pose));
  word_at(player->bytes+0x548,player_hp);
- puts("PASS canonical MD1 mode1 idle212670: real C1, far approach and wait-clock tail, fullMT/HP/retry and9 owner/unsupported-call negatives");
+ puts("PASS canonical MD1 modes 0/1 idle212670: real C1, far approach and wait-clock tail, fullMT/HP/retry and 18 owner/unsupported-call negatives");
 }
 
 /* Real factory/resource ownership; original mode1 rows, no room/stamp gate. */
@@ -117,15 +158,17 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
    goto cleanup;
   }
   if(d==1||d==3)registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
-  const unsigned row=d?0x650:0xb0;
-  C(read_word(resource+row)&&read_word(resource+row+4));
-  for(unsigned test=0;test<(d?16u:30u);++test){
-   const unsigned trial=d?test:test%15;
-   const int pursuit=test>=15;
+  const unsigned original_trials=d?16u:30u;
+  for(unsigned test=0;test<original_trials+15;++test){
+   const int walk=test>=original_trials;
+   const unsigned trial=walk?test-original_trials:d?test:test%15;
+   const unsigned mode=walk?0:test>=15?3:1;
+   const unsigned row=walk?(d?0x660:0xc0):(d?0x650:0xb0);
+   C(read_word(resource+row)&&read_word(resource+row+4));
    uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
    work.room=trial==1?0x101:0x100;enemy->entry.request=request;enemy->entry.resource=original_resource;
    enemy->entry.published=1;model->native_identity=model;init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;
-   word_at(raw+0x2f4,0x1300);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,pursuit?3:1);
+   word_at(raw+0x2f4,0x1300);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,mode);
    word_at(raw+0x570,7);word_at(raw+0x574,2);word_at(raw+0x6ec,0);
    landing_release_probe release={.actor=&model->root,.reject=1};
    const gh_actor_motion_bindings bindings={.model=model,.work=&work,.resource=resource,
@@ -169,6 +212,9 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     word_at(raw+0x2f4,0x01000800);
     C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
       move.frontier==0x157c18&&release.attempts==attempts);
+    C(read_word(raw+0x5f0)==90);
+   }
+   if(trial<2&&!walk){
     /* The completed original turn calls 262AA8. Mode1 retains its actual
      * near-range path and positive destination timer; no replacement draw. */
     word_at(raw+0x618,0x42c80000);word_at(raw+0x760,0);word_at(raw+0x16c0,0x43fa0000);
@@ -178,6 +224,9 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
    }
    C(!memcmp(&random,&init->random,sizeof(random))&&read_word(raw+0x548)==0x004a004a);
   }
+  /* Trial 14 unregistered the actor. Do not leak its negative fixture into
+   * the independent idle trials, regardless of the order of the mode tests. */
+  init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;
   if(d==2)registered_md1_destination_idle(elf,elf_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
  cleanup:
   init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;model->native_identity=model;
