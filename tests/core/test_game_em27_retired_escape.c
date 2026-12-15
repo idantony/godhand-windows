@@ -525,7 +525,7 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  }
  gh_actor_motion_call short_open={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&short_open,short_motion,&short_motion->b,
-   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),attack_row==9?0x40a00000u:0,(evade||flip)?3:(counter||grab_attempt)?10:reaction?2:0,evade?0x40:mirror?2:0,completed));
+   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),attack_row==9?0x40a00000u:0,(evade||flip)?3:(counter||grab_attempt||attack_row==4)?10:reaction?2:0,evade?0x40:mirror?2:0,completed||attack_row==4));
  gh_actor_motion_status opened=gh_actor_motion_call_step_002a8578(&short_open);
  if(opened||!short_open.complete)fprintf(stderr,"ATTACK_RETURN_BIND row%X status%u pc%08X stage%u motion_pc%08X\n",
    original_row,(unsigned)opened,short_open.frontier,short_open.stage,short_motion->frontier);
@@ -573,6 +573,32 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
  }
  printf("PASS registered R101 row%X attack-return pending1 to6C/no extra MT; pending2/SEQ/factory/resource rejected\n",original_row);
  if(attack_row==4){
+  /* The non-forced chase may call 2705D8 on an unfinished sample.
+   * Both 214184 and 2141EC retain the same registered B8/BC call. */
+  const uint32_t saved_distance=word(a+0x618);
+  C(short_motion->motion.offset==0x181140&&short_motion->sequence_offset==0x1831c0);
+  for(unsigned trial=0;trial<10;++trial){
+   put(a+0x2f4,0x10700);put(a+0x618,trial==2||trial==3?0x41100000u:0x41100001u);
+   a[0x1864]=trial==1?1:0;
+   short_motion->original_call=original_call;
+   if(trial==4)short_motion->original_call.release_previous=0;
+   if(trial==5)short_motion->original_call.blend_frames=9;
+   if(trial==6)short_motion->original_call.candidate_offset+=4;
+   if(trial==7)candidate->entry.published=0;
+   if(trial==8)short_motion->original_call.complete=0;
+   if(trial==9)short_motion->original_call.flags^=2;
+   const gh_game_mt before=init->random;
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x213ea8,.substate67_stage=trial==2?203:207,.state71_exit=1};
+   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);
+   if(trial>=3)C(status&&word(a+0x2f4)==0x10700);
+   else{
+    C(move.frontier!=0x2705d8&&!a[0x1864]);
+    C(trial==1?word(a+0x2f4)==0x6c00:(!word(a+0x2f4)||word(a+0x2f4)==0x800u));
+   }
+   C(!memcmp(&before,&init->random,sizeof(before)));
+   candidate->entry.published=1;
+  }
+  short_motion->original_call=original_call;put(a+0x618,saved_distance);
   put(a+0x2f4,0);a[0x1864]=0;gh_game_mt idle_rng=init->random;
   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x213ea8,.substate67_stage=207,.state71_exit=1};
   status=gh_enemy202_move_00208be0(&move,candidate,&player.view,elf,elfBytes);

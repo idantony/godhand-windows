@@ -3043,7 +3043,10 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /* 2141EC can choose after the same frame's ended-motion choice has
      * committed idle. Retain the original B8/BC owner across both calls. */
     const int registered_chase_return=s->pending_ai_pc==0x213ea8&&
-        ((mode==0x0700&&p[0x2f6]==1&&p[0x2f7]==1&&p[0x1864]<=1)||
+        ((mode==0x0700&&p[0x2f6]==1&&p[0x1864]<=1&&
+          (p[0x2f7]==1||(!p[0x2f7]&&
+           (s->substate67_stage==203||(s->substate67_stage==207&&number(word(p+0x618))>9.0f))&&
+           completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u))))||
          (!word(p+0x2f4)&&!p[0x1864]&&s->substate67_stage==207))&&registered_motion(&s->runtime)&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
         return_resource->file_extent>=0xc0&&return_motion->sequence_valid&&
