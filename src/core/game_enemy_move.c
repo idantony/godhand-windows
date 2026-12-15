@@ -8985,13 +8985,31 @@ static int attached_deflect_sample(const gh_enemy202_move *s,const uint8_t *p)
         m->sequence_time<m->motion.frames&&m->step_dt>0&&isfinite(m->step_dt)&&
         number(word(p+0x430))==m->sequence_time+m->step_dt;
 }
+/* The exchanged EM27 still binds MD0 at 23D860. Its selector 2 can
+ * roll for a rear step at 2682A0. 444E20[227 - 209] then returns zero
+ * and 43B330[227 - 200] selects the ordinary 23DC58 follow-up. */
+static int exchanged_deflect_sample(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    if(p[0x17b9]!=2||!positive_hp(p)||!registered_motion(&s->runtime)||
+       !gh_enemy_entry_model_is_r105_em27(m->b.model)||!registered_own_motion_resource(s)||
+       !gh_actor_motion_bound_deflect(m,0x3bc))return 0;
+    uint16_t count,flags;
+    const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    return track&&count==1&&flags==0x10&&half(track+4)==flags&&
+        m->sequence_time>=half(track)&&m->sequence_time<=half(track+2)&&
+        m->sequence_time<m->motion.frames;
+}
+
 /* Rank1/2 normal200..204 uses original268068's default zero arm for
  * selectors0/1 and frontal facing. Distance does not turn these into45. */
 static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8_t *p,int attached)
 {
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
     const unsigned level=heat_category(s);
-    return (level==1||level==2)&&p[0x2f6]==1&&!p[0x2f7]&&p[0x17b9]<=1&&
+    const int exchanged=word(p+0x564)==0x227&&s->runtime.entry->b.work->room==0x105;
+    const int selector=exchanged?exchanged_deflect_sample(s,p):p[0x17b9]<=1;
+    return (level==1||level==2)&&p[0x2f6]==1&&!p[0x2f7]&&selector&&
         !word(p+0x6ec)&&(!s->enemy->timers.held||attached)&&!s->enemy->timers.room_weapon_handle&&
         !s->enemy->timers.room_weapon_stage&&isfinite(distance)&&distance>=0&&
         isfinite(face)&&face>=0&&face<=number(0x3fa78d36)&&

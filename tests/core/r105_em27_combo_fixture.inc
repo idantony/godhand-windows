@@ -98,6 +98,57 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
     deflection.impact.bank==0x58&&deflection.impact.index==0x10&&
     !memcmp(&after,&b->entry.init->random,sizeof(after)));
   puts("PASS R105 EM27 counter deflects the third Give07, with retained stun and three impact draws");
+  /* The authentic 23D860 guard row reaches its interrupt on sample 10.
+   * Hold the decision there to vary the draws without replaying the room. */
+  turn_release_probe released={0};
+  m->b.effect=turn_release;m->b.context=&released;
+  gh_actor_motion_call guard_call={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&guard_call,m,&m->b,
+    word(resource->bytes+0x3bc),word(resource->bytes+0x3c0),0,1,0,1)&&
+    !gh_actor_motion_call_step_002a8578(&guard_call)&&guard_call.complete);
+  put(a+0x2f4,0x16f00);put(a+0x16d0,0x04200402);put(a+0x16d4,0x08000000);
+  put(a+0x618,0x3fc00000);put(a+0x760,0);put(a+0x5f0,0);put(a+0x430,0x41200000);
+  int ended=0;
+  C(!gh_actor_motion_step_00157c18(m,*b->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&m->sequence_time==10&&(word(a+0x3ac)&0xffff)==0x10);
+  for(unsigned bad=0;bad<5;bad++){
+   gh_enemy202_move invalid={.stage=10,.pending_ai_pc=0x23d7d0,.substate67_stage=107};
+   if(!bad)m->original_call.candidate_offset+=4;
+   if(bad==1)put(a+0x41c,0);
+   if(bad==2)m->b.borrowed_resource_handle=1;
+   if(bad==3)enemy->entry.request.appearance=4;
+   if(bad==4)a[0x17b9]=1;
+   C(gh_enemy202_move_00208be0(&invalid,enemy,&player,elf,elfBytes)&&invalid.frontier==0x26ee40&&
+     word(a+0x2f4)==0x16f00&&!memcmp(&after,&b->entry.init->random,sizeof(after)));
+   m->original_call.candidate_offset=m->sequence_offset;put(a+0x41c,0x41200000);
+   m->b.borrowed_resource_handle=0;enemy->entry.request.appearance=0;a[0x17b9]=2;
+  }
+  for(unsigned test=0;test<4;test++){
+   /* The forced roll can take the rear step before the grab roll. */
+   uint32_t dodge,back,attack;
+   for(unsigned seed=0;;seed++){
+    C(seed<1024);
+    gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+    after=b->entry.init->random;
+    C(!gh_game_mt_next_0030f348(&after,&dodge));
+    if(((dodge&3)==0)!=(test>=2))continue;
+    if(test>=2){
+     C(!gh_game_mt_next_0030f348(&after,&back));
+     if(((back&3)==1)!=(test==3))continue;
+     if(test==3)break;
+    }
+    C(!gh_game_mt_next_0030f348(&after,&attack));
+    if(((attack&7)==0)==(test==1))break;
+   }
+   put(a+0x2f4,0x16f00);put(a+0x16dc,100);put(a+0x17c8,0);
+   gh_enemy202_move decide={.stage=10,.pending_ai_pc=0x23d7d0,.substate67_stage=107};
+   const int decided=gh_enemy202_move_00208be0(&decide,enemy,&player,elf,elfBytes);
+   if(decide.frontier!=0x26ef60)fprintf(stderr,"R105 hit decide %u status%d pc%X stage%u state%X selector%u\n",
+        test,decided,decide.frontier,decide.substate67_stage,word(a+0x2f4),a[0x17b9]);
+   C(decided&&decide.frontier==0x26ef60&&word(a+0x2f4)==(test==3?0x01000a00u:test==1?0x4b00u:0x1500u)&&
+     (word(a+0x17c8)>>16)==30&&!word(a+0x16dc)&&!memcmp(&after,&b->entry.init->random,sizeof(after)));
+  }
+  puts("PASS R105 EM27 3BC deflection to melee, grab and forced rear step");
   goto release_contact;
  }
  /* The transition must reject an incorrect bind before charging Heat,
