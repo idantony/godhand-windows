@@ -47,6 +47,19 @@ class SourceBounds(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"bundle outside"):
             module.core_est_reports(raw,[1],0)
 
+    def test_core58_reads_part_seven_and_rejects_wrong_directory(self):
+        raw, _, _ = event_source()
+        struct.pack_into("<8I", raw, 0, 7, 0, 0, 0, 0, 0, 0, 0x60)
+        rows = module.core_est_reports(raw, [1, 2], None, bank=0x58)
+        self.assertEqual([(r["bank"], r["index"]) for r in rows], [(0x58, 1), (0x58, 2)])
+        with self.assertRaisesRegex(ValueError, "bundle outside"):
+            module.core_est_reports(raw, [1], 0)
+        with self.assertRaisesRegex(ValueError, "unknown core bank"):
+            module.core_est_reports(raw, [1], 0, bank=0x57)
+        struct.pack_into("<I", raw, 0, 6)
+        with self.assertRaisesRegex(ValueError, "part directory"):
+            module.core_est_reports(raw, [1], 0, bank=0x58)
+
     def test_known_typed_row(self):
         report=module.est_row(source(),7,0)
         self.assertEqual((report["esp_type"],report["part"],report["scale_mode"]),(6,-1,2))

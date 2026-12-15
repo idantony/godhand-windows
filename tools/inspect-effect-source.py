@@ -3,6 +3,7 @@ Repeated FX source-field audits share this tool rather than ad-hoc test printf.
 Output must be a fresh workspace JSON. Metadata is not runtime completion proof.
 """
 import argparse
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
@@ -104,17 +105,20 @@ def event_est_reports(raw, indices, row, missing_indices=None):
     return table_est_reports(raw, start, end, 6, indices, row, missing_indices)
 
 
-def core_est_reports(raw, indices, row, missing_indices=None):
-    # Effect setup 305A68 registers part 5 of etc/core.dat as bank 0.
+def core_est_reports(raw, indices, row, missing_indices=None, *, bank=0):
+    # Original 305A68 registers two effect bundles from etc/core.dat.
+    if bank not in (0, 0x58):
+        raise ValueError("unknown core bank")
+    part_number = 7 if bank == 0x58 else 5
     count = word(raw, 0)
-    if not 5 <= count <= (len(raw) - 4) // 4:
+    if not part_number <= count <= (len(raw) - 4) // 4:
         raise ValueError("invalid core part directory")
-    start = word(raw, 5 * 4)
+    start = word(raw, part_number * 4)
     if not 4 + count * 4 <= start < len(raw):
         raise ValueError("core effect bundle outside source")
     offsets = (word(raw, part * 4) for part in range(1, count + 1))
     end = min((offset for offset in offsets if start < offset < len(raw)), default=len(raw))
-    return table_est_reports(raw, start, end, 0, indices, row, missing_indices)
+    return table_est_reports(raw, start, end, bank, indices, row, missing_indices)
 
 
 def table_est_reports(raw, start, end, bank, indices, row, missing_indices):
@@ -154,7 +158,10 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--room", default="/ST1/R100.DAT")
     source.add_argument("--event", type=int, help="Event number for the original bank 6 table")
-    source.add_argument("--core", action="store_true", help="Read bank 0 from part 5 of etc/core.dat")
+    source.add_argument("--core", action="store_const", dest="core_bank", const=0,
+                        help="Read bank 0 from part 5 of etc/core.dat")
+    source.add_argument("--core58", action="store_const", dest="core_bank", const=0x58,
+                        help="Read bank 0x58 from part 7 of etc/core.dat")
     parser.add_argument("--index", type=int, action="append", help="Repeat to inspect several event groups in one ISO read")
     rows = parser.add_mutually_exclusive_group()
     rows.add_argument("--row", type=int, default=0)
@@ -162,11 +169,12 @@ def main():
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     indices = list(dict.fromkeys(args.index or [0]))
-    table_mode = args.core or args.event is not None
+    core = args.core_bank is not None
+    table_mode = core or args.event is not None
     if not table_mode and (len(indices) != 1 or args.all_rows):
-        parser.error("Multiple indices and --all-rows require --core or --event")
+        parser.error("Multiple indices and --all-rows require --core, --core58 or --event")
     if table_mode and not args.index:
-        parser.error("--event and --core require at least one --index")
+        parser.error("--event, --core and --core58 require at least one --index")
     output=args.output.resolve()
     if work_root(Path(__file__).resolve().parents[1]) not in output.parents or output.suffix.lower() != ".json" or output.exists():
         raise ValueError("output must be fresh workspace JSON")
@@ -176,7 +184,7 @@ def main():
         fst=files["/GODHAND.FST"]
         _,named=parse_fst(iso.read(fst["lba"]*SECTOR,fst["size"]))
         path = args.room
-        if args.core:
+        if core:
             path = "etc/core.dat"
         elif args.event is not None:
             path = f"event/ev{args.event:02x}.dat"
@@ -194,14 +202,14 @@ def main():
             report=est_row(bundle_entry(raw,"SSD"),indices[0],args.row)
             report.update(room=entry["path"],room_sha256=hashlib.sha256(raw).hexdigest())
         else:
-            inspect = core_est_reports if args.core else event_est_reports
+            inspect = partial(core_est_reports, bank=args.core_bank) if core else event_est_reports
             if args.all_rows or len(indices) > 1:
                 missing = []
                 report = {"rows": inspect(raw, indices, None if args.all_rows else args.row, missing),
                           "missing_indices": missing}
             else:
                 report = inspect(raw, indices, args.row)[0]
-            if args.core:
+            if core:
                 report.update(core_path=entry["path"],core_sha256=hashlib.sha256(raw).hexdigest())
             else:
                 report.update(event=args.event,event_path=entry["path"],event_sha256=hashlib.sha256(raw).hexdigest())
