@@ -67,6 +67,59 @@ static void test_reaction_triangle(gh_room_pools *pools)
  puts("PASS actual hurt SEQ50 buffered Triangle mode1: exhausted/no-save return0, new-set/under-limit/SEQ20 attack, strict other inputs and suffix retry, unchanged HP/cooldown/MT and4FEnv across3 rooms");
 }
 
+static gh_player_init_status strike_bind(void *opaque,const gh_player_motion_request *motion,uint32_t *pc)
+{
+ unsigned *calls=opaque;
+ C(motion->motion_offset==746016&&motion->sequence_candidate_offset==751136&&
+   motion->blend_frames==3&&!motion->start_frame_bits&&!motion->flags&&motion->release_previous_sequence);
+ if(!calls[0]++){*pc=0x306200;return GH_PLAYER_INIT_UNSUPPORTED;}
+ return GH_PLAYER_INIT_OK;
+}
+static gh_player_frame_status strike_step(void *opaque,const gh_player_motion_request *motion,
+ int *ended,uint32_t *pc)
+{
+ unsigned *calls=opaque;
+ C(motion->player&&motion->resource&&motion->work);
+ if(!calls[1]++){*pc=0x157c18;return GH_PLAYER_FRAME_UNSUPPORTED;}
+ *ended=0;return GH_PLAYER_FRAME_OK;
+}
+static void test_evade_strike(gh_room_pools *pools)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned i=0;i<3;i++){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},resource[0x1b8]={0};gh_game_title_player player={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,17);const gh_game_mt random=init->random;
+  gh_boot_work work={.room=0x103};unsigned calls[2]={0};
+  put(resource+0x1ac,746016);put(resource+0x1b0,751008);put(resource+0x1b4,751136);
+  put(raw+0x2f4,0xd00);put(raw+0x548,i?0x64:0x80064);put(raw+0x5e0,0x10001);
+  put(raw+0x600,i==2?0x7fc00000:0x3f99999a);
+  gh_player_idle_input_bindings input={.targets={.pools=pools,.player=&player.view}};
+  gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,.current_player=&player.view,
+   .idle_input_bindings=&input,.resource=resource,.resource_bytes=sizeof(resource)-(i==1),
+   .motion_context=calls,.initialize_motion=strike_bind,.advance_motion=strike_step};
+  gh_game_player_frame frame={.b=b,.stage=15,.state_entry=0x10e230,.bound=1};
+  gh_player_frame_status status=gh_game_player_frame_00108ab0(&frame,&b);
+  C(w(raw+0x548)==(i?0x10064u:0x80064u)&&w(raw+0x15f4)==0x40000u&&
+    !w(raw+0x5e0)&&w(raw+0x2f4)==0xd00&& !calls[1]);
+  if(i){
+   C(status==(i==1?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_NUMERIC)&&
+     frame.frontier==(i==1?0x2a8578:0x10e3b4)&&!calls[0]&&!w(raw+0x1660));
+  }else{
+   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x306200&&calls[0]==1);
+   for(unsigned j=0;j<2;j++)C(w(raw+0x1660+4*j)==2&&w(raw+0x1668+4*j)==9&&
+    w(raw+0x1670+4*j)==0x18&&!w(raw+0x1678+4*j));
+   C(w(raw+0x1680)==0xa000a);
+   C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x157c18&&
+     calls[0]==2&&calls[1]==1&&w(raw+0x2f4)==0x10d00&&(w(raw+0x568)&65535)==49&&raw[0x1603]==2&&
+     w(raw+0x15b0)==1&&!w(raw+0x15b4)&&w(raw+0x15b8)==1&&w(raw+0x15c0)==0x3f800000);
+   C(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x123938&&
+     calls[0]==2&&calls[1]==2&&(w(raw+0x568)&65535)==49);
+  }
+  C(!memcmp(&random,&init->random,sizeof(random)));
+ }
+ free(init);puts("PASS 10E230 forward evade strike 1AC/1B4, two Give18, retry, short row and numeric rejection");
+}
 static void test_forward_evade_triangle(gh_room_pools *pools)
 {
  /* R103 tick 6500. PL00+622 is still buffered on SEQ50 and +15F4 has
@@ -357,6 +410,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  test_mode_one_r2(&pools);
  test_reaction_triangle(&pools);
  test_forward_evade_triangle(&pools);
+ test_evade_strike(&pools);
  test_forward_evade_square(&pools);
  test_dodge_triangle(&pools);
  test_reaction_square_rooms(&pools);

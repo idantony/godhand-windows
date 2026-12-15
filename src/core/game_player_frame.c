@@ -3649,6 +3649,166 @@ static gh_player_frame_status dodge_0010cd38(gh_game_player_frame *s)
   b->idle_input,b->idle_input_bindings,&s->input_result);
  return status?fail(s,b->idle_input->frontier?b->idle_input->frontier:0x123938,status):GH_PLAYER_FRAME_OK;
 }
+static gh_player_frame_status evade_strike_distance(gh_game_player_frame *s,
+ const gh_player_target *target,float *squared)
+{
+ const gh_player_frame_bindings *b=&s->b;
+ uint32_t pc=0;
+ float to[3],from[3];
+ if(!b->player->view.alias_f0||
+    gh_player_throw_target_position(&b->idle_input_bindings->targets,target,to,&pc))
+  return fail(s,pc?pc:0x275978,GH_PLAYER_FRAME_UNSUPPORTED);
+ memcpy(from,b->player->view.alias_f0,sizeof from);
+ const float dx=sub(from[0],to[0]),dz=sub(from[2],to[2]);
+ const volatile float xx=dx*dx,zz=dz*dz;
+ *squared=add(xx,zz);
+ return isfinite(*squared)?GH_PLAYER_FRAME_OK:fail(s,0x1f7eb0,GH_PLAYER_FRAME_NUMERIC);
+}
+
+/* 10E230, Triangle during the forward evade window. Read the old target
+ * before 124540 can switch it. 10E43C clears the initial approach on bind. */
+static gh_player_frame_status evade_strike_0010e230(gh_game_player_frame *s)
+{
+ enum { PRIOR=1, SCORE, TARGET, GIVE, BIND, TRACK, SAMPLE, END, DELTA,
+        ROTATE, TRANSLATE, HIT, INPUT, CAMERA };
+ const gh_player_frame_bindings *b=&s->b;
+ gh_title_player_view *actor=&b->player->view;
+ const gh_player_idle_input_bindings *input=b->idle_input_bindings;
+ uint8_t *p=actor->bytes;
+ uint32_t pc=0;
+ if(!input||input->targets.player!=actor)return fail(s,0x124540,GH_PLAYER_FRAME_ARGUMENT);
+ if(!s->hurt_phase){
+  put(p+0x15f4,w(p+0x15f4)|0x40000u);
+  if((int16_t)half(p+0x54a)<=0)sh(p+0x54a,1);
+  s->hurt_phase=!p[0x2f6]?PRIOR:p[0x2f6]==1?TRACK:HIT;
+ }
+ if(s->hurt_phase==PRIOR||s->hurt_phase==SCORE||s->hurt_phase==TARGET){
+  gh_player_target target={.handle=w(p+0x640)};
+  if(target.handle&&(!input->targets.resolve||
+     input->targets.resolve(input->targets.context,target.handle,&target.view,&pc)||
+     !target.view.bytes||target.view.size<0x300))
+   return fail(s,pc?pc:0x10e2a0,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(s->hurt_phase==PRIOR){
+   float approach=0;
+   if(target.handle){
+    float squared;
+    const gh_player_frame_status status=evade_strike_distance(s,&target,&squared);
+    if(status)return status;
+    const float gap=sub(sqrtf(squared),1.2f);
+    const float cap=!half(p+0x5e0)&&p[0x61f]?1.0f:.5f;
+    if(gap>0)approach=(gap<cap?gap:cap)*.2f;
+   }
+   sf(p+0x1588,approach);
+   s->hurt_phase=SCORE;
+  }
+  if(s->hurt_phase==SCORE){
+   if(target.handle&&(half(target.view.bytes+0x2fe)&0xff00)==0x200){
+    const gh_player_frame_status status=damage_score_001fa280(s,-20);
+    if(status)return status;
+   }
+   s->hurt_phase=TARGET;
+  }
+  if(gh_player_attack_target_00124540(&input->targets,b->init,&target,&pc))
+   return fail(s,pc?pc:0x124540,GH_PLAYER_FRAME_UNSUPPORTED);
+  put(p+0x5e0,0);
+  if((int8_t)p[0x648]>0)p[0x648]=45;
+  s->hurt_phase=GIVE;
+ }
+ if(s->hurt_phase==GIVE){
+  if(!b->initialize_motion||!b->resource||b->resource_bytes<0x1b8)
+   return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
+  const float power=number(w(p+0x600))*8;
+  if(!isfinite(power)||power>=2147483648.0f||power< -2147483648.0f)
+   return fail(s,0x10e3b4,GH_PLAYER_FRAME_NUMERIC);
+  for(unsigned i=0;i<2;i++){
+   put(p+0x1660+4*i,2);put(p+0x1668+4*i,(uint32_t)(int32_t)power);
+   put(p+0x1670+4*i,0x18);put(p+0x1678+4*i,0);sh(p+0x1680+2*i,10);
+  }
+  s->pending_motion=(gh_player_motion_request){.player=b->player,.model=b->model,.work=b->work,
+   .resource=b->resource,.resource_bytes=b->resource_bytes,.motion_offset=w(b->resource+0x1ac),
+   .sequence_candidate_offset=w(b->resource+0x1b4),.blend_frames=3,.release_previous_sequence=1,.rate=b->rate};
+  s->hurt_phase=BIND;
+ }
+ if(s->hurt_phase==BIND){
+  const gh_player_init_status status=b->initialize_motion(b->motion_context,&s->pending_motion,&pc);
+  if(status)return fail(s,pc?pc:0x2a8578,status==GH_PLAYER_INIT_UNSUPPORTED?
+     GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);
+  sf(p+0x15c0,1);put(p+0x15b8,1);put(p+0x1588,0);sh(p+0x568,50);p[0x1603]=2;
+  ++p[0x2f6];put(p+0x15c4,0);put(p+0x15b0,1);put(p+0x15b4,0);
+  s->hurt_phase=TRACK;
+ }
+ if(s->hurt_phase==TRACK){
+  if(half(p+0x568)){
+   if(w(p+0x640)){
+    const gh_player_frame_status status=lateral_dodge_focus(s,1);
+    if(status)return status;
+   }
+   sh(p+0x568,(uint16_t)(half(p+0x568)-1));
+  }
+  if(!(half(p+0x3ac)&0x10u))p[0x1603]=2;
+  if(w(p+0x640))p[0x648]=20;
+  s->hurt_phase=SAMPLE;
+ }
+ if(s->hurt_phase==SAMPLE){
+  if(!b->advance_motion)return fail(s,0x157c18,GH_PLAYER_FRAME_UNSUPPORTED);
+  const gh_player_motion_request request={.player=b->player,.work=b->work,.model=b->model,
+   .resource=b->resource,.resource_bytes=b->resource_bytes,.rate=b->rate};
+  const gh_player_frame_status status=b->advance_motion(b->motion_context,&request,&s->motion_ended,&pc);
+  if(status)return fail(s,pc?pc:0x157c18,status);
+  s->hurt_phase=s->motion_ended?END:DELTA;
+ }
+ if(s->hurt_phase==END){
+  const gh_player_frame_status status=roulette_restore_camera(s);
+  if(status)return status;
+  s->idle_end_prefix_done=0;
+  put(p+0x2f4,0);
+  s->hurt_phase=DELTA;
+ }
+ if(s->hurt_phase==DELTA){
+  gh_player_target target={.handle=w(p+0x640)};
+  if(target.handle){
+   float squared;
+   if(!input->targets.resolve||
+      input->targets.resolve(input->targets.context,target.handle,&target.view,&pc))
+    return fail(s,pc?pc:0x10e4f0,GH_PLAYER_FRAME_UNSUPPORTED);
+   const gh_player_frame_status status=evade_strike_distance(s,&target,&squared);
+   if(status)return status;
+   if(squared<1.21f){put(p+0x330,0);put(p+0x338,0);}
+  }
+  sf(p+0x338,add(number(w(p+0x338)),number(w(p+0x1588))));
+  sf(p+0x1588,number(w(p+0x1588))*.9f);
+  s->hurt_phase=ROTATE;
+ }
+ if(s->hurt_phase==ROTATE){
+  if(gh_player_root_rotation_0014f9f0(actor,b->work,GH_STATIC_BINARY32_REFERENCE,&pc))
+   return fail(s,pc?pc:0x14f9f0,GH_PLAYER_FRAME_UNSUPPORTED);
+  s->hurt_phase=TRANSLATE;
+ }
+ if(s->hurt_phase==TRANSLATE){
+  if(gh_player_root_translation_0014f928(actor,b->work,GH_STATIC_BINARY32_REFERENCE,&pc))
+   return fail(s,pc?pc:0x14f928,GH_PLAYER_FRAME_UNSUPPORTED);
+  s->hurt_phase=HIT;
+ }
+ if(s->hurt_phase==HIT){
+  const gh_hitarea_status hit=gh_player_attack_hitarea_0010a438(actor,b->give_objects,&pc);
+  if(hit)return fail(s,pc?pc:0x10a438,hit==GH_HITAREA_UNSUPPORTED?
+    GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);
+  s->hurt_phase=INPUT;
+ }
+ if(s->hurt_phase==INPUT){
+  if(!b->idle_input)return fail(s,0x123938,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(!s->input_started){
+   const gh_player_frame_status status=gh_player_idle_input_begin(b->idle_input);
+   if(status)return fail(s,0x123938,status);
+   s->input_started=1;
+  }
+  const gh_player_frame_status status=gh_game_player_dodge_input_00123938(b->idle_input,input,&s->input_result);
+  if(status)return fail(s,b->idle_input->frontier?b->idle_input->frontier:0x123938,status);
+  if(s->input_result)s->hurt_phase=CAMERA;
+ }
+ return s->hurt_phase==CAMERA?roulette_restore_camera(s):GH_PLAYER_FRAME_OK;
+}
+
 /* Original 10D0E0 forward evade. Select the clip before drawing its successor. */
 static gh_player_frame_status forward_evade_0010d0e0(gh_game_player_frame *s)
 {
@@ -5055,6 +5215,11 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==15&&s->state_entry==0x10be18){gh_player_frame_status e=idle_frame(s);if(e)return e;s->stage=16;}
  if(s->stage==15&&s->state_entry==0x10cd38){
   gh_player_frame_status status=dodge_0010cd38(s);
+  if(status)return status;
+  s->stage=16;
+ }
+ if(s->stage==15&&s->state_entry==0x10e230){
+  const gh_player_frame_status status=evade_strike_0010e230(s);
   if(status)return status;
   s->stage=16;
  }
