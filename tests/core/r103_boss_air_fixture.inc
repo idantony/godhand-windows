@@ -48,6 +48,35 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
  memcpy(springs,enemy->tail.spring_records.pointer,sizeof(springs));
  const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
   .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+ for(unsigned bad=0;bad<13;bad++){
+  gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
+  const uint32_t seq=word(p+0x41c);
+  if(!bad)++e->resource.source.generation;
+  if(bad==1)m->original_call.release_previous=0;
+  if(bad==2)m->original_call.blend_frames++;
+  if(bad==3)m->original_call.candidate_offset++;
+  if(bad==4)m->b.borrowed_resource_handle=1;
+  if(bad==5)++p[0x17ac];
+  if(bad==6)++p[0x17b4];
+  if(bad==7)++p[0x3ac];
+  if(bad==8)p[0x17c3]=1;
+  if(bad==9)++p[0x17c8];
+  if(bad==10)++p[0x2f7];
+  if(bad==11)++p[0x6f0];
+  if(bad==12){m->sequence_time=13;memcpy(p+0x41c,&m->sequence_time,4);}
+  CHECK(gh_enemy202_move_00208be0(&probe,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+   probe.frontier==0x24c0f0&&!probe.state1_phase&&!probe.substate67_motion.active&&
+   !memcmp(&init->random,&initial,sizeof(initial)));
+  e->resource=r;*m=original;
+  if(bad==5)--p[0x17ac];
+  if(bad==6)--p[0x17b4];
+  if(bad==7)--p[0x3ac];
+  if(bad==8)p[0x17c3]=0;
+  if(bad==9)--p[0x17c8];
+  if(bad==10)--p[0x2f7];
+  if(bad==11)--p[0x6f0];
+  if(bad==12)memcpy(p+0x41c,&seq,4);
+ }
  twin_recovery_audio release={.effects=effects,.releases=1};
  twin_air_audio audio={.entry=e};
  m->b.effect=twin_recovery_release;m->b.context=&release;
@@ -73,6 +102,27 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
      e->resource=r;
     }
    }
+  }
+  if(p[0x2f6]==2){
+   /* The last airborne sample has phase 2 and still uses 5D0. After
+    * binding 5D8, phase 2 persists until the landing effect completes. */
+   const gh_game_mt before=init->random;
+   CHECK(gh_actor_motion_bound_em00_air_recovery(m)&&m->motion.offset==word(r.bytes+0x5d0));
+   move.impact_bindings.work=NULL;
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_CALLEE&&
+    move.frontier==0x306528&&move.reaction_resource_offset==0x5d8&&p[0x2f6]==2&&
+    move.death_effect_create.active&&!move.death_effect_create.complete&&move.substate67_motion.complete&&
+    m->motion.offset==word(r.bytes+0x5d8)&&m->sequence_offset==word(r.bytes+0x5dc)&&
+    !gh_actor_motion_bound_em00_air_recovery(m)&&!memcmp(&before,&init->random,sizeof(before)));
+   move.impact_bindings.work=effects->work;
+   m->original_call.candidate_offset=word(r.bytes+0x5d4);
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==0x2557f8&&p[0x2f6]==2&&!memcmp(&before,&init->random,sizeof(before)));
+   m->original_call.candidate_offset=word(r.bytes+0x5dc);
+   move.death_effect_create.request.index=7;
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==0x306900&&p[0x2f6]==2&&!memcmp(&before,&init->random,sizeof(before)));
+   move.death_effect_create.request.index=2;
   }
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
   if(status)fprintf(stderr,"twin air tick%u status%u pc%X stage%u phase%u state%X\n",

@@ -1032,12 +1032,9 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
         if(!arena_twin_air_owner(s,p))return 0;
         const gh_actor_motion *motion=s->runtime.motion;
         if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(motion);
-        return !p[0x17c3]&&half(p+0x3ac)==4&&word(p+0x17c4)==UINT32_MAX&&
+        return !p[0x17c3]&&word(p+0x17c4)==UINT32_MAX&&
             !half(p+0x17c8)&&!p[0x1867]&&gh_enemy_em14_triangle_contact(s->enemy,s->player)&&
-            !motion->step_stage&&!motion->sequence_stage&&!motion->sequence_pending&&
-            isfinite(motion->sequence_time)&&motion->sequence_time>=0&&motion->sequence_time<13&&
-            word(p+0x41c)==bits(motion->sequence_time)&&
-            bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
+            gh_actor_motion_twin_retake_sample(motion,p,0x5e0)&&completed_registered_motion_call(s,0,5,0);
     }
     if(word(p+0x564)==0x20a){
         if(!arena_md2_air_owner(s,p))return 0;
@@ -1067,8 +1064,11 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     const int arena=enemy->entry.request.dependency_kind==0x20a||word(p+0x564)==0x20a;
     const int twin=r103_arena_boss(&enemy->entry);
     const unsigned lift_row=arena?0xa84u:0x5d0u;
+    if(twin&&s->state1_phase>CHOOSE_AI&&(!same_wait_resource(s,&enemy->entry)||
+       !registered_arena_boss_owner(s,p)||invalid_registered_motion_witness(s)))
+        return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
     /* A parked direct cue owns the new C1 before the phase byte advances.
-     * A parked dust effect similarly owns A8C while that byte is still 2. */
+     * A parked dust effect owns A8C or 5D8 while that byte is still 2. */
     if((arena||twin)&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
         const int landing=s->state1_phase>=DUST;
         const unsigned phase=p[0x2f6];
@@ -1194,6 +1194,9 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     if(s->state1_phase==DUST){
         gh_effect_create_call *call=&s->death_effect_create;
         if(!call->active&&gh_effect_create_enemy_death_part0_00306900(call,actor,-1))
+            return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(twin&&(call->request.actor!=actor||call->request.bank!=0x58||call->request.index!=2||
+           call->request.mode!=-1||call->request.selector!=-1||call->configuration_death_part_zero!=1))
             return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_effect_create_bindings bindings=s->impact_bindings;
         bindings.model=motion->b.model;
