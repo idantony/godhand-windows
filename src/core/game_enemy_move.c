@@ -4848,7 +4848,8 @@ static int registered_em00_getup_resource(const gh_enemy202_move *s)
     const gh_enemy_timers *t=&s->enemy->timers;
     return entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
        registered_em27_resource_owner(s,p)&&s->runtime.motion->b.model==model&&
-       gh_effect_registered_r101_em27_short_owner(model,&entry->object.view)&&
+       (gh_effect_registered_r101_em27_short_owner(model,&entry->object.view)||
+        (positive_hp(p)&&gh_enemy_em27_knockdown_owner(model)))&&
        !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(t)&&
        !t->room_weapon_stage&&!t->room_weapon_handle&&!t->room_weapon_factory;
  }
@@ -4889,7 +4890,10 @@ static int registered_em00_getup_owner(const gh_enemy202_move *s,const uint8_t *
 {
  if(half(p+0x2f4)!=0x0d01||p[0x2f7]||p[0x2f6]>1||!registered_em00_getup_resource(s))return 0;
  if(p[0x2f6])return registered_em00_getup_motion(s);
- if(s->runtime.entry->request.dependency_kind!=0x203)return 1;
+ /* The exchanged 227 enters 257948 from the finished mirrored fall.
+  * Preserve the other MD0 entry paths from counters and landings. */
+ if(s->runtime.entry->request.dependency_kind!=0x203&&
+    !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model))return 1;
  return p[0x436]&&bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)&&
     completed_registered_motion_call(s,0,5,2*p[0x17c3]);
 }

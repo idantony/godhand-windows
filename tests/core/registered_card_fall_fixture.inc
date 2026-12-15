@@ -100,11 +100,44 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
    }
    else C(!(word(p+0x3ac)>>16));
   }
+  if(west){
+   const gh_game_mt landed=init->random;
+   for(unsigned frame=15;frame<=77;frame++){
+    gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
+    C(!gh_enemy202_move_bind_impact(&step,&effects));
+    p[0x434]&=(uint8_t)~8u;put(p+0x16d0,word(p+0x16d0)&0x77288b82u);
+    if(frame==48){
+     C(word(p+0x2f4)==0xd01&&p[0x436]&&m->sequence_time==47);
+     m->original_call.flags^=2;
+     C(gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes)&&step.frontier==0x24c0f0);
+     m->original_call.flags^=2;
+    }
+    status=gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
+    if(step.frontier!=0x26ef60)
+     fprintf(stderr,"CARD_FALL_PAIR side%u frame%u pc%X phase%u sample%f flags%X state%X end%u\n",
+      side,frame,step.frontier,step.state1_phase,m->sequence_time,word(p+0x3ac),word(p+0x2f4),p[0x436]);
+    C(status&&step.frontier==0x26ef60);
+    if(frame>=48)C(word(p+0x2f4)==0x10d01&&m->motion.offset==word(resource.bytes+0x368)&&
+      m->sequence_offset==word(resource.bytes+0x36c)&&m->original_call.blend_frames==10&&
+      m->original_call.release_previous&&m->original_call.flags==side*2&&m->sequence_time==frame-48);
+    /* No camera is installed in this fixture. Feed the sampled record
+     * into the actual post-camera consumer, without another sample. */
+    if(frame==76){
+     C(word(p+0x3ac)>>16==1&&step.substate67_stage==8);
+     step.substate67_stage=9;
+     (void)gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
+     if(!step.death_effect_create.complete)fprintf(stderr,"CARD_FALL_PAIR dust pc%X\n",step.frontier);
+     C(step.death_effect_create.complete&&step.death_effect_cursor==1&&
+       step.death_effect_create.request.bank==0x58&&step.death_effect_create.request.index==2);
+    }
+    if(frame==49)C(!memcmp(&landed,&init->random,sizeof(landed)));
+   }
+  }
   gh_effect_view est;C(!gh_effect_est_at_00306030(fx,0x58,index,&est));
   p[0x17c3]^=1; /* EST persists across the next decision. */
   for(unsigned i=0;i<6;i++){
    gh_effect_emitter_view v;
-   C(!gh_effect_create_emitter_at(fx,side*7+i,&v)&&v.record.bytes==est.bytes+16+i*0x2f0&&
+   C(!gh_effect_create_emitter_at(fx,side*(west?8:7)+i,&v)&&v.record.bytes==est.bytes+16+i*0x2f0&&
      v.model==m->b.model&&gh_effect_knockdown_emitter_is_bound(&v));
    v.part=v.model->parts;C(!gh_effect_knockdown_emitter_is_bound(&v));
    v.part=v.model->parts+v.record.bytes[0xbe];++e->resource.source.generation;
