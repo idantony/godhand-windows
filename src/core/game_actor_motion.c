@@ -912,13 +912,26 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
  return 0;
 }
 
+/* 23E764 sends MD0 below the 43B530 table to 23E784. Check the same unarmed MD0 resource
+ * before the selection draw and when opening the 3AC/3B4 seek. */
+int gh_actor_motion_registered_md0_wave_counter(const gh_actor_motion_bindings *b)
+{
+ if(!registered_unarmed_resource(b,0x200,0,0x3bc)||!b->work||
+    !gh_enemy_entry_model_is_default_counter(b->model)||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2fe)==0x202&&e->request.entry_number==half(p+0x640)&&
+    (b->work->room==0x101||(b->work->room==0x100&&e->request.entry_number==20&&!p[0x1650]));
+}
+
 /* EM00 takes 23E784 directly. 43B578/57C select the same branch.
  * The draw selecting 3B4 also set cooldown ten before the seek. */
 static int registered_wave_counter_seek(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model||!b->model->root.bytes||b->model->root.size<=0x17c3||
-    !b->work||(b->work->room!=0x103&&b->work->room!=0x101)||start!=0x40000000u||blend!=2)return 0;
+    !b->work||start!=0x40000000u||blend!=2)return 0;
  const uint8_t *p=b->model->root.bytes;
  if(rd(p+0x2f4)!=0x7000||flags!=(p[0x17c3]?2u:0u)||
     !half(p+0x54a)||half(p+0x54a)>=0x8000||rd(p+0x6ec)||
@@ -931,10 +944,9 @@ static int registered_wave_counter_seek(const gh_actor_motion_bindings *b,size_t
  const int card=b->work->room==0x101&&rd(p+0x564)==0x227&&half(p+0x2fe)==0x202&&
     gh_effect_registered_r101_em27_short_owner(b->model,&e->object.view)&&
     e->request.entry_number==half(p+0x640)&&p[0x17c3]<=1&&p[0x17b8]==2;
- const int owner=card||(b->work->room==0x101?
-    registered_unarmed_resource(b,0x200,0,0x3bc)&&gh_enemy_entry_model_is_default_counter(b->model)&&
-    half(p+0x2fe)==0x202&&!e->initialize.model.occurrence&&e->request.entry_number==half(p+0x640):
-    p[0x1650]==15&&gh_enemy204_is_r103_entry(&e->request,b->work->room)&&e->request.entry_number<2);
+ const int owner=card||gh_actor_motion_registered_md0_wave_counter(b)||
+    (b->work->room==0x103&&p[0x1650]==15&&gh_enemy204_is_r103_entry(&e->request,b->work->room)&&
+     e->request.entry_number<2);
  return owner&&(cooldown==0x40a00000u||cooldown==0x41200000u)&&
     b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
     span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
@@ -1379,6 +1391,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x7000&&b->work&&
     ((b->work->room==0x103&&half(root+0x2fe)==0x204&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||
+     (b->work->room==0x100&&b->model->root.size>=0x642&&half(root+0x640)==20&&rd(root+0x564)==0x200)||
      (b->work->room==0x101&&half(root+0x2fe)==0x202&&(rd(root+0x564)==0x200||rd(root+0x564)==0x227))))
   return registered_wave_counter_seek(b,motion,candidate,start,blend,flags);
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x0901&&b->work&&

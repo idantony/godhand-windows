@@ -6345,6 +6345,8 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
 #include "registered_critical_voice_fixture.inc"
 #include "r101_attached_recovery_take_fixture.inc"
 
+#include "r100_retry_wave_counter_fixture.inc"
+
 static int check_registered_em00_counter(gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
  gh_enemy_actor *enemy,gh_enemy_actor *receiver,gh_game_title_player *player,
  const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
@@ -6397,6 +6399,10 @@ static int check_registered_em00_counter(gh_disc *disc,const gh_bundle *room_bun
   if(producer!=3)CHECK(!check_registered_em00_square_owner(enemy,player,elf,elf_size,navigation,opacity));
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
   if(producer==3){
+   if(dependency==0x200&&enemy->entry.request.entry_number==20&&enemy->entry.b.work->room==0x100){
+    CHECK(!check_retry_wave_counter(enemy,player,elf,elf_size,opacity,navigation));
+    memcpy(body->bytes,published,sizeof(published));
+   }
    static const unsigned md0[]={0x2e0,0x2e8};
    for(unsigned i=0;i<(dependency==0x203?sizeof(r101_attached_rows)/sizeof(r101_attached_rows[0]):2u);++i){
     CHECK(!check_r101_registered_take(enemy,player,dependency==0x203?r101_attached_rows[i]:md0[i],lb));

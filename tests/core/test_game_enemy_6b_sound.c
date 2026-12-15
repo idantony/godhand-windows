@@ -222,6 +222,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 }
 
 #include "registered_md2_local_melee_voice_fixture.inc"
+#include "registered_md0_combo_voice_fixture.inc"
 #include "registered_finite_seq_voice_fixture.inc"
 #include "registered_md2_critical_retry_fixture.inc"
 #include "registered_long_grab_death_voice_fixture.inc"
@@ -2587,6 +2588,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    }
    m->native_identity=m;m->bound=1;entry->published=1;memcpy(a,saved,m->root.size);memcpy(row,saved_row,48);free(saved);
   }
+  if(!em03)check_md0_combo5(entry,registry,voices,&source,&binding,&rt,(int16_t)recovery_bank);
   check_registered_finite_direct_voice(entry,disc,registry,voices,&source,&binding,&rt);
   check_registered_finite_centered_voice(entry,disc,registry,&source,&binding,&rt);
   check_registered_linked_turn_voice(entry,disc,registry,&source,&binding,&rt);

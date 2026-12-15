@@ -68,7 +68,7 @@ struct voice {
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
- uint8_t sequence_em15_combo;
+ uint8_t sequence_em15_combo,sequence_md0_combo5;
  uint8_t sequence_arena_wall;
  uint8_t sequence_transform_wall;
  uint8_t borrowed_escape_voice;
@@ -659,8 +659,32 @@ static int r200_em0c_cue_owner(const struct voice *v)
     v->model->enemy_entry->request.dependency_kind==0x20c;
 }
 
-/* EM00/EM02/EM03/EM27 attack SEQs use local programs 4 and 6. The observed
- * R100 EM00 and EM27 selector16 SEQs also request fixed program 5. */
+/* 437980[0] -> 21FF40. Both SEQs publish literal local 5 at frames
+ * 15, 23, 29 and 36. The first Give clears +16D4:400 at frame 18.
+ * Qualify the registered C1 and record instead of relying on that bit.
+ * The caller has already resolved logical bank 1 through the live registry. */
+static int md0_combo5_origin(const struct voice *v,const gh_sequence_sound_proof *o)
+{
+ const gh_actor_model *model=v->model;
+ if(!o||!model||o->model!=model||v->part_index!=-1||v->requested_program!=5||
+    o->bank!=1||o->source_bank!=1||o->source_program!=5||o->program!=5||
+    o->source_flags||o->variations||o->resource_bytes<0x144||
+    !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_actor_motion *m=model->motion_owner;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const uint8_t *p=model->root.bytes,*r=o->resource;
+ if(!m||!entry||!r||r!=entry->resource.bytes||o->resource_bytes!=entry->resource.file_extent||
+    entry->request.dependency_kind!=0x200||entry->initialize.model.occurrence||
+    w(p+0x2f4)!=0x11600u||w(p+0x564)!=0x200||w(p+0x6ec)||p[0x17c3]>1||
+    m->motion.offset!=w(r+0x138)||o->sequence_offset!=m->sequence_offset||
+    (o->sequence_offset!=w(r+0x13c)&&o->sequence_offset!=w(r+0x140)))return 0;
+ const gh_actor_motion_invocation *call=&m->original_call;
+ return call->complete&&call->release_previous&&call->model==model&&call->work==model->work&&
+    call->resource==r&&call->resource_bytes==o->resource_bytes&&call->motion_offset==m->motion.offset&&
+    call->candidate_offset==o->sequence_offset&&!call->start_frame_bits&&!m->start_frame_bits&&
+    call->blend_frames==10&&m->blend_frames==10&&call->flags==m->flags&&m->flags==2u*p[0x17c3];
+}
+
 static int r100_stamp10_direct5_actor(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
@@ -906,8 +930,7 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const unsigned gain=h(p+0x10);
  const unsigned index=(unsigned)(program-4);
  const gh_title_player_view *root=v->model?&v->model->root:NULL;
- /* Only a voice already authenticated against the live stamp10 SEQ origin
-  * may prepare its saved request again after the actor changes moves. */
+ /* A previously validated EM00 request can outlive the attack pose. */
  const int north_saved=sample&&v->r100_direct5_origin&&v->combat_profile&&direct_five&&
     v->requested_bank==bank&&v->info.bank==bank&&v->info.program==program;
  const int detached=v->combat_profile&&!root&&sample;
@@ -939,11 +962,10 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
     (request==4&&r102_east_em27_voice(v,0x1500,1))||
     (detached&&w(sample)==em27_offsets[index]));
  const uint8_t *actor=root?root->bytes:NULL;
- /* EM02 row138 / SEQ198AC0 emits local5 directly with no variation.
-  * Fresh requests require the live identity. Repreparation retains only the
-  * saved origin and still checks this exact descriptor and sample below. */
- const int north_em00_direct5=direct_five&&gain==127&&v->requested_bank==bank&&
-    (north_saved||r100_stamp10_direct5_actor(v));
+ /* Direct legacy requests and registered sequence callbacks share the
+  * descriptor. A claimed sequence must have its own valid origin. */
+ const int em00_direct5=direct_five&&gain==127&&v->requested_bank==bank&&
+    (north_saved||v->sequence_md0_combo5||(v->direct_request&&r100_stamp10_direct5_actor(v)));
  const int side_em0f=actor&&root->size>0x1650&&v->model->work&&v->model->work->room==0x101&&
     root->original_vtable214==0x4479c8&&h(actor+0x2fe)==0x202&&w(actor+0x564)==0x20f&&
     actor[0x1650]==6&&
@@ -961,7 +983,7 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const int em0f=!north_saved&&(landing_cue||run_cue)&&gain==125&&
     (em0f_state||(detached&&w(sample)==em0f_offset));
  const uint32_t dependency=em0f?0x20f:em02?0x202:em27?0x227:gain==127?0x200:gain==125?0x203:0;
- if(!dependency||(direct_five&&!em27&&!north_em00_direct5))return 0;
+ if(!dependency||(direct_five&&!em27&&!em00_direct5))return 0;
  if(root&&!north_saved){
   if(!root->bytes||root->size<0x568||root->original_vtable214!=0x4479c8||
      w(root->bytes+0x564)!=dependency)return 0;
@@ -4780,7 +4802,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  result=gh_audio_decode_ps_adpcm(tail.data,tail.size,&candidate->pcm);if(result){s->frontier=0x35fc;return result;}
  result=render(&candidate->pcm,candidate->info.pitch_q12);if(result){gh_audio_pcm_release(&candidate->pcm);return result;}
  if(attack_voice&&program==5&&candidate->requested_program==5&&
-    candidate->requested_bank==bank&&r100_stamp10_direct5_actor(candidate))
+    candidate->requested_bank==bank&&(candidate->sequence_md0_combo5||r100_stamp10_direct5_actor(candidate)))
   candidate->r100_direct5_origin=1;
  const uint8_t *slide_actor=r100_em0a_slide_actor(candidate);
  if(em0a_attack_voice&&program==0x18&&candidate->requested_program==0x18&&
@@ -6291,6 +6313,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      w(model->root.bytes+0x564)==0x227){
    v->sequence_local_attack=1;v->sequence_resource=origin->resource;
   }
+  if(resolved_origin&&program==5&&md0_combo5_origin(v,origin)){
+   v->sequence_md0_combo5=1;v->sequence_resource=origin->resource;
+  }
   if(resolved_origin&&program==6&&arena_md2_strike_origin(v,origin)){
    v->sequence_em0a_strike=1;v->sequence_resource=origin->resource;
   }
@@ -6376,6 +6401,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_borrowed_grab_impact&&
           (!origin||!origin->borrowed_grab_impact||origin->resource!=s->voices[index].sequence_resource)){
+  return unsupported(s,0x2cbf78);
+ }else if(s->voices[index].sequence_md0_combo5&&
+          (!resolved_origin||!md0_combo5_origin(s->voices+index,origin)||
+           origin->resource!=s->voices[index].sequence_resource)){
   return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_em0a_strike&&
           (!resolved_origin||!arena_md2_strike_origin(s->voices+index,origin)||

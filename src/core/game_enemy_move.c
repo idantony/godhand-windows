@@ -12332,10 +12332,11 @@ static int boss_counter_front_recoil(const gh_enemy202_move *s,const uint8_t *p)
 /* A 235338 grab retains 50C and its rank-specific SEQ. The early 800 interval is
  * clear of the 100 gate at 20D45C until sample 20. Use the recorded
  * Step delta: at sample 12 the rank-five 514 advances by 1.5. */
-static int r101_em00_counter_sample(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
+static int em00_wave_counter_sample(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
 {
     const gh_actor_motion *m=s->runtime.motion;
     if(m->blend_frames==2)return em00_front_recoil_sample(s,p);
+    if(s->runtime.entry->b.work->room!=0x101)return 0;
     const gh_object_view *r=&s->runtime.entry->resource;
     uint16_t count,flags;
     const uint8_t *a=gh_twin_sample_intervals(m,p,1,&count,&flags);
@@ -12375,7 +12376,7 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
             gh_enemy_em27_counter_sample(s->enemy,p);
     }
     if(s->substate67_motion.active)return 1;
-    if(em00)return r101_em00_counter_sample(s,p,rank);
+    if(em00)return em00_wave_counter_sample(s,p,rank);
     /* The previous C1 can also be 10A8 idle or the 24DD10 front recoil. */
     return (bound_recovery_row(s,0x10a8)&&completed_registered_motion_call(s,0,10,0))||
            boss_counter_front_recoil(s,p)||
@@ -12397,10 +12398,8 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     const int north=r100_west_em00_patrol(work,p);
     const int boss=r103_arena_boss(&enemy->entry);
     /* Match the unarmed MD0 seek constraints before 23E790 draws. */
-    const int em00=work->room==0x101&&actor->size>=0x1898&&registered_unarmed_em00_choice_owner(s,p)&&
-        gh_enemy_entry_model_is_default_counter(motion->b.model)&&p[0x17c3]<=1&&
-        half(p+0x640)==enemy->entry.request.entry_number&&!word(p+0x6e4)&&!word(p+0x6e8)&&
-        !word(p+0x70c)&&!word(p+0x730)&&!word(p+0x738);
+    const int em00=actor->size>=0x1898&&gh_actor_motion_registered_md0_wave_counter(&motion->b)&&
+        registered_unarmed_em00_choice_owner(s,p)&&!room_pickup_pending(&enemy->timers);
     /* The TXE changes 200 to 227. 43B5C4 and 43B7CC select the same
      * 23E784 draw and 23EE04 exit as unarmed EM00. */
     const int card=work->room==0x101&&actor->size>=0x1898&&registered_unarmed16_owner(s,p)&&
