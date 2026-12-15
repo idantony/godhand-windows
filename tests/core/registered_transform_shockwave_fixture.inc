@@ -422,6 +422,68 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
    }
    TM_CHECK(moved==63&&distortion==1);
    puts("PASS transform 58:3D radial slots, 301C20 and 2FD610, all six rows through 62 clocks");
+   /* Replay the manager/backing lifetime split from the stock removal.
+    * Neither the retired emitter slot nor a newer resource generation
+    * can grant a particle permission to keep a native actor pointer. */
+   const uint32_t state=word(p+0x2f4),flags=word(p+0x250),behavior=word(p+0x16d4);
+   const gh_game_mt before_unlink=e->b.init->random;
+   unsigned slots[1024],count=0,paused_count=0,hidden=0;
+   for(unsigned i=0;i<1024;++i){
+    gh_effect_esp_view child;
+    if(gh_effect_create_esp_at(fx.storage.effects,i,&child)||child.actor!=&e->object.view||
+       word(child.payload+0x23a)!=0x003d0058u)continue;
+    TM_CHECK(child.initialized&&child.parent_emitter==-1&&!child.parent_serial&&
+      child.previous==-1&&child.next==-1&&!word(child.payload+0x120));
+    slots[count++]=i;
+    const uint32_t bit=UINT32_C(0x80000000)>>(i&31);
+    const uint8_t *mask=fx.storage.esp+0x100000+4*(i>>5);
+    paused_count+=!!(word(mask+0x80)&bit);
+    hidden+=!!(word(mask+0x100)&bit);
+   }
+   fprintf(stderr,"TF_FADE_REFS clock62 %u paused%u hidden%u\n",count,paused_count,hidden);
+   TM_CHECK(count==41&&paused_count==21&&hidden==10&&e->published);
+   e->published=0;
+   tf_put(p+0x2f4,0x00040202);tf_put(p+0x16d4,behavior|2u);
+   tf_put(p+0x250,0x00210020);
+   gh_effect_esp_view particle;
+   TM_CHECK(gh_effect_create_esp_at(fx.storage.effects,slots[0],&particle));
+   tf_put(p+0x250,0x80210020);
+   ++e->resource.source.generation;
+   TM_CHECK(gh_effect_create_esp_at(fx.storage.effects,slots[0],&particle));
+   --e->resource.source.generation;
+   for(unsigned i=0;i<count;++i){
+    TM_CHECK(!gh_effect_create_esp_at(fx.storage.effects,slots[i],&particle)&&
+      gh_effect_devil_esp_is_bound(fx.storage.effects,&particle)&&!particle.retired_actor.valid);
+   }
+   for(unsigned age=63;age<=67;++age){
+    if(age==64){
+     tf_put(p+0x250,0xa0210020);
+     TM_CHECK(!gh_effect_create_prepare_actor_retirement(fx.storage.effects,&e->object.view)&&
+       !gh_effect_create_prepare_actor_retirement(fx.storage.effects,&e->object.view));
+     ++e->resource.source.generation;
+    }
+    frame_fx=(gh_game_effects_frame){.emitter_index=first_slot};
+    update=gh_game_effects_frame_update_0030f228(&frame_fx,&fb);
+    if(update)fprintf(stderr,"TF_FADE_REFS clock%u pc%08x slot%u stage%u\n",age,frame_fx.frontier,
+      frame_fx.esp_index,frame_fx.esp_stage);
+    TM_CHECK(!update);
+    unsigned remaining=0;
+    for(unsigned k=0;k<count;++k){
+     const unsigned i=slots[k];
+     if(!(word(fx.storage.esp+0x100000+4*(i>>5))&(UINT32_C(0x80000000)>>(i&31))))continue;
+     TM_CHECK(!gh_effect_create_esp_at(fx.storage.effects,i,&particle)&&
+       gh_effect_devil_esp_is_bound(fx.storage.effects,&particle));
+     if(age>=64)TM_CHECK(!particle.actor&&!particle.selector&&particle.retired_actor.valid);
+     ++remaining;
+    }
+    fprintf(stderr,"TF_FADE_REFS clock%u remain%u\n",age,remaining);
+    if(age==63)TM_CHECK(remaining==31);
+    if(age==67)TM_CHECK(!remaining);
+   }
+   --e->resource.source.generation;
+   tf_put(p+0x2f4,state);tf_put(p+0x250,flags);tf_put(p+0x16d4,behavior);e->published=1;
+   TM_CHECK(!memcmp(&before_unlink,&e->b.init->random,sizeof(before_unlink)));
+   puts("PASS transform removal: unlinked EMS, hidden destructor, paused distortion, retained world particles, MT unchanged");
   }
  }
  puts("PASS own220 0202 special fade: C1 release, 15/18, one FF tally, no early reward, 58:3D retry");
