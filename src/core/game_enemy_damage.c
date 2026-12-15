@@ -1839,9 +1839,9 @@ static uint32_t scenery_hit_vtable(unsigned kind)
     return kind == 0x303 ? 0x423230u : kind == 0x304 ? 0x423338u : 0;
 }
 
-/* The already implemented zero-power scenery impact uses the same critical
- * effect on any authenticated cEm202 receiver. Neither room nor item selects it. */
-static int registered_amplified_scenery(const gh_enemy_actor *enemy,
+/* The counter, critical and Heat arms share the same zero-power Take
+ * published by a placed OM303/304. Resolve its live factory once. */
+static const gh_om_object *registered_zero_power_scenery(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
  const gh_enemy_entry *entry=&enemy->entry;
@@ -1849,15 +1849,15 @@ static int registered_amplified_scenery(const gh_enemy_actor *enemy,
  if(!gh_enemy_entry_model_is_registered(receiver)||entry->request.object_kind!=0x202||
     body->fallback||body->state!=entry->b.init||body->group!=2||body->size<0x64||
     half(body->bytes+0x46)!=0x2e||word(body->bytes+0x4c)||
-    word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return 0;
+    word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return NULL;
  gh_title_player_view *target=NULL;const gh_title_player_view *source=NULL;
  if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
     gh_hitarea_object_last_hit_actor(body,&source)||!source||source==player||
-    !source->bytes||source->size<0x300)return 0;
+    !source->bytes||source->size<0x300)return NULL;
  const uint32_t vtable=scenery_hit_vtable(half(source->bytes+0x2fe));
- if(!vtable||source->original_vtable214!=vtable||word(source->bytes+0x214)!=vtable)return 0;
+ if(!vtable||source->original_vtable214!=vtable||word(source->bytes+0x214)!=vtable)return NULL;
  const gh_room_pools *pools=entry->b.pools;
- if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return NULL;
  for(size_t i=0;i<pools->object_slots;i++){
   const gh_room_object_binding *binding=pools->objects+i;
   if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
@@ -1869,11 +1869,38 @@ static int registered_amplified_scenery(const gh_enemy_actor *enemy,
      !gh_om_factory_model_at(binding->owner,binding->handle,&canonical)&&canonical&&
      canonical->work==entry->b.work&&canonical->pools==pools&&
      canonical->root.bytes==source->bytes&&canonical->root.size==source->size&&
-     canonical->root.alias_f0==source->alias_f0;
+     canonical->root.alias_f0==source->alias_f0?object:NULL;
  }
- return 0;
+ return NULL;
 }
 
+/* 271DA8 still reads the active Heat byte when the interrupted player hit
+ * is followed by a scenery collision. The collision itself dealt no damage. */
+static int registered_heat_scenery_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ const uint8_t *p=entry->object.view.bytes;
+ const unsigned hp=half(p+0x54a);
+ if(!hp||hp>INT16_MAX||hp>half(p+0x548)||word(p+0x17ac)!=hp||word(p+0x17b4)||
+    word(p+0x2f4)!=0x1101||(half(p+0x3ac)&0x100u)||!enemy->hitareas.created[0]||
+    !r101_scenery_reaction_enemy(enemy,p)||entry->request.appearance!=p[0x1650]||
+    !registered_em27_contact_owner(enemy,p)||
+    player->size<0x15f8||player->original_vtable214!=0x41d220||word(player->bytes+0x214)!=0x41d220||
+    half(player->bytes+0x2fe)!=0x100||!(word(player->bytes+0x15f4)&0x10u))return 0;
+ const gh_om_object *object=registered_zero_power_scenery(enemy,&enemy->hitareas.units[0],player);
+ if(!object||!object->initialization||!object->acquired||!object->resource_manager||
+    (object->resource_manager!=entry->b.global_objects&&object->resource_manager!=entry->b.room_objects))return 0;
+ const gh_object_view *r=&object->resource;
+ if(r->kind!=object->source.type||!r->file_extent_known||!r->file_extent||r->file_extent>r->size||
+    r->source.kind!=r->kind||r->source.bytes!=r->bytes||r->source.size!=r->file_extent||
+    gh_game_objects_validate_source(object->resource_manager,&r->source,r->bytes,r->file_extent))return 0;
+ const gh_om303_state *om=(const gh_om303_state *)object->initialization;
+ const gh_hitarea_object *give=&om->sphere_unit;
+ gh_title_player_view *owner=NULL;
+ return om->common.object==object&&om->sphere_created&&give->state==entry->b.init&&give->group==1&&!give->fallback&&
+    give->bytes&&give->size>=0x50&&!gh_hitarea_object_actor(give,&owner)&&owner==&object->view&&
+    half(give->bytes+0x46)==0x2e&&!word(give->bytes+0x4c);
+}
 
 static const gh_enemy_entry *registered_body_sender(const gh_enemy_entry *receiver,
     const gh_title_player_view *source)
@@ -2393,7 +2420,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
      * impact service; the current counter branch is certified separately. */
     const int scenery_counter_source=enemy&&effect==0x2e&&
         gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
-        registered_amplified_scenery(enemy,body,player);
+        registered_zero_power_scenery(enemy,body,player);
     const uint32_t om_behavior=word(p+0x16d0);
     const int om_counter=om_behavior==0x04202402u&&
         (call->phase||(word(p+0x2f4)==0x01016900u&&(int16_t)half(p+0x54a)>10));
@@ -2701,7 +2728,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
                 fprintf(stderr,"QA_R100_ENV_COUNTER {\"tick\":%u,\"phase\":%u,\"source_kind\":%u,\"source_vtable\":%u,\"source_raw_vtable\":%u,\"source_state\":%u,\"source_bytes\":%zu,\"scenery_owner\":%u,\"default_counter_owner\":%u,\"body_owner_status\":%d,\"body_owner_same\":%u,\"positions_bounded\":%u,\"angle_status\":%d,\"angle_frontier\":%u,\"angle_bits\":%u,\"face_bits\":%u,\"counter_timer_bits\":%u}\n",
                     word((const uint8_t *)entry->b.work+0x210),call->phase,source_kind,source->original_vtable214,
                     word(source->bytes+0x214),word(source->bytes+0x2f4),source->size,
-                    registered_amplified_scenery(enemy,body,player),gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model),
+                    registered_zero_power_scenery(enemy,body,player)!=NULL,gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model),
                     owner_status,qa_owner==actor,bounded,angle_status,qa_pc,angle_bits,word(p+0x760),word(p+0x173c));
             }
 #endif
@@ -6019,7 +6046,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         actor->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&half(p+0x2fe)==0x202&&
         !word(body->bytes+0x40)&&
         !gh_hitarea_object_last_hit_actor(body,&west_triangle_source)&&west_triangle_source==player;
-    if(heat_impact||west_scenery_impact||stamp10_heat_scenery||west_boosted_triangle||
+    const int heat_scenery=call->effect==0x2e&&call->reacted&&init->heat[0x10]==1&&
+        !manager_active&&!boost_timer&&registered_heat_scenery_post(enemy,player);
+    if(heat_impact||heat_scenery||west_scenery_impact||stamp10_heat_scenery||west_boosted_triangle||
        (!call->effect&&registered_heat_square_post(enemy,player))){
         /* 271CA8 keeps the manager path distinct. The unmanaged original
          * 271DA8 Heat/12C748 arm uses CORE0:40 at the 271518 point and
@@ -6095,7 +6124,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
          r103_first_wave_em00(enemy) ||
          r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p));
     const int amplified_scenery=amplified&&call->effect==0x2e&&!manager_active&&!init->heat[0x10]&&!boost_timer&&
-        reaction==0x1101&&!p[0x2f6]&&!p[0x2f7]&&registered_amplified_scenery(enemy,body,player);
+        reaction==0x1101&&!p[0x2f6]&&!p[0x2f7]&&registered_zero_power_scenery(enemy,body,player);
     const int boss_square=take_effect==7&&r103_boss_player_strike_target(enemy,p);
     const int r104_punch=take_effect==7&&!call->effect&&take_power==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&

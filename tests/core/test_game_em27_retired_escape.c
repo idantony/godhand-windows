@@ -993,7 +993,8 @@ int main(int argc,char**argv){C(argc==2);
  C(!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,effect_data,effect_bytes,&roomBundle));
  gh_effect_release_bindings release={.effects=effects,.esp=esp,.esp_bytes=0x100180,
     .emitters=emitters,.emitter_bytes=0x26060};
- uint8_t *impact_om_data=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release);
+ uint8_t *impact_om_data=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release,0x304);
+ uint8_t *impact_om03=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release,0x303);
  gh_scene_dynamic_owner dynamic={.bound=1,.tables=&actors};
  ambient_ems_retirement_begin(effects,&release,live.enemy202,elf,elfBytes);
  gh_enemy_retire_bindings rb={.effects=effects,.dynamic=&dynamic,.release_effect=release_effect,.effect_context=&release};
@@ -1157,6 +1158,7 @@ int main(int argc,char**argv){C(argc==2);
  gh_game_objects_destroy(objects);
  gh_game_objects_destroy(global);
  free(impact_om_data);
+ free(impact_om03);
  C(!gh_game_world_light_release_presets(&light)&&!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  C(roomHash==hash(roomData,roomBytes)&&emHash==hash(emData,emBytes)&&coreHash==hash(coreData,coreBytes));
  free(init);
