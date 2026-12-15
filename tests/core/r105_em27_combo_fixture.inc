@@ -77,7 +77,26 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  const gh_game_mt after=b->entry.init->random;
  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==318&&
    !memcmp(&after,&b->entry.init->random,sizeof(after)));
- puts("PASS R105 exchanged EM27 live combo 138, Give07 power 4, six rejected variants and repeat");
+ /* 208F34 and 271810 still read the old motion after state 1 wins. */
+ hit.phase=8;
+ put(a+0x5b4,0);put(a+0x17ac,321);
+ C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
+ put(a+0x17ac,322);put(a+0x17b4,3);
+ C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
+ put(a+0x17b4,4);
+ C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==10&&word(a+0x5b8)==0x42b40000);
+ hit.phase=9;
+ m->sequence_offset+=4;
+ C(gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&pc==0x271810&&hit.phase==9);
+ m->sequence_offset=sequence;
+ const int impact=gh_enemy202_impact_00271810(&hit,enemy,&player,&pc);
+ if(impact)fprintf(stderr,"R105 hit impact=%d pc%08X phase%u\n",impact,pc,hit.phase);
+ gh_game_mt expected=after;
+ uint32_t noise;
+ for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&noise));
+ C(!impact&&hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10&&
+   !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ puts("PASS R105 exchanged EM27 combo 138, Give07 power 4, repeat, retained stun and impact");
  enemy->hitareas.units[0]=saved;
  C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
  C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));

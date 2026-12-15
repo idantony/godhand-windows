@@ -1053,19 +1053,20 @@ static int card_behavior(const uint8_t *p,unsigned expected)
  * the MD0 combo at 138/13C. Validate the live sequence and published
  * Give before 20A4CC decides whether the sample amplifies the hit. */
 static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
- const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
+ const gh_hitarea_object *body,const gh_title_player_view *player,int reacted)
 {
  const gh_enemy_entry *e=&enemy->entry;
  const gh_actor_model *model=&e->initialize.model.model;
  const gh_actor_motion *m=&enemy->motion.motion;
- if(!e->b.work||e->b.work->room!=0x105||rank!=1||!registered_player_ledger(enemy,body,player)||
+ if(!e->b.work||e->b.work->room!=0x105||!registered_player_ledger(enemy,body,player)||
     word(body->bytes+0x44)!=0x00070064u||word(body->bytes+0x4c)!=4||
     !gh_enemy_entry_model_has_registered_resource(model)||e->request.dependency_kind!=0x200||
     e->request.dependency_flags!=1||e->request.flags||e->request.entry_number!=2||
     e->request.appearance||e->initialize.model.occurrence||p[0x1650]||
     word(p+0x564)!=0x227||word(p+0x560)!=0x3c3||word(p+0x6ec)||
-    word(p+0x2f4)!=0x11600u||word(p+0x16d0)!=0x04200002u||
-    word(p+0x16d4)!=0x08000400u||half(p+0x54a)<=4||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
+    (reacted?(word(p+0x2f4)!=1||!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+4u||
+              word(p+0x17b4)!=4):(word(p+0x2f4)!=0x11600u||half(p+0x54a)<=4))||
     !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
     p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2||
     model->motion_owner!=m||!m->bound||!m->complete||!m->sequence_valid||(m->flags&~2u)||
@@ -4935,7 +4936,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage||word(p+0x17b4)!=power)))
             return stop(frontier,0x20a178);
     }
-    const int r105_square=effect==7&&r105_combo_square(enemy,p,body,player,rank);
+    const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,0);
     const int em27_punch = r105_square||original_em27_punch(enemy,p,effect)||em27_kick||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
@@ -6176,7 +6177,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
         (registered_md2_amplified_post(enemy,body,amplified_source,0)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
-    if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
+    const int r105_square=effect==7&&r105_combo_square(enemy,p,body,amplified_source,1);
+    if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
          !r102_at0b_em02_punch(enemy,p,effect)) ||
@@ -6692,7 +6694,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         return stop(frontier, 0x271d7c);
     const int charge_body=call->effect==0x2f&&!manager_active&&!amplified&&
         reaction==0x0301&&!p[0x2f6]&&!p[0x2f7]&&registered_em0a_body_take(enemy,0x2f);
-    if ((!charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
+    const int r105_square=take_effect==7&&!call->effect&&r105_combo_square(enemy,p,body,player,1);
+    if ((!r105_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&
             !standing &&
