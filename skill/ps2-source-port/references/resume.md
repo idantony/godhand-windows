@@ -7,6 +7,29 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R100 open gates and R101 private slot route
+
+- D/ids72all.json binds 75d1b533, both binaries, native72pipe.json
+  (445 selected, 20 optional outside the run) and seven launches.
+  D/tools72.log ran 1300 tests with one skip. arenaWest72 matched 20642
+  states and completed 20791. At 20772 both gate angles match their
+  targets, H03 is disabled and 12 of 19 are defeated. Stay in R100 for
+  New Game claims. GATE-REPLAY.ps1 uses west-gate64 through input 20583.
+- D/ids68writer.json binds the actual writer D/save68 and D/slotproof68
+  to 6f3503c9. Slot 2 in the private card holds R101 from R102. The cold
+  proof matched all 850 pairs, with room 101 at 687 and control at 740.
+  Preserve the movie schedule and sound waits through 454. Use normal
+  polling. D/ids69all.json covers the first two continuous Retry variants.
+- D/reload72 matched all 1425 pairs against batch/coldwait69/retry.
+  D/retry72 matched all 10315 against batch/retry69/retry. Both regain
+  control with 100 HP, one continue and zero cards. Branch at reload72
+  tick 1283. Reuse only controller input from long routes near 9570.
+  D/batch/rev72/alt retains full HP and removes 96 from the carrier in
+  four pairs by tick 1914. Direct CORE01 stops at 1965. The incomplete
+  tick is diagnostic only. D/batch/rev72/heat reaches depletion at 10125.
+  D/ids73.json covers the attached deflect fix and three focused replays.
+  D/batch/run73/kick and heat next stop at 26EE40.
+
 ## R100 all twelve credits and R101 contact coverage
 
 - D/ids65all.json binds D/source65 (2fd3452d), main, CPU, four launches and

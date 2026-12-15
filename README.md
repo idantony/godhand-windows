@@ -9,14 +9,23 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R100 New Game reached 12/12.** On `2fd3452d`, the room credited the
-last enemy at tick 20,055. Gene had 2 HP. The native CPU replay matched
-20,079 states from the independently recorded run. Both gates were still
-closed at the last paired check (20,065). Execution stopped in R100 at
-20,080, before we could verify passage into R101. This check covers game
-state and render commands. The prepared-save runs below remain separate.
-The Windows build and all 445 selected native tests passed on this snapshot.
-Twenty optional checks were outside this run.
+**R100 gates opened in New Game.** On `75d1b533`, the room credited
+defeat 12 of 12 at tick 20,055. At 20,772 both gates had reached their
+open angles and the blocking triangle was disabled. The room now counted
+19 enemies in total, with seven alive. Gene had 2 HP. The CPU replay
+matched 20,642 states from an earlier recording and completed tick 20,791
+in R100. Passage into R101 on this route remains unverified.
+
+**R101 save, cold load and Retry.** A separate run on `6f3503c9` started
+from a prepared R103 save, returned through R102 and wrote slot 2 on a
+private copy of the card. Loading that slot restored control in R101 with
+28 HP at tick 740. Two independent starts matched for 850 inputs and
+states. On `75d1b533`, the original Retry restored 100 HP after defeat.
+The short and continuous routes matched their own earlier recordings for
+1,425 and 10,315 steps respectively. The Windows build and 445 selected
+native tests passed on this snapshot. Twenty optional checks were outside
+the run. These CPU results cover game logic and render commands. The keycard
+fight and a continuous New Game playthrough remain unfinished.
 
 **R103 clear and return to R101.** A CPU replay on `83e685d8` loaded
 a copy of a prepared R103 save. Gene defeated all three waves and both
@@ -204,11 +213,18 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R100 新游戏达到 12/12。** 在 `2fd3452d` 上，房间在第 20,055 步登记最后一次击破，
-Gene 剩 2 点生命。原生 CPU 回放的 20,079 步状态与独立记录逐步一致。
-第 20,065 步最后一次同时检查两扇门时，门仍关闭。第 20,080 步执行停在 R100，
-尚未验证从这里进入 R101。这次核对了游戏状态与绘制命令，下面的预备存档路线仍单独验证。
-同一份源码的 Windows 构建和 445 项选定原生测试全部通过。另有 20 项可选检查未运行。
+**新游戏路线已打开 R100 的两扇门。** 在 `75d1b533` 上，第 20,055 步登记第 12 次击破，
+达到当时的 12/12。第 20,772 步两扇门都转到开启角度，拦路的碰撞三角形也已禁用。
+房间的敌人总数已升到 19，还有 7 名存活，Gene 剩 2 HP。CPU 回放的前 20,642 步状态与
+此前记录一致，完整执行到第 20,791 步，仍在 R100。尚未验证从这里进入 R101。
+
+**另一条路线已验证 R101 存档、重新启动读档和重试。** 在 `6f3503c9` 上，从 R103
+预备存档出发，经 R102 返回，用游戏内存档菜单写入记忆卡副本的 2 号槽。重新启动读档后，
+第 740 步在 R101 恢复操作，剩 28 HP。两次独立启动的 850 组输入和状态逐步一致。
+在 `75d1b533` 上，阵亡后使用原版重试能恢复到 100 HP。短路线和连续路线各自与
+此前记录核对了 1,425 步和 10,315 步。该版 Windows 构建和 445 项选定原生测试通过，
+另有 20 项可选检查未运行。CPU 回放验证游戏逻辑和绘制命令。持卡敌人战斗和从新游戏
+开始的连续通关仍未完成。
 
 **打完 R103 后返回 R101。** 在 `83e685d8` 上，CPU 回放从 R103 预备存档副本开始，
 清完三波敌人并击败双 Boss。两名 Boss 分别在第 7,232 和 8,140 步血量归零，

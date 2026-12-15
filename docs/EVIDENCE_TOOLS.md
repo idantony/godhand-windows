@@ -559,6 +559,30 @@ lock, request result, fade and destination together. The save map can
 wait indefinitely for a menu choice. Check the actual room and the
 return of player control before reporting a transition.
 
+## Produce a repeatable short route
+
+A certified save and the matching CPU binary can produce a new reference
+without an older recording of this slot. The example uses the return from
+R102, slot index 2 and the original load menu. Choose a fresh destination.
+
+```powershell
+python -B tools/record-slot-reload.py --writer $writer --receipt $receipt --destination $reload --slot 2 --room 0x101 --hp 28 --ticks 850 --sound-through-tick 454 --observe-from 490
+python -B tools/summarize-cpu-stops.py --triage --batch $shortBatch --batch $longBatch --output $newReport
+```
+
+Use the reference in `reload.json` only after the independent replay passes.
+The slot contents are private. Loading a save or choosing Retry can change
+the random stream. Compare each route against its own reference, then
+confirm the intended change on continuous play. For a completed prefix use
+`--through-tick`. Reserve `--retry-raw` with `--observe-before-stop` for
+a failed reference with a known last complete tick.
+
+Triage checks receipts and log hashes and reads the last observations to
+group similar stops. Inspect the caller, collision source, motion, sampled
+flags and retained power before sharing a fix. Keep full verification for
+acceptance. See [native test scheduling](native-pipeline.md) for the
+optional overlap of linking and ordered tests.
+
 ## Reopen a newly written card in a second CPU process
 
 Run the writer recording with `--expect-save-slot N`. In a separate

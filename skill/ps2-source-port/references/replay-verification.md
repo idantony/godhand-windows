@@ -1,5 +1,27 @@
 # Replay verification
 
+## Shorten the route with the game's own save menu
+
+First record a verified write on a disposable copy of the player's card.
+Start a new process through the normal load menu. Pin movie polling and
+any sound waits required before the load. Save that run as a candidate,
+start again independently and compare every input and state, slot contents,
+target room, HP and return of control. Keep the user profile read-only.
+A cold load or Retry can advance the RNG differently from continuous play.
+Compare each path to its own baseline. Transfer only controller inputs
+between paths, never a memory image. Confirm each fix on the long route.
+
+For this port, `record-slot-reload.py` performs the two launches. Use
+`proof/` as the reference. If the target is a later fight with low HP,
+try the real Game Over and Retry flow. Check the continue counter, HP,
+inventory and room together before branching. Use `summarize-cpu-stops.py
+--triage` with several batches to find the cheapest reproducer. Keep
+variant, issued MOT/SEQ and sampled flags separate even at the same PC.
+Full prefix verification remains mandatory for evidence. For hits during
+a combo, check every 2A8578 call and its delay slot. A zero low half of
+T1 executes the release at 2A85B8. Correct both the motion producer and
+all resumed consumers before interpreting a stale release flag.
+
 ## Avoid repeating the opening for every contact
 
 Group stops by the original dispatch and the invocation that owns the
