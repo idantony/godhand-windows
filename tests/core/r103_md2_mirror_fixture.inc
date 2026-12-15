@@ -22,6 +22,14 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
  static const struct {uint32_t state,pc;unsigned row,rank5;} cases[]={
   {0x0500,0x2130c8,0x830,0},{0x0700,0x213ea8,0x838,0},{0x01000700,0x213ea8,0x838,0},
   {0x0900,0x2147d0,0x854,0},{0x01000900,0x2147d0,0x84c,0},{0x02000900,0x2147d0,0,0},
+  {0x1500,0x21a538,0x8d8,0},{0x1500,0x21a538,0x8d8,1},
+  {0x1500,0x21a538,0x93c,0},{0x1500,0x21a538,0x93c,1},
+  {0x1500,0x21a538,0x918,0},{0x1500,0x21a538,0x918,1},
+  {0x1500,0x21a538,0x8cc,0},{0x1500,0x21a538,0x8cc,1},
+  {0x1500,0x21a538,0x924,0},{0x1500,0x21a538,0x924,1},
+  {0x1500,0x21a538,0x930,0},{0x1500,0x21a538,0x930,1},
+  {0x1500,0x21a538,0x8f0,0},{0x1500,0x21a538,0x8f0,1},
+  {0x1500,0x21a538,0x8e4,1},
   {0x4500,0x232500,0x8f0,0},{0x4500,0x232500,0x8f0,1},
   {0x4b00,0x234d30,0xc5c,1},{0x4b00,0x234d30,0xc5c,0}};
  for(unsigned trial=0;trial<sizeof(cases)/sizeof(*cases);trial++){
@@ -38,6 +46,38 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
   if(state==0x0500||state==0x02000900)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   const size_t row=cases[trial].row?cases[trial].row:(draw&1)?0x84c:0x854;
   const size_t mot=word(r+row),seq=word(r+row+(high?8:4));
+  const int melee=state==0x1500;
+  if(melee){
+   /* Exercise the actual 21CD78 selector. Seeds give first draw &3 of
+    * 0/1/2/3, a signed angle override, or the high-rank timed override. */
+   const unsigned seed=row==0x93c?25:row==0x8d8?16:row==0x918||row==0x924?3:
+    row==0x8f0?13:row==0x8e4?1:5;
+   gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   for(unsigned i=0;i<1+high+(row==0x8f0);i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   memcpy(p+0x618,&(float){row==0x924||row==0x930?6:1},4);
+   memcpy(p+0x760,&(float){row==0x8f0?1:0},4);
+   memcpy(p+0x5f4,&(uint32_t){row==0x8e4},4);
+   gh_motion_view clip;
+   CHECK(!gh_motion_open_mtb3(r,entry->resource.file_extent,mot,&clip)&&
+    seq<=entry->resource.file_extent-4&&!memcmp(r+seq,"SEQ",4));
+   CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0xc5c),word(r+0xc60),0,10,2)&&
+    !gh_actor_motion_parameters_supported(&m->b,word(r+0x8fc),word(r+0x900),0,10,2));
+   if(row==0x8d8){
+    memcpy(p+0x618,&(float){6},4);
+    CHECK(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2));
+    memcpy(p+0x618,&(float){1},4);
+   }
+   if(row==0x8f0){
+    memset(p+0x760,0,4);
+    CHECK(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2));
+    memcpy(p+0x760,&(float){1},4);
+   }
+   if(row==0x8e4){
+    memset(p+0x5f4,0,4);
+    CHECK(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2));
+    memcpy(p+0x5f4,&(uint32_t){1},4);
+   }
+  }
   if(!gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2))
    fprintf(stderr,"MD2 rejected state%X row%zX mot%zX seq%zX parts%u/%u\n",state,row,mot,seq,model.part_count,model.parts_allocated);
   CHECK(gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,2)&&
@@ -46,13 +86,13 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
    !gh_actor_motion_parameters_supported(&m->b,mot,seq,0,3,2)&&
    !gh_actor_motion_parameters_supported(&m->b,mot,seq,0x3f800000,10,2)&&
    !gh_actor_motion_parameters_supported(&m->b,mot,seq,0,10,0x42));
-  if((state==0x4b00||state==0x4500)&&word(r+row+4)!=word(r+row+8))
+  if((melee||state==0x4b00||state==0x4500)&&word(r+row+4)!=word(r+row+8))
    CHECK(!gh_actor_motion_parameters_supported(&m->b,mot,word(r+row+(high?4:8)),0,10,2));
   if((state&0xffffu)==0x0900&&state!=0x02000900){
    const size_t other=row==0x84c?0x854:0x84c;
    CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+other),word(r+other+4),0,10,2));
   }
-  if(state==0x4b00&&!high){
+  if((state==0x4b00||(melee&&row==0x8d8))&&!high){
    CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x8f0),word(r+0x8f4),0,10,2));
    for(unsigned bad=0;bad<15;bad++){
     gh_actor_motion_bindings b=m->b;
@@ -79,6 +119,7 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
     p[0x2f6]=p[0x2f7]=p[0x6ec]=0;p[0x17c3]=1;memcpy(p+0x54a,&(uint16_t){148},2);
    }
   }
+  if(melee)memset(p+0x5f4,0,4);
   enemy->b.canonical_rate=NULL;
   gh_enemy202_move move={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=cases[trial].pc};
   for(unsigned retry=0;retry<2;retry++){
@@ -90,6 +131,8 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
     call->model==live.model&&call->resource==r&&call->motion_offset==mot&&call->candidate_offset==seq&&
     call->flags==2&&!call->start_frame_bits&&call->blend_frames==10&&m->flags==2&&m->sequence_valid&&
     !memcmp(&expected,&init->random,sizeof(expected)));
+   if(melee)CHECK(word(p+0x2f4)==0x00011500u&&move.reaction_resource_offset==row&&
+    word(p+0x5f4)==(row==0x8e4)&&word(p+0x5f0)==(high?14u:10u));
    if(state==0x4b00)CHECK(word(p+0x2f4)==0x00014b00u&&word(p+0x5f0)==(high?39u:29u)&&word(p+0x5f4)==29);
   }
   enemy->b.canonical_rate=rate;
@@ -116,6 +159,6 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
  *live.model=model;*m=original;memcpy(p,saved,actor->view.size);
  for(unsigned i=0;i<model.parts_allocated;i++)memcpy(model.parts[i].bytes,parts+0x220u*i,0x220);
  memcpy(score,&old_score,4);init->random=initial;free(saved);free(parts);
- printf("PASS R103 MD2 stamp%u 05/07/09/45/4B real mirrored Move C1, rank1/5, 3 grab ticks, retained RNG and retry, 15 ownership and state refusals\n",stamp);
+ printf("PASS R103 MD2 stamp%u 05/07/09/15 (eight rows)/45/4B real mirrored Move C1, rank1/5, 3 grab ticks, retained RNG and retry, 15 ownership and state refusals\n",stamp);
  fflush(stdout);return 0;
 }

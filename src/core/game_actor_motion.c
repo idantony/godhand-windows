@@ -781,7 +781,27 @@ static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_
     rd(b->resource+0x540)==motion&&rd(b->resource+0x544)==candidate;
 }
 
-/* EM04's own MD2 shares EM02's skeleton checks below. These five calls
+/* 437170 dispatches dependency 20A to 21CD78. The selector has already
+ * drawn the row, including the angle and timed overrides. Validate the
+ * matching pair without consuming another draw or mixing rank-five SEQs. */
+static int arena_md2_attack_pair(const uint8_t *p,const uint8_t *resource,
+ size_t motion,size_t candidate,unsigned rank)
+{
+ const float distance=scalar(p+0x618),face=scalar(p+0x760);
+ const uint32_t timed=rd(p+0x5f4);
+ if(!isfinite(distance)||!isfinite(face)||timed>1||(timed&&rank<2))return 0;
+ const unsigned delta=rank==5?8:4;
+ if(timed)return motion==rd(resource+0x8e4)&&candidate==rd(resource+0x8e4+delta);
+ if(face>0.52359879f&&motion==rd(resource+0x8f0)&&candidate==rd(resource+0x8f0+delta))return 1;
+ static const uint16_t rows[2][4]={{0x93c,0x8d8,0x918,0x8cc},{0x8cc,0x8cc,0x924,0x930}};
+ for(unsigned i=0;i<4;i++){
+  const size_t row=rows[distance>=2.89f][i];
+  if(motion==rd(resource+row)&&candidate==rd(resource+row+delta))return 1;
+ }
+ return 0;
+}
+
+/* EM04's own MD2 shares EM02's skeleton checks below. These six calls
  * alone add mirror2 at start0/blend10, with raw t1 zero in each caller.
  * Keep the original per-action pair, including the rank-five SEQ switch. */
 static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion,
@@ -801,6 +821,7 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
   if(variant>2)return 0;
   row=variant==1?0x84c:0x854;
   break;
+ case 0x1500: if(variant)return 0;row=0;break; /* 21F658 */
  case 0x4500: if(variant)return 0;row=0x8f0;break; /* 232FA0 */
  case 0x4b00: if(variant)return 0;row=0xc5c;break; /* 23566C */
  default:return 0;
@@ -811,10 +832,11 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
     owner->b.work!=b->work||owner->b.resource!=b->resource||owner->b.resource_bytes!=b->resource_bytes)return 0;
  if(state==0x0900&&variant==2&&motion==rd(b->resource+0x84c)&&candidate==rd(b->resource+0x850))return 1;
  unsigned rank=1;
- if(state==0x4500||state==0x4b00){
+ if(state==0x1500||state==0x4500||state==0x4b00){
   const gh_enemy_entry_bindings *entry=&model->enemy_entry->b;
   if(gh_core_save_game_level_001fa010(entry->save,entry->boot_elf,entry->boot_elf_bytes,&rank)||!rank)return 0;
  }
+ if(state==0x1500)return arena_md2_attack_pair(p,b->resource,motion,candidate,rank);
  return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+(rank==5?8:4));
 }
 
