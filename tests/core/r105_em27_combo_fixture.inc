@@ -449,11 +449,16 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    enemy->entry.request.appearance=0;a[0x2f7]=1;put(a+0x6ec,0);
   }
+  /* Exercise the zero-impulse recovery and the variant-one counter.
+   * 23AFD8 receives a fresh 6900 and does not read the old Take. */
+  const int from_recovery=recoil&&counter==2;
+  if(from_recovery)a[0x2f7]=0;
   for(unsigned step=0;step<4;step++){
    if(step==2)a[0x2f6]=2;
    gh_enemy202_move frame={.stage=10,.pending_ai_pc=0x23afd8};
    const int status=gh_enemy202_move_00208be0(&frame,enemy,&player,elf,elfBytes);
    const size_t clip=step<2?0x39c:0x3a4;
+   if(step<2)C(from_recovery?!word(a+0x604):(word(a+0x604)&0x80000000u));
    if(!step)C(!gh_game_mt_next_0030f348(&expected,&probe)&&!gh_game_mt_next_0030f348(&expected,&retry));
    if(frame.frontier!=0x26ef60)fprintf(stderr,"R105 hit step%u pc%X stage%u state%X status%d\n",
      step,frame.frontier,frame.substate67_stage,word(a+0x2f4),status);
@@ -463,7 +468,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
      m->original_call.flags==(counter==2?2:0)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
-  puts("PASS R105 EM27 restores HP, waits on 7C and advances both variant 1 counter motions");
+  puts("PASS R105 EM27 restores HP, waits on 7C and advances both counter motions");
   goto release_contact;
  }
  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);

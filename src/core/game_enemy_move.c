@@ -8785,9 +8785,10 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     const int card_counter=!devil&&half(p+0x2f4)==0x6900&&p[0x2f6]<=3&&p[0x2f7]<=1&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,actor);
     /* 43A640[227 - 202] and 43A840[227 - 205] select 23B074 and
-     * 23B454. Keep the exchanged MD0 owner for both calls. */
+     * 23B454. 23B298 skips the impulse for variant zero. Both
+     * variants keep the same exchanged MD0 clips and release rules. */
     const int exchanged_counter=!devil&&dependency==0x227&&half(p+0x2f4)==0x6900&&
-        p[0x2f7]==1&&p[0x2f6]<=3&&p[0x17c3]<=1&&
+        p[0x2f7]<=1&&p[0x2f6]<=3&&p[0x17c3]<=1&&
         registered_motion(&s->runtime)&&registered_own_motion_resource(s)&&
         gh_enemy_entry_model_is_r105_em27(motion->b.model)&&!word(p+0x6ec)&&positive_hp(p)&&
         (!p[0x2f6]||(bound_recovery_row(s,p[0x2f6]==3?0x3a4:0x39c)&&

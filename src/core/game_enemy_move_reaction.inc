@@ -4,10 +4,7 @@ static gh_actor_motion_status triangle_recovery_00274238(gh_enemy202_move *s,uin
     if(!s->enemy&&!transform)return stop(s,0x274238,GH_ACTOR_MOTION_UNSUPPORTED);
     const gh_enemy_entry *entry=s->enemy?&s->enemy->entry:s->runtime.entry;
     uint32_t pc=0;
-    /* 24F5FC invokes 274238(0). Both twins select the 274310 short
-     * table through 447130[dependency-204]. */
-    const int short_arm=transform||s->pending_ai_pc==0x24f050;
-    gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,heat_category(s),short_arm,&pc);
+    gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,heat_category(s),&pc);
     if(status)return stop(s,pc,status);
     enemy_decision(p,0,0x69,0);
     s->state1_phase=17;

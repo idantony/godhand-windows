@@ -3654,7 +3654,7 @@ static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
          * 27428C, EM14/15 use 274310. Retry sound only after this commit. */
         uint32_t pc;
         gh_actor_motion_status status=gh_enemy_counter_duration_00274238(
-            &enemy->entry,rank,word(p+0x564)!=0x20a,&pc);
+            &enemy->entry,rank,&pc);
         if(status)return stop(frontier,status==GH_ACTOR_MOTION_CALLEE?0x274448:pc);
         p[0x2f4]=0;p[0x2f5]=0x69;p[0x2f6]=0;p[0x2f7]=1;
         call->pressure_sound=(gh_motion_sound_request){.model=motion->b.model,
@@ -4002,8 +4002,7 @@ static gh_actor_motion_status counter_cue_00274238(
         return stop(frontier,0x274238);
     uint8_t *p=entry->object.view.bytes;
     if(!call->phase){
-        gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,rank,
-            domain==COUNTER_TRANSFORM||domain==COUNTER_BOSS_FRONT,frontier);
+        gh_actor_motion_status status=gh_enemy_counter_duration_00274238(entry,rank,frontier);
         if(status)return status;
         p[0x2f4]=p[0x2f6]=0;
         p[0x2f5]=0x69;
@@ -6131,8 +6130,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         uint32_t duration=0;
                         const int refresh_timer=!(word(p+0x16d0)&0x2000u);
                         if(refresh_timer){
-                            const gh_counter_timer_arm arm=r104_counter?GH_COUNTER_TIMER_R104_FIXED:
-                                em27_counter?GH_COUNTER_TIMER_EM27:GH_COUNTER_TIMER_ORDINARY;
+                            const gh_counter_timer_arm arm=gh_enemy_counter_profile_00274238(word(p+0x564));
                             uint32_t pc;
                             if(gh_enemy_counter_delay_00274238(arm,rank,&random_state,&duration,&pc))
                                 return stop(frontier,pc);

@@ -7,14 +7,15 @@
 extern "C" {
 #endif
 
-/* Internal 274238 calculation. Callers authenticate the actor and select
- * the already supported arm before requesting a timer refresh. */
+/* Original 447130 dispatch uses the live dependency, including exchanges. */
 typedef enum {
     GH_COUNTER_TIMER_ORDINARY,
     GH_COUNTER_TIMER_SHORT,
     GH_COUNTER_TIMER_EM27,
-    GH_COUNTER_TIMER_R104_FIXED
+    GH_COUNTER_TIMER_ZERO
 } gh_counter_timer_arm;
+
+gh_counter_timer_arm gh_enemy_counter_profile_00274238(uint32_t dependency);
 
 /* Consume at most one jitter draw from the supplied stream. On failure
  * both the stream and the result are unchanged. The caller owns the
@@ -22,10 +23,10 @@ typedef enum {
 gh_actor_motion_status gh_enemy_counter_delay_00274238(gh_counter_timer_arm arm,
     unsigned rank, gh_game_mt *random, uint32_t *delay_bits, uint32_t *frontier);
 
-/* Existing Move and Take entry point. short_arm is exactly 0 or 1.
+/* Live Move and Take entry point.
  * The 2000 flag bypasses the refresh after validating the arguments. */
 gh_actor_motion_status gh_enemy_counter_duration_00274238(const struct gh_enemy_entry *entry,
-    unsigned rank, int short_arm, uint32_t *frontier);
+    unsigned rank, uint32_t *frontier);
 
 #ifdef __cplusplus
 }

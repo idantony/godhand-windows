@@ -18,6 +18,7 @@ static uint32_t timer_bits(unsigned base,uint32_t draw,int jitter){
  uint64_t n=(uint64_t)base<<29;
  if(jitter){uint32_t x=draw>>1;unsigned top=0;for(uint32_t v=x;v>>=1;)++top;
   if(top>23)x=(x>>(top-23))<<(top-23);n+=x;}
+ if(!n)return 0;
  unsigned top=0;for(uint64_t v=n;v>>=1;)++top;
  return ((top-29+127)<<23)|((uint32_t)(n>>(top-23))&0x7fffffu);
 }
@@ -211,7 +212,7 @@ static void check_staged_delay(void)
   {GH_COUNTER_TIMER_ORDINARY,{40,30,20,20,15}},
   {GH_COUNTER_TIMER_SHORT,{10,8,6,6,5}},
   {GH_COUNTER_TIMER_EM27,{15,13,12,12,10}},
-  {GH_COUNTER_TIMER_R104_FIXED,{10,10,10,10,10}}
+  {GH_COUNTER_TIMER_ZERO,{0,0,0,0,0}}
  };
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
  fenv_t saved;C(!feholdexcept(&saved));
@@ -222,10 +223,11 @@ static void check_staged_delay(void)
    seed=123+rank;gh_game_mt_seed_0030f2b0(&staged,seed);
    C(!gh_game_mt_next_0030f348(&staged,&draw)&&!gh_game_mt_next_0030f348(&staged,&draw));
    gh_game_mt expected=staged;
-   if(rank<5)C(!gh_game_mt_next_0030f348(&expected,&draw));
+   const int jitter=rank<5&&arms[a].arm!=GH_COUNTER_TIMER_ZERO;
+   if(jitter)C(!gh_game_mt_next_0030f348(&expected,&draw));
    C(!fesetround(modes[m])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
    C(!gh_enemy_counter_delay_00274238(arms[a].arm,rank,&staged,&delay,&pc)&&!pc);
-   C(timer_bits(arms[a].base[rank-1],draw,rank<5)==delay);
+   C(timer_bits(arms[a].base[rank-1],draw,jitter)==delay);
    C(!memcmp(&staged,&expected,sizeof(staged)));
    C(fegetround()==modes[m]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);
   }

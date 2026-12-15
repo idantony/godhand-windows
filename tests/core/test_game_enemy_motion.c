@@ -1,4 +1,5 @@
 #include "game_enemy_motion.h"
+#include "elf_file_span.h"
 #include "game_actor_motion_ik.h"
 #include <math.h>
 #include <fenv.h>
@@ -1235,35 +1236,46 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
 #include "registered_em00_escape_counter_fixture.inc"
 #include "registered_em00_getup_fixture.inc"
 #include "registered_em00_choice_fixture.inc"
-static void check_counter_duration(void)
+static void check_counter_duration(const uint8_t *elf,size_t size)
 {
+ const uint8_t *table=gh_elf_file_span(elf,size,0x447130,123*4);
+ C(table);
+ const uint32_t branches[]={0x27428c,0x274310,0x27438c,0x274384};
+ for(unsigned i=0;i<123;i++){
+  const unsigned arm=gh_enemy_counter_profile_00274238(0x204+i);
+  C(arm<4&&read_word(table+4*i)==branches[arm]);
+ }
+ C(gh_enemy_counter_profile_00274238(0x203)==GH_COUNTER_TIMER_ORDINARY&&
+   gh_enemy_counter_profile_00274238(0x27f)==GH_COUNTER_TIMER_ORDINARY&&
+   gh_enemy_counter_profile_00274238(UINT32_MAX)==GH_COUNTER_TIMER_ORDINARY);
+ const uint32_t dependencies[]={0x200,0x220,0x227,0x278};
  uint8_t actor[0x1740],expected_actor[0x1740];gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
  gh_enemy_entry entry={0};entry.b.init=init;entry.object.view.bytes=actor;entry.object.view.size=sizeof(actor);
- const float base[2][5]={{40,30,20,20,15},{10,8,6,6,5}};
- for(unsigned arm=0;arm<2;++arm)for(unsigned rank=1;rank<=5;++rank)for(unsigned held=0;held<2;++held){
-  memset(actor,0xa5,sizeof(actor));word_at(actor+0x16d0,held?0x2000:0);memcpy(expected_actor,actor,sizeof(actor));
+ const float base[4][5]={{40,30,20,20,15},{10,8,6,6,5},{15,13,12,12,10},{0}};
+ for(unsigned arm=0;arm<4;++arm)for(unsigned rank=1;rank<=5;++rank)for(unsigned held=0;held<2;++held){
+  memset(actor,0xa5,sizeof(actor));word_at(actor+0x564,dependencies[arm]);word_at(actor+0x16d0,held?0x2000:0);memcpy(expected_actor,actor,sizeof(actor));
   gh_game_mt_seed_0030f2b0(&init->random,0x12345678);gh_game_mt expected=init->random;
   if(!held){
    fenv_t env;C(!feholdexcept(&env)&&!fesetround(FE_TOWARDZERO));volatile float timer=base[arm][rank-1];
-   if(rank<5){uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(rank<5&&arm!=GH_COUNTER_TIMER_ZERO){uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));
     const uint32_t unit_bits=gh_frame_unit_bits_0030f518_word(draw);float unit;memcpy(&unit,&unit_bits,4);
     volatile float delta=unit*4.0f;timer=timer+delta;
    }
    float value=timer;C(!fesetenv(&env));memcpy(expected_actor+0x173c,&value,4);
   }
-  uint32_t pc=0;C(!gh_enemy_counter_duration_00274238(&entry,rank,(int)arm,&pc)&&!pc&&
+  uint32_t pc=0;C(!gh_enemy_counter_duration_00274238(&entry,rank,&pc)&&!pc&&
     !memcmp(actor,expected_actor,sizeof(actor))&&!memcmp(&init->random,&expected,sizeof(expected)));
  }
  for(unsigned bad=0;bad<4;++bad){
   memcpy(expected_actor,actor,sizeof(actor));gh_game_mt expected=init->random;uint32_t pc=0;
   if(bad==3)entry.object.view.size=0x173f;
-  C(gh_enemy_counter_duration_00274238(&entry,bad==0?0:bad==1?6:1,bad==2?2:1,&pc)&&pc==0x274238&&
+  C(gh_enemy_counter_duration_00274238(bad==2?NULL:&entry,bad==0?0:bad==1?6:1,&pc)&&pc==0x274238&&
    !memcmp(actor,expected_actor,sizeof(actor))&&!memcmp(&init->random,&expected,sizeof(expected)));
  }
- free(init);puts("PASS original274238 default/own220 timer ranks1..5, held2000 no-op, exact full actor/MT and invalid parameter refusal");
+ free(init);puts("PASS original274238 all 123 ELF branches and four timer profiles ranks1..5, held2000 no-op, exact full actor/MT and invalid parameter refusal");
 }
 
-int main(int argc,char**argv){check_counter_duration();C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
+int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],argc==3?argv[2]:NULL);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));
  size_t core_n;uint8_t*core=load(d,"etc/core_usa.bin",&core_n);gh_bundle cb;gh_bundle_entry idd;C(!gh_bundle_open(core,core_n,&cb)&&!gh_id_find_language_data(&cb,&idd));gh_id_state*ids=calloc(1,sizeof(*ids));C(ids&&!gh_id_system_init_002acc70(ids,&idd));gh_id_runtime*runtime;C(!gh_id_runtime_create(ids,1,&runtime)&&!gh_id_runtime_set_path_policy(runtime,GH_ID_PATH_REFERENCE_NEAREST));
  gh_stage_slots global_slots={0},room_slots={0};gh_game_objects*global,*objects;C(!gh_game_objects_create(&global_slots,0,&global)&&!gh_game_objects_create(&room_slots,1,&objects));C(!gh_stage_slots_reset(&global_slots,heap)&&!gh_stage_slots_reset(&room_slots,heap));int added;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,em,m,&added)&&added==1);C(!gh_game_objects_set_file_extent(objects,0x202,em,m));
@@ -1293,7 +1305,7 @@ int main(int argc,char**argv){check_counter_duration();C(argc==2||argc==3);check
  }
  C(fegetround()==modes[mode]);}C(!fesetround(FE_TONEAREST));
  raw[0x186b]=1;saved[0x1f]=0;uint32_t newgame=0x4000000;memcpy(saved+0x14,&newgame,4);hp=(gh_enemy_hp){0};C(gh_enemy_hp_initialize_00202b88(&hp,&tail,GH_EM_NUMERIC_EXACT)==GH_ACTOR_MODEL_UNSUPPORTED&&hp.hp==148);newgame=0;memcpy(saved+0x14,&newgame,4);
- size_t en=(size_t)gh_disc_boot_elf_size(d);C(en);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));
+ size_t en=(size_t)gh_disc_boot_elf_size(d);C(en);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));check_counter_duration(elf,en);gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,en));
  west_triangle_entry(elf,(size_t)en);
   west_opening_counter_entry(elf,(size_t)en,em,m);
   west_om307_fall_entry(elf,(size_t)en,em,m);
