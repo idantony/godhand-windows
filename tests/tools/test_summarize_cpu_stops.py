@@ -16,6 +16,7 @@ stops = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(stops)
 PC = '0020A7E0'
 PLAYER_PC = '0012C0F8'
+SOUND_PC = '002CBF78'
 
 
 def strict(guard='hit.reaction', state=6400, **extra):
@@ -57,6 +58,38 @@ def enemy_chain(source_stamp=3, effect=46):
                 runtime_dependency=515, state=0, phase=1, variant=0, hp=74,
                 flags16d0=8, flags16d4=16, death_context={'sequence_flags': 1})
     return (stops.DAMAGE, damage), (stops.STRICT, caller), (stops.ENEMY, move)
+
+
+def sound_chain(player=False):
+    bank, program, frame = (0, 0x11c, 25) if player else (8, 6, 9)
+    actor = view(256, 0, 0, 0x801, 82) if player else view(516, 5, 522, 0x1500, 148)
+    if player:
+        actor.update(phase=3, state_word=0x30801)
+    motion = dict(bound=1, complete=1, sequence_valid=1, stage=1, pending=4, owner_matches=1,
+                  request_matches=1, model_matches=1, work_matches=1,
+                  resource_bytes=8192, motion_offset=256, sequence_offset=512)
+    seq = dict(bank=bank, program=program, part=-1, flags=0, actor=actor,
+               claims_sequence=1, valid_sequence=int(not player), resolved_origin=int(not player),
+               record_index=int(not player), record_words=[program << 16 | frame, 0, int(not player)],
+               motion=motion)
+    voice = dict(bank=bank, program=program, part=-1, flags=0, kind=actor['kind'], update=0,
+                 dependency=actor['dependency'], actor_state_known=1, actor_state=actor['state'],
+                 actor_phase=actor['phase'], actor_variant=0)
+    request = dict(requested_bank=bank, requested_program=program, part=-1, actor=actor, status=3,
+                   disposition='request_failed', returned_handle=0, frontier=int(SOUND_PC, 16),
+                   sequence_origin=1, resolved_origin=1)
+    if player:
+        stop = (stops.PLAYER, dict(pc=SOUND_PC, stage=15, function='hurt_paired_grab', hp=82, state=0x30801,
+                                   sound=dict(bank=0, program=0xd7), owner=actor, take_owner_is_player=True))
+    else:
+        stop = (stops.ENEMY, dict(pc=SOUND_PC, stage=10, hp=148, stamp=5, runtime_dependency=522,
+                                  state=0x1500, phase=1, variant=0,
+                                  death_context=dict(motion_offset=256, sequence_offset=512)))
+    return (stops.REQUEST, request), (stops.SEQUENCE, seq), stop, voice
+
+
+def voice_line(voice):
+    return stops.VOICE + ' ' + json.dumps(voice)
 
 
 class StopSummaryTests(unittest.TestCase):
@@ -196,6 +229,74 @@ class StopSummaryTests(unittest.TestCase):
         self.assertEqual(short['marker']['line'], 4170)
         self.assertNotEqual(long['recorded_inputs']['card_manifest_sha256'],
                             short['recorded_inputs']['card_manifest_sha256'])
+
+    def test_sequence_stop_uses_failed_request_and_preserves_unverified_claim(self):
+        request, sequence, enemy, voice = sound_chain()
+        _, claim, player, snapshot = sound_chain(player=True)
+        success = (stops.REQUEST, dict(status=0, disposition='voice_prepared', requested_program=180))
+        result = stops.summarize([
+            self.case('enemy', success, request, sequence, enemy, pc=SOUND_PC, post=[voice_line(voice)]),
+            self.case('player', claim, player, pc=SOUND_PC, post=[voice_line(snapshot)],
+                      player=[82, 1, 0, 1, 8, 3])])
+        self.assertEqual(result['excluded'], [])
+        self.assertEqual(result['frontier_evidence_args'], ['--address', SOUND_PC])
+        by_tag = {g['reason']['tag']: g['variants'][0]['context'] for g in result['groups']}
+        e, p = by_tag[stops.ENEMY], by_tag[stops.PLAYER]
+        self.assertEqual((e['voice.bank'], e['voice.program'], e['seq.raw_bank']), (8, 6, 1))
+        self.assertEqual((e['actor.kind'], e['actor.state'], e['actor.phase']), (516, 0x1500, 1))
+        self.assertEqual((e['seq.record_index'], e['seq.frame'], e['seq.valid_sequence']), (1, 9, 1))
+        self.assertEqual((p['voice.bank'], p['voice.program'], p['sound.program']), (0, 0x11c, 0xd7))
+        self.assertEqual((p['seq.record_index'], p['seq.frame'], p['seq.valid_sequence']), (0, 25, 0))
+        self.assertIn('seq_claim[record_index=0 frame=25', stops.summary_text(result))
+        self.assertIn('frame_sound[bank=0x0 program=0xD7]', stops.summary_text(result))
+
+    def test_no_sequence_or_voice_from_prior_ticks_or_unpaired_diagnostics(self):
+        request, seq, stop, voice = sound_chain()
+        cases = [self.case('old', stop, pc=SOUND_PC, earlier=[request, seq], post=[voice_line(voice)]),
+                 self.case('no_pc', seq, stop, pc=SOUND_PC),
+                 self.case('request_only', request, stop, pc=SOUND_PC)]
+        result = stops.summarize(cases)
+        self.assertEqual(result['excluded'], [])
+        group, = result['groups']
+        self.assertEqual(len(group['variants']), 2)
+        first, second = group['variants']
+        self.assertEqual(len(first['runs']), 2)
+        self.assertNotIn('voice.bank', first['context'])
+        self.assertEqual(second['context']['voice.program'], 6)
+        self.assertNotIn('seq.frame', second['context'])
+
+    def test_same_voice_at_frame_zero_is_a_distinct_variant(self):
+        _, seq, stop, voice = sound_chain()
+        zero = (stops.SEQUENCE, dict(seq[1], record_words=[6 << 16, 0, 1]))
+        result = stops.summarize([self.case(name, record, stop, pc=SOUND_PC, post=[voice_line(voice)])
+                                  for name, record in [('zero', zero), ('nine', seq)]])
+        self.assertEqual(result['excluded'], [])
+        group, = result['groups']
+        self.assertEqual([v['context']['seq.frame'] for v in group['variants']], [0, 9])
+
+    def test_conflicting_voice_actor_record_or_marker_order_is_excluded(self):
+        request, seq, stop, voice = sound_chain()
+        direct, claim, player, snapshot = sound_chain(player=True)
+        tail = [voice_line(voice)]
+        cases = [self.case('late', stop, seq, pc=SOUND_PC, post=tail),
+                 self.case('unresolved', (stops.REQUEST, dict(direct[1], sequence_origin=0, resolved_origin=0)),
+                           claim, player, pc=SOUND_PC, post=[voice_line(snapshot)]),
+                 self.case('two', seq, seq, stop, pc=SOUND_PC, post=tail),
+                 self.case('second_voice', seq, stop, pc=SOUND_PC, post=tail * 2),
+                 self.case('wrong_program', seq, stop, pc=SOUND_PC, post=[voice_line(dict(voice, program=180))]),
+                 self.case('wrong_phase', seq, stop, pc=SOUND_PC, post=[voice_line(dict(voice, actor_phase=2))]),
+                 self.case('wrong_pc', (stops.REQUEST, dict(request[1], frontier=0)), seq, stop,
+                           pc=SOUND_PC, post=tail)]
+        for i, change in enumerate((dict(record_words=[0, 1, False]), dict(record_words=[1, 0]),
+                                    dict(record_index=True), dict(flags=False),
+                                    dict(record_index=100000), dict(actor=dict(seq[1]['actor'], stamp=6)),
+                                    dict(motion=dict(seq[1]['motion'], sequence_offset=144)),
+                                    dict(motion=dict(seq[1]['motion'], owner_matches=0)))):
+            cases.append(self.case(str(i), (stops.SEQUENCE, dict(seq[1], **change)), stop,
+                                   pc=SOUND_PC, post=tail))
+        result = stops.summarize(cases)
+        self.assertEqual(len(result['excluded']), len(cases))
+        self.assertEqual(result['totals']['runs'], 0)
 
     def test_take_uses_packet_and_source_not_cached_sound(self):
         cases = [self.case(str(i), *chain, pc=PLAYER_PC) for i, chain in enumerate((

@@ -20,6 +20,9 @@ ENEMY = 'QA_ENEMY_STOP'
 STOP_TAGS = (STRICT, TAKE, PLAYER, DAMAGE, ENEMY, 'QA_IMPACT_STOP')
 ACTOR = ('kind', 'stamp', 'dependency', 'state', 'phase', 'variant', 'hp')
 CONTACT = ('effect', 'power', 'bank', 'program', 'flags')
+REQUEST = 'NATIVE_ATTACHED_SOUND_REQUEST'
+SEQUENCE = 'NATIVE_SEQUENCE_SOUND_STOP'
+VOICE = 'CPU_REPLAY_VOICE'
 
 
 def record(data):
@@ -93,7 +96,7 @@ def recorded_prefix(case, bound, proof, size, launch, exit_code):
                 recorded_inputs=recorded_inputs(launch))
 
 
-def terminal_markers(path, terminal, *, stopped=True):
+def terminal_markers(path, terminal, *, stopped=True, sounds=None):
     """Use only markers between the final applied sample and its state."""
     with path.open('rb') as stream:
         start = max(0, path.stat().st_size - 256 * 1024)
@@ -110,6 +113,19 @@ def terminal_markers(path, terminal, *, stopped=True):
             in_frame = watch.raw_record(raw.decode('ascii'))[0] == terminal['tick']
         elif tag == watch.STATE and in_frame:
             in_frame, ended = False, True
+        elif sounds is not None and stopped and (in_frame or ended) and tag in (REQUEST, SEQUENCE, VOICE):
+            # The probe prints its final voice snapshot after QA_NATIVE_STATE.
+            # Request and sequence diagnostics belong inside the applied tick.
+            event = record(body)
+            if tag == REQUEST and type(event.get('status')) is int and event['status'] == 0:
+                if event.get('disposition') == 'request_failed':
+                    raise ValueError('conflicting sound request status')
+                continue
+            if (tag == VOICE) != ended or (in_frame and markers) or tag in sounds:
+                raise ValueError('ambiguous or misplaced sound diagnostic')
+            if tag == REQUEST and SEQUENCE in sounds:
+                raise ValueError('sound failure after sequence stop')
+            sounds[tag] = event
         elif tag in STOP_TAGS and ended:
             raise ValueError('stop marker after terminal state')
         elif tag in STOP_TAGS and in_frame:
@@ -177,6 +193,92 @@ def actor(row, key, *, enemy):
         raise ValueError('invalid ' + key + ' state')
     require(view, 'state_word', view['state'] | view['phase'] << 16 | view['variant'] << 24)
     return view
+
+
+def sound_context(sounds, markers, terminal):
+    """Bind a failure within the terminal tick. A trailing snapshot alone has no tick."""
+    request, seq, voice = (sounds.get(tag) for tag in (REQUEST, SEQUENCE, VOICE))
+    if request is None and (seq is None or voice is None):
+        return {}
+    if request is not None:
+        require(request, 'frontier', int(terminal['frontier'], 16))
+        require(request, 'disposition', 'request_failed')
+        require(request, 'returned_handle', 0)
+        integers(request, ('status', 'requested_bank', 'requested_program'))
+        if not request['status']:
+            raise ValueError('missing failed sound status')
+    event = seq if seq is not None else request
+    if seq is not None:
+        integers(seq, ('bank', 'program', 'flags', 'claims_sequence', 'valid_sequence', 'resolved_origin'))
+        if not seq['resolved_origin'] <= seq['valid_sequence'] <= seq['claims_sequence'] <= 1:
+            raise ValueError('conflicting SEQ origin')
+        # se_voice rejects failed claims at 2CBF78 before request_attached_origin.
+        if seq['claims_sequence'] and not seq['valid_sequence'] and (
+                request is not None or terminal['frontier'].upper() != '002CBF78'):
+            raise ValueError('conflicting rejected SEQ claim')
+        bank, program = seq['bank'], seq['program']
+        if request is not None:
+            for key, value in dict(requested_bank=bank, requested_program=program, part=seq['part'],
+                                   actor=seq['actor'], sequence_origin=seq['valid_sequence'],
+                                   resolved_origin=seq['resolved_origin']).items():
+                require(request, key, value)
+    else:
+        bank, program = request['requested_bank'], request['requested_program']
+    if type(event.get('part')) is not int:
+        raise ValueError('invalid voice part')
+    rows = dict(markers)
+    enemy = ENEMY in rows
+    view = actor(event, 'actor', enemy=enemy)
+    if voice is not None:
+        expected = dict(bank=bank, program=program, part=event['part'], kind=view['kind'],
+                        actor_state_known=1, actor_state=view['state'], actor_phase=view['phase'],
+                        actor_variant=view['variant'], update=0)
+        if enemy:
+            expected['dependency'] = view['dependency']
+        if seq is not None:
+            expected['flags'] = seq['flags']
+        for key, value in expected.items():
+            require(voice, key, value)
+    if enemy:
+        move = rows[ENEMY]
+        for key in ('stamp', 'state', 'phase', 'variant', 'hp'):
+            require(move, key, view[key])
+        require(move, 'runtime_dependency', view['dependency'])
+    elif PLAYER in rows:
+        check_player(view, terminal)
+        require(rows[PLAYER], 'state', view['state_word'])
+        require(rows[PLAYER], 'hp', view['hp'])
+        if rows[PLAYER].get('take_owner_is_player') is True:
+            require(rows[PLAYER]['owner'], 'kind', view['kind'])
+    else:
+        return {}
+    fields = {'voice.bank': bank, 'voice.program': program, 'voice.part': event['part']}
+    for key in ('kind', 'state', 'phase', 'variant', 'hp'):
+        fields['actor.' + key] = view[key]
+    if seq is not None and seq['claims_sequence']:
+        # record_words contains the pending 12-byte request even if the
+        # sequence proof failed. Preserve that distinction through reporting.
+        words, motion = seq['record_words'], seq['motion']
+        if (not isinstance(words, list) or len(words) != 3 or
+                any(type(v) is not int or not 0 <= v <= 0xffffffff for v in words)):
+            raise ValueError('invalid SEQ record words')
+        integers(seq, ('record_index',))
+        integers(motion, ('motion_offset', 'sequence_offset', 'resource_bytes'))
+        for key in ('bound', 'complete', 'sequence_valid', 'stage', 'owner_matches',
+                    'request_matches', 'model_matches', 'work_matches'):
+            require(motion, key, 1)
+        require(motion, 'pending', 4)
+        if (seq['record_index'] >= 65535 or motion['motion_offset'] + 8 > motion['resource_bytes'] or
+                motion['sequence_offset'] + 32 + 12 * (seq['record_index'] + 1) > motion['resource_bytes']):
+            raise ValueError('SEQ request outside motion resource')
+        if enemy and 'death_context' in move:
+            for key in ('motion_offset', 'sequence_offset'):
+                require(move['death_context'], key, motion[key])
+        fields.update({'seq.record_index': seq['record_index'], 'seq.frame': words[0] & 0xffff,
+                       'seq.valid_sequence': seq['valid_sequence'], 'seq.resolved_origin': seq['resolved_origin'],
+                       'seq.raw_bank': words[2] & 255, 'seq.raw_sound': words[0] >> 16,
+                       'seq.motion_offset': motion['motion_offset'], 'seq.sequence_offset': motion['sequence_offset']})
+    return fields
 
 
 def player_take(take, frame):
@@ -397,7 +499,8 @@ def inspect_case(case, route=None, executable=None):
     run['room'] = terminal.get('room')
     if route is not None:
         batch_outcome(case, route, executable, launch, bound, proof, run)
-    markers = terminal_markers(path, terminal, stopped=terminal['phase'] == 1)
+    sounds = {}
+    markers = terminal_markers(path, terminal, stopped=terminal['phase'] == 1, sounds=sounds)
     if route is not None and 'terminal_source_stops' in proof:
         saved = proof['terminal_source_stops']
         if not isinstance(saved, list) or any(not isinstance(row, dict) for row in saved):
@@ -408,6 +511,10 @@ def inspect_case(case, route=None, executable=None):
     reason = context = None
     if markers:
         reason, context, run['marker'] = classify(markers)
+        voice = sound_context(sounds, markers, terminal)
+        if voice:
+            context = {**voice, **context}
+            run['marker']['sound_evidence'] = list(sounds)
     after = path.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError('trace changed during inspection')
@@ -524,10 +631,19 @@ def context_text(context):
     for key, value in context.items():
         if value is None:
             continue
+        if 'voice.bank' in context:
+            if key in ('state', 'phase', 'variant', 'hp') and value == context.get('actor.' + key):
+                continue
+            if key.startswith('death_context.') and value == context.get('seq.' + key.split('.')[1]):
+                continue
         if key.startswith(('source_', 'take_')) and key != 'source_is_player':
             key = key.replace('_', '.', 1)
         group, _, name = key.rpartition('.')
-        if name in ('kind', 'dependency', 'runtime_dependency', 'state', 'move', 'sequence',
+        if group == 'sound':
+            group = 'frame_sound'
+        if group == 'seq' and context.get('seq.valid_sequence') == 0:
+            group = 'seq_claim'
+        if name in ('kind', 'dependency', 'runtime_dependency', 'state', 'move', 'sequence', 'raw_sound', 'raw_bank',
                     'effect', 'program', 'bank', 'motion_offset', 'sequence_offset', 'room', 'resource_row'):
             value = f'0x{value:X}'
         groups.setdefault(group, []).append(f'{name}={value}')
