@@ -1470,6 +1470,18 @@ int gh_enemy_em03_swing_recoil_entry(const gh_enemy_actor *enemy,const gh_title_
 /* The OM361 overrides at 213398, 213A58, 214110 and 214BA0
  * all select empty flag tracks. A sidestep with variant 2 draws its
  * side once at entry. Preserve the selected pair after Take commits. */
+/* 23B094..23B240 binds the same 7C4/7C8 guard on the two MD1
+ * variants. Equipment ownership is checked separately by each caller. */
+static int registered_em03_guard_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return enemy->entry.request.object_kind==0x202&&enemy->entry.request.dependency_kind==0x203&&
+    enemy->entry.initialize.model.occurrence==1&&p[0x1650]==enemy->entry.request.appearance&&
+    gh_enemy_entry_model_has_registered_resource(m->b.model)&&isfinite(number(p+0x173c))&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    owned_reaction_invocation_flags(enemy,0)&&arena_motion_sample(m,p,0x7c4,3,0,0);
+}
+
 static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uint8_t *p,unsigned effect)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
@@ -1482,13 +1494,8 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
  if(effect==0x12&&p[0x17b8]==1&&default_held_ground_sample(enemy,p))return 1;
  if(effect==0x12&&state==0x10701&&word(p+0x16d0)==0x04201002u&&p[0x17b8]==1)
     return default_falling_sample(enemy,p);
- /* 23B094..23B240 selects 7C4/7C8 for both variants. 274238
-  * can suspend on its cue with the original guard still bound. */
  if(word(p+0x16d0)==0x04202402u)
-    return effect==0x12&&enemy->entry.request.object_kind==0x202&&
-       enemy->entry.initialize.model.occurrence==1&&p[0x1650]==enemy->entry.request.appearance&&
-       isfinite(number(p+0x173c))&&owned_reaction_invocation_flags(enemy,0)&&
-       arena_motion_sample(m,p,0x7c4,3,0,0);
+    return effect==0x12&&registered_em03_guard_sample(enemy,p);
  const int post=state==0x0101u||(state==0x7000u&&effect==0x12);
  if(word(p+0x16d0)==0x04200402u){
     if(effect==0x12&&(post||attached_recovery_action(state))&&
@@ -4037,7 +4044,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const gh_enemy_entry *entry=&enemy->entry;
     const uint8_t *p=entry->object.view.bytes;
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
-    const int attached=entry->request.dependency_kind==0x203;
+    const int md1=entry->request.dependency_kind==0x203;
     /* A placed MD0 and the arena wrapper enter the same 39C guard.
      * Require the issued clip, its sampled interval and the Take owner. */
     const int placed=entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
@@ -4047,10 +4054,11 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         (resumed?state==0x01006900u:(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&(!resumed||number(p+0x173c)>0)&&
-        registered_player_take(enemy,body,player,(attached||placed)?0x202:0x204)&&
+        registered_player_take(enemy,body,player,(md1||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
-        (attached?(saved>12&&registered_em03_attached_sample(enemy,p,0x12)):
+        (md1?(saved>12&&(enemy->timers.held?registered_em03_attached_sample(enemy,p,0x12):
+            (registered_default_triangle_owner(enemy,p,0x12)&&registered_em03_guard_sample(enemy,p)))):
             ((placed||r103_first_wave_em00(enemy))&&entry->initialize.model.occurrence==0&&
              registered_default_triangle_owner(enemy,p,0x12)&&owned_reaction_invocation(enemy)&&
              arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac))));

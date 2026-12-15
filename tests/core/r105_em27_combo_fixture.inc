@@ -1,10 +1,10 @@
-/* Isolate the original R105 EM00 guard or the exchanged EM27 combo. */
+/* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
- const int second=row!=0x138,guard=row==0x39c,grab=row==0x50c;
+ const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=row==0x98||recovery;
  /* HP before this hit and the previous Take ledger are independent.
@@ -21,7 +21,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t status_bits=turn?0x08000001:waiting?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
- const unsigned stamp=guard&&triangle?0:2;
+ const unsigned stamp=guard&&triangle?(row==0x7c4):2;
  C(room->active[12+stamp*24+0x13]==stamp);
  room->active[8]=(uint8_t)(stamp+1);
  gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=stamp};
@@ -39,7 +39,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model&&live.physical_row==stamp);
  gh_enemy_actor *enemy=live.enemy202;
  uint8_t *a=actor->view.bytes;
- if(!stamp)C(gh_enemy_entry_model_is_default_counter(live.model)&&word(a+0x564)==0x200&&
+ if(stamp<2)C(gh_enemy_entry_model_is_default_counter(live.model)&&word(a+0x564)==(stamp?0x203:0x200)&&
+    enemy->entry.initialize.model.occurrence==stamp&&!enemy->timers.held&&
     !enemy->entry.request.dependency_flags&&enemy->hitareas.created[0]);
  else C(gh_enemy_entry_model_has_registered_resource(live.model)&&word(a+0x564)==0x227&&
    enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.dependency_flags==1&&
@@ -65,7 +66,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x1ac)C(flags[frame]==(frame==25?0x900:frame>=10&&frame<=30?0x800:0));
  if(row==0x138)C(flags[frame]==(frame==13?0x9c0:0x8c0));
  if(grab)C(flags[frame]==(frame<10?0:0x800));
- if(guard)C(flags[frame]==0xc0);
+ if(guard)C(flags[frame]==(stamp==1?0:0xc0));
  if(waiting||turn)C(!flags[frame]);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
@@ -75,21 +76,22 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
  put(a+0x3ac,flags[frame]);m->sequence_time=(float)frame;
  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){(float)(frame+1)},4);
- if(!stamp){
-  put(a+0x2f4,0x00016900);put(a+0x548,(26u<<16)|74);put(a+0x16d0,0x04202402);
-  put(a+0x16d4,0x08000000);put(a+0x173c,1096818092);put(a+0x760,1024967040);
+ if(stamp<2){
+  const uint32_t before=stamp?33:26,timer=stamp?1109076522:1096818092;
+  put(a+0x2f4,stamp?0x01016900:0x00016900);put(a+0x548,(before<<16)|74);put(a+0x16d0,0x04202402);
+  put(a+0x16d4,0x08000000);put(a+0x173c,timer);put(a+0x760,stamp?1011735040:1024967040);
   put(a+0x104,0);
   gh_game_mt expected=b->entry.init->random;uint32_t draw;
   stamp9_6b_sound_probe sound={.pause=1};
   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
   gh_enemy202_hit_call hit={0};
   const int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
-  if(pc!=0x2cba48)fprintf(stderr,"R105 hit MD0 guard rc%d pc%X phase%u flags%X hp%u owner%u\n",
-   rc,pc,hit.phase,word(a+0x3ac),word(a+0x548)>>16,enemy->entry.request.object_kind);
+  if(pc!=0x2cba48)fprintf(stderr,"R105 hit MD%u guard rc%d pc%X phase%u flags%X hp%u owner%u\n",
+   stamp,rc,pc,hit.phase,word(a+0x3ac),word(a+0x548)>>16,enemy->entry.request.object_kind);
   C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(rc&&pc==0x2cba48&&sound.calls==1&&sound.program==0x7c&&!sound.bank&&
-    word(a+0x2f4)==0x01006900&&word(a+0x17ac)==26&&word(a+0x17b4)==12&&
-    word(a+0x548)>>16==26&&word(a+0x173c)==1096818092&&
+    word(a+0x2f4)==0x01006900&&word(a+0x17ac)==before&&word(a+0x17b4)==12&&
+    word(a+0x548)>>16==before&&word(a+0x173c)==timer&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   m->original_call.release_previous=0;
   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&pc==0x274238&&sound.calls==1);
@@ -97,7 +99,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&!hit.reacted&&hit.phase==5&&
     sound.calls==2&&a[0x17bf]==draw%3&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  puts("PASS R105 MD0 39C sampled guard restores Give12, retains timer, retries 7C and resets once");
+  printf("PASS R105 MD%u %X sampled guard restores Give12, retains timer, retries 7C and resets once\n",stamp,row);
   goto release_contact;
  }
  if(guard){
