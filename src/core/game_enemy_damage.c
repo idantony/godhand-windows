@@ -458,11 +458,15 @@ static int registered_em02_square_owner(const gh_enemy_actor *enemy,const uint8_
 }
 
 static int registered_em03_walk_triangle(const gh_enemy_actor *,const uint8_t *);
+static int registered_em00_heat_triangle(const gh_enemy_actor *,const uint8_t *);
 
 static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
  if(effect==0x12&&enemy&&enemy->entry.request.dependency_kind==0x203&&enemy->timers.held)
     return registered_em03_walk_triangle(enemy,actor);
+ if(effect==0x12&&enemy&&enemy->entry.request.dependency_kind==0x200&&
+    enemy->entry.b.init&&enemy->entry.b.init->heat[0x10])
+    return registered_em00_heat_triangle(enemy,actor);
  return effect==0x12&&registered_default_contact_owner(enemy,actor,effect);
 }
 
@@ -1021,6 +1025,26 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
     if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x98,10,0,0);
     return m->sequence_time<10&&arena_motion_sample(m,p,0x1ac,10,4,0);
+}
+
+/* 24DA80's MD0 0101 recovery retains the 2E0/2E8 sample until
+ * the next Move. Unlike activation Give2A, Give12 reaches 28FCB0
+ * with t0 zero. The unscaled power remains in 17B4. */
+static int registered_em00_heat_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *player=NULL;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(p!=enemy->entry.object.view.bytes||enemy->entry.request.dependency_kind!=0x200||
+    !registered_default_heat_owner(enemy)||!owned_reaction_invocation(enemy)||
+    gh_hitarea_object_last_hit_actor(body,&player)||!registered_player_take_mode(enemy,body,player,0x202,1)||
+    !(word(player->bytes+0x15f4)&0x10u)||half(body->bytes+0x46)!=0x12||
+    half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=12||p[0x622]||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||
+    !(arena_motion_sample(m,p,0x2e0,2,1,0x10)||arena_motion_sample(m,p,0x2e8,2,1,0x10)))return 0;
+ return word(p+0x2f4)==0x00010101u||(word(p+0x2f4)==0x0101u&&half(p+0x54a)&&
+    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17b4)==12);
 }
 
 /* Check each registered EM04 MD2 reaction against the actual motion
@@ -4155,11 +4179,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (opening_square_power==6&&opening_square_program==10);
     const uint32_t dependency = word(p + 0x564);
     const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect)||registered_room363_triangle_contact(enemy,p,effect);
-    if(canonical_triangle&&dependency==0x203&&enemy->timers.held&&call->phase<5&&
-       (rank!=2||word(p+0x2f4)!=0x00010600u||!(number(p+0x17cc)<=0)||
+    const int heat_retake=canonical_triangle&&dependency==0x200&&body->state->heat[0x10];
+    const unsigned retake_damage=heat_retake?24u:12u;
+    if((heat_retake||(canonical_triangle&&dependency==0x203&&enemy->timers.held))&&call->phase<5&&
+       (rank!=2||word(p+0x2f4)!=(heat_retake?0x00010101u:0x00010600u)||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
-        (call->phase<3?half(p+0x54a)<=12:(!half(p+0x54a)||
-         word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17b4)!=12))))
+        (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
+         word(p+0x17ac)!=half(p+0x54a)+retake_damage||word(p+0x17b4)!=12))))
         return stop(frontier,0x20a178);
     const int opening_203 = (canonical_triangle&&(dependency==0x202||dependency==0x203))||
         r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
@@ -5840,7 +5866,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
      * even if PL00 has already taken a lethal hit on this same tick. */
     const int heat_fall=call->effect==0x12&&call->reacted&&reaction==0x0701&&init->heat[0x10]&&
         gh_enemy_em14_triangle_contact(enemy,player);
-    const int heat_impact=(heat_fall||active_boss_strike||active_side_square||(call->effect==0x2a&&
+    const int heat_retake=call->effect==0x12&&call->reacted&&word(p+0x2f4)==0x0101u&&
+        init->heat[0x10]&&registered_em00_heat_triangle(enemy,p);
+    const int heat_impact=(heat_retake||heat_fall||active_boss_strike||active_side_square||(call->effect==0x2a&&
         r103_heat_activation_contact(enemy,player,take_effect,take_power)))&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;
     const gh_title_player_view *scenery_source=NULL;
