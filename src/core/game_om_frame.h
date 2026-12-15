@@ -95,7 +95,7 @@ uint32_t gh_om_carry_move_entry(const gh_title_player_view *);
 gh_object_step_status gh_om_carry_drop_0012b928(const gh_title_player_view *,
  const gh_title_player_view *,const gh_actor_part *);
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *);
-const gh_om_factory *gh_om305_break_factory(const gh_actor_model *);
+const gh_om_factory *gh_om305_break_factory(const gh_actor_model *,int retained);
 const gh_om_factory *gh_om304_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *);
 /* Class and vtable lookup only. A zero result identifies no supported room. */

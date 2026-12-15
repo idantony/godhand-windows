@@ -877,6 +877,15 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
    return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
   }
  }
+ /* 23C344 / 23D134 use the same 276468 mirror bit on the MD2
+  * recovery tables. Only 6B has the last three pairs. */
+ if(!arena&&blend==10&&(rd(p+0x2f4)==0x6b00||rd(p+0x2f4)==0x6c00)&&!rd(p+0x6ec)){
+  const size_t end=p[0x2f5]==0x6c?0xbb4:0xbcc;
+  if(b->resource_bytes<end)return 0;
+  for(size_t row=0xb84;row<end;row+=8)
+   if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+  return 0;
+ }
  /* 21375C reads mirror through 276468. 213814 and 213AD0 use the
   * same 840/844 pair as 218C48 with blend 10 and raw t1 zero. */
  const int approach=arena&&rd(p+0x2f4)==0x0600;

@@ -248,6 +248,47 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
         }
     }
     puts("PASS registered MD2 C5C grab, both rank pairs, mirror and tracking through rank change");
+    /* Each actual dispatch table advances MT once. Select every row
+     * with bit 31 set so a signed remainder cannot silently select B84. */
+    for(unsigned c=0;c<2;++c){
+        const unsigned count=c?6:9,pc=c?0x23c620:0x23b968,mode=c?0x6c00:0x6b00;
+        for(unsigned i=0;i<count;++i){
+            gh_game_mt expected;uint32_t draw;
+            for(unsigned seed=0;;++seed){
+                CHECK(seed<400);
+                gh_game_mt_seed_0030f2b0(&b.entry.init->random,seed);
+                expected=b.entry.init->random;
+                CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+                if((draw>>31)&&draw%count==i)break;
+            }
+            const size_t row=0xb84+8*i;
+            const unsigned mirror=i&1;
+            memcpy(p+0x2f4,&mode,4);p[0x17c3]=(uint8_t)mirror;
+            memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+            memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+            if(!i){
+                gh_enemy202_move reject={.stage=10,.pending_ai_pc=pc};
+                const gh_game_mt before=b.entry.init->random;
+                motion->b.borrowed_resource_handle=1;
+                CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player->view,elf,elf_size)&&
+                    reject.frontier==pc&&!reject.substate67_motion.active&&
+                    !memcmp(&before,&b.entry.init->random,sizeof(before)));
+                motion->b.borrowed_resource_handle=0;
+            }
+            for(unsigned step=0;step<2;step++){
+                gh_enemy202_move wait={.stage=10,.pending_ai_pc=pc};
+                const int rc=gh_enemy202_move_00208be0(&wait,enemy,&player->view,elf,elf_size);
+                if(wait.frontier!=0x26ea50)fprintf(stderr,"MD2 wait %X row%zX step%u pc%X stage%u status%d\n",
+                    mode,row,step,wait.frontier,wait.substate67_stage,rc);
+                CHECK(rc&&wait.frontier==0x26ea50&&word(p+0x2f4)==(mode|0x10000)&&
+                    (step?!wait.substate67_motion.active:wait.substate67_motion.complete)&&
+                    motion->motion.offset==word(res->bytes+row)&&motion->sequence_offset==word(res->bytes+row+4)&&
+                    motion->original_call.blend_frames==10&&motion->original_call.flags==2*mirror&&
+                    motion->original_call.release_previous&&!memcmp(&expected,&b.entry.init->random,sizeof(expected)));
+            }
+        }
+    }
+    puts("PASS MD2 23BC30 and 23C9F8 all 15 unsigned choices, original pairs, both mirrors and continuation");
     memcpy(b.entry.save.bytes+0x1c,saved_heat,2);
     puts("PASS registered unarmed MD2 selector at both distances, release retry and continuation");
     CHECK(!gh_enemy_actor_shutdown_native(enemy));
