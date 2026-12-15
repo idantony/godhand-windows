@@ -8575,8 +8575,8 @@ static int em00_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
        word(p+0x17ac)!=half(p+0x54a)||word(p+0x17c4)!=UINT32_MAX||
        half(p+0x17c8)||!completed_registered_motion_call(s,0,10,0)||
        !gh_twin_sample_intervals(m,p,1,&count,&flags)||!(m->sequence_time>=0))return 0;
-    if(word(p+0x16d0)==0x24200202u&&word(p+0x16d4)==0x08000000u&&
-       gh_enemy_em00_approach_counter_sample(s->enemy,p))return 1;
+    if((word(p+0x16d0)&~0x400u)==0x24200202u&&word(p+0x16d4)==0x08000000u)
+        return gh_enemy_em00_approach_counter_sample(s->enemy,p);
     if(flags)return 0;
     return (!count&&bound_recovery_row(s,0x98)&&m->sequence_time<m->motion.frames)||
         (count==4&&bound_recovery_row(s,0x1ac)&&m->sequence_time<10);
@@ -8637,7 +8637,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     /* A 20CEE8 refund cannot become 24E524's variant-one recoil by
      * changing the variant byte. Keep the original registered binding. */
     const int restored_approach=opening&&stamp==8&&word(p+0x16c4)==3&&
-        !p[0x2f6]&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x16d0)==0x24200202u;
+        !p[0x2f6]&&word(p+0x17ac)==half(p+0x54a)&&(word(p+0x16d0)&~0x400u)==0x24200202u;
     if(!registered_em00&&(restored_approach||(!opening&&!arena&&!boss&&!r104&&!side_em00&&!side_em0f&&!side_em27&&!registered_em27&&!released_em02)||
        (variant!=1&&!(variant==0&&(r104||boss||registered_em27)))))
         return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);

@@ -5942,9 +5942,10 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
  uint8_t *e=enemy->entry.object.view.bytes,*p=player->view.bytes;
  const int slope=power!=3||offset!=0x1ac;
  const uint8_t *row=enemy->entry.resource.bytes+offset;
- const unsigned hp=power==6?70:power==3&&slope?64:74;
- const float sample=power==3&&slope?11:offset==0x19c?9:slope?7:5;
- const unsigned flags=offset==0x1ac?0:offset==0x150?0x880:offset==0x144||offset==0x12c?0x840:
+ const int recovery=offset==0x98||offset==0x3ec;
+ const unsigned hp=recovery?29:power==6?70:power==3&&slope?64:74;
+ const float sample=recovery?(offset==0x98?0:69):power==3&&slope?11:offset==0x19c?9:slope?7:5;
+ const unsigned flags=recovery||offset==0x1ac?0:offset==0x150?0x880:offset==0x144||offset==0x12c?0x840:
     offset==0x6b8?0xc0:0x800;
  if(offset==0x150)CHECK(word(row)==0x19a500&&word(row+4)==0x19bcc0);
  if(offset==0x50c)CHECK(word(row)==0x23edc0&&word(row+4)==0x240c40);
@@ -5952,7 +5953,7 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
  enemy->entry.b.work->room=slope?0x100:0x101;enemy->entry.request.entry_number=stamp;
  memcpy(e+0x640,&stamp,2);enemy->entry.request.appearance=e[0x1650]=slope?5:4;
  memcpy(e+0x16c4,&(uint32_t){slope?3u:0u},4);
- memcpy(e+0x2f4,&(uint32_t){offset==0x50c?0x14b00u:0x11500u},4);e[0x17c3]=0;
+ memcpy(e+0x2f4,&(uint32_t){offset==0x98?0x1500u:offset==0x3ec?0x16c00u:offset==0x50c?0x14b00u:0x11500u},4);e[0x17c3]=0;
  gh_actor_motion_call bind={0};uint32_t pc=0;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+(offset==0x6b8?8:4)),0,10,0,1)&&
        !gh_actor_motion_call_step_002a8578(&bind));
@@ -5970,7 +5971,8 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
  memcpy(e+0x430,&(float){sample+1},4);
  memcpy(e+0x548,&(uint32_t){(hp<<16)|74},4);
  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
- memcpy(e+0x16d0,&(uint32_t){slope?0x24200202u:0x04200002u},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+ memcpy(e+0x16d0,&(uint32_t){recovery?0x24200602u:slope?0x24200202u:0x04200002u},4);
+ memcpy(e+0x16d4,&(uint32_t){recovery?0x08000000u:0x08000400u},4);
  memset(e+0x17ca,0,2);memset(e+0x16e8,0,8);memset(e+0x17b9,1,5);e[0x17bf]=e[0x17c1]=0;
  memcpy(e+0x760,&(uint32_t){slope?1008637952u:924975104u},4);memcpy(e+0x5a8,&(float){1},4);
  memcpy(p+0x2f4,&(uint32_t){0x10b00},4);memset(p+0x5fc,0,4);init->heat[0x10]=0;
@@ -6099,7 +6101,7 @@ static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_titl
  uint8_t hit[0x64],heat[sizeof(init->heat)];memcpy(hit,body->bytes,sizeof(hit));memcpy(heat,init->heat,sizeof(heat));
  const uint32_t power=word(hit+0x4c);CHECK(power==3||power==4||power==6);
  CHECK(!check_em00_idle_counter(enemy,player,power));
- static const unsigned attacks[]={0x1ac,0x150,0x50c,0x12c,0x144,0x21c,0x6b8};
+ static const unsigned attacks[]={0x1ac,0x150,0x50c,0x12c,0x144,0x21c,0x6b8,0x98,0x3ec};
  const unsigned count=power==3?1u+sizeof(attacks)/sizeof(*attacks):2u;
  for(unsigned i=0;i<count;i++){
   /* A negative invocation test leaves the preceding motion invalid.

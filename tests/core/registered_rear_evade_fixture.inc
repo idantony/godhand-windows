@@ -19,12 +19,12 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
  const float *saved_rate=enemy->b.canonical_rate;
  const gh_game_mt saved_mt=e->b.init->random;
  const gh_boot_work saved_work=*work;
- const unsigned rows[]={0x2e8,0x2e0,0x98,0x1ac,0x784,0x78c,0x12c,0x50c};
- const float samples[]={72,40,12,9,42,41,11,11};
+ const unsigned rows[]={0x2e8,0x2e0,0x98,0x1ac,0x784,0x78c,0x12c,0x50c,0x98,0x3ec};
+ const float samples[]={72,40,12,9,42,41,11,11,0,69};
  work->canonical_rate574=1;enemy->b.canonical_rate=&work->canonical_rate574;
  word_at((uint8_t *)work+0x55c,0x3f800000);
  const int approach=work->room==0x100&&e->request.entry_number==8;
- for(unsigned trial=approach?6:md1?4:0;trial<(approach?8u:6u);trial++){
+ for(unsigned trial=approach?6:md1?4:0;trial<(approach?10u:6u);trial++){
   const unsigned row=rows[trial],variant=trial<2||trial==4||trial==5,mirror=trial==1;
   memcpy(p,baseline,GH_EM202_BYTES);unsigned cues=0;
   landing_release_probe release={.actor=&model->root,.reject=1};
@@ -38,7 +38,7 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
   if(approach){
    word_at(p+0x2f4,row==0x50c?0x14b00:0x11500);
    word_at(p+0x548,(53u<<16)|74u);word_at(p+0x17ac,53);word_at(p+0x17b4,6);
-   word_at(p+0x16c4,3);word_at(p+0x16d0,0x24200202);word_at(p+0x16d4,0x08000000);
+   word_at(p+0x16c4,3);word_at(p+0x16d0,trial>=8?0x24200602:0x24200202);word_at(p+0x16d4,0x08000000);
   }
   gh_actor_motion_call old={0};uint32_t pc=0;int ended=0;
   C(!gh_actor_motion_call_open_parameters_002a8578(&old,m,&m->b,read_word(r+row),read_word(r+row+4),

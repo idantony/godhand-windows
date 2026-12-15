@@ -422,6 +422,20 @@ in each launch receipt to resolve diagnostic line numbers.
   across a refused choice and retry without resampling or clearing 616 early.
   B covered the 2E8 to 3AC counter on Retry and completed its recorded input
   at 16477. Its death at 11787 and Retry at 11952 belong to that route only.
+- D/ids199slope.json (5a77e163) completed all four bounded CPU runs.
+  Slope A reached tick 17946 with 7 HP and eight defeats before any Retry.
+  The registered 03C8 ground drop heals 5 to 35 at 12057. Its attachment
+  node is unrelated to its award. Door mode 1 counts its entry tick.
+  Aim89 completed 25505 after a Retry. Neither route proves a room exit.
+  D/ids199steer.json verifies eastC/D on the same binary. They engaged the
+  next group but both died. Keep the original A input as the control.
+- The CPU tape samples the snapshot before stepping. For A199 the last
+  observed PAD is at 17945 (Move 15860), while the terminal state is
+  17946. Use .work/Get-GodHandReplayLimit.py to verify both limits against
+  the pinned launch and .work/Test-GodHandReplayLimit.py for its rejection
+  tests. A capped tick does not establish controller input on that tick.
+  Preserve all repeated Move labels in paused intervals. Compare actual
+  physical samples in order, including their within-Move ordinal.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.
