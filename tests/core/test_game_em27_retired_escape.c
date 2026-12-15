@@ -1,6 +1,7 @@
 #include "game_enemy_retire.h"
 #include "game_effects_frame.h"
 #include "game_player_frame.h"
+#include "game_player_attack_hitarea.h"
 #include "game_hitarea_frame.h"
 #include "enemy_se_banks.h"
 #include "game_enemy_ems.h"
@@ -156,23 +157,53 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 /* Reuse this fixture's already loaded R101 EMS, model, pools and owner.
  * Only this unit-test continuation selects 6B; the gameplay replay remains raw input. */
 /* Publish a real square through 1FDFD8 for the two exchanged EM27 actors. */
-static void publish_em27_square(gh_enemy_actor *candidate,gh_game_title_player *actor,
+/* Skill 29 must publish Give12 from the player's own attack box.
+ * The four inactive cylinders are also required by 10A438. */
+static void emit_em27_triangle(gh_enemy_actor *enemy,gh_title_player_view *player,
+ gh_hitarea_object give[5],const float matrix[16])
+{
+ uint8_t *pl=player->bytes;
+ uint32_t pc=0,zero[3]={0},size[3]={0x3f800000,0x3f000000,0x3f800000};
+ memcpy(pl+0x80,matrix,64);memset(pl+0x100,0,12);
+ put(pl+0x3ac,1);put(pl+0x1610,0x3f800000);put(pl+0x1680,0x000a000a);
+ for(unsigned side=0;side<2;side++){
+  put(pl+0x1660+4*side,1);put(pl+0x1668+4*side,12);
+  put(pl+0x1670+4*side,0x12);put(pl+0x1678+4*side,0);
+ }
+ for(unsigned i=0;i<5;i++){
+  int present=0,index=0;
+  C(!gh_hitarea_object_create_001fe0e8(enemy->entry.b.init,player,0,&give[i],&present,&pc)&&present);
+  if(i<4){
+   C(!gh_hitarea_add_cylinder_001fdc00(&give[i],&enemy->b.shapes,pl+0x80,zero,zero,
+      0x3f000000,0x3f000000,&index,&pc));
+  }else C(!gh_hitarea_add_box_001fd9d8(&give[i],&enemy->b.shapes,pl+0x80,zero,zero,size,&index,&pc));
+  put(pl+0x5b4+8*i,(uint32_t)index);
+  C(!gh_hitarea_object_set_active_001fd668(&give[i],0,&pc));
+ }
+ C(!gh_player_attack_hitarea_0010a438(player,give,&pc));
+}
+
+static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *actor,
  gh_title_player_view *player,const uint8_t *elf,size_t elfBytes,unsigned power,
- gh_hitarea_object *give,gh_hitarea_object *take,float matrices[2][16],
+ gh_hitarea_object give[5],gh_hitarea_object *take,float matrices[2][16],
  gh_hitarea_frame_bindings *out_lb,uint32_t pause[2])
 {
   gh_game_init_state *init=candidate->entry.b.init;
   gh_boot_work *work=candidate->entry.b.work;
   int present,index;uint32_t pc=0;
-  C(!gh_hitarea_object_create_001fe0e8(init,player,0,give,&present,&pc)&&present);
-  put(give->bytes+0x40,0);put(give->bytes+0x44,power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
   C(!gh_hitarea_object_create_001fe218(init,&actor->view,1,take,&present,&pc)&&present);
   float gm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1001,1};
   float tm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1000,1};uint32_t offset[3]={0};
   memcpy(matrices[0],gm,sizeof(gm));memcpy(matrices[1],tm,sizeof(tm));
-  C(!gh_hitarea_add_sphere_001fdaf0(give,&candidate->b.shapes,(const uint8_t *)matrices[0],offset,0x40000000,&index,&pc));
+  if(power==12)emit_em27_triangle(candidate,player,give,matrices[0]);
+  else{
+   C(!gh_hitarea_object_create_001fe0e8(init,player,0,give,&present,&pc)&&present);
+   put(give->bytes+0x40,0);put(give->bytes+0x44,power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
+   C(!gh_hitarea_add_sphere_001fdaf0(give,&candidate->b.shapes,(const uint8_t *)matrices[0],offset,0x40000000,&index,&pc));
+   C(!gh_hitarea_object_set_active_001fd668(give,1,&pc));
+  }
   C(!gh_hitarea_add_sphere_001fdaf0(take,&candidate->b.shapes,(const uint8_t *)matrices[1],offset,0x40000000,&index,&pc));
-  C(!gh_hitarea_object_set_active_001fd668(give,1,&pc)&&!gh_hitarea_object_set_active_001fd668(take,1,&pc));
+  C(!gh_hitarea_object_set_active_001fd668(take,1,&pc));
   C(!gh_collision_pairs_step_002b9d58(candidate->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
   C(!gh_hitarea_pause_words_from_elf(elf,elfBytes,pause));
   gh_hitarea_frame ledger={0};gh_hitarea_frame_bindings lb={.tables=candidate->b.actors,
@@ -724,7 +755,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   * Rear capability must not redirect a forward source into540/544. */
  {
   const gh_hitarea_object original_take=candidate->hitareas.units[0];
-  gh_hitarea_object give,take;uint32_t pc=0;
+  gh_hitarea_object give[5],take;uint32_t pc=0;
   const gh_title_player_view manual_player=player.view;
   uint8_t *geometry_player=calloc(1,GH_TITLE_PLAYER_BYTES);C(geometry_player);
   C(!gh_title_player_construct_00107e40(geometry_player,GH_TITLE_PLAYER_BYTES,&player.view));
@@ -738,13 +769,13 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   const float far_actor[4]={1000,0,1000,1},far_player[4]={1000,0,1001,1};
   memcpy(actor->view.alias_f0,far_actor,16);memcpy(player.view.alias_f0,far_player,16);
   gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
-  publish_em27_square(candidate,actor,&player.view,elf,elfBytes,3,&give,&take,matrices,&lb,pause);
+  publish_em27_strike(candidate,actor,&player.view,elf,elfBytes,3,give,&take,matrices,&lb,pause);
   candidate->hitareas.units[0]=take;turn_release_probe release={0};
   short_motion->b.effect=turn_release;short_motion->b.context=&release;
   short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
   check_registered_card_turn(candidate,&player.view,elf,elfBytes);
-  check_card_exhaustion(disc,candidate,&player.view,&give,&lb,elf,elfBytes);
-  check_registered_card_triangle(disc,candidate,&player.view,&give,&lb,elf,elfBytes);
+  check_card_exhaustion(disc,candidate,&player.view,give,&lb,elf,elfBytes);
+  check_registered_card_triangle(disc,candidate,&player.view,give,&lb,elf,elfBytes);
   check_card_fall_pair(disc,candidate,&player.view,elf,elfBytes);
   check_card_counter(disc,candidate,&player.view,&opacity,elf,elfBytes);
   for(unsigned rear=0;rear<2;rear++){
@@ -762,8 +793,8 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
    C(!memcmp(&expected,&init->random,sizeof(expected)));
   }
   sounds.pause=0;candidate->hitareas.units[0]=original_take;
-  C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
-  C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+  C(!gh_hitarea_shapes_abort_object(give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
+  C(!gh_hitarea_object_release_empty_001fe278(give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
   memcpy(actor->view.alias_f0,actor_position,16);memcpy(player.view.alias_f0,player_position,16);
   put(a+0x54c,cooldown);put(a+0x250,actor_flags);put(player.view.bytes+0x250,player_flags);
   player.view=manual_player;free(geometry_player);
@@ -1207,7 +1238,7 @@ int main(int argc,char**argv){
  static const r105_contact_case contacts[]={
   {0x138,5,4,0},{0x1ac,5,4,0},{0x1ac,5,4,1},{0x1ac,5,4,2},{0x39c,19,6,0},
   {0x1ac,21,3,0},{0x1ac,9,6,0},{0x1ac,10,4,0},{0x150,5,3,0},
-  {0x144,8,4,0},{0x18c,6,3,0},{0x19c,7,6,0},
+  {0x144,8,4,0},{0x18c,6,3,0},{0x19c,7,6,0},{0x1ac,43,12,0},{0x138,5,12,0},
   {0x98,6,4,0},{0x98,0,3,0},{0x98,10,6,0},{0x98,6,4,1},
   {0x50c,5,4,0},{0x50c,9,3,0},{0x50c,10,6,0},{0x50c,19,4,1},
   {0x3e4,73,4,0},{0x3c4,0,3,0},{0x3cc,40,6,0},{0x3d4,25,4,1},

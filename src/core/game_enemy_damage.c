@@ -4967,6 +4967,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(turn_contact&&rank>=2&&!call->phase&&!card_turn)
         return guarded_damage_stop(frontier,0x20a178,"linked_turn_sample",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
+    /* Skill 29 publishes Give12 through the same 1FDFD8 ledger during
+     * a non-amplified MD0 attack. 20A4CC still tests the sampled +3AC,
+     * not the flags at the next +430 cursor. */
+    const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
+        enemy->entry.b.work->room==0x105&&word(p+0x560)==0x3c3&&
+        (word(p+0x2f4)==0x11500||word(p+0x2f4)==0x11600)&&
+        registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
+        half(p+0x54a)>12&&!(half(p+0x3ac)&0x12cu)&&number(p+0x1734)<=0&&
+        number(p+0x1740)<=0&&number(p+0x17cc)<=0&&r105_interrupted_sample(enemy,1);
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
@@ -4989,7 +4998,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return stop(frontier,0x20a178);
     }
     const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,0);
-    const int em27_punch = r105_square||original_em27_punch(enemy,p,effect)||em27_kick||card_triangle||
+    const int em27_punch = r105_square||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&

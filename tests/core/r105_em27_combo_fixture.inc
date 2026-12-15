@@ -6,13 +6,14 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
 {
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
  const int second=row!=0x138,guard=row==0x39c,grab=row==0x50c;
- const int turn=row==0xdc||row==0xe4;
+ const int turn=row==0xdc||row==0xe4,triangle=power==12;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=row==0x98||recovery;
  /* HP before this hit and the previous Take ledger are independent.
   * The counter restores HP while leaving the last power available. */
  typedef struct {uint32_t state,hp,prior_hp,prior_power,skill;} interrupted;
  interrupted sample={0x11500,318,322,4,10};
  if(!second)sample=(interrupted){0x11600,322,0,0,4};
+ if(triangle)sample=(interrupted){sample.state,318,318,6,29};
  if(grab)sample=(interrupted){0x14b00,301,307,6,4};
  if(row==0x98)sample=(interrupted){0x10000,315,318,3,4};
  if(recovery)sample=(interrupted){0x16c00,297,297,6,4};
@@ -48,9 +49,9 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
  memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
  put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
- gh_hitarea_object give,take,saved=enemy->hitareas.units[0];
+ gh_hitarea_object give[5],take,saved=enemy->hitareas.units[0];
  gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
- publish_em27_square(enemy,actor,&player,elf,elfBytes,power,&give,&take,matrices,&lb,pause);
+ publish_em27_strike(enemy,actor,&player,elf,elfBytes,power,give,&take,matrices,&lb,pause);
  enemy->hitareas.units[0]=take;
  gh_actor_motion *m=&enemy->motion.motion;
  gh_actor_motion_call call={0};
@@ -58,7 +59,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  uint16_t flags[128];
  const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128);
  C(span>frame&&(turn?span==11:span>14)&&span<=128);
- if(row==0x1ac)C(flags[frame]==(frame<10?0:0x800));
+ if(row==0x1ac)C(flags[frame]==(frame>=10&&frame<30?0x800:0));
  if(row==0x138)C(flags[frame]==0x8c0);
  if(grab)C(flags[frame]==(frame<10?0:0x800));
  if(guard)C(flags[frame]==0xc0);
@@ -184,7 +185,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
    C(other<span);
    m->sequence_time=(float)other;memcpy(a+0x41c,&m->sequence_time,4);
   }
-  if(bad==4)put(take.bytes+0x4c,12);
+  if(bad==4)put(take.bytes+0x4c,triangle?11:12);
   if(bad==5)put(a+0x6ec,1);
   if(bad==6)put(a+0x16d4,waiting?0x08000400:0x08000000);
   if(bad==7)put(a+0x16d0,waiting?0x04200002:0x04200402);
@@ -202,6 +203,30 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   put(a+0x16d4,status_bits);put(a+0x16d0,behavior);
  }
  gh_enemy202_hit_call hit={0};
+ if(triangle){
+  C(gh_enemy_em27_triangle_take(enemy,a));
+  gh_game_mt expected=before;
+  uint32_t draw;
+  C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
+  if(result||word(a+0x2f4)!=0x101||memcmp(&expected,&b->entry.init->random,sizeof(expected)))
+   fprintf(stderr,"R105 hit triangle result%d pc%X phase%u state%X HP%u mt%u/%u\n",result,pc,
+     hit.phase,word(a+0x2f4),word(a+0x548)>>16,b->entry.init->random.index,expected.index);
+  C(!result&&hit.phase==5&&word(a+0x2f4)==0x101&&(word(a+0x548)>>16)==hp-power&&
+    word(a+0x17ac)==hp&&word(a+0x17b4)==power&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-power&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  hit.phase=8;
+  put(a+0x5b4,0);
+  C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+    word(a+0x5b4)==(15u<<(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  hit.phase=9;
+  for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
+    hit.impact.index==0x10&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  puts("PASS R105 EM27 attack recovery interrupted by published skill 29 Give12, HP, stun and impact");
+  goto release_contact;
+ }
  if(counter){
   /* CD00 misses, D140 rolls threshold 4, D30C selects counter variant 1. */
   gh_game_mt expected;
@@ -355,8 +380,9 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  puts("PASS R105 MD0 frontal sample, release retry, mode 6 C0/C8 return and 98/9C idle");
 release_contact:
  enemy->hitareas.units[0]=saved;
- C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
- C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ for(unsigned i=0;i<(triangle?5u:1u);i++)
+  C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&!gh_hitarea_object_release_empty_001fe278(&give[i],&pc));
+ C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
  free(pl);
  C(!gh_enemy_ems_release_native(&owner,&pc));
 }
