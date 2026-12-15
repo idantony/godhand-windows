@@ -1,4 +1,5 @@
 #include "game_enemy_other_move.h"
+#include "game_om382.h"
 #include "game_model_texture_scroll.h"
 #include "game_event_player_reset.h"
 #include "game_actor_matrix.h"
@@ -1454,11 +1455,13 @@ static gh_actor_motion_status shield_idle_001cb030(gh_enemy_other_move *s,
     return e?stop(s,pc?pc:0x157c18,e):GH_ACTOR_MOTION_OK;
 }
 
-gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *s,
-    gh_enemy_weapon_init *actor,gh_motion_effect_consumer effect,void *effect_context)
+static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
+    gh_enemy_weapon_init *actor,gh_motion_effect_consumer effect,void *effect_context,
+    const gh_om_frame_runtime *ground)
 {
-    if(!s||!actor||!actor->weapon||actor->attach_stage!=5||!actor->parent||
-       !actor->parent_model||!actor->weapon->bindings.init||!actor->weapon->bindings.work)
+    if(!s||!actor||!actor->weapon||actor->attach_stage!=5||
+       (!ground&&(!actor->parent||!actor->parent_model))||
+       !actor->weapon->bindings.init||!actor->weapon->bindings.work)
         return GH_ACTOR_MOTION_ARGUMENT;
     if(s->owner&&s->owner!=actor)return GH_ACTOR_MOTION_BUSY;
     if(s->original_returned)return GH_ACTOR_MOTION_OK;
@@ -1504,8 +1507,19 @@ gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *s,
     if(s->stage==4){
         if(p[0x2f4]!=0)return stop(s,0x1c9860,GH_ACTOR_MOTION_UNSUPPORTED);
         const uint16_t kind=half(p+0x2fe);
+        if(ground){
+            if(p[0x2f5])return stop(s,0x1c9a50,GH_ACTOR_MOTION_UNSUPPORTED);
+            const gh_om363_ground receiver={root,&actor->model,&s->sound_request,&s->landing_effect};
+            if(!s->ground_phase)s->ground_phase=1;
+            uint32_t pc=0;
+            fenv_t env;
+            if(feholdexcept(&env))return stop(s,0x1c9af0,GH_ACTOR_MOTION_CALLEE);
+            const gh_object_step_status status=fesetround(FE_TONEAREST)?GH_OBJSTEP_CALLEE:
+                gh_om363_ground_001c9af0(&receiver,ground,&s->ground_phase,scalar(p+0x5a8),&pc);
+            if(fesetenv(&env)||status)return stop(s,pc?pc:0x1c9af0,GH_ACTOR_MOTION_UNSUPPORTED);
+            s->stage=7;
         /* The R200 left shield follows PMF 3BDEC8 while its parent carries it. */
-        if(kind==0x366&&kind==actor->weapon->kind&&work->room==0x200&&p[0x2f5]==6){
+        }else if(kind==0x366&&kind==actor->weapon->kind&&work->room==0x200&&p[0x2f5]==6){
             const gh_actor_motion_status status=shield_idle_001cb030(s,actor,p);
             if(status)return status;
             s->stage=7;
@@ -1536,7 +1550,7 @@ gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *s,
         uint32_t pc=0;
         if(gh_game_model_texture_scroll_0014e4d0(&actor->model,scalar(p+0x5a8),&s->texture_cursor,&pc))
             return stop(s,pc?pc:0x14e4d0,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->stage=8;
+        s->stage=ground?9:8; /* 1CF3A8 has no parent to follow after 1CF4A8. */
     }
     if(s->stage==8){
         const gh_event_weapon_attachment attachment={root,&actor->model,
@@ -1551,4 +1565,27 @@ gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *s,
     memmove(p+0x490,root->alias_f0,12);
     memmove(p+0x5d0,p+0x100,12);
     return finished(s);
+}
+
+gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *s,
+    gh_enemy_weapon_init *actor,gh_motion_effect_consumer effect,void *effect_context)
+{
+    return weapon_move_001c9860(s,actor,effect,effect_context,NULL);
+}
+
+gh_actor_motion_status gh_enemy363_ground_move_001c9860(gh_enemy_other_move *s,
+    gh_enemy_weapon_init *actor,const gh_om_frame_runtime *runtime)
+{
+    void *registered=NULL;
+    gh_enemy_weapon *w=actor?actor->weapon:NULL;
+    if(!s||!w||!runtime||runtime->scene_tables!=actor->actors||!actor->actors||
+       runtime->init!=w->bindings.init||w->kind!=0x363||actor->parent||actor->parent_model||
+       actor->model.external_parent||actor->model.external_owner||!actor->model.ready||
+       actor->model.native_identity!=&actor->model||actor->model.root.bytes!=w->object.view.bytes||
+       !w->object.view.bytes||w->object.view.size!=GH_ENEMY_WEAPON_363_BYTES||
+       word(w->object.view.bytes+0x600)||half(w->object.view.bytes+0x2fe)!=w->kind||
+       word(w->object.view.bytes+0x214)!=0x42aa98||
+       gh_room_object_lookup(w->bindings.pools,w->handle,GH_ROOM_OBJECT_ENEMY_WEAPON,w,&registered)||
+       registered!=&w->object)return GH_ACTOR_MOTION_ARGUMENT;
+    return weapon_move_001c9860(s,actor,NULL,NULL,runtime);
 }

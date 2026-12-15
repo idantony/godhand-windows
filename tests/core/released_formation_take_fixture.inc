@@ -84,6 +84,28 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
   gh_game_mt cursor=after;uint32_t drop,variant;
   for(unsigned i=0;i<64;i++){
    gh_game_mt pick=cursor;CHECK(!gh_game_mt_next_0030f348(&pick,&drop));
+   if(!(drop&3u))break;
+   cursor=pick;
+  }
+  gh_game_mt selected=cursor;
+  CHECK(!gh_game_mt_next_0030f348(&selected,&drop)&&!(drop&3u));
+  init->random=cursor;
+  const uint32_t parent_index=held->model.external_parent_index;
+  held->model.external_parent_index=parent_index+1;
+  const gh_enemy202_move unstarted=reaction;
+  reaction.stage=8;
+  for(int retry=0;retry<2;retry++){
+   CHECK(gh_enemy202_move_00208be0(&reaction,enemy,&player->view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED);
+   CHECK(reaction.frontier==0x1cf4a8&&reaction.state1_phase==28&&
+       !memcmp(&selected,&init->random,sizeof(selected))&&
+       !enemy->timers.loose&&gh_enemy_timers_held_weapon(&enemy->timers)==held&&
+       !enemy->timers.room_weapon_drop_stage&&(word(p+0x548)>>16)==62);
+  }
+  held->model.external_parent_index=parent_index;reaction=unstarted;
+  enemy->timers.frontier=0;
+  cursor=after;
+  for(unsigned i=0;i<64;i++){
+   gh_game_mt pick=cursor;CHECK(!gh_game_mt_next_0030f348(&pick,&drop));
    if((drop&3u)&&!gh_game_mt_next_0030f348(&pick,&variant)&&(variant&1u))break;
    CHECK(!gh_game_mt_next_0030f348(&cursor,&drop));
   }

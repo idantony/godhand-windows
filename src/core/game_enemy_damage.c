@@ -297,11 +297,15 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
   * A stale registration cannot be treated as an empty hand. */
  const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
  const int equipped=entry->request.dependency_kind==0x202&&enemy->timers.held;
+ const int dropped=entry->request.dependency_kind==0x202&&enemy->timers.loose;
+ if(dropped&&(equipped||room_weapon||enemy->timers.room_weapon_drop_stage||
+    !gh_registered_em02_loose363(entry,gh_enemy_timers_loose_weapon_runtime(&enemy->timers))||
+    !gh_enemy_entry_model_has_registered_resource(model)))return 0;
  if(equipped&&(room_weapon||enemy->timers.room_weapon_drop_stage||
     !gh_registered_em02_held363(entry,held)||!gh_enemy_entry_model_has_registered_resource(model)))return 0;
  if(!ordinary_counter_model(model)||model->root.bytes!=actor||
     (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
-    (entry->request.dependency_kind==0x202&&!equipped&&(effect!=7||amplified||room_weapon))||
+    (entry->request.dependency_kind==0x202&&!equipped&&((effect!=7&&!(dropped&&effect==0x12))||amplified||room_weapon))||
     word(actor+0x564)!=entry->request.dependency_kind||
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||

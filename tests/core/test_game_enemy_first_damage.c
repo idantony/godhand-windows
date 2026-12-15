@@ -9945,6 +9945,34 @@ static int run_fixture(int argc,char **argv,int attack_effect)
     profile[6]=first_damage_profile_clock();
     gh_scene_dynamic_owner retirement_dynamic={0};
     CHECK(!gh_scene_dynamic_bind(&retirement_dynamic,&actors,heap));
+    if(attack_effect==2){
+        gh_enemy_actor *em02=selector1_other[0].enemy202;
+        gh_enemy_weapon_init *item=weapon_live.weapon;
+        gh_enemy_ems_live dropped={0};
+        const gh_game_mt before=init->random;
+        CHECK(item&&item==gh_enemy_timers_held_weapon(&em02->timers));
+        item->weapon->resource.source.generation++;
+        CHECK(gh_enemy_timers_drop_equipped_0026b1e8(&em02->timers,&em02->entry,&actors,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&
+            frontier==0x1cf4a8&&item->model.external_owner==item&&!em02->timers.room_weapon_drop_stage);
+        item->weapon->resource.source.generation--;
+        gh_actor_motion_status dropped_status=gh_enemy_timers_drop_equipped_0026b1e8(&em02->timers,&em02->entry,&actors,&frontier);
+        if(dropped_status)fprintf(stderr,"DROP_363 mode%d status%d pc%08X stage%u index%u room%X state%08X source%d f%u owner%d actor%d\n",
+            attack_effect,dropped_status,frontier,em02->timers.room_weapon_drop_stage,item->model.external_parent_index,
+            work.room,word(item->model.root.bytes+0x2f4),gh_game_objects_validate_source(item->weapon->resource_owner,
+            &item->weapon->resource.source,item->weapon->resource.bytes,item->weapon->resource.file_extent),
+            item->weapon->resource.file_extent_known,gh_enemy_entry_model_has_registered_resource(item->parent_model),item->actors==&actors);
+        CHECK(!dropped_status);
+        CHECK(!frontier&&!gh_enemy_timers_weapon_kind(&em02->timers)&&
+            !gh_enemy_timers_held_weapon(&em02->timers)&&gh_enemy_timers_loose_weapon_runtime(&em02->timers)==item&&
+            !gh_enemy_ems_live_at(owner,pending_weapon,&dropped)&&dropped.weapon==item&&
+            !word(item->model.root.bytes+0x2f4)&&word(item->model.root.bytes+0x630)==0x3d851eb8&&
+            item->model.parts[0].parent_is_model&&!item->model.external_owner&&!item->parent);
+        gh_enemy_other_move loose={0};
+        const gh_om_frame_runtime ground={.init=init,.scene_tables=&actors};
+        CHECK(!gh_enemy363_ground_move_001c9860(&loose,item,&ground)&&loose.original_returned&&
+            item->model.root.bytes[0x2f6]==1&&!memcmp(&before,&init->random,sizeof(before)));
+        puts("PASS registered EMS 363 26B1E8 detached, live factory and 1C9AF0 first descent without MT");
+    }
     if(attack_effect<2)CHECK(!check_enemy_destructors(owner,init,&solids,&pools,effects,&retirement_dynamic,&room,room_objects,
         elf,elf_size,&work,first_handle,word((uint8_t*)v->allocation.pointer+4*4)));
     CHECK(!gh_scene_dynamic_release(&retirement_dynamic));

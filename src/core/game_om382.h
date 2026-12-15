@@ -22,6 +22,17 @@ typedef struct {
     uint8_t hit_owned,hit_phase;
 } gh_om382_state;
 
+/* The two factories publish different owners. Keep the live model, exact
+ * view and retryable sound/EST call addresses of the publishing factory. */
+typedef struct {
+    const gh_title_player_view *actor;
+    gh_actor_model *model;
+    gh_motion_sound_request *sound;
+    gh_effect_create_call *effect;
+} gh_om363_ground;
+gh_object_step_status gh_om363_ground_001c9af0(const gh_om363_ground *,const gh_om_frame_runtime *,
+    uint8_t *phase,float rate,uint32_t *frontier);
+
 gh_scene_placement_status gh_om382_construct_001c9140(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *,gh_om_object *,
     const gh_om_initializer_bindings *,int *);

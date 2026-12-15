@@ -18,6 +18,18 @@ static inline int gh_registered_em02_held363(const gh_enemy_entry *entry,const g
     held->model.external_parent==model&&held->weapon->bindings.pools==entry->b.pools&&
     held->weapon->bindings.work==entry->b.work;
 }
+/* 26B228 only ends the +6EC attachment. The same published EMS factory
+ * still supplies the independent 1C9860 receiver after the drop. */
+static inline int gh_registered_em02_loose363(const gh_enemy_entry *entry,const gh_enemy_weapon_init *loose)
+{
+ return entry&&loose&&loose->weapon&&loose->weapon->kind==0x363&&loose->attach_stage==5&&
+    !loose->parent&&!loose->parent_model&&!loose->model.external_parent&&!loose->model.external_owner&&
+    loose->model.ready&&loose->model.root.bytes==loose->weapon->object.view.bytes&&
+    loose->weapon->bindings.pools==entry->b.pools&&loose->weapon->bindings.work==entry->b.work&&
+    entry->request.object_kind==0x202&&entry->request.dependency_kind==0x202&&
+    entry->object.view.bytes&&entry->object.view.size>=0x6f0&&
+    gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&!gh_pickup_word(entry->object.view.bytes+0x6ec);
+}
 /* The already registered runtime OM remains its own factory/model owner.
  * Resolve the real child through the common room registry, never entry casts. */
 static inline const gh_om_object *gh_registered_em27_room363_mode(const gh_actor_model *parent,

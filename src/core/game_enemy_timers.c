@@ -3,6 +3,7 @@
 #include "game_actor_external_parent.h"
 #include "game_om_initialize.h"
 #include "registered_exchanged_pickup.h"
+#include "registered_em27_room363.h"
 #include "game_om_frame.h"
 #include <string.h>
 #include <stdlib.h>
@@ -95,15 +96,26 @@ static gh_actor_motion_status equip_weapon(gh_enemy_timers *s,gh_enemy_entry *e,
  return GH_ACTOR_MOTION_OK;
 }
 
-static gh_enemy_weapon_init *registered_weapon(const gh_enemy_timers *s)
+static gh_enemy_weapon_init *registered_factory(gh_enemy_held_weapon *held)
 {
- if(!s||!s->held||!s->held->finished||!s->held->present)return NULL;
- gh_enemy_held_weapon *held=s->held;
+ if(!held||!held->finished||!held->present)return NULL;
  void *object=NULL;
  if(gh_room_object_lookup(held->factory.bindings.pools,held->factory.handle,
       GH_ROOM_OBJECT_ENEMY_WEAPON,&held->factory,&object)||object!=&held->factory.object)
   return NULL;
  return &held->init;
+}
+
+static gh_enemy_weapon_init *registered_weapon(const gh_enemy_timers *s)
+{
+ return s?registered_factory(s->held):NULL;
+}
+
+gh_enemy_weapon_init *gh_enemy_timers_loose_weapon_runtime(const gh_enemy_timers *s)
+{
+ gh_enemy_weapon_init *init=s?registered_factory(s->loose):NULL;
+ return init&&!init->parent&&!init->parent_model&&!init->model.external_owner&&
+    !init->model.external_parent&&init->weapon==&s->loose->factory?init:NULL;
 }
 
 const gh_enemy_weapon_init *gh_enemy_timers_held_weapon(const gh_enemy_timers *s)
@@ -190,6 +202,9 @@ static gh_actor_motion_status drop_stop(gh_enemy_timers *s,uint32_t *frontier,ui
 {
  s->frontier=pc;*frontier=pc;return status;
 }
+static gh_actor_motion_status detach_001cf4a8(gh_enemy_timers *,gh_enemy_entry *,
+ gh_game_scene_tables *,gh_actor_model *,const void *,uint32_t *);
+
 gh_actor_motion_status gh_enemy_timers_drop_room_weapon_0026b1e8(gh_enemy_timers *s,
  gh_enemy_entry *enemy,gh_game_scene_tables *actors,gh_collision_scroll_mutation *scroll,uint32_t *frontier)
 {
@@ -223,6 +238,54 @@ gh_actor_motion_status gh_enemy_timers_drop_room_weapon_0026b1e8(gh_enemy_timers
     object->resource.file_extent>object->resource.size||
     gh_game_objects_validate_source(object->resource_manager,&object->resource.source,object->resource.bytes,object->resource.file_extent))
   return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
+ return detach_001cf4a8(s,enemy,actors,model,object,frontier);
+}
+
+gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s,
+ gh_enemy_entry *enemy,gh_game_scene_tables *actors,uint32_t *frontier)
+{
+ if(!s||!enemy||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ gh_enemy_weapon_init *init=registered_weapon(s);
+ if(!init||s->loose||s->room_weapon_handle||s->room_weapon_factory||s->room_weapon_stage||
+    s->room_weapon_drop_stage>3||init->weapon!=&s->held->factory||
+    init->weapon->kind!=0x363||!actors||init->actors!=actors||init->attach_stage!=5||
+    init->parent!=&enemy->object.view||init->parent_model!=&enemy->initialize.model.model||
+    !enemy->object.view.alias_f0||!gh_enemy_entry_model_has_registered_resource(init->parent_model)||
+    enemy->request.dependency_kind!=0x202||enemy->request.object_kind!=0x202||
+    word(enemy->object.view.bytes,0x564)!=0x202||word(enemy->object.view.bytes,0x6ec)||
+    (s->room_weapon_drop_stage<3&&!gh_registered_em02_held363(enemy,init)))
+  return drop_stop(s,frontier,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+ gh_enemy_weapon *factory=init->weapon;
+ gh_actor_model *model=&init->model;
+ /* 1C9268 can resume after publication of the actual file extent. The
+  * factory view predates it, so resolve the very same resource generation. */
+ gh_object_view resource;
+ if(model->native_identity!=model||!model->ready||model->work!=enemy->b.work||
+    model->pools!=enemy->b.pools||model->root.bytes!=factory->object.view.bytes||
+    !model->root.bytes||model->root.alias_f0!=factory->object.view.alias_f0||
+    !model->root.alias_f0||!model->part_count||!model->parts[0].alias_f0||
+    word(model->root.bytes,0x214)!=0x42aa98||(word(model->root.bytes,0x2fc)>>16)!=0x363||
+    !factory->resource_owner||gh_game_objects_find(factory->resource_owner,factory->kind,&resource)||
+    !resource.file_extent_known||resource.file_extent>resource.size||
+    resource.bytes!=factory->resource.bytes||resource.size!=factory->resource.size||
+    (factory->resource.file_extent_known&&resource.file_extent!=factory->resource.file_extent)||
+    resource.source.owner!=factory->resource.source.owner||
+    resource.source.owner_identity!=factory->resource.source.owner_identity||
+    resource.source.kind!=factory->resource.source.kind||resource.source.generation!=factory->resource.source.generation||
+    gh_game_objects_validate_source(factory->resource_owner,&resource.source,resource.bytes,resource.file_extent))
+  return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
+ gh_actor_motion_status status=detach_001cf4a8(s,enemy,actors,model,init,frontier);
+ if(status)return status;
+ init->parent=NULL;init->parent_model=NULL;
+ s->loose=s->held;s->held=NULL;
+ return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status detach_001cf4a8(gh_enemy_timers *s,gh_enemy_entry *enemy,
+ gh_game_scene_tables *actors,gh_actor_model *model,const void *object,uint32_t *frontier)
+{
+ gh_actor_model *parent=&enemy->initialize.model.model;
+ uint8_t *p=model->root.bytes;
  if(s->room_weapon_drop_stage&&(s->room_weapon_drop_enemy!=enemy||s->room_weapon_drop_actors!=actors))
   return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_BUSY);
  if(!s->room_weapon_drop_stage){
@@ -293,19 +356,25 @@ gh_actor_motion_status gh_enemy_timers_finish_held_retirement(gh_enemy_timers *s
  return GH_ACTOR_MOTION_OK;
 }
 
+static gh_actor_motion_status release_factory_native(gh_enemy_timers *s,gh_enemy_held_weapon **slot)
+{
+ gh_enemy_held_weapon *item=*slot;
+ if(!item)return GH_ACTOR_MOTION_OK;
+ item->present=0;
+ gh_actor_model_status status=gh_enemy_weapon_release_init(&item->init);
+ if(status)return weapon_error(s,item->init.frontier,status);
+ status=gh_enemy_weapon_release_factory(&item->factory);
+ if(status)return weapon_error(s,item->factory.frontier,status);
+ free(item);*slot=NULL;
+ return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy_timers_release_native(gh_enemy_timers *s)
 {
  gh_actor_motion_status detached=gh_enemy_timers_release_room_weapon(s);
  if(detached)return detached;
- if(!s->held)return GH_ACTOR_MOTION_OK;
- s->held->present=0;
- gh_actor_model_status status=gh_enemy_weapon_release_init(&s->held->init);
- if(status)return weapon_error(s,s->held->init.frontier,status);
- status=gh_enemy_weapon_release_factory(&s->held->factory);
- if(status)return weapon_error(s,s->held->factory.frontier,status);
- free(s->held);
- s->held=NULL;
- return GH_ACTOR_MOTION_OK;
+ detached=release_factory_native(s,&s->loose);
+ return detached?detached:release_factory_native(s,&s->held);
 }
 
 gh_actor_motion_status gh_enemy_timers_with_weapon_00205ae4(gh_enemy_timers*s,

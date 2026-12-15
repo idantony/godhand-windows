@@ -863,7 +863,7 @@ static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p
     (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8));
 }
 
-static int registered_equipped_em02_reaction(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em02_363_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     s->runtime.timers!=&s->enemy->timers||!registered_motion(&s->runtime))return 0;
@@ -871,7 +871,10 @@ static int registered_equipped_em02_reaction(const gh_enemy202_move *s,const uin
  const gh_enemy_entry *e=s->runtime.entry;
  const gh_actor_model *model=&e->initialize.model.model;
  return model->root.bytes==p&&e->request.dependency_kind==0x202&&!e->request.dependency_flags&&
-    !room_pickup_pending(t)&&gh_registered_em02_held363(e,gh_enemy_timers_held_weapon(t))&&
+    !t->room_weapon_factory&&!t->room_weapon_handle&&!t->room_weapon_stage&&
+    ((t->held&&!t->loose&&(gh_registered_em02_held363(e,gh_enemy_timers_held_weapon(t))||
+         (s->state1_phase==28&&t->room_weapon_drop_stage==3&&t->room_weapon_drop_enemy==e)))||
+     (!t->held&&!t->room_weapon_drop_stage&&gh_registered_em02_loose363(e,gh_enemy_timers_loose_weapon_runtime(t))))&&
     gh_enemy_entry_model_has_registered_resource(model)&&!p[0x17b9]&&p[0x17ba]==1&&
     p[0x17bb]==1&&p[0x17bc]==1&&p[0x17bd]==1;
 }
@@ -879,7 +882,7 @@ static int registered_equipped_em02_reaction(const gh_enemy202_move *s,const uin
 static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&word(p+0x17b4)==12&&
-    registered_equipped_em02_reaction(s,p);
+    registered_em02_363_reaction(s,p);
  return ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
     registered_em27_front_kick(s,p);
 }
@@ -968,8 +971,6 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const uint32_t entry=strike?0x24f050:triangle?0x24da80:0x24c3c8;
     if(strike&&(!s->wait_resource.owner||!twin_evade_recoil(s,p)))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-    /* A selected 26B1E8 is a separate callee. Never roll again on retry. */
-    if(s->state1_phase==28)return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
     const unsigned stamp=half(p+0x640),dependency=word(p+0x564);
     const int devil=!s->enemy&&dependency==0x220&&stamp==0xff;
     const int arena_boss=r103_arena_boss(owner);
@@ -1066,7 +1067,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         s->reaction_resource_offset=p[0x2f7]?0x1260:0x1258;
         s->state1_phase=p[0x2f6]?11:7;
     }
-    if(s->state1_phase==6){
+    if(s->state1_phase==6||s->state1_phase==28){
+        if(s->state1_phase==28)goto resume_drop;
         if((boss_triangle||r104||gate_rear||r101_card_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:triangle?36:35;
         else if(r102_square_rear&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
@@ -1098,7 +1100,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                 }
             }
         }
-        if(s->state1_phase==6){
+resume_drop:
+        if(s->state1_phase==6||s->state1_phase==28){
             const gh_object_view *resource=&owner->resource;
             if(em0a_square&&!registered_em0a_square)return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
             const size_t minimum=devil?0x1d10u:registered_em0a_square?0x9c8u:r104?(triangle?0x9e0u:0x9c8u):
@@ -1107,16 +1110,21 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,entry,GH_ACTOR_MOTION_BOUNDS);
-            const int equipped=dependency==0x202&&runtime->timers&&runtime->timers->held;
-            if(equipped){
-                if(!registered_equipped_em02_reaction(s,p))
+            int equipped=dependency==0x202&&runtime->timers&&runtime->timers->held;
+            if(equipped||s->state1_phase==28){
+                if(!equipped||!registered_em02_363_reaction(s,p))
                     return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-                uint32_t drop;
-                if(gh_game_mt_next_0030f348(&init->random,&drop))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(!(drop&(triangle?3u:7u))){
-                    s->state1_phase=28;
-                    return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+                if(s->state1_phase==6){
+                    uint32_t drop;
+                    if(gh_game_mt_next_0030f348(&init->random,&drop))
+                        return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+                    if(!(drop&(triangle?3u:7u)))s->state1_phase=28;
+                }
+                if(s->state1_phase==28){
+                    gh_actor_motion_status dropped=gh_enemy_timers_drop_equipped_0026b1e8(
+                        runtime->timers,&s->enemy->entry,s->enemy->b.actors,&pc);
+                    if(dropped)return stop(s,pc?pc:0x26b1e8,dropped);
+                    equipped=0;
                 }
             }
             uint32_t random=0;

@@ -8969,8 +8969,14 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
     }
 #endif
    }else if(entry==0x1c9860&&enemy.weapon){
-    gh_held_weapon_effect_context effects={s,&enemy.actor->view};
-    status=gh_enemy363_move_001c9860(move,enemy.weapon,held_weapon_motion_effect,&effects);
+    if(!enemy.weapon->parent&&!enemy.weapon->parent_model){
+     const gh_om_frame_runtime ground={.init=s->b.init,.scene_tables=&s->scene_tables,.context=s,
+         .break_effect=om_break_effect,.create_effect=om_create_effect,.break_sound=om_break_sound};
+     status=gh_enemy363_ground_move_001c9860(move,enemy.weapon,&ground);
+    }else{
+     gh_held_weapon_effect_context effects={s,&enemy.actor->view};
+     status=gh_enemy363_move_001c9860(move,enemy.weapon,held_weapon_motion_effect,&effects);
+    }
    }else{*f=entry;return GH_SERVICES_FRONTIER;}
    if(status||!move->original_returned){
     *f=move->frontier?move->frontier:entry;

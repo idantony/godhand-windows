@@ -1224,8 +1224,11 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
     for(unsigned i=0;i<EMS_ROWS;i++){
         ems_entry *entry=&owner->entries[i];
         gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&entry->retiring_weapon);
-        if(!held&&entry->entered&&entry->enemy202&&actor_registered(owner,entry))
+        if(!held)held=gh_enemy_timers_loose_weapon_runtime(&entry->retiring_weapon);
+        if(!held&&entry->entered&&entry->enemy202&&actor_registered(owner,entry)){
             held=gh_enemy_timers_held_weapon_runtime(&entry->enemy202->timers);
+            if(!held)held=gh_enemy_timers_loose_weapon_runtime(&entry->enemy202->timers);
+        }
         if(!held||!held->weapon||held->weapon->handle!=handle)continue;
         void *registered=NULL;
         if(gh_room_object_lookup(owner->bindings->actor.entry.pools,handle,GH_ROOM_OBJECT_ENEMY_WEAPON,
@@ -1861,6 +1864,10 @@ gh_actor_motion_status gh_enemy_ems_release_native(gh_enemy_ems **slot,uint32_t 
             *frontier=0x1c91b0;
             return GH_ACTOR_MOTION_UNSUPPORTED;
         }
+        if(entry->retiring_weapon.loose){
+            gh_actor_motion_status status=gh_enemy_timers_release_native(&entry->retiring_weapon);
+            if(status){*frontier=entry->retiring_weapon.frontier;return status;}
+        }
         if(entry->enemy2ad){
             gh_actor_motion_status status=release_2ad(entry,owner->bindings->effects_2ad.storage.effects,frontier);
             if(status)return status;
@@ -2310,6 +2317,10 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
     }
     ems_entry *entry=retire_find(owner,handle);
     gh_enemy_entry *actor=entry?retire_entry(entry):NULL;
+    if(entry&&entry->enemy202&&entry->enemy202->timers.loose&&
+       (entry->retiring_weapon.held||entry->retiring_weapon.loose||
+        !gh_enemy_timers_loose_weapon_runtime(&entry->enemy202->timers)))
+        return retire_stop(frontier,0x1c91b0);
     if(!actor||actor->published||!registry_owner||entry->registry_owner!=registry_owner||
        gh_room_object_unregister(actor->b.pools,handle,registry_owner))
         return retire_stop(frontier,0x30f7d0);
@@ -2323,6 +2334,10 @@ gh_actor_motion_status gh_enemy_ems_finish_detached_mode3(gh_enemy_ems *owner,
             owner->escape_source.registry_owner=NULL;
         }else memset(&owner->escape_source,0,sizeof(owner->escape_source));
     }
+    /* A previously dropped 363 remains in the original object pool with
+     * its own handle after this EMS actor leaves. Never mark it as held. */
+    if(entry->enemy202&&entry->enemy202->timers.loose)
+        entry->retiring_weapon.loose=entry->enemy202->timers.loose;
     free(entry->enemy202);
     free(entry->enemy2a2);
     free(entry->enemy2ad);

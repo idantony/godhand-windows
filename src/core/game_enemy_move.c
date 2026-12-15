@@ -9238,6 +9238,25 @@ static gh_actor_motion_status r200_attack_node_local_00260a10(gh_enemy202_move *
     memcpy(output,local,12);return GH_ACTOR_MOTION_OK;
 }
 
+/* 223470 uses the receiver's own 6E8 and the original level-dependent
+ * 6EC/6F0 SEQ. The former attachment is now a separate EMS object. */
+static int registered_em02_drop_capture(const gh_enemy202_move *s,const uint8_t *p,int bound)
+{
+    if(!s->enemy||s->runtime.timers!=&s->enemy->timers||s->runtime.motion!=&s->enemy->motion.motion||
+       !s->runtime.timers->loose||s->runtime.timers->held||s->runtime.timers->room_weapon_handle||
+       s->runtime.timers->room_weapon_factory||s->runtime.timers->room_weapon_drop_stage||
+       !registered_canonical_em02_grab_owner(s,p)||
+       !gh_registered_em02_loose363(s->runtime.entry,gh_enemy_timers_loose_weapon_runtime(s->runtime.timers))||
+       !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model))return 0;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const gh_object_view *resource=&s->runtime.entry->resource;
+    if(!bound)return half(p+0x2f4)==0x1800&&!p[0x2f6]&&!p[0x2f7];
+    return motion->bound&&motion->complete&&motion->sequence_valid&&
+        motion->motion.bytes==resource->bytes&&motion->motion.size==resource->file_extent&&
+        motion->motion.offset==word(resource->bytes+0x6e8)&&
+        (motion->sequence_offset==word(resource->bytes+0x6ec)||motion->sequence_offset==word(resource->bytes+0x6f0));
+}
+
 gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -9297,7 +9316,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int em14_special=profile==0x11&&boss_attack&&word(p+0x564)==0x214&&
         word(p+params+4)==20&&word(p+params+8)==0x4e&&word(p+params+12)==UINT32_MAX&&!cue;
     const int formation_capture=profile==0xf&&s->pending_ai_pc==0x223470&&
-        ((word(p+0x564)==0x202&&
+        (registered_em02_drop_capture(s,p,1)||(word(p+0x564)==0x202&&
           (r100_at2_formation(runtime->entry->b.work,p)||r100_at2_enemy(runtime->entry->b.work,p)||
            r100_at3_enemy(runtime->entry->b.work,p)))||
          (runtime->entry->b.work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19&&!p[0x1650]))&&
@@ -12130,7 +12149,8 @@ static gh_actor_motion_status advance_formation_em02_00223470(gh_enemy202_move *
     uint32_t pc=0;
     const uint32_t dependency=word(p+0x564);
     const int west_em02=dependency==0x202&&
-        (r100_at2_formation(work,p)||r100_at2_enemy(work,p)||r100_at3_enemy(work,p));
+        (r100_at2_formation(work,p)||r100_at2_enemy(work,p)||r100_at3_enemy(work,p)||
+         registered_em02_drop_capture(s,p,p[0x2f6]!=0||s->substate67_stage>BIND));
     const int opening_em03=work->room==0x100&&dependency==0x203&&half(p+0x640)==19&&!p[0x1650];
     if((!west_em02&&!opening_em03)||p[0x2f7])
         return stop(s,0x223470,GH_ACTOR_MOTION_UNSUPPORTED);

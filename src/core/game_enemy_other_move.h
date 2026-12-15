@@ -42,6 +42,8 @@ typedef struct {
     uint8_t stage, original_returned, nearby;
     uint16_t reaction_resource_offset;
     gh_motion_sound_request sound_request;
+    gh_effect_create_call landing_effect;
+    uint8_t ground_phase;
     gh_enemy2a2_offer_item offer_item;
     const gh_om_factory *offer_factory;
     gh_om_box_item_drop offer;
@@ -70,6 +72,8 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *,
     gh_enemy2a2_virtual_init *,const gh_title_player_view *);
 gh_actor_motion_status gh_enemy363_move_001c9860(gh_enemy_other_move *,
     gh_enemy_weapon_init *,gh_motion_effect_consumer effect,void *effect_context);
+gh_actor_motion_status gh_enemy363_ground_move_001c9860(gh_enemy_other_move *,
+    gh_enemy_weapon_init *,const gh_om_frame_runtime *);
 #ifdef __cplusplus
 }
 #endif
