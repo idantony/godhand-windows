@@ -136,6 +136,25 @@ static inline int gh_actor_motion_twin_attack_sample(const gh_actor_motion *m,co
  return gh_actor_motion_twin_attack_window(m,p,0,1);
 }
 
+/* 230CF8 uses 1B40/1B44 below rank five. 20A4CC observes the
+ * completed SEQ100 interval, including the shared edge with SEQ1.
+ * The same interrupted C1 stays attached after 20C8D8 changes state. */
+static inline int gh_twin_amplified_thrust(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags;
+ const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!records||m->b.model->root.size<=0x17c3||m->b.resource_bytes<0x1b48||count!=4||
+    m->blend_frames!=3||p[0x436]||p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
+ uint32_t pair[2];memcpy(pair,m->b.resource+0x1b40,8);
+ if(pair[0]!=m->motion.offset||pair[1]!=m->sequence_offset)return 0;
+ unsigned active=0;
+ for(unsigned i=0;i<count;i++){
+    uint16_t span[3];memcpy(span,records+8*i,sizeof(span));
+    if(m->sequence_time>=span[0]&&m->sequence_time<=span[1])active|=span[2];
+ }
+ return (active==0x900||active==0x901)&&flags==active;
+}
+
 /* Before 253DE8 binds the fall, 271810 and both direct cues still
  * see the interrupted 21F658 C1. Require its own completed attack. */
 static inline int gh_twin_heat_impact(const gh_actor_motion *m,const uint8_t *p)

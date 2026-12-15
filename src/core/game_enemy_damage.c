@@ -2740,15 +2740,17 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     const uint8_t *p=entry->object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
     const unsigned stamp=half(p+0x640);
-    if(!(word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u&&
+    const int thrust=rank==2&&word(p+0x2f4)==0x01011700u;
+    if(!(word(p+0x16d0)==(thrust?0x04300002u:0x04200002u)&&
+        word(p+0x16d4)==(thrust?0x08001000u:0x08001400u)&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
         body==&enemy->hitareas.units[0]&&gh_enemy_em14_triangle_contact(enemy,player)&&
         gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
-        owned_reaction_invocation(enemy)&&m->blend_frames==10&&m->flags==(p[0x17c3]?2:0)))return 0;
-    if(rank==2&&word(p+0x2f4)==0x00011500u)
+        owned_reaction_invocation(enemy)&&m->blend_frames==(thrust?3u:10u)&&m->flags==(p[0x17c3]?2:0)))return 0;
+    if(thrust||(rank==2&&word(p+0x2f4)==0x00011500u))
         return stamp<2&&word(p+0x564)==0x214u+stamp&&entry->initialize.model.occurrence==3u+stamp&&
             p[0x17c3]<=1&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
-            gh_actor_motion_twin_attack_sample(m,p);
+            (thrust?gh_twin_amplified_thrust(m,p):gh_actor_motion_twin_attack_sample(m,p));
     return rank==1&&word(p+0x564)==0x214&&!stamp&&
         word(p+0x2f4)==0x00011600u&&half(p+0x3ac)==0x900&&
         r->file_extent>=0x1b2c&&m->motion.offset==word(r->bytes+0x1b24)&&
@@ -4092,7 +4094,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&
-        (half(p+0x2f4)==0x1600||(rank==2&&half(p+0x2f4)==0x1500&&(half(p+0x3ac)&0x800u)))&&
+        (half(p+0x2f4)==0x1600||(rank==2&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
+         (half(p+0x3ac)&0x800u)))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
     if(boss_amplified&&(!registered_twin_amplified_take(enemy,body,player,rank)||
         (call->phase<=2&&half(p+0x54a)<=24)||
@@ -4330,7 +4333,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
-        if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) || (!canonical_square&&!canonical_triangle&&(p[0x2f4]||p[0x2f7])) || !rank)
+        if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) ||
+            (!canonical_square&&!canonical_triangle&&!boss_amplified&&(p[0x2f4]||p[0x2f7])) || !rank)
             return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__,
                 __LINE__, call, &enemy->entry, body, source, player, rank);
         /* 20A4CC adds a separate Heat gain before switching on the hit kind. */

@@ -233,6 +233,9 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             ((word(p+0x16d0)&~0x1000u)==0x04200082u&&word(p+0x16d4)==0x08001000u&&
              registered_boss_front_stun_motion(s,p));
     }
+    if(s->runtime.motion->blend_frames==3)
+        return (word(p+0x16d0)&~0x101000u)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+            completed_registered_motion_call(s,0,3,flags)&&gh_twin_amplified_thrust(s->runtime.motion,p);
     if((word(p+0x16d0)&~0x1000u)!=0x04200002u||word(p+0x16d4)!=0x08001000u||
        !completed_registered_motion_call(s,0,10,flags))return 0;
     if(gh_actor_motion_twin_attack_sample(s->runtime.motion,p))return 1;
