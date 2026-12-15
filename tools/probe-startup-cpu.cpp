@@ -249,6 +249,18 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
            pace_through>max_ticks||pace_through_setting[0]=='-')return fail("unknown CPU cadence end tick");
     }
     const bool window_cadence=pace_setting||pace_from_setting;
+    bool fast_movie=false;
+    uint64_t movie_sleeps_omitted=0;
+#if defined(GH_NATIVE_STARTUP_QA) && !defined(GH_QA_WAYPOINT_PAD)
+    if(raw&&!ordinary_window&&!window_cadence&&refresh.mode==QADisplayRefresh::Disabled){
+        const char *option=std::getenv("GODHAND_QA_CPU_FAST_MOVIE_POLLS");
+        if(option){
+            const wchar_t *schedule=_wgetenv(L"GODHAND_QA_MOVIE0_POLL_SCHEDULE");
+            if(std::strcmp(option,"1")||!schedule||!*schedule)return fail("bound Movie0 schedule required");
+            fast_movie=true;
+        }
+    }
+#endif
     uint64_t first_paced_tick=0,last_paced_tick=0;
     double range_seconds=0;
     uint64_t paced_ticks=0;
@@ -511,6 +523,16 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             std::this_thread::sleep_until(next_tick);
             range_seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-pace_started).count();
         }else if(sink.movie&&!snapshot.movie_video.complete){
+            // A presented first frame proves gh_video_poll loaded the schedule.
+            // Scheduled reads still block on FFmpeg, including the real EOF.
+            // Only the CPU sink completes the submitted PCM synchronously.
+            if(fast_movie){
+                if(!snapshot.movie_video.audio_done||snapshot.movie_video.video_eof||
+                   snapshot.movie_video.frames_presented!=sink.movie)
+                    return fail("scheduled Movie0 sink state");
+                ++movie_sleeps_omitted;
+                continue;
+            }
             const auto wait_started=std::chrono::steady_clock::now();
             Sleep(15);
             movie_wait+=std::chrono::steady_clock::now()-wait_started;
@@ -539,6 +561,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         "\"scope\":\"subsets of input_observer_trace_wait_seconds\"}\n",
         buffered_trace?"true":"false",std::chrono::duration<double>(observations).count(),
         std::chrono::duration<double>(movie_wait).count(),(unsigned long long)movie_sleeps);
+    if(fast_movie)std::fprintf(stderr,"QA_CPU_FAST_MOVIE_POLLS %llu\n",(unsigned long long)movie_sleeps_omitted);
     if(window_cadence)std::fprintf(stderr,
         "QA_CPU_WINDOW_CADENCE {\"numerator\":%u,\"denominator\":%u,\"ticks\":%llu,\"seconds\":%.6f}\n",
         (unsigned)GH_STARTUP_RATE_NUMERATOR,(unsigned)GH_STARTUP_RATE_DENOMINATOR,

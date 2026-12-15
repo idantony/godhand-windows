@@ -1297,6 +1297,52 @@ class RecordedCaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'expected one completed Movie0'):
             CASE.replay(self.args)
 
+    def test_fast_movie_polls_inherit_recorded_schedule_and_require_real_acknowledgment(self):
+        values = list(range(90)) + [95]
+        marker = 'QA_MOVIE0_READ_POLLS ' + json.dumps(values)
+        trace = self.ref / 'stderr.log'
+        trace.write_text(trace.read_text() + marker + '\n')
+        schedule = self.ref / 'movie0-polls.txt'
+        schedule.write_bytes(''.join(f'{v}\n' for v in values).encode('ascii'))
+        launch = json.loads((self.ref / 'launch.json').read_bytes())
+        launch.update(movie_poll_schedule=str(schedule), movie_poll_schedule_sha256=CASE.digest(schedule))
+        (self.ref / 'launch.json').write_text(json.dumps(launch))
+        self.args.fast_movie_polls = True
+        program = (self.probe_text.split('sys.exit(4)')[0] +
+                   "import os,pathlib\nassert os.environ['GODHAND_QA_CPU_FAST_MOVIE_POLLS']=='1'\n" +
+                   "p=pathlib.Path(os.environ['GODHAND_QA_MOVIE0_POLL_SCHEDULE'])\n" +
+                   "print('QA_MOVIE0_READ_POLLS '+json.dumps(list(map(int,p.read_text().splitlines()))),file=sys.stderr)\n")
+        ack = "print('QA_CPU_FAST_MOVIE_POLLS 95',file=sys.stderr)\n"
+        self.program.write_text(program + ack + "sys.exit(4)\n")
+        CASE.replay(self.args)
+        proof = json.loads((self.args.destination / 'verification.json').read_bytes())
+        launch = json.loads((self.args.destination / 'launch.json').read_bytes())
+        self.assertIs(launch["fast_movie_polls_requested"], True)
+        self.assertEqual(proof['movie_read_timing'], dict(status='matched', reads=91, skipped_sleeps=95,
+                                                          schedule_sha256=CASE.digest(schedule)))
+        for i, bad in enumerate(('', ack * 2, ack.replace('95', '90'))):
+            self.args.destination = self.root / f'bad{i}'
+            self.program.write_text(program + bad + "sys.exit(4)\n")
+            with self.assertRaisesRegex(ValueError, 'sleep count'):
+                CASE.replay(self.args)
+
+    def test_fast_movie_polls_are_explicit_and_exclude_unbound_or_window_runs(self):
+        flag = 'GODHAND_QA_CPU_FAST_MOVIE_POLLS'
+        self.program.write_text(f"import os\nassert '{flag}' not in os.environ\n" + self.probe_text)
+        with patch.dict(os.environ, {flag: '1'}):
+            CASE.replay(self.args)
+        launch = json.loads((self.args.destination / 'launch.json').read_bytes())
+        self.assertNotIn('fast_movie_polls_requested', launch)
+        self.args.destination = self.root / 'bad'
+        self.args.fast_movie_polls = True
+        with self.assertRaisesRegex(ValueError, 'expected one completed Movie0'):
+            CASE.replay(self.args)
+        for key in ('window_cadence', 'window_cadence_from_tick', 'qa_refresh_native', 'qa_refresh_recorded'):
+            with self.subTest(key=key), patch.object(self.args, key, 1, create=True), \
+                    self.assertRaisesRegex(ValueError, 'exclude window cadence'):
+                CASE.replay(self.args)
+        self.assertFalse(self.args.destination.exists())
+
     def test_old_trace_without_movie_reads_runs_and_reports_that_limit(self):
         self.args.match_movie_polls = True
         CASE.replay(self.args)

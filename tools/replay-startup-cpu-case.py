@@ -478,8 +478,14 @@ def _replay(args, peripheral):
                          f"and fit the {len(tape_rows)}-sample input tape")
     polls = args.movie_polls
     pinned_polls = launch.get("movie_poll_schedule_sha256")
-    match_movie = getattr(args, "match_movie_polls", False)
-    measured = movie0.recorded_movie_polls(ref / "stderr.log", required=False) if match_movie else None
+    fast_movie = getattr(args, "fast_movie_polls", False)
+    if fast_movie and (getattr(args, "window_cadence", False) or
+                       getattr(args, "window_cadence_from_tick", None) is not None or
+                       getattr(args, "qa_refresh_native", False) or getattr(args, "qa_refresh_recorded", None) or
+                       "--qa-refresh-native" in original or "--qa-refresh-recorded" in original):
+        raise ValueError("fast Movie0 polls exclude window cadence and display refresh")
+    match_movie = fast_movie or getattr(args, "match_movie_polls", False)
+    measured = movie0.recorded_movie_polls(ref / "stderr.log", required=fast_movie) if match_movie else None
     if polls is None and pinned_polls and measured is None:
         if not launch.get("movie_poll_schedule"):
             raise ValueError("this recording pins a movie schedule; supply its file with --movie-polls")
@@ -556,6 +562,10 @@ def _replay(args, peripheral):
                 "card_before": expected, "exe_sha256": receipt["executable_sha256"],
                 "tape_sha256": tape_hash, "movie_poll_schedule": str(polls) if polls else None,
                 "movie_poll_schedule_sha256": schedule_hash}
+    environment.pop("GODHAND_QA_CPU_FAST_MOVIE_POLLS", None)
+    if fast_movie:
+        environment["GODHAND_QA_CPU_FAST_MOVIE_POLLS"] = "1"
+        recorded["fast_movie_polls_requested"] = True
     recorded["through_tick"] = args.through_tick
     if bound is not None:
         recorded["comparison_bound"] = bound
@@ -762,10 +772,12 @@ def _replay(args, peripheral):
         if measured is None:
             summary["movie_read_timing"] = {"status": "not-recorded"}
         else:
-            if movie0.recorded_movie_polls(stderr) != measured or digest(polls) != schedule_hash:
+            if movie0.recorded_movie_polls(stderr, verify_fast=fast_movie) != measured or digest(polls) != schedule_hash:
                 raise ValueError("observed movie reads differ from the reference schedule")
             summary["movie_read_timing"] = {"status": "matched", "reads": len(measured.splitlines()),
                                             "schedule_sha256": schedule_hash}
+            if fast_movie:
+                summary["movie_read_timing"]["skipped_sleeps"] = int(measured.splitlines()[-1])
     if variant_tick is not None:
         summary["changed_input_reached"] = len(physical_rows) >= variant_tick
     matching_stops = [dict(tag=tag, **record) for tag, record in stop_records
@@ -832,6 +844,8 @@ def main():
     parser.add_argument("--profile-from-writes", type=Path, nargs=2, metavar=("RECORDED_WRITE", "FRESH_WRITE"),
                         help="reopen the fresh writer's actual card after checking both verified slot writes")
     parser.add_argument("--movie-polls", type=Path)
+    parser.add_argument("--fast-movie-polls", action="store_true",
+                        help="require and match recorded Movie0 reads without the CPU pacing sleeps")
     parser.add_argument("--match-movie-polls", action="store_true",
                         help="Replay and check this recording's measured Movie0 reads when present")
     parser.add_argument("--variant-tape", type=Path,

@@ -16,7 +16,7 @@ import time
 TOOLS = Path(__file__).resolve().parent
 R100 = TOOLS / 'replay-r100-newgame-cpu-case.py'
 RAW = TOOLS / 'replay-startup-cpu-case.py'
-RAW_FLAGS = {'through_last_complete', 'match_movie_polls'}
+RAW_FLAGS = {'through_last_complete', 'match_movie_polls', 'fast_movie_polls'}
 RAW_WINDOWS = ('observe_enemies', 'observe_r102_room')
 RAW_TAIL = {'observe_from_tick', 'observe_before_stop'}
 RAW_OPTIONS = RAW_FLAGS | RAW_TAIL | {*RAW_WINDOWS, 'tick_cap', 'window_cadence_from_tick',
@@ -65,6 +65,14 @@ def preflight_raw(reference, launch, through, pace, options, tapes):
         raise ValueError('inconsistent bounded window cadence')
     if any(t is not None and t > cap for t in (start, end)):
         raise ValueError('tick_cap does not cover cadence')
+
+    if options.get('fast_movie_polls'):
+        if pace or start is not None or '--qa-refresh-native' in argv or '--qa-refresh-recorded' in argv:
+            raise ValueError('fast Movie0 polls exclude window cadence and display refresh')
+        movie = raw_runner.movie0.recorded_movie_polls(reference / 'stderr.log')
+        pinned = launch.get('movie_poll_schedule_sha256')
+        if pinned and pinned != runner.hashlib.sha256(movie).hexdigest():
+            raise ValueError('movie schedule differs from the recording')
 
     if cap > samples:
         raise ValueError(f'tick_cap {cap} exceeds the {samples}-sample input tape {tape}')
@@ -241,14 +249,19 @@ def check_raw_options(options, reference, trial, launch, verification, compariso
             raise ValueError('replay completion outside comparison/cap bounds')
         result.update(comparison_bound=bound, completed_after_prefix=completed['through_tick'] - through,
                       terminal_phase=completed['terminal_phase'])
-    if options.get('match_movie_polls'):
-        movie = raw_runner.movie0.recorded_movie_polls(reference / 'stderr.log', required=False)
+    fast = options.get('fast_movie_polls', False)
+    if launch.get('fast_movie_polls_requested', False) is not fast:
+        raise ValueError('fast Movie0 request differs from the plan')
+    if fast or options.get('match_movie_polls'):
+        movie = raw_runner.movie0.recorded_movie_polls(reference / 'stderr.log', required=fast)
         expected = dict(status='not-recorded')
         if movie is not None:
             expected = dict(status='matched', reads=len(movie.splitlines()),
                             schedule_sha256=runner.hashlib.sha256(movie).hexdigest())
             if launch.get('movie_poll_schedule_sha256') != expected['schedule_sha256']:
                 raise ValueError('movie schedule hash differs')
+            if fast:
+                expected['skipped_sleeps'] = int(movie.splitlines()[-1])
         if verification.get('movie_read_timing') != expected:
             raise ValueError('movie reads differ from the reference')
         result['movie_read_timing'] = expected
@@ -262,6 +275,8 @@ def run_route(route, destination, receipt, executable):
                '--reference', str(reference), '--receipt', str(receipt), '--destination', str(trial)]
     command.append('--match-movie-polls')
     if mode == '--raw-r200-tape':
+        if options.get('fast_movie_polls'):
+            command.append('--fast-movie-polls')
         command += ['--from-tick', '1']
         command += (['--through-last-complete'] if options.get('through_last_complete')
                     else ['--through-tick', str(through)])
@@ -528,7 +543,7 @@ def _adopt_route(route, source, receipt, executable, input_pins):
             raise ValueError('adopted card or terminal differs')
     movie = raw_runner.movie0.recorded_movie_polls(reference_trace, required=False)
     if movie is not None:
-        if (raw_runner.movie0.recorded_movie_polls(trace) != movie or
+        if (raw_runner.movie0.recorded_movie_polls(trace, verify_fast=options.get('fast_movie_polls', False)) != movie or
                 runner.digest(Path(launch['movie_poll_schedule'])) != launch['movie_poll_schedule_sha256'] or
                 runner.hashlib.sha256(movie).hexdigest() != launch['movie_poll_schedule_sha256']):
             raise ValueError('adopted movie timing differs')
@@ -623,7 +638,8 @@ def main():
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument('--plan', type=Path,
                         help='JSON array of name and reference, with through_tick or through_last_complete=true '
-                             'for raw recordings (match_movie_polls=true is implicit). Raw tick_cap defaults '
+                             'for raw recordings (match_movie_polls=true is implicit). Set fast_movie_polls=true '
+                             'to require recorded Movie0 polls and omit CPU movie sleeps. Raw tick_cap defaults '
                              'to the recorded limit. Inline segments after an explicit through_tick use '
                              'the segment end by default and require a fresh batch. '
                              'Set observe_from_tick=N or observe_before_stop=N '
@@ -633,6 +649,8 @@ def main():
     inputs.add_argument('--retry-raw', action='append', type=retry_raw, metavar='NAME=DIR',
                         help='repeat for each failed raw recording. Match through its last complete tick '
                              'with movie polls, and save the reusable plan in DESTINATION/plan.json.')
+    parser.add_argument('--fast-movie-polls', action='store_true',
+                        help='with --retry-raw, require recorded Movie0 polls and omit CPU movie sleeps')
     parser.add_argument('--observe-before-stop', type=int, metavar='N',
                         help='with --retry-raw, start both observations N ticks before each stop '
                              '(default 48, minimum 0) through the recorded cap.')
@@ -642,6 +660,8 @@ def main():
     parser.add_argument('--adopt-from', type=Path, help='read completed case directories from an interrupted batch')
     parser.add_argument('--adopt-only', action='store_true', help='never launch; fail if a completed case is unavailable')
     args = parser.parse_args()
+    if args.fast_movie_polls and not args.retry_raw:
+        parser.error('--fast-movie-polls requires --retry-raw (use fast_movie_polls in a plan)')
     if args.observe_before_stop is not None and (not args.retry_raw or args.observe_before_stop < 0):
         parser.error('--observe-before-stop requires --retry-raw and a nonnegative integer')
     try:
@@ -653,6 +673,9 @@ def main():
             generated = [dict(name=name, reference=str(directory.resolve()), through_last_complete=True,
                               match_movie_polls=True, observe_before_stop=lead)
                          for name, directory in args.retry_raw]
+            if args.fast_movie_polls:
+                for row in generated:
+                    row['fast_movie_polls'] = True
         else:
             plan = args.plan.resolve()
         routes = read_plan(plan, destination, rows=generated)

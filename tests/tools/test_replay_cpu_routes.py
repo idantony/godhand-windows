@@ -125,6 +125,21 @@ class TestRawRouteOptions(unittest.TestCase):
                                                 through_tick=10, **options)]), encoding='utf-8')
         return routes.read_plan(self.plan, self.destination)[0]
 
+    def test_fast_movie_plan_preflight_requires_a_recorded_schedule_and_no_pacing(self):
+        trace = self.reference / 'stderr.log'
+        trace.write_text('')
+        with self.assertRaisesRegex(ValueError, 'expected one completed Movie0'):
+            self.plan_route(dict(fast_movie_polls=True))
+        trace.write_text('QA_MOVIE0_READ_POLLS ' + json.dumps(list(range(91))) + '\n')
+        for extra in (dict(window_cadence=True), dict(window_cadence_from_tick=12)):
+            with self.assertRaisesRegex(ValueError, 'exclude window cadence'):
+                self.plan_route(dict(fast_movie_polls=True, **extra))
+        self.assertIs(self.plan_route(dict(fast_movie_polls=True))[6]['fast_movie_polls'], True)
+        launch = self.reference / 'launch.json'
+        launch.write_text(json.dumps(dict(json.loads(launch.read_bytes()), movie_poll_schedule_sha256='wrong')))
+        with self.assertRaisesRegex(ValueError, 'schedule differs'):
+            self.plan_route(dict(fast_movie_polls=True))
+
     def test_raw_option_schema_rejects_bool_missing_inverted_and_over_cap_ranges(self):
         invalid = [
             ({'tick_cap': True}, 'positive integer'),
@@ -497,6 +512,18 @@ class TestAdoptedRoutes(unittest.TestCase):
                     self.assertEqual(route[6], dict(through_last_complete=True, match_movie_polls=True,
                         observe_enemies=[first, 2], observe_r102_room=[first, 2]))
 
+    def test_retry_raw_archives_explicit_fast_movie_choice(self):
+        self.prepare_last_complete(0, movie=True)
+        fresh = self.base / 'fast'
+        args = ['routes', '--receipt', str(self.receipt), '--destination', str(fresh),
+                '--retry-raw', f'one={self.reference}', '--fast-movie-polls']
+        with patch.object(routes.sys, 'argv', args), \
+                patch.object(routes.runner, 'pinned_build', return_value=(None, {'executable_sha256': self.exe_sha})), \
+                patch.object(routes, 'resume_route', return_value={'passed': True}) as resume:
+            self.assertEqual(routes.main(), 0)
+            self.assertIs(routes.runner.read(fresh / 'plan.json')[0]['fast_movie_polls'], True)
+            self.assertIs(resume.call_args.args[0][6]['fast_movie_polls'], True)
+
     def test_retry_raw_rejects_invalid_requests_before_launch_or_writing_plan(self):
         self.prepare_last_complete(0)
         valid = ['--retry-raw', f'case={self.reference}']
@@ -575,6 +602,31 @@ class TestAdoptedRoutes(unittest.TestCase):
             self.assertEqual(1, result['matched'])
             with patch.dict(self.verification['r102_room_observation'], count=0):
                 self.assertFalse(self.adopt()['passed'])
+
+    def test_fast_movie_adoption_checks_plan_acknowledgment_and_real_omitted_count(self):
+        self.prepare_last_complete(0, movie=True)
+        self.route[6]['fast_movie_polls'] = True
+        self.assertFalse(self.adopt()['passed'])
+        self.launch['fast_movie_polls_requested'] = True
+        self.verification['movie_read_timing']['skipped_sleeps'] = 90
+        self.assertFalse(self.adopt()['passed'])
+        trace = self.trial / 'stderr.log'
+        unmarked = trace.read_text()
+        for count in (89, 90):
+            trace.write_text(unmarked + f'QA_CPU_FAST_MOVIE_POLLS {count}\n')
+            self.verification['trace_sha256'] = routes.runner.digest(trace)
+            result = self.adopt()
+            self.assertEqual(result['passed'], count == 90, result)
+        with patch.object(routes.subprocess, 'run') as run:
+            run.return_value.returncode = 0
+            result = routes.run_route(self.route, self.source, self.receipt, self.exe_sha)
+            self.assertTrue(result['passed'], result)
+            self.assertEqual(1, run.call_args.args[0].count('--fast-movie-polls'))
+            self.assertEqual(1, run.call_args.args[0].count('--match-movie-polls'))
+        del self.route[6]['fast_movie_polls']
+        self.assertFalse(self.adopt()['passed'])
+        del self.launch['fast_movie_polls_requested'], self.verification['movie_read_timing']['skipped_sleeps']
+        self.assertFalse(self.adopt()['passed'])
 
     def test_last_complete_forwards_flags_once_and_reports_only_completed_suffix(self):
         self.prepare_last_complete(0, movie=True)
