@@ -352,6 +352,16 @@ unchanged while a transition owns input. Check the actual fade counter
 and any intermediate menu before trying another route. A stopped frame
 can expose an unrelated sound or actor update after the action succeeded.
 
+For an interrupted attack, test every related clip that shares the dispatch.
+Keep the sampled sequence time and the next animation clock separate. A rate
+event can advance the clock by a fractional frame. Bind the same attachment
+during the sequence step that the live caller uses for sound selection.
+Check the retained sample after the action changes, including damage, stun,
+impact position, cue selection and recovery. Count random draws at each
+stage and repeat the completed step to check for duplicate effects. If an
+isolated test only validates a cue request, reserve playback claims for a
+run through the audio service.
+
 For an animation with recurring audio stops, inspect the complete stored cue
 table for the bound motion in one read. Keep the authored bank and variation
 bits, then compare them to the runtime bank resolution and audio submission.

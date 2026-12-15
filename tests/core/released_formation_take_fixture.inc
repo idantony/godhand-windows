@@ -1,9 +1,11 @@
+#include "attack_interval_fixture.h"
+
 /* A real factory receiver and native PL00 Give -> collision ledger -> Take. */
 static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
  gh_game_title_player *player,gh_game_player_init_tail *tail,
  const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger,const uint8_t *elf,size_t elf_size,
  const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
- const gh_effect_create_bindings *effects,int square)
+ const gh_effect_create_bindings *effects,unsigned row)
 {
  gh_game_init_state *init=enemy->entry.b.init;uint8_t *p=enemy->entry.object.view.bytes,*pl=player->view.bytes;
  const gh_actor_motion saved_motion=enemy->motion.motion;
@@ -22,8 +24,10 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
  float matrix[16];memcpy(matrix,b->shapes.math->identity,sizeof(matrix));memcpy(matrix+12,center,12);
  memcpy(pl+0x80,matrix,sizeof(matrix));memcpy(player->view.alias_f0,center,12);memset(pl+0x100,0,12);
  memcpy(pl+0x3ac,&(uint16_t){1},2);memcpy(pl+0x1610,&(float){1},4);
- const unsigned skill=square?4:29,power=square?4:12,effect=square?7:0x12,program=square?100:10;
- const unsigned damage=square?2*power:power,remaining=74-damage;
+ const int square=row!=0,swing=row==0x474||row==0x4a4;
+ const unsigned skill=swing?13:square?4:29,power=swing?6:square?4:12;
+ const unsigned effect=square?7:0x12,program=square&&!swing?100:10;
+ const unsigned damage=square?2*power:power,original_hp=swing?62:74,remaining=original_hp-damage;
  const size_t parameter=0x3bc7d0-0xff000+skill*0x14;
  CHECK(parameter+4<=elf_size&&word(elf+parameter)==power&&(!square||held));
  if(square)memcpy(pl+0x2f4,&(uint32_t){0x10b00},4);
@@ -47,22 +51,38 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
   memcpy(p+0x2f4,&(uint32_t){0x00014700},4);memcpy(p+0x3ac,&(uint16_t){0x800},2);
  }
  memcpy(p+0x16d0,&(uint32_t){0x04200402},4);memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
- memcpy(p+0x54a,&(uint16_t){74},2);memset(p+0x770,0,4);memset(p+0x1740,0,4);memset(p+0x1734,0,4);
+ memcpy(p+0x54a,&(uint16_t){original_hp},2);memset(p+0x770,0,4);memset(p+0x1740,0,4);memset(p+0x1734,0,4);
  memset(p+0x17ca,0,2);memset(pl+0x5fc,0,4);init->heat[0x10]=0;
  gh_actor_motion *m=&enemy->motion.motion;
  if(square){
   const uint8_t *data=enemy->entry.resource.bytes;
   gh_actor_motion_call combo={0};
   p[0x17c3]=0;memset(p+0x17cc,0,4);memset(p+0x760,0,4);
-  memcpy(p+0x2f4,&(uint32_t){0x41600},4);
-  memcpy(p+0x16d0,&(uint32_t){0x04200102},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+  const unsigned motion=swing?0x14700:row==0x4cc?0x51600:0x71600;
+  uint16_t timeline[128];
+  const unsigned duration=test_attack_intervals(data,enemy->entry.resource.file_extent,row,row+4,timeline,128);
+  unsigned sample=row==0x4cc?23:row==0x4a4?15:0;
+  while(sample<duration&&timeline[sample]!=0x900)sample++;
+  CHECK(sample<duration&&(row!=0x4cc||sample==23)&&(row!=0x4a4||sample==15));
+  memcpy(p+0x2f4,&(uint32_t){motion-0x10000},4);
+  memcpy(p+0x16d0,&(uint32_t){0x04200102},4);memcpy(p+0x16d4,&(uint32_t){swing?0x08000400:0x08000000},4);
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&combo,m,&m->b,
-    word(data+0x4cc),word(data+0x4d0),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&combo)&&combo.complete);
-  memcpy(p+0x2f4,&(uint32_t){0x51600},4);memcpy(p+0x430,&(float){23},4);
+    word(data+row),word(data+row+4),0,swing?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&combo)&&combo.complete);
+  memcpy(p+0x2f4,&motion,4);memcpy(p+0x430,&(float){sample},4);
   memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
-  int ended;
-  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-    m->sequence_time==23&&word(p+0x430)==0x41c00000&&death_half(p+0x3ac)==0x900);
+  m->b.sound=record_stamp19_attack_sound;m->b.sound_context=enemy;
+  int ended=0;
+  m->sequence_held_weapon=&held->weapon->object.view;
+  const int step=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+  m->sequence_held_weapon=NULL;
+  /* The 474 sweep advances at its authored SEQ rate. The sampled time
+   * remains in 41C, distinct from the next animation clock in 430. */
+  float next;memcpy(&next,p+0x430,4);
+  const int advanced=row==0x474?(next>sample+1.0f&&next<sample+2.0f):next==sample+1.0f;
+  if(step||ended||m->sequence_time!=sample||!advanced||death_half(p+0x3ac)!=0x900)
+   fprintf(stderr,"MD4 sample row%X status%d PC%08X ended%d time%g expected%u clock%08X flags%04X\n",
+     row,step,pc,ended,m->sequence_time,sample,word(p+0x430),death_half(p+0x3ac));
+  CHECK(!step&&!ended&&m->sequence_time==sample&&advanced&&!memcmp(p+0x41c,&m->sequence_time,4)&&death_half(p+0x3ac)==0x900);
  }
  const gh_actor_motion issued=*m;
  const gh_enemy_request request=enemy->entry.request;const gh_actor_model *identity=enemy->entry.initialize.model.model.native_identity;
@@ -80,9 +100,9 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
   if(bad==13)m->original_call.candidate_offset^=4;
   if(bad==14)m->sequence_time++;
   if(bad==15)m->b.borrowed_resource_handle=1;
-  if(bad==16)memcpy(p+0x2f4,&(uint32_t){0x71600},4);
+  if(bad==16)memcpy(p+0x2f4,&(uint32_t){row==0x4cc?0x71600:0x51600},4);
   if(bad==17)memcpy(p+0x17ca,&(uint16_t){1},2);
-  if(bad==18)memcpy(p+0x54a,&(uint16_t){8},2);
+  if(bad==18)memcpy(p+0x54a,&(uint16_t){damage},2);
   const uint32_t old_hp=word(p+0x548),old_state=word(p+0x2f4);
   const gh_game_mt before=init->random;gh_enemy202_hit_call reject={0};
   for(unsigned retry=0;retry<2;++retry)CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player->view,1,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
@@ -101,7 +121,7 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
   gh_game_mt expected=start;uint32_t draw;
   /* Selector-one CAC8 draws once. SEQ100 exits D140 at 20D218. */
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
-  CHECK(hit.reacted&&word(p+0x17ac)==74);
+  CHECK(hit.reacted&&word(p+0x17ac)==original_hp);
  }
  gh_game_mt after=init->random;uint8_t completed[sizeof(saved)];memcpy(completed,p,sizeof(completed));
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&!memcmp(completed,p,sizeof(completed))&&!memcmp(&after,&init->random,sizeof(after)));
@@ -113,10 +133,10 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
   CHECK(!gh_enemy_em02_combo_critical_post(model)&&gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
     pc==0x208f34&&word(p+0x5b4)==stun);
   m->original_call.candidate_offset-=4;
-  memcpy(p+0x17ac,&(uint32_t){73},4);
+  memcpy(p+0x17ac,&(uint32_t){original_hp-1},4);
   CHECK(!gh_enemy_em02_combo_critical_post(model)&&gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
     pc==0x208f34&&word(p+0x5b4)==stun);
-  memcpy(p+0x17ac,&(uint32_t){74},4);
+  memcpy(p+0x17ac,&original_hp,4);
   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==stun+30&&word(p+0x5b8)==0x42b40000);
   CHECK(!memcmp(&init->random,&after,sizeof(after)));
   uint32_t draw;
@@ -199,7 +219,8 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
  CHECK(!p[0x2f4]&&(word(p+0x548)>>16)==remaining);
  for(unsigned i=0;i<5;++i){memcpy(tail->give_objects[i].bytes,gives[i],tail->give_objects[i].size);memcpy(shapes[i].record,geometry[i],sizeof(geometry[i]));}
  memcpy(p,saved,sizeof(saved));memcpy(pl,saved_player,sizeof(saved_player));memcpy(body->bytes,saved_body,body->size);memcpy(init->heat,heat,sizeof(heat));init->random=random;enemy->motion.motion=saved_motion;
- puts(square?"PASS equipped EM02 skill4 vs 4CC, 74 to 66, 19 negatives, stun +30, impact 3 MT, drop retry, 784 and recovery":held?"PASS equipped EM02 real PL00 skill29 -> Take 74 to 62, 12 negative retries, 784 override after draw, delay and recovery":
+ if(square)printf("PASS equipped EM02 skill%u vs %X, HP%u->%u, 19 negatives, stun +30, impact 3 MT, drop retry, 784 and recovery\n",skill,row,original_hp,remaining);
+ else puts(held?"PASS equipped EM02 real PL00 skill29 -> Take 74 to 62, 12 negative retries, 784 override after draw, delay and recovery":
   "PASS released canonical formation real PL00 skill29 Give12/12 -> Take, 9 rejected identities/payloads retry without HP/state/MT, idempotent hit, original clip+delay+short-wait draws and recoil -> live decision");
  return 0;
 }

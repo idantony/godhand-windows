@@ -1548,7 +1548,22 @@ static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_act
  return word(p+0x16d0)==0x04200002u&&registered_combo_sample(entry,m,p,action);
 }
 
-/* 20A4CC tests the live SEQ100 interval even while the outgoing 21FD50
+/* 2338DC/233A80 and 21FD50 use the same OM363 attachment. The
+ * interrupted swing retains 16D4:400 until the timer pass. Both swings
+ * have three-frame blends and separate SEQ tables, unlike the combo. */
+static int registered_em02_attack_sample(const gh_enemy_entry *entry,
+    const gh_actor_motion *m,const uint8_t *p,unsigned action)
+{
+ if(word(p+0x16d4)!=0x08000400u)
+    return registered_combo_sample(entry,m,p,action);
+ if((action&&action!=0x14700u)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !registered_reaction_invocation(entry,m,2)||!gh_enemy_entry_model_has_registered_resource(m->b.model))return 0;
+ const unsigned flags=half(p+0x3ac);
+ return arena_motion_sample_flags(m,p,0x474,3,m->flags,3,flags)||
+        arena_motion_sample_flags(m,p,0x4a4,3,m->flags,4,flags);
+}
+
+/* 20A4CC tests the live SEQ100 interval even while the outgoing
  * Give is active. 20A574 doubles Square power. 20D218 declines a counter
  * before its draw. The old clip is still bound when 20BD6C selects 0101. */
 static int registered_em02_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
@@ -1560,14 +1575,14 @@ static int registered_em02_combo_square(const gh_enemy_actor *enemy,const uint8_
     (word(p+0x16d0)&~0x100u)!=0x04200002u||
     !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
     !registered_default_contact_profile(enemy,p,effect,1)||
-    !word(p+0x2f4)||!registered_combo_sample(&enemy->entry,&enemy->motion.motion,p,word(p+0x2f4)))return 0;
+    !word(p+0x2f4)||!registered_em02_attack_sample(&enemy->entry,&enemy->motion.motion,p,word(p+0x2f4)))return 0;
  const unsigned damage=word(enemy->hitareas.units[0].bytes+0x4c)*2u;
  const unsigned hp=half(p+0x54a);
  return committed?(hp&&word(p+0x17ac)==hp+damage&&word(p+0x17b4)==damage):hp>damage;
 }
 
 /* 208F34 and 271810 run before the 24DA80 clip replacement. CORE01
- * and CORE121 see the new action but the original two-frame blend. */
+ * and CORE121 see the new action while the original attack is bound. */
 int gh_enemy_em02_combo_critical_post(const gh_actor_model *model)
 {
  if(!gh_enemy_entry_model_is_default_counter(model)||!model->motion_owner||
@@ -1581,7 +1596,7 @@ int gh_enemy_em02_combo_critical_post(const gh_actor_model *model)
     !(half(p+0x3ac)&0x2cu)&&(word(p+0x16d0)&~0x100u)==0x04200002u&&
     (power==6||power==8||power==12)&&half(p+0x54a)&&
     word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17ac)<=half(p+0x548)&&
-    registered_combo_sample(e,model->motion_owner,p,0);
+    registered_em02_attack_sample(e,model->motion_owner,p,0);
 }
 
 static int registered_em02_combo_post(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
