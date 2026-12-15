@@ -6,7 +6,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12;
- const int recovery=row>=0x3c4&&row<=0x3ec,waiting=row==0x98||recovery;
+ const int recovery=row>=0x3c4&&row<=0x3ec,waiting=row==0x98||row==0xb0||recovery;
  /* HP before this hit and the previous Take ledger are independent.
   * The counter restores HP while leaving the last power available. */
  typedef struct {uint32_t state,hp,prior_hp,prior_power,skill;} interrupted;
@@ -15,6 +15,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(triangle)sample=frame==13?(interrupted){sample.state,306,306,12,29}:(interrupted){sample.state,318,318,6,29};
  if(grab)sample=(interrupted){0x14b00,301,307,6,4};
  if(row==0x98)sample=(interrupted){0x10000,315,318,3,4};
+ if(row==0xb0)sample=(interrupted){0x30000,311,311,4,0};
  if(recovery)sample=(interrupted){0x16c00,297,297,6,4};
  if(turn)sample=(interrupted){0x01010800,318,318,6,4};
  const uint32_t behavior=waiting?0x04200402:0x04200002;
@@ -77,9 +78,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  put(a+0x3ac,flags[frame]);m->sequence_time=(float)frame;
  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){(float)(frame+1)},4);
  if(stamp<2){
-  const uint32_t before=stamp?33:26,timer=stamp?1109076522:1096818092;
-  put(a+0x2f4,stamp?0x01016900:0x00016900);put(a+0x548,(before<<16)|74);put(a+0x16d0,0x04202402);
-  put(a+0x16d4,0x08000000);put(a+0x173c,timer);put(a+0x760,stamp?1011735040:1024967040);
+  const int lethal=stamp&&frame==27;
+  const uint32_t before=lethal?9:stamp?33:26,timer=lethal?1097123948:stamp?1109076522:1096818092;
+  put(a+0x2f4,stamp&&!lethal?0x01016900:0x00016900);put(a+0x548,(before<<16)|74);put(a+0x16d0,0x04202402);
+  put(a+0x16d4,0x08000000);put(a+0x173c,timer);put(a+0x760,lethal?1054474568:stamp?1011735040:1024967040);
   put(a+0x104,0);
   gh_game_mt expected=b->entry.init->random;uint32_t draw;
   stamp9_6b_sound_probe sound={.pause=1};

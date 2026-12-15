@@ -1104,9 +1104,10 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
        (arena_motion_sample_flags(m,p,0xdc,5,m->flags,0,0)||
         arena_motion_sample_flags(m,p,0xe4,5,m->flags,0,0));
  if(m->blend_frames!=10)return 0;
- /* Both 211F1C idle and 23D134 recovery publish an empty flag track.
-  * Preserve the issued pair after 20A178 replaces the action with 1. */
+ /* 211F1C idle, 2120E8 turning and 23D134 recovery all have empty
+  * flag tracks. Preserve the issued pair after 20A178 sets action 1. */
  const int resting=((action==0x10000||action==1)&&arena_motion_sample(m,p,0x98,10,0,0))||
+    ((action==0x30000||action==1)&&arena_motion_sample(m,p,0xb0,10,0,0))||
     ((action==0x16c00||action==1)&&default_6c_sample(m,p));
  if(check_status&&(word(p+0x16d0)!=(resting?0x04200402u:0x04200002u)||
     word(p+0x16d4)!=(resting?0x08000000u:0x08000400u)))return 0;
@@ -4036,8 +4037,8 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
 }
 
 /* 430E5C sends Give12 to 20B05C. 20B190 restores saved HP.
- * The 39C guard also covers a lethal contact, while the attached
- * MD1 profile retains the existing nonlethal Take precondition. */
+ * Both unarmed guards restore even when Take temporarily clamped HP
+ * to zero. Keep the separate attached profile nonlethal. */
 static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
     const gh_title_player_view *player,unsigned rank,int resumed)
 {
@@ -4057,8 +4058,8 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         registered_player_take(enemy,body,player,(md1||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
-        (md1?(saved>12&&(enemy->timers.held?registered_em03_attached_sample(enemy,p,0x12):
-            (registered_default_triangle_owner(enemy,p,0x12)&&registered_em03_guard_sample(enemy,p)))):
+        (md1?(enemy->timers.held?(saved>12&&registered_em03_attached_sample(enemy,p,0x12)):
+            (registered_default_triangle_owner(enemy,p,0x12)&&registered_em03_guard_sample(enemy,p))):
             ((placed||r103_first_wave_em00(enemy))&&entry->initialize.model.occurrence==0&&
              registered_default_triangle_owner(enemy,p,0x12)&&owned_reaction_invocation(enemy)&&
              arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac))));
