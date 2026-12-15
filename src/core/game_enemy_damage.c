@@ -1193,15 +1193,31 @@ static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
     for(unsigned i=0;i<2;i++)
         if(word(src+0x1660+4*i)!=0x17||word(src+0x1668+4*i)!=10||word(src+0x1670+4*i)!=0x2a||
            word(src+0x1678+4*i)||half(src+0x1680+2*i)!=10)return 0;
-    /* 22FC0C publishes 1B38/1B3C. It is still bound at stun and
-     * impact, after 20C8D8 has changed the action to 0101. */
-    return p[0x622]==1&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
-        !half(p+0x3ac)&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-        gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
-        owned_reaction_invocation(enemy)&&m->blend_frames==3&&m->flags==(p[0x17c3]?2:0)&&
-        r->file_extent>=0x1b40&&m->motion.offset==word(r->bytes+0x1b38)&&m->sequence_offset==word(r->bytes+0x1b3c)&&
-        (word(p+0x2f4)==0x01011700u||(word(p+0x2f4)==0x0101u&&half(p+0x54a)&&
-         word(p+0x17ac)==half(p+0x54a)+10u&&word(p+0x17b4)==10));
+    if(p[0x622]!=1||word(p+0x16d4)!=0x08001000u||half(p+0x3ac)||
+       p[0x17b9]!=1||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
+       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
+       !owned_reaction_invocation(enemy)||m->flags!=(p[0x17c3]?2:0))return 0;
+    /* The C1 survives 20C8D8 resetting the action and its variant to
+     * 0101. At stun/impact identify the pair by the retained invocation. */
+    const int post=word(p+0x2f4)==0x0101u;
+    if(post&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||word(p+0x17b4)!=10))return 0;
+    size_t row;
+    if(word(p+0x16d0)==0x04200002u){ /* 22FC0C */
+        if(m->blend_frames!=3||(!post&&word(p+0x2f4)!=0x01011700u))return 0;
+        row=0x1b38;
+    }else if(word(p+0x16d0)==0x04200402u){
+        /* 2147FC sets bit400. 21483C mirrors the authored sidestep
+         * before 2148F4 chooses the pair and 214BD8 binds blend10. */
+        if(m->blend_frames!=10||word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)||
+           r->file_extent<0x10f4)return 0;
+        if(post)row=m->motion.offset==word(r->bytes+0x10e4)?0x10e4:0x10ec;
+        else{
+            if(half(p+0x2f4)!=0x0900||p[0x2f6]!=1||p[0x2f7]>1)return 0;
+            row=(p[0x2f7]^!!p[0x17c3])?0x10ec:0x10e4;
+        }
+    }else return 0;
+    return r->file_extent>=row+8&&m->motion.offset==word(r->bytes+row)&&
+        m->sequence_offset==word(r->bytes+row+4);
 }
 
 static int r103_give2a_contact(const gh_enemy_actor *enemy,
@@ -3587,7 +3603,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     if(heat_contact&&word(body->bytes+0x4c)==10&&call->phase<5&&
-       (rank!=2||word(p+0x2f4)!=0x01011700u||
+       (rank!=2||word(p+0x2f4)==0x0101u||
         (!call->phase&&(half(p+0x54a)<=10||number(p+0x1734)>0||number(p+0x1740)>0))||
         (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||
          word(p+0x17b4)!=10))))return stop(frontier,0x20a178);
