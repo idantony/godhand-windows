@@ -75,6 +75,28 @@ A different card, position or RNG history may exercise another branch.
 生成新的物理输入文件。把输出的比较终点、总帧数和文件路径交给回放脚本。存档、位置和随机数
 可能改变后续分支，短线通过后仍要回跑原路线。
 
+### Motion samples and replay timing / 动作采样与回放时序
+
+```powershell
+python -B tools/inspect-motion-cues.py --index analysis/asset-index.json --asset em/em02.dat --verify-disc --rows 98 B8 138 144 150 18C 19C 1AC 1B8 2E0 2E8 4B8 --output $spans
+python -B tools/inspect-motion-cues.py --index analysis/asset-index.json --asset em/em02.dat --verify-disc --mot 1ab440 --seq 1ad180 --output $matches
+```
+
+Use fresh private output paths. Verify the motion and sequence pair against
+the original caller, including the start time, blend, flags and release.
+Test the sampled frame and both sides of each interval boundary. Keep
+controller input, gameplay state and sound observations as separate checks.
+The optional CPU probe setting `--fast-movie-polls` omits host sleeps with
+a recorded movie schedule. In one comparison all 9,828 controller and
+state samples agreed, but 11 sound observations differed. Use normal
+polls for milestone runs. Keep the strict timing comparison enabled.
+
+将结果写到新的本地私有路径。反查动作和序列后，回到原调用点确认起帧、混合、
+标志和旧动作释放方式，测试区间边界及相邻帧。分别核对输入、状态与声音观察值。
+CPU 探针的 `--fast-movie-polls` 可按已记录的影片时序省去主机等待。
+一次对照中，9,828 步输入和状态完全一致，但有 11 条声音观察值不同。
+阶段验收仍用正常等待，并保留严格的时序比较。
+
 ### Inspecting an attack / 核对攻击来源
 
 ```powershell

@@ -1,5 +1,23 @@
 # Replay verification
 
+## Avoid repeating the opening for every contact
+
+Group stops by the original dispatch and the invocation that owns the
+current motion. Distinguish the registered object from its runtime selector.
+Read the asset once, find candidate rows by both offsets, confirm the
+caller and test the actual flag intervals. Feed a published collision into
+the damage handler and continue through the next motion in a short test.
+Check both mirror choices, rejection before mutation and retry after each
+observable side effect. Count RNG calls even when both arms select the same
+row. Confirm the integrated change on a cold replay with the original input.
+
+For concurrent Python and native verification, set
+`PYTHONDONTWRITEBYTECODE=1` before launching the suite. A parent's `-B`
+does not propagate to a new interpreter. A generated cache under authored
+sources invalidates a frozen build. Keep the namespace check and investigate
+the added path. Keep normal movie polling for acceptance when audio samples
+diverge, even if every controller and gameplay state matches.
+
 ## Schedule verification from one frozen revision
 
 With separate native-test and Windows build locks, overlap the CPU

@@ -9,6 +9,15 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R100 New Game reached 12/12.** On `2fd3452d`, the room credited the
+last enemy at tick 20,055. Gene had 2 HP. The native CPU replay matched
+20,079 states from the independently recorded run. Both gates were still
+closed at the last paired check (20,065). Execution stopped in R100 at
+20,080, before we could verify passage into R101. This check covers game
+state and render commands. The prepared-save runs below remain separate.
+The Windows build and all 445 selected native tests passed on this snapshot.
+Twenty optional checks were outside this run.
+
 **R103 clear and return to R101.** A CPU replay on `83e685d8` loaded
 a copy of a prepared R103 save. Gene defeated all three waves and both
 bosses. They reached zero HP at ticks 7,232 and 8,140. The room confirmed
@@ -81,7 +90,7 @@ frames. Each replay skipped two early drawing intervals. Both reported
 zero renderer errors. All 444 selected native tests passed on this build.
 Twenty optional checks were outside the run.
 
-**R100 New Game.** On `83e685d8`, the room credited the eleventh of
+**Earlier R100 New Game.** On `83e685d8`, the room credited the eleventh of
 twelve defeats at tick 18,454. The CPU replay matched 19,613 recorded
 states. Gene had 2 HP and the last counted enemy had 50 HP. The gate
 was still closed. This route has yet to reach the prepared-save runs.
@@ -195,6 +204,12 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**R100 新游戏达到 12/12。** 在 `2fd3452d` 上，房间在第 20,055 步登记最后一次击破，
+Gene 剩 2 点生命。原生 CPU 回放的 20,079 步状态与独立记录逐步一致。
+第 20,065 步最后一次同时检查两扇门时，门仍关闭。第 20,080 步执行停在 R100，
+尚未验证从这里进入 R101。这次核对了游戏状态与绘制命令，下面的预备存档路线仍单独验证。
+同一份源码的 Windows 构建和 445 项选定原生测试全部通过。另有 20 项可选检查未运行。
+
 **打完 R103 后返回 R101。** 在 `83e685d8` 上，CPU 回放从 R103 预备存档副本开始，
 清完三波敌人并击败双 Boss。两名 Boss 分别在第 7,232 和 8,140 步血量归零，
 房间在第 7,318 和 8,236 步确认击败。Gene 经 R102 返回，在存档地图选择「继续」，
@@ -247,7 +262,7 @@ Direct3D 回放的 17,004 组输入与状态全部吻合，前段跳过两段绘
 16,781 组输入和状态全部匹配，实际呈现 758 帧场景。两次回放均跳过前段两段绘制，
 渲染器均未报错。该版本通过了本轮选中的 444 项原生测试，另有 20 项可选检查未运行。
 
-**R100 新游戏实测。** 在 `83e685d8` 上，房间在第 18,454 步登记第 11 次击破，目标为 12 次。
+**此前的 R100 新游戏实测。** 在 `83e685d8` 上，房间在第 18,454 步登记第 11 次击破，目标为 12 次。
 CPU 回放的 19,613 步状态全部一致。Gene 剩 2 点血，最后一名计数敌人剩 50 点血，门仍关闭。
 从新游戏出发的路线尚未接上上述预备存档流程。
 

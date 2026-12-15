@@ -7,6 +7,20 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R100 all twelve credits and R101 contact coverage
+
+- D/ids65all.json binds D/source65 (2fd3452d), main, CPU, four launches and
+  all 445 selected tests (native65retry.json). In r100-nine-counter-control-0b-dec12
+  directory, arenaWest65-exact.json matches 20079 states. The room credited
+  the last defeat at 20055. Gate check 20065 still closed, stop 20080 at
+  1C2408. Preserve the distinction between this New Game run and R103 saves.
+- D/batch/run65 rechecks the prepared R103 route back to R101. The linked
+  run reaches 24C0F0 after the first hit on the card carrier at 9948. Turn
+  reaches 30FE68 at 9937, Heat reaches 14FB48 at 9858. Use the issued
+  collision fixture in registered_card_turn_fixture.inc for response tests.
+  D/ab62normal and D/ab62fast agree on input and state but differ on audio.
+  Keep normal movie polls for verification.
+
 ## R103 clear, return doors and R100 eleventh credit
 
 - D/ordinary50-lab/hit01/checked.json records the first ordinary executable
