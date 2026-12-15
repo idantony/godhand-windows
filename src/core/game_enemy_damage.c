@@ -844,9 +844,9 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
     return ((power==3||power==4)&&program==100)||(power==6&&program==10);
 }
 
-/* Both MD2 owners can receive Give12 during the same ABC clip. Read
- * the issued C1 call once, independently of the SEQ4/SEQ8 split. */
-static int md2_owned_invocation(const gh_enemy_actor *enemy)
+/* Validate the actor's own issued C1 before choosing a reaction by
+ * motion row. Neither a borrowed clip nor a stale call is sufficient. */
+static int owned_reaction_invocation(const gh_enemy_actor *enemy)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion_invocation *c=&m->original_call;
@@ -889,7 +889,7 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
  if(p[0x2f6]!=1||p[0x2f7]||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
-    !md2_owned_invocation(enemy)||r->file_extent<0xb4c)return 0;
+    !owned_reaction_invocation(enemy)||r->file_extent<0xb4c)return 0;
  if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208))
     return md2_getup_row(enemy)?MD2_GETUP:0;
  /* The ABC fall itself can publish SEQ8 before the get-up handler.
@@ -975,7 +975,7 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
     word(p+0x16d4)!=(grab?0x08000400u:0x08000000u)||
     p[0x17b9]||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
-    entry->initialize.model.occurrence!=2||!md2_owned_invocation(enemy)||
+    entry->initialize.model.occurrence!=2||!owned_reaction_invocation(enemy)||
     m->blend_frames!=blend||m->flags!=((grab||reaction==R103_MD2_FLIP)&&p[0x17c3]?2:0))return 0;
  if(reaction==R103_MD2_FLIP)
     return half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&
@@ -2497,6 +2497,25 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
  return prop_hit_reaction(call,enemy,rank,frontier);
 }
 
+/* EM14/15 share 43A688/68C -> 23B084. 23B3E4 sets phase 2 only
+ * after both timers expire, before the next Move binds 1B88. */
+static int registered_boss_guard_exit_take(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
+{
+ const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;const gh_object_view *r=&entry->resource;
+ const float gate=number(p+0x173c),delay=number(p+0x600);
+ return (rank==1||rank==2)&&p[0x2f7]<=1&&word(p+0x16d0)==0x04202402u&&
+    word(p+0x16d4)==0x08001000u&&!half(p+0x3ac)&&
+    isfinite(gate)&&gate<=0&&isfinite(delay)&&delay<=0&&
+    p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+    registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x44)==100&&
+    word(body->bytes+0x4c)==3&&gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+    owned_reaction_invocation(enemy)&&m->blend_frames==3&&m->flags==(p[0x17c3]?2:0)&&
+    r->file_extent>=0x1b88&&m->motion.offset==word(r->bytes+0x1b80)&&
+    m->sequence_offset==word(r->bytes+0x1b84);
+}
+
 enum { EM0A_COUNTER_START=15, EM0A_COUNTER_SOUND=42, EM0A_COUNTER_FINISH };
 
 static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
@@ -3634,6 +3653,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle)&&r103_boss_player_strike_target(enemy,p);
+    const int boss_guard_exit=boss_strike&&effect==7&&half(p+0x2f4)==0x6900&&p[0x2f6]==2;
+    if(boss_guard_exit&&(!registered_boss_guard_exit_take(enemy,body,player,rank)||
+        (!call->phase&&half(p+0x54a)<=3)||
+        (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+3u||
+         word(p+0x17b4)!=3))))return stop(frontier,0x20a178);
     const int side_heat=heat_contact&&enemy->entry.b.work->room==0x101;
     const int r200_triangle=triangle&&r200_em02_triangle(enemy,p)&&
         word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==0xa&&rank==1&&
@@ -4280,7 +4304,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((arena_em0a&&p[0x2f7]==1&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
         const int recover=(boss_recover||em0a_recover||side_recover)&&half(p+0x2f4)==0x6900&&
-            p[0x2f6]==1&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
+            /* 20AF18 tests bit 2000 even on the last 1B80 sample.
+             * 20B128 then selects 20B1E8 without CAC8 or a new cue. */
+            (p[0x2f6]==1||boss_guard_exit)&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
             !(status&0x180040u)&&!(flags&0x12cu)&&p[0x17bd]==1&&rank&&rank<=2;
         if(recover&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)){
             const gh_enemy_entry_bindings *binding=&enemy->entry.b;
@@ -4325,6 +4351,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 return GH_ACTOR_MOTION_OK;
             }
         }
+        if(boss_guard_exit)return stop(frontier,0x20b390); /* off-axis exit */
         const uint32_t ignored=(recover||guard_counter)?0x2000u:0u;
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */
         const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
