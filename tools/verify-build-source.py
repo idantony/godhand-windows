@@ -2,6 +2,7 @@
 import argparse
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 import sys
 import ast
@@ -158,7 +159,40 @@ def launch(path, receipts):
                 executable_sha256=sha, schema='argv' if 'argv' in value else 'legacy-command')
 
 
-def verify(snapshot, native_reports=(), windows_receipts=(), launches=()):
+def check_current(worktree, receipt, windows_builds):
+    """An archived run can be valid while the shared build has moved on."""
+    root = Path(worktree).resolve(strict=True)
+    head = receipt.get('clean_git_head')
+    require(isinstance(head, dict) and head.get('verified') is True and receipt.get('source_project')
+            and Path(receipt['source_project']).resolve() == root, 'Not the frozen Git worktree')
+
+    def clean():
+        def git(*args):
+            return subprocess.check_output(['git', '--no-optional-locks', *args], cwd=root)
+        top, revision, tree = git('rev-parse', '--show-toplevel', 'HEAD', 'HEAD^{tree}').decode().splitlines()
+        require(Path(top).resolve() == root and revision == head.get('head') and tree == head.get('tree'),
+                'Active Git revision differs from the freeze')
+        require(not git('status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignore-submodules=none'),
+                'Active worktree has uncommitted changes')
+
+    clean()
+    live = []
+    for build in windows_builds:
+        path = Path(build['path'])
+        checked(path, build['sha256'])
+        record = read(path)
+        report = path.with_name('build-report.json')
+        checked(report, record['report_sha256'])
+        exe = Path(record['executable'])
+        require(exe.is_absolute() and exe.is_file() and exe.resolve() == Path(read(report)['executable']).resolve()
+                and exe.resolve() != Path(build['executable']).resolve(), 'Shared executable path differs')
+        checked(exe, build['executable_sha256'])
+        live.append(dict(target=build['target'], executable=str(exe), sha256=build['executable_sha256']))
+    clean()
+    return dict(worktree=str(root), head=head['head'], tree=head['tree'], windows=live)
+
+
+def verify(snapshot, native_reports=(), windows_receipts=(), launches=(), *, current_worktree=None):
     snapshot = Path(snapshot).resolve()
     receipt_path = snapshot / 'analysis/source-snapshot.json'
     receipt = read(receipt_path)
@@ -175,6 +209,8 @@ def verify(snapshot, native_reports=(), windows_receipts=(), launches=()):
     result['native'] = [native(Path(p).resolve(), snapshot, manifest) for p in native_reports]
     result['windows'] = [windows(Path(p).resolve(), snapshot, manifest) for p in windows_receipts]
     result['launches'] = [launch(Path(p).resolve(), result['windows']) for p in launches]
+    if current_worktree is not None:
+        result['current'] = check_current(current_worktree, receipt, result['windows'])
     # Reject mutation during the check as well as a stale initial receipt.
     for name, sha in manifest.items():
         checked(proof.source_path(snapshot, name), sha)
@@ -187,13 +223,16 @@ def main():
     parser.add_argument('--native-report', action='append', default=[], type=Path)
     parser.add_argument('--windows-receipt', action='append', default=[], type=Path)
     parser.add_argument('--launch', action='append', default=[], type=Path)
+    parser.add_argument('--current-worktree', type=Path,
+                        help='Also require the clean freeze revision and live Windows executables to match')
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     if args.output.exists():
         parser.error('--output must be fresh')
     try:
-        result = verify(args.snapshot, args.native_report, args.windows_receipt, args.launch)
-    except (ValueError, OSError, KeyError, TypeError) as error:
+        result = verify(args.snapshot, args.native_report, args.windows_receipt, args.launch,
+                        current_worktree=args.current_worktree)
+    except (ValueError, OSError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         result = dict(status='rejected-build-source-identities', error=str(error),
                       scope='No gameplay acceptance')
     with args.output.open('x', encoding='utf-8') as stream:

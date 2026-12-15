@@ -182,6 +182,21 @@ in each launch receipt to resolve diagnostic line numbers.
   43DD80[0x27] -> 24D12C -> 540/544. The completed frames are 26481
   and 25510. These runs do not establish a room clear or new images.
 
+- D/source153 at 4756eafc, D/ids153windows.json. west-mix153 matched
+  26481 ticks and finished the 1750 inputs at 26609 with HP 13. The
+  enemy at stamp 2 retained 195 HP. west-step153 passed the rear hit
+  through 540/544 and stopped on row 144 sample 20 at 25695.
+- D/source154 at 17fdd9d1 passed 445 native tests, 20 opt-ins skipped.
+  D/ids154all.json binds the builds and two launches. west-shift154
+  reached terrain after 259A88 at 26542. west-mixlong154 adds Triangle
+  every fourth frame to 2230 inputs. It reached a broken object at 26691.
+- D/source156 at b6bbcfed, D/ids156windows.json. west-shift156 passed
+  terrain and reached 274238 at 26601. west-mixlong156 identified the
+  pending OM339 Move at 19E3D8, handle 858, state 2. west-step156
+  reached 24C0F0 after a 287 to 281 HP change on row 144, SEQ 940.
+  The last full native suite above was on source154. These are CPU
+  input runs, with no new D3D capture or R105 clearance.
+
 ## Single integration source and exit tests
 
 In PowerShell run `& E:\godhand_windows\.work\Enter-GodHand.ps1` to select

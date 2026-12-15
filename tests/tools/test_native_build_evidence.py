@@ -21,6 +21,37 @@ verify = importlib.util.module_from_spec(verify_spec)
 verify_spec.loader.exec_module(verify)
 
 
+class CurrentBuildIdentity(unittest.TestCase):
+    def test_active_revision_and_shared_binary_are_independent_of_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            freeze = {'source_project': str(root),
+                      'clean_git_head': {'verified': True, 'head': 'revision', 'tree': 'tree'}}
+            binary, archive = root / 'shared.exe', root / 'pinned.exe'
+            for path in (binary, archive):
+                path.write_bytes(b'expected')
+            report, receipt = root / 'build-report.json', root / 'receipt.json'
+            report.write_text(json.dumps(dict(executable=str(binary))))
+            receipt.write_text(json.dumps(dict(executable=str(binary), report_sha256=verify.digest(report))))
+            builds = [dict(path=str(receipt), sha256=verify.digest(receipt), target='native',
+                           executable=str(archive), executable_sha256=verify.digest(archive))]
+            clean = (str(root) + '\nrevision\ntree\n').encode()
+            def check(*git):
+                with patch.object(verify.subprocess, 'check_output', side_effect=git):
+                    return verify.check_current(root, freeze, builds)
+            self.assertEqual(check(clean, b'', clean, b'')['windows'][0]['executable'], str(binary))
+            with self.assertRaisesRegex(ValueError, 'revision differs'):
+                check(clean.replace(b'\nrevision\n', b'\nother\n'))
+            with self.assertRaisesRegex(ValueError, 'uncommitted'):
+                check(clean, b'', clean, b' M work.c')
+            with self.assertRaisesRegex(ValueError, 'frozen Git worktree'):
+                verify.check_current(root.parent, freeze, builds)
+            binary.write_bytes(b'next build')
+            with self.assertRaisesRegex(ValueError, 'hash differs'):
+                check(clean, b'')
+            self.assertEqual(verify.digest(archive), builds[0]['executable_sha256'])
+
+
 class NativeFailureEvidence(unittest.TestCase):
     def setUp(self):
         self.compiler = Path('E:/godhand_windows/.tools/zig-x86_64-windows-0.17.1/zig.exe')

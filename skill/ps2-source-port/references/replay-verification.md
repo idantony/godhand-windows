@@ -30,6 +30,18 @@ suspended. Check the timer, restored health, random stream and original
 motion owner on resume. A shared animation alone cannot establish whether
 the actor has an attachment. Check the live equipment registration first.
 
+## Verify the active Windows build
+
+Keep the archive comparison available after the shared executable changes.
+For an immediate test in God Hand, add `--current-worktree PATH` to
+`tools/verify-build-source.py` with the frozen snapshot, both Windows
+receipts and the launch records. This also checks the original source
+directory, clean Git commit and tree, plus the executable actually present
+at each recorded build path. A dirty tree or later commit cannot certify an
+earlier build as current. Omit that option for an explicitly historical run.
+Matching build identities establish provenance only. Verify the completed
+gameplay ticks and final room independently.
+
 ## Follow the second contact
 
 When two identical button presses reach the same opponent, record both
