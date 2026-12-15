@@ -9173,6 +9173,15 @@ static int attached_deflect_sample(const gh_enemy202_move *s,const uint8_t *p)
         m->sequence_time<m->motion.frames&&m->step_dt>0&&isfinite(m->step_dt)&&
         number(word(p+0x430))==m->sequence_time+m->step_dt;
 }
+static int default_deflect_window(const gh_actor_motion *m,const uint8_t *p)
+{
+    uint16_t count,flags;
+    const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    return track&&count==1&&flags==0x10&&half(track+4)==flags&&
+        m->sequence_time>=half(track)&&m->sequence_time<=half(track+2)&&
+        m->sequence_time<m->motion.frames;
+}
+
 /* The exchanged EM27 still binds MD0 at 23D860. Its selector 2 can
  * roll for a rear step at 2682A0. 444E20[227 - 209] then returns zero
  * and 43B330[227 - 200] selects the ordinary 23DC58 follow-up. */
@@ -9182,11 +9191,7 @@ static int exchanged_deflect_sample(const gh_enemy202_move *s,const uint8_t *p)
     if(p[0x17b9]!=2||!positive_hp(p)||!registered_motion(&s->runtime)||
        !gh_enemy_entry_model_is_r105_em27(m->b.model)||!registered_own_motion_resource(s)||
        !gh_actor_motion_bound_deflect(m,0x3bc))return 0;
-    uint16_t count,flags;
-    const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&flags);
-    return track&&count==1&&flags==0x10&&half(track+4)==flags&&
-        m->sequence_time>=half(track)&&m->sequence_time<=half(track+2)&&
-        m->sequence_time<m->motion.frames;
+    return default_deflect_window(m,p);
 }
 
 /* Rank1/2 normal200..204 uses original268068's default zero arm for
@@ -10642,6 +10647,30 @@ static int registered_unarmed16_owner(const gh_enemy202_move *s,const uint8_t *p
     !gh_enemy_timers_room_weapon(&s->enemy->timers);
 }
 
+/* 23DC58 can publish 1600 while 3BC still owns the last sample.
+ * 437980[0] selects 21FF40. Below rank five the unarmed MD0 pair
+ * is 138/13C. Only the first call observes the interrupted deflect. */
+static int registered_em00_deflect_combo(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    const unsigned stage=s->substate67_stage;
+    if(!positive_hp(p)||p[0x17c3]>1||!registered_unarmed_em00_choice_owner(s,p)||
+       !registered_default_reaction_owner(s,p)||room_pickup_pending(&s->enemy->timers)||
+       !gh_enemy_entry_model_has_registered_resource(m->b.model)||m->b.resource_bytes<0x3c4||
+       invalid_registered_motion_witness(s))return 0;
+    const unsigned flags=p[0x17c3]?2:0;
+    if((stage>=5&&stage<=32)||stage==37||stage==38||word(p+0x2f4)==0x11600u)
+        return bound_recovery_row(s,0x138)&&completed_registered_motion_call(s,0,10,flags);
+    if(word(p+0x2f4)!=0x1600u||(stage&&stage!=200))return 0;
+    if(call->active)return stage==200&&recovery_call_has_row(s,0x138)&&!call->complete&&
+        call->release_previous&&!call->start_frame_bits&&call->blend_frames==10&&call->flags==flags&&
+        call->next.model==m->b.model&&call->next.work==m->b.work&&own_motion_resource(&call->next)&&
+        call->next.resource_bytes==m->b.resource_bytes;
+    const unsigned rank=heat_category(s);
+    return !stage&&rank&&rank<=2&&gh_actor_motion_bound_deflect(m,0x3bc)&&default_deflect_window(m,p);
+}
+
 /* 21FD50's original unarmed phase0 and phase1 use the bound dependency
  * resource, two Give rows, and the yaw shadow at actor+600. */
 static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uint8_t *p)
@@ -10662,8 +10691,9 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const int boss=twin&&dependency==0x214;
     const int north=r100_west_em00_patrol(work,p)&&!p[0x2f7];
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!p[0x2f7];
-    const int registered_default=registered_unarmed16_owner(s,p)&&
-        (half(p+0x2f4)==0x1600||(s->substate67_stage>=5&&s->substate67_stage<=32));
+    const int registered_default=(registered_unarmed16_owner(s,p)&&
+        (half(p+0x2f4)==0x1600||(s->substate67_stage>=5&&s->substate67_stage<=32)))||
+        (dependency==0x200&&registered_em00_deflect_combo(s,p));
     if((!registered_default&&!r104&&!twin&&!r101_gate_exchanged_enemy(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!west_6c4&&!north&&!r101_arena_em27(work,p))||word(p+0x6ec)||
        gh_enemy_timers_weapon_kind(&enemy->timers)||p[0x2f6]>1)

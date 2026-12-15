@@ -390,6 +390,22 @@ in each launch receipt to resolve diagnostic line numbers.
   with SEQ800. D/clips192.json and D/windup192.json contain the
   inspected MD0 intervals for regression fixtures. Do not extend
   controller coverage into those ticks. Recheck both traces after replay.
+- Batch 194 (a80887c6) is the first four-route run with the local
+  `.work/Run-GodHandOpeningQueue.py OLD NEW` scheduler. With no switch it
+  prints the proposed gates. Use --run only after freezing a clean HEAD
+  and recording the CPU build. It checks all four cases before launching
+  two silent jobs at a time. Run the source/launch identity and contiguous
+  actor and PAD comparisons before --audit. A clean queue exit alone
+  does not certify progress. Use one working tree and the status script
+  with -RouteSet slope -Batch NEW -RequireCurrent for the combined check.
+- In D/ids194slope.json both approaches passed 11266 with the original
+  inputs. Slope A ended its completed prefix at 11461 before 21FD50.
+  Slope B reached 11290 before another Take on 39C. Check D/guard194.json
+  and D/follow195.json. A chosen next action can coexist with the previous
+  completed motion until C1 opens. Verify the outgoing sample once,
+  the pending C1 through release retries, then the issued row. Test cue
+  order by sample time across banks, preserving authored order within a
+  tick. Rows 138/13C interleave enemy and CORE cues in the first 64 frames.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

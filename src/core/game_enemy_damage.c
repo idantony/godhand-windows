@@ -1765,9 +1765,8 @@ int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_pla
     attached_front_sample(enemy,p);
 }
 
-/* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
- * table and the clear prefix of 21A654's 1AC both reach 20CE78 for
- * Give07. Check the completed sample, not the advanced +430 cursor. */
+/* 20CEE8 and 214DE0 observe the same completed approach sample.
+ * Validate its flags before the action changes and on entry to evade. */
 int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 {
     if(!enemy||!p||p!=enemy->entry.object.view.bytes||!r100_stamp8(enemy,p)||
@@ -1783,6 +1782,9 @@ int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint
         md0_attack_sample(m,p,0x11500u,0,half(p+0x3ac));
 }
 
+/* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
+ * table and the clear prefix of 21A654's 1AC both reach 20CE78 for
+ * Give07. Check the completed sample, not the advanced +430 cursor. */
 static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_t *p,
     uint16_t effect,uint32_t action,uint32_t behavior,uint32_t status)
 {
@@ -5242,15 +5244,21 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20AF18/B02C/B05C do not read packed state or authored flag20000000.
      * The registered owner and retained Take select the same counter window. */
     const gh_actor_motion *guard_motion=&enemy->motion.motion;
-    const int approach_guard=rank==2&&effect==7&&opening_move==0x01016900u&&
+    /* 23B39C can select 1500 at 23B3D0 once both clocks expire.
+     * A new Take runs before Move replaces 39C. The committed action
+     * carries phase zero but the sampled counter still owns bit 2000. */
+    const int selected_punch=opening_move==0x1500u&&
+        isfinite(number(p+0x173c))&&number(p+0x173c)<=0&&
+        isfinite(number(p+0x600))&&number(p+0x600)<=0;
+    const int approach_guard=rank==2&&effect==7&&(opening_move==0x01016900u||selected_punch)&&
         dependency==0x200&&r100_stamp8(enemy,p)&&
         enemy->entry.initialize.model.occurrence==0&&word(p+0x16c4)==3&&
         word(p+0x16d0)==0x24202602u&&guard_motion->sequence_time>=0&&
         guard_motion->sequence_time<guard_motion->motion.frames&&
         gh_enemy_entry_model_has_registered_resource(guard_motion->b.model)&&
         owned_reaction_invocation(enemy)&&arena_motion_sample(guard_motion,p,0x39c,3,1,0xc0);
-    const int rank2_counter_retake=rank==2&&opening_move==0x01016900u&&effect==7&&
-        ((dependency==0x202&&enemy->entry.initialize.model.occurrence==4)||approach_guard)&&
+    const int rank2_counter_retake=rank==2&&effect==7&&
+        ((opening_move==0x01016900u&&dependency==0x202&&enemy->entry.initialize.model.occurrence==4)||approach_guard)&&
         registered_default_contact_owner(enemy,p,effect)&&registered_default_counter_owner(enemy,body,player);
     const int expired_em27=dependency==0x227&&rank==1&&effect==7&&
         r105_expired_counter_take(enemy,p,body,player,0);

@@ -1230,6 +1230,7 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
 #include "registered_em02_grab_fixture.inc"
 #include "r101_linked_partner_fixture.inc"
 #include "registered_rear_evade_fixture.inc"
+#include "registered_deflect_combo_fixture.inc"
 #include "registered_destination_fixture.inc"
 #include "registered_exchanged_pickup_fixture.inc"
 #include "registered_em00_short_fixture.inc"
