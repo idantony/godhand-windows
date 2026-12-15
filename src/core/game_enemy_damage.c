@@ -1026,6 +1026,20 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
  return flags==expected;
 }
 
+/* 25EE1C..60 selects one of two ordinary death clips on each side.
+ * 20B610 sends dependencies below 204 to the same roll as 20A. */
+static int arena_default_death_sample(const gh_enemy_actor *enemy)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac);
+ if(!r103_arena_punch_target(enemy,word(p+0x564))||word(p+0x2f4)!=0x00010102u||
+    half(p+0x54a)||(flags!=8&&flags!=0x208)||word(p+0x16d0)!=0x04200002u||
+    word(p+0x16d4)!=0x08000000u||!owned_reaction_invocation(enemy))return 0;
+ const size_t row=flags==8?0x370:0x380;
+ return arena_motion_sample(m,p,row,5,1,flags)||arena_motion_sample(m,p,row+8,5,1,flags);
+}
+
 /* Both C5C and 930 overlap SEQ100 and SEQ800 before their first
  * attack interval. +430 can already point at SEQ901. Recheck the
  * completed C1 sample at +41C, including the row's own trigger. */
@@ -4050,9 +4064,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const gh_actor_motion *dead_motion=&enemy->motion.motion;
     const gh_actor_model *dead_model=&enemy->entry.initialize.model.model;
     gh_motion_view dead_view;gh_bundle_entry dead_md;
-    /* MD2_LANDED already checks rank. 20B630 draws once for ranks
-     * one and two, then 20B6A0 rejects recovery with saved HP zero. */
-    const int corpse_sequence=((canonical_triangle&&rank==1)||md2_contact==MD2_LANDED)&&!half(p+0x54a)&&
+    /* 20B630 draws once for ranks one and two. 20B6A0 then rejects
+     * recovery with saved HP zero, including the original MD0/1 rows. */
+    const int ordinary_corpse=canonical_triangle&&(rank==1||(rank==2&&arena_default_death_sample(enemy)));
+    const int corpse_sequence=(ordinary_corpse||md2_contact==MD2_LANDED)&&!half(p+0x54a)&&
         half(p+0x2f4)==0x0102&&p[0x2f6]==1&&!p[0x2f7]&&
         (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
         !(word(p+0x16d4)&0x180040u)&&dead_motion->bound&&dead_motion->complete&&dead_motion->sequence_valid&&

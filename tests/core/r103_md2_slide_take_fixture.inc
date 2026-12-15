@@ -269,9 +269,9 @@ static int check_r103_md2_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor
   "PASS registered R103 MD2 real9A8/9AC start0 blend2 SEQ8: Give12 148to136, original grounded1MT recovery/fall/stun refusal, exact retry and12 ownership/C1/packet refusals");return 0;
 }
 
-/* r219, run20/last: both registered MD2 actors took a new Give12
- * after reaching zero HP. Use the actual 25EE6C pair and sample 17. */
-static int check_r103_md2_corpse_take(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,size_t row)
+/* Give12 can reach both the 25EE6C MD2 pair and the 25EE1C..60
+ * ordinary pair after the recipient has already reached zero HP. */
+static int check_r103_corpse_take(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,size_t row)
 {
  gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
@@ -288,21 +288,24 @@ static int check_r103_md2_corpse_take(gh_enemy_ems *owner,gh_game_init_state *in
  for(unsigned i=0;i<live.model->part_count;i++)memcpy(parts+i*0x220,live.model->parts[i].bytes,0x220);
  const gh_game_mt random=init->random;const uint8_t count=init->enemies[0x53e];
  uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));CHECK(!heat[0x10]);
+ const int md2=stamp==4||stamp==5;
+ const int back=md2?row==0xb44:row>=0x380;
  m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
  memcpy(p+0x2f4,&(uint32_t){0x0102},4);memset(p+0x54a,0,6);
  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
  memcpy(p+0x1644,&(uint32_t){0x04000000},4);
- p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17c3]=0;p[0x17bb]=p[0x17bd]=1;
+ p[0x17b9]=stamp<4;p[0x17ba]=p[0x17bc]=!md2;p[0x17c3]=0;p[0x17bb]=p[0x17bd]=1;
  memset(p+0x17a4,0,12);memcpy(p+0x17b4,&(uint32_t){12},4);
  memcpy(p+0x17cc,&(uint32_t){stamp==5?0xbea2cc80u:0},4);
  memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x6ec,0,4);
  gh_actor_motion_call bind={0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),
   word(resource.bytes+row+4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
- p[0x2f6]=1;memcpy(p+0x430,&(float){17},4);memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+ p[0x2f6]=1;memcpy(p+0x430,&(float){md2?17:15},4);memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
  int ended;
  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-  word(p+0x430)==0x41900000u&&(word(p+0x3ac)&0xffffu)==(row==0xb44?0x208u:8u));
+  word(p+0x430)==(md2?0x41900000u:0x41800000u)&&(word(p+0x3ac)&0xffffu)==(back?0x208u:8u));
+ if(row==0x388)CHECK(m->motion.offset==0x234980&&m->sequence_offset==0x2367c0);
  memcpy(bound,p,n);const gh_actor_motion issued=*m;
  gh_title_player_view player;uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
@@ -316,12 +319,14 @@ static int check_r103_md2_corpse_take(gh_enemy_ems *owner,gh_game_init_state *in
   seeds[!(draw&7u)]=seed;
  }
  CHECK(seeds[0]&&seeds[1]);
- for(unsigned rank=2;rank;rank--)for(unsigned trial=0;trial<14;trial++){
+ /* Rank one for ordinary actors uses the existing broad SEQ8 branch.
+  * Probe the new C1 checks only for rank two. */
+ for(unsigned rank=2;rank;rank--)for(unsigned trial=0;trial<(md2||rank==2?14:2);trial++){
   memcpy(p,bound,n);*m=issued;entry->resource=resource;
   memcpy(body->bytes+0x4c,&(uint32_t){trial==10?11:12},4);
   if(trial==2)m->original_call.release_previous=0;
   if(trial==3)m->original_call.blend_frames=m->blend_frames=3;
-  if(trial==4)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(row==0xb44?0xb40:0xb48));
+  if(trial==4)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(md2?(back?0xb40:0xb48):(back?0x374:0x384)));
   if(trial==5)++entry->resource.source.generation;
   if(trial==6)p[0x2f7]=1;
   if(trial==7)p[0x3ad]^=2;
@@ -337,7 +342,7 @@ static int check_r103_md2_corpse_take(gh_enemy_ems *owner,gh_game_init_state *in
    CHECK(status&&pc&&!hit.phase&&!memcmp(p,before,n)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }else{
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-   if(status)fprintf(stderr,"MD2 corpse stamp%u row%zX rank%u pc%08X phase%u\n",stamp,row,rank,pc,hit.phase);
+   if(status)fprintf(stderr,"arena corpse stamp%u row%zX rank%u pc%08X phase%u\n",stamp,row,rank,pc,hit.phase);
    CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x0701&&!(word(p+0x548)>>16)&&
     !word(p+0x17ac)&&word(p+0x17b4)==12&&word(p+0x17a4)==12&&word(p+0x17a8)==12&&
     !memcmp(&expected,&init->random,sizeof(expected)));
@@ -357,15 +362,18 @@ static int check_r103_md2_corpse_take(gh_enemy_ems *owner,gh_game_init_state *in
  memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old_source;init->random=random;
  for(unsigned i=0;i<live.model->part_count;i++)memcpy(live.model->parts[i].bytes,parts+i*0x220,0x220);
  free(save);free(parts);free(before);free(bound);free(saved);
- printf("PASS R103 MD2 corpse stamp%u row%zX ranks1/2 zero HP restart0701, MT 1+1+3, retry and 12 refusals\n",stamp,row);
+ printf("PASS R103 arena corpse stamp%u row%zX ranks1/2 zero HP restart0701, MT 1+1+3, retry and 12 refusals\n",stamp,row);
  return 0;
 }
 
 static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor_bindings *bindings,int stage)
 {
  CHECK(!check_r103_md2_reaction_clip(owner,bindings,stage,0));
- if(stage==2)for(unsigned stamp=4;stamp<=5;stamp++)for(size_t row=0xb44;row>=0xb3c;row-=8)
-  CHECK(!check_r103_md2_corpse_take(owner,bindings->entry.init,stamp,row));
+ if(stage==2)for(unsigned stamp=2;stamp<=7;stamp++){
+  const int md2=stamp==4||stamp==5;
+  for(size_t row=md2?0xb44:0x388;row>=(md2?0xb3c:0x370);row-=8)
+   CHECK(!check_r103_corpse_take(owner,bindings->entry.init,stamp,row));
+ }
  if(stage==2)for(size_t row=0xb04;row<=0xb14;row+=8)
   CHECK(!check_r103_md2_reaction_clip(owner,bindings,stage,row));
  return 0;
