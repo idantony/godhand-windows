@@ -2971,6 +2971,17 @@ static int registered_em27_triangle_rear_call(const gh_enemy202_move *s,const ui
     completed_registered_motion_call(s,0,2,motion->original_call.flags);
 }
 
+/* 21F878 and 23109C both clamp this non-looping motion before selecting.
+ * +41C names the sample and +430 the (possibly fractional-step) endpoint. */
+static int card_attack_ended(const gh_actor_motion *m,const uint8_t *p,unsigned frames,unsigned flags)
+{
+    const float last=(float)(frames-1);
+    return p[0x436]==1&&!m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&
+        m->motion.frames==frames&&word(p+0x430)==bits(last)&&
+        m->sequence_time<=last&&m->sequence_time>last-m->step_dt&&
+        word(p+0x41c)==bits(m->sequence_time)&&half(p+0x3ac)==flags;
+}
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -3011,23 +3022,28 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int registered_turn_return=dependency==0x227&&
         s->pending_ai_pc==0x214298&&mode==0x0800&&p[0x2f6]==1&&p[0x2f7]<=1&&
         registered_motion(&s->runtime)&&!p[0x1864];
-    const uint8_t *short_record=NULL;
-    const int registered_short_return=s->pending_ai_pc==0x21a538&&mode==0x1500&&
-        p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
-        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
-        registered_attack_sequence(s,&short_record);
     const gh_actor_motion *return_motion=s->runtime.motion;
     const gh_object_view *return_resource=&enemy->entry.resource;
+    int registered_short_return=0;
+    if(s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&p[0x1864]<=1&&
+       gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)){
+        const uint8_t *record=NULL;
+        /* 21F8B8 consumes the ended 6B8/6C0 call, independently of its frame-one EST. */
+        if(return_motion&&return_resource->file_extent>=0x6c4&&
+           return_motion->motion.offset==word(return_resource->bytes+0x6b8))
+            registered_short_return=s->substate67_stage==166&&s->state71_exit&&
+                return_motion==&enemy->motion.motion&&return_motion->b.model==&enemy->entry.initialize.model.model&&
+                return_motion->b.model->motion_owner==return_motion&&card_attack_ended(return_motion,p,176,0xd0)&&
+                gh_effect_registered_r101_em27_long_source(return_motion->b.model,&enemy->entry.object.view);
+        else registered_short_return=registered_attack_sequence(s,&record);
+    }
     /* 2310AC follows only a nonzero 157C18 return. Runtime 227 uses the
      * default 1B8/1BC pair and the 445E20 selector table's 2709E0 path. */
     const int linked_turn_return=s->pending_ai_pc==0x230f20&&s->substate67_stage==233&&
-        word(p+0x2f4)==0x00014200u&&p[0x1864]<=1&&p[0x436]==1&&
+        word(p+0x2f4)==0x00014200u&&p[0x1864]<=1&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
         completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&bound_recovery_row(s,0x1b8)&&
-        !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending&&
-        return_motion->motion.frames==61&&word(p+0x430)==bits(60.0f)&&
-        return_motion->sequence_time<=60.0f&&return_motion->sequence_time>60.0f-return_motion->step_dt&&
-        word(p+0x41c)==bits(return_motion->sequence_time)&&half(p+0x3ac)==0x10;
+        card_attack_ended(return_motion,p,61,0x10);
     /* Retain the actual completed original invocation across frame resets. */
     const int registered_reaction_return=s->pending_ai_pc==0x24da80&&s->state1_phase==13&&
         mode==0x0101&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&

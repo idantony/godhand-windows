@@ -1,55 +1,62 @@
-/* Resume 230F20 immediately before its real 157C18 call. A rejected
- * invocation must remain at CHOOSE and never sample the final frame twice. */
-static void check_card_turn_return(gh_enemy_actor *enemy,gh_title_player_view *player,
- const uint8_t *elf,size_t elfBytes)
+/* Resume before 157C18. A rejected invocation must remain at its selector
+ * and never sample the final frame twice. */
+static void check_card_attack_return(gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes,int long_attack)
 {
  gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned state=long_attack?0x11500:0x14200,choose=long_attack?166:233;
+ const float last=long_attack?175:60,prior_sample=last-1;
+ const uint8_t flags=long_attack?0xd0:0x10;
  const gh_actor_motion bound=*m;
  uint8_t *a=enemy->entry.object.view.bytes,baseline[0x1980];
  memcpy(baseline,a,sizeof(baseline));
  const gh_game_mt rng=enemy->entry.b.init->random;
  uint8_t *save=enemy->entry.b.save.bytes,heat[2];memcpy(heat,save+0x1c,2);
- const uint32_t prior=word(player->bytes+0x2f4);
+ const uint32_t prior=word(player->bytes+0x2f4),player_flags=word(player->bytes+0x15f4);
+ put(player->bytes+0x15f4,player_flags&~0x1000u);
  save[0x1c]=save[0x1d]=0;put(player->bytes+0x2f4,0);
  for(unsigned trial=0;trial<4;trial++){
   *m=bound;memcpy(a,baseline,sizeof(baseline));
-  put(a+0x430,0x42700000);put(a+0x41c,0x426c0000);a[0x436]=0;
+  memcpy(a+0x430,&last,4);memcpy(a+0x41c,&prior_sample,4);a[0x436]=0;
+  if(long_attack)put(a+0x608,0x40000000);
   put(a+0x438,0);put(a+0x27c,0);put(a+0x440,0x3f800000);put(a+0x444,0x3f800000);
   put(a+0x738,0);put(a+0x16c0,0);put(a+0x1734,0);put(a+0x16ec,0);put(a+0x760,0);
   put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);put(a+0x104,0);
   float target[3];memcpy(target,enemy->entry.object.view.alias_f0,12);
   target[0]+=1;target[2]+=trial==1?-1.0f:1.0f;memcpy(a+0x16a0,target,12);
   a[0x1864]=(uint8_t)(trial>=2);
-  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x230f20,.substate67_stage=232};
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=long_attack?0x21a538:0x230f20,
+    .substate67_stage=long_attack?163:232};
   if(trial==3)m->original_call.release_previous=0;
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
   if(a[0x436]!=1||(move.frontier==0x2705d8u)!=(trial==3))
    fprintf(stderr,"CARD_TURN return%u status%u pc%08X stage%u frame%08X flags%X pending%u\n",
       trial,status,move.frontier,move.substate67_stage,word(a+0x430),word(a+0x3ac),a[0x1864]);
-  C(a[0x436]==1&&m->sequence_time==60&&word(a+0x41c)==0x42700000&&(word(a+0x3ac)&0xffff)==0x10);
+  C(a[0x436]==1&&m->sequence_time==last&&!memcmp(a+0x41c,&last,4)&&(word(a+0x3ac)&0xffff)==flags);
   if(trial==3){
-   C(status&&move.frontier==0x2705d8&&move.substate67_stage==233);
+   C(status&&move.frontier==0x2705d8&&move.substate67_stage==choose);
    m->original_call=bound.original_call;
    for(unsigned bad=0;bad<6;bad++){
     if(bad==0)a[0x1864]=2;
     if(bad==1)m->original_call.candidate_offset++;
     if(bad==2)m->original_call.blend_frames++;
     if(bad==3)a[0x436]=0;
-    if(bad==4)put(a+0x41c,0x426c0000);
+    if(bad==4)memcpy(a+0x41c,&prior_sample,4);
     if(bad==5)a[0x3ac]^=1;
     status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
-    C(status&&move.frontier==0x2705d8&&word(a+0x2f4)==0x14200&&move.substate67_stage==233&&
+    C(status&&move.frontier==0x2705d8&&word(a+0x2f4)==state&&move.substate67_stage==choose&&
       a[0x1864]==(bad?1:2)&&!memcmp(&rng,&enemy->entry.b.init->random,sizeof(rng)));
-    a[0x1864]=1;m->original_call=bound.original_call;a[0x436]=1;put(a+0x41c,0x42700000);a[0x3ac]=0x10;
+    a[0x1864]=1;m->original_call=bound.original_call;a[0x436]=1;memcpy(a+0x41c,&last,4);a[0x3ac]=flags;
    }
    status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
   }
   C(move.frontier!=0x2705d8&&word(a+0x2f4)==(trial>=2?0x6c00u:trial?0x800u:0)&&
     !a[0x1864]&&a[0x436]==1&&!memcmp(&rng,&enemy->entry.b.init->random,sizeof(rng)));
  }
- put(player->bytes+0x2f4,prior);memcpy(save+0x1c,heat,2);
+ put(player->bytes+0x2f4,prior);put(player->bytes+0x15f4,player_flags);memcpy(save+0x1c,heat,2);
  *m=bound;memcpy(a,baseline,sizeof(baseline));
- puts("PASS registered EM27 230F20 final sample -> 2705D8 idle, turn, 6C and rejected-call retry");
+ printf("PASS registered EM27 %X final sample -> 2705D8 idle, turn, 6C and rejected-call retry\n",
+   long_attack?0x21a538:0x230f20);
 }
 
 /* The actual R101 factory and collision pair supply the owner and packet.
@@ -69,13 +76,22 @@ static void check_registered_card_turn(gh_enemy_actor *enemy,gh_title_player_vie
  C(word(packet+0x44)==0x70064&&word(packet+0x4c)==3&&word(packet+0x60)==3);
  C(enemy->hitareas.created[0]&&word(a+0x564)==0x227&&a[0x1650]==4&&enemy->entry.b.work->room==0x101);
  gh_title_player_view *owner=NULL;C(!gh_hitarea_object_actor(take,&owner)&&owner==&enemy->entry.object.view);
+ C(player->size>=0x15f8);
+ put(a+0x2f4,0x11500);put(a+0x570,0xffff);a[0x17c3]=0;
+ put(a+0x5a8,0x3f800000u);m->sequence_valid=0;
+ gh_actor_motion_call sweep={0};
+ C(!gh_actor_motion_call_open_parameters_002a8578(&sweep,m,&m->b,
+   word(resource->bytes+0x6b8),word(resource->bytes+0x6c0),0,10,0,1)&&
+   !gh_actor_motion_call_step_002a8578(&sweep)&&sweep.complete);
+ check_card_attack_return(enemy,player,elf,elfBytes,1);
+ *m=old;memcpy(a,actor,sizeof(actor));
  put(a+0x2f4,0x14200);put(a+0x570,0xffff);a[0x17c3]=0;
  put(a+0x5a8,0x3f800000u);m->sequence_valid=0;
  gh_actor_motion_call bind={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,
    word(resource->bytes+0x1b8),word(resource->bytes+0x1bc),0,5,0,1)&&
    !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
- check_card_turn_return(enemy,player,elf,elfBytes);
+ check_card_attack_return(enemy,player,elf,elfBytes,0);
  const gh_actor_motion bound=*m;
  uint8_t baseline[0x1980];memcpy(baseline,a,sizeof(baseline));
  uint32_t pc=0;unsigned mirrors=0,landings=0;
