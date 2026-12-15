@@ -1187,6 +1187,7 @@ int main(int argc,char **argv)
  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions);
 
  const uint32_t turn_dependencies[]={0x203,0x202};
+ unsigned turn_full_gain=0;
  for(unsigned i=0;i<2;i++){
   memcpy(enemy.view.bytes+0x564,turn_dependencies+i,4);
  C(!gh_actor_attached_sound_bind(&source,&binding));
@@ -1196,11 +1197,38 @@ int main(int argc,char **argv)
  const unsigned before_turn=submissions;
  C(!gh_actor_attached_sound_motion(&source,&turn,&handle,&frontier)&&handle&&!frontier);
  C(!gh_actor_attached_sound_motion(&source,&turn,&duplicate,&frontier)&&!duplicate&&!frontier);
+ const uint32_t system=word((uint8_t *)&work+0x5e4),g64=scene.ratios60[1],g68=scene.ratios60[2];
+ if(i){
+  const gh_game_mt prior=random;
+  memcpy((uint8_t *)&work+0x5e4,&(uint32_t){system|0x08000000u},4);
+  scene.ratios60[1]=0;scene.ratios60[2]=0x7fc00000u;
+  gh_se_voice_info paused;
+  C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2ce588&&
+    !gh_se_voice_query(voices,handle,&paused)&&paused.pending&&!paused.native_voice&&
+    submissions==before_turn&&!memcmp(&random,&prior,sizeof(random)));
+  scene.ratios60[2]=0x3f000000u;
+ }
  C(!gh_se_voice_update(voices));
  gh_se_voice_info voice;
  C(!gh_se_voice_query(voices,handle,&voice)&&voice.bank==0&&voice.program==0x8d&&
     voice.sample_slot==92&&voice.rate==16000&&voice.native_voice&&voice.adsr2==0x5fc0);
  C(submissions==before_turn+1&&submitted[before_turn].frames);
+ C(voice.stop_current==0x7f00&&voice.position_mode==2&&voice.level_q14);
+ if(!i){
+  while(turn_full_gain<=128&&0x5a00u*turn_full_gain/127/2!=voice.level_q14)turn_full_gain++;
+  C(turn_full_gain>12&&turn_full_gain<=128);
+ }else{
+  const unsigned command=turn_full_gain/2;
+  C(voice.level_q14==0x5a00u*command/127/2);
+  /* 2CEBA4: 80000 survives the fade. Neither +64 nor +68 is applied
+   * on the live update, so the command rises by six towards full gain. */
+  scene.ratios60[2]=0;
+  memcpy((uint8_t *)&work+0x5e4,&system,4);
+  C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&voice)&&
+    voice.level_q14==0x5a00u*(command+6)/127/2&&submissions==before_turn+1);
+  scene.ratios60[1]=g64;scene.ratios60[2]=g68;
+  puts("PASS pending spatial CORE8D: +68 retry, actual submitted level and live 80000 exclusion of +64");
+ }
  C(!gh_actor_attached_sound_abort(&source)&&stops==submissions);
  }
  /* Actual tick7716 EM02 boosted Take12/12 queues CORE121 at 271E08.

@@ -6732,10 +6732,16 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
  uint32_t entry=v->info.pending?0x2ce588:0x2cea00;
  if(env->output_mode!=1||env->se_level_q8!=s->mix.se_level_q8)return unsupported(s,0x375630);
  int combat=combat_voice_profile(v);
- /* 2CEA00 keeps updating live voices during the SaveMap fade. Only
-  * pending 2CE588 switches its gain and records the 80000 voice flag. */
+ /* 2CE6D0..2CE778: during the system fade a pending actor command
+  * uses +68 after distance attenuation. Keep unbound, split-gain and
+  * other command masks at the existing boundary. */
+ const int fade_start=v->info.pending&&(env->system_flags_5e4&0x08000000u);
+ if(fade_start&&(!combat||!v->source_owner||!v->model||v->model->native_identity!=v->model||
+    !v->model->bound||!env->gain68_known||v->external_channels||v->info.position_mode!=2||
+    (v->flags18&~0x80001u)!=4u||h(v->descriptor+0x10)!=h(v->descriptor+0x12)))
+  return unsupported(s,entry);
  if((!combat&&!v->emad_loop&&!v->ts_environment&&(v->flags18!=4||v->flags1c!=3))||env->reverb||
-    (v->info.pending&&(env->system_flags_5e4&0x08000000u))||(env->game_flags_5d8&0x40u))
+    (env->game_flags_5d8&0x40u))
   return unsupported(s,entry);
  if(v->flags18&0x40u){
   if(!env->sound_flags_ac||!env->sound_flags_b0)return unsupported(s,0x2cda80);
@@ -6782,7 +6788,13 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
    * additionally set it below 1 when Work58C is nonnegative. */
   slow=speed<.5f||(v->info.pending&&env->debug58c>=0&&speed<1);
  }
- if(!v->info.pending){
+ if(fade_start){
+  const float ratio=sound_float(env->gain68_bits);
+  if(!(ratio>=0&&ratio<=1))return unsupported(s,entry);
+  gain=(int)((float)gain*ratio);
+  if(gain>128)gain=128;
+ }else if(!v->info.pending&&!(v->flags18&0x80000u)){
+  /* 2CEBA4 tests (flags18 & 0x80004) == 4 before applying +64. */
   float ratio=sound_float(env->gain64_bits);
   if(!(ratio>=0&&ratio<=1))return unsupported(s,entry);
   gain=(int)((float)gain*ratio);
@@ -6824,6 +6836,7 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
  }
  mixed.info.distance=(uint16_t)distance;
  mixed.info.azimuth=(uint16_t)angle;
+ if(fade_start)v->flags18|=0x80000u;
  v->spatial_slow=(uint8_t)slow;
  v->spatial_gain=(uint16_t)gain;
  v->emad_occluded=(uint8_t)occluded;
