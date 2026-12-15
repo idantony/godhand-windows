@@ -34,6 +34,21 @@ class ExistingTestExecutable(unittest.TestCase):
  def test_unchanged_reuses_only_existing_authenticated_executable(self):
   self.publish();c=self.cache();p=c.plan(self.command);self.assertTrue(p['hit'])
   self.assertEqual(list(self.output.glob('*.exe')),[self.target])
+ def test_nested_inc_depfile_tracks_leaf_and_rejects_volatile_leaf(self):
+  self.inc.write_bytes(b'#include "leaf.inc"\n')
+  leaf=self.inc.with_name('leaf.inc')
+  leaf.write_bytes(b'#define SIZE 1\n')
+  def publish():
+   cache=self.cache();plan=cache.plan(self.command);self.assertFalse(plan['hit'])
+   self.target.write_bytes(b'compiled executable')
+   plan['depfile'].write_text('gh-test-output: tests/case.c src/h.h src/nested.inc src/leaf.inc\n')
+   cache.record(plan)
+   with patch('native_test_executables.toolchain_key',return_value='tool'):cache.finish()
+  publish();self.assertTrue(self.cache().plan(self.command)['hit'])
+  leaf.write_bytes(b'#define SIZE 2\n')
+  self.assertFalse(self.cache().plan(self.command)['hit'])
+  leaf.write_bytes(b'const char *stamp=__TIME__;\n')
+  publish();self.assertFalse(self.cache().plan(self.command)['hit'])
  def test_raw_source_include_inc_library_and_transport_changes(self):
   for file in ('source','header','inc','archive','transport'):
    with self.subTest(file=file):

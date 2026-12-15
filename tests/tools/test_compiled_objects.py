@@ -29,6 +29,32 @@ class CompiledObjectsTests(unittest.TestCase):
         self.assertNotEqual(key(), initial)
         self.assertIsNone(key(volatile={"c.h"}))
 
+    def test_nested_inc_tracks_only_reachable_inputs_even_when_separately_hashed(self):
+        with tempfile.TemporaryDirectory(dir=self.scratch) as directory:
+            root = Path(directory).resolve()
+            (root / "main.c").write_bytes(b'#include "outer.inc"\n')
+            (root / "outer.inc").write_bytes(b'#include "inner.inc"\n')
+            inner = root / "inner.inc"
+            inner.write_bytes(b'#include "leaf.h"\n')
+            leaf = root / "leaf.h"
+            leaf.write_bytes(b'#include "outer.inc"\n#define SIZE 1\n')
+            (root / "other.c").write_bytes(b'int x;\n')
+
+            def keys():
+                inputs = project_inputs(root, ["main.c", "other.c"], ["inner.inc", "leaf.h"])
+                return [compilation_key("tool", ["cc"], name, *inputs)
+                        for name in ("main.c", "other.c")]
+
+            initial, unrelated = keys()
+            leaf.write_bytes(b'#include "outer.inc"\n#define SIZE 2\n')
+            self.assertNotEqual(keys()[0], initial)
+            self.assertEqual(keys()[1], unrelated)
+            inner.write_bytes(b'const char *date = __DATE__;\n')
+            self.assertEqual(keys(), [None, unrelated])
+            inner.write_bytes(b'#include "missing.h"\n')
+            with self.assertRaisesRegex(SystemExit, "Unresolved project include: inner.inc"):
+                keys()
+
     def test_object_restore_checks_content_before_replacing_output(self):
         with tempfile.TemporaryDirectory(dir=self.scratch) as directory:
             root = Path(directory)

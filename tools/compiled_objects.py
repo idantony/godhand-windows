@@ -40,7 +40,9 @@ def project_inputs(project, sources, tracked=()):
         source = project / name
         data = source.read_bytes()
         hashes[name] = hashlib.sha256(data).hexdigest()
-        if source.suffix not in (".c", ".cpp", ".h"):
+        # Hashing a fragment alone misses its own headers and volatile
+        # macros, even if those files also appear in the build manifest.
+        if source.suffix.lower() not in (".c", ".cpp", ".h", ".inc"):
             continue
         if any(macro in data for macro in (b"__DATE__", b"__TIME__", b"__TIMESTAMP__")):
             time_sensitive.add(name)
