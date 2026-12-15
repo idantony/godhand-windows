@@ -13,8 +13,9 @@ static gh_actor_motion_status r103_md2_release(void *context,const gh_title_play
 
 /* third-roll147: grounded slide. third-roll151: the next contact is
  * sampled at frame 3 of the real EM04 MD2 knockdown. */
-static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor_bindings *bindings,int fall)
+static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor_bindings *bindings,int stage)
 {
+ const int fall=stage!=0,landed=stage==2,airborne=stage==1;
  gh_game_init_state *init=bindings->entry.init;gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,4,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
   !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
@@ -46,19 +47,24 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
   p[0x2f6]=1;
   memcpy(p+0x430,&(float){3},4);
   CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&(word(p+0x3ac)&0xffffu)==4);
-  /* 20DB40: select both possible outcomes independently of the game call. */
+  if(landed){
+   memcpy(p+0x430,&(float){49},4);
+   CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    (word(p+0x3ac)&0xffffu)==0x218);
+  }
+  /* 20DB40 or 20B630: select both outcomes independently of the call. */
   unsigned found=0;
   for(unsigned seed=1;seed<=1024&&found!=3;seed++){
    gh_game_mt candidate;uint32_t draw;
    gh_game_mt_seed_0030f2b0(&candidate,seed);CHECK(!gh_game_mt_next_0030f348(&candidate,&draw));
-   unsigned recover=draw%6u==0;seeds[recover]=seed;found|=1u<<recover;
+   unsigned recover=landed?!(draw&7u):draw%6u==0;seeds[recover]=seed;found|=1u<<recover;
   }
   CHECK(found==3);
  }
  memcpy(bound,p,actor->view.size);gh_actor_motion canonical=*m;
  gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
- const unsigned initial_hp=fall?136u:148u;
+ const unsigned initial_hp=landed?124u:fall?136u:148u;
  for(unsigned rank=1;rank<=(fall?2u:1u);++rank)
  for(unsigned trial=0;trial<(fall?22u:16u);trial++){
   memcpy(p,bound,actor->view.size);*m=canonical;entry->resource=resource;entry->request=request;entry->published=1;
@@ -92,7 +98,11 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
   if(trial==2)memcpy(p+0x17cc,&(float){1},4);
   if(trial==15)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
   gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc);
-  if(trial==15){
+  if(trial==15&&landed){
+   CHECK(status&&pc==0x20a178&&!call.phase&&!memcmp(&expected,&init->random,sizeof(expected))&&
+    (word(p+0x548)>>16)==initial_hp);
+   memset(p+0x17cc,0,4);status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc);
+  }else if(trial==15){
    CHECK(status&&pc==0x26f1d8&&!memcmp(&expected,&init->random,sizeof(expected))&&call.phase==3&&
     (word(p+0x548)>>16)==initial_hp-12);
    memset(p+0x17cc,0,4);status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc);
@@ -101,14 +111,14 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
    CHECK(status&&pc&&!memcmp(&expected,&init->random,sizeof(expected)));
    entry->initialize.model.occurrence=2;continue;
   }
-  if(!fall||trial!=2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(!airborne||trial!=2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   CHECK(!status&&!pc&&call.phase==5&&!memcmp(&expected,&init->random,sizeof(expected)));
   const int recovered=trial==1||trial==15;
-  CHECK(word(p+0x2f4)==(fall?(recovered?0x0901u:0x00010701u):(recovered?0x1401u:0x0701u))&&
+  CHECK(word(p+0x2f4)==(airborne?(recovered?0x0901u:0x00010701u):(recovered?0x1401u:0x0701u))&&
    word(p+0x17ac)==initial_hp&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==initial_hp-(recovered?0u:12u)&&
    call.reacted==!recovered&&!memcmp(m,&canonical,sizeof(canonical)));
-  if(recovered)CHECK(word(p+0x54c)==(fall?0x40000000u:0x40a00000u)&&word(p+0x17c4)==UINT32_MAX&&
-   !(word(p+0x17c8)&0xffffu)&&!p[fall?0x1867:0x1866]);
+  if(recovered)CHECK(word(p+0x54c)==(airborne?0x40000000u:0x40a00000u)&&word(p+0x17c4)==UINT32_MAX&&
+   !(word(p+0x17c8)&0xffffu)&&!p[airborne?0x1867:0x1866]);
   gh_game_mt done=init->random;CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc)&&!memcmp(&done,&init->random,sizeof(done)));
   if(!recovered){
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -121,6 +131,7 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
  memcpy(p,saved,actor->view.size);*m=*old;live.model->motion_owner=old_owner;entry->resource=resource;entry->request=request;entry->published=1;entry->initialize.model.occurrence=2;
  memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old_source;init->random=random;memcpy(init->heat,heat,sizeof(heat));
  free(old);free(bound);free(saved);
- puts(fall?"PASS R103 EM04 MD2 slide to ABC/AC0 blend5 SEQ4 ranks1/2: Give12 136to124, 20DA18 recover/keep fall, stagger bypass, exact retry and 18 refusals":
+ puts(landed?"PASS R103 MD2 ABC sample49 SEQ218 ranks1/2: Give12 HP124 to112 or restored, grounded draw, preflight retry and 18 refusals":
+  fall?"PASS R103 EM04 MD2 slide to ABC/AC0 blend5 SEQ4 ranks1/2: Give12 136to124, 20DA18 recover/keep fall, stagger bypass, exact retry and 18 refusals":
   "PASS registered R103 MD2 real9A8/9AC start0 blend2 SEQ8: Give12 148to136, original grounded1MT recovery/fall/stun refusal, exact retry and12 ownership/C1/packet refusals");return 0;
 }

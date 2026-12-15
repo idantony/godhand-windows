@@ -844,27 +844,40 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
     return ((power==3||power==4)&&program==100)||(power==6&&program==10);
 }
 
-/* A retained Give12 can find SEQ8 during the living fall, get-up or
- * landed death. Only positive saved HP allows a successful recovery. */
-enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP, MD2_GROUNDED_FALL };
-static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
-    const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
+/* Both MD2 owners can receive Give12 during the same ABC clip. Read
+ * the issued C1 call once, independently of the SEQ4/SEQ8 split. */
+static int md2_owned_invocation(const gh_enemy_actor *enemy)
 {
- if(rank!=1||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
- const uint8_t *p=enemy->entry.object.view.bytes;
- const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
+ const gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion_invocation *c=&m->original_call;
- const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
- if(p[0x2f6]!=1||p[0x2f7]||
-    (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
-    !m->bound||!m->complete||!m->sequence_valid||m->b.model->motion_owner!=m||
-    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||r->file_extent<0xb4c||
+ const gh_object_view *r=&enemy->entry.resource;
+ if(!m->bound||!m->complete||!m->sequence_valid||m->b.model!=&enemy->entry.initialize.model.model||
+    m->b.model->motion_owner!=m||m->b.work!=enemy->entry.b.work||
+    !r->bytes||m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
+    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
     !c->complete||!c->release_previous||c->model!=m->b.model||c->work!=m->b.work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
     c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~2u))return 0;
+ return 1;
+}
+
+/* A retained Give12 can find SEQ8 during the living fall, get-up or
+ * landed death. Only positive saved HP allows a successful recovery. */
+enum { MD2_AIRBORNE=1, MD2_LANDED, MD2_GETUP, MD2_GROUNDED_FALL,
+       R103_MD2_SLIDE_GROUND, R103_MD2_FALL };
+static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
+{
+ if(rank!=1||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
+ if(p[0x2f6]!=1||p[0x2f7]||
+    (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
+    !md2_owned_invocation(enemy)||r->file_extent<0xb4c)return 0;
  if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208)){
     for(size_t row=0xb04;row<=0xb14;row+=8)
         if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))
@@ -873,7 +886,7 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  }
  /* The ABC fall itself can publish SEQ8 before the get-up handler.
   * 20B528 tests bit 8, while 20B7BC keeps 0701 only on bit 4. */
- if(state==0x0701&&flags==0x218&&m->blend_frames==5&&!c->flags&&
+ if(state==0x0701&&flags==0x218&&m->blend_frames==5&&!m->flags&&
     m->motion.offset==word(r->bytes+0xabc)&&m->sequence_offset==word(r->bytes+0xac0))
     return MD2_GROUNDED_FALL;
  if(half(p+0x54a)||m->blend_frames!=5)return 0;
@@ -885,8 +898,7 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
 
 /* EM04 MD2 owns both the 2236E8 slide tail and the 253DE8 fall.
  * Keep their original 2A8578 calls and SEQ branches distinct. */
-enum { R103_MD2_SLIDE_GROUND=1, R103_MD2_FALL };
-static int registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
+static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
  /* 20A7B8 selects identical mode-1 pressure for ranks one and two.
@@ -894,19 +906,19 @@ static int registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  if((rank!=1&&rank!=2)||!enemy||!enemy->entry.object.view.bytes)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;const gh_actor_model *model=&entry->initialize.model.model;
- const gh_actor_motion_invocation *c=&m->original_call;const gh_object_view *r=&entry->resource;
+ const gh_object_view *r=&entry->resource;
  const uint32_t action=word(p+0x2f4),behavior=word(p+0x16d0);
  const unsigned flags=half(p+0x3ac);
- size_t row;unsigned blend;int reaction;
+ size_t row;unsigned blend,reaction;
  if(rank==1&&action==0x00071900u&&flags==8&&behavior==0x04200002u){
     row=0x9a8;blend=2;reaction=R103_MD2_SLIDE_GROUND;
- }else if(action==0x00010701u&&flags==4&&behavior==0x04201002u){
+ }else if(action==0x00010701u&&(flags==4||flags==0x218)&&behavior==0x04201002u){
     /* 253E14 sets bit1000. Dep20A selects 253F14 (ABC/AC0), then
      * 254028 starts at zero with blend5. 42EAC0 selects 206588. */
-    const uint32_t saved=word(p+0x17ac);
-    if(p[0x17c3]||p[0x17b8]!=1||saved<=12||saved>=0x8000||
-       word(p+0x17b4)!=12||half(p+0x54a)!=saved-12)return 0;
-    row=0xabc;blend=5;reaction=R103_MD2_FALL;
+    if(p[0x17c3]||p[0x17b8]!=1)return 0;
+    /* 20B528 tests bit 8 before 20B960 tests bit 4. The same bound
+     * 0701 has landed at SEQ218 and uses the 20B630 grounded probe. */
+    row=0xabc;blend=5;reaction=flags==4?R103_MD2_FALL:MD2_GROUNDED_FALL;
  }else return 0;
  if(!r103_arena_em0a(enemy,p)||!gh_enemy_entry_model_has_registered_resource(model)||
     !registered_player_take(enemy,body,player,0x204)||half(body->bytes+0x46)!=0x12||
@@ -915,17 +927,9 @@ static int registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
     word(p+0x16d4)!=0x08000000u||
     p[0x17b9]||p[0x17ba]||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
-    model->motion_owner!=m||entry->initialize.model.occurrence!=2||
-    !m->bound||!m->complete||!m->sequence_valid||m->b.model!=model||m->b.work!=entry->b.work||
-    m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||r->file_extent<row+8||
-    m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
+    entry->initialize.model.occurrence!=2||!md2_owned_invocation(enemy)||r->file_extent<row+8||
     m->motion.offset!=word(r->bytes+row)||m->sequence_offset!=word(r->bytes+row+4)||
-    m->start_frame_bits||m->blend_frames!=blend||m->flags||
-    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
-    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
-    !c->complete||!c->release_previous||c->model!=model||c->work!=entry->b.work||
-    c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
-    c->candidate_offset!=m->sequence_offset||c->start_frame_bits||c->blend_frames!=blend||c->flags)return 0;
+    m->blend_frames!=blend||m->flags)return 0;
  return reaction;
 }
 
@@ -3537,7 +3541,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int continuing_knockdown=(dead_airborne||arena_stun_airborne)&&
         half(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x2cu)==4&&
         !(word(p+0x16d4)&0x100040u);
-    const unsigned md2_contact=registered_md2_ground_contact(enemy,body,player,rank);
+    const unsigned md2_contact=enemy->entry.request.object_kind==0x204?
+        registered_r103_md2_reaction_take(enemy,body,player,rank):
+        registered_md2_ground_contact(enemy,body,player,rank);
     const int continued_fall=triangle&&(md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
@@ -3835,8 +3841,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         const gh_actor_motion *fall_motion=&enemy->motion.motion;
         const gh_object_view *fall_resource=&enemy->entry.resource;
-        const int arena_md2=registered_r103_md2_reaction_take(enemy,body,player,rank);
-        const int md2_fall=arena_md2==R103_MD2_FALL||(effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
+        const uint32_t saved_hp=word(p+0x17ac);
+        const int arena_fall=md2_contact==R103_MD2_FALL&&saved_hp>12&&saved_hp<0x8000u&&
+            word(p+0x17b4)==12&&half(p+0x54a)==saved_hp-12;
+        const int md2_fall=arena_fall||(effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
             registered_md2_player_contact(enemy,body,player)&&
             fall_motion->bound&&fall_motion->complete&&fall_motion->sequence_valid&&
             fall_motion->motion.bytes==fall_resource->bytes&&fall_motion->motion.size==fall_resource->file_extent&&
@@ -3873,9 +3881,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        const uint32_t saved_hp=word(p+0x17ac);
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
-        const int slide_ground=arena_md2==R103_MD2_SLIDE_GROUND;
+        const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
         const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||slide_ground)&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
