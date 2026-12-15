@@ -193,6 +193,16 @@ present; historical reports without this optional field remain compatible.
   `NATIVE_ATTACHED_VOICE_FAILURE` with the bank, program and actor state
   captured at the failure. 角色音效引发停止时，普通运行日志会记录音色库、
   音色编号和失败当时的角色状态。
+- For a New Game trace with `--observe-enemies FIRST LAST` followed by
+  `--observe-r102-room FIRST LAST`, use `tools/replay-r100-newgame-cpu-case.py`
+  with `--match-movie-polls` before Direct3D replay. It checks the observed
+  launch and log hashes, clean exit, absent card and matched input prefix,
+  then records the two diagnostic ranges it omits. Check the fresh run's
+  comparison and terminal separately. A Retry press or second tape needs
+  its own replay and cannot be dropped when importing the observation.
+  带上述两组观测区间的新游戏录像，在 Direct3D 回放前先用该工具重跑 CPU 流程。
+  工具核对启动与日志哈希、清理状态、无存档条件和输入前缀，并登记移除的观测区间。
+  另行对比新录像的状态和终点。含重试确认或第二段输入的录像不能直接按普通流程导入。
 - R100 pad replay accepts the older eight-column CSV and the ten-column
   version ending in `left_trigger,right_trigger`. The older format uses
   zero for both triggers. Trigger-only changes are kept when multiple input

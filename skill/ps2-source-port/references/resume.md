@@ -1,11 +1,44 @@
 # God Hand — active native source-port checkpoint
 
-## R103 third wave and replay workflow, 2026-12-15
+## New Game through R003 to R105, 2026-12-15
 
 Work resumed. D denotes `.work/verification/arena-dec15`. The evidence in
 each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
+
+## New Game, room transition and Retry
+
+Use the same W, single integration thread and E: work root. Set the test
+session to 10 percent. The R100 evidence directory here is
+`.work/verification/r100-nine-counter-control-0b-dec12`. Older R105 routes
+use different controllers and builds. Do not substitute their exit setup.
+
+- D/source94 at 8ff9b76e generated 403 R003 packet frames in west-solo94.
+  D/canonical94 replayed the same 19,159 Player Move samples with movie
+  reads pinned. D/ids94all.json binds the builds. Check D/d3d94 for a
+  completed paired-replay.json before claiming presentation. The captured
+  serials requested were 21891 through 21893. D/source94tools at b02cf024
+  adds the observed tape import to the CPU runner.
+- D/source95 at ea6e4611 passed 445 selected native tests. D/ids95all.json
+  binds the main and CPU builds, native report and the two launches below.
+  west-solo95 matched west-long94 through tick 24488. With west-hold92
+  and no initial card the game crossed R100, ran cuts 0 through 27 in
+  R003 and entered R105. Active at 24531 with HP 2, dead at 24602, Retry
+  ready at 24766. west-retry95 matches through 24766. One Cross down/up
+  returned Gene to R105 at tick 24859 with HP 100 and one continue.
+- Use GATE-HOLD90.ps1 with -PadThrough 21510 and an independent -Through
+  equal to the last proven native tick. GATE-RETRY95.ps1 also enables the
+  observed Retry button. GATE-POST96.ps1 reads <name>-post.txt as the
+  post-Retry device input from tick 24859. In west-punch95 the first
+  Square at offset 16, repeated every eight ticks, matched the prior 24859
+  states. The first stop at 24905 is 20A178 phase0_contact. Check the
+  registered runtime EM27, stamp 2, row 138 and Give07 power 4. This is
+  a different live motion and rank from the historic idle contact.
+- D/source96 at 3abec97d has unchanged runtime sources from source95.
+  native96pipe.json passed 445 tests, tools96.log ran 1305 with one skip.
+  First-damage now opens sound devices through nested includes. It runs
+  serially even when its object can be precompiled during a lock wait.
 
 ## Single integration source and exit tests
 

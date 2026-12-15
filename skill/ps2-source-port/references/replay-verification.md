@@ -345,6 +345,22 @@ record the selected handler and the rejecting host source location in a private
 diagnostic build. Compare the input and state up to the same contact before
 grouping failures from different scenes.
 
+## Verify a room exit with persistent effects
+
+For the same global player effect in two rooms, compare the actual resource
+rows, mode, actor, selector, part, pool and live emitter generation. If the
+original chooses the effect independently of the room, use those identities
+at both attachment and release. Exercise an ordinary exit as well as Retry.
+Pause or invalidate the last child in a negative test. Check that failed
+validation leaves all earlier borrows intact before testing a clean release.
+
+Record the requested destination, first loading tick, first active tick,
+first player update and first presented frame separately. During a cutscene
+check consecutive cut indices. Keep the last physical gameplay sample's
+comparison boundary separate from the full scheduler prefix while player
+updates are suspended. Recheck test fixtures that acquire new nested includes.
+A muted output device still requires serial execution under the shared lock.
+
 ## Verify a death and retry
 
 For a return to title, verify the press-start prompt, the transition into the

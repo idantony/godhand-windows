@@ -9,12 +9,21 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**New Game through R003 to R105 and Retry.** On `ea6e4611`, an empty-card
+CPU run crossed the R100 gates, took the exit and processed all 28 cuts of
+EV02 in R003. R105 became active at tick 24,531 with 2 HP. Gene died at
+24,602. A second run matched the first 24,766 native states, confirmed Retry
+once and released the button. At 24,859 the continue count was 1 and Gene
+was back in R105 with 100 HP. No forced room change or prepared save was
+used. This checks simulation and submitted packet data. It does not establish
+a rendered playthrough or a win in R105. The R101 save route below is separate.
+
 **R100 gates opened in New Game.** On `75d1b533`, the room credited
 defeat 12 of 12 at tick 20,055. At 20,772 both gates had reached their
 open angles and the blocking triangle was disabled. The room now counted
 19 enemies in total, with seven alive. Gene had 2 HP. The CPU replay
 matched 20,642 states from an earlier recording and completed tick 20,791
-in R100. Passage into R101 on this route remains unverified.
+in R100. The later run above followed the exit to R003.
 
 **R101 save, cold load and Retry.** A separate run on `6f3503c9` started
 from a prepared R103 save, returned through R102 and wrote slot 2 on a
@@ -213,10 +222,17 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**新游戏经 R003 进入 R105，并验证战败重试。** 在 `ea6e4611` 上，CPU 回放从无存档的新游戏
+开始，穿过 R100 的门并选择离开。R003 的 EV02 过场依次走完 28 个镜头。第 24,531 步
+R105 开始运行，Gene 剩 2 点血，第 24,602 步阵亡。第二次回放逐步匹配前 24,766 步状态，
+随后按下并松开确认键。第 24,859 步继续次数变为 1，Gene 满血回到 R105。全程没有指定
+跳房或加载预备存档。这次验证了原生逻辑和绘制指令，尚未验证这条路线的完整画面或
+打赢 R105。下方 R101 的存档验证属于另一条路线。
+
 **新游戏路线已打开 R100 的两扇门。** 在 `75d1b533` 上，第 20,055 步登记第 12 次击破，
 达到当时的 12/12。第 20,772 步两扇门都转到开启角度，拦路的碰撞三角形也已禁用。
 房间的敌人总数已升到 19，还有 7 名存活，Gene 剩 2 HP。CPU 回放的前 20,642 步状态与
-此前记录一致，完整执行到第 20,791 步，仍在 R100。尚未验证从这里进入 R101。
+此前记录一致，完整执行到第 20,791 步，仍在 R100。上方较新的回放从这里经出口前往 R003。
 
 **另一条路线已验证 R101 存档、重新启动读档和重试。** 在 `6f3503c9` 上，从 R103
 预备存档出发，经 R102 返回，用游戏内存档菜单写入记忆卡副本的 2 号槽。重新启动读档后，
