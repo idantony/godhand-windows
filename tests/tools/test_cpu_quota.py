@@ -19,6 +19,8 @@ TOOLS = Path(__file__).resolve().parents[2] / 'tools'
 SPEC = importlib.util.spec_from_file_location('tested_cpu_quota', TOOLS / 'cpu_quota.py')
 quota = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(quota)
 
+# Keep child imports out of the authored namespace during a frozen native
+# build. The parent's -B flag is not inherited by subprocesses.
 WORKER = r"""
 import sys, time, json, os
 from pathlib import Path
@@ -61,7 +63,7 @@ class CpuQuotaTests(unittest.TestCase):
 
     def workers(self, mode, count=6, extra=()):
         name = self.name()
-        children = [subprocess.Popen([sys.executable, '-c', WORKER, str(TOOLS), name, mode, *extra],
+        children = [subprocess.Popen([sys.executable, '-B', '-c', WORKER, str(TOOLS), name, mode, *extra],
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(count)]
         events=[]
         for child in children:
@@ -104,7 +106,7 @@ class CpuQuotaTests(unittest.TestCase):
         # Keep handles alive so the worker really abandons existing objects.
         allocator=quota._Mutex(name+'.allocator');slot=quota._Mutex(name+'.slot0')
         try:
-            result=subprocess.run([sys.executable,'-c',WORKER,str(TOOLS),name,'abandon'],timeout=10)
+            result=subprocess.run([sys.executable,'-B','-c',WORKER,str(TOOLS),name,'abandon'],timeout=10)
             self.assertEqual(result.returncode,0)
             with quota.CpuPermit(name,active=lambda:set()): pass
         finally:
