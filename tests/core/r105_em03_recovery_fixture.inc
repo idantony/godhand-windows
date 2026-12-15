@@ -73,6 +73,54 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
   }
  }
  puts("PASS R105 EM03 6B actual EMS, all five original rows, repeat, release and invalid owners");
+ /* 21A538 uses the same MD1 selector on approach and return. */
+ uint8_t old_heat[2];
+ memcpy(old_heat,b->entry.save.bytes+0x1c,2);memset(b->entry.save.bytes+0x1c,0,2);
+ put(a+0x16c4,0);put(a+0x760,0);
+ static const unsigned attack[]={0x6a4,0x6a4,0x6b0,0x69c,0x69c,0x69c};
+ for(unsigned i=0;i<6;i++){
+  gh_game_mt expected;uint32_t draw;
+  for(unsigned seed=0;;seed++){
+   C(seed<256);
+   gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+   expected=b->entry.init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(draw%3==i%3)break;
+  }
+  put(a+0x2f4,0x1500);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+  memcpy(a+0x618,&(float){i<3?2.6f:2.89f},4);
+  if(!i)for(unsigned bad=0;bad<5;bad++){
+   if(!bad)m->b.borrowed_resource_handle=1;
+   if(bad==1)a[0x2f6]=1;
+   if(bad==2)a[0x2f7]=1;
+   if(bad==3)enemy->timers.room_weapon_handle=1;
+   if(bad==4)put(a+0x6ec,1);
+   const gh_game_mt start=b->entry.init->random;
+   gh_enemy202_move invalid={.stage=10,.pending_ai_pc=0x21a538};
+   C(gh_enemy202_move_00208be0(&invalid,enemy,&player,elf,elfBytes)&&invalid.frontier==0x21a538&&
+     !invalid.substate67_motion.active&&!memcmp(&start,&b->entry.init->random,sizeof(start)));
+   m->b.borrowed_resource_handle=0;a[0x2f6]=a[0x2f7]=0;
+   enemy->timers.room_weapon_handle=0;put(a+0x6ec,0);
+  }
+  for(unsigned step=0;step<2;step++){
+   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x21a538};
+   if(i==2&&!step){
+    release.pause=1;a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+    C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x306200&&
+      !move.substate67_motion.complete&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    release.pause=0;
+   }
+   const int result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+   if(move.frontier!=0x26ef60)fprintf(stderr,"R105 hit EM03 row%X step%u result%d pc%X stage%u state%X\n",
+     attack[i],step,result,move.frontier,move.substate67_stage,word(a+0x2f4));
+   C(result&&move.frontier==0x26ef60&&word(a+0x2f4)==0x11500&&
+     m->motion.offset==word(m->b.resource+attack[i])&&m->sequence_offset==word(m->b.resource+attack[i]+4)&&
+     m->original_call.release_previous&&m->original_call.blend_frames==10&&
+     (step?!move.substate67_motion.active:move.substate67_motion.complete)&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
+ }
+ memcpy(b->entry.save.bytes+0x1c,old_heat,2);
+ puts("PASS registered MD1 mode 0 near and far attacks, release retry and repeat");
  free(pl);
  C(!gh_enemy_ems_release_native(&owner,&pc));
 }

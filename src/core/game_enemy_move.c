@@ -9785,9 +9785,18 @@ static int registered_em02_drop_capture(const gh_enemy202_move *s,const uint8_t 
 
 /* The 202/203 arm of 21A538 consumes one %3 roll. Keep the already
  * selected normal/level5 SEQ when stepping it or resuming a sampled call. */
-static int registered_em02_drop_melee(const gh_enemy202_move *s,const uint8_t *p,int post_sample)
+static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t *p,int post_sample)
 {
-    if(s->pending_ai_pc!=0x21a538||!registered_em02_after_drop(s,p))return 0;
+    if(s->pending_ai_pc!=0x21a538||!s->enemy)return 0;
+    /* An MD1 leaving mode-zero approach and a disarmed MD1 use the
+     * same 21A538 selector and 21F658 release. Neither consumes a draw
+     * on the continuation of an already installed attack. */
+    if(!registered_em02_after_drop(s,p)){
+        const gh_enemy_timers *t=s->runtime.timers;
+        if(word(p+0x16c4)||!registered_md1_unarmed_walk(s,p)||!registered_own_motion_resource(s)||
+           t!=&s->enemy->timers||t->held||t->loose||t->room_weapon_handle||t->room_weapon_factory||
+           t->room_weapon_stage||t->room_weapon_drop_stage)return 0;
+    }
     if(post_sample)return 1;
     if(half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]||p[0x17c3])return 0;
     if(!p[0x2f6])return 1;
@@ -11526,8 +11535,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int canonical_attack=canonical_post_sample||registered_unarmed_em00_attack(s,p);
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int dropped_attack=registered_em02_drop_melee(s,p,post_sample);
-    const int unarmed_attack=dropped_attack||(s->pending_ai_pc==0x21a538&&
+    const int registered_melee=registered_em02_unarmed_melee(s,p,post_sample);
+    const int unarmed_attack=registered_melee||(s->pending_ai_pc==0x21a538&&
         (dependency==0x202||dependency==0x203)&&half(p+0x2f4)==0x1500&&
         p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&registered_unarmed_destination_owner(s,p));
     const int released_attack=s->enemy&&registered_released_formation_owner(s,p)&&
@@ -11924,8 +11933,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 p[0x1650]==3&&!p[0x2f7];
             const int west_patrol_em00=work->room==0x100&&dependency==0x200&&stamp==10&&
                 p[0x1650]==5&&word(p+0x16c4)==6&&!p[0x2f7];
-            const int west_followup=canonical_attack||dropped_attack||r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
-            if((timed&&((!default_attack&&!em0a&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&!dropped_attack&&word(p+0x5fc))||
+            const int west_followup=canonical_attack||registered_melee||r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
+            if((timed&&((!default_attack&&!em0a&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&!registered_melee&&word(p+0x5fc))||
                (heat_category(s)>=3&&(hit_flags&0x10u)&&!west_followup))
                 return stop(s,0x21f8f8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(timed&&r200_em0c){
