@@ -59,11 +59,12 @@ static int same_bindings(const gh_om_item_heat_benefit_bindings *a,const gh_om_i
 }
 /* Actual 1C2408 ->1FA6C0/1FA750(a2=0), then13E2F8 returns immediately.
  * Preserve original wrapping addition before signed money saturation. */
-static gh_object_step_status full_gold(gh_om_item_heat_benefit *c,unsigned price,uint32_t *pc)
+gh_object_step_status gh_om_item_gold_001c2408(gh_core_save_view view,const gh_boot_work *owner,uint32_t price)
 {
- uint8_t *save=c->bindings.save.bytes;const uint8_t *work=(const uint8_t *)c->bindings.work;
+ if(!view.bytes||view.size<GH_CORE_SAVE_BYTES||!owner)return GH_OBJSTEP_ARGUMENT;
+ uint8_t *save=view.bytes;const uint8_t *work=(const uint8_t *)owner;
  int32_t count;memcpy(&count,save+0x24,4);
- if(count<0)return stop(c,0x1fa750,pc,GH_OBJSTEP_UNSUPPORTED);
+ if(count<0)return GH_OBJSTEP_UNSUPPORTED;
  const int premium=save[0x10]||save[0x11]||(word(work+0x59c)&0x40000u);
  const uint32_t amount=premium?2u*price:price;
  if(count<16){put(save+0x28+4*(size_t)count,amount);put(save+0x24,(uint32_t)count+1u);}
@@ -118,7 +119,10 @@ static gh_object_step_status benefit(gh_om_item_heat_benefit *c,
   c->stage=1;c->bound=1;
  }
  if(c->stage==1){
-  if(c->full){gh_object_step_status status=full_gold(c,awards[orbs].price,pc);if(status)return status;}
+  if(c->full){
+   const gh_object_step_status status=gh_om_item_gold_001c2408(c->bindings.save,c->bindings.work,awards[orbs].price);
+   if(status)return stop(c,0x1fa750,pc,status);
+  }
   c->stage=2;
  }
  if(c->stage==2){

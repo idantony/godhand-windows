@@ -22,6 +22,8 @@ typedef struct gh_om_item_heat_benefit {
  gh_actor_attached_sound *sound_source,*sound_owner;
  uint8_t stage,bound,full,complete,cancelled;
 } gh_om_item_heat_benefit;
+/* Apply the price once before requesting the pickup cue. */
+gh_object_step_status gh_om_item_gold_001c2408(gh_core_save_view,const gh_boot_work *,uint32_t);
 /* Typed direct request from the live stage-3 roulette benefit. */
 int gh_om_item_roulette_sound_owner(const gh_om_item_heat_benefit *);
 gh_actor_motion_status gh_actor_attached_sound_roulette(const gh_om_item_heat_benefit *,uint32_t *,uint32_t *);

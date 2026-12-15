@@ -8583,9 +8583,6 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   *frontier=0x1c2408;return GH_OBJSTEP_UNSUPPORTED;
  }
  if(!pickup->stage){
-  uint16_t bonus;
-  memcpy(&bonus,save+0x10,2);
-  const int premium=bonus||(u32(work+0x59c)&0x40000u);
   const uint32_t hp_pair=u32(player->bytes+0x548);
   const uint16_t maximum=(uint16_t)hp_pair, hp=(uint16_t)(hp_pair>>16);
   if(key_card||road_key){
@@ -8597,18 +8594,15 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
    memcpy(save+offset,&count,sizeof(count));
   }else if(!heal||hp==maximum){
    const int payout=heal?heal->gold:devil_currency?2000:d7_currency?1000:large_currency?500:placed_currency?placed_currency:200;
-   const int32_t amount=(premium?2:1)*payout;
-   int32_t count,money;
-   memcpy(&count,save+0x24,4);memcpy(&money,save+0x20,4);
-   if(count<0){*frontier=0x1fa750;return GH_OBJSTEP_UNSUPPORTED;}
-   if(count<16){
-    memcpy(save+0x28+4*(size_t)count,&amount,4);
-    ++count;
-    memcpy(save+0x24,&count,4);
-   }
-   const int64_t total=(int64_t)money+amount;
-   const int32_t changed=(u32(work+0x594)&0x2000000u)||total>999999?999999:total<0?0:(int32_t)total;
-   memcpy(save+0x20,&changed,4);
+   const uint32_t before=u32(save+0x20);
+   const gh_object_step_status status=gh_om_item_gold_001c2408(initializer->save,s->b.work,(uint32_t)payout);
+   if(status){*frontier=0x1fa750;return status;}
+#ifdef GH_NATIVE_STARTUP_QA
+   fprintf(stderr,"QA_ITEM_CREDIT {\"tick\":%u,\"room\":%u,\"kind\":%u,\"price\":%d,"
+      "\"before\":%u,\"after\":%u}\n",u32(work+0x210),room,(unsigned)kind,payout,before,u32(save+0x20));
+#else
+   (void)before;
+#endif
   }
   /* 1C0E50 replenishes current HP and clears stagger. */
   if(heal){
