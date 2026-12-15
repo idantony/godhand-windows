@@ -6731,15 +6731,9 @@ static int em02_equipped_approach(const gh_enemy202_move *s,const uint8_t *p,
     const gh_enemy_weapon_init *held)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
-    const gh_actor_model *model=&entry->initialize.model.model;
-    return held&&held->weapon&&held->weapon->kind==0x363&&held->attach_stage==5&&
-        word(p+0x564)==0x202&&entry->request.dependency_kind==0x202&&entry->request.object_kind==0x202&&
-        half(p+0x2f4)==0x500&&p[0x2f6]<=1&&!p[0x2f7]&&!word(p+0x6ec)&&
+    return gh_registered_em02_held363(entry,held)&&half(p+0x2f4)==0x500&&p[0x2f6]<=1&&!p[0x2f7]&&
         !gh_enemy_timers_room_weapon(s->runtime.timers)&&registered_motion(&s->runtime)&&
-        s->runtime.motion->b.model==model&&held->parent==&entry->object.view&&held->parent_model==model&&
-        held->model.ready&&held->model.root.bytes==held->weapon->object.view.bytes&&
-        held->model.external_owner==held&&held->model.external_parent==model&&
-        held->weapon->bindings.pools==entry->b.pools&&held->weapon->bindings.work==entry->b.work;
+        s->runtime.motion->b.model==&entry->initialize.model.model;
 }
 
 static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uint8_t *p)

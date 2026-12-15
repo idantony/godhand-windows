@@ -148,7 +148,9 @@ const gh_actor_model *gh_enemy_ems_r103_md1_deflect_model(
         gh_actor_motion_bound_deflect(motion,0x3bc)?model:NULL;
 }
 
-const gh_actor_model *gh_enemy_ems_em27_room363_take_model(const gh_enemy_ems *owner,
+static int actor_registered(const gh_enemy_ems *,const ems_entry *);
+
+const gh_actor_model *gh_enemy_ems_om363_combo_take_model(const gh_enemy_ems *owner,
     const gh_title_player_view *view,unsigned kind)
 {
  if(!owner||!view)return NULL;
@@ -159,8 +161,17 @@ const gh_actor_model *gh_enemy_ems_em27_room363_take_model(const gh_enemy_ems *o
   const gh_actor_model *model=&enemy->entry.initialize.model.model;
   if(!row->entered||enemy->stage!=13||model->enemy_entry!=&enemy->entry||
      model->motion_owner!=&enemy->motion.motion||model->root.bytes!=view->bytes||
-     !gh_enemy_entry_model_is_registered(model)||enemy->timers.held||
-     !gh_registered_em27_room363_give(model,kind))return NULL;
+     !gh_enemy_entry_model_is_registered(model))return NULL;
+  if(enemy->entry.request.dependency_kind==0x202){
+   const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+   if(!actor_registered(owner,row)||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||
+      !gh_registered_em02_held363(&enemy->entry,held)||
+      !gh_enemy_entry_model_has_registered_resource(model)||
+      enemy->motion.motion.b.resource!=enemy->entry.resource.bytes||
+      !gh_om363_combo_give_matches(model,kind))return NULL;
+   return model;
+  }
+  if(enemy->timers.held||!gh_registered_em27_room363_give(model,kind))return NULL;
   const gh_om_object *child=gh_enemy_timers_room_weapon(&enemy->timers);
   return child&&gh_registered_em27_room363(model,&child->view)==child?model:NULL;
  }

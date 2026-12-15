@@ -3,6 +3,21 @@
 #include "registered_exchanged_pickup.h"
 #include "game_om_frame.h"
 #include "game_actor_external_parent.h"
+#include "game_enemy_weapon.h"
+/* 26AB20 equipment and exchanged room objects are different owners.
+ * Both 213398 and 221E10 consume the typed +6EC of this registered EM02. */
+static inline int gh_registered_em02_held363(const gh_enemy_entry *entry,const gh_enemy_weapon_init *held)
+{
+ if(!entry||!held||!held->weapon||held->weapon->kind!=0x363||held->attach_stage!=5||
+    !entry->object.view.bytes||entry->object.view.size<0x6f0)return 0;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ return gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&entry->request.dependency_kind==0x202&&
+    entry->request.object_kind==0x202&&!gh_pickup_word(entry->object.view.bytes+0x6ec)&&
+    held->parent==&entry->object.view&&held->parent_model==model&&held->model.ready&&
+    held->model.root.bytes==held->weapon->object.view.bytes&&held->model.external_owner==held&&
+    held->model.external_parent==model&&held->weapon->bindings.pools==entry->b.pools&&
+    held->weapon->bindings.work==entry->b.work;
+}
 /* The already registered runtime OM remains its own factory/model owner.
  * Resolve the real child through the common room registry, never entry casts. */
 static inline const gh_om_object *gh_registered_em27_room363_mode(const gh_actor_model *parent,
@@ -48,9 +63,10 @@ static inline const gh_om_object *gh_registered_em27_home363(const gh_actor_mode
     gh_pickup_word(parent->root.bytes+0x6ec))return NULL;
  return gh_registered_em27_room363_mode(parent,requested,6);
 }
-static inline int gh_registered_em27_room363_attack_motion(const gh_actor_model *model)
+static inline int gh_om363_combo_motion_matches(const gh_actor_model *model)
 {
- if(!gh_registered_em27_room363(model,NULL))return 0;
+ if(!model||!model->motion_owner||!model->root.bytes||model->root.size<=0x17c3||
+    !model->motion_owner->b.resource)return 0;
  const gh_actor_motion *m=model->motion_owner;const gh_actor_motion_invocation *c=&m->original_call;
  if(!m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=m->b.resource||
     m->motion.size!=m->b.resource_bytes||!c->complete||c->model!=model||c->work!=model->work||
@@ -64,11 +80,15 @@ static inline int gh_registered_em27_room363_attack_motion(const gh_actor_model 
    (m->blend_frames==2&&((m->motion.offset==gh_pickup_word(r+0x4cc)&&m->sequence_offset==gh_pickup_word(r+0x4d0))||
                          (m->motion.offset==gh_pickup_word(r+0x4e0)&&m->sequence_offset==gh_pickup_word(r+0x4e4)))));
 }
+static inline int gh_registered_em27_room363_attack_motion(const gh_actor_model *model)
+{
+ return gh_registered_em27_room363(model,NULL)&&gh_om363_combo_motion_matches(model);
+}
 /* 221E10 publishes two rows. The player consumes the power retained by
  * 260B30, after the original attack and work multipliers have been applied. */
-static inline int gh_registered_em27_room363_give(const gh_actor_model *model,unsigned kind)
+static inline int gh_om363_combo_give_matches(const gh_actor_model *model,unsigned kind)
 {
- if((kind!=0x3a&&kind!=0x3b)||!gh_registered_em27_room363_attack_motion(model))return 0;
+ if((kind!=0x3a&&kind!=0x3b)||!gh_om363_combo_motion_matches(model))return 0;
  const uint8_t *p=model->root.bytes;
  const gh_actor_motion *m=model->motion_owner;
  if(model->root.size<0x1896||gh_pickup_word(p+0x6ec)||p[0x2f7]||
@@ -81,5 +101,9 @@ static inline int gh_registered_em27_room363_give(const gh_actor_model *model,un
   !gh_pickup_word(row+12)&&row[16]==0x1d&&row[17]==1&&
   m->motion.offset==gh_pickup_word(m->b.resource+offset)&&
   m->sequence_offset==gh_pickup_word(m->b.resource+offset+4);
+}
+static inline int gh_registered_em27_room363_give(const gh_actor_model *model,unsigned kind)
+{
+ return gh_registered_em27_room363(model,NULL)&&gh_om363_combo_give_matches(model,kind);
 }
 #endif

@@ -1500,13 +1500,15 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       (s->pending_damage_kind==0x3a&&s->pending_damage==40))&&
      !override_bank&&cue==0x142;
    /* 221E10 publishes a short hit and a fall on the two OM363 Give rows. */
-   const gh_actor_model *armed_source=dependency==0x227&&source_kind==0x202&&
+   const int equipped_combo=dependency==0x202&&(b->work->room==0x100||b->work->room==0x102)&&
+     ((s->pending_damage_kind==0x3a&&take_power==20)||(s->pending_damage_kind==0x3b&&take_power==40));
+   const gh_actor_model *armed_source=(dependency==0x227||equipped_combo)&&source_kind==0x202&&
      !override_bank&&cue==0x11d&&w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&
      take_power>0&&take_power<=INT32_MAX&&!residual&&s->pending_damage==(int32_t)take_power?
-       gh_enemy_ems_em27_room363_take_model(b->enemies,source,s->pending_damage_kind):NULL;
-   const int exchanged_armed16=armed_source&&armed_source->work==b->work&&
+       gh_enemy_ems_om363_combo_take_model(b->enemies,source,s->pending_damage_kind):NULL;
+   const int registered_armed16=armed_source&&armed_source->work==b->work&&
      armed_source->enemy_entry->b.init==b->init;
-   const int r102_armed16=exchanged_armed16||(b->work->room==0x102&&dependency==0x200&&stamp==3&&
+   const int armed16=registered_armed16||(b->work->room==0x102&&dependency==0x200&&stamp==3&&
      source->size>=0x1896&&source->bytes[0x1650]==1&&half(source->bytes+0x2f4)==0x1600&&
      !source->bytes[0x2f7]&&source->original_kind4ac==0x42c7f0&&
      w(source->bytes+0x4ac)==0x42c7f0&&!override_bank&&cue==0x11d&&
@@ -1515,7 +1517,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
    if(override_bank!=UINT32_MAX&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
-      !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!r102_armed16&&!r104_strike&&!r200_em0c)
+      !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!armed16&&!r104_strike&&!r200_em0c)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&
      source->size>0x1650&&source->bytes[0x1650]==5&&source->bytes[0x2f4]==0&&
@@ -1747,7 +1749,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      take_power>0&&take_power<=INT32_MAX&&s->pending_damage_kind==0x3e&&
      half(take+0x46)==0x3e&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
-   if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!r102_armed16&&!r102_short_hit&&!original_em27_short_hit&&
+   if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !registered_em20_take&&!area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&

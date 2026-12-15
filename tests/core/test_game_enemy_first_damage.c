@@ -6488,7 +6488,7 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
  return 0;
 }
 
-static int check_equipped_approach(gh_enemy_actor *enemy,const gh_title_player_view *player,
+static int check_equipped_approach(gh_enemy_ems *owner,gh_enemy_actor *enemy,const gh_title_player_view *player,
  const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
  const uint8_t *elf,size_t elf_size)
 {
@@ -6535,6 +6535,35 @@ static int check_equipped_approach(gh_enemy_actor *enemy,const gh_title_player_v
  CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
        frame.frontier==0x157c18&&!memcmp(paused,p,bytes)&&!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
  enemy->b.canonical_rate=rate;
+ /* Exercise both 221E10 rows on this same published model, without a
+  * room pickup. Changing just the Give, attachment or call must fail. */
+ for(unsigned j=0;j<2;++j){
+  const uint32_t kind=j?0x3b:0x3a;
+  const unsigned offset=j?0x4e0:0x4cc;
+  uint8_t *row=p+(j?0x1884:0x1870);
+  const uint32_t fields[4]={j?0x12:0x13,j?40:20,kind,0};
+  memcpy(p+0x2f4,&(uint32_t){j?0x71600:0x51600},4);
+  memcpy(row,fields,16);memcpy(row+16,&(uint16_t){0x11d},2);
+  CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));
+  gh_actor_motion_call call={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&motion->b,
+    word(entry->resource.bytes+offset),word(entry->resource.bytes+offset+4),0,2,p[0x17c3]?2:0,0)&&
+    !gh_actor_motion_call_step_002a8578(&call));
+  CHECK(gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind)==model);
+  CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,j?0x3a:0x3b));
+  for(unsigned k=0;k<18;++k){
+   row[k]^=1;CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));row[k]^=1;
+  }
+  held->parent=player;
+  CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));
+  held->parent=&entry->object.view;
+  motion->original_call.candidate_offset^=4;
+  CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));
+  motion->original_call.candidate_offset^=4;
+  CHECK(gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind)==model&&
+        !memcmp(&expected,&entry->b.init->random,sizeof(expected)));
+ }
+ puts("PASS EM02 registered OM363 source: both 221E10 Give rows, attachment, full tuple, C1 ownership and MT");
  for(unsigned i=0;i<model->part_count;++i)memcpy(model->parts[i].bytes,parts+i*part_bytes,part_bytes);
  memcpy(p,before,bytes);*model=saved_model;*motion=saved_motion;entry->b.init->random=saved_rng;
  free(parts);free(paused);free(before);
@@ -7541,7 +7570,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 word(actor+0x16d0)==(i==0?0x04009400u:0x04008400u) && word(actor+0x430)==0x41100000u);
         }
     }
-    CHECK(!check_equipped_approach(selector1_other[0].enemy202,&player.view,navigation,&opacity,elf,elf_size));
+    CHECK(!check_equipped_approach(owner,selector1_other[0].enemy202,&player.view,navigation,&opacity,elf,elf_size));
     gh_enemy_actor *turner=appearance2->enemy202;
     uint8_t *turning=appearance2->actor->view.bytes;
     uint8_t *raw_work=(uint8_t *)b->entry.work;
