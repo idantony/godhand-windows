@@ -6,6 +6,7 @@
 #include "game_actor_model_nodes.h"
 #include "game_actor_two_bone.h"
 #include "id_layout_rotation.h"
+#include "sdk_rotation_trig.h"
 
 #include <fenv.h>
 #include <math.h>
@@ -970,10 +971,21 @@ gh_effect_status gh_esp14_position_init_00301c20(uint8_t p[0x400],gh_effect_view
 static gh_effect_status wave(const uint8_t *r, const float angles[3],
     float amplitude, float out[3], uint32_t *frontier) {
     for (unsigned i = 0; i < 3; ++i) {
-        float sine, cosine;
         *frontier = i ? 0x1f7fb8 : 0x1f7ef0;
-        if (gh_id_sincos_reference(angles[i], &sine, &cosine)) return GH_EFFECT_UNSUPPORTED;
-        out[i] = multiply(multiply(number(word(r + 0x2a4 + i * 4)), i ? cosine : sine), amplitude);
+        if (fabsf(angles[i]) > number(0x40490fdb)) return GH_EFFECT_UNSUPPORTED;
+        float value;
+        if (i) {
+            if (gh_id_cos_reference_001f7fb8(angles[i], &value)) return GH_EFFECT_UNSUPPORTED;
+        } else {
+            /* 2FD7FC / 2FD988 / 2FDAB0 call 1F7EF0. Its VU block and
+             * coefficients match 30A5D0: VSQRT takes the magnitude even
+             * when the cosine polynomial rounds just past +/-1. */
+            float unused;
+            uint32_t pc;
+            if (gh_sdk_rotation_sincos_reference_0030a5d0(angles[i], &value, &unused,
+                    GH_STATIC_BINARY32_REFERENCE, &pc)) return GH_EFFECT_UNSUPPORTED;
+        }
+        out[i] = multiply(multiply(number(word(r + 0x2a4 + i * 4)), value), amplitude);
         if (!isfinite(out[i])) return GH_EFFECT_UNSUPPORTED;
     }
     return GH_EFFECT_OK;

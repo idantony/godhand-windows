@@ -22,6 +22,36 @@ static uint32_t boss_stun_clock(void *context)
  return (*(uint32_t *)context)++;
 }
 
+/* R103 CORE 0:4 trail at frame 7. 2FD610's lookahead reaches 40490E78
+ * on X and Z: cosine BF800001, signed VSQRT magnitude 3A000000. */
+static int check_stun_trail_wave(gh_game_effects *effects,unsigned slot,const gh_effect_esp_view *v)
+{
+ uint8_t saved[0x400],sample[0x400],*p=v->payload;
+ CHECK(v->payload_size==sizeof(saved)&&word(p+0x23a)==0x40000&&gh_effect_esp_trail_is_bound(effects,v));
+ memcpy(saved,p,sizeof(saved));
+ memcpy(p+0x22e,(uint16_t[]){7,6},4);
+ memcpy(p+0x260,(uint32_t[]){0x40290e78,0x3f921cef,0x40290e78,0x3f87ae14,0x3c23d70a},20);
+ memcpy(sample,p,sizeof(sample));
+ const int modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_DOWNWARD,FE_UPWARD};
+ const int rounding=fegetround();
+ for(unsigned i=0;i<4;i++){
+  uint32_t pc=0;
+  CHECK(!fesetround(modes[i]));
+  CHECK(!gh_esp14_position_move_002fd610(effects,slot,v,1,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+        !pc&&fegetround()==modes[i]&&word(p+0x260)==0x40390e78&&word(p+0x26c)==0x3f88f5c2&&
+        word(p+0x280)==0xbd588010&&word(p+0x288)==0xbc0dd720);
+  memcpy(p,sample,sizeof(sample));
+  const uint32_t bad=i&1?0x7fc00000:0x40490fdc;
+  memcpy(p+0x260+(i>>1)*8,&bad,4);
+  uint8_t rejected[0x400];memcpy(rejected,p,sizeof(rejected));
+  CHECK(gh_esp14_position_move_002fd610(effects,slot,v,1,1,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_EFFECT_UNSUPPORTED&&
+        pc==(i<2?0x1f7ef0u:0x1f7fb8u)&&fegetround()==modes[i]&&!memcmp(rejected,p,sizeof(rejected)));
+  memcpy(p,sample,sizeof(sample));
+ }
+ CHECK(!fesetround(rounding));memcpy(p,saved,sizeof(saved));
+ return 0;
+}
+
 static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const uint8_t *elf,
  size_t elf_size,const uint8_t *core,size_t core_size,const gh_bundle *room,unsigned stamp,unsigned odd,unsigned mirror)
 {
@@ -166,7 +196,7 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
    const gh_effects_frame_bindings update={.storage=effects.storage,.work=effects.work,.init=init,.current_player=&player.view,
      .globals=&frame_globals,.profile=&profile,.clock=boss_stun_clock,.clock_context=&clock,.atan_coeff=enemy->b.atan_coeff,
      .policy=GH_STATIC_BINARY32_REFERENCE,.actors=enemy->b.actors};
-   unsigned children=0;
+   unsigned children=0,checked_trail=0;
    for(unsigned age=0;age<12;age++){
     gh_effect_status result=gh_game_effects_frame_update_0030f228(&frame,&update);
     if(result)fprintf(stderr,"BOSS EST age%u pc%08X status%u\\n",age,frame.frontier,result);
@@ -175,10 +205,13 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
      gh_effect_esp_view child;
      if(!gh_effect_create_esp_at(provider,i,&child)){
       CHECK(child.actor==&entry->object.view&&gh_effect_player_attachment_esp_is_bound(provider,&child));children++;
+      if(child.type==9&&!checked_trail){
+       CHECK(!check_stun_trail_wave(provider,i,&child));checked_trail=1;
+      }
      }
     }
    }
-   CHECK(children);
+   CHECK(children&&checked_trail);
    /* Enter through the actual 270C78 choice. Stage 8 follows the timer
     * sweep, so supply the expiry boundary at step 2. Run all 15 recovery
     * samples and let 268508 release the emitters at the transition. */
