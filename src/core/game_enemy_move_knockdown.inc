@@ -203,8 +203,9 @@ static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
        invalid_registered_motion_witness(s)||!same_wait_resource(s,entry)||
        entry->resource.file_extent<0x5f0||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
        word(p+0x6ec)||word(p+0x6f0)||word(p+0x708)||!positive_hp(p)||
-       word(p+0x17b4)!=24||word(p+0x17ac)!=half(p+0x54a)+24u||
        word(p+0x17ac)>half(p+0x548))return 0;
+    const unsigned power=word(p+0x17b4);
+    if((power!=24&&!(p[0x2f6]&&power==12))||word(p+0x17ac)!=half(p+0x54a)+power)return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
     if(half(p+0x2f4)!=0x0701&&!selected)return 0;

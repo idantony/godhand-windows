@@ -1075,6 +1075,15 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  return card_attack_sample(m,p,0,1,half(p+0x3ac));
 }
 
+/* 253F04/254080 retain 5E0/5E8, even across another Give12. The
+ * sampled row is shared. The owner and the 20DA18 selector are not. */
+static int default_falling_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return owned_reaction_invocation(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,m->flags,3,4);
+}
+
 /* Give12 during the first interval of 253F04's 5E0. The selector-2
  * roll at 20DA18 either retains the fall or restores HP and enters 0901.
  * A later sample may be reached after the attacking player has moved. */
@@ -1087,8 +1096,7 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
     (card_behavior(p,0x04201002u)||(card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))&&
     word(p+0x16d4)==0x08000000u&&
     gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)&&
-    owned_reaction_invocation(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,m->flags,3,4);
+    default_falling_sample(enemy,p);
 }
 
 int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -1325,6 +1333,8 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     word(p+0x16d4)!=0x08000000u||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned state=word(p+0x2f4);
+ if(effect==0x12&&state==0x10701&&word(p+0x16d0)==0x04201002u&&p[0x17b8]==1)
+    return default_falling_sample(enemy,p);
  /* 23B094..23B240 selects 7C4/7C8 for both variants. 274238
   * can suspend on its cue with the original guard still bound. */
  if(word(p+0x16d0)==0x04202402u)
@@ -1372,6 +1382,11 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
         * outputs must carry the HP saved by this exact contact. */
        return state==(number(p+0x173c)>0?0x01006900u:0x6f00u)&&hp>12&&hp<=half(p+0x548)&&
           word(p+0x17ac)==hp&&word(p+0x17b4)==12;
+    }
+    if(word(p+0x2f4)==0x10701){
+       const unsigned hp=half(p+0x54a),power=word(p+0x17b4),prior=word(p+0x17ac);
+       return hp&&prior<=half(p+0x548)&&(power==12||power==24)&&
+          (prior==hp+power||(prior==hp&&half(p+0x17ca)==10));
     }
     if(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600)return 1;
     if(half(p+0x3ac)&0x100u)return word(p+0x2f4)==0x701&&half(p+0x54a)&&
@@ -4659,6 +4674,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * threshold after CAC8. D398 has no rank-one draw. */
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
     const int attached_hurt=attached&&word(p+0x2f4)==0x10101u;
+    const int attached_fall=attached&&word(p+0x2f4)==0x10701u;
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
     /* The lethal Give12 table precedes CAC8 and D398 for both ranks.
      * Keep the other attachment and Heat profiles nonlethal. */
@@ -4671,7 +4687,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
         return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==1&&(finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard)))||(!finishing_swing&&p[0x2f6]!=1)||
+       ((rank!=2&&!(rank==1&&(finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||(!finishing_swing&&p[0x2f6]!=1)||
+        (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (!front_finish&&(call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
@@ -5199,8 +5216,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int ordinary_fall=live_arena_fall&&canonical_triangle&&source==player&&
             (rank==1||rank==2)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
             behavior==0x04201002u&&status==0x08000000u&&
-            r103_arena_punch_target(enemy,dependency)&&owned_reaction_invocation(enemy)&&
-            arena_motion_sample(fall_motion,p,0x5e0,5,3,4);
+            (attached_fall||(r103_arena_punch_target(enemy,dependency)&&owned_reaction_invocation(enemy)&&
+             arena_motion_sample(fall_motion,p,0x5e0,5,3,4)));
         const int md2_fall=(live_arena_fall&&md2_contact==R103_MD2_FALL)||(effect==0x12&&falling&&flags==4&&!p[0x2f7]&&
             registered_md2_player_contact(enemy,body,player)&&
             fall_motion->bound&&fall_motion->complete&&fall_motion->sequence_valid&&

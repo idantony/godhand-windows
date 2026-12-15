@@ -28,6 +28,7 @@ static gh_actor_motion_status md1_fall_sound(void *opaque,const gh_motion_sound_
  s->issued++;*handle=*key;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
+#include "r101_attached_fall_retake_fixture.inc"
 static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  const gh_effect_create_bindings *effects,gh_enemy_actor *enemy,gh_game_title_player *player,
  gh_enemy_weapon_init *held,const md1_combo_fall_snapshot *post,int detach)
@@ -108,6 +109,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
     gh_effect_emitter_view v;CHECK(!gh_effect_create_emitter_at(fx,i,&v)&&gh_effect_knockdown_emitter_is_bound(&v));
    }
   }
+  if(!detach&&frame==2)CHECK(!check_md1_retake(enemy,&player->view,held));
   if(frame==13)CHECK(move.death_effect_create.complete&&move.death_effect_create.request.index==2);
   CHECK(!gh_se_voice_update(rig.voices));
  }
