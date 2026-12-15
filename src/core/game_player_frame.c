@@ -5,6 +5,7 @@
 #include "game_player_attack_hitarea.h"
 #include "game_action_button_set.h"
 #include "game_player_idle_input.h"
+#include "game_player_carry.h"
 #include "game_player_walk.h"
 #include "game_player_run.h"
 #include "id_layout_rotation.h"
@@ -2866,7 +2867,7 @@ static gh_player_frame_status hurt_r103_boss_throw_0011d4b0(gh_game_player_frame
 
 static gh_player_frame_status player_turn_0010c930(gh_game_player_frame *s)
 {
- enum { BIND=1, TURN, SAMPLE, ROTATE, TRANSLATE, INPUT, DOOR };
+ enum { BIND=1, TURN, SAMPLE, ROTATE, TRANSLATE, INPUT, DOOR, CARRIED };
  const gh_player_frame_bindings *b=&s->b;
  const gh_title_player_view *actor=&b->player->view;
  uint8_t *p=actor->bytes;
@@ -2882,13 +2883,19 @@ static gh_player_frame_status player_turn_0010c930(gh_game_player_frame *s)
    s->hurt_phase=BIND;
   }else s->hurt_phase=p[0x2f6]==1?TURN:INPUT;
  }
- if(s->hurt_phase==BIND){
-  if(!b->auxiliary_bindings_known||b->aux_6a0||w(p+0x6a0)||
-     !b->initialize_motion||!b->resource||b->resource_bytes<0x68)
+ if(s->hurt_phase==BIND||s->hurt_phase==CARRIED){
+  if(!b->auxiliary_bindings_known||!b->initialize_motion||!b->resource||b->resource_bytes<0x68)
    return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(s->hurt_phase==BIND&&(b->aux_6a0||w(p+0x6a0))){
+   const gh_player_frame_status status=gh_player_carry_begin(b,GH_CARRY_BACK,&pc);
+   if(status)return fail(s,pc?pc:0x2a8578,status);
+   s->hurt_phase=CARRIED;
+  }
+  const unsigned row=s->hurt_phase==CARRIED?gh_player_carry_rows[GH_CARRY_BACK].player_motion:0x60;
+  if(b->resource_bytes<row+8)return fail(s,0x2a8578,GH_PLAYER_FRAME_ARGUMENT);
   gh_player_motion_request request={.player=b->player,.model=b->model,.work=b->work,
-   .resource=b->resource,.resource_bytes=b->resource_bytes,.motion_offset=w(b->resource+0x60),
-   .sequence_candidate_offset=w(b->resource+0x64),.blend_frames=10,.release_previous_sequence=1,.rate=b->rate};
+   .resource=b->resource,.resource_bytes=b->resource_bytes,.motion_offset=w(b->resource+row),
+   .sequence_candidate_offset=w(b->resource+row+4),.blend_frames=10,.release_previous_sequence=1,.rate=b->rate};
   gh_player_init_status status=b->initialize_motion(b->motion_context,&request,&pc);
   if(status)return fail(s,pc?pc:0x2a8578,status==GH_PLAYER_INIT_UNSUPPORTED?
       GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);
@@ -5259,11 +5266,6 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
   s->stage=16;
  }
  if(s->stage==15&&s->state_entry==0x10c5a8){gh_player_frame_status e=gh_game_player_run_0010c5a8(&s->run,b);if(e)return fail(s,s->run.frontier?s->run.frontier:0x10c5a8,e);s->stage=16;}
- if(s->stage==15&&s->state_entry==0x10c930){
-  gh_player_frame_status e=gh_game_player_run_backwards_0010c930(&s->run,b);
-  if(e)return fail(s,s->run.frontier?s->run.frontier:0x10c930,e);
-  s->stage=16;
- }
  if(s->stage==16){
   const gh_effect_create_bindings effect={.work=b->work,.random=&b->init->random,.model=b->model,
      .storage=b->effects?*b->effects:(gh_effect_release_bindings){0}};

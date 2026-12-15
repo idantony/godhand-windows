@@ -8,6 +8,7 @@
 #include "../core/game_enemy_move.h"
 #include "../core/room_save_reset.h"
 #include "game_services.h"
+#include "../core/game_player_carry.h"
 #include "../core/game_effects_frame.h"
 #include "../core/game_enemy_2ad.h"
 #include "../core/game_scene_message_create.h"
@@ -7773,17 +7774,20 @@ static gh_player_frame_status player_interact_prop_001c8ab0(void *context,uint32
     b->resource_bytes<motion_row+4)
   return GH_PLAYER_FRAME_UNSUPPORTED;
  if(!handle){
-  const int idle=motion_row==0x36c&&sequence_row==0x388;
+  int carry=motion_row==0x36c&&sequence_row==0x388;
+  for(unsigned i=0;i<GH_CARRY_COUNT;i++)
+   if(motion_row==gh_player_carry_rows[i].object_motion&&
+      sequence_row==gh_player_carry_rows[i].object_sequence)carry=1;
   const int throwing=motion_row==0x37c&&sequence_row==0x398;
   if(s->player_prop.stage!=7||!s->player_prop.object||view!=&s->player_prop.object->view||
-     (!idle&&!throwing)||s->player_prop.move_stage)
+     (!carry&&!throwing)||s->player_prop.move_stage)
    return GH_PLAYER_FRAME_ARGUMENT;
   gh_actor_motion *motion=&s->player_prop.motion;
   gh_actor_motion_call *call=&s->player_prop.idle_motion;
   gh_actor_motion_status status=GH_ACTOR_MOTION_OK;
   if(!call->active||call->complete)
    status=gh_actor_motion_call_open_parameters_002a8578(call,motion,&motion->b,
-      u32(b->resource+motion_row),u32(b->resource+sequence_row),0,idle?10:3,0,0);
+      u32(b->resource+motion_row),u32(b->resource+sequence_row),0,carry?10:3,0,0);
   if(!status)status=gh_actor_motion_call_step_002a8578(call);
   if(status){*frontier=call->frontier?call->frontier:0x2a8578;
    return status==GH_ACTOR_MOTION_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE;}

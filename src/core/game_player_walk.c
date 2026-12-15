@@ -2,6 +2,7 @@
  * Numeric policy follows existing explicit nativebinary32 reference. */
 #include "game_player_walk.h"
 #include "game_player_idle_input.h"
+#include "game_player_carry.h"
 #include "game_player_root_delta.h"
 #include "id_layout_rotation.h"
 #include "game_scene_at_geometry.h"
@@ -20,8 +21,16 @@ static gh_player_frame_status body(gh_player_walk_call*s,const gh_player_frame_b
   uint32_t step=half(p+0x5f2)==3?0x3fcccccd:0x3fa66666;put(p+0x5a8,step);put(p+0x444,step^((half(p+0x434)&4)?0x80000000u:0));s->phase=p[0x2f6]==0?1:p[0x2f6]==1?4:8;
  }
  if(s->phase==1){memset(p+0x5e0,0,4);if((int8_t)p[0x648]>10)p[0x648]=10;s->phase=2;}
- if(s->phase==2){if(!b->auxiliary_bindings_known)return fail(s,0x10c3c0,GH_PLAYER_FRAME_UNSUPPORTED);if(b->aux_6a0||word(p+0x6a0))return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
-  if(!b->resource||b->resource_bytes<0x60)return fail(s,0x10c300,GH_PLAYER_FRAME_ARGUMENT);size_t motion=word(b->resource+0x58),candidate=word(b->resource+0x5c);if(motion>=b->resource_bytes||candidate>=b->resource_bytes)return fail(s,0x2a8578,GH_PLAYER_FRAME_ARGUMENT);
+ if(s->phase==2){if(!b->auxiliary_bindings_known)return fail(s,0x10c3c0,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(!b->resource||b->resource_bytes<0x60)return fail(s,0x10c300,GH_PLAYER_FRAME_ARGUMENT);
+  unsigned row=0x58;
+  if(b->aux_6a0||word(p+0x6a0)){
+   const gh_player_frame_status status=gh_player_carry_begin(b,GH_CARRY_WALK,&pc);
+   if(status)return fail(s,pc?pc:0x2a8578,status);
+   row=gh_player_carry_rows[GH_CARRY_WALK].player_motion;
+  }
+  size_t motion=word(b->resource+row),candidate=word(b->resource+row+4);
+  if(motion>=b->resource_bytes||candidate>=b->resource_bytes)return fail(s,0x2a8578,GH_PLAYER_FRAME_ARGUMENT);
   s->motion=(gh_player_motion_request){.player=b->player,.model=b->model,.work=b->work,.resource=b->resource,.resource_bytes=b->resource_bytes,.motion_offset=motion,.sequence_candidate_offset=candidate,.start_frame_bits=0,.blend_frames=10,.flags=0,.release_previous_sequence=1,.rate=b->rate};s->phase=3;
  }
  if(s->phase==3){if(!b->model||b->model->root.bytes!=p||!b->initialize_motion)return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);gh_player_init_status e=b->initialize_motion(b->motion_context,&s->motion,&pc);if(e)return fail(s,pc?pc:0x2a8578,e==GH_PLAYER_INIT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);p[0x2f6]=(uint8_t)(p[0x2f6]+1u);s->phase=4;}

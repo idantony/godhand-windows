@@ -2,6 +2,7 @@
  * Numeric policy follows existing explicit nativebinary32 reference. */
 #include "game_player_run.h"
 #include "game_player_idle_input.h"
+#include "game_player_carry.h"
 #include "game_player_root_delta.h"
 #include "id_layout_rotation.h"
 #include "game_scene_at_geometry.h"
@@ -30,12 +31,22 @@ static gh_player_frame_status body(gh_player_run_call*s,const gh_player_frame_bi
   if(backwards){if((int8_t)p[0x648]>10)p[0x648]=10;}
   else{p[0x648]=0;put(p+0x640,0);}
   s->phase=2;}
- if(s->phase==2){if(!b->auxiliary_bindings_known)return fail(s,0x10c5a8,GH_PLAYER_FRAME_UNSUPPORTED);if(b->aux_6a0||word(p+0x6a0))return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
+ if(s->phase==2){if(!b->auxiliary_bindings_known)return fail(s,0x10c5a8,GH_PLAYER_FRAME_UNSUPPORTED);
   const unsigned entry=backwards?0x10c930:0x10c5a8;
   if(!b->resource||b->resource_bytes<(backwards?0x68u:0x70u))
    return fail(s,entry,GH_PLAYER_FRAME_ARGUMENT);
   unsigned mo=backwards?0x60:0x68,se=mo+4;
-  if(!backwards&&(b->init->heat[0x10]||p[0x2f7])){mo=0x6b4;se=0x6b8;}if(se>b->resource_bytes||4>b->resource_bytes-se)return fail(s,0x10c5a8,GH_PLAYER_FRAME_ARGUMENT);if(mo==0x6b4)p[0x2f7]=1;size_t motion=word(b->resource+mo),candidate=word(b->resource+se);if(motion>=b->resource_bytes||candidate>=b->resource_bytes)return fail(s,0x2a8578,GH_PLAYER_FRAME_ARGUMENT);
+  if(!backwards&&(b->init->heat[0x10]||p[0x2f7])){mo=0x6b4;se=0x6b8;}
+  if(se>b->resource_bytes||4>b->resource_bytes-se)return fail(s,entry,GH_PLAYER_FRAME_ARGUMENT);
+  if(mo==0x6b4)p[0x2f7]=1;
+  if(b->aux_6a0||word(p+0x6a0)){
+   const gh_carry_step step=backwards?GH_CARRY_BACK:GH_CARRY_RUN;
+   const gh_player_frame_status status=gh_player_carry_begin(b,step,&pc);
+   if(status)return fail(s,pc?pc:0x2a8578,status);
+   mo=gh_player_carry_rows[step].player_motion;se=mo+4;
+  }
+  size_t motion=word(b->resource+mo),candidate=word(b->resource+se);
+  if(motion>=b->resource_bytes||candidate>=b->resource_bytes)return fail(s,0x2a8578,GH_PLAYER_FRAME_ARGUMENT);
   s->motion=(gh_player_motion_request){.player=b->player,.model=b->model,.work=b->work,.resource=b->resource,.resource_bytes=b->resource_bytes,.motion_offset=motion,.sequence_candidate_offset=candidate,.start_frame_bits=0,.blend_frames=10,.flags=0,.release_previous_sequence=1,.rate=b->rate};s->phase=3;
  }
  if(s->phase==3){if(!b->model||b->model->root.bytes!=p||!b->initialize_motion)return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);gh_player_init_status e=b->initialize_motion(b->motion_context,&s->motion,&pc);if(e)return fail(s,pc?pc:0x2a8578,e==GH_PLAYER_INIT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);p[0x2f6]=(uint8_t)(p[0x2f6]+1u);s->phase=4;}
