@@ -100,6 +100,12 @@ const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *);
 /* Class and vtable lookup only. A zero result identifies no supported room. */
 int16_t gh_om_door_break_room(const gh_title_player_view *);
 const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
+/* 1C29D0 -> 1C2DA0 with the CORE 7 break effect. Live ownership
+ * and the per-class segment count are verified separately. */
+static inline int gh_om_is_ceramic_fragment(unsigned kind)
+{
+ return kind==0x303||kind==0x31b||kind==0x336||kind==0x338||kind==0x339;
+}
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
 /* Resolve the registered OM338 owner from its canonical factory/model-root
  * view. Equal copied descriptors and objects from another pool are rejected. */

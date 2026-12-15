@@ -190,7 +190,7 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(!gh_om338_break_owner(&unrelated_pool,&object->view));
    gh_actor_model copied_model=state->common.model;
    CHECK(!gh_om_fragment_break_factory(&copied_model));
-   if(cfg->kind==0x31b){
+   if(cfg->kind==0x31b||cfg->kind==0x339){
     /* Same real OMS owner, independently corrupted identities. None may
      * borrow its positional effect or attached breaking voice. */
     gh_object_view saved_resource=object->resource;

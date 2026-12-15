@@ -14,6 +14,7 @@
 #include "game_model_texture_scroll.h"
 #include "game_actor_model_nodes.h"
 #include "game_om303.h"
+#include "game_om339.h"
 #include "game_om311.h"
 #include "game_om307.h"
 #include "game_om310.h"
@@ -572,7 +573,7 @@ static unsigned fragment_capacity(uint16_t kind)
 {
  const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(kind);
  if(profile)return profile->fragments;
- return kind==0x303?10:6;
+ return kind==0x303?10:kind==0x339?4:6;
 }
 
 static gh_object_step_status fragment_spawn_001c3540(gh_om_frame_state *state,
@@ -700,7 +701,7 @@ static gh_object_step_status fragment_break_001c2da0(gh_om_frame_state *s,const 
  gh_om_object *object=s->object;
  gh_om_init_state *owner=common(s);
  uint8_t *actor=object->view.bytes;
- const int ceramic=object->source.type==0x338||object->source.type==0x303||object->source.type==0x336||object->source.type==0x31b;
+ const int ceramic=gh_om_is_ceramic_fragment(object->source.type);
  uint32_t entry=0;
  if(policy!=GH_STATIC_BINARY32_REFERENCE||!s->runtime_bound||!owner||!object->view.alias_f0)
   return fail(s,0x1c2da0,f,GH_OBJSTEP_UNSUPPORTED);
@@ -3215,7 +3216,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
        box_break(s,w,policy,f):remove_object(s,f);
    if(status)return status;
    s->phase=4;
-  } else if((s->object->source.type==0x303||s->object->source.type==0x305||s->object->source.type==0x338||s->object->source.type==0x336||s->object->source.type==0x31b)&&
+  } else if((gh_om_is_ceramic_fragment(s->object->source.type)||s->object->source.type==0x305)&&
        (p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)){
    gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?fragment_break_001c2da0(s,w,policy,f):remove_object(s,f);
    if(status)return status;
@@ -3443,10 +3444,12 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
   const gh_om_object *object=binding->object;
   const unsigned kind=object->source.type;
   const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(kind);
-  const size_t bytes=profile?profile->bytes:kind==0x303?0x9e0:kind==0x304?0x850:kind==0x309?0x9c0:GH_OM338_BYTES;
-  const uint32_t vtable=profile?profile->vtable:kind==0x303?0x423230:kind==0x304?0x423338:kind==0x309?0x4237e8:0x426180;
+  const size_t bytes=profile?profile->bytes:kind==0x303?0x9e0:kind==0x304?0x850:kind==0x309?0x9c0:
+     kind==0x339?GH_OM339_BYTES:GH_OM338_BYTES;
+  const uint32_t vtable=profile?profile->vtable:kind==0x303?0x423230:kind==0x304?0x423338:kind==0x309?0x4237e8:
+     kind==0x339?0x426268:0x426180;
   const int retiring=kind==0x309||kind==0x304;
-  if((kind!=0x303&&kind!=0x338&&kind!=0x336&&kind!=0x31b&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
+  if((!gh_om_is_ceramic_fragment(kind)&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
      !object->registered||object->stage!=7||object->handle!=binding->handle||
      object->view.size!=bytes||object->view.original_vtable214!=vtable||
      !object->view.bytes||word(object->view.bytes+0x214)!=vtable||
@@ -3464,7 +3467,7 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
      (expected_model&&canonical!=expected_model))continue;
   /* 1936A8 -> 1C29D0, VT+B0/C0 match303/336; retain the real
    * placed factory/model/resource witness, never a class-tag lookalike. */
-  if(kind==0x31b&&gh_om_registered_model_owner(canonical,NULL)!=object)continue;
+  if((kind==0x31b||kind==0x339)&&gh_om_registered_model_owner(canonical,NULL)!=object)continue;
   return binding;
  }
  return NULL;

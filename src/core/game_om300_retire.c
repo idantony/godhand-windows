@@ -708,7 +708,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
  if(kind==0x30b||kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
- return kind==0x303||kind==0x338||kind==0x336||kind==0x31b||kind==0x30e;
+ return gh_om_is_ceramic_fragment(kind)||kind==0x30e;
 }
 
 int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,
