@@ -145,7 +145,7 @@ struct gh_game_services {
  uint32_t qa_door_offer_handle;
  uint64_t qa_r103_epoch;
  unsigned qa_r103_known,qa_r103_dead,qa_r103_waves;
- uint64_t qa_r100_west_tick,qa_r100_west_signature;
+ uint64_t qa_r100_west_tick,qa_r100_west_signature,qa_r100_west_open_tick;
 #endif
  gh_r102_room r102;
  gh_r207_allocation r200_work;
@@ -6101,9 +6101,16 @@ void gh_game_services_qa_trace_r100_west(gh_game_services *s,uint64_t tick)
   signature=signature*UINT64_C(1099511628211)^u32(raw+0x2f4);
   signature=signature*UINT64_C(1099511628211)^u32(raw+0x548)^(unsigned)dead;
  }
- if(s->qa_r100_west_observed&&signature==s->qa_r100_west_signature&&
-    tick-s->qa_r100_west_tick<32)return;
  if(s->qa_r100_west_observed&&tick==s->qa_r100_west_tick)return;
+ /* The player can cross a stationary door without any change to this
+  * signature. Keep just the first 256 post-ticks of the open passage,
+  * then resume the usual sparse trace. Only a known closed gate rearms it. */
+ const int open=h03_known&&h03_triangles&&h03_triangles==h03_disabled;
+ if(h03_known&&h03_triangles&&!h03_disabled)s->qa_r100_west_open_tick=0;
+ if(open&&!s->qa_r100_west_open_tick)s->qa_r100_west_open_tick=tick;
+ const int crossing_window=open&&tick-s->qa_r100_west_open_tick<256;
+ if(!crossing_window&&s->qa_r100_west_observed&&signature==s->qa_r100_west_signature&&
+    tick-s->qa_r100_west_tick<32)return;
  s->qa_r100_west_observed=1;
  s->qa_r100_west_tick=tick;
  s->qa_r100_west_signature=signature;
