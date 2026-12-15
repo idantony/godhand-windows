@@ -9376,6 +9376,27 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *s,const uint8_
         !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&!held&&!room_weapon;
 }
 
+/* 43AC54 selects 23B9EC for an ordinary EM03. The follow-up
+ * turns against the installed MOT/SEQ pair without another draw. */
+static int registered_em03_6b_recovery(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x23b968||!s->enemy||word(p+0x564)!=0x203||
+       s->runtime.entry->object.view.size<0x1869||s->runtime.entry->initialize.model.occurrence!=1||
+       half(p+0x2fe)!=0x202||p[0x17c3]||p[0x2f7]||
+       !registered_canonical_em02_grab_owner(s,p)||!registered_own_motion_resource(s))return 0;
+    const gh_enemy_timers *timers=s->runtime.timers;
+    if(!timers||timers->held||timers->room_weapon_handle||timers->room_weapon_factory||
+       timers->room_weapon_stage||timers->room_weapon_drop_stage)return 0;
+    const unsigned stage=s->substate67_stage;
+    if(s->substate67_phase==0x6b&&((stage>=106&&stage<=109)||(stage>=5&&stage<=32)))return 1;
+    if(half(p+0x2f4)!=0x6b00)return 0;
+    if(!p[0x2f6])return 1;
+    if(p[0x2f6]!=1||!completed_registered_motion_call(s,0,10,0))return 0;
+    for(unsigned i=0;i<DEFAULT_6C_COUNT-1;i++)
+        if(bound_recovery_row(s,default_6b_row(i)))return 1;
+    return 0;
+}
+
 static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t *p,
     const gh_enemy_weapon_init *held, const gh_om_object *room_weapon)
 {
@@ -9509,9 +9530,10 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         r100_armed_6c || gate_em0a || west_em0a || arena ||
         west_step || formation_em00_6c ||
         (work->room==0x100 && ((opening_actor&&!p[0x1650]) || common_6b || stamp8_6c));
-    if(!unarmed_em00 && !known_recovery_variant)
+    const int em03_recovery=!known_recovery_variant&&registered_em03_6b_recovery(s,p);
+    if(!unarmed_em00 && !known_recovery_variant && !em03_recovery)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(scenery_recovery)s->substate67_phase=0x6b;
+    if(scenery_recovery||em03_recovery)s->substate67_phase=0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         if(p[0x2f6]>1)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);

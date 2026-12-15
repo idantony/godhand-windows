@@ -880,6 +880,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
 #include "r101_em00_fall_take_fixture.inc"
 
 #include "r105_em27_combo_fixture.inc"
+#include "r105_em03_recovery_fixture.inc"
 
 static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  uint8_t *impact_om_data=NULL,*impact_om03=NULL;
@@ -956,7 +957,8 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  b.entry.boot_elf_bytes=elfBytes;
 
  if(room_id==0x105){
-  check_r105_combo(&b,&room,elf,elfBytes,contact);
+  if(contact.row)check_r105_combo(&b,&room,elf,elfBytes,contact);
+  else check_r105_em03_recovery(&b,&room,elf,elfBytes);
  }else{
  /* A bounded test fixture: only authored physical24/stamp30 is instantiated.
   * The EMS resource, native actor constructor and retirement are unchanged. */
@@ -1208,6 +1210,7 @@ int main(int argc,char**argv){
   {0x144,8,4,0},{0x18c,6,3,0},{0x19c,7,6,0}
  };
  for(unsigned i=0;i<sizeof(contacts)/sizeof(contacts[0]);i++)run_room(disc,0x105,contacts[i]);
+ run_room(disc,0x105,(r105_contact_case){0});
  run_room(disc,0x101,(r105_contact_case){0});
  gh_disc_close(disc);
  puts("PASS authenticated registered EM27 owner retirement, NULL escape authorization, forged/bounds/repeat rejection");
