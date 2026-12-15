@@ -1,3 +1,35 @@
+static void tf_wall_radial_component(gh_game_effects *effects,const gh_title_player_view *actor)
+{
+ gh_effect_view group;
+ TM_CHECK(!gh_effect_est_at_00306030(effects,0x58,1,&group)&&group.size>=16+4*0x2f0);
+ unsigned count=0;
+ for(unsigned slot=0;slot<256;slot++){
+  gh_effect_emitter_view emitter;
+  if(gh_effect_create_emitter_at(effects,slot,&emitter)||emitter.actor!=actor||
+     word(emitter.payload+0x18c)!=0x00010058)continue;
+  TM_CHECK(gh_effect_knockdown_emitter_is_bound(&emitter));
+  ++count;
+  uint8_t payload[0x400]={0};tf_put(payload+0x220,2);uint32_t pc=0;
+  float xyz[3]={0};
+  if(emitter.record.bytes!=group.bytes+16){
+   TM_CHECK(gh_effect_transform_wall_position_00301c20(payload,effects,&emitter,0,1,xyz,&pc)&&
+      pc==0x301c20&&word(payload+0x220)==2);continue;
+  }
+  gh_effect_emitter_view bad=emitter;bad.selector=NULL;
+  TM_CHECK(gh_effect_transform_wall_position_00301c20(payload,effects,&bad,0,1,xyz,&pc)&&pc==0x301c20&&
+    gh_effect_transform_wall_position_00301c20(payload,effects,&emitter,0,2,xyz,&pc)&&pc==0x301c20&&
+    word(payload+0x220)==2&&!xyz[0]&&!xyz[1]&&!xyz[2]);
+  /* This EST varies angle (2B8=100), not amplitude (2B9=0).
+   * LCG(2) yields -1.484995 rad and the XY radius is 0.3. */
+  TM_CHECK(emitter.record.bytes[0x2b8]==100&&!emitter.record.bytes[0x2b9]&&
+    !gh_effect_transform_wall_position_00301c20(payload,effects,&emitter,0,1,xyz,&pc)&&!pc&&
+    word(payload+0x220)==0x305f0c13u&&xyz[0]>-.29891f&&xyz[0]<-.29888f&&
+    xyz[1]>.02569f&&xyz[1]<.02573f&&!xyz[2]);
+ }
+ TM_CHECK(count==4);
+ puts("PASS registered own220 wall CORE58:1 four emitters, row0 only, three local draws, owner/scale negatives");
+}
+
 /* No playback in this component. Refuse each direct request once and verify
  * that resuming Move only repeats the outstanding operation. */
 typedef struct {const gh_enemy_entry *entry;unsigned pending,done;} tf_recoil_cues;
@@ -134,6 +166,7 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
     wall_frames,step,next.frontier,status,next.state1_phase,next.substate67_stage,death_half(p+0x3ac));
   TM_CHECK(!status&&next.original_returned&&!next.enemy&&death_half(p+0x54a)==118);
   if(next.death_effect_cursor){
+   if(!root_packets)tf_wall_radial_component(fx.storage.effects,&e->object.view);
    TM_CHECK(next.death_effect_cursor==1&&next.death_effect_create.complete&&
      next.death_effect_create.request.index==root_packets+1&&
      next.death_effect_create.count==(root_packets?1:4));

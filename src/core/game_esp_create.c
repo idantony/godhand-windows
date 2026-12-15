@@ -140,7 +140,9 @@ static gh_effect_status initial_transform(gh_esp_create_call*c,uint8_t*p,const g
       gh_effect_roulette_release_radial_row(emitter->record)&&
       gh_effect_player_attachment_emitter_is_bound(emitter);
   uint32_t f=0;
-  gh_effect_status status=(r[0x133]==9||r[0x133]==8||gh_effect_player_stun_row(emitter->record)||collateral||roulette_release)?
+  gh_effect_status status=w(source+0x18c)==0x00010058u&&part==0?
+     gh_effect_transform_wall_position_00301c20(next,c->b.storage.effects,emitter,mirrored,scale,position,&f):
+     (r[0x133]==9||r[0x133]==8||gh_effect_player_stun_row(emitter->record)||collateral||roulette_release)?
      gh_effect_position_init_scaled_00301c20(next,emitter->record,mirrored,scale,position,&f):
      gh_esp14_position_init_00301c20(next,emitter->record,mirrored,position,&f);
   if(status)return fail(c,f?f:0x301c20,status);

@@ -883,13 +883,23 @@ int gh_effect_roulette_release_radial_row(gh_effect_view record)
      word(r+0xbc)==0xff090003u&&!r[0x133]&&!r[0x136]&&r[0x12e]==14;
 }
 
-gh_effect_status gh_effect_position_init_scaled_00301c20(uint8_t p[0x400], gh_effect_view record,
-    int mirrored,float amplitude_scale,float position[3],uint32_t *frontier) {
+static int transform_wall_radial(const gh_game_effects *effects,gh_effect_view record)
+{
+    gh_effect_view est;
+    const uint8_t *r=record.bytes;
+    return effects&&r&&record.size==0x2f0&&!gh_effect_est_at_00306030(effects,0x58,1,&est)&&
+        est.bytes&&est.size>=16+4*0x2f0&&word(est.bytes)==0x00545345&&word(est.bytes+4)==4&&
+        r==est.bytes+16&&word(r)==0x1efe8010&&word(r+4)==0x00e00000&&
+        !r[0xbe]&&!r[0x128]&&!r[0x133]&&!r[0x136]&&r[0x28e]==2;
+}
+
+static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view record,
+    int mirrored,float amplitude_scale,float position[3],uint32_t *frontier,int transform_wall) {
     if (!frontier) return GH_EFFECT_ARGUMENT;
     *frontier = 0x301c20;
     if (!p || !record.bytes || record.size < 0x2f0 || !position) return GH_EFFECT_ARGUMENT;
     const uint8_t *r = record.bytes;
-    if ((r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
+    if ((!transform_wall&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
          !gh_effect_roulette_release_radial_row(record)&&
          !(amplitude_scale==1.0f && (core0b_radial_profile(record)||core0c_radial_profile(record)||
            core40_radial_profile(record)||ev04_radial_profile(record)))) || !isfinite(amplitude_scale) ||
@@ -925,6 +935,26 @@ gh_effect_status gh_effect_position_init_scaled_00301c20(uint8_t p[0x400], gh_ef
     memcpy(position, next, 12);
     *frontier = 0;
     return GH_EFFECT_OK;
+}
+
+gh_effect_status gh_effect_position_init_scaled_00301c20(uint8_t p[0x400],gh_effect_view record,
+    int mirrored,float scale,float position[3],uint32_t *frontier)
+{
+    return position_init_scaled(p,record,mirrored,scale,position,frontier,0);
+}
+
+/* 301C20 tests row flags4 bit 21. The explicit part-zero 58:1 group
+ * sets it only on the first emitter. Keep the canonical group and owner
+ * check outside the generic numeric helper. */
+gh_effect_status gh_effect_transform_wall_position_00301c20(uint8_t p[0x400],
+    const gh_game_effects *effects,const gh_effect_emitter_view *v,int mirrored,float scale,float position[3],uint32_t *frontier)
+{
+    if(!frontier)return GH_EFFECT_ARGUMENT;
+    *frontier=0x301c20;
+    if(!v||!v->payload||v->payload_size!=0x260||word(v->payload+0x18c)!=0x00010058u||
+       scale!=1.0f||!gh_effect_knockdown_emitter_is_bound(v)||
+       !transform_wall_radial(effects,v->record))return GH_EFFECT_UNSUPPORTED;
+    return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
 
 gh_effect_status gh_esp14_position_init_00301c20(uint8_t p[0x400],gh_effect_view record,
@@ -981,7 +1011,9 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
     const int roulette=word(v->payload+0x23a)==0x002e0000u&&
         gh_effect_roulette_release_radial_row(v->record)&&
         gh_effect_player_attachment_esp_is_bound(effects,v);
-    int supported=v->type==0x14||collateral||roulette||
+    const int wall=v->type==0&&word(v->payload+0x23a)==0x00010058u&&
+        gh_effect_knockdown_esp_is_bound(effects,v)&&transform_wall_radial(effects,v->record);
+    int supported=v->type==0x14||collateral||roulette||wall||
         (v->type==0&&gh_effect_player_stun_row(v->record)&&gh_effect_player_attachment_esp_is_bound(effects,v))||(v->type==9&&gh_effect_esp_trail_is_bound(effects,v))||
         (v->type==8&&gh_effect_esp08_screen_row(v->record)&&!v->actor&&!v->selector&&v->parent_emitter==-1);
     if (!supported || (flags & 0x10200000u) != 0x00200000u || (flags & 0x100000u))
