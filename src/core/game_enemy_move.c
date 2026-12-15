@@ -6156,9 +6156,9 @@ static gh_actor_motion_status advance_em03_approach_00215d40(gh_enemy202_move *s
 
 /* 2112F0 does not use the spawn point, home mode or appearance to
  * select its pair. Admit only registered own ordinary models here. */
-static int registered_home_002112f0(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(half(p+0x2f4)!=0x300||p[0x2f6]>3||p[0x2f7]||!s->enemy)return 0;
+    if(!s->enemy)return 0;
     const gh_enemy_timers *t=&s->enemy->timers;
     if(t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_handle)return 0;
     if(t->held){
@@ -6171,10 +6171,16 @@ static int registered_home_002112f0(const gh_enemy202_move *s,const uint8_t *p)
        motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
        motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
        motion->b.borrowed_resource_snapshot_known)return 0;
+    return 1;
+}
+static int registered_home_002112f0(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(half(p+0x2f4)!=0x300||p[0x2f6]>3||p[0x2f7]||!registered_home_owner(s,p))return 0;
     if(!(p[0x2f6]&1u))return 1;
+    const gh_actor_motion *motion=s->runtime.motion;
     const unsigned flags=motion->original_call.flags;
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
-        bound_recovery_row(s,gh_enemy_home_row(word(p+0x564),p[0x2f6]==3,0,t->held!=NULL));
+        bound_recovery_row(s,gh_enemy_home_row(word(p+0x564),p[0x2f6]==3,0,s->enemy->timers.held!=NULL));
 }
 
 static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uint8_t *p)
@@ -7918,7 +7924,12 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     /* 436690[0] -> 218D04: unarmed EM00 uses C0/C4, EM02 and EM03
      * variant zero use 4366E0 -> 218DA4 -> 660/664. Keep this pair
      * when checking a resumed call after 219434 changed the state. */
-    const size_t destination_row=mode==0?(dependency==0x200?0xc0:0x660):
+    /* 436690[6] -> 218D04. The 200 default uses C0/C4; 202/203
+     * variant 0 use 660/664. 219364 then tests the native +6EC.
+     * 436F00[6] -> 219EE0 clears bit 1 and returns to 2112F0. */
+    const int home_owner=mode==6&&registered_home_owner(s,p);
+    const size_t destination_row=home_owner&&enemy->timers.held?0x4b8:
+        (mode==0||home_owner)?(dependency==0x200?0xc0:0x660):
         (dependency==0x200?0xb0:0x650);
     const gh_actor_motion_call *destination_call=&s->substate67_motion;
     const int destination_resume=s->substate67_stage>=95&&s->substate67_stage<=104&&
@@ -7934,6 +7945,11 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
      * dependency table selects B0/B4 or 650/654, not the mode0 walk rows. */
     const int registered_destination=(mode<=1&&registered_unarmed_destination_kind(s,p,mode))&&
         ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume);
+    const int registered_home=home_owner&&(destination_resume||
+        (half(p+0x2f4)==0x1300&&!p[0x2f7]&&(!p[0x2f6]||
+         (p[0x2f6]==1&&!(motion->original_call.flags&~2u)&&
+          completed_registered_motion_call(s,0,10,motion->original_call.flags)&&
+          bound_recovery_row(s,destination_row)))));
     /* Original436690 mode3 shares mode1's 218FC4 dependency row table.
      * Its tail additionally performs the original near-player ray/choice. */
     const int registered_pursuit=dependency==0x200&&
@@ -7988,7 +8004,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
          (dependency==0x202&&stamp==1&&!p[0x1650])||r200_em1a_home||
          (dependency==0x200&&stamp==2&&!p[0x1650]&&half(p+0x2f4)==0x1300&&
           p[0x2f6]<=1&&!p[0x2f7]&&gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)));
-    if(!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!r102_pickup&&!r200_home&&(work->room!=0x100||
+    if(!registered_home&&!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!r102_pickup&&!r200_home&&(work->room!=0x100||
        (!em0a_formation&&(mode!=6||(dependency!=0x203&&!em00&&!em02_home&&!em0a)))))
         return stop(s,0x218c48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -7998,7 +8014,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         s->substate67_stage=p[0x2f6]?95:94;
     }
     if(s->substate67_stage==94){
-        if(!r102&&(word(p+0x6ec)||(!r200_home&&!r101_armed&&!returning_attached&&gh_enemy_timers_weapon_kind(&enemy->timers))))
+        if(!r102&&(word(p+0x6ec)||(!registered_home&&!r200_home&&!r101_armed&&!returning_attached&&gh_enemy_timers_weapon_kind(&enemy->timers))))
             return stop(s,0x219364,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_object_view *resource=&enemy->entry.resource;
         gh_actor_motion_call *call=&s->substate67_motion;
@@ -8006,7 +8022,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             /* Modes 0, 2, 6 and 8 use the same dependency table. Mode 3
              * uses 10B0/10B4 for the EM14 and EM15 walking animation. */
             size_t row=dependency==0x200?0xc0:(em0a||(arena_reinforcement&&dependency==0x20a))?0x840:0x660;
-            if(registered_destination||registered_pursuit)row=destination_row;
+            if(registered_destination||registered_pursuit||registered_home)row=destination_row;
             if(r200_home)row=dependency==0x20c?0x1ec4:r200_em1a_home?0x10c0:
                 dependency==0x202?0x660:0xc0;
             if(explosive_escape)row=0xd10;
@@ -8156,7 +8172,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         int selected;
         gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
-        s->substate67_stage=!selected&&(r102_home||r102_pickup||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
+        s->substate67_stage=!selected&&(registered_home||r102_home||r102_pickup||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
     }
     if(s->substate67_stage==103){
         gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);

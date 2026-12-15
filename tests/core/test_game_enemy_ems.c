@@ -1162,6 +1162,41 @@ int main(int argc,char **argv)
         }
         actor->b.canonical_rate=rate;
         puts("PASS EMS MD1 2112F0: 648/650 with both C1 calls, six owner negatives, retry and full MT");
+        for(unsigned i=0;i<3;i++){
+            gh_enemy_actor *walker=i==0?live17.enemy202:i==1?live16.enemy202:actor;
+            const unsigned row=i==0?0xc0:i==1?0x4b8:0x660;
+            const float *speed=walker->b.canonical_rate;
+            gh_actor_motion *clip=&walker->motion.motion;
+            const gh_actor_motion old=*clip;
+            uint8_t *q=walker->entry.object.view.bytes,backup[GH_EM202_BYTES],paused[GH_EM202_BYTES];
+            memcpy(backup,q,sizeof(backup));
+            memcpy(q+0x2f4,&(uint32_t){0x1300},4);
+            memcpy(q+0x16c4,&(uint32_t){6},4);
+            memcpy(q+0x16c0,&(float){5},4);
+            memcpy(q+0x16a0,target->alias_f0,12);
+            walker->b.canonical_rate=NULL;
+            gh_enemy202_move walk={.stage=10,.pending_ai_pc=0x218c48};
+            if(i!=2){
+                walker->entry.request.entry_number++;
+                memcpy(paused,q,sizeof(paused));
+                CHECK(gh_enemy202_move_00208be0(&walk,walker,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                      walk.frontier==0x218c48&&!walk.substate67_motion.active&&
+                      !memcmp(paused,q,sizeof(paused))&&!memcmp(&init->random,&random,sizeof(random)));
+                walker->entry.request.entry_number--;
+            }
+            for(unsigned retry=0;retry<2;retry++){
+                CHECK(gh_enemy202_move_00208be0(&walk,walker,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
+                const gh_actor_motion_call *call=&walk.substate67_motion;
+                CHECK(walk.frontier==0x157c18&&call->complete&&call->release_previous&&
+                      call->motion_offset==word(model_data+row)&&call->candidate_offset==word(model_data+row+4)&&
+                      !call->start_frame_bits&&call->blend_frames==10&&word(q+0x5f0)==90&&
+                      !memcmp(&random,&init->random,sizeof(random)));
+                if(retry)CHECK(!memcmp(paused,q,sizeof(paused)));
+                memcpy(paused,q,sizeof(paused));
+            }
+            memcpy(q,backup,sizeof(backup));*clip=old;walker->b.canonical_rate=speed;
+        }
+        puts("PASS EMS 218C48 home return: MD0 C0, MD4 attached 4B8, MD1 660, registration, retry and full MT");
         for(unsigned trial=0;trial<5;++trial){
             memcpy(p+0x2f4,&(uint32_t){0x6500},4);
             motion->b.sound=NULL;
