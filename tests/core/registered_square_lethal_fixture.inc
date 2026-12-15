@@ -62,7 +62,7 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
    gh_actor_motion_bindings stale=*binding;stale.resource_bytes--;
    CHECK(!gh_actor_motion_parameters_supported(&stale,mt,seq,0x40000000,2,2*mirror));
   }
-  for(size_t row=0x370;row<=0x388;row+=8){
+  for(unsigned level=1;level<=2;level++)for(size_t row=0x370;row<=0x388;row+=8){
    memcpy(p,saved,sizeof(saved));enemy->motion.motion=motion;
    model->blend_globals=blend;model->motion_owner=motion_owner;
    for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220,0x220);
@@ -98,7 +98,7 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
     gh_title_player_view copy=player->view;
     memcpy(before,p,sizeof(before));gh_game_mt expected=random;uint32_t draw;
     gh_enemy202_hit_call hit={0};
-    gh_actor_motion_status rc=gh_enemy202_hit_0020a178(&hit,enemy,bad==8?&copy:&player->view,bad==9?2:1,&pc);
+    gh_actor_motion_status rc=gh_enemy202_hit_0020a178(&hit,enemy,bad==8?&copy:&player->view,bad==9?3:level,&pc);
     if(bad){
      CHECK(rc&&pc&&!hit.phase&&!memcmp(p,before,sizeof(before))&&!memcmp(&init->random,&expected,sizeof(expected)));
      continue;
@@ -108,7 +108,7 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
       !word(p+0x17ac)&&word(p+0x17a4)==12&&word(p+0x17a8)==12&&word(p+0x17b4)==12&&
       !gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
     memcpy(before,p,sizeof(before));
-    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&!memcmp(before,p,sizeof(before))&&
+    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,level,&pc)&&!memcmp(before,p,sizeof(before))&&
       !memcmp(&expected,&init->random,sizeof(expected))&&word(room->active+0x1610)==defeats);
     break;
    }

@@ -733,7 +733,14 @@ static int registered_default_flip_motion(const gh_actor_motion_bindings *b,
      motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
  }
  const size_t row=half(p+0x3ac)&0x200u?0x618u:0x620u;
- return rd(p+0x564)==0x227&&rd(p+0x2f4)==0x00001401u&&p[0x17c3]&&
+ /* 20B630 restored HP before 2740D8 selected the mirror. The prior
+  * 368 row has SEQ208 and dispatches 618, never its opposite pair. */
+ const int md1=rd(p+0x564)==0x203&&entry->request.dependency_kind==0x203&&
+    !entry->request.dependency_flags&&entry->initialize.model.occurrence==1&&
+    gh_enemy_entry_model_is_default_counter(b->model)&&gh_enemy_entry_model_has_registered_resource(b->model)&&
+    half(p+0x3ac)==0x208&&p[0x17c3]==1&&half(p+0x54a)&&rd(p+0x17ac)==half(p+0x54a)&&
+    rd(p+0x17b4)==12&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
+ return (md1||rd(p+0x564)==0x227)&&rd(p+0x2f4)==0x00001401u&&p[0x17c3]&&
     entry->request.object_kind==0x202&&entry->resource.kind==0x202&&
     b->work==entry->b.work&&b->resource==entry->resource.bytes&&
     entry->resource.file_extent_known&&entry->resource.file_extent<=entry->resource.size&&

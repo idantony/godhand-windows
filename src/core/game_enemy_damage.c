@@ -1110,6 +1110,24 @@ static int r105_grounded_rise(const gh_enemy_actor *enemy,const uint8_t *p,unsig
 
 /* 20B6BC restores HP on a successful grounded counter. The
  * issued get-up still supplies the mirror before 2740D8 chooses again. */
+/* Only the restored 20B630 contact can start 259A88 on outgoing
+ * MD1 row 368. After the mirror draw, the issued call owns the side. */
+int gh_enemy_md1_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x1867)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return word(p+0x2f4)==0x1401&&word(p+0x564)==0x203&&enemy->entry.initialize.model.occurrence==1&&
+    !enemy->timers.held&&!enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+    half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x17b4)==12&&!p[0x1866]&&word(p+0x54c)==0x40a00000u&&
+    word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&p[0x17c3]<=1&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&
+    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
+    registered_default_triangle_owner(enemy,p,0x12)&&owned_reaction_invocation(enemy)&&
+    arena_motion_sample_flags(&enemy->motion.motion,p,0x368,10,2u*p[0x17c3],2,0x208);
+}
+
 int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
  if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x1867)return 0;
@@ -5385,7 +5403,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20B630 draws once for ranks one and two. 20B6A0 then rejects
      * recovery with saved HP zero, including the original MD0/1 rows. */
     const int ordinary_corpse=(canonical_triangle&&(rank==1||(rank==2&&arena_default_death_sample(enemy))))||
-        (triangle&&rank==1&&registered_md4_death_take(enemy,p,player));
+        (triangle&&(rank==1||rank==2)&&registered_md4_death_take(enemy,p,player));
     /* 20A524 overwrites 17AC with the current zero HP before 20B630.
      * A retry at the draw must never restore the previous lethal HP. */
     const int twin_corpse=boss_strike&&triangle&&word(p+0x2f4)==0x00010102u&&

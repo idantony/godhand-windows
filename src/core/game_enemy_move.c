@@ -1843,7 +1843,7 @@ static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int bound_recovery_row(const gh_enemy202_move *,size_t);
-static int r105_flip_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_rise_flip_owner(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_md2_getup_pending(const gh_enemy202_move *s)
 {
@@ -2728,7 +2728,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
     const int card_counter=(counter_tail||wave4_getup)&&gh_effect_registered_r101_em27_short_owner(
         &s->runtime.entry->initialize.model.model,&s->runtime.entry->object.view);
     const int twin=(s->pending_ai_pc==0x259a88||s->pending_ai_pc==0x257948)&&registered_twin_recovery(s,p);
-    const int arena_flip=s->pending_ai_pc==0x259a88&&(arena_md2_flip(s,p,1)||r105_flip_owner(s,p));
+    const int arena_flip=s->pending_ai_pc==0x259a88&&(arena_md2_flip(s,p,1)||registered_rise_flip_owner(s,p));
     const int counter=s->dispatch_pc==0x24c0f0&&(opening_counter||arena_counter||story_counter||wave4_counter||west_counter||card_counter||getup_pitch||canonical_counter||arena_flip);
     const int em0a_formation=s->pending_ai_pc==0x23a950&&word(p+0x564)==0x20a&&
         !half(p+0x640)&&p[0x1650]==3&&work->room==0x100;
@@ -4871,6 +4871,8 @@ static int registered_md1_unarmed_recovery(const gh_enemy202_move *s,const uint8
     /* A second Give12 on SEQ4 can leave 0701 in progress. Only the
      * issued row can survive this replacement of the original power. */
     const unsigned power=word(p+0x17b4);
+    if(half(p+0x2f4)==0x1401)
+        return power==12&&word(p+0x17ac)==half(p+0x54a)&&entry->resource.file_extent>=0x620;
     return (power==24||power==12)&&word(p+0x17ac)==half(p+0x54a)+power;
 }
 
