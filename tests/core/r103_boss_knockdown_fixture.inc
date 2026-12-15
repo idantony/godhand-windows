@@ -38,7 +38,11 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  const gh_game_mt saved=init->random;
  const uint32_t score=word(entry->b.save.bytes+0x1c);
  memset(entry->b.save.bytes+0x1c,0,2);
+ /* 12A578 predicts three deltas ahead. The stationary fixture keeps
+  * squared range 4. The moving fixture crosses the 274FE8 cutoff. */
+ const int amplified=word(p+0x17b4)==24,far=amplified&&mirror;
  memcpy(player->alias_f0,(float[]){0,0,2},12);
+ memcpy(player->bytes+0x630,(float[]){0,0,far?0:2},12);
  memset(entry->object.view.alias_f0,0,12);memset(p+0x104,0,4);
  memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
  gh_hitarea_object *body=&enemy->hitareas.units[0];
@@ -99,7 +103,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  m->b.sound=NULL;m->b.sound_context=&audio;
  unsigned tick=0;
  for(;tick<48;tick++){
-  gh_enemy202_move move={.stage=8,.player_aux_698_known=1};
+  gh_enemy202_move move={.stage=!tick&&amplified?3:8,.player_aux_698_known=1};
   CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot));
   if(!tick){
    gh_actor_motion_status result=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
@@ -134,13 +138,14 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(status)fprintf(stderr,"EM14 fall tick%u result%u pc%X phase%u stage%u/%u state%X cues%u\n",
     tick,status,move.frontier,move.state1_phase,move.stage,move.substate67_stage,word(p+0x2f4),audio.count);
   CHECK(!status&&move.original_returned&&move.spring_frame.finish.complete&&p[0x17c3]==mirror);
+  if(!tick&&amplified)CHECK(word(p+0x618)==(far?0x42800000u:0x40800000u));
   if(!tick)CHECK(move.death_effect_create.complete&&move.death_effect_create.count==6&&audio.count==1);
   if(tick==13)CHECK(audio.count==2&&move.death_effect_cursor==1&&move.death_effect_create.complete);
   CHECK(!gh_se_voice_update(audio.voices));
   if(word(p+0x2f4)!=0x10701u)break;
  }
- CHECK(tick==47&&word(p+0x2f4)==(word(p+0x17cc)?0xd01u:0x1401u)&&audio.count==2);
- CHECK(!check_twin_recovery(enemy,player,audio.voices,elf,elf_size,effects,&opacity,&cloth,&pivot));
+ CHECK(tick==47&&word(p+0x2f4)==(far||word(p+0x17cc)?0xd01u:0x1401u)&&audio.count==2);
+ CHECK(!check_twin_recovery(enemy,player,audio.voices,elf,elf_size,effects,&opacity,&cloth,&pivot,far));
  CHECK(!gh_se_voice_abort_attached_owner(audio.voices,enemy)&&!m->b.model->sound_borrowers);
  gh_se_voice_destroy(audio.voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));

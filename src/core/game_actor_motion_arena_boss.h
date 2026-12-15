@@ -6,6 +6,48 @@
 /* Includes the direct cues before 2557F8 publishes phase one. */
 int gh_actor_motion_bound_boss_air(const gh_actor_motion *motion);
 
+/* The mirror selects the motion. A live 0701, its local voice and the
+ * following recovery all retain the same unamplified or doubled hit. */
+static inline int gh_twin_live_fall_damage(const uint8_t *p)
+{
+ uint16_t hp;uint32_t prior,power;
+ memcpy(&hp,p+0x54a,2);memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
+ return hp&&hp<0x8000&&(power==12||power==24)&&prior==hp+power;
+}
+
+/* The 21A654 attack and its distance overrides share the 21F658 C1.
+ * Rebuild the overlapping SEQ intervals at the last completed sample.
+ * EM04 row 144 publishes 940 before the attack and 941 on frame 22.
+ * Callers authenticate the EMS owner, C1 and hit packet. */
+static inline int gh_actor_motion_twin_attack_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!m||!p||!m->b.model||m->b.model->root.bytes!=p||m->b.model->root.size<0x420||
+    !m->bound||!m->complete||!m->sequence_valid||m->step_stage||m->sequence_stage||
+    m->sequence_pending||memcmp(p+0x41c,&m->sequence_time,4))return 0;
+ const uint8_t *r=m->b.resource;
+ const size_t n=m->b.resource_bytes,o=m->sequence_offset;
+ if(!r||m->motion.bytes!=r||m->motion.size!=n||m->motion.offset>=n||
+    o>n||n-o<0x20||memcmp(r+o,"SEQ\0",4)||r[o+0x1b]!=1)return 0;
+ static const unsigned rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac};
+ int matched=0;
+ for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i){
+    uint32_t pair[2];
+    if(n<rows[i]+sizeof(pair))break;
+    memcpy(pair,r+rows[i],sizeof(pair));
+    if(pair[0]==m->motion.offset&&pair[1]==o){matched=1;break;}
+ }
+ uint16_t table[2],flags;
+ memcpy(table,r+o+0x10,sizeof(table));memcpy(&flags,p+0x3ac,2);
+ if(!matched||(flags&0x900u)!=0x900u||table[0]<0x20||table[0]>n-o||
+    table[1]>(n-o-table[0])/8)return 0;
+ unsigned active=0;
+ for(unsigned i=0;i<table[1];++i){
+    uint16_t interval[3];memcpy(interval,r+o+table[0]+i*8,sizeof(interval));
+    if(m->sequence_time>=interval[0]&&m->sequence_time<=interval[1])active|=interval[2];
+ }
+ return active==flags;
+}
+
 /* A Take reads the previous completed SEQ sample (+41C), not the next
  * cursor (+430). At the shared 5E0 boundary the next mask is ORed in.
  * Callers separately authenticate EMS ownership and the issued C1. */

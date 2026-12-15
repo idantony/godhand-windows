@@ -1,3 +1,12 @@
+static gh_actor_motion_status twin_attack_sample_sound(void *context,const gh_motion_sound_request *request,
+    uint32_t *handle,uint32_t *pc)
+{
+    gh_sequence_sound_proof proof;
+    CHECK(request->model==context&&gh_actor_motion_sequence_sound_proof(request,&proof)&&
+        !request->bank&&request->program==0xaa&&word(request->sequence_record)==0x00aa0014);
+    *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
 static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *init,
     gh_disc *disc,const void *elf,size_t elf_size,const gh_effect_create_bindings *effects,unsigned stamp)
 {
@@ -39,7 +48,14 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     static const struct {uint16_t row;uint8_t mirror;} stun_cases[]={
         {0x5f0,0},{0x5f0,1},{0x1248,0},{0x1248,1},{0x1250,0},{0x1250,1}
     };
-    for(unsigned trial=stamp?15:0;trial<15+sizeof(stun_cases)/sizeof(stun_cases[0]);trial++){
+    /* Observe each 21A654 attack inside the authored amplification window.
+     * The adjacent 144 cases include wake 5787 and flank09 6301. */
+    static const struct {unsigned row,sample,flags,hp;} attacks[]={
+        {0x12c,16,0x940,448},{0x144,20,0x940,438},{0x144,22,0x941,335},
+        {0x150,18,0x980,448},{0x18c,14,0x900,448},{0x19c,18,0x900,448},{0x1ac,27,0x900,448}
+    };
+    enum { ATTACK=14, STUN=ATTACK+2*sizeof(attacks)/sizeof(*attacks) };
+    for(unsigned trial=stamp?ATTACK:0;trial<STUN+sizeof(stun_cases)/sizeof(stun_cases[0]);trial++){
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
         memcpy(body->bytes+0x4c,&(uint32_t){trial==1?11:12},4);
@@ -53,10 +69,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         if(trial==9)p[0x16d5]^=0x20;
         if(trial==10)p[0x3ac]=4;
         if(trial==11)memcpy(p+0x54a,&(uint16_t){24},2);
-        if(trial>=15){
+        if(trial>=STUN){
             /* Interrupt either side of 2581FC with the same published
              * Give12. At tick 4926 the mirrored 1250 had reached sample 3. */
-            const unsigned i=trial-15;
+            const unsigned i=trial-STUN;
             const size_t row=stun_cases[i].row;
             const int front=row!=0x5f0;
             const float start=front?2:stamp?37:35;
@@ -72,15 +88,18 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             memcpy(p+0x54a,&(uint16_t){front?472:stamp?429:412},2);memcpy(p+0x17cc,&(float){100},4);
             memcpy(p+0x16d0,&(uint32_t){0x04200082},4);
             memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
-        }else if(trial==14){
+        }else if(trial>=ATTACK){
+            const unsigned i=(trial-ATTACK)/2,row=attacks[i].row;
+            const float sample=(float)attacks[i].sample,next=sample+1;
             gh_actor_motion_call attack={0};
-            memcpy(p+0x2f4,&(uint32_t){0x1500},4);
-            CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(resource.bytes+0x1ac),
-                word(resource.bytes+0x1b0),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
-            p[0x2f6]=1;memcpy(p+0x430,&(float){27},4);
+            memcpy(p+0x2f4,&(uint32_t){0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
+            m->b.sound=twin_attack_sample_sound;m->b.sound_context=live.model;
+            CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(resource.bytes+row),
+                word(resource.bytes+row+4),0,10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
+            p[0x2f6]=1;memcpy(p+0x430,&sample,4);
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-                word(p+0x430)==0x41e00000u&&(word(p+0x3ac)&0xffffu)==0x900);
-            memcpy(p+0x54a,&(uint16_t){448},2);
+                !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==attacks[i].flags);
+            memcpy(p+0x54a,&(uint16_t){(uint16_t)attacks[i].hp},2);
         }else if(trial>=12){
             memcpy(p+0x54a,&(uint16_t){trial==12?544:462},2);
             if(trial==13)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
@@ -91,7 +110,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         CHECK(!memcmp(&init->random,&random,sizeof(random)));
         if(trial>=12){
             CHECK(!result&&!pc&&hit.reacted&&word(p+0x2f4)==0x0701&&
-                (word(p+0x548)>>16)==(word(pre+0x548)>>16)-(trial>=15?12u:24u)&&
+                (word(p+0x548)>>16)==(word(pre+0x548)>>16)-(trial>=STUN?12u:24u)&&
                 p[0x17c3]==pre[0x17c3]);
             CHECK(!em14_knockdown(enemy,&player,disc,elf,elf_size,effects));
             continue;

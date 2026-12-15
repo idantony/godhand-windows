@@ -5,7 +5,8 @@ static gh_actor_motion_status r103_md2_release(void *context,const gh_title_play
  gh_game_effects *effects=context;
  const gh_effect_release_bindings storage={.effects=effects,.esp=effects->esp_storage,
   .esp_bytes=effects->esp_storage_bytes,.emitters=effects->emitter_storage,
-  .emitter_bytes=effects->emitter_storage_bytes};
+  .emitter_bytes=effects->emitter_storage_bytes,
+  .actor_match=gh_effect_create_actor_match,.context=effects};
  unsigned slot;
  return gh_game_effect_release_00306200(&storage,actor,kind,mode,pc,&slot)?
   GH_ACTOR_MOTION_CALLEE:GH_ACTOR_MOTION_OK;

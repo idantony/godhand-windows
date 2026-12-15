@@ -240,8 +240,7 @@ static int registered_em14_fall_voice(const struct voice *v,unsigned phase)
  const gh_actor_model *model=v->model;
  const uint8_t *p=r103_boss_voice_actor(v);
  if(!p||model->root.size<=0x17c3||p[0x17c3]>1||
-    w(p+0x2f4)!=(0x0701u|(phase<<16))||!h(p+0x54a)||h(p+0x54a)>=0x8000||
-    (w(p+0x17b4)!=12&&(w(p+0x17b4)!=24||p[0x17c3]))||w(p+0x17ac)!=h(p+0x54a)+w(p+0x17b4)||
+    w(p+0x2f4)!=(0x0701u|(phase<<16))||!gh_twin_live_fall_damage(p)||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;

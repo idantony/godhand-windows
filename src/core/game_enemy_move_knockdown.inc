@@ -172,8 +172,7 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
     if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||stamp>1||
        !registered_boss_stun_owner(s,p)||s->runtime.entry->initialize.model.occurrence!=3u+stamp||
-       !same_wait_resource(s,s->runtime.entry)||(power!=12&&(power!=24||p[0x17c3]))||
-       word(p+0x17ac)!=half(p+0x54a)+power)return 0;
+       !same_wait_resource(s,s->runtime.entry)||!gh_twin_live_fall_damage(p))return 0;
     const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0,flags=mirror?2:0;
     const uint8_t *desc=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,(mirror?0x44051c:0x44033c)+4u*stamp,4);
@@ -218,10 +217,12 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             ((word(p+0x16d0)&~0x1000u)==0x04200082u&&word(p+0x16d4)==0x08001000u&&
              registered_boss_front_stun_motion(s,p));
     }
-    /* 21A654 short attack and 21FD50 combo both expose SEQ 900. */
-    return !stamp&&half(p+0x3ac)==0x900&&!(word(p+0x16d0)&0x80u)&&
-        (bound_recovery_row(s,0x1ac)||bound_recovery_row(s,0x1b24))&&
-        completed_registered_motion_call(s,0,10,0);
+    if((word(p+0x16d0)&~0x1000u)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+       completed_registered_motion_call(s,0,10,flags)&&
+       gh_actor_motion_twin_attack_sample(s->runtime.motion,p))return 1;
+    /* 21FD50 uses only the first twin's 1B24 combo here. */
+    return !stamp&&!mirror&&half(p+0x3ac)==0x900&&!(word(p+0x16d0)&0x80u)&&
+        bound_recovery_row(s,0x1b24)&&completed_registered_motion_call(s,0,10,0);
 }
 
 static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_move *s,uint8_t *p)
@@ -646,8 +647,8 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *e=s->runtime.entry;
     const gh_actor_motion *m=s->runtime.motion;
-    const unsigned stamp=half(p+0x640),power=word(p+0x17b4);
-    if(stamp>1||!positive_hp(p)||(power!=12&&power!=24)||word(p+0x17ac)!=half(p+0x54a)+power||
+    const unsigned stamp=half(p+0x640);
+    if(stamp>1||!gh_twin_live_fall_damage(p)||
        !registered_arena_boss_owner(s,p)||e->initialize.model.occurrence!=3+stamp||
        invalid_registered_motion_witness(s)||m->b.model->motion_owner!=m||m->b.borrowed_resource_snapshot_known||
        !same_wait_resource(s,e)||e->resource.file_extent<0x620||word(p+0x6ec)||
@@ -675,7 +676,7 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
             call->blend_frames==blend&&call->flags==flags&&call->release_previous;
     }
     if(!p[0x2f6]&&(!resuming||!s->substate67_stage))
-        return (!flags||power==12)&&(half(p+0x3ac)&0x200u)&&bound_recovery_row(s,flags?0x5e8:0x5e0)&&
+        return (half(p+0x3ac)&0x200u)&&bound_recovery_row(s,flags?0x5e8:0x5e0)&&
             completed_registered_motion_call(s,0,5,flags);
     return completed_registered_motion_call(s,0,blend,flags)&&
         (flip?bound_recovery_row(s,0x618):bound_recovery_row(s,0x358)||bound_recovery_row(s,0x368));

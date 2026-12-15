@@ -44,7 +44,7 @@ static gh_actor_motion_status twin_recovery_release(void *opaque,const gh_title_
 
 static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_se_voice_engine *voices,const void *elf,size_t elf_size,const gh_effect_create_bindings *effects,
- const gh_object_opacity_environment *opacity,const gh_cloth_step_bindings *cloth,gh_player_shared_vector *pivot)
+ const gh_object_opacity_environment *opacity,const gh_cloth_step_bindings *cloth,gh_player_shared_vector *pivot,int far)
 {
  gh_enemy_entry *e=&enemy->entry;
  gh_actor_motion *m=&enemy->motion.motion;
@@ -106,7 +106,10 @@ static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *playe
   CHECK(!gh_se_voice_update(voices));
   if(word(p+0x2f4)!=(state|0x10000u))break;
  }
- CHECK(tick+1==(flip?29u:duration)&&audio.cues==(flip?1u:row==0x358?5u:3u)&&
+ /* 257948 tests 262AA8 when SEQ10 opens before the last 368 cue. */
+ if(far)CHECK(row==0x368&&tick+1==36&&audio.cues==2&&(word(p+0x3ac)&0x10)&&
+  word(p+0x618)==0x42800000u&&word(p+0x2f4)==0x1300u);
+ else CHECK(tick+1==(flip?29u:duration)&&audio.cues==(flip?1u:row==0x358?5u:3u)&&
   word(p+0x2f4)==(row==0x358?0xf01u:0u));
  printf("PASS R103 stamp%u recovery %X, %u Move ticks, SEQ requests %u, state%X\n",
   p[0x640],row,tick+1,audio.cues,word(p+0x2f4));
