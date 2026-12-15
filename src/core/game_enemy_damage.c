@@ -1150,16 +1150,33 @@ int gh_enemy_em27_airborne_turn_post(const gh_enemy_actor *enemy,const gh_title_
 /* 2338DC and 233A80 issue C1 with blend 3. Until the first attack
  * marker clears 16D4:400, 260B30 has not yet latched a hit in 5FC.
  * Authenticate the completed sample before looking at its SEQ100 bit. */
-static int registered_em03_swing_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+static int registered_em03_swing_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,const uint8_t *p)
 {
- const gh_actor_motion *m=&enemy->motion.motion;
  const uint32_t behavior=word(p+0x16d0);
  const unsigned flags=half(p+0x3ac);
  return (behavior&~0x200u)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
-    !word(p+0x5fc)&&m->sequence_time>=0&&owned_reaction_invocation_flags(enemy,0)&&
+    !word(p+0x5fc)&&m->sequence_time>=0&&registered_reaction_invocation(entry,m,0)&&
     gh_enemy_entry_model_has_registered_resource(m->b.model)&&
     ((m->sequence_time<34&&arena_motion_sample(m,p,0x474,3,3,flags))||
      (m->sequence_time<18&&arena_motion_sample(m,p,0x4a4,3,4,flags)));
+}
+
+/* 20C2D4 replaced 4700 with 0301. At 271CF8..271D74 the receiver
+ * still owns the interrupted 233738 C1 and the doubled Give19 loss.
+ * No collision source is read again when 2CBA48 queues CORE01. */
+int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_default_counter(model)||!model->motion_owner||!model->external_borrowers)return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const uint8_t *p=model->root.bytes;
+ return entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+    entry->initialize.model.occurrence==1&&!entry->request.appearance&&
+    (entry->request.flags&255u)==1&&word(p+0x1644)==entry->request.flags&&!word(p+0x6ec)&&
+    !entry->b.init->heat[0x10]&&(int32_t)word(entry->b.init->enemies+0x514)<=0&&
+    !(word((const uint8_t *)entry->b.work+0x590)&0x800u)&&
+    word(p+0x2f4)==0x0301&&half(p+0x3ac)==0x900&&half(p+0x17ca)==10&&
+    half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&word(p+0x17ac)==half(p+0x54a)+20u&&
+    word(p+0x17b4)==20&&registered_em03_swing_sample(entry,model->motion_owner,p);
 }
 
 /* 24DA80 uses the MD1 pair with the same 0/2 C1 calling convention.
@@ -1197,7 +1214,7 @@ static int registered_em03_attached19(const gh_enemy_actor *enemy,const gh_title
     !registered_player_ledger(enemy,body,player)||player->size<0x600||
     word(player->bytes+0x2f4)!=0x00010b00u||word(player->bytes+0x5e8)!=37||
     word(body->bytes+0x44)!=0x0019000au||word(body->bytes+0x4c)!=10)return 0;
- const int swing=registered_em03_swing_sample(enemy,p);
+ const int swing=registered_em03_swing_sample(entry,&enemy->motion.motion,p);
  if(!swing&&!attached_front_sample(enemy,p))return 0;
  if(result==ATTACHED19_INPUT)return word(p+0x2f4)==(swing?0x14700u:0x10101u);
  const unsigned power=half(p+0x3ac)&0x100u?20u:10u;
@@ -1255,7 +1272,7 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
 {
  if(word(p+0x16d4)==0x08000400u){
     if(!gh_enemy_timers_held_weapon(&enemy->timers)||!registered_default_contact_profile(enemy,p,0x12,1)||
-       (half(p+0x3ac)&0x100u)||!registered_em03_swing_sample(enemy,p))return 0;
+       (half(p+0x3ac)&0x100u)||!registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p))return 0;
     if(word(p+0x2f4)==0x14700)return 1;
  }else{
     if(!registered_em03_attached_sample(enemy,p,0x12))return 0;

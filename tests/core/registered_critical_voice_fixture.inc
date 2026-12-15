@@ -7,6 +7,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     const uint8_t power=p[0x17b4];
     const uint32_t saved_hp=word(p+0x17ac);
     const int md1=word(p+0x564)==0x203;
+    const int swing=md1&&enemy->entry.request.object_kind==0x202;
     gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
     gh_sound_control control={0};gh_se_mix mix;gh_se_voice_engine *voices=NULL;
     CHECK(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc)&&
@@ -20,16 +21,25 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     if(md1){
         gh_actor_motion *motion=&enemy->motion.motion;
         const gh_actor_motion active=*motion;
-        for(unsigned bad=0;bad<6;bad++){
+        const uint32_t borrowers=model->external_borrowers;
+        for(unsigned bad=0;bad<(swing?10u:6u);bad++){
             if(!bad)motion->original_call.release_previous=0;
             if(bad==1)motion->original_call.candidate_offset=++motion->sequence_offset;
             if(bad==2)motion->b.borrowed_resource_handle=1;
             if(bad==3)motion->original_call.blend_frames=motion->blend_frames=2;
             if(bad==4)motion->sequence_time=28;
             if(bad==5)p[0x17ac]=25;
+            if(bad==6)model->external_borrowers=0;
+            if(bad==7)p[0x1644]^=1;
+            if(bad==8)--p[0x17ca];
+            if(bad==9)p[0x16d5]^=0x80;
             CHECK(gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,1,0,0,
                 linked_voice_probe,&env,linked_voice_draw,&random,&handle)&&!handle&&!random.calls);
             *motion=active;memcpy(p+0x17ac,&saved_hp,4);
+            model->external_borrowers=borrowers;
+            if(bad==7)p[0x1644]^=1;
+            if(bad==8)++p[0x17ca];
+            if(bad==9)p[0x16d5]^=0x80;
             CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
         }
     }
@@ -73,6 +83,6 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
     p[0x2f6]=0;p[0x3ad]=9;
     gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
-    printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, %u guards and resource retry\n",word(p+0x564),md1?12:6);
+    printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, %u guards and resource retry\n",word(p+0x564),swing?16:md1?12:6);
     return 0;
 }

@@ -4845,6 +4845,8 @@ static int registered_critical_birth(const struct voice *v)
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
  if(e->request.object_kind==0x202&&e->request.dependency_kind==0x200&&
     gh_enemy_em27_critical_post(m))return 1;
+ if(e->request.object_kind==0x202&&e->request.dependency_kind==0x203&&
+    gh_enemy_em03_swing_critical_post(m))return 1;
  if(e->request.object_kind==0x204&&(r103_em0a_voice_actor(v)||r103_em03_voice_actor(v)))
   return m->motion_owner&&m->motion_owner->b.model==m&&
      gh_actor_motion_arena_critical(m->motion_owner);

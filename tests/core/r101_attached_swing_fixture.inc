@@ -1,6 +1,6 @@
 /* Published skill37/29 Take during 233738. Test the last sample of
  * each windup interval, including +430 already inside the next one. */
-static int check_r101_attached_swings(gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_weapon_init *held)
+static int check_r101_attached_swings(gh_disc *disc,gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_weapon_init *held)
 {
  gh_actor_motion *m=&enemy->motion.motion;gh_game_init_state *init=enemy->entry.b.init;
  const uint8_t *r=enemy->entry.resource.bytes;uint8_t *e=enemy->entry.object.view.bytes;
@@ -92,6 +92,12 @@ static int check_r101_attached_swings(gh_enemy_actor *enemy,gh_game_title_player
    call.phase=9;for(unsigned j=0;j<3;j++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
      call.impact.bank==0x58&&call.impact.index==(amplified?0x12:0x10)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   /* 271D5C arrives before Move's timers. Exercise both interrupted rows
+    * at the final SEQ900 sample, including 4A4 frame 17 (+430 is 18). */
+   if(amplified&&cases[i].frame==(row==0x474?33u:17u)){
+    CHECK(!arena_critical_voice(enemy,disc,enemy->entry.b.boot_elf,enemy->entry.b.boot_elf_bytes)&&
+          !memcmp(&expected,&init->random,sizeof(expected)));
+   }
    break;
   }
  }

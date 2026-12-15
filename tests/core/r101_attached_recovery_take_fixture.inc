@@ -108,7 +108,7 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
 }
 
 /* The caller has published skill29 or 37 through the collision ledger. */
-static int check_r101_attached_take(gh_enemy_actor *enemy,gh_game_title_player *player)
+static int check_r101_attached_take(gh_disc *disc,gh_enemy_actor *enemy,gh_game_title_player *player)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
  gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *m=&enemy->motion.motion;
@@ -139,7 +139,7 @@ static int check_r101_attached_take(gh_enemy_actor *enemy,gh_game_title_player *
  memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);memset(e+0x17ac,0,12);
  e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
  memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
- CHECK(!check_r101_attached_swings(enemy,player,held));
+ CHECK(!check_r101_attached_swings(disc,enemy,player,held));
  CHECK(!check_r101_attached_recoveries(enemy,player,held));
  CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;
  memcpy(init->enemies+0x514,&manager,4);init->random=random;*m=motion;entry->request=request;entry->b.work->room=room;
