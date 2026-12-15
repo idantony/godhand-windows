@@ -40,6 +40,19 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
     (word(actor,0x640)&0xffffu)==entry->request.entry_number;
 }
 
+/* R105 EMS entry 2 requests EM00 on MD0. Registration validates
+ * the original stamp, slot and the runtime exchange to EM27. */
+int gh_enemy_entry_model_is_r105_em27(const gh_actor_model *model)
+{
+ if(!model||!model->work||model->work->room!=0x105||model->root.size<=0x1650||
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+    entry->request.dependency_flags==1&&!entry->request.flags&&entry->request.entry_number==2&&
+    !entry->request.appearance&&!model->root.bytes[0x1650]&&
+    !entry->initialize.model.occurrence&&entry->resource.file_extent>=0x140;
+}
+
 int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
 {
  if(!gh_enemy_entry_model_is_registered(model))return 0;

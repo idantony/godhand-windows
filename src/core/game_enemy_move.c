@@ -8064,7 +8064,12 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         held&&held->weapon&&held->weapon->kind==0x361;
     const int r101_home=mode==6&&(r101_em00_stamp12(work->room,p)||r101_em00_stamp15(work->room,p)||r101_em02_stamp5(work->room,p)||r101_armed);
     const int r102_home=mode==6&&(r102_em00||east_em27_home||r102_gate_actor(work,p)||r102_at0b_em02(work,p));
-    const int exchanged_owner=registered_exchanged_pickup_owner(s,p)&&!word(p+0x6ec)&&
+    /* 436690 sends modes 6 and 8 through 218D04. The exchanged
+     * dependency uses 436774 -> 218D5C for both, but only mode 8 picks up. */
+    const int r105_return=mode==6&&work->room==0x105&&s->runtime.entry==&enemy->entry&&
+        s->runtime.motion==motion&&registered_motion(&s->runtime)&&
+        gh_enemy_entry_model_is_r105_em27(motion->b.model);
+    const int exchanged_owner=(r105_return||registered_exchanged_pickup_owner(s,p))&&!word(p+0x6ec)&&
         !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
     const int exchanged_walk=exchanged_owner&&completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
         motion->motion.offset==word(enemy->entry.resource.bytes+0xc0)&&
@@ -8072,10 +8077,11 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int exchanged_resume=exchanged_owner&&s->substate67_stage>=95&&s->substate67_stage<=104&&
         s->substate67_motion.complete&&s->substate67_motion.current==motion&&
         exchanged_walk;
-    const int exchanged_pickup=exchanged_owner&&
+    const int exchanged_route=exchanged_owner&&
         ((half(p+0x2f4)==0x1300&&!p[0x2f7]&&
           (!p[0x2f6]||(p[0x2f6]==1&&exchanged_walk)))||exchanged_resume);
-    const int r102_pickup=(r102_em00&&mode==8)||exchanged_pickup;
+    const int r105_home=exchanged_route&&r105_return;
+    const int r102_pickup=(r102_em00&&mode==8)||(exchanged_route&&mode==8);
     /* The R200 opening actors use mode 6 and their original home-walk clip pairs. */
     const int r200_em1a_home=dependency==0x21a&&!stamp&&!p[0x1650];
     const int r200_home=work->room==0x200&&mode==6&&
@@ -8083,7 +8089,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
          (dependency==0x202&&stamp==1&&!p[0x1650])||r200_em1a_home||
          (dependency==0x200&&stamp==2&&!p[0x1650]&&half(p+0x2f4)==0x1300&&
           p[0x2f6]<=1&&!p[0x2f7]&&gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)));
-    if(!registered_walk&&!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!r102_pickup&&!r200_home&&(work->room!=0x100||
+    if(!registered_walk&&!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!r105_home&&!r102_pickup&&!r200_home&&(work->room!=0x100||
        (!em0a_formation&&(mode!=6||(dependency!=0x203&&!em00&&!em02_home&&!em0a)))))
         return stop(s,0x218c48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -8109,11 +8115,11 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             if(r101_armed)row=0x4b8;
             if(r102)row=held?(held->weapon->kind==0x3b7?0x4f4:0x4b8):word(p+0x6ec)?0x4b8:0xd10;
             /* 436774 dispatches EM27 to 218D5C and its C0/C8 pair. */
-            if(east_em27_home||exchanged_pickup)row=0xc0;
+            if(east_em27_home||exchanged_route)row=0xc0;
             /* 219360 overrides the dependency row after dispatch. A live
              * attached OM363 follows 21936C..219384, selecting 4B8/4BC. */
             if(returning_attached)row=0x4b8;
-            const size_t candidate=row+(((east_em27_home&&!returning_attached)||exchanged_pickup)?8:4);
+            const size_t candidate=row+(((east_em27_home&&!returning_attached)||exchanged_route)?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<candidate+4||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x219358,GH_ACTOR_MOTION_BOUNDS);
@@ -8251,7 +8257,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         int selected;
         gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
-        s->substate67_stage=!selected&&(registered_walk||r102_home||r102_pickup||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
+        s->substate67_stage=!selected&&(registered_walk||r102_home||r105_home||r102_pickup||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
     }
     if(s->substate67_stage==103){
         gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);

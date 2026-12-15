@@ -124,6 +124,35 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
    move.reaction_resource_offset==((roll&1)?0x2d0:0x2d8)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x2cba48&&sound.calls==2&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ sound.pause=0;
+ const int resumed=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+ /* With no opacity service the fixture stops after the sampled frame. */
+ C(resumed&&move.frontier==0x26ef60&&move.state1_phase==18&&
+   word(a+0x2f4)==0x10001&&word(a+0x430)==0x3f800000);
+ /* Mode 6 shares the C0/C8 pair with mode 8, then returns home. */
+ put(a+0x2f4,0x1300);put(a+0x16c4,6);put(a+0x16d0,0x04200000);put(a+0x16d4,0x08000000);
+ put(a+0x16c0,0x42b40000);put(a+0x6ec,0);a[0x17c3]=0;
+ C(gh_enemy_entry_model_is_r105_em27(live.model));
+ const float destination[4]={1000,0,1010,1};
+ memcpy(a+0x16a0,destination,16);memcpy(a+0x16b0,destination,16);put(a+0x104,0);
+ for(unsigned bad=0;bad<3;bad++){
+  gh_enemy202_move rejected={.stage=8,.pending_ai_pc=0x218c48};
+  if(!bad)put(a+0x6ec,1);
+  if(bad==1)a[0x2f6]=1;
+  if(bad==2)enemy->entry.request.appearance=4;
+  C(gh_enemy202_move_00208be0(&rejected,enemy,&player,elf,elfBytes)&&
+    rejected.frontier==0x218c48&&!rejected.substate67_motion.active&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  put(a+0x6ec,0);a[0x2f6]=0;enemy->entry.request.appearance=0;
+ }
+ gh_enemy202_move home={.stage=8,.pending_ai_pc=0x218c48};
+ int walked=gh_enemy202_move_00208be0(&home,enemy,&player,elf,elfBytes);
+ const gh_actor_motion_call *walk=&home.substate67_motion;
+ C(walked&&home.frontier==0x26ef60&&walk->complete&&walk->release_previous&&
+   walk->motion_offset==word(resource->bytes+0xc0)&&
+   walk->candidate_offset==word(resource->bytes+0xc8)&&walk->blend_frames==10&&
+   !walk->flags&&word(a+0x2f4)==0x11300);
+ puts("PASS R105 MD0 frontal sample, release retry and mode 6 C0/C8 return");
  enemy->hitareas.units[0]=saved;
  C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
  C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));

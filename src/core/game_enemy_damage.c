@@ -1060,10 +1060,7 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_actor_motion *m=&enemy->motion.motion;
  if(!e->b.work||e->b.work->room!=0x105||!registered_player_ledger(enemy,body,player)||
     word(body->bytes+0x44)!=0x00070064u||word(body->bytes+0x4c)!=4||
-    !gh_enemy_entry_model_has_registered_resource(model)||e->request.dependency_kind!=0x200||
-    e->request.dependency_flags!=1||e->request.flags||e->request.entry_number!=2||
-    e->request.appearance||e->initialize.model.occurrence||p[0x1650]||
-    word(p+0x564)!=0x227||word(p+0x560)!=0x3c3||word(p+0x6ec)||
+    !gh_enemy_entry_model_is_r105_em27(model)||word(p+0x560)!=0x3c3||word(p+0x6ec)||
     word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
     (reacted?(word(p+0x2f4)!=1||!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+4u||
               word(p+0x17b4)!=4):(word(p+0x2f4)!=0x11600u||half(p+0x54a)<=4))||

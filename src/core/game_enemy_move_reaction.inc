@@ -1010,10 +1010,8 @@ static int twin_evade_recoil(const gh_enemy202_move *s,const uint8_t *p)
 static int r105_combo_front(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_enemy_entry *e=s->runtime.entry;
- if(!s->enemy||e!=&s->enemy->entry||!e->b.work||!r105_exchanged_enemy(e->b.work,p)||
-    !registered_motion(&s->runtime)||!gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
-    e->request.object_kind!=0x202||e->request.dependency_kind!=0x200||e->request.dependency_flags!=1||
-    e->request.flags||e->request.appearance||e->initialize.model.occurrence||
+ if(!s->enemy||e!=&s->enemy->entry||!e->b.work||e->b.work->room!=0x105||
+    !registered_motion(&s->runtime)||!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
     word(p+0x560)!=0x3c3||word(p+0x6ec)||half(p+0x2f4)!=1||p[0x2f6]>1||p[0x2f7]||
     !positive_hp(p)||word(p+0x17ac)!=half(p+0x54a)+4u||word(p+0x17b4)!=4)return 0;
  if(p[0x2f6]||s->state1_phase>=8)
