@@ -1,3 +1,4 @@
+#include "attack_interval_fixture.h"
 /* 253DE8 has issued 5E0. A new skill29 contact can land while the
  * same clip is falling. Check both real random positions and boundaries. */
 static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
@@ -150,215 +151,202 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
   const unsigned attack=group?rows[group-1]:0;
   uint16_t timeline[256]={0};unsigned frames=fixed;
   if(group){
-   const uint8_t *r=resource.bytes;
-   gh_motion_view clip;
-   C(!gh_motion_open_mtb3(r,resource.file_extent,word(r+attack),&clip));
-   frames=clip.frames;
-   C(frames>0&&frames<=sizeof(timeline)/sizeof(*timeline));
-   const size_t offset=word(r+attack+(attack==0x6b8?8:4));
-   C(offset+0x1c<=resource.file_extent);
-   const uint32_t table=word(r+offset+0x10);
-   const unsigned begin=table&65535u,count=table>>16;
-   C(offset+begin+8u*count<=resource.file_extent);
-   for(unsigned k=0;k<count;k++){
-    const uint8_t *interval=r+offset+begin+8*k;
-    const unsigned range=word(interval);
-    for(unsigned frame=range&65535u;frame<=range>>16&&frame<frames;frame++)
-     timeline[frame]|=(uint16_t)word(interval+4);
-   }
+   frames=test_attack_intervals(resource.bytes,resource.file_extent,attack,attack+(attack==0x6b8?8:4),
+    timeline,sizeof(timeline)/sizeof(*timeline));
+   C(frames);
   }
   for(unsigned variant=0;variant<(group?4u:1u);variant++)for(unsigned tick=0;tick<frames;tick++){
-  const unsigned i=group?fixed:tick,mirror=variant&1,dim=variant>>1;
-  const contact binding=group?(contact){attack==0x138?0x11600:0x11500,attack,tick,timeline[tick]}:cases[i];
-  const unsigned row=binding.row,sample=binding.sample,flags=binding.flags;
-  const int stride=row<0x100,recoil=binding.action==0x10101;
-  expanded+=group!=0;
-  const int amplified=(flags&0x100)!=0,air=(flags&0x20)!=0;
-  *m=old;memcpy(a,actor,sizeof(actor));m->sequence_valid=0;
-  put(a+0x2f4,binding.action);
-  put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirror;put(a+0x5a8,0x3f800000u);
-  gh_actor_motion_call bind={0};
-  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),
-    word(resource.bytes+row+(row==0x6b8?8:4)),0,recoil?2:row==0x1b8?5:10,2*mirror,1)&&
-    !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  put(a+0x560,0x3e3);put(a+0x548,0x01420142);put(a+0x54c,0);put(a+0x16d0,stride?0x04200402:0x04200002);
-  put(a+0x16d4,stride||recoil||row==0x1b8?0x08000000:0x08000400);put(a+0x6ec,0);
-  put(a+0x760,stride?1027094912u:996429952u);
-  if(stride){put(a+0x17ac,322);put(a+0x17b4,0);}
-  put(a+0x16e8,0);put(a+0x16ec,0);put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);
-  if(dim){put(a+0x16ec,100);put(a+0x16d0,0x04200802);}
-  put(a+0x17a4,0);put(a+0x17a8,0);a[0x17bf]=0;a[0x17c1]=0;
-  put(a+0x5b4,0);memset(a+0x17ca,0,2);put(a+0x3ac,flags);
-  m->sequence_time=(float)sample;memcpy(a+0x41c,&m->sequence_time,4);
-  memcpy(a+0x430,&(float){sample+1.0f},4);
-  uint8_t baseline[sizeof(actor)];memcpy(baseline,a,sizeof(actor));const gh_actor_motion bound=*m;
+   const unsigned i=group?fixed:tick,mirror=variant&1,dim=variant>>1;
+   const contact binding=group?(contact){attack==0x138?0x11600:0x11500,attack,tick,timeline[tick]}:cases[i];
+   const unsigned row=binding.row,sample=binding.sample,flags=binding.flags;
+   const int stride=row<0x100,recoil=binding.action==0x10101;
+   expanded+=group!=0;
+   const int amplified=(flags&0x100)!=0,air=(flags&0x20)!=0;
+   *m=old;memcpy(a,actor,sizeof(actor));m->sequence_valid=0;
+   put(a+0x2f4,binding.action);
+   put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirror;put(a+0x5a8,0x3f800000u);
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),
+     word(resource.bytes+row+(row==0x6b8?8:4)),0,recoil?2:row==0x1b8?5:10,2*mirror,1)&&
+     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(a+0x560,0x3e3);put(a+0x548,0x01420142);put(a+0x54c,0);put(a+0x16d0,stride?0x04200402:0x04200002);
+   put(a+0x16d4,stride||recoil||row==0x1b8?0x08000000:0x08000400);put(a+0x6ec,0);
+   put(a+0x760,stride?1027094912u:996429952u);
+   if(stride){put(a+0x17ac,322);put(a+0x17b4,0);}
+   put(a+0x16e8,0);put(a+0x16ec,0);put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);
+   if(dim){put(a+0x16ec,100);put(a+0x16d0,0x04200802);}
+   put(a+0x17a4,0);put(a+0x17a8,0);a[0x17bf]=0;a[0x17c1]=0;
+   put(a+0x5b4,0);memset(a+0x17ca,0,2);put(a+0x3ac,flags);
+   m->sequence_time=(float)sample;memcpy(a+0x41c,&m->sequence_time,4);
+   memcpy(a+0x430,&(float){sample+1.0f},4);
+   uint8_t baseline[sizeof(actor)];memcpy(baseline,a,sizeof(actor));const gh_actor_motion bound=*m;
 
-  if(group&&row==0x150&&sample==20){
-   for(unsigned fault=0;fault<(dim?5u:3u);fault++){
-    if(!fault)a[0x17c3]^=1;
-    if(fault==1)m->original_call.flags^=2;
-    if(fault==2)put(a+0x16d0,word(a+0x16d0)|0x4000);
-    if(fault==3)put(a+0x16ec,0);
-    if(fault==4)put(a+0x16ec,301);
-    gh_enemy202_hit_call rejected={0};const gh_game_mt prior=init->random;
-    C(gh_enemy202_hit_0020a178(&rejected,enemy,player,1,&pc)&&!rejected.phase&&
-       word(a+0x548)==0x01420142&&!memcmp(&prior,&init->random,sizeof(prior)));
-    *m=bound;memcpy(a,baseline,sizeof(actor));
-   }
-  }
-  const unsigned trials=recoil?22u:row==0xb0?21u:!i?17u:3u;
-  for(unsigned trial=0;trial<trials;trial++){
-   if(recoil&&(trial==1||trial==3||trial==4))continue;
-   if((stride||recoil)&&trial==16)continue;
-   *m=bound;memcpy(a,baseline,sizeof(actor));enemy->entry.resource=resource;
-   memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
-   const unsigned rank=trial==1?1:2;uint32_t draw=0;
-   const int active=trial==2||trial==14||trial==15;init->heat[0x10]=(uint8_t)active;
-   const unsigned initial=recoil?(active?274:310):322;
-   if(recoil){
-    put(a+0x548,(initial<<16)|322);put(a+0x760,active?1032904264u:1007530478u);
-    put(a+0x17ac,active?298:322);put(a+0x17b4,12);
-   }
-   put(player->bytes+0x15f4,active?0x510:0x520);
-   init->random=recoil?(active?retake:ordinary):stride&&rank==1?walk:active?heat_start:direct;
-   /* Seed 2 chooses 20D9A8. Seed 18 misses it and reaches 20CED8
-    * with low five bits 19, distinguishing the rank-two four-bit test. */
-   if(trial==3||trial==4)gh_game_mt_seed_0030f2b0(&init->random,trial==3?2:18);
-   gh_game_mt expected=init->random;const gh_game_mt before=expected;
-   if(trial>=5)switch(trial){
-    case 5:m->original_call.release_previous=0;break;
-    case 6:m->original_call.candidate_offset+=4;break;
-    case 7:m->original_call.blend_frames++;break;
-    case 8:a[0x3ac]^=1;break;
-    case 9:m->sequence_time++;break;
-    case 10:enemy->entry.resource.source.generation++;break;
-    case 11:put(a+0x560,0);break;
-    case 12:a[0x17bd]=1;break;
-    case 13:m->b.borrowed_resource_handle=1;break;
-    case 14:put(player->bytes+0x15f4,0x500);break;
-    case 15:put(a+0x548,0x00180142);break;
-    case 16:put(a+0x16e8,181);break;
-    case 17:put(a+0x2f4,0x10600);break;
-    case 18:if(recoil)put(a+0x17ac,297);else put(a+0x16d0,0x04200002);break;
-    case 19:if(recoil)put(a+0x17b4,24);else put(a+0x6ec,1);break;
-    case 20:if(recoil){put(a+0x17ac,initial);a[0x17ca]=10;}else put(a+0x16d4,0x08000400);break;
-    case 21:a[0x3ac]^=0x10;break;
-   }
-   gh_enemy202_hit_call hit={0};
-   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
-   if(trial>=5&&trial!=16){
-    C(status&&!hit.phase&&(word(a+0x548)>>16)==(trial==15?24:initial)&&!word(a+0x16e8)&&!word(init->heat+4)&&
-      !memcmp(&before,&init->random,sizeof(before)));continue;
-   }
-   if(trial==16){
-    C(status&&pc==0x26ecd0&&hit.phase==14&&(word(a+0x548)>>16)==310&&word(a+0x16e8)==201);
-    C(gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&pc==0x26ecd0&&
-      word(a+0x16e8)==201&&!memcmp(&before,&init->random,sizeof(before)));continue;
-   }
-   uint32_t state=amplified||air?0x701:0x101;
-   if(!amplified&&!active){
-    if(air||rank==2){
-     C(!gh_game_mt_next_0030f348(&expected,&draw));
-     if(!trial)C(draw==(recoil?864697374u:1343832029u));
-     if(!(draw&3u))state=air?0x901:0x7000;
-    }
-    if(state==0x101){
-     C(!gh_game_mt_next_0030f348(&expected,&draw));
-     if((draw&(rank==2?15:31))==3){state=0xa00;if((draw&31)==19)covered|=1;}
-     else C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(group&&row==0x150&&sample==20){
+    for(unsigned fault=0;fault<(dim?5u:3u);fault++){
+     if(!fault)a[0x17c3]^=1;
+     if(fault==1)m->original_call.flags^=2;
+     if(fault==2)put(a+0x16d0,word(a+0x16d0)|0x4000);
+     if(fault==3)put(a+0x16ec,0);
+     if(fault==4)put(a+0x16ec,301);
+     gh_enemy202_hit_call rejected={0};const gh_game_mt prior=init->random;
+     C(gh_enemy202_hit_0020a178(&rejected,enemy,player,1,&pc)&&!rejected.phase&&
+        word(a+0x548)==0x01420142&&!memcmp(&prior,&init->random,sizeof(prior)));
+     *m=bound;memcpy(a,baseline,sizeof(actor));
     }
    }
-   if(state==0x7000)covered|=2;
-   const int reacted=state==0x101||state==0x701;
-   const unsigned hp=reacted?initial-(amplified?24:12)*(active?2:1):initial;
-   if(status||word(a+0x2f4)!=state||memcmp(&expected,&init->random,sizeof(before)))
-    fprintf(stderr,"CARD_TRI row%X trial%u pc%X phase%u hp%u pressure%u mt%u/%u state%X/%X\n",
-     row,trial,pc,hit.phase,word(a+0x548)>>16,word(a+0x16e8),init->random.index,expected.index,word(a+0x2f4),state);
-   C(!status&&hit.phase==5&&hit.reacted==reacted&&word(a+0x2f4)==state&&(word(a+0x548)>>16)==hp&&
-     word(a+0x16e8)==(rank==2&&!dim?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
-   C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&(word(a+0x548)>>16)==hp&&
-     word(a+0x16e8)==(rank==2&&!dim?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
-   if(amplified){
-    C(gh_enemy_em27_critical_post(m->b.model));
-    const gh_actor_motion committed=*m;
-    m->original_call.release_previous=0;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
-    m->original_call.candidate_offset+=4;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
-    m->sequence_time+=1;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
-    if(!group&&row==0x138&&sample==14&&!trial)
-      C(!arena_critical_voice(enemy,disc,elf,elfBytes));
-   }else C(!gh_enemy_em27_critical_post(m->b.model));
-   if(reacted){
-    C(!gh_game_mt_next_0030f348(&expected,&draw));
-    if(active)C(draw==(recoil?211259843u:4065897754u));
-    if(stride&&rank==1)C(draw==3352957812u&&hp==310);
-    if(recoil)C(hp==(active?250:298)&&word(a+0x17ac)==initial&&word(a+0x17b4)==12&&
-      (active||draw==3662084139u));
-    C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(15u<<(draw&1u))*(amplified?3u:1u)&&
-      !memcmp(&expected,&init->random,sizeof(before)));
-    hit.phase=9;status=gh_enemy202_impact_00271810(&hit,enemy,player,&pc);
-    if(status)fprintf(stderr,"CARD_IMPACT row%X trial%u pc%X phase%u\n",row,trial,pc,hit.phase);
-    C(!status&&hit.phase==10);
-    if(active&&!amplified)C(!hit.impact.bank&&hit.impact.index==0x40);
-    if(amplified)C(hit.impact.bank==0x58&&hit.impact.index==(init->enemies[0x538]?0:0x12));
-    if(!group&&amplified&&row==0x138&&sample==14){
-     const gh_game_mt prior=init->random;
-     const gh_actor_motion retained=*m;
-     const uint32_t hp0=word(a+0x17ac);
-     for(unsigned bad=0;bad<6;++bad){
-      gh_enemy202_move rejected={.stage=8,.dispatch_pc=0x24c0f0};
-      if(bad==0)put(a+0x17ac,hp0+1);
-      if(bad==1)put(a+0x17b4,12);
-      if(bad==2)m->original_call.release_previous=0;
-      if(bad==3)++m->original_call.candidate_offset;
-      if(bad==4)++enemy->entry.resource.source.generation;
-      if(bad==5)put(a+0x6ec,1);
-      C(gh_enemy202_move_00208be0(&rejected,enemy,player,elf,elfBytes)&&
-         rejected.frontier==0x24c0f0&&!rejected.state1_phase&&!memcmp(&prior,&init->random,sizeof(prior)));
-      *m=retained;put(a+0x17ac,hp0);put(a+0x17b4,24);put(a+0x6ec,0);enemy->entry.resource=resource;
+   const unsigned trials=recoil?22u:row==0xb0?21u:!i?17u:3u;
+   for(unsigned trial=0;trial<trials;trial++){
+    if(recoil&&(trial==1||trial==3||trial==4))continue;
+    if((stride||recoil)&&trial==16)continue;
+    *m=bound;memcpy(a,baseline,sizeof(actor));enemy->entry.resource=resource;
+    memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+    const unsigned rank=trial==1?1:2;uint32_t draw=0;
+    const int active=trial==2||trial==14||trial==15;init->heat[0x10]=(uint8_t)active;
+    const unsigned initial=recoil?(active?274:310):322;
+    if(recoil){
+     put(a+0x548,(initial<<16)|322);put(a+0x760,active?1032904264u:1007530478u);
+     put(a+0x17ac,active?298:322);put(a+0x17b4,12);
+    }
+    put(player->bytes+0x15f4,active?0x510:0x520);
+    init->random=recoil?(active?retake:ordinary):stride&&rank==1?walk:active?heat_start:direct;
+    /* Seed 2 chooses 20D9A8. Seed 18 misses it and reaches 20CED8
+     * with low five bits 19, distinguishing the rank-two four-bit test. */
+    if(trial==3||trial==4)gh_game_mt_seed_0030f2b0(&init->random,trial==3?2:18);
+    gh_game_mt expected=init->random;const gh_game_mt before=expected;
+    if(trial>=5)switch(trial){
+     case 5:m->original_call.release_previous=0;break;
+     case 6:m->original_call.candidate_offset+=4;break;
+     case 7:m->original_call.blend_frames++;break;
+     case 8:a[0x3ac]^=1;break;
+     case 9:m->sequence_time++;break;
+     case 10:enemy->entry.resource.source.generation++;break;
+     case 11:put(a+0x560,0);break;
+     case 12:a[0x17bd]=1;break;
+     case 13:m->b.borrowed_resource_handle=1;break;
+     case 14:put(player->bytes+0x15f4,0x500);break;
+     case 15:put(a+0x548,0x00180142);break;
+     case 16:put(a+0x16e8,181);break;
+     case 17:put(a+0x2f4,0x10600);break;
+     case 18:if(recoil)put(a+0x17ac,297);else put(a+0x16d0,0x04200002);break;
+     case 19:if(recoil)put(a+0x17b4,24);else put(a+0x6ec,1);break;
+     case 20:if(recoil){put(a+0x17ac,initial);a[0x17ca]=10;}else put(a+0x16d4,0x08000400);break;
+     case 21:a[0x3ac]^=0x10;break;
+    }
+    gh_enemy202_hit_call hit={0};
+    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
+    if(trial>=5&&trial!=16){
+     C(status&&!hit.phase&&(word(a+0x548)>>16)==(trial==15?24:initial)&&!word(a+0x16e8)&&!word(init->heat+4)&&
+       !memcmp(&before,&init->random,sizeof(before)));continue;
+    }
+    if(trial==16){
+     C(status&&pc==0x26ecd0&&hit.phase==14&&(word(a+0x548)>>16)==310&&word(a+0x16e8)==201);
+     C(gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&pc==0x26ecd0&&
+       word(a+0x16e8)==201&&!memcmp(&before,&init->random,sizeof(before)));continue;
+    }
+    uint32_t state=amplified||air?0x701:0x101;
+    if(!amplified&&!active){
+     if(air||rank==2){
+      C(!gh_game_mt_next_0030f348(&expected,&draw));
+      if(!trial)C(draw==(recoil?864697374u:1343832029u));
+      if(!(draw&3u))state=air?0x901:0x7000;
      }
-     gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
-     status=gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes);
-     fprintf(stderr,"CARD_5E0 row%X trial%u status%u pc%X phase%u state%X mt%u/%u\n",
-       row,trial,status,fall.frontier,fall.state1_phase,word(a+0x2f4),init->random.index,prior.index);
-     C(status&&fall.frontier==0x2a8608&&fall.state1_phase==8&&fall.reaction_resource_offset==0x5e0&&
-       m->motion.offset==word(resource.bytes+0x5e0)&&m->sequence_offset==word(resource.bytes+0x5e4)&&
-       m->original_call.complete&&m->original_call.release_previous&&m->original_call.blend_frames==5&&
-       !memcmp(&prior,&init->random,sizeof(prior)));
-     ++enemy->entry.resource.source.generation;
-     C(gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes)&&fall.frontier==0x253de8);
-     enemy->entry.resource=resource;
-     C(gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes)&&fall.frontier==0x2a8608&&
-       fall.state1_phase==8&&!memcmp(&prior,&init->random,sizeof(prior)));
-     if(!trial)check_card_falling_take(disc,enemy,player,elf,elfBytes);
+     if(state==0x101){
+      C(!gh_game_mt_next_0030f348(&expected,&draw));
+      if((draw&(rank==2?15:31))==3){state=0xa00;if((draw&31)==19)covered|=1;}
+      else C(!gh_game_mt_next_0030f348(&expected,&draw));
+     }
     }
-    if((!i&&!trial)||(i==1&&active)||(row==0xb0&&rank==1)||recoil){
-     put(a+0x104,0);
-     stamp9_6b_sound_probe sounds={.pause=1};m->b.sound_context=&sounds;
-     gh_enemy202_move move={.stage=8,.pending_ai_pc=0x24da80,.state1_phase=6};
-     status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
-     C(status&&move.frontier==0x2cba48&&move.substate67_motion.complete&&move.substate67_motion.release_previous);
-     const size_t pair=m->motion.offset==word(resource.bytes+0x2e0)?0x2e0:0x2e8;
-     C(m->motion.offset==word(resource.bytes+pair)&&m->sequence_offset==word(resource.bytes+pair+4));
-     sounds.pause=0;
-     status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
-     if(!status||move.frontier!=0x26ef60)fprintf(stderr,"CARD_MOVE row%X status%u pc%X sub%u phase%u step%u\n",row,status,move.frontier,move.substate67_stage,move.state1_phase,a[0x2f6]);
-     C(status&&move.frontier==0x26ef60&&word(a+0x2f4)==0x10101&&word(a+0x17b4)==12);
-     /* The 24E330 countdown tail still requires the completed C1. */
-     init->heat[0x10]=0;put(a+0x5f4,0);put(a+0x604,0x40000000u);
-     const uint32_t previous=word(a+0x17ac);
-     for(unsigned trial_wait=0;trial_wait<3;trial_wait++){
-      const int bad=trial_wait<2;
-      m->original_call.release_previous=(uint8_t)(trial_wait!=0);
-      put(a+0x17ac,previous+(trial_wait==1));
-      move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24da80,.state1_phase=16};
+    if(state==0x7000)covered|=2;
+    const int reacted=state==0x101||state==0x701;
+    const unsigned hp=reacted?initial-(amplified?24:12)*(active?2:1):initial;
+    if(status||word(a+0x2f4)!=state||memcmp(&expected,&init->random,sizeof(before)))
+     fprintf(stderr,"CARD_TRI row%X trial%u pc%X phase%u hp%u pressure%u mt%u/%u state%X/%X\n",
+      row,trial,pc,hit.phase,word(a+0x548)>>16,word(a+0x16e8),init->random.index,expected.index,word(a+0x2f4),state);
+    C(!status&&hit.phase==5&&hit.reacted==reacted&&word(a+0x2f4)==state&&(word(a+0x548)>>16)==hp&&
+      word(a+0x16e8)==(rank==2&&!dim?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
+    C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&(word(a+0x548)>>16)==hp&&
+      word(a+0x16e8)==(rank==2&&!dim?20:0)&&!memcmp(&expected,&init->random,sizeof(before)));
+    if(amplified){
+     C(gh_enemy_em27_critical_post(m->b.model));
+     const gh_actor_motion committed=*m;
+     m->original_call.release_previous=0;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
+     m->original_call.candidate_offset+=4;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
+     m->sequence_time+=1;C(!gh_enemy_em27_critical_post(m->b.model));*m=committed;
+     if(!group&&row==0x138&&sample==14&&!trial)
+       C(!arena_critical_voice(enemy,disc,elf,elfBytes));
+    }else C(!gh_enemy_em27_critical_post(m->b.model));
+    if(reacted){
+     C(!gh_game_mt_next_0030f348(&expected,&draw));
+     if(active)C(draw==(recoil?211259843u:4065897754u));
+     if(stride&&rank==1)C(draw==3352957812u&&hp==310);
+     if(recoil)C(hp==(active?250:298)&&word(a+0x17ac)==initial&&word(a+0x17b4)==12&&
+       (active||draw==3662084139u));
+     C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(15u<<(draw&1u))*(amplified?3u:1u)&&
+       !memcmp(&expected,&init->random,sizeof(before)));
+     hit.phase=9;status=gh_enemy202_impact_00271810(&hit,enemy,player,&pc);
+     if(status)fprintf(stderr,"CARD_IMPACT row%X trial%u pc%X phase%u\n",row,trial,pc,hit.phase);
+     C(!status&&hit.phase==10);
+     if(active&&!amplified)C(!hit.impact.bank&&hit.impact.index==0x40);
+     if(amplified)C(hit.impact.bank==0x58&&hit.impact.index==(init->enemies[0x538]?0:0x12));
+     if(!group&&amplified&&row==0x138&&sample==14){
+      const gh_game_mt prior=init->random;
+      const gh_actor_motion retained=*m;
+      const uint32_t hp0=word(a+0x17ac);
+      for(unsigned bad=0;bad<6;++bad){
+       gh_enemy202_move rejected={.stage=8,.dispatch_pc=0x24c0f0};
+       if(bad==0)put(a+0x17ac,hp0+1);
+       if(bad==1)put(a+0x17b4,12);
+       if(bad==2)m->original_call.release_previous=0;
+       if(bad==3)++m->original_call.candidate_offset;
+       if(bad==4)++enemy->entry.resource.source.generation;
+       if(bad==5)put(a+0x6ec,1);
+       C(gh_enemy202_move_00208be0(&rejected,enemy,player,elf,elfBytes)&&
+          rejected.frontier==0x24c0f0&&!rejected.state1_phase&&!memcmp(&prior,&init->random,sizeof(prior)));
+       *m=retained;put(a+0x17ac,hp0);put(a+0x17b4,24);put(a+0x6ec,0);enemy->entry.resource=resource;
+      }
+      gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
+      status=gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes);
+      fprintf(stderr,"CARD_5E0 row%X trial%u status%u pc%X phase%u state%X mt%u/%u\n",
+        row,trial,status,fall.frontier,fall.state1_phase,word(a+0x2f4),init->random.index,prior.index);
+      C(status&&fall.frontier==0x2a8608&&fall.state1_phase==8&&fall.reaction_resource_offset==0x5e0&&
+        m->motion.offset==word(resource.bytes+0x5e0)&&m->sequence_offset==word(resource.bytes+0x5e4)&&
+        m->original_call.complete&&m->original_call.release_previous&&m->original_call.blend_frames==5&&
+        !memcmp(&prior,&init->random,sizeof(prior)));
+      ++enemy->entry.resource.source.generation;
+      C(gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes)&&fall.frontier==0x253de8);
+      enemy->entry.resource=resource;
+      C(gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes)&&fall.frontier==0x2a8608&&
+        fall.state1_phase==8&&!memcmp(&prior,&init->random,sizeof(prior)));
+      if(!trial)check_card_falling_take(disc,enemy,player,elf,elfBytes);
+     }
+     if((!i&&!trial)||(i==1&&active)||(row==0xb0&&rank==1)||recoil){
+      put(a+0x104,0);
+      stamp9_6b_sound_probe sounds={.pause=1};m->b.sound_context=&sounds;
+      gh_enemy202_move move={.stage=8,.pending_ai_pc=0x24da80,.state1_phase=6};
       status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
-      if(!status||move.frontier!=(bad?0x24e334u:0x26ef60u))fprintf(stderr,"CARD_WAIT row%X bad%u status%u pc%X phase%u\n",row,bad,status,move.frontier,move.state1_phase);
-      C(status&&move.frontier==(bad?0x24e334u:0x26ef60u));
+      C(status&&move.frontier==0x2cba48&&move.substate67_motion.complete&&move.substate67_motion.release_previous);
+      const size_t pair=m->motion.offset==word(resource.bytes+0x2e0)?0x2e0:0x2e8;
+      C(m->motion.offset==word(resource.bytes+pair)&&m->sequence_offset==word(resource.bytes+pair+4));
+      sounds.pause=0;
+      status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
+      if(!status||move.frontier!=0x26ef60)fprintf(stderr,"CARD_MOVE row%X status%u pc%X sub%u phase%u step%u\n",row,status,move.frontier,move.substate67_stage,move.state1_phase,a[0x2f6]);
+      C(status&&move.frontier==0x26ef60&&word(a+0x2f4)==0x10101&&word(a+0x17b4)==12);
+      /* The 24E330 countdown tail still requires the completed C1. */
+      init->heat[0x10]=0;put(a+0x5f4,0);put(a+0x604,0x40000000u);
+      const uint32_t previous=word(a+0x17ac);
+      for(unsigned trial_wait=0;trial_wait<3;trial_wait++){
+       const int bad=trial_wait<2;
+       m->original_call.release_previous=(uint8_t)(trial_wait!=0);
+       put(a+0x17ac,previous+(trial_wait==1));
+       move=(gh_enemy202_move){.stage=8,.pending_ai_pc=0x24da80,.state1_phase=16};
+       status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
+       if(!status||move.frontier!=(bad?0x24e334u:0x26ef60u))fprintf(stderr,"CARD_WAIT row%X bad%u status%u pc%X phase%u\n",row,bad,status,move.frontier,move.state1_phase);
+       C(status&&move.frontier==(bad?0x24e334u:0x26ef60u));
+      }
      }
     }
    }
   }
- }
  }
  C(covered==3);
  printf("PASS %u registered attack samples across nine rows, mirrors and pressure states, three contact trials each\n",expanded);
