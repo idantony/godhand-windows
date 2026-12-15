@@ -12,17 +12,17 @@ static void tf_wall_radial_component(gh_game_effects *effects,const gh_title_pla
   uint8_t payload[0x400]={0};tf_put(payload+0x220,2);uint32_t pc=0;
   float xyz[3]={0};
   if(emitter.record.bytes!=group.bytes+16){
-   TM_CHECK(gh_effect_transform_wall_position_00301c20(payload,effects,&emitter,0,1,xyz,&pc)&&
+   TM_CHECK(gh_effect_transform_position_00301c20(payload,effects,&emitter,0,1,xyz,&pc)&&
       pc==0x301c20&&word(payload+0x220)==2);continue;
   }
   gh_effect_emitter_view bad=emitter;bad.selector=NULL;
-  TM_CHECK(gh_effect_transform_wall_position_00301c20(payload,effects,&bad,0,1,xyz,&pc)&&pc==0x301c20&&
-    gh_effect_transform_wall_position_00301c20(payload,effects,&emitter,0,2,xyz,&pc)&&pc==0x301c20&&
+  TM_CHECK(gh_effect_transform_position_00301c20(payload,effects,&bad,0,1,xyz,&pc)&&pc==0x301c20&&
+    gh_effect_transform_position_00301c20(payload,effects,&emitter,0,2,xyz,&pc)&&pc==0x301c20&&
     word(payload+0x220)==2&&!xyz[0]&&!xyz[1]&&!xyz[2]);
   /* This EST varies angle (2B8=100), not amplitude (2B9=0).
    * LCG(2) yields -1.484995 rad and the XY radius is 0.3. */
   TM_CHECK(emitter.record.bytes[0x2b8]==100&&!emitter.record.bytes[0x2b9]&&
-    !gh_effect_transform_wall_position_00301c20(payload,effects,&emitter,0,1,xyz,&pc)&&!pc&&
+    !gh_effect_transform_position_00301c20(payload,effects,&emitter,0,1,xyz,&pc)&&!pc&&
     word(payload+0x220)==0x305f0c13u&&xyz[0]>-.29891f&&xyz[0]<-.29888f&&
     xyz[1]>.02569f&&xyz[1]<.02573f&&!xyz[2]);
  }
@@ -303,6 +303,19 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
       word(v.payload+0x220)==seeds[i]&&word(v.payload+0xf0)==(i?0x44fd58:0x44fc98));
     if(i==14)TM_CHECK(!v.model&&!v.part&&row[0xbe]==0xfc);
     else TM_CHECK(v.model==m->b.model&&v.part==v.model->parts+row[0xbe]);
+    if(i>=8&&i<=13){
+     uint8_t next[0x400]={0};tf_put(next+0x220,2);
+     float position[3]={0};uint32_t pc=0;gh_effect_emitter_view bad=v;
+     ++bad.serial;
+     TM_CHECK(gh_effect_transform_position_00301c20(next,fx.storage.effects,&bad,0,1,position,&pc)&&
+       pc==0x301c20&&word(next+0x220)==2);
+     bad=v;bad.part=v.model->parts;
+     TM_CHECK(gh_effect_transform_position_00301c20(next,fx.storage.effects,&bad,0,1,position,&pc)&&
+       pc==0x301c20&&word(next+0x220)==2);
+     TM_CHECK(!gh_effect_transform_position_00301c20(next,fx.storage.effects,&v,0,1,position,&pc)&&
+       !pc&&word(next+0x220)==0x305f0c13u&&position[0]<-.1992f&&position[0]>-.1994f&&
+       position[1]>.0256f&&position[1]<(i==8?.043f:.0258f)&&!position[2]);
+    }
     if(!i){
      first_slot=slot;
      TM_CHECK(!memcmp(v.payload+0x240,row+0x248,12)&&word(v.payload+0x24c)==0x3f800000&&!v.payload[0x254]);
@@ -332,9 +345,16 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
    TM_CHECK(!gh_effects_frame_set_speed_00292f38(&globals,e->b.init,&globals.canonical_ratio_754c48,0x3f800000));
    tf_put((uint8_t*)e->b.work+0x574,0x3f800000);
    gh_game_effects_frame frame_fx={.emitter_index=first_slot};
+   gh_display_state display={0};
+   TM_CHECK(!gh_display_state_from_elf(&display,e->b.boot_elf,e->b.boot_elf_bytes)&&
+     !gh_display_static_initialize_002a48a8(&display,1,0xffff));
+   /* As in the ESP07 projection fixture, use a controlled matrix only
+    * on this component's camera, independent of the gameplay capture. */
+   const float matrix[16]={[12]=2048,[13]=2000,[15]=1};
+   memcpy(camera.fields,matrix,sizeof(matrix));
    const gh_effects_frame_bindings fb={.storage=fx.storage,.work=e->b.work,.init=e->b.init,
     .globals=&globals,.profile=&profile,.clock=rise_clock,.clock_context=&ticks,.atan_coeff=b->atan_coeff,
-    .policy=GH_STATIC_BINARY32_REFERENCE,.actors=b->actors,.current_player=player,.camera=&camera};
+    .policy=GH_STATIC_BINARY32_REFERENCE,.actors=b->actors,.current_player=player,.camera=&camera,.display=&display};
    /* A real 304A48 pause after 2FA350 consumed one tick. */
    root.payload[0x18a]=3;
    gh_effect_status update=gh_game_effects_frame_update_0030f228(&frame_fx,&fb);
@@ -366,6 +386,42 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
    }
    fprintf(stderr,"TF_BURST born%u elapsed%x MT%u->%u\n",born,word(root.payload+0x228),expected.index,e->b.init->random.index);
    TM_CHECK(!update&&born==12&&word(root.payload+0x228)==0x3f800000);
+   /* Use the same engine and owner for the delayed emitters. Row 8 starts
+    * ten clocks after the radial burst. Verify all six move past creation. */
+   unsigned moved=0,distortion=0;
+   for(unsigned age=2;age<=62;++age){
+    frame_fx=(gh_game_effects_frame){.emitter_index=first_slot};
+    update=gh_game_effects_frame_update_0030f228(&frame_fx,&fb);
+    if(update)fprintf(stderr,"TF_FADE clock%u pc%08x status%u stage%u emitter%u/%u first%u esp%u/%u child%u step%u\n",
+      age,frame_fx.frontier,update,frame_fx.stage,frame_fx.emitter_index,frame_fx.emitter_stage,
+      first_slot,frame_fx.esp_index,frame_fx.esp_stage,frame_fx.esp_call.slot,frame_fx.esp_call.stage);
+    TM_CHECK(!update);
+    if(age==11||age==12){
+     for(unsigned index=0;index<1024;++index){
+      gh_effect_esp_view child;
+      if(gh_effect_create_esp_at(fx.storage.effects,index,&child)||child.actor!=root.actor||
+         word(child.payload+0x23a)!=0x003d0058u)continue;
+      if(age==12&&child.type==7){
+       gh_effect_esp_view stale=child;++stale.serial;
+       TM_CHECK(child.record.bytes==est[0].bytes+16+7*0x2f0&&child.initialized&&
+         gh_effect_esp_type7_record_bound(fx.storage.effects,&child)&&
+         !gh_effect_esp_type7_record_bound(fx.storage.effects,&stale)&&
+         child.payload[0x2cc]==30&&child.payload[0x2ce]==3&&globals.distortion_ready_61b644&&
+         word(child.payload+0x2c0)==0x43800000&&word(child.payload+0x2c4)==0x43300000&&
+         word(child.payload+0x2c8)==0x46c35000);
+       ++distortion;
+      }
+      if(age!=11)continue;
+      for(unsigned i=8;i<=13;i++)if(child.record.bytes==est[0].bytes+16+i*0x2f0){
+       TM_CHECK(child.initialized&&!child.type&&gh_effect_devil_esp_is_bound(fx.storage.effects,&child)&&
+         word(child.payload+0x26c)&&word(child.payload+0x270));
+       moved|=1u<<(i-8);
+      }
+     }
+    }
+   }
+   TM_CHECK(moved==63&&distortion==1);
+   puts("PASS transform 58:3D radial slots, 301C20 and 2FD610, all six rows through 62 clocks");
   }
  }
  puts("PASS own220 0202 special fade: C1 release, 15/18, one FF tally, no early reward, 58:3D retry");

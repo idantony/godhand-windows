@@ -894,13 +894,23 @@ static int transform_wall_radial(const gh_game_effects *effects,gh_effect_view r
         !r[0xbe]&&!r[0x128]&&!r[0x133]&&!r[0x136]&&r[0x28e]==2;
 }
 
+/* CORE58:3D rows with the radial bit share the same type-0 operation as
+ * the wall effect. The issuer authenticates the actual row and actor. */
+static int transform_fade_radial(gh_effect_view record)
+{
+    const uint8_t *r=record.bytes;
+    return r&&record.size==0x2f0&&!r[0x128]&&!r[0x133]&&!r[0x136]&&
+        (int8_t)r[0xbe]>=0&&word(r)==0x1efee010u&&
+        (word(r+4)==0x00a80000u||word(r+4)==0x00e80000u);
+}
+
 static gh_effect_status position_init_scaled(uint8_t p[0x400], gh_effect_view record,
-    int mirrored,float amplitude_scale,float position[3],uint32_t *frontier,int transform_wall) {
+    int mirrored,float amplitude_scale,float position[3],uint32_t *frontier,int transform_radial) {
     if (!frontier) return GH_EFFECT_ARGUMENT;
     *frontier = 0x301c20;
     if (!p || !record.bytes || record.size < 0x2f0 || !position) return GH_EFFECT_ARGUMENT;
     const uint8_t *r = record.bytes;
-    if ((!transform_wall&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
+    if ((!transform_radial&&r[0x133] != 0x14 && r[0x133] != 9 && !gh_effect_esp08_screen_row(record)&& !gh_effect_player_stun_row(record) &&
          !gh_effect_roulette_release_radial_row(record)&&
          !(amplitude_scale==1.0f && (core0b_radial_profile(record)||core0c_radial_profile(record)||
            core40_radial_profile(record)||ev04_radial_profile(record)))) || !isfinite(amplitude_scale) ||
@@ -944,17 +954,20 @@ gh_effect_status gh_effect_position_init_scaled_00301c20(uint8_t p[0x400],gh_eff
     return position_init_scaled(p,record,mirrored,scale,position,frontier,0);
 }
 
-/* 301C20 tests row flags4 bit 21. The explicit part-zero 58:1 group
- * sets it only on the first emitter. Keep the canonical group and owner
+/* 301C20 tests row flags4 bit 21. Keep the canonical group and owner
  * check outside the generic numeric helper. */
-gh_effect_status gh_effect_transform_wall_position_00301c20(uint8_t p[0x400],
+gh_effect_status gh_effect_transform_position_00301c20(uint8_t p[0x400],
     const gh_game_effects *effects,const gh_effect_emitter_view *v,int mirrored,float scale,float position[3],uint32_t *frontier)
 {
     if(!frontier)return GH_EFFECT_ARGUMENT;
     *frontier=0x301c20;
-    if(!v||!v->payload||v->payload_size!=0x260||word(v->payload+0x18c)!=0x00010058u||
-       scale!=1.0f||!gh_effect_knockdown_emitter_is_bound(v)||
-       !transform_wall_radial(effects,v->record))return GH_EFFECT_UNSUPPORTED;
+    if(!v||!v->payload||v->payload_size!=0x260||scale!=1.0f)return GH_EFFECT_UNSUPPORTED;
+    const uint32_t tag=word(v->payload+0x18c);
+    const int wall=tag==0x00010058u&&gh_effect_knockdown_emitter_is_bound(v)&&
+        transform_wall_radial(effects,v->record);
+    const int fade=tag==0x003d0058u&&gh_effect_devil_emitter_is_bound(effects,v)&&
+        transform_fade_radial(v->record);
+    if(!wall&&!fade)return GH_EFFECT_UNSUPPORTED;
     return position_init_scaled(p,v->record,mirrored,scale,position,frontier,1);
 }
 
@@ -1025,7 +1038,9 @@ static gh_effect_status position_move(gh_game_effects *effects, unsigned slot,
         gh_effect_player_attachment_esp_is_bound(effects,v);
     const int wall=v->type==0&&word(v->payload+0x23a)==0x00010058u&&
         gh_effect_knockdown_esp_is_bound(effects,v)&&transform_wall_radial(effects,v->record);
-    int supported=v->type==0x14||collateral||roulette||wall||
+    const int fade=v->type==0&&word(v->payload+0x23a)==0x003d0058u&&
+        gh_effect_devil_esp_is_bound(effects,v)&&transform_fade_radial(v->record);
+    int supported=v->type==0x14||collateral||roulette||wall||fade||
         (v->type==0&&gh_effect_player_stun_row(v->record)&&gh_effect_player_attachment_esp_is_bound(effects,v))||(v->type==9&&gh_effect_esp_trail_is_bound(effects,v))||
         (v->type==8&&gh_effect_esp08_screen_row(v->record)&&!v->actor&&!v->selector&&v->parent_emitter==-1);
     if (!supported || (flags & 0x10200000u) != 0x00200000u || (flags & 0x100000u))

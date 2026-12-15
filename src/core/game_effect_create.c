@@ -5131,6 +5131,15 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
     !v->record.bytes||v->record.size!=0x2f0||v->record.bytes[0x133]!=7)
     return 0;
  const uint32_t tag=w(v->payload+0x23a);
+ if(tag==0x003d0058u){
+  /* 25F690's only distortion row. Reuse 2E9BA0 / 2E9C30 and the
+   * existing scene warp using the registered transform's actual group. */
+  const uint8_t *r=v->record.bytes;
+  return !w(v->payload+0x10c)&&v->target120_known_null&&!w(v->payload+0x120)&&
+      gh_effect_devil_esp_is_bound(e,v)&&!r[0xbe]&&w(r)==0x1e3e0010u&&w(r+4)==0x00800000u&&
+      w(r+0x13c)==0x41c80000u&&!w(r+0x140)&&w(r+0x144)==0x40200000u&&!w(r+0x150)&&
+      w(r+0x16c)==30&&w(r+0x170)==2;
+ }
  if(tag==0x000b00a8u||tag==0x001400a8u)
   return !w(v->payload+0x10c)&&em03_sequence_effect_bound(e,v->record,v->actor,v->selector,tag);
  if(tag==0x001900a8u){
