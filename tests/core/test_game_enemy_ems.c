@@ -947,6 +947,52 @@ int main(int argc,char **argv)
         CHECK(!gh_enemy_manager_get_00290868(init,stamp,&enemy)&&enemy&&
               word(enemy->view.bytes+0x16c0)==0x497423fe&&word(enemy->view.bytes+0x16c4)==2&&
               (word(enemy->view.bytes+0x16d0)&0x20000000u));
+        if(stamp==24){
+            gh_enemy_ems_live live;
+            uint32_t handle=0;
+            CHECK(!gh_enemy_ems_handle_for_actor(owner,enemy,&handle)&&
+                !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+            gh_enemy_actor *actor=live.enemy202;
+            gh_actor_motion *motion=&actor->motion.motion;
+            const gh_actor_motion original=*motion;
+            const gh_game_mt random=init->random;
+            const float *rate=actor->b.canonical_rate;
+            uint8_t *p=enemy->view.bytes,prior[GH_EM202_BYTES],paused[GH_EM202_BYTES];
+            CHECK(word(p+0x564)==0x202&&!p[0x1650]&&!actor->timers.held&&
+                !actor->timers.room_weapon_handle&&word(p+0x2f4)==0x100);
+            memcpy(prior,p,sizeof(prior));
+            actor->b.canonical_rate=NULL;
+            for(unsigned walk=0;walk<2;walk++){
+                const unsigned pc=walk?0x218c48:0x20fbb8;
+                if(walk)memcpy(p+0x2f4,&(uint32_t){0x1300},4);
+                gh_enemy202_move move={.stage=10,.pending_ai_pc=pc};
+                memcpy(paused,p,sizeof(paused));
+                for(unsigned trial=0;trial<3;trial++){
+                    if(!trial)actor->entry.request.entry_number++;
+                    if(trial==1)actor->timers.room_weapon_stage=1;
+                    if(trial==2)motion->b.borrowed_resource_handle=1;
+                    CHECK(gh_enemy202_move_00208be0(&move,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                        move.frontier==pc&&!move.substate67_motion.active&&!memcmp(p,paused,sizeof(paused))&&
+                        !memcmp(&random,&init->random,sizeof(random)));
+                    if(!trial)actor->entry.request.entry_number--;
+                    actor->timers.room_weapon_stage=0;motion->b.borrowed_resource_handle=0;
+                }
+                for(unsigned retry=0;retry<2;retry++){
+                    CHECK(gh_enemy202_move_00208be0(&move,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
+                    const gh_actor_motion_call *call=&move.substate67_motion;
+                    if(!call->complete)fprintf(stderr,"MD4 entry walk%u pc%X\n",walk,move.frontier);
+                    CHECK(call->complete&&call->release_previous&&call->blend_frames==(walk?10:0)&&
+                        call->motion_offset==word(model_data+(walk?0x660:0x648))&&
+                        call->candidate_offset==word(model_data+(walk?0x664:0x9c))&&
+                        word(p+0x5f0)==(walk?90:30)&&!memcmp(&random,&init->random,sizeof(random)));
+                    if(retry)CHECK(!memcmp(paused,p,sizeof(paused)));
+                    memcpy(paused,p,sizeof(paused));
+                }
+                memcpy(p,prior,sizeof(prior));*motion=original;
+            }
+            actor->b.canonical_rate=rate;
+            puts("PASS REL1780 unarmed MD4: 648/9C entry and mode2 660/664, six owner negatives, retry and MT");
+        }
     }
     CHECK(word(target->alias_f0)==0x40370a3d&&word(target->alias_f0+8)==0xc27bae14&&
           !memcmp(target->alias_f0,target->bytes+0x490,12)&&
