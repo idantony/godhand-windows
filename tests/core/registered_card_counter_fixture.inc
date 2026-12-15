@@ -20,15 +20,18 @@ static void check_card_counter(gh_enemy_actor *enemy,gh_title_player_view *playe
   {0x11500,0x144,7},{0x11500,0x12c,14},{0x11500,0x150,16},{0x11500,0x18c,28},
   {0x11500,0x19c,16},{0x11500,0x1ac,24},{0x11500,0x21c,40},{0x11500,0x6b8,62},
   {0x11600,0x138,61},{0x14200,0x1b8,33},{0x10101,0x2e0,41},{0x10101,0x2e8,32},
-  {0x10500,0xb0,11},{0x10600,0xc0,12},{0x10700,0xb8,14},{0x10900,0xcc,10},{0x1010900,0xd4,9}};
+  {0x10500,0xb0,11},{0x10600,0xc0,12},{0x10700,0xb8,14},{0x10900,0xcc,10},{0x1010900,0xd4,9},
+  {0x16c00,0x3c4,0},{0x16c00,0x3cc,1},{0x16c00,0x3d4,2},{0x16c00,0x3dc,3},
+  {0x16c00,0x3e4,35},{0x16c00,0x3ec,5}};
  memcpy(score,&(uint16_t){1000},2);memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
  put(player->bytes+0x15f4,0x520);
  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
   const unsigned row=cases[i].row,seq=row+(row==0x6b8?8:4),sample=cases[i].sample;
-  const int stride=row<0x100,recoil=cases[i].state==0x10101;
+  const int recovery=cases[i].state==0x16c00;
+  const int stride=row<0x100||recovery,recoil=cases[i].state==0x10101;
   uint16_t flags[256];
   C(test_attack_intervals(r.bytes,r.file_extent,row,seq,flags,256)>sample&&!(flags[sample]&0x12c));
-  for(unsigned mirror=0;mirror<=(cases[i].state==0x11500||cases[i].state==0x11600);mirror++){
+  for(unsigned mirror=0;mirror<=(recovery||cases[i].state==0x11500||cases[i].state==0x11600);mirror++){
    *m=old;m->sequence_valid=0;memcpy(a,actor,sizeof(actor));
    turn_release_probe release={0};m->b.effect=turn_release;m->b.context=&release;
    put(a+0x2f4,cases[i].state);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirror;
@@ -101,5 +104,5 @@ static void check_card_counter(gh_enemy_actor *enemy,gh_title_player_view *playe
  }
  *m=old;memcpy(a,actor,sizeof(actor));init->random=saved_mt;memcpy(init->heat,heat,sizeof(heat));
  put(score,saved_score);put(player->bytes+0x15f4,player_flags);
- puts("PASS EM27 17 interrupted rows, both attack mirrors, selector2 HP161, 23E6B0 retry and 3AC exit");
+ puts("PASS EM27 23 interrupted rows, both attack and 6C mirrors, selector2 HP161, 23E6B0 retry and 3AC exit");
 }

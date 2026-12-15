@@ -1,6 +1,7 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_recovery_rows.h"
 #include "game_enemy_md2_take.h"
 #include "game_enemy_counter_timer.h"
 #include "registered_em27_room363.h"
@@ -1004,6 +1005,17 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
  return arena_motion_sample_flags(m,p,row,blend,0,count,expected);
 }
 
+/* 23D134 publishes the same zero-event flag track on either side of
+ * the six ordinary recoveries. Caller checks the registered C1 owner,
+ * dependency and hit source before accepting the completed sample. */
+static int default_6c_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||(m->flags&~2u))return 0;
+ for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)
+    if(arena_motion_sample_flags(m,p,default_6c_rows[i],10,m->flags,0,0))return 1;
+ return 0;
+}
+
 /* 24DC38 draws the front recoil once. 20A4CC/20B528/20B960 and
  * 20D45C read neither the next frame nor bit 10 as a damage gate.
  * Match the published flags to the selected row's actual interval. */
@@ -1126,6 +1138,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
         {0x10500,0xb0},{0x10600,0xc0},{0x10700,0xb8},{0x01010700,0xb8},
         {0x10900,0xcc},{0x01010900,0xd4}};
     if(word(p+0x16d4)!=0x08000000u||flags)return 0;
+    if((post||action==0x16c00u)&&default_6c_sample(m,p))return 1;
     for(unsigned i=0;i<sizeof(strides)/sizeof(*strides);i++){
         const unsigned row=strides[i].row;
         if((post||action==strides[i].action||(action==0x02010900u&&(row==0xcc||row==0xd4)))&&

@@ -8,6 +8,7 @@
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
 #include "game_enemy_move.h"
+#include "game_enemy_recovery_rows.h"
 #include "game_effect_attack.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_motion_card_air.h"
@@ -9230,9 +9231,6 @@ static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t 
         !held && !room_weapon;
 }
 
-/* 43B0E0 selects these adjacent MOT/SEQ pairs after the 23C6A4 draw. */
-static const uint16_t default_6c_rows[]={0x3c4,0x3cc,0x3d4,0x3dc,0x3e4,0x3ec};
-
 /* Shared 23B968/23C620 recovery dispatch, native phase 0/1. */
 static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8_t *p)
 {
@@ -9363,7 +9361,6 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         uint32_t random=0;
         if(!boss&&!r101_em0f&&gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        static const uint16_t rows_6b[]={0x3c4,0x3cc,0x3d4,0x3dc,0x3ec};
         if(boss){
             /* EM14 and EM15 share the fixed unarmed 23C92C table entry. */
             s->reaction_resource_offset=0x1a98;
@@ -9393,13 +9390,13 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             /* 43AF58 -> 23CFF0 shares 23C168's low-bit pair. */
             s->reaction_resource_offset=(uint16_t)((random&1u)?0x1d68:0x1d70);
         }else if(substate6c){
-            s->reaction_resource_offset=default_6c_rows[random%6u];
+            s->reaction_resource_offset=default_6c_rows[random%DEFAULT_6C_COUNT];
             /* 23D100 selects the weapon row after the default draw. */
             if(p[0x2f7]||r101_held||r102_armed_6c||r100_armed_6c)s->reaction_resource_offset=0x3e4;
         }else{
             /* 23C308 overrides the default MT-selected resource when the
              * actor has a weapon. The default dispatch still draws once. */
-            s->reaction_resource_offset=r101_held?0x3e4:rows_6b[random%5u];
+            s->reaction_resource_offset=r101_held?0x3e4:default_6b_row(random);
         }
         s->substate67_stage=START_MOTION;
     }
@@ -12869,7 +12866,7 @@ static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p
         return bound_recovery_row(s,0x4b8)&&completed_registered_motion_call(s,0,10,flags);
     }
     if(!completed_registered_motion_call(s,0,10,flags))return 0;
-    for(unsigned i=0;i<sizeof(default_6c_rows)/sizeof(*default_6c_rows);i++)
+    for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)
         if(bound_recovery_row(s,default_6c_rows[i]))return 1;
     return registered_unarmed_em00_choice_owner(s,p)&&bound_em00_attack_pair(s);
 }
