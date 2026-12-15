@@ -1,10 +1,12 @@
 import hashlib
 import importlib.util
+import json
 from pathlib import Path
 import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools"
 sys.path.insert(0, str(TOOLS))
@@ -13,7 +15,99 @@ CUES = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CUES)
 
 
+def bundle():
+    # A shared motion, two SEQ words, and an unused directory slot.
+    data = bytearray(224)
+    struct.pack_into("<5I", data, 0, 4, 40, 64, 144, 0)
+    data[20:32] = b"MOT\0SEQ\0SEQ\0"
+    struct.pack_into("<4sHBB", data, 40, b"mtb3", 60, 1, 0)
+    for sequence, frame, index in ((64, 0, 0x1e), (144, 1, 0x22)):
+        data[sequence:sequence + 4] = b"SEQ\0"
+        struct.pack_into("<HH", data, sequence + 12, 32, 1)
+        struct.pack_into("<HH", data, sequence + 20, 44, 1)
+        data[sequence + 26] = data[sequence + 28] = 1
+        struct.pack_into("<HHH", data, sequence + 32, 9, 3, 0)
+        struct.pack_into("<iH6B", data, sequence + 44, -1, frame, 99, 0x58, index, 255, 7, 42)
+    return data
+
+
 class MotionCuesTests(unittest.TestCase):
+    def test_effects_keep_zero_frame_and_use_the_selected_sequence(self):
+        data = bundle()
+        rows = CUES.cue_rows(data, [(4, None)], effects=True, both_sequences=True)
+        self.assertEqual([r["sequence_row"] for r in rows], [8, 12])
+        self.assertEqual([r["records"][0]["frame"] for r in rows], [9, 9])
+        self.assertEqual(rows[0]["effects"]["records"], [
+            dict(frame=0, bank=0x58, index=0x1e, mode=-1, part=255, flags=7, record_offset=108)])
+        self.assertEqual(rows[1]["effects"]["records"][0]["frame"], 1)
+        self.assertEqual(rows[1]["effects"]["records"][0]["index"], 0x22)
+        self.assertEqual(CUES.cue_rows(data, [(4, 12)], effects=True), rows[1:])
+        self.assertEqual(CUES.cue_rows(data, [(4, None)], effects=True), rows[:1])
+        with self.assertRaisesRegex(ValueError, "explicit"):
+            CUES.cue_rows(data, [(4, 12)], both_sequences=True)
+        for sound in CUES.cue_rows(data, [(4, None)], both_sequences=True):
+            self.assertNotIn("effects", sound)
+        self.assertEqual(CUES.cue_rows(data, [(4, None)]), [CUES.sound_records(data, 4)])
+
+    def test_effect_format_is_independent_of_sound_and_empty_tables(self):
+        data = bundle()
+        data[64 + 26] = 2
+        data[144 + 28] = 2
+        struct.pack_into("<HH", data, 144 + 20, 65535, 1)
+        a, b = CUES.cue_rows(data, [(4, None)], effects=True, both_sequences=True)
+        self.assertEqual(a["status"], "no-stored-format-one-records")
+        self.assertEqual(a["effects"]["records"][0]["frame"], 0)
+        self.assertEqual(b["effects"], dict(format=2, count=1, records=[],
+                                           status="no-stored-format-one-records"))
+        self.assertEqual(b["status"], "decoded")
+        struct.pack_into("<HH", data, 64 + 20, 44, 0)
+        empty, = CUES.cue_rows(data, [(4, None)], effects=True)
+        self.assertEqual(empty["effects"], dict(format=1, count=0, status="empty", records=[]))
+
+    def test_effect_count_is_not_the_runtime_queue_size(self):
+        data = bundle()
+        data.extend(bytes(9 * 12))
+        struct.pack_into("<HH", data, 144 + 20, 44, 9)
+        for i in range(9):
+            struct.pack_into("<H", data, 144 + 44 + 12 * i + 4, 300 - i)
+        row, = CUES.cue_rows(data, [(4, 12)], effects=True)
+        self.assertEqual([r["frame"] for r in row["effects"]["records"]], list(range(300, 291, -1)))
+
+    def test_invalid_directory_member_header_or_table_never_decodes(self):
+        for row, seq in ((0, None), (8, None), (4, 4), (4, 16), (4, 7), (4, -4), (4, 8.0)):
+            with self.subTest(row=row, seq=seq), self.assertRaises(ValueError):
+                CUES.cue_rows(bundle(), [(row, seq)], effects=True)
+        for at, raw in ((8, bytes(4)), (12, struct.pack("<I", 50)), (12, struct.pack("<I", 225)),
+                        (20, b"SEQ\0"), (28, b"MOT\0"), (40, b"mtb2"), (44, bytes(2)),
+                        (46, b"\x02"), (64, b"bad\0"), (84, b"\0\0"), (84, b"\x20\0"),
+                        (84, b"\x2d\0"), (84, b"\x48\0"), (86, b"\xff\xff")):
+            data = bundle()
+            data[at:at + len(raw)] = raw
+            with self.subTest(at=at, raw=raw), self.assertRaises(ValueError):
+                CUES.cue_rows(data, [(4, None)], effects=True, both_sequences=True)
+        for size in (3, 34, 160, 199):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                CUES.cue_rows(bundle()[:size], [(4, None)], effects=True, both_sequences=True)
+
+    def test_both_sequence_cli_writes_only_a_new_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            iso = Path(tmp) / "fixture.bin"
+            data = bundle()
+            iso.write_bytes(data)
+            index = Path(tmp) / "index.json"
+            entry = dict(path="clip", iso_offset=0, size=len(data), sha256=hashlib.sha256(data).hexdigest())
+            index.write_text(json.dumps(dict(source_iso=dict(path=str(iso), size=len(data)), entries=[entry])))
+            out = Path(tmp) / "out.json"
+            argv = ["inspect-motion-cues.py", "--asset", "clip", "--index", str(index), "--row", "0x4",
+                    "--both-sequences", "--effects", "--output", str(out)]
+            with patch.object(sys, "argv", argv):
+                CUES.main()
+                original = out.read_bytes()
+                self.assertEqual(len(json.loads(original)["rows"]), 2)
+                with self.assertRaises(SystemExit), patch.object(sys, "stderr"):
+                    CUES.main()
+                self.assertEqual(out.read_bytes(), original)
+
     def test_shared_motion_keeps_the_selected_sequence_word(self):
         data = bytearray(144)
         struct.pack_into("<III", data, 0, 16, 32, 96)
@@ -73,4 +167,7 @@ class MotionCuesTests(unittest.TestCase):
                 CUES.read_resource(index, "clip")
             entry["iso_offset"] = 7
             with self.assertRaises(ValueError):
+                CUES.read_resource(index, "clip")
+            entry["iso_offset"] = False
+            with self.assertRaisesRegex(ValueError, "non-integer"):
                 CUES.read_resource(index, "clip")
