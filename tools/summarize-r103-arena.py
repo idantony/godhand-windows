@@ -23,6 +23,59 @@ def positive(value):
     return type(value) is int and value > 0
 
 
+def unsigned(value, bits):
+    return type(value) is int and 0 <= value < 1 << bits
+
+
+def boss_pair(roster, rows):
+    """The host emits every enemy, then closes the tick with one roster."""
+    if not (unsigned(roster.get('status'), 32) and roster['status'] == 0 and
+            unsigned(roster.get('count'), 64) and roster['count'] == len(rows) and
+            unsigned(roster.get('room'), 32) and roster['room'] == 0x103 and
+            unsigned(roster.get('room_epoch'), 64) and roster['room_epoch']):
+        return None
+    handles, bosses = set(), {}
+    for row in rows:
+        if not row or not all(unsigned(row.get(k), 32) for k in ('room', 'handle', 'kind', 'dependency')) or \
+                not unsigned(row.get('room_epoch'), 64) or not unsigned(row.get('stamp'), 16) or \
+                not unsigned(row.get('hp'), 16) or not row['handle'] or row['handle'] in handles or \
+                any(row[k] != roster[k] for k in ('tick', 'room', 'room_epoch')):
+            return None
+        handles.add(row['handle'])
+        stamp = row['stamp']
+        if stamp in (0, 1) or row['dependency'] in (0x214, 0x215):
+            if stamp not in (0, 1) or stamp in bosses or row['kind'] != 0x204 or row['dependency'] != 0x214 + stamp:
+                return None
+            bosses[stamp] = row
+    if len(bosses) != 2:
+        return None
+    return [bosses[i]['handle'] for i in (0, 1)], [bosses[i]['hp'] for i in (0, 1)]
+
+
+def observe_hp(group, state, pair):
+    player = state.get('player')
+    epoch = state.get('room_epoch', group['room_epoch'])
+    if not (unsigned(state.get('phase'), 32) and state['phase'] == 0 and state.get('frontier') == '00000000' and
+            unsigned(state.get('room'), 32) and unsigned(epoch, 64) and epoch == group['room_epoch'] and
+            isinstance(player, list) and player and unsigned(player[0], 16)):
+        return
+    handles, (a, b) = pair
+    tick = state['tick']
+    if group['boss_hp'] is None:
+        group['boss_hp'] = {'handles_by_stamp': handles, 'first_tick': tick, 'samples': 0,
+                            'handle_mismatches': 0, 'changes': []}
+    hp = group['boss_hp']
+    if handles != hp['handles_by_stamp']:
+        hp['handle_mismatches'] += 1
+        return
+    hp['last_tick'] = tick
+    hp['samples'] += 1
+    values = dict(stamp0_hp=a, stamp1_hp=b, player_hp=player[0])
+    if hp['changes'] and all(hp['changes'][-1][k] == v for k, v in values.items()):
+        return
+    hp['changes'].append(dict(tick=tick, total_hp=a + b, **values))
+
+
 def summarize(case):
     case = Path(case).resolve()
     comparison_file, comparison = frontier.document(case / 'comparison.json')
@@ -32,8 +85,9 @@ def summarize(case):
     path = case / 'stderr.log'
     digest = hashlib.sha256()
     states, rosters, events, wheels, failures = {}, {}, [], [], []
+    pending_tick, pending, pairs, ambiguous = None, [], {}, set()
     malformed, applied_tick, last_tick = 0, None, None
-    tags = {'QA_NATIVE_STATE', 'NATIVE_ENEMY_ROSTER', 'QA_R103_WAVE_TRACE', 'QA_R103_ROULETTE',
+    tags = {'QA_NATIVE_STATE', 'NATIVE_ENEMY_STATE', 'NATIVE_ENEMY_ROSTER', 'QA_R103_WAVE_TRACE', 'QA_R103_ROULETTE',
             'NATIVE_FRONTIER', 'NATIVE_SEQUENCE_SOUND_STOP', 'QA_PLAYER_FRAME_STOP', 'QA_ROUTE_STOP'}
     if path.is_file():
         with path.open('rb') as stream:
@@ -53,18 +107,34 @@ def summarize(case):
                     row = json.loads(payload, parse_constant=frontier.reject_constant, object_pairs_hook=unique_object)
                     if not isinstance(row, dict):
                         raise ValueError('expected object')
-                    if tag in ('QA_NATIVE_STATE', 'NATIVE_ENEMY_ROSTER', 'QA_R103_ROULETTE'):
-                        if not positive(row.get('tick')):
+                    if tag in ('QA_NATIVE_STATE', 'NATIVE_ENEMY_STATE', 'NATIVE_ENEMY_ROSTER', 'QA_R103_ROULETTE'):
+                        if not positive(row.get('tick')) or row['tick'] >= 1 << 64:
                             raise ValueError('invalid tick')
                     if tag == 'QA_NATIVE_STATE':
                         if last_tick is not None and row['tick'] <= last_tick:
+                            ambiguous.add(row['tick'])
                             raise ValueError('non-increasing state tick')
                         last_tick = row['tick']
                         states[row['tick']] = row
+                    elif tag == 'NATIVE_ENEMY_STATE':
+                        tick = row['tick']
+                        if pending_tick is not None and pending_tick != tick:
+                            # A missing roster cannot lend actors to the next tick.
+                            ambiguous.add(pending_tick)
+                            pending.clear()
+                        if tick in rosters:
+                            ambiguous.add(tick)
+                        pending_tick = tick
+                        pending.append(row)
                     elif tag == 'NATIVE_ENEMY_ROSTER':
                         tick = row['tick']
-                        if tick in rosters and rosters[tick] != row:
-                            raise ValueError('conflicting roster')
+                        if tick in rosters:
+                            ambiguous.add(tick)
+                            if rosters[tick] != row:
+                                raise ValueError('conflicting roster')
+                        pair = boss_pair(row, pending)
+                        if pair:
+                            pairs[tick] = pair
                         rosters[tick] = row
                     elif tag == 'QA_R103_WAVE_TRACE':
                         if not positive(row.get('room_epoch')) or row.get('event') not in ('wave_begin', 'dead_poll', 'boss_ready', 'room_ready'):
@@ -85,6 +155,12 @@ def summarize(case):
                         failures.append(dict(tag=tag, line=line, tick=applied_tick, value=row))
                 except (ValueError, TypeError, KeyError):
                     malformed += 1
+                    if tag == 'NATIVE_ENEMY_STATE':
+                        pending.append(None)
+                finally:
+                    if tag == 'NATIVE_ENEMY_ROSTER':
+                        pending_tick = None
+                        pending.clear()
     terminal = states.get(last_tick)
     trace_hash = digest.hexdigest() if path.is_file() else None
     checks = {
@@ -104,7 +180,7 @@ def summarize(case):
     def group(epoch):
         return epochs.setdefault(epoch, {'room_epoch': epoch, 'observed_tick_range': None,
             'wave_begin': [], 'first_dead_poll_true': {}, 'six_registered': None,
-            'both_bosses_dead': None, 'script_boundaries': [], 'roulette_sessions': []})
+            'both_bosses_dead': None, 'script_boundaries': [], 'roulette_sessions': [], 'boss_hp': None})
 
     for tick, roster in sorted(rosters.items()):
         state = states.get(tick)
@@ -112,6 +188,8 @@ def summarize(case):
             continue
         g = group(roster['room_epoch'])
         g['observed_tick_range'] = [g['observed_tick_range'][0], tick] if g['observed_tick_range'] else [tick, tick]
+        if tick in pairs and tick not in ambiguous:
+            observe_hp(g, state, pairs[tick])
     for event in events:
         g = group(event['room_epoch'])
         if event['event'] == 'wave_begin':
@@ -153,6 +231,14 @@ def summarize(case):
             return 'tick_unassigned'
         return 'matched_prefix' if integrity == 'verified' and first <= tick <= last else 'observed_extension' if integrity == 'verified' else 'unverified_observation'
     for g in epochs.values():
+        hp = g['boss_hp']
+        if hp:
+            for sample in hp['changes']:
+                sample['comparison_coverage'] = coverage(sample['tick'])
+            # Chronological rows preserve the first tie and its actual companions.
+            hp['minimum_total'] = min(hp['changes'], key=lambda s: s['total_hp'])
+            hp['minimum_by_stamp'] = {stamp: min(hp['changes'], key=lambda s: s[f'stamp{stamp}_hp'])
+                                      for stamp in ('0', '1')}
         for event in g['wave_begin'] + list(g['first_dead_poll_true'].values()) + g['script_boundaries']:
             event['comparison_coverage'] = coverage(event['tick'])
         for session in g['roulette_sessions']:
@@ -167,7 +253,12 @@ def summarize(case):
         'comparison': {k: comparison.get(k) for k in ('status', 'from_tick', 'through_tick', 'matched', 'explicitly_ignored_fields', 'first_difference')},
         'malformed_records': malformed, 'room_epochs': [epochs[e] for e in sorted(epochs)], 'unassigned_roulette': unassigned,
         'terminal': terminal, 'failure_boundaries': failures[-8:],
-        'scope': 'Recorded observations only. Comparison covers only its explicit input/state prefix; later ticks are observed extension. Verified hashes do not establish victory or completion. No HP-based death inference. Epochs never share kills; absent wave/roulette observations remain unknown. UI resource epoch is not room epoch. No input recommendation is emitted.'}
+        'scope': ('Recorded observations only. Comparison covers only its explicit input/state prefix. '
+                  'Enemy HP is an observation even within that prefix. Later ticks are observed extension. '
+                  'Boss HP includes the first complete pair and subsequent changes to either boss or player HP. '
+                  'HP changes establish neither cause nor death. Verified hashes do not establish victory or completion. '
+                  'Epochs never share kills. Absent observations remain unknown. UI and room epochs are independent. '
+                  'No input recommendation is emitted.')}
 
 
 def main():
