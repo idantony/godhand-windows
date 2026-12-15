@@ -715,6 +715,23 @@ with `tools/summarize-cpu-stops.py`. Generate physical input from an observed
 idle wheel with `tools/plan-roulette-input.py` and verify confirmation in the
 next recording. A trace tick may be zero-based even on a one-based replay.
 
+When two replays stop at the same service, correlate the last applied input,
+the failed call and its actor before choosing a reproducer. Group by the
+verified caller and packet. Keep different motion rows and selectors as
+separate cases. A sound request can report an unverified SEQ origin while
+an older successful voice remains in the frame cache. Never promote either
+one to an authenticated failure. During a timed strike trace both branches
+of the original effect and sound tables, check the raw delay-slot argument
+against the callee, then test allocation, interruption and retry. Check
+that resource retirement does not invalidate a legitimate retained voice.
+
+In this project use `replay-cpu-routes.py` with `through_last_complete` and
+`observe_before_stop` for failed raw tapes. Compare `summarize-cpu-stops.py
+--batch DIR` across variants. Keep the original long route for acceptance.
+Use `inspect-motion-cues.py --effects --both-sequences` on paired rows and
+`inspect-effect-source.py --core58 --all-rows` for emitted members. Examples
+are in `docs/EVIDENCE_TOOLS.md`. Other games need their own format checks.
+
 For a multi-frame reaction, place both actors on real room terrain before
 their first Move. A factory's staging coordinates can make a correct pit
 death look like a broken get-up. Retain one effects owner across scene and

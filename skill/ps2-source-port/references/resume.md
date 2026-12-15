@@ -1,6 +1,35 @@
 # God Hand — active native source-port checkpoint
 
-## Maintenance checkpoint, 2026-12-13
+## R103 third wave and replay workflow, 2026-12-15
+
+Work resumed. D denotes `.work/verification/arena-dec15`. The evidence in
+each numbered directory belongs to that frozen build. Keep the old tapes,
+profiles, scheduling files and receipts. The source root is the worktree W
+below. Sync the installed skill separately from tracked Git blobs.
+
+- D/slot01 verified ticks 1–1000 of the fresh-slot recording below. The
+  prepared save reaches the arena in a new process. D/short7b and D/long01
+  reproduce the same command 7 Take guard at 1902 and 19589 with different
+  histories. D/seven02 and D/orig-seven02 both continued past it. Compare
+  actor, skill, packet and retained flags before using a short reproducer.
+- D/batch/run06/turn, D/batch/run09/front and D/batch/run12/approach reached
+  input caps of 21778, 20881 and 20934. Turn has only three defeat records.
+  Front and approach reach wave three. The caps do not establish clearance.
+- D/source15 (`630c8de7`) includes the R100 own220 shockwave and waypoint
+  changes. See D/native15b.json for the full suite. On D/source16
+  (`d1453a2c`), D/batch/run16/flip reached 3816 with 73 HP after the PL00
+  C88 throw, MD2 voice and timed Take. D/batch/run16/timed failed at 3297
+  on EM04 MD2 GETUP, HP28. D/longback16 stopped at 20510 in a separate
+  0901 airborne response. D/r2try16 did not avoid the timed hit. The
+  subsequent test-only correction `c8e8b7e4` passed three focused groups.
+- Preserve the distinct terminal tick, comparison prefix and input cap.
+  D/batch/run15.json demonstrates automatic observation windows. Group
+  route outcomes with `summarize-cpu-stops.py --batch DIR`. The 2CBF78
+  in run13/flip was a borrowed PL00 CORE 11C, unlike run14/flip and
+  run11/timed which both requested EM04 local 6. An address alone would
+  have merged these cases. Check the current run before choosing a fix.
+
+## Earlier maintenance, 2026-12-13
 
 The game was paused for the user. This maintenance pass added no route
 coverage. At `b255c4a6` the Move and Take paths share the 274238 calculation.
@@ -18,10 +47,8 @@ The older CPU case
 `.work/verification/ordinary-bidirectional-milestone-21d4701-dec03/fresh-slot-reopen-confirmed`
 passed the offline reference check. Preserve both save slots and the external
 pad tape referenced by its launch record. The trace ends in R103 at 100 HP.
-Cleanup was unrecorded. When gameplay testing resumes, recheck explicit
-ticks 1 through 1000 on the intended build. Measure time to reproduce the
-same interaction before using this load for fast iteration. Keep the longer
-R102 transition and Retry recording for integrated verification.
+Cleanup was unrecorded. Use explicit bounds on this reference. Keep the
+longer R102 transition and Retry recording for integrated verification.
 
 ## R102 to R103 and third wave
 
@@ -255,7 +282,7 @@ retirement, CPU packets, GPU Presents and audible playback distinct.
   clean committed source, await completion, never mutate published snapshots.
 - Game tests request10% Windows per-process volume and verify actual readback;
   CPU/QA software-muted. Leave other programs and endpoint master alone.
-- Development models maxgpt-6.1-sol; bounded mechanical work gpt-6-luna. No Fast.
+- Follow the current user and workspace model selection for this session.
 - Tools/installations, multiagents, dedicated chat and milestone public pushes
   authorized. Local rollback commits; only coherent public milestones. Bilingual
   README. After each public push review critical path, implement useful workflow

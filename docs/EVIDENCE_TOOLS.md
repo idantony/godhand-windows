@@ -64,6 +64,27 @@ A different card, position or RNG history may exercise another branch.
 生成新的物理输入文件。把输出的比较终点、总帧数和文件路径交给回放脚本。存档、位置和随机数
 可能改变后续分支，短线通过后仍要回跑原路线。
 
+### Inspecting an attack / 核对攻击来源
+
+```powershell
+python -B tools/audit-switch-table.py --elf reference/SLUS_215.03 --give 7,18,25,34 --output $targets
+python -B tools/inspect-motion-cues.py --index analysis/asset-index.json --asset em/em04.dat --effects --both-sequences --row 0x8d8 --row 0x8e4 --output $cues
+python -B tools/inspect-effect-source.py --iso $iso --core58 --index 29 --index 32 --all-rows --output $effects
+```
+
+Use fresh output paths. Give IDs are decimal here. The first report checks eight
+switch sites on the pinned ELF. Confirm the index arithmetic, branch and delay
+slot at the caller. The second command reads the indexed resource once and
+shows both SEQ choices at row +4 and +8. For a single explicit pair use
+`--row 0x8e4:0x8ec`. An effect record stores its frame at +4, a sound record at
++0. The last command reads the EST entries for bank 0x58 from CORE part 7.
+Check the live queue and selected member again on retry.
+
+输出文件使用新路径。第一条命令按十进制 Give 编号核对八处跳转表，仍需检查调用方的
+下标、分支和延迟槽。第二条命令一次读取资源，分别列出动作行 +4 和 +8 两个 SEQ 分支。
+特效记录在 +4 存帧号，声音记录在 +0 存帧号。第三条命令从 CORE 第 7 部分读取
+0x58 库中的两组特效。实际触发时要核对队列和选中的资源，暂停重试后也要核对。
+
 `summarize-device-actors.py CASE --output FRESH.json` hashes existing launch,
 verification and stderr records and groups successful actor submissions by
 scene/handle/kind. It preserves raw opacity/flags and missing fields, accepts
@@ -696,6 +717,38 @@ invalid ranges and options on the older R100 pad format are rejected before
 launch. The batch also verifies the requested bounds in each actual launch
 receipt; it never treats omitted pacing or observations as inherited settings.
 All selected routes execute even when another independent route fails.
+
+For a failed raw reference, save the following array next to the reference
+directory. A relative path is resolved against the plan file.
+
+```json
+[{"name":"timed","reference":"previous/timed","through_last_complete":true,"match_movie_polls":true,"observe_before_stop":48}]
+```
+
+```powershell
+python -B tools/replay-cpu-routes.py --plan $plan --receipt $receipt --destination $batch --jobs 1
+python -B tools/summarize-cpu-stops.py --batch $batch --output $report
+```
+
+The plan inherits the recorded cap when omitted. Preflight checks each distinct
+tape and rejects an impossible cap before starting workers. The example checks
+the complete prefix and records both enemy and room observations from 48 ticks
+before the old failure through the cap. Use `observe_from_tick` for an absolute
+start. Do not mix these shortcuts with explicit windows. Repeat `--batch` to
+compare local raw batches. Review excluded cases, state variants and the first
+new failure. A tick cap only marks the end of the chosen input interval.
+Timing ratios help order investigations across routes. To measure a speedup
+use identical inputs, recording options and end conditions on both runs.
+For a voice failure use the request and sequence evidence from the same tick.
+A `seq_claim` has no verified record origin. The earlier `frame_sound` can
+belong to another call.
+
+失败的原始手柄录入可用上面的简写。相对路径从计划文件所在目录算起。省略上限时沿用原值。
+工具先逐份核对录入哈希和长度，超限会在启动前报错。示例核对上一次完整结束的所有步骤，
+从旧停点前 48 步开始同时记录敌人和房间。可用 `observe_from_tick` 指定起点，两种简写与
+显式窗口互斥。重复传入 `--batch` 可比较多组结果。优先复现耗时最短的同类问题，核对每个
+变体和被排除的记录。到达输入上限不能证明过关。要测优化幅度须保持输入、采样和终点一致。
+声音错误按同一步的请求及序列核对，`seq_claim` 仅表示请求自报，`frame_sound` 可能是更早的缓存值。
 
 
 ### Native test executable reuse
