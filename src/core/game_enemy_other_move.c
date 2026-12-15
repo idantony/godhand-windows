@@ -1,5 +1,6 @@
 #include "game_enemy_other_move.h"
 #include "game_om382.h"
+#include "registered_em27_room363.h"
 #include "game_model_texture_scroll.h"
 #include "game_event_player_reset.h"
 #include "game_actor_matrix.h"
@@ -1579,7 +1580,8 @@ gh_actor_motion_status gh_enemy363_ground_move_001c9860(gh_enemy_other_move *s,
     void *registered=NULL;
     gh_enemy_weapon *w=actor?actor->weapon:NULL;
     if(!s||!w||!runtime||runtime->scene_tables!=actor->actors||!actor->actors||
-       runtime->init!=w->bindings.init||w->kind!=0x363||actor->parent||actor->parent_model||
+       runtime->init!=w->bindings.init||actor->parent||actor->parent_model||
+       (w->kind!=0x363&&!gh_ems_dropped_live(w->bindings.pools,w,w->handle,&actor->model,0x361))||
        actor->model.external_parent||actor->model.external_owner||!actor->model.ready||
        actor->model.native_identity!=&actor->model||actor->model.root.bytes!=w->object.view.bytes||
        !w->object.view.bytes||w->object.view.size!=GH_ENEMY_WEAPON_363_BYTES||

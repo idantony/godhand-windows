@@ -23,11 +23,12 @@
 #include <stdio.h>
 #endif
 typedef struct {const gh_om_factory *factory;gh_room_pools *pools;const gh_actor_model *model;uint32_t handle;
- const gh_enemy_weapon *ems363;} object_effect_owner;
+ const gh_enemy_weapon *dropped;uint16_t dropped_kind;} object_effect_owner;
 static int emad_effect_binding(const gh_game_effects *,gh_effect_view,const gh_title_player_view *,const gh_title_player_view *);
 static int object_effect_record(const gh_game_effects *,uint32_t,gh_effect_view);
 static int object_owner_live(const object_effect_owner *owner){
- if(owner->ems363)return !owner->factory&&gh_ems363_live(owner->pools,owner->ems363,owner->handle,owner->model);
+ if(owner->dropped)return !owner->factory&&gh_ems_dropped_live(owner->pools,owner->dropped,
+    owner->handle,owner->model,owner->dropped_kind);
  if(!owner->handle||!owner->pools||!owner->factory)return 0;
  void *object=NULL;gh_actor_model *model=NULL;
  return !gh_room_object_lookup(owner->pools,owner->handle,GH_ROOM_OBJECT_OM,owner->factory,&object)&&
@@ -2463,7 +2464,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
   if(weapon)for(size_t i=0;i<parent->pools->object_slots;i++){
    const gh_room_object_binding *binding=parent->pools->objects+i;
    if(binding->kind==GH_ROOM_OBJECT_OM&&binding->object==weapon&&binding->handle==weapon->handle){
-    e->native->slots[slot].object=(object_effect_owner){binding->owner,parent->pools,b->model,weapon->handle,NULL};
+    e->native->slots[slot].object=(object_effect_owner){binding->owner,parent->pools,b->model,weapon->handle,NULL,0};
     e->native->slots[slot].source=weapon->resource.source;break;
    }
   }
@@ -2501,10 +2502,11 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    }
   }
   if(object&&factory&&((int8_t)r[0xbe]>=0||gh_om_landing_363_owner(b->model,actor)==object))
-   e->native->slots[slot].object=(object_effect_owner){factory,b->model->pools,b->model,object->handle,NULL};
+   e->native->slots[slot].object=(object_effect_owner){factory,b->model->pools,b->model,object->handle,NULL,0};
   else if(!object&&c->request.index==0x2d){
-   const gh_enemy_weapon *item=gh_ems363_landing_owner(b->model,actor);
-   if(item)e->native->slots[slot].object=(object_effect_owner){NULL,b->model->pools,b->model,item->handle,item};
+   const gh_enemy_weapon *item=actor->bytes&&actor->size>=0x300?
+       gh_ems_landing_owner(b->model,actor,w(actor->bytes+0x2fc)>>16):NULL;
+   if(item)e->native->slots[slot].object=(object_effect_owner){NULL,b->model->pools,b->model,item->handle,item,item->kind};
   }
  }
  c->stage=2;return GH_EFFECT_OK;

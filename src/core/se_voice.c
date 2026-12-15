@@ -48,6 +48,8 @@ struct voice {
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_transform_fade;
+ /* 1C9D6C is shared by room OM363 and detached EMS OM361/OM363.
+  * Retain the resource kind through deferred PCM submission. */
  uint8_t registered_om363_ground;gh_object_view om363_resource;
  const gh_enemy_weapon *ems363_factory;
  uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
@@ -4173,7 +4175,7 @@ static const gh_object_view *om363_ground_voice_live(const struct voice *v)
 {
  if(v->registered_om363_ground&&v->model&&v->ems363_factory&&!v->object_factory){
   const gh_enemy_weapon *item=v->ems363_factory;
-  if(!gh_ems363_live(v->model->pools,item,v->object_handle,v->model))return NULL;
+  if(!gh_ems_dropped_live(v->model->pools,item,v->object_handle,v->model,v->om363_resource.kind))return NULL;
   const gh_object_view *r=&item->resource,*old=&v->om363_resource;
   return r->bytes==old->bytes&&r->file_extent==old->file_extent&&
      same_finite_source(&r->source,&old->source)?r:NULL;
@@ -4193,12 +4195,14 @@ static const gh_object_view *om363_ground_voice_live(const struct voice *v)
 }
 static int om363_ground_voice_profile(const struct voice *v,int16_t bank,int16_t program,const uint8_t *p,const uint8_t *sample)
 {
- if(!v->direct_request||!v->source_owner||v->part_index!=-1||bank||v->requested_bank||program!=0x11e||
-    v->requested_program!=program||!om363_ground_voice_live(v))return 0;
- return w(p)==0x011e0000u&&w(p+4)==0x020b0090u&&w(p+8)==0x248&&w(p+12)==0x00200000u&&
-    w(p+16)==0x006e006eu&&w(p+20)==0x005a0040u&&w(p+24)==0xfe70fe00u&&w(p+28)==0x00060000u&&
-    w(p+32)==5&&w(p+36)==0x300&&w(p+40)==0xffffu&&!w(p+44)&&
-    (!sample||(w(sample)==0xcbcc0u&&w(sample+4)==20000&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+ const int om361=v->om363_resource.kind==0x361;
+ if(!v->direct_request||!v->source_owner||v->part_index!=-1||bank||v->requested_bank||
+    program!=(om361?0x115:0x11e)||v->requested_program!=program||!om363_ground_voice_live(v))return 0;
+ return w(p)==((uint32_t)program<<16)&&w(p+4)==(om361?0x020b0088u:0x020b0090u)&&w(p+8)==0x248&&
+    w(p+12)==0x00200000u&&w(p+16)==(om361?0x00780078u:0x006e006eu)&&w(p+20)==0x005a0040u&&
+    w(p+24)==0xfe70fe00u&&w(p+28)==0x00060000u&&w(p+32)==5&&w(p+36)==0x300&&w(p+40)==0xffffu&&!w(p+44)&&
+    (!sample||(w(sample)==(om361?0x7eca0u:0xcbcc0u)&&w(sample+4)==(om361?16000u:20000u)&&
+       w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
 /* Original1AF500 CORE106 is a direct, same registered cOm35D source.
@@ -5903,14 +5907,16 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       gh_actor_motion_registered_arena_deflect(&model->motion_owner->b))||
     !gh_actor_motion_bound_deflect(model->motion_owner,md2_deflect?0xb64:0x3bc)))return unsupported(s,0x2cbf78);
  const gh_enemy_weapon *ems363=NULL;
- if(index==64&&!bank&&program==0x11e&&h(model->root.bytes+0x2fe)==0x363){
-  if(origin||part!=-1)return unsupported(s,0x2cbf78);
+ if(index==64&&!bank&&(program==0x115||program==0x11e)&&
+    (h(model->root.bytes+0x2fe)==0x363||h(model->root.bytes+0x2fe)==0x361)){
+  const unsigned kind=program==0x115?0x361:0x363;
+  if(origin||part!=-1||h(model->root.bytes+0x2fe)!=kind)return unsupported(s,0x2cbf78);
   landing_363=gh_om_landing_363_owner(model,&model->root);
   if(landing_363){
    for(size_t i=0;i<model->pools->object_slots;i++)if(model->pools->objects[i].object==landing_363&&
       model->pools->objects[i].kind==GH_ROOM_OBJECT_OM)landing_factory=model->pools->objects[i].owner;
    if(!landing_factory)return unsupported(s,0x2cbf78);
-  }else if(!(ems363=gh_ems363_landing_owner(model,&model->root)))return unsupported(s,0x2cbf78);
+  }else if(!(ems363=gh_ems_landing_owner(model,&model->root,kind)))return unsupported(s,0x2cbf78);
  }
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
@@ -6934,9 +6940,10 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   return unsupported(s,0x2ce588);
  if(v->registered_om363_ground&&v->info.pending){
   uint8_t descriptor[48];gh_sound_span sample,tail;
-  if(gh_audio_get_program(s->registry,0,0x11e,0,descriptor)||memcmp(descriptor,v->descriptor,48)||
-     gh_audio_sample_at(s->registry,0,144,&sample,&tail)||sample.size!=16||
-     !om363_ground_voice_profile(v,0,0x11e,descriptor,sample.data))return unsupported(s,0x2ce588);
+  const int om361=v->om363_resource.kind==0x361;
+  if(gh_audio_get_program(s->registry,0,v->requested_program,0,descriptor)||memcmp(descriptor,v->descriptor,48)||
+     gh_audio_sample_at(s->registry,0,om361?136:144,&sample,&tail)||sample.size!=16||
+     !om363_ground_voice_profile(v,0,v->requested_program,descriptor,sample.data))return unsupported(s,0x2ce588);
  }
  if(v->registered_item_spawn&&v->info.pending&&v->model&&!registered_item_spawn_live(v))
   return unsupported(s,0x2ce588);

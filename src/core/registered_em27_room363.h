@@ -102,6 +102,7 @@ static inline int gh_ems_dropped_live(const gh_room_pools *pools,const gh_enemy_
  if(!pools||!item||!handle||!model||
     gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_ENEMY_WEAPON,item,&object)||
     object!=&item->object||item->loose_model!=model||item->handle!=handle||item->kind!=kind||
+    (kind!=0x363&&(kind!=0x361||!item->loose_source_handle))||
     item->bindings.pools!=pools||!item->resource_owner||
     (item->resource_owner!=item->bindings.global_objects&&item->resource_owner!=item->bindings.room_objects))return 0;
  const gh_object_view *r=&item->resource;
@@ -154,8 +155,8 @@ static inline int gh_registered_em03_loose361(const gh_enemy_entry *entry,const 
     !loose->parent&&!loose->parent_model&&
     gh_em03_release_matches361(entry,loose->weapon,loose->weapon->handle,&loose->model);
 }
-static inline const gh_enemy_weapon *gh_ems363_landing_owner(const gh_actor_model *model,
- const gh_title_player_view *actor)
+static inline const gh_enemy_weapon *gh_ems_dropped_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor,unsigned kind)
 {
  if(!model||!actor||!model->pools||model->external_parent||model->external_owner||
     model->external_parent_bytes||model->external_parent_handle||model->external_child_handle)return NULL;
@@ -166,12 +167,23 @@ static inline const gh_enemy_weapon *gh_ems363_landing_owner(const gh_actor_mode
   if(b->kind!=GH_ROOM_OBJECT_ENEMY_WEAPON||!b->owner||!b->object)continue;
   const gh_enemy_weapon *item=b->owner;
   if(item->loose_model!=model||(actor!=&item->object.view&&actor!=&model->root)||
-     !gh_ems363_live(pools,item,b->handle,model))continue;
-  const uint8_t *p=model->root.bytes;
-  if(gh_pickup_word(p+0x2f4)!=0x10000||gh_pickup_word(p+0x600)||gh_pickup_word(p+0x630)||p[0x531]!=2)return NULL;
-  return item;
+     !gh_ems_dropped_live(pools,item,b->handle,model,kind))continue;
+  return !gh_pickup_word(model->root.bytes+0x600)?item:NULL;
  }
  return NULL;
+}
+static inline const gh_enemy_weapon *gh_ems_landing_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor,unsigned kind)
+{
+ const gh_enemy_weapon *item=gh_ems_dropped_owner(model,actor,kind);
+ if(!item)return NULL;
+ const uint8_t *p=model->root.bytes;
+ return gh_pickup_word(p+0x2f4)==0x10000&&!gh_pickup_word(p+0x630)&&p[0x531]==2?item:NULL;
+}
+static inline const gh_enemy_weapon *gh_ems363_landing_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor)
+{
+ return gh_ems_landing_owner(model,actor,0x363);
 }
 /* The already registered runtime OM remains its own factory/model owner.
  * Resolve the real child through the common room registry, never entry casts. */

@@ -5,6 +5,7 @@
 #include "game_event_player_reset.h"
 #include "game_actor_motion_step.h"
 #include "game_enemy_weapon.h"
+#include "registered_em27_room363.h"
 #include "game_player_root_delta.h"
 #include "game_actor_matrix.h"
 #include "game_scene_at_geometry.h"
@@ -254,7 +255,7 @@ static gh_object_step_status falling_363(const gh_om363_ground *s,const gh_om_fr
     uint8_t *p=actor->bytes;
     if(!model->parts_ready||!model->part_count||!model->parts[0].bytes||
        !model->parts[0].parent_is_model||model->external_parent||model->root.bytes!=p||
-       p[0x2f7]||half(p+0x2fe)!=0x363||word(p+0x214)!=0x42aa98)
+       p[0x2f7]||word(p+0x214)!=0x42aa98)
         return stop(frontier,0x1c9af0,GH_OBJSTEP_UNSUPPORTED);
     uint8_t *angle=model->parts[0].bytes+0x100;
     if(*phase==1){
@@ -297,8 +298,10 @@ static gh_object_step_status falling_363(const gh_om363_ground *s,const gh_om_fr
             return GH_OBJSTEP_OK;
         }
         if(landed){
-            /* 42A120[363-361] -> 1C9D24. Keep both call addresses stable. */
-            *s->sound=(gh_motion_sound_request){.model=model,.actor=actor,.bank=0,.program=0x11e};
+            /* 42A120[361-361] -> 1C9CFC, [363-361] -> 1C9D24.
+             * Both emit CORE 2D after their positional sound. */
+            *s->sound=(gh_motion_sound_request){.model=model,.actor=actor,.bank=0,
+                .program=half(p+0x2fe)==0x361?0x115:0x11e};
             memset(s->effect,0,sizeof(*s->effect));
         }
         *phase=landed?3:5;
@@ -337,6 +340,8 @@ gh_object_step_status gh_om363_ground_001c9af0(const gh_om363_ground *s,const gh
     uint8_t *p=actor->bytes;
     if(word(p+0x600)||s->model->external_owner||!actor->alias_f0)
         return stop(frontier,0x1cf3a8,GH_OBJSTEP_UNSUPPORTED);
+    if(half(p+0x2fe)!=0x363&&!gh_ems_dropped_owner(s->model,actor,0x361))
+        return stop(frontier,0x1c9af0,GH_OBJSTEP_UNSUPPORTED);
     if(p[0x2f6]<2||(*phase==5&&p[0x2f6]==2))return falling_363(s,runtime,phase,rate,frontier);
     if(p[0x2f6]==3){
         p[0x664]=p[0x665]=1;
