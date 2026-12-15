@@ -362,6 +362,25 @@ in each launch receipt to resolve diagnostic line numbers.
   Check the producing HUD arithmetic before extending renderer input.
   In the heat bar, 1426E0 underflows before the width at 1426E4.
   Keep recorded controls and score separate from any diagnostic build.
+- D/opening189.json binds 3a554b05. Both registered handles in the
+  284AC4 item detach must agree. Keep the item for room retirement.
+  The failed cleanup in west-aim89188 is diagnostic evidence only.
+- D/opening190.json binds b98b5e39 and 22 selected tests. Center ended
+  at 11862 after Retry. Aim89 matched 21750 scheduler ticks, reached
+  eight defeats before Retry and stopped on CORE01 at 21931. The R100
+  OM310 program uses level 120, R102 uses 127. D/compared-steer-190.json
+  covers seekA and seekB through the old sound stops. Both left the ramp.
+  D/ids190slope.json and D/engage-190-slopeA.json and slopeB cover the
+  shorter turns at Move 9177. Each preserves 11040 earlier scheduler
+  ticks and 9176 applied controls. Both reached stamp 8 on the platform
+  at tick 11163, rank 2, row 19C, sample 9. Use these as the attack
+  controls, separate from the long Retry regression.
+- Run .work/Get-GodHandReplayLimit.py with the verified ids file and
+  case names for these R100 controls. Keep the entire through range in
+  the contiguous comparison. Use pad_through for the selected input
+  check only. The final terminal update and the scheduler after tape
+  exhaustion can advance without an applied PAD record. Do not extend
+  controller coverage into those ticks. Recheck both traces after replay.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

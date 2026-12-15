@@ -1773,11 +1773,16 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
 {
     const int idle=action==0x00010000u&&behavior==0x04200402u&&status==0x08000000u;
     const int close=action==0x00011500u&&behavior==0x04200002u&&status==0x08000400u;
+    /* R100's advancing EM00 publishes row 19C before 20CE78. Bit
+     * 800 is present on both recorded contacts, outside the 12C mask. */
+    const int advancing=action==0x11500u&&behavior==0x24200202u&&status==0x08000400u&&
+        r100_stamp8(enemy,p)&&word(p+0x16c4)==3;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     const gh_actor_motion *m=&enemy->motion.motion;
-    if((!idle&&!close)||!registered_em00_square(enemy,p,effect)||
+    if((!idle&&!close&&!advancing)||!registered_em00_square(enemy,p,effect)||
        !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model)||
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
+    if(advancing)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x19c,10,5,0x800);
     if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x98,10,0,0);
     return m->sequence_time<10&&arena_motion_sample(m,p,0x1ac,10,4,0);
 }

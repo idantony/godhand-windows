@@ -4957,6 +4957,15 @@ static int registered_critical_birth(const struct voice *v)
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
     v->requested_program!=1||!gh_enemy_entry_model_has_registered_resource(m))return 0;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
+ /* 271D5C also issues CORE01 after a surviving R100 EM00 recipient
+  * enters 0701. Check the amplified damage at issue, before Move can
+  * advance the phase. The resource generation remains pinned on retry. */
+ if(m->work&&m->work->room==0x100&&m->root.size>=0x17b8&&
+    e->request.dependency_kind==0x200&&!e->request.dependency_flags&&
+    gh_enemy_entry_model_is_default_counter(m)&&w(a+0x2f4)==0x0701&&
+    (h(a+0x3ac)&0x100u)&&w(a+0x17b4)==24&&
+    (int16_t)h(a+0x54a)>0&&w(a+0x17ac)==h(a+0x54a)+24u&&
+    w(a+0x17ac)<=h(a+0x548))return 1;
  if(e->request.object_kind==0x202&&e->request.dependency_kind==0x200&&
     gh_enemy_em27_critical_post(m))return 1;
  if(e->request.object_kind==0x202&&e->request.dependency_kind==0x203&&
