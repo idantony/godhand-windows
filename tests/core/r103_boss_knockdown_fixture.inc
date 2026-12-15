@@ -34,12 +34,14 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
  gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=entry->object.view.bytes;
- const unsigned mirror=p[0x17c3];
+ const unsigned mirror=p[0x17c3],prior=word(p+0x17ac);
  static const struct {float sample;unsigned blocks,index,first,draw;} cases[]={
   {18,60,240,3581697888u,2070714575u},{46,60,383,3581697888u,2762678218u},
-  {21,47,376,1548374283u,1581213368u}
+  {21,47,376,1548374283u,1581213368u},
+  /* run57/left at 8191, first contact with the issued 388. */
+  {15,68,82,2278940076u,3913483870u}
  };
- CHECK(!word(p+0x17ac)&&word(p+0x17b4)==12&&m->original_call.release_previous&&
+ CHECK(prior<=12&&word(p+0x17b4)==12&&m->original_call.release_previous&&
   m->motion.offset==(death==0x380?0x232e00u:0x234980u)&&m->sequence_offset==(death==0x380?0x234940u:0x2367c0u));
  const size_t n=entry->object.view.size;
  uint8_t *base=malloc(n),*pre=malloc(n);CHECK(base&&pre);memcpy(base,p,n);
@@ -47,7 +49,7 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
   memcpy(p,base,n);*m=issued;
   memcpy(p+0x430,&cases[i].sample,4);memset(p+0x54c,0,4);
-  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x17cc,&(uint32_t){0xbeb91480},4);
+  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x17cc,&(uint32_t){prior?0xbd92e780:0xbeb91480},4);
   int ended;uint32_t pc=0;
   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     m->sequence_time==cases[i].sample&&(word(p+0x3ac)&0xffffu)==0x208&&!p[0x436]);
@@ -72,13 +74,15 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
     if(bad==7)++m->motion.frames;
     if(bad==8)m->original_call.start_frame_bits=1;
     uint8_t *key[]={p+0x17c3,p+0x17ac,p+0x17b4,p+0x3ac,p+0x436,p+0x430,p+0x17ba,p+0x640};
-    if(bad>=9&&bad<17)*key[bad-9]^=1;
+    if(bad==10)p[0x17ac]=13;
+    else if(bad>=9&&bad<17)*key[bad-9]^=1;
     memcpy(pre,p,n);
     const gh_actor_motion_status result=gh_enemy202_hit_0020a178(&reject,enemy,player,bad==17?3:2,&pc);
     if(!result||reject.phase)fprintf(stderr,"corpse test%u phase%u pc%X\n",bad,reject.phase,pc);
     CHECK(result&&!reject.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
       !memcmp(&init->random,&expected,sizeof(expected)));
-    if(bad>=9&&bad<17)*key[bad-9]^=1;
+    if(bad==10)p[0x17ac]=(uint8_t)prior;
+    else if(bad>=9&&bad<17)*key[bad-9]^=1;
     entry->resource=resource;*m=sampled;
    }
   }
@@ -88,6 +92,10 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
   if(pc!=0x31cfe0)fprintf(stderr,"corpse %zx stage%u pc%X\n",death,hit.phase,pc);
   CHECK(status&&pc==0x31cfe0&&hit.phase==3&&!word(p+0x17ac)&&word(p+0x17b4)==12);
   init->random=expected;
+  /* 20A524 has already replaced the old ledger on the phase-three retry. */
+  p[0x17ac]=1;
+  CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&hit.phase==3&&!memcmp(&init->random,&expected,sizeof(expected)));
+  p[0x17ac]=0;
   m->original_call.release_previous=0;
   CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&hit.phase==3&&!memcmp(&init->random,&expected,sizeof(expected)));
   m->original_call.release_previous=1;
@@ -98,8 +106,8 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
   memcpy(pre,p,n);
   CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&!memcmp(pre,p,n)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
-  printf("PASS corpse EM%02X %zX mirror%u sample%u draw%u -> 0701\n",
-    word(p+0x564)-0x200,death,mirror,(unsigned)cases[i].sample,draw);
+  printf("PASS corpse EM%02X %zX mirror%u prior%u sample%u draw%u -> 0701\n",
+    word(p+0x564)-0x200,death,mirror,prior,(unsigned)cases[i].sample,draw);
  }
  free(pre);free(base);return 0;
 }
@@ -113,6 +121,9 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0;
  const int lethal=!(word(p+0x548)>>16);
  const uint32_t prior=word(p+0x17ac);
+ /* The early 0101 recoil already received the second punch. Keep its
+  * lethal HP until 0102p1 instead of adding an airborne contact. */
+ const int first_death=lethal&&m->blend_frames==2&&m->sequence_time==2;
  const gh_game_mt saved=init->random;
  const uint32_t score=word(entry->b.save.bytes+0x1c);
  memset(entry->b.save.bytes+0x1c,0,2);
@@ -211,7 +222,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  unsigned tick=0;
  for(;tick<48;tick++){
   if(turned&&tick==1)CHECK(p[0x16d4]&1);
-  if(lethal&&tick==3){
+  if(lethal&&!first_death&&tick==3){
    /* The second packet reaches the airborne 5E0/5E8 three ticks later.
     * The 20DA18 early return must leave the same fall and draw no MT. */
    const gh_game_mt before=init->random;
@@ -278,9 +289,9 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
     (word(p+0x3ac)&0x10)&&!(word(p+0x548)>>16));
   /* Select both authenticated death rows through 25EDF4 itself. */
   uint32_t draw;
-  if(mirror){
+  if(first_death||mirror){
    gh_game_mt_seed_0030f2b0(&init->random,0xd8a9523du);
-   for(unsigned j=0;j<60*624+240;j++)CHECK(!gh_game_mt_next_0030f348(&init->random,&draw));
+   for(unsigned j=0;j<(first_death?68*624:60*624+240);j++)CHECK(!gh_game_mt_next_0030f348(&init->random,&draw));
   }
   gh_game_mt next=init->random;
   for(unsigned bad=0;bad<5;bad++){
@@ -293,6 +304,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   }
   CHECK(!gh_game_mt_next_0030f348(&next,&draw));
   const size_t death=draw&1?0x380:0x388;
+  if(first_death)CHECK(draw==2231829718u&&death==0x388);
   gh_enemy202_move finish={.stage=8,.player_aux_698_known=1};
   CHECK(!gh_enemy202_move_bind_opacity(&finish,&opacity)&&!gh_enemy204_move_bind_springs(&finish,&cloth,&pivot)&&
     !gh_enemy202_move_bind_impact(&finish,effects));
@@ -305,7 +317,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   m->b.sound=em14_fall_cue;audio.random.selection=mirror;
   CHECK(!gh_enemy202_move_00208be0(&finish,enemy,player,elf,elf_size)&&finish.original_returned&&
     finish.spring_frame.finish.complete&&word(p+0x2f4)==0x10102&&audio.count==3&&!gh_se_voice_update(audio.voices));
-  CHECK(!check_twin_death_take(enemy,player,death));
+  CHECK(word(p+0x17ac)==(first_death?prior:0)&&!check_twin_death_take(enemy,player,death));
   const gh_game_mt after_take=init->random;
   for(unsigned bad=0;bad<5;bad++){
    gh_enemy202_move reject={.stage=8,.player_aux_698_known=1};

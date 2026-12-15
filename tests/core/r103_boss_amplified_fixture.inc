@@ -93,6 +93,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {0x150,11,0x880,4},
         /* cross52 at 7232 interrupts a 1250 front recoil after SEQ10. */
         {0x1250,50,0x10,4},
+        /* run57/left: second punch hits 0101 at 9 HP. Include the
+         * minimum and exact-power lethal hits from the same early recoil. */
+        {0x1250,2,0,9},{0x1250,2,0,1},{0x1250,2,0,12},
         /* run57/right 7930 interrupts EM15's 23566C grab before SEQ1. */
         {0x1b4c,15,0,9},
         /* The surviving twin at 7448 has entered the 1B40 attack window.

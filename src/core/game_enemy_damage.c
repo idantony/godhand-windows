@@ -3834,7 +3834,9 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  if(!owner)return 0;
  if(word(p+0x2f4)==0x00014200u)return !grounded&&behavior==0x04200002u&&
     word(p+0x16d4)==0x08001000u&&gh_actor_motion_twin_formation_sample(m,p);
- if(word(p+0x2f4)==0x00010102u)return grounded&&!half(p+0x54a)&&!word(p+0x17ac)&&
+ /* 25EDF4 retains the lethal Give12, unless another Take has already
+  * overwritten the previous HP during the airborne fall. */
+ if(word(p+0x2f4)==0x00010102u)return grounded&&!half(p+0x54a)&&word(p+0x17ac)<=12&&
     word(p+0x17b4)==12&&behavior==0x04200002u&&word(p+0x16d4)==0x08001000u&&
     gh_actor_motion_twin_death_sample(m,p);
  if(word(p+0x2f4)==0x000d3c00u)return !grounded&&behavior==0x04300002u&&
@@ -4207,8 +4209,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20B630 draws once for ranks one and two. 20B6A0 then rejects
      * recovery with saved HP zero, including the original MD0/1 rows. */
     const int ordinary_corpse=canonical_triangle&&(rank==1||(rank==2&&arena_default_death_sample(enemy)));
+    /* 20A524 overwrites 17AC with the current zero HP before 20B630.
+     * A retry at the draw must never restore the previous lethal HP. */
     const int twin_corpse=boss_strike&&triangle&&word(p+0x2f4)==0x00010102u&&
-        registered_twin_retake(enemy,player,rank,1);
+        (call->phase<3||(!word(p+0x17ac)&&call->effect==0x12))&&registered_twin_retake(enemy,player,rank,1);
     const int corpse_sequence=(ordinary_corpse||md2_contact==MD2_LANDED||twin_corpse)&&!half(p+0x54a)&&
         half(p+0x2f4)==0x0102&&p[0x2f6]==1&&!p[0x2f7]&&
         (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
