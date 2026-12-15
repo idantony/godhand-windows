@@ -1049,6 +1049,31 @@ static int card_behavior(const uint8_t *p,unsigned expected)
 
 /* 21A5DC carries 276468 through 21AC98 to the 21F658 call. Both sides
  * use the same SEQ and intervals. Match bit 1 to the published mirror. */
+/* R105 EMS entry 2 exchanges EM00 for EM27. Its 21FD50 attack uses
+ * the MD0 combo at 138/13C. Validate the live sequence and published
+ * Give before 20A4CC decides whether the sample amplifies the hit. */
+static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const gh_actor_model *model=&e->initialize.model.model;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!e->b.work||e->b.work->room!=0x105||rank!=1||!registered_player_ledger(enemy,body,player)||
+    word(body->bytes+0x44)!=0x00070064u||word(body->bytes+0x4c)!=4||
+    !gh_enemy_entry_model_has_registered_resource(model)||e->request.dependency_kind!=0x200||
+    e->request.dependency_flags!=1||e->request.flags||e->request.entry_number!=2||
+    e->request.appearance||e->initialize.model.occurrence||p[0x1650]||
+    word(p+0x564)!=0x227||word(p+0x560)!=0x3c3||word(p+0x6ec)||
+    word(p+0x2f4)!=0x11600u||word(p+0x16d0)!=0x04200002u||
+    word(p+0x16d4)!=0x08000400u||half(p+0x54a)<=4||
+    !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
+    p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2||
+    model->motion_owner!=m||!m->bound||!m->complete||!m->sequence_valid||(m->flags&~2u)||
+    m->b.resource!=e->resource.bytes||m->b.resource_bytes!=e->resource.file_extent||
+    m->motion.bytes!=e->resource.bytes||m->motion.size!=e->resource.file_extent)return 0;
+ return arena_motion_sample_flags(m,p,0x138,10,m->flags,8,0x8c0);
+}
+
 static int card_attack_sample(const gh_actor_motion *m,const uint8_t *p,
  unsigned action,int post,unsigned flags)
 {
@@ -4910,7 +4935,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage||word(p+0x17b4)!=power)))
             return stop(frontier,0x20a178);
     }
-    const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick||card_triangle||
+    const int r105_square=effect==7&&r105_combo_square(enemy,p,body,player,rank);
+    const int em27_punch = r105_square||original_em27_punch(enemy,p,effect)||em27_kick||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&

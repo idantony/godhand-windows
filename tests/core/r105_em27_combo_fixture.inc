@@ -1,0 +1,86 @@
+/* R105 emits entry 2 as EM00/MD0, then binds the runtime EM27 combo.
+ * Limit the isolated room to that one original placement. */
+static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
+ const uint8_t *elf,size_t elfBytes)
+{
+ C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
+ room->active[8]=3;
+ gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=2};
+ gh_enemy_ems_bindings eb={.actor=*b};
+ gh_enemy_ems *owner=NULL;
+ uint32_t pc=0,handle=0;
+ int detail=0;
+ const int status=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,room,&eb,&pc,&detail);
+ if(status)fprintf(stderr,"R105 spawn %d pc%08X detail%d stage%u\n",status,pc,detail,prefix.stage);
+ C(!status&&owner&&prefix.stage==9);
+ gh_game_title_player *actor=NULL;
+ C(!gh_enemy_manager_get_00290868(b->entry.init,2,&actor)&&actor&&
+   !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle);
+ gh_enemy_ems_live live;
+ C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model&&live.physical_row==2);
+ gh_enemy_actor *enemy=live.enemy202;
+ uint8_t *a=actor->view.bytes;
+ C(gh_enemy_entry_model_has_registered_resource(live.model)&&word(a+0x564)==0x227&&
+   enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.dependency_flags==1&&
+   !enemy->entry.request.appearance&&word(a+0x560)==0x3c3&&enemy->hitareas.created[0]);
+ gh_title_player_view player;
+ uint8_t *pl=calloc(1,GH_TITLE_PLAYER_BYTES);
+ C(pl&&!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
+ put(pl+0x548,0x00640064);put(pl+0x2fc,0x01000000);put(pl+0x2f4,0x10b00);
+ put(pl+0x5e8,4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
+ const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
+ memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
+ put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
+ gh_hitarea_object give,take,saved=enemy->hitareas.units[0];
+ gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
+ publish_em27_square(enemy,actor,&player,elf,elfBytes,4,&give,&take,matrices,&lb,pause);
+ enemy->hitareas.units[0]=take;
+ gh_actor_motion *m=&enemy->motion.motion;
+ gh_actor_motion_call call={0};
+ const gh_object_view *resource=&enemy->entry.resource;
+ uint16_t flags[128];
+ C(test_attack_intervals(resource->bytes,resource->file_extent,0x138,0x13c,flags,128)==96&&
+   flags[5]==0x8c0);
+ put(a+0x2f4,0x11600);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
+ C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+0x138),
+   word(resource->bytes+0x13c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+ put(a+0x548,0x01420142);put(a+0x54c,0);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);
+ put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
+ put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,0);put(a+0x17b4,0);
+ put(a+0x3ac,flags[5]);m->sequence_time=5;
+ memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){6},4);
+ /* The transition must reject an incorrect bind before charging Heat,
+  * drawing a reaction roll or modifying HP. */
+ const gh_game_mt before=b->entry.init->random;
+ const size_t sequence=m->sequence_offset;
+ for(unsigned bad=0;bad<6;bad++){
+  if(bad==0)m->sequence_offset+=4;
+  if(bad==1)enemy->entry.published=0;
+  if(bad==2)put(a+0x560,0x3e3);
+  if(bad==3){m->sequence_time=14;memcpy(a+0x41c,&m->sequence_time,4);}
+  if(bad==4)put(take.bytes+0x4c,12);
+  if(bad==5)put(a+0x6ec,1);
+  gh_enemy202_hit_call rejected={0};
+  C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,1,&pc)&&!rejected.phase&&
+    word(a+0x2f4)==0x11600&&(word(a+0x548)>>16)==322&&!word(a+0x17ac)&&
+    !word(a+0x17b4)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+  m->sequence_offset=sequence;enemy->entry.published=1;put(a+0x560,0x3c3);
+  m->sequence_time=5;memcpy(a+0x41c,&m->sequence_time,4);
+  put(take.bytes+0x4c,4);put(a+0x6ec,0);
+ }
+ gh_enemy202_hit_call hit={0};
+ const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
+ if(result)fprintf(stderr,"R105 hit result=%d pc%08X phase%u state%X hp%u old%u damage%u\n",
+   result,pc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x17ac),word(a+0x17b4));
+ C(!result&&hit.phase==5&&word(a+0x2f4)==1&&(word(a+0x548)>>16)==318&&
+   word(a+0x17ac)==322&&word(a+0x17b4)==4);
+ const gh_game_mt after=b->entry.init->random;
+ C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==318&&
+   !memcmp(&after,&b->entry.init->random,sizeof(after)));
+ puts("PASS R105 exchanged EM27 live combo 138, Give07 power 4, six rejected variants and repeat");
+ enemy->hitareas.units[0]=saved;
+ C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
+ C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ free(pl);
+ C(!gh_enemy_ems_release_native(&owner,&pc));
+}

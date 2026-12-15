@@ -154,6 +154,38 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 
 /* Reuse this fixture's already loaded R101 EMS, model, pools and owner.
  * Only this unit-test continuation selects 6B; the gameplay replay remains raw input. */
+/* Publish a real square through 1FDFD8 for the two exchanged EM27 actors. */
+static void publish_em27_square(gh_enemy_actor *candidate,gh_game_title_player *actor,
+ gh_title_player_view *player,const uint8_t *elf,size_t elfBytes,unsigned power,
+ gh_hitarea_object *give,gh_hitarea_object *take,float matrices[2][16],
+ gh_hitarea_frame_bindings *out_lb,uint32_t pause[2])
+{
+  gh_game_init_state *init=candidate->entry.b.init;
+  gh_boot_work *work=candidate->entry.b.work;
+  int present,index;uint32_t pc=0;
+  C(!gh_hitarea_object_create_001fe0e8(init,player,0,give,&present,&pc)&&present);
+  put(give->bytes+0x40,0);put(give->bytes+0x44,0x00070064);put(give->bytes+0x4c,power);
+  C(!gh_hitarea_object_create_001fe218(init,&actor->view,1,take,&present,&pc)&&present);
+  float gm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1001,1};
+  float tm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1000,1};uint32_t offset[3]={0};
+  memcpy(matrices[0],gm,sizeof(gm));memcpy(matrices[1],tm,sizeof(tm));
+  C(!gh_hitarea_add_sphere_001fdaf0(give,&candidate->b.shapes,(const uint8_t *)matrices[0],offset,0x40000000,&index,&pc));
+  C(!gh_hitarea_add_sphere_001fdaf0(take,&candidate->b.shapes,(const uint8_t *)matrices[1],offset,0x40000000,&index,&pc));
+  C(!gh_hitarea_object_set_active_001fd668(give,1,&pc)&&!gh_hitarea_object_set_active_001fd668(take,1,&pc));
+  C(!gh_collision_pairs_step_002b9d58(candidate->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+  C(!gh_hitarea_pause_words_from_elf(elf,elfBytes,pause));
+  gh_hitarea_frame ledger={0};gh_hitarea_frame_bindings lb={.tables=candidate->b.actors,
+      .boot_elf=elf,.boot_elf_size=elfBytes,.current_player=player,.player_pause_words=pause};
+  put((uint8_t *)work+0xac,0);put((uint8_t *)work+0xb0,0);put(init->object_pool+0xacd0,0);
+  C(!gh_frame_counter_advance(work));
+  gh_hitarea_status published=gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc);
+  if(published)fprintf(stderr,"TRIANGLE227 contact status%u pc%08X phase%u slot%u target%u\n",published,pc,ledger.phase,ledger.slot,ledger.target);
+  C(!published);
+  const gh_title_player_view *source=NULL;
+  C(!gh_hitarea_object_last_hit_actor(take,&source)&&source==player);
+  *out_lb=lb;
+}
+
 static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_init_state *init,
  gh_boot_work *work,const uint8_t *elf,size_t elfBytes)
 {
@@ -691,7 +723,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   * Rear capability must not redirect a forward source into540/544. */
  {
   const gh_hitarea_object original_take=candidate->hitareas.units[0];
-  gh_hitarea_object give,take;int present,index;uint32_t pc=0;
+  gh_hitarea_object give,take;uint32_t pc=0;
   const gh_title_player_view manual_player=player.view;
   uint8_t *geometry_player=calloc(1,GH_TITLE_PLAYER_BYTES);C(geometry_player);
   C(!gh_title_player_construct_00107e40(geometry_player,GH_TITLE_PLAYER_BYTES,&player.view));
@@ -704,25 +736,8 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   memcpy(actor_position,actor->view.alias_f0,16);memcpy(player_position,player.view.alias_f0,16);
   const float far_actor[4]={1000,0,1000,1},far_player[4]={1000,0,1001,1};
   memcpy(actor->view.alias_f0,far_actor,16);memcpy(player.view.alias_f0,far_player,16);
-  C(!gh_hitarea_object_create_001fe0e8(init,&player.view,0,&give,&present,&pc)&&present);
-  put(give.bytes+0x40,0);put(give.bytes+0x44,0x00070064);put(give.bytes+0x4c,3);
-  C(!gh_hitarea_object_create_001fe218(init,&actor->view,1,&take,&present,&pc)&&present);
-  float gm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1001,1};
-  float tm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1000,1};uint32_t offset[3]={0};
-  C(!gh_hitarea_add_sphere_001fdaf0(&give,&candidate->b.shapes,(const uint8_t *)gm,offset,0x40000000,&index,&pc));
-  C(!gh_hitarea_add_sphere_001fdaf0(&take,&candidate->b.shapes,(const uint8_t *)tm,offset,0x40000000,&index,&pc));
-  C(!gh_hitarea_object_set_active_001fd668(&give,1,&pc)&&!gh_hitarea_object_set_active_001fd668(&take,1,&pc));
-  C(!gh_collision_pairs_step_002b9d58(candidate->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
-  uint32_t pause[2];C(!gh_hitarea_pause_words_from_elf(elf,elfBytes,pause));
-  gh_hitarea_frame ledger={0};gh_hitarea_frame_bindings lb={.tables=candidate->b.actors,
-      .boot_elf=elf,.boot_elf_size=elfBytes,.current_player=&player.view,.player_pause_words=pause};
-  put((uint8_t *)work+0xac,0);put((uint8_t *)work+0xb0,0);put(init->object_pool+0xacd0,0);
-  C(!gh_frame_counter_advance(work));
-  gh_hitarea_status published=gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc);
-  if(published)fprintf(stderr,"TRIANGLE227 contact status%u pc%08X phase%u slot%u target%u\n",published,pc,ledger.phase,ledger.slot,ledger.target);
-  C(!published);
-  const gh_title_player_view *source=NULL;
-  C(!gh_hitarea_object_last_hit_actor(&take,&source)&&source==&player.view);
+  gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
+  publish_em27_square(candidate,actor,&player.view,elf,elfBytes,3,&give,&take,matrices,&lb,pause);
   candidate->hitareas.units[0]=take;turn_release_probe release={0};
   short_motion->b.effect=turn_release;short_motion->b.context=&release;
   short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
@@ -863,11 +878,12 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
 #include "r101_md0_wave_counter_fixture.inc"
 #include "r101_em00_fall_take_fixture.inc"
 
-int main(int argc,char**argv){C(argc==2);
- gh_disc*disc;
- C(!gh_disc_open(argv[1],&disc));
+#include "r105_em27_combo_fixture.inc"
+
+static void run_room(gh_disc *disc,unsigned room_id){
+ uint8_t *impact_om_data=NULL,*impact_om03=NULL;
  size_t roomBytes,emBytes,coreBytes;
- uint8_t*roomData=load(disc,"st1/r101.dat",&roomBytes),*emData=load(disc,"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);
+ uint8_t*roomData=load(disc,room_id==0x105?"st1/r105.dat":"st1/r101.dat",&roomBytes),*emData=load(disc,"em/em02.dat",&emBytes),*coreData=load(disc,"etc/core_usa.bin",&coreBytes);
  size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);
  uint8_t*elf=malloc(elfBytes);
  C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));
@@ -886,7 +902,7 @@ int main(int argc,char**argv){C(argc==2);
  uint32_t frontier;
  C(!gh_hitarea_objects_construct_001fde00(init,&frontier));
  gh_boot_work work={0};
- work.room=0x101;
+ work.room=(uint16_t)room_id;
  work.phase569=2;
  uint32_t seDisabled=0x20000000;
  memcpy((uint8_t*)&work+0x5e4,&seDisabled,4);
@@ -927,9 +943,9 @@ int main(int argc,char**argv){C(argc==2);
  C(!gh_game_objects_add_pinned_001fece0(objects,0x202,emData,emBytes,&added)&&added&&!gh_game_objects_set_file_extent(objects,0x202,emData,emBytes));
  gh_game_prepare prepare={0};
  uint8_t gameState=0;
- C(!gh_game_prepare_002a5d40(&prepare,save,0x101,&gameState));
+ C(!gh_game_prepare_002a5d40(&prepare,save,room_id,&gameState));
  gh_room_state room;
- C(!gh_room_state_select_002bebc8(&prepare,0x101,0,&room));
+ C(!gh_room_state_select_002bebc8(&prepare,room_id,0,&room));
  gh_em_scene_placements em={0};
  int loaded;
  C(!gh_em_scene_load_native_00294b98(&em,&room,&ems,&work,0,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)&&loaded);
@@ -938,6 +954,9 @@ int main(int argc,char**argv){C(argc==2);
  b.entry.boot_elf=elf;
  b.entry.boot_elf_bytes=elfBytes;
 
+ if(room_id==0x105){
+  check_r105_combo(&b,&room,elf,elfBytes);
+ }else{
  /* A bounded test fixture: only authored physical24/stamp30 is instantiated.
   * The EMS resource, native actor constructor and retirement are unchanged. */
  unsigned physical=0;
@@ -1002,8 +1021,8 @@ int main(int argc,char**argv){C(argc==2);
  C(!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,effect_data,effect_bytes,&roomBundle));
  gh_effect_release_bindings release={.effects=effects,.esp=esp,.esp_bytes=0x100180,
     .emitters=emitters,.emitter_bytes=0x26060};
- uint8_t *impact_om_data=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release,0x304);
- uint8_t *impact_om03=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release,0x303);
+ impact_om_data=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release,0x304);
+ impact_om03=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release,0x303);
  gh_scene_dynamic_owner dynamic={.bound=1,.tables=&actors};
  ambient_ems_retirement_begin(effects,&release,live.enemy202,elf,elfBytes);
  gh_enemy_retire_bindings rb={.effects=effects,.dynamic=&dynamic,.release_effect=release_effect,.effect_context=&release};
@@ -1156,6 +1175,7 @@ int main(int argc,char**argv){C(argc==2);
  free(effects);
  free(esp);
  free(emitters);
+ }
  C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
  C(!fesetround(FE_TONEAREST));
  C(!gh_collision_scroll_mutation_release(&scroll));
@@ -1175,6 +1195,14 @@ int main(int argc,char**argv){C(argc==2);
  free(coreData);
  free(emData);
  free(roomData);
+}
+
+int main(int argc,char**argv){
+ C(argc==2);
+ gh_disc *disc;
+ C(!gh_disc_open(argv[1],&disc));
+ run_room(disc,0x105);
+ run_room(disc,0x101);
  gh_disc_close(disc);
  puts("PASS authenticated registered EM27 owner retirement, NULL escape authorization, forged/bounds/repeat rejection");
  return 0;
