@@ -6045,7 +6045,8 @@ static int check_r101_registered_triangle(gh_enemy_actor *enemy,gh_game_title_pl
  uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
  for(unsigned j=0;j<model->part_count;++j)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
  const int heat=entry->request.dependency_kind==0x200;
- const uint16_t stamp=heat?12:13,initial_hp=heat?69:74;
+ const int recovery=offset==0x784||offset==0x78c;
+ const uint16_t stamp=heat?12:13,initial_hp=heat?69:recovery?62:74;
  entry->b.work->room=0x101;entry->request.entry_number=stamp;entry->request.appearance=e[0x1650]=heat?4:0;
  entry->request.flags=heat?0:1;memcpy(e+0x640,&stamp,2);memcpy(e+0x1644,&entry->request.flags,4);
  const uint8_t *row=entry->resource.bytes+offset;
@@ -6057,29 +6058,33 @@ static int check_r101_registered_triangle(gh_enemy_actor *enemy,gh_game_title_pl
     enemy->timers.frontier==0x2064fc);
   held=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
   CHECK(held&&held->weapon->kind==0x361&&held->attach_stage==5&&held->parent_model==model);
-  CHECK(word(row)==0x232240&&word(row+4)==0x233880);
+  if(recovery){
+   CHECK(word(row)==(offset==0x784?0x2c4380:0x2c6100)&&word(row+4)==(offset==0x784?0x2c6080:0x2c8c40));
+   memcpy(e+0x17ac,&(uint32_t){74},4);memcpy(e+0x17b4,&(uint32_t){12},4);
+   memcpy(p+0x15f4,&(uint32_t){0x520},4);
+  }else CHECK(word(row)==0x232240&&word(row+4)==0x233880);
  }else{
   CHECK(!e[0x622]&&word(row)==(offset==0x2e8?0x1de640:0x1dc980)&&word(row+4)==(offset==0x2e8?0x1e0c40:0x1de5c0));
   memcpy(e+0x17ac,&(uint32_t){74},4);memcpy(e+0x17b4,&(uint32_t){5},4);
   memcpy(p+0x15f4,&(uint32_t){0x510},4);
  }
- memcpy(e+0x2f4,&(uint32_t){heat?0x10101:0x10600},4);e[0x17c3]=0;
+ memcpy(e+0x2f4,&(uint32_t){heat||recovery?0x10101:0x10600},4);e[0x17c3]=0;
  gh_actor_motion_call bind={0};uint32_t pc=0,draw;
- CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,heat?2:10,0,1)&&
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,heat||recovery?2:10,0,1)&&
        !gh_actor_motion_call_step_002a8578(&bind));
- float sample=offset==0x2e8?73:heat?42:5;
+ float sample=offset==0x2e8?73:heat?42:recovery?2:5;
  memcpy(e+0x430,&sample,4);
  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==(heat?16:0));
  sample+=1;memcpy(e+0x430,&sample,4);memset(init->enemies+0x514,0,4);
  memcpy(e+0x548,&(uint32_t){((uint32_t)initial_hp<<16)|74},4);
  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
- memcpy(e+0x16d0,&(uint32_t){heat?0x04200002:0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+ memcpy(e+0x16d0,&(uint32_t){heat||recovery?0x04200002:0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
  memset(e+0x17ca,0,2);memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);
  e[0x17b9]=(uint8_t)heat;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=0;
  memcpy(e+0x760,&(uint32_t){1020735168},4);memcpy(e+0x5a8,&(float){1},4);
  memcpy(p+0x2f4,&(uint32_t){0x10b00},4);memset(p+0x5fc,0,4);init->heat[0x10]=(uint8_t)heat;
  const gh_actor_motion bound=*m;uint8_t saved[0x1944];memcpy(saved,e,sizeof(saved));
- for(unsigned test=0;test<9;++test){
+ for(unsigned test=0;test<(recovery?13u:9u);++test){
   memcpy(e,saved,sizeof(saved));*m=bound;
   if(held)held->attach_stage=test==2?4:5;
   if(heat)memcpy(p+0x15f4,&(uint32_t){test==1?0x500:0x510},4);
@@ -6089,7 +6094,11 @@ static int check_r101_registered_triangle(gh_enemy_actor *enemy,gh_game_title_pl
   if(test==5)m->blend_frames=m->original_call.blend_frames=5;
   if(test==6)memcpy(e+0x54a,&(uint16_t){heat?24:12},2);
   if(test==7)memcpy(e+0x3ac,&(uint16_t){0x100},2);
-  if(test==8)memcpy(hit+0x44,&(uint16_t){100},2);
+  if(test==9)memcpy(e+0x17ac,&(uint32_t){73},4);
+  if(test==10)memcpy(e+0x54c,&(float){1},4);
+  if(test==11)memcpy(e+0x16d0,&(uint32_t){0x04200402},4);
+  memcpy(hit+0x44,&(uint16_t){test==8?100:10},2);
+  if(test==12)memcpy(hit+0x60,&(uint32_t){2},4);
   gh_game_mt expected;
   for(unsigned seed=1;;++seed){
    CHECK(seed<256);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
@@ -6106,10 +6115,13 @@ static int check_r101_registered_triangle(gh_enemy_actor *enemy,gh_game_title_pl
    continue;
   }
   const int counter=!heat&&test;
-  const unsigned hp=heat?45:counter?74:62;
+  const unsigned hp=counter?initial_hp:initial_hp-(heat?24u:12u);
   if(!heat&&!counter)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(status||death_half(e+0x54a)!=hp||word(e+0x17ac)!=initial_hp||memcmp(&expected,&init->random,sizeof(expected)))
+   fprintf(stderr,"Triangle %X test %u status %d pc=%X phase=%u state=%X saved=%u hp=%u power=%u MT=%u/%u\n",
+           offset,test,status,pc,call.phase,word(e+0x2f4),word(e+0x17ac),death_half(e+0x54a),word(e+0x17b4),init->random.index,expected.index);
   CHECK(!status&&!pc&&call.phase==5&&call.reacted==!counter&&word(e+0x2f4)==(counter?0x7000u:0x101u)&&
-        death_half(e+0x54a)==hp&&word(e+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
+        death_half(e+0x54a)==hp&&word(e+0x17ac)==initial_hp&&word(e+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&
         death_half(e+0x54a)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));
   if(counter)continue;
@@ -6176,12 +6188,13 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
   if(producer!=3)CHECK(!check_registered_em00_square_owner(enemy,player,elf,elf_size,navigation,opacity));
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
   if(producer==3){
-   for(unsigned row=dependency==0x203?0x4b8:0x2e0;;row+=8){
-    CHECK(!check_r101_registered_triangle(enemy,player,row));
-    memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
+   static const unsigned md1[]={0x4b8,0x784,0x78c},md0[]={0x2e0,0x2e8};
+   for(unsigned i=0;i<(dependency==0x203?3u:2u);++i){
+    CHECK(!check_r101_registered_triangle(enemy,player,dependency==0x203?md1[i]:md0[i]));
+    memcpy(e,saved,enemy->entry.object.view.size);
     memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));
-    if(row!=0x2e0)break;
    }
+   memcpy(p,saved_player,player->view.size);
    /* Actual17221 parameters go through the existing ELF-backed2DA038,
     * never substitute stored760 for the source-present dynamic angle. */
    const uint32_t actual_from[3]={3228172785u,1060660188u,3253807125u};
