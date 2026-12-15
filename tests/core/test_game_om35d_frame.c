@@ -21,7 +21,13 @@
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 #include "om_sub_motion_fixture.inc"
-typedef struct {gh_effect_create_bindings bindings;unsigned enabled,calls,sound_enabled,sound_calls;const gh_motion_sound_request *sound_key;} activation_effect_fixture;
+typedef struct {gh_effect_create_bindings bindings;unsigned enabled,calls,sound_enabled,sound_calls,stop_calls,allow_stop;const gh_motion_sound_request *sound_key;} activation_effect_fixture;
+static gh_object_step_status stop_activation(void *context,uint32_t handle,uint32_t *frontier){
+ activation_effect_fixture *fixture=context;
+ C(handle==123);*frontier=0x2cbba0;
+ if(!fixture->allow_stop)return GH_OBJSTEP_UNSUPPORTED;
+ fixture->stop_calls++;*frontier=0;return GH_OBJSTEP_OK;
+}
 static gh_actor_motion_status activation_sound(void *context,const gh_motion_sound_request *request,uint32_t *handle,uint32_t *frontier){
  activation_effect_fixture *fixture=context;*frontier=0x2cba48;
  C(request==fixture->sound_key&&!request->bank&&request->program==0x106&&request->actor->bytes==request->model->root.bytes);
@@ -47,7 +53,7 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
  activation_effect_fixture fixture={.bindings={.storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emitters,.emitter_bytes=0x26060},.work=work,.random=&init->random}};
  init->active_camera=NULL;gh_game_mt_seed_0030f2b0(&init->random,123);float one=1;memcpy(init->enemies+0x548,&one,4);unsigned count=0;
  for(size_t i=0;i<f->count;i++){gh_om_object*o=f->objects+i;if(o->source.type!=0x35d)continue;count++;gh_om35d_state*c=(gh_om35d_state*)o->initialization;check_sub_part0(&c->common.model);uint8_t*p=o->view.bytes;float pos[3];memcpy(pos,o->view.alias_f0,12);pos[1]+=100;memcpy(player->alias_f0,pos,12);
- gh_object_opacity_environment env={init,NULL,player,1};gh_om_frame_runtime runtime={.init=init,.canonical_rate=&one,.solids=c->common.bindings->solids,.context=&fixture,.create_effect=activation_effect,.break_sound=activation_sound};gh_om_frame_state state={0};fixture.sound_key=&state.break_sound;gh_object_move_request q={.handle=o->handle,.original_entry=0x1aedb0,.actor=o->view};uint32_t pc=0;int rounding=fegetround(),flags=fetestexcept(FE_ALL_EXCEPT);gh_game_mt random=init->random;
+ gh_object_opacity_environment env={init,NULL,player,1};gh_om_frame_runtime runtime={.init=init,.canonical_rate=&one,.solids=c->common.bindings->solids,.context=&fixture,.create_effect=activation_effect,.break_sound=activation_sound,.stop_sound=stop_activation};gh_om_frame_state state={0};fixture.sound_key=&state.break_sound;gh_object_move_request q={.handle=o->handle,.original_entry=0x1aedb0,.actor=o->view};uint32_t pc=0;int rounding=fegetround(),flags=fetestexcept(FE_ALL_EXCEPT);gh_game_mt random=init->random;
  C(!gh_om_frame_bind_environment(&state,&env)&&!gh_om_frame_bind_runtime(&state,&runtime));gh_object_step_status e=gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);if(e)fprintf(stderr,"35D status%d pc%08X phase%u special%u\n",e,pc,state.phase,state.special_phase);C(!e&&state.complete&&p[0x2f6]==1&&!memcmp(&random,&init->random,sizeof(random)));C(fegetround()==rounding&&fetestexcept(FE_ALL_EXCEPT)==flags);C(w(p+0x5a8)==0x3f800000&&w(p+0x444)==0x3f800000);C(!memcmp(p+0x490,o->view.alias_f0,12));uint8_t before[0xb00];memcpy(before,p,sizeof(before));C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&!memcmp(before,p,sizeof(before)));C(!gh_om_frame_next_call(&state));p[0x2f5]=1;C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1af630);p[0x2f5]=0;
  /* Genuine close-player branch consumes exactly one SAME MT word. */
  memcpy(player->alias_f0,o->view.alias_f0,12);p[0x2f6]=0;gh_game_mt expected=init->random;uint32_t raw;C(!gh_game_mt_next_0030f348(&expected,&raw));uint32_t ub=gh_frame_unit_bits_0030f518_word(raw);float unit;memcpy(&unit,&ub,4);unsigned selected=unit<=.33f?1:unit<=.66f?2:3;
@@ -108,6 +114,43 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
  C(w(p+0x988)==w(p+0x108));
  C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&fixture.sound_calls==1);
  puts("PASS original activation tail: one sound call, angle getter, step3, outside-radius prompt and complete Move; retry idempotent");
+ C((w(p+0x984)&0xffffu)==0xffffu&&(w(p+0x608)&0xffffu)==30);
+ expected=init->random;
+ for(unsigned visit=1;visit<=81;visit++){
+  gh_om_frame_state run={0};
+  C(!gh_om_frame_bind_environment(&run,&env)&&!gh_om_frame_bind_runtime(&run,&runtime));
+  if(visit==1){
+   c->rise.record++;
+   C(gh_om_frame_move(&run,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&
+     pc==0x1c3f38&&(w(p+0x608)&0xffffu)==30&&!memcmp(&expected,&init->random,sizeof(expected)));
+   c->rise.record--;
+  }
+  C(!gh_game_mt_next_0030f348(&expected,&raw)&&!gh_game_mt_next_0030f348(&expected,&raw));
+  gh_object_step_status status=gh_om_frame_move(&run,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
+  if(visit==81){
+   C(status==GH_OBJSTEP_UNSUPPORTED&&pc==0x2cbba0&&p[0x2f6]==3&&w(p+0xaf4)==123&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   fixture.allow_stop=1;
+   status=gh_om_frame_move(&run,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
+  }
+  if(status)fprintf(stderr,"OM35D rise visit%u pc%X result%u stage%u\n",visit,pc,status,run.om35d_activation_stage);
+  C(!status&&run.complete&&!memcmp(&expected,&init->random,sizeof(expected))&&
+    (w(p+0x608)&0xffffu)==(visit<30?30-visit:0)&&p[0x2f6]==(visit==81?4:3)&&
+    fixture.calls==1&&fixture.sound_calls==1&&fixture.stop_calls==(visit==81));
+  if(visit>=30)C(c->common.model.motion_owner==&c->motion&&c->motion.motion.offset==w(o->resource.bytes+12));
+  C(!gh_om_frame_move(&run,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&fixture.stop_calls==(visit==81));
+ }
+ C(!w(p+0xaf4)&&!gh_om_frame_next_call(&state));
+ C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    p[0x2f5]==1&&p[0x2f6]==0&&(w(p+0x984)&65535u)==600);
+ for(unsigned visit=0;visit<=600;visit++){
+  C(!gh_om_frame_next_call(&state));
+  C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    (w(p+0x984)&65535u)==(uint16_t)(599-visit)&&p[0x2f5]==(visit<600?1:2)&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&fixture.stop_calls==1);
+ }
+ puts("PASS OM35D 81 rise visits, clip on countdown expiry, one stop after retry, 600 wait ticks and signed zero");
  const uint32_t old_object_handle=o->handle;
  C(!gh_room_object_unregister(f->bindings.pools,o->handle,f));o->registered=0;
  C(gh_effect_create_emitter_at(effects,0,&first_emitter)==GH_EFFECT_UNSUPPORTED&&gh_effect_create_esp_at(effects,child_slot,&child)==GH_EFFECT_UNSUPPORTED);

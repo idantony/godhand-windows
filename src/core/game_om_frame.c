@@ -22,6 +22,7 @@
 #include "game_om323.h"
 #include "game_om346.h"
 #include "game_om35d.h"
+#include "game_actor_motion_step.h"
 #include "game_om382.h"
 #include "game_event_player_reset.h"
 #include "game_actor_external_parent.h"
@@ -369,6 +370,80 @@ static gh_object_step_status activate35d_prefix(gh_om_frame_state *s,uint32_t *f
  }
  return GH_OBJSTEP_OK;
 }
+/* 1AF574. The actor persists between scheduler calls. The per-Move
+ * cursor prevents another countdown, C1 or pair of MT draws on retry. */
+static gh_object_step_status rise35d(gh_om_frame_state *s,uint32_t *frontier)
+{
+ gh_om35d_state *state=(gh_om35d_state*)s->object->initialization;
+ gh_actor_model *model=NULL;
+ gh_om_sub_binding *sub=&state->rise;
+ uint8_t *p=s->object->view.bytes;
+ const gh_object_view *resource=&s->object->resource;
+ uint32_t pc=0;
+ if(s->object->view.size<0xaf8||gh_om_factory_model_at(s->factory,s->handle,&model)||
+    model!=&state->common.model||sub->model!=model||sub->root_identity!=p||
+    sub->record!=p+0x990||sub->record_bytes!=GH_OM_SUB_BYTES||sub->stage!=2||
+    sub->part_index||sub->count!=80||!model->parts_ready||!model->part_count||
+    sub->part!=&model->parts[0]||sub->position!=sub->part->alias_d0||p[0x2f7]||!p[0xaf0])
+  return fail(s,0x1c3f38,frontier,GH_OBJSTEP_UNSUPPORTED);
+ enum { OPEN=10,STEP,EVALUATE,APPLY,STOP };
+ uint8_t *stage=&s->om35d_activation_stage;
+ if(!*stage){
+  const int16_t left=(int16_t)half(p+0x608);
+  if(left>0){
+   sh(p+0x608,(uint16_t)(left-1));*stage=left==1?OPEN:EVALUATE;
+  }else *stage=STEP;
+ }
+ if(*stage==OPEN){
+  gh_bundle bundle;gh_bundle_entry clip;
+  if(!resource->bytes||!resource->file_extent_known||resource->file_extent>resource->size||
+     resource->file_extent<16||gh_bundle_open(resource->bytes,resource->file_extent,&bundle)||
+     gh_bundle_at(&bundle,2,&clip)||memcmp(clip.tag,"MOT",3)||clip.offset!=word(resource->bytes+12))
+   return fail(s,0x2a8578,frontier,GH_OBJSTEP_UNSUPPORTED);
+  const gh_actor_motion_bindings b={.model=model,.work=state->common.bindings->work,
+      .resource=resource->bytes,.resource_bytes=resource->file_extent};
+  if(gh_actor_motion_begin_002a8578(&state->motion,&b,clip.offset,SIZE_MAX,0))
+   return fail(s,state->motion.frontier?state->motion.frontier:0x2a8578,frontier,GH_OBJSTEP_CALLEE);
+  *stage=EVALUATE;
+ }
+ if(*stage==STEP){
+  int ended;
+  if(model->motion_owner!=&state->motion||state->motion.b.model!=model||
+     state->motion.b.resource!=resource->bytes||state->motion.b.resource_bytes!=resource->file_extent||
+     gh_actor_motion_step_00157c18(&state->motion,*s->runtime.canonical_rate,
+       GH_STATIC_BINARY32_REFERENCE,&ended,&pc))
+   return fail(s,pc?pc:0x157c18,frontier,GH_OBJSTEP_CALLEE);
+  *stage=EVALUATE;
+ }
+ if(*stage==EVALUATE){
+  if(gh_om_sub_step_001c3fc0(sub->record,sub->record_bytes,number(s->runtime.init->enemies+0x548),
+       *s->runtime.canonical_rate,&s->runtime.init->random,&state->pending,&pc))
+   return fail(s,pc?pc:0x1c3fc0,frontier,GH_OBJSTEP_CALLEE);
+  state->applied=0;*stage=APPLY;
+ }
+ if(*stage==APPLY){
+  while(state->applied<state->pending.count){
+   const unsigned i=state->applied;
+   if(gh_om_sub_apply_translation(sub,state->pending.value[i],state->pending.relative[i],0,&pc))
+    return fail(s,pc?pc:0x1c7310,frontier,GH_OBJSTEP_CALLEE);
+   state->applied++;
+  }
+  if(gh_actor_model_update_hierarchy_00149eb8(model,GH_STATIC_BINARY32_REFERENCE))
+   return fail(s,0x149eb8,frontier,GH_OBJSTEP_CALLEE);
+  if(state->pending.moving)return GH_OBJSTEP_OK;
+  *stage=STOP;
+ }
+ if(*stage!=STOP)return fail(s,0x1af574,frontier,GH_OBJSTEP_UNSUPPORTED);
+ if(word(p+0xaf4)){
+  if(!s->runtime.stop_sound)return fail(s,0x2cbba0,frontier,GH_OBJSTEP_UNSUPPORTED);
+  const gh_object_step_status status=s->runtime.stop_sound(s->runtime.context,word(p+0xaf4),&pc);
+  if(status)return fail(s,pc?pc:0x2cbba0,frontier,status);
+  put(p+0xaf4,0);
+ }
+ p[0x2f6]=4;p[0x2f7]=0;
+ return GH_OBJSTEP_OK;
+}
+
 /* Actual35D state0 body, preserving ordered prefixes on retry. */
 static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_policy policy,uint32_t*f){
  gh_om_init_state*c=common(s);uint8_t*p=s->object->view.bytes;
@@ -380,7 +455,26 @@ static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_
   memcpy(p+0x5a8,&s->runtime_rate,4);float rate=s->runtime_rate;if(half(p+0x434)&4)rate=-rate;memcpy(p+0x444,&rate,4);s->special_phase=1;
  }
  if(s->special_phase==1){
-  if(p[0x2f5])return fail(s,p[0x2f5]==1?0x1af630:p[0x2f5]==2?0x1af680:0x1b0838,f,GH_OBJSTEP_UNSUPPORTED);
+  if(p[0x2f5]==1){
+   /* 1AF630 steps the bound clip even on the signed-zero tick.
+    * The timer is tested before the unconditional decrement. */
+   gh_om35d_state *state=(gh_om35d_state*)s->object->initialization;
+   const gh_object_view *r=&s->object->resource;
+   gh_actor_motion *m=&state->motion;
+   if(p[0x2f6]||p[0x2f7]||!p[0xaf0]||word(p+0xaf4)||
+      !r->bytes||r->file_extent<16||!r->file_extent_known||r->file_extent>r->size||
+      c->model.motion_owner!=m||m->b.model!=&c->model||m->b.resource!=r->bytes||
+      m->b.resource_bytes!=r->file_extent||m->motion.offset!=word(r->bytes+12))
+    return fail(s,0x1af630,f,GH_OBJSTEP_UNSUPPORTED);
+   uint32_t pc=0;int ended;
+   if(gh_actor_motion_step_00157c18(m,*s->runtime.canonical_rate,policy,&ended,&pc))
+    return fail(s,pc?pc:0x157c18,f,GH_OBJSTEP_CALLEE);
+   const int16_t wait=(int16_t)half(p+0x984);
+   if(wait<=0){p[0x2f5]=2;p[0x2f6]=p[0x2f7]=0;}
+   sh(p+0x984,(uint16_t)(wait-1));s->special_phase=2;
+  }else if(p[0x2f5])return fail(s,p[0x2f5]==2?0x1af680:0x1b0838,f,GH_OBJSTEP_UNSUPPORTED);
+ }
+ if(s->special_phase==1){
   if(!s->environment_bound||!s->environment.player_binding_known||!s->environment.current_player||!s->environment.current_player->alias_f0||!s->object->view.alias_f0)return fail(s,0x2db6b0,f,GH_OBJSTEP_UNSUPPORTED);
   const uint8_t*a=s->object->view.alias_f0,*b=s->environment.current_player->alias_f0;float d[3];for(unsigned k=0;k<3;k++){d[k]=add(number(a+4*k),-number(b+4*k));if(!isfinite(d[k]))return fail(s,0x1af230,f,GH_OBJSTEP_UNSUPPORTED);}
   if(p[0x2f6]==0){p[0x2f7]=0;p[0x2f6]=1;}
@@ -392,6 +486,9 @@ static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_
    const uint16_t timer=(uint16_t)half(p+0x984);
    if(!timer||timer>=0x8000){
     const gh_object_step_status status=activate35d_prefix(s,f);if(status)return status;
+    ((gh_om35d_state*)s->object->initialization)->rise=s->sub_motion;
+    /* Both paths join the signed timer decrement at 1AF564. */
+    sh(p+0x984,(uint16_t)(timer-1u));
    }else{
    const float distance=add(add(mul(d[0],d[0]),mul(d[1],d[1])),mul(d[2],d[2]));
    if(!isfinite(distance))return fail(s,0x1f7e28,f,GH_OBJSTEP_UNSUPPORTED);
@@ -403,6 +500,10 @@ static gh_object_step_status special35d(gh_om_frame_state*s,gh_static_transform_
    if(!word(p+0x980)){uint32_t raw;if(gh_game_mt_next_0030f348(&s->runtime.init->random,&raw))return fail(s,0x31d000,f,GH_OBJSTEP_UNSUPPORTED);uint32_t bits=gh_frame_unit_bits_0030f518_word(raw);float u;memcpy(&u,&bits,4);uint32_t selection=u<=.33f?1:u<=.66f?2:3;put(p+0x980,selection);sh(p+0x984,selection==1?0:selection==2?150:300);}
    p[0x2f7]=0;p[0x2f6]=2;
   }
+  }else if(p[0x2f6]==3){
+   const gh_object_step_status status=rise35d(s,f);if(status)return status;
+  }else if(p[0x2f6]==4){
+   sh(p+0x984,600);p[0x2f5]=1;p[0x2f6]=p[0x2f7]=0;
   }else return fail(s,0x1af230,f,GH_OBJSTEP_UNSUPPORTED);
   s->special_phase=2;
  }
