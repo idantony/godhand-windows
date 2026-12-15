@@ -12,6 +12,7 @@
 #include "game_player_square_frame.h"
 #include "game_player_idle_input.h"
 #include "game_actor_motion_ik.h"
+#include "game_actor_motion_arena_boss.h"
 #include "game_effects_frame.h"
 #include "game_enemy_retire.h"
 #include "game_object_live_trans.h"
@@ -839,6 +840,38 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
     return 0;
 }
 
+/* Isolate the last-byte bounds of the two readers on real EM04 tables.
+ * The registered fixtures exercise the actual C1 and ownership checks. */
+static int check_twin_sample_bounds(const uint8_t *r,size_t n)
+{
+    uint8_t p[0x437]={0};
+    gh_actor_model model={0};model.root.bytes=p;
+    gh_actor_motion m={0};m.b.model=&model;m.b.resource=m.motion.bytes=r;
+    m.bound=m.complete=m.sequence_valid=1;
+    for(int contact=0;contact<=1;contact++){
+        const size_t row=contact?0x5e0:0x144,minimum=contact?0x437:0x420;
+        CHECK(n>=row+8);
+        m.motion.offset=word(r+row);m.sequence_offset=word(r+row+4);
+        CHECK(m.sequence_offset<=n&&n-m.sequence_offset>=0x20);
+        uint16_t table[2];memcpy(table,r+m.sequence_offset+0x10,sizeof(table));
+        const size_t end=m.sequence_offset+table[0]+8u*table[1];
+        CHECK(end<=n&&end>m.motion.offset);
+        m.sequence_time=contact?2:22;
+        memcpy(p+0x41c,&m.sequence_time,4);memcpy(p+0x3ac,&(uint16_t){contact?4:0x941},2);
+        for(unsigned fault=0;fault<6;fault++){
+            model.root.size=minimum-(fault==1);
+            m.b.resource_bytes=m.motion.size=end-(fault==2);
+            m.sequence_pending=fault==3;
+            m.motion.bytes=r+(fault==4);
+            if(fault==5)p[0x41c]^=1;
+            const int valid=contact?gh_actor_motion_twin_retake_sample(&m,p,row):
+                gh_actor_motion_twin_attack_sample(&m,p);
+            CHECK(valid==(fault==0));
+        }
+    }
+    return 0;
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -849,6 +882,7 @@ int main(int argc,char **argv)
     uint8_t *model_data=load(disc,"em/em04.dat",&model_size);
     uint8_t *language_data=load(disc,"etc/core_usa.bin",&language_size);
     CHECK(room_data&&model_data&&language_data);
+    CHECK(!check_twin_sample_bounds(model_data,model_size));
     gh_bundle room_bundle,language;
     gh_bundle_entry ems,idd;
     CHECK(!gh_bundle_open(room_data,room_size,&room_bundle)&&!gh_bundle_find(&room_bundle,"EMS",0,&ems));

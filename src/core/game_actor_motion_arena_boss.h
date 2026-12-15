@@ -15,6 +15,24 @@ static inline int gh_twin_live_fall_damage(const uint8_t *p)
  return hp&&hp<0x8000&&(power==12||power==24)&&prior==hp+power;
 }
 
+/* Read only completed format-1 SEQ samples. Contact needs the end byte
+ * at +436; an attack only needs the sampled time through +41F. */
+static inline const uint8_t *gh_twin_sample_intervals(const gh_actor_motion *m,
+ const uint8_t *p,int contact,uint16_t *count,uint16_t *flags)
+{
+ if(!m||!p||!m->b.model||m->b.model->root.bytes!=p||m->b.model->root.size<(contact?0x437:0x420)||
+    !m->bound||!m->complete||!m->sequence_valid||m->step_stage||m->sequence_stage||
+    m->sequence_pending||memcmp(p+0x41c,&m->sequence_time,4))return NULL;
+ const uint8_t *r=m->b.resource;
+ const size_t n=m->b.resource_bytes,o=m->sequence_offset;
+ if(!r||m->motion.bytes!=r||m->motion.size!=n||m->motion.offset>=n||
+    o>n||n-o<0x20||memcmp(r+o,"SEQ\0",4)||r[o+0x1b]!=1)return NULL;
+ uint16_t table[2];memcpy(table,r+o+0x10,sizeof(table));
+ if(table[0]<0x20||table[0]>n-o||table[1]>(n-o-table[0])/8)return NULL;
+ *count=table[1];memcpy(flags,p+0x3ac,2);
+ return r+o+table[0];
+}
+
 /* The 21A654 attack and its distance overrides share the 21F658 C1.
  * Rebuild the overlapping SEQ intervals at the last completed sample.
  * EM04 row 144 publishes 940 before the attack and 941 on frame 22.
@@ -22,28 +40,21 @@ static inline int gh_twin_live_fall_damage(const uint8_t *p)
 static inline int gh_actor_motion_twin_attack_window(const gh_actor_motion *m,const uint8_t *p,
  int high_rank,int amplified)
 {
- if(!m||!p||!m->b.model||m->b.model->root.bytes!=p||m->b.model->root.size<0x420||
-    !m->bound||!m->complete||!m->sequence_valid||m->step_stage||m->sequence_stage||
-    m->sequence_pending||memcmp(p+0x41c,&m->sequence_time,4))return 0;
- const uint8_t *r=m->b.resource;
- const size_t n=m->b.resource_bytes,o=m->sequence_offset;
- if(!r||m->motion.bytes!=r||m->motion.size!=n||m->motion.offset>=n||
-    o>n||n-o<0x20||memcmp(r+o,"SEQ\0",4)||r[o+0x1b]!=1)return 0;
+ uint16_t count,flags;
+ const uint8_t *records=gh_twin_sample_intervals(m,p,0,&count,&flags);
+ if(!records||(flags&0x900u)!=(amplified?0x900u:0x800u))return 0;
  static const unsigned rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac};
  int matched=0;
  for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i){
     uint32_t triple[3];
-    if(n<rows[i]+sizeof(triple))break;
-    memcpy(triple,r+rows[i],sizeof(triple));
-    if(triple[0]==m->motion.offset&&triple[high_rank?2:1]==o){matched=1;break;}
+    if(m->b.resource_bytes<rows[i]+sizeof(triple))break;
+    memcpy(triple,m->b.resource+rows[i],sizeof(triple));
+    if(triple[0]==m->motion.offset&&triple[high_rank?2:1]==m->sequence_offset){matched=1;break;}
  }
- uint16_t table[2],flags;
- memcpy(table,r+o+0x10,sizeof(table));memcpy(&flags,p+0x3ac,2);
- if(!matched||(flags&0x900u)!=(amplified?0x900u:0x800u)||table[0]<0x20||table[0]>n-o||
-    table[1]>(n-o-table[0])/8)return 0;
+ if(!matched)return 0;
  unsigned active=0,first_amplified=UINT16_MAX;
- for(unsigned i=0;i<table[1];++i){
-    uint16_t interval[3];memcpy(interval,r+o+table[0]+i*8,sizeof(interval));
+ for(unsigned i=0;i<count;++i){
+    uint16_t interval[3];memcpy(interval,records+i*8,sizeof(interval));
     if((interval[2]&0x100u)&&interval[0]<first_amplified)first_amplified=interval[0];
     if(m->sequence_time>=interval[0]&&m->sequence_time<=interval[1])active|=interval[2];
  }
@@ -61,19 +72,13 @@ static inline int gh_actor_motion_twin_attack_sample(const gh_actor_motion *m,co
 static inline int gh_actor_motion_twin_contact_sample(const gh_actor_motion *m,
  const uint8_t *p,size_t row,int landed)
 {
- if(!m||!p||(row!=0x5e0&&row!=0x5e8&&row!=0x358)||!m->b.model||m->b.model->root.bytes!=p||
-    m->b.model->root.size<=0x436||!m->bound||!m->complete||!m->sequence_valid||
-    m->step_stage||m->sequence_stage||m->sequence_pending||
-    memcmp(p+0x41c,&m->sequence_time,4))return 0;
- const uint8_t *r=m->b.resource;
- const size_t n=m->b.resource_bytes,o=m->sequence_offset;
- if(!r||n<row+8||m->motion.bytes!=r||m->motion.size!=n||m->motion.offset>=n||
-    o>n||n-o<0x20||memcmp(r+o,"SEQ\0",4)||r[o+0x1b]!=1)return 0;
- uint32_t pair[2];uint16_t table[2],flags;
- memcpy(pair,r+row,sizeof(pair));memcpy(table,r+o+0x10,sizeof(table));memcpy(&flags,p+0x3ac,2);
- if(pair[0]!=m->motion.offset||pair[1]!=o||table[1]!=(row==0x358?2:3)||
-    table[0]<0x20||table[0]>n-o||table[1]>(n-o-table[0])/8)return 0;
- uint16_t records[12];memcpy(records,r+o+table[0],table[1]*8u);
+ if(!m||!p||(row!=0x5e0&&row!=0x5e8&&row!=0x358)||m->b.resource_bytes<row+8)return 0;
+ uint16_t count,flags;
+ const uint8_t *intervals=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!intervals||count!=(row==0x358?2:3))return 0;
+ uint32_t pair[2];memcpy(pair,m->b.resource+row,sizeof(pair));
+ if(pair[0]!=m->motion.offset||pair[1]!=m->sequence_offset)return 0;
+ uint16_t records[12];memcpy(records,intervals,count*8u);
  if(!landed)return flags==(row==0x358?0x208:4)&&records[2]==flags&&
     m->sequence_time>=records[0]&&m->sequence_time<=records[1]&&m->sequence_time<records[4];
  /* Both 48-frame falls overlap 208 and 10 from sample 34. Step
