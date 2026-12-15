@@ -333,6 +333,27 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
     m->original_call.release_previous&&m->original_call.blend_frames==10&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  }
+ /* Actual Give12 on the rising 368 after the previous 17 -> 5.
+  * Test both the restorative and the lethal 20B630 branch. */
+ for(unsigned decline=0;decline<2;decline++){
+  uint32_t draw;
+  for(unsigned seed=0;;seed++){
+   C(seed<256);gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+   expected=b->entry.init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(!!(draw&7u)==decline)break;
+  }
+  put(a+0x2f4,0x10d01);put(a+0x54c,0);put(a+0x548,(5u<<16)|74u);put(a+0x17ac,17);put(a+0x17b4,12);
+  put(a+0x3ac,0x208);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+  m->sequence_time=decline?3.f:25.f;memcpy(a+0x41c,&m->sequence_time,4);
+  memcpy(a+0x430,&(float){m->sequence_time+1},4);
+  gh_enemy202_hit_call kick={0};
+  const int rc=gh_enemy202_hit_0020a178(&kick,enemy,&player,1,&pc);
+  if(rc||kick.reacted!=decline)fprintf(stderr,"MD1 rise kick pc%X phase%u hp%u status%u action%X\n",pc,
+    kick.phase,word(a+0x548)>>16,rc,word(a+0x2f4));
+  C(!rc&&kick.phase==5&&kick.reacted==decline&&word(a+0x2f4)==(decline?0x701u:0x1401u)&&
+    (word(a+0x548)>>16)==(decline?0u:5u)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ }
+ put(a+0x548,(5u<<16)|74u);
  /* 24DA80 at zero wait already consumed its draw. A pending home
   * timer is checked before the range table on both unarmed rows. */
  for(unsigned i=0;i<2;i++){

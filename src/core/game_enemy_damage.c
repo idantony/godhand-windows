@@ -5722,7 +5722,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
-        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
+        /* 20B528 checks the sampled 8 bit even if 28FB88 just clamped
+         * HP to zero. During the unarmed 368 rise, 208 ends at frame
+         * 25. The cursor can already point at frame 26. */
+        const int md1_rise=rank==1&&dependency==0x203&&canonical_triangle&&source==player&&
+            enemy->entry.initialize.model.occurrence==1&&!enemy->timers.held&&!enemy->timers.loose&&
+            !enemy->timers.room_weapon_drop_stage&&word(p+0x2f4)==0x10d01&&p[0x17c3]<=1&&
+            behavior==0x04200002u&&status==0x08000000u&&saved_hp<=half(p+0x548)&&
+            isfinite(number(p+0x17cc))&&owned_reaction_invocation(enemy)&&
+            arena_motion_sample_flags(fall_motion,p,0x368,10,2u*p[0x17c3],2,0x208);
+        const int grounded_kick=(md1_rise||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
         if(corpse_sequence||grounded_kick){
