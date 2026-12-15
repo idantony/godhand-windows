@@ -28,6 +28,20 @@ int gh_player_command7_give_side(const gh_title_player_view *player,unsigned sid
         !word(p+0x1678+side*4)&&((unsigned)p[0x1680+side*2]|(unsigned)p[0x1681+side*2]<<8)==10;
 }
 
+/* 10E3BC/E4 issue identical slots. PL00 1B4 only activates side zero. */
+static int evade_strike_box(const gh_title_player_view *player)
+{
+    const uint8_t *p=player->bytes;
+    if(player->original_vtable214!=0x41d220||word(p+0x214)!=0x41d220||
+       (word(p+0x2fe)&0xffff)!=0x100||word(p+0x2f4)!=0x00010d00||
+       (word(p+0x3ac)&0xffff)!=1||word(p+0x1680)!=0x000a000a)return 0;
+    float scale;
+    memcpy(&scale,p+0x600,4);
+    return scale>=1&&scale<=2.4f&&word(p+0x1664)==2&&
+        word(p+0x1668)==(uint32_t)(8*scale)&&word(p+0x166c)==word(p+0x1668)&&
+        word(p+0x1670)==0x18&&word(p+0x1674)==0x18&&!word(p+0x1678)&&!word(p+0x167c);
+}
+
 gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const gh_title_player_view *player, const gh_hitarea_object give[5], uint32_t *frontier) {
     if (!frontier) return GH_HITAREA_ARGUMENT;
@@ -49,7 +63,10 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     /* 41BB70[16h]->10A86C, the recovered 112318 command7 producer.
      * The completion frame can already have cleared the original state. */
     const int command7=shape_class==0x16&&gh_player_command7_give_side(player,side);
-    if (shape_class > 1 && !kick && !back_circle && !centered_box && !command7)
+    /* 41BB70[2] -> 10A768 sets local (0,0,.7), then 10ADC8
+     * publishes a 1.8 x .8 x 1.8 box with the original yaw vector. */
+    const int strike=shape_class==2&&evade_strike_box(player);
+    if (shape_class > 1 && !strike && !kick && !back_circle && !centered_box && !command7)
         return stop(frontier, 0x10a608, GH_HITAREA_UNSUPPORTED);
     if (!give) return stop(frontier, 0x10a438, GH_HITAREA_ARGUMENT);
 
@@ -92,10 +109,10 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const float offset1[3] = {0.0f, 1.3f, 0.2f};
     const float offset2[3] = {0.0f, 0.8f, 0.2f};
     const float base_box[3] = {0.0f, 1.3f, 0.0f};
-    const float active_box[3] = {0.0f, centered_box ? 0.0f : shape_class ? 0.5f : 0.9f, centered_box ? 0.0f : 0.7f};
+    const float active_box[3] = {0.0f, centered_box || strike ? 0.0f : shape_class ? 0.5f : 0.9f, centered_box ? 0.0f : 0.7f};
     const float box_size[3] = {
         centered_box ? 2.0f : shape_class ? 1.8f : 0.7f,
-        centered_box ? 2.0f : shape_class ? 1.5f : 1.0f,
+        centered_box ? 2.0f : strike ? 0.8f : shape_class ? 1.5f : 1.0f,
         centered_box ? 2.0f : shape_class ? 1.8f : 1.2f
     };
     for (unsigned i = 0; i < 5; ++i) {

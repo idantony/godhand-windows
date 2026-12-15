@@ -144,6 +144,32 @@ int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb"
     !w(tail.give_objects[4].bytes+0x18));
   C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[4],0,&frontier));
  }
+ /* 10E230 -> 10A768. Check the actual PL00 strike interval and reject
+  * a different phase, side, power, effect or cooldown before publication. */
+ const uint32_t old_state=w(actor+0x2f4),old_scale=w(actor+0x600);
+ const uint32_t strike=w(pl+0x1b4);
+ C(w(pl+0x1ac)==746016&&strike==751136&&strike+0x60<=pl_size);
+ const uint8_t *interval=pl+strike+pl[strike+0x10];
+ C(w(interval)==0x000d000b&&w(interval+4)==1);
+ put(actor+0x2f4,0x10d00);put(actor+0x600,0x3f99999a);memcpy(actor+0x3ac,&(uint16_t){1},2);
+ for(unsigned i=0;i<2;i++){
+  put(actor+0x1660+i*4,2);put(actor+0x1668+i*4,9);put(actor+0x1670+i*4,0x18);put(actor+0x1678+i*4,0);
+ }
+ put(actor+0x1680,0x000a000a);
+ static const size_t wrong[]={0x2f6,0x3ad,0x1664,0x1668,0x166c,0x1670,0x1674,0x1678,0x167c,0x1680,0x1682};
+ for(unsigned i=0;i<sizeof(wrong)/sizeof(*wrong);i++){
+  actor[wrong[i]]^=1;
+  C(gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier)==GH_HITAREA_UNSUPPORTED&&
+    frontier==0x10a608&&!(w(box.record)&2));
+  actor[wrong[i]]^=1;
+ }
+ C(!gh_player_attack_hitarea_0010a438(&player.view,tail.give_objects,&frontier));
+ C((w(box.record)&2)&&!w(box.record+0x130)&&!w(box.record+0x134)&&w(box.record+0x138)==0x3f333333&&
+   w(box.record+0x1f0)==0x3fe66666&&w(box.record+0x1f4)==0x3f4ccccd&&w(box.record+0x1f8)==0x3fe66666&&
+   w(tail.give_objects[4].bytes+0x44)==0x18000a&&w(tail.give_objects[4].bytes+0x4c)==9);
+ C(!gh_hitarea_object_set_active_001fd668(&tail.give_objects[4],0,&frontier));
+ put(actor+0x2f4,old_state);put(actor+0x600,old_scale);
+ puts("PASS PL00 1B4 evade strike Give18 box 10A768, paired setters and side/phase rejection");
  memcpy(actor+0x1660,saved_attack,sizeof(saved_attack));
  actor[0x3ac]=3;
  put(actor+0x5e8,0);put(actor+0x1668,3);put(actor+0x1670,7);
