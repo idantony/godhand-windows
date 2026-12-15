@@ -1,4 +1,5 @@
 #include "game_actor_motion_arena_md2.h"
+#include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
 #include "game_enemy_recovery_rows.h"
@@ -2412,23 +2413,32 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,int committed)
         !air->step_stage&&!air->sequence_stage&&!air->sequence_pending;
 }
 
-/* 250850 calls 262750(mode0) even for a defeated shockwave victim.
+/* 2501C0 and 250850 call 262750(mode0), including a defeated shockwave victim.
  * 20A3D8 tests the receiver's HP. Bind both canonical MD rows and the
  * sender's active 24F638 clip, never a copied view or a matching stamp. */
-static int registered_arena_recoil_take(const gh_enemy_actor *enemy,int committed)
+static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
 {
     if(!enemy||!enemy->hitareas.created[0])return 0;
     const gh_enemy_entry *entry=&enemy->entry;
     if(entry->request.dependency_kind==0x215)return registered_twin_air_take(enemy,committed);
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     const uint8_t *p=entry->object.view.bytes;
-    if(!entry->b.work||entry->request.dependency_kind!=0x203||
-       !gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)||
-       !p||entry->object.view.size<0x1944||entry->object.view.original_vtable214!=0x4479c8||
-       p[0x1650]!=24||!body->bytes||body->size<0x64||body->fallback||body->group!=2||
+    if(!entry->b.work||!p||entry->object.view.size<0x1944||entry->object.view.original_vtable214!=0x4479c8||
+       !body->bytes||body->size<0x64||body->fallback||body->group!=2||
        body->state!=entry->b.init||word(body->bytes+0x40)!=UINT32_MAX||
        word(body->bytes+0x44)!=0x002e0000u||word(body->bytes+0x4c)!=10||word(body->bytes+0x60)!=3)
         return 0;
+    const int recovery=entry->b.work->room==0x101&&entry->request.dependency_kind==0x200;
+    if(recovery){
+        /* The unarmed 23C620 receiver retains its own 6C pair through
+         * impact. 20A3D8 checks the receiver's HP, not the sender's. */
+        if(!gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)||
+           entry->request.dependency_flags||word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers)||
+           gh_enemy_timers_room_weapon(&enemy->timers)||p[0x17bd]!=1||
+           !owned_reaction_invocation(enemy)||!default_6c_sample(&enemy->motion.motion,p)||
+           (committed?word(p+0x17ac):half(p+0x54a))>half(p+0x548))return 0;
+    }else if(entry->request.dependency_kind!=0x203||p[0x1650]!=24||
+        !gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room))return 0;
     /* Standing, ordinary unamplified arm only. 431834 selects 20C784.
      * Retries and the post-hit services must see the actual committed loss. */
     const int hp=(int16_t)half(p+0x54a);
@@ -2438,21 +2448,24 @@ static int registered_arena_recoil_take(const gh_enemy_actor *enemy,int committe
     if(committed){
         if(word(p+0x2f4)!=0x1101||hp<=0||word(p+0x17ac)!=(uint32_t)hp+10||
            word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u)return 0;
-    }else if(word(p+0x2f4)!=0x00010000u||hp<=10)return 0;
+    }else if(word(p+0x2f4)!=(recovery?0x16c00u:0x10000u)||hp<=10)return 0;
     gh_title_player_view *target=NULL;
     const gh_title_player_view *source=NULL;
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
        gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
        !source->bytes||source->size<0x1944||source->original_vtable214!=0x4479c8||
-       word(source->bytes+0x564)!=0x200||half(source->bytes+0x2f4)!=0x0301||
+       word(source->bytes+0x564)!=(recovery?0x203u:0x200u)||half(source->bytes+0x2f4)!=0x0301||
        (source->bytes[0x2f6]!=1&&source->bytes[0x2f6]!=2)||
        !(word(source->bytes+0x16d0)&0x1000u))return 0;
     const gh_enemy_entry *sender=registered_body_sender(entry,source);
     if(!sender||sender->resource.bytes!=entry->resource.bytes||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model))return 0;
     const gh_actor_model *model=&sender->initialize.model.model;
-    return model->motion_owner&&model->motion_owner->b.model==model&&
-        gh_actor_motion_bound_arena_recoil(model->motion_owner);
+    if(!model->motion_owner||model->motion_owner->b.model!=model)return 0;
+    if(recovery)return half(source->bytes+0x2fe)==0x202&&word(source->bytes+0x214)==0x4479c8&&
+        word(source->bytes+0x54c)==0x40400000u&&
+        gh_actor_motion_bound_md1_recoil(model->motion_owner);
+    return gh_actor_motion_bound_arena_recoil(model->motion_owner);
 }
 
 /* Shared Move stun gate. For MD1, 4300A0 -> 208E48 reaches the same
@@ -2460,7 +2473,7 @@ static int registered_arena_recoil_take(const gh_enemy_actor *enemy,int committe
 int gh_enemy_registered_body_collateral_take(const gh_enemy_actor *enemy)
 {
     return registered_em0a_body_take(enemy,0x2e)||registered_r102_recoil_response(enemy)||
-        registered_arena_recoil_take(enemy,1);
+        registered_recoil_take(enemy,1);
 }
 
 int gh_enemy_registered_charge_body_take(const gh_enemy_actor *enemy)
@@ -2847,12 +2860,14 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int explosive=barrel||grenade;
     /* R200's catapult impact sphere gives the original effect 52 with power 20. */
     const int catapult = r200_catapult_contact(enemy,body,source);
-    const int arena_recoil=enemy&&effect==0x2e&&source_kind==0x204&&source!=player&&
+    const int md1_recoil=source_kind==0x202&&entry->b.work&&entry->b.work->room==0x101&&
+        entry->request.dependency_kind==0x200;
+    const int body_recoil=enemy&&effect==0x2e&&(source_kind==0x204||md1_recoil)&&source!=player&&
         !entry->b.init->heat[0x10]&&player&&!word(player->bytes+0x5fc)&&
         (call->phase?(call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e):
-         rank==1||(rank==2&&entry->request.dependency_kind==0x215&&word(p+0x2f4)==0x16500))&&
-        registered_arena_recoil_take(enemy,call->phase!=0);
-    const int recoil = arena_recoil || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
+         md1_recoil?rank==2:rank==1||(rank==2&&entry->request.dependency_kind==0x215&&word(p+0x2f4)==0x16500))&&
+        registered_recoil_take(enemy,call->phase!=0);
+    const int recoil = body_recoil || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power)));
     const int arena_counter = recoil || arena_charge || (enemy && r103_counter_collateral(enemy,source,power));
     const int recoil_body=source_kind==0x202&&source!=player&&registered_r102_recoil_take(enemy,body,source);
@@ -2891,7 +2906,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         return stop(frontier, 0x20a178);
     if (source_kind == 0x202) {
         if (!devil_recoil&&(!enemy||(!r100_counter_collateral(enemy,p,source,power)&&
-            !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!standing_body)))
+            !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!standing_body&&!body_recoil)))
             return stop(frontier, 0x20a178);
     } else if (power && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
         return stop(frontier, 0x20a178);
@@ -6489,7 +6504,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *recoil_source=NULL;
     const int recoil=call->effect==0x2e&&word(body->bytes+0x40)==UINT32_MAX&&
         !gh_hitarea_object_last_hit_actor(body,&recoil_source)&&
-        ((recoil_source!=player&&registered_arena_recoil_take(enemy,1))||
+        ((recoil_source!=player&&registered_recoil_take(enemy,1))||
          r103_heavy_recoil_collateral(enemy,recoil_source,word(body->bytes+0x4c))||
          r200_heavy_recoil_collateral(call,enemy,recoil_source,word(body->bytes+0x4c)));
     const gh_title_player_view *catapult_source=NULL;

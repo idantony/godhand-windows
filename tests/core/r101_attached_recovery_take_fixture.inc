@@ -184,7 +184,7 @@ static int bind_r101_attached_test_item(gh_enemy_actor *enemy,gh_enemy_weapon_in
 
 /* The caller has published skill29 or 37 through the collision ledger. */
 static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
- gh_enemy_actor *enemy,gh_game_title_player *player)
+ gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_actor *receiver)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
  gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *m=&enemy->motion.motion;
@@ -214,7 +214,7 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
  md1_combo_fall_snapshot drop={0};
  if(!combo)CHECK(!check_r101_combo_take(disc,room_bundle,effects,enemy,player,held));
  if(!combo)CHECK(!check_r101_attached_guard(enemy,player,held));
- CHECK(!check_r101_attached_swings(disc,room_bundle,effects,enemy,player,held));
+ CHECK(!check_r101_attached_swings(disc,room_bundle,effects,enemy,player,held,receiver));
  if(combo){
   CHECK(gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held&&!gh_enemy_timers_release_native(&enemy->timers));
   CHECK(!bind_r101_attached_test_item(enemy,&held));

@@ -1,6 +1,7 @@
 /* 24F638 runs after the confirmed Give19 contact and the timer pass.
  * The retired 233738 C1 still identifies the old swing at phase zero. */
 #include "registered_reaction_voice_rig.inc"
+#include "r101_recoil_contact_fixture.inc"
 typedef struct {
  gh_enemy_actor *enemy;unsigned next;uint32_t keys[3];int32_t bank;
  linked_voice_environment env;linked_voice_random random;r103_md2_voice_rig *rig;
@@ -36,7 +37,7 @@ static gh_actor_motion_status attached_release(void *opaque,const gh_title_playe
 
 static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle,
  const gh_effect_create_bindings *effects,gh_enemy_actor *enemy,gh_game_title_player *player,
- gh_enemy_weapon_init *held,gh_enemy202_hit_call call)
+ gh_enemy_weapon_init *held,gh_enemy202_hit_call call,gh_enemy_actor *receiver)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;gh_actor_motion *m=&enemy->motion.motion;
  uint8_t *e=entry->object.view.bytes;const uint8_t *elf=entry->b.boot_elf;const size_t elf_size=entry->b.boot_elf_bytes;
@@ -110,6 +111,7 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
      word(e+0x2f4)==0x10301&&move.reaction_resource_offset==row&&m->flags==2u*drop&&e[0x17c3]==drop&&
      move.substate67_motion.complete&&move.substate67_motion.release_previous);
   CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
+  if(original.sequence_time==17)CHECK(!check_r101_recoil_contact(enemy,receiver,player));
   const int update=gh_se_voice_update(rig.voices);
   if(update)fprintf(stderr,"row recoil update bank%d status%d pc%X\n",bank,update,gh_se_voice_frontier(rig.voices));
   CHECK(!update);

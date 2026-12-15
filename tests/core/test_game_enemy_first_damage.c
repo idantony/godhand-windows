@@ -6224,7 +6224,7 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
 #include "r101_attached_recovery_take_fixture.inc"
 
 static int check_registered_em00_counter(gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
- gh_enemy_actor *enemy,gh_game_title_player *player,
+ gh_enemy_actor *enemy,gh_enemy_actor *receiver,gh_game_title_player *player,
  const gh_hitarea_object give[5],gh_hitarea_frame *ledger,const gh_hitarea_frame_bindings *lb,
  const uint8_t *elf,size_t elf_size,const gh_object_opacity_environment *opacity,
  const gh_scene_nearcheck *navigation)
@@ -6271,7 +6271,7 @@ static int check_registered_em00_counter(gh_disc *disc,const gh_bundle *room_bun
   CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
     death_half(body->bytes+0x46)==kind&&
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==(producer>=2?10:100)&&word(body->bytes+0x4c)==power&&word(body->bytes+0x60)==3);
-  if(producer==4){CHECK(!check_r101_attached_take(disc,room_bundle,effects,enemy,player));continue;}
+  if(producer==4){CHECK(!check_r101_attached_take(disc,room_bundle,effects,enemy,player,receiver));continue;}
   if(producer!=3)CHECK(!check_registered_em00_square_owner(enemy,player,elf,elf_size,navigation,opacity));
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
   if(producer==3){
@@ -6285,7 +6285,7 @@ static int check_registered_em00_counter(gh_disc *disc,const gh_bundle *room_bun
     CHECK(!check_r101_registered_take(enemy,player,0x4e0,lb));
     memcpy(e,saved,enemy->entry.object.view.size);
     memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));
-    CHECK(!check_r101_attached_take(disc,room_bundle,effects,enemy,player));
+    CHECK(!check_r101_attached_take(disc,room_bundle,effects,enemy,player,receiver));
    }
    memcpy(p,saved_player,player->view.size);
    /* Actual17221 parameters go through the existing ELF-backed2DA038,
@@ -7433,7 +7433,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     CHECK(stamp11->actor->view.bytes[0x640]==11 && word(stamp11->actor->view.bytes+0x564)==0x203);
     if(!attack_effect)CHECK(!check_heat_wave_receiver(b,&stamp11->enemy202->entry,&stamp11->enemy202->hitareas,
         stamp11->enemy202,&player,&tail,&lb,&ledger));
-    if(!attack_effect)CHECK(!check_registered_em00_counter(disc,room_bundle,effect_bind,stamp11->enemy202,&player,tail.give_objects,&ledger,&lb,elf,elf_size,&opacity,navigation));
+    if(!attack_effect)CHECK(!check_registered_em00_counter(disc,room_bundle,effect_bind,stamp11->enemy202,stamp10->enemy202,&player,tail.give_objects,&ledger,&lb,elf,elf_size,&opacity,navigation));
     move=(gh_enemy202_move){0};
     CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
     CHECK(!gh_enemy202_move_00208be0(&move,stamp11->enemy202,&player.view,elf,elf_size)&&move.original_returned);
@@ -8231,7 +8231,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!check_heat_wave_receiver(b,&entry->entry,&entry->hitareas,entry,&player,&tail,&lb,&ledger));
             entry->entry.request=original;entry->entry.b.work->room=old_room;
             memcpy(actor,actor_before,sizeof(actor_before));
-            CHECK(!check_registered_em00_counter(disc,room_bundle,effect_bind,entry,&player,tail.give_objects,&ledger,&lb,elf,elf_size,&opacity,navigation));
+            CHECK(!check_registered_em00_counter(disc,room_bundle,effect_bind,entry,NULL,&player,tail.give_objects,&ledger,&lb,elf,elf_size,&opacity,navigation));
         }
 
         if(!attack_effect){
