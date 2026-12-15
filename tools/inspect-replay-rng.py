@@ -1,10 +1,11 @@
 """Locate terminal RNG snapshots in the original frame-seeded MT19937 stream.
 
 Block 0 is the first twisted block. A single first word identifies a
-candidate only within the searched range. This reads verification.json
-without running the game or changing the replay.
+candidate only within the searched range. Read verification.json and, when
+the terminal omits RNG, its hash-bound scheduler trace. No game launch.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import random
@@ -29,10 +30,44 @@ def mt_blocks(count):
         yield mt.getstate()[1][:-1]
 
 
+def trace_snapshot(directory, data):
+    """Match the final scheduler observation, including an unfinished tick."""
+    terminal = data['terminal']
+    tick = terminal.get('ticks')
+    if (data.get('status') != 'observed' or data.get('timed_out') is not False or
+            data.get('cleanup_complete') is not True or
+            data.get('input_identity_unchanged') is not True or
+            type(tick) is not int or tick < 1 or type(terminal.get('phase')) is not int or
+            not isinstance(terminal.get('room'), str) or not isinstance(terminal.get('frontier'), str)):
+        raise ValueError('incomplete scheduler receipt')
+    digest = hashlib.sha256()
+    previous = 0
+    last = None
+    with (directory / 'stderr.log').open('rb') as stream:
+        for line in stream:
+            digest.update(line)
+            if not line.startswith(b'QA_NATIVE_STATE '):
+                continue
+            last = json.loads(line.partition(b' ')[2])
+            if (not isinstance(last, dict) or type(last.get('tick')) is not int or
+                    not previous < last['tick'] <= tick):
+                raise ValueError('out-of-order scheduler sample')
+            previous = last['tick']
+    if digest.hexdigest() != data.get('stderr_sha256'):
+        raise ValueError('scheduler trace hash mismatch')
+    if (previous != tick or type(last.get('phase')) is not int or
+            last['phase'] != terminal['phase'] or type(last.get('room')) is not int or
+            last['room'] != int(terminal['room'], 16) or last.get('frontier') != terminal['frontier']):
+        raise ValueError('scheduler sample does not match terminal')
+    return last.get('rng')
+
+
 def snapshot(directory):
     data = json.loads((directory / 'verification.json').read_text(encoding='utf-8-sig'))
     terminal = data.get('terminal') if isinstance(data, dict) else None
-    rng = terminal.get('rng') if isinstance(terminal, dict) else None
+    if not isinstance(terminal, dict):
+        raise ValueError('missing terminal')
+    rng = terminal['rng'] if 'rng' in terminal else trace_snapshot(directory, data)
     # 30F348 returns after incrementing the cursor. Index 624 triggers
     # another twist on the next call. 625 is the unseeded sentinel.
     if not (isinstance(rng, list) and len(rng) == 2 and
@@ -75,7 +110,8 @@ def inspect(directories, count):
         block, words = candidates[0]
         probe.setstate((3, (*words, row['index']), None))
         draw = probe.getrandbits(32)
-        row.update(block=block, next_draw=draw, mod6=draw % 6, mod8=draw % 8)
+        row.update(block=block, consumed=block * SIZE + row['index'], next_draw=draw,
+                   mod6=draw % 6, mod8=draw % 8)
     return rows
 
 

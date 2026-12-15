@@ -270,7 +270,13 @@ permit wait and replay time. A matched prefix can precede an extension
 that stops early. Check the terminal tick, frontier and changed_input_reached.
 Run the winning branch again from the start on the archived build.
 Use `tools/inspect-replay-rng.py` to recover candidate draws offline.
-Independently verify the block word, index and consuming call. Never change
+When a summary omits the cursor, use the matching terminal scheduler
+sample in the hash-checked trace. A suspended tick can already have
+consumed draws since the last completed frame. Seed the native test and
+advance it by the reported `consumed` count. Check the next word and the
+actual caller independently. For a damage counter, vary the saved HP
+above, at and below the hit power. A zero displayed after damage can
+still be reversed if the original function tests the earlier HP. Never change
 the game's RNG to obtain a preferred outcome. A new room lifetime after
 death may reuse actor stamps. Split it from the prior attempt, even if
 the room number stays the same.

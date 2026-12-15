@@ -1,4 +1,5 @@
 from contextlib import redirect_stdout
+import hashlib
 import importlib.util
 import io
 import json
@@ -73,6 +74,36 @@ class ReplayRngTests(unittest.TestCase):
             rows = rng.inspect([Path('bad')] * len(docs), 1)
         scan.assert_not_called()
         self.assertTrue(all('error' in row and 'block' not in row for row in rows))
+
+    def test_scheduler_trace_uses_terminal_tick_and_validates_receipt(self):
+        end = dict(ticks=2, phase=1, room='0100', frontier='0020A7E0')
+        sample = dict(tick=2, room=256, phase=1, frontier='0020A7E0', rng=[56, 2025554885])
+        earlier = b'QA_NATIVE_STATE {"tick":1,"rng":[1,112692852]}\r\n'
+        line = b'QA_NATIVE_STATE ' + json.dumps(sample).encode() + b'\r\n'
+        log = earlier + line + b'unrelated diagnostic\r\n'
+
+        def inspect(trace=log, **changes):
+            data = dict(status='observed', timed_out=False, cleanup_complete=True,
+                        input_identity_unchanged=True, terminal=end,
+                        stderr_sha256=hashlib.sha256(trace).hexdigest())
+            data.update(changes)
+            with patch.object(Path, 'read_text', return_value=json.dumps(data)), \
+                    patch.object(Path, 'open', return_value=io.BytesIO(trace)):
+                row, = rng.inspect([Path('trace')], 140)
+            return row
+
+        row = inspect()
+        self.assertEqual((row['consumed'], row['next_draw'], row['mod6']), (86168, 0x276C7FB0, 0))
+        for trace in (earlier, log + line, log + earlier, b'QA_NATIVE_STATE []\n',
+                      log.replace(b'2025554885', b'false')):
+            self.assertIn('error', inspect(trace))
+        for key, value in [('room', '0101'), ('phase', 0), ('frontier', '00000000'),
+                           ('ticks', 3), ('rng', None)]:
+            self.assertIn('error', inspect(terminal=dict(end, **{key: value})))
+        for key in ('input_identity_unchanged', 'cleanup_complete'):
+            self.assertIn('error', inspect(**{key: False}))
+        self.assertIn('error', inspect(timed_out=True))
+        self.assertIn('error', inspect(stderr_sha256='0'*64))
 
     def test_reject_invalid_bounds_before_scanning(self):
         for bound in (0, -1, rng.MAX_BLOCKS + 1):
