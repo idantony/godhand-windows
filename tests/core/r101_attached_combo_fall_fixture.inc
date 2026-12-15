@@ -100,7 +100,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes)&&move.frontier==0x253de8&&
    !audio.issued&&release.attempts==1&&!memcmp(&next,&init->random,sizeof(next)));
  move.substate67_motion.flags^=2;
- for(unsigned frame=0;frame<=(detach?34u:14u);frame++){
+ for(unsigned frame=0;frame<=(detach?34u:47u);frame++){
   if(frame){
    move=(gh_enemy202_move){.stage=8,.impact_bindings=impact};
    p[0x434]&=(uint8_t)~8u;p[0x16d1]&=(uint8_t)~0x10u;
@@ -109,7 +109,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   if((result&&move.frontier!=0x26ef60)||m->sequence_time!=frame)fprintf(stderr,"MD1 fall drop%d side%u frame%u pc%X phase%u idx%u time%f cues%u\n",
     detach,side,frame,move.frontier,move.state1_phase,init->random.index,m->sequence_time,audio.issued);
   CHECK(result&&move.frontier==0x26ef60&&move.pending_ai_pc==0x253de8&&m->sequence_time==frame&&
-     word(p+0x2f4)==(frame==34?0x102u:0x10701u)&&death_half(p+0x54a)==(detach?0:50)&&
+     word(p+0x2f4)==(detach&&frame==34?0x102u:frame==47?0xd01u:0x10701u)&&death_half(p+0x54a)==(detach?0:50)&&
      m->motion.offset==word(resource.bytes+row)&&
      m->sequence_offset==word(resource.bytes+row+4)&&m->original_call.flags==2*side&&
      m->original_call.release_previous&&m->blend_frames==5&&audio.issued==(frame<13?1u:2u));
@@ -133,11 +133,34 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   if(frame==13)CHECK(move.death_effect_create.complete&&move.death_effect_create.request.index==2);
   CHECK(!gh_se_voice_update(rig.voices));
  }
+ if(!detach){
+  CHECK(p[0x436]&&(death_half(p+0x3ac)&0x200));
+  for(unsigned fault=0;fault<4;fault++){
+   gh_enemy202_move bad={.stage=8,.impact_bindings=impact};
+   const gh_game_mt before=init->random;
+   if(!fault)held->attach_stage=4;
+   if(fault==1)m->original_call.release_previous=0;
+   if(fault==2)p[0x436]=0;
+   if(fault==3)p[0x17c3]^=1;
+   CHECK(gh_enemy202_move_00208be0(&bad,enemy,&player->view,elf,bytes)&&
+     bad.frontier==0x24c0f0&&!memcmp(&before,&init->random,sizeof(before))&&
+     m->motion.offset==word(resource.bytes+row));
+   held->attach_stage=5;m->original_call.release_previous=1;p[0x436]=1;p[0x17c3]=(uint8_t)side;
+  }
+  move=(gh_enemy202_move){.stage=8,.impact_bindings=impact};
+  result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
+  if(!result||move.frontier!=0x26ef60)fprintf(stderr,"MD1 getup side%u pc%X phase%u sub%u state%X time%f\n",
+    side,move.frontier,move.state1_phase,move.substate67_stage,word(p+0x2f4),m->sequence_time);
+  CHECK(result&&move.frontier==0x26ef60&&move.pending_ai_pc==0x257948&&
+    word(p+0x2f4)==0x10d01&&m->motion.offset==word(resource.bytes+0x7a4)&&
+    m->sequence_offset==word(resource.bytes+0x7a8)&&m->original_call.flags==2*side&&
+    m->original_call.release_previous&&m->blend_frames==10);
+ }
  CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&audio)&&!m->b.model->sound_borrowers);
  entry->b.banks=banks;CHECK(!r103_md2_voice_close(&rig));entry->b.effects=prior;
  gh_effect_create_forget_on_owner_destroy(fx);free(fx);free(esp);free(emit);free(core);
  printf("PASS R101 253DE8 MD1 %s %X drop%d C1 retry and 58:%X, frame13 B4 and dust\n",
-    detach?"2->0, frame34 0102":"74->50",row,detach,0x2f+side);
+    detach?"2->0, frame34 0102":"74->50, frame47 0D01 then 7A4",row,detach,0x2f+side);
  *m=post->motion;memcpy(p,post->actor,sizeof(post->actor));init->random=post->mt;
  return 0;
 }

@@ -193,13 +193,7 @@ static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
-    if(!enemy||entry!=&enemy->entry||s->runtime.motion!=&enemy->motion.motion||
-       s->runtime.timers!=&enemy->timers||entry->object.view.bytes!=p||
-       !entry->b.work||entry->b.work->room!=0x101||entry->request.flags!=1||
-       entry->request.appearance||!gh_registered_em03_owner361(entry)||
-       invalid_registered_motion_witness(s)||!same_wait_resource(s,entry)||
-       entry->resource.file_extent<0x5f0||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
-       word(p+0x6f0)||word(p+0x708))return 0;
+    if(!registered_md1_recovery(s,p)||entry->resource.file_extent<0x5f0)return 0;
     const unsigned hp=half(p+0x54a),prior=word(p+0x17ac),power=word(p+0x17b4);
     /* 20B988 -> 20DA18 can publish another Give12 after lethal
      * contact. Only reuse a zero saved HP on the bound fall, or on
@@ -212,8 +206,7 @@ static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
     const gh_enemy_timers *t=&enemy->timers;
     if(t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||
        (t->room_weapon_drop_stage&&s->state1_phase!=18))return 0;
-    const int attached=t->held&&!t->loose&&gh_registered_equipment_owner(entry,
-        gh_enemy_timers_held_weapon(t),0x361);
+    const int attached=registered_md1_attached(entry,t);
     if(s->state1_phase==18)return attached||(t->room_weapon_drop_stage==3&&
         t->room_weapon_drop_enemy==entry&&t->held&&!t->loose);
     if(!p[0x2f6]&&s->state1_phase<=6)return attached&&s->damage.phase==12&&
@@ -892,7 +885,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             const gh_enemy_timers *t=&enemy->timers;
-            const int pickup=!flip&&canonical_getup&&gh_enemy_room363_attached(enemy);
+            const int pickup=!flip&&canonical_getup&&
+                (enemy->entry.request.dependency_kind==0x203||gh_enemy_room363_attached(enemy));
             if(!flip&&(word(p+0x6ec)||(!pickup&&(gh_enemy_timers_weapon_kind(t)||
                t->room_weapon_stage||t->room_weapon_handle||t->room_weapon_factory))))
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);

@@ -1068,8 +1068,12 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
     entry->request.flags==1&&!entry->request.appearance&&(rd(p+0x16d0)&0x1000)&&
     (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==24&&
     rd(p+0x17ac)==half(p+0x54a)+24u&&rd(p+0x17ac)<=half(p+0x548);
-  if(blend!=(fall?5u:2u))return 0;
-  const size_t row=fall?0x5e8:rd(p+0x2f4)==0x41600?0x4cc:
+  const int getup=rd(p+0x2f4)==0xd01&&entry->b.work&&entry->b.work->room==0x101&&
+    entry->request.flags==1&&!entry->request.appearance&&model->external_borrowers&&
+    gh_registered_em03_owner361(entry)&&(int16_t)half(p+0x54a)>0;
+  if(blend!=(getup?10u:fall?5u:2u))return 0;
+  const size_t row=getup?((half(p+0x3ac)&0x200)?0x7a4:0x7ac):
+                   fall?0x5e8:rd(p+0x2f4)==0x41600?0x4cc:
                    rd(p+0x2f4)==0x61600?0x4e0:0;
   if(!row||b->resource_bytes<row+8||rd(b->resource+row)!=motion||
      rd(b->resource+row+4)!=candidate)return 0;

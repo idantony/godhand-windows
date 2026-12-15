@@ -3102,7 +3102,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         return_resource->file_extent>=0xc0&&return_motion->sequence_valid&&
         return_motion->motion.offset==word(return_resource->bytes+0xb8)&&
         return_motion->sequence_offset==word(return_resource->bytes+0xbc);
-    const int registered_getup_return=dependency==0x227&&s->pending_ai_pc==0x257948&&
+    const int registered_getup_return=(dependency==0x227||dependency==0x203)&&s->pending_ai_pc==0x257948&&
         mode==0x0d01&&p[0x2f6]==1&&p[0x1864]<=1&&registered_em00_getup_owner(s,p);
     const int registered_flip_return=s->pending_ai_pc==0x259a88&&mode==0x1401&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
@@ -4718,6 +4718,26 @@ static int own_motion_resource(const gh_actor_motion_bindings *b)
     !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known;
 }
 
+static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
+
+/* The +6EC test at 257D30 reads the same live relation as 253DE8.
+ * Its raw word remains zero while the runtime owns the attachment. */
+static int registered_md1_recovery(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_actor *enemy=s->enemy;
+ const gh_enemy_entry *entry=s->runtime.entry;
+ return enemy&&entry==&enemy->entry&&s->runtime.motion==&enemy->motion.motion&&
+    s->runtime.timers==&enemy->timers&&entry->object.view.bytes==p&&
+    entry->b.work&&entry->b.work->room==0x101&&entry->request.flags==1&&
+    !entry->request.appearance&&gh_registered_em03_owner361(entry)&&
+    !invalid_registered_motion_witness(s)&&same_wait_resource(s,entry)&&
+    p[0x2f6]<=1&&!p[0x2f7]&&p[0x17c3]<=1&&!word(p+0x6f0)&&!word(p+0x708);
+}
+static int registered_md1_attached(const gh_enemy_entry *entry,const gh_enemy_timers *t)
+{
+ return t->held&&!t->loose&&gh_registered_equipment_owner(entry,gh_enemy_timers_held_weapon(t),0x361);
+}
+
 /* 257994 maps 200 and linked 227 to the same 2579C0 MD0 rows. At entry
  * the old clip can be a fall, counter or landing. Later consumers must
  * authenticate the newly bound 257D80 invocation. */
@@ -4727,6 +4747,12 @@ static int registered_em00_getup_resource(const gh_enemy202_move *s)
  if(!entry||!s->enemy||!s->runtime.motion||!own_motion_resource(&s->runtime.motion->b))return 0;
  const gh_actor_model *model=&entry->initialize.model.model;
  const uint8_t *p=entry->object.view.bytes;
+ if(entry->request.dependency_kind==0x203){
+    const gh_enemy_timers *t=&s->enemy->timers;
+    return registered_md1_recovery(s,p)&&positive_hp(p)&&s->runtime.motion->b.model==model&&
+       entry->resource.file_extent>=0x7b4&&!t->room_weapon_stage&&!t->room_weapon_drop_stage&&
+       !t->room_weapon_handle&&!t->room_weapon_factory&&registered_md1_attached(entry,t);
+ }
  if(entry->request.dependency_flags){
     const gh_enemy_timers *t=&s->enemy->timers;
     return entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
@@ -4744,6 +4770,9 @@ static int registered_em00_getup_motion(const gh_enemy202_move *s)
  if((m->original_call.flags!=0&&m->original_call.flags!=2)||r->file_extent<0x370||
     !completed_registered_motion_call(s,0,10,m->original_call.flags))return 0;
  const gh_enemy_timers *t=&s->enemy->timers;
+ if(s->runtime.entry->request.dependency_kind==0x203)
+    return m->original_call.flags==2*s->runtime.entry->object.view.bytes[0x17c3]&&
+       (bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac));
  if(t->room_weapon_stage||t->room_weapon_factory||t->room_weapon_handle)
     return gh_enemy_room363_attached(s->enemy)&&(bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac));
  for(size_t row=0x358;row<=0x368;row+=8)
@@ -4767,8 +4796,11 @@ static int registered_em00_getup_part0(const gh_enemy202_move *s,const uint8_t *
 }
 static int registered_em00_getup_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
- return registered_em00_getup_resource(s)&&half(p+0x2f4)==0x0d01&&!p[0x2f7]&&
-    p[0x2f6]<=1&&(!p[0x2f6]||registered_em00_getup_motion(s));
+ if(half(p+0x2f4)!=0x0d01||p[0x2f7]||p[0x2f6]>1||!registered_em00_getup_resource(s))return 0;
+ if(p[0x2f6])return registered_em00_getup_motion(s);
+ if(s->runtime.entry->request.dependency_kind!=0x203)return 1;
+ return p[0x436]&&bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)&&
+    completed_registered_motion_call(s,0,5,2*p[0x17c3]);
 }
 static int registered_em00_escape_counter_sequence(const gh_enemy202_move *s,const uint8_t *p)
 {
