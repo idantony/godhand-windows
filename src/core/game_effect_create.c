@@ -6245,8 +6245,13 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  const gh_title_player_view *actor)
 {
  if(!effects||!effects->native||effects->native->owner!=effects||!actor||!actor->bytes||
-    actor->size<0x1560||(w(actor->bytes+0x250)&0xe0000000u)!=0xe0000000u)
+    actor->size<0x300||(w(actor->bytes+0x250)&0xe0000000u)!=0xe0000000u)
   return GH_EFFECT_ARGUMENT;
+ /* The placed OM35D is shorter than an enemy. Only its own stopped
+  * 1AF468 CORE4A and the unlinked children can release these borrows. */
+ const int om35d=(w(actor->bytes+0x2fc)>>16)==0x35d;
+ if(om35d?(actor->size<0xb00||actor->original_vtable214!=0x428090||
+            w(actor->bytes+0x214)!=0x428090):actor->size<0x1560)return GH_EFFECT_ARGUMENT;
  struct gh_effect_native *native=effects->native;
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
  unsigned emitters[256],particles[1024],emitter_count=0,particle_count=0;
@@ -6265,6 +6270,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   const int heat_ready=player&&w(view.payload+0x18c)==0x00250000u&&
     gh_effect_player_attachment_emitter_is_bound(&view);
   const uint32_t profile=w(view.payload+0x18c);
+  if(om35d&&(profile!=0x004a0000u||!gh_effect_registered_object_emitter_is_bound(effects,&view)||
+      view.actor->bytes!=actor->bytes||view.part!=view.model->parts))return GH_EFFECT_UNSUPPORTED;
   const int heat_active=player&&profile==0x00210000u&&
     (gh_effect_player_attachment_emitter_is_bound(&view)||
      gh_effect_player_heat_root_emitter_is_bound(&view));
@@ -6292,6 +6299,9 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   const int heat_ready=player&&w(view.payload+0x23a)==0x00250000u&&
     (view.type==0||view.type==9)&&gh_effect_player_attachment_esp_is_bound(effects,&view);
   const uint32_t profile=w(view.payload+0x23a);
+  if(om35d&&(profile!=0x004a0000u||(view.type!=0&&view.type!=0x1a)||
+      !gh_effect_registered_object_esp_is_bound(effects,&view)||!view.actor||
+      view.actor->bytes!=actor->bytes))return GH_EFFECT_UNSUPPORTED;
   const int heat_active=player&&profile==0x00210000u&&
     (view.type==0||view.type==3||view.type==0x1f)&&
     gh_effect_player_attachment_esp_is_bound(effects,&view);

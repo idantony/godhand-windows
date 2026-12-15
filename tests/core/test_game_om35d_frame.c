@@ -102,6 +102,40 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
   const uint8_t *record=view.record.bytes;view.record.bytes=(const uint8_t *)(uintptr_t)1;C(!gh_effect_registered_object_emitter_is_bound(effects,&view));view.record.bytes=record;view.record.bytes++;C(!gh_effect_registered_object_emitter_is_bound(effects,&view));view.record.bytes=record;
  }
  C(object_emitters==5);
+ /* A second CORE4A set lets the exit test retire the original
+  * attachments without consuming the stale-handle fixture below. */
+ {
+  gh_game_effects *exit_fx=calloc(1,sizeof(*exit_fx));
+  uint8_t *exit_esp=calloc(1,0x100180),*exit_emit=calloc(1,0x26060);
+  C(exit_fx&&exit_esp&&exit_emit&&!gh_game_effects_initialize_00305a68(exit_fx,exit_esp,
+      0x100180,exit_emit,0x26060,core,core_bytes,room));
+  gh_effect_create_bindings b=fixture.bindings;
+  b.storage=(gh_effect_release_bindings){.effects=exit_fx,.esp=exit_esp,.esp_bytes=0x100180,
+      .emitters=exit_emit,.emitter_bytes=0x26060};
+  gh_game_mt copy=init->random;b.random=&copy;
+  gh_effect_create_call request={0};
+  C(!gh_effect_create_begin(&request,&state.activation_effect.request)&&
+    !gh_game_effect_create_00306528(&request,&b)&&request.complete&&request.count==5);
+  uint32_t old=w(p+0x250),retiring=old|0xe0000000u;
+  C(gh_effect_create_quiesce_actor_room_exit(exit_fx,&o->view)==GH_EFFECT_ARGUMENT);
+  memcpy(p+0x250,&retiring,4);
+  for(unsigned i=0;i<5;i++){
+   C(gh_effect_create_quiesce_actor_room_exit(exit_fx,&o->view)==GH_EFFECT_UNSUPPORTED);
+   gh_effect_emitter_view live;C(!gh_effect_create_emitter_at(exit_fx,0,&live)&&
+     gh_effect_registered_object_emitter_is_bound(exit_fx,&live));
+   uint8_t *stop=exit_emit+0x260*i+0x114;uint32_t flags=w(stop)|0x40000000u;
+   memcpy(stop,&flags,4);
+  }
+  int borrowed=1;
+  gh_title_player_view short_view=o->view;short_view.size=0xaff;
+  C(gh_effect_create_quiesce_actor_room_exit(exit_fx,&short_view)==GH_EFFECT_ARGUMENT);
+  C(!gh_effect_create_quiesce_actor_room_exit(exit_fx,&o->view)&&
+    !gh_effect_create_quiesce_actor_room_exit(exit_fx,&o->view)&&
+    !gh_effect_create_actor_has_live_refs(exit_fx,&o->view,&borrowed)&&!borrowed);
+  memcpy(p+0x250,&old,4);gh_effect_create_forget_on_owner_destroy(exit_fx);
+  free(exit_fx);free(exit_esp);free(exit_emit);
+  puts("PASS OM35D exit requires all five stopped CORE4A emitters before releasing any actor borrow");
+ }
  unsigned child_slot;uint32_t child_serial,child_pc;int allocated;
  gh_effect_emitter_view first_emitter;C(!gh_effect_create_emitter_at(effects,0,&first_emitter));
  C(!gh_effect_create_esp_allocate_002faa88(&fixture.bindings.storage,0,first_emitter.serial,&child_slot,&child_serial,&allocated,&child_pc)&&allocated);
