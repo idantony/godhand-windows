@@ -1503,6 +1503,29 @@ static int back_circle_contact(const gh_enemy_actor *enemy,
         (r103_boss_player_strike_target(enemy,target)||r104_em03_damage_receiver(enemy,target));
 }
 
+/* 114358..1143A8 publishes the centered box on both PL00 sides. The
+ * last skill number can still describe the preceding Triangle attack.
+ * The card carrier retains the 24DC38 pair until Move starts again. */
+static int registered_card_exhaustion(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!registered_em27_contact_owner(enemy,p)||word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||
+    !owned_reaction_invocation(enemy)||
+    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    !front_recoil_sample(m,p,half(p+0x3ac)))return 0;
+ const uint8_t *src=player->bytes;
+ for(unsigned i=0;i<2;i++)
+    if(word(src+0x1660+i*4)!=0x17||word(src+0x1668+i*4)!=5||
+       word(src+0x1670+i*4)!=0x2a||word(src+0x1678+i*4)||half(src+0x1680+i*2)!=10)return 0;
+ const unsigned action=word(p+0x2f4),hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4);
+ if(!hp||saved>half(p+0x548))return 0;
+ if(power==5)return (action==0x10101u||action==0x101u)&&saved==hp+5u;
+ return action==0x10101u&&power==12&&(saved==hp+24u||(saved==hp&&half(p+0x17ca)==10));
+}
+
 static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
  const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -1510,11 +1533,12 @@ static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
  const uint8_t *p=enemy->entry.object.view.bytes;const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const int exchanged=enemy->entry.b.work->room==0x102&&registered_em27_contact_owner(enemy,p)&&
     half(p+0x640)==4&&!p[0x1650]&&(word(p+0x16c4)==0||word(p+0x16c4)==2);
- return (registered_default_heat_owner(enemy)||exchanged)&&
-    registered_player_ledger(enemy,body,player)&&player->size>0x1684&&
+ return registered_player_ledger(enemy,body,player)&&player->size>0x1684&&
     word(player->bytes+0x2f4)==0x00010900&&player->bytes[0x1684]==1&&
     (word(player->bytes+0x15f4)&0x10u)&&half(body->bytes+0x46)==0x2a&&
-    half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5;
+    half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5&&
+    (registered_default_heat_owner(enemy)||exchanged||
+     (enemy->entry.b.work->room==0x101&&registered_card_exhaustion(enemy,p,player)));
 }
 
 int gh_enemy_em27_exhaustion_post(const gh_enemy_actor *enemy,const uint8_t *p,
@@ -4302,6 +4326,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #endif
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
+    const int card_exhaustion=heat_contact&&enemy->entry.b.work->room==0x101&&
+        word(p+0x564)==0x227&&word(player->bytes+0x2f4)==0x10900u;
+    if(card_exhaustion&&call->phase<5&&(!rank||rank>2||!(number(p+0x1734)<=0)||
+       !(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||word(p+0x2f4)!=0x10101u||
+       (call->phase<2&&(word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+24u))))
+        return stop(frontier,0x20a178);
     const int default_activation=heat_contact&&enemy->entry.request.object_kind==0x202&&
         (enemy->entry.request.dependency_kind==0x200||enemy->entry.request.dependency_kind==0x203)&&
         half(player->bytes+0x2f4)==0x0800;
@@ -4472,7 +4502,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
     const int card_triangle=triangle&&dependency==0x227&&(rank==1||rank==2)&&gh_enemy_em27_triangle_take(enemy,p)&&
         registered_card_triangle_sample(enemy,p,0);
-    const int card_pressure=card_triangle||card_turn||(effect==7&&registered_card_square_motion(enemy,p));
+    /* 20A7D0 reaches 20A800 for the selector-2 exhaustion hit at rank 2.
+     * Its retained five power selects +5, subject to the same +16EC gate. */
+    const int card_pressure=card_triangle||card_turn||card_exhaustion||(effect==7&&registered_card_square_motion(enemy,p));
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
