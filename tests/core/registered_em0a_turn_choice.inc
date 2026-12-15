@@ -107,6 +107,27 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
     gh_enemy202_move next={.stage=10,.pending_ai_pc=0x218c48};
     CHECK(gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size)&&
         next.frontier==0x26ea50&&!next.substate67_motion.active&&word(p+0x2f4)==0x11300);
+    /* 436690[6] returns home through the same pair as mode 2. */
+    memcpy(p+0x16c4,&(uint32_t){6},4);
+    memcpy(p+0x2f4,&(uint32_t){0x1300},4);
+    gh_enemy202_move home={.stage=10,.pending_ai_pc=0x218c48};
+    CHECK(gh_enemy202_move_00208be0(&home,enemy,&player->view,elf,elf_size)&&
+        home.frontier==0x26ea50&&word(p+0x2f4)==0x11300&&home.substate67_motion.complete&&
+        home.substate67_motion.motion_offset==word(res->bytes+0x840)&&
+        home.substate67_motion.candidate_offset==word(res->bytes+0x844));
+    for(unsigned bad=0;bad<3;bad++){
+        gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x218c48};
+        if(!bad)motion->original_call.blend_frames=5;
+        if(bad==1)enemy->timers.room_weapon_handle=1;
+        if(bad==2)motion->b.borrowed_resource_handle=1;
+        CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,elf_size)&&
+            denied.frontier==0x218c48&&!denied.substate67_motion.active);
+        motion->original_call.blend_frames=10;enemy->timers.room_weapon_handle=0;motion->b.borrowed_resource_handle=0;
+    }
+    gh_enemy202_move returning={.stage=10,.pending_ai_pc=0x218c48};
+    CHECK(gh_enemy202_move_00208be0(&returning,enemy,&player->view,elf,elf_size)&&
+        returning.frontier==0x26ea50&&!returning.substate67_motion.active&&word(p+0x2f4)==0x11300);
+    memcpy(p+0x16c4,&(uint32_t){2},4);
     /* 437170 -> 21CD78 for every EM0A. Select one of the four
      * variants on both sides of the distance threshold at rank one. */
     const uint16_t rows[2][4]={{0x93c,0x8d8,0x918,0x8cc},{0x8cc,0x8cc,0x924,0x930}};
@@ -206,6 +227,6 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
     free(enemy);
     b.entry.work->room=room;
     b.entry.init->random=random;
-    puts("PASS EM0A registered MD2 locomotion choice, idle, approach, chase, both turns and mode 2 walk with resume");
+    puts("PASS EM0A registered MD2 locomotion choice, idle, approach, chase, both turns and modes 2/6 walk with resume");
     return 0;
 }

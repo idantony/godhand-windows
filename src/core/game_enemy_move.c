@@ -8068,9 +8068,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
      * 436F00[6] -> 219EE0 clears bit 1 and returns to 2112F0. */
     /* 436690[2] shares the walk setup. Its 436F00[2] tail is 219F20
      * (choice) and the moving branch additionally tests the player ray. */
-    /* 436690[2] -> 218D04, 4366E0[20A - 202] -> 218E68.
+    /* 436690[2,6] -> 218D04, 4366E0[20A - 202] -> 218E68.
      * Only mode 14 takes the alternate SEQ at 848. */
-    const int md2_walk=mode==2&&registered_em0a_locomotion_owner(s,p)&&
+    const int md2_walk=(mode==2||mode==6)&&registered_em0a_locomotion_owner(s,p)&&
         !enemy->timers.room_weapon_factory&&registered_own_motion_resource(s);
     const int walk_owner=md2_walk||((mode==6||mode==2)&&registered_home_owner(s,p));
     const size_t destination_row=md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
