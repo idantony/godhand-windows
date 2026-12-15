@@ -1,5 +1,6 @@
 #include "game_enemy_row2.h"
 #include "game_player_abort.h"
+#include "game_hitarea_internal.h"
 
 static gh_player_frame_status arena_take_abort(void *context,const gh_player_frame_bindings *b,uint32_t *pc)
 {
@@ -44,6 +45,9 @@ static const gh_actor_model *registered_take_fixture_model(const gh_enemy_ems *o
   if(candidate&&candidate->enemy_entry&&candidate->enemy_entry->request.object_kind==0x204&&
      candidate->enemy_entry->request.dependency_kind==0x20a)
     return gh_enemy_ems_r103_em0a_take_model(owner,source);
+  if(candidate&&candidate->enemy_entry&&candidate->enemy_entry->request.object_kind==0x204&&
+     candidate->enemy_entry->request.dependency_kind==0x203)
+    return gh_enemy_ems_r103_md1_deflect_model(owner,source);
   return candidate&&candidate->work&&candidate->work->room==0x103?
       gh_enemy_ems_r103_em00_take_model(owner,source):gh_enemy_ems_unarmed_take_model(owner,source);
 }
@@ -73,6 +77,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   CHECK(!gh_enemy_ems_live_at(owner, handle, &live) && live.enemy202);
   gh_enemy_actor *enemy = live.enemy202;
   const unsigned md2_deflect=deflect&&enemy->entry.request.dependency_kind==0x20a;
+  const unsigned md1_deflect=in_arena&&deflect&&enemy->entry.request.dependency_kind==0x203;
   uint8_t *p = actor->view.bytes;
   CHECK(registered_take_fixture_model(owner, &actor->view,live.model) ==
         live.model);
@@ -91,29 +96,36 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         !other_live.enemy202)
       continue;
     for (unsigned unit = 1; unit < 5; ++unit)
-      if (other_live.enemy202->hitareas.created[unit])
+      if (other_live.enemy202->hitareas.created[unit]&&!(md1_deflect&&other==actor&&unit==3))
         CHECK(!gh_hitarea_object_set_active_001fd668(
             &other_live.enemy202->hitareas.units[unit], 0, &pc));
   }
   gh_game_title_player player = {0};
-  uint8_t raw[GH_TITLE_PLAYER_BYTES];
+  /* The title factory zeroes storage before 107E40. The constructor alone
+   * leaves PL00's abort and stop handles untouched. */
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
   CHECK(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
   memcpy(raw + 0x548, &(uint32_t){0x00640064}, 4);
   memcpy(raw + 0x54c, &(uint32_t){0}, 4);
   memcpy(player.view.alias_f0, actor->view.alias_f0, 16);
-  memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:charge?0x00031a00:kind==0x42?0x00014500:0x00011500}, 4);
-  if(arena_boss)memcpy(p+0x2f4,&(uint32_t){0x00014200},4);
-  memcpy(p + 0x76c, &scale, 4);
-  memcpy(p + 0x3ac, &(uint16_t){1}, 2);
-  const uint32_t give[5] = {profile, give_power, kind, bank, cue};
-  memcpy(p + 0x1870, give, 18);
-  memcpy(p + 0x1884, give, 18);
+  if(!md1_deflect){
+    memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:arena_boss?0x00014200:charge?0x00031a00:kind==0x42?0x00014500:0x00011500}, 4);
+    memcpy(p + 0x76c, &scale, 4);
+    memcpy(p + 0x3ac, &(uint16_t){1}, 2);
+    const uint32_t give[5] = {profile, give_power, kind, bank, cue};
+    memcpy(p + 0x1870, give, 18);
+    memcpy(p + 0x1884, give, 18);
+  }
   gh_enemy202_move move = {.enemy = enemy,
                            .runtime = {&enemy->entry, &enemy->b, &enemy->nodes,
                                        &enemy->hitareas, &enemy->motion.motion,
                                        &enemy->timers},
                            .pending_ai_pc = arena_boss?0x230f20:charge?0x224090:kind==0x42?0x232500:0x21a538};
-  if(deflect){
+  if(md1_deflect){
+    /* The caller just finished the actual Move, including the 3BC bind,
+     * impact, F6 and Give. Preserve that unit and its original motion. */
+    CHECK(word(p+0x2f4)==0x00016f00&&enemy->hitareas.units[3].bytes[0x46]==0x49);
+  }else if(deflect){
     /* Resume the real default23D7D0 at GIVE after its separately verified
      * motion/effect/F6 prefix. Do not fabricate the published ledger. */
     const uint16_t producer_score=(uint16_t)word(bindings->entry.save.bytes+0x1c);
@@ -194,13 +206,13 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   init->continue_count = 0;
   memset(init->heat, 0, sizeof(init->heat));
   memcpy(init->heat, &(float){100}, 4);
-  memcpy(bindings->entry.save.bytes + 0x1c, &(uint16_t){resume_sound?900:0}, 2);
+  memcpy(bindings->entry.save.bytes + 0x1c, &(uint16_t){resume_sound||md1_deflect?900:0}, 2);
   bindings->entry.save.bytes[0x1f] = 1;
   em00_take_probe probe = {.split=resume_sound,.program=bank==UINT32_MAX?0x6e:cue};
   if(resume_sound)memcpy(raw+0x1620,&(uint32_t){1},4);
   gh_sound_control abort_sound={.flags_ac=0x400000,.flags_b0=0x400000,.initialized=1};
   gh_player_frame_bindings pb = {.player = &player,
-                                 .damage_abort = arena_md2?arena_take_abort:NULL,
+                                 .damage_abort = arena_md2||md1_deflect?arena_take_abort:NULL,
                                  .damage_context = &abort_sound,
                                  .work = bindings->entry.work,
                                  .init = init,
@@ -246,7 +258,9 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   const gh_model_view admitted_script=live.model->script;
   const unsigned admitted_occurrence=enemy->entry.initialize.model.occurrence;
   const gh_enemy_request admitted_request=enemy->entry.request;
-  for (unsigned wrong = 0; wrong < (arena_md2?27u:md2_deflect?24u:deflect?18u:arena_boss?16u:in_arena?15u:split?14u:12u); ++wrong) {
+  gh_title_player_view copied_player=player.view;
+  const unsigned checks=md1_deflect?36u:arena_md2?27u:md2_deflect?24u:deflect?18u:arena_boss?16u:in_arena?15u:split?14u:12u;
+  for (unsigned wrong = 0; wrong < checks; ++wrong) {
     if(arena_boss&&(wrong==2||wrong==3))continue; /* weapon probes belong to the unarmed factory lane */
     if (wrong == 0)
       memcpy(take.bytes + 0x44, &(uint16_t){1}, 2);
@@ -284,15 +298,27 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     }
     if(!arena_md2&&wrong==16)memcpy(p+0x2f4,&(uint32_t){0x01016f00},4);
     if(!arena_md2&&wrong==17)memcpy(p+0x2f4,&(uint32_t){0x00016900},4);
-    if(wrong==18)enemy->entry.initialize.model.occurrence=1;
+    if(wrong==18)enemy->entry.initialize.model.occurrence=md1_deflect?2:1;
     if(wrong==19)++live.model->script.bytes;
     if(wrong==20)enemy->entry.resource.source.owner=NULL;
     if(wrong==21)enemy->entry.resource.file_extent_known=0;
     if(wrong==22)enemy->entry.resource.kind=0x203;
     if(wrong==23)enemy->entry.request.dependency_flags=1;
-    if(wrong==24)enemy->entry.request.dependency_kind=0x203;
+    if(wrong==24)enemy->entry.request.dependency_kind=md1_deflect?0x20a:0x203;
     if(wrong==25)enemy->entry.request.appearance=0;
-    if(wrong==26){ /* EM02's shared table also contains 3E/F6. */
+    if(md1_deflect){
+      gh_actor_motion *motion=&enemy->motion.motion;
+      if(wrong==26)++enemy->entry.resource.source.generation;
+      if(wrong==27)motion->original_call.release_previous=0;
+      if(wrong==28)motion->b.borrowed_resource_handle=1;
+      if(wrong==29)++motion->original_call.candidate_offset;
+      if(wrong==30)motion->flags^=2;
+      if(wrong==31)live.model->motion_owner=NULL;
+      if(wrong==32)init->hitarea_native->last_hit_actors[take.index]=&copied;
+      if(wrong==33)init->hitarea_native->actors[take.index]=&copied_player;
+      if(wrong==34)memcpy(p+0x6f0,&(uint32_t){1},4);
+      if(wrong==35)memcpy(p+0x708,&(uint32_t){1},4);
+    }else if(wrong==26){ /* EM02's shared table also contains 3E/F6. */
       frame.pending_damage_kind=0x3e;
       memcpy(take.bytes+0x44,&(uint32_t){0x003e00f6},4);
     }
@@ -309,6 +335,14 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
     enemy->entry.resource=admitted_resource;live.model->script=admitted_script;
     enemy->entry.initialize.model.occurrence=admitted_occurrence;
     enemy->entry.request=admitted_request;
+    if(md1_deflect){
+      enemy->motion.motion=saved_motion;
+      live.model->motion_owner=&enemy->motion.motion;
+      init->hitarea_native->last_hit_actors[take.index]=&actor->view;
+      init->hitarea_native->actors[take.index]=&player.view;
+      memcpy(p+0x6f0,saved+0x6f0,4);
+      memcpy(p+0x708,saved+0x708,4);
+    }
     live.model->native_identity = identity;
     enemy->entry.published = 1;
     if(arena_boss)init->enemy_r103_boss[stamp]=boss_owner;
@@ -330,7 +364,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
   CHECK(!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
   uint32_t heat_after = word(init->heat + 4);
   const uint16_t score_after=(uint16_t)word(bindings->entry.save.bytes+0x1c);
-  if(deflect)CHECK(score_after==0&&!heat_after&&!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
+  if(deflect)CHECK(score_after==(md1_deflect?900:0)&&!heat_after&&!memcmp(&random_before_damage,&init->random,sizeof(random_before_damage)));
   if(resume_sound){
    CHECK(score_after==(kind==0x37?740:580)&&probe.successful_sounds==0);
    for(unsigned retry=0;retry<2;++retry){
@@ -345,6 +379,20 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
             GH_PLAYER_FRAME_UNSUPPORTED &&
         frame.frontier == 0x2cba48 && word(raw + 0x548) == (expected_hp<<16|100u) &&
         word(init->heat + 4) == heat_after && probe.sounds == 2);
+  }
+  if(md1_deflect){
+    /* Complete CORE 6E once, the actual zero-handle abort and 109F80.
+     * Re-enter before the solid update without repeating the sound. */
+    probe.split=1;
+    for(unsigned retry=0;retry<2;++retry){
+      CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.frontier==0x1351d8&&frame.damage_stage==7&&frame.stage==11&&
+        !abort_sound.flags_ac&&!abort_sound.flags_b0&&word(raw+0x2f4)==0x201&&
+        word(raw+0x54c)==0x40400000&&word(raw+0x548)==0x00640064&&!word(raw+0x160c)&&
+        !word(init->heat+4)&&(uint16_t)word(bindings->entry.save.bytes+0x1c)==score_after&&
+        !memcmp(&random_before_damage,&init->random,sizeof(random_before_damage))&&
+        probe.sounds==3&&probe.successful_sounds==1);
+    }
   }
   if(arena_md2){
     /* Resume after the deliberate stop-handle pause. Run the real zero-handle
@@ -394,7 +442,7 @@ static int verify_registered_unarmed_take(gh_enemy_ems *owner,
         !word(init->heat+4)&&!memcmp(&init->random,&before_reaction,sizeof(before_reaction)));
     }
     bindings->entry.work->room=original_room;
-    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",md2_deflect?"EM0A MD2":"EM03 default",md2_deflect?24u:18u);
+    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",md1_deflect?"R103 MD1":md2_deflect?"EM0A MD2":"EM03 default",checks);
   }
   CHECK(!gh_hitarea_object_clear_shapes_001fd580(&take, &present, &pc));
   CHECK(!gh_hitarea_object_release_empty_001fe278(&take, &pc));

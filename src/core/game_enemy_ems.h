@@ -75,6 +75,8 @@ typedef struct {
 const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Same published typed EMS lifetime contract, independent of mutable AI rows. */
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* 23D860 own MD1 motion on the entered R103 deflect source. */
+const gh_actor_model *gh_enemy_ems_r103_md1_deflect_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Active exchanged attacker and its registered OM363, on a published Give row. */
 const gh_actor_model *gh_enemy_ems_em27_room363_take_model(const gh_enemy_ems *,const gh_title_player_view *,unsigned kind);
 /* Published EM20 source in the extra EMS entry, including after parent retirement. */

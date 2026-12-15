@@ -148,6 +148,7 @@ static int check_r103_md1_deflect(gh_disc *disc,gh_enemy_ems *owner,const gh_ene
   status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
   CHECK(!status&&move.original_returned&&cue.calls==3&&p[0x2f6]==1&&word(p+0x5f0)==9&&((unsigned)give->bytes[0x46]|(unsigned)give->bytes[0x47]<<8)==0x49&&
    !word(give->bytes+0x4c)&&word(give->bytes+0x40)==UINT32_MAX&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!verify_registered_unarmed_take(owner,b,elf,elf_size,stamp,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
   p[0x17b9]=0;memset(p+0x760,0,4);memcpy(p+0x618,&(float){1},4);
   /* First roll enters 268068 at close range. Dependency 203 still falls
    * through to the second draw, without MD2's 45 choice or extra MT. */

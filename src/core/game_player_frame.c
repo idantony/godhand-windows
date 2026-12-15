@@ -1207,10 +1207,17 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      s->pending_damage_kind==0x49&&half(take+0x46)==0x49&&
      !w(take+0x4c)&&!s->pending_damage&&!residual&&w(take+0x60)==3&&
      override_bank==UINT32_MAX&&!half(take+0x44);
-   const int registered_deflect=deflect_packet&&unarmed&&unarmed->work==b->work&&
-     unarmed->enemy_entry->b.init==b->init&&
-     ((unarmed->enemy_entry->request.dependency_kind>=0x200&&
-       unarmed->enemy_entry->request.dependency_kind<=0x204)||registered_deflect_md2);
+   /* R103's 23D860 own MD1 arm joins 23DB24 too. Keep the issuing
+    * motion and the exact player Take owner bound across admission retries. */
+   gh_title_player_view *deflect_owner=NULL;
+   const gh_actor_model *deflect_source=deflect_packet&&source_kind==0x204&&dependency==0x203&&
+     b->take_object->state==b->init&&b->take_object->group==2&&
+     !gh_hitarea_object_actor(b->take_object,&deflect_owner)&&deflect_owner==&b->player->view?
+     gh_enemy_ems_r103_md1_deflect_model(b->enemies,source):unarmed;
+   const int registered_deflect=deflect_packet&&deflect_source&&deflect_source->work==b->work&&
+     deflect_source->enemy_entry->b.init==b->init&&
+     ((deflect_source->enemy_entry->request.dependency_kind>=0x200&&
+       deflect_source->enemy_entry->request.dependency_kind<=0x204)||registered_deflect_md2);
    /* 21FD50 pairs the light hit with the later fall. 21A538 can emit the
     * stronger fall directly from the low-rank 19D0 sequence. */
    const int r104_combo=r104_close&&source_move==0x1600&&
@@ -1427,7 +1434,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
          s->pending_damage==(int32_t)(power-retained);
      }
    }
-   if(source_kind!=0x202&&!arena_hit&&!em14_sphere&&!registered_em20_take&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take){
+   if(source_kind!=0x202&&!registered_deflect&&!arena_hit&&!em14_sphere&&!registered_em20_take&&!devil_melee&&!devil_combo&&!r104_strike&&!r200_short&&!r200_em0c&&!r200_default_take){
 #ifdef GH_NATIVE_STARTUP_QA
     fprintf(stderr,"QA_PLAYER_TAKE_REJECT {\"pc\":\"0012C0F8\",\"room\":%u,\"stamp\":%u,"
         "\"source_kind\":%u,\"dependency\":%u,\"source_move\":%u,\"phase\":%u,"

@@ -106,7 +106,7 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *owner,con
 static uint32_t object_word(const uint8_t *);
 /* Authenticate the actual published ledger source, without container casts.
  * Live AI parameters may already differ from the Give committed to Take. */
-static const gh_actor_model *registered_unarmed_take_model(
+static const gh_enemy_actor *registered_unarmed_take_actor(
     const gh_enemy_ems *owner, const gh_title_player_view *view, unsigned kind)
 {
     if (!owner || !view) return NULL;
@@ -124,9 +124,28 @@ static const gh_actor_model *registered_unarmed_take_model(
             object_word(p+0x6ec) ||
             enemy->timers.held || enemy->timers.room_weapon_handle ||
             enemy->timers.room_weapon_stage) return NULL;
-        return model;
+        return enemy;
     }
     return NULL;
+}
+
+static const gh_actor_model *registered_unarmed_take_model(
+    const gh_enemy_ems *owner, const gh_title_player_view *view, unsigned kind)
+{
+    const gh_enemy_actor *enemy=registered_unarmed_take_actor(owner,view,kind);
+    return enemy?&enemy->entry.initialize.model.model:NULL;
+}
+
+const gh_actor_model *gh_enemy_ems_r103_md1_deflect_model(
+    const gh_enemy_ems *owner, const gh_title_player_view *view)
+{
+    const gh_enemy_actor *enemy=registered_unarmed_take_actor(owner,view,0x204);
+    if(!enemy||object_word(view->bytes+0x6f0)||object_word(view->bytes+0x708))return NULL;
+    const gh_actor_model *model=&enemy->entry.initialize.model.model;
+    const gh_actor_motion *motion=&enemy->motion.motion;
+    return motion->b.model==model&&model->motion_owner==motion&&
+        gh_actor_motion_registered_arena_deflect(&motion->b)&&
+        gh_actor_motion_bound_deflect(motion,0x3bc)?model:NULL;
 }
 
 const gh_actor_model *gh_enemy_ems_em27_room363_take_model(const gh_enemy_ems *owner,
