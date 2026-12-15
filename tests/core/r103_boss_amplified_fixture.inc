@@ -53,7 +53,7 @@ static int em14_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *e
 /* 21FD50 binds EM14 row 1B24. The next published Give12 arrives
  * while its real sequence has the amplified bit set. */
 static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *init,
-    gh_disc *disc,const void *elf,size_t elf_size)
+    gh_disc *disc,const void *elf,size_t elf_size,const gh_effect_create_bindings *effects)
 {
     gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
     CHECK(!gh_enemy_manager_get_00290868(init,0,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
@@ -90,7 +90,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     init->hitarea_native->last_hit_actors[body->index]=&player;
     memset(body->bytes+0x40,0,4);memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x44,&(uint16_t){10},2);
     memcpy(body->bytes+0x60,&(uint32_t){3},4);memcpy(bound,p,n);const gh_actor_motion issued=*m;
-    for(unsigned trial=0;trial<12;trial++){
+    for(unsigned trial=0;trial<15;trial++){
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
         memcpy(body->bytes+0x4c,&(uint32_t){trial==1?11:12},4);
@@ -104,9 +104,33 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         if(trial==9)p[0x16d5]^=0x20;
         if(trial==10)p[0x3ac]=4;
         if(trial==11)memcpy(p+0x54a,&(uint16_t){24},2);
+        if(trial==14){
+            /* 2581FC uses 5F0 with blend 3. The published Give12
+             * interrupts this stun without the 1B24 damage multiplier. */
+            gh_actor_motion_call stun={0};
+            memcpy(p+0x2f4,&(uint32_t){0x0f01},4);
+            CHECK(!gh_actor_motion_call_open_parameters_002a8578(&stun,m,&m->b,word(resource.bytes+0x5f0),
+                word(resource.bytes+0x5f4),0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&stun)&&stun.complete);
+            p[0x2f6]=1;memcpy(p+0x430,&(float){35},4);
+            CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+                word(p+0x430)==0x42100000u&&!(word(p+0x3ac)&0xffffu));
+            memcpy(p+0x54a,&(uint16_t){412},2);memcpy(p+0x17cc,&(float){100},4);
+            memcpy(p+0x16d0,&(uint32_t){0x04200082},4);
+            memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+        }else if(trial>=12){
+            memcpy(p+0x54a,&(uint16_t){trial==12?544:462},2);
+            if(trial==13)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+                word(p+0x430)==0x41880000u&&(word(p+0x3ac)&0xffffu)==0x900);
+        }
         memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
         gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
         CHECK(!memcmp(&init->random,&random,sizeof(random)));
+        if(trial>=12){
+            CHECK(!result&&!pc&&hit.reacted&&word(p+0x2f4)==0x0701&&
+                (word(p+0x548)>>16)==(trial==12?520u:trial==13?438u:400u));
+            CHECK(!em14_knockdown(enemy,&player,disc,elf,elf_size,effects));
+            continue;
+        }
         if(trial){
             CHECK(result&&pc==0x20a4e8&&!hit.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat)));
             continue;

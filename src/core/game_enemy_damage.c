@@ -2568,6 +2568,14 @@ static int registered_boss_guard_exit_take(const gh_enemy_actor *enemy,
     m->sequence_offset==word(r->bytes+0x1b84);
 }
 
+int gh_enemy_em14_triangle_contact(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    if(!enemy)return 0;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    return registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x46)==0x12&&
+        half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
+}
+
 /* 21FD50 selects EM14 row 1B24 and its ordinary-rank sequence. This
  * contact survives on the published body when PL00 is already advancing. */
 static int registered_em14_amplified_take(const gh_enemy_actor *enemy,
@@ -2581,8 +2589,8 @@ static int registered_em14_amplified_take(const gh_enemy_actor *enemy,
         word(p+0x2f4)==0x00011600u&&half(p+0x3ac)==0x900&&
         word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-        registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x44)==10&&
-        word(body->bytes+0x4c)==12&&gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+        body==&enemy->hitareas.units[0]&&gh_enemy_em14_triangle_contact(enemy,player)&&
+        gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
         owned_reaction_invocation(enemy)&&m->blend_frames==10&&m->flags==(p[0x17c3]?2:0)&&
         r->file_extent>=0x1b2c&&m->motion.offset==word(r->bytes+0x1b24)&&
         m->sequence_offset==word(r->bytes+0x1b28);

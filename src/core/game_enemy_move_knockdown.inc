@@ -149,6 +149,43 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         motion->sequence_offset==word(resource->bytes+0xac0);
 }
 
+/* 440300[(214-205)] selects 253F04, the ordinary 5E0 front fall.
+ * The hit packet belongs to the transition only. Later ticks follow the
+ * issued fall, even if the hitarea service has already cleared that packet. */
+static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const unsigned power=word(p+0x17b4);
+    const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
+        (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
+    if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||word(p+0x564)!=0x214||half(p+0x640)||
+       !registered_boss_stun_owner(s,p)||s->runtime.entry->initialize.model.occurrence!=3||
+       !same_wait_resource(s,s->runtime.entry)||(power!=12&&power!=24)||
+       word(p+0x17ac)!=half(p+0x54a)+power)return 0;
+    const uint8_t *desc=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x44033c,4);
+    if(!desc||half(desc)||half(desc+2)!=0xffff||word(desc+4)!=0x253de8||
+       !leaf||word(leaf)!=0x253f04)return 0;
+    if(p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
+        return bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(s->state1_phase==7&&call->active){
+        const gh_object_view *r=&s->runtime.entry->resource;
+        return r->file_extent>=0x5e8&&recovery_call_has_row(s,0x5e0)&&
+            call->next.model==s->runtime.motion->b.model&&call->next.work==s->runtime.entry->b.work&&
+            call->next.resource_bytes==r->file_extent&&
+            !call->start_frame_bits&&call->blend_frames==5&&!call->flags&&call->release_previous;
+    }
+    if(!gh_enemy_em14_triangle_contact(s->enemy,s->player))return 0;
+    if(power==12){
+        const uint8_t *stun=elf_span(s->elf,s->elf_bytes,0x4426ac,4);
+        const float timer=number(word(p+0x17cc));
+        return stun&&word(stun)==0x2581fc&&!half(p+0x3ac)&&isfinite(timer)&&timer>0&&
+            (word(p+0x16d0)&0x80u)&&bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,0);
+    }
+    return half(p+0x3ac)==0x900&&!(word(p+0x16d0)&0x80u)&&
+        bound_recovery_row(s,0x1b24)&&completed_registered_motion_call(s,0,10,0);
+}
+
 static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -160,6 +197,9 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int registered=registered_md2_knockdown(s,p);
     const unsigned side=p[0x2f7]^(em03&&p[0x17c3]!=0);
     const int pickup=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200;
+    const int boss=r103_arena_boss(&enemy->entry)&&(positive_hp(p)||s->wait_resource.owner);
+    if(boss&&!registered_em14_knockdown(s,p))
+        return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(pickup){
         const gh_object_source_witness *a=&s->wait_resource,*b=&enemy->entry.resource.source;
         if(a->owner!=b->owner||a->owner_identity!=b->owner_identity||a->generation!=b->generation||
@@ -172,7 +212,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(&enemy->entry);
         const int arena=r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a;
-        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&p[0x17c3])||
+        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&p[0x17c3])||
            word(p+0x6ec)||(!pickup&&gh_enemy_timers_weapon_kind(&enemy->timers)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x1000u);

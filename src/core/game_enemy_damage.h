@@ -69,6 +69,7 @@ int gh_enemy_registered_om307_take(const gh_enemy_actor *);
 int gh_enemy_em27_exhaustion_post(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
 int gh_enemy_em27_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
+int gh_enemy_em14_triangle_contact(const gh_enemy_actor *,const gh_title_player_view *player);
 int gh_enemy_registered_body_collateral_take(const gh_enemy_actor *);
 int gh_enemy_registered_charge_body_take(const gh_enemy_actor *);
 

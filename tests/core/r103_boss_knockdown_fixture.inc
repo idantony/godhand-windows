@@ -1,0 +1,140 @@
+/* Live stamp 0 fall from either row 1B24 or the interrupted 5F0 stun. */
+typedef struct {
+ gh_enemy_actor *enemy;
+ gh_se_voice_engine *voices;
+ linked_voice_environment env;
+ linked_voice_random random;
+ uint32_t handles[2];
+ unsigned count;
+} em14_fall_audio;
+
+static gh_actor_motion_status em14_fall_cue(void *opaque,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ em14_fall_audio *a=opaque;
+ const unsigned i=a->count;
+ CHECK(i<2&&cue->model==&a->enemy->entry.initialize.model.model&&
+  cue->bank==(int)!i&&cue->program==(i?0xb4:0)&&!cue->part&&!cue->other_actor);
+ CHECK(i?(cue->sequence_owner==cue->model->motion_owner&&!cue->sequence_record_index&&
+  cue->sequence_record[0]==13&&cue->actor==&cue->model->root):
+  (!cue->sequence_owner&&cue->actor==&a->enemy->entry.object.view));
+ uint32_t *key=a->handles+i;
+ const gh_voice_status status=gh_se_voice_request_attached_sequence(a->voices,a->enemy,key,
+  cue->model,-1,cue->bank,cue->program,0,0,linked_voice_probe,&a->env,linked_voice_draw,&a->random,key,i?cue:NULL);
+ if(status)fprintf(stderr,"EM14 fall cue%u status%u pc%X\n",i,status,gh_se_voice_frontier(a->voices));
+ gh_se_voice_info info;
+ CHECK(!status&&*key&&!gh_se_voice_query(a->voices,*key,&info)&&info.pending&&!info.native_voice&&
+  info.sample_slot==(i?108u:0u)&&info.rate==(i?16000u:11025u));
+ *handle=*key;*pc=0;++a->count;return GH_ACTOR_MOTION_OK;
+}
+
+static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
+ gh_disc *disc,const void *elf,size_t elf_size,const gh_effect_create_bindings *effects)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=entry->object.view.bytes;
+ const gh_object_view resource=entry->resource;
+ const gh_game_mt saved=init->random;
+ const uint32_t score=word(entry->b.save.bytes+0x1c);
+ memset(entry->b.save.bytes+0x1c,0,2);
+ memcpy(player->alias_f0,(float[]){0,0,2},12);
+ memset(entry->object.view.alias_f0,0,12);memset(p+0x104,0,4);
+ memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+ gh_hitarea_object *body=&enemy->hitareas.units[0];
+ for(unsigned bad=0;bad<10;bad++){
+  gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
+  if(!bad)++entry->resource.source.generation;
+  if(bad==1)++p[0x17ac];
+  if(bad==2)++p[0x17b4];
+  if(bad==3)++body->bytes[0x44];
+  if(bad==4)++p[0x640];
+  if(bad==5)++p[0x564];
+  if(bad==6)m->original_call.release_previous=0;
+  if(bad==7)m->b.borrowed_resource_handle=1;
+  if(bad==8)++p[0x3ac];
+  if(bad==9)++p[0x17c3];
+  CHECK(gh_enemy202_move_00208be0(&probe,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    probe.frontier==0x24c0f0&&!probe.state1_phase&&!probe.substate67_motion.active&&
+    !memcmp(&init->random,&saved,sizeof(saved)));
+  if(!bad)entry->resource=resource;
+  if(bad==1)--p[0x17ac];
+  if(bad==2)--p[0x17b4];
+  if(bad==3)--body->bytes[0x44];
+  if(bad==4)--p[0x640];
+  if(bad==5)--p[0x564];
+  if(bad==6)m->original_call.release_previous=1;
+  if(bad==7)m->b.borrowed_resource_handle=0;
+  if(bad==8)--p[0x3ac];
+  if(bad==9)--p[0x17c3];
+ }
+ gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
+ gh_se_mix mix;em14_fall_audio audio={.enemy=enemy};
+ CHECK(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc)&&
+   !gh_audio_output_create(&output,&native)&&!gh_audio_output_set_gain(output,0));
+ size_t bytes;void *data=load(disc,"se/em14.ses",&bytes);gh_audio_token token;
+ CHECK(data&&!gh_audio_commit_se_with_external_index(registry,1,data,bytes,disc,&token)&&
+   gh_audio_token_complete(registry,token));free(data);
+ CHECK(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+  !gh_se_voice_create(registry,output,&mix,&audio.voices)&&!gh_se_voice_bind_pitch_reference(audio.voices,disc));
+ const gh_game_camera identity=init->camera;gh_game_camera *active=init->active_camera;
+ gh_game_pl_camera camera={0};
+ CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
+ gh_object_opacity_environment opacity={init,&camera,player,1};
+ gh_cloth_templates tables={0};gh_cloth_runtime_globals globals={0};gh_player_shared_vector pivot={0};
+ uint8_t springs[0x1b80];
+ CHECK(enemy->tail.springs_ready&&enemy->tail.spring_records.pointer&&
+  !gh_cloth_templates_from_elf(&tables,elf,elf_size)&&!gh_cloth_templates_initialize_00100fb8(&tables,1,0xffff)&&
+  !gh_cloth_runtime_from_elf(&globals,elf,elf_size)&&!gh_cloth_runtime_initialize_00107de0(&globals,1,0xffff)&&
+  !gh_player_shared_vector_from_elf(&pivot,elf,elf_size));
+ memcpy(springs,enemy->tail.spring_records.pointer,sizeof(springs));
+ const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
+  .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+ m->b.sound=NULL;m->b.sound_context=&audio;
+ unsigned tick=0;
+ for(;tick<48;tick++){
+  gh_enemy202_move move={.stage=8,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy204_move_bind_springs(&move,&cloth,&pivot));
+  if(!tick){
+   gh_actor_motion_status result=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+   if(move.frontier!=0x2a8608)fprintf(stderr,"EM14 fall entry result%u pc%X phase%u flags%X/%X hit%u\n",
+     result,move.frontier,move.state1_phase,word(p+0x16d0),word(p+0x16d4),gh_enemy_em14_triangle_contact(enemy,player));
+   CHECK(result==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2a8608&&move.state1_phase==8&&
+    move.pending_ai_pc==0x253de8&&move.reaction_resource_offset==0x5e0&&move.substate67_motion.complete&&
+    m->motion.offset==word(resource.bytes+0x5e0)&&m->sequence_offset==word(resource.bytes+0x5e4)&&
+    !audio.count&&!memcmp(&saved,&init->random,sizeof(saved)));
+   ++entry->resource.source.generation;
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x253de8&&!audio.count);
+   entry->resource=resource;
+  }
+  CHECK(!gh_enemy202_move_bind_impact(&move,effects));
+  if(!tick){
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     move.frontier==0x2cba48&&move.state1_phase==9&&move.death_effect_create.complete&&
+     move.death_effect_create.count==6&&!audio.count);
+   const gh_game_mt after_effect=init->random;
+   m->b.sound=em14_fall_cue;m->original_call.release_previous=0;
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     move.frontier==0x253de8&&!audio.count&&!memcmp(&after_effect,&init->random,sizeof(after_effect)));
+   m->original_call.release_previous=1;
+  }
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
+  if(status)fprintf(stderr,"EM14 fall tick%u result%u pc%X phase%u stage%u/%u state%X cues%u\n",
+    tick,status,move.frontier,move.state1_phase,move.stage,move.substate67_stage,word(p+0x2f4),audio.count);
+  CHECK(!status&&move.original_returned&&move.spring_frame.finish.complete);
+  if(!tick)CHECK(move.death_effect_create.complete&&move.death_effect_create.count==6&&audio.count==1);
+  if(tick==13)CHECK(audio.count==2&&move.death_effect_cursor==1&&move.death_effect_create.complete);
+  CHECK(!gh_se_voice_update(audio.voices));
+  if(word(p+0x2f4)!=0x10701u)break;
+ }
+ CHECK(tick==47&&word(p+0x2f4)==(word(p+0x17cc)?0xd01u:0x1401u)&&audio.count==2);
+ CHECK(!gh_se_voice_abort_attached_owner(audio.voices,enemy)&&!m->b.model->sound_borrowers);
+ gh_se_voice_destroy(audio.voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
+ memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
+ init->active_camera=active;init->camera=identity;init->random=saved;
+ memcpy(entry->b.save.bytes+0x1c,&score,4);
+ printf("PASS registered EM14 HP%u -> %u, 0701 live fall, 5E0, local voice, frame13 B4/58:02, Move to %04X\n",
+   word(p+0x17ac),word(p+0x548)>>16,word(p+0x2f4));
+ return 0;
+}

@@ -230,6 +230,33 @@ static int registered_boss_linked_response(const struct voice *v)
     motion->sequence_offset==w(entry->resource.bytes+0x1c4);
 }
 
+/* 253F04 issues row 5E0 before its direct local cue. The same live
+ * fall supplies the fixed CORE B4 record at frame 13. */
+static int registered_em14_fall_voice(const struct voice *v,unsigned phase)
+{
+ const gh_actor_model *model=v->model;
+ const uint8_t *p=r103_boss_voice_actor(v);
+ if(!p||model->root.size<=0x17c3||h(p+0x640)||p[0x17c3]||
+    w(p+0x2f4)!=(0x0701u|(phase<<16))||!h(p+0x54a)||h(p+0x54a)>=0x8000||
+    (w(p+0x17b4)!=12&&w(p+0x17b4)!=24)||w(p+0x17ac)!=h(p+0x54a)+w(p+0x17b4)||
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_actor_motion *m=model->motion_owner;
+ const gh_object_view *r=&entry->resource;
+ if(!m||m->b.model!=model||m->b.work!=entry->b.work||entry->initialize.model.occurrence!=3||
+    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
+    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
+    !m->bound||!m->complete||!m->sequence_valid||m->b.resource!=r->bytes||
+    m->b.resource_bytes!=r->file_extent||r->file_extent<0x5e8||m->motion.bytes!=r->bytes||
+    m->motion.size!=r->file_extent||m->motion.offset!=w(r->bytes+0x5e0)||
+    m->sequence_offset!=w(r->bytes+0x5e4))return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return c->complete&&c->release_previous&&c->model==model&&c->work==entry->b.work&&
+    c->resource==r->bytes&&c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
+    c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&!m->start_frame_bits&&
+    c->blend_frames==5&&m->blend_frames==5&&!c->flags&&!m->flags;
+}
+
 static int r103_em14_hold_voice(const struct voice *v,const uint8_t *actor,unsigned phase)
 {
  return actor&&w(actor+0x564)==0x214&&h(actor+0x2f4)==0x4e00&&
@@ -400,6 +427,8 @@ static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t pro
        registered_boss_linked_response(v)||
        (state==0x0101&&phase==2&&!root->bytes[0x2f7])||
        (state==0x0701&&!phase&&!h(root->bytes+0x54a))||
+       (v->direct_request&&bank==1&&v->requested_bank==1&&!h(root->bytes+0x424)&&
+        registered_em14_fall_voice(v,0))||
        (state==0x1101&&phase<=1&&!root->bytes[0x2f7]&&root->size>=0x17b8&&
         w(root->bytes+0x564)==0x214&&w(root->bytes+0x17b4)==10)||
        r103_em14_hold_voice(v,root->bytes,7));
@@ -2885,8 +2914,10 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
        (h(root->bytes+0x2f4)==0x1900&&root->bytes[0x2f6]==7&&!root->bytes[0x2f7])||
        (h(root->bytes+0x2f4)==0x0102&&root->bytes[0x2f6]==1&&!h(root->bytes+0x54a))));
   const unsigned state=h(root->bytes+0x2f4);
-  const int boss_knockdown=r103_boss_voice_actor(v)&&!h(root->bytes+0x54a)&&
-      (state==0x0701||(state==0x0102&&root->bytes[0x2f6]==1));
+  const int boss_knockdown=r103_boss_voice_actor(v)&&
+      ((!h(root->bytes+0x54a)&&(state==0x0701||(state==0x0102&&root->bytes[0x2f6]==1)))||
+       (v->sequence_landing_impact&&registered_em14_fall_voice(v,1)&&
+        v->sequence_resource==v->model->enemy_entry->resource.bytes));
   /* EM1A uses CORE B4 in wall-fall rows 12A8/12C8 and death rows 1390/1398. */
   const uint8_t *actor=root->bytes;
   const int r200_wall_death=v->model->work&&v->model->work->room==0x200&&
@@ -5799,6 +5830,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       (gh_enemy_entry_model_is_registered(model)||gh_enemy_entry_model_is_registered_heavy(model))&&
       origin->resource==model->enemy_entry->resource.bytes){
     const gh_actor_motion *motion=model->motion_owner;
+    if(!origin->record_index&&registered_em14_fall_voice(v,1)&&
+       origin->resource_bytes==motion->b.resource_bytes&&origin->sequence_offset==motion->sequence_offset&&
+       h(motion->pending_sound.sequence_record)==13)
+     v->sequence_landing_impact=1;
     if(ema2_poison_landing_motion(model)&&!origin->record_index&&
        origin->resource_bytes==motion->b.resource_bytes&&
        origin->sequence_offset==motion->sequence_offset&&
