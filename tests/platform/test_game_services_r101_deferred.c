@@ -2,6 +2,8 @@
 #include "game_enemy_ems.h"
 #include "scene_at_units.h"
 #include "task_threads.h"
+#include "game_scenario_exec.h"
+#include "../../src/rooms/r100_init.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,6 +34,8 @@ struct gh_game_services {
  gh_services_r101_deferred r101_deferred;gh_enemy_ems *enemies;
  gh_room_state room_state;gh_r207_allocation r101_work;
  gh_task_threads *scenario_threads;gh_scene_at_manager scene_at;
+ gh_task_manager scenario;uint8_t scenario_scalar[0x114],r101_layer_stage;
+ gh_room_pools pools;gh_scene_meshes meshes;
  uint32_t r101_task_frontier;
 };
 static gh_game_services *driving;
@@ -42,11 +46,13 @@ gh_scene_at_status gh_scene_at_find_id_002c3118(gh_scene_at_manager *at,uint32_t
  return GH_AT_OK;
 }
 #include "../../src/platform/game_services_r101_deferred.inc"
+#include "r101_retry_layers_fixture.inc"
 static void reset(void){memset(starts,0,sizeof(starts));memset(finishes,0,sizeof(finishes));
  memset(invocations,0,sizeof(invocations));memset(order,0,sizeof(order));order_count=0;
  fail_at=-1;normal_null=0;pending_identity=NULL;}
 int main(void)
 {
+ check_r101_retry_layers();
  uint8_t page[8]={0},counter[4],other[4];uint32_t pc;
  const uint32_t counts[]={0,1,4,5,UINT32_MAX};
  for(unsigned test=0;test<sizeof(counts)/sizeof(counts[0]);++test){

@@ -161,6 +161,7 @@ struct gh_game_services {
  gh_at_native_unit r103_message_areas[2];
  gh_services_r101_deferred r101_deferred;
  gh_r207_allocation r101_work;uint8_t r101_init_stage,r101_gate_task_active,same_room_door_pose_stage,r101_side_door_entry_stage;uint32_t r101_task_frontier;
+ uint8_t r101_layer_stage;
  gh_om376_paper r105_paper;
  gh_enemy2ad_action r105_scenery_action;
  gh_motion_sound_request r105_scenery_task_sound;
@@ -293,6 +294,7 @@ static gh_game_services_status release_r101_room_init(gh_game_services *s)
  if(s->r101_work.pointer&&gh_heap_release(s->b.assets->heap,s->r101_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
  s->r101_deferred=(gh_services_r101_deferred){0};
+ s->r101_layer_stage=0;
  s->r101_work=(gh_r207_allocation){0};s->r101_init_stage=0;s->r101_gate_task_active=0;s->same_room_door_pose_stage=0;s->r101_side_door_entry_stage=0;s->r101_task_frontier=0;
  return GH_SERVICES_OK;
 }
@@ -4874,6 +4876,8 @@ static gh_scene_status room_r104_move(void *context,uint32_t *frontier)
  return GH_SCENE_OK;
 }
 
+static gh_door_status room_r101_layers_00001580(gh_game_services *,uint32_t *);
+
 static gh_scene_status room_r101_init(void *context,uint32_t *frontier)
 {
  gh_game_services *s=context;
@@ -4892,15 +4896,7 @@ static gh_scene_status room_r101_init(void *context,uint32_t *frontier)
  }
  const uint32_t flags=u32(s->room_state.active+4);
  if(s->r101_init_stage==2){
-  if(flags&0x40000000u)return r101_stop(s,frontier,0x1580);
-  for(unsigned layer=0;layer<4;++layer){
-   gh_r100_init_status status=gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,layer,(layer&1)==0,frontier);
-   if(status)return r101_stop(s,frontier,*frontier?*frontier:0x2db2b0);
-  }
-  if(room_r101_om_layer(s,2,1)||room_r101_om_layer(s,1,0))
-   return r101_stop(s,frontier,0x2db478);
-  if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,4,0,frontier))
-   return r101_stop(s,frontier,*frontier?*frontier:0x2db2b0);
+  if(room_r101_layers_00001580(s,frontier))return r101_stop(s,frontier,*frontier);
   s->r101_init_stage=3;
  }
  const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};
@@ -5751,6 +5747,8 @@ static gh_door_status room_r101_restore_ems_00294ca0(gh_game_services *s,uint32_
  return GH_DOOR_OK;
 }
 
+#include "game_services_r101_layers.inc"
+
 static gh_door_status room_r101_side_entry_00001490(gh_game_services *s,uint32_t argument,
  uint32_t *frontier)
 {
@@ -5785,39 +5783,12 @@ static gh_door_status room_r101_side_entry_00001490(gh_game_services *s,uint32_t
   }
   s->r101_side_door_entry_stage=2;
  }
- if(!entering&&s->r101_side_door_entry_stage==2){
+ if(s->r101_side_door_entry_stage<3){
   if(room_r100_checkpoint(s,frontier))return GH_DOOR_UNSUPPORTED;
-  s->r101_side_door_entry_stage=4;
- }
- if(s->r101_side_door_entry_stage==1){
-  if(room_r100_checkpoint(s,frontier))return GH_DOOR_UNSUPPORTED;
-  s->r101_side_door_entry_stage=2;
- }
- if(s->r101_side_door_entry_stage==2){
-  const gh_door_status released=room_release_enemies_002908c0(s,0,frontier);
-  if(released)return released;
   s->r101_side_door_entry_stage=3;
  }
- if(s->r101_side_door_entry_stage==3){
-  if(!(u32(s->room_state.active+4)&0x20000000u)){
-   const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};
-   int32_t slot;
-   if(gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r101_arena_00000d68,s,0,&slot,frontier))
-    return GH_DOOR_UNSUPPORTED;
-  }
-  s->r101_side_door_entry_stage=4;
- }
- for(unsigned layer=0;layer<4;++layer){
-  const int shown=(layer&1u)==(unsigned)entering;
-  if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,layer,shown,frontier))
-   return GH_DOOR_UNSUPPORTED;
- }
- if(room_r101_om_layer(s,2,!entering)||room_r101_om_layer(s,1,entering)){
-  *frontier=0x2db478;
-  return GH_DOOR_UNSUPPORTED;
- }
- if(gh_r100_scroll_layer_002db2b0(&s->pools,&s->meshes,4,0,frontier))
-  return GH_DOOR_UNSUPPORTED;
+ const gh_door_status status=room_r101_layers_00001580(s,frontier);
+ if(status)return status;
  w32(s->scenario_scalar+0xf4,0);
  s->r101_side_door_entry_stage=0;
  *frontier=0;
