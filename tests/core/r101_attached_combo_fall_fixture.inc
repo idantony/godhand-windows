@@ -31,6 +31,7 @@ static gh_actor_motion_status md1_fall_sound(void *opaque,const gh_motion_sound_
 
 #include "r101_attached_fall_retake_fixture.inc"
 #include "r101_attached_ground_take_fixture.inc"
+#include "r101_attached_getup_sound_fixture.inc"
 static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  const gh_effect_create_bindings *effects,gh_enemy_actor *enemy,gh_game_title_player *player,
  gh_enemy_weapon_init *held,const md1_combo_fall_snapshot *post,int detach)
@@ -180,6 +181,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
     m->sequence_offset==word(resource.bytes+0x7a8)&&m->original_call.flags==2*side&&
     m->original_call.release_previous&&m->blend_frames==10);
   CHECK(!check_md1_ground_take(enemy,&player->view,0x7a4));
+  CHECK(!check_md1_getup_sound(enemy,&player->view,&impact,&rig));
  }
  CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&audio)&&!m->b.model->sound_borrowers);
  entry->b.banks=banks;CHECK(!r103_md2_voice_close(&rig));entry->b.effects=prior;
