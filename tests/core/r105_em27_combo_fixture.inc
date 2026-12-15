@@ -13,7 +13,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  typedef struct {uint32_t state,hp,prior_hp,prior_power,skill;} interrupted;
  interrupted sample={0x11500,318,322,4,10};
  if(!second)sample=(interrupted){0x11600,322,0,0,4};
- if(triangle)sample=(interrupted){sample.state,318,318,6,29};
+ if(triangle)sample=frame==13?(interrupted){sample.state,306,306,12,29}:(interrupted){sample.state,318,318,6,29};
  if(grab)sample=(interrupted){0x14b00,301,307,6,4};
  if(row==0x98)sample=(interrupted){0x10000,315,318,3,4};
  if(recovery)sample=(interrupted){0x16c00,297,297,6,4};
@@ -59,8 +59,8 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  uint16_t flags[128];
  const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128);
  C(span>frame&&(turn?span==11:span>14)&&span<=128);
- if(row==0x1ac)C(flags[frame]==(frame>=10&&frame<30?0x800:0));
- if(row==0x138)C(flags[frame]==0x8c0);
+ if(row==0x1ac)C(flags[frame]==(frame==25?0x900:frame>=10&&frame<=30?0x800:0));
+ if(row==0x138)C(flags[frame]==(frame==13?0x9c0:0x8c0));
  if(grab)C(flags[frame]==(frame<10?0:0x800));
  if(guard)C(flags[frame]==0xc0);
  if(waiting||turn)C(!flags[frame]);
@@ -205,25 +205,36 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  gh_enemy202_hit_call hit={0};
  if(triangle){
   C(gh_enemy_em27_triangle_take(enemy,a));
+  const unsigned amplified=(flags[frame]&0x100u)!=0;
+  const unsigned damage=power*(1+amplified),state=amplified?0x701:0x101;
   gh_game_mt expected=before;
   uint32_t draw;
-  C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+  if(!amplified)C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
-  if(result||word(a+0x2f4)!=0x101||memcmp(&expected,&b->entry.init->random,sizeof(expected)))
+  if(result||word(a+0x2f4)!=state||memcmp(&expected,&b->entry.init->random,sizeof(expected)))
    fprintf(stderr,"R105 hit triangle result%d pc%X phase%u state%X HP%u mt%u/%u\n",result,pc,
      hit.phase,word(a+0x2f4),word(a+0x548)>>16,b->entry.init->random.index,expected.index);
-  C(!result&&hit.phase==5&&word(a+0x2f4)==0x101&&(word(a+0x548)>>16)==hp-power&&
-    word(a+0x17ac)==hp&&word(a+0x17b4)==power&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-power&&
+  C(!result&&hit.phase==5&&word(a+0x2f4)==state&&(word(a+0x548)>>16)==hp-damage&&
+    word(a+0x17ac)==hp&&word(a+0x17b4)==damage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-damage&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  if(amplified){
+   C(gh_enemy_em27_critical_post(m->b.model));
+   put(a+0x17b4,power);
+   C(!gh_enemy_em27_critical_post(m->b.model)&&gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34);
+   put(a+0x17b4,damage);
+   m->original_call.candidate_offset+=4;
+   C(!gh_enemy_em27_critical_post(m->b.model));
+   m->original_call.candidate_offset-=4;
+  }
   hit.phase=8;
   put(a+0x5b4,0);
   C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
-    word(a+0x5b4)==(15u<<(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    word(a+0x5b4)==(15u<<(draw&1))*(amplified?3u:1u)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   hit.phase=9;
   for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
-    hit.impact.index==0x10&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    hit.impact.index==(amplified?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   puts("PASS R105 EM27 attack recovery interrupted by published skill 29 Give12, HP, stun and impact");
   goto release_contact;
  }

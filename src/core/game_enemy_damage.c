@@ -480,7 +480,9 @@ static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const u
 static int registered_default_triangle_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
  if(effect==0x12&&(half(actor+0x3ac)&0x100u)&&word(actor+0x564)==0x227&&
-    gh_enemy_em27_triangle_take(enemy,actor)&&registered_card_triangle_sample(enemy,actor,CARD_REACTION))return 1;
+    gh_enemy_em27_triangle_take(enemy,actor)&&
+    (registered_card_triangle_sample(enemy,actor,CARD_REACTION)||
+     (word(actor+0x560)==0x3c3&&gh_enemy_em27_critical_post(&enemy->entry.initialize.model.model))))return 1;
  if(!(half(actor+0x3ac)&0x100u)||(!registered_default_triangle_owner(enemy,actor,effect)&&
     !registered_room363_triangle_contact(enemy,actor,effect)))return 0;
  const uint32_t power=2u*word(enemy->hitareas.units[0].bytes+0x4c);
@@ -1166,19 +1168,30 @@ static int card_activation_post(const gh_actor_model *model)
     word(p+0x17ac)<=half(p+0x548);
 }
 
+/* Both exchanged MD0 profiles reach 20BF04 and the same fall table.
+ * Keep each placement tied to its own item and registered resource. */
+int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
+{
+ if(!model||!model->enemy_entry||model->root.size<=0x17c3||!model->root.bytes||
+    model->root.bytes!=model->enemy_entry->object.view.bytes)return 0;
+ const uint8_t *p=model->root.bytes;
+ if(word(p+0x564)!=0x227||p[0x17b8]!=2)return 0;
+ return (word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(model,&model->enemy_entry->object.view))||
+    (word(p+0x560)==0x3c3&&gh_enemy_entry_model_is_r105_em27(model));
+}
+
 /* 271D5C is issued after the Take replaced the action. Check the actual
  * interrupted swing and committed HP loss before admitting direct CORE01.
  * Later sound updates hold the same resource, not the old actor state. */
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
- if(!model||!model->enemy_entry||!model->motion_owner||model->root.size<0x17c4||
-    !gh_effect_registered_r101_em27_short_owner(model,&model->enemy_entry->object.view))return 0;
+ if(!gh_enemy_em27_knockdown_owner(model)||!model->motion_owner)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;
- if(p&&word(p+0x2f4)==0x101u)return (half(p+0x3ac)&0x100u)&&card_activation_post(model);
+ if(word(p+0x2f4)==0x101u)return word(p+0x560)==0x3e3&&(half(p+0x3ac)&0x100u)&&card_activation_post(model);
  if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
-    word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||word(p+0x6ec)||
+    (word(p+0x560)==0x3c3&&entry->b.init->heat[0x10])||p[0x622]||word(p+0x6ec)||
     !card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
     !half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
@@ -4968,14 +4981,21 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return guarded_damage_stop(frontier,0x20a178,"linked_turn_sample",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
     /* Skill 29 publishes Give12 through the same 1FDFD8 ledger during
-     * a non-amplified MD0 attack. 20A4CC still tests the sampled +3AC,
+     * an MD0 attack. 20A4CC still tests the sampled +3AC,
      * not the flags at the next +430 cursor. */
+    const unsigned kick_flags=half(p+0x3ac),kick_power=kick_flags&0x100u?24u:12u;
     const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
-        enemy->entry.b.work->room==0x105&&word(p+0x560)==0x3c3&&
+        word(p+0x560)==0x3c3&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
         (word(p+0x2f4)==0x11500||word(p+0x2f4)==0x11600)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
-        half(p+0x54a)>12&&!(half(p+0x3ac)&0x12cu)&&number(p+0x1734)<=0&&
-        number(p+0x1740)<=0&&number(p+0x17cc)<=0&&r105_interrupted_sample(enemy,1);
+        !(kick_flags&~0x9d0u)&&number(p+0x1734)<=0&&number(p+0x1740)<=0&&number(p+0x17cc)<=0&&
+        (call->phase||kick_power!=24||!half(p+0x17ca))&&
+        (call->phase<3?half(p+0x54a)>kick_power:
+           half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power)&&
+        enemy->motion.motion.sequence_time>=0&&enemy->motion.motion.sequence_time<enemy->motion.motion.motion.frames&&
+        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
+        owned_reaction_invocation_flags(enemy,2)&&enemy->motion.motion.blend_frames==10&&
+        md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags);
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
@@ -5241,7 +5261,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
         const int armed_square=effect==7&&rank==1&&source==player&&em27_punch&&exchanged_363_square(enemy,p,player,0);
-        const int verified_motion = attached19 || card_turn || card_triangle || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -6111,7 +6131,7 @@ counter_cue:
              (dependency>=0x270&&dependency<=0x274));
         /* 20BF04..20BFFC selects 0701 for an amplified Give12 on
          * the ordinary dependency path, including the arena bosses. */
-        const int triangle_fall=stunned||((canonical_triangle||card_triangle||r104_triangle||md2_amplified||boss_strike)&&
+        const int triangle_fall=stunned||((canonical_triangle||card_triangle||interrupted_kick||r104_triangle||md2_amplified||boss_strike)&&
             (half(p+0x3ac)&0x100u));
         p[0x2f5] = exceptional_square?8:triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
         p[0x2f6] = 0;

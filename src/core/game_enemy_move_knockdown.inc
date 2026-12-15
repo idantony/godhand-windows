@@ -226,8 +226,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy||word(p+0x564)!=0x227||!positive_hp(p)||p[0x17c3]>1||p[0x2f7]||
        !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion||
        !same_wait_resource(s,entry)||word(p+0x6f0)||word(p+0x708)||
-       !gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)||
-       word(p+0x560)!=0x3e3||p[0x17b8]!=2)return 0;
+       !gh_enemy_em27_knockdown_owner(&entry->initialize.model.model))return 0;
     /* 20A178 can replace the damage packet without restarting 253DE8.
      * Only a fall already running on its issued clip may retain Give12.
      * A new call still requires the critical Take checked below. */
