@@ -10337,6 +10337,32 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         CHECK(!gh_enemy363_ground_move_001c9860(&loose,item,&ground)&&loose.original_returned&&
             item->model.root.bytes[0x2f6]==1&&!memcmp(&before,&init->random,sizeof(before)));
         puts("PASS registered EMS 363 26B1E8 detached, live factory and 1C9AF0 first descent without MT");
+        gh_audio_registry *registry=NULL;gh_se_voice_engine *voices=NULL;gh_se_mix mix;
+        int transport;
+        CHECK(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc)&&
+            !gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+            !gh_se_voice_create(registry,(gh_audio_output *)&transport,&mix,&voices));
+        uint8_t *raw=item->model.root.bytes;
+        const uint32_t flags=word(raw+0x250);
+        item->weapon->resource.source.generation++;
+        CHECK(gh_enemy_ems_mark_loose_weapon_00312708(owner,pending_weapon,voices,&frontier)&&
+            frontier==0x312708&&word(raw+0x250)==flags&&gh_enemy_timers_loose_weapon_runtime(&em02->timers)==item);
+        item->weapon->resource.source.generation--;
+        CHECK(!gh_enemy_ems_mark_loose_weapon_00312708(owner,pending_weapon,voices,&frontier)&&
+            (word(raw+0x250)&0x80000002u)==0x80000002u&&!em02->timers.loose&&
+            !gh_enemy_ems_live_at(owner,pending_weapon,&dropped)&&dropped.weapon==item);
+        gh_effect_release_bindings release=effect_bind.storage;
+        release.actor_match=gh_effect_create_actor_match;release.context=release.effects;
+        gh_enemy_retire_bindings rt={.release_effect=release_held_effect,.effect_context=&release,.voices=voices};
+        gh_enemy_full_retirement call={0};
+        CHECK(gh_enemy_ems_retire_weapon_0030f8b0(owner,&call,pending_weapon,&rt,&frontier)&&
+            !call.stage&&frontier==0x1c91b0);
+        memcpy(raw+0x250,&(uint32_t){flags|0xe0000002u},4);
+        int retired=gh_enemy_ems_retire_weapon_0030f8b0(owner,&call,pending_weapon,&rt,&frontier);
+        if(retired)fprintf(stderr,"EMS ground retire status%d pc%X stage%u\n",retired,frontier,call.stage);
+        CHECK(!retired&&call.stage==7&&!gh_enemy_ems_live_at(owner,pending_weapon,&dropped)&&!dropped.actor);
+        gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
+        puts("PASS R100 312708 released EMS 363 retained the same handle through 1C91B0");
     }
     if(attack_effect<2)CHECK(!check_enemy_destructors(owner,init,&solids,&pools,effects,&retirement_dynamic,&room,room_objects,
         elf,elf_size,&work,first_handle,word((uint8_t*)v->allocation.pointer+4*4)));

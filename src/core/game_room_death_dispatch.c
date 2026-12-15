@@ -157,8 +157,10 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
    return fail(state,handle,0x312708);
   if(closing&&(flags&0xe0000000u)!=0xe0000000u)return fail(state,handle,0x30f5f0);
   if(!(flags&0x80000000u)){
-   if(kind==0x363&&actor!=&om_view)return fail(state,handle,0x312708);
-   if(enemy_kind(kind)){
+   if(kind==0x363&&actor!=&om_view){
+    if(gh_enemy_ems_mark_loose_weapon_00312708(b->enemies,handle,b->voices,&frontier))
+     return fail(state,handle,frontier?frontier:0x312708);
+   }else if(enemy_kind(kind)){
     gh_actor_motion_status enemy=gh_enemy_death_mark_00312708(&state->enemy_mark,
      b->enemies,handle,b->voices,&frontier);
     if(enemy)return fail(state,handle,frontier?frontier:0x312708);

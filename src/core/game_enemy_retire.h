@@ -10,6 +10,10 @@
 extern "C" {
 #endif
 
+/* A dropped EMS object has no parent left to issue 312708 on its behalf. */
+gh_actor_motion_status gh_enemy_ems_mark_loose_weapon_00312708(gh_enemy_ems *,
+    uint32_t handle,gh_se_voice_engine *,uint32_t *frontier);
+
 /* Move an original marked +6EC weapon to its same EMS row's retirement owner. */
 gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *,
     uint32_t enemy_handle,gh_se_voice_engine *,uint32_t *frontier);

@@ -2499,6 +2499,38 @@ gh_actor_motion_status gh_enemy_ems_collect_deferred_2ad(gh_enemy_ems *owner,
     return GH_ACTOR_MOTION_OK;
 }
 
+/* 30F8B0 visits a released 42AA98 independently. Its original EMS row
+ * owns the allocation, even when the actor has already been retired.
+ * Do not clear a second parent or register another room object. */
+gh_actor_motion_status gh_enemy_ems_mark_loose_weapon_00312708(gh_enemy_ems *owner,
+    uint32_t handle,gh_se_voice_engine *voices,uint32_t *frontier)
+{
+    if(!owner||!handle||!voices||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+    *frontier=0;
+    gh_enemy_ems_live live;
+    if(gh_enemy_ems_live_at(owner,handle,&live)||!live.held_weapon||!live.weapon||
+       !live.weapon->weapon||live.physical_row>=EMS_ROWS)return retire_stop(frontier,0x312708);
+    ems_entry *entry=owner->entries+live.physical_row;
+    gh_enemy_timers *retiring=&entry->retiring_weapon;
+    gh_enemy_timers *from=retiring->loose?retiring:entry->enemy202?&entry->enemy202->timers:NULL;
+    gh_enemy_weapon_init *item=live.weapon;
+    gh_enemy_weapon *factory=item->weapon;
+    if(!from||retiring->held||from->held||from->room_weapon_drop_stage||
+       gh_enemy_timers_loose_weapon_runtime(from)!=item||item->attach_stage!=5||
+       !gh_ems_dropped_live(owner->bindings->actor.entry.pools,factory,handle,&item->model,factory->kind)||
+       !factory->loose_source_handle||(from!=retiring&&factory->loose_source_handle!=entry->handle))
+        return retire_stop(frontier,0x312708);
+    uint8_t *actor=item->model.root.bytes;
+    if(gh_se_voice_detach_actor_002ce488(voices,&item->model)){
+        const uint32_t pc=gh_se_voice_frontier(voices);
+        return retire_stop(frontier,pc?pc:0x2ce488);
+    }
+    retire_put_word(actor+0x250,object_word(actor+0x250)|0x80000002u);
+    retiring->held=from->loose;
+    from->loose=NULL;
+    return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *owner,
     uint32_t enemy_handle,gh_se_voice_engine *voices,uint32_t *frontier)
 {
