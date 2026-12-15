@@ -156,7 +156,9 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  gh_enemy_actor *enemy=live->enemy202;gh_game_init_state *init=b->entry.init;uint8_t*p=live->actor->view.bytes;
  C(gh_enemy_ems_r200_take_model(owner,&live->actor->view)==live->model);
  gh_title_player_view copied=live->actor->view;C(!gh_enemy_ems_r200_take_model(owner,&copied));
- gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES];C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ /* The original constructor leaves the pending voice handle (+1620)
+  * and other later Init fields alone. Supply initialized player storage. */
+ gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  put(raw+0x548,0x00640064);put(raw+0x5a8,0x3f800000);put(raw+0x54c,0);put(raw+0x15d0,0);
  gh_hitarea_object take;uint32_t pc=0;int present,index;C(!gh_hitarea_object_create_001fe218(init,&player.view,0,&take,&present,&pc)&&present);
  float take_matrix[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
@@ -253,6 +255,15 @@ static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const g
  C(profile<sizeof(expected_hp)/sizeof(expected_hp[0])&&(hp>>16)==expected_hp[profile]);
  /* A source can stop being published after HP. Retrying sound keeps HP/score. */
  int slot=enemy->entry.slot;uint8_t old=init->enemies[slot*20+16];init->enemies[slot*20+16]=0;
+ if(!profile){
+  put(raw+0x1620,1);
+  for(unsigned retry=0;retry<2;retry++){
+   C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+     frame.frontier==0x2cbba0&&frame.damage_stage==8&&word(raw+0x548)==hp&&
+     word(init->heat+4)==heat&&probe.sounds==2&&!probe.aborts);
+  }
+  put(raw+0x1620,0);
+ }
  C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x126770&&frame.damage_stage==11&&word(raw+0x548)==hp&&word(init->heat+4)==heat&&probe.sounds==2&&probe.aborts==1);
  init->enemies[slot*20+16]=old;
  C(!gh_hitarea_object_clear_shapes_001fd580(&take,&present,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
