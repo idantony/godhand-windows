@@ -6,6 +6,9 @@
 extern "C" {
 #endif
 typedef gh_scene_ray_status (*gh_motion_solve_ray)(void *,gh_game_scene_tables *,const gh_scene_ray_request *,int *,uint32_t *frontier);
+/* Same column-major basis transpose and translated origin used by 152A20
+ * and the 2FCD60 particle transfer. Buffers cover one 4x4 matrix. */
+void gh_actor_transpose_inverse_0030a3f8(uint8_t *out,const uint8_t *in);
 typedef struct {gh_actor_model *model;gh_boot_work *work;gh_game_scene_tables *actors;gh_motion_solve_ray ray;void *context;const struct gh_motion_ik_globals *ik_globals;const float *atan_coeff;} gh_motion_solve_bindings;
 typedef struct {gh_actor_model *model;gh_boot_work *work;gh_game_scene_tables *actors;uint32_t index,stage,frontier;float target[4],hit[4];gh_scene_ray_request request;int original_hit;} gh_motion_solve;
 /* Actual152A20 ordered positivechain prefix, preserving consumed400000 bit,

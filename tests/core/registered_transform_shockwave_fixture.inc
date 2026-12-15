@@ -293,7 +293,7 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
     seeds[i]=row[0x28e];
     if(!seeds[i])TM_CHECK(!gh_game_mt_next_0030f348(&expected,seeds+i));
    }
-   unsigned seen=0;
+   unsigned seen=0,first_slot=256;
    for(unsigned slot=0;slot<256;slot++){
     gh_effect_emitter_view v;
     if(gh_effect_create_emitter_at(fx.storage.effects,slot,&v)||v.serial<paused-7||v.serial>paused+7)continue;
@@ -303,11 +303,69 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
       word(v.payload+0x220)==seeds[i]&&word(v.payload+0xf0)==(i?0x44fd58:0x44fc98));
     if(i==14)TM_CHECK(!v.model&&!v.part&&row[0xbe]==0xfc);
     else TM_CHECK(v.model==m->b.model&&v.part==v.model->parts+row[0xbe]);
-    if(!i)TM_CHECK(!memcmp(v.payload+0x240,row+0x248,12)&&word(v.payload+0x24c)==0x3f800000&&!v.payload[0x254]);
+    if(!i){
+     first_slot=slot;
+     TM_CHECK(!memcmp(v.payload+0x240,row+0x248,12)&&word(v.payload+0x24c)==0x3f800000&&!v.payload[0x254]);
+    }
     seen|=1u<<i;
    }
    TM_CHECK(seen==0x7fff&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
    puts("PASS own220 25F690: 14 attached rows, 292F18, one partless flash, 2 MT, row7 resume, five refusals");
+   gh_effect_emitter_view root;
+   TM_CHECK(first_slot<256&&!gh_effect_create_emitter_at(fx.storage.effects,first_slot,&root)&&
+     gh_effect_devil_emitter_is_bound(fx.storage.effects,&root)&&root.part==root.model->parts&&
+     !death_half(root.payload+0x18a));
+   uint8_t before[0x260];memcpy(before,root.payload,sizeof(before));
+   for(unsigned bad=0;bad<5;++bad){
+    gh_effect_emitter_view stale=root;uint32_t pc=0;
+    if(!bad)++stale.serial;
+    if(bad==1)stale.part++;
+    if(bad==2)stale.selector=NULL;
+    if(bad==3)++e->resource.source.generation;
+    TM_CHECK(gh_effect_transform_detach_00304a48(fx.storage.effects,first_slot,&stale,
+     bad==4?NULL:b->atan_coeff,GH_STATIC_BINARY32_REFERENCE,&pc)&&pc==(bad==4?0x147c88u:0x304a48u)&&
+     !memcmp(root.payload,before,sizeof(before))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+    if(bad==3)--e->resource.source.generation;
+   }
+   gh_effects_frame_globals globals={0};gh_game_scene_aux profile={0};uint32_t ticks=0;
+   TM_CHECK(!gh_effects_frame_globals_from_elf(&globals,e->b.boot_elf,e->b.boot_elf_bytes));
+   TM_CHECK(!gh_effects_frame_set_speed_00292f38(&globals,e->b.init,&globals.canonical_ratio_754c48,0x3f800000));
+   tf_put((uint8_t*)e->b.work+0x574,0x3f800000);
+   gh_game_effects_frame frame_fx={.emitter_index=first_slot};
+   const gh_effects_frame_bindings fb={.storage=fx.storage,.work=e->b.work,.init=e->b.init,
+    .globals=&globals,.profile=&profile,.clock=rise_clock,.clock_context=&ticks,.atan_coeff=b->atan_coeff,
+    .policy=GH_STATIC_BINARY32_REFERENCE,.actors=b->actors,.current_player=player,.camera=&camera};
+   /* A real 304A48 pause after 2FA350 consumed one tick. */
+   root.payload[0x18a]=3;
+   gh_effect_status update=gh_game_effects_frame_update_0030f228(&frame_fx,&fb);
+   TM_CHECK(update&&frame_fx.frontier==0x304a48&&frame_fx.emitter_stage==8&&
+     word(root.payload+0x228)==0x3f800000&&!word(root.payload+0x180)&&
+     !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   root.payload[0x18a]=0;
+   update=gh_game_effects_frame_update_0030f228(&frame_fx,&fb);
+   if(update)fprintf(stderr,"TF_BURST update pc%08x status%u stage%u emitter%u/%u initial%u serial%u left%d spawn%u esp%u time%x MT%u\n",
+      frame_fx.frontier,update,frame_fx.stage,frame_fx.emitter_index,frame_fx.emitter_stage,first_slot,
+      frame_fx.emitter_serial,frame_fx.emitter_spawn_count,frame_fx.esp_started,frame_fx.esp_call.stage,
+      word(root.payload+0x180),e->b.init->random.index);
+   gh_effect_emitter_view detached;
+   TM_CHECK(!gh_effect_create_emitter_at(fx.storage.effects,first_slot,&detached)&&
+     !detached.part&&!detached.model&&detached.actor==root.actor&&detached.serial==root.serial&&
+     gh_effect_transform_root_emitter_is_bound(fx.storage.effects,&detached)&&
+     !gh_effect_devil_emitter_is_bound(fx.storage.effects,&root));
+   unsigned born=0;
+   for(unsigned j=0;j<1024;++j){
+    gh_effect_esp_view child;
+    if(gh_effect_create_esp_at(fx.storage.effects,j,&child)||child.emitter_serial!=root.serial)continue;
+    TM_CHECK(child.actor==root.actor&&child.selector==root.actor&&child.initialized&&!child.type&&
+      child.parent_emitter==(int)first_slot&&child.parent_serial==root.serial&&
+      !child.payload[0x103]&&(word(child.payload+0x11c)&0x8000)&&
+      gh_effect_devil_esp_is_bound(fx.storage.effects,&child)&&
+      gh_effect_transform_burst_part(fx.storage.effects,j,child.serial)==root.part&&
+      !gh_effect_transform_burst_part(fx.storage.effects,j,child.serial+1));
+    ++born;
+   }
+   fprintf(stderr,"TF_BURST born%u elapsed%x MT%u->%u\n",born,word(root.payload+0x228),expected.index,e->b.init->random.index);
+   TM_CHECK(!update&&born==12&&word(root.payload+0x228)==0x3f800000);
   }
  }
  puts("PASS own220 0202 special fade: C1 release, 15/18, one FF tally, no early reward, 58:3D retry");

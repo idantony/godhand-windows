@@ -17,6 +17,7 @@ typedef struct {const void *identity;gh_game_effects *effects;unsigned slot;uint
  uint8_t stage,complete;float local_euler[3],world_scale[3],world_euler[3],world_position[3];} gh_effect_node_detach_call;
 /* One actualvirtual2FCB88 invocation; retry must retain this cursor. */
 gh_effect_status gh_effect_node_detach_update_002fcb88(gh_effect_node_detach_call *,gh_game_effects *,unsigned,uint32_t,const float atan_coeff[8],gh_static_transform_policy,uint32_t *);
+gh_effect_status gh_effect_node_burst_002fcd60(gh_effect_node_detach_call *,gh_game_effects *,unsigned,uint32_t,const float atan_coeff[8],gh_static_transform_policy,uint32_t *);
 #ifdef __cplusplus
 }
 #endif

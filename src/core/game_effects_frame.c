@@ -109,6 +109,7 @@ static gh_effect_status emitter_transform(gh_game_effects_frame*s,uint8_t*p,cons
     return fail(s,pc?pc:0x302bc8,GH_EFFECT_UNSUPPORTED);
  }else{
   if((v->actor&&!gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects,v)&&
+      !gh_effect_transform_root_emitter_is_bound(s->b.storage.effects,v)&&
       !gh_effect_player_heat_root_emitter_is_bound(v)&&
       !gh_effect_registered_object_root_emitter_is_bound(s->b.storage.effects,v)&&
       !gh_effect_ev05_partless_is_bound(v->record,v->actor,v->selector))||v->part||
@@ -141,12 +142,16 @@ static gh_effect_status emitter_spawn_one(gh_game_effects_frame *s,int detach_im
  if(status)return fail(s,s->esp_call.frontier?s->esp_call.frontier:0x300e30,status);
  if(!s->esp_call.complete)return fail(s,0x300e30,GH_EFFECT_ARGUMENT);
  if(detach_immediately&&s->esp_call.allocated){
-  /* Class 2 invokes the emitted ESP's +54 method while the rotated parent
-   * matrix is current. Type 0's method is 2FCB88. */
+  /* 3047A4: nonzero +103 with a real part calls 2FCD60 instead of
+   * virtual +54. Use its EST initializer on retry since the callee
+   * has already cleared +103 before requesting the parent matrix. */
   uint32_t frontier=0;
-  status=gh_effect_node_detach_update_002fcb88(&s->esp_call.detach,s->b.storage.effects,
+  const uint8_t *row=s->emitter.record.bytes;
+  const int attached=row[0xbf]&&row[0xbe]!=0xff;
+  status=(attached?gh_effect_node_burst_002fcd60:gh_effect_node_detach_update_002fcb88)(
+   &s->esp_call.detach,s->b.storage.effects,
    s->esp_call.slot,s->esp_call.serial,s->b.atan_coeff,s->b.policy,&frontier);
-  if(status)return fail(s,frontier?frontier:0x2fcb88,status);
+  if(status)return fail(s,frontier?frontier:(attached?0x2fcd60:0x2fcb88),status);
  }
  s->esp_started=0;
  --s->emitter_spawn_count;
@@ -193,14 +198,18 @@ static gh_effect_status emitter_spawn_interval_003035d0(gh_game_effects_frame *s
  return GH_EFFECT_OK;
 }
 
-/* 3041B8's parentless class-2 rows use axis 0, constant scale and zero
- * linear velocity. The authored count spaces samples around local Y. */
+/* The admitted class-2 rows use axis 0, constant scale and zero linear
+ * velocity. The authored count spaces samples around local Y. */
 static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
  const gh_effect_emitter_view *current)
 {
  uint8_t *p=current->payload;
  const uint8_t *r=current->record.bytes;
- if(current->actor||current->selector||current->part||current->model||p[0x254]||
+ gh_game_effects *effects=s->b.storage.effects;
+ const int burst=w(p+0x18c)==0x003d0058u&&
+  (current->part?gh_effect_devil_emitter_is_bound(effects,current):
+                 gh_effect_transform_root_emitter_is_bound(effects,current));
+ if((!burst&&(current->actor||current->selector||current->part||current->model))||p[0x254]||
     r[0x128]!=2||r[0x133]!=0||r[0x137]||r[0xbd]>1||r[0xbc]<9||r[0xbc]>16||
     w(r+0x258)||(w(r)&0x10000u)||w(r+0x1c0)!=0x3f800000u||
     w(r+0x1c4)||w(r+0x1c8)||w(r+0x1cc)||
@@ -211,6 +220,8 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
   if(flags&0x04000000u)return GH_EFFECT_OK;
   put(p+0x114,flags|0x1800000u);
   if((w(p+0x118)&0x40u)||(w(r+4)&0x2000u))put(p+0x114,w(p+0x114)&~0x01000000u);
+  if(burst&&(w(current->actor->bytes+0x250)&0x80000000u))
+   return fail(s,0x302918,GH_EFFECT_UNSUPPORTED);
   const int scaled=scaled_emitter_clock(s,p,r);
   float elapsed;
   if(!emitter_clock(s,number(p+0x228),1,scaled,&elapsed))
@@ -220,8 +231,22 @@ static gh_effect_status curved_emitter_move_003041b8(gh_game_effects_frame *s,
    put(p+0x114,w(p+0x114)|0x40000000u);
    return GH_EFFECT_OK;
   }
+  if(burst)s->emitter_stage=8;
+ }
+ if(s->emitter_stage==1||s->emitter_stage==8){
+  const int scaled=scaled_emitter_clock(s,p,r);
   const float clock=number(p+0x180);
   if((float)(int16_t)h(p+0x186)<=clock){
+   /* 304940 has zero velocity and 304A48 detaches before the rotation
+    * update. A suspended part lookup must not advance the elapsed clock. */
+   if(burst&&current->part){
+    uint32_t pc=0;
+    gh_effect_status status=gh_effect_transform_detach_00304a48(
+        effects,s->emitter_index,current,s->b.atan_coeff,s->b.policy,&pc);
+    if(status)return fail(s,pc?pc:0x304a48,status);
+    status=emitter_view(s,s->emitter_index,&s->emitter);
+    if(status)return status;
+   }
    float angle[4],increment[3],adjusted[4];
    memcpy(angle,p+0x30,sizeof(angle));
    memcpy(increment,p+0x128,sizeof(increment));
@@ -321,6 +346,7 @@ static gh_effect_status emitter_update(gh_game_effects_frame*s,unsigned i){
     !gh_effect_player_attachment_emitter_is_bound(&current)&&!gh_effect_devil_emitter_is_bound(s->b.storage.effects,&current)&&
   (!gh_effect_emad_emitter_is_bound(s->b.storage.effects,&current)&&!(gh_effect_em03_emitter_is_bound(s->b.storage.effects,&current)||gh_effect_registered_object_emitter_is_bound(s->b.storage.effects,&current)))&&
   !gh_effect_registered_object_root_emitter_is_bound(s->b.storage.effects,&current)&&
+  !gh_effect_transform_root_emitter_is_bound(s->b.storage.effects,&current)&&
   !gh_effect_player_heat_root_emitter_is_bound(&current)&&!gh_effect_slide_camera_emitter_is_bound(s->b.storage.effects,&current)&&
   (((current.actor||current.selector)&&!gh_esp14_nested_sprite_is_bound(current.record,current.actor,current.selector)&&
     !gh_effect_ev05_partless_is_bound(current.record,current.actor,current.selector))||current.model||current.part))return fail(s,0x2b5cf0,GH_EFFECT_UNSUPPORTED);

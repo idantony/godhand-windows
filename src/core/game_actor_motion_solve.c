@@ -16,7 +16,7 @@ static void transform(float*out,const uint8_t*m,const uint8_t*v){for(unsigned ro
 static void product(uint8_t*out,const uint8_t*a,const uint8_t*b){float m[16];for(unsigned col=0;col<4;col++)for(unsigned row=0;row<4;row++){float v=mul(rf(a+row*4),rf(b+col*16));v=add(v,mul(rf(a+16+row*4),rf(b+col*16+4)));v=add(v,mul(rf(a+32+row*4),rf(b+col*16+8)));m[col*4+row]=add(v,mul(rf(a+48+row*4),rf(b+col*16+12)));}memcpy(out,m,64);}
 /* Actual30A3F8 transposes3x3 evenfornon-unit scale; nevergeneralinverse.
  * TranslationW is preserved by its XYZ-only VU masks. */
-static void transpose_inverse(uint8_t*out,const uint8_t*in){float m[16]={0};for(unsigned col=0;col<3;col++)for(unsigned row=0;row<3;row++)m[col*4+row]=rf(in+row*16+col*4);
+void gh_actor_transpose_inverse_0030a3f8(uint8_t*out,const uint8_t*in){float m[16]={0};for(unsigned col=0;col<3;col++)for(unsigned row=0;row<3;row++)m[col*4+row]=rf(in+row*16+col*4);
  for(unsigned row=0;row<3;row++)m[12+row]=sub(0,add(add(mul(m[row],rf(in+48)),mul(m[4+row],rf(in+52))),mul(m[8+row],rf(in+56))));m[15]=rf(in+60);memcpy(out,m,64);}
 static const uint8_t*parent_matrix(const gh_actor_model*m,unsigned index){const gh_actor_part*p=m->parts+index;if(p->parent_is_model)return m->root.bytes+0x80;if(p->parent<0||(unsigned)p->parent>=m->part_count)return NULL;return m->parts[p->parent].bytes?m->parts[p->parent].bytes+0x80:NULL;}gh_actor_motion_status gh_actor_motion_solve_00152a20(gh_motion_solve*s,const gh_motion_solve_bindings*b,gh_static_transform_policy policy,uint32_t*f){
  if(!s||!b||!b->model||!b->model->parts_ready||!b->work||!b->actors||!f)return GH_ACTOR_MOTION_ARGUMENT;*f=0;
@@ -64,7 +64,7 @@ static const uint8_t*parent_matrix(const gh_actor_model*m,unsigned index){const 
     const uint8_t*v=m->parts[i+3].alias_d0;float direction[4];for(unsigned row=0;row<4;row++)direction[row]=add(add(mul(rf(c+0x80+row*4),rf(v)),mul(rf(c+0x90+row*4),rf(v+4))),mul(rf(c+0xa0+row*4),rf(v+8)));
     memcpy(last->alias_f0,direction,16);for(unsigned row=0;row<3;row++)wf(last->alias_f0+row*4,sub(s->target[row],direction[row]));
    }else memcpy(last->alias_f0,s->target,12);
-   transpose_inverse(inverse,parent);product(c,inverse,c+0x80);s->stage=4;
+   gh_actor_transpose_inverse_0030a3f8(inverse,parent);product(c,inverse,c+0x80);s->stage=4;
   }
   if(s->stage==4){
    if(rd(a+0x154)&0x4000){unsigned child=i+3;uint8_t*q=m->parts[child].bytes;const uint8_t*parent=parent_matrix(m,child);if(!q||!parent){result=GH_ACTOR_MOTION_BOUNDS;break;}
@@ -74,7 +74,7 @@ static const uint8_t*parent_matrix(const gh_actor_model*m,unsigned index){const 
    }s->stage=5;
   }
   if(s->stage==5){if(!b->ik_globals||!b->atan_coeff){result=fail(s,f,0x153158);break;}result=gh_actor_two_bone_00153158(m,i,b->work,b->ik_globals,b->atan_coeff,policy,f);if(result){s->frontier=*f;break;}s->stage=6;}
-  if(s->stage==6){const uint8_t*parent=parent_matrix(m,i);if(!parent){result=GH_ACTOR_MOTION_BOUNDS;break;}uint8_t inv[64],saved[12];transpose_inverse(inv,parent);memcpy(saved,m->parts[i].alias_d0,12);product(a,inv,a+0x80);memcpy(m->parts[i].alias_d0,saved,12);s->stage=7;}
+  if(s->stage==6){const uint8_t*parent=parent_matrix(m,i);if(!parent){result=GH_ACTOR_MOTION_BOUNDS;break;}uint8_t inv[64],saved[12];gh_actor_transpose_inverse_0030a3f8(inv,parent);memcpy(saved,m->parts[i].alias_d0,12);product(a,inv,a+0x80);memcpy(m->parts[i].alias_d0,saved,12);s->stage=7;}
   if(s->stage==7){result=gh_actor_part_extract_rebuild_00147c88(m,i,b->atan_coeff,policy,f);if(result){s->frontier=*f;break;}s->stage=8;}
   if(s->stage==8){
    /* 152F90..152FC8 converts the solved middle joint even when the
@@ -82,7 +82,7 @@ static const uint8_t*parent_matrix(const gh_actor_model*m,unsigned index){const 
    const uint8_t *parent=parent_matrix(m,i+1);
    if(!parent){result=GH_ACTOR_MOTION_BOUNDS;break;}
    uint8_t inverse[64],saved[12];
-   transpose_inverse(inverse,parent);
+   gh_actor_transpose_inverse_0030a3f8(inverse,parent);
    memcpy(saved,m->parts[i+1].alias_d0,12);
    product(middle,inverse,middle+0x80);
    memcpy(m->parts[i+1].alias_d0,saved,12);
@@ -99,7 +99,7 @@ static const uint8_t*parent_matrix(const gh_actor_model*m,unsigned index){const 
    if(!parent){result=GH_ACTOR_MOTION_BOUNDS;break;}
    uint8_t *q=last->bytes;
    uint8_t inverse[64];
-   transpose_inverse(inverse,parent);
+   gh_actor_transpose_inverse_0030a3f8(inverse,parent);
    if(rd(a+0x154)&0x4000){
     float diff[4],point[4];
     for(unsigned j=0;j<3;j++)diff[j]=sub(rf(middle+0xc0+j*4),rf(q+0xc0+j*4));

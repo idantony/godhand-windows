@@ -141,6 +141,11 @@ typedef struct {gh_effect_view record;const gh_title_player_view *actor,*selecto
 int gh_effect_registered_object_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_registered_object_root_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 int gh_effect_devil_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+/* Death emitters can retain +108 (actor) after +104 (part) is cleared. */
+int gh_effect_transform_root_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
+const gh_actor_part *gh_effect_transform_burst_part(const gh_game_effects *,unsigned,uint32_t);
+gh_effect_status gh_effect_transform_detach_00304a48(gh_game_effects *,unsigned,
+ const gh_effect_emitter_view *,const float *,gh_static_transform_policy,uint32_t *);
 int gh_effect_em03_emitter_is_bound(const gh_game_effects *,const gh_effect_emitter_view *);
 /* Exact CORE58:23 authored row; owner/room remain the caller's responsibility. */
 int gh_effect_r102_charge_shake_row(const gh_game_effects *owner,const uint8_t *row);
