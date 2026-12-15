@@ -1057,17 +1057,23 @@ int main(int argc,char **argv)
         actor->b.canonical_rate=rate;
     }
     puts("PASS registered EMS MD4 held362 44C/450 and MD0 appearance4 40C/410: entry, retry, six negatives and full MT");
-    {
+    gh_game_title_player *pursuer=NULL;
+    uint32_t pursuer_handle=0;
+    gh_enemy_ems_live live24;
+    CHECK(!gh_enemy_manager_get_00290868(init,24,&pursuer)&&pursuer&&
+          !gh_enemy_ems_handle_for_actor(owner,pursuer,&pursuer_handle)&&
+          !gh_enemy_ems_live_at(owner,pursuer_handle,&live24)&&live24.enemy202);
+    for(unsigned equipped=0;equipped<2;equipped++){
         /* Authenticated caller pairs for all six locomotion functions,
          * including the phase-2 idle that still owns the first C1. */
-        static const struct {unsigned pc,stage,state,row,blend;} calls[]={
-            {0x211c08,46,0x20000,0x44c,10},{0x211c08,46,0x30000,0x454,10},
-            {0x2130c8,188,0x10500,0x454,10},{0x213710,79,0x10600,0x4b8,10},
-            {0x213ea8,209,0x10700,0x45c,10},
-            {0x214298,56,0x10800,0x67c,5},{0x214298,59,0x10800,0x684,5},
-            {0x2147d0,109,0x10900,0x464,10},{0x2147d0,109,0x1010900,0x46c,10}
+        static const struct {unsigned pc,stage,state,plain,held,blend;} calls[]={
+            {0x211c08,46,0x20000,0x648,0x44c,10},{0x211c08,46,0x30000,0x650,0x454,10},
+            {0x2130c8,188,0x10500,0x650,0x454,10},{0x213710,79,0x10600,0x660,0x4b8,10},
+            {0x213ea8,209,0x10700,0x658,0x45c,10},
+            {0x214298,56,0x10800,0x67c,0x67c,5},{0x214298,59,0x10800,0x684,0x684,5},
+            {0x2147d0,109,0x10900,0x66c,0x464,10},{0x2147d0,109,0x1010900,0x674,0x46c,10}
         };
-        gh_enemy_actor *actor=live16.enemy202;
+        gh_enemy_actor *actor=equipped?live16.enemy202:live24.enemy202;
         gh_actor_motion *motion=&actor->motion.motion;
         const gh_actor_motion original=*motion;
         const gh_game_mt random=init->random;
@@ -1076,7 +1082,7 @@ int main(int argc,char **argv)
         const uint32_t player_hp=word(target->bytes+0x548);
         memcpy(target->bytes+0x548,&(uint32_t){0x00640002},4);
         for(unsigned i=0;i<sizeof(calls)/sizeof(calls[0]);i++){
-            const unsigned row=calls[i].row;
+            const unsigned row=equipped?calls[i].held:calls[i].plain;
             gh_actor_motion_call bind={0};
             CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&motion->b,
                 word(model_data+row),word(model_data+row+4),0,calls[i].blend,0,1));
@@ -1087,9 +1093,10 @@ int main(int argc,char **argv)
             gh_enemy202_move move={.stage=10,.pending_ai_pc=calls[i].pc,.substate67_stage=calls[i].stage};
             uint8_t before[GH_EM202_BYTES];memcpy(before,p,sizeof(before));
             gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&actor->timers);
-            CHECK(held==held362);
+            CHECK(equipped?held==held362:!held&&word(p+0x16c4)==2);
             for(unsigned bad=0;bad<3;bad++){
-                held->attach_stage=bad==0?4:5;
+                if(held)held->attach_stage=bad==0?4:5;
+                else actor->timers.room_weapon_stage=bad==0;
                 motion->original_call.candidate_offset=motion->sequence_offset+(bad==1?4:0);
                 motion->original_call.blend_frames=bad==2?0:calls[i].blend;
                 CHECK(gh_enemy202_move_00208be0(&move,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
@@ -1103,7 +1110,7 @@ int main(int argc,char **argv)
                   !memcmp(&random,&init->random,sizeof(random)));
         }
         memcpy(p,saved,sizeof(saved));*motion=original;memcpy(target->bytes+0x548,&player_hp,4);
-        puts("PASS EMS MD4 262AA8: 6 callers, 9 C1 pairs, 27 owner/row/blend negatives, full MT and retry");
+        printf("PASS EMS MD4 262AA8 equipped=%u: 6 callers, 9 C1 pairs, 27 owner/row/blend negatives, full MT and retry\n",equipped);
     }
     {
         gh_enemy_actor *actor=live16.enemy202;
