@@ -15,7 +15,9 @@ static gh_actor_motion_status card_air_cue(void *opaque,const gh_motion_sound_re
 {
  card_air_audio *a=opaque;
  const unsigned i=a->issued;
- static const int programs[]={4,0xf6,0xf7,0x14,0x8d,0xae};
+ /* The landing row's authored AE becomes B8 on R101 surface four. */
+ static const int programs[]={4,0xf6,0xf7,0x14,0x8d,0xb8};
+ if(i==5)C(request->sequence_surface==4);
  C(i<6&&request->model==&a->entry->initialize.model.model&&
    request->actor==(i<4?&a->entry->object.view:&request->model->root)&&
    request->sequence_owner==(i<4?NULL:request->model->motion_owner)&&
@@ -30,7 +32,7 @@ static gh_actor_motion_status card_air_cue(void *opaque,const gh_motion_sound_re
    request->program,0,0,linked_voice_probe,&a->env,linked_voice_draw,&a->random,key,i<4?NULL:request);
  if(status)fprintf(stderr,"card air sound %u bank%d status%u pc%X\n",i,bank,status,gh_se_voice_frontier(a->voices));
  gh_se_voice_info info;
- static const unsigned slot[]={3,120,121,13,92,103};
+ static const unsigned slot[]={3,120,121,13,92,111};
  C(!status&&*key&&!gh_se_voice_query(a->voices,*key,&info)&&info.pending&&!info.native_voice&&
    info.sample_slot==slot[i]&&info.bank==bank);
  a->parked=0;*handle=*key;++a->issued;*pc=0;return GH_ACTOR_MOTION_OK;
@@ -44,6 +46,7 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
  gh_game_init_state *init=e->b.init;
  const gh_game_mt start=init->random;const gh_actor_motion old=*m;
  const gh_object_view resource=e->resource;
+ const uint32_t behavior=word(p+0x16d0);
  /* Match the actual 2090C4 reset before stage 8 in run77. */
  put(p+0x16d0,word(p+0x16d0)&0x77288b82u);
  memcpy(baseline,p,sizeof(baseline));
@@ -84,6 +87,18 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
  for(unsigned n=0;n<16&&!ready;n++)
   C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&!gh_enemy_se_ready_002cb778(banks,bank,&ready));
  C(ready);e->b.banks=banks;
+ size_t room_bytes,core_bytes;
+ uint8_t *room_data=load(disc,"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
+ gh_bundle room;C(!gh_bundle_open(room_data,room_bytes,&room));
+ gh_game_effects *fx=calloc(1,sizeof(*fx));uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ C(fx&&esp&&emit&&!gh_game_effects_initialize_00305a68(fx,esp,0x100180,emit,0x26060,core,core_bytes,&room));
+ const gh_effect_create_bindings effects={.storage={.effects=fx,.esp=esp,.esp_bytes=0x100180,.emitters=emit,
+   .emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=fx},.work=e->b.work,
+   .random=&init->random,.model=m->b.model,.atan_coeff=enemy->b.atan_coeff};
+ /* The collision fixture isolates its spheres far outside the room.
+  * Return the two roots to run77/alt for 255B6C's real room rays. */
+ uint8_t source[12];memcpy(source,player->alias_f0,sizeof(source));
+ memcpy(player->alias_f0,(uint32_t[]){3248731129u,3204448256u,3220677106u},12);
  unsigned mirrors=0;
  for(unsigned trial=0;mirrors!=3&&trial<12;trial++){
   uint32_t draw;gh_game_mt expected=start;
@@ -93,6 +108,9 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
   if(mirrors&(1u<<mirror))continue;
   mirrors|=1u<<mirror;
   *m=old;memcpy(p,baseline,sizeof(baseline));
+  memcpy(e->object.view.alias_f0,(uint32_t[]){3248750237u,3204448254u,3212128455u},12);
+  memcpy(p+0x16a0,player->alias_f0,12);put(p+0x104,1078015924u);
+  put(p+0x618,0x3f808c82u);put(p+0x760,1034855744u);
   card_air_audio audio={.entry=e,.voices=voices,.bank=bank};
   m->b.sound=card_air_cue;m->b.sound_context=&audio;
   gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0};
@@ -101,6 +119,16 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
    if(!status||move.frontier!=0x2cba48)fprintf(stderr,"card air direct%u status%u pc%X phase%u\n",i,status,move.frontier,move.state1_phase);
    C(status&&move.frontier==0x2cba48&&move.reaction_resource_offset==0x5d0&&audio.issued==i&&audio.parked&&
      p[0x17c3]==mirror&&m->flags==2*mirror&&m->blend_frames==3&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(!i){
+    /* A wrong dynamic slot or an early pressure cue must fail before
+     * variant selection or a new sound borrow. */
+    uint32_t rejected=0;
+    C(gh_se_voice_request_attached(voices,&audio,&rejected,m->b.model,-1,(int16_t)(bank+1),4,0,0,
+      linked_voice_probe,&audio.env,linked_voice_draw,&audio.random,&rejected)&&!rejected);
+    C(gh_se_voice_request_attached(voices,&audio,&rejected,m->b.model,-1,0,0xf7,0,0,
+      linked_voice_probe,&audio.env,linked_voice_draw,&audio.random,&rejected)&&!rejected&&
+      !audio.random.calls&&!m->b.model->sound_borrowers);
+   }
    m->original_call.candidate_offset++;
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x2557f8&&
      audio.issued==i&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -116,11 +144,58 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
   for(unsigned i=0;i<4;i++){
    gh_se_voice_info info;C(!gh_se_voice_query(voices,audio.handles[i],&info)&&!info.pending&&info.native_voice);
   }
+  /* A fresh stage 8 advances the genuine ray, Step, turn and selection
+   * up to the deliberately unbound 26EF60 camera on each frame. */
+  unsigned floor=0,landing=0;
+  for(unsigned tick=1;tick<50&&(word(p+0x2f4)&0xffff)==0x901;tick++){
+   move=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+   put(p+0x16d0,word(p+0x16d0)&0x77288b82u);
+   p[0x434]&=(uint8_t)~8u;
+   C(gh_actor_motion_bound_em00_air_recovery(m));
+   if(p[0x2f6]==2){
+    /* run78/alt touches down at 1986. On 1987 the third phase
+     * starts only after the part-zero dust effect has committed. */
+    C(tick==19);
+    ++floor;
+    const gh_game_mt before=init->random;
+    C(m->motion.offset==word(resource.bytes+0x5d0));
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x306528&&
+      move.death_effect_create.active&&p[0x2f6]==2&&m->motion.offset==word(resource.bytes+0x5d8)&&
+      m->flags==2*mirror&&!m->blend_frames&&!gh_actor_motion_bound_em00_air_recovery(m));
+    ++m->original_call.candidate_offset;
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x2557f8);
+    --m->original_call.candidate_offset;
+    move.death_effect_create.request.index=3;
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x306900&&
+      !memcmp(&before,&init->random,sizeof(before)));
+    move.death_effect_create.request.index=2;
+   }
+   C(!gh_enemy202_move_bind_impact(&move,&effects));
+   const unsigned issued=audio.issued;
+   status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
+   if(!status||move.frontier!=0x26ef60)fprintf(stderr,"card air tick%u status%u pc%X phase%u state%X time%f\n",
+      tick,status,move.frontier,move.state1_phase,word(p+0x2f4),m->sequence_time);
+   C(status&&move.frontier==0x26ef60&&!gh_se_voice_update(voices));
+   if(issued!=audio.issued){
+    gh_se_voice_info info;
+    C(audio.issued==issued+1&&!gh_se_voice_query(voices,audio.handles[issued],&info)&&
+      !info.pending&&info.native_voice);
+   }
+   if(move.reaction_resource_offset==0x5d8){
+    C(p[0x2f6]==3&&move.death_effect_create.complete&&move.death_effect_create.request.index==2);
+    ++landing;
+   }
+  }
+  /* With a stationary target this component fixture reaches the end
+   * of 5D8 and the normal 2705D8 idle choice. */
+  C(floor==1&&landing==1&&audio.issued==6&&!word(p+0x2f4)&&p[0x436]==1&&
+    m->sequence_time==16&&(word(p+0x548)>>16)==202);
   C(!gh_se_voice_abort_attached_owner(voices,&audio)&&!m->b.model->sound_borrowers);
  }
- C(mirrors==3);e->b.banks=previous;
+ C(mirrors==3);e->b.banks=previous;memcpy(player->alias_f0,source,sizeof(source));
+ C(!gh_effect_create_begin_native_shutdown(fx));free(fx);free(esp);free(emit);free(core);free(room_data);
  C(!gh_enemy_se_banks_destroy(banks));gh_se_voice_destroy(voices);
  gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
- *m=old;memcpy(p,baseline,sizeof(baseline));init->random=start;
- puts("PASS R101 card 0901 lift, both 5D0 mirrors, 11 invalid entries, four muted direct voices and retry");
+ *m=old;memcpy(p,baseline,sizeof(baseline));put(p+0x16d0,behavior);init->random=start;
+ puts("PASS R101 card 0901 both 5D0/5D8 mirrors, 11 invalid entries, six muted voices, dust retry and 2705D8");
 }
