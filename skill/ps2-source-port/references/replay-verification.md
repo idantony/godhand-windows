@@ -522,6 +522,15 @@ Verify the room's defeat counter after retirement and test the original
 area trigger separately. A lost HP value or missing roster entry alone
 does not establish the scripted outcome.
 
+When repeating a walk on a different save, match several consecutive
+completed positions and locomotion states before borrowing input. For
+God Hand, use `tools/align-pad-route.py CASE --tick T --donor OLD --search A B --frames N --output NEW_PLAN`
+and replay NEW_PLAN with the batch runner. The donor's zero-based input
+index equals the last matched state tick. The planner checks raw and
+state trace integrity, excludes partial final ticks and never restores
+runtime data. A nearby approach may still face the other way or draw
+different enemies. Verify the new prefix and judge the actual result.
+
 For a replay speed change, keep the exact same observer windows. Run
 `tools/compare-cpu-replay-timing.py BEFORE/stderr.log AFTER/stderr.log`
 on complete CPU runs. Check the ordered observation digest and the two

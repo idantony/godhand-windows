@@ -765,6 +765,26 @@ belong to another call.
 声音错误按同一步的请求及序列核对，`seq_claim` 仅表示请求自报，`frame_sound` 可能是更早的缓存值。
 
 
+### Reusing a recorded approach / 复用旧路线的操作
+
+```powershell
+python -B tools/align-pad-route.py $case --tick 9778 --donor $older --search 13335 13418 --frames 480 --tolerance 1.2 --output $freshPlan
+python -B tools/replay-cpu-routes.py --plan $freshPlan --receipt $receipt --destination $freshBatch --jobs 1
+```
+
+Use completed raw/state pairs from local recordings with clean shutdown.
+The tool checks both tapes against their applied inputs and recorded trace
+hashes. It compares the last eight player positions and actions in the same
+room, then ranks eligible approaches by RMS distance. The search bounds are
+inclusive state ticks. Input index N follows tick N. Keep the printed source
+hashes and bounds with the private plan. This is an input proposal only.
+Recheck the reference prefix, facing, enemy actions and result in a fresh run.
+
+两份录像都要有正常清理记录。工具核对输入、逐帧状态记录的哈希与配对顺序，
+默认比较同房间连续八帧的动作和位置。搜索起止都包含在内，选误差最小且能提供
+所需完整输入的片段。只复制手柄操作，保留原路线到指定帧为止。私下保留输出的
+来源哈希和区间，重新回放核对前段、朝向、敌人行动及实际结果。
+
 ### Checking native edits and replaying failed recordings
 
 ```powershell

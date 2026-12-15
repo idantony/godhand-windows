@@ -231,7 +231,7 @@ def last_complete_bound(reference):
     return bound
 
 
-def _complete_bound(reference, *, require_cleanup, samples=None):
+def _complete_bound(reference, *, require_cleanup, samples=None, collect_state=None):
     """Read the paired trace once, optionally checking each recorded pad sample."""
     reference = Path(reference)
     proof_path = reference / "verification.json"
@@ -279,6 +279,8 @@ def _complete_bound(reference, *, require_cleanup, samples=None):
                 order.accept("state", row["tick"])
                 count += 1
                 last = row
+                if collect_state is not None and not row["phase"]:
+                    collect_state(row)  # caller must discard observations on verification failure
     cleanup = proof.get("host_cleanup")
     cleanup_ok = cleanup == {"status": "complete"} and cleanup_count == 1
     if not require_cleanup and "host_cleanup" not in proof and cleanup_count == 0:
