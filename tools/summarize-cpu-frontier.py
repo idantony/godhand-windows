@@ -7,7 +7,7 @@ import re
 import sys
 
 TAKE_TAGS = ('QA_R100_DEVIL_TAKE_PREFLIGHT', 'QA_R100_NORMAL_TAKE_PREFLIGHT')
-TAGS = TAKE_TAGS + ('QA_NATIVE_STATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
+TAGS = TAKE_TAGS + ('QA_NATIVE_STATE', 'QA_R100_GATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
         'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP',
         'QA_PLAYER_FRAME_STOP', 'NATIVE_FRONTIER', 'NATIVE_ATTACHED_SOUND_REQUEST',
         'NATIVE_ATTACHED_SOUND_LIFECYCLE', 'NATIVE_SEQUENCE_SOUND_STOP')
@@ -218,13 +218,26 @@ def summarize(case, *, source=None, receipt=None):
     request_key = f"{r.get('requested_bank')}/{r.get('requested_program')}"
     known_tuple = type(r.get('requested_bank')) is int and type(r.get('requested_program')) is int
     pcm_match = fields.get('request') == request_key if fields.get('request') and known_tuple else None
+    # A gate record may be thousands of ticks older than the terminal
+    # sample. Never interpret its counter as the current player's HP.
+    player_state = terminal.get('player')
+    hp = player_state[0] if isinstance(player_state, list) and player_state else None
+    gate = observations['QA_R100_GATE']['value'] or {}
     lines = [f"comparison: {compared['status'] or comparison_fact['status']}"
              + (f"; checked through tick {compared['through_tick']}" if compared['through_tick'] is not None else '')
              + (f"; first difference tick {compared['first_difference'].get('tick')} {compared['first_difference'].get('field')}" if compared['first_difference'] else ''),
-             f"terminal: tick {terminal.get('tick')} frontier {terminal.get('frontier')} phase {terminal.get('phase')}",
+             f"terminal: tick {terminal.get('tick')} frontier {terminal.get('frontier')} phase {terminal.get('phase')} "
+             + f"room {number(terminal.get('room'))} player HP {hp if type(hp) is int else 'missing'}",
              f"last request stage: {stage}; CPU bank/program {number(voice.get('bank'))}/{number(voice.get('program'))}; recorded request {number(r.get('requested_bank'))}/{number(r.get('requested_program'))}",
              (f"last enemy stop: request/runtime dep {number(stop.get('dependency'))}/{number(stop.get('runtime_dependency'))}; default_counter {context.get('default_counter')}; call complete/same_owner/release {context.get('call_complete')}/{context.get('call_same_owner')}/{context.get('call_release')}"
               if stop else 'last enemy stop: ' + observations['QA_ENEMY_STOP']['status'])]
+    if type(gate.get('tick')) is int and type(gate.get('counter')) is int:
+        lines.append(f"last observed R100 gate: tick {gate['tick']} counter {gate['counter']}")
+    move = stop.get('move_context')
+    if isinstance(move, dict) and move.get('known') == 1 and all(
+            type(move.get(k)) is int for k in ('stage', 'home_mode', 'timer_bits', 'distance_bits')):
+        lines.append(f"last enemy movement: stage {move['stage']} home mode {move['home_mode']} "
+                     f"timer bits {move['timer_bits']:08X} distance bits {move['distance_bits']:08X}")
     # Both legacy tag names contain R100 even on other maps. Use the
     # recorded terminal room and retain the contact's own clock separately.
     # A malformed later record must not silently inherit a previous packet.

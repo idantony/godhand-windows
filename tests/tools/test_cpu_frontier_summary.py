@@ -26,6 +26,16 @@ class CpuFrontierSummaryTests(unittest.TestCase):
     def summary(self, **kwargs):
         return MODULE.summarize(self.case, **kwargs)
 
+    def test_terminal_hp_and_old_gate_have_distinct_clocks_and_labels(self):
+        self.rows(('QA_R100_GATE', dict(tick=21666, counter=22)),
+                  ('QA_NATIVE_STATE', dict(tick=26329, room=261, player=[16, 20899])))
+        text = self.summary()['summary_text']
+        self.assertIn('room 261(0x0105) player HP 16', text)
+        self.assertIn('last observed R100 gate: tick 21666 counter 22', text)
+        for missing in ([], [False], '22', None):
+            self.rows(('QA_NATIVE_STATE', dict(tick=26329, player=missing)))
+            self.assertIn('player HP missing', self.summary()['summary_text'])
+
     def test_missing_is_not_negative_observation_or_tick_prediction(self):
         self.rows(('QA_NATIVE_STATE', {'tick': 99999, 'frontier': '00000000'}))
         result = self.summary()
@@ -58,6 +68,14 @@ class CpuFrontierSummaryTests(unittest.TestCase):
         text = self.summary()['summary_text']
         self.assertIn('last Take preflight: malformed at line 4', text)
         self.assertNotIn('HP 81', text)
+
+    def test_move_context_requires_a_valid_actor_snapshot(self):
+        move = dict(stage=46, home_mode=0, timer_bits=0, distance_bits=0x4342ce8a)
+        for known in (0, 1):
+            self.rows(('QA_ENEMY_STOP', dict(move_context=dict(move, known=known))))
+            text = self.summary()['summary_text']
+            self.assertEqual('stage 46 home mode 0 timer bits 00000000 distance bits 4342CE8A' in text,
+                             bool(known))
 
     def test_first_difference_and_requested_runtime_are_retained(self):
         first = {'tick': 13801, 'field': '$["frontier"]', 'expected': '00000000', 'actual': '002CBF78'}
