@@ -6,6 +6,7 @@
 #include "game_enemy_md2_take.h"
 #include "game_enemy_counter_timer.h"
 #include "registered_em27_room363.h"
+#include "registered_exchanged_pickup.h"
 #include "game_enemy_move.h"
 #include "game_effect_create.h"
 #include "native_frontier_summary.h"
@@ -977,15 +978,14 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
 
 /* The owning C1 and its exact MOT/SEQ pair must still describe the
  * completed sample. The next frame in +430 may cross an interval boundary. */
-static int arena_motion_sample_flags(const gh_actor_motion *m,const uint8_t *p,
-    size_t row,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
+static int arena_motion_sample_pair(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,size_t candidate,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
 {
  if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags!=call_flags||p[0x17c3]!=((call_flags&2u)>>1)||
     m->step_stage||m->sequence_stage||m->sequence_pending||
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
  const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
  gh_motion_view clip;
- const size_t candidate=row+(row==0x6b8?8u:4u); /* 21ADA8 selects 6C0. */
  if(!row||n<candidate+4||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+candidate)||
     gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
     clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
@@ -998,6 +998,13 @@ static int arena_motion_sample_flags(const gh_actor_motion *m,const uint8_t *p,
     if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
  }
  return flags==expected;
+}
+
+static int arena_motion_sample_flags(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
+{
+ /* 21ADA8 selects 6C0. */
+ return arena_motion_sample_pair(m,p,row,row+(row==0x6b8?8u:4u),blend,call_flags,count,expected);
 }
 
 static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
@@ -1163,6 +1170,11 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
         {0x10500,0xb0},{0x10600,0xc0},{0x10700,0xb8},{0x01010700,0xb8},
         {0x10900,0xcc},{0x01010900,0xd4}};
     if(word(p+0x16d4)!=0x08000000u||flags)return 0;
+    /* Mode 8: 4366B0 -> 218D04, 436774 -> 218D5C. With no 6EC
+     * override 2193B0 issues C0/C8, distinct from 213794's C0/C4.
+     * 20D398 can replace 1300 while the same call remains bound. */
+    if((post||action==0x11300u)&&gh_registered_exchanged_pickup_owner(&enemy->entry,m)&&
+       arena_motion_sample_pair(m,p,0xc0,0xc8,10,m->flags,0,0))return 1;
     if((post||action==0x16c00u)&&default_6c_sample(m,p))return 1;
     for(unsigned i=0;i<sizeof(strides)/sizeof(*strides);i++){
         const unsigned row=strides[i].row;
