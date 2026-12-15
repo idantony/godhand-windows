@@ -4852,6 +4852,28 @@ static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
 
 /* The +6EC test at 257D30 reads the same live relation as 253DE8.
  * Its raw word remains zero while the runtime owns the attachment. */
+/* The same unarmed MD1 stays registered from 253DE8 through 257948.
+ * Keep the current Take distinct from the equipped 361 recovery. */
+static int registered_md1_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_enemy_timers *t=s->runtime.timers;
+    if(!s->enemy||entry!=&s->enemy->entry||t!=&s->enemy->timers||
+       entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
+       entry->initialize.model.occurrence!=1||entry->object.view.bytes!=p||
+       word(p+0x564)!=0x203||!gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)||
+       entry->resource.file_extent<0x5f0||invalid_registered_motion_witness(s)||
+       !same_wait_resource(s,entry)||!registered_own_motion_resource(s)||
+       word(p+0x6ec)||word(p+0x6f0)||word(p+0x708)||t->held||t->loose||
+       t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage||
+       p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||
+       word(p+0x17ac)>half(p+0x548))return 0;
+    /* A second Give12 on SEQ4 can leave 0701 in progress. Only the
+     * issued row can survive this replacement of the original power. */
+    const unsigned power=word(p+0x17b4);
+    return (power==24||power==12)&&word(p+0x17ac)==half(p+0x54a)+power;
+}
+
 static int registered_md1_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_enemy_actor *enemy=s->enemy;
@@ -4879,6 +4901,7 @@ static int registered_em00_getup_resource(const gh_enemy202_move *s)
  const uint8_t *p=entry->object.view.bytes;
  if(entry->request.dependency_kind==0x203){
     const gh_enemy_timers *t=&s->enemy->timers;
+    if(!t->held)return registered_md1_unarmed_recovery(s,p);
     return registered_md1_recovery(s,p)&&positive_hp(p)&&s->runtime.motion->b.model==model&&
        entry->resource.file_extent>=0x7b4&&!t->room_weapon_stage&&!t->room_weapon_drop_stage&&
        !t->room_weapon_handle&&!t->room_weapon_factory&&registered_md1_attached(entry,t);
@@ -4901,9 +4924,10 @@ static int registered_em00_getup_motion(const gh_enemy202_move *s)
  if((m->original_call.flags!=0&&m->original_call.flags!=2)||r->file_extent<0x370||
     !completed_registered_motion_call(s,0,10,m->original_call.flags))return 0;
  const gh_enemy_timers *t=&s->enemy->timers;
- if(s->runtime.entry->request.dependency_kind==0x203)
-    return m->original_call.flags==2*s->runtime.entry->object.view.bytes[0x17c3]&&
-       (bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac));
+ if(s->runtime.entry->request.dependency_kind==0x203){
+    if(m->original_call.flags!=2*s->runtime.entry->object.view.bytes[0x17c3])return 0;
+    if(t->held)return bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac);
+ }
  if(t->room_weapon_stage||t->room_weapon_factory||t->room_weapon_handle)
     return gh_enemy_room363_attached(s->enemy)&&(bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac));
  for(size_t row=0x358;row<=0x368;row+=8)
@@ -5047,9 +5071,15 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const float home_timer=number(word(p+0x16c0));
     /* 262AF8 tests the pending return before the distance selector.
      * 26E588 may already have changed the mode during a turn. */
-    const int md1_choice=((distance>144.0f&&registered_md1_walk_owner(s,p,0))||
+    /* 24E4A8 can decline recovery while the 784/78C front reaction
+     * is still bound. 262AA8 then uses the ordinary distance checks. */
+    const int md1_front=s->pending_ai_pc==0x24da80&&s->state1_phase==22&&
+        word(p+0x2f4)==0x10101u&&positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
+        (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c))&&
+        completed_registered_motion_call(s,0,2,0);
+    const int md1_choice=md1_front||(((distance>144.0f&&registered_md1_walk_owner(s,p,0))||
         (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
-        em02_locomotion_call(s,0);
+        em02_locomotion_call(s,0));
     const int locomotion=md1_choice||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
     if((canonical_em00||locomotion)&&number(word(p+0x16c0))<=0){
         /*274150 is originally a no-op outside200/204. Reuse its existing

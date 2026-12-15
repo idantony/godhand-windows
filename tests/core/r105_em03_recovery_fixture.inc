@@ -308,6 +308,51 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
  C(gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes)&&next.frontier==0x26ef60&&
    m->sequence_time==3&&release.sentinel_calls==2);
+ /* A completed 5E0 reaches 257D30 empty-handed. The ordinary 368
+  * remains selected, never the held 7A4. A stale row must not advance. */
+ put(a+0x2f4,0x0d01);put(a+0x16d0,0x04200002);put(a+0x3ac,0x218);
+ m->sequence_time=47;memcpy(a+0x41c,&m->sequence_time,4);put(a+0x430,0x423c0000);
+ a[0x436]=1;put(a+0x5b4,0);put(a+0x17cc,0);
+ for(unsigned bad=0;bad<4;bad++){
+  if(!bad)a[0x436]=0;
+  if(bad==1)m->original_call.candidate_offset++;
+  if(bad==2)a[0x17c3]=1;
+  if(bad==3)enemy->timers.room_weapon_handle=1;
+  gh_enemy202_move invalid={.stage=8,.dispatch_pc=0x24c0f0};
+  C(gh_enemy202_move_00208be0(&invalid,enemy,&player,elf,elfBytes)&&invalid.frontier==0x24c0f0&&
+    !invalid.substate67_motion.active&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  a[0x436]=1;if(bad==1)m->original_call.candidate_offset--;a[0x17c3]=0;
+  enemy->timers.room_weapon_handle=0;
+ }
+ for(unsigned step=0;step<2;step++){
+  gh_enemy202_move rise={.stage=8,.dispatch_pc=0x24c0f0};
+  int ret=gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elfBytes);
+  if(rise.frontier!=0x26ef60)fprintf(stderr,"MD1 rise rc%d pc%X phase%u stage%u state%X\n",ret,rise.frontier,rise.state1_phase,rise.substate67_stage,word(a+0x2f4));
+  C(ret&&rise.frontier==0x26ef60&&word(a+0x2f4)==0x10d01&&
+    m->motion.offset==word(m->b.resource+0x368)&&m->sequence_offset==word(m->b.resource+0x36c)&&
+    m->original_call.release_previous&&m->original_call.blend_frames==10&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ }
+ /* 24DA80 at zero wait already consumed its draw. A pending home
+  * timer is checked before the range table on both unarmed rows. */
+ for(unsigned i=0;i<2;i++){
+  unsigned row=i?0x78c:0x784;
+  gh_actor_motion_call front={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&front,m,&m->b,word(m->b.resource+row),
+     word(m->b.resource+row+4),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&front)&&front.complete);
+  put(a+0x2f4,0x10101);put(a+0x16c4,0);put(a+0x16c0,0x3f800000);put(a+0x17cc,0);
+  put(a+0x618,0x401c6000);put(a+0x17b4,6);put(a+0x17ac,11);put(a+0x5f4,0);
+  gh_enemy202_move choose={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x24da80,.state1_phase=22};
+  m->original_call.candidate_offset++;
+  int rc=gh_enemy202_move_00208be0(&choose,enemy,&player,elf,elfBytes);
+  if(choose.frontier!=0x262aa8)fprintf(stderr,"MD1 bad front pc%X phase%u\n",choose.frontier,choose.state1_phase);
+  C(rc&&choose.frontier==0x262aa8&&choose.state1_phase==22&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.candidate_offset--;
+  rc=gh_enemy202_move_00208be0(&choose,enemy,&player,elf,elfBytes);
+  if(choose.frontier!=0x26ef60)fprintf(stderr,"MD1 front pc%X phase%u state%X\n",choose.frontier,choose.state1_phase,word(a+0x2f4));
+  C(rc&&choose.frontier==0x26ef60&&word(a+0x2f4)==0x1300&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ }
+ puts("PASS unarmed MD1 fall to get-up and short front to attack choice");
  enemy->hitareas.units[0]=original_body;
  for(unsigned i=0;i<5;i++)
   C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&!gh_hitarea_object_release_empty_001fe278(&give[i],&pc));

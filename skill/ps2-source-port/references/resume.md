@@ -326,7 +326,20 @@ in each launch receipt to resolve diagnostic line numbers.
   the last completed tick and the actual PAD endpoint. Do not infer a
   missing roster, change a random result for a tape, or carry forward
   room coverage from a superseded build.
-- For two consecutive checks use the local .work/Check-GodHandReplays.py
+- For the corrected R100 opening use the private .work/Check-GodHandOpening.py
+  with the previous and current batch numbers. It checks the raw PAD
+  updates as well as contiguous scheduler ticks. The sole initial seed
+  (175) is pinned with its failed comparison, no roster was recorded
+  before its stop. Subsequent checks also require the enemy records.
+  The local status command recognizes opening reports separately.
+  Batch 178 at c3921b34 finished tick 7934 in R100. The prior controller
+  died on tick 7172 and retried. The unarmed swing, critical fall and
+  another Give12 led to 5 HP and the last 5E0 frame. Do not rank runs
+  by elapsed ticks after a Retry. Compare the room epoch, progress
+  before death, remaining HP and first differing applied pad input.
+  D/ids177steer.json binds four single-input forks. west-aim92177
+  reached four defeats without a Retry and stopped at tick 7697.
+- For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.
   It requires a clean current Git revision and live executables and

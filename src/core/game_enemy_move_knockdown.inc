@@ -191,22 +191,7 @@ static int registered_default_fall_call(const gh_enemy202_move *s,const uint8_t 
  * issued fall takes over from the interrupted 6A4 sample. */
 static int registered_md1_unarmed_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
-    const gh_enemy_entry *entry=s->runtime.entry;
-    const gh_enemy_timers *t=s->runtime.timers;
-    if(!s->enemy||entry!=&s->enemy->entry||t!=&s->enemy->timers||
-       entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
-       entry->initialize.model.occurrence!=1||entry->object.view.bytes!=p||
-       word(p+0x564)!=0x203||!gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)||
-       entry->resource.file_extent<0x5f0||invalid_registered_motion_witness(s)||
-       !same_wait_resource(s,entry)||!registered_own_motion_resource(s)||
-       word(p+0x6ec)||word(p+0x6f0)||word(p+0x708)||t->held||t->loose||
-       t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage||
-       p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||
-       word(p+0x17ac)>half(p+0x548))return 0;
-    /* A second Give12 on SEQ4 can leave 0701 in progress. Only the
-     * issued row can survive this replacement of the original power. */
-    const unsigned power=word(p+0x17b4);
-    if((power!=24&&power!=12)||word(p+0x17ac)!=half(p+0x54a)+power)return 0;
+    if(!registered_md1_unarmed_recovery(s,p))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
     if(!selected&&half(p+0x2f4)!=0x0701)return 0;
@@ -949,7 +934,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         if(!call->active){
             const gh_enemy_timers *t=&enemy->timers;
             const int pickup=!flip&&canonical_getup&&
-                (enemy->entry.request.dependency_kind==0x203||gh_enemy_room363_attached(enemy));
+                ((enemy->entry.request.dependency_kind==0x203&&t->held)||gh_enemy_room363_attached(enemy));
             if(!flip&&(word(p+0x6ec)||(!pickup&&(gh_enemy_timers_weapon_kind(t)||
                t->room_weapon_stage||t->room_weapon_handle||t->room_weapon_factory))))
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);
