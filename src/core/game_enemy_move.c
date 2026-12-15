@@ -12768,6 +12768,10 @@ static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p
 {
     if(s->runtime.entry->request.dependency_kind==0x203){
         if(bound_recovery_row(s,0x4e0))return completed_registered_motion_call(s,0,2,flags);
+        /* Both ordinary 233738 choices (2338DC/233A80) issue a releasing
+         * blend 3. Neither 26EC60 nor 2311A8 tests the outgoing SEQ mask. */
+        if(bound_recovery_row(s,0x474)||bound_recovery_row(s,0x4a4))
+            return !word(p+0x6ec)&&completed_registered_motion_call(s,0,3,flags);
         return bound_recovery_row(s,0x4b8)&&completed_registered_motion_call(s,0,10,flags);
     }
     if(!completed_registered_motion_call(s,0,10,flags))return 0;
