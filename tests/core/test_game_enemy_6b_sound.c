@@ -229,6 +229,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 #include "default_counter_callee_fixture.inc"
 #include "r103_em03_core7c_fixture.inc"
 #include "registered_finite_centered_voice_fixture.inc"
+#include "registered_linked_turn_voice_fixture.inc"
 #include "registered_finite_fixed_spatial_voice_fixture.inc"
 #include "registered_finite_mapped_voice_fixture.inc"
 #include "registered_recoil_afd_voice_fixture.inc"
@@ -2526,6 +2527,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   }
   check_registered_finite_direct_voice(entry,disc,registry,voices,&source,&binding,&rt);
   check_registered_finite_centered_voice(entry,disc,registry,&source,&binding,&rt);
+  check_registered_linked_turn_voice(entry,disc,registry,&source,&binding,&rt);
   check_registered_finite_fixed_spatial_voice(entry,disc,registry,&source,&binding,&rt);
   check_registered_finite_mapped_voice(entry,disc,registry,&source,&binding);
   check_registered_recoil_afd_voice(entry,disc,registry,&source,&binding,&rt);

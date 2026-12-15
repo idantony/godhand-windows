@@ -2850,7 +2850,11 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
   * FF is not dereferenced as a curve in this already implemented lane. */
  const int finite_fixed_spatial=p[9]==2&&p[30]==0xff&&(h(p+14)==0x21||
     (h(p+14)==0x23&&v->info.program==3&&transform_fade_voice(s,v)));
- const int finite_centered=p[9]==0&&h(p+14)==0x23&&p[30]==0xff;
+ /* 2CE588 checks 100 (occlusion) before 3751B8's mode-zero bypass of
+  * distance and pan. A registered SEQ with fixed gain still needs that
+  * pending ray query. Keep direct requests on their existing contracts. */
+ const int centered_ray=!v->direct_request&&h(p+14)==0x21&&p[0x24]==1;
+ const int finite_centered=p[9]==0&&p[30]==0xff&&(h(p+14)==0x23||centered_ray);
  if(h(p)!=(uint16_t)v->info.bank||h(p+2)!=(uint16_t)v->info.program||
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
     h(p+12)||h(p+16)!=h(p+18)||h(p+16)>128||h(p+20)!=64||h(p+22)!=90||
