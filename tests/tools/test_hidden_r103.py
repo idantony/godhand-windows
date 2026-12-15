@@ -49,10 +49,11 @@ class HiddenR103(unittest.TestCase):
         self.ffmpeg.touch()
         self.args = type("Args", (), dict(case=self.case, reference=self.ref, snapshot=self.snapshot,
                          receipt=self.receipt, receipt_sha256=check.proof.digest(self.receipt),
-                         iso=self.iso, ffmpeg=self.ffmpeg, forward_ticks=12))
+                         iso=self.iso, ffmpeg=self.ffmpeg, forward_ticks=12, first_hit=False))
 
-    def trial(self, hold=12):
+    def trial(self, hold=12, hit=False):
         self.args.forward_ticks = hold
+        self.args.first_hit = hit
         case, launch = driver.prepare(self.args)
         driver.save(case / "pid.json", dict(pid=10, argv=launch["argv"]))
         lines, events, captures, volumes = [], [], [], []
@@ -70,10 +71,10 @@ class HiddenR103(unittest.TestCase):
                                 min_session_gain=.1, max_session_gain=.1))
             emit("NATIVE_TEST_SESSION_VOLUME", volumes[-1])
         requested = []
-        route = driver.Route(hold, post, requested.append)
+        route = driver.Route(hold, post, requested.append, first_hit=hit)
         tick = 0
         post(7)
-        attack = 19 + max(27, hold+3) + 1
+        attack = 19 + max(27, hold+3) + 1 + (20 if hit else 0)
         for tick in range(1, attack+26):
             room = 32 if tick < 19 else 259
             ax = 127 if 20 <= tick < 20 + hold else 0
@@ -82,7 +83,7 @@ class HiddenR103(unittest.TestCase):
             digital = 64 if tick in (2, 3, 8, 9, 14, 15) else 128 if tick in (attack, attack+1) else 0
             pad = dict(pressed=pressed, released=release, digital=digital, held=digital, focused=1,
                        axes=[0, ax, 0, 0], synthetic=False)
-            player = dict(ready=1, updates=tick, state_entry=check.IDLE, position_bits=[int(tick >= 20)*0x3f800000, 0, 0],
+            player = dict(ready=1, updates=tick, hp=100, state_entry=check.IDLE, position_bits=[int(tick >= 20)*0x3f800000, 0, 0],
                           state=[0, 11, int(tick > attack)] if tick >= attack else [0, 0, 1])
             row = dict(tick=tick, room=room, game_state=4, event_state=0, scene_presents=tick, frontier="00000000",
                        save_map=dict(active=tick == 13, phase=5, selected=1), title=dict(live=False),
@@ -91,6 +92,11 @@ class HiddenR103(unittest.TestCase):
             emit("NATIVE_INPUT", row)
             group = [dict(tick=tick, room=room, room_epoch=1, stamp=k, handle=4+k, kind=516, dependency=532+k, hp=40)
                      for k in range(2)] if room == 259 else []
+            if hit and group:
+                group.append(dict(tick=tick, room=room, room_epoch=1, stamp=2, handle=6, kind=516,
+                                  dependency=512, hp=74 if tick < attack+11 else 71,
+                                  position_bits=[0x40c00000 if tick < attack-1 else 0x40000000, 0, 0],
+                                  state=[0, 6, 1] if tick < attack+11 else [1, 0, 1]))
             for e in group:
                 emit("NATIVE_ENEMY_STATE", e)
             emit("NATIVE_ENEMY_ROSTER", dict(tick=tick, room=room, room_epoch=1, status=0, count=len(group)))
@@ -156,6 +162,38 @@ class HiddenR103(unittest.TestCase):
     def test_longer_forward(self):
         self.trial(45)
         self.assertEqual(check.verify(self.case)["square"], 68)
+        with self.assertRaisesRegex(ValueError, "first-hit"):
+            check.verify(self.case, require_first_hit=True)
+
+    def test_first_hit_waits_for_same_enemy_and_actual_presentation(self):
+        record = self.trial(hit=True)
+        result = check.verify(self.case, require_first_hit=True)
+        self.assertEqual((result["square"], result["capture"]["ticks"]), (67, [78, 79]))
+        self.assertEqual((result["first_hit"]["hp_before"], result["first_hit"]["hp_after"]), (74, 71))
+        trace = self.case / "stderr.log"
+        rows = check.ordinary.trace_rows(trace)
+        groups, _ = check.observations(trace, rows)
+        for field, value in [("handle", 9), ("room_epoch", 2), ("dependency", 513), ("stamp", 3),
+                             ("hp", 74), ("hp", 75), ("state", [0, 6, 1]), ("position_bits", [0x41000000, 0, 0])]:
+            with self.subTest(field=field):
+                original = groups[77][-1]
+                groups[77][-1] = dict(original, **{field:value})
+                with self.assertRaises(ValueError):
+                    check.opening_hit(rows, groups, 19, record["events"][-3], 78, result["capture"])
+                groups[77][-1] = original
+        with self.assertRaisesRegex(ValueError, "late"):
+            check.opening_hit(rows, groups, 19, record["events"][-3], 78, dict(ticks=[80,81]))
+        groups[76][-1]["state"] = [1, 0, 1]
+        with self.assertRaisesRegex(ValueError, "reaction"):
+            check.opening_hit(rows, groups, 19, record["events"][-3], 78, result["capture"])
+        groups[76][-1]["state"] = [0, 6, 1]
+        groups[76][-1]["hp"] = 73
+        with self.assertRaisesRegex(ValueError, "earlier"):
+            check.opening_hit(rows, groups, 19, record["events"][-3], 78, result["capture"])
+        groups[76][-1]["hp"] = 74
+        rows[76]["player"]["state"] = [0, 0, 1]
+        with self.assertRaisesRegex(ValueError, "interrupted"):
+            check.opening_hit(rows, groups, 19, record["events"][-3], 78, result["capture"])
 
     def test_mismatched_receipt_and_existing_case(self):
         self.args.receipt_sha256 = "f"*64

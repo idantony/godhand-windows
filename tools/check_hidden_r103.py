@@ -228,21 +228,77 @@ def terminal_state(record, rows, result):
                 r["input"]["axes"] == [0]*4 for r in rows[close-1:]), "synthetic or active close tail")
 
 
-def verify(case, legacy_driver=None):
+def position(actor):
+    return struct.unpack("<3f", struct.pack("<3I", *actor["position_bits"]))
+
+
+def approach(row, group):
+    """Choose a running first-wave actor for input timing only."""
+    candidates = []
+    for e in group:
+        if (e["kind"] == 0x204 and e["dependency"] == 0x200 and e["stamp"] in (2, 3)
+                and e["state"] == [0, 6, 1] and e["hp"] > 0):
+            distance = math.dist(position(row["player"]), position(e))
+            if distance <= 3.4:
+                candidates.append((distance, e))
+    return min(candidates, key=lambda item: item[0], default=(None, None))[1]
+
+
+def identity(e):
+    return tuple(e[k] for k in ("room_epoch", "handle", "kind", "dependency", "stamp"))
+
+
+def opening_hit(rows, rosters, first, square, request_tick, frame):
+    """Require an observed drop, reaction and presentation for the approached actor."""
+    posted, attack = square["tick"], square["received"]
+    target = approach(rows[posted-1], rosters[posted-1])
+    require(target and type(request_tick) is int and first < posted < attack < request_tick <= attack+25 and
+            request_tick <= frame["ticks"][0] <= request_tick+1, "missing approach or late hit capture")
+    key = identity(target)
+    require(all(type(v) is int for v in key) and key[0] > 0 and key[1] > 0, "invalid enemy identity")
+    hp = target["hp"]
+    after = prior_state = None
+    for tick in range(first, frame["ticks"][1]+1):
+        group = rosters[tick-1]
+        same = [e for e in group if e["stamp"] == target["stamp"]]
+        require(len(same) == 1 and identity(same[0]) == key, "first wave target changed or disappeared")
+        e = same[0]
+        require(type(e["hp"]) is int and e["hp"] >= 0, "invalid enemy HP")
+        player = rows[tick-1]["player"]
+        if tick > attack:
+            require(player["state"] == [0, 11, 1] and player["hp"] == rows[attack-1]["player"]["hp"] > 0,
+                    "interrupted Square or simultaneous player damage")
+        if tick < request_tick:
+            require(e["hp"] == hp, "earlier HP change")
+        elif tick == request_tick:
+            distance = math.dist(position(player), position(e))
+            require(e["hp"] < hp and distance <= 2 and prior_state and prior_state[0] == 0 and e["state"][0] == 1 and
+                    rows[tick-2]["scene_presents"] + 1 == rows[tick-1]["scene_presents"],
+                    "no close enemy HP drop and reaction during Square")
+            after = e["hp"]
+        else:
+            require(e["hp"] == after, "HP changed again before capture")
+        prior_state = e["state"]
+    return dict(tick=request_tick, room_epoch=key[0], handle=key[1], kind=key[2], dependency=key[3],
+                stamp=key[4], hp_before=hp, hp_after=after, distance=distance)
+
+
+def verify(case, legacy_driver=None, require_first_hit=False):
     case = private(case)
     inputs = proof.Inputs()
     launch, _ = inputs.report(private(case / "launch.json"))
     record, _ = inputs.report(private(case / "process.json"))
     require(all((v == [] if k in ("events", "volume", "captures") else record[k] == v)
                 for k, v in launch.items()), "launch changed")
-    if legacy_driver:
-        require("schema" not in launch, "legacy driver only for pre-schema receipts")
-        driver = private(legacy_driver)
-    else:
+    if "schema" in launch:
         require(launch["schema"] == 1, "unsupported hidden run schema")
-        driver = DRIVER
         inputs.checked(PROJECT / "skill/ps2-source-port/scripts/win32_keyboard.py", launch["keyboard_sha256"])
+    else:
+        require(legacy_driver and "first_hit" not in launch, "pre-schema receipt requires the original driver")
+    driver = private(legacy_driver) if legacy_driver else DRIVER
     inputs.checked(driver, launch["driver_sha256"])
+    hit_mode = launch.get("first_hit", False)
+    require(type(hit_mode) is bool and (hit_mode or not require_first_hit), "missing first-hit route")
     pins = {private(k): v for k, v in launch["pinned"].items()}
     require(len(launch["pinned"]) == len(pins) == 3 and
             {p.name for p in pins} == {"receipt.json", "source-snapshot.json", "launch.json"},
@@ -285,10 +341,7 @@ def verify(case, legacy_driver=None):
             result["scene_frames_presented"] >= rows[-1]["scene_presents"] > rows[first-1]["scene_presents"],
             "R103 control, Square action or scene missing")
 
-    def xyz(tick):
-        return struct.unpack("<3f", struct.pack("<3I", *rows[tick-1]["player"]["position_bits"]))
-
-    distance = math.dist(xyz(first), xyz(move["released"]))
+    distance = math.dist(position(rows[first-1]["player"]), position(rows[move["released"]-1]["player"]))
     require(math.isfinite(distance) and distance > 0, "no measured movement")
     frame = capture(inputs, case, record, rows, captures, attack)
     initial = rosters[first-1]
@@ -296,21 +349,25 @@ def verify(case, legacy_driver=None):
                     for e in initial) for i in (0, 1)), "missing opening twins")
     def health(group):
         return sorted((e["handle"], e["kind"], e["stamp"], e["dependency"], e["hp"]) for e in group)
+    extra = {}
+    if hit_mode:
+        extra["first_hit"] = opening_hit(rows, rosters, first, square, record["capture_request_tick"], frame)
     inputs.recheck()
     return dict(status="verified", source=source, exe_sha256=digest, ticks=len(rows), key_pairs=len(downs),
                 room_entry=next(r["tick"] for r in rows if r["room"] == 259), control=first,
                 forward=move["received"], movement=distance, square=attack, capture=frame,
                 roster_and_hp_unchanged=all(health(g) == health(initial) for g in rosters[first-1:]),
                 volume_samples=len(volumes), scene_presents=result["scene_frames_presented"], exit_code=0,
-                foreground_same_at_end=record["foreground_before"] == record["foreground_after"])
+                foreground_same_at_end=record["foreground_before"] == record["foreground_after"], **extra)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", type=Path)
-    parser.add_argument("--legacy-driver", type=Path, help="hash the original pre-schema driver without importing it")
+    parser.add_argument("--legacy-driver", type=Path, help="hash the original private driver without importing it")
+    parser.add_argument("--require-first-hit", action="store_true", help="reject ordinary movement/attack trials")
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(args.case, args.legacy_driver), indent=2))
+        print(json.dumps(verify(args.case, args.legacy_driver, args.require_first_hit), indent=2))
     except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, struct.error) as error:
         parser.error(str(error))

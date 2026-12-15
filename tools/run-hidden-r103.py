@@ -46,7 +46,8 @@ def prepare(args):
                   source=source, reference=str(ref), exe_sha256=digest, driver_sha256=inputs.checked(check.DRIVER),
                   keyboard_sha256=inputs.checked(check.PROJECT / "skill/ps2-source-port/scripts/win32_keyboard.py"),
                   argv=check.command(exe, case, iso, ffmpeg), cwd=str(case),
-                  environment_overrides=check.settings(case), profile_before=expected, forward_ticks=args.forward_ticks)
+                  environment_overrides=check.settings(case), profile_before=expected, forward_ticks=args.forward_ticks,
+                  first_hit=args.first_hit)
     save(case / "launch.json", launch)
     inputs.recheck()
     return case, launch
@@ -54,9 +55,10 @@ def prepare(args):
 
 class Route:
     """One outstanding key. Wait for the actual edge and release before advancing."""
-    def __init__(self, forward_ticks, post, request):
+    def __init__(self, forward_ticks, post, request, first_hit=False):
         self.forward_ticks, self.post, self.request = forward_ticks, post, request
         self.pending = self.control = self.attack = self.requested = None
+        self.first_hit, self.target = first_hit, None
         self.wait_until = 0
 
     def press(self, key, tag, hold=2):
@@ -105,9 +107,18 @@ class Route:
             self.press(87, "forward", self.forward_ticks)
         elif (self.control and tick >= self.control + 27 and not self.attack and
               player["state_entry"] == check.IDLE and not pad["held"]):
+            if self.first_hit:
+                self.target = check.approach(row, group)
+                if self.target is None:
+                    return
             self.press(67, "square")
         elif self.attack:
-            if not self.requested and tick >= self.attack+5 and player["state"][1] == 11:
+            ready = tick >= self.attack+5
+            if self.first_hit:
+                ready = any(check.identity(e) == check.identity(self.target) and
+                            e["hp"] < self.target["hp"] for e in group)
+                require(self.requested or tick <= self.attack+25, "no opening hit in the Square window")
+            if not self.requested and ready and player["state"][1] == 11:
                 self.request(tick)
                 self.requested = tick
             return self.requested and captured and tick >= self.attack+25 and not pad["held"]
@@ -144,7 +155,7 @@ def monitor(child, case, record):
         record["capture_request_tick"] = t
 
     start = last = time.monotonic()
-    route = Route(record["forward_ticks"], post, request)
+    route = Route(record["forward_ticks"], post, request, record["first_hit"])
     group = []
     complete = True
     try:
@@ -227,7 +238,7 @@ def run(args):
         for name, root in (("profile_after", case), ("reference_after", Path(launch["reference"]))):
             record[name] = check.ordinary.disk_manifest(root / "profile", check.proof.Inputs())
         save(case / "process.json", record)
-    result = check.verify(case)
+    result = check.verify(case, require_first_hit=args.first_hit)
     save(case / "checked.json", result)
     return result
 
@@ -239,6 +250,7 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--receipt-sha256", required=True, help="trusted archived native receipt digest")
     parser.add_argument("--forward-ticks", type=int, default=12, help="hold W for 1..90 observed ticks")
+    parser.add_argument("--first-hit", action="store_true", help="wait for an incoming enemy and verify a Square hit")
     args = parser.parse_args()
     try:
         print(json.dumps(run(args), indent=2))

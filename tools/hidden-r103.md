@@ -23,11 +23,21 @@ Optional `--forward-ticks 45` extends the approach (range 1–90). A longer
 approach can change the encounter and may fail the idle or capture checks.
 An attack action does not prove damage. The cap and watchdog are failures.
 
+Add `--first-hit` to the run command to wait in idle until a first-wave
+runner comes within 3.4 world units. This distance schedules a key press.
+It is not a hit test. The checker follows the same room epoch, handle,
+kind, dependency and stamp from control through the captured presentation.
+It requires a close enemy HP drop and reaction during uninterrupted Square,
+then a matching backbuffer bracket. This is observational evidence for the
+opening attack. It does not identify the game's internal damage caller.
+Use `python -B tools/check_hidden_r103.py CASE --require-first-hit` to
+reject attack-only evidence explicitly.
+
 The second command only reads private evidence. It checks the original
 inputs, roster, gain, card hashes, frame bracket and normal close. Local
 receipts are unsigned. Keep the original driver and helper unchanged for
-rechecks. For pre-schema cases only, pass `--legacy-driver PATH` to hash the
-original private driver without importing it. This explicit hidden run does
+rechecks. For an earlier driver version, pass `--legacy-driver PATH` to hash
+the original archived driver without importing it. This explicit hidden run does
 not certify the zero-argument launcher, physical controller or audible output.
 
 Run the offline tests with `python -B tests/tools/test_hidden_r103.py`.
