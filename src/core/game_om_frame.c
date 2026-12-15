@@ -1952,6 +1952,21 @@ int16_t gh_om_door_break_room(const gh_title_player_view *actor)
  return 0;
 }
 
+/* 429258[1]. The entry tick counts toward the fifteen-tick reaction.
+ * 1BC728 branches on the signed low half of the decremented timer. */
+static void door_reaction_001bc6e8(uint8_t *p)
+{
+ if(!p[0x2f5]){
+  sh(p+0x62c,15);
+  p[0x2f5]=1;
+  p[0x2f6]=p[0x2f7]=0;
+ }
+ if(p[0x2f5]!=1)return;
+ const uint16_t left=(uint16_t)(half(p+0x62c)-1u);
+ sh(p+0x62c,left);
+ if(!left||left>INT16_MAX)memset(p+0x2f4,0,4);
+}
+
 static gh_object_step_status door_break_001bc748(gh_om_frame_state *s,gh_om_init_state *c,
  const gh_boot_work *work,gh_static_transform_policy policy,uint32_t *frontier)
 {
@@ -3481,7 +3496,10 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   }
   else if(simple(s->object)||plain(s->object)||segments(s->object)||s->object->source.type==0x307){if(p[0x2f4]){uint32_t pc=state_entry(s->object->source.type,p[0x2f4]);return fail(s,pc?pc:s->entry,f,GH_OBJSTEP_UNSUPPORTED);}}
   else{
-   if((p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)&&w->room&&
+   if(door(s->object)&&p[0x2f4]==1&&s->special_phase!=8){
+    door_reaction_001bc6e8(p);
+    s->phase=4; /* 1BC1AC: no new 1B7380 check on the expiry tick. */
+   }else if((p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)&&w->room&&
       s->object->source.type==half(p+0x2fe)&&w->room==gh_om_door_break_room(&s->object->view)&&
       (s->object->source.type!=0x333||gh_om_registered_model_owner(&c->model,NULL)==s->object)){
     gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?

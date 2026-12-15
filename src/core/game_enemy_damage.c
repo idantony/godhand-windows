@@ -2064,6 +2064,25 @@ static int registered_md4_death_take(const gh_enemy_actor *enemy,const uint8_t *
 
 /* 2090C4 has ticked both timers and cleared 16D4:400. The hit
  * ledger belongs to the first 253DE8 only, until C1 takes ownership. */
+int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player)return 0;
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const uint8_t *p=model->root.bytes;
+ const gh_title_player_view *source=NULL;
+ return p&&model->root.size>0x17cb&&p==entry->object.view.bytes&&
+    entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
+    entry->initialize.model.occurrence==0&&word(p+0x564)==0x200&&
+    gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
+    !word(p+0x6ec)&&word(p+0x2f4)==0x701&&half(p+0x17ca)==9&&p[0x17b0]==14&&
+    half(p+0x54a)&&word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
+    word(p+0x17ac)<=half(p+0x548)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+    (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
+    md0_attack_sample(&enemy->motion.motion,p,0,1,half(p+0x3ac))&&registered_triangle_take(enemy,p)&&
+    !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
+}
+
 int gh_enemy_em03_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
  if(!enemy||!player)return 0;

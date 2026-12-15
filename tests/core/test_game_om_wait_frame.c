@@ -216,6 +216,24 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
   C(!gh_om_frame_next_call(&state));p[0x2f4]=1;
   if(o->source.type==0x310){
    rocker_frames(&state,f,&q,work,&((gh_om310_state*)o->initialization)->base.common,init,solids);
+  }else if(o->source.type==0x354){
+   p[0x2f6]=p[0x2f7]=0xff;
+   for(unsigned frame=1;frame<=15;frame++){
+    C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&state.complete);
+    C(w(p+0x2f4)==(frame==15?0u:0x101u)&&!state.hit_index&&(w(p+0x62c)&0xffff)==15-frame);
+    C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&
+      (w(p+0x62c)&0xffff)==15-frame);
+    C(!gh_om_frame_next_call(&state));
+   }
+   put(p+0x2f4,0x101);
+   C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&state.complete&&
+     !w(p+0x2f4)&&(w(p+0x62c)&0xffff)==0xffff);
+   C(!gh_om_frame_next_call(&state));
+   put(p+0x2f4,0x201);
+   C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&state.complete&&
+     w(p+0x2f4)==0x201&&(w(p+0x62c)&0xffff)==0xffff);
+   put(p+0x2f4,0);memset(p+0x62c,0,2);
+   C(!gh_om_frame_next_call(&state));
   }else if(o->source.type==0x30e||o->source.type==0x324){
    C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&state.complete&&p[0x2f4]==1);
    C(!gh_om_frame_next_call(&state));

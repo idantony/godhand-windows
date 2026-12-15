@@ -185,6 +185,28 @@ static int registered_default_fall_call(const gh_enemy202_move *s,const uint8_t 
         call->next.resource_bytes==entry->resource.file_extent;
 }
 
+/* A live MD0 Give12 can interrupt an unarmed C1. After the switch
+ * the issued fall owns the continuation, even when the ledger expires. */
+static int registered_md0_unarmed_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_enemy_timers *t=s->runtime.timers;
+    if(!s->enemy||entry!=&s->enemy->entry||t!=&s->enemy->timers||
+       s->runtime.motion!=&s->enemy->motion.motion||entry->resource.file_extent<0x5f0||
+       !registered_unarmed_em00_choice_owner(s,p)||invalid_registered_motion_witness(s)||
+       !same_wait_resource(s,entry)||!registered_own_motion_resource(s)||
+       word(p+0x6f0)||word(p+0x708)||t->held||t->loose||
+       t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage||
+       p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||
+       word(p+0x17b4)!=24||word(p+0x17ac)!=half(p+0x54a)+24u||
+       word(p+0x17ac)>half(p+0x548))return 0;
+    const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
+        (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
+    if(!selected&&half(p+0x2f4)!=0x0701)return 0;
+    if(p[0x2f6]||s->state1_phase>=7)return registered_default_fall_call(s,p);
+    return gh_enemy_em00_unarmed_knockdown(s->enemy,s->player);
+}
+
 /* 253E38 skips the drop draw when the slot is empty. Dependency
  * 203 goes directly to the paired 5E0/5E8 calls below both tables.
  * A suspended release owns the validated pending call, then the
@@ -381,14 +403,18 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         enemy->entry.request.dependency_flags==1;
     if(card&&(!s->wait_resource.owner||!registered_card_knockdown(s,p)))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int pickup=!card&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200;
+    const int md0=!card&&s->wait_resource.owner&&registered_md0_unarmed_fall(s,p);
+    const int pickup=!card&&!md0&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200&&
+        enemy->entry.b.work->room==0x102;
+    if(!card&&!md0&&!pickup&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200)
+        return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int md1=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x203&&
         enemy->entry.request.object_kind==0x202&&(positive_hp(p)||enemy->entry.b.work->room==0x101);
-    const int unarmed=md1&&registered_md1_unarmed_fall(s,p);
+    const int unarmed=md0||(md1&&registered_md1_unarmed_fall(s,p));
     if(md1&&!unarmed&&!registered_md1_combo_fall(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int boss=r103_arena_boss(&enemy->entry);
-    const int mirror=(em03||boss||card||md1)&&p[0x17c3];
+    const int mirror=(em03||boss||card||md1||md0)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -404,7 +430,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(&enemy->entry);
         const int arena=r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a;
-        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!md1)||
+        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!md1&&!md0)||
            p[0x2f6]>1||p[0x2f7]>1||(p[0x17c3]&&!mirror)||
            word(p+0x6ec)||(!pickup&&!md1&&gh_enemy_timers_weapon_kind(&enemy->timers)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -487,7 +513,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     }
     if(s->state1_phase==8){
         gh_effect_create_bindings b=s->impact_bindings;
-        if(!b.storage.effects||((card||md1)&&b.storage.effects!=enemy->entry.b.effects)||
+        if(!b.storage.effects||((card||md1||md0)&&b.storage.effects!=enemy->entry.b.effects)||
            b.work!=enemy->entry.b.work||b.random!=&enemy->entry.b.init->random)
             return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
         b.model=motion->b.model;

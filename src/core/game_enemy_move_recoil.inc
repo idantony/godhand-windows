@@ -1841,7 +1841,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const int swing_recoil=regular&&(registered_md1_swing_recoil(s,p)||registered_md1_wall_motion(s,p));
     const int card_fall=regular&&p[0x2f5]==7&&registered_card_knockdown(s,p);
     const int combo_fall=regular&&p[0x2f5]==7&&
-        (registered_md1_combo_fall(s,p)||registered_md1_unarmed_fall(s,p));
+        (registered_md1_combo_fall(s,p)||registered_md1_unarmed_fall(s,p)||registered_md0_unarmed_fall(s,p));
     /* A registered 361 can have a zero guest +6EC both before and after
      * 26B1E8. Never let an invalid Take fall through as an unarmed death. */
     if(regular&&!combo_fall&&half(p+0x2f4)==0x0701&&work->room==0x101&&

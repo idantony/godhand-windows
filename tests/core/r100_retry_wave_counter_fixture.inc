@@ -6,6 +6,7 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
  gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion before=*m;const gh_game_mt random=init->random;
+ uint8_t triangle_body[0x64];memcpy(triangle_body,enemy->hitareas.units[0].bytes,sizeof(triangle_body));
  uint8_t *e=entry->object.view.bytes,*p=player->view.bytes;
  uint8_t *parts=malloc(model->part_count*0x220),*raw=malloc(entry->object.view.size),*pl=malloc(player->view.size);
  CHECK(parts&&raw&&pl&&entry->request.entry_number==20&&entry->b.work->room==0x100);
@@ -25,6 +26,43 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
  memset(e+0x17b9,1,5);memset(e+0x17ca,0,2);memset(e+0x17bf,0,1);
  e[0x17c1]=0;memset(e+0x770,0,4);
  const uint8_t *r=entry->resource.bytes;
+ uint8_t *recoil=malloc(entry->object.view.size);CHECK(recoil);
+ memcpy(recoil,e,entry->object.view.size);
+ /* Keep the real published player Give12 and interrupt an MD0 swing at SEQ100.
+  * At this point 2090C4 has already ticked both Take timers. */
+ gh_actor_motion_call swing={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&swing,m,&m->b,word(r+0x1ac),word(r+0x1b0),0,10,0,1)&&
+   !gh_actor_motion_call_step_002a8578(&swing));
+ memcpy(e+0x2f4,&(uint32_t){0x701},4);
+ memcpy(e+0x54a,&(uint16_t){20},2);memcpy(e+0x17ac,&(uint32_t){44},4);memcpy(e+0x17b4,&(uint32_t){24},4);
+ e[0x17b0]=14;e[0x17ca]=9;memcpy(e+0x3ac,&(uint16_t){0x902},2);
+ m->sequence_time=28;memcpy(e+0x41c,&m->sequence_time,4);memcpy(e+0x430,&(float){29},4);
+ CHECK(gh_enemy_em00_unarmed_knockdown(enemy,&player->view)&&!gh_enemy_em00_unarmed_knockdown(enemy,&entry->object.view));
+ for(unsigned bad=0;bad<6;bad++){
+  if(!bad)enemy->hitareas.units[0].bytes[0x4c]=11;
+  if(bad==1)m->original_call.candidate_offset++;
+  if(bad==2)e[0x17ca]=10;
+  if(bad==3)enemy->timers.room_weapon_handle=1;
+  if(bad==4)e[0x17ac]++;
+  if(bad==5)e[0x3ad]&=~1u;
+  gh_enemy202_move no={.stage=8,.dispatch_pc=0x24c0f0};
+  CHECK(gh_enemy202_move_00208be0(&no,enemy,&player->view,elf,elf_size)&&no.frontier==0x24c0f0&&
+    !no.substate67_motion.active&&!memcmp(&random,&init->random,sizeof(random)));
+  enemy->hitareas.units[0].bytes[0x4c]=12;
+  m->original_call.candidate_offset=m->sequence_offset;
+  e[0x17ca]=9;enemy->timers.room_weapon_handle=0;e[0x17ac]=44;e[0x3ad]=9;
+ }
+ gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
+ gh_actor_motion_status status=gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size);
+ if(!status||fall.state1_phase!=8)fprintf(stderr,"MD0 interrupted fall pc%X phase%u state%X\n",fall.frontier,fall.state1_phase,word(e+0x2f4));
+ CHECK(status&&fall.state1_phase==8&&fall.frontier==0x2a8608&&m->motion.offset==word(r+0x5e0)&&
+   m->sequence_offset==word(r+0x5e4)&&!memcmp(&random,&init->random,sizeof(random)));
+ m->original_call.candidate_offset++;
+ CHECK(gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size)&&fall.frontier==0x253de8&&
+   fall.state1_phase==8&&!memcmp(&random,&init->random,sizeof(random)));
+ memcpy(enemy->hitareas.units[0].bytes,triangle_body,sizeof(triangle_body));
+ memcpy(e,recoil,entry->object.view.size);free(recoil);*m=before;
+ for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
  gh_actor_motion_call bind={0};uint32_t pc=0,draw;int ended=0;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x2e8),word(r+0x2ec),0,2,0,1)&&
    !gh_actor_motion_call_step_002a8578(&bind));
