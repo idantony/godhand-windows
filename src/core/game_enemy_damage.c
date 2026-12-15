@@ -3824,6 +3824,8 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
     owned_reaction_invocation(enemy);
  if(!owner)return 0;
+ if(word(p+0x2f4)==0x00014200u)return !grounded&&behavior==0x04200002u&&
+    word(p+0x16d4)==0x08001000u&&gh_actor_motion_twin_formation_sample(m,p);
  if(word(p+0x2f4)==0x000d3c00u)return !grounded&&behavior==0x04300002u&&
     word(p+0x16d4)==0x08001004u&&gh_actor_motion_twin_flank_sample(m,p);
  return (getup||word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u))&&
@@ -4134,8 +4136,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20B528 tests SEQ8 first. 430FF0/430FF4 select 20B630.
      * A declined roll reaches 4311E4 -> 20B798 and restarts 0701. */
     const int twin_ground=live_twin&&(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x0701)&&(half(p+0x3ac)&8u);
-    const int twin_flank=live_twin&&half(p+0x2f4)==0x3c00&&p[0x2f6]==13;
-    if((twin_fall||twin_ground||twin_flank)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
+    const int twin_interrupted=live_twin&&((half(p+0x2f4)==0x3c00&&p[0x2f6]==13)||
+        (half(p+0x2f4)==0x4200&&p[0x2f6]==1&&(half(p+0x3ac)&0x20u)));
+    if((twin_fall||twin_ground||twin_interrupted)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
         (call->phase<3?half(p+0x54a)<=12:
          (call->effect!=0x12||word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17b4)!=12))))
         return guarded_damage_stop(frontier,0x20a7e0,"twin_retake",__func__,
@@ -4524,7 +4527,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (flags&0x24u)&&!(flags&0x108u)&&!(behavior&0x80e020u)&&
             !(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&registered_em00_square_owner(enemy,p,effect);
-        if (airborne_square||twin_flank||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
+        if (airborne_square||twin_interrupted||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
@@ -4542,9 +4545,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * 01/08 variant 1. Give12 retains the current 01/07 fall. */
             if(airborne_square&&!recovered){
                 p[0x2f4]=1;p[0x2f5]=8;p[0x2f6]=0;p[0x2f7]=1;
-            }else if(twin_flank&&!recovered){
+            }else if(twin_interrupted&&!recovered){
                 /* 431504 -> 20BA0C keeps only 0701 with SEQ4.
-                 * 3C00 instead takes 20BA3C -> 20CA90. */
+                 * 3C00 and 4200 take 20BA3C -> 20CA90. */
                 put(p+0x2f4,0x701);
             }
             call->reacted=!recovered;

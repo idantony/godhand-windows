@@ -81,6 +81,28 @@ static inline int gh_actor_motion_twin_flank_sample(const gh_actor_motion *m,con
     flags==(m->sequence_time>=5?0x31:0x21);
 }
 
+/* 230FEC binds 1B8 before 231000 starts tracking. On the unbraced
+ * 820 interval the marker at 5 has already released the partner and
+ * cleared status 400. No 260B30 call has issued the later attack. */
+static inline int gh_actor_motion_twin_formation_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags;
+ const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!records||count!=6||flags!=0x820||m->motion.frames!=61||m->b.model->root.size<=0x186a||
+    m->b.resource_bytes<0x1c0||m->blend_frames!=5||p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
+    p[0x436]||p[0x1864]||p[0x186a]!=2||!(m->sequence_time>=10&&m->sequence_time<22))return 0;
+ float next;memcpy(&next,p+0x430,4);
+ if(next!=m->sequence_time+1.0f)return 0;
+ uint32_t pair[2],tracking[4],peer;
+ memcpy(pair,m->b.resource+0x1b8,8);memcpy(tracking,p+0x5f0,16);memcpy(&peer,p+0x17a0,4);
+ if(pair[0]!=m->motion.offset||pair[1]!=m->sequence_offset||peer||tracking[0]!=21u-(unsigned)m->sequence_time||
+    tracking[1]!=1||tracking[2]!=(tracking[0]>7?tracking[0]-7:0)||tracking[3]!=1)return 0;
+ static const uint16_t intervals[][4]={
+    {5,6,2,0},{25,30,1,0},{0,31,0x20,0},{22,32,0x100,0},{49,61,0x10,0},{10,31,0x800,0}
+ };
+ return !memcmp(records,intervals,sizeof(intervals));
+}
+
 /* The 21A654 attack and its distance overrides share the 21F658 C1.
  * Rebuild the overlapping SEQ intervals at the last completed sample.
  * EM04 row 144 publishes 940 before the attack and 941 on frame 22.

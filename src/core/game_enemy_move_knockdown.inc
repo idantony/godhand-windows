@@ -199,6 +199,9 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             (gh_actor_motion_twin_attack_window(s->runtime.motion,p,0,0)||
              gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,0));
     }
+    if(power==12&&half(p+0x3ac)==0x820)
+        return completed_registered_motion_call(s,0,5,flags)&&
+            gh_actor_motion_twin_formation_sample(s->runtime.motion,p);
     if(power==12&&(half(p+0x3ac)&0x20u))
         return completed_registered_motion_call(s,0,0,0)&&
             gh_actor_motion_twin_flank_sample(s->runtime.motion,p);

@@ -1039,6 +1039,7 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
             !half(p+0x17c8)&&!p[0x1867]&&gh_enemy_em14_triangle_contact(s->enemy,s->player)&&
             ((gh_actor_motion_twin_retake_sample(motion,p,mirror?0x5e8:0x5e0)&&
               completed_registered_motion_call(s,0,5,mirror?2:0))||
+             (gh_actor_motion_twin_formation_sample(motion,p)&&completed_registered_motion_call(s,0,5,mirror?2:0))||
              (gh_actor_motion_twin_flank_sample(motion,p)&&completed_registered_motion_call(s,0,0,0)));
     }
     if(word(p+0x564)==0x20a){
