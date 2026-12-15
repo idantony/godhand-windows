@@ -18,6 +18,18 @@ alone cannot distinguish a looping stun from a dodge. Follow the damage
 through the reaction and the next motion's release, effect and sound
 retries. Check HP and random state as well as the action number.
 
+## Measure queued work separately
+
+If simultaneous launch requests finish in waves, look for a second
+scheduler inside the runner. Record admission wait separately from the
+child timer. On Windows keep the same per-session allocator, surviving
+child check and cleanup when testing a different number of workers.
+Retest the original default and abandoned launches. Compare the whole
+batch from the first launch record to the last receipt. Use the same
+executable and inputs, check every completed state, roster, terminal
+code and tick, and keep the two sets of receipts. Concurrent CPU timings
+are unsuitable for estimating graphics frame rates.
+
 ## Trace held objects through both release paths
 
 When a pickup succeeds, branch the physical input after the last matching

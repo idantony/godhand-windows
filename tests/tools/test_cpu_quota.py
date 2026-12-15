@@ -48,7 +48,7 @@ if mode == 'orphan':
     q.subprocess.Popen=Fake
     active=lambda:set(range(int(counter.read_text())))
 else: active=lambda:set()
-with q.CpuPermit(name,active=active) as permit:
+with q.CpuPermit(name,active=active,max_replays=3 if mode=='three' else 2) as permit:
     child=permit.popen([sys.executable,'-c','import time; time.sleep(.15)'])
     if mode != 'orphan': print(json.dumps(['start',time.monotonic()]),flush=True)
     child.wait()
@@ -94,6 +94,12 @@ class CpuQuotaTests(unittest.TestCase):
 
     def test_six_processes_share_only_two_slots(self):
         self.assertEqual(self.workers('normal'),2)
+
+    def test_three_slots_require_explicit_selection(self):
+        self.assertEqual(self.workers('three'),3)
+        for invalid in (True, 0, 1, 2.5, 3.0, 4, '3', None):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                quota.CpuPermit(self.name(),active=lambda:set(),max_replays=invalid)
 
     def test_surviving_orphan_count_and_atomic_launch_allow_only_one_more(self):
         with tempfile.TemporaryDirectory() as root:

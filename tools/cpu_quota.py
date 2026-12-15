@@ -1,4 +1,4 @@
-"""Two cooperating CPU replays per Windows user/session; no persistent lock files.
+"""Two CPU replays by default, with an explicit third slot for silent batches.
 
 Local mutexes use the default token DACL. The short allocator makes the live
 CPU check and Popen atomic, so abandoned launcher slots cannot oversubscribe
@@ -143,7 +143,12 @@ class CpuPermit:
     Waiting precedes Popen and the caller's timeout clock. No argv/environment,
     process flags or simulation clocks are altered. No process is terminated.
     """
-    def __init__(self, namespace=None, active=None):
+    def __init__(self, namespace=None, active=None, *, max_replays=2):
+        # Share allocator, running-process check and slot names across versions.
+        # Opting into a third slot must never create a separate quota pool.
+        if type(max_replays) is not int or max_replays not in (2, 3):
+            raise ValueError("max_replays must be 2 or 3")
+        self.max_replays = max_replays
         if namespace is None:
             k, a = _api(); process = k.OpenProcess(0x1000, False, os.getpid())
             if not process:
@@ -161,13 +166,13 @@ class CpuPermit:
             while True:
                 if not self.allocator.acquire():
                     continue
-                for number in range(2):
+                for number in range(self.max_replays):
                     slot = _Mutex(self.namespace + '.slot' + str(number))
                     if slot.acquire(0):
                         self.slot = slot
                         break
                     slot.close()
-                if self.slot is not None and len(self.active()) < 2:
+                if self.slot is not None and len(self.active()) < self.max_replays:
                     return self
                 if self.slot is not None:
                     self.slot.close(); self.slot = None

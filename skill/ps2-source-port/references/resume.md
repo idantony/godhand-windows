@@ -241,6 +241,21 @@ in each launch receipt to resolve diagnostic line numbers.
   Use the runtime dependency at +564. D/native165b.json then passed six
   focused checks including both sides of a stun knockdown. Compare the
   new launch against each unmodified tape before changing controls again.
+- D/source165 at 18cc6f5b passed 446 native checks with 20 opt-ins
+  skipped. D/combined165.json matches roll, early and shiftlong through
+  25521, 26285 and 26759. D/source166 at cf15c4b2 passed six focused
+  checks, including the 358 and 368 get-up clips. D/combined166.json
+  matches to 25524, 26663 and 26785 respectively. The two get-up
+  interruptions occur at 25574 and 26667 with positive stun and SEQ208.
+  Shiftlong used all 2230 Retry samples through 27089. Gene died.
+- For three silent comparisons only, the private R100 source directory
+  has GATE-POST166.ps1 and hold-tools166. They opt into the same session
+  allocator's third slot. Keep GATE-POST96.ps1 for the default two.
+  D/ids166current.json, D/ids166quota.json and D/combined166q.json
+  cover identical CPU tapes, binaries, completed states and enemy rows.
+  D/quota166-result.json records 182.25 and 104.79 seconds from the
+  earliest launch file to the last verification file. Background load
+  differs. This is one measured batch, not a runtime performance claim.
 - For two consecutive checks use the local .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.
