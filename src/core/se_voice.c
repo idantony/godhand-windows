@@ -2879,17 +2879,22 @@ static int card_swing_aged_voice(const struct voice *v,const gh_sequence_sound_p
  return v->request_key==&m->pending_sound&&h(m->pending_sound.sequence_record)==66;
 }
 /* Local 4 selects 4 or 5 before 2CBF78's age-one duplicate check.
- * Certify the SEQ at reservation. The same sample can still be queued
- * when the caller has already replaced the attack motion. */
-static int md2_melee_variant(const struct voice *v,const gh_sequence_sound_proof *origin)
+ * The two C5C grab sequences use fixed local 6. Certify the SEQ at
+ * reservation, since the actor can change motion before submission. */
+static int md2_melee_voice(const struct voice *v,const gh_sequence_sound_proof *origin)
 {
- if(v->direct_request||v->requested_program!=4||v->info.bank<1||
-    (v->info.program!=4&&v->info.program!=5)||v->variants!=1||
-    w(v->descriptor+12)!=0x00200000u)return 0;
+ const int attack=v->requested_program==4&&(v->info.program==4||v->info.program==5)&&v->variants==1;
+ const int grab=v->requested_program==6&&v->info.program==6&&!v->variants;
+ if(v->direct_request||v->info.bank<1||(!attack&&!grab)||w(v->descriptor+12)!=0x00200000u)return 0;
  if(v->registered_finite_voice)return 1;
  const gh_actor_motion *m=v->model->motion_owner;
- return origin&&origin->source_bank==1&&origin->source_program==4&&m&&
-    v->request_key==&m->pending_sound&&gh_actor_motion_registered_em0a_resource(&m->b);
+ if(!origin||origin->source_bank!=1||origin->source_program!=v->requested_program||!m||
+    v->request_key!=&m->pending_sound||!gh_actor_motion_registered_em0a_resource(&m->b))return 0;
+ if(attack)return 1;
+ const uint8_t *r=origin->resource;
+ return origin->resource_bytes>=0xc68&&m->motion.offset==w(r+0xc5c)&&
+    (origin->sequence_offset==w(r+0xc60)||origin->sequence_offset==w(r+0xc64))&&
+    !origin->record_index&&h(m->pending_sound.sequence_record)==20;
 }
 
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
@@ -2897,7 +2902,7 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
 {
  const uint8_t *p=v->descriptor;
  const unsigned flags=p[0x20],gain_flags=p[0x25];
- const int melee=flags==0x85&&md2_melee_variant(v,origin);
+ const int melee=flags==0x85&&md2_melee_voice(v,origin);
  int low=(int16_t)h(p+0x18),high=(int16_t)h(p+0x1a);
  /* Existing mode-zero impact mixing skips distance curves. Its authored
   * 23 flags and FF curve sentinel are already consumed by spatial_update;
