@@ -949,7 +949,12 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
     (w(actor->bytes+0x548)>>16)==(turn?322:linked?319:0)&&
     (linked?gh_effect_registered_r101_em27_short_owner(model,actor):gh_enemy_entry_model_is_default_counter(model)));
   printf("PASS registered dep%X CORE58:2 full3029C0 part0 transform/emitter/ESP update, retained owner failure/retry\n",dependency);
- }else{
+ }
+ if(dependency!=0x202&&!turn){
+ if(linked){
+  put(actor->bytes+0x2f4,0x0701);put(actor->bytes+0x17b4,24);
+  put(actor->bytes+0x548,(202u<<16)|322u);put(actor->bytes+0x17ac,226);
+ }
  gh_effect_view fall_est;C(!gh_effect_est_at_00306030(effects,0x58,0x2f,&fall_est));
  C(fall_est.size>=16&&w(fall_est.bytes)==0x545345);
  gh_effect_create_call fall={0};
@@ -976,10 +981,10 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
    if(bad==3)entry->request.dependency_kind=0x201;
    if(bad==4)model->script.bytes++;
    if(bad==5)forged.record.bytes=copied_row;
-   if(bad==6)actor->bytes[0x1650]=4;
+   if(bad==6)actor->bytes[0x1650]=linked?5:4;
    C(!gh_effect_knockdown_emitter_is_bound(&forged));
    model->native_identity=model;entry->request=saved_request;model->script=script;
-   work.room=room_id;actor->bytes[0x1650]=5;
+   work.room=room_id;actor->bytes[0x1650]=er.appearance;
   }
   float world_matrix[16];uint32_t pc=0;
   C(!gh_effect_node_world_matrix_native(effects,1,slot,v.serial,world_matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
@@ -1002,7 +1007,7 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
   C(gh_effect_knockdown_emitter_is_bound(&v)&&gh_effect_knockdown_esp_is_bound(effects,&esp_view));
  }
  C(matched_fall==6);
- printf("PASS canonical default CORE58:2F: %u immutable part/type rows, native world/ESP0/9/1A, 54 exclusions and completed retry\n",matched_fall);
+ printf("PASS registered dep%X CORE58:2F, %u immutable part/type rows, native world/ESP0/9/1A, 54 exclusions and completed retry\n",dependency,matched_fall);
  }
 
  gh_effect_create_forget_on_owner_destroy(effects);

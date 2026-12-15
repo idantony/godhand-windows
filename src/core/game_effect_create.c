@@ -3702,7 +3702,11 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v)
     v->model->work==v->model->enemy_entry->b.work&&
     registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x203?1:0,0x5f0);
  const int md2=registered_em0a_owner(v->model,v->actor);
- if(!canonical&&!md2)return 0;
+ /* 440388 selects 253F04 on the linked MD0 too. Keep the published
+  * skeleton for all six rows even after the interrupted action ends. */
+ const int linked=gh_effect_registered_r101_em27_short_owner(v->model,v->actor)&&
+    v->model->work==v->model->enemy_entry->b.work&&v->model->enemy_entry->resource.file_extent>=0x5e8;
+ if(!canonical&&!md2&&!linked)return 0;
  const gh_enemy_entry *entry=v->model->enemy_entry;
  gh_effect_view est;
  if(!entry->b.effects||gh_effect_est_at_00306030(entry->b.effects,0x58,0x2f,&est)||
