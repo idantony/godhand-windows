@@ -46,6 +46,24 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
  uint8_t take[0x64];memcpy(take,body->bytes,sizeof(take));
  const int md4=enemy->entry.request.dependency_kind==0x202;
  CHECK(!md4||enemy->entry.initialize.model.occurrence==4);
+ if(md4){
+  const uint32_t mt=word(resource.bytes+0x3ac),seq=word(resource.bytes+0x3b0);
+  const gh_actor_motion_bindings *binding=&enemy->motion.motion.b;
+  memcpy(p+0x2f4,&(uint32_t){0x7000},4);memset(p+0x6ec,0,4);
+  for(unsigned mirror=0;mirror<2;++mirror){
+   p[0x17c3]=(uint8_t)mirror;
+   CHECK(gh_actor_motion_parameters_supported(binding,mt,seq,0x40000000,2,2*mirror)&&
+     gh_actor_motion_seek_start_for_motion(binding,mt,seq,0x40000000,2,2*mirror)&&
+     !gh_actor_motion_parameters_supported(binding,mt,seq+4,0x40000000,2,2*mirror)&&
+     !gh_actor_motion_parameters_supported(binding,mt+4,seq,0x40000000,2,2*mirror)&&
+     !gh_actor_motion_parameters_supported(binding,mt,seq,0x40000000,3,2*mirror)&&
+     !gh_actor_motion_parameters_supported(binding,mt,seq,0x40000000,2,2*!mirror)&&
+     !gh_actor_motion_parameters_supported(binding,mt,seq,0x3f800000,2,2*mirror));
+   gh_actor_motion_bindings stale=*binding;stale.resource_bytes--;
+   CHECK(!gh_actor_motion_parameters_supported(&stale,mt,seq,0x40000000,2,2*mirror));
+  }
+  memcpy(p,saved,sizeof(saved));
+ }
  for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<(md4?17u:13u);test++){
   const int live=md4&&(test==11||test==12);
   const int orthogonal=md4?test>=13:test>=11;

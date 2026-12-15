@@ -4337,6 +4337,20 @@ static int registered_unarmed_destination_owner(const gh_enemy202_move *s,const 
 }
 
 static int registered_em02_after_drop(const gh_enemy202_move *s,const uint8_t *p);
+/* A new invocation owns no row until 2A8578 finishes. On later updates
+ * and on a paused return, retain the original 276468 choice and both C1
+ * offsets even if the selector has changed the current action. */
+static int released_em02_action(const gh_enemy202_move *s,const uint8_t *p,
+    uint16_t state,size_t row,uint32_t start,unsigned blend)
+{
+    if(word(p+0x564)!=0x202||s->runtime.entry->initialize.model.occurrence!=4||
+       !registered_em02_after_drop(s,p))return 0;
+    if(!p[0x2f6]&&half(p+0x2f4)==state&&!p[0x2f7])return 1;
+    if(!s->substate67_stage&&(half(p+0x2f4)!=state||p[0x2f6]!=1||p[0x2f7]))return 0;
+    const uint16_t mirror=s->runtime.motion->original_call.flags;
+    return (mirror==0||mirror==2)&&completed_registered_motion_call(s,start,blend,mirror)&&
+        bound_recovery_row(s,row);
+}
 /* 212634..212648 branches to 212670 for either dependency after a zero
  * choice. Both own the 648/650 idle records, including MD4 after release. */
 static int registered_em02_destination_idle(const gh_enemy202_move *s,const uint8_t *p)
@@ -6808,7 +6822,10 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     const int r200_wave=work->room==0x200&&dependency==0x201&&(r200_stamp==6||r200_stamp==7);
     const int r200=(r200_em1a||r200_wave||(work->room==0x200&&dependency==0x202&&r200_stamp==1))&&
         !p[0x1650]&&!p[0x2f7];
+    /* 2130C8 treats released 202 and 203 alike at 650/654. The 454
+     * override at 213398 requires a currently attached object. */
     const int existing_profile = r101 || em0f || r102 || r105 || r200 || area11 ||
+        released_em02_action(s,p,0x500,0x650,0,10)||
         gate || em0a || armed || r101_scenery || arena || r104 ||
         r100_at2_enemy(work,p) || (work->room == 0x100 && (dependency == 0x200 || dependency == 0x203)) ||
         (registered_released_formation_owner(s,p)&&half(p+0x2f4)==0x500&&p[0x2f6]<=1&&!p[0x2f7]);
@@ -11623,7 +11640,10 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         gh_enemy_entry_model_is_default_counter(motion->b.model)&&p[0x17c3]<=1&&
         half(p+0x640)==enemy->entry.request.entry_number&&!word(p+0x6e4)&&!word(p+0x6e8)&&
         !word(p+0x70c)&&!word(p+0x730)&&!word(p+0x738);
-    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!boss&&!em00)||p[0x2f7]||
+    /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.
+     * 43B730[202-200] selects the same 23EE04 level-dependent exit. */
+    const int released=released_em02_action(s,p,0x7000,0x3ac,0x40000000u,2);
+    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!boss&&!em00&&!released)||p[0x2f7]||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(boss||em00){

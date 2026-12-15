@@ -767,6 +767,26 @@ int gh_actor_motion_bound_deflect(const gh_actor_motion *m,size_t row)
     c->flags==m->flags&&!(c->flags&~2u);
 }
 
+/* 43B530[0] -> 23E7F0: own MD4 3AC/3B0 with frame 2 and blend 2.
+ * Validate the same call both at admission and when seeding the root. */
+static int registered_em02_counter_seek(const gh_actor_motion_bindings *b,
+ size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(start!=0x40000000u||blend!=2||!b||!b->model||!b->resource||!b->work||
+    !b->model->root.bytes||b->model->root.size<=0x17c3||
+    !gh_enemy_entry_model_is_default_counter(b->model)||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ return entry->request.dependency_kind==0x202&&!entry->request.dependency_flags&&
+    entry->initialize.model.occurrence==4&&b->work==entry->b.work&&
+    b->resource==entry->resource.bytes&&b->resource_bytes==entry->resource.file_extent&&
+    !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&
+    !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known&&
+    rd(p+0x564)==0x202&&rd(p+0x2f4)==0x7000&&!rd(p+0x6ec)&&flags==(p[0x17c3]?2:0)&&
+    span(b->resource_bytes,0x3ac,8)&&motion==rd(b->resource+0x3ac)&&candidate==rd(b->resource+0x3b0);
+}
+
 /* 23AFD8 uses raw mirror2 and raw-t1-zero for both default counter clips. */
 static int registered_default_counter_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
@@ -1264,6 +1284,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   if(row!=SIZE_MAX&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))leap=1;
  }
  const int em27=registered_em27_motion_parameters(b,motion,candidate,start,blend,flags);
+ if(flags==2&&registered_em02_counter_seek(b,motion,candidate,start,blend,flags))return 1;
  const int registered_mirror=registered_enemy_mirror_backend(b,motion,candidate,start,blend,flags);
  /* An accepted own-resource mirror has already validated its flags and
   * nonzero blend. Avoid rescanning the same arena bundle for every lane. */
@@ -1365,6 +1386,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
  if(registered_square_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(registered_em02_counter_seek(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(start_bits&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* Start zero uses157B98's ordinary root seeds, not the nonzero seek path. */
  if(start_bits&&registered_default_evade_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
