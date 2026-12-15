@@ -193,9 +193,10 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
    * passes. Either phase2 or the final phase5 owner release can reach
    * the last destruction bit, depending on the disk request's timing. */
   const gh_boot_work *work=b->player.model?b->player.model->work:NULL;
-  /* R101 Retry has the same stopped CORE 0:25 attachments as its
-   * neighbours. Verify PL00's registered model before ending any borrows. */
-  const int exiting_player=kind==0x100&&work&&work->room>=0x100&&work->room<=0x104&&
+  /* Both Retry and an event-driven Door can retain stopped CORE 0:25.
+   * Validate the registered PL00 and its pools here. The effect owner
+   * checks every emitter and paused particle before ending any borrow. */
+  const int exiting_player=kind==0x100&&work&&
       b->player.factory&&b->player.factory->handle==handle&&
       b->player.factory->b.work==work&&b->player.factory->b.pools==pools&&
       b->player.model->native_identity==b->player.model&&b->player.model->ready&&

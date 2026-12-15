@@ -1,15 +1,15 @@
-/* Exercise the R101 player and CORE 0:25 in their own arena. Shared pinned
+/* Exercise CORE 0:25 during R101 Retry and R003 Door exit. Shared pinned
  * player data, allocator and sound engine stay live throughout the check. */
-static void test_r101_retry_retirement(context *shared,gh_player_factory_bindings fb,
- const gh_room_death_bindings *services)
+static void test_player_heat_retirement(context *shared,gh_player_factory_bindings fb,
+ const gh_room_death_bindings *services,uint16_t room_id)
 {
  size_t room_size,core_size;
- uint8_t *room=load(fb.disc,"st1/r101.dat",&room_size),*core=load(fb.disc,"etc/core.dat",&core_size);
+ uint8_t *room=load(fb.disc,room_id==3?"st0/r003.dat":"st1/r101.dat",&room_size),*core=load(fb.disc,"etc/core.dat",&core_size);
  gh_bundle bundle;
  gh_room_pools pools={0};
  C(!gh_bundle_open(room,room_size,&bundle)&&
    !gh_game_room_pools_initialize_002a5d80(&pools,&bundle,shared->heap));
- gh_boot_work work={.room=0x101};
+ gh_boot_work work={.room=room_id};
  gh_game_player_factory factory={0};
  gh_game_title_player player={0};
  uint8_t serial=0;
@@ -81,7 +81,7 @@ static void test_r101_retry_retirement(context *shared,gh_player_factory_binding
     !gh_effect_create_actor_has_live_refs(effects,actor,&borrowed)&&borrowed);
  }
  gh_actor_model copy=c.model;
- gh_boot_work wrong_work={.room=0x101};
+ gh_boot_work wrong_work={.room=room_id};
  for(unsigned i=0;i<5;i++){
   if(i==0)b.player.model=&copy;
   if(i==1)b.enemy.effects=services->effects;
@@ -110,5 +110,5 @@ static void test_r101_retry_retirement(context *shared,gh_player_factory_binding
  gh_effect_create_forget_on_owner_destroy(effects);
  C(!gh_game_room_pools_release(&pools));
  free(effects);free(esp);free(emit);free(core);free(room);
- puts("PASS R101 Retry registered PL00, stopped CORE 0:25, paused sprites and 30F8B0 owner retirement");
+ printf("PASS R%03X registered PL00, stopped CORE 0:25, paused sprites and 30F8B0 owner retirement\n",(unsigned)room_id);
 }

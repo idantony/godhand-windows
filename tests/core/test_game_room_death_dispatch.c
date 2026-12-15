@@ -392,7 +392,8 @@ gh_game_title_player player={0};gh_game_player_factory factory={0};c.factory=&fa
    c.model.parts_allocated==32&&c.model.root.bytes==player.view.bytes);
  C(!gh_actor_model_release(&c.model)&&!gh_game_player_factory_release_prefix(&factory));
  puts("PASS retired PL00/PL01 cursors accept a fresh actual PL00 constructor");
- test_r101_retry_retirement(&c,fb,&bindings);
+ test_player_heat_retirement(&c,fb,&bindings,0x101);
+ test_player_heat_retirement(&c,fb,&bindings,0x003);
  C(!gh_om_factory_release_retired(&doors)&&!doors.bound&&!doors.objects&&!doors.capacity&&
    !doors.count&&!doors.runtime_pending);
  C(!gh_om_factory_bind(&doors,&om_bindings,6)&&doors.bound&&doors.capacity==6);
