@@ -1879,7 +1879,10 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_handle||
     m->b.borrowed_resource_pools||m->b.borrowed_resource_snapshot_known)return 0;
  if(flags==0x218)return word(p+0x17ac)==hp;
- return flags==0x20c&&word(p+0x17ac)==hp+12&&!word(p+0x5f0)&&heat_category(s)>=2;
+ /* ABC/AC0's 4 and 208 windows overlap at sample 12. Bit 8 remains
+  * set until the next window begins at 35, even after bit 4 clears. */
+ return (flags==0x20c||flags==0x208)&&word(p+0x17ac)==hp+12&&
+    !word(p+0x5f0)&&heat_category(s)>=2;
 }
 
 /* The ordinary 20A entry in 443170 selects 259C08. The 20B630
