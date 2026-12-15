@@ -1165,16 +1165,21 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * replace it with a per-motion constant. 109928 alone selects the 1/4
     * residual for falls; 37/3C are unsplit. The same existing HP, score,
     * sound and ELF reaction services consume the admitted class below. */
-   const gh_actor_model *unarmed=gh_enemy_ems_unarmed_take_model(b->enemies,source);
+   const gh_actor_model *unarmed=source_kind==0x202?gh_enemy_ems_unarmed_take_model(b->enemies,source):NULL;
    const uint32_t take_power=w(take+0x4c);
    static const struct {uint16_t kind,cue;uint32_t bank;uint8_t split;} em0a_classes[]={
      {0x41,0xf5,0,1}, /* 2236E8 slide, published by the limb Give. */
      {0x37,0,UINT32_MAX,0},{0x37,0xf6,0,0},{0x3c,0xf6,0,0},
      {0x3e,0,UINT32_MAX,1},{0x3e,0xf6,0,1},{0x42,0xf6,0,1},
      {0x42,0xf5,0,1}};
+   /* 232A3C (wide kick) and 224194 (charge) publish Give42/F6 and
+    * Give42/F5 through 2609A8 in both packages. The R103 EM04 owner
+    * shares the two 42 rows. Its AI can advance before 109928. */
+   const gh_actor_model *em0a_source=source_kind==0x204&&dependency==0x20a&&s->pending_damage_kind==0x42?
+     gh_enemy_ems_r103_em0a_take_model(b->enemies,source):unarmed;
    int registered_em0a_take=0;
-   if(unarmed&&unarmed->work==b->work&&unarmed->enemy_entry->b.init==b->init&&
-      unarmed->enemy_entry->request.dependency_kind==0x20a&&dependency==0x20a&&
+   if(em0a_source&&em0a_source->work==b->work&&em0a_source->enemy_entry->b.init==b->init&&
+      em0a_source->enemy_entry->request.dependency_kind==0x20a&&dependency==0x20a&&
       take_power>0&&take_power<=INT32_MAX&&w(take+0x60)==3&&
       half(take+0x46)==s->pending_damage_kind){
     for(unsigned i=0;i<sizeof(em0a_classes)/sizeof(em0a_classes[0]);i++){
@@ -1366,12 +1371,14 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* MIT 21A538 publishes the default-bank EM00 Give3D/15. Like the
     * existing boss consumer, 109928 reads its committed Take after AI advances.
     * Only the canonical entered R103 EM00 factory rows authenticate this lane. */
-   const gh_actor_model *em00_take=gh_enemy_ems_r103_em00_take_model(b->enemies,source);
+   const gh_actor_model *em00_take=source_kind==0x204&&dependency==0x200?
+     gh_enemy_ems_r103_em00_take_model(b->enemies,source):NULL;
    const int arena_em00_light_take=em00_take && em00_take->work==b->work &&
      em00_take->enemy_entry->b.init==b->init && s->pending_damage_kind==0x3d &&
      half(take+0x46)==0x3d && w(take+0x60)==3 && override_bank==UINT32_MAX &&
      !half(take+0x44) && !residual && take_power==15 && s->pending_damage==15;
-   const int arena_hit=arena_em00_light_take||boss_light_take||boss_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
+   const int arena_hit=(source_kind==0x204&&registered_em0a_take)||arena_em00_light_take||
+     boss_light_take||boss_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
      arena_slide||arena_em0a_f6||arena_reverse||boss_melee||em15_short||em14_short||boss_deflect||boss_kick||boss_flank;
    const int em14_sphere=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&
      source->size>=0x1896&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1500&&

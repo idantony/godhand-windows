@@ -86,6 +86,8 @@ const gh_actor_model *gh_enemy_ems_default_long_grab_model(const gh_enemy_ems *,
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* R103's entered EM00 rows, authenticated through the same canonical factory. */
 const gh_actor_model *gh_enemy_ems_r103_em00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* R103 EM04's entered MD2 rows share the EM0A wide kick and charge Give. */
+const gh_actor_model *gh_enemy_ems_r103_em0a_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Borrow registered runtime storage; use one Move cursor per physical row. */
 gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *,uint32_t handle,gh_enemy_ems_live *);
 /* Registered 284A28/448CA0 class with its original own EMA3 resource binding.

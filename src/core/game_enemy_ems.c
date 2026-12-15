@@ -165,6 +165,15 @@ const gh_actor_model *gh_enemy_ems_r103_em00_take_model(
         gh_enemy204_is_r103_entry(&entry->request,model->work->room) ? model : NULL;
 }
 
+const gh_actor_model *gh_enemy_ems_r103_em0a_take_model(
+    const gh_enemy_ems *owner, const gh_title_player_view *view)
+{
+    const gh_actor_model *model=registered_unarmed_take_model(owner,view,0x204);
+    /* Same factory, registered MD2 script and resource generation as the
+     * charge effect. This owner check does not inspect the current action. */
+    return model&&gh_effect_registered_em0a_charge_owner(model,view)?model:NULL;
+}
+
 const gh_actor_model *gh_enemy_ems_unarmed_em00_take_model(
     const gh_enemy_ems *owner,const gh_title_player_view *view)
 {

@@ -762,6 +762,7 @@ int main(int argc,char **argv)
         !gh_enemy_ems_live_at(owner,handle,&live));
       CHECK(!!gh_enemy_ems_r103_em00_take_model(owner,&actor->view)==(stamp==2||stamp==3));
       CHECK(!gh_enemy_ems_unarmed_take_model(owner,&actor->view));
+      CHECK(!!gh_enemy_ems_r103_em0a_take_model(owner,&actor->view)==(stamp==4||stamp==5));
       CHECK(!!gh_effect_registered_em0a_charge_owner(live.model,&actor->view)==(stamp==4||stamp==5));
       if(stamp==4||stamp==5){
         gh_enemy_entry *entry=&live.enemy202->entry;
@@ -795,6 +796,13 @@ int main(int argc,char **argv)
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3f800000,30,90));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));
     }
+    /* 232A3C wide kick and 224194 charge publish 42/F6 and 42/F5.
+     * Stamp4 advances its AI and loses its old multiplier before Take.
+     * Stamp5 keeps the original 4500p1 or 1A00p3. */
+    CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,0x29,20,0x42,0,0xf6,0x3f800000,20,93));
+    CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,0x29,20,0x42,0,0xf6,0x3fc00000,30,90));
+    CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,10,40,0x42,0,0xf5,0x3f800000,40,86));
+    CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,10,40,0x42,0,0xf5,0x3fc00000,60,80));
     CHECK(!check_r103_ground_charge(owner,init));
     CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size));
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
