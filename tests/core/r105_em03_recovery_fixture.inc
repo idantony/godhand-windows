@@ -177,6 +177,27 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
   }
  }
  puts("PASS registered MD1 mode 0 idle to 650/654 walk, release before timer, retry and continuation");
+ /* The player's squared separation has just passed the last 264204
+  * band. 211C08 still owns the idle clip as 262AA8 runs. */
+ put(a+0x2f4,0);put(a+0x16c4,0);put(a+0x16d0,0x04200402);put(a+0x16d4,0x08000000);
+ put(a+0x16c0,0);put(a+0x618,0x4342ce8a);put(a+0x760,0);put(a+0x16d8,0);
+ put(a+0x16ec,0);put(a+0x17cc,0);put(a+0x16c8,0x41a00000);
+ memcpy(a+0x16a0,to,16);memcpy(a+0x1660,from,16);memcpy(a+0x1690,to,16);
+ gh_enemy202_move far_idle={.stage=10,.pending_ai_pc=0x211c08};
+ enemy->timers.room_weapon_handle=1;
+ C(gh_enemy202_move_00208be0(&far_idle,enemy,&player,elf,elfBytes)&&far_idle.frontier==0x262aa8&&
+   far_idle.substate67_stage==46&&word(a+0x2f4)==0x10000&&far_idle.substate67_motion.complete);
+ enemy->timers.room_weapon_handle=0;
+ m->original_call.blend_frames=5;
+ C(gh_enemy202_move_00208be0(&far_idle,enemy,&player,elf,elfBytes)&&far_idle.frontier==0x262aa8&&
+   far_idle.substate67_stage==46&&word(a+0x2f4)==0x10000);
+ m->original_call.blend_frames=10;
+ for(unsigned retry=0;retry<2;retry++){
+  C(gh_enemy202_move_00208be0(&far_idle,enemy,&player,elf,elfBytes)&&far_idle.frontier==0x26ef60&&
+    word(a+0x2f4)==0x600&&!word(a+0x16c4)&&m->motion.offset==word(m->b.resource+0x648)&&
+    m->sequence_offset==word(m->b.resource+0x64c)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ }
+ puts("PASS registered MD1 far idle to approach, stale call and timer rejection, retry");
  free(pl);
  C(!gh_enemy_ems_release_native(&owner,&pc));
 }
