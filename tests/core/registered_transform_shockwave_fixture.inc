@@ -1,8 +1,117 @@
+/* No playback in this component. Refuse each direct request once and verify
+ * that resuming Move only repeats the outstanding operation. */
+typedef struct {const gh_enemy_entry *entry;unsigned pending,done;} tf_recoil_cues;
+static gh_actor_motion_status tf_recoil_sound(void *context,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ tf_recoil_cues *check=context;const gh_enemy_entry *e=check->entry;
+ TM_CHECK(cue->model==&e->initialize.model.model&&cue->actor->bytes==e->object.view.bytes);
+ if(!cue->sequence_owner){
+  TM_CHECK(check->done<3&&cue->bank==(int)(check->done==2)&&
+   cue->program==(check->done==0?0x2b:check->done==1?0x2e:(int)word(cue->actor->bytes+0x424)+12));
+  if(!check->pending){check->pending=1;*handle=0;*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+  check->pending=0;++check->done;
+ }
+ *pc=0;*handle=1;return GH_ACTOR_MOTION_OK;
+}
+
+static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
+ const gh_enemy_actor_bindings *b,gh_actor_motion *m,gh_effect_create_bindings fx,
+ gh_title_player_view *player,const gh_enemy202_hit_call *damage)
+{
+ uint8_t *p=e->object.view.bytes;const gh_actor_motion saved=*m;
+ fx.storage.actor_match=gh_effect_create_actor_match;fx.storage.context=fx.storage.effects;
+ original_motion_release_fixture release={&fx,&e->object.view,0,0,0};
+ tf_recoil_cues sound={.entry=e};m->b.sound=tf_recoil_sound;m->b.sound_context=&sound;
+ m->b.effect=original_motion_release;m->b.context=&release;
+ gh_game_pl_camera camera={0};gh_game_camera *old=e->b.init->active_camera;
+ TM_CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&e->b.init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ e->b.init->active_camera=camera.identity;
+ float eye[4];memcpy(eye,e->object.view.alias_f0,16);eye[1]+=4;eye[3]=1;
+ float target[4];memcpy(target,eye,16);target[2]+=3;
+ memcpy(camera.fields+0x210,eye,16);memcpy(camera.fields+0x200,target,16);
+ gh_object_opacity_environment opacity={e->b.init,&camera,player,1};
+ const gh_enemy_move_actor rt={e,b,&finish->nodes,&finish->hitareas,m,&finish->timers};
+ uint8_t *body=finish->hitareas.units[0].bytes;
+ /* This component enters at SELECT_AI, after the normal pre-move position snapshot. */
+ memcpy(p+0x490,e->object.view.alias_f0,12);
+ tf_put(body+0x18,0x3f800000);tf_put(p+0x5a8,0x3f800000);tf_put(p+0x1704,0);
+ tf_put(p+0x250,word(p+0x250)&~0x8000u);
+ tf_put((uint8_t*)e->b.work+0x5e4,word((uint8_t*)e->b.work+0x5e4)&~0x20000000u);
+ gh_enemy202_move move={.stage=8,.devil_selector=transform_reaction_unused_selector,
+    .damage=*damage,.impact_bindings=fx};
+ TM_CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+ const gh_game_mt start=e->b.init->random;
+ for(unsigned bad=0;bad<3;++bad){
+  gh_enemy202_move denied=move;
+  if(bad==0)++e->resource.source.generation;
+  if(bad==1)tf_put(body+0x4c,79);
+  if(bad==2)denied.damage.effect=7;
+  uint8_t before[GH_EM202_BYTES];memcpy(before,p,sizeof(before));
+  TM_CHECK(gh_enemy_devil_move_00208be0(&denied,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+   denied.frontier==0x24c0f0&&!memcmp(before,p,sizeof(before))&&!memcmp(&start,&e->b.init->random,sizeof(start)));
+  if(bad==0)--e->resource.source.generation;
+  if(bad==1)tf_put(body+0x4c,80);
+ }
+ gh_actor_motion_status status=gh_enemy_devil_move_00208be0(&move,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+ for(unsigned cue=0;cue<3;++cue){
+  if(!status||move.frontier!=0x2cba48)fprintf(stderr,"TF_RECOIL cue%u pc%08x status%u stage%u sub%u row%zx\n",
+    cue,move.frontier,status,move.state1_phase,move.substate67_stage,(size_t)move.reaction_resource_offset);
+  TM_CHECK(status&&move.frontier==0x2cba48&&sound.pending&&sound.done==cue&&
+    move.wait_resource.owner&&!move.enemy&&move.pending_ai_pc==0x24f638);
+  const gh_game_mt paused=e->b.init->random;
+  ++move.wait_resource.generation;
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+    move.frontier==0x24c0f0&&sound.done==cue&&!memcmp(&paused,&e->b.init->random,sizeof(paused)));
+  --move.wait_resource.generation;
+  status=gh_enemy_devil_move_00208be0(&move,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+  if(cue<2){
+   gh_game_mt expected=paused;
+   if(cue==1){
+    uint32_t side,row;TM_CHECK(!gh_game_mt_next_0030f348(&expected,&side)&&!gh_game_mt_next_0030f348(&expected,&row));
+    TM_CHECK(p[0x17c3]==(side&1)&&move.reaction_resource_offset==0x548+8*(row%3));
+   }
+   TM_CHECK(!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  }
+ }
+ if(status)fprintf(stderr,"TF_RECOIL first pc%08x status%u stage%u sub%u row%zx vt%x packed%x hp%u\n",
+    move.frontier,status,move.state1_phase,move.substate67_stage,(size_t)move.reaction_resource_offset,
+    word(p+0x214),word(p+0x2f4),death_half(p+0x54a));
+ TM_CHECK(!status&&move.original_returned&&sound.done==3&&
+   gh_actor_motion_bound_transform_recoil(m,0)&&!gh_actor_motion_bound_transform_recoil(m,1));
+ TM_CHECK(word(p+0x54c)==0x40400000&&finish->hitareas.created[5]&&
+    death_half(finish->hitareas.units[5].bytes+0x46)==0x2e&&word(finish->hitareas.units[5].bytes+0x4c)==10);
+ unsigned frames=1,landed=0;
+ while(death_half(p+0x2f4)==0x301&&frames<180){
+  const unsigned step=p[0x2f6];
+  memcpy(p+0x490,e->object.view.alias_f0,12);
+  gh_enemy202_move next={.stage=8,.devil_selector=transform_reaction_unused_selector,.impact_bindings=fx};
+  TM_CHECK(!gh_enemy202_move_bind_opacity(&next,&opacity));
+  status=gh_enemy_devil_move_00208be0(&next,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+  if(status)fprintf(stderr,"TF_RECOIL frame%u step%u pc%08x status%u stage%u sub%u row%zx SEQ%x\n",
+    frames,step,next.frontier,status,next.state1_phase,next.substate67_stage,(size_t)next.reaction_resource_offset,
+    death_half(p+0x3ac));
+  TM_CHECK(!status&&next.original_returned&&!next.enemy);
+  if(step==2)++landed;
+  TM_CHECK(gh_actor_motion_bound_transform_recoil(m,landed!=0));
+  ++frames;
+ }
+ if(death_half(p+0x2f4)==0x401){
+  TM_CHECK(!landed&&p[0x2f6]==2&&p[0x2f7]<=1&&death_half(p+0x54a)==118&&sound.done==3);
+ }else TM_CHECK(frames<180&&landed==1&&word(p+0x2f4)==0xe01&&sound.done==3&&death_half(p+0x54a)==128);
+ gh_actor_motion_call end={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&end,m,original_motion_release,&release)&&
+  !gh_actor_motion_call_release_step_002a84a8(&end));
+ *m=saved;e->b.init->active_camera=old;
+ printf("PASS own220 24F638 ->%08x HP%u, %u updates, exact mirror/row MT, three cue retries, stale-owner refusals\n",
+    word(p+0x2f4),death_half(p+0x54a),frames);
+}
+
 /* A real transform resource and a factory-created OM3BE. Place its attack
  * box at a registered body for this component only; the production replay
  * supplies the actual trajectory, timer and collision. */
 static void transform_shockwave_component(gh_disc *disc,gh_enemy_entry *e,
- gh_enemy_devil_finish *finish,const gh_enemy_actor_bindings *b)
+ gh_enemy_devil_finish *finish,const gh_enemy_actor_bindings *b,gh_actor_motion *m,
+ const gh_effect_create_bindings *effects)
 {
  gh_game_init_state *init=e->b.init,*prior=malloc(sizeof(*prior));TM_CHECK(prior);*prior=*init;
  struct gh_hitarea_native *prior_native=malloc(sizeof(*prior_native));
@@ -58,7 +167,7 @@ static void transform_shockwave_component(gh_disc *disc,gh_enemy_entry *e,
  const size_t offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=offset+20);
  const uint8_t *thresholds=(const uint8_t*)e->b.boot_elf+offset;
  const gh_object_view resource=e->resource;
- for(unsigned test=0;test<14;++test){
+ for(unsigned test=0;test<15;++test){
   tf_put(a+0x548,0x00d0014a);tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1734,0);
   tf_put(a+0x1740,0);tf_put(a+0x17cc,0);tf_put(a+0x16d0,0x04200502);tf_put(a+0x16d4,0x08100000);
   tf_put(a+0x2f4,0x10000);tf_put(a+0x17a4,13);tf_put(a+0x17a8,17);tf_put(a+0x5b4,0);
@@ -117,6 +226,7 @@ static void transform_shockwave_component(gh_disc *disc,gh_enemy_entry *e,
     call.phase==phase&&!memcmp(before,a,sizeof(before))&&!memcmp(&expected,&init->random,sizeof(expected))&&
     death_half(save+0x1c)==24);
   }
+  if(test==14)tf_recoil_component(e,finish,b,m,*effects,&player,&call);
  }
  TM_CHECK(!gh_hitarea_forget_actor_native(init,&player)&&!gh_om_factory_release(&factory));
  gh_game_objects_destroy(objects);free(data);free(page);

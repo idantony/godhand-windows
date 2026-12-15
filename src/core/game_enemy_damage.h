@@ -60,6 +60,8 @@ typedef struct {
 /* Canonical registered EM0A receiver and retained original PL00 Triangle Take. */
 /* Canonical registered receiver and original runtime OM3BE retained Give27. */
 int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *);
+int gh_enemy_transform_shockwave_take(const gh_enemy_entry *,const gh_hitarea_object *,
+ const gh_title_player_view *);
 /* 26AB20 attachment, 21FD50 C1 and published Give12 are separate lifetimes. */
 int gh_enemy_room363_attached(const gh_enemy_actor *);
 int gh_enemy_em27_room363_square_post(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
@@ -95,6 +97,8 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *, uint32_t 
 /* Position and stage the original unattached 306838 request. The effect
  * consumer owns allocation. A pending request keeps the three MT draws. */
 gh_actor_motion_status gh_enemy202_impact_position_00271518(gh_enemy_actor *, float result[4], uint32_t *frontier);
+gh_actor_motion_status gh_enemy_entry_impact_position_00271518(const gh_enemy_entry *,
+ const gh_hitarea_object *,float result[4],uint32_t *frontier);
 gh_actor_motion_status gh_enemy202_impact_00271810(gh_enemy202_hit_call *,
     gh_enemy_actor *, const gh_title_player_view *, uint32_t *frontier);
 #ifdef __cplusplus

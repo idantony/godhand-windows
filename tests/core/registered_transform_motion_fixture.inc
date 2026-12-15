@@ -623,7 +623,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   transform_counter_component(e,&init.motion.motion,&finish,b,&effect);
   transform_sixc_component(e,&init.motion.motion,&finish,b,&effect);
   transform_heat_take_component(e,&finish,b);
-  if(!flags)transform_shockwave_component(p->disc,e,&finish,b);
+  if(!flags)transform_shockwave_component(p->disc,e,&finish,b,&init.motion.motion,&effect);
   transform_normal_combo_component(e,&finish,b,&init.motion.motion);
   transform_give7_component(e,&init.motion.motion,&finish,b,&effect);
   transform_reaction_component(call,&init.motion.motion,&finish,b);

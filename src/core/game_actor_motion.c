@@ -1064,6 +1064,23 @@ int gh_actor_motion_bound_transform_front(const gh_actor_motion *m,int strong)
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }
 
+/* Dependency 220: 43E8CC -> 24FE6C and 43EAAC -> 250498.
+ * Phase two retains the flight C1 until the landing bind succeeds. */
+static int transform_recoil_row(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,int landing)
+{
+ for(size_t row=landing?0x560:0x548;row<=(landing?0x568:0x558);row+=8)
+  if(registered_transform_row(b,row,motion,candidate))return 1;
+ return 0;
+}
+
+int gh_actor_motion_bound_transform_recoil(const gh_actor_motion *m,int landing)
+{
+ return bound_transform_call(m,landing?5:2)&&
+    transform_recoil_row(&m->b,m->motion.offset,m->sequence_offset,landing)&&
+    m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -1074,6 +1091,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(root&&b->model->root.size>=0x568&&half(root+0x2fe)==0x204&&half(root+0x2f4)==0x7000&&
     b->work&&b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))
   return registered_boss_counter_seek(b,motion,candidate,start,blend,flags);
+ if(flags==2&&!start&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
+    half(root+0x2f4)==0x0301&&!root[0x2f7]&&rd(root+0x17b4)==80&&
+    ((!root[0x2f6]&&blend==2)||(root[0x2f6]==2&&blend==5))&&
+    transform_recoil_row(b,motion,candidate,root[0x2f6]==2))return 1;
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
     root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
     registered_transform_row(b,0x1d60,motion,candidate))return 1;

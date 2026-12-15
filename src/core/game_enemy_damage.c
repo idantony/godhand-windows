@@ -2726,10 +2726,10 @@ int gh_enemy_registered_roulette_shockwave_take(const gh_enemy_actor *enemy)
         registered_shockwave_ledger(&enemy->entry,&enemy->hitareas.units[0],NULL);
 }
 
-static int transform_shockwave(const gh_enemy_entry *entry,const gh_hitarea_object *body,
+int gh_enemy_transform_shockwave_take(const gh_enemy_entry *entry,const gh_hitarea_object *body,
     const gh_title_player_view *player)
 {
-    return player&&gh_enemy_entry_has_registered_transform_resource(entry)&&
+    return entry&&body&&player&&gh_enemy_entry_has_registered_transform_resource(entry)&&
         registered_shockwave_ledger(entry,body,player);
 }
 
@@ -3461,7 +3461,7 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
        gh_hitarea_object_last_hit_actor(body,&source)||!(word(body->bytes+0x60)&1u))
         return stop(frontier,0x20a178);
     const uint16_t effect=half(body->bytes+0x46);
-    if(effect==0x27&&transform_shockwave(entry,body,player)){
+    if(effect==0x27&&gh_enemy_transform_shockwave_take(entry,body,player)){
         /* HIT_CHECK can revisit the completed Take while the effect (10)
          * or fallback bank0/program10 (11) is pending. */
         if(rank!=1||entry->b.init->heat[0x10]||word(player->bytes+0x5fc)||
@@ -5013,7 +5013,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int exhausted_transform=!enemy&&call->effect==0x2a&&!manager_active&&
         word(p+0x2f4)==0x0101&&half(p+0x54a)&&word(p+0x17b4)==5&&
         registered_transform_exhaustion(entry,body,player);
-    const int own_wave=!enemy&&call->effect==0x27&&transform_shockwave(entry,body,player);
+    const int own_wave=!enemy&&call->effect==0x27&&gh_enemy_transform_shockwave_take(entry,body,player);
     const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&(own_wave||exhausted_transform||registered_transform_triangle(entry,body,player)||
         ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
@@ -5462,12 +5462,18 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
 gh_actor_motion_status gh_enemy202_impact_position_00271518(gh_enemy_actor *enemy,
     float result[4], uint32_t *frontier)
 {
+    return gh_enemy_entry_impact_position_00271518(enemy?&enemy->entry:NULL,
+        enemy?&enemy->hitareas.units[0]:NULL,result,frontier);
+}
+
+gh_actor_motion_status gh_enemy_entry_impact_position_00271518(const gh_enemy_entry *entry,
+    const gh_hitarea_object *body,float result[4],uint32_t *frontier)
+{
     if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
     *frontier=0;
-    if(!enemy||!result||!enemy->entry.b.init)return GH_ACTOR_MOTION_ARGUMENT;
-    const gh_title_player_view *actor=&enemy->entry.object.view;
-    const gh_hitarea_object *body=&enemy->hitareas.units[0];
-    gh_game_init_state *init=enemy->entry.b.init;
+    if(!entry||!body||!result||!entry->b.init)return GH_ACTOR_MOTION_ARGUMENT;
+    const gh_title_player_view *actor=&entry->object.view;
+    gh_game_init_state *init=entry->b.init;
     const uint8_t *p=actor->bytes;
     const uintptr_t base = (uintptr_t)p, origin = (uintptr_t)actor->alias_f0;
     if (!p||actor->size<16||!body->bytes||body->size<0x2c||origin < base || origin - base > actor->size - 16)
@@ -5536,7 +5542,7 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
     if(call->effect==7&&!transform_punch)return stop(frontier,0x208be0);
     const int own_wave=call->effect==0x27;
     if(own_wave&&(call->phase<5||call->phase==6||call->phase>10||
-       !hitareas->created[0]||!transform_shockwave(entry,&hitareas->units[0],player)||
+       !hitareas->created[0]||!gh_enemy_transform_shockwave_take(entry,&hitareas->units[0],player)||
        word(p+0x2f4)!=0x301||word(p+0x17b4)!=80||!call->reacted||
        (half(p+0x3ac)&0x100u)||entry->b.init->heat[0x10]||word(player->bytes+0x5fc)))
         return stop(frontier,0x208be0);

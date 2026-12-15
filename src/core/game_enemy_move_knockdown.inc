@@ -45,6 +45,16 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
 static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *s,uint8_t *p)
 {
     const float override=number(word(p+0x1734)),timer=number(word(p+0x17cc));
+    /* 274E98 and 274150 exclude 220 before their respective AT queries.
+     * 2750CC selects 26F1D8, never the generic 17C1/distance draw. */
+    if(!s->enemy){
+        if(s->pending_ai_pc!=0x24f638||!gh_actor_motion_bound_transform_recoil(s->runtime.motion,1)||
+           !positive_hp(p)||!isfinite(override)||!isfinite(timer))
+            return stop(s,0x274fe8,GH_ACTOR_MOTION_UNSUPPORTED);
+        enemy_decision(p,1,override>0?0x14:timer>0?0xd:0xe,0);
+        if(override>0)put(p+0x54c,0x40a00000);
+        return GH_ACTOR_MOTION_OK;
+    }
     const float distance=number(word(p+0x618));
     if(!isfinite(override)||!isfinite(timer)||!isfinite(distance))
         return stop(s,0x274fe8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -386,8 +396,12 @@ static gh_actor_motion_status direct_damage_0028fb88(gh_enemy202_move *s,uint8_t
     unsigned amount,int from_player)
 {
     const gh_title_player_view *player=s->player;
-    const gh_boot_work *work=s->enemy->b.entry.work;
-    const uint32_t vtable=s->enemy->entry.object.view.original_vtable214;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    if(!entry||!entry->b.work||entry->object.view.bytes!=p||
+       (from_player&&(!s->enemy||entry!=&s->enemy->entry)))
+        return stop(s,0x28fb88,GH_ACTOR_MOTION_UNSUPPORTED);
+    const gh_boot_work *work=entry->b.work;
+    const uint32_t vtable=entry->object.view.original_vtable214;
     const uint8_t *method=elf_span(s->elf,s->elf_bytes,vtable+0xa8,8);
     if(vtable!=0x4479c8||word(p+0x214)!=vtable||!method||word(method)!=0||
         word(method+4)!=0x28fb88||(from_player&&(!player||!player->bytes||
@@ -412,8 +426,8 @@ static gh_actor_motion_status direct_damage_0028fb88(gh_enemy202_move *s,uint8_t
 /* The counter uses the existing Give unit registered at original +690. */
 static gh_actor_motion_status body_give_00262750(gh_enemy202_move *s, uint8_t *p,unsigned mode)
 {
-    gh_enemy_hitareas *areas=&s->enemy->hitareas;
-    const gh_title_player_view *actor=&s->enemy->entry.object.view;
+    gh_enemy_hitareas *areas=s->runtime.hitareas;
+    const gh_title_player_view *actor=&s->runtime.entry->object.view;
     const gh_hitarea_object *give=&areas->units[5];
     gh_title_player_view *owner=NULL;
     const uint8_t *record;
@@ -439,7 +453,7 @@ static gh_actor_motion_status body_give_00262750(gh_enemy202_move *s, uint8_t *p
         if(gh_hitarea_node_at(give,1,&next,&other)!=GH_HITAREA_BOUNDS)
             return stop(s,0x1fd820,GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    const int charge=mode==1&&s->pending_ai_pc==0x224090&&charge_owner_00224090(&s->enemy->entry,p);
+    const int charge=mode==1&&s->pending_ai_pc==0x224090&&charge_owner_00224090(s->runtime.entry,p);
     put_half(give->bytes+0x46,charge?0x2f:0x2e);
     put(give->bytes+0x4c,charge?20:mode==2||mode==4?1:10);
     if(gh_hitarea_object_set_active_001fd668(give,1,&pc))

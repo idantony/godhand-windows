@@ -2486,8 +2486,23 @@ static int em0a_core_attack_source(const struct voice *v,int16_t program)
     ((state==0x1500||state==0x6c00)&&actor[0x2f6]==1&&!actor[0x2f7]);
 }
 
+/* Both CORE requests precede the new motion. The local voice follows the
+ * 24FFAC C1 bind, so it must also witness that particular flight row. */
+static int transform_recoil_voice_owner(const struct voice *v)
+{
+ const gh_actor_model *model=v->model;
+ if(!v->direct_request||!v->source_owner||v->part_index!=-1||!model||!model->enemy_entry||
+    model!=&model->enemy_entry->initialize.model.model||!model->root.bytes||
+    model->root.size<0x17b8||!gh_enemy_entry_has_registered_transform_resource(model->enemy_entry))return 0;
+ const uint8_t *p=model->root.bytes;
+ return h(p+0x2f4)==0x0301&&p[0x2f6]<=1&&!p[0x2f7]&&
+    (int16_t)h(p+0x54a)>0&&w(p+0x17b4)==80&&(w(p+0x16d0)&0x1000u);
+}
+
 static int heavy_recoil_voice_source(const struct voice *v)
 {
+ if(!v->requested_bank&&(v->requested_program==0x2b||v->requested_program==0x2e)&&
+    transform_recoil_voice_owner(v))return 1;
  const uint8_t *boss=r103_boss_voice_actor(v);
  const uint8_t *em03=r104_em03_voice_actor(v);
  if(em03&&v->model->root.size>=0x17b8&&w(em03+0x17b4)==80)boss=em03;
@@ -3123,6 +3138,22 @@ static int registered_transform_step_origin(const struct voice *v,const gh_seque
     c->flags==motion->flags&&c->flags==(m->root.bytes[0x17c3]?2u:0u);
 }
 /* Authored EM20 idle-motion cue 0x11 uses two slots with one sample. */
+/* 24FFB4/24FFE0 read the actor's local 0C. EM20.SES selects sample 9,
+ * not the EM00 or EM0A descriptor. Keep the resolved bank and full tuple. */
+static int transform_recoil_cue(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *p,const uint8_t *sample)
+{
+ int32_t slot=-1;
+ if(program!=12||v->requested_program!=12||v->requested_bank!=bank||bank<4||
+    !transform_recoil_voice_owner(v)||w(v->model->root.bytes+0x424)||
+    !gh_actor_motion_bound_transform_recoil(v->model->motion_owner,0)||
+    gh_enemy_se_resolve_002cb418(v->model->enemy_entry->b.banks,0x220,&slot)||slot!=bank)return 0;
+ return w(p)==(0x000c0000u|(uint16_t)bank)&&w(p+4)==0x02280009u&&w(p+8)==0x255u&&
+    w(p+12)==0x00100000u&&w(p+16)==0x00780078u&&w(p+20)==0x005a0040u&&
+    !w(p+24)&&!w(p+28)&&w(p+32)==0x00030005u&&w(p+36)==0x400u&&w(p+40)==0xffffu&&!w(p+44)&&
+    (!sample||(w(sample)==0xd640u&&w(sample+4)==11025u&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+}
+
 static int r100_devil_idle_cue(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
@@ -4353,6 +4384,9 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int devil_rise=r100_devil_rise_cue(candidate,bank,program,p,NULL);
  if(devil_rise&&!r100_devil_rise_cue(candidate,bank,program,p,descriptor.data))
   return PCM_UNSUPPORTED();
+ const int transform_recoil=transform_recoil_cue(candidate,bank,program,p,NULL);
+ if(transform_recoil&&!transform_recoil_cue(candidate,bank,program,p,descriptor.data))
+  return PCM_UNSUPPORTED();
  const int devil_idle=r100_devil_idle_cue(candidate,bank,program,p,NULL);
  if(devil_idle&&!r100_devil_idle_cue(candidate,bank,program,p,descriptor.data))
   return PCM_UNSUPPORTED();
@@ -4502,7 +4536,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   return PCM_UNSUPPORTED();
  if(finite_sequence||roulette_windup||centered_motion||finish_voice||heat_aura||boosted_impact||impact_voice||reaction_voice||ema2_voice||ema2_timer_voice||timed_voice||footstep||sequence_voice||attack_core||evade_voice||
     local_cue_voice||weapon_swing||weapon_contact||turn_core||attack_voice||death_voice||knockdown_core||player_hurt||recovery||
-    devil_spawn||devil_rise||devil_idle||devil_ranged||devil_retreat||em0a_attack_voice||
+    devil_spawn||devil_rise||devil_idle||devil_ranged||devil_retreat||transform_recoil||em0a_attack_voice||
     close_impact||hurt5_impact||ground_impact||item_drop||player_weapon_impact||pressure_cue||grenade_cue||object_cue||om363_ground||ticket||mount_fall_sample)candidate->combat_profile=1;
  /* The admitted cue keeps its spatial mix when 2CE488 detaches the actor. */
  candidate->door_spatial=(uint8_t)(door||prop_break_room||om310_rocker);
@@ -5517,6 +5551,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
      !r103_paired_attack_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !r100_devil_rise_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !r100_devil_idle_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
+     !transform_recoil_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !r100_devil_retreat_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !enemy_attack_sequence_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !em0a_attack_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
