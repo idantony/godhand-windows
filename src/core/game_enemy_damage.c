@@ -4999,7 +4999,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             counter_resource->file_extent<=counter_resource->size&&
             enemy->motion.motion.b.resource==counter_resource->bytes&&
             enemy->motion.motion.b.resource_bytes==counter_resource->file_extent;
-        if (!triangle && counter_selector && rank >= 2 && !opening_collateral_counter&&!boss_square_counter&&!evade){
+        /* 21A654's unarmed EM00 row 1AC, before its first SEQ interval.
+         * 431EB0[7-1] -> 20CE34, dep200 -> 20CE78: selector 1 at rank
+         * two uses the same 20CEE8 low-five-bit probe as the twins. */
+        const gh_actor_motion *attack=&enemy->motion.motion;
+        const int em00_close_counter=rank==2&&source==player&&opening_move==0x00011500u&&
+            behavior==0x04200002u&&status==0x08000400u&&
+            registered_em00_square(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(counter_model)&&
+            gh_enemy_entry_model_has_registered_resource(counter_model)&&owned_reaction_invocation(enemy)&&
+            attack->sequence_time>=0&&attack->sequence_time<10&&arena_motion_sample(attack,p,0x1ac,10,4,0);
+        const int square_probe=opening_collateral_counter||boss_square_counter||em00_close_counter;
+        if (!triangle && counter_selector && rank >= 2 && !square_probe&&!evade){
 #ifdef GH_NATIVE_STARTUP_QA
             fprintf(stderr,"QA_COUNTER_PROBE_STOP {\"pc\":\"0020CD00\",\"handle\":%u,\"rank\":%u,"
                 "\"effect\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,\"take_flags\":%u,"
@@ -5045,7 +5055,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(command7)goto d140_finished;
         const float block = number(p + 0x1740);
         if (!isfinite(block)) return stop(frontier, 0x20d140);
-        if(boss_recovery||opening_collateral_counter||boss_square_counter||evade){
+        if(boss_recovery||square_probe||evade){
             /* 20CD00 handles the rank/selector-specific second probe. */
             const float face=number(p+0x760),rate=number(p+0x5a8),stun=number(p+0x17cc);
             if(!isfinite(face)||!isfinite(rate)||!isfinite(stun))
