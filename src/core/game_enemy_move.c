@@ -9348,7 +9348,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     /* 23D9C4 selects own220 1D60/1D64. The actor is a runtime view,
      * with no ordinary gh_enemy_actor wrapper. Share impact and Give. */
     const int transform=!enemy&&registered_devil_resource(s)&&positive_hp(p)&&
-        !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&heat_category(s)==1&&
+        !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&heat_category(s)&&
         entry->resource.file_extent>=0x1d68;
     const size_t row=transform?0x1d60:md2_owner?0xb64:(normal_default||md1_owner)?0x3bc:0x1b90;
     const int issued=md1_owner||md2_owner||transform;
@@ -9372,7 +9372,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         ((!md1_owner&&retained_state==0x4500u)||retained_state==0x1500u||retained_state==0x4b00u||
          (enemy&&!issued&&heat_category(s)==2&&(retained_state==0x01000a00u||retained_state==0x1600u))||
          (retained_issued&&!md1_owner&&(retained_state==0x01000800u||retained_state==0x01000a00u||
-            (transform&&retained_state==0x01001200u))));
+            (transform&&(retained_state==0x01001200u||retained_state==0x1600u)))));
     const int resumed_default_root=retained_default&&(tail==ROTATE||tail==TRANSLATE)&&retained_state==0x1500u;
     if(resumed_default||(retained_boss&&body_tail&&retained_state==0x1600u))
         return advance_state0_tail(s,p);
@@ -9508,7 +9508,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             return default_deflect_frontier(s,0x26ee40);
         const unsigned rank=heat_category(s);
         const int boss=enemy&&r103_arena_boss(entry);
-        if(!rank||word(p+0x6ec)||(rank>1&&!(normal_default&&rank==2)&&(word(p+0x2f4)!=0x00016f00u||
+        if(!rank||word(p+0x6ec)||(rank>1&&!transform&&!(normal_default&&rank==2)&&(word(p+0x2f4)!=0x00016f00u||
            !(half(p+0x3ac)&0x10u)||!(arena_md2?issued_bound:boss&&registered_boss_deflect(s,p)))))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
@@ -9532,13 +9532,20 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             }
         }
         if(transform){
-            /* 43B330[220-200] -> 23E524. Rank one chooses retreat
-             * on MT % 6 == 0, otherwise melee. Both skip root delta. */
+            /* 43B330[220-200] -> 23E524. Retreat exits before the rank
+             * test. The two melee branches use different unsigned draws.
+             * All three decisions skip the root update at 23E648. */
             uint32_t roll;
             if(gh_game_mt_next_0030f348(&random,&roll))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(roll%6u==0){
+                selector=0x12;
+                variant=1;
+            }else if(rank>=2){
+                if(gh_game_mt_next_0030f348(&random,&roll))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+                if(rank==5?roll%6u!=0:!(roll&3u))selector=0x16;
+            }
             entry->b.init->random=random;
-            if(roll%6u==0)enemy_decision(p,0,0x12,1);
-            else enemy_decision(p,0,0x15,0);
+            enemy_decision(p,0,selector,variant);
             s->substate67_phase=0x6f;
             s->substate67_stage=5;
             return advance_state0_tail(s,p);

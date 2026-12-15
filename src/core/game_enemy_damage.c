@@ -4817,7 +4817,9 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
              * stored facing angle. Validate both before publishing damage. */
             float from[3],to[3],angle;
             const float face=number(p+0x760);
-            if(rank!=1||entry->b.init->heat[0x10]||(flags&0x100u)||
+            /* 20B138 goes directly to 20B1E8 when expired, at every rank.
+             * With time left, ranks 1 and 2 skip the extra 20B168 draw. */
+            if((counter_timer>0&&rank>=3)||entry->b.init->heat[0x10]||(flags&0x100u)||
                (word(p+0x16d4)&0x42000u)||!entry->object.view.alias_f0||!player->alias_f0||
                !isfinite(face)||!isfinite(number(p+0x173c))||face>=1.5707964f)
                 return stop(frontier,0x20b140);

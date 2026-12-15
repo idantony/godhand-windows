@@ -168,6 +168,52 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
   fprintf(stderr,"TRANSFORM_DEFLECT_GIVE status%u pc%X state%X\n",produced,deflect.frontier,word(a+0x2f4));
   CHECK(word(a+0x2f4)==0x00016f00&&death_half(live->devil_hitareas->units[3].bytes+0x46)==0x49&&
    !word(live->devil_hitareas->units[3].bytes+0x4c));
+  /* Use the live Give49 owner and original 1D60 call above. Stop on
+   * the first fade operand after the decision and check a suspended retry. */
+  {
+   const gh_game_mt old_random=init->random;
+   uint8_t original[GH_EM202_BYTES];memcpy(original,a,sizeof(original));
+   const uint16_t old_score=(uint16_t)death_half(b->entry.save.bytes+0x1c);
+   const uint16_t score[]={0,1000,3000,4000};
+   for(unsigned tier=0;tier<4;tier++){
+    unsigned seen=0;
+    for(unsigned seed=0;seed<256;seed++){
+     gh_game_mt_seed_0030f2b0(&init->random,seed);
+     gh_game_mt expected=init->random;uint32_t draw;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+     if(!(draw&3u))continue; /* isolate the direct 23E524 dispatch */
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+     unsigned choice=0x01001200u;
+     if(draw%6u){
+      choice=0x1500;
+      if(tier){
+       CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+       if(tier==3?draw%6u!=0:!(draw&3u))choice=0x1600;
+      }
+     }
+     const unsigned bit=choice==0x01001200u?1u:choice==0x1500?2u:4u;
+     if(seen&bit)continue;
+     memcpy(a,original,sizeof(original));memcpy(b->entry.save.bytes+0x1c,score+tier,2);
+     memcpy(a+0x16d0,&(uint32_t){0x04202502},4);memcpy(a+0x1704,&(uint32_t){0x7fc00000},4);
+     memcpy(a+0x3ac,&(uint16_t){0x10},2);memcpy(a+0x16dc,&(uint32_t){1},4);
+     gh_enemy202_move decide={.stage=10,.pending_ai_pc=0x23d7d0,.substate67_stage=107,
+      .player_aux_698_known=1,.devil_selector=transform_take_unused_selector};
+     for(unsigned retry=0;retry<2;retry++){
+      const gh_actor_motion_status state=gh_enemy_devil_move_00208be0(&decide,&runtime,&player.view,elf,elf_size);
+      if(decide.frontier!=0x26ea50)fprintf(stderr,"deflect rank tier%u choice%X retry%u pc%X stage%u state%X\n",
+       tier,choice,retry,decide.frontier,decide.substate67_stage,word(a+0x2f4));
+      CHECK(state==GH_ACTOR_MOTION_UNSUPPORTED&&decide.frontier==0x26ea50&&
+       decide.substate67_phase==0x6f&&decide.substate67_stage==5&&word(a+0x2f4)==choice&&
+       death_half(a+0x17ca)==30&&!word(a+0x16dc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+     }
+     seen|=bit;
+     if(seen==(tier?7u:3u))break;
+    }
+    CHECK(seen==(tier?7u:3u));
+   }
+   init->random=old_random;memcpy(a,original,sizeof(original));memcpy(b->entry.save.bytes+0x1c,&old_score,2);
+   puts("PASS 220 deflect retreat and both melee choices at all reachable score tiers, suspended fade and full MT");
+  }
   CHECK(!gh_title_player_construct_00107e40(p,sizeof(p),&player.view));memcpy(p+0x548,&(uint32_t){0x00640064},4);
   memcpy(player.view.alias_f0,entry->object.view.alias_f0,16);memset(p+0x54c,0,4);
   memset(init->heat,0,sizeof(init->heat));memcpy(init->heat,&(float){100},4);

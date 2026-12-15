@@ -172,6 +172,7 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
  /* A second contact during the same 69 reaction has a separate timer
   * branch. Use the original collision record even after a skill change. */
  float saved_xyz[3];memcpy(saved_xyz,e->object.view.alias_f0,12);
+ for(unsigned rank=1;rank<=2;rank++)
  for(unsigned variant=0;variant<2;++variant)
  for(unsigned selector=0;selector<4;++selector)for(unsigned test=0;test<7;++test){
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
@@ -189,7 +190,7 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
   gh_game_mt_seed_0030f2b0(&init->random,3);gh_game_mt expected=init->random;
   uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
   gh_enemy202_hit_call call={0};const gh_actor_motion_bindings previous=motion->b;motion->b.sound=NULL;
-  gh_actor_motion_status status=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc);
+  gh_actor_motion_status status=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,rank,&pc);
   if(test>=3){
    TM_CHECK(status&&!call.phase&&!memcmp(before,a,sizeof(before))&&!word(init->heat+4));
   }else if(test==2){
@@ -199,7 +200,7 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
       word(a+0x173c)==0x3f800000&&word(a+0x2f4)==0x01006900&&!memcmp(&expected,&init->random,sizeof(expected)));
    motion->b.sound=transform_normal_counter_cue;motion->b.sound_context=e;
    TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&
-    !gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+    !gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,rank,&pc)&&
     !call.reacted&&call.phase==5&&a[0x17bf]==draw%3&&word(a+0x173c)==0x3f800000);
   }else{
    TM_CHECK(!status&&call.phase==5&&call.reacted&&word(a+0x2f4)==0x6f00&&word(a+0x17b4)==base_power);
