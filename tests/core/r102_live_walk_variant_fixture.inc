@@ -9,7 +9,7 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
  unsigned room,unsigned request,unsigned variant)
 {
  const int slope=request==0x52;
- const unsigned program=request+variant,slot=(slope?57:23)+variant;
+ const unsigned program=request+variant,slot=(slope?57:request==0x46?47:23)+variant;
  const unsigned authored=slope?50:25,faded=slope?45:22;
  gh_sound_span programs,sys,samples,afd;
  C(!gh_audio_bank_views(registry,0,&programs,&sys,&samples,&afd));
@@ -92,6 +92,8 @@ static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *di
  for(unsigned variation=0;variation<2;variation++){
   check_live_walk(registry,disc,0x100,0x1e,variation);
   check_live_walk(registry,disc,0x102,0x1e,variation);
+  check_live_walk(registry,disc,0x100,0x46,variation);
+  check_live_walk(registry,disc,0x102,0x46,variation);
  }
  /* R102 JMP1 at 9041 and 9043 retains both floor-four variants. */
  check_live_walk(registry,disc,0x102,0x52,0);

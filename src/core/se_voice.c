@@ -6889,24 +6889,17 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
       w(p+16)==0x00190019&&w(p+20)==0x005a0040&&w(p+24)==0x0080ff80&&
       !w(p+28)&&w(p+32)==(variant?5u:0x105u)&&w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
   }
-  if(room!=0x102)return 0;
-  /* The R102 return ramp selects CORE52 or its 53 variant. The active
-   * voice already owns the selected PCM and pitch when JMP1 fades. */
-  if(live_player&&v->requested_program==0x52&&(v->info.program==0x52||v->info.program==0x53)){
-   const unsigned variant=v->info.program-0x52;
-   return v->info.sample_slot==57u+variant&&v->flags1c==5&&w(p)==(0x52u+variant)<<16&&
-      w(p+4)==0x021c0039u+variant&&w(p+8)==0x41&&w(p+12)==0x00200000&&
-      w(p+16)==0x00320032&&w(p+20)==0x005a0040&&w(p+24)==0x0100ff00&&!w(p+28)&&
-      w(p+32)==(variant?5u:0x105u)&&w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44);
-  }
-  /* The actual finite CORE46 player step survives the R102 map fade.
-   * Keep its native instance/pitch and use the existing original +64 gain. */
-  const int retained_walk=!v->requested_bank&&v->requested_program==0x46&&
-      v->info.program==0x46&&!v->external_channels&&!v->info.position_mode&&
-      v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
-      w(v->descriptor)==0x00460000u&&w(v->descriptor+4)==0x021c002fu&&
-      w(v->descriptor+8)==0x41u&&w(v->descriptor+12)==0x00200000u;
-  return retained_walk&&w(v->descriptor+0x10)==0x00190019u;
+  /* CORE46/47 and the R102 ramp's 52/53 use the same pitch,
+   * envelope and gain flags. Their sample slots and volumes differ. */
+  const int ramp=room==0x102&&v->requested_program==0x52;
+  if(!live_player||(!ramp&&v->requested_program!=0x46))return 0;
+  const unsigned variant=(unsigned)v->info.program-(unsigned)v->requested_program;
+  const unsigned slot=(ramp?57u:47u)+variant;
+  return variant<=1&&v->info.sample_slot==slot&&v->flags1c==5&&
+     w(p)==(uint32_t)v->info.program<<16&&w(p+4)==0x021c0000u+slot&&
+     w(p+8)==0x41&&w(p+12)==0x00200000&&w(p+16)==(ramp?0x00320032u:0x00190019u)&&
+     w(p+20)==0x005a0040&&w(p+24)==0x0100ff00&&!w(p+28)&&
+     w(p+32)==(variant?5u:0x105u)&&w(p+36)==0x400&&w(p+40)==0xffff&&!w(p+44);
  }
 
  if(room!=0x102)return 0;
