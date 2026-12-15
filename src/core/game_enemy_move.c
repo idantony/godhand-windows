@@ -4881,28 +4881,28 @@ static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
  * Its raw word remains zero while the runtime owns the attachment. */
 /* The same unarmed MD1 stays registered from 253DE8 through 257948.
  * Keep the current Take distinct from the equipped 361 recovery. */
-static int registered_md1_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_enemy_timers *t=s->runtime.timers;
-    if(!s->enemy||entry!=&s->enemy->entry||t!=&s->enemy->timers||
-       entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
+    if(!s->enemy||entry!=&s->enemy->entry||t!=&s->enemy->timers)return 0;
+    const int md0=entry->request.dependency_kind==0x200;
+    if(md0){
+        if(s->runtime.motion!=&s->enemy->motion.motion||!registered_unarmed_em00_choice_owner(s,p))return 0;
+    }else if(entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
        entry->initialize.model.occurrence!=1||entry->object.view.bytes!=p||
-       word(p+0x564)!=0x203||!gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)||
-       entry->resource.file_extent<0x5f0||invalid_registered_motion_witness(s)||
+       word(p+0x564)!=0x203||!gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model))return 0;
+    if(entry->resource.file_extent<0x5f0||invalid_registered_motion_witness(s)||
        !same_wait_resource(s,entry)||!registered_own_motion_resource(s)||
        word(p+0x6ec)||word(p+0x6f0)||word(p+0x708)||t->held||t->loose||
        t->room_weapon_handle||t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_drop_stage||
        p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||
        word(p+0x17ac)>half(p+0x548))return 0;
-    /* A second Give12 on SEQ4 can leave 0701 in progress. Only the
-     * issued row can survive this replacement of the original power. */
     const unsigned power=word(p+0x17b4);
-    if(half(p+0x2f4)==0x1401)
+    if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8))
         return power==12&&word(p+0x17ac)==half(p+0x54a)&&entry->resource.file_extent>=0x620;
-    return (power==24||power==12)&&word(p+0x17ac)==half(p+0x54a)+power;
+    return (power==24||(power==12&&(!md0||p[0x17b8]==1)))&&word(p+0x17ac)==half(p+0x54a)+power;
 }
-
 static int registered_md1_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_enemy_actor *enemy=s->enemy;
@@ -4930,7 +4930,7 @@ static int registered_em00_getup_resource(const gh_enemy202_move *s)
  const uint8_t *p=entry->object.view.bytes;
  if(entry->request.dependency_kind==0x203){
     const gh_enemy_timers *t=&s->enemy->timers;
-    if(!t->held)return registered_md1_unarmed_recovery(s,p);
+    if(!t->held)return registered_unarmed_recovery(s,p);
     return registered_md1_recovery(s,p)&&positive_hp(p)&&s->runtime.motion->b.model==model&&
        entry->resource.file_extent>=0x7b4&&!t->room_weapon_stage&&!t->room_weapon_drop_stage&&
        !t->room_weapon_handle&&!t->room_weapon_factory&&registered_md1_attached(entry,t);

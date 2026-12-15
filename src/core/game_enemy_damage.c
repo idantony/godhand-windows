@@ -1112,24 +1112,33 @@ static int r105_grounded_rise(const gh_enemy_actor *enemy,const uint8_t *p,unsig
     arena_motion_sample_flags(m,p,0x368,10,m->flags,2,0x208);
 }
 
-/* 20B6BC restores HP on a successful grounded counter. The
- * issued get-up still supplies the mirror before 2740D8 chooses again. */
-/* Only the restored 20B630 contact can start 259A88 on outgoing
- * MD1 row 368. After the mirror draw, the issued call owns the side. */
-int gh_enemy_md1_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+/* 257948 uses the same unarmed 368 pair for MD0 and MD1. The
+ * completed sample owns SEQ208 even as +430 advances past its end. */
+static int unarmed_rise_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ const unsigned dep=entry->request.dependency_kind;
+ const gh_enemy_timers *t=&enemy->timers;
+ return ((dep==0x200&&!entry->initialize.model.occurrence)||
+         (dep==0x203&&entry->initialize.model.occurrence==1))&&word(p+0x564)==dep&&
+    !entry->request.dependency_flags&&!t->held&&!t->loose&&!t->room_weapon_drop_stage&&
+    !t->room_weapon_handle&&!t->room_weapon_stage&&!t->room_weapon_factory&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&p[0x17c3]<=1&&
+    isfinite(number(p+0x17cc))&&owned_reaction_invocation(enemy)&&
+    arena_motion_sample_flags(&enemy->motion.motion,p,0x368,10,2u*p[0x17c3],2,0x208);
+}
+
+/* 20B6BC restores HP before 2740D8 draws a fresh mirror. */
+int gh_enemy_unarmed_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
  if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x1867)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
- return word(p+0x2f4)==0x1401&&word(p+0x564)==0x203&&enemy->entry.initialize.model.occurrence==1&&
-    !enemy->timers.held&&!enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage&&
-    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+ return word(p+0x2f4)==0x1401&&
     half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
     word(p+0x17b4)==12&&!p[0x1866]&&word(p+0x54c)==0x40a00000u&&
-    word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&p[0x17c3]<=1&&
-    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&
+    word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&number(p+0x17cc)<=0&&
     registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
-    registered_default_triangle_owner(enemy,p,0x12)&&owned_reaction_invocation(enemy)&&
-    arena_motion_sample_flags(&enemy->motion.motion,p,0x368,10,2u*p[0x17c3],2,0x208);
+    registered_default_contact_owner(enemy,p,0x12)&&unarmed_rise_sample(enemy,p);
 }
 
 int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -2139,6 +2148,15 @@ static int registered_md4_death_take(const gh_enemy_actor *enemy,const uint8_t *
     owned_reaction_invocation(enemy)&&default_landed_sample(m,p);
 }
 
+/* 20B798 restarts 0701 from the outgoing rise. A continuing
+ * airborne retake already has a bound 5E0/5E8 instead. */
+static int declined_unarmed_rise(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ return word(p+0x2f4)==0x701&&p[0x17b8]==1&&half(p+0x54a)&&
+    word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548)&&
+    registered_default_contact_owner(enemy,p,0x12)&&unarmed_rise_sample(enemy,p);
+}
+
 /* 2090C4 has ticked both timers and cleared 16D4:400. The hit
  * ledger belongs to the first 253DE8 only, until C1 takes ownership. */
 int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -2153,13 +2171,14 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
     entry->initialize.model.occurrence==0&&word(p+0x564)==0x200&&
     gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
     !word(p+0x6ec)&&word(p+0x2f4)==0x701&&half(p+0x17ca)==9&&p[0x17b0]==14&&
-    half(p+0x54a)&&word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
-    word(p+0x17ac)<=half(p+0x548)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
-    (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
-    /* 4B's 50C windup acquires SEQ100 after the early grab window.
-     * The interrupted grab and the ordinary swings share 253DE8. */
-    (md0_attack_sample(&enemy->motion.motion,p,0,1,half(p+0x3ac))||
-     arena_motion_sample(&enemy->motion.motion,p,0x50c,10,4,0x900))&&
+    half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+    (word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
+     (word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
+      (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
+      /* 4B's 50C windup acquires SEQ100 after the early grab window. */
+      (md0_attack_sample(&enemy->motion.motion,p,0,1,half(p+0x3ac))||
+       arena_motion_sample(&enemy->motion.motion,p,0x50c,10,4,0x900))))&&
     registered_triangle_take(enemy,p)&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
@@ -2172,7 +2191,8 @@ int gh_enemy_em03_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
  const gh_title_player_view *source=NULL;
  return gh_enemy_entry_model_is_default_counter(model)&&model->motion_owner==&enemy->motion.motion&&
     model->root.size>0x17cb&&half(p+0x17ca)==9&&p[0x17b0]==14&&
-    unarmed_md1_critical_sample(model,1)&&registered_triangle_take(enemy,p)&&
+    (unarmed_md1_critical_sample(model,1)||
+     (enemy->entry.request.dependency_kind==0x203&&declined_unarmed_rise(enemy,p)))&&registered_triangle_take(enemy,p)&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
@@ -5925,16 +5945,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
-        /* 20B528 checks the sampled 8 bit even if 28FB88 just clamped
-         * HP to zero. During the unarmed 368 rise, 208 ends at frame
-         * 25. The cursor can already point at frame 26. */
-        const int md1_rise=rank==1&&dependency==0x203&&canonical_triangle&&source==player&&
-            enemy->entry.initialize.model.occurrence==1&&!enemy->timers.held&&!enemy->timers.loose&&
-            !enemy->timers.room_weapon_drop_stage&&word(p+0x2f4)==0x10d01&&p[0x17c3]<=1&&
-            behavior==0x04200002u&&status==0x08000000u&&saved_hp<=half(p+0x548)&&
-            isfinite(number(p+0x17cc))&&owned_reaction_invocation(enemy)&&
-            arena_motion_sample_flags(fall_motion,p,0x368,10,2u*p[0x17c3],2,0x208);
-        const int grounded_kick=(md1_rise||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
+        /* 20B528 checks bit 8 even when 28FB88 just clamped HP to zero. */
+        const int unarmed_rise=rank==1&&effect==0x12&&source==player&&
+            word(p+0x2f4)==0x10d01&&saved_hp<=half(p+0x548)&&
+            registered_default_contact_owner(enemy,p,effect)&&unarmed_rise_sample(enemy,p);
+        const int grounded_kick=(unarmed_rise||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
         if(corpse_sequence||grounded_kick){

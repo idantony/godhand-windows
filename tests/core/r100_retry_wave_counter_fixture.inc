@@ -106,6 +106,63 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   memcpy(e,recoil,entry->object.view.size);*m=before;
   for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
  }
+ /* 257948 -> 20B528. The outgoing get-up owns the last SEQ208
+  * sample, including the frame whose next cursor has already left it. */
+ gh_game_init_state *rise_init=malloc(sizeof(*rise_init));CHECK(rise_init);*rise_init=*init;
+ memcpy(score,&(uint16_t){0},2);
+ for(unsigned trial=0;trial<4;trial++){
+  const unsigned mirror=trial&1,flip=trial>>1;
+  gh_actor_motion_call rise={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&rise,m,&m->b,word(r+0x368),word(r+0x36c),0,10,2*mirror,1)&&
+    !gh_actor_motion_call_step_002a8578(&rise)&&rise.complete);
+  const unsigned hp=mirror?38:24;
+  memcpy(e+0x2f4,&(uint32_t){0x10d01},4);
+  memcpy(e+0x54a,&(uint16_t){hp},2);memcpy(e+0x17ac,&(uint32_t){hp+12},4);
+  memcpy(e+0x3ac,&(uint16_t){0x208},2);e[0x17c3]=mirror;e[0x17b8]=1;
+  m->sequence_time=mirror?25:3;memcpy(e+0x41c,&m->sequence_time,4);
+  memcpy(e+0x430,&(float){m->sequence_time+1},4);
+  gh_game_mt mt;uint32_t roll,pc=0;
+  for(unsigned seed=0;;seed++){
+   CHECK(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);mt=init->random;
+   CHECK(!gh_game_mt_next_0030f348(&mt,&roll));
+   if(((roll&7u)==0)==flip)break;
+  }
+  gh_enemy202_hit_call hit={0};
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc);
+  if(rc||hit.reacted==flip)fprintf(stderr,"MD0 rise Take %u pc%X phase%u hp%u action%X\n",trial,pc,hit.phase,death_half(e+0x54a),word(e+0x2f4));
+  CHECK(!rc&&hit.phase==5&&hit.reacted==!flip&&word(e+0x2f4)==(flip?0x1401u:0x701u)&&
+    death_half(e+0x54a)==(flip?hp:hp-12)&&word(e+0x17ac)==hp&&word(e+0x17b4)==12&&
+    !memcmp(&mt,&init->random,sizeof(mt)));
+  e[0x17b0]=14;e[0x17ca]=9;
+  for(unsigned bad=0;bad<6;bad++){
+   if(!bad)m->original_call.candidate_offset++;
+   if(bad==1)e[0x41c]^=1;
+   if(bad==2)e[0x17c3]^=1;
+   if(bad==3)e[0x17ac]++;
+   if(bad==4)enemy->timers.room_weapon_handle=7;
+   if(bad==5){if(flip)e[0x1866]=1;else e[0x17ca]=10;}
+   gh_enemy202_move denied={.stage=8,.dispatch_pc=0x24c0f0};
+   CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,elf_size)&&
+     denied.frontier==0x24c0f0&&!denied.substate67_motion.active&&!memcmp(&mt,&init->random,sizeof(mt)));
+   m->original_call.candidate_offset=m->sequence_offset;memcpy(e+0x41c,&m->sequence_time,4);
+   e[0x17c3]=mirror;e[0x17ac]=hp;enemy->timers.room_weapon_handle=0;e[0x1866]=0;e[0x17ca]=9;
+  }
+  if(flip)CHECK(!gh_game_mt_next_0030f348(&mt,&roll));
+  gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
+  rc=gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size);
+  const unsigned row=flip?0x618:mirror?0x5e8:0x5e0;
+  if(next.frontier!=(flip?0x26ef60:0x2a8608))fprintf(stderr,"MD0 rise Move %u pc%X phase%u state%X mirror%u\n",
+     trial,next.frontier,next.state1_phase,word(e+0x2f4),e[0x17c3]);
+  CHECK(rc&&next.frontier==(flip?0x26ef60:0x2a8608)&&m->motion.offset==word(r+row)&&
+    m->sequence_offset==word(r+row+4)&&m->original_call.complete&&m->original_call.release_previous&&
+    m->original_call.blend_frames==(flip?3:5)&&m->original_call.flags==2*(flip?(roll&1u):mirror)&&
+    !memcmp(&mt,&init->random,sizeof(mt)));
+  *init=*rise_init;*m=before;memcpy(e,recoil,entry->object.view.size);
+  memcpy(enemy->hitareas.units[0].bytes,triangle_body,sizeof(triangle_body));
+  for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
+ }
+ free(rise_init);memcpy(score,&(uint16_t){1000},2);
+ puts("PASS MD0 rising Give12: 368 -> 618 or 5E0/5E8, both sides, HP, Take timers and draw parity");
  free(recoil);
  gh_actor_motion_call bind={0};uint32_t pc=0,draw;int ended=0;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x2e8),word(r+0x2ec),0,2,0,1)&&
