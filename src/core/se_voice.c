@@ -45,6 +45,7 @@ struct voice {
  const uint8_t *counter_resource;
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
+ uint8_t registered_transform_fade;
  uint8_t registered_om363_ground;gh_object_view om363_resource;
  uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
  uint8_t registered_em00_parry,registered_r103_md1_deflect,registered_r103_md2_deflect,registered_r103_md2_air,registered_r103_boss_air;gh_object_view parry_resource;
@@ -2771,6 +2772,33 @@ static int finite_voice_owner(const gh_se_voice_engine *s,const struct voice *v,
  return gh_enemy_se_banks_uses_registry(entry->b.banks,s->registry)&&
     !gh_enemy_se_resolve_002cb418(entry->b.banks,w(v->model->root.bytes+0x564),&bank)&&bank==v->info.bank;
 }
+/* 25F9D8/25F9FC, in that order, after the shared +608 timer reaches
+ * exactly zero. Capture a single direct caller, never a claimed SEQ.
+ * The packed phase can advance before the mixer submits either cue. */
+static int transform_fade_caller(const gh_actor_model *model)
+{
+ if(!model||!gh_enemy_entry_has_registered_transform_resource(model->enemy_entry)||
+    model!=&model->enemy_entry->initialize.model.model)return 0;
+ const uint8_t *actor=model->root.bytes;
+ return w(actor+0x2f4)==0x00010202u&&!h(actor+0x54a)&&h(actor+0x2fe)==0x220&&
+    w(actor+0x564)==0x220&&(w(actor+0x16d4)&0x101000u)==0x100000u&&
+    !(w(actor+0x608)&0x7fffffffu);
+}
+static int transform_fade_voice(const gh_se_voice_engine *s,const struct voice *v)
+{
+ if(!v->registered_transform_fade||!v->direct_request||v->requested_bank||v->info.bank||
+    v->requested_program!=v->info.program||!v->finite_source_known||!v->model||
+    !gh_enemy_entry_has_registered_transform_resource(v->model->enemy_entry)||
+    !finite_voice_owner(s,v,v->finite_resource,v->finite_resource_bytes))return 0;
+ const uint8_t *p=v->descriptor;
+ uint8_t current[48];
+ if(gh_audio_get_program(s->registry,0,v->info.program,0,current)||memcmp(current,p,48)||
+    w(p+16)!=0x007f007fu||w(p+20)!=0x005a0040u||w(p+24)||w(p+36)||w(p+44))return 0;
+ if(v->info.program==6)return w(p)==0x60000&&w(p+4)==0x01310000&&w(p+8)==0x270&&
+    w(p+12)==0x00220000&&!w(p+28)&&w(p+32)==4&&w(p+40)==2;
+ return v->info.program==3&&w(p)==0x30000&&w(p+4)==0x01020002&&w(p+8)==0x26e&&
+    w(p+12)==0x00230000&&w(p+28)==0x00ff0000&&w(p+32)==0x00060005&&w(p+40)==0xffff;
+}
 static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voice *v,
  gh_sound_span *sample,gh_sound_span *tail)
 {
@@ -2785,7 +2813,8 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  const int finite_spatial=p[9]==2&&(h(p+14)==0x10||h(p+14)==0x20)&&p[30]<128;
  /* 3751B8 flags bit0 keeps authored gain/pitch while position still pans.
   * FF is not dereferenced as a curve in this already implemented lane. */
- const int finite_fixed_spatial=p[9]==2&&h(p+14)==0x21&&p[30]==0xff;
+ const int finite_fixed_spatial=p[9]==2&&p[30]==0xff&&(h(p+14)==0x21||
+    (h(p+14)==0x23&&v->info.program==3&&transform_fade_voice(s,v)));
  const int finite_centered=p[9]==0&&h(p+14)==0x23&&p[30]==0xff;
  if(h(p)!=(uint16_t)v->info.bank||h(p+2)!=(uint16_t)v->info.program||
     p[6]>=48||p[7]>=48||p[6]+(unsigned)p[7]+1>48||p[8]>=128||(!finite_spatial&&!finite_fixed_spatial&&!finite_centered)||h(p+10)||
@@ -2797,6 +2826,8 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     sample->size!=16||tail->size<16||(w(sample->data)&15u)||w(sample->data+4)<1000||
     w(sample->data+4)>48000||h(sample->data+8)!=0x80ff||
     (h(sample->data+10)!=0x5fc0&&h(sample->data+10)!=0x5fcb)||w(sample->data+12))return 0;
+ if(v->registered_transform_fade&&
+    (w(sample->data)!=0x25fd0||w(sample->data+4)!=20000||w(sample->data+8)!=0x5fc080ffu))return 0;
  return 1;
 }
 static int registered_finite_voice_profile(const gh_se_voice_engine *s,const struct voice *v,
@@ -4926,6 +4957,8 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  static const sequence_clip roulette={4,16,2,2,48,115,0,253952,225044,0x0901bb80,0x02007171};
  static const sequence_clip counter={7,20,2,2,49,112,1,253952,225044,0x05015dc0,0x02007171};
  static const sequence_clip devil_spawn={5,0,0,2,49,114,0,80734,71689,0x09015dc0,0x02007f7f};
+ /* CORE06 selects a different AFD row and control word for the same ADX. */
+ static const sequence_clip devil_fade={6,2,0,2,49,112,1,80734,71689,0x09015dc0,0x02007f7f};
  static const sequence_clip r200_catapult={0x32,0,0,2,49,100,1,218578,194212,0x0901bb80,0x02007f7f};
  static const sequence_clip r105_gate={0x32,2,1,1,48,100,1,38992,69209,0x0501bb80,0x02005a71};
  static const sequence_clip critical={1,26,3,2,49,114,1,146902,130514,0x09015dc0,0x0200717f};
@@ -4959,6 +4992,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!bank&&program==4&&!strcmp(archive,"se/core.afs"))return &roulette;
  if(!bank&&program==7&&!strcmp(archive,"se/core.afs"))return &counter;
  if(!bank&&program==5&&!strcmp(archive,"se/core.afs"))return &devil_spawn;
+ if(!bank&&program==6&&!strcmp(archive,"se/core.afs"))return &devil_fade;
  if(bank!=2)return NULL;
  if(!strcmp(archive,"se/r103.afs")){
   for(unsigned i=0;i<sizeof(r103_arena)/sizeof(r103_arena[0]);++i)
@@ -4978,6 +5012,11 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(strcmp(archive,"se/r100.afs"))return NULL;
  for(unsigned i=0;i<sizeof(clips)/sizeof(clips[0]);i++)if(clips[i].program==program)return clips+i;
  return NULL;
+}
+
+static uint32_t sequence_clip_rate(const struct voice *v)
+{
+ return !v->info.bank&&(v->info.program==5||v->info.program==6)?24000u:48000u;
 }
 
 static int sequence_profile(const sequence_clip *clip,const uint8_t p[48])
@@ -5041,7 +5080,7 @@ static gh_voice_status sequence_prepare(gh_se_voice_engine *s,struct voice *v)
  gh_adx_error error=gh_adx_open(encoded,(size_t)bytes,&config->key,&decoder);
  if(!error)error=gh_adx_inspect(decoder,&info);
  const int looped_core=v->info.bank==0&&(v->info.program==4||v->info.program==7);
- const uint32_t source_rate=!v->info.bank&&v->info.program==5?24000u:48000u;
+ const uint32_t source_rate=sequence_clip_rate(v);
  if(error||info.channels!=clip->channels||info.sample_rate!=source_rate||info.sample_count!=clip->frames||
     (looped_core?(!info.loop_enabled||info.loop_start!=8448||info.loop_end!=222256||
               info.data_offset!=736):info.loop_enabled)){
@@ -5778,6 +5817,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
    v->transform_spawn_source=model->enemy_entry->resource.source;
   }
+  if(!origin&&!bank&&(program==6||program==3)&&part==-1&&transform_fade_caller(model)){
+   const gh_object_view *r=&model->enemy_entry->resource;
+   v->registered_transform_fade=1;
+   v->finite_resource=r->bytes;v->finite_resource_bytes=r->file_extent;
+   v->finite_source=r->source;v->finite_source_known=1;
+  }
   if(!origin&&!bank&&program==0xf6&&part==-1&&model->enemy_entry&&
      model->enemy_entry->request.object_kind==0x220){
    v->registered_transform_deflect=w(model->root.bytes+0x2f4)==0x6f00;
@@ -6082,6 +6127,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if((v->registered_r103_md2_air||v->registered_r103_boss_air)&&(!arena_air||!registered_r103_parry_voice(v)))return unsupported(s,0x2cbf78);
  if(v->registered_item_spawn&&(origin||!registered_item_spawn_live(v)))
   return unsupported(s,0x2cbf78);
+ if(v->registered_transform_fade&&(origin||!transform_fade_caller(model)||
+    !finite_voice_owner(s,v,v->finite_resource,v->finite_resource_bytes)))
+  return unsupported(s,0x2cbf78);
  if(v->sequence_default_grab&&
     (v->sequence_default_grab!=1||!default_grab_sequence_resource(v)))
   return unsupported(s,0x2cbf78);
@@ -6094,6 +6142,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(v->setup_stage==1){if(v->variants){if(!v->random)return unsupported(s,0x31cfe0);uint32_t word;gh_voice_status e=v->random(v->random_context,&word,&s->frontier);if(e){if(!s->frontier)s->frontier=0x31cfe0;return e;}v->info.program=(int16_t)(v->info.program+(int32_t)(word%((uint32_t)v->variants+1)));v->setup_stage=2;/* DRAWcommitted BEFORElookup/retry. */}else v->setup_stage=3;}
  if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
  if(v->setup_stage==3){
+  if(v->registered_transform_fade&&!transform_fade_voice(s,v))return unsupported(s,0x2cbf78);
   if(v->variants&&v->descriptor[0x23])return unsupported(s,0x2cbd10);
   if(!origin&&!v->registered_recoil_sequence&&core_heavy_recoil_descriptor(v)&&
      gh_enemy_entry_model_is_registered(v->model)){
@@ -6120,6 +6169,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const sequence_clip *clip=NULL;
  if(v->setup_stage==5){
   clip=r103_dialogue_clip(s,v);
+  if(v->registered_transform_fade&&v->info.program==6){
+   if(!transform_fade_voice(s,v))return unsupported(s,0x2ce588);
+   clip=find_sequence_clip("se/core.afs",0,6);
+  }
   if(!clip&&(r100_devil_spawn_cue(v,v->descriptor)||core_grab_sequence(v)||core_critical_sequence(v)||core_r102_sword_sequence(v)||core_roulette_sequence(v)||core_heavy_recoil_sequence(s,v)))
    clip=find_sequence_clip("se/core.afs",v->info.bank,v->info.program);
  }
@@ -6131,7 +6184,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   v->combat_profile=1;
   v->info.sample_slot=clip->row;
   /* The AFD +8 field configures reload timing. ADX playback uses its header rate. */
-  v->info.rate=!v->info.bank&&v->info.program==5?24000u:48000u;
+  v->info.rate=sequence_clip_rate(v);
   v->info.pitch_q12=4096;
   v->info.pending=1;
   v->info.stop_current=0x7f00;
@@ -6736,6 +6789,8 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   * prepared. Its independent pending voice remains valid with modelNULL. */
  if(v->registered_transform_spawn&&v->info.pending&&v->model&&
     !r100_devil_spawn_cue(v,v->descriptor))return unsupported(s,0x2ce588);
+ if(v->registered_transform_fade&&v->info.pending&&v->model&&!transform_fade_voice(s,v))
+  return unsupported(s,0x2ce588);
  if(v->sequence_default_grab&&v->info.pending&&v->model&&
     (v->sequence_default_grab!=1||!default_grab_sequence_resource(v)))
   return unsupported(s,0x2ce588);

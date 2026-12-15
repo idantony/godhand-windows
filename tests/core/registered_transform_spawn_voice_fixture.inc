@@ -11,6 +11,103 @@ typedef struct {
  uint32_t construction_flags,playback_flags;
 } transform_spawn_voice_fixture;
 #include "registered_transform_critical_voice_fixture.inc"
+/* 25F980 queues the external burst and the local effect in a single
+ * update. Use the original factory registration and the recorder above. */
+static void transform_fade_voice_cases(const transform_spawn_voice_fixture *fixture,
+ gh_enemy_entry *entry,const gh_actor_attached_sound_bindings *binding,
+ const uint8_t *elf,size_t elf_size)
+{
+ gh_actor_model *model=&entry->initialize.model.model;
+ uint8_t *actor=model->root.bytes,*saved=malloc(model->root.size);C(saved);
+ memcpy(saved,actor,model->root.size);
+ const gh_game_mt random=*binding->random;
+ const gh_object_view resource=entry->resource;
+ gh_sound_span programs,sys,samples,afd,sample,tail,external;
+ uint64_t offset,bytes;
+ C(!gh_audio_bank_views(fixture->registry,0,&programs,&sys,&samples,&afd)&&
+   !gh_audio_sample_at(fixture->registry,0,2,&sample,&tail)&&sample.size==16&&
+   word(sample.data)==0x25fd0&&word(sample.data+4)==20000&&
+   !gh_audio_external_sample(fixture->registry,0,2,&external,&offset,&bytes)&&bytes==80734);
+ const uint64_t adx=core_sequence_hash_at_rate(fixture->registry,fixture->disc,elf,elf_size,2,0,71689,24000);
+ gh_adpcm_pcm pcm={0};
+ C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&pcm)&&pcm.frames);
+ const uint64_t raw_hash=pcm_hash(pcm.samples,pcm.frames);
+ uint64_t local=0;
+ const size_t frames=pcm.frames;
+ gh_audio_pcm_release(&pcm);
+ gh_game_scene_tables geometry={0};
+ for(unsigned trial=0;trial<11;++trial){
+  memcpy(actor,saved,model->root.size);
+  memcpy(actor+0x2f4,&(uint32_t){0x00010202},4);
+  memcpy(actor+0x16d4,&(uint32_t){0x08100000},4);
+  memset(actor+0x54a,0,2);memset(actor+0x608,0,4);
+  if(trial==1)actor[0x54a]=1;
+  if(trial==2)actor[0x2f6]=0;
+  if(trial==3)store(actor+0x608,1);
+  if(trial==4)actor[0x16d6]&=~0x10u;
+  if(trial==5)entry->resource.source.generation++;
+  gh_actor_attached_sound source={0};
+  C(!gh_actor_attached_sound_bind(&source,binding)&&
+    !gh_actor_attached_sound_bind_scene_tables(&source,&geometry));
+  gh_actor_motion claimed={0};
+  gh_motion_sound_request cue={.model=model,.actor=&entry->object.view,.bank=0,.program=6};
+  if(trial==6)cue.sequence_owner=&claimed;
+  if(trial==8)cue.program=3;
+  uint8_t *desc=(uint8_t *)programs.data+word(programs.data+4)+48*cue.program;
+  if(trial==7)desc[40]^=2; /* AFD0 points into the same ADX, with a different control word. */
+  if(trial==8)((uint8_t *)sample.data)[4]^=1;
+  uint32_t handle=0,other=0,pc=0;const unsigned before=submissions;
+  gh_actor_motion_status result=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
+  if(trial==7)desc[40]^=2;
+  if(trial==8)((uint8_t *)sample.data)[4]^=1;
+  if(trial>=1&&trial<=8){
+   if(!result||handle)fprintf(stderr,"FADE_SOUND negative%u result%u handle%u\n",trial,result,handle);
+   C(result&&!handle&&pc&&submissions==before);
+  }else{
+   if(result)fprintf(stderr,"FADE_SOUND CORE6 result%u pc%08x\n",result,pc);
+   gh_se_voice_info info;
+   C(!result&&handle&&!pc&&!gh_se_voice_query(binding->voices,handle,&info)&&
+     info.pending&&info.sample_slot==2&&info.program==6&&info.rate==24000&&!info.frames);
+   if(!trial){
+    cue.program=3;
+    result=gh_actor_attached_sound_motion(&source,&cue,&other,&pc);
+    if(result)fprintf(stderr,"FADE_SOUND CORE3 result%u pc%08x\n",result,pc);
+    const int16_t *prepared=NULL;size_t count=0;
+    C(!result&&other&&other!=handle&&!pc&&!gh_se_voice_query(binding->voices,other,&info)&&
+      info.pending&&info.sample_slot==2&&info.program==3&&info.rate==20000&&info.pitch_q12==1706&&
+      info.frames==(frames*4096+1705)/1706&&
+      !gh_se_voice_pcm_view(binding->voices,other,&prepared,&count)&&count==info.frames);
+    local=pcm_hash(prepared,count);
+   }else if(trial==9){
+    ((uint8_t *)external.data)[16]^=1;
+    C(gh_se_voice_update(binding->voices)==GH_VOICE_UNSUPPORTED&&
+      gh_se_voice_frontier(binding->voices)==0x373298&&submissions==before);
+    ((uint8_t *)external.data)[16]^=1;
+    recorded_output_fail_once=1;
+    C(gh_se_voice_update(binding->voices)==GH_VOICE_PLATFORM&&submissions==before);
+   }else{
+    entry->resource.source.generation++;
+    C(gh_se_voice_update(binding->voices)==GH_VOICE_UNSUPPORTED&&submissions==before);
+    entry->resource=resource;
+   }
+   actor[0x2f6]=2;
+   gh_voice_status updated=gh_se_voice_update(binding->voices);
+   if(updated)fprintf(stderr,"FADE_SOUND update%u result%u pc%08x\n",trial,updated,gh_se_voice_frontier(binding->voices));
+   C(!updated&&submissions==before+1+!trial&&!gh_se_voice_query(binding->voices,handle,&info)&&
+     !info.pending&&info.native_voice&&submitted[info.native_voice-1].hash==adx&&
+     submitted[info.native_voice-1].channels==2&&submitted[info.native_voice-1].rate==24000);
+   if(!trial)C(!gh_se_voice_query(binding->voices,other,&info)&&!info.pending&&info.native_voice&&
+     submitted[info.native_voice-1].hash==local&&submitted[info.native_voice-1].channels==1);
+   C(!gh_se_voice_update(binding->voices)&&submissions==before+1+!trial);
+  }
+  entry->resource=resource;
+  C(!gh_actor_attached_sound_abort(&source)&&!model->sound_borrowers&&stops==submissions&&
+    !memcmp(&random,binding->random,sizeof(random)));
+ }
+ memcpy(actor,saved,model->root.size);free(saved);
+ printf("PASS transform fade CORE6/3 AFD2 71689 stereo + SPU2 %zu mono %016llX -> %016llX, retries, MT unchanged\n",
+   frames,(unsigned long long)raw_hash,(unsigned long long)local);
+}
 static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  gh_enemy_entry_tail *tail,void *opaque)
 {
@@ -188,6 +285,7 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)sample.data,saved_sample,16);
  memcpy(actor,saved_actor,model->root.size);
  transform_critical_voice_cases(fixture,entry,&binding,elf,elf_size);
+ transform_fade_voice_cases(fixture,entry,&binding,elf,elf_size);
  free(saved_actor);
  memcpy(control->listener_matrix_d0,matrix,sizeof(matrix));
  memcpy(control->listener_position_c0,position,sizeof(position));control->listener_mode110=listener_mode;
