@@ -41,21 +41,23 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x770,0,4);memset(p+0x5b4,0,8);
     memset(p+0x17a4,0,8);memcpy(p+0x17ca,&(uint16_t){7},2);
     memcpy(bound,p,n);const gh_actor_motion issued=*m;
-    static const struct {unsigned clip,stamp,hp,timer,behavior,blocks,index,first,next,recover;} cases[]={
-        {0,0,520,0,         0x04201002,37,376,2444049418u,1786223899u,0},
-        {0,0,438,0xbd209300,0x04201002,42,175,4006864138u,3393621522u,1},
-        {0,0,400,0xbefdb680,0x04201082,42, 99,4006864138u,2123081516u,0},
-        {0,1,417,0xbe514600,0x04201082,47,376,1548374283u,1581213368u,0},
-        {1,0,388,0xbefdb680,0x04200082,42,368,4006864138u,1845157677u,0},
+    static const struct {unsigned clip,stamp,rank,hp,timer,behavior,blocks,index,first,next,recover;} cases[]={
+        {0,0,1,520,0,         0x04201002,37,376,2444049418u,1786223899u,0},
+        {0,0,1,438,0xbd209300,0x04201002,42,175,4006864138u,3393621522u,1},
+        {0,0,1,400,0xbefdb680,0x04201082,42, 99,4006864138u,2123081516u,0},
+        {0,1,1,417,0xbe514600,0x04201082,47,376,1548374283u,1581213368u,0},
+        {1,0,1,388,0xbefdb680,0x04200082,42,368,4006864138u,1845157677u,0},
         /* Independent positive recovery case using the other twin's MT position. */
-        {1,1,417,0xbe514600,0x04200082,47,376,1548374283u,1581213368u,1},
+        {1,1,1,417,0xbe514600,0x04200082,47,376,1548374283u,1581213368u,1},
         /* turn05 tick 5543 and dodge06 tick 6477 on opposite sides of 274FE8. */
-        {2,1,407,0xbda61300,0x04201082,45,148,1883600583u,1624267610u,0},
-        {3,0,244,0xbf1999a0,0x04201082,52,471,1850257890u,1271011927u,0}
+        {2,1,1,407,0xbda61300,0x04201082,45,148,1883600583u,1624267610u,0},
+        {3,0,1,244,0xbf1999a0,0x04201082,52,471,1850257890u,1271011927u,0},
+        /* press03 tick 5556. The two ranks share the original 1-in-6 roll. */
+        {0,1,2,395,0xbda61300,0x04201082,45,230,1883600583u,3139483663u,0}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
         if(cases[i].stamp!=stamp||cases[i].clip!=clip)continue;
-        const unsigned hp=cases[i].hp,recover=cases[i].recover;
+        const unsigned hp=cases[i].hp,recover=cases[i].recover,rank=cases[i].rank;
         gh_game_mt expected;gh_game_mt_seed_0030f2b0(&expected,0xd8a9523du);uint32_t draw;
         for(unsigned j=0;j<cases[i].blocks*624+cases[i].index;j++)
             CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -91,7 +93,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==21){m->sequence_time=33;memcpy(p+0x41c,&m->sequence_time,4);}
             memcpy(pre,p,n);gh_enemy202_hit_call call={0};
             if(!trial)init->random.index=626; /* Pause after damage, before either recovery draw. */
-            gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?3:1,&pc);
+            gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?(ground?2:3):rank,&pc);
             if(trial){
                 if(!status||call.phase)fprintf(stderr,"EM14 air trial%d pc%X phase%u\n",trial,pc,call.phase);
                 CHECK(status&&!call.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
@@ -104,17 +106,17 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                 word(p+0x17b4)==12&&(word(p+0x548)>>16)==hp-12);
             uint8_t gained[sizeof(heat)];memcpy(gained,init->heat,sizeof(gained));
             init->random=expected;++p[0x17b4];
-            CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&pc==0x20a7e0&&call.phase==3&&
+            CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&pc==0x20a7e0&&call.phase==3&&
                 !memcmp(&expected,&init->random,sizeof(expected)));--p[0x17b4];
             CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==cases[i].next&&
                 (ground?(draw&7u)==0:draw%6==0)==recover);
-            CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&call.phase==5&&call.reacted==!recover&&
+            CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&call.phase==5&&call.reacted==!recover&&
                 word(p+0x2f4)==(ground?(recover?0x1401u:0x701u):(recover?0x901u:0x10701u))&&(word(p+0x548)>>16)==(recover?hp:hp-12)&&
                 word(p+0x54c)==(recover?(ground?0x40a00000u:0x40000000u):0x40400000u)&&word(p+0x17a4)==12&&word(p+0x17a8)==12&&
                 !memcmp(&issued,m,sizeof(issued))&&!memcmp(gained,init->heat,sizeof(gained)));
             if(recover)CHECK(word(p+0x17c4)==UINT32_MAX&&!(word(p+0x17c8)&0xffffu)&&!p[ground?0x1866:0x1867]);
             memcpy(pre,p,n);
-            CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,1,&pc)&&!memcmp(pre,p,n)&&
+            CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!memcmp(pre,p,n)&&
                 !memcmp(&expected,&init->random,sizeof(expected)));
             if(!recover){
                 CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
@@ -125,8 +127,8 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                     call.impact.bank==0x58&&call.impact.index==0x10&&!call.impact.heat_after_critical&&
                     !gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
             }else if(!ground)CHECK(!check_twin_air(enemy,&player,elf,elf_size,effects,disc));
-            printf("PASS EM%02X %zX SEQ%X HP%u to%u state%X draw%u, damage retry and MT verified\n",
-                0x14+stamp,row,expected_flags,hp,word(p+0x548)>>16,word(p+0x2f4),cases[i].next);
+            printf("PASS EM%02X %zX SEQ%X HP%u to%u state%X draw%u rank%u, damage retry and MT verified\n",
+                0x14+stamp,row,expected_flags,hp,word(p+0x548)>>16,word(p+0x2f4),cases[i].next,rank);
             if(ground&&!recover){
                 /* The next Move must rebind the fall. Pause at the missing
                  * effect owner after C1 and check the new call on retry. */
