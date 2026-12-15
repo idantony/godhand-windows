@@ -6488,6 +6488,60 @@ static int check_r102_seven_amplified(const gh_enemy_actor_bindings *bindings,
  return 0;
 }
 
+static int check_equipped_approach(gh_enemy_actor *enemy,const gh_title_player_view *player,
+ const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
+ const uint8_t *elf,size_t elf_size)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
+ gh_actor_model *model=&entry->initialize.model.model;
+ gh_actor_motion *motion=&enemy->motion.motion;
+ const gh_actor_model saved_model=*model;
+ const gh_actor_motion saved_motion=*motion;
+ const gh_game_mt saved_rng=entry->b.init->random;
+ const size_t bytes=entry->object.view.size,part_bytes=entry->b.pools->blocks[0].payload_bytes;
+ uint8_t *p=entry->object.view.bytes,*before=malloc(bytes),*paused=malloc(bytes);
+ uint8_t *parts=malloc(part_bytes*model->part_count);
+ CHECK(before&&paused&&parts&&held&&held->parent==&entry->object.view&&held->parent_model==model&&
+       held->weapon&&held->weapon->kind==0x363&&entry->request.dependency_kind==0x202);
+ memcpy(before,p,bytes);
+ for(unsigned i=0;i<model->part_count;++i)memcpy(parts+i*part_bytes,model->parts[i].bytes,part_bytes);
+ memcpy(p+0x2f4,&(uint32_t){0x500},4);
+ memcpy(p+0x618,&(uint32_t){0x41827fc7},4);
+ memcpy(p+0x16a0,player->alias_f0,12);
+ gh_enemy202_move frame={.stage=10,.pending_ai_pc=0x2130c8};
+ CHECK(!gh_enemy202_move_bind_navigation(&frame,navigation)&&!gh_enemy202_move_bind_opacity(&frame,opacity));
+ held->parent=player;
+ CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+       frame.frontier==0x2130c8&&!frame.substate67_stage);
+ held->parent=&entry->object.view;
+ const size_t extent=entry->resource.file_extent;
+ entry->resource.file_extent=0x45b;
+ CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_BOUNDS&&
+       frame.frontier==0x213390&&!frame.substate67_motion.active&&!p[0x2f6]&&
+       !memcmp(&saved_rng,&entry->b.init->random,sizeof(saved_rng)));
+ entry->resource.file_extent=extent;
+ const float *rate=enemy->b.canonical_rate;
+ enemy->b.canonical_rate=NULL;
+ gh_game_mt expected=saved_rng;
+ uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+       frame.frontier==0x157c18&&frame.substate67_motion.complete&&frame.substate67_motion.release_previous&&
+       frame.substate67_motion.motion_offset==word(entry->resource.bytes+0x454)&&
+       frame.substate67_motion.candidate_offset==word(entry->resource.bytes+0x458)&&
+       !motion->start_frame_bits&&motion->blend_frames==10&&motion->flags==(p[0x17c3]?2u:0u)&&
+       p[0x2f6]==1&&word(p+0x5f4)==120+draw%60u&&!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
+ memcpy(paused,p,bytes);
+ CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+       frame.frontier==0x157c18&&!memcmp(paused,p,bytes)&&!memcmp(&expected,&entry->b.init->random,sizeof(expected)));
+ enemy->b.canonical_rate=rate;
+ for(unsigned i=0;i<model->part_count;++i)memcpy(model->parts[i].bytes,parts+i*part_bytes,part_bytes);
+ memcpy(p,before,bytes);*model=saved_model;*motion=saved_motion;entry->b.init->random=saved_rng;
+ free(parts);free(paused);free(before);
+ puts("PASS EM02 equipped approach 213398: registered 454/458, wrong parent and short row rejected, single MT on retry");
+ return 0;
+}
+
 static int check_mode1_approach(const gh_enemy_ems_live *live,const gh_title_player_view *player,
  const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
  const uint8_t *elf,size_t elf_size)
@@ -7487,6 +7541,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 word(actor+0x16d0)==(i==0?0x04009400u:0x04008400u) && word(actor+0x430)==0x41100000u);
         }
     }
+    CHECK(!check_equipped_approach(selector1_other[0].enemy202,&player.view,navigation,&opacity,elf,elf_size));
     gh_enemy_actor *turner=appearance2->enemy202;
     uint8_t *turning=appearance2->actor->view.bytes;
     uint8_t *raw_work=(uint8_t *)b->entry.work;

@@ -6721,6 +6721,23 @@ static gh_actor_motion_status enemy_door_ray_0024bb68(gh_enemy202_move *s,uint8_
 }
 
 
+/* 213398 substitutes the equipped pair after the dependency lookup.
+ * The typed +6EC must still belong to this actor and its registered model. */
+static int em02_equipped_approach(const gh_enemy202_move *s,const uint8_t *p,
+    const gh_enemy_weapon_init *held)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_model *model=&entry->initialize.model.model;
+    return held&&held->weapon&&held->weapon->kind==0x363&&held->attach_stage==5&&
+        word(p+0x564)==0x202&&entry->request.dependency_kind==0x202&&entry->request.object_kind==0x202&&
+        half(p+0x2f4)==0x500&&p[0x2f6]<=1&&!p[0x2f7]&&!word(p+0x6ec)&&
+        !gh_enemy_timers_room_weapon(s->runtime.timers)&&registered_motion(&s->runtime)&&
+        s->runtime.motion->b.model==model&&held->parent==&entry->object.view&&held->parent_model==model&&
+        held->model.ready&&held->model.root.bytes==held->weapon->object.view.bytes&&
+        held->model.external_owner==held&&held->model.external_parent==model&&
+        held->weapon->bindings.pools==entry->b.pools&&held->weapon->bindings.work==entry->b.work;
+}
+
 static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=180, SET_TIMER, TURN, SAMPLE, ROTATE, TRANSLATE, CHECK_NEAR,
@@ -6749,7 +6766,8 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
         !p[0x1650]&&!word(p+0x6ec)&&held&&held->weapon&&held->weapon->kind==0x361;
     /* A room pickup owns the native equivalent of actor+6EC. The original
      * 213398 selects the same 454/458 pair used by an equipped enemy. */
-    const int armed=r101_armed||(r102_em00_stamp3(work,p)&&word(p+0x16c4)==8&&
+    const int equipped_em02=em02_equipped_approach(s,p,held);
+    const int armed=r101_armed||equipped_em02||(r102_em00_stamp3(work,p)&&word(p+0x16c4)==8&&
         !p[0x2f7]&&!held&&gh_enemy_timers_room_weapon(&enemy->timers)&&
         registered_motion(&s->runtime)&&gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
     const int gate=r102_gate_reinforcement(work,p);
@@ -6886,7 +6904,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
             int selected;
             gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
             if(status)return status;
-            s->substate67_stage=!selected&&(unarmed_default||md2_walk||r101||r102||r105||r101_scenery||area11||arena||r104)?CHECK_JUMP:5;
+            s->substate67_stage=!selected&&(unarmed_default||equipped_em02||md2_walk||r101||r102||r105||r101_scenery||area11||arena||r104)?CHECK_JUMP:5;
         }
     }
     if(s->substate67_stage==CHECK_JUMP){
