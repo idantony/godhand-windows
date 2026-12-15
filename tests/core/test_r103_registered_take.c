@@ -629,6 +629,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_md2_timed_fixture.inc"
 #include "r103_md2_air_fixture.inc"
 #include "r103_md2_mirror_fixture.inc"
+#include "r103_boss_amplified_fixture.inc"
 
 /* sqB20: 23B3E4 advances the phase but the 1B80 guard clip and
  * behavior bit 2000 still own the next published Give07. */
@@ -856,6 +857,7 @@ int main(int argc,char **argv)
         CHECK(!registered_boss_square_counter(owner,init,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_guard_exit(owner,init,stamp));
+    CHECK(!registered_em14_amplified(owner,init));
     for(unsigned stamp=0;stamp<8;++stamp){
       gh_game_title_player *actor=NULL;uint32_t handle;
       gh_enemy_ems_live live={0};

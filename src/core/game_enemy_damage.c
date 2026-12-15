@@ -2516,6 +2516,26 @@ static int registered_boss_guard_exit_take(const gh_enemy_actor *enemy,
     m->sequence_offset==word(r->bytes+0x1b84);
 }
 
+/* 21FD50 selects EM14 row 1B24 and its ordinary-rank sequence. This
+ * contact survives on the published body when PL00 is already advancing. */
+static int registered_em14_amplified_take(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
+{
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_object_view *r=&entry->resource;
+    const uint8_t *p=entry->object.view.bytes;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    return rank==1&&word(p+0x564)==0x214&&!half(p+0x640)&&
+        word(p+0x2f4)==0x00011600u&&half(p+0x3ac)==0x900&&
+        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u&&
+        p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+        registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x44)==10&&
+        word(body->bytes+0x4c)==12&&gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+        owned_reaction_invocation(enemy)&&m->blend_frames==10&&m->flags==(p[0x17c3]?2:0)&&
+        r->file_extent>=0x1b2c&&m->motion.offset==word(r->bytes+0x1b24)&&
+        m->sequence_offset==word(r->bytes+0x1b28);
+}
+
 enum { EM0A_COUNTER_START=15, EM0A_COUNTER_SOUND=42, EM0A_COUNTER_FINISH };
 
 static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
@@ -3653,6 +3673,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle)&&r103_boss_player_strike_target(enemy,p);
+    const int boss_amplified=boss_strike&&triangle&&half(p+0x2f4)==0x1600&&
+        (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
+    if(boss_amplified&&(!registered_em14_amplified_take(enemy,body,player,rank)||
+        (call->phase<=2&&half(p+0x54a)<=24)||
+        ((call->phase==3||call->phase==4)&&(!half(p+0x54a)||
+         word(p+0x17ac)!=half(p+0x54a)+24u||word(p+0x17b4)!=24))))
+        return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
+            __LINE__,call,&enemy->entry,body,source,player,rank);
     const int boss_guard_exit=boss_strike&&effect==7&&half(p+0x2f4)==0x6900&&p[0x2f6]==2;
     if(boss_guard_exit&&(!registered_boss_guard_exit_take(enemy,body,player,rank)||
         (!call->phase&&half(p+0x54a)<=3)||
@@ -3845,7 +3873,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
         const int armed_square=effect==7&&rank==1&&source==player&&em27_punch&&exchanged_363_square(enemy,p,player,0);
-        const int verified_motion = armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -4659,8 +4687,10 @@ counter_cue:
         const int exceptional_square=effect==7&&(stunned||amplified_square)&&
             (dependency==0x226||(dependency>=0x20f&&dependency<=0x211)||
              (dependency>=0x270&&dependency<=0x274));
-        /* 20BF34 uses the fall for Give12 if stunned or amplified. */
-        const int triangle_fall=stunned||((canonical_triangle||r104_triangle||md2_amplified)&&(half(p+0x3ac)&0x100u));
+        /* 20BF04..20BFFC selects 0701 for an amplified Give12 on
+         * the ordinary dependency path, including the arena bosses. */
+        const int triangle_fall=stunned||((canonical_triangle||r104_triangle||md2_amplified||boss_strike)&&
+            (half(p+0x3ac)&0x100u));
         p[0x2f5] = exceptional_square?8:triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
         p[0x2f6] = 0;
         p[0x2f7] = exceptional_square?4:0;
