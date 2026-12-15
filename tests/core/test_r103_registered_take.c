@@ -663,6 +663,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_boss_stun_fixture.inc"
 #include "r103_md2_mirror_fixture.inc"
 #include "r103_boss_amplified_fixture.inc"
+#include "r103_boss_deflect_fixture.inc"
 
 /* PL00 11B280 wake-up strike configured by 10A408/10A420, mode zero.
  * The shape shares Give2A with Heat transitions but publishes power ten. */
@@ -954,6 +955,8 @@ int main(int argc,char **argv)
         CHECK(!registered_boss_rear(owner,init,&work,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!check_r103_boss_counter70(owner,init,elf,elf_size,stamp));
+    for(unsigned stamp=0;stamp<2;++stamp)
+        CHECK(!check_boss_deflect_choice(owner,init,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         for(unsigned response=0;response<2;++response)
             CHECK(!registered_linked_turn(owner,init,elf,elf_size,stamp,response));

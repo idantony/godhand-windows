@@ -991,7 +991,7 @@ static int registered_md2_stun_context_owner(const gh_enemy202_move *s)
 
 static int r103_arena_boss(const gh_enemy_entry *enemy);
 
-static int registered_boss_stun_context_owner(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_arena_boss_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
@@ -1011,7 +1011,7 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     const gh_enemy_entry *entry=r->entry;
     const gh_boot_work *work=entry->b.work;
     const int em0a=r103_arena_em0a(entry)||registered_md2_stun_context_owner(s);
-    const int boss=registered_boss_stun_context_owner(s,p);
+    const int boss=registered_arena_boss_owner(s,p);
     const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
     const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
     const int wave4=r101_arena_em27(work,p);
@@ -8517,6 +8517,57 @@ static int registered_em0a_deflect_owner(const gh_enemy202_move *s,const uint8_t
 }
 
 /* Original 23D7D0 after a frontal recovery guard. */
+/* 23DC58 routes ranks 2/3 and 5 through different random tests.
+ * Both can fall through to 23E5E4, which takes a fresh grab draw. */
+static gh_actor_motion_status deflect_attack_0023dc58(gh_enemy202_move *s,
+    unsigned rank,gh_game_mt *random,unsigned *selector,unsigned *variant)
+{
+    uint32_t draw;
+    int height_known=0,level=0;
+    if(rank>1){
+        if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(draw%6u==0){
+            *selector=10;
+            *variant=1;
+            return GH_ACTOR_MOTION_OK;
+        }
+        if(rank<5){
+            if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(draw&3u)rank=1; /* same fallthrough as level one */
+        }
+    }
+    for(;;){
+        if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!(draw&7u)){
+            if(!height_known){
+                float a[3],b[3];
+                fenv_t env;
+                if(!position(&s->runtime.entry->object.view,a)||!position(s->player,b)||
+                   !set_round(&env,FE_TOWARDZERO))return stop(s,0x270d00,GH_ACTOR_MOTION_UNSUPPORTED);
+                const float height=ordered_abs(sub(b[1],a[1]));
+                if(fesetenv(&env)||!isfinite(height))return stop(s,0x270d00,GH_ACTOR_MOTION_CALLEE);
+                height_known=1;
+                level=height<=number(0x3dcccccdu);
+            }
+            if(level){*selector=0x4b;return GH_ACTOR_MOTION_OK;}
+        }
+        if(rank!=5)break;
+        if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(draw%6u)break;
+        rank=1;
+    }
+    *selector=rank==1?0x15:0x16;
+    return GH_ACTOR_MOTION_OK;
+}
+
+static int registered_boss_deflect(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return registered_arena_boss_owner(s,p)&&positive_hp(p)&&p[0x17c3]<=1&&
+        !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&s->enemy->timers)&&
+        !invalid_registered_motion_witness(s)&&bound_recovery_row(s,0x1b90)&&
+        completed_registered_motion_call(s,0,1,p[0x17c3]?2:0);
+}
+
 static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { OPEN=101, IMPACT, SOUND, GIVE, TURN, SAMPLE, DECIDE, ROTATE, TRANSLATE };
@@ -8545,14 +8596,16 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         (tail>=TURN&&tail<=TRANSLATE)||body_tail);
     const int issued_deflect=issued&&md1_stage_ok&&half(p+0x2f4)==0x6f00&&p[0x2f6]<=1&&!p[0x2f7]&&
         ((!p[0x2f6]&&(!tail||tail==OPEN))||issued_bound);
-    const int retained_issued=s->substate67_phase==0x6f&&issued_bound;
+    const int retained_boss=s->substate67_phase==0x6f&&registered_boss_deflect(s,p);
+    const int retained_issued=s->substate67_phase==0x6f&&(issued_bound||retained_boss);
     const int retained_default=(enemy&&registered_default_deflect_owner(s,p)&&s->substate67_phase==0x6f)||retained_issued;
     const int resumed_default=retained_default&&body_tail&&
         ((!md1_owner&&retained_state==0x4500u)||retained_state==0x1500u||retained_state==0x4b00u||
          (retained_issued&&!md1_owner&&(retained_state==0x01000800u||retained_state==0x01000a00u||
             (transform&&retained_state==0x01001200u))));
     const int resumed_default_root=retained_default&&(tail==ROTATE||tail==TRANSLATE)&&retained_state==0x1500u;
-    if(resumed_default)return advance_state0_tail(s,p);
+    if(resumed_default||(retained_boss&&body_tail&&retained_state==0x1600u))
+        return advance_state0_tail(s,p);
     if((!(enemy&&r103_arena_boss(entry))&&!normal_default&&!issued_deflect&&!resumed_default_root)||
        p[0x2f7]||!s->runtime.bindings->canonical_rate)
         return stop(s,0x23d7d0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -8681,50 +8734,29 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
          * forced268068 return0 without an internal draw or45 selection. */
         if((normal_default||md1_owner)&&!default_deflect_fallback_fields(s,p))
             return default_deflect_frontier(s,0x26ee40);
-        if(heat_category(s)!=1||word(p+0x6ec))
+        const unsigned rank=heat_category(s);
+        const int boss=enemy&&r103_arena_boss(entry);
+        if(!rank||word(p+0x6ec)||(rank>1&&(!boss||word(p+0x2f4)!=0x00016f00u||
+           !(half(p+0x3ac)&0x10u)||!registered_boss_deflect(s,p))))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
         put(p+0x16dc,0);
         gh_game_mt random=entry->b.init->random;
-        uint32_t dodge,grab;
+        uint32_t dodge;
         if(gh_game_mt_next_0030f348(&random,&dodge))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
         unsigned selector=0x15,variant=0;
-        const uint32_t route=word(p+0x16d4);
-        if((md2_owner||transform)&&!(dodge&3u)){
-            /* MD2 can select 45 at close range in 268068. On failure,
-             * 43B330[20A-200] continues at 23E5E4 for the normal grab roll. */
+        /* 23DC1C shares the forced recovery and its ordered draws with
+         * 24CEC8/24E438. The dependency table excludes 214/215 from 45. */
+        if(!(dodge&3u)){
             int chosen=0;
-            gh_actor_motion_status status=forced_recovery_00268068(s,p,&random,&chosen);
+            const gh_actor_motion_status status=forced_recovery_00268068(s,p,&random,&chosen);
             if(status)return status;
             if(chosen){
                 entry->b.init->random=random;
                 s->substate67_phase=0x6f;
                 s->substate67_stage=5;
                 return advance_state0_tail(s,p);
-            }
-        }else if(!(dodge&3u)&&(word(p+0x16d0)&0x200000u)&&(route&0x8000000u)){
-            /* 268068 admits two rear evasion choices for 214/215 at rank 1. */
-            const float face=number(word(p+0x760));
-            const float distance=number(word(p+0x618));
-            if(!isfinite(face)||!isfinite(distance))return stop(s,0x268068,GH_ACTOR_MOTION_BOUNDS);
-            if(face>1.3089969f){
-                if(gh_game_mt_next_0030f348(&random,&dodge))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(dodge&1u){
-                    selector=8;variant=1;
-                    put(p+0x16d4,route|1u);
-                }
-            }
-            if(selector==0x15&&p[0x17b9]>=2&&p[0x17b9]<4&&distance<6.25f){
-                if(gh_game_mt_next_0030f348(&random,&dodge))
-                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                if((dodge&3u)==1){
-                    int clear;
-                    gh_actor_motion_status status=triangle_rear_clear_00273c38(s,p,&clear);
-                    if(status)return status;
-                    if(clear){selector=10;variant=1;}
-                }
             }
         }
         if(transform){
@@ -8739,17 +8771,10 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             s->substate67_stage=5;
             return advance_state0_tail(s,p);
         }
-        if(selector==0x15){
-            if(gh_game_mt_next_0030f348(&random,&grab))
-                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(!(grab&7u)){
-                float a[3],b[3];
-                if(!position(actor,a)||!position(s->player,b))return stop(s,0x270d00,GH_ACTOR_MOTION_UNSUPPORTED);
-                if(fabsf(sub(a[1],b[1]))<=0.1f)selector=0x4b;
-            }
-        }
-        enemy->entry.b.init->random=random;
-        if(normal_default||md1_owner||md2_owner)s->substate67_phase=0x6f;
+        const gh_actor_motion_status status=deflect_attack_0023dc58(s,rank,&random,&selector,&variant);
+        if(status)return status;
+        entry->b.init->random=random;
+        if(normal_default||md1_owner||md2_owner||boss)s->substate67_phase=0x6f;
         enemy_decision(p,0,selector,variant);
         s->substate67_stage=selector==0x15?ROTATE:5;
     }
