@@ -1,3 +1,4 @@
+#include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_step.h"
 #include "game_actor_matrix.h"
 #include "game_actor_sequence.h"
@@ -219,7 +220,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  /* 25EC50 sets bit 8 before advancing the bound standing death clip. */
  if(gh_actor_motion_bound_short_grab_death(s)||gh_actor_motion_bound_paired_grab_death(s)||gh_actor_motion_bound_em0a_standing_death(s)||
     r102_seven_standing_death_sample(s)||registered_default_standing_death_sample(s))return admitted|8u;
- if(gh_actor_motion_registered_em0a_recoil(&s->b)||gh_actor_motion_bound_em00_recoil(s)||
+ if(gh_actor_motion_registered_em0a_recoil(&s->b)||gh_actor_motion_bound_em00_recoil(s)||gh_actor_motion_bound_md1_recoil(s)||
     gh_actor_motion_bound_arena_recoil(s)||gh_actor_motion_bound_arena_death(s)||
     ((p[0x2f6]==3||p[0x2f6]==5)&&gh_actor_motion_bound_arena_wall(s))||
     (p[0x2f5]==9&&p[0x2f6]<=2&&gh_actor_motion_bound_em00_air_recovery(s))||

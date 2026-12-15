@@ -1,6 +1,9 @@
+#include "r101_attached_recoil_fixture.inc"
+
 /* Published skill37/29 Take during 233738. Test the last sample of
  * each windup interval, including +430 already inside the next one. */
-static int check_r101_attached_swings(gh_disc *disc,gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_weapon_init *held)
+static int check_r101_attached_swings(gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
+ gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_weapon_init *held)
 {
  gh_actor_motion *m=&enemy->motion.motion;gh_game_init_state *init=enemy->entry.b.init;
  const uint8_t *r=enemy->entry.resource.bytes;uint8_t *e=enemy->entry.object.view.bytes;
@@ -98,6 +101,7 @@ static int check_r101_attached_swings(gh_disc *disc,gh_enemy_actor *enemy,gh_gam
     CHECK(!arena_critical_voice(enemy,disc,enemy->entry.b.boot_elf,enemy->entry.b.boot_elf_bytes)&&
           !memcmp(&expected,&init->random,sizeof(expected)));
    }
+   if(amplified)CHECK(!check_r101_attached_recoil(disc,room_bundle,effects,enemy,player,held,call));
    break;
   }
  }

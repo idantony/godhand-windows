@@ -1167,11 +1167,13 @@ int gh_enemy_em27_airborne_turn_post(const gh_enemy_actor *enemy,const gh_title_
 /* 2338DC and 233A80 issue C1 with blend 3. Until the first attack
  * marker clears 16D4:400, 260B30 has not yet latched a hit in 5FC.
  * Authenticate the completed sample before looking at its SEQ100 bit. */
-static int registered_em03_swing_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,const uint8_t *p)
+static int registered_em03_swing_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,const uint8_t *p,int move)
 {
  const uint32_t behavior=word(p+0x16d0);
  const unsigned flags=half(p+0x3ac);
- return (behavior&~0x200u)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
+ /* The timer pass after the impact clears status 400 and decrements
+  * 17CA. The interrupted motion remains bound through 24F788. */
+ return (behavior&~0x200u)==0x04200002u&&word(p+0x16d4)==(move?0x08000000u:0x08000400u)&&
     !word(p+0x5fc)&&m->sequence_time>=0&&registered_reaction_invocation(entry,m,0)&&
     gh_enemy_entry_model_has_registered_resource(m->b.model)&&
     ((m->sequence_time<34&&arena_motion_sample(m,p,0x474,3,3,flags))||
@@ -1209,7 +1211,7 @@ int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
     half(p+0x17ca)==10&&half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
     word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
     ((word(p+0x2f4)==0x0301&&half(p+0x3ac)==0x900&&word(p+0x17b4)==20&&
-      registered_em03_swing_sample(entry,model->motion_owner,p))||
+      registered_em03_swing_sample(entry,model->motion_owner,p,0))||
      (word(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x100u)&&word(p+0x17b4)==24&&
       registered_em03_combo_sample(entry,model->motion_owner,p,0)));
 }
@@ -1231,7 +1233,7 @@ static int attached_previous_front_hit(const uint8_t *p)
  return hp&&saved<=half(p+0x548)&&(power==10||power==12)&&saved==hp+power;
 }
 
-enum attached19_result { ATTACHED19_INPUT, ATTACHED19_HIT, ATTACHED19_COUNTER };
+enum attached19_result { ATTACHED19_INPUT, ATTACHED19_HIT, ATTACHED19_COUNTER, ATTACHED19_MOVE };
 static int registered_em03_attached19(const gh_enemy_actor *enemy,const gh_title_player_view *player,
     enum attached19_result result)
 {
@@ -1249,7 +1251,9 @@ static int registered_em03_attached19(const gh_enemy_actor *enemy,const gh_title
     !registered_player_ledger(enemy,body,player)||player->size<0x600||
     word(player->bytes+0x2f4)!=0x00010b00u||word(player->bytes+0x5e8)!=37||
     word(body->bytes+0x44)!=0x0019000au||word(body->bytes+0x4c)!=10)return 0;
- const int swing=registered_em03_swing_sample(entry,&enemy->motion.motion,p);
+ const int swing=registered_em03_swing_sample(entry,&enemy->motion.motion,p,result==ATTACHED19_MOVE);
+ if(result==ATTACHED19_MOVE&&(!swing||half(p+0x3ac)!=0x900||half(p+0x17ca)!=9||
+    p[0x17b0]!=14||word(p+0x17ac)>half(p+0x548)))return 0;
  if(!swing&&!attached_front_sample(enemy,p))return 0;
  if(result==ATTACHED19_INPUT)return word(p+0x2f4)==(swing?0x14700u:0x10101u);
  const unsigned power=half(p+0x3ac)&0x100u?20u:10u;
@@ -1265,6 +1269,11 @@ static int registered_em03_attached19(const gh_enemy_actor *enemy,const gh_title
 static int attached_recovery_action(uint32_t action)
 {
  return action==0x00016b00u||action==0x00016c00u;
+}
+
+int gh_enemy_em03_swing_recoil_entry(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ return enemy&&registered_em03_attached19(enemy,player,ATTACHED19_MOVE);
 }
 
 /* The OM361 overrides at 213398, 213A58, 214110 and 214BA0
@@ -1312,7 +1321,7 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
 {
  if(word(p+0x16d4)==0x08000400u){
     if(!gh_enemy_timers_held_weapon(&enemy->timers)||!registered_default_contact_profile(enemy,p,0x12,1)||
-       (half(p+0x3ac)&0x100u)||!registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p))return 0;
+       (half(p+0x3ac)&0x100u)||!registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p,0))return 0;
     if(word(p+0x2f4)==0x14700)return 1;
  }else{
     if(!registered_em03_attached_sample(enemy,p,0x12))return 0;

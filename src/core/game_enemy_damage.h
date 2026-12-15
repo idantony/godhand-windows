@@ -77,6 +77,7 @@ int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_
 int gh_enemy_em27_critical_post(const gh_actor_model *);
 int gh_enemy_em03_swing_critical_post(const gh_actor_model *);
 int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *,const gh_title_player_view *);
+int gh_enemy_em03_swing_recoil_entry(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em27_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_em14_triangle_contact(const gh_enemy_actor *,const gh_title_player_view *player);

@@ -1,3 +1,4 @@
+#include "game_actor_motion_md1_recoil.h"
 #include "registered_em27_room363.h"
 #include "game_effect_create.h"
 #include "game_effect_attack.h"
@@ -48,6 +49,7 @@ static int r200_attack_owner(const gh_actor_model *,const gh_title_player_view *
 static int r200_attack_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_em0a_owner(const gh_actor_model *,const gh_title_player_view *);
 static int registered_em00_owner(const gh_actor_model *,const gh_title_player_view *);
+static int registered_md1_recoil_owner(const gh_actor_model *,const gh_title_player_view *);
 static int enemy_ambient_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_enemy_resource_owner(const gh_actor_model *,const gh_title_player_view *);
 static int r100_slide_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
@@ -322,6 +324,7 @@ static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
   const int registered=motion&&motion->b.model==model&&
       ((gh_effect_registered_em0a_charge_owner(model,actor)&&gh_actor_motion_registered_em0a_recoil(&motion->b))||
        (registered_em00_owner(model,actor)&&gh_actor_motion_registered_em00_recoil(&motion->b))||
+       (registered_md1_recoil_owner(model,actor)&&gh_actor_motion_bound_md1_recoil(motion))||
        (model->root.bytes==actor->bytes&&gh_actor_motion_bound_arena_recoil(motion))||
        transform_recoil_effect_owner(model,actor,1));
   if((!registered&&!arena&&!em03&&!r200_shockwave_actor(actor)&&!r100_stamp10_recoil_owner(actor))||(w(actor->bytes+0x2f4)&0xffffu)!=0x0301)return GH_EFFECT_UNSUPPORTED;
@@ -2331,6 +2334,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    const int r200=b->work->room==0x200&&r200_shockwave_actor(c->request.actor);
    const int west=b->work->room==0x100&&r100_stamp10_recoil_owner(c->request.actor);
     if((!registered_em0a_owner(b->model,c->request.actor)&&!registered_em00_owner(b->model,c->request.actor)&&
+       !registered_md1_recoil_owner(b->model,c->request.actor)&&
        !transform_recoil_effect_owner(b->model,c->request.actor,1)&&
        b->work->room!=0x103&&!(b->work->room==0x104&&r104_charge_actor(c->request.actor))&&!r200&&!west)||
       c->count!=(dust?1u:2u))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -3153,6 +3157,11 @@ static int registered_em00_owner(const gh_actor_model *model,const gh_title_play
  return registered_enemy_effect_owner(model,actor,0x200,0,0x570);
 }
 
+static int registered_md1_recoil_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ return registered_enemy_effect_owner(model,actor,0x203,1,0x570);
+}
+
 int gh_effect_registered_em0a_sweep_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
@@ -3784,7 +3793,7 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
        (dependency==0x200||dependency==0x203)&&w(v->actor->bytes+0x17b4)==80&&
        gh_enemy_entry_model_has_registered_resource(v->model);
  const int registered=registered_fall||arena_recoil||(recoil&&(registered_em0a_owner(v->model,v->actor)||
-                              registered_em00_owner(v->model,v->actor)||
+                              registered_em00_owner(v->model,v->actor)||registered_md1_recoil_owner(v->model,v->actor)||
                               transform_recoil_effect_owner(v->model,v->actor,0)));
  if(recoil&&!registered&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
  if(!registered&&!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||

@@ -1,3 +1,4 @@
+#include "game_actor_motion_md1_recoil.h"
 #include "registered_em27_room363.h"
 #include "game_scene_at_geometry.h"
 #include "game_scene_at_damage.h"
