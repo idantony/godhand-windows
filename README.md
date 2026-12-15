@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Replay change on `92b6f6ae`.** The original game uses unsigned division
+to choose an enemy recovery motion. Correcting that choice changes R100
+positions from tick 3,330 on the recorded New Game route. Earlier R105
+results below apply to the listed builds. The corrected route still
+needs a fresh run through R100 and R105.
+
 **Windows rendering from New Game into R105.** On `4e4db223`, a hidden
 Direct3D 11 window presented 24,440 scene frames and 90 movie frames in
 24,592 ticks. The run went through R100 and the R003 cutscene into R105
@@ -270,6 +276,10 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**`92b6f6ae` 的回放变化。** 原版用无符号除法选择敌人的恢复动作。修正这一选择后，
+同一份新游戏输入从第 3,330 步开始出现 R100 位置差异。下列 R105 成绩只适用于
+各自标注的版本。修正后的路线还需重新验证 R100 和 R105。
 
 **Windows 实机从新游戏进入 R105。** 在 `4e4db223` 上，Direct3D 11 隐藏窗口运行
 24,592 步，呈现 24,440 帧场景和 90 帧影片。程序经过 R100 和 R003 过场，进入 R105 时

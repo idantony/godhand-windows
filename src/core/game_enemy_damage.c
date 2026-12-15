@@ -891,8 +891,8 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
 
 /* Validate the actor's own issued C1 before choosing a reaction by
  * motion row. Neither a borrowed clip nor a stale call is sufficient. */
-static int registered_reaction_invocation(const gh_enemy_entry *entry,
- const gh_actor_motion *m,unsigned allowed)
+static int registered_reaction_call(const gh_enemy_entry *entry,
+ const gh_actor_motion *m,unsigned allowed,int release_previous)
 {
  const gh_actor_motion_invocation *c=&m->original_call;
  const gh_object_view *r=&entry->resource;
@@ -902,11 +902,17 @@ static int registered_reaction_invocation(const gh_enemy_entry *entry,
     m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
-    !c->complete||c->release_previous!=1||c->model!=m->b.model||c->work!=m->b.work||
+    !c->complete||c->release_previous!=release_previous||c->model!=m->b.model||c->work!=m->b.work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
     c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~allowed))return 0;
  return 1;
+}
+
+static int registered_reaction_invocation(const gh_enemy_entry *entry,
+ const gh_actor_motion *m,unsigned allowed)
+{
+ return registered_reaction_call(entry,m,allowed,1);
 }
 
 static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned allowed)
@@ -1520,9 +1526,22 @@ static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_act
  * No collision source is read again when 2CBA48 queues CORE01. */
 int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
 {
- if(!gh_enemy_entry_model_is_default_counter(model)||!model->motion_owner||!model->external_borrowers)return 0;
+ if(!gh_enemy_entry_model_is_default_counter(model)||!model->motion_owner)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const uint8_t *p=model->root.bytes;
+ /* 271D5C also follows the unarmed MD1 swing. 20BFFC has already
+  * replaced 1500 with 0701. The issued 6A4/6A8 still supplies SEQ100.
+  * Both the old opening call and the ordinary releasing C1 reach it. */
+ if(entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
+    entry->initialize.model.occurrence==1&&model->root.size>=0x17b8&&
+    gh_enemy_entry_model_has_registered_resource(model)&&!word(p+0x6ec)&&
+    word(p+0x2f4)==0x701&&word(p+0x17b4)==24&&half(p+0x54a)&&
+    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
+    (registered_reaction_invocation(entry,model->motion_owner,0)||
+     registered_reaction_call(entry,model->motion_owner,0,0))&&
+    arena_motion_sample(model->motion_owner,p,0x6a4,10,5,0x9c0))return 1;
+ if(!model->external_borrowers)return 0;
  return entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
     entry->initialize.model.occurrence==1&&!entry->request.appearance&&
     (entry->request.flags&255u)==1&&word(p+0x1644)==entry->request.flags&&!word(p+0x6ec)&&

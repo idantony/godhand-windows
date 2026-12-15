@@ -121,6 +121,23 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
      (step?!move.substate67_motion.active:move.substate67_motion.complete)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
+  if(i<2){
+   /* 6A4: 29..31 overlap 100, C0 and 800. Cursor 32 is not the
+    * previously sampled frame. The DAT and registered actor stay live. */
+   uint8_t *old=malloc(actor->view.size);C(old);memcpy(old,a,actor->view.size);
+   const gh_actor_motion saved=*m;
+   put(a+0x548,(17u<<16)|74u);put(a+0x17ac,41);put(a+0x17b4,24);
+   put(a+0x2f4,0x701);put(a+0x3ac,0x9c0);put(a+0x16d4,0x08000400);
+   put(a+0x16d0,0x04200002);m->original_call.release_previous=i;
+   m->sequence_time=i?31.f:29.f;memcpy(a+0x41c,&m->sequence_time,4);
+   memcpy(a+0x430,&(float){m->sequence_time+1},4);
+   C(gh_enemy_em03_swing_critical_post(live.model));
+   m->original_call.candidate_offset++;C(!gh_enemy_em03_swing_critical_post(live.model));
+   m->original_call.candidate_offset--;put(a+0x17ac,40);C(!gh_enemy_em03_swing_critical_post(live.model));
+   put(a+0x17ac,41);m->sequence_time=32;memcpy(a+0x41c,&m->sequence_time,4);
+   C(!gh_enemy_em03_swing_critical_post(live.model));
+   *m=saved;memcpy(a,old,actor->view.size);free(old);
+  }
  }
  memcpy(b->entry.save.bytes+0x1c,old_heat,2);
  puts("PASS registered MD1 mode 0 near and far attacks, release retry and repeat");

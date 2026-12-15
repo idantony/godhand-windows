@@ -315,6 +315,17 @@ in each launch receipt to resolve diagnostic line numbers.
   break at 28127), west-turn80173 and west-turn88173 (EM0A strike on
   PL00, Take 37 CORE F6 at 28122 and 28245). All three diverge from
   west-rolllong173 after 27203. The 80/88 turns activated stamps 3 and 5.
+- D/combined174.json is on the old route. D/ids175current.json binds
+  92b6f6ae, 446 passes and 20 skips. The 23C9F8 table uses DIVU at
+  23CA04. At tick 3329 the draw 3401782118 selects B94. Old tapes first
+  diverge at xyz[0] on tick 3330. Keep the failed old comparisons. A
+  private signed-choice diagnostic (west-compare175cmp) reached tick
+  28244, but does not qualify as a replay of the current source.
+  west-center175 finished 7886 ticks before the unarmed 6A4 critical
+  sound. Use GATE-EARLY176.ps1 against this corrected recording, with
+  the last completed tick and the actual PAD endpoint. Do not infer a
+  missing roster, change a random result for a tape, or carry forward
+  room coverage from a superseded build.
 - For two consecutive checks use the local .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.
