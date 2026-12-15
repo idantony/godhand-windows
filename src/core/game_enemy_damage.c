@@ -889,14 +889,16 @@ enum { R103_MD2_SLIDE_GROUND=1, R103_MD2_FALL };
 static int registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
- if(rank!=1||!enemy||!enemy->entry.object.view.bytes)return 0;
+ /* 20A7B8 selects identical mode-1 pressure for ranks one and two.
+  * Neither 20B960 nor 20DA18 reads rank. SEQ8 uses a different probe. */
+ if((rank!=1&&rank!=2)||!enemy||!enemy->entry.object.view.bytes)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;const gh_actor_model *model=&entry->initialize.model.model;
  const gh_actor_motion_invocation *c=&m->original_call;const gh_object_view *r=&entry->resource;
  const uint32_t action=word(p+0x2f4),behavior=word(p+0x16d0);
  const unsigned flags=half(p+0x3ac);
  size_t row;unsigned blend;int reaction;
- if(action==0x00071900u&&flags==8&&behavior==0x04200002u){
+ if(rank==1&&action==0x00071900u&&flags==8&&behavior==0x04200002u){
     row=0x9a8;blend=2;reaction=R103_MD2_SLIDE_GROUND;
  }else if(action==0x00010701u&&flags==4&&behavior==0x04201002u){
     /* 253E14 sets bit1000. Dep20A selects 253F14 (ABC/AC0), then

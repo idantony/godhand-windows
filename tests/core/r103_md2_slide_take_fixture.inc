@@ -59,6 +59,7 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
  gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
  const unsigned initial_hp=fall?136u:148u;
+ for(unsigned rank=1;rank<=(fall?2u:1u);++rank)
  for(unsigned trial=0;trial<(fall?22u:16u);trial++){
   memcpy(p,bound,actor->view.size);*m=canonical;entry->resource=resource;entry->request=request;entry->published=1;
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;live.model->motion_owner=m;
@@ -90,11 +91,11 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
   gh_game_mt_seed_0030f2b0(&init->random,seeds[trial==1||trial==2||trial==15]);gh_game_mt expected=init->random;uint32_t draw;
   if(trial==2)memcpy(p+0x17cc,&(float){1},4);
   if(trial==15)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
-  gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,1,&pc);
+  gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc);
   if(trial==15){
    CHECK(status&&pc==0x26f1d8&&!memcmp(&expected,&init->random,sizeof(expected))&&call.phase==3&&
     (word(p+0x548)>>16)==initial_hp-12);
-   memset(p+0x17cc,0,4);status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,1,&pc);
+   memset(p+0x17cc,0,4);status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc);
   }
   if(trial>=3&&trial!=15){
    CHECK(status&&pc&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -108,7 +109,7 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
    call.reacted==!recovered&&!memcmp(m,&canonical,sizeof(canonical)));
   if(recovered)CHECK(word(p+0x54c)==(fall?0x40000000u:0x40a00000u)&&word(p+0x17c4)==UINT32_MAX&&
    !(word(p+0x17c8)&0xffffu)&&!p[fall?0x1867:0x1866]);
-  gh_game_mt done=init->random;CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player.view,1,&pc)&&!memcmp(&done,&init->random,sizeof(done)));
+  gh_game_mt done=init->random;CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc)&&!memcmp(&done,&init->random,sizeof(done)));
   if(!recovered){
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -120,6 +121,6 @@ static int check_r103_md2_reaction_take(gh_enemy_ems *owner,const gh_enemy_actor
  memcpy(p,saved,actor->view.size);*m=*old;live.model->motion_owner=old_owner;entry->resource=resource;entry->request=request;entry->published=1;entry->initialize.model.occurrence=2;
  memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old_source;init->random=random;memcpy(init->heat,heat,sizeof(heat));
  free(old);free(bound);free(saved);
- puts(fall?"PASS R103 EM04 MD2 slide to ABC/AC0 blend5 SEQ4: Give12 136to124, 20DA18 recover/keep fall, stagger bypass, exact retry and 18 refusals":
+ puts(fall?"PASS R103 EM04 MD2 slide to ABC/AC0 blend5 SEQ4 ranks1/2: Give12 136to124, 20DA18 recover/keep fall, stagger bypass, exact retry and 18 refusals":
   "PASS registered R103 MD2 real9A8/9AC start0 blend2 SEQ8: Give12 148to136, original grounded1MT recovery/fall/stun refusal, exact retry and12 ownership/C1/packet refusals");return 0;
 }
