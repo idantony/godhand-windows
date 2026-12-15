@@ -44,6 +44,11 @@ SPLIT_TEST_SOURCES = {
     "game-event-actor-create": "tests/core/test_game_event_actor_create.c",
     "game-enemy-first-damage": "tests/core/test_game_enemy_first_damage.c",
     "game-enemy-6b-sound": "tests/core/test_game_enemy_6b_sound.c",
+    # These fixture-heavy tests spent 6.73s combined in native43f.
+    # The sequence recording transport still links before native-modules.a.
+    "r103-registered-take": "tests/core/test_r103_registered_take.c",
+    "game-om309": "tests/core/test_game_om309.c",
+    "se-adx-sequence": "tests/core/test_se_adx_sequence.c",
 }
 
 
