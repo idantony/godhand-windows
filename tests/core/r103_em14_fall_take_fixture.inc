@@ -1,10 +1,10 @@
-/* Rebuild the three run31 MT positions from the startup seed. The
+/* Rebuild the run31/run33 MT positions from the startup seed. The
  * observed index and block word are checked before the counter draw. */
-static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *init,
+static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,
     const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc)
 {
     gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
-    CHECK(!gh_enemy_manager_get_00290868(init,0,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
+    CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
         !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
     gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
     gh_actor_motion *m=&enemy->motion.motion;const gh_actor_motion old=*m;
@@ -18,7 +18,7 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
     for(unsigned i=0;i<live.model->part_count;i++)memcpy(parts+i*0x220,live.model->parts[i].bytes,0x220);
     uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
     m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
-    CHECK(p[0x17b8]==1&&entry->initialize.model.occurrence==3);
+    CHECK(p[0x17b8]==1&&entry->initialize.model.occurrence==3+stamp);
     memcpy(p+0x2f4,&(uint32_t){0x701},4);p[0x17c3]=0;
     gh_actor_motion_call bind={0};
     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+0x5e0),
@@ -35,18 +35,20 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
     memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x770,0,4);memset(p+0x5b4,0,8);
     memset(p+0x17a4,0,8);memcpy(p+0x17ca,&(uint16_t){7},2);
     memcpy(bound,p,n);const gh_actor_motion issued=*m;
-    static const struct {unsigned hp,timer,behavior,blocks,index,first,next,recover;} cases[]={
-        {520,0,         0x04201002,37,376,2444049418u,1786223899u,0},
-        {438,0xbd209300,0x04201002,42,175,4006864138u,3393621522u,1},
-        {400,0xbefdb680,0x04201082,42, 99,4006864138u,2123081516u,0}
+    static const struct {unsigned stamp,hp,timer,behavior,blocks,index,first,next,recover;} cases[]={
+        {0,520,0,         0x04201002,37,376,2444049418u,1786223899u,0},
+        {0,438,0xbd209300,0x04201002,42,175,4006864138u,3393621522u,1},
+        {0,400,0xbefdb680,0x04201082,42, 99,4006864138u,2123081516u,0},
+        {1,417,0xbe514600,0x04201082,47,376,1548374283u,1581213368u,0}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
+        if(cases[i].stamp!=stamp)continue;
         const unsigned hp=cases[i].hp,recover=cases[i].recover;
         gh_game_mt expected;gh_game_mt_seed_0030f2b0(&expected,0xd8a9523du);uint32_t draw;
         for(unsigned j=0;j<cases[i].blocks*624+cases[i].index;j++)
             CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         CHECK(expected.index==cases[i].index&&expected.words[0]==cases[i].first);
-        for(int trial=i?0:18;trial>=0;--trial){
+        for(int trial=i&&!stamp?0:19;trial>=0;--trial){
             memcpy(p,bound,n);*m=issued;entry->resource=resource;live.model->motion_owner=m;
             init->random=expected;memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
             memcpy(p+0x548,&(uint32_t){hp<<16|621},4);memcpy(p+0x17cc,&cases[i].timer,4);
@@ -72,6 +74,7 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==15)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
             if(trial==16)p[0x16d5]^=4;
             if(trial==17)live.model->motion_owner=NULL;
+            if(trial==19)p[0x640]^=1;
             memcpy(pre,p,n);gh_enemy202_hit_call call={0};
             if(!trial)init->random.index=626; /* Pause after damage, before 20DB40. */
             gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?3:1,&pc);
@@ -107,8 +110,8 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
                     call.impact.bank==0x58&&call.impact.index==0x10&&!call.impact.heat_after_critical&&
                     !gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
             }else CHECK(!check_twin_air(enemy,&player,elf,elf_size,effects,disc));
-            printf("PASS EM14 5E0 SEQ4 HP%u to%u state%X draw%u, damage retry and MT verified\n",
-                hp,word(p+0x548)>>16,word(p+0x2f4),cases[i].next);
+            printf("PASS EM%02X 5E0 SEQ4 HP%u to%u state%X draw%u, damage retry and MT verified\n",
+                0x14+stamp,hp,word(p+0x548)>>16,word(p+0x2f4),cases[i].next);
         }
     }
     memcpy(p,saved,n);*m=old;live.model->motion_owner=old_owner;entry->resource=resource;
@@ -116,4 +119,12 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
     memcpy(init->heat,heat,sizeof(heat));init->random=random;
     for(unsigned i=0;i<live.model->part_count;i++)memcpy(live.model->parts[i].bytes,parts+i*0x220,0x220);
     free(saved);free(parts);free(pre);free(bound);return 0;
+}
+
+static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *init,
+    const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc)
+{
+    for(unsigned stamp=0;stamp<2;stamp++)
+        CHECK(!check_r103_twin_fall_clip(owner,init,stamp,elf,elf_size,effects,disc));
+    return 0;
 }
