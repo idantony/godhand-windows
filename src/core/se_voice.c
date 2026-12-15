@@ -235,23 +235,29 @@ static int registered_boss_linked_response(const struct voice *v)
     motion->sequence_offset==w(entry->resource.bytes+0x1c4);
 }
 
-/* Both 24F358 and 253F04/254080 bind a mirrored response before
- * the local cue. Only the 5E0/5E8 fall has a later CORE B4 record. */
-static int registered_em14_reaction_voice(const struct voice *v,unsigned phase,int strike)
+/* 24F358, 253F04/254080 and 258D80 bind a response before the
+ * local cue. Only the 5E0/5E8 fall has a later CORE B4 record. */
+static int registered_em14_reaction_voice(const struct voice *v,unsigned phase,unsigned reaction)
 {
  const gh_actor_model *model=v->model;
  const uint8_t *p=r103_boss_voice_actor(v);
  if(!p||model->root.size<=0x17c3||p[0x17c3]>1||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
- if(strike){
+ const int strike=reaction==0x201,body=reaction==0x1101;
+ if(body){
+  if(w(p+0x2f4)!=(0x1101u|(phase<<16))||w(p+0x564)!=0x215||
+     !h(p+0x54a)||h(p+0x54a)>=0x8000||w(p+0x17ac)!=h(p+0x54a)+1u||
+     w(p+0x17ac)>h(p+0x548)||w(p+0x17b4)!=1)return 0;
+ }else if(strike){
   if(phase||h(p+0x2f4)!=0x201||p[0x2f6]||p[0x2f7]!=1-p[0x17c3]||
      !h(p+0x54a)||w(p+0x17ac)!=h(p+0x54a)+8u||w(p+0x17b4)!=8)return 0;
- }else if(w(p+0x2f4)!=(0x0701u|(phase<<16))||
+ }else if(reaction!=0x701||w(p+0x2f4)!=(0x0701u|(phase<<16))||
            !(gh_twin_live_fall_damage(p)||gh_twin_lethal_fall_damage(p)))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const gh_object_view *r=&entry->resource;
- const unsigned row=strike?(p[0x17c3]?0x1258:0x1260):(p[0x17c3]?0x5e8:0x5e0);
+ const unsigned row=body?(m&&r->bytes&&r->file_extent>=0x600&&m->motion.offset==w(r->bytes+0x5f8)?0x5f8:0x600):
+    strike?(p[0x17c3]?0x1258:0x1260):(p[0x17c3]?0x5e8:0x5e0);
  if(!m||m->b.model!=model||m->b.work!=entry->b.work||
     entry->request.entry_number!=h(p+0x640)||entry->request.dependency_kind!=w(p+0x564)||
     entry->initialize.model.occurrence!=3u+entry->request.entry_number||
@@ -265,7 +271,7 @@ static int registered_em14_reaction_voice(const struct voice *v,unsigned phase,i
  return c->complete&&c->release_previous&&c->model==model&&c->work==entry->b.work&&
     c->resource==r->bytes&&c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
     c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&!m->start_frame_bits&&
-    c->blend_frames==(strike?2u:5u)&&m->blend_frames==c->blend_frames&&c->flags==m->flags&&m->flags==2u*p[0x17c3];
+    c->blend_frames==(body?3u:strike?2u:5u)&&m->blend_frames==c->blend_frames&&c->flags==m->flags&&m->flags==2u*p[0x17c3];
 }
 
 static int r103_em14_hold_voice(const struct voice *v,const uint8_t *actor,unsigned phase)
@@ -439,7 +445,7 @@ static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t pro
        (state==0x0101&&phase==2&&!root->bytes[0x2f7])||
        (state==0x0701&&!phase&&!h(root->bytes+0x54a))||
        (v->direct_request&&bank==1&&v->requested_bank==1&&!h(root->bytes+0x424)&&
-        registered_em14_reaction_voice(v,0,state==0x0201))||
+        registered_em14_reaction_voice(v,0,state))||
        (state==0x1101&&phase<=1&&!root->bytes[0x2f7]&&root->size>=0x17b8&&
         w(root->bytes+0x564)==0x214&&w(root->bytes+0x17b4)==10)||
        r103_em14_hold_voice(v,root->bytes,7));
@@ -1671,8 +1677,9 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
       state==0x0900||(state==0x1600&&dependency==0x214)||state==0x1500||
       r103_boss_grab_attempt(boss)||r103_em15_throw_in_motion(boss)||
       ((state==0x6c00||state==0x6f00||state==0x0101||state==0x0d01)&&!boss[0x2f7])||
-      (state==0x1101&&!boss[0x2f7]&&dependency==0x214&&v->model->root.size>=0x17b8&&
-       w(boss+0x17b4)==10)||
+      (state==0x1101&&!boss[0x2f7]&&v->model->root.size>=0x17b8&&
+       ((dependency==0x214&&w(boss+0x17b4)==10)||
+        (dependency==0x215&&v->requested_program==0xaa&&registered_em14_reaction_voice(v,1,0x1101))))||
       (state==0x0a00&&boss[0x2f7]==1)||r103_boss_paired_attack(boss)||
       state==0x3b00||state==0x3c00))||
      /* Original EM15 turning row 10B0 plays CORE AA in phase 3. */
@@ -3019,7 +3026,7 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
   const unsigned state=h(root->bytes+0x2f4);
   const int boss_knockdown=r103_boss_voice_actor(v)&&
       ((!h(root->bytes+0x54a)&&(state==0x0701||(state==0x0102&&root->bytes[0x2f6]==1)))||
-       (v->sequence_landing_impact&&registered_em14_reaction_voice(v,1,0)&&
+       (v->sequence_landing_impact&&registered_em14_reaction_voice(v,1,0x701)&&
         v->sequence_resource==v->model->enemy_entry->resource.bytes));
   /* EM1A uses CORE B4 in wall-fall rows 12A8/12C8 and death rows 1390/1398. */
   const uint8_t *actor=root->bytes;
@@ -6015,7 +6022,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       (gh_enemy_entry_model_is_registered(model)||gh_enemy_entry_model_is_registered_heavy(model))&&
       origin->resource==model->enemy_entry->resource.bytes){
     const gh_actor_motion *motion=model->motion_owner;
-    if(!origin->record_index&&registered_em14_reaction_voice(v,1,0)&&
+    if(!origin->record_index&&registered_em14_reaction_voice(v,1,0x701)&&
        origin->resource_bytes==motion->b.resource_bytes&&origin->sequence_offset==motion->sequence_offset&&
        h(motion->pending_sound.sequence_record)==13)
      v->sequence_landing_impact=1;

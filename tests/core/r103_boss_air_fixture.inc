@@ -36,8 +36,10 @@ static gh_actor_motion_status twin_air_cue(void *opaque,const gh_motion_sound_re
  audio->parked=0;*voice=*key;++audio->issued;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
+#include "r103_twin_air_contact_fixture.inc"
+
 static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
- const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc)
+ const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc,gh_enemy_ems *contact,int partner)
 {
  gh_enemy_entry *e=&enemy->entry;gh_actor_motion *m=&enemy->motion.motion;
  gh_game_init_state *init=e->b.init;uint8_t *p=e->object.view.bytes;
@@ -162,6 +164,7 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
    CHECK(!gh_se_voice_query(audio.voices,audio.handles[i],&submitted)&&!submitted.pending&&submitted.native_voice);
   }
   if(!tick)CHECK(audio.issued==4&&!audio.parked&&word(p+0x16ec)==150&&!word(p+0x16e8));
+  if(contact&&!tick)CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner));
   if((word(p+0x2f4)&0xffffu)!=0x901)break;
   const int ground=p[0x2f6]==3;
   const unsigned row=ground?0x5d8:0x5d0;

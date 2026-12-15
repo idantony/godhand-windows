@@ -1800,6 +1800,57 @@ static int registered_r102_recoil_response(const gh_enemy_actor *enemy)
         !gh_hitarea_object_last_hit_actor(body,&source)&&registered_r102_recoil_take(enemy,body,source);
 }
 
+/* 255C98 calls 262750(mode 4) with power one. The 0901 owner has
+ * already sampled its own 5D0 before EM15 receives the body contact.
+ * 431834 selects the ordinary 1101; 4300A0/4302F4 still draw at 208E84. */
+static int registered_twin_air_take(const gh_enemy_actor *enemy,int committed)
+{
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const uint8_t *p=entry->object.view.bytes;
+    if(!p||entry->object.view.size<0x1944||entry->object.view.original_vtable214!=0x4479c8||
+       !r103_boss_player_strike_target(enemy,p)||word(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x204||
+       half(p+0x640)!=1||word(p+0x564)!=0x215||p[0x1650]!=15||entry->initialize.model.occurrence!=4||
+       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
+       !owned_reaction_invocation(enemy)||p[0x17c3]>1||m->flags!=2*p[0x17c3]||
+       !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=entry->b.init||
+       word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000u||
+       word(body->bytes+0x4c)!=1||word(body->bytes+0x60)!=3)return 0;
+    /* Retain the interrupted 24DD10 or 231268 C1 through impact. */
+    const int partner=m->blend_frames==10;
+    const size_t row=partner?0x1c0:0x1250;
+    uint16_t count,flags;
+    const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    if(!records||flags||p[0x436]||m->b.resource_bytes<row+8||
+       m->motion.offset!=word(m->b.resource+row)||m->sequence_offset!=word(m->b.resource+row+4)||
+       !(m->sequence_time>=0&&m->sequence_time<(partner?50:34))||
+       (partner?count||m->motion.frames!=51:
+        m->blend_frames!=2||m->motion.frames!=61||count!=1||half(records)!=34||
+        half(records+2)!=61||word(records+4)!=0x10))return 0;
+    const int hp=(int16_t)half(p+0x54a);
+    if(word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08001000u||p[0x17bc]||p[0x17bd]!=1||
+       !isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||number(p+0x1740)>0||number(p+0x1734)>0||
+       !isfinite(number(p+0x17cc))||hp<=0||hp>half(p+0x548))return 0;
+    if(committed){
+        if(word(p+0x2f4)!=0x1101||word(p+0x17ac)!=(uint32_t)hp+1||word(p+0x17ac)>half(p+0x548)||
+           word(p+0x17b4)!=1||word(p+0x54c)!=0x41700000u)return 0;
+    }else if(hp<=1||word(p+0x2f4)!=(partner?0x16500u:0x10101u))return 0;
+    gh_title_player_view *target=NULL;
+    const gh_title_player_view *source=NULL;
+    if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
+       gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
+       !source->bytes||source->size<0x1944||source->original_vtable214!=0x4479c8||
+       word(source->bytes+0x214)!=0x4479c8||word(source->bytes+0x2f4)!=0x10901||
+       half(source->bytes+0x640)||!(word(source->bytes+0x16d0)&0x1000u))return 0;
+    const gh_enemy_entry *sender=registered_body_sender(entry,source);
+    if(!sender||sender->resource.bytes!=entry->resource.bytes)return 0;
+    const gh_actor_model *model=&sender->initialize.model.model;
+    const gh_actor_motion *air=model->motion_owner;
+    return air&&air->b.model==model&&gh_actor_motion_bound_boss_air(air)&&
+        !air->step_stage&&!air->sequence_stage&&!air->sequence_pending;
+}
+
 /* 250850 calls 262750(mode0) even for a defeated shockwave victim.
  * 20A3D8 tests the receiver's HP. Bind both canonical MD rows and the
  * sender's active 24F638 clip, never a copied view or a matching stamp. */
@@ -1807,6 +1858,7 @@ static int registered_arena_recoil_take(const gh_enemy_actor *enemy,int committe
 {
     if(!enemy||!enemy->hitareas.created[0])return 0;
     const gh_enemy_entry *entry=&enemy->entry;
+    if(entry->request.dependency_kind==0x215)return registered_twin_air_take(enemy,committed);
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     const uint8_t *p=entry->object.view.bytes;
     if(!entry->b.work||entry->request.dependency_kind!=0x203||
@@ -2236,7 +2288,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int catapult = r200_catapult_contact(enemy,body,source);
     const int arena_recoil=enemy&&effect==0x2e&&source_kind==0x204&&source!=player&&
         !entry->b.init->heat[0x10]&&player&&!word(player->bytes+0x5fc)&&
-        (call->phase?(call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e):rank==1)&&
+        (call->phase?(call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e):
+         rank==1||(rank==2&&entry->request.dependency_kind==0x215&&word(p+0x2f4)==0x16500))&&
         registered_arena_recoil_take(enemy,call->phase!=0);
     const int recoil = arena_recoil || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power)));

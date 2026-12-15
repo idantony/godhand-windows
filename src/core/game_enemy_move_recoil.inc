@@ -1741,9 +1741,16 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
              (r101_arena_em27(s->enemy->b.entry.work,p)&&!p[0x2f7]&&
               (!p[0x2f5]||word(p+0x17b4)==5||
                (word(p+0x17b4)==3&&number(word(p+0x17cc))>0))));
-        /* EM14's original 2E/body recoil Take enters the same 258D80 row. */
-        const int twin_collateral=r103_arena_boss(entry)&&dependency==0x214&&
-            half(p+0x640)==0&&positive_hp(p)&&word(p+0x17b4)==10&&!p[0x2f7];
+        /* EM14's power-ten recoil and EM15's power-one air contact
+         * both select 258D80. After the first tick the sender can move on. */
+        const int twin_collateral=r103_arena_boss(entry)&&positive_hp(p)&&!p[0x2f7]&&
+            ((dependency==0x214&&!half(p+0x640)&&word(p+0x17b4)==10)||
+             (dependency==0x215&&half(p+0x640)==1&&half(p+0x2f4)==0x1101&&p[0x2f6]<=1&&p[0x17c3]<=1&&
+              word(p+0x17b4)==1&&word(p+0x17ac)==half(p+0x54a)+1u&&word(p+0x17ac)<=half(p+0x548)&&
+              registered_arena_boss_owner(s,p)&&
+              (p[0x2f6]?(completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
+                 (bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600))):
+               gh_enemy_registered_body_collateral_take(s->enemy))));
         const uint32_t impact_power=word(p+0x17b4);
         const int west_em0a_scenery=work->room==0x100&&dependency==0x20a&&!half(p+0x640)&&
             p[0x1650]==3&&!p[0x2f7]&&(impact_power==0||impact_power==20);
