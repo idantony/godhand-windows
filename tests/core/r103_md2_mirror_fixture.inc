@@ -1,7 +1,7 @@
 /* Enter the real state-zero calls with the issued EM04 MD2 owner. Block
  * at the first sample so a retry must retain the exact C1 and RNG cursor. */
 static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,unsigned stamp)
+ const uint8_t *elf,size_t elf_size,unsigned stamp,gh_disc *disc)
 {
  gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
@@ -136,6 +136,8 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
    if(state==0x4b00)CHECK(word(p+0x2f4)==0x00014b00u&&word(p+0x5f0)==(high?39u:29u)&&word(p+0x5f4)==29);
   }
   enemy->b.canonical_rate=rate;
+  if(stamp==4&&melee&&(row==0x8f0||row==0x8e4))
+   CHECK(!check_r103_md2_strike_voice(enemy,disc,row,0)&&!memcmp(&expected,&init->random,sizeof(expected)));
   if(state==0x4b00&&!high){
    /* Resume the original sample and actor tail, then enter phase1 without
     * releasing or selecting the motion a second time. */

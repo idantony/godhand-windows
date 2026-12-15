@@ -55,7 +55,7 @@ struct voice {
  gh_object_source_witness finite_source;
  uint8_t finite_source_known;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
- uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_local_slide;
+ uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_arena_wall;
@@ -1844,6 +1844,35 @@ static int r102_slide_local_origin(const struct voice *v,int16_t bank,int16_t pr
        v->model->enemy_entry->resource.bytes==v->sequence_resource):v->combat_profile);
 }
 
+/* 21F658 C1. Both rank SEQs on each row contain the same local 6.
+ * Authenticate the live record before retaining the cue for deferred PCM. */
+static int arena_md2_strike_origin(const struct voice *v,const gh_sequence_sound_proof *o)
+{
+ const uint8_t *p=r103_em0a_voice_actor(v);
+ if(!p||w(p+0x2f4)!=0x00011500u||v->part_index!=-1||!o||o->source_bank!=1||
+    o->source_program!=6||o->source_flags||o->variations||!v->model->enemy_entry||
+    !gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view))return 0;
+ const gh_actor_motion *m=v->model->motion_owner;
+ const uint8_t *r=o->resource;
+ if(!m||r!=v->model->enemy_entry->resource.bytes||o->resource_bytes!=v->model->enemy_entry->resource.file_extent||
+    m->motion.bytes!=r||m->motion.size!=o->resource_bytes||m->start_frame_bits||m->blend_frames!=10||
+    p[0x17c3]>1||m->flags!=2u*p[0x17c3]||w(p+0x6ec)||m->b.borrowed_resource_owner||
+    m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||m->b.borrowed_resource_handle||
+    m->b.borrowed_resource_snapshot_known)return 0;
+ const gh_actor_motion_invocation *call=&m->original_call;
+ const size_t row=o->record_index==1?0x8e4:0x8f0;
+ const unsigned frame=row==0x8e4?9:5;
+ return o->record_index<=1&&m->sequence_time>=frame&&m->sequence_time<frame+m->sequence_window&&
+    m->motion.offset==w(r+row)&&
+    (o->sequence_offset==w(r+row+4)||o->sequence_offset==w(r+row+8))&&
+    w(m->pending_sound.sequence_record)==(0x60000u|frame)&&
+    !w(m->pending_sound.sequence_record+4)&&w(m->pending_sound.sequence_record+8)==1&&
+    call->complete&&call->release_previous&&call->model==v->model&&call->work==v->model->work&&
+    call->resource==r&&call->resource_bytes==o->resource_bytes&&call->motion_offset==m->motion.offset&&
+    call->candidate_offset==o->sequence_offset&&!call->start_frame_bits&&call->blend_frames==10&&
+    call->flags==m->flags;
+}
+
 static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
@@ -1867,10 +1896,10 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
  const int west_slide=west&&(w(west+0x2f4)==0x00011900u||
      (sample&&v->r100_slide18_origin&&v->combat_profile&&
       v->requested_bank==bank&&v->info.bank==bank&&v->info.program==program));
- const int arena_charge=arena&&v->sequence_em0a_charge&&v->model->enemy_entry&&
+ const int arena_local=arena&&(v->sequence_em0a_charge||v->sequence_em0a_strike)&&v->model->enemy_entry&&
     v->model->enemy_entry->resource.bytes==v->sequence_resource&&
     gh_enemy_entry_model_has_registered_resource(v->model);
- const int arena_cue=arena&&(arena_charge||arena_state==0x7500||
+ const int arena_cue=arena&&(arena_local||arena_state==0x7500||
     ((arena_state==0x1900||arena_state==0x4500||arena_state==0x4b00||arena_state==0x6c00)&&
      arena[0x2f6]==1&&!arena[0x2f7]))&&
     v->requested_program==6&&program==6;
@@ -5776,6 +5805,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      w(model->root.bytes+0x564)==0x227){
    v->sequence_local_attack=1;v->sequence_resource=origin->resource;
   }
+  if(resolved_origin&&program==6&&arena_md2_strike_origin(v,origin)){
+   v->sequence_em0a_strike=1;v->sequence_resource=origin->resource;
+  }
   /* The EM04 MD2 windup is a single local 6 at frame 2. Both
    * ordinary charge speeds author local 18 at frames 5 and 13. */
   if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&!origin->source_flags&&
@@ -5858,6 +5890,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_borrowed_grab_impact&&
           (!origin||!origin->borrowed_grab_impact||origin->resource!=s->voices[index].sequence_resource)){
+  return unsupported(s,0x2cbf78);
+ }else if(s->voices[index].sequence_em0a_strike&&
+          (!resolved_origin||!arena_md2_strike_origin(s->voices+index,origin)||
+           origin->resource!=s->voices[index].sequence_resource)){
   return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_default_recovery&&
           (!resolved_origin||!default_recovery_record(origin)||origin->resource!=s->voices[index].sequence_resource)){

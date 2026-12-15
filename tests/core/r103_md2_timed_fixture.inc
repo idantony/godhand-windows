@@ -1,6 +1,6 @@
 /* The original selector publishes 58:20 from MD2 8E4 on its first sample. */
 static int check_r103_md2_timed(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects)
+ const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc)
 {
  gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle=0;
  CHECK(!gh_enemy_manager_get_00290868(init,5,&actor)&&actor&&
@@ -125,6 +125,7 @@ static int check_r103_md2_timed(gh_enemy_ems *owner,gh_game_init_state *init,
  memcpy(mask,slots,sizeof(mask));
  CHECK(created==4&&!gh_enemy_sequence_effects_0014fb48(&move)&&move.death_effect_cursor==1&&
   !memcmp(mask,slots,sizeof(mask))&&!memcmp(&expected,&init->random,sizeof(expected)));
+ CHECK(!check_r103_md2_strike_voice(enemy,disc,0x8e4,1)&&!memcmp(&expected,&init->random,sizeof(expected)));
  *model=old_model;*m=original;memcpy(p,before,actor->view.size);
  for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+0x220*i,0x220);
  memcpy(score,&old_score,4);init->random=saved_random;free(before);free(parts);
