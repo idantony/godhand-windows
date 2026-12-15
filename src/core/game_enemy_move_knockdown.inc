@@ -172,15 +172,22 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
        !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion||
        !same_wait_resource(s,entry)||word(p+0x6f0)||word(p+0x708)||
        !gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)||
-       word(p+0x560)!=0x3e3||p[0x17b8]!=2||word(p+0x17b4)!=24||
-       word(p+0x17ac)>half(p+0x548)||
-       (word(p+0x17ac)!=half(p+0x54a)+24u&&word(p+0x17ac)!=half(p+0x54a)+48u))return 0;
+       word(p+0x560)!=0x3e3||p[0x17b8]!=2)return 0;
+    /* 20A178 can replace the damage packet without restarting 253DE8.
+     * Only a fall already running on the original 5E0 may retain Give12.
+     * A new call still requires the critical Take checked below. */
+    const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
+    const int critical=power==24&&(before==hp+24||before==hp+48);
+    const int follow=power==12&&before==hp+12;
+    if(before>half(p+0x548)||(!critical&&!follow))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x440388,4);
     if((half(p+0x2f4)!=0x701&&!selected)||p[0x2f6]>1||!leaf||word(leaf)!=0x253f04)return 0;
     if(selected||p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
-        return bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
+        return (critical||selected||p[0x2f6])&&bound_recovery_row(s,0x5e0)&&
+            completed_registered_motion_call(s,0,5,0);
+    if(!critical)return 0;
     const gh_actor_motion_call *call=&s->substate67_motion;
     if(s->state1_phase==7&&call->active)
         return recovery_call_has_row(s,0x5e0)&&call->release_previous&&!call->start_frame_bits&&

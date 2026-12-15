@@ -1,7 +1,9 @@
 /* 253DE8 has issued 5E0. A new skill29 contact can land while the
  * same clip is falling. Check both real random positions and boundaries. */
-static void check_card_falling_take(gh_enemy_actor *enemy,gh_title_player_view *player)
+static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes)
 {
+ (void)disc;
  gh_actor_motion *m=&enemy->motion.motion,fall=*m;
  gh_game_init_state *init=enemy->entry.b.init;
  const gh_game_mt saved_mt=init->random;
@@ -53,6 +55,29 @@ static void check_card_falling_take(gh_enemy_actor *enemy,gh_title_player_view *
       (word(a+0x548)>>16)==(restored?hp:hp-12)&&word(a+0x17ac)==hp&&word(a+0x17b4)==12&&
       word(a+0x16e8)==(rank==2?20u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
     C(gh_enemy_em27_fall_recovery_post(enemy,player)==restored);
+    if(!restored&&t==2){
+     const float next=sample+1;memcpy(a+0x430,&next,4);
+     for(unsigned fault=0;fault<5;fault++){
+      gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
+      if(fault==0)put(a+0x17ac,hp+1);
+      if(fault==1)m->original_call.release_previous=0;
+      if(fault==2)++m->original_call.candidate_offset;
+      if(fault==3)++enemy->entry.resource.source.generation;
+      status=gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
+      if(fault!=4){
+       C(status&&step.frontier==0x24c0f0&&!step.state1_phase);
+       *m=live;put(a+0x17ac,hp);
+       if(fault==3)--enemy->entry.resource.source.generation;
+      }else{
+       /* The isolated caller has no camera. 26EF60 follows motion and root movement. */
+       if(step.frontier!=0x26ef60||m->sequence_time!=next)
+        fprintf(stderr,"CARD_FALL motion pc%X phase%u status%u time%f\n",step.frontier,step.state1_phase,status,m->sequence_time);
+       C(status&&step.frontier==0x26ef60&&step.state1_phase==14&&
+          word(a+0x2f4)==0x10701&&m->sequence_time==next&&
+          m->motion.offset==live.motion.offset&&!memcmp(&expected,&init->random,sizeof(expected)));
+      }
+     }
+    }
     C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
    }
    *m=live;memcpy(a,before,sizeof(before));init->random=mt[rank-1];
@@ -260,7 +285,7 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
      enemy->entry.resource=resource;
      C(gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes)&&fall.frontier==0x2a8608&&
        fall.state1_phase==8&&!memcmp(&prior,&init->random,sizeof(prior)));
-     if(!trial)check_card_falling_take(enemy,player);
+     if(!trial)check_card_falling_take(disc,enemy,player,elf,elfBytes);
     }
     if((!i&&!trial)||(i==1&&active)||(row==0xb0&&rank==1)||recoil){
      put(a+0x104,0);
