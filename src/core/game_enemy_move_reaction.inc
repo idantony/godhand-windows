@@ -262,14 +262,14 @@ static int registered_boss_stun_owner(const gh_enemy202_move *s,const uint8_t *p
     const gh_actor_motion *motion=s->runtime.motion;
     return entry&&entry->b.work&&registered_arena_boss_owner(s,p)&&
         word(p+0x564)==0x214u+entry->request.entry_number&&positive_hp(p)&&
-        !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&
+        !p[0x2f7]&&p[0x17c3]<=1&&!word(p+0x6ec)&&
         !motion->b.borrowed_resource_snapshot_known&&!invalid_registered_motion_witness(s)&&
         motion->b.model->motion_owner==motion&&motion->b.resource_bytes==entry->resource.file_extent;
 }
 
 static int registered_boss_front_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(!registered_boss_stun_owner(s,p)||!completed_registered_motion_call(s,0,2,0))return 0;
+    if(!registered_boss_stun_owner(s,p)||!completed_registered_motion_call(s,0,2,p[0x17c3]?2:0))return 0;
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e100+4u*s->runtime.entry->request.entry_number,4);
     if(!leaf||word(leaf)!=0x24dd10)return 0;
     /* 24DD10 selects 1248/124C on an odd draw, else 1250/1254. */

@@ -23,7 +23,7 @@ static uint32_t boss_stun_clock(void *context)
 }
 
 static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const uint8_t *elf,
- size_t elf_size,const uint8_t *core,size_t core_size,const gh_bundle *room,unsigned stamp,unsigned odd)
+ size_t elf_size,const uint8_t *core,size_t core_size,const gh_bundle *room,unsigned stamp,unsigned odd,unsigned mirror)
 {
  gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
@@ -55,7 +55,7 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
  const gh_effect_create_bindings effects={.storage={provider,esp,emit,0x100180,0x26060,gh_effect_create_actor_match,provider},
    .work=entry->b.work,.random=&init->random,.model=live.model,.atan_coeff=enemy->b.atan_coeff};
  m->b.effect=r103_md2_release;m->b.context=provider;
- memcpy(p+0x2f4,&(uint32_t){0x0101},4);p[0x17c3]=0;
+ memcpy(p+0x2f4,&(uint32_t){0x0101},4);p[0x17c3]=(uint8_t)mirror;
  memset(actor->view.alias_f0,0,12);memset(p+0x104,0,4);
  memcpy(p+0x548,&(uint32_t){409u<<16|621},4);memcpy(p+0x5a8,&(float){1},4);
  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
@@ -86,12 +86,12 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
      case 2:m->original_call.candidate_offset+=4;break;
      case 3:entry->resource.source.generation++;break;
      case 4:entry->initialize.model.occurrence=4-stamp;break;
-     case 5:p[0x17c3]=1;break;
+     case 5:p[0x17c3]^=1;break;
      case 6:p[0x568]=1;break;
      case 7:p[0x2f7]=1;break;
      case 8:m->b.borrowed_resource_snapshot_known=1;break;
      case 9:m->original_call.motion_offset=m->motion.offset=word(resource.bytes+0x1238);break;
-     case 10:m->original_call.flags=m->flags=2;break;
+     case 10:m->original_call.flags=m->flags=(uint16_t)(mirror?0:2);break;
      case 11:m->original_call.start_frame_bits=m->start_frame_bits=0x3f800000;break;
     }
     gh_actor_motion_status result=gh_enemy202_move_00208be0(&probe,enemy,&player.view,elf,elf_size);
@@ -115,7 +115,7 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
      word(p+0x5f4)==(tick&&odd?0u:delay%45+59-tick)&&!memcmp(p+0x600,&(float){14-tick},4)&&
      word(p+0x604)==(tick?0u:0x3f800000u)&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(m->original_call.complete&&m->original_call.release_previous&&m->motion.offset==word(resource.bytes+row)&&
-     m->sequence_offset==word(resource.bytes+row+4)&&!m->flags&&!m->start_frame_bits&&m->blend_frames==2);
+     m->sequence_offset==word(resource.bytes+row+4)&&m->flags==2*mirror&&!m->start_frame_bits&&m->blend_frames==2);
   if(tick==14){
    gh_effect_create_call probe={0};gh_title_player_view copy=entry->object.view;
    CHECK(gh_effect_create_registered_boss_stun_part4_00306900(&probe,&copy,live.model)==GH_EFFECT_UNSUPPORTED&&!probe.active);
@@ -199,7 +199,7 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
        case 2:m->original_call.candidate_offset+=4;break;
        case 3:entry->resource.source.generation++;break;
        case 4:entry->initialize.model.occurrence=4-stamp;break;
-       case 5:p[0x17c3]=1;break;
+       case 5:p[0x17c3]^=1;break;
        case 6:m->original_call.motion_offset=m->motion.offset=word(resource.bytes+0x1238);break;
        case 7:p[0x2f7]=1;break;
        case 8:m->b.borrowed_resource_snapshot_known=1;break;
@@ -234,7 +234,7 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
     CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&stun.frontier==0x2714e8&&stun.pending_ai_pc==0x2580b8&&
           word(p+0x2f4)==(step<2?0x10f01u:step==2?0x80f01u:step<17?0x90f01u:0u)&&
           p[0x1866]==7&&p[0x1867]==(step?3:0)&&!memcmp(&before_stun,&init->random,sizeof(before_stun)));
-    CHECK(m->original_call.complete&&m->original_call.release_previous&&!m->flags&&!m->start_frame_bits&&
+    CHECK(m->original_call.complete&&m->original_call.release_previous&&m->flags==2*mirror&&!m->start_frame_bits&&
           m->motion.offset==word(resource.bytes+clip)&&m->sequence_offset==word(resource.bytes+clip+4)&&
           m->blend_frames==(step<3?3u:10u)&&!memcmp(p+0x600,&(float){step<3?0:17-step},4));
     if(!step)CHECK(word(p+0x5f0)==1&&!word(p+0x16ec));

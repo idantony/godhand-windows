@@ -1056,7 +1056,8 @@ int main(int argc,char **argv)
     CHECK(!check_r103_md2_air(owner,init,elf,elf_size,&deflect_effects,disc,0));
     CHECK(!check_r103_md2_air(owner,init,elf,elf_size,&deflect_effects,disc,1));
     for(unsigned stamp=0;stamp<2;stamp++)for(unsigned odd=0;odd<2;odd++)
-        CHECK(!check_boss_stun(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle,stamp,odd));
+        for(unsigned mirror=0;mirror<2;mirror++)
+            CHECK(!check_boss_stun(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle,stamp,odd,mirror));
     for(unsigned stamp=0;stamp<2;stamp++)
         CHECK(!registered_em14_amplified(owner,init,disc,elf,elf_size,&deflect_effects,stamp));
     CHECK(!check_r103_em14_fall_take(owner,init,elf,elf_size,&deflect_effects,disc));

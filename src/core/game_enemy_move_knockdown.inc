@@ -169,7 +169,7 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const unsigned stamp=half(p+0x640),power=word(p+0x17b4);
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
-    if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||stamp>1||
+    if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||stamp>1||p[0x17c3]||
        !registered_boss_stun_owner(s,p)||s->runtime.entry->initialize.model.occurrence!=3u+stamp||
        !same_wait_resource(s,s->runtime.entry)||(power!=12&&power!=24)||
        word(p+0x17ac)!=half(p+0x54a)+power)return 0;
@@ -850,8 +850,9 @@ static int registered_boss_stun_motion(const gh_enemy202_move *s,const uint8_t *
  const unsigned phase=p[0x2f6];
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
     registered_boss_front_stun_motion(s,p);
- if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x5f0);
- return phase==9&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x10a8);
+ const uint16_t flags=p[0x17c3]?2:0;
+ if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,flags)&&bound_recovery_row(s,0x5f0);
+ return phase==9&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,0x10a8);
 }
 
 static int registered_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
@@ -899,7 +900,8 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
                 if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
             }
             if(boss&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
-               call->blend_frames!=(phase==8?10u:3u)||call->flags||call->next.model!=motion->b.model||
+               call->blend_frames!=(phase==8?10u:3u)||call->flags!=(p[0x17c3]?2u:0u)||
+               call->next.model!=motion->b.model||
                call->next.work!=work||call->next.resource_bytes!=res->file_extent||
                call->next.borrowed_resource_owner||call->next.borrowed_resource_entry||
                call->next.borrowed_resource_handle||call->next.borrowed_resource_pools||
