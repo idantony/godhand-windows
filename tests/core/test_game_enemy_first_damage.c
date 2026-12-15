@@ -6048,11 +6048,22 @@ static int check_em00_approach_guard(gh_enemy_actor *enemy,gh_game_title_player 
  const uint32_t timer=1092506132;
  uint8_t *saved=malloc(enemy->entry.object.view.size);CHECK(saved);
  memcpy(saved,e,enemy->entry.object.view.size);const gh_actor_motion bound=*m;
- for(unsigned t=0;t<(selected?8u:6u);t++){
+ for(unsigned t=0;t<8;t++){
   memcpy(e,saved,enemy->entry.object.view.size);*m=bound;
-  memcpy(e+0x173c,&(uint32_t){selected?(t==6?timer:3184981504u):t==1?0:timer},4);
+  /* A second Square can deplete the remaining 5 HP before the
+   * original guard restores them. Exercise both timer branches. */
+  const int lethal=!selected&&t>=6;
+  const unsigned hp=lethal?5u:57u;
+  const int timed=!selected&&(t==0||t==6);
+  if(lethal){
+   memcpy(e+0x54a,&(uint16_t){5},2);memcpy(e+0x430,&(float){19},4);
+   CHECK(power==6&&!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+         death_half(e+0x3ac)==0xc0);
+   memcpy(e+0x430,&(float){20},4);
+  }
+  memcpy(e+0x173c,&(uint32_t){selected?(t==6?timer:3184981504u):(t==1||t==7)?0:timer},4);
   if(selected&&!t)memset(e+0x173c,0,4);
-  if(t==7)memcpy(e+0x600,&(float){1},4);
+  if(selected&&t==7)memcpy(e+0x600,&(float){1},4);
   if(t==2)m->original_call.release_previous=0;
   if(t==3)m->original_call.candidate_offset+=4;
   if(t==4)m->sequence_time=24;
@@ -6062,24 +6073,24 @@ static int check_em00_approach_guard(gh_enemy_actor *enemy,gh_game_title_player 
   m->b.sound=opening_counter_cue;m->b.sound_context=&cue;
   gh_enemy202_hit_call call={0};uint32_t draw;
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
-  if(t>=2){
-   CHECK(status&&pc==0x20a7e0&&call.phase==3&&death_half(e+0x54a)==57-power&&!cue.attempts);
+  if(t>=2&&!lethal){
+   CHECK(status&&pc==0x20a7e0&&call.phase==3&&death_half(e+0x54a)==hp-power&&!cue.attempts);
    CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&pc==0x20a7e0&&
-         death_half(e+0x54a)==57-power&&!memcmp(&expected,&init->random,sizeof(expected)));
+         death_half(e+0x54a)==hp-power&&!memcmp(&expected,&init->random,sizeof(expected)));
    continue;
   }
-  if(pc!=((selected||t)?0u:0x2cba48u))fprintf(stderr,"approach guard %u pc%08X hp%u phase%u cue%u\n",t,pc,death_half(e+0x54a),call.phase,cue.attempts);
-  if(!selected&&!t){
+  if(pc!=(timed?0x2cba48u:0u))fprintf(stderr,"approach guard %u pc%08X hp%u phase%u cue%u\n",t,pc,death_half(e+0x54a),call.phase,cue.attempts);
+  if(timed){
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    CHECK(status&&pc==0x2cba48&&cue.attempts==1&&call.counter.phase==1&&word(e+0x2f4)==0x01006900&&
-         death_half(e+0x54a)==57&&word(e+0x173c)==timer&&!memcmp(&expected,&init->random,sizeof(expected)));
+         death_half(e+0x54a)==hp&&word(e+0x173c)==timer&&!memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
    CHECK(cue.attempts==2&&word(e+0x173c)==timer&&e[0x17bf]==draw%3u&&!death_half(e+0x17c8));
   }else CHECK(!cue.attempts&&word(e+0x2f4)==0x6f00);
-  CHECK(!status&&!pc&&call.phase==5&&death_half(e+0x54a)==57&&word(e+0x17ac)==57&&
+  CHECK(!status&&!pc&&call.phase==5&&death_half(e+0x54a)==hp&&word(e+0x17ac)==hp&&
         !memcmp(&expected,&init->random,sizeof(expected)));
-  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&death_half(e+0x54a)==57&&
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&death_half(e+0x54a)==hp&&
         !memcmp(&expected,&init->random,sizeof(expected)));
  }
  free(saved);

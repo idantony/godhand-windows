@@ -5909,10 +5909,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int ordinary_guard=effect==0x12&&ordinary_guard_take(enemy,body,player,rank,0);
         if(attached_guard&&!ordinary_guard)return stop(frontier,0x20b05c);
         if(ordinary_counter_retake||ordinary_guard||expired_em27){
-            /* Give07/12 default ->20B05C, before the ordinary probes.
-             * The registered 39C guard restores even a lethal contact. */
+            /* 430E20[7-3] -> 20B05C checks facing and 173C before death.
+             * Both 20B18C and 20B1E8 restore the pre-hit HP. An already
+             * dead actor has no positive Take to restore. */
+            const int lethal_guard=rank2_counter_retake&&approach_guard&&
+                word(p+0x17ac)>0&&word(p+0x17ac)<=half(p+0x548)&&
+                word(p+0x17b4)==word(body->bytes+0x4c)&&word(p+0x17ac)<=word(p+0x17b4);
             const float facing=number(p+0x760),timer=number(p+0x173c);
-            if((!ordinary_guard&&!half(p+0x54a))||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
+            if((!ordinary_guard&&!lethal_guard&&!half(p+0x54a))||(flags&0x12cu)||!isfinite(facing)||!isfinite(timer)||
                !enemy->entry.object.view.alias_f0||!player->alias_f0)
                 return stop(frontier,0x20b05c);
             float from[3],to[3],angle;
