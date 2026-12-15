@@ -1006,6 +1006,23 @@ static int registered_em03_walk_triangle(const gh_enemy_actor *enemy,const uint8
     (word(p+0x2f4)==0x7000u&&word(p+0x17ac)==half(p+0x54a));
 }
 
+/* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
+ * table and the clear prefix of 21A654's 1AC both reach 20CE78 for
+ * Give07. Check the completed sample, not the advanced +430 cursor. */
+static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_t *p,
+    uint16_t effect,uint32_t action,uint32_t behavior,uint32_t status)
+{
+    const int idle=action==0x00010000u&&behavior==0x04200402u&&status==0x08000000u;
+    const int close=action==0x00011500u&&behavior==0x04200002u&&status==0x08000400u;
+    const gh_actor_model *model=&enemy->entry.initialize.model.model;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    if((!idle&&!close)||!registered_em00_square(enemy,p,effect)||
+       !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model)||
+       !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
+    if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x98,10,0,0);
+    return m->sequence_time<10&&arena_motion_sample(m,p,0x1ac,10,4,0);
+}
+
 /* Check each registered EM04 MD2 reaction against the actual motion
  * invocation and the published Take, independently of the current skill. */
 static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
@@ -5066,16 +5083,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             counter_resource->file_extent<=counter_resource->size&&
             enemy->motion.motion.b.resource==counter_resource->bytes&&
             enemy->motion.motion.b.resource_bytes==counter_resource->file_extent;
-        /* 21A654's unarmed EM00 row 1AC, before its first SEQ interval.
-         * 431EB0[7-1] -> 20CE34, dep200 -> 20CE78: selector 1 at rank
+        /* 431EB0[7-1] -> 20CE34, dep200 -> 20CE78: selector 1 at rank
          * two uses the same 20CEE8 low-five-bit probe as the twins. */
-        const gh_actor_motion *attack=&enemy->motion.motion;
-        const int em00_close_counter=rank==2&&source==player&&opening_move==0x00011500u&&
-            behavior==0x04200002u&&status==0x08000400u&&
-            registered_em00_square(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(counter_model)&&
-            gh_enemy_entry_model_has_registered_resource(counter_model)&&owned_reaction_invocation(enemy)&&
-            attack->sequence_time>=0&&attack->sequence_time<10&&arena_motion_sample(attack,p,0x1ac,10,4,0);
-        const int square_probe=opening_collateral_counter||boss_square_counter||em00_close_counter;
+        const int em00_counter=rank==2&&source==player&&
+            registered_em00_square_probe(enemy,p,effect,opening_move,behavior,status);
+        const int square_probe=opening_collateral_counter||boss_square_counter||em00_counter;
         if (!triangle && counter_selector && rank >= 2 && !square_probe&&!evade){
 #ifdef GH_NATIVE_STARTUP_QA
             fprintf(stderr,"QA_COUNTER_PROBE_STOP {\"pc\":\"0020CD00\",\"handle\":%u,\"rank\":%u,"

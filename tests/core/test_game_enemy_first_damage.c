@@ -5953,6 +5953,7 @@ static int check_em00_close_probe(gh_enemy_actor *enemy,gh_game_title_player *pl
  return 0;
 }
 
+#include "registered_em00_idle_counter_fixture.inc"
 static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_title_player *player,const void *elf,size_t elf_size,
  const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity)
 {
@@ -5967,6 +5968,7 @@ static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_titl
  memcpy(saved,e,enemy->entry.object.view.size);memcpy(saved_player,p,player->view.size);
  uint8_t hit[0x64],heat[sizeof(init->heat)];memcpy(hit,body->bytes,sizeof(hit));memcpy(heat,init->heat,sizeof(heat));
  const uint32_t power=word(hit+0x4c);CHECK(power==3||power==4||power==6);
+ CHECK(!check_em00_idle_counter(enemy,player,power));
  if(power==3)CHECK(!check_em00_close_probe(enemy,player));
  for(unsigned amplified=0;amplified<3;++amplified)for(unsigned placement=0;placement<2;++placement)for(unsigned test=0;test<9;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
