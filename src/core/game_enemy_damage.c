@@ -3907,7 +3907,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&
-        (half(p+0x2f4)==0x1600||(rank==2&&half(p+0x2f4)==0x1500))&&
+        (half(p+0x2f4)==0x1600||(rank==2&&half(p+0x2f4)==0x1500&&(half(p+0x3ac)&0x800u)))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
     if(boss_amplified&&(!registered_twin_amplified_take(enemy,body,player,rank)||
         (call->phase<=2&&half(p+0x54a)<=24)||

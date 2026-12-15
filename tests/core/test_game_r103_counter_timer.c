@@ -80,18 +80,21 @@ static void boss_triangle(gh_enemy_actor *enemy,gh_game_init_state *init){
  }
  C(seen[0]&&seen[1]&&seen[2]);
  dependency=0x214;rank=2;seed=7;
- for(unsigned fault=0;fault<3;fault++){
+ for(unsigned fault=0;fault<4;fault++){
   fixture(enemy,init,&work,raw,&player,player_raw,&observed);
   gh_hitarea_object *body=&enemy->hitareas.units[0];half(body->bytes+0x46,0x12);put(body->bytes+0x4c,12);half(body->bytes+0x44,0xa);
   half(raw+0x548,621);half(raw+0x54a,609);put(raw+0x17ac,621);put(raw+0x16d0,0x04200002);put(raw+0x16d4,0x08001400);
   put(raw+0x2f4,0x00011500);raw[0x17bd]=1;raw[0x17bc]=0;raw[0x17ba]=2;raw[0x17b9]=1;raw[0x17bb]=1;
   put(raw+0x760,0x3f800000);put(raw+0x5a8,0x3f800000);
+  /* A lone 100 still hits the original counter guard. The 900 overlap
+   * requires a registered C1 sample before a retake can resume. */
   if(fault==0)half(raw+0x3ac,0x100);
+  if(fault==3)half(raw+0x3ac,0x900);
   if(fault==1)raw[0x17ba]=3;
   if(fault==2)enemy->entry.request.flags=0;
   gh_game_mt before=init->random;gh_enemy202_hit_call call={.phase=3,.effect=0x12};uint32_t pc=0;
   C(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_UNSUPPORTED);
-  C(pc==(fault==0?0x20d398u:fault==1?0x20cac8u:0x20a178u)&&!memcmp(&before,&init->random,sizeof(before)));
+  C(pc==(fault==0?0x20d398u:fault==1?0x20cac8u:fault==3?0x20a4e8u:0x20a178u)&&!memcmp(&before,&init->random,sizeof(before)));
   C((word(raw+0x548)>>16)==609&&!observed.calls);
   C(!gh_game_object_pool_release_001fdfa8(init,&pc));
  }
