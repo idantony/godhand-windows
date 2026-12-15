@@ -13,7 +13,7 @@ import time
 import threading
 import shutil
 from native_modules import NATIVE_MODULES
-from test_contracts import check_contracts, TestContractError
+from test_contracts import check_contracts, TestContractError, MODE_ARGC
 from native_test_executables import NativeTestExecutables, dependencies
 from native_build_evidence import NativeBuildEvidence
 from compiler_response import write_response_file
@@ -307,6 +307,77 @@ def execute_extra_tests(tests, command_for, run, skipped, *, test_jobs=1):
         drain()
 
 
+def execute_native_pipeline(cases, compile_one, path_for, command_for, run, skipped, evidence, jobs):
+    """One serial consumer, in manifest order. Join all links before sealing or unwinding."""
+    commands, targets, deferred = {}, set(), []
+    for name, source, mode in cases:
+        case = (name, source, mode)
+        target = path_for(name)
+        command = command_for(case)
+        # Extra tests consume their own executable and existing fixture inputs.
+        # Reject new input contracts and aliases before any link can overwrite a peer.
+        if (target.is_symlink() or target.resolve() != target or target in targets or
+                str(target) in evidence.compiled or source not in evidence.initial):
+            raise ValueError("Unsafe pipeline output or source: " + name)
+        if command is not None and (mode not in ("none", "iso", "elf", "both", "scratch", "scratch-iso") or
+                len(command) != MODE_ARGC[mode] or command[0] != target or
+                any(Path(arg).suffix.lower() in (".exe", ".dll") for arg in command[1:])):
+            raise ValueError("Unsupported pipeline dependency: " + name)
+        targets.add(target)
+        commands[name] = command
+
+    failed = concurrent.futures.Future()
+
+    def link(case):
+        if failed.done():
+            return
+        name, source, _ = case
+        try:
+            step = compile_one(case)
+            target = str(path_for(name))
+            built = step.get("compiled_executable")
+            reuse = step.get("test_executable_reuse", {})
+            with evidence.lock:
+                current = evidence.compiled.get(target)
+            if (step["name"] != "compile-" + name + "-tests" or step["returncode"] or
+                    not (step["process_executed"] or
+                         (reuse.get("reused") is True and reuse.get("fingerprint") and reuse.get("receipt"))) or
+                    not built or built != current or built["path"] != target or
+                    len(built["sources"]) != 1 or built["sources"][0]["path"] != str(evidence.project / source) or
+                    built["sources"][0]["sha256"] != evidence.initial[source]):
+                raise ValueError("No verified pipeline link for " + name)
+        except BaseException as error:
+            with evidence.lock:
+                if not failed.done():
+                    failed.set_exception(error)
+            raise
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as workers:
+        pending = {case[0]: workers.submit(link, case) for case in cases}
+        try:
+            for case in cases:
+                name = case[0]
+                command = commands[name]
+                if command is not None and tuple(case) in PARALLEL_EXTRA_TESTS:
+                    deferred.append(case)
+                    continue
+                pending[name].result()
+                if failed.done():
+                    failed.result()
+                if command is None:
+                    skipped("test-" + name)
+                else:
+                    # run() re-hashes the EXE against this build just before launch.
+                    run("test-" + name, command)
+            for case in deferred:
+                pending[case[0]].result()
+            return deferred
+        except BaseException:
+            for future in pending.values():
+                future.cancel()
+            raise
+
+
 def prepare_private_test_commands(cases, command_for, evidence, root):
     """Copy only reviewed, current-build authenticated EXEs to a fresh namespace."""
     artifacts = []
@@ -363,6 +434,8 @@ def main():
                         help="Reviewed independent extra-test processes (1..4); >1 requires full --keep-going")
     parser.add_argument("--private-independent-tests", action="store_true",
                         help="Run reviewed tests from private archive copies after releasing the shared build lock")
+    parser.add_argument("--pipeline-native-tests", action="store_true",
+                        help="Overlap serial extra tests with later links under the shared writer lock")
     parser.add_argument("--hardware-audio", action="store_true", help="Run muted real-device voice, ADX, BGM and scene-flow checks")
     parser.add_argument("--adx-reference-wave", type=Path, help="Independent vgmstream WAV for the full native ADX sample comparison")
     parser.add_argument("--event-adx-reference-wave", type=Path,
@@ -387,6 +460,9 @@ def main():
     args = parser.parse_args()
     if args.private_independent_tests and (not args.archive_report or not args.keep_going or args.skip_tests):
         parser.error("--private-independent-tests requires --archive-report, --keep-going and executed tests")
+    if args.pipeline_native_tests and (not args.private_independent_tests or args.focus or not 2 <= args.jobs <= 4
+            or args.hardware_audio or args.movie_codec or args.adx_reference_wave or args.event_adx_reference_wave):
+        parser.error("--pipeline-native-tests requires full --private-independent-tests, --jobs 2..4 and no hardware, movie or WAV options")
     if not 1 <= args.test_jobs <= 4:
         parser.error("--test-jobs must be in 1..4")
     if args.test_jobs > 1 and (not args.keep_going or args.focus or args.skip_tests):
@@ -544,6 +620,12 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             elif plan and plan['hit']:
                 result = subprocess.CompletedProcess(command,0,"Reused verified existing test executable " + plan['fingerprint'] + "\n")
             else:
+                if args.pipeline_native_tests and compiler_recipe and "-o" in compiler_recipe:
+                    # A successful process without a new output must never
+                    # authenticate a leftover binary from a previous build.
+                    target = Path(compiler_recipe[compiler_recipe.index("-o")+1])
+                    if target.parent == output and target.match("test_*.exe"):
+                        target.unlink(missing_ok=True)
                 capture = {} if label.startswith("test-") else dict(text=True, errors="replace")
                 result = subprocess.run([str(item) for item in command], cwd=execution_cwd, env=child_env,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **capture)
@@ -595,6 +677,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             print(result.stdout, flush=True)
             if terminal_failure:
                 raise SystemExit(result.returncode)
+        return step
 
     common = c_driver(compiler)
     modules = NATIVE_MODULES.copy()
@@ -1283,7 +1366,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         test_driver = common
         if source.endswith(".cpp"):
             test_driver = [compiler, "c++", *["-std=c++17" if arg == "-std=c11" else arg for arg in common[2:]]]
-        run("compile-" + name + "-tests", test_driver +
+        return run("compile-" + name + "-tests", test_driver +
             extra_test_link_inputs(name, source, transport, native_archive) +
             ["-o", extra_test_path(name)],
             test_object=source if SPLIT_TEST_SOURCES.get(name) == source and cache else None)
@@ -1453,8 +1536,9 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     run("compile-id-texture-tests", common + id_objects + ["tests/core/test_id_texture.c", "-o", output / "test_id_texture.exe"])
     run("compile-mc-control-tests", common + ["-Isrc/core"] + host_objects + ["tests/core/test_mc_control.c", "-o", output / "test_mc_control.exe"])
     run("compile-game-stage-tests", common + ["-Isrc/core"] + host_objects + ["tests/core/test_game_stage.c", "-o", output / "test_game_stage.exe"])
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as workers:
-        list(workers.map(compile_extra_test, extra_tests))
+    if not args.pipeline_native_tests:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as workers:
+            list(workers.map(compile_extra_test, extra_tests))
     run("compile-core-dll", common + ["-shared", "-Wl,--export-all-symbols"] + list(objects.values()) + ["-o", output / "godhand_core.dll"])
     cpp = [compiler, "c++", "-target", "x86_64-windows-gnu", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror"]
     run("compile-cpp-abi", cpp + list(objects.values()) + ["tests/test_cpp_abi.cpp", "-o", output / "test_cpp_abi.exe"])
@@ -1497,11 +1581,31 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         def skipped_extra_test(label):
             with report_lock:
                 manifest.setdefault("skipped_checks", []).append({"name": label, "reason": "Explicit hardware/codec opt-in not supplied"})
-        deferred = [case for case in extra_tests if args.private_independent_tests and
-                    tuple(case) in PARALLEL_EXTRA_TESTS and extra_test_command(case) is not None]
-        locked_tests = [case for case in extra_tests if case not in deferred]
-        execute_extra_tests(locked_tests, extra_test_command, run, skipped_extra_test,
-                            test_jobs=args.test_jobs)
+        if args.pipeline_native_tests:
+            policy = manifest["test_execution_policy"]
+            policy["pipeline_native_tests"] = True
+            policy["link_jobs"] = args.jobs
+            policy["serial_consumers"] = 1
+            started = time.monotonic()
+            try:
+                deferred = execute_native_pipeline(extra_tests, compile_extra_test, extra_test_path,
+                                                   extra_test_command, run, skipped_extra_test, evidence, args.jobs)
+            except BaseException as error:
+                # Worker reports can precede an already-running sibling or test.
+                # Publish the complete failure only after the pool has joined.
+                manifest["status"] = "failed"
+                manifest["pipeline_error"] = repr(error)
+                if "failure_source_sha256" not in manifest:
+                    manifest.update(evidence.failure("native-pipeline", repr(error)))
+                save_report(terminal=True)
+                raise
+            manifest["timing"]["pipeline_seconds"] = round(time.monotonic()-started,6)
+        else:
+            deferred = [case for case in extra_tests if args.private_independent_tests and
+                        tuple(case) in PARALLEL_EXTRA_TESTS and extra_test_command(case) is not None]
+            locked_tests = [case for case in extra_tests if case not in deferred]
+            execute_extra_tests(locked_tests, extra_test_command, run, skipped_extra_test,
+                                test_jobs=args.test_jobs)
         private_tail(deferred,extra_test_command)
     manifest["limitations"] = ["Developer native startup/MC/movie/Main execution reaches an explicit original-callee frontier; full boot/game frame/scene rendering incomplete",
                                "Real limited MC voices and Movie0 device output use explicit native references; full BGM/SPU2 audio behavior incomplete",

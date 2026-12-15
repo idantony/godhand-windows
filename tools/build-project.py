@@ -34,6 +34,8 @@ def build_commands(args, project=None):
     verification.extend(["--test-jobs", str(getattr(args, "test_jobs", 1))])
     if getattr(args, "private_independent_tests", False):
         verification.append("--private-independent-tests")
+    if getattr(args, "pipeline_native_tests", False):
+        verification.append("--pipeline-native-tests")
     for name in args.focus:
         verification.extend(["--focus", name])
     if args.hardware_audio:
@@ -213,6 +215,8 @@ def main(argv=None):
                         help="finish independent native tests after failures; still fail the report")
     parser.add_argument("--private-independent-tests", action="store_true",
                         help="run reviewed native tests privately after releasing the shared build lock")
+    parser.add_argument("--pipeline-native-tests", action="store_true",
+                        help="overlap serial native tests with later links in a full non-device verification")
     reuse = parser.add_mutually_exclusive_group()
     reuse.add_argument("--reuse-test-executables", action="store_true",
                        help="opt in to verified in-place native test EXE reuse; every test runs")
@@ -239,6 +243,9 @@ def main(argv=None):
         parser.error("--keep-going requires native verification")
     if args.private_independent_tests and (args.only not in NATIVE_GROUPS or not args.keep_going or not args.archive_report):
         parser.error("--private-independent-tests requires native verification, --keep-going and --archive-report")
+    if args.pipeline_native_tests and (not args.private_independent_tests or args.focus or not 2 <= args.jobs <= 4
+            or args.hardware_audio or args.movie_codec or args.adx_reference_wave or args.event_adx_reference_wave):
+        parser.error("--pipeline-native-tests requires full --private-independent-tests, --jobs 2..4 and no hardware, movie or WAV options")
     if args.only == "native-tests" and args.windows_report_dir is not None:
         parser.error("use --archive-report for native-tests")
     if args.keep_executable and args.windows_report_dir is None:
