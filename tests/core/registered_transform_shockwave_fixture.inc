@@ -256,6 +256,59 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
     word(p+0x2f4)==0x10202&&!(word(p+0x16d4)&2u)&&!death_half(p+0x54a)&&
     death_half(local)==1&&death_half(total)==1&&e->b.init->enemies[0x53e]==manager&&
     e->b.init->enemies[0x539]==gate&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  if(frame==14){
+   gh_effect_create_call *call=&fade.death_effect_create;
+   TM_CHECK(!gate);
+   for(unsigned bad=0;bad<5;++bad){
+    gh_effect_create_request q=call->request;
+    gh_effect_create_bindings bindings=fx;
+    if(!bad)bindings.model=NULL;
+    if(bad==1)++e->resource.source.generation;
+    if(bad==2)q.mode=-1;
+    if(bad==3)p[0x2f6]=0;
+    if(bad==4)p[0x54a]=1;
+    gh_effect_create_call denied={0};
+    TM_CHECK(!gh_effect_create_begin(&denied,&q)&&gh_game_effect_create_00306528(&denied,&bindings)&&
+      denied.frontier==0x304db0&&!denied.serial&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+    if(bad==1)--e->resource.source.generation;
+    p[0x2f6]=1;p[0x54a]=0;
+   }
+   fade.impact_bindings=fx;fade.impact_bindings.random=NULL;
+   status=gh_enemy_devil_move_00208be0(&fade,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+   if(fade.frontier!=0x31cfe0)fprintf(stderr,"TF_BURST pc%08x row%u stage%u\n",fade.frontier,call->row,call->stage);
+   TM_CHECK(status&&fade.frontier==0x31cfe0&&call->row==7&&call->stage==2&&
+      !e->b.init->enemies[0x539]&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   const unsigned paused=call->serial;
+   fade.impact_bindings=fx;
+   status=gh_enemy_devil_move_00208be0(&fade,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+   if(status)fprintf(stderr,"TF_BURST resume pc%08x index%x row%u stage%u\n",fade.frontier,call->request.index,call->row,call->stage);
+   TM_CHECK(!status&&fade.original_returned&&call->complete&&call->original_return&&call->request.index==0x3e&&
+     call->serial==paused+7&&e->b.init->enemies[0x539]==15&&word(p+0x608)==0x40800000&&
+     !word(p+0x600)&&word(p+0x604)==0x41900000&&death_half(local)==1&&death_half(total)==1);
+   gh_effect_view est[2];
+   for(unsigned i=0;i<2;i++)TM_CHECK(!gh_effect_est_at_00306030(fx.storage.effects,0x58,0x3d+i,&est[i]));
+   uint32_t seeds[15];
+   for(unsigned i=0;i<15;i++){
+    const uint8_t *row=est[i==14].bytes+16+(i==14?0:i)*0x2f0;
+    seeds[i]=row[0x28e];
+    if(!seeds[i])TM_CHECK(!gh_game_mt_next_0030f348(&expected,seeds+i));
+   }
+   unsigned seen=0;
+   for(unsigned slot=0;slot<256;slot++){
+    gh_effect_emitter_view v;
+    if(gh_effect_create_emitter_at(fx.storage.effects,slot,&v)||v.serial<paused-7||v.serial>paused+7)continue;
+    unsigned i=v.serial-(paused-7);
+    const uint8_t *row=est[i==14].bytes+16+(i==14?0:i)*0x2f0;
+    TM_CHECK(!(seen&(1u<<i))&&v.initialized&&v.actor==&e->object.view&&v.selector==v.actor&&v.record.bytes==row&&
+      word(v.payload+0x220)==seeds[i]&&word(v.payload+0xf0)==(i?0x44fd58:0x44fc98));
+    if(i==14)TM_CHECK(!v.model&&!v.part&&row[0xbe]==0xfc);
+    else TM_CHECK(v.model==m->b.model&&v.part==v.model->parts+row[0xbe]);
+    if(!i)TM_CHECK(!memcmp(v.payload+0x240,row+0x248,12)&&word(v.payload+0x24c)==0x3f800000&&!v.payload[0x254]);
+    seen|=1u<<i;
+   }
+   TM_CHECK(seen==0x7fff&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   puts("PASS own220 25F690: 14 attached rows, 292F18, one partless flash, 2 MT, row7 resume, five refusals");
+  }
  }
  puts("PASS own220 0202 special fade: C1 release, 15/18, one FF tally, no early reward, 58:3D retry");
  *m=saved;e->b.init->active_camera=old;e->b.effects=saved_effects;

@@ -623,7 +623,19 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   transform_counter_component(e,&init.motion.motion,&finish,b,&effect);
   transform_sixc_component(e,&init.motion.motion,&finish,b,&effect);
   transform_heat_take_component(e,&finish,b);
-  if(!flags)transform_shockwave_component(p->disc,e,&finish,b,&init.motion.motion,&effect);
+  if(!flags){
+   /* This trajectory now ends with 15 live death emitters. The unrelated
+    * positive-HP tests below must not inherit a retired actor's bindings. */
+   gh_game_effects *burst=calloc(1,sizeof(*burst));
+   uint8_t *particles=calloc(1,0x100180),*emit=calloc(1,0x26060);
+   TM_CHECK(burst&&particles&&emit&&!gh_game_effects_initialize_00305a68(
+     burst,particles,0x100180,emit,0x26060,core,core_n,&room_bundle));
+   gh_effect_create_bindings separate=effect;
+   separate.storage.effects=burst;separate.storage.esp=particles;separate.storage.emitters=emit;
+   transform_shockwave_component(p->disc,e,&finish,b,&init.motion.motion,&separate);
+   gh_effect_create_forget_on_owner_destroy(burst);
+   free(emit);free(particles);free(burst);
+  }
   transform_normal_combo_component(e,&finish,b,&init.motion.motion);
   transform_give7_component(e,&init.motion.motion,&finish,b,&effect);
   transform_reaction_component(call,&init.motion.motion,&finish,b);

@@ -2323,13 +2323,34 @@ static int event_class2(const gh_effect_create_call *c,const gh_effect_create_bi
      r[0xbc]>=9&&r[0xbc]<=16&&r[0xbd]==1&&w(r+0xc0)==0x00010000u;
 }
 
+/* 25F690 supplies the dying registered owner, not a cutscene node. The
+ * 304DB0 override applies to row zero only. 304BB8's drag complement is
+ * exactly one on this record. All subsequent rows use the base allocator. */
+static int transform_burst_class2(const gh_effect_create_call *c,
+ const gh_effect_create_bindings *b,const uint8_t *r)
+{
+ const gh_effect_create_request *q=&c->request;
+ if(q->bank!=0x58||q->index!=0x3d||q->mode||q->selector!=-1||c->row||
+    c->count!=14||c->configuration_2fa158||c->configuration_nested_group||
+    c->configuration_positioned||c->attachment_selector||!c->est.bytes||
+    r!=c->est.bytes+16||!transform_recoil_effect_owner(b->model,q->actor,0)||
+    !b->model->parts_ready||b->model->work!=b->work||!b->model->part_count)return 0;
+ const uint8_t *p=q->actor->bytes;
+ return w(p+0x2f4)==0x00010202u&&!(w(p+0x548)>>16)&&
+    (w(p+0x16d4)&0x101000u)==0x100000u&&w(r)==0x1ef00010u&&w(r+4)==0x00c00000u&&
+    w(r+0xbc)==0xff00000cu&&w(r+0xc0)==0x00010000u&&r[0x128]==2&&
+    !r[0x133]&&!r[0x136]&&!r[0x137]&&!r[0x27c]&&!w(r+0x2a0)&&
+    !w(r+0x248)&&!w(r+0x24c)&&!w(r+0x250)&&!w(r+0x254)&&!w(r+0x258);
+}
+
 static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_bindings*b,const uint8_t*r){
  const int r103_ambient_class2=r[0x128]==2&&b->work->room==0x103&&
    c->configuration_305e88&&!c->request.index&&
    (c->row==11||c->row==13||c->row==15)&&
    w(r)==0x1e300010u&&w(r+4)==0x00800000u&&r[0xbe]==0xff&&!r[0x133]&&
    w(r+0x24c)==0&&w(r+0x250)==0&&w(r+0x254)==0&&!r[0x27c];
- const int curved=r103_ambient_class2||event_class2(c,b,r);
+ const int curved=r103_ambient_class2||event_class2(c,b,r)||
+     (r[0x128]==2&&transform_burst_class2(c,b,r));
  if(r[0x128]&&!curved)
   return fail(c,r[0x128]==1?0x304d70:r[0x128]==2?0x304db0:r[0x128]==3?0x304df0:0x304d48,GH_EFFECT_UNSUPPORTED);
  gh_object_source_witness source={0};
