@@ -37,6 +37,8 @@ class ReplayTests(unittest.TestCase):
         for i, value in ((9, '--jump-r105'), (10, '0'), (11, '98'), (12, '--pad-tape'), (14, '22001')):
             with self.assertRaisesRegex(ValueError, 'observation arguments'):
                 runner.replay_inputs(self.root, raw, command[:i] + [value] + command[i+1:])
+        with self.assertRaisesRegex(ValueError, 'Retry inputs'):
+            runner.replay_inputs(self.root, json.dumps(dict(command=command, game_over_retry=True)).encode(), command)
         with self.assertRaisesRegex(ValueError, 'unverified'):
             runner.replay_inputs(self.root, raw + b' ', command)
         (self.root / 'stderr.log').write_bytes(b'changed')

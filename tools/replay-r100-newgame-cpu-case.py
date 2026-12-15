@@ -275,6 +275,10 @@ def replay_inputs(reference, launch_bytes, cmd):
             or not all(re.fullmatch('[1-9][0-9]*', cmd[i]) for i in (4, 10, 11, 13, 14))
             or not all(int(cmd[i]) <= int(cmd[i+1]) <= int(cmd[4]) for i in (10, 13))):
         raise ValueError('unexpected New Game observation arguments')
+    # The normal replay does not synthesize a Retry edge or play a second tape.
+    source = json.loads(launch_bytes)
+    if source.get('game_over_retry') or source.get('retry_pad_tape'):
+        raise ValueError('observed Retry inputs need a Retry replay')
     proof = read(reference / 'verification.json')
     if (proof.get('status') != 'observed' or proof.get('timed_out') is not False
             or not all(proof.get(k) is True for k in ('cleanup_complete', 'input_identity_unchanged',
