@@ -799,7 +799,8 @@ int main(int argc,char **argv)
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
     CHECK(!check_r103_md1_ordinary_counter(owner,&bindings.actor));
-    CHECK(!check_r103_md2_slide_take(owner,&bindings.actor));
+    CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,0));
+    CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,1));
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));
     puts("PASS R103 registered EM00 Take3D/15 uses existing consumer; owner/clone/parameters and repeated commit guarded");
