@@ -4,6 +4,8 @@
 #include "game_enemy_other_move.h"
 #include "game_enemy_timers.h"
 #include "registered_em27_room363.h"
+#include "game_enemy_home_rows.h"
+#include "elf_file_span.h"
 #include "game_enemy_ems.h"
 #include "game_enemy_row2.h"
 #include "game_camera_envelope.h"
@@ -220,6 +222,25 @@ int main(int argc,char **argv)
     size_t elf_size=(size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf=malloc(elf_size);
     CHECK(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_size));
+    /* Read the two resource loads at every original switch target. The
+     * linked 265 case first reads +744; the final pair has no delay slot. */
+    for(unsigned group=0;group<3;group++){
+        const uint8_t *table=gh_elf_file_span(elf,elf_size,0x434670+group*0x200,125*4);
+        CHECK(table);
+        for(unsigned i=0;i<125;i++){
+            const unsigned pc=word(table+i*4);
+            CHECK(pc>=0x211394&&pc<=0x211960&&!(pc&3));
+            const uint8_t *code=gh_elf_file_span(elf,elf_size,pc,16);
+            CHECK(code&&word(code)==0x8e420304);
+            const unsigned a=word(code+(pc==0x211454||pc==0x2118b0?8:4));
+            const unsigned b=word(code+(pc==0x211504||pc==0x211960?8:12));
+            const unsigned row=gh_enemy_home_row(0x202+i,group!=0,group==1,0);
+            CHECK(a==0x8c430000u+row&&b==0x8c440004u+row);
+            CHECK(gh_enemy_home_row(0x202+i,group!=0,group==1,1)==(group?0x454:0x44c));
+        }
+    }
+    CHECK(gh_enemy_home_row(0x200,0,0,0)==0x98&&gh_enemy_home_row(0x27f,1,1,0)==0xb0);
+    puts("PASS original 2112F0: 375 ELF idle and signed turn pairs, attachment overrides and both bounds");
 
     gh_heap *heap;
     gh_room_pools pools={0};
@@ -1108,6 +1129,39 @@ int main(int argc,char **argv)
         gh_actor_motion *motion=&actor->motion.motion;
         const gh_actor_motion original=*motion;
         uint8_t saved[GH_EM202_BYTES];memcpy(saved,p,sizeof(saved));
+        const float *rate=actor->b.canonical_rate;
+        actor->b.canonical_rate=NULL;
+        for(unsigned turn=0;turn<2;turn++){
+            const unsigned row=turn?0x650:0x648;
+            memcpy(p+0x2f4,&(uint32_t){turn?0x20300:0x300},4);
+            memcpy(p+0x618,&(float){100},4);
+            gh_enemy202_move home={.stage=10,.pending_ai_pc=0x2112f0};
+            uint8_t paused[GH_EM202_BYTES];memcpy(paused,p,sizeof(paused));
+            for(unsigned bad=0;bad<3;bad++){
+                if(!bad)actor->entry.request.entry_number++;
+                if(bad==1)actor->entry.resource.file_extent_known=0;
+                if(bad==2)motion->b.borrowed_resource_handle=1;
+                CHECK(gh_enemy202_move_00208be0(&home,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                      home.frontier==0x2112f0&&!home.substate67_motion.active&&
+                      !memcmp(paused,p,sizeof(paused))&&!memcmp(&random,&init->random,sizeof(random)));
+                if(!bad)actor->entry.request.entry_number--;
+                actor->entry.resource.file_extent_known=1;motion->b.borrowed_resource_handle=0;
+            }
+            for(unsigned repeat=0;repeat<2;repeat++){
+                CHECK(gh_enemy202_move_00208be0(&home,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
+                const gh_actor_motion_call *call=&home.substate67_motion;
+                CHECK(home.frontier==0x157c18&&call->complete&&call->release_previous&&
+                      call->motion_offset==word(model_data+row)&&call->candidate_offset==word(model_data+row+4)&&
+                      !call->start_frame_bits&&call->blend_frames==10&&call->flags==(p[0x17c3]?2:0)&&
+                      p[0x2f6]==(turn?3:1)&&(turn||word(p+0x5f0)==9)&&
+                      !memcmp(&random,&init->random,sizeof(random)));
+                if(repeat)CHECK(!memcmp(paused,p,sizeof(paused)));
+                memcpy(paused,p,sizeof(paused));
+            }
+            memcpy(p,saved,sizeof(saved));*motion=original;
+        }
+        actor->b.canonical_rate=rate;
+        puts("PASS EMS MD1 2112F0: 648/650 with both C1 calls, six owner negatives, retry and full MT");
         for(unsigned trial=0;trial<5;++trial){
             memcpy(p+0x2f4,&(uint32_t){0x6500},4);
             motion->b.sound=NULL;

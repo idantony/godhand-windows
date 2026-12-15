@@ -1,5 +1,6 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "registered_em27_room363.h"
+#include "game_enemy_home_rows.h"
 #include "game_scene_at_geometry.h"
 #include "game_scene_at_damage.h"
 #include "game_scene_at_jump.h"
@@ -6153,6 +6154,29 @@ static gh_actor_motion_status advance_em03_approach_00215d40(gh_enemy202_move *s
     return advance_state0_tail(s,p);
 }
 
+/* 2112F0 does not use the spawn point, home mode or appearance to
+ * select its pair. Admit only registered own ordinary models here. */
+static int registered_home_002112f0(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(half(p+0x2f4)!=0x300||p[0x2f6]>3||p[0x2f7]||!s->enemy)return 0;
+    const gh_enemy_timers *t=&s->enemy->timers;
+    if(t->room_weapon_factory||t->room_weapon_stage||t->room_weapon_handle)return 0;
+    if(t->held){
+        if(!registered_em02_equipped_owner(s,p))return 0;
+    }else if(word(p+0x564)==0x200){
+        if(!registered_unarmed_em00_choice_owner(s,p))return 0;
+    }else if(!registered_canonical_em02_grab_owner(s,p))return 0;
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(!equipped_resource_matches(s)||motion->b.model->motion_owner!=motion||
+       motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
+       motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
+       motion->b.borrowed_resource_snapshot_known)return 0;
+    if(!(p[0x2f6]&1u))return 1;
+    const unsigned flags=motion->original_call.flags;
+    return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
+        bound_recovery_row(s,gh_enemy_home_row(word(p+0x564),p[0x2f6]==3,0,t->held!=NULL));
+}
+
 static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -6190,7 +6214,8 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
             ((dependency==0x200&&stamp==20)||(dependency==0x203&&stamp==19));
         const int return_home=word(p+0x16c4)==6&&(r100_opening_home||west_em0a_home||
             r102_gate_actor(work,p)||r102_at0b_em02(work,p)||east_em27_home||(dependency==0x203&&work->room==0x100&&p[0x1650]==5));
-        if(!r101_home&&!return_home&&!r200_home&&(p[0x1650]!=2||(dependency!=0x200&&dependency!=0x202&&dependency!=0x203)))
+        if(!r101_home&&!return_home&&!r200_home&&(p[0x1650]!=2||(dependency!=0x200&&dependency!=0x202&&dependency!=0x203))&&
+           !registered_home_002112f0(s,p))
             return stop(s,0x2112f0,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         switch(p[0x2f6]){
@@ -6205,30 +6230,26 @@ static gh_actor_motion_status advance_substate3_002112f0(gh_enemy202_move *s,uin
         const int turning=p[0x2f6]==2;
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
+            const int equipped=held&&registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s);
             if(word(p+0x6ec)||(east_em27_home&&enemy->timers.room_weapon_handle&&!returning_attached)||
-               (!r200_home&&!r101_armed&&!returning_attached&&gh_enemy_timers_weapon_kind(&enemy->timers)))
+               (!r200_home&&!r101_armed&&!returning_attached&&!equipped&&gh_enemy_timers_weapon_kind(&enemy->timers)))
                 return stop(s,turning?0x211978:0x21151c,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_object_view *resource=&enemy->entry.resource;
-            /* Both EM0A turn tables select 830; the idle table selects 828. */
-            /* 26ADAC stores the acquired OM in the original +6EC pointer.
-             * Native timers retain that reference without a guest pointer.
-             * Both 21151C/211978 override their dependency rows when held. */
-            const unsigned offset=(r101_armed||returning_attached)?(turning?0x454:0x44c):west_em0a_home?(turning?0x830:0x828):
-                (r200_home&&dependency==0x20c)?(turning?0x1eb4:0x1eac):
-                (r200_home&&r200_em1a)?(turning?0x10b0:0x10a8):
-                (r200_home&&r200_em02)?(turning?0x650:0x648):
-                (dependency==0x200||east_em27_home||r200_home)?(turning?0xb0:0x98):(turning?0x650:0x648);
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
-                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
-                return stop(s,0x2a8578,GH_ACTOR_MOTION_BOUNDS);
-            /* The original turn sign branches both select this row for these dependencies. */
+            int negative=0;
             if(turning){
                 float actor[3],target[3],angle;
                 if(!position(view,actor)||!position(s->player,target)||
                     gh_player_target_angle_002da038(s->elf,s->elf_bytes,actor,target,
                         number(word(p+0x104)),number(0x40490fdb),&angle,&pc))
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
+                negative=angle<0;
             }
+            if(dependency==0x265&&word(p+0x744))return stop(s,0x27ea50,GH_ACTOR_MOTION_UNSUPPORTED);
+            const unsigned offset=gh_enemy_home_row(dependency,turning,negative,
+                equipped||r101_armed||returning_attached);
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
+                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
+                return stop(s,0x2a8578,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
                 0,10,p[0x17c3]?2:0,!r101_home&&!west_em0a_home&&!r200_home&&!returning_attached);
