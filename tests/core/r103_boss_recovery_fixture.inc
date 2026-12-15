@@ -113,6 +113,31 @@ static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *playe
   word(p+0x2f4)==(row==0x358?0xf01u:0u));
  printf("PASS R103 stamp%u recovery %X, %u Move ticks, SEQ requests %u, state%X\n",
   p[0x640],row,tick+1,audio.cues,word(p+0x2f4));
+ if(row==0x358){
+  /* 257DAC calls 270C78 after the last sample. Let the next dispatch
+   * open 5F0 from the real get-up instead of a synthetic front recoil. */
+  const gh_game_mt before=e->b.init->random;
+  CHECK(word(p+0x41c)==0x428c0000u&&word(p+0x430)==0x428c0000u&&
+    (word(p+0x3ac)&0xffff)==0x10&&p[0x436]==1);
+  uint8_t *bad[]={p+0x17ac,p+0x436,p+0x3ac,p+0x41c,p+0x430,p+0x17c3,&m->original_call.release_previous};
+  for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++){
+   gh_enemy202_move reject={.stage=8,.player_aux_698_known=1};
+   *bad[i]^=1;
+   CHECK(gh_enemy202_move_00208be0(&reject,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    reject.frontier==0x24c0f0&&!reject.state1_phase&&!memcmp(&before,&e->b.init->random,sizeof(before)));
+   *bad[i]^=1;
+  }
+  gh_enemy202_move stun={.stage=8,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&stun,opacity)&&!gh_enemy204_move_bind_springs(&stun,cloth,pivot)&&
+    !gh_enemy202_move_bind_impact(&stun,effects));
+  const gh_actor_motion_status result=gh_enemy202_move_00208be0(&stun,enemy,player,elf,elf_size);
+  if(result)fprintf(stderr,"twin stun after rise pc%X flags%X timer%X state%X step%u\n",
+      stun.frontier,word(p+0x16d0),word(p+0x17cc),word(p+0x2f4),stun.state1_phase);
+  CHECK(!result&&stun.original_returned&&stun.spring_frame.finish.complete&&stun.pending_ai_pc==0x2580b8&&
+    word(p+0x2f4)==0x10f01u&&m->motion.offset==word(e->resource.bytes+0x5f0)&&
+    m->sequence_offset==word(e->resource.bytes+0x5f4)&&m->original_call.complete&&
+    m->original_call.release_previous&&m->original_call.blend_frames==3&&m->original_call.flags==2*mirror);
+ }
  m->b=original;
  memcpy(p+0x2f4,&state,4);
  return 0;
