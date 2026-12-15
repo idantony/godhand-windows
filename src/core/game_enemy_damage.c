@@ -2463,7 +2463,12 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
     const gh_actor_model *model=&sender->initialize.model.model;
     if(!model->motion_owner||model->motion_owner->b.model!=model)return 0;
     if(recovery)return half(source->bytes+0x2fe)==0x202&&word(source->bytes+0x214)==0x4479c8&&
-        word(source->bytes+0x54c)==0x40400000u&&
+        /* 2501C4 sets 3 before publishing Give. 1FDFD8 resets the
+         * sender's Take at 1FD4F0 before the 1FCF20 collision query.
+         * The normal-speed, unpaused sample therefore carries 2. */
+        !(word((const uint8_t *)entry->b.work+0x5d8)&0x80000000u)&&
+        entry->b.work->canonical_rate574==1.0f&&word(source->bytes+0x5a8)==0x3f800000u&&
+        word(source->bytes+0x54c)==0x40000000u&&
         gh_actor_motion_bound_md1_recoil(model->motion_owner);
     return gh_actor_motion_bound_arena_recoil(model->motion_owner);
 }

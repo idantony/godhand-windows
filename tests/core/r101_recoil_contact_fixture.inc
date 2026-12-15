@@ -1,7 +1,9 @@
 #include "game_actor_motion_md1_recoil.h"
 
 /* Use the actual Give emitted by 2501C0 after the 24F638 recoil. Only
- * the collision ledger hand-off is supplied by this isolated fixture. */
+ * the collision ledger hand-off is supplied by this isolated fixture.
+ * Advance the real sender through its next B-slot reset on a separate
+ * pool so the parent fixture keeps its own contact records. */
 static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *receiver,
  gh_game_title_player *player)
 {
@@ -30,6 +32,16 @@ static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *rece
  gh_game_mt_seed_0030f2b0(&contact,0xd8a9523du);
  for(unsigned j=0;j<3*624+554;j++)CHECK(!gh_game_mt_next_0030f348(&contact,&draw));
  CHECK(contact.index==554&&contact.words[0]==3020111919u);
+ const uint32_t published=word(source->bytes+0x54c);
+ gh_game_init_state *pool=calloc(1,sizeof(*pool));CHECK(pool);gh_game_init_state_initialize(pool);
+ gh_hitarea_object source_take={0};gh_hitarea_frame frame={0};int live=0;
+ CHECK(published==0x40400000u&&entry->b.work->canonical_rate574==1.0f&&
+    !gh_hitarea_objects_construct_001fde00(pool,&pc)&&!gh_game_object_pool_reset_001fdea8(pool)&&
+    !gh_hitarea_object_create_001fe218(pool,source,0,&source_take,&live,&pc)&&live&&
+    !gh_hitarea_frame_resume_001fdfd8(pool,entry->b.work,entry->b.work->canonical_rate574,
+      GH_STATIC_BINARY32_REFERENCE,&frame,&pc)&&word(source->bytes+0x54c)==0x40000000u&&
+    !gh_hitarea_object_release_empty_001fe278(&source_take,&pc)&&!gh_game_object_pool_release_001fdfa8(pool,&pc));
+ free(pool);
  init->continue_count=0;entry->request.entry_number=12;entry->request.appearance=4;
  for(unsigned row=0x3c4;row<=0x3ec;row+=8)for(unsigned mirror=0;mirror<2;mirror++){
   memcpy(p,saved,sizeof(saved));*m=old;m->sequence_valid=0;entry->initialize.model.model.motion_owner=m;
@@ -45,7 +57,7 @@ static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *rece
   memset(p+0x17cc,0,4);memset(p+0x5b4,0,4);memset(p+0x16e8,0,4);
   m->sequence_time=row==0x3e4?47.0f:2.0f;
   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
-  if(row==0x3e4)for(unsigned bad=0;bad<16;bad++){
+  if(row==0x3e4)for(unsigned bad=0;bad<19;bad++){
    gh_enemy202_hit_call rejected={0};
    static const unsigned offsets[]={0x40,0x44,0x4c,0x60};
    uint8_t *change=bad<4?take->bytes+offsets[bad]:bad==4?p+0x2f5:bad==5?p+0x3ac:
@@ -57,6 +69,9 @@ static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *rece
    if(bad==12)m->original_call.candidate_offset++;
    if(bad==13)sender->motion.motion.original_call.release_previous=0;
    if(bad==14)m->sequence_time++;
+   if(bad==16)memcpy(source->bytes+0x54c,&published,4);
+   if(bad==17)memcpy(source->bytes+0x54c,&(float){1},4);
+   if(bad==18)memcpy(source->bytes+0x5a8,&(float){.5f},4);
    for(unsigned retry=0;retry<2;retry++)
     CHECK(gh_enemy202_hit_0020a178(&rejected,receiver,&player->view,bad==15?1:2,&pc)&&pc==0x20a178&&
        !rejected.phase&&word(p+0x548)==0x004a004a&&!memcmp(&init->random,&contact,sizeof(contact)));
@@ -67,6 +82,8 @@ static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *rece
    if(bad==12)m->original_call.candidate_offset--;
    if(bad==13)sender->motion.motion.original_call.release_previous=1;
    if(bad==14)m->sequence_time--;
+   if(bad==16||bad==17)memcpy(source->bytes+0x54c,&(float){2},4);
+   if(bad==18)memcpy(source->bytes+0x5a8,&(float){1},4);
   }
   gh_game_mt expected=contact;
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==2621279923u&&
@@ -89,9 +106,10 @@ static int check_r101_recoil_contact(gh_enemy_actor *sender,gh_enemy_actor *rece
     (word(p+0x548)>>16)==64&&!memcmp(&expected,&init->random,sizeof(expected)));
   sender->motion.motion.original_call.candidate_offset--;
  }
+ memcpy(source->bytes+0x54c,&published,4);
  init->continue_count=retries;init->random=saved_mt;memcpy(score,&saved_score,4);*link=saved_link;
  memcpy(take->bytes,packet,sizeof(packet));memcpy(p,saved,sizeof(saved));entry->request=request;
  *m=old;entry->initialize.model.model.motion_owner=prior_owner;
- puts("PASS R101 MD1 2501C0 Give2E/10 -> 6C MD0 74->64, six rows, both mirrors, 1101 stun and impact retry");
+ puts("PASS R101 MD1 2501C0 Give2E/10 and 1FD448 cooldown 3->2 -> 6C MD0 74->64, six rows, both mirrors, 1101 stun and impact retry");
  return 0;
 }
