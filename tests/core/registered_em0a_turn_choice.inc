@@ -2,7 +2,7 @@
  * in 214298 with the two real MD2 rows and a deterministic 26B1E8
  * override. Stop at the downstream fade to inspect the chosen state. */
 static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
-    gh_game_title_player *player,const void *elf,size_t elf_size)
+    gh_game_title_player *player,const void *elf,size_t elf_size,const gh_effect_create_bindings *effects)
 {
     gh_enemy_actor_bindings b=*bindings;
     const uint16_t room=b.entry.work->room;
@@ -107,6 +107,64 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
     gh_enemy202_move next={.stage=10,.pending_ai_pc=0x218c48};
     CHECK(gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size)&&
         next.frontier==0x26ea50&&!next.substate67_motion.active&&word(p+0x2f4)==0x11300);
+    /* 437170 -> 21CD78 for every EM0A. Select one of the four
+     * variants on both sides of the distance threshold at rank one. */
+    const uint16_t rows[2][4]={{0x93c,0x8d8,0x918,0x8cc},{0x8cc,0x8cc,0x924,0x930}};
+    original_motion_release_fixture release={.effects=effects,.actor=&actor->view};
+    motion->b.effect=original_motion_release;motion->b.context=&release;
+    uint8_t saved_heat[2];
+    memcpy(saved_heat,b.entry.save.bytes+0x1c,2);memset(b.entry.save.bytes+0x1c,0,2);
+    for(unsigned i=0;i<8;i++){
+        gh_game_mt expected;
+        uint32_t draw;
+        for(unsigned seed=0;;seed++){
+            CHECK(seed<200);
+            gh_game_mt_seed_0030f2b0(&b.entry.init->random,seed);
+            expected=b.entry.init->random;
+            CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+            if((draw&3)==(i&3))break;
+        }
+        memcpy(p+0x2f4,&(uint32_t){0x1500},4);
+        memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+        memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+        memcpy(p+0x618,&(float){i<4?2.6f:2.89f},4);
+        memcpy(p+0x760,&(float){0},4);
+        gh_enemy202_move strike={.stage=10,.pending_ai_pc=0x21a538};
+        if(!i){
+            const gh_game_mt before=b.entry.init->random;
+            for(unsigned bad=0;bad<4;bad++){
+                if(!bad)p[0x2f7]=1;
+                if(bad==1)p[0x2f6]=1; /* walk pair */
+                if(bad==2)motion->b.borrowed_resource_handle=1;
+                if(bad==3)enemy->timers.room_weapon_handle=1;
+                gh_enemy202_move invalid={.stage=10,.pending_ai_pc=0x21a538};
+                CHECK(gh_enemy202_move_00208be0(&invalid,enemy,&player->view,elf,elf_size)&&
+                    invalid.frontier==0x21a538&&!invalid.substate67_motion.active&&
+                    !memcmp(&before,&b.entry.init->random,sizeof(before)));
+                p[0x2f7]=p[0x2f6]=0;motion->b.borrowed_resource_handle=0;enemy->timers.room_weapon_handle=0;
+            }
+        }
+        if(i==2){
+            release.reject=1;
+            CHECK(gh_enemy202_move_00208be0(&strike,enemy,&player->view,elf,elf_size)&&
+                strike.frontier==0x306200&&!strike.substate67_motion.complete&&
+                !memcmp(&expected,&b.entry.init->random,sizeof(expected)));
+        }
+        const int result=gh_enemy202_move_00208be0(&strike,enemy,&player->view,elf,elf_size);
+        const size_t clip=rows[i/4][i&3];
+        const gh_actor_motion_call *opened=&strike.substate67_motion;
+        CHECK(result&&strike.frontier==0x26ea50&&word(p+0x2f4)==0x11500&&
+            opened->complete&&opened->release_previous&&opened->blend_frames==10&&
+            opened->motion_offset==word(res->bytes+clip)&&opened->candidate_offset==word(res->bytes+clip+4)&&
+            !memcmp(&expected,&b.entry.init->random,sizeof(expected)));
+        gh_enemy202_move continuation={.stage=10,.pending_ai_pc=0x21a538};
+        CHECK(gh_enemy202_move_00208be0(&continuation,enemy,&player->view,elf,elf_size)&&
+            continuation.frontier==0x26ea50&&!continuation.substate67_motion.active&&
+            !memcmp(&expected,&b.entry.init->random,sizeof(expected)));
+    }
+    CHECK(release.completed&&release.attempts==release.completed+1);
+    memcpy(b.entry.save.bytes+0x1c,saved_heat,2);
+    puts("PASS registered unarmed MD2 selector at both distances, release retry and continuation");
     CHECK(!gh_enemy_actor_shutdown_native(enemy));
     free(enemy);
     b.entry.work->room=room;

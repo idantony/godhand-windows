@@ -7202,7 +7202,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     CHECK(!word(e+0x54c));
     if(!attack_effect)CHECK(!check_r102_amplified_fixture(b,&player,tail.give_objects,&ledger,&lb,elf,elf_size,room,disc,room_bundle,navigation));
     if(!attack_effect)CHECK(!check_r102_seven_amplified(b,disc,room_bundle,effect_bind,&player,tail.give_objects,&ledger,&lb,room,elf,elf_size));
-    if(!attack_effect)CHECK(!check_em0a_turn_choice(b,&player,elf,elf_size));
+    if(!attack_effect)CHECK(!check_em0a_turn_choice(b,&player,elf,elf_size,effect_bind));
     if(!attack_effect)CHECK(!check_r102_stamp8_grab_factory(disc,b,effect_bind,&player,tail.give_objects,&ledger,&lb,navigation,elf,elf_size));
     if(attack_effect==17||attack_effect==19){
         CHECK(!em00_attack_effect(target->enemy202,&player,b,effect_bind,elf,elf_size,attack_effect==19));

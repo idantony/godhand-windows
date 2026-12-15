@@ -11351,7 +11351,7 @@ gh_actor_motion_status gh_enemy_em0c_attack_parameters_0021fa24(gh_enemy_entry *
 
 /* 21A654 captures either the normal or high-heat sequence. 26EC60 can
  * replace the action without changing that pair or its 21F658 receipt. */
-static int bound_em00_attack_pair(const gh_enemy202_move *s)
+static int bound_attack_pair(const gh_enemy202_move *s,const uint16_t *rows,size_t count)
 {
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_object_view *resource=&s->runtime.entry->resource;
@@ -11359,13 +11359,33 @@ static int bound_em00_attack_pair(const gh_enemy202_move *s)
     if(candidate!=SIZE_MAX&&(candidate>resource->file_extent||resource->file_extent-candidate<4))return 0;
     const int sequence=candidate!=SIZE_MAX&&!memcmp(resource->bytes+candidate,"SEQ\0",4);
     if(sequence!=motion->sequence_valid)return 0;
-    static const uint16_t rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac,0x21c};
-    for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
+    for(size_t i=0;i<count;i++){
         const size_t row=rows[i];
         if(resource->file_extent>=row+12&&motion->motion.offset==word(resource->bytes+row)&&
            (candidate==word(resource->bytes+row+4)||candidate==word(resource->bytes+row+8)))return 1;
     }
     return 0;
+}
+
+static int bound_em00_attack_pair(const gh_enemy202_move *s)
+{
+    static const uint16_t rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac,0x21c};
+    return bound_attack_pair(s,rows,sizeof(rows)/sizeof(rows[0]));
+}
+
+/* 437170 dispatches 20A to 21CD78. Its distance, angle and Heat
+ * tests select from these eight MD2 pairs. A resumed attack keeps
+ * the SEQ originally issued at 21F658 even if Heat changed. */
+static int registered_unarmed_em0a_attack(const gh_enemy202_move *s,const uint8_t *p)
+{
+    static const uint16_t rows[]={0x93c,0x8d8,0x918,0x8cc,0x924,0x930,0x8f0,0x8e4};
+    if(s->pending_ai_pc!=0x21a538||half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]||
+       !registered_em0a_locomotion_owner(s,p)||s->enemy->timers.room_weapon_factory||
+       !registered_own_motion_resource(s))return 0;
+    if(!p[0x2f6])return 1;
+    const uint16_t flags=s->runtime.motion->original_call.flags;
+    return !(flags&~2u)&&registered_motion_invocation(s,0,10,flags,0,1)&&
+        bound_attack_pair(s,rows,sizeof(rows)/sizeof(rows[0]));
 }
 
 /* Original21A654 default selector for registered unarmed MD0. The phase1
@@ -11433,7 +11453,9 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int default_attack=em00_family||boss||r200_wave||r200_alias;
     const int recovered_selector=r200_em0c||r200_alias||em27;
     const int arena_em0a=r103_arena_em0a(runtime->entry);
-    const int em0a=(dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||gate_em0a||arena_em0a;
+    const int legacy_em0a=(dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||gate_em0a||arena_em0a;
+    const int md2_attack=!legacy_em0a&&dependency==0x20a&&registered_unarmed_em0a_attack(s,p);
+    const int em0a=legacy_em0a||md2_attack;
     const int reverse=(work->room==0x100||gate_em0a||arena_em0a)&&em0a&&s->pending_ai_pc==0x231ac0;
     const int r104_wide=s->pending_ai_pc==0x232500&&dependency==0x250&&p[0x2f5]==0x45&&
         !p[0x2f7]&&gh_enemy203_is_r104_entry(&runtime->entry->request,work->room);
@@ -11475,7 +11497,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     if(registered_devil&&!s->wait_resource.owner)s->wait_resource=runtime->entry->resource.source;
     uint32_t pc=0;
     if((s->pending_ai_pc==0x231ac0&&!reverse)||(s->pending_ai_pc==0x232500&&!wide_kick&&!r104_wide&&!em03_45)||
-       (!canonical_attack&&!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
+       (!canonical_attack&&!md2_attack&&!unarmed_attack&&!released_attack&&!r101&&!r102&&!r105&&!r200&&!arena&&!arena_em0a&&!arena_em27&&!em0f&&!boss&&!devil&&!r104&&!r104_wide&&!em03_45&&!west_patrol&&!r100_at2_formation(work,p)&&
         !r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&
         (work->room!=0x100||(!em00_family&&!em0a&&(dependency!=0x203||half(p+0x640)!=19))))||
         (!canonical_post_sample&&(word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))))
@@ -11726,7 +11748,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                  * clear raw t1, so 2A85B8 releases the previous SEQ. */
                 (arena_em0a&&reverse)||
                 ((arena_em0a||boss||r103_arena_em03(runtime->entry))&&s->pending_ai_pc==0x21a538)||
-                canonical_attack||recovered_selector||wide_kick||
+                canonical_attack||md2_attack||recovered_selector||wide_kick||
                 devil||west_patrol||unarmed_attack||released_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
         }
