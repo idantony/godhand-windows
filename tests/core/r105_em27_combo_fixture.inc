@@ -316,11 +316,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==(amplified?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   if(stunned){
-   C(gh_enemy_r105_stunned_kick_post(enemy)&&!gh_enemy_em27_critical_post(m->b.model));
+   C(gh_enemy_r105_kick_fall(enemy)&&!gh_enemy_em27_critical_post(m->b.model));
    check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,1);
    check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,2);
-   put(a+0x17cc,0);C(!gh_enemy_r105_stunned_kick_post(enemy));put(a+0x17cc,0x42ea0000);
-   m->original_call.candidate_offset+=4;C(!gh_enemy_r105_stunned_kick_post(enemy));m->original_call.candidate_offset-=4;
+   put(a+0x17cc,0);C(!gh_enemy_r105_kick_fall(enemy));put(a+0x17cc,0x42ea0000);
+   m->original_call.candidate_offset+=4;C(!gh_enemy_r105_kick_fall(enemy));m->original_call.candidate_offset-=4;
   }
   if(amplified&&row==0x138)check_card_fall_pair(disc,enemy,&player,elf,elfBytes);
   if(!amplified&&row==0x138){

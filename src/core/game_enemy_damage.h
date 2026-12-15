@@ -77,7 +77,8 @@ int gh_enemy_em27_activation_take(const gh_enemy_actor *,const uint8_t *,const g
 int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_player_view *player);
 int gh_enemy_em27_counter_sample(const gh_enemy_actor *enemy,const uint8_t *actor);
 int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy);
-int gh_enemy_r105_stunned_kick_post(const gh_enemy_actor *enemy);
+int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy);
+int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player);
 int gh_enemy_r105_strong_square_post(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em27_knockdown_owner(const gh_actor_model *);
 int gh_enemy_em27_critical_post(const gh_actor_model *);

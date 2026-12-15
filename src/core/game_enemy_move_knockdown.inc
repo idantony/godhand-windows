@@ -243,13 +243,13 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(selected||p[0x2f6])return registered_default_fall_call(s,p);
     if(s->state1_phase>=7&&s->state1_phase<=16){
         const float timer=number(word(p+0x17cc));
-        const int stunned=follow&&word(p+0x560)==0x3c3&&isfinite(timer)&&timer>0&&
-            (word(p+0x16d0)&0x80u);
-        return (critical||stunned)&&registered_default_fall_call(s,p);
+        const int interrupted=follow&&word(p+0x560)==0x3c3&&isfinite(timer)&&
+            !!(word(p+0x16d0)&0x80u)==(timer>0)&&s->reaction_resource_offset==row;
+        return (critical||interrupted)&&registered_default_fall_call(s,p);
     }
     const gh_title_player_view *source=NULL;
     return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
-        gh_enemy_r105_stunned_kick_post(s->enemy))&&
+        gh_enemy_r105_kick_fall(s->enemy))&&
         gh_enemy_em27_triangle_take(s->enemy,p)&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }
@@ -827,6 +827,16 @@ static int r105_flip_owner(const gh_enemy202_move *s,const uint8_t *p)
  if(p[0x2f6])
     return (bound_recovery_row(s,0x618)||bound_recovery_row(s,0x620))&&
         completed_registered_motion_call(s,0,3,2*p[0x17c3]);
+ /* 2740D8 may change the mirror before release suspends. The new
+  * 618 call owns the side on retry, not the outgoing 358/368. */
+ const gh_actor_motion_call *call=&s->substate67_motion;
+ if(s->pending_ai_pc==0x259a88&&s->state1_phase==6&&call->active&&!call->complete)
+    return same_wait_resource(s,s->runtime.entry)&&s->runtime.entry->resource.file_extent>=0x620&&
+       recovery_call_has_row(s,0x618)&&call->flags==2u*p[0x17c3]&&call->blend_frames==3&&
+       !call->start_frame_bits&&call->release_previous&&call->next.model==s->runtime.motion->b.model&&
+       call->next.work==s->runtime.entry->b.work&&own_motion_resource(&call->next)&&
+       call->next.resource_bytes==s->runtime.entry->resource.file_extent;
+ if(!s->substate67_stage&&gh_enemy_r105_rise_flip(s->enemy,s->player))return 1;
  const unsigned mirror=s->runtime.motion->original_call.flags;
  return (mirror==0||mirror==2)&&(s->substate67_stage||mirror==2u*p[0x17c3])&&
     (half(p+0x3ac)&8)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&

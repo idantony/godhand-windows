@@ -1082,12 +1082,12 @@ static int r105_short_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p,i
 
 /* 257D88 can start a new stun after binding 368. The 358 row
  * already had time left. Both publish 208 only while grounded. */
-static int r105_stunned_rise(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+static int r105_grounded_rise(const gh_enemy_actor *enemy,const uint8_t *p,unsigned state)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const float timer=number(p+0x17cc);
- if(word(p+0x2f4)!=(post?0x701u:0x10d01u)||word(p+0x16d0)!=0x04200082u||
-    word(p+0x16d4)!=0x08000000u||!isfinite(timer)||!(timer>0)||p[0x436]||
+ if(word(p+0x2f4)!=state||word(p+0x16d0)!=(timer>0?0x04200082u:0x04200002u)||
+    word(p+0x16d4)!=0x08000000u||!isfinite(timer)||p[0x436]||
     word(p+0x6ec)||p[0x622]||!enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
     !gh_enemy_entry_model_is_r105_em27(m->b.model)||!owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
@@ -1095,15 +1095,28 @@ static int r105_stunned_rise(const gh_enemy_actor *enemy,const uint8_t *p,int po
     arena_motion_sample_flags(m,p,0x368,10,m->flags,2,0x208);
 }
 
-/* 20BF04 selects 07 on a live stun even without the doubled damage
- * marker. Check the prior call before 253DE8 replaces it with 5E0/5E8. */
-int gh_enemy_r105_stunned_kick_post(const gh_enemy_actor *enemy)
+/* 20B6BC restores HP on a successful grounded counter. The
+ * issued get-up still supplies the mirror before 2740D8 chooses again. */
+int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x1867)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_title_player_view *source=NULL;
+ return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&number(p+0x17cc)<=0&&
+    half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x17b4)==12&&!p[0x1866]&&word(p+0x54c)==0x40a00000u&&
+    word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&r105_grounded_rise(enemy,p,0x1401)&&
+    gh_enemy_em27_triangle_take(enemy,p)&&
+    !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
+}
+
+int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&half(p+0x54a)&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
-    word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||r105_stunned_rise(enemy,p,1));
+    word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||r105_grounded_rise(enemy,p,0x701));
 }
 
 /* Both 23AFD8 variants issue the same 39C guard. Only 20B140 may
@@ -5129,7 +5142,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* Give12 and Give07 can interrupt the same issued MD0 attack,
      * stride, idle, grab, dodge or stun. Only the pre-reaction action is
      * eligible here. The 0101 recoil uses its own Take path below. */
-    const int rise_kick=triangle&&dependency==0x227&&rank==1&&r105_stunned_rise(enemy,p,0);
+    const int rise_kick=triangle&&dependency==0x227&&rank==1&&r105_grounded_rise(enemy,p,0x10d01);
     const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
         word(p+0x560)==0x3c3&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&

@@ -19,6 +19,13 @@ show the player and HUD. Translucent shapes on the ground and health bar
 placement need visual checks. R100 averaged 74.65 ms per loop during
 concurrent tests. Real-time performance and rendering after Retry remain open.
 
+**R105 knockdowns after Retry.** On `6492cd5c`, a CPU replay followed
+an enemy through stun, a knockdown and hits during the get-up. Gene had
+1 HP at tick 27,089 and that enemy had 3 HP. Extending the same controller
+input by 1,080 samples preserved all 2,230 earlier Retry inputs and the
+recorded player and enemy states. Gene died at tick 27,112. R105 remains
+uncleared. Rendering after Retry still needs verification.
+
 **R105 reaction checks.** In a CPU replay on `30261be5`, a sidestep
 and a sequence of punches reached a double-damage hit at tick 25,695.
 The opponent went from 287 to 281 HP. Gene died at 26,419. Two other
@@ -264,6 +271,11 @@ substantial verified milestones.
 27 次声音等待全部吻合，四项图形错误计数为零。连续三帧截图可见人物和界面，地面半透明
 轮廓和血条位置仍需核对。并行测试期间 R100 平均每帧循环耗时 74.65 毫秒。实时性能和
 战败重试后的画面仍待验证。
+
+**R105 重试后的倒地与起身。** 在 `6492cd5c` 的 CPU 回放中，敌人先眩晕、倒地，随后在
+起身时再次被击中。第 27,089 步，Gene 剩 1 点生命，该敌人剩 3 点。将输入延长 1,080 次后，
+此前重试后的 2,230 次输入以及记录的玩家和敌人状态都与原回放一致。Gene 在第 27,112 步
+死亡。尚未打通 R105，重试后的画面仍待验证。
 
 **R105 受击验证。** 在 `30261be5` 的 CPU 回放中，侧闪接连续出拳在第 25,695 步
 触发双倍伤害，敌人血量从 287 降至 281。Gene 在第 26,419 步死亡。另两条路线中，

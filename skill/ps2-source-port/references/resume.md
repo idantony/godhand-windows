@@ -256,6 +256,16 @@ in each launch receipt to resolve diagnostic line numbers.
   D/quota166-result.json records 182.25 and 104.79 seconds from the
   earliest launch file to the last verification file. Background load
   differs. This is one measured batch, not a runtime performance claim.
+- D/source167 at 6492cd5c passed six focused checks. D/ids167all.json
+  covers six launches. D/combined167.json matched west-roll166 to
+  25573, west-early166 to 26666 and west-shiftlong166 through all 27089.
+  D/combined167extension.json matched the full 2230 Retry rows and 43046
+  enemy and roster records for west-early167 and west-earlylong167.
+  Gene had 1 HP at 27089 and died at 27112. Earlyduck died at 27104.
+  Use west-roll167 (86 HP) and west-earlyturn167 (32 HP) for the two
+  grounded contacts at 25626 and 26582 after the stun expired. The
+  dispatch at 430FB0 has 45 one-bit and 78 three-bit masks. The rank
+  draw precedes the timer check on ground hits, unlike airborne hits.
 - For two consecutive checks use the local .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

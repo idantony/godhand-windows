@@ -1,8 +1,8 @@
 /* On either get-up, start from the actual sample and retain a private
  * copy so the uninterrupted fixture can continue to the end. Unlike a
  * falling hit, rank one draws at 20B644 before the 26F1D8 check. */
-static void check_stunned_rise_take(gh_enemy_actor *enemy,gh_title_player_view *player,
- const uint8_t *elf,size_t elfBytes)
+static void check_rise_take(gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes,unsigned trial)
 {
  gh_game_init_state *init=enemy->entry.b.init;
  gh_actor_motion *m=&enemy->motion.motion,issued=*m;
@@ -12,7 +12,9 @@ static void check_stunned_rise_take(gh_enemy_actor *enemy,gh_title_player_view *
  const unsigned hp=word(p+0x548)>>16;
  /* Restore the stage-two Take inputs from the live R105 trace. The
   * stage-eight loop skips the timer sweep and visibility update. */
- put(p+0x54c,0);put(p+0x16d0,0x04200082);put(p+0x16d4,0x08000000);
+ const int live=!trial,flip=trial==2;
+ put(p+0x54c,0);put(p+0x16d0,live?0x04200082:0x04200002);put(p+0x16d4,0x08000000);
+ if(!live)put(p+0x17cc,0);
  uint8_t published[sizeof(prior)];memcpy(published,p,sizeof(published));
  C(word(p+0x2f4)==0x10d01&&hp>12&&(word(p+0x3ac)&0xffff)==0x208&&
     gh_enemy_em27_triangle_take(enemy,p));
@@ -20,8 +22,8 @@ static void check_stunned_rise_take(gh_enemy_actor *enemy,gh_title_player_view *
  for(unsigned bad=0;bad<5;bad++){
   if(!bad)m->original_call.release_previous=0;
   if(bad==1)m->original_call.candidate_offset+=4;
-  if(bad==2)put(p+0x17cc,0);
-  if(bad==3)put(p+0x16d0,0x04200002);
+  if(bad==2)put(p+0x17cc,live?0:0x42ea0000);
+  if(bad==3)put(p+0x16d0,live?0x04200002:0x04200082);
   if(bad==4)put(p+0x3ac,0x218);
   gh_enemy202_hit_call rejected={0};
   const int failed=gh_enemy202_hit_0020a178(&rejected,enemy,player,1,&pc);
@@ -32,17 +34,46 @@ static void check_stunned_rise_take(gh_enemy_actor *enemy,gh_title_player_view *
   *m=issued;memcpy(p,published,sizeof(published));
  }
  gh_game_mt expected=before;uint32_t draw;
- C(!gh_game_mt_next_0030f348(&expected,&draw));
+ for(unsigned i=0;;i++){
+  C(i<64);
+  init->random=expected;
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(live||(((draw&1u)==0)==flip&&(draw&7u)))break;
+ }
  gh_enemy202_hit_call hit={0};
  const int result=gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc);
- if(result||word(p+0x2f4)!=0x701)fprintf(stderr,"CARD_FALL rise result%d pc%X phase%u state%X flags%X behavior%X hp%u\n",
+ if(result||word(p+0x2f4)!=(flip?0x1401u:0x701u))fprintf(stderr,"CARD_FALL rise result%d pc%X phase%u state%X flags%X behavior%X hp%u\n",
     result,pc,hit.phase,word(p+0x2f4),word(p+0x3ac),word(p+0x16d0),word(p+0x548)>>16);
+ if(flip){
+  C(!result&&hit.phase==5&&!hit.reacted&&word(p+0x2f4)==0x1401&&(word(p+0x548)>>16)==hp&&
+    gh_enemy_r105_rise_flip(enemy,player)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  put(p+0x17ac,hp+12);C(!gh_enemy_r105_rise_flip(enemy,player));put(p+0x17ac,hp);
+  stamp9_6b_sound_probe cue={0};turn_release_probe released={.pause=1};
+  p[0x570]=65;p[0x571]=1;put(p+0x574,2);
+  m->b.effect=turn_release;m->b.context=&released;m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&cue;
+  gh_enemy202_move jump={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  C(gh_enemy202_move_00208be0(&jump,enemy,player,elf,elfBytes)&&jump.frontier==0x306200&&
+    released.sentinel_calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+  jump.substate67_motion.flags^=2;released.pause=0;
+  C(gh_enemy202_move_00208be0(&jump,enemy,player,elf,elfBytes)&&jump.frontier==0x259a88&&
+    released.sentinel_calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+  jump.substate67_motion.flags^=2;
+  const int status=gh_enemy202_move_00208be0(&jump,enemy,player,elf,elfBytes);
+  if(jump.frontier!=0x26ef60)fprintf(stderr,"CARD_FALL rise flip pc%X phase%u stage%u\n",
+     jump.frontier,jump.state1_phase,jump.substate67_stage);
+  C(status&&jump.frontier==0x26ef60&&released.sentinel_calls==2&&word(p+0x2f4)==0x11401&&
+    m->motion.offset==word(enemy->entry.resource.bytes+0x618)&&m->original_call.flags==2u*(draw&1u)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  goto restore;
+ }
  C(!result&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x701&&(word(p+0x548)>>16)==hp-12&&
-   word(p+0x17ac)==hp&&word(p+0x17b4)==12&&gh_enemy_r105_stunned_kick_post(enemy)&&
+   word(p+0x17ac)==hp&&word(p+0x17b4)==12&&gh_enemy_r105_kick_fall(enemy)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  C(!gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
  put(p+0x5b4,0);
- C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!word(p+0x5b4));
+ C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+   word(p+0x5b4)==(live?0:(15u<<(draw&1u))));
  hit.phase=9;
  for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
  C(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&
@@ -54,6 +85,7 @@ static void check_stunned_rise_take(gh_enemy_actor *enemy,gh_title_player_view *
  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x306200&&
    move.reaction_resource_offset==(p[0x17c3]?0x5e8u:0x5e0u)&&move.state1_phase==7&&
    release.sentinel_calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+restore:
  *m=issued;memcpy(p,prior,sizeof(prior));memcpy(init->heat,heat,sizeof(heat));init->random=before;
 }
 
@@ -101,7 +133,7 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   m->sequence_time=14;memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){15},4);
   gh_enemy202_hit_call hit={0};uint32_t pc=0;
   C(!gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc)&&hit.reacted&&
-    (stunned?gh_enemy_r105_stunned_kick_post(enemy):gh_enemy_em27_critical_post(m->b.model))&&
+    (stunned?gh_enemy_r105_kick_fall(enemy):gh_enemy_em27_critical_post(m->b.model))&&
     (word(p+0x548)>>16)==(stunned?310u:298u));
   const gh_game_mt before=init->random;
   p[0x570]=65;p[0x571]=1;put(p+0x574,2);
@@ -267,7 +299,7 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
     }
     if(frame==49&&!fresh)C(!memcmp(&landed,&init->random,sizeof(landed)));
     if(stunned==1&&(frame==50||frame==51||frame==(fresh?73u:91u)))
-       check_stunned_rise_take(enemy,player,elf,elfBytes);
+       for(unsigned trial=0;trial<3;trial++)check_rise_take(enemy,player,elf,elfBytes,trial);
    }
   }
   init->enemies[0x53c]=busy;
