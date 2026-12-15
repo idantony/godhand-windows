@@ -15,6 +15,7 @@ def module(name, filename):
 
 DEVICE = module('capture_suggestion_device', 'replay-startup-device-case.py')
 CPU = DEVICE.cpu
+stable_state4_windows = DEVICE.stable_state4_windows
 
 
 def read(path):
@@ -79,7 +80,7 @@ def suggest(states, ticks, first, last, skip=None):
         item['suggested_state'] = states[candidate][0].get('state')
         if any(value in (3, 5) for value in (item['requested_state'], item['suggested_state'])):
             item['risks'].append('high-risk-state3-or-state5: pre-UI world frame may be absent; state5 first tick may still have one')
-        elif item['suggested_state'] != 4:
+        elif item['suggested_state'] != 4 or states[candidate][0].get('room') == 0x20:
             item['risks'].append('pre-UI world-frame availability is unknown')
         if candidate != tick:item['issues'].append('repeated-scene-use-first-tick')
         try:
@@ -97,42 +98,13 @@ def suggest(states, ticks, first, last, skip=None):
             DEVICE.validate_capture_ticks([row['suggested_tick'] for row in rows])
         except ValueError as error:
             plan_issues.append(str(error));ready = False
+    plan = [row['suggested_tick'] for row in rows] if ready else None
     return dict(requests=rows, plan_issues=plan_issues, runner_recheck_required=True,
+                capture_tick_warnings=DEVICE.capture_tick_warnings(plan or [], states, first, last, skip),
                 runnable_scope="CPU tick/scene preflight only; world-image capture may still fail",
                 high_risk_requests=sum(bool(row["risks"]) for row in rows),
-                suggested_capture_ticks=[row['suggested_tick'] for row in rows] if ready else None,
+                suggested_capture_ticks=plan,
                 suggestion_is_runnable=ready)
-
-
-def stable_state4_windows(states, first, last, minimum, skip=None):
-    """Independent alternatives only; never substitutes a requested tick."""
-    windows, start = [], None
-    first_by_scene = {}
-    for tick, (row, _) in sorted(states.items()):first_by_scene.setdefault(row['scene'], tick)
-    for tick in range(first, last + 2):
-        row = states.get(tick, ({},))[0] if tick <= last else {}
-        stable = row.get('phase') == 0 and row.get('state') == 4
-        if stable and start is None:start = tick
-        if stable or start is None:continue
-        end = tick - 1
-        if end - start + 1 >= minimum:
-            # A candidate must already have the declared consecutive history.
-            eligible = []
-            for candidate in range(start + minimum - 1, end + 1):
-                if first_by_scene[states[candidate][0]['scene']] != candidate:continue
-                try:DEVICE.capture_ticks_to_scenes([candidate], {candidate:states[candidate]}, first, last, skip)
-                except ValueError:continue
-                eligible.append(candidate)
-            ranges = []
-            for candidate in eligible:
-                if ranges and candidate == ranges[-1][1] + 1:ranges[-1][1] = candidate
-                else:ranges.append([candidate, candidate])
-            if ranges:windows.append(dict(state4_range=[start,end], capture_tick_ranges=ranges,
-                candidate_count=len(eligible), world_frame_proven=False))
-        start = None
-    return dict(minimum_consecutive_state4_ticks=minimum, alternatives_only=True,
-                world_frame_warning='State4 stability does not prove a matching pre-UI world frame; runner must recheck.',
-                windows=windows)
 
 
 def main(argv=None):

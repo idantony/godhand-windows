@@ -26,6 +26,29 @@ A full Windows Direct3D run on `4202015` matched all 16,015 CPU inputs and state
 
 For a replay that creates a save, record the CPU run with `--expect-save-slot N`. The graphics runner uses its own copy of the original card. Both records must pass the original checksum. The checker compares the game data, padding, icons and every protected file byte for byte. A difference in the Windows save time is reported with both validated local times. Use the entire resulting card when verifying a load in a fresh process.
 
+## Check CPU ticks before device replay
+
+Use the verified CPU reference to review a plan offline.
+
+```powershell
+python -B tools/suggest-device-capture-ticks.py --reference CASE --ticks 6040 6072 6126
+```
+
+The device runner also checks `--capture-ticks` automatically before launch.
+For a tick outside gameplay, it prints a warning and records
+`capture_tick_warnings` in `launch.json`. A scene can be published during
+loading without a pre-UI world image. Conversely, the first tick of state 5
+can still have a world image. CPU state lacks the renderer's draw queue,
+message depth and fade depth, so the warning leaves every request intact.
+
+The suggested earlier and later ticks are first publications after at least
+32 consecutive completed state 4 samples in the same room, within the
+comparison window and eligible draw tail. They are candidates only. In one
+R103 retry, tick 6072 matched the CPU at scene 5915 but capture stopped for
+a missing world image. The nearest candidates were 6046 and 6126. Check
+device evidence with `--require-world` below when available. The replay
+still requires both image planes, exact Present records and full comparison.
+
 ## Offline Present candidates
 
 Before selecting sparse targets, query an existing device trace without running

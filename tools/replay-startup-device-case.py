@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 SPEC = importlib.util.spec_from_file_location(
     "cpu_case", Path(__file__).with_name("replay-startup-cpu-case.py"))
@@ -296,6 +297,61 @@ def capture_ticks_to_scenes(ticks, states, first, last, skip_interval=None):
     return scenes, mapping
 
 
+def stable_state4_windows(states, first, last, minimum, skip=None):
+    """Independent alternatives only. The device still has to supply the world layer."""
+    windows, first_by_scene = [], {}
+    window = start = previous = previous_room = None
+    for tick, (row, _) in sorted(states.items()):
+        scene = row['scene']
+        first_by_scene.setdefault(scene, tick)
+        if (not first <= tick <= last or row.get('phase') != 0 or row.get('state') != 4 or row.get('room') == 0x20 or
+                row.get('frontier', '00000000') != '00000000'):
+            continue
+        if previous != tick - 1 or previous_room != row.get('room'):
+            start, window = tick, None
+        previous, previous_room = tick, row.get('room')
+        if window is not None:
+            window['state4_range'][1] = tick
+        if tick - start + 1 < minimum or first_by_scene[scene] != tick:
+            continue
+        try:
+            capture_ticks_to_scenes([tick], {tick: states[tick]}, first, last, skip)
+        except ValueError:
+            continue
+        if window is None:
+            window = dict(state4_range=[start, tick], capture_tick_ranges=[],
+                          candidate_count=0, world_frame_proven=False)
+            windows.append(window)
+        ranges = window['capture_tick_ranges']
+        if ranges and ranges[-1][1] == tick - 1:
+            ranges[-1][1] = tick
+        else:
+            ranges.append([tick, tick])
+        window['candidate_count'] += 1
+    return dict(minimum_consecutive_state4_ticks=minimum, alternatives_only=True,
+                world_frame_warning='State4 stability does not prove a matching pre-UI world frame; runner must recheck.',
+                windows=windows)
+
+
+def capture_tick_warnings(ticks, states, first, last, skip=None):
+    """Advisory only. CPU scene publication has no renderer world/depth information."""
+    risky = [t for t in ticks if states[t][0].get('state') != 4 or states[t][0].get('room') == 0x20]
+    if not risky:
+        return []
+    windows = stable_state4_windows(states, first, last, 32, skip)['windows']
+    warnings = []
+    for tick in risky:
+        row = states[tick][0]
+        ranges = [pair for window in windows for pair in window['capture_tick_ranges']
+                  if states[pair[0]][0].get('room') == row.get('room')]
+        before = max((hi for lo, hi in ranges if hi < tick), default=None)
+        after = min((lo for lo, hi in ranges if lo > tick), default=None)
+        warnings.append(dict(tick=tick, scene=row['scene'], state=row.get('state'),
+                             nearby_state4_ticks=[t for t in (before, after) if t is not None],
+                             world_frame_proven=False))
+    return warnings
+
+
 def run(args):
     actor_trace = getattr(args, "actor_draw_trace", None)
     if actor_trace is not None:
@@ -345,6 +401,15 @@ def run(args):
             capture_ticks, baseline.states, args.from_tick, last, skip_interval)
     if skip_interval:
         draw_skip.validate_gameplay_window(skip_interval, baseline.states)
+    warnings = capture_tick_warnings(capture_ticks or [], baseline.states, args.from_tick, last, skip_interval)
+    for warning in warnings:
+        nearby = ', '.join(str(t) + (' (already requested)' if t in capture_ticks else '')
+                           for t in warning['nearby_state4_ticks'])
+        options = (f"Nearby candidates with 32 consecutive gameplay ticks include {nearby}." if nearby else
+                   "No eligible nearby candidates with 32 consecutive gameplay ticks in this room.")
+        print(f"Capture tick {warning['tick']} / scene {warning['scene']} (state {warning['state']}) "
+              f"may lack a pre-UI world frame. {options} "
+              "World availability unproven. Capture plan unchanged.", file=sys.stderr, flush=True)
     media_path = getattr(args, "media_manifest", None) or getattr(args, "device_launch", None)
     checked(media_path is not None, "media manifest or legacy device launch required")
     checked(not getattr(args, "media_manifest", None) or measured,
@@ -425,6 +490,8 @@ def run(args):
         recorded['capture_scenes'] = capture_scenes
     if capture_mapping is not None:
         recorded.update(capture_ticks=capture_ticks, capture_tick_mapping=capture_mapping)
+        if warnings:
+            recorded['capture_tick_warnings'] = warnings
     recorded.update(inherited_observation)
     if save_slot is not None:
         # verify_trace below compares all of these states to the device, including
@@ -550,7 +617,8 @@ if __name__ == "__main__":
                      help="opt-in bounded QA actor geometry submission records; at most64 scenes")
     cli.add_argument("--warp-trace-scenes", metavar="FIRST:LAST",
                      help="record the QA warp source for this inclusive range of scene serials")
-    cli.add_argument("--capture-ticks", nargs="+", type=int, help="measured replay: verified CPU ticks mapped to their first published scene; exclusive with scenes/frame/count")
+    cli.add_argument("--capture-ticks", nargs="+", type=int,
+                     help="map first-published CPU scenes in measured replay and warn about world-layer risk outside gameplay. Exclusive with scenes/frame/count")
     cli.add_argument("--capture-scenes", nargs="+", type=int, help="measured replay: strictly increasing exact scene serials; exclusive with frame/count")
     cli.add_argument('--skip-draw-ticks', nargs=2, type=int, metavar=('FIRST','END_EXCLUSIVE'),
                      help='experimental measured QA only: omit middle drawing, retain16 drawn tail ticks')

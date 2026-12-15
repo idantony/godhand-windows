@@ -72,6 +72,25 @@ class Suggestions(unittest.TestCase):
         self.assertEqual(stable['windows'][0]['capture_tick_ranges'],[[6,6],[8,8]])
         self.assertEqual(result['requests'][1]['suggested_tick'],2)
 
+    def test_reload_warns_with_first_publications_in_the_same_room_and_drawn_tail(self):
+        states = {i: (dict(tick=i, scene=i, phase=0, room=259, state=4), i) for i in range(1, 103)}
+        states[34][0]['state'] = 5
+        states[35][0]['state'] = 3
+        states[67][0]['scene'] = 66  # Stable for 32 ticks, but this scene is already published.
+        plan = [33, 34, 35, 68]
+        result = TOOL.suggest(states, plan, 1, 102)
+        self.assertEqual(result['suggested_capture_ticks'], plan)
+        self.assertTrue(result['suggestion_is_runnable'])
+        self.assertEqual(result['capture_tick_warnings'], [
+            dict(tick=t, scene=t, state=states[t][0]['state'], nearby_state4_ticks=[33, 68],
+                 world_frame_proven=False) for t in (34, 35)])
+        states[45][0]['room'] = 258
+        self.assertEqual(TOOL.suggest(states, [35], 1, 102, (1, 34))['capture_tick_warnings'][0]
+                         ['nearby_state4_ticks'], [77])
+        self.assertEqual(TOOL.suggest(states, [35], 34, 76)['capture_tick_warnings'][0]
+                         ['nearby_state4_ticks'], [])
+        self.assertEqual(TOOL.suggest(states, [33, 68], 1, 102)['capture_tick_warnings'], [])
+
     def test_authentication_and_truncation_rejected(self):
         for fault in ('hash','truncated','comparison','duplicate','reversed','missing'):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:

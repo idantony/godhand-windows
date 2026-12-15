@@ -813,6 +813,30 @@ class DeviceCaseTests(unittest.TestCase):
         self.assertEqual(receipt['capture_tick_mapping'], mapping)
         self.assertEqual((self.ref / 'launch.json').read_bytes(), original)
 
+    def test_capture_tick_warning_precedes_launch_and_keeps_exact_plan(self):
+        self.sparse_case()
+        self.args.capture_scenes = None
+        self.args.capture_ticks = [1, 3]
+        path = self.ref / 'stderr.log'
+        original = record('QA_NATIVE_STATE', self.state(1))
+        loading = record('QA_NATIVE_STATE', dict(self.state(1), state=3))
+        path.write_text(path.read_text().replace(original, loading))
+        self.proof['trace_sha256'] = CASE.cpu.digest(path)
+        self.save_proof()
+        self.output_trace = self.output_trace.replace(original, loading)
+        stderr, emit_extra = io.StringIO(), self.on_launch
+        def check_before_child():
+            self.assertIn('tick 1 / scene 11 (state 3)', stderr.getvalue())
+            emit_extra()
+        self.on_launch = check_before_child
+        with contextlib.redirect_stderr(stderr):
+            result = self.run_case()
+        launch = json.loads((self.args.destination / 'launch.json').read_text())
+        self.assertEqual(launch['capture_tick_warnings'], [
+            dict(tick=1, scene=11, state=3, nearby_state4_ticks=[], world_frame_proven=False)])
+        self.assertEqual(result['captured_presentations'], [11, 13])
+        self.assertEqual(result['capture_ticks'], [1, 3])
+
     def test_capture_tick_conflicts_and_bounds_precede_output_and_launch(self):
         self.args.capture_frame = self.args.capture_count = None
         self.args.match_movie_polls = True
