@@ -1398,7 +1398,13 @@ static int ema2_timer_cue_profile(const struct voice *v,int16_t bank,int16_t pro
  const uint32_t dependency=w(root->bytes+0x564);
  const int ema7=root->size>0x1561&&v->model->work&&v->model->work->room==0x101&&kind==0x2a3&&dependency==0x2a7&&
     (root->bytes[0x1561]==16||root->bytes[0x1561]==17);
- if(!ema7&&(kind!=0x2a2||dependency!=0x2a2))return 0;
+ /* 28696C requests logical bank 1. 2CB418 follows group 3C3080,
+  * so the registered EMA2 model with dependency 2A3 uses the same
+  * descriptor and samples as 2A2, not the separate 2A7 bank. */
+ const int shared=kind==0x2a2&&dependency==0x2a3&&v->requested_bank==bank&&
+    gh_enemy_entry_model_is_registered_heavy(v->model)&&
+    v->model->enemy_entry->resource.kind==kind;
+ if(!ema7&&!shared&&(kind!=0x2a2||dependency!=0x2a2))return 0;
  const int alternate=program==0x5b;
  if(h(p+4)!=(unsigned)alternate||w(p+6)!=0x0250022d||h(p+0xe)!=0x20||
     w(p+0x10)!=0x00780078||w(p+0x14)!=0x005a0040||w(p+0x18)||

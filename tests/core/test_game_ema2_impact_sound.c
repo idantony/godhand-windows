@@ -291,6 +291,55 @@ int main(int argc,char **argv)
   C(!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
  }
  C(seen==3&&submissions==stops);
+ /* 3C3080 shares EMA2.SES with the second registered model. Keep the
+  * first actor alive so an owner swap cannot pass as the second one. */
+ {
+  gh_enemy_request other_req={.object_kind=0x2a2,.dependency_kind=0x2a3,.entry_number=14};
+  gh_enemy_entry other={0};gh_enemy_model alt={0};
+  int32_t key=-1,other_bank=-1;
+  C(!gh_enemy_se_normalize_002cb3a8(banks,0x2a3,&key)&&key==0x2a2);
+  C(!gh_enemy_se_resolve_002cb418(banks,0x2a3,&other_bank)&&other_bank==bank);
+  memcpy((uint8_t *)&work+0x5e4,&(uint32_t){prepare_flags|0x20000000u},4);
+  C(!gh_enemy_entry_prepare_2a2_002905d0(&other,&eb,&other_req,0,0,&original)&&original&&other.published);
+  memcpy((uint8_t *)&work+0x5e4,&prepare_flags,4);
+  gh_title_player_view *root=&other.object.view;
+  memcpy(root->bytes+0x564,&other_req.dependency_kind,4);
+  C(!gh_enemy2a2_model_00288da8(&alt,root,&resource,&work,&pools,heap,&fog,
+    GH_STATIC_BINARY32_REFERENCE,&original)&&original&&alt.occurrence==1);
+  alt.model.enemy_entry=&other;other.heavy_model=&alt.model;
+  C(gh_enemy_entry_model_is_registered_heavy(&alt.model));
+  store(root->bytes+0x5a8,1);memcpy(root->bytes+0x2f4,&(uint32_t){0x10200},4);
+  memcpy(root->alias_f0,anchor,16);
+  gh_motion_sound_request cue={.model=&alt.model,.actor=root,.bank=1,.program=0x5a};
+  gh_game_mt local=random;gh_actor_attached_sound_bindings alt_bind=binding;
+  alt_bind.random=&local;
+  unsigned variants=0;
+  for(unsigned i=0;i<16&&variants!=3;i++){
+   gh_actor_attached_sound alt_source={0};
+   C(!gh_actor_attached_sound_bind(&alt_source,&alt_bind));
+   C(!gh_actor_attached_sound_bind_scene_tables(&alt_source,&tables));
+   uint32_t handle=0,draw;gh_game_mt expected=local;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(!i)other.heavy_model=&model.model;
+   gh_actor_motion_status status=gh_actor_attached_sound_motion(&alt_source,&cue,&handle,&frontier);
+   if(!i){
+    /* The sample guard is after the variant draw and model borrow.
+     * Resume this pending request; a retry must not enqueue twice. */
+    C(status&&!handle&&frontier==0x35fc&&alt.model.sound_borrowers==1&&submissions==stops);
+    C(!memcmp(&local,&expected,sizeof(local)));
+    other.heavy_model=&alt.model;
+    status=gh_actor_attached_sound_motion(&alt_source,&cue,&handle,&frontier);
+   }
+   C(!status&&handle&&!frontier&&!memcmp(&local,&expected,sizeof(local)));
+   gh_se_voice_info info;
+   C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&info.native_voice);
+   C(info.bank==bank&&info.program==(int)(0x5a+draw%2)&&info.sample_slot==draw%2&&
+     info.attached_model==&alt.model&&info.rate==11025&&info.frames&&info.adsr2==0x5fcb);
+   variants|=1u<<(draw%2);
+   C(!gh_actor_attached_sound_abort(&alt_source)&&!alt.model.sound_borrowers&&submissions==stops);
+  }
+  C(variants==3&&!gh_enemy_model_release_prefix(&alt)&&!gh_enemy_entry_abort_prefix(&other));
+ }
  /* 288B78's original zero-HP cry uses the loaded EMA2 bank, not CORE. */
  memcpy(enemy.view.bytes+0x2f4,&(uint32_t){0x102},4);
  memcpy(enemy.view.bytes+0x54a,&(uint16_t){0},2);
