@@ -125,6 +125,16 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
        m->sequence_offset==word(resource.bytes+0x61c)&&m->original_call.blend_frames==3&&
        m->original_call.release_previous&&m->original_call.flags==(mirror&1u)*2&&
        !memcmp(&expected,&init->random,sizeof(expected)));
+     if(frame==48){
+      /* Resume the actual ground pitch consumer after the camera service
+       * absent here. The authored opening interval requests two rays. */
+      C(step.substate67_stage==8&&(word(p+0x3ac)&8u));
+      step.substate67_stage=11;
+      (void)gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
+      if(step.death_ground_cursor!=2)fprintf(stderr,"R105 flip ground pc%X stage%u cursor%u\n",
+          step.frontier,step.substate67_stage,step.death_ground_cursor);
+      C(step.death_ground_cursor==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+     }
      continue;
     }
     if(frame>=48)C(word(p+0x2f4)==0x10d01&&m->motion.offset==word(resource.bytes+0x368)&&

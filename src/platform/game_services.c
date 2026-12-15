@@ -9136,6 +9136,13 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(state->complete){gh_object_step_status e=gh_om_frame_next_call(state);if(e){*f=state->frontier?state->frontier:entry;return GH_SERVICES_ASSET;}}
   gh_object_move_request q={.handle=handle,.original_entry=entry,.this_delta=delta,.actor=*v};
   gh_object_step_status e=gh_om_frame_move(state,&s->om_factory,&q,work,GH_STATIC_BINARY32_REFERENCE,f);
+#ifdef GH_NATIVE_STARTUP_QA
+  if(e&&state->object&&v->bytes&&v->size>=0x2f8)
+   fprintf(stderr,"QA_OM_MOVE_STOP {\"tick\":%u,\"room\":%u,\"handle\":%u,\"kind\":%u,"
+      "\"entry\":\"%08X\",\"pc\":\"%08X\",\"state\":%u,\"phase\":%u,\"special_phase\":%u,\"status\":%d}\n",
+      u32((const uint8_t *)work+0x210),work->room,handle,state->object->source.type,
+      entry,*f,u32(v->bytes+0x2f4),state->phase,state->special_phase,e);
+#endif
   if(e)return e==GH_OBJSTEP_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
   if(!state->complete){*f=state->frontier?state->frontier:entry;return GH_SERVICES_ASSET;}s->update_diagnostic.om_updates_completed++;return GH_SERVICES_OK;
  }
