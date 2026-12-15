@@ -9144,11 +9144,22 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   gh_object_move_request q={.handle=handle,.original_entry=entry,.this_delta=delta,.actor=*v};
   gh_object_step_status e=gh_om_frame_move(state,&s->om_factory,&q,work,GH_STATIC_BINARY32_REFERENCE,f);
 #ifdef GH_NATIVE_STARTUP_QA
-  if(e&&state->object&&v->bytes&&v->size>=0x2f8)
+  if(e&&state->object&&v->bytes&&v->size>=0x2f8){
+   const gh_om_object *obj=state->object;
+   /* CreateObj has no OMS source. Keep both origins and the live actor
+    * visible when an award fails before the callee sets a frontier. */
+   const unsigned kind=obj->runtime_created?obj->runtime_kind:obj->source.type;
    fprintf(stderr,"QA_OM_MOVE_STOP {\"tick\":%u,\"room\":%u,\"handle\":%u,\"kind\":%u,"
-      "\"entry\":\"%08X\",\"pc\":\"%08X\",\"state\":%u,\"phase\":%u,\"special_phase\":%u,\"status\":%d}\n",
-      u32((const uint8_t *)work+0x210),work->room,handle,state->object->source.type,
-      entry,*f,u32(v->bytes+0x2f4),state->phase,state->special_phase,e);
+      "\"entry\":\"%08X\",\"pc\":\"%08X\",\"state\":%u,\"phase\":%u,\"special_phase\":%u,\"status\":%d,"
+      "\"runtime\":%u,\"placement_kind\":%u,\"actor_kind\":%u,\"item_kind\":%u,"
+      "\"resource_kind\":%u,\"registered\":%u,\"pickup_stage\":%u,\"benefit_stage\":%u,"
+      "\"item634\":%u,\"item660\":%u,\"actor_size\":%zu}\n",
+      u32((const uint8_t *)work+0x210),work->room,handle,kind,
+      entry,*f,u32(v->bytes+0x2f4),state->phase,state->special_phase,e,
+      obj->runtime_created,obj->source.type,v->size>=0x300?u32(v->bytes+0x2fc)>>16:0u,
+      obj->item_kind,obj->resource.kind,obj->registered,state->pickup.stage,state->pickup.heat_benefit.stage,
+      v->size>=0x638?u32(v->bytes+0x634):0u,v->size>0x660?v->bytes[0x660]:0u,v->size);
+  }
 #endif
   if(e)return e==GH_OBJSTEP_UNSUPPORTED?GH_SERVICES_FRONTIER:GH_SERVICES_ASSET;
   if(!state->complete){*f=state->frontier?state->frontier:entry;return GH_SERVICES_ASSET;}s->update_diagnostic.om_updates_completed++;return GH_SERVICES_OK;
