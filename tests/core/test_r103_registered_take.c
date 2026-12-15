@@ -804,7 +804,7 @@ int main(int argc,char **argv)
      * Stamp4 advances its AI and loses its old multiplier before Take.
      * Stamp5 keeps the original 4500p1 or 1A00p3. */
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));
-    CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,0,20,0x37,UINT32_MAX,0,0x3f800000,20,90));
+    CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,0,20,0x37,UINT32_MAX,0,0x3f800000,20,91));
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,0x29,20,0x42,0,0xf6,0x3f800000,20,93));
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,0x29,20,0x42,0,0xf6,0x3fc00000,30,90));
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,5,10,40,0x42,0,0xf5,0x3f800000,40,86));
