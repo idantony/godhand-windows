@@ -7237,6 +7237,8 @@ static int check_mode1_short_catch(const gh_enemy_ems_live *live,const gh_title_
  puts("PASS actual stamp10 mode1 short518/51C C1/flags0/blend0, original counters, noMT, exact suspended retry and7 owner/domain rejects");return 0;
 }
 
+#include "r100_transform_rise_fixture.inc"
+
 static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_t *elf, size_t elf_size,
     const gh_enemy_ems_bindings *bindings, gh_enemy_ems *owner, gh_enemy_ems_live *first,
     const gh_enemy_ems_live *appearance2, const gh_enemy_ems_live *selector1,
@@ -9217,6 +9219,19 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         unsigned cue_samples[2]={0};
         for(;rise_frames<230;rise_frames++){
             const unsigned cues_before=ems_fixture.rise_calls;
+            if(rise_frames==220){
+                /* Force a single refusal between restore and selection.
+                 * Retrying must not step the ended clip or bind the camera again. */
+                gh_actor_motion *m=transformed.devil_motion;
+                m->original_call.candidate_offset++;
+                status=gh_enemy_ems_devil_step_00208be0(owner,child_handle,&camera,&restore,&opacity,
+                    navigation,&spawn,&player.view,elf,elf_size,&rise_pc);
+                m->original_call.candidate_offset--;
+                CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&rise_pc==0x2705d8&&
+                    init->camera.mode==1&&init->active_camera==&init->camera&&
+                    init->camera.previous==&camera.identity&&ems_fixture.rise_calls==cues_before);
+                CHECK(!check_r100_rise_selector(&transformed,elf,elf_size));
+            }
             status=gh_enemy_ems_devil_step_00208be0(owner,child_handle,&camera,&restore,&opacity,
                 navigation,&spawn,&player.view,elf,elf_size,&rise_pc);
             if(status||!rise[0x2f5])break;

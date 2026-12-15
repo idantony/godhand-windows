@@ -406,6 +406,22 @@ in each launch receipt to resolve diagnostic line numbers.
   the pending C1 through release retries, then the issued row. Test cue
   order by sample time across banks, preserving authored order within a
   tick. Rows 138/13C interleave enemy and CORE cues in the first 64 frames.
+- For the four-route R100 queue, use the private helper
+  `.work/Confirm-GodHandOpening.py OLD NEW` after main, startup CPU, native
+  checks and all four replays finish. Run it in the active worktree.
+  It certifies all launches together, projects the two controls from the
+  same authority, compares four contiguous prefixes, runs the queue audit
+  and checks the live status. It requires fresh output names. Use --test
+  for the archived controls or --recheck to compare a live verified batch
+  without replacing its reports. Batches 193 to 195 matched independent
+  control identities. The 195 to 196 read-only rerun matched all reports.
+- D/ids196slope.json on bbc09d0c reached the R100 transformation with 5 HP.
+  The last applied PAD on A was 11810. Hold the full completed 12030-tick
+  scheduler prefix across the camera sequence. For a selector failure just
+  after camera restore, validate the ended 1D78 clip, preserve the restoration
+  across a refused choice and retry without resampling or clearing 616 early.
+  B covered the 2E8 to 3AC counter on Retry and completed its recorded input
+  at 16477. Its death at 11787 and Retry at 11952 belong to that route only.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

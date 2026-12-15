@@ -874,8 +874,8 @@ gh_actor_motion_status gh_enemy_ems_devil_move_00212c08(gh_enemy_ems *owner,uint
         devil->rise_stage=5;
     }
     if(devil->rise_stage==5){
-        const gh_actor_motion_status status=gh_enemy_devil_choose_far_002705d8(&entry->object.view,b->entry.work,frontier);
-        if(status)return status;
+        const gh_actor_motion_status status=gh_enemy_devil_choose_rise_002705d8(&devil->move);
+        if(status){*frontier=devil->move.frontier?devil->move.frontier:0x2705d8;return status;}
         p[0x616]=0;
         devil->rise_stage=2;
     }

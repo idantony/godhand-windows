@@ -81,8 +81,6 @@ typedef struct {
     gh_enemy_timers *timers;
 } gh_enemy_move_actor;
 typedef gh_actor_motion_status (*gh_enemy_devil_selector)(void *,uint32_t *);
-gh_actor_motion_status gh_enemy_devil_choose_far_002705d8(const gh_title_player_view *,
-    const gh_boot_work *,uint32_t *frontier);
 
 typedef struct {
     gh_enemy_actor *enemy;
@@ -164,6 +162,7 @@ typedef struct {
 } gh_enemy202_move;
 
 /* Registered own-220, 212C08 steps 0/1. The Move invocation owns retries. */
+gh_actor_motion_status gh_enemy_devil_choose_rise_002705d8(gh_enemy202_move *);
 gh_actor_motion_status gh_enemy_devil_wake_00212c08(gh_enemy202_move *);
 
 /* Actual260B30 Give update using this invocation's borrowed actor/model/

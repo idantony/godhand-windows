@@ -14883,24 +14883,32 @@ static gh_actor_motion_status launch_em03_projectile_0026bef0(gh_enemy202_move *
 
 /* 2705D8 rank-independent far decision for EM20 in R100.
  * The three room-specific selectors preceding the range check return zero. */
-gh_actor_motion_status gh_enemy_devil_choose_far_002705d8(const gh_title_player_view *actor,
-    const gh_boot_work *work,uint32_t *frontier)
+/* 212E78 restores the camera once, then 212F38 calls the same selector
+ * as 212D98. The rise retains 1D78/1D7C until the next Move. 212F40
+ * clears the camera flag only after the choice succeeds. */
+gh_actor_motion_status gh_enemy_devil_choose_rise_002705d8(gh_enemy202_move *s)
 {
-    if(!frontier)return GH_ACTOR_MOTION_ARGUMENT;
-    *frontier=0x2705d8;
-    if(!actor||!actor->bytes||actor->size<=0x1864||!work||
-       actor->original_vtable214!=0x4479c8||word(actor->bytes+0x564)!=0x220)
-        return GH_ACTOR_MOTION_ARGUMENT;
-    uint8_t *p=actor->bytes;
-    if(word(p+0x738)){*frontier=0x1d0408;return GH_ACTOR_MOTION_UNSUPPORTED;}
-    const float escape=number(word(p+0x16c0)),override=number(word(p+0x1734));
-    const float distance=number(word(p+0x618));
-    if(work->room!=0x100||p[0x1864]||!isfinite(escape)||!isfinite(override)||
-       !isfinite(distance)||escape>0.0f||override>0.0f||distance<9.0f)
-        return GH_ACTOR_MOTION_UNSUPPORTED;
-    memset(p+0x2f4,0,4);
-    *frontier=0;
-    return GH_ACTOR_MOTION_OK;
+    if(!s)return GH_ACTOR_MOTION_ARGUMENT;
+    const gh_enemy_entry *e=s->runtime.entry;
+    const gh_actor_motion *m=s->runtime.motion;
+    if(s->enemy||!gh_enemy_entry_has_registered_transform_resource(e)||
+       !registered_motion(&s->runtime)||e->b.work->room!=0x100||
+       e->request.flags!=0x400000u||e->request.entry_number!=0xff||
+       e->request.appearance||e->request.dependency_flags||e->resource.file_extent<0x1d80)
+        return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
+    uint8_t *p=e->object.view.bytes;
+    const gh_actor_motion_invocation *call=&m->original_call;
+    if(word(p+0x2f4)!=0x30400u||!p[0x616]||!p[0x436]||
+       !m->complete||m->step_stage||m->sequence_pending||m->sequence_stage||
+       !own_motion_resource(&m->b)||m->b.model->motion_owner!=m||
+       m->b.resource_bytes!=e->resource.file_extent||!bound_recovery_row(s,0x1d78)||
+       !call->complete||!call->release_previous||call->model!=m->b.model||
+       call->work!=e->b.work||call->resource!=e->resource.bytes||
+       call->resource_bytes!=e->resource.file_extent||call->motion_offset!=m->motion.offset||
+       call->candidate_offset!=m->sequence_offset||call->start_frame_bits||m->start_frame_bits||
+       call->blend_frames||m->blend_frames||call->flags!=m->flags||(m->flags&~2u))
+        return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
+    return choose_devil_002705d8(s,p);
 }
 
 /* 217D90 selects a six-unit forward leap, with original player-side
