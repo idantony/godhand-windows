@@ -5038,7 +5038,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
           md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags))||
          (word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
-          em27_stride_sample(&enemy->motion.motion,p,word(p+0x2f4),0)));
+          (em27_stride_sample(&enemy->motion.motion,p,word(p+0x2f4),0)||
+           (word(p+0x2f4)==0x16c00&&default_6c_sample(&enemy->motion.motion,p)))));
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&

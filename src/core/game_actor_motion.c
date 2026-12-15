@@ -974,7 +974,11 @@ static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_
     !rd(p+0x6ec)&&!p[0x17b9]&&p[0x17ba]==1&&p[0x17bb]==1&&
     p[0x17bc]==1&&p[0x17bd]==1&&half(p+0x54a)&&half(p+0x54a)<0x8000&&
     (power==3||power==4||power==6);
- if(!em03&&!r101_card&&!(b->work->room==0x102&&(em00||reinforcement)))return 0;
+ const int exchanged=gh_enemy_entry_model_is_r105_em27(b->model)&&
+    rd(p+0x564)==0x227&&rd(p+0x560)==0x3c3&&!rd(p+0x6ec)&&
+    (power==3||power==4||power==6)&&half(p+0x54a)&&half(p+0x54a)<0x8000&&
+    rd(p+0x17ac)==half(p+0x54a)+power;
+ if(!em03&&!r101_card&&!exchanged&&!(b->work->room==0x102&&(em00||reinforcement)))return 0;
  return entry->b.work==b->work&&entry->resource.bytes==b->resource&&
     entry->resource.file_extent_known&&entry->resource.file_extent==b->resource_bytes&&
     entry->resource.file_extent<=entry->resource.size&&span(b->resource_bytes,0x540,8)&&

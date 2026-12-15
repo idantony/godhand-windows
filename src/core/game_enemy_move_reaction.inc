@@ -1091,6 +1091,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         p[0x2f6]<=3&&!p[0x2f7]&&!word(p+0x6ec)&&word(p+0x17b4)==3&&
         registered_motion(runtime)&&gh_effect_registered_r101_em27_short_owner(
             &owner->initialize.model.model,&owner->object.view);
+    const int r105_square_rear=!triangle&&((!p[0x2f6]&&r105_combo_front(s,p))||r105_rear_square_call(s,p));
+    if(!triangle&&s->state1_phase>=32&&s->state1_phase<=40&&
+       gh_enemy_entry_model_is_r105_em27(runtime->motion->b.model)&&!r105_square_rear)
+        return stop(s,0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r102_square_rear=!triangle&&(registered_default_square_reaction(s,p)||r102_em00_stamp3(work,p)||
         (registered_motion(runtime)&&(r102_em00_stamp11(work,p)||
         (s->enemy&&r102_area11_em02(work,p)&&owner->request.object_kind==0x202&&
@@ -1141,7 +1145,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         if(s->state1_phase==28)goto resume_drop;
         if((boss_triangle||r104||gate_rear||r101_card_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:triangle?36:35;
-        else if(r102_square_rear&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
+        else if((r102_square_rear||r105_square_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:35;
         else if(p[0x2f6]==1)s->state1_phase=11;
         else if((rear||devil_rear)&&p[0x2f6]==2)s->state1_phase=30;
@@ -1160,7 +1164,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(ordered_abs(angle)>2.3561945f){
                     p[0x2f6]=2;
-                    if(!rear&&!devil_rear&&!r102_square_rear&&!boss_triangle&&!r104&&!gate_rear&&!r101_card_rear){
+                    if(!rear&&!devil_rear&&!r102_square_rear&&!r105_square_rear&&!boss_triangle&&!r104&&!gate_rear&&!r101_card_rear){
                         s->state1_phase=19;
                         return stop(s,triangle?entry:0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
                     }

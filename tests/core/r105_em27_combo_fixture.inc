@@ -19,7 +19,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(stride)sample=(interrupted){row==0xcc?0x10900:0x01010900,291,291,4,29};
  if(tail)sample=(interrupted){0x11600,294,294,4,0};
  if(row==0xb0)sample=(interrupted){0x30000,311,311,4,0};
- if(recovery)sample=(interrupted){0x16c00,297,297,6,4};
+ if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(turn)sample=(interrupted){0x01010800,318,318,6,4};
  const uint32_t behavior=waiting?0x04200402:0x04200002;
  const uint32_t status_bits=turn?0x08000001:(waiting||tail)?0x08000000:0x08000400;
@@ -382,6 +382,29 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  }
  gh_enemy202_move move={.stage=8,.damage=hit};
  uint32_t roll;C(!gh_game_mt_next_0030f348(&expected,&roll));
+ if(tail){
+  put(a+0x104,0);memcpy(player.alias_f0,(float[]){1000,0,999,1},16);
+  int rc=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+  if(move.frontier!=0x2cba48)fprintf(stderr,"R105 rear status%d pc%X phase%u state%X\n",rc,move.frontier,move.state1_phase,word(a+0x2f4));
+  C(rc&&move.frontier==0x2cba48&&move.state1_phase==32&&sound.calls==1&&
+    word(a+0x2f4)==0x20001&&m->motion.offset==word(resource->bytes+0x540)&&
+    m->sequence_offset==word(resource->bytes+0x544)&&m->original_call.flags==0x40&&
+    m->original_call.start_frame_bits==((roll&3)?0x41200000u:0)&&
+    m->original_call.blend_frames==2&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.release_previous=0;
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&sound.calls==1&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.release_previous=1;
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x2cba48&&
+    sound.calls==2&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  sound.pause=0;
+  C(!gh_game_mt_next_0030f348(&expected,&roll)&&!gh_game_mt_next_0030f348(&expected,&roll));
+  rc=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+  if(move.frontier!=0x26ef60)fprintf(stderr,"R105 rear resume %d pc%X phase%u state%X\n",rc,move.frontier,move.state1_phase,word(a+0x2f4));
+  C(rc&&move.frontier==0x26ef60&&word(a+0x2f4)==0x30001&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  puts("PASS R105 EM27 rear Square after 138, 540/544 start draw and retained voice");
+  goto release_contact;
+ }
  const int moved=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
  if(!moved||move.frontier!=0x2cba48)fprintf(stderr,"R105 hit move=%d pc%08X state%X phase%u row%X sound%u call%u\n",
    moved,move.frontier,word(a+0x2f4),move.state1_phase,move.reaction_resource_offset,

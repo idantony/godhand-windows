@@ -2985,6 +2985,22 @@ static int completed_default_evade(const gh_enemy202_move *s)
         completed_registered_motion_call(s,call->start_frame_bits,3,call->flags)&&bound_recovery_row(s,0xec);
 }
 
+/* 43DD80[27] selects 24D12C. 24D3FC starts at 0 or 10. The
+ * countdown at +608 changes on the following steps. */
+static int r105_rear_square_call(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->runtime.motion||!s->runtime.entry||!registered_motion(&s->runtime)||
+    !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
+    !bound_recovery_row(s,0x540)||word(p+0x560)!=0x3c3||word(p+0x6ec)||
+    half(p+0x2f4)!=1||(p[0x2f6]!=2&&p[0x2f6]!=3)||p[0x2f7]||!positive_hp(p))return 0;
+ const gh_actor_motion_invocation *call=&s->runtime.motion->original_call;
+ const unsigned power=word(p+0x17b4);
+ return (power==3||power==4||power==6)&&word(p+0x17ac)==half(p+0x54a)+power&&
+    (!call->start_frame_bits||call->start_frame_bits==0x41200000u)&&
+    (call->flags==0x40||call->flags==0x42)&&
+    completed_registered_motion_call(s,call->start_frame_bits,2,call->flags);
+}
+
 /* Original24E72C selects540/544 for227, then24E980 calls2A8578.
  * A later selector can change mode/variant/mirror before this invocation
  * returns; authenticate its durable wrapper contract instead. */
@@ -3153,7 +3169,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc==0x2557f8&&p[0x2f6]==3&&p[0x436]==1&&p[0x1864]<=1&&
           gh_actor_motion_bound_card_air(return_motion)&&!return_motion->step_stage&&
           !return_motion->sequence_stage&&!return_motion->sequence_pending)&&
-        !r101_em27_return&&!registered_armed_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_getup_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&!registered_pickup_return&&
+        !r101_em27_return&&!registered_armed_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&
+        !(s->pending_ai_pc==0x24c3c8&&p[0x2f6]==3&&p[0x1864]<=1&&r105_rear_square_call(s,p))&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_getup_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&!registered_pickup_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
