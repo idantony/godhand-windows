@@ -12,7 +12,9 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
  int added;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,resource,resource_bytes,&added)&&added&&
    !gh_game_objects_set_file_extent(objects,0x202,resource,resource_bytes));
  gh_boot_work work={.room=0x101};uint32_t fog=0;uint8_t save[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;
- const gh_enemy_request request={.object_kind=0x202,.dependency_kind=0x200,.entry_number=18};
+ const int linked=grab_only==5;
+ const gh_enemy_request request={.object_kind=0x202,.dependency_kind=0x200,
+    .entry_number=linked?9:18,.appearance=linked?4:0,.dependency_flags=linked};
  const gh_enemy_entry_bindings factory={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
    .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save={save,sizeof(save)},
    .scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE};
@@ -32,7 +34,8 @@ static void registered_em00_choice_case(const uint8_t *elf,size_t elf_bytes,
  registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&grab_ik,baseline,&request,&actual_resource);
   goto cleanup;
  }
- if(grab_only==4){
+ if(grab_only==4||linked){
+  C(read_word(model->root.bytes+0x564)==(linked?0x227u:0x200u));
   registered_em00_getup_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player);
   goto cleanup;
  }
@@ -260,4 +263,5 @@ static void registered_em00_choice(const uint8_t *elf,size_t elf_bytes,
  registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,2);
  registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,3);
  registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,4);
+ registered_em00_choice_case(elf,elf_bytes,resource,resource_bytes,room,5);
 }

@@ -3071,6 +3071,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         return_resource->file_extent>=0xc0&&return_motion->sequence_valid&&
         return_motion->motion.offset==word(return_resource->bytes+0xb8)&&
         return_motion->sequence_offset==word(return_resource->bytes+0xbc);
+    const int registered_getup_return=dependency==0x227&&s->pending_ai_pc==0x257948&&
+        mode==0x0d01&&p[0x2f6]==1&&p[0x1864]<=1&&registered_em00_getup_owner(s,p);
     const int registered_flip_return=s->pending_ai_pc==0x259a88&&mode==0x1401&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
         dependency==0x227&&enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202&&
@@ -3090,7 +3092,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&
-        !r101_em27_return&&!registered_armed_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&!registered_pickup_return&&
+        !r101_em27_return&&!registered_armed_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_getup_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&!registered_pickup_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
@@ -4605,14 +4607,24 @@ static int own_motion_resource(const gh_actor_motion_bindings *b)
     !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known;
 }
 
-/* Original257948's default200 rows belong to the same typed own MD0.
- * Phase0 starts a NEW invocation and must not demand the former1D01 state
- * or old528 call. Later return/ground consumers retain its completed C1. */
+/* 257994 maps 200 and linked 227 to the same 2579C0 MD0 rows. At entry
+ * the old clip can be a fall, counter or landing. Later consumers must
+ * authenticate the newly bound 257D80 invocation. */
 static int registered_em00_getup_resource(const gh_enemy202_move *s)
 {
- return s->runtime.entry&&registered_em00_motion_owner(s,s->runtime.entry->object.view.bytes)&&
-    gh_enemy_entry_model_has_registered_resource(&s->runtime.entry->initialize.model.model)&&
-    own_motion_resource(&s->runtime.motion->b);
+ const gh_enemy_entry *entry=s->runtime.entry;
+ if(!entry||!s->enemy||!s->runtime.motion||!own_motion_resource(&s->runtime.motion->b))return 0;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const uint8_t *p=entry->object.view.bytes;
+ if(entry->request.dependency_flags){
+    const gh_enemy_timers *t=&s->enemy->timers;
+    return entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+       registered_em27_resource_owner(s,p)&&s->runtime.motion->b.model==model&&
+       gh_effect_registered_r101_em27_short_owner(model,&entry->object.view)&&
+       !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(t)&&
+       !t->room_weapon_stage&&!t->room_weapon_handle&&!t->room_weapon_factory;
+ }
+ return registered_em00_motion_owner(s,p)&&gh_enemy_entry_model_has_registered_resource(model);
 }
 static int registered_em00_getup_motion(const gh_enemy202_move *s)
 {

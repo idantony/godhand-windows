@@ -96,7 +96,7 @@ static void registered_em00_getup_rows(const uint8_t *elf,size_t elf_bytes,
   C(gh_enemy202_move_00208be0(&pitch,enemy,player,elf,elf_bytes)&&pitch.frontier==0x131e10&&!pitch.death_ground_cursor);
   C(gh_enemy202_move_00208be0(&pitch,enemy,player,elf,elf_bytes)&&pitch.frontier==0x131e10&&!pitch.death_ground_cursor);
   C(read_word(p+0x548)==0x0018004a&&!memcmp(&random,&e->b.init->random,sizeof(random))&&!memcmp(heat,e->b.init->heat,sizeof(heat)));
-  printf("PASS genuineMD0 getup row%X mirror%u start0/blend10/C1, release+sampler retry, nine typed/source/parameter refusals, pressure200 boundary, original HP24/fullMT/Heat retained\n",row,mirror);
+  printf("PASS genuineMD0 dep%X getup row%X mirror%u start0/blend10/C1, release+sampler retry, nine typed/source/parameter refusals, pressure200 boundary, original HP24/fullMT/Heat retained\n",read_word(p+0x564),row,mirror);
  }
  /* Genuine original release before the factory/model lifetime ends. */
  word_at(p+0x3ac,0);gh_actor_motion_call cleanup={0};C(!gh_actor_motion_call_open_release_002a84a8(&cleanup,motion,getup_release_probe,&release)&&!gh_actor_motion_call_release_step_002a84a8(&cleanup));
