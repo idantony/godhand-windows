@@ -924,6 +924,11 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     /* 234D30's C5C grab retains 800000 before the trigger. 20AF20
      * bypasses the block timer and 20B3B4 keeps Move via 26A338. */
     row=0xc5c;blend=10;reaction=R103_MD2_BRACED;
+ }else if(action==0x00010102u&&!half(p+0x54a)&&behavior==0x04200002u){
+    /* 25EE6C selects the MD2 death pair by SEQ200. 25F07C binds
+     * start0/blend5 with release. Both clips publish SEQ8. */
+    if(p[0x17c3]||(flags!=8&&flags!=0x208))return 0;
+    row=flags==0x208?0xb44:0xb3c;blend=5;reaction=MD2_LANDED;
  }else if(action==0x00010d01u&&behavior==0x04200082u){
     /* 20B528 tests SEQ8. Dep20A dispatches through 430FC8 to 20B630
      * for both ranks. Only the B04/B14 rows retain bit 200. */
@@ -3674,7 +3679,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const gh_actor_motion *dead_motion=&enemy->motion.motion;
     const gh_actor_model *dead_model=&enemy->entry.initialize.model.model;
     gh_motion_view dead_view;gh_bundle_entry dead_md;
-    const int corpse_sequence=(canonical_triangle||md2_contact==MD2_LANDED)&&rank==1&&!half(p+0x54a)&&
+    /* MD2_LANDED already checks rank. 20B630 draws once for ranks
+     * one and two, then 20B6A0 rejects recovery with saved HP zero. */
+    const int corpse_sequence=((canonical_triangle&&rank==1)||md2_contact==MD2_LANDED)&&!half(p+0x54a)&&
         half(p+0x2f4)==0x0102&&p[0x2f6]==1&&!p[0x2f7]&&
         (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
         !(word(p+0x16d4)&0x180040u)&&dead_motion->bound&&dead_motion->complete&&dead_motion->sequence_valid&&
