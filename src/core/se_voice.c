@@ -4282,8 +4282,8 @@ static int registered_object_core_cue(const struct voice *v,int16_t bank,int16_t
  return w(row)==((uint32_t)program<<16)&&w(row+4)==0x01300000u&&w(row+8)==0x26eu&&
     w(row+12)==0x00220000u&&w(row+16)==0x007f007fu&&w(row+20)==0x005a0040u&&
     !w(row+24)&&!w(row+28)&&w(row+32)==4&&!w(row+36)&&w(row+40)==(down?0x24u:0x22u)&&!w(row+44)&&
-    (!sample||(w(sample)==(down?0x25fd0u:0x40b70u)&&w(sample+4)==(down?20000u:18000u)&&
-     w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+    /* +04 selects PCM slot zero for both. +28 is the reverb index. */
+    (!sample||(w(sample)==0x40b70&&w(sample+4)==18000&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
 static int r101_om364_fuse_loop(const struct voice *v,int16_t bank,int16_t program,const uint8_t *p)
@@ -6450,7 +6450,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   v->setup_stage=6;
  }
  if(v->setup_stage==5){gh_voice_status e=attached_profile(s,v->descriptor,core_enemy_footstep_profile(v,
-    v->info.bank,v->info.program,v->descriptor,NULL)||core_close_impact_profile(v,v->descriptor),registered_object_core_cue(v,v->info.bank,v->info.program,v->descriptor,NULL)?0x22:(r100_devil_spawn_cue(v,v->descriptor)||(!v->info.program&&emad_room_loop(v,v->info.bank,0,v->descriptor)))?0:65535,
+    v->info.bank,v->info.program,v->descriptor,NULL)||core_close_impact_profile(v,v->descriptor),registered_object_core_cue(v,v->info.bank,v->info.program,v->descriptor,NULL)?
+    h(v->descriptor+0x28):(r100_devil_spawn_cue(v,v->descriptor)||(!v->info.program&&emad_room_loop(v,v->info.bank,0,v->descriptor)))?0:65535,
     core_grab_impact_profile(v,v->descriptor)?270:90);
  if(e)return e;e=prepare_pcm(s,v->info.bank,v->info.program,v->descriptor,v);if(e)return e;v->priority=v->descriptor[8];v->group_first=v->descriptor[6];v->group_count=v->descriptor[7]+1;v->replace_equal=(v->descriptor[0xe]&0x20)!=0;/* Range is sampled later by actual37C2E0, never expose this intermediate PCM as finalpitch. */if(h(v->descriptor+0x18)||h(v->descriptor+0x1a))v->info.pitch_q12=0;v->setup_stage=6;}
  if(v->setup_stage==6){if(!++s->serial)++s->serial;v->info.original_handle=s->serial;v->request_key=NULL;v->setup_stage=0;v->random=NULL;v->random_context=NULL;v->used=1;v->next=s->head;s->head=(int)index;*handle=v->info.original_handle;}
