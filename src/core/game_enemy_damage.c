@@ -3003,13 +3003,13 @@ gh_actor_motion_status gh_enemy_default_counter_00274238(
     return counter_cue_00274238(call,entry,motion,rank,kind,COUNTER_ORDINARY,frontier);
 }
 
-/* 20D350 follows the completed kind-one call. Retain the timer and the
- * attached cue across retries, then consume the separate reset draw. */
-static gh_actor_motion_status finish_transform_d140_counter(gh_enemy202_hit_call *call,
-    const gh_enemy_entry *entry,unsigned rank,uint32_t *frontier)
+/* 20B1B8 and 20D350 both clear the cue and reset the counter after
+ * 274238 returns. A suspended cue must not consume this draw. */
+static gh_actor_motion_status finish_kind_one_counter(gh_enemy202_hit_call *call,
+    const gh_enemy_entry *entry,unsigned rank,counter_domain domain,uint32_t *frontier)
 {
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
-    gh_actor_motion_status status=counter_cue_00274238(&call->counter,entry,motion,rank,1,COUNTER_TRANSFORM,frontier);
+    gh_actor_motion_status status=counter_cue_00274238(&call->counter,entry,motion,rank,1,domain,frontier);
     if(status)return status;
     uint8_t *p=entry->object.view.bytes;
     put_half(p+0x17c8,0);
@@ -3019,6 +3019,31 @@ static gh_actor_motion_status finish_transform_d140_counter(gh_enemy202_hit_call
     p[0x17bf]=(uint8_t)(reset%3u);
     call->phase=5;
     return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status finish_transform_d140_counter(gh_enemy202_hit_call *call,
+    const gh_enemy_entry *entry,unsigned rank,uint32_t *frontier)
+{
+    return finish_kind_one_counter(call,entry,rank,COUNTER_TRANSFORM,frontier);
+}
+
+/* 430E3C maps Give07 to 20B05C. After 23AFD8 sets 2000 the
+ * original 274258 skips the duration draw, including on re-entry. */
+enum { MD2_GUARD_CUE = 56 };
+static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+    const gh_title_player_view *player,unsigned rank,int resumed)
+{
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    return rank==2&&word(p+0x2f4)==(resumed?0x01006900u:0x01016900u)&&
+        word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
+        !half(p+0x3ac)&&!p[0x17c3]&&isfinite(number(p+0x173c))&&
+        (!resumed||number(p+0x173c)>0)&&registered_r103_md2_take_owner(enemy,body,player)&&
+        half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&word(body->bytes+0x4c)==4&&
+        word(p+0x17b4)==4&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+(resumed?0u:4u)&&
+        word(p+0x17ac)<=half(p+0x548)&&!m->flags&&m->blend_frames==3&&
+        !m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&m->b.resource_bytes>=0xb7c&&
+        m->motion.offset==word(m->b.resource+0xb74)&&m->sequence_offset==word(m->b.resource+0xb78);
 }
 
 static gh_actor_motion_status finish_default_d140_counter(gh_enemy202_hit_call *call,
@@ -3660,6 +3685,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return selected?GH_ACTOR_MOTION_OK:stop(frontier,0x20d140);
     }
     if(call->phase==55)return stop(frontier,0x20d140);
+    if(call->phase==MD2_GUARD_CUE){
+        if(!arena_md2_guard_take(enemy,body,player,rank,1)||call->reacted||call->effect||
+           call->counter.owner!=&enemy->entry||call->counter.phase!=1||
+           call->counter.sound.model!=&enemy->entry.initialize.model.model||
+           call->counter.sound.actor!=&enemy->entry.object.view||
+           call->counter.sound.bank||call->counter.sound.program!=0x7c)return stop(frontier,0x274238);
+        return finish_kind_one_counter(call,&enemy->entry,rank,COUNTER_MD2_FRONT,frontier);
+    }
 
     /* 20A2F4 rejects a new contact while the existing hit is cooling. */
     if (!call->phase && number(p + 0x54c) > 0.0f)
@@ -4522,8 +4555,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 430E20 maps both Give07 and Give12 to 20B05C. Each registered
          * MD2 script uses that same direction test after 20AF18. Keep
          * the independent arena fallback limited to its known variant. */
+        const int md2_guard=effect==7&&arena_md2_guard_take(enemy,body,player,rank,0);
         const int em0a_recover=p[0x2f7]<=1&&half(p+0x2f4)==0x6900&&
-            ((arena_em0a&&p[0x2f7]==1&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
+            (md2_guard||(arena_em0a&&p[0x2f7]==1&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
         const int recover=(boss_recover||em0a_recover||side_recover)&&half(p+0x2f4)==0x6900&&
             /* 20AF18 tests bit 2000 even on the last 1B80 sample.
@@ -4553,7 +4587,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     uint32_t draw;
                     if(p[0x17bc]==1&&gh_game_mt_next_0030f348(&body->state->random,&draw))
                         return stop(frontier,0x31cfe0);
+                    if(md2_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
+                       call->effect||call->reacted))return stop(frontier,0x20b1b0);
                     restore_counter_hp(p);
+                    if(md2_guard){
+                        call->phase=MD2_GUARD_CUE;
+                        return finish_kind_one_counter(call,&enemy->entry,rank,COUNTER_MD2_FRONT,frontier);
+                    }
                     if(side_recover){
                         /* 20B1B0 restarts 274238's variant-1 cue without
                          * refreshing the timer while the 2000 flag is set. */
@@ -4573,6 +4613,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 return GH_ACTOR_MOTION_OK;
             }
         }
+        if(md2_guard)return stop(frontier,0x20b394); /* off-axis B74 probes */
         if(boss_guard_exit)return stop(frontier,0x20b390); /* off-axis exit */
         const uint32_t ignored=(recover||guard_counter)?0x2000u:0u;
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */
