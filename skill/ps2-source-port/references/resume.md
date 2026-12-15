@@ -7,12 +7,45 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## Single integration source and exit tests
+
+Use only W on codex/r102-after-two for changes and the two shared build
+directories. Earlier working trees are historical sources. D/single-owner-90.json
+maps integrated revisions. The unfinished wall patch was preserved separately
+and corrected in 408994b7. Do not apply it a second time.
+
+- D/source89 at 408994b7 passed 18 focused tests and matched the late
+  and power prefixes. D/batch/run89/late passes the 0401 entry and stops
+  at 1A6310 on tick 953. Power consumes the carrier's Heat activation
+  contact at 2169 and reaches 26F120. D/batch/run87/wait and run86/heat
+  reach the same 227 stun interruption into 0701 at 2499 and 10401.
+  Keep the verified second hit's HP through the next Move. D/batch/run86/turn
+  at 2140 needs transfer of the released 361, not another allocation.
+- D/source90 at 3e3f057b passed 18 focused tests (native90foc.json).
+  In the R100 evidence directory, west-solo90 matched every native state
+  through 21509, then reached the cap at 22100. Both already active
+  CORE1E and CORE46 step cues survive the fade. The prompt holds
+  player Move at 19159 with HP 2. Work flags 5E4 include 08000000.
+  The R100 tape uses completed player Move and tick_at_move. Do not
+  use the CSV label tick as the simulation clock. While this menu is
+  open, append consecutive rows for Move 19159 using the held-input
+  author and verifier under hold-tools90. west-solo91 demonstrates why
+  future Move numbers do not deliver the menu buttons. The requested
+  target 3 alone is insufficient evidence of a room change.
+- west-solo92 uses west-hold92. Down and Cross reached the input
+  trace at 21631 and 21643. State 5 with next_room 0003 begins at
+  21662. The first unresolved scene retirement is 312708, handle 252,
+  at 21664. D/ids90all.json binds the three launches, main executable,
+  CPU executable and focused report. Use GATE-HOLD90.ps1 for the
+  repeated-Move tape. Keep the all-tick comparison separate from the
+  last available gameplay Move comparison.
+
 ## R101 recovery and interruption coverage
 
 - On the New Game track, read WEST77-HANDOFF.md in the R100 directory
   below. The room credited twelve defeats before the new reinforcements.
   Gate crossing is verified at 20782, not a transition to another room.
-  Use the separate thread's west-aim suffixes to choose a new exit input.
+  The later west-door inputs supersede these west-aim experiments.
 - D/source80 at 89d9b7d0 passed 16 focused tests and matched all four
   incoming prefixes. D/source83 at 93ae6d18 passed ten focused tests.
   D/batch/run83/alt completed the short Retry route to the input cap
@@ -111,7 +144,7 @@ below. Sync the installed skill separately from tracked Git blobs.
   was tick 18458, all 16314 polls match and 18500 states match. The earlier
   arenaSpecial50 request failed before launch when it selected a non-poll.
   Credit 10 at 17973 follows zero HP at 17897, with stamps 11 and 18 still
-  alive. Gene dies, the gates stay closed. Continue with the R100 thread.
+  alive. Gene dies, the gates stay closed. Later R100 runs supersede this.
 - D/batch/run50/back passes the direct program 5 cue at 5824 and
   D/batch/run50/mirror passes the amplified mirrored fall at 6158.
   D/batch/slip50/right holds 1 HP at 6931 against 160 and 357, then dies

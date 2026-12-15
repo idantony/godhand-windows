@@ -22,6 +22,38 @@ a combo, check every 2A8578 call and its delay slot. A zero low half of
 T1 executes the release at 2A85B8. Correct both the motion producer and
 all resumed consumers before interpreting a stale release flag.
 
+## Integrate changes once, then check the actual transitions
+
+When multiple routes touch the same actor or sound services, keep one
+working tree as the integration source. Before building, check for
+unmerged paths and run `git diff --check`. Freeze a clean revision for
+all replays of a combined change. Retain the original failing run and
+record the mapping from incoming fixes to the integrated revision.
+
+Compare the test report's lock wait with the work done while holding
+the writer lock. If the queue is slower than the build, first serialize
+the writers and run the private test copies after unlocking. Use
+`--precompile-focus-on-wait` only for long waits with an eligible split
+test. Check `focus_precompile.used` and the total elapsed time. Time
+outside the writer lock still counts. A changed nested include must
+invalidate any object prepared before the lock was acquired.
+
+For an interrupted fall, keep the successful Take last after negative
+trials. Carry its HP, timers and random cursor into subsequent Move
+calls until the next C1 is issued. Include overlap frames where two
+SEQ bits are set, then test both results of the original branch.
+A retry after releasing the old C1 must check the pending call's
+original source and damage record independently of the generic motion
+parameter check. For a fade, inspect every simultaneous voice. Reaching
+the same PC on the same tick with a different request, sample or
+pending state can be a second cause.
+
+Before extending a controller recording, inspect how its reader selects
+the next sample. A tape keyed by player updates can have a second index
+within a paused update. Keep those rows in order, including unchanged
+neutral samples that advance the index. Check the input trace at the
+recipient. A full earlier prefix match alone cannot verify a new press.
+
 ## Avoid repeating the opening for every contact
 
 Group stops by the original dispatch and the invocation that owns the
