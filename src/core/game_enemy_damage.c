@@ -1143,7 +1143,7 @@ int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_vi
 
 /* 235338 issued 50C/510. 20BBB0 replaces 4B00 with 0701 on a
  * lethal Give12, before the motion or its attack flags are released. */
-static int r105_grab_windup(const gh_actor_motion *m,const uint8_t *p)
+static int md0_grab_windup(const gh_actor_motion *m,const uint8_t *p)
 {
  return m->sequence_time>=0&&m->sequence_time<20&&m->sequence_time<m->motion.frames&&
     arena_motion_sample_flags(m,p,0x50c,10,m->flags,4,m->sequence_time<10?0:0x800);
@@ -1158,7 +1158,7 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
        !p[0x622]&&!word(p+0x6ec)&&word(p+0x17b4)==12&&word(p+0x17ac)>0&&
        word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
-       owned_reaction_invocation(enemy)&&r105_grab_windup(&enemy->motion.motion,p);
+       owned_reaction_invocation(enemy)&&md0_grab_windup(&enemy->motion.motion,p);
  return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
     word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||r105_grounded_rise(enemy,p,0x701));
@@ -1266,7 +1266,7 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  /* 235338 binds 50C/510 at rank one. Before sample 20 the grab has
   * neither the 100 gate at 20D45C nor a live catch. Sample 10 adds
   * 800 to the track. The outgoing +430 can already point at frame 20. */
- if((action==0x14b00||action==1)&&r105_grab_windup(m,p))return 1;
+ if((action==0x14b00||action==1)&&md0_grab_windup(m,p))return 1;
  if(action!=1&&action!=0x11500&&action!=0x11600)return 0;
  return md0_attack_sample(m,p,action,action==1,flags);
 }
@@ -1775,15 +1775,19 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
     const int close=action==0x00011500u&&behavior==0x04200002u&&status==0x08000400u;
     /* 20CE78 sees the completed MD0 sample during the R100 approach.
      * Authenticate the bound clip and recompute its flag intervals. */
-    const int advancing=action==0x11500u&&behavior==0x24200202u&&status==0x08000400u&&
+    const int advancing=(action==0x11500u||action==0x14b00u)&&behavior==0x24200202u&&status==0x08000400u&&
         r100_stamp8(enemy,p)&&word(p+0x16c4)==3;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     const gh_actor_motion *m=&enemy->motion.motion;
     if((!idle&&!close&&!advancing)||!registered_em00_square(enemy,p,effect)||
        !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model)||
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
-    if(advancing)return m->sequence_time<m->motion.frames&&!(half(p+0x3ac)&~0x800u)&&
-        md0_attack_sample(m,p,action,0,half(p+0x3ac));
+    if(advancing){
+        /* ordinary_square_sequence already rejects 012C. Preserve the
+         * other clip bits and validate them against the actual frame. */
+        if(action==0x14b00u)return md0_grab_windup(m,p);
+        return m->sequence_time<m->motion.frames&&md0_attack_sample(m,p,action,0,half(p+0x3ac));
+    }
     if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x98,10,0,0);
     return m->sequence_time<10&&arena_motion_sample(m,p,0x1ac,10,4,0);
 }

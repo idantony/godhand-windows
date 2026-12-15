@@ -383,7 +383,12 @@ in each launch receipt to resolve diagnostic line numbers.
   case names for these R100 controls. Keep the entire through range in
   the contiguous comparison. Use pad_through for the selected input
   check only. The final terminal update and the scheduler after tape
-  exhaustion can advance without an applied PAD record. Do not extend
+  exhaustion can advance without an applied PAD record. For a paired
+  enemy Take, compare the reported contact motion, SEQ, sample and
+  flags as well. In D/ids192slope.json, the two stops at 11207 share
+  sample 11. A uses row 150 with SEQ880 and B uses grab row 50C
+  with SEQ800. D/clips192.json and D/windup192.json contain the
+  inspected MD0 intervals for regression fixtures. Do not extend
   controller coverage into those ticks. Recheck both traces after replay.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
