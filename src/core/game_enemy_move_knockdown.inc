@@ -814,6 +814,21 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
         (flip?bound_recovery_row(s,0x618):bound_recovery_row(s,0x358)||bound_recovery_row(s,0x368));
 }
 
+/* 274FE8 can select 259A88 instead of 257948 from either mirrored
+ * fall. 2740D8 may choose a new mirror before binding the flip. */
+static int r105_flip_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
+    !registered_em00_getup_resource(s)||!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model))return 0;
+ if(p[0x2f6])
+    return (bound_recovery_row(s,0x618)||bound_recovery_row(s,0x620))&&
+        completed_registered_motion_call(s,0,3,2*p[0x17c3]);
+ const unsigned mirror=s->runtime.motion->original_call.flags;
+ return (mirror==0||mirror==2)&&(s->substate67_stage||mirror==2u*p[0x17c3])&&
+    (half(p+0x3ac)&8)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
+    completed_registered_motion_call(s,0,5,mirror);
+}
+
 static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=230, WAKE, SAMPLE, CHOOSE, ROTATE, TRANSLATE, ATTACK, SELECT, VOICE, FLIP_SELECT };
@@ -839,7 +854,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     const int card_flip=s->pending_ai_pc==0x259a88&&half(p+0x2f4)==0x1401&&
         p[0x2f6]<=1&&!p[0x2f7]&&gh_effect_registered_r101_em27_short_owner(
             &enemy->entry.initialize.model.model,actor);
-    const int wave4=(r101_arena_em27(work,p)||card_flip)&&p[0x2f6]<=1&&!p[0x2f7];
+    const int wave4=(r101_arena_em27(work,p)||card_flip||r105_flip_owner(s,p))&&p[0x2f6]<=1&&!p[0x2f7];
     const int arena_flip=s->pending_ai_pc==0x259a88&&arena_md2_flip(s,p,0);
     const int flip=(wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);

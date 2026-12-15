@@ -1,7 +1,7 @@
 /* Reuse the published Give12 ledger, interrupt a real 21FD50 clip,
  * then stop both sides of 253DE8 at C1 release and at the direct voice. */
-static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
- const uint8_t *elf,size_t elfBytes)
+static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes,int flip)
 {
  gh_enemy_entry *e=&enemy->entry;gh_actor_motion *m=&enemy->motion.motion;
  gh_game_init_state *init=e->b.init;const gh_game_mt saved=init->random;
@@ -102,12 +102,15 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   }
   if(west){
    const gh_game_mt landed=init->random;
-   for(unsigned frame=15;frame<=77;frame++){
+   gh_game_mt expected=landed;uint32_t mirror=0;
+   if(flip)C(!gh_game_mt_next_0030f348(&expected,&mirror));
+   for(unsigned frame=15;frame<=(flip?50u:77u);frame++){
+    if(flip&&frame==47)put(p+0x1734,0x3f800000);
     gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
     C(!gh_enemy202_move_bind_impact(&step,&effects));
     p[0x434]&=(uint8_t)~8u;put(p+0x16d0,word(p+0x16d0)&0x77288b82u);
     if(frame==48){
-     C(word(p+0x2f4)==0xd01&&p[0x436]&&m->sequence_time==47);
+     C(word(p+0x2f4)==(flip?0x1401:0xd01)&&p[0x436]&&m->sequence_time==47);
      m->original_call.flags^=2;
      C(gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes)&&step.frontier==0x24c0f0);
      m->original_call.flags^=2;
@@ -117,6 +120,13 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
      fprintf(stderr,"CARD_FALL_PAIR side%u frame%u pc%X phase%u sample%f flags%X state%X end%u\n",
       side,frame,step.frontier,step.state1_phase,m->sequence_time,word(p+0x3ac),word(p+0x2f4),p[0x436]);
     C(status&&step.frontier==0x26ef60);
+    if(flip&&frame>=48){
+     C(word(p+0x2f4)==0x11401&&m->motion.offset==word(resource.bytes+0x618)&&
+       m->sequence_offset==word(resource.bytes+0x61c)&&m->original_call.blend_frames==3&&
+       m->original_call.release_previous&&m->original_call.flags==(mirror&1u)*2&&
+       !memcmp(&expected,&init->random,sizeof(expected)));
+     continue;
+    }
     if(frame>=48)C(word(p+0x2f4)==0x10d01&&m->motion.offset==word(resource.bytes+0x368)&&
       m->sequence_offset==word(resource.bytes+0x36c)&&m->original_call.blend_frames==10&&
       m->original_call.release_previous&&m->original_call.flags==side*2&&m->sequence_time==frame-48);
@@ -137,7 +147,7 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   p[0x17c3]^=1; /* EST persists across the next decision. */
   for(unsigned i=0;i<6;i++){
    gh_effect_emitter_view v;
-   C(!gh_effect_create_emitter_at(fx,side*(west?8:7)+i,&v)&&v.record.bytes==est.bytes+16+i*0x2f0&&
+   C(!gh_effect_create_emitter_at(fx,side*(west&&!flip?8:7)+i,&v)&&v.record.bytes==est.bytes+16+i*0x2f0&&
      v.model==m->b.model&&gh_effect_knockdown_emitter_is_bound(&v));
    v.part=v.model->parts;C(!gh_effect_knockdown_emitter_is_bound(&v));
    v.part=v.model->parts+v.record.bytes[0xbe];++e->resource.source.generation;
@@ -150,5 +160,12 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
  free(fx);free(esp);free(emit);free(core);free(room_data);
  *m=old;memcpy(p,prior,sizeof(prior));memcpy(init->heat,heat,sizeof(heat));init->random=saved;
  put(player->bytes+0x15f4,player_flags);
- printf("PASS R%03X 253DE8 paired 5E0/5E8 C1 retries, 58:2F/30 six registered rows each\n",e->b.work->room);
+ printf("PASS R%03X 253DE8 paired 5E0/5E8 C1 retries, 58:2F/30 six registered rows each, flip %d\n",e->b.work->room,flip);
+}
+
+static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes)
+{
+ check_card_fall_path(disc,enemy,player,elf,elfBytes,0);
+ if(enemy->entry.b.work->room==0x105)check_card_fall_path(disc,enemy,player,elf,elfBytes,1);
 }
