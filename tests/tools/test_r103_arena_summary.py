@@ -213,6 +213,65 @@ class ArenaSummaryTests(unittest.TestCase):
         return 'QA_R103_WAVE_TRACE', {'room_epoch': epoch, 'event': event, 'dead': dead,
             'stamp': stamp, 'wave': wave, 'frame_clock': 7, 'six_registered': None, 'both_bosses_dead': None}
 
+    def poll(self, stamp, known, dead, both, clock, epoch=2):
+        tag, row = self.wave(epoch, stamp=stamp, dead=bool(dead & (1 << stamp)))
+        row.update(frame_clock=clock, known_stamps_mask=known, dead_stamps_mask=dead, both_bosses_dead=both)
+        return tag, row
+
+    def test_batch_zero_and_confirmed_polls_have_independent_clocks_and_coverage(self):
+        rows = self.bosses(1, 2, 10, 2) + self.bosses(2, 0, 10, 2)
+        rows += [('QA_R200_APPLIED', '2 0'), self.poll(0, 253, 253, None, 95), self.poll(1, 255, 253, False, 95)]
+        rows += self.bosses(3, 0, 10, 2) + self.bosses(4, 0, 0, 52)
+        self.write_case(rows)
+        summary, = arena.batch_summary([self.case])
+        self.assertEqual(summary['integrity'], 'verified')
+        first, second = summary['bosses_by_stamp'].values()
+        self.assertEqual(first['first_zero_hp'], dict(tick=2, comparison_coverage='matched_prefix'))
+        self.assertEqual(first['first_dead_poll_true'], dict(tick=3, frame_clock=95, comparison_coverage='observed_extension'))
+        self.assertEqual(second['first_zero_hp']['tick'], 4)
+        self.assertIsNone(second['first_dead_poll_true'])
+        self.assertIsNone(summary['first_all_dead'])
+        self.write_case(rows + [('QA_R200_APPLIED', '4 0'), self.poll(1, 255, 255, True, 97), self.state(5)])
+        finished, = arena.batch_summary([self.case])
+        self.assertEqual(finished['first_all_dead'], dict(tick=5, frame_clock=97, comparison_coverage='observed_extension'))
+        self.assertEqual(finished['bosses_by_stamp']['1']['first_dead_poll_true'], finished['first_all_dead'])
+
+    def test_batch_poll_without_hp_or_new_input_does_not_reuse_ticks_or_other_epochs(self):
+        self.write_case([('QA_R200_APPLIED', '0 0'), self.poll(0, 253, 253, None, 67), self.state(1),
+                         self.poll(1, 254, 254, None, 0, epoch=3), self.state(2)], verified=False)
+        a, b = arena.batch_summary([self.case])
+        self.assertEqual(a['integrity'], 'unverified')
+        self.assertIsNone(a['bosses_by_stamp']['0']['first_zero_hp'])
+        self.assertIsNone(a['bosses_by_stamp']['1']['first_dead_poll_true'])
+        self.assertIsNone(b['bosses_by_stamp']['0']['first_dead_poll_true'])
+        self.assertEqual(b['bosses_by_stamp']['1']['first_dead_poll_true'],
+                         dict(tick=None, frame_clock=0, comparison_coverage='tick_unassigned'))
+        self.assertIsNone(a['first_all_dead'])
+        self.assertIsNone(b['first_all_dead'])
+
+    def test_batch_requires_both_masks_and_explicit_true_in_one_record(self):
+        for known, dead, both in [(3, 3, True), (255, 3, True), (255, 255, None),
+                                  (None, 255, True), (255, None, True)]:
+            with self.subTest(known=known, dead=dead, both=both):
+                tag, row = self.poll(0, 255, 255, True, 32)
+                row.update(known_stamps_mask=known, dead_stamps_mask=dead, both_bosses_dead=both)
+                self.write_case([(tag, row), self.state(1)])
+                summary, = arena.batch_summary([self.case])
+                self.assertIsNone(summary['first_all_dead'])
+
+    def test_batch_rejects_invalid_or_contradictory_poll(self):
+        for field, value in [('known_stamps_mask', 253), ('dead_stamps_mask', 252), ('dead_stamps_mask', 511),
+                             ('stamp', False), ('dead', False), ('frame_clock', True), ('frame_clock', 1 << 32),
+                             ('both_bosses_dead', 1), ('both_bosses_dead', False), ('six_registered', 5)]:
+            with self.subTest(field=field, value=value):
+                tag, row = self.poll(1, 255, 255, True, 32)
+                row[field] = value
+                self.write_case([(tag, row)] + self.bosses(1, 0, 0, 2))
+                summary, = arena.batch_summary([self.case])
+                self.assertEqual(summary['integrity'], 'failed')
+                self.assertIsNone(summary['first_all_dead'])
+                self.assertIsNone(summary['bosses_by_stamp']['1']['first_dead_poll_true'])
+
     @staticmethod
     def wheel(tick, mode=2, command=14, disabled=None):
         return 'QA_R103_ROULETTE', {'tick': tick, 'mode': mode, 'phase': 0, 'count': 2,

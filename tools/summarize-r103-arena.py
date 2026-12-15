@@ -114,6 +114,30 @@ def observe_hp(group, state, pair, roster, coverage):
                 hp[key] = sample
 
 
+def validate_wave_event(row):
+    if (not positive(row.get('room_epoch')) or not unsigned(row['room_epoch'], 64) or
+            row.get('event') not in ('wave_begin', 'dead_poll', 'boss_ready', 'room_ready') or
+            ('frame_clock' in row and not unsigned(row['frame_clock'], 32))):
+        raise ValueError('invalid wave event')
+    known, dead = row.get('known_stamps_mask'), row.get('dead_stamps_mask')
+    both, six = row.get('both_bosses_dead'), row.get('six_registered')
+    if (any(v is not None and not unsigned(v, 8) for v in (known, dead)) or
+            (six is not None and (not unsigned(six, 3) or six > 6)) or
+            (both is not None and type(both) is not bool)):
+        raise ValueError('invalid wave observation')
+    if known is not None and dead is not None:
+        if (dead & ~known or (both is not None and (known & 3 != 3 or both != (dead & 3 == 3))) or
+                (six is not None and (known & 252 != 252 or six != bin(dead >> 2).count('1')))):
+            raise ValueError('conflicting wave masks')
+    if row['event'] == 'dead_poll':
+        if not unsigned(row.get('stamp'), 3) or type(row.get('dead')) is not bool:
+            raise ValueError('invalid dead predicate')
+        bit = 1 << row['stamp']
+        if ((known is not None and not known & bit) or
+                (dead is not None and bool(dead & bit) != row['dead'])):
+            raise ValueError('dead predicate conflicts with masks')
+
+
 def summarize(case):
     case = Path(case).resolve()
     comparison_file, comparison = frontier.document(case / 'comparison.json')
@@ -135,6 +159,8 @@ def summarize(case):
                 if tag == 'QA_R200_APPLIED':
                     try:
                         applied_tick = int(payload.split()[0]) + 1
+                        if not positive(applied_tick) or not unsigned(applied_tick, 64):
+                            applied_tick = None
                     except (ValueError, IndexError):
                         applied_tick = None
                 if tag not in tags:
@@ -175,12 +201,11 @@ def summarize(case):
                             pairs[tick] = pair
                         rosters[tick] = row
                     elif tag == 'QA_R103_WAVE_TRACE':
-                        if not positive(row.get('room_epoch')) or row.get('event') not in ('wave_begin', 'dead_poll', 'boss_ready', 'room_ready'):
-                            raise ValueError('invalid wave event')
-                        if row['event'] == 'dead_poll' and (type(row.get('stamp')) is not int or
-                                not 0 <= row['stamp'] < 8 or type(row.get('dead')) is not bool):
-                            raise ValueError('invalid dead predicate')
-                        events.append(dict(line=line, tick=applied_tick, **row))
+                        validate_wave_event(row)
+                        # A completed state closes its input. The room clock is
+                        # independent and cannot supply a missing replay tick.
+                        tick = applied_tick if applied_tick and applied_tick > (last_tick or 0) else None
+                        events.append(dict(line=line, tick=tick, **row))
                     elif tag == 'QA_R103_ROULETTE':
                         choices, disabled = row.get('choices'), row.get('disabled')
                         if not isinstance(choices, list) or not isinstance(disabled, list) or len(choices) != len(disabled) or \
@@ -223,7 +248,7 @@ def summarize(case):
     def group(epoch):
         return epochs.setdefault(epoch, {'room_epoch': epoch, 'observed_tick_range': None,
             'wave_begin': [], 'first_dead_poll_true': {}, 'six_registered': None,
-            'both_bosses_dead': None, 'script_boundaries': [], 'roulette_sessions': [], 'boss_hp': None})
+            'both_bosses_dead': None, 'first_all_dead': None, 'script_boundaries': [], 'roulette_sessions': [], 'boss_hp': None})
 
     for tick, roster in sorted(rosters.items()):
         state = states.get(tick)
@@ -235,6 +260,12 @@ def summarize(case):
             observe_hp(g, state, pairs[tick], roster, coverage)
     for event in events:
         g = group(event['room_epoch'])
+        event['comparison_coverage'] = coverage(event['tick'])
+        # The host retains these masks within a single room epoch. Never
+        # combine separate polls or infer an aggregate from HP.
+        if (g['first_all_dead'] is None and event.get('known_stamps_mask') == 255 and
+                event.get('dead_stamps_mask') == 255 and event.get('both_bosses_dead') is True):
+            g['first_all_dead'] = event
         if event['event'] == 'wave_begin':
             if not any(e['wave'] == event.get('wave') for e in g['wave_begin']):
                 g['wave_begin'].append(event)
@@ -277,8 +308,6 @@ def summarize(case):
             hp['minimum_total'] = min(hp['changes'], key=lambda s: s['total_hp'])
             hp['minimum_by_stamp'] = {stamp: min(hp['changes'], key=lambda s: s[f'stamp{stamp}_hp'])
                                       for stamp in ('0', '1')}
-        for event in g['wave_begin'] + list(g['first_dead_poll_true'].values()) + g['script_boundaries']:
-            event['comparison_coverage'] = coverage(event['tick'])
         for session in g['roulette_sessions']:
             for wheel in session['observations']:
                 wheel['comparison_coverage'] = coverage(wheel['tick'])
@@ -296,9 +325,16 @@ def summarize(case):
                   'Boss HP includes the first complete pair and subsequent changes to either boss or player HP. '
                   'Alive filters require positive observed HP. Full heat means mode 0 at maximum with positive player HP. '
                   'Activation requires adjacent live observations changing mode 0 to 1. Drops require consecutive samples. '
+                  'First all dead requires one event with both masks at 255 and both_bosses_dead true. '
                   'HP changes establish neither cause nor death. Verified hashes do not establish victory or completion. '
                   'Epochs never share kills. Absent observations remain unknown. UI and room epochs are independent. '
                   'No input recommendation is emitted.')}
+
+
+def poll_time(event):
+    if not event:
+        return None
+    return {k: event.get(k) for k in ('tick', 'frame_clock', 'comparison_coverage')}
 
 
 def batch_summary(cases):
@@ -311,8 +347,16 @@ def batch_summary(cases):
         for epoch in report['room_epochs'] or [{}]:
             hp = epoch.get('boss_hp') or {}
             drops = hp.get('player_hp_drops', [])
+            bosses = {}
+            for stamp in ('0', '1'):
+                # HP is unsigned and the minimum preserves the first tie.
+                minimum = hp.get('minimum_by_stamp', {}).get(stamp)
+                zero = minimum if minimum and minimum[f'stamp{stamp}_hp'] == 0 else None
+                bosses[stamp] = dict(first_zero_hp={k: zero[k] for k in ('tick', 'comparison_coverage')} if zero else None,
+                    first_dead_poll_true=poll_time(epoch.get('first_dead_poll_true', {}).get(stamp)))
             rows.append(dict(case=report['case'], room_epoch=epoch.get('room_epoch'),
                 integrity=status, handles_by_stamp=hp.get('handles_by_stamp'),
+                bosses_by_stamp=bosses, first_all_dead=poll_time(epoch.get('first_all_dead')),
                 matched_input_state_ticks=[comparison['from_tick'], comparison['through_tick']] if status == 'verified' else None,
                 minimum_total_player_alive=hp.get('minimum_total_player_alive'),
                 first_full_heat_tick=(hp.get('first_full_heat') or {}).get('tick'),
