@@ -6,13 +6,24 @@
 /* Includes the direct cues before 2557F8 publishes phase one. */
 int gh_actor_motion_bound_boss_air(const gh_actor_motion *motion);
 
+/* 20A608 commits the doubled Give12 power to 17B4. 28FCB0 also
+ * scales HP loss by 1.5 for mode one during Heat. Retain this ledger
+ * after the attack is released, even if Heat expires during the fall. */
+static inline int gh_twin_heat_fall_damage(const uint8_t *p)
+{
+ uint16_t hp,max;uint32_t prior,power;
+ memcpy(&max,p+0x548,2);memcpy(&hp,p+0x54a,2);
+ memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
+ return p[0x622]==1&&hp&&hp<0x8000&&power==24&&prior==hp+36u&&prior<=max;
+}
+
 /* The mirror selects the motion. A live 0701, its local voice and the
- * following recovery all retain the same unamplified or doubled hit. */
+ * following recovery all retain the same hit. */
 static inline int gh_twin_live_fall_damage(const uint8_t *p)
 {
  uint16_t hp;uint32_t prior,power;
  memcpy(&hp,p+0x54a,2);memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
- return hp&&hp<0x8000&&(power==12||power==24)&&prior==hp+power;
+ return (hp&&hp<0x8000&&(power==12||power==24)&&prior==hp+power)||gh_twin_heat_fall_damage(p);
 }
 
 /* Read only completed format-1 SEQ samples. Contact needs the end byte
@@ -64,6 +75,23 @@ static inline int gh_actor_motion_twin_attack_window(const gh_actor_motion *m,co
 static inline int gh_actor_motion_twin_attack_sample(const gh_actor_motion *m,const uint8_t *p)
 {
  return gh_actor_motion_twin_attack_window(m,p,0,1);
+}
+
+/* Before 253DE8 binds the fall, 271810 and both direct cues still
+ * see the interrupted 21F658 C1. Require its own completed attack. */
+static inline int gh_twin_heat_impact(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!p||!m||!m->b.model||m->b.model->root.size<=0x17c3||m->b.model->root.bytes!=p||
+    !gh_twin_heat_fall_damage(p)||p[0x17c3]>1||!gh_actor_motion_twin_attack_sample(m,p))return 0;
+ uint32_t state;memcpy(&state,p+0x2f4,4);
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return state==0x0701&&c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
+    c->resource==m->b.resource&&c->resource_bytes==m->b.resource_bytes&&
+    c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
+    !c->start_frame_bits&&!m->start_frame_bits&&c->blend_frames==10&&m->blend_frames==10&&
+    c->flags==m->flags&&m->flags==2*p[0x17c3]&&!m->b.borrowed_resource_owner&&
+    !m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
+    !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known;
 }
 
 /* A Take reads the previous completed SEQ sample (+41C), not the next

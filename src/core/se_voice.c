@@ -4818,7 +4818,9 @@ static int registered_critical_birth(const struct voice *v)
      gh_enemy204_is_r103_entry(&e->request,m->work->room)&&
      e->request.dependency_kind==w(a+0x564)&&e->request.entry_number==h(a+0x640)&&
      w(a+0x2f4)==0x0701&&(h(a+0x3ac)&0x100u)&&w(a+0x17b4)==24&&
-     h(a+0x54a)&&w(a+0x17ac)==h(a+0x54a)+24u&&w(a+0x17ac)<=h(a+0x548);
+     ((h(a+0x54a)&&w(a+0x17ac)==h(a+0x54a)+24u&&w(a+0x17ac)<=h(a+0x548))||
+      (e->b.init&&e->b.init->heat[0x10]==1&&m->motion_owner&&m->motion_owner->b.model==m&&
+       gh_twin_heat_impact(m->motion_owner,a)));
  /* 208F88/209008 also forwards the retained cue after MD1 death. */
  return m->root.size>=0x17cc&&e->request.object_kind==0x202&&e->resource.kind==0x202&&
     e->request.dependency_kind==0x203&&!e->request.dependency_flags&&

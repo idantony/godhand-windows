@@ -2720,8 +2720,14 @@ int gh_enemy_em14_triangle_contact(const gh_enemy_actor *enemy,const gh_title_pl
 {
     if(!enemy)return 0;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
-    return registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x46)==0x12&&
-        half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const int heat=p&&enemy->entry.object.view.size>0x17c3&&word(p+0x2f4)==0x0701&&
+        gh_twin_heat_fall_damage(p);
+    return registered_player_take_mode(enemy,body,player,0x204,heat)&&half(body->bytes+0x46)==0x12&&
+        half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
+        (!heat||(r103_boss_player_strike_target(enemy,p)&&owned_reaction_invocation(enemy)&&
+         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
+         gh_twin_heat_impact(&enemy->motion.motion,p)));
 }
 
 /* 21FD50 selects EM14 row 1B24. The twins' 21F658 attacks share
@@ -5647,7 +5653,11 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         (r101_side_arena_punch(enemy,p,take_effect)||
          (take_effect==7&&r101_wave4_em27(enemy,p)))&&!p[0x2f6]&&!p[0x2f7]&&
         init->heat[0x10]&&player->size>=0x15f8&&(word(player->bytes+0x15f4)&0x10u);
-    const int heat_impact=(active_boss_strike||active_side_square||(call->effect==0x2a&&
+    /* 271CF8 tests the interrupted SEQ, then 271D7C/271DF4 follow
+     * even if PL00 has already taken a lethal hit on this same tick. */
+    const int heat_fall=call->effect==0x12&&call->reacted&&reaction==0x0701&&init->heat[0x10]&&
+        gh_enemy_em14_triangle_contact(enemy,player);
+    const int heat_impact=(heat_fall||active_boss_strike||active_side_square||(call->effect==0x2a&&
         r103_heat_activation_contact(enemy,player,take_effect,take_power)))&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;
     const gh_title_player_view *scenery_source=NULL;

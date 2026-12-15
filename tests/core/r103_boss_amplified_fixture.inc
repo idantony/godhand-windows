@@ -7,6 +7,36 @@ static gh_actor_motion_status twin_attack_sample_sound(void *context,const gh_mo
     *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
+static int check_twin_heat_impact(gh_enemy_actor *enemy,gh_title_player_view *player,
+    gh_enemy202_hit_call hit,gh_disc *disc,const void *elf,size_t elf_size)
+{
+    gh_actor_motion *m=&enemy->motion.motion;
+    gh_game_init_state *init=enemy->entry.b.init;
+    uint8_t *p=enemy->entry.object.view.bytes;
+    gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_game_mt old=init->random;
+    uint32_t pc=0,draw;
+    CHECK(word(p+0x17ac)==196&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==160&&
+        word(p+0x430)==0x41e80000u&&hit.reacted&&hit.effect==0x12);
+    hit.phase=9;
+    uint8_t *bad[]={p+0x622,p+0x17ac,p+0x17b4,p+0x17c3,p+0x2f6,p+0x3ac,p+0x41c,
+        body->bytes+0x44,body->bytes+0x4c,&m->original_call.release_previous};
+    for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++){
+        *bad[i]^=1;
+        CHECK(gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&pc==0x271810&&hit.phase==9&&
+            !memcmp(&old,&init->random,sizeof(old)));
+        *bad[i]^=1;
+    }
+    gh_game_mt expected=old;
+    for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&
+        hit.impact.bank==0x58&&hit.impact.index==0x12&&hit.impact.heat_after_critical&&
+        !gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    CHECK(!arena_critical_voice(enemy,disc,elf,elf_size));
+    init->random=old;
+    return 0;
+}
+
 static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *init,
     gh_disc *disc,const void *elf,size_t elf_size,const gh_effect_create_bindings *effects,unsigned stamp)
 {
@@ -55,7 +85,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {0x150,18,0x980,448},{0x18c,14,0x900,448},{0x19c,18,0x900,448},{0x1ac,27,0x900,448},
         /* dodge48/back 6158: EM14's mirrored 1600 retains 1B24 and
          * SEQ900 at sample 15, cursor 16, when Give12 takes 424 to 400. */
-        {0x1b24,15,0x900,424}
+        {0x1b24,15,0x900,424},
+        /* heat50/late tick 6882: crossed strikes, player enters 0002p1. */
+        {0x1ac,28,0x902,196}
     };
     enum { ATTACK=14, STUN=ATTACK+2*sizeof(attacks)/sizeof(*attacks) };
     for(unsigned trial=stamp?ATTACK:0;trial<STUN+sizeof(stun_cases)/sizeof(stun_cases[0]);trial++){
@@ -109,14 +141,25 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==13)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 word(p+0x430)==0x41880000u&&(word(p+0x3ac)&0xffffu)==0x900);
         }
+        const int heated=(word(p+0x3ac)&0xffffu)==0x902;
+        if(heated){
+            init->heat[0x10]=1;p[0x622]=1;
+            memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+            memcpy(raw+0x2f4,&(uint32_t){0x10002},4);memcpy(raw+0x15f4,&(uint32_t){0x510},4);
+        }
         memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
         gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
         CHECK(!memcmp(&init->random,&random,sizeof(random)));
         if(trial>=12){
             CHECK(!result&&!pc&&hit.reacted&&word(p+0x2f4)==0x0701&&
-                (word(p+0x548)>>16)==(word(pre+0x548)>>16)-(trial>=STUN?12u:24u)&&
+                (word(p+0x548)>>16)==(word(pre+0x548)>>16)-(heated?36u:trial>=STUN?12u:24u)&&
                 p[0x17c3]==pre[0x17c3]);
+            if(heated)CHECK(!check_twin_heat_impact(enemy,&player,hit,disc,elf,elf_size));
             CHECK(!em14_knockdown(enemy,&player,disc,elf,elf_size,effects));
+            if(heated){
+                memcpy(raw+0x2f4,&(uint32_t){0x10b00},4);memcpy(raw+0x15f4,&(uint32_t){0x520},4);
+                puts("PASS twin 1AC SEQ902 Heat Give12 HP196 to 160, 271810 retry, CORE01/121 and fall");
+            }
             continue;
         }
         if(trial){

@@ -57,11 +57,19 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
                 info.pending&&!info.native_voice&&info.sample_slot==26&&info.rate==48000);
         }
     }
+    uint32_t follow=0;
+    if(!md1&&saved_hp==(word(p+0x548)>>16)+36u){
+        /* The separate 271DF4 request uses the existing finite CORE transport. */
+        CHECK(!gh_se_voice_request_attached(voices,enemy,&follow,model,-1,0,0x121,0,0,
+            linked_voice_probe,&env,linked_voice_draw,&random,&follow)&&follow&&
+            !gh_se_voice_query(voices,follow,&info)&&info.pending&&info.sample_slot==147&&info.rate==20000);
+    }
     p[0x2f6]=1;p[0x3ad]=8;enemy->entry.resource.source.generation++;
     CHECK(gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice);
     enemy->entry.resource.source.generation--;
     CHECK(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice);
     CHECK(!gh_se_voice_update(voices)&&!random.calls);
+    if(follow)CHECK(!gh_se_voice_query(voices,follow,&info)&&!info.pending&&info.native_voice);
     CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
     p[0x2f6]=0;p[0x3ad]=9;
     gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
