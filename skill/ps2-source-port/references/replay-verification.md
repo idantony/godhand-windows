@@ -108,6 +108,25 @@ correct HP total can still leave the next choice wrong. Include the resumed
 move and effect retries, then run a real input tape. A test with an injected
 sample or collision ledger is evidence about the isolated caller only.
 
+### Resolve an interrupted motion from a recorded stop
+
+On this project, save a fresh JSON report from
+`tools/summarize-cpu-frontier.py CASE --output REPORT`. Use
+`tools/inspect-motion-cues.py --index INDEX --asset DAT --frontier REPORT`
+to look up the retained motion and its exact companion sequence. Read
+`last_sample` and `cursor` separately. A pending sound at the next cursor
+can stop the step before its flag track becomes the completed sample.
+Rows show authored values before remapping. Check the resource identity
+against the launch and verified disc index independently. The report
+cannot establish which future action or sound actually ran.
+
+When the same move is reached from another AI mode, retain the incoming
+pair before the first random choice. After the bind, require its new pair
+and keep the selected variant across a paused call. Test the old negative
+case with only the mode changed, then drive the real preceding motion.
+An input trial can finish after player death. Report the terminal HP,
+enemy roster and room transition separately from input completion.
+
 ## Schedule verification from one frozen revision
 
 With separate native-test and Windows build locks, overlap the CPU

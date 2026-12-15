@@ -69,6 +69,35 @@ use different controllers and builds. Do not substitute their exit setup.
   each route's own -post.txt and -exact.json. D/source105 is the last
   445-test run. Keep the two results distinct.
 
+## R105 combat following Retry
+
+- D/source112 at 19407acd passed 445 native checks. It joins the 3BC
+  deflection, 8CC and 8D8 effects, EM03's unarmed 6B, MD0 combo and idle
+  contacts. D/source117 later failed the old mode-one negative test. The
+  mode-zero attack was missing its incoming 660/664 owner. Keep all ten
+  original negatives. Use the corrected build below.
+- D/source120 at 4e4db223 passed 445 native checks. D/ids120all.json
+  ties main, CPU and three launch records to the source. D/tools118.log
+  covers the tool changes at 7dd353f6, 1306 tests with one skip.
+  west-punch120 and west-dodge120 each matched 26329 baseline records
+  against their own run 117 and applied 1470 samples after tick 24859.
+  Punch reached HP 0 at tick 25980 with stamp 2 at 263. Dodge gave
+  right X 32767 on suffix rows 109..116, omitting Square during the step.
+  At 26329 HP was 16. Stamps 0/1/2 ended at 50/34/291. Neither cleared
+  the room. For a new control, retain unchanged physical rows and record
+  the first changed tick separately from the number of applied samples.
+- west-forward120 matched 25889 states against west-forward117. Stamp 5
+  entered the C5C grab motion and remained in phase one through 25949. At tick
+  25950 stamp 6 entered 2130C8 from MD1 idle 648/64C at sample 72.
+  See D/west-forward120-frontier.json and D/west-forward120-motion.json.
+  Keep the observed 648/64C and the new 650/654 bindings distinct.
+- D/canonical120 is the empty-card physical CPU tape from west-solo95,
+  bounded at 24592 before death. All 27 sound waits and 19159 shared
+  R100 Move samples matched. D/device120 is the graphics probe build.
+  D/d3d120b targets scene serials 24406..24408 in a hidden muted window.
+  Verify the paired report and inspect captures before claiming R105
+  presentation. This tape ends before the Retry branch.
+
 ## Single integration source and exit tests
 
 In PowerShell run `& E:\godhand_windows\.work\Enter-GodHand.ps1` to select

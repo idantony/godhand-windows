@@ -17,6 +17,13 @@ This verifies the start of the cutscene. Later cuts and Retry were checked
 separately with CPU replays. R100 took about 75 ms per tick during concurrent
 testing, so real-time performance remains open.
 
+**R105 combat after Retry.** On `4e4db223`, two CPU replays each applied
+1,470 controller samples after the reload. Repeated punches left Gene at
+0 HP on tick 25,980. With a right sidestep in the same opening exchange,
+Gene still had 16 HP on tick 26,329. Three enemies had lost health.
+The two runs exercise hit reactions, counters and recovery. Neither run
+cleared the room. Windows rendering evidence is listed separately above.
+
 **New Game through R003 to R105 and Retry.** On `ea6e4611`, an empty-card
 CPU run crossed the R100 gates, took the exit and processed all 28 cuts of
 EV02 in R003. R105 became active at tick 24,531 with 2 HP. Gene died at
@@ -234,6 +241,11 @@ substantial verified milestones.
 运行 22,100 步，实际呈现 21,949 帧场景，进入 EV02 的 1 号镜头。19,159 次玩家更新
 与 CPU 回放逐次一致，时间步和场景编号均无偏移，四项图形错误计数为零。后续镜头和
 战败重试另用 CPU 回放验证。并行测试期间，R100 平均每步耗时约 75 毫秒，实时性能仍需优化。
+
+**R105 重试后的战斗。** 在 `4e4db223` 上，两次 CPU 回放都执行了重试后的
+1,470 步手柄输入。连续出拳时，Gene 在第 25,980 步血量归零。在开局交手时向右侧闪一次，
+到第 26,329 步仍有 16 点血，三名敌人的血量下降。两次回放都经过受击、反击和恢复动作，
+均未打通房间。Windows 实机画面的验证范围见上文。
 
 **新游戏经 R003 进入 R105，并验证战败重试。** 在 `ea6e4611` 上，CPU 回放从无存档的新游戏
 开始，穿过 R100 的门并选择离开。R003 的 EV02 过场依次走完 28 个镜头。第 24,531 步
