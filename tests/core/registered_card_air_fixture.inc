@@ -59,7 +59,7 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
   if(bad==3)++p[0x17ac];
   if(bad==4)++p[0x17b4];
   if(bad==5)++p[0x560];
-  if(bad==6)p[0x17c3]=1;
+  if(bad==6)p[0x17c3]^=1;
   if(bad==7)++p[0x2f7];
   if(bad==8)++p[0x700];
   if(bad==9)m->sequence_time=13;

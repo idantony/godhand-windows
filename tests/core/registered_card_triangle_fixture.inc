@@ -1,5 +1,5 @@
 #include "attack_interval_fixture.h"
-/* 253DE8 has issued 5E0. A new skill29 contact can land while the
+/* 253DE8 has issued 5E0 or 5E8. A new skill29 contact can land while the
  * same clip is falling. Check both real random positions and boundaries. */
 static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
  const uint8_t *elf,size_t elfBytes)
@@ -29,7 +29,7 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
   memcpy(a+0x17ca,&(uint16_t){7},2);
   const float sample=(float)t;memcpy(a+0x41c,&sample,4);m->sequence_time=sample;
   put(a+0x3ac,4);
-  const unsigned tests=t==2?10:1;
+  const unsigned tests=t==2?12:1;
   for(unsigned bad=0;bad<tests;bad++){
    uint8_t before[0x1944];memcpy(before,a,sizeof(before));const gh_actor_motion live=*m;
    if(bad==1)m->original_call.release_previous=0;
@@ -41,6 +41,8 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
    if(bad==7)put(a+0x16d0,0x04200002);
    if(bad==8)m->sequence_time=13;
    if(bad==9)put(a+0x17ac,hp);
+   if(bad==10)a[0x17c3]^=1;
+   if(bad==11){a[0x17c3]^=1;m->flags=m->original_call.flags=2u*a[0x17c3];}
    gh_enemy202_hit_call hit={0};uint32_t pc=0;
    gh_game_mt expected=init->random;
    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
@@ -85,7 +87,8 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
   }
  }
  *m=fall;memcpy(a,saved,sizeof(saved));init->random=saved_mt;memcpy(init->heat,old_heat,sizeof(old_heat));
- puts("PASS linked 5E0 SEQ4 selector2, 26 samples, restored HP and retained fall, nine negatives per rank");
+ printf("PASS linked %X SEQ4 selector2, 26 samples, restored HP and retained fall, eleven negatives per rank\n",
+    fall.flags?0x5e8:0x5e0);
 }
 
 /* R101 registered MD0/TXE0 actor. The script's item assignment and

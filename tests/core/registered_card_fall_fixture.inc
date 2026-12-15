@@ -75,6 +75,7 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x26ef60&&
     word(p+0x2f4)==0x10701&&effect->serial==serial&&audio.calls==2&&release.sentinel_calls==2&&
     !memcmp(&after,&init->random,sizeof(after)));
+  if(side)check_card_falling_take(disc,enemy,player,elf,elfBytes);
   for(unsigned frame=1;frame<=14;frame++){
    gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
    C(!gh_enemy202_move_bind_impact(&step,&effects));

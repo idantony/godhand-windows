@@ -1075,8 +1075,8 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
     (card_behavior(p,0x04201002u)||(card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))&&
     word(p+0x16d4)==0x08000000u&&
     gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)&&
-    owned_reaction_invocation_flags(enemy,0)&&m->sequence_time>=0&&
-    m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x5e0,5,3,4);
+    owned_reaction_invocation(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,m->flags,3,4);
 }
 
 int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
