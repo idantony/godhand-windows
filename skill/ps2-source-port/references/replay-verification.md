@@ -1,5 +1,16 @@
 # Replay verification
 
+## Follow the second contact
+
+When two identical button presses reach the same opponent, record both
+live motion rows and sequence times, the hit publication, health and
+reaction phase. The second contact can interrupt a different move. Reuse
+the original actor and publication checks, verify the intervals against
+the animation data, and reject a stale sample past each boundary. Confirm
+that retries after a sound wait consume no extra random numbers. Exercise
+a no-contact path through the same actor's return to idle. Report a contact,
+a damage write and a completed recovery as separate observations.
+
 ## Shorten the route with the game's own save menu
 
 First record a verified write on a disposable copy of the player's card.

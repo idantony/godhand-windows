@@ -16,10 +16,12 @@ use different controllers and builds. Do not substitute their exit setup.
 
 - D/source94 at 8ff9b76e generated 403 R003 packet frames in west-solo94.
   D/canonical94 replayed the same 19,159 Player Move samples with movie
-  reads pinned. D/ids94all.json binds the builds. Check D/d3d94 for a
-  completed paired-replay.json before claiming presentation. The captured
-  serials requested were 21891 through 21893. D/source94tools at b02cf024
-  adds the observed tape import to the CPU runner.
+  reads pinned. D/ids94all.json binds the builds. D/d3d94/paired-replay.json
+  confirms 19159 shared updates with no drift and 21949 scene presentations
+  by tick 22100, in R003 cut 1. Inspect D/R003-21891.png and D/R003-21893.png
+  locally. D/timing94d3d.json includes concurrent tests. Repeat in isolation
+  before estimating a frame budget. D/source94tools at b02cf024 adds the
+  observed tape import to the CPU runner.
 - D/source95 at ea6e4611 passed 445 selected native tests. D/ids95all.json
   binds the main and CPU builds, native report and the two launches below.
   west-solo95 matched west-long94 through tick 24488. With west-hold92
@@ -40,7 +42,20 @@ use different controllers and builds. Do not substitute their exit setup.
   First-damage now opens sound devices through nested includes. It runs
   serially even when its object can be precompiled during a lock wait.
 
+- D/source101 at 868d5285 passed 445 native tests. D/ids101all.json binds
+  main, CPU, the native report and both launches. west-punch101 matched
+  24922 ticks. The first registered Give07 took stamp 2 from 322 to 318
+  on row 138. At 24923, row 1AC, the second hit selected 20D348 after
+  temporary damage. Use QA_SQUARE_COUNTER_STOP to distinguish this from
+  a rejected contact. west-forward101 matched 25227 ticks and finished
+  25466 at full health. EM27 returned to idle. Check stamp 3 at 218C48.
+
 ## Single integration source and exit tests
+
+In PowerShell run `& E:\godhand_windows\.work\Enter-GodHand.ps1` to select
+the active source and test volume. Before freezing, run the same script with
+`-CheckCurrent -Clean` to reject a stale or dirty checkout. The root contains
+unmerged work and must remain intact. Keep the dedicated conversation idle.
 
 Use only W on codex/r102-after-two for changes and the two shared build
 directories. Earlier working trees are historical sources. D/single-owner-90.json
