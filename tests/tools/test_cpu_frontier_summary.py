@@ -69,6 +69,17 @@ class CpuFrontierSummaryTests(unittest.TestCase):
         self.assertIn('last Take preflight: malformed at line 4', text)
         self.assertNotIn('HP 81', text)
 
+    def test_effect_stop_preserves_request_and_source_even_if_terminal_pc_differs(self):
+        self.rows(('QA_EFFECT_CREATE_STOP', dict(pc='003066D0', stage=2, bank=88, index=18,
+                   function='validate', line=24, row=0, count=4, positioned=1)),
+                  ('QA_NATIVE_STATE', dict(tick=25, frontier='00000000')))
+        text = self.summary()['summary_text']
+        self.assertIn('terminal: tick 25 frontier 00000000', text)
+        self.assertIn('last effect creation stop: pc 003066D0 at validate line 24 stage 2', text)
+        self.assertIn('bank/index 88(0x0058)/18(0x0012) row 0 of 4 positioned 1', text)
+        self.rows(('QA_EFFECT_CREATE_STOP', dict(bank=88)), ('QA_EFFECT_CREATE_STOP', 'invalid'))
+        self.assertNotIn('last effect creation stop:', self.summary()['summary_text'])
+
     def test_move_context_requires_a_valid_actor_snapshot(self):
         move = dict(stage=46, home_mode=0, timer_bits=0, distance_bits=0x4342ce8a)
         for known in (0, 1):

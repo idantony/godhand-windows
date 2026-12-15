@@ -8,7 +8,7 @@ import sys
 
 TAKE_TAGS = ('QA_R100_DEVIL_TAKE_PREFLIGHT', 'QA_R100_NORMAL_TAKE_PREFLIGHT')
 TAGS = TAKE_TAGS + ('QA_NATIVE_STATE', 'QA_R100_GATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
-        'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP',
+        'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP', 'QA_EFFECT_CREATE_STOP',
         'QA_PLAYER_FRAME_STOP', 'NATIVE_FRONTIER', 'NATIVE_ATTACHED_SOUND_REQUEST',
         'NATIVE_ATTACHED_SOUND_LIFECYCLE', 'NATIVE_SEQUENCE_SOUND_STOP')
 
@@ -233,6 +233,12 @@ def summarize(case, *, source=None, receipt=None):
               if stop else 'last enemy stop: ' + observations['QA_ENEMY_STOP']['status'])]
     if type(gate.get('tick')) is int and type(gate.get('counter')) is int:
         lines.append(f"last observed R100 gate: tick {gate['tick']} counter {gate['counter']}")
+    effect = observations['QA_EFFECT_CREATE_STOP']['value'] or {}
+    if effect:
+        lines.append(f"last effect creation stop: pc {effect.get('pc')} "
+                     f"at {effect.get('function')} line {effect.get('line')} stage {effect.get('stage')} "
+                     f"bank/index {number(effect.get('bank'))}/{number(effect.get('index'))} "
+                     f"row {effect.get('row')} of {effect.get('count')} positioned {effect.get('positioned')}")
     move = stop.get('move_context')
     if isinstance(move, dict) and move.get('known') == 1 and all(
             type(move.get(k)) is int for k in ('stage', 'home_mode', 'timer_bits', 'distance_bits')):

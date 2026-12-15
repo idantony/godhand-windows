@@ -64,6 +64,20 @@ static uint16_t h(const uint8_t*p){uint16_t v;memcpy(&v,p,2);return v;}
 static void ww(uint8_t*p,uint32_t v){memcpy(p,&v,4);}
 static void half(uint8_t*p,uint16_t v){memcpy(p,&v,2);}
 static gh_effect_status fail(gh_effect_create_call*c,uint32_t pc,gh_effect_status e){c->frontier=pc;return e;}
+#ifdef GH_NATIVE_STARTUP_QA
+/* Multiple EST guards report the same original call site. Keep the
+ * source check and the actual request together without touching the row. */
+static gh_effect_status fail_at_source(gh_effect_create_call *c,uint32_t pc,gh_effect_status e,
+ const char *function,unsigned line)
+{
+ fprintf(stderr,"QA_EFFECT_CREATE_STOP {\"function\":\"%s\",\"line\":%u,\"pc\":\"%08X\","
+   "\"status\":%u,\"stage\":%u,\"bank\":%u,\"index\":%u,\"row\":%u,\"count\":%u,\"positioned\":%u}\n",
+   function,line,pc,(unsigned)e,c->stage,(unsigned)c->request.bank,(unsigned)c->request.index,
+   c->row,c->count,(unsigned)c->configuration_positioned);
+ return fail(c,pc,e);
+}
+#define fail(c,pc,e) fail_at_source((c),(pc),(e),__func__,__LINE__)
+#endif
 static void vf0(uint8_t*p){memset(p,0,12);ww(p+12,0x3f800000);}
 static void identity(uint8_t*p){memset(p,0,64);for(unsigned i=0;i<4;i++)ww(p+20*i,0x3f800000);}
 /*300458 memset guarantees the cold parentless2B5C20 path. 2B6420's local
