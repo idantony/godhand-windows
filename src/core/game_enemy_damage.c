@@ -990,6 +990,20 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
  return arena_motion_sample_flags(m,p,row,blend,0,count,expected);
 }
 
+/* 230F20 binds the same 1B8 turn throughout its response. Validate the
+ * sampled SEQ flags from the actual invocation. 20A4CC, 20A7D0 and
+ * 20B960 read different bits of this one sample, independent of the
+ * player skill number or the time at which the contact was published. */
+static int registered_card_turn_square(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
+    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&owned_reaction_invocation(enemy)&&
+    p[0x17b8]==2&&p[0x17bd]==2&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample(m,p,0x1b8,5,6,half(p+0x3ac));
+}
+
 /* 213A5C's attached MD1 walk has an empty flag track. 20BEE0 tests
  * stun/SEQ100, not the attachment. Keep the real 26AB20 owner through
  * the 0101 postprocessing, using the same attachment checks as 20A4CC. */
@@ -4282,6 +4296,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20CC04 rejects Give12 without a selector-1 roll. 432304
      * selects 20D51C; 20D7B4 declines at rank one. 431EF4 and 432028
      * reach 20CEC4, sharing the original rank-one CD00 roll. */
+    const int turn_contact=word(p+0x2f4)==0x00014200u&&r101_key_carrier_punch(enemy,p,effect);
+    const int card_turn=turn_contact&&registered_card_turn_square(enemy,player);
+    if(turn_contact&&rank>=2&&!call->phase&&!card_turn)
+        return guarded_damage_stop(frontier,0x20a178,"linked_turn_sample",__func__,
+            __LINE__,call,&enemy->entry,body,source,player,rank);
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
@@ -4529,7 +4548,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
         const int armed_square=effect==7&&rank==1&&source==player&&em27_punch&&exchanged_363_square(enemy,p,player,0);
-        const int verified_motion = boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = card_turn || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -4575,7 +4594,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 return stop(frontier,0x26ecd0);
             }
         }
-        if(effect==7&&registered_card_square_motion(enemy,p)&&word(p+0x17ac)&&p[0x17bd]==2&&rank>=2){
+        if(effect==7&&(card_turn||registered_card_square_motion(enemy,p))&&word(p+0x17ac)&&p[0x17bd]==2&&rank>=2){
             /* Original20A7D0..20A81C: pressure is added once before
              * 26ECD0(actor,0), whose default200 threshold returns early. */
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
@@ -4727,10 +4746,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20B528 skips the grounded arm. 20B960 tests either SEQ bit
          * 04/20 before the standing probes, including a hit on the way
          * down from 240548. 4314C0[Give07-1] selects 20B9F0. */
-        const int airborne_square=rank==1&&effect==7&&source==player&&
-            (flags&0x24u)&&!(flags&0x108u)&&!(behavior&0x80e020u)&&
-            !(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
-            !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&registered_em00_square_owner(enemy,p,effect);
+        const int airborne_square=effect==7&&source==player&&(flags&0x24u)&&
+            !(flags&8u)&&!(behavior&0x80e020u)&&!(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
+            !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
+            (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
         if (airborne_square||twin_interrupted||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
@@ -5071,7 +5090,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const uint32_t ignored=(recover||guard_counter)?0x2000u:0u;
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */
         const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
-        const int card_pressure=effect==7&&registered_card_square_motion(enemy,p);
+        const int card_pressure=card_turn||(effect==7&&registered_card_square_motion(enemy,p));
         if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2&&!card_pressure)return stop(frontier,0x26ecd0);
         if (!rank || p[0x17bd] != ((boss_recovery||side_em0f||card_combo) ? 2u : 1u) || !half(p + 0x54a) || (flags & 0x2cu) ||
             (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) ||

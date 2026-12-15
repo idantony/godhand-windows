@@ -143,6 +143,7 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 #include "registered_unarmed_take_fixture.inc"
 #undef CHECK
 #include "registered_scenery_impact_fixture.inc"
+#include "registered_card_turn_fixture.inc"
 
 /* Reuse this fixture's already loaded R101 EMS, model, pools and owner.
  * Only this unit-test continuation selects 6B; the gameplay replay remains raw input. */
@@ -688,6 +689,8 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   uint8_t *geometry_player=calloc(1,GH_TITLE_PLAYER_BYTES);C(geometry_player);
   C(!gh_title_player_construct_00107e40(geometry_player,GH_TITLE_PLAYER_BYTES,&player.view));
   put(geometry_player+0x548,0x00640064);
+  memcpy(geometry_player+0x2fe,&(uint16_t){0x100},2);
+  put(geometry_player+0x2f4,0x10b00);put(geometry_player+0x5fc,0);
   float actor_position[4],player_position[4];
   const uint32_t cooldown=word(a+0x54c),actor_flags=word(a+0x250),player_flags=word(player.view.bytes+0x250);
   put(a+0x54c,0);put(a+0x250,actor_flags&~0x8000u);put(player.view.bytes+0x250,player_flags&~0x8000u);
@@ -695,6 +698,7 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   const float far_actor[4]={1000,0,1000,1},far_player[4]={1000,0,1001,1};
   memcpy(actor->view.alias_f0,far_actor,16);memcpy(player.view.alias_f0,far_player,16);
   C(!gh_hitarea_object_create_001fe0e8(init,&player.view,0,&give,&present,&pc)&&present);
+  put(give.bytes+0x40,0);put(give.bytes+0x44,0x00070064);put(give.bytes+0x4c,3);
   C(!gh_hitarea_object_create_001fe218(init,&actor->view,1,&take,&present,&pc)&&present);
   float gm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1001,1};
   float tm[16]={1,0,0,0,0,1,0,0,0,0,1,0,1000,0,1000,1};uint32_t offset[3]={0};
@@ -715,6 +719,7 @@ static void stamp9_recovery_fixture(gh_enemy_ems *owner,gh_game_init_state *init
   candidate->hitareas.units[0]=take;turn_release_probe release={0};
   short_motion->b.effect=turn_release;short_motion->b.context=&release;
   short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
+  check_registered_card_turn(candidate,&player.view);
   for(unsigned rear=0;rear<2;rear++){
    put(a+0x2f4,0x0101);put(a+0x104,rear?0x40490fdbu:0);a[0x17c3]=0;
    put(a+0x17b4,6);put(a+0x6ec,0);put(a+0x17cc,0);put(a+0x1704,0);
