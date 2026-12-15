@@ -33,8 +33,9 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
  CHECK(saved&&parts&&word(p+0x16d4)==0x08000400u);
  memcpy(saved,p,entry->object.view.size);
  for(unsigned i=0;i<model.part_count;i++)memcpy(parts+0x220*i,model.parts[i].bytes,0x220);
- for(int trial=13;trial>=0;--trial){
-  const int reject=trial>1;
+ for(int trial=13;trial>=-2;--trial){
+  const int reject=trial>1,rear=trial<0;
+  if(rear)memcpy(player->view.alias_f0,(float[]){0,0,-2},12);
   memcpy(p,saved,entry->object.view.size);*m=active;entry->resource=r;probe.calls=0;
   *m->b.model=model;
   for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
@@ -55,6 +56,12 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
   gh_game_mt expected;uint32_t draw=0,delay=0,short_wait=0;
   for(unsigned seed=0;seed<100;seed++){
    gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   if(rear){
+    gh_game_mt check=expected;
+    CHECK(!gh_game_mt_next_0030f348(&check,&delay)&&!gh_game_mt_next_0030f348(&check,&short_wait));
+    if((short_wait%6u==0)==(trial==-2))break;
+    continue;
+   }
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    if(reject||(draw&1u)==(unsigned)trial)break;
   }
@@ -68,12 +75,12 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
          !memcmp(&before,&init->random,sizeof(before))&&word(p+0x2f4)==0x101);
    continue;
   }
-  const size_t row=trial?0x9d0:0x9d8;
+  const size_t row=rear?0x9f0:trial?0x9d0:0x9d8;
   CHECK(status==GH_ACTOR_MOTION_CALLEE&&move.frontier==0x2cba48&&probe.calls==1&&move.wait_resource.owner&&
-    move.state1_phase==8&&move.pending_ai_pc==0x24da80&&move.reaction_resource_offset==row&&
-    word(p+0x16d4)==0x08000000u&&word(p+0x2f4)==0x101&&(word(p+0x548)>>16)==118&&
+    move.state1_phase==(rear?31:8)&&move.pending_ai_pc==0x24da80&&move.reaction_resource_offset==row&&
+    word(p+0x16d4)==0x08000000u&&word(p+0x2f4)==(rear?0x20101:0x101)&&(word(p+0x548)>>16)==118&&
     m->motion.offset==word(r.bytes+row)&&m->sequence_offset==word(r.bytes+row+4)&&
-    m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==2&&!m->flags&&
+    m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==2&&m->flags==(rear?0x40:0)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   for(unsigned bad=0;bad<7;bad++){
    const gh_enemy202_move paused=move;
@@ -87,15 +94,48 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
    if(bad==6)p[0x2f6]=1;
    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,size)&&move.frontier==0x24c0f0&&
       probe.calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
-   move=paused;*m=bound;p[0x2f6]=0;
+   move=paused;*m=bound;p[0x2f6]=rear?2:0;
   }
   CHECK(!gh_game_mt_next_0030f348(&expected,&delay)&&!gh_game_mt_next_0030f348(&expected,&short_wait));
+  if(rear){
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,size);
+   CHECK(!status&&move.original_returned&&probe.calls==2&&!memcmp(&expected,&init->random,sizeof(expected))&&
+     word(p+0x2f4)==0x30101&&word(p+0x5f4)+1==(short_wait%6u?delay%45+45:15));
+   for(unsigned bad=0;bad<5;bad++){
+    const gh_actor_motion bound=*m;
+    gh_enemy202_move denied={.stage=8,.player_aux_698_known=1};
+    CHECK(!gh_enemy202_move_bind_opacity(&denied,&opacity));
+    if(!bad)m->flags=m->original_call.flags=0;
+    if(bad==1)m->original_call.release_previous=0;
+    if(bad==2)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x9d4);
+    if(bad==3)p[0x17ac]++;
+    if(bad==4)p[0x2f6]=2;
+    CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,size)&&denied.frontier==0x24da80&&
+        probe.calls==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+    *m=bound;p[0x2f6]=3;
+    if(bad==3)p[0x17ac]--;
+   }
+   /* Count continuation calls after the first sample. The short delay
+    * and the longer path both reach the 24EC64 draw exactly once. */
+   CHECK((short_wait%6u==0)==(trial==-2));
+   const unsigned last=trial==-2?15:21;
+   for(unsigned i=1;i<=last;i++){
+    gh_enemy202_move next={.stage=3,.player_aux_698_known=1};
+    CHECK(!gh_enemy202_move_bind_opacity(&next,&opacity));
+    status=gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,size);
+    if(i==last)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    CHECK(!status&&next.original_returned&&probe.calls==2&&
+       word(p+0x2f4)==(i==last?0x1300u:0x30101u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   continue;
+  }
   CHECK(!gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,size)&&move.original_returned&&probe.calls==2&&
     !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x2f4)==0x10101&&word(p+0x5f0)==9&&
     (word(p+0x568)&0xffffu)==(short_wait%3u==0)&&word(p+0x5f4)+1==(short_wait%3u?delay%45+45:20));
  }
  init->active_camera=old_camera;init->camera=identity;memcpy(score,&old_score,4);
  free(parts);free(saved);
- puts("PASS R103 MD2 930 amplified Move, 9D0/9D8 C1, 3 draws, 12 entry and 7 retry refusals");
+ puts("PASS R103 MD2 930 amplified Move, 9D0/9D8 and 9F0 C1, 3 draws, 12 entry, 7 retry and 5 rear refusals");
  return 0;
 }

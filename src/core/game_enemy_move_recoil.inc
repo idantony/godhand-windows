@@ -1659,7 +1659,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(s->enemy&&s->wait_resource.owner&&entry->request.dependency_kind==0x20a){
         const gh_object_source_witness *a=&s->wait_resource,*b=&entry->resource.source;
         if((s->pending_ai_pc&&s->pending_ai_pc!=0x253de8&&s->pending_ai_pc!=0x2580b8&&s->pending_ai_pc!=0x24da80)||
-           (!gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)&&!arena_md2_amplified_front(s,p))||
+           (!gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)&&!arena_md2_amplified_reaction(s,p))||
            !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
            invalid_registered_motion_witness(s)||
            a->owner!=b->owner||a->owner_identity!=b->owner_identity||a->generation!=b->generation||

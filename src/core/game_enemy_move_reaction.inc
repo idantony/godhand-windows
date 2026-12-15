@@ -185,36 +185,55 @@ static gh_actor_motion_status triangle_zero_wait(gh_enemy202_move *s,uint8_t *p)
     return GH_ACTOR_MOTION_OK;
 }
 
-/* Ordinary4B/SEQ100 and a positive-stun ADC both let player Give7 select
- * 0101. That selector shares24DA80/43E0D8 with Triangle. Authenticate the
- * committed Take and distinct issued receipts, not the player's next AI. */
-/* 20A's 43E0D8 leaf selects 9D0/9D8. Before C1 the 930 sample is
- * still authoritative. A suspended call must retain the chosen pair. */
-static int arena_md2_amplified_front(const gh_enemy202_move *s,const uint8_t *p)
+static int arena_md2_rear_dispatch(const gh_enemy202_move *s)
 {
- const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0d8,4);
- if(!leaf||word(leaf)!=0x24dd3c||!arena_md2_recovery_actor(s,p,0x9e0)||
+ const uint8_t *steps=elf_span(s->elf,s->elf_bytes,0x43dfc8,8);
+ const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e318,4);
+ return steps&&word(steps)==0x24e6f4&&word(steps+4)==0x24eb58&&leaf&&word(leaf)==0x24e75c;
+}
+
+/* Before C1 the 930 sample owns the Take. 24DB6C sets step 2 only
+ * after the angle test. The rear 43E318 leaf has no row-selection draw. */
+static int arena_md2_amplified_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const int continuation=s->state1_phase==6&&p[0x2f6]==3;
+ const int rear_phase=s->state1_phase>=30&&s->state1_phase<=40;
+ const int tail=s->state1_phase==17||s->state1_phase==18;
+ const int rear=continuation||rear_phase||(tail&&s->reaction_resource_offset==0x9f0);
+ if(!arena_md2_recovery_actor(s,p,rear?0x9f8:0x9e0)||
     invalid_registered_motion_witness(s)||s->runtime.motion->b.borrowed_resource_snapshot_known||
     s->runtime.hitareas!=&s->enemy->hitareas||p[0x17c3]||
     (s->state1_phase>=6&&s->pending_ai_pc!=0x24da80)||
-    (s->state1_phase<=10&&word(p+0x2f4)!=0x101u))return 0;
- if(s->state1_phase<=6)return gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
- const size_t row=s->reaction_resource_offset;
- if(row!=0x9d0&&row!=0x9d8)return 0;
- if(s->state1_phase==7){
-    const gh_actor_motion_call *call=&s->substate67_motion;
-    return !call->active?gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player):
-        recovery_call_has_row(s,row)&&call->next.model==s->runtime.motion->b.model&&
-        call->next.work==s->runtime.entry->b.work&&call->next.resource_bytes==s->runtime.entry->resource.file_extent&&
-        !call->start_frame_bits&&call->blend_frames==2&&!call->flags&&call->release_previous;
+    (!rear&&s->state1_phase<=10&&word(p+0x2f4)!=0x101u))return 0;
+ const size_t row=continuation?0x9f0:s->reaction_resource_offset;
+ if(rear){
+    if(!arena_md2_rear_dispatch(s)||row!=0x9f0||word(p+0x17b4)!=6||word(p+0x17ac)!=half(p+0x54a)+6u||
+       (s->state1_phase>=30&&s->state1_phase<=32&&word(p+0x2f4)!=0x20101u)||
+       ((continuation||s->state1_phase==33)&&word(p+0x2f4)!=0x30101u))return 0;
+ }else{
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0d8,4);
+    if(!leaf||word(leaf)!=0x24dd3c||s->state1_phase>18)return 0;
+    if(s->state1_phase<=6)return !row&&gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
+    if(row!=0x9d0&&row!=0x9d8)return 0;
  }
- return completed_registered_motion_call(s,0,2,0)&&bound_recovery_row(s,row);
+ const uint16_t flags=rear?0x40:0;
+ if(s->state1_phase==(rear?30:7)){
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(!call->active)return !rear&&gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
+    return recovery_call_has_row(s,row)&&call->next.model==s->runtime.motion->b.model&&
+        call->next.work==s->runtime.entry->b.work&&call->next.resource_bytes==s->runtime.entry->resource.file_extent&&
+        !call->start_frame_bits&&call->blend_frames==2&&call->flags==flags&&call->release_previous;
+ }
+ return completed_registered_motion_call(s,0,2,flags)&&bound_recovery_row(s,row);
 }
 
+/* Ordinary4B/SEQ100 and a positive-stun ADC both let player Give7 select
+ * 0101. That selector shares24DA80/43E0D8 with Triangle. Authenticate the
+ * committed Take and distinct issued receipts, not the player's next AI. */
 static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(s->enemy&&s->runtime.entry->request.object_kind==0x204)
-    return word(p+0x2f4)==0x101u&&arena_md2_amplified_front(s,p);
+    return word(p+0x2f4)==0x101u&&arena_md2_amplified_reaction(s,p);
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     !registered_md2_stun_context_owner(s)||invalid_registered_motion_witness(s)||
     s->runtime.motion->b.borrowed_resource_snapshot_known||
@@ -587,10 +606,16 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         if(!call->active){
             /* EM03 uses the live EM02 motion directory after the TXE exchange. */
             const gh_object_view *resource=&owner->resource;
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x548||
+            size_t offset=0x540;
+            if(r103_arena_em0a(owner)){
+                if(!arena_md2_rear_dispatch(s))return stop(s,0x24e75c,GH_ACTOR_MOTION_UNSUPPORTED);
+                offset=0x9f0;
+                s->reaction_resource_offset=offset;
+            }
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
                resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x24e95c,GH_ACTOR_MOTION_BOUNDS);
-            const uint8_t *row=resource->bytes+0x540;
+            const uint8_t *row=resource->bytes+offset;
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 /* 24E974 raw t1=0; the C flag has the inverse meaning. */
                 motion,&motion->b,word(row),word(row+4),0,2,0x40u|(p[0x17c3]?2u:0u),1);
@@ -941,7 +966,16 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
      * frontal wait eligibility or choosing a row from the current trace. */
     const int em27_rear_probe=triangle&&s->state1_phase==6&&!p[0x2f6]&&
         positive_hp(p)&&half(p+0x2f4)==0x0101&&registered_unarmed16_owner(s,p);
-    const int rear=triangle&&(registered_default_triangle_rear(s,p)||em27_rear_probe||
+    const int md2_rear=triangle&&arena_em0a&&
+        ((s->state1_phase==6&&(!p[0x2f6]||p[0x2f6]==3))||s->state1_phase>=30)&&
+        arena_md2_amplified_reaction(s,p);
+    if(triangle&&arena_em0a&&s->state1_phase>=30&&!md2_rear)
+        return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(md2_rear&&s->state1_phase==6&&p[0x2f6]==3){
+        s->reaction_resource_offset=0x9f0;
+        s->wait_resource=owner->resource.source;
+    }
+    const int rear=triangle&&(md2_rear||registered_default_triangle_rear(s,p)||em27_rear_probe||
         (dependency==0x203&&r100_at2_enemy(work,p)));
     if(triangle&&s->state1_phase>=30&&s->state1_phase<=40&&
        registered_em27_resource_owner(s,p)&&!rear)
