@@ -457,8 +457,12 @@ static int registered_em02_square_owner(const gh_enemy_actor *enemy,const uint8_
     gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
 }
 
+static int registered_em03_walk_triangle(const gh_enemy_actor *,const uint8_t *);
+
 static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
+ if(effect==0x12&&enemy&&enemy->entry.request.dependency_kind==0x203&&enemy->timers.held)
+    return registered_em03_walk_triangle(enemy,actor);
  return effect==0x12&&registered_default_contact_owner(enemy,actor,effect);
 }
 
@@ -980,6 +984,26 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
     size_t row,unsigned blend,unsigned count,unsigned expected)
 {
  return arena_motion_sample_flags(m,p,row,blend,0,count,expected);
+}
+
+/* 213A5C's attached MD1 walk has an empty flag track. 20BEE0 tests
+ * stun/SEQ100, not the attachment. Keep the real 26AB20 owner through
+ * the 0101 postprocessing, using the same attachment checks as 20A4CC. */
+static int registered_em03_walk_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!gh_enemy_timers_held_weapon(&enemy->timers)||
+    !registered_default_contact_profile(enemy,p,0x12,1)||
+    !gh_enemy_entry_model_has_registered_resource(m->b.model)||!owned_reaction_invocation(enemy)||
+    word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08000000u||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !arena_motion_sample(m,p,0x4b8,10,0,0))return 0;
+ if(word(p+0x2f4)==0x00010600u)return 1;
+ /* The D398 counter restores HP. Both committed results can be observed
+  * again without re-running the prefix or advancing the generator. */
+ if(!half(p+0x54a)||word(p+0x17b4)!=12)return 0;
+ return (word(p+0x2f4)==0x0101u&&word(p+0x17ac)==half(p+0x54a)+12u)||
+    (word(p+0x2f4)==0x7000u&&word(p+0x17ac)==half(p+0x54a));
 }
 
 /* Check each registered EM04 MD2 reaction against the actual motion
@@ -4114,6 +4138,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (opening_square_power==6&&opening_square_program==10);
     const uint32_t dependency = word(p + 0x564);
     const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect)||registered_room363_triangle_contact(enemy,p,effect);
+    if(canonical_triangle&&dependency==0x203&&enemy->timers.held&&call->phase<5&&
+       (rank!=2||word(p+0x2f4)!=0x00010600u||!(number(p+0x17cc)<=0)||
+        !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
+        (call->phase<3?half(p+0x54a)<=12:(!half(p+0x54a)||
+         word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17b4)!=12))))
+        return stop(frontier,0x20a178);
     const int opening_203 = (canonical_triangle&&(dependency==0x202||dependency==0x203))||
         r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
         (r100_at2_em03(enemy,p)||r100_west_em02_em03(enemy,p)||(dependency==0x203&&r103_arena_punch_target(enemy,dependency))));
