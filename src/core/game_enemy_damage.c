@@ -1312,7 +1312,12 @@ static int registered_em00_heat_activation(const gh_enemy_actor *enemy,
     if(word(p+0x2f4)==0x0101u){
         if(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5)return 0;
     }else if(word(p+0x2f4)!=0x00011500u)return 0;
-    return arena_motion_sample(m,p,0x18c,10,4,0x10)||arena_motion_sample(m,p,0x19c,10,5,0x10);
+    /* 21ACD4/21AD2C: the last attack interval ends before SEQ10
+     * opens. Take reads the completed sample, even if +430 is
+     * already over that boundary. Exclude the trailing idle sample. */
+    const float t=m->sequence_time;
+    return (t>19&&t<=31&&arena_motion_sample(m,p,0x18c,10,4,t<28?0:0x10))||
+           (t>22&&t<=36&&arena_motion_sample(m,p,0x19c,10,5,t<31?0:0x10));
 }
 
 /* PL00 114120 submits Give2A with the original shape17 attachment. */

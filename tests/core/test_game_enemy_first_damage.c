@@ -4078,18 +4078,27 @@ static int check_em00_heat_recovery(gh_enemy_actor *enemy,gh_game_title_player *
     uint8_t saved[0x1944];memcpy(saved,e,sizeof(saved));
     const uint32_t manager=word(init->enemies+0x514);memset(init->enemies+0x514,0,4);
     memset(pl+0x5fc,0,4);memcpy(pl+0x5e8,&(uint32_t){114},4);
-    for(unsigned test=0;test<12;++test){
+    static const struct {unsigned row,sample,flags,steps,accept;} edges[]={
+        {0x18c,20,0,1,1},{0x18c,27,0,1,1},{0x19c,23,0,0,1},{0x19c,30,0,0,1},
+        {0x18c,19,0x800,0,0},{0x18c,32,0,0,0},{0x19c,37,0,0,0}
+    };
+    for(unsigned test=0;test<12+sizeof(edges)/sizeof(edges[0]);++test){
         memcpy(e,saved,sizeof(saved));*m=saved_motion;
         for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
-        const uint8_t *row=enemy->entry.resource.bytes+(test==1?0x19c:0x18c);
-        CHECK(word(row)==(test==1?0x1a8280:0x1a6dc0)&&word(row+4)==(test==1?0x1a9680:0x1a8100));
+        const int second=test>=12?edges[test-12].row==0x19c:test==1;
+        const uint8_t *row=enemy->entry.resource.bytes+(second?0x19c:0x18c);
+        CHECK(word(row)==(second?0x1a8280:0x1a6dc0)&&word(row+4)==(second?0x1a9680:0x1a8100));
         memcpy(e+0x2f4,&(uint32_t){0x11500},4);e[0x17c3]=0;
         gh_actor_motion_call bind={0};uint32_t pc=0,draw;
         CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,10,0,1)&&
               !gh_actor_motion_call_step_002a8578(&bind));
-        float sample=test==1?31:28;
+        float sample=test>=12?edges[test-12].sample:second?31:28;
+        scenery_sound_check cue={.actor=&model->root};
+        m->b.sound=scenery_sound;m->b.sound_context=&cue;
         memcpy(e+0x430,&sample,4);
-        CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==0x10);
+        CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+              death_half(e+0x3ac)==(test>=12?edges[test-12].flags:0x10)&&
+              cue.sequence_count==(test>=12?edges[test-12].steps:0));
         sample+=1;memcpy(e+0x430,&sample,4);
         memcpy(e+0x548,&(uint32_t){(74u<<16)|74},4);memset(e+0x54c,0,4);memset(e+0x770,0,4);
         memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);memset(e+0x5b4,0,8);
@@ -4111,7 +4120,7 @@ static int check_em00_heat_recovery(gh_enemy_actor *enemy,gh_game_title_player *
         gh_enemy202_hit_call call={0};
         const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==11?3:2,&pc);
         CHECK(!memcmp(init->heat,heat,sizeof(heat)));
-        if(test>=2){
+        if(test>=12?!edges[test-12].accept:test>=2){
             CHECK(status&&pc==0x20a178&&!call.phase&&!memcmp(e,before,sizeof(before))&&!memcmp(&expected,&init->random,sizeof(expected)));
             continue;
         }
