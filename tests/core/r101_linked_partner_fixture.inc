@@ -1,12 +1,15 @@
 /* 26EC60 overwrites the selected partner's state, retaining its current
- * motion until 2311A8. Use the actual last combo row and the factory MD1. */
-static void r101_linked_partner(const uint8_t *elf,size_t elf_bytes,gh_enemy_actor *enemy,
- const gh_title_player_view *player,const gh_motion_ik_globals *ik)
+ * motion until 2311A8. Bind each predecessor on the real factory model. */
+static void r101_linked_partner_row(const uint8_t *elf,size_t elf_bytes,gh_enemy_actor *enemy,
+ const gh_title_player_view *player,const gh_motion_ik_globals *ik,unsigned row)
 {
  gh_enemy_entry *e=&enemy->entry;
  gh_actor_model *model=&e->initialize.model.model;uint8_t *p=model->root.bytes;
  gh_actor_motion *m=&enemy->motion.motion;const uint8_t *r=e->resource.bytes;
- C(gh_enemy_entry_model_has_registered_resource(model)&&e->initialize.model.occurrence==1&&
+ const unsigned combo=row==0x4e0,md1=combo||row==0x4b8;
+ C(gh_enemy_entry_model_has_registered_resource(model)&&e->initialize.model.occurrence==md1&&
+   read_word(r+0x3e4)==0x206840&&read_word(r+0x3e8)==0x2092c0&&
+   read_word(r+0x4b8)==0x232240&&read_word(r+0x4bc)==0x233880&&
    read_word(r+0x4e0)==2318272&&read_word(r+0x4e4)==2326720&&
    read_word(r+0x1c0)==1757760&&read_word(r+0x1c4)==1764032);
  const gh_game_mt before=e->b.init->random;
@@ -15,14 +18,15 @@ static void r101_linked_partner(const uint8_t *elf,size_t elf_bytes,gh_enemy_act
  *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=model,.work=e->b.work,
   .resource=r,.resource_bytes=e->resource.file_extent,.ik_globals=ik,
   .effect=landing_release,.context=&release,.sound=death_voice,.sound_context=&voice}};
- model->motion_owner=m;word_at(p+0x2f4,0x61600);p[0x17c3]=0;
+ model->motion_owner=m;word_at(p+0x2f4,combo?0x61600:md1?0x600:0x6c00);p[0x17c3]=0;
+ enemy->b.canonical_rate=NULL;word_at(p+0x570,0xffff);
  word_at(p+0x548,0x004a004a);word_at(p+0x54c,0);word_at(p+0x5a8,0x3f800000);
  word_at(p+0x16d0,0x04200002);word_at(p+0x16d4,0x08000000);
  gh_actor_motion_call old={0};
- C(!gh_actor_motion_call_open_parameters_002a8578(&old,m,&m->b,read_word(r+0x4e0),
-   read_word(r+0x4e4),0,2,0,0)&&!gh_actor_motion_call_step_002a8578(&old));
+ C(!gh_actor_motion_call_open_parameters_002a8578(&old,m,&m->b,read_word(r+row),
+   read_word(r+row+4),0,combo?2:10,0,!combo)&&!gh_actor_motion_call_step_002a8578(&old));
  word_at(p+0x2f4,0x6500);word_at(p+0x570,7);word_at(p+0x574,2);
- for(unsigned bad=0;bad<13;bad++){
+ for(unsigned bad=0;bad<16;bad++){
   gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x2311a8};
   const gh_actor_motion saved=*m;const gh_object_view resource=e->resource;
   const gh_enemy_request request=e->request;
@@ -30,7 +34,7 @@ static void r101_linked_partner(const uint8_t *elf,size_t elf_bytes,gh_enemy_act
   case 0:e->published=0;break;
   case 1:e->request.entry_number++;break;
   case 2:e->resource.source.owner=NULL;break;
-  case 3:m->original_call.release_previous=1;break;
+  case 3:m->original_call.release_previous^=1;break;
   case 4:m->original_call.candidate_offset++;break;
   case 5:m->motion.offset=m->original_call.motion_offset=read_word(r+0x4cc);break;
   case 6:m->b.borrowed_resource_handle=1;break;
@@ -38,8 +42,17 @@ static void r101_linked_partner(const uint8_t *elf,size_t elf_bytes,gh_enemy_act
   case 8:p[0x2f7]=1;break;
   case 9:word_at(p+0x2f4,0x1600);break;
   case 10:p[0x17c3]=1;break;
-  case 11:e->request.flags=0;break;
+  case 11:e->request.flags^=1;break;
   case 12:p[0x2f6]=2;break;
+  case 13:m->original_call.blend_frames=m->blend_frames=5;break;
+  case 14:e->request.appearance^=1;break;
+  case 15:{
+   const unsigned foreign=md1?0x3e4:0x4b8;
+   m->motion.offset=m->original_call.motion_offset=read_word(r+foreign);
+   m->sequence_offset=m->original_call.candidate_offset=read_word(r+foreign+4);
+   m->blend_frames=m->original_call.blend_frames=10;m->original_call.release_previous=1;
+   break;
+  }
   }
   C(gh_enemy202_move_00208be0(&denied,enemy,player,elf,elf_bytes)&&
     !denied.substate67_motion.active&&!voice.attempts&&!release.attempts);
@@ -48,7 +61,7 @@ static void r101_linked_partner(const uint8_t *elf,size_t elf_bytes,gh_enemy_act
  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x2311a8};
  gh_actor_motion_call *call=&move.substate67_motion;
  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes));
- if(move.frontier!=0x306200)fprintf(stderr,"partner pc%X stage%u\n",move.frontier,move.substate67_stage);
+ if(move.frontier!=0x306200)fprintf(stderr,"partner row%X pc%X stage%u\n",row,move.frontier,move.substate67_stage);
  C(move.frontier==0x306200&&release.attempts==1&&!voice.attempts&&call->release_previous&&
    call->motion_offset==read_word(r+0x1c0)&&call->candidate_offset==read_word(r+0x1c4)&&
    !call->start_frame_bits&&call->blend_frames==10&&!call->flags);
@@ -87,5 +100,18 @@ static void r101_linked_partner(const uint8_t *elf,size_t elf_bytes,gh_enemy_act
     read_word(p+0x430)==sample&&voice.attempts==2&&release.attempts==2&&
     !memcmp(&before,&e->b.init->random,sizeof(before)));
  }
- puts("PASS R101 MD1 linked partner 2311A8: combo interruption, full response, release and voice retry, phase1 and stale owner/call rejection");
+}
+
+static void r101_linked_partner(const uint8_t *elf,size_t elf_bytes,gh_enemy_actor *enemy,
+ const gh_title_player_view *player,const gh_motion_ik_globals *ik)
+{
+ if(enemy->entry.request.dependency_kind==0x203){
+  r101_linked_partner_row(elf,elf_bytes,enemy,player,ik,0x4e0);
+  r101_linked_partner_row(elf,elf_bytes,enemy,player,ik,0x4b8);
+  puts("PASS R101 MD1 linked partner 2311A8: combo and approach, full response, stale owner/call rejection");
+ }else{
+  for(unsigned row=0x3c4;row<=0x3ec;row+=8)
+   r101_linked_partner_row(elf,elf_bytes,enemy,player,ik,row);
+  puts("PASS R101 MD0 linked partner 2311A8: all six 23C6A4 rows, full response, release and voice retry");
+ }
 }

@@ -8902,6 +8902,9 @@ static int is_unarmed_default_recovery(const gh_enemy202_move *s, const uint8_t 
         !held && !room_weapon;
 }
 
+/* 43B0E0 selects these adjacent MOT/SEQ pairs after the 23C6A4 draw. */
+static const uint16_t default_6c_rows[]={0x3c4,0x3cc,0x3d4,0x3dc,0x3e4,0x3ec};
+
 /* Shared 23B968/23C620 recovery dispatch, native phase 0/1. */
 static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8_t *p)
 {
@@ -9062,7 +9065,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             /* 43AF58 -> 23CFF0 shares 23C168's low-bit pair. */
             s->reaction_resource_offset=(uint16_t)((random&1u)?0x1d68:0x1d70);
         }else if(substate6c){
-            s->reaction_resource_offset=(uint16_t)(0x3c4+8*(random%6u));
+            s->reaction_resource_offset=default_6c_rows[random%6u];
             /* 23D100 selects the weapon row after the default draw. */
             if(p[0x2f7]||r101_held||r102_armed_6c||r100_armed_6c)s->reaction_resource_offset=0x3e4;
         }else{
@@ -12499,22 +12502,37 @@ static int linked_partner_own_resource(const gh_actor_motion_bindings *b)
         !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known;
 }
 
-/* 26EC60 changes only the four action bytes. The R101 partner still
- * owns 21FD50's final 4E0/4E4 call (blend 2, no release). Opening
- * 231254 clears that receipt before releasing the old attachments. */
-static int registered_em03_linked_partner(const gh_enemy202_move *s,const uint8_t *p,int binding)
+/* 26EC60 replaces only the action bytes. Authenticate the interrupted
+ * call before 231254 clears its receipt. 213AD0 and 23D134 release
+ * the previous sequence, unlike 21FD50's final combo binding. */
+static int linked_partner_predecessor(const gh_enemy202_move *s,uint16_t flags)
+{
+    if(s->runtime.entry->request.dependency_kind==0x203){
+        if(bound_recovery_row(s,0x4e0))return registered_motion_invocation(s,0,2,flags,1,0);
+        return bound_recovery_row(s,0x4b8)&&completed_registered_motion_call(s,0,10,flags);
+    }
+    if(!completed_registered_motion_call(s,0,10,flags))return 0;
+    for(unsigned i=0;i<sizeof(default_6c_rows)/sizeof(*default_6c_rows);i++)
+        if(bound_recovery_row(s,default_6c_rows[i]))return 1;
+    return 0;
+}
+
+static int registered_r101_linked_partner(const gh_enemy202_move *s,const uint8_t *p,int binding)
 {
     const gh_enemy_entry *entry=&s->enemy->entry;
     const gh_actor_motion *motion=&s->enemy->motion.motion;
     const gh_actor_motion_call *call=&s->substate67_motion;
-    if(!entry->b.work||!r101_em03_stamp13(entry->b.work->room,p)||
-       entry->request.flags!=1||entry->request.dependency_flags||entry->request.appearance||
-       half(p+0x2fe)!=0x202||!registered_linked_motion_owner(s,p,0x4e8)||
+    const gh_enemy_request *request=&entry->request;
+    const int em03=request->dependency_kind==0x203;
+    if(!entry->b.work||entry->b.work->room!=0x101||request->dependency_flags||
+       request->flags!=(em03?1u:0u)||request->appearance!=(em03?0:4)||p[0x1650]!=request->appearance||
+       !gh_enemy202_is_room_supported_profile(request,entry->b.work->room)||
+       !registered_linked_motion_owner(s,p,0x1c8)||
        !linked_partner_own_resource(&motion->b)||!gh_enemy_entry_model_has_registered_resource(motion->b.model))
         return 0;
     const uint16_t flags=p[0x17c3]?2:0;
     if(!binding)return bound_recovery_row(s,0x1c0)&&completed_registered_motion_call(s,0,10,flags);
-    if(!call->active)return bound_recovery_row(s,0x4e0)&&registered_motion_invocation(s,0,2,flags,1,0);
+    if(!call->active)return linked_partner_predecessor(s,flags);
     return recovery_call_has_row(s,0x1c0)&&!call->complete&&call->release_previous&&
         call->next.model==motion->b.model&&call->next.work==entry->b.work&&linked_partner_own_resource(&call->next)&&
         call->next.resource_bytes==entry->resource.file_extent&&!call->start_frame_bits&&
@@ -12533,13 +12551,13 @@ static gh_actor_motion_status advance_formation_partner_002311a8(gh_enemy202_mov
     const int opening_partner=work&&work->room==0x100&&actor->original_vtable214==0x4479c8&&
         half(p+0x2fe)==0x202&&word(p+0x564)==0x203&&half(p+0x640)==19&&
         !p[0x1650]&&!word(p+0x16c4)&&half(p+0x2f4)==0x6500&&p[0x2f6]<=1&&!p[0x2f7];
-    /* 2311EC takes the default 1C0 row for 203. After 2705D8 has
+    /* 2311EC takes the default 1C0 row for 200 and 203. After 2705D8 has
      * committed its next action, retries still belong to this Move. */
     const uint32_t dependency=word(p+0x564);
     const unsigned stage=s->substate67_stage?s->substate67_stage:(p[0x2f6]?STEP:BIND);
-    const int registered_partner=dependency==0x203?
+    const int registered_partner=(dependency==0x200||dependency==0x203)?
         (stage<BIND||stage>CHOOSE||word(p+0x2f4)==(stage<=VOICE?0x6500u:0x16500u))&&
-        registered_em03_linked_partner(s,p,stage==BIND):
+        registered_r101_linked_partner(s,p,stage==BIND):
         (dependency==0x214||dependency==0x215)&&registered_linked_motion_owner(s,p,0x1c8);
     if((!registered_partner&&!r100_at2_formation(work,p)&&!opening_partner)||p[0x2f7])
         return stop(s,0x2311a8,GH_ACTOR_MOTION_UNSUPPORTED);

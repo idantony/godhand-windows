@@ -79,7 +79,8 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
 {
  static const struct {uint16_t room,dependency;uint8_t appearance,stamp;uint32_t flags;} cases[]={
   {0x100,0x200,5,10,0x04000000u},{0x100,0x202,9,18,0x14000004u},
-  {0x100,0x203,5,11,0x04000000u},{0x101,0x203,1,0,0},{0x101,0x203,0,13,1}
+  {0x100,0x203,5,11,0x04000000u},{0x101,0x203,1,0,0},{0x101,0x203,0,13,1},
+  {0x101,0x200,4,12,0}
  };
  for(unsigned d=0;d<sizeof(cases)/sizeof(*cases);++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
@@ -110,7 +111,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
-  if(d==4){
+  if(d==4||d==5){
    r101_linked_partner(elf,elf_bytes,enemy,&player,&ik);
    goto cleanup;
   }
