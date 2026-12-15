@@ -1801,6 +1801,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
 static int r100_stamp19_om307_reaction(const gh_enemy_entry *,const uint8_t *);
 static int registered_em0a_om307_fall(const gh_enemy202_move *,const uint8_t *);
 
+static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int bound_recovery_row(const gh_enemy202_move *,size_t);
 
 static int registered_md2_getup_pending(const gh_enemy202_move *s)
@@ -2040,6 +2041,17 @@ static int r100_om307_knockdown_death_owner(const gh_enemy202_move *s,const uint
 {
     return s->dispatch_pc==0x25e600&&s->pending_ai_pc==0x25ed00&&
         half(p+0x2f4)==0x0102&&p[0x2f6]<=1&&!p[0x2f7]&&r100_om307_md1_owner(s,p);
+}
+
+/* The original 254450 motion may still own its last part-zero effect
+ * after 274FE8 has selected a new mode. Check that invocation directly. */
+static int registered_em27_landing_sequence(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(s->dispatch_pc!=0x24c0f0||s->pending_ai_pc!=0x254450||
+    !registered_em27_resource_owner(s,p)||!s->runtime.motion)return 0;
+ const unsigned flags=s->runtime.motion->original_call.flags;
+ return (flags==0||flags==2)&&completed_registered_motion_call(s,0,3,flags)&&
+    (bound_recovery_row(s,0x5c0)||bound_recovery_row(s,0x5c8));
 }
 
 static int r100_om307_landing_sequence(const gh_enemy202_move *s,const uint8_t *p)
@@ -2594,7 +2606,8 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
         word(p+0x2f4)==0x02030801u;
     const int grenade=s->pending_ai_pc==0x254450&&r101_grenade_knockdown(s->enemy,p);
     const int blowaway=s->pending_ai_pc==0x254450&&
-        (r102_gate_em0a(work,p)||r200_landing||grenade||r100_om307_landing_sequence(s,p)||registered_em0a_recovery_tail(s,p));
+        (r102_gate_em0a(work,p)||r200_landing||grenade||r100_om307_landing_sequence(s,p)||
+         registered_em27_landing_sequence(s,p)||registered_em0a_recovery_tail(s,p));
     if(!(blowaway||em0a_formation||bound_em0a_charge_followup(s,p)||
          (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00))||
          (s->dispatch_pc==0x24c0f0&&(s->pending_ai_pc==0x253de8||getup||
@@ -2690,7 +2703,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
         ((s->pending_ai_pc==0x254450&&((state==0x0801&&p[0x2f6]==3&&p[0x2f7]==2)||
            (state==0x0d01&&!p[0x2f6]&&!p[0x2f7])))||
          (s->pending_ai_pc==0x257948&&state==0x0d01&&p[0x2f6]==1&&!p[0x2f7]));
-    return r100_om307_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
+    return r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
         bound_em0a_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
         (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
                                    s->pending_ai_pc==0x25f1f0))||
@@ -2897,7 +2910,6 @@ static int registered_exchanged_pickup_owner(const gh_enemy202_move *,const uint
 static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
-static int registered_em27_resource_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_exchanged_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 

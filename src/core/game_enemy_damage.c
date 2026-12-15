@@ -1012,6 +1012,18 @@ static int registered_card_turn_square(const gh_enemy_actor *enemy,const gh_titl
     arena_motion_sample(m,p,0x1b8,5,6,half(p+0x3ac));
 }
 
+/* After 20B960 the state no longer identifies the interrupted action.
+ * Check the still-bound turn, the published Give and the saved HP pair. */
+int gh_enemy_em27_airborne_turn_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player||!enemy->entry.object.view.bytes||!registered_card_turn_square(enemy,player))return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes,*hit=enemy->hitareas.units[0].bytes;
+ const unsigned flags=half(p+0x3ac),power=flags&0x100u?6u:3u;
+ return word(p+0x2f4)==0x01000801u&&(flags&0x20u)&&word(hit+0x44)==0x00070064u&&
+    word(hit+0x4c)==3&&word(p+0x17b4)==power&&half(p+0x54a)&&
+    word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17ac)<=half(p+0x548);
+}
+
 /* The OM361 overrides at 213398, 213A58, 214110 and 214BA0
  * all select empty flag tracks. A sidestep with variant 2 draws its
  * side once at entry. Preserve the selected pair after Take commits. */

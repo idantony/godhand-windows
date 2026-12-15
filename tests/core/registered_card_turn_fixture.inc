@@ -1,6 +1,7 @@
 /* The actual R101 factory and collision pair supply the owner and packet.
  * Vary only the sampled 1B8 turn and the independently seeded counter. */
-static void check_registered_card_turn(gh_enemy_actor *enemy,gh_title_player_view *player)
+static void check_registered_card_turn(gh_enemy_actor *enemy,gh_title_player_view *player,
+ const uint8_t *elf,size_t elfBytes)
 {
  gh_game_init_state *init=enemy->entry.b.init;
  gh_actor_motion *m=&enemy->motion.motion,old=*m;
@@ -22,7 +23,7 @@ static void check_registered_card_turn(gh_enemy_actor *enemy,gh_title_player_vie
    !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  const gh_actor_motion bound=*m;
  uint8_t baseline[0x1980];memcpy(baseline,a,sizeof(baseline));
- uint32_t pc=0;
+ uint32_t pc=0;unsigned mirrors=0,landings=0;
  /* The room script normally assigns the card after factory entry. Supply
   * that post-script item here, without running the room script in this test. */
  for(unsigned trial=0;trial<71;trial++){
@@ -81,8 +82,50 @@ static void check_registered_card_turn(gh_enemy_actor *enemy,gh_title_player_vie
   gh_game_mt next=init->random;const uint32_t hp=word(a+0x548);
   C(!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&word(a+0x548)==hp&&
     word(a+0x16e8)==5&&!memcmp(&next,&init->random,sizeof(next)));
+  if(word(a+0x2f4)==0x01000801u){
+   C(gh_enemy_em27_airborne_turn_post(enemy,player));
+   const uint32_t power=word(a+0x17b4);
+   put(a+0x17b4,power+1);C(!gh_enemy_em27_airborne_turn_post(enemy,player));put(a+0x17b4,power);
+   m->original_call.release_previous=0;C(!gh_enemy_em27_airborne_turn_post(enemy,player));m->original_call.release_previous=1;
+   gh_game_mt expected=next;uint32_t side,unused;
+   C(!gh_game_mt_next_0030f348(&expected,&side)&&!gh_game_mt_next_0030f348(&expected,&unused));
+   stamp9_6b_sound_probe sound={.pause=1};
+   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
+   gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0};
+   status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
+   if(!status||move.frontier!=0x2cba48)fprintf(stderr,"CARD_TURN air sample%u status%u pc%08X phase%u side%u flags%X power%u prior%u\n",
+       frame,status,move.frontier,move.state1_phase,side&1,word(a+0x3ac)&0xffff,power,word(a+0x17ac));
+   C(status&&move.frontier==0x2cba48&&sound.calls==1&&sound.bank==1);
+   C(word(a+0x5c4)==0x3d1fbe77u&&a[0x17c3]==(side&1u)&&a[0x1867]==1);
+   C(m->motion.offset==word(resource->bytes+0x5b8)&&m->sequence_offset==word(resource->bytes+0x5bc)&&
+     m->original_call.blend_frames==3&&m->original_call.flags==(side&1u?2u:0u)&&m->original_call.release_previous);
+   C(!memcmp(&expected,&init->random,sizeof(expected)));
+   status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
+   C(status&&move.frontier==0x2cba48&&sound.calls==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+   mirrors|=1u<<(side&1u);
+   /* Simulate only the result of the floor ray decision. The real Move
+    * must carry its launch invocation into either floor dispatch. */
+   const int recover=frame&1;
+   a[0x2f6]=recover?4:2;
+   sound.pause=0;
+   uint32_t facing;
+   C(!gh_game_mt_next_0030f348(&expected,&facing));
+   if(!recover)C(!gh_game_mt_next_0030f348(&expected,&unused));
+   move=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0};
+   status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
+   const size_t row=recover?0x5c8:0x5c0;
+   if(a[0x2f6]!=(recover?5:3)||!status||move.frontier!=0x26ef60)fprintf(stderr,"CARD_TURN floor sample%u status%u pc%08X phase%u step%u bound%u mirror%u row%X\n",
+       frame,status,move.frontier,move.state1_phase,a[0x2f6],m->sequence_valid,facing&1,move.reaction_resource_offset);
+   /* Camera deliberately unbound. Stop after Move sampled the floor clip. */
+   C(status&&move.frontier==0x26ef60);
+   C(a[0x2f6]==(recover?5:3)&&m->motion.offset==word(resource->bytes+row)&&
+     m->sequence_offset==word(resource->bytes+row+4)&&m->original_call.flags==(facing&1u?2u:0u));
+   C(!memcmp(&expected,&init->random,sizeof(expected))&&word(a+(recover?0x54c:0x600))==(recover?0x41200000u:0x3f800000u));
+   landings|=1u<<(2*recover+(facing&1u));
+  }
  }
+ C(mirrors==3&&landings==15);
  *m=old;memcpy(a,actor,sizeof(actor));memcpy(take->bytes,packet,sizeof(packet));
  memcpy(init->heat,heat,sizeof(heat));init->random=saved_rng;
- puts("PASS R101 linked turn, all 61 integer flag samples, published Square, 9 invalid samples and pressure retry");
+ puts("PASS R101 linked turn, all 61 integer flag samples, published Square, pressure retry, 9 invalid samples, both air mirrors and floor choices");
 }
