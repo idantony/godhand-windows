@@ -30,7 +30,18 @@ static void trace_retirement_refs(const gh_room_death_dispatch *state,
 {
  const gh_om_factory *factory=b->door.factory;
  const gh_boot_work *work=factory?factory->bindings.work:NULL;
- if(!work||work->room!=0x100||!actor||!actor->bytes||actor->size<0x300)return;
+ if(!work||!actor||!actor->bytes||actor->size<0x300)return;
+ /* Stop-only QA. Keep the original R100 record intact for earlier traces. */
+ if(work->room!=0x100){
+  const uint8_t *p=actor->bytes;
+  fprintf(stderr,"QA_RETIRE_BLOCK {\"where\":\"%s\",\"room\":%u,\"work_clock\":%u,\"handle\":%u,"
+   "\"kind\":%u,\"closing\":%d,\"flags250\":%u,\"state\":%u,\"dependency\":%u,\"stamp\":%u}\n",
+   where,work->room,word((const uint8_t *)work+0x210),handle,word(p+0x2fc)>>16,
+   closing,word(p+0x250),word(p+0x2f4),actor->size>=0x568?word(p+0x564):0,
+   actor->size>=0x642?(unsigned)(p[0x640]|(p[0x641]<<8)):0);
+  gh_effect_create_trace_actor_refs_qa(b->effects,actor,where,handle);
+  return;
+ }
  const gh_om_object *om=NULL;
  for(size_t i=0;factory&&i<factory->count;i++)
   if(factory->objects[i].handle==handle&&factory->objects[i].view.bytes==actor->bytes){
