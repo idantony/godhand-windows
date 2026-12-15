@@ -4964,9 +4964,13 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     /* Beyond the last 264204 band, 262AA8 still runs the common timers,
      * home-range and facing checks. Validate the issued unarmed pair
      * before using this path, even if the chooser has changed +2F4. */
-    const int md1_far=distance>144.0f&&registered_md1_walk_owner(s,p,0)&&
+    const float home_timer=number(word(p+0x16c0));
+    /* 262AF8 tests the pending return before the distance selector.
+     * 26E588 may already have changed the mode during a turn. */
+    const int md1_choice=((distance>144.0f&&registered_md1_walk_owner(s,p,0))||
+        (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
         em02_locomotion_call(s,0);
-    const int locomotion=md1_far||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
+    const int locomotion=md1_choice||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
     if((canonical_em00||locomotion)&&number(word(p+0x16c0))<=0){
         /*274150 is originally a no-op outside200/204. Reuse its existing
          * scene-region consumer there before reading override1734. */

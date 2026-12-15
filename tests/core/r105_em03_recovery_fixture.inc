@@ -198,6 +198,27 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
     m->sequence_offset==word(m->b.resource+0x64c)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  }
  puts("PASS registered MD1 far idle to approach, stale call and timer rejection, retry");
+ /* 26E588 may have started the home timer while 214298 was
+  * turning. On return to 262AA8 the completed turn still owns C1. */
+ for(unsigned side=0;side<2;side++){
+  const unsigned row=side?0x684:0x67c;
+  put(a+0x2f4,0x1010800);put(a+0x16c4,6);put(a+0x16d0,0x04200000);put(a+0x16d4,0x08000001);
+  put(a+0x16c0,0x43db0000);put(a+0x618,side?0x41e8fc8a:0x4342ce8a);
+  gh_actor_motion_call turn={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&turn,m,&m->b,word(m->b.resource+row),
+     word(m->b.resource+row+4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&turn)&&turn.complete);
+  gh_enemy202_move home={.stage=10,.pending_ai_pc=0x214298,.substate67_stage=56};
+  m->original_call.blend_frames=10;
+  C(gh_enemy202_move_00208be0(&home,enemy,&player,elf,elfBytes)&&home.frontier==0x262aa8&&
+    home.substate67_stage==56&&word(a+0x2f4)==0x1010800);
+  m->original_call.blend_frames=5;
+  for(unsigned retry=0;retry<2;retry++){
+   C(gh_enemy202_move_00208be0(&home,enemy,&player,elf,elfBytes)&&home.frontier==0x26ef60&&
+     word(a+0x2f4)==0x1300&&word(a+0x16c4)==6&&word(a+0x16c0)==0x43db0000&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
+ }
+ puts("PASS registered MD1 turns into timed home walk, both ranges and retry");
  free(pl);
  C(!gh_enemy_ems_release_native(&owner,&pc));
 }
