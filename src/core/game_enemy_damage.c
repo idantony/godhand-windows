@@ -1084,6 +1084,22 @@ static int md0_attack_sample(const gh_actor_motion *m,const uint8_t *p,
  return 0;
 }
 
+/* 227 selects 213198/213794/213F68/21487C before the held overrides.
+  * The unarmed C1 uses +4 (including C4, not C8). Sidestep variant 2
+  * retains either side chosen at entry, even after the action is reset. */
+static int em27_stride_sample(const gh_actor_motion *m,const uint8_t *p,unsigned action,int post)
+{
+    static const struct {unsigned action,row;} strides[]={
+        {0x10500,0xb0},{0x10600,0xc0},{0x10700,0xb8},{0x01010700,0xb8},
+        {0x10900,0xcc},{0x01010900,0xd4}};
+    for(unsigned i=0;i<sizeof(strides)/sizeof(*strides);i++){
+        const unsigned row=strides[i].row;
+        if((post||action==strides[i].action||(action==0x02010900u&&(row==0xcc||row==0xd4)))&&
+           arena_motion_sample(m,p,row,10,0,0))return 1;
+    }
+    return 0;
+}
+
 /* The published Give can arrive on either side of a SEQ boundary.
  * Keep checking the retained attack after damage replaces the action.
  * 20A4CC and the active Give windows have their own continuations. */
@@ -1108,7 +1124,13 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
   * flag tracks. Preserve the issued pair after 20A178 sets action 1. */
  const int resting=((action==0x10000||action==1)&&arena_motion_sample(m,p,0x98,10,0,0))||
     ((action==0x30000||action==1)&&arena_motion_sample(m,p,0xb0,10,0,0))||
-    ((action==0x16c00||action==1)&&default_6c_sample(m,p));
+    ((action==0x16c00||action==1)&&default_6c_sample(m,p))||
+    em27_stride_sample(m,p,action,action==1);
+ /* 21FD50 latches +5FC on the first active Give and clears 400.
+  * The trailing clear interval still belongs to the issued attack. */
+ if(!resting&&(action==0x11600||action==1)&&!flags&&word(p+0x5fc)==1&&
+    (!check_status||(word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u))&&
+    arena_motion_sample_flags(m,p,0x138,10,m->flags,8,0))return 1;
  if(check_status&&(word(p+0x16d0)!=(resting?0x04200402u:0x04200002u)||
     word(p+0x16d4)!=(resting?0x08000000u:0x08000400u)))return 0;
  if(resting)return 1;
@@ -1280,13 +1302,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     if(action!=((flags&0x120u)?0x701u:0x101u)||!half(p+0x54a)||word(p+0x17b4)!=power||
        word(p+0x17ac)!=half(p+0x54a)+power*(enemy->entry.b.init->heat[0x10]?2u:1u))return 0;
  }
- /* 227 selects 213198/213794/213F68/21487C before the held overrides.
-  * The unarmed C1 uses +4 (including C4, not C8). Sidestep variant 2
-  * retains either side chosen at entry, even after the action is reset. */
  if(word(p+0x16d0)==0x04200402u){
-    static const struct {unsigned action,row;} strides[]={
-        {0x10500,0xb0},{0x10600,0xc0},{0x10700,0xb8},{0x01010700,0xb8},
-        {0x10900,0xcc},{0x01010900,0xd4}};
     if(word(p+0x16d4)!=0x08000000u||flags)return 0;
     /* Mode 8: 4366B0 -> 218D04, 436774 -> 218D5C. With no 6EC
      * override 2193B0 issues C0/C8, distinct from 213794's C0/C4.
@@ -1294,12 +1310,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     if((post||action==0x11300u)&&gh_registered_exchanged_pickup_owner(&enemy->entry,m)&&
        arena_motion_sample_pair(m,p,0xc0,0xc8,10,m->flags,0,0))return 1;
     if((post||action==0x16c00u)&&default_6c_sample(m,p))return 1;
-    for(unsigned i=0;i<sizeof(strides)/sizeof(*strides);i++){
-        const unsigned row=strides[i].row;
-        if((post||action==strides[i].action||(action==0x02010900u&&(row==0xcc||row==0xd4)))&&
-           arena_motion_sample(m,p,row,10,0,0))return 1;
-    }
-    return 0;
+    return em27_stride_sample(m,p,action,post);
  }
  if(!card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u)return 0;
  if((post||action==0x10101u)&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
@@ -5016,16 +5027,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const unsigned kick_flags=half(p+0x3ac),kick_power=kick_flags&0x100u?24u:12u;
     const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
         word(p+0x560)==0x3c3&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
-        (word(p+0x2f4)==0x11500||word(p+0x2f4)==0x11600)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
         !(kick_flags&~0x9d0u)&&number(p+0x1734)<=0&&number(p+0x1740)<=0&&number(p+0x17cc)<=0&&
         (call->phase||kick_power!=24||!half(p+0x17ca))&&
         (call->phase<3?half(p+0x54a)>kick_power:
            half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power)&&
         enemy->motion.motion.sequence_time>=0&&enemy->motion.motion.sequence_time<enemy->motion.motion.motion.frames&&
-        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
         owned_reaction_invocation_flags(enemy,2)&&enemy->motion.motion.blend_frames==10&&
-        md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags);
+        (((word(p+0x2f4)==0x11500||word(p+0x2f4)==0x11600)&&
+          word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
+          md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags))||
+         (word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
+          em27_stride_sample(&enemy->motion.motion,p,word(p+0x2f4),0)));
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
