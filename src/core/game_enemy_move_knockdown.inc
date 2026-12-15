@@ -201,7 +201,10 @@ static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
        entry->resource.file_extent<0x5f0||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
        word(p+0x6f0)||word(p+0x708))return 0;
     const unsigned hp=half(p+0x54a),prior=word(p+0x17ac),power=word(p+0x17b4);
-    if(!prior||prior>half(p+0x548)||
+    /* 20B988 -> 20DA18 can publish another Give12 after lethal
+     * contact. Only reuse a zero saved HP on the bound fall, or on
+     * its already selected exit. A new Take still needs its prior HP. */
+    if((!prior&&!p[0x2f6]&&s->state1_phase<=6)||prior>half(p+0x548)||
        (hp?(!positive_hp(p)||(power!=24&&!(p[0x2f6]&&power==12))||prior!=hp+power):(power!=12||prior>12||p[0x17c3])))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (hp?(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401):half(p+0x2f4)==0x0102);

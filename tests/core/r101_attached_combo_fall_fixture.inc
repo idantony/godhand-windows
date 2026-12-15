@@ -121,6 +121,15 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
    }
   }
   if(!detach&&frame==2)CHECK(!check_md1_retake(enemy,&player->view,held));
+  if(detach&&frame==2){
+   gh_enemy202_hit_call again={0};uint32_t pc=0;
+   memset(p+0x54c,0,4);memcpy(p+0x17ca,&(uint16_t){7},2);
+   int rc=gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc);
+   if(rc||!again.reacted)fprintf(stderr,"MD1 fall rehit pc%X phase%u hp%u previous%u power%u\n",
+     pc,again.phase,death_half(p+0x54a),word(p+0x17ac),word(p+0x17b4));
+   CHECK(!rc&&again.phase==5&&again.reacted&&word(p+0x2f4)==0x10701&&
+     !word(p+0x17ac)&&word(p+0x17b4)==12&&!death_half(p+0x54a));
+  }
   if(frame==13)CHECK(move.death_effect_create.complete&&move.death_effect_create.request.index==2);
   CHECK(!gh_se_voice_update(rig.voices));
  }
