@@ -191,14 +191,22 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     }
     if(!gh_enemy_em14_triangle_contact(s->enemy,s->player))return 0;
     if(!positive_hp(p)){
-        /* 253EC0 still reads the mirror at zero HP. A lethal Give12
-         * can interrupt a 24DD10 recoil or a regular 21F658 windup. */
+        /* 253EC0 still reads the mirror at zero HP. */
         if((word(p+0x16d0)&~0x1000u)!=0x04200002u||word(p+0x16d4)!=0x08001000u)return 0;
         /* 20B798 restarts the fall after a published hit on 0102p1.
          * At zero prior HP only that interrupted death can start 0701. */
         if(!word(p+0x17ac))return completed_registered_motion_call(s,0,5,flags)&&
             gh_actor_motion_twin_death_sample(s->runtime.motion,p);
         if(s->runtime.motion->blend_frames==2)return boss_counter_front_recoil(s,p);
+        /* Both 439E08/0C dispatch 235338. A lethal hit can interrupt
+         * its 1B4C/1B50 grab before the first active SEQ1 interval.
+         * Check the same issued C1 and windup as the 7000 counter. */
+        if(!half(p+0x3ac)){
+            const unsigned rank=heat_category(s);
+            const gh_actor_motion *m=s->runtime.motion;
+            return rank&&bound_recovery_row(s,0x1b4c)&&!p[0x436]&&m->motion.frames==66&&
+                number(word(p+0x430))==m->sequence_time+1.0f&&boss_counter_interrupted_motion(s,p,rank);
+        }
         return completed_registered_motion_call(s,0,10,flags)&&
             (gh_actor_motion_twin_attack_window(s->runtime.motion,p,0,0)||
              gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,0));

@@ -112,6 +112,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  const gh_object_view resource=entry->resource;
  const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0;
  const int lethal=!(word(p+0x548)>>16);
+ const uint32_t prior=word(p+0x17ac);
  const gh_game_mt saved=init->random;
  const uint32_t score=word(entry->b.save.bytes+0x1c);
  memset(entry->b.save.bytes+0x1c,0,2);
@@ -134,6 +135,22 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   p[0x16d4]^=2;
  }
  gh_hitarea_object *body=&enemy->hitareas.units[0];
+ if(lethal&&m->motion.offset==word(resource.bytes+0x1b4c)){
+  CHECK(prior==9&&m->sequence_time==15&&word(p+0x430)==0x41800000u);
+  for(unsigned bad=0;bad<3;++bad){
+   gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
+   /* A stale cursor, a completed clip, or a clear sample forged at
+    * the first active frame (26) cannot prove the grab windup. */
+   const float sample=bad==2?26:15,next=sample+(bad!=0);
+   p[0x436]=(uint8_t)(bad==1);m->sequence_time=sample;
+   memcpy(p+0x41c,&sample,4);memcpy(p+0x430,&next,4);
+   CHECK(gh_enemy202_move_00208be0(&probe,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     probe.frontier==0x24c0f0&&!probe.state1_phase&&!probe.substate67_motion.active&&
+     !memcmp(&saved,&init->random,sizeof(saved)));
+  }
+  p[0x436]=0;m->sequence_time=15;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){16},4);
+ }
  for(unsigned bad=0;bad<(lethal?13u:12u);bad++){
   gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
   if(!bad)++entry->resource.source.generation;
@@ -164,7 +181,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==9)p[0x17c3]^=1;
   if(bad==10)m->original_call.flags^=2;
   if(bad==11)--m->sequence_offset;
-  if(bad==12)p[0x17ac]=4;
+  if(bad==12)memcpy(p+0x17ac,&prior,4);
  }
  gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
  gh_se_mix mix;em14_fall_audio audio={.enemy=enemy};
@@ -199,7 +216,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
     * The 20DA18 early return must leave the same fall and draw no MT. */
    const gh_game_mt before=init->random;
    gh_enemy202_hit_call hit={0};uint32_t pc=0;
-   CHECK((word(p+0x3ac)&0xffff)==4&&word(p+0x17ac)==4&&word(p+0x17b4)==12);
+   CHECK((word(p+0x3ac)&0xffff)==4&&word(p+0x17ac)==prior&&word(p+0x17b4)==12);
    /* This fixture normally enters just after the actor tick. Verify
     * 20A2F4's cooldown refusal, then supply the expired three-tick timer. */
    CHECK(word(p+0x54c)==0x40400000u&&!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&!hit.phase);
