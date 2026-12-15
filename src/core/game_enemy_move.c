@@ -11369,19 +11369,37 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     const int recovery=!thrust&&bound_recovery_row(s,0x1a98);
     /* Both 439E08/0C enter 235338. The 23566C grab C1 uses 1B50 except
      * at rank five (1B54). The 23C92C recovery has a fixed SEQ. */
+    /* 4379D0/D4 select 220388 (EM14) and 21FF40 (EM15).
+     * Both retain their rank-specific pair through 221718. */
+    const unsigned stamp=half(p+0x640);
+    const size_t pair=stamp?0x138:0x1b24;
+    const int combo=!thrust&&stamp<2&&r->file_extent>=pair+12&&m->motion.offset==word(r->bytes+pair);
     if(!recovery&&!sidestep){
-        const size_t row=thrust?0x1b40:0x1b4c;
+        const size_t row=combo?pair:thrust?0x1b40:0x1b4c;
         if(r->file_extent<row+12||m->motion.offset!=word(r->bytes+row)||
            m->sequence_offset!=word(r->bytes+row+(rank==5?8:4)))return 0;
     }
     const size_t o=m->sequence_offset,n=r->file_extent;
-    const unsigned count=thrust?4:sidestep?0:recovery?1:2;
+    const unsigned count=combo?(stamp?8:6):thrust?4:sidestep?0:recovery?1:2;
     if(o>n||n-o<0x20||memcmp(r->bytes+o,"SEQ\0",4)||r->bytes[o+0x1b]!=1||
        half(r->bytes+o+0x12)!=count)return 0;
     const size_t table=half(r->bytes+o+0x10);
     if(table<0x20||table>n-o||n-o-table<count*8u)return 0;
     if(sidestep)return !p[0x436]&&m->motion.frames==26&&m->sequence_time<25;
     const uint8_t *interval=r->bytes+o+table;
+    if(combo){
+        /* 20D45C reads the last sample, not +430. Require the clear
+         * interval after SEQ100, before 1B24's 10 at 72. On 138 the
+         * overlapping C0 continues through 63 after 100 ends at 60. */
+        if(p[0x436]||m->motion.frames!=(stamp?96:78)||m->sequence_time>=m->motion.frames-1)return 0;
+        int recovered=0;
+        for(unsigned i=0;i<count;i++,interval+=8){
+            const unsigned first=half(interval),last=half(interval+2);
+            if(first>last||(m->sequence_time>=first&&m->sequence_time<=last))return 0;
+            if(word(interval+4)==0x100&&m->sequence_time>last)recovered=1;
+        }
+        return recovered;
+    }
     if(thrust){
         /* 20D45C declines once SEQ100 starts. +430 may already be 18
          * when the last completed sample at +41C is still 17. */
