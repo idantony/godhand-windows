@@ -3017,6 +3017,16 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         registered_attack_sequence(s,&short_record);
     const gh_actor_motion *return_motion=s->runtime.motion;
     const gh_object_view *return_resource=&enemy->entry.resource;
+    /* 2310AC follows only a nonzero 157C18 return. Runtime 227 uses the
+     * default 1B8/1BC pair and the 445E20 selector table's 2709E0 path. */
+    const int linked_turn_return=s->pending_ai_pc==0x230f20&&s->substate67_stage==233&&
+        word(p+0x2f4)==0x00014200u&&p[0x1864]<=1&&p[0x436]==1&&
+        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
+        completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&bound_recovery_row(s,0x1b8)&&
+        !return_motion->step_stage&&!return_motion->sequence_stage&&!return_motion->sequence_pending&&
+        return_motion->motion.frames==61&&word(p+0x430)==bits(60.0f)&&
+        return_motion->sequence_time<=60.0f&&return_motion->sequence_time>60.0f-return_motion->step_dt&&
+        word(p+0x41c)==bits(return_motion->sequence_time)&&half(p+0x3ac)==0x10;
     /* Retain the actual completed original invocation across frame resets. */
     const int registered_reaction_return=s->pending_ai_pc==0x24da80&&s->state1_phase==13&&
         mode==0x0101&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
@@ -3092,7 +3102,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int r101_em27_run_tail=r101_arena_em27(work,p)&&s->pending_ai_pc==0x213ea8&&
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
-        !r101_em27_run_tail&&
+        !r101_em27_run_tail&&!linked_turn_return&&
         !r101_em27_return&&!registered_armed_return&&!registered_turn_return&&!registered_unarmed_return&&!registered_short_return&&!registered_rear_return&&!registered_triangle_rear_return&&!registered_hold_return&&!registered_flip_return&&!registered_getup_return&&!registered_chase_return&&!registered_reaction_return&&!registered_counter_return&&!registered_evade_return&&!registered_grab_attempt_return&&!registered_pickup_return&&
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
