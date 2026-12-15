@@ -15,11 +15,48 @@ SPEC = importlib.util.spec_from_file_location('cpu_stops', SCRIPT)
 stops = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(stops)
 PC = '0020A7E0'
+PLAYER_PC = '0012C0F8'
 
 
 def strict(guard='hit.reaction', state=6400, **extra):
     return 'NATIVE_FRONTIER', dict(pc=PC, status=4, function='hit', guard=guard,
                                    stage=3, rank=1, receiver=dict(state=state), **extra)
+
+
+def view(kind, stamp, dependency, state, hp):
+    return dict(kind=kind, stamp=stamp, dependency=dependency, state=state, phase=1, variant=0,
+                state_word=state | 0x10000, hp=hp)
+
+
+def player_chain(move=0x4500, power=20, player_state=0):
+    reject = dict(pc=PLAYER_PC, room=259, stamp=5, source_kind=516, dependency=522,
+                  source_move=move, phase=1, registered_r200=0, take_flags=3, take_kind=66,
+                  take_power=power, take_bank=0, take_cue=246, residual=power // 4)
+    frame = dict(pc=PLAYER_PC, file='player.c', line=88, function='damage_frame', status=4,
+                 stage=10, damage_stage=4, room=259, work_clock=3, pending_known=True,
+                 damage=power - power // 4, pending_damage=power - power // 4, residual=power // 4,
+                 damage_kind=66, take_give=66, pending_give=66, take_binding_known=True,
+                 take_flags=3, take_program=246, take_power=power, take_bank=0,
+                 source_kind=516, source_stamp=5, source_dependency=522, source_sequence=2305,
+                 source_state=move | 0x10000, source_status=0, owner_status=0, source_is_player=False,
+                 take_owner_is_player=True, hp=84, state=player_state | 0x10000,
+                 source=view(516, 5, 522, move, 148), owner=view(256, None, None, player_state, 84),
+                 sound={'bank': 0, 'program': 291})
+    return (stops.TAKE, reject), (stops.PLAYER, frame)
+
+
+def enemy_chain(source_stamp=3, effect=46):
+    damage = dict(pc=PC, file='damage.c', line=1927, function='environment_hit')
+    caller = dict(pc=PC, file='move.c', line=500, function='hit', guard='enemy_take.caller',
+                  room=259, work_clock=3, stage=0, rank=1, status=4, source_is_player=False,
+                  receiver_guard_fields=dict(behavior=8, status=16, sequence_flags=1),
+                  receiver=view(516, 7, 515, 0, 74), source=view(516, source_stamp, 512, 769, 0),
+                  player=view(256, None, None, 8960, 100),
+                  contact=dict(effect=effect, power=10, bank=4294967295, program=0, flags=3))
+    move = dict(pc=PC, stage=2, status=4, room=259, stamp=7, dependency=515,
+                runtime_dependency=515, state=0, phase=1, variant=0, hp=74,
+                flags16d0=8, flags16d4=16, death_context={'sequence_flags': 1})
+    return (stops.DAMAGE, damage), (stops.STRICT, caller), (stops.ENEMY, move)
 
 
 class StopSummaryTests(unittest.TestCase):
@@ -28,7 +65,7 @@ class StopSummaryTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
-    def case(self, name, *markers, earlier=(), card='a', comparison=None, post=()):
+    def case(self, name, *markers, earlier=(), card='a', comparison=None, post=(), pc=PC, player=None):
         path = self.root / name
         path.mkdir()
         rows = []
@@ -36,7 +73,9 @@ class StopSummaryTests(unittest.TestCase):
             rows.append(f'QA_R200_APPLIED {tick - 1} 0 0 0 0 0 0 0 1')
             rows.extend(tag + ' ' + json.dumps(row) for tag, row in observations)
             state = dict(tick=tick, phase=int(tick == 3), room=259,
-                         frontier=PC if tick == 3 else '00000000')
+                         frontier=pc if tick == 3 else '00000000')
+            if tick == 3 and player is not None:
+                state['player'] = player
             rows.append('QA_NATIVE_STATE ' + json.dumps(state))
         rows.extend(post)
         rows.append('CPU replay host cleanup complete')
@@ -81,6 +120,81 @@ class StopSummaryTests(unittest.TestCase):
         self.assertEqual(short['marker']['line'], 4170)
         self.assertNotEqual(long['recorded_inputs']['card_manifest_sha256'],
                             short['recorded_inputs']['card_manifest_sha256'])
+
+    def test_take_uses_packet_and_source_not_cached_sound(self):
+        cases = [self.case(str(i), *chain, pc=PLAYER_PC) for i, chain in enumerate((
+            player_chain(), player_chain(move=0x1a00), player_chain(power=40), player_chain(player_state=2816)))]
+        result = stops.summarize(cases)
+        self.assertEqual(result['excluded'], [])
+        group, = result['groups']
+        self.assertEqual(group['reason']['tag'], stops.TAKE)
+        self.assertEqual(len(group['variants']), 4)
+        first = group['variants'][0]
+        self.assertEqual(first['runs'][0]['marker']['rejection'], player_chain()[0][1])
+        self.assertEqual(first['context']['take_program'], 246)
+        self.assertNotIn('sound.program', first['context'])
+        self.assertIn('move=0x4500', stops.summary_text(result))
+
+    def test_take_needs_consistent_terminal_frame_and_actors(self):
+        take, frame = player_chain()
+        cases = [self.case('missing', take, pc=PLAYER_PC),
+                 self.case('historical', take, earlier=[frame], pc=PLAYER_PC),
+                 self.case('reversed', frame, take, pc=PLAYER_PC),
+                 self.case('mixed', take, frame, (stops.ENEMY, dict(pc=PLAYER_PC, stage=2)), pc=PLAYER_PC),
+                 self.case('terminal', take, frame, pc=PLAYER_PC, player=[84, 1, 0, 0, 11, 1])]
+        for i, change in enumerate((dict(take_power=40), dict(source_stamp=7), dict(take_program=245),
+                                    dict(take_bank=False), dict(pending_damage=1), dict(pending_give=67),
+                                    dict(damage_stage=3), dict(work_clock=2), dict(source=None),
+                                    dict(source=dict(frame[1]['source'], phase=2)), dict(take_owner_is_player=1))):
+            cases.append(self.case(str(i), take, (stops.PLAYER, dict(frame[1], **change)), pc=PLAYER_PC))
+        result = stops.summarize(cases)
+        self.assertEqual(len(result['excluded']), len(cases))
+        self.assertFalse(result['frontier_evidence_args'])
+
+    def test_specific_damage_precedes_caller_and_separates_contact_variants(self):
+        cases = [self.case(str(i), *chain) for i, chain in enumerate((
+            enemy_chain(), enemy_chain(), enemy_chain(source_stamp=2), enemy_chain(effect=45)))]
+        result = stops.summarize(cases)
+        self.assertEqual(result['excluded'], [])
+        group, = result['groups']
+        self.assertEqual(group['reason']['function'], 'environment_hit')
+        self.assertNotIn('guard', group['reason'])
+        self.assertEqual([len(v['runs']) for v in group['variants']], [2, 1, 1])
+        first = group['variants'][0]
+        self.assertEqual(first['context']['source.stamp'], 3)
+        self.assertEqual(first['context']['receiver.stamp'], 7)
+        self.assertEqual(first['context']['contact.effect'], 46)
+        self.assertEqual(first['runs'][0]['marker']['line'], 1927)
+        self.assertEqual(first['runs'][0]['marker']['caller']['line'], 500)
+
+    def test_conflicting_or_partial_enemy_chains_never_earn_credit(self):
+        damage, caller, move = enemy_chain()
+        cases = [self.case('foreign', caller, move, earlier=[damage]),
+                 self.case('partial', damage, caller), self.case('late', caller, damage, move),
+                 self.case('double', damage, damage, caller, move),
+                 self.case('wrong_site', damage, strict()),
+                 self.case('no_contact', damage, (stops.STRICT, dict(caller[1], contact={})), move)]
+        for key in ('state', 'stamp', 'phase', 'runtime_dependency', 'hp', 'status', 'flags16d0', 'flags16d4'):
+            cases.append(self.case(key, damage, caller, (stops.ENEMY, dict(move[1], **{key: 0x99}))))
+        result = stops.summarize(cases)
+        self.assertEqual(len(result['excluded']), len(cases))
+        self.assertEqual(result['totals']['runs'], 0)
+
+    def test_guard_beats_caller_and_primary_site_must_agree(self):
+        _, caller, move = enemy_chain()
+        first = dict(caller[1], file='damage.c', line=42, guard='hit.source', call_effect=0)
+        caller[1]['call_effect'] = None  # phase zero only exposes effect at the inner guard
+        damage = (stops.DAMAGE, dict(pc=PC, function='hit', file='damage.c', line=42))
+        guard = (stops.STRICT, first)
+        changed = (stops.STRICT, dict(first, source=dict(first['source'], stamp=2)))
+        cases = [self.case('correct', damage, guard, caller, move),
+                 self.case('different_location', damage, (stops.STRICT, dict(first, line=43)), caller, move),
+                 self.case('different_source', damage, changed, caller, move),
+                 self.case('wrong_order', guard, damage, caller, move)]
+        result = stops.summarize(cases)
+        self.assertEqual(result['totals']['runs'], 1)
+        self.assertEqual(result['groups'][0]['reason']['guard'], 'hit.source')
+        self.assertEqual(result['groups'][0]['variants'][0]['context']['call_effect'], 0)
 
     def test_fallback_is_confined_to_terminal_frame(self):
         player = ('QA_PLAYER_FRAME_STOP', dict(pc=PC, stage=10, damage_stage=4, take_program=246,

@@ -13,7 +13,13 @@ cpu = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(cpu)
 watch = cpu.watch
 STRICT = 'NATIVE_FRONTIER'
-STOP_TAGS = (STRICT, 'QA_PLAYER_FRAME_STOP', 'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_STOP', 'QA_IMPACT_STOP')
+TAKE = 'QA_PLAYER_TAKE_REJECT'
+PLAYER = 'QA_PLAYER_FRAME_STOP'
+DAMAGE = 'QA_ENEMY_DAMAGE_STOP'
+ENEMY = 'QA_ENEMY_STOP'
+STOP_TAGS = (STRICT, TAKE, PLAYER, DAMAGE, ENEMY, 'QA_IMPACT_STOP')
+ACTOR = ('kind', 'stamp', 'dependency', 'state', 'phase', 'variant', 'hp')
+CONTACT = ('effect', 'power', 'bank', 'program', 'flags')
 
 
 def record(data):
@@ -108,32 +114,196 @@ def terminal_markers(path, terminal):
             raise ValueError('stop marker after terminal state')
         elif tag in STOP_TAGS and in_frame:
             row = record(body)
-            if (not isinstance(row.get('pc'), str) or row['pc'].upper() != terminal['frontier'].upper()
-                    or row.get('room') not in (None, terminal.get('room'))):
+            if not isinstance(row.get('pc'), str) or row['pc'].upper() != terminal['frontier'].upper():
                 raise ValueError('conflicting terminal marker')
+            for key, expected in (('room', terminal.get('room')), ('work_clock', terminal['tick']),
+                                  ('tick', terminal['tick'])):
+                if key in row and (type(row[key]) is not int or row[key] != expected):
+                    raise ValueError('conflicting terminal ' + key)
             if 'status' in row or tag == STRICT:
                 if type(row.get('status')) is not int or row['status'] <= 0:
                     raise ValueError('invalid rejection status')
+            if tag in (PLAYER, STRICT):
+                view = row.get('owner' if tag == PLAYER else 'player')
+                if tag == STRICT or row.get('take_owner_is_player') is True:
+                    check_player(view, terminal)
             markers.append((tag, row))
     if not ended or not markers:
         raise ValueError('no attributable stop in terminal window')
     return markers
 
 
-def classify(markers):
-    # First strict rejection precedes the generic caller for the same PC.
-    tag, row = min(markers, key=lambda pair: STOP_TAGS.index(pair[0]))
+def require(row, key, expected):
+    # In Python True == 1. Evidence must agree on both type and value.
+    if key not in row or json.dumps(row[key], sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError('missing or conflicting ' + key)
+
+
+def check_player(view, terminal):
+    # QA_NATIVE_STATE publishes HP and only the low three action bytes.
+    if not isinstance(view, dict) or view.get('state') is None:
+        return
+    if 'player' in terminal:
+        player = terminal['player']
+        if not isinstance(player, list) or len(player) != 6 or any(type(v) is not int for v in player):
+            raise ValueError('invalid terminal player')
+        require(view, 'hp', player[0])
+        require(view, 'state', player[3] | player[4] << 8)
+        require(view, 'phase', player[5])
+    if 'xyz' in terminal and view.get('position_bits') is not None:
+        require(view, 'position_bits', terminal['xyz'])
+
+
+def location(row):
+    for key in ('file', 'function'):
+        if not isinstance(row.get(key), str) or not row[key].strip() or not row[key].isprintable():
+            raise ValueError('missing or invalid ' + key)
+    if type(row.get('line')) is not int or row['line'] <= 0:
+        raise ValueError('missing or invalid line')
+
+
+def integers(row, keys):
+    if not isinstance(row, dict):
+        raise ValueError('missing marker object')
+    for key in keys:
+        if type(row.get(key)) is not int or not 0 <= row[key] <= 0xffffffff:
+            raise ValueError('missing or invalid ' + key)
+
+
+def actor(row, key, *, enemy):
+    view = row.get(key)
+    integers(view, ACTOR if enemy else ('kind', 'state', 'phase', 'variant', 'hp'))
+    if view['state'] > 65535 or view['phase'] > 255 or view['variant'] > 255:
+        raise ValueError('invalid ' + key + ' state')
+    require(view, 'state_word', view['state'] | view['phase'] << 16 | view['variant'] << 24)
+    return view
+
+
+def player_take(take, frame):
+    """The rejection reports the source move. The outer frame's state belongs to PL00."""
+    location(frame)
+    integers(take, ('room', 'stamp', 'source_kind', 'dependency', 'source_move', 'phase',
+                    'registered_r200', 'take_flags', 'take_kind', 'take_power', 'take_bank',
+                    'take_cue', 'residual'))
+    integers(frame, ('work_clock', 'status', 'source_sequence'))
+    source = actor(frame, 'source', enemy=True)
+    owner = actor(frame, 'owner', enemy=False)
+    for key, name in (('stamp', 'stamp'), ('source_kind', 'kind'), ('dependency', 'dependency'),
+                      ('source_move', 'state'), ('phase', 'phase')):
+        require(take, key, source[name])
+    if take['pc'].upper() != '0012C0F8' or take['registered_r200'] > 1 or type(frame.get('damage')) is not int:
+        raise ValueError('invalid player Take rejection')
+    expected = dict(function='damage_frame', status=4, stage=10, damage_stage=4, room=take['room'],
+                    pending_known=True, take_binding_known=True, take_owner_is_player=True,
+                    source_is_player=False, source_status=0, owner_status=0,
+                    source_kind=source['kind'], source_dependency=source['dependency'],
+                    source_stamp=source['stamp'], source_state=source['state_word'],
+                    state=owner['state_word'], hp=owner['hp'], pending_damage=frame['damage'],
+                    take_give=take['take_kind'], pending_give=take['take_kind'],
+                    damage_kind=take['take_kind'], take_program=take['take_cue'],
+                    **select(take, 'take_power', 'take_bank', 'take_flags', 'residual'))
+    for key, value in expected.items():
+        require(frame, key, value)
+    # Cached sound requests can precede this Take. Use the committed packet.
+    context = select(frame, 'source_kind', 'source_dependency', 'source_stamp', 'source_sequence',
+                     'take_power', 'take_bank', 'take_program', 'take_flags', 'damage', 'residual')
+    context.update(select(take, 'take_kind', 'source_move', 'registered_r200'))
+    context.update(source_phase=source['phase'], source_variant=source['variant'], source_hp=source['hp'])
+    context.update({'player.' + k: owner[k] for k in ('state', 'phase', 'variant', 'hp')})
+    if 'input' in frame:
+        integers(frame['input'], ('sequence',))
+        context['player.sequence'] = frame['input']['sequence']
+    return context
+
+
+def enemy_caller(caller, move):
+    """The hit call's stage and Move's stage are separate cursors."""
+    integers(caller, ('room', 'work_clock', 'stage', 'rank'))
+    integers(caller.get('contact'), CONTACT)
+    if type(caller.get('source_is_player')) is not bool:
+        raise ValueError('unknown contact source')
+    source = actor(caller, 'source', enemy=not caller['source_is_player'])
+    player = actor(caller, 'player', enemy=False)
+    if caller['source_is_player']:
+        for key in ACTOR:
+            if key in player:
+                require(source, key, player[key])
+    receiver = actor(caller, 'receiver', enemy=True)
+    integers(move, ('room', 'stage', 'status', 'dependency'))
+    for key in ('stamp', 'state', 'phase', 'variant', 'hp'):
+        require(move, key, receiver[key])
+    # Request dependency can change at runtime. Compare the actor to +564.
+    require(move, 'runtime_dependency', receiver['dependency'])
+    if 'receiver_guard_fields' in caller:
+        fields = caller['receiver_guard_fields']
+        integers(fields, ('behavior', 'status', 'sequence_flags'))
+        require(move, 'flags16d0', fields['behavior'])
+        require(move, 'flags16d4', fields['status'])
+        if 'death_context' in move:
+            require(move['death_context'], 'sequence_flags', fields['sequence_flags'])
+
+
+def rejection_chain(markers):
+    """Validate nested emissions in log order before choosing the primary site."""
     if len({v['status'] for _, v in markers if 'status' in v}) > 1:
         raise ValueError('conflicting terminal rejection statuses')
-    for other_tag, other in markers:
-        if other_tag != tag or other == row:
-            continue
-        guard = other.get('guard')
-        if tag != STRICT or not isinstance(guard, str) or not guard.endswith('.caller'):
+    rows = {}
+    for tag, row in markers:
+        if tag == STRICT and row.get('guard') == 'enemy_take.caller':
+            tag = 'caller'
+        if tag in rows:
             raise ValueError('ambiguous terminal rejection chain')
-        for key in ('receiver', 'contact'):
-            if key in row and key in other and row[key] != other[key]:
-                raise ValueError('conflicting caller ' + key)
+        rows[tag] = row
+    order = list(rows)
+    if PLAYER in rows or TAKE in rows:
+        if order not in ([PLAYER], [TAKE, PLAYER]):
+            raise ValueError('incomplete or conflicting player stop')
+        return rows
+    nested = [DAMAGE, STRICT, 'caller', ENEMY]
+    if [key for key in order if key in nested] != [key for key in nested if key in rows]:
+        raise ValueError('out-of-order enemy stop chain')
+    caller = rows.get('caller')
+    if caller:
+        if STRICT in rows:
+            primary = rows[STRICT]
+            for key in ('receiver', 'source', 'player', 'contact', 'source_is_player', 'stage', 'rank',
+                        'work_clock', 'heat_active', 'call_effect'):
+                # The phase-zero caller emits null before the hit effect is latched.
+                if key == 'call_effect' and caller.get('stage') == 0 and caller.get(key) is None:
+                    continue
+                if key in primary:
+                    require(caller, key, primary[key])
+        elif order != [DAMAGE, 'caller', ENEMY]:
+            raise ValueError('missing specific rejection before enemy caller')
+        else:
+            location(rows[DAMAGE])
+            location(caller)
+    if ENEMY in rows and (caller or (STRICT in rows and DAMAGE in rows)):
+        enemy_caller(caller or rows[STRICT], rows[ENEMY])
+    if DAMAGE in rows:
+        damage = rows[DAMAGE]
+        if not damage.get('function'):
+            raise ValueError('missing enemy damage function')
+        if STRICT in rows:
+            for key in ('function', 'file', 'line'):
+                if key in rows[STRICT]:
+                    require(damage, key, rows[STRICT][key])
+    return rows
+
+
+def classify(markers):
+    rows = rejection_chain(markers)
+    caller = rows.get('caller')
+    tag = next(key for key in STOP_TAGS if key in rows)
+    row = rows[PLAYER] if tag == TAKE else rows[tag]
+    marker = select(row, 'file', 'line')
+    if 'file' in marker and (not isinstance(marker['file'], str) or not marker['file'].isprintable()):
+        raise ValueError('invalid marker file')
+    if 'line' in marker and (type(marker['line']) is not int or marker['line'] <= 0):
+        raise ValueError('invalid marker line')
+    if tag == DAMAGE and caller:
+        marker['caller'] = select(caller, 'function', 'guard', 'stage', 'rank', 'file', 'line')
+        row = dict(row, status=caller['status'])
     reason = select(row, 'function', 'guard', 'stage', 'rank', 'status', 'damage_stage', 'ai_pc')
     if tag == STRICT and (not isinstance(row.get('guard'), str) or not row['guard'].strip()
                           or row['guard'].endswith('.caller')):
@@ -147,10 +317,17 @@ def classify(markers):
     for key in ('stage', 'rank', 'damage_stage'):
         if key in reason and type(reason[key]) is not int:
             raise ValueError('invalid marker ' + key)
-    context = select(row, 'dependency', 'runtime_dependency', 'state', 'phase', 'variant',
-                     'call_effect', 'damage_kind', 'source_kind', 'source_dependency', 'take_program')
-    for key, fields in (('receiver', ('kind', 'dependency', 'state', 'phase', 'variant')),
-                        ('contact', ('effect', 'power', 'bank', 'program')),
+    reason = dict(pc=row['pc'].upper(), tag=tag, **reason)
+    if tag == TAKE:
+        marker['rejection'] = rows[TAKE]
+        return reason, player_take(rows[TAKE], row), marker
+    if tag == DAMAGE and caller:
+        row = caller
+    context = select(row, 'dependency', 'runtime_dependency', 'stamp', 'state', 'phase', 'variant', 'hp',
+                     'call_effect', 'damage_kind', 'source_kind', 'source_dependency', 'take_program',
+                     'source_stamp', 'source_state', 'source_sequence', 'take_power', 'take_bank', 'take_flags')
+    for key, fields in (('receiver', ACTOR), ('source', ACTOR), ('player', ACTOR),
+                        ('contact', CONTACT), ('death_context', ('sequence_flags', 'motion_offset', 'sequence_offset')),
                         ('sound', ('bank', 'program')), ('effect_call', ('bank', 'index', 'selector'))):
         if row.get(key) is not None:
             if not isinstance(row[key], dict):
@@ -158,7 +335,13 @@ def classify(markers):
             context.update({key + '.' + k: v for k, v in select(row[key], *fields).items()})
     if any(v is not None and type(v) is not int for v in context.values()):
         raise ValueError('invalid state variant')
-    return dict(pc=row['pc'].upper(), tag=tag, **reason), context, select(row, 'file', 'line')
+    if row.get('source_is_player') is not None:
+        if type(row['source_is_player']) is not bool:
+            raise ValueError('invalid contact ownership')
+        context['source_is_player'] = row['source_is_player']
+    if tag == DAMAGE and caller:
+        context.update({'caller.stage': caller['stage'], 'caller.rank': caller['rank']})
+    return reason, context, marker
 
 
 def inspect_case(case):
@@ -211,6 +394,22 @@ def summarize(cases):
                       'own recorded baseline. No baseline replay, source identity, skip safety or savings inferred.')
 
 
+def context_text(context):
+    groups = {}
+    for key, value in context.items():
+        if value is None:
+            continue
+        if key.startswith(('source_', 'take_')) and key != 'source_is_player':
+            key = key.replace('_', '.', 1)
+        group, _, name = key.rpartition('.')
+        if name in ('kind', 'dependency', 'runtime_dependency', 'state', 'move', 'sequence',
+                    'effect', 'program', 'bank', 'motion_offset', 'sequence_offset'):
+            value = f'0x{value:X}'
+        groups.setdefault(group, []).append(f'{name}={value}')
+    return ' '.join(f"{group}[{' '.join(fields)}]" if group else ' '.join(fields)
+                    for group, fields in groups.items())
+
+
 def summary_text(result):
     totals = result['totals']
     lines = [f"{totals['runs']} stops in {len(result['groups'])} groups, {len(result['excluded'])} excluded"]
@@ -222,14 +421,16 @@ def summary_text(result):
         r = group['reason']
         lines.append(' '.join([r['pc'], r['tag']] + [f'{k}={v}' for k, v in r.items() if k not in ('pc', 'tag')]))
         for variant in group['variants']:
-            fields = ' '.join(f'{k}={v}' for k, v in variant['context'].items())
+            fields = context_text(variant['context'])
             if fields:
                 lines.append('  ' + fields)
             for run in sorted(variant['runs'], key=lambda entry: entry['seconds']):
                 inputs = run['recorded_inputs']
+                marker = run['marker']
+                at = f" {marker['file']}:{marker['line']}" if 'file' in marker and 'line' in marker else ''
                 lines.append(f"    {Path(run['case']).name}@{run['tick']}  {run['seconds']:.3f}s "
                              f"matched={run['matched_pairs']} exe={inputs['exe_sha256'][:10]} "
-                             f"card={inputs['card_manifest_sha256'][:10]}")
+                             f"card={inputs['card_manifest_sha256'][:10]}{at}")
     if result['frontier_evidence_args']:
         lines.append('frontier-evidence.py arguments  ' + ' '.join(result['frontier_evidence_args']))
     lines.extend(f"Excluded {row['case']} ({row['error']})" for row in result['excluded'])
