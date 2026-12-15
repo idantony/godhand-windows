@@ -1,6 +1,7 @@
 #include "r101_attached_swing_fixture.inc"
 
-/* 23C308 and 23D0F4 both override the draw for OM361. */
+/* 23C308 and 23D0F4 both override the draw for OM361. A later hit
+ * can interrupt either 24DA80 front row on either side of SEQ10. */
 static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_weapon_init *held)
 {
  gh_actor_motion *m=&enemy->motion.motion;gh_game_init_state *init=enemy->entry.b.init;
@@ -14,11 +15,17 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
  const gh_actor_motion bound=*m;uint8_t saved[0x1944];memcpy(saved,e,sizeof(saved));
  /* The observed block supplies both outcomes of rank two's D398 probe.
   * At index 247 its second draw ends in 2, at index 253 it ends in 0. */
- for(unsigned i=0;i<10;i++){
+ const int combo=word(player->view.bytes+0x5e8)==37;
+ const unsigned damage=combo?10:12;
+ const struct {unsigned row,frame,flags;} recoil[]={
+    {0x784,2,0},{0x78c,2,0},{0x78c,50,16},{0x784,38,0},{0x784,39,16},
+    {0x78c,29,0},{0x78c,30,16},{0x784,55,16},{0x78c,90,16}};
+ for(unsigned i=combo?8:0;i<8+sizeof(recoil)/sizeof(*recoil);i++){
   const int hurt=i>=8;
-  const unsigned rank=i<4||hurt?1:2,state=hurt?0x10101:(i&1)?0x16b00:0x16c00;
-  const unsigned hp=hurt?62:74,row=!hurt?0x3e4:i==8?0x784:0x78c;
-  float sample=(float[]){89,0,45,90,0,89,90,45,2,2}[i];
+  const unsigned rank=combo?2:i<4||hurt?1:2,state=hurt?0x10101:(i&1)?0x16b00:0x16c00;
+  const unsigned hp=!hurt?74:combo?(i>=11&&i<=14?62:64):i<10?62:44,row=hurt?recoil[i-8].row:0x3e4;
+  const unsigned flags=hurt?recoil[i-8].flags:0;
+  float sample=hurt?(float)recoil[i-8].frame:(float[]){89,0,45,90,0,89,90,45}[i];
   const int counter=i>=6&&!hurt;
   gh_game_mt input=observed;
   if(counter)for(unsigned j=0;j<6;j++)CHECK(!gh_game_mt_next_0030f348(&input,&draw));
@@ -28,18 +35,28 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
    bind=(gh_actor_motion_call){0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),word(r+row+4),0,2,0,1)&&
          !gh_actor_motion_call_step_002a8578(&bind));
-   for(unsigned j=0;j<31;j++)CHECK(!gh_game_mt_next_0030f348(&input,&draw));
-   memcpy(e+0x54a,&hp,2);memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
-   memcpy(e+0x17ac,&(uint32_t){74},4);memcpy(e+0x17b4,&(uint32_t){12},4);
-   memcpy(e+0x17ca,&(uint16_t){7},2);e[0x17bf]=1;
+   /* The retained hit precedes 20A524. Its power need not be the
+    * incoming power: exercise both skill transitions at the boundaries. */
+   const unsigned prior=i>=11&&i<=14?(combo?12u:10u):damage;
+   gh_game_mt_seed_0030f2b0(&input,0xd8a9523du);
+   const unsigned draws=combo?3*624+518:i<10?8*624+278:12*624+38;
+   for(unsigned j=0;j<draws;j++)CHECK(!gh_game_mt_next_0030f348(&input,&draw));
+   memcpy(e+0x54a,&hp,2);memcpy(e+0x16d0,&(uint32_t){combo?0x04200202:0x04200002},4);
+   memcpy(e+0x17ac,&(uint32_t){hp+prior},4);memcpy(e+0x17b4,&prior,4);
+   memcpy(e+0x17ca,&(uint16_t){sample==2?7:0},2);e[0x17bf]=1;
   }
   memcpy(e+0x430,&sample,4);
-  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
-    !death_half(e+0x3ac)&&m->sequence_time==sample);
-  if(sample<90)sample++;
+  scenery_sound_check cue={.actor=&enemy->entry.object.view};
+  m->b.sound=scenery_sound;m->b.sound_context=&cue;memset(e+0x474,0,4);
+  const int sequence=gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+  if(sequence||death_half(e+0x3ac)!=flags)
+   fprintf(stderr,"row%X frame%.0f flags%X expected%X pc%X status%d\\n",row,sample,death_half(e+0x3ac),flags,pc,sequence);
+  CHECK(!sequence&&death_half(e+0x3ac)==flags&&m->sequence_time==sample&&
+        cue.sequence_count==(row==0x784&&sample==38));
+  if(sample+1<m->motion.frames)sample++;
   memcpy(e+0x430,&sample,4);
   const gh_actor_motion sampled=*m;uint8_t current[0x1944];memcpy(current,e,sizeof(current));
-  for(unsigned bad=hurt?14:12;;bad--){
+  for(unsigned bad=hurt?17:12;;bad--){
    *m=sampled;memcpy(e,current,sizeof(current));held->attach_stage=5;
    switch(bad){
     case 1:held->attach_stage=4;break;
@@ -56,6 +73,9 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
     case 11:e[0x17c3]=1;break;
     case 13:e[0x17ac]--;break;
     case 14:e[0x17b4]--;break;
+    case 15:e[0x3ac]^=0x10;break;
+    case 16:memcpy(e+0x17ac,&hp,4);break;
+    case 17:e[0x17ac]+=20;break;
    }
    init->random=input;gh_game_mt expected=input;
    gh_enemy202_hit_call call={0};
@@ -65,12 +85,12 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
           !memcmp(&input,&init->random,sizeof(input)));
     continue;
    }
-   if(status)fprintf(stderr,"3E4 state%X rank%u sample%.0f pc%X phase%u\n",state,rank,m->sequence_time,pc,call.phase);
-   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==(hurt?3449280273u:counter?1479363409u:3929222021u));
-   if(rank==2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==(counter?1950445148u:3402310450u));
+   if(status)fprintf(stderr,"row%X state%X rank%u sample%.0f pc%X phase%u\n",row,state,rank,m->sequence_time,pc,call.phase);
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==(combo?427751908u:i>=10?1030425447u:hurt?3449280273u:counter?1479363409u:3929222021u));
+   if(rank==2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==(combo?1794798510u:counter?1950445148u:3402310450u));
    if(!counter)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    CHECK(!status&&!pc&&call.phase==5&&call.reacted==!counter&&word(e+0x2f4)==(counter?0x7000u:0x101u)&&
-     death_half(e+0x54a)==(counter?hp:hp-12)&&word(e+0x17ac)==hp&&word(e+0x17b4)==12&&
+     death_half(e+0x54a)==(counter?hp:hp-damage)&&word(e+0x17ac)==hp&&word(e+0x17b4)==damage&&
      !memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&
      !memcmp(&expected,&init->random,sizeof(expected)));
@@ -84,7 +104,7 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
    break;
   }
  }
- puts("PASS R101 OM361 6B/C 3E4, rank1 retake on both 24DA80 rows: rank1/2 Triangle, 0101/7000, MT, stun, impact and rejects");return 0;
+ printf("PASS R101 OM361 Give%X 24DA80 retakes, 784/78C both sides of SEQ10, previous loss, HP/MT, stun and impact\n",combo?0x19:0x12);return 0;
 }
 
 /* The caller has published skill29 or 37 through the collision ledger. */
@@ -120,7 +140,7 @@ static int check_r101_attached_take(gh_enemy_actor *enemy,gh_game_title_player *
  e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
  memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
  CHECK(!check_r101_attached_swings(enemy,player,held));
- if(!combo)CHECK(!check_r101_attached_recoveries(enemy,player,held));
+ CHECK(!check_r101_attached_recoveries(enemy,player,held));
  CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;
  memcpy(init->enemies+0x514,&manager,4);init->random=random;*m=motion;entry->request=request;entry->b.work->room=room;
  for(unsigned j=0;j<model->part_count;j++)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
