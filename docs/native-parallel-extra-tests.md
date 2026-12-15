@@ -22,12 +22,20 @@ changes in production callees still require review of external effects.
 The retained `native144-full.json` reports 174.469 seconds overall, 161.672
 seconds holding the shared lock, 101.638 summed test seconds and 12.547 seconds
 of private-test wall time. Its longest test, `game-enemy-first-damage` (5.235s),
-was already admitted and is not a new opportunity. The three newly reviewed
+was eligible for parallel execution in that historical run. The three newly reviewed
 tests ran serially under the lock for 1.515s, 0.766s and 0.438s respectively:
 2.719s total. This is the measured work eligible to leave the lock, not a claim
 of a measured full-suite speedup. Extra worker contention and private-tail
 scheduling can reduce the elapsed-time benefit; compilation/linking remain
 under the same lock and are unchanged.
+
+The two voice fixtures in `game-enemy-first-damage` now open a real audio
+device. Its test process runs under the shared lock. Precompiling its test
+object while waiting for the lock remains safe because compilation does
+not run the executable.
+
+`game-enemy-first-damage` 的两个语音测试会打开音频设备，执行时必须独占构建锁。
+等待锁时仍可预编译测试代码，这个阶段不会启动测试程序。
 
 `game-om309`, `game-actor-attached-pitch`, `game-actor-attached-sound`,
 `game-em27-retired-escape` and `r103-registered-take` remain serial because their
