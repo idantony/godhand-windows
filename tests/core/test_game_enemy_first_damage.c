@@ -6058,7 +6058,7 @@ static int check_r101_registered_triangle(gh_enemy_actor *enemy,gh_game_title_pl
  gh_actor_motion_call bind={0};uint32_t pc=0,draw;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,heat?2:10,0,1)&&
        !gh_actor_motion_call_step_002a8578(&bind));
- float sample=offset==0x2e8?73:heat?41:5;
+ float sample=offset==0x2e8?73:heat?42:5;
  memcpy(e+0x430,&sample,4);
  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==(heat?16:0));
  sample+=1;memcpy(e+0x430,&sample,4);memset(init->enemies+0x514,0,4);
