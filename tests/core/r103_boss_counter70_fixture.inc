@@ -434,6 +434,32 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2714e8&&
    !boss70_finish(&move,&cloth,&pivot,&expected)&&
    probe.releases==2u+sequence_release&&probe.sounds==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(pass<4&&alternate){
+   const size_t next=stamp?0x138:0x1b24;
+   const unsigned mirror=p[0x17c3];
+   for(unsigned bad=0;bad<3;bad++){
+    uint8_t *key=bad==0?p+0x564:bad==1?p+0x640:p+0x17c3;
+    const unsigned mask=bad==2?2:1;
+    *key^=mask;
+    move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
+    CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
+     move.frontier==0x21fd50&&!move.substate67_stage&&!memcmp(&expected,&init->random,sizeof(expected)));
+    *key^=mask;
+   }
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size));
+   if(move.frontier!=0x26ef60)fprintf(stderr,"combo16 boss%u rank%u pc%08X stage%u/%u\n",
+     stamp,rank,move.frontier,move.stage,move.substate67_stage);
+   CHECK(move.frontier==0x26ef60&&word(p+0x2f4)==0x11600&&word(p+0x5f0)==49&&
+    m->original_call.complete&&m->motion.offset==word(r.bytes+next)&&
+    m->sequence_offset==word(r.bytes+next+(rank==5?8:4))&&m->original_call.release_previous&&
+    !m->original_call.start_frame_bits&&m->original_call.blend_frames==10&&m->original_call.flags==2*mirror&&
+    word(p+0x1874)==5&&word(p+0x1878)==0x3d&&word(p+0x1888)==10&&word(p+0x188c)==0x37&&
+    word(p+0x1890)==(stamp?UINT32_MAX:0)&&(word(p+0x1894)&0xffff)==(stamp?0:0xf6));
+   CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&
+    gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2714e8&&
+    !boss70_finish(&move,&cloth,&pivot,&expected));
+  }
  }
  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
  init->active_camera=old_camera;init->camera=identity;
