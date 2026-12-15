@@ -6932,7 +6932,7 @@ static int check_md1_approach(const gh_enemy_ems_live *live,const gh_title_playe
   memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->b.init->random=saved_rng;
   entry->published=published;entry->resource=resource;entry->request=request;
   memcpy(actor+0x2f4,&(uint32_t){0x0600},4);memcpy(actor+0x16c4,&mode,4);
-  if(bad==0)memcpy(actor+0x16c4,&(uint32_t){2},4);
+  if(bad==0)memcpy(actor+0x16c4,&(uint32_t){3},4);
   if(bad==1)actor[0x2f6]=2;
   if(bad==2)actor[0x2f7]=1;
   if(bad==3)memcpy(actor+0x6ec,&(uint32_t){1},4);
@@ -6946,7 +6946,7 @@ static int check_md1_approach(const gh_enemy_ems_live *live,const gh_title_playe
  }
  memcpy(actor,before,bytes);*motion=saved_motion;*model=saved_model;entry->b.init->random=saved_rng;
  entry->published=published;entry->resource=resource;entry->request=request;
- /* 213768 indexes 435500 by dependency, so both unarmed modes
+ /* 213768 indexes 435500 by dependency, so modes 0 and 1 and pursuit mode 2
   * reach 2137A4 (660/664) for EM03. */
  memcpy(actor+0x2f4,&(uint32_t){0x0600},4);memcpy(actor+0x16c4,&mode,4);
  memset(actor+0x6ec,0,4);actor[0x17c3]=0;
@@ -7426,7 +7426,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     CHECK(scenery&&!gh_game_objects_add_pinned_001fece0(global,0x304,scenery,scenery_bytes,&original)&&
         original&&!gh_game_objects_set_file_extent(global,0x304,scenery,scenery_bytes));
     CHECK(!scenery_contact(room_bundle,0x304,room,b,waiting_enemy,&player.view,&lb,&ledger,effect_bind,navigation,&opacity));
-    if(!attack_effect)for(uint32_t mode=0;mode<=1;++mode)
+    if(!attack_effect)for(uint32_t mode=0;mode<=2;++mode)
      CHECK(!check_md1_approach(stamp11,&player.view,navigation,&opacity,elf,elf_size,mode));
     if(!attack_effect)CHECK(!check_mode1_attack(stamp11,&player.view,navigation,&opacity,elf,elf_size));
     if(!attack_effect)CHECK(!check_mode1_short_catch(stamp10,&player.view,navigation,&opacity,elf,elf_size));
