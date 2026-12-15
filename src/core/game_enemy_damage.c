@@ -1862,16 +1862,24 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
 
 /* 25EE1C..60 selects one of two ordinary death clips on each side.
  * 20B610 sends dependencies below 204 to the same roll as 20A. */
+/* 25EDF4 chooses a facing pair from SEQ200, then consumes one MT
+ * draw for the row. Check the issued row, never repeat the choice. */
+static int default_landed_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ if((flags!=8&&flags!=0x208)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ const size_t row=flags==8?0x370:0x380;
+ return arena_motion_sample(m,p,row,5,1,flags)||arena_motion_sample(m,p,row+8,5,1,flags);
+}
+
 static int arena_default_death_sample(const gh_enemy_actor *enemy)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
- const unsigned flags=half(p+0x3ac);
  if(!r103_arena_punch_target(enemy,word(p+0x564))||word(p+0x2f4)!=0x00010102u||
-    half(p+0x54a)||(flags!=8&&flags!=0x208)||word(p+0x16d0)!=0x04200002u||
+    half(p+0x54a)||word(p+0x16d0)!=0x04200002u||
     word(p+0x16d4)!=0x08000000u||!owned_reaction_invocation(enemy))return 0;
- const size_t row=flags==8?0x370:0x380;
- return arena_motion_sample(m,p,row,5,1,flags)||arena_motion_sample(m,p,row+8,5,1,flags);
+ return default_landed_sample(m,p);
 }
 
 /* Both C5C and 930 overlap SEQ100 and SEQ800 before their first
@@ -2011,8 +2019,7 @@ static int registered_md4_death_take(const gh_enemy_actor *enemy,const uint8_t *
     gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
     registered_triangle_take(enemy,p)&&
     registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
-    owned_reaction_invocation(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    arena_motion_sample(m,p,0x380,5,1,0x208);
+    owned_reaction_invocation(enemy)&&default_landed_sample(m,p);
 }
 
 /* 2090C4 has ticked both timers and cleared 16D4:400. The hit

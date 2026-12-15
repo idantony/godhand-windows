@@ -339,6 +339,18 @@ in each launch receipt to resolve diagnostic line numbers.
   before death, remaining HP and first differing applied pad input.
   D/ids177steer.json binds four single-input forks. west-aim92177
   reached four defeats without a Retry and stopped at tick 7697.
+- D/fork-proof-179-181-aim89.json checks west-aim89181 against the
+  same executable and the earlier tape parent. Only Move 3622 left X
+  changes. The preceding 5426 ticks, 3621 applied inputs and 159 room
+  checks match. Enemy recording starts later. D/steering-181-183-aim89.json
+  then matches 9721 ticks, 7857 inputs and 35147 enemy records through
+  the earlier stop. At 6587a408 this route reaches tick 9773 with 22 HP,
+  seven defeats in R100 and no Retry. Keep west-center as a separate
+  Retry regression. The corrected path has no current R105 acceptance.
+  If a retained Take interrupts a landed enemy, check both facing pairs
+  from the original selector and reject mixed motion/SEQ rows. Check HP,
+  MT and the room counter on retry. Preserve exit failures separately.
+  Batch 182 fixed the stopped CORE4A attachment leak on west-aim92.
 - For two consecutive post-Retry checks use .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.
