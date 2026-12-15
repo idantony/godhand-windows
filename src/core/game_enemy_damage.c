@@ -1049,23 +1049,38 @@ static int card_behavior(const uint8_t *p,unsigned expected)
  return behavior==expected||(behavior==(expected|0x800u)&&timer&&timer<=300);
 }
 
+/* Runtime EM27 has the same 23B074 guard on both sides of timer expiry.
+ * The outgoing +430 cursor can have moved beyond the sampled flags. */
+static int r105_counter_clip(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
+    p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&word(p+0x560)==0x3c3&&
+    isfinite(number(p+0x173c))&&gh_enemy_entry_model_is_r105_em27(m->b.model)&&
+    owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
+}
+
+static int r105_active_guard_kick(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+ const gh_title_player_view *player,int resumed)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return word(p+0x2f4)==(resumed?0x01006900u:0x01016900u)&&number(p+0x173c)>0&&
+    !enemy->entry.b.init->heat[0x10]&&registered_player_ledger(enemy,body,player)&&
+    gh_enemy_em27_triangle_take(enemy,p)&&r105_counter_clip(enemy,p);
+}
+
 /* 20AF18 tests bit 2000 before the attack probes. Give07 goes to
  * 20B05C via 430E30. Bind the actual 23B074 counter SEQ and keep
  * the positive-timer 20B140 probe separate from 20B1E8. */
 static int r105_expired_counter_take(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_hitarea_object *body,const gh_title_player_view *player,int deflected)
 {
- const gh_actor_motion *m=&enemy->motion.motion;
  /* 20B1E8 restores saved HP and replaces the state, but both post
   * calls still observe the counter motion and the same published Take. */
- return word(p+0x2f4)==(deflected?0x6f00u:0x01016900u)&&word(p+0x16d0)==0x04202402u&&
-    word(p+0x16d4)==0x08000000u&&p[0x17bc]==2&&p[0x17bd]==2&&
-    !word(p+0x6ec)&&word(p+0x560)==0x3c3&&isfinite(number(p+0x173c))&&
+ return word(p+0x2f4)==(deflected?0x6f00u:0x01016900u)&&r105_counter_clip(enemy,p)&&
     number(p+0x173c)<=0&&registered_player_ledger(enemy,body,player)&&
     !word(player->bytes+0x5fc)&&square_combo_packet(body)&&half(p+0x54a)>word(body->bytes+0x4c)&&
-    (!deflected||(word(p+0x17ac)==half(p+0x54a)&&word(p+0x17b4)==word(body->bytes+0x4c)))&&
-    gh_enemy_entry_model_is_r105_em27(m->b.model)&&owned_reaction_invocation_flags(enemy,2)&&
-    arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
+    (!deflected||(word(p+0x17ac)==half(p+0x54a)&&word(p+0x17b4)==word(body->bytes+0x4c)));
 }
 
 /* 21A5DC carries 276468 through 21AC98 to the 21F658 call. Both sides
@@ -3871,7 +3886,7 @@ static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
-typedef enum { COUNTER_ORDINARY, COUNTER_TRANSFORM, COUNTER_BOSS_FRONT, COUNTER_MD2_FRONT } counter_domain;
+typedef enum { COUNTER_ORDINARY, COUNTER_TRANSFORM, COUNTER_BOSS_FRONT, COUNTER_MD2_FRONT, COUNTER_EM27_GUARD } counter_domain;
 
 /* 24C62C selects 1238/1240 for the twins. 24C658 chooses one of three
  * MD2 rows. The completed clip survives the next 1500 selection and the
@@ -3950,6 +3965,9 @@ static gh_actor_motion_status counter_cue_00274238(
            motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
            motion->b.borrowed_resource_snapshot_known||!gh_enemy_entry_has_registered_transform_resource(entry))
             return stop(frontier,0x274238);
+    }else if(domain==COUNTER_EM27_GUARD){
+        if(rank!=1||model->motion_owner!=motion||!gh_enemy_entry_model_is_r105_em27(model)||
+           !(word(entry->object.view.bytes+0x16d0)&0x2000u))return stop(frontier,0x274238);
     }else if(domain!=COUNTER_ORDINARY||!ordinary_counter_model(model))
         return stop(frontier,0x274238);
     const gh_object_view *resource=&entry->resource;
@@ -4023,6 +4041,8 @@ static gh_actor_motion_status finish_kind_one_counter(gh_enemy202_hit_call *call
     const gh_enemy_entry *entry,unsigned rank,counter_domain domain,uint32_t *frontier)
 {
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
+    if(domain==COUNTER_ORDINARY&&gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model))
+        domain=COUNTER_EM27_GUARD;
     gh_actor_motion_status status=counter_cue_00274238(&call->counter,entry,motion,rank,1,domain,frontier);
     if(status)return status;
     uint8_t *p=entry->object.view.bytes;
@@ -4074,6 +4094,10 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const uint8_t *p=entry->object.view.bytes;
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
     const int md1=entry->request.dependency_kind==0x203;
+    if(word(p+0x564)==0x227)
+        return rank==1&&r105_active_guard_kick(enemy,body,player,resumed)&&
+            word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
+            half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
     /* A placed MD0 and the arena wrapper enter the same 39C guard.
      * Require the issued clip, its sampled interval and the Take owner. */
     const int placed=entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
@@ -5079,7 +5103,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return stop(frontier,0x20a178);
     }
     const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
-    const int em27_punch = r105_square||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||card_triangle||
+    const int em27_guard=triangle&&dependency==0x227&&rank==1&&r105_active_guard_kick(enemy,body,player,0);
+    const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&
@@ -5632,11 +5657,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             if(timer>0){
                 if(ordinary_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
                    call->effect!=0x12||call->reacted))return stop(frontier,0x20b1b0);
-                /* CAC8 selector1 draws once, then Give07/12 necessarily fail.
-                 * 20B15C skips B168's frand at levels 1 and 2. 274238 sees existing2000 and
-                 * preserves173C; its kind1 cue precedes the reset draw. */
+                /* 20CB08 sends selector 2 directly to 20CB2C, skipping
+                 * the selector 1 draw. Give07/12 fail at 20CC08.
+                 * At ranks 1/2, 274238 retains 173C and the 7C cue
+                 * precedes the single reset draw at 20B1C0. */
                 uint32_t draw;
-                if(gh_game_mt_next_0030f348(&body->state->random,&draw))
+                if(!em27_guard&&gh_game_mt_next_0030f348(&body->state->random,&draw))
                     return stop(frontier,0x31cfe0);
                 restore_counter_hp(p);
                 if(ordinary_guard){
