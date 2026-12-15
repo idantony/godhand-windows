@@ -96,7 +96,6 @@ static gh_actor_model_status project(const gh_game_pl_camera *camera,
   return GH_ACTOR_MODEL_UNSUPPORTED;
 
  result.quad.vertex_count=4;
- unsigned saturated=0;
  for(unsigned i=0;i<4;i++){
   const float local[3]={local_x[i&1],local_y[i>>1],0};
   float world[4],clip[4],q;
@@ -114,10 +113,10 @@ static gh_actor_model_status project(const gh_game_pl_camera *camera,
   const uint64_t xyz=(uint64_t)(int64_t)fixed[0]|
       ((uint64_t)(int64_t)fixed[1]<<16)|((uint64_t)z<<32);
   z=(uint32_t)(xyz>>32);
-  if(z>0xffffu){saturated++;z=0xffffu;}
   gh_effect_trans_vertex *vertex=result.quad.vertices+i;
   vertex->x12_4=(uint16_t)xyz;
   vertex->y12_4=(uint16_t)(xyz>>16);
+  /* XYZ2 carries all 32 unsigned bits. PSMZ16S limits the fragment, not the corner. */
   vertex->z=z;
   vertex->rgba=color;
   vertex->q=1.0f;
@@ -125,9 +124,6 @@ static gh_actor_model_status project(const gh_game_pl_camera *camera,
   vertex->t=entry->f70[(i&2)?1:3];
   if(!isfinite(vertex->s)||!isfinite(vertex->t))return stop(f,0x15bcf0);
  }
- /* The PSMZ16S comparison saturates after interpolation. The existing
-  * vertex format can preserve saturation when all four vertices exceed it. */
- if(saturated&&saturated!=4)return stop(f,0x15bcf0);
  /* 14FF00 computes bucket count - depth. The zero-depth bank 6
   * packet lands beyond the chain initialized by 14FE78. */
  if(base->h44==0){

@@ -42,6 +42,10 @@ gh_model_gpu_error gh_model_renderer_begin(gh_model_renderer *,uint32_t clear_rg
  * integer edge tests preserve coverage for large/offscreen triangles. */
 gh_model_gpu_error gh_model_renderer_draw(gh_model_renderer *,const gh_model_draw_state *,uint32_t texture,
  const gh_static_gs_vertex *,size_t vertex_count,const uint32_t *indices,size_t index_count);
+/* 15BCF0 uses XYZ2 with a full unsigned Z at each corner of the strip.
+ * Only XY, STQ and RGBA use the shared model vertex fields here. */
+gh_model_gpu_error gh_model_renderer_draw_marker(gh_model_renderer *,const gh_model_draw_state *,
+ uint32_t texture,const gh_static_gs_vertex vertices[4],const uint32_t xyz2_z[4]);
 /* TEX0=0 samples the 1x1 CT32 view at GS display base zero. TCC0 uses
  * the vertex alpha for MODULATE, alpha testing and blending. */
 gh_model_gpu_error gh_model_renderer_draw_display_texel(gh_model_renderer *,

@@ -41,15 +41,15 @@ static std::array<int,4> sample(const gh_stage_material&m,long double s,long dou
  }return out;
 }
 static bool alpha_test(unsigned a,uint64_t test){if(!(test&1))return true;unsigned ref=(unsigned)(test>>4)&255;switch((test>>1)&7){case 0:return false;case 1:return true;case 2:return a<ref;case 3:return a<=ref;case 4:return a==ref;case 5:return a>=ref;case 6:return a>ref;default:return a!=ref;}}
-static void oracle(Surface&dst,const gh_stage_material&m,const gh_model_draw_state&s,const std::array<gh_static_gs_vertex,3>&v,bool tcc0=false){
+static void oracle(Surface&dst,const gh_stage_material&m,const gh_model_draw_state&s,const std::array<gh_static_gs_vertex,3>&v,bool tcc0=false,const uint32_t *xyz2_z=nullptr){
  unsigned touched=0;
  for(unsigned y=64;y<320;y++)for(unsigned x=64;x<320;x++){
   if(x+y>=384)continue; // independent analytic top/left-inclusive coverage
   long double b=(long double)(x-64)/256,c=(long double)(y-64)/256,a=1-b-c;
   auto weighted=[&](long double x0,long double x1,long double x2){return a*x0+b*x1+c*x2;};
   size_t p=(size_t)y*W+x,o=p*4;
-  uint32_t depth=(uint32_t)std::min(65535.0L,weighted(((uint32_t)v[0].xyz_fixed4[2]>>4)&0xffffff,
-    ((uint32_t)v[1].xyz_fixed4[2]>>4)&0xffffff,((uint32_t)v[2].xyz_fixed4[2]>>4)&0xffffff));
+  auto z=[&](unsigned i){return xyz2_z?xyz2_z[i]:((uint32_t)v[i].xyz_fixed4[2]>>4)&0xffffff;};
+  uint32_t depth=(uint32_t)std::min(65535.0L,weighted(z(0),z(1),z(2)));
   unsigned zm=(unsigned)(s.test>>17)&3;
   if((s.test&0x10000)&&(zm==0||(zm==2&&depth<dst.z[p])||(zm==3&&depth<=dst.z[p])))continue;
   if((s.test&0x4000)&&((dst.rgba[o+3]>>7)&1)!=((s.test>>15)&1))continue;
@@ -152,6 +152,25 @@ static void effect_packets(gh_model_renderer *r,const gh_stage_material &materia
  oracle(wide_trail,material,state,wide);
  compare(r,wide_trail,"PRIM54 Z24 interpolation before Z16 conversion");
 
+ // Duplicate corner 2 so the second triangle has zero area. Use a
+ // nonzero Z on the edge opposite the largest corner to detect cancellation.
+ auto marker_state=state;
+ marker_state.alpha=UINT64_C(0x8000000044);marker_state.tex1=0x60;marker_state.z_write=1;
+ const gh_static_gs_vertex strip[]={first[0],first[1],first[2],first[2]};
+ const uint32_t samples[][4]={{0,131072,0,0},{45000,0xff000000u,45000,45000},
+     {UINT32_MAX,1000,1000,1000},{UINT32_MAX,UINT32_MAX,UINT32_MAX,UINT32_MAX}};
+ for(const auto &depths:samples){
+  Surface surface(0x314159,0);
+  C(!gh_model_renderer_begin(r,0x314159,0));
+  C(gh_model_renderer_draw_marker(r,&marker_state,texture,strip,nullptr)==GH_MODEL_GPU_ARGUMENT);
+  C(!gh_model_renderer_draw_marker(r,&marker_state,texture,strip,depths));
+  oracle(surface,material,marker_state,first,false,depths);
+  C(std::find(surface.z.begin(),surface.z.end(),65535u)!=surface.z.end());
+  if(depths[1]==131072)C(std::any_of(surface.z.begin(),surface.z.end(),[](uint32_t z){return z>0&&z<65535;}));
+  compare(r,surface,"PRIM54 marker unsigned XYZ2 before PSMZ16S");
+ }
+
+ puts("PASS marker XYZ2 mixed and uniform unsigned Z, interpolated before PSMZ16S, full color and depth");
  // Only the final triangle of a max-size trail passes depth. A renderer
  // dropping the tail above the old 150-vertex cap leaves the clear color.
  static_assert(GH_EFFECT_TRANS_TRAIL_VERTEX_CAPACITY==174,"EV04 trail capacity");

@@ -161,7 +161,13 @@ int3 select_color(uint selector,int3 source,int3 destination){return selector==0
   // the exact unsigned low words once, preserving the existing float profile.
   precise float3 w=float3(e0.x,e1.x,e2.x)/float(area.x);
   // PSMZ16S limits the interpolated source Z before comparison and writeback.
-  uint z=min(65535u,uint(interpolate(float(a.xyzd.z),float(b.xyzd.z),float(c.xyzd.z),w)));
+  uint3 depths=asuint(int3(a.xyzd.z,b.xyzd.z,c.xyzd.z));
+  // Full XYZ2 can include UINT_MAX. A large first corner would cancel
+  // the opposite edge in the difference form used for ordinary XYZF2.
+  precise float sourceZ;
+  if(any(depths>0xffffffu))sourceZ=dot(float3(depths),w);
+  else sourceZ=interpolate(float(depths.x),float(depths.y),float(depths.z),w);
+  uint z=uint(clamp(sourceZ,0.0,65535.0));
   uint zmode=(state.x>>17)&3;
   if((state.x&65536)!=0&&(zmode==0||(zmode==2&&z<oldZ)||(zmode==3&&z<=oldZ)))continue;
   if((state.x&16384)!=0&&((destination.a>>7)&1)!=((state.x>>15)&1))continue;
@@ -268,7 +274,7 @@ static gh_model_gpu_error structured(gh_model_renderer *r, const void *data,
 }
 static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_state*s,const Material&m,
  const gh_static_gs_vertex*input,size_t count,const uint32_t*indices,size_t n,bool scene_warp,bool tcc0=false,
- bool trail_packet=false){
+ bool trail_packet=false,const uint32_t *xyz2_z=nullptr){
  ModelSubmitTiming::Scope timing(r->submit_timing,false);
  if(!s||!input||!indices||!r->begun||r->thread!=GetCurrentThreadId()||count>1024||n>4096||!count||n%3)return GH_MODEL_GPU_ARGUMENT;
  const bool flat_strip = s->primitive == 0x54;
@@ -305,8 +311,8 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
   // values do not enter any raster primitive, so do not consume them.
   if(!referenced[i])continue;
   out.xyzd[0]=(int32_t)((uint32_t)v.xyz_fixed4[0]&65535)-(int32_t)s->xy_offset_x16;out.xyzd[1]=(int32_t)((uint32_t)v.xyz_fixed4[1]&65535)-(int32_t)s->xy_offset_y16;
-  uint32_t z=((uint32_t)v.xyz_fixed4[2]>>4)&0xffffff;
-  out.xyzd[2]=(int32_t)z;out.xyzd[3]=(v.fog_fixed4>>4)&255;
+  uint32_t z=xyz2_z?xyz2_z[i]:((uint32_t)v.xyz_fixed4[2]>>4)&0xffffff;
+  std::memcpy(&out.xyzd[2],&z,sizeof(z));out.xyzd[3]=(v.fog_fixed4>>4)&255;
   const float q_magnitude=std::fabs(v.stq[2]);
   if(!std::isfinite(q_magnitude)||q_magnitude<0.000001f||q_magnitude>1000000)return GH_MODEL_GPU_UNSUPPORTED;
   for(unsigned c=0;c<3;c++){if(!std::isfinite(v.stq[c])||(c<2&&std::fabs((double)v.stq[c]/v.stq[2])>16))return GH_MODEL_GPU_UNSUPPORTED;out.stq[c]=v.stq[c];}
@@ -351,6 +357,15 @@ extern "C" gh_model_gpu_error gh_model_renderer_draw(gh_model_renderer*r,const g
  const gh_static_gs_vertex*input,size_t count,const uint32_t*indices,size_t n){
  if(!r||r->thread!=GetCurrentThreadId()||!texture||texture>r->materials.size())return GH_MODEL_GPU_ARGUMENT;
  return draw_material(r,s,*r->materials[texture-1],input,count,indices,n,false);
+}
+extern "C" gh_model_gpu_error gh_model_renderer_draw_marker(gh_model_renderer *r,const gh_model_draw_state *state,
+ uint32_t texture,const gh_static_gs_vertex vertices[4],const uint32_t xyz2_z[4])
+{
+ if(!r||r->thread!=GetCurrentThreadId()||!texture||texture>r->materials.size()||!state||!xyz2_z)
+  return GH_MODEL_GPU_ARGUMENT;
+ if(state->primitive!=0x54)return GH_MODEL_GPU_UNSUPPORTED;
+ static const uint32_t indices[]={0,1,2,2,1,3};
+ return draw_material(r,state,*r->materials[texture-1],vertices,4,indices,6,false,false,false,xyz2_z);
 }
 extern "C" gh_model_gpu_error gh_model_renderer_draw_trail(gh_model_renderer *r,const gh_model_draw_state *state,
  uint32_t texture,const gh_static_gs_vertex *vertices,size_t count,const uint32_t *indices)

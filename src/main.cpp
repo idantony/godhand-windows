@@ -686,14 +686,16 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         }
         // 2EAF70 restarts the strip at each row boundary. Core packets
         // preserve both triangles of each strip cell and the order of cells.
+        uint32_t marker_z[4]={};
         gh_static_gs_vertex vertices[9][4]={};
         for(unsigned i=0;i<p.quad_count;++i){
             if(p.quads[i].vertex_count!=4)return GH_ID_UNSUPPORTED;
             for(unsigned k=0;k<4;++k){
                 const auto &v=p.quads[i].vertices[k];auto &dest=vertices[i][k];
-                if(v.z>0xffffffu)return GH_ID_UNSUPPORTED;
+                if(marker)marker_z[k]=v.z;
+                else if(v.z>0xffffffu)return GH_ID_UNSUPPORTED;
                 dest.stq[0]=v.s;dest.stq[1]=v.t;dest.stq[2]=v.q;
-                dest.xyz_fixed4[0]=v.x12_4;dest.xyz_fixed4[1]=v.y12_4;dest.xyz_fixed4[2]=(int32_t)(v.z<<4);
+                dest.xyz_fixed4[0]=v.x12_4;dest.xyz_fixed4[1]=v.y12_4;dest.xyz_fixed4[2]=marker?0:(int32_t)(v.z<<4);
                 for(unsigned c=0;c<4;c++)dest.rgba[c]=(v.rgba>>(8*c))&255;
             }
         }
@@ -701,7 +703,9 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         static const uint32_t indices[]={0,1,2,2,1,3};
         for(unsigned i=0;i<p.quad_count;++i){
-            app.world_gpu_error=gh_model_renderer_draw(app.world_renderer,&state,texture,vertices[i],4,indices,6);
+            app.world_gpu_error=marker?
+                gh_model_renderer_draw_marker(app.world_renderer,&state,texture,vertices[i],marker_z):
+                gh_model_renderer_draw(app.world_renderer,&state,texture,vertices[i],4,indices,6);
             if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
         }
         ++app.effect_sprite_packets;app.world_frontier=0;return GH_ID_OK;
