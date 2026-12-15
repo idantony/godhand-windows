@@ -167,6 +167,36 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
     C(!status&&hit.phase==10);
     if(active&&!amplified)C(!hit.impact.bank&&hit.impact.index==0x40);
     if(amplified)C(hit.impact.bank==0x58&&hit.impact.index==(init->enemies[0x538]?0:0x12));
+    if(amplified&&row==0x138&&sample==14){
+     const gh_game_mt prior=init->random;
+     const gh_actor_motion retained=*m;
+     const uint32_t hp0=word(a+0x17ac);
+     for(unsigned bad=0;bad<6;++bad){
+      gh_enemy202_move rejected={.stage=8,.dispatch_pc=0x24c0f0};
+      if(bad==0)put(a+0x17ac,hp0+1);
+      if(bad==1)put(a+0x17b4,12);
+      if(bad==2)m->original_call.release_previous=0;
+      if(bad==3)++m->original_call.candidate_offset;
+      if(bad==4)++enemy->entry.resource.source.generation;
+      if(bad==5)put(a+0x6ec,1);
+      C(gh_enemy202_move_00208be0(&rejected,enemy,player,elf,elfBytes)&&
+         rejected.frontier==0x24c0f0&&!rejected.state1_phase&&!memcmp(&prior,&init->random,sizeof(prior)));
+      *m=retained;put(a+0x17ac,hp0);put(a+0x17b4,24);put(a+0x6ec,0);enemy->entry.resource=resource;
+     }
+     gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
+     status=gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes);
+     fprintf(stderr,"CARD_5E0 row%X trial%u status%u pc%X phase%u state%X mt%u/%u\n",
+       row,trial,status,fall.frontier,fall.state1_phase,word(a+0x2f4),init->random.index,prior.index);
+     C(status&&fall.frontier==0x2a8608&&fall.state1_phase==8&&fall.reaction_resource_offset==0x5e0&&
+       m->motion.offset==word(resource.bytes+0x5e0)&&m->sequence_offset==word(resource.bytes+0x5e4)&&
+       m->original_call.complete&&m->original_call.release_previous&&m->original_call.blend_frames==5&&
+       !memcmp(&prior,&init->random,sizeof(prior)));
+     ++enemy->entry.resource.source.generation;
+     C(gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes)&&fall.frontier==0x253de8);
+     enemy->entry.resource=resource;
+     C(gh_enemy202_move_00208be0(&fall,enemy,player,elf,elfBytes)&&fall.frontier==0x2a8608&&
+       fall.state1_phase==8&&!memcmp(&prior,&init->random,sizeof(prior)));
+    }
     if((!i&&!trial)||(i==1&&active)||(row==0xb0&&rank==1)||recoil){
      put(a+0x104,0);
      stamp9_6b_sound_probe sounds={.pause=1};m->b.sound_context=&sounds;

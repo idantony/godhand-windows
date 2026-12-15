@@ -161,6 +161,38 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         motion->sequence_offset==word(resource->bytes+0xac0);
 }
 
+/* 440300[227-205] selects 253F04. This owner is unarmed, so the
+ * conditional drop draw at 253E6C does not run. The old Take is relevant
+ * only until 254028 releases the interrupted swing. Later frames and
+ * retries use the issued 5E0 fall and its original resource generation. */
+static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    if(!s->enemy||word(p+0x564)!=0x227||!positive_hp(p)||p[0x17c3]||p[0x2f7]||
+       !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion||
+       !same_wait_resource(s,entry)||word(p+0x6f0)||word(p+0x708)||
+       !gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)||
+       word(p+0x560)!=0x3e3||p[0x17b8]!=2||word(p+0x17b4)!=24||
+       word(p+0x17ac)>half(p+0x548)||
+       (word(p+0x17ac)!=half(p+0x54a)+24u&&word(p+0x17ac)!=half(p+0x54a)+48u))return 0;
+    const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
+        (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x440388,4);
+    if((half(p+0x2f4)!=0x701&&!selected)||p[0x2f6]>1||!leaf||word(leaf)!=0x253f04)return 0;
+    if(selected||p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
+        return bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(s->state1_phase==7&&call->active)
+        return recovery_call_has_row(s,0x5e0)&&call->release_previous&&!call->start_frame_bits&&
+            call->blend_frames==5&&!call->flags&&call->next.model==s->runtime.motion->b.model&&
+            call->next.work==entry->b.work&&own_motion_resource(&call->next)&&
+            call->next.resource_bytes==entry->resource.file_extent;
+    const gh_title_player_view *source=NULL;
+    return s->state1_phase<=6&&gh_enemy_em27_critical_post(&entry->initialize.model.model)&&
+        gh_enemy_em27_triangle_take(s->enemy,p)&&
+        !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
+}
+
 /* 253EB8 XORs variant zero with the retained mirror. The two tables
  * select 253F04 (5E0, 58:2F) or 254080 (5E8, 58:30) for both twins.
  * The hit packet belongs to the transition only. Later ticks follow the
@@ -266,7 +298,11 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int em03=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         r104_knockdown_motion(p);
     const int registered=registered_md2_knockdown(s,p);
-    const int pickup=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200;
+    const int card=word(p+0x564)==0x227&&enemy->entry.request.dependency_kind==0x200&&
+        enemy->entry.request.dependency_flags==1;
+    if(card&&(!s->wait_resource.owner||!registered_card_knockdown(s,p)))
+        return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int pickup=!card&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200;
     const int boss=r103_arena_boss(&enemy->entry);
     const int mirror=(em03||boss)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
@@ -284,7 +320,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(&enemy->entry);
         const int arena=r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a;
-        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&!boss&&p[0x17c3])||
+        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&!boss&&p[0x17c3])||
            word(p+0x6ec)||(!pickup&&gh_enemy_timers_weapon_kind(&enemy->timers)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
