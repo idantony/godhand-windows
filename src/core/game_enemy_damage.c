@@ -458,6 +458,7 @@ static int registered_em02_square_owner(const gh_enemy_actor *enemy,const uint8_
 
 static int registered_em03_attached_triangle(const gh_enemy_actor *,const uint8_t *);
 static int registered_em00_heat_triangle(const gh_enemy_actor *,const uint8_t *);
+static int registered_card_triangle_sample(const gh_enemy_actor *,const uint8_t *,int);
 
 static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
@@ -473,6 +474,8 @@ static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const u
  * amplified power. A lethal contact clamps HP but retains the full power. */
 static int registered_default_triangle_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
+ if(effect==0x12&&(half(actor+0x3ac)&0x100u)&&word(actor+0x564)==0x227&&
+    gh_enemy_em27_triangle_take(enemy,actor)&&registered_card_triangle_sample(enemy,actor,1))return 1;
  if(!(half(actor+0x3ac)&0x100u)||(!registered_default_triangle_owner(enemy,actor,effect)&&
     !registered_room363_triangle_contact(enemy,actor,effect)))return 0;
  const uint32_t power=2u*word(enemy->hitareas.units[0].bytes+0x4c);
@@ -850,8 +853,12 @@ int gh_enemy_em27_triangle_take(const gh_enemy_actor *enemy,const uint8_t *p)
 {
     if(!registered_em27_contact_owner(enemy,p))return 0;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];const gh_title_player_view *player=NULL;
-    return !gh_hitarea_object_last_hit_actor(body,&player)&&registered_player_ledger(enemy,body,player)&&
-        half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
+    const unsigned heat=enemy->entry.b.init->heat[0x10];
+    return heat<=1&&!gh_hitarea_object_last_hit_actor(body,&player)&&
+        registered_player_take_mode(enemy,body,player,0x202,heat)&&
+        half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
+        (!heat||((word(player->bytes+0x15f4)&0x10u)&&registered_card_triangle_sample(enemy,p,
+            word(p+0x2f4)==0x101u||word(p+0x2f4)==0x701u)));
 }
 
 static int registered_md2_player_contact(const gh_enemy_actor *enemy,
@@ -969,7 +976,8 @@ static int arena_motion_sample_flags(const gh_actor_motion *m,const uint8_t *p,
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
  const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
  gh_motion_view clip;
- if(!row||n<row+8||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+row+4)||
+ const size_t candidate=row+(row==0x6b8?8u:4u); /* 21ADA8 selects 6C0. */
+ if(!row||n<candidate+4||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+candidate)||
     gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
     clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
     r[o+0x1b]!=1||half(r+o+0x12)!=count)return 0;
@@ -987,6 +995,31 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
     size_t row,unsigned blend,unsigned count,unsigned expected)
 {
  return arena_motion_sample_flags(m,p,row,blend,0,count,expected);
+}
+
+/* 21A538, 21FD50 and 230F20 own these EM02 MD0 samples. The attack
+ * can be replaced by 0101/0701 before 208F34 and 271810 read its flags.
+ * 28FCB0 applies Heat separately from the enlarged Give retained in 17B4. */
+static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned action=word(p+0x2f4),flags=half(p+0x3ac);
+ if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!owned_reaction_invocation(enemy)||
+    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    word(p+0x16d0)!=0x04200002u||(word(p+0x16d4)&~0x400u)!=0x08000000u)return 0;
+ if(post){
+    const unsigned power=flags&0x100u?24u:12u;
+    if(action!=((flags&0x120u)?0x701u:0x101u)||!half(p+0x54a)||word(p+0x17b4)!=power||
+       word(p+0x17ac)!=half(p+0x54a)+power*(enemy->entry.b.init->heat[0x10]?2u:1u))return 0;
+ }
+ static const struct {unsigned action,row,count;} bindings[]={
+    {0x11500,0x144,5},{0x11500,0x150,5},{0x11500,0x18c,4},{0x11500,0x19c,5},
+    {0x11500,0x1ac,4},{0x11500,0x6b8,6},{0x11600,0x138,8},{0x14200,0x1b8,6}};
+ for(unsigned i=0;i<sizeof(bindings)/sizeof(*bindings);i++)
+    if((post||action==bindings[i].action)&&
+       arena_motion_sample(m,p,bindings[i].row,bindings[i].row==0x1b8?5:10,bindings[i].count,flags))return 1;
+ return 0;
 }
 
 /* 230F20 binds the same 1B8 turn throughout its response. Validate the
@@ -4329,7 +4362,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
-    const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick||
+    const int card_triangle=triangle&&dependency==0x227&&(rank==1||rank==2)&&gh_enemy_em27_triangle_take(enemy,p)&&
+        registered_card_triangle_sample(enemy,p,0);
+    const int card_pressure=card_triangle||card_turn||(effect==7&&registered_card_square_motion(enemy,p));
+    if(card_triangle&&call->phase<5){
+        const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
+        const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
+        if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
+           !(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||!isfinite(number(p+0x760))||
+           !isfinite(number(p+0x5a8))||(call->phase<3?half(p+0x54a)<=damage:
+             (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage||word(p+0x17b4)!=power)))
+            return stop(frontier,0x20a178);
+    }
+    const int em27_punch = original_em27_punch(enemy,p,effect)||em27_kick||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&
@@ -4572,7 +4617,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
         const int armed_square=effect==7&&rank==1&&source==player&&em27_punch&&exchanged_363_square(enemy,p,player,0);
-        const int verified_motion = card_turn || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = card_turn || card_triangle || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -4609,18 +4654,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         put(p + 0x54c, back_circle ? 0x41200000u : 0x40400000u);
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
-        if((triangle||opening_square_pressure)&&word(p+0x17ac)&&p[0x17bd]==1&&rank>=3){
-            const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
-            const uint32_t total=word(p+0x16e8)+increase;
-            if(increase)put(p+0x16e8,total);
-            if((int32_t)total>200){
-                call->phase=14;
-                return stop(frontier,0x26ecd0);
-            }
-        }
-        if(effect==7&&(card_turn||registered_card_square_motion(enemy,p))&&word(p+0x17ac)&&p[0x17bd]==2&&rank>=2){
-            /* Original20A7D0..20A81C: pressure is added once before
-             * 26ECD0(actor,0), whose default200 threshold returns early. */
+        /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
+         * before 26ECD0(actor,0) tests the default threshold of 200. */
+        if(word(p+0x17ac)&&(((triangle||opening_square_pressure)&&p[0x17bd]==1&&rank>=3)||
+                            (card_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
             if(increase)put(p+0x16e8,total);
@@ -4774,7 +4811,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !(flags&8u)&&!(behavior&0x80e020u)&&!(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
             (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
-        if (airborne_square||twin_interrupted||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
+        const int airborne_triangle=twin_interrupted||(card_triangle&&(flags&0x20u));
+        if (airborne_square||airborne_triangle||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
@@ -4792,7 +4830,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * 01/08 variant 1. Give12 retains the current 01/07 fall. */
             if(airborne_square&&!recovered){
                 p[0x2f4]=1;p[0x2f5]=8;p[0x2f6]=0;p[0x2f7]=1;
-            }else if(twin_interrupted&&!recovered){
+            }else if(airborne_triangle&&!recovered){
                 /* 431504 -> 20BA0C keeps only 0701 with SEQ4.
                  * 3C00 and 4200 take 20BA3C -> 20CA90. */
                 put(p+0x2f4,0x701);
@@ -5117,7 +5155,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const uint32_t ignored=(recover||guard_counter)?0x2000u:0u;
         /* 20A7D0 suppresses the ordinary pressure gain for EM27 at rank one. */
         const int card_combo=effect==7&&registered_card_combo_take(enemy,p);
-        const int card_pressure=card_turn||(effect==7&&registered_card_square_motion(enemy,p));
         if((em27_punch||side_em0f)&&p[0x17bd]==2&&rank>=2&&!card_pressure)return stop(frontier,0x26ecd0);
         if (!rank || p[0x17bd] != ((boss_recovery||side_em0f||card_combo) ? 2u : 1u) || !half(p + 0x54a) || (flags & 0x2cu) ||
             (behavior & (opening_pair ? 0x806020u : 0x802020u) & ~ignored) ||
@@ -5202,7 +5239,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 __LINE__,call,&enemy->entry,body,source,player,rank);
         }
         /* Selector 2 validates the east EM27 row without the selector 1 draw. */
-        if ((hit_probe_selector || (boss_strike&&triangle)) && !side_em0f) {
+        if ((hit_probe_selector || (boss_strike&&triangle) || card_triangle) && !side_em0f) {
             gh_game_mt mt=body->state->random;
             uint32_t probe_random;
             if (hit_probe_selector && gh_game_mt_next_0030f348(&mt, &probe_random))
@@ -5239,7 +5276,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     return stop(frontier,0x31cfe0);
                 /* Give18 skips D398 (4322C0), then 432010 selects 20CFF0.
                  * At rank two 20D034..54 selects 0A00 on three low zero bits. */
-                if(evade?!(draw&7u):(draw&31u)==3){
+                /* 20CEC4 selects the low four bits for selector two
+                 * from rank two. Rank one retains 20CEE8's five bits. */
+                const unsigned mask=card_pressure&&rank>=2?15u:31u;
+                if(evade?!(draw&7u):(draw&mask)==3){
                     counter_mode(p,0xa,0);
                     call->phase=5;
                     return GH_ACTOR_MOTION_OK;
@@ -5441,7 +5481,7 @@ counter_cue:
              (dependency>=0x270&&dependency<=0x274));
         /* 20BF04..20BFFC selects 0701 for an amplified Give12 on
          * the ordinary dependency path, including the arena bosses. */
-        const int triangle_fall=stunned||((canonical_triangle||r104_triangle||md2_amplified||boss_strike)&&
+        const int triangle_fall=stunned||((canonical_triangle||card_triangle||r104_triangle||md2_amplified||boss_strike)&&
             (half(p+0x3ac)&0x100u));
         p[0x2f5] = exceptional_square?8:triangle ? (triangle_fall ? 7 : 1) : (stunned || amplified_square ? 1 : 0);
         p[0x2f6] = 0;
@@ -5931,9 +5971,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     /* 271CF8 tests the interrupted SEQ, then 271D7C/271DF4 follow
      * even if PL00 has already taken a lethal hit on this same tick. */
     const int heat_fall=call->effect==0x12&&call->reacted&&reaction==0x0701&&init->heat[0x10]&&
-        gh_enemy_em14_triangle_contact(enemy,player);
+        (gh_enemy_em14_triangle_contact(enemy,player)||gh_enemy_em27_triangle_take(enemy,p));
     const int heat_retake=call->effect==0x12&&call->reacted&&word(p+0x2f4)==0x0101u&&
-        init->heat[0x10]&&registered_em00_heat_triangle(enemy,p);
+        init->heat[0x10]&&(registered_em00_heat_triangle(enemy,p)||gh_enemy_em27_triangle_take(enemy,p));
     const int heat_impact=(heat_retake||heat_fall||active_boss_strike||active_side_square||(call->effect==0x2a&&
         r103_heat_activation_contact(enemy,player,take_effect,take_power)))&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;
