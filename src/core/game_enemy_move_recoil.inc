@@ -1032,9 +1032,13 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
         if(!arena_twin_air_owner(s,p))return 0;
         const gh_actor_motion *motion=s->runtime.motion;
         if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(motion);
-        return !p[0x17c3]&&word(p+0x17c4)==UINT32_MAX&&
+        /* 20DB14 preserves the interrupted fall's mirror. 2558E4
+         * draws the successor's mirror only after this entry. */
+        const int mirror=p[0x17c3];
+        return word(p+0x17c4)==UINT32_MAX&&
             !half(p+0x17c8)&&!p[0x1867]&&gh_enemy_em14_triangle_contact(s->enemy,s->player)&&
-            gh_actor_motion_twin_retake_sample(motion,p,0x5e0)&&completed_registered_motion_call(s,0,5,0);
+            gh_actor_motion_twin_retake_sample(motion,p,mirror?0x5e8:0x5e0)&&
+            completed_registered_motion_call(s,0,5,mirror?2:0);
     }
     if(word(p+0x564)==0x20a){
         if(!arena_md2_air_owner(s,p))return 0;

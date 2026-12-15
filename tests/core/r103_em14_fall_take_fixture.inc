@@ -19,8 +19,8 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
     m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
     CHECK(p[0x17b8]==1&&entry->initialize.model.occurrence==3+stamp);
-    const int getup=clip==1,landed=clip>=2,ended_fall=clip==3,ground=landed||getup;
-    const unsigned mirror=ended_fall,expected_flags=landed?0x218:getup?0x208:4;
+    const int getup=clip==1,landed=clip==2||clip==3,ended_fall=clip==3,ground=landed||getup;
+    const unsigned mirror=ended_fall||clip==4,expected_flags=landed?0x218:getup?0x208:4;
     const size_t fall=mirror?0x5e8:0x5e0,row=getup?0x358:fall;
     const float sample=ended_fall?47:landed?40:getup?5:2;
     memcpy(p+0x2f4,&(uint32_t){getup?0xd01:0x701},4);p[0x17c3]=(uint8_t)mirror;
@@ -53,7 +53,14 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
         {2,1,1,407,0xbda61300,0x04201082,45,148,1883600583u,1624267610u,0},
         {3,0,1,244,0xbf1999a0,0x04201082,52,471,1850257890u,1271011927u,0},
         /* press03 tick 5556. The two ranks share the original 1-in-6 roll. */
-        {0,1,2,395,0xbda61300,0x04201082,45,230,1883600583u,3139483663u,0}
+        {0,1,2,395,0xbda61300,0x04201082,45,230,1883600583u,3139483663u,0},
+        /* The 5E8 follow-ups in wake, dodge and press. Replay each
+         * captured MT cursor, then exercise the other outcome too. */
+        {4,0,1,414,0xbd209300,0x04201002,47,172,1548374283u,1947908468u,0},
+        {4,0,2,232,0xbf1999a0,0x04201082,52,493,1850257890u,2345407995u,0},
+        {4,1,2,359,0xbda61300,0x04201002,46,537, 306218677u,3190310735u,0},
+        {4,0,1,438,0xbd209300,0x04201002,42,175,4006864138u,3393621522u,1},
+        {4,1,2,438,0xbd209300,0x04201002,42,175,4006864138u,3393621522u,1}
     };
     for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
         if(cases[i].stamp!=stamp||cases[i].clip!=clip)continue;
@@ -62,7 +69,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
         for(unsigned j=0;j<cases[i].blocks*624+cases[i].index;j++)
             CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         CHECK(expected.index==cases[i].index&&expected.words[0]==cases[i].first);
-        for(int trial=landed?21:i&&!stamp&&!getup?0:19;trial>=0;--trial){
+        for(int trial=landed?21:clip==0&&i&&!stamp?0:19;trial>=0;--trial){
             memcpy(p,bound,n);*m=issued;entry->resource=resource;live.model->motion_owner=m;
             init->random=expected;memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
             memcpy(p+0x548,&(uint32_t){hp<<16|621},4);memcpy(p+0x17cc,&cases[i].timer,4);
@@ -180,5 +187,6 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,getup,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,1,2,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,0,3,elf,elf_size,effects,disc));
+    for(unsigned stamp=0;stamp<2;stamp++)CHECK(!check_r103_twin_fall_clip(owner,init,stamp,4,elf,elf_size,effects,disc));
     return 0;
 }

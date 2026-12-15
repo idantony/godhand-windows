@@ -73,7 +73,7 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==5)++p[0x17ac];
   if(bad==6)++p[0x17b4];
   if(bad==7)++p[0x3ac];
-  if(bad==8)p[0x17c3]=1;
+  if(bad==8)p[0x17c3]^=1;
   if(bad==9)++p[0x17c8];
   if(bad==10)++p[0x2f7];
   if(bad==11)++p[0x6f0];
@@ -85,7 +85,7 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==5)--p[0x17ac];
   if(bad==6)--p[0x17b4];
   if(bad==7)--p[0x3ac];
-  if(bad==8)p[0x17c3]=0;
+  if(bad==8)p[0x17c3]^=1;
   if(bad==9)--p[0x17c8];
   if(bad==10)--p[0x2f7];
   if(bad==11)--p[0x6f0];

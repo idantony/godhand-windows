@@ -3653,7 +3653,7 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     (getup||word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u))&&
     (getup?behavior==0x04200082u:(behavior&~0x80u)==0x04201002u)&&word(p+0x16d4)==0x08001000u&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-    mirror<=(unsigned)landed&&!word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
+    mirror<=1&&(!getup||!mirror)&&!word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
     entry->initialize.model.occurrence==3u+stamp&&gh_enemy_em14_triangle_contact(enemy,player)&&
     gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
