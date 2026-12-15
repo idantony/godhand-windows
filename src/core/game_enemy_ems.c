@@ -2123,8 +2123,12 @@ static gh_actor_motion_status retire_backing(gh_enemy_ems *owner,gh_enemy_full_r
                 return retire_stop(frontier,0x305778);
         }
         if(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
-           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)
+           gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed){
+#ifdef GH_NATIVE_STARTUP_QA
+            gh_effect_create_trace_actor_refs_qa(b->effects,&actor->object.view,"ems_stage2_borrowed",actor->handle);
+#endif
             return retire_stop(frontier,0x305b90);
+        }
         gh_actor_motion_status status=retire_resource(actor,b,frontier);
         if(status)return status;
         call->stage=3;
@@ -2204,7 +2208,15 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
         if((!entry||!entry->enemy2ad)&&(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
            gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)){
 #ifdef GH_NATIVE_STARTUP_QA
-            if(actor->b.work&&actor->b.work->room==0x100){
+            if(actor->b.work&&actor->b.work->room!=0x100){
+                const uint8_t *p=actor->object.view.bytes;
+                fprintf(stderr,"QA_RETIRE_BLOCK {\"where\":\"ems_stage0_borrowed\",\"room\":%u,\"work_clock\":%u,"
+                    "\"handle\":%u,\"kind\":%u,\"detached\":%d,\"flags250\":%u,\"state\":%u,\"dependency\":%u,\"stamp\":%u}\n",
+                    actor->b.work->room,object_word((const uint8_t *)actor->b.work+0x210),handle,
+                    actor->request.object_kind,detached!=NULL,object_word(p+0x250),object_word(p+0x2f4),
+                    actor->request.dependency_kind,actor->request.entry_number);
+                gh_effect_create_trace_actor_refs_qa(b->effects,&actor->object.view,"ems_stage0_borrowed",handle);
+            }else if(actor->b.work){
                 const uint8_t *p=actor->object.view.bytes;
                 uint16_t owner570=0xffff;
                 if(actor->object.view.size>=0x572)memcpy(&owner570,p+0x570,2);
