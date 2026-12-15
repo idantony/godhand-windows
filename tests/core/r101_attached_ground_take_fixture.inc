@@ -40,6 +40,18 @@ static int check_md1_ground_take(gh_enemy_actor *enemy,gh_title_player_view *pla
       word(p+0x17ac)==38&&word(p+0x17b4)==12&&death_half(p+0x54a)==(counter?38:26)&&
       !memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(!counter){
+    /* 208BE0 writes the reaction timer before the isolated stun call. */
+    p[0x17b0]=15;
+    CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc));
+    hit.phase=9;
+    CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10);
+    CHECK(death_half(p+0x17ca)==10&&p[0x17b0]==15);
+    p[0x17ca]--;p[0x17b0]--;p[0x16d1]&=(uint8_t)~0x10u;
+    CHECK(gh_enemy_em03_combo_knockdown(enemy,player));
+    m->original_call.release_previous=0;
+    CHECK(!gh_enemy_em03_combo_knockdown(enemy,player));
+   }
    count++;
   }
  }

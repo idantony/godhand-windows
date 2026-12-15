@@ -1087,8 +1087,9 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
   const uint8_t *p=model->root.bytes;
   const int fall=rd(p+0x2f4)==0x701&&entry->b.work&&entry->b.work->room==0x101&&
     entry->request.flags==1&&!entry->request.appearance&&(rd(p+0x16d0)&0x1000)&&
-    (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==24&&
-    rd(p+0x17ac)==half(p+0x54a)+24u&&rd(p+0x17ac)<=half(p+0x548);
+    (int16_t)half(p+0x54a)>0&&(rd(p+0x17b4)==24||
+      (rd(p+0x17b4)==12&&(half(p+0x3ac)&8u)&&gh_registered_em03_owner361(entry)))&&
+    rd(p+0x17ac)==half(p+0x54a)+rd(p+0x17b4)&&rd(p+0x17ac)<=half(p+0x548);
   const int getup=rd(p+0x2f4)==0xd01&&entry->b.work&&entry->b.work->room==0x101&&
     entry->request.flags==1&&!entry->request.appearance&&model->external_borrowers&&
     gh_registered_em03_owner361(entry)&&(int16_t)half(p+0x54a)>0;

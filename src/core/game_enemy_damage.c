@@ -1102,7 +1102,9 @@ static int default_held_ground_sample(const gh_enemy_actor *enemy,const uint8_t 
  const int post=state==0x701||state==0x1401;
  if(!(flags&8)||!owned_reaction_invocation(enemy)||p[0x436]||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- if((state==0x10701||post)&&word(p+0x16d0)==0x04201002u)
+ /* 2090C4 clears 1000 before the restarted 253DE8 entry. */
+ if((state==0x10701||post)&&(word(p+0x16d0)==0x04201002u||
+    (post&&word(p+0x16d0)==0x04200002u&&m->blend_frames==5)))
     return arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,m->flags,3,flags);
  return (state==0x10d01||post)&&word(p+0x16d0)==0x04200002u&&
     arena_motion_sample_flags(m,p,(flags&0x200)?0x7a4:0x7ac,10,m->flags,1,flags);
@@ -1446,7 +1448,11 @@ int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_pla
  const gh_title_player_view *source=NULL;
  if(word(p+0x2f4)!=0x701||half(p+0x17ca)!=9||p[0x17b0]!=14||
     gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)||source!=player)return 0;
- if(half(p+0x54a))return word(p+0x17b4)==24&&registered_em03_attached_triangle(enemy,p);
+ if(half(p+0x54a)){
+    const unsigned power=word(p+0x17b4);
+    return (power==24||(power==12&&default_held_ground_sample(enemy,p)))&&
+       registered_em03_attached_triangle(enemy,p);
+ }
  /* 20BBB0 also reaches this Move on a lethal 24DA80 retake. Keep
   * attached_front_finish's pre-timer (10) witness exclusive to Take. */
  const unsigned prior=word(p+0x17ac);
