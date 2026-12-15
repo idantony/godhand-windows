@@ -2,11 +2,13 @@
 #define GH_GAME_OM35D_H
 #include "game_om_initialize.h"
 #include "game_om_sub.h"
+#include "game_actor_motion_call.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 typedef struct {gh_om_init_state common;gh_collision_solid_unit *solid_unit;gh_collision_native_sphere *sphere;uint32_t stage,frontier;uint8_t solid_created;
- gh_om_sub_binding rise;
+ gh_om_sub_binding travel;
+ gh_actor_motion_call select_motion;
  gh_om_sub_output pending;
  gh_actor_motion motion;
  uint8_t applied;

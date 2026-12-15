@@ -4266,21 +4266,24 @@ static int om363_ground_voice_profile(const struct voice *v,int16_t bank,int16_t
        w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
-/* Original1AF500 CORE106 is a direct, same registered cOm35D source.
+/* Original 1AF500/1AF7A4 use CORE106/107 on the same registered cOm35D.
  * Shared CORE PCM0 already supplies decoding/pitch/spatial output. */
 static int registered_object_core_cue(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *row,const uint8_t *sample)
 {
- if(!v->source_owner||!v->model||v->part_index!=-1||bank||program!=0x106||
+ if(!v->source_owner||!v->model||v->part_index!=-1||bank||(program!=0x106&&program!=0x107)||
     v->requested_bank||v->requested_program!=program||!v->object_handle)return 0;
  const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);
  if(!object||factory!=v->object_factory||object->handle!=v->object_handle||
     object->source.type!=0x35d||object->view.original_vtable214!=0x428090||
-    w(object->view.bytes+0x2f4)!=0x00020000||object->view.bytes[0xaf0]!=1)return 0;
- return w(row)==0x01060000u&&w(row+4)==0x01300000u&&w(row+8)==0x26eu&&
+    object->view.size<0xaf8||object->view.bytes[0xaf0]!=1)return 0;
+ const int down=program==0x107;
+ if(w(object->view.bytes+0x2f4)!=(down?0x00010200u:0x00020000u))return 0;
+ return w(row)==((uint32_t)program<<16)&&w(row+4)==0x01300000u&&w(row+8)==0x26eu&&
     w(row+12)==0x00220000u&&w(row+16)==0x007f007fu&&w(row+20)==0x005a0040u&&
-    !w(row+24)&&!w(row+28)&&w(row+32)==4&&!w(row+36)&&w(row+40)==0x22&&!w(row+44)&&
-    (!sample||(w(sample)==0x40b70&&w(sample+4)==18000&&w(sample+8)==0x5fc080ffu&&!w(sample+12)));
+    !w(row+24)&&!w(row+28)&&w(row+32)==4&&!w(row+36)&&w(row+40)==(down?0x24u:0x22u)&&!w(row+44)&&
+    (!sample||(w(sample)==(down?0x25fd0u:0x40b70u)&&w(sample+4)==(down?20000u:18000u)&&
+     w(sample+8)==0x5fc080ffu&&!w(sample+12)));
 }
 
 static int r101_om364_fuse_loop(const struct voice *v,int16_t bank,int16_t program,const uint8_t *p)
@@ -5996,7 +5999,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }else if(!(ems363=gh_ems_landing_owner(model,&model->root,kind)))return unsupported(s,0x2cbf78);
  }
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
-  if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&program==0x106&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
+  if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&(program==0x106||program==0x107)&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
   if(landing_363){v->registered_om363_ground=1;v->object_factory=landing_factory;v->object_handle=landing_363->handle;v->om363_resource=landing_363->resource;}
   if(ems363){v->registered_om363_ground=1;v->ems363_factory=ems363;v->object_handle=ems363->handle;v->om363_resource=ems363->resource;}
   if(item_spawn){

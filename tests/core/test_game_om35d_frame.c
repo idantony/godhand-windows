@@ -30,20 +30,20 @@ static gh_object_step_status stop_activation(void *context,uint32_t handle,uint3
 }
 static gh_actor_motion_status activation_sound(void *context,const gh_motion_sound_request *request,uint32_t *handle,uint32_t *frontier){
  activation_effect_fixture *fixture=context;*frontier=0x2cba48;
- C(request==fixture->sound_key&&!request->bank&&request->program==0x106&&request->actor->bytes==request->model->root.bytes);
+ C(request==fixture->sound_key&&!request->bank&&request->program==(fixture->sound_calls?0x107:0x106)&&request->actor->bytes==request->model->root.bytes);
  if(!fixture->sound_enabled)return GH_ACTOR_MOTION_UNSUPPORTED;
  fixture->sound_calls++;*handle=123;*frontier=0;return GH_ACTOR_MOTION_OK;
 }
 static gh_object_step_status activation_effect(void *context,gh_effect_create_call *call,
  const gh_actor_model *model,uint32_t *frontier){
  activation_effect_fixture *fixture=context;
- C(call->request.bank==0&&call->request.index==0x4a&&call->request.mode==-1&&
+ C(call->request.bank==0&&call->request.index==(fixture->calls?0x50:0x4a)&&call->request.mode==-1&&
    call->request.selector==-1&&call->request.actor->bytes==model->root.bytes);
  if(!fixture->enabled){*frontier=0x306528;return GH_OBJSTEP_UNSUPPORTED;}
  fixture->calls++;fixture->bindings.model=model;
  gh_effect_status status=gh_game_effect_create_00306528(call,&fixture->bindings);
  *frontier=call->frontier;
- if(status)fprintf(stderr,"4A status%d pc%08X stage%u row%u\n",status,*frontier,call->stage,call->row);
+ if(status)fprintf(stderr,"CORE%02X status%d pc%08X stage%u row%u\n",call->request.index,status,*frontier,call->stage,call->row);
  return status?GH_OBJSTEP_CALLEE:GH_OBJSTEP_OK;
 }
 static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state*init,const gh_title_player_view*player,gh_disc *disc,const gh_bundle *room){
@@ -116,10 +116,13 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
   gh_effect_create_call request={0};
   C(!gh_effect_create_begin(&request,&state.activation_effect.request)&&
     !gh_game_effect_create_00306528(&request,&b)&&request.complete&&request.count==5);
+  gh_effect_create_call down={0};
+  gh_effect_create_request second=state.activation_effect.request;second.index=0x50;
+  C(!gh_effect_create_begin(&down,&second)&&!gh_game_effect_create_00306528(&down,&b)&&down.complete&&down.count==2);
   uint32_t old=w(p+0x250),retiring=old|0xe0000000u;
   C(gh_effect_create_quiesce_actor_room_exit(exit_fx,&o->view)==GH_EFFECT_ARGUMENT);
   memcpy(p+0x250,&retiring,4);
-  for(unsigned i=0;i<5;i++){
+  for(unsigned i=0;i<7;i++){
    C(gh_effect_create_quiesce_actor_room_exit(exit_fx,&o->view)==GH_EFFECT_UNSUPPORTED);
    gh_effect_emitter_view live;C(!gh_effect_create_emitter_at(exit_fx,0,&live)&&
      gh_effect_registered_object_emitter_is_bound(exit_fx,&live));
@@ -134,7 +137,7 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
     !gh_effect_create_actor_has_live_refs(exit_fx,&o->view,&borrowed)&&!borrowed);
   memcpy(p+0x250,&old,4);gh_effect_create_forget_on_owner_destroy(exit_fx);
   free(exit_fx);free(exit_esp);free(exit_emit);
-  puts("PASS OM35D exit requires all five stopped CORE4A emitters before releasing any actor borrow");
+  puts("PASS OM35D exit requires all seven stopped CORE4A/50 emitters before releasing any actor borrow");
  }
  unsigned child_slot;uint32_t child_serial,child_pc;int allocated;
  gh_effect_emitter_view first_emitter;C(!gh_effect_create_emitter_at(effects,0,&first_emitter));
@@ -154,10 +157,10 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
   gh_om_frame_state run={0};
   C(!gh_om_frame_bind_environment(&run,&env)&&!gh_om_frame_bind_runtime(&run,&runtime));
   if(visit==1){
-   c->rise.record++;
+   c->travel.record++;
    C(gh_om_frame_move(&run,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&
      pc==0x1c3f38&&(w(p+0x608)&0xffffu)==30&&!memcmp(&expected,&init->random,sizeof(expected)));
-   c->rise.record--;
+   c->travel.record--;
   }
   C(!gh_game_mt_next_0030f348(&expected,&raw)&&!gh_game_mt_next_0030f348(&expected,&raw));
   gh_object_step_status status=gh_om_frame_move(&run,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
@@ -185,6 +188,49 @@ static void fragment_frames(gh_om_factory*f,gh_boot_work*work,gh_game_init_state
     !memcmp(&expected,&init->random,sizeof(expected))&&fixture.stop_calls==1);
  }
  puts("PASS OM35D 81 rise visits, clip on countdown expiry, one stop after retry, 600 wait ticks and signed zero");
+ /* 1AF680 arrives after the signed wait. No early step or repeated
+  * activation on retry at either of the two system calls. */
+ C(!gh_om_frame_next_call(&state));
+ fixture.enabled=fixture.sound_enabled=fixture.allow_stop=0;
+ const size_t prior=c->motion.motion.offset;
+ c->motion.motion.offset++;
+ C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&
+   pc==0x1af680&&!p[0x2f6]&&c->travel.count==80&&!memcmp(&expected,&init->random,sizeof(expected)));
+ c->motion.motion.offset=prior;
+ gh_object_step_status descent=gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
+ if(pc!=0x306528)fprintf(stderr,"descent setup pc%08X rc%d stage%u\n",pc,descent,state.om35d_activation_stage);
+ C(descent==GH_OBJSTEP_UNSUPPORTED&&pc==0x306528&&p[0x2f6]==1&&p[0xaf0]&&c->travel.count==210&&
+   c->motion.motion.offset==w(o->resource.bytes+16)&&c->motion.original_call.release_previous&&
+   c->travel.offset_bits[1]==0xc019999a&&w(p+0xad0)==0x40a00000&&!w(p+0xad4)&&w(p+0xad8)==0x40800000&&
+   w(p+0xadc)==0x40000000&&!w(p+0xae0)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ fixture.enabled=1;
+ C(gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&
+   pc==0x2cba48&&fixture.calls==2&&fixture.sound_calls==1&&state.activation_effect.count==2);
+ expected=init->random;fixture.sound_enabled=1;
+ C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&state.complete&&
+    fixture.calls==2&&fixture.sound_calls==2&&w(p+0xaf4)==123&&!memcmp(&expected,&init->random,sizeof(expected)));
+ unsigned loops=0;
+ for(unsigned visit=1;visit<=211;visit++){
+  const uint32_t time=w(p+0x430);
+  C(!gh_om_frame_next_call(&state));
+  C(!gh_game_mt_next_0030f348(&expected,&raw)&&!gh_game_mt_next_0030f348(&expected,&raw));
+  descent=gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
+  if(visit==211){
+   C(descent==GH_OBJSTEP_UNSUPPORTED&&pc==0x2cbba0&&!p[0xaf0]&&w(p+0xaf4)==123&&
+     (w(p+0x250)&2)&&(w(p+0x5b8)&0x2000)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   fixture.allow_stop=1;
+   descent=gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
+  }
+  if(descent)fprintf(stderr,"OM35D descent visit%u pc%X result%u stage%u\n",visit,pc,descent,state.om35d_activation_stage);
+  C(!descent&&state.complete&&c->motion.motion.offset==w(o->resource.bytes+16)&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&fixture.stop_calls==1+(visit==211)&&
+    p[0x2f6]==(visit==211?2:1)&&fixture.sound_calls==2&&fixture.calls==2);
+  loops+=w(p+0x430)<time;
+ }
+ C(loops>1&&!p[0xaf0]&&!w(p+0xaf4)&&!gh_om_frame_next_call(&state));
+ C(!gh_om_frame_move(&state,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)&&state.complete&&
+   fixture.stop_calls==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+ puts("PASS OM35D signed wait, CORE50/107 retries, 211 descent visits with repeated C1 and stopped motion");
  const uint32_t old_object_handle=o->handle;
  C(!gh_room_object_unregister(f->bindings.pools,o->handle,f));o->registered=0;
  C(gh_effect_create_emitter_at(effects,0,&first_emitter)==GH_EFFECT_UNSUPPORTED&&gh_effect_create_esp_at(effects,child_slot,&child)==GH_EFFECT_UNSUPPORTED);
