@@ -987,10 +987,8 @@ static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
     if(!row||flags!=(row==0xb0c?8u:0x208u))return 0;
  }else if(r->file_extent<row+8||m->motion.offset!=word(r->bytes+row)||
     m->sequence_offset!=word(r->bytes+row+4))return 0;
- if(grab){
-    if(half(body->bytes+0x46)!=7||half(body->bytes+0x44)!=100||
-       (word(body->bytes+0x4c)!=3&&word(body->bytes+0x4c)!=4))return 0;
- }else if(half(body->bytes+0x46)!=0x12||word(body->bytes+0x4c)!=12||half(body->bytes+0x44)!=10)return 0;
+ if(grab)return square_combo_packet(body)?reaction:0;
+ if(half(body->bytes+0x46)!=0x12||word(body->bytes+0x4c)!=12||half(body->bytes+0x44)!=10)return 0;
  return reaction;
 }
 

@@ -217,19 +217,24 @@ static int check_r103_md2_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor
     word(resource.bytes+0xc60),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
   memcpy(p+0x2f4,&(uint32_t){0x00014b00},4);memcpy(p+0x430,&(float){2},4);
   memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
-  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&!(word(p+0x3ac)&0xffffu));
+  int grab_end=0;
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&grab_end,&pc)&&!grab_end&&
+    !(word(p+0x3ac)&0xffffu)&&m->sequence_time==2&&word(p+0x430)==0x40400000u);
   memcpy(p+0x548,&(uint32_t){0x00490094},4);memset(p+0x54c,0,4);
   memcpy(p+0x16d0,&(uint32_t){0x04a00002},4);memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
   p[0x17b9]=p[0x17ba]=p[0x17bc]=0;p[0x17bb]=p[0x17bd]=1;
   memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x6ec,0,4);
-  memcpy(raw+0x5e8,&(uint32_t){4},4);memcpy(bound,p,actor->view.size);canonical=*m;
-  for(unsigned trial=0;trial<10;++trial){
+  memcpy(bound,p,actor->view.size);canonical=*m;
+  for(unsigned trial=0;trial<13;++trial){
    memcpy(p,bound,actor->view.size);*m=canonical;entry->resource=resource;
    memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
-   const unsigned parity=trial&1,damage=trial==1?3:4;
+   const unsigned parity=trial&1,damage=trial==1?3:trial==10||trial==11?6:4;
+   const unsigned hp=damage==6?23:73;
+   memcpy(raw+0x5e8,&(uint32_t){damage==6?13:damage==3?0:4},4);
+   memcpy(p+0x54a,&hp,2);
    p[0x1700]=(uint8_t)parity;memset(p+0x16fc,0,4);
    memcpy(body->bytes,packet,sizeof(packet));memcpy(body->bytes+0x46,&(uint16_t){7},2);
-   memcpy(body->bytes+0x44,&(uint16_t){100},2);memset(body->bytes+0x40,0,4);
+   memcpy(body->bytes+0x44,&(uint16_t){trial==10||trial==12?10:100},2);memset(body->bytes+0x40,0,4);
    memcpy(body->bytes+0x4c,&damage,4);memcpy(body->bytes+0x60,&(uint32_t){3},4);
    init->hitarea_native->last_hit_actors[body->index]=&player.view;
    if(trial==2)++entry->resource.source.generation;
@@ -242,15 +247,15 @@ static int check_r103_md2_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor
    const unsigned rank=trial==1?1:trial==9?3:2;
    gh_game_mt expected=init->random;gh_enemy202_hit_call hit={0};
    gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player.view,rank,&pc);
-   if(trial>=2){CHECK(result&&!hit.reacted&&!word(p+0x16fc)&&p[0x1700]==parity);continue;}
+   if(trial>=2&&trial!=10){CHECK(result&&!hit.reacted&&!word(p+0x16fc)&&p[0x1700]==parity);continue;}
    if(result)fprintf(stderr,"MD2 grab failed trial%u status%u pc%08x phase%u\n",trial,result,pc,hit.phase);
    CHECK(!result&&hit.reacted&&hit.phase==5&&word(p+0x2f4)==0x00014b00u&&
-      (word(p+0x548)>>16)==73-damage&&word(p+0x17ac)==73&&word(p+0x17b4)==damage&&
+      (word(p+0x548)>>16)==hp-damage&&word(p+0x17ac)==hp&&word(p+0x17b4)==damage&&
       word(p+0x16fc)==(parity?0x3e860a92u:0xbe860a92u)&&p[0x1700]==parity+1);
    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player.view,rank,&pc)&&
       p[0x1700]==parity+1&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
-  puts("PASS R103 MD2 C5C braced grab, rank1/2 Take, no reset or draw, eight refusals");
+  puts("PASS R103 MD2 C5C braced grab, rank1/2 Take 3/4/6, no reset or draw, ten refusals");
  }
  memcpy(p,saved,actor->view.size);*m=*old;live.model->motion_owner=old_owner;entry->resource=resource;entry->request=request;entry->published=1;entry->initialize.model.occurrence=2;
  memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old_source;init->random=random;memcpy(init->heat,heat,sizeof(heat));
