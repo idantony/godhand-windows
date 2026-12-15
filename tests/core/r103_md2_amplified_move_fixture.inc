@@ -119,24 +119,24 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
   * 930. All three can enter the same 24E75C rear leaf. */
  gh_hitarea_object *body=&enemy->hitareas.units[0];uint8_t packet[0x64];
  memcpy(packet,body->bytes,sizeof(packet));
- for(int trial=13;trial>=-6;--trial){
-  const int reject=trial>1,rear=trial<0,triangle=trial<=-3,short_delay=trial==-2||trial==-4||trial==-6;
-  const unsigned hp=triangle?(trial==-6?88:136):118;
+ for(int trial=13;trial>=-8;--trial){
+  const int reject=trial>1,rear=trial<0,triangle=trial<=-3,short_delay=trial==-2||trial==-4||trial==-6||trial==-8;
+  const unsigned hp=trial==-8?76:trial==-7?124:triangle?(trial==-6?88:136):118;
   if(rear)memcpy(player->view.alias_f0,(float[]){0,0,-2},12);
   memcpy(p,saved,entry->object.view.size);*m=active;entry->resource=r;probe.calls=0;
   *m->b.model=model;
   for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
   if(triangle){
-   const int timed=trial>=-4;
-   const size_t input=timed?0x8e4:0x8fc;
-   const unsigned sample=trial==-3?48:trial==-4?68:trial==-5?1:5;
+   const int timed=trial>=-4,repeat=trial<=-7;
+   const size_t input=repeat?0x9f0:timed?0x8e4:0x8fc;
+   const unsigned sample=repeat?3:trial==-3?48:trial==-4?68:trial==-5?1:5;
    const unsigned seq=trial==-4?0x10:trial==-6?0x800:0;
-   memcpy(p+0x2f4,&(uint32_t){timed?0x1500:0x4400},4);
-   if(timed){
+   memcpy(p+0x2f4,&(uint32_t){repeat?0x20101:timed?0x1500:0x4400},4);
+   if(timed||repeat){
     gh_actor_motion_call bind={0};
     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+input),
-     word(r.bytes+input+4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-    p[0x2f6]=1;
+     word(r.bytes+input+4),0,repeat?2:10,repeat?0x40:0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+    p[0x2f6]=repeat?3:1;
    }else{
     /* 231AC0 branches to 232090 with t1 clear. Sample the real
      * blend-three call up to the camera, before the rear hit. */
@@ -152,7 +152,7 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
    int ended;uint32_t pc=0;
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     (word(p+0x3ac)&65535)==seq&&m->sequence_time==sample&&
-    m->motion.offset==(timed?0x342840:0x346600)&&m->sequence_offset==(timed?0x344a40:0x348140));
+    m->motion.offset==(repeat?0x36b680:timed?0x342840:0x346600)&&m->sequence_offset==(repeat?0x36cd00:timed?0x344a40:0x348140));
    memcpy(player->view.bytes+0x5e8,&(uint32_t){29},4);
    memcpy(body->bytes+0x44,&(uint16_t){10},2);memcpy(body->bytes+0x46,&(uint16_t){0x12},2);
    memcpy(body->bytes+0x4c,&(uint32_t){12},4);
@@ -161,10 +161,10 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
    memcpy(p+0x17ac,&(uint32_t){hp+12},4);memcpy(p+0x17b4,&(uint32_t){12},4);
    memcpy(p+0x17a4,&(uint32_t){12},4);memcpy(p+0x17a8,&(uint32_t){12},4);
    const gh_actor_motion issued=*m;
-   for(unsigned bad=0;bad<15;bad++){
+   for(unsigned bad=0;bad<16;bad++){
     if(!bad)m->original_call.release_previous=0;
     if(bad==1)m->sequence_time++;
-    if(bad==2){m->sequence_time=timed?27:15;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==2){m->sequence_time=repeat?m->motion.frames:timed?27:15;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==3)m->original_call.blend_frames=m->blend_frames=timed?3:10;
     if(bad==4)m->motion.offset=m->original_call.motion_offset=word(r.bytes+(timed?0x8fc:0x8e4));
     if(bad==5)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(timed?0x8ec:0x904));
@@ -176,7 +176,11 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
     if(bad==11)p[0x436]=1;
     if(bad==12)body->bytes[0x4c]++;
     if(bad==13)body->bytes[0x60]=1;
-    CHECK(gh_enemy_r103_md2_triangle_rear_move(enemy,&player->view)==(bad==14));
+    if(bad==14)m->flags=m->original_call.flags=repeat?0:0x40;
+    const int accepted=gh_enemy_r103_md2_triangle_rear_move(enemy,&player->view);
+    if(accepted!=(bad==15))fprintf(stderr,"rear auth trial%d bad%u offset%zx candidate%zx flags%X time%g\n",
+     trial,bad,m->motion.offset,m->sequence_offset,m->flags,(double)m->sequence_time);
+    CHECK(accepted==(bad==15));
     *m=issued;entry->resource=r;memcpy(p+0x41c,&m->sequence_time,4);
     if(bad==8)p[0x17b4]--;
     if(bad==9)p[0x17ac]--;
@@ -291,7 +295,7 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
  CHECK(!check_md2_stunned_square(enemy,player,&probe,&opacity));
  init->active_camera=old_camera;init->camera=identity;memcpy(score,&old_score,4);
  free(parts);free(saved);
- puts("PASS R103 MD2 8E4 + 8FC Give12 rear 9F0 C1, four SEQ samples, 14 input refusals each");
+ puts("PASS R103 MD2 8E4, 8FC and interrupted 9F0 rear Give12, six cases, 15 refusals each");
  puts("PASS R103 MD2 930 amplified Move, 9D0/9D8 and 9F0 C1, 3 draws, 12 entry, 7 retry and 5 rear refusals");
  return 0;
 }

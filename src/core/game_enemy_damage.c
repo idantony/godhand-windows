@@ -860,7 +860,7 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
 
 /* Validate the actor's own issued C1 before choosing a reaction by
  * motion row. Neither a borrowed clip nor a stale call is sufficient. */
-static int owned_reaction_invocation(const gh_enemy_actor *enemy)
+static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned allowed)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion_invocation *c=&m->original_call;
@@ -874,12 +874,17 @@ static int owned_reaction_invocation(const gh_enemy_actor *enemy)
     !c->complete||!c->release_previous||c->model!=m->b.model||c->work!=m->b.work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
-    c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~2u))return 0;
+    c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~allowed))return 0;
  return 1;
 }
 
-static int registered_r103_md2_take_owner(const gh_enemy_actor *enemy,
- const gh_hitarea_object *body,const gh_title_player_view *player)
+static int owned_reaction_invocation(const gh_enemy_actor *enemy)
+{
+ return owned_reaction_invocation_flags(enemy,2u);
+}
+
+static int registered_r103_md2_take_owner_flags(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player,unsigned allowed)
 {
  const gh_enemy_entry *entry=&enemy->entry;
  const uint8_t *p=entry->object.view.bytes;
@@ -888,7 +893,13 @@ static int registered_r103_md2_take_owner(const gh_enemy_actor *enemy,
     registered_player_take(enemy,body,player,0x204)&&!word(p+0x6ec)&&
     !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers)&&
     !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-    owned_reaction_invocation(enemy);
+    owned_reaction_invocation_flags(enemy,allowed);
+}
+
+static int registered_r103_md2_take_owner(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ return registered_r103_md2_take_owner_flags(enemy,body,player,2u);
 }
 
 /* A retained Give12 can find SEQ8 during the living fall, get-up or
@@ -933,10 +944,10 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
 
 /* The owning C1 and its exact MOT/SEQ pair must still describe the
  * completed sample. The next frame in +430 may cross an interval boundary. */
-static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
-    size_t row,unsigned blend,unsigned count,unsigned expected)
+static int arena_motion_sample_flags(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
 {
- if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags||p[0x17c3]||
+ if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags!=call_flags||p[0x17c3]||
     m->step_stage||m->sequence_stage||m->sequence_pending||
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
  const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
@@ -953,6 +964,12 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
     if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
  }
  return flags==expected;
+}
+
+static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,unsigned blend,unsigned count,unsigned expected)
+{
+ return arena_motion_sample_flags(m,p,row,blend,0,count,expected);
 }
 
 /* Check each registered EM04 MD2 reaction against the actual motion
@@ -1096,13 +1113,16 @@ int gh_enemy_r103_md2_triangle_rear_move(const gh_enemy_actor *enemy,const gh_ti
  if(word(p+0x2f4)!=0x101u||word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
     p[0x17b8]!=1||!half(p+0x54a)||half(p+0x54a)>=0x8000||
     word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
-    !registered_r103_md2_take_owner(enemy,body,player)||
+    !registered_r103_md2_take_owner_flags(enemy,body,player,0x40u)||
     half(body->bytes+0x46)!=0x12||word(body->bytes+0x4c)!=12||half(body->bytes+0x44)!=10)return 0;
  float timer;memcpy(&timer,p+0x17cc,4);
- if(!isfinite(timer)||timer>0||p[0x436]||!(m->sequence_time<m->motion.frames))return 0;
+ if(!isfinite(timer)||timer>0||p[0x436]||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned flags=half(p+0x3ac);
+ /* A second Give12 can interrupt 24EB58 itself. Its previous sample
+  * belongs to the 24E980 C1 (blend two, flags 40), not the attack. */
+ if(m->flags)return arena_motion_sample_flags(m,p,0x9f0,2,0x40,1,0);
  return (m->sequence_time>38&&(flags==0||flags==0x10)&&arena_motion_sample(m,p,0x8e4,10,7,flags))||
-    (m->sequence_time>=0&&m->sequence_time<13&&(flags==0||flags==0x800)&&
+    (m->sequence_time<13&&(flags==0||flags==0x800)&&
      arena_motion_sample(m,p,0x8fc,3,4,flags));
 }
 
