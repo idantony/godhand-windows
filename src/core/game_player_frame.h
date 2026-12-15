@@ -105,6 +105,7 @@ typedef struct gh_player_frame_bindings {gh_game_title_player *player;gh_boot_wo
  void *paper_context;
  gh_player_interact_prop interact_prop;
  gh_player_throw_prop throw_prop;
+ gh_player_frame_status (*drop_prop)(void *,const struct gh_player_frame_bindings *,uint32_t *);
  /* 12CC70 retains the original target using its canonical actor view. */
  const gh_title_player_view *(*roulette_target_owner)(void *,uint32_t handle);
  gh_player_frame_status (*roulette_time_scale)(void *,uint32_t factor,uint32_t *frontier);

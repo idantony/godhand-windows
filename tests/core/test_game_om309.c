@@ -308,6 +308,20 @@ static void check_carry_entries(void)
   raw[0x2fe]^=3;C(!gh_om_carry_move_entry(&v));raw[0x2fe]^=3;
   raw[0x214]^=1;C(!gh_om_carry_move_entry(&v));raw[0x214]^=1;
   v.original_vtable214^=1;C(!gh_om_carry_move_entry(&v));v.original_vtable214^=1;
+  float player_xyz[3]={1,2,3},held_xyz[3]={-1,-2,-3};
+  const gh_title_player_view player={.alias_f0=(uint8_t*)player_xyz};
+  uint8_t root[0x220]={0};memset(root+0x100,0xff,12);
+  gh_actor_part part={.bytes=root,.alias_d0=root+0xd0};
+  v.alias_f0=(uint8_t*)held_xyz;raw[0x2b4]=1;
+  memcpy(raw+0x630,player_xyz,12);
+  C(gh_om_carry_drop_0012b928(&v,&player,&part)&&!w(raw+0x2f4));
+  raw[0x5b0]=4;
+  C(gh_om_carry_drop_0012b928(&v,&player,NULL)&&held_xyz[1]==-2);
+  C(!gh_om_carry_drop_0012b928(&v,&player,&part)&&w(raw+0x2f4)==0x200&&
+    !w(raw+0x610)&&w(raw+0x614)==0x3d851eb8&&!w(raw+0x618)&&
+    held_xyz[0]==1&&held_xyz[1]==3.6f&&held_xyz[2]==3&&player_xyz[1]==2&&
+    !memcmp(raw+0x490,held_xyz,12)&&!memcmp(part.alias_d0,raw+0x630,12)&&
+    !w(root+0x100)&&!w(root+0x104)&&!w(root+0x108));
   --v.size;C(!gh_om_carry_move_entry(&v));
  }
 }

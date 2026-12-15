@@ -7883,6 +7883,30 @@ static float prop_sum(float a,float b)
  return value;
 }
 
+static gh_player_frame_status player_drop_prop_0012b928(void *context,
+ const gh_player_frame_bindings *b,uint32_t *frontier)
+{
+ gh_game_services *s=context;
+ *frontier=0x12b928;
+ void *registered=NULL;
+ if(!s||b->player!=&s->title_player||b->init!=s->b.init||b->work!=s->b.work||
+    s->player_prop.stage!=7||!s->player_prop.object||s->player_prop.move_stage||
+    !s->player_prop.give_created||b->aux_6a0!=&s->player_prop.object->view||
+    gh_room_object_lookup(&s->pools,s->player_prop.handle,GH_ROOM_OBJECT_OM,&s->om_factory,&registered)||
+    registered!=s->player_prop.object)return GH_PLAYER_FRAME_ARGUMENT;
+ const gh_actor_part *part=NULL;
+ gh_actor_model *model=NULL;
+ if(gh_om_factory_model_at(&s->om_factory,s->player_prop.handle,&model)||model!=s->player_prop.model||
+    (b->aux_6a0->bytes[0x2b4]&&gh_actor_model_part_at(model,0,&part)))
+  return GH_PLAYER_FRAME_UNSUPPORTED;
+ if(gh_om_carry_drop_0012b928(b->aux_6a0,&b->player->view,part))
+  return GH_PLAYER_FRAME_UNSUPPORTED;
+ s->player_prop.stage=9;
+ s->player_idle_bindings.frame.aux_6a0=NULL;
+ *frontier=0;
+ return GH_PLAYER_FRAME_OK;
+}
+
 static gh_player_frame_status player_throw_prop_0012b618(void *context,
  const gh_player_frame_bindings *b,uint32_t target_handle,uint32_t *frontier)
 {
@@ -7969,7 +7993,7 @@ static gh_player_frame_status player_throw_prop_0012b618(void *context,
 }
 
 /* 1C8DD8 removes the thrown object's Give before virtual +A4, then
- * 18CDA8 hands the same OM30A back to its regular break dispatch. */
+ * 18BFA0/18CDA8 hand the object back to its regular break dispatch. */
 static gh_game_services_status player_prop_break_001c8dd8(gh_game_services *s,
  const gh_title_player_view *view,uint32_t *frontier)
 {
@@ -8003,13 +8027,14 @@ static gh_game_services_status player_prop_break_001c8dd8(gh_game_services *s,
 static gh_game_services_status player_prop_flight_body(gh_game_services *s,
  const gh_title_player_view *view,uint32_t *frontier)
 {
- *frontier=0x1c8288;
+ const int dropped=s->player_prop.stage==9;
+ *frontier=dropped?0x1c86e8:0x1c8288;
  if(!s->player_prop.object||view->bytes!=s->player_prop.object->view.bytes||
     !view->alias_f0||view->size<0x648||!s->title_player.view.bytes)
   return GH_SERVICES_ASSET;
  uint8_t *p=view->bytes,*give=s->player_prop.give.bytes;
  if(s->player_prop.move_stage<2&&
-    (p[0x2f4]||p[0x2f5]!=1||p[0x2f6]>1||!s->player_prop.give_created||!give))
+    (p[0x2f4]||p[0x2f5]!=(dropped?2:1)||p[0x2f6]>1||!s->player_prop.give_created||!give))
   return GH_SERVICES_FRONTIER;
  if(s->player_prop.move_stage==6){*frontier=0x306838;return GH_SERVICES_FRONTIER;}
  const float rate=prop_product(prop_number(s->b.init->enemies+0x548),
@@ -8037,7 +8062,8 @@ static gh_game_services_status player_prop_flight_body(gh_game_services *s,
    }
    pitch=-pitch;
    memcpy(p+0x100,&pitch,4);memcpy(p+0x104,&yaw,4);w32(p+0x108,0);
-   w32(p+0x620,0x42b40000);w32(p+0x628,0x41200000);
+   w32(p+0x620,0x42b40000);
+   if(!dropped)w32(p+0x628,0x41200000);
    p[0x2f6]=1;
   }
   if(part){
@@ -8047,7 +8073,7 @@ static gh_game_services_status player_prop_flight_body(gh_game_services *s,
   for(unsigned i=0;i<3;i++)position[i]=prop_sum(position[i],prop_product(v[i],rate));
   memcpy(view->alias_f0,position,sizeof position);
   float gravity_delay=prop_number(p+0x628);
-  if(gravity_delay>0){
+  if(!dropped&&gravity_delay>0){
    gravity_delay=prop_sum(gravity_delay,-rate);
    memcpy(p+0x628,&gravity_delay,4);
   }else{
@@ -8067,7 +8093,15 @@ static gh_game_services_status player_prop_flight_body(gh_game_services *s,
   if(gh_scene_ray_query_00131e10(&s->scene_tables,&ray,&hit,&pc)){
    *frontier=pc?pc:0x131e10;return GH_SERVICES_FRONTIER;
   }
-  if(hit){
+  if(dropped&&hit){
+   impact[1]=prop_sum(impact[1],.3f);
+   memcpy(view->alias_f0,impact,12);
+   s->player_prop.move_stage=7;
+  }else if(dropped){
+   const float life=prop_sum(prop_number(p+0x620),-rate);
+   memcpy(p+0x620,&life,4);
+   s->player_prop.move_stage=life<=0?5:2;
+  }else if(hit){
    float v[3];
    memcpy(v,p+0x610,sizeof v);
    const float length=sqrtf(prop_sum(prop_sum(prop_product(v[0],v[0]),
@@ -9060,7 +9094,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(!s->om_frames){s->om_frames=calloc(s->om_factory.capacity,sizeof(*s->om_frames));if(!s->om_frames){*f=entry;return GH_SERVICES_MEMORY;}s->om_frames_capacity=s->om_factory.capacity;}
   if(s->om_frames_capacity!=s->om_factory.capacity){*f=entry;return GH_SERVICES_BUSY;}
   if(s->player_prop.handle==handle){
-   if(s->player_prop.stage==8){
+   if(s->player_prop.stage==8||s->player_prop.stage==9){
     if(!entry||entry!=gh_om_carry_move_entry(v)||delta){*f=entry;return GH_SERVICES_FRONTIER;}
     return player_prop_flight_001c8288(s,v,f);
    }
@@ -9193,7 +9227,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
    .aux_6a0=s->player_frame.bound?s->player_frame.b.aux_6a0:
        s->player_prop.stage==7?&s->player_prop.object->view:NULL,
    .interact_prop=player_interact_prop_001c8ab0,
-   .throw_prop=player_throw_prop_0012b618,
+   .throw_prop=player_throw_prop_0012b618,.drop_prop=player_drop_prop_0012b928,
    .idle_input=&s->player_idle_input,.idle_input_bindings=&s->player_idle_bindings,.node_cache=&s->player_tail.node_cache,
    .door_probe=player_frame_door_probe,.door_context=s,.actors=&s->scene_tables,
    .ground_globals=s->b.player_ground_globals,.ik_globals=s->b.motion_ik_globals,.atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL,

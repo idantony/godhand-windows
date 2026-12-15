@@ -160,6 +160,31 @@ uint32_t gh_om_carry_move_entry(const gh_title_player_view *view)
  return 0;
 }
 
+/* 12B928 calls 1C8CB8. A hit releases the object vertically, with no
+ * throw roll, target query, delayed gravity or attack activation. */
+gh_object_step_status gh_om_carry_drop_0012b928(const gh_title_player_view *view,
+ const gh_title_player_view *player,const gh_actor_part *part)
+{
+ if(!gh_om_carry_move_entry(view)||!view->alias_f0||!player||!player->alias_f0||
+    view->alias_f0==player->alias_f0)return GH_OBJSTEP_ARGUMENT;
+ uint8_t *p=view->bytes;
+ if(!(word(p+0x5b0)&4u)||word(p+0x644)||!!p[0x2b4]!=!!part||
+    (part&&(!part->bytes||!part->alias_d0)))return GH_OBJSTEP_UNSUPPORTED;
+ float origin[3];
+ memcpy(origin,player->alias_f0,sizeof(origin));
+ for(unsigned i=0;i<3;i++)if(!isfinite(origin[i]))return GH_OBJSTEP_ARGUMENT;
+ origin[1]=add(origin[1],1.6f);
+ put(p+0x2f4,0x200);
+ put(p+0x610,0);put(p+0x614,0x3d851eb8);put(p+0x618,0);put(p+0x644,0);
+ if(part){
+  memmove(part->alias_d0,p+0x630,12);
+  memset(part->bytes+0x100,0,12);
+ }
+ memcpy(view->alias_f0,origin,12);
+ memcpy(p+0x490,origin,12);
+ return GH_OBJSTEP_OK;
+}
+
 static int simple(const gh_om_object*o){return o&&(o->source.type==0x30a||o->source.type==0x310||o->source.type==0x33f||o->source.type==0x309||o->source.type==0x325);}
 static int plain(const gh_om_object*o){return o&&(o->source.type==0x30e||o->source.type==0x324||o->source.type==0x326);}
 static int segments(const gh_om_object*o){return o&&(o->source.type==0x322||o->source.type==0x323||o->source.type==0x346);}
