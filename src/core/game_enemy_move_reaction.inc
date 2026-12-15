@@ -188,8 +188,33 @@ static gh_actor_motion_status triangle_zero_wait(gh_enemy202_move *s,uint8_t *p)
 /* Ordinary4B/SEQ100 and a positive-stun ADC both let player Give7 select
  * 0101. That selector shares24DA80/43E0D8 with Triangle. Authenticate the
  * committed Take and distinct issued receipts, not the player's next AI. */
+/* 20A's 43E0D8 leaf selects 9D0/9D8. Before C1 the 930 sample is
+ * still authoritative. A suspended call must retain the chosen pair. */
+static int arena_md2_amplified_front(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0d8,4);
+ if(!leaf||word(leaf)!=0x24dd3c||!arena_md2_recovery_actor(s,p,0x9e0)||
+    invalid_registered_motion_witness(s)||s->runtime.motion->b.borrowed_resource_snapshot_known||
+    s->runtime.hitareas!=&s->enemy->hitareas||p[0x17c3]||
+    (s->state1_phase>=6&&s->pending_ai_pc!=0x24da80)||
+    (s->state1_phase<=10&&word(p+0x2f4)!=0x101u))return 0;
+ if(s->state1_phase<=6)return gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
+ const size_t row=s->reaction_resource_offset;
+ if(row!=0x9d0&&row!=0x9d8)return 0;
+ if(s->state1_phase==7){
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    return !call->active?gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player):
+        recovery_call_has_row(s,row)&&call->next.model==s->runtime.motion->b.model&&
+        call->next.work==s->runtime.entry->b.work&&call->next.resource_bytes==s->runtime.entry->resource.file_extent&&
+        !call->start_frame_bits&&call->blend_frames==2&&!call->flags&&call->release_previous;
+ }
+ return completed_registered_motion_call(s,0,2,0)&&bound_recovery_row(s,row);
+}
+
 static int registered_md2_square_front(const gh_enemy202_move *s,const uint8_t *p)
 {
+ if(s->enemy&&s->runtime.entry->request.object_kind==0x204)
+    return word(p+0x2f4)==0x101u&&arena_md2_amplified_front(s,p);
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     !registered_md2_stun_context_owner(s)||invalid_registered_motion_witness(s)||
     s->runtime.motion->b.borrowed_resource_snapshot_known||

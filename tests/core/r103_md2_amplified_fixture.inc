@@ -1,3 +1,5 @@
+#include "r103_md2_amplified_move_fixture.inc"
+
 /* C5C grab and 930 kick, both before the first trigger. Run the
  * original C1 and Step, then retain that sample across the Take. */
 static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,
@@ -107,6 +109,7 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
    !gh_enemy202_impact_00271810(&call,enemy,&player.view,&pc)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!arena_critical_voice(enemy,disc,elf,elf_size));
+  if(!grab)CHECK(!check_r103_md2_amplified_move(enemy,&player));
  }
  *source=previous;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
  entry->resource=r;entry->published=1;memcpy(p,saved,actor->view.size);*m=old;*live.model=model;

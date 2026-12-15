@@ -1647,9 +1647,9 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     /* An old R102 placement gate must not mask a rejected issued Square
      * certificate. Only the new phase-zero Give7/0101 entry is affected. */
     const gh_hitarea_object *body=s->runtime.hitareas?&s->runtime.hitareas->units[0]:NULL;
-    if(!s->state1_phase&&s->enemy&&dependency==0x20a&&half(p+0x2f4)==0x0101&&!p[0x2f6]&&
-       body&&body->bytes&&body->size>=0x48&&half(body->bytes+0x46)==7&&
-       !registered_md2_square_front(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int square=!s->state1_phase&&s->enemy&&dependency==0x20a&&half(p+0x2f4)==0x0101&&!p[0x2f6]&&
+        body&&body->bytes&&body->size>=0x48&&half(body->bytes+0x46)==7;
+    if(square&&!registered_md2_square_front(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->enemy&&s->wait_resource.owner&&s->pending_ai_pc==0x2580b8&&r103_arena_boss(entry)){
         const gh_object_source_witness *a=&s->wait_resource,*b=&entry->resource.source;
         if(!registered_boss_stun_owner(s,p)||a->owner!=b->owner||a->owner_identity!=b->owner_identity||
@@ -1659,7 +1659,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(s->enemy&&s->wait_resource.owner&&entry->request.dependency_kind==0x20a){
         const gh_object_source_witness *a=&s->wait_resource,*b=&entry->resource.source;
         if((s->pending_ai_pc&&s->pending_ai_pc!=0x253de8&&s->pending_ai_pc!=0x2580b8&&s->pending_ai_pc!=0x24da80)||
-           !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
+           (!gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)&&!arena_md2_amplified_front(s,p))||
            !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
            invalid_registered_motion_witness(s)||
            a->owner!=b->owner||a->owner_identity!=b->owner_identity||a->generation!=b->generation||
@@ -1805,7 +1805,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->state1_phase){
-        if(wait||front||wave||wall||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||registered_md2_square_front(s,p))s->wait_resource=entry->resource.source;
+        if(wait||front||wave||wall||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;
         if(p[0x2f5]==7&&positive_hp(p)&&r103_arena_boss(entry))s->wait_resource=entry->resource.source;
         if(twin_recovery)s->wait_resource=entry->resource.source;
         p[0x1864]=0;

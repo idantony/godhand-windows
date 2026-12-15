@@ -1,6 +1,7 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
+#include "game_enemy_md2_take.h"
 #include "game_enemy_counter_timer.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_move.h"
@@ -1002,11 +1003,11 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
  * attack interval. +430 can already point at SEQ901. Recheck the
  * completed C1 sample at +41C, including the row's own trigger. */
 static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
- const gh_hitarea_object *body,const gh_title_player_view *player)
+ const gh_hitarea_object *body,const gh_title_player_view *player,int after_timers)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
- if(half(p+0x3ac)!=0x900||word(p+0x16d4)!=0x08000400u||
+ if(half(p+0x3ac)!=0x900||word(p+0x16d4)!=(after_timers?0x08000000u:0x08000400u)||
     !registered_r103_md2_take_owner(enemy,body,player)||
     m->blend_frames!=10||m->flags||p[0x17c3]||m->step_stage||m->sequence_stage||m->sequence_pending||
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
@@ -1029,13 +1030,13 @@ static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
 }
 
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
-    const gh_hitarea_object *body,const gh_title_player_view *player)
+    const gh_hitarea_object *body,const gh_title_player_view *player,int after_timers)
 {
     if(!body||!body->bytes||body->size<0x64)return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c);
     if(enemy->entry.request.object_kind==0x204){
-        if(!registered_r103_md2_amplified_take(enemy,body,player)||
+        if(!registered_r103_md2_amplified_take(enemy,body,player,after_timers)||
            word(p+0x16d0)!=0x04200002u||!half(p+0x54a))return 0;
     }else if(effect==7?!registered_md2_combo_contact(enemy,body,player):
        !registered_md2_player_contact(enemy,body,player))return 0;
@@ -1043,6 +1044,13 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     return (sequence==0x900||(effect==7&&sequence==0x901))&&word(p+0x17b4)==power*2&&
         word(p+0x17ac)==half(p+0x54a)+power*2&&
         word(p+0x2f4)==(effect==0x12?0x701u:0x101u);
+}
+
+int gh_enemy_r103_md2_amplified_square_move(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    return enemy&&enemy->entry.request.object_kind==0x204&&enemy->entry.object.view.bytes&&
+        word(enemy->entry.object.view.bytes+0x2f4)==0x101u&&
+        registered_md2_amplified_post(enemy,&enemy->hitareas.units[0],player,1);
 }
 
 static int r104_em03_damage_receiver(const gh_enemy_actor *enemy,const uint8_t *actor)
@@ -3960,7 +3968,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const unsigned power=word(body->bytes+0x4c)*2u;
         if((rank!=1&&rank!=2)||p[0x2f6]!=1||p[0x2f7]||
            (call->phase&&call->effect!=(effect==0x12?0x12:0))||
-           !registered_r103_md2_amplified_take(enemy,body,player)||
+           !registered_r103_md2_amplified_take(enemy,body,player,0)||
            word(p+0x16d0)!=(effect==0x12&&!committed?0x04a00002u:0x04200002u)||
            !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
            (committed?(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||
@@ -5004,7 +5012,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const gh_title_player_view *amplified_source=NULL;
     const int registered_amplified=(effect==7||triangle)&&
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
-        (registered_md2_amplified_post(enemy,body,amplified_source)||
+        (registered_md2_amplified_post(enemy,body,amplified_source,0)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !body_collateral && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
@@ -5307,7 +5315,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         (registered_default_amplified_post(enemy,p,half(body->bytes+0x46))||
          exchanged_363_square(enemy,p,player,1))&&
         !gh_hitarea_object_last_hit_actor(body,&square_source)&&square_source==player;
-    if(registered_triangle||registered_square||(registered_md2_amplified_post(enemy,body,player)&&
+    if(registered_triangle||registered_square||(registered_md2_amplified_post(enemy,body,player,0)&&
        (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7)))){
         gh_actor_motion_status status=gh_enemy202_impact_position_00271518(enemy,call->impact.position,frontier);
         if(status)return status;

@@ -1,0 +1,7 @@
+#ifndef GH_GAME_ENEMY_MD2_TAKE_H
+#define GH_GAME_ENEMY_MD2_TAKE_H
+#include "game_enemy_actor.h"
+
+/* Validate the retained 930 Take after the Move timer sweep. */
+int gh_enemy_r103_md2_amplified_square_move(const gh_enemy_actor *,const gh_title_player_view *);
+#endif
