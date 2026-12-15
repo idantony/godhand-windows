@@ -6224,6 +6224,16 @@ static gh_actor_motion_status advance_em03_approach_00215d40(gh_enemy202_move *s
     return advance_state0_tail(s,p);
 }
 
+static int registered_walk_resource(const gh_enemy202_move *s)
+{
+    const gh_actor_motion *motion=s->runtime.motion;
+    if(!equipped_resource_matches(s)||motion->b.model->motion_owner!=motion||
+       motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
+       motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
+       motion->b.borrowed_resource_snapshot_known)return 0;
+    return 1;
+}
+
 /* 2112F0 does not use the spawn point, home mode or appearance to
  * select its pair. Admit only registered own ordinary models here. */
 static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -6240,12 +6250,7 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
            s->runtime.motion!=&s->enemy->motion.motion||!registered_motion(&s->runtime)||
            !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model))return 0;
     }else if(!registered_canonical_em02_grab_owner(s,p))return 0;
-    const gh_actor_motion *motion=s->runtime.motion;
-    if(!equipped_resource_matches(s)||motion->b.model->motion_owner!=motion||
-       motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
-       motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
-       motion->b.borrowed_resource_snapshot_known)return 0;
-    return 1;
+    return registered_walk_resource(s);
 }
 static int registered_home_002112f0(const gh_enemy202_move *s,const uint8_t *p)
 {
@@ -8010,8 +8015,12 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
      * 436F00[6] -> 219EE0 clears bit 1 and returns to 2112F0. */
     /* 436690[2] shares the walk setup. Its 436F00[2] tail is 219F20
      * (choice) and the moving branch additionally tests the player ray. */
-    const int walk_owner=(mode==6||mode==2)&&registered_home_owner(s,p);
-    const size_t destination_row=walk_owner&&enemy->timers.held?0x4b8:
+    /* 436690[2] -> 218D04, 4366E0[20A - 202] -> 218E68.
+     * Only mode 14 takes the alternate SEQ at 848. */
+    const int md2_walk=mode==2&&registered_em0a_locomotion_owner(s,p)&&
+        !enemy->timers.room_weapon_factory&&registered_walk_resource(s);
+    const int walk_owner=md2_walk||((mode==6||mode==2)&&registered_home_owner(s,p));
+    const size_t destination_row=md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
         (mode==0||walk_owner)?(dependency==0x200?0xc0:0x660):
         (dependency==0x200?0xb0:0x650);
     const gh_actor_motion_call *destination_call=&s->substate67_motion;

@@ -79,10 +79,38 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
         CHECK(status&&frame.frontier==0x26ea50&&frame.substate67_stage==5&&word(p+0x2f4)==0x1300&&
             !memcmp(&before,&b.entry.init->random,sizeof(before)));
     }
+    /* 436690[2] and 4366E0[8] choose 840/844 on a registered MD2.
+     * A mismatched resumed pair must not fall through to another MD. */
+    const float dest[4]={1000,0,1012,1};
+    memcpy(p+0x16a0,dest,16);memcpy(p+0x16b0,dest,16);
+    memcpy(p+0x16c4,&(uint32_t){2},4);
+    memcpy(p+0x16c0,&(float){60},4);
+    memcpy(p+0x16d0,&(uint32_t){0x04008000},4);
+    memcpy(p+0x2f4,&(uint32_t){0x1300},4);
+    memcpy(p+0x104,&(float){0},4);
+    p[0x17c3]=0;
+    for(unsigned bad=0;bad<3;bad++){
+        gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x218c48};
+        if(!bad)motion->b.borrowed_resource_handle=1;
+        if(bad==1)p[0x2f6]=1;
+        if(bad==2)enemy->timers.room_weapon_handle=1;
+        CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,elf_size)&&
+            denied.frontier==0x218c48&&!denied.substate67_motion.active);
+        p[0x2f6]=0;enemy->timers.room_weapon_handle=0;motion->b.borrowed_resource_handle=0;
+    }
+    gh_enemy202_move walk={.stage=10,.pending_ai_pc=0x218c48};
+    const int walked=gh_enemy202_move_00208be0(&walk,enemy,&player->view,elf,elf_size);
+    const gh_actor_motion_call *call=&walk.substate67_motion;
+    CHECK(walked&&walk.frontier==0x26ea50&&word(p+0x2f4)==0x11300&&
+        call->complete&&call->release_previous&&call->blend_frames==10&&
+        call->motion_offset==word(res->bytes+0x840)&&call->candidate_offset==word(res->bytes+0x844));
+    gh_enemy202_move next={.stage=10,.pending_ai_pc=0x218c48};
+    CHECK(gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size)&&
+        next.frontier==0x26ea50&&!next.substate67_motion.active&&word(p+0x2f4)==0x11300);
     CHECK(!gh_enemy_actor_shutdown_native(enemy));
     free(enemy);
     b.entry.work->room=room;
     b.entry.init->random=random;
-    puts("PASS EM0A registered MD2 locomotion choice, idle, approach, chase, both turns and seven invalid owners");
+    puts("PASS EM0A registered MD2 locomotion choice, idle, approach, chase, both turns and mode 2 walk with resume");
     return 0;
 }
