@@ -170,6 +170,7 @@ static int check_arena_front_counter(gh_enemy_ems *owner,gh_game_init_state *ini
        m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&!m->flags&&
        !gh_game_mt_next_0030f348(&expected,&face)&&!gh_game_mt_next_0030f348(&expected,&face)&&
        !memcmp(&expected,&init->random,sizeof(expected)));
+ if(md2&&row==0x9b8)CHECK(!check_md2_triangle_guard(enemy,&player,&probe,&opacity));
  if(md2&&row==0x9b0)CHECK(!check_md2_guard_retake(enemy,&player,&probe,&opacity,effects));
  init->active_camera=old_camera;init->camera=identity;
  *source=previous;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));

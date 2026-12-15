@@ -3072,8 +3072,8 @@ static gh_actor_motion_status finish_transform_d140_counter(gh_enemy202_hit_call
     return finish_kind_one_counter(call,entry,rank,COUNTER_TRANSFORM,frontier);
 }
 
-/* 430E3C maps Give07 to 20B05C. After 23AFD8 sets 2000 the
- * original 274258 skips the duration draw, including on re-entry. */
+/* 430E3C and 430E5C map Give07 and Give12 to 20B05C. After
+ * 23AFD8 sets 2000, 274258 skips the duration draw on re-entry. */
 enum { MD2_GUARD_CUE = 56, MD0_GUARD_CUE = 57 };
 static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
     const gh_title_player_view *player,unsigned rank,int resumed)
@@ -3081,11 +3081,14 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
     const gh_actor_motion *m=&enemy->motion.motion;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const uint32_t power=word(body->bytes+0x4c);
-    return rank==2&&word(p+0x2f4)==(resumed?0x01006900u:0x01016900u)&&
+    const int triangle=half(body->bytes+0x46)==0x12;
+    const unsigned guard=triangle?0x00016900u:0x01016900u;
+    return rank==2&&word(p+0x2f4)==(resumed?0x01006900u:guard)&&
         word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
         !half(p+0x3ac)&&!p[0x17c3]&&isfinite(number(p+0x173c))&&
         (!resumed||number(p+0x173c)>0)&&registered_r103_md2_take_owner(enemy,body,player)&&
-        square_combo_packet(body)&&word(p+0x17b4)==power&&half(p+0x54a)&&
+        (triangle?(power==12&&half(body->bytes+0x44)==10):square_combo_packet(body))&&
+        word(p+0x17b4)==power&&half(p+0x54a)&&
         word(p+0x17ac)==half(p+0x54a)+(resumed?0u:power)&&
         word(p+0x17ac)<=half(p+0x548)&&!m->flags&&m->blend_frames==3&&
         !m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&m->b.resource_bytes>=0xb7c&&
@@ -3784,7 +3787,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(call->phase==MD2_GUARD_CUE||call->phase==MD0_GUARD_CUE){
         const int md0=call->phase==MD0_GUARD_CUE;
         if(!(md0?arena_md0_guard_take(enemy,body,player,rank,1):arena_md2_guard_take(enemy,body,player,rank,1))||
-           call->reacted||call->effect!=(md0?0x12:0)||
+           call->reacted||call->effect!=(half(body->bytes+0x46)==0x12?0x12:0)||
            call->counter.owner!=&enemy->entry||call->counter.phase!=1||
            call->counter.sound.model!=&enemy->entry.initialize.model.model||
            call->counter.sound.actor!=&enemy->entry.object.view||
@@ -4662,7 +4665,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 430E20 maps both Give07 and Give12 to 20B05C. Each registered
          * MD2 script uses that same direction test after 20AF18. Keep
          * the independent arena fallback limited to its known variant. */
-        const int md2_guard=effect==7&&arena_md2_guard_take(enemy,body,player,rank,0);
+        const int md2_guard=(effect==7||effect==0x12)&&arena_md2_guard_take(enemy,body,player,rank,0);
         const int em0a_recover=p[0x2f7]<=1&&half(p+0x2f4)==0x6900&&
             (md2_guard||(arena_em0a&&p[0x2f7]==1&&effect==0x12)||registered_em0a_recover_take(enemy,p,player,effect));
         const int side_recover=r101_side_arena_punch(enemy,p,effect)&&p[0x2f7]==1&&p[0x17bc]==1;
@@ -4695,7 +4698,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     if(p[0x17bc]==1&&gh_game_mt_next_0030f348(&body->state->random,&draw))
                         return stop(frontier,0x31cfe0);
                     if(md2_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
-                       call->effect||call->reacted))return stop(frontier,0x20b1b0);
+                       call->effect!=(effect==0x12?0x12:0)||call->reacted))return stop(frontier,0x20b1b0);
                     restore_counter_hp(p);
                     if(md2_guard){
                         call->phase=MD2_GUARD_CUE;

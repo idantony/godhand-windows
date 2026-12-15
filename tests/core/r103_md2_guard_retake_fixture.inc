@@ -13,6 +13,54 @@ static gh_actor_motion_status md2_expired_guard_sound(void *ctx,const gh_motion_
  *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
+/* 20B02C routes the real Give12 through the same active B74 timer
+ * even when 23AFD8 started with the zero-impulse variant. */
+static int check_md2_triangle_guard(gh_enemy_actor *enemy,gh_game_title_player *player,
+ arena_front_probe *probe,const gh_object_opacity_environment *opacity)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=entry->object.view.bytes;
+ uint8_t *packet=enemy->hitareas.units[0].bytes;
+ memcpy(p+0x2f4,&(uint32_t){0x6900},4);
+ for(unsigned i=0;i<3;i++){
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&
+   !gh_enemy202_move_00208be0(&move,enemy,&player->view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
+   move.original_returned&&move.pending_ai_pc==0x23afd8);
+ }
+ CHECK(m->motion.offset==0x3b2980&&m->sequence_offset==0x3b3a40&&m->sequence_time==2&&
+   word(p+0x430)==0x40400000&&word(p+0x2f4)==0x16900&&!word(p+0x3ac)&&!word(p+0x604));
+ memcpy(player->view.bytes+0x2f4,&(uint32_t){0x10b00},4);
+ memcpy(player->view.bytes+0x5e8,&(uint32_t){29},4);
+ memcpy(p+0x760,&(uint32_t){1035129152},4);memcpy(p+0x104,&(uint32_t){3223625132u},4);
+ memcpy(entry->object.view.alias_f0,(uint32_t[]){1093722019,1023546272,3266814547u},12);
+ memcpy(player->view.alias_f0,(uint32_t[]){1093150876,1023546272,3266950961u},12);
+ memcpy(p+0x173c,&(uint32_t){1088184240},4);memset(p+0x54c,0,4);
+ memcpy(packet+0x44,&(uint16_t){10},2);memcpy(packet+0x46,&(uint16_t){0x12},2);memcpy(packet+0x4c,&(uint32_t){12},4);
+ memcpy(p+0x54a,&(uint16_t){100},2);
+ gh_game_mt expected=init->random;probe->calls=0;uint32_t pc=0,draw;
+ gh_enemy202_hit_call call={0};
+ gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
+ if(pc!=0x2cba48)fprintf(stderr,"B74 triangle pc%x phase%u HP%u\n",pc,call.phase,word(p+0x548)>>16);
+ CHECK(status==GH_ACTOR_MOTION_CALLEE&&pc==0x2cba48&&probe->calls==1&&call.effect==0x12&&
+   word(p+0x2f4)==0x01006900&&word(p+0x17ac)==100&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==100&&
+   word(p+0x173c)==1088184240&&!memcmp(&expected,&init->random,sizeof(expected)));
+ const gh_enemy202_hit_call paused=call;
+ for(unsigned bad=0;bad<5;bad++){
+  if(!bad)packet[0x44]=100;
+  if(bad==1)packet[0x4c]=11;
+  if(bad==2)call.effect=0;
+  if(bad==3)m->original_call.release_previous=0;
+  CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,bad==4?1:2,&pc)&&pc==0x274238&&
+   probe->calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+  packet[0x44]=10;packet[0x4c]=12;m->original_call.release_previous=1;call=paused;
+ }
+ CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&
+   !gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&call.phase==5&&
+   probe->calls==2&&p[0x17bf]==draw%3&&!memcmp(&expected,&init->random,sizeof(expected)));
+ puts("PASS R103 MD2 B74 variant0 Give12 HP100 restored, retained timer, five refusals and one reset draw");return 0;
+}
+
 /* Continue the actual 23AFD8 guard bound by the front-counter fixture. */
 static int check_md2_guard_retake(gh_enemy_actor *enemy,gh_game_title_player *player,arena_front_probe *probe,
  const gh_object_opacity_environment *opacity,const gh_effect_create_bindings *effects)
