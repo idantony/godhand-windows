@@ -1310,9 +1310,10 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
             !r103_give2a_contact(enemy,player,half(body->bytes+0x46),power)))
         return stop(frontier, 0x20a5dc);
 
-    /* 430B18 -> 20A5C0 sets t0=1. 28FCB0 skips Heat scaling. */
-    const int wake_kick=half(body->bytes+0x46)==0x2a&&power==10;
-    return take_player_power_0028fb88(view->bytes,player,body->state,power,wake_kick,frontier);
+    /* 430B18 -> 20A5C0 sets t0=1 for Give2A regardless of power.
+     * 28FCB0 skips Heat scaling after the independent PL00 boost. */
+    const int ignore_heat=half(body->bytes+0x46)==0x2a;
+    return take_player_power_0028fb88(view->bytes,player,body->state,power,ignore_heat,frontier);
 }
 
 static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *actor,const gh_title_player_view *player,
@@ -4928,11 +4929,11 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     /* 271CF8 unamplified ->271DA8 reads actual Heat and12C748.
      * Active Heat uses CORE0:40 then the existing attachedCORE121 cursor;
      * exhaustion instead reads costume and uses ordinaryCORE58:10.
-     * 17B4 already contains the completed damage prefix's scaled power:
-     * keep it, rather than assuming published5 must remain5 after scaling. */
+     * 20A5E4 retains the published Give2A power, independent of the
+     * final HP delta computed inside 28FB88. */
     const int registered_heat=enemy&&call->effect==0x2a&&body->size>=0x64&&
         !manager_active&&!(half(p+0x3ac)&0x100u)&&!word(player->bytes+0x5fc)&&
-        word(p+0x2f4)==0x0101u&&(int32_t)word(p+0x17b4)>0&&
+        word(p+0x2f4)==0x0101u&&word(p+0x17b4)==word(body->bytes+0x4c)&&
         half(body->bytes+0x46)==0x2a&&
         !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&word(body->bytes+0x60)==3&&
         !gh_hitarea_object_actor(body,&exhausted_owner)&&exhausted_owner==actor&&

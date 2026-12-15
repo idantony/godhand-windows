@@ -563,6 +563,32 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
         }
         enemy->motion.motion.b=old_binding;model->native_identity=old_identity;
     }
+    /* r2B20 tick 4160. 20A5C0 skips the Heat multiplier but keeps
+     * the independent PL00 boost. The retained Give stays at five. */
+    CHECK(p[0x622]==1);
+    for(unsigned mode=0;mode<3;mode++){
+        memcpy(p,ready,sizeof(ready));
+        memcpy(p+0x2f4,&(uint32_t){0x01011700},4);
+        memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+        memcpy(p+0x548,&(uint32_t){621u<<16|621},4);memset(p+0x54c,0,4);memset(p+0x17a4,0,8);
+        memcpy(player.bytes+0x2f4,&(uint32_t){mode==1?0x10900:0x10800},4);
+        memcpy(player.bytes+0x15f4,&(uint32_t){16},4);player.bytes[0x1684]=1;
+        player.bytes[0x5fc]=(uint8_t)(mode==2);init->heat[0x10]=(uint8_t)(mode!=1);
+        memcpy(body->bytes+0x46,&(uint16_t){0x2a},2);memcpy(body->bytes+0x4c,&(uint32_t){5},4);
+        memcpy(body->bytes+0x44,&(uint16_t){10},2);
+        const gh_game_mt before=init->random;uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
+        gh_enemy202_hit_call hit={0};uint32_t pc=0;
+        CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,2,&pc)&&!pc&&hit.phase==5&&hit.reacted);
+        const unsigned hp=word(p+0x548)>>16;
+        if(hp!=(mode==2?613u:616u))fprintf(stderr,"Boss Heat stamp%u mode%u HP621 to%u\n",stamp,mode,hp);
+        CHECK(hp==(mode==2?613u:616u)&&word(p+0x17ac)==621&&word(p+0x17b4)==5&&
+            word(p+0x17a4)==5&&word(p+0x17a8)==5&&word(p+0x2f4)==0x0101&&
+            !memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&before,&init->random,sizeof(before)));
+        CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,2,&pc)&&(word(p+0x548)>>16)==hp&&
+            word(p+0x17a4)==5&&!memcmp(&before,&init->random,sizeof(before)));
+    }
+    player.bytes[0x5fc]=0;
+    printf("PASS R103 boss%u Heat activation/expiry 621 to616, PL00 boost to613, retained Give2A/5 once\n",stamp);
     /* Once the original damage prefix has reached phase3, Give2A's
      * counter-kind rejection and 20C8D8 do not inspect rank/current state. */
     const uint32_t standing_states[]={0x00010900u,0x01010800u,0x00010101u,0x00014b00u};
@@ -575,18 +601,22 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
         memcpy(body->bytes+0x46,&(uint16_t){0x2a},2);
         memcpy(body->bytes+0x4c,&(uint32_t){5},4);
         memcpy(body->bytes+0x44,&(uint16_t){10},2);
-        p[0x17bc]=0;memcpy(p+0x17b4,&(uint32_t){8},4);
+        p[0x17bc]=0;memcpy(p+0x17b4,&(uint32_t){5},4);memcpy(p+0x54a,&(uint16_t){436},2);
         gh_game_mt before=init->random;
         gh_enemy202_hit_call call={.phase=3,.effect=0x2a};uint32_t pc=0;
         CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&!pc&&call.phase==5&&
             word(p+0x2f4)==0x0101u&&!memcmp(&before,&init->random,sizeof(before))&&
-            word(p+0x17b4)==8&&word(p+0x17ac)==441);
+            word(p+0x17b4)==5&&word(p+0x17ac)==441);
         call.phase=9;
+        memcpy(p+0x17b4,&(uint32_t){8},4);
+        CHECK(gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&pc==0x271810&&
+            call.phase==9&&!memcmp(&before,&init->random,sizeof(before)));
+        memcpy(p+0x17b4,&(uint32_t){5},4);
         gh_game_mt expected=init->random;uint32_t draw;
         for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&!pc&&call.phase==10&&
             call.impact.bank==0&&call.impact.index==0x40&&call.impact.scale==1&&
-            !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x17b4)==8);
+            !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x17b4)==5);
     }
     for(unsigned fault=0;fault<11;++fault){
         memcpy(p,ready,sizeof(ready));
