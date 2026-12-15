@@ -11341,28 +11341,41 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     return advance_state0_tail(s,p);
 }
 
-/* Take has changed 4B00 or 6C00 to 7000. Authenticate the last completed
- * sample, before the grab attack or after the recovery's cue interval. */
+/* Take has changed 1700, 4B00 or 6C00 to 7000. Authenticate the last
+ * completed sample of the interrupted C1, before the counter binds. */
 static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
 {
     const gh_actor_motion *m=s->runtime.motion;
     const gh_object_view *r=&s->runtime.entry->resource;
-    if(!completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)||p[0x17c3]>1||
-       m->step_stage||m->sequence_stage||m->sequence_pending||half(p+0x3ac)||
+    /* Both 438EBC/C0 enter 22FBA0. The thrust at 22FC4C uses 1B44
+     * (1B48 at rank five), with the original blend of three at 230CF8. */
+    const int thrust=m->blend_frames==3;
+    if(!completed_registered_motion_call(s,0,thrust?3:10,p[0x17c3]?2:0)||p[0x17c3]>1||
+       m->step_stage||m->sequence_stage||m->sequence_pending||(!thrust&&half(p+0x3ac))||
        memcmp(p+0x41c,&m->sequence_time,4)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
-    const int recovery=bound_recovery_row(s,0x1a98);
+    const int recovery=!thrust&&bound_recovery_row(s,0x1a98);
     /* Both 439E08/0C enter 235338. The 23566C grab C1 uses 1B50 except
      * at rank five (1B54). The 23C92C recovery has a fixed SEQ. */
-    if(!recovery&&(r->file_extent<0x1b58||
-       m->motion.offset!=word(r->bytes+0x1b4c)||
-       m->sequence_offset!=word(r->bytes+(rank==5?0x1b54:0x1b50))))return 0;
+    if(!recovery){
+        const size_t row=thrust?0x1b40:0x1b4c;
+        if(r->file_extent<row+12||m->motion.offset!=word(r->bytes+row)||
+           m->sequence_offset!=word(r->bytes+row+(rank==5?8:4)))return 0;
+    }
     const size_t o=m->sequence_offset,n=r->file_extent;
-    const unsigned count=recovery?1:2;
+    const unsigned count=thrust?4:recovery?1:2;
     if(o>n||n-o<0x20||memcmp(r->bytes+o,"SEQ\0",4)||r->bytes[o+0x1b]!=1||
        half(r->bytes+o+0x12)!=count)return 0;
     const size_t table=half(r->bytes+o+0x10);
     if(table<0x20||table>n-o||n-o-table<count*8u)return 0;
     const uint8_t *interval=r->bytes+o+table;
+    if(thrust){
+        /* 20D45C declines once SEQ100 starts. +430 may already be 18
+         * when the last completed sample at +41C is still 17. */
+        static const uint16_t gates[][3]={{23,29,1},{18,29,0x100},{8,29,0x800},{58,61,0x10}};
+        for(unsigned i=0;i<count;i++,interval+=8)
+            if(half(interval)!=gates[i][0]||half(interval+2)!=gates[i][1]||word(interval+4)!=gates[i][2])return 0;
+        return m->sequence_time<18&&half(p+0x3ac)==(m->sequence_time>=8?0x800:0);
+    }
     return half(interval)<=half(interval+2)&&half(interval+4)==1&&
         (recovery?m->sequence_time>half(interval+2):m->sequence_time<half(interval));
 }
