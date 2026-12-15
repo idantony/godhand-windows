@@ -103,6 +103,9 @@ int gh_enemy_ems_registered_weapon_view(gh_enemy_ems *,uint32_t,const gh_title_p
  * It survives that same actor's completed native retirement, never its reuse. */
 int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *,uint32_t,
  const gh_title_player_view *attacker,const gh_title_player_view *player);
+/* Match the still-live exchanged actor and the resource captured by 129718. */
+int gh_enemy_ems_r105_escape(gh_enemy_ems *,uint32_t,const gh_title_player_view *player,
+ const gh_title_player_view *attacker,const gh_object_view *resource);
 int gh_enemy_ems_retired_em27_escape(const gh_enemy_ems *,uint32_t,
  const gh_title_player_view *player);
 /* Phase1 can outlive original290770 unlink while its same native allocation

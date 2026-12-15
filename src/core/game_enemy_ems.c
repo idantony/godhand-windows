@@ -1,4 +1,5 @@
 #include "game_camera.h"
+#include "game_actor_motion_arena_boss.h"
 #include "game_enemy_ems.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_2ad.h"
@@ -1039,6 +1040,18 @@ static int escape_page(const gh_enemy_ems *owner)
     owner->room->record->room==owner->bindings->actor.entry.work->room&&!owner->running&&!owner->closing&&
     owner->page==owner->room->active&&valid_page(owner->room);
 }
+/* 236190 samples the hold before testing the escape input. The following
+ * cursor can already be outside the inclusive SEQ interval. */
+static int exchanged_hold_sample(const gh_actor_motion *motion,const uint8_t *a)
+{
+ uint16_t count,flags,record[3];
+ const uint8_t *interval=gh_twin_sample_intervals(motion,a,1,&count,&flags);
+ if(!interval||count!=1||flags!=0x10||object_word(a+0x2f4)!=0x01001d01u)return 0;
+ memcpy(record,interval,sizeof(record));
+ return record[2]==flags&&motion->sequence_time>=record[0]&&motion->sequence_time<=record[1]&&
+    motion->sequence_time<motion->motion.frames;
+}
+
 int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  const gh_title_player_view *attacker,const gh_title_player_view *player)
 {
@@ -1052,6 +1065,7 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  const uint8_t *a=attacker->bytes,*row=owner->page+12+live.physical_row*24;
  const int card=gh_effect_registered_r101_em27_short_owner(live.model,attacker);
  const int canonical=gh_enemy_ems_default_short_grab_model(owner,attacker)==live.model;
+ const int exchanged=owner->room->record->room==0x105&&gh_enemy_entry_model_is_r105_em27(live.model);
  const gh_actor_motion *motion=live.model->motion_owner;
  const gh_actor_motion_invocation *call=motion?&motion->original_call:NULL;
  const int same_source=owner->escape_source.player==player&&owner->escape_source.handle==handle&&
@@ -1060,13 +1074,20 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
  if(!a||attacker->size<=0x1650||attacker->original_vtable214!=0x4479c8||
     entry!=live.model->enemy_entry||entry->handle!=handle||entry->b.init!=owner->bindings->actor.entry.init||
     r->object_kind!=0x202||r->dependency_kind!=0x200||
-    (!canonical&&(owner->room->record->room!=0x101||(!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))))||
+    (!canonical&&!exchanged&&(owner->room->record->room!=0x101||(!card&&(r->appearance!=6||(r->entry_number!=30&&r->entry_number!=38)))))||
     object_word(a+0x564)!=(canonical?0x200u:0x227u)||
     (a[0x640]|(unsigned)a[0x641]<<8)!=r->entry_number||a[0x1650]!=r->appearance||
     a[0x2f4]!=1||a[0x2f5]!=0x1d||a[0x2f7]!=1||(row[0x14]&&!same_source)||
     row[0x13]!=r->entry_number||row[0x10]!=r->appearance||row[0x11]!=0||row[0x12]!=2)
   return 0;
- if(canonical&&(!motion->bound||!motion->complete||!motion->sequence_valid||
+ if((canonical||exchanged)&&(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||
+    !entry->resource.bytes||!entry->resource.file_extent_known||entry->resource.file_extent<0x540||
+    entry->resource.file_extent>entry->resource.size||motion->b.model!=live.model||
+    motion->b.work!=entry->b.work||motion->b.resource!=entry->resource.bytes||
+    motion->b.resource_bytes!=entry->resource.file_extent||
+    (exchanged&&(!exchanged_hold_sample(motion,a)||motion->b.borrowed_resource_owner||
+       motion->b.borrowed_resource_handle||motion->b.borrowed_resource_entry||
+       motion->b.borrowed_resource_pools||motion->b.borrowed_resource_snapshot_known))||
     motion->motion.bytes!=entry->resource.bytes||motion->motion.size!=entry->resource.file_extent||
     motion->motion.offset!=object_word(entry->resource.bytes+0x518)||
     motion->sequence_offset!=object_word(entry->resource.bytes+0x51c)||
@@ -1074,7 +1095,7 @@ int gh_enemy_ems_begin_em27_escape(gh_enemy_ems *owner,uint32_t handle,
     !call->complete||call->model!=live.model||call->work!=entry->b.work||
     call->resource!=entry->resource.bytes||call->resource_bytes!=entry->resource.file_extent||
     call->motion_offset!=motion->motion.offset||call->candidate_offset!=motion->sequence_offset||
-    call->start_frame_bits||call->blend_frames||call->flags||!call->release_previous||
+    call->start_frame_bits||call->blend_frames||call->flags||call->release_previous!=(unsigned)canonical||
     (int16_t)(object_word(a+0x568)&0xffffu)>=1||!(object_word(a+0x3ac)&0x10u)||
     !((player->bytes[0x2f4]==1&&player->bytes[0x2f5]==0xa)||
       (same_source&&!player->bytes[0x2f4]&&player->bytes[0x2f5]==0x39))))return 0;
@@ -1123,7 +1144,7 @@ int gh_enemy_ems_em27_escape_motion(const gh_enemy_ems *owner,uint32_t handle,
  return 1;
 }
 
-int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
+static int escape_lender_matches(const gh_enemy_ems *owner,uint32_t handle,
  const gh_title_player_view *player,const gh_title_player_view *attacker,
  const gh_object_view *resource)
 {
@@ -1132,12 +1153,35 @@ int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
     owner->escape_source.retired||!owner->escape_source.registry_owner||
     owner->escape_source.page!=owner->page||owner->escape_source.row>=owner->page[8]||
     !player->bytes||player->size<=0x2f6||player->bytes[0x2f4]||
-    player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]!=1||!escape_resource_current(owner))return 0;
+    player->bytes[0x2f5]!=0x39||player->bytes[0x2f6]>1||!escape_resource_current(owner))return 0;
  const gh_object_view *r=&owner->escape_source.resource;
  if(resource->bytes!=r->bytes||resource->size!=r->size||resource->kind!=r->kind||
     !resource->file_extent_known||resource->file_extent!=r->file_extent||
     resource->source.owner!=r->source.owner||resource->source.owner_identity!=r->source.owner_identity||
     resource->source.generation!=r->source.generation)return 0;
+ return 1;
+}
+
+int gh_enemy_ems_r105_escape(gh_enemy_ems *owner,uint32_t handle,
+ const gh_title_player_view *player,const gh_title_player_view *attacker,
+ const gh_object_view *resource)
+{
+ if(!escape_lender_matches(owner,handle,player,attacker,resource)||owner->room->record->room!=0x105)return 0;
+ gh_enemy_ems_live live={0};
+ return !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.actor&&
+    live.physical_row==owner->escape_source.row&&attacker==&live.actor->view&&
+    owner->escape_source.registry_owner==&live.enemy202->entry&&
+    live.enemy202->entry.resource.bytes==resource->bytes&&
+    live.enemy202->entry.resource.source.generation==resource->source.generation&&
+    gh_enemy_entry_model_is_r105_em27(live.model);
+}
+
+int gh_enemy_ems_unlinked_em27_escape(const gh_enemy_ems *owner,uint32_t handle,
+ const gh_title_player_view *player,const gh_title_player_view *attacker,
+ const gh_object_view *resource)
+{
+ if(!escape_lender_matches(owner,handle,player,attacker,resource)||player->bytes[0x2f6]!=1)return 0;
+ const gh_object_view *r=&owner->escape_source.resource;
  const ems_entry *slot=&owner->entries[owner->escape_source.row];
  if(!slot->entered||!slot->enemy202||slot->handle!=handle||
     slot->registry_owner!=owner->escape_source.registry_owner||!actor_registered(owner,slot)||

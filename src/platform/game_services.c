@@ -1547,7 +1547,9 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
  const int r104_grab=selector==9&&
      gh_enemy203_is_r104_entry(&live.enemy202->entry.request,s->b.work->room);
  const int counter=p[0x2f4]==0&&selector==0x39&&phase==0;
- const int em27_counter=counter&&original_em27_grab_attacker(s,live.enemy202)&&s->b.work->room==0x101;
+ const int em27_counter=counter&&original_em27_grab_attacker(s,live.enemy202)&&
+     (s->b.work->room==0x101||gh_enemy_ems_r105_escape(s->enemies,s->player_grab_attacker,
+       &s->title_player.view,&live.enemy202->entry.object.view,&live.enemy202->entry.resource));
  const int canonical_counter=counter&&
      gh_enemy_ems_default_short_grab_model(s->enemies,&live.actor->view)==live.model;
  const int r102_counter=counter&&(r102_em00_grab_attacker(s,live.enemy202)||
@@ -7233,6 +7235,9 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
  gh_game_services*s=context;
  uint8_t*p=s->title_player.view.bytes;
  const int em27=original_em27_grab_attacker(s,enemy);
+ const int em27_escape=argument==0x1d&&em27&&(s->b.work->room==0x101||
+     (enemy->entry.handle==s->player_grab_attacker&&enemy->entry.b.work==s->b.work&&
+      gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)));
  const int r102_em00=r102_em00_grab_attacker(s,enemy);
  const int east_em00=r102_east_grab_attacker(s,enemy);
  const int west_em00=r102_area11_short_grab_attacker(s,enemy);
@@ -7305,7 +7310,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
            (west_stamp31&&u32(attacker+0x2f4)==0x01001d01u&&
             (int16_t)(u32(attacker+0x568)&0xffffu)<1&&(u32(attacker+0x3ac)&0x10u))||
            ((r102_em00||east_em00||west_em00)&&attacker[0x2f7]==1)))||
-          (em27&&s->b.work->room==0x101&&attacker[0x2f7]==1))))&&
+          (em27_escape&&attacker[0x2f7]==1))))&&
          attacker[0x2f4]==1&&attacker[0x2f5]==0x1d&&
          ((p[0x2f4]==1&&p[0x2f5]==0xa)||
           (s->soft_player_abort.active&&p[0x2f4]==0&&p[0x2f5]==0x39)))selector=0x39;
@@ -7322,7 +7327,7 @@ static gh_actor_motion_status player_grab_00129718(void *context,const gh_enemy_
    return voice==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
   }
  }
- if((owned_escape||(em27&&s->b.work->room==0x101))&&selector==0x39&&!gh_enemy_ems_begin_em27_escape(s->enemies,enemy->entry.handle,
+ if((owned_escape||em27_escape)&&selector==0x39&&!gh_enemy_ems_begin_em27_escape(s->enemies,enemy->entry.handle,
       &enemy->entry.object.view,&s->title_player.view)){
   *frontier=0x129718;
   return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -9233,8 +9238,10 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   * frame's identity rather than resolving a later callback's handle. */
  const int registered_long=grab_attacker&&!grab_attacker_retired&&
     gh_enemy_ems_default_long_grab_model(s->enemies,grab_attacker)!=NULL;
+ const int exchanged_escape=s->b.work->room==0x105&&s->player_grab_escape_stamp==2&&
+    !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39;
  const uint32_t grab_handle=s->player_frame.bound?s->player_frame.b.grab_attacker_handle:
-    ((s->b.work->room==0x101||registered_long)&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0;
+    ((s->b.work->room==0x101||registered_long||exchanged_escape)&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0;
  gh_player_frame_bindings b={.player=&s->title_player,.work=s->b.work,.init=s->b.init,.camera=s->player_frame.bound?s->player_frame.b.camera:enemy_scene_camera(s),.save=s->b.save,
   .grab_attacker=grab_attacker,.grab_attacker_retired=grab_attacker_retired,
   .grab_attacker_handle=grab_handle,

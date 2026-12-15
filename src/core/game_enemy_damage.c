@@ -1029,10 +1029,17 @@ static int default_6c_sample(const gh_actor_motion *m,const uint8_t *p)
 /* 24DC38 draws the front recoil once. 20A4CC/20B528/20B960 and
  * 20D45C read neither the next frame nor bit 10 as a damage gate.
  * Match the published flags to the selected row's actual interval. */
-static int front_recoil_pair(const gh_actor_motion *m,const uint8_t *p,unsigned first,unsigned flags)
+static int front_recoil_pair_flags(const gh_actor_motion *m,const uint8_t *p,
+    unsigned first,unsigned flags,unsigned call_flags)
 {
  return (flags==0||flags==0x10)&&
-    (arena_motion_sample(m,p,first,2,1,flags)||arena_motion_sample(m,p,first+8,2,1,flags));
+    (arena_motion_sample_flags(m,p,first,2,call_flags,1,flags)||
+     arena_motion_sample_flags(m,p,first+8,2,call_flags,1,flags));
+}
+
+static int front_recoil_pair(const gh_actor_motion *m,const uint8_t *p,unsigned first,unsigned flags)
+{
+ return front_recoil_pair_flags(m,p,first,flags,0);
 }
 
 static int front_recoil_sample(const gh_actor_motion *m,const uint8_t *p,unsigned flags)
@@ -6144,7 +6151,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
                     registered_player_ledger(enemy,body,player)&&!word(p+0x6ec)&&
                     word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17b4)==12&&
-                    owned_reaction_invocation_flags(enemy,0)&&front_recoil_sample(&enemy->motion.motion,p,kick_flags);
+                    owned_reaction_invocation(enemy)&&front_recoil_pair_flags(&enemy->motion.motion,p,
+                        0x2e0,kick_flags,enemy->motion.motion.flags);
                 const int em27_counter=r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
                     key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||

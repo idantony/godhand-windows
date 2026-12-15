@@ -7,6 +7,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int stunned=row==0x5f0,evading=row==0xec;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
+ const int mirrored_recoil=recoil&&counter>=3,escape=row==0x518;
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery;
  /* HP before this hit and the previous Take ledger are independent.
@@ -81,9 +82,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(guard)C(flags[frame]==(stamp==1?0:0xc0));
  if(waiting||turn||stunned||evading)C(!flags[frame]);
  if(tail)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirrored_recoil;put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+row+4),0,recoil?2:(guard||stunned||evading)?3:turn?5:10,evading?0x40:0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+   word(resource->bytes+row+4),0,escape?0:recoil?2:(guard||stunned||evading)?3:turn?5:10,
+   evading?0x40:mirrored_recoil?2:0,!escape)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,stunned?0x42ea0000:0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
@@ -95,6 +97,45 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   memcpy(&m->sequence_time,a+0x41c,4);
  }
  const float sample_time=m->sequence_time;
+ if(escape){
+  C(span==96&&!flags[19]&&flags[20]==0x10&&flags[24]==0x10&&!flags[25]);
+  const gh_game_mt prior=b->entry.init->random;
+  const gh_object_view *borrowed=NULL;
+  put(a+0x2f4,0x01001d01);put(a+0x568,0);put(pl+0x2f4,0x10a01);
+  for(unsigned bad=0;bad<9;bad++){
+   switch(bad){
+    case 0:put(a+0x568,1);break;
+    case 1:m->original_call.release_previous=1;break;
+    case 2:m->original_call.candidate_offset++;break;
+    case 3:m->original_call.complete=0;break;
+    case 4:case 5:m->sequence_time=bad==4?19.f:25.f;memcpy(a+0x41c,&m->sequence_time,4);break;
+    case 6:put(a+0x3ac,0);break;
+    case 7:put(pl+0x2f4,0x3900);break;
+    case 8:m->b.borrowed_resource_handle=handle;break;
+   }
+   C(!gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player));
+   put(a+0x568,0);m->original_call.release_previous=0;m->original_call.candidate_offset=m->sequence_offset;
+   m->original_call.complete=1;m->sequence_time=sample_time;memcpy(a+0x41c,&sample_time,4);
+   put(a+0x3ac,0x10);put(pl+0x2f4,0x10a01);m->b.borrowed_resource_handle=0;
+  }
+  C(gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player));
+  put(pl+0x2f4,0x3900);
+  C(gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player));
+  gh_object_view stale=*resource;stale.source.generation++;
+  gh_title_player_view copy=actor->view;
+  C(!gh_enemy_ems_r105_escape(owner,handle,&player,&actor->view,&stale)&&
+    !gh_enemy_ems_r105_escape(owner,handle+1,&player,&actor->view,resource)&&
+    !gh_enemy_ems_r105_escape(owner,handle,&player,&copy,resource)&&
+    gh_enemy_ems_r105_escape(owner,handle,&player,&actor->view,resource));
+  put(pl+0x2f4,0x13900);put(pl+0x56c,0);
+  C(gh_enemy_ems_em27_escape_motion(owner,handle,&player,&borrowed)==1&&borrowed->bytes==resource->bytes);
+  gh_enemy_ems_end_em27_escape(owner,&player);
+  C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player,&borrowed)&&!borrowed&&
+    !gh_enemy_ems_r105_escape(owner,handle,&player,&actor->view,resource)&&
+    !memcmp(&prior,&b->entry.init->random,sizeof(prior)));
+  printf("PASS R105 exchanged short hold 518 frame %u, live 538 and timer-zero borrow\n",frame);
+  goto release_contact;
+ }
  if(stamp<2||exchanged_guard){
   const int lethal=stamp==1&&frame==27;
   const uint32_t before=exchanged_guard?171:lethal?9:stamp?33:26;
@@ -460,6 +501,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy_counter_delay_00274238(GH_COUNTER_TIMER_EM27,1,&expected,&delay,&pc));
   stamp9_6b_sound_probe sound={.pause=1};
   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
+  if(mirrored_recoil&&counter==4){
+   /* The selected counter must still be backed by the same mirror bit. */
+   a[0x17c3]=0;
+   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&pc==0x274238&&!sound.calls);
+   goto release_contact;
+  }
   const int paused=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
   if(pc!=0x2cba48)fprintf(stderr,"R105 hit counter status%d pc%X phase%u count%u state%X rng%u expected%u\n",
     paused,pc,hit.phase,a[0x17bf],word(a+0x2f4),b->entry.init->random.index,expected.index);
@@ -473,7 +520,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     word(a+0x17c4)==UINT32_MAX&&!(word(a+0x17c8)&0xffff)&&a[0x17bf]==reset%3&&
     sound.calls==2&&(word(a+0x548)>>16)==hp&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   put(a+0x16d4,0x08000000);
-  a[0x17c3]=(uint8_t)(counter==2);
+  a[0x17c3]=(uint8_t)(counter>=2);
   turn_release_probe release={0};
   m->b.effect=turn_release;m->b.context=&release;
   for(unsigned bad=0;bad<3;bad++){
@@ -502,7 +549,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(status&&frame.frontier==0x26ef60&&a[0x2f6]==(step<2?1:3)&&
      m->motion.offset==word(resource->bytes+clip)&&m->sequence_offset==word(resource->bytes+clip+4)&&
      m->original_call.blend_frames==(step<2?3:10)&&m->original_call.release_previous&&
-     m->original_call.flags==(counter==2?2:0)&&
+     m->original_call.flags==(counter>=2?2:0)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
   puts("PASS R105 EM27 restores HP, waits on 7C and advances both counter motions");

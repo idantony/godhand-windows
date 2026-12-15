@@ -4083,11 +4083,13 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
     b->grab_resource.source.owner_identity==short_entry->resource.source.owner_identity&&
     b->grab_resource.source.generation==short_entry->resource.source.generation;
  const int card=registered_r101_card_grab_attacker(b,attacker);
+ const int exchanged=!clip&&b->work->room==0x105&&gh_enemy_ems_r105_escape(b->enemies,
+    b->grab_attacker_handle,actor,attacker,&b->grab_resource);
  const int unlinked=!clip&&b->enemies&&b->grab_attacker_handle&&
     gh_enemy_ems_unlinked_em27_escape(b->enemies,b->grab_attacker_handle,actor,attacker,&b->grab_resource);
  if(!clip&&!unlinked&&b->enemies&&b->grab_attacker_handle&&borrowed&&
     (opening||west31)&&!canonical)return fail(s,0x117600,GH_PLAYER_FRAME_UNSUPPORTED);
- if(!actor->alias_f0||(!canonical&&!retired_pair&&!opening&&!west31&&!story&&!em27&&!card&&!clip&&!unlinked&&!r103_grab_attacker(b->work,attacker,0x200))){
+ if(!actor->alias_f0||(!canonical&&!retired_pair&&!opening&&!west31&&!story&&!em27&&!card&&!exchanged&&!clip&&!unlinked&&!r103_grab_attacker(b->work,attacker,0x200))){
 #ifdef GH_NATIVE_STARTUP_QA
   gh_enemy_ems_live live={0};
   const unsigned lookup=b->enemies&&b->grab_attacker_handle?
