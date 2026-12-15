@@ -155,7 +155,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   boss70_probe prior_probe={0};
   if(attack||sidestep){
    /* The 144 windup counter retains 220 HP and SEQ840 at sample 2.
-    * Forward evade then Square interrupts 10EC at samples 16 and 13. */
+    * Forward evade then Triangle interrupts 10EC at samples 16 and 13. */
    const unsigned index=(pass-16)/4,variant=trial>>1;
    const unsigned row=attack?windups[index].row:(variant^p[0x17c3])?0x10ec:0x10e4;
    const float sample=attack?(float)windups[index].sample:row==0x10ec&&!stamp?16:13;
