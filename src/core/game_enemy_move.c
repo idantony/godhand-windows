@@ -11389,6 +11389,22 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
         (recovery?m->sequence_time>half(interval+2):m->sequence_time<half(interval));
 }
 
+static int registered_boss_front_stun_motion(const gh_enemy202_move *,const uint8_t *);
+
+/* 24DD10 selects either hurt clip. During 0101 the completed SEQ
+ * switches on 0x10 at sample 41 or 34. Take can preempt either side. */
+static int boss_counter_front_recoil(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    if(m->blend_frames!=2||!registered_boss_front_stun_motion(s,p))return 0;
+    uint16_t count,flags;
+    const uint8_t *interval=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    const unsigned start=bound_recovery_row(s,0x1248)?41:34;
+    return interval&&count==1&&!p[0x436]&&m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
+           half(interval)==start&&half(interval+2)==m->motion.frames&&word(interval+4)==0x10&&
+           flags==(m->sequence_time>=start?0x10:0);
+}
+
 /* 20D398 restores HP and returns false to Take. 23E6B0 must consume
  * that invocation once, then follow the issued C1 across later ticks. */
 static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
@@ -11411,9 +11427,9 @@ static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
     /* Opening a C1 clears the previous original_call before its effects
      * are released. The BIND retry validates the outstanding call instead. */
     if(s->substate67_motion.active)return 1;
-    /* The previous C1 can also be 10A8 idle or 1248 recoil. */
+    /* The previous C1 can also be 10A8 idle or the 24DD10 front recoil. */
     return (bound_recovery_row(s,0x10a8)&&completed_registered_motion_call(s,0,10,0))||
-           (bound_recovery_row(s,0x1248)&&completed_registered_motion_call(s,0,2,0))||
+           boss_counter_front_recoil(s,p)||
            boss_counter_interrupted_motion(s,p,rank);
 }
 
