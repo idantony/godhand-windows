@@ -228,8 +228,8 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
        !same_wait_resource(s,entry)||word(p+0x6f0)||word(p+0x708)||
        !gh_enemy_em27_knockdown_owner(&entry->initialize.model.model))return 0;
     /* 20A178 can replace the damage packet without restarting 253DE8.
-     * Only a fall already running on its issued clip may retain Give12.
-     * A new call still requires the critical Take checked below. */
+     * A fresh Give12 must prove a live stun on the issued 5F0.
+     * After release the pending or completed fall owns the call. */
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
     const int critical=power==24&&(before==hp+24||before==hp+48);
     const int follow=power==12&&before==hp+12;
@@ -240,12 +240,16 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,mirror?0x440568:0x440388,4);
     if((half(p+0x2f4)!=0x701&&!selected)||p[0x2f6]>1||!leaf||
        word(leaf)!=(mirror?0x254080:0x253f04)||entry->resource.file_extent<row+8u)return 0;
-    if(selected||p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
-        return (critical||selected||p[0x2f6])&&registered_default_fall_call(s,p);
-    if(!critical)return 0;
-    if(s->state1_phase==7)return registered_default_fall_call(s,p);
+    if(selected||p[0x2f6])return registered_default_fall_call(s,p);
+    if(s->state1_phase>=7&&s->state1_phase<=16){
+        const float timer=number(word(p+0x17cc));
+        const int stunned=follow&&word(p+0x560)==0x3c3&&isfinite(timer)&&timer>0&&
+            (word(p+0x16d0)&0x80u);
+        return (critical||stunned)&&registered_default_fall_call(s,p);
+    }
     const gh_title_player_view *source=NULL;
-    return s->state1_phase<=6&&gh_enemy_em27_critical_post(&entry->initialize.model.model)&&
+    return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
+        gh_enemy_r105_stunned_kick_post(s->enemy))&&
         gh_enemy_em27_triangle_take(s->enemy,p)&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }

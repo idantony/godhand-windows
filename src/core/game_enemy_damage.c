@@ -1060,6 +1060,37 @@ static int r105_counter_clip(const gh_enemy_actor *enemy,const uint8_t *p)
     owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
 
+/* 215C60 can be interrupted on EC/F0. 25886C loops 5F0/F4 while
+ * +17CC is positive. Both calls blend for three frames, but only
+ * EC carries flag 40 and has the late 10 interval at sample 16. */
+static int r105_short_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned action=word(p+0x2f4);
+ const float timer=number(p+0x17cc);
+ if(!gh_enemy_entry_model_is_r105_em27(m->b.model)||!isfinite(timer)||
+    !enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||word(p+0x6ec)||p[0x622]||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    word(p+0x16d4)!=0x08000000u)return 0;
+ if(!post&&action==0x01010a00u)
+    return timer<=0&&word(p+0x16d0)==0x04200002u&&
+       owned_reaction_invocation_flags(enemy,0x42u)&&(m->flags&0x40u)&&
+       arena_motion_sample_flags(m,p,0xec,3,m->flags,1,0);
+ return action==(post?0x701u:0x10f01u)&&timer>0&&word(p+0x16d0)==0x04200082u&&
+    owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0);
+}
+
+/* 20BF04 selects 07 on a live stun even without the doubled damage
+ * marker. Check the prior call before 253DE8 replaces it with 5E0/5E8. */
+int gh_enemy_r105_stunned_kick_post(const gh_enemy_actor *enemy)
+{
+ if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&half(p+0x54a)&&
+    word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
+    word(p+0x17ac)<=half(p+0x548)&&r105_short_kick_sample(enemy,p,1);
+}
+
 static int r105_active_guard_kick(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
  const gh_title_player_view *player,int resumed)
 {
@@ -5066,16 +5097,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * not the flags at the next +430 cursor. */
     const unsigned kick_flags=half(p+0x3ac),kick_power=kick_flags&0x100u?24u:12u;
     /* Give12 and Give07 can interrupt the same issued MD0 attack,
-     * stride, idle or grab windup. Only the pre-reaction action is
+     * stride, idle, grab, dodge or stun. Only the pre-reaction action is
      * eligible here. The 0101 recoil uses its own Take path below. */
     const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
-        !p[0x2f4]&&word(p+0x560)==0x3c3&&enemy->motion.motion.blend_frames==10&&
+        word(p+0x560)==0x3c3&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
-        number(p+0x1734)<=0&&number(p+0x1740)<=0&&number(p+0x17cc)<=0&&
+        number(p+0x1734)<=0&&number(p+0x1740)<=0&&
         (call->phase||kick_power!=24||!half(p+0x17ca))&&
         (call->phase<3?half(p+0x54a)>kick_power:
            half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power)&&
-        r105_interrupted_sample(enemy,1);
+        ((!p[0x2f4]&&enemy->motion.motion.blend_frames==10&&number(p+0x17cc)<=0&&
+           r105_interrupted_sample(enemy,1))||r105_short_kick_sample(enemy,p,0));
     const int em27_kick=triangle&&dependency==0x227&&rank==1&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&

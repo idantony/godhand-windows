@@ -229,6 +229,18 @@ in each launch receipt to resolve diagnostic line numbers.
   and completed 26577 with Gene at 13 HP. At 26578 the incoming Give12
   meets 98/9C idle (171 HP) and 50C/510 grab windup (219 HP), both at
   sample 4. Keep the two input files distinct despite the common tick.
+- D/source162 at d5741153 and D/combined162.json matched both tapes to
+  26577. D/source163 at 8675ff12 passed five focused checks. D/ids163all.json
+  covers four launches. D/combined163.json matched west-mixlong162 to
+  26595 and west-shift162 to 26609, including the original 1750 Retry
+  samples before the extra 480. Gene died on mixlong at 26662. Shiftlong
+  stopped at 26760 with 13 HP. The new roll and early inputs stopped on
+  20A178 at 25522 and 26286 with 86 and 32 HP respectively. The same
+  exchanged actor was hit in 5F0 stun and EC dodge. Keep those input files.
+- At 149aadcf the timer fixture checks 123 dispatch entries at 447130.
+  Use the runtime dependency at +564. D/native165b.json then passed six
+  focused checks including both sides of a stun knockdown. Compare the
+  new launch against each unmodified tape before changing controls again.
 - For two consecutive checks use the local .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

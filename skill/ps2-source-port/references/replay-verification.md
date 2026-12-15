@@ -1,5 +1,23 @@
 # Replay verification
 
+## Compare inputs and the interrupted motion
+
+Before treating a longer replay as progress, check both the authored
+controller file and the rows actually applied. An appended suffix is only
+comparable after the old file was consumed in full and its bytes survive
+unchanged at the start of the longer file. Keep input tick and the first
+affected state separate. With God Hand's R105 Retry runner they are 24859
+and 24860. An earlier dodge makes a new branch. Retain the old tape and
+compare only up to the last unaffected state.
+
+When distinct branches stop at one contact, inspect the issued motion and
+sequence pair, its original call flags, blend and start, the sampled time
+and the next cursor. Zero observed flags can be an empty track or an
+inactive interval. Check both against the actual resource. A short blend
+alone cannot distinguish a looping stun from a dodge. Follow the damage
+through the reaction and the next motion's release, effect and sound
+retries. Check HP and random state as well as the action number.
+
 ## Trace held objects through both release paths
 
 When a pickup succeeds, branch the physical input after the last matching
