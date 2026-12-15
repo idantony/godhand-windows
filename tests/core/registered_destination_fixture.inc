@@ -77,8 +77,11 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
 static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
  const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
 {
- const unsigned dependencies[]={0x200,0x202,0x203,0x203};
- for(unsigned d=0;d<4;++d){
+ static const struct {uint16_t room,dependency;uint8_t appearance,stamp;uint32_t flags;} cases[]={
+  {0x100,0x200,5,10,0x04000000u},{0x100,0x202,9,18,0x14000004u},
+  {0x100,0x203,5,11,0x04000000u},{0x101,0x203,1,0,0},{0x101,0x203,0,13,1}
+ };
+ for(unsigned d=0;d<sizeof(cases)/sizeof(*cases);++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
   C(!gh_game_room_pools_initialize_002a5d80(&pools,room,heap));
   gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_init_state *init=calloc(1,sizeof(*init));C(enemy&&init);
@@ -88,17 +91,16 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     !gh_stage_slots_reset(&global_slots,heap)&&!gh_stage_slots_reset(&room_slots,heap));
   int added;C(!gh_game_objects_add_pinned_001fece0(objects,0x202,resource,resource_bytes,&added)&&added&&
     !gh_game_objects_set_file_extent(objects,0x202,resource,resource_bytes));
-  gh_boot_work work={.room=d==3?0x101:0x100};uint32_t fog=0;uint8_t save[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;
-  const gh_enemy_request request={.object_kind=0x202,.dependency_kind=dependencies[d],
-    .appearance=d==3?1:d==1?9:5,.entry_number=d==3?0:d==0?10:d==1?18:11,
-    .flags=d==3?0:d==1?0x14000004u:0x04000000u};
+  gh_boot_work work={.room=cases[d].room};uint32_t fog=0;uint8_t save[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;
+  const gh_enemy_request request={.object_kind=0x202,.dependency_kind=cases[d].dependency,
+    .appearance=cases[d].appearance,.entry_number=cases[d].stamp,.flags=cases[d].flags};
   const gh_enemy_entry_bindings factory={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
     .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save={save,sizeof(save)},
     .scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE};
   word_at((uint8_t *)&work+0x5e4,0x20000000);int original=0;
   const gh_actor_model_status prefix=gh_enemy_entry_002905d0(&enemy->entry,&factory,&request,0,0,&original);
   if(prefix!=GH_ACTOR_MODEL_UNSUPPORTED||enemy->entry.frontier!=0x28ebf0)
-   fprintf(stderr,"destination factory dep%X status%u pc%X published%u handle%u\n",dependencies[d],prefix,enemy->entry.frontier,enemy->entry.published,enemy->entry.handle);
+   fprintf(stderr,"destination factory dep%X status%u pc%X published%u handle%u\n",request.dependency_kind,prefix,enemy->entry.frontier,enemy->entry.published,enemy->entry.handle);
   C(prefix==GH_ACTOR_MODEL_UNSUPPORTED&&
     enemy->entry.frontier==0x28ebf0&&enemy->entry.published&&enemy->entry.handle);
   word_at((uint8_t *)&work+0x5e4,0);enemy->stage=13;enemy->b.entry=enemy->entry.b;
@@ -108,6 +110,10 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
+  if(d==4){
+   r101_linked_partner(elf,elf_bytes,enemy,&player,&ik);
+   goto cleanup;
+  }
   if(d==1||d==3)registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
   const unsigned row=d?0x650:0xb0;
   C(read_word(resource+row)&&read_word(resource+row+4));
@@ -143,7 +149,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
    gh_enemy202_move move={.stage=8,.pending_ai_pc=0x218c48};
    C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
    if(trial>=2){
-    if(move.substate67_motion.active)fprintf(stderr,"destination negative dep%X trial%u pc%X\n",dependencies[d],trial,move.frontier);
+    if(move.substate67_motion.active)fprintf(stderr,"destination negative dep%X trial%u pc%X\n",request.dependency_kind,trial,move.frontier);
     C(!move.substate67_motion.active&&!release.attempts);
    }else{
     gh_actor_motion_call *call=&move.substate67_motion;
@@ -171,6 +177,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
    C(!memcmp(&random,&init->random,sizeof(random))&&read_word(raw+0x548)==0x004a004a);
   }
   if(d==2)registered_md1_destination_idle(elf,elf_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
+ cleanup:
   init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;model->native_identity=model;
   enemy->entry.request=request;enemy->entry.resource=original_resource;enemy->entry.published=1;
   C(!gh_enemy_entry_abort_prefix(&enemy->entry));
