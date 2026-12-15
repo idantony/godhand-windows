@@ -1,8 +1,10 @@
 /* R105 emits entry 2 as EM00/MD0, then binds the runtime EM27 combo.
  * Limit the isolated room to that one original placement. */
 static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
- const uint8_t *elf,size_t elfBytes)
+ const uint8_t *elf,size_t elfBytes,unsigned row)
 {
+ const int second=row==0x1ac;
+ const uint32_t hp=second?318u:322u,action=second?0x11500u:0x11600u;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  room->active[8]=3;
  gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=2};
@@ -27,7 +29,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  uint8_t *pl=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(pl&&!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
  put(pl+0x548,0x00640064);put(pl+0x2fc,0x01000000);put(pl+0x2f4,0x10b00);
- put(pl+0x5e8,4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
+ put(pl+0x5e8,second?10:4);put(pl+0x15f4,0x520);put(pl+0x5fc,0);put(pl+0x250,word(pl+0x250)&~0x8000u);
  const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
  memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
  put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
@@ -39,14 +41,14 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  gh_actor_motion_call call={0};
  const gh_object_view *resource=&enemy->entry.resource;
  uint16_t flags[128];
- C(test_attack_intervals(resource->bytes,resource->file_extent,0x138,0x13c,flags,128)==96&&
-   flags[5]==0x8c0);
- put(a+0x2f4,0x11600);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
- C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+0x138),
-   word(resource->bytes+0x13c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
- put(a+0x548,0x01420142);put(a+0x54c,0);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);
+ C(test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128)>14&&
+   flags[5]==(second?0:0x8c0));
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=0;put(a+0x5a8,0x3f800000);
+ C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
+   word(resource->bytes+row+4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+ put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
- put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,0);put(a+0x17b4,0);
+ put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,second?322:0);put(a+0x17b4,second?4:0);
  put(a+0x3ac,flags[5]);m->sequence_time=5;
  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){6},4);
  /* The transition must reject an incorrect bind before charging Heat,
@@ -62,8 +64,8 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   if(bad==5)put(a+0x6ec,1);
   gh_enemy202_hit_call rejected={0};
   C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,1,&pc)&&!rejected.phase&&
-    word(a+0x2f4)==0x11600&&(word(a+0x548)>>16)==322&&!word(a+0x17ac)&&
-    !word(a+0x17b4)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+    word(a+0x2f4)==action&&(word(a+0x548)>>16)==hp&&word(a+0x17ac)==(second?322u:0u)&&
+    word(a+0x17b4)==(second?4u:0u)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
   m->sequence_offset=sequence;enemy->entry.published=1;put(a+0x560,0x3c3);
   m->sequence_time=5;memcpy(a+0x41c,&m->sequence_time,4);
   put(take.bytes+0x4c,4);put(a+0x6ec,0);
@@ -72,16 +74,16 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
  if(result)fprintf(stderr,"R105 hit result=%d pc%08X phase%u state%X hp%u old%u damage%u\n",
    result,pc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x17ac),word(a+0x17b4));
- C(!result&&hit.phase==5&&word(a+0x2f4)==1&&(word(a+0x548)>>16)==318&&
-   word(a+0x17ac)==322&&word(a+0x17b4)==4);
+ C(!result&&hit.phase==5&&word(a+0x2f4)==1&&(word(a+0x548)>>16)==hp-4&&
+   word(a+0x17ac)==hp&&word(a+0x17b4)==4);
  const gh_game_mt after=b->entry.init->random;
- C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==318&&
+ C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-4&&
    !memcmp(&after,&b->entry.init->random,sizeof(after)));
  /* 208F34 and 271810 still read the old motion after state 1 wins. */
  hit.phase=8;
  put(a+0x5b4,0);put(a+0x17ac,321);
  C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
- put(a+0x17ac,322);put(a+0x17b4,3);
+ put(a+0x17ac,hp);put(a+0x17b4,3);
  C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
  put(a+0x17b4,4);
  C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==10&&word(a+0x5b8)==0x42b40000);
@@ -96,7 +98,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&noise));
  C(!impact&&hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
- puts("PASS R105 exchanged EM27 combo 138, Give07 power 4, repeat, retained stun and impact");
+ printf("PASS R105 exchanged EM27 row %X, Give07 power 4, repeat, retained stun and impact\n",row);
  put(a+0x16d4,0x08000000);
  stamp9_6b_sound_probe sound={.pause=1};
  turn_release_probe release={0};
@@ -112,7 +114,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   C((bad==2?(rejected==GH_ACTOR_MOTION_ARGUMENT&&!invalid.frontier):
      (rejected==GH_ACTOR_MOTION_UNSUPPORTED&&invalid.frontier==0x24c0f0))&&
     !invalid.state1_phase&&!sound.calls&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  m->sequence_offset=sequence;put(a+0x17ac,322);enemy->entry.published=1;
+  m->sequence_offset=sequence;put(a+0x17ac,hp);enemy->entry.published=1;
  }
  gh_enemy202_move move={.stage=8,.damage=hit};
  uint32_t roll;C(!gh_game_mt_next_0030f348(&expected,&roll));
@@ -152,7 +154,14 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
    walk->motion_offset==word(resource->bytes+0xc0)&&
    walk->candidate_offset==word(resource->bytes+0xc8)&&walk->blend_frames==10&&
    !walk->flags&&word(a+0x2f4)==0x11300);
- puts("PASS R105 MD0 frontal sample, release retry and mode 6 C0/C8 return");
+ put(a+0x2f4,0x300);put(a+0x16c0,0);put(a+0x16ec,0);
+ const float far_player[4]={1000,0,1032,1};
+ memcpy(player.alias_f0,far_player,16);put(a+0x618,0x44800000);put(a+0x104,0);
+ gh_enemy202_move idle={.stage=8,.pending_ai_pc=0x2112f0};
+ int waited=gh_enemy202_move_00208be0(&idle,enemy,&player,elf,elfBytes);
+ C(waited&&idle.frontier==0x26ef60&&idle.substate67_motion.complete&&idle.substate67_motion.motion_offset==word(resource->bytes+0x98)&&
+   idle.substate67_motion.candidate_offset==word(resource->bytes+0x9c)&&word(a+0x2f4)==0x10300);
+ puts("PASS R105 MD0 frontal sample, release retry, mode 6 C0/C8 return and 98/9C idle");
  enemy->hitareas.units[0]=saved;
  C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
  C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));

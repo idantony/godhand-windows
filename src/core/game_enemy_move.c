@@ -6235,6 +6235,10 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
         if(!registered_em02_equipped_owner(s,p))return 0;
     }else if(word(p+0x564)==0x200){
         if(!registered_unarmed_em00_choice_owner(s,p))return 0;
+    }else if(word(p+0x564)==0x227){
+        if(word(p+0x16c4)!=6||word(p+0x6ec)||s->runtime.entry!=&s->enemy->entry||
+           s->runtime.motion!=&s->enemy->motion.motion||!registered_motion(&s->runtime)||
+           !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model))return 0;
     }else if(!registered_canonical_em02_grab_owner(s,p))return 0;
     const gh_actor_motion *motion=s->runtime.motion;
     if(!equipped_resource_matches(s)||motion->b.model->motion_owner!=motion||

@@ -1016,7 +1016,9 @@ static int r105_combo_front(const gh_enemy202_move *s,const uint8_t *p)
     !positive_hp(p)||word(p+0x17ac)!=half(p+0x54a)+4u||word(p+0x17b4)!=4)return 0;
  if(p[0x2f6]||s->state1_phase>=8)
     return bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8);
- return bound_recovery_row(s,0x138)&&half(p+0x3ac)==0x8c0;
+ const float time=s->runtime.motion->sequence_time;
+ return time>=0&&((time<13&&bound_recovery_row(s,0x138)&&half(p+0x3ac)==0x8c0)||
+    (time<10&&bound_recovery_row(s,0x1ac)&&!half(p+0x3ac)));
 }
 
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)

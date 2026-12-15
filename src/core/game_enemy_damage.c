@@ -1047,11 +1047,9 @@ static int card_behavior(const uint8_t *p,unsigned expected)
  return behavior==expected||(behavior==(expected|0x800u)&&timer&&timer<=300);
 }
 
-/* 21A5DC carries 276468 through 21AC98 to the 21F658 call. Both sides
- * use the same SEQ and intervals. Match bit 1 to the published mirror. */
-/* R105 EMS entry 2 exchanges EM00 for EM27. Its 21FD50 attack uses
- * the MD0 combo at 138/13C. Validate the live sequence and published
- * Give before 20A4CC decides whether the sample amplifies the hit. */
+/* The first two Square contacts interrupt different EM27 attacks.
+ * Match their initial unamplified intervals even after the reaction
+ * replaces the action word. The old motion remains live until 24CB40. */
 static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_hitarea_object *body,const gh_title_player_view *player,int reacted)
 {
@@ -1063,15 +1061,21 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
     !gh_enemy_entry_model_is_r105_em27(model)||word(p+0x560)!=0x3c3||word(p+0x6ec)||
     word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
     (reacted?(word(p+0x2f4)!=1||!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+4u||
-              word(p+0x17b4)!=4):(word(p+0x2f4)!=0x11600u||half(p+0x54a)<=4))||
+              word(p+0x17b4)!=4):half(p+0x54a)<=4)||
     !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
     p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2||
     model->motion_owner!=m||!m->bound||!m->complete||!m->sequence_valid||(m->flags&~2u)||
     m->b.resource!=e->resource.bytes||m->b.resource_bytes!=e->resource.file_extent||
     m->motion.bytes!=e->resource.bytes||m->motion.size!=e->resource.file_extent)return 0;
- return arena_motion_sample_flags(m,p,0x138,10,m->flags,8,0x8c0);
+ if(m->sequence_time<0)return 0;
+ if((reacted||word(p+0x2f4)==0x11600u)&&m->sequence_time<13&&
+    arena_motion_sample_flags(m,p,0x138,10,m->flags,8,0x8c0))return 1;
+ return (reacted||word(p+0x2f4)==0x11500u)&&m->sequence_time<10&&
+    arena_motion_sample_flags(m,p,0x1ac,10,m->flags,4,0);
 }
 
+/* 21A5DC carries 276468 through 21AC98 to the 21F658 call. Both sides
+ * use the same SEQ and intervals. Match bit 1 to the published mirror. */
 static int card_attack_sample(const gh_actor_motion *m,const uint8_t *p,
  unsigned action,int post,unsigned flags)
 {
