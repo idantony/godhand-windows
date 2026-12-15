@@ -43,6 +43,27 @@ an explicit interval on the intended build before extending a short route.
 最后完成的一步可能超出原比较范围。旧记录没有退出清理信息时会标成 `not-recorded`，
 正式回放的 `--through-last-complete` 仍要求清理凭证。在目标构建上重新核对明确区间后再接续短路线。
 
+### Short reproductions / 短路线复现
+
+```powershell
+python -B tools/summarize-cpu-stops.py $short $long --output $stops
+python -B tools/plan-roulette-input.py --reference $opening --command 7 --tail 140 --output $segments
+```
+
+The first command groups recorded terminal guards and lists state variants,
+input identities and individual replay times. Check excluded cases and compare
+the actor, contact and branch conditions. A shared PC alone gives no equivalence.
+Use the second command on a verified idle R100/R103 wheel before confirmation.
+It reads the choices in that recording and writes a fresh input plan. Pass the
+printed `through_tick`, `tick_cap` and file to the replay tool as `--through-tick`,
+`--tick-cap` and `--segments`. Verify the new route on the intended executable.
+A different card, position or RNG history may exercise another branch.
+
+第一条命令按停点的拒绝条件分组，列出各组的现场差异、输入标识和单次回放耗时。检查被排除的记录，
+再核对角色、攻击参数和分支。第二条命令从 R100 或 R103 已核对的轮盘待选状态读取当次选项，
+生成新的物理输入文件。把输出的比较终点、总帧数和文件路径交给回放脚本。存档、位置和随机数
+可能改变后续分支，短线通过后仍要回跑原路线。
+
 `summarize-device-actors.py CASE --output FRESH.json` hashes existing launch,
 verification and stderr records and groups successful actor submissions by
 scene/handle/kind. It preserves raw opacity/flags and missing fields, accepts

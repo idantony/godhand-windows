@@ -706,6 +706,15 @@ For this project use `tools/plan-r100-prefix.py` before a PAD launch. Its
 `replay-startup-cpu-case.py --through-last-complete`. Keep failed attempts and
 compare a real later state as well as the matching prefix.
 
+When a long trace repeatedly fails late, look for a real save that reaches
+the same guard sooner. Compare the producer, receiver, packet, state flags,
+selectors and first refusal on one binary. Time repeated runs per route.
+Use the short route to iterate and replay the original for acceptance. Keep
+card, RNG and position differences explicit. In this project group recordings
+with `tools/summarize-cpu-stops.py`. Generate physical input from an observed
+idle wheel with `tools/plan-roulette-input.py` and verify confirmation in the
+next recording. A trace tick may be zero-based even on a one-based replay.
+
 For a multi-frame reaction, place both actors on real room terrain before
 their first Move. A factory's staging coordinates can make a correct pit
 death look like a broken get-up. Retain one effects owner across scene and
