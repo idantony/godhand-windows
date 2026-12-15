@@ -1,6 +1,7 @@
 /* Readable original waiting-state Move for verified R100 OM classes.
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
+#include "game_om_box_lottery.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include <stdio.h>
 #endif
@@ -857,6 +858,25 @@ static int registered_om309_drop_owner(const gh_om_frame_state *s)
      gh_om309_break_factory(&object->initialization->model)==s->factory;
 }
 
+/* 18C680 and 19F688 both call 1B7908. Its 1B7BB8 continuation
+ * submits the unconfigured 30A or 33F to 2923E8 with parameter zero.
+ * The owner must still be the object in this room's pool on retry. */
+int gh_om_box_lottery_owner(const gh_om_frame_state *s)
+{
+ if(!s||!s->factory)return 0;
+ const gh_om_object *o=s->object;
+ const gh_om_initializer_bindings *init=s->factory->bindings.initializer;
+ if(!o||!init||!init->work||!o->view.bytes||o->view.size<0x5b4||
+    half(o->view.bytes+0x2fe)!=o->source.type||word(o->view.bytes+0x560)!=0xffffu||
+    !(word(o->view.bytes+0x5b0)&0x10u))return 0;
+ const int room=init->work->room;
+ const int box=o->source.type==0x30a&&o->view.original_vtable214==0x4238d8;
+ const int fixture=o->source.type==0x33f&&o->view.original_vtable214==0x4267f8;
+ void *actual=NULL;
+ return ((box&&(room==0x100||room==0x103))||(fixture&&room==0x103))&&
+    !gh_room_object_lookup(s->factory->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,s->factory,&actual)&&actual==o;
+}
+
 /* 292650 continues the parameter-zero lottery after the pity gate. */
 static gh_object_step_status gong_drop_choice_00292650(
     gh_om_frame_state *s,unsigned rank,unsigned difficulty,uint32_t *frontier)
@@ -867,10 +887,7 @@ static gh_object_step_status gong_drop_choice_00292650(
  if(!s->box_lottery_phase){
   const float primary=fragment_random(&random,1);
   if(primary>=.9f){
-   const gh_om_initializer_bindings *initializer=s->factory->bindings.initializer;
-   const int west_box=initializer&&initializer->work->room==0x100&&
-       s->object->source.type==0x30a&&s->object->view.original_vtable214==0x4238d8;
-   if((!west_box&&!registered_om309_drop_owner(s))||!s->object->view.alias_f0)
+   if((!gh_om_box_lottery_owner(s)&&!registered_om309_drop_owner(s))||!s->object->view.alias_f0)
     return fail(s,0x291010,frontier,GH_OBJSTEP_UNSUPPORTED);
    /* 2927DC can pause in the typed query. The pity and primary draws have
     * already happened; retain that original continuation before entering it. */
@@ -894,6 +911,8 @@ static gh_object_step_status gong_drop_choice_00292650(
   }
  }
  if(s->box_lottery_phase==1){
+  if(!gh_om_box_lottery_owner(s)&&!registered_om309_drop_owner(s))
+   return fail(s,0x291010,frontier,GH_OBJSTEP_UNSUPPORTED);
   /* Original mode1: drop position, yaw0, range25, full cone. */
   const gh_om_initializer_bindings *initializer=s->factory->bindings.initializer;
   const gh_player_target_bindings targets={.pools=s->factory->bindings.pools,
@@ -927,7 +946,7 @@ static gh_object_step_status gong_drop_choice_00292650(
  }
 #ifdef GH_NATIVE_STARTUP_QA
  const unsigned room=s->factory->bindings.work->room;
- if(room==0x100||room==0x102)
+ if(room==0x100||room==0x102||room==0x103)
   fprintf(stderr,"QA_R%03X_OM_DROP {\"handle\":%u,\"kind\":%u,\"selected_kind\":%u,\"rng_index\":%u}\n",
     room,s->object->handle,s->object->source.type,kind,random.index);
 #endif
@@ -975,9 +994,7 @@ static gh_object_step_status fragment30a_drop_002923e8(gh_om_frame_state *s,uint
  const int r102_gong=initializer->work->room==0x102&&s->object->source.type==0x331&&
      s->object->view.original_vtable214==0x425c78u;
  if(r102_gong||(initializer->work->room==0x104&&s->object->source.type==0x332)||
-    registered_om309_drop_owner(s)||
-    (initializer->work->room==0x100&&s->object->source.type==0x30a&&
-     s->object->view.original_vtable214==0x4238d8)){
+    registered_om309_drop_owner(s)||gh_om_box_lottery_owner(s)){
   s->special_phase=12;
   return gong_drop_choice_00292650(s,rank,difficulty,f);
  }
