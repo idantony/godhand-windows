@@ -2,6 +2,54 @@
 #include "r101_attached_combo_take_fixture.inc"
 #include "r101_attached_guard_fixture.inc"
 
+/* 431664 routes Give12 to 20BBB0 before the living counter probes.
+ * Exercise the complete lethal HP range against each real 24DA80 sample. */
+static int check_attached_front_finish(gh_enemy_actor *enemy,gh_game_title_player *player,unsigned prior)
+{
+ gh_game_init_state *init=enemy->entry.b.init;uint8_t *e=enemy->entry.object.view.bytes;
+ uint8_t saved[0x1944],heat[sizeof(init->heat)];
+ memcpy(saved,e,sizeof(saved));memcpy(heat,init->heat,sizeof(heat));
+ const gh_game_mt original=init->random;
+ gh_game_mt input;gh_game_mt_seed_0030f2b0(&input,0xd8a9523du);
+ uint32_t draw,pc=0;
+ for(unsigned j=0;j<9*624+542;j++)CHECK(!gh_game_mt_next_0030f348(&input,&draw));
+ CHECK(input.words[0]==387749914&&input.index==542);
+ for(unsigned rank=1;rank<=2;rank++)for(unsigned hp=0;hp<=12;hp++){
+  memcpy(e,saved,sizeof(saved));memcpy(init->heat,heat,sizeof(heat));memset(init->heat+4,0,4);
+  memcpy(e+0x54a,&hp,2);memcpy(e+0x17ac,&(uint32_t){hp+prior},4);
+  init->random=input;gh_game_mt expected=input;
+  gh_enemy202_hit_call call={0};
+  int result=gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc);
+  if(!hp){
+   CHECK(result&&pc==0x20a178&&!call.phase&&!word(init->heat+4)&&
+      !memcmp(&expected,&init->random,sizeof(expected)));continue;
+  }
+  if(result)fprintf(stderr,"row lethal frame%.0f hp%u rank%u pc%X phase%u\n",
+    enemy->motion.motion.sequence_time,hp,rank,pc,call.phase);
+  CHECK(!result&&!pc&&call.phase==5&&call.reacted&&call.effect==0x12&&word(e+0x2f4)==0x701&&
+    !death_half(e+0x54a)&&word(e+0x17ac)==hp&&word(e+0x17b4)==12&&word(init->heat+4)==0x40000000&&
+    word(e+0x17a4)==word(saved+0x17a4)+12&&word(e+0x17a8)==word(saved+0x17a8)+12&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&!pc&&
+    word(init->heat+4)==0x40000000&&!memcmp(&expected,&init->random,sizeof(expected)));
+  /* The clamped HP alone cannot authenticate a later stale 0701. */
+  for(unsigned bad=0;bad<4;bad++){
+   if(bad<2)memcpy(e+0x17ac,&(uint32_t){bad?13:0},4);
+   if(bad==2)e[0x17b4]--;
+   if(bad==3)e[0x3ad]^=1;
+   CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(e+0x17ac,&hp,4);e[0x17b4]=12;if(bad==3)e[0x3ad]^=1;
+  }
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==3962874642u&&
+    !gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==15);
+  call.phase=9;for(unsigned j=0;j<3;j++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
+    call.impact.bank==0x58&&call.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ memcpy(e,saved,sizeof(saved));memcpy(init->heat,heat,sizeof(heat));init->random=original;
+ return 0;
+}
+
 /* 23C308 and 23D0F4 both override the draw for OM361. A later hit
  * can interrupt either 24DA80 front row on either side of SEQ10. */
 static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_weapon_init *held)
@@ -57,6 +105,7 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
         cue.sequence_count==(row==0x784&&sample==38));
   if(sample+1<m->motion.frames)sample++;
   memcpy(e+0x430,&sample,4);
+  if(hurt&&!combo)CHECK(!check_attached_front_finish(enemy,player,word(e+0x17b4)));
   const gh_actor_motion sampled=*m;uint8_t current[0x1944];memcpy(current,e,sizeof(current));
   for(unsigned bad=hurt?17:12;;bad--){
    *m=sampled;memcpy(e,current,sizeof(current));held->attach_stage=5;
@@ -106,6 +155,7 @@ static int check_r101_attached_recoveries(gh_enemy_actor *enemy,gh_game_title_pl
    break;
   }
  }
+ if(!combo)puts("PASS R101 OM361 Give12 lethal 1..12 HP, 784/78C SEQ0/10, no counter MT, stun and impact");
  printf("PASS R101 OM361 Give%X 24DA80 retakes, 784/78C both sides of SEQ10, previous loss, HP/MT, stun and impact\n",combo?0x19:0x12);return 0;
 }
 

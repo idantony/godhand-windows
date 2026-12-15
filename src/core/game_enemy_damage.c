@@ -1227,6 +1227,15 @@ static int attached_front_sample(const gh_enemy_actor *enemy,const uint8_t *p)
     gh_enemy_entry_model_has_registered_resource(m->b.model)&&front_recoil_pair(m,p,0x784,half(p+0x3ac));
 }
 
+/* A retained Give12 can have less HP left than its damage. 20A524
+ * stores that positive remainder and 28FB88 clamps the result to zero. */
+static int attached_front_finish(const uint8_t *p)
+{
+ const unsigned saved=word(p+0x17ac);
+ return !half(p+0x54a)&&saved&&saved<=12&&saved<=half(p+0x548)&&
+    word(p+0x17b4)==12&&half(p+0x17ca)==10;
+}
+
 static int attached_previous_front_hit(const uint8_t *p)
 {
  const unsigned hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4);
@@ -1310,8 +1319,11 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     }
     return 0;
  }
- if(effect==0x12&&(post||state==0x701||state==0x51600||state==0x71600)&&
+ if(effect==0x12&&(post||(state==0x701&&(half(p+0x3ac)&0x100u))||state==0x51600||state==0x71600)&&
     registered_em03_combo_sample(&enemy->entry,m,p,post||state==0x701?0:state))return 1;
+ /* 431664 points at 20BBB0. Only 784/78C can supply this
+  * interrupted front reaction to stun and impact after 20CA90. */
+ if(state==0x0701u&&effect==0x12)return attached_front_finish(p)&&attached_front_sample(enemy,p);
  /* Keep the separately verified Heat activation on its clear interval. */
  return (post||state==0x00010101u)&&(effect==0x12||
     (word(p+0x16d0)==0x04200002u&&!half(p+0x3ac)))&&attached_front_sample(enemy,p);
@@ -1336,6 +1348,7 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
     if(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600)return 1;
     if(half(p+0x3ac)&0x100u)return word(p+0x2f4)==0x701&&half(p+0x54a)&&
        word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548);
+    if(word(p+0x2f4)==0x0701)return attached_front_finish(p);
     if(p[0x2f6]==1)return word(p+0x16d0)==0x04200402u||word(p+0x17b4)==12||word(p+0x17b4)==10;
  }
  /* The D398 counter restores HP. Both committed results can be observed
@@ -4619,6 +4632,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
     const int attached_hurt=attached&&word(p+0x2f4)==0x10101u;
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
+    /* The lethal Give12 table precedes CAC8 and D398 for both ranks.
+     * Keep the other attachment and Heat profiles nonlethal. */
+    const int front_finish=attached_hurt&&(call->phase<3?
+        (half(p+0x54a)&&half(p+0x54a)<=12):attached_front_finish(p));
+    if(attached&&word(p+0x2f4)==0x0701u&&
+       (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2)))
+        return stop(frontier,0x20a178);
     if(attached_guard&&(rank!=1||(call->phase&&call->effect!=effect)||
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
         return stop(frontier,0x20a178);
@@ -4626,8 +4646,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        ((rank!=2&&!(rank==1&&(finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard)))||(!finishing_swing&&p[0x2f6]!=1)||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
-        (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
-         word(p+0x17ac)!=half(p+0x54a)+retake_damage||word(p+0x17b4)!=retake_power))))
+        (!front_finish&&(call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
+         word(p+0x17ac)!=half(p+0x54a)+retake_damage||word(p+0x17b4)!=retake_power)))))
         return stop(frontier,0x20a178);
     const int opening_203 = attached19||(canonical_triangle&&(dependency==0x202||dependency==0x203))||
         r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
