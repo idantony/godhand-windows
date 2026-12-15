@@ -729,7 +729,30 @@ static int registered_md2_stun_motion(const gh_enemy202_move *s,const uint8_t *p
  return phase==9&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x828);
 }
 
-/* EM00's original 2580B8 stun motions, followed by the ordinary 258834 recovery. */
+/* 258114 leaves 214/215 in phase zero. The first dispatch indexes
+ * 442670 by dep-205, the phase-eight dispatch indexes 442860 by dep-202. */
+static int registered_boss_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(half(p+0x2f4)!=0x0f01||!registered_boss_stun_owner(s,p)||
+    !isfinite(number(word(p+0x17cc)))||!isfinite(number(word(p+0x600)))||
+    !isfinite(number(word(p+0x5a8)))||!(number(word(p+0x5a8))>0))return 0;
+ const unsigned stamp=s->runtime.entry->request.entry_number;
+ const uint8_t *start=elf_span(s->elf,s->elf_bytes,0x4426ac+stamp*4u,4);
+ const uint8_t *recover=elf_span(s->elf,s->elf_bytes,0x4428a8+stamp*4u,4);
+ if(!start||word(start)!=0x2581fc||!recover||word(recover)!=0x2588ac)return 0;
+ const unsigned phase=p[0x2f6];
+ if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
+    registered_boss_front_stun_motion(s,p);
+ if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x5f0);
+ return phase==9&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x10a8);
+}
+
+static int registered_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return half(p+0x2f4)==0x0f01&&(registered_md2_stun_motion(s,p)||registered_boss_stun_motion(s,p));
+}
+
+/* Original 2580B8 stun motions, followed by the 258834 recovery. */
 static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=6, SAMPLE, ROTATE, TRANSLATE, TAIL, CHOOSE, RETURNED };
@@ -738,18 +761,22 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     const gh_boot_work *work=enemy->b.entry.work;
     gh_title_player_view *actor=&enemy->entry.object.view;
     const int md2=registered_md2_stun_resource(s,p);
+    const int boss=r103_arena_boss(&enemy->entry);
+    if(boss&&(!s->wait_resource.owner||
+       (s->state1_phase>BIND&&s->state1_phase<=TAIL&&!registered_boss_stun_motion(s,p))))
+        return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     if(s->wait_resource.owner&&s->pending_ai_pc==0x2580b8&&
-       (!md2||(s->state1_phase==BIND&&!s->substate67_motion.active&&!registered_md2_stun_motion(s,p))))
+       ((!md2&&!boss)||(s->state1_phase==BIND&&!s->substate67_motion.active&&!registered_stun_motion(s,p))))
         return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==BIND){
         const unsigned phase=p[0x2f6];
         if(p[0x2f7]||(phase>1&&phase!=8&&phase!=9))
             return stop(s,0x2581ac,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!(phase&1u)){
-            /* 258114 preserves phase 0 for dependency 0200. The 2581AC
-             * table then selects 2581D0 and 2581FC, with row 5F0. */
-            const size_t row=(md2||r103_arena_em0a(&enemy->entry))?
+            /* 0200 and the twins share 2581FC (5F0), then diverge at 258834. */
+            const size_t row=boss?(phase==8?0x10a8u:0x5f0u):
+                (md2||r103_arena_em0a(&enemy->entry))?
                 (phase==8?0x828u:0xadcu):(phase==8?0x98u:0x5f0u);
             const gh_object_view *res=&enemy->entry.resource;
             if(!res->bytes||!res->file_extent_known||res->file_extent<row+8||
@@ -764,6 +791,13 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
                     word(res->bytes+row),word(res->bytes+row+4),0,phase==8?10:3,p[0x17c3]?2:0,1);
                 if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
             }
+            if(boss&&(!recovery_call_has_row(s,row)||!call->release_previous||call->start_frame_bits||
+               call->blend_frames!=(phase==8?10u:3u)||call->flags||call->next.model!=motion->b.model||
+               call->next.work!=work||call->next.resource_bytes!=res->file_extent||
+               call->next.borrowed_resource_owner||call->next.borrowed_resource_entry||
+               call->next.borrowed_resource_handle||call->next.borrowed_resource_pools||
+               call->next.borrowed_resource_snapshot_known))
+                return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
             status=gh_actor_motion_call_step_002a8578(call);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
             if(phase==8)put(p+0x600,0x41700000u);
@@ -825,7 +859,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
         s->substate67_stage=5;
         s->state1_phase=RETURNED;
     }
-    if(md2){
+    if(md2||boss){
         /* 24C0F0 calls stepFadeIn/camera opacity after every state1
          * handler. It does not run23A950's state0 field-clearing tail. */
         const gh_actor_motion_status status=advance_fade_opacity(s,p,0);

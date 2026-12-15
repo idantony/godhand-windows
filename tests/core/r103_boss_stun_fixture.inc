@@ -179,8 +179,75 @@ static int check_boss_stun(gh_enemy_ems *owner,gh_game_init_state *init,const ui
     }
    }
    CHECK(children);
-   unsigned slot=0;uint32_t pc=0;
-   CHECK(!gh_game_effect_release_00306200(&effects.storage,&actor->view,3,2,&pc,&slot));
+   /* Enter through the actual 270C78 choice. Stage 8 follows the timer
+    * sweep, so supply the expiry boundary at step 2. Run all 15 recovery
+    * samples and let 268508 release the emitters at the transition. */
+   CHECK(word(resource.bytes+0x5f0)==0x2a4740&&word(resource.bytes+0x5f4)==0x2a6880&&
+         word(resource.bytes+0x10a8)==0x413a80&&word(resource.bytes+0x10ac)==0x4167c0);
+   p[0x1866]=7;p[0x1867]=3;
+   gh_game_mt before_stun=init->random;
+   for(unsigned step=0;step<18;step++){
+    if(step==1)p[0x1867]=3;
+    if(step==2)memset(p+0x17cc,0,4);
+    if(step<5){
+     const gh_actor_motion issued=*m;memcpy(bound,p,n);
+     for(unsigned bad=0;bad<9;bad++){
+      gh_enemy202_move denied={.stage=8,.player_aux_698_known=1};
+      switch(bad){
+       case 0:m->original_call.release_previous=0;break;
+       case 1:m->original_call.blend_frames=m->blend_frames=4;break;
+       case 2:m->original_call.candidate_offset+=4;break;
+       case 3:entry->resource.source.generation++;break;
+       case 4:entry->initialize.model.occurrence=4-stamp;break;
+       case 5:p[0x17c3]=1;break;
+       case 6:m->original_call.motion_offset=m->motion.offset=word(resource.bytes+0x1238);break;
+       case 7:p[0x2f7]=1;break;
+       case 8:m->b.borrowed_resource_snapshot_known=1;break;
+      }
+      const uint32_t submitted=word(p+0x2f4);
+      CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+            denied.frontier==0x24c0f0&&word(p+0x2f4)==submitted&&word(p+0x430)==word(bound+0x430)&&
+            word(p+0x600)==word(bound+0x600)&&!memcmp(&before_stun,&init->random,sizeof(before_stun)));
+      memcpy(p,bound,n);*m=issued;entry->resource=resource;entry->initialize.model.occurrence=3+stamp;
+     }
+    }
+    if(step==0||step==3){
+     const unsigned offset=step?0x10a8:0x5f0;
+     const gh_actor_motion_invocation receipt=m->original_call;
+     gh_enemy202_move retry={.stage=8,.player_aux_698_known=1,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x2580b8,
+         .state1_phase=6,.wait_resource=entry->resource.source};
+     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&retry.substate67_motion,m,&m->b,
+        word(resource.bytes+offset),word(resource.bytes+offset+4),0,step?10:3,0,1));
+     retry.wait_resource.generation++;
+     CHECK(gh_enemy202_move_00208be0(&retry,enemy,&player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+           retry.frontier==0x24c0f0&&!retry.substate67_motion.complete);
+     retry.wait_resource=entry->resource.source;retry.substate67_motion.release_previous=0;
+     CHECK(gh_enemy202_move_00208be0(&retry,enemy,&player.view,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+           retry.frontier==0x2580b8&&!retry.substate67_motion.complete&&!memcmp(&before_stun,&init->random,sizeof(before_stun)));
+     /* Opening the discarded call invalidated the previous receipt. */
+     m->original_call=receipt;
+    }
+    gh_enemy202_move stun={.stage=8,.player_aux_698_known=1};
+    CHECK(!gh_enemy202_move_bind_opacity(&stun,&opacity)&&!gh_enemy202_move_bind_impact(&stun,&effects));
+    status=gh_enemy202_move_00208be0(&stun,enemy,&player.view,elf,elf_size);
+    const unsigned clip=step<3?0x5f0:0x10a8;
+    CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&stun.frontier==0x2714e8&&stun.pending_ai_pc==0x2580b8&&
+          word(p+0x2f4)==(step<2?0x10f01u:step==2?0x80f01u:step<17?0x90f01u:0u)&&
+          p[0x1866]==7&&p[0x1867]==(step?3:0)&&!memcmp(&before_stun,&init->random,sizeof(before_stun)));
+    CHECK(m->original_call.complete&&m->original_call.release_previous&&!m->flags&&!m->start_frame_bits&&
+          m->motion.offset==word(resource.bytes+clip)&&m->sequence_offset==word(resource.bytes+clip+4)&&
+          m->blend_frames==(step<3?3u:10u)&&!memcmp(p+0x600,&(float){step<3?0:17-step},4));
+    if(!step)CHECK(word(p+0x5f0)==1&&!word(p+0x16ec));
+    if(step==2){
+     CHECK((word(p+0x16d0)&0x80u)&&!gh_enemy204_move_bind_springs(&stun,&cloth,&pivot));
+     CHECK(!gh_enemy202_move_00208be0(&stun,enemy,&player.view,elf,elf_size)&&stun.original_returned&&!(word(p+0x16d0)&0x80u));
+     uint32_t tail_draw;
+     CHECK(!gh_game_mt_next_0030f348(&before_stun,&tail_draw)&&!memcmp(&before_stun,&init->random,sizeof(before_stun)));
+     memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
+    }
+   }
+   CHECK(!word(p+0x16dc));
+   printf("PASS R103 boss%u 2580B8 5F0/10A8 C1, phases 0/1/8/9, 306200 release, 15 recovery frames, 45 entry and 4 retry refusals\n",stamp);
    for(unsigned age=0;age<80;age++)CHECK(!gh_game_effects_frame_update_0030f228(&frame,&update));
    for(unsigned i=0;i<2;i++){gh_effect_emitter_view gone;CHECK(gh_effect_create_emitter_at(provider,i,&gone)||gone.serial!=serial[i]);}
    for(unsigned i=0;i<1024;i++){gh_effect_esp_view gone;CHECK(gh_effect_create_esp_at(provider,i,&gone));}
