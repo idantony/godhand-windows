@@ -47,8 +47,7 @@ def recorded_inputs(launch):
     return dict(inputs, card_before=card, card_manifest_sha256=hashlib.sha256(canonical).hexdigest())
 
 
-def recorded_prefix(case, bound, proof, size):
-    launch = record((case / 'launch.json').read_bytes())
+def recorded_prefix(case, bound, proof, size, launch, exit_code):
     raw = (case / 'comparison.json').read_bytes()
     if hashlib.sha256(raw).hexdigest() != proof.get('comparison_sha256'):
         raise ValueError('comparison hash mismatch')
@@ -64,10 +63,10 @@ def recorded_prefix(case, bound, proof, size):
     expected = dict(status='matched', from_tick=1, raw_from_index=0, raw_through_index=n - 1,
                     matched=counts, explicitly_ignored_fields=[], selected_fields='all JSON fields',
                     buffered_unconsumed_bytes=0, consumed_complete_bytes=size,
-                    consumed_prefix_sha256=bound['trace_sha256'], child_exit=4)
+                    consumed_prefix_sha256=bound['trace_sha256'], child_exit=exit_code)
     # JSON comparison distinguishes true from 1 and integral floats from integers.
     for row, fields in ((comparison, expected), (launch, dict(through_tick=n)),
-                        (proof, dict(through_tick=n, compared=counts, exit=4))):
+                        (proof, dict(through_tick=n, compared=counts, exit=exit_code))):
         for key, value in fields.items():
             if json.dumps(row.get(key), sort_keys=True) != json.dumps(value, sort_keys=True):
                 raise ValueError('missing or inconsistent ' + key)
@@ -79,7 +78,8 @@ def recorded_prefix(case, bound, proof, size):
                 or limit.get('trace_sha256') != baseline or limit.get('through_tick') != n):
             raise ValueError('conflicting recorded baseline bound')
     child = comparison.get('owned_child')
-    if child is not None and (not isinstance(child, dict) or child.get('returncode') != 4
+    if child is not None and (not isinstance(child, dict) or type(child.get('returncode')) is not int
+                              or child['returncode'] != exit_code
                               or child.get('stopped_by_runner') is not False):
         raise ValueError('inconsistent recorded child exit')
     seconds = proof.get('seconds')
@@ -93,7 +93,7 @@ def recorded_prefix(case, bound, proof, size):
                 recorded_inputs=recorded_inputs(launch))
 
 
-def terminal_markers(path, terminal):
+def terminal_markers(path, terminal, *, stopped=True):
     """Use only markers between the final applied sample and its state."""
     with path.open('rb') as stream:
         start = max(0, path.stat().st_size - 256 * 1024)
@@ -128,8 +128,8 @@ def terminal_markers(path, terminal):
                 if tag == STRICT or row.get('take_owner_is_player') is True:
                     check_player(view, terminal)
             markers.append((tag, row))
-    if not ended or not markers:
-        raise ValueError('no attributable stop in terminal window')
+    if not ended or bool(markers) != stopped:
+        raise ValueError('missing or conflicting stop evidence in terminal window')
     return markers
 
 
@@ -323,7 +323,7 @@ def classify(markers):
         return reason, player_take(rows[TAKE], row), marker
     if tag == DAMAGE and caller:
         row = caller
-    context = select(row, 'dependency', 'runtime_dependency', 'stamp', 'state', 'phase', 'variant', 'hp',
+    context = select(row, 'dependency', 'runtime_dependency', 'stamp', 'state', 'phase', 'variant', 'hp', 'resource_row',
                      'call_effect', 'damage_kind', 'source_kind', 'source_dependency', 'take_program',
                      'source_stamp', 'source_state', 'source_sequence', 'take_power', 'take_bank', 'take_flags')
     for key, fields in (('receiver', ACTOR), ('source', ACTOR), ('player', ACTOR),
@@ -344,35 +344,96 @@ def classify(markers):
     return reason, context, marker
 
 
-def inspect_case(case):
+def batch_outcome(case, route, executable, launch, bound, proof, run):
+    """Reconcile raw route receipts without opening a path named in a receipt."""
+    terminal = proof['terminal']
+    for key, expected in dict(unit='raw/state pairs', matched=run['matched_pairs'],
+                              terminal_tick=run['tick'], room=run['room'], frontier=terminal['frontier'],
+                              verification_sha256=bound['verification_sha256']).items():
+        require(route, key, expected)
+    require(launch, 'exe_sha256', executable)
+    require(launch, 'reference', route['reference'])
+    options = route.get('requested_options', {})
+    if not isinstance(options, dict):
+        raise ValueError('invalid route options')
+    if 'comparison_bound' in proof or options.get('through_last_complete') or 'comparison_bound' in route:
+        require(route, 'comparison_bound', proof['comparison_bound'])
+        require(route, 'completed_after_prefix', run['completed_after_prefix'])
+        require(route, 'terminal_phase', terminal['phase'])
+    for key in ('movie_read_timing', 'sound_exit_waits', 'window_cadence'):
+        if key in route or key in proof:
+            require(route, key, proof[key])
+    argv = launch['argv']
+    if (not isinstance(argv, list) or len(argv) < 7 or argv[5] != '--raw-r200-tape'
+            or not isinstance(argv[4], str) or not re.fullmatch('[1-9][0-9]*', argv[4])):
+        raise ValueError('missing raw tape or tick limit')
+    cap = int(argv[4])
+    if 'tick_cap' in options:
+        require(options, 'tick_cap', cap)
+    code = proof['exit']
+    stopped = code == 4
+    if (type(code) is not int or code not in (0, 3, 4) or run['tick'] > cap
+            or (code == 3 and run['tick'] != cap) or terminal['phase'] != int(stopped)
+            or stopped != (terminal['frontier'] != '00000000')):
+        raise ValueError('inconsistent exit, terminal phase, frontier or tick limit')
+    output = record((case / 'stdout.log').read_bytes())
+    for key, expected in dict(ticks=run['tick'], room=f"{run['room']:04X}", probe_complete=code == 0,
+                              phase=terminal['phase'], frontier=terminal['frontier']).items():
+        require(output, key, expected)
+    run.update(name=route['name'], cap=cap, frontier=terminal['frontier'],
+               outcome={0: 'probe-complete', 3: 'tick-cap', 4: 'stop'}[code])
+
+
+def inspect_case(case, route=None, executable=None):
     path = case / 'stderr.log'
     before = path.stat()
     bound, proof = cpu._complete_bound(case, require_cleanup=True)
     terminal = proof['terminal']
-    if (terminal['phase'] != 1 or not isinstance(terminal['frontier'], str)
-            or terminal['frontier'] == '00000000'):
+    if not isinstance(terminal['frontier'], str) or (
+            route is None and (terminal['phase'] != 1 or terminal['frontier'] == '00000000')):
         raise ValueError('no nonzero rejected terminal frontier')
-    run = recorded_prefix(case, bound, proof, before.st_size)
+    launch = record((case / 'launch.json').read_bytes())
+    run = recorded_prefix(case, bound, proof, before.st_size, launch, 4 if route is None else proof['exit'])
     run['room'] = terminal.get('room')
-    reason, context, run['marker'] = classify(terminal_markers(path, terminal))
+    if route is not None:
+        batch_outcome(case, route, executable, launch, bound, proof, run)
+    markers = terminal_markers(path, terminal, stopped=terminal['phase'] == 1)
+    if route is not None and 'terminal_source_stops' in proof:
+        saved = proof['terminal_source_stops']
+        if not isinstance(saved, list) or any(not isinstance(row, dict) for row in saved):
+            raise ValueError('invalid recorded source markers')
+        shared = (TAKE, PLAYER, DAMAGE, ENEMY)
+        require({'markers': [row for row in saved if row.get('tag') in shared]}, 'markers',
+                [dict(tag=tag, **row) for tag, row in markers if tag in shared])
+    reason = context = None
+    if markers:
+        reason, context, run['marker'] = classify(markers)
     after = path.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError('trace changed during inspection')
     return reason, context, run
 
 
+EVIDENCE_ERRORS = (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError)
+
+
 def summarize(cases):
-    groups, excluded, runs, seen = {}, [], [], set()
+    stops, excluded, seen = [], [], set()
     for case in cases:
         try:
             case = Path(case).resolve()
             if case in seen:
                 raise ValueError('duplicate case path')
             seen.add(case)
-            reason, context, run = inspect_case(case)
-        except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError) as error:
+            stops.append(inspect_case(case))
+        except EVIDENCE_ERRORS as error:
             excluded.append(dict(case=str(case), error=str(error)))
-            continue
+    return group_stops(stops, excluded)
+
+
+def group_stops(stops, excluded):
+    groups, runs = {}, []
+    for reason, context, run in stops:
         runs.append(run)
         group = groups.setdefault(json.dumps(reason, sort_keys=True), dict(reason=reason, variants={}))
         variant = group['variants'].setdefault(json.dumps(context, sort_keys=True),
@@ -394,6 +455,70 @@ def summarize(cases):
                       'own recorded baseline. No baseline replay, source identity, skip safety or savings inferred.')
 
 
+def timing_choice(runs):
+    """A scheduling hint within one rejection group and one recorded executable."""
+    shortest = min(runs, key=lambda r: (r['tick'], r['seconds'], r['name']))
+    longest = min(runs, key=lambda r: (-r['tick'], r['seconds'], r['name']))
+    fastest = min(runs, key=lambda r: (r['seconds'], r['tick'], r['name']))
+    ratio = None
+    if longest['tick'] != shortest['tick'] and min(shortest['seconds'], longest['seconds']) > 0:
+        ratio = round(longest['seconds'] / shortest['seconds'], 4)
+    return dict(fastest=fastest['name'] if fastest['seconds'] > 0 else None,
+                shortest=shortest['name'], longest=longest['name'], long_over_short_seconds=ratio)
+
+
+def summarize_batch(path):
+    path = path.resolve()
+    if path.is_dir():
+        path /= 'results.json'
+    batch = record(path.read_bytes())
+    routes = batch['routes']
+    if not isinstance(routes, list) or not routes or any(not isinstance(r, dict) for r in routes):
+        raise ValueError('invalid routes in ' + str(path))
+    names = [r.get('name') for r in routes]
+    if (any(not isinstance(n, str) or not re.fullmatch('[a-z][a-z0-9-]{0,63}', n)
+            or re.fullmatch('con|aux|nul|prn|(?:com|lpt)[1-9]', n) for n in names)
+            or len(set(names)) != len(names)):
+        raise ValueError('invalid or duplicate route names')
+    require(batch, 'passed', all(r.get('passed') is True for r in routes))
+    stops, excluded, outcomes = [], [], []
+    for route in routes:
+        case = path.parent / route['name']
+        try:
+            if route.get('passed') is not True:
+                raise ValueError('route did not verify its prefix')
+            if 'adopted_from' in route or case.resolve() != case:
+                raise ValueError('only local cases supported, inspect the original batch')
+            reason, context, run = inspect_case(case, route, batch['executable_sha256'])
+        except EVIDENCE_ERRORS as error:
+            excluded.append(dict(case=str(case), error=str(error)))
+            outcomes.append(dict(name=route['name'], outcome='unknown'))
+            continue
+        outcomes.append(select(run, 'name', 'outcome', 'matched_pairs', 'completed_after_prefix',
+                               'tick', 'cap', 'frontier', 'seconds'))
+        if reason:
+            # Within one build a distinct rejection site can share the same
+            # PC and cursor. Group across builds only in legacy case mode.
+            reason.update(select(run['marker'], 'file', 'line'))
+            context['room'] = run['room']
+            stops.append((reason, context, run))
+    result = group_stops(stops, excluded)
+    for group in result['groups']:
+        runs = [r for v in group['variants'] for r in v['runs']]
+        group['timing'] = timing_choice(runs)
+        for variant in group['variants']:
+            variant['timing'] = timing_choice(variant['runs'])
+        # Try the cheapest example of each distinct variant before repeats.
+        leads = {v['timing']['fastest'] or v['timing']['shortest'] for v in group['variants']}
+        priority = sorted(runs, key=lambda r: (r['name'] not in leads, r['seconds'] or math.inf,
+                                               r['tick'], r['name']))
+        group['diagnostic_order'] = [r['name'] for r in priority]
+    first = min((r for r in outcomes if r['outcome'] == 'stop'), key=lambda r: r['tick'], default=None)
+    result.update(batch=str(path), routes=outcomes, earliest_observed_stop=first,
+                  executable_sha256=batch['executable_sha256'])
+    return result
+
+
 def context_text(context):
     groups = {}
     for key, value in context.items():
@@ -403,7 +528,7 @@ def context_text(context):
             key = key.replace('_', '.', 1)
         group, _, name = key.rpartition('.')
         if name in ('kind', 'dependency', 'runtime_dependency', 'state', 'move', 'sequence',
-                    'effect', 'program', 'bank', 'motion_offset', 'sequence_offset'):
+                    'effect', 'program', 'bank', 'motion_offset', 'sequence_offset', 'room', 'resource_row'):
             value = f'0x{value:X}'
         groups.setdefault(group, []).append(f'{name}={value}')
     return ' '.join(f"{group}[{' '.join(fields)}]" if group else ' '.join(fields)
@@ -420,6 +545,12 @@ def summary_text(result):
     for group in result['groups']:
         r = group['reason']
         lines.append(' '.join([r['pc'], r['tag']] + [f'{k}={v}' for k, v in r.items() if k not in ('pc', 'tag')]))
+        if 'timing' in group:
+            t = group['timing']
+            ratio = t['long_over_short_seconds']
+            lines.append(f"  fastest={t['fastest']} shortest={t['shortest']} longest={t['longest']} "
+                         f"long/short={str(ratio) + 'x' if ratio is not None else 'n/a'} "
+                         f"variants={len(group['variants'])} order={','.join(group['diagnostic_order'])}")
         for variant in group['variants']:
             fields = context_text(variant['context'])
             if fields:
@@ -437,22 +568,54 @@ def summary_text(result):
     return '\n'.join(lines)
 
 
+def batch_text(result):
+    lines = [result['batch']]
+    for r in result['routes']:
+        line = f"  {r['name']} {r['outcome']}"
+        if r['outcome'] != 'unknown':
+            line += (f" matched=1..{r['matched_pairs']} further={r['completed_after_prefix']} "
+                     f"tick={r['tick']}/{r['cap']} pc={r['frontier']} {r['seconds']:.3f}s")
+        lines.append(line)
+    first = result['earliest_observed_stop']
+    if first:
+        lines.append(f"First observed stop after its prefix  {first['name']}@{first['tick']} {first['frontier']}")
+    lines.append(summary_text(result))
+    return '\n'.join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('cases', nargs='+', type=Path)
+    parser.add_argument('cases', nargs='*', type=Path)
+    parser.add_argument('--batch', action='append', type=Path,
+                        help='Existing raw route batch directory or results.json, repeat for separate builds')
     parser.add_argument('--output', type=Path, help='Fresh JSON file, with compact text on stdout')
     args = parser.parse_args()
     try:
-        result = summarize(args.cases)
+        if bool(args.cases) == bool(args.batch):
+            parser.error('supply case directories or --batch')
+        if args.batch:
+            batches = [summarize_batch(path) for path in args.batch]
+            result = dict(schema_version=1, batches=batches,
+                          scope='Raw prefix matches only. Tick caps do not certify probe completion. '
+                                'Timing ratios compare recorded route costs, including scheduling. '
+                                'Keep all routes and variants for independent verification.')
+            excluded = any(b['excluded'] for b in batches)
+        else:
+            result = summarize(args.cases)
+            excluded = bool(result['excluded'])
         data = json.dumps(result, indent=2, allow_nan=False) + '\n'
         if args.output:
             with args.output.open('x', encoding='utf-8', newline='\n') as stream:
                 stream.write(data)
-            print(summary_text(result))
+            if args.batch:
+                print('\n'.join(batch_text(b) for b in batches))
+                print(result['scope'])
+            else:
+                print(summary_text(result))
         else:
             print(data, end='')
-        return 65 if result['excluded'] else 0
-    except (OSError, ValueError, OverflowError) as error:
+        return 65 if excluded else 0
+    except EVIDENCE_ERRORS as error:
         print(str(error), file=sys.stderr)
         return 65
 

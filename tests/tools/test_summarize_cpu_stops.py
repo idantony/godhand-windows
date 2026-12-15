@@ -65,16 +65,19 @@ class StopSummaryTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
-    def case(self, name, *markers, earlier=(), card='a', comparison=None, post=(), pc=PC, player=None):
+    def case(self, name, *markers, earlier=(), card='a', comparison=None, post=(), pc=PC, player=None,
+             ticks=3, seconds=2.25, exit_code=4):
         path = self.root / name
         path.mkdir()
         rows = []
-        for tick, observations in enumerate((earlier, (), markers), 1):
+        for tick in range(1, ticks + 1):
+            observations = earlier if tick == 1 else markers if tick == ticks else ()
             rows.append(f'QA_R200_APPLIED {tick - 1} 0 0 0 0 0 0 0 1')
             rows.extend(tag + ' ' + json.dumps(row) for tag, row in observations)
-            state = dict(tick=tick, phase=int(tick == 3), room=259,
-                         frontier=pc if tick == 3 else '00000000')
-            if tick == 3 and player is not None:
+            stopped = tick == ticks and exit_code == 4
+            state = dict(tick=tick, phase=int(stopped), room=259,
+                         frontier=pc if stopped else '00000000')
+            if tick == ticks and player is not None:
                 state['player'] = player
             rows.append('QA_NATIVE_STATE ' + json.dumps(state))
         rows.extend(post)
@@ -90,15 +93,88 @@ class StopSummaryTests(unittest.TestCase):
                       raw_from_index=0, raw_through_index=0, explicitly_ignored_fields=[],
                       selected_fields='all JSON fields', buffered_unconsumed_bytes=0,
                       consumed_complete_bytes=len(data), consumed_prefix_sha256=digest,
-                      baseline_sha256=launch['baseline_sha256'], elapsed_seconds=2.25, child_exit=4)
+                      baseline_sha256=launch['baseline_sha256'], elapsed_seconds=seconds, child_exit=exit_code)
         report.update(comparison or {})
         raw = json.dumps(report).encode()
         (path / 'comparison.json').write_bytes(raw)
-        proof = dict(status='verified-prefix', through_tick=1, compared=counts, seconds=2.25,
-                     host_cleanup={'status': 'complete'}, terminal=state, applied_samples=3,
-                     exit=4, trace_sha256=digest, comparison_sha256=hashlib.sha256(raw).hexdigest())
+        proof = dict(status='verified-prefix', through_tick=1, compared=counts, seconds=seconds,
+                     host_cleanup={'status': 'complete'}, terminal=state, applied_samples=ticks,
+                     exit=exit_code, trace_sha256=digest, comparison_sha256=hashlib.sha256(raw).hexdigest())
         (path / 'verification.json').write_bytes(json.dumps(proof).encode())
         return path
+
+    def route(self, name, *markers, ticks=3, seconds=2.25, exit_code=4, cap=9):
+        case = self.case(name, *markers, ticks=ticks, seconds=seconds, exit_code=exit_code)
+        launch = json.loads((case / 'launch.json').read_bytes())
+        launch.update(argv=['exe', 'iso', 'ffmpeg', 'card', str(cap), '--raw-r200-tape', 'tape'],
+                      reference='local')
+        (case / 'launch.json').write_text(json.dumps(launch))
+        proof = (case / 'verification.json').read_bytes()
+        state = json.loads(proof)['terminal']
+        output = dict(room='0103', phase=state['phase'], frontier=state['frontier'], ticks=ticks,
+                      probe_complete=exit_code == 0)
+        (case / 'stdout.log').write_text(json.dumps(output))
+        return dict(name=name, passed=True, unit='raw/state pairs', matched=1, reference='local',
+                    terminal_tick=ticks, room=259, frontier=state['frontier'], requested_options={'tick_cap': cap},
+                    verification_sha256=hashlib.sha256(proof).hexdigest())
+
+    def batch(self, *routes):
+        path = self.root / 'results.json'
+        path.write_text(json.dumps(dict(routes=routes, executable_sha256='e'*64,
+                                        passed=all(r['passed'] for r in routes))))
+        return path
+
+    def test_batch_separates_stop_variants_and_ranks_by_measured_time_and_tick(self):
+        path = self.batch(self.route('long', strict(), ticks=8, seconds=12),
+                          self.route('short', strict(), ticks=3, seconds=3),
+                          self.route('fast', strict(state=22), ticks=4, seconds=2),
+                          self.route('other', strict('hit.other'), ticks=6, seconds=7))
+        result = stops.summarize_batch(path)
+        self.assertEqual(result['earliest_observed_stop']['name'], 'short')
+        self.assertEqual(result['totals']['runs'], 4)
+        group, other = result['groups']
+        self.assertEqual(group['timing'], dict(fastest='fast', shortest='short', longest='long',
+                                               long_over_short_seconds=4.0))
+        self.assertEqual([v['timing']['fastest'] for v in group['variants']], ['short', 'fast'])
+        self.assertEqual(group['diagnostic_order'], ['fast', 'short', 'long'])
+        self.assertIsNone(other['timing']['long_over_short_seconds'])
+        self.assertIn('variants=2', stops.batch_text(result))
+
+    def test_batch_caps_and_probe_completion_are_not_stops_or_unknown(self):
+        cap = self.route('cap', exit_code=3, cap=3)
+        end = self.route('end', exit_code=0)
+        self.batch(cap, end)
+        result = stops.summarize_batch(self.root)
+        self.assertFalse(result['groups'])
+        self.assertEqual([r['outcome'] for r in result['routes']], ['tick-cap', 'probe-complete'])
+        self.assertEqual(result['routes'][0]['completed_after_prefix'], 2)
+        self.assertIsNone(result['earliest_observed_stop'])
+        self.assertEqual(stops.summarize([self.root / 'cap'])['totals']['runs'], 0)
+        output = self.root / 'summary.json'
+        with patch.object(sys, 'argv', [str(SCRIPT), '--batch', str(self.root), '--output', str(output)]), \
+                contextlib.redirect_stdout(io.StringIO()) as text:
+            self.assertEqual(stops.main(), 0)
+            self.assertIn('tick-cap matched=1..1', text.getvalue())
+            self.assertEqual(len(json.loads(output.read_bytes())['batches']), 1)
+
+    def test_batch_unknown_routes_cannot_influence_ranking(self):
+        bad_hash = dict(self.route('tamper', strict()), verification_sha256='a'*64)
+        bad_cap = self.route('early', exit_code=3)
+        bad_probe = self.route('conflict', exit_code=0)
+        output = self.root / 'conflict' / 'stdout.log'
+        output.write_text(json.dumps(dict(json.loads(output.read_bytes()), probe_complete=False)))
+        good = self.route('valid', strict(), ticks=8)
+        result = stops.summarize_batch(self.batch(
+            bad_hash, bad_cap, bad_probe, self.route('unattributed'), dict(name='failed', passed=False),
+            dict(self.route('prefix', strict()), matched=True), good))
+        self.assertEqual(len(result['excluded']), 6)
+        self.assertEqual(result['earliest_observed_stop']['name'], 'valid')
+        self.assertEqual(result['totals']['runs'], 1)
+        self.assertEqual(result['groups'][0]['diagnostic_order'], ['valid'])
+        self.assertIsNone(result['groups'][0]['timing']['long_over_short_seconds'])
+        for routes in ((good, good), (dict(good, name='../other'),)):
+            with self.assertRaises(ValueError):
+                stops.summarize_batch(self.batch(*routes))
 
     def test_first_guard_groups_variants_and_preserves_run_identities(self):
         caller = strict('enemy_take.caller')
