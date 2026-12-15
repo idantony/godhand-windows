@@ -141,30 +141,36 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   {0x12c,2,0x800},{0x144,2,0x840},{0x150,2,0x880},
   {0x18c,2,0x800},{0x19c,2,0x800},{0x1ac,11,0x800}
  };
- for(unsigned pass=0;pass<16+4*sizeof(windups)/sizeof(*windups);pass++){
+ const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
+ for(unsigned pass=0;pass<step_start+4;pass++){
   const unsigned trial=pass&3;
-  const int attack=pass>=16,thrust=pass>=12&&!attack,recovery=pass>=8&&pass<12,grab=pass>=4&&pass<8;
+  const int sidestep=pass>=step_start,attack=pass>=16&&!sidestep;
+  const int thrust=pass>=12&&pass<16,recovery=pass>=8&&pass<12,grab=pass>=4&&pass<8;
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   const unsigned rank=trial==0?2:trial==3?5:3;
   memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);
-  p[0x17c3]=(trial&1)^recovery;
+  p[0x17c3]=(trial&1)^(recovery||sidestep);
   boss70_probe prior_probe={0};
-  if(attack){
-   /* The 144 windup counter retains 220 HP and SEQ840 at sample 2. */
-   const unsigned index=(pass-16)/4,row=windups[index].row;
-   const float sample=(float)windups[index].sample;
-   memcpy(p+0x2f4,&(uint32_t){0x1500},4);memcpy(p+0x54a,&(uint16_t){220},2);
-   memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
+  if(attack||sidestep){
+   /* The 144 windup counter retains 220 HP and SEQ840 at sample 2.
+    * Forward evade then Square interrupts 10EC at samples 16 and 13. */
+   const unsigned index=(pass-16)/4,variant=trial>>1;
+   const unsigned row=attack?windups[index].row:(variant^p[0x17c3])?0x10ec:0x10e4;
+   const float sample=attack?(float)windups[index].sample:row==0x10ec&&!stamp?16:13;
+   memcpy(p+0x2f4,&(uint32_t){attack?0x1500:0x0900|(variant<<24)},4);
+   memcpy(p+0x54a,&(uint16_t){attack?220:280},2);
+   if(attack)memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
+   else memcpy(p+0x16d0,&(uint32_t){0x04200402},4);
    gh_actor_motion_call windup={0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&windup,m,&m->b,word(r.bytes+row),
-    word(r.bytes+row+(rank==5?8:4)),0,10,p[0x17c3]?2:0,1)&&
+    word(r.bytes+row+(attack&&rank==5?8:4)),0,10,p[0x17c3]?2:0,1)&&
     !gh_actor_motion_call_step_002a8578(&windup)&&windup.complete);
    p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
    memcpy(p+0x430,&sample,4);int ended=0;
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-    m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==windups[index].mask);
+    m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==(attack?windups[index].mask:0));
   }else if(thrust){
    /* step12 tick 6470 interrupted the paired lunge with +430 at 18.
     * Include the leading clear sample, first 800 and rank-five SEQ. */
@@ -231,6 +237,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
    !move.damage.reacted&&move.damage.phase==5&&move.damage.effect==0x12&&word(p+0x2f4)==0x7000&&
    !gh_game_mt_next_0030f348(&expected,&counter)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(sidestep)CHECK((word(p+0x548)>>16)==280&&word(p+0x17ac)==280);
   if(attack)CHECK((word(p+0x548)>>16)==220&&word(p+0x17ac)==220);
   const int sequence_release=attack&&(windups[(pass-16)/4].row==0x144||windups[(pass-16)/4].row==0x19c);
   boss70_probe probe={.sequence_release=sequence_release};
@@ -239,7 +246,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   if(!trial){
    const gh_actor_motion prior_motion=*m;
    const uint32_t dependency=word(p+0x564),sample=word(p+0x41c);
-   for(unsigned bad=0;bad<(thrust?22u:attack?21u:grab||recovery?18u:10u);bad++){
+   for(unsigned bad=0;bad<(thrust?22u:attack||sidestep?21u:grab||recovery?18u:10u);bad++){
     gh_enemy202_move reject=move;
     if(bad==0)entry->resource.source.generation++;
     if(bad==1)m->b.borrowed_resource_handle=1;
@@ -259,8 +266,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==15){m->sequence_time=26;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==16)memcpy(score,&(uint16_t){999},2);
     if(bad==17)p[0x17c3]^=1;
-    if(bad==18)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(attack?windups[(pass-16)/4].row+8:0x1b48));
-    if(bad==19){m->sequence_time=attack?25:18;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==18)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(attack?windups[(pass-16)/4].row+8:sidestep?0x10e8:0x1b48));
+    if(bad==19){m->sequence_time=attack||sidestep?25:18;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==20)p[0x3ad]^=8;
     if(bad==21){m->sequence_time=7;memcpy(p+0x41c,&m->sequence_time,4);}
     CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
@@ -268,9 +275,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x54c)==0x40000000u);
     entry->resource=r;*m=prior_motion;live.model->motion_owner=m;*source=&player.view;
     if(bad==20)p[0x3ad]^=8;
-    if(grab||recovery||thrust||attack){
+    if(grab||recovery||thrust||attack||sidestep){
      memcpy(p+0x640,&(uint16_t){stamp},2);memcpy(p+0x564,&dependency,4);
-     memcpy(p+0x41c,&sample,4);memcpy(score,&(uint16_t){1000},2);p[0x17c3]=(uint8_t)recovery;
+     memcpy(p+0x41c,&sample,4);memcpy(score,&(uint16_t){1000},2);p[0x17c3]=(uint8_t)(recovery||sidestep);
     }
     body->bytes[0x44]=10;p[0x17b4]=12;
    }
@@ -360,6 +367,6 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
- printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 1B40 thrust, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
+ printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 10E4/10EC sidestep, 1B40 thrust, 1B4C grab and 1A98 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
  return 0;
 }
