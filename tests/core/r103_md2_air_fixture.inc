@@ -1,9 +1,50 @@
 /* R103 stamp4, ABC frame three -> 20DA18 -> 2557F8. */
 typedef struct {
- gh_enemy_entry *entry;
+ gh_enemy_entry *entry;gh_actor_motion *motion;
  const gh_motion_sound_request *pending;
- unsigned issued;
+ unsigned issued,submitted;
+ r103_md2_voice_rig *rig;linked_voice_environment environment;
+ linked_voice_random random;uint32_t handles[7];
 } md2_air_audio;
+
+/* Park each opening request inside the real voice engine, after any
+ * variation draw. The same Move must resume it without redrawing. */
+static gh_voice_status md2_air_probe(void *context,const float position[4],int update,
+ gh_se_attached_environment *env,uint32_t *pc)
+{
+ md2_air_audio *audio=context;
+ if(!update&&audio->issued<4&&!audio->pending){*pc=0x2cba48;return GH_VOICE_UNSUPPORTED;}
+ return linked_voice_probe(&audio->environment,position,update,env,pc);
+}
+
+static int md2_air_refusals(md2_air_audio *audio,gh_actor_model *model)
+{
+ gh_enemy_entry *entry=audio->entry;
+ uint8_t *p=entry->object.view.bytes;
+ gh_actor_motion *m=audio->motion;
+ CHECK(m==model->motion_owner);
+ const gh_actor_motion held=*m;const gh_object_view resource=entry->resource;
+ gh_se_voice_engine *voices=audio->rig->voices;
+ const uint8_t mirror=p[0x17c3];
+ for(unsigned bad=0;bad<13;bad++){
+  if(!bad)m->original_call.release_previous=0;
+  if(bad==1)m->original_call.blend_frames++;
+  if(bad==2)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+0xa90);
+  if(bad==3)m->b.borrowed_resource_handle=1;
+  if(bad==4)entry->resource.source.generation++;
+  if(bad==5)p[0x2f6]=1;
+  if(bad==6)p[0x17c3]^=1;
+  if(bad==7)p[0x17b4]++;
+  const int bank=bad==8||bad==9?0:bad==10?7:8;
+  const int program=bad==8?0xf7:bad==9?4:bad==11?0x14:4;
+  uint32_t voice=0;
+  CHECK(gh_se_voice_request_attached(voices,audio,&voice,model,bad==12?0:-1,bank,program,
+    0,0,linked_voice_probe,&audio->environment,linked_voice_draw,&audio->random,&voice)==GH_VOICE_UNSUPPORTED&&
+    gh_se_voice_frontier(voices)==0x2cbf78&&!voice&&!model->sound_borrowers&&!audio->random.calls);
+  *m=held;entry->resource=resource;p[0x2f6]=0;p[0x17c3]=mirror;p[0x17b4]=12;
+ }
+ return 0;
+}
 
 static gh_actor_motion_status md2_air_cue(void *context,const gh_motion_sound_request *request,
  uint32_t *voice,uint32_t *pc)
@@ -17,15 +58,30 @@ static gh_actor_motion_status md2_air_cue(void *context,const gh_motion_sound_re
        request->actor==(i<4?&audio->entry->object.view:&request->model->root)&&
        request->sequence_owner==(i<4?NULL:request->model->motion_owner)&&
        request->bank==local&&request->program==program);
+ if(!i&&!audio->pending)CHECK(!md2_air_refusals(audio,request->model));
+ gh_se_voice_engine *voices=audio->rig->voices;
+ const int bank=local?8:0;gh_se_voice_info info;
+ const unsigned variation=(i==0||i==3)?audio->random.selection:0;
+ const gh_voice_status result=gh_se_voice_request_attached_sequence_resolved(voices,audio,request,
+   request->model,-1,bank,program,0,0,md2_air_probe,audio,linked_voice_draw,
+   &audio->random,voice,request,audio->rig->banks);
+ CHECK(audio->random.calls==(i<3?1u:2u));
  if(i<4&&!audio->pending){
+  CHECK(result==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cba48&&!*voice);
   audio->pending=request;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
  CHECK(i>=4||audio->pending==request);
- audio->pending=NULL;*voice=++audio->issued;*pc=0;return GH_ACTOR_MOTION_OK;
+ static const unsigned slots[]={3,120,121,14,92,12,12};
+ static const unsigned rates[]={11025,18000,16000,11025,16000,16000,16000};
+ static const unsigned frames[]={34529,34870,53438,35261,31844,46380,46380};
+ CHECK(!result&&*voice&&!gh_se_voice_query(voices,*voice,&info)&&info.pending&&!info.native_voice&&
+    info.bank==bank&&info.program==program+(int)variation&&info.sample_slot==slots[i]+variation&&
+    info.rate==rates[i]&&info.frames==(variation?(i?23182u:26110u):frames[i]));
+ audio->pending=NULL;audio->handles[audio->issued++]=*voice;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
 static int check_r103_md2_air(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,unsigned mirror)
+ const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc,unsigned mirror)
 {
  gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,4,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
@@ -80,7 +136,8 @@ static int check_r103_md2_air(gh_enemy_ems *owner,gh_game_init_state *init,
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player.view,1,&pc)&&hit.phase==5&&
   !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x2f4)==0x0901&&word(p+0x17ac)==112);
  CHECK((word(p+0x548)>>16)==112&&word(p+0x17b4)==12);
- md2_air_audio audio={.entry=entry};m->b.sound=md2_air_cue;m->b.sound_context=&audio;
+ r103_md2_voice_rig rig={0};CHECK(!r103_md2_voice_open(&rig,disc,model));
+ md2_air_audio audio={.entry=entry,.motion=m,.rig=&rig,.random={.selection=mirror}};m->b.sound=md2_air_cue;m->b.sound_context=&audio;
  const gh_game_camera identity=init->camera;gh_game_camera *active=init->active_camera;gh_game_pl_camera camera={0};
  CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
  init->active_camera=camera.identity;
@@ -143,6 +200,20 @@ static int check_r103_md2_air(gh_enemy_ems *owner,gh_game_init_state *init,
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
   if(status)fprintf(stderr,"MD2 air %u tick %u result%d pc%08X phase%u\n",mirror,tick,status,move.frontier,move.state1_phase);
   CHECK(!status&&move.original_returned&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(audio.submitted<audio.issued){
+   if(!tick){
+    entry->resource.source.generation++;
+    CHECK(gh_se_voice_update(rig.voices)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(rig.voices)==0x2cbf78);
+    entry->resource=resource;
+   }
+   CHECK(!gh_se_voice_update(rig.voices));
+   while(audio.submitted<audio.issued){
+    gh_se_voice_info info;
+    CHECK(!gh_se_voice_query(rig.voices,audio.handles[audio.submitted++],&info)&&
+      !info.pending&&info.native_voice&&info.frames);
+   }
+   CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&audio)&&!model->sound_borrowers);
+  }
   if(!tick)CHECK(audio.issued==4&&!audio.pending&&p[0x2f6]==1&&word(p+0x16ec)==150&&!word(p+0x16e8));
   if((word(p+0x2f4)&0xffff)!=0x0901)break;
   const int landing=p[0x2f6]==3;
@@ -164,12 +235,13 @@ static int check_r103_md2_air(gh_enemy_ems *owner,gh_game_init_state *init,
   if(move.reaction_resource_offset==0xa8c){CHECK(floor==1&&landing&&move.death_effect_create.complete);landed++;}
  }
  CHECK(landed==1&&floor==1&&!word(p+0x2f4)&&audio.issued==7&&(word(p+0x548)>>16)==112);
+ CHECK(audio.submitted==7&&!r103_md2_voice_close(&rig));
  init->active_camera=active;init->camera=identity;
  memcpy(entry->b.save.bytes+0x1c,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*model=old_model;
  for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+0x220*i,0x220);
  memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old_source;
  init->random=random;memcpy(init->heat,heat,sizeof(heat));
  free(parts);free(bound);free(saved);
- printf("PASS R103 MD2 ABC Take12 to 0901 A84/A8C C1 mirror%u, four cue retries, floor, landing, AI and ten refusals\n",mirror);
+ printf("PASS R103 MD2 ABC Take12 to 0901 A84/A8C C1 mirror%u, seven muted PCM submissions, four retries, 13 voice refusals, floor and landing\n",mirror);
  return 0;
 }

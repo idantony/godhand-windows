@@ -1,3 +1,42 @@
+/* Shared by the timed and airborne EM04 MD2 clips. Keep the actual
+ * registry, DVD jobs and bank resolver alive until all PCM is released. */
+typedef struct {
+ gh_audio_registry *registry;gh_audio_output *output;
+ gh_se_mix mix;gh_sound_control control;gh_se_voice_engine *voices;
+ gh_heap *heap;gh_dvd_jobs jobs;gh_enemy_se_banks *banks;
+} r103_md2_voice_rig;
+
+static int r103_md2_voice_open(r103_md2_voice_rig *rig,gh_disc *disc,const gh_actor_model *model)
+{
+ int32_t native;gh_dvd_jobs_init(&rig->jobs,disc);
+ CHECK(!gh_audio_registry_create(&rig->registry)&&!gh_audio_startup_load(rig->registry,disc)&&
+  !gh_sound_control_from_startup(&rig->control,disc,rig->registry)&&!gh_heap_create(8*1024*1024,&rig->heap)&&
+  !gh_audio_output_create(&rig->output,&native)&&!gh_audio_output_set_gain(rig->output,0)&&
+  !gh_se_mix_boot_defaults_002c9e78(&rig->mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
+  !gh_se_voice_create(rig->registry,rig->output,&rig->mix,&rig->voices)&&
+  !gh_se_voice_bind_pitch_reference(rig->voices,disc));
+ const gh_enemy_se_bindings binding={.control=&rig->control,.registry=rig->registry,.disc=disc,
+  .dvd=&rig->jobs,.default_heap=rig->heap,.room_heap=rig->heap,.voices=rig->voices};
+ CHECK(!gh_enemy_se_banks_from_startup(&binding,&rig->banks));
+ gh_boot_work loading=*model->work;memset((uint8_t *)&loading+0x5e4,0,4);
+ const int dependencies[]={0x200,0x203,0x20a};int32_t bank=-1;
+ for(unsigned i=0;i<3;i++){
+  int ready=0;
+  CHECK(!gh_enemy_se_request_002cb278(rig->banks,&loading,dependencies[i],&bank)&&bank>0);
+  for(unsigned n=0;n<32&&!ready;n++)CHECK(!gh_dvd_pump(&rig->jobs)&&
+   !gh_enemy_se_banks_update_002cf440(rig->banks)&&!gh_enemy_se_ready_002cb778(rig->banks,bank,&ready));
+  CHECK(ready);
+ }
+ CHECK(bank==8);return 0;
+}
+
+static int r103_md2_voice_close(r103_md2_voice_rig *rig)
+{
+ CHECK(!gh_enemy_se_banks_destroy(rig->banks)&&!gh_heap_used(rig->heap)&&!gh_heap_destroy(rig->heap));
+ gh_se_voice_destroy(rig->voices);gh_audio_output_destroy(rig->output);gh_audio_registry_destroy(rig->registry);
+ return 0;
+}
+
 /* Continue the actual 21F658 invocation after the first EST (8E4),
  * or before the first sample of a mirrored attack (8E4/8F0). */
 static int check_r103_md2_strike_voice(gh_enemy_actor *enemy,gh_disc *disc,size_t row,unsigned first)
@@ -24,28 +63,9 @@ static int check_r103_md2_strike_voice(gh_enemy_actor *enemy,gh_disc *disc,size_
  CHECK(request->bank==1&&request->program==6&&request->sequence_record_index==(row==0x8e4)&&
   word(request->sequence_record)==(0x60000u|trigger)&&!word(request->sequence_record+4)&&
   word(request->sequence_record+8)==1&&word(p+0x430)==time);
- gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
- gh_se_mix mix;gh_sound_control control={0};gh_se_voice_engine *voices=NULL;
- gh_heap *heap=NULL;gh_dvd_jobs jobs;gh_dvd_jobs_init(&jobs,disc);
- CHECK(!gh_audio_registry_create(&registry)&&!gh_audio_startup_load(registry,disc)&&
-  !gh_sound_control_from_startup(&control,disc,registry)&&!gh_heap_create(8*1024*1024,&heap)&&
-  !gh_audio_output_create(&output,&native)&&!gh_audio_output_set_gain(output,0)&&
-  !gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&
-  !gh_se_voice_create(registry,output,&mix,&voices)&&!gh_se_voice_bind_pitch_reference(voices,disc));
- gh_enemy_se_banks *banks=NULL;
- const gh_enemy_se_bindings binding={.control=&control,.registry=registry,.disc=disc,
-  .dvd=&jobs,.default_heap=heap,.room_heap=heap,.voices=voices};
- CHECK(!gh_enemy_se_banks_from_startup(&binding,&banks));
- gh_boot_work loading=*model->work;memset((uint8_t *)&loading+0x5e4,0,4);
- const int dependencies[]={0x200,0x203,0x20a};int32_t bank=-1;
- for(unsigned i=0;i<3;i++){
-  int ready=0;
-  CHECK(!gh_enemy_se_request_002cb278(banks,&loading,dependencies[i],&bank)&&bank>0);
-  for(unsigned n=0;n<32&&!ready;n++)CHECK(!gh_dvd_pump(&jobs)&&
-   !gh_enemy_se_banks_update_002cf440(banks)&&!gh_enemy_se_ready_002cb778(banks,bank,&ready));
-  CHECK(ready);
- }
- CHECK(bank==8);
+ r103_md2_voice_rig rig={0};CHECK(!r103_md2_voice_open(&rig,disc,model));
+ gh_se_voice_engine *voices=rig.voices;gh_enemy_se_banks *banks=rig.banks;
+ const int bank=8;
  linked_voice_environment environment={0};uint32_t voice=0;
  gh_voice_status direct=gh_se_voice_request_attached(voices,enemy,&voice,model,-1,bank,6,0,0,
   linked_voice_probe,&environment,NULL,NULL,&voice);
@@ -84,8 +104,7 @@ static int check_r103_md2_strike_voice(gh_enemy_actor *enemy,gh_disc *disc,size_
  CHECK(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,voice,&info)&&
   !info.pending&&info.native_voice&&info.bank==8&&info.program==6&&info.sample_slot==5&&info.frames);
  CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
- CHECK(!gh_enemy_se_banks_destroy(banks)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
- gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
+ CHECK(!r103_md2_voice_close(&rig));
  m->b=bindings;memcpy(p+0x2f4,&(uint32_t){0x00011500},4);
  printf("PASS R103 MD2 %zX frame%u local 6 bank8 slot5 %u frames, retry, nine refusals\n",
   row,trigger,(unsigned)info.frames);

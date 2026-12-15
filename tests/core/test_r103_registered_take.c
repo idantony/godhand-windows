@@ -1037,8 +1037,8 @@ int main(int argc,char **argv)
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,4));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,5));
     CHECK(!check_r103_md2_timed(owner,init,elf,elf_size,&deflect_effects,disc));
-    CHECK(!check_r103_md2_air(owner,init,elf,elf_size,&deflect_effects,0));
-    CHECK(!check_r103_md2_air(owner,init,elf,elf_size,&deflect_effects,1));
+    CHECK(!check_r103_md2_air(owner,init,elf,elf_size,&deflect_effects,disc,0));
+    CHECK(!check_r103_md2_air(owner,init,elf,elf_size,&deflect_effects,disc,1));
     for(unsigned stamp=0;stamp<2;stamp++)for(unsigned odd=0;odd<2;odd++)
         CHECK(!check_boss_stun(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle,stamp,odd));
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
