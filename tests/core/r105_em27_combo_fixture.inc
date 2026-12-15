@@ -1,5 +1,4 @@
-/* R105 emits entry 2 as EM00/MD0, then binds the runtime EM27 combo.
- * Limit the isolated room to that one original placement. */
+/* Isolate the original R105 EM00 guard or the exchanged EM27 combo. */
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
@@ -22,8 +21,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t status_bits=turn?0x08000001:waiting?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
- room->active[8]=3;
- gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=2};
+ const unsigned stamp=guard&&triangle?0:2;
+ C(room->active[12+stamp*24+0x13]==stamp);
+ room->active[8]=(uint8_t)(stamp+1);
+ gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=stamp};
  gh_enemy_ems_bindings eb={.actor=*b};
  gh_enemy_ems *owner=NULL;
  uint32_t pc=0,handle=0;
@@ -32,13 +33,15 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(status)fprintf(stderr,"R105 spawn %d pc%08X detail%d stage%u\n",status,pc,detail,prefix.stage);
  C(!status&&owner&&prefix.stage==9);
  gh_game_title_player *actor=NULL;
- C(!gh_enemy_manager_get_00290868(b->entry.init,2,&actor)&&actor&&
+ C(!gh_enemy_manager_get_00290868(b->entry.init,stamp,&actor)&&actor&&
    !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&handle);
  gh_enemy_ems_live live;
- C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model&&live.physical_row==2);
+ C(!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202&&live.model&&live.physical_row==stamp);
  gh_enemy_actor *enemy=live.enemy202;
  uint8_t *a=actor->view.bytes;
- C(gh_enemy_entry_model_has_registered_resource(live.model)&&word(a+0x564)==0x227&&
+ if(!stamp)C(gh_enemy_entry_model_is_default_counter(live.model)&&word(a+0x564)==0x200&&
+    !enemy->entry.request.dependency_flags&&enemy->hitareas.created[0]);
+ else C(gh_enemy_entry_model_has_registered_resource(live.model)&&word(a+0x564)==0x227&&
    enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.dependency_flags==1&&
    !enemy->entry.request.appearance&&word(a+0x560)==0x3c3&&enemy->hitareas.created[0]);
  gh_title_player_view player;
@@ -72,6 +75,31 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
  put(a+0x3ac,flags[frame]);m->sequence_time=(float)frame;
  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){(float)(frame+1)},4);
+ if(!stamp){
+  put(a+0x2f4,0x00016900);put(a+0x548,(26u<<16)|74);put(a+0x16d0,0x04202402);
+  put(a+0x16d4,0x08000000);put(a+0x173c,1096818092);put(a+0x760,1024967040);
+  put(a+0x104,0);
+  gh_game_mt expected=b->entry.init->random;uint32_t draw;
+  stamp9_6b_sound_probe sound={.pause=1};
+  m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
+  gh_enemy202_hit_call hit={0};
+  const int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
+  if(pc!=0x2cba48)fprintf(stderr,"R105 hit MD0 guard rc%d pc%X phase%u flags%X hp%u owner%u\n",
+   rc,pc,hit.phase,word(a+0x3ac),word(a+0x548)>>16,enemy->entry.request.object_kind);
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  C(rc&&pc==0x2cba48&&sound.calls==1&&sound.program==0x7c&&!sound.bank&&
+    word(a+0x2f4)==0x01006900&&word(a+0x17ac)==26&&word(a+0x17b4)==12&&
+    word(a+0x548)>>16==26&&word(a+0x173c)==1096818092&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.release_previous=0;
+  C(gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&pc==0x274238&&sound.calls==1);
+  m->original_call.release_previous=1;sound.pause=0;
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&!hit.reacted&&hit.phase==5&&
+    sound.calls==2&&a[0x17bf]==draw%3&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  puts("PASS R105 MD0 39C sampled guard restores Give12, retains timer, retries 7C and resets once");
+  goto release_contact;
+ }
  if(guard){
   /* The third Square meets the sampled guard after its timer elapsed.
    * The next sample at +430 must not replace the last one at +41C. */

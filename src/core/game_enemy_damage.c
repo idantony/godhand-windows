@@ -4020,15 +4020,20 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const uint8_t *p=entry->object.view.bytes;
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
     const int attached=entry->request.dependency_kind==0x203;
+    /* A placed MD0 and the arena wrapper enter the same 39C guard.
+     * Require the issued clip, its sampled interval and the Take owner. */
+    const int placed=entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
+        !entry->request.dependency_flags&&gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
+        gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
     return rank==1&&
         (resumed?state==0x01006900u:(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&(!resumed||number(p+0x173c)>0)&&
-        registered_player_take(enemy,body,player,attached?0x202:0x204)&&
+        registered_player_take(enemy,body,player,(attached||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
         (attached?(saved>12&&registered_em03_attached_sample(enemy,p,0x12)):
-            (r103_first_wave_em00(enemy)&&entry->initialize.model.occurrence==0&&
+            ((placed||r103_first_wave_em00(enemy))&&entry->initialize.model.occurrence==0&&
              registered_default_triangle_owner(enemy,p,0x12)&&owned_reaction_invocation(enemy)&&
              arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac))));
 }
