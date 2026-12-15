@@ -149,20 +149,20 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         motion->sequence_offset==word(resource->bytes+0xac0);
 }
 
-/* 440300[(214-205)] selects 253F04, the ordinary 5E0 front fall.
+/* 44033C and 440340 both select 253F04, the ordinary 5E0 front fall.
  * The hit packet belongs to the transition only. Later ticks follow the
  * issued fall, even if the hitarea service has already cleared that packet. */
 static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 {
-    const unsigned power=word(p+0x17b4);
+    const unsigned stamp=half(p+0x640),power=word(p+0x17b4);
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
-    if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||word(p+0x564)!=0x214||half(p+0x640)||
-       !registered_boss_stun_owner(s,p)||s->runtime.entry->initialize.model.occurrence!=3||
+    if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||stamp>1||
+       !registered_boss_stun_owner(s,p)||s->runtime.entry->initialize.model.occurrence!=3u+stamp||
        !same_wait_resource(s,s->runtime.entry)||(power!=12&&power!=24)||
        word(p+0x17ac)!=half(p+0x54a)+power)return 0;
     const uint8_t *desc=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
-    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x44033c,4);
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x44033c+4u*stamp,4);
     if(!desc||half(desc)||half(desc+2)!=0xffff||word(desc+4)!=0x253de8||
        !leaf||word(leaf)!=0x253f04)return 0;
     if(p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
@@ -177,13 +177,15 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     }
     if(!gh_enemy_em14_triangle_contact(s->enemy,s->player))return 0;
     if(power==12){
-        const uint8_t *stun=elf_span(s->elf,s->elf_bytes,0x4426ac,4);
+        const uint8_t *stun=elf_span(s->elf,s->elf_bytes,0x4426ac+4u*stamp,4);
         const float timer=number(word(p+0x17cc));
         return stun&&word(stun)==0x2581fc&&!half(p+0x3ac)&&isfinite(timer)&&timer>0&&
             (word(p+0x16d0)&0x80u)&&bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,0);
     }
-    return half(p+0x3ac)==0x900&&!(word(p+0x16d0)&0x80u)&&
-        bound_recovery_row(s,0x1b24)&&completed_registered_motion_call(s,0,10,0);
+    /* 21A654 short attack and 21FD50 combo both expose SEQ 900. */
+    return !stamp&&half(p+0x3ac)==0x900&&!(word(p+0x16d0)&0x80u)&&
+        (bound_recovery_row(s,0x1ac)||bound_recovery_row(s,0x1b24))&&
+        completed_registered_motion_call(s,0,10,0);
 }
 
 static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_move *s,uint8_t *p)

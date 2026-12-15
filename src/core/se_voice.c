@@ -236,14 +236,16 @@ static int registered_em14_fall_voice(const struct voice *v,unsigned phase)
 {
  const gh_actor_model *model=v->model;
  const uint8_t *p=r103_boss_voice_actor(v);
- if(!p||model->root.size<=0x17c3||h(p+0x640)||p[0x17c3]||
+ if(!p||model->root.size<=0x17c3||p[0x17c3]||
     w(p+0x2f4)!=(0x0701u|(phase<<16))||!h(p+0x54a)||h(p+0x54a)>=0x8000||
     (w(p+0x17b4)!=12&&w(p+0x17b4)!=24)||w(p+0x17ac)!=h(p+0x54a)+w(p+0x17b4)||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const gh_object_view *r=&entry->resource;
- if(!m||m->b.model!=model||m->b.work!=entry->b.work||entry->initialize.model.occurrence!=3||
+ if(!m||m->b.model!=model||m->b.work!=entry->b.work||
+    entry->request.entry_number!=h(p+0x640)||entry->request.dependency_kind!=w(p+0x564)||
+    entry->initialize.model.occurrence!=3u+entry->request.entry_number||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
     !m->bound||!m->complete||!m->sequence_valid||m->b.resource!=r->bytes||

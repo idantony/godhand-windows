@@ -1,4 +1,4 @@
-/* Live stamp 0 fall from either row 1B24 or the interrupted 5F0 stun. */
+/* Both registered bosses share 5E0 after the interrupted 5F0 stun. EM14 can also fall from 1B24 or 1AC. */
 typedef struct {
  gh_enemy_actor *enemy;
  gh_se_voice_engine *voices;
@@ -134,7 +134,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
  init->active_camera=active;init->camera=identity;init->random=saved;
  memcpy(entry->b.save.bytes+0x1c,&score,4);
- printf("PASS registered EM14 HP%u -> %u, 0701 live fall, 5E0, local voice, frame13 B4/58:02, Move to %04X\n",
-   word(p+0x17ac),word(p+0x548)>>16,word(p+0x2f4));
+ printf("PASS registered EM%02X HP%u -> %u, 0701 live fall, 5E0, local voice, frame13 B4/58:02, Move to %04X\n",
+   word(p+0x564)-0x200,word(p+0x17ac),word(p+0x548)>>16,word(p+0x2f4));
  return 0;
 }

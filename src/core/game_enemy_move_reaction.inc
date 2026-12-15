@@ -260,12 +260,10 @@ static int registered_boss_stun_owner(const gh_enemy202_move *s,const uint8_t *p
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
-    return s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
-        entry->object.view.bytes==p&&entry->b.work&&r103_arena_boss(entry)&&
+    return entry&&entry->b.work&&registered_arena_boss_owner(s,p)&&
         word(p+0x564)==0x214u+entry->request.entry_number&&positive_hp(p)&&
         !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&
         !motion->b.borrowed_resource_snapshot_known&&!invalid_registered_motion_witness(s)&&
-        gh_enemy_entry_model_has_registered_resource(motion->b.model)&&
         motion->b.model->motion_owner==motion&&motion->b.resource_bytes==entry->resource.file_extent;
 }
 
