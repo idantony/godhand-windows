@@ -863,9 +863,25 @@ static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p
     (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8));
 }
 
+static int registered_equipped_em02_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    s->runtime.timers!=&s->enemy->timers||!registered_motion(&s->runtime))return 0;
+ const gh_enemy_timers *t=s->runtime.timers;
+ const gh_enemy_entry *e=s->runtime.entry;
+ const gh_actor_model *model=&e->initialize.model.model;
+ return model->root.bytes==p&&e->request.dependency_kind==0x202&&!e->request.dependency_flags&&
+    !room_pickup_pending(t)&&gh_registered_em02_held363(e,gh_enemy_timers_held_weapon(t))&&
+    gh_enemy_entry_model_has_registered_resource(model)&&!p[0x17b9]&&p[0x17ba]==1&&
+    p[0x17bb]==1&&p[0x17bc]==1&&p[0x17bd]==1;
+}
+
 static int registered_default_standing_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
- return (registered_default_standing_owner(s,p)&&p[0x2f6]<=1&&!p[0x2f7])||registered_em27_front_kick(s,p);
+ const int equipped=positive_hp(p)&&half(p+0x2f4)==0x0101&&word(p+0x17b4)==12&&
+    registered_equipped_em02_reaction(s,p);
+ return ((registered_default_standing_owner(s,p)||equipped)&&p[0x2f6]<=1&&!p[0x2f7])||
+    registered_em27_front_kick(s,p);
 }
 
 static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint8_t *p)
@@ -952,6 +968,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const uint32_t entry=strike?0x24f050:triangle?0x24da80:0x24c3c8;
     if(strike&&(!s->wait_resource.owner||!twin_evade_recoil(s,p)))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* A selected 26B1E8 is a separate callee. Never roll again on retry. */
+    if(s->state1_phase==28)return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
     const unsigned stamp=half(p+0x640),dependency=word(p+0x564);
     const int devil=!s->enemy&&dependency==0x220&&stamp==0xff;
     const int arena_boss=r103_arena_boss(owner);
@@ -1089,8 +1107,24 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<minimum||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,entry,GH_ACTOR_MOTION_BOUNDS);
+            const int equipped=dependency==0x202&&runtime->timers&&runtime->timers->held;
+            if(equipped){
+                if(!registered_equipped_em02_reaction(s,p))
+                    return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+                uint32_t drop;
+                if(gh_game_mt_next_0030f348(&init->random,&drop))
+                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+                if(!(drop&(triangle?3u:7u))){
+                    s->state1_phase=28;
+                    return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+                }
+            }
             uint32_t random=0;
             if((!devil||!triangle)&&gh_game_mt_next_0030f348(&init->random,&random))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* The MD4 selection is consumed even when +6EC overrides it.
+             * 24C3C8 draws a second variant; 24DA80 fixes the pair to 784. */
+            if(equipped&&!triangle&&gh_game_mt_next_0030f348(&init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 24CA20 draws once for the weaker 0220 hit. 24DFB4 selects
              * the fixed stronger pair without consuming a selection draw. */
@@ -1106,7 +1140,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                 s->reaction_resource_offset=(random&1u)?0x1248:0x1250;
             }else if(triangle) {
                 const uint32_t offset=(dependency==0x200||dependency==0x227)?0x2e0u:0x784u;
-                s->reaction_resource_offset=offset+(random&1u)*8u;
+                s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
             }else if(boss_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
             else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p))
                 s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;

@@ -292,14 +292,21 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_model *model=&entry->initialize.model.model;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
+ /* 20A178 dispatches the published Take independently of +6EC. EM02
+  * keeps its 0/1/1/1/1 selectors when 26AB20 owns an attached OM363.
+  * A stale registration cannot be treated as an empty hand. */
+ const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+ const int equipped=entry->request.dependency_kind==0x202&&enemy->timers.held;
+ if(equipped&&(room_weapon||enemy->timers.room_weapon_drop_stage||
+    !gh_registered_em02_held363(entry,held)||!gh_enemy_entry_model_has_registered_resource(model)))return 0;
  if(!ordinary_counter_model(model)||model->root.bytes!=actor||
     (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
-    (entry->request.dependency_kind==0x202&&(effect!=7||amplified||room_weapon))||
+    (entry->request.dependency_kind==0x202&&!equipped&&(effect!=7||amplified||room_weapon))||
     word(actor+0x564)!=entry->request.dependency_kind||
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
     enemy->motion.motion.b.resource_bytes!=entry->resource.file_extent||word(actor+0x6ec)||
-    (!amplified&&gh_enemy_timers_held_weapon(&enemy->timers))||
+    (!equipped&&!amplified&&held)||
     (room_weapon?gh_enemy_timers_room_weapon(&enemy->timers)!=room_weapon:
      enemy->timers.room_weapon_factory||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage)||
     actor[0x17b9]!=(entry->request.dependency_kind==0x200?1:0)||actor[0x17ba]!=1||actor[0x17bb]!=1||actor[0x17bc]!=1||actor[0x17bd]!=1||
@@ -311,8 +318,7 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
     half(body->bytes+0x46)!=effect||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
  /* 20A4CC..20A574 does not test +6EC. Keep ordinary unarmed probes
   * separate; the amplified caller can retain a real 26AB20-bound OM361. */
- const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
- if(held&&(!amplified||!held->weapon||held->weapon->kind!=0x361||held->attach_stage!=5||
+ if(held&&!equipped&&(!amplified||!held->weapon||held->weapon->kind!=0x361||held->attach_stage!=5||
     held->parent!=&entry->object.view||held->parent_model!=model||!held->model.ready||
     held->model.root.bytes!=held->weapon->object.view.bytes||
     held->model.external_owner!=held||held->model.external_parent!=model||
@@ -4019,7 +4025,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (opening_square_power==6&&opening_square_program==10);
     const uint32_t dependency = word(p + 0x564);
     const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect)||registered_room363_triangle_contact(enemy,p,effect);
-    const int opening_203 = (canonical_triangle&&dependency==0x203)||r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
+    const int opening_203 = (canonical_triangle&&(dependency==0x202||dependency==0x203))||
+        r100_stamp19(enemy,p)||em03_punch(enemy,p,effect)||(triangle&&
         (r100_at2_em03(enemy,p)||r100_west_em02_em03(enemy,p)||(dependency==0x203&&r103_arena_punch_target(enemy,dependency))));
     const int west_em00=triangle&&((canonical_triangle&&dependency==0x200)||r100_west_em00(enemy,p));
     const int stamp8_square_contact=effect==7&&rank==2&&opening_square_producer&&

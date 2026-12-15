@@ -7571,6 +7571,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
         }
     }
     CHECK(!check_equipped_approach(owner,selector1_other[0].enemy202,&player.view,navigation,&opacity,elf,elf_size));
+    CHECK(!verify_released_formation_take(b,selector1_other[0].enemy202,&player,&tail,&lb,&ledger,elf,elf_size,navigation,&opacity));
     gh_enemy_actor *turner=appearance2->enemy202;
     uint8_t *turning=appearance2->actor->view.bytes;
     uint8_t *raw_work=(uint8_t *)b->entry.work;
