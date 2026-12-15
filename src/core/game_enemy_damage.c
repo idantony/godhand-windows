@@ -1004,6 +1004,30 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
         enemy->entry.request.entry_number==2&&enemy->entry.request.appearance==5;
 }
 
+/* The owning C1 and its exact MOT/SEQ pair must still describe the
+ * completed sample. The next frame in +430 may cross an interval boundary. */
+static int md2_attack_sample(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,unsigned count,unsigned expected)
+{
+ if(half(p+0x3ac)!=expected||m->blend_frames!=10||m->flags||p[0x17c3]||
+    m->step_stage||m->sequence_stage||m->sequence_pending||
+    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
+ const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
+ gh_motion_view clip;
+ if(!row||n<row+8||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+row+4)||
+    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
+    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
+    r[o+0x1b]!=1||half(r+o+0x12)!=count)return 0;
+ const size_t table=half(r+o+0x10);
+ if(table>n-o||n-o-table<count*8u)return 0;
+ unsigned flags=0;
+ for(unsigned i=0;i<count;i++){
+    const uint8_t *interval=r+o+table+i*8;
+    if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
+ }
+ return flags==expected;
+}
+
 /* Both C5C and 930 overlap SEQ100 and SEQ800 before their first
  * attack interval. +430 can already point at SEQ901. Recheck the
  * completed C1 sample at +41C, including the row's own trigger. */
@@ -1012,26 +1036,11 @@ static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
- if(half(p+0x3ac)!=0x900||word(p+0x16d4)!=(after_timers?0x08000000u:0x08000400u)||
-    !registered_r103_md2_take_owner(enemy,body,player)||
-    m->blend_frames!=10||m->flags||p[0x17c3]||m->step_stage||m->sequence_stage||m->sequence_pending||
-    !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
+ if(word(p+0x16d4)!=(after_timers?0x08000000u:0x08000400u)||
+    !registered_r103_md2_take_owner(enemy,body,player))return 0;
  const unsigned effect=half(body->bytes+0x46),power=word(body->bytes+0x4c),cue=half(body->bytes+0x44);
  const size_t row=effect==0x12&&power==12&&cue==10?0xc5c:effect==7&&power==3&&cue==100?0x930:0;
- const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
- gh_motion_view clip;
- if(!row||n<row+8||o>n||n-o<0x1c||m->motion.offset!=word(r+row)||o!=word(r+row+4)||
-    gh_motion_open_mtb3(r,n,m->motion.offset,&clip)||clip.frames!=m->motion.frames||
-    clip.count!=m->motion.count||clip.flags!=m->motion.flags||memcmp(r+o,"SEQ\0",4)||
-    r[o+0x1b]!=1||half(r+o+0x12)!=4)return 0;
- const size_t table=half(r+o+0x10);
- if(table>n-o||n-o-table<32)return 0;
- unsigned flags=0;
- for(unsigned i=0;i<4;i++){
-    const uint8_t *interval=r+o+table+i*8;
-    if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
- }
- return flags==0x900;
+ return md2_attack_sample(m,p,row,4,0x900);
 }
 
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
@@ -2899,13 +2908,29 @@ static int arena_front_counter_clip(const gh_enemy_actor *enemy,counter_domain d
     const int md2=domain==COUNTER_MD2_FRONT;
     if(!(md2?r103_arena_em0a(enemy,p):r103_boss_player_strike_target(enemy,p))||!entry->published||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
-       !owned_reaction_invocation(enemy)||m->blend_frames!=2||m->flags||p[0x17c3]||
-       m->step_stage||m->sequence_stage||m->sequence_pending)return 0;
+       !owned_reaction_invocation(enemy))return 0;
+    /* 21A538 may already have opened the selected attack. 8CC and the
+     * timed 8E4 both have an 8800 interval before SEQ100 begins. */
+    if(md2&&half(p+0x3ac)==0x8800){
+        const unsigned timed=word(p+0x5f4);
+        return timed<=1&&md2_attack_sample(m,p,timed?0x8e4:0x8cc,timed?7:5,0x8800);
+    }
+    if(m->blend_frames!=2||m->flags||p[0x17c3]||m->step_stage||m->sequence_stage||m->sequence_pending)return 0;
     const size_t last=md2?0x9c0:0x1240;
     if(r->file_extent<last+8)return 0;
     for(size_t row=md2?0x9b0:0x1238;row<=last;row+=8)
         if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))return 1;
     return 0;
+}
+
+/* A selected 1500 still owns its previous front clip. Step one owns
+ * the attack itself, with the 260B30 pre-trigger status still set. */
+static int arena_counter_state(const uint8_t *p,int md2)
+{
+    const uint32_t state=word(p+0x2f4),status=word(p+0x16d4);
+    const unsigned sequence=half(p+0x3ac);
+    if(md2&&state==0x11500u)return sequence==0x8800&&status==0x08000400u;
+    return !sequence&&state==(md2?0x1500u:0x10001u)&&status==(md2?0x08000000u:0x08001000u);
 }
 
 static int arena_front_counter_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
@@ -2914,11 +2939,11 @@ static int arena_front_counter_take(const gh_enemy_actor *enemy,const gh_hitarea
     const uint8_t *p=enemy->entry.object.view.bytes;
     const uint32_t power=word(body->bytes+0x4c);
     const int md2=domain==COUNTER_MD2_FRONT;
-    return word(p+0x2f4)==(md2?0x1500u:0x00010001u)&&registered_player_take(enemy,body,player,0x204)&&
+    return arena_counter_state(p,md2)&&registered_player_take(enemy,body,player,0x204)&&
         (!md2||(enemy->entry.initialize.model.occurrence==2&&!word(p+0x6ec)&&
             !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers)))&&
         square_combo_packet(body)&&word(p+0x17b4)==power&&word(p+0x17ac)==half(p+0x54a)+power&&
-        !half(p+0x3ac)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==(md2?0x08000000u:0x08001000u)&&
+        word(p+0x16d0)==0x04200002u&&
         isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&arena_front_counter_clip(enemy,domain);
 }
 
@@ -4764,10 +4789,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * into a newly admitted caller merely because its model is valid. */
         /* 20CEA4 declines selector 1 at rank one. MD2 selector 0 also
          * reaches 20D140 without a CD00 roll, with the rank-two limit. */
-        const int front_counter=effect==7&&!flags&&behavior==0x04200002u&&
+        const int front_counter=effect==7&&behavior==0x04200002u&&
             !body->state->heat[0x10]&&!word(player->bytes+0x5fc)&&
-            ((rank==1&&boss_strike&&word(p+0x2f4)==0x00010001u&&status==0x08001000u)||
-             (rank==2&&r103_arena_em0a(enemy,p)&&word(p+0x2f4)==0x1500u&&status==0x08000000u));
+            ((rank==1&&boss_strike&&arena_counter_state(p,0))||
+             (rank==2&&r103_arena_em0a(enemy,p)&&arena_counter_state(p,1)));
         if(front_counter||(rank==1&&source==player&&isfinite(number(p+0x760))&&number(p+0x760)<=1.5707964f&&
            isfinite(number(p+0x17cc))&&registered_default_contact_profile(enemy,p,effect,1)&&
            ordinary_counter_model(&enemy->entry.initialize.model.model))){
