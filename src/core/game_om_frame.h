@@ -91,6 +91,7 @@ gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t hand
 const gh_om_object *gh_om_registered_model_owner(const gh_actor_model *,const gh_om_factory **);
 const gh_om_factory *gh_om30c_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om_r101_cylinder_break_factory(const gh_actor_model *,uint32_t *effect);
+uint32_t gh_om_carry_move_entry(const gh_title_player_view *);
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om304_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om310_rocker_factory(const gh_actor_model *);

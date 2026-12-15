@@ -147,6 +147,19 @@ static int fragment_cylinders(const gh_om_object *o)
  return o&&(o->source.type==0x308||o->source.type==0x30b||o->source.type==0x30c||o->source.type==0x331||o->source.type==0x332);
 }
 static int fragments(const gh_om_object*o){return o&&(gh_om_fragment_profile_for(o->source.type)||o->source.type==0x303||o->source.type==0x304||o->source.type==0x305||o->source.type==0x317||o->source.type==0x318||o->source.type==0x31a||o->source.type==0x320||o->source.type==0x338||o->source.type==0x339);}
+/* 18BF40 and 18CD48 perform the same +AC pickup. Once +5B0 bit 2
+ * is set both Move callbacks dispatch to 1C7E30. Check the original
+ * type and table together for pickup, carry and flight. */
+uint32_t gh_om_carry_move_entry(const gh_title_player_view *view)
+{
+ if(!view||!view->bytes||view->size<0x9c0||
+    word(view->bytes+0x214)!=view->original_vtable214)return 0;
+ const unsigned type=half(view->bytes+0x2fe);
+ if(type==0x309&&view->original_vtable214==0x4237e8)return 0x18b568;
+ if(type==0x30a&&view->original_vtable214==0x4238d8)return 0x18c370;
+ return 0;
+}
+
 static int simple(const gh_om_object*o){return o&&(o->source.type==0x30a||o->source.type==0x310||o->source.type==0x33f||o->source.type==0x309||o->source.type==0x325);}
 static int plain(const gh_om_object*o){return o&&(o->source.type==0x30e||o->source.type==0x324||o->source.type==0x326);}
 static int segments(const gh_om_object*o){return o&&(o->source.type==0x322||o->source.type==0x323||o->source.type==0x346);}

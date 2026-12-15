@@ -7759,19 +7759,6 @@ void gh_game_services_clear_player_vibration_0031bd88(gh_game_services *services
  for(unsigned row=0;row<32;row++)services->player_damage_vibration[row][0]=0;
 }
 
-/* 18BF40 and 18CD48 perform the same +AC pickup. Once +5B0 bit 2
- * is set both Move callbacks dispatch to 1C7E30. Check the original
- * type and table together for pickup, carry and flight. */
-static uint32_t player_prop_move_entry(const gh_title_player_view *view)
-{
- if(!view||!view->bytes||view->size<0x9c0||
-    u32(view->bytes+0x214)!=view->original_vtable214)return 0;
- const unsigned type=u32(view->bytes+0x2fc)>>16;
- if(type==0x309&&view->original_vtable214==0x4237e8)return 0x18b568;
- if(type==0x30a&&view->original_vtable214==0x4238d8)return 0x18c370;
- return 0;
-}
-
 /* 1C8AB0 owns its Give sphere and the unique Work5F4-held object borrow. */
 static gh_player_frame_status player_interact_prop_001c8ab0(void *context,uint32_t handle,
  const gh_title_player_view *view,const gh_player_frame_bindings *b,size_t motion_row,
@@ -7780,7 +7767,7 @@ static gh_player_frame_status player_interact_prop_001c8ab0(void *context,uint32
  gh_game_services *s=context;
  if(!s||!frontier)return GH_PLAYER_FRAME_ARGUMENT;
  *frontier=0x1c8ab0;
- if(!player_prop_move_entry(view)||
+ if(!gh_om_carry_move_entry(view)||
     !b->work||b->work!=s->b.work||b->player!=&s->title_player||
     b->init!=s->b.init||!b->resource||b->resource_bytes<sequence_row+4||
     b->resource_bytes<motion_row+4)
@@ -8611,7 +8598,7 @@ static gh_game_services_status player_prop_move_001c8020(gh_game_services *s,uin
  uint32_t entry,const gh_title_player_view *view,uint32_t *frontier)
 {
  *frontier=0x1c8020;
- if(!entry||entry!=player_prop_move_entry(view)||handle!=s->player_prop.handle||!s->player_prop.object||
+ if(!entry||entry!=gh_om_carry_move_entry(view)||handle!=s->player_prop.handle||!s->player_prop.object||
     s->player_prop.stage!=7||view->bytes!=s->player_prop.object->view.bytes)
   return GH_SERVICES_FRONTIER;
  uint8_t *p=view->bytes;
@@ -9070,7 +9057,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(s->om_frames_capacity!=s->om_factory.capacity){*f=entry;return GH_SERVICES_BUSY;}
   if(s->player_prop.handle==handle){
    if(s->player_prop.stage==8){
-    if(!entry||entry!=player_prop_move_entry(v)||delta){*f=entry;return GH_SERVICES_FRONTIER;}
+    if(!entry||entry!=gh_om_carry_move_entry(v)||delta){*f=entry;return GH_SERVICES_FRONTIER;}
     return player_prop_flight_001c8288(s,v,f);
    }
    return delta?GH_SERVICES_FRONTIER:player_prop_move_001c8020(s,handle,entry,v,f);
