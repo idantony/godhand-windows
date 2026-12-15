@@ -11050,17 +11050,12 @@ gh_actor_motion_status gh_enemy_em0c_attack_parameters_0021fa24(gh_enemy_entry *
     return GH_ACTOR_MOTION_OK;
 }
 
-/* Original21A654 default selector for registered unarmed MD0. The phase1
- * caller only advances its captured bind; it does not reselect by live heat. */
-static int registered_unarmed_em00_attack(const gh_enemy202_move *s,const uint8_t *p)
+/* 21A654 captures either the normal or high-heat sequence. 26EC60 can
+ * replace the action without changing that pair or its 21F658 receipt. */
+static int bound_em00_attack_pair(const gh_enemy202_move *s)
 {
-    if(s->pending_ai_pc!=0x21a538||!registered_unarmed_em00_choice_owner(s,p)||
-       half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7])return 0;
-    if(!p[0x2f6])return 1;
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_object_view *resource=&s->runtime.entry->resource;
-    if((motion->original_call.flags&~2u)||
-       !registered_motion_invocation(s,0,10,motion->original_call.flags,0,1))return 0;
     const size_t candidate=motion->sequence_offset;
     if(candidate!=SIZE_MAX&&(candidate>resource->file_extent||resource->file_extent-candidate<4))return 0;
     const int sequence=candidate!=SIZE_MAX&&!memcmp(resource->bytes+candidate,"SEQ\0",4);
@@ -11072,6 +11067,17 @@ static int registered_unarmed_em00_attack(const gh_enemy202_move *s,const uint8_
            (candidate==word(resource->bytes+row+4)||candidate==word(resource->bytes+row+8)))return 1;
     }
     return 0;
+}
+
+/* Original21A654 default selector for registered unarmed MD0. The phase1
+ * caller only advances its captured bind; it does not reselect by live heat. */
+static int registered_unarmed_em00_attack(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x21a538||!registered_unarmed_em00_choice_owner(s,p)||
+       half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7])return 0;
+    if(!p[0x2f6])return 1;
+    const uint16_t flags=s->runtime.motion->original_call.flags;
+    return !(flags&~2u)&&registered_motion_invocation(s,0,10,flags,0,1)&&bound_em00_attack_pair(s);
 }
 
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
@@ -12670,7 +12676,7 @@ static gh_actor_motion_status advance_formation_00230f20(gh_enemy202_move *s,uin
 /* 26EC60 replaces only the action bytes. Authenticate the interrupted
  * call before 231254 clears its receipt. 213AD0 and 23D134 release
  * the previous sequence, unlike 21FD50's final combo binding. */
-static int linked_partner_predecessor(const gh_enemy202_move *s,uint16_t flags)
+static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p,uint16_t flags)
 {
     if(s->runtime.entry->request.dependency_kind==0x203){
         if(bound_recovery_row(s,0x4e0))return registered_motion_invocation(s,0,2,flags,1,0);
@@ -12679,7 +12685,7 @@ static int linked_partner_predecessor(const gh_enemy202_move *s,uint16_t flags)
     if(!completed_registered_motion_call(s,0,10,flags))return 0;
     for(unsigned i=0;i<sizeof(default_6c_rows)/sizeof(*default_6c_rows);i++)
         if(bound_recovery_row(s,default_6c_rows[i]))return 1;
-    return 0;
+    return registered_unarmed_em00_choice_owner(s,p)&&bound_em00_attack_pair(s);
 }
 
 static int registered_r101_linked_partner(const gh_enemy202_move *s,const uint8_t *p,int binding)
@@ -12697,7 +12703,7 @@ static int registered_r101_linked_partner(const gh_enemy202_move *s,const uint8_
         return 0;
     const uint16_t flags=p[0x17c3]?2:0;
     if(!binding)return bound_recovery_row(s,0x1c0)&&completed_registered_motion_call(s,0,10,flags);
-    if(!call->active)return linked_partner_predecessor(s,flags);
+    if(!call->active)return linked_partner_predecessor(s,p,flags);
     return recovery_call_has_row(s,0x1c0)&&!call->complete&&call->release_previous&&
         call->next.model==motion->b.model&&call->next.work==entry->b.work&&own_motion_resource(&call->next)&&
         call->next.resource_bytes==entry->resource.file_extent&&!call->start_frame_bits&&
