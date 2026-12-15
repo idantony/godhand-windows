@@ -635,6 +635,32 @@ int gh_actor_motion_registered_arena_counter(const gh_actor_motion_bindings *b)
     b->resource_bytes>=0x7cc;
 }
 
+/* 23D860 uses the default row in the EM04 owner's own MD1 package.
+ * The 6F selector can change before the enclosing Move returns. */
+int gh_actor_motion_registered_arena_deflect(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||b->work->room!=0x103||b->work!=b->model->work||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
+    !gh_enemy_entry_model_is_long_grab_lender(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ return e->request.object_kind==0x204&&e->request.dependency_kind==0x203&&
+    b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent;
+}
+
+int gh_actor_motion_bound_deflect(const gh_actor_motion *m,size_t row)
+{
+ if((row!=0x3bc&&row!=0xb64&&row!=0x1d60)||!bound_resource_rows(m,row,row))return 0;
+ if(row==0x3bc&&(!m->b.model->root.bytes||m->b.model->root.size<=0x17c3||
+    m->b.model->root.bytes[0x17c3]>1||m->flags!=2u*m->b.model->root.bytes[0x17c3]))return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
+    c->resource==m->b.resource&&c->resource_bytes==m->b.resource_bytes&&
+    c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
+    !c->start_frame_bits&&!m->start_frame_bits&&c->blend_frames==1&&m->blend_frames==1&&
+    c->flags==m->flags&&!(c->flags&~2u);
+}
+
 /* 23AFD8 uses raw mirror2 and raw-t1-zero for both default counter clips. */
 static int registered_default_counter_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
@@ -880,6 +906,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
     root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
     registered_transform_row(b,0x1d60,motion,candidate))return 1;
+ /* 23DA28 passes 276468's mirror only with this own 3BC/3C0 pair. */
+ if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
+    root[0x17c3]==1&&rd(root+0x2f4)==0x6f00&&gh_actor_motion_registered_arena_deflect(b)&&
+    motion==rd(b->resource+0x3bc)&&candidate==rd(b->resource+0x3c0))return 1;
  /* 213F30 keeps 276468's mirror through 2140D0 and 214138. */
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     half(root+0x2f4)==0x0700&&!root[0x2f6]&&root[0x2f7]<=1&&

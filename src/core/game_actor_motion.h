@@ -70,6 +70,9 @@ int gh_actor_motion_registered_arena_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_arena_recoil(const gh_actor_motion *);
 int gh_actor_motion_bound_arena_wall(const gh_actor_motion *);
 int gh_actor_motion_registered_arena_counter(const gh_actor_motion_bindings *);
+int gh_actor_motion_registered_arena_deflect(const gh_actor_motion_bindings *);
+/* 23D7D0 completed call only. The caller authenticates the resource owner. */
+int gh_actor_motion_bound_deflect(const gh_actor_motion *,size_t row);
 int gh_actor_motion_bound_arena_death(const gh_actor_motion *);
 int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion);
 int gh_actor_motion_registered_em00_wall_resource(const gh_actor_motion_bindings *);

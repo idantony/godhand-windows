@@ -619,6 +619,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_shockwave_recoil_fixture.inc"
 #include "r103_md2_body_fixture.inc"
 #include "r103_md1_counter_retake_fixture.inc"
+#include "r103_md1_deflect_fixture.inc"
 #include "r103_md1_borrowed_sequence_fixture.inc"
 #include "r103_md1_ordinary_counter_fixture.inc"
 #include "r103_md2_slide_take_fixture.inc"
@@ -798,6 +799,10 @@ int main(int argc,char **argv)
     CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size));
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
+    gh_effect_create_bindings deflect_effects={
+        .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
+        .work=&work,.random=&init->random,.atan_coeff=camera.atan_coeff};
+    CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
     CHECK(!check_r103_md1_ordinary_counter(owner,&bindings.actor));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,0));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,1));

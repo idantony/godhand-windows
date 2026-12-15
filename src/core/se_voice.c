@@ -45,7 +45,7 @@ struct voice {
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_om363_ground;gh_object_view om363_resource;
  uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
- uint8_t registered_em00_parry;gh_object_view em00_parry_resource;
+ uint8_t registered_em00_parry,registered_r103_md1_deflect;gh_object_view parry_resource;
  uint8_t registered_dead_critical;gh_object_view dead_critical_resource;
  gh_object_view item_spawn_resource;
  size_t default_knockdown_resource_bytes;
@@ -3256,8 +3256,20 @@ static int registered_em00_parry_voice(const struct voice *v)
 {
  if(!v->registered_em00_parry||!v->direct_request||v->part_index!=-1||
     !em00_parry_resource(v->model))return 0;
- const gh_object_view *now=&v->model->enemy_entry->resource,*birth=&v->em00_parry_resource;
+ const gh_object_view *now=&v->model->enemy_entry->resource,*birth=&v->parry_resource;
  return now->bytes==birth->bytes&&now->file_extent==birth->file_extent&&
+    same_finite_source(&now->source,&birth->source);
+}
+
+/* R103 EM04/MD1 uses the same original23D860 ->23DAC0 CORE F6.
+ * Fresh phase0 admission and retained PCM ownership are separate proofs. */
+static int registered_r103_md1_deflect_voice(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->registered_r103_md1_deflect||!v->direct_request||v->part_index!=-1||
+    !gh_enemy_entry_model_is_long_grab_lender(m))return 0;
+ const gh_object_view *now=&m->enemy_entry->resource,*birth=&v->parry_resource;
+ return now->kind==0x204&&now->bytes==birth->bytes&&now->file_extent==birth->file_extent&&
     same_finite_source(&now->source,&birth->source);
 }
 
@@ -3303,9 +3315,9 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     model->enemy_entry->resource.kind==0x202&&model->enemy_entry->request.object_kind==0x202&&
     model->enemy_entry->request.dependency_kind>=0x200&&model->enemy_entry->request.dependency_kind<=0x204&&
     h(actor+0x2f4)==0x6f00&&!actor[0x2f6]&&!actor[0x2f7];
- const int md2_deflect=registered_md2_deflect_voice(v)||registered_transform_deflect_voice(v)||
-    registered_em00_parry_voice(v);
- if(!player&&!boss_deflect&&!normal_deflect&&!md2_deflect)return 0;
+ const int registered_deflect=registered_md2_deflect_voice(v)||registered_transform_deflect_voice(v)||
+    registered_em00_parry_voice(v)||registered_r103_md1_deflect_voice(v);
+ if(!player&&!boss_deflect&&!normal_deflect&&!registered_deflect)return 0;
  if(player&&v->info.program==0xf5&&(v->model->work->room==0x103||
     (v->model->work->room==0x104&&v->model->root.size>=0x1610&&w(v->model->root.bytes+0x160c)==10)))
   return w(p)==0x00f50000u&&w(p+4)==0x04060077u&&w(p+8)==0x50&&
@@ -3313,7 +3325,7 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     w(p+24)==0x0000ff00u&&w(p+28)==0x00ff0000u&&w(p+32)==5&&
     w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
  return v->info.program==0xf6&&
-    (boss_deflect||normal_deflect||md2_deflect||(player&&(v->model->work->room==0x100||v->model->work->room==0x102||
+    (boss_deflect||normal_deflect||registered_deflect||(player&&(v->model->work->room==0x100||v->model->work->room==0x102||
                             v->model->work->room==0x103)))&&
     h(p+4)==120&&w(p+6)==0x00500406u&&
     h(p+0xe)==0x21&&w(p+0x10)==0x007f0078u&&w(p+0x14)==0x005a0040u&&
@@ -5539,6 +5551,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    return unsupported(s,0x2cbf78);
  }
  const gh_om_object *landing_363=NULL;const gh_om_factory *landing_factory=NULL;
+ const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&
+    h(model->root.bytes+0x2fe)==0x204&&w(model->root.bytes+0x564)==0x203;
+ if(arena_deflect&&(origin||part!=-1||w(model->root.bytes+0x2f4)!=0x6f00||
+    !model->motion_owner||model->motion_owner->b.model!=model||
+    !gh_actor_motion_registered_arena_deflect(&model->motion_owner->b)||
+    !gh_actor_motion_bound_deflect(model->motion_owner,0x3bc)))return unsupported(s,0x2cbf78);
  if(index==64&&!bank&&program==0x11e&&h(model->root.bytes+0x2fe)==0x363){
   if(origin||part!=-1||!(landing_363=gh_om_landing_363_owner(model,&model->root)))return unsupported(s,0x2cbf78);
   for(size_t i=0;i<model->pools->object_slots;i++)if(model->pools->objects[i].object==landing_363&&
@@ -5578,10 +5596,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
    v->transform_deflect_source=model->enemy_entry->resource.source;
   }
+  if(arena_deflect){
+   v->registered_r103_md1_deflect=1;v->parry_resource=model->enemy_entry->resource;
+  }
   if(!origin&&!bank&&program==0xf6&&part==-1&&em00_parry_resource(model)&&
      w(model->root.bytes+0x2f4)==0x0901&&
      (w(model->root.bytes+0x16d0)&0x1000u)){
-   v->registered_em00_parry=1;v->em00_parry_resource=model->enemy_entry->resource;
+   v->registered_em00_parry=1;v->parry_resource=model->enemy_entry->resource;
   }
   if(!origin&&!bank&&program==1&&part==-1&&model->enemy_entry&&
      model->enemy_entry->request.object_kind==0x220){
@@ -6482,6 +6503,8 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  if(v->registered_transform_step&&v->info.pending&&!registered_transform_step_live(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_deflect&&v->info.pending&&!registered_transform_deflect_voice(v))
+  return unsupported(s,0x2cbf78);
+ if(v->registered_r103_md1_deflect&&v->info.pending&&!registered_r103_md1_deflect_voice(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_em00_parry&&v->info.pending&&v->model&&!registered_em00_parry_voice(v))
   return unsupported(s,0x2cbf78);
