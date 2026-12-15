@@ -2362,7 +2362,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         gh_enemy_entry_model_is_default_counter(&s->runtime.entry->initialize.model.model);
     /* A stale registration must not fall through to the room-only request. */
     if(count&&!registered_sequence&&(default_sequence||(s->pending_ai_pc==0x21a538&&r101_scenery_enemy(work,p))||
-       gh_effect_registered_r101_em27_short_owner(&s->runtime.entry->initialize.model.model,&s->runtime.entry->object.view)))
+       (!linked_effect&&gh_effect_registered_r101_em27_short_owner(
+           &s->runtime.entry->initialize.model.model,&s->runtime.entry->object.view))))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     /* Actual EM20 SEQ127300 has no particle records. Its voice is consumed
      * separately; an unexpected nonempty queue remains unsupported. */
@@ -12561,6 +12562,18 @@ static int registered_linked_turn_effect(const gh_enemy202_move *s,const uint8_t
        offset>resource->file_extent-sequence||resource->file_extent-sequence-offset<12)return 0;
     const uint8_t *source=seq+offset;
     if(word(source)!=UINT32_MAX||source[7]!=0x58||source[8]!=2||source[9]||source[10]!=1)return 0;
+    /* 230F9C selects 1B8/1BC for the card carrier too. The 2C8978 queue
+     * retains frame 32 in +41C even after +430 has advanced. Only this
+     * issued 2A8578 invocation may reach the common part-zero 306900 call. */
+    if(half(p+0x3ae)&&gh_effect_registered_r101_em27_short_owner(motion->b.model,&s->runtime.entry->object.view)){
+        const unsigned flags=motion->original_call.flags;
+        if(word(p+0x2f4)!=0x00014200u||half(p+0x3ae)!=1||s->death_effect_cursor>1||
+           (flags!=0&&flags!=2)||!completed_registered_motion_call(s,0,5,flags)||
+           half(source+4)!=32||source[6]!=0x80||source[11]||motion->sequence_stage||
+           !motion->sequence_effect_gate||!(p[0x410]&0x80)||word(p+0x41c)!=bits(motion->sequence_time)||
+           !isfinite(motion->sequence_window)||!(motion->sequence_time>=32.0f&&
+           motion->sequence_time<32.0f+motion->sequence_window))return 0;
+    }
     *record=source;return 1;
 }
 

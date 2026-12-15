@@ -750,12 +750,71 @@ static void test_r102_charge_sequence(gh_disc *disc,gh_heap *heap,const void *co
  fflush(stdout);
 }
 
+/* Drive the real 230F9C 1B8 call and the authored frame-32 particle into
+ * the same part-zero/ESP lifecycle exercised by the landing fixture. */
+static void linked_turn_part0(gh_enemy_actor *native,gh_motion_ik_globals *ik,
+ const gh_effect_create_bindings *bindings,gh_effect_create_call *attached)
+{
+ gh_enemy_entry *entry=&native->entry;
+ gh_actor_motion *m=&native->motion.motion;
+ const uint8_t *data=entry->resource.bytes;
+ uint8_t *p=entry->object.view.bytes;
+ const gh_actor_motion_bindings b={.model=&entry->initialize.model.model,.resource=data,
+   .resource_bytes=entry->resource.file_extent,.work=entry->b.work,.ik_globals=ik};
+ const uint32_t mot=w(data+0x1b8),seq=w(data+0x1bc);
+ C(mot==1750080&&seq==1757568);
+ put(p+0x2f4,0x4200);put(p+0x548,0x01420142);
+ memcpy(p+0x570,&(uint16_t){0xffff},2);put(p+0x5a8,0x3f800000);
+ C(!gh_actor_motion_begin_initial_00157568(m,&b,mot,seq));
+ gh_actor_motion_call bind={0};
+ C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&b,mot,seq,0,5,0,1));
+ const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&bind);
+ if(status)fprintf(stderr,"linked turn status%u PC%08X detail%08X\n",status,bind.frontier,m->detail);
+ C(!status&&bind.complete);
+ p[0x2f6]=1;
+ put(p+0x430,0x42000000);put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);
+ uint32_t pc=0;
+ C(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc));
+ C(w(p+0x3ac)==0x00010100&&p[0x3b0]==0x58&&p[0x3b1]==2&&
+   w(p+0x3b4)==UINT32_MAX&&!p[0x3b8]&&p[0x3b9]==1);
+ put(p+0x430,0x42040000);
+ native->b.entry=entry->b;
+ gh_enemy202_move queued={.enemy=native,.pending_ai_pc=0x230f20,
+   .runtime={entry,&native->b,&native->nodes,&native->hitareas,m,&native->timers},.impact_bindings=*bindings};
+ const gh_game_mt prior=*bindings->random;
+ for(unsigned bad=0;bad<9;++bad){
+  if(bad==0)p[0x3b1]++;
+  if(bad==1)m->original_call.candidate_offset++;
+  if(bad==2)m->original_call.release_previous=0;
+  if(bad==3)entry->published=0;
+  if(bad==4)p[0x3ae]++;
+  if(bad==5)m->sequence_time=31;
+  if(bad==6)p[0x410]^=0x80;
+  if(bad==7)m->original_call.blend_frames++;
+  if(bad==8)queued.impact_bindings.storage.effects=NULL;
+  C(gh_enemy_sequence_effects_0014fb48(&queued)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    queued.frontier==(bad==8?0x306528:0x14fb48)&&!queued.death_effect_cursor&&
+    !queued.death_effect_create.active&&!memcmp(&prior,bindings->random,sizeof(prior)));
+  p[0x3b1]=2;m->original_call.candidate_offset=seq;m->original_call.release_previous=1;
+  entry->published=1;p[0x3ae]=1;m->sequence_time=32;
+  if(bad==6)p[0x410]^=0x80;
+  m->original_call.blend_frames=5;queued.impact_bindings=*bindings;
+ }
+ C(!gh_enemy_sequence_effects_0014fb48(&queued)&&queued.death_effect_cursor==1&&
+    queued.death_effect_create.complete&&queued.death_effect_create.count==1);
+ *attached=queued.death_effect_create;
+ const gh_game_mt after=*bindings->random;
+ C(!gh_enemy_sequence_effects_0014fb48(&queued)&&!memcmp(&after,bindings->random,sizeof(after))&&
+   !memcmp(attached,&queued.death_effect_create,sizeof(*attached)));
+ puts("PASS R101 EM27 230F20 1B8 frame32 CORE58:2, eight queue/owner guards and storage retry");
+}
+
 static uint32_t death_sprite_clock(void *opaque);
 /* The measured default253DE8 caller owns the same immutable knockdown rows,
  * with acquired EM02 MD0 orMD1. MD4's measured standing death uses only
  * the part-zero CORE58:2 row here, without room/home/AI-state qualification. */
 static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const void *core,
- size_t core_size,const void *elf,size_t elf_size,unsigned dependency,int16_t room_id)
+ size_t core_size,const void *elf,size_t elf_size,unsigned dependency,int16_t room_id,int turn)
 {
  const int linked=dependency==0x227;
  size_t room_size,enemy_size;
@@ -826,7 +885,11 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
  gh_effect_view attached_est;C(!gh_effect_est_at_00306030(effects,0x58,2,&attached_est)&&
    attached_est.size==16+0x2f0&&w(attached_est.bytes+4)==1);
  gh_effect_create_call attached={0};
- C(!gh_effect_create_enemy_death_part0_00306900(&attached,actor,-1)&&
+ gh_motion_ik_globals ik={0};
+ if(turn){
+  C(linked&&!gh_motion_ik_globals_from_elf(&ik,elf,elf_size));
+  linked_turn_part0(native,&ik,&bindings,&attached);
+ }else C(!gh_effect_create_enemy_death_part0_00306900(&attached,actor,-1)&&
    !gh_game_effect_create_00306528(&attached,&bindings)&&attached.complete);
  gh_effect_emitter_view attached_view;
  C(!gh_effect_create_emitter_at(effects,attached.slot,&attached_view)&&
@@ -859,7 +922,7 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
  C(!gh_game_esp_create_00300e30(&attached_child,&cb)&&!memcmp(&attached_after,&random,sizeof(random)));
  put(actor->bytes+0x2f4,0x00011100);
  C(gh_effect_stamp19_death_part_is_bound(&attached_view)&&gh_effect_knockdown_esp_is_bound(effects,&attached_esp));
- put(actor->bytes+0x2f4,linked?0x01030801:0x0701);
+ put(actor->bytes+0x2f4,turn?0x00014200:linked?0x01030801:0x0701);
  printf("PASS registered dep%X CORE58:2 part0/node/ESP1A, seven owner exclusions, state change and retry\n",dependency);
  if(dependency==0x202||linked){
   /* Both the live landing and MD4 standing death reach 3029C0 on part0.
@@ -882,7 +945,8 @@ static void test_registered_default_knockdown(gh_disc *disc,gh_heap *heap,const 
   if(moved)fprintf(stderr,"dep%X landing update status%u pc%08X stage%u emitter%u esp%u\n",
     dependency,moved,frame.frontier,frame.stage,frame.emitter_index,frame.esp_index);
   C(!moved&&(w(attached_view.payload+0x114)&0x800000u)&&
-    w(actor->bytes+0x2f4)==(linked?0x01030801:0x00010002)&&(w(actor->bytes+0x548)>>16)==(linked?319:0)&&
+    w(actor->bytes+0x2f4)==(turn?0x00014200:linked?0x01030801:0x00010002)&&
+    (w(actor->bytes+0x548)>>16)==(turn?322:linked?319:0)&&
     (linked?gh_effect_registered_r101_em27_short_owner(model,actor):gh_enemy_entry_model_is_default_counter(model)));
   printf("PASS registered dep%X CORE58:2 full3029C0 part0 transform/emitter/ESP update, retained owner failure/retry\n",dependency);
  }else{
@@ -2171,10 +2235,11 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_om363_ground_est(d,&c,core,core_size,&player.view);
  test_r105_em00_trail(d,c.heap,core,core_size);
  test_r102_charge_sequence(d,c.heap,core,core_size,c.elf,c.elf_size);
- test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x200,0x105);
- test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x202,0x100);
- test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x203,0x107);
- test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x227,0x101);
+ test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x200,0x105,0);
+ test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x202,0x100,0);
+ test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x203,0x107,0);
+ test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x227,0x101,0);
+ test_registered_default_knockdown(d,c.heap,core,core_size,c.elf,c.elf_size,0x227,0x101,1);
  test_r100_devil_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size);
  test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size,0);
  test_registered_roulette_light(d,c.heap,core,core_size,c.elf,c.elf_size,1);
