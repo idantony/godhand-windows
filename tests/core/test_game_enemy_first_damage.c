@@ -4141,7 +4141,7 @@ static int check_em00_heat_recovery(gh_enemy_actor *enemy,gh_game_title_player *
     free(parts);return 0;
 }
 
-static int check_r101_registered_take(gh_enemy_actor *,gh_game_title_player *,unsigned);
+static int check_r101_registered_take(gh_enemy_actor *,gh_game_title_player *,unsigned,const gh_hitarea_frame_bindings *);
 static const unsigned r101_attached_rows[]={0x46c,0x464,0x454,0x4b8,0x45c,0x784,0x78c};
 
 static int check_heat_wave_receiver(const gh_enemy_actor_bindings *b,gh_enemy_entry *entry,
@@ -4198,7 +4198,7 @@ static int check_heat_wave_receiver(const gh_enemy_actor_bindings *b,gh_enemy_en
         for(unsigned i=0;i<sizeof(r101_attached_rows)/sizeof(r101_attached_rows[0]);++i){
             memcpy(p,saved,sizeof(saved));memcpy(pl,wave_player,sizeof(wave_player));
             memcpy(body->bytes,published,body->size);
-            CHECK(!check_r101_registered_take(normal_enemy,player,r101_attached_rows[i]));
+            CHECK(!check_r101_registered_take(normal_enemy,player,r101_attached_rows[i],lb));
         }
     }else if(far_attack)CHECK(!check_em00_heat_recovery(normal_enemy,player));
     for(unsigned mode=0;!far_attack&&mode<22;++mode){
@@ -6044,9 +6044,57 @@ static int check_registered_em00_square_owner(gh_enemy_actor *enemy,gh_game_titl
  free(parts);free(saved);free(saved_player);return 0;
 }
 
-/* Preserve the actual skill29 collision ledger from the caller. Exercise
- * 213A5C's attached MD1 walk and both MD0 recovery rows during Heat. */
-static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player *player,unsigned offset)
+/* The 213EA8 caller enters from the 44C idle with an attached
+ * OM361. Suspend the first sample, then reuse the issued C1 for Take. */
+static int check_r101_attached_chase(gh_enemy_actor *enemy,const gh_title_player_view *player,
+    gh_enemy_weapon_init *held,unsigned variant,const gh_hitarea_frame_bindings *lb)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const uint8_t *r=entry->resource.bytes;uint8_t *p=entry->object.view.bytes;
+ const void *elf=lb->boot_elf;const size_t n=lb->boot_elf_size;
+ const gh_game_mt initial=entry->b.init->random;
+ gh_actor_motion_call bind={0};uint32_t pc=0;
+ CHECK(word(r+0x44c)==0x21c240&&word(r+0x450)==0x21eb00&&
+       !gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x44c),word(r+0x450),0,10,0,1)&&
+       !gh_actor_motion_call_step_002a8578(&bind));
+ memset(p+0x430,0,4);CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc));
+ memcpy(p+0x430,&(float){1},4);memcpy(p+0x5a8,&(float){1},4);
+ memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x618,&(float){10},4);
+ const float *rate=enemy->b.canonical_rate;enemy->b.canonical_rate=NULL;
+ for(unsigned test=0;test<4;++test){
+  gh_enemy202_move bad={.stage=10};
+  memcpy(p+0x2f4,&(uint32_t){0x01000700},4);
+  if(test==0)p[0x2f7]=2;
+  if(test==1)held->attach_stage=4;
+  if(test==2)memcpy(p+0x6ec,&(uint32_t){1},4);
+  if(test==3)p[0x2f6]=1;
+  const gh_actor_motion_status status=gh_enemy202_move_00208be0(&bad,enemy,player,elf,n);
+  const unsigned pc_expected=test==3?0x2140e8u:0x213ea8u;
+  if(bad.frontier!=pc_expected)fprintf(stderr,"MD1 chase reject %u status%d pc%08X stage%u elf%zu\n",
+     test,status,bad.frontier,bad.substate67_stage,n);
+  CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&bad.frontier==pc_expected&&!bad.substate67_motion.active&&
+        m->motion.offset==word(r+0x44c)&&!memcmp(&entry->b.init->random,&initial,sizeof(initial)));
+  held->attach_stage=5;memset(p+0x6ec,0,4);
+ }
+ gh_enemy202_move frame={.stage=10};
+ memcpy(p+0x2f4,&(uint32_t){0x700u|(variant<<24)},4);
+ const gh_actor_motion_status result=gh_enemy202_move_00208be0(&frame,enemy,player,elf,n);
+ if(frame.frontier!=0x157c18)fprintf(stderr,"MD1 chase status%d pc%08X stage%u\n",result,frame.frontier,frame.substate67_stage);
+ CHECK(result==GH_ACTOR_MOTION_UNSUPPORTED&&frame.frontier==0x157c18&&frame.substate67_stage==202&&
+       frame.pending_ai_pc==0x213ea8&&frame.substate67_motion.complete&&m->original_call.release_previous&&
+       m->motion.offset==0x220d80&&m->sequence_offset==0x223040&&!m->flags&&m->blend_frames==10&&
+       word(p+0x2f4)==(0x10700u|(variant<<24))&&word(p+0x16d0)==0x04200402);
+ uint8_t paused[0x1944];memcpy(paused,p,sizeof(paused));
+ CHECK(gh_enemy202_move_00208be0(&frame,enemy,player,elf,n)==GH_ACTOR_MOTION_UNSUPPORTED&&
+       frame.frontier==0x157c18&&!memcmp(paused,p,sizeof(paused))&&!memcmp(&entry->b.init->random,&initial,sizeof(initial)));
+ enemy->b.canonical_rate=rate;
+ return 0;
+}
+
+/* Preserve the actual skill29 or activation collision ledger from the caller. */
+static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player *player,unsigned offset,
+    const gh_hitarea_frame_bindings *lb)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
  gh_actor_motion *m=&enemy->motion.motion;gh_actor_model *model=&entry->initialize.model.model;
@@ -6083,11 +6131,12 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
   memcpy(p+0x15f4,&(uint32_t){0x510},4);
  }
  const unsigned state=heat||recovery?0x10101:offset==0x454?0x10500:offset==0x4b8?0x10600:
-    offset==0x45c?0x10700:offset==0x464?0x10900:0x1010900;
+    offset==0x45c?(activation?0x10700:0x1010700):offset==0x464?0x10900:0x1010900;
  memcpy(e+0x2f4,&state,4);e[0x17c3]=0;
  gh_actor_motion_call bind={0};uint32_t pc=0,draw;
- CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,heat||recovery?2:10,0,offset!=0x45c)&&
-       !gh_actor_motion_call_step_002a8578(&bind));
+ if(offset==0x45c)CHECK(!check_r101_attached_chase(enemy,&player->view,held,!activation,lb));
+ else CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,heat||recovery?2:10,0,1)&&
+            !gh_actor_motion_call_step_002a8578(&bind));
  float sample=offset==0x2e8?73:heat?42:recovery?2:offset==0x46c?23:5;
  memcpy(e+0x430,&sample,4);
  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==(heat?16:0));
@@ -6110,7 +6159,7 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
   memcpy(e,saved,sizeof(saved));*m=bound;
   if(held)held->attach_stage=test==2?4:5;
   if(heat)memcpy(p+0x15f4,&(uint32_t){test==1?0x500:0x510},4);
-  if(activation&&test==1)e[0x2f7]^=1;
+  if(activation&&test==1)e[0x2f7]^=offset==0x45c?2:1;
   if(heat&&test==2)e[0x622]=1;
   if(test==3)m->original_call.release_previous^=1;
   if(test==4)m->original_call.candidate_offset+=4;
@@ -6213,7 +6262,7 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
   if(producer==3){
    static const unsigned md0[]={0x2e0,0x2e8};
    for(unsigned i=0;i<(dependency==0x203?sizeof(r101_attached_rows)/sizeof(r101_attached_rows[0]):2u);++i){
-    CHECK(!check_r101_registered_take(enemy,player,dependency==0x203?r101_attached_rows[i]:md0[i]));
+    CHECK(!check_r101_registered_take(enemy,player,dependency==0x203?r101_attached_rows[i]:md0[i],lb));
     memcpy(e,saved,enemy->entry.object.view.size);
     memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));
    }

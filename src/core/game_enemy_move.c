@@ -7022,8 +7022,16 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
          (dependency==0x203&&stamp==0x28)||r101_arena_em27(work,p));
     const int r101=wave_run_variant||((r101_em00_stamp12(work->room,p)||r101_em00_stamp15(work->room,p)||
         r101_em02_stamp5(work->room,p)||wave||r101_arena_em27(work,p))&&!p[0x2f7]);
-    const int r101_armed=work->room==0x101&&dependency==0x203&&stamp==13&&!p[0x1650]&&
-        !p[0x2f7]&&held&&held->weapon&&held->weapon->kind==0x361;
+    /* 214110 overrides the dependency row when +6EC is populated. Only
+     * 2141C0 reads the chase variant, after the common motion step. */
+    const int equipped_em03=dependency==0x203&&runtime->timers->held;
+    if(equipped_em03&&(!s->enemy||runtime->entry->request.dependency_kind!=dependency||
+       runtime->entry->request.object_kind!=0x202||runtime->entry->request.dependency_flags||
+       !registered_motion(runtime)||!gh_enemy_entry_model_has_registered_resource(motion->b.model)||
+       !gh_registered_equipment_owner(runtime->entry,held,0x361)||runtime->timers->room_weapon_factory||
+       runtime->timers->room_weapon_handle||runtime->timers->room_weapon_stage||
+       (!s->substate67_stage&&(half(p+0x2f4)!=0x700||p[0x2f6]>1||p[0x2f7]>1))))
+        return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_armed_em27=s->enemy&&registered_motion(runtime)&&r102_armed_em27(s->enemy,p);
     /* Original214110's nonnull weapon uses45C/460. The runtime OM borrow
      * is represented by its registered owner, never a fabricated +6EC. */
@@ -7052,15 +7060,13 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     const int registered_unarmed=s->enemy&&!word(p+0x6ec)&&!held&&!room_weapon&&
         !runtime->timers->room_weapon_stage&&registered_motion(runtime);
     const size_t chase_row=gh_enemy_chase_motion_row_00213ea8(dependency);
-    if((!registered_unarmed&&!r100&&!r101&&!r101_armed&&!r102&&!r104&&!r200&&!r105_opening_enemy(work,p)&&
+    if((!registered_unarmed&&!r100&&!r101&&!equipped_em03&&!r102&&!r104&&!r200&&!r105_opening_enemy(work,p)&&
         !r103_arena_jumper(runtime->entry)&&!arena_em0a&&!boss)||
         !isfinite(distance)||distance<0)
         return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(registered_armed_em27&&p[0x2f6]&&
+    if((registered_armed_em27||equipped_em03)&&p[0x2f6]&&
        (!completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)||
-        runtime->entry->resource.file_extent<0x464||
-        motion->motion.offset!=word(runtime->entry->resource.bytes+0x45c)||
-        motion->sequence_offset!=word(runtime->entry->resource.bytes+0x460)))
+        !bound_recovery_row(s,0x45c)))
         return stop(s,0x2140e8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(!registered_unarmed||chase_row!=0xd08)
@@ -7072,17 +7078,18 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             /* Dependency 0250 uses 435858 -> 214058 for its unarmed chase. */
-            const size_t row=(registered_unarmed||devil)?chase_row:(r102_armed||r101_armed)?0x45c:r104?0x1900:
+            const size_t row=(registered_unarmed||devil)?chase_row:(r102_armed||equipped_em03)?0x45c:r104?0x1900:
                 (boss||r200_em1a)?0x10b8:(em0a||arena_em0a)?0x838:
                 (dependency==0x202||dependency==0x203)?0x658:0xb8;
-            if(word(p+0x6ec)||(!r102_armed&&!r101_armed&&gh_enemy_timers_weapon_kind(runtime->timers)))
+            if(word(p+0x6ec)||(!r102_armed&&!equipped_em03&&gh_enemy_timers_weapon_kind(runtime->timers)))
                 return stop(s,0x2140e8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x2140e8,GH_ACTOR_MOTION_BOUNDS);
+            /* 21413C clears t1, selecting 2A85B8's old SEQ release. */
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+row+4),
-                0,10,p[0x17c3]?2:0,registered_armed_em27||registered_unarmed||release_previous_sequence||r104);
+                0,10,p[0x17c3]?2:0,equipped_em03||registered_armed_em27||registered_unarmed||release_previous_sequence||r104);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

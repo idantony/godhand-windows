@@ -324,11 +324,7 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
     half(body->bytes+0x46)!=effect||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
  /* 20A4CC..20A574 does not test +6EC. Keep ordinary unarmed probes
   * separate; the amplified caller can retain a real 26AB20-bound OM361. */
- if(held&&!equipped&&(!amplified||!held->weapon||held->weapon->kind!=0x361||held->attach_stage!=5||
-    held->parent!=&entry->object.view||held->parent_model!=model||!held->model.ready||
-    held->model.root.bytes!=held->weapon->object.view.bytes||
-    held->model.external_owner!=held||held->model.external_parent!=model||
-    held->weapon->bindings.pools!=entry->b.pools||held->weapon->bindings.work!=entry->b.work))return 0;
+ if(held&&!equipped&&(!amplified||!gh_registered_equipment_owner(entry,held,0x361)))return 0;
  const uint32_t power=word(body->bytes+0x4c);const unsigned program=half(body->bytes+0x44);
  if(activation)return power==5&&program==10;
  return effect==0x12?(power==12&&program==10):
@@ -881,7 +877,7 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
 
 /* Validate the actor's own issued C1 before choosing a reaction by
  * motion row. Neither a borrowed clip nor a stale call is sufficient. */
-static int owned_invocation_contract(const gh_enemy_actor *enemy,unsigned allowed,unsigned release)
+static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned allowed)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion_invocation *c=&m->original_call;
@@ -892,16 +888,11 @@ static int owned_invocation_contract(const gh_enemy_actor *enemy,unsigned allowe
     m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
-    !c->complete||c->release_previous!=release||c->model!=m->b.model||c->work!=m->b.work||
+    !c->complete||c->release_previous!=1||c->model!=m->b.model||c->work!=m->b.work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
     c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~allowed))return 0;
  return 1;
-}
-
-static int owned_reaction_invocation_flags(const gh_enemy_actor *enemy,unsigned allowed)
-{
- return owned_invocation_contract(enemy,allowed,1);
 }
 
 static int owned_reaction_invocation(const gh_enemy_actor *enemy)
@@ -1039,13 +1030,13 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
  const int post=state==0x0101u||(state==0x7000u&&effect==0x12);
  if(word(p+0x16d0)==0x04200402u){
     static const struct {unsigned action,row;} moves[]={
-        {0x00010500,0x454},{0x00010600,0x4b8},{0x00010700,0x45c},
+        {0x00010500,0x454},{0x00010600,0x4b8},{0x00010700,0x45c},{0x01010700,0x45c},
         {0x00010900,0x464},{0x01010900,0x46c}
     };
     for(unsigned i=0;i<sizeof(moves)/sizeof(moves[0]);++i){
         const unsigned row=moves[i].row;
         if((post||state==moves[i].action||(state==0x02010900u&&(row==0x464||row==0x46c)))&&
-           arena_motion_sample(m,p,row,10,0,0)&&owned_invocation_contract(enemy,0,row!=0x45c))return 1;
+           arena_motion_sample(m,p,row,10,0,0)&&owned_reaction_invocation_flags(enemy,0))return 1;
     }
     return 0;
  }

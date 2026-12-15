@@ -6,17 +6,21 @@
 #include "game_enemy_weapon.h"
 /* 26AB20 equipment and exchanged room objects are different owners.
  * Both 213398 and 221E10 consume the typed +6EC of this registered EM02. */
-static inline int gh_registered_em02_held363(const gh_enemy_entry *entry,const gh_enemy_weapon_init *held)
+static inline int gh_registered_equipment_owner(const gh_enemy_entry *entry,const gh_enemy_weapon_init *held,unsigned kind)
 {
- if(!entry||!held||!held->weapon||held->weapon->kind!=0x363||held->attach_stage!=5||
+ if(!entry||!held||!held->weapon||held->weapon->kind!=kind||held->attach_stage!=5||
     !entry->object.view.bytes||entry->object.view.size<0x6f0)return 0;
  const gh_actor_model *model=&entry->initialize.model.model;
- return gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&entry->request.dependency_kind==0x202&&
-    entry->request.object_kind==0x202&&!gh_pickup_word(entry->object.view.bytes+0x6ec)&&
+ return !gh_pickup_word(entry->object.view.bytes+0x6ec)&&
     held->parent==&entry->object.view&&held->parent_model==model&&held->model.ready&&
     held->model.root.bytes==held->weapon->object.view.bytes&&held->model.external_owner==held&&
     held->model.external_parent==model&&held->weapon->bindings.pools==entry->b.pools&&
     held->weapon->bindings.work==entry->b.work;
+}
+static inline int gh_registered_em02_held363(const gh_enemy_entry *entry,const gh_enemy_weapon_init *held)
+{
+ return gh_registered_equipment_owner(entry,held,0x363)&&entry->request.object_kind==0x202&&
+    gh_pickup_word(entry->object.view.bytes+0x564)==0x202&&entry->request.dependency_kind==0x202;
 }
 /* 26B228 only ends the +6EC attachment. The same published EMS factory
  * still supplies the independent 1C9860 receiver after the drop. */
