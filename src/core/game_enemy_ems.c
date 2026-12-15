@@ -143,20 +143,9 @@ const gh_actor_model *gh_enemy_ems_om361_deflect_model(
 {
     const gh_enemy_actor *enemy=registered_take_actor(owner,view,0x202);
     if(!enemy)return NULL;
-    const gh_enemy_entry *entry=&enemy->entry;
-    const gh_actor_model *model=&entry->initialize.model.model;
-    const gh_actor_motion *motion=&enemy->motion.motion;
-    const gh_actor_motion_bindings *b=&motion->b;
     const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
-    if(entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
-       entry->initialize.model.occurrence!=1||object_word(view->bytes+0x564)!=0x203||
-       object_word(view->bytes+0x6f0)||object_word(view->bytes+0x708)||
-       !gh_registered_equipment_owner(entry,held,0x361)||
-       !gh_enemy_entry_model_has_registered_resource(model)||b->model!=model||b->work!=entry->b.work||
-       b->resource!=entry->resource.bytes||b->resource_bytes!=entry->resource.file_extent||
-       b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
-       b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return NULL;
-    return gh_actor_motion_bound_deflect(motion,0x3bc)?model:NULL;
+    return gh_registered_om361_deflect(&enemy->entry,&enemy->motion.motion,held)?
+        &enemy->entry.initialize.model.model:NULL;
 }
 
 static const gh_actor_model *registered_unarmed_take_model(

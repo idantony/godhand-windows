@@ -1,6 +1,7 @@
 #include "game_enemy_row2.h"
 #include "game_player_abort.h"
 #include "game_hitarea_internal.h"
+#include "registered_om361_deflect_fixture.inc"
 
 static gh_player_frame_status arena_take_abort(void *context,const gh_player_frame_bindings *b,uint32_t *pc)
 {
@@ -486,6 +487,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
         !word(init->heat+4)&&!memcmp(&init->random,&before_reaction,sizeof(before_reaction)));
     }
     bindings->entry.work->room=original_room;
+    if(attach361)CHECK(!check_attached_deflect_choice(enemy,&player.view,attachment,elf,elf_size));
     printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",attach361?"attached MD1":md1_deflect?"R103 MD1":arena_deflect?"R103 MD2":md2_deflect?"EM0A MD2":"EM03 default",checks);
   }
   CHECK(!gh_hitarea_object_clear_shapes_001fd580(&take, &present, &pc));

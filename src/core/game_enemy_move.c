@@ -8727,14 +8727,39 @@ static int registered_em03_45_owner(const gh_enemy202_move *s,const uint8_t *p)
 }
 
 static gh_actor_motion_status forced_recovery_00268068(gh_enemy202_move *,uint8_t *,gh_game_mt *,int *);
+/* A native attachment represents the original non-null +6EC. Validate
+ * the sampled SEQ10 before consuming 23DC04, and again on a paused tail. */
+static int attached_deflect_sample(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_actor *enemy=s->enemy;
+    const gh_actor_motion *m=s->runtime.motion;
+    if(!enemy||s->runtime.entry!=&enemy->entry||m!=&enemy->motion.motion||
+       s->runtime.timers!=&enemy->timers||enemy->entry.object.view.bytes!=p||!positive_hp(p)||
+       enemy->timers.loose||enemy->timers.room_weapon_factory||enemy->timers.room_weapon_handle||
+       enemy->timers.room_weapon_stage||enemy->timers.room_weapon_drop_stage)return 0;
+    const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+    if(!gh_registered_om361_deflect(&enemy->entry,m,held)||m->b.model->motion_owner!=m)return 0;
+    const gh_enemy_weapon *item=held->weapon;
+    const gh_object_view *r=&item->resource;
+    if(!item->resource_owner||(item->resource_owner!=enemy->entry.b.global_objects&&
+       item->resource_owner!=enemy->entry.b.room_objects)||r->kind!=0x361||!r->file_extent_known||
+       !r->file_extent||r->file_extent>r->size||
+       gh_game_objects_validate_source(item->resource_owner,&r->source,r->bytes,r->file_extent))return 0;
+    uint16_t count,flags;
+    const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    return track&&count==1&&flags==0x10&&!p[0x436]&&half(track+4)==flags&&
+        m->sequence_time>=half(track)&&m->sequence_time<=half(track+2)&&
+        m->sequence_time<m->motion.frames&&m->step_dt>0&&isfinite(m->step_dt)&&
+        number(word(p+0x430))==m->sequence_time+m->step_dt;
+}
 /* Rank1/2 normal200..204 uses original268068's default zero arm for
  * selectors0/1 and frontal facing. Distance does not turn these into45. */
-static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8_t *p)
+static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8_t *p,int attached)
 {
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
     const unsigned level=heat_category(s);
     return (level==1||level==2)&&p[0x2f6]==1&&!p[0x2f7]&&p[0x17b9]<=1&&
-        !word(p+0x6ec)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
+        !word(p+0x6ec)&&(!s->enemy->timers.held||attached)&&!s->enemy->timers.room_weapon_handle&&
         !s->enemy->timers.room_weapon_stage&&isfinite(distance)&&distance>=0&&
         isfinite(face)&&face>=0&&face<=number(0x3fa78d36)&&
         (word(p+0x16d0)&0x200000u)&&(word(p+0x16d4)&0x08000000u)&&
@@ -8780,7 +8805,7 @@ static int registered_em0a_deflect_owner(const gh_enemy202_move *s,const uint8_t
 /* 23DC58 routes ranks 2/3 and 5 through different random tests.
  * Both can fall through to 23E5E4, which takes a fresh grab draw. */
 static gh_actor_motion_status deflect_attack_0023dc58(gh_enemy202_move *s,
-    unsigned rank,gh_game_mt *random,unsigned *selector,unsigned *variant)
+    unsigned rank,int attached,gh_game_mt *random,unsigned *selector,unsigned *variant)
 {
     uint32_t draw;
     int height_known=0,level=0;
@@ -8799,9 +8824,12 @@ static gh_actor_motion_status deflect_attack_0023dc58(gh_enemy202_move *s,
             if(draw&3u)ranked=0; /* 23DCD8 falls through to 23E5E8. */
         }
     }
+    /* 23E5E8 takes 47 before the grab roll. In the ranked arm 23DCF4
+     * rejects the grab after that roll and keeps 16 instead. */
+    if(!ranked&&attached){*selector=0x47;return GH_ACTOR_MOTION_OK;}
     for(;;){
         if(gh_game_mt_next_0030f348(random,&draw))return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!(draw&7u)){
+        if(!(draw&7u)&&!attached){
             if(!height_known){
                 float a[3],b[3];
                 fenv_t env;
@@ -8863,6 +8891,12 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
     const int retained_boss=s->substate67_phase==0x6f&&registered_boss_deflect(s,p);
     const int retained_issued=s->substate67_phase==0x6f&&(issued_bound||retained_boss);
     const int retained_default=(enemy&&registered_default_deflect_owner(s,p)&&s->substate67_phase==0x6f)||retained_issued;
+    if(retained_default&&body_tail&&(retained_state==0x4700u||(enemy&&enemy->timers.held))){
+        if(!attached_deflect_sample(s,p)||(retained_state!=0x4700u&&
+           !(heat_category(s)==2&&(retained_state==0x01000a00u||retained_state==0x1600u))))
+            return stop(s,0x23d7d0,GH_ACTOR_MOTION_UNSUPPORTED);
+        return advance_state0_tail(s,p);
+    }
     const int resumed_default=retained_default&&body_tail&&
         ((!md1_owner&&retained_state==0x4500u)||retained_state==0x1500u||retained_state==0x4b00u||
          (enemy&&!issued&&heat_category(s)==2&&(retained_state==0x01000a00u||retained_state==0x1600u))||
@@ -8998,7 +9032,8 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         /* Matched23D7D0 always commits the original timer/26EE40 prefix,
          * then irand&3. For normal200..204, frontal selector0/1 makes
          * forced268068 return0 without an internal draw or45 selection. */
-        if((normal_default||md1_owner)&&!default_deflect_fallback_fields(s,p))
+        const int held=normal_default&&enemy->timers.held&&attached_deflect_sample(s,p);
+        if((normal_default||md1_owner)&&!default_deflect_fallback_fields(s,p,held))
             return default_deflect_frontier(s,0x26ee40);
         const unsigned rank=heat_category(s);
         const int boss=enemy&&r103_arena_boss(entry);
@@ -9037,7 +9072,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             s->substate67_stage=5;
             return advance_state0_tail(s,p);
         }
-        const gh_actor_motion_status status=deflect_attack_0023dc58(s,rank,&random,&selector,&variant);
+        const gh_actor_motion_status status=deflect_attack_0023dc58(s,rank,held,&random,&selector,&variant);
         if(status)return status;
         entry->b.init->random=random;
         if(normal_default||md1_owner||md2_owner||boss)s->substate67_phase=0x6f;

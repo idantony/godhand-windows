@@ -17,6 +17,25 @@ static inline int gh_registered_equipment_owner(const gh_enemy_entry *entry,cons
     held->model.external_parent==model&&held->weapon->bindings.pools==entry->b.pools&&
     held->weapon->bindings.work==entry->b.work;
 }
+/* The same 23D860 C1 publishes Give49 and later supplies the +6EC
+ * decision. The caller resolves the live EMS and its typed attachment. */
+static inline int gh_registered_om361_deflect(const gh_enemy_entry *entry,
+ const gh_actor_motion *motion,const gh_enemy_weapon_init *held)
+{
+ if(!entry||!motion||!entry->object.view.bytes||entry->object.view.size<0x70c)return 0;
+ const uint8_t *p=entry->object.view.bytes;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ const gh_actor_motion_bindings *b=&motion->b;
+ return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x203&&
+    !entry->request.dependency_flags&&entry->initialize.model.occurrence==1&&
+    gh_pickup_word(p+0x564)==0x203&&!gh_pickup_word(p+0x6f0)&&!gh_pickup_word(p+0x708)&&
+    gh_registered_equipment_owner(entry,held,0x361)&&
+    gh_enemy_entry_model_has_registered_resource(model)&&b->model==model&&b->work==entry->b.work&&
+    b->resource==entry->resource.bytes&&b->resource_bytes==entry->resource.file_extent&&
+    !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&
+    !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known&&
+    gh_actor_motion_bound_deflect(motion,0x3bc);
+}
 static inline int gh_registered_em02_attachment(const gh_enemy_entry *entry,
  const gh_enemy_weapon_init *held,unsigned expected)
 {
