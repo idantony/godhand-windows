@@ -3769,6 +3769,15 @@ static int r100_stamp20_dead_actor(const gh_title_player_view *actor)
     !(w(p+0x548)>>16)&&p[0x2f4]==2;
 }
 
+/* 253DE8 binds the same linked MD0 skeleton for the fall and the
+ * later 58:2 dust. The original Take may be gone when either updates. */
+static int linked_md0_fall_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
+ return gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
+    actor->size>0x1650&&w(actor->bytes+0x564)==0x227;
+}
+
 /* The original six CORE58:2F rows retain their registered skeleton owner,
  * independently of room, mutable AI state and the emitter's later children. */
 static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned index)
@@ -3782,7 +3791,7 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
  /* 440388/440568 select the paired falls for the linked MD0. Once
   * published, the EST owns its side even after 17C3 changes again. */
  const int mirror=index==0x30;
- const int linked=gh_effect_registered_r101_em27_short_owner(v->model,v->actor)&&
+ const int linked=linked_md0_fall_owner(v->model,v->actor)&&
     v->model->work==v->model->enemy_entry->b.work&&
     v->model->enemy_entry->resource.file_extent>=(mirror?0x5f0u:0x5e8u);
  const int md1=canonical&&dep==0x203&&v->model->work&&v->model->work->room==0x101&&
@@ -3921,7 +3930,7 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
    * MD0 has a different runtime selector even though the factory says 200.
    * Its node and children can outlive both the landing and the hit. */
   const int owner=entry->request.dependency_flags?
-     (gh_effect_registered_r101_em27_short_owner(v->model,v->actor)&&entry->resource.file_extent>=0x5c8):
+     (linked_md0_fall_owner(v->model,v->actor)&&entry->resource.file_extent>=0x5c8):
      (gh_enemy_entry_model_is_default_counter(v->model)&&(dep==0x200||dep==0x202||dep==0x203)&&
       registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0));
   gh_effect_view est;

@@ -11,7 +11,9 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
  memcpy(prior,p,sizeof(prior));memcpy(heat,init->heat,sizeof(heat));
  put(player->bytes+0x15f4,0x520);
  size_t room_bytes,core_bytes;
- uint8_t *room_data=load(disc,"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
+ const int west=e->b.work->room==0x105;
+ C(west||e->b.work->room==0x101);
+ uint8_t *room_data=load(disc,west?"st1/r105.dat":"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
  gh_bundle room;C(!gh_bundle_open(room_data,room_bytes,&room));
  gh_game_effects *previous=e->b.effects,*fx=calloc(1,sizeof(*fx));
  uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
@@ -28,7 +30,9 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   gh_actor_motion_call bind={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+0x138),
     word(resource.bytes+0x13c),0,10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  put(p+0x560,0x3e3);put(p+0x548,0x01420142);put(p+0x54c,0);put(p+0x16d0,0x04200002);
+  if(west)C(word(p+0x560)==0x3c3);
+  else put(p+0x560,0x3e3);
+  put(p+0x548,0x01420142);put(p+0x54c,0);put(p+0x16d0,0x04200002);
   put(p+0x16d4,0x08000400);put(p+0x6ec,0);put(p+0x760,996429952u);
   put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
   put(p+0x17a4,0);put(p+0x17a8,0);p[0x17bf]=0;p[0x17c1]=0;
@@ -113,5 +117,5 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
  free(fx);free(esp);free(emit);free(core);free(room_data);
  *m=old;memcpy(p,prior,sizeof(prior));memcpy(init->heat,heat,sizeof(heat));init->random=saved;
  put(player->bytes+0x15f4,player_flags);
- puts("PASS R101 253DE8 paired 5E0/5E8 C1 retries, 58:2F/30 six registered rows each");
+ printf("PASS R%03X 253DE8 paired 5E0/5E8 C1 retries, 58:2F/30 six registered rows each\n",e->b.work->room);
 }

@@ -988,7 +988,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  b.entry.boot_elf_bytes=elfBytes;
 
  if(room_id==0x105){
-  if(contact.row)check_r105_combo(&b,&room,elf,elfBytes,contact);
+  if(contact.row)check_r105_combo(disc,&b,&room,elf,elfBytes,contact);
   else check_r105_em03_recovery(&b,&room,elf,elfBytes);
  }else{
  /* A bounded test fixture: only authored physical24/stamp30 is instantiated.

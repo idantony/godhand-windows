@@ -1,7 +1,7 @@
 /* R105 emits entry 2 as EM00/MD0, then binds the runtime EM27 combo.
  * Limit the isolated room to that one original placement. */
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
-static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
+static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
@@ -235,6 +235,7 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==(amplified?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  if(amplified&&row==0x138)check_card_fall_pair(disc,enemy,&player,elf,elfBytes);
   puts("PASS R105 EM27 attack recovery interrupted by published skill 29 Give12, HP, stun and impact");
   goto release_contact;
  }

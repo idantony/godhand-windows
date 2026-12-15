@@ -1235,11 +1235,9 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
  const gh_actor_motion *m=&enemy->motion.motion;
  /* After 20DA18 changes the selector, 2090C4 clears the falling bit
   * before 24C0F0. The original 0701 Take still requires that bit. */
- return word(p+0x560)==0x3e3&&p[0x17b8]==2&&!p[0x622]&&
+ return gh_enemy_em27_knockdown_owner(m->b.model)&&!p[0x622]&&
     (card_behavior(p,0x04201002u)||(card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))&&
-    word(p+0x16d4)==0x08000000u&&
-    gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)&&
-    default_falling_sample(enemy,p);
+    word(p+0x16d4)==0x08000000u&&default_falling_sample(enemy,p);
 }
 
 int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
