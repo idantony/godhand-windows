@@ -82,8 +82,16 @@ def preflight_raw(reference, launch, through, pace, options, tapes):
             raise ValueError(f'{key} must be an ordered two-tick range within tick_cap')
 
 
-def read_plan(path, destination):
-    rows = runner.read(path)
+def retry_raw(value):
+    name, _, directory = value.partition('=')
+    if not name or not directory.strip():
+        raise argparse.ArgumentTypeError('expected NAME=DIR for a failed raw recording')
+    return name, Path(directory)
+
+
+def read_plan(path, destination, *, rows=None):
+    if rows is None:
+        rows = runner.read(path)
     if not isinstance(rows, list) or not rows:
         raise ValueError('route plan must be a nonempty JSON array')
     routes = []
@@ -571,22 +579,40 @@ def resume_route(route, destination, receipt, executable, source, adopt_only, in
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--plan', required=True, type=Path,
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument('--plan', type=Path,
                         help='JSON array of name and reference, with through_tick or through_last_complete=true '
                              'for raw recordings (match_movie_polls=true is implicit). Raw tick_cap defaults '
                              'to the recorded limit. Set observe_from_tick=N or observe_before_stop=N '
                              '(N ticks before a failed through_last_complete terminal, minimum tick 1) '
                              'for both observations through the cap. R100 pad recordings also accept '
                              'sound_exit_reference.')
+    inputs.add_argument('--retry-raw', action='append', type=retry_raw, metavar='NAME=DIR',
+                        help='repeat for each failed raw recording. Match through its last complete tick '
+                             'with movie polls, and save the reusable plan in DESTINATION/plan.json.')
+    parser.add_argument('--observe-before-stop', type=int, metavar='N',
+                        help='with --retry-raw, start both observations N ticks before each stop '
+                             '(default 48, minimum 0) through the recorded cap.')
     parser.add_argument('--receipt', required=True, type=Path, help='archived startup-cpu-qa link receipt')
     parser.add_argument('--destination', required=True, type=Path, help='fresh result directory')
     parser.add_argument('--jobs', type=int, choices=range(1, 5), default=2)
     parser.add_argument('--adopt-from', type=Path, help='read completed case directories from an interrupted batch')
     parser.add_argument('--adopt-only', action='store_true', help='never launch; fail if a completed case is unavailable')
     args = parser.parse_args()
+    if args.observe_before_stop is not None and (not args.retry_raw or args.observe_before_stop < 0):
+        parser.error('--observe-before-stop requires --retry-raw and a nonnegative integer')
     try:
-        plan, receipt, destination = (path.resolve() for path in (args.plan, args.receipt, args.destination))
-        routes = read_plan(plan, destination)
+        receipt, destination = args.receipt.resolve(), args.destination.resolve()
+        generated = None
+        if args.retry_raw:
+            lead = 48 if args.observe_before_stop is None else args.observe_before_stop
+            plan = destination / 'plan.json'
+            generated = [dict(name=name, reference=str(directory.resolve()), through_last_complete=True,
+                              match_movie_polls=True, observe_before_stop=lead)
+                         for name, directory in args.retry_raw]
+        else:
+            plan = args.plan.resolve()
+        routes = read_plan(plan, destination, rows=generated)
         source = args.adopt_from.resolve() if args.adopt_from else None
         if args.adopt_only and source is None:
             raise ValueError('--adopt-only requires --adopt-from')
@@ -595,6 +621,8 @@ def main():
         _, build = runner.pinned_build(receipt)
         executable = build['executable_sha256']
         destination.mkdir(parents=True, exist_ok=False)
+        if generated is not None:
+            runner.write(plan, generated)
         input_pins = AdoptionInputPins()
         try:
             with ThreadPoolExecutor(max_workers=args.jobs) as pool:

@@ -418,6 +418,65 @@ class TestAdoptedRoutes(unittest.TestCase):
         self.write(self.trial / 'launch.json', self.launch)
         self.write(self.trial / 'verification.json', self.verification)
 
+    def test_retry_raw_preserves_windows_paths_and_only_splits_the_first_equals(self):
+        directory = r'E:\QA archive\Boss = 2\failed'
+        self.assertEqual(routes.retry_raw('boss-2=' + directory), ('boss-2', Path(directory)))
+
+    def test_retry_raw_archives_reusable_plan_and_expands_both_observers(self):
+        self.prepare_last_complete(0)
+        reference = self.reference.rename(self.base / 'Boss = 2')
+        for lead, first in ((None, 1), (0, 2)):
+            destination = self.base / f'fresh-{lead}'
+            args = ['routes', '--receipt', str(self.receipt), '--destination', str(destination), '--jobs', '1',
+                    '--retry-raw', f'one={reference}', '--retry-raw', f'two={reference}']
+            if lead is not None:
+                args.extend(['--observe-before-stop', str(lead)])
+            with self.subTest(lead=lead), patch.object(routes.sys, 'argv', args), \
+                    patch.object(routes.runner, 'pinned_build', return_value=(None, {'executable_sha256': self.exe_sha})), \
+                    patch.object(routes, 'resume_route', return_value={'passed': True}) as resume:
+                self.assertEqual(routes.main(), 0)
+                actual = [call.args[0] for call in resume.call_args_list]
+                saved = destination / 'plan.json'
+                self.assertEqual(routes.runner.read(saved), [
+                    dict(name=name, reference=str(reference), through_last_complete=True, match_movie_polls=True,
+                         observe_before_stop=48 if lead is None else lead) for name in ('one', 'two')])
+                self.assertEqual(actual, routes.read_plan(saved, self.base / 'another'))
+                for route in actual:
+                    self.assertEqual(route[6], dict(through_last_complete=True, match_movie_polls=True,
+                        observe_enemies=[first, 2], observe_r102_room=[first, 2]))
+
+    def test_retry_raw_rejects_invalid_requests_before_launch_or_writing_plan(self):
+        self.prepare_last_complete(0)
+        valid = ['--retry-raw', f'case={self.reference}']
+        plan = ['--plan', str(self.base / 'plan.json')]
+        old = self.base / 'exists'
+        old.mkdir()
+        (old / 'plan.json').write_bytes(b'preserve')
+        pad = self.base / 'pad'
+        pad.mkdir()
+        self.write(pad / 'launch.json', {'argv': ['exe', 'a', 'b', 'c', '2', '--pad-tape', 'd']})
+        fresh = self.base / 'fresh'
+        cases = [([], 2), (valid + plan, 2), (plan + ['--observe-before-stop', '1'], 2),
+                 (valid + ['--observe-before-stop', '-1'], 2), (valid + valid, 1)]
+        for value in ('missing', '=folder', 'ok=', 'ok=  '):
+            cases.append((['--retry-raw', value], 2))
+        for name in ('../bad', 'nul', 'com1', 'a/b', 'A'):
+            cases.append((valid + ['--retry-raw', f'{name}={self.reference}'], 1))
+        for invalid in (self.trial, pad, self.base / 'missing'):
+            cases.append((valid + ['--retry-raw', f'other={invalid}'], 1))
+        for options, code in cases + [(valid, 1)]:
+            destination = old if options == valid else fresh
+            args = ['routes', '--receipt', str(self.receipt), '--destination', str(destination), *options]
+            with self.subTest(options=options), patch.object(routes.sys, 'argv', args), \
+                    patch.object(routes.sys, 'stderr'), patch.object(routes, 'resume_route') as resume, \
+                    patch.object(routes.runner, 'pinned_build', return_value=(None, {'executable_sha256': self.exe_sha})):
+                with self.assertRaises(SystemExit) as failure:
+                    routes.main()
+                self.assertEqual(failure.exception.code, code)
+                resume.assert_not_called()
+                self.assertFalse(fresh.exists())
+                self.assertEqual((old / 'plan.json').read_bytes(), b'preserve')
+
     def test_relative_tail_uses_authenticated_failed_tick_and_requires_both_observers_on_resume(self):
         self.prepare_last_complete(0)
         plan = self.base / 'plan.json'
