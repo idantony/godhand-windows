@@ -8550,7 +8550,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   {0x3d0,1.0f,1000,0xdc},
   {0x3d1,0.5f,500,0xdf}
  };
- if(kind==0x3c1||kind==0x3d7){
+ if(kind==0x3c1||kind==0x3d6||kind==0x3d7){
   const gh_om_object *owner=NULL;
   if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
  }
@@ -8571,7 +8571,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  const int large_currency=room==0x101&&kind==0x3c3;
  if((room==0x100||room==0x101||room==0x102)&&kind==0x3df)return om_attack_boost_0012c708(s,pickup,item,frontier);
- if(!(((room>=0x100&&room<=0x103)&&kind==0x3d6)||
+ if(!(kind==0x3d6||
       (room>=0x100&&room<=0x103&&kind==0x3c4)||heal||d7_currency||key_card||road_key||placed_currency||large_currency||devil_currency))return GH_OBJSTEP_ARGUMENT;
  *frontier=0;
  const gh_title_player_view *player=&s->title_player.view;

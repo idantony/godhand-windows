@@ -227,7 +227,7 @@ int gh_om_runtime_field_item(uint32_t kind)
 int gh_om_item_factory_class(uint16_t kind)
 {
  /* The registered 316540 / 1C0068 factory supplies these global DATs. */
- return kind==0x3c1||kind==0x3d7||kind==0x3e2||gh_om_roulette_orbs(kind);
+ return kind==0x3c1||kind==0x3d6||kind==0x3d7||kind==0x3e2||gh_om_roulette_orbs(kind);
 }
 
 int gh_om_runtime_item_class(const gh_om_object *o)
@@ -268,7 +268,6 @@ int gh_om_runtime_item_resource(const gh_om_object *o)
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
  return gh_om_item_factory_class(kind)||
-        (kind==0x3d6&&room>=0x100&&room<=0x104)||
         (kind==0x3c4&&room>=0x100&&room<=0x103)||
         (room==0x100&&(kind==0x3c8||kind==0x3d8))||
         (room==0x102&&kind==0x3d0)||

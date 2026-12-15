@@ -187,7 +187,9 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
 {
  const int heat=kind==0x3e2;
  char path[24];snprintf(path,sizeof(path),"om/om%02x.dat",kind&255u);
- size_t bytes;uint8_t *data=load(disc,path,&bytes);C(bytes==(kind==0x3d7?10208u:5472u));
+ const int currency=kind==0x3d6||kind==0x3d7;
+ size_t bytes;uint8_t *data=load(disc,path,&bytes);
+ C(bytes==(currency?10208u:5472u));
  gh_stage_slots slots={0};gh_game_objects *resources=NULL;
  C(!gh_game_objects_create(&slots,1,&resources)&&!gh_stage_slots_reset(&slots,NULL));
  int added=0;C(!gh_game_objects_add_pinned_001fece0(resources,kind,data,bytes,&added)&&added);
@@ -217,7 +219,7 @@ static void check_registered_item_lifecycle(gh_disc *disc,const gh_om_factory_bi
  C(gh_om_runtime_pickup_supported(work->room,kind));
  const gh_om_object *owned=NULL;
  C(gh_om_factory_runtime_item_owner(&factory,&object->view,kind,&owned)&&owned==object);
- C(object->initialization->model.ready&&w(object->view.bytes+0x110)==(kind==0x3d7?0x40000000u:0x3f800000u));
+ C(object->initialization->model.ready&&w(object->view.bytes+0x110)==(currency?0x40000000u:0x3f800000u));
  C((w(save+0x28a)&0xffff)==(unsigned)room&&w(save+0x28a)>>16==kind);
  const float position[4]={3.25f,2.0f,-1.5f,1.0f};
  C(!gh_om_r101_item_position_001c2630(object->initialization,(const uint8_t *)position));
@@ -455,6 +457,7 @@ int main(int argc,char**argv){C(argc==3);check_carry_entries();FILE*ef=fopen(arg
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e2,0x102);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x103);
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d6,0x105);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e1,0x101);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3e0,0x101);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3de,0x101);
