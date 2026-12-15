@@ -4576,7 +4576,7 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
          r102_em03_stamp8(s->enemy->b.entry.work,p))));
 }
 
-/* The five unarmed MD2 locomotion callers all reach 262AA8. Match
+/* The six unarmed MD2 locomotion callers all reach 262AA8. Match
  * their issued 2A8578 pairs. 2705D8 may already have replaced the AI
  * bytes when 214274 or the second turn check at 2147AC executes. */
 static int registered_em0a_locomotion_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -4601,6 +4601,7 @@ static int registered_em0a_locomotion_choice(const gh_enemy202_move *s,const uin
     case 0x213710:return bound_recovery_row(s,0x840);
     case 0x213ea8:return bound_recovery_row(s,0x838);
     case 0x214298:return bound_recovery_row(s,0x85c)||bound_recovery_row(s,0x864);
+    case 0x2147d0:return bound_recovery_row(s,0x84c)||bound_recovery_row(s,0x854);
     default:return 0;
     }
 }
@@ -5977,10 +5978,12 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
     if(em0c_sidestep&&(motion->b.work!=work||!registered_motion(&s->runtime)))
         return stop(s,0x2147d0,GH_ACTOR_MOTION_UNSUPPORTED);
     if((boss||r200||r200_wave||em0c_sidestep)&&p[0x2f7]>2)return stop(s,0x21481c,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int em0a=(work->room==0x100&&dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||
-        r102_gate_em0a(work,p)||r103_arena_em0a(&enemy->entry);
-
     if(!s->substate67_stage){
+        const int em0a=(work->room==0x100&&dependency==0x20a&&!half(p+0x640)&&p[0x1650]==3)||
+            r102_gate_em0a(work,p)||r103_arena_em0a(&enemy->entry)||
+            (dependency==0x20a&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
+             half(p+0x2f4)==0x900&&p[0x2f6]<=1&&p[0x2f7]<=2&&
+             (p[0x2f6]?registered_em0a_locomotion_choice(s,p):registered_em0a_locomotion_owner(s,p)));
         if(!boss&&!em27&&!em0a&&!em0f&&!r104&&!r200&&!r200_wave&&!em0c_sidestep&&dependency!=0x200&&dependency!=0x202&&dependency!=0x203)
             return stop(s,0x2147d0,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -5988,12 +5991,6 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
     }
     if(s->substate67_stage==SELECT){
         if(word(p+0x6ec))return stop(s,0x214ba0,GH_ACTOR_MOTION_UNSUPPORTED);
-        /* EM27 selects the default resource pair at 21487C and the normal tail at 214C94. */
-        /* The paired bosses use the original 10E4/10EC resource rows. */
-        size_t offset=(boss||r200)?0x10e4:em0a?0x84c:em0f?0xd18:dependency==0x200||em27||r200_wave?0xcc:0x66c;
-        if(em0c_sidestep)offset=0x1ed0; /* 214970/214984 select the EM0C pair. */
-        if(r104)offset=0x1914; /* Original 214A74/214A64, dep0250. */
-        if(gh_enemy_timers_weapon_kind(&enemy->timers))offset=0x464;
         unsigned variant=p[0x2f7];
         if(variant==2){
             uint32_t draw;
@@ -6002,7 +5999,8 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
             variant=draw&1u;
         }
         if(p[0x17c3])variant^=1u;
-        s->reaction_resource_offset=offset+(variant?8:0);
+        s->reaction_resource_offset=gh_enemy_sidestep_row(dependency,variant!=0,
+            gh_enemy_timers_weapon_kind(&enemy->timers)!=0);
         s->substate67_stage=BIND;
     }
     if(s->substate67_stage==BIND){

@@ -241,6 +241,22 @@ int main(int argc,char **argv)
     }
     CHECK(gh_enemy_home_row(0x200,0,0,0)==0x98&&gh_enemy_home_row(0x27f,1,1,0)==0xb0);
     puts("PASS original 2112F0: 375 ELF idle and signed turn pairs, attachment overrides and both bounds");
+    const uint8_t *sidesteps=gh_elf_file_span(elf,elf_size,0x435d60,125*4);
+    CHECK(sidesteps);
+    for(unsigned i=0;i<125;i++){
+        const unsigned pc=word(sidesteps+i*4);
+        CHECK(pc>=0x21487c&&pc<=0x214b74&&!(pc&3));
+        const uint8_t *code=gh_elf_file_span(elf,elf_size,pc,40);
+        CHECK(code);
+        for(unsigned alt=0;alt<2;alt++){
+            const unsigned row=gh_enemy_sidestep_row(0x202+i,alt,0);
+            CHECK(word(code+(alt?8:24))==0x8c440000u+row&&
+                  word(code+(alt?20:pc==0x214b74?32:36))==0x8c430004u+row);
+            CHECK(gh_enemy_sidestep_row(0x202+i,alt,1)==(alt?0x46c:0x464));
+        }
+    }
+    CHECK(gh_enemy_sidestep_row(0x201,0,0)==0xcc&&gh_enemy_sidestep_row(0x27f,1,0)==0xd4);
+    puts("PASS original 2147D0: both columns at 125 ELF targets, attachment precedence and bounds");
 
     gh_heap *heap;
     gh_room_pools pools={0};
@@ -1006,6 +1022,45 @@ int main(int argc,char **argv)
     memcpy(stamp13->view.bytes+0x16d0,&active_before,4);
     memcpy(stamp14->view.bytes+0x15b0,&escape_before,4);
     puts("PASS REL1780 real stamps23/24/25 and mode2 Goto through original player pose and natural task return");
+    {
+        gh_enemy_actor *actor=live13.enemy202;
+        gh_actor_motion *motion=&actor->motion.motion;
+        const gh_actor_motion original=*motion;
+        const gh_game_mt random=init->random;
+        const float *rate=actor->b.canonical_rate;
+        uint8_t *p=actor->entry.object.view.bytes,saved[GH_EM202_BYTES],paused[GH_EM202_BYTES];
+        memcpy(saved,p,sizeof(saved));
+        actor->b.canonical_rate=NULL;
+        for(unsigned variant=0;variant<3;variant++)for(unsigned mirror=0;mirror<2;mirror++){
+            gh_enemy202_move move={.stage=10,.pending_ai_pc=0x2147d0};
+            memcpy(p+0x2f4,&(uint32_t){0x900u|(variant<<24)},4);
+            p[0x17c3]=(uint8_t)mirror;
+            memcpy(paused,p,sizeof(paused));
+            actor->entry.request.entry_number++;
+            CHECK(gh_enemy202_move_00208be0(&move,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                move.frontier==0x2147d0&&!move.substate67_stage&&!memcmp(p,paused,sizeof(paused))&&
+                !memcmp(&random,&init->random,sizeof(random)));
+            actor->entry.request.entry_number--;
+            gh_game_mt expected=random;
+            uint32_t choice=variant;
+            if(variant==2){CHECK(!gh_game_mt_next_0030f348(&expected,&choice));choice&=1;}
+            const unsigned row=(choice^mirror)?0x854:0x84c;
+            for(unsigned retry=0;retry<2;retry++){
+                CHECK(gh_enemy202_move_00208be0(&move,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK);
+                const gh_actor_motion_call *call=&move.substate67_motion;
+                if(move.frontier!=0x157c18)fprintf(stderr,"MD2 sidestep %u/%u pc%X\n",variant,mirror,move.frontier);
+                CHECK(move.frontier==0x157c18&&call->complete&&call->release_previous&&call->blend_frames==10&&
+                    call->flags==mirror*2&&call->motion_offset==word(model_data+row)&&
+                    call->candidate_offset==word(model_data+row+4)&&p[0x2f6]==1&&
+                    !memcmp(&expected,&init->random,sizeof(expected)));
+                if(retry)CHECK(!memcmp(paused,p,sizeof(paused)));
+                memcpy(paused,p,sizeof(paused));
+            }
+            init->random=random;memcpy(p,saved,sizeof(saved));*motion=original;
+        }
+        actor->b.canonical_rate=rate;
+        puts("PASS registered MD2 sidestep: both mirror directions, random draw, stale registration and retry");
+    }
 
     CHECK(!gh_enemy_manager_get_00290868(init,16,&stamp16)&&stamp16&&
           !gh_enemy_ems_handle_for_actor(owner,stamp16,&stamp16_handle));
