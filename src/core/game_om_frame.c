@@ -3470,6 +3470,26 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
  return NULL;
 }
 
+/* A published Give36 belongs to the live 1C8288 actor. A dropped
+ * object (1C86E8) has the same model and never supplies this attack. */
+const gh_om_object *gh_om_thrown_owner(const gh_room_pools *pools,const gh_boot_work *work,
+ const gh_title_player_view *actor)
+{
+ if(!pools||!work||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity||
+    !gh_om_carry_move_entry(actor)||word(actor->bytes+0x2f4)!=0x10100||
+    !(word(actor->bytes+0x5b0)&4u))return NULL;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *b=pools->objects+i;
+  if(b->kind!=GH_ROOM_OBJECT_OM||!b->owner||!b->object)continue;
+  const gh_om_object *o=b->object;
+  if(&o->view!=actor||o->source.type!=half(actor->bytes+0x2fe))continue;
+  gh_actor_model *model=NULL;
+  if(!gh_om_factory_model_at(b->owner,b->handle,&model)&&model->work==work&&model->pools==pools&&
+     gh_om_registered_model_owner(model,NULL)==o)return o;
+ }
+ return NULL;
+}
+
 const gh_om_object *gh_om338_break_owner(const gh_room_pools *pools,
  const gh_title_player_view *actor)
 {

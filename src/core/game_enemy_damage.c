@@ -3444,6 +3444,28 @@ static gh_actor_motion_status prop_hit_reaction(gh_enemy202_hit_call *call,
  return GH_ACTOR_MOTION_OK;
 }
 
+static int thrown_prop_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body)
+{
+ const gh_title_player_view *source=NULL;
+ if(!enemy||!body||!body->bytes||body->size<0x64||half(body->bytes+0x46)!=0x36||
+    gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes||source->size<0x648)return 0;
+ const gh_enemy_entry *entry=&enemy->entry;
+ const uint8_t *p=entry->object.view.bytes;
+ if(!entry->b.work||entry->object.view.original_vtable214!=0x4479c8)return 0;
+ if(entry->b.work->room==0x101&&word(p+0x564)==0x227&&half(p+0x640)==9)
+  return source->original_vtable214==0x4238d8&&word(source->bytes+0x214)==0x4238d8&&
+     half(source->bytes+0x2fe)==0x30a&&half(source->bytes+0x2f4)==0x100;
+ const gh_actor_model *model=&entry->initialize.model.model;
+ gh_title_player_view *receiver=NULL;
+ return entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
+    word(p+0x564)==0x200&&!entry->initialize.model.occurrence&&
+    gh_enemy_entry_model_is_default_counter(model)&&gh_enemy_entry_model_has_registered_resource(model)&&
+    body==&enemy->hitareas.units[0]&&enemy->hitareas.created[0]&&!body->fallback&&body->group==2&&
+    body->state==entry->b.init&&!gh_hitarea_object_actor(body,&receiver)&&receiver==&entry->object.view&&
+    word(body->bytes+0x40)==UINT32_MAX&&!half(body->bytes+0x44)&&word(body->bytes+0x60)==3&&
+    gh_om_thrown_owner(entry->b.pools,entry->b.work,source);
+}
+
 /* Both prop sources use the non-player 28FB88 path with flags 4/5 zero.
  * The final 431780 table selects 20C9D0 for both 32 and 36. */
 static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
@@ -3460,11 +3482,7 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
   if(!gh_enemy_r102_om338_take(enemy,source)||
      (!call->phase&&state!=0x00031a00u&&state!=0x00030101u))
    return stop(frontier,0x20a178);
- }else if(!source||!source->bytes||source->size<0x648||source->original_vtable214!=0x4238d8||
-    word(source->bytes+0x214)!=0x4238d8||half(source->bytes+0x2fe)!=0x30a||
-    half(source->bytes+0x2f4)!=0x0100||!enemy->entry.b.work||
-    enemy->entry.b.work->room!=0x101||word(p+0x564)!=0x227||half(p+0x640)!=9||
-    enemy->entry.object.view.original_vtable214!=0x4479c8)
+ }else if(!thrown_prop_take(enemy,body))
   return stop(frontier,0x20a178);
  if(call->effect==effect&&call->phase==BOX_DAMAGE_COMMITTED)
   return prop_hit_reaction(call,enemy,rank,frontier);
@@ -6361,8 +6379,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&(own_wave||exhausted_transform||registered_transform_triangle(entry,body,player)||
         ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
-    const int thrown_box=call->effect==0x36&&dependency==0x227&&half(p+0x640)==9&&
-        entry->b.work&&entry->b.work->room==0x101;
+    const int thrown_box=call->effect==0x36&&thrown_prop_take(enemy,body);
     if(manager_active&&!heat_wave&&!own_wave){
         if(!enemy&&!devil)return stop(frontier,0x271810);
         const gh_title_player_view *source = NULL;
@@ -6375,14 +6392,13 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
             word(source->bytes + 0x214) == vtable && !power && word(body->bytes + 0x40) == UINT32_MAX;
         /* 271CA8 branches on the enemy manager, including when a scene prop
          * supplied the already validated Take. */
-        const int box=thrown_box&&half(source->bytes+0x2fe)==0x30a&&
-            source->original_vtable214==0x4238d8&&word(source->bytes+0x214)==0x4238d8;
+
         const int arena_counter = enemy&&word(body->bytes + 0x40) == UINT32_MAX &&
             r103_counter_collateral(enemy,source,power);
         const int devil_contact = enemy&&word(body->bytes + 0x40) == UINT32_MAX &&
             r100_devil_contact(enemy,source,power);
         const int source_recoil=devil&&r100_devils_stamp10_recoil(entry,body,source);
-        if ((!enemy&&!source_recoil)||(!scenery&&!box&&!source_recoil&&
+        if ((!enemy&&!source_recoil)||(!scenery&&!thrown_box&&!source_recoil&&
             !(enemy&&r100_counter_collateral(enemy,p,source,power))&&!arena_counter&&!devil_contact))
             return stop(frontier, 0x271810);
         /* The positive manager arm always creates CORE0:C. Only active
@@ -6710,8 +6726,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int grenade=call->effect==0x30&&take_effect==0x30&&
         !gh_hitarea_object_last_hit_actor(body,&grenade_source)&&
         r101_grenade_contact(enemy,grenade_source,take_effect,(uint32_t)take_power);
-    const int thrown_box=call->effect==0x36&&dependency==0x227&&half(p+0x640)==9&&
-        enemy->entry.b.work&&enemy->entry.b.work->room==0x101;
+    const int thrown_box=call->effect==0x36&&thrown_prop_take(enemy,body);
     const gh_title_player_view *recoil_source=NULL;
     const int recoil=call->effect==0x2e&&word(body->bytes+0x40)==UINT32_MAX&&
         !gh_hitarea_object_last_hit_actor(body,&recoil_source)&&
@@ -6738,11 +6753,10 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
             word(source->bytes + 0x214) == vtable && !power && word(body->bytes + 0x40) == UINT32_MAX;
         /* 271CA8 branches on the enemy manager, including when a scene prop
          * supplied the already validated Take. */
-        const int box=thrown_box&&half(source->bytes+0x2fe)==0x30a&&
-            source->original_vtable214==0x4238d8&&word(source->bytes+0x214)==0x4238d8;
+
         const int arena_counter = word(body->bytes + 0x40) == UINT32_MAX &&
             r103_counter_collateral(enemy,source,power);
-        if (!scenery && !box && !grenade && !shockwave && !catapult && !om307 && !command7 && !r100_counter_collateral(enemy,p,source,power) && !arena_counter && !recoil &&
+        if (!scenery && !thrown_box && !grenade && !shockwave && !catapult && !om307 && !command7 && !r100_counter_collateral(enemy,p,source,power) && !arena_counter && !recoil &&
             !(word(body->bytes + 0x40) == UINT32_MAX && r100_devil_contact(enemy,source,power)))
             return stop(frontier, 0x271810);
         /* The positive manager arm always creates CORE0:C. Only active

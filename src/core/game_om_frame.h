@@ -103,6 +103,8 @@ const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
 /* Resolve the registered OM338 owner from its canonical factory/model-root
  * view. Equal copied descriptors and objects from another pool are rejected. */
+const gh_om_object *gh_om_thrown_owner(const gh_room_pools *,const gh_boot_work *,
+ const gh_title_player_view *);
 const gh_om_object *gh_om338_break_owner(const gh_room_pools *,const gh_title_player_view *actor);
 /* Actual1BD430 contact consumer. Call once per original occurrence. */
 gh_object_step_status gh_om_frame_contacts_001bd430(gh_om_frame_state *,uint32_t *frontier);

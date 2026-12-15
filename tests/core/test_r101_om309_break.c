@@ -226,6 +226,18 @@ static int verify(int argc,char **argv,uint16_t kind)
  CHECK(object->resource.file_extent==(cylinder?resource_size:21472)&&object->source.index==physical&&object->registered);
  CHECK(word(actor+0x560)==0xffff&&word(actor+0x5ec)==0&&half(actor+0x5f6)==0);
  const gh_om_factory *(*owner)(const gh_actor_model *)=cylinder?cylinder_owner:gh_om309_break_factory;
+ if(!cylinder){
+  const uint32_t flags=word(actor+0x5b0);
+  put_word(actor+0x5b0,flags|4u);put_word(actor+0x2f4,0x10100);
+  CHECK(gh_om_thrown_owner(&pools,&work,&object->view)==object);
+  gh_title_player_view clone=object->view;
+  CHECK(!gh_om_thrown_owner(&pools,&work,&clone));
+  put_word(actor+0x2f4,0x10200);
+  CHECK(!gh_om_thrown_owner(&pools,&work,&object->view));
+  put_word(actor+0x2f4,0x10100);put_word(actor+0x5b0,flags&~4u);
+  CHECK(!gh_om_thrown_owner(&pools,&work,&object->view));
+  put_word(actor+0x2f4,0);put_word(actor+0x5b0,flags);
+ }
  CHECK(!owner(&state->common.model));put_word(actor+0x2f4,2);
  CHECK(owner(&state->common.model)==&factory);
  gh_actor_model copy=state->common.model;CHECK(!owner(&copy));
