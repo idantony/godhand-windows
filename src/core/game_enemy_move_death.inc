@@ -1031,7 +1031,19 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         /* 25E630 unconditionally calls 26B1E8. The live room object has
          * no guest 6EC pointer. A retry after detach must finish 1CF4A8. */
         if(word(p+0x6ec))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(room_pickup_pending(runtime->timers)){
+        if(runtime->timers&&runtime->timers->held){
+            /* 253E6C's draw can leave the original attachment in place.
+             * 25E630 always drops it. Retry the same typed 1CF4A8 even
+             * after detach has already cleared the parent link. */
+            if(!registered_md1_recovery(s,p)||!registered_default_death_owner(s,p)||
+               word(p+0x2f4)!=0x102||half(p+0x54a)||!(half(p+0x3ac)&0x10u)||
+               !bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)||
+               !completed_registered_motion_call(s,0,5,2*p[0x17c3]))
+                return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
+            const gh_actor_motion_status drop=gh_enemy_timers_drop_equipped_0026b1e8(
+                &enemy->timers,&enemy->entry,enemy->b.actors,&pc);
+            if(drop)return stop(s,pc?pc:0x26b1e8,drop);
+        }else if(room_pickup_pending(runtime->timers)){
             if(!enemy||runtime->timers!=&enemy->timers||!registered_default_death_owner(s,p)||
                !enemy->timers.room_weapon_handle||
                (!enemy->timers.room_weapon_drop_stage&&!gh_enemy_room363_attached(enemy)))

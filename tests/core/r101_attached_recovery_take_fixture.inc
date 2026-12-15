@@ -220,8 +220,12 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
   CHECK(!bind_r101_attached_test_item(enemy,&held));
  }
  CHECK(!check_r101_attached_recoveries(enemy,player,held,&drop));
- if(!combo)CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&drop,1));
  if(combo)CHECK(!check_r101_attached_drop(enemy,held,disc,room_bundle));
+ else{
+  CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&drop,1));
+  CHECK(!gh_enemy_timers_release_native(&enemy->timers)&&!bind_r101_attached_test_item(enemy,&held));
+  CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&drop,2));
+ }
  CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;
  memcpy(init->enemies+0x514,&manager,4);init->random=random;*m=motion;entry->request=request;entry->b.work->room=room;
  for(unsigned j=0;j<model->part_count;j++)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);

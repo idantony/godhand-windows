@@ -1,5 +1,6 @@
 /* Two 253DE8 entries. Use the real 78C retake for detach at the end
- * of the fixture, after both 4CC mirrors have reused the attachment. */
+ * of the fixture, after both 4CC mirrors have reused the attachment.
+ * detach 1 releases at 253E6C, 2 retains to the mandatory 25E630 call. */
 typedef struct {
  gh_actor_motion motion;gh_game_mt mt;gh_enemy202_hit_call call;uint8_t actor[0x1944];
 } md1_combo_fall_snapshot;
@@ -45,9 +46,10 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  gh_game_mt next=post->mt;uint32_t draw;
  /* The isolated impact stops at phase 10. Replay the observed MT cursor
   * after the remaining services, run80/alt 2073 and run80/turn 1983. */
- for(unsigned i=0;i<(detach?1u:8u);i++)CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+ /* The adjacent MT cursor is a branch test for the retained case. */
+ for(unsigned i=0;i<(detach?(unsigned)detach:8u);i++)CHECK(!gh_game_mt_next_0030f348(&next,&draw));
  init->random=next;
- CHECK(!gh_game_mt_next_0030f348(&next,&draw)&&draw==(detach?2455308016u:3149911541u));
+ CHECK(!gh_game_mt_next_0030f348(&next,&draw)&&draw==(detach==2?2909310577u:detach?2455308016u:3149911541u));
  gh_enemy202_hit_call hit=post->call;hit.phase=12;
  for(unsigned fault=0;fault<8;fault++){
   gh_enemy202_move bad={.stage=8,.damage=hit};
@@ -81,7 +83,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  m->b.effect=attached_release;m->b.context=&release;
  p[0x570]=65;p[0x571]=1;memcpy(p+0x574,&(uint32_t){2},4);
  gh_enemy202_move move={.stage=8,.damage=hit,.impact_bindings=impact};
- if(detach){
+ if(detach==1){
   gh_game_scene_tables *actors=enemy->b.actors;
   CHECK(actors&&actors->actors_ready);actors->actors_ready=0;
   for(unsigned retry=0;retry<2;retry++)
@@ -95,7 +97,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
     detach,side,move.frontier,move.state1_phase,init->random.index,move.reaction_resource_offset);
  CHECK(result&&move.frontier==0x306200&&release.attempts==1&&move.state1_phase==7&&
     move.reaction_resource_offset==row&&!audio.issued&&!memcmp(&next,&init->random,sizeof(next)));
- CHECK(detach?gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held:
+ CHECK(detach==1?gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held:
     gh_enemy_timers_held_weapon_runtime(&enemy->timers)==held);
  move.substate67_motion.flags^=2;
  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes)&&move.frontier==0x253de8&&
@@ -123,7 +125,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   }
   if(!detach&&frame==2)CHECK(!check_md1_retake(enemy,&player->view,held));
   if(!detach&&frame==3)CHECK(!check_md1_ground_take(enemy,&player->view,row));
-  if(detach&&frame==2){
+  if(detach==1&&frame==2){
    gh_enemy202_hit_call again={0};uint32_t pc=0;
    memset(p+0x54c,0,4);memcpy(p+0x17ca,&(uint16_t){7},2);
    int rc=gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc);
@@ -134,6 +136,24 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   }
   if(frame==13)CHECK(move.death_effect_create.complete&&move.death_effect_create.request.index==2);
   CHECK(!gh_se_voice_update(rig.voices));
+ }
+ if(detach==2){
+  gh_game_scene_tables *actors=enemy->b.actors;
+  const gh_game_mt before=init->random;
+  CHECK(actors&&actors->actors_ready&&death_half(p+0x54a)==0&&word(p+0x17ac)==2);
+  actors->actors_ready=0;
+  move=(gh_enemy202_move){.stage=8,.impact_bindings=impact};
+  for(unsigned attempt=0;attempt<2;attempt++){
+   result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
+   if(move.frontier!=0x131e10)fprintf(stderr,"MD1 death drop pc%X phase%u held%u\n",
+      move.frontier,move.death_phase,enemy->timers.room_weapon_drop_stage);
+   CHECK(result&&move.frontier==0x131e10&&!move.death_phase&&enemy->timers.room_weapon_drop_stage==1&&
+     !memcmp(&before,&init->random,sizeof(before)));
+  }
+  actors->actors_ready=1;
+  result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
+  CHECK(move.death_phase&&!enemy->timers.room_weapon_drop_stage&&
+    gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held&&gh_registered_em03_loose361(entry,held));
  }
  if(!detach){
   CHECK(p[0x436]&&(death_half(p+0x3ac)&0x200));
