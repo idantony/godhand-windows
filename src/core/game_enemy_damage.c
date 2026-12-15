@@ -1085,6 +1085,22 @@ static int default_falling_sample(const gh_enemy_actor *enemy,const uint8_t *p)
     arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,m->flags,3,4);
 }
 
+/* 20B528 checks bit 8 before bit 4. At frame 13 both intervals
+ * of 5E0/5E8 are active. 257D30 then replaces that fall by a held
+ * get-up clip. CA90 can restart 0701 before a new C1 is issued. */
+static int default_held_ground_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned state=word(p+0x2f4),flags=half(p+0x3ac);
+ const int post=state==0x701||state==0x1401;
+ if(!(flags&8)||!owned_reaction_invocation(enemy)||p[0x436]||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ if((state==0x10701||post)&&word(p+0x16d0)==0x04201002u)
+    return arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,m->flags,3,flags);
+ return (state==0x10d01||post)&&word(p+0x16d0)==0x04200002u&&
+    arena_motion_sample_flags(m,p,(flags&0x200)?0x7a4:0x7ac,10,m->flags,1,flags);
+}
+
 /* Give12 during the first interval of 253F04's 5E0. The selector-2
  * roll at 20DA18 either retains the fall or restores HP and enters 0901.
  * A later sample may be reached after the attacking player has moved. */
@@ -1334,6 +1350,7 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     word(p+0x16d4)!=0x08000000u||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned state=word(p+0x2f4);
+ if(effect==0x12&&p[0x17b8]==1&&default_held_ground_sample(enemy,p))return 1;
  if(effect==0x12&&state==0x10701&&word(p+0x16d0)==0x04201002u&&p[0x17b8]==1)
     return default_falling_sample(enemy,p);
  /* 23B094..23B240 selects 7C4/7C8 for both variants. 274238
@@ -1384,7 +1401,12 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
        return state==(number(p+0x173c)>0?0x01006900u:0x6f00u)&&hp>12&&hp<=half(p+0x548)&&
           word(p+0x17ac)==hp&&word(p+0x17b4)==12;
     }
-    if(word(p+0x2f4)==0x10701){
+    if((half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p)){
+       const unsigned state=word(p+0x2f4),hp=half(p+0x54a),power=word(p+0x17b4),prior=word(p+0x17ac);
+       if(!hp||prior>half(p+0x548))return 0;
+       if(state==0x701||state==0x1401)return power==12&&prior==hp+(state==0x701?12u:0u);
+    }
+    if(word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01){
        const unsigned hp=half(p+0x54a),power=word(p+0x17b4),prior=word(p+0x17ac);
        return hp&&prior<=half(p+0x548)&&(power==12||power==24)&&
           (prior==hp+power||(prior==hp&&half(p+0x17ca)==10));
@@ -4700,7 +4722,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * threshold after CAC8. D398 has no rank-one draw. */
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
     const int attached_hurt=attached&&word(p+0x2f4)==0x10101u;
-    const int attached_fall=attached&&word(p+0x2f4)==0x10701u;
+    const int attached_ground=attached&&(half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p);
+    const int attached_fall=attached&&(word(p+0x2f4)==0x10701u||attached_ground);
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
     /* The lethal Give12 table precedes CAC8 and D398 for both ranks.
      * Keep the other attachment and Heat profiles nonlethal. */
@@ -5289,7 +5312,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
-        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||slide_ground||twin_ground)&&
+        const int grounded_kick=(md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground)&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
         if(corpse_sequence||grounded_kick){
