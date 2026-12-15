@@ -22,6 +22,10 @@ typedef struct gh_om_item_heat_benefit {
  gh_actor_attached_sound *sound_source,*sound_owner;
  uint8_t stage,bound,full,complete,cancelled;
 } gh_om_item_heat_benefit;
+/* Typed direct request from the live stage-3 roulette benefit. */
+int gh_om_item_roulette_sound_owner(const gh_om_item_heat_benefit *);
+gh_actor_motion_status gh_actor_attached_sound_roulette(const gh_om_item_heat_benefit *,uint32_t *,uint32_t *);
+gh_voice_status gh_se_voice_request_roulette(const gh_om_item_heat_benefit *,gh_se_attached_probe,gh_se_attached_random,uint32_t *);
 /* Exact registered E2 benefit owner, independent of constructor capability. */
 int gh_om_item_heat_benefit_owner(const gh_om_factory *,const gh_title_player_view *,const gh_om_object **);
 /* 1C0678 registered E0/E1/DE and E2 share 1C2408 and the pending player

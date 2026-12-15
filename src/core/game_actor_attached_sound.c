@@ -1,4 +1,5 @@
 #include "game_actor_attached_sound.h"
+#include "game_om_item_benefit.h"
 #include "enemy_se_banks.h"
 #include <string.h>
 static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
@@ -14,6 +15,18 @@ static gh_voice_status probe(void*opaque,const float*position,int check_seh,gh_s
  env.scene_tables=s->scene_tables;
  *out=env;return GH_VOICE_OK;}
 gh_voice_status gh_actor_attached_sound_bind(gh_actor_attached_sound*s,const gh_actor_attached_sound_bindings*b){if(!s||!b||!b->voices||!b->control||!b->scene||!b->work||!b->random||!b->control->initialized||!b->scene->startup_bound||b->scene->control!=b->control||!gh_se_voice_uses_registry(b->voices,b->scene->registry))return GH_VOICE_ARGUMENT;if(s->bound)return s->b.voices==b->voices&&s->b.control==b->control&&s->b.scene==b->scene&&s->b.work==b->work&&s->b.random==b->random?GH_VOICE_OK:GH_VOICE_ARGUMENT;s->b=*b;s->bound=1;s->frontier=0;return GH_VOICE_OK;}
+gh_actor_motion_status gh_actor_attached_sound_roulette(const gh_om_item_heat_benefit *c,
+ uint32_t *handle,uint32_t *frontier)
+{
+ if(!c||!c->sound_owner||!handle||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
+ gh_actor_attached_sound *s=c->sound_owner;*handle=*frontier=0;
+ const gh_voice_status status=gh_se_voice_request_roulette(c,probe,random_word,handle);
+ s->detail=(int)status;s->frontier=gh_se_voice_frontier(s->b.voices);
+ if(!status)return GH_ACTOR_MOTION_OK;
+ *frontier=s->frontier?s->frontier:0x2cba48;
+ return status==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:
+     status==GH_VOICE_ARGUMENT||status==GH_VOICE_BOUNDS?GH_ACTOR_MOTION_ARGUMENT:GH_ACTOR_MOTION_CALLEE;
+}
 gh_actor_motion_status gh_actor_attached_sound_motion(void *opaque,const gh_motion_sound_request *r,
  uint32_t *handle,uint32_t *f)
 {

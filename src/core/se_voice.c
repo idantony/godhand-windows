@@ -52,6 +52,7 @@ struct voice {
  uint8_t registered_em00_parry,registered_r103_md1_deflect,registered_r103_md2_deflect,registered_r103_md2_air,registered_r103_boss_air;gh_object_view parry_resource;
  uint8_t registered_critical;gh_object_view critical_resource;
  gh_object_view item_spawn_resource;
+ uint32_t roulette_item_handle;
  size_t default_knockdown_resource_bytes;
  uint8_t registered_finite_voice,registered_recoil_sequence,finite_sample_descriptor[16];
  size_t finite_resource_bytes,finite_sample_tail_bytes;
@@ -4423,13 +4424,10 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data)==0x23fa0&&w(descriptor.data+4)==16000;
  const gh_actor_model *pickup_model=candidate->model;
  const unsigned pickup_room=pickup_model&&pickup_model->work?pickup_model->work->room:0;
- /* 1C125C and 1C12E0 also issue CORE DF on the ordinary PL00 owner,
-  * independent of the attack-boost timer. Verify the SES and sample below. */
- const int direct_pickup=candidate->direct_request&&player&&pickup_model->work&&pickup_model->ready&&
-    pickup_model->native_identity==pickup_model&&pickup_model->root.size>=0x15f8&&
-    w(player+0x214)==0x41d220&&pickup_model->pools&&pickup_model->parts_ready;
+ /* Only 1C11E4/1C125C/1C12E0's admitted benefit may add the second
+  * player cue source. Ordinary direct requests keep their original gates. */
  const int boost_or_heal_cue=program==0x17&&candidate->requested_program==0xdf&&player&&
-    (direct_pickup||((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&
+    (candidate->roulette_item_handle||((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&
       pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
  /* Original1C1370 also requests the same global CORE DE ->PL00 row16.
   * Its complete player/descriptor/sample certificate below is room independent. */
@@ -4439,7 +4437,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int pickup_d3_cue=program==11&&candidate->requested_program==0xd3&&
     pickup_model&&pickup_model->work;
  const int currency_cue=program==12&&candidate->requested_program==0xd4&&
-    (direct_pickup||(pickup_room>=0x100&&pickup_room<=0x103));
+    (candidate->roulette_item_handle||(pickup_room>=0x100&&pickup_room<=0x103));
  const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&
     (pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
  const int partial_heal_cue=program==10&&candidate->requested_program==0xd2&&
@@ -5800,7 +5798,7 @@ static int retained_long_grab_death_proof(const gh_se_voice_engine *s,const void
  }
  return 0;
 }
-static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin,const char **disposition){
+static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*owner,const void*key,gh_actor_model*model,int32_t part,int16_t bank,int16_t program,uint32_t flags,int32_t delay,gh_se_attached_probe probe,void*probe_context,gh_se_attached_random random,void*random_context,uint32_t*handle,const gh_sequence_sound_proof *origin,int resolved_origin,const gh_om_item_heat_benefit *roulette,const char **disposition){
  if(!owner||!key||!model||!probe||model->native_identity!=model||!model->bound||!model->parts_ready||!model->root.bytes||model->root.size<0x5ac||part < -1||(part>=0&&(uint32_t)part>=model->part_count))return GH_VOICE_ARGUMENT;
  if(flags||delay)return unsupported(s,0x2cdff0);
  gh_object_source_witness birth_source={0};int birth_source_known=0;
@@ -5819,6 +5817,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   birth_source_known=1;
  }
  unsigned index=64;for(unsigned i=0;i<64;i++)if(s->voices[i].used==2&&s->voices[i].source_owner==owner&&s->voices[i].request_key==key){index=i;break;}
+ if(index!=64){
+  const struct voice *v=s->voices+index;
+  if(!!v->roulette_item_handle!=!!roulette||(roulette&&
+      (v->roulette_item_handle!=roulette->handle||v->object_factory!=roulette->bindings.factory||
+       !same_finite_source(&v->item_spawn_resource.source,&roulette->source))))
+   return unsupported(s,0x2cbf78);
+ }
  /* This literal R103 producer is274238(arg1), after its01006900 store.
   * Do not let the generic CORE fallback admit a fresh wrong-phase/owner cue. */
  if(index==64&&!origin&&!bank&&program==0x7c&&model->work&&model->work->room==0x103&&
@@ -5860,6 +5865,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(item_spawn){
    v->registered_item_spawn=1;v->object_factory=item_factory;
    v->object_handle=item_spawn->handle;v->item_spawn_resource=item_spawn->resource;
+  }
+  if(roulette){
+   /* The sound belongs to PL00. Retain the issuer for pending retries
+    * without attaching playback to the lifetime of the collected item. */
+   v->roulette_item_handle=roulette->handle;v->object_factory=roulette->bindings.factory;
+   v->item_spawn_resource=roulette->object->resource;
   }
 
   if(!origin&&!bank&&(program==1||program==0x121)&&
@@ -6328,7 +6339,8 @@ static void trace_sequence_sound_failure(const gh_motion_sound_request *request,
 static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void *owner,
  const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
  uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
- gh_se_attached_random random,void *random_context,uint32_t *handle,const gh_sequence_sound_proof *origin,int resolved_origin)
+ gh_se_attached_random random,void *random_context,uint32_t *handle,const gh_sequence_sound_proof *origin,int resolved_origin,
+ const gh_om_item_heat_benefit *roulette)
 {
  if(!s||!handle)return GH_VOICE_ARGUMENT;
  *handle=0;
@@ -6338,7 +6350,7 @@ static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void 
  if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_VOICE_PLATFORM;}
  const char *disposition="request_failed";
  gh_voice_status status=attached_request_body(s,owner,key,model,part,bank,program,
-     flags,delay,probe,probe_context,random,random_context,handle,origin,resolved_origin,&disposition);
+     flags,delay,probe,probe_context,random,random_context,handle,origin,resolved_origin,roulette,&disposition);
  if(fesetenv(&env))return GH_VOICE_PLATFORM;
  /* This opt-in request receipt reports preparation, separately from playback. */
  {
@@ -6373,11 +6385,20 @@ static gh_voice_status request_attached_origin(gh_se_voice_engine *s,const void 
 }
 
 
+gh_voice_status gh_se_voice_request_roulette(const gh_om_item_heat_benefit *c,
+ gh_se_attached_probe probe,gh_se_attached_random random,uint32_t *handle)
+{
+ if(!gh_om_item_roulette_sound_owner(c))return GH_VOICE_ARGUMENT;
+ gh_actor_attached_sound *owner=c->sound_owner;
+ return request_attached_origin(owner->b.voices,owner,&c->sound,c->sound.model,-1,0,c->sound.program,
+     0,0,probe,owner,random,owner,handle,NULL,0,c);
+}
+
 gh_voice_status gh_se_voice_request_attached(gh_se_voice_engine *s,const void *owner,
  const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
  uint32_t flags,int32_t delay,gh_se_attached_probe probe,void *probe_context,
  gh_se_attached_random random,void *random_context,uint32_t *handle)
-{return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,NULL,0);}
+{return request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,NULL,0,NULL);}
 
 gh_voice_status gh_se_voice_request_attached_sequence(gh_se_voice_engine *s,const void *owner,
  const void *key,gh_actor_model *model,int32_t part,int16_t bank,int16_t program,
@@ -6432,7 +6453,7 @@ gh_voice_status gh_se_voice_request_attached_sequence_resolved(gh_se_voice_engin
   trace_sequence_sound_failure(request,model,part,bank,program,flags,delay,claims_sequence,valid,resolved_origin);
   return GH_VOICE_UNSUPPORTED;
  }
- gh_voice_status status=request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL,resolved_origin);
+ gh_voice_status status=request_attached_origin(s,owner,key,model,part,bank,program,flags,delay,probe,probe_context,random,random_context,handle,valid?&proof:NULL,resolved_origin,NULL);
  if(status)trace_sequence_sound_failure(request,model,part,bank,program,flags,delay,claims_sequence,valid,resolved_origin);
  return status;
 }

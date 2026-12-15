@@ -99,9 +99,24 @@ static void check_orb_benefit(gh_disc *disc,gh_om_factory *factory,gh_om_object 
    pc==0x2cba48&&award.sound.bank==0&&award.sound.program==program);
  /* 12C530 was already sampled before the provider stalled. */
  e2_put(raw+0x15f4,0x1000);award.sound_source=&source;
+ const uint32_t gain=control.gain_bits[0];control.gain_bits[0]=0;
+ C(gh_om_item_registered_benefit_001c0678(&award,&bindings,&object->view,&pc)==GH_OBJSTEP_UNSUPPORTED&&
+    pc==0x375630&&gh_om_item_roulette_sound_owner(&award)&&gh_se_voice_attached_reservations(voices)==1);
+ control.gain_bits[0]=gain;
+ gh_om_item_heat_benefit copied=award;
+ C(!gh_om_item_roulette_sound_owner(&copied));
+ award.handle++;C(!gh_om_item_roulette_sound_owner(&award));award.handle--;
+ award.sound.program^=1;C(!gh_om_item_roulette_sound_owner(&award));award.sound.program^=1;
+ object->resource.source.generation++;
+ C(!gh_om_item_roulette_sound_owner(&award));object->resource.source.generation--;
+ /* Even the same provider and exact request pointer cannot resume this
+  * registration through the untyped player sound path. */
+ uint32_t forged=0;
+ C(gh_actor_attached_sound_motion(&source,&award.sound,&forged,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    pc==0x2cbf78&&!forged&&gh_se_voice_attached_reservations(voices)==1);
  const gh_object_step_status status=gh_om_item_registered_benefit_001c0678(&award,&bindings,&object->view,&pc);
  if(status)fprintf(stderr,"ORB %x award status%u pc%X\n",kind,status,pc);
- C(!status&&award.complete&&award.sound_handle);
+ C(!status&&award.complete&&award.sound_handle&&!gh_om_item_roulette_sound_owner(&award));
  const int16_t *pcm=NULL;size_t frames=0;
  C(!gh_se_voice_pcm_view(voices,birth,&pcm,&frames)&&frames);
  C(!gh_se_voice_pcm_view(voices,award.sound_handle,&pcm,&frames)&&frames);

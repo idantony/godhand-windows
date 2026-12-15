@@ -32,6 +32,26 @@ static int actual_player(const gh_om_item_heat_benefit_bindings *b)
  return model->root.bytes==player->view.bytes&&model->root.size==player->view.size&&
     model->root.alias_f0==player->view.alias_f0&&model->work==b->work&&model->pools==b->factory->bindings.pools;
 }
+int gh_om_item_roulette_sound_owner(const gh_om_item_heat_benefit *c)
+{
+ if(!c||c->identity!=c||!c->bound||c->stage!=3||c->cancelled||c->complete||!c->handle||
+    !c->sound_owner||c->sound_source!=c->sound_owner||!c->sound_owner->bound)return 0;
+ const gh_om_item_heat_benefit_bindings *b=&c->bindings;
+ const gh_motion_sound_request *r=&c->sound;
+ const unsigned orbs=gh_om_roulette_orbs(c->source.kind);
+ if(!orbs||!b->factory||!b->init||!b->work||!b->save.bytes||b->save.size<GH_CORE_SAVE_BYTES||
+    b->factory->bindings.work!=b->work||!actual_player(b)||
+    c->sound_owner->b.work!=b->work||c->sound_owner->b.random!=&b->init->random||
+    r->actor!=&b->player->view||r->model!=b->player_model||r->bank||r->program!=(orbs==1?0xd4:0xdf)||
+    r->part||r->other_actor||r->argument7||r->argument8||r->sequence_owner||r->sequence_surface||
+    r->sequence_record_index||memcmp(r->sequence_record,(uint8_t[12]){0},12))return 0;
+ void *live=NULL;const gh_om_object *o=NULL;
+ return !gh_room_object_lookup(b->factory->bindings.pools,c->handle,GH_ROOM_OBJECT_OM,b->factory,&live)&&
+    live&&live==c->object&&benefit_owner(b->factory,&c->object->view,c->source.kind,&o)&&o==c->object&&
+    o->handle==c->handle&&o->initialization->bindings->init==b->init&&
+    o->initialization->bindings->save.bytes==b->save.bytes&&o->initialization->bindings->save.size==b->save.size&&
+    !gh_game_objects_validate_source(o->resource_manager,&c->source,o->resource.bytes,o->resource.file_extent);
+}
 static int same_bindings(const gh_om_item_heat_benefit_bindings *a,const gh_om_item_heat_benefit_bindings *b)
 {
  return a->factory==b->factory&&a->init==b->init&&a->work==b->work&&a->save.bytes==b->save.bytes&&
@@ -122,7 +142,8 @@ static gh_object_step_status benefit(gh_om_item_heat_benefit *c,
   if(c->sound_owner&&c->sound_owner!=c->sound_source)return stop(c,0x2cba48,pc,GH_OBJSTEP_ARGUMENT);
   c->sound_owner=c->sound_source;
   uint32_t handle=0,next=0;
-  const gh_actor_motion_status status=gh_actor_attached_sound_motion(c->sound_source,&c->sound,&handle,&next);
+  const gh_actor_motion_status status=orbs&&!c->sound.bank?gh_actor_attached_sound_roulette(c,&handle,&next):
+      gh_actor_attached_sound_motion(c->sound_source,&c->sound,&handle,&next);
   if(status)return stop(c,next?next:0x2cba48,pc,status==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
   c->sound_handle=handle;c->stage=4;c->complete=1;
  }
