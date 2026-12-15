@@ -11290,6 +11290,33 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     return advance_state0_tail(s,p);
 }
 
+/* 20D398 restores HP and returns false to Take. 23E6B0 must consume
+ * that invocation once, then follow the issued C1 across later ticks. */
+static int boss_counter_entry(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_hitarea_object *body=&s->enemy->hitareas.units[0];
+    const gh_title_player_view *source=NULL;gh_title_player_view *owner=NULL;
+    if(s->damage.phase!=5||s->damage.reacted||s->damage.effect!=0x12||
+       word(p+0x17ac)!=half(p+0x54a)||word(p+0x17b4)!=12||
+       word(p+0x17c4)!=UINT32_MAX||half(p+0x17c8)||(half(p+0x3ac)&0x12c)||
+       !s->enemy->hitareas.created[0]||body->fallback||body->group!=2||
+       body->state!=entry->b.init||!body->bytes||body->size<0x64||
+       gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
+       gh_hitarea_object_last_hit_actor(body,&source)||source!=s->player||
+       source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||
+       half(source->bytes+0x2fe)!=0x100||
+       word(body->bytes+0x40)||half(body->bytes+0x44)!=10||half(body->bytes+0x46)!=0x12||
+       word(body->bytes+0x4c)!=12||word(body->bytes+0x60)!=3)return 0;
+    /* Opening a C1 clears the previous original_call before its effects
+     * are released. The BIND retry validates the outstanding call instead. */
+    if(s->substate67_motion.active)return 1;
+    /* Both observed Take sources retain a completed original binding:
+     * EM14's 10A8 idle and EM15's 1248 recoil. */
+    return (bound_recovery_row(s,0x10a8)&&completed_registered_motion_call(s,0,10,0))||
+           (bound_recovery_row(s,0x1248)&&completed_registered_motion_call(s,0,2,0));
+}
+
 /* The EM02/EM03 branch of the original Take counter opens the common
  * dodge clip at sample two, then chooses a fresh attack at its SEQ gate. */
 static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,uint8_t *p)
@@ -11303,9 +11330,28 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     const int opening_em03=work->room==0x100&&word(p+0x564)==0x203&&
         half(p+0x640)==19&&!p[0x1650];
     const int north=r100_west_em00_patrol(work,p);
-    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north)||p[0x2f7]||
+    const int boss=r103_arena_boss(&enemy->entry);
+    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!boss)||p[0x2f7]||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(boss){
+        const gh_actor_motion_bindings *b=&motion->b;
+        const unsigned stage=s->substate67_stage;
+        const int opening=!p[0x2f6]&&(!stage||stage==OPEN||stage==BIND);
+        const int tail=(stage==ROTATE||stage==TRANSLATE||stage==GIVE||(stage>=5&&stage<=38))&&
+            (word(p+0x2f4)==0x1500||word(p+0x2f4)==0x1600);
+        if(actor->size<0x1898||p[0x1650]!=15||!positive_hp(p)||p[0x2f6]>1||
+           (!tail&&half(p+0x2f4)!=0x7000)||b->model!=&enemy->entry.initialize.model.model||
+           !gh_enemy_entry_model_has_registered_resource(b->model)||b->model->motion_owner!=motion||
+           b->work!=work||b->resource!=enemy->entry.resource.bytes||
+           b->resource_bytes!=enemy->entry.resource.file_extent||b->resource_bytes<0x3bc||
+           b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+           b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
+           (opening&&((stage!=BIND&&s->substate67_motion.active)||!boss_counter_entry(s,p)||heat_category(s)<2))||
+           (!opening&&(!completed_registered_motion_call(s,0x40000000u,2,p[0x17c3]?2:0)||
+              (!bound_recovery_row(s,0x3ac)&&!bound_recovery_row(s,0x3b4)))))
+            return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         put(p+0x16d4,word(p+0x16d4)|0x40000u);
@@ -11316,8 +11362,8 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         put(p+0x54c,0x40a00000u);
         stamp19_attack_parameters(p,20,0,0x37);
         s->reaction_resource_offset=0x3ac;
-        if((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north){
-            /* 23E784 draws once for unarmed EM00. At heat category three
+        if((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north||boss){
+            /* 43B578/57C send both bosses to EM00's 23E784 draw. At heat category three
              * or higher the even draw selects the alternate and cooldown ten. */
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
@@ -11332,6 +11378,15 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     if(s->substate67_stage==BIND){
         gh_actor_motion_call *call=&s->substate67_motion;
         const gh_object_view *resource=&enemy->entry.resource;
+        if(boss&&call->active){
+            const size_t row=s->reaction_resource_offset;
+            if((row!=0x3ac&&row!=0x3b4)||call->current!=motion||call->complete||!call->release_previous||
+               call->next.model!=motion->b.model||call->next.work!=work||
+               call->motion_offset!=word(resource->bytes+row)||call->candidate_offset!=word(resource->bytes+row+4)||
+               !gh_actor_motion_seek_start_for_motion(&call->next,call->motion_offset,call->candidate_offset,
+                  call->start_frame_bits,call->blend_frames,call->flags))
+                return stop(s,0x23eca4,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
         if(!call->active){
             const size_t row=s->reaction_resource_offset;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
@@ -11396,6 +11451,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         s->substate67_stage=ended||(half(p+0x3ac)&0x10u)?FINISH:ROTATE;
     }
     if(s->substate67_stage==FINISH){
+        /* 43B780/784 both dispatch to the 23EE04 rank test. */
         const unsigned rank=heat_category(s);
         if(!rank||rank>5)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t draw=1;

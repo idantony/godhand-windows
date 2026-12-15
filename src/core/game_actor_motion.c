@@ -737,6 +737,28 @@ static int registered_em0a_movement_motion(const gh_actor_motion_bindings *b,siz
  return 0;
 }
 
+/* 43B578/57C both select 23E784. The same draw that selected 3B4
+ * also changed the cooldown to ten before the sample-two seek. */
+static int registered_boss_counter_seek(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model||!b->model->root.bytes||b->model->root.size<=0x17c3||
+    !b->work||b->work->room!=0x103||start!=0x40000000u||blend!=2)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(rd(p+0x2f4)!=0x7000||p[0x1650]!=15||flags!=(p[0x17c3]?2u:0u)||
+    !half(p+0x54a)||half(p+0x54a)>=0x8000||rd(p+0x6ec)||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ const uint32_t cooldown=rd(p+0x54c);
+ const size_t row=cooldown==0x41200000u?0x3b4:0x3ac;
+ return (cooldown==0x40a00000u||cooldown==0x41200000u)&&
+    gh_enemy204_is_r103_entry(&e->request,b->work->room)&&e->request.entry_number<2&&
+    b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
+    span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+}
+
 /* 214DE0's shared EC/F0 call starts at zero or five by original variant. */
 static int registered_default_evade_motion(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
@@ -1003,6 +1025,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
+ if(root&&b->model->root.size>=0x568&&half(root+0x2fe)==0x204&&half(root+0x2f4)==0x7000&&
+    b->work&&b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))
+  return registered_boss_counter_seek(b,motion,candidate,start,blend,flags);
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
     root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
     registered_transform_row(b,0x1d60,motion,candidate))return 1;
@@ -1153,6 +1178,7 @@ int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  if(start_bits&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* Start zero uses157B98's ordinary root seeds, not the nonzero seek path. */
  if(start_bits&&registered_default_evade_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
+ if(start_bits&&registered_boss_counter_seek(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(b&&b->model&&b->model->root.bytes&&b->model->root.size>=0x300){
   const uint8_t *p=b->model->root.bytes;
   if(half(p+0x2fe)==0x100&&b->model->root.original_vtable214==0x41d220&&

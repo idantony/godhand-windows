@@ -1,0 +1,217 @@
+/* Component-boundary retry probes. The actor, old motion, Take, MT,
+ * selector, C1 and SEQ are real. No device or mixer is opened. */
+typedef struct {unsigned releases,sounds;} boss70_probe;
+static gh_actor_motion_status boss70_release(void *opaque,const gh_title_player_view *actor,
+ int32_t kind,uint32_t mode,uint32_t *pc)
+{
+ boss70_probe *probe=opaque;
+ if(!actor||kind!=321||mode!=2)return GH_ACTOR_MOTION_ARGUMENT;
+ if(!probe->releases++){*pc=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ *pc=0;return GH_ACTOR_MOTION_OK;
+}
+static gh_actor_motion_status boss70_sound(void *opaque,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ boss70_probe *probe=opaque;
+ if(!cue||!cue->sequence_owner||cue->program!=141)return GH_ACTOR_MOTION_ARGUMENT;
+ if(!probe->sounds++){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+/* Move's post-pose spring simulation owns a distinct MT word. */
+static int boss70_finish(gh_enemy202_move *move,const gh_cloth_step_bindings *cloth,
+ gh_player_shared_vector *pivot,gh_game_mt *expected)
+{
+ uint32_t draw;
+ CHECK(!gh_enemy204_move_bind_springs(move,cloth,pivot)&&!gh_game_mt_next_0030f348(expected,&draw));
+ const gh_actor_motion_status status=gh_enemy202_move_00208be0(move,move->enemy,move->player,move->elf,move->elf_bytes);
+ if(status)fprintf(stderr,"boss70 post pc%08X stage%u/%u\n",move->frontier,move->stage,move->substate67_stage);
+ CHECK(!status&&move->original_returned&&move->spring_frame.finish.complete&&
+  move->spring_frame.prefix.random_words[0]==draw&&!memcmp(expected,cloth->random,sizeof(*expected)));
+ return 0;
+}
+
+static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *init,
+ const uint8_t *elf,size_t elf_size,unsigned stamp)
+{
+ gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
+ CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
+  !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+ gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_object_view r=entry->resource;const gh_game_mt random=init->random;
+ const gh_actor_motion old=*m;const gh_actor_model model=*live.model;
+ uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size),*bound=malloc(actor->view.size);
+ uint8_t *parts=malloc(model.part_count*0x220u),raw[GH_TITLE_PLAYER_BYTES]={0};
+ uint8_t packet[0x64],heat[sizeof(init->heat)],*score=entry->b.save.bytes+0x1c;
+ const uint32_t old_score=word(score);
+ gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*previous=*source;
+ CHECK(saved&&bound&&parts&&gh_enemy_entry_model_has_registered_resource(live.model)&&
+  r.file_extent>=0x1250&&!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));memcpy(heat,init->heat,sizeof(heat));
+ for(unsigned i=0;i<model.part_count;i++)memcpy(parts+0x220*i,model.parts[i].bytes,0x220);
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
+ memcpy(raw+0x5e8,&(uint32_t){29},4);memcpy(player.view.alias_f0,(float[]){0,0,6},12);
+ const size_t prior=stamp?0x1248:0x10a8;
+ memcpy(p+0x2f4,&(uint32_t){stamp?0x0101:0},4);
+ gh_actor_motion_call bind={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+prior),
+  word(r.bytes+prior+4),0,stamp?2:10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ p[0x2f6]=1;memcpy(p+0x3ac,&(uint16_t){stamp?16:0},2);
+ memcpy(p+0x548,&(uint16_t){621},2);memcpy(p+0x54a,&(uint16_t){stamp?561:505},2);
+ memset(p+0x54c,0,4);memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
+ memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+ p[0x17bd]=p[0x17b9]=p[0x17bb]=1;p[0x17bc]=0;p[0x17ba]=2;
+ memcpy(p+0x760,&(float){1},4);memcpy(p+0x5a8,&(float){1},4);
+ memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
+ memcpy(body->bytes+0x40,&(uint32_t){0},4);memcpy(body->bytes+0x44,&(uint16_t){10},2);
+ memcpy(body->bytes+0x60,&(uint32_t){3},4);*source=&player.view;
+ const gh_game_camera identity=init->camera;gh_game_camera *old_camera=init->active_camera;
+ gh_game_pl_camera camera={0};
+ CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
+ gh_object_opacity_environment opacity={init,&camera,&player.view,1};
+ gh_cloth_templates tables={0};gh_cloth_runtime_globals globals={0};gh_player_shared_vector pivot={0};
+ uint8_t springs[0x1b80];
+ CHECK(enemy->tail.springs_ready&&enemy->tail.spring_records.pointer&&
+  !gh_cloth_templates_from_elf(&tables,elf,elf_size)&&!gh_cloth_templates_initialize_00100fb8(&tables,1,0xffff)&&
+  !gh_cloth_runtime_from_elf(&globals,elf,elf_size)&&!gh_cloth_runtime_initialize_00107de0(&globals,1,0xffff)&&
+  !gh_player_shared_vector_from_elf(&pivot,elf,elf_size));
+ memcpy(springs,enemy->tail.spring_records.pointer,sizeof(springs));
+ const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
+  .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+ memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
+ for(unsigned trial=0;trial<4;trial++){
+  memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
+  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
+  memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  const unsigned rank=trial==0?2:trial==3?5:3;
+  memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);
+  p[0x17c3]=trial&1;
+  gh_game_mt expected;unsigned seed;uint32_t counter,draw,finish;
+  for(seed=1;seed<4096;seed++){
+   gh_game_mt_seed_0030f2b0(&expected,seed);
+   CHECK(!gh_game_mt_next_0030f348(&expected,&counter)&&!gh_game_mt_next_0030f348(&expected,&draw));
+   for(unsigned i=0;i<(trial>=2?4u:3u);i++)CHECK(!gh_game_mt_next_0030f348(&expected,&finish));
+   if(!(counter&3u)&&(draw&1u)==(trial==1)&&(!(finish&3u))==(trial==2))break;
+  }
+  CHECK(seed<4096);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+  /* Resume at the ELF selector after navigation, supplied separately by
+   * the replay host. The registered Take below chooses the selector. */
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
+  CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
+   !move.damage.reacted&&move.damage.phase==5&&move.damage.effect==0x12&&word(p+0x2f4)==0x7000&&
+   !gh_game_mt_next_0030f348(&expected,&counter)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  boss70_probe probe={0};
+  m->b.effect=boss70_release;m->b.context=&probe;m->b.sound=boss70_sound;m->b.sound_context=&probe;
+  memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
+  if(!trial){
+   const gh_actor_motion prior_motion=*m;
+   for(unsigned bad=0;bad<10;bad++){
+    gh_enemy202_move reject=move;
+    if(bad==0)entry->resource.source.generation++;
+    if(bad==1)m->b.borrowed_resource_handle=1;
+    if(bad==2)m->original_call.release_previous=0;
+    if(bad==3)live.model->motion_owner=NULL;
+    if(bad==4)reject.damage.reacted=1;
+    if(bad==5)reject.damage.phase=0;
+    if(bad==6)body->bytes[0x44]=11;
+    if(bad==7)*source=NULL;
+    if(bad==8)p[0x17b4]=11;
+    if(bad==9)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x3b0);
+    CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
+     reject.frontier==0x23e6b0&&!reject.substate67_stage&&!probe.releases&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x54c)==0x40000000u);
+    entry->resource=r;*m=prior_motion;live.model->motion_owner=m;*source=&player.view;
+    body->bytes[0x44]=10;p[0x17b4]=12;
+   }
+  }
+  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size));
+  if(move.frontier!=0x306200)fprintf(stderr,"boss70 stamp%u trial%u open pc%08X ai%08X stage%u/%u releases%u\n",
+   stamp,trial,move.frontier,move.pending_ai_pc,move.stage,move.substate67_stage,probe.releases);
+  const int alternate=trial>=2;const size_t row=alternate?0x3b4:0x3ac;
+  CHECK(move.frontier==0x306200&&move.pending_ai_pc==0x23e6b0&&probe.releases==1&&
+   move.reaction_resource_offset==row&&word(p+0x54c)==(alternate?0x41200000u:0x40a00000u)&&
+   !gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  const gh_actor_motion_call pending=move.substate67_motion;
+  CHECK(pending.active&&!pending.complete&&pending.flags==2*p[0x17c3]&&pending.release_previous&&
+   pending.blend_frames==2&&pending.start_frame_bits==0x40000000u&&
+   pending.motion_offset==word(r.bytes+row)&&pending.candidate_offset==word(r.bytes+row+4));
+  CHECK(!gh_actor_motion_parameters_supported(&m->b,pending.motion_offset,pending.candidate_offset,
+   0,2,pending.flags)&&!gh_actor_motion_parameters_supported(&m->b,word(r.bytes+(alternate?0x3ac:0x3b4)),
+   word(r.bytes+(alternate?0x3b0:0x3b8)),0x40000000u,2,pending.flags));
+  for(unsigned bad=0;bad<6;bad++){
+   if(bad==0)move.substate67_motion.start_frame_bits=0;
+   if(bad==1)move.substate67_motion.blend_frames++;
+   if(bad==2)move.substate67_motion.flags^=2;
+   if(bad==3)move.substate67_motion.candidate_offset++;
+   if(bad==4)move.substate67_motion.next.borrowed_resource_handle=1;
+   if(bad==5)move.substate67_motion.release_previous=0;
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&
+    move.frontier==0x23eca4&&probe.releases==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+   move.substate67_motion=pending;
+  }
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
+  if(move.frontier!=0x2714e8)fprintf(stderr,"boss70 stamp%u trial%u resume pc%08X stage%u/%u releases%u\n",
+   stamp,trial,move.frontier,move.stage,move.substate67_stage,probe.releases);
+  CHECK(status&&move.frontier==0x2714e8&&!memcmp(&expected,&init->random,sizeof(expected))&&
+   !boss70_finish(&move,&cloth,&pivot,&expected));
+  CHECK(move.original_returned&&probe.releases==2&&word(p+0x2f4)==0x17000&&
+   m->original_call.complete&&m->motion.offset==pending.motion_offset&&m->sequence_offset==pending.candidate_offset&&
+   word(p+0x41c)==0x40000000u&&word(p+0x430)==(alternate?0x40400000u:0x40800000u)&&
+   word(p+0x5f0)==9&&!memcmp(&expected,&init->random,sizeof(expected)));
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
+  /* 3AC doubles the rate before frame ten, crossing the frame-three cue.
+   * The alternate starts at normal rate and has its first cue at four. */
+  memcpy(p+0x430,&(float){4},4);
+  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2cba48&&
+   probe.sounds==1&&word(p+0x5f0)==8);
+  m->original_call.candidate_offset++;
+  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x23e6b0&&
+   probe.sounds==1&&word(p+0x5f0)==8);
+  m->original_call.candidate_offset--;
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&
+   gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2714e8&&
+   !boss70_finish(&move,&cloth,&pivot,&expected)&&
+   probe.sounds==2&&word(p+0x5f0)==8&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(alternate){
+   gh_hitarea_object *give=&enemy->hitareas.units[4];uint8_t give_packet[0x60],geometry[4][0x1fc];
+   gh_collision_pair_shape shape[4];const uint8_t *node;
+   CHECK(give->size>=sizeof(give_packet));memcpy(give_packet,give->bytes,sizeof(give_packet));
+   for(unsigned i=0;i<4;i++){
+    CHECK(!gh_hitarea_node_at(&enemy->hitareas.units[i+1],0,&node,&shape[i]));
+    memcpy(geometry[i],shape[i].record,sizeof(geometry[i]));
+   }
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
+   memcpy(p+0x430,&(float){13},4);memcpy(p+0x76c,&(float){1},4);memset(p+0x16ec,0,4);
+   CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&
+    gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2714e8&&
+    !boss70_finish(&move,&cloth,&pivot,&expected)&&
+    (word(p+0x3ac)&0xffff)==0x81&&(word(shape[3].record)&2)&&
+    (word(give->bytes+0x46)&0xffff)==0x37&&word(give->bytes+0x4c)==20&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   for(unsigned i=0;i<4;i++)memcpy(shape[i].record,geometry[i],sizeof(geometry[i]));
+   memcpy(give->bytes,give_packet,sizeof(give_packet));
+  }
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
+  memcpy(p+0x430,&(float){alternate?30:10},4);
+  if(rank<5)CHECK(!gh_game_mt_next_0030f348(&expected,&finish));
+  CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x26ef60&&
+   word(p+0x2f4)==(trial>=2?0x1600u:0x1500u)&&(word(p+0x17c8)>>16)==30&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&
+   gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2714e8&&
+   !boss70_finish(&move,&cloth,&pivot,&expected)&&
+   probe.releases==2&&probe.sounds==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
+ init->active_camera=old_camera;init->camera=identity;
+ *source=previous;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
+ memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
+ for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
+ init->random=random;free(parts);free(bound);free(saved);
+ printf("PASS R103 boss%u D398 to 23E6B0 rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit and 19 refusals\n",stamp);
+ return 0;
+}
