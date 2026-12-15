@@ -63,6 +63,52 @@ static int verify_registered_square_lethal(const gh_enemy_actor_bindings *b,gh_e
    CHECK(!gh_actor_motion_parameters_supported(&stale,mt,seq,0x40000000,2,2*mirror));
   }
   memcpy(p,saved,sizeof(saved));
+  /* Use the live hitarea owner and MD4 invocation, substituting the
+   * retained Give12 parameters for the preceding Square contact. */
+  gh_actor_motion *m=&enemy->motion.motion;
+  memcpy(pl+0x5e8,&(uint32_t){29},4);memset(init->heat+4,0,4);init->heat[0x10]=0;
+  memcpy(p+0x2f4,&(uint32_t){0x0102},4);memset(p+0x54a,0,6);
+  memcpy(p+0x16d0,&(uint32_t){0x24200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+  memcpy(p+0x1644,&(uint32_t){0x04000000},4);memset(p+0x17a4,0,12);
+  memcpy(p+0x17b4,&(uint32_t){12},4);memset(p+0x770,0,4);memset(p+0x1734,0,4);
+  memset(p+0x1740,0,4);memset(p+0x6ec,0,4);p[0x17c3]=0;
+  gh_actor_motion_call land={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&land,m,&m->b,
+    word(resource.bytes+0x380),word(resource.bytes+0x384),0,5,0,1)&&
+    !gh_actor_motion_call_step_002a8578(&land)&&land.complete);
+  p[0x2f6]=1;memcpy(p+0x430,&(float){16},4);memcpy(p+0x444,&(float){1},4);
+  memcpy(p+0x3a8,&(float){1},4);int ended;
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+    death_half(p+0x3ac)==0x208&&m->sequence_time==16&&word(p+0x430)==0x41880000);
+  const gh_actor_motion issued=*m;uint8_t landed[sizeof(saved)],before[sizeof(saved)];
+  memcpy(landed,p,sizeof(landed));
+  for(unsigned bad=9;;--bad){
+   *m=issued;memcpy(p,landed,sizeof(landed));init->random=random;
+   memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x4c,&(uint32_t){bad==1?11:12},4);
+   if(bad==2)m->original_call.release_previous=0;
+   if(bad==3)m->sequence_time++;
+   if(bad==4)m->original_call.candidate_offset++;
+   if(bad==5)m->b.borrowed_resource_handle=1;
+   if(bad==6)p[0x3ad]^=2;
+   if(bad==7)p[0x16d3]^=0x20;
+   gh_title_player_view copy=player->view;
+   memcpy(before,p,sizeof(before));gh_game_mt expected=random;uint32_t draw;
+   gh_enemy202_hit_call hit={0};
+   gh_actor_motion_status rc=gh_enemy202_hit_0020a178(&hit,enemy,bad==8?&copy:&player->view,bad==9?2:1,&pc);
+   if(bad){
+    CHECK(rc&&pc&&!hit.phase&&!memcmp(p,before,sizeof(before))&&!memcmp(&init->random,&expected,sizeof(expected)));
+    continue;
+   }
+   if(rc)fprintf(stderr,"MD4 landed Give12 status%d pc%08X phase%u\n",rc,pc,hit.phase);
+   CHECK(!rc&&!pc&&hit.phase==5&&hit.reacted&&!death_half(p+0x54a)&&word(p+0x2f4)==0x0701&&
+     !word(p+0x17ac)&&word(p+0x17a4)==12&&word(p+0x17a8)==12&&word(p+0x17b4)==12&&
+     !gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(before,p,sizeof(before));
+   CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc)&&!memcmp(before,p,sizeof(before))&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&word(room->active+0x1610)==defeats);
+   break;
+  }
+  memcpy(pl+0x5e8,&(uint32_t){13},4);
  }
  for(unsigned rank=1;rank<=(md4?2u:1u);rank++)
  for(unsigned pose=0;pose<2;pose++)for(unsigned test=0;test<(md4?17u:13u);test++){

@@ -1993,6 +1993,28 @@ static int registered_triangle_take(const gh_enemy_actor *enemy,const uint8_t *a
        !word(body->bytes+0x40)&&half(body->bytes+0x44)==10;
 }
 
+/* 20B630 consumes the retained Give even after 0102 has already
+ * credited a defeat. Validate the sampled MD4 death clip independently
+ * of the living/equipped contact profiles. */
+static int registered_md4_death_take(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return e->request.dependency_kind==0x202&&!e->request.dependency_flags&&
+    e->initialize.model.occurrence==4&&word(p+0x564)==0x202&&
+    word(p+0x2f4)==0x00010102u&&!half(p+0x54a)&&
+    word(p+0x16d0)==0x24200002u&&word(p+0x16d4)==0x08000000u&&
+    !word(p+0x6ec)&&!gh_enemy_timers_held_weapon(&enemy->timers)&&
+    !gh_enemy_timers_room_weapon(&enemy->timers)&&
+    gh_enemy_entry_model_is_default_counter(&e->initialize.model.model)&&
+    gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
+    registered_triangle_take(enemy,p)&&
+    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
+    owned_reaction_invocation(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample(m,p,0x380,5,1,0x208);
+}
+
 /* 2090C4 has ticked both timers and cleared 16D4:400. The hit
  * ledger belongs to the first 253DE8 only, until C1 takes ownership. */
 int gh_enemy_em03_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -5355,7 +5377,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_motion_view dead_view;gh_bundle_entry dead_md;
     /* 20B630 draws once for ranks one and two. 20B6A0 then rejects
      * recovery with saved HP zero, including the original MD0/1 rows. */
-    const int ordinary_corpse=canonical_triangle&&(rank==1||(rank==2&&arena_default_death_sample(enemy)));
+    const int ordinary_corpse=(canonical_triangle&&(rank==1||(rank==2&&arena_default_death_sample(enemy))))||
+        (triangle&&rank==1&&registered_md4_death_take(enemy,p,player));
     /* 20A524 overwrites 17AC with the current zero HP before 20B630.
      * A retry at the draw must never restore the previous lethal HP. */
     const int twin_corpse=boss_strike&&triangle&&word(p+0x2f4)==0x00010102u&&
