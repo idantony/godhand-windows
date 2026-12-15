@@ -579,6 +579,8 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             manifest["steps"].append(step)
             if result.returncode:
                 manifest["status"] = "failed"
+                if terminal_failure and label.startswith("test-") and process_executed and module_candidates:
+                    publish_failed_test_modules()
             # Every step already has a durable log. Keep the live receipt
             # current without rewriting its growing history for every worker.
             now = time.monotonic()
@@ -1103,6 +1105,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         raise SystemExit(str(error))
     cache = None if args.no_object_cache else ObjectCache.for_build(cache_root, compiler, env)
     cache_writes = []
+    module_candidates = []
     if cache and (args.reuse_test_executables or args.reuse_frozen_test_executables):
         executable_reuse = NativeTestExecutables(PROJECT,output,compiler,env,cache,initial_sources,
                                                  frozen_equivalence=args.reuse_frozen_test_executables)
@@ -1135,8 +1138,36 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             return
         run(label, command)
         if key:
+            # A focused fail-fast test exits before finish_build. Only retain
+            # identities for ordinary module misses, never test TUs or shims.
+            candidate = None
+            if args.focus and not args.keep_going and driver is None and not extra_flags:
+                try:
+                    candidate = (key, target, hashlib.sha256(target.read_bytes()).digest())
+                except OSError:
+                    pass  # Optional failure-path caching cannot block the normal build.
             with report_lock:
                 cache_writes.append((key, target))
+                if candidate:
+                    module_candidates.append(candidate)
+
+    def publish_failed_test_modules():
+        # All focused compilers have joined. evidence.failure has just
+        # re-read the source manifest under the same writer lock. Do not
+        # finalize EXE receipts or change the original failure and exit code.
+        if manifest.get("failure_source_changed") is not False:
+            return
+        current = ObjectCache.for_build(cache_root, compiler, env)
+        if not current or current.toolchain != cache.toolchain:
+            return
+        try:
+            if any(hashlib.sha256(path.read_bytes()).digest() != sha for _, path, sha in module_candidates):
+                return
+        except OSError:
+            return
+        for key, path, _ in module_candidates:
+            cache.store(key, path)
+        manifest["failed_test_module_cache"] = dict(store_attempts=len(module_candidates), path=str(cache_root))
 
     def finish_build(status, artifacts=None, *, pending=False):
         nonlocal inputs_sealed, sealed_artifacts

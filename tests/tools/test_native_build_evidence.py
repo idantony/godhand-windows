@@ -1,4 +1,4 @@
-"""Real tiny native builds exercise terminal failure receipts, without EXE reuse."""
+"""Real tiny native builds exercise terminal failure receipts and object reuse."""
 import contextlib
 import hashlib
 import importlib.util
@@ -45,8 +45,9 @@ class NativeFailureEvidence(unittest.TestCase):
                           '");for(int i=0;i<12000;++i)putchar(120);return 1;}\n')
         return project, source
 
-    def run_case(self, project, *, corrupt=False, change_source=False, success=False):
-        archive = self.root / (project.name + '.json')
+    def run_case(self, project, *, corrupt=False, change_source=False, success=False,
+                 cache=False, suffix='', corrupt_module=False):
+        archive = self.root / (project.name + suffix + '.json')
         original_inputs = build.project_inputs
         def inputs(root, modules, names):
             return original_inputs(root, modules, [n for n in names if (root / n).is_file()])
@@ -55,14 +56,19 @@ class NativeFailureEvidence(unittest.TestCase):
             result = original_record(evidence, command, sources)
             if result and corrupt:
                 Path(result['path']).write_bytes(b'changed after successful compile')
+            if result and corrupt_module:
+                (self.shared / 'build/native/tiny.o').write_bytes(b'changed after link')
             if result and change_source:
                 (project / 'tests/platform/test_task_threads.c').write_text('changed source\n')
             return result
         args = ['build-native.py', '--focus', 'task-threads', '--jobs', '2',
                 '--compiler', str(self.compiler), '--scratch', str(self.shared),
                 '--compiler-cache', 'E:/godhand_windows/.work/cache/zig-global',
-                '--object-cache', str(self.root / 'unused-cache'), '--no-object-cache',
-                '--no-test-executable-reuse', '--archive-report', str(archive)]
+                '--object-cache', str(self.root / 'objects'),
+                '--reuse-test-executables' if cache else '--no-test-executable-reuse',
+                '--archive-report', str(archive)]
+        if not cache:
+            args.append('--no-object-cache')
         with patch.object(build, 'PROJECT', project), patch.object(build, 'NATIVE_MODULES', [('tiny', 'src/core/tiny.c')]), \
                 patch.object(build, 'project_inputs', inputs), patch.object(build, 'check_contracts', return_value={}), \
                 patch.object(NativeBuildEvidence, 'compiled_output', record), \
@@ -168,6 +174,47 @@ class NativeFailureEvidence(unittest.TestCase):
         self.assertEqual(step['compiled_sources'][0]['path'], str(source.resolve()))
         self.assertEqual(report['initial_source_sha256'], report['failure_source_sha256'])
         self.assertIn('artifacts', report)
+
+    def test_focused_failure_keeps_only_verified_modules_for_edited_fixture(self):
+        project, source = self.case('retry')
+        fixture = source.with_suffix('.inc')
+        fixture.write_text(source.read_text())
+        source.write_text('#include "test_task_threads.inc"\n')
+        (project / 'src/core/tiny.c').write_text('#include "tiny.h"\nint tiny(void){return 1;}\n')
+        with patch.dict(build.SPLIT_TEST_SOURCES, {'task-threads': 'tests/platform/test_task_threads.c'}):
+            failed = self.run_case(project, cache=True)
+            self.assertEqual(failed['status'], 'failed')
+            self.assertEqual(failed['failed_test_module_cache']['store_attempts'], 1)
+            self.assertEqual(len(list((self.root / 'objects').glob('*/*'))), 1)
+            step = failed['steps'][-1]
+            self.assertEqual(step['returncode'], 1)
+            self.assertIn(b'FIRST-retry', verified_test_output(step, failed['initial_source_sha256']))
+            self.assertFalse((self.shared / 'build/native/.test-executables/test_task_threads.exe.json').exists())
+            fixture.write_text(fixture.read_text().replace('return 1;', 'return 0;'))
+            fixed = self.run_case(project, cache=True, suffix='-fixed', success=True)
+            by_name = {s['name']: s for s in fixed['steps']}
+            self.assertIn('object_cache', by_name['compile-tiny'])
+            self.assertEqual(fixed['object_cache']['hits'], 1)
+            self.assertEqual(fixed['object_cache']['compiled'], 1)
+            self.assertTrue(by_name['compile-task-threads-tests']['process_executed'])
+            self.assertTrue(by_name['compile-task-threads-tests-object']['process_executed'])
+            self.assertTrue(by_name['test-task-threads']['process_executed'])
+            self.assertEqual(fixed['status'], 'focused-passed')
+            (project / 'src/core/tiny.h').write_text('int tiny(void); /* new */\n')
+            changed = self.run_case(project, cache=True, suffix='-header', success=True)
+            self.assertTrue(next(s for s in changed['steps'] if s['name'] == 'compile-tiny')['process_executed'])
+
+    def test_no_module_publication_for_unverified_or_incomplete_failure(self):
+        for name, options in [('source', {'change_source': True}), ('object', {'corrupt_module': True}),
+                              ('exe', {'corrupt': True}), ('compiler', {})]:
+            with self.subTest(name=name):
+                project, source = self.case(name)
+                if name == 'compiler':
+                    source.write_text('COMPILE_ERROR\n')
+                report = self.run_case(project, cache=True, **options)
+                self.assertEqual(report['status'], 'failed')
+                self.assertNotIn('failed_test_module_cache', report)
+                self.assertFalse(list((self.root / 'objects').glob('*/*')))
 
     def test_unattributed_old_test_executable_is_rejected(self):
         project, source = self.case('old-exe')
