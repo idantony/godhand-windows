@@ -96,7 +96,7 @@ def recorded_prefix(case, bound, proof, size, launch, exit_code):
                 recorded_inputs=recorded_inputs(launch))
 
 
-def terminal_markers(path, terminal, *, stopped=True, sounds=None):
+def terminal_markers(path, terminal, *, stopped=True, sounds=None, check_tail=False):
     """Use only markers between the final applied sample and its state."""
     with path.open('rb') as stream:
         start = max(0, path.stat().st_size - 256 * 1024)
@@ -106,12 +106,24 @@ def terminal_markers(path, terminal, *, stopped=True, sounds=None):
         lines = stream.readlines()[-200:]
     markers = []
     in_frame = ended = False
+    cleanup = 0
     for raw in lines:
         tag, _, body = raw.partition(b' ')
         tag = tag.decode('ascii', errors='replace').strip()
+        if check_tail:
+            if not raw.endswith(b'\n') or (ended and tag in (watch.RAW, watch.STATE)):
+                raise ValueError('truncated or extra terminal data')
+            if raw.startswith((b'CPU replay host cleanup', b'Native game services cleanup failed')):
+                if not ended or raw.strip() != b'CPU replay host cleanup complete':
+                    raise ValueError('failed or misplaced cleanup')
+                cleanup += 1
         if tag == watch.RAW:
+            if check_tail and in_frame:
+                raise ValueError('unpaired terminal sample')
             in_frame = watch.raw_record(raw.decode('ascii'))[0] == terminal['tick']
         elif tag == watch.STATE and in_frame:
+            if check_tail:
+                require({'terminal': record(body)}, 'terminal', terminal)
             in_frame, ended = False, True
         elif sounds is not None and stopped and (in_frame or ended) and tag in (REQUEST, SEQUENCE, VOICE):
             # The probe prints its final voice snapshot after QA_NATIVE_STATE.
@@ -144,6 +156,8 @@ def terminal_markers(path, terminal, *, stopped=True, sounds=None):
                 if tag == STRICT or row.get('take_owner_is_player') is True:
                     check_player(view, terminal)
             markers.append((tag, row))
+    if check_tail and cleanup != 1:
+        raise ValueError('expected one terminal cleanup')
     if not ended or bool(markers) != stopped:
         raise ValueError('missing or conflicting stop evidence in terminal window')
     return markers
@@ -486,10 +500,26 @@ def batch_outcome(case, route, executable, launch, bound, proof, run):
                outcome={0: 'probe-complete', 3: 'tick-cap', 4: 'stop'}[code])
 
 
-def inspect_case(case, route=None, executable=None):
+def triage_bound(case):
+    """Hash the trace but decode only its terminal window, never claim a fresh prefix check."""
+    data = (case / 'verification.json').read_bytes()
+    proof = record(data)
+    require(proof, 'status', 'verified-prefix')
+    require(proof, 'host_cleanup', {'status': 'complete'})
+    terminal = proof['terminal']
+    integers(terminal, ('tick', 'phase', 'room'))
+    if terminal['phase'] not in (0, 1) or not re.fullmatch('[0-9a-fA-F]{8}', terminal['frontier']):
+        raise ValueError('invalid terminal phase or PC')
+    require(proof, 'applied_samples', terminal['tick'])
+    require(proof, 'trace_sha256', cpu.digest(case / 'stderr.log'))
+    return dict(terminal_tick=terminal['tick'], through_tick=terminal['tick'] - terminal['phase'],
+                verification_sha256=hashlib.sha256(data).hexdigest(), trace_sha256=proof['trace_sha256']), proof
+
+
+def inspect_case(case, route=None, executable=None, *, triage=False):
     path = case / 'stderr.log'
     before = path.stat()
-    bound, proof = cpu._complete_bound(case, require_cleanup=True)
+    bound, proof = triage_bound(case) if triage else cpu._complete_bound(case, require_cleanup=True)
     terminal = proof['terminal']
     if not isinstance(terminal['frontier'], str) or (
             route is None and (terminal['phase'] != 1 or terminal['frontier'] == '00000000')):
@@ -500,7 +530,7 @@ def inspect_case(case, route=None, executable=None):
     if route is not None:
         batch_outcome(case, route, executable, launch, bound, proof, run)
     sounds = {}
-    markers = terminal_markers(path, terminal, stopped=terminal['phase'] == 1, sounds=sounds)
+    markers = terminal_markers(path, terminal, stopped=terminal['phase'] == 1, sounds=sounds, check_tail=triage)
     if route is not None and 'terminal_source_stops' in proof:
         saved = proof['terminal_source_stops']
         if not isinstance(saved, list) or any(not isinstance(row, dict) for row in saved):
@@ -515,6 +545,9 @@ def inspect_case(case, route=None, executable=None):
         if voice:
             context = {**voice, **context}
             run['marker']['sound_evidence'] = list(sounds)
+        if triage:
+            context = contact_variant(markers, context, run)
+            reason['executable_sha256'] = executable
     after = path.stat()
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
         raise ValueError('trace changed during inspection')
@@ -574,7 +607,7 @@ def timing_choice(runs):
                 shortest=shortest['name'], longest=longest['name'], long_over_short_seconds=ratio)
 
 
-def summarize_batch(path):
+def inspect_batch(path, *, triage=False):
     path = path.resolve()
     if path.is_dir():
         path /= 'results.json'
@@ -596,7 +629,7 @@ def summarize_batch(path):
                 raise ValueError('route did not verify its prefix')
             if 'adopted_from' in route or case.resolve() != case:
                 raise ValueError('only local cases supported, inspect the original batch')
-            reason, context, run = inspect_case(case, route, batch['executable_sha256'])
+            reason, context, run = inspect_case(case, route, batch['executable_sha256'], triage=triage)
         except EVIDENCE_ERRORS as error:
             excluded.append(dict(case=str(case), error=str(error)))
             outcomes.append(dict(name=route['name'], outcome='unknown'))
@@ -607,8 +640,14 @@ def summarize_batch(path):
             # Within one build a distinct rejection site can share the same
             # PC and cursor. Group across builds only in legacy case mode.
             reason.update(select(run['marker'], 'file', 'line'))
-            context['room'] = run['room']
+            if not triage:
+                context['room'] = run['room']
             stops.append((reason, context, run))
+    return path, batch, stops, excluded, outcomes
+
+
+def summarize_batch(path):
+    path, batch, stops, excluded, outcomes = inspect_batch(path)
     result = group_stops(stops, excluded)
     for group in result['groups']:
         runs = [r for v in group['variants'] for r in v['runs']]
@@ -624,6 +663,106 @@ def summarize_batch(path):
     result.update(batch=str(path), routes=outcomes, earliest_observed_stop=first,
                   executable_sha256=batch['executable_sha256'])
     return result
+
+
+def contact_variant(markers, context, run):
+    """Pair the hit guard with the outer Move's live resource and completed invocation."""
+    rows = rejection_chain(markers)
+    hit, move = rows.get(STRICT), rows.get(ENEMY)
+    if move:
+        run['stamp'] = move.get('stamp')
+    if not hit or not move or 'caller' not in rows or hit.get('source_is_player') is not True:
+        return dict(context, single_case=run['case'], separate='no paired player contact')
+    guard, player = hit.get('receiver_guard_fields'), hit.get('player_guard_fields')
+    dc = move.get('death_context')
+    try:
+        location(hit)
+        enemy_caller(hit, move)
+        integers(hit, ('rank', 'stage', 'heat_active', 'call_effect'))
+        integers(guard, ('mode', 'sequence_flags', 'behavior', 'status', 'timer_bits', 'counter_selector',
+                         'hit_selector', 'dodge_selector', 'threshold_selector', 'saved_hp', 'retained_power', 'item560'))
+        integers(player, ('skill', 'boost', 'input_action'))
+        integers(dc, ('motion_offset', 'sequence_offset', 'sequence_flags', 'sample430', 'last_sample_bits',
+                      'resource_extent', 'end_count', 'call_start', 'call_blend', 'call_flags', 'call_release'))
+        for key in ('registered', 'parts_ready', 'resource_same', 'bound', 'complete', 'sequence_valid',
+                    'call_complete', 'call_same_owner'):
+            require(dc, key, 1)
+        for name, offset in (('call_motion', 'motion_offset'), ('call_candidate', 'sequence_offset')):
+            require(dc, name, dc[offset])
+            if not 0 < dc[offset] < dc['resource_extent']:
+                raise ValueError('out-of-range ' + offset)
+        require(rows['caller'], 'receiver_guard_fields', guard)
+        require(rows['caller'], 'player_guard_fields', player)
+        require(dc, 'sequence_flags', guard['sequence_flags'])
+        if hit.get('effect_call') is not None or hit.get('decision_fields') is not None:
+            raise ValueError('additional effect or decision context')
+    except (KeyError, TypeError, ValueError) as error:
+        return dict(context, single_case=run['case'], separate=str(error))
+    # Keep the stamp, room and facing on the route, not in the contact key.
+    run['pose'] = select(guard, 'yaw_bits', 'facing_bits')
+    context.pop('receiver.stamp', None)
+    context.update(heat=hit['heat_active'], request_dependency=move['dependency'], move_stage=move['stage'],
+                   actor_guard={k: v for k, v in guard.items() if k not in run['pose']},
+                   player_guard=player, motion=dc)
+    return context
+
+
+def triage_batches(paths):
+    stops, excluded, batches, seen = [], [], [], set()
+    for item in paths:
+        path = item.resolve()
+        if path.is_dir():
+            path /= 'results.json'
+        if path in seen:
+            raise ValueError('duplicate batch ' + str(path))
+        seen.add(path)
+        path, batch, rows, errors, routes = inspect_batch(path, triage=True)
+        batches.append(dict(path=str(path), executable_sha256=batch['executable_sha256'], routes=routes))
+        for reason, context, run in rows:
+            if 'rank' in reason:
+                context['rank'] = reason.pop('rank')
+            stops.append((reason, context, run))
+        excluded.extend(errors)
+    result = group_stops(stops, excluded)
+    result.update(batches=batches, scope='Recorded contact leads only. Checked receipt hashes and terminal windows. '
+                  'No prefix revalidation or equivalence inference. Keep all routes for regression.')
+    for group in result['groups']:
+        for variant in group['variants']:
+            variant['runs'].sort(key=lambda r: (r['seconds'] or math.inf, r['tick'], r['case']))
+        group['variants'].sort(key=lambda v: (-len(v['runs']), v['runs'][0]['seconds'] or math.inf))
+    return result
+
+
+def triage_text(result):
+    routes = [r for batch in result['batches'] for r in batch['routes']]
+    lines = [result['scope'], f"{len(routes)} routes, {result['totals']['runs']} stops, "
+             f"{sum(r['outcome'] == 'tick-cap' for r in routes)} at cap, {len(result['excluded'])} excluded"]
+    for group in result['groups']:
+        reason = group['reason']
+        site = reason.get('guard') or reason.get('function') or reason['tag']
+        lines.append(f"{reason['pc']} {site} {reason.get('file', '?')}:{reason.get('line', '?')} "
+                     f"exe={reason['executable_sha256'][:10]} variants={len(group['variants'])}")
+        for variant in group['variants']:
+            c = variant['context']
+            if 'separate' in c:
+                lines.append('  separate: ' + c['separate'])
+            else:
+                m, g = c['motion'], c['actor_guard']
+                lines.append(f"  dep={c['receiver.dependency']:03X} mode={g['mode']} "
+                             f"{c['receiver.state']:04X}p{c['receiver.phase']}v{c['receiver.variant']} "
+                             f"HP={c['receiver.hp']} flags={g['behavior']:08X}/{g['status']:08X} "
+                             f"MOT/SEQ=0x{m['motion_offset']:X}/0x{m['sequence_offset']:X} mask=0x{m['sequence_flags']:X} "
+                             f"sample={m['last_sample_bits']:08X} blend={m['call_blend']} "
+                             f"flags=0x{m['call_flags']:X} release={m['call_release']} "
+                             f"source={c['source.state']:04X}p{c['source.phase']}v{c['source.variant']} "
+                             f"Give={c['contact.effect']:02X}/{c['contact.power']} "
+                             f"rank={c['rank']} heat={c['heat']} skill={c['player_guard']['skill']}")
+            for r in variant['runs']:
+                path = Path(r['case'])
+                lines.append(f"    {path.parent.name}/{path.name}@{r['tick']} R{r['room']:03X} "
+                             f"stamp={r.get('stamp', '?')} {r['seconds']:.3f}s")
+    lines.extend(f"Excluded {row['case']} ({row['error']})" for row in result['excluded'])
+    return '\n'.join(lines)
 
 
 def context_text(context):
@@ -704,12 +843,20 @@ def main():
     parser.add_argument('cases', nargs='*', type=Path)
     parser.add_argument('--batch', action='append', type=Path,
                         help='Existing raw route batch directory or results.json, repeat for separate builds')
+    parser.add_argument('--triage', action='store_true',
+                        help='Group player contacts across --batch inputs by build and observed motion. '
+                             'Hash traces, parse terminal windows only, print a compact list.')
     parser.add_argument('--output', type=Path, help='Fresh JSON file, with compact text on stdout')
     args = parser.parse_args()
     try:
         if bool(args.cases) == bool(args.batch):
             parser.error('supply case directories or --batch')
-        if args.batch:
+        if args.triage:
+            if not args.batch:
+                parser.error('--triage needs --batch')
+            result = triage_batches(args.batch)
+            excluded = bool(result['excluded'])
+        elif args.batch:
             batches = [summarize_batch(path) for path in args.batch]
             result = dict(schema_version=1, batches=batches,
                           scope='Raw prefix matches only. Tick caps do not certify probe completion. '
@@ -723,6 +870,9 @@ def main():
         if args.output:
             with args.output.open('x', encoding='utf-8', newline='\n') as stream:
                 stream.write(data)
+        if args.triage:
+            print(triage_text(result))
+        elif args.output:
             if args.batch:
                 print('\n'.join(batch_text(b) for b in batches))
                 print(result['scope'])

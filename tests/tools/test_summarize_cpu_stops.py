@@ -60,6 +60,26 @@ def enemy_chain(source_stamp=3, effect=46):
     return (stops.DAMAGE, damage), (stops.STRICT, caller), (stops.ENEMY, move)
 
 
+def paired_hit(*, stamp=7, motion=96, sequence=128, mask=0, behavior=8, power=10, heat=0, tick=3):
+    _, (_, caller), move = enemy_chain()
+    actor = view(256, None, None, 0x0b00, 7)
+    caller.update(work_clock=tick, source_is_player=True, source=actor, player=actor, heat_active=heat,
+                  player_guard_fields=dict(skill=37, boost=0, input_action=1312), call_effect=None)
+    caller['receiver'].update(stamp=stamp, state=0x4700, state_word=0x14700)
+    caller['receiver_guard_fields'].update(mode=1, behavior=behavior, sequence_flags=mask, timer_bits=0,
+        counter_selector=1, hit_selector=0, dodge_selector=1, threshold_selector=1, saved_hp=0,
+        retained_power=0, item560=65535)
+    caller['contact']['power'] = power
+    hit = dict(caller, file='damage.c', line=42, guard='hit.source', call_effect=0)
+    move[1].update(stamp=stamp, state=0x4700, flags16d0=behavior, death_context=dict(
+        motion_offset=motion, sequence_offset=sequence, sequence_flags=mask, sample430=1, last_sample_bits=0,
+        resource_extent=512, end_count=0, call_start=0, call_blend=3, call_flags=0, call_release=0,
+        registered=1, parts_ready=1, resource_same=1, bound=1, complete=1, sequence_valid=1,
+        call_complete=1, call_same_owner=1, call_motion=motion, call_candidate=sequence))
+    damage = (stops.DAMAGE, dict(pc=PC, function='hit', file='damage.c', line=42))
+    return damage, (stops.STRICT, hit), (stops.STRICT, caller), move
+
+
 def sound_chain(player=False):
     bank, program, frame = (0, 0x11c, 25) if player else (8, 6, 9)
     actor = view(256, 0, 0, 0x801, 82) if player else view(516, 5, 522, 0x1500, 148)
@@ -156,6 +176,73 @@ class StopSummaryTests(unittest.TestCase):
         path.write_text(json.dumps(dict(routes=routes, executable_sha256='e'*64,
                                         passed=all(r['passed'] for r in routes))))
         return path
+
+    def test_triage_across_batches_keeps_actor_motion_and_behavior_variants(self):
+        first = self.batch(self.route('aligned', *paired_hit(), seconds=3),
+                           self.route('seq', *paired_hit(sequence=168)),
+                           self.route('mask', *paired_hit(mask=0x900)),
+                           self.route('behavior', *paired_hit(behavior=4)),
+                           self.route('mot', *paired_hit(motion=100)),
+                           self.route('heat', *paired_hit(heat=1)),
+                           self.route('power', *paired_hit(power=12)))
+        self.root = self.root / 'other'
+        self.root.mkdir()
+        second = self.batch(self.route('aligned', *paired_hit(stamp=9, tick=4), seconds=1, ticks=4))
+        with patch.object(stops.cpu, '_complete_bound', side_effect=AssertionError('full decode')):
+            result = stops.triage_batches([first, second.parent])
+        self.assertEqual(result['excluded'], [])
+        self.assertEqual(len(result['groups']), 1)
+        variants = result['groups'][0]['variants']
+        self.assertEqual(len(variants), 7)
+        self.assertEqual([r['stamp'] for r in variants[0]['runs']], [9, 7])
+        self.assertIn('other/aligned@4', stops.triage_text(result))
+        self.assertIn('mask=0x900', stops.triage_text(result))
+        with self.assertRaisesRegex(ValueError, 'duplicate batch'):
+            stops.triage_batches([second, second.parent])
+        for file, key in ((second, 'executable_sha256'), (self.root / 'aligned/launch.json', 'exe_sha256')):
+            data = json.loads(file.read_bytes())
+            data[key] = 'f'*64
+            file.write_text(json.dumps(data))
+        self.assertEqual(len(stops.triage_batches([first, second])['groups']), 2)
+
+    def test_triage_separates_unknown_and_inconsistent_witnesses(self):
+        missing = paired_hit()
+        del missing[-1][1]['death_context']['call_complete']
+        stale = paired_hit()
+        stale[-1][1]['death_context']['call_motion'] += 4
+        path = self.batch(self.route('unknown', *missing), self.route('same', *missing),
+                          self.route('stale', *stale), self.route('ok', *paired_hit()),
+                          self.route('cap', ticks=3, cap=3, exit_code=3))
+        result = stops.triage_batches([path])
+        self.assertEqual(result['excluded'], [])
+        self.assertEqual(result['totals']['runs'], 4)
+        variants = result['groups'][0]['variants']
+        self.assertEqual(len(variants), 4)
+        self.assertEqual(sum('single_case' in v['context'] for v in variants), 3)
+
+    def test_triage_cli_rejects_changed_trace_and_reports_other_routes(self):
+        path = self.batch(self.route('bad', *paired_hit()), self.route('good', *paired_hit()))
+        log = self.root / 'bad/stderr.log'
+        log.write_bytes(log.read_bytes().replace(b'APPLIED 0 0', b'APPLIED 0 1', 1))
+        out = self.root / 'summary.json'
+        with patch.object(sys, 'argv', [str(SCRIPT), '--triage', '--batch', str(path), '--output', str(out)]), \
+                contextlib.redirect_stdout(io.StringIO()) as text:
+            self.assertEqual(stops.main(), 65)
+        self.assertIn('good@3', text.getvalue())
+        result = json.loads(out.read_bytes())
+        self.assertEqual(result['totals']['runs'], 1)
+        self.assertIn('trace_sha256', result['excluded'][0]['error'])
+
+    def test_tail_needs_one_matching_terminal_pair_and_cleanup(self):
+        case = self.case('sample', *paired_hit())
+        log = case / 'stderr.log'
+        terminal = json.loads((case / 'verification.json').read_bytes())['terminal']
+        good = log.read_bytes()
+        for bad in (good + b'CPU replay host cleanup complete\n', good.rsplit(b'CPU replay', 1)[0],
+                    good.replace(b'"tick": 3', b'"tick": 4'), good.replace(b'APPLIED 2 ', b'APPLIED 1 ')):
+            log.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                stops.terminal_markers(log, terminal, check_tail=True)
 
     def test_batch_separates_stop_variants_and_ranks_by_measured_time_and_tick(self):
         path = self.batch(self.route('long', strict(), ticks=8, seconds=12),
