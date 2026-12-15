@@ -664,6 +664,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_md2_timed_fixture.inc"
 #include "r103_md2_air_fixture.inc"
 #include "r103_boss_stun_fixture.inc"
+#include "r103_md2_retire_stun_fixture.inc"
 #include "r103_boss_front_counter_fixture.inc"
 #include "r103_md0_guard_retake_fixture.inc"
 #include "r103_md1_critical_fixture.inc"
@@ -1090,6 +1091,7 @@ int main(int argc,char **argv)
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,1));
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,2));
     for(unsigned i=4;i<=5;i++){
+        CHECK(!check_arena_md2_trail_retirement(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle,i));
         CHECK(!check_r103_md2_flip_lethal(owner,init,i,&deflect_effects));
         CHECK(!check_r103_md2_amplified(owner,init,i,disc,elf,elf_size));
     }

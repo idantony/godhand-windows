@@ -36,7 +36,7 @@ typedef struct {gh_object_source_witness source;object_effect_owner object;const
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
  burst_owner burst;} emitter_metadata;
-typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,registered_default_ground,r100_slide_member,registered_em0a_sweep,registered_roulette_light;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
+typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,registered_default_ground,r100_slide_member,registered_em0a_sweep,registered_roulette_light,arena_stun_stamp;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
 struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*emitters;uint32_t serial;gh_room_pools *trail_pools;
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
 static int r103_em0a_effect_actor(const gh_title_player_view *actor);
@@ -5059,6 +5059,12 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   .r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),
   .r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),
   .registered_em0a_sweep=(uint8_t)(gh_effect_registered_em0a_sweep_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&registered_em0a_sweep_row(e,source.record)),
+  /* Only the live factory can authenticate the recipient. Its registry
+   * entry and the emitter slot may both be gone by the final Move. */
+  .arena_stun_stamp=(uint8_t)(type==9&&player_attachment&&source.actor==source.selector&&
+    w(source.payload+0x18c)==0x00040000u&&w(source.payload+0x110)==3&&
+    registered_arena_em0a(source.model,source.actor)&&gh_effect_player_stun_row(source.record)?
+    source.model->enemy_entry->request.entry_number:0),
   .registered_roulette_light=(uint8_t)(type==5&&attack_profile==0x00610000u&&registered_enemy_resource_owner(source.model,source.actor)&&light_emitter_owner(e,&source,0)&&roulette_light_est_row(e,source.record)),
   .r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),
   .registered_default_ground=(uint8_t)(death_ground&&source.actor==source.selector&&gh_enemy_entry_model_is_default_counter(source.model)&&registered_enemy_resource_owner(source.model,source.actor)),
@@ -6160,6 +6166,18 @@ static void detach_destroying_emitters(struct gh_effect_native *n,
  }
 }
 
+/* Called only after the particle's origin and detached links have been
+ * checked. Keep the original 2FB0E8/2FEC38 inputs until natural expiry. */
+static int retain_actor_display(esp_metadata *m,const uint8_t *p)
+{
+ float tint;memcpy(&tint,p+0x24c,4);
+ if(!isfinite(tint))return 0;
+ m->retired_actor=(gh_effect_retired_actor){.flags=w(p+0x250),.tint_alpha=tint,
+    .opacity={p[0x2b6],p[0x2b7],p[0x2bc]},.valid=1};
+ m->actor=m->selector=NULL;
+ return 1;
+}
+
 gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
  const gh_title_player_view *actor)
 {
@@ -6175,17 +6193,14 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   for(unsigned i=0;i<1024;++i){
    esp_metadata *m=n->esps+i;
    if(m->actor!=actor||!m->burst.handle||!burst_particle_after_unlink(e,i))continue;
-   const uint8_t *p=actor->bytes;
-   float tint;memcpy(&tint,p+0x24c,4);
-   if(!isfinite(tint))return GH_EFFECT_UNSUPPORTED;
-   m->retired_actor=(gh_effect_retired_actor){.flags=w(p+0x250),.tint_alpha=tint,
-     .opacity={p[0x2b6],p[0x2b7],p[0x2bc]},.valid=1};
-   m->actor=m->selector=NULL;
+   if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
    m->burst=(burst_owner){0};
    m->source=(gh_object_source_witness){0};
   }
  }
- if((r101_wave4_em27_actor(actor)||r102_em03_stun_effect_actor(actor))&&actor->bytes[0x2f4]==2){
+ const int arena_stun=r103_em0a_effect_actor(actor)&&w(actor->bytes+0x2f4)==0x00040202u&&
+    !h(actor->bytes+0x54a)&&(w(actor->bytes+0x250)&0xe0008000u)==0xe0000000u;
+ if((arena_stun||r101_wave4_em27_actor(actor)||r102_em03_stun_effect_actor(actor))&&actor->bytes[0x2f4]==2){
   /* 2FCB88 already detached this CORE04 trail's transform. Its world-space
    * history and lifetime remain active after 30F5A0 frees the actor. */
   for(unsigned i=0;i<1024;++i){
@@ -6197,19 +6212,17 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
       m->actor!=actor||m->selector!=actor||m->parent_emitter!=-1||m->previous!=-1||m->next!=-1)
     continue;
    const uint8_t *payload=n->esp+(size_t)i*0x400;
+   if(arena_stun&&(!m->arena_stun_stamp||m->arena_stun_stamp!=h(actor->bytes+0x640)||
+      !m->emitter_serial||m->emitter_slot>=256||w(payload+4)||!m->target120_known_null))continue;
    if(w(payload+0x23a)!=0x00040000u||w(payload+0x10c)!=3||
       !(w(payload+0x11c)&0x8000u)||w(payload+0x114)||w(payload+0x120)||
       !gh_effect_player_stun_row(m->record))continue;
-   const uint8_t *p=actor->bytes;
-   float tint;
-   memcpy(&tint,p+0x24c,4);
-   if(!isfinite(tint))return GH_EFFECT_UNSUPPORTED;
-   m->retired_actor=(gh_effect_retired_actor){
-    .flags=w(p+0x250),.tint_alpha=tint,.opacity={p[0x2b6],p[0x2b7],p[0x2bc]},.valid=1};
+   if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
 #ifdef GH_NATIVE_STARTUP_QA
+   if(arena_stun)fprintf(stderr,"QA_R103_STUN_RETIRED_TRAIL {\"stamp\":%u,\"slot\":%u,\"serial\":%u,\"source_serial\":%u}\n",
+      m->arena_stun_stamp,i,m->serial,m->emitter_serial);
    if(r102_em03_stun_effect_actor(actor))fprintf(stderr,"QA_R102_STUN_RETIRED_SPRITE slot=%u serial=%u detached=1 tag=%08X\n",i,m->serial,w(payload+0x23a));
 #endif
-   m->actor=m->selector=NULL;
   }
  }
  const int opening20=r100_stamp20_dead_actor(actor)&&w(actor->bytes+0x2f4)==0x00040202u;
@@ -6275,15 +6288,10 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   /* 2FBED0 pauses on actor death only for a linked particle. These
    * unlinked sprites retain their original update and lifetime. Copy the
    * last 2FB0E8/2FEC38 actor inputs before 30F5A0 frees that actor. */
-  const uint8_t *p=actor->bytes;
-  float tint;
-  memcpy(&tint,p+0x24c,4);
-  if(!isfinite(tint))return GH_EFFECT_UNSUPPORTED;
-  m->retired_actor=(gh_effect_retired_actor){
-   .flags=w(p+0x250),.tint_alpha=tint,
-   .opacity={p[0x2b6],p[0x2b7],p[0x2bc]},.valid=1};
+  if(!retain_actor_display(m,actor->bytes))return GH_EFFECT_UNSUPPORTED;
 #ifdef GH_NATIVE_STARTUP_QA
   if(opening20){
+   const uint8_t *p=actor->bytes;
    const unsigned source=m->emitter_slot;
    const int source_live=(w(n->emitters+0x26000+(source>>5)*4)&
        (UINT32_C(0x80000000)>>(source&31)))!=0;
@@ -6294,7 +6302,6 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
     p[0x2b6],p[0x2b7],p[0x2bc]);
   }
 #endif
-  m->actor=m->selector=NULL;
  }
  return GH_EFFECT_OK;
 }
