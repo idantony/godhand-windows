@@ -1,4 +1,4 @@
-/* Both registered bosses share 5E0 after the interrupted 5F0 stun. EM14 can also fall from 1B24 or 1AC. */
+/* Both twins keep their mirror through an interrupted front hit or stun. */
 typedef struct {
  gh_enemy_actor *enemy;
  gh_se_voice_engine *voices;
@@ -34,6 +34,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
  gh_actor_motion *m=&enemy->motion.motion;uint8_t *p=entry->object.view.bytes;
  const gh_object_view resource=entry->resource;
+ const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0;
  const gh_game_mt saved=init->random;
  const uint32_t score=word(entry->b.save.bytes+0x1c);
  memset(entry->b.save.bytes+0x1c,0,2);
@@ -41,7 +42,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  memset(entry->object.view.alias_f0,0,12);memset(p+0x104,0,4);
  memcpy(p+0x5a8,&(float){1},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
  gh_hitarea_object *body=&enemy->hitareas.units[0];
- for(unsigned bad=0;bad<10;bad++){
+ for(unsigned bad=0;bad<12;bad++){
   gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
   if(!bad)++entry->resource.source.generation;
   if(bad==1)++p[0x17ac];
@@ -52,7 +53,9 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==6)m->original_call.release_previous=0;
   if(bad==7)m->b.borrowed_resource_handle=1;
   if(bad==8)++p[0x3ac];
-  if(bad==9)++p[0x17c3];
+  if(bad==9)p[0x17c3]^=1;
+  if(bad==10)m->original_call.flags^=2;
+  if(bad==11)++m->sequence_offset;
   CHECK(gh_enemy202_move_00208be0(&probe,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
     probe.frontier==0x24c0f0&&!probe.state1_phase&&!probe.substate67_motion.active&&
     !memcmp(&init->random,&saved,sizeof(saved)));
@@ -65,7 +68,9 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==6)m->original_call.release_previous=1;
   if(bad==7)m->b.borrowed_resource_handle=0;
   if(bad==8)--p[0x3ac];
-  if(bad==9)--p[0x17c3];
+  if(bad==9)p[0x17c3]^=1;
+  if(bad==10)m->original_call.flags^=2;
+  if(bad==11)--m->sequence_offset;
  }
  gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
  gh_se_mix mix;em14_fall_audio audio={.enemy=enemy};
@@ -101,8 +106,9 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
    if(move.frontier!=0x2a8608)fprintf(stderr,"EM14 fall entry result%u pc%X phase%u flags%X/%X hit%u\n",
      result,move.frontier,move.state1_phase,word(p+0x16d0),word(p+0x16d4),gh_enemy_em14_triangle_contact(enemy,player));
    CHECK(result==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2a8608&&move.state1_phase==8&&
-    move.pending_ai_pc==0x253de8&&move.reaction_resource_offset==0x5e0&&move.substate67_motion.complete&&
-    m->motion.offset==word(resource.bytes+0x5e0)&&m->sequence_offset==word(resource.bytes+0x5e4)&&
+    move.pending_ai_pc==0x253de8&&move.reaction_resource_offset==row&&move.substate67_motion.complete&&
+    m->motion.offset==word(resource.bytes+row)&&m->sequence_offset==word(resource.bytes+row+4)&&
+    m->original_call.flags==2*mirror&&m->flags==2*mirror&&m->original_call.blend_frames==5&&
     !audio.count&&!memcmp(&saved,&init->random,sizeof(saved)));
    ++entry->resource.source.generation;
    CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x253de8&&!audio.count);
@@ -112,8 +118,13 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(!tick){
    CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
      move.frontier==0x2cba48&&move.state1_phase==9&&move.death_effect_create.complete&&
+     move.death_effect_create.request.bank==0x58&&move.death_effect_create.request.index==(mirror?0x30:0x2f)&&
      move.death_effect_create.count==6&&!audio.count);
    const gh_game_mt after_effect=init->random;
+   p[0x17c3]^=1;
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     move.frontier==0x253de8&&!audio.count&&!memcmp(&after_effect,&init->random,sizeof(after_effect)));
+   p[0x17c3]^=1;
    m->b.sound=em14_fall_cue;m->original_call.release_previous=0;
    CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
      move.frontier==0x253de8&&!audio.count&&!memcmp(&after_effect,&init->random,sizeof(after_effect)));
@@ -122,7 +133,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
   if(status)fprintf(stderr,"EM14 fall tick%u result%u pc%X phase%u stage%u/%u state%X cues%u\n",
     tick,status,move.frontier,move.state1_phase,move.stage,move.substate67_stage,word(p+0x2f4),audio.count);
-  CHECK(!status&&move.original_returned&&move.spring_frame.finish.complete);
+  CHECK(!status&&move.original_returned&&move.spring_frame.finish.complete&&p[0x17c3]==mirror);
   if(!tick)CHECK(move.death_effect_create.complete&&move.death_effect_create.count==6&&audio.count==1);
   if(tick==13)CHECK(audio.count==2&&move.death_effect_cursor==1&&move.death_effect_create.complete);
   CHECK(!gh_se_voice_update(audio.voices));
@@ -135,7 +146,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
  init->active_camera=active;init->camera=identity;init->random=saved;
  memcpy(entry->b.save.bytes+0x1c,&score,4);
- printf("PASS registered EM%02X HP%u -> %u, 0701 live fall, 5E0, local voice, frame13 B4/58:02, Move to %04X\n",
-   word(p+0x564)-0x200,word(p+0x17ac),word(p+0x548)>>16,word(p+0x2f4));
+ printf("PASS registered EM%02X HP%u -> %u, 0701 live fall, %X, local voice, frame13 B4/58:02, Move to %04X\n",
+   word(p+0x564)-0x200,word(p+0x17ac),word(p+0x548)>>16,row,word(p+0x2f4));
  return 0;
 }

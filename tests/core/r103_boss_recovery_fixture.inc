@@ -52,10 +52,11 @@ static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *playe
  const uint32_t state=word(p+0x2f4);
  const gh_actor_motion_bindings original=m->b;
  const int flip=state==0x1401;
+ const unsigned mirror=p[0x17c3];
  /* Exercise expiration between 274FE8 and 257948 as well as a live timer. */
  if(!flip&&!e->request.entry_number)memset(p+0x17cc,0,4);
  const unsigned row=flip?0x618:word(p+0x17cc)?0x358:0x368;
- CHECK((flip||state==0xd01)&&m->motion.offset==word(e->resource.bytes+0x5e0));
+ CHECK((flip||state==0xd01)&&m->motion.offset==word(e->resource.bytes+(mirror?0x5e8:0x5e0)));
  twin_recovery_audio audio={.enemy=enemy,.voices=voices,.effects=effects,.row=row};
  m->b.sound=twin_recovery_cue;m->b.sound_context=&audio;
  m->b.effect=twin_recovery_release;m->b.context=&audio;
@@ -84,7 +85,7 @@ static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *playe
   CHECK(!gh_enemy202_move_bind_opacity(&move,opacity)&&!gh_enemy204_move_bind_springs(&move,cloth,pivot)&&
    !gh_enemy202_move_bind_impact(&move,effects));
   if(!tick){
-   gh_game_mt expected=e->b.init->random;uint32_t draw=0;
+   gh_game_mt expected=e->b.init->random;uint32_t draw=mirror;
    if(flip)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x306200&&
     audio.releases==1&&!audio.cues&&move.substate67_motion.active&&!move.substate67_motion.complete&&
@@ -101,7 +102,7 @@ static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *playe
   CHECK(!status&&move.original_returned&&move.spring_frame.finish.complete&&
    move.pending_ai_pc==(flip?0x259a88u:0x257948u)&&m->motion.offset==word(e->resource.bytes+row)&&
    m->sequence_offset==word(e->resource.bytes+row+4)&&m->original_call.blend_frames==(flip?3:10)&&
-   m->original_call.flags==(p[0x17c3]?2:0)&&m->original_call.release_previous);
+   (flip||p[0x17c3]==mirror)&&m->original_call.flags==(p[0x17c3]?2:0)&&m->original_call.release_previous);
   CHECK(!gh_se_voice_update(voices));
   if(word(p+0x2f4)!=(state|0x10000u))break;
  }

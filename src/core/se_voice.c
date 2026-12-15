@@ -233,33 +233,34 @@ static int registered_boss_linked_response(const struct voice *v)
     motion->sequence_offset==w(entry->resource.bytes+0x1c4);
 }
 
-/* 253F04 issues row 5E0 before its direct local cue. The same live
+/* 253F04/254080 issue 5E0/5E8 before the local cue. The same live
  * fall supplies the fixed CORE B4 record at frame 13. */
 static int registered_em14_fall_voice(const struct voice *v,unsigned phase)
 {
  const gh_actor_model *model=v->model;
  const uint8_t *p=r103_boss_voice_actor(v);
- if(!p||model->root.size<=0x17c3||p[0x17c3]||
+ if(!p||model->root.size<=0x17c3||p[0x17c3]>1||
     w(p+0x2f4)!=(0x0701u|(phase<<16))||!h(p+0x54a)||h(p+0x54a)>=0x8000||
-    (w(p+0x17b4)!=12&&w(p+0x17b4)!=24)||w(p+0x17ac)!=h(p+0x54a)+w(p+0x17b4)||
+    (w(p+0x17b4)!=12&&(w(p+0x17b4)!=24||p[0x17c3]))||w(p+0x17ac)!=h(p+0x54a)+w(p+0x17b4)||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const gh_object_view *r=&entry->resource;
+ const unsigned row=p[0x17c3]?0x5e8:0x5e0;
  if(!m||m->b.model!=model||m->b.work!=entry->b.work||
     entry->request.entry_number!=h(p+0x640)||entry->request.dependency_kind!=w(p+0x564)||
     entry->initialize.model.occurrence!=3u+entry->request.entry_number||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
     !m->bound||!m->complete||!m->sequence_valid||m->b.resource!=r->bytes||
-    m->b.resource_bytes!=r->file_extent||r->file_extent<0x5e8||m->motion.bytes!=r->bytes||
-    m->motion.size!=r->file_extent||m->motion.offset!=w(r->bytes+0x5e0)||
-    m->sequence_offset!=w(r->bytes+0x5e4))return 0;
+    m->b.resource_bytes!=r->file_extent||r->file_extent<row+8u||m->motion.bytes!=r->bytes||
+    m->motion.size!=r->file_extent||m->motion.offset!=w(r->bytes+row)||
+    m->sequence_offset!=w(r->bytes+row+4))return 0;
  const gh_actor_motion_invocation *c=&m->original_call;
  return c->complete&&c->release_previous&&c->model==model&&c->work==entry->b.work&&
     c->resource==r->bytes&&c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
     c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&!m->start_frame_bits&&
-    c->blend_frames==5&&m->blend_frames==5&&!c->flags&&!m->flags;
+    c->blend_frames==5&&m->blend_frames==5&&c->flags==m->flags&&m->flags==2u*p[0x17c3];
 }
 
 static int r103_em14_hold_voice(const struct voice *v,const uint8_t *actor,unsigned phase)

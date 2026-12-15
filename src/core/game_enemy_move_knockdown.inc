@@ -161,7 +161,8 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         motion->sequence_offset==word(resource->bytes+0xac0);
 }
 
-/* 44033C and 440340 both select 253F04, the ordinary 5E0 front fall.
+/* 253EB8 XORs variant zero with the retained mirror. The two tables
+ * select 253F04 (5E0, 58:2F) or 254080 (5E8, 58:30) for both twins.
  * The hit packet belongs to the transition only. Later ticks follow the
  * issued fall, even if the hitarea service has already cleared that packet. */
 static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
@@ -169,30 +170,31 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const unsigned stamp=half(p+0x640),power=word(p+0x17b4);
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
-    if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||stamp>1||p[0x17c3]||
+    if((half(p+0x2f4)!=0x0701&&!selected)||p[0x2f6]>1||stamp>1||
        !registered_boss_stun_owner(s,p)||s->runtime.entry->initialize.model.occurrence!=3u+stamp||
-       !same_wait_resource(s,s->runtime.entry)||(power!=12&&power!=24)||
+       !same_wait_resource(s,s->runtime.entry)||(power!=12&&(power!=24||p[0x17c3]))||
        word(p+0x17ac)!=half(p+0x54a)+power)return 0;
+    const unsigned mirror=p[0x17c3],row=mirror?0x5e8:0x5e0,flags=mirror?2:0;
     const uint8_t *desc=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
-    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x44033c+4u*stamp,4);
+    const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,(mirror?0x44051c:0x44033c)+4u*stamp,4);
     if(!desc||half(desc)||half(desc+2)!=0xffff||word(desc+4)!=0x253de8||
-       !leaf||word(leaf)!=0x253f04)return 0;
+       !leaf||word(leaf)!=(mirror?0x254080:0x253f04))return 0;
     if(p[0x2f6]||(s->state1_phase>=8&&s->state1_phase<=16))
-        return bound_recovery_row(s,0x5e0)&&completed_registered_motion_call(s,0,5,0);
+        return bound_recovery_row(s,row)&&completed_registered_motion_call(s,0,5,flags);
     const gh_actor_motion_call *call=&s->substate67_motion;
     if(s->state1_phase==7&&call->active){
         const gh_object_view *r=&s->runtime.entry->resource;
-        return r->file_extent>=0x5e8&&recovery_call_has_row(s,0x5e0)&&
+        return r->file_extent>=row+8u&&recovery_call_has_row(s,row)&&
             call->next.model==s->runtime.motion->b.model&&call->next.work==s->runtime.entry->b.work&&
             call->next.resource_bytes==r->file_extent&&
-            !call->start_frame_bits&&call->blend_frames==5&&!call->flags&&call->release_previous;
+            !call->start_frame_bits&&call->blend_frames==5&&call->flags==flags&&call->release_previous;
     }
     if(!gh_enemy_em14_triangle_contact(s->enemy,s->player))return 0;
     if(power==12&&half(p+0x3ac)==0x208){
         /* 20B798 -> 20CA90 has already replaced 0D01 by 0701p0.
          * The 358 binding still identifies the interrupted get-up. */
         const uint8_t *rise=elf_span(s->elf,s->elf_bytes,0x442478+4u*stamp,4);
-        return rise&&word(rise)==0x2579c0&&(word(p+0x16d0)&~0x1000u)==0x04200082u&&
+        return !mirror&&rise&&word(rise)==0x2579c0&&(word(p+0x16d0)&~0x1000u)==0x04200082u&&
             word(p+0x16d4)==0x08001000u&&isfinite(number(word(p+0x17cc)))&&
             completed_registered_motion_call(s,0,10,0)&&
             gh_actor_motion_twin_retake_sample(s->runtime.motion,p,0x358);
@@ -200,8 +202,13 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(power==12){
         const uint8_t *stun=elf_span(s->elf,s->elf_bytes,0x4426ac+4u*stamp,4);
         const float timer=number(word(p+0x17cc));
-        return stun&&word(stun)==0x2581fc&&!half(p+0x3ac)&&isfinite(timer)&&timer>0&&
-            (word(p+0x16d0)&0x80u)&&bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,0);
+        if(!stun||word(stun)!=0x2581fc||half(p+0x3ac)||!isfinite(timer)||timer<=0||
+           !(word(p+0x16d0)&0x80u))return 0;
+        /* Give12 can interrupt the 24DD10 front clip before 2581FC
+         * replaces it with 5F0. Both keep the original 276468 flags. */
+        return (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,flags))||
+            ((word(p+0x16d0)&~0x1000u)==0x04200082u&&word(p+0x16d4)==0x08001000u&&
+             registered_boss_front_stun_motion(s,p));
     }
     /* 21A654 short attack and 21FD50 combo both expose SEQ 900. */
     return !stamp&&half(p+0x3ac)==0x900&&!(word(p+0x16d0)&0x80u)&&
@@ -218,9 +225,10 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int em03=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
         r104_knockdown_motion(p);
     const int registered=registered_md2_knockdown(s,p);
-    const unsigned side=p[0x2f7]^(em03&&p[0x17c3]!=0);
     const int pickup=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200;
     const int boss=r103_arena_boss(&enemy->entry)&&(positive_hp(p)||s->wait_resource.owner);
+    const int mirror=(em03||boss)&&p[0x17c3];
+    const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(pickup){
@@ -235,7 +243,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(&enemy->entry);
         const int arena=r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a;
-        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&p[0x17c3])||
+        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss)||p[0x2f6]>1||p[0x2f7]>1||(!em03&&!boss&&p[0x17c3])||
            word(p+0x6ec)||(!pickup&&gh_enemy_timers_weapon_kind(&enemy->timers)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
@@ -299,7 +307,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         if(!call->active){
             const uint8_t *row=resource->bytes+s->reaction_resource_offset;
             const gh_actor_motion_status result=gh_actor_motion_call_open_parameters_002a8578(
-                call,motion,&motion->b,word(row),word(row+4),0,5,em03&&p[0x17c3]?2:0,!em03);
+                call,motion,&motion->b,word(row),word(row+4),0,5,mirror?2:0,!em03);
             if(result)return stop(s,call->frontier?call->frontier:0x2a8578,result);
         }
         const gh_actor_motion_status result=gh_actor_motion_call_step_002a8578(call);
@@ -624,7 +632,7 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
     return advance_state0_tail(s,p);
 }
 
-/* The twins use ordinary recovery rows after 253F04. Follow the previous
+/* 257988 reads 276468 again for 358/368 after either fall. Follow the previous
  * C1 at entry and the new C1 after binding, including a selected AI tail. */
 static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
@@ -647,7 +655,7 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
         const uint8_t *mirror=elf_span(s->elf,s->elf_bytes,0x446f7c+4u*stamp,4);
         if(!mode||word(mode)!=0x259b50||!mirror||word(mirror)!=0x274138)return 0;
     }
-    const unsigned flags=flip&&p[0x17c3]?2u:0u,blend=flip?3u:10u;
+    const unsigned flags=p[0x17c3]?2u:0u,blend=flip?3u:10u;
     const gh_actor_motion_call *call=&s->substate67_motion;
     if(resuming&&call->active&&!call->complete){
         const size_t offset=flip?0x618:number(word(p+0x17cc))>0?0x358:0x368;
@@ -659,10 +667,10 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
             call->blend_frames==blend&&call->flags==flags&&call->release_previous;
     }
     if(!p[0x2f6]&&(!resuming||!s->substate67_stage))
-        return !p[0x17c3]&&(half(p+0x3ac)&0x200u)&&bound_recovery_row(s,0x5e0)&&
-            completed_registered_motion_call(s,0,5,0);
+        return (!flags||power==12)&&(half(p+0x3ac)&0x200u)&&bound_recovery_row(s,flags?0x5e8:0x5e0)&&
+            completed_registered_motion_call(s,0,5,flags);
     return completed_registered_motion_call(s,0,blend,flags)&&
-        (flip?bound_recovery_row(s,0x618):!p[0x17c3]&&(bound_recovery_row(s,0x358)||bound_recovery_row(s,0x368)));
+        (flip?bound_recovery_row(s,0x618):bound_recovery_row(s,0x358)||bound_recovery_row(s,0x368));
 }
 
 static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,uint8_t *p)
