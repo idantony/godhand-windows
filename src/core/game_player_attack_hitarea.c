@@ -16,6 +16,18 @@ static gh_hitarea_status stop(uint32_t *frontier, uint32_t entry, gh_hitarea_sta
     return status;
 }
 
+int gh_player_command7_give_side(const gh_title_player_view *player,unsigned side)
+{
+    if(!player||!player->bytes||player->size<=0x1684||side>1)return 0;
+    const uint8_t *p=player->bytes;
+    const uint32_t state=word(p+0x2f4);
+    return word(p+0x1660+side*4)==0x16&&player->original_vtable214==0x41d220&&
+        word(p+0x214)==0x41d220&&(word(p+0x2fe)&0xffffu)==0x100&&
+        ((state&0xff00ffffu)==0x2000u||state==0)&&p[0x1684]==1&&
+        word(p+0x1668+side*4)==50&&word(p+0x1670+side*4)==0x22&&
+        !word(p+0x1678+side*4)&&((unsigned)p[0x1680+side*2]|(unsigned)p[0x1681+side*2]<<8)==10;
+}
+
 gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const gh_title_player_view *player, const gh_hitarea_object give[5], uint32_t *frontier) {
     if (!frontier) return GH_HITAREA_ARGUMENT;
@@ -36,12 +48,7 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const int centered_box = shape_class == 0x17;
     /* 41BB70[16h]->10A86C, the recovered 112318 command7 producer.
      * The completion frame can already have cleared the original state. */
-    const uint32_t state=word(p+0x2f4);
-    const int command7=shape_class==0x16&&player->original_vtable214==0x41d220&&
-        word(p+0x214)==0x41d220&&(word(p+0x2fe)&0xffffu)==0x100&&
-        ((state&0xff00ffffu)==0x2000u||state==0)&&p[0x1684]==1&&
-        word(p+0x1668+side*4)==50&&word(p+0x1670+side*4)==0x22&&
-        !word(p+0x1678+side*4)&&((unsigned)p[0x1680+side*2]|(unsigned)p[0x1681+side*2]<<8)==10;
+    const int command7=shape_class==0x16&&gh_player_command7_give_side(player,side);
     if (shape_class > 1 && !kick && !back_circle && !centered_box && !command7)
         return stop(frontier, 0x10a608, GH_HITAREA_UNSUPPORTED);
     if (!give) return stop(frontier, 0x10a438, GH_HITAREA_ARGUMENT);

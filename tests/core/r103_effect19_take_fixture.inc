@@ -204,6 +204,69 @@ static int check_r103_effect19_take(gh_disc *disc,gh_enemy_ems *owner,
   if(tick>=25){CHECK(!active&&!source&&(word(e+0x548)>>16)==54);if(tick>=27)CHECK(!word(e+0x54c));++closed_checked;}
  }
  CHECK(contacts==2&&closed_checked==4&&sounds>0);
+ /* Exercise 124E58's distinct producer through the same native cylinders,
+  * pair ledger and registered MD0 body. These are component pose inputs. */
+ memcpy(e,ready,bytes);memset(body->bytes+0x60,0,4);
+ memcpy(e+0x2f4,&(uint32_t){0x00011500},4);memcpy(e+0x3ac,&(uint16_t){0x840},2);
+ memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+ memcpy(init->enemies+0x514,&(uint32_t){2},4);
+ memcpy(p+0x2f4,&(uint32_t){0x00012000},4);memcpy(p+0x5e8,&(uint32_t){114},4);
+ memcpy(matrix+12,center,12);matrix[13]-=.9f;matrix[14]-=.5f;
+ memcpy(p+0x80,matrix,64);memcpy(player.view.alias_f0,matrix+12,12);
+ p[0x1684]=1;p[0x3ac]=1;
+ for(unsigned side=0;side<2;++side){
+  memcpy(p+0x1660+side*4,&(uint32_t){0x16},4);memcpy(p+0x1668+side*4,&(uint32_t){50},4);
+  memcpy(p+0x1670+side*4,&(uint32_t){0x22},4);
+ }
+ CHECK(!gh_player_attack_hitarea_0010a438(&player.view,give,&pc)&&
+  !gh_collision_pairs_step_002b9d58(bindings->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+  !gh_frame_counter_advance(bindings->entry.work));
+ ledger=(gh_hitarea_frame){0};
+ CHECK(!gh_hitarea_frame_resume_bound_001fdfd8(init,bindings->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
+ CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player.view&&
+  word(body->bytes+0x44)==0x0022000a&&!word(body->bytes+0x40)&&
+  word(body->bytes+0x4c)==50&&word(body->bytes+0x60)==3);
+ memcpy(published,body->bytes,sizeof(published));memcpy(ready,e,bytes);
+ for(unsigned trial=0;trial<11;++trial){
+  memcpy(e,ready,bytes);memcpy(body->bytes,published,sizeof(published));
+  const gh_actor_motion_bindings previous=enemy->motion.motion.b;
+  if(trial==0)body->bytes[0x4c]++;
+  if(trial==1)body->bytes[0x44]++;
+  if(trial==2)body->bytes[0x40]++;
+  if(trial==3)body->bytes[0x60]=1;
+  if(trial==4)p[0x166c]++;
+  if(trial==5)enemy->motion.motion.b.resource++;
+  if(trial==6)e[0x3ac]|=8;
+  if(trial==7)e[0x54a]=50;
+  if(trial==8)e[0x17ba]=2;
+  if(trial==9)e[0x3ad]|=1;
+  gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;
+  uint32_t draw;uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));memcpy(before,e,bytes);
+  gh_enemy202_hit_call hit={0};
+  const gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player.view,1,&pc);
+  enemy->motion.motion.b=previous;if(trial==4)p[0x166c]--;
+  if(trial<10){
+   CHECK(result&&pc==(trial<6?0x20a178:0x20a394)&&!hit.phase&&!memcmp(before,e,bytes)&&
+    !memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   continue;
+  }
+  if(result)fprintf(stderr,"Give22 result %d pc %08X phase %u\n",result,pc,hit.phase);
+  CHECK(!result&&!pc&&hit.phase==5&&hit.reacted&&hit.effect==0x22&&word(e+0x2f4)==1&&
+   word(e+0x17ac)==74&&word(e+0x17b4)==50&&(word(e+0x548)>>16)==24&&
+   word(e+0x54c)==0x40400000&&e[0x17bf]==before[0x17bf]&&!memcmp(heat,init->heat,sizeof(heat)));
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player.view,1,&pc)&&!pc&&
+   (word(e+0x548)>>16)==24&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  const uint32_t stun=word(e+0x5b4)+(15u<<(draw&1));
+  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&!pc&&word(e+0x5b4)==stun&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+  hit.phase=9;
+  for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player.view,&pc)&&!pc&&hit.phase==10&&
+   !hit.impact.bank&&hit.impact.index==0xc&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ puts("PASS R103 command7 Give22 native collision, HP74 to 24, no Heat, CAC8 draw, stun, manager CORE0:C and ten refusals");
  bindings->entry.work->phase569=saved_phase;
  CHECK(!gh_actor_model_release(&pl_model));free(pl);
  puts("PASS original skill37 MTB3/SEQ .5 clock: samples12.5/14 repeat at3 canonical collision ticks, cooldown2/1 refuses, sample14.5 closes, both Take invocations idempotent");
