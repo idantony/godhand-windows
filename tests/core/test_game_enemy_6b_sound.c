@@ -2072,6 +2072,46 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    memcpy(row,saved_row,48);memcpy((uint8_t *)sample.data,&(uint32_t){0x2440},4);
    C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
   }
+  /* PL00 10E410 uses a fixed CC at frame 3 instead of CA plus a draw. */
+  for(unsigned trial=0;trial<5;trial++){
+   memcpy(player.bytes,saved_player,sizeof(saved_player));player_model.root=saved_root;
+   work.room=0x103;work.phase569=2;
+   memcpy(player.bytes+0x2f4,&(uint32_t){trial==2?0xd00:0x10d00},4);
+   memcpy(player.bytes+0x2fe,&(uint16_t){0x100},2);
+   memcpy(player.bytes+0x418,&(uint32_t){0},4);store(player.bytes+0x430,3);store(player.bytes+0x41c,-1);
+   store(player.bytes+0x444,1);store(player.bytes+0x3a8,1);store(player.bytes+0x5a8,1);
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_game_mt_seed_0030f2b0(&random,123);expected=random;
+   gh_frame_random frame_random={.auxiliary_word=103,.policy=GH_FRAME_CHOP_REFERENCE},frame_expected=frame_random;
+   square4_sequence_sound sink={.source=&source};
+   gh_actor_motion sequence={.b={.model=&player_model,.resource=player_data,.resource_bytes=player_bytes,
+    .work=&work,.sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&frame_random},
+    .sequence_offset=word(player_data+0x1b4),.blend_frames=trial==3?2:3,.bound=1,.complete=1,.sequence_valid=1};
+   C(!gh_motion_open_mtb3(player_data,player_bytes,trial==4?combos[0].mtb:word(player_data+0x1ac),&sequence.motion));
+   player_model.motion_owner=&sequence;
+   if(trial==1)memcpy((uint8_t *)sample.data,&(uint32_t){0x2450},4);
+   const unsigned before=submissions;uint32_t pc=0;
+   gh_actor_motion_status status=gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+   C(sink.calls==1&&!sink.request.bank&&sink.request.program==0xcc&&!sink.request.sequence_record_index&&
+     word(sink.request.sequence_record)==0xcc0003&&submissions==before);
+   if(trial){
+    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x35fc&&!sink.handle&&sequence.sequence_pending==4);
+    if(trial==1){
+     memcpy((uint8_t *)sample.data,&(uint32_t){0x2440},4);
+     status=gh_actor_motion_sequence_002c7fd0(&sequence,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+     C(sink.calls==2);
+    }
+   }
+   if(trial<2){
+    C(!status&&sink.handle&&!sequence.sequence_pending&&!gh_se_voice_update(voices));
+    gh_se_voice_info info;
+    C(!gh_se_voice_query(voices,sink.handle,&info)&&info.native_voice&&info.bank==3&&info.program==4&&
+      info.sample_slot==4&&info.rate==11025&&submissions==before+1&&submitted[before].frames>raw_frames);
+   }
+   C(!memcmp(&frame_random,&frame_expected,sizeof(frame_random))&&!memcmp(&random,&expected,sizeof(random)));
+   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!player_model.sound_borrowers);
+  }
+  puts("PASS original PL00 1B4 literal CC to PL04 PCM, sample retry, state/blend/MOT rejection and unchanged random");
   player_model.root=saved_root;memcpy(player.bytes,saved_player,sizeof(saved_player));work.phase569=saved_phase;
   memcpy((uint8_t *)&work+0x5e4,&saved_work_flags,4);control.flags_ac=saved_ac;control.flags_b0=saved_b0;
   puts("PASS R100/R102/R103 skills4/10/29/37 original SEQs CA%4 -> CC, real PL00 descriptor/PCM, R103 second SEQ pointer, owner/row/direct exclusions, one frame-Rnd byte and sample retry/deferred update");

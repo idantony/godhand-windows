@@ -60,7 +60,7 @@ struct voice {
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
- uint8_t sequence_square_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
+ uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_arena_wall;
  uint8_t sequence_transform_wall;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
@@ -987,6 +987,22 @@ static int default_recovery_record(const gh_sequence_sound_proof *proof)
  return motion&&motion->motion.bytes==proof->resource&&motion->motion.size==proof->resource_bytes&&
     motion->motion.offset==w(proof->resource+0x3e4)&&
     proof->sequence_offset==w(proof->resource+0x3e8)&&h(motion->pending_sound.sequence_record)==7;
+}
+
+/* 10E410 opens PL00 1AC/1B4. Its frame-three CC is literal and draws
+ * no variation. Reuse the same CORE->PL04 descriptor as combo CC. */
+static int player_evade_strike_cc_record(const gh_sequence_sound_proof *proof)
+{
+ const gh_actor_model *model=proof->model;
+ const gh_actor_motion *m=model->motion_owner;
+ if(model->enemy_entry||!m||m->b.borrowed_sequence_resource||m->b.borrowed_resource_owner||
+    proof->bank||proof->source_bank||proof->source_flags||proof->source_program!=0xcc||
+    proof->variations||proof->record_index||proof->program!=0xcc||proof->resource_bytes<0x1b8||
+    w(model->root.bytes+0x2f4)!=0x00010d00u)return 0;
+ return m->motion.offset==w(proof->resource+0x1ac)&&proof->sequence_offset==w(proof->resource+0x1b4)&&
+    !m->start_frame_bits&&m->blend_frames==3&&!m->flags&&
+    w(m->pending_sound.sequence_record)==0x00cc0003u&&!w(m->pending_sound.sequence_record+4)&&
+    !w(m->pending_sound.sequence_record+8);
 }
 
 /* Pin the original combo variation while the SEQ callback still owns it. */
@@ -4314,7 +4330,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data+4)==11025;
  const int player_cc=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&program==4&&
     candidate->requested_bank==0&&candidate->requested_program==0xcc&&candidate->part_index==-1&&
-    ((candidate->sequence_square_cc&&w(p)==0x00040003u)||
+    ((candidate->sequence_player_cc&&w(p)==0x00040003u)||
     (candidate->model&&candidate->model->work&&candidate->model->root.bytes&&
     candidate->model->root.size>=0x5ec&&candidate->model->root.original_vtable214==0x41d220&&
     h(candidate->model->root.bytes+0x2fe)==0x100&&h(candidate->model->root.bytes+0x2f4)==0x0b00&&
@@ -5921,7 +5937,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      v->sequence_resource=origin->resource;
     }
    }
-   if(program==0xcc)v->sequence_square_cc=(uint8_t)player_square_cc_record(origin);
+   if(program==0xcc)v->sequence_player_cc=(uint8_t)(player_square_cc_record(origin)||
+      player_evade_strike_cc_record(origin));
    if(origin->borrowed_grab_impact){
     v->sequence_borrowed_grab_impact=1;
     v->sequence_resource=origin->resource;
