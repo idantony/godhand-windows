@@ -36,6 +36,23 @@ class CpuFrontierSummaryTests(unittest.TestCase):
             self.rows(('QA_NATIVE_STATE', dict(tick=26329, player=missing)))
             self.assertIn('player HP missing', self.summary()['summary_text'])
 
+    def test_credit_does_not_imply_an_award_on_the_same_tick(self):
+        self.rows(('QA_ITEM_AWARD', dict(tick=9023, room=256, kind=964, money=400, bank=0, program=212)),
+                  ('QA_ITEM_CREDIT', dict(tick=27019, room=261, kind=982, price=200, before=400, after=600)))
+        text = self.summary()['summary_text']
+        self.assertIn('last item credit: tick 27019 room 261(0x0105) kind 982(0x03D6) price 200 money 400 -> 600', text)
+        self.assertIn('last item award: tick 9023 room 256(0x0100)', text)
+        self.assertNotIn('last item award: tick 27019', text)
+
+    def test_guard_contact_reports_temporary_hp_and_clock(self):
+        self.rows(('QA_REGISTERED_COUNTER69_TAKE', dict(work_clock=25754, rank=1, state=0x1016900,
+                    sequence=0, effect=18, power=12, previous_hp=33, hp=21, timer_bits=1109076522, rng_index=376)),
+                  ('QA_NATIVE_STATE', dict(tick=25753)))
+        text = self.summary()['summary_text']
+        self.assertIn('last guard contact: clock 25754 rank 1', text)
+        self.assertIn('SEQ 0(0x0000) effect/power 18/12 HP 33 -> 21 before reaction', text)
+        self.assertIn('RNG index 376', text)
+
     def test_prop_ownership_is_separate_from_later_failed_pickup(self):
         self.rows(('QA_PLAYER_PROP', dict(event='pickup', tick=6, handle=865, kind=777)),
                   ('QA_PLAYER_PROP', dict(event='drop', tick=9, room=261, handle=865, kind=777, state=512,

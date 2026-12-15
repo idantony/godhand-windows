@@ -7,7 +7,8 @@ import re
 import sys
 
 TAKE_TAGS = ('QA_R100_DEVIL_TAKE_PREFLIGHT', 'QA_R100_NORMAL_TAKE_PREFLIGHT')
-TAGS = TAKE_TAGS + ('QA_NATIVE_STATE', 'QA_R100_GATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
+TAGS = TAKE_TAGS + ('QA_ITEM_CREDIT', 'QA_ITEM_AWARD', 'QA_REGISTERED_COUNTER69_TAKE',
+        'QA_NATIVE_STATE', 'QA_R100_GATE', 'CPU_REPLAY_VOICE', 'QA_ENEMY_STOP',
         'QA_ENEMY_DAMAGE_STOP', 'QA_ENEMY_HIT_STATE', 'QA_IMPACT_STOP', 'QA_EFFECT_CREATE_STOP', 'CPU_REPLAY_EFFECT',
         'QA_PLAYER_FRAME_STOP', 'QA_PLAYER_PROP', 'QA_PLAYER_PROP_STOP', 'NATIVE_FRONTIER', 'NATIVE_ATTACHED_SOUND_REQUEST',
         'NATIVE_ATTACHED_SOUND_LIFECYCLE', 'NATIVE_SEQUENCE_SOUND_STOP')
@@ -266,6 +267,25 @@ def summarize(case, *, source=None, receipt=None):
                          f"source {number(v.get('source_state'))}")
         else:
             lines.append(f"last Take preflight: {take['status']} at line {take['line']}")
+    # A credited item can still be waiting for its cue. A prior award
+    # might even be in another room. Never infer completion by pairing them.
+    credit = observations['QA_ITEM_CREDIT']['value'] or {}
+    if credit:
+        lines.append(f"last item credit: tick {credit.get('tick')} room {number(credit.get('room'))} "
+                     f"kind {number(credit.get('kind'))} price {credit.get('price')} "
+                     f"money {credit.get('before')} -> {credit.get('after')}")
+    award = observations['QA_ITEM_AWARD']['value'] or {}
+    if award:
+        lines.append(f"last item award: tick {award.get('tick')} room {number(award.get('room'))} "
+                     f"kind {number(award.get('kind'))} money {award.get('money')} "
+                     f"bank/program {award.get('bank')}/{award.get('program')}")
+    guard = observations['QA_REGISTERED_COUNTER69_TAKE']['value'] or {}
+    if guard:
+        lines.append(f"last guard contact: clock {guard.get('work_clock')} rank {guard.get('rank')} "
+                     f"state {number(guard.get('state'))} SEQ {number(guard.get('sequence'))} "
+                     f"effect/power {guard.get('effect')}/{guard.get('power')} "
+                     f"HP {guard.get('previous_hp')} -> {guard.get('hp')} before reaction "
+                     f"timer bits {number(guard.get('timer_bits'))} RNG index {guard.get('rng_index')}")
     prop = observations['QA_PLAYER_PROP']['value'] or {}
     if prop:
         lines.append(f"last prop event: {prop.get('event')} tick {prop.get('tick')} room {number(prop.get('room'))} "
