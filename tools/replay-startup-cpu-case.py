@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
 QUOTA_SPEC = importlib.util.spec_from_file_location('cpu_replay_quota', Path(__file__).with_name('cpu_quota.py'))
 cpu_quota = importlib.util.module_from_spec(QUOTA_SPEC)
@@ -603,7 +604,9 @@ def _replay(args, peripheral):
     (trial / "launch.json").write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
     stderr = trial / "stderr.log"
     check = trial / "comparison.json"
+    queued = time.perf_counter()
     with CpuPermit() as permit:
+        permit_wait = time.perf_counter() - queued
         with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
             peripheral.unchanged()
             child = permit.popen(cmd, env=environment, stdout=out, stderr=err)
@@ -698,7 +701,7 @@ def _replay(args, peripheral):
         raise ValueError("recorded load's starting card changed during replay")
     summary = {"status": "verified-prefix", "compared": comparison["matched"],
                "terminal": output_rows[-1], "applied_samples": len(physical_rows),
-               "host_cleanup": cleanup,
+               "host_cleanup": cleanup, "permit_wait_seconds": permit_wait,
                "exit": status, "seconds": comparison["elapsed_seconds"],
                "trace_sha256": digest(stderr), "comparison_sha256": digest(check)}
     summary["through_tick"] = args.through_tick

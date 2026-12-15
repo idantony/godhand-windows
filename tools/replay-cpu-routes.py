@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 
 
 TOOLS = Path(__file__).resolve().parent
@@ -19,7 +20,7 @@ RAW_FLAGS = {'through_last_complete', 'match_movie_polls'}
 RAW_WINDOWS = ('observe_enemies', 'observe_r102_room')
 RAW_TAIL = {'observe_from_tick', 'observe_before_stop'}
 RAW_OPTIONS = RAW_FLAGS | RAW_TAIL | {*RAW_WINDOWS, 'tick_cap', 'window_cadence_from_tick',
-                                      'window_cadence_through_tick'}
+                                      'window_cadence_through_tick', 'segments'}
 spec = importlib.util.spec_from_file_location('r100_cpu_routes', R100)
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
@@ -28,12 +29,33 @@ raw_runner = importlib.util.module_from_spec(raw_spec)
 raw_spec.loader.exec_module(raw_runner)
 
 
+def segment_bytes(options):
+    return (json.dumps({'segments': options['segments']}, sort_keys=True) + '\n').encode('ascii')
+
+
 def preflight_raw(reference, launch, through, pace, options, tapes):
     """Check each distinct pad once before any worker starts. The runner rechecks its own inputs."""
     argv = launch.get('argv', launch.get('command'))
     for key in ('tick_cap', 'window_cadence_from_tick', 'window_cadence_through_tick'):
         if key in options and (type(options[key]) is not int or options[key] <= 0):
             raise ValueError(f'{key} must be a positive integer')
+    tape = Path(argv[6]).resolve()
+    if tape not in tapes:
+        data = tape.read_bytes()
+        tapes[tape] = (runner.hashlib.sha256(data).hexdigest(), raw_runner.parse_tape(data.decode('ascii')))
+    digest, original = tapes[tape]
+    if launch.get('tape_sha256', digest) != digest:
+        raise ValueError('physical input tape has changed since the recording')
+    samples = len(original)
+    if 'segments' in options:
+        if through is None:
+            raise ValueError('segments require an explicit through_tick')
+        variant, end = raw_runner.segment_samples(original, through, options)
+        if options.setdefault('tick_cap', end) < end:
+            raise ValueError('tick_cap must cover all segment frames')
+        if variant == original:
+            raise ValueError('segments do not change the input')
+        samples = len(variant)
     limit = options.get('tick_cap', argv[4])
     if type(limit) not in (str, int) or int(limit) <= 0:
         raise ValueError('invalid recorded tick cap')
@@ -44,13 +66,6 @@ def preflight_raw(reference, launch, through, pace, options, tapes):
     if any(t is not None and t > cap for t in (start, end)):
         raise ValueError('tick_cap does not cover cadence')
 
-    tape = Path(argv[6]).resolve()
-    if tape not in tapes:
-        data = tape.read_bytes()
-        tapes[tape] = (runner.hashlib.sha256(data).hexdigest(), len(raw_runner.parse_tape(data.decode('ascii'))))
-    digest, samples = tapes[tape]
-    if launch.get('tape_sha256', digest) != digest:
-        raise ValueError('physical input tape has changed since the recording')
     if cap > samples:
         raise ValueError(f'tick_cap {cap} exceeds the {samples}-sample input tape {tape}')
     bound = raw_runner.last_complete_bound(reference) if options.get('through_last_complete') else None
@@ -195,6 +210,21 @@ def check_prefix(mode, through, launch, verification, comparison, executable):
 def check_raw_options(options, reference, trial, launch, verification, comparison):
     """Authenticate per-route bounds for both new and adopted evidence."""
     result = {}
+    if 'segments' in options:
+        path = trial.with_name(trial.name + '.segments.json')
+        payload = segment_bytes(options)
+        through = comparison['through_tick']
+        end = through + sum(step['frames'] for step in options['segments'])
+        changed = launch.get('first_changed_input_tick')
+        if (path.read_bytes() != payload or Path(launch['segments']).resolve() != path.resolve()
+                or launch['segments_sha256'] != runner.hashlib.sha256(payload).hexdigest()
+                or launch['segment_start_index'] != through or launch['segment_end_index'] != end
+                or type(changed) is not int or not through < changed <= end
+                or int(launch['argv'][4]) != options['tick_cap']
+                or Path(launch['argv'][6]).resolve() != (trial / 'segments-pad.txt').resolve()
+                or runner.digest(trial / 'segments-pad.txt') != launch['tape_sha256']):
+            raise ValueError('segment plan, generated tape or comparison boundary differs')
+        result.update(first_changed_input_tick=changed, changed_input_reached=verification['changed_input_reached'])
     if options.get('through_last_complete'):
         bound = raw_runner.last_complete_bound(reference)
         through = bound['through_tick']
@@ -240,12 +270,18 @@ def run_route(route, destination, receipt, executable):
     if donor is not None:
         command += ['--sound-exit-reference', str(donor)]
     for key, value in sorted(options.items()):
-        if key in RAW_FLAGS:
+        if key in RAW_FLAGS or key == 'segments':
             continue
         command.append('--' + key.replace('_', '-'))
         command += [str(item) for item in value] if isinstance(value, list) else [str(value)]
     result = dict(name=name, reference=str(reference), command=command, passed=False)
+    started = time.perf_counter()
     try:
+        if 'segments' in options:
+            path = destination / (name + '.segments.json')
+            with path.open('xb') as stream:
+                stream.write(segment_bytes(options))
+            command += ['--segments', str(path)]
         with (destination / (name + '.log')).open('xb') as log:
             child = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
         if child.returncode:
@@ -260,6 +296,10 @@ def run_route(route, destination, receipt, executable):
         if options.get('through_last_complete'):
             through = details['comparison_bound']['through_tick']
         result.update(check_prefix(mode, through, launch, verification, comparison, executable))
+        if mode == '--raw-r200-tape':
+            result.update(replay_seconds=verification.get('seconds'),
+                          permit_wait_seconds=verification.get('permit_wait_seconds'),
+                          tape_sha256=launch.get('tape_sha256'))
         result.update(checked_audio_waits(launch, verification, donor))
         if through is not None:
             result['movie_read_timing'] = verification['movie_read_timing']
@@ -274,6 +314,7 @@ def run_route(route, destination, receipt, executable):
         result.update(passed=True, verification_sha256=runner.digest(trial / 'verification.json'))
     except (KeyError, TypeError, ValueError, OSError, IndexError) as error:
         result['error'] = str(error)
+    result['elapsed_seconds'] = round(time.perf_counter() - started, 4)
     return result
 
 
@@ -583,7 +624,9 @@ def main():
     inputs.add_argument('--plan', type=Path,
                         help='JSON array of name and reference, with through_tick or through_last_complete=true '
                              'for raw recordings (match_movie_polls=true is implicit). Raw tick_cap defaults '
-                             'to the recorded limit. Set observe_from_tick=N or observe_before_stop=N '
+                             'to the recorded limit. Inline segments after an explicit through_tick use '
+                             'the segment end by default and require a fresh batch. '
+                             'Set observe_from_tick=N or observe_before_stop=N '
                              '(N ticks before a failed through_last_complete terminal, minimum tick 1) '
                              'for both observations through the cap. R100 pad recordings also accept '
                              'sound_exit_reference.')
@@ -614,6 +657,8 @@ def main():
             plan = args.plan.resolve()
         routes = read_plan(plan, destination, rows=generated)
         source = args.adopt_from.resolve() if args.adopt_from else None
+        if source and any('segments' in route[-1] for route in routes):
+            raise ValueError('segments require a fresh batch without --adopt-from')
         if args.adopt_only and source is None:
             raise ValueError('--adopt-only requires --adopt-from')
         if source and (source == destination or source in destination.parents or destination in source.parents):
@@ -623,6 +668,7 @@ def main():
         destination.mkdir(parents=True, exist_ok=False)
         if generated is not None:
             runner.write(plan, generated)
+        started = time.perf_counter()
         input_pins = AdoptionInputPins()
         try:
             with ThreadPoolExecutor(max_workers=args.jobs) as pool:
@@ -639,7 +685,8 @@ def main():
         passed = all(result['passed'] for result in results)
         runner.write(destination / 'results.json', dict(passed=passed, executable_sha256=executable,
                      receipt=str(receipt), receipt_sha256=runner.digest(receipt), routes=results,
-                     adoption_static_inputs=static_inputs))
+                     adoption_static_inputs=static_inputs, jobs=args.jobs,
+                     batch_seconds=round(time.perf_counter() - started, 4)))
         print(f"{sum(result['passed'] for result in results)}/{len(results)} matched. {destination / 'results.json'}")
         return 0 if passed else 1
     except (KeyError, TypeError, OSError, ValueError) as error:

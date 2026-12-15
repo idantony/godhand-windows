@@ -14,6 +14,13 @@ the previous target position, release ownership or an active sound.
 For each failed raw recording pass `--retry-raw NAME=DIR` to
 `tools/replay-cpu-routes.py` with a pinned receipt and fresh destination.
 Keep the generated plan and use the archived build to compare each prefix.
+For alternative controller inputs use a fresh `--plan` batch with a common
+`reference`, explicit `through_tick` and each branch's inline `segments`.
+The runner checks the original prefix, writes independent tapes and reports
+the first changed tick. Compare batch wall time separately from per-route
+permit wait and replay time. A matched prefix can precede an extension
+that stops early. Check the terminal tick, frontier and changed_input_reached.
+Run the winning branch again from the start on the archived build.
 Use `tools/inspect-replay-rng.py` to recover candidate draws offline.
 Independently verify the block word, index and consuming call. Never change
 the game's RNG to obtain a preferred outcome. A new room lifetime after
@@ -400,6 +407,9 @@ from elapsed time. Check the ordered player updates and room observations
 on a matched pair before claiming a speedup. Use the cooperating CPU
 runners' two shared slots across worktrees and leave headroom for audio.
 
+Review `capture_tick_warnings` before a long device replay. A transition
+can present UI alone. Check nearby gameplay candidates or retain the risky
+tick deliberately. Only a device run can prove the matching world surface.
 For a measured device replay, use `--capture-ticks` with the first CPU tick
 publishing each requested scene. Confirm the mapping in the trace and keep
 all captures outside skipped draw intervals. Compare the original color
@@ -469,6 +479,8 @@ the room script registering that defeat and the next phase starting can
 occur on three different updates. Track each with its own tick, room epoch
 and comparison coverage. In God Hand, pair `GODHAND_QA_R103_WAVE_TRACE=1`
 and enemy observations with `tools/summarize-r103-arena.py CASE --output NEW_JSON`.
+Use each epoch's `boss_hp.minimum_total` for a simultaneous reading.
+Never combine separate minima from different ticks or room attempts.
 Read the emitted aggregate and script boundaries. A missing poll stays
 unknown even if every visible actor disappears.
 

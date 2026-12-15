@@ -785,6 +785,39 @@ before replay. Use `--plan` to repeat it or mix different observation windows.
 默认从停点前 48 步开始观察房间和敌人，示例改为 96 步。运行前自动保存 `plan.json`。
 不同输入格式或不同观察范围仍可使用 `--plan`。
 
+### Compare controller branches / 批量试手柄输入
+
+In a fresh raw `--plan`, add an inline `segments` list to each route with
+an explicit `through_tick`. For example, save this array next to the
+`recording` directory. Run the command above with `--plan branches.json`
+in place of the retry and observation arguments.
+
+```json
+[
+  {"name":"back","reference":"recording","through_tick":6661,"observe_from_tick":6625,
+   "segments":[{"frames":27,"ry":-32767},{"frames":685,"buttons":32768,"pulse_every":9}]},
+  {"name":"left","reference":"recording","through_tick":6661,"observe_from_tick":6625,
+   "segments":[{"frames":27,"rx":-32767},{"frames":685,"buttons":32768,"pulse_every":9}]}
+]
+```
+
+The batch validates all edits before starting a worker. Each child compares
+the original input and state through tick 6661 and observes the variant from
+6662. The cap defaults to the end of the edits. Keep the emitted segment
+files, expanded pads and separate route logs. Use a fresh batch for variants.
+`results.json` reports batch wall time, per-route elapsed time and, on new
+raw runs, replay time, CPU permit wait and pad hash. Parallel times overlap.
+Use `tools/summarize-r103-arena.py CASE` to check both HP values at the
+same tick within one room epoch. An observed extension has no prior match.
+
+在原始手柄路线的 `--plan` 中为每条分支写明 `through_tick` 和 `segments`。
+将上述数组存为录像文件夹旁的 `branches.json`，把批量命令中的重试和观察参数换成
+`--plan branches.json`。工具会在启动前检查所有分支。示例比对到 6661 步，之后分别尝试
+后闪、左闪和连续出招，默认跑到输入段末尾。分支请用新目录，保留生成的输入、日志和摘要。
+`results.json` 分开记录整批用时、单路耗时、回放耗时、并发名额等待及手柄输入哈希。
+并行任务耗时有重叠。竞技场摘要中的 `boss_hp` 按房间轮次记录同一步的双人血量。
+不同步的最低值不可相加。新探索的部分只作观察。
+
 To reconstruct the next MT draw for a focused test, run
 `python -B tools/inspect-replay-rng.py CASE_A CASE_B`. This reads the
 terminal state of each CPU replay in one bounded scan. Block zero starts

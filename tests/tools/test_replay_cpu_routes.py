@@ -152,6 +152,58 @@ class TestRawRouteOptions(unittest.TestCase):
             with self.subTest(settings=settings), self.assertRaises(ValueError):
                 self.plan_route(settings)
 
+    def test_branch_reuses_pad_and_compares_only_the_unchanged_prefix(self):
+        steps = [dict(frames=4, ry=-32767), dict(frames=12, buttons=32768, pulse_every=3)]
+        with patch.object(routes.raw_runner, 'parse_tape', wraps=routes.raw_runner.parse_tape) as parse:
+            row = dict(reference='reference', through_tick=10, observe_from_tick=8)
+            self.plan.write_text(json.dumps([dict(row, name='back', segments=steps),
+                                             dict(row, name='left', segments=[dict(frames=1, rx=-32767)])]))
+            back, left = routes.read_plan(self.plan, self.destination)
+            parse.assert_called_once()
+        self.assertEqual((10, 26, [8, 26]), (back[3], back[6]['tick_cap'], back[6]['observe_enemies']))
+        self.assertEqual((11, [8, 11]), (left[6]['tick_cap'], left[6]['observe_r102_room']))
+        for invalid in ([], [{}], [dict(frames=1)], [dict(frames=True)], [dict(frames=2, ry=40000)]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.plan_route(dict(segments=invalid))
+        with self.assertRaisesRegex(ValueError, 'cover all segment'):
+            self.plan_route(dict(segments=steps, tick_cap=25))
+        with self.assertRaisesRegex(ValueError, 'explicit through_tick'):
+            routes.preflight_raw(self.reference, routes.raw_runner.recorded_launch(self.reference),
+                                 None, False, dict(segments=steps, through_last_complete=True), {})
+
+    def test_branch_launch_binds_segment_bytes_boundary_and_output_tape(self):
+        self.options_for_ack = dict(segments=[dict(frames=2, buttons=1)])
+        branch = self.plan_route(self.options_for_ack)
+        def fake(command, **kwargs):
+            result = self._fake_successful_launch(command, **kwargs)
+            trial = Path(command[command.index('--destination') + 1])
+            path = Path(command[command.index('--segments') + 1])
+            self.assertEqual(self.options_for_ack, routes.runner.read(path))
+            tape = trial / 'segments-pad.txt'
+            rows, end = routes.raw_runner.segment_samples(routes.raw_runner.tape_samples(self.tape), 10,
+                                                          self.options_for_ack)
+            tape.write_text(' '.join(str(n) for row in rows for n in row))
+            launch = routes.runner.read(trial / 'launch.json')
+            launch['argv'][6] = str(tape)
+            launch.update(segments=str(path), segments_sha256=routes.runner.digest(path),
+                          segment_start_index=10, segment_end_index=end,
+                          first_changed_input_tick=11, tape_sha256=routes.runner.digest(tape))
+            routes.runner.write(trial / 'launch.json', launch)
+            verified = routes.runner.read(trial / 'verification.json')
+            routes.runner.write(trial / 'verification.json', dict(verified, changed_input_reached=True))
+            if corrupt:
+                tape.write_text('modified')
+            return result
+        for corrupt in (False, True):
+            out = self.base / str(corrupt)
+            out.mkdir()
+            with patch.object(routes.subprocess, 'run', side_effect=fake):
+                result = routes.run_route(branch, out, self.base / 'receipt.json', 'abc')
+            self.assertEqual(not corrupt, result['passed'], result)
+            self.assertGreaterEqual(result['elapsed_seconds'], 0)
+            if not corrupt:
+                self.assertEqual((10, 11), (result['matched'], result['first_changed_input_tick']))
+
     def test_oversized_second_route_aborts_batch_before_any_launch(self):
         row = dict(reference='reference', through_tick=10)
         self.plan.write_text(json.dumps([dict(row, name='ok'), dict(row, name='flip', tick_cap=21)]))
