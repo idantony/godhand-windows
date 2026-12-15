@@ -199,6 +199,37 @@ class LastCompleteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires a path and hash"):
             CASE.check_reference(self.root)
 
+    def test_offline_reference_checks_fast_request_readback_and_zero_waits(self):
+        proof = self.reference()
+        path = self.root / "launch.json"
+        launch = json.loads(path.read_bytes())
+        schedule = self.root / "movie0-polls.txt"
+        values = list(range(90)) + [95]
+        schedule.write_bytes(''.join(f'{v}\n' for v in values).encode('ascii'))
+        launch.update(movie_poll_schedule=str(schedule), movie_poll_schedule_sha256=CASE.digest(schedule),
+                      fast_movie_polls_requested=True)
+        path.write_text(json.dumps(launch))
+        trace = self.root / "stderr.log"
+        rows = ('QA_MOVIE0_READ_POLLS ' + json.dumps(values) + '\n' +
+                'QA_CPU_OBSERVATION_TIMING {"schema":1,"movie_sleeps":0,"movie_sleep_seconds":0}\n' +
+                'QA_CPU_FAST_MOVIE_POLLS 95\n')
+        trace.write_text(rows + trace.read_text())
+        proof.update(trace_sha256=CASE.digest(trace), movie_read_timing=dict(
+            status="matched", reads=91, skipped_sleeps=95, schedule_sha256=CASE.digest(schedule)))
+        self.proof(proof)
+        self.assertEqual(CASE.check_reference(self.root)["status"], "existing-reference-checked")
+        for conflict in (dict(display_refresh={"mode": "native-dwm"}), dict(window_cadence_from_tick_requested=1),
+                         dict(argv=launch["argv"] + ["--qa-refresh-native"])):
+            with patch.dict(launch, conflict):
+                path.write_text(json.dumps(launch))
+                with self.assertRaisesRegex(ValueError, "pacing settings"):
+                    CASE.check_reference(self.root)
+        path.write_text(json.dumps(launch))
+        proof["movie_read_timing"]["skipped_sleeps"] = 90
+        self.proof(proof)
+        with self.assertRaisesRegex(ValueError, "timing differs"):
+            CASE.check_reference(self.root)
+
     def test_offline_legacy_cleanup_cannot_be_explicit_null(self):
         proof = self.reference(legacy=True)
         proof["host_cleanup"] = None
@@ -1310,11 +1341,16 @@ class RecordedCaseTests(unittest.TestCase):
         self.args.fast_movie_polls = True
         program = (self.probe_text.split('sys.exit(4)')[0] +
                    "import os,pathlib\nassert os.environ['GODHAND_QA_CPU_FAST_MOVIE_POLLS']=='1'\n" +
+                   "assert 'GODHAND_QA_CPU_WINDOW_CADENCE' not in os.environ\n" +
                    "p=pathlib.Path(os.environ['GODHAND_QA_MOVIE0_POLL_SCHEDULE'])\n" +
                    "print('QA_MOVIE0_READ_POLLS '+json.dumps(list(map(int,p.read_text().splitlines()))),file=sys.stderr)\n")
-        ack = "print('QA_CPU_FAST_MOVIE_POLLS 95',file=sys.stderr)\n"
+        observation = "print('QA_CPU_OBSERVATION_TIMING '+json.dumps(dict(schema=1,movie_sleeps=0,movie_sleep_seconds=0)),file=sys.stderr)\n"
+        ack = observation + "print('QA_CPU_FAST_MOVIE_POLLS 95',file=sys.stderr)\n"
         self.program.write_text(program + ack + "sys.exit(4)\n")
-        CASE.replay(self.args)
+        with patch.dict(os.environ, {'GODHAND_QA_CPU_FAST_MOVIE_POLLS': 'invalid',
+                                     'GODHAND_QA_MOVIE0_POLL_SCHEDULE': 'missing',
+                                     'GODHAND_QA_CPU_WINDOW_CADENCE': '1'}):
+            CASE.replay(self.args)
         proof = json.loads((self.args.destination / 'verification.json').read_bytes())
         launch = json.loads((self.args.destination / 'launch.json').read_bytes())
         self.assertIs(launch["fast_movie_polls_requested"], True)
@@ -1324,6 +1360,14 @@ class RecordedCaseTests(unittest.TestCase):
             self.args.destination = self.root / f'bad{i}'
             self.program.write_text(program + bad + "sys.exit(4)\n")
             with self.assertRaisesRegex(ValueError, 'sleep count'):
+                CASE.replay(self.args)
+
+        for i, bad in enumerate((ack.replace(observation, ''), observation + ack,
+                                 ack.replace('movie_sleeps=0', 'movie_sleeps=95'),
+                                 ack.replace('movie_sleep_seconds=0', 'movie_sleep_seconds=2.34'))):
+            self.args.destination = self.root / f'slept{i}'
+            self.program.write_text(program + bad + "sys.exit(4)\n")
+            with self.assertRaisesRegex(ValueError, 'zero movie sleeps'):
                 CASE.replay(self.args)
 
     def test_fast_movie_polls_are_explicit_and_exclude_unbound_or_window_runs(self):

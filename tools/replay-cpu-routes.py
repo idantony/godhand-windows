@@ -250,7 +250,7 @@ def check_raw_options(options, reference, trial, launch, verification, compariso
         result.update(comparison_bound=bound, completed_after_prefix=completed['through_tick'] - through,
                       terminal_phase=completed['terminal_phase'])
     fast = options.get('fast_movie_polls', False)
-    if launch.get('fast_movie_polls_requested', False) is not fast:
+    if raw_runner.movie0.fast_movie_request(launch, verification) is not fast:
         raise ValueError('fast Movie0 request differs from the plan')
     if fast or options.get('match_movie_polls'):
         movie = raw_runner.movie0.recorded_movie_polls(reference / 'stderr.log', required=fast)

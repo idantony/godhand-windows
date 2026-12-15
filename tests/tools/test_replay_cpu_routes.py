@@ -612,11 +612,14 @@ class TestAdoptedRoutes(unittest.TestCase):
         self.assertFalse(self.adopt()['passed'])
         trace = self.trial / 'stderr.log'
         unmarked = trace.read_text()
-        for count in (89, 90):
-            trace.write_text(unmarked + f'QA_CPU_FAST_MOVIE_POLLS {count}\n')
+        for count, sleeps, extra in ((89, 0, ''), (90, 90, ''), (90, 0, 'QA_CPU_WINDOW_CADENCE {}\n'),
+                                     (90, 0, 'QA_DISPLAY_REFRESH_END {}\n'), (90, 0, '')):
+            observation = dict(schema=1, movie_sleeps=sleeps, movie_sleep_seconds=0)
+            trace.write_text(unmarked + 'QA_CPU_OBSERVATION_TIMING ' + json.dumps(observation) +
+                             f'\nQA_CPU_FAST_MOVIE_POLLS {count}\n' + extra)
             self.verification['trace_sha256'] = routes.runner.digest(trace)
             result = self.adopt()
-            self.assertEqual(result['passed'], count == 90, result)
+            self.assertEqual(result['passed'], count == 90 and not sleeps and not extra, result)
         with patch.object(routes.subprocess, 'run') as run:
             run.return_value.returncode = 0
             result = routes.run_route(self.route, self.source, self.receipt, self.exe_sha)

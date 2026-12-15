@@ -354,10 +354,15 @@ def check_reference(reference):
     if "sound_exit_schedule" in schedules:
         sound_exit_schedule.release_schedule(launch["sound_exit_schedule"], launch["sound_exit_schedule_sha256"])
         sound_exit_schedule.verify(reference, launch, complete=False)
+    fast_movie = movie0.fast_movie_request(launch, proof)
     if "movie_poll_schedule" in schedules:
-        measured = movie0.recorded_movie_polls(reference / "stderr.log", required=False)
+        measured = movie0.recorded_movie_polls(reference / "stderr.log", required=fast_movie, verify_fast=fast_movie)
         if measured is not None and hashlib.sha256(measured).hexdigest() != launch["movie_poll_schedule_sha256"]:
             raise ValueError("movie schedule differs from the recorded movie reads")
+        if fast_movie and proof["movie_read_timing"] != dict(
+                status="matched", reads=len(measured.splitlines()), skipped_sleeps=int(measured.splitlines()[-1]),
+                schedule_sha256=launch["movie_poll_schedule_sha256"]):
+            raise ValueError("fast Movie0 timing differs from the recorded movie reads")
     if digest(reference / "verification.json") != bound["verification_sha256"]:
         raise ValueError("reference changed during offline check")
     bound = dict(bound, mode="existing-trace-completed-bound")
