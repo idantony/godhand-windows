@@ -3389,7 +3389,7 @@ static gh_scene_at_status room_r102_ticket_unit(gh_game_services *s,gh_at_native
  return GH_AT_OK;
 }
 
-static gh_scene_at_status room_action_jump_unit(gh_game_services *services,
+static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const void *identity,
  gh_at_native_unit *unit,uint32_t *frontier)
 {
  *frontier=0x2c2078;
@@ -3398,14 +3398,23 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,
   if(!services->room_state.active||services->room_state.size<8||
      !(u32(services->room_state.active+4)&0x04000000u))return GH_AT_UNSUPPORTED;
  }else if(room!=0x101&&room!=0x102&&room!=0x103)return GH_AT_UNSUPPORTED;
- const uint8_t index=room==0x200?3:room==0x102?2:1;
+ uint8_t index=room==0x200?3:1;
  const uint8_t kind=room==0x103?1:0;
- const gh_scene_at_status status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
+ gh_scene_at_status status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
+ /* 2C20A8 takes the jump number from the triggering unit. R102 has
+  * two default exits, SCA JMP1 to R101 and the generated JMP2 to R103.
+  * Resolve only owned records before reading any callback argument. */
+ if(!status&&room==0x102&&unit->bytes!=identity){
+  index=2;
+  status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
+ }
  if(status){*frontier=0x2c2ae0;return status;}
  const uint8_t *bytes=unit->bytes;
  if(!bytes||unit->size!=0x9c||bytes[0x35]!=1||bytes[0x39]!=4||
     bytes[0x3a]!=0x20||bytes[0x3b]!=8||u32(bytes+0x3c)||u32(bytes+0x40)||
     bytes[0x5e]!=kind||u32(bytes+0x70)||u32(bytes+0x74)||bytes[0x79]!=index||bytes[0x7a])
+  return GH_AT_UNSUPPORTED;
+ if(room==0x102&&(!(bytes[0x34]&1)||bytes[0x36]!=(index==1?1:0xff)||bytes[0x37]!=(index==1?0:0xff)))
   return GH_AT_UNSUPPORTED;
  *frontier=0;
  return GH_AT_OK;
@@ -3462,7 +3471,7 @@ gh_scene_at_status gh_game_services_r101_action_offer(void *context,
     request->argument_mode!=2||request->raw_argument||request->group!=4||request->mode!=0x20)
   return GH_AT_UNSUPPORTED;
  gh_at_native_unit unit;
- gh_scene_at_status status=closed?r101_gate_unit(s,&unit,frontier):room_action_jump_unit(s,&unit,frontier);
+ gh_scene_at_status status=closed?r101_gate_unit(s,&unit,frontier):room_action_jump_unit(s,request->unit.bytes,&unit,frontier);
  if(!closed&&(status||unit.bytes!=request->unit.bytes))
   status=r101_side_door_unit(s,request->unit.bytes,&unit,frontier);
  if(status)return status;
@@ -3759,10 +3768,10 @@ gh_scene_at_status gh_game_services_r102_action_offer(void *context,
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0;
  const int jump=request->entry_address==0x2c2078;
- if((!jump&&request->entry_address!=0x2c2138)||request->argument_mode!=2||request->raw_argument||
+ if(s->b.work->room!=0x102||(!jump&&request->entry_address!=0x2c2138)||request->argument_mode!=2||request->raw_argument||
     request->group!=4||request->mode!=(jump?0x20:2)){*frontier=0x1f7858;return GH_AT_UNSUPPORTED;}
  gh_at_native_unit unit;
- const gh_scene_at_status resolved=jump?room_action_jump_unit(s,&unit,frontier):
+ const gh_scene_at_status resolved=jump?room_action_jump_unit(s,request->unit.bytes,&unit,frontier):
     room_r102_ticket_unit(s,&unit,frontier);
  if(resolved)return resolved;
  if(request->unit.bytes!=unit.bytes||request->unit.size!=unit.size||request->unit.handle!=unit.handle){
@@ -3842,7 +3851,7 @@ gh_action_step_status gh_game_services_room_jump_action(gh_game_services *servic
  if(!services||!bindings||bindings->work!=services->b.work||!frontier)
   return GH_ACTION_STEP_ARGUMENT;
  gh_at_native_unit unit;
- gh_scene_at_status resolved=room_action_jump_unit(services,&unit,frontier);
+ gh_scene_at_status resolved=room_action_jump_unit(services,argument,&unit,frontier);
  int side_door=0;
  if((resolved||unit.bytes!=argument)&&bindings->work->room==0x101){
   resolved=r101_side_door_unit(services,argument,&unit,frontier);
@@ -3900,7 +3909,7 @@ gh_scene_at_status gh_game_services_r103_action_offer(void *context,
   return GH_AT_UNSUPPORTED;
  gh_at_native_unit unit;
  if(request->entry_address==0x2c2078&&request->group==4&&request->mode==0x20){
-  const gh_scene_at_status status=room_action_jump_unit(s,&unit,frontier);
+  const gh_scene_at_status status=room_action_jump_unit(s,request->unit.bytes,&unit,frontier);
   if(status)return status;
  }else if(request->entry_address==0x2c2330&&request->group==1&&request->mode==2){
   unit=room_r103_message_area(s,request->unit.bytes);
@@ -5530,7 +5539,7 @@ gh_scene_at_status gh_game_services_r200_action_offer(void *context,
  if(s->b.work->room!=0x200||request->argument_mode!=2||request->raw_argument||
     (!opened&&request->entry_address!=0x2c2138))return GH_AT_UNSUPPORTED;
  gh_at_native_unit unit;
- const gh_scene_at_status resolved=opened?room_action_jump_unit(s,&unit,frontier):
+ const gh_scene_at_status resolved=opened?room_action_jump_unit(s,request->unit.bytes,&unit,frontier):
      r200_jmp3_gate_unit(s,&unit);
  if(resolved||request->unit.bytes!=unit.bytes||
     request->unit.size!=unit.size||request->unit.handle!=unit.handle||
@@ -5868,7 +5877,7 @@ gh_door_status gh_game_services_same_room_door_step(gh_game_services *s,const gh
  }else if(s->b.work->room==0x200){
   gh_at_native_unit unit;
   uint32_t pc;
-  if(room_action_jump_unit(s,&unit,&pc)||door->kind!=0||door->point!=1||
+  if(room_action_jump_unit(s,NULL,&unit,&pc)||door->kind!=0||door->point!=1||
      door->flags!=2||entry)return GH_DOOR_UNSUPPORTED;
   if(address==0x2c4de0){*frontier=0;return GH_DOOR_OK;}
  }else return GH_DOOR_UNSUPPORTED;
