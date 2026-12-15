@@ -283,6 +283,17 @@ in each launch receipt to resolve diagnostic line numbers.
   escaped the hold. The borrowed 538/53C sound record 2 stopped on
   CORE 29 at 26766. Inspect both the original call and the live lender.
   No post-Retry rendering or room clear is implied.
+- D/source171 at fb651c90 and D/source172 at 1fba7b78 passed seven and
+  nine focused tests respectively. D/combined172.json preserved the three
+  earlier prefixes through ticks 26451, 26786 and 28169. On west-roll172
+  the original fall survived the second hit, stamp 2 dropped 3C3 and
+  disappeared after 26484. Stamp 0 reached 0 HP and stopped on 3C4 at
+  26769 with Gene at 49 HP. Distinguish factory creation, retirement and
+  the wallet update. For other denominations check the 429AC0 table,
+  the live DAT generation and the actual callback before admitting them.
+  On west-earlyturn172 Gene escaped and took stamp 2 from 75 to 25 HP.
+  CORE C8 at 26809 belongs to record 1 of the borrowed 538/53C pair.
+  Check the borrower and sequence literal before selecting a PCM.
 - For two consecutive checks use the local .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

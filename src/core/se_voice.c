@@ -71,6 +71,7 @@ struct voice {
  uint8_t sequence_em15_combo;
  uint8_t sequence_arena_wall;
  uint8_t sequence_transform_wall;
+ uint8_t borrowed_escape_voice;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
  uint16_t default_grab_program;
  gh_object_source_witness default_grab_source;
@@ -4419,7 +4420,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     candidate->model&&candidate->model->work&&
     candidate->model->root.size>=0x300&&candidate->model->root.original_vtable214==0x41d220&&
     h(candidate->model->root.bytes+0x2fe)==0x100&&
-    (heat_activation||((candidate->model->work->room>=0x100&&candidate->model->work->room<=0x103)&&
+    (heat_activation||candidate->borrowed_escape_voice||((candidate->model->work->room>=0x100&&candidate->model->work->room<=0x103)&&
       h(candidate->model->root.bytes+0x2f4)==0x3900))&&
     w(p+4)==0x000f0000u&&w(p+8)==0x50u&&w(p+12)==0x00210000u&&
     w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&!w(p+24)&&
@@ -6054,6 +6055,16 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->transform_critical_source=model->enemy_entry->resource.source;
   }
   if(origin&&part==-1){
+   /* The actor sequence proof has already checked the 117600 borrow,
+    * live registry owner and literal record. Keep only this cue for PCM. */
+   if(!bank&&program==0xc8&&origin->model==model&&model->work&&model->work->room==0x105&&
+      model->root.size>=0x300&&model->root.original_vtable214==0x41d220&&
+      w(model->root.bytes+0x2f4)==0x00013900u&&model->motion_owner&&
+      model->motion_owner->b.borrowed_resource_handle&&origin->resource&&origin->resource_bytes>=0x540&&
+      model->motion_owner->motion.offset==w(origin->resource+0x538)&&
+      origin->sequence_offset==w(origin->resource+0x53c)&&origin->record_index==1&&
+      !origin->source_bank&&origin->source_program==0xc8&&!origin->source_flags&&!origin->variations)
+    v->borrowed_escape_voice=1;
    if(registered_transform_step_origin(v,origin)){
     v->registered_transform_step=1;v->counter_resource=origin->resource;v->counter_resource_bytes=origin->resource_bytes;
    }

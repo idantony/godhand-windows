@@ -157,6 +157,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
   motion.b.borrowed_resource_handle=handle;motion.pending_sound.sequence_record[2]++;
   C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+  motion.sequence_index=motion.pending_sound.sequence_record_index=1;
+  motion.pending_sound.program=0xc8;
+  C(word(cue-12)==0x00c80020u);
+  memcpy(motion.pending_sound.sequence_record,cue-12,12);motion.sequence_source_flags=cue[-6];
+  C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof)&&proof.record_index==1&&
+    !proof.source_bank&&proof.source_program==0xc8&&!proof.source_flags&&!proof.variations);
+  motion.pending_sound.program=0x29;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
   /* From the actual hold, 25BCC0 previews 50 damage before committing
    * either the surviving or lethal counter. */
   const unsigned prior_hp=frame==20?75:40;

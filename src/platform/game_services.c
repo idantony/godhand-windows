@@ -8556,7 +8556,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   {0x3d0,1.0f,1000,0xdc},
   {0x3d1,0.5f,500,0xdf}
  };
- if(kind==0x3c1||kind==0x3d6||kind==0x3d7||(kind==0x3c3&&room==0x105)){
+ if(kind==0x3c1||kind==0x3d6||kind==0x3d7||((kind==0x3c3||kind==0x3c4)&&room==0x105)){
   const gh_om_object *owner=NULL;
   if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
  }
@@ -8575,11 +8575,11 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  const int key_card=room==0x101&&kind==0x3e3;
  const int road_key=room==0x200&&kind==0x3d9;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
- /* 429AC0[3C3-3BC] selects 1C1794, which passes 500 to 1C2408. */
+ /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */
  const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);
  if((room==0x100||room==0x101||room==0x102)&&kind==0x3df)return om_attack_boost_0012c708(s,pickup,item,frontier);
  if(!(kind==0x3d6||
-      (room>=0x100&&room<=0x103&&kind==0x3c4)||heal||d7_currency||key_card||road_key||placed_currency||large_currency||devil_currency))return GH_OBJSTEP_ARGUMENT;
+      (kind==0x3c4&&gh_om_runtime_pickup_supported(room,kind))||heal||d7_currency||key_card||road_key||placed_currency||large_currency||devil_currency))return GH_OBJSTEP_ARGUMENT;
  *frontier=0;
  const gh_title_player_view *player=&s->title_player.view;
  uint8_t *work=(uint8_t *)s->b.work;
