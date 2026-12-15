@@ -1229,6 +1229,27 @@ static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *a
         r103_boss_player_strike_target(enemy,actor)||r200_em02_triangle(enemy,actor)||r200_em1a_triangle(enemy,actor));
 }
 
+/* 21A654 selects 18C/19C for the long unarmed attack. The sampled
+ * recovery interval and its original C1 survive 20C8D8 writing 0101.
+ * Authenticate that same Take for the later stun and impact calls. */
+static int registered_em00_heat_activation(const gh_enemy_actor *enemy,
+    const gh_title_player_view *player)
+{
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    if(enemy->entry.request.dependency_kind!=0x200||!registered_default_heat_owner(enemy)||
+       !registered_player_take_mode(enemy,body,player,0x202,1)||
+       word(player->bytes+0x2f4)!=0x00010800u||word(player->bytes+0x15f4)!=0x10||
+       half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=5||
+       word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
+       p[0x17bc]!=1||p[0x17bd]!=1||!owned_reaction_invocation(enemy))return 0;
+    if(word(p+0x2f4)==0x0101u){
+        if(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5)return 0;
+    }else if(word(p+0x2f4)!=0x00011500u)return 0;
+    return arena_motion_sample(m,p,0x18c,10,4,0x10)||arena_motion_sample(m,p,0x19c,10,5,0x10);
+}
+
 /* PL00 114120 submits Give2A with the original shape17 attachment. */
 static int r103_heat_activation_contact(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
@@ -1237,10 +1258,11 @@ static int r103_heat_activation_contact(const gh_enemy_actor *enemy,
     const int side_em02=enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
         enemy->entry.request.appearance==6&&enemy->entry.request.entry_number==0x27&&
         enemy->entry.request.dependency_kind==0x202&&word(target+0x564)==0x202&&half(target+0x640)==0x27;
-    return effect==0x2a&&power==5&&(r103_first_wave_em00(enemy)||r103_boss_player_strike_target(enemy,target)||side_em02||r101_wave4_em27(enemy,target))&&
-        player->size>0x1684&&half(player->bytes+0x2f4)==0x0800&&
+    return effect==0x2a&&power==5&&player->size>0x1684&&half(player->bytes+0x2f4)==0x0800&&
         player->bytes[0x1684]==1&&enemy->entry.b.init->heat[0x10]&&
-        (word(player->bytes+0x15f4)&0x10u);
+        (word(player->bytes+0x15f4)&0x10u)&&
+        (r103_first_wave_em00(enemy)||r103_boss_player_strike_target(enemy,target)||side_em02||
+         r101_wave4_em27(enemy,target)||registered_em00_heat_activation(enemy,player));
 }
 
 static int back_circle_contact(const gh_enemy_actor *enemy,
@@ -4024,6 +4046,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #endif
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
+    const int em00_activation=heat_contact&&enemy->entry.request.object_kind==0x202&&
+        enemy->entry.request.dependency_kind==0x200&&half(player->bytes+0x2f4)==0x0800;
+    /* Mode 1 reaches the pressure increment only at rank three and up.
+     * Keep unverified pressure, armor and lethal paths before the HP write. */
+    if(em00_activation&&call->phase<5&&(!rank||rank>2||word(p+0x2f4)!=0x00011500u||
+       !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
+       (call->phase<3?half(p+0x54a)<=5:(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||
+        word(p+0x17b4)!=5))))return stop(frontier,0x20a178);
     if(heat_contact&&word(body->bytes+0x4c)==10&&call->phase<5&&
        (rank!=2||word(p+0x2f4)==0x0101u||
         (!call->phase&&(half(p+0x54a)<=10||number(p+0x1734)>0||number(p+0x1740)>0))||
@@ -4183,7 +4213,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==0xa&&rank==1&&
         word(player->bytes+0x2f4)==0x00010b00u;
     const int hit_probe_selector = opening_pair || (ordinary_punch && !boss_strike) ||
-        r102_at0b_em02_punch(enemy,p,effect)||r200_triangle||side_heat;
+        r102_at0b_em02_punch(enemy,p,effect)||r200_triangle||side_heat||em00_activation;
     const int r104_punch=r104_player_punch(enemy,p,effect)&&
         word(body->bytes+0x4c)==3&&rank==1&&!body->state->heat[0x10];
     /* The charge recovery, rear turn and early melee reach the same ordinary dep0250 probes. */
@@ -4561,9 +4591,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 standing_resource->file_extent<=standing_resource->size&&
                 enemy->motion.motion.b.resource==standing_resource->bytes&&
                 enemy->motion.motion.b.resource_bytes==standing_resource->file_extent;
-            if((rank!=1&&!registered_standing)||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
+            if((rank!=1&&!registered_standing&&!em00_activation)||(int32_t)word(p+0x17ac)<=0||!half(p+0x54a)||
                 (flags&0x2cu)||(behavior&0x80e020u)||
-                (wave4?(status&0x01401400u)!=0:!(ordinary||registered_standing)))
+                (wave4?(status&0x01401400u)!=0:!(ordinary||registered_standing||em00_activation)))
                 return guarded_damage_stop(frontier,0x20bce8,"heat_standing_reaction",__func__,
                     __LINE__,call,&enemy->entry,body,source,player,rank);
             if(p[0x17bc]==1){
