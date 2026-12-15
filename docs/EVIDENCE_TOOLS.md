@@ -754,6 +754,47 @@ belong to another call.
 声音错误按同一步的请求及序列核对，`seq_claim` 仅表示请求自报，`frame_sound` 可能是更早的缓存值。
 
 
+### Checking native edits and replaying failed recordings
+
+```powershell
+python -B tools/check-native-syntax.py src/core/game_actor_sequence.c src/core/game_enemy_move_knockdown.inc tests/core/r103_em14_fall_take_fixture.inc
+python -B tools/replay-cpu-routes.py --receipt $receipt --retry-raw "wake=$wake" --retry-raw "turn=$turn" --observe-before-stop 96 --destination $fresh --jobs 2
+```
+
+The syntax check invokes the project compiler's Clang frontend without
+acquiring the build lock or writing objects. It resolves fragments through
+sibling includes, checks each owning C file once and uses test include paths
+for test programs. Pass the owning C file for other layouts. Run the relevant
+native tests and replay on a frozen build after this check. The object cache
+follows headers included by nested fragments. A volatile time macro in that
+chain disables reuse for the affected translation unit.
+
+The second command accepts failed raw recordings. Supply an archived CPU
+receipt, two previous case directories and a fresh result directory. Each
+case retains its own input cap and movie polling. Comparison covers the last
+complete tick. Room and enemy observations begin 48 ticks before the failed
+tick by default. The example uses 96. The generated `plan.json` is saved
+before replay. Use `--plan` to repeat it or mix different observation windows.
+
+语法预检不占构建锁，也不生成目标文件。工具会沿同目录的嵌套引用找到需要检查的 C 文件并去重。
+跨目录引用请直接指定所属 C 文件。预检后仍需运行定向测试，并在冻结版本上核对录像。
+对象缓存会继续追踪片段内引用的头文件，依赖中有时间宏时禁用该编译单元的缓存复用。
+
+批量复测可直接传入多个失败的原始手柄录像目录、归档的 CPU 构建凭证和新输出目录。
+各条路线沿用各自的输入上限与影片轮询，逐步比对到旧录像最后完整的一步。
+默认从停点前 48 步开始观察房间和敌人，示例改为 96 步。运行前自动保存 `plan.json`。
+不同输入格式或不同观察范围仍可使用 `--plan`。
+
+To reconstruct the next MT draw for a focused test, run
+`python -B tools/inspect-replay-rng.py CASE_A CASE_B`. This reads the
+terminal state of each CPU replay in one bounded scan. Block zero starts
+after the initial twist. A candidate is unique only within the searched
+range. Check the consuming call in the game before attributing a draw.
+
+`inspect-replay-rng.py` 可一次读取多条 CPU 录像的终点，离线定位随机数序列。
+第 0 块从首次状态更新后算起。唯一匹配只在搜索范围内成立。归因到某次判定前，
+还要检查实际的调用顺序。
+
 ### Native test executable reuse
 
 `build-native.py` has an explicit `STANDALONE_QA_SOURCES` descriptor for reviewed

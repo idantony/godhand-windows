@@ -7,6 +7,36 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 arena retry and R100 New Game integration
+
+- D/source43 (`9c92a18b`) includes both paths. D/ids43cpus.json ties the
+  two CPU launches and 11 focused tests to this freeze. D/retry43 compared
+  all 7,139 raw/state pairs against D/batch/run42/press. Its arena report
+  splits the two attempts. In epoch 2 Gene reaches zero HP at 5846. Retry
+  becomes available at 6010, the continue count increments at 6016, player
+  HP is 100 at 6072 and both bosses return to 621 at 6092. Epoch 3 begins
+  wave one at 6126 and wave two at 7121. This proves no boss victory. The
+  longer recording fails on a new stamp 2 contact at 7140 after retry.
+- The separate New Game input is in the R100 nine-counter evidence folder.
+  Follow SPECIAL-HANDOFF.md and SPECIAL-REPLAY.ps1. arenaSpecial43 matches
+  all 17,910 completed ticks against special25. It stops at 003041B8 in
+  the first attached emitter update. The transformed actor reached zero HP
+  at 17897. The room still reports 9 of 12. Keep the 0202 death animation,
+  actual retirement and room credit separate.
+- D/ids42.json binds five integrated replays. The first boss is down to
+  220 HP at 6480 in D/batch/run42/dodge. Gene dies at 6707. For a surviving
+  branch try D/batch/run42/wake at its cap of 5930 with 32 HP. When a new
+  command changes an earlier tick, reduce the comparison range explicitly.
+  To exercise an interrupted fall include the timer, target prediction and
+  old motion release before the new clip. Check both mirrors and the exact
+  overlap between the last sampled frame and the next frame.
+- D/source41 matched eight CPU prefixes. Its focused counter test exposed
+  an overbroad SEQ100 guard. Use 00563978 or later for the corrected distinction
+  between that case and the 900 overlap. Use `--retry-raw`, the syntax
+  preflight and the bounded replay RNG inspection in replay-verification.md.
+
+### Preceding arena evidence
+
 - D/source20 (`d0d40565`) is the three-wave checkpoint. D/sixproof20,
   D/device20 and D/native20f.json are bound in D/ids20device.json. Check
   D/sixproof20-arena.json, epoch 2. The last two HP zeros at 3364 and 3832

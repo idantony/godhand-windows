@@ -1,5 +1,25 @@
 # Replay verification
 
+## Shorten the loop after a recorded failure
+
+Group failures by caller, actor, last completed sample, pending request and
+old motion. An address alone can group unrelated failures. On God Hand,
+run `tools/check-native-syntax.py` on the edited C files or local .inc files
+before joining the shared build queue. Combine focused tests for the changed
+consumer and adjacent timing, effects and sound. Keep a full run for an
+integration checkpoint. Test the handoff from the preceding phase. A unit
+test that enters the movement dispatcher directly can miss a timer clear,
+the previous target position, release ownership or an active sound.
+
+For each failed raw recording pass `--retry-raw NAME=DIR` to
+`tools/replay-cpu-routes.py` with a pinned receipt and fresh destination.
+Keep the generated plan and use the archived build to compare each prefix.
+Use `tools/inspect-replay-rng.py` to recover candidate draws offline.
+Independently verify the block word, index and consuming call. Never change
+the game's RNG to obtain a preferred outcome. A new room lifetime after
+death may reuse actor stamps. Split it from the prior attempt, even if
+the room number stays the same.
+
 ## Verify a fresh save through a new process
 
 Keep the recorded writer, the fresh writer and the title-load recording as
