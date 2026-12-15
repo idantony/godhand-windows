@@ -4349,7 +4349,9 @@ static gh_player_frame_status interact_00115310(gh_game_player_frame *s)
  gh_title_player_view *actor=&b->player->view;
  uint8_t *p=actor->bytes,*manager=b->init->enemies;
  uint32_t pc=0;
- if(b->work->room!=0x101||!b->auxiliary_bindings_known||!b->idle_input_bindings||
+ /* 115310 enters from the player's action byte. The prop service
+  * resolves the selected object against the current room's registry. */
+ if(!b->work||!b->auxiliary_bindings_known||!b->idle_input_bindings||
     !actor->alias_f0)return fail(s,0x115310,GH_PLAYER_FRAME_UNSUPPORTED);
  const gh_player_target_bindings *targets=&b->idle_input_bindings->targets;
  if(!s->idle_phase){
@@ -4409,6 +4411,12 @@ static gh_player_frame_status interact_00115310(gh_game_player_frame *s)
    const int reverse=s->idle_motion_word==0x35c;
    const gh_player_frame_status status=b->interact_prop(b->motion_context,prop.handle,
        &prop.view,b,reverse?0x378:0x6e8,reverse?0x394:0x6ec,&pc);
+#ifdef GH_NATIVE_STARTUP_QA
+   if(status)fprintf(stderr,"QA_PLAYER_PROP_STOP {\"pc\":\"%08X\",\"handle\":%u,\"kind\":%u,"
+       "\"vtable\":\"%08X\",\"size\":%zu,\"reverse\":%u}\n",pc?pc:0x1c8ab0,prop.handle,
+       prop.view.bytes&&prop.view.size>=0x300?half(prop.view.bytes+0x2fe):0,
+       prop.view.original_vtable214,prop.view.size,(unsigned)reverse);
+#endif
    if(status)return fail(s,pc?pc:0x1c8ab0,status);
   }
   s->idle_phase=10;

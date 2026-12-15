@@ -7768,7 +7768,7 @@ static gh_player_frame_status player_interact_prop_001c8ab0(void *context,uint32
  if(!s||!frontier)return GH_PLAYER_FRAME_ARGUMENT;
  *frontier=0x1c8ab0;
  if(!view||!view->bytes||view->size<0x9c0||view->original_vtable214!=0x4238d8||
-    b->work!=s->b.work||b->work->room!=0x101||b->player!=&s->title_player||
+    !b->work||b->work!=s->b.work||b->player!=&s->title_player||
     b->init!=s->b.init||!b->resource||b->resource_bytes<sequence_row+4||
     b->resource_bytes<motion_row+4)
   return GH_PLAYER_FRAME_UNSUPPORTED;
