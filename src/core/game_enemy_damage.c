@@ -1011,8 +1011,9 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
     if(word(p+0x16d0)!=0x04200002u||
        !((m->sequence_time<39&&arena_motion_sample(m,p,0x784,2,1,0))||
          (m->sequence_time<30&&arena_motion_sample(m,p,0x78c,2,1,0))))return 0;
-    if(word(p+0x2f4)==0x00010101u)
-        return word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u;
+    /* 20A524 refreshes +17AC before the 20A5DC callee checks the
+     * published owner again. Validate the prior HP at entry below. */
+    if(word(p+0x2f4)==0x00010101u)return word(p+0x17b4)==12;
  }
  /* The D398 counter restores HP. Both committed results can be observed
   * again without re-running the prefix or advancing the generator. */
@@ -4196,9 +4197,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const uint32_t dependency = word(p + 0x564);
     const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect)||registered_room363_triangle_contact(enemy,p,effect);
     const int heat_retake=canonical_triangle&&dependency==0x200&&body->state->heat[0x10];
+    const int attached=canonical_triangle&&dependency==0x203&&enemy->timers.held;
+    const int attached_retake=attached&&word(p+0x16d0)==0x04200002u;
     const unsigned retake_damage=heat_retake?24u:12u;
-    if((heat_retake||(canonical_triangle&&dependency==0x203&&enemy->timers.held))&&call->phase<5&&
-       (rank!=2||word(p+0x2f4)!=(heat_retake||word(p+0x16d0)==0x04200002u?0x00010101u:0x00010600u)||!(number(p+0x17cc)<=0)||
+    if((heat_retake||attached)&&call->phase<5&&
+       (rank!=2||word(p+0x2f4)!=(heat_retake||attached_retake?0x00010101u:0x00010600u)||
+        (attached_retake&&call->phase<2&&word(p+0x17ac)!=half(p+0x54a)+12u)||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
          word(p+0x17ac)!=half(p+0x54a)+retake_damage||word(p+0x17b4)!=12))))

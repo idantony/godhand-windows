@@ -6081,6 +6081,10 @@ static int check_r101_registered_triangle(gh_enemy_actor *enemy,gh_game_title_pl
  memcpy(e+0x16d0,&(uint32_t){heat||recovery?0x04200002:0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
  memset(e+0x17ca,0,2);memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);
  e[0x17b9]=(uint8_t)heat;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=0;
+ if(recovery){
+  memcpy(e+0x17ca,&(uint16_t){7},2);e[0x17bf]=1;
+  memcpy(e+0x5b4,&(uint32_t){15},4);
+ }
  memcpy(e+0x760,&(uint32_t){1020735168},4);memcpy(e+0x5a8,&(float){1},4);
  memcpy(p+0x2f4,&(uint32_t){0x10b00},4);memset(p+0x5fc,0,4);init->heat[0x10]=(uint8_t)heat;
  const gh_actor_motion bound=*m;uint8_t saved[0x1944];memcpy(saved,e,sizeof(saved));
@@ -6110,23 +6114,22 @@ static int check_r101_registered_triangle(gh_enemy_actor *enemy,gh_game_title_pl
   const gh_game_mt initial=init->random;gh_enemy202_hit_call call={0};
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
   if(test>=2||(heat&&test==1)){
-   CHECK(status&&pc==0x20a178&&!call.phase&&death_half(e+0x54a)==(test==6?(heat?24:12):initial_hp)&&
+   /* The original cooldown returns without claiming a hit. */
+   CHECK((test==10?(!status&&!pc):(status&&pc==0x20a178))&&!call.phase&&!call.reacted&&
+         death_half(e+0x54a)==(test==6?(heat?24:12):initial_hp)&&
          !memcmp(&initial,&init->random,sizeof(initial)));
    continue;
   }
   const int counter=!heat&&test;
   const unsigned hp=counter?initial_hp:initial_hp-(heat?24u:12u);
   if(!heat&&!counter)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-  if(status||death_half(e+0x54a)!=hp||word(e+0x17ac)!=initial_hp||memcmp(&expected,&init->random,sizeof(expected)))
-   fprintf(stderr,"Triangle %X test %u status %d pc=%X phase=%u state=%X saved=%u hp=%u power=%u MT=%u/%u\n",
-           offset,test,status,pc,call.phase,word(e+0x2f4),word(e+0x17ac),death_half(e+0x54a),word(e+0x17b4),init->random.index,expected.index);
   CHECK(!status&&!pc&&call.phase==5&&call.reacted==!counter&&word(e+0x2f4)==(counter?0x7000u:0x101u)&&
         death_half(e+0x54a)==hp&&word(e+0x17ac)==initial_hp&&word(e+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&
         death_half(e+0x54a)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));
   if(counter)continue;
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
-        word(e+0x5b4)==(15u<<(draw&1u)));
+        word(e+0x5b4)==(recovery?15u:0)+(15u<<(draw&1u)));
   call.phase=9;for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
         call.impact.bank==(heat?0:0x58)&&call.impact.index==(heat?0x40:0x10)&&!memcmp(&expected,&init->random,sizeof(expected)));
