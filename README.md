@@ -9,6 +9,19 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R103 arena, all three waves and the start of the twin boss fight.**
+On `d0d40565`, a separate run from a prepared R103 save registered six
+enemy defeats. The sixth enemy reached zero HP at tick 3,832. The room
+counted that defeat at 3,929 and started the boss fight at 3,988. Both
+bosses entered with 621 HP each. Gene stopped attacking after the third
+wave and reached zero HP at 4,951.
+
+CPU and native Direct3D replays matched all 4,990 input and state pairs
+and 13 audio waits. Direct3D presented 4,607 scene frames with no draw
+skips or renderer errors. All 445 selected native tests passed. Separate
+CPU runs damaged both bosses. A win and the next story transition remain
+unverified.
+
 **From the R102 gate to the R103 arena.** Starting with a prepared R102 save,
 Gene fought through the double gate with 1 HP and took the next exit.
 On `6b6a8043`, Circle at tick 17,391 opened the route to the save map.
@@ -23,7 +36,7 @@ matched all 19,388 pairs and 58 audio waits. Direct3D presented 3,363
 scene frames with the same draw skips and no renderer errors. All 445
 selected native tests passed. On a subsequent CPU build, `8c6db9dc`,
 the first enemy defeat in the arena triggered wave two. All 21,254 pairs matched.
-The rest of the fight and full story route remain under development.
+The three-wave run above starts from a later save.
 
 **R102 from a prepared save.** Gene crossed the double gate with 1 HP on
 the native CPU build `7993b4fa`. The sixth defeat registered at tick
@@ -146,6 +159,15 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**R103 竞技场三波战斗与双 Boss 开场。** 在 `d0d40565` 上，从单独准备的 R103 存档开始，
+游戏共登记六次击破。第六名敌人在第 3,832 步生命归零，第 3,929 步房间登记击破，
+第 3,988 步进入双 Boss 战。两名 Boss 登场时各有 621 点生命。第三波结束后停止攻击，
+Gene 在第 4,951 步生命归零。
+
+CPU 与原生 Direct3D 回放的 4,990 组输入和状态、13 次音频等待全部吻合。
+Direct3D 全程未跳绘，实际呈现 4,607 帧场景，渲染器未报错。选中的 445 项原生测试全部通过。
+另行测试的 CPU 路线中，两名 Boss 均已受到伤害。尚未验证战胜两人和后续剧情转换。
+
 **从 R102 双扇门抵达 R103 竞技场。** 从 R102 预备存档开始，Gene 经战斗后以 1 点生命
 穿过双扇门。在 `6b6a8043` 的回放中，第 17,391 步按圆圈键走向出口，
 在存档地图选择「继续」后，第 17,775 步进入 R103。原生 Direct3D 回放覆盖了
@@ -156,7 +178,7 @@ substantial verified milestones.
 CPU 和 Direct3D 回放的 19,388 组输入与状态、58 次音频等待全部匹配。图形回放沿用相同的
 跳绘区间，实际呈现 3,363 帧场景，渲染器未报错。该版本选中的 445 项原生测试全部通过。
 后续 `8c6db9dc` 的 CPU 回放中，竞技场首次登记击破后启动第二波，21,254 组输入与状态
-全部匹配。后续战斗和完整剧情流程仍在开发中。
+全部匹配。上面的三波战斗使用更靠后的独立存档。
 
 **R102 预备存档实测。** 在 `7993b4fa` 的原生 CPU 版本上，Gene 以 1 点生命穿过双扇门。
 第 16,032 步登记第 6 次击破，第 16,721 步进入 15 号区域，触发开门并生成 5 个新角色。

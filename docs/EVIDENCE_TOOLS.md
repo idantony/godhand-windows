@@ -418,12 +418,15 @@ for the pre-UI surface and label that image accordingly when sharing it.
 截图导出默认取最后一个已显示的非黑合成帧，并核对原始像素的哈希。指定 `--scene`
 可导出某一已显示帧。`--layer world` 输出叠加 UI 和遮罩之前的场景层。
 
-For a verified device tail, `--ticks 19512 19610 --output NEW_DIRECTORY`
-selects exact captured ticks in one pass. Use increasing ticks from that
-receipt. Their presented scene numbers can differ from the tick values.
+Use `--ticks 19512 19610 --output NEW_DIRECTORY` to export several captured
+ticks from a verified device tail or a full device replay. Full replays need
+an explicit tick capture plan and no draw skips. Select increasing ticks from
+that receipt. The tool checks their input, state and presentation records.
+A tick and its presented scene can have different numbers.
 
-已核验的图形回放尾段可以用 `--ticks 19512 19610 --output NEW_DIRECTORY` 一次导出多张截图。
-从本次回执中按升序选取实际捕获的步数。场景帧号可能与步数不同。
+用 `--ticks 19512 19610 --output NEW_DIRECTORY` 可从已核验的图形回放尾段或完整回放
+一次导出多张截图。完整回放须事先按步数安排截图，全程不跳绘。按升序选取本次回执中实际捕获的
+步数，工具会核对对应输入、状态和画面呈现记录。场景帧号可能与步数不同。
 
 `tools/record-native-milestone.py` consolidates matching private evidence. It
 checks source, artifact and report hashes, the executed Windows path, two RNG

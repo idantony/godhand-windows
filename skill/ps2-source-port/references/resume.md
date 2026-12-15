@@ -7,6 +7,24 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+- D/source20 (`d0d40565`) is the three-wave checkpoint. D/sixproof20,
+  D/device20 and D/native20f.json are bound in D/ids20device.json. Check
+  D/sixproof20-arena.json, epoch 2. The last two HP zeros at 3364 and 3832
+  precede the script's dead polls at 3461 and 3929. The bosses become ready
+  at 3988. Both started at 621 HP. This control leaves the pad neutral
+  after 3840. Player HP reaches zero at 4951. Both runs matched 4990
+  input/state pairs and 13 audio waits, 4607 scene presentations, no draw
+  skips, 445 selected native tests passed. D/device20-png holds 21 checked
+  captures, including the two bosses at 4280.
+- D/r2B20 and D/heatB20 use further physical input. At 5173 in heatB20
+  the boss reaction stops inside 24DA80. D/hiB20 and D/sideB20 encounter
+  23E6B0 on opposite bosses. D/loopB20 reaches the 1600 amplified attack
+  at 4761, D/sqB20 recovery at 4184. Each branch has its own comparison
+  range. Carry changed behavior back to the original failing recordings.
+- D/source17 removed redundant bone scans. D/perf16 and D/perf17 agree
+  through 20934. Shorter clips can diverge in the live audio-node count.
+  Inspect the first mismatch in compare-cpu-replay-timing.py before
+  reporting a wall time change. A smaller search alone proves no speedup.
 - D/slot01 verified ticks 1–1000 of the fresh-slot recording below. The
   prepared save reaches the arena in a new process. D/short7b and D/long01
   reproduce the same command 7 Take guard at 1902 and 19589 with different

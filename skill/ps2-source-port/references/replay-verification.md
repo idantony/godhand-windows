@@ -289,8 +289,10 @@ to compare every player update and the measured movie schedule. The proof
 binds both builds and the actual presented capture files. Export a chosen
 frame with `export-startup-capture.py --proof PROOF --scene SERIAL --output IMAGE.png`.
 A matched technical stop verifies that recording up to its reported boundary.
-For a verified device tail, select recorded capture ticks with `--ticks`
-and a new output directory. Use the receipt's tick-to-scene mapping.
+For a verified device tail or full device replay, select increasing recorded
+capture ticks with `--ticks` and a fresh output directory. Full runs need a
+tick-based capture plan and no draw skips. Verify each applied sample, state,
+world readback and successful Present against the receipt's mapping.
 
 Before a public source milestone, check both the index and every new commit
 reachable from the proposed public head. Merges can introduce files later
@@ -438,6 +440,17 @@ floating-point environment guard, verify the emitted instructions,
 rounding modes, exact output bits and caller status on success and
 failure. Compare the same input tape, including random state. Report
 a local saving separately from whole-run wall time.
+
+Use the shortest real save that reaches the behavior under study. Before
+moving a fix back to a longer recording, compare the complete contact and
+actor state including the original action, attachment, rank and flags.
+Keep a controller-only continuation as a control. An actor reaching zero HP,
+the room script registering that defeat and the next phase starting can
+occur on three different updates. Track each with its own tick, room epoch
+and comparison coverage. In God Hand, pair `GODHAND_QA_R103_WAVE_TRACE=1`
+and enemy observations with `tools/summarize-r103-arena.py CASE --output NEW_JSON`.
+Read the emitted aggregate and script boundaries. A missing poll stays
+unknown even if every visible actor disappears.
 
 When planning a branch from a crowded fight, check the player's heading
 and nearby actors on both sides of the first input edge. In God Hand, run
