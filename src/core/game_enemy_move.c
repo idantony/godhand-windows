@@ -11363,6 +11363,30 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     return advance_state0_tail(s,p);
 }
 
+/* 20D45C tests the completed +41C sample for SEQ100. The 22FC4C
+ * thrust can counter before contact or in its clear recovery. The
+ * 21F658 jab retains SEQ40 when SEQ10 starts during recovery. */
+static int boss_counter_strike_sample(const gh_actor_motion *m,const uint8_t *p,unsigned rank,int thrust)
+{
+    const size_t row=thrust?0x1b40:0x144;
+    const uint8_t *r=m->b.resource;
+    uint16_t count,flags;
+    const uint8_t *interval=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    if(!interval||m->b.resource_bytes<row+12||m->motion.offset!=word(r+row)||
+       m->sequence_offset!=word(r+row+(rank==5?8:4))||p[0x436]||
+       m->motion.frames!=(thrust?61:43)||m->sequence_time>=m->motion.frames-1)return 0;
+    static const uint16_t lunge[][3]={{23,29,1},{18,29,0x100},{8,29,0x800},{58,61,0x10}};
+    static const uint16_t jab[][3]={{22,23,1},{0,43,0x40},{18,23,0x100},{33,43,0x10},{0,22,0x800}};
+    const uint16_t (*gates)[3]=thrust?lunge:jab;
+    if(count!=(thrust?4:5))return 0;
+    unsigned active=0;
+    for(unsigned i=0;i<count;i++,interval+=8){
+        if(half(interval)!=gates[i][0]||half(interval+2)!=gates[i][1]||word(interval+4)!=gates[i][2])return 0;
+        if(m->sequence_time>=gates[i][0]&&m->sequence_time<=gates[i][1])active|=gates[i][2];
+    }
+    return flags==active&&(thrust?(flags==0||flags==0x800):flags==0x50);
+}
+
 /* Take has changed 0900, 1500, 1700, 4B00 or 6C00 to 7000. Authenticate the last
  * completed sample of the interrupted C1, before the counter binds. */
 static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
@@ -11375,28 +11399,28 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     if(!completed_registered_motion_call(s,0,thrust?3:10,p[0x17c3]?2:0)||p[0x17c3]>1||
        m->step_stage||m->sequence_stage||m->sequence_pending||
        memcmp(p+0x41c,&m->sequence_time,4)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
-    /* 21F658 uses +4 or +8 at rank five. 20D45C declines once the
-     * 100 interval starts. Earlier 800/840/880 samples can counter. */
-    if(!thrust&&half(p+0x3ac))
+    if(thrust||half(p+0x3ac)==0x50)return boss_counter_strike_sample(m,p,rank,thrust);
+    /* Earlier 21F658 windups carry 800/840/880. */
+    if(half(p+0x3ac))
         return gh_actor_motion_twin_attack_window(m,p,rank==5,0);
     /* 2148F4 selects 10E4/10EC by direction XOR mirror. 214BD8 binds
      * the adjacent SEQ at every rank. Neither clip has flag intervals. */
-    const int sidestep=!thrust&&(bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec));
-    const int recovery=!thrust&&bound_recovery_row(s,0x1a98);
+    const int sidestep=bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec);
+    const int recovery=bound_recovery_row(s,0x1a98);
     /* Both 439E08/0C enter 235338. The 23566C grab C1 uses 1B50 except
      * at rank five (1B54). The 23C92C recovery has a fixed SEQ. */
     /* 4379D0/D4 select 220388 (EM14) and 21FF40 (EM15).
      * Both retain their rank-specific pair through 221718. */
     const unsigned stamp=half(p+0x640);
     const size_t pair=stamp?0x138:0x1b24;
-    const int combo=!thrust&&stamp<2&&r->file_extent>=pair+12&&m->motion.offset==word(r->bytes+pair);
+    const int combo=stamp<2&&r->file_extent>=pair+12&&m->motion.offset==word(r->bytes+pair);
     if(!recovery&&!sidestep){
-        const size_t row=combo?pair:thrust?0x1b40:0x1b4c;
+        const size_t row=combo?pair:0x1b4c;
         if(r->file_extent<row+12||m->motion.offset!=word(r->bytes+row)||
            m->sequence_offset!=word(r->bytes+row+(rank==5?8:4)))return 0;
     }
     const size_t o=m->sequence_offset,n=r->file_extent;
-    const unsigned count=combo?(stamp?8:6):thrust?4:sidestep?0:recovery?1:2;
+    const unsigned count=combo?(stamp?8:6):sidestep?0:recovery?1:2;
     if(o>n||n-o<0x20||memcmp(r->bytes+o,"SEQ\0",4)||r->bytes[o+0x1b]!=1||
        half(r->bytes+o+0x12)!=count)return 0;
     const size_t table=half(r->bytes+o+0x10);
@@ -11415,14 +11439,6 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
             if(word(interval+4)==0x100&&m->sequence_time>last)recovered=1;
         }
         return recovered;
-    }
-    if(thrust){
-        /* 20D45C declines once SEQ100 starts. +430 may already be 18
-         * when the last completed sample at +41C is still 17. */
-        static const uint16_t gates[][3]={{23,29,1},{18,29,0x100},{8,29,0x800},{58,61,0x10}};
-        for(unsigned i=0;i<count;i++,interval+=8)
-            if(half(interval)!=gates[i][0]||half(interval+2)!=gates[i][1]||word(interval+4)!=gates[i][2])return 0;
-        return m->sequence_time<18&&half(p+0x3ac)==(m->sequence_time>=8?0x800:0);
     }
     return half(interval)<=half(interval+2)&&half(interval+4)==1&&
         (recovery?m->sequence_time>half(interval+2):m->sequence_time<half(interval));
