@@ -15,8 +15,9 @@ import threading
 TOOLS = Path(__file__).resolve().parent
 R100 = TOOLS / 'replay-r100-newgame-cpu-case.py'
 RAW = TOOLS / 'replay-startup-cpu-case.py'
-RAW_OPTIONS = {'tick_cap', 'window_cadence_from_tick', 'window_cadence_through_tick',
-               'observe_enemies', 'observe_r102_room'}
+RAW_FLAGS = {'through_last_complete', 'match_movie_polls'}
+RAW_OPTIONS = RAW_FLAGS | {'tick_cap', 'window_cadence_from_tick', 'window_cadence_through_tick',
+                           'observe_enemies', 'observe_r102_room'}
 spec = importlib.util.spec_from_file_location('r100_cpu_routes', R100)
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
@@ -59,7 +60,13 @@ def read_plan(path, destination):
             if destination == donor or donor in destination.parents:
                 raise ValueError('destination overlaps an audio recording')
         if mode == '--raw-r200-tape':
-            if type(through) is not int or through <= 0:
+            for key in RAW_FLAGS.intersection(row):
+                if row[key] is not True:
+                    raise ValueError(f'{name}: {key} requires true')
+            if 'through_last_complete' in row:
+                if 'through_tick' in row:
+                    raise ValueError(f'{name}: choose through_tick or through_last_complete')
+            elif type(through) is not int or through <= 0:
                 raise ValueError(f'{name}: set through_tick for the exact raw/state prefix')
         elif mode != '--pad-tape' or 'through_tick' in row:
             raise ValueError(f'{name}: expected a physical-pad recording, with through_tick only for raw tapes')
@@ -73,7 +80,7 @@ def read_plan(path, destination):
         if (pace and start is not None) or (end is not None and (start is None or end < start)):
             raise ValueError(f'{name}: inconsistent bounded window cadence')
         cap = options.get('tick_cap')
-        if cap is not None and (cap < through or (start is not None and start > cap) or (end is not None and end > cap)):
+        if cap is not None and any(t is not None and t > cap for t in (through, start, end)):
             raise ValueError(f'{name}: tick_cap does not cover comparison or cadence')
         for key in ('observe_enemies', 'observe_r102_room'):
             if key not in options:
@@ -132,19 +139,56 @@ def check_prefix(mode, through, launch, verification, comparison, executable):
                 terminal_tick=terminal['ticks'], frontier=terminal['frontier'], room=terminal['room'])
 
 
+def check_raw_options(options, reference, trial, launch, verification, comparison):
+    """Authenticate per-route bounds for both new and adopted evidence."""
+    result = {}
+    if options.get('through_last_complete'):
+        bound = raw_runner.last_complete_bound(reference)
+        through = bound['through_tick']
+        if (any(record.get('comparison_bound') != bound or type(record.get('through_tick')) is not int
+                or record['through_tick'] != through
+                for record in (launch, verification))
+                or launch.get('baseline_sha256') != bound['trace_sha256']
+                or comparison.get('baseline_sha256') != bound['trace_sha256']
+                or comparison.get('selected_fields') != 'all JSON fields'
+                or comparison.get('raw_from_index') != 0):
+            raise ValueError('last-complete comparison bound or baseline differs')
+        completed = raw_runner.last_complete_bound(trial)
+        if not through <= completed['through_tick'] <= completed['terminal_tick'] <= int(launch['argv'][4]):
+            raise ValueError('replay completion outside comparison/cap bounds')
+        result.update(comparison_bound=bound, completed_after_prefix=completed['through_tick'] - through,
+                      terminal_phase=completed['terminal_phase'])
+    if options.get('match_movie_polls'):
+        movie = raw_runner.movie0.recorded_movie_polls(reference / 'stderr.log', required=False)
+        expected = dict(status='not-recorded')
+        if movie is not None:
+            expected = dict(status='matched', reads=len(movie.splitlines()),
+                            schedule_sha256=runner.hashlib.sha256(movie).hexdigest())
+            if launch.get('movie_poll_schedule_sha256') != expected['schedule_sha256']:
+                raise ValueError('movie schedule hash differs')
+        if verification.get('movie_read_timing') != expected:
+            raise ValueError('movie reads differ from the reference')
+        result['movie_read_timing'] = expected
+    return result
+
+
 def run_route(route, destination, receipt, executable):
     name, reference, mode, through, donor, pace, options = route
     trial = destination / name
-    command = [sys.executable, '-B', str(RAW if through is not None else R100),
+    command = [sys.executable, '-B', str(RAW if mode == '--raw-r200-tape' else R100),
                '--reference', str(reference), '--receipt', str(receipt), '--destination', str(trial)]
     command.append('--match-movie-polls')
-    if through is not None:
-        command += ['--from-tick', '1', '--through-tick', str(through)]
+    if mode == '--raw-r200-tape':
+        command += ['--from-tick', '1']
+        command += (['--through-last-complete'] if options.get('through_last_complete')
+                    else ['--through-tick', str(through)])
     if pace:
         command.append('--window-cadence')
     if donor is not None:
         command += ['--sound-exit-reference', str(donor)]
     for key, value in sorted(options.items()):
+        if key in RAW_FLAGS:
+            continue
         command.append('--' + key.replace('_', '-'))
         command += [str(item) for item in value] if isinstance(value, list) else [str(value)]
     result = dict(name=name, reference=str(reference), command=command, passed=False)
@@ -158,8 +202,11 @@ def run_route(route, destination, receipt, executable):
         if runner.digest(comparison_path) != verification['comparison_sha256']:
             raise ValueError('comparison digest differs from verification')
         launch = runner.read(trial / 'launch.json')
-        result.update(check_prefix(mode, through, launch, verification,
-                                   runner.read(comparison_path), executable))
+        comparison = runner.read(comparison_path)
+        details = check_raw_options(options, reference, trial, launch, verification, comparison)
+        if options.get('through_last_complete'):
+            through = details['comparison_bound']['through_tick']
+        result.update(check_prefix(mode, through, launch, verification, comparison, executable))
         result.update(checked_audio_waits(launch, verification, donor))
         if through is not None:
             result['movie_read_timing'] = verification['movie_read_timing']
@@ -170,8 +217,9 @@ def run_route(route, destination, receipt, executable):
         check_requested_options(options, launch)
         if options:
             result['requested_options'] = options
+        result.update(details)
         result.update(passed=True, verification_sha256=runner.digest(trial / 'verification.json'))
-    except (KeyError, TypeError, ValueError, OSError) as error:
+    except (KeyError, TypeError, ValueError, OSError, IndexError) as error:
         result['error'] = str(error)
     return result
 
@@ -252,6 +300,9 @@ def _adopt_route(route, source, receipt, executable, input_pins):
     launch = runner.read(trial / 'launch.json')
     verification = runner.read(trial / 'verification.json')
     comparison = runner.read(trial / 'comparison.json')
+    details = check_raw_options(options, reference, trial, launch, verification, comparison)
+    if options.get('through_last_complete'):
+        through = details['comparison_bound']['through_tick']
     command = launch.get('argv', launch.get('command'))
     static_paths = {Path(path).resolve() for path in command[1:3]}
     original = raw_runner.recorded_launch(reference)
@@ -454,6 +505,7 @@ def _adopt_route(route, source, receipt, executable, input_pins):
                   launch_sha256=runner.digest(trial / 'launch.json'),
                   evidence_sha256={name: runner.digest(trial / name) for name in checks})
     result.update(check_prefix(mode, through, launch, verification, comparison, executable))
+    result.update(details)
     result.update(checked_audio_waits(launch, verification, donor))
     if options:
         result['requested_options'] = options
@@ -475,7 +527,8 @@ def resume_route(route, destination, receipt, executable, source, adopt_only, in
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan', required=True, type=Path,
-                        help='JSON array of name and reference, with through_tick for raw recordings '
+                        help='JSON array of name and reference, with through_tick or through_last_complete=true '
+                             'for raw recordings (match_movie_polls=true is implicit) '
                              'or optional sound_exit_reference for R100 pad recordings')
     parser.add_argument('--receipt', required=True, type=Path, help='archived startup-cpu-qa link receipt')
     parser.add_argument('--destination', required=True, type=Path, help='fresh result directory')

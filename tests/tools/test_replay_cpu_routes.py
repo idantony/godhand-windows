@@ -142,6 +142,23 @@ class TestRawRouteOptions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'inconsistent bounded'):
             routes.read_plan(self.plan, self.destination)
 
+    def test_raw_flag_schema_is_explicit_exclusive_and_cannot_disable_movie_matching(self):
+        for options in (dict(through_last_complete=True, through_tick=10),
+                        dict(through_last_complete=True, through_tick=None),
+                        dict(through_last_complete=1), dict(through_last_complete=False),
+                        dict(through_tick=10, match_movie_polls=1),
+                        dict(through_tick=10, match_movie_polls=False), dict(match_movie_polls=True)):
+            self.plan.write_text(json.dumps([dict(name='raw', reference='reference', **options)]))
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                routes.read_plan(self.plan, self.destination)
+        self.assertEqual(10, self.plan_route(dict(match_movie_polls=True))[3])
+        (self.reference / 'launch.json').write_text(json.dumps({
+            'command': ['exe', 'iso', 'ffmpeg', 'profile', '1', '--pad-tape', 'tape']}))
+        for key in ('through_last_complete', 'match_movie_polls'):
+            self.plan.write_text(json.dumps([dict(name='pad', reference='reference', **{key: True})]))
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                routes.read_plan(self.plan, self.destination)
+
     def test_legacy_route_tuple_slots_remain_stable(self):
         (self.reference / 'launch.json').write_text(json.dumps({
             'command': ['probe.exe', 'iso', 'profile', 'ffmpeg', 'unused', '--pad-tape', 'recording']
@@ -315,6 +332,98 @@ class TestAdoptedRoutes(unittest.TestCase):
         self.assertTrue(result['passed'], result)
         self.assertEqual(before, {str(p): p.read_bytes() for p in self.source.rglob('*') if p.is_file()})
         self.assertFalse((self.base / 'fresh').exists())
+
+    def prepare_last_complete(self, phase, movie=False):
+        # Tick 2 failed in the reference. The child may stop there again or complete it.
+        self.tape.write_text(self.tape.read_text() + '1 0 0 0 0 0 0 0 1\n')
+        self.launch['argv'][4] = '2'
+        self.launch['tape_sha256'] = routes.runner.digest(self.tape)
+        timing = {'status': 'not-recorded'}
+        if movie:
+            schedule = self.trial / 'movie0-polls.txt'
+            schedule.write_bytes(''.join(f'{i}\n' for i in range(91)).encode('ascii'))
+            timing = dict(status='matched', reads=91, schedule_sha256=routes.runner.digest(schedule))
+            self.launch.update(movie_poll_schedule=str(schedule), movie_poll_schedule_sha256=timing['schedule_sha256'])
+        self.write(self.reference / 'launch.json', self.launch)
+        plan = self.base / 'plan.json'
+        self.write(plan, [dict(name='case', reference='reference', through_last_complete=True,
+                               match_movie_polls=True, tick_cap=2)])
+        self.route = routes.read_plan(plan, self.base / 'fresh')[0]
+        first = dict(self.state, phase=0, frontier='00000000')
+        for path, stop in ((self.reference, 1), (self.trial, phase)):
+            last = dict(first, tick=2, phase=stop, frontier='0020A7E0' if stop else '00000000')
+            trace = ''.join(f'QA_R200_APPLIED {row["tick"]-1} 0 0 0 0 0 0 0 1\n'
+                            + 'QA_NATIVE_STATE ' + json.dumps(row) + '\n' for row in (first, last))
+            if movie:
+                trace += 'QA_MOVIE0_READ_POLLS ' + json.dumps(list(range(91))) + '\n'
+            (path / 'stderr.log').write_text(trace + 'CPU replay host cleanup complete\n')
+            proof = dict(self.verification, terminal=last, host_cleanup={'status': 'complete'},
+                         applied_samples=2, exit=4 if stop else 3, trace_sha256=routes.runner.digest(path / 'stderr.log'))
+            self.write(path / 'verification.json', proof)
+        bound = routes.raw_runner.last_complete_bound(self.reference)
+        self.launch.update(through_tick=1, comparison_bound=bound, baseline_sha256=bound['trace_sha256'])
+        baseline = routes.raw_runner.watch.Baseline(self.reference / 'stderr.log', 1, 1, raw_from_index=0)
+        comparison = routes.raw_runner.watch.observe(baseline, self.trial / 'stderr.log')
+        comparison.update(baseline_sha256=baseline.sha256, child_exit=proof['exit'])
+        self.write(self.trial / 'comparison.json', comparison)
+        self.verification = dict(proof, through_tick=1, comparison_bound=bound,
+            comparison_sha256=routes.runner.digest(self.trial / 'comparison.json'),
+            movie_read_timing=timing)
+        self.write(self.trial / 'launch.json', self.launch)
+        self.write(self.trial / 'verification.json', self.verification)
+
+    def test_last_complete_forwards_flags_once_and_reports_only_completed_suffix(self):
+        self.prepare_last_complete(0, movie=True)
+        with patch.object(routes.subprocess, 'run') as run:
+            run.return_value.returncode = 0
+            result = routes.run_route(self.route, self.source, self.receipt, self.exe_sha)
+        self.assertTrue(result['passed'], result)
+        command = run.call_args.args[0]
+        self.assertIn(str(routes.RAW), command)
+        self.assertEqual(1, command.count('--match-movie-polls'))
+        self.assertEqual(1, command.count('--through-last-complete'))
+        self.assertNotIn('--through-tick', command)
+        self.assertNotIn('True', command)
+        self.assertEqual((1, 1, 0), (result['matched'], result['completed_after_prefix'], result['terminal_phase']))
+        self.assertEqual(1, result['comparison_bound']['terminal_phase'])
+        self.assertEqual(result['movie_read_timing'], self.adopt()['movie_read_timing'])
+        with patch.dict(self.launch, movie_poll_schedule_sha256='not the reference hash'):
+            self.assertFalse(self.adopt()['passed'])
+        with patch.dict(self.verification['movie_read_timing'], reads=90):
+            self.assertFalse(self.adopt()['passed'])
+
+    def test_last_complete_adoption_preserves_stop_and_rejects_resealed_or_stale_evidence(self):
+        self.prepare_last_complete(1)
+        with patch.object(routes.subprocess, 'run', side_effect=AssertionError('launch')):
+            result = self.adopt()
+            self.assertTrue(result['passed'], result)
+            self.assertEqual(('0020A7E0', 0, 1), (result['frontier'], result['completed_after_prefix'],
+                                                   result['terminal_phase']))
+            for target, field, wrong in ((self.launch, 'comparison_bound', {}),
+                                         (self.verification, 'through_tick', 2),
+                                         (self.verification, 'host_cleanup', {'status': 'failed'}),
+                                         (self.verification, 'movie_read_timing', {'status': 'matched'})):
+                with self.subTest(field=field), patch.dict(target, {field: wrong}):
+                    self.assertFalse(self.adopt()['passed'])
+            trace = self.trial / 'stderr.log'
+            original = trace.read_bytes()
+            trace.write_bytes(original.replace(b'cleanup complete', b'cleanup failed'))
+            with patch.dict(self.verification, trace_sha256=routes.runner.digest(trace)):
+                self.assertFalse(self.adopt()['passed'])
+            trace.write_bytes(original)
+            with (self.reference / 'stderr.log').open('a') as stream:
+                stream.write('CPU replay host cleanup complete\n')
+            self.assertFalse(self.adopt()['passed'])
+
+    def test_runner_failure_stays_local_to_its_route(self):
+        self.prepare_last_complete(1)
+        with patch.object(routes.subprocess, 'run') as run:
+            run.return_value.returncode = 9
+            failed = routes.run_route(self.route, self.source, self.receipt, self.exe_sha)
+        self.assertFalse(failed['passed'])
+        self.assertIn('exited 9', failed['error'])
+        self.assertNotIn('completed_after_prefix', failed)
+        self.assertTrue(self.adopt()['passed'])
 
     def test_mismatch_is_rejected_without_fallback(self):
         for key, value in [('exe_sha256', 'wrong'), ('reference', str(self.base)),
