@@ -2156,7 +2156,11 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
     half(p+0x54a)&&word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
     (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
-    md0_attack_sample(&enemy->motion.motion,p,0,1,half(p+0x3ac))&&registered_triangle_take(enemy,p)&&
+    /* 4B's 50C windup acquires SEQ100 after the early grab window.
+     * The interrupted grab and the ordinary swings share 253DE8. */
+    (md0_attack_sample(&enemy->motion.motion,p,0,1,half(p+0x3ac))||
+     arena_motion_sample(&enemy->motion.motion,p,0x50c,10,4,0x900))&&
+    registered_triangle_take(enemy,p)&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
@@ -5868,7 +5872,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int ordinary_fall=live_arena_fall&&canonical_triangle&&source==player&&
             (rank==1||rank==2)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
             behavior==0x04201002u&&status==0x08000000u&&
-            (attached_fall||(dependency==0x203&&enemy->entry.initialize.model.occurrence==1&&
+            (attached_fall||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
+              (dependency==0x200&&!enemy->entry.initialize.model.occurrence&&
+               !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&!enemy->timers.room_weapon_stage))&&
              p[0x17c3]<=1&&fall_motion->flags==2u*p[0x17c3]&&
              !enemy->timers.held&&!enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage&&
              saved_hp<=half(p+0x548)&&default_falling_sample(enemy,p))||

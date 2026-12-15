@@ -9,6 +9,27 @@ below. Sync the installed skill separately from tracked Git blobs.
 
 ## Corrected R100 route, 2026-12-16
 
+- The current source is the single worktree selected by
+  `.work/Enter-GodHand.ps1`. Leave other chats idle. Use
+  `.work/Get-GodHandStatus.ps1 -RouteSet slope -IncludeForks -CheckHandoff -RequireCurrent`
+  after a full batch. The extra option rechecks the historical integrations,
+  including the R101 difference in 2311A8. It also verifies the prefix
+  commit and the recorded wall fix. Treat any new difference as a review
+  item. The check covers the recorded handoffs only.
+- D/source213 at a573530b passed 26 selected native tests. All six CPU
+  prefixes matched. D/ids213forks.json binds braceA213 and fullFightA213.
+  Both reach eleven before retrying. Retry is followed by stops at 24C0F0
+  (MD0 50C interrupted on the critical window) and 20A7E0 (live 5E0
+  airborne second Take). Preserve these controls for the next batch.
+  D/ids213guardDodge.json binds guardDodgeA213 with the last target at
+  181 HP before player death on tick 22051. For physical inputs at contact,
+  D/author-approach.py also accepts two short rows start,period. Avoid
+  repeating the two late evades from D/ids213latch.json at Move 19886
+  and 19896. Both left the first death unchanged. Check the action before
+  21993. Inspect same-tick records with D/duel-report.py guardDodgeA213
+  255 21970 22051 --states. Always use the verified parent on its own
+  build and verify identity again after the two new runs.
+
 - D/source211 at a612eb18 passed 26 selected tests and six CPU controls.
   D/ids211press.json ties pressA211 to 11 of 12 at tick 20161 with 25 HP
   through 23000, no death or Continue. After steering west, crossA211
