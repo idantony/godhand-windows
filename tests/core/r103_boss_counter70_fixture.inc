@@ -20,6 +20,15 @@ static gh_actor_motion_status boss70_sound(void *opaque,const gh_motion_sound_re
  *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
+static gh_actor_motion_status boss70_turn_cue(void *opaque,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ boss70_probe *probe=opaque;
+ if(!cue||!cue->sequence_owner||cue->sequence_record_index||cue->sequence_record[0]!=11||
+    cue->bank||cue->program!=0xaa||probe->sounds)return GH_ACTOR_MOTION_ARGUMENT;
+ ++probe->sounds;*handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
 /* Move's post-pose spring simulation owns a distinct MT word. */
 static int boss70_finish(gh_enemy202_move *move,const gh_cloth_step_bindings *cloth,
  gh_player_shared_vector *pivot,gh_game_mt *expected)
@@ -286,12 +295,12 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,30,57,47};
  /* Keep each post-windup setup in its own four-case group. The final
   * two use Give18 rather than the counter and its sound/release probes. */
- enum { STEP, RECOIL, COMBO_RECOVERY, JAB_RECOVERY, THRUST_RECOVERY, EVADE_STEP, EVADE_ATTACK, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_RECOVERY, JAB_RECOVERY, THRUST_RECOVERY, TURN, EVADE_STEP, EVADE_ATTACK, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
   const unsigned group=pass<step_start?EXTRA_GROUPS:(pass-step_start)/4;
-  const int combo=group==COMBO_RECOVERY;
+  const int combo=group==COMBO_RECOVERY,turn=group==TURN;
   const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY;
   const int recoil=group==RECOIL||(pass<4&&stamp);
   const int sidestep=group==STEP||group==EVADE_STEP;
@@ -302,9 +311,39 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   const unsigned rank=trial==0?2:trial==3?5:3;
   memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);
-  p[0x17c3]=(trial&1)^(recovery||sidestep||combo);
+  p[0x17c3]=(trial&1)^(recovery||sidestep||combo||turn);
   boss70_probe prior_probe={0};
-  if(recoil){
+  if(turn){
+   /* end56/hold: the 214298 turn ends on 7504, choosing 0A00.
+    * The next published Give12 runs before 0A00 can bind its motion. */
+   const gh_enemy_actor_bindings bindings=enemy->b;
+   gh_enemy202_move prior_turn={.stage=10,.pending_ai_pc=0x214298};
+   memcpy(p+0x2f4,&(uint32_t){0x800},4);memcpy(p+0x54a,&(uint16_t){141},2);
+   memset(actor->view.alias_f0,0,12);memset(p+0x104,0,4);
+   memcpy(p+0x16a0,(float[]){trial<2?-2:2,0,1},12);
+   m->b.effect=boss70_release;m->b.context=&prior_probe;
+   memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
+   CHECK(gh_enemy202_move_00208be0(&prior_turn,enemy,&player.view,elf,elf_size)&&
+    prior_turn.frontier==0x306200&&prior_turn.substate67_motion.release_previous&&prior_probe.releases==1);
+   enemy->b.canonical_rate=NULL;
+   const gh_actor_motion_status status=gh_enemy202_move_00208be0(&prior_turn,enemy,&player.view,elf,elf_size);
+   enemy->b=bindings;
+   if(prior_turn.frontier!=0x157c18)fprintf(stderr,"turn bind %u pc%X\n",status,prior_turn.frontier);
+   CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&prior_turn.frontier==0x157c18&&p[0x2f6]==1);
+   const size_t row=((trial>=2)^p[0x17c3])?0x10d4:0x10cc;
+   CHECK(m->motion.offset==word(r.bytes+row)&&m->sequence_offset==word(r.bytes+row+4)&&
+    m->original_call.release_previous&&m->blend_frames==5&&m->flags==2*p[0x17c3]);
+   memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   int ended=0;
+   m->b.sound=boss70_turn_cue;m->b.sound_context=&prior_probe;
+   for(unsigned frame=0;frame<16&&!ended;frame++)
+    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));
+   CHECK(ended&&prior_probe.releases==2&&prior_probe.sounds==1&&p[0x436]==1&&
+    word(p+0x41c)==(row==0x10d4?0x416ffffcu:0x416ffff8u)&&word(p+0x430)==0x41700000u&&
+    !(word(p+0x3ac)&0xffff));
+   if(!trial)CHECK(m->motion.offset==0x41cc40&&m->sequence_offset==0x41da80);
+   memcpy(p+0x2f4,&(uint32_t){0xa00},4);p[0x16d4]&=0xfe;
+  }else if(recoil){
    /* At tick 6760 the second twin retains 357 HP after Take interrupts
     * a 1250 recoil at sample two. Exercise both sides of each SEQ10. */
    const unsigned row=pass<4?0x1248:0x1250,gate=pass<4?41:34;
@@ -422,12 +461,20 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    if(!(counter&3u)&&(draw&1u)==(trial==1)&&(!(finish&3u))==(trial==2))break;
   }
   CHECK(seed<4096);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+  if(turn&&!trial){
+   /* hold stopped after 20D398 at block 62, index 135. */
+   gh_game_mt_seed_0030f2b0(&init->random,0xd8a9523du);
+   for(unsigned j=0;j<62*624+134;j++)CHECK(!gh_game_mt_next_0030f348(&init->random,&draw));
+   expected=init->random;
+  }
   /* Resume at the ELF selector after navigation, supplied separately by
    * the replay host. The registered Take below chooses the selector. */
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
   CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
    !move.damage.reacted&&move.damage.phase==5&&move.damage.effect==0x12&&word(p+0x2f4)==0x7000&&
    !gh_game_mt_next_0030f348(&expected,&counter)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(turn&&!trial)CHECK(counter==1924988392u&&expected.index==135&&expected.words[0]==3842864249u);
+  if(turn)CHECK((word(p+0x548)>>16)==141&&word(p+0x17ac)==141);
   if(combo)CHECK((word(p+0x548)>>16)==64&&word(p+0x17ac)==64);
   if(sidestep)CHECK((word(p+0x548)>>16)==280&&word(p+0x17ac)==280);
   if(recoil)CHECK((word(p+0x548)>>16)==(pass<4?561:357)&&word(p+0x17ac)==(pass<4?561:357));
@@ -440,7 +487,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   if(!trial){
    const gh_actor_motion prior_motion=*m;
    const uint32_t dependency=word(p+0x564),sample=word(p+0x41c);
-   for(unsigned bad=0;bad<(combo?24u:jab||late?23u:thrust?22u:recoil?19u:attack||sidestep?21u:grab||recovery?18u:10u);bad++){
+   for(unsigned bad=0;bad<(turn?28u:combo?24u:jab||late?23u:thrust?22u:recoil?19u:attack||sidestep?21u:grab||recovery?18u:10u);bad++){
     gh_enemy202_move reject=move;
     if(bad==0)entry->resource.source.generation++;
     if(bad==1)m->b.borrowed_resource_handle=1;
@@ -461,28 +508,33 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==16)memcpy(score,&(uint16_t){999},2);
     if(bad==17)p[0x17c3]^=1;
     if(bad==18){
-     const unsigned wrong=jab?0x14c:combo?(stamp?0x140:0x1b2c):recoil?(pass<4?0x1254:0x124c):
+     const unsigned wrong=turn?0x10d0:jab?0x14c:combo?(stamp?0x140:0x1b2c):recoil?(pass<4?0x1254:0x124c):
         attack?windups[(pass-16)/4].row+8:sidestep?0x10e8:0x1b48;
      m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+wrong);
     }
     if(bad==19){m->sequence_time=jab?32:late?29:combo?(stamp?63:45):attack||sidestep?25:18;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==20)p[0x3ad]^=8;
     if(bad==21){m->sequence_time=jab?42:late?58:combo?(stamp?95:72):7;memcpy(p+0x41c,&m->sequence_time,4);}
-    if(bad==22)p[0x436]=1;
+    if(bad==22)p[0x436]=turn?0:1;
     if(bad==23){
      const unsigned other=stamp?0x1b24:0x138;
      m->motion.offset=m->original_call.motion_offset=word(r.bytes+other);
      m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+other+4);
     }
+    if(bad==24)p[0x430]^=1;
+    if(bad==25){m->sequence_time=13;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==26)m->step_dt=0;
+    if(bad==27)m->motion.frames++;
     CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
      reject.frontier==0x23e6b0&&!reject.substate67_stage&&!probe.releases&&
      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x54c)==0x40000000u);
     entry->resource=r;*m=prior_motion;live.model->motion_owner=m;*source=&player.view;
     if(bad==20)p[0x3ad]^=8;
-    if(bad==22)p[0x436]=0;
-    if(grab||recovery||thrust||attack||sidestep||recoil||combo||jab){
+    if(bad==22)p[0x436]=(uint8_t)turn;
+    if(bad==24)p[0x430]^=1;
+    if(grab||recovery||thrust||attack||sidestep||recoil||combo||jab||turn){
      memcpy(p+0x640,&(uint16_t){stamp},2);memcpy(p+0x564,&dependency,4);
-     memcpy(p+0x41c,&sample,4);memcpy(score,&(uint16_t){1000},2);p[0x17c3]=(uint8_t)(recovery||sidestep||combo);
+     memcpy(p+0x41c,&sample,4);memcpy(score,&(uint16_t){1000},2);p[0x17c3]=(uint8_t)(recovery||sidestep||combo||turn);
     }
     body->bytes[0x44]=10;p[0x17b4]=12;
    }
@@ -494,6 +546,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   CHECK(move.frontier==0x306200&&move.pending_ai_pc==0x23e6b0&&probe.releases==1&&
    move.reaction_resource_offset==row&&word(p+0x54c)==(alternate?0x41200000u:0x40a00000u)&&
    !gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(turn&&!trial)CHECK(draw==462180555u);
   const gh_actor_motion_call pending=move.substate67_motion;
   CHECK(pending.active&&!pending.complete&&pending.flags==2*p[0x17c3]&&pending.release_previous&&
    pending.blend_frames==2&&pending.start_frame_bits==0x40000000u&&
@@ -598,6 +651,6 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
- printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, 10E4/10EC sidestep and 150 windup with Give18, 24F050 recoil and local cue, 1B40 thrust, 1B4C grab, 144 SEQ50, 1B40, 1A98 and 1B24/138 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
+ printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, completed 10CC/10D4 turn, 10E4/10EC sidestep and 150 windup with Give18, 24F050 recoil and local cue, 1B40 thrust, 1B4C grab, 144 SEQ50, 1B40, 1A98 and 1B24/138 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
  return 0;
 }

@@ -5644,7 +5644,8 @@ static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uin
                 return stop(s,0x2146a8,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),
-                0,5,p[0x17c3]?2:0,!boss&&!r104&&word(p+0x564)!=0x201);
+                /* 2146C4 clears t1 for both twin turns (10CC/10D4). */
+                0,5,p[0x17c3]?2:0,!r104&&word(p+0x564)!=0x201);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
@@ -11387,7 +11388,7 @@ static int boss_counter_strike_sample(const gh_actor_motion *m,const uint8_t *p,
     return flags==active&&(thrust?(flags==0||flags==0x800):flags==0x50);
 }
 
-/* Take has changed 0900, 1500, 1700, 4B00 or 6C00 to 7000. Authenticate the last
+/* Take has changed the pending action to 7000. Authenticate the last
  * completed sample of the interrupted C1, before the counter binds. */
 static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8_t *p,unsigned rank)
 {
@@ -11395,10 +11396,21 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     const gh_object_view *r=&s->runtime.entry->resource;
     /* Both 438EBC/C0 enter 22FBA0. The thrust at 22FC4C uses 1B44
      * (1B48 at rank five), with the original blend of three at 230CF8. */
-    const int thrust=m->blend_frames==3;
-    if(!completed_registered_motion_call(s,0,thrust?3:10,p[0x17c3]?2:0)||p[0x17c3]>1||
+    const int thrust=m->blend_frames==3,turn=m->blend_frames==5;
+    if(!completed_registered_motion_call(s,0,thrust?3:turn?5:10,p[0x17c3]?2:0)||p[0x17c3]>1||
        m->step_stage||m->sequence_stage||m->sequence_pending||
        memcmp(p+0x41c,&m->sequence_time,4)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    if(turn){
+        /* 2146E8 calls 262AA8 on end. Before the new choice binds,
+         * 20D45C can still see the clear final sample of the turn.
+         * Step clamps +430 to 15 even when +41C was fractional. */
+        uint16_t count,flags;
+        return (bound_recovery_row(s,0x10cc)||bound_recovery_row(s,0x10d4))&&
+            gh_twin_sample_intervals(m,p,1,&count,&flags)&&!count&&!flags&&
+            m->motion.frames==16&&!(m->motion.flags&1u)&&p[0x436]==1&&
+            word(p+0x430)==0x41700000u&&m->sequence_time<=15&&isfinite(m->step_dt)&&
+            m->step_dt>15.0f-m->sequence_time;
+    }
     if(thrust||half(p+0x3ac)==0x50)return boss_counter_strike_sample(m,p,rank,thrust);
     /* Earlier 21F658 windups carry 800/840/880. */
     if(half(p+0x3ac))
