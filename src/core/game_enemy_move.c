@@ -6224,7 +6224,7 @@ static gh_actor_motion_status advance_em03_approach_00215d40(gh_enemy202_move *s
     return advance_state0_tail(s,p);
 }
 
-static int registered_walk_resource(const gh_enemy202_move *s)
+static int registered_own_motion_resource(const gh_enemy202_move *s)
 {
     const gh_actor_motion *motion=s->runtime.motion;
     if(!equipped_resource_matches(s)||motion->b.model->motion_owner!=motion||
@@ -6250,7 +6250,7 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
            s->runtime.motion!=&s->enemy->motion.motion||!registered_motion(&s->runtime)||
            !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model))return 0;
     }else if(!registered_canonical_em02_grab_owner(s,p))return 0;
-    return registered_walk_resource(s);
+    return registered_own_motion_resource(s);
 }
 static int registered_home_002112f0(const gh_enemy202_move *s,const uint8_t *p)
 {
@@ -8018,7 +8018,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     /* 436690[2] -> 218D04, 4366E0[20A - 202] -> 218E68.
      * Only mode 14 takes the alternate SEQ at 848. */
     const int md2_walk=mode==2&&registered_em0a_locomotion_owner(s,p)&&
-        !enemy->timers.room_weapon_factory&&registered_walk_resource(s);
+        !enemy->timers.room_weapon_factory&&registered_own_motion_resource(s);
     const int walk_owner=md2_walk||((mode==6||mode==2)&&registered_home_owner(s,p));
     const size_t destination_row=md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
         (mode==0||walk_owner)?(dependency==0x200?0xc0:0x660):
@@ -8690,6 +8690,14 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         ((dependency==0x202||dependency==0x203)&&r100_at2_formation(work,p));
     const int card_counter=!devil&&half(p+0x2f4)==0x6900&&p[0x2f6]<=3&&p[0x2f7]<=1&&
         gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,actor);
+    /* 43A640[227 - 202] and 43A840[227 - 205] select 23B074 and
+     * 23B454. Keep the exchanged MD0 owner for both calls. */
+    const int exchanged_counter=!devil&&dependency==0x227&&half(p+0x2f4)==0x6900&&
+        p[0x2f7]==1&&p[0x2f6]<=3&&p[0x17c3]<=1&&
+        registered_motion(&s->runtime)&&registered_own_motion_resource(s)&&
+        gh_enemy_entry_model_is_r105_em27(motion->b.model)&&!word(p+0x6ec)&&positive_hp(p)&&
+        (!p[0x2f6]||(bound_recovery_row(s,p[0x2f6]==3?0x3a4:0x39c)&&
+         completed_registered_motion_call(s,0,p[0x2f6]==3?10:3,p[0x17c3]?2:0)));
     const int arena_em27=r101_arena_em27(work,p)||card_counter;
     const int r101=card_counter||(work->room==0x101&&p[0x1650]==6&&
         ((dependency==0x200&&(stamp==0x16||stamp==0x18))||
@@ -8713,8 +8721,8 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
        ((!s->substate67_stage||s->substate67_stage>=OPEN)&&
         (half(p+0x2f4)!=0x6900||p[0x2f6]>3||p[0x2f7]>1))||
        ((p[0x2f6]||(s->substate67_stage&&s->substate67_stage!=OPEN))&&!registered_devil_counter_motion(s))))return stop(s,0x23afd8,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(!devil&&((!r100&&!r101&&!r102&&!em0a&&!arena&&!em03&&!east_em00&&!at0b_em02&&!west_counter&&!r104&&!r200_em02&&!registered_counter)||
-       p[0x2f7]>(unsigned)(r101||em0a||em03||arena_em0a||east_em00||at0b_em02||boss||west_counter||r104||opening_counter||registered_counter)))
+    if(!devil&&((!r100&&!r101&&!r102&&!em0a&&!arena&&!em03&&!east_em00&&!at0b_em02&&!west_counter&&!r104&&!r200_em02&&!registered_counter&&!exchanged_counter)||
+       p[0x2f7]>(unsigned)(r101||em0a||em03||arena_em0a||east_em00||at0b_em02||boss||west_counter||r104||opening_counter||registered_counter||exchanged_counter)))
         return stop(s,0x23afd8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -8737,7 +8745,7 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
         /* 020A uses the original 43A660/43A854 opening and exit rows. */
         size_t offset=boss?(p[0x2f6]?0x1b88:0x1b80):
             (em0a||arena_em0a)?(p[0x2f6]?0xb7c:0xb74):
-            (p[0x2f6]?0x3a4:((dependency==0x200||arena_em27)?0x39c:0x7c4));
+            (p[0x2f6]?0x3a4:((dependency==0x200||arena_em27||exchanged_counter)?0x39c:0x7c4));
         if(registered_counter)offset=p[0x2f6]?0x3a4:(dependency<=0x201?0x39c:0x7c4);
         if(devil)offset=p[0x2f6]?0x1d58:0x1d50;
         if(r104)offset=p[0x2f6]?0x1a20:0x1a18;

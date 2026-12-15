@@ -1205,6 +1205,7 @@ int main(int argc,char**argv){
  run_room(disc,0x105,0x138,0);
  run_room(disc,0x105,0x1ac,0);
  run_room(disc,0x105,0x1ac,1);
+ run_room(disc,0x105,0x1ac,2);
  run_room(disc,0x101,0,0);
  gh_disc_close(disc);
  puts("PASS authenticated registered EM27 owner retirement, NULL escape authorization, forged/bounds/repeat rejection");

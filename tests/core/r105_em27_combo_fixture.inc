@@ -100,7 +100,35 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&hit.phase==5&&!hit.reacted&&
     word(a+0x17c4)==UINT32_MAX&&!(word(a+0x17c8)&0xffff)&&a[0x17bf]==reset%3&&
     sound.calls==2&&(word(a+0x548)>>16)==hp&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  puts("PASS R105 EM27 variant 1 restores HP, delays, waits on 7C and resets once");
+  put(a+0x16d4,0x08000000);
+  a[0x17c3]=(uint8_t)(counter==2);
+  turn_release_probe release={0};
+  m->b.effect=turn_release;m->b.context=&release;
+  for(unsigned bad=0;bad<3;bad++){
+   gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x23afd8};
+   if(!bad)enemy->entry.request.appearance=4;
+   if(bad==1)a[0x2f7]=2;
+   if(bad==2)put(a+0x6ec,1);
+   C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elfBytes)&&
+     reject.frontier==0x23afd8&&!reject.substate67_motion.active&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   enemy->entry.request.appearance=0;a[0x2f7]=1;put(a+0x6ec,0);
+  }
+  for(unsigned step=0;step<4;step++){
+   if(step==2)a[0x2f6]=2;
+   gh_enemy202_move frame={.stage=10,.pending_ai_pc=0x23afd8};
+   const int status=gh_enemy202_move_00208be0(&frame,enemy,&player,elf,elfBytes);
+   const size_t clip=step<2?0x39c:0x3a4;
+   if(!step)C(!gh_game_mt_next_0030f348(&expected,&probe)&&!gh_game_mt_next_0030f348(&expected,&retry));
+   if(frame.frontier!=0x26ef60)fprintf(stderr,"R105 hit step%u pc%X stage%u state%X status%d\n",
+     step,frame.frontier,frame.substate67_stage,word(a+0x2f4),status);
+   C(status&&frame.frontier==0x26ef60&&a[0x2f6]==(step<2?1:3)&&
+     m->motion.offset==word(resource->bytes+clip)&&m->sequence_offset==word(resource->bytes+clip+4)&&
+     m->original_call.blend_frames==(step<2?3:10)&&m->original_call.release_previous&&
+     m->original_call.flags==(counter==2?2:0)&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
+  puts("PASS R105 EM27 restores HP, waits on 7C and advances both variant 1 counter motions");
   goto release_contact;
  }
  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
