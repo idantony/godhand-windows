@@ -9,13 +9,21 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Windows rendering through the start of R003.** On `8ff9b76e`, a hidden
-Direct3D 11 window presented 21,949 scene frames over 22,100 ticks, reaching
-cut 1 of EV02. All 19,159 player updates matched the CPU replay without a
-tick or scene offset. The four graphics error counters stayed at zero.
-This verifies the start of the cutscene. Later cuts and Retry were checked
-separately with CPU replays. R100 took about 75 ms per tick during concurrent
-testing, so real-time performance remains open.
+**Windows rendering from New Game into R105.** On `4e4db223`, a hidden
+Direct3D 11 window presented 24,440 scene frames and 90 movie frames in
+24,592 ticks. The run went through R100 and the R003 cutscene into R105
+with 2 HP. All 19,159 shared R100 player updates matched the CPU replay
+without a tick or scene offset. All 27 sound waits matched. The four
+graphics error counters stayed at zero. Three consecutive R105 captures
+show the player and HUD. Translucent shapes on the ground and health bar
+placement need visual checks. R100 averaged 74.65 ms per loop during
+concurrent tests. Real-time performance and rendering after Retry remain open.
+
+**Movement after Retry.** On `ebcfda1a`, a CPU replay completed 2,230
+controller samples after the reload. Gene had 87 HP at tick 27,089 in R105.
+A separate Triangle trial interrupted two attacks, reducing the same enemy
+from 318 to 306 and then 282 HP. The second hit reached effect creation
+at tick 25,327 and stopped there. The room remains uncleared.
 
 **R105 combat after Retry.** On `4e4db223`, two CPU replays each applied
 1,470 controller samples after the reload. Repeated punches left Gene at
@@ -237,10 +245,16 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**Windows 实机画面已验证到 R003 过场开头。** 在 `8ff9b76e` 上，Direct3D 11 隐藏窗口
-运行 22,100 步，实际呈现 21,949 帧场景，进入 EV02 的 1 号镜头。19,159 次玩家更新
-与 CPU 回放逐次一致，时间步和场景编号均无偏移，四项图形错误计数为零。后续镜头和
-战败重试另用 CPU 回放验证。并行测试期间，R100 平均每步耗时约 75 毫秒，实时性能仍需优化。
+**Windows 实机从新游戏进入 R105。** 在 `4e4db223` 上，Direct3D 11 隐藏窗口运行
+24,592 步，呈现 24,440 帧场景和 90 帧影片。程序经过 R100 和 R003 过场，进入 R105 时
+还剩 2 点血。R100 的 19,159 次玩家更新与 CPU 回放逐次一致，时间步和场景编号均无偏移。
+27 次声音等待全部吻合，四项图形错误计数为零。连续三帧截图可见人物和界面，地面半透明
+轮廓和血条位置仍需核对。并行测试期间 R100 平均每帧循环耗时 74.65 毫秒。实时性能和
+战败重试后的画面仍待验证。
+
+**重试后移动。** 在 `ebcfda1a` 上，CPU 回放完整执行了重试后的 2,230 步手柄输入，
+第 27,089 步仍在 R105，Gene 剩余 87 点血。另一条三角键路线两次打断同一名敌人的攻击，
+其血量从 318 降至 306，再降至 282。第二次命中在第 25,327 步停于特效创建，尚未打通房间。
 
 **R105 重试后的战斗。** 在 `4e4db223` 上，两次 CPU 回放都执行了重试后的
 1,470 步手柄输入。连续出拳时，Gene 在第 25,980 步血量归零。在开局交手时向右侧闪一次，

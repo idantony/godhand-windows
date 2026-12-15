@@ -2,7 +2,8 @@
 
 ## User requirements
 
-- Both Codex chats use 10% Windows per-process audio volume for audible game tests. Keep silent tests muted. Set `GODHAND_TEST_VOLUME_PERCENT=10` on the protected test process before launch and verify session readback before playback. Use silent mode for older binaries without that protection. Leave all other applications and the endpoint master volume under the user's control.
+- Keep development and integration in the current conversation. Leave the dedicated chat idle. Use one source worktree. Parallel verification jobs may read the same frozen revision.
+- Use 10% Windows per-process audio volume for audible game tests. Keep silent tests muted. Set `GODHAND_TEST_VOLUME_PERCENT=10` on the protected test process before launch and verify session readback before playback. Use silent mode for older binaries without that protection. Leave all other applications and the endpoint master volume under the user's control.
 - Port the existing PS2 game; preserve the original gameplay and assets.
 - Follow the OpenGOAL style of recovering readable source and replacing platform dependencies with native implementations.
 - Do not substitute a packaged PS2 emulator or a generic instruction-translated runtime for the requested source port.
@@ -17,7 +18,7 @@
 - Treat `G:\middle_thing\godhand_windows` as cold HDD storage. Use E paths for routine searches, tools and worker jobs. When a specific archived file is needed, copy that file to E once, check its hash when available and use the local copy. Apply this rule to resumed tasks and older snapshots whose instructions predate the storage change.
 - The user has authorized installing needed tools. Do not ask again for routine tool installation or reversible implementation work.
 - Public GitHub repository: `https://github.com/idantony/godhand-windows`. Keep local commits for rollback; push only meaningful execution/integration milestones, not every small module. Exclude original game data, raw instruction/decompiler dumps, dependencies and caches. Publish curated progress separately from private analysis.
-- After each meaningful GitHub push, review the overall execution frontier, remaining blockers and critical path; adjust the next work and independent agent assignments when evidence warrants it. Keep this review short and actionable. Local commits retain rollback points; formal overall reviews use the GitHub push milestone, following the user's latest clarification.
+- After each meaningful GitHub push, review the overall execution frontier, remaining blockers and critical path; adjust the next work and verification schedule when evidence warrants it. Keep this review short and actionable. Local commits retain rollback points; formal overall reviews use the GitHub push milestone, following the user's latest clarification.
 - After milestone pushes, give the user a rough workload-completion estimate and remaining largest items in chat only. Do not publish that subjective percentage to GitHub or confuse it with upstream matching coverage.
 - During long work, check progress periodically between replay batches. Compare the last working input, actual gameplay changes, failure causes, elapsed time and repeated I/O. When two failures share a cause, inspect the whole original invocation and its consumers together. Implement and measure an improvement where useful. Keep independent work running and reserve the full project review for milestone pushes.
 - Maintain the reusable `skill/ps2-source-port` throughout the work. Preserve a resumable project state there; label unverified techniques and never generalize God Hand-specific facts into all PS2 games.

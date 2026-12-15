@@ -94,9 +94,27 @@ use different controllers and builds. Do not substitute their exit setup.
 - D/canonical120 is the empty-card physical CPU tape from west-solo95,
   bounded at 24592 before death. All 27 sound waits and 19159 shared
   R100 Move samples matched. D/device120 is the graphics probe build.
-  D/d3d120b targets scene serials 24406..24408 in a hidden muted window.
-  Verify the paired report and inspect captures before claiming R105
-  presentation. This tape ends before the Retry branch.
+  D/d3d120b/paired-replay.json verified the hidden muted D3D11 replay
+  through tick 24592 in R105 with 2 HP. Scene serials 24406..24408
+  map to ticks 24558..24560. Exported and inspected D/R105-24406.png
+  through D/R105-24408.png. Keep captures private. Check the translucent
+  shape at right and health bars against the original. D/timing120d3d.json
+  contains concurrent work. In R100 frame_build averaged 61.20 ms inside
+  74.65 ms loop time. effect_readback is already part of world_submit.
+  This tape ends before the Retry branch.
+- D/source126 at 93c4f677 passed 445 selected checks. D/ids126all.json
+  binds the three CPU launches. west-dodge126 matched all 26329 records.
+  west-forward126 matched 26496, then stopped at 2DC108 on tick 26848.
+  west-triangle126 matched 25326, then reached row 138 sample 13, SEQ
+  flags 9C0. The R105 EM27 had 306 HP before this second skill 29 hit.
+- D/source128 at ebcfda1a passed 445 selected native tests with 20
+  opt-ins skipped. D/tools128.log ran 1308 tests with one skip. See
+  D/ids128all.json for the main and CPU builds and three matching launches.
+  west-dodge128 matched 26329. west-forward128 matched 26847, then consumed
+  all 2230 samples through 27089 with HP 87. The original 2DC108 checks
+  battle and player gates, then 2DB7E0. west-triangle128 matched 25326.
+  The next hit now gives 24 damage, 282 HP, state 0701 and a stop in
+  3066D0. Preserve both tapes. The full input does not clear R105.
 
 ## Single integration source and exit tests
 
@@ -583,8 +601,9 @@ retirement, CPU packets, GPU Presents and audible playback distinct.
 - Game tests request10% Windows per-process volume and verify actual readback;
   CPU/QA software-muted. Leave other programs and endpoint master alone.
 - Follow the current user and workspace model selection for this session.
-- Tools/installations, multiagents, dedicated chat and milestone public pushes
-  authorized. Local rollback commits; only coherent public milestones. Bilingual
+- Use this conversation alone for development and keep the dedicated
+  chat idle. Use immutable snapshots for concurrent checks. Tools and
+  milestone pushes are authorized. Keep local rollback commits. Bilingual
   README. After each public push review critical path, implement useful workflow
   improvements and estimate workload in chat only, never in GitHub.
 - Repo https://github.com/idantony/godhand-windows . No game data/raw binary

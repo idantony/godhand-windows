@@ -126,6 +126,12 @@ and keep the selected variant across a paused call. Test the old negative
 case with only the mode changed, then drive the real preceding motion.
 An input trial can finish after player death. Report the terminal HP,
 enemy roster and room transition separately from input completion.
+Use the player array from the terminal QA_NATIVE_STATE record. Report the
+QA_R100_GATE counter with its own tick even when a later room is active.
+Use QA_ENEMY_STOP.move_context only when known. It records the pending AI
+stage, home mode, timer and distance bits at the stop. Compare the issued
+motion against that caller before testing a changed mode. A raw t1 of zero
+at 2A8578 calls 2A84A8 to release the previous sequence.
 
 ## Schedule verification from one frozen revision
 
