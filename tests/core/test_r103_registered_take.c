@@ -624,6 +624,7 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_md1_ordinary_counter_fixture.inc"
 #include "r103_md2_slide_take_fixture.inc"
 #include "r103_md2_front_fixture.inc"
+#include "r103_md2_timed_fixture.inc"
 #include "r103_md2_mirror_fixture.inc"
 
 int main(int argc,char **argv)
@@ -821,6 +822,7 @@ int main(int argc,char **argv)
     CHECK(!check_r103_md2_reaction_take(owner,&bindings.actor,2));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,4));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,5));
+    CHECK(!check_r103_md2_timed(owner,init,elf,elf_size,&deflect_effects));
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));
     puts("PASS R103 registered EM00 Take3D/15 uses existing consumer; owner/clone/parameters and repeated commit guarded");
