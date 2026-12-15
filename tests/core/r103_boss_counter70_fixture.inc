@@ -195,9 +195,10 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   {0x18c,2,0x800},{0x19c,2,0x800},{0x1ac,11,0x800}
  };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
- for(unsigned pass=0;pass<step_start+8;pass++){
+ const unsigned recoil_start=step_start+4,evade_start=recoil_start+4;
+ for(unsigned pass=0;pass<evade_start+4;pass++){
   const unsigned trial=pass&3;
-  const int recoil=pass>=step_start+4||(pass<4&&stamp);
+  const int recoil=(pass>=recoil_start&&pass<evade_start)||(pass<4&&stamp);
   const int sidestep=pass>=step_start&&!recoil,attack=pass>=16&&pass<step_start;
   const int thrust=pass>=12&&pass<16,recovery=pass>=8&&pass<12,grab=pass>=4&&pass<8;
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
@@ -291,7 +292,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    CHECK(word(p+0x41c)==(rank==5?0x3fbffffcu:0x3f800000u)&&
     word(p+0x430)==(rank==5?0x403ffffcu:0x40000000u)&&!(word(p+0x3ac)&0xffffu));
   }
-  if(pass>=step_start+4){
+  if(pass>=evade_start){
    CHECK(!check_twin_evade_take(enemy,&player.view,trial>=2));
    continue;
   }
