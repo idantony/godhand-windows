@@ -8808,7 +8808,11 @@ gh_action_step_status gh_game_services_r105_scenery_action(void *context,uint32_
  gh_game_services *s=context;
  if(!s||!frontier)return GH_ACTION_STEP_ARGUMENT;
  *frontier=entry;
- if(s->b.work->room!=0x105||!argument)return GH_ACTION_STEP_UNSUPPORTED;
+ if(!s->b.work||s->b.work->room!=0x105)return GH_ACTION_STEP_UNSUPPORTED;
+ /* 2DC108 queues a null argument. 2DC1D0 resolves the live player
+  * again, whereas the two scenery callbacks carry actual objects. */
+ if(entry==0x2dc1d0)return gh_game_services_player_interact_action_002dc1d0(s,argument,frontier);
+ if(!argument)return GH_ACTION_STEP_UNSUPPORTED;
  if(entry==0x2c2138)return gh_r105_jump_action_002c2138(&s->r105,argument,frontier);
  if(entry!=0x28e7c8)return GH_ACTION_STEP_UNSUPPORTED;
  uint32_t handle;
