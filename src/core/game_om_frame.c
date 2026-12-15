@@ -3571,6 +3571,21 @@ const gh_om_factory *gh_om309_break_factory(const gh_actor_model *model)
  return binding?binding->owner:NULL;
 }
 
+const gh_om_factory *gh_om305_break_factory(const gh_actor_model *model)
+{
+ const gh_om_factory *factory=NULL;
+ const gh_om_object *object=gh_om_registered_model_owner(model,&factory);
+ if(!object||object->source.type!=0x305||object->view.size!=0x860||
+    object->view.original_vtable214!=0x423400||model->root.original_vtable214!=0x423400||
+    !model->parts_ready||model->part_count!=6)return NULL;
+ const uint8_t *p=object->view.bytes;
+ const gh_om303_state *fragments=(const gh_om303_state *)object->initialization;
+ if(word(p+0x214)!=0x423400||half(p+0x2fe)!=0x305||word(p+0x2f4)!=2||
+    half(p+0x5f6)||word(p+0x5ec)!=0xc9||p[0x60c]!=6||
+    fragments->stage!=5||fragments->segments!=p+0x620)return NULL;
+ return factory;
+}
+
 const gh_om_factory *gh_om304_break_factory(const gh_actor_model *model)
 {
  if(!model||model->native_identity!=model||!model->pools||!model->root.bytes||

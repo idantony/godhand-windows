@@ -294,6 +294,27 @@ in each launch receipt to resolve diagnostic line numbers.
   On west-earlyturn172 Gene escaped and took stamp 2 from 75 to 25 HP.
   CORE C8 at 26809 belongs to record 1 of the borrowed 538/53C pair.
   Check the borrower and sequence literal before selecting a PCM.
+- D/source173 at 315c8cc0 passed 446 tests with 20 optional checks skipped.
+  D/combined173.json covers roll, earlyturn and earlylong. On west-roll173
+  3C3 credited 500 at tick 26497. The balance rose from 400 to 900.
+  D/combined173extension.json confirms the first 2230 applied Retry samples
+  and all 42162 roster and enemy rows through 27089. On west-rolllong173
+  stamps 2, 0 and 1 last appear at 26484, 26810 and 27199. Moving ahead
+  requires a turn. On the separate west-earlyturn173 route the 528 escape
+  counter ended alive and selected 1401. Check 25BF40 and 274FE8 at the
+  handoff into 24C0F0 on 26846. Do not require a 5E0 fall for this path.
+- For alternate controls on the same executable use the local
+  .work/Check-GodHandReplays.py --input-fork with a separate fork-*.json
+  file. It locates the first differing applied Retry input. Tick t reports
+  state before applying input t. Compare QA_NATIVE_STATE and enemy records
+  through t. Keep ordinary cross-build checks strict. D/check-fork173.py
+  exercises unchanged, appended, divergent and truncated controls.
+  D/summarize-r105-routes.py takes the new ids, fork report and an unused
+  output filename. Nearest XZ distance ignores obstacles and height.
+  D/ids173turnb.json and D/fork-173turnb.json cover west-turn72173 (OM305
+  break at 28127), west-turn80173 and west-turn88173 (EM0A strike on
+  PL00, Take 37 CORE F6 at 28122 and 28245). All three diverge from
+  west-rolllong173 after 27203. The 80/88 turns activated stamps 3 and 5.
 - For two consecutive checks use the local .work/Check-GodHandReplays.py
   with previous and current ids files, one old-case=new-case argument
   per route and a fresh --output path. It compares matched inputs only.

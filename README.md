@@ -19,12 +19,11 @@ show the player and HUD. Translucent shapes on the ground and health bar
 placement need visual checks. R100 averaged 74.65 ms per loop during
 concurrent tests. Real-time performance and rendering after Retry remain open.
 
-**R105 combat after Retry.** On `1fba7b78`, a CPU replay followed the
-first defeated enemy through a second hit during the fall, a coin drop
-and removal from the room. Gene still had 49 HP when the next enemy
-reached 0 HP and the run stopped at a different coin drop. In a separate
-replay Gene escaped a hold and dealt 50 damage. These runs have yet to
-verify coin collection or a room clear.
+**R105 combat after Retry.** On `315c8cc0`, three defeated enemies left
+the room in a CPU replay. A 500-coin pickup raised Gene's balance from
+400 to 900. He had 40 HP after the third enemy disappeared. Two controller
+routes then reached the next group and stopped on the sound of a hit
+against Gene. Room completion and Windows rendering after Retry remain open.
 
 **R105 knockdowns after Retry.** On `6492cd5c`, a CPU replay followed
 an enemy through stun, a knockdown and hits during the get-up. Gene had
@@ -279,10 +278,10 @@ substantial verified milestones.
 轮廓和血条位置仍需核对。并行测试期间 R100 平均每帧循环耗时 74.65 毫秒。实时性能和
 战败重试后的画面仍待验证。
 
-**R105 重试后的战斗。** 在 `1fba7b78` 的 CPU 回放中，首名被击败的敌人在倒地时
-再次被命中，随后掉落金币并退场。第二名敌人生命降到 0 时，Gene 还有 49 点生命，
-回放停在另一种金币的掉落环节。在另一条回放中，Gene 挣脱抓取并造成了 50 点伤害。
-这两条路线尚未验证拾取金币入账和房间通关。
+**R105 重试后的战斗。** 在 `315c8cc0` 的 CPU 回放中，前三名敌人被击败并退场。
+Gene 拾取了 500 金币，余额从 400 增至 900。第三名敌人退场后，Gene 还有 40 点生命。
+两条手柄操作路线都接触到了下一组敌人，回放停在 Gene 受击的音效处理环节。
+房间通关和重试后的 Windows 画面仍待验证。
 
 **R105 重试后的倒地与起身。** 在 `6492cd5c` 的 CPU 回放中，敌人先眩晕、倒地，随后在
 起身时再次被击中。第 27,089 步，Gene 剩 1 点生命，该敌人剩 3 点。将输入延长 1,080 次后，

@@ -3657,8 +3657,13 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     w(p+12)==0x00210000u&&w(p+16)==0x006e006eu&&w(p+20)==0x005a0040u&&
     w(p+24)==0x0000ff00u&&w(p+28)==0x00ff0000u&&w(p+32)==5&&
     w(p+36)==0x300&&w(p+40)==0xffff&&!w(p+44);
+ /* 109A80 reads Take+44 and 109AA0 sends the impact to PL00. The
+  * original direct CORE F6 row is independent of the room SES. */
+ const int player_take=player&&v->direct_request&&model->native_identity==model&&
+    model->bound&&model->ready&&model->parts_ready&&w(actor+0x214)==0x41d220&&
+    w(p)==0x00f60000u;
  return v->info.program==0xf6&&
-    (boss_deflect||normal_deflect||registered_deflect||(player&&(v->model->work->room==0x100||v->model->work->room==0x102||
+    (boss_deflect||normal_deflect||registered_deflect||player_take||(player&&(v->model->work->room==0x100||v->model->work->room==0x102||
                             v->model->work->room==0x103)))&&
     h(p+4)==120&&w(p+6)==0x00500406u&&
     h(p+0xe)==0x21&&w(p+0x10)==0x007f0078u&&w(p+0x14)==0x005a0040u&&
@@ -5721,6 +5726,10 @@ static unsigned room_prop_break_profile(const struct voice *v)
   const int ceramic=((kind==0x338&&vtable==0x426180)||(kind==0x303&&vtable==0x423230))&&gh_om_fragment_break_factory(v->model);
   const int door=gh_om_door_break_room(root)==0x102&&gh_om_registered_model_owner(v->model,NULL);
   if(!ceramic&&!door&&(kind!=0x309||vtable!=0x4237e8))return 0;
+ }else if(room==0x105){
+  /* 188C88 -> 1C29D0 -> 1C2D60 reads the placed object's +5F6.
+   * Only R105's program zero uses the verified CAB0 sample here. */
+  if(kind!=0x305||!v->direct_request||!gh_om305_break_factory(v->model))return 0;
  }else if(room==0x103){
   const int fixture=kind==0x33f&&vtable==0x4267f8;
   if(!box&&!fixture)return 0;

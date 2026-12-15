@@ -1907,6 +1907,35 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  size_t core_ses_size,pl00_ses_size;
  uint8_t *core_ses=read_file(disc,"se/core.ses",&core_ses_size),
    *pl00_ses=read_file(disc,"se/pl00.ses",&pl00_ses_size);
+ /* 109AA0 receives direct CORE F6 for a published EM0A Take. The
+  * same impact can arrive while the player is still in the prior move. */
+ {
+  const uint32_t prior=word(player_raw+0x2f4),vt=word(player_raw+0x214);
+  const int16_t room=work.room;
+  check_original_ses_row(registry,core_ses,core_ses_size,0,0xf6);
+  for(unsigned i=0;i<4;++i){
+   work.room=i==1?0x200:0x105;
+   memcpy(player_raw+0x2f4,&(uint32_t){i==1?0:0x10b00},4);
+   memcpy(player_raw+0x214,&(uint32_t){i==2?0x41d228:0x41d220},4);
+   player_raw[0x2ff]=i==3?2:1;
+   const gh_game_mt before_random=random;
+   const unsigned before=submissions;
+   C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
+   gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=0xf6};
+   uint32_t handle=0,pc=0;
+   const gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&pc);
+   if(i>=2)C(status&&!handle&&submissions==before);
+   else{
+    gh_se_voice_info info;
+    C(!status&&handle&&!pc&&!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,handle,&info)&&
+      info.native_voice&&!info.bank&&info.program==0xf6&&info.sample_slot==120&&info.rate==18000&&
+      submissions==before+1&&submitted[before].frames==34870&&
+      submitted[before].hash==UINT64_C(0x0735246600BB4A5B));
+   }
+   C(!memcmp(&random,&before_random,sizeof(random))&&!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers);
+  }
+  player_raw[0x2ff]=1;work.room=room;memcpy(player_raw+0x2f4,&prior,4);memcpy(player_raw+0x214,&vt,4);
+ }
  /* The ordinary PL00 deflection reaches original878/87C's first D1 record.
   * Exercise its real SEQ callback and descriptor/PCM path without a device. */
  {

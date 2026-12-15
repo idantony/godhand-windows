@@ -1,4 +1,5 @@
 #include "game_om305.h"
+#include "game_om_frame.h"
 #include "game_actor_model_nodes.h"
 #include <math.h>
 #include "disc.h"
@@ -16,6 +17,18 @@ int main(int argc,char**argv){C(argc==3);FILE*ef=fopen(argv[2],"rb");C(ef&&!fsee
  for(unsigned ri=0;ri<24;ri++){gh_om_placement_record record;C(!gh_om_scene_record_at(&placement,ri,&record));gh_scene_placement_status status=gh_om_factory_create_record(&factory,&record,&original);if(status)fprintf(stderr,"record%u class%X status%d frontier%X detail%u\n",ri,record.type,status,factory.frontier,factory.detail);C(!status&&original&&factory.count==ri+1);}
  C(tables.pending_actor_count==3&&pools.blocks[0].used_count==167&&pools.blocks[1].used_count==48);
  C(fegetround()==modes[mode]&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO);for(unsigned ri=18;ri<24;ri++){gh_om_object*o=factory.objects+ri;gh_om305_state*state305=(gh_om305_state*)o->initialization;uint8_t*p=o->view.bytes;C(o->source.type==0x305&&o->allocation.bytes==0x860&&state305->stage==5&&state305->common.model.ready&&state305->common.model.part_count==6&&state305->common.model.script.mesh_count==2&&state305->segments==p+0x620&&p[0x60c]==6&&w(p+0x5ec)==0xc9&&(w(p+0x610)&0xffff)==30&&w(p+0x5b8)==0x50&&!memcmp(p+0x490,o->source.bytes,12)&&!memcmp(o->view.alias_f0,o->source.bytes,12)&&!memcmp(p+0x100,o->source.bytes+0x10,12));C(!state305->sphere_created&&state305->common.hitarea_created&&state305->common.hitarea.group==2&&state305->common.hitarea.bytes[0x48]==2);const uint8_t*node;gh_collision_pair_shape box;C(!gh_hitarea_node_at(&state305->common.hitarea,0,&node,&box)&&w(box.record+0xe0)==4&&w(box.record+0x1f0)==0x408ccccd&&w(box.record+0x1f4)==0x3fcccccd&&w(box.record+0x1f8)==0x3e99999a);for(unsigned part=1;part<6;part++)C((w(state305->common.model.parts[part].bytes+0x154)&0x18)==0x18);
+ /* 1C2D60 may request SES 2/0 only from the registered object's break phase. */
+ if(ri==18){
+  const uint32_t saved=w(p+0x2f4);
+  const uint8_t saved_program=p[0x5f6];
+  gh_actor_model *model=&state305->common.model,copy=*model;
+  memcpy(p+0x2f4,&(uint32_t){2},4);p[0x5f6]=0;
+  C(gh_om305_break_factory(model)==&factory&&!gh_om305_break_factory(&copy));
+  p[0x5f6]=1;C(!gh_om305_break_factory(model));p[0x5f6]=0;
+  state305->segments+=16;C(!gh_om305_break_factory(model));state305->segments-=16;
+  p[0x2f4]=1;C(!gh_om305_break_factory(model));
+  memcpy(p+0x2f4,&saved,4);p[0x5f6]=saved_program;
+ }
  float position[3],angles[3];memcpy(position,o->view.alias_f0,12);memcpy(angles,p+0x100,12);for(unsigned part=0;part<6;part++){long double point[3]={0};int current=(int)part;unsigned depth=0;while(current>=0){C(depth++<6);float v[3];memcpy(v,state305->common.model.parts[current].alias_d0,12);for(unsigned k=0;k<3;k++)point[k]+=v[k];current=state305->common.model.parts[current].parent;}for(unsigned axis=0;axis<3;axis++){unsigned i=(axis+1)%3,j=(axis+2)%3;long double x=point[i],y=point[j];point[i]=cosl(angles[axis])*x-sinl(angles[axis])*y;point[j]=sinl(angles[axis])*x+cosl(angles[axis])*y;}float actual[3];memcpy(actual,state305->common.model.parts[part].alias_f0,12);for(unsigned k=0;k<3;k++)C(fabsl((long double)actual[k]-(point[k]+position[k]))<.0001L);}
  }
  gh_om_placement_record next;C(!gh_om_scene_record_at(&placement,24,&next)&&next.type==0x307&&gh_om_factory_create_record(&factory,&next,&original)==GH_PLACE_UNSUPPORTED&&factory.frontier==0x1fe8a0&&factory.count==24);C(!gh_om_factory_release(&factory)&&!pools.blocks[0].used_count&&!pools.blocks[1].used_count&&!pools.vectors[0].count&&!pools.arenas[2].live_allocations&&gh_heap_used(heap)==baseline&&!tables.pending_actor_head&&!tables.pending_actor_count&&foreign_unit.bytes[0x4a]&&w(foreign_shape.record)==3);}
