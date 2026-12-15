@@ -97,6 +97,33 @@ static void check_r105_combo(gh_enemy_actor_bindings *b,gh_room_state *room,
  C(!impact&&hit.phase==10&&hit.impact.bank==0x58&&hit.impact.index==0x10&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  puts("PASS R105 exchanged EM27 combo 138, Give07 power 4, repeat, retained stun and impact");
+ put(a+0x16d4,0x08000000);
+ stamp9_6b_sound_probe sound={.pause=1};
+ turn_release_probe release={0};
+ m->b.effect=turn_release;m->b.context=&release;
+ m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
+ for(unsigned bad=0;bad<3;bad++){
+  gh_enemy202_move invalid={.stage=8,.damage=hit};
+  if(!bad)m->sequence_offset+=4;
+  if(bad==1)put(a+0x17ac,321);
+  if(bad==2)enemy->entry.published=0;
+  const int rejected=gh_enemy202_move_00208be0(&invalid,enemy,&player,elf,elfBytes);
+  /* An unpublished owner is rejected before dispatch. */
+  C((bad==2?(rejected==GH_ACTOR_MOTION_ARGUMENT&&!invalid.frontier):
+     (rejected==GH_ACTOR_MOTION_UNSUPPORTED&&invalid.frontier==0x24c0f0))&&
+    !invalid.state1_phase&&!sound.calls&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->sequence_offset=sequence;put(a+0x17ac,322);enemy->entry.published=1;
+ }
+ gh_enemy202_move move={.stage=8,.damage=hit};
+ uint32_t roll;C(!gh_game_mt_next_0030f348(&expected,&roll));
+ const int moved=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+ if(!moved||move.frontier!=0x2cba48)fprintf(stderr,"R105 hit move=%d pc%08X state%X phase%u row%X sound%u call%u\n",
+   moved,move.frontier,word(a+0x2f4),move.state1_phase,move.reaction_resource_offset,
+   sound.calls,move.substate67_motion.complete);
+ C(moved&&move.frontier==0x2cba48&&move.state1_phase==8&&sound.calls==1&&
+   move.reaction_resource_offset==((roll&1)?0x2d0:0x2d8)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x2cba48&&sound.calls==2&&
+   !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  enemy->hitareas.units[0]=saved;
  C(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
  C(!gh_hitarea_object_release_empty_001fe278(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));

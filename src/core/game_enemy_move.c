@@ -173,8 +173,11 @@ static gh_actor_motion_status stop(gh_enemy202_move *s,uint32_t pc,gh_actor_moti
  * their source location in QA evidence so a replay identifies the actual
  * failed predicate without changing the original invocation or its cursor. */
 static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
-    gh_actor_motion_status e,unsigned source_line)
+    gh_actor_motion_status e,const char *source_file,unsigned source_line)
 {
+    const char *file=source_file;
+    for(const char *part=source_file;*part;part++)
+        if(*part=='/'||*part=='\\')file=part+1;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_title_player_view *view=entry?&entry->object.view:NULL;
     const uint8_t *p=view&&view->bytes&&view->size>=0x568?view->bytes:NULL;
@@ -208,7 +211,7 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
     const gh_actor_motion *death_motion=s->runtime.motion;
     const gh_actor_model *death_model=entry?&entry->initialize.model.model:NULL;
     const gh_actor_motion_invocation *death_call=death_motion?&death_motion->original_call:NULL;
-    fprintf(stderr,"QA_ENEMY_STOP {\"file\":\"game_enemy_move.c\",\"line\":%u,"
+    fprintf(stderr,"QA_ENEMY_STOP {\"file\":\"%s\",\"line\":%u,"
         "\"pc\":\"%08X\",\"status\":%u,\"stage\":%u,\"ai_pc\":\"%08X\","
         "\"room\":%u,\"stamp\":%u,\"dependency\":%u,\"runtime_dependency\":%u,"
         "\"state\":%u,\"phase\":%u,\"variant\":%u,\"resource_row\":%u,"
@@ -219,7 +222,7 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         "\"registered\":%u,\"default_counter\":%u,\"parts_ready\":%u,\"part_count\":%u,\"resource_extent\":%zu,"
         "\"resource_same\":%u,\"bound\":%u,\"complete\":%u,\"sequence_valid\":%u,\"motion_offset\":%zu,\"sequence_offset\":%zu,"
         "\"call_complete\":%u,\"call_same_owner\":%u,\"call_motion\":%zu,\"call_candidate\":%zu,\"call_start\":%u,\"call_blend\":%u,\"call_flags\":%u,\"call_release\":%u}}\n",
-        source_line,pc,(unsigned)e,s->stage,s->pending_ai_pc,
+        file,source_line,pc,(unsigned)e,s->stage,s->pending_ai_pc,
         entry&&entry->b.work?entry->b.work->room:0,entry?entry->request.entry_number:0,
         entry?entry->request.dependency_kind:0,p?word(p+0x564):0,
         p?half(p+0x2f4):0,p?p[0x2f6]:0,p?p[0x2f7]:0,
@@ -258,7 +261,7 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
     }
     return stop(s,pc,e);
 }
-#define stop(s,pc,e) stop_at_source((s),(pc),(e),__LINE__)
+#define stop(s,pc,e) stop_at_source((s),(pc),(e),__FILE__,__LINE__)
 #endif
 
 static int position(const gh_title_player_view *view,float xyz[3])

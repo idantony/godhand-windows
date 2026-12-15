@@ -1004,6 +1004,23 @@ static int twin_evade_recoil(const gh_enemy202_move *s,const uint8_t *p)
     return bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec);
 }
 
+/* 43DB40 maps runtime EM27 and EM00 to 24C574. At entry the
+ * interrupted combo is still live. After C1 the new 2D0/2D8 row
+ * supplies the identity, even while the attached sound is pending. */
+static int r105_combo_front(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_entry *e=s->runtime.entry;
+ if(!s->enemy||e!=&s->enemy->entry||!e->b.work||!r105_exchanged_enemy(e->b.work,p)||
+    !registered_motion(&s->runtime)||!gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
+    e->request.object_kind!=0x202||e->request.dependency_kind!=0x200||e->request.dependency_flags!=1||
+    e->request.flags||e->request.appearance||e->initialize.model.occurrence||
+    word(p+0x560)!=0x3c3||word(p+0x6ec)||half(p+0x2f4)!=1||p[0x2f6]>1||p[0x2f7]||
+    !positive_hp(p)||word(p+0x17ac)!=half(p+0x54a)+4u||word(p+0x17b4)!=4)return 0;
+ if(p[0x2f6]||s->state1_phase>=8)
+    return bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8);
+ return bound_recovery_row(s,0x138)&&half(p+0x3ac)==0x8c0;
+}
+
 static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;
@@ -1208,7 +1225,7 @@ resume_drop:
                 const uint32_t offset=(dependency==0x200||dependency==0x227)?0x2e0u:0x784u;
                 s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
             }else if(boss_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
-            else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p))
+            else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||r105_combo_front(s,p))
                 s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;
             else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
             s->state1_phase=r104?29:7;
