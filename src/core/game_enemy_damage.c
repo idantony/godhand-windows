@@ -1082,6 +1082,10 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     }
     return 0;
  }
+ /* After 22285C the final swing can be interrupted without a preceding
+  * Take. Only a clear sample of its own three-interval SEQ qualifies. */
+ if(effect==0x12&&(post||state==0x00071600u)&&word(p+0x16d0)==0x04200002u&&
+    owned_reaction_invocation_flags(enemy,0)&&arena_motion_sample(m,p,0x4e0,2,3,0))return 1;
  /* A new Give can interrupt either 24DA80 row before SEQ10. */
  return (post||state==0x00010101u)&&word(p+0x16d0)==0x04200002u&&owned_reaction_invocation(enemy)&&
     ((m->sequence_time<39&&arena_motion_sample(m,p,0x784,2,1,0))||
@@ -1091,6 +1095,7 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
 static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  if(!registered_em03_attached_sample(enemy,p,0x12))return 0;
+ if(word(p+0x2f4)==0x00071600u)return 1;
  if(p[0x2f6]==1)return word(p+0x16d0)==0x04200402u||word(p+0x17b4)==12;
  /* The D398 counter restores HP. Both committed results can be observed
   * again without re-running the prefix or advancing the generator. */
@@ -4305,13 +4310,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect)||registered_room363_triangle_contact(enemy,p,effect);
     const int heat_retake=canonical_triangle&&dependency==0x200&&body->state->heat[0x10];
     const int attached=canonical_triangle&&dependency==0x203&&enemy->timers.held;
-    const int attached_retake=attached&&word(p+0x16d0)==0x04200002u;
+    const int finishing_swing=attached&&word(p+0x2f4)==0x00071600u;
+    const int attached_retake=attached&&!finishing_swing&&word(p+0x16d0)==0x04200002u;
     const unsigned retake_damage=heat_retake?24u:12u;
     /* At rank one these OM361 recoveries enter the ordinary D140
      * threshold after CAC8. D398 has no rank-one draw. */
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==1&&attached_recovery))||p[0x2f6]!=1||
+       ((rank!=2&&!(rank==1&&attached_recovery))||(!finishing_swing&&p[0x2f6]!=1)||
         (attached_retake&&call->phase<2&&word(p+0x17ac)!=half(p+0x54a)+12u)||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||

@@ -6108,6 +6108,7 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
  const int active=heat||activation;
  const uint16_t damage=activation?5:heat?24:12;
  const int recovery=offset==0x784||offset==0x78c;
+ const int finisher=offset==0x4e0;
  const uint16_t stamp=heat?12:13,initial_hp=heat?69:recovery?62:74;
  entry->b.work->room=0x101;entry->request.entry_number=stamp;entry->request.appearance=e[0x1650]=heat?4:0;
  entry->request.flags=heat?0:1;memcpy(e+0x640,&stamp,2);memcpy(e+0x1644,&entry->request.flags,4);
@@ -6124,26 +6125,29 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
    CHECK(word(row)==(offset==0x784?0x2c4380:0x2c6100)&&word(row+4)==(offset==0x784?0x2c6080:0x2c8c40));
    memcpy(e+0x17ac,&(uint32_t){74},4);memcpy(e+0x17b4,&(uint32_t){12},4);
    if(!activation)memcpy(p+0x15f4,&(uint32_t){0x520},4);
+  }else if(finisher){
+   CHECK(!activation&&word(row)==0x235fc0&&word(row+4)==0x2380c0);
+   memcpy(p+0x15f4,&(uint32_t){0x520},4);
   }else if(offset==0x46c)CHECK(word(row)==0x225900&&word(row+4)==0x228380);
  }else{
   CHECK(!e[0x622]&&word(row)==(offset==0x2e8?0x1de640:0x1dc980)&&word(row+4)==(offset==0x2e8?0x1e0c40:0x1de5c0));
   memcpy(e+0x17ac,&(uint32_t){74},4);memcpy(e+0x17b4,&(uint32_t){5},4);
   memcpy(p+0x15f4,&(uint32_t){0x510},4);
  }
- const unsigned state=heat||recovery?0x10101:offset==0x454?0x10500:offset==0x4b8?0x10600:
+ const unsigned state=finisher?0x71600:heat||recovery?0x10101:offset==0x454?0x10500:offset==0x4b8?0x10600:
     offset==0x45c?(activation?0x10700:0x1010700):offset==0x464?0x10900:0x1010900;
  memcpy(e+0x2f4,&state,4);e[0x17c3]=0;
  gh_actor_motion_call bind={0};uint32_t pc=0,draw;
  if(offset==0x45c)CHECK(!check_r101_attached_chase(enemy,&player->view,held,!activation,lb));
- else CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,heat||recovery?2:10,0,1)&&
+ else CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(row),word(row+4),0,heat||recovery||finisher?2:10,0,1)&&
             !gh_actor_motion_call_step_002a8578(&bind));
- float sample=offset==0x2e8?73:heat?42:recovery?2:offset==0x46c?23:5;
+ float sample=finisher?28:offset==0x2e8?73:heat?42:recovery?2:offset==0x46c?23:5;
  memcpy(e+0x430,&sample,4);
  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==(heat?16:0));
  sample+=1;memcpy(e+0x430,&sample,4);memset(init->enemies+0x514,0,4);
  memcpy(e+0x548,&(uint32_t){((uint32_t)initial_hp<<16)|74},4);
  memset(e+0x54c,0,4);memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
- memcpy(e+0x16d0,&(uint32_t){heat||recovery?0x04200002:0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+ memcpy(e+0x16d0,&(uint32_t){heat||recovery||finisher?0x04200002:0x04200402},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
  memset(e+0x17ca,0,2);memset(e+0x16e8,0,8);memset(e+0x5b4,0,8);
  e[0x17b9]=(uint8_t)heat;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=0;
  if(recovery){
@@ -6155,7 +6159,7 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
  else memcpy(p+0x2f4,&(uint32_t){0x10b00},4);
  memset(p+0x5fc,0,4);init->heat[0x10]=(uint8_t)active;
  const gh_actor_motion bound=*m;uint8_t saved[0x1944];memcpy(saved,e,sizeof(saved));
- for(unsigned test=0;test<(recovery&&!activation?13u:9u);++test){
+ for(unsigned test=0;test<(finisher?14u:recovery&&!activation?13u:9u);++test){
   memcpy(e,saved,sizeof(saved));*m=bound;
   if(held)held->attach_stage=test==2?4:5;
   if(heat)memcpy(p+0x15f4,&(uint32_t){test==1?0x500:0x510},4);
@@ -6166,7 +6170,11 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
   if(test==5)m->blend_frames=m->original_call.blend_frames=5;
   if(test==6)memcpy(e+0x54a,&damage,2);
   if(test==7)memcpy(e+0x3ac,&(uint16_t){0x100},2);
-  if(test==9)memcpy(e+0x17ac,&(uint32_t){73},4);
+  if(test==9){if(finisher)e[0x2f6]=5;else memcpy(e+0x17ac,&(uint32_t){73},4);}
+  if(test==13){
+   /* Frame 16 still carries the amplified contact flags. */
+   m->sequence_time=16;memcpy(e+0x41c,&m->sequence_time,4);
+  }
   if(test==10)memcpy(e+0x54c,&(float){1},4);
   if(test==11)memcpy(e+0x16d0,&(uint32_t){0x04200402},4);
   memcpy(hit+0x44,&(uint16_t){test==8?100:10},2);
@@ -6268,7 +6276,12 @@ static int check_registered_em00_counter(gh_enemy_actor *enemy,gh_game_title_pla
     memcpy(e,saved,enemy->entry.object.view.size);
     memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));
    }
-   if(dependency==0x203)CHECK(!check_r101_attached_recovery_take(enemy,player));
+   if(dependency==0x203){
+    CHECK(!check_r101_registered_take(enemy,player,0x4e0,lb));
+    memcpy(e,saved,enemy->entry.object.view.size);
+    memcpy(body->bytes,published,sizeof(published));memcpy(init->heat,saved_heat,sizeof(saved_heat));
+    CHECK(!check_r101_attached_recovery_take(enemy,player));
+   }
    memcpy(p,saved_player,player->view.size);
    /* Actual17221 parameters go through the existing ELF-backed2DA038,
     * never substitute stored760 for the source-present dynamic angle. */
