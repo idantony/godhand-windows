@@ -2228,7 +2228,8 @@ static int r105_md2_heat_take(const gh_enemy_actor *enemy,const gh_hitarea_objec
     enemy->entry.request.dependency_kind==0x20a&&!enemy->entry.request.dependency_flags&&
     registered_player_take_mode(enemy,body,player,0x202,1)&&
     (word(player->bytes+0x15f4)&0x10u)&&gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)&&
-    half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
+    ((half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12)||
+     (half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&word(body->bytes+0x4c)==3));
 }
 
 /* 21A538 selects 8CC or the timed 8E4. Before the first Give the
@@ -2239,12 +2240,15 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
+ if(!enemy->entry.b.work||enemy->entry.b.work->room!=0x105||word(p+0x2f4)!=0x11500||
+    word(p+0x16d4)!=0x08000400u||!owned_reaction_invocation(enemy)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ const int heat=r105_md2_heat_take(enemy,body,player);
+ if(word(p+0x16d0)==0x04300002u)
+    return heat&&half(body->bytes+0x46)==7&&arena_motion_sample(m,p,0x930,10,4,0x901);
  const int timed=word(p+0x16d0)==0x04200202u;
- return enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
-    word(p+0x2f4)==0x11500&&(timed||word(p+0x16d0)==0x04200002u)&&
-    word(p+0x16d4)==0x08000400u&&half(p+0x3ac)==0x8900&&
-    (registered_md2_player_contact(enemy,body,player)||r105_md2_heat_take(enemy,body,player))&&
-    owned_reaction_invocation(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+ return (timed||word(p+0x16d0)==0x04200002u)&&
+    (registered_md2_player_contact(enemy,body,player)||heat)&&
     arena_motion_sample(m,p,timed?0x8e4:0x8cc,10,timed?7:5,0x8900);
 }
 
@@ -2259,10 +2263,15 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
  const unsigned before=word(p+0x17ac),power=word(p+0x17b4);
  if(!owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     !half(p+0x54a)||before>half(p+0x548))return 0;
- if(word(p+0x2f4)==0x0701u&&power==24){
+ const int triangle=half(enemy->hitareas.units[0].bytes+0x46)==0x12;
+ if(triangle&&word(p+0x2f4)==0x0701u&&power==24){
     if(!arena_motion_sample(m,p,0x8e4,10,7,0x8900)&&!arena_motion_sample(m,p,0x8cc,10,5,0x8900))return 0;
- }else if(word(p+0x2f4)==0x0101u&&power==12){
-    if(!arena_motion_sample(m,p,0x830,10,0,0))return 0;
+ }else if(triangle&&word(p+0x2f4)==0x0101u&&power==12){
+    if(!arena_motion_sample(m,p,0x830,10,0,0)&&!arena_motion_sample(m,p,0x8cc,10,5,0x8800)&&
+       !arena_motion_sample(m,p,0x8e4,10,7,0x8800))return 0;
+ }else if(!triangle&&word(p+0x2f4)==0x0101u&&power==6){
+    if(!arena_motion_sample(m,p,0x930,10,4,0x901)&&!arena_motion_sample(m,p,0x8cc,10,5,0x8900)&&
+       !arena_motion_sample(m,p,0x8e4,10,7,0x8900))return 0;
  }else return 0;
  int32_t damage=0;uint32_t pc=0;
  return !prospective_player_power_0028fb88(p,player,enemy->entry.b.init,(int32_t)power,0,&damage,&pc)&&
@@ -7151,6 +7160,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int registered_amplified=(effect==7||triangle)&&
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
         (registered_md2_amplified_post(enemy,body,amplified_source,0)||
+         gh_enemy_md2_heat_reaction(enemy,amplified_source)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
     const int r105_square=effect==7&&(r105_combo_square(enemy,p,body,amplified_source,R105_DAMAGE)||
         r105_expired_counter_take(enemy,p,body,amplified_source,1));
@@ -7521,7 +7531,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         (gh_enemy_em14_triangle_contact(enemy,player)||gh_enemy_em27_triangle_take(enemy,p));
     const int heat_retake=call->effect==0x12&&call->reacted&&word(p+0x2f4)==0x0101u&&
         init->heat[0x10]&&(registered_em00_heat_triangle(enemy,p)||gh_enemy_em27_triangle_take(enemy,p));
-    const int md2_heat=call->effect==0x12&&call->reacted&&init->heat[0x10]&&gh_enemy_md2_heat_reaction(enemy,player);
+    const int md2_heat=(call->effect==0x12||(!call->effect&&take_effect==7))&&call->reacted&&
+        init->heat[0x10]&&gh_enemy_md2_heat_reaction(enemy,player);
     const int heat_impact=(heat_retake||heat_fall||md2_heat||active_boss_strike||active_side_square||(call->effect==0x2a&&
         r103_heat_activation_contact(enemy,player,take_effect,take_power)))&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;
