@@ -12524,6 +12524,7 @@ static int em00_wave_counter_sample(const gh_enemy202_move *s,const uint8_t *p,u
 {
     const gh_actor_motion *m=s->runtime.motion;
     if(m->blend_frames==2)return em00_front_recoil_sample(s,p);
+    if(s->runtime.entry->b.work->room==0x105)return gh_enemy_em00_attack_counter_sample(s->enemy,p);
     if(s->runtime.entry->b.work->room!=0x101)return 0;
     const gh_object_view *r=&s->runtime.entry->resource;
     uint16_t count,flags;

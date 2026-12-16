@@ -143,9 +143,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  if(lethal_recoil)sample=mirror?(interrupted){0x10101,4,16,12,29}:(interrupted){0x10101,12,24,12,29};
- const int placed_dodge=placed_entry&&recoil,placed_finish=placed_entry&&row==0x1ac;
+ const int placed_swing=placed_entry&&row==0x19c;
+ const int placed_dodge=placed_entry&&(recoil||placed_swing),placed_finish=placed_entry&&row==0x1ac;
  if(placed_finish)sample=(interrupted){0x11500,2,14,12,29};
- if(placed_dodge)sample=(interrupted){0x10101,62,74,12,29};
+ if(placed_dodge)sample=placed_swing?(interrupted){0x11500,50,62,12,29}:(interrupted){0x10101,62,74,12,29};
  if(md2_kick)sample=(interrupted){0x11500,148,0,0,triangle?29:0};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
@@ -709,9 +710,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   gh_game_init_state *init=b->entry.init;
   if(placed_dodge){
    put(a+0x548,(hp<<16)|74);put(a+0x16d4,0x08000000);
-   put(a+0x444,0x3f800000);put(a+0x3a8,0x3f800000);put(a+0x430,0x40000000);
+   put(a+0x444,0x3f800000);put(a+0x3a8,0x3f800000);memcpy(a+0x430,&sample_time,4);
    int ended=0;
-   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&m->sequence_time==2);
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&m->sequence_time==sample_time);
   }
   uint8_t *score=enemy->entry.b.save.bytes+0x1c;
   const unsigned old_score=word(score);
@@ -733,6 +734,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   /* Move clears the turn bit before dispatching the selected 70. */
   put(a+0x16d4,0x08000000);
   if(placed_dodge){
+   if(placed_swing){
+    C(gh_enemy_em00_attack_counter_sample(enemy,a));
+    put(a+0x3ac,0);C(!gh_enemy_em00_attack_counter_sample(enemy,a));put(a+0x3ac,flags[frame]);
+    put(a+0x430,0);C(!gh_enemy_em00_attack_counter_sample(enemy,a));memcpy(a+0x430,&(float){sample_time+1},4);
+   }
    gh_enemy202_move bad=dodge;m->original_call.flags^=2;
    C(gh_enemy202_move_00208be0(&bad,enemy,&player,elf,elfBytes)&&bad.frontier==0x23e6b0&&
      !memcmp(&expected,&init->random,sizeof(expected)));

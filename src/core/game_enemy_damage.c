@@ -1620,6 +1620,24 @@ int gh_enemy_em27_wave_counter_owner(const gh_actor_model *m)
      (gh_enemy_entry_model_is_r105_em27(m)&&gh_enemy_entry_has_exchange_item(e)));
 }
 
+/* 20D398 changes the action to 70 before Move. Recover the interrupted
+ * 21A5DC attack from its issued MD0 pair, including the original side
+ * and sampled flags. The previous action is no longer in +2F4. */
+int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ if(!enemy||!p||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<0x17cc)return 0;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac);
+ return gh_actor_motion_registered_md0_wave_counter(&m->b)&&m->b.work->room==0x105&&
+    word(p+0x2f4)==0x7000&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
+    word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
+    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+    !(flags&~0x8d0u)&&!p[0x436]&&owned_reaction_invocation(enemy)&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
+    m->step_dt>0&&isfinite(m->step_dt)&&number(p+0x430)==m->sequence_time+m->step_dt&&
+    md0_attack_sample(m,p,0x11500u,0,flags);
+}
+
 static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
