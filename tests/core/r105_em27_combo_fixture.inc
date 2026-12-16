@@ -665,6 +665,19 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    m->original_call.candidate_offset+=4;
    C(!gh_enemy_md2_heat_reaction(enemy,&player));
    m->original_call.candidate_offset-=4;
+   if(frame==44){
+    put(a+0x2f4,0xd01);put(a+0x3ac,0x218);put(a+0x17cc,0);
+    m->sequence_time=54;put(a+0x41c,0x42580000);put(a+0x430,0x425c0000);
+    stamp9_6b_sound_probe cue={.pause=1};m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&cue;
+    gh_enemy202_move rise={.stage=8};
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    const int rc=gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elfBytes);
+    const size_t rise_row=draw&1?0xb04:0xb14;
+    C(rc&&rise.frontier==0x26ef60&&!cue.calls&&word(a+0x2f4)==0x10d01&&
+      m->motion.offset==word(resource->bytes+rise_row)&&m->sequence_offset==word(resource->bytes+rise_row+4)&&
+      m->original_call.blend_frames==10&&m->original_call.release_previous&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
   }
   if(triangle&&critical&&(row==0x930||row==0x8e4)){
    const uint32_t old_score=word(enemy->entry.b.save.bytes+0x1c);
@@ -1125,6 +1138,16 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(result&&dodge.frontier==0x26ef60&&release.sentinel_calls==2&&word(a+0x2f4)==0x17000&&
     m->original_call.complete&&m->motion.offset==word(resource->bytes+0x3ac)&&
     m->original_call.flags==2u*a[0x17c3]&&m->sequence_time==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(late_dodge){
+   m->sequence_time=10;put(a+0x41c,0x41200000);put(a+0x430,0x41300000);put(a+0x3ac,0x10);
+   put(a+0x2f4,0x1600);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
+   gh_enemy202_move combo={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x21fd50};
+   const int rc=gh_enemy202_move_00208be0(&combo,enemy,&player,elf,elfBytes);
+   if(combo.frontier!=0x26ef60)fprintf(stderr,"MD0 combo rc%d pc%X stage%u\n",rc,combo.frontier,combo.substate67_stage);
+   C(rc&&combo.frontier==0x26ef60&&m->motion.offset==word(resource->bytes+0x138)&&
+     m->sequence_offset==word(resource->bytes+0x13c)&&m->original_call.release_previous&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+  }
   put(score,old_score);
   puts("PASS R105 20D398 dodge from the interrupted sample and one 3AC draw on retry");
   goto release_contact;

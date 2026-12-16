@@ -1910,7 +1910,10 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
     !invalid_registered_motion_witness(s)&&s->runtime.motion->b.model->motion_owner==s->runtime.motion&&
     (positive_hp(p)||(!half(p+0x54a)&&word(p+0x17b4)==10&&
       (half(p+0x2f4)==0x0801||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450))))&&
-    !s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1))return 0;
+    ((!s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1)||
+     (s->runtime.entry->b.work->room==0x105&&positive_hp(p)&&word(p+0x17b4)==12&&
+      word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+      (half(p+0x2f4)==0xd01||s->pending_ai_pc==0x257948)))))return 0;
  if(word(p+0x17b4)==10||(word(p+0x17b4)==80&&
      (half(p+0x2f4)==0x0d01||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948&&
       (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||
@@ -5024,7 +5027,8 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
     if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8))
         return power==12&&entry->resource.file_extent>=0x620&&
             (word(p+0x17ac)==half(p+0x54a)||(md0&&entry->b.work&&entry->b.work->room==0x105&&
-             word(p+0x16d0)==0x24200102u&&word(p+0x17ac)==half(p+0x54a)+power));
+             (word(p+0x16d0)==0x24200102u||(p[0x2f6]==1&&word(p+0x16d0)==0x20200102u))&&
+             word(p+0x17ac)==half(p+0x54a)+power));
     return (power==24||(power==12&&(!md0||p[0x17b8]==1)))&&word(p+0x17ac)==half(p+0x54a)+power;
 }
 static int registered_md1_recovery(const gh_enemy202_move *s,const uint8_t *p)
@@ -10936,7 +10940,15 @@ static int registered_em00_deflect_combo(const gh_enemy202_move *s,const uint8_t
         call->next.model==m->b.model&&call->next.work==m->b.work&&own_motion_resource(&call->next)&&
         call->next.resource_bytes==m->b.resource_bytes;
     const unsigned rank=heat_category(s);
-    return !stage&&rank&&rank<=2&&gh_actor_motion_bound_deflect(m,0x3bc)&&default_deflect_window(m,p);
+    if(stage||!rank||rank>2)return 0;
+    if(gh_actor_motion_bound_deflect(m,0x3bc)&&default_deflect_window(m,p))return 1;
+    /* 23EE04 can exit a 3AC dodge through the same 21FF40 leaf. */
+    uint16_t count,observed;
+    const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&observed);
+    return s->runtime.entry->b.work->room==0x105&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+        bound_recovery_row(s,0x3ac)&&completed_registered_motion_call(s,0x40000000u,2,flags)&&
+        track&&count==1&&observed==0x10&&word(track+4)==0x10&&
+        m->sequence_time>=half(track)&&m->sequence_time<=half(track+2);
 }
 
 /* 21FD50's original unarmed phase0 and phase1 use the bound dependency
