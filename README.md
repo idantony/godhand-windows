@@ -9,6 +9,16 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R105 combat on `347a72de`.** Two CPU replays started a new game with
+an empty card and recorded controller input. One kept all 18 HP through
+the opening fight in R105. The last of the three defeated enemies left
+the roster at tick 29,438. Gene then unleashed the God Hand against the
+next group. The replay stopped at tick 30,138 while processing a hit.
+On the other route a kick reduced two enemies from 148 to 124 HP each.
+That run stopped on a follow-up at tick 30,118 with 6 HP left. Both stops
+are in `00271810`. Graphics for these fights and the rest of R105 remain
+unverified.
+
 **New Game to R105 after the random number fixes.** On `b98f0c21`, a
 hidden, muted Windows run with an empty card and recorded controller input
 cleared the 12-enemy gate in R100, passed through R003 and entered R105 at
@@ -27,8 +37,7 @@ short diagnostic run throughout R105, including enemy states and resources.
 
 On `44f6eea2` a separate CPU route continued kicking the last grounded
 enemy and reached tick 29,590. Another route walked up to the next group
-and stopped at `0020A4E8` when the player's kick landed at tick 29,987. The rest
-of R105 and subsequent play remain unverified.
+and stopped at `0020A4E8` when the player's kick landed at tick 29,987.
 
 **Earlier Direct3D run from New Game on `73afb2ee`.** A hidden, muted Windows run
 with recorded input entered R105 through R003 and reached tick 28,010
@@ -332,6 +341,13 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**`347a72de` 版的 R105 战斗。** 两条 CPU 回放都从空存档开始新游戏，使用录制的
+手柄输入。其中一条在 R105 第一场战斗全程保住了进场时的 18 点生命。首批三名
+敌人全部倒下，最后一名在第 29,438 步移出活动列表。主角随后对第二批敌人解放
+神之手，回放在第 30,138 步处理命中时停住。另一条路线中，主角一脚同时命中两名
+敌人，两人的生命均从 148 降到 124。第 30,118 步追击时，回放停住，主角还剩
+6 点生命。两次都停在 `00271810`。这两段战斗的画面和 R105 后续流程仍待验证。
+
 **随机数修正后从新游戏进入 R105。** `b98f0c21` 版 Windows 程序在隐藏窗口中
 静音运行，从空存档开始回放手柄输入。R100 达成击败 12 名敌人的开门条件后，
 经过 R003，在第 27,474 步进入 R105。第 27,694 步时玩家还剩 18 点生命。
@@ -347,7 +363,6 @@ Direct3D 呈现了 27,542 帧场景和 90 帧视频。R100 记录的 22,144 次�
 
 `44f6eea2` 的另一条 CPU 路线继续追击最后一名倒地敌人，运行到第 29,590 步。
 还有一条路线走到下一组敌人面前，在第 29,987 步踢中敌人时停在 `0020A4E8`。
-R105 的剩余战斗和后续流程仍待验证。
 
 **早期版本 `73afb2ee` 从新游戏开始的 Direct3D 验证。** Windows 隐藏窗口使用录制的按键静音运行，
 经过 R003 进入 R105，在第 28,010 步结束时剩余 7 点生命。Direct3D 呈现了 27,858 帧场景

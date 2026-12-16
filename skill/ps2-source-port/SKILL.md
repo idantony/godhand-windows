@@ -663,6 +663,26 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+Use a single integration tree for the active conversation. A parallel replay
+is safe when its inputs, executable and results belong to a named revision.
+Check patch equivalence and live file contents before importing an older
+branch. If a change is already present, record the comparison only.
+
+For a recurring stop, identify the producer and every consumer of the same
+event. Check the MIPS argument registers again at the actual call, including
+the delay slot. Follow the receiver register through nested calls. Give the
+two candidate owners opposite field values in a regression test. Keep
+physical spawn rows separate from actor numbers in sparse rosters.
+Recompute flags from the completed clip sample even if the cursor advanced.
+
+Keep cross-room counters such as the previous item and the drop threshold
+when recording a shortcut. If the RNG index differs, attribute the first
+extra call by tick, index and caller on a private trace build. Compare
+the whole roster again, including the actor and the motion at the stop.
+When a hit lands, track raw power, stored power, HP loss and credit as
+distinct fields. Validate RNG state after both a rejected attempt and a
+successful retry. Distinguish zero HP, roster removal and money collected.
+
 When the same long replay is on the critical path, measure host updates,
 observations, movie pacing and setup separately. In this project's CPU
 probe, `QA_CPU_OBSERVATION_TIMING` reports subsets of the replay residual.

@@ -7,6 +7,47 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 opening group and second encounter, 2026-12-16
+
+- Continue from one conversation and one W. Batch 279 at 347a72de
+  passed 29 checks and five controls against 267. D/room-bundle-279.json
+  compares both empty-card runs with their pinned probes. D/room-pathB279
+  retained 18 HP from the first playable tick through 30138, with the last
+  opening actor absent at 29438. The next stop was 271810 on
+  stamp 3 in the second group, with 828 bound at sample 2. D/room-heatA279 hit the
+  same consumer on 9D8 with stamp 3 at tick 30118. Neither run continues
+  past the stop. The device evidence remains D/direct243p.
+- Use D/room-controls/r105-drop.py for new probes. In pathB279 the old
+  snapshot lost the previous item 3C8 and skipped the 292804 duplicate
+  draw at 29405. The first enemy state divergence was at 30031. The old
+  probe stopped on stamp 5 in 8E4 despite the same tick and PC. Preserve
+  both for regression. check-admission.py verified the full recording
+  and the original 9,404 bytes before appending two 32-bit scalars,
+  manager +534 and +5A8. Use the pinned 9,412-byte drop snapshot.
+- Run D/room-controls/encounter.py from W after pair.py with the fixture
+  labels (no fixture- prefix). It joins the verified prefix, current clip
+  offsets and recomputed DAT flags with the actor's HP ledger. A missing
+  match or mismatched interval needs direct inspection of the original
+  call. A matching flag alone does not prove owner or hit eligibility.
+- At 44f6eea2, batch 267
+  covered the native checks and controls. D/room-bundle-267.json links
+  the full CPU runs afterB267 and waveA267 to the same-revision probes.
+  The first route removed all three opening actors. The second reached
+  the new group. Neither establishes an R105 clear or a device frame.
+- Use D/room-controls/timeline.py for verified HP and roster history.
+  Check the sparse physical row for stamp 5 before requesting ownership.
+  Track stamps 3, 5 and 6 separately. The two 20A actors share MD2.
+  The 21A538, 231AC0 and 232500 paths can use related clips with different
+  argument order and attack payloads.
+- D/fixture-pathB276 at 65911759 preserved the initial 18 HP through
+  R105's opening group. Starting at tick 27516 the input was
+  P280.T300.P188.V9.T122.V12.P92.T480.V10.T61.V12.T220.B113.F584.J20.T1290.
+  At tick 30138 active Heat intercepted the 8E4 clip at sample 14.
+  Use a full CPU comparison before treating this probe as a startup result.
+  Compare the retained power at +17B4 to the loss after 28FCB0 scaling.
+  271CA4 passes the manager in a0 to 292F08. The attacker and manager
+  have different fields at +538. A completed 271518 consumes three draws.
+
 ## R105 first-life diagnosis, 2026-12-16
 
 - Keep one conversation and W. Full control set 246 and the separate
