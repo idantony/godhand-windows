@@ -3869,9 +3869,11 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
 {
  const int default_model=gh_enemy_entry_model_is_default_counter(v->model);
  const unsigned dep=default_model?v->model->enemy_entry->request.dependency_kind:0;
- const int canonical=(dep==0x200||dep==0x203)&&
+ /* 254044 uses the same six 58/2F rows on the default MD4.
+  * Keep the model owner after C1 advances past the fall. */
+ const int canonical=(dep==0x200||dep==0x202||dep==0x203)&&
     v->model->work==v->model->enemy_entry->b.work&&
-    registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x203?1:0,0x5f0);
+    registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0);
  const int md2=registered_em0a_owner(v->model,v->actor);
  /* 440388/440568 select the paired falls for the linked MD0. Once
   * published, the EST owns its side even after 17C3 changes again. */

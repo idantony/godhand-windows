@@ -10297,10 +10297,16 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
  * selected normal/level5 SEQ when stepping it or resuming a sampled call. */
 /* 23EE04 can select either 15 or 16. Authenticate the same completed
  * 3AC seek at both consumers before they release the interrupted clip. */
-static int registered_md1_counter_exit(const gh_enemy202_move *s,const uint8_t *p)
+static int unarmed_md4_counter_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return word(p+0x564)==0x202&&s->enemy&&s->runtime.motion==&s->enemy->motion.motion&&
+        registered_pursuit_owner(s,p,word(p+0x16c4));
+}
+
+static int registered_em02_counter_exit(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
-    return positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&p[0x17c3]<=1&&
+    return positive_hp(p)&&(registered_md1_walk_owner(s,p,0)||unarmed_md4_counter_owner(s,p))&&p[0x17c3]<=1&&
         completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])&&bound_recovery_row(s,0x3ac)&&
         ((half(p+0x3ac)==0x10&&m->sequence_time>=10&&m->sequence_time<=18)||
          (p[0x436]&&m->sequence_time>=m->motion.frames-1))&&
@@ -10341,12 +10347,13 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
      * same 21A538 selector and 21F658 release. Neither consumes a draw
      * on the continuation of an already installed attack. */
     if(!registered_em02_after_drop(s,p)){
-        if(!registered_md1_walk_owner(s,p,0)&&!registered_pursuit_owner(s,p,2))return 0;
+        if(!registered_md1_walk_owner(s,p,0)&&!registered_pursuit_owner(s,p,2)&&
+           !unarmed_md4_counter_owner(s,p))return 0;
         /* 211C08, 213EA8 and 2147D0 can also select 1500 through
          * 262AA8. Validate the preceding pair before releasing it. */
         if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
            !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
-           !registered_md1_counter_exit(s,p)&&!registered_md1_guard_exit(s,p)){
+           !registered_em02_counter_exit(s,p)&&!registered_md1_guard_exit(s,p)){
             /* 2147D0 can hand either sidestep to 262AA8. The issued
              * 66C/674 pair is retained across a denied 21F658 release. */
             if(!completed_registered_motion_call(s,0,10,0))return 0;
@@ -11046,23 +11053,23 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const uint32_t dependency=word(p+0x564);
     const int west_em03=dependency==0x203&&work->room==0x100&&
         half(p+0x640)==19&&!p[0x1650];
-    /* 437980[203] -> 220408 always binds 6C4. At level five the
+    /* 437988 and 43798C -> 220408 both bind 6C4. At level five the
      * alternate SEQ is 6CC. Resume the issued pair even if Heat changed. */
-    const int md1=dependency==0x203&&positive_hp(p)&&!p[0x2f7]&&p[0x17c3]<=1&&
-        registered_md1_walk_owner(s,p,0)&&
+    const int counter_combo=positive_hp(p)&&!p[0x2f7]&&p[0x17c3]<=1&&
+        ((dependency==0x203&&registered_md1_walk_owner(s,p,0))||unarmed_md4_counter_owner(s,p))&&
         (half(p+0x2f4)==0x1600||(s->substate67_stage>=ROTATE&&s->substate67_stage<=FOLLOWUP)||
          (s->substate67_stage>=5&&s->substate67_stage<=38));
-    if(md1&&!west_em03){
+    if(counter_combo&&!west_em03&&!(dependency==0x202&&r100_at3_enemy(work,p))){
         const gh_object_view *res=&enemy->entry.resource;
         const int binding=s->substate67_stage==MOTION&&s->substate67_motion.active;
         const int entering=word(p+0x2f4)==0x1600&&!s->substate67_stage;
-        if(res->file_extent<0x6d0||(!binding&&(entering?!registered_md1_counter_exit(s,p):
+        if(res->file_extent<0x6d0||(!binding&&(entering?!registered_em02_counter_exit(s,p):
            (!completed_registered_motion_call(s,0,10,2u*p[0x17c3])||
             motion->motion.offset!=word(res->bytes+0x6c4)||
             (motion->sequence_offset!=word(res->bytes+0x6c8)&&motion->sequence_offset!=word(res->bytes+0x6cc))))))
             return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    const int west_6c4=(dependency==0x202&&r100_at3_enemy(work,p))||west_em03||md1;
+    const int west_6c4=(dependency==0x202&&r100_at3_enemy(work,p))||west_em03||counter_combo;
     /* 21FF10: dep214 takes 220388 (1B24, second hit F6). Its partner
      * dep215 falls through 21FF40 (138, default second hit at 220FF8). */
     const int twin=registered_arena_boss_owner(s,p)&&!p[0x2f7]&&p[0x17c3]<=1&&
@@ -11218,7 +11225,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         const unsigned flags=half(p+0x3ac);
         int chosen=0;
         if(heat_category(s)>=3){
-            if(!west_em03&&!md1&&!r104&&!north&&!twin&&!registered_default)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!west_em03&&!counter_combo&&!r104&&!north&&!twin&&!registered_default)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 2233D0 calls the guard-timer predicate, then the original
              * contact and SEQ conditions gate the next attack. */
             if(!(number(word(p+0x17cc))>0)&&!p[0x1864]&&(flags&0x10u)){
@@ -12172,6 +12179,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     if(s->pending_ai_pc==0x21a538&&registered_unarmed_em00_choice_owner(s,p)&&!canonical_attack)
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_melee=registered_em02_unarmed_melee(s,p,post_sample);
+    /* A mode-one destination alone cannot authorize a stale 3AC. */
+    if(!registered_melee&&s->pending_ai_pc==0x21a538&&!s->substate67_stage&&
+       word(p+0x2f4)==0x1500&&unarmed_md4_counter_owner(s,p)&&bound_recovery_row(s,0x3ac))
+        return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
     const int unarmed_attack=registered_melee||(s->pending_ai_pc==0x21a538&&
         (dependency==0x202||dependency==0x203)&&half(p+0x2f4)==0x1500&&
         p[0x2f6]<=1&&!p[0x2f7]&&!p[0x17c3]&&registered_unarmed_destination_owner(s,p));
@@ -12801,11 +12812,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     const int released=released_em02_action(s,p,0x7000,0x3ac,0x40000000u,2);
     /* 43B530 and 43B534 share the fixed 23E7F0 C1. Neither draws
      * at 23E790. MD4 can counter a second kick during either front row. */
-    const gh_enemy_timers *t=&enemy->timers;
-    const int md4=!released&&word(p+0x564)==0x202&&enemy->entry.initialize.model.occurrence==4&&
-        s->runtime.motion==motion&&s->runtime.timers==t&&registered_canonical_em02_grab_owner(s,p)&&
-        registered_own_motion_resource(s)&&!t->held&&!t->loose&&!t->room_weapon_factory&&
-        !t->room_weapon_handle&&!t->room_weapon_stage&&!t->room_weapon_drop_stage;
+    const int md4=!released&&unarmed_md4_counter_owner(s,p);
     const int fixed=(md4||registered_md1_walk_owner(s,p,0))&&positive_hp(p)&&p[0x17c3]<=1&&
         ((half(p+0x2f4)==0x7000&&p[0x2f6]<=1)||
          (s->substate67_stage&&(word(p+0x2f4)==0x1500||word(p+0x2f4)==0x1600)));

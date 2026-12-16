@@ -739,6 +739,21 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(rc&&dodge.frontier==0x26ef60&&release.sentinel_calls==2&&word(a+0x2f4)==0x17000&&
     m->original_call.complete&&m->motion.offset==word(resource->bytes+0x3ac)&&m->sequence_time==2&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  /* Both exits require the sampled frame of the original dodge. */
+  const int chain=late_recoil;
+  m->sequence_time=10;put(a+0x41c,0x41200000);put(a+0x430,0x41300000);put(a+0x3ac,0x10);
+  put(a+0x2f4,chain?0x1600:0x1500);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
+  gh_enemy202_move follow={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=chain?0x21fd50:0x21a538};
+  m->original_call.start_frame_bits=0;
+  rc=gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes);
+  if(!rc||follow.frontier!=follow.pending_ai_pc||follow.substate67_stage)fprintf(stderr,"MD4 exit denied chain%d rc%d pc%X ai%X stage%u\n",chain,rc,follow.frontier,follow.pending_ai_pc,follow.substate67_stage);
+  C(rc&&follow.frontier==follow.pending_ai_pc&&!follow.substate67_stage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.start_frame_bits=0x40000000;
+  rc=gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes);
+  if(follow.frontier!=0x26ef60)fprintf(stderr,"MD4 exit chain%d rc%d pc%X stage%u row%X\n",chain,rc,follow.frontier,follow.substate67_stage,follow.reaction_resource_offset);
+  C(rc&&follow.frontier==0x26ef60&&m->original_call.complete&&m->original_call.release_previous);
+  if(chain)C(m->motion.offset==word(resource->bytes+0x6c4)&&m->sequence_offset==word(resource->bytes+0x6c8)&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   goto release_contact;
  }
  if(md2_finish){
