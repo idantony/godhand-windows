@@ -692,9 +692,7 @@ static gh_actor_motion_status heavy_idle_00285f78(gh_enemy_other_move *s,
             uint32_t draw;
             if(!prefix->bindings.random||gh_game_mt_next_0030f348(prefix->bindings.random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_ARGUMENT);
-            int32_t roll;
-            memcpy(&roll,&draw,sizeof(roll));
-            const int choice=roll%3;
+            const unsigned choice=draw%3u; /* 286294 DIVU */
             s->reaction_resource_offset=choice==1?0xe8:choice==2?0xf0:0xe0;
             s->sound_request=(gh_motion_sound_request){.model=&prefix->model.model,
                 .actor=prefix->root,.bank=1,.program=0x5d};

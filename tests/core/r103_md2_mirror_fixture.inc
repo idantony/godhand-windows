@@ -19,19 +19,20 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
  gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
  CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(player.view.alias_f0,(float[]){0,0,6},12);
- static const struct {uint32_t state,pc;unsigned row,rank5;} cases[]={
-  {0x0500,0x2130c8,0x830,0},{0x0700,0x213ea8,0x838,0},{0x01000700,0x213ea8,0x838,0},
-  {0x0900,0x2147d0,0x854,0},{0x01000900,0x2147d0,0x84c,0},{0x02000900,0x2147d0,0,0},
-  {0x1500,0x21a538,0x8d8,0},{0x1500,0x21a538,0x8d8,1},
-  {0x1500,0x21a538,0x93c,0},{0x1500,0x21a538,0x93c,1},
-  {0x1500,0x21a538,0x918,0},{0x1500,0x21a538,0x918,1},
-  {0x1500,0x21a538,0x8cc,0},{0x1500,0x21a538,0x8cc,1},
-  {0x1500,0x21a538,0x924,0},{0x1500,0x21a538,0x924,1},
-  {0x1500,0x21a538,0x930,0},{0x1500,0x21a538,0x930,1},
-  {0x1500,0x21a538,0x8f0,0},{0x1500,0x21a538,0x8f0,1},
-  {0x1500,0x21a538,0x8e4,1},
-  {0x4500,0x232500,0x8f0,0},{0x4500,0x232500,0x8f0,1},
-  {0x4b00,0x234d30,0xc5c,1},{0x4b00,0x234d30,0xc5c,0}};
+ static const struct {uint32_t state,pc;unsigned row,rank5,angle_miss;} cases[]={
+  {0x0500,0x2130c8,0x830,0,0},{0x0700,0x213ea8,0x838,0,0},{0x01000700,0x213ea8,0x838,0,0},
+  {0x0900,0x2147d0,0x854,0,0},{0x01000900,0x2147d0,0x84c,0,0},{0x02000900,0x2147d0,0,0,0},
+  {0x1500,0x21a538,0x8d8,0,0},{0x1500,0x21a538,0x8d8,1,0},
+  {0x1500,0x21a538,0x93c,0,0},{0x1500,0x21a538,0x93c,1,0},
+  {0x1500,0x21a538,0x918,0,0},{0x1500,0x21a538,0x918,1,0},
+  {0x1500,0x21a538,0x8cc,0,0},{0x1500,0x21a538,0x8cc,1,0},
+  {0x1500,0x21a538,0x924,0,0},{0x1500,0x21a538,0x924,1,0},
+  {0x1500,0x21a538,0x930,0,0},{0x1500,0x21a538,0x930,1,0},
+  {0x1500,0x21a538,0x8f0,0,0},{0x1500,0x21a538,0x8f0,1,0},
+  {0x1500,0x21a538,0x918,0,1},{0x1500,0x21a538,0x918,1,1},
+  {0x1500,0x21a538,0x8e4,1,0},
+  {0x4500,0x232500,0x8f0,0,0},{0x4500,0x232500,0x8f0,1,0},
+  {0x4b00,0x234d30,0xc5c,1,0},{0x4b00,0x234d30,0xc5c,0,0}};
  for(unsigned trial=0;trial<sizeof(cases)/sizeof(*cases);trial++){
   *live.model=model;*m=original;memcpy(p,saved,actor->view.size);
   for(unsigned i=0;i<model.parts_allocated;i++)memcpy(model.parts[i].bytes,parts+0x220u*i,0x220);
@@ -49,13 +50,19 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
   const int melee=state==0x1500;
   if(melee){
    /* Exercise the actual 21CD78 selector. Seeds give first draw &3 of
-    * 0/1/2/3, a signed angle override, or the high-rank timed override. */
-   const unsigned seed=row==0x93c?25:row==0x8d8?16:row==0x918||row==0x924?3:
-    row==0x8f0?13:row==0x8e4?1:5;
+    * 0/1/2/3, the angle override, or the high-rank timed override.
+    * 21D194 uses DIVU. Seed 13 keeps 918 and seed 14 selects 8F0.
+    * Both second draws have bit 31 set and both third draws are even. */
+   const int angle=cases[trial].angle_miss||row==0x8f0;
+   const unsigned seed=cases[trial].angle_miss?13:row==0x93c?25:row==0x8d8?16:row==0x918||row==0x924?3:
+    row==0x8f0?14:row==0x8e4?1:5;
    gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
-   for(unsigned i=0;i<1+high+(row==0x8f0);i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   for(unsigned i=0;i<1+high+angle;i++){
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if(angle&&i==1)CHECK(draw==(row==0x8f0?0xec013558u:0x9b7ab8b0u));
+   }
    memcpy(p+0x618,&(float){row==0x924||row==0x930?6:1},4);
-   memcpy(p+0x760,&(float){row==0x8f0?1:0},4);
+   memcpy(p+0x760,&(float){angle?1:0},4);
    memcpy(p+0x5f4,&(uint32_t){row==0x8e4},4);
    gh_motion_view clip;
    CHECK(!gh_motion_open_mtb3(r,entry->resource.file_extent,mot,&clip)&&

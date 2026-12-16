@@ -2441,7 +2441,7 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
   uint32_t draw;
   if(gh_game_mt_next_0030f348(&s->runtime.init->random,&draw))
    return fail(s,0x31cfe0,f,GH_OBJSTEP_UNSUPPORTED);
-  sh(p+0x56a,(uint16_t)((int32_t)draw%30+30));
+  sh(p+0x56a,(uint16_t)(draw%30u+30u)); /* 1C0794 DIVU */
   put(p+0x620,word(actor->alias_f0+4));
   p[0x2f6]=1;
  }

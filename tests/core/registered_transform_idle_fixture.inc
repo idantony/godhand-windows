@@ -99,7 +99,8 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
    uint32_t expected_state=0x00010000,clock=0,draw=0;
    if(distance>radius)expected_state=0x1200;
    else{
-    TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));int32_t signed_draw;memcpy(&signed_draw,&draw,4);clock=(uint32_t)(60+20*(signed_draw%10));
+    TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));/* 2129AC takes the unsigned HI. Check the clock's full range. */
+    clock=60+20*(draw%10u);TM_CHECK(clock>=60&&clock<=240);
     const unsigned retreat_rank=category==5?100u:category==1?1u:category==2?2u:3u;
     if(rank>=retreat_rank&&distance<9)expected_state=0x01001200;
    }
@@ -129,7 +130,7 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
   manager[0x53b]=manager[0x53c]=manager[0x53d]=manager[0x5a5]=manager[0x5b5]=0;tf_put(manager+0x530,0);tf_put(manager+0x514,0);tf_put(manager+0x510,0);
   const unsigned score=category==1?0:category==2?1000:3000;level[0x1c]=(uint8_t)score;level[0x1d]=(uint8_t)(score>>8);
   gh_game_mt_seed_0030f2b0(&e->b.init->random,8);gh_game_mt expected=e->b.init->random;uint32_t draw=0;unsigned selector=0x15;
-  if(category>=2){TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));int32_t value;memcpy(&value,&draw,4);if(value%5==3)selector=0x16;}
+  if(category>=2){TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));if(draw%5u==3)selector=0x16;}
   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
   TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&word(a+0x2f4)==selector*256&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }

@@ -3987,11 +3987,11 @@ static gh_actor_motion_status r104_boss_attack(gh_enemy202_move *s,uint8_t *p,
     if(heat>1&&heat<6&&distance>12.25f&&distance<225.0f){
         if(gh_game_mt_next_0030f348(&random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((int32_t)draw%3==0||(route&0x800u)){
+        if(draw%3u==0||(route&0x800u)){ /* 26650C DIVU */
             if(distance<20.25f){
                 if(gh_game_mt_next_0030f348(&random,&draw))
                     return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                if((int32_t)draw%3==0)next=0x1e;
+                if(draw%3u==0)next=0x1e; /* 266580 DIVU */
             }
             if(!next&&distance<=49.0f){
                 if(gh_game_mt_next_0030f348(&random,&draw))
@@ -4004,7 +4004,7 @@ static gh_actor_motion_status r104_boss_attack(gh_enemy202_move *s,uint8_t *p,
     if(!next&&ordered_abs(player_turn)<0.5235988f&&distance>36.0f&&distance<225.0f){
         if(gh_game_mt_next_0030f348(&random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((int32_t)draw%3==0||(route&0x800u)){
+        if(draw%3u==0||(route&0x800u)){ /* 266680 DIVU */
             if(heat!=5){
                 if(gh_game_mt_next_0030f348(&random,&draw))
                     return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -5536,11 +5536,9 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
             if(melee_distance&&ordered_abs(turn)<=actor_limit[category]){
                 unsigned selector=0x15;
                 if(category>=2){
-                    int32_t roll;
                     if(gh_game_mt_next_0030f348(&random,&draw))
                         return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                    memcpy(&roll,&draw,sizeof(roll));
-                    if(roll%5==3)selector=0x16;
+                    if(draw%5u==3)selector=0x16; /* 265E2C DIVU */
                 }
                 init->random=random;
                 enemy_decision(p,0,selector,0);
@@ -5596,9 +5594,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
         }
         return GH_ACTOR_MOTION_OK;
     }
-    int32_t signed_draw;
-    memcpy(&signed_draw,&draw,sizeof(signed_draw));
-    put(p+0x5f4,60+20*(signed_draw%10));
+    put(p+0x5f4,60u+20u*(draw%10u)); /* 2129AC DIVU */
     if((registered?distance<retreat_radius:melee_distance&&(heat_category(s)<5||word(p+0x16d8)>=100))){
         /* Original 212A50 retreats with variant 1 inside the rank's
          * squared 9-unit threshold when the attack choice returned zero. */
@@ -12051,9 +12047,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             if(face>number(0x3f060a92)){
                 if(gh_game_mt_next_0030f348(&init->random,&random))
                     return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                int32_t signed_roll;
-                memcpy(&signed_roll,&random,4);
-                if(!(signed_roll%3)){
+                if(!(random%3u)){ /* 21D194 DIVU */
                     row=0x8f0;power=20;shape=0;kind=0x3e;target=0;cue=0xf6;
                 }
             }

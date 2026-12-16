@@ -560,7 +560,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
                 uint32_t draw;
                 if(gh_game_mt_next_0030f348(&enemy->b.entry.init->random,&draw))
                     return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-                const int flip=p[0x17b8]==1?(draw&1u)!=0:(int32_t)draw%3!=0;
+                const int flip=p[0x17b8]==1?(draw&1u)!=0:draw%3u!=0; /* 2543E0 DIVU */
                 if(flip){
                     enemy_decision(p,1,0x14,0);
                     put(p+0x54c,0x40a00000);
