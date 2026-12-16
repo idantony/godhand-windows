@@ -146,8 +146,35 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
    }
   }
  }
+ /* A final Square on either short recoil clamps HP before 271810.
+  * Validate power, reaction and the three impact draws on replay. */
+ for(unsigned side=0;side<2;++side){
+  memcpy(e,saved,entry->object.view.size);*m=bound;
+  entry->request.entry_number=e[0x640]=11;entry->request.appearance=e[0x1650]=5;
+  memcpy(body->bytes,hit,sizeof(hit));memcpy(p+0x15f4,&(uint32_t){16},4);
+  const uint8_t *front=entry->resource.bytes+0x2d0+side*8;
+  bind=(gh_actor_motion_call){0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,2,0,1)&&
+        !gh_actor_motion_call_step_002a8578(&bind));
+  memcpy(e+0x2f4,&(uint32_t){0x10001},4);memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
+  const unsigned prior=side?2:2*power;
+  memcpy(e+0x548,&(uint32_t){(prior<<16)|74},4);e[0x622]=0;e[0x17bf]=0;
+  memcpy(e+0x430,&(float){9},4);
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&!death_half(e+0x3ac));
+  memcpy(e+0x430,&(float){10},4);
+  gh_game_mt expected=init->random;gh_enemy202_hit_call call={0};
+  const gh_actor_motion_status finish=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
+  if(finish)fprintf(stderr,"Heat finish power%u side%u pc%X hp%u phase%u\n",power,side,pc,death_half(e+0x54a),call.phase);
+  CHECK(!finish&&call.phase==5&&call.reacted&&
+        word(e+0x2f4)==2&&!death_half(e+0x54a)&&word(e+0x17ac)==prior&&word(e+0x17b4)==power&&
+        !memcmp(&expected,&init->random,sizeof(expected)));
+  call.phase=9;uint32_t draw;
+  for(unsigned j=0;j<3;++j)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
+        !call.impact.bank&&call.impact.index==0x40&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
  memcpy(body->bytes,hit,sizeof(hit));memcpy(p+0x15f4,&old_flags,4);init->heat[0x10]=0;
- entry->b.work->room=0x101;
+ entry->b.work->room=0x101;entry->request.entry_number=12;entry->request.appearance=4;
  free(saved);
  printf("PASS EM00 idle 20CD00 Square power%u: rank2 probe, MT, retry, stale bindings\n",power);
  return 0;

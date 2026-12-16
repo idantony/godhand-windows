@@ -2158,10 +2158,11 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
  if(effect==7){
     /* 24C3C8 binds one of the two short front reactions. The next
      * strike can arrive with that C1 still live. */
-    const int recoil=action==0x10001u&&behavior==0x04200002u&&
+    const int recoil=behavior==0x04200002u&&
         (arena_motion_sample(m,p,0x2d0,2,0,0)||arena_motion_sample(m,p,0x2d8,2,0,0));
-    return ((idle&&action==0x10000u)||recoil||attack)&&hp&&prior==hp+power*2&&
-        word(p+0x17b4)==power&&(((power==3||power==4)&&program==100)||(power==6&&program==10));
+    if(word(p+0x17b4)!=power||!(((power==3||power==4)&&program==100)||(power==6&&program==10)))return 0;
+    if(action==2)return recoil&&!hp&&prior&&prior<=power*2&&prior<=half(p+0x548);
+    return ((idle&&action==0x10000u)||(recoil&&action==0x10001u)||attack)&&hp&&prior==hp+power*2;
  }
  if(effect!=0x12||power!=12||program!=10)return 0;
  /* 20A524 replaces the pre-lethal HP with zero on a grounded
@@ -8060,7 +8061,11 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         init->heat[0x10]&&(registered_em00_heat_triangle(enemy,p)||gh_enemy_em27_triangle_take(enemy,p));
     const int md2_heat=(call->effect==0x12||(!call->effect&&take_effect==7))&&call->reacted&&
         init->heat[0x10]&&gh_enemy_md2_heat_reaction(enemy,player);
-    const int heat_impact=(heat_retake||heat_fall||md2_heat||active_boss_strike||active_side_square||(call->effect==0x2a&&
+    /* 20BB9C has already selected 02/00. 271DA8 still dispatches
+     * the same unmanaged Heat impact on this lethal short recoil. */
+    const int heat_finish=!call->effect&&call->reacted&&take_effect==7&&reaction==2&&
+        init->heat[0x10]&&em00_heat_contact(enemy,p,7);
+    const int heat_impact=(heat_retake||heat_fall||heat_finish||md2_heat||active_boss_strike||active_side_square||(call->effect==0x2a&&
         r103_heat_activation_contact(enemy,player,take_effect,take_power)))&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;
     const gh_title_player_view *scenery_source=NULL;
