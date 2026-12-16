@@ -8018,7 +8018,7 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             CHECK(!verify_released_formation_effect(disc,room_bundle,entry,&player,navigation,&opacity,effect_bind,elf,elf_size));
             CHECK(!verify_released_formation_standing_death(entry));
             CHECK(!verify_registered_ground_retirement(disc,room_bundle,entry,&player.view,effect_bind,elf,elf_size));
-            CHECK(!verify_released_formation_take(b,entry,&player,&tail,&lb,&ledger,elf,elf_size,navigation,&opacity,effect_bind,0));
+            CHECK(!verify_released_formation_take(b,entry,&player,&tail,&lb,&ledger,elf,elf_size,navigation,&opacity,effect_bind,0,0));
         }
         if(stamp==4){
             /* Corrected replay: active AT02 EM02 has released home_mode0
@@ -8156,7 +8156,8 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
     CHECK(!check_equipped_approach(owner,selector1_other[0].enemy202,&player.view,navigation,&opacity,elf,elf_size));
     const unsigned interrupted_attacks[]={0,0x4cc,0x4e0,0x474,0x4a4};
     for(unsigned i=0;i<sizeof(interrupted_attacks)/sizeof(*interrupted_attacks);i++)
-        CHECK(!verify_released_formation_take(b,selector1_other[0].enemy202,&player,&tail,&lb,&ledger,elf,elf_size,navigation,&opacity,effect_bind,interrupted_attacks[i]));
+        CHECK(!verify_released_formation_take(b,selector1_other[0].enemy202,&player,&tail,&lb,&ledger,elf,elf_size,navigation,&opacity,effect_bind,interrupted_attacks[i],0));
+    CHECK(!verify_released_formation_take(b,selector1_other[0].enemy202,&player,&tail,&lb,&ledger,elf,elf_size,navigation,&opacity,effect_bind,0x4cc,1));
     gh_enemy_actor *turner=appearance2->enemy202;
     uint8_t *turning=appearance2->actor->view.bytes;
     uint8_t *raw_work=(uint8_t *)b->entry.work;

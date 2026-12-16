@@ -5,7 +5,7 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
  gh_game_title_player *player,gh_game_player_init_tail *tail,
  const gh_hitarea_frame_bindings *lb,gh_hitarea_frame *ledger,const uint8_t *elf,size_t elf_size,
  const gh_scene_nearcheck *navigation,const gh_object_opacity_environment *opacity,
- const gh_effect_create_bindings *effects,unsigned row)
+ const gh_effect_create_bindings *effects,unsigned row,int early_combo)
 {
  gh_game_init_state *init=enemy->entry.b.init;uint8_t *p=enemy->entry.object.view.bytes,*pl=player->view.bytes;
  const gh_actor_motion saved_motion=enemy->motion.motion;
@@ -25,7 +25,8 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
  memcpy(pl+0x80,matrix,sizeof(matrix));memcpy(player->view.alias_f0,center,12);memset(pl+0x100,0,12);
  memcpy(pl+0x3ac,&(uint16_t){1},2);memcpy(pl+0x1610,&(float){1},4);
  const int square=row!=0,swing=row==0x474||row==0x4a4;
- const unsigned skill=swing?13:square?4:29,power=swing?6:square?4:12;
+ CHECK(!early_combo||row==0x4cc);
+ const unsigned skill=early_combo?0:swing?13:square?4:29,power=early_combo?3:swing?6:square?4:12;
  const unsigned effect=square?7:0x12,program=square&&!swing?100:10;
  const unsigned damage=square?2*power:power,original_hp=swing?62:74,remaining=original_hp-damage;
  const size_t parameter=0x3bc7d0-0xff000+skill*0x14;
@@ -61,11 +62,12 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
   const unsigned motion=swing?0x14700:row==0x4cc?0x51600:0x71600;
   uint16_t timeline[128];
   const unsigned duration=test_attack_intervals(data,enemy->entry.resource.file_extent,row,row+4,timeline,128);
-  unsigned sample=row==0x4cc?23:row==0x4a4?15:0;
+  unsigned sample=early_combo?2:row==0x4cc?23:row==0x4a4?15:0;
   while(sample<duration&&timeline[sample]!=0x900)sample++;
-  CHECK(sample<duration&&(row!=0x4cc||sample==23)&&(row!=0x4a4||sample==15));
+  CHECK(sample<duration&&(row!=0x4cc||sample==(early_combo?2u:23u))&&(row!=0x4a4||sample==15));
   memcpy(p+0x2f4,&(uint32_t){motion-0x10000},4);
-  memcpy(p+0x16d0,&(uint32_t){0x04200102},4);memcpy(p+0x16d4,&(uint32_t){swing?0x08000400:0x08000000},4);
+  memcpy(p+0x16d0,&(uint32_t){early_combo?0x04200002:0x04200102},4);
+  memcpy(p+0x16d4,&(uint32_t){swing||early_combo?0x08000400:0x08000000},4);
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&combo,m,&m->b,
     word(data+row),word(data+row+4),0,swing?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&combo)&&combo.complete);
   memcpy(p+0x2f4,&motion,4);memcpy(p+0x430,&(float){sample},4);

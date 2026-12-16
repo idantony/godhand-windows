@@ -446,14 +446,18 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
 
  const size_t threshold_offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=threshold_offset+20);
  const uint8_t *thresholds=(const uint8_t*)e->b.boot_elf+threshold_offset;
- for(unsigned sample=0;sample<2;++sample)for(unsigned selector=0;selector<3;++selector){
+ for(unsigned sample=0;sample<3;++sample)for(unsigned selector=0;selector<3;++selector){
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
-  const uint16_t initial_hp=sample?13:330;
+  const int opening=sample==2;
+  e->b.work->room=opening?0x100:0x102;
+  const uint16_t initial_hp=opening?316:sample?13:330;
   tf_put(a+0x548,(uint32_t)initial_hp<<16|initial_hp);tf_put(a+0x54c,0);tf_put(a+0x770,0);
   tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);tf_put(a+0x5b4,0);tf_put(a+0x5b8,0);
-  tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100000);tf_put(a+0x2f4,0x00010001);
+  tf_put(a+0x16d0,opening?0x04200502:0x04200102);tf_put(a+0x16d4,0x08100000);
+  tf_put(a+0x2f4,opening?0x00016b00:0x00010001);
   memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;a[0x17bd]=(uint8_t)selector;
   tf_put(a+0x760,0x40400000);tf_put(a+0x5a8,0x3f800000);a[0x17bb]=1;a[0x17bf]=0;
+  if(opening)a[0x17b9]=3;
   tf_put(a+0x16e8,37);tf_put(a+0x16ec,0);
   tf_put(player_bytes+0x2f4,0x00010b00);tf_put(player_bytes+0x15f4,0x520);
   player_bytes[0x1684]=1;tf_put(player_bytes+0x5fc,0);
@@ -505,6 +509,14 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    !memcmp(&expected,&init->random,sizeof(expected)));
   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=8u<<(draw&1u);
   for(unsigned i=0;i<3;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(opening){
+   gh_game_mt unchanged=init->random;
+   memcpy(paused,a,sizeof(paused));e->resource.source.generation++;
+   TM_CHECK(gh_enemy_devil_take_post_00208be0(&call,e,&finish->hitareas,&player.view,thresholds,&pc)&&
+    pc==0x208be0&&call.phase==5&&!memcmp(paused,a,sizeof(paused))&&
+    !memcmp(&unchanged,&init->random,sizeof(unchanged)));
+   e->resource=resource;
+  }
   const gh_actor_motion_status post=gh_enemy_devil_take_post_00208be0(&call,e,&finish->hitareas,&player.view,thresholds,&pc);
   fprintf(stderr,"TRIPOST status%u pc%X phase%u bank%X index%X stun%u/%u rank%u rng%u/%u manager%u\n",post,pc,call.phase,call.impact.bank,call.impact.index,word(a+0x5b4),stun,death_half(save+0x1c),init->random.index,expected.index,word(init->enemies+0x514));
   TM_CHECK(!post&&

@@ -1593,6 +1593,12 @@ static int registered_em02_attack_sample(const gh_enemy_entry *entry,
 {
  if(word(p+0x16d4)!=0x08000400u)
     return registered_combo_sample(entry,m,p,action);
+ /* At the start of 21FD50's second strike 16D4:400 can still be
+  * set. The issued 4CC pair and its blend, not that bit, identify
+  * the interruption. Keep authenticating it through the post pass. */
+ if((!action||action==0x51600u)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    registered_reaction_invocation(entry,m,2)&&gh_enemy_entry_model_has_registered_resource(m->b.model)&&
+    arena_motion_sample_flags(m,p,0x4cc,2,m->flags,3,half(p+0x3ac)))return 1;
  if((action&&action!=0x14700u)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     !registered_reaction_invocation(entry,m,2)||!gh_enemy_entry_model_has_registered_resource(m->b.model))return 0;
  const unsigned flags=half(p+0x3ac);
@@ -4636,8 +4642,10 @@ static int registered_transform_contact(const gh_enemy_entry *entry,
 static int registered_transform_triangle(const gh_enemy_entry *entry,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    return entry->b.work&&entry->b.work->room!=0x100&&
-        registered_transform_contact(entry,body,player)&&!entry->b.init->heat[0x10]&&
+    /* 20A524 and the rank-one counter probes use the published Give12
+     * and the transformed receiver even during R100's 6B recovery. */
+    return entry->b.work&&registered_transform_contact(entry,body,player)&&
+        !entry->b.init->heat[0x10]&&
         half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10;
 }
 
@@ -4712,14 +4720,17 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
 {
     uint8_t *p=entry->object.view.bytes;
     const uint16_t effect=half(body->bytes+0x46);
-    (void)source; /* The validated source is additionally described only in QA. */
+    /* R100's higher ranks retain their own 20A78C pressure path. The
+     * rank-one counter decisions are valid throughout the same Take. */
+    const int triangle=effect==0x12&&!normal_enemy&&
+        (rank==1||entry->b.work->room!=0x100)&&registered_transform_triangle(entry,body,player);
     if(!call->phase){
         const float cooldown=number(p+0x54c),drain=number(p+0x770);
         const float block=number(p+0x1740),armor=number(p+0x1734);
         if(!isfinite(cooldown)||!isfinite(drain)||!isfinite(block)||!isfinite(armor))
             return stop(frontier,0x20a178);
         if(cooldown>0)return GH_ACTOR_MOTION_OK;
-        if(registered_transform_triangle(entry,body,player)){
+        if(triangle){
             int32_t damage;
             gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,12,0,&damage,frontier);
             if(status)return status;
@@ -4737,7 +4748,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
             r100_heat_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(flags&0x12cu)||
-           (behavior&0x840020u)||(status&((exhausted||live_wave||registered_transform_triangle(entry,body,player))?0x080040u:0x180040u))||
+           (behavior&0x840020u)||(status&((exhausted||live_wave||triangle)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
            (exhausted&&(hp<=5||!rank||rank>5||
@@ -4775,7 +4786,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     }
     enum { DEVIL_DIRECT_COUNTER = 16 };
     if(call->phase==3){
-        if(!rank||rank>5||(call->effect!=0x2a&&!registered_transform_triangle(entry,body,player)&&p[0x17bd]!=1)){
+        if(!rank||rank>5||(call->effect!=0x2a&&!triangle&&p[0x17bd]!=1)){
 #ifdef GH_NATIVE_STARTUP_QA
             fprintf(stderr,"QA_R100_DEVIL_DIRECT_GUARD {\"phase\":%u,\"rank\":%u,\"hp\":%u,"
                 "\"state\":%u,\"give\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,"
@@ -4836,7 +4847,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         }
         call->phase=4;
     }
-    if(call->phase==DEVIL_DIRECT_COUNTER&&registered_transform_triangle(entry,body,player)){
+    if(call->phase==DEVIL_DIRECT_COUNTER&&triangle){
         /* CAC8 mode1 draws before its Give12 kind rejection. At rank1,
          * D398 declines before selector random; CD00 then probes own220. */
         if(p[0x17bc]==1){uint32_t draw;if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);}
@@ -4849,7 +4860,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         if(status)return status;
     }
     if(call->phase==15){
-        if(!registered_transform_triangle(entry,body,player))return stop(frontier,0x274238);
+        if(!triangle)return stop(frontier,0x274238);
         return finish_transform_d140_counter(call,entry,rank,frontier);
     }
     if(call->phase==4){
@@ -5092,8 +5103,10 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     }
     if(registered_transform_punch(entry,body,player))
         return transform_punch_take(call,entry,body,actors,player,rank,frontier);
-    if(registered_transform_triangle(entry,body,player))
+    if(effect==0x12&&entry->transform_owner&&!entry->b.init->heat[0x10]){
+        if(!registered_transform_triangle(entry,body,player))return stop(frontier,0x20a178);
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
+    }
     if(effect==0x2a&&registered_transform_exhaustion(entry,body,player))
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     const int opening=entry->b.work->room==0x100;
@@ -7482,7 +7495,8 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
     const uint8_t *thresholds,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
-    if(call->effect==0x12&&entry->transform_owner&&entry->b.work&&entry->b.work->room!=0x100&&
+    if(call->effect==0x12&&entry->transform_owner&&entry->b.work&&
+       (entry->b.work->room!=0x100||!entry->b.init->heat[0x10])&&
        !registered_transform_triangle(entry,&hitareas->units[0],player))return stop(frontier,0x208be0);
     const int transform_punch=call->effect==7&&registered_transform_punch(entry,&hitareas->units[0],player);
     if(call->effect==7&&!transform_punch)return stop(frontier,0x208be0);
