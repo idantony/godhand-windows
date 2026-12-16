@@ -1181,10 +1181,15 @@ static int player_attack_boost_row(const uint8_t *row,unsigned i)
 }
 
 
-/* R103 paired throw's 204 effect bank publishes the 15 authored EST3B rows. */
-static int r103_boss_throw_effect_row(const uint8_t *row,unsigned index)
+/* EM04 +1BB0 (paired) and +1BB8 (solo) lend different player sequences
+ * to 11D4B0. Bank 6C selects a complete EST group for each throw. */
+static unsigned r103_boss_throw_count(unsigned kind)
 {
- static const struct {uint32_t header,flags;uint8_t delay,part,texture,type;} rows[]={
+ return kind==0x3b?15:kind==1?6:0;
+}
+static int r103_boss_throw_effect_row(const uint8_t *row,unsigned kind,unsigned index)
+{
+ static const struct throw_row {uint32_t header,flags;uint8_t delay,part,texture,type;} paired[]={
   {0x1efe8010,0x00c00000,0,25,0x84,0},
   {0x1efe8010,0x00c00000,0,20,0x84,0},
   {0x1e3e0010,0x00800000,0,2,0,7},
@@ -1200,10 +1205,27 @@ static int r103_boss_throw_effect_row(const uint8_t *row,unsigned index)
   {0x1efee010,0x00c00000,0,0,0,0x15},
   {0x1efe8010,0x00c00000,0,0,2,0x15},
   {0x1efe8010,0x00c00000,70,0,0,0},
+ },solo[]={
+  {0x1e3e0010,0x00800000,50,2,0,7},
+  {0x1efe8010,0x00c00000,0,25,0x84,0},
+  {0x1efe8010,0x00c00000,0,20,0x84,0},
+  {0x1efee010,0x00c00000,50,0,0,0x15},
+  {0x1efe8010,0x00c00000,50,0,2,0x15},
+  {0x1efe8010,0x00c00000,60,0,0,0},
  };
- return index<sizeof(rows)/sizeof(rows[0])&&w(row)==rows[index].header&&w(row+4)==rows[index].flags&&
+ const struct throw_row *rows=kind==1?solo:paired;
+ return index<r103_boss_throw_count(kind)&&w(row)==rows[index].header&&w(row+4)==rows[index].flags&&
     w(row+12)==rows[index].delay&&row[0xbe]==rows[index].part&&row[0x12e]==rows[index].texture&&
-    row[0x133]==rows[index].type&&!row[0x128]&&!row[0x136];
+    row[0x133]==rows[index].type&&!row[0x128]&&!row[0x136]&&
+    (rows[index].type!=0x15||w(row+0x18c)==(rows[index].texture==2?15u:12u));
+}
+
+static unsigned r103_boss_throw_sparks(uint32_t tag,const uint8_t *row)
+{
+ if(tag!=0x003b006cu&&tag!=0x0001006cu)return 0;
+ const unsigned kind=tag>>16,first=kind==1?3:12;
+ if(!r103_boss_throw_effect_row(row,kind,first)&&!r103_boss_throw_effect_row(row,kind,first+1))return 0;
+ return w(row+0x18c)+1;
 }
 
 /* CORE58 groups used by the original 3B/3C paired attack. */
@@ -1414,10 +1436,10 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
      (w(actor->bytes+0x2fc)>>16)!=0x100)return GH_EFFECT_UNSUPPORTED;
   if(request->index==0x35&&(actor->bytes[0x2f4]!=1||actor->bytes[0x2f5]!=8||
      actor->bytes[0x2f6]!=3||actor->bytes[0x2f7]))return GH_EFFECT_UNSUPPORTED;
- }else if(request->bank==0x6c&&request->index==0x3b&&request->mode==-1){
+ }else if(request->bank==0x6c&&r103_boss_throw_count(request->index)&&request->mode==-1){
   if(!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
      (w(actor->bytes+0x2fc)>>16)!=0x100||actor->bytes[0x2f4]!=1||actor->bytes[0x2f5]!=0xf||
-     actor->bytes[0x2f6]!=1||actor->bytes[0x2f7]!=1)return GH_EFFECT_UNSUPPORTED;
+     actor->bytes[0x2f6]!=1||actor->bytes[0x2f7]!=(request->index==0x3b))return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0x58&&(request->index==0x27||request->index==0x59)&&!request->mode){
   const int16_t escape_room=em00_escape_effect_room(actor);
   const int west31=escape_room==0x100&&(w(actor->bytes+0x640)&0xffffu)==31;
@@ -2306,10 +2328,10 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if(c->count!=1||row[0xbe]!=27||row[0x128]||row[0x133]||row[0x136]||
      w(row+4)!=0x00c00000u)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
- if(c->request.bank==0x6c&&c->request.index==0x3b&&c->configuration_nested_scale){
-  if(b->work->room!=0x103||c->count!=15)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ if(c->request.bank==0x6c&&r103_boss_throw_count(c->request.index)&&c->configuration_nested_scale){
+  if(b->work->room!=0x103||c->count!=r103_boss_throw_count(c->request.index))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;i++)
-   if(!r103_boss_throw_effect_row(entry.bytes+16+i*0x2f0,i))
+   if(!r103_boss_throw_effect_row(entry.bytes+16+i*0x2f0,c->request.index,i))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0&&c->request.index==0x38){
@@ -3089,11 +3111,12 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  }
  if(w(payload+0x18c)==0x00040000u&&w(payload+0x110)==4&&payload[0x1ec]==4)
   return view->model->part_count>4&&view->part==view->model->parts+4&&gh_effect_player_stun_row(view->record);
- if(profile==0x003b006cu&&w(payload+0x110)==UINT32_MAX){
+ if((profile==0x003b006cu||profile==0x0001006cu)&&w(payload+0x110)==UINT32_MAX){
   const unsigned part=record[0xbe];
   if(!view->model->work||view->model->work->room!=0x103||
      part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
-  for(unsigned i=0;i<15;i++)if(r103_boss_throw_effect_row(record,i))return 1;
+  for(unsigned i=0;i<r103_boss_throw_count(profile>>16);i++)
+   if(r103_boss_throw_effect_row(record,profile>>16,i))return 1;
   return 0;
  }
  if(w(payload+0x18c)==0x00350000u&&w(payload+0x110)==UINT32_MAX){
@@ -5304,7 +5327,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  if(type==4&&!paired_kick&&!roulette_charge&&!om307_child&&!held_impact&&!devil_player_hold){
   const uint32_t tag=w(source.payload+0x18c);
   const int paired_throw=tag==0x003b006cu&&
-      (r103_boss_throw_effect_row(r,10)||r103_boss_throw_effect_row(r,11));
+      (r103_boss_throw_effect_row(r,0x3b,10)||r103_boss_throw_effect_row(r,0x3b,11));
   int heat_activation=0;
   if(tag==0x00220000u)
    for(unsigned row=14;row<18;++row)heat_activation|=player_heat_activation_row(r,row);
@@ -5315,13 +5338,12 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  if(type==0x15){
   const uint32_t tag=w(source.payload+0x18c),mode=w(source.payload+0x110);
   const int boost=tag==0x004e0000u&&mode==5&&player_attack_boost_row(r,9);
-  const int paired_throw=tag==0x003b006cu&&mode==UINT32_MAX&&
-    (r103_boss_throw_effect_row(r,12)||r103_boss_throw_effect_row(r,13));
+  const int boss_throw=mode==UINT32_MAX&&r103_boss_throw_sparks(tag,r);
   const int heat_activation=tag==0x00220000u&&mode==UINT32_MAX&&
     player_heat_activation_row(r,20)&&w(r+0x18c)==15;
   const int em03_ground=tag==0x000300a8u&&mode==UINT32_MAX&&!source.actor&&!source.selector&&
     r104_em03_ground_record(e,source.record,4);
-  if(!em03_ground&&(!player_attachment||(!boost&&!paired_throw&&!heat_activation))){
+  if(!em03_ground&&(!player_attachment||(!boost&&!boss_throw&&!heat_activation))){
    *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
   }
  }
@@ -5614,7 +5636,7 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
  if(tag==0x003f0058u||((tag&0xffffu)==0x58&&
     (devil_ranged_effect_rows(tag>>16)||devil_combo_effect_rows(tag>>16))))
   return gh_effect_devil_esp_is_bound(e,v);
- if(tag==0x003b006cu||tag==0x00350000u||tag==0x00420000u||tag==0x00270058u||tag==0x00590058u||
+ if(tag==0x003b006cu||tag==0x0001006cu||tag==0x00350000u||tag==0x00420000u||tag==0x00270058u||tag==0x00590058u||
     tag==0x005d0058u||tag==0x005f0058u||tag==0x00050058u||tag==0x00170000u||tag==0x00220000u||tag==0x00280000u||tag==0x00190000u||
     tag==0x002e0000u||tag==0x00390000u)
   return gh_effect_player_attachment_esp_is_bound(e,v);
@@ -5661,11 +5683,7 @@ unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_es
  const uint8_t *row=v->record.bytes;
  if(tag==0x004e0000u&&mode==5&&player_attack_boost_row(row,9))return 16;
  if(tag==0x00220000u&&mode==UINT32_MAX&&player_heat_activation_row(row,20)&&w(row+0x18c)==15)return 16;
- if(tag==0x003b006cu&&mode==UINT32_MAX){
-  if(r103_boss_throw_effect_row(row,12))return 13;
-  if(r103_boss_throw_effect_row(row,13))return 16;
- }
- return 0;
+ return mode==UINT32_MAX?r103_boss_throw_sparks(tag,row):0;
 }
 
 gh_effect_status gh_effect_create_esp_commit_15(gh_game_effects *e,unsigned slot,uint32_t serial)

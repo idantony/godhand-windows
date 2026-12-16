@@ -152,6 +152,64 @@ static gh_effect_status core38_model_initialize(void *opaque,const gh_effect_esp
  if(f->reject){f->reject=0;*frontier=0x2e64b0;return GH_EFFECT_UNSUPPORTED;}
  return gh_esp04_initialize_002e64b0(&f->instance,&f->bindings,view,slot,parameter,original,frontier);
 }
+static void test_r103_boss_throw_effects(gh_disc *disc,const void *core,size_t core_size,
+ gh_actor_model *model,gh_title_player_view *player,gh_boot_work *work)
+{
+ const int16_t saved_room=work->room;
+ const uint32_t saved_state=w(player->bytes+0x2f4),scale=w(player->bytes+0x114);
+ size_t size,rn;
+ uint8_t *em=load(disc,"em/em04.dat",&size),*rd=load(disc,"st1/r103.dat",&rn);
+ gh_bundle room;C(!gh_bundle_open(rd,rn,&room)&&size>=0x1bc0&&w(em+0x1a94)<size);
+ const gh_effect_view bank={em+w(em+0x1a94),size-w(em+0x1a94)};
+ for(unsigned paired=0;paired<2;paired++){
+  const size_t offset=w(em+(paired?0x1bb4:0x1bbc));
+  C(offset<=size-0x20&&!memcmp(em+offset,"SEQ\0",4));
+  const uint32_t table=w(em+offset+0x14);
+  C((table>>16)==1&&(table&0xffff)<=size-offset-12);
+  const uint8_t *record=em+offset+(table&0xffff);
+  C(w(record)==UINT32_MAX&&record[7]==0x6c&&record[8]==(paired?0x3b:1)&&record[9]==0xff&&record[10]==1);
+  const gh_effect_create_request request={.bank=record[7],.index=record[8],.actor=player,.mode=-1,.selector=-1};
+  const unsigned count=paired?15:6;
+  gh_effect_create_call call={0};
+  work->room=0x103;
+  put(player->bytes+0x2f4,0x10f01u|((1-paired)<<24));
+  C(gh_effect_create_actor_sequence_0014fb48(&call,&request,scale)==GH_EFFECT_UNSUPPORTED&&!call.active);
+  put(player->bytes+0x2f4,0x10f01u|(paired<<24));
+  gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,123);
+  const gh_game_mt before=random;
+  uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+  gh_game_effects *effects=calloc(1,sizeof(*effects));
+  C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&room)&&
+    !gh_game_effects_register_204_00305758(effects,bank));
+  gh_effect_create_bindings b={.storage={.effects=effects,.esp=esp,.emitters=emit,
+    .esp_bytes=0x100180,.emitter_bytes=0x26060},.work=work,.model=model,.random=&random};
+  gh_effect_view est;
+  C(!gh_effect_est_at_00306030(effects,0x6c,request.index,&est)&&w(est.bytes+4)==count&&est.size>=16+count*0x2f0);
+  C(!gh_effect_create_actor_sequence_0014fb48(&call,&request,scale));
+  /* A bad late spark count rejects the whole group before part publication. */
+  uint8_t *copies=(uint8_t *)est.bytes+16+(count-2)*0x2f0+0x18c;
+  *copies^=1;
+  C(gh_game_effect_create_00306528(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x3066d0&&
+    !w(emit+0x26000)&&!memcmp(&random,&before,sizeof(random)));
+  *copies^=1;
+  call=(gh_effect_create_call){0};
+  C(!gh_effect_create_actor_sequence_0014fb48(&call,&request,scale));
+  work->room=0x102;
+  C(gh_game_effect_create_00306528(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x3066d0&&
+    !w(emit+0x26000)&&!memcmp(&random,&before,sizeof(random)));
+  work->room=0x103;
+  C(!gh_game_effect_create_00306528(&call,&b)&&call.complete&&call.row==count&&call.count==count);
+  for(unsigned i=0;i<count;i++){
+   gh_effect_emitter_view v;
+   C(!gh_effect_create_emitter_at(effects,i,&v)&&v.initialized&&v.actor==player&&v.model==model&&
+     v.part==model->parts+est.bytes[16+i*0x2f0+0xbe]&&gh_effect_player_attachment_emitter_is_bound(&v));
+  }
+  gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(emit);free(esp);
+ }
+ work->room=saved_room;put(player->bytes+0x2f4,saved_state);
+ free(em);free(rd);
+}
+
 static void test_em0a_player_hold_impact(const void *core,size_t core_size,const gh_bundle *room,
  gh_actor_model *model,gh_title_player_view *player,gh_boot_work *work)
 {
@@ -2253,6 +2311,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  size_t core_size;uint8_t*core=load(d,"etc/core.dat",&core_size);uint8_t*esp=calloc(1,0x100180),*emit=calloc(1,0x26060);gh_game_effects*effects=calloc(1,sizeof(*effects));C(esp&&emit&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emit,0x26060,core,core_size,&bundle));
  gh_effect_create_bindings eb={.storage={.effects=effects,.esp=esp,.emitters=emit,.esp_bytes=0x100180,.emitter_bytes=0x26060},.work=&work,.random=&init->random,.model=&c.model};
 
+ test_r103_boss_throw_effects(d,core,core_size,&c.model,&player.view,&work);
  test_em0a_player_hold_impact(core,core_size,&bundle,&c.model,&player.view,&work);
  test_r100_item_and_roulette_player_effects(core,core_size,&bundle,&c.model,&player.view,&work);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x100);

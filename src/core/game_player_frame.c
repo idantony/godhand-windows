@@ -5432,7 +5432,8 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int em0a_grab=s->state_entry==0x11baf8&&p[0x2f6]==3&&
        entry[1]==0x35&&mode==UINT32_MAX&&flags==1&&em0a_grab_impact_source(b);
      const int boss_throw=b->work->room==0x103&&s->state_entry==0x11d4b0&&
-       p[0x2f6]==1&&p[0x2f7]==1&&entry[0]==0x6c&&entry[1]==0x3b&&mode==UINT32_MAX&&flags==1;
+       p[0x2f6]==1&&p[0x2f7]<=1&&entry[0]==0x6c&&entry[1]==(p[0x2f7]?0x3b:1)&&
+       mode==UINT32_MAX&&flags==1;
      const int roulette_launch=(b->work->room==0x100||b->work->room==0x103||b->work->room==0x104||b->work->room==0x200)&&s->state_entry==0x112a48&&
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]==0x39&&mode==0;
      const int heat=entry[1]==0x22&&mode==UINT32_MAX&&s->state_entry==0x114120&&flags==1&&

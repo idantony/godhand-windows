@@ -3827,7 +3827,10 @@ static int r103_boss_throw_player_voice_model(const struct voice *v)
  if(!player_fall_voice_model(v)||v->part_index!=-1||!v->model->work||
     v->model->work->room!=0x103)return 0;
  const uint8_t *actor=v->model->root.bytes;
- return h(actor+0x2f4)==0x0f01&&actor[0x2f6]==1&&actor[0x2f7]==1;
+ /* Both EM04 sequences land with CORE 11C/123/134 (frames 50
+  * and 70). Only the paired sequence requests 121 at frame 60. */
+ return h(actor+0x2f4)==0x0f01&&actor[0x2f6]==1&&
+    (actor[0x2f7]==1||(!actor[0x2f7]&&(v->requested_program==0x11c||v->requested_program==0x134||v->requested_program==0xd6)));
 }
 
 /* Original271810 direct CORE01/0121 for the registered MD2 or MD4 amplified
