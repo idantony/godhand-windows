@@ -65,9 +65,11 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  gh_actor_motion_call death={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&death,m,&m->b,word(resource->bytes+offset),
    word(resource->bytes+offset+4),0,5,2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&death)&&death.complete);
- put(a+0x2f4,0x10102);put(a+0x3ac,0x208);put(a+0x54c,0);
+ const int fall=offset==0x5e0;
  const int md1=enemy->entry.request.dependency_kind==0x203;
- put(a+0x16d0,md1?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
+ const int late=enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.entry_number&&word(a+0x564)==0x200;
+ put(a+0x2f4,fall?0x102:0x10102);put(a+0x3ac,fall?0x218:0x208);put(a+0x54c,0);
+ put(a+0x16d0,late?0x24200102:fall?0x04201102:md1?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
  m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
  memcpy(a+0x430,&(float){(float)(frame+1)},4);
  put(a+0x17ac,prior);put(a+0x17b4,12);
@@ -92,8 +94,13 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  if(res)fprintf(stderr,"CARD_FALL landed result%d pc%X phase%u\n",res,pc,landed.phase);
  C(!res&&landed.phase==5&&landed.reacted&&word(a+0x2f4)==0x701&&!word(a+0x17ac)&&word(a+0x16e8)==points&&
    !(word(a+0x548)>>16)&&word(a+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
+ if(late){
+  memcpy(a+0x17ca,&(uint16_t){9},2);a[0x17b0]=14;
+  C(gh_enemy_em00_unarmed_knockdown(enemy,player));
+  put(a+0x17ac,1);C(!gh_enemy_em00_unarmed_knockdown(enemy,player));put(a+0x17ac,0);
+ }
  if(md1){
-  put(a+0x17ca,9);a[0x17b0]=14;
+  memcpy(a+0x17ca,&(uint16_t){9},2);a[0x17b0]=14;
   C(gh_enemy_em03_unarmed_knockdown(enemy,player));
   put(a+0x17ac,prior);C(!gh_enemy_em03_unarmed_knockdown(enemy,player));put(a+0x17ac,0);
  }
@@ -1075,6 +1082,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(gh_enemy_unarmed_rise_flip(enemy,&player)==recover);
    puts("PASS MD0 reinforcement rise checks retained HP and one counter roll");
   }
+  put(a+0x548,74);put(a+0x16ec,0);a[0x17ca]=0;a[0x17b0]=0;
+  expected=b->entry.init->random;
+  check_r105_ground_retake(enemy,&player,rank,0x380,16,0,0,&expected);
   goto release_contact;
  }
  if(placed){
@@ -1188,6 +1198,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    if(landed.frontier!=0x26ef60)fprintf(stderr,"MD1 landing wait %X phase%u state%X wait%u\n",landed.frontier,landed.state1_phase,word(a+0x2f4),init->enemies[0x53e]);
    C(ended&&landed.frontier==0x26ef60&&word(a+0x2f4)==0x102&&init->enemies[0x53e]==5&&
       !landed.pending_transform_resource&&!memcmp(&expected,&init->random,sizeof(expected)));
+   check_r105_ground_retake(enemy,&player,rank,0x5e0,34,0,4,&expected);
    check_r105_ground_retake(enemy,&player,rank,0x380,13,0,4,&expected);
    check_r105_ground_retake(enemy,&player,rank,0x388,13,0,4,&expected);
   }

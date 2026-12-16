@@ -2233,27 +2233,35 @@ static int default_landed_sample(const gh_actor_motion *m,const uint8_t *p)
  return default_landed_sample_flags(m,p,0);
 }
 
-/* 20A524 snapshots zero again on a second kick. The same MD1
- * landing must still be bound when 253DE8 consumes the new 0701. */
-static int md1_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const gh_title_player_view *player,int move)
+/* 20A524 snapshots zero on a second kick. The outgoing fall can
+ * still own SEQ218 on the very first 0102 tick. After C1 installs
+ * 380/388, the same SEQ8 branch uses the landed SEQ208 instead. */
+static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const gh_title_player_view *player,int move)
 {
  const gh_enemy_entry *e=&enemy->entry;
- return e->b.work&&e->b.work->room==0x105&&e->request.dependency_kind==0x203&&
-    !e->request.dependency_flags&&e->initialize.model.occurrence==1&&word(p+0x564)==0x203&&
-    word(p+0x2f4)==(move?0x701u:0x10102u)&&!half(p+0x54a)&&word(p+0x17b4)==12&&
-    word(p+0x17ac)<=(move?0u:12u)&&word(p+0x17ac)<=half(p+0x548)&&!word(p+0x6ec)&&
-    word(p+0x16d0)==0x04200102u&&word(p+0x16d4)==0x08000000u&&half(p+0x3ac)==0x208&&
-    !enemy->timers.held&&!enemy->timers.loose&&!gh_enemy_timers_room_weapon(&enemy->timers)&&
-    gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
-    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&owned_reaction_invocation(enemy)&&
-    p[0x17c3]<=1&&default_landed_sample_flags(&enemy->motion.motion,p,2u*p[0x17c3]);
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const int md0=e->request.dependency_kind==0x200;
+ if(!e->b.work||e->b.work->room!=0x105||e->request.dependency_flags||
+    word(p+0x564)!=e->request.dependency_kind||half(p+0x54a)||word(p+0x17b4)!=12||
+    word(p+0x17ac)>(move?0u:12u)||word(p+0x17ac)>half(p+0x548)||word(p+0x6ec)||
+    word(p+0x16d4)!=0x08000000u||p[0x17c3]>1||enemy->timers.held||enemy->timers.loose||
+    gh_enemy_timers_room_weapon(&enemy->timers)||!gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
+    !registered_player_ledger(enemy,&enemy->hitareas.units[0],player)||!owned_reaction_invocation(enemy))return 0;
+ if(md0){
+    if(!e->request.entry_number||!gh_actor_motion_registered_md0_wave_counter(&m->b))return 0;
+ }else if(e->request.dependency_kind!=0x203||e->initialize.model.occurrence!=1)return 0;
+ if(!md0&&half(p+0x3ac)==0x218)
+    return word(p+0x2f4)==(move?0x701u:0x102u)&&word(p+0x16d0)==0x04201102u&&
+        m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+        arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,2u*p[0x17c3],3,0x218);
+ return word(p+0x2f4)==(move?0x701u:0x10102u)&&word(p+0x16d0)==(md0?0x24200102u:0x04200102u)&&
+    half(p+0x3ac)==0x208&&default_landed_sample_flags(m,p,2u*p[0x17c3]);
 }
 
 static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
- if(md1_landed_kick(enemy,p,player,0))return 1;
  if(word(p+0x2f4)!=0x00010102u||
     half(p+0x54a)||word(p+0x16d0)!=0x04200002u||
     word(p+0x16d4)!=0x08000000u||!owned_reaction_invocation(enemy))return 0;
@@ -2557,6 +2565,7 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
      /* 2090C4 has cleared 16EC on zero HP. The outgoing 800 effect
       * remains until 268788 runs after this action. Its lifetime does
       * not change 253EBC's mirror selection or the retained power. */
+     (!word(p+0x16ec)&&arena_landed_kick(enemy,p,player,1))||
      (word(p+0x17b4)==12&&word(p+0x17ac)<=12&&
       !word(p+0x16ec)&&(word(p+0x16d0)&~0x800u)==0x04200002u&&
       p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
@@ -2588,7 +2597,7 @@ int gh_enemy_em03_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
  const gh_title_player_view *source=NULL;
  return gh_enemy_entry_model_is_default_counter(model)&&model->motion_owner==&enemy->motion.motion&&
     model->root.size>0x17cb&&half(p+0x17ca)==9&&p[0x17b0]==14&&
-    (unarmed_md1_critical_sample(model,1)||md1_landed_kick(enemy,p,player,1)||
+    (unarmed_md1_critical_sample(model,1)||arena_landed_kick(enemy,p,player,1)||
      (enemy->entry.request.dependency_kind==0x203&&declined_unarmed_rise(enemy,p)))&&registered_triangle_take(enemy,p)&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
@@ -6292,14 +6301,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_motion_view dead_view;gh_bundle_entry dead_md;
     /* 20B630 draws once for ranks one and two. 20B6A0 then rejects
      * recovery with saved HP zero, including the original MD0/1 rows. */
-    const int ordinary_corpse=(canonical_triangle&&(rank==1||(rank==2&&rank_two_default_death_sample(enemy,player))))||
+    const int arena_landing=canonical_triangle&&rank==2&&arena_landed_kick(enemy,p,player,0);
+    const int ordinary_corpse=arena_landing||(canonical_triangle&&(rank==1||(rank==2&&rank_two_default_death_sample(enemy,player))))||
         (triangle&&(rank==1||rank==2)&&registered_md4_death_take(enemy,p,player));
     /* 20A524 overwrites 17AC with the current zero HP before 20B630.
      * A retry at the draw must never restore the previous lethal HP. */
     const int twin_corpse=boss_strike&&triangle&&word(p+0x2f4)==0x00010102u&&
         (call->phase<3||(!word(p+0x17ac)&&call->effect==0x12))&&registered_twin_retake(enemy,player,rank,1);
     const int corpse_sequence=(ordinary_corpse||landed_em27||md2_contact==MD2_LANDED||twin_corpse)&&!half(p+0x54a)&&
-        half(p+0x2f4)==0x0102&&p[0x2f6]==1&&!p[0x2f7]&&
+        half(p+0x2f4)==0x0102&&(p[0x2f6]==1||arena_landing)&&!p[0x2f7]&&
         (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
         !(word(p+0x16d4)&0x180040u)&&dead_motion->bound&&dead_motion->complete&&dead_motion->sequence_valid&&
         !gh_enemy_bundle_find(enemy->entry.resource.bytes,enemy->entry.resource.file_extent,"MD",enemy->entry.initialize.model.occurrence,&dead_md)&&
