@@ -338,7 +338,17 @@ def enemy_caller(caller, move):
     integers(caller.get('contact'), CONTACT)
     if type(caller.get('source_is_player')) is not bool:
         raise ValueError('unknown contact source')
-    source = actor(caller, 'source', enemy=not caller['source_is_player'])
+    # gh_frontier_actor emits explicit null enemy slots for an OM source.
+    # Keep the receiver and enemy-to-enemy records on the full layout.
+    integers(caller.get('source'), ('kind',))
+    scenery = not caller['source_is_player'] and 0x300 <= caller['source']['kind'] < 0x400
+    source = actor(caller, 'source', enemy=not (caller['source_is_player'] or scenery))
+    if scenery:
+        integers(source, ('original_vtable',))
+        if source['original_vtable'] in (0, 0x4479c8, 0x41d220):
+            raise ValueError('invalid scenery source')
+        for key in ('handle', 'stamp', 'dependency'):
+            require(source, key, None)
     player = actor(caller, 'player', enemy=False)
     if caller['source_is_player']:
         for key in ACTOR:

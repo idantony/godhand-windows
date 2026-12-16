@@ -431,6 +431,28 @@ class StopSummaryTests(unittest.TestCase):
         self.assertEqual(first['runs'][0]['marker']['line'], 1927)
         self.assertEqual(first['runs'][0]['marker']['caller']['line'], 500)
 
+    def test_scenery_source_has_no_enemy_identity(self):
+        damage, caller, move = enemy_chain(effect=0x53)
+        source = dict(view(0x307, None, None, 0x102, 65524), phase=0, state_word=0x102,
+                      original_vtable=0x423608, handle=None)
+        def chain(obj):
+            return [damage, (stops.STRICT, dict(caller[1], source=obj)), move]
+
+        good = self.case('scenery', *chain(source))
+        result = stops.summarize([good])
+        self.assertEqual(result['excluded'], [])
+        context = result['groups'][0]['variants'][0]['context']
+        self.assertEqual(context['source.kind'], 0x307)
+        self.assertIsNone(context['source.stamp'])
+        self.assertEqual(context['receiver.stamp'], 7)
+        for field in ('handle', 'stamp', 'dependency', 'original_vtable'):
+            with self.subTest(missing=field), self.assertRaises(ValueError):
+                stops.rejection_chain(chain({k: v for k, v in source.items() if k != field}))
+        for change in (dict(kind=0x202), dict(dependency=0x203), dict(stamp=0), dict(handle=1),
+                       dict(original_vtable=0x4479c8), dict(original_vtable=0), dict(state_word=3)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                stops.rejection_chain(chain(dict(source, **change)))
+
     def test_conflicting_or_partial_enemy_chains_never_earn_credit(self):
         damage, caller, move = enemy_chain()
         cases = [self.case('foreign', caller, move, earlier=[damage]),
