@@ -491,19 +491,25 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    gh_game_init_state *paused=malloc(sizeof(*paused));TM_CHECK(paused);*paused=*init;
    /* 21F5A4 can be interrupted inside or after the amplified window.
     * Compare the front-facing 23566C recovery to both counter draws. */
-   for(unsigned sample_kind=0;sample_kind<4;sample_kind++){
+   for(unsigned sample_kind=0;sample_kind<6;sample_kind++){
     gh_actor_motion attack=*prior;model->motion_owner=&attack;
-    const int grab=sample_kind==2,critical=!sample_kind;
-    const unsigned row=grab?0x1d90:0x1c44,mirror=sample_kind&1u;
+    const int grab=sample_kind==2,critical=!sample_kind,recoil=sample_kind>=4;
+    const unsigned row=recoil?0x1d08:grab?0x1d90:0x1c44,mirror=sample_kind&1u;
+    const unsigned hp=recoil?(mirror?318u:306u):330u;
     *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
-    tf_put(a+0x2f4,grab?0x4b00:0x1500);a[0x17c3]=(uint8_t)mirror;
-    tf_put(a+0x16d4,0x08100400);a[0x17b9]=3;a[0x17ba]=0;a[0x17bd]=1;
+    tf_put(a+0x2f4,recoil?0x101:grab?0x4b00:0x1500);a[0x17c3]=(uint8_t)mirror;
+    tf_put(a+0x16d4,recoil?0x08100000:0x08100400);a[0x17b9]=3;a[0x17ba]=0;a[0x17bd]=1;
     gh_actor_motion_call start={0};
     TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,&attack,&attack.b,
-      word(resource.bytes+row),word(resource.bytes+row+4),0,10,2u*mirror,1)&&
+      word(resource.bytes+row),word(resource.bytes+row+4),0,recoil?2:10,2u*mirror,1)&&
       !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
-    tf_put(a+0x2f4,grab?0x14b00:0x11500);tf_put(a+0x3ac,grab?16:sample_kind==1?0:0x940);
-    attack.sequence_time=grab?0:sample_kind==1?30:15;
+    tf_put(a+0x2f4,recoil?0x10101:grab?0x14b00:0x11500);
+    tf_put(a+0x3ac,recoil?(mirror?0x10:0):grab?16:sample_kind==1?0:0x940);
+    attack.sequence_time=recoil?(mirror?39:2):grab?0:sample_kind==1?30:15;
+    if(recoil){
+     tf_put(a+0x548,(hp<<16)|330);tf_put(a+0x17ac,330);tf_put(a+0x17b4,330-hp);
+     memcpy(a+0x17ca,&(uint16_t){7},2);
+    }
     memcpy(a+0x41c,&attack.sequence_time,4);memcpy(a+0x430,&(float){attack.sequence_time+1.f},4);
     if(sample_kind==3)memcpy(a+0x17ca,&(uint16_t){1},2);
     if(grab)tf_put(a+0x760,0);
@@ -511,7 +517,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     gh_enemy202_hit_call kick={0};
     attack.original_call.candidate_offset++;
     TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
-       pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==330&&!memcmp(&next,&init->random,sizeof(next)));
+       pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==hp&&!memcmp(&next,&init->random,sizeof(next)));
     attack.original_call.candidate_offset--;
     if(grab){
      /* Exercise D398 success independently of CD00. */
@@ -531,7 +537,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     for(unsigned retry=0;retry<2;retry++){
      int rc=gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc);
      if(pc!=0x131e10)fprintf(stderr,"EM20 strike%u rc%d pc%X phase%u hp%u\n",sample_kind,rc,pc,kick.phase,death_half(a+0x54a));
-     TM_CHECK(rc&&pc==0x131e10&&kick.phase==4&&word(a+0x17b4)==power&&death_half(a+0x54a)==330-power&&
+     TM_CHECK(rc&&pc==0x131e10&&kick.phase==4&&word(a+0x17b4)==power&&word(a+0x17ac)==hp&&death_half(a+0x54a)==hp-power&&
        !memcmp(&next,&init->random,sizeof(next)));
     }
     TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,b->actors,&player.view,2,&pc)&&

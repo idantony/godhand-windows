@@ -5304,6 +5304,12 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
     const gh_actor_motion *m=e->initialize.model.model.motion_owner;
     if(!m||!registered_reaction_invocation(e,m,2)||m->sequence_time<0||
        m->sequence_time>=m->motion.frames||word(p+0x6ec)||p[0x17c3]>1)return 0;
+    /* A fresh Give can land before 24DA80 finishes the previous
+     * reaction. It must still be the actor's own sampled 1D08. */
+    if(!retained&&word(p+0x2f4)==0x10101&&word(p+0x16d4)==0x08100000u&&
+       gh_actor_motion_bound_transform_front(m,1))
+        return arena_motion_sample_flags(m,p,0x1d08,2,2u*p[0x17c3],1,half(p+0x3ac));
+    if(word(p+0x16d4)!=0x08100400u)return 0;
     static const struct {uint32_t state;uint16_t row;uint8_t blend,count;} pairs[]={
         {0x11500,0x1c30,10,4},{0x11500,0x1c44,10,5},{0x14b00,0x1d90,10,2},
         {0x31600,0x1c7c,5,4},{0x51600,0x1c90,2,4},{0x71600,0x1ca4,2,2}
@@ -5356,8 +5362,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         if(triangle){
             int32_t damage;
             const int strike=rank==2&&entry->request.flags==0x02000000u&&
-                word(p+0x1644)==entry->request.flags&&word(p+0x16d4)==0x08100400u&&
-                !(word(p+0x16d0)&0xe000u)&&p[0x17b9]==3&&!p[0x17ba]&&
+                word(p+0x1644)==entry->request.flags&&!(word(p+0x16d0)&0xe000u)&&p[0x17b9]==3&&!p[0x17ba]&&
                 p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
                 isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&isfinite(number(p+0x5a8))&&
                 transform_strike_sample(entry,0);
