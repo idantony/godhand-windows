@@ -92,6 +92,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(indirect&&row==0x1ac&&power==3&&frame==25)sample=(interrupted){0x11500,309,312,3,0};
  if(turn)sample=triangle?(interrupted){0x01010800,198,210,12,29}:(interrupted){0x01010800,318,318,6,4};
  if(recoil)sample=triangle?(interrupted){0x10101,171,183,12,29}:(interrupted){0x10101,303,309,6,4};
+ if(row==0x6b8)sample=(interrupted){0x11500,168,218,12,29};
+ if(recoil&&frame==55)sample=(interrupted){0x10101,186,198,12,4};
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
@@ -145,9 +147,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  gh_actor_motion *m=&enemy->motion.motion;
  gh_actor_motion_call call={0};
  const gh_object_view *resource=&enemy->entry.resource;
- uint16_t flags[128];
- const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128);
- C(span>frame&&(turn?span==11:span>14)&&span<=128);
+ uint16_t flags[256];
+ const unsigned seq_row=row+(row==0x6b8?8:4);
+ const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,seq_row,flags,sizeof(flags)/sizeof(*flags));
+ if(span<=frame)fprintf(stderr,"R105 hit row%X sample%u span%u\n",row,frame,span);
+ C(span>frame&&(turn?span==11:span>14)&&span<=sizeof(flags)/sizeof(*flags));
  if(row==0x144)C(flags[frame]==(lethal_attack?0x40:frame<18?0x840:0x940));
  if(row==0x1ac)C(flags[frame]==(frame==25?0x900:frame>=10&&frame<=30?0x800:0));
  if(row==0x138)C(flags[frame]==(tail?0:frame==13?0x9c0:0x8c0));
@@ -155,9 +159,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(guard)C(flags[frame]==(stamp==1?0:0xc0));
  if(waiting||turn||stunned||evading)C(!flags[frame]);
  if(tail)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(mirror&&(turn||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(mirror&&(turn||guard||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+row+4),0,escape?0:recoil?2:(guard||stunned||evading)?3:turn?5:10,
+   word(resource->bytes+seq_row),0,escape?0:recoil?2:(guard||stunned||evading)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
@@ -442,6 +446,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    * The next sample at +430 must not replace the last one at +41C. */
   put(a+0x2f4,0x01016900);put(a+0x548,(318u<<16)|322);put(a+0x16d0,0x04202402);
   put(a+0x16d4,0x08000000);put(a+0x173c,0xbf800000);put(a+0x17ac,318);put(a+0x17b4,4);
+  put(a+0x16e8,0);put(a+0x16ec,0);
   const gh_game_mt initial=b->entry.init->random;
   for(unsigned bad=0;bad<5;bad++){
    gh_enemy202_hit_call invalid={0};
@@ -450,19 +455,20 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    if(bad==2)put(a+0x173c,0x7fc00000);
    if(bad==3)put(take.bytes+0x44,0x70064);
    if(bad==4)put(a+0x41c,0x41a00000);
-   C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,1,&pc)&&!invalid.phase&&
-     (word(a+0x548)>>16)==318&&word(a+0x2f4)==0x01016900&&
+   C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
+     (word(a+0x548)>>16)==318&&word(a+0x2f4)==0x01016900&&!word(a+0x16e8)&&
      !memcmp(&initial,&b->entry.init->random,sizeof(initial)));
    put(a+0x3ac,0xc0);m->original_call.blend_frames=3;put(a+0x173c,0xbf800000);
    put(take.bytes+0x44,0x7000a);memcpy(a+0x41c,&m->sequence_time,4);
   }
   gh_enemy202_hit_call deflection={0};
-  const int stopped=gh_enemy202_hit_0020a178(&deflection,enemy,&player,1,&pc);
+  const int stopped=gh_enemy202_hit_0020a178(&deflection,enemy,&player,rank,&pc);
   if(stopped)fprintf(stderr,"R105 hit guard status%d phase%u pc%X hp%u state%X\n",
       stopped,deflection.phase,pc,word(a+0x548)>>16,word(a+0x2f4));
   C(!stopped&&deflection.phase==5&&deflection.reacted&&word(a+0x2f4)==0x6f00&&
     (word(a+0x548)>>16)==318&&word(a+0x17ac)==318&&word(a+0x17b4)==6&&
     !memcmp(&initial,&b->entry.init->random,sizeof(initial)));
+  C(word(a+0x16e8)==(rank==2?5u:0u));
   deflection.phase=8;
   put(a+0x5b4,0);put(a+0x17ac,312);
   C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
@@ -488,7 +494,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   m->b.effect=turn_release;m->b.context=&released;
   gh_actor_motion_call guard_call={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&guard_call,m,&m->b,
-    word(resource->bytes+0x3bc),word(resource->bytes+0x3c0),0,1,0,1)&&
+    word(resource->bytes+0x3bc),word(resource->bytes+0x3c0),0,1,mirror?2:0,1)&&
     !gh_actor_motion_call_step_002a8578(&guard_call)&&guard_call.complete);
   put(a+0x2f4,0x16f00);put(a+0x16d0,0x04200402);put(a+0x16d4,0x08000000);
   put(a+0x618,0x3fc00000);put(a+0x760,0);put(a+0x5f0,0);put(a+0x430,0x41200000);
