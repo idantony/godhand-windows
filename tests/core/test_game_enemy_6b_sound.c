@@ -1649,7 +1649,8 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  }
  em27_cue.bank=0;
  em27_cue.program=0xaa;
- for(unsigned variant=0;variant<2;++variant){
+ unsigned step_gain[2]={0};
+ for(unsigned fade=0;fade<2;++fade)for(unsigned variant=0;variant<2;++variant){
   gh_game_mt_seed_0030f2b0(&random,variant?1:2);
   expected=random;
   uint32_t draw;
@@ -1659,12 +1660,25 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   const unsigned before=submissions;
   uint32_t handle=0;
   C(!gh_actor_attached_sound_motion(&source,&em27_cue,&handle,&frontier)&&handle&&!frontier);
+  const uint32_t sys=word((uint8_t *)&work+0x5e4),saved68=scene.ratios60[2];
+  if(fade){
+   memcpy((uint8_t *)&work+0x5e4,&(uint32_t){sys|0x08000000u},4);
+   scene.ratios60[2]=0x3f000000u;
+  }
   C(!memcmp(&random,&expected,sizeof(random))&&!gh_se_voice_update(voices));
   gh_se_voice_info info;
   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
     !info.bank&&info.program==(int16_t)(0xaa+variant)&&info.sample_slot==99+variant&&
     info.rate==14000&&info.adsr1==0x80ff&&info.adsr2==0x5fc0&&info.channel==28&&info.position_mode==2);
   C(submissions==before+1&&submitted[before].frames>(variant?1316u:2856u));
+  if(!fade){
+   while(step_gain[variant]<=128&&0x5a00u*step_gain[variant]/127/2!=info.level_q14)step_gain[variant]++;
+   C(step_gain[variant]>1&&step_gain[variant]<=25);
+  }else{
+   C(info.level_q14==0x5a00u*(step_gain[variant]/2)/127/2);
+   memcpy((uint8_t *)&work+0x5e4,&sys,4);
+   scene.ratios60[2]=saved68;
+  }
   printf("R105 stamp2 CORE footstep %02X slot %u PCM %zu\n",info.program,
       info.sample_slot,submitted[before].frames);
   C(!gh_actor_attached_sound_abort(&source)&&stops==submissions&&!model.model.sound_borrowers);

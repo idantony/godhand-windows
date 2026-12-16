@@ -6911,13 +6911,14 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
  uint32_t entry=v->info.pending?0x2ce588:0x2cea00;
  if(env->output_mode!=1||env->se_level_q8!=s->mix.se_level_q8)return unsupported(s,0x375630);
  int combat=combat_voice_profile(v);
- /* 2CE6D0..2CE778: during the system fade a pending actor command
-  * uses +68 after distance attenuation. Keep unbound, split-gain and
-  * other command masks at the existing boundary. */
+ /* 2CE5D0 tests occlusion before the fade. For positioned cues with
+  * distance enabled, 375248/4C write the same attenuated +10 to both
+  * levels before 2CE6D0 applies +68. Bypassed curves retain both levels. */
  const int fade_start=v->info.pending&&(env->system_flags_5e4&0x08000000u);
  if(fade_start&&(!combat||!v->source_owner||!v->model||v->model->native_identity!=v->model||
     !v->model->bound||!env->gain68_known||v->external_channels||v->info.position_mode!=2||
-    (v->flags18&~0x80001u)!=4u||h(v->descriptor+0x10)!=h(v->descriptor+0x12)))
+    (v->flags18&~0x80101u)!=4u||
+    ((h(v->descriptor+0xe)&1u)&&h(v->descriptor+0x10)!=h(v->descriptor+0x12))))
   return unsupported(s,entry);
  if((!combat&&!v->emad_loop&&!v->ts_environment&&(v->flags18!=4||v->flags1c!=3))||env->reverb||
     (env->game_flags_5d8&0x40u))

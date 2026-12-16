@@ -214,7 +214,7 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
         if args.target in ("startup-qa", "startup-cpu-qa", "startup-waypoint-qa") and name in (
             "startup_host", "memory", "game_services", "video_player", "game_enemy_move",
             "game_enemy_damage", "game_player_frame", "game_om_frame", "se_voice", "audio_events",
-            "game_effect_create", "game_room_death_dispatch", "game_enemy_ems",
+            "game_effect_create", "game_effects_frame", "game_room_death_dispatch", "game_enemy_ems",
             "game_actor_motion_step", "game_actor_hierarchy", "game_actor_finish_model",
             "game_actor_model_trans", "game_actor_shadow_draw", "game_actor_model_draw", "id_jobs",
         ):
