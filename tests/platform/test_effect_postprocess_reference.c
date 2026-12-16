@@ -12,6 +12,43 @@ static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e
 typedef struct {gh_effect_trans_packet packets[7];unsigned count;} capture;
 static gh_effect_status emit(void*context,const gh_effect_trans_packet*p){capture*c=context;C(c->count<7);c->packets[c->count++]=*p;return GH_EFFECT_OK;}
 static unsigned weighted(unsigned color,const gh_effect_trans_packet*p){uint64_t n=0;for(unsigned q=0;q<p->quad_count;q++)n+=(uint64_t)color*(p->quads[q].vertices[0].rgba&255)/128;return n>255?255:(unsigned)n;}
+/* Compare the aligned fast path with equivalent geometry that uses
+ * the scalar sampler. Include non-constant alpha and the row padding. */
+static void check_aligned_passes(const capture *packets,const size_t order[7],
+ gh_effect_post_context *ctx,const gh_effect_post_sampler *state){
+ uint32_t seed=131;
+ for(unsigned j=4;j<7;j++){
+  const gh_effect_trans_packet *p=packets->packets+order[j];
+  gh_effect_post_surface *src=ctx->surfaces+p->source,*dst=ctx->surfaces+p->destination;
+  for(unsigned i=0;i<2;i++){
+   gh_effect_post_surface *s=i?src:dst;
+   for(size_t k=0;k<s->bytes;k++){
+    seed=1664525u*seed+1013904223u;s->rgba[k]=(uint8_t)(seed>>24);
+   }
+  }
+  gh_effect_post_context scalar=*ctx;
+  gh_effect_post_surface *reference=scalar.surfaces+p->destination;
+  reference->rgba=malloc(dst->bytes);C(reference->rgba);
+  memcpy(reference->rgba,dst->rgba,dst->bytes);
+  gh_effect_trans_packet q=*p;
+  if(q.kind==GH_EFFECT_PASS_GAUSSIAN){
+   /* Shorten the right edge and U endpoint by one sixteenth. The
+    * 1:1 slope and the set of covered pixel centers stay unchanged. */
+   for(unsigned i=0;i<q.quad_count;i++)for(unsigned v=1;v<=3;v+=2){
+    q.quads[i].vertices[v].x12_4--;q.quads[i].vertices[v].u12_4--;
+   }
+  }else{
+   C(q.kind==GH_EFFECT_PASS_COMPOSITE&&reference->stride>=513*4);
+   reference->width=513; /* Extra column is outside the rectangle. */
+  }
+  gh_effect_post_receipt a={0},b={0};uint32_t pc=0;
+  C(!gh_effect_postprocess_apply(p,state,ctx,&a,&pc)&&!pc);
+  C(!gh_effect_postprocess_apply(&q,state,&scalar,&b,&pc)&&!pc);
+  C(a.covered_fragments==b.covered_fragments&&a.color_writes==b.color_writes&&
+    a.color_writes&&!memcmp(reference->rgba,dst->rgba,dst->bytes));
+  free(reference->rgba);
+ }
+}
 static void check_scene_capture(const gh_effect_post_sampler *nearest,const gh_effect_post_sampler *linear)
 {
  gh_effect_trans_packet packet={
@@ -117,6 +154,8 @@ int main(int argc,char**argv){
  gh_ui_order_group groups[7];size_t order[7],written,omitted;for(unsigned i=0;i<7;i++)groups[i]=packets.packets[i].order;C(!gh_ui_order_indices(groups,7,0,0,order,7,&written,&omitted)&&written==7&&!omitted);const size_t original_order[7]={2,1,0,3,5,4,6};C(!memcmp(order,original_order,sizeof(order)));
  gh_effect_post_context context={.xy_offset_x16=28672,.xy_offset_y16=29184,.visible_width=512,.visible_height=448,.colclamp=1};
  for(unsigned i=0;i<4;i++){gh_effect_post_surface*s=context.surfaces+i;s->width=i?128:512;s->height=i?128:448;s->stride=s->width*4+8;s->bytes=s->stride*s->height;s->rgba=malloc(s->bytes);C(s->rgba);}
+ check_aligned_passes(&packets,order,&context,&nearest);
+ check_aligned_passes(&packets,order,&context,&linear);
  const int modes[4]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
  for(unsigned mode=0;mode<4;mode++){
   C(!fesetround(modes[mode])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_INVALID));

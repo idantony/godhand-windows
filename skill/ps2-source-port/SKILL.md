@@ -792,6 +792,15 @@ update counter. Identify death during active gameplay and check the next
 room's first live HP. Run a separate recording with Retry disabled if an
 extended trace also contains a genuine later death.
 
+Measure nested draw stages separately. A slow world submission can include
+CPU post-processing and GPU readbacks. Time the individual passes on real
+packets before changing shaders. For a faster sampler, preserve each
+rounding point, alpha writes and destination masks. Compare every surface,
+row padding and fragment count using both filters. An aligned rectangle
+with an exclusive right edge can exercise the general rasterizer by
+shortening X and U together by a subpixel, provided the set of samples and
+UV slope stay identical. Report pass timing separately from frame timing.
+
 For test scheduling, put the most informative routes in the first worker
 group when previous timings predict no increase in total duration. Preserve
 the worker quota, fixed input hashes and original comparison order.

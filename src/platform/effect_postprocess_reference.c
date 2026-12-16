@@ -61,6 +61,80 @@ static int known_packet(const gh_effect_trans_packet*p){
 }
 static int alpha_pass(uint64_t t,unsigned a){if(!(t&1))return 1;unsigned r=(unsigned)(t>>4)&255;switch((t>>1)&7){case 0:return 0;case 1:return 1;case 2:return a<r;case 3:return a<=r;case 4:return a==r;case 5:return a>=r;case 6:return a>r;default:return a!=r;}}
 static int select_color(unsigned selector,int s,int d){return selector==0?s:selector==1?d:0;}
+/* The 25 taps from 2E83D8 have 1:1 UV slopes. At a texel center
+ * both filters fetch exactly one texel. ALPHA=68 adds the truncated
+ * modulated RGB with FIX=128 and overwrites alpha on every tap. */
+static unsigned add_weighted(unsigned dst,unsigned src,unsigned weight){
+ unsigned sum=dst+((src*weight)>>7);
+ return sum<255?sum:255;
+}
+static int centered_gaussian(const rectangle *r,const gh_effect_post_context *c,
+ const gh_effect_post_surface *src,const gh_effect_post_surface *dst,
+ uint8_t *copy,gh_effect_post_receipt *receipt){
+ const int64_t x=r->x0-c->xy_offset_x16,y=r->y0-c->xy_offset_y16;
+ if(x<0||y<0||x%16||y%16||r->u0%16!=8||r->v0%16!=8||
+    (r->x1-r->x0)%16||(r->y1-r->y0)%16)return 0;
+ const unsigned left=(unsigned)(x/16),top=(unsigned)(y/16);
+ const unsigned width=(unsigned)((r->x1-r->x0)/16),height=(unsigned)((r->y1-r->y0)/16);
+ const unsigned u=(unsigned)(r->u0/16),v=(unsigned)(r->v0/16),weight=r->rgba&255;
+ if(left+width>dst->width||top+height>dst->height||u+width>src->width||v+height>src->height)
+  return 0;
+ for(unsigned row=0;row<height;++row){
+  const uint8_t *restrict in=src->rgba+(size_t)(v+row)*src->stride+u*4;
+  uint8_t *restrict out=copy+((size_t)(top+row)*dst->width+left)*4;
+  for(unsigned i=0;i<width*4;i+=4){
+   for(unsigned k=0;k<3;++k)out[i+k]=(uint8_t)add_weighted(out[i+k],in[i+k],weight);
+   out[i+3]=in[i+3];
+  }
+ }
+ receipt->covered_fragments+=width*height;
+ receipt->color_writes+=width*height;
+ return 1;
+}
+/* The full 2E8EE8 composite starts at UV=(8,8) and expands 127x112
+ * to 512x448. Precompute horizontal texels once. The two four-bit
+ * filter stages truncate separately, including before modulation. */
+static unsigned mix16(unsigned a,unsigned b,unsigned f){
+ return (a*(16-f)+b*f)>>4;
+}
+static int composite_scene(const rectangle *r,const gh_effect_post_context *c,
+ const gh_effect_post_surface *src,const gh_effect_post_surface *dst,
+ int linear,uint8_t *copy,gh_effect_post_receipt *receipt){
+ if(r->x0!=c->xy_offset_x16||r->y0!=c->xy_offset_y16||dst->width!=512||
+    dst->height!=448||src->width<128||src->height<113)return 0;
+ const unsigned weight=r->rgba&255;
+ unsigned column[512],frac[512];
+ for(unsigned x=0;x<512;++x){
+  const unsigned u=(x*127*16)/512+(linear?0:8);
+  column[x]=(u>>4)*4;frac[x]=u&15;
+ }
+ for(unsigned y=0;y<448;++y){
+  const unsigned v=y*4+(linear?0:8),fy=v&15;
+  const uint8_t *a=src->rgba+(v>>4)*src->stride;
+  uint8_t *out=copy+512*4*y;
+  if(linear){
+   const uint8_t *b=a+src->stride;
+   for(unsigned x=0;x<512;++x){
+    for(unsigned k=0;k<3;++k){
+     const unsigned at=column[x]+k;
+     unsigned color=frac[x]?mix16(a[at],a[at+4],frac[x]):a[at];
+     if(fy){
+      unsigned lower=frac[x]?mix16(b[at],b[at+4],frac[x]):b[at];
+      color=mix16(color,lower,fy);
+     }
+     out[4*x+k]=(uint8_t)add_weighted(out[4*x+k],color,weight);
+    }
+   }
+  }else{
+   for(unsigned x=0;x<512;++x)
+    for(unsigned k=0;k<3;++k)
+     out[4*x+k]=(uint8_t)add_weighted(out[4*x+k],a[column[x]+k],weight);
+  }
+ }
+ receipt->covered_fragments+=512*448;
+ receipt->color_writes+=512*448;
+ return 1;
+}
 static int overlap(const gh_effect_post_surface*a,const gh_effect_post_surface*b){uintptr_t x=(uintptr_t)a->rgba,y=(uintptr_t)b->rgba;return x<=y?y-x<a->bytes:x-y<b->bytes;}
 gh_effect_post_status gh_effect_postprocess_apply(const gh_effect_trans_packet*p,const gh_effect_post_sampler*state,
  gh_effect_post_context*c,gh_effect_post_receipt*out,uint32_t*f){
@@ -95,6 +169,8 @@ gh_effect_post_status gh_effect_postprocess_apply(const gh_effect_trans_packet*p
  gh_effect_post_status status=GH_EFFECT_POST_OK;
  for(unsigned q=0;q<p->quad_count;q++){
   const rectangle*r=rectangles+q;
+  if(p->kind==GH_EFFECT_PASS_COMPOSITE&&composite_scene(r,c,src,dst,!!(state->tex1&32),copy,&receipt))continue;
+  if(p->kind==GH_EFFECT_PASS_GAUSSIAN&&centered_gaussian(r,c,src,dst,copy,&receipt))continue;
   for(unsigned y=0;y<dst->height;y++)for(unsigned x=0;x<dst->width;x++){
    int64_t px=(int64_t)x*16+c->xy_offset_x16,py=(int64_t)y*16+c->xy_offset_y16;
    if(px<r->x0||px>=r->x1||py<r->y0||py>=r->y1)continue;
