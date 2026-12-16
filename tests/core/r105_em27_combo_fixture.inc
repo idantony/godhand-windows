@@ -172,7 +172,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(md2_recoil)sample=(interrupted){0x10101,triangle?124:136,148,triangle?12:6,triangle?29:10};
  if(row==0x9b0)sample=(interrupted){0x10001,120,128,4,13};
  if(row==0x9c0)sample=(interrupted){0x10001,128,136,4,10};
- if(md2_exhaust)sample=(interrupted){0x10101,28,52,12,29};
+ if(md2_exhaust)sample=mirror?(interrupted){0x10101,4,28,12,29}:(interrupted){0x10101,28,52,12,29};
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
  if(md2_landing)sample=(interrupted){0x10701,76,124,24,29};
  if(row==0xb2c)sample=(interrupted){0x11401,md2_fifth?76:100,md2_fifth?124:148,24,29};
@@ -653,13 +653,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   gh_enemy202_hit_call hit={0};
   put(pl+0x166c,12);
   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x20a178&&!hit.phase&&
-    word(a+0x17ac)==52&&!memcmp(&expected,&init->random,sizeof(expected)));
+    word(a+0x17ac)==saved_hp&&!memcmp(&expected,&init->random,sizeof(expected)));
   put(pl+0x166c,5);
   if(a[0x17bc]==1)C(!gh_game_mt_next_0030f348(&expected,&draw));
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   if(result)fprintf(stderr,"MD2 exhaust pc%X phase%u state%X selector%u\n",pc,hit.phase,word(a+0x2f4),a[0x17bc]);
-  C(!result&&hit.phase==5&&hit.reacted&&hit.effect==0x2a&&word(a+0x2f4)==0x101&&
-    word(a+0x17ac)==28&&(word(a+0x548)>>16)==23&&word(a+0x17b4)==5&&
+  C(!result&&hit.phase==5&&hit.reacted&&hit.effect==0x2a&&word(a+0x2f4)==(hp<=5?0x301u:0x101u)&&
+    word(a+0x17ac)==hp&&(word(a+0x548)>>16)==(hp<=5?0u:hp-5)&&word(a+0x17b4)==5&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
     word(a+0x5b4)==(15u<<(draw&1u))&&!memcmp(&expected,&init->random,sizeof(expected)));
