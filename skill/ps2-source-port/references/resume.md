@@ -7,6 +7,30 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 paired sweep and heated follow-up, 2026-12-17
+
+- D/room-swing449 on beb3dfec is a fresh no-card CPU run to tick 50376.
+  Compare it with exit449A via the private room controls. Both agree on
+  7226 player states, 23606 enemy states and 6158 mapped inputs. The full
+  route consumes all 17119 controls, matches 66 sound waits and cleans up.
+  The heal at 47796 takes HP to 51. Hits at 49391 and 49635 leave 30 and 9.
+  The bosses have 331 and 314 left. The diagnostic loses the next tick.
+  Keep press445 separate. Its --r103-pressure profile has different hits.
+  Batch 449 passed 29 checks, five route comparisons and ten histories.
+- On EM14/15, 214298 may be interrupted before 10CC or 10D4 ends.
+  Distinguish the fractional live cursor from the clamped final sample.
+  213A58 uses 10C0+4. After 22FAE0 the short paired strike uses 1B30
+  at rank five and 1B38 at lower ranks, both with the adjacent SEQ.
+  The 5E8 heated follow-up retains 12 in 17B4 after taking 18 HP.
+  Pressure can remain active through both 1B80 guard and 1B40 fall.
+- Reuse the private arena-sweep.py choices and branch_plans helpers.
+  They read saved sweep reports. Keep each distinct stop and the tradeoffs
+  between last live tick, player HP and both boss HP values. Preserve
+  the existing token boundaries so that repeated button pulses stay in
+  phase. Early dodges on exit449A changed survival by only two ticks in
+  push449. Try the earlier verify449D split and vary the approach before
+  the simultaneous thrusts. Confirm any improvement in a fresh New Game.
+
 ## R103 sustained twin fight, 2026-12-17
 
 - D/room-press445 on 61b27036 reaches tick 50267 from New Game with
