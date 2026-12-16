@@ -7,6 +7,29 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 sustained twin fight, 2026-12-17
+
+- D/room-press445 on 61b27036 reaches tick 50267 from New Game with
+  no memory card. Use tools/verify-r105-battle.py --r103-pressure on
+  this recording. It consumes 17010 controls and matches 66 sound waits.
+  The comparison to run445gB checks 6049 mapped inputs, 7117 player
+  states and 23388 enemy states. The last stamp 9 sample is 48822.
+  The 500 G pickup follows removal on this route. Player HP after the
+  heal goes 51, 30, 16, 1. The twins end at 415 and 469. The older
+  --r103-eight and --r103-twin-hits profiles use different input and
+  pickup timing. Keep both as separate checks. No boss defeat yet.
+- Keep 16E8 points separate from the active 16EC timer. From rank
+  three, 20A7FC adds five for a power-one airborne partner contact
+  and twenty for Give12. The threshold is strictly above 200. Resume
+  both 26ECD0 cues with the committed HP ledger and interrupted C1.
+  In 257948 the active timer skips the ordinary home-range decision.
+  A 368 recovery can run 46 ticks with three cues instead of 36 with two.
+  For player Take4E, 260C20 applies the timer bonus before scaling.
+- On 76c27d7e, final446qA passes the rank-three partner hit on 1250.
+  final446qB reaches tick 7937 in the short replay with 1 HP against
+  391 and 457 before player defeat. These runs are diagnostic only.
+  Check the interrupted 10D4 turn at 23E6B0 in run446aC.
+
 ## R103 surviving the second reinforcement, 2026-12-17
 
 - Keep the separate CPU baselines. D/room-boss438 (85bd9528) is the

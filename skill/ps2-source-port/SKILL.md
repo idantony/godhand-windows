@@ -732,6 +732,14 @@ Validate the original motion and sequence pair at cue reservation time.
 Retain the authenticated request across deferred playback, including
 retries, even when the live actor has already advanced.
 
+When a route diverges after a heal or dodge, keep the old replay checks.
+Anchor the new comparison to an observable event such as the first tick
+without a defeated actor. Compare each participant's HP changes, reaction
+states, reward order and consumed input through a recovery interval.
+Mutate one event, one frame and one owner in separate negative tests.
+Record whether the run ended by death, an unsupported call or a tick cap.
+A longer trace with a dead player does not extend playable coverage.
+
 Before a periodic clean rebuild, measure each volume and resolve junctions.
 Count generated program, test and compiler outputs separately from original
 data, source snapshots, saves and verification evidence. Restrict rotation

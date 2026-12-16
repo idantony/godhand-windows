@@ -278,6 +278,56 @@ class ExtraPairEvidence(unittest.TestCase):
         self.assertEqual(result["defeats"][9]["removed"], 138)
         self.assertEqual(result["money"], 2700)
 
+    def test_pressure_route_requires_late_pickup_and_exact_damage(self):
+        import copy
+        removed = 138
+        stop = removed + 1444
+        late = [94, 82, 70, 58, 46, 34, 22, 0]
+        for t in range(122, removed):
+            self.actors[t][9]["hp"] = late[min(t - 122, len(late) - 1)]
+        for t in range(136, 140):
+            self.rosters[t]["resources"].update(save=dict(money=2200), last_award_kind=0xffff)
+        damage = [
+            {70: 594, 73: 582, 174: 558, 177: 546, 282: 522, 285: 510, 432: 505,
+             507: 487, 1080: 475, 1128: 463, 1211: 451, 1313: 427, 1369: 415},
+            {122: 594, 125: 582, 174: 570, 230: 558, 282: 534, 285: 522, 334: 510,
+             337: 498, 432: 493, 1262: 481, 1313: 469},
+        ]
+        hp = 51
+        for t in range(109, stop + 1):
+            offset = t - removed
+            hp = {567: 30, 625: 16, 717: 1}.get(offset, hp)
+            self.players[t] = [hp, t, 0x11add8, 1, 3]
+            if t <= 139:
+                continue
+            self.rosters[t] = copy.deepcopy(self.rosters[t - 1])
+            if offset >= 37:
+                self.rosters[t]["resources"].update(save=dict(money=2700),
+                                                     last_award_kind=0x3c3 if offset == 37 else 0xffff)
+            self.actors[t] = copy.deepcopy(self.actors[t - 1])
+            for stamp, hits in enumerate(damage):
+                if offset in hits:
+                    self.actors[t][stamp]["hp"] = hits[offset]
+
+        def verify(end=stop, **options):
+            return CHECK.check_extra_pair(self.rosters, self.actors, self.players, self.events,
+                                          2, 1, end, 2200, pressure=True, **options)
+        self.assertEqual(verify()["pressure"][1][-1], (removed + 1313, 469))
+        with self.assertRaises(ValueError):
+            verify(stop - 1)
+        with self.assertRaises(ValueError):
+            verify(twin_hits=True)
+        for row, key, bad in [(self.actors[removed + 70][0], "hp", 618),
+                              (self.actors[removed + 1313][1], "hp", 481),
+                              (self.players[removed + 717], 2, 0x11c348),
+                              (self.players[removed + 625], 0, 30),
+                              (self.rosters[removed + 37]["resources"], "last_award_kind", 0xffff)]:
+            with self.subTest(key=key):
+                old, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    verify()
+                row[key] = old
+
     def test_twin_hits_require_both_damage_histories_after_release(self):
         import copy
         for t in range(140, 149):
