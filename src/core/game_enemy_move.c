@@ -1040,6 +1040,14 @@ static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int card_getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
 
+static int registered_transform_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_move_actor *r=&s->runtime;
+ return !s->enemy&&r->entry&&r->entry->object.view.bytes==p&&r->motion&&
+    r->motion->b.model==&r->entry->initialize.model.model&&word(p+0x564)==0x220&&
+    half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&gh_enemy_entry_has_registered_transform_resource(r->entry);
+}
+
 static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *r=&s->runtime;
@@ -1051,7 +1059,9 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
     /* 44D4B8 -> 2DD17C tests 621 for both 227 placements. */
     const int em27=r101_arena_em27(work,p)||registered_card_stun_owner(s,p);
-    if(!em0a&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!em27&&!boss&&
+    /* 44D49C -> 2DD168 always offers 2DD270, irrespective of side. */
+    const int transformed=registered_transform_stun_owner(s,p);
+    if(!em0a&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!em27&&!boss&&!transformed&&
         !registered_r102_em03_context_owner(s,p)&&!registered_r102_area11_stun_owner(s,p))))
         return stop(s,0x2dcd50,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->player||!s->player->bytes||s->player->size<0x15f8)
@@ -1089,7 +1099,7 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
         return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
     if(hit)return GH_ACTOR_MOTION_OK;
     if(!s->grab_buttons)return stop(s,0x1f7858,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int alternate=boss||(em27&&p[0x621]==1);
+    const int alternate=boss||transformed||(em27&&p[0x621]==1);
     const gh_action_set_request offer={.priority=10,.life=em0a?0x10:alternate?0x12:0x0d,
         .callback_id=em0a?0x2dd480:alternate?0x2dd270:0x2dd300,.argument=p};
     int emitted;
@@ -1391,7 +1401,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                 gh_actor_motion_registered_em0a_resource(&actor->motion->b);
             const int boss=(word(p+0x564)==0x214||word(p+0x564)==0x215)&&registered_boss_stun_owner(s,p);
             const int card=registered_card_stun_owner(s,p);
-            if(!md2&&!arena&&!boss&&!card&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
+            const int transformed=registered_transform_stun_owner(s,p);
+            if(!transformed&&!md2&&!arena&&!boss&&!card&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
                 return stop(s,timer>0?0x306900:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
             gh_effect_create_bindings bindings=s->impact_bindings;
             bindings.model=&actor->entry->initialize.model.model;
@@ -1401,7 +1412,8 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const gh_title_player_view *view=&actor->entry->object.view;
             if(timer>0){
                 if(!pending->active||pending->complete){
-                    if((card?gh_effect_create_registered_card_stun_part4_00306900(pending,view,bindings.model):
+                    if((transformed?gh_effect_create_registered_transform_stun_part4_00306900(pending,view,bindings.model):
+                       card?gh_effect_create_registered_card_stun_part4_00306900(pending,view,bindings.model):
                        md2?gh_effect_create_registered_em0a_stun_part4_00306900(pending,view,bindings.model):
                        boss?gh_effect_create_registered_boss_stun_part4_00306900(pending,view,bindings.model):
                        arena?gh_effect_create_em0a_stun_part4_00306900(pending,view):

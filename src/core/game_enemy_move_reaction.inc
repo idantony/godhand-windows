@@ -1337,8 +1337,10 @@ rear_reaction:
     const int boss_stun=boss_triangle&&front_stun;
     const int arena_stun=arena_em0a&&front_stun&&(word(p+0x16d0)&0x80u)&&!p[0x17c3];
     const int card_stun=linked_front&&(front_stun||(s->state1_phase==25&&number(word(p+0x17cc))>0));
-    if((boss_stun||arena_stun||card_stun)&&(half(p+0x568)||
-       !(card_stun?registered_card_stun_owner(s,p)&&registered_card_front_clip(s,p):
+    const int devil_stun=devil&&triangle&&(front_stun||(s->state1_phase==25&&number(word(p+0x17cc))>0));
+    if((boss_stun||arena_stun||card_stun||devil_stun)&&(half(p+0x568)||
+       !(devil_stun?registered_devil_front_motion(s):
+         card_stun?registered_card_stun_owner(s,p)&&registered_card_front_clip(s,p):
          arena_stun?registered_md2_front_stun_motion(s,p):registered_boss_front_stun_motion(s,p))||
        (word(p+0x2f4)!=0x00010101u&&(s->state1_phase<14||word(p+0x2f4)!=0x0f01u))))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1412,7 +1414,8 @@ rear_reaction:
      * motion, including the frame270C78 selects010F. The extra positive-
      * resistance counter arm requires568; retain its unsupported boundary. */
     const int bound_front_stun=triangle&&positive_hp(p)&&
-        number(word(p+0x17cc))>0&&!half(p+0x568)&&(boss_stun||arena_stun||card_stun||registered_md2_front_stun_motion(s,p));
+        number(word(p+0x17cc))>0&&!half(p+0x568)&&
+        (boss_stun||arena_stun||card_stun||devil_stun||registered_md2_front_stun_motion(s,p));
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
             if(!strike&&!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1451,7 +1454,7 @@ rear_reaction:
             put(p+0x600,bits(next));
             if(next<=0)enemy_decision(p,1,0x0f,0);
         }
-        /* Original24E330 updates waitB before either root service. The
+        /* Original24E330 updates waitB before either root service.
          * With 568 zero, 24E36C reaches 24E498. Positive stun then
          * branches to 24E57C without the modulo-12 draw at 24E4A8. */
         if(bound_front_stun&&word(p+0x5f4))put(p+0x5f4,word(p+0x5f4)-1);

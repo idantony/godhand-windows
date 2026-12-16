@@ -231,6 +231,23 @@ static int registered_card_stun_actor(const gh_actor_model *model,const gh_title
     model->part_count==model->parts_allocated;
 }
 
+/* 26854C uses the live child's part 4, including after parent retirement. */
+static int registered_transform_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!model||!model->enemy_entry||actor!=&model->enemy_entry->object.view||
+    model!=&model->enemy_entry->initialize.model.model||!actor->bytes||actor->size<0x17d0||
+    model->root.bytes!=actor->bytes||model->work!=model->enemy_entry->b.work||
+    model->part_count<=4||model->part_count!=model->parts_allocated)return 0;
+ return w(actor->bytes+0x564)==0x220&&h(actor->bytes+0x2fe)==0x220&&
+    h(actor->bytes+0x640)==0xff&&gh_enemy_entry_has_registered_transform_resource(model->enemy_entry);
+}
+
+static int registered_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ return registered_md2_stun_owner(model,actor)||registered_boss_stun_actor(model,actor)||
+    registered_card_stun_actor(model,actor)||registered_transform_stun_actor(model,actor);
+}
+
 static gh_effect_status create_registered_stun_part4(gh_effect_create_call *c,
  const gh_title_player_view *actor,const gh_actor_model *model)
 {
@@ -246,6 +263,13 @@ gh_effect_status gh_effect_create_registered_boss_stun_part4_00306900(gh_effect_
  return create_registered_stun_part4(c,actor,model);
 }
 
+gh_effect_status gh_effect_create_registered_transform_stun_part4_00306900(gh_effect_create_call *c,
+ const gh_title_player_view *actor,const gh_actor_model *model)
+{
+ if(!registered_transform_stun_actor(model,actor))return GH_EFFECT_UNSUPPORTED;
+ return create_registered_stun_part4(c,actor,model);
+}
+
 gh_effect_status gh_effect_create_registered_card_stun_part4_00306900(gh_effect_create_call *c,
  const gh_title_player_view *actor,const gh_actor_model *model)
 {
@@ -257,8 +281,7 @@ static int registered_stun_request(const gh_effect_create_call *c,const gh_actor
 {
  const gh_effect_create_request *r=&c->request;
  return !r->bank&&r->index==4&&r->mode==3&&r->selector==-1&&
-    (registered_md2_stun_owner(model,r->actor)||registered_boss_stun_actor(model,r->actor)||
-     registered_card_stun_actor(model,r->actor));
+    registered_stun_actor(model,r->actor);
 }
 
 gh_effect_status gh_effect_create_registered_em0a_stun_part4_00306900(gh_effect_create_call *c,
@@ -2695,7 +2718,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
   return fail(c,0x306528,GH_EFFECT_ARGUMENT);
  c->frontier=0;if(c->complete)return GH_EFFECT_OK;
  if(c->configuration_part4_stun&&(c->configuration_model||r103_pincer_boss(c->request.actor)||
-    registered_card_stun_actor(b->model,c->request.actor))&&
+    registered_card_stun_actor(b->model,c->request.actor)||registered_transform_stun_actor(b->model,c->request.actor))&&
     (!c->configuration_model||b->model!=c->configuration_model||b->work!=c->configuration_model->work||
      !registered_stun_request(c,b->model)))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
@@ -2868,8 +2891,7 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
      (view->model->work->room==0x102&&(r102_gate_guard_effect_actor(actor)||
       r102_em03_stun_model_owner(view->model,actor)))||
      (view->model->work->room==0x103&&r103_em0a_effect_actor(actor))||
-     registered_md2_stun_owner(view->model,actor)||registered_boss_stun_actor(view->model,actor)||
-     registered_card_stun_actor(view->model,actor))&&view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
+     registered_stun_actor(view->model,actor))&&view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
     view->part==view->model->parts+4&&payload&&view->payload_size==0x260&&
     w(payload+0x18c)==0x00040000u&&w(payload+0x110)==3&&payload[0x1ec]==4)
   return gh_effect_player_stun_row(view->record);
