@@ -27,6 +27,7 @@
 #include "game_om_initialize.h"
 #include "id_layout_rotation.h"
 #include "game_effect_create.h"
+#include "game_effect_node.h"
 #include "r100_live_tasks.h"
 #include "game_effect_release.h"
 #include "game_player_attack_hitarea.h"
@@ -7628,6 +7629,8 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
      * same pre-call MT, never from the selected row returned by the host.
      * The independent acquired DAT header supplies this clip's exact end. */
     CHECK(first->enemy202->entry.request.dependency_kind==0x20a);
+    if(!attack_effect)CHECK(!verify_registered_ground_retirement(disc,room_bundle,first->enemy202,
+        &player.view,effect_bind,elf,elf_size));
     gh_game_mt expected_reaction_rng=init->random;uint32_t reaction_draw;
     CHECK(!gh_game_mt_next_0030f348(&expected_reaction_rng,&reaction_draw));
     const size_t expected_reaction_row=0x9b0u+8u*(reaction_draw%3u);

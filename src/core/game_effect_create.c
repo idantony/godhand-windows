@@ -42,7 +42,7 @@ typedef struct {gh_object_source_witness source;object_effect_owner object;const
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
  burst_owner burst;} emitter_metadata;
-typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,registered_default_ground,r100_slide_member,registered_em0a_melee,em02_capture,registered_roulette_light,arena_stun_stamp;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
+typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,r100_slide_member,registered_em0a_melee,em02_capture,registered_roulette_light,arena_stun_stamp;uint16_t ground_dependency;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
 struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*emitters;uint32_t serial;gh_room_pools *trail_pools;
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
 static int r103_em0a_effect_actor(const gh_title_player_view *actor);
@@ -5339,7 +5339,12 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
     source.model->enemy_entry->request.entry_number:0),
   .registered_roulette_light=(uint8_t)(type==5&&attack_profile==0x00610000u&&registered_enemy_resource_owner(source.model,source.actor)&&light_emitter_owner(e,&source,0)&&roulette_light_est_row(e,source.record)),
   .r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),
-  .registered_default_ground=(uint8_t)(death_ground&&source.actor==source.selector&&gh_enemy_entry_model_is_default_counter(source.model)&&registered_enemy_resource_owner(source.model,source.actor)),
+  /* 58:02 can survive manager unlink and reuse of its emitter slot.
+   * Capture the registered dependency while the source is still live. */
+  .ground_dependency=(uint16_t)(death_ground&&source.actor==source.selector&&
+    (registered_enemy_effect_owner(source.model,source.actor,0x20a,2,0xac4)||
+     (gh_enemy_entry_model_is_default_counter(source.model)&&registered_enemy_resource_owner(source.model,source.actor)))?
+    source.model->enemy_entry->request.dependency_kind:0),
   .knockdown=(uint8_t)(knock||death_ground),
   .player_attachment=(uint8_t)(player_attachment||player_heat_root),
   .heat_model=e->native->slots[source_slot].provider_model,
@@ -6535,9 +6540,11 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
  const int em03_retained=r104_charge_actor(actor)&&actor->bytes[0x2f4]==2&&
     actor->bytes[0x2f5]==2&&actor->bytes[0x2f6]==6&&actor->bytes[0x2f7]==0&&
     (w(actor->bytes+0x250)&0xe0010000u)==0xe0010000u;
+ const int md2_ground=actor->size>=0x1651&&w(actor->bytes+0x564)==0x20a;
  const int registered_ground=actor->size>=0x1651&&actor->original_vtable214==0x4479c8&&
-    (w(actor->bytes+0x2fc)>>16)==0x202&&w(actor->bytes+0x564)>=0x200&&
-    w(actor->bytes+0x564)<=0x203&&!(w(actor->bytes+0x548)>>16)&&actor->bytes[0x2f4]==2;
+    (w(actor->bytes+0x2fc)>>16)==0x202&&
+    (md2_ground||(w(actor->bytes+0x564)>=0x200&&w(actor->bytes+0x564)<=0x203))&&
+    !(w(actor->bytes+0x548)>>16)&&actor->bytes[0x2f4]==2;
  const int legacy=opening||r102_ground||em03_retained||side_ground;
  if((!legacy&&!registered_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)
   return GH_EFFECT_OK;
@@ -6552,7 +6559,7 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
   /* The canonical registry is already unpublished at this point. Preserve
    * the immutable birth qualification from the live MD/resource owner;
    * never query a reused emitter slot or reinterpret a raw actor as native. */
-  if(!legacy&&(!m->registered_default_ground||!m->emitter_serial||
+  if(!legacy&&(m->ground_dependency!=w(actor->bytes+0x564)||!m->emitter_serial||
      m->emitter_slot>=256||w(n->esp+(size_t)i*0x400+4)||!m->target120_known_null))continue;
   /* The emitter may already be gone or its slot reused. Admission was
    * captured from the SAME canonical R100 source at original allocation. */

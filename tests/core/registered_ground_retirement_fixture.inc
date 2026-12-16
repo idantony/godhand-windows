@@ -59,6 +59,14 @@ static int verify_registered_ground_retirement(gh_disc *disc,const gh_bundle *ro
  memcpy(actor+0x2f4,&(uint32_t){0x00040202},4);memcpy(actor+0x250,&(uint32_t){0xe0210020},4);
  enemy->entry.published=0;CHECK(!gh_enemy_entry_model_is_registered(model));
  const gh_game_mt retained_random=init->random;
+ if(word(actor+0x564)==0x20a){
+  /* A slot reused with a different dependency is not the original owner. */
+  memcpy(actor+0x564,&(uint32_t){0x200},4);
+  int borrowed=0;CHECK(!gh_effect_create_prepare_actor_retirement(owner,&enemy->entry.object.view)&&
+    !gh_effect_create_actor_has_live_refs(owner,&enemy->entry.object.view,&borrowed)&&borrowed&&
+    !memcmp(&retained_random,&init->random,sizeof(retained_random)));
+  memcpy(actor+0x564,&(uint32_t){0x20a},4);
+ }
  for(unsigned bad=0;bad<3;bad++){
   const unsigned offset=bad==0?4:bad==1?0x120:0x11c;uint32_t prior[1024];
   for(unsigned i=0;i<live;i++){uint8_t *p=esp+(size_t)slots[i]*0x400;prior[i]=word(p+offset);
@@ -82,7 +90,13 @@ static int verify_registered_ground_retirement(gh_disc *disc,const gh_bundle *ro
  gh_display_state display={0};gh_game_pl_camera camera={0};
  CHECK(!gh_display_state_from_elf(&display,elf,elf_size)&&!gh_display_static_initialize_002a48a8(&display,1,0xffff)&&
    !gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
- memcpy(camera.fields+0x200,(float[]){0,0,0},12);memcpy(camera.fields+0x210,(float[]){2,2,5},12);
+ /* Aim at the detached sprite, even when the fixture's original pose
+  * lies outside the view of a camera aimed at the world origin. */
+ gh_effect_esp_view focus;float world[16];
+ CHECK(!gh_effect_create_esp_at(owner,slots[0],&focus)&&
+   !gh_effect_node_world_matrix_native(owner,0,slots[0],focus.serial,world,GH_STATIC_BINARY32_REFERENCE,&pc));
+ memcpy(camera.fields+0x200,world+12,12);
+ memcpy(camera.fields+0x210,(float[]){world[12]+2,world[13]+2,world[14]+5},12);
  const gh_camera_projection_display projection={&display.screen_width,&display.screen_height_bits,&display.pixel_aspect_bits,&display.initialized,GH_CAMERA_NATIVE_BINARY32_REFERENCE};
  CHECK(!gh_game_camera_project_00138740(&camera,&projection,&pc));init->active_camera=camera.identity;
  gh_stage_textures *textures=NULL;CHECK(!gh_stage_textures_create(&textures));
