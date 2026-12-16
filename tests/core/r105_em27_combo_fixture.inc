@@ -859,6 +859,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
       continue;
      }
      if(effects[i].frame)C(gh_effect_registered_em27_long_record(live.model,&actor->view));
+     else{
+      const uint8_t *record=gh_effect_r105_em27_short_record(live.model,&actor->view);
+      C(record&&record[8]==req.index);
+     }
      m->original_call.candidate_offset+=4;
      C(gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
      m->original_call.candidate_offset-=4;

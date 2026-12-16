@@ -5,4 +5,5 @@
 const uint8_t *gh_effect_registered_em27_long_source(const gh_actor_model *,const gh_title_player_view *);
 /* The current SEQ authenticates a new request, never a live emitter. */
 const uint8_t *gh_effect_registered_em27_long_record(const gh_actor_model *,const gh_title_player_view *);
+const uint8_t *gh_effect_r105_em27_short_record(const gh_actor_model *,const gh_title_player_view *);
 #endif

@@ -1071,7 +1071,7 @@ static int card_behavior(const uint8_t *p,unsigned expected)
 static int r105_counter_clip(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
- return word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
+ return card_behavior(p,0x04202402u)&&word(p+0x16d4)==0x08000000u&&
     p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
     isfinite(number(p+0x173c))&&gh_enemy_entry_model_is_r105_em27(m->b.model)&&
     owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
@@ -1107,7 +1107,7 @@ static int r105_grounded_rise(const gh_enemy_actor *enemy,const uint8_t *p,unsig
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const float timer=number(p+0x17cc);
- if(word(p+0x2f4)!=state||word(p+0x16d0)!=(timer>0?0x04200082u:0x04200002u)||
+ if(word(p+0x2f4)!=state||!card_behavior(p,timer>0?0x04200082u:0x04200002u)||
     word(p+0x16d4)!=0x08000000u||!isfinite(timer)||p[0x436]||
     word(p+0x6ec)||p[0x622]||!enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
     !gh_enemy_entry_model_is_r105_em27(m->b.model)||!owned_reaction_invocation(enemy)||
@@ -1181,9 +1181,9 @@ static int md0_attack_tail_144(const gh_actor_motion *m,const uint8_t *p)
 static int r105_stunned_ground(const gh_enemy_actor *enemy,const uint8_t *p,int post)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
- const unsigned state=word(p+0x2f4),behavior=word(p+0x16d0);
+ const unsigned state=word(p+0x2f4);
  return (post?state==0x701u:(state==0xd01u||state==0x10701u))&&
-    (behavior==0x04201082u||(post&&behavior==0x04200082u))&&
+    (card_behavior(p,0x04201082u)||(post&&card_behavior(p,0x04200082u)))&&
     word(p+0x16d4)==0x08000000u&&isfinite(number(p+0x17cc))&&number(p+0x17cc)>0&&
     !word(p+0x6ec)&&!p[0x622]&&word(p+0x17b4)==12&&
     p[0x17c3]<=1&&gh_enemy_entry_model_is_r105_em27(m->b.model)&&owned_reaction_invocation(enemy)&&
@@ -1511,7 +1511,7 @@ static int default_held_ground_sample(const gh_enemy_actor *enemy,const uint8_t 
 static int r105_stunned_fall(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  return enemy->entry.object.view.size>=0x17d0&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
-    word(p+0x2f4)==0x10701u&&word(p+0x16d0)==0x04201082u&&
+    word(p+0x2f4)==0x10701u&&card_behavior(p,0x04201082u)&&
     isfinite(number(p+0x17cc))&&number(p+0x17cc)>0&&word(p+0x17b4)==12;
 }
 

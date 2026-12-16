@@ -30,7 +30,9 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
   memcpy(a+0x17ca,&(uint16_t){7},2);
   const float sample=(float)t;memcpy(a+0x41c,&sample,4);m->sequence_time=sample;
   put(a+0x3ac,4);
-  const unsigned tests=t==2?(stunned?14:12):1;
+  const int active=stunned&&rank==2&&t==2;
+  if(active){put(a+0x16ec,147);put(a+0x16d0,0x04201882);}
+  const unsigned tests=active?16:t==2?(stunned?14:12):1;
   for(unsigned bad=0;bad<tests;bad++){
    uint8_t before[0x1944];memcpy(before,a,sizeof(before));const gh_actor_motion live=*m;
    if(bad==1)m->original_call.release_previous=0;
@@ -46,6 +48,8 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
    if(bad==11){a[0x17c3]^=1;m->flags=m->original_call.flags=2u*a[0x17c3];}
    if(bad==12)put(a+0x17cc,0);
    if(bad==13)put(a+0x17cc,0x7fc00000);
+   if(bad==14)put(a+0x16ec,0);
+   if(bad==15)put(a+0x16ec,301);
    gh_enemy202_hit_call hit={0};uint32_t pc=0;
    gh_game_mt expected=init->random;
    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
@@ -58,7 +62,7 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
       rank,t,hit.phase,pc,word(a+0x2f4),word(a+0x548)>>16,init->random.index,expected.index);
     C(!status&&hit.phase==5&&hit.reacted==!restored&&word(a+0x2f4)==(restored?0x901:0x10701)&&
       (word(a+0x548)>>16)==(restored?hp:hp-12)&&word(a+0x17ac)==hp&&word(a+0x17b4)==12&&
-      word(a+0x16e8)==(rank==2?20u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+      word(a+0x16e8)==(rank==2&&!active?20u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
     C(gh_enemy_em27_fall_recovery_post(enemy,player)==restored);
     if(!restored&&t==2){
      const float next=sample+1;memcpy(a+0x430,&next,4);

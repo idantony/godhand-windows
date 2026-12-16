@@ -1766,7 +1766,8 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
        s->pending_ai_pc==0x21a538&&motion->b.model==&entry->initialize.model.model&&
        motion->b.model->motion_owner==motion&&gh_enemy_entry_model_is_r105_em27(motion->b.model)){
-        *effect_record=gh_effect_registered_em27_long_record(motion->b.model,&entry->object.view);
+        *effect_record=gh_effect_r105_em27_short_record(motion->b.model,&entry->object.view);
+        if(!*effect_record)*effect_record=gh_effect_registered_em27_long_record(motion->b.model,&entry->object.view);
         return *effect_record!=NULL;
     }
     const int formation=s->enemy&&registered_released_formation_owner(s,actor)&&
