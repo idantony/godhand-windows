@@ -133,6 +133,29 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
      (step?!move.substate67_motion.active:move.substate67_motion.complete)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
+  if(!mode&&(i==2||i==3)){
+   uint8_t *old=malloc(actor->view.size);C(old);memcpy(old,a,actor->view.size);
+   const gh_actor_motion previous=*m;
+   put(a+0x2f4,0x7000);put(a+0x16d4,0x08000000);put(a+0x3ac,i==2?0x880:0x80);
+   m->sequence_time=i==2?39:27;memcpy(a+0x41c,&m->sequence_time,4);
+   a[0x17c3]=(uint8_t)(i&1);a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+   gh_enemy202_move counter={.stage=10,.pending_ai_pc=0x23e6b0};
+   m->original_call.candidate_offset++;
+   C(gh_enemy202_move_00208be0(&counter,enemy,&player,elf,elfBytes)&&counter.frontier==0x23e6b0&&
+     !counter.substate67_motion.active&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   m->original_call.candidate_offset--;release.pause=1;
+   int rc=gh_enemy202_move_00208be0(&counter,enemy,&player,elf,elfBytes);
+   if(counter.frontier!=0x306200)fprintf(stderr,"MD1 counter release i%u pc%X stage%u\n",i,counter.frontier,counter.substate67_stage);
+   C(rc&&counter.frontier==0x306200&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   release.pause=0;
+   rc=gh_enemy202_move_00208be0(&counter,enemy,&player,elf,elfBytes);
+   if(counter.frontier!=0x26ef60)fprintf(stderr,"MD1 counter i%u pc%X stage%u\n",i,counter.frontier,counter.substate67_stage);
+   C(rc&&counter.frontier==0x26ef60&&word(a+0x2f4)==0x17000&&
+     m->motion.offset==word(m->b.resource+0x3ac)&&m->sequence_offset==word(m->b.resource+0x3b0)&&
+     m->original_call.flags==2*(i&1)&&m->original_call.start_frame_bits==0x40000000u&&
+     m->original_call.blend_frames==2&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   *m=previous;memcpy(a,old,actor->view.size);free(old);
+  }
   if(i==2){
    /* 6B0 holds SEQ100 for samples 47..52. The same swing overlaps
     * bit 1 at 48..49. Zero HP preserves the full doubled Give. */

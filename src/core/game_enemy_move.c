@@ -10189,6 +10189,21 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
 
 /* The 202/203 arm of 21A538 consumes one %3 roll. Keep the already
  * selected normal/level5 SEQ when stepping it or resuming a sampled call. */
+static int bound_unarmed_melee_pair(const gh_enemy202_move *s)
+{
+    if(!completed_registered_motion_call(s,0,10,0))return 0;
+    const gh_actor_motion *motion=s->runtime.motion;
+    const uint8_t *data=s->runtime.entry->resource.bytes;
+    static const uint16_t rows[]={0x6f4,0x6a4,0x6b0,0x69c,0x6dc};
+    for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
+        const unsigned row=rows[i];
+        if(s->runtime.entry->resource.file_extent<row+12)return 0;
+        if(motion->motion.offset==word(data+row)&&(motion->sequence_offset==word(data+row+4)||
+           ((row==0x6f4||row==0x6a4||row==0x6dc)&&motion->sequence_offset==word(data+row+8))))return 1;
+    }
+    return 0;
+}
+
 static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t *p,int post_sample)
 {
     if(s->pending_ai_pc!=0x21a538||!s->enemy)return 0;
@@ -10211,17 +10226,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
     }
     if(post_sample)return 1;
     if(half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]||p[0x17c3])return 0;
-    if(!p[0x2f6])return 1;
-    if(!completed_registered_motion_call(s,0,10,0))return 0;
-    const gh_actor_motion *motion=s->runtime.motion;
-    const uint8_t *data=s->runtime.entry->resource.bytes;
-    static const uint16_t rows[]={0x6f4,0x6a4,0x6b0,0x69c,0x6dc};
-    for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
-        const unsigned row=rows[i];
-        if(motion->motion.offset==word(data+row)&&(motion->sequence_offset==word(data+row+4)||
-           ((row==0x6f4||row==0x6a4||row==0x6dc)&&motion->sequence_offset==word(data+row+8))))return 1;
-    }
-    return 0;
+    return !p[0x2f6]||bound_unarmed_melee_pair(s);
 }
 
 /* 21D0A0's far choice 3 publishes profile 12 for MD2 row 930.
@@ -12635,7 +12640,19 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.
      * 43B730[202-200] selects the same 23EE04 level-dependent exit. */
     const int released=released_em02_action(s,p,0x7000,0x3ac,0x40000000u,2);
-    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released)||p[0x2f7]||
+    /* 43B534 sends unarmed MD1 to the fixed 23E7F0 C1, with no 23E790
+     * level draw. The interrupted attack belongs to the first call only. */
+    const int md1=registered_md1_walk_owner(s,p,0)&&positive_hp(p)&&p[0x17c3]<=1&&
+        ((half(p+0x2f4)==0x7000&&p[0x2f6]<=1)||
+         (s->substate67_stage&&(word(p+0x2f4)==0x1500||word(p+0x2f4)==0x1600)));
+    if(md1){
+        const int binding=s->substate67_stage==BIND&&s->substate67_motion.active;
+        const int entering=word(p+0x2f4)==0x7000&&(!s->substate67_stage||s->substate67_stage==OPEN);
+        if(!binding&&(entering?!bound_unarmed_melee_pair(s):
+            (!completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])||!bound_recovery_row(s,0x3ac))))
+            return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released&&!md1)||p[0x2f7]||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(registered_counter){
@@ -12682,9 +12699,9 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     if(s->substate67_stage==BIND){
         gh_actor_motion_call *call=&s->substate67_motion;
         const gh_object_view *resource=&enemy->entry.resource;
-        if(registered_counter&&call->active){
+        if((registered_counter||md1)&&call->active){
             const size_t row=s->reaction_resource_offset;
-            if((row!=0x3ac&&row!=0x3b4)||call->current!=motion||call->complete||!call->release_previous||
+            if((row!=0x3ac&&(md1||row!=0x3b4))||call->current!=motion||call->complete||!call->release_previous||
                call->next.model!=motion->b.model||call->next.work!=work||
                call->motion_offset!=word(resource->bytes+row)||call->candidate_offset!=word(resource->bytes+row+4)||
                !gh_actor_motion_seek_start_for_motion(&call->next,call->motion_offset,call->candidate_offset,

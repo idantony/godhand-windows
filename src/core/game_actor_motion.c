@@ -807,7 +807,7 @@ int gh_actor_motion_bound_deflect(const gh_actor_motion *m,size_t row)
     c->flags==m->flags&&!(c->flags&~2u);
 }
 
-/* 43B530[0] -> 23E7F0: own MD4 3AC/3B0 with frame 2 and blend 2.
+/* 43B530[0..1] -> 23E7F0: own MD4/MD1 3AC/3B0 with frame 2 and blend 2.
  * Validate the same call both at admission and when seeding the root. */
 static int registered_em02_counter_seek(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
@@ -818,12 +818,14 @@ static int registered_em02_counter_seek(const gh_actor_motion_bindings *b,
     !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=b->model->root.bytes;
- return entry->request.dependency_kind==0x202&&!entry->request.dependency_flags&&
-    entry->initialize.model.occurrence==4&&b->work==entry->b.work&&
+ const uint32_t dep=entry->request.dependency_kind;
+ return ((dep==0x202&&entry->initialize.model.occurrence==4)||
+         (dep==0x203&&entry->initialize.model.occurrence==1))&&
+    !entry->request.dependency_flags&&b->work==entry->b.work&&
     b->resource==entry->resource.bytes&&b->resource_bytes==entry->resource.file_extent&&
     !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&
     !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known&&
-    rd(p+0x564)==0x202&&rd(p+0x2f4)==0x7000&&!rd(p+0x6ec)&&flags==(p[0x17c3]?2:0)&&
+    rd(p+0x564)==dep&&rd(p+0x2f4)==0x7000&&!rd(p+0x6ec)&&flags==(p[0x17c3]?2:0)&&
     span(b->resource_bytes,0x3ac,8)&&motion==rd(b->resource+0x3ac)&&candidate==rd(b->resource+0x3b0);
 }
 
