@@ -12,9 +12,10 @@ static int check_md1_retake(gh_enemy_actor *enemy,gh_title_player_view *player,g
  for(unsigned i=0;i<10*624+358;i++)CHECK(!gh_game_mt_next_0030f348(&input,&draw));
  CHECK(input.index==358&&input.words[0]==909564390&&m->sequence_time==2);
  /* Run the valid contact last and keep its real HP, heat and MT. */
- for(int fault=8;fault>=0;fault--){
+ for(int rank=3;rank>=1;rank-=2)for(int fault=8;fault>=0;fault--){
   *m=fall;memcpy(e,saved,sizeof(saved));memcpy(init->heat,heat,sizeof(heat));init->random=input;
   memset(e+0x54c,0,4);memcpy(e+0x17ca,&(uint16_t){7},2);
+  if(rank==3)e[0x16d1]|=2;
   if(fault==1)held->attach_stage=4;
   if(fault==2)e[0x17c3]^=1;
   if(fault==3)e[0x17b8]=2;
@@ -24,7 +25,7 @@ static int check_md1_retake(gh_enemy_actor *enemy,gh_title_player_view *player,g
   if(fault==7)e[0x3ac]^=8;
   if(fault==8)e[0x16d1]^=0x10;
   gh_enemy202_hit_call hit={0};pc=0;
-  int status=gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc);
+  int status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
   held->attach_stage=5;
   if(fault){
    if(!status||hit.phase)fprintf(stderr,"MD1 retake bad%u phase%u pc%X\n",fault,hit.phase,pc);
@@ -38,7 +39,7 @@ static int check_md1_retake(gh_enemy_actor *enemy,gh_title_player_view *player,g
       hit.phase,pc,word(e+0x2f4),death_half(e+0x54a),init->random.index,word(e+0x3ac),word(e+0x16d0),e[0x17b8]);
   CHECK(!status&&hit.phase==5&&hit.reacted&&word(e+0x2f4)==0x10701&&death_half(e+0x54a)==38&&
      word(e+0x17ac)==50&&word(e+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
-  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc));
   hit.phase=9;
   for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));

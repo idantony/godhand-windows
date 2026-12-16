@@ -1683,10 +1683,11 @@ static int default_held_ground_sample(const gh_enemy_actor *enemy,const uint8_t 
  if(!(flags&8)||!owned_reaction_invocation(enemy)||p[0x436]||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  /* 2090C4 clears 1000 before the restarted 253DE8 entry. */
- if((state==0x10701||post)&&(word(p+0x16d0)==0x04201002u||
-    (post&&word(p+0x16d0)==0x04200002u&&m->blend_frames==5)))
+ const unsigned behavior=word(p+0x16d0)&~0x200u;
+ if((state==0x10701||post)&&(behavior==0x04201002u||
+    (post&&behavior==0x04200002u&&m->blend_frames==5)))
     return arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,m->flags,3,flags);
- return (state==0x10d01||post)&&word(p+0x16d0)==0x04200002u&&
+ return (state==0x10d01||post)&&behavior==0x04200002u&&
     arena_motion_sample_flags(m,p,(flags&0x200)?0x7a4:0x7ac,10,m->flags,1,flags);
 }
 
@@ -2013,7 +2014,8 @@ int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
     ((word(p+0x2f4)==0x0301&&half(p+0x3ac)==0x900&&word(p+0x17b4)==20&&
       registered_em03_swing_sample(entry,model->motion_owner,p,0))||
      (word(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x100u)&&word(p+0x17b4)==24&&
-      registered_em03_combo_sample(entry,model->motion_owner,p,0)));
+      (registered_em03_combo_sample(entry,model->motion_owner,p,0)||
+       (half(p+0x3ac)==0x900&&registered_em03_swing_sample(entry,model->motion_owner,p,0)))));
 }
 
 /* 24DA80 uses the MD1 pair with the same 0/2 C1 calling convention.
@@ -2128,7 +2130,7 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
  const unsigned state=word(p+0x2f4);
  if(effect==0x12&&attached_walk_interrupt(enemy,p))return 1;
  if(effect==0x12&&p[0x17b8]==1&&default_held_ground_sample(enemy,p))return 1;
- if(effect==0x12&&state==0x10701&&word(p+0x16d0)==0x04201002u&&p[0x17b8]==1)
+ if(effect==0x12&&state==0x10701&&(word(p+0x16d0)&~0x200u)==0x04201002u&&p[0x17b8]==1)
     return default_falling_sample(enemy,p);
  if(word(p+0x16d0)==0x04202402u)
     return effect==0x12&&registered_em03_guard_sample(enemy,p);
@@ -2159,9 +2161,16 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
 
 static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
 {
- if(word(p+0x16d4)==0x08000400u){
+ /* An active 474/4A4 can publish SEQ900. 20A4CC doubles Give12 and
+  * 20BF04 selects 0701. The dispatcher clears status 400 before Move. */
+ const unsigned state=word(p+0x2f4);
+ const int falling=state==0x701&&half(p+0x3ac)==0x900&&word(p+0x17b4)==24&&
+    half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548);
+ const int move=falling&&half(p+0x17ca)==9&&word(p+0x16d4)==0x08000000u;
+ if(word(p+0x16d4)==0x08000400u||(move&&enemy->motion.motion.blend_frames==3)){
     if(!gh_enemy_timers_held_weapon(&enemy->timers)||!registered_default_contact_profile(enemy,p,0x12,1)||
-       (half(p+0x3ac)&0x100u)||!registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p,0))return 0;
+       !registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p,move))return 0;
+    if(half(p+0x3ac)&0x100u)return half(p+0x3ac)==0x900&&(state==0x14700||falling);
     if(word(p+0x2f4)==0x14700)return 1;
  }else{
     if(!registered_em03_attached_sample(enemy,p,0x12))return 0;
@@ -6524,7 +6533,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached=canonical_triangle&&dependency==0x203&&enemy->timers.held;
     const int finishing_swing=attached&&(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600);
     const int attached_swing=attached&&word(p+0x2f4)==0x14700;
-    const unsigned retake_power=finishing_swing&&(half(p+0x3ac)&0x100u)?24u:12u;
+    const int amplified_swing=attached_swing&&half(p+0x3ac)==0x900;
+    if(amplified_swing&&!call->phase&&half(p+0x17ca))return stop(frontier,0x20a178);
+    const unsigned retake_power=(finishing_swing||amplified_swing)&&(half(p+0x3ac)&0x100u)?24u:12u;
     const unsigned retake_damage=heat_retake?24u:retake_power;
     /* At rank one these OM361 recoveries enter the ordinary D140
      * threshold after CAC8. D398 has no rank-one draw. */
@@ -6532,8 +6543,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (word(p+0x2f4)==0x500||attached_recovery_action(word(p+0x2f4)));
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
     const int attached_hurt=attached&&word(p+0x2f4)==0x10101u;
-    const int attached_pressure=attached_step||(attached_hurt&&word(p+0x16d0)==0x04000002u);
+    const int attached_airborne=attached&&word(p+0x2f4)==0x10701&&half(p+0x3ac)==4&&
+        (word(p+0x16d0)&~0x200u)==0x04201002u;
     const int attached_ground=attached&&(half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p);
+    const int attached_pressure=attached_step||attached_swing||attached_airborne||attached_ground||
+        (attached_hurt&&word(p+0x16d0)==0x04000002u);
     const int attached_fall=attached&&(word(p+0x2f4)==0x10701u||attached_ground);
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
     /* The lethal Give12 table precedes CAC8 and D398. 20A524 replaces
@@ -6547,7 +6561,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int front_finish=attached_hurt&&(call->phase<3?
         (half(p+0x54a)&&half(p+0x54a)<=12):attached_front_finish(p));
     if(attached&&word(p+0x2f4)==0x0701u&&
-       (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2)))
+       (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2&&
+         !(rank==3&&(attached_ground||(half(p+0x3ac)==0x900&&word(p+0x17b4)==24))))))
         return stop(frontier,0x20a178);
     if(attached_guard&&(rank!=1||(call->phase&&call->effect!=effect)||
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
@@ -7332,8 +7347,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
         const int ordinary_fall=(live_arena_fall||clamped_md0_fall)&&canonical_triangle&&source==player&&
-            (rank==1||rank==2||pursuit_fall)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
-            (behavior==0x04201002u||pursuit_fall||(behavior==0x24201102u&&dependency==0x200&&
+            (rank==1||rank==2||pursuit_fall||(rank==3&&attached_airborne))&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
+            (behavior==0x04201002u||pursuit_fall||attached_airborne||(behavior==0x24201102u&&dependency==0x200&&
               enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
               registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&
             status==0x08000000u&&((live_arena_fall&&attached_fall)||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
