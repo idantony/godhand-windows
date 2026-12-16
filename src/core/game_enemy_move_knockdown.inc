@@ -362,6 +362,11 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
          * At zero prior HP only that interrupted death can start 0701. */
         if(!word(p+0x17ac))return completed_registered_motion_call(s,0,5,flags)&&
             gh_actor_motion_twin_death_sample(s->runtime.motion,p);
+        /* 20B798 can restart the just-interrupted fall at zero HP.
+         * The live landed C1 still owns SEQ218 until 253DE8 replaces it. */
+        if(half(p+0x3ac)==0x218&&word(p+0x17b4)==12)
+            return completed_registered_motion_call(s,0,5,flags)&&
+                gh_actor_motion_twin_contact_sample(s->runtime.motion,p,row,1);
         if(s->runtime.motion->blend_frames==2)return boss_counter_front_recoil(s,p);
         /* Both 439E08/0C dispatch 235338. A lethal hit can interrupt
          * its 1B4C/1B50 grab before the first active SEQ1 interval.

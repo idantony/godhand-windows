@@ -21,12 +21,12 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     CHECK(p[0x17b8]==1&&entry->initialize.model.occurrence==3+stamp);
     const int flank=clip==6||clip==7||clip==11,formation=clip==8,interrupt=formation||flank;
     const int rise=clip==9||clip==10,heated=clip==12;
-    const unsigned loss=heated?18:12;
-    const int getup=clip==1||clip==5||rise,landed=clip==2||clip==3||heated,ended_fall=clip==3,ground=landed||getup;
-    const unsigned mirror=heated||ended_fall||clip==4||clip==5||clip==10||clip==11;
+    const int finisher=clip==13||clip==14;
+    const int getup=clip==1||clip==5||rise,landed=clip==2||clip==3||heated||finisher,ended_fall=clip==3,ground=landed||getup;
+    const unsigned mirror=heated||clip==14||ended_fall||clip==4||clip==5||clip==10||clip==11;
     const unsigned expected_flags=formation?0x820:clip==7?0x21:flank?0x31:landed?0x218:getup?0x208:4;
     const size_t fall=mirror?0x5e8:0x5e0,row=formation?0x1b8:flank?0x1ad8:rise?0x368:getup?0x358:fall;
-    const float sample=rise?(mirror?1:5):formation?(stamp?10:14):clip==7?4:flank?9:ended_fall?47:heated?44:landed?40:clip==1?5:2;
+    const float sample=rise?(mirror?1:5):formation?(stamp?10:14):clip==7?4:flank?9:ended_fall?47:(heated||finisher)?44:landed?40:clip==1?5:2;
     memcpy(p+0x2f4,&(uint32_t){formation?0x4200:flank?0xc3c00:getup?0xd01:0x701},4);p[0x17c3]=(uint8_t)mirror;
     gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
     CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
@@ -90,6 +90,12 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
          * airborne contact still consumes only the selector-one draw. */
         {3,0,3,244,0xbf1999a0,0x04201082,52,471,1850257890u,1271011927u,1},
         {2,1,5,407,0xbda61300,0x04201082,45,148,1883600583u,1624267610u,0},
+        /* 5E0 at sample 44 in the arena. Repeat both outcomes on the
+         * other mirror, including the exact twelve-HP boundary. */
+        {13,0,5,3,0,0x04201002,45,148,1883600583u,1624267610u,0},
+        {13,0,3,3,0,0x04201002,52,471,1850257890u,1271011927u,1},
+        {14,1,5,12,0,0x04201002,45,148,1883600583u,1624267610u,0},
+        {14,1,3,12,0,0x04201002,52,471,1850257890u,1271011927u,1},
         /* 5E8 sample 44. Power 12 takes 18 HP while Heat is active. */
         {12,1,5,457,0xbda61300,0x04201002,45,148,1883600583u,1624267610u,0},
         {0,1,5,547,0xbda61300,0x04201082,45,230,1883600583u,3139483663u,0},
@@ -134,6 +140,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
         if(cases[i].stamp!=stamp||cases[i].clip!=clip)continue;
         const unsigned hp=cases[i].hp,recover=cases[i].recover,rank=cases[i].rank;
+        const unsigned loss=finisher?hp:heated?18:12;
         gh_game_mt expected;gh_game_mt_seed_0030f2b0(&expected,0xd8a9523du);uint32_t draw;
         for(unsigned j=0;j<cases[i].blocks*624+cases[i].index;j++)
             CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -145,7 +152,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             uint8_t initial_heat[sizeof(heat)];memcpy(initial_heat,init->heat,sizeof(heat));
             memcpy(p+0x548,&(uint32_t){hp<<16|621},4);memcpy(p+0x17cc,&cases[i].timer,4);
             memcpy(p+0x16d0,&cases[i].behavior,4);
-            if(getup){
+            if(getup||finisher){
                 memcpy(p+0x17ac,&(uint32_t){hp+12},4);
                 memcpy(p+0x17b4,&(uint32_t){12},4);
             }
@@ -222,7 +229,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==11)p[0x17b8]=2;
             if(trial==12)p[0x2f7]=1;
             if(trial==13)p[0x17c3]^=flank?2:1;
-            if(trial==14)memcpy(p+0x54a,&(uint16_t){12},2);
+            if(trial==14)memcpy(p+0x54a,&(uint16_t){hp==12?11:12},2);
             if(trial==15)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
             if(trial==16)p[0x16d5]^=4;
             if(trial==17)live.model->motion_owner=NULL;
@@ -242,7 +249,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             memcpy(pre,p,n);gh_enemy202_hit_call call={0};
             /* The 5E0/5E8 hit crosses the pressure threshold before the
              * recovery draw. Suspend both original sound requests. */
-            if(!trial&&rank>=3&&(!clip||clip==2||heated)){
+            if(!trial&&rank>=3&&(!clip||clip==2||heated||finisher)){
                 arena_front_probe probe={.entry=entry};
                 m->b.sound=arena_pressure_sound;m->b.sound_context=&probe;
                 memcpy(p+0x16e8,&(uint32_t){185},4);memset(p+0x16ec,0,4);
@@ -320,7 +327,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                     gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
                     if(!bad)m->original_call.release_previous=0;
                     if(bad==1)m->original_call.blend_frames=m->blend_frames=getup?5:10;
-                    if(bad==2)m->sequence_time=heated?43:44;
+                    if(bad==2)m->sequence_time=heated||finisher?43:44;
                     if(bad==3)++entry->resource.source.generation;
                     if(bad==4)++body->bytes[0x44];
                     if(bad==5)++p[0x3ac];
@@ -339,7 +346,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                 for(unsigned retry=0;retry<2;retry++){
                     CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
                         move.frontier==0x2a8608&&move.state1_phase==8&&move.pending_ai_pc==0x253de8&&
-                        (!landed||(word(p+0x1754)==0x41200000u&&word(p+0x16d0)==(heated?0x04201002u:0x04201082u)))&&
+                        (!landed||(word(p+0x1754)==0x41200000u&&word(p+0x16d0)==(heated||finisher?0x04201002u:0x04201082u)))&&
                         move.substate67_motion.complete&&move.reaction_resource_offset==fall&&
                         m->motion.offset==word(resource.bytes+fall)&&m->sequence_offset==word(resource.bytes+fall+4)&&
                         m->blend_frames==5&&m->flags==2*mirror&&p[0x17c3]==mirror&&m->original_call.release_previous&&
@@ -364,6 +371,8 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,getup,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,1,2,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,1,12,elf,elf_size,effects,disc));
+    for(unsigned stamp=0;stamp<2;stamp++)
+        CHECK(!check_r103_twin_fall_clip(owner,init,stamp,13+stamp,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,0,3,elf,elf_size,effects,disc));
     for(unsigned stamp=0;stamp<2;stamp++)for(unsigned clip=4;clip<=11;clip++){
         if(clip==9&&!stamp)continue;

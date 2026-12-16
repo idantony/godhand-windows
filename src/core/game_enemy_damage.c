@@ -6287,7 +6287,9 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  const int landing=grounded&&word(p+0x2f4)==0x01030301u;
  /* 432464 -> 20DB14 uses selector 17B8. Both ground entries select
   * 20B630. Its second draw at 20B668 occurs at rank three and above. */
- const int owner=rank&&rank<=5&&(rank<=2||half(p+0x54a))&&stamp<2&&word(p+0x564)==0x214u+stamp&&
+ const int finished=landed&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218&&
+    word(p+0x17ac)&&gh_twin_lethal_fall_damage(p);
+ const int owner=rank&&rank<=5&&(rank<=2||half(p+0x54a)||finished)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     mirror<=1&&(!getup||(!p[0x436]&&gh_twin_getup_damage(p)))&&
     !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
@@ -6807,7 +6809,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 42EB00/42EB04 select 206588 (17B8=1). 20B9B0 tries 20DA18 before
      * 431504 -> 20BA0C preserves 0701p1 on a failed recovery. */
     const int pressure_retry=call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND;
-    const int live_twin=boss_strike&&triangle&&half(p+0x54a)&&
+    /* A landed Give12 can consume the final HP. Resume its pressure
+     * sounds and 20B630 using the saved HP, without charging damage again. */
+    const int landed_retry=!half(p+0x54a)&&(pressure_retry||call->phase==3)&&
+        word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218;
+    const int live_twin=boss_strike&&triangle&&(half(p+0x54a)||landed_retry)&&
         (call->phase<5||(pressure_retry&&half(p+0x2f4)==0x0701));
     const int twin_fall=live_twin&&half(p+0x2f4)==0x0701&&(half(p+0x3ac)&4u);
     /* 20B528 tests SEQ8 first. 430FF0/430FF4 select 20B630.
@@ -6816,9 +6822,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int twin_interrupted=live_twin&&((half(p+0x2f4)==0x3c00&&(p[0x2f6]==11||p[0x2f6]==13))||
         (half(p+0x2f4)==0x4200&&p[0x2f6]==1&&(half(p+0x3ac)&0x20u)));
     const unsigned follow_loss=twin_ground&&twin_heat?18u:12u;
+    const int landed_finish=twin_ground&&!twin_heat&&word(p+0x2f4)==0x10701u&&
+        half(p+0x3ac)==0x218&&half(p+0x54a)<=12&&
+        (call->phase<3?gh_twin_live_fall_damage(p):
+         (landed_retry&&word(p+0x17ac)&&gh_twin_lethal_fall_damage(p)&&call->effect==0x12));
     if((twin_fall||twin_ground||twin_interrupted)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
-        (call->phase<3?half(p+0x54a)<=follow_loss:
-         (call->effect!=0x12||word(p+0x17ac)!=half(p+0x54a)+follow_loss||word(p+0x17b4)!=12))))
+        (!landed_finish&&(call->phase<3?half(p+0x54a)<=follow_loss:
+         (call->effect!=0x12||!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+follow_loss||word(p+0x17b4)!=12)))))
         return guarded_damage_stop(frontier,0x20a7e0,"twin_retake",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
     /* 20A7B8 charges pressure before 20B528 tests SEQ4/8. A retry
@@ -7112,7 +7122,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
-           ((md2_pressure||twin_pressure||amplified_pressure)&&(!half(p+0x54a)||
+           ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
             return stop(frontier,0x26ecd0);
