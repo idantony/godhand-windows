@@ -5650,9 +5650,14 @@ static int devil_combo_admission(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!registered_devil_resource(s)||s->runtime.entry->b.work->room!=0x105||p[0x17c3]>1)return 0;
  if(s->substate67_stage)return 1;
- if(word(p+0x2f4)==0x1600u)
+ if(word(p+0x2f4)==0x1600u){
+    /* 262AA8 can replace 24DA80 without an intervening idle.
+     * The original 1D08 call remains bound until the first combo C1. */
+    if(gh_actor_motion_bound_transform_front(s->runtime.motion,1))
+        return runtime_motion_invocation(s,0,2,2u*p[0x17c3],1,1);
     return (bound_recovery_row(s,0x1bc0)||bound_recovery_row(s,0x1bc8))&&
         runtime_motion_invocation(s,0,10,2u*p[0x17c3],1,1);
+ }
  return registered_devil_combo_motion(s,p);
 }
 

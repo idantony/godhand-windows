@@ -167,14 +167,31 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  printf("PASS registered own220 attack rooms100/102/104 close4/far4.1 levels1/5 mirrors0/1: %u complete native frames, %u SEQ sound retry contracts, real effects/Give/bodyfinish, no wrapper\n",frames,pauses);
  /* Follow selector 16 on the same registered actor, including the
   * transition between the three authored effect groups. */
- for(unsigned mirror=0;mirror<2;mirror++){
+ for(unsigned route=0;route<4;route++){
+  const int recoil=route>=2;
+  const unsigned mirror=route&1u;
   memcpy(a,saved,sizeof(saved));e->b.work->room=0x105;
   tf_put(save+0x1c,1000);tf_put(a+0x6ec,0);tf_put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirror;
   tf_put(a+0x2f4,0);tf_put(a+0x5a8,0x3f800000);tf_put(a+0x618,0x40000000);tf_put(a+0x17cc,0);
-  gh_actor_motion_call idle={0};
-  TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&idle,motion,&motion->b,
-   word(e->resource.bytes+0x1bc0),word(e->resource.bytes+0x1bc4),0,10,mirror*2,1)&&
-   !gh_actor_motion_call_step_002a8578(&idle)&&idle.complete);
+  gh_actor_motion_call previous_call={0};
+  const unsigned prior_row=recoil?0x1d08:0x1bc0;
+  if(recoil)tf_put(a+0x2f4,0x101);
+  TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&previous_call,motion,&motion->b,
+   word(e->resource.bytes+prior_row),word(e->resource.bytes+prior_row+4),0,recoil?2:10,mirror*2,1)&&
+   !gh_actor_motion_call_step_002a8578(&previous_call)&&previous_call.complete);
+  if(recoil){
+   motion->sequence_time=mirror?45.f:20.f;
+   memcpy(a+0x41c,&motion->sequence_time,4);memcpy(a+0x430,&(float){motion->sequence_time+1.f},4);
+   tf_put(a+0x3ac,mirror?0x10:0);tf_put(a+0x2f4,0x1600);
+   gh_enemy202_move bad={.stage=10,.pending_ai_pc=0x21fd50,.impact_bindings=*effects,
+     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+   TM_CHECK(!gh_enemy202_move_bind_opacity(&bad,&opacity));
+   gh_game_mt unchanged=e->b.init->random;motion->original_call.candidate_offset++;
+   TM_CHECK(gh_enemy_devil_move_00208be0(&bad,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+     bad.frontier==0x21fd50&&!bad.substate67_stage&&word(a+0x2f4)==0x1600&&
+     !memcmp(&unchanged,&e->b.init->random,sizeof(unchanged)));
+   motion->original_call.candidate_offset--;
+  }
   tf_put(a+0x2f4,0x1600);e->b.init->enemies[0x53c]=e->b.init->enemies[0x53d]=0;
   e->b.init->random=random;
   unsigned stages=0;
