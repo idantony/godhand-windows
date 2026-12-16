@@ -1464,11 +1464,15 @@ int gh_enemy_em00_critical_post(const gh_actor_model *model)
  const gh_enemy_entry *e=model->enemy_entry;
  const uint8_t *p=model->root.bytes;
  const gh_actor_motion *m=model->motion_owner;
- return p&&p==e->object.view.bytes&&model->root.size>=0x17cc&&
+ if(!p||p!=e->object.view.bytes||model->root.size<0x17cc)return 0;
+ /* 271CF8 tests the interrupted sequence bit even when 20A4CC
+  * clamps HP to zero. The recorded power stays doubled in both cases. */
+ const uint32_t before=word(p+0x17ac),power=word(p+0x17b4);
+ return before&&before<=half(p+0x548)&&power==24&&
+    half(p+0x54a)==(before>power?before-power:0)&&
     e->request.dependency_kind==0x200&&!e->request.dependency_flags&&!e->initialize.model.occurrence&&
     word(p+0x564)==0x200&&half(p+0x640)==e->request.entry_number&&!word(p+0x6ec)&&
-    word(p+0x2f4)==0x701&&half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
-    word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
+    word(p+0x2f4)==0x701&&
     p[0x17b0]==15&&half(p+0x17ca)==10&&(half(p+0x3ac)&0x100u)&&
     registered_reaction_invocation(e,m,2u)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
     md0_attack_sample(m,p,0,1,half(p+0x3ac));

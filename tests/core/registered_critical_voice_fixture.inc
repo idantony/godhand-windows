@@ -7,7 +7,8 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     const uint8_t power=p[0x17b4];
     const uint8_t flags_hi=p[0x3ad];
     const uint32_t saved_hp=word(p+0x17ac);
-    const int lethal_fall=word(p+0x2f4)==0x0701&&!(word(p+0x548)>>16)&&power==24&&model->work->room==0x100;
+    const int clamped=word(p+0x2f4)==0x0701&&!(word(p+0x548)>>16)&&power==24;
+    const int lethal_fall=clamped&&model->work->room==0x100;
     const int md1=word(p+0x564)==0x203&&!lethal_fall;
     const int swing=md1&&enemy->entry.request.object_kind==0x202;
     gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
@@ -68,7 +69,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     }
     for(unsigned trial=0;trial<7;trial++){
         if(trial==0)++enemy->entry.resource.source.generation;
-        if(trial==1)memcpy(p+0x17ac,&(uint32_t){md1||lethal_fall?0:saved_hp+1},4);
+        if(trial==1)memcpy(p+0x17ac,&(uint32_t){md1||clamped?0:saved_hp+1},4);
         if(trial==2)p[0x17b4]=12;
         if(trial==3)++p[0x2f6];
         if(trial==4)p[0x3ad]=8;

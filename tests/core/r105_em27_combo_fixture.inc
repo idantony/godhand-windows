@@ -60,7 +60,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int mirror=(contact.counter&CASE_MIRROR)!=0;
  const int obscured=(contact.counter&CASE_OBSCURED)!=0;
  const unsigned rank=contact.counter&CASE_RANK2?2u:1u;
- const int dim=(contact.counter&CASE_DIM)!=0,placed_dodge=(contact.counter&CASE_PLACED)!=0;
+ const int dim=(contact.counter&CASE_DIM)!=0,placed_entry=(contact.counter&CASE_PLACED)!=0;
  contact.counter&=~(CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
@@ -104,6 +104,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  if(lethal_recoil)sample=mirror?(interrupted){0x10101,4,16,12,29}:(interrupted){0x10101,12,24,12,29};
+ const int placed_dodge=placed_entry&&recoil,placed_finish=placed_entry&&row==0x1ac;
+ if(placed_finish)sample=(interrupted){0x11500,2,14,12,29};
  if(placed_dodge)sample=(interrupted){0x10101,62,74,12,29};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
@@ -113,7 +115,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
- const int placed=row==0x150&&triangle;
+ const int placed=(row==0x150||placed_finish)&&triangle;
  const unsigned stamp=(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
  C(room->active[12+stamp*24+0x13]==stamp);
  room->active[8]=(uint8_t)(stamp+1);
@@ -163,7 +165,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(span<=frame)fprintf(stderr,"R105 hit row%X sample%u span%u\n",row,frame,span);
  C(span>frame&&(turn?span==11:span>14)&&span<=sizeof(flags)/sizeof(*flags));
  if(row==0x144)C(flags[frame]==(lethal_attack?0x40:frame<18?0x840:0x940));
- if(row==0x1ac)C(flags[frame]==(frame==25?0x900:frame>=10&&frame<=30?0x800:0));
+ if(row==0x1ac)C(flags[frame]==(frame==25||frame==27?0x900:frame>=10&&frame<=30?0x800:0));
  if(row==0x138)C(flags[frame]==(tail?0:frame==13?0x9c0:0x8c0));
  if(grab)C(flags[frame]==(frame<10?0:0x800));
  if(guard)C(flags[frame]==(stamp==1?0:0xc0));
@@ -376,16 +378,20 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(placed){
   /* 271D5C follows the actual doubled 20A4CC hit, not an independent
    * hand-authored critical cue. Play with the audio fixture muted. */
-  put(a+0x548,(74u<<16)|74u);
-  put(a+0x17ac,0);put(a+0x17b4,0);
-  C(flags[frame]==0x180&&word(a+0x2f4)==0x11500);
+  const uint32_t before=placed_finish?hp:74;
+  put(a+0x548,(before<<16)|74u);
+  if(!placed_finish){put(a+0x17ac,0);put(a+0x17b4,0);}
+  C(flags[frame]==(placed_finish?0x900:0x180)&&word(a+0x2f4)==0x11500);
   gh_enemy202_hit_call hit={0};
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
   if(result)fprintf(stderr,"placed MD0 kick pc%X phase%u state%X\n",pc,hit.phase,word(a+0x2f4));
   C(!result&&hit.reacted&&hit.phase==5&&word(a+0x2f4)==0x701&&word(a+0x17b4)==24&&
-    word(a+0x17ac)==74&&(word(a+0x548)>>16)==50);
+    word(a+0x17ac)==before&&(word(a+0x548)>>16)==(placed_finish?0:50));
   a[0x17b0]=15;
   C(gh_enemy_em00_critical_post(m->b.model));
+  put(a+0x17ac,0);C(!gh_enemy_em00_critical_post(m->b.model));
+  put(a+0x17ac,25);C(!gh_enemy_em00_critical_post(m->b.model));
+  put(a+0x17ac,before);
   m->original_call.candidate_offset+=4;C(!gh_enemy_em00_critical_post(m->b.model));
   m->original_call.candidate_offset-=4;
   a[0x17b0]--;C(!gh_enemy_em00_critical_post(m->b.model));a[0x17b0]++;
