@@ -95,7 +95,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
 }
 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000 };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000, CASE_EXHAUST=0x10000 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
@@ -107,7 +107,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int dim=(contact.counter&CASE_DIM)!=0,placed_entry=(contact.counter&CASE_PLACED)!=0;
  const int md2_heat=(contact.counter&CASE_HEAT)!=0;
  const int md2_fifth=(contact.counter&CASE_MD2_FIFTH)!=0;
- contact.counter&=~(CASE_MD2_FIFTH|CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
+ const int md2_exhaust=(contact.counter&CASE_EXHAUST)!=0;
+ contact.counter&=~(CASE_EXHAUST|CASE_MD2_FIFTH|CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
@@ -159,9 +160,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(placed_dodge)sample=placed_swing?(interrupted){0x11500,50,62,12,29}:(interrupted){0x10101,62,74,12,29};
  if(md2_kick)sample=(interrupted){row==0x828?0x10000:row==0x830?0x10500:0x11500,148,0,0,triangle?29:0};
  if(md2_recoil)sample=(interrupted){0x10101,triangle?124:136,148,triangle?12:6,triangle?29:10};
+ if(md2_exhaust)sample=(interrupted){0x10101,28,52,12,29};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
- const uint32_t behavior=row==0x930&&md2_heat?0x04300002:md2_idle?0x04200602:row==0x8e4?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ const uint32_t behavior=md2_exhaust?0x04200202:row==0x930&&md2_heat&&frame==42?0x04300002:md2_idle?0x04200602:row==0x8e4?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
  const uint32_t status_bits=(md2_idle||md2_recoil)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
@@ -431,6 +433,36 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    puts("PASS R105 escape counter end to flip, paid damage, one mirror draw and release retry");
   }
   printf("PASS R105 exchanged short hold 518 frame %u, live 538 and timer-zero borrow\n",frame);
+  goto release_contact;
+ }
+ if(md2_exhaust){
+  gh_game_init_state *init=b->entry.init;
+  init->heat[0x10]=0;put(pl+0x2f4,0x10900);put(pl+0x15f4,0x10);pl[0x1684]=1;
+  for(unsigned i=0;i<2;++i){
+   put(pl+0x1660+i*4,0x17);put(pl+0x1668+i*4,5);put(pl+0x1670+i*4,0x2a);put(pl+0x1678+i*4,0);
+  }
+  put(pl+0x1680,0xa000a);
+  put(take.bytes+0x44,0x2a000a);put(take.bytes+0x4c,5);
+  put(a+0x5b4,0);put(a+0x17cc,0);
+  gh_game_mt expected=init->random;uint32_t draw;
+  gh_enemy202_hit_call hit={0};
+  put(pl+0x166c,12);
+  C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x20a178&&!hit.phase&&
+    word(a+0x17ac)==52&&!memcmp(&expected,&init->random,sizeof(expected)));
+  put(pl+0x166c,5);
+  if(a[0x17bc]==1)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
+  if(result)fprintf(stderr,"MD2 exhaust pc%X phase%u state%X selector%u\n",pc,hit.phase,word(a+0x2f4),a[0x17bc]);
+  C(!result&&hit.phase==5&&hit.reacted&&hit.effect==0x2a&&word(a+0x2f4)==0x101&&
+    word(a+0x17ac)==28&&(word(a+0x548)>>16)==23&&word(a+0x17b4)==5&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
+    word(a+0x5b4)==(15u<<(draw&1u))&&!memcmp(&expected,&init->random,sizeof(expected)));
+  for(unsigned j=0;j<3;j++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  hit.phase=9;
+  C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
+    hit.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+  puts("PASS R105 MD2 Heat exhaustion replaces the previous kick with centered Give2A");
   goto release_contact;
  }
  if(row==0x930&&!md2_heat){

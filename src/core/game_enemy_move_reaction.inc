@@ -242,7 +242,8 @@ static int registered_md2_square_input(const gh_enemy202_move *s,const uint8_t *
     (!arena&&!registered_md2_stun_context_owner(s))||invalid_registered_motion_witness(s)||
     s->runtime.motion->b.borrowed_resource_snapshot_known||
     !positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]||p[0x2f7]||p[0x17c3])return 0;
- if(!arena&&word(p+0x17b4)==6&&gh_enemy_md2_heat_reaction(s->enemy,s->player))return 1;
+ if(!arena&&(word(p+0x17b4)==6||word(p+0x17b4)==8)&&gh_enemy_md2_heat_reaction(s->enemy,s->player))return 1;
+ if(!arena&&word(p+0x17b4)==5&&gh_enemy_heat_exhaustion_post(s->enemy,p,s->player))return 1;
  if(arena){
     if(half(p+0x3ac)==0x900)return gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
     if(half(p+0x3ac)||word(p+0x16d0)!=0x04200082u||word(p+0x16d4)!=0x08000000u||
@@ -928,7 +929,7 @@ static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p
         s->runtime.motion->b.model,&s->enemy->entry.object.view)))return 0;
  if(!p[0x2f6]){
     const gh_title_player_view *source=NULL;
-    return (word(p+0x17b4)==5?(gh_enemy_em27_exhaustion_post(s->enemy,p,s->player)||
+    return (word(p+0x17b4)==5?(gh_enemy_heat_exhaustion_post(s->enemy,p,s->player)||
         gh_enemy_em27_activation_take(s->enemy,p,s->player)):
         gh_enemy_em27_triangle_take(s->enemy,p))&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;

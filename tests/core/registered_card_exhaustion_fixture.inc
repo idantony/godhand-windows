@@ -77,7 +77,7 @@ static void check_card_exhaustion(gh_disc *disc,gh_enemy_actor *enemy,gh_title_p
       !memcmp(&start,&init->random,sizeof(start)));continue;
    }
    if(status)fprintf(stderr,"CARD_EXHAUST trial%u pc%X phase%u\n",trial,pc,hit.phase);
-   C(!status&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==0x101&&gh_enemy_em27_exhaustion_post(enemy,a,player));
+   C(!status&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==0x101&&gh_enemy_heat_exhaustion_post(enemy,a,player));
    C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&(word(a+0x548)>>16)==197&&
      word(a+0x16e8)==(trial?100:105)&&!memcmp(&start,&init->random,sizeof(start))&&!word(init->heat+4));
    gh_game_mt expected=start;

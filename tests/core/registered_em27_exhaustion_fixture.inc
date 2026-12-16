@@ -65,7 +65,7 @@ static int check_registered_heat_exhaustion(gh_enemy_actor *enemy,gh_game_title_
   for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));call.phase=9;
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&call.impact.bank==0x58&&
    call.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
-  CHECK(gh_enemy_em27_exhaustion_post(enemy,e,&player->view));
+  CHECK(gh_enemy_heat_exhaustion_post(enemy,e,&player->view));
   if(opacity&&(trial==0||trial==5)){
    unsigned ticks=0;
    for(;ticks<200;ticks++){

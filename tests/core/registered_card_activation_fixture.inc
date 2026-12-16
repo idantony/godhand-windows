@@ -60,7 +60,7 @@ static void check_card_activation(gh_disc *disc,gh_enemy_actor *enemy,gh_title_p
    }
    if(status)fprintf(stderr,"CARD_POWER tick%u rank%u pc%X phase%u\n",tick,rank,pc,hit.phase);
    C(!status&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&gh_enemy_em27_activation_take(enemy,p,player)&&
-     !gh_enemy_em27_exhaustion_post(enemy,p,player)&&gh_enemy_em27_critical_post(m->b.model)==critical);
+     !gh_enemy_heat_exhaustion_post(enemy,p,player)&&gh_enemy_em27_critical_post(m->b.model)==critical);
    C(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&(word(p+0x548)>>16)==161&&
      word(p+0x17b4)==5&&word(p+0x16e8)==(trial?105:100)&&!memcmp(&start,&init->random,sizeof(start)));
    gh_game_mt expected=start;

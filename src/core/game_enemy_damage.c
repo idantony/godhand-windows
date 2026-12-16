@@ -2247,6 +2247,10 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
  const int heat=r105_md2_heat_take(enemy,body,player);
  if(word(p+0x16d0)==0x04300002u)
     return heat&&half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==3&&arena_motion_sample(m,p,0x930,10,4,0x901);
+ /* The second Give of 8E4 overlaps SEQ4000 instead of SEQ8000.
+  * The 20A4CC power branch reads the same bit 100 on either side. */
+ if(heat&&word(p+0x16d0)==0x04200202u&&half(p+0x3ac)==0x4900)
+    return arena_motion_sample(m,p,0x8e4,10,7,0x4900);
  const int timed=word(p+0x16d0)==0x04200202u;
  return (timed||word(p+0x16d0)==0x04200002u)&&
     (registered_md2_player_contact(enemy,body,player)||heat)&&
@@ -2275,9 +2279,11 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
  if(m->blend_frames==2){
     if(flags||(!arena_motion_sample(m,p,0x9d0,2,0,0)&&!arena_motion_sample(m,p,0x9d8,2,0,0)))return 0;
  }else if(critical){
-    if(!arena_motion_sample(m,p,0x8e4,10,7,0x8900)&&!arena_motion_sample(m,p,0x8cc,10,5,0x8900)&&
+    if(!((flags==0x8900||flags==0x4900)&&arena_motion_sample(m,p,0x8e4,10,7,flags))&&
+       !arena_motion_sample(m,p,0x8cc,10,5,0x8900)&&
        (triangle||!arena_motion_sample(m,p,0x930,10,4,0x901)))return 0;
  }else if(!triangle||(!arena_motion_sample(m,p,0x828,10,0,0)&&!arena_motion_sample(m,p,0x830,10,0,0)&&
+    !arena_motion_sample(m,p,0x930,10,4,0)&&
     !((flags==0x8800||flags==0||flags==0x10)&&
       (arena_motion_sample(m,p,0x8cc,10,5,flags)||arena_motion_sample(m,p,0x8e4,10,7,flags)))))return 0;
  int32_t damage=0;uint32_t pc=0;
@@ -2594,6 +2600,23 @@ static int registered_card_exhaustion(const gh_enemy_actor *enemy,const uint8_t 
  return action==0x10101u&&power==12&&(saved==hp+24u||(saved==hp&&half(p+0x17ca)==10));
 }
 
+/* 1142E0 can hit an MD2 target still in 24DD3C. While processing
+ * 20A5DC, +17AC has already been refreshed but +17B4 is still the kick. */
+static int registered_md2_exhaustion(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(enemy->entry.b.work->room!=0x105||word(p+0x564)!=0x20a||
+    !registered_md2_player_ledger(enemy,&enemy->hitareas.units[0],player)||!centered_heat_give(player)||
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    (word(p+0x16d0)&~0x200u)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    (!arena_motion_sample(m,p,0x9d0,2,0,0)&&!arena_motion_sample(m,p,0x9d8,2,0,0)))return 0;
+ const unsigned action=word(p+0x2f4),hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4);
+ if(!hp||saved>half(p+0x548))return 0;
+ if(power==5)return (action==0x10101u||action==0x101u)&&saved==hp+5u;
+ return hp>5&&action==0x10101u&&power==12&&(saved==hp+24u||(saved==hp&&half(p+0x17ca)==10));
+}
+
 static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
  const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -2605,11 +2628,11 @@ static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
     word(player->bytes+0x2f4)==0x00010900&&player->bytes[0x1684]==1&&
     (word(player->bytes+0x15f4)&0x10u)&&half(body->bytes+0x46)==0x2a&&
     half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5&&
-    (registered_default_heat_owner(enemy)||exchanged||
+    (registered_default_heat_owner(enemy)||exchanged||registered_md2_exhaustion(enemy,p,player)||
      (enemy->entry.b.work->room==0x101&&registered_card_exhaustion(enemy,p,player)));
 }
 
-int gh_enemy_em27_exhaustion_post(const gh_enemy_actor *enemy,const uint8_t *p,
+int gh_enemy_heat_exhaustion_post(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_title_player_view *player)
 {
  return enemy&&enemy->entry.object.view.bytes==p&&
