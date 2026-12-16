@@ -743,6 +743,15 @@ replays. Verify a cold main build by checking its compiled and reused object
 counts. Share the newly compiled objects with test tools and record their
 individual exit codes. Report the actual change on the affected drive.
 
+For large repetitive replay logs, measure allocated bytes separately from
+logical size. On NTFS, try transparent compression on one newly created
+empty trace before passing its handle to the child process. Fall back to
+ordinary output on unsupported volumes. Compare the same binary, input
+hash, player and actor histories and terminal result with an uncompressed
+run. Keep raw file hashes for each recording. Timings may legitimately
+differ. Preserve historical evidence and avoid compressing an entire
+workspace or any shared build directory.
+
 On shared test builds, use `--keep-going --archive-report FRESH.json
 --private-independent-tests` for the reviewed independent tail. Measure
 lock occupancy separately from completion. Wait for a terminal report and

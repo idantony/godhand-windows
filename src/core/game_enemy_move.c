@@ -13026,8 +13026,7 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     }
     if(thrust||half(p+0x3ac)==0x50)return boss_counter_strike_sample(m,p,rank,thrust);
     /* Earlier 21F658 windups carry 800/840/880. */
-    if(half(p+0x3ac))
-        return gh_actor_motion_twin_attack_window(m,p,rank==5,0);
+    if(half(p+0x3ac)&&gh_actor_motion_twin_attack_window(m,p,rank==5,0))return 1;
     /* 2148F4 selects 10E4/10EC by direction XOR mirror. 214BD8 binds
      * the adjacent SEQ at every rank. Neither clip has flag intervals. */
     const int sidestep=bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec);
@@ -13039,6 +13038,7 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     const unsigned stamp=half(p+0x640);
     const size_t pair=stamp?0x138:0x1b24;
     const int combo=stamp<2&&r->file_extent>=pair+12&&m->motion.offset==word(r->bytes+pair);
+    if(!combo&&half(p+0x3ac))return 0;
     if(!recovery&&!sidestep){
         const size_t row=combo?pair:0x1b4c;
         if(r->file_extent<row+12||m->motion.offset!=word(r->bytes+row)||
@@ -13053,10 +13053,14 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     if(sidestep)return !p[0x436]&&m->motion.frames==26&&m->sequence_time<25;
     const uint8_t *interval=r->bytes+o+table;
     if(combo){
-        /* 20D45C reads the last sample, not +430. Require the clear
-         * interval after SEQ100, before 1B24's 10 at 72. On 138 the
-         * overlapping C0 continues through 63 after 100 ends at 60. */
+        /* 20D45C reads the completed sample at +41C. Before SEQ100
+         * starts at 13, 1B24 carries 800 and 138 additionally carries
+         * C0. At rank five the cursor may already have crossed 13. */
         if(p[0x436]||m->motion.frames!=(stamp?96:78)||m->sequence_time>=m->motion.frames-1)return 0;
+        if(half(p+0x3ac))
+            return m->sequence_time<13&&half(p+0x3ac)==(stamp?0x8c0:0x800)&&
+                completed_interval_sample(m,p,count);
+        /* Recovery begins after all overlapping flags have cleared. */
         int recovered=0;
         for(unsigned i=0;i<count;i++,interval+=8){
             const unsigned first=half(interval),last=half(interval+2);
