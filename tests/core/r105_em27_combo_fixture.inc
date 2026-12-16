@@ -1832,6 +1832,30 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
      C(!gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)&&
        effect.active&&effect.configuration_model==live.model);
     }
+    if(effects[i].frame){
+     gh_enemy_entry *entry=&enemy->entry;
+     entry->b.work->room=0x102;entry->request.entry_number=4;memcpy(a+0x640,&(uint16_t){4},2);
+     uint8_t *score=entry->b.save.bytes+0x1c;
+     const uint32_t saved_score=word(score),saved_player=word(pl+0x15f4);
+     memcpy(score,&(uint16_t){3000},2);put(pl+0x15f4,0x1000);
+     for(unsigned tick=0;!(word(a+0x3ac)&0x10u);tick++)
+      C(tick<176&&!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+     gh_enemy202_move follow={.stage=10,.substate67_stage=166,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x21a538};
+     put(a+0x5f4,0);
+     m->original_call.candidate_offset-=4;
+     int rejected=gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes);
+     if(follow.frontier!=0x21f8f8)fprintf(stderr,"EM27 late stale pc%X stage%u action%X dep%X skin%u flags%X\n",follow.frontier,follow.substate67_stage,word(a+0x2f4),word(a+0x564),a[0x1650],word(a+0x3ac));
+     C(rejected&&follow.frontier==0x21f8f8);
+     m->original_call.candidate_offset+=4;
+     put(a+0x3ac,word(a+0x3ac)^0x20u);
+     C(gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes)&&follow.frontier==0x21f8f8);
+     put(a+0x3ac,word(a+0x3ac)^0x20u);
+     int rc=gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes);
+     if(follow.frontier!=0x26ef60)fprintf(stderr,"EM27 late pc%X stage%u action%X\n",follow.frontier,follow.substate67_stage,word(a+0x2f4));
+     C(rc&&follow.frontier==0x26ef60&&word(a+0x2f4)==0x6c00);
+     put(score,saved_score);put(pl+0x15f4,saved_player);
+     entry->request.entry_number=2;memcpy(a+0x640,&(uint16_t){2},2);entry->b.work->room=0x105;
+    }
    }
    puts("PASS R105 EM27 attacks issue 58:2B, 2C and 31 only at their authored frames");
   }

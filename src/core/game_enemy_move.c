@@ -1943,18 +1943,23 @@ static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
 
 static int completed_registered_motion_call(const gh_enemy202_move *,uint32_t,unsigned,uint16_t);
 
-/* 253DE8 and 257E90 consume overlapping fall flags. Read the completed
- * sample at +41C, even when +430 has already advanced to the next clip. */
-static int completed_fall_sample(const gh_actor_motion *motion,const uint8_t *actor)
+/* Read the completed sample at +41C, even when +430 has advanced to
+ * the next clip. Fall and attack intervals can overlap. */
+static int completed_interval_sample(const gh_actor_motion *motion,const uint8_t *actor,unsigned expected)
 {
  uint16_t count,observed;
  const uint8_t *track=gh_twin_sample_intervals(motion,actor,1,&count,&observed);
- if(!track||count!=3||!isfinite(motion->sequence_time))return 0;
+ if(!track||count!=expected||!isfinite(motion->sequence_time))return 0;
  unsigned sampled=0;
  for(unsigned i=0;i<count;i++,track+=8)
     if(motion->sequence_time>=half(track)&&motion->sequence_time<=half(track+2))
         sampled|=half(track+4);
  return observed==sampled;
+}
+
+static int completed_fall_sample(const gh_actor_motion *motion,const uint8_t *actor)
+{
+ return completed_interval_sample(motion,actor,3);
 }
 
 /* 254344 consumes the landing trigger before the rank/selector roll.
@@ -12603,9 +12608,16 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 p[0x1650]==3&&!p[0x2f7];
             const int west_patrol_em00=work->room==0x100&&dependency==0x200&&stamp==10&&
                 p[0x1650]==5&&word(p+0x16c4)==6&&!p[0x2f7];
-            const int west_followup=canonical_attack||registered_melee||r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
+            /* 21FC4C also follows the late 6B8/6C0 window. The frame-one
+             * 58:31 effect is over by then, but its original call is live. */
+            const int long_em27=em27&&s->pending_ai_pc==0x21a538&&
+                motion&&motion->b.model&&motion==motion->b.model->motion_owner&&
+                gh_effect_registered_em27_long_source(motion->b.model,&runtime->entry->object.view)&&
+                completed_interval_sample(motion,p,6);
+            const int followup=canonical_attack||registered_melee||long_em27||
+                r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
             if((timed&&((!default_attack&&!em0a&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&!registered_melee&&word(p+0x5fc))||
-               (heat_category(s)>=3&&(hit_flags&0x10u)&&!west_followup))
+               (heat_category(s)>=3&&(hit_flags&0x10u)&&!followup))
                 return stop(s,0x21f8f8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(timed&&r200_em0c){
                 const gh_actor_motion_status status=gh_enemy_em0c_attack_parameters_0021fa24(runtime->entry,hit_flags);
@@ -12617,7 +12629,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             }
             gh_actor_motion_status status=gh_enemy_attack_area_00260b30(s);
             if(status)return status;
-            if(west_followup)s->substate67_stage=ATTACK_FOLLOWUP;
+            if(followup)s->substate67_stage=ATTACK_FOLLOWUP;
             else if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
         }
         if(s->substate67_stage!=ATTACK_FOLLOWUP)s->substate67_stage=5;
