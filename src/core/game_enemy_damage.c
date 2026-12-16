@@ -2019,10 +2019,11 @@ int gh_enemy_em03_swing_critical_post(const gh_actor_model *model)
 /* 24DA80 uses the MD1 pair with the same 0/2 C1 calling convention.
  * SEQ10 is a Move decision marker, not a Take exclusion. The previous
  * hit can be either normal Give12 or Give19 before 20A524 overwrites 17AC. */
-static int attached_front_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+static int attached_front_sample(const gh_enemy_actor *enemy,const uint8_t *p,int from_walk)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
- return (word(p+0x16d0)&~0x200u)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+ const uint32_t behavior=word(p+0x16d0);
+ return ((behavior&~0x200u)==0x04200002u||(from_walk&&behavior==0x04000002u))&&word(p+0x16d4)==0x08000000u&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&owned_reaction_invocation(enemy)&&
     gh_enemy_entry_model_has_registered_resource(m->b.model)&&front_recoil_pair(m,p,0x784,half(p+0x3ac));
 }
@@ -2063,7 +2064,7 @@ static int registered_em03_attached19(const gh_enemy_actor *enemy,const gh_title
  const int swing=registered_em03_swing_sample(entry,&enemy->motion.motion,p,result==ATTACHED19_MOVE);
  if(result==ATTACHED19_MOVE&&(!swing||half(p+0x3ac)!=0x900||half(p+0x17ca)!=9||
     p[0x17b0]!=14||word(p+0x17ac)>half(p+0x548)))return 0;
- if(!swing&&!attached_front_sample(enemy,p))return 0;
+ if(!swing&&!attached_front_sample(enemy,p,0))return 0;
  if(result==ATTACHED19_INPUT)return word(p+0x2f4)==(swing?0x14700u:0x10101u);
  const unsigned power=half(p+0x3ac)&0x100u?20u:10u;
  if(result==ATTACHED19_COUNTER)
@@ -2100,6 +2101,22 @@ static int registered_em03_guard_sample(const gh_enemy_actor *enemy,const uint8_
     owned_reaction_invocation_flags(enemy,0)&&arena_motion_sample(m,p,0x7c4,3,0,0);
 }
 
+/* 211C08 can hand 05 back to the dispatcher while the last 44C sample
+ * is still installed. 23C308 retains 3E4 during recovery. Validate the
+ * actual issued pair even after 20CA90 has replaced the action bytes. */
+static int attached_walk_interrupt(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const uint32_t state=word(p+0x2f4),behavior=word(p+0x16d0);
+ const int post=state==0x101||state==0x7000;
+ const int walk=behavior==0x04000402u&&(post||state==0x500);
+ const int recover=behavior==0x04008400u&&(post||attached_recovery_action(state));
+ return (walk||recover)&&word(p+0x16d4)==0x08000000u&&
+    enemy->entry.request.dependency_kind==0x203&&enemy->entry.initialize.model.occurrence==1&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    owned_reaction_invocation_flags(enemy,0)&&arena_motion_sample(m,p,walk?0x44c:0x3e4,10,0,0);
+}
+
 static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uint8_t *p,unsigned effect)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
@@ -2109,6 +2126,7 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     word(p+0x16d4)!=0x08000000u||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned state=word(p+0x2f4);
+ if(effect==0x12&&attached_walk_interrupt(enemy,p))return 1;
  if(effect==0x12&&p[0x17b8]==1&&default_held_ground_sample(enemy,p))return 1;
  if(effect==0x12&&state==0x10701&&word(p+0x16d0)==0x04201002u&&p[0x17b8]==1)
     return default_falling_sample(enemy,p);
@@ -2133,10 +2151,10 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     registered_em03_combo_sample(&enemy->entry,m,p,post||state==0x701?0:state))return 1;
  /* 431664 points at 20BBB0. Only 784/78C can supply this
   * interrupted front reaction to stun and impact after 20CA90. */
- if(state==0x0701u&&effect==0x12)return attached_front_finish(p)&&attached_front_sample(enemy,p);
+ if(state==0x0701u&&effect==0x12)return attached_front_finish(p)&&attached_front_sample(enemy,p,0);
  /* Keep the separately verified Heat activation on its clear interval. */
  return (post||state==0x00010101u)&&(effect==0x12||
-    (word(p+0x16d0)==0x04200002u&&!half(p+0x3ac)))&&attached_front_sample(enemy,p);
+    (word(p+0x16d0)==0x04200002u&&!half(p+0x3ac)))&&attached_front_sample(enemy,p,effect==0x12);
 }
 
 static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -2165,6 +2183,8 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
        return hp&&prior<=half(p+0x548)&&(power==12||power==24)&&
           (prior==hp+power||(prior==hp&&half(p+0x17ca)==10));
     }
+    if((word(p+0x2f4)==0x500||attached_recovery_action(word(p+0x2f4)))&&
+       attached_walk_interrupt(enemy,p))return 1;
     if(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600)return 1;
     if(half(p+0x3ac)&0x100u)return word(p+0x2f4)==0x701&&half(p+0x54a)&&
        word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548);
@@ -2198,7 +2218,7 @@ int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_pla
  const unsigned prior=word(p+0x17ac);
  return prior&&prior<=12&&prior<=half(p+0x548)&&word(p+0x17b4)==12&&
     gh_enemy_timers_held_weapon(&enemy->timers)&&registered_default_contact_profile(enemy,p,0x12,1)&&
-    attached_front_sample(enemy,p);
+    attached_front_sample(enemy,p,0);
 }
 
 /* 20CEE8 and 214DE0 observe the same completed approach sample.
@@ -6508,8 +6528,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const unsigned retake_damage=heat_retake?24u:retake_power;
     /* At rank one these OM361 recoveries enter the ordinary D140
      * threshold after CAC8. D398 has no rank-one draw. */
+    const int attached_step=attached&&attached_walk_interrupt(enemy,p)&&
+        (word(p+0x2f4)==0x500||attached_recovery_action(word(p+0x2f4)));
     const int attached_recovery=attached&&attached_recovery_action(word(p+0x2f4));
     const int attached_hurt=attached&&word(p+0x2f4)==0x10101u;
+    const int attached_pressure=attached_step||(attached_hurt&&word(p+0x16d0)==0x04000002u);
     const int attached_ground=attached&&(half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p);
     const int attached_fall=attached&&(word(p+0x2f4)==0x10701u||attached_ground);
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
@@ -6530,7 +6553,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
         return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==1&&(finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||(!finishing_swing&&p[0x2f6]!=1)||
+       ((rank!=2&&!(rank==3&&attached_pressure)&&
+         !(rank==1&&(finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
+        (!finishing_swing&&!attached_step&&p[0x2f6]!=1)||
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
@@ -6580,6 +6605,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||word(p+0x17b4)!=power)))
             return stop(frontier,0x26ecd0);
     }
+    /* 20A78C tests selector 17BD and rank independently of the effect.
+     * An interrupted 474/4A4 swing has selector one. Its 17B9 is zero,
+     * so it reaches D140 without the secondary CD00 draw. */
+    const int attached_punch=rank==3&&dependency==0x203&&effect==7&&opening_move==0x14700&&enemy->timers.held;
+    if(attached_punch&&(!gh_enemy_timers_held_weapon(&enemy->timers)||
+       !registered_default_contact_profile(enemy,p,effect,1)||(half(p+0x3ac)&~0x800u)||
+       !registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p,0)))return stop(frontier,0x20a178);
     const int opening_square_pressure = effect==7&&
         ((r100_stamp19(enemy,p)&&(opening_move==0x00001500u||opening_square_followup))||opening_square_collateral)&&
         !p[0x1650]&&!word(p+0x16c4)&&
@@ -6867,7 +6899,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
-    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure;
+    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
+        attached_pressure||attached_punch;
     const int idle_move=!half(p+0x2f4)&&p[0x2f6]==1&&!half(p+0x3ac);
     /* The angry grab can take original contact before its SEQ bit 800.
      * Its authored brace is already active on that earlier frame. */
@@ -7119,7 +7152,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||opening_square_pressure||pressured_square||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
+        if(word(p+0x17ac)&&(((triangle||opening_square_pressure||pressured_square||attached_punch||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
                             (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
@@ -7389,7 +7422,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
         }
-        if (!triangle && !opening_square_pressure && !pressured_square && p[0x17bd] == 1 && rank >= 3)
+        if (!triangle && !opening_square_pressure && !pressured_square && !attached_punch && p[0x17bd] == 1 && rank >= 3)
             return stop(frontier, 0x26ecd0);
         /* 20B988 routes an active fall through 20DA18. Its saved HP
          * is zero here, so 20BA0C preserves 01/07 and returns one. */

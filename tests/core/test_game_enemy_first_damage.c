@@ -6538,7 +6538,7 @@ static int check_registered_em00_counter(gh_disc *disc,const gh_bundle *room_bun
  CHECK(!gh_actor_matrix_rotation_00147728(euler,0,matrix,GH_STATIC_BINARY32_REFERENCE,&pc));
  memcpy(location,center,12);location[1]-=1.15f;location[0]-=matrix[8]*.7f;location[2]-=matrix[10]*.7f;
  static const unsigned producer_skills[]={0,4,13,29,37};
- for(unsigned producer=dependency==0x203?3:0;producer<(dependency==0x203?5u:4u);++producer){
+ for(unsigned producer=0;producer<(dependency==0x203?5u:4u);++producer){
   const unsigned kind=producer==4?0x19:producer==3?0x12:7;
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   CHECK(!gh_hitarea_object_set_active_001fd668(&give[4],0,&pc)&&
@@ -6560,7 +6560,7 @@ static int check_registered_em00_counter(gh_disc *disc,const gh_bundle *room_bun
   CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
     death_half(body->bytes+0x46)==kind&&
     !word(body->bytes+0x40)&&death_half(body->bytes+0x44)==(producer>=2?10:100)&&word(body->bytes+0x4c)==power&&word(body->bytes+0x60)==3);
-  if(producer==4){CHECK(!check_r101_attached_take(disc,room_bundle,effects,enemy,player,receiver));continue;}
+  if(dependency==0x203&&producer!=3){CHECK(!check_r101_attached_take(disc,room_bundle,effects,enemy,player,receiver));continue;}
   if(producer!=3)CHECK(!check_registered_em00_square_owner(enemy,player,elf,elf_size,navigation,opacity));
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
   if(producer==3){

@@ -2,6 +2,7 @@
 #include "r101_attached_drop_fixture.inc"
 #include "r101_attached_combo_take_fixture.inc"
 #include "r101_attached_guard_fixture.inc"
+#include "r101_attached_entry_take_fixture.inc"
 
 /* 431664 routes Give12 to 20BBB0 before the living counter probes.
  * Exercise the complete lethal HP range against each real 24DA80 sample. */
@@ -193,10 +194,11 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
  const gh_enemy_timers timers=enemy->timers;const int16_t room=entry->b.work->room;
  const uint32_t manager=word(init->enemies+0x514);const gh_game_mt random=init->random;
  const uint8_t *r=entry->resource.bytes;
- const int combo=word(p+0x5e8)==37;
+ const int combo=word(p+0x5e8)==37,punch=death_half(hit+0x46)==7;
  CHECK(entry->request.dependency_kind==0x203&&entry->initialize.model.occurrence==1&&
-    word(r+0x3e4)==0x206840&&word(r+0x3e8)==0x2092c0&&word(hit+0x44)==(combo?0x19000au:0x12000au)&&
-    word(hit+0x4c)==(combo?10u:12u)&&word(hit+0x60)==3&&(combo||word(p+0x5e8)==29));
+    word(r+0x3e4)==0x206840&&word(r+0x3e8)==0x2092c0&&word(hit+0x60)==3&&
+    (punch||(word(hit+0x44)==(combo?0x19000au:0x12000au)&&
+      word(hit+0x4c)==(combo?10u:12u)&&(combo||word(p+0x5e8)==29))));
  uint8_t *parts=malloc(model->part_count*0x220);CHECK(parts);
  for(unsigned j=0;j<model->part_count;j++)memcpy(parts+j*0x220,model->parts[j].bytes,0x220);
  entry->b.work->room=0x101;entry->request.entry_number=13;entry->request.appearance=e[0x1650]=0;
@@ -212,6 +214,8 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
  e[0x17b9]=0;memset(e+0x17ba,1,4);e[0x17bf]=e[0x17c1]=e[0x17c3]=0;
  memcpy(e+0x760,&(uint32_t){1022280832},4);memcpy(e+0x5a8,&(float){1},4);
  md1_combo_fall_snapshot drop={0};
+ if(!combo)CHECK(!check_r101_entry_take(enemy,player,held,punch));
+ if(punch)goto release_entry;
  if(!combo)CHECK(!check_r101_combo_take(disc,room_bundle,effects,enemy,player,held));
  if(!combo)CHECK(!check_r101_attached_guard(enemy,player,held));
  CHECK(!check_r101_attached_swings(disc,room_bundle,effects,enemy,player,held,receiver));
@@ -226,6 +230,7 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
   CHECK(!gh_enemy_timers_release_native(&enemy->timers)&&!bind_r101_attached_test_item(enemy,&held));
   CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&drop,2));
  }
+release_entry:
  CHECK(!gh_enemy_timers_release_native(&enemy->timers));enemy->timers=timers;
  memcpy(init->enemies+0x514,&manager,4);init->random=random;*m=motion;entry->request=request;entry->b.work->room=room;
  for(unsigned j=0;j<model->part_count;j++)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
