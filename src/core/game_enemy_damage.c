@@ -5049,7 +5049,9 @@ static gh_actor_motion_status counter_cue_00274238(
     if(model!=&entry->initialize.model.model)return stop(frontier,0x274238);
     if(domain==COUNTER_BOSS_FRONT||domain==COUNTER_MD2_FRONT){
         const int md2=domain==COUNTER_MD2_FRONT;
-        if(rank!=(md2?2u:1u)||!gh_enemy_entry_model_has_registered_resource(model)||
+        if((rank!=(md2?2u:1u)&&!(md2&&rank==3&&kind==1&&
+             (word(entry->object.view.bytes+0x16d0)&0x2000u)))||
+           !gh_enemy_entry_model_has_registered_resource(model)||
            !gh_enemy204_is_r103_entry(&entry->request,entry->b.work->room)||
            (md2?entry->request.dependency_kind!=0x20a:entry->request.entry_number>=2)||model->motion_owner!=motion)
             return stop(frontier,0x274238);
@@ -5165,11 +5167,12 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
     const uint8_t *p=enemy->entry.object.view.bytes;
     const uint32_t power=word(body->bytes+0x4c);
     const int triangle=half(body->bytes+0x46)==0x12;
-    const unsigned guard=triangle?0x00016900u:0x01016900u;
-    return rank==2&&word(p+0x2f4)==(resumed?0x01006900u:guard)&&
+    const unsigned guard=triangle&&rank==2?0x00016900u:0x01016900u;
+    return (rank==2||(rank==3&&triangle))&&word(p+0x2f4)==(resumed?0x01006900u:guard)&&
         word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
         !half(p+0x3ac)&&!p[0x17c3]&&isfinite(number(p+0x173c))&&
-        (!resumed||number(p+0x173c)>0)&&registered_r103_md2_take_owner(enemy,body,player)&&
+        (!resumed||number(p+0x173c)>0||(rank==3&&!word(p+0x173c)))&&
+        registered_r103_md2_take_owner(enemy,body,player)&&
         (triangle?(power==12&&half(body->bytes+0x44)==10):square_combo_packet(body))&&
         word(p+0x17b4)==power&&half(p+0x54a)&&
         word(p+0x17ac)==half(p+0x54a)+(resumed?0u:power)&&
@@ -7266,7 +7269,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             /* 20AF18 tests bit 2000 even on the last 1B80 sample.
              * 20B128 then selects 20B1E8 without CAC8 or a new cue. */
             (p[0x2f6]==1||boss_guard_exit)&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
-            !(status&0x180040u)&&!(flags&0x12cu)&&p[0x17bd]==1&&rank&&rank<=2;
+            !(status&0x180040u)&&!(flags&0x12cu)&&p[0x17bd]==1&&rank&&(rank<=2||md2_guard);
         if(recover&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)){
             const gh_enemy_entry_bindings *binding=&enemy->entry.b;
             float from[3],to[3],angle;
@@ -7286,12 +7289,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     return GH_ACTOR_MOTION_OK;
                 }
                 if(timer>0){
-                    /* 20CAC8 draws for selector1, then rejects Give07/12. */
-                    uint32_t draw;
-                    if(p[0x17bc]==1&&gh_game_mt_next_0030f348(&body->state->random,&draw))
-                        return stop(frontier,0x31cfe0);
                     if(md2_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
                        call->effect!=(effect==0x12?0x12:0)||call->reacted))return stop(frontier,0x20b1b0);
+                    /* 20B168 can clear the B74 timer before the cue.
+                     * The suspended cue never draws this roll again. */
+                    const gh_actor_motion_status roll=guard_timer_roll(body->state,p,rank,p[0x17bc]==1,frontier);
+                    if(roll)return roll;
                     restore_counter_hp(p);
                     if(md2_guard){
                         call->phase=MD2_GUARD_CUE;

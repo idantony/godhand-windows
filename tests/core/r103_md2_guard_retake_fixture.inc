@@ -58,7 +58,36 @@ static int check_md2_triangle_guard(gh_enemy_actor *enemy,gh_game_title_player *
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&
    !gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&call.phase==5&&
    probe->calls==2&&p[0x17bf]==draw%3&&!memcmp(&expected,&init->random,sizeof(expected)));
- puts("PASS R103 MD2 B74 variant0 Give12 HP100 restored, retained timer, five refusals and one reset draw");return 0;
+ /* At rank three the same B74 guard was already on variant one.
+  * 20B168 consumes one draw whether the timer survives or clears. */
+ const size_t size=entry->object.view.size;uint8_t *base=malloc(size);
+ CHECK(base);memcpy(base,p,size);
+ const gh_game_mt original=init->random;
+ unsigned outcomes=0;
+ for(unsigned seed=1;seed<=32&&outcomes!=3;seed++){
+  memcpy(p,base,size);memcpy(p+0x2f4,&(uint32_t){0x01016900},4);
+  memcpy(p+0x54a,&(uint16_t){27},2);memset(p+0x54c,0,4);
+  memcpy(p+0x16e8,&(uint32_t){45},4);memset(p+0x16ec,0,4);
+  gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  const int clear=gh_frame_unit_bits_0030f518_word(draw)<=0x3f000000u;
+  probe->calls=0;call=(gh_enemy202_hit_call){0};
+  status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,3,&pc);
+  CHECK(status==GH_ACTOR_MOTION_CALLEE&&pc==0x2cba48&&probe->calls==1&&
+    word(p+0x2f4)==0x01006900u&&word(p+0x17ac)==27&&word(p+0x17b4)==12&&
+    (word(p+0x548)>>16)==27&&word(p+0x16e8)==65&&
+    word(p+0x173c)==(clear?0u:1088184240u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  packet[0x44]=11;
+  CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,3,&pc)&&pc==0x274238&&
+    probe->calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+  packet[0x44]=10;
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&
+    !gh_enemy202_hit_0020a178(&call,enemy,&player->view,3,&pc)&&call.phase==5&&
+    probe->calls==2&&p[0x17bf]==draw%3&&!memcmp(&init->random,&expected,sizeof(expected)));
+  outcomes|=clear?1u:2u;
+ }
+ CHECK(outcomes==3);memcpy(p,base,size);free(base);init->random=original;
+ puts("PASS R103 MD2 B74 Give12 rank two and three, both timer outcomes and one reset after resume");return 0;
 }
 
 /* Continue the actual 23AFD8 guard bound by the front-counter fixture. */
