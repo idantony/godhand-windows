@@ -210,10 +210,16 @@ static void check_md4_approach(const uint8_t *elf,size_t size,gh_enemy_actor *en
  (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
  C(move.frontier==0x157c18&&release.accepted==1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
  e->b.work->room=0x105;
- /* 2147D0 to 21A538 in pursuit mode. An old candidate or borrowed
-  * model cannot pay the attack draw or release the current clip. */
- for(unsigned side=0;side<2;side++){
-  const size_t row=side?0x674:0x66c;
+ /* 21A538 takes the same release path from pursuit and both sidesteps.
+  * A stale candidate cannot pay the attack draw or release the clip. */
+ m->original_call.motion_offset--;
+ const gh_actor_motion approach=*m;
+ static const size_t prior[]={0x66c,0x674,0x650,0x660,0x658,0x648};
+ for(unsigned side=0;side<sizeof(prior)/sizeof(*prior);side++){
+  const size_t row=prior[side];
+  /* Each case releases the same approach before its own movement.
+   * A preceding attack can carry unrelated SEQ effect records. */
+  *m=approach;
   gh_actor_motion_call step={0};
   release.reject=0;
   C(!gh_actor_motion_call_open_parameters_002a8578(&step,m,&m->b,read_word(r+row),read_word(r+row+4),
@@ -238,7 +244,7 @@ static void check_md4_approach(const uint8_t *elf,size_t size,gh_enemy_actor *en
   C(!gh_game_mt_next_0030f348(&expected,&draw));
   for(unsigned attempt=1;attempt<=2;attempt++){
    (void)gh_enemy202_move_00208be0(&melee,enemy,player,elf,size);
-   if(melee.frontier!=0x306200)fprintf(stderr,"MD4 sidestep pc%X stage%u row%X\n",
+   if(melee.frontier!=0x306200)fprintf(stderr,"MD4 pursuit pc%X stage%u row%X\n",
      melee.frontier,melee.substate67_stage,melee.reaction_resource_offset);
    C(melee.frontier==0x306200&&release.attempts==attempt&&melee.substate67_motion.pending&&
      !memcmp(&expected,&e->b.init->random,sizeof(expected)));
@@ -246,6 +252,7 @@ static void check_md4_approach(const uint8_t *elf,size_t size,gh_enemy_actor *en
   release.reject=0;
   (void)gh_enemy202_move_00208be0(&melee,enemy,player,elf,size);
   C(melee.frontier==0x157c18&&release.accepted==1&&melee.substate67_motion.complete&&
+    m->original_call.release_previous&&
     !memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }
  puts("PASS MD4 unarmed 648 to 660 approach, release retry, one MT and stale issued call rejection");

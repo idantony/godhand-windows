@@ -10401,10 +10401,11 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
              * 66C/674 pair is retained across a denied 21F658 release. */
             if(!completed_registered_motion_call(s,0,10,0))return 0;
             const int sidestep=bound_recovery_row(s,0x66c)||bound_recovery_row(s,0x674);
-            /* Mode 2 can select 15 directly from 211C08. This is the
-             * same completed 648 pair already accepted by 223470. */
-            const int idle=bound_recovery_row(s,0x648)&&registered_pursuit_owner(s,p,2);
-            if(!sidestep&&!idle&&(!registered_md1_walk_owner(s,p,0)||
+            /* 211C08, 2130C8 and 213EA8 retain the issued walk until
+             * 21F658. 213710's 660 was checked by bound_md1_approach. */
+            const int approach=(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
+                bound_recovery_row(s,0x658))&&registered_pursuit_owner(s,p,2);
+            if(!sidestep&&!approach&&(!registered_md1_walk_owner(s,p,0)||
                !(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
                  bound_recovery_row(s,0x658))))return 0;
         }
@@ -12508,10 +12509,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 word(resource->bytes+seq),0,reverse?3:10,p[0x17c3]?2:0,
                 /* Both 21F658 (blend 10) and 232090 (reverse, blend 3)
                  * clear raw t1, so 2A85B8 releases the previous SEQ. */
-                reverse||
-                ((gate_em0a||arena_em0a||boss||r103_arena_em03(runtime->entry))&&s->pending_ai_pc==0x21a538)||
-                canonical_attack||md2_attack||recovered_selector||wide_kick||
-                devil||west_patrol||unarmed_attack||released_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
+                s->pending_ai_pc==0x21a538||reverse||wide_kick||west_patrol||
+                recovered_selector||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->substate67_motion);
