@@ -326,6 +326,12 @@ int gh_enemy203_is_r104_entry(const gh_enemy_request *request,uint16_t room)
 int gh_enemy204_is_r103_entry(const gh_enemy_request *request,uint16_t room)
 {
     static const uint16_t dependencies[]={0x214,0x215,0x200,0x200,0x20a,0x20a,0x203,0x203};
+    /* 2952D0 clears the deferred bit on the two balcony entries.
+     * Keep the authored MD0 request distinct from the TXE0 alias 227. */
+    if(room==0x103&&request&&request->object_kind==0x204&&
+       (request->entry_number==8||request->entry_number==9))
+        return request->flags==0x04000000u&&request->dependency_kind==0x200&&
+            request->dependency_flags==1&&request->appearance==10;
     if (room!=0x103 || !request || request->object_kind!=0x204 || request->entry_number>=8 ||
         request->flags!=0x14000000u || request->dependency_flags)
         return 0;
@@ -417,6 +423,8 @@ gh_actor_model_status gh_enemy204_motion_select_002036b0(
         return GH_ACTOR_MODEL_ARGUMENT;
     if (!gh_enemy204_is_r103_entry(request,0x103))
         return GH_ACTOR_MODEL_UNSUPPORTED;
+    if(request->appearance==10) /* 42D6C0[10] -> 203E2C */
+        return select_initial_motion(resource,0x434,0x76,0,out);
     switch (request->dependency_kind) {
     case 0x214: case 0x215: /* Appearance 15 takes 203F48. */
         return select_initial_motion(resource,0x10a8,0x7d,0,out);

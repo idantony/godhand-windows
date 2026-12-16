@@ -99,7 +99,7 @@ int main(int argc,char **argv)
  CHECK(gh_bundle_find(&bundle,"JMP",0,&original_jumps)==GH_BUNDLE_OK&&original_jumps.size>=44);
  CHECK(original_jumps.bytes[0]==2&&original_jumps.bytes[32]==2&&
        original_jumps.bytes[33]==1&&original_jumps.bytes[34]==3);
- /* Original EMS admits exactly the eight live cEm00 204 entries here. */
+ /* Eight EMS entries on load, two more only after the scripted SetEm calls. */
  gh_bundle_entry placements;
  CHECK(gh_bundle_find(&bundle,"EMS",0,&placements)==GH_BUNDLE_OK);
  uint8_t page[0x1620]={0};
@@ -109,9 +109,9 @@ int main(int argc,char **argv)
  int loaded;
  CHECK(gh_em_scene_load_native_00294b98(&em,&placed,&placements,&boot,0,
        GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&loaded)==GH_PLACE_OK&&loaded&&page[8]==10);
- const unsigned original_models[]={3,4,0,0,2,2,1,1};
+ const unsigned original_models[]={3,4,0,0,2,2,1,1,0,0};
  const uint32_t original_motions[]={0x413a80,0x413a80,0x1b5400,0x1b5400,
-     0x31f380,0x31f380,0x2b9d80,0x2b9d80};
+     0x31f380,0x31f380,0x2b9d80,0x2b9d80,0x254380,0x254380};
  gh_disc_entry enemy_entry;
  size_t enemy_index;
  CHECK(gh_disc_find(disc,"em/em04.dat",&enemy_index)==GH_DISC_OK);
@@ -127,14 +127,28 @@ int main(int argc,char **argv)
   uint32_t frontier;
   CHECK(gh_enemy_request_from_room_00294ca0(&placed,i,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
         &request,&spawn,&saved,&frontier)==GH_PLACE_OK&&spawn==(i<8));
-  if(i>=8)continue;
+  if(i>=8){
+   uint8_t *row=page+12+24*i;
+   CHECK(row[11]==0x84&&row[0x13]==i);
+   row[11]&=0x7f; /* 2952D0 clears only the deferred bit. */
+   CHECK(!gh_enemy_request_from_room_00294ca0(&placed,i,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,
+          &request,&spawn,&saved,&frontier)&&spawn&&request.appearance==10&&request.dependency_flags==1);
+   gh_enemy_request bad=request;
+   bad.flags|=0x80000000u;
+   CHECK(!gh_enemy204_is_r103_entry(&bad,0x103));
+   bad=request;bad.entry_number=3;
+   CHECK(!gh_enemy204_is_r103_entry(&bad,0x103));
+   bad=request;bad.appearance=24;
+   CHECK(!gh_enemy204_is_r103_entry(&bad,0x103));
+  }
   CHECK(gh_enemy204_is_r103_entry(&request,0x103)&&!gh_enemy204_is_r103_entry(&request,0x102));
   unsigned model;
   CHECK(gh_enemy_model_occurrence_002ddea0(request.object_kind,request.dependency_kind,&model)==GH_ACTOR_MODEL_OK&&model==original_models[i]);
   gh_enemy_initial_motion_selection animation;
   CHECK(gh_enemy204_motion_select_002036b0(&request,&enemy_data,&animation)==GH_ACTOR_MODEL_OK&&
-        animation.motion_offset==original_motions[i]&&animation.substate==(i<2?0x7d:1));
-  request.dependency_flags=1;
+        animation.motion_offset==original_motions[i]&&animation.substate==(i<2?0x7d:i<8?1:0x76));
+  if(i>=8)CHECK(animation.sequence_offset==0x255640);
+  request.dependency_flags^=1;
   CHECK(!gh_enemy204_is_r103_entry(&request,0x103));
  }
  free(enemy);

@@ -658,6 +658,7 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
     const int default20a=request->object_kind==0x202&&request->dependency_kind==0x20a&&
         (request->appearance==0||request->appearance==3);
     if(gh_enemy202_is_room_supported_profile(request,room)||default20a||gate_appearance3||
+       (gh_enemy204_is_r103_entry(request,room)&&request->appearance==10)||
        gh_enemy201_is_r200_entry(request,room)){
         status=enter_202(entry,owner->bindings,request,frontier);
         if(!entry->enemy202)return GH_PLACE_MEMORY;

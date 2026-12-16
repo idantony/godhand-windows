@@ -18,7 +18,8 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
     (e->request.dependency_flags&1u)&&
     (gh_enemy201_is_r200_entry(&e->request,e->b.work->room)||
      (runtime_dependency==0x227&&
-      gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)));
+      (gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)||
+       gh_enemy204_is_r103_entry(&e->request,e->b.work->room))));
  if((!exchange&&word(p,0x564)!=e->request.dependency_kind)||!e->published||!e->object.view.alias_f0||
     (!devil&&!gh_enemy201_is_r200_entry(&e->request,e->b.work->room)&&!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&
       !gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))return GH_ACTOR_MOTION_ARGUMENT;

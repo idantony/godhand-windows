@@ -178,6 +178,41 @@ class ArenaEntryEvidence(unittest.TestCase):
                     check()
                 row[key] = good
 
+    def test_third_pair_distinguishes_zero_hp_from_removal(self):
+        controls = [dict(room=0x103, tick=2, pad=[32768, 0, 0, 0, 0, 1, 0, 0]),
+                    dict(room=0x103, tick=3, pad=[0, 0, 0, 0, 0, 1, 0, 255])]
+        a = [148, 128, 116, 104, 99, 75, 51, 39, 27]
+        b = [148, 124, 100, 76, 52, 28, 23, 11, 0]
+        rosters, actors, players = {}, {}, {}
+        for tick in range(1, 120):
+            rows = {i: dict(self.actors[i], state=[0, 6]) for i in (0, 1, 4, 5)}
+            rows[4]["hp"] = a[min(tick - 1, 8)] if tick < 117 else [15, 3, 0][tick - 117]
+            if tick == 119:
+                rows[4]["state"] = [2, 2]
+            if tick < 15:
+                rows[5]["hp"] = b[min(tick - 1, 8)]
+            else:
+                del rows[5]
+            actors[tick] = rows
+            rosters[tick] = dict(self.roster, count=len(rows))
+            players[tick] = [21, tick, 0x11baf8, 1, 8, 1] if 11 <= tick < 113 else [1, tick, 0, 0, 0, 0]
+
+        def check():
+            return CHECK.check_third_pair(controls, rosters, actors, players, 7, 1, 119)
+
+        self.assertEqual(check()["defeats"][5]["removed"], 15)
+        self.assertEqual(check()["defeats"][4], dict(zero=119, handle=14))
+        for row, key, bad in ((players[12], 0, 0), (players[12], 2, 0), (players[112], 0, 1),
+                              (rosters[70], "room_epoch", 8), (actors[9][5], "hp", 1),
+                              (actors[118][4], "handle", 99), (actors[119][4], "state", [0, 6]),
+                              (actors[119][4], "hp", 1), (controls[0]["pad"], 0, 512),
+                              (controls[1]["pad"], 7, 0)):
+            with self.subTest(key=key, value=bad):
+                good, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = good
+
 
 class StreetGateEvidence(unittest.TestCase):
     def setUp(self):

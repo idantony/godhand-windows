@@ -36,7 +36,10 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
   (authored_dependency>=0x200&&authored_dependency<=0x202);
  const unsigned txe_occurrence=r200_exchange?(unsigned)(authored_dependency-0x200):0;
  const uint32_t exchanged_dependency=0x227+txe_occurrence;
- const int exchange=((kind==0x202&&authored_dependency==0x200)||r200_exchange)&&
+ const int arena_exchange=kind==0x204&&work->room==0x103&&root->size>=0x1652&&
+  (root->bytes[0x1651]==8||root->bytes[0x1651]==9)&&authored_dependency==0x200&&
+  word(root->bytes,0x1644)==0x04000000u&&word(root->bytes,0x164c)==1&&root->bytes[0x1650]==10;
+ const int exchange=((kind==0x202&&authored_dependency==0x200)||r200_exchange||arena_exchange)&&
   (word(root->bytes,0x164c)&1u)&&
   (dependency==authored_dependency||(s->stage&&dependency==exchanged_dependency));
  if(exchange)dependency=authored_dependency;

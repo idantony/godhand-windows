@@ -2522,7 +2522,22 @@ static int room_r102_dead_stamp(gh_game_services *s,uint8_t stamp,int *dead)
 
 /* SearchOM returns the canonical raw actor. Recover its registered handle
  * for the native model and ReleaseObj providers. */
-static const gh_om_object *room_r102_om_object(const gh_game_services *s,const gh_r100_om_view *actor)
+/* 2C3E88 polls 2C3E40 before sleeping. Preserve the short circuit
+ * on the system flag before reading the player's 12BAF0 state. */
+static int room_wait_event_start_ok_002c3e88(gh_game_services *s,uint32_t *pc)
+{
+ for(;;){
+  if(!(u32((const uint8_t *)s->b.work+0x5e4)&0x40000000u)){
+   const gh_title_player_view *v=&s->title_player.view;
+   if(!v->bytes||v->size<0x15f8){*pc=0x12baf0;return 1;}
+   const uint8_t *actor=v->bytes;
+   if((u32(actor+0x15f4)&0x400u)||(!actor[0x2f4]&&actor[0x2f5]<4))return 0;
+  }
+  if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK){*pc=0x2d5aa0;return 1;}
+ }
+}
+
+static const gh_om_object *room_registered_om(const gh_game_services *s,const gh_r100_om_view *actor)
 {
  for(size_t i=0;i<s->om_factory.count;++i){
   const gh_om_object *object=s->om_factory.objects+i;
@@ -2533,7 +2548,7 @@ static const gh_om_object *room_r102_om_object(const gh_game_services *s,const g
 
 static gh_actor_model *room_r102_om_model(gh_game_services *s,const gh_r100_om_view *actor)
 {
- const gh_om_object *object=room_r102_om_object(s,actor);
+ const gh_om_object *object=room_registered_om(s,actor);
  gh_actor_model *model=NULL;
  return object&&!gh_om_factory_model_at(&s->om_factory,object->handle,&model)?model:NULL;
 }
@@ -2541,7 +2556,7 @@ static gh_actor_model *room_r102_om_model(gh_game_services *s,const gh_r100_om_v
 static gh_scene_status room_r102_release_om094(gh_game_services *s,const gh_r100_om_view *actor,
  uint32_t call_address,uint32_t *frontier)
 {
- const gh_om_object *object=room_r102_om_object(s,actor);
+ const gh_om_object *object=room_registered_om(s,actor);
  if(!object||object->runtime_created||object->source.type!=0x356){
   *frontier=call_address;
   return GH_SCENE_UNSUPPORTED;
@@ -3031,7 +3046,7 @@ static int room_r102_finish_route_chair(gh_game_services *s)
  if(gh_r100_find_om_0014fd98(&s->pools,room_r100_om_view,s,"om058",&chair,&pc)){
   s->r102.task_frontier=pc?pc:0x14fd98;return 1;
  }
- const gh_om_object *object=room_r102_om_object(s,&chair);
+ const gh_om_object *object=room_registered_om(s,&chair);
  const gh_title_player_view *actor=&runner->view;
  if(!object||!object->view.alias_f0||!actor->alias_f0){s->r102.task_frontier=0x1c5c;return 1;}
  float origin[3],position[3];
@@ -3202,14 +3217,7 @@ static void room_r102_intro_1e40(void *context,int32_t argument)
  if(gh_task_threads_sleep(s->scenario_threads,13)){
   s->r102.task_frontier=0x2d5aa0;return;
  }
- for(;;){
-  const gh_title_player_view *player=&s->title_player.view;
-  if(!player->bytes||player->size<0x15f8){s->r102.task_frontier=0x12baf0;return;}
-  const uint8_t *actor=player->bytes;
-  if(!(u32((const uint8_t *)s->b.work+0x5e4)&0x40000000u)&&
-     ((u32(actor+0x15f4)&0x400u)||(!actor[0x2f4]&&actor[0x2f5]<4)))break;
-  if(room_r102_sleep(s))return;
- }
+ if(room_wait_event_start_ok_002c3e88(s,&s->r102.task_frontier))return;
  if(room_r102_intro_om099(s,0))return;
  if(!(u32((const uint8_t *)s->b.work+0x590)&0x200000u)&&room_r102_play_event_wait(s,0x1b))return;
  gh_r100_om_view placed;
@@ -4315,6 +4323,98 @@ static void room_r103_dialogue_0448(void *context,int32_t argument)
 }
 
 /* REL0E54 releases the two protected middle bosses after the six reinforcements. */
+static int room_r103_wait_camera(gh_game_services *s)
+{
+ uint32_t pc=0;
+ for(;;){
+  int ended;
+  if(room_r100_camera_ended(s,&ended,&pc)){
+   s->r103_task_frontier=pc?pc:0x2c4040;return 1;
+  }
+  if(ended)return 0;
+  if(room_r103_sleep(s,1))return 1;
+ }
+}
+
+/* REL0BC0 and 0CF0 query the saved break state first. The OM326
+ * virtual call at +A4 (1BFFE0) requests state 2. The regular object
+ * Move owns the actual break, collision change and removal. */
+static int room_r103_open_panel(gh_game_services *s,const char *name)
+{
+ uint32_t pc=0;
+ const gh_r100_roof_bindings query={.pools=&s->pools,.room=&s->room_state,
+  .object_view=room_r100_om_view,.context=s};
+ int broken;
+ if(gh_r100_roof_is_broken_002c5168(&query,name,&broken,&pc)){
+  s->r103_task_frontier=pc?pc:0x2c5168;return 1;
+ }
+ if(broken)return 0;
+ gh_r100_om_view placed;
+ if(gh_r100_find_om_0014fd98(&s->pools,room_r100_om_view,s,name,&placed,&pc)){
+  s->r103_task_frontier=pc?pc:0x14fd98;return 1;
+ }
+ const gh_om_object *object=room_registered_om(s,&placed);
+ if(!object||object->source.type!=0x326||object->view.original_vtable214!=0x4251c0||
+    !object->view.bytes||object->view.size<0x5b4){s->r103_task_frontier=0x1bffe0;return 1;}
+ uint8_t *p=object->view.bytes;
+ if(!(u32(p+0x5b0)&2u)){
+  w32(p+0x5b0,u32(p+0x5b0)|1u);
+  w32(p+0x2f4,2);
+ }
+ if(room_r100_program_se(s,0xc,&pc)){s->r103_task_frontier=pc?pc:0x2cb8a0;return 1;}
+ return 0;
+}
+
+/* REL0B08..0E38. Stamps 0/1 act during A00 only. Stamps 8/9
+ * are new EMS entries and stay suspended after their respective shots
+ * until endSoftEvent resumes the room. */
+static int room_r103_reinforcements(gh_game_services *s)
+{
+ uint32_t *pc=&s->r103_task_frontier;
+ if(room_wait_event_start_ok_002c3e88(s,pc))return 1;
+ gh_soft_event_start start={0};
+ if(room_r100_start_soft(s,&start,0,pc))return 1;
+ gh_room_camera_start opening={0};
+ if(room_r100_set_camera(s,&opening,"A00",pc))return 1;
+ for(uint8_t i=0;i<2;++i)
+  if(gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies,s->b.init,i,0,pc))return 1;
+ if(room_r100_program_se(s,0x37,pc)||
+    gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,0,pc)||
+    room_r103_sleep(s,3)||
+    gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,1,pc)||
+    room_r103_wait_camera(s))return 1;
+ for(uint8_t i=0;i<2;++i)
+  if(gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies,s->b.init,i,1,pc))return 1;
+ for(uint8_t i=0;i<2;++i){
+  if(room_r103_open_panel(s,i?"om25":"om26"))return 1;
+  if(!i){
+   uint8_t *flags=(uint8_t *)s->b.work+0x5e4;
+   w32(flags,u32(flags)&~0x04010000u);
+  }
+  gh_room_camera_start shot={0};
+  if(room_r100_set_camera(s,&shot,i?"A02":"A01",pc))return 1;
+  gh_enemy_ems_set_call call={0};
+  gh_game_title_player *spawned;
+  const uint8_t stamp=8+i;
+  if(gh_enemy_ems_set_002952d0(s->enemies,&call,stamp,&spawned,pc)||
+     gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies,s->b.init,stamp,0,pc)||
+     room_r100_program_se(s,0x35+i,pc)||room_r103_wait_camera(s)||
+     gh_enemy_ems_set_stamp_suspend_00295bc0(s->enemies,s->b.init,stamp,1,pc))return 1;
+ }
+ gh_soft_event_end end={0};
+ if(room_r100_end_live_soft(s,&end,pc))return 1;
+ QA_R103_WAVE(s,"reinforcements_ready",4,-1,0);
+ for(;;){
+  int dead;
+  if(room_r103_dead(s,8,&dead))return 1;
+  if(dead){
+   if(room_r103_dead(s,9,&dead))return 1;
+   if(dead)return 0;
+  }
+  if(room_r103_sleep(s,1))return 1;
+ }
+}
+
 static int room_r103_boss_wave(gh_game_services *s)
 {
  uint8_t *flags=(uint8_t *)s->b.work+0x5ec;
@@ -4364,14 +4464,7 @@ static int room_r103_boss_wave(gh_game_services *s)
  if(room_r100_program_se(s,0x38,&pc)){
   s->r103_task_frontier=pc?pc:0x2cb8a0;return 1;
  }
- for(;;){
-  int ended;
-  if(room_r100_camera_ended(s,&ended,&pc)){
-   s->r103_task_frontier=pc?pc:0x2c4040;return 1;
-  }
-  if(ended)break;
-  if(room_r103_sleep(s,1))return 1;
- }
+ if(room_r103_wait_camera(s))return 1;
  gh_soft_event_end end={0};
  if(room_r100_end_live_soft(s,&end,&pc)){
   s->r103_task_frontier=pc?pc:0x2c3c10;return 1;
@@ -4511,9 +4604,7 @@ static void room_r103_arena_0670(void *context,int32_t argument)
  if(gh_core_save_game_level_001fa010(s->b.save,s->b.boot_elf,s->b.boot_elf_bytes,&level)){
   s->r103_task_frontier=0x1fa010;return;
  }
- if((elapsed<0xb23&&level>2)||level>4){
-  s->r103_task_frontier=0xb20;return; /* Optional two-enemy soft event. */
- }
+ if(((elapsed<0xb23&&level>2)||level>4)&&room_r103_reinforcements(s))return;
  if(room_r103_boss_wave(s))return;
  for(;;){
   int dead;
@@ -5156,17 +5247,7 @@ static void room_r200_catapult_00001020(void *context,int32_t argument)
  gh_game_services *s=context;
  uint32_t *frontier=&s->r200_task_frontier;
  if(argument||!s->title_player.ready){*frontier=0x1020;return;}
- const uint8_t *player=s->title_player.view.bytes;
- for(;;){
-  /* 2C3E40 gates soft events through system flags and PL00 12BAF0. */
-  if(!(u32((const uint8_t *)s->b.work+0x5e4)&0x40000000u)&&
-     ((u32(player+0x15f4)&0x400u)||(!player[0x2f4]&&player[0x2f5]<4)))
-   break;
-  if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK){
-   *frontier=0x2d5aa0;
-   return;
-  }
- }
+ if(room_wait_event_start_ok_002c3e88(s,frontier))return;
  gh_soft_event_start start={0};
  if(room_r100_start_soft(s,&start,0,frontier)){
   if(!*frontier)*frontier=0x2c39b0;

@@ -70,7 +70,7 @@ struct voice {
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_em0a_recovery,sequence_local_slide;
  uint8_t sequence_ema2_home,sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
- uint8_t sequence_em15_combo,sequence_md0_combo5;
+ uint8_t sequence_em15_combo,sequence_md0_combo5,sequence_boss_intro;
  uint8_t sequence_arena_wall;
  uint8_t sequence_transform_wall,sequence_transform_ranged;
  uint8_t borrowed_escape_voice;
@@ -2227,9 +2227,11 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
   * as variant 1 of program 4 without drawing that variation. */
  const int em15_combo=v->sequence_em15_combo&&boss&&v->part_index==-1&&
     v->sequence_resource==v->model->enemy_entry->resource.bytes;
+ const int introduction=v->sequence_boss_intro&&boss&&gh_enemy_entry_model_is_registered(v->model)&&
+    v->sequence_resource==v->model->enemy_entry->resource.bytes;
  /* EM04 row 7D8 plays the boss's program 4 and CORE 85 in the hold. */
  if(bank>=1&&bank!=2&&bank!=3&&
-    (((v->registered_r103_boss_air||r103_em15_throw_in_motion(boss)||boss_attack||
+    (((introduction||v->registered_r103_boss_air||r103_em15_throw_in_motion(boss)||boss_attack||
        r103_em14_hold_voice(v,boss,3)||boss_hold_death)&&v->requested_program==4&&(program==4||program==5))||
      (em15_combo&&v->requested_program==5&&program==5))){
   const unsigned alternate=program==5;
@@ -6272,6 +6274,23 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->counter_resource_bytes=origin->resource_bytes;
     v->default_grab_source=model->enemy_entry->resource.source;
     if(default_grab_sequence_origin(v,origin))v->sequence_default_grab=1;
+   }
+   /* 242814 plays EM04 row 1B58 for each boss during camera A00.
+    * The second SEQ record requests local 4 before the variant draw.
+    * Retain its source even if 7D changes phase before submission. */
+   if(resolved_origin&&bank==1&&program==4&&origin->source_bank==1&&origin->source_program==4&&
+      !origin->source_flags&&!origin->variations&&origin->record_index==1&&
+      gh_enemy_entry_model_is_registered(model)&&r103_boss_voice_actor(v)&&
+      w(model->root.bytes+0x2f4)==0x37d00){
+    const gh_actor_motion *m=model->motion_owner;
+    const uint8_t *r=origin->resource;
+    if(m&&key==&m->pending_sound&&m->b.model==model&&m->b.resource==r&&
+       r==model->enemy_entry->resource.bytes&&origin->resource_bytes==model->enemy_entry->resource.file_extent&&
+       origin->resource_bytes>=0x1b60&&m->motion.offset==w(r+0x1b58)&&
+       m->sequence_offset==origin->sequence_offset&&origin->sequence_offset==w(r+0x1b5c)&&
+       h(m->pending_sound.sequence_record)==26){
+     v->sequence_boss_intro=1;v->sequence_resource=r;
+    }
    }
    if(resolved_origin&&bank==1&&(program==5||program==6)&&origin->source_bank==1&&
       origin->source_program==program&&!origin->source_flags&&!origin->variations&&

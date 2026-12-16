@@ -273,10 +273,71 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, pa
     return dict(result, attacking=[6, 7])
 
 
+def check_third_pair(controls, rosters, occupants, players, epoch, approach, stop):
+    """Follow both MD2s through the recorded grab and wake-up. Death can precede removal."""
+    cast = occupants[approach]
+    require(set(cast) == {0, 1, 4, 5} and cast[4]["hp"] == cast[5]["hp"] == 148,
+            "wrong third pair")
+    buttons = [a["pad"][0] for a in controls if a["room"] == 0x103 and a["tick"] > approach and a["pad"][0]]
+    require(buttons and set(buttons) == {32768}, "expected only Triangle after the second menu")
+    require(any(a["room"] == 0x103 and a["tick"] > approach and a["pad"][7] == 255 for a in controls),
+            "missing Heat input")
+    changes = {4: [], 5: []}
+    defeats, vitality = {}, []
+    for tick in range(approach, stop + 1):
+        roster, actors, player = rosters.get(tick), occupants.get(tick, {}), players.get(tick)
+        require(roster and roster["status"] == 0 and roster["room_epoch"] == epoch
+                and roster["count"] == len(actors) and actors.keys() <= cast.keys(),
+                "invalid third wave roster")
+        require(player and player[0] in (1, 21), "unexpected third wave vitality")
+        if not vitality or player[0] != vitality[-1][1]:
+            vitality.append((tick, player[0]))
+        if player[0] == 21:
+            require(player[2:5] == [0x11baf8, 1, 8], "HP change outside the grab")
+        for stamp, initial in cast.items():
+            row = actors.get(stamp)
+            if row is None:
+                require(stamp in defeats, "third wave actor missing before knockout")
+                defeats[stamp].setdefault("removed", tick)
+                continue
+            require(all(row[k] == initial[k] for k in ("handle", "room_epoch", "dependency", "kind", "stamp"))
+                    and "removed" not in defeats.get(stamp, {}), "actor replaced or revived")
+            if stamp < 2:
+                require(row["hp"] == initial["hp"], "boss damaged early")
+                continue
+            values = changes[stamp]
+            if not values or row["hp"] != values[-1]:
+                values.append(row["hp"])
+            if row["hp"] == 0:
+                defeats.setdefault(stamp, dict(zero=tick, handle=row["handle"]))
+    require(changes == {4: [148, 128, 116, 104, 99, 75, 51, 39, 27, 15, 3, 0],
+                        5: [148, 124, 100, 76, 52, 28, 23, 11, 0]}, "changed MD2 damage sequence")
+    require([hp for _, hp in vitality] == [1, 21, 1] and vitality[2][0] - vitality[1][0] == 102
+            and defeats[5]["zero"] < vitality[1][0] < defeats[5].get("removed", stop + 1)
+            < vitality[2][0] < defeats[4]["zero"], "incomplete grab or wake-up")
+    require("removed" in defeats[4] or occupants[stop][4]["state"][0] == 2, "sixth enemy still active")
+    return dict(defeats=defeats, vitality=vitality, hp=changes)
+
+
+def check_arena_six(samples, selections, rosters, occupants, players, epoch, stop):
+    require(len(selections) == 2, "unexpected roulette count")
+    approach = next((t for t in range(selections[1]["tick"] + 1, stop)
+                     if all(occupants.get(t, {}).get(i, {}).get("state", [])[:2] == [0, 6]
+                            for i in (4, 5))), None)
+    require(approach and all(p[0] == 1 for t, p in players.items() if t <= approach),
+            "missing approach or wrong initial HP")
+    first = check_arena_wave([s for s in samples if s["tick"] <= approach], selections,
+                             rosters, occupants, epoch, approach, paired=True)
+    third = check_third_pair(samples, rosters, occupants, players, epoch, approach, stop)
+    return dict(confirmed=first["confirmed"], approach=approach,
+                defeats={**first["defeats"], **third["defeats"]}, vitality=third["vitality"])
+
+
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False,
-           r103_entry=False, r103_first_wave=False, r103_two_pairs=False):
-    require(not (r103_first_wave and r103_two_pairs), "select one arena battle profile")
-    battle = r103_first_wave or r103_two_pairs
+           r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False):
+    profiles = (r103_first_wave, r103_two_pairs, r103_six)
+    require(sum(profiles) <= 1, "select one arena battle profile")
+    battle = any(profiles)
     if battle:
         r103_entry = True
     if r103_entry:
@@ -322,7 +383,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     if onward:
         next_stage.update({(2, 4): (2, 5), (2, 5): (0x102, 3), (0x102, 3): (0x102, 4)})
     last_street, arena = stop, None
-    rosters103, actors103, selections = {}, defaultdict(dict), []
+    rosters103, actors103, selections, players103 = {}, defaultdict(dict), [], {}
     if r103_entry:
         next_stage.update({(0x102, 4): (0x102, 5), (0x102, 5): (0x103, 3), (0x103, 3): (0x103, 4)})
     arrival, walk, last_transition = None, None, None
@@ -411,7 +472,10 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                     if phase == (0x102, 5) and last_street == stop:
                         last_street = t - 1
                     if phase == (0x103, 4):
-                        require(a["player"][0] == ticks[end]["player"][0], "R103 vitality changed")
+                        if r103_six:
+                            players103[t] = a["player"]
+                        if not r103_six or not arena:
+                            require(a["player"][0] == ticks[end]["player"][0], "R103 vitality changed")
                         arena = arena or t
                 continue
             require(a["room"] == 0x105, "unexpected room")
@@ -491,12 +555,15 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         epoch = room102[walk]["epoch"]
         entry = check_arena_entry([a for a in samples if a["room"] != 0x103], gate, last_street,
                                   arena, epoch, rosters103[arena], list(actors103[arena].values()))
-        if battle:
+        if r103_six:
+            wave = check_arena_six(samples, selections, rosters103, actors103, players103, epoch + 1, stop)
+        elif battle:
             wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop,
                                     paired=r103_two_pairs)
     return dict(scope="CPU combat replay", r103_entry=entry,
                 r103_first_wave=wave if r103_first_wave else None,
-                r103_two_pairs=wave if r103_two_pairs else None, r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
+                r103_two_pairs=wave if r103_two_pairs else None,
+                r103_six=wave if r103_six else None, r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
                 trace=trace.hexdigest(), pad=l["tape_sha256"], moves=consumed, unused_moves=inputs["planned"] - consumed,
                 arrival_r102=walk, r102_samples=sum(a["room"] == 0x102 for a in samples),
                 actors=actors, money=wallet,
@@ -519,7 +586,10 @@ if __name__ == "__main__":
                        help="require two confirmed roulettes, both removals and attacks by the second wave")
     group.add_argument("--r103-two-pairs", action="store_true",
                        help="require two simultaneous double knockouts and the next two opponents approaching")
+    group.add_argument("--r103-six", action="store_true",
+                       help="require both double knockouts and the recorded third-pair grab and wake-up knockouts")
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r103_entry=args.r103_entry,
-                            r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs), indent=2))
+                            r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
+                            r103_six=args.r103_six), indent=2))

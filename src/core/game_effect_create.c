@@ -3972,7 +3972,10 @@ static int enemy_landing_emitter(const gh_effect_emitter_view *v)
   const int reinforcement=appearance==24&&
      ((kind==0x200&&(stamp==2||stamp==3))||(kind==0x203&&(stamp==6||stamp==7))||
       (kind==0x20a&&(stamp==4||stamp==5)));
-  return object==0x204&&(boss||reinforcement)&&w(v->payload+0x110)==UINT32_MAX;
+  const int balcony=appearance==10&&kind==0x227&&(stamp==8||stamp==9)&&
+     gh_enemy_entry_model_has_registered_resource(v->model)&&
+     gh_enemy204_is_r103_entry(&v->model->enemy_entry->request,work->room);
+  return object==0x204&&(boss||reinforcement||balcony)&&w(v->payload+0x110)==UINT32_MAX;
  }
  if(work->room==0x101&&object==0x202&&appearance==6){
   /* The authored side-arena spawns use the shared 240548 dust SEQ. */

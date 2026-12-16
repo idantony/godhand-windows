@@ -36,6 +36,11 @@ int main(void){
  qa_r103_wave_result(&s,"boss_ready",3,-1,0);
  qa_r103_wave_result(&s,"dead_poll",-1,0,0);
  qa_r103_wave_result(&s,"dead_poll",-1,1,0);
+ qa_r103_wave_result(&s,"reinforcements_ready",4,-1,0);
+ qa_r103_wave_result(&s,"dead_poll",-1,8,0);
+ qa_r103_wave_result(&s,"dead_poll",-1,8,0);
+ qa_r103_wave_result(&s,"dead_poll",-1,8,1);
+ qa_r103_wave_result(&s,"dead_poll",-1,9,0);
  s.observation_room_epoch=8;
  qa_r103_wave_result(&s,"room_ready",-1,-1,0);
  for(int stamp=2;stamp<8;stamp++)qa_r103_wave_result(&s,"dead_poll",-1,stamp,0);
@@ -57,16 +62,21 @@ int main(void){
                 if setting != "1":
                     self.assertEqual(result.stderr,""); continue
                 rows = [json.loads(line.removeprefix("QA_R103_WAVE_TRACE ")) for line in result.stderr.splitlines()]
-                self.assertEqual(len(rows),19)
+                self.assertEqual(len(rows),23)
                 self.assertIsNone(rows[0]["six_registered"])
                 self.assertEqual(rows[2]["known_stamps_mask"],4)
                 self.assertIs(rows[2]["dead"],False)
                 self.assertEqual(rows[8]["six_registered"],6)
                 self.assertIsNone(rows[9]["both_bosses_dead"])
                 self.assertIs(rows[11]["both_bosses_dead"],False)
-                self.assertEqual(rows[12]["room_epoch"],8)
-                self.assertEqual(rows[12]["known_stamps_mask"],0)
-                self.assertIsNone(rows[12]["six_registered"])
+                self.assertEqual(rows[12]["observed_wave_calls_mask"],25)
+                self.assertEqual(rows[13]["stamp"],8)
+                self.assertEqual(rows[14]["dead_stamps_mask"],0x1fc)
+                self.assertEqual(rows[15]["known_stamps_mask"],0x3ff)
+                self.assertEqual(rows[15]["six_registered"],6)
+                self.assertEqual(rows[16]["room_epoch"],8)
+                self.assertEqual(rows[16]["known_stamps_mask"],0)
+                self.assertIsNone(rows[16]["six_registered"])
                 self.assertEqual(rows[-1]["six_registered"],0)
 
 if __name__ == "__main__": unittest.main()
