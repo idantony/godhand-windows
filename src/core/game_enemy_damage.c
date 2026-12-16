@@ -1049,8 +1049,15 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
  const unsigned flags=half(p+0x3ac);
  if(enemy->entry.initialize.model.occurrence!=4||enemy->timers.held||enemy->timers.loose||
     enemy->timers.room_weapon_drop_stage||!gh_enemy_entry_model_has_registered_resource(m->b.model)||
-    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
-    (flags&0x12cu))return 0;
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ /* A second Give may overlap the lethal 253DE8 bind. 20DA18
+  * sees the newly saved zero HP and keeps the active fall.
+  * At frame 13 the simultaneous bit 8 takes priority instead. */
+ if(flags==4)return word(p+0x2f4)==0x10701&&word(p+0x16d0)==0x24201102u&&
+    word(p+0x16d4)==0x08000000u&&!half(p+0x54a)&&word(p+0x17ac)<=12&&
+    word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
+    !enemy->timers.room_weapon_stage&&arena_motion_sample(m,p,0x5e0,5,3,4);
+ if(flags&0x12cu)return 0;
  /* 24DCD8 owns both front rows. A second Take may arrive before
   * the counter interval opens or the first recoil has finished. */
  /* Both recoil rows publish 0x10 late (39..56 or 30..91). It

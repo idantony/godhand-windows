@@ -712,6 +712,26 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.state1_phase==8&&
      release.sentinel_calls==2&&m->motion.offset==word(resource->bytes+0x5e0)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   put(a+0x2f4,0x10701);put(a+0x3ac,4);put(a+0x54c,0);
+   put(a+0x16d0,0x24201102);put(a+0x16d4,0x08000000);
+   m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);
+   gh_enemy202_hit_call repeat={0};
+   const unsigned score=word(a+0x16e8);
+   for(unsigned bad=0;bad<3;bad++){
+    if(bad==0)m->original_call.candidate_offset++;
+    if(bad==1)put(a+0x17ac,13);
+    if(bad==2){m->sequence_time=13;put(a+0x41c,0x41500000);}
+    C(gh_enemy202_hit_0020a178(&repeat,enemy,&player,rank,&pc)&&pc==0x20a178&&!repeat.phase&&
+      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    if(bad==0)m->original_call.candidate_offset--;
+    if(bad==1)put(a+0x17ac,6);
+    if(bad==2){m->sequence_time=2;put(a+0x41c,0x40000000);}
+   }
+   rc=gh_enemy202_hit_0020a178(&repeat,enemy,&player,rank,&pc);
+   if(rc)fprintf(stderr,"MD4 retake pc%X phase%u rc%d\n",pc,repeat.phase,rc);
+   C(!rc&&repeat.phase==5&&repeat.reacted&&word(a+0x2f4)==0x10701&&word(a+0x548)==74&&
+     !word(a+0x17ac)&&word(a+0x17b4)==12&&word(a+0x16e8)==score&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    goto release_contact;
   }
   rc=gh_enemy202_hit_0020a178(&next,enemy,&player,rank,&pc);
