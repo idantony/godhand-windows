@@ -930,17 +930,23 @@ static int owned_reaction_invocation(const gh_enemy_actor *enemy)
  return owned_reaction_invocation_flags(enemy,2u);
 }
 
-static int registered_r103_md2_take_owner_flags(const gh_enemy_actor *enemy,
- const gh_hitarea_object *body,const gh_title_player_view *player,unsigned allowed)
+static int registered_r103_md2_take_mode(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player,unsigned allowed,unsigned heat)
 {
  const gh_enemy_entry *entry=&enemy->entry;
  const uint8_t *p=entry->object.view.bytes;
  return r103_arena_em0a(enemy,p)&&entry->initialize.model.occurrence==2&&
     gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
-    registered_player_take(enemy,body,player,0x204)&&!word(p+0x6ec)&&
+    registered_player_take_mode(enemy,body,player,0x204,heat)&&!word(p+0x6ec)&&
     !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers)&&
     !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     owned_reaction_invocation_flags(enemy,allowed);
+}
+
+static int registered_r103_md2_take_owner_flags(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player,unsigned allowed)
+{
+ return registered_r103_md2_take_mode(enemy,body,player,allowed,0);
 }
 
 static int registered_r103_md2_take_owner(const gh_enemy_actor *enemy,
@@ -2371,13 +2377,16 @@ static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
  return arena_motion_sample(m,p,row,10,4,0x900);
 }
 
-static int r105_md2_heat_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+static int md2_heat_strike_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
  const gh_title_player_view *player)
 {
- return enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
+ const int regular=enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
     enemy->entry.request.dependency_kind==0x20a&&!enemy->entry.request.dependency_flags&&
     registered_player_take_mode(enemy,body,player,0x202,1)&&
-    (word(player->bytes+0x15f4)&0x10u)&&gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)&&
+    gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b);
+ if(!regular&&(!player||!enemy->entry.object.view.bytes||
+    !registered_r103_md2_take_mode(enemy,body,player,2,1)))return 0;
+ return (word(player->bytes+0x15f4)&0x10u)&&
     ((half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12)||
      square_combo_packet(body));
 }
@@ -2414,7 +2423,7 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
  if(!enemy->entry.b.work||enemy->entry.b.work->room!=0x105||word(p+0x2f4)!=0x11500||
     word(p+0x16d4)!=0x08000400u||!owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- const int heat=r105_md2_heat_take(enemy,body,player);
+ const int heat=md2_heat_strike_take(enemy,body,player);
  const unsigned flags=half(p+0x3ac);
  if(flags&1u)
     return heat&&word(p+0x16d0)==0x04300002u&&md2_heat_critical_sample(m,p,body->bytes);
@@ -2448,7 +2457,7 @@ static int md2_heat_landing(const gh_enemy_actor *enemy,const uint8_t *p)
  * is still bound. The active player does not consume a second Give. */
 int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
- if(!enemy||!r105_md2_heat_take(enemy,&enemy->hitareas.units[0],player))return 0;
+ if(!enemy||!md2_heat_strike_take(enemy,&enemy->hitareas.units[0],player))return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned before=word(p+0x17ac),power=word(p+0x17b4);
@@ -2483,6 +2492,7 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
        !arena_motion_sample(m,p,0x8cc,10,5,flags)))return 0;
  }else if((!arena_motion_sample(m,p,0x828,10,0,0)&&!arena_motion_sample(m,p,0x830,10,0,0)&&
     !arena_motion_sample(m,p,0x930,10,4,0)&&!arena_motion_sample(m,p,0x93c,10,4,0)&&
+    !arena_motion_sample(m,p,0x8d8,10,6,0)&&
     !((flags==0x8800||flags==0||flags==0x10)&&
       (arena_motion_sample(m,p,0x8cc,10,5,flags)||arena_motion_sample(m,p,0x8e4,10,7,flags)))))return 0;
  int32_t damage=0;uint32_t pc=0;
@@ -2769,6 +2779,28 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
 }
 
 /* PL00 114120 submits Give2A with the original shape17 attachment. */
+/* 114120 publishes the centered Give on both sides. The completed
+ * 21D0A0 attack sample remains bound until the reaction takes over. */
+static int arena_md2_activation(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!registered_r103_md2_take_mode(enemy,body,player,2,1)||!centered_heat_give(player)||
+    word(player->bytes+0x2f4)!=0x10800u||word(player->bytes+0x15f4)!=0x10||
+    half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=5||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ if(word(p+0x2f4)!=0x11500u&&!(word(p+0x2f4)==0x101u&&half(p+0x54a)&&
+    word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17b4)==5))return 0;
+ static const uint16_t samples[][2]={{0x8cc,5},{0x8d8,6},{0x8e4,7},{0x8f0,4},
+    {0x918,4},{0x924,4},{0x930,4},{0x93c,4}};
+ for(size_t i=0;i<sizeof(samples)/sizeof(samples[0]);++i)
+    if(arena_motion_sample_flags(m,p,samples[i][0],10,m->flags,samples[i][1],0)||
+       (samples[i][0]==0x8e4&&arena_motion_sample_flags(m,p,0x8e4,10,m->flags,7,0x8800)))return 1;
+ return 0;
+}
+
 static int r103_heat_activation_contact(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -2780,7 +2812,8 @@ static int r103_heat_activation_contact(const gh_enemy_actor *enemy,
         player->bytes[0x1684]==1&&enemy->entry.b.init->heat[0x10]&&
         (word(player->bytes+0x15f4)&0x10u)&&
         (r103_first_wave_em00(enemy)||r103_boss_player_strike_target(enemy,target)||side_em02||
-         r101_wave4_em27(enemy,target)||registered_default_heat_activation(enemy,player));
+         r101_wave4_em27(enemy,target)||registered_default_heat_activation(enemy,player)||
+         arena_md2_activation(enemy,player));
 }
 
 static int back_circle_contact(const gh_enemy_actor *enemy,
@@ -2817,8 +2850,10 @@ static int registered_md2_exhaustion(const gh_enemy_actor *enemy,const uint8_t *
  const gh_title_player_view *player)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
- if(enemy->entry.b.work->room!=0x105||word(p+0x564)!=0x20a||
-    !registered_md2_player_ledger(enemy,&enemy->hitareas.units[0],player)||!centered_heat_give(player)||
+ const int arena=r103_arena_em0a(enemy,p);
+ if(word(p+0x564)!=0x20a||!centered_heat_give(player)||
+    (arena?!registered_r103_md2_take_owner(enemy,&enemy->hitareas.units[0],player):
+     enemy->entry.b.work->room!=0x105||!registered_md2_player_ledger(enemy,&enemy->hitareas.units[0],player))||
     !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     (word(p+0x16d0)&~0x200u)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
     p[0x17c3]>1||(!arena_motion_sample_flags(m,p,0x9d0,2,2u*p[0x17c3],0,0)&&
@@ -2837,8 +2872,9 @@ static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
  const uint8_t *p=enemy->entry.object.view.bytes;const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const int exchanged=enemy->entry.b.work->room==0x102&&registered_em27_contact_owner(enemy,p)&&
     half(p+0x640)==4&&!p[0x1650]&&(word(p+0x16c4)==0||word(p+0x16c4)==2);
- return registered_player_ledger(enemy,body,player)&&player->size>0x1684&&
-    word(player->bytes+0x2f4)==0x00010900&&player->bytes[0x1684]==1&&
+ const int arena=r103_arena_em0a(enemy,p);
+ return (arena?registered_player_take(enemy,body,player,0x204):registered_player_ledger(enemy,body,player))&&
+    player->size>0x1684&&word(player->bytes+0x2f4)==0x00010900&&player->bytes[0x1684]==1&&
     (word(player->bytes+0x15f4)&0x10u)&&half(body->bytes+0x46)==0x2a&&
     half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5&&
     (registered_default_heat_owner(enemy)||exchanged||registered_md2_exhaustion(enemy,p,player)||
@@ -6101,6 +6137,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int default_activation=heat_contact&&enemy->entry.request.object_kind==0x202&&
         (enemy->entry.request.dependency_kind==0x200||enemy->entry.request.dependency_kind==0x203)&&
         half(player->bytes+0x2f4)==0x0800;
+    const int md2_activation=heat_contact&&r103_arena_em0a(enemy,p)&&half(player->bytes+0x2f4)==0x0800;
+    const int arena_expiry=heat_contact&&r103_arena_em0a(enemy,p)&&half(player->bytes+0x2f4)==0x0900;
+    if((md2_activation||arena_expiry)&&call->phase<5&&(!rank||rank>3||
+       word(p+0x2f4)!=(md2_activation?0x11500u:0x10101u)||
+       !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
+       (call->phase<3?(half(p+0x54a)<=5||(rank==3&&word(p+0x16e8)>195)):
+          (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5))))
+        return stop(frontier,0x20a178);
     const int card_activation=default_activation&&word(p+0x564)==0x227&&enemy->entry.request.entry_number==9;
     if(card_activation&&call->phase<5&&(word(p+0x2f4)!=0x11600u||!(number(p+0x17cc)<=0)||
        (!call->phase&&half(p+0x17ca)&&(half(p+0x3ac)&0x100u))))return stop(frontier,0x20a178);
@@ -6500,7 +6544,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !(word(p+0x16d4)&0x100040u);
     const int heat_landing=rank==2&&effect==0x12&&source==player&&dependency==0x20a&&
         word(p+0x2f4)==0x10701&&body->state->heat[0x10]&&
-        r105_md2_heat_take(enemy,body,player)&&md2_heat_landing(enemy,p);
+        md2_heat_strike_take(enemy,body,player)&&md2_heat_landing(enemy,p);
     const unsigned md2_contact=heat_landing?MD2_GROUNDED_FALL:enemy->entry.request.object_kind==0x204?
         registered_r103_md2_reaction_take(enemy,body,player,rank):
         registered_md2_ground_contact(enemy,body,player,rank);
@@ -6568,7 +6612,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
                 __LINE__,call,&enemy->entry,body,source,player,rank);
     }
-    const int md2_amplified=arena_md2_amplified||
+    /* Active Heat leaves the retained Give12 doubled at 20A578.
+     * 28FB88 then applies a second multiplier to HP only. 20BF04
+     * tests the sampled SEQ100 to choose the falling reaction. */
+    const int arena_heat_critical=effect==0x12&&rank==3&&r103_arena_em0a(enemy,p)&&
+        word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
+        (call->phase||!half(p+0x17ca))&&md2_heat_strike_take(enemy,body,player)&&
+        md2_heat_critical_sample(&enemy->motion.motion,p,body->bytes);
+    const int md2_amplified=arena_heat_critical||arena_md2_amplified||
         (rank==2&&dependency==0x20a&&r105_md2_amplified_take(enemy,body,player))||
         (rank==1&&word(p+0x16d4)==0x08000400u&&
         ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&
@@ -6703,7 +6754,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||opening_square_pressure)&&p[0x17bd]==1&&rank>=3)||
+        if(word(p+0x17ac)&&(((triangle||opening_square_pressure||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
                             (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
@@ -6822,10 +6873,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * 1601-before-step4, status and SEQ branches guarded; do not
              * impose an observed attack/reaction state on this common arm.
              * Preserve the published contact and completed damage prefix. */
-            const int registered_standing=(boss_strike||registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))&&
+            const int registered_standing=(boss_strike||md2_activation||registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))&&
                 !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
                 !(status&0x00080040u)&&(int16_t)half(p+0x54a)>0&&
-                (status&status_mask)==(boss_strike?0x1000u:0u)&&
+                (status&status_mask)==(boss_strike?0x1000u:md2_activation?0x400u:0u)&&
                 gh_enemy_entry_model_is_registered(standing_model)&&
                 enemy->motion.motion.b.model==standing_model&&
                 standing_resource->file_extent_known&&

@@ -244,7 +244,7 @@ static int registered_md2_square_input(const gh_enemy202_move *s,const uint8_t *
     !positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]||p[0x2f7]||p[0x17c3])return 0;
  /* 20A4CC doubles the final six-point Square as well. The retained
   * Give, not an independent power list, determines the reaction. */
- if(!arena&&gh_enemy_md2_heat_reaction(s->enemy,s->player))return 1;
+ if(gh_enemy_md2_heat_reaction(s->enemy,s->player))return 1;
  if(!arena&&word(p+0x17b4)==5&&gh_enemy_heat_exhaustion_post(s->enemy,p,s->player))return 1;
  if(arena){
     if(half(p+0x3ac)==0x900)return gh_enemy_r103_md2_amplified_square_move(s->enemy,s->player);
