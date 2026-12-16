@@ -692,6 +692,28 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(gh_enemy202_hit_0020a178(&next,enemy,&player,rank,&pc)&&pc==0x20a178&&!next.phase&&
     word(a+0x548)==0x3e004a&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   m->original_call.candidate_offset--;
+  if(row==0x6a4){
+   put(a+0x548,0x6004a);put(a+0x17ac,18);
+   rc=gh_enemy202_hit_0020a178(&next,enemy,&player,rank,&pc);
+   C(!rc&&next.phase==5&&next.reacted&&word(a+0x17ac)==6&&word(a+0x17b4)==12&&word(a+0x548)==74&&
+     word(a+0x2f4)==0x701);
+   expected=b->entry.init->random;
+   release=(turn_release_probe){.pause=1};memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
+   gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
+   put(a+0x17ac,13);
+   C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.frontier==0x24c0f0&&!fall.state1_phase);
+   put(a+0x17ac,6);m->original_call.flags^=2;
+   C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.frontier==0x24c0f0&&!fall.state1_phase);
+   m->original_call.flags^=2;
+   rc=gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes);
+   if(fall.frontier!=0x306200)fprintf(stderr,"MD4 fall%X phase%u rc%d\n",fall.frontier,fall.state1_phase,rc);
+   C(rc&&fall.frontier==0x306200&&fall.reaction_resource_offset==0x5e0&&fall.state1_phase==7&&release.sentinel_calls==1);
+   release.pause=0;
+   C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.state1_phase==8&&
+     release.sentinel_calls==2&&m->motion.offset==word(resource->bytes+0x5e0)&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   goto release_contact;
+  }
   rc=gh_enemy202_hit_0020a178(&next,enemy,&player,rank,&pc);
   if(rc||!next.reacted)fprintf(stderr,"MD4 repeat row%X pc%X rc%d phase%u state%X hp%u\n",
     row,pc,rc,next.phase,word(a+0x2f4),word(a+0x548)>>16);

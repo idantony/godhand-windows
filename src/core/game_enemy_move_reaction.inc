@@ -802,6 +802,8 @@ static int registered_default_square_reaction(const gh_enemy202_move *s,const ui
 /* 24DCD8 selects 784/78C for the unarmed 202 and 203 pair.
  * 24E74C selects the common 540 for a rear hit. Keep the interrupted
  * melee binding only until the reaction installs its own pair. */
+static int registered_default_fall_call(const gh_enemy202_move *,const uint8_t *);
+
 static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_actor *enemy=s->enemy;
@@ -810,8 +812,15 @@ static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
        !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
        enemy->timers.held||enemy->timers.loose||enemy->timers.room_weapon_factory||
        enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||enemy->timers.room_weapon_drop_stage||
-       !positive_hp(p)||half(p+0x2f4)!=0x101||p[0x2f7]||p[0x17c3]||
-       word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17ac)>half(p+0x548))return 0;
+       p[0x2f7]||p[0x17c3]||word(p+0x17b4)!=12||word(p+0x17ac)>half(p+0x548))return 0;
+    /* The unarmed 202 arm of 253DE8 reaches the same 5E0 call as
+     * 203. After release only the new fall can witness the transition. */
+    if(!half(p+0x54a)&&half(p+0x2f4)==0x701&&p[0x2f6]<=1){
+        if(word(p+0x17ac)>12)return 0;
+        if(p[0x2f6]||s->state1_phase>=7)return registered_default_fall_call(s,p);
+        return word(p+0x17ac)&&gh_enemy_md4_interrupted_sample(enemy);
+    }
+    if(!positive_hp(p)||half(p+0x2f4)!=0x101||word(p+0x17ac)!=half(p+0x54a)+12u)return 0;
     if(p[0x2f6]==1)return completed_registered_motion_call(s,0,2,0)&&
         (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c));
     if(p[0x2f6]==3)return completed_registered_motion_call(s,0,2,0x40)&&bound_recovery_row(s,0x540);

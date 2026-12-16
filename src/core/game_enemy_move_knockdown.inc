@@ -1,5 +1,4 @@
 static int registered_unarmed_fall(const gh_enemy202_move *,const uint8_t *);
-static int registered_default_fall_call(const gh_enemy202_move *,const uint8_t *);
 
 /* Original 253DE8 and 254450 use the same lethal landing selection. */
 static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uint8_t *p)
