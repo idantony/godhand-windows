@@ -1340,6 +1340,12 @@ static int transform_recoil_row(const gh_actor_motion_bindings *b,size_t motion,
  return 0;
 }
 
+int gh_actor_motion_bound_transform_fall(const gh_actor_motion *m)
+{
+ return bound_zero_start_call(m,5)&&!m->flags&&
+    registered_transform_row(&m->b,0x5e0,m->motion.offset,m->sequence_offset);
+}
+
 int gh_actor_motion_bound_transform_recoil(const gh_actor_motion *m,int landing)
 {
  return bound_zero_start_call(m,landing?5:2)&&

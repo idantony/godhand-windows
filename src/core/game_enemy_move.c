@@ -2202,11 +2202,13 @@ static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint
     const unsigned n=half(seq+0x16);
     if(!n||n>2||offset<0x20||offset>size||size-offset<n*12||seq[0x1c]!=1)return NULL;
     const uint8_t *rec=seq+offset;
+    const int fall=!s->enemy&&s->pending_ai_pc==0x253de8;
+    if(fall&&(n!=1||rec[8]!=2))return NULL;
     if(s->enemy&&(n!=1||rec[8]!=(p[0x2f6]==3&&!p[0x2f7]?1:2)))return NULL;
     for(unsigned i=0;i<n;i++){
         const uint8_t *r=rec+12*i;
         if(word(r)!=UINT32_MAX||r[7]!=0x58||(r[8]!=1&&r[8]!=2)||r[9]||r[10]!=1||
-           half(r+4)!=(i?20u:r[8]==1?0u:1u)||r[8]!=rec[8])return NULL;
+           half(r+4)!=(fall?13u:i?20u:r[8]==1?0u:1u)||r[8]!=rec[8])return NULL;
     }
     return rec;
 }
@@ -2684,6 +2686,9 @@ static int bound_em0a_charge_followup(const gh_enemy202_move *s,const uint8_t *p
 
 static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const uint8_t *p)
 {
+    /* A transformed actor owns a registered entry but no ordinary enemy.
+     * The fall can queue its root effect after switching to the flip. */
+    if(!s->enemy)return gh_enemy_sequence_effects_0014fb48(s);
     const unsigned count=half(p+0x3ae);
     if(count>8)return stop(s,0x14fb48,GH_ACTOR_MOTION_BOUNDS);
     const int em0a_formation=s->pending_ai_pc==0x23a950&&word(p+0x564)==0x20a&&

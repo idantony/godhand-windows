@@ -548,6 +548,28 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     }
     TM_CHECK(seen==3);
    }
+   /* 253DE8 queues SEQ 58:02 on the same sample as a 1401 recovery.
+    * With no effect pool the second attempt must stop at the same call. */
+   tf_put(a+0x2f4,0x1401);tf_put(a+0x3ac,0x1020c);
+   tf_put(a+0x3b0,0x258);tf_put(a+0x3b4,UINT32_MAX);tf_put(a+0x3b8,0x100);
+   fall.state1_phase=14;fall.substate67_stage=9;
+   TM_CHECK(gh_actor_motion_bound_transform_fall(&wait));
+   gh_effect_create_call root_fx={0};
+   const gh_effect_create_request root_request={.actor=&e->object.view,.bank=0x58,.index=2,.mode=-1,.selector=-1};
+   wait.original_call.candidate_offset++;
+   TM_CHECK(gh_effect_create_transform_part0_00306900(&root_fx,&root_request,model)==GH_EFFECT_UNSUPPORTED&&!root_fx.active);
+   TM_CHECK(!gh_actor_motion_bound_transform_fall(&wait));
+   wait.original_call.candidate_offset--;
+   TM_CHECK(!gh_effect_create_transform_part0_00306900(&root_fx,&root_request,model)&&
+      root_fx.active&&root_fx.configuration_death_part_zero==3);
+   const gh_game_mt saved=init->random;
+   for(unsigned retry=0;retry<2;++retry){
+    int rc=gh_enemy_devil_move_00208be0(&fall,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes);
+    if(fall.frontier!=0x306528)fprintf(stderr,"Devil root pc%X phase%u rc%u\n",fall.frontier,fall.state1_phase,rc);
+    TM_CHECK(rc==GH_ACTOR_MOTION_UNSUPPORTED&&!fall.death_effect_create.active&&
+      fall.frontier==0x306528&&!fall.death_effect_cursor&&
+      !memcmp(&saved,&init->random,sizeof(saved)));
+   }
    model->motion_owner=prior;*init=*paused;free(paused);memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
   }
   /* Original CD00 own220 counter restores HP and selects1200/p1. */

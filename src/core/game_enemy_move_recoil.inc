@@ -514,6 +514,8 @@ static int registered_md1_swing_recoil(const gh_enemy202_move *s,const uint8_t *
 
 static int registered_devil_recoil_motion(const gh_enemy202_move *s)
 {
+    if(s->pending_ai_pc==0x253de8)
+        return registered_devil_resource(s)&&gh_actor_motion_bound_transform_fall(s->runtime.motion);
     if(s->pending_ai_pc==0x2508d8)
         return registered_devil_resource(s)&&
             (gh_actor_motion_bound_transform_wall(s->runtime.motion,0)||
