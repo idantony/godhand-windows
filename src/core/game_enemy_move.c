@@ -12154,9 +12154,14 @@ static int registered_unarmed_em0a_grab(const gh_enemy202_move *s,const uint8_t 
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&bound_attack_pair(s,rows,1);
 }
 
-static int registered_unarmed_em0a_attack(const gh_enemy202_move *s,const uint8_t *p)
+static int bound_em0a_melee_pair(const gh_enemy202_move *s)
 {
     static const uint16_t rows[]={0x93c,0x8d8,0x918,0x8cc,0x924,0x930,0x8f0,0x8e4};
+    return bound_attack_pair(s,rows,sizeof(rows)/sizeof(rows[0]));
+}
+
+static int registered_unarmed_em0a_attack(const gh_enemy202_move *s,const uint8_t *p)
+{
     if(p[0x2f6]>1||p[0x2f7]||!registered_em0a_locomotion_owner(s,p)||
        s->enemy->timers.room_weapon_factory||!registered_own_motion_resource(s))return 0;
     if(s->pending_ai_pc==0x231ac0||s->pending_ai_pc==0x232500){
@@ -12171,7 +12176,7 @@ static int registered_unarmed_em0a_attack(const gh_enemy202_move *s,const uint8_
     if(!p[0x2f6])return 1;
     const uint16_t flags=s->runtime.motion->original_call.flags;
     return !(flags&~2u)&&registered_motion_invocation(s,0,10,flags,0,1)&&
-        bound_attack_pair(s,rows,sizeof(rows)/sizeof(rows[0]));
+        bound_em0a_melee_pair(s);
 }
 
 /* Original21A654 default selector for registered unarmed MD0. The phase1
@@ -12207,8 +12212,20 @@ static int arena_em00_unarmed(const gh_enemy202_move *s,const uint8_t *p)
  * Only share this continuation, not their opening or movement selectors. */
 static int arena_melee_followup(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->pending_ai_pc!=0x21a538||half(p+0x2f4)!=0x1500||p[0x2f6]!=1||p[0x2f7])return 0;
+    const int wide=s->pending_ai_pc==0x232500&&word(p+0x564)==0x20a&&half(p+0x2f4)==0x4500;
+    if((!wide&&(s->pending_ai_pc!=0x21a538||half(p+0x2f4)!=0x1500))||p[0x2f6]!=1||p[0x2f7])return 0;
     if(word(p+0x564)==0x203)return arena_unarmed_pair_owner(s,p,1)&&bound_unarmed_melee_pair(s);
+    /* 21D0A0..21D194 selects the MD2 pair. Reuse the original
+     * post-Give gate at 21FC4C even after the charge has ended. */
+    if(word(p+0x564)==0x20a){
+        const gh_enemy_entry *entry=s->runtime.entry;
+        const uint16_t flags=s->runtime.motion->original_call.flags;
+        return entry->object.view.bytes==p&&positive_hp(p)&&!word(p+0x6ec)&&
+            gh_effect_registered_em0a_charge_owner(&entry->initialize.model.model,&entry->object.view)&&
+            !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
+            registered_own_motion_resource(s)&&
+            (wide?bound_attack_pair(s,(const uint16_t[]){0x8f0},1):bound_em0a_melee_pair(s));
+    }
     if(!arena_em00_unarmed(s,p))return 0;
     const uint16_t flags=s->runtime.motion->original_call.flags;
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
@@ -12701,9 +12718,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 motion&&motion->b.model&&motion==motion->b.model->motion_owner&&
                 gh_effect_registered_em27_long_source(motion->b.model,&runtime->entry->object.view)&&
                 completed_interval_sample(motion,p,6);
-            const int followup=canonical_attack||registered_melee||long_em27||arena_melee_followup(s,p)||
+            const int arena_melee=arena_melee_followup(s,p);
+            const int followup=canonical_attack||registered_melee||long_em27||arena_melee||
                 r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
-            if((timed&&((!default_attack&&!em0a&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&!registered_melee&&word(p+0x5fc))||
+            if((timed&&((!default_attack&&!em0a&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&!registered_melee&&!arena_melee&&word(p+0x5fc))||
                (heat_category(s)>=3&&(hit_flags&0x10u)&&!followup))
                 return stop(s,0x21f8f8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(timed&&r200_em0c){
@@ -12726,9 +12744,17 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
          * Devil activation flag before 262AA8 can choose a follow-up. */
         int left_attack=0;
         if(heat_category(s)>=3&&(half(p+0x3ac)&0x10u)){
-            if(!s->player||!s->player->bytes||s->player->size<0x15f8)
+            /* 233184 uses 26F1D8's timer before the selector. The
+             * activation interrupt belongs to the 21FC4C attack. */
+            if(wide_kick&&arena_em0a){
+                if(!arena_melee_followup(s,p))return stop(s,0x233184,GH_ACTOR_MOTION_UNSUPPORTED);
+                if(!(number(word(p+0x17cc))>0.0f)&&!p[0x1864]){
+                    gh_actor_motion_status status=attack_choice_00262aa8(s,p,&left_attack);
+                    if(status)return status;
+                }
+            }else if(!s->player||!s->player->bytes||s->player->size<0x15f8)
                 return stop(s,0x12c530,GH_ACTOR_MOTION_BOUNDS);
-            if(word(s->player->bytes+0x15f4)&0x1000u){
+            else if(word(s->player->bytes+0x15f4)&0x1000u){
                 enemy_decision(p,0,0x6c,0);
                 left_attack=1;
             }else if(!p[0x1864]){

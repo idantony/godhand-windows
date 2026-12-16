@@ -71,7 +71,7 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
  gh_object_opacity_environment opacity={init,&camera,&player.view,1};
  m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
- const unsigned row=stamp==2?0x19c:stamp==3?0x18c:0x6dc;
+ const unsigned row=stamp==2?0x19c:stamp==3?0x18c:stamp==4?0x8cc:stamp==5?0x8f0:0x6dc;
  gh_actor_motion_call bind={0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),
   word(r.bytes+row+4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
@@ -96,6 +96,23 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
    CHECK(!status&&move.original_returned&&word(p+0x2f4)==0x6c00);
   }
   CHECK(!memcmp(&init->random,&random,sizeof(random)));
+ }
+ if(stamp==5){
+  /* The same 8F0 clip in 45 checks the timer instead of activation. */
+  *m=active;memcpy(p+0x2f4,&(uint32_t){0x14500},4);
+  memcpy(p+0x3ac,&(uint16_t){0x10},2);memcpy(p+0x17cc,&(float){12.0f},4);
+  memcpy(p+0x5fc,&(uint32_t){1},4);memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
+  /* A running timer already owns its stun emitters. A clear latch
+   * would ask the separate 268508 effect fixture to construct them. */
+  memcpy(p+0x16d0,&(uint32_t){word(p+0x16d0)|0x80u},4);
+  p[0x1864]=0;
+  gh_enemy202_move wide={.stage=10,.pending_ai_pc=0x232500,.substate67_stage=166,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&wide,&opacity));
+  gh_actor_motion_status result=gh_enemy202_move_00208be0(&wide,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes);
+  if(result)fprintf(stderr,"MD2 wide call pc%08x status%u state%x stage%u\n",wide.frontier,result,word(p+0x2f4),wide.substate67_stage);
+  CHECK(!result);
+  CHECK(wide.original_returned&&word(p+0x2f4)==0x14500&&!(word(p+0x16d4)&0x400u)&&
+    !memcmp(&init->random,&random,sizeof(random)));
  }
  if(stamp>=6){
   memcpy(p+0x2f4,&(uint32_t){0x7000},4);
@@ -127,8 +144,8 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
    }
    memcpy(p+0x570,&(uint16_t){65535},2);
   }
- }else{
- /* A linked ally can choose 65 after the attack. Stop at the real
+ }else if(stamp<=3){
+ /* An MD0 ally can choose 65 after the attack. Stop at the real
   * voice call and ensure a stale C1 cannot consume the pending cue. */
  memcpy(p+0x2f4,&(uint32_t){0x6500},4);
  p[0x17c3]=0;m->b.sound=NULL;

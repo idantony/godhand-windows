@@ -1069,7 +1069,7 @@ int main(int argc,char **argv)
     CHECK(!check_r103_ground_charge(owner,init));
     CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size));
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
-    for(unsigned i=2;i<=7;i++)if(i<=3||i>=6)CHECK(!check_r103_melee_followup(owner,init,i));
+    for(unsigned i=2;i<=7;i++)CHECK(!check_r103_melee_followup(owner,init,i));
     for(unsigned i=2;i<=3;i++)CHECK(!check_r103_md0_guard_retake(owner,init,i));
     for(unsigned i=6;i<=7;i++)CHECK(!check_r103_md1_critical(owner,init,i,disc));
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
