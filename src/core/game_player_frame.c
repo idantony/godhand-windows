@@ -1428,7 +1428,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
          w(source->bytes+0x1874)==40&&w(source->bytes+0x1878)==0x3e))));
    /* 41B950 and 41B968 both dispatch to 109A04. Use the committed
     * Take37/3D power, already scaled at 260C4C, even after the AI advances. */
-   const gh_actor_model *em00_take=source_kind==0x204&&dependency==0x200?
+   const gh_actor_model *em00_take=source_kind==0x204&&(dependency==0x200||dependency==0x227)?
      gh_enemy_ems_r103_em00_take_model(b->enemies,source):NULL;
    const int arena_em00_owner=em00_take&&em00_take->work==b->work&&
      em00_take->enemy_entry->b.init==b->init;
@@ -1440,8 +1440,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 109928's original 3E dispatch splits the committed Take power at
     * 1099E0 before calling 12C0F8. 230F20's Give has already been scaled;
     * the registered source may have advanced its AI before this consumer. */
-   const int arena_fall_take=source_kind==0x204&&s->pending_damage_kind==0x3e&&
-     half(take+0x46)==0x3e&&w(take+0x60)==3&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+   /* The balcony attack uses the adjacent 3F dispatch with the same
+    * quarter retained. Authenticate the exchanged MD0 before accepting it. */
+   const int arena_fall_take=source_kind==0x204&&
+     (s->pending_damage_kind==0x3e||(s->pending_damage_kind==0x3f&&arena_em00_owner&&dependency==0x227))&&
+     half(take+0x46)==s->pending_damage_kind&&w(take+0x60)==3&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      take_power>0&&take_power<=INT32_MAX&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u)&&
      (arena_em00_owner||arena_em03_owner||registered_arena_boss_source(b,source,stamp));
@@ -1903,6 +1906,21 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     put(p+0x5f8,w(p+0x5f8)+150u);
     put(p+0x5f4,w(p+0x5f4)+100u);
     p[0x2f4]=1;p[0x2f5]=3;p[0x2f6]=p[0x2f7]=0;
+   }
+  }else if(kind==0x3f){
+   /* Both jump tables draw exactly once. 109EC8 selects death 2..4,
+    * while 10A1C4 adds the standing stagger and selects fall 3..5. */
+   const int dead=(int16_t)half(p+0x54a)<=0;
+   if(dead||!(w(p+0x15f4)&0x800u)){
+    uint32_t entry,draw;
+    if(!elf_word(b,(dead?0x41ba70u:0x41baf0u)+4*(kind-0x37),&entry)||
+       entry!=(dead?0x109ec8u:0x10a1c4u))
+     return fail(s,dead?0x109de8:0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);
+    if(gh_game_mt_next_0030f348(&b->init->random,&draw))
+     return fail(s,0x31cfe0,GH_PLAYER_FRAME_UNSUPPORTED);
+    if(!dead){put(p+0x5f8,w(p+0x5f8)+150u);put(p+0x5f4,w(p+0x5f4)+100u);}
+    p[0x2f4]=dead?2:1;p[0x2f5]=dead?1:3;p[0x2f6]=0;
+    p[0x2f7]=(uint8_t)((dead?2:3)+draw%3u);
    }
   }else if(kind==0x41||kind==0x42||kind==0x45){
    static const uint32_t lethal_entries[]={0,0x109e28,0x109e40,0,0,0x109e90};

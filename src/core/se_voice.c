@@ -1000,7 +1000,10 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
       v->model->work&&v->model->work->room==0x200&&root->size>0x1650&&
       h(actor+0x2fe)==0x201&&dependency==0x200&&h(actor+0x640)==2&&!actor[0x1650]&&
       w(actor+0x2f4)==0x00011500u;
-  if(h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!r200_em00_stamp2)return 0;
+  /* TXE0 changes the local bank to EM27 but keeps the EM04 root.
+   * Only the validated local SEQ may reuse this descriptor family. */
+  const int balcony=em27&&registered_local&&gh_enemy_entry_model_is_r103_balcony(v->model);
+  if(h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!r200_em00_stamp2&&!balcony)return 0;
  }else if(!root&&!v->combat_profile)return 0;
  const int random_variant=program==request&&!direct_five&&(!(em02||em0f)||program==4);
  const unsigned variants=random_variant?0x10185u:0x10085u;
@@ -1046,8 +1049,27 @@ static int r103_paired_attack_voice_profile(const struct voice *v,int16_t bank,i
 
 /* Resolve the live dependency bank for recovery cues and SEQ program 10. */
 /* The default recovery family carries the same fixed local cue in its own row3E4. */
+/* The EM04 MD0 uses the original five 6C rows. Check local 0A/0B
+ * against the originating row, including the second record on 3D4. */
+static int balcony_recovery_record(const gh_sequence_sound_proof *proof)
+{
+ if(!proof||proof->source_bank!=1||proof->bank!=1||proof->source_program!=proof->program||
+    proof->variations||proof->source_flags||proof->resource_bytes<0x3e4||
+    !gh_enemy_entry_model_is_r103_balcony(proof->model))return 0;
+ const gh_actor_motion *m=proof->model->motion_owner;
+ if(!m||m->motion.bytes!=proof->resource||m->motion.size!=proof->resource_bytes)return 0;
+ static const uint16_t rows[][4]={{0x3c4,10,0,2},{0x3cc,11,0,9},{0x3d4,10,1,17},{0x3dc,11,0,6}};
+ for(size_t i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
+  const uint16_t *r=rows[i];
+  if(proof->program==r[1]&&proof->record_index==r[2]&&h(m->pending_sound.sequence_record)==r[3]&&
+     m->motion.offset==w(proof->resource+r[0])&&proof->sequence_offset==w(proof->resource+r[0]+4))return 1;
+ }
+ return 0;
+}
+
 static int default_recovery_record(const gh_sequence_sound_proof *proof)
 {
+ if(balcony_recovery_record(proof))return 1;
  if(!proof||proof->source_bank!=1||proof->bank!=1||proof->source_program!=0x10||
     proof->program!=0x10||proof->variations||proof->source_flags||proof->record_index||
     proof->resource_bytes<0x3ec)return 0;
@@ -1318,7 +1340,9 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
   }
   const int arena_em03=r103_em03_voice_actor(v)&&h(root->bytes+0x2f4)==0x6c00&&
       root->bytes[0x2f6]==1;
-  if(h(root->bytes+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03)return 0;
+  const int balcony=v->sequence_default_recovery&&v->sequence_recovery_dependency==0x227&&
+      gh_enemy_entry_model_is_r103_balcony(v->model);
+  if(h(root->bytes+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!balcony)return 0;
   if(dependency==0x20a){
    if(program==0x10||v->part_index!=-1||!v->model->work||root->size<0x16c8||
       root->bytes[0x2f6]!=1)return 0;
@@ -6457,10 +6481,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    if(v->sequence_core_ae||v->sequence_core_aa||v->sequence_core_a0||v->sequence_core_attack||v->sequence_core_turn||v->sequence_landing_impact)
     v->sequence_resource=origin->resource;
   }
-  if(resolved_origin&&part==-1&&program==0x10&&default_recovery_record(origin)&&
-     gh_enemy_entry_model_is_registered(model)&&h(model->root.bytes+0x2fe)==0x202&&
-     (w(model->root.bytes+0x564)==0x200||w(model->root.bytes+0x564)==0x202||
-      w(model->root.bytes+0x564)==0x203)&&
+  if(resolved_origin&&part==-1&&origin&&program==origin->source_program&&default_recovery_record(origin)&&
+     gh_enemy_entry_model_is_registered(model)&&
+     ((h(model->root.bytes+0x2fe)==0x202&&(w(model->root.bytes+0x564)==0x200||
+       w(model->root.bytes+0x564)==0x202||w(model->root.bytes+0x564)==0x203))||
+       gh_enemy_entry_model_is_r103_balcony(model))&&
      (w(model->root.bytes+0x2f4)==0x00016c00u||
       /* The MD4 6B override opens the same original 3E4 and frame-7 cue. */
       (w(model->root.bytes+0x2f4)==0x00016b00u&&w(model->root.bytes+0x564)==0x202&&

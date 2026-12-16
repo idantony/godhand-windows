@@ -954,6 +954,8 @@ int main(int argc,char **argv)
     CHECK(!gh_em_resources_00294ca0(&prefix,&resource_bindings)&&prefix.stage==9&&stop==0);
     CHECK(!gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&bindings,&frontier,&detail)&&!owner&&serial==255);
 
+    const uint8_t full_count=room.active[8];
+    CHECK(full_count==10);
     room.active[8]=8; /* First registered wave; later waves have independent dependencies. */
     /* Activate the original room rows through the same saved-row flag used by
      * existing R103 factory fixtures; preserve their descriptor fields. */
@@ -1095,6 +1097,25 @@ int main(int argc,char **argv)
     for(unsigned stamp=0;stamp<2;stamp++)
         CHECK(!registered_em14_amplified(owner,init,disc,elf,elf_size,&deflect_effects,stamp));
     CHECK(!check_r103_em14_fall_take(owner,init,elf,elf_size,&deflect_effects,disc));
+    /* Reopen the two original deferred rows after the first-wave checks.
+     * SetEm must retain the EM04 MD0 owner while TXE0 selects EM27. */
+    room.active[8]=full_count;
+    for(unsigned stamp=8;stamp<10;++stamp){
+        gh_enemy_ems_set_call set={0};gh_game_title_player *actor=NULL;
+        CHECK(!gh_enemy_ems_set_002952d0(owner,&set,(uint8_t)stamp,&actor,&frontier)&&actor&&set.index==stamp);
+        const gh_actor_model *model=gh_enemy_ems_r103_em00_take_model(owner,&actor->view);
+        CHECK(model&&gh_enemy_entry_model_is_r103_balcony(model)&&word(actor->view.bytes+0x564)==0x227);
+        CHECK(!gh_enemy_ems_unarmed_take_model(owner,&actor->view));
+        uint8_t *p=actor->view.bytes;uint32_t drop=word(p+0x560);
+        memcpy(p+0x560,&(uint32_t){0},4);
+        CHECK(!gh_enemy_ems_r103_em00_take_model(owner,&actor->view));
+        memcpy(p+0x560,&drop,4);
+        p[0x1650]=24;
+        CHECK(!gh_enemy_ems_r103_em00_take_model(owner,&actor->view));
+        p[0x1650]=10;
+        CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,60,0x3f,UINT32_MAX,0,0x3f800000,60,80));
+        CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));
+    }
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));
     puts("PASS R103 registered EM00 Take3D/15 uses existing consumer; owner/clone/parameters and repeated commit guarded");

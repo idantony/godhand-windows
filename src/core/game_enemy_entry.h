@@ -25,6 +25,7 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *);
  * selected room/global holder and authored MD. Does not require a live clip. */
 int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *);
 int gh_enemy_entry_model_is_placed_em27(const gh_actor_model *);
+int gh_enemy_entry_model_is_r103_balcony(const gh_actor_model *);
 int gh_enemy_entry_model_is_r105_em27(const gh_actor_model *);
 int gh_enemy_entry_has_exchange_item(const gh_enemy_entry *);
 int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *);

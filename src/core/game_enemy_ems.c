@@ -211,6 +211,7 @@ const gh_actor_model *gh_enemy_ems_r103_em00_take_model(
     const gh_actor_model *model=registered_unarmed_take_model(owner,view,0x204);
     if(!model)return NULL;
     const gh_enemy_entry *entry=model->enemy_entry;
+    if(entry->request.dependency_flags)return gh_enemy_entry_model_is_r103_balcony(model)?model:NULL;
     return entry->request.dependency_kind==0x200 &&
         (entry->request.entry_number==2 || entry->request.entry_number==3) &&
         gh_enemy204_is_r103_entry(&entry->request,model->work->room) ? model : NULL;

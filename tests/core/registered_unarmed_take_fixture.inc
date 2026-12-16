@@ -62,7 +62,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const unsigned arena_boss=in_arena&&stamp<2;
   const unsigned timed_md2=in_arena&&(stamp==4||stamp==5)&&(kind==0x3d||kind==0x37);
   const unsigned arena_md2=(in_arena&&kind==0x42)||timed_md2;
-  const unsigned split=kind==0x3e||kind==0x42;
+  const unsigned split=kind==0x3e||kind==0x3f||kind==0x42;
   const unsigned deflect=kind==0x49;
   const unsigned charge=kind==0x42&&bank==0&&cue==0xf5;
   const unsigned boss_short=arena_boss&&kind==0x37;
@@ -250,7 +250,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   if(resume_sound)memcpy(raw+0x1620,&(uint32_t){1},4);
   gh_sound_control abort_sound={.flags_ac=0x400000,.flags_b0=0x400000,.initialized=1};
   gh_player_frame_bindings pb = {.player = &player,
-                                 .damage_abort = arena_md2||arena_deflect?arena_take_abort:NULL,
+                                 .damage_abort = arena_md2||arena_deflect||kind==0x3f?arena_take_abort:NULL,
                                  .damage_context = &abort_sound,
                                  .work = bindings->entry.work,
                                  .init = init,
@@ -441,7 +441,21 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
         probe.sounds==3&&probe.successful_sounds==1);
     }
   }
-  if(timed_md2){
+  if(kind==0x3f){
+    gh_game_mt expected=random_before_damage;uint32_t draw;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    const uint32_t reaction=0x301u|((3u+draw%3u)<<24);
+    const uint32_t stagger=word(raw+0x5f4),delay=word(raw+0x5f8);
+    memset(raw+0x1620,0,4);
+    for(unsigned retry=0;retry<2;++retry){
+      CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+        frame.frontier==0x1351d8&&frame.damage_stage==7&&frame.stage==11&&
+        word(raw+0x2f4)==reaction&&word(raw+0x5f4)==stagger+100&&word(raw+0x5f8)==delay+150&&
+        !memcmp(&expected,&init->random,sizeof(expected))&&word(raw+0x160c)==retained&&
+        probe.sounds==2&&probe.successful_sounds==1);
+    }
+    init->random=saved_random;
+  }else if(timed_md2){
     memset(raw+0x1620,0,4);
     CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
       frame.frontier==0x1351d8&&frame.damage_stage==7&&frame.stage==11&&

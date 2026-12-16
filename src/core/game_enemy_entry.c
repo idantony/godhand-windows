@@ -62,6 +62,17 @@ int gh_enemy_entry_has_exchange_item(const gh_enemy_entry *entry)
     word(entry->object.view.bytes,0x560)==entry->exchange_item;
 }
 
+/* 2952D0 admits EM04 entries 8/9. TXE0 publishes EM27 on the same MD0.
+ * Registration ties kind, stamp, runtime dependency and model occurrence
+ * to the original request and verifies the allocation and file generation. */
+int gh_enemy_entry_model_is_r103_balcony(const gh_actor_model *model)
+{
+ if(!model||!model->work||model->work->room!=0x103||!gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return gh_enemy204_is_r103_entry(&entry->request,model->work->room)&&
+    entry->request.appearance==10&&model->root.bytes[0x1650]==10&&gh_enemy_entry_has_exchange_item(entry);
+}
+
 /* Both placements request EM00 on MD0. Registration checks the actual
  * stamp, slot, runtime exchange to EM27 and retained MD resource. */
 int gh_enemy_entry_model_is_placed_em27(const gh_actor_model *model)

@@ -219,6 +219,7 @@ static int registered_boss_stun_actor(const gh_actor_model *model,const gh_title
  * skeleton after the originating Take or motion has been replaced. */
 static int linked_md0_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
+ if(gh_enemy_entry_model_is_r103_balcony(model))return actor==&model->enemy_entry->object.view;
  if(gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
  return gh_enemy_entry_model_is_placed_em27(model)&&actor==&model->enemy_entry->object.view&&
     actor->size>0x1650&&w(actor->bytes+0x564)==0x227;
@@ -1604,7 +1605,8 @@ static int registered_attack_request(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
  if(member==0x31&&model&&model->native_identity==model&&model->work&&
-    (model->work->room==0x101||model->work->room==0x102||model->work->room==0x105))
+    (model->work->room==0x101||model->work->room==0x102||model->work->room==0x105||
+     gh_enemy_entry_model_is_r103_balcony(model)))
   return gh_effect_registered_em27_long_record(model,actor)!=NULL;
  /* Short 144/148 and 19C/1A0 use frame zero. Validate the live
   * original invocation only at emission, before EST takes ownership. */
