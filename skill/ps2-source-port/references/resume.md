@@ -7,13 +7,37 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 surviving the second reinforcement, 2026-12-17
+
+- Keep the separate CPU baselines. D/room-boss438 (85bd9528) is the
+  longer 1 HP route to tick 49708 with both bosses hit. Verify with
+  --r103-twin-hits. D/room-safe442 (73314919) takes the 3D1 heal, dodges
+  the grab, and enters the twin fight with 51 HP. It ends at tick 49084
+  with 20 HP and enemy HP 594/618. No additional device run is claimed.
+- D/room-controls/arena-match.py safe442 run442gA compared 5934 player
+  states, 21022 enemy states and 4866 mapped controls. The full run
+  consumed 15827 inputs and matched 66 sound waits. Stamp 9 reaches zero
+  at 48281. Its final roster appearance is 48822. The changed inputs
+  invalidate timings from the other branch after the pickup.
+- For the lethal EM04 kick, check 138 at +41C. Give12 retains power 12
+  while +17B4 records 24 on SEQ100. The 271CF8 sound request has timers
+  15/10, then 24C0F0 sees 14/9. For twin 221718, check 1B24 on EM14
+  and 138 on EM15, including both rank-specific sequences. Tests exercise
+  the rank-five contacts and their fall on 98be4662.
+- arena-sweep.py checks HEAD before a new launch. Supply --revision with
+  the full intended commit for a frozen checkout. Exclude run443a from
+  comparisons because its base predates the guard fix. Check the contact
+  source at NATIVE_FRONTIER. An environment_hit can be the other airborne
+  twin, giving effect 2E with power one.
+
 ## R103 eight defeats from New Game, 2026-12-17
 
 - D/room-pair437 on 928ade38 is the continuous CPU baseline through
   tick 48740. Run tools/verify-r105-battle.py with --r103-eight.
   D/room-controls/check-arena-history.py checks all eight recordings.
   Both 618 HP bosses are active, Gene has 1 HP, Heat is full and
-  money is 2700. The device receipt still ends at 46467 on 19c80103.
+  money is 2700. D/direct437a/paired-strict.json verifies through 48740
+  with 48585 scene presentations and 90 movie frames.
 - D/room-controls/arena-match.py pair437 case437nA verifies the common
   5590 player updates, 20205 enemy updates and 4297 mapped controls.
   Stamps 8 and 9 last appear at ticks 47812 and 48693. Verify the

@@ -21,6 +21,23 @@ A lower optimization level on the edited file can speed up exploration.
 First compare every sampled state, actor, roster, input, resource and
 stop against an optimized run. Promote with the production settings.
 
+Before queuing a sweep, resolve the intended Git commit in the integration
+worktree. Require the build receipt to match that full commit as well as the
+binary hash. An old executable with its own valid receipt can silently
+reproduce a fixed bug. For an experimental patch, record its digest and the
+base commit separately. Validate both before sharing the probe. Wait for a
+background build to return its identity before deriving dependent jobs.
+A missing revision must never select a historical default. Read-only
+inspection of a pinned past run is independent of the current checkout.
+
+For impact retries, record the last completed sample and the next cursor.
+Read the actual overlapping intervals in the selected SEQ. Some animations
+cross an interval boundary in one update. Retain the hit source and issued
+clip through the sound request, then check which timers have advanced when
+movement consumes the hit. Cover both phases in one test. If the original
+logic issues a new fall clip, verify that clip and the saved damage on
+landing. Requiring the interrupted clip for the whole fall rejects valid play.
+
 ## Promote a short input route to New Game
 
 Anchor a short diagnostic to a full replay by room, player state and RNG.
