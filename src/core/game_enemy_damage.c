@@ -1427,6 +1427,23 @@ int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
 /* 271D5C is issued after the Take replaced the action. Check the actual
  * interrupted swing and committed HP loss before admitting direct CORE01.
  * Later sound updates hold the same resource, not the old actor state. */
+int gh_enemy_em00_critical_post(const gh_actor_model *model)
+{
+ if(!model||!model->work||model->work->room!=0x105||!model->motion_owner||
+    !gh_enemy_entry_model_has_registered_resource(model)||!gh_enemy_entry_model_is_default_counter(model))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ const uint8_t *p=model->root.bytes;
+ const gh_actor_motion *m=model->motion_owner;
+ return p&&p==e->object.view.bytes&&model->root.size>=0x17cc&&
+    e->request.dependency_kind==0x200&&!e->request.dependency_flags&&!e->initialize.model.occurrence&&
+    word(p+0x564)==0x200&&half(p+0x640)==e->request.entry_number&&!word(p+0x6ec)&&
+    word(p+0x2f4)==0x701&&half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+    word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
+    p[0x17b0]==15&&half(p+0x17ca)==10&&(half(p+0x3ac)&0x100u)&&
+    registered_reaction_invocation(e,m,2u)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    md0_attack_sample(m,p,0,1,half(p+0x3ac));
+}
+
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
  if(!gh_enemy_em27_knockdown_owner(model)||!model->motion_owner)return 0;

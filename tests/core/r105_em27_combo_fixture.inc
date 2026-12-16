@@ -101,7 +101,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
- const unsigned stamp=guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
+ const int placed=row==0x150&&triangle;
+ const unsigned stamp=placed?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
  C(room->active[12+stamp*24+0x13]==stamp);
  room->active[8]=(uint8_t)(stamp+1);
  gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=stamp};
@@ -354,6 +355,25 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    puts("PASS R105 escape counter end to flip, paid damage, one mirror draw and release retry");
   }
   printf("PASS R105 exchanged short hold 518 frame %u, live 538 and timer-zero borrow\n",frame);
+  goto release_contact;
+ }
+ if(placed){
+  /* 271D5C follows the actual doubled 20A4CC hit, not an independent
+   * hand-authored critical cue. Play with the audio fixture muted. */
+  put(a+0x548,(74u<<16)|74u);
+  put(a+0x17ac,0);put(a+0x17b4,0);
+  C(flags[frame]==0x180&&word(a+0x2f4)==0x11500);
+  gh_enemy202_hit_call hit={0};
+  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
+  if(result)fprintf(stderr,"placed MD0 kick pc%X phase%u state%X\n",pc,hit.phase,word(a+0x2f4));
+  C(!result&&hit.reacted&&hit.phase==5&&word(a+0x2f4)==0x701&&word(a+0x17b4)==24&&
+    word(a+0x17ac)==74&&(word(a+0x548)>>16)==50);
+  a[0x17b0]=15;
+  C(gh_enemy_em00_critical_post(m->b.model));
+  m->original_call.candidate_offset+=4;C(!gh_enemy_em00_critical_post(m->b.model));
+  m->original_call.candidate_offset-=4;
+  a[0x17b0]--;C(!gh_enemy_em00_critical_post(m->b.model));a[0x17b0]++;
+  C(!arena_critical_voice(enemy,disc,elf,elfBytes));
   goto release_contact;
  }
  if(stamp<2||exchanged_guard){

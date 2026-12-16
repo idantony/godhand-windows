@@ -5077,7 +5077,7 @@ static int registered_critical_birth(const struct voice *v)
     (int16_t)h(a+0x54a)>0&&w(a+0x17ac)==h(a+0x54a)+24u&&
     w(a+0x17ac)<=h(a+0x548))return 1;
  if(e->request.object_kind==0x202&&e->request.dependency_kind==0x200&&
-    gh_enemy_em27_critical_post(m))return 1;
+    (gh_enemy_em27_critical_post(m)||gh_enemy_em00_critical_post(m)))return 1;
  if(e->request.object_kind==0x202&&e->request.dependency_kind==0x203&&
     gh_enemy_em03_swing_critical_post(m))return 1;
  if(e->request.object_kind==0x204&&(r103_em0a_voice_actor(v)||r103_em03_voice_actor(v)))
