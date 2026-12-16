@@ -19,7 +19,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  uint8_t *a=e->object.view.bytes,saved[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
  const gh_game_mt random=e->b.init->random;const gh_core_save_view saved_save=e->b.save;
  const int16_t room=e->b.work->room;
- const uint8_t grab_count=e->b.init->enemies[0x53c];e->b.init->enemies[0x53c]=1;
+ const uint8_t grab_count=e->b.init->enemies[0x53c],second_count=e->b.init->enemies[0x53d];e->b.init->enemies[0x53c]=1;
  uint8_t save[0x20]={0};e->b.save=(gh_core_save_view){save,sizeof(save)};
  _Alignas(16) uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};tf_put(player_bytes+0x548,0x00640064);
  gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xf0};
@@ -165,9 +165,59 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  TM_CHECK(mirror_frames[0]&&mirror_frames[0]==mirror_frames[1]&&mirror_pauses[0]==mirror_pauses[1]);
  TM_CHECK(sound.completed&&sound.calls==2*sound.completed&&pauses==sound.completed);
  printf("PASS registered own220 attack rooms100/102/104 close4/far4.1 levels1/5 mirrors0/1: %u complete native frames, %u SEQ sound retry contracts, real effects/Give/bodyfinish, no wrapper\n",frames,pauses);
+ /* Follow selector 16 on the same registered actor, including the
+  * transition between the three authored effect groups. */
+ for(unsigned mirror=0;mirror<2;mirror++){
+  memcpy(a,saved,sizeof(saved));e->b.work->room=0x105;
+  tf_put(save+0x1c,1000);tf_put(a+0x6ec,0);tf_put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirror;
+  tf_put(a+0x2f4,0);tf_put(a+0x5a8,0x3f800000);tf_put(a+0x618,0x40000000);tf_put(a+0x17cc,0);
+  gh_actor_motion_call idle={0};
+  TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&idle,motion,&motion->b,
+   word(e->resource.bytes+0x1bc0),word(e->resource.bytes+0x1bc4),0,10,mirror*2,1)&&
+   !gh_actor_motion_call_step_002a8578(&idle)&&idle.complete);
+  tf_put(a+0x2f4,0x1600);e->b.init->enemies[0x53c]=e->b.init->enemies[0x53d]=0;
+  e->b.init->random=random;
+  unsigned stages=0;
+  for(unsigned tick=0;tick<300&&(word(a+0x2f4)&0xffffu)==0x1600;tick++){
+   gh_enemy202_move combo={.stage=10,.pending_ai_pc=0x21fd50,.impact_bindings=*effects,
+    .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+   TM_CHECK(!gh_enemy202_move_bind_opacity(&combo,&opacity));
+   gh_actor_motion_status rc=gh_enemy_devil_move_00208be0(&combo,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+   /* The finisher may publish two distinct cues on one sample. */
+   for(unsigned retry=0;rc==GH_ACTOR_MOTION_CALLEE&&combo.frontier==0x2cba48;retry++){
+    const unsigned completed=sound.completed;
+    const uint32_t tracking=word(a+0x5f0);
+    TM_CHECK(retry<4&&sound.pending);
+    rc=gh_enemy_devil_move_00208be0(&combo,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+    TM_CHECK(sound.completed==completed+1&&word(a+0x5f0)==tracking);
+   }
+   if(rc)fprintf(stderr,"combo FX mirror%u tick%u pc%X stage%u state%X rc%u\n",mirror,tick,combo.frontier,combo.substate67_stage,word(a+0x2f4),rc);
+   TM_CHECK(!rc&&combo.original_returned&&motion->original_call.complete);
+   if(a[0x2f6]==3||a[0x2f6]==5||a[0x2f6]==7){
+    const unsigned phase=(a[0x2f6]-3)/2;
+    const size_t row=0x1c7c+phase*0x14;
+    TM_CHECK(motion->motion.offset==word(e->resource.bytes+row)&&motion->sequence_offset==word(e->resource.bytes+row+4));
+    if(!(stages&(1u<<phase))){
+     uint8_t bitmap[32];memcpy(bitmap,effects->storage.emitters+0x26000,32);
+     gh_effect_create_call fx={0};const gh_effect_create_request request={
+      .bank=0x58,.index=0x35+phase,.actor=&e->object.view,.mode=0,.selector=-1};
+     motion->original_call.candidate_offset++;
+     TM_CHECK(!gh_effect_create_actor_sequence_0014fb48(&fx,&request,0x3f800000u)&&
+       gh_game_effect_create_00306528(&fx,effects)==GH_EFFECT_UNSUPPORTED&&fx.frontier==0x3066d0&&
+       !memcmp(bitmap,effects->storage.emitters+0x26000,32));
+     motion->original_call.candidate_offset--;
+    }
+    stages|=1u<<phase;
+   }
+  }
+  TM_CHECK(stages==7&&word(a+0x2f4)==0x1001200u&&!sound.pending);
+  gh_actor_motion_call done={0};
+  TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&done,motion,original_motion_release,&release)&&
+     !gh_actor_motion_call_release_step_002a84a8(&done));
+ }
  /* All attack-owned effects have been released through the real service.
   * Restore the isolated fixture's genuine initial binding and actor image. */
  *motion=saved_motion;motion->b=previous;e->b.init->active_camera=saved_camera;tf_put((uint8_t*)e->b.work+0x5e4,root_flags);
  memcpy(a,saved,sizeof(saved));e->b.work->room=room;e->b.save=saved_save;e->b.init->random=random;
- e->b.init->enemies[0x53c]=grab_count;
+ e->b.init->enemies[0x53c]=grab_count;e->b.init->enemies[0x53d]=second_count;
 }

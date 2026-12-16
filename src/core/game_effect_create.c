@@ -1008,7 +1008,7 @@ static int devil_melee_effect_index(uint32_t index)
 /* Original21F7B0 / SEQ producer on a real own-resource EM20 attack.
  * Its CORE rows do not depend on the current room. Keep the registered
  * owner and exact completed2A8578 C1 when admitting another placement. */
-static int registered_devil_melee_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+static int registered_devil_attack_owner(const gh_actor_model *model,const gh_title_player_view *actor,unsigned combo)
 {
  if(!model||!actor||!gh_enemy_entry_model_is_registered(model))return 0;
  const gh_enemy_entry *e=model->enemy_entry;
@@ -1024,7 +1024,18 @@ static int registered_devil_melee_owner(const gh_actor_model *model,const gh_tit
  if(!c->complete||!c->release_previous||c->model!=model||c->work!=e->b.work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
-    c->blend_frames!=10||m->blend_frames!=10||c->flags!=m->flags||(c->flags&~2u))return 0;
+    c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~2u))return 0;
+ if(combo){
+  if(!devil_combo_effect_rows(combo)||actor->size<=0x17c3||actor->bytes[0x17c3]>1||
+     c->flags!=2u*actor->bytes[0x17c3])return 0;
+  const unsigned phase=combo>=0x49?combo-0x49:combo-0x35;
+  const size_t row=0x1c7c+0x14*phase;
+  return r->file_extent>=row+12&&c->blend_frames==(phase?2:5)&&
+     w(actor->bytes+0x2f4)==(0x1600u|((3u+2u*phase)<<16))&&
+     c->motion_offset==w(r->bytes+row)&&
+     (c->candidate_offset==w(r->bytes+row+4)||c->candidate_offset==w(r->bytes+row+8));
+ }
+ if(c->blend_frames!=10)return 0;
  return (c->motion_offset==w(r->bytes+0x1c30)&&
           (c->candidate_offset==w(r->bytes+0x1c34)||c->candidate_offset==w(r->bytes+0x1c38)))||
         (c->motion_offset==w(r->bytes+0x1c44)&&c->candidate_offset==w(r->bytes+0x1c48));
@@ -2224,7 +2235,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   }
  }
  if(c->request.bank==0x58&&devil_melee_effect_index(c->request.index)&&c->configuration_nested_scale){
-  const int registered=registered_devil_melee_owner(b->model,c->request.actor);
+  const int registered=registered_devil_attack_owner(b->model,c->request.actor,0);
   if(c->count!=2||(b->work->room!=0x100&&!registered)||
      (gh_enemy_entry_model_is_registered(b->model)&&!registered))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -2234,7 +2245,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  const unsigned devil_combo=c->request.bank==0x58&&c->configuration_nested_scale?
     devil_combo_effect_rows(c->request.index):0;
  if(devil_combo){
-  if(c->count!=devil_combo||b->work->room!=0x100)
+  if(c->count!=devil_combo||(b->work->room!=0x100&&
+     (b->work->room!=0x105||!registered_devil_attack_owner(b->model,c->request.actor,c->request.index))))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<devil_combo;++i)
    if(!devil_combo_effect_row(c->request.index,entry.bytes+16+i*0x2f0,i))
