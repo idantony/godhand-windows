@@ -2120,6 +2120,29 @@ int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint
         md0_attack_sample(m,p,0x11500u,0,half(p+0x3ac));
 }
 
+/* 20CD00 and 20D398 see the same published body and completed idle
+ * sample. With Heat active and 16D4 bit26 clear, both return before
+ * their optional rolls. The earlier 20CAC8 draw still belongs to Take. */
+static int em00_heat_idle_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
+{
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *player=NULL;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(p!=enemy->entry.object.view.bytes||enemy->entry.request.dependency_kind!=0x200||
+    !registered_default_heat_owner(enemy)||!owned_reaction_invocation(enemy)||
+    gh_hitarea_object_last_hit_actor(body,&player)||!registered_player_take_mode(enemy,body,player,0x202,1)||
+    !(word(player->bytes+0x15f4)&0x10u)||half(body->bytes+0x46)!=effect||p[0x622]||
+    word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08000000u||
+    p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||!arena_motion_sample(m,p,0x98,10,0,0))return 0;
+ const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
+ const unsigned hp=half(p+0x54a);
+ if(effect==7)return word(p+0x2f4)==0x10000u&&hp&&word(p+0x17ac)==hp+power*2&&
+    word(p+0x17b4)==power&&(((power==3||power==4)&&program==100)||(power==6&&program==10));
+ return effect==0x12&&power==12&&program==10&&(word(p+0x2f4)==0x10000u||
+    (word(p+0x2f4)==0x101u&&hp&&word(p+0x17ac)==hp+24&&word(p+0x17b4)==12));
+}
+
 /* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
  * table and the clear prefix of 21A654's 1AC both reach 20CE78 for
  * Give07. Check the completed sample, not the advanced +430 cursor. */
@@ -2135,6 +2158,8 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
         r100_stamp8(enemy,p)&&word(p+0x16c4)==3;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     const gh_actor_motion *m=&enemy->motion.motion;
+    if(idle&&effect==7&&enemy->entry.b.init&&enemy->entry.b.init->heat[0x10])
+        return em00_heat_idle_contact(enemy,p,effect);
     if((!idle&&!close&&!advancing)||!registered_em00_square(enemy,p,effect)||
        !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model)||
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
@@ -2148,6 +2173,7 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
  * with t0 zero. The unscaled power remains in 17B4. */
 static int registered_em00_heat_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
 {
+ if(word(p+0x16d0)==0x04200402u)return em00_heat_idle_contact(enemy,p,0x12);
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *player=NULL;
  const gh_actor_motion *m=&enemy->motion.motion;

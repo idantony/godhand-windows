@@ -62,6 +62,48 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&
     death_half(e+0x54a)==(counter?71u:71u-power)&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
+ /* 211F1C idle, Heat active. Use a seed whose second roll would
+  * counter an ordinary punch. Neither hit may take that roll. */
+ gh_hitarea_object *body=&enemy->hitareas.units[0];
+ uint8_t hit[0x64];memcpy(hit,body->bytes,sizeof(hit));
+ const uint32_t old_flags=word(p+0x15f4);
+ entry->b.work->room=0x102;init->heat[0x10]=1;
+ for(unsigned triangle=0;triangle<2;++triangle)for(unsigned fault=0;fault<4;++fault){
+  memcpy(e,saved,entry->object.view.size);*m=bound;
+  memcpy(body->bytes,hit,sizeof(hit));memcpy(p+0x15f4,&(uint32_t){fault==1?0:16},4);
+  memcpy(e+0x548,&(uint32_t){0x004a004a},4);e[0x622]=0;e[0x17bf]=0;
+  memcpy(e+0x430,&(float){4},4);
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&!death_half(e+0x3ac));
+  memcpy(e+0x430,&(float){5},4);
+  if(triangle){
+   memcpy(body->bytes+0x44,&(uint32_t){0x0012000a},4);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
+  }
+  if(fault==2)m->original_call.candidate_offset+=4;
+  if(fault==3)m->b.borrowed_resource_handle=1;
+  gh_game_mt expected;uint32_t draw;
+  for(unsigned seed=1;;++seed){
+   CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));gh_game_mt second=expected;
+   CHECK(!gh_game_mt_next_0030f348(&second,&draw));if((draw&31u)==3u)break;
+  }
+  const gh_game_mt initial=init->random;
+  const unsigned raw=triangle?12:power,hp=74-raw*2;
+  gh_enemy202_hit_call call={0};
+  for(unsigned attempt=0;attempt<2;++attempt){
+   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
+   if(!fault&&status)fprintf(stderr,"idle Heat raw%u attempt%u pc%08X phase%u hp%u\n",raw,attempt,pc,call.phase,death_half(e+0x54a));
+   if(fault){
+    CHECK(status&&pc==(triangle?0x20a178:0x20cd00)&&death_half(e+0x54a)==(triangle?74:hp)&&
+          !memcmp(&initial,&init->random,sizeof(initial)));
+   }else{
+    CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==(triangle?0x101u:1u)&&
+          death_half(e+0x54a)==hp&&word(e+0x17ac)==74&&word(e+0x17b4)==raw&&
+          !memcmp(&expected,&init->random,sizeof(expected)));
+   }
+  }
+ }
+ memcpy(body->bytes,hit,sizeof(hit));memcpy(p+0x15f4,&old_flags,4);init->heat[0x10]=0;
+ entry->b.work->room=0x101;
  free(saved);
  printf("PASS EM00 idle 20CD00 Square power%u: rank2 probe, MT, retry, stale bindings\n",power);
  return 0;
