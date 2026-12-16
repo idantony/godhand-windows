@@ -570,6 +570,29 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
       fall.frontier==0x306528&&!fall.death_effect_cursor&&
       !memcmp(&saved,&init->random,sizeof(saved)));
    }
+   /* 259DB8 resolves both orientation tests to the same EM20 row. */
+   const gh_actor_motion grounded=wait;
+   for(unsigned face=0;face<2;++face){
+    wait=grounded;*init=*paused;memcpy(a,before,sizeof(before));
+    tf_put(a+0x2f4,0x1401);tf_put(a+0x3ac,face?0x20c:0xc);
+    tf_put(a+0x16d0,0x04000102);tf_put(a+0x16d4,0x100000);
+    tf_put(a+0x548,(306u<<16)|330);tf_put(a+0x17ac,318);tf_put(a+0x17b4,12);
+    tf_put(a+0x570,0xffff);a[0x17c3]=0;a[0x17c1]=face;
+    gh_enemy202_move flip={.stage=8,.devil_selector=transform_reaction_unused_selector};
+    gh_game_mt expected=init->random;
+    wait.original_call.blend_frames++;
+    TM_CHECK(gh_enemy_devil_move_00208be0(&flip,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes)&&
+      flip.frontier==0x24c0f0&&!flip.state1_phase&&!memcmp(&expected,&init->random,sizeof(expected)));
+    wait.original_call.blend_frames--;
+    TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    int rc=gh_enemy_devil_move_00208be0(&flip,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes);
+    if(flip.frontier!=0x26ef60)fprintf(stderr,"Devil flip pc%X phase%u stage%u rc%u mt%u/%u\n",
+      flip.frontier,flip.state1_phase,flip.substate67_stage,rc,init->random.index,expected.index);
+    TM_CHECK(rc&&flip.frontier==0x26ef60&&word(a+0x2f4)==0x11401&&
+      wait.motion.offset==word(resource.bytes+0x618)&&wait.sequence_offset==word(resource.bytes+0x61c)&&
+      wait.original_call.flags==2u*(draw&1u)&&word(a+0x600)==(face?0x3fc00000u:0x3f800000u)&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
    model->motion_owner=prior;*init=*paused;free(paused);memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
   }
   /* Original CD00 own220 counter restores HP and selects1200/p1. */

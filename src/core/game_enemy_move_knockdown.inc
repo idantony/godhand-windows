@@ -913,36 +913,60 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
     completed_registered_motion_call(s,0,5,mirror);
 }
 
+static int registered_transform_flip(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!registered_devil_resource(s)||s->runtime.entry->request.flags!=0x02000000||
+       word(p+0x1644)!=0x02000000||!positive_hp(p)||p[0x17c3]>1||
+       (s->pending_ai_pc&&s->pending_ai_pc!=0x259a88))return 0;
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(s->pending_ai_pc&&call->active&&!call->complete){
+        const gh_object_view *r=&s->runtime.entry->resource;
+        return r->file_extent>=0x620&&call->current==s->runtime.motion&&
+            call->motion_offset==word(r->bytes+0x618)&&call->candidate_offset==word(r->bytes+0x61c)&&
+            call->blend_frames==3&&call->flags==2u*p[0x17c3]&&call->release_previous;
+    }
+    if(!s->pending_ai_pc||!s->substate67_stage){
+        if(half(p+0x2f4)!=0x1401||p[0x2f7]||p[0x2f6]>1)return 0;
+    }
+    if(!p[0x2f6]&&(!s->pending_ai_pc||!call->complete))
+        return gh_actor_motion_bound_transform_fall(s->runtime.motion);
+    return runtime_motion_invocation(s,0,3,2u*p[0x17c3],1,1)&&bound_recovery_row(s,0x618);
+}
+
 static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=230, WAKE, SAMPLE, CHOOSE, ROTATE, TRANSLATE, ATTACK, SELECT, VOICE, FLIP_SELECT };
     gh_enemy_actor *enemy=s->enemy;
-    gh_actor_motion *motion=&enemy->motion.motion;
-    gh_title_player_view *actor=&enemy->entry.object.view;
-    gh_boot_work *work=enemy->b.entry.work;
+    gh_enemy_entry *entry=s->runtime.entry;
+    gh_actor_motion *motion=s->runtime.motion;
+    gh_title_player_view *actor=&entry->object.view;
+    gh_boot_work *work=entry->b.work;
+    const int devil=!enemy;
+    if(devil&&(s->pending_ai_pc!=0x259a88||!s->wait_resource.owner||!registered_transform_flip(s,p)))
+        return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
     const int opening=work->room==0x100&&word(p+0x564)==0x200&&half(p+0x640)==20;
-    const int registered_getup=registered_em0a_getup(s,p);
-    const int canonical_getup=registered_em00_getup_owner(s,p)||
-        (s->pending_ai_pc==0x257948&&registered_em00_getup_motion(s));
+    const int registered_getup=!devil&&registered_em0a_getup(s,p);
+    const int canonical_getup=!devil&&(registered_em00_getup_owner(s,p)||
+        (s->pending_ai_pc==0x257948&&registered_em00_getup_motion(s)));
     const int em0a=registered_getup||(r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])||
-        r103_arena_em0a(&enemy->entry);
-    const int em03_getup=r104_heavy_recoil_getup(enemy,p);
-    const int twin=registered_twin_recovery(s,p);
-    if(s->wait_resource.owner&&r103_arena_boss(&enemy->entry)&&!twin)
+        r103_arena_em0a(entry);
+    const int em03_getup=!devil&&r104_heavy_recoil_getup(enemy,p);
+    const int twin=!devil&&registered_twin_recovery(s,p);
+    if(s->wait_resource.owner&&r103_arena_boss(entry)&&!twin)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int boss_getup=r103_heavy_recoil_getup(enemy,p)||em03_getup||twin;
+    const int boss_getup=!devil&&(r103_heavy_recoil_getup(enemy,p)||em03_getup||twin);
     const int r200=work->room==0x200&&word(p+0x564)==0x21a&&!half(p+0x640)&&
         p[0x2f6]<=1&&!p[0x2f7]&&half(p+0x2f4)==0x0d01;
     /* Dependency 0227 selects the ordinary 2579C0 motion rows. */
     const int card_flip=s->pending_ai_pc==0x259a88&&half(p+0x2f4)==0x1401&&
         p[0x2f6]<=1&&!p[0x2f7]&&gh_effect_registered_r101_em27_short_owner(
-            &enemy->entry.initialize.model.model,actor);
-    const int wave4=(r101_arena_em27(work,p)||card_flip||registered_rise_flip_owner(s,p))&&p[0x2f6]<=1&&!p[0x2f7];
-    const int arena_flip=s->pending_ai_pc==0x259a88&&arena_md2_flip(s,p,0);
-    const int flip=(wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;
+            &entry->initialize.model.model,actor);
+    const int wave4=!devil&&((r101_arena_em27(work,p)||card_flip||registered_rise_flip_owner(s,p))&&p[0x2f6]<=1&&!p[0x2f7]);
+    const int arena_flip=!devil&&s->pending_ai_pc==0x259a88&&arena_md2_flip(s,p,0);
+    const int flip=(devil||wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(!canonical_getup&&!opening&&!r103_arena_em00(&enemy->entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
+    if(!devil&&!canonical_getup&&!opening&&!r103_arena_em00(entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
        !em0a&&!arena_flip&&!boss_getup&&!r200&&!wave4&&!registered_em00_wall_getup(s,p))
         return stop(s,0x257948,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -953,7 +977,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         /* 2740D8 permits mirroring when these four original object slots are clear. */
         if(!(word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||word(p+0x704))){
             uint32_t draw;
-            if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
+            if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             p[0x17c3]=(uint8_t)(draw&1u);
         }
@@ -964,7 +988,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         s->reaction_resource_offset=0xb0c;
         if(half(p+0x3ac)&0x200u){
             uint32_t random;
-            if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&random))
+            if(gh_game_mt_next_0030f348(&entry->b.init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             s->reaction_resource_offset=random&1u?0xb04:0xb14;
         }
@@ -982,9 +1006,9 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     if(s->substate67_stage==BIND){
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
-            const gh_enemy_timers *t=&enemy->timers;
+            const gh_enemy_timers *t=s->runtime.timers;
             const int pickup=!flip&&canonical_getup&&
-                ((enemy->entry.request.dependency_kind==0x203&&t->held)||gh_enemy_room363_attached(enemy));
+                ((entry->request.dependency_kind==0x203&&t->held)||gh_enemy_room363_attached(enemy));
             if(!flip&&(word(p+0x6ec)||(!pickup&&(gh_enemy_timers_weapon_kind(t)||
                t->room_weapon_stage||t->room_weapon_handle||t->room_weapon_factory))))
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -995,18 +1019,20 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             if(pickup)row=(half(p+0x3ac)&0x200u)?0x7a4:0x7ac;
             else if(r200)row=half(p+0x3ac)&0x200u?0x1360:0x1368;
             else if(em03_getup)row=s->reaction_resource_offset;
+            /* 443170[220-205] -> 259DB8 chooses 618 on both faces. */
+            else if(devil)row=0x618;
             else if(arena_flip)row=half(p+0x3ac)&0x200u?0xb2c:0xb34;
             else if(flip)row=half(p+0x3ac)&0x200u?0x618:0x620;
             else if(em0a){
                 row=0xb0c;
                 if(half(p+0x3ac)&0x200u){
                     uint32_t random;
-                    if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&random))
+                    if(gh_game_mt_next_0030f348(&entry->b.init->random,&random))
                         return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
                     row=random&1u?0xb04:0xb14;
                 }
             }
-            const gh_object_view *res=&enemy->entry.resource;
+            const gh_object_view *res=&entry->resource;
             if(!res->bytes||!res->file_extent_known||res->file_extent<row+8||
                res->file_extent>res->size||motion->b.resource!=res->bytes)
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1022,7 +1048,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
 #ifdef GH_NATIVE_STARTUP_QA
         if(registered_getup)fprintf(stderr,"QA_REGISTERED_EM0A_RECOVERY_BIND {\"tick\":%u,\"call\":%u,\"motion\":%zu,\"sequence\":%zu,\"blend\":%u,\"flags\":%u,\"release\":%u,\"hp\":%u,\"mt_index\":%u}\n",
             word((const uint8_t*)work+0x210),0x257948u,call->motion_offset,call->candidate_offset,
-            call->blend_frames,call->flags,call->release_previous,half(p+0x54a),enemy->entry.b.init->random.index);
+            call->blend_frames,call->flags,call->release_previous,half(p+0x54a),entry->b.init->random.index);
 #endif
         s->substate67_stage=WAKE;
     }
@@ -1037,7 +1063,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         if(!flip&&(twin||card)){
             int triggered;
             const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,actor,motion->b.model,
-                motion->b.sound,motion->b.sound_context,&enemy->entry.b.init->random,&triggered,&pc);
+                motion->b.sound,motion->b.sound_context,&entry->b.init->random,&triggered,&pc);
             if(status)return stop(s,pc?pc:0x26f120,status);
         }else if(!flip&&(int32_t)word(p+0x5b4)>199)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
         p[0x2f6]=1;
@@ -1045,8 +1071,8 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     }
     if(s->substate67_stage==SAMPLE){
         int ended;
-        if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,*enemy->b.canonical_rate,
+        if(!s->runtime.bindings->canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,*s->runtime.bindings->canonical_rate,
             GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->substate67_stage=ended?CHOOSE:ROTATE;
@@ -1057,7 +1083,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             /* 270C78 special-cases only dependencies 265 and 279. */
             enemy_decision(p,1,0xf,0);
         }else{
-            const gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
+            const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):choose_after_substate_002705d8(s,p);
             if(status)return status;
         }
         s->substate67_stage=ROTATE;

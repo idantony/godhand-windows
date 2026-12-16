@@ -1412,6 +1412,9 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      flags==(root[0x17c3]?2u:0u)&&blend==(root[0x2f6]?0u:3u)&&
      motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
  }
+ /* 259DB8 resolves both ground orientations to 618 before applying 276468. */
+ if(flags==2&&!start&&blend==3&&root&&b->model->root.size>0x17c3&&root[0x17c3]==1&&
+    rd(root+0x2f4)==0x1401&&registered_transform_row(b,0x618,motion,candidate))return 1;
  if(flags==2&&!start&&blend==3&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     half(root+0x2f4)==0x0e01&&!root[0x2f7]&&rd(root+0x17b4)==80&&
     (!root[0x2f6]||root[0x2f6]==2)){
