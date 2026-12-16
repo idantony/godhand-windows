@@ -4677,11 +4677,15 @@ static int registered_md1_rear_square(const gh_enemy202_move *s,const uint8_t *p
 
 /* 24DA80 hands the same issued pair to 262AA8 and then 21A538.
  * A stale C1 must be rejected before either consumer draws. */
+static int bound_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return positive_hp(p)&&(bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c))&&
+        completed_registered_motion_call(s,0,2,0);
+}
+
 static int registered_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
 {
-    return positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
-        (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c))&&
-        completed_registered_motion_call(s,0,2,0);
+    return registered_md1_walk_owner(s,p,0)&&bound_md1_front_pair(s,p);
 }
 
 static int registered_md1_idle_walk(const gh_enemy202_move *s,const uint8_t *p,int binding,int choosing)
@@ -10333,15 +10337,19 @@ static int bound_unarmed_melee_pair(const gh_enemy202_move *);
 
 static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,int bound)
 {
-    if(arena_unarmed_pair_owner(s,p,1)){
-        /* 21FCAC can select 18 from the last sampled 6DC. */
-        if(s->runtime.entry->resource.file_extent<0x6f4||
-           (!bound&&!s->substate67_motion.active&&!bound_unarmed_melee_pair(s)))return 0;
-    }else if(!registered_em02_after_drop(s,p)){
+    const int arena=arena_unarmed_pair_owner(s,p,1);
+    if(arena||!registered_em02_after_drop(s,p)){
         const uint32_t mode=word(p+0x16c4);
-        if((mode!=2&&(mode||word(p+0x564)!=0x203))||!registered_pursuit_owner(s,p,mode))return 0;
-        if(!bound&&!s->substate67_motion.active&&
-           (!completed_registered_motion_call(s,0,10,0)||!bound_recovery_row(s,mode?0x648:0x674)))return 0;
+        if(arena){
+            if(s->runtime.entry->resource.file_extent<0x6f4)return 0;
+        }else if((mode!=2&&(mode||word(p+0x564)!=0x203))||!registered_pursuit_owner(s,p,mode))return 0;
+        /* 21FCAC, approach and front recoil can all reach 18.
+         * Once 223470 starts releasing the old SEQ its C1 is gone. */
+        if(!bound&&!s->substate67_motion.active){
+            const int approach=(mode==0||mode==2)&&completed_registered_motion_call(s,0,10,0)&&
+                bound_recovery_row(s,mode?0x648:0x674);
+            if(!approach&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
+        }
     }
     const gh_actor_motion *motion=s->runtime.motion;
     const gh_object_view *resource=&s->runtime.entry->resource;
@@ -12938,7 +12946,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         const int entering=word(p+0x2f4)==0x7000&&(!s->substate67_stage||s->substate67_stage==OPEN);
         /* Only validate the previous C1 until the new bind starts. */
         if(!binding&&(entering?(md4?!gh_enemy_md4_interrupted_sample(enemy):
-            (!bound_unarmed_melee_pair(s)&&!registered_md1_front_pair(s,p))):
+            (!bound_unarmed_melee_pair(s)&&!bound_md1_front_pair(s,p))):
             (!completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])||!bound_recovery_row(s,0x3ac))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     }

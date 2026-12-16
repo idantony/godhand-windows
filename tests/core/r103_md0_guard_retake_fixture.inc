@@ -38,6 +38,13 @@ static int check_r103_md0_drop(gh_enemy_actor *enemy)
  memcpy(p,saved,entry->object.view.size);free(saved);return 0;
 }
 
+static gh_actor_motion_status pause_md1_capture(void *context,const gh_title_player_view *actor,
+ int32_t kind,uint32_t mode,uint32_t *pc)
+{
+ (void)actor;(void)kind;(void)mode;
+ ++*(unsigned *)context;*pc=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;
+}
+
 /* Resume 21FC4C on the real 204 actors after sampling MD0 or MD1.
  * At high Heat Gene's activation forces 6C00 before the chooser. */
 static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
@@ -95,6 +102,31 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
   p[0x17c3]=0;
   CHECK(gh_actor_motion_parameters_supported(&m->b,word(r.bytes+0x3ac),word(r.bytes+0x3b0),0x40000000,2,0));
   CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r.bytes+0x3ac),word(r.bytes+0x3b0)+4,0x40000000,2,0));
+  static const unsigned predecessors[]={0x6dc,0x648,0x78c};
+  for(unsigned i=0;i<3;i++){
+   unsigned previous=predecessors[i],attempts=0;
+   *m=active;
+   memcpy(p+0x16c4,&(uint32_t){2},4);
+   memcpy(p+0x2f4,&(uint32_t){0x1800},4);
+   gh_actor_motion_call before={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&before,m,&m->b,word(r.bytes+previous),
+    word(r.bytes+previous+4),0,i==2?2:10,0,1)&&!gh_actor_motion_call_step_002a8578(&before)&&before.complete);
+   memcpy(p+0x570,&(uint16_t){7},2);memcpy(p+0x574,&(uint32_t){2},4);
+   m->b.effect=pause_md1_capture;m->b.context=&attempts;
+   m->original_call.release_previous=0;
+   gh_enemy202_move bad={.stage=10,.pending_ai_pc=0x223470};
+   CHECK(gh_enemy202_move_00208be0(&bad,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
+     bad.frontier==0x223470&&!attempts);
+   m->original_call.release_previous=1;
+   gh_enemy202_move grab={.stage=10,.pending_ai_pc=0x223470};
+   for(unsigned retry=1;retry<=2;retry++){
+    gh_actor_motion_status result=gh_enemy202_move_00208be0(&grab,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes);
+    if(grab.frontier!=0x306200)fprintf(stderr,"MD1 capture %x pc%x code%u calls%u\n",previous,grab.frontier,result,attempts);
+    CHECK(result&&grab.frontier==0x306200&&attempts==retry&&grab.substate67_motion.active&&
+      !p[0x2f6]&&!memcmp(&init->random,&random,sizeof(random)));
+   }
+   memcpy(p+0x570,&(uint16_t){65535},2);
+  }
  }else{
  /* A linked ally can choose 65 after the attack. Stop at the real
   * voice call and ensure a stale C1 cannot consume the pending cue. */
