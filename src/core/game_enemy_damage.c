@@ -4840,7 +4840,8 @@ static int registered_boss_guard_take(const gh_enemy_actor *enemy,
  /* 20B128 shares the same 1B80 guard on both sides of the timer.
   * 20B168 takes the extra rank-three-or-higher roll only if positive. */
  return (exit?(rank==1||rank==2):(p[0x2f6]==1&&rank>=3&&rank<=5))&&
-    p[0x2f7]<=1&&word(p+0x16d0)==0x04202402u&&
+    p[0x2f7]<=1&&(exit?word(p+0x16d0)==0x04202402u:
+        gh_twin_recovery_flags(m,p,word(p+0x16d0),0x04202402u))&&
     word(p+0x16d4)==0x08001000u&&!half(p+0x3ac)&&
     isfinite(gate)&&isfinite(delay)&&(!exit||(gate<=0&&delay<=0))&&
     p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
@@ -4863,7 +4864,9 @@ int gh_enemy_em14_triangle_contact(const gh_enemy_actor *enemy,const gh_title_pl
         half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
         (!heat||(r103_boss_player_strike_target(enemy,p)&&owned_reaction_invocation(enemy)&&
          gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
-         gh_twin_heat_impact(&enemy->motion.motion,p)));
+         (word(p+0x17b4)==24?gh_twin_heat_impact(&enemy->motion.motion,p):
+          p[0x17c3]<=1&&enemy->motion.motion.flags==2*p[0x17c3]&&enemy->motion.motion.blend_frames==5&&
+          gh_actor_motion_twin_contact_sample(&enemy->motion.motion,p,p[0x17c3]?0x5e8:0x5e0,1))));
 }
 
 /* 21FD50 selects EM14 row 1B24. The twins' 21F658 attacks share
@@ -6219,6 +6222,9 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  const unsigned stamp=half(p+0x640),behavior=word(p+0x16d0),mirror=p[0x17c3];
  const int getup=grounded&&word(p+0x2f4)==0x00010d01u;
  const int landed=grounded&&!getup;
+ const int heated=landed&&word(p+0x2f4)==0x10701&&p[0x622]==1&&
+    entry->b.init->heat[0x10]==1&&half(p+0x3ac)==0x218;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const size_t row=mirror?0x5e8:0x5e0;
  const int flank=!grounded&&word(p+0x2f4)==0x000b3c00u;
  const int landing=grounded&&word(p+0x2f4)==0x01030301u;
@@ -6229,7 +6235,9 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     mirror<=1&&(!getup||(!p[0x436]&&gh_twin_live_fall_damage(p)))&&
     !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
-    entry->initialize.model.occurrence==3u+stamp&&gh_enemy_em14_triangle_contact(enemy,player)&&
+    entry->initialize.model.occurrence==3u+stamp&&
+    (heated?(registered_player_take_mode(enemy,body,player,0x204,1)&&half(body->bytes+0x46)==0x12&&
+       half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12):gh_enemy_em14_triangle_contact(enemy,player))&&
     gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
     registered_reaction_call(entry,m,flank?0u:2u,!flank);
  if(!owner)return 0;
@@ -6750,9 +6758,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int twin_ground=live_twin&&(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x0701||word(p+0x2f4)==0x01030301u)&&(half(p+0x3ac)&8u);
     const int twin_interrupted=live_twin&&((half(p+0x2f4)==0x3c00&&(p[0x2f6]==11||p[0x2f6]==13))||
         (half(p+0x2f4)==0x4200&&p[0x2f6]==1&&(half(p+0x3ac)&0x20u)));
+    const unsigned follow_loss=twin_ground&&twin_heat?18u:12u;
     if((twin_fall||twin_ground||twin_interrupted)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
-        (call->phase<3?half(p+0x54a)<=12:
-         (call->effect!=0x12||word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17b4)!=12))))
+        (call->phase<3?half(p+0x54a)<=follow_loss:
+         (call->effect!=0x12||word(p+0x17ac)!=half(p+0x54a)+follow_loss||word(p+0x17b4)!=12))))
         return guarded_damage_stop(frontier,0x20a7e0,"twin_retake",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
     /* 20A7B8 charges pressure before 20B528 tests SEQ4/8. A retry
@@ -7036,7 +7045,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
            ((md2_pressure||twin_pressure||amplified_pressure)&&(!half(p+0x54a)||
-             word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:12u)))||
+             word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
             return stop(frontier,0x26ecd0);
         const gh_actor_motion_status status=finish_pressure_0026ecd0(call,enemy,rank,3,frontier);
@@ -7262,7 +7271,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int grounded_kick=(unarmed_rise||balcony_rise||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&(heat_landing?saved_hp==half(p+0x54a)+24u:
-              half(p+0x54a)==(saved_hp>12?saved_hp-12:0));
+              half(p+0x54a)==(saved_hp>follow_loss?saved_hp-follow_loss:0));
         if(corpse_sequence||grounded_kick){
             /* 20B748 table 4311E4 ->20B798. A declined recovery restarts
              * 0701 through CA90, even for a lethal hit with saved HP. */

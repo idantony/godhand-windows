@@ -111,6 +111,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     static const struct {strike hit;unsigned rank,heat,variant;} fast[]={
         {{0x1ac,28,0x902,196},5,1,0},{{0x1b40,28,0x901,196},5,1,1},
         {{0x1b40,28,0x901,196},2,1,0},{{0x1b40,27,0x901,559},5,0,1},
+        {{0x1b40,26,0x901,427},5,0,1},
         {{0x144,19,0x940,529},5,0,0},
         /* EM14 and EM15 retain different 221718 pairs. On the last
          * EM15 contact the next cursor has already crossed frame 56. */
@@ -206,6 +207,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                     memset(p+0x5fc,0,4);
                 }else{
                     memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+                    if(high&&test.sample==26){
+                        p[0x16d1]|=8;
+                        memset(p+0x16e8,0,4);memcpy(p+0x16ec,&(uint32_t){300},4);
+                    }
                     memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
                 }
             }

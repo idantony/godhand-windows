@@ -943,10 +943,14 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
     /* A live 1B80 guard restores the paid Give12 on both branches.
      * Only a positive timer takes 20B168. Retrying the 7C cue must not
      * repeat that draw or refresh a timer cleared by the first roll. */
-    if(!rise)for(unsigned timed=0;timed<2;timed++){
+    if(!rise)for(unsigned active=0;active<2;active++)for(unsigned timed=0;timed<2;timed++){
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
         p[0x2f6]=1;memcpy(p+0x173c,&(float){timed?8:0},4);
+        if(active){
+            p[0x16d1]|=8;
+            memcpy(p+0x16ec,&(uint32_t){173},4);memset(p+0x16e8,0,4);
+        }
         memcpy(body->bytes+0x46,&(uint16_t){0x12},2);
         memcpy(body->bytes+0x44,&(uint16_t){10},2);
         memcpy(body->bytes+0x4c,&(uint32_t){12},4);
@@ -954,6 +958,7 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
         m->b.sound=arena_front_sound;m->b.sound_context=&sound;
         gh_enemy202_hit_call hit={0};gh_game_mt expected=random;
         gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+        if(active)CHECK(!word(p+0x16e8)&&word(p+0x16ec)==173);
         if(timed){
             uint32_t roll,finish;
             CHECK(!gh_game_mt_next_0030f348(&expected,&roll));

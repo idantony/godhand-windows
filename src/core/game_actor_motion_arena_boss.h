@@ -7,7 +7,7 @@
 /* Includes the direct cues before 2557F8 publishes phase one. */
 int gh_actor_motion_bound_boss_air(const gh_actor_motion *motion);
 
-/* 20A608 commits the doubled Give12 power to 17B4. 28FCB0 also
+/* 20A608 commits 12 or its doubled power to 17B4. 28FCB0 also
  * scales HP loss by 1.5 for mode one during Heat. Retain this ledger
  * after the attack is released, even if Heat expires during the fall. */
 static inline int gh_twin_heat_fall_damage(const uint8_t *p)
@@ -15,7 +15,8 @@ static inline int gh_twin_heat_fall_damage(const uint8_t *p)
  uint16_t hp,max;uint32_t prior,power;
  memcpy(&max,p+0x548,2);memcpy(&hp,p+0x54a,2);
  memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
- return p[0x622]==1&&hp&&hp<0x8000&&power==24&&prior==hp+36u&&prior<=max;
+ return p[0x622]==1&&hp&&hp<0x8000&&prior<=max&&
+    ((power==24&&prior==hp+36u)||(power==12&&prior==hp+18u));
 }
 
 /* The mirror selects the motion. A live 0701, its local voice and the
@@ -254,6 +255,8 @@ static inline int gh_twin_heat_impact(const gh_actor_motion *m,const uint8_t *p)
 {
  if(!p||!m||!m->b.model||m->b.model->root.size<=0x17c3||m->b.model->root.bytes!=p||
     !gh_twin_heat_fall_damage(p)||p[0x17c3]>1)return 0;
+ uint32_t power;memcpy(&power,p+0x17b4,4);
+ if(power!=24)return 0;
  const int thrust=m->blend_frames==3;
  if(thrust?!gh_twin_amplified_thrust(m,p):
     (!gh_actor_motion_twin_attack_sample(m,p)&&!gh_actor_motion_twin_attack_window(m,p,1,1)))return 0;

@@ -12986,25 +12986,32 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
 /* 20D45C tests the completed +41C sample for SEQ100. The 22FC4C
  * thrust can counter before contact or in its clear recovery. The
  * 21F658 jab retains SEQ40 when SEQ10 starts during recovery. */
-static int boss_counter_strike_sample(const gh_actor_motion *m,const uint8_t *p,unsigned rank,int thrust)
+static int boss_counter_strike_sample(const gh_actor_motion *m,const uint8_t *p,unsigned rank,int paired)
 {
-    const size_t row=thrust?0x1b40:0x144;
+    /* 22FAE0 selects either a thrust or the shorter paired strike.
+     * 230CE0 binds the adjacent SEQ on both short variants. */
     const uint8_t *r=m->b.resource;
+    if(!r||m->b.resource_bytes<0x1b4c)return 0;
+    const int sweep=paired&&m->motion.offset!=word(r+0x1b40);
+    const size_t row=sweep?(rank==5?0x1b30:0x1b38):paired?0x1b40:0x144;
     uint16_t count,flags;
     const uint8_t *interval=gh_twin_sample_intervals(m,p,1,&count,&flags);
-    if(!interval||m->b.resource_bytes<row+12||m->motion.offset!=word(r+row)||
-       m->sequence_offset!=word(r+row+(rank==5?8:4))||p[0x436]||
-       m->motion.frames!=(thrust?61:43)||m->sequence_time>=m->motion.frames-1)return 0;
+    const unsigned frames=sweep?(rank==5?60:64):paired?61:43;
+    if(!interval||m->motion.offset!=word(r+row)||
+       m->sequence_offset!=word(r+row+(!sweep&&rank==5?8:4))||p[0x436]||
+       m->motion.frames!=frames||m->sequence_time>=frames-1)return 0;
+    static const uint16_t fast[][3]={{24,29,1},{0,24,0x10}};
+    static const uint16_t normal[][3]={{28,34,1},{0,28,0x10}};
     static const uint16_t lunge[][3]={{23,29,1},{18,29,0x100},{8,29,0x800},{58,61,0x10}};
     static const uint16_t jab[][3]={{22,23,1},{0,43,0x40},{18,23,0x100},{33,43,0x10},{0,22,0x800}};
-    const uint16_t (*gates)[3]=thrust?lunge:jab;
-    if(count!=(thrust?4:5))return 0;
+    const uint16_t (*gates)[3]=sweep?(rank==5?fast:normal):paired?lunge:jab;
+    if(count!=(sweep?2:paired?4:5))return 0;
     unsigned active=0;
     for(unsigned i=0;i<count;i++,interval+=8){
         if(half(interval)!=gates[i][0]||half(interval+2)!=gates[i][1]||word(interval+4)!=gates[i][2])return 0;
         if(m->sequence_time>=gates[i][0]&&m->sequence_time<=gates[i][1])active|=gates[i][2];
     }
-    return flags==active&&(thrust?(flags==0||flags==0x800):flags==0x50);
+    return flags==active&&(sweep||(paired?(flags==0||flags==0x800):flags==0x50));
 }
 
 /* Take has changed the pending action to 7000. Authenticate the last
@@ -13020,15 +13027,20 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
        m->step_stage||m->sequence_stage||m->sequence_pending||
        memcmp(p+0x41c,&m->sequence_time,4)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
     if(turn){
-        /* 2146E8 calls 262AA8 on end. Before the new choice binds,
-         * 20D45C can still see the clear final sample of the turn.
-         * Step clamps +430 to 15 even when +41C was fractional. */
-        uint16_t count,flags;
-        return (bound_recovery_row(s,0x10cc)||bound_recovery_row(s,0x10d4))&&
-            gh_twin_sample_intervals(m,p,1,&count,&flags)&&!count&&!flags&&
-            m->motion.frames==16&&!(m->motion.flags&1u)&&p[0x436]==1&&
-            word(p+0x430)==0x41700000u&&m->sequence_time<=15&&isfinite(m->step_dt)&&
-            m->step_dt>15.0f-m->sequence_time;
+        /* 214298 can be interrupted mid-turn or after 2146E8 has
+         * chosen a successor. Only the latter clamps the next cursor. */
+        if((!bound_recovery_row(s,0x10cc)&&!bound_recovery_row(s,0x10d4))||
+           m->motion.frames!=16||(m->motion.flags&1u)||m->sequence_time>15||
+           !isfinite(m->step_dt)||m->step_dt<=0||!completed_interval_sample(m,p,0))return 0;
+        const float next=m->sequence_time+m->step_dt;
+        return next>15?p[0x436]==1&&word(p+0x430)==0x41700000u:
+            !p[0x436]&&word(p+0x430)==bits(next);
+    }
+    /* 213A58 always binds 10C0+4 on approach, including rank five. */
+    if(!thrust&&bound_recovery_row(s,0x10c0)){
+        return m->motion.frames==36&&!p[0x436]&&m->sequence_time<35&&
+            isfinite(m->step_dt)&&m->step_dt>0&&m->sequence_time+m->step_dt<=35&&
+            word(p+0x430)==bits(m->sequence_time+m->step_dt)&&completed_interval_sample(m,p,0);
     }
     if(thrust||half(p+0x3ac)==0x50)return boss_counter_strike_sample(m,p,rank,thrust);
     /* 20D45C tests SEQ100 on the completed sample. After contact,

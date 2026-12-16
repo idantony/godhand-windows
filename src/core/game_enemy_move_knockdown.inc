@@ -390,7 +390,11 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         /* 20B798 can restart 0701 from the end of the preceding fall,
          * including 0D01p0 before the first 257948 call. The 20905C
          * timer mask clears 1000 before dispatch; 253E14 sets it again. */
-        return gh_twin_recovery_flags(s->runtime.motion,p,word(p+0x16d0)&~0x1000u,0x04200082u)&&
+        /* 268508 manages the stagger marker independently. An earlier
+         * Heat knockdown can reach the follow-up without creating it. */
+        const uint32_t behavior=word(p+0x16d0)&~0x1000u;
+        return gh_twin_recovery_flags(s->runtime.motion,p,behavior,
+            gh_twin_heat_fall_damage(p)&&!(behavior&0x80u)?0x04200002u:0x04200082u)&&
             word(p+0x16d4)==0x08001000u&&
             isfinite(number(word(p+0x17cc)))&&completed_registered_motion_call(s,0,5,flags)&&
             gh_actor_motion_twin_contact_sample(s->runtime.motion,p,row,1);
@@ -420,7 +424,8 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         return (word(p+0x16d0)&~0x101000u)==0x04200002u&&
             (word(p+0x16d4)&~0x400u)==0x08001000u;
     if(s->runtime.motion->blend_frames==3)
-        return (word(p+0x16d0)&~0x101000u)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+        return gh_twin_recovery_flags(s->runtime.motion,p,word(p+0x16d0)&~0x101000u,0x04200002u)&&
+            word(p+0x16d4)==0x08001000u&&
             completed_registered_motion_call(s,0,3,flags)&&gh_twin_amplified_thrust(s->runtime.motion,p);
     if(!gh_twin_recovery_flags(s->runtime.motion,p,word(p+0x16d0)&~0x1000u,0x04200002u)||
        word(p+0x16d4)!=0x08001000u||!completed_registered_motion_call(s,0,10,flags))return 0;
