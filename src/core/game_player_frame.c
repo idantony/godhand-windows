@@ -3161,13 +3161,13 @@ static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)
  unsigned rank;
  if(gh_core_save_game_level_001fa010(b->save,b->elf,b->elf_bytes,&rank))
   return fail(s,0x1fa010,GH_PLAYER_FRAME_UNSUPPORTED);
- const int west=b->work->room==0x100;
  const unsigned costume=b->save.bytes[0xae];
  const int debug_rows=(w(work+0x58c)&0x80000u)!=0;
  const int unlock_rows=(w(work+0x594)&2u)!=0;
- if(debug_rows||(!west&&(unlock_rows||rank>2||(costume&1u))))
+ if(debug_rows)
   return fail(s,0x125048,GH_PLAYER_FRAME_UNSUPPORTED);
- const int bonus_check=west&&(int8_t)b->save.bytes[0x1f]!=2&&rank>=2;
+ /* 125120 checks difficulty, rank and Work+5B1 in every room. */
+ const int bonus_check=(int8_t)b->save.bytes[0x1f]!=2&&rank>=2;
  const int bonus_room=bonus_check&&work[0x5b1];
  if(bonus_check&&!bonus_room&&(w(b->save.bytes+0x14)&0x04000000u))
   return fail(s,0x125174,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -3198,23 +3198,22 @@ static gh_player_frame_status roulette_open_00125048(gh_game_player_frame *s)
  for(unsigned group=0;group<3;group++){
   uint8_t commands[20];
   unsigned count=0;
-  const int alternate_costume=west&&costume<8&&(costume&1u);
+  const int alternate_costume=costume<8&&(costume&1u);
   for(unsigned i=0;i<source_count[group];i++){
    uint32_t id;
    if(!elf_word(b,source_address[group]+i*4,&id)||id>=sizeof(icon))
     return fail(s,0x125048,GH_PLAYER_FRAME_ARGUMENT);
    if(group==2&&id==6&&alternate_costume)continue;
-   if(roulette_unlocked(b->save,id)||(west&&unlock_rows))commands[count++]=(uint8_t)id;
+   if(roulette_unlocked(b->save,id)||unlock_rows)commands[count++]=(uint8_t)id;
   }
-  if(west){
-   if(group==0&&bonus_room)commands[count++]=15;
-   if(group==2){
-    if(rank>=3)commands[count++]=11;
-    if(alternate_costume)commands[count++]=24;
-   }
+  if(group==0&&bonus_room)commands[count++]=15;
+  if(group==2){
+   if(rank>=3)commands[count++]=11;
+   if(alternate_costume)commands[count++]=24;
   }
-  /* The actual R100 ELF 1253D0/125438/1254A8 shuffles each group ten times. */
-  for(unsigned pass=0;pass<(west||group?10u:11u);pass++){
+  /* 1253CC / 125434 / 12549C reset the outer counter before each
+   * group. Even the first group consumes exactly ten passes. */
+  for(unsigned pass=0;pass<10;++pass){
    for(unsigned i=0;i<count;i++){
     uint32_t draw;
     if(gh_game_mt_next_0030f348(&random,&draw))

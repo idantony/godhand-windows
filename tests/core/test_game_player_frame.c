@@ -384,7 +384,7 @@ static void test_r103_roulette_owner(const uint8_t *elf,size_t elf_size)
  C(fixture.owners==2&&fixture.effects==2&&slot.view==&fixture.view);
  free(init);
 }
-static void test_r100_roulette(const uint8_t *elf,size_t elf_size)
+static void test_roulette_rows(const uint8_t *elf,size_t elf_size)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
  uint8_t raw[GH_TITLE_PLAYER_BYTES],save_bytes[GH_CORE_SAVE_BYTES];
@@ -398,9 +398,11 @@ static void test_r100_roulette(const uint8_t *elf,size_t elf_size)
    .numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE};
  static const uint16_t rank1_ids[]={11,14,7,2,1,3,23};
  static const uint16_t rank5_ids[]={14,1,15,2,3,7,11,23,11};
+ static const uint16_t rooms[]={0x100,0x103,0x104,0x200};
+ for(unsigned ri=0;ri<sizeof(rooms)/sizeof(rooms[0]);++ri)
  for(unsigned mode=0;mode<7;++mode){
   memset(raw,0,sizeof(raw));C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
-  memset(&work,0,sizeof(work));work.room=mode==4?0x101:0x100;
+  memset(&work,0,sizeof(work));work.room=mode==4?0x101:rooms[ri];
   C(!gh_core_save_system_init(save)&&!gh_core_save_game_init(save,&work));
   C(!memcmp(save_bytes+0x98,(const uint8_t[]){1,2,3,7,14,23},6)&&
     save_bytes[0x156]==2&&save_bytes[0xa8]==1&&save_bytes[0xa9]==1);
@@ -432,8 +434,8 @@ static void test_r100_roulette(const uint8_t *elf,size_t elf_size)
    gh_game_action_buttons_reset_001f72c0(&actions);
    status=gh_game_player_frame_00108ab0(&frame,&b);
   }
-  fprintf(stderr,"R100 wheel mode%u status%u pc%08x phase%u handle%u timer%u rng%u/%u count%u\n",
-    mode,status,frame.frontier,frame.hurt_phase,w(raw+0x165c),w(raw+0x15b0),
+  fprintf(stderr,"R%03X wheel mode%u status%u pc%08x phase%u handle%u timer%u rng%u/%u count%u\n",
+    work.room,mode,status,frame.frontier,frame.hurt_phase,w(raw+0x165c),w(raw+0x15b0),
     init->random.index,expected.index,w(raw+0x165c)?actions.entries[w(raw+0x165c)-1].command_count:0);
   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48&&frame.hurt_phase==7&&
     w(raw+0x165c)&&w(raw+0x15b0)==101&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -471,7 +473,7 @@ static void test_r100_roulette(const uint8_t *elf,size_t elf_size)
   }
  }
  free(init);
- puts("PASS original R100 NewGame reels/stock -> native Roulette ordered options, rank bonus, 10-pass MT, disabled cost, command14 stock-once, scoped guards and retry");
+ puts("PASS original R100/R103/R104/R200 NewGame reels/stock -> native Roulette ordered options, rank bonus, 10-pass MT, disabled cost, command14 stock-once, scoped guards and retry");
 }
 typedef struct {unsigned sounds,aborts;int reject_sound,reject_abort;const gh_title_player_view *player;} om307_take_probe;
 static gh_actor_motion_status om307_take_sound(void *ctx,const gh_motion_sound_request *r,uint32_t *handle,uint32_t *pc)
@@ -809,7 +811,7 @@ gh_game_init_state*init=malloc(sizeof(*init));C(init);gh_game_init_state_initial
  memset(raw+0x1644,0,24);put((uint8_t*)&work+8,0x80);for(unsigned i=0;i<7;i++)C(!gh_game_player_button_history_00126820(&player.view,&work));for(unsigned i=0;i<5;i++)C(w(raw+0x1644+i*4)==1);put((uint8_t*)&work+8,0x90);C(!gh_game_player_button_history_00126820(&player.view,&work)&&w(raw+0x1644)==2&&!w(raw+0x1648));put((uint8_t*)&work+8,0);for(unsigned i=0;i<15;i++)C(!gh_game_player_button_history_00126820(&player.view,&work));C(w(raw+0x1644)==2&&!w(raw+0x1658));C(!gh_game_player_button_history_00126820(&player.view,&work)&&!w(raw+0x1644));
  /* Shared exact-operation polynomial against independent longdouble atan2
   * for all signed pad pairs. This checks domain/quadrants, not EEbit identity. */
- test_r100_roulette(elf,(size_t)bytes);
+ test_roulette_rows(elf,(size_t)bytes);
  test_r103_roulette_owner(elf,(size_t)bytes);
  if(argc==3)test_grab_native_release(argv[2],elf,(size_t)bytes);
  test_west31_grab_follow(elf,(size_t)bytes);
