@@ -9,15 +9,20 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R105 combat on `347a72de`.** Two CPU replays started a new game with
-an empty card and recorded controller input. One kept all 18 HP through
-the opening fight in R105. The last of the three defeated enemies left
-the roster at tick 29,438. Gene then unleashed the God Hand against the
-next group. The replay stopped at tick 30,138 while processing a hit.
-On the other route a kick reduced two enemies from 148 to 124 HP each.
-That run stopped on a follow-up at tick 30,118 with 6 HP left. Both stops
-are in `00271810`. Graphics for these fights and the rest of R105 remain
-unverified.
+**R105 combat on `49a2f5c4`.** Two CPU replays started New Game with an
+empty memory card, cleared the 12-enemy gate in R100 and crossed R003.
+Both cleared the opening group in R105 and reached the next reinforcements.
+
+- On one route a defeated enemy transformed into a 330 HP demon. Gene
+  knocked it down and it began a recovery flip with 306 HP. At tick
+  30,642 seven particles still referred to the old actor during removal
+  (`00305B90`). Gene had 9 HP.
+- On the other route two kicks reduced a reinforcement from 74 to 50 HP.
+  At tick 30,975 another enemy entered a counter branch (`0023E6B0`).
+  Gene had 2 HP.
+
+The replays use recorded controller input and stop at those checks. The
+rest of R105 and graphics for these fights remain unverified.
 
 **New Game to R105 after the random number fixes.** On `b98f0c21`, a
 hidden, muted Windows run with an empty card and recorded controller input
@@ -341,12 +346,16 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**`347a72de` 版的 R105 战斗。** 两条 CPU 回放都从空存档开始新游戏，使用录制的
-手柄输入。其中一条在 R105 第一场战斗全程保住了进场时的 18 点生命。首批三名
-敌人全部倒下，最后一名在第 29,438 步移出活动列表。主角随后对第二批敌人解放
-神之手，回放在第 30,138 步处理命中时停住。另一条路线中，主角一脚同时命中两名
-敌人，两人的生命均从 148 降到 124。第 30,118 步追击时，回放停住，主角还剩
-6 点生命。两次都停在 `00271810`。这两段战斗的画面和 R105 后续流程仍待验证。
+**`49a2f5c4` 版的 R105 战斗。** 两条 CPU 回放都从空存档开始新游戏，在 R100
+击败 12 名敌人后经过 R003。两次都打完了 R105 首批敌人，遇到下一批增援。
+
+- 一条路线中，被击败的敌人变成了有 330 点生命的恶魔。主角将它击倒后，它以
+  306 点生命开始翻滚起身。第 30,642 步，旧角色退场时仍有 7 个粒子引用它，
+  回放停在 `00305B90`。主角还剩 9 点生命。
+- 另一条路线中，主角两脚把一名增援敌人的生命从 74 打到 50。第 30,975 步，
+  另一名敌人进入反击分支，回放停在 `0023E6B0`。主角还剩 2 点生命。
+
+两次回放都使用录制的手柄输入。上述战斗的图形显示和 R105 后续流程仍待验证。
 
 **随机数修正后从新游戏进入 R105。** `b98f0c21` 版 Windows 程序在隐藏窗口中
 静音运行，从空存档开始回放手柄输入。R100 达成击败 12 名敌人的开门条件后，

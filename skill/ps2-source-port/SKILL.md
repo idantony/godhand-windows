@@ -519,6 +519,8 @@ using local symbols. Audit the failing call
 site for host ownership changes introduced by the merge. A shared runtime path
 can legitimately lack the pointer used by one actor subtype. Re-run the same
 input and verify the original simulation state beyond the failed update.
+For stripped binaries and interrupted log comparisons, follow the
+[crash replay checks](references/replay-verification.md#compare-a-native-crash-with-a-clean-replay).
 
 When two runs stop at the same instruction, compare the receiving actor, its
 state and the first completed update beyond the previous stop. A different

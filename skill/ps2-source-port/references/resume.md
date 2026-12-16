@@ -7,6 +7,25 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 transformation and reinforcements, 2026-12-16
+
+- Use the single active worktree W and the shared build pair. Batch 296
+  at 49a2f5c4 passed 29 checks and five control replays against 285.
+  D/room-bundle-296.json links the complete CPU runs to the same-source
+  short probes. The device evidence remains D/direct243p.
+- D/room-dPath296 reached the 25FE30 transformation, new stamps 7 and 8
+  and the demon's 5E0 fall and 618 flip. At 30642 the retiring MD2
+  (stamp 3) retained seven unlinked 58:02 sprites. The emitter slot
+  had been reused. Check the original allocation and saved serial before
+  retaining display inputs. D/room-dFar296 reached the MD4 repeat hit
+  and stopped in stamp 6's 23E6B0 branch at 30975. Neither cleared R105.
+- From W use D/room-controls/outcomes.py --exact dPath296 dFar296 to join
+  full replay, roster and probe events. For crash cases, use
+  D/room-controls/crash-prefix.py 6432 dPath291/dPath296 to compare
+  through the last complete update. Do not classify a crash as a clean
+  stop. Keep debug-case.py and resolve-local.py with the private build
+  evidence. Check object identity before trusting an old cache mapping.
+
 ## R105 opening group and second encounter, 2026-12-16
 
 - Continue from one conversation and one W. Batch 279 at 347a72de

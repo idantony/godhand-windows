@@ -1,5 +1,22 @@
 # Replay verification
 
+## Compare a native crash with a clean replay
+
+If the executable has no matching PDB, preserve the exact executable,
+link map, object files and build manifest before rebuilding. Use a debugger
+to record the module base and faulting instruction. Subtract relocation
+and map the instruction back to the matching object's section. Verify its
+hash and bytes before using inline debug lines. Check the invalid operand
+against the runtime actor type. A closing motion can still own a queued
+effect after a hit changes the live action on the same update.
+
+Keep a crash comparison separate from a successful replay. Require the
+same seed and input hashes. Compare the last complete game state, actor
+list, individual actors and resource counters before the fault. Establish
+when each input poll is published. A poll logged by the following update
+can end one tick earlier. Verify the fixed build crossed the fault and
+cleaned up, then test it again from a normal game start.
+
 ## Compare inputs and the interrupted motion
 
 Before treating a longer replay as progress, check both the authored
