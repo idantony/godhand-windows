@@ -1795,7 +1795,23 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
         gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
       continue;
      }
-     if(effects[i].frame)C(gh_effect_registered_em27_long_record(live.model,&actor->view));
+     if(effects[i].frame){
+      C(gh_effect_registered_em27_long_record(live.model,&actor->view));
+      /* Keep the registered slot but change the placement together with
+       * its request. A mismatched stamp or stale source must fail. */
+      gh_enemy_entry *entry=&enemy->entry;
+      entry->b.work->room=0x102;
+      C(!gh_effect_registered_em27_long_record(live.model,&actor->view));
+      entry->request.entry_number=4;memcpy(a+0x640,&(uint16_t){4},2);
+      C(!gh_enemy_entry_model_is_r105_em27(live.model)&&gh_enemy_entry_model_is_placed_em27(live.model));
+      ++entry->resource.source.generation;
+      C(!gh_effect_registered_em27_long_record(live.model,&actor->view));
+      --entry->resource.source.generation;
+      gh_effect_create_call street={0};
+      C(gh_effect_registered_em27_long_record(live.model,&actor->view)&&
+        !gh_effect_create_actor_sequence_model_0014fb48(&street,&req,word(a+0x114),live.model)&&street.active);
+      entry->request.entry_number=2;memcpy(a+0x640,&(uint16_t){2},2);entry->b.work->room=0x105;
+     }
      else{
       const uint8_t *record=gh_effect_r105_em27_short_record(live.model,&actor->view);
       C(record&&record[8]==req.index);
