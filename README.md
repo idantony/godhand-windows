@@ -9,7 +9,21 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Direct3D from New Game on `73afb2ee`.** A hidden, muted Windows run
+**New Game to R105 after the random number fixes.** On `b98f0c21`, a
+hidden, muted Windows run with an empty card and recorded controller input
+cleared the 12-enemy gate in R100, passed through R003 and entered R105 at
+tick 27,474. At tick 27,694 the player still had 18 HP. Direct3D presented
+27,542 scene frames and 90 movie frames. The CPU and device runs agreed on
+all 22,144 recorded R100 player updates and 27 audio waits. All four graphics
+error counters stayed at zero. Four consecutive R105 captures show the
+player, an enemy and the HUD. Enemy health bar placement needs review.
+
+That run stopped before the first hit in R105. A separate CPU test on
+`a49f6ab2` sent 267 controller samples in R105 before reaching an unfinished
+enemy recovery. Further work covers follow-up attacks and recovery after
+a grab escape. R105 combat and the full game remain unfinished.
+
+**Earlier Direct3D run from New Game on `73afb2ee`.** A hidden, muted Windows run
 with recorded input entered R105 through R003 and reached tick 28,010
 with 7 HP. Direct3D presented 27,858 scene frames and 90 movie frames.
 All 22,555 R100 player updates matched the CPU run at the same tick and
@@ -311,7 +325,18 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**`73afb2ee` 从新游戏开始的 Direct3D 验证。** Windows 隐藏窗口使用录制的按键静音运行，
+**随机数修正后从新游戏进入 R105。** `b98f0c21` 版 Windows 程序在隐藏窗口中
+静音运行，从空存档开始回放手柄输入。R100 达成击败 12 名敌人的开门条件后，
+经过 R003，在第 27,474 步进入 R105。第 27,694 步时玩家还剩 18 点生命。
+Direct3D 呈现了 27,542 帧场景和 90 帧视频。R100 记录的 22,144 次玩家更新和
+27 次声音等待与 CPU 回放一致，四类图形错误计数均为零。R105 的连续四帧画面
+可见玩家、敌人和界面，敌人血条的位置仍需核对。
+
+这次显卡回放在 R105 首次受伤前结束。另一次使用 `a49f6ab2` 的 CPU 测试在
+R105 送入了 267 次手柄输入，随后停在敌人起身动作。后续改动涉及追击和挣脱
+反击后的恢复。R105 战斗和全游戏流程仍未完成。
+
+**早期版本 `73afb2ee` 从新游戏开始的 Direct3D 验证。** Windows 隐藏窗口使用录制的按键静音运行，
 经过 R003 进入 R105，在第 28,010 步结束时剩余 7 点生命。Direct3D 呈现了 27,858 帧场景
 和 90 帧视频。R100 的 22,555 次玩家更新与 CPU 回放逐项一致，时钟和场景序号均无偏移。
 游戏收到的 27 次音频等待结果一致，四类图形错误计数均为零。R105 的四张截图可见玩家、

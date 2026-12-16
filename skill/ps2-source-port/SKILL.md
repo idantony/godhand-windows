@@ -785,6 +785,22 @@ and passage on the far side separately. Recheck the gate after a reload.
 Check awards against the changed inventory or HP. A shared sound cue alone
 cannot identify the reward.
 
+When a soft event freezes the last Move, replay the button transitions at
+their observed input offsets on that Move. Record the room and global Move
+at the first controllable sample after loading. A short intermediate room
+may advance the Move counter while thousands of scheduler ticks pass.
+Check pause offsets, triggers and the target room on both CPU and device.
+Separate a fresh run with automatic retry disabled from a continuation.
+Report the first zero HP during play and retain the matching room state so
+a teardown reset or a later refill cannot disguise the outcome.
+
+When a new random sequence changes an unrelated guard, trace the field to
+its original writer. For a random drop, test both constructor outcomes and
+reject a swapped value after publication. Check damage and motion against
+the actual actor, call and sampled interval. Keep item-specific decisions
+in the drop handler. Retain independent random draws for recovery selection
+and mirroring and verify that a suspended release repeats neither draw.
+
 For a late graphics failure, capture the first rejected draw and its source
 fields. Test the conversion separately, including the boundary on either
 side. For example, preserve a projected corner's full supported depth until

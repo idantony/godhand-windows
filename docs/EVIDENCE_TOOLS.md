@@ -207,6 +207,21 @@ present; historical reports without this optional field remain compatible.
   version ending in `left_trigger,right_trigger`. The older format uses
   zero for both triggers. Trigger-only changes are kept when multiple input
   samples fall between player updates.
+  For later rooms, append a numeric `room` column to **every** ten-column
+  row. Start in R100 (decimal 256) and use the player update counter from
+  the trace across transitions. A single Move can have multiple physical
+  samples in the same room. Only the requested room consumes those samples.
+  For example, R105 is decimal 261. Observe the first controllable Move
+  again if the route or executable changes. The QA host emits
+  `QA_ROOM_PAD_STATE` for each applied sample outside R100.
+  `verify-r100-device-case.py` compares these samples with the CPU trace
+  and checks full coverage of the later-room rows. End a device tape
+  within the capture run. Keep diagnostic input that extends beyond the
+  run separate from tapes used for verification.
+  跨房间录像在十列格式末尾增加 `room` 列，每行都写十进制房间号。R100 为 256，
+  R105 为 261。玩家更新计数沿用实际回放的连续值，过场后不要从零开始。
+  同一次玩家更新内可记录多次按键变化。显卡验证还会核对后续房间的实际输入、
+  暂停期间的按键和每一行是否都被采样。
   Use `tools/make-r100-pad-variant.py` to change the left stick or the right
   trigger over a Player Move interval in a fresh output tape. The end Move
   is exclusive. Compare the observed startup and input traces through the
