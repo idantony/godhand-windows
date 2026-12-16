@@ -7,6 +7,45 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 repeated contact and interrupted recovery, 2026-12-17
+
+- D is a directory under the project's E: volume. For local build
+  maintenance run .work/tools/maintain-godhand-builds.py status from W.
+  Verify-GodHandBatch.py runs due before a new full verification batch.
+  A normal rotation is due after seven days, or after a day with under
+  80 GiB free on the build volume. Keep the compiler and runtime temp
+  directories on the SSD. Only the verified old payload goes to cold
+  storage. Preserve input tapes, receipts and snapshots independently.
+- D/room-cross453 on d89593af reached tick 51340 on a fresh no-card
+  CPU run. It matches test453A for 8190 player states, 25534 enemy
+  states and 7122 mapped controls. It consumed all 18083 inputs,
+  matched 66 sound waits and completed cleanup. HP is 9 versus 91 and
+  204. The next diagnostic tick is lethal. Batch 453 passed 29 tests,
+  five routes and ten history checks. Full-length drawing and both
+  defeats remain open. Use the new route for further CPU comparisons.
+- Keep ring453 pinned. turn4531A extended survival to 8983. The next
+  four trials in turn4532 gained at most four ticks with unchanged
+  damage. Vary the attack before that window and check the preceding
+  stick edge. Use a fresh no-card run before promoting a longer tape.
+- D/room-neutral451 on ca90b7e7 reached tick 50662 from New Game with
+  no card. It matched test451A for 7512 player states, 24178 enemy
+  states and 6444 mapped inputs. Both twins remained active at 283
+  and 290 HP. Batch 451 passed 29 checks, five routes and ten histories.
+- A buffered R1 can follow the R2 check under SEQ10. Without stock
+  the dodge still tests SEQ40, SEQ10 and SEQ20 separately. Keep the
+  receiver's cleared amplification bit separate from the sampled combo
+  mask during both pressure sounds. The counter can refund Give12.
+- On the 258D80 reaction, EM14's last airborne sample can touch EM15
+  again after the 15 tick cooldown. In test453A the two body hits take
+  HP from 218 to 217 to 216. Give12 then interrupts the 5F8 reaction
+  at sample 34, including its third AA cue. The 0701 fall takes over
+  with HP 204. The 16EC and 17CC timers have different effects.
+- Use D/room-controls/arena-relay.py with a verified diagnostic report,
+  a complete pre-defeat case, a fresh output label and --revision set to
+  the full build commit. It rechecks the parent controller receipt before
+  extending it. Stop at new unsupported calls. A neutral interval before
+  the next stick edge moved pair450D past its repeated loss at tick 8075.
+
 ## R103 paired sweep and heated follow-up, 2026-12-17
 
 - D/room-swing449 on beb3dfec is a fresh no-card CPU run to tick 50376.

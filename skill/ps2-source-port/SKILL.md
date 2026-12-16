@@ -982,6 +982,21 @@ absent update and the room's own completion event. A later boss may activate
 while the previous opponent is still fading. Check intermediate healing,
 damage, wallet changes and player survival even if the ending HP is unchanged.
 
+When several alternate controller inputs reach the same defeat, compare
+the stick state at the branch and the last transition into an action.
+A held direction can suppress the next edge. Test a short neutral interval
+before changing direction. Preserve the phase of earlier button pulses.
+Rank only complete trials with the same executable, admission and initial
+state. Stop automated extensions on an unsupported call, a missing actor
+or a change in the room objective. Confirm a better route from boot.
+
+A repeated collision can consume the final sample of one motion while
+the receiver is still playing a reaction to the first hit. Log each
+actor's last completed sample, current cooldown, saved HP, damage and
+timer state. Compare the next random draw even when a timer prevents
+the visible value from changing. Exercise suspended sounds, the next
+interrupted motion and effect cleanup on the real owner.
+
 ## Resume and acceptance
 
 Maintain a compact resume reference throughout work: baseline/pin hashes,
