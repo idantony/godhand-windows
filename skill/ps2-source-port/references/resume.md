@@ -7,6 +7,29 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 cleared and original exit to R002, 2026-12-16
+
+- Work only in this conversation on W. The previous handoff check at
+  batch 357 matched nine patches, one equivalent change and the retained
+  R101 parent change. All captures and active builds remain on E.
+- D/room-bundle-357.json on e3b51f40 pairs rivetBD357 and rivetBU357
+  with their short probes. The 29 native checks and five opening routes
+  ran on this snapshot. The two matched 25,111 and 25,680 enemy states.
+  The player dies at 32871 on BU. On BD the ninth opponent reaches zero
+  at 32944, leaves the roster after 33021 and money rises by 2000 at 33045.
+  The sole remaining 2AD stamp 63 is scenery. Gene has 1 HP at 33590.
+- D/room-rivetCut357 drops 119 unused trailing controls and reproduces
+  every native state, roster and pad sample with all 5955 moves consumed.
+  Use it for the separate Windows run. Validate D/live357p and D/direct357p
+  before claiming any new device coverage.
+- D/room-exitO357 reaches active R002 at 33427 from New Game and remains
+  there to 35590. Use tools/verify-r105-battle.py on that directory.
+  The input is the first 5422 R105 moves of BD then N65.L39.F174.O40.N27.
+  Never use the saved-open exit fixture to certify the live gate.
+- D/room-controls/duel.py uses survival.py to branch relative to contact.
+  fork-live.py still uses the HP debit. A D01 hold can defer it by 77 moves.
+  Review the signed changes and the upload decision after verification.
+
 ## R105 second wave, 2026-12-16
 
 - Use D/room-controls/review.py from W to check the latest CPU bundle,

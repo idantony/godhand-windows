@@ -9,11 +9,22 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R105 battle and exit on `e3b51f40` (CPU replay).** A New Game run
+from an empty card defeated eight regular enemies and the transformed
+enemy. Gene survived with 1 HP. The currency total rose from 200 to 2,200.
+The original exit interaction reached active R002 at tick 33,427 with
+the same HP and currency. All 5,767 R105 controller moves were consumed.
+The combat and player-death controls matched the short runs across 50,791
+enemy states. The exit was checked in a separate full replay. Run
+`python tools/verify-r105-battle.py <replay-folder>` on a matching private
+CPU trace to check combat, rewards and the transition. Graphics for this
+sequence and full game progression still need verification.
+
 **Second wave on `00b335ec` (CPU replay).** In a run from an empty
 card, four ordinary enemies reached zero HP and the transformed enemy
 had 306 HP left. Gene had 6 HP when a follow-up hit on a falling enemy
 stopped the run. A second route ended in player death. Both matched the
-short replays across 42,645 enemy states. R105 remains uncleared.
+short replays across 42,645 enemy states. Neither cleared R105.
 
 **CPU verification on `84fc0685`.** Two New Game runs from empty cards
 matched the shorter R105 combat replays across 37,339 enemy states.
@@ -375,10 +386,18 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**`e3b51f40` 版 R105 战斗与出口的 CPU 回放。** 从空存储卡开始新游戏，玩家击败
+8 名普通敌人和 1 名变身敌人，剩余 1 点生命值，金币从 200 增至 2,200。
+使用原版出口互动后，第 33,427 帧进入 R002，生命值和金币均保留，
+R105 的 5,767 次操作全部用完。胜利和阵亡两条对照路线与短回放逐项比对，
+共 50,791 条敌人状态一致。出口另用一条完整回放验证。有对应的本地 CPU
+回放时，可运行 `python tools/verify-r105-battle.py <回放目录>` 检查战斗、奖励和换场。
+这段图形输出和完整游戏流程仍待验证。
+
 **`00b335ec` 版 R105 第二波 CPU 回放。** 从空存储卡开局后，四名普通敌人的
 生命值归零，变身敌人还剩 306 点。玩家剩 6 点血时，回放停在对倒地中敌人的
 追加命中。另一条路线中玩家死亡。两次回放与短回放比对的 42,645 个敌人状态
-均一致。R105 尚未清场。
+均一致。这两条旧路线均未清场。
 
 **`84fc0685` 版 CPU 回放验证。** 两条路线分别从空存储卡开始新游戏，与 R105
 短回放逐项比对，共有 37,339 个敌人状态一致。两条路线分别停在尚未实现的动作上。

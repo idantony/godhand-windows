@@ -1,5 +1,22 @@
 # Replay verification
 
+## Verify a battle through the first active frame in the next room
+
+Validate every player update, roster row and actor handle. Track a positive
+initial HP, the first zero, and removal separately. Filter scenery by
+verified type and stamp. A defeat, a reward roll, a wallet increase and a
+room transition are four different observations. Include a losing input
+as a negative control. Keep the original tape when shortening its unused
+tail and compare all state and pad rows again.
+
+Use the start of a held reaction to branch the input search. The actual
+HP debit can happen many moves later. Record healing separately from hits.
+A zeroed player during teardown can be normal. Prove the outgoing active
+state, teardown, destination initialization, and restored actor in order.
+Require positive HP before teardown and compare HP and currency after
+arrival. Keep ordinary death detection strict for active gameplay.
+See tools/verify-r105-battle.py for one CPU route with a transformation.
+
 ## Distinguish a death from a missing input
 
 Keep the original controller tape and both immutable traces. A post-opening
