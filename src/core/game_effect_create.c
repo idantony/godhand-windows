@@ -1101,7 +1101,7 @@ static int em0f_short_strike_row(const uint8_t *row,unsigned index)
  * agreement. The CORE rows outlive PL00's D01 phase. */
 static int devil_player_hold_room(const gh_boot_work *work)
 {
- return work&&(work->room==0x100||work->room==0x102);
+ return work&&(work->room==0x100||work->room==0x102||work->room==0x105);
 }
 static int devil_player_hold_row(const uint8_t *row,unsigned index)
 {
