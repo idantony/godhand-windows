@@ -1842,7 +1842,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
       entry->request.entry_number=2;memcpy(a+0x640,&(uint16_t){2},2);entry->b.work->room=0x105;
      }
      else{
-      const uint8_t *record=gh_effect_r105_em27_short_record(live.model,&actor->view);
+      const uint8_t *record=gh_effect_registered_em27_short_record(live.model,&actor->view);
       C(record&&record[8]==req.index);
      }
      m->original_call.candidate_offset+=4;

@@ -1006,7 +1006,10 @@ static int registered_default_evade_motion(const gh_actor_motion_bindings *b,siz
     gh_enemy_entry_model_is_default_counter(b->model)&&gh_enemy_entry_model_has_registered_resource(b->model)&&
     p[0x17b9]==1&&!b->borrowed_resource_owner&&!b->borrowed_resource_entry&&
     !b->borrowed_resource_pools&&!b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known;
- const unsigned kind=dependency==0x227||em00?0x202u:0x204u;
+ /* 214DE0 follows the exchanged dependency, while 157568 reads the
+  * skeleton retained by the factory. R103's TXE0 actors keep EM04 MD0. */
+ const int balcony=dependency==0x227&&gh_enemy_entry_model_is_r103_balcony(b->model);
+ const unsigned kind=(dependency==0x227&&!balcony)||em00?0x202u:0x204u;
  return (em00||dependency==0x227||dependency==0x214||dependency==0x215)&&
     entry->request.object_kind==kind&&entry->resource.kind==kind&&
     b->work==entry->b.work&&half(p+0x2f4)==0x0a00&&

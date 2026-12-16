@@ -1,4 +1,5 @@
 #include "game_object_sound.h"
+#include "game_enemy_counter_timer.h"
 #include "game_camera.h"
 #include "game_camera_projection.h"
 #include "game_enemy_ems.h"
@@ -386,6 +387,25 @@ static int balcony_strike_ledger(gh_enemy_ems *owner,gh_game_init_state *init,gh
     CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
     memcpy(raw+0x2fe,&(uint16_t){0x100},2);
     init->heat[0x10]=0;
+    /* The two deferred slots retain MD0 and use the original EC/F0
+     * pair. A valid stamp alone cannot authorize a different SEQ. */
+    const gh_actor_motion_bindings *b=&enemy->motion.motion.b;
+    CHECK(b->model==live.model&&b->resource&&b->resource_bytes>0xf4);
+    const uint32_t mtb=word(b->resource+0xec),seq=word(b->resource+0xf0);
+    memcpy(p+0x2f4,&(uint32_t){0x0a00},4);
+    for(unsigned mirror=0;mirror<2;mirror++){
+        p[0x17c3]=(uint8_t)mirror;
+        const uint16_t flags=0x40u+2*mirror;
+        CHECK(gh_actor_motion_parameters_supported(b,mtb,seq,0x40a00000,3,flags));
+        CHECK(!gh_actor_motion_parameters_supported(b,mtb,seq+4,0x40a00000,3,flags));
+        CHECK(!gh_actor_motion_parameters_supported(b,mtb,seq,0x40a00000,3,flags^2));
+    }
+    memcpy(p,saved,sizeof(saved));
+    gh_effect_create_call marker={0};
+    CHECK(gh_effect_create_registered_card_stun_part4_00306900(&marker,&player,live.model)&&!marker.active);
+    CHECK(!gh_effect_create_registered_card_stun_part4_00306900(&marker,&actor->view,live.model)&&
+        marker.active&&marker.configuration_part4_stun&&marker.configuration_model==live.model&&
+        !marker.request.bank&&marker.request.index==4&&marker.request.mode==3&&marker.request.selector==-1);
     static const uint32_t powers[]={3,4,6,12};
     for(unsigned i=0;i<4;i++){
         const uint32_t power=powers[i];
@@ -398,6 +418,53 @@ static int balcony_strike_ledger(gh_enemy_ems *owner,gh_game_init_state *init,gh
         memcpy(p+0x548,&(uint16_t){322},2);memcpy(p+0x54a,&(uint16_t){322-power},2);
         memcpy(p+0x17ac,&(uint32_t){322},4);memcpy(p+0x17b4,&power,4);
         CHECK(gh_enemy_balcony_strike_post(enemy,&player));
+        if(power==4){
+            /* The second Square interrupts 21A538 at rank three. Pause
+             * on 7C to separate the refund and timer from the last draw. */
+            const gh_game_mt saved_random=init->random;
+            gh_actor_motion *m=&enemy->motion.motion;
+            const gh_actor_motion_bindings binding=m->b;
+            linked_sequence_capture sound={0};
+            m->b.sound=pause_linked_sequence;m->b.sound_context=&sound;
+            memcpy(p+0x2f4,&(uint32_t){0x11500},4);
+            memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+            memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+            memcpy(p+0x3ac,&(uint16_t){0},2);
+            memcpy(p+0x760,&(float){1},4);memcpy(p+0x5a8,&(float){1},4);
+            memset(p+0x1740,0,4);memset(p+0x17cc,0,4);
+            p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;
+            p[0x17bb]=1;p[0x17bf]=3;p[0x17c1]=0;
+            uint32_t pc=0,probe,threshold,retry,delay,reset;
+            gh_game_mt expected;
+            for(unsigned seed=1;;seed++){
+                CHECK(seed<1024);
+                gh_game_mt_seed_0030f2b0(&init->random,seed);
+                expected=init->random;
+                CHECK(!gh_game_mt_next_0030f348(&expected,&probe)&&
+                    !gh_game_mt_next_0030f348(&expected,&threshold)&&
+                    !gh_game_mt_next_0030f348(&expected,&retry));
+                if((probe&15)!=3&&(threshold&3)==1&&!(retry&3))break;
+            }
+            CHECK(!gh_enemy_counter_delay_00274238(GH_COUNTER_TIMER_EM27,3,&expected,&delay,&pc));
+            gh_enemy202_hit_call hit={.phase=3,.effect=7};
+            const int paused=gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc);
+            if(pc!=0x2cba48)fprintf(stderr,"balcony counter pc%X phase%u state%X rng%u expected%u\n",
+                pc,hit.phase,word(p+0x2f4),init->random.index,expected.index);
+            CHECK(paused&&pc==0x2cba48&&sound.request&&!sound.request->bank&&sound.request->program==0x7c&&
+                word(p+0x2f4)==0x01006900&&(word(p+0x548)>>16)==322&&word(p+0x173c)==delay&&
+                p[0x17bf]==4&&!memcmp(&expected,&init->random,sizeof(expected)));
+            sound.accepted_program=0x7c;sound.accepted_voice=1;
+            CHECK(!gh_game_mt_next_0030f348(&expected,&reset));
+            CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&hit.phase==5&&!pc&&
+                p[0x17bf]==reset%3&&word(p+0x17c4)==UINT32_MAX&&
+                (word(p+0x548)>>16)==322&&!memcmp(&expected,&init->random,sizeof(expected)));
+            CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&
+                !memcmp(&expected,&init->random,sizeof(expected)));
+            init->random=saved_random;m->b=binding;
+            memcpy(p,saved,sizeof(saved));memcpy(p+0x548,&(uint16_t){322},2);
+            memcpy(p+0x54a,&(uint16_t){322-power},2);
+            memcpy(p+0x17ac,&(uint32_t){322},4);memcpy(p+0x17b4,&power,4);
+        }
         --p[0x17ac];CHECK(!gh_enemy_balcony_strike_post(enemy,&player));++p[0x17ac];
         ++body->bytes[0x44];CHECK(!gh_enemy_balcony_strike_post(enemy,&player));--body->bytes[0x44];
         init->hitarea_native->last_hit_actors[body->index]=&actor->view;

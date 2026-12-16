@@ -71,7 +71,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    const int exchanged_escape=state==0x00013900u&&gh_enemy_entry_model_is_r105_em27(owner)&&
       w(owner->root.bytes+0x564)==0x227&&h(owner->root.bytes+0x640)==2;
    const int escape=entry->request.dependency_kind==0x200&&state==0x00013900u&&
-      (!entry->request.dependency_flags||exchanged_escape||
+      (!entry->request.dependency_flags||exchanged_escape||gh_enemy_entry_model_is_r103_balcony(owner)||
        gh_effect_registered_r101_em27_short_owner(owner,&entry->object.view));
    /* 11BAF8 borrows MD2 C88 in phase 2 and C90 in phase 4. The phase
     * increments before sampling. Only C88 is the frame-25 ground impact.

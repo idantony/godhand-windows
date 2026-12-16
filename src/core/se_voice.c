@@ -5137,6 +5137,7 @@ static int registered_critical_birth(const struct voice *v)
     (h(a+0x3ac)&0x100u)&&w(a+0x17b4)==24&&
     (int16_t)h(a+0x54a)>0&&w(a+0x17ac)==h(a+0x54a)+24u&&
     w(a+0x17ac)<=h(a+0x548))return 1;
+ if(gh_enemy_entry_model_is_r103_balcony(m))return gh_enemy_em27_critical_post(m);
  if(e->request.object_kind==0x202&&e->request.dependency_kind==0x200&&
     (gh_enemy_em27_critical_post(m)||gh_enemy_em00_critical_post(m)))return 1;
  if(e->request.object_kind==0x202&&e->request.dependency_kind==0x203&&

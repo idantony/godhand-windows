@@ -2323,7 +2323,7 @@ static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
     motion->motion.offset==w(resource->bytes+0xc88)&&motion->sequence_offset==w(resource->bytes+0xc8c);
 }
 
-static int registered_r101_card_grab_attacker(const gh_player_frame_bindings *b,
+static int registered_em27_grab_attacker(const gh_player_frame_bindings *b,
  const gh_title_player_view *attacker)
 {
  gh_enemy_ems_live live={0};
@@ -2331,7 +2331,17 @@ static int registered_r101_card_grab_attacker(const gh_player_frame_bindings *b,
     !gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&live)&&live.actor&&live.enemy202&&
     attacker==&live.actor->view&&live.model&&live.model->work==b->work&&
     live.enemy202->entry.b.init==b->init&&
-    gh_effect_registered_r101_em27_short_owner(live.model,attacker);
+    (gh_effect_registered_r101_em27_short_owner(live.model,attacker)||
+     (gh_enemy_entry_model_is_r103_balcony(live.model)&&
+      live.model->enemy_entry==&live.enemy202->entry&&
+      b->grab_resource.bytes==live.enemy202->entry.resource.bytes&&
+      b->grab_resource.file_extent_known&&b->grab_resource.file_extent>=0x540&&
+      b->grab_resource.file_extent==live.enemy202->entry.resource.file_extent&&
+      b->grab_resource.size==live.enemy202->entry.resource.size&&
+      b->grab_resource.kind==live.enemy202->entry.resource.kind&&
+      b->grab_resource.source.owner==live.enemy202->entry.resource.source.owner&&
+      b->grab_resource.source.owner_identity==live.enemy202->entry.resource.source.owner_identity&&
+      b->grab_resource.source.generation==live.enemy202->entry.resource.source.generation));
 }
 /* Gene's short grab response to original 129718 selector 2. */
 static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
@@ -2348,7 +2358,7 @@ static gh_player_frame_status hurt_grab_0011c348(gh_game_player_frame *s)
  const int em27=dependency==0x227&&attacker->original_vtable214==0x4479c8&&
     ((b->work->room==0x105&&stamp==2)||(b->work->room==0x101&&(stamp==0x1e||stamp==0x26)&&
       attacker->size>0x1650&&attacker->bytes[0x1650]==6));
- const int registered_card=registered_r101_card_grab_attacker(b,attacker);
+ const int registered_card=registered_em27_grab_attacker(b,attacker);
  const int r102_em00=b->work->room==0x102&&dependency==0x200&&
     attacker->size>0x1650&&attacker->original_vtable214==0x4479c8&&
     ((stamp==11&&attacker->bytes[0x1650]==5)||(stamp==3&&attacker->bytes[0x1650]==1)||
@@ -4141,7 +4151,7 @@ static gh_player_frame_status escape_grab_00117600(gh_game_player_frame *s)
     b->grab_resource.source.owner==short_entry->resource.source.owner&&
     b->grab_resource.source.owner_identity==short_entry->resource.source.owner_identity&&
     b->grab_resource.source.generation==short_entry->resource.source.generation;
- const int card=registered_r101_card_grab_attacker(b,attacker);
+ const int card=registered_em27_grab_attacker(b,attacker);
  const int exchanged=!clip&&b->work->room==0x105&&gh_enemy_ems_r105_escape(b->enemies,
     b->grab_attacker_handle,actor,attacker,&b->grab_resource);
  const int unlinked=!clip&&b->enemies&&b->grab_attacker_handle&&

@@ -269,7 +269,8 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     if(!s->enemy||word(p+0x564)!=0x227||p[0x17c3]>1||p[0x2f7]||
-       !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion||
+       (!registered_unarmed16_owner(s,p)&&!registered_balcony_unarmed(s,p))||
+       s->runtime.motion!=&s->enemy->motion.motion||
        !same_wait_resource(s,entry)||word(p+0x6f0)||word(p+0x708)||
        !gh_enemy_em27_knockdown_owner(&entry->initialize.model.model))return 0;
     /* 20A178 can replace the damage packet without restarting 253DE8.
@@ -297,8 +298,15 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         return (critical||interrupted)&&registered_default_fall_call(s,p);
     }
     const gh_title_player_view *source=NULL;
+    /* 20A178 can knock a stunned EM04 out of either front recoil.
+     * The next C1 consumes the same 5E0/5E8 pair as a placed EM27. */
+    const int interrupted=follow&&registered_balcony_unarmed(s,p)&&
+        (word(p+0x16d0)&0x80u)&&number(word(p+0x17cc))>0&&
+        gh_enemy_balcony_strike_post(s->enemy,s->player)&&
+        (registered_card_front_clip(s,p)||
+         (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror)));
     return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
-        gh_enemy_r105_kick_fall(s->enemy))&&
+        interrupted||gh_enemy_r105_kick_fall(s->enemy))&&
         gh_enemy_em27_triangle_take(s->enemy,p)&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }
@@ -1196,7 +1204,7 @@ static int registered_card_stun_motion(const gh_enemy202_move *s,const uint8_t *
  if(!start||word(start)!=0x2581fc||!recover||word(recover)!=0x25886c)return 0;
  const unsigned phase=p[0x2f6];
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
-    (word(p+0x17b4)==12?
+    ((word(p+0x17b4)==12||word(p+0x17b4)==24)?
         (!half(p+0x568)&&(registered_card_front_clip(s,p)||card_getup_stun_interval(s,p))):
         r105_square_stun_clip(s,p));
  const uint16_t flags=p[0x17c3]?2:0;

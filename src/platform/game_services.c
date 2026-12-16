@@ -9268,6 +9268,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  if(!s->player_target_644.known)s->player_target_644=(gh_player_tail_target_slot){.known=1};
  const gh_title_player_view *grab_attacker=NULL;
  uint8_t grab_attacker_retired=0;
+ int balcony_grab=0;
  gh_object_view grab_resource={0};
  if(s->player_frame.bound){
   grab_attacker=s->player_frame.b.grab_attacker;
@@ -9282,6 +9283,10 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(!lookup&&grab.enemy202){
    grab_attacker=&grab.enemy202->entry.object.view;
    grab_resource=grab.enemy202->entry.resource;
+   /* The exchanged EM04 keeps PL00+694 for its 520/538 borrow, too. */
+   balcony_grab=((v->bytes[0x2f4]==1&&v->bytes[0x2f5]==0xa)||
+                 (!v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39))&&
+       gh_enemy_entry_model_is_r103_balcony(grab.model);
   }else if(!lookup&&v->bytes[0x2f4]==1&&v->bytes[0x2f5]==0xd&&
      grab.devil&&grab.physical_row==64&&grab.devil_entry&&grab.actor==&grab.devil_entry->object&&
      grab.devil_entry->published&&grab.devil_entry->b.init==s->b.init&&
@@ -9362,7 +9367,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  const int exchanged_escape=s->b.work->room==0x105&&s->player_grab_escape_stamp==2&&
     !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39;
  const uint32_t grab_handle=s->player_frame.bound?s->player_frame.b.grab_attacker_handle:
-    ((s->b.work->room==0x101||registered_long||registered_escape||paired_grab||exchanged_escape)&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0;
+    ((s->b.work->room==0x101||registered_long||registered_escape||paired_grab||exchanged_escape||balcony_grab)&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0;
  gh_player_frame_bindings b={.player=&s->title_player,.work=s->b.work,.init=s->b.init,.camera=s->player_frame.bound?s->player_frame.b.camera:enemy_scene_camera(s),.save=s->b.save,
   .grab_attacker=grab_attacker,.grab_attacker_retired=grab_attacker_retired,
   .grab_attacker_handle=grab_handle,

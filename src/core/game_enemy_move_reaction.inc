@@ -886,13 +886,15 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
 {
  const uint32_t power=word(p+0x17b4);
  if(half(p+0x2f4)!=0x101||p[0x2f6]>1||p[0x2f7]||!positive_hp(p)||
-    (power!=6&&power!=8&&power!=12)||word(p+0x17ac)!=half(p+0x54a)+power||
+    (power!=6&&power!=8&&power!=12&&power!=24)||word(p+0x17ac)!=half(p+0x54a)+power||
     !s->enemy||s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
     invalid_registered_motion_witness(s))return 0;
  if(registered_balcony_unarmed(s,p)){
-    if(power!=12)return 0;
-    if(!p[0x2f6])return gh_enemy_balcony_strike_post(s->enemy,s->player);
- }else if(gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)){
+    if(power!=12&&power!=24)return 0;
+    if(!p[0x2f6])return power==12?gh_enemy_balcony_strike_post(s->enemy,s->player):
+        gh_enemy_em27_critical_post(s->runtime.motion->b.model)&&gh_enemy_em27_triangle_take(s->enemy,p);
+ }else if(power==24)return 0;
+ else if(gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)){
     if(!gh_enemy_entry_has_exchange_item(s->runtime.entry)||!registered_unarmed16_owner(s,p))return 0;
     if(!p[0x2f6])return gh_enemy_r105_strong_square_post(s->enemy,s->player);
  }else{
@@ -907,14 +909,18 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
  * The 268508 effect marker is set later than the first 24E2C4 timer test. */
 static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+ const int balcony=registered_balcony_unarmed(s,p);
  if(word(p+0x564)!=0x227||p[0x622]||p[0x17c3]>1||p[0x17b8]!=2||
     !positive_hp(p)||word(p+0x17ac)>half(p+0x548)||
-    !registered_unarmed16_owner(s,p)||!same_wait_resource(s,s->runtime.entry)||
-    !own_motion_resource(&s->runtime.motion->b)||invalid_registered_motion_witness(s)||
-    !gh_enemy_em27_knockdown_owner(s->runtime.motion->b.model))return 0;
+    (!balcony&&(!registered_unarmed16_owner(s,p)||
+        !gh_enemy_em27_knockdown_owner(s->runtime.motion->b.model)))||
+    !same_wait_resource(s,s->runtime.entry)||!own_motion_resource(&s->runtime.motion->b)||
+    invalid_registered_motion_witness(s))return 0;
  const uint32_t loss=word(p+0x17ac)-half(p+0x54a);
  const uint32_t power=word(p+0x17b4);
- if(power==12){
+ if(balcony){
+    if((power!=12&&power!=24)||loss!=power)return 0;
+ }else if(power==12){
     if(loss!=12&&!(loss==24&&word(p+0x560)==0x3e3))return 0;
  }else if((power!=3&&power!=4&&power!=6)||loss!=power||
           !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
@@ -926,7 +932,7 @@ static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p
 /* Only the strong front and get-up paths accept the 12-point contact. */
 static int registered_card_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
- return word(p+0x17b4)==12&&registered_em27_stun_owner(s,p);
+ return (word(p+0x17b4)==12||word(p+0x17b4)==24)&&registered_em27_stun_owner(s,p);
 }
 
 static int r105_square_stun_clip(const gh_enemy202_move *s,const uint8_t *p)
@@ -1018,7 +1024,7 @@ static int registered_default_standing_reaction(const gh_enemy202_move *s,const 
 static int registered_default_triangle_rear(const gh_enemy202_move *s,const uint8_t *p)
 {
  const int em27_entry=positive_hp(p)&&half(p+0x2f4)==0x0101&&
-    p[0x2f6]>=2&&p[0x2f6]<=3&&registered_unarmed16_owner(s,p);
+    p[0x2f6]>=2&&p[0x2f6]<=3&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p));
  const int em27_continuation=(s->state1_phase==17||
     (s->state1_phase>=30&&s->state1_phase<=40))&&registered_em27_triangle_rear_call(s,p);
  return ((registered_default_standing_owner(s,p)||em27_entry)&&p[0x2f6]<=3&&!p[0x2f7])||
@@ -1126,7 +1132,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int arena_boss=r103_arena_boss(owner);
     const int boss_square=arena_boss&&!triangle&&!strike;
     const int boss_triangle=arena_boss&&triangle;
-    const int linked_front=triangle&&((work->room==0x101&&
+    const int linked_front=triangle&&(registered_balcony_unarmed(s,p)||(work->room==0x101&&
         ((dependency==0x227&&stamp==9)||(owner->request.entry_number==9&&
           owner->request.dependency_kind==0x200&&owner->request.dependency_flags==1)))||
         (work->room==0x105&&word(p+0x17b4)==12&&gh_enemy_entry_model_is_r105_em27(motion->b.model)));
@@ -1203,7 +1209,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
      * Publish the caller's capability before that test, without changing
      * frontal wait eligibility or choosing a row from the current trace. */
     const int em27_rear_probe=triangle&&s->state1_phase==6&&!p[0x2f6]&&
-        positive_hp(p)&&half(p+0x2f4)==0x0101&&registered_unarmed16_owner(s,p);
+        positive_hp(p)&&half(p+0x2f4)==0x0101&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p));
     const int interrupted_md2=triangle&&arena_em0a&&s->state1_phase==6&&!p[0x2f6]&&
         !s->reaction_resource_offset&&arena_md2_recovery_actor(s,p,0x9f8)&&
         !invalid_registered_motion_witness(s)&&s->runtime.hitareas==&s->enemy->hitareas&&
@@ -1289,7 +1295,7 @@ resume_drop:
                     equipped=0;
                 }
             }
-            if(linked_front&&word(p+0x17b4)==12&&(int32_t)word(p+0x5b4)>=200){
+            if(linked_front&&(word(p+0x17b4)==12||word(p+0x17b4)==24)&&(int32_t)word(p+0x5b4)>=200){
                 if(!registered_card_stun_owner(s,p))return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
                 s->wait_resource=owner->resource.source;
             }

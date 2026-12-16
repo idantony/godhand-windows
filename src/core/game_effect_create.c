@@ -235,7 +235,10 @@ static int r105_stun_contact(const uint8_t *p)
 
 static int registered_card_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
 {
+ /* The marker remains attached after the damage ledger is replaced.
+  * Its identity comes from the live registered part, like the twin's. */
  return (gh_effect_registered_r101_em27_short_owner(model,actor)||
+    (gh_enemy_entry_model_is_r103_balcony(model)&&actor==&model->enemy_entry->object.view)||
     (gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
      actor->size>=0x17d0&&gh_enemy_entry_has_exchange_item(model->enemy_entry)&&r105_stun_contact(actor->bytes)))&&model->part_count>4&&
     model->part_count==model->parts_allocated;
@@ -1591,11 +1594,11 @@ const uint8_t *gh_effect_registered_em27_long_record(const gh_actor_model *model
  return sampled_em27_record(model,actor,gh_effect_registered_em27_long_source(model,actor));
 }
 
-const uint8_t *gh_effect_r105_em27_short_record(const gh_actor_model *model,
+const uint8_t *gh_effect_registered_em27_short_record(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
- if(!gh_enemy_entry_model_is_r105_em27(model)||!linked_md0_owner(model,actor)||
-    w(actor->bytes+0x2f4)!=0x11500)return NULL;
+ if((!gh_enemy_entry_model_is_r105_em27(model)&&!gh_enemy_entry_model_is_r103_balcony(model))||
+    !linked_md0_owner(model,actor)||w(actor->bytes+0x2f4)!=0x11500)return NULL;
  const uint8_t *record=own_attack_record(model,0x19c,10,0x2b);
  if(!record)record=own_attack_record(model,0x144,10,0x2c);
  return sampled_em27_record(model,actor,record);
@@ -1610,8 +1613,9 @@ static int registered_attack_request(const gh_actor_model *model,
   return gh_effect_registered_em27_long_record(model,actor)!=NULL;
  /* Short 144/148 and 19C/1A0 use frame zero. Validate the live
   * original invocation only at emission, before EST takes ownership. */
- if((member==0x2b||member==0x2c)&&gh_enemy_entry_model_is_r105_em27(model)){
-  const uint8_t *record=gh_effect_r105_em27_short_record(model,actor);
+ if((member==0x2b||member==0x2c)&&
+    (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model))){
+  const uint8_t *record=gh_effect_registered_em27_short_record(model,actor);
   return record&&record[8]==member;
  }
  return r200_attack_owner(model,actor,member);
