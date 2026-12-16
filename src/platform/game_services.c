@@ -8351,8 +8351,9 @@ static int registered_prop_drop_owner(const gh_game_services *s,const gh_om_box_
   if(&frame->box_item_drop!=drop)continue;
   const gh_om_object *object=frame->object;
   if(!cylinder&&(s->b.work->room==0x103||
-      (s->b.work->room==0x101&&object&&object->source.type==0x30a)))
-   return frame->factory==&s->om_factory&&frame->special_phase==7&&frame->box_lottery_phase==2&&
+      ((s->b.work->room==0x101||s->b.work->room==0x105)&&object&&object->source.type==0x30a)))
+   return frame->factory==&s->om_factory&&frame->special_phase==7&&
+      (frame->box_lottery_phase==2||(s->b.work->room==0x105&&!drop->selected_kind&&!frame->box_lottery_phase))&&
       object&&source==&object->view&&gh_om_box_lottery_owner(frame);
   return (!drop->selected_kind||(!cylinder&&frame->box_lottery_phase==2))&&
       frame->factory==&s->om_factory&&frame->special_phase==7&&object&&
@@ -8370,7 +8371,8 @@ static gh_object_step_status om_box_drop_item_002923e8(void *context,gh_om_box_i
  if(!s||!drop||!source||!source->alias_f0||!s->b.work||!s->b.init||!frontier)
   return GH_OBJSTEP_ARGUMENT;
  const unsigned room=s->b.work->room;
- const int box=source->original_vtable214==0x4238d8&&(room==0x100||room==0x101||room==0x103);
+ const int box=source->original_vtable214==0x4238d8&&(room==0x100||room==0x101||room==0x103||
+     (room==0x105&&registered_prop_drop_owner(s,drop,source,0)));
  const int arena_fixture=source->original_vtable214==0x4267f8&&room==0x103;
  const int west_prop=room==0x102&&
      (source->original_vtable214==0x425c78||source->original_vtable214==0x4237e8);

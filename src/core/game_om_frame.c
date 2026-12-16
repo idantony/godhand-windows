@@ -1129,7 +1129,9 @@ int gh_om_box_lottery_owner(const gh_om_frame_state *s)
  const int box=o->source.type==0x30a&&o->view.original_vtable214==0x4238d8;
  const int fixture=o->source.type==0x33f&&o->view.original_vtable214==0x4267f8;
  void *actual=NULL;
- return ((box&&(room==0x100||room==0x101||room==0x103))||(fixture&&room==0x103))&&
+ return ((box&&(room==0x100||room==0x101||room==0x103||
+    (room==0x105&&o->initialization&&gh_om30a_break_factory(&o->initialization->model)==s->factory)))||
+    (fixture&&room==0x103))&&
     !gh_room_object_lookup(s->factory->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,s->factory,&actual)&&actual==o;
 }
 
@@ -1280,10 +1282,11 @@ static gh_object_step_status box_break(gh_om_frame_state *s,
  const int arena_box=work->room==0x103&&
     ((object->source.type==0x30a&&object->view.original_vtable214==0x4238d8)||
      (kind33f&&object->view.original_vtable214==0x4267f8));
- const int west_box=work->room==0x100&&object->source.type==0x30a&&
-    object->view.original_vtable214==0x4238d8;
+ const int placed_box=object->source.type==0x30a&&object->view.original_vtable214==0x4238d8&&
+    (work->room==0x100||(work->room==0x105&&work==s->factory->bindings.work&&
+     gh_om30a_break_factory(&owner->model)==s->factory));
  const int registered304=kind304&&gh_om304_break_factory(&owner->model)==s->factory;
- if((work->room!=((kind331||kind309)?0x102:0x101)&&!arena_box&&!west_box&&!r104_om332&&
+ if((work->room!=((kind331||kind309)?0x102:0x101)&&!arena_box&&!placed_box&&!r104_om332&&
       !registered304&&!r101_cylinder&&!(kind309&&gh_om309_break_factory(&owner->model)==s->factory))||policy!=GH_STATIC_BINARY32_REFERENCE||!s->runtime_bound||
     !s->runtime.init||fragment->segments!=actor+(kind304?0x610:0x660)||!object->view.alias_f0)
   return fail(s,entry,f,GH_OBJSTEP_UNSUPPORTED);
@@ -3936,6 +3939,20 @@ const gh_om_factory *gh_om_r101_cylinder_break_factory(const gh_actor_model *mod
  const gh_om_factory *owner=r101_cylinder_factory(model,2);
  if(owner&&effect)*effect=half(model->root.bytes+0x2fe)==0x30b?0xcbu:0xccu;
  return owner;
+}
+
+const gh_om_factory *gh_om30a_break_factory(const gh_actor_model *model)
+{
+ const gh_om_factory *factory=NULL;
+ const gh_om_object *object=gh_om_registered_model_owner(model,&factory);
+ if(!object||object->source.type!=0x30a||object->view.size!=0x9c0||
+    object->view.original_vtable214!=0x4238d8||model->root.original_vtable214!=0x4238d8||
+    !object->initialization||&object->initialization->model!=model)return NULL;
+ const uint8_t *p=object->view.bytes;
+ const gh_om303_state *fragments=(const gh_om303_state *)object->initialization;
+ if(word(p+0x214)!=0x4238d8||half(p+0x2fe)!=0x30a||p[0x2f4]!=2||
+    fragments->stage!=5||fragments->segments!=p+0x660)return NULL;
+ return factory;
 }
 
 const gh_om_factory *gh_om309_break_factory(const gh_actor_model *model)

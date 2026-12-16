@@ -5889,7 +5889,9 @@ static unsigned room_prop_break_profile(const struct voice *v)
    * Only R105's program zero uses the verified CAB0 sample here. */
   /* 37D760 can rebuild the same voice with its selected pitch after
    * 1C3540 advanced the barrel to phase 1. No fresh cue starts there. */
-  if(kind!=0x305||!v->direct_request||!gh_om305_break_factory(v->model,v->door_spatial&&v->pitch_setup))return 0;
+  if(box){
+   if(!gh_om30a_break_factory(v->model))return 0;
+  }else if(kind!=0x305||!v->direct_request||!gh_om305_break_factory(v->model,v->door_spatial&&v->pitch_setup))return 0;
  }else if(room==0x103){
   const int fixture=kind==0x33f&&vtable==0x4267f8;
   if(!box&&!fixture)return 0;
