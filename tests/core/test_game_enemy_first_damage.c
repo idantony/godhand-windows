@@ -2570,9 +2570,10 @@ static int stamp10_recoil_devil_ledger(const gh_enemy_actor_bindings *b,gh_enemy
                 (word(p+0x548)>>16)==270&&!memcmp(&initial,&init->random,sizeof(initial)));
             continue;
         }
+        /* 20A7FC is slti s3,10. Power ten takes the +20 arm. */
         CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&hit.effect==0x2e&&
             (word(p+0x548)>>16)==260&&word(p+0x17ac)==270&&word(p+0x17b4)==10&&
-            word(p+0x17a4)==10&&word(p+0x17a8)==10&&word(p+0x16e8)==180&&word(p+0x2f4)==0x1101);
+            word(p+0x17a4)==10&&word(p+0x17a8)==10&&word(p+0x16e8)==195&&word(p+0x2f4)==0x1101);
         const uint32_t hit_x=word(body->bytes+0x20);
         if(mode==11)memcpy(body->bytes+0x20,&(float){NAN},4);
         status=gh_enemy_devil_take_post_00208be0(&hit,&entry,&hitareas,player,(const uint8_t *)thresholds,&pc);

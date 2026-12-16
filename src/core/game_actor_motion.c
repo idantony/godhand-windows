@@ -1500,6 +1500,16 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
     root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
     registered_transform_row(b,0x1d60,motion,candidate))return 1;
+ /* 442A74 -> 258E24 selects one of two MD2 clips after Give2F. */
+ if(root&&b->model->root.size>0x17c3&&rd(root+0x2f4)==0x1101&&
+    half(root+0x2fe)==0x204&&rd(root+0x564)==0x20a&&b->work&&b->work->room==0x103){
+    if(start||blend!=3||root[0x17c3]>1||flags!=2u*root[0x17c3]||
+       rd(root+0x17b4)!=20||!half(root+0x54a)||rd(root+0x17ac)!=half(root+0x54a)+20u||
+       !registered_arena_md2_resource(b,0xb04))return 0;
+    for(size_t row=0xaf4;row<=0xafc;row+=8)
+       if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+    return 0;
+ }
  /* 43B154 -> 23D8A0 supplies B64/B68 to the same mirror call as MD1. */
  if(root&&b->model->root.size>=0x568&&rd(root+0x2f4)==0x6f00&&
     half(root+0x2fe)==0x204&&rd(root+0x564)==0x20a&&b->work&&b->work->room==0x103)

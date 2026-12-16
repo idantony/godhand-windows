@@ -1950,7 +1950,13 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
              (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
               (dependency==0x20a?(bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc)):
                (dependency==0x203||dependency==0x200||dependency==0x202)&&(bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600)))));
-        const int scenery=p[0x2f5]==0x11&&(crossfire||twin_collateral||r101_scenery_enemy(work,p)||
+        const int charge=work->room==0x103&&dependency==0x20a&&impact_power==20&&
+            positive_hp(p)&&!p[0x2f7]&&word(p+0x17ac)==half(p+0x54a)+20u&&
+            gh_effect_registered_em0a_charge_owner(&entry->initialize.model.model,&entry->object.view)&&
+            (!p[0x2f6]?gh_enemy_registered_charge_body_take(s->enemy):
+             (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
+              (bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc))));
+        const int scenery=p[0x2f5]==0x11&&(charge||crossfire||twin_collateral||r101_scenery_enemy(work,p)||
             r102_east_em27(work,p)||west_em0a_scenery);
         const int boss_getup=twin_recovery||
             (p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p)));

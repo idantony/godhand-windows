@@ -4042,11 +4042,18 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     /* 20A3C4..3EC reaches the same behavior1000 return for authenticated
      * Give2F before the ordinary rank/SEQ/reaction table is consulted. */
     const int protected_charge=charge_body&&(word(p+0x16d0)&0x1000u);
+    /* The standing MD2 has no hit/dodge/counter selector. 20A7B8
+     * still accumulates pressure from rank three before 20BCE8. */
+    const int walking_charge=arena_charge&&rank>=2&&rank<=3&&
+        word(p+0x2f4)==0x10600u&&word(source->bytes+0x2f4)==0x31a00u&&
+        !p[0x17b9]&&!p[0x17ba]&&!p[0x17bc]&&p[0x17bd]==1&&
+        word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
+        !half(p+0x3ac)&&word(p+0x16e8)<=180;
     /* The registered 224090 body publishes Give2F independently of its limb.
      * The surviving unamplified ordinary path reaches 431838 independently
      * of the previous motion (20B394..20BB40). Keep special reaction arms out. */
     if(effect==0x2f&&(!charge_body||(!call->phase&&!protected_charge&&
-       (rank!=1||entry->b.init->heat[0x10]||word(entry->b.init->enemies+0x514)||
+       ((rank!=1&&!walking_charge)||entry->b.init->heat[0x10]||word(entry->b.init->enemies+0x514)||
         !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
         (int16_t)half(p+0x54a)<=(int32_t)power||
         (half(p+0x3ac)&(charge_ground?0x124u:0x12cu))||(word(p+0x16d0)&0x806020u)||(word(p+0x16d4)&0x80040u)||
@@ -4247,7 +4254,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         if ((!om307||word(p+0x17ac))&&
             ((p[0x17bd] == 1 && rank >= 3) || (p[0x17bd] == 2 && rank >= 2))) {
             uint32_t points = word(p + 0x16e8);
-            if ((int32_t)word(p + 0x16ec) < 1) points += barrel ? 20 : 5;
+            /* 20A7FC compares the committed Give power in s3 with ten. */
+            if ((int32_t)word(p + 0x16ec) < 1) points += (int32_t)word(p + 0x17b4) >= 10 ? 20 : 5;
             if ((int32_t)points > 200) {
                 if (!enemy) return stop(frontier, 0x26ecd0);
                 const int em03 = word(p + 0x564) == 0x203 && half(p + 0x640) == 13 &&
@@ -4420,7 +4428,9 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         p[0x2f4] = 1;
         /* Live kind52 selects 20C74C, the variant2 knockdown. */
-        p[0x2f5] = charge_body ? 3 : om307 ? 0x0a : (effect == 0x52 || grenade) ? 8 : 0x11;
+        /* Give2F -> 431838 -> 20C790. The first 431CD0 slot
+         * (dependency 20A) points to 20C7BC, not the default 20C7C8. */
+        p[0x2f5] = charge_body && !arena_charge ? 3 : om307 ? 0x0a : (effect == 0x52 || grenade) ? 8 : 0x11;
         p[0x2f6] = 0;
         p[0x2f7] = (effect == 0x52 || grenade) ? 2 : 0;
         call->reacted = 1;
@@ -8254,7 +8264,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
                       (word(p + 0x16d4) & 0x8000u)))
         return stop(frontier, 0x271d7c);
     const int charge_body=call->effect==0x2f&&!manager_active&&!amplified&&
-        reaction==0x0301&&!p[0x2f6]&&!p[0x2f7]&&registered_em0a_body_take(enemy,0x2f);
+        reaction==(dependency==0x20a?0x1101:0x0301)&&!p[0x2f6]&&!p[0x2f7]&&registered_em0a_body_take(enemy,0x2f);
     if ((!r105_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&

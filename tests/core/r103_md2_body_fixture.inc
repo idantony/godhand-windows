@@ -64,8 +64,8 @@ static int check_r103_ground_charge(gh_enemy_ems *owner,gh_game_init_state *init
   if(status)fprintf(stderr,"MD2 charge seed%u phase%u status%d pc%X\n",seed,call.phase,status,pc);
   CHECK(!status&&call.phase==5&&call.effect==0x2f&&call.reacted==!recovered);
   CHECK(word(p+0x17ac)==148&&word(p+0x17b4)==20&&(word(p+0x548)>>16)==(recovered?148u:128u));
-  CHECK(word(p+0x2f4)==(recovered?0x1401u:0x301u)&&!memcmp(&expected,&init->random,sizeof(expected)));
-  if(!recovered)CHECK(gh_actor_motion_registered_em0a_recoil(&enemy->motion.motion.b));
+  CHECK(word(p+0x2f4)==(recovered?0x1401u:0x1101u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(!recovered)CHECK(!gh_actor_motion_registered_em0a_recoil(&enemy->motion.motion.b));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player.view,1,&pc)&&
       !memcmp(&expected,&init->random,sizeof(expected))&&(word(p+0x548)>>16)==(recovered?148u:128u));
   if(recovered){
@@ -102,6 +102,44 @@ static int check_r103_ground_charge(gh_enemy_ems *owner,gh_game_init_state *init
   seen|=blocked?4u:recovered?2u:1u;
  }
  CHECK(seen==7);
+ /* The same charge against an approaching partner is a standing hit.
+  * 20A7B8 gates pressure, 431CD0 selects the light MD2 reaction. */
+ for(unsigned trial=0;trial<5;++trial){
+  memcpy(p,saved,a[0]->view.size);
+  memcpy(p+0x548,&(uint32_t){0x00940094},4);memset(p+0x54c,0,4);
+  memcpy(p+0x2f4,&(uint32_t){0x00010600},4);memset(p+0x3ac,0,2);
+  memcpy(p+0x16d0,&(uint32_t){0x04200402},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+  memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x17ca,0,2);
+  memset(p+0x17b9,0,4);p[0x17bd]=1;
+  memcpy(p+0x16e8,&(uint32_t){15},4);memcpy(p+0x16ec,&(uint32_t){trial==2},4);
+  if(trial==3)p[0x17bc]=1;
+  if(trial==4)p[0x2f7]=1;
+  const unsigned rank=trial==1?2:3;
+  const uint32_t pressure=trial?15u:35u;
+  const gh_game_mt before=init->random;
+  gh_enemy202_hit_call call={0};uint32_t pc=0;
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc);
+  if(trial>=3){
+   CHECK(status&&pc==0x20a178&&!call.phase&&(word(p+0x548)>>16)==148);
+  }else{
+   CHECK(!status&&call.phase==5&&call.effect==0x2f&&call.reacted);
+   CHECK(word(p+0x17ac)==148&&word(p+0x17b4)==20&&(word(p+0x548)>>16)==128);
+   CHECK(word(p+0x2f4)==0x1101u);
+   const gh_actor_motion_bindings *b=&enemy->motion.motion.b;
+   for(unsigned side=0;side<2;side++){
+    size_t row=side?0xaf4:0xafc;
+    uint32_t mot=word(b->resource+row),seq=word(b->resource+row+4);
+    p[0x17c3]=(uint8_t)side;
+    CHECK(gh_actor_motion_parameters_supported(b,mot,seq,0,3,2*side));
+    CHECK(!gh_actor_motion_parameters_supported(b,mot,seq+1,0,3,2*side));
+    CHECK(!gh_actor_motion_parameters_supported(b,mot,seq,0,3,2*(1-side)));
+    gh_actor_motion_bindings stale=*b;--stale.resource_bytes;
+    CHECK(!gh_actor_motion_parameters_supported(&stale,mot,seq,0,3,2*side));
+   }
+   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc));
+  }
+  CHECK(word(p+0x16e8)==pressure&&!memcmp(&before,&init->random,sizeof(before)));
+ }
  memcpy(p,saved,a[0]->view.size);free(saved);
  memcpy(body->bytes,packet,sizeof(packet));
  memcpy(a[1]->view.bytes+0x2f4,&source_state,4);
