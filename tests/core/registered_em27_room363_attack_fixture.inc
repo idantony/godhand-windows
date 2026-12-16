@@ -136,12 +136,51 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
   if(bad==9)memcpy(e+0x6ec,&(uint32_t){1},4);
   if(bad==10)weapon->handle++;
   if(bad==11)enemy->timers.room_weapon_handle++;
+  memcpy(e+0x2f4,&(uint32_t){0x4700},4);memcpy(rejected,e,actor_bytes);
+  gh_enemy202_move swing={.stage=10,.pending_ai_pc=0x233738};
+  const int stopped=gh_enemy202_move_00208be0(&swing,enemy,&player->view,elf,elf_size);
+  /* An unpublished entry is rejected before dispatch. */
+  const int denied_at_owner=bad?(stopped==GH_ACTOR_MOTION_UNSUPPORTED&&swing.frontier==0x233738):
+     (stopped==GH_ACTOR_MOTION_ARGUMENT&&!swing.frontier);
+  if(!denied_at_owner||memcmp(rejected,e,actor_bytes)||memcmp(&pre_random,&init->random,sizeof(pre_random)))
+   fprintf(stderr,"EM27 swing bad%u status%d pc%X stage%u actor%d mt%d\n",bad,stopped,swing.frontier,swing.substate67_stage,
+    memcmp(rejected,e,actor_bytes),memcmp(&pre_random,&init->random,sizeof(pre_random)));
+  CHECK(denied_at_owner&&
+    !memcmp(rejected,e,actor_bytes)&&!memcmp(&pre_random,&init->random,sizeof(pre_random)));
+  memcpy(e+0x2f4,&(uint32_t){0x1600},4);
   memcpy(rejected,e,actor_bytes);gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x21fd50};
   CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,elf_size)&&
     !memcmp(rejected,e,actor_bytes)&&!memcmp(&pre_random,&init->random,sizeof(pre_random))&&!word(emit+0x26000));
  }
  memcpy(e,pre_attack,actor_bytes);*motion=pre_motion;enemy->entry.resource=pre_resource;enemy->entry.request=pre_request;enemy->entry.published=1;
  enemy->timers=pre_timers;weapon->resource.source=weapon_source;weapon_state->common.model.external_child_handle=child_handle;weapon->handle=real_weapon_handle;factory.bindings.work=factory_work;
+ /* Pause before the effect bridge to check both 23387C draws. A
+  * repeated call must not consume another draw or rebind the clip. */
+ for(unsigned side=0;side<=1;side++){
+  memcpy(e,pre_attack,actor_bytes);*motion=pre_motion;init->random=pre_random;
+  memcpy(e+0x2f4,&(uint32_t){0x4700},4);
+  gh_game_mt expected;uint32_t draw;
+  for(unsigned skip=0;;skip++){
+   expected=init->random;
+   CHECK(skip<128&&!gh_game_mt_next_0030f348(&expected,&draw));
+   if((draw&1u)==side)break;
+   init->random=expected;
+  }
+  const size_t row=side?0x4a4:0x474;
+  gh_enemy202_move swing={.stage=10,.pending_ai_pc=0x233738};
+  for(unsigned attempt=0;attempt<2;attempt++){
+   gh_actor_motion_status rc=gh_enemy202_move_00208be0(&swing,enemy,&player->view,elf,elf_size);
+   if(swing.frontier!=0x2a8608)fprintf(stderr,"EM27 swing status%u pc%X stage%u\n",rc,swing.frontier,swing.substate67_stage);
+   CHECK(rc&&swing.frontier==0x2a8608&&swing.substate67_stage==181&&
+     swing.reaction_resource_offset==row&&motion->original_call.release_previous&&
+     motion->original_call.motion_offset==word(enemy->entry.resource.bytes+row)&&
+     motion->original_call.candidate_offset==word(enemy->entry.resource.bytes+row+4)&&
+     motion->original_call.blend_frames==3&&motion->original_call.flags==(e[0x17c3]?2:0)&&
+     word(e+0x1874)==(side?40:60)&&(word(e+0x1880)&0xffff)==0x142&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&!word(emit+0x26000));
+  }
+ }
+ memcpy(e,pre_attack,actor_bytes);*motion=pre_motion;init->random=pre_random;
  sounds.pause_next=1;unsigned sound_retries=0,effect_retries=0;
  unsigned observed=0,ticks=0;const gh_game_mt attack_rng=init->random;
  for(;ticks<600;ticks++){

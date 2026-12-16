@@ -11443,7 +11443,14 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
     gh_actor_motion *motion=&enemy->motion.motion;
     const int combination=s->pending_ai_pc==0x21fd50;
     const unsigned phase=p[0x2f6];
-    const int r102=!combination&&r102_armed_em00(enemy,p);
+    /* 2337CC tests the attached object's kind. Both MD0 placements
+     * reach 23387C for 363. Keep the completed, mirrored pair on resume. */
+    const int exchanged=!combination&&s->pending_ai_pc==0x233738&&
+        half(p+0x2f4)==0x4700&&r102_armed_em27(enemy,p)&&registered_motion(&s->runtime);
+    if(exchanged&&phase==1&&(!completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)||
+       (!bound_recovery_row(s,0x474)&&!bound_recovery_row(s,0x4a4))))
+        return stop(s,0x233c90,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int r102=!combination&&(r102_armed_em00(enemy,p)||exchanged);
     const int r101=enemy->b.entry.work->room==0x101&&word(p+0x564)==0x203&&
         half(p+0x640)==13&&!p[0x1650];
     const unsigned equipped=registered_em02_equipped_owner(s,p)&&equipped_resource_matches(s)?
