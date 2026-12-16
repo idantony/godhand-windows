@@ -9352,8 +9352,11 @@ static gh_game_services_status destroy_om(gh_game_services *s,
  if(object->view.bytes!=request->actor.bytes){
   *frontier=request->original_entry;return GH_SERVICES_ASSET;
  }
- const int r101_weapon=s->b.work->room==0x101&&!object->runtime_created&&object->source.type==0x382;
- if(request->original_entry==0x1c91b0&&!r101_weapon&&(!object->runtime_created||
+ /* The authored 382 objects in R101 and R105 share the 42AA98
+  * destructor. The detached owner and stage are checked again below. */
+ const int placed_382=(s->b.work->room==0x101||s->b.work->room==0x105)&&
+     !object->runtime_created&&object->source.type==0x382;
+ if(request->original_entry==0x1c91b0&&!placed_382&&(!object->runtime_created||
     (object->runtime_kind!=0x376&&object->runtime_kind!=0x363))){
   *frontier=request->original_entry;return GH_SERVICES_FRONTIER;
  }
