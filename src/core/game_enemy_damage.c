@@ -2194,12 +2194,14 @@ static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_ti
     half(p+0x54a)||word(p+0x16d0)!=0x04200002u||
     word(p+0x16d4)!=0x08000000u||!owned_reaction_invocation(enemy))return 0;
  if(r103_arena_punch_target(enemy,word(p+0x564)))return default_landed_sample(m,p);
- /* The R105 unarmed MD0 has already consumed the falling follow-up.
-  * 20B630 still draws on the grounded Take. 20B6A0 cannot recover. */
+ /* +17AC still holds the pre-lethal HP if no follow-up landed while
+  * falling. A later zero-HP Take overwrites it with zero. Both reach
+  * the 20B630 draw and neither can recover at 20B6A0. */
  const gh_enemy_entry *e=&enemy->entry;
  return e->b.work&&e->b.work->room==0x105&&e->request.dependency_kind==0x200&&
     !e->initialize.model.occurrence&&gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
-    !word(p+0x17ac)&&word(p+0x17b4)==12&&half(p+0x3ac)==0x208&&
+    word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
+    half(p+0x3ac)==0x208&&
     registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
     p[0x17c3]<=1&&default_landed_sample_flags(m,p,2u*p[0x17c3]);
 }

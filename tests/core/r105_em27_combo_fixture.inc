@@ -80,6 +80,12 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  m->original_call.candidate_offset-=4;
+ if(offset==0x380&&enemy->entry.request.dependency_kind==0x200&&word(a+0x564)==0x200){
+  put(a+0x17ac,13);
+  C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  put(a+0x17ac,prior);
+ }
  C(!gh_game_mt_next_0030f348(&expected,&draw));
  const int res=gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc);
  if(res)fprintf(stderr,"CARD_FALL landed result%d pc%X phase%u\n",res,pc,landed.phase);
@@ -212,7 +218,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(span<=frame)fprintf(stderr,"R105 hit row%X sample%u span%u\n",row,frame,span);
  C(span>frame&&(turn?span==11:span>14)&&span<=sizeof(flags)/sizeof(*flags));
  if(row==0x144)C(flags[frame]==(lethal_attack?0x40:frame<18?0x840:0x940));
- if(row==0x1ac)C(flags[frame]==(frame==25||frame==27?0x900:frame>=10&&frame<=30?0x800:0));
+ if(row==0x1ac)C(flags[frame]==(frame>=25&&frame<=27?0x900:frame>=10&&frame<=30?0x800:0));
  if(row==0x138)C(flags[frame]==(tail?0:frame==13?0x9c0:0x8c0));
  if(grab)C(flags[frame]==(frame<10?0:0x800));
  if(guard)C(flags[frame]==(stamp==1?0:0xc0));
@@ -534,7 +540,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(placed_finish){
    gh_game_mt expected=b->entry.init->random;
    a[0x17ca]=0;a[0x17b0]=0;put(a+0x16ec,0);
-   check_r105_ground_retake(enemy,&player,rank,0x388,16,0,0,&expected);
+   if(frame==26)check_r105_ground_retake(enemy,&player,rank,0x380,14,0,2,&expected);
+   else check_r105_ground_retake(enemy,&player,rank,0x388,16,0,0,&expected);
    a[0x17b0]=14;a[0x17ca]=9;
    C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
   }
