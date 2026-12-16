@@ -5674,8 +5674,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* Give12 and Give07 can interrupt the same issued MD0 attack,
      * stride, idle, grab, dodge or stun. Only the pre-reaction action is
      * eligible here. The 0101 recoil uses its own Take path below. */
-    const int rise_kick=triangle&&dependency==0x227&&((rank==1&&r105_grounded_rise(enemy,p,0x10d01))||
-        (r105_second_rank&&r105_stunned_ground(enemy,p,0)));
+    /* Once 257D74 has issued 358 or 368, the same bit-8 arm remains
+     * live through the authored interval. Stun still suppresses the flip. */
+    const int rise_kick=triangle&&dependency==0x227&&
+        (((rank==1||(r105_second_rank&&number(p+0x17cc)>0))&&r105_grounded_rise(enemy,p,0x10d01))||
+         (r105_second_rank&&r105_stunned_ground(enemy,p,0)));
     const unsigned pre_hit_hp=call->phase<3?half(p+0x54a):word(p+0x17ac);
     const int lethal_interruption=kick_power==12&&p[0x17bd]==2&&
         (word(p+0x2f4)==0x14b00||(word(p+0x2f4)==0x11500&&dependency==0x227&&

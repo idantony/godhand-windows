@@ -1239,6 +1239,8 @@ int main(int argc,char**argv){
  static const r105_contact_case contacts[]={
   {0x39c,2,12,CASE_RANK2|1},{0x39c,13,4,CASE_RANK2|CASE_MIRROR|1},
   {0x5e8,47,12,CASE_RANK2|CASE_MIRROR},
+  {0x358,0,12,CASE_RANK2},{0x358,3,12,CASE_RANK2|CASE_MIRROR},
+  {0x358,43,12,CASE_RANK2|CASE_MIRROR},{0x368,25,12,CASE_RANK2},
   {0x39c,13,4,4},{0x39c,13,4,5},
   {0x39c,13,4,1},{0x39c,19,6,1},{0x39c,13,4,CASE_INDIRECT|1},
   {0x39c,25,12,2},{0x39c,25,12,3},
