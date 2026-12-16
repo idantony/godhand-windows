@@ -7,6 +7,27 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 living routes, 2026-12-16
+
+- Use one conversation and one integration tree W. D/room-bundle-330.json
+  belongs to 84fc0685. The 29 checks and five controls passed. Empty-card
+  CPU replays earlyV330 and swerveV330 matched 18,721 and 18,618 short
+  probe actor states. Their stops were 214DE0 and 20A178 respectively.
+- D/room-controls/survival.py verifies fixture identities, controller and
+  trace hashes, then reports completed living updates. fork-live.py takes
+  a current fixture, a new label, dodge tokens and a lead in PAD Moves.
+  R105 can skip 119 input polls during a transformation. Keep separate
+  build numbers and leave previously signed evidence unchanged.
+- On 12557e9a, turnHalfV339 defeated stamps 5, 6 and 7, reached tick
+  31280 with player HP 6 and stamp 8 HP 30. riseArcW339 and riseArcD339
+  forked 28 polls before the first loss, preserving 18 HP up to an MD4
+  counter and an EM20 hit respectively. These are short CPU probes.
+  Use the original invocation start in the interrupted attack. Check
+  both same-frame effect and sound callbacks before advancing the clip.
+- With the late 784/78C interval checked, turnHalfV340 on c26a2ba6 reached
+  31332 with stamp 8 at 6 HP. Both it and riseArcD340 next call 20A394
+  against the transformed enemy. Compare both before extending the search.
+
 ## R105 Windows lift and projectile damage, 2026-12-16
 
 - Continue in one conversation from W. Match the source commit, input

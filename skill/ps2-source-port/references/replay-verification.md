@@ -597,6 +597,26 @@ Version recorded input formats and preserve changed analog fields during
 deduplication. Keep the comparable archive schema stable when accepting an
 older recording or adding supported input columns.
 
+## Branch from the last living, completed update
+
+- Pin the build, source, hooks, controller seed and room. Recreate the tape
+  from its plan and hash the actual tape and trace against the run receipts.
+  A plan may include controller rows the application never consumed.
+- Exclude the unsupported tick. Stop at the first zero player HP even if
+  the host runs hundreds of frames longer or resets HP. Keep the last HP
+  per room, actor handle and appearance through that cutoff. Spawn stamps
+  alone can be reused after an exchange.
+- Fork before a verified hit using the consumed PAD Move cursor. Cut the
+  controls at that index, including a partially consumed button burst.
+  Preserve the prior button phase and recheck the entire input prefix.
+  Subtracting scene ticks shifts input across movies and transformations.
+- Verify promising short probes using a fresh New Game replay with the same
+  tape. Compare all completed actor updates and the first unsupported call.
+  Keep device evidence separate. One update can issue two audio requests,
+  including a retry, without advancing the actor twice. For interrupted
+  motions compare the recorded call arguments before consulting a mutable
+  blend timer or a flag sampled from the installed sequence.
+
 ## Keep one integration checkout
 
 Choose one writer for shared motion, damage and save code. Before a build,

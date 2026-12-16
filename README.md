@@ -9,6 +9,11 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**CPU verification on `84fc0685`.** Two New Game runs from empty cards
+matched the shorter R105 combat replays across 37,339 enemy states.
+They stopped at different unimplemented actions. The Windows capture below
+comes from an earlier build.
+
 **Windows reached the second R105 wave on `47dbe204`.** A hidden, muted
 Direct3D 11 run started New Game with an empty card, cleared the 12-enemy
 gate in R100, crossed R003 and fought the opening group in R105. Twenty
@@ -363,6 +368,10 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**`84fc0685` 版 CPU 回放验证。** 两条路线分别从空存储卡开始新游戏，与 R105
+短回放逐项比对，共有 37,339 个敌人状态一致。两条路线分别停在尚未实现的动作上。
+下方 Windows 画面验证来自较早的版本。
 
 **`47dbe204` 版 Windows 程序到达 R105 第二波战斗。** 隐藏、静音的 Direct3D 11
 程序从空存档开始新游戏，击败 R100 的 12 名敌人，经过 R003，打完 R105 首批敌人。
