@@ -92,6 +92,33 @@ class ContinueEvidence(unittest.TestCase):
                 CHECK.check_pads(folder, dict(inputs, consumed=2, last=samples[1]), samples[:2], True)
 
 
+class ArenaEntryEvidence(unittest.TestCase):
+    def setUp(self):
+        self.rows = [dict(room=0x102, tick=i+101, move=7+bool(i), offset=max(0, i-1),
+                          pad=[b, 0, 0, 0, 0, 1, 0, 0])
+                     for i, b in enumerate((8192, 0, 2, 0, 4096, 0))]
+        self.roster = dict(status=0, room_epoch=7, count=8)
+        self.actors = [dict(handle=i+10, stamp=i, dependency=dep, kind=0x204, room_epoch=7, hp=1)
+                       for i, dep in enumerate((0x214, 0x215, 0x200, 0x200, 0x20a, 0x20a, 0x203, 0x203))]
+
+    def check(self):
+        return CHECK.check_arena_entry(self.rows, dict(panels_complete=100), 106, 120, 6,
+                                       self.roster, self.actors)
+
+    def test_exit_requires_controller_progress_and_original_factory_rows(self):
+        self.assertEqual(self.check(), dict(circle=101, down=103, cross=105, arrival=120, menu_polls=5, actors=8))
+        for row, key, bad in ((self.rows[0], "move", 8), (self.rows[2], "pad", self.rows[1]["pad"]),
+                              (self.rows[3], "offset", 1), (self.rows[3], "tick", 105),
+                              (self.rows[4], "room", 0x103), (self.roster, "room_epoch", 6),
+                              (self.actors[2], "stamp", 3), (self.actors[7], "handle", 10),
+                              (self.actors[4], "dependency", 0x200), (self.actors[1], "hp", 0)):
+            with self.subTest(key=key, value=bad):
+                good, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    self.check()
+                row[key] = good
+
+
 class StreetGateEvidence(unittest.TestCase):
     def setUp(self):
         self.room = {t: dict(epoch=7, defeats=6, dead2=True, dead16=True,
