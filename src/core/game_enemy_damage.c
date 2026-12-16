@@ -2168,14 +2168,22 @@ static int default_landed_sample(const gh_actor_motion *m,const uint8_t *p)
  return default_landed_sample_flags(m,p,0);
 }
 
-static int arena_default_death_sample(const gh_enemy_actor *enemy)
+static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
- if(!r103_arena_punch_target(enemy,word(p+0x564))||word(p+0x2f4)!=0x00010102u||
+ if(word(p+0x2f4)!=0x00010102u||
     half(p+0x54a)||word(p+0x16d0)!=0x04200002u||
     word(p+0x16d4)!=0x08000000u||!owned_reaction_invocation(enemy))return 0;
- return default_landed_sample(m,p);
+ if(r103_arena_punch_target(enemy,word(p+0x564)))return default_landed_sample(m,p);
+ /* The R105 unarmed MD0 has already consumed the falling follow-up.
+  * 20B630 still draws on the grounded Take. 20B6A0 cannot recover. */
+ const gh_enemy_entry *e=&enemy->entry;
+ return e->b.work&&e->b.work->room==0x105&&e->request.dependency_kind==0x200&&
+    !e->initialize.model.occurrence&&gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
+    !word(p+0x17ac)&&word(p+0x17b4)==12&&half(p+0x3ac)==0x208&&
+    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
+    p[0x17c3]<=1&&default_landed_sample_flags(m,p,2u*p[0x17c3]);
 }
 
 /* Both C5C and 930 overlap SEQ100 and SEQ800 before their first
@@ -5892,7 +5900,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_motion_view dead_view;gh_bundle_entry dead_md;
     /* 20B630 draws once for ranks one and two. 20B6A0 then rejects
      * recovery with saved HP zero, including the original MD0/1 rows. */
-    const int ordinary_corpse=(canonical_triangle&&(rank==1||(rank==2&&arena_default_death_sample(enemy))))||
+    const int ordinary_corpse=(canonical_triangle&&(rank==1||(rank==2&&rank_two_default_death_sample(enemy,player))))||
         (triangle&&(rank==1||rank==2)&&registered_md4_death_take(enemy,p,player));
     /* 20A524 overwrites 17AC with the current zero HP before 20B630.
      * A retry at the draw must never restore the previous lethal HP. */

@@ -50,6 +50,44 @@ static void check_r105_indirect_reward(gh_enemy_actor *enemy,gh_title_player_vie
  puts("PASS R105 indirect 9C1 selection, override, stale owner and retry without redraw");
 }
 
+/* Reuse the issued motion and check the single 20B630 roll for both
+ * the placed EM00 and exchanged EM27. Neither can receive credit twice. */
+static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view *player,
+ unsigned rank,unsigned offset,unsigned frame,unsigned mirror,unsigned prior,gh_game_mt *random)
+{
+ gh_game_init_state *init=enemy->entry.b.init;
+ uint8_t *a=enemy->entry.object.view.bytes;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const gh_object_view *resource=&enemy->entry.resource;
+ gh_game_mt expected=*random;
+ uint32_t pc=0,draw;
+ put(a+0x2f4,0x102);a[0x17c3]=(uint8_t)mirror;put(a+0x570,0xffff);
+ gh_actor_motion_call death={0};
+ C(!gh_actor_motion_call_open_parameters_002a8578(&death,m,&m->b,word(resource->bytes+offset),
+   word(resource->bytes+offset+4),0,5,2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&death)&&death.complete);
+ put(a+0x2f4,0x10102);put(a+0x3ac,0x208);put(a+0x54c,0);
+ put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+ m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
+ memcpy(a+0x430,&(float){(float)(frame+1)},4);
+ put(a+0x17ac,prior);put(a+0x17b4,12);
+ const unsigned points=word(a+0x16e8);
+ gh_enemy202_hit_call landed={0};
+ a[0x17c3]^=1;
+ C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+ a[0x17c3]^=1;
+ m->original_call.candidate_offset+=4;
+ C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+ m->original_call.candidate_offset-=4;
+ C(!gh_game_mt_next_0030f348(&expected,&draw));
+ const int res=gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc);
+ if(res)fprintf(stderr,"CARD_FALL landed result%d pc%X phase%u\n",res,pc,landed.phase);
+ C(!res&&landed.phase==5&&landed.reacted&&word(a+0x2f4)==0x701&&!word(a+0x17ac)&&word(a+0x16e8)==points&&
+   !(word(a+0x548)>>16)&&word(a+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
+ *random=expected;
+}
+
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
 enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
@@ -396,6 +434,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   m->original_call.candidate_offset-=4;
   a[0x17b0]--;C(!gh_enemy_em00_critical_post(m->b.model));a[0x17b0]++;
   C(!arena_critical_voice(enemy,disc,elf,elfBytes));
+  if(placed_finish){
+   gh_game_mt expected=b->entry.init->random;
+   a[0x17ca]=0;a[0x17b0]=0;put(a+0x16ec,0);
+   check_r105_ground_retake(enemy,&player,rank,0x388,16,0,0,&expected);
+   a[0x17b0]=14;a[0x17ca]=9;
+   C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+  }
   goto release_contact;
  }
  if((stamp<2&&!placed_dodge)||exchanged_guard){
@@ -787,31 +832,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes)&&next.frontier==0x26ef60&&
      m->sequence_time==3&&release.sentinel_calls==2);
    if(lethal_attack||lethal_recoil){
-    const unsigned offset=lethal_recoil?0x388:0x380;
-    put(a+0x2f4,0x102);a[0x17c3]=(uint8_t)mirror;put(a+0x570,0xffff);
-    gh_actor_motion_call death={0};
-    C(!gh_actor_motion_call_open_parameters_002a8578(&death,m,&m->b,word(resource->bytes+offset),
-      word(resource->bytes+offset+4),0,5,2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&death)&&death.complete);
-    put(a+0x2f4,0x10102);put(a+0x3ac,0x208);put(a+0x54c,0);
-    put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
-    m->sequence_time=lethal_recoil?12:16;memcpy(a+0x41c,&m->sequence_time,4);
-    put(a+0x430,lethal_recoil?0x41500000:0x41880000);
-    if(lethal_recoil)put(a+0x17ac,hp);
-    const unsigned points=word(a+0x16e8);
-    gh_enemy202_hit_call landed={0};
-    a[0x17c3]^=1;
-    C(gh_enemy202_hit_0020a178(&landed,enemy,&player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
-      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-    a[0x17c3]^=1;
-    m->original_call.candidate_offset+=4;
-    C(gh_enemy202_hit_0020a178(&landed,enemy,&player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
-      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-    m->original_call.candidate_offset-=4;
-    C(!gh_game_mt_next_0030f348(&expected,&draw));
-    const int res=gh_enemy202_hit_0020a178(&landed,enemy,&player,rank,&pc);
-    if(res)fprintf(stderr,"CARD_FALL landed result%d pc%X phase%u\n",res,pc,landed.phase);
-    C(!res&&landed.phase==5&&landed.reacted&&word(a+0x2f4)==0x701&&!word(a+0x17ac)&&word(a+0x16e8)==points&&
-      !(word(a+0x548)>>16)&&gh_enemy_r105_kick_fall(enemy)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    check_r105_ground_retake(enemy,&player,rank,lethal_recoil?0x388:0x380,
+      lethal_recoil?12:16,mirror,lethal_recoil?hp:0,&expected);
+    C(gh_enemy_r105_kick_fall(enemy));
    }
    if(indirect){
     check_r105_indirect_reward(enemy,&player,room,elf,elfBytes);
