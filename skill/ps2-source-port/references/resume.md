@@ -7,6 +7,45 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## New Game R102 admission and first defeat, 2026-12-16
+
+- Batch 370 on ef7b0bc7 built the Windows main and CPU QA executables.
+  All 29 selected native tests and five earlier opening routes passed.
+  Do not transfer that build identity to the older Windows captures.
+- Stay on W in this conversation only. D/direct357p/paired-rooms.json
+  covers the last R105 hit on e3b51f40. D/direct358p/paired-strict.json
+  on 8eeafdb0 covers Continue to R102 and 12 captured presentations
+  36940 through 36951. Its live358p CPU pair and Windows run agree on
+  22144 R100 updates and 6012 later pad samples. Distinguish 5891
+  room/Move pairs from 5893 tape rows. Down, release and Cross share
+  Move 27915. The last pad HP is 1. The last R100 HP is 18.
+- D/room-pinnedGo366 on edb15d56 used 6868 rows, final tick 38992.
+  Run tools/verify-r105-battle.py with --first-r102-defeat on this
+  directory. Four kicks took stamp 11 from 74 through 50, 26, 2 to 0
+  at 38521. The room counted it at 38617. First absent at 38650.
+  D/room-halt362 leaves the actor present through 38658.
+- D/room-controls/r102-approach.py takes a batch, label, 27915, cap,
+  2 0 4096 --walk 27923 348 --after N4.J16.T250.F180.T300 for the
+  pinned route. The private run-beyond.py checks the complete earlier
+  admission and uses the 53 recorded sound waits of room-liveWalk358.
+  Preserve room-forward362 separately. Its shorter 42 waits advanced
+  the room by 11 ticks and a different attack was already active.
+- For private screening use r102-short.py with adm368, a fresh label,
+  rHeat362 210 and N3.J16.T250.F232.L18.N8.T480. The first neutral was
+  already held during the cut. The comparable full command begins N4.
+  Capture source and seed identities. The specific direct-load path
+  begins two ticks earlier relative to active entry. Compare relative
+  to the first active room frame. D/fixture-forward365 matched 19030
+  enemy rows on pinnedGo366. At relative tick one the random indices
+  were 132 and 135 and rejoined on the next tick. This is a diagnostic
+  with an unresolved difference. Validate each accepted route from New
+  Game. Do not distribute the fixture, seed, recordings or game data.
+- riverL369 reaches the rank-two 23E6B0 counter from 2E0 with stamp 16
+  at 14 HP. riverM369 reaches it from 19C. riverD369 enters 20CD00
+  from that attack on Give07. The room gate needs six defeats including
+  stamp 2 or 16, AT0F and a permitted player state. No gate proof on
+  this continuous New Game route yet.
+
 ## R105 cleared and original exit to R002, 2026-12-16
 
 - Work only in this conversation on W. The previous handoff check at
@@ -20,8 +59,7 @@ below. Sync the installed skill separately from tracked Git blobs.
   The sole remaining 2AD stamp 63 is scenery. Gene has 1 HP at 33590.
 - D/room-rivetCut357 drops 119 unused trailing controls and reproduces
   every native state, roster and pad sample with all 5955 moves consumed.
-  Use it for the separate Windows run. Validate D/live357p and D/direct357p
-  before claiming any new device coverage.
+  It supplied the separate D/live357p and D/direct357p device pair.
 - D/room-exitO357 reaches active R002 at 33427 from New Game and remains
   there to 35590. Use tools/verify-r105-battle.py on that directory.
   The input is the first 5422 R105 moves of BD then N65.L39.F174.O40.N27.

@@ -1,5 +1,29 @@
 # Replay verification
 
+## Check controller timing across a save menu
+
+Keep the number of distinct player updates, tape rows, and controller
+polls separate. Several actions can share one Move. A held value can also
+span many polls. Check offsets, actual button values and the final
+consumed row. Capture the menu phase and choice when they change. Feed
+input only on interactive frames that are ready to present. Match the
+choice, release and confirmation across both builds before inferring
+a transition. Name the room of each reported HP sample.
+
+When two runs diverge before the first changed button, compare recorded
+audio release waits at every room boundary. Preserve the divergent trace.
+Use a verified reference whose controls agree through the boundary to
+repeat measured waits for a controlled comparison. A full run should also
+check the wait count, ordering and successful release. Avoid importing a
+later room's waits into a branch that diverges before the handoff.
+
+For a local diagnostic that enters a room from an earlier save, compare
+the first active player update, random state, room flags and every enemy
+through the proposed branch. A loading delay can shift the random state
+before actors spawn. Record the first unequal tick even if the sequences
+later agree. Keep local build hooks and captures separate from shipping
+code. Confirm the selected route with an unmodified build from New Game.
+
 ## Verify a battle through the first active frame in the next room
 
 Validate every player update, roster row and actor handle. Track a positive

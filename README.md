@@ -9,6 +9,22 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**New Game to R102 on Windows.** A hidden, muted Direct3D 11 run on
+`8eeafdb0` cleared R105, selected Continue in R002 and entered R102 with
+1 HP and 2,200 G. It presented 37,446 scene frames and 90 movie frames.
+The CPU and Windows logs agreed on 22,144 R100 player updates, 6,012
+later controller samples, nine menu changes and 53 sound exit polls.
+A separate run on `e3b51f40` captured 111 consecutive scene frames
+around the last R105 hit. These checks cover recorded input.
+
+**First R102 defeat on `edb15d56` (CPU replay).** Four kicks took one
+enemy from 74 HP to zero. The room counted the defeat at tick 38,617,
+then the actor left the roster at 38,650. The run ended at tick 38,992
+with Gene alive and the gate closed. Use
+`python tools/verify-r105-battle.py <replay-folder> --first-r102-defeat`
+to check this route against a private trace. The Windows capture above
+ends earlier. Full game progression remains unverified.
+
 **R105 battle and exit on `e3b51f40` (CPU replay).** A New Game run
 from an empty card defeated eight regular enemies and the transformed
 enemy. Gene survived with 1 HP. The currency total rose from 200 to 2,200.
@@ -17,8 +33,7 @@ the same HP and currency. All 5,767 R105 controller moves were consumed.
 The combat and player-death controls matched the short runs across 50,791
 enemy states. The exit was checked in a separate full replay. Run
 `python tools/verify-r105-battle.py <replay-folder>` on a matching private
-CPU trace to check combat, rewards and the transition. Graphics for this
-sequence and full game progression still need verification.
+CPU trace to check combat, rewards and the transition.
 
 **Second wave on `00b335ec` (CPU replay).** In a run from an empty
 card, four ordinary enemies reached zero HP and the transformed enemy
@@ -42,7 +57,7 @@ The CPU and Windows logs agree on 22,144 R100 player updates and all
 3,192 R105 input samples consumed before Gene died at tick 30,708.
 The remaining 720 planned inputs went unused. The run ended at the
 31,590 tick limit without a graphics error. This verifies the route up to
-death. Clearing R105 and playing through the game remain open.
+death on that earlier build.
 
 **Later CPU checks on `eb1f2e98`.** The demon's projectile can hit two
 other types of enemy. Separate replays recorded HP dropping from 124 to
@@ -386,13 +401,25 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**Windows 版从新游戏进入 R102。** 在 `8eeafdb0` 版中，隐藏并静音运行的
+Direct3D 11 程序打完 R105，在 R002 选择继续，带着 1 点生命值和 2,200 金币进入
+R102。程序呈现了 37,446 帧场景和 90 帧过场视频。CPU 与 Windows 两端的
+22,144 次 R100 玩家更新、后续 6,012 次手柄采样、9 次菜单变化和 53 次声音
+退出轮询均一致。另一次在 `e3b51f40` 版上的测试抓取了 R105 最后一击前后的
+连续 111 帧场景画面。上述测试使用预录操作。
+
+**`edb15d56` 版 R102 首次击败敌人的 CPU 回放。** 四次踢击将一名敌人的生命值
+从 74 降至零。关卡在第 38,617 步计入击败数，第 38,650 步敌人从场上移除。
+第 38,992 步测试结束时主角仍存活，大门尚未打开。有对应的本地回放时，可用
+`python tools/verify-r105-battle.py <回放目录> --first-r102-defeat` 检查这段流程。
+上面的 Windows 抓帧止于这场战斗之前。完整游戏流程仍待验证。
+
 **`e3b51f40` 版 R105 战斗与出口的 CPU 回放。** 从空存储卡开始新游戏，玩家击败
 8 名普通敌人和 1 名变身敌人，剩余 1 点生命值，金币从 200 增至 2,200。
 使用原版出口互动后，第 33,427 帧进入 R002，生命值和金币均保留，
 R105 的 5,767 次操作全部用完。胜利和阵亡两条对照路线与短回放逐项比对，
 共 50,791 条敌人状态一致。出口另用一条完整回放验证。有对应的本地 CPU
 回放时，可运行 `python tools/verify-r105-battle.py <回放目录>` 检查战斗、奖励和换场。
-这段图形输出和完整游戏流程仍待验证。
 
 **`00b335ec` 版 R105 第二波 CPU 回放。** 从空存储卡开局后，四名普通敌人的
 生命值归零，变身敌人还剩 306 点。玩家剩 6 点血时，回放停在对倒地中敌人的
@@ -410,7 +437,7 @@ R105 的 5,767 次操作全部用完。胜利和阵亡两条对照路线与短�
 
 两端在 R100 的 22,144 次玩家更新和 R105 实际读取的 3,192 次输入全部一致。
 主角在第 30,708 步死亡，后续预录的 720 条输入未使用。程序到第 31,590 步按测试
-上限退出，没有图形错误。本次只验证到主角死亡，仍未验证通过 R105 和完整游戏流程。
+上限退出，没有图形错误。该早期版本的回放只验证到主角死亡。
 
 **`eb1f2e98` 版的后续 CPU 测试。** 恶魔的投射物可以打中另外两类敌人。两次回放
 分别记录到生命值从 124 降至 104、从 50 降至 30。另两次测试验证了增援从待机直接
