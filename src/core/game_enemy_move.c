@@ -12142,7 +12142,14 @@ static int bound_em00_attack_pair(const gh_enemy202_move *s)
 static int registered_unarmed_em0a_grab(const gh_enemy202_move *s,const uint8_t *p)
 {
     static const uint16_t rows[]={0xc5c};
-    if(s->pending_ai_pc!=0x234d30||!registered_em0a_locomotion_owner(s,p)||
+    /* 235D04 is shared by EM02 and the arena's own EM04 MD2.
+     * Require the C5C receipt when 234D30 resumes after selection. */
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const int arena=s->enemy&&entry==&s->enemy->entry&&entry->object.view.bytes==p&&
+        s->runtime.motion==&s->enemy->motion.motion&&positive_hp(p)&&!word(p+0x6ec)&&
+        !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers)&&
+        gh_effect_registered_em0a_charge_owner(&entry->initialize.model.model,&entry->object.view);
+    if(s->pending_ai_pc!=0x234d30||(!arena&&!registered_em0a_locomotion_owner(s,p))||
        s->enemy->timers.room_weapon_factory||!registered_own_motion_resource(s))return 0;
     const int followup=(s->substate67_stage>=175&&s->substate67_stage<=180)||
         (s->substate67_stage>=5&&s->substate67_stage<=32);

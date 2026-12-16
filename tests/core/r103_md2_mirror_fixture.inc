@@ -145,7 +145,7 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
   enemy->b.canonical_rate=rate;
   if(stamp==4&&melee&&(row==0x8f0||row==0x8e4))
    CHECK(!check_r103_md2_strike_voice(enemy,disc,row,0)&&!memcmp(&expected,&init->random,sizeof(expected)));
-  if(state==0x4b00&&!high){
+  if(state==0x4b00){
    /* Resume the original sample and actor tail, then enter phase1 without
     * releasing or selecting the motion a second time. */
    const gh_game_camera identity=init->camera;gh_game_camera *active=init->active_camera;
@@ -159,7 +159,7 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
     const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
     if(status)fprintf(stderr,"MD2 grab tick%u pc%X stage%u\n",tick,move.frontier,move.substate67_stage);
     CHECK(!status&&move.original_returned&&m->motion.offset==mot&&m->sequence_offset==seq&&
-     word(p+0x2f4)==0x00014b00u&&word(p+0x5f0)==30-tick&&word(p+0x5f4)==30-tick&&
+     word(p+0x2f4)==0x00014b00u&&word(p+0x5f0)==(high?40u:30u)-tick&&word(p+0x5f4)==30-tick&&
      !memcmp(&expected,&init->random,sizeof(expected)));
    }
    init->active_camera=active;init->camera=identity;
@@ -168,6 +168,6 @@ static int check_r103_md2_mirror(gh_enemy_ems *owner,gh_game_init_state *init,
  *live.model=model;*m=original;memcpy(p,saved,actor->view.size);
  for(unsigned i=0;i<model.parts_allocated;i++)memcpy(model.parts[i].bytes,parts+0x220u*i,0x220);
  memcpy(score,&old_score,4);init->random=initial;free(saved);free(parts);
- printf("PASS R103 MD2 stamp%u 05/07/09/15 (eight rows)/45/4B real mirrored Move C1, rank1/5, 3 grab ticks, retained RNG and retry, 15 ownership and state refusals\n",stamp);
+ printf("PASS R103 MD2 stamp%u 05/07/09/15 (eight rows)/45/4B real mirrored Move C1, rank1/5, 3 grab ticks per rank, retained RNG and retry, 15 ownership and state refusals\n",stamp);
  fflush(stdout);return 0;
 }
