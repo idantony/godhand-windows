@@ -21,7 +21,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  const int16_t room=e->b.work->room;
  const uint8_t grab_count=e->b.init->enemies[0x53c];e->b.init->enemies[0x53c]=1;
  uint8_t save[0x20]={0};e->b.save=(gh_core_save_view){save,sizeof(save)};
- _Alignas(16) uint8_t player_bytes[0x700]={0};tf_put(player_bytes+0x548,0x00640064);
+ _Alignas(16) uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};tf_put(player_bytes+0x548,0x00640064);
  gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xf0};
  memcpy(player.alias_f0,e->object.view.alias_f0,16);
  const gh_enemy_move_actor runtime={e,b,&finish->nodes,&finish->hitareas,motion,&finish->timers};
@@ -41,6 +41,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  const uint32_t root_flags=word((uint8_t*)e->b.work+0x5e4);
  tf_put((uint8_t*)e->b.work+0x5e4,root_flags&~0x20000000u);
  transform_chase_component(&runtime,&player,effects,&opacity);
+ unsigned truncated=0;
  unsigned frames=0,pauses=0,mirror_frames[2]={0},mirror_pauses[2]={0};
  static const int16_t rooms[]={0x100,0x102,0x104};
  for(unsigned mirror=0;mirror<2;++mirror)for(unsigned rr=0;rr<3;++rr)for(unsigned high=0;high<2;++high)for(unsigned far=0;far<2;++far){
@@ -78,6 +79,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
    gh_enemy202_move move={.stage=10,.pending_ai_pc=0x21a538,.impact_bindings=*effects,
     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
    TM_CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+   if(!truncated)player.size=0x15f7;
    gh_actor_motion_status status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
    if(status==GH_ACTOR_MOTION_CALLEE&&move.frontier==0x2cba48){
     const uint32_t sample=word(a+0x430),tracking=word(a+0x5f0);const gh_game_mt paused=e->b.init->random;
@@ -87,6 +89,13 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
     TM_CHECK(word(a+0x5f0)==tracking);
     (void)sample;(void)paused;
     ++pauses;++mirror_pauses[mirror];
+   }
+   if(status==GH_ACTOR_MOTION_BOUNDS&&move.frontier==0x12c530){
+    const uint32_t sample=word(a+0x430);const gh_game_mt held=e->b.init->random;
+    TM_CHECK(!truncated&&gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)==GH_ACTOR_MOTION_BOUNDS&&
+     move.frontier==0x12c530&&word(a+0x430)==sample&&!memcmp(&held,&e->b.init->random,sizeof(held)));
+    truncated=1;player.size=sizeof(player_bytes);
+    status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
    }
    if(status)fprintf(stderr,"TRANSFORM_ATTACK room%X high%u far%u frame%u status%u pc%08X stage%u state%08X sample%08X\n",rooms[rr],high,far,count,status,move.frontier,move.substate67_stage,word(a+0x2f4),word(a+0x430));
    TM_CHECK(!status&&move.original_returned&&!move.enemy);
@@ -144,7 +153,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
   }while(a[0x2f5]==0x15&&count<200);
   const uint32_t next=high?0x01001200u:0;
   if(word(a+0x2f4)!=next)fprintf(stderr,"ATTACK_NEXT %X/%X heat10%u\n",word(a+0x2f4),next,e->b.init->heat[0x10]);
-  TM_CHECK(count>1&&count<200&&word(a+0x2f4)==next&&!sound.pending);
+  TM_CHECK(truncated&&count>1&&count<200&&word(a+0x2f4)==next&&!sound.pending);
   gh_game_mt expected=random; /* All actual attack EST rows carry fixed seeds. */
   if(memcmp(&expected,&e->b.init->random,sizeof(expected)))fprintf(stderr,"ATTACK_MT room%X high%u far%u index%u/%u base%u\n",rooms[rr],high,far,e->b.init->random.index,expected.index,random.index);
   TM_CHECK(!memcmp(&expected,&e->b.init->random,sizeof(expected)));

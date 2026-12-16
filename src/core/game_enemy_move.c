@@ -12368,7 +12368,10 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             if(half(p+0x3ac)&3u)put(p+0x5fc,1);
             if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
         }else if(s->state71_exit){
-            if(!wide_kick&&!r104_wide&&!em03_45&&(word(s->player->bytes+0x15f4)&0x1000u))enemy_decision(p,0,0x6c,0);
+            const int check_activation=!wide_kick&&!r104_wide&&!em03_45;
+            if(check_activation&&(!s->player||!s->player->bytes||s->player->size<0x15f8))
+                return stop(s,0x12c530,GH_ACTOR_MOTION_BOUNDS);
+            if(check_activation&&(word(s->player->bytes+0x15f4)&0x1000u))enemy_decision(p,0,0x6c,0);
             else{
                 gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):
                     choose_after_substate_002705d8(s,p);
@@ -12414,6 +12417,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
          * Devil activation flag before 262AA8 can choose a follow-up. */
         int left_attack=0;
         if(heat_category(s)>=3&&(half(p+0x3ac)&0x10u)){
+            if(!s->player||!s->player->bytes||s->player->size<0x15f8)
+                return stop(s,0x12c530,GH_ACTOR_MOTION_BOUNDS);
             if(word(s->player->bytes+0x15f4)&0x1000u){
                 enemy_decision(p,0,0x6c,0);
                 left_attack=1;
