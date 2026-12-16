@@ -10271,7 +10271,10 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
              * 66C/674 pair is retained across a denied 21F658 release. */
             if(!completed_registered_motion_call(s,0,10,0))return 0;
             const int sidestep=bound_recovery_row(s,0x66c)||bound_recovery_row(s,0x674);
-            if(!sidestep&&(!registered_md1_walk_owner(s,p,0)||
+            /* Mode 2 can select 15 directly from 211C08. This is the
+             * same completed 648 pair already accepted by 223470. */
+            const int idle=bound_recovery_row(s,0x648)&&registered_pursuit_owner(s,p,2);
+            if(!sidestep&&!idle&&(!registered_md1_walk_owner(s,p,0)||
                !(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
                  bound_recovery_row(s,0x658))))return 0;
         }
