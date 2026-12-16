@@ -2229,7 +2229,8 @@ static int r105_md2_heat_take(const gh_enemy_actor *enemy,const gh_hitarea_objec
     registered_player_take_mode(enemy,body,player,0x202,1)&&
     (word(player->bytes+0x15f4)&0x10u)&&gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)&&
     ((half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12)||
-     (half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&word(body->bytes+0x4c)==3));
+     (half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&
+       (word(body->bytes+0x4c)==3||word(body->bytes+0x4c)==4)));
 }
 
 /* 21A538 selects 8CC or the timed 8E4. Before the first Give the
@@ -2245,7 +2246,7 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const int heat=r105_md2_heat_take(enemy,body,player);
  if(word(p+0x16d0)==0x04300002u)
-    return heat&&half(body->bytes+0x46)==7&&arena_motion_sample(m,p,0x930,10,4,0x901);
+    return heat&&half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==3&&arena_motion_sample(m,p,0x930,10,4,0x901);
  const int timed=word(p+0x16d0)==0x04200202u;
  return (timed||word(p+0x16d0)==0x04200002u)&&
     (registered_md2_player_contact(enemy,body,player)||heat)&&
@@ -2263,16 +2264,22 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
  const unsigned before=word(p+0x17ac),power=word(p+0x17b4);
  if(!owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     !half(p+0x54a)||before>half(p+0x548))return 0;
- const int triangle=half(enemy->hitareas.units[0].bytes+0x46)==0x12;
- if(triangle&&word(p+0x2f4)==0x0701u&&power==24){
-    if(!arena_motion_sample(m,p,0x8e4,10,7,0x8900)&&!arena_motion_sample(m,p,0x8cc,10,5,0x8900))return 0;
- }else if(triangle&&word(p+0x2f4)==0x0101u&&power==12){
-    if(!arena_motion_sample(m,p,0x830,10,0,0)&&!arena_motion_sample(m,p,0x8cc,10,5,0x8800)&&
-       !arena_motion_sample(m,p,0x8e4,10,7,0x8800))return 0;
- }else if(!triangle&&word(p+0x2f4)==0x0101u&&power==6){
-    if(!arena_motion_sample(m,p,0x930,10,4,0x901)&&!arena_motion_sample(m,p,0x8cc,10,5,0x8900)&&
-       !arena_motion_sample(m,p,0x8e4,10,7,0x8900))return 0;
- }else return 0;
+ const uint8_t *give=enemy->hitareas.units[0].bytes;
+ const int triangle=half(give+0x46)==0x12;
+ const unsigned flags=half(p+0x3ac),critical=(flags>>8)&1u;
+ const unsigned reaction=triangle?(critical?0x701:0x101):(critical?0x101:1);
+ if(word(p+0x2f4)!=reaction||power!=(word(give+0x4c)<<critical))return 0;
+ /* 24DD3C can issue either front recoil after the first strike. A
+  * second contact must match that completed call and its empty SEQ.
+  * 21A538 can instead still be winding up or already in recovery. */
+ if(m->blend_frames==2){
+    if(flags||(!arena_motion_sample(m,p,0x9d0,2,0,0)&&!arena_motion_sample(m,p,0x9d8,2,0,0)))return 0;
+ }else if(critical){
+    if(!arena_motion_sample(m,p,0x8e4,10,7,0x8900)&&!arena_motion_sample(m,p,0x8cc,10,5,0x8900)&&
+       (triangle||!arena_motion_sample(m,p,0x930,10,4,0x901)))return 0;
+ }else if(!triangle||(!arena_motion_sample(m,p,0x828,10,0,0)&&!arena_motion_sample(m,p,0x830,10,0,0)&&
+    !((flags==0x8800||flags==0||flags==0x10)&&
+      (arena_motion_sample(m,p,0x8cc,10,5,flags)||arena_motion_sample(m,p,0x8e4,10,7,flags)))))return 0;
  int32_t damage=0;uint32_t pc=0;
  return !prospective_player_power_0028fb88(p,player,enemy->entry.b.init,(int32_t)power,0,&damage,&pc)&&
     damage>0&&before==half(p+0x54a)+(unsigned)damage;

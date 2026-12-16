@@ -95,7 +95,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
 }
 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000 };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
@@ -106,7 +106,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const unsigned rank=contact.counter&CASE_RANK2?2u:1u;
  const int dim=(contact.counter&CASE_DIM)!=0,placed_entry=(contact.counter&CASE_PLACED)!=0;
  const int md2_heat=(contact.counter&CASE_HEAT)!=0;
- contact.counter&=~(CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
+ const int md2_fifth=(contact.counter&CASE_MD2_FIFTH)!=0;
+ contact.counter&=~(CASE_MD2_FIFTH|CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
@@ -117,7 +118,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&(mirror||(counter>=3&&counter<=6)),escape=row==0x518;
- const int md2_kick=row==0x8e4||row==0x8cc||row==0x830||row==0x930;
+ const int md2_recoil=row==0x9d0||row==0x9d8;
+ const int md2_idle=row==0x828||row==0x830;
+ const int md2_kick=row==0x8e4||row==0x8cc||md2_idle||row==0x930||md2_recoil;
  const int lethal_grab=grab&&triangle&&!dim&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
  const int lethal_recoil=triangle&&recoil&&rank==2&&counter==7;
@@ -154,17 +157,18 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int placed_dodge=placed_entry&&(recoil||placed_swing),placed_finish=placed_entry&&row==0x1ac;
  if(placed_finish)sample=(interrupted){0x11500,2,14,12,29};
  if(placed_dodge)sample=placed_swing?(interrupted){0x11500,50,62,12,29}:(interrupted){0x10101,62,74,12,29};
- if(md2_kick)sample=(interrupted){row==0x830?0x10500:0x11500,148,0,0,triangle?29:0};
+ if(md2_kick)sample=(interrupted){row==0x828?0x10000:row==0x830?0x10500:0x11500,148,0,0,triangle?29:0};
+ if(md2_recoil)sample=(interrupted){0x10101,triangle?124:136,148,triangle?12:6,triangle?29:10};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
- const uint32_t behavior=row==0x930&&md2_heat?0x04300002:row==0x830?0x04200602:row==0x8e4?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ const uint32_t behavior=row==0x930&&md2_heat?0x04300002:md2_idle?0x04200602:row==0x8e4?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
- const uint32_t status_bits=row==0x830?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
+ const uint32_t status_bits=(md2_idle||md2_recoil)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
  const int placed=(row==0x150||placed_finish)&&triangle;
- const unsigned stamp=(row==0x8cc||row==0x930)?5:md2_kick?3:(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
+ const unsigned stamp=md2_fifth?5:md2_kick?3:(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
  /* EMS physical rows are packed. The two AT0 actors use stamps 3
   * and 5, so a stamp is not an array index. */
  unsigned physical=0;
@@ -229,7 +233,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(tail)put(a+0x5fc,1);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(mirror&&(turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+seq_row),0,escape?0:recoil?2:rising?10:landed?5:(guard||stunned||evading)?3:turn?5:10,
+   word(resource->bytes+seq_row),0,escape?0:(recoil||md2_recoil)?2:rising?10:landed?5:(guard||stunned||evading)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|(md2_kick?148:322));put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
@@ -457,7 +461,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   gh_enemy202_hit_call hit={0};
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   if(result)fprintf(stderr,"MD2 Heat row%X pc%X phase%u state%X\n",row,pc,hit.phase,word(a+0x2f4));
-  C(!result&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==(triangle&&critical?0x701u:0x101u)&&
+  C(!result&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==(triangle?(critical?0x701u:0x101u):(critical?0x101u:1u))&&
     word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp-stored*2&&word(a+0x17b4)==stored);
   gh_game_mt expected=init->random;
   uint32_t stun_draw=0;
