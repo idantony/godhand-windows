@@ -18,10 +18,13 @@ all 22,144 recorded R100 player updates and 27 audio waits. All four graphics
 error counters stayed at zero. Four consecutive R105 captures show the
 player, an enemy and the HUD. Enemy health bar placement needs review.
 
-That run stopped before the first hit in R105. A separate CPU test on
-`a49f6ab2` sent 267 controller samples in R105 before reaching an unfinished
-enemy recovery. Further work covers follow-up attacks and recovery after
-a grab escape. R105 combat and the full game remain unfinished.
+That graphics run stopped before the first hit in R105. On `5319d78d`,
+an empty-card CPU replay from New Game consumed 1,564 controller samples
+in R105. The player kept 18 HP. Two enemies reached zero HP at ticks
+28,099 and 29,032. At tick 29,080 another kick struck the second enemy
+on the ground and reached unfinished handling at `0020A178`. This records
+the HP changes. Enemy retirement, the room clear and the rest of the game
+still need verification. A second input route reached player death instead.
 
 **Earlier Direct3D run from New Game on `73afb2ee`.** A hidden, muted Windows run
 with recorded input entered R105 through R003 and reached tick 28,010
@@ -332,9 +335,11 @@ Direct3D 呈现了 27,542 帧场景和 90 帧视频。R100 记录的 22,144 次�
 27 次声音等待与 CPU 回放一致，四类图形错误计数均为零。R105 的连续四帧画面
 可见玩家、敌人和界面，敌人血条的位置仍需核对。
 
-这次显卡回放在 R105 首次受伤前结束。另一次使用 `a49f6ab2` 的 CPU 测试在
-R105 送入了 267 次手柄输入，随后停在敌人起身动作。后续改动涉及追击和挣脱
-反击后的恢复。R105 战斗和全游戏流程仍未完成。
+这次显卡回放在 R105 首次受伤前结束。`5319d78d` 的 CPU 回放从空存档进入
+新游戏，在 R105 接收了 1,564 次手柄采样。玩家一直保持 18 点生命，两名敌人
+分别在第 28,099 和 29,032 步生命归零。第 29,080 步，下一脚击中第二名倒地的
+敌人，停在尚未恢复的 `0020A178` 分支。这次确认了生命变化，敌人退场、房间
+通关和后续游戏流程仍待验证。另一条输入路线走到了玩家倒下。
 
 **早期版本 `73afb2ee` 从新游戏开始的 Direct3D 验证。** Windows 隐藏窗口使用录制的按键静音运行，
 经过 R003 进入 R105，在第 28,010 步结束时剩余 7 点生命。Direct3D 呈现了 27,858 帧场景

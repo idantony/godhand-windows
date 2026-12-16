@@ -807,6 +807,22 @@ Use the fixture to screen input branches. Replay promising branches with
 an ordinary empty-card New Game and no state injection before reporting
 progression. Keep the captured state and all disc-derived bytes private.
 
+When a contact or animation fails, compare two trials that share the
+same controller tape. Record the resolved commit, executable hash, seed
+hash and tape hash before starting. A trial from a different commit may
+claim a later stop only after the overlapping complete ticks match.
+Include every actor and the roster alongside player state, RNG, money,
+resources and input. Keep the failed tick separate. Track the original
+address, actor, issued animation pair, sampled frame and flags together.
+Two contacts at one address can involve different actors or intervals.
+
+Exercise both sides of each flag transition on the original clip. A
+published sample can lag the next animation cursor. Test a stale sample,
+a wrong mirror and a changed resource generation. For multi-cue actions,
+pause each cue separately and verify that HP and counters are paid once.
+A surviving field from a prior action is a constraint only if the current
+path reads it. Confirm that read before requiring the field to be zero.
+
 An animation transition test must include intervening scheduler work.
 Advance collision registration and release spare contacts before checking
 a mutable cooldown. When opening a replacement motion clears the outgoing
