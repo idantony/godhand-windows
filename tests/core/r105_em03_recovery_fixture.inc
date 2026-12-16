@@ -96,13 +96,14 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
   put(a+0x2f4,0x1500);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
   memcpy(a+0x618,&(float){i<3?2.6f:2.89f},4);
   if(guard){
-   C(m->motion.frames==14);
-   m->sequence_time=13;put(a+0x41c,0x41500000);put(a+0x430,0x41600000);put(a+0x3ac,0);a[0x436]=0;
+   C(m->motion.frames==31&&(m->motion.flags&1));
+   m->sequence_time=13;put(a+0x41c,0x41500000);put(a+0x430,0x41600000);put(a+0x3ac,0);a[0x436]=1;
+   put(a+0x173c,0);put(a+0x600,0x3f800000);
    const gh_game_mt start=b->entry.init->random;
    gh_enemy202_move invalid={.stage=10,.pending_ai_pc=0x21a538};
    C(gh_enemy202_move_00208be0(&invalid,enemy,&player,elf,elfBytes)&&invalid.frontier==0x21a538&&
      !invalid.substate67_motion.active&&!memcmp(&start,&b->entry.init->random,sizeof(start)));
-   a[0x436]=1;
+   put(a+0x600,0);
   }
   if(front||guard){
    m->original_call.candidate_offset++;
@@ -142,12 +143,20 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
      (step?!move.substate67_motion.active:move.substate67_motion.complete)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
-  if(!mode&&(i==2||i==3)){
+  if(!mode&&(i==2||i==3||front)){
    uint8_t *old=malloc(actor->view.size);C(old);memcpy(old,a,actor->view.size);
    const gh_actor_motion previous=*m;
    put(a+0x2f4,0x7000);put(a+0x16d4,0x08000000);put(a+0x3ac,i==2?0x880:0x80);
    m->sequence_time=i==2?39:27;memcpy(a+0x41c,&m->sequence_time,4);
    a[0x17c3]=(uint8_t)(i&1);a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+   if(front){
+    gh_actor_motion_call recoil={0};
+    a[0x17c3]=0;put(a+0x570,0xffff);
+    C(!gh_actor_motion_call_open_parameters_002a8578(&recoil,m,&m->b,word(m->b.resource+from),
+      word(m->b.resource+from+4),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&recoil));
+    m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);put(a+0x3ac,0);
+    a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+   }
    gh_enemy202_move counter={.stage=10,.pending_ai_pc=0x23e6b0};
    m->original_call.candidate_offset++;
    C(gh_enemy202_move_00208be0(&counter,enemy,&player,elf,elfBytes)&&counter.frontier==0x23e6b0&&

@@ -4794,7 +4794,7 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
     /* 2146F0/2147AC and the sidestep's 214D10 share 262AA8. Keep
      * the incoming pair and original blend (2146C0 vs 214BD8) even
      * when 2705D8 has already chosen the next state. */
-    const int md1_move=(turn||sidestep||(counter&&state==0x6900&&p[0x436]))&&
+    const int md1_move=(turn||sidestep||(counter&&state==0x6900&&number(word(p+0x173c))<=0&&number(word(p+0x600))<=0))&&
         manoeuvre&&registered_md1_unarmed_walk(s,p)&&
         completed_registered_motion_call(s,0,counter?3:turn?5:10,0);
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
@@ -10251,9 +10251,11 @@ static int registered_md1_counter_exit(const gh_enemy202_move *s,const uint8_t *
 static int registered_md1_guard_exit(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
-    return p[0x436]&&!half(p+0x3ac)&&positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
+    /* 23B39C counts down 600 independently of the looping 7C4. */
+    return !half(p+0x3ac)&&number(word(p+0x173c))<=0&&number(word(p+0x600))<=0&&
+        positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x7c4)&&
-        m->sequence_time==m->motion.frames-1&&!memcmp(p+0x41c,&m->sequence_time,4);
+        m->sequence_time>=0&&m->sequence_time<m->motion.frames&&!memcmp(p+0x41c,&m->sequence_time,4);
 }
 
 static int bound_unarmed_melee_pair(const gh_enemy202_move *s)
@@ -12743,7 +12745,9 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     if(md1){
         const int binding=s->substate67_stage==BIND&&s->substate67_motion.active;
         const int entering=word(p+0x2f4)==0x7000&&(!s->substate67_stage||s->substate67_stage==OPEN);
-        if(!binding&&(entering?!bound_unarmed_melee_pair(s):
+        /* A blocked follow-up can replace 24DA80 while its 784/78C is
+         * still installed. Release that same C1 exactly once. */
+        if(!binding&&(entering?(!bound_unarmed_melee_pair(s)&&!registered_md1_front_pair(s,p)):
             (!completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])||!bound_recovery_row(s,0x3ac))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
