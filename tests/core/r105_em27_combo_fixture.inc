@@ -269,14 +269,44 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(m->motion.frames==96&&m->sequence_valid);
    put(a+0x548,((prior_hp-50)<<16)|322);put(a+0x5f4,0);
    put(a+0x54c,0);put(a+0x1734,0);put(a+0x17cc,0);put(a+0x430,0x42be0000);
-   put(a+0x618,0x3f800000);a[0x17c1]=1;
+   const int rise=counter==1;
+   put(a+0x618,0x3f800000);a[0x17c1]=(uint8_t)!rise;
+   if(rise)put(a+0x54c,0x40400000);
    gh_game_mt chosen=prior;uint32_t choice;
-   C(!gh_game_mt_next_0030f348(&chosen,&choice)&&(choice&3));
+   if(!rise)C(!gh_game_mt_next_0030f348(&chosen,&choice)&&(choice&3));
    put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
    gh_enemy202_move finish={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
    const int ended=gh_enemy202_move_00208be0(&finish,enemy,&player,elf,elfBytes);
    if(finish.frontier!=0x26ef60)fprintf(stderr,"escape end pc%X state%X sample%f flags%X\n",
       finish.frontier,word(a+0x2f4),m->sequence_time,word(a+0x3ac));
+   if(rise){
+    C(ended&&finish.frontier==0x26ef60&&word(a+0x2f4)==0xd01&&a[0x436]&&
+      m->sequence_time==95&&word(a+0x54c)==0x40400000&&
+      !memcmp(&chosen,&b->entry.init->random,sizeof(chosen)));
+    put(a+0x5f4,1);
+    gh_enemy202_move reject={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+    C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elfBytes)&&reject.frontier==0x24c0f0);
+    put(a+0x5f4,0);
+    gh_enemy202_move rise_move={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+    release.pause=1;a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+    C(gh_enemy202_move_00208be0(&rise_move,enemy,&player,elf,elfBytes)&&rise_move.frontier==0x306200&&
+      release.sentinel_calls==3&&!memcmp(&chosen,&b->entry.init->random,sizeof(chosen)));
+    rise_move.substate67_motion.flags^=2;
+    C(gh_enemy202_move_00208be0(&rise_move,enemy,&player,elf,elfBytes)&&rise_move.frontier==0x257948&&
+      release.sentinel_calls==3);
+    rise_move.substate67_motion.flags^=2;
+    release.pause=0;
+    int result=gh_enemy202_move_00208be0(&rise_move,enemy,&player,elf,elfBytes);
+    if(rise_move.frontier!=0x26ef60)fprintf(stderr,"ordinary rise %d pc%X state%X phase%u sub%u release%u row%zX blend%u flags%u rng%u/%u\n",
+      result,rise_move.frontier,word(a+0x2f4),rise_move.state1_phase,rise_move.substate67_stage,release.sentinel_calls,
+      m->motion.offset,m->original_call.blend_frames,m->original_call.flags,chosen.index,b->entry.init->random.index);
+    C(result&&rise_move.frontier==0x26ef60&&
+      release.sentinel_calls==4&&word(a+0x2f4)==0x10d01&&m->motion.offset==word(resource->bytes+0x368)&&
+      m->original_call.blend_frames==10&&!m->original_call.flags&&(word(a+0x548)>>16)==prior_hp-50&&
+      !memcmp(&chosen,&b->entry.init->random,sizeof(chosen)));
+    puts("PASS R105 escape counter into ordinary getup, no mirror draw and one release");
+    goto release_contact;
+   }
    C(ended&&finish.frontier==0x26ef60&&word(a+0x2f4)==0x1401&&a[0x436]&&
       m->sequence_time==95&&(word(a+0x3ac)&0xffff)==0x208&&word(a+0x54c)==0x40a00000&&
       !memcmp(&chosen,&b->entry.init->random,sizeof(chosen)));

@@ -5046,11 +5046,38 @@ static int registered_em00_getup_part0(const gh_enemy202_move *s,const uint8_t *
  const uint8_t *q=p+0x3b0;
  return q[0]==0x58&&q[1]==2&&word(q+4)==UINT32_MAX&&!q[8]&&q[9]==1;
 }
+/* 25BCC0 has already paid the direct 50 HP strike. 274FE8 selects
+ * either 257948 or 259A88 from this same terminal 528 sample. The
+ * Take ledger still records the earlier punch before the grab. */
+static int exchanged_escape_end(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ return exchanged_escape_motion(s)&&bound_recovery_row(s,0x528)&&
+    !half(p+0x568)&&!word(p+0x5f4)&&half(p+0x3ac)==0x208&&p[0x436]&&
+    m->sequence_valid&&m->motion.frames&&m->sequence_time==m->motion.frames-1&&
+    !memcmp(p+0x41c,&m->sequence_time,4)&&!memcmp(p+0x430,&m->sequence_time,4);
+}
+
 static int registered_em00_getup_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(half(p+0x2f4)!=0x0d01||p[0x2f7]||p[0x2f6]>1||!registered_em00_getup_resource(s))return 0;
  if(p[0x2f6])return registered_em00_getup_motion(s);
- /* The exchanged 227 enters 257948 from the finished mirrored fall.
+ if(gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&bound_recovery_row(s,0x528)){
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(p[0x17c3]>1)return 0;
+    if(!s->substate67_stage)return exchanged_escape_end(s,p);
+    /* 2A8578 cleared original_call before the release callback paused.
+     * Only the pending 2579C0 pair can resume it. */
+    const gh_enemy_entry *e=s->runtime.entry;
+    return s->pending_ai_pc==0x257948&&s->state1_phase==6&&!call->complete&&
+       s->wait_resource.owner&&same_wait_resource(s,e)&&
+       recovery_call_has_row(s,number(word(p+0x17cc))>0?0x358:0x368)&&
+       !call->start_frame_bits&&call->blend_frames==10&&call->flags==2u*p[0x17c3]&&
+       call->release_previous&&call->next.model==s->runtime.motion->b.model&&
+       call->next.work==e->b.work&&own_motion_resource(&call->next)&&
+       call->next.resource_bytes==e->resource.file_extent;
+ }
+ /* Otherwise the exchanged 227 enters from a finished mirrored fall.
   * Preserve the other MD0 entry paths from counters and landings. */
  if(s->runtime.entry->request.dependency_kind!=0x203&&
     !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model))return 1;

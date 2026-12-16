@@ -873,18 +873,11 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
        call->next.resource_bytes==s->runtime.entry->resource.file_extent;
  if(ordinary)return !s->substate67_stage&&gh_enemy_unarmed_rise_flip(s->enemy,s->player);
  if(!s->substate67_stage&&gh_enemy_r105_rise_flip(s->enemy,s->player))return 1;
- /* 25BCC0 consumes the one-shot 50 HP strike before 274FE8 chooses
-  * a flip at the end of the surviving 528 clip. The old Take ledger
-  * still describes the punch before the grab, not this direct damage. */
- if(!s->substate67_stage&&bound_recovery_row(s,0x528)){
-    const gh_actor_motion *m=s->runtime.motion;
-    /* 1FD448 can already have advanced the five-frame cooldown.
-     * The terminal 528 sample and paid hit identify this transition. */
+ /* Only the flip sets the five-frame cooldown. 1FD448 can already
+  * have advanced it by the time the next Move runs. */
+ if(!s->substate67_stage&&exchanged_escape_end(s,p)){
     const float cooldown=number(word(p+0x54c));
-    return exchanged_escape_motion(s)&&!half(p+0x568)&&!word(p+0x5f4)&&
-       cooldown>0&&cooldown<=5&&half(p+0x3ac)==0x208&&p[0x436]&&
-       m->sequence_valid&&m->motion.frames&&m->sequence_time==m->motion.frames-1&&
-       !memcmp(p+0x41c,&m->sequence_time,4)&&!memcmp(p+0x430,&m->sequence_time,4);
+    return cooldown>0&&cooldown<=5;
  }
  const unsigned mirror=s->runtime.motion->original_call.flags;
  return (mirror==0||mirror==2)&&(s->substate67_stage||mirror==2u*p[0x17c3])&&
@@ -989,6 +982,9 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
             if(!res->bytes||!res->file_extent_known||res->file_extent<row+8||
                res->file_extent>res->size||motion->b.resource!=res->bytes)
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!flip&&canonical_getup&&bound_recovery_row(s,0x528)&&
+               gh_enemy_entry_model_is_r105_em27(motion->b.model))
+                s->wait_resource=res->source;
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(res->bytes+row),word(res->bytes+row+4),0,flip?3:10,p[0x17c3]?2:0,flip?1:!(em03_getup||r200));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
