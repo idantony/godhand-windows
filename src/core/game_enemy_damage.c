@@ -4801,17 +4801,24 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     const uint8_t *p=entry->object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
     const unsigned stamp=half(p+0x640);
-    const int thrust=rank==2&&word(p+0x2f4)==0x01011700u;
-    if(!(word(p+0x16d0)==(thrust?0x04300002u:0x04200002u)&&
+    /* The rank can drop while a previously selected high-rank SEQ
+     * stays bound. 28FCB0 scales the doubled 24 to 36 in mode one. */
+    const int heated=(rank==2||rank==5)&&p[0x622]==1&&body->state->heat[0x10]==1;
+    const int thrust=(rank==2&&word(p+0x2f4)==0x01011700u)||
+        (heated&&(word(p+0x2f4)==0x00011700u||word(p+0x2f4)==0x01011700u));
+    if(!(word(p+0x16d0)==((thrust||heated)?0x04300002u:0x04200002u)&&
         word(p+0x16d4)==(thrust?0x08001000u:0x08001400u)&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-        body==&enemy->hitareas.units[0]&&gh_enemy_em14_triangle_contact(enemy,player)&&
+        body==&enemy->hitareas.units[0]&&
+        (heated?(registered_player_take_mode(enemy,body,player,0x204,1)&&half(body->bytes+0x46)==0x12&&
+         half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12):gh_enemy_em14_triangle_contact(enemy,player))&&
         gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
         owned_reaction_invocation(enemy)&&m->blend_frames==(thrust?3u:10u)&&m->flags==(p[0x17c3]?2:0)))return 0;
-    if(thrust||(rank==2&&word(p+0x2f4)==0x00011500u))
+    if(thrust||((rank==2||heated)&&word(p+0x2f4)==0x00011500u))
         return stamp<2&&word(p+0x564)==0x214u+stamp&&entry->initialize.model.occurrence==3u+stamp&&
             p[0x17c3]<=1&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
-            (thrust?gh_twin_amplified_thrust(m,p):gh_actor_motion_twin_attack_sample(m,p));
+            (thrust?gh_twin_amplified_thrust(m,p):heated?gh_actor_motion_twin_attack_window(m,p,1,1):
+             gh_actor_motion_twin_attack_sample(m,p));
     return rank==1&&word(p+0x564)==0x214&&!stamp&&
         word(p+0x2f4)==0x00011600u&&half(p+0x3ac)==0x900&&
         r->file_extent>=0x1b2c&&m->motion.offset==word(r->bytes+0x1b24)&&
@@ -6577,14 +6584,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         balcony_strike||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
+    const int twin_heat=boss_strike&&triangle&&body->state->heat[0x10]==1&&p[0x622]==1;
+    const unsigned twin_loss=twin_heat?36u:24u;
     const int boss_amplified=boss_strike&&triangle&&
-        (half(p+0x2f4)==0x1600||(rank==2&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
+        (half(p+0x2f4)==0x1600||((rank==2||(rank==5&&twin_heat))&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
          (half(p+0x3ac)&0x800u)))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
     if(boss_amplified&&(!registered_twin_amplified_take(enemy,body,player,rank)||
-        (call->phase<=2&&half(p+0x54a)<=24)||
+        (call->phase<=2&&half(p+0x54a)<=twin_loss)||
         ((call->phase==3||call->phase==4)&&(!half(p+0x54a)||
-         word(p+0x17ac)!=half(p+0x54a)+24u||word(p+0x17b4)!=24))))
+         word(p+0x17ac)!=half(p+0x54a)+twin_loss||word(p+0x17b4)!=24))))
         return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
     const int boss_guard_exit=boss_strike&&effect==7&&half(p+0x2f4)==0x6900&&p[0x2f6]==2;

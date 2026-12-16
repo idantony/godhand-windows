@@ -6570,7 +6570,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      w(model->root.bytes+0x2f4)==0x00011700u&&
      origin->resource==model->enemy_entry->resource.bytes&&
      origin->resource_bytes==model->enemy_entry->resource.file_extent&&origin->resource_bytes>=0x1b48&&
-     origin->sequence_offset==w(origin->resource+0x1b44))
+     (origin->sequence_offset==w(origin->resource+0x1b44)||
+      (origin->resource_bytes>=0x1b4c&&origin->sequence_offset==w(origin->resource+0x1b48)&&
+       program==0x1a&&origin->record_index==2)))
    v->sequence_paired_thrust=1;
   /* 2CE588 can prime a last-frame cue after the actor has selected its next motion. */
   if(bank==1&&program==17&&part==-1){

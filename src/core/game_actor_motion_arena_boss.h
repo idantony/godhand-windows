@@ -1,6 +1,7 @@
 #ifndef GH_GAME_ACTOR_MOTION_ARENA_BOSS_H
 #define GH_GAME_ACTOR_MOTION_ARENA_BOSS_H
 #include "game_actor_motion.h"
+#include "game_enemy_recovery_rows.h"
 #include <string.h>
 
 /* Includes the direct cues before 2557F8 publishes phase one. */
@@ -137,6 +138,15 @@ static inline int gh_actor_motion_twin_formation_sample(const gh_actor_motion *m
  return !memcmp(records,intervals,sizeof(intervals));
 }
 
+/* The twins use six of the MD0 short attacks. Keep hit processing
+ * and the following movement on the same issued MOT/SEQ pair. */
+static inline const gh_em27_short_attack *gh_twin_short_pair(const gh_actor_motion *m,unsigned *variant)
+{
+ const gh_em27_short_attack *r=gh_em27_short_pair(m->b.resource,m->b.resource_bytes,
+     m->motion.offset,m->sequence_offset,variant);
+ return r&&r->row!=0x21c&&m->motion.frames==r->frames?r:NULL;
+}
+
 /* The 21A654 attack and its distance overrides share the 21F658 C1.
  * Rebuild the overlapping SEQ intervals at the last completed sample.
  * EM04 row 144 publishes 940 before the attack and 941 on frame 22.
@@ -147,15 +157,9 @@ static inline int gh_actor_motion_twin_attack_window(const gh_actor_motion *m,co
  uint16_t count,flags;
  const uint8_t *records=gh_twin_sample_intervals(m,p,0,&count,&flags);
  if(!records||(flags&0x900u)!=(amplified?0x900u:0x800u))return 0;
- static const unsigned rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac};
- int matched=0;
- for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i){
-    uint32_t triple[3];
-    if(m->b.resource_bytes<rows[i]+sizeof(triple))break;
-    memcpy(triple,m->b.resource+rows[i],sizeof(triple));
-    if(triple[0]==m->motion.offset&&triple[high_rank?2:1]==m->sequence_offset){matched=1;break;}
- }
- if(!matched)return 0;
+ unsigned variant;
+ const gh_em27_short_attack *r=gh_twin_short_pair(m,&variant);
+ if(!r||variant!=(unsigned)high_rank||count!=r->intervals)return 0;
  unsigned active=0,first_amplified=UINT16_MAX;
  for(unsigned i=0;i<count;++i){
     uint16_t interval[3];memcpy(interval,records+i*8,sizeof(interval));
@@ -170,7 +174,8 @@ static inline int gh_actor_motion_twin_attack_sample(const gh_actor_motion *m,co
  return gh_actor_motion_twin_attack_window(m,p,0,1);
 }
 
-/* 230CF8 uses 1B40/1B44 below rank five. 20A4CC observes the
+/* 230CF8 uses 1B40/1B44 below rank five and 1B48 at rank five.
+ * 20A4CC observes the
  * completed SEQ100 interval, including the shared edge with SEQ1.
  * The same interrupted C1 stays attached after 20C8D8 changes state. */
 static inline int gh_twin_amplified_thrust(const gh_actor_motion *m,const uint8_t *p)
@@ -180,7 +185,13 @@ static inline int gh_twin_amplified_thrust(const gh_actor_motion *m,const uint8_
  if(!records||m->b.model->root.size<=0x17c3||m->b.resource_bytes<0x1b48||count!=4||
     m->blend_frames!=3||p[0x436]||p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
  uint32_t pair[2];memcpy(pair,m->b.resource+0x1b40,8);
- if(pair[0]!=m->motion.offset||pair[1]!=m->sequence_offset)return 0;
+ if(pair[0]!=m->motion.offset)return 0;
+ if(pair[1]!=m->sequence_offset){
+    uint32_t alternate;
+    if(p[0x622]!=1||m->b.resource_bytes<0x1b4c)return 0;
+    memcpy(&alternate,m->b.resource+0x1b48,4);
+    if(alternate!=m->sequence_offset)return 0;
+ }
  unsigned active=0;
  for(unsigned i=0;i<count;i++){
     uint16_t span[3];memcpy(span,records+8*i,sizeof(span));
@@ -194,13 +205,16 @@ static inline int gh_twin_amplified_thrust(const gh_actor_motion *m,const uint8_
 static inline int gh_twin_heat_impact(const gh_actor_motion *m,const uint8_t *p)
 {
  if(!p||!m||!m->b.model||m->b.model->root.size<=0x17c3||m->b.model->root.bytes!=p||
-    !gh_twin_heat_fall_damage(p)||p[0x17c3]>1||!gh_actor_motion_twin_attack_sample(m,p))return 0;
+    !gh_twin_heat_fall_damage(p)||p[0x17c3]>1)return 0;
+ const int thrust=m->blend_frames==3;
+ if(thrust?!gh_twin_amplified_thrust(m,p):
+    (!gh_actor_motion_twin_attack_sample(m,p)&&!gh_actor_motion_twin_attack_window(m,p,1,1)))return 0;
  uint32_t state;memcpy(&state,p+0x2f4,4);
  const gh_actor_motion_invocation *c=&m->original_call;
  return state==0x0701&&c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
     c->resource==m->b.resource&&c->resource_bytes==m->b.resource_bytes&&
     c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
-    !c->start_frame_bits&&!m->start_frame_bits&&c->blend_frames==10&&m->blend_frames==10&&
+    !c->start_frame_bits&&!m->start_frame_bits&&c->blend_frames==m->blend_frames&&(thrust||m->blend_frames==10)&&
     c->flags==m->flags&&m->flags==2*p[0x17c3]&&!m->b.borrowed_resource_owner&&
     !m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
     !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known;

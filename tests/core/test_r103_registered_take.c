@@ -964,11 +964,15 @@ static int check_twin_sample_bounds(const uint8_t *r,size_t n)
         CHECK(end<=n&&end>m.motion.offset);
         m.sequence_time=contact?2:22;
         memcpy(p+0x41c,&m.sequence_time,4);memcpy(p+0x3ac,&(uint16_t){contact?4:0x941},2);
-        for(unsigned fault=0;fault<6;fault++){
+        CHECK(m.motion.offset+8<=n);
+        const unsigned frames=word(r+m.motion.offset+4)&0xffffu;
+        for(unsigned fault=0;fault<(contact?6:7);fault++){
+            m.motion.frames=frames-(fault==6);
             model.root.size=minimum-(fault==1);
             m.b.resource_bytes=m.motion.size=end-(fault==2);
             m.sequence_pending=fault==3;
             m.motion.bytes=r+(fault==4);
+            memcpy(p+0x41c,&m.sequence_time,4);
             if(fault==5)p[0x41c]^=1;
             const int valid=contact?gh_actor_motion_twin_retake_sample(&m,p,row):
                 gh_actor_motion_twin_attack_sample(&m,p);

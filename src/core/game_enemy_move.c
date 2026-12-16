@@ -1799,7 +1799,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(s->enemy&&entry==&s->enemy->entry&&motion==&s->enemy->motion.motion&&
        s->pending_ai_pc==0x21a538&&motion->b.model==&entry->initialize.model.model&&
        motion->b.model->motion_owner==motion&&(gh_enemy_entry_model_is_r105_em27(motion->b.model)||
-       gh_enemy_entry_model_is_r103_balcony(motion->b.model))){
+       gh_enemy_entry_model_is_r103_balcony(motion->b.model)||r103_arena_boss(entry))){
         *effect_record=gh_effect_registered_em27_short_record(motion->b.model,&entry->object.view);
         if(!*effect_record)*effect_record=gh_effect_registered_em27_long_record(motion->b.model,&entry->object.view);
         return *effect_record!=NULL;
@@ -2649,8 +2649,12 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
            (lunge&&(entry[0]!=0x58||entry[1]!=0x5f||mode||flags!=5u))||
            (em0f_strike&&(entry[0]!=0x58||entry[1]!=0x5c||mode||flags!=7u))||
            (arena_boss_attack&&(entry[0]!=0x58||
-            (entry[1]!=0x2c&&entry[1]!=0x2b)||mode||flags!=3u))||
-           (paired_boss&&(entry[0]!=0x58||entry[1]!=0x50||mode||flags!=7u))||
+            (entry[1]!=0x2c&&entry[1]!=0x2b&&
+             (!registered_sequence||(entry[1]!=0x5a&&entry[1]!=0x46)))||mode||flags!=3u))||
+           (paired_boss&&(entry[0]!=0x58||mode||flags!=7u||
+            (entry[1]!=0x50&&!(entry[1]==0x14&&count==1&&registered_arena_boss_owner(s,p)&&
+              bound_recovery_row(s,0x1b30)&&completed_registered_motion_call(s,0,3,2u*p[0x17c3])&&
+              s->runtime.motion->sequence_time==0.0f))))||
            ((r102_em02||arena_em03||west_em02||r200_em02)&&(entry[0]!=0x58||entry[1]!=0x2d||mode||flags!=3u)))
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!bindings.storage.effects)
@@ -12419,6 +12423,13 @@ static int arena_melee_followup(const gh_enemy202_move *s,const uint8_t *p)
             registered_own_motion_resource(s)&&
             (wide?bound_attack_pair(s,(const uint16_t[]){0x8f0},1):bound_em0a_melee_pair(s));
     }
+    if(registered_arena_boss_owner(s,p)){
+        const gh_actor_motion *m=s->runtime.motion;
+        const gh_em27_short_attack *r=gh_twin_short_pair(m,NULL);
+        return r&&positive_hp(p)&&p[0x17c3]<=1&&!word(p+0x6ec)&&
+            completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+            completed_interval_sample(m,p,r->intervals);
+    }
     if(!arena_em00_unarmed(s,p))return 0;
     const uint16_t flags=s->runtime.motion->original_call.flags;
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
@@ -14565,7 +14576,17 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             ((dependency==0x203&&stamp==19)||(dependency==0x200&&stamp==20));
         const int west_em0a=work->room==0x100&&dependency==0x20a&&stamp==0&&
             p[0x1650]==3&&!p[0x2f7];
-        const int followup=registered_grab||at3_em00||opening||west_em0a;
+        /* 235338 binds one of the two 1B4C sequences. Keep the
+         * actual invocation through 235D04 even after a rank change. */
+        const int twin_grab=boss_grab&&registered_arena_boss_owner(s,p)&&
+            word(p+0x2f4)==0x14b00&&p[0x17c3]<=1&&
+            completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+            motion->b.resource_bytes>=0x1b58&&motion->motion.frames==66&&
+            motion->motion.offset==word(motion->b.resource+0x1b4c)&&
+            (motion->sequence_offset==word(motion->b.resource+0x1b50)||
+             motion->sequence_offset==word(motion->b.resource+0x1b54))&&
+            completed_interval_sample(motion,p,2);
+        const int followup=registered_grab||twin_grab||at3_em00||opening||west_em0a;
         const unsigned heat=heat_category(s);
         const int choose=heat>=3&&!(number(word(p+0x17cc))>0)&&(flags&0x10u);
         if(!devil&&heat>=3&&!followup&&(!wave_em02||choose))

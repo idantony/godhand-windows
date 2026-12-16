@@ -399,6 +399,9 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             ((word(p+0x16d0)&~0x1000u)==0x04200082u&&(word(p+0x16d4)&~1u)==0x08001000u&&
              registered_boss_front_stun_motion(s,p));
     }
+    if(gh_twin_heat_fall_damage(p)&&gh_twin_heat_impact(s->runtime.motion,p))
+        return (word(p+0x16d0)&~0x101000u)==0x04200002u&&
+            (word(p+0x16d4)&~0x400u)==0x08001000u;
     if(s->runtime.motion->blend_frames==3)
         return (word(p+0x16d0)&~0x101000u)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
             completed_registered_motion_call(s,0,3,flags)&&gh_twin_amplified_thrust(s->runtime.motion,p);
@@ -1160,8 +1163,9 @@ static int registered_md2_stun_motion(const gh_enemy202_move *s,const uint8_t *p
 static int getup_stun_interval(const gh_enemy202_move *s,const uint8_t *p,int card)
 {
  const gh_actor_motion *m=s->runtime.motion;
- /* A new stun at 257D88 leaves the shorter 368 in flight. */
- const int fresh=card&&bound_recovery_row(s,0x368);
+ /* A new stun at 257D88 can leave either actor on the shorter 368.
+  * Twins must still finish the motion before entering 2581FC. */
+ const int fresh=bound_recovery_row(s,0x368);
  const unsigned frames=fresh?46u:71u,first=fresh?35u:57u;
  if(!completed_registered_motion_call(s,0,10,p[0x17c3]?2:0)||
     (!fresh&&!bound_recovery_row(s,0x358))||m->motion.frames!=frames||
