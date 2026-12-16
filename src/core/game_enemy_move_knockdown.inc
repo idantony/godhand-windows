@@ -878,8 +878,11 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
   * still describes the punch before the grab, not this direct damage. */
  if(!s->substate67_stage&&bound_recovery_row(s,0x528)){
     const gh_actor_motion *m=s->runtime.motion;
+    /* 1FD448 can already have advanced the five-frame cooldown.
+     * The terminal 528 sample and paid hit identify this transition. */
+    const float cooldown=number(word(p+0x54c));
     return exchanged_escape_motion(s)&&!half(p+0x568)&&!word(p+0x5f4)&&
-       word(p+0x54c)==0x40a00000u&&half(p+0x3ac)==0x208&&p[0x436]&&
+       cooldown>0&&cooldown<=5&&half(p+0x3ac)==0x208&&p[0x436]&&
        m->sequence_valid&&m->motion.frames&&m->sequence_time==m->motion.frames-1&&
        !memcmp(p+0x41c,&m->sequence_time,4)&&!memcmp(p+0x430,&m->sequence_time,4);
  }

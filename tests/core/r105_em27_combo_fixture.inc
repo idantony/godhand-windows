@@ -1,12 +1,13 @@
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200 };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
  const int indirect=(contact.counter&CASE_INDIRECT)!=0;
  const int mirror=(contact.counter&CASE_MIRROR)!=0;
- contact.counter&=~(CASE_INDIRECT|CASE_MIRROR);
+ const int obscured=(contact.counter&CASE_OBSCURED)!=0;
+ contact.counter&=~(CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
@@ -32,7 +33,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(stride)sample=(interrupted){row==0xcc?0x10900:0x01010900,291,291,4,29};
  if(tail)sample=(interrupted){0x11600,294,294,4,0};
  if(row==0x144)sample=lethal_attack?(interrupted){0x11500,1,13,12,29}:(interrupted){0x11500,287,287,6,0};
- if(row==0xb0)sample=(interrupted){0x30000,311,311,4,0};
+ if(row==0xb0)sample=triangle?(interrupted){0x30000,322,0,0,29}:(interrupted){0x30000,311,311,4,0};
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(incoming_6b)sample=(interrupted){0x16b00,322,0,0,10};
  if(indirect&&row==0x1ac&&power==3&&frame==25)sample=(interrupted){0x11500,309,312,3,0};
@@ -41,7 +42,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
- const uint32_t behavior=incoming_6b?0x04008400:stunned?0x04200082:waiting?0x04200402:0x04200002;
+ const uint32_t behavior=incoming_6b?0x04008400:stunned?0x04200082:
+    waiting?(obscured?0x04000402:0x04200402):0x04200002;
  const uint32_t status_bits=turn?0x08000001:(stunned||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
@@ -81,6 +83,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
  memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
  put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
+ int take_released=0;
  gh_hitarea_object give[5],take,saved=enemy->hitareas.units[0];
  gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
  publish_em27_strike(enemy,actor,&player,elf,elfBytes,power,give,&take,matrices,&lb,pause);
@@ -225,17 +228,34 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(ended&&finish.frontier==0x26ef60&&word(a+0x2f4)==0x1401&&a[0x436]&&
       m->sequence_time==95&&(word(a+0x3ac)&0xffff)==0x208&&word(a+0x54c)==0x40a00000&&
       !memcmp(&chosen,&b->entry.init->random,sizeof(chosen)));
-   for(unsigned bad=0;bad<5;bad++){
+   /* Retire the fixture's spare receiver before the next real
+    * collision pass. Only the original body decrements the cooldown. */
+   enemy->hitareas.units[0]=saved;
+   C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+   take_released=1;
+   for(unsigned i=0;i<5;i++)C(!gh_hitarea_object_set_active_001fd668(&give[i],0,&pc));
+   C(!gh_collision_pairs_step_002b9d58(enemy->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+   put(b->entry.init->object_pool+0xacd0,0);
+   gh_hitarea_frame next_frame={0};
+   C(!gh_frame_counter_advance(b->entry.work));
+   const int cleared=gh_hitarea_frame_resume_bound_001fdfd8(b->entry.init,b->entry.work,1,
+       GH_STATIC_BINARY32_REFERENCE,&next_frame,&lb,&pc);
+   if(cleared||word(a+0x54c)!=0x40800000)fprintf(stderr,"flip cooldown %X frame%d pc%X speed%X work%X rate%f\n",
+      word(a+0x54c),cleared,pc,word(a+0x5a8),word((const uint8_t*)b->entry.work+0x5d8),*b->canonical_rate);
+   C(!cleared&&word(a+0x54c)==0x40800000);
+   for(unsigned bad=0;bad<7;bad++){
     if(bad==0)a[0x436]=0;
     if(bad==1)put(a+0x5f4,1);
     if(bad==2)put(a+0x568,1);
     if(bad==3)m->original_call.candidate_offset+=4;
     if(bad==4)put(a+0x430,0x42bc0000);
+    if(bad==5)put(a+0x54c,0x40c00000);
+    if(bad==6)put(a+0x54c,0);
     gh_enemy202_move reject={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
     C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elfBytes)&&reject.frontier==0x24c0f0&&
       word(a+0x2f4)==0x1401&&!memcmp(&chosen,&b->entry.init->random,sizeof(chosen)));
     a[0x436]=1;put(a+0x5f4,0);put(a+0x568,0);m->original_call.candidate_offset=m->sequence_offset;
-    put(a+0x430,0x42be0000);
+    put(a+0x430,0x42be0000);put(a+0x54c,0x40800000);
    }
    gh_game_mt expected=chosen;uint32_t draw;
    C(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -427,7 +447,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(bad==4)put(take.bytes+0x4c,triangle?11:12);
   if(bad==5)put(a+0x6ec,1);
   if(bad==6){if(tail)put(a+0x5fc,0);else put(a+0x16d4,(waiting||stunned||evading||recoil)?0x08000400:0x08000000);}
-  if(bad==7)put(a+0x16d0,waiting?0x04200002:0x04200402);
+  if(bad==7)put(a+0x16d0,obscured?behavior^0x1000u:waiting?0x04200002:0x04200402);
   if(recoil){
    if(bad==8)a[0x17c3]^=1;
    if(bad==9)put(a+0x17ac,saved_hp+1);
@@ -896,7 +916,7 @@ release_contact:
  enemy->hitareas.units[0]=saved;
  for(unsigned i=0;i<(triangle?5u:1u);i++)
   C(!gh_hitarea_shapes_abort_object(&give[i],&pc)&&!gh_hitarea_object_release_empty_001fe278(&give[i],&pc));
- C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ if(!take_released)C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
  free(pl);
  C(!gh_enemy_ems_release_native(&owner,&pc));
 }

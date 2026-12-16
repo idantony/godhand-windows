@@ -1312,7 +1312,11 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  if(!resting&&(action==0x11600||action==1)&&!flags&&word(p+0x5fc)==1&&
     (!check_status||(word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u))&&
     arena_motion_sample_flags(m,p,0x138,10,m->flags,8,0))return 1;
- if(check_status&&(word(p+0x16d0)!=(resting?0x04200402u:0x04200002u)||
+ /* 26F428..26F454 caches the last target ray in bit 21. It can
+  * change between the rest/turn C1 and a published player contact.
+  * 20A178 still checks the rest of the reaction and guard flags. */
+ const unsigned behavior=word(p+0x16d0);
+ if(check_status&&((resting?(behavior&~0x200000u)!=0x04000402u:behavior!=0x04200002u)||
     word(p+0x16d4)!=(resting?0x08000000u:0x08000400u)))return 0;
  if(resting)return 1;
  /* 235338 binds 50C/510 at rank one. Before sample 20 the grab has
