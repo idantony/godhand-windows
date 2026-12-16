@@ -132,8 +132,13 @@ static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *playe
    *bad[i]^=1;
   }
   gh_enemy202_move stun={.stage=8,.player_aux_698_known=1};
+  /* Pressure can expire after the get-up. The effect release must use
+   * the same emitter owner as creation, including this resumed Move. */
+  gh_effect_create_bindings release=*effects;
+  release.storage.actor_match=gh_effect_create_actor_match;
+  release.storage.context=release.storage.effects;
   CHECK(!gh_enemy202_move_bind_opacity(&stun,opacity)&&!gh_enemy204_move_bind_springs(&stun,cloth,pivot)&&
-    !gh_enemy202_move_bind_impact(&stun,effects));
+    !gh_enemy202_move_bind_impact(&stun,&release));
   const gh_actor_motion_status result=gh_enemy202_move_00208be0(&stun,enemy,player,elf,elf_size);
   if(result)fprintf(stderr,"twin stun after rise pc%X flags%X timer%X state%X step%u\n",
       stun.frontier,word(p+0x16d0),word(p+0x17cc),word(p+0x2f4),stun.state1_phase);

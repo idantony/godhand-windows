@@ -146,6 +146,18 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   p[0x16d4]^=2;
  }
  gh_hitarea_object *body=&enemy->hitareas.units[0];
+ if(!lethal&&m->blend_frames==3&&(m->motion.offset==word(resource.bytes+0x5f8)||
+     m->motion.offset==word(resource.bytes+0x600))){
+  CHECK(prior==216&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==204&&m->sequence_time==34);
+  for(unsigned bad=0;bad<6;++bad){
+   gh_enemy202_move reject={.stage=8,.player_aux_698_known=1};
+   uint8_t *fields[]={p+0x41c,p+0x436,p+0x16e8,p+0x16d4,p+0x3ac,&m->original_call.release_previous};
+   *fields[bad]^=1;
+   CHECK(gh_enemy202_move_00208be0(&reject,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    reject.frontier==0x24c0f0&&!reject.state1_phase&&!memcmp(&init->random,&saved,sizeof(saved)));
+   *fields[bad]^=1;
+  }
+ }
  if(lethal&&m->motion.offset==word(resource.bytes+0x1b4c)){
   CHECK(prior==9&&m->sequence_time==15&&word(p+0x430)==0x41800000u);
   for(unsigned bad=0;bad<3;++bad){

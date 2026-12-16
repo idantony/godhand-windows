@@ -3590,24 +3590,39 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=entry->b.init||
        word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000u||
        word(body->bytes+0x4c)!=1||word(body->bytes+0x60)!=3)return 0;
-    /* Retain the interrupted 24DD10 or 231268 C1 through impact. */
+    /* Retain the interrupted 24DD10 or 231268 C1 through impact.
+     * Both front reactions are hittable before their SEQ10 interval. */
     const int partner=m->blend_frames==10;
-    const size_t row=partner?0x1c0:0x1250;
+    const int repeat=m->blend_frames==3;
+    const int long_recoil=!partner&&m->motion.frames==78;
+    const size_t row=partner?0x1c0:long_recoil?0x1248:0x1250;
+    const unsigned frames=long_recoil?78:61,release=long_recoil?41:34;
     uint16_t count,flags;
     const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
-    if(!records||flags||p[0x436]||m->b.resource_bytes<row+8||
+    if(!records||flags||p[0x436])return 0;
+    /* The first body hit starts 258D80. After the 15 tick cooldown a
+     * second contact can arrive on the last sample of the sender's 5D0. */
+    if(repeat){
+        if(count||m->motion.frames!=37||!(m->sequence_time>=0&&m->sequence_time<36)||
+           (!arena_motion_sample_flags(m,p,0x5f8,3,m->flags,0,0)&&
+            !arena_motion_sample_flags(m,p,0x600,3,m->flags,0,0)))return 0;
+    }else if(m->b.resource_bytes<row+8||
        m->motion.offset!=word(m->b.resource+row)||m->sequence_offset!=word(m->b.resource+row+4)||
-       !(m->sequence_time>=0&&m->sequence_time<(partner?50:34))||
+       !(m->sequence_time>=0&&m->sequence_time<(partner?50:release))||
        (partner?count||m->motion.frames!=51:
-        m->blend_frames!=2||m->motion.frames!=61||count!=1||half(records)!=34||
-        half(records+2)!=61||word(records+4)!=0x10))return 0;
+        m->blend_frames!=2||m->motion.frames!=frames||count!=1||half(records)!=release||
+        half(records+2)!=frames||word(records+4)!=0x10))return 0;
     const int hp=(int16_t)half(p+0x54a);
-    if(word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08001000u||p[0x17bc]||p[0x17bd]!=1||
+    const uint32_t behavior=word(p+0x16d0);
+    const int stunned=(long_recoil||repeat)&&number(p+0x17cc)>0&&(behavior&0x80u);
+    if(repeat&&(!(behavior&0x800u)||!gh_twin_recovery_flags(m,p,behavior,stunned?0x04200082u:0x04200002u)||
+       word(p+0x17ac)!=(uint32_t)hp+1||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=1))return 0;
+    if((!repeat&&behavior!=(stunned?0x04200082u:0x04200002u))||word(p+0x16d4)!=0x08001000u||p[0x17bc]||p[0x17bd]!=1||
        !isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||number(p+0x1740)>0||number(p+0x1734)>0||
        !isfinite(number(p+0x17cc))||hp<=0||hp>half(p+0x548))return 0;
     /* A suspended 26ECD0 already owns the HP delta but still has the
      * interrupted motion. Only the later impact owns state 1101. */
-    const uint32_t interrupted=partner?0x16500u:0x10101u;
+    const uint32_t interrupted=partner?0x16500u:repeat?0x11101u:0x10101u;
     if(word(p+0x2f4)!=(stage==TWIN_AIR_REACTED?0x1101u:interrupted))return 0;
     if(stage==TWIN_AIR_FRESH){
         if(hp<=1)return 0;
@@ -3618,12 +3633,14 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
        gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
        !source->bytes||source->size<0x1944||source->original_vtable214!=0x4479c8||
-       word(source->bytes+0x214)!=0x4479c8||word(source->bytes+0x2f4)!=0x10901||
+       word(source->bytes+0x214)!=0x4479c8||word(source->bytes+0x2f4)!=(repeat?0x20901u:0x10901u)||
        half(source->bytes+0x640)||!(word(source->bytes+0x16d0)&0x1000u))return 0;
     const gh_enemy_entry *sender=registered_body_sender(entry,source);
     if(!sender||sender->resource.bytes!=entry->resource.bytes)return 0;
     const gh_actor_model *model=&sender->initialize.model.model;
     const gh_actor_motion *air=model->motion_owner;
+    if(repeat&&(!air||air->motion.frames!=18||air->sequence_time!=17||
+       word(source->bytes+0x41c)!=0x41880000u||half(source->bytes+0x3ac)!=4))return 0;
     return air&&air->b.model==model&&gh_actor_motion_bound_boss_air(air)&&
         !air->step_stage&&!air->sequence_stage&&!air->sequence_pending;
 }
@@ -4176,6 +4193,7 @@ static int twin_air_recoil(const gh_enemy_actor *enemy,const gh_enemy202_hit_cal
     const unsigned points=word(p+0x16e8);
     if(cue)return rank>=3&&!call->reacted&&call->effect==0x2e&&
         !word(p+0x16ec)&&points>200&&points<=205;
+    if(word(p+0x2f4)==0x11101u)return !points&&word(p+0x16ec)&&word(p+0x16ec)<=300;
     return rank<3||(!word(p+0x16ec)&&points<=200);
 }
 

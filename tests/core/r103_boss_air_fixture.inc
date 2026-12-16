@@ -168,9 +168,10 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   }
   if(!tick)CHECK(audio.issued==4&&!audio.parked&&word(p+0x16ec)==150&&!word(p+0x16e8));
   if(contact&&!tick){
-   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,partner?2:1));
-   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,3));
-   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,5));
+   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,partner?2:1,0));
+   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,3,0));
+   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,5,0));
+   if(!partner)CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,0,5,1));
   }
   if((word(p+0x2f4)&0xffffu)!=0x901)break;
   const int ground=p[0x2f6]==3;
@@ -178,7 +179,10 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   CHECK(gh_actor_motion_bound_em00_air_recovery(m)&&m->flags==2*mirror&&
    m->motion.offset==word(r.bytes+row)&&m->sequence_offset==word(r.bytes+row+4)&&
    m->original_call.release_previous&&m->blend_frames==(ground?0u:3u));
-  if(p[0x2f6]==2)floor++;
+  if(p[0x2f6]==2){
+   floor++;
+   if(contact&&!partner)CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,0,5,2));
+  }
   if(move.reaction_resource_offset==0x5d8){
    CHECK(floor==1&&ground&&move.death_effect_create.complete&&move.death_effect_create.request.index==2);
    landed++;

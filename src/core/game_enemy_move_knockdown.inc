@@ -412,6 +412,17 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         const float timer=number(word(p+0x17cc));
         if(!stun||word(stun)!=0x2581fc||half(p+0x3ac)||!isfinite(timer)||timer<=0||
            !(word(p+0x16d0)&0x80u))return 0;
+        /* A new player hit can replace 1101 before the second body
+         * reaction has run out. 258D80 selected 5F8/600 with blend 3.
+         * The previous pressure timer and the stagger can coexist. */
+        if(stamp==1&&s->runtime.motion->blend_frames==3&&
+           (bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600))){
+            const gh_actor_motion *m=s->runtime.motion;
+            return !p[0x436]&&m->motion.frames==37&&m->sequence_time>=0&&m->sequence_time<36&&
+                completed_interval_sample(m,p,0)&&completed_registered_motion_call(s,0,3,flags)&&
+                gh_twin_recovery_flags(m,p,word(p+0x16d0),0x04200082u)&&
+                word(p+0x16d4)==0x08001000u;
+        }
         /* Give12 can interrupt the 24DD10 front clip before 2581FC
          * replaces it with 5F0. Both keep the original 276468 flags. */
         return (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,flags))||

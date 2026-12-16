@@ -6,6 +6,8 @@ static gh_actor_motion_status twin_attack_sample_sound(void *context,const gh_mo
         !request->bank&&((request->program==0x84&&word(request->sequence_record)==0x0084002a&&
         proof.record_index==2&&proof.resource_bytes>=0x1b30&&proof.sequence_offset==word(proof.resource+0x1b2c))||
         (request->program==0xaa&&word(request->sequence_record)==0x00aa0014)||
+        (request->program==0xaa&&word(request->sequence_record)==0x00aa0022&&
+         proof.record_index==2&&proof.resource_bytes>=0x600&&proof.sequence_offset==word(proof.resource+0x5fc))||
         (request->program==0x87&&word(request->sequence_record)==0x00870013&&proof.record_index==0&&
          proof.resource_bytes>=0x150&&proof.sequence_offset==word(proof.resource+0x14c))));
     *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
@@ -80,7 +82,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     memset(body->bytes+0x40,0,4);memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x44,&(uint16_t){10},2);
     memcpy(body->bytes+0x60,&(uint32_t){3},4);memcpy(bound,p,n);const gh_actor_motion issued=*m;
     static const struct {uint16_t row;uint8_t mirror;} stun_cases[]={
-        {0x5f0,0},{0x5f0,1},{0x1248,0},{0x1248,1},{0x1250,0},{0x1250,1}
+        {0x5f0,0},{0x5f0,1},{0x1248,0},{0x1248,1},{0x1250,0},{0x1250,1},
+        {0x5f8,0},{0x5f8,1},{0x600,0},{0x600,1}
     };
     /* Observe each 21A654 attack inside the authored amplification window.
      * The adjacent 144 cases include wake 5787 and flank09 6301. */
@@ -145,19 +148,26 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
              * Give12. At tick 4926 the mirrored 1250 had reached sample 3. */
             const unsigned i=trial-STUN;
             const size_t row=stun_cases[i].row;
-            const int front=row!=0x5f0;
-            const float start=front?2:stamp?37:35;
+            const int collateral=row==0x5f8||row==0x600;
+            if(collateral&&!stamp)continue;
+            const int front=row==0x1248||row==0x1250;
+            const float start=collateral?34:front?2:stamp?37:35;
             gh_actor_motion_call stun={0};
-            memcpy(p+0x2f4,&(uint32_t){front?0x0101:0x0f01},4);
+            memcpy(p+0x2f4,&(uint32_t){collateral?0x1101:front?0x0101:0x0f01},4);
             p[0x17c3]=stun_cases[i].mirror;
             CHECK(!gh_actor_motion_call_open_parameters_002a8578(&stun,m,&m->b,word(resource.bytes+row),
                 word(resource.bytes+row+4),0,front?2:3,p[0x17c3]?2:0,1)&&
                 !gh_actor_motion_call_step_002a8578(&stun)&&stun.complete);
             p[0x2f6]=1;memcpy(p+0x430,&start,4);
+            const gh_actor_motion_bindings before_step=m->b;
+            /* Frame 34 of 5F8 emits the third AA before the interruption. */
+            if(row==0x5f8){m->b.sound=twin_attack_sample_sound;m->b.sound_context=m->b.model;}
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-                word(p+0x430)==(front?0x40400000u:stamp?0x42180000u:0x42100000u)&&!(word(p+0x3ac)&0xffffu));
-            memcpy(p+0x54a,&(uint16_t){front?472:stamp?429:412},2);memcpy(p+0x17cc,&(float){100},4);
-            memcpy(p+0x16d0,&(uint32_t){0x04200082},4);
+                word(p+0x430)==(front?0x40400000u:collateral?0x420c0000u:stamp?0x42180000u:0x42100000u)&&!(word(p+0x3ac)&0xffffu));
+            m->b=before_step;
+            memcpy(p+0x54a,&(uint16_t){collateral?216:front?472:stamp?429:412},2);memcpy(p+0x17cc,&(float){100},4);
+            memcpy(p+0x16d0,&(uint32_t){collateral?0x04200882:0x04200082},4);
+            if(collateral){memset(p+0x16e8,0,4);memcpy(p+0x16ec,&(uint32_t){250},4);}
             memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
         }else if(trial>=ATTACK){
             const strike test=high?fast[index].hit:attacks[(trial-ATTACK)/2];
