@@ -979,8 +979,10 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  /* 20A524 replaces the last lethal HP with zero before 20B630.
   * The rank-two roll still belongs to this second grounded Take. */
  if(rank==2){
-    if(state!=0x0102||half(p+0x54a)||word(p+0x17ac)>12||word(p+0x17b4)!=12||
+    if(half(p+0x54a)||word(p+0x17ac)>12||word(p+0x17b4)!=12||
        !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    if(state==0x0701)return arena_motion_sample(m,p,0xabc,5,3,4)?MD2_AIRBORNE:0;
+    if(state!=0x0102)return 0;
     return arena_motion_sample(m,p,0xb3c,5,1,8)||arena_motion_sample(m,p,0xb44,5,1,0x208)?MD2_LANDED:0;
  }
  if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208))
@@ -2255,14 +2257,13 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
  const int heat=r105_md2_heat_take(enemy,body,player);
  if(word(p+0x16d0)==0x04300002u)
     return heat&&half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==3&&arena_motion_sample(m,p,0x930,10,4,0x901);
- /* The second Give of 8E4 overlaps SEQ4000 instead of SEQ8000.
-  * The 20A4CC power branch reads the same bit 100 on either side. */
- if(heat&&word(p+0x16d0)==0x04200202u&&half(p+0x3ac)==0x4900)
-    return arena_motion_sample(m,p,0x8e4,10,7,0x4900);
- const int timed=word(p+0x16d0)==0x04200202u;
- return (timed||word(p+0x16d0)==0x04200002u)&&
-    (registered_md2_player_contact(enemy,body,player)||heat)&&
-    arena_motion_sample(m,p,timed?0x8e4:0x8cc,10,timed?7:5,0x8900);
+ /* 21D194 can replace the selected attack with 8E4 for either
+  * placement. The transform bit does not select the attack. */
+ const unsigned flags=half(p+0x3ac);
+ if((word(p+0x16d0)&~0x200u)!=0x04200002u)return 0;
+ if(!heat&&!registered_md2_player_contact(enemy,body,player))return 0;
+ return ((flags==0x8900||(heat&&flags==0x4900))&&arena_motion_sample(m,p,0x8e4,10,7,flags))||
+    arena_motion_sample(m,p,0x8cc,10,5,0x8900);
 }
 
 /* 20A4CC doubles the retained Give before 28FCB0 applies Heat to HP.

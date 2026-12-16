@@ -167,7 +167,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
- const uint32_t behavior=(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:row==0x930&&md2_heat&&frame==42?0x04300002:md2_idle?0x04200602:row==0x8e4?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ const uint32_t behavior=(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:row==0x930&&md2_heat&&frame==42?0x04300002:md2_idle?0x04200602:row==0x8e4&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
  const uint32_t status_bits=md2_finish&&!md2_fifth?0x08000001:(md2_idle||md2_recoil)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
@@ -461,6 +461,19 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(md2_fifth){
    a[0x17ca]=0;a[0x17b0]=0;put(a+0x16ec,0);
    check_r105_ground_retake(enemy,&player,rank,0xb44,12,0,11,&expected);
+   /* A second contact during the new fall preserves the phase
+    * and does not repeat the roll from the grounded arm. */
+   gh_actor_motion_call fall={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource->bytes+0xabc),
+     word(resource->bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);put(a+0x3ac,4);
+   put(a+0x2f4,0x10701);put(a+0x16d0,0x04201002);put(a+0x54c,0);
+   gh_enemy202_hit_call again={0};
+   m->original_call.candidate_offset+=4;
+   C(gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&pc==0x20a178&&!again.phase);
+   m->original_call.candidate_offset-=4;
+   C(!gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&again.phase==5&&again.reacted&&
+     word(a+0x2f4)==0x10701&&!word(a+0x17ac)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
   puts("PASS R105 MD2 depleted recoil retries the dead-HP dispatch without reapplying the kick");
   goto release_contact;
