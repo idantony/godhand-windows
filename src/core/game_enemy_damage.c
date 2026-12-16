@@ -5366,9 +5366,11 @@ static int transform_critical_kick(const gh_enemy_entry *e,const gh_enemy202_hit
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     const uint8_t *p=e->object.view.bytes;
-    return call->effect==0x12&&call->reacted&&word(p+0x2f4)==0x101&&
-        (half(p+0x3ac)&0x100u)&&half(p+0x54a)&&word(p+0x17b4)==24&&
-        word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+    const unsigned hp=half(p+0x54a),previous=word(p+0x17ac);
+    const int applied=hp?(word(p+0x2f4)==0x101&&previous==hp+24u):
+        (word(p+0x2f4)==0x202&&previous&&previous<=24u&&(word(p+0x16d4)&0x100000u));
+    return call->effect==0x12&&call->reacted&&applied&&
+        (half(p+0x3ac)&0x100u)&&word(p+0x17b4)==24&&previous<=half(p+0x548)&&
         registered_transform_triangle(e,body,player)&&transform_strike_sample(e,1);
 }
 
@@ -5410,7 +5412,9 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             const int critical=strike&&(sequence&0x100u)&&!half(p+0x17ca);
             gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,critical?24:12,0,&damage,frontier);
             if(status)return status;
-            if((rank!=1&&!grounded&&!airborne&&!strike)||(int16_t)half(p+0x54a)<=damage||
+            const int standing_finish=strike&&(word(p+0x16d4)&0x100000u)&&!word(player->bytes+0x5fc);
+            if((rank!=1&&!grounded&&!airborne&&!strike)||
+               ((int16_t)half(p+0x54a)<=damage&&!standing_finish)||
                word(p+0x16d4)&0x04040000u||(!strike&&(sequence&0x100u))||
                word(p+0x16d0)&0x40000u)return stop(frontier,0x20a394);
         }
@@ -5510,6 +5514,13 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
         const gh_actor_motion_status status=finish_pressure_0026ecd0(call,normal_enemy,rank,DEVIL_DIRECT_COUNTER,frontier);
         if(status)return status;
+    }
+    /* 20B91C..20B948 selects 02/02 before any live counter or wall
+     * probe for this own220 receiver, including a clamped overkill. */
+    if(call->phase==DEVIL_DIRECT_COUNTER&&triangle&&!half(p+0x54a)&&(word(p+0x16d4)&0x100000u)){
+        put(p+0x2f4,0x0202u);
+        call->reacted=1;call->phase=5;
+        return GH_ACTOR_MOTION_OK;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&call->effect==0x2a){
         /* 20D138 returns0. The2A entries of20D398/CD00/D140 return0
@@ -5612,7 +5623,8 @@ int gh_enemy_transform_lethal_critical_post(const gh_actor_model *model)
     if(!entry->transform_owner||entry->request.object_kind!=0x220||
        entry->request.dependency_kind!=0x220||entry->request.entry_number!=0xff||
        word(p+0x2f4)!=0x0202u||half(p+0x54a)||(word(p+0x16d4)&0x108000u)!=0x100000u||
-       !(half(p+0x3ac)&0x100u)||(power!=6&&power!=8&&power!=12)||!hp||hp>half(p+0x548))return 0;
+       !(half(p+0x3ac)&0x100u)||(power!=6&&power!=8&&power!=12&&power!=24)||!hp||hp>half(p+0x548))return 0;
+    if(power==24)return hp<=power&&!entry->b.init->heat[0x10]&&transform_strike_sample(entry,1);
     if(hp<=power)return 1;
     /* All three doubled powers are even, so both products are exact. */
     return entry->b.init->heat[0x10]==1&&(int32_t)word(entry->b.init->enemies+0x514)<=0&&
