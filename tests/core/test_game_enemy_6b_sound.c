@@ -2353,18 +2353,23 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  /* OMC1 can be collected while releasing Heat in R102. Its D3 cue
   * is the same player row as R103 healing and key cards. */
  const uint32_t saved_d3_state=word(player.bytes+0x2f4);
- for(unsigned trial=0;trial<4;trial++){
- const unsigned slot=trial==3?12:11;
- work.room=(int16_t[]){0x103,0x102,0x200,0x105}[trial];
+ static const struct {int16_t room,request;unsigned slot,sample,offset;} pickups[]={
+  {0x103,0xd3,11,11,0x1c890},{0x102,0xd3,11,11,0x1c890},{0x200,0xd3,11,11,0x1c890},
+  {0x105,0xd4,12,12,0x1baf0},{0x100,0xdc,20,18,0x1ef30},{0x104,0xd2,10,10,0x1dc60}
+ };
+ for(unsigned trial=0;trial<sizeof(pickups)/sizeof(*pickups);trial++){
+ const unsigned slot=pickups[trial].slot,sample_slot=pickups[trial].sample;
+ work.room=pickups[trial].room;
+ if(trial>=4)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010b00},4);
  if(trial==3)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010101},4);
  if(trial==1)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010800},4);
  check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,slot);
  C(!gh_actor_attached_sound_bind(&source,&binding)&&!gh_actor_attached_sound_bind_scene_tables(&source,&tables));
  {
-  gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=trial==3?0xd4:0xd3};
+  gh_motion_sound_request cue={.model=&player_model,.actor=&player,.bank=0,.program=pickups[trial].request};
   gh_sound_span sample,tail;
-  C(!gh_audio_sample_at(registry,3,slot,&sample,&tail)&&sample.size==16&&
-    word(sample.data)==(trial==3?0x1baf0u:0x1c890u));
+  C(!gh_audio_sample_at(registry,3,sample_slot,&sample,&tail)&&sample.size==16&&
+    word(sample.data)==pickups[trial].offset);
   const uint32_t sample_offset=word(sample.data),wrong_offset=sample_offset+16;
   const unsigned before=submissions;
   uint32_t handle=0;
@@ -2377,7 +2382,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   C(!gh_se_voice_update(voices));
   gh_se_voice_info info;
   C(!gh_se_voice_query(voices,handle,&info)&&!info.pending&&info.native_voice&&
-    info.bank==3&&info.program==(int)slot&&info.sample_slot==slot&&info.rate==11025&&
+    info.bank==3&&info.program==(int)slot&&info.sample_slot==sample_slot&&info.rate==11025&&
     submissions==before+1&&submitted[before].channels==1&&submitted[before].frames>0&&
     !memcmp(&random,&expected,sizeof(random)));
  }

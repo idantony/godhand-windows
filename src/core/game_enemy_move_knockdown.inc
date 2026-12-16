@@ -387,9 +387,10 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         enemy->entry.b.work->room==0x102;
     if(!card&&!md0&&!pickup&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200)
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int md1=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x203&&
-        enemy->entry.request.object_kind==0x202&&(positive_hp(p)||enemy->entry.b.work->room==0x101);
-    const int unarmed=md0||(md1&&registered_unarmed_fall(s,p));
+    const int own_md1=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x203&&
+        enemy->entry.request.object_kind==0x202;
+    const int unarmed=md0||(own_md1&&registered_unarmed_fall(s,p));
+    const int md1=own_md1&&(unarmed||positive_hp(p)||enemy->entry.b.work->room==0x101);
     if(md1&&!unarmed&&!registered_md1_combo_fall(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int boss=r103_arena_boss(&enemy->entry);

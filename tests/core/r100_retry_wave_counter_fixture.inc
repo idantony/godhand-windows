@@ -28,26 +28,26 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
  const uint8_t *r=entry->resource.bytes;
  uint8_t *recoil=malloc(entry->object.view.size);CHECK(recoil);
  memcpy(recoil,e,entry->object.view.size);
- for(unsigned profile=0;profile<3;profile++){
-  const int grab=profile==1,lethal=profile==2;
+ for(unsigned profile=0;profile<4;profile++){
+  const int grab=profile==1,lethal=profile>=2,landed=profile==3;
   const unsigned side=lethal?2:0,fall_row=lethal?0x5e8:0x5e0;
-  const unsigned saved_hp=lethal?12:44;
-  const unsigned row=grab?0x50c:0x1ac;
+  const unsigned saved_hp=landed?0:lethal?12:44;
+  const unsigned row=landed?0x380:grab?0x50c:0x1ac;
   /* Keep the real published player Give12 and interrupt an MD0 swing or grab.
    * The mirrored 1AC has not entered SEQ100 yet when a lethal hit interrupts it.
    * At this point 2090C4 has already ticked both Take timers. */
   gh_actor_motion_call swing={0};
-  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&swing,m,&m->b,word(r+row),word(r+row+4),0,10,side,1)&&
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&swing,m,&m->b,word(r+row),word(r+row+4),0,landed?5:10,side,1)&&
     !gh_actor_motion_call_step_002a8578(&swing));
   memcpy(e+0x2f4,&(uint32_t){0x701},4);
   memcpy(e+0x54a,&(uint16_t){lethal?0:20},2);memcpy(e+0x17ac,&saved_hp,4);
   memcpy(e+0x17b4,&(uint32_t){lethal?12:24},4);
   if(lethal){
    e[0x17c3]=1;e[0x17b8]=1;
-   memcpy(e+0x16d0,&(uint32_t){0x04200802},4);memset(e+0x16ec,0,4);
+   memcpy(e+0x16d0,&(uint32_t){landed?0x04200002:0x04200802},4);memset(e+0x16ec,0,4);
   }
-  e[0x17b0]=14;e[0x17ca]=9;memcpy(e+0x3ac,&(uint16_t){lethal?0:grab?0x900:0x902},2);
-  m->sequence_time=lethal?6:grab?24:28;memcpy(e+0x41c,&m->sequence_time,4);memcpy(e+0x430,&(float){m->sequence_time+1},4);
+  e[0x17b0]=14;e[0x17ca]=9;memcpy(e+0x3ac,&(uint16_t){landed?0x208:lethal?0:grab?0x900:0x902},2);
+  m->sequence_time=landed?16:lethal?6:grab?24:28;memcpy(e+0x41c,&m->sequence_time,4);memcpy(e+0x430,&(float){m->sequence_time+1},4);
   CHECK(gh_enemy_em00_unarmed_knockdown(enemy,&player->view)&&!gh_enemy_em00_unarmed_knockdown(enemy,&entry->object.view));
   for(unsigned bad=0;bad<6;bad++){
    if(!bad)enemy->hitareas.units[0].bytes[0x4c]=11;

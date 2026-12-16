@@ -1619,18 +1619,25 @@ static int unarmed_md1_critical_sample(const gh_actor_model *model,int move)
 {
  const gh_enemy_entry *entry=model->enemy_entry;
  const uint8_t *p=model->root.bytes;
- /* 271D5C also follows the unarmed MD1 swing. 20BFFC has already
-  * replaced 1500 with 0701. The issued 6A4/6A8 still supplies SEQ100.
-  * Both the old opening call and the ordinary releasing C1 reach it. */
- return word(p+0x564)==0x203&&entry->request.dependency_kind==0x203&&!entry->request.dependency_flags&&
-    entry->initialize.model.occurrence==1&&model->root.size>=0x17b8&&
-    gh_enemy_entry_model_has_registered_resource(model)&&!word(p+0x6ec)&&
-    word(p+0x2f4)==0x701&&word(p+0x17b4)==24&&half(p+0x54a)&&
-    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
-    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==(move?0x08000000u:0x08000400u)&&
-    (registered_reaction_invocation(entry,model->motion_owner,0)||
-     registered_reaction_call(entry,model->motion_owner,0,0))&&
-    arena_motion_sample(model->motion_owner,p,0x6a4,10,5,0x9c0);
+ /* 20BFFC replaces the action with 0701. 271D5C and 253DE8
+  * still see the interrupted swing's sampled SEQ100. 28FB88 clamps
+  * the remaining HP, never the doubled Give power. */
+ if(model->root.size<0x17b8||word(p+0x564)!=0x203||entry->request.dependency_kind!=0x203||
+    entry->request.dependency_flags||entry->initialize.model.occurrence!=1||
+    !gh_enemy_entry_model_has_registered_resource(model)||word(p+0x6ec)||
+    word(p+0x2f4)!=0x701||word(p+0x17b4)!=24||word(p+0x16d0)!=0x04200002u||
+    word(p+0x16d4)!=(move?0x08000000u:0x08000400u))return 0;
+ const unsigned saved=word(p+0x17ac),hp=half(p+0x54a),flags=half(p+0x3ac);
+ const gh_actor_motion *m=model->motion_owner;
+ if(!saved||saved>half(p+0x548)||hp!=(saved>24?saved-24:0)||!(flags&0x100u)||
+    (!registered_reaction_invocation(entry,m,0)&&!registered_reaction_call(entry,m,0,0)))return 0;
+ /* The near variants share a motion but can select the second
+  * sequence at rank five. Re-read the actual inclusive intervals. */
+ return arena_motion_sample(m,p,0x6a4,10,5,flags)||
+    arena_motion_sample_pair(m,p,0x6a4,0x6ac,10,0,5,flags)||
+    arena_motion_sample(m,p,0x6b0,10,6,flags)||
+    arena_motion_sample(m,p,0x6f4,10,4,flags)||
+    arena_motion_sample_pair(m,p,0x6f4,0x6fc,10,0,4,flags);
 }
 
 /* 20C2D4 replaces 4700 with 0301. Give12 instead selects 0701 for
@@ -2176,10 +2183,16 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
      /* 2090C4 has cleared 16EC on zero HP. The outgoing 800 effect
       * remains until 268788 runs after this action. Its lifetime does
       * not change 253EBC's mirror selection or the retained power. */
-     (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
+     (word(p+0x17b4)==12&&word(p+0x17ac)<=12&&
       !word(p+0x16ec)&&(word(p+0x16d0)&~0x800u)==0x04200002u&&
       p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
-      arena_motion_sample_flags(&enemy->motion.motion,p,0x1ac,10,2u*p[0x17c3],4,0)):
+      (word(p+0x17ac)?
+       arena_motion_sample_flags(&enemy->motion.motion,p,0x1ac,10,2u*p[0x17c3],4,0):
+       /* A second Take after 25EDF4 can restart 0701 at zero HP.
+        * Verify its existing landed call, without drawing another row. */
+       (word(p+0x16d0)==0x04200002u&&half(p+0x3ac)==0x208&&
+        (arena_motion_sample_flags(&enemy->motion.motion,p,0x380,5,2u*p[0x17c3],1,0x208)||
+         arena_motion_sample_flags(&enemy->motion.motion,p,0x388,5,2u*p[0x17c3],1,0x208))))):
      word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
      (word(p+0x16d0)==0x04200002u&&word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
       (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&

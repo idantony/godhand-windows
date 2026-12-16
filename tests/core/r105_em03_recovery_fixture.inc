@@ -121,6 +121,25 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
      (step?!move.substate67_motion.active:move.substate67_motion.complete)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
+  if(i==2){
+   /* 6B0 holds SEQ100 for samples 47..52. The same swing overlaps
+    * bit 1 at 48..49. Zero HP preserves the full doubled Give. */
+   uint8_t *saved=malloc(actor->view.size);C(saved);memcpy(saved,a,actor->view.size);
+   const gh_actor_motion previous=*m;
+   put(a+0x548,74);put(a+0x17ac,20);put(a+0x17b4,24);
+   put(a+0x2f4,0x701);put(a+0x16d4,0x08000400);put(a+0x16d0,0x04200002);
+   m->original_call.release_previous=0;
+   for(unsigned sample=46;sample<=53;sample++){
+    m->sequence_time=(float)sample;memcpy(a+0x41c,&m->sequence_time,4);
+    put(a+0x3ac,(sample==48||sample==49)?0x981:0x980);
+    C(gh_enemy_em03_swing_critical_post(live.model)==(sample>=47&&sample<=52));
+   }
+   m->sequence_time=47;memcpy(a+0x41c,&m->sequence_time,4);
+   put(a+0x17ac,25);C(!gh_enemy_em03_swing_critical_post(live.model));
+   put(a+0x17ac,0);C(!gh_enemy_em03_swing_critical_post(live.model));
+   put(a+0x17ac,20);put(a+0x3ac,0x981);C(!gh_enemy_em03_swing_critical_post(live.model));
+   *m=previous;memcpy(a,saved,actor->view.size);free(saved);
+  }
   if(i<2){
    /* 6A4: 29..31 overlap 100, C0 and 800. Cursor 32 is not the
     * previously sampled frame. The DAT and registered actor stay live. */

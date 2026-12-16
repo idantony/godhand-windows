@@ -4579,10 +4579,11 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   * during a damage animation. Authenticate its SES and sample below. */
  const int currency_cue=program==12&&candidate->requested_program==0xd4&&
     pickup_model&&pickup_model->work;
- const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&
-    (pickup_room==0x101||pickup_room==0x102||pickup_room==0x103);
- const int partial_heal_cue=program==10&&candidate->requested_program==0xd2&&
-     (pickup_room==0x100||pickup_room==0x103);
+ /* 1C0678 requests OMD0/OMC8 via the global CORE -> PL00 map.
+  * Room and attack state may change before PCM preparation. Authenticate
+  * the selected SES row and the exact sample below, including DC's alias. */
+ const int full_heal_cue=program==20&&candidate->requested_program==0xdc&&pickup_model&&pickup_model->work;
+ const int partial_heal_cue=program==10&&candidate->requested_program==0xd2&&pickup_model&&pickup_model->work;
  const int pickup_voice=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&
     (boost_or_heal_cue||large_currency_cue||currency_cue||full_heal_cue||partial_heal_cue||pickup_d3_cue)&&candidate->requested_bank==0&&candidate->part_index==-1&&
     pickup_model&&pickup_model->root.bytes&&
