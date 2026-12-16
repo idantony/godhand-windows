@@ -211,7 +211,7 @@ def check_arena_entry(samples, gate, last, entry, epoch, roster, actors):
                 menu_polls=len(paused), actors=len(actors))
 
 
-def check_arena_wave(samples, selections, rosters, occupants, epoch, stop):
+def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, paired=False):
     """Verify both roulette confirmations, living targets, zero HP and removal without retry."""
     presses = [s for s in samples if s["room"] == 0x103 and s["pad"][0]]
     require([s["pad"] for s in presses] == [[b, 0, 0, 0, 0, 1, 0, 0] for b in (512, 4096) * 2],
@@ -226,7 +226,9 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop):
                 "unverified roulette selection")
     start = presses[0]["tick"]
     active, defeats = {}, {}
-    confirmed = {2: presses[1]["tick"], 3: presses[3]["tick"]}
+    groups = ((2, 3), (6, 7)) if paired else ((2,), (3,))
+    expected_hits = {stamp: i for i, group in enumerate(groups) for stamp in group}
+    require(all(a["tick"] < b["tick"] for a, b in zip(presses, presses[1:])), "unordered roulette")
     expected = [0x214, 0x215, 0x200, 0x200, 0x20a, 0x20a, 0x203, 0x203]
     for t in range(start, stop + 1):
         roster, actors = rosters.get(t), occupants.get(t, {})
@@ -244,21 +246,38 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop):
             if stamp in defeats:
                 require(not row["hp"] and "removed" not in defeats[stamp], "actor returned after knockout")
             elif row["hp"] == 0:
-                require(stamp in confirmed and t > confirmed[stamp]
-                        and (stamp == 2 or (2 in defeats and "removed" in defeats[2])),
-                        "unexpected R103 knockout")
+                require(stamp in expected_hits, "unexpected R103 knockout")
+                group = expected_hits[stamp]
+                require(t > selections[group]["tick"] and
+                        (group or t < presses[2]["tick"]), "knockout outside roulette window")
+                if group:
+                    # In the single-target recording the second menu opens
+                    # during the first collapse. Its hit follows removal.
+                    cutoff = presses[2]["tick"] if paired else t
+                    require(all(defeats.get(i, {}).get("removed", stop + 1) < cutoff
+                                for i in groups[0]), "first group not removed in time")
                 defeats[stamp] = dict(zero=t, handle=row["handle"])
             else:
                 require(row["hp"] > 0, "invalid R103 HP")
-    require(set(defeats) == {2, 3} and all("removed" in hit for hit in defeats.values())
-            and all(occupants[stop][stamp]["state"][:2] == [0, 0x15] for stamp in (6, 7)),
+    require(set(defeats) == set(expected_hits) and all("removed" in hit for hit in defeats.values()),
+            "incomplete R103 removals")
+    result = dict(confirmed=[p["tick"] for p in selections], defeats=defeats)
+    if paired:
+        for a, b in groups:
+            require(defeats[a]["zero"] == defeats[b]["zero"], "split roulette knockout")
+        require(all(occupants[stop][stamp]["state"][:2] == [0, 6] for stamp in (4, 5)),
+                "third wave has not approached")
+        return dict(result, approaching=[4, 5])
+    require(all(occupants[stop][stamp]["state"][:2] == [0, 0x15] for stamp in (6, 7)),
             "second wave has not attacked")
-    return dict(confirmed=[p["tick"] for p in selections], defeats=defeats, attacking=[6, 7])
+    return dict(result, attacking=[6, 7])
 
 
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False,
-           r103_entry=False, r103_first_wave=False):
-    if r103_first_wave:
+           r103_entry=False, r103_first_wave=False, r103_two_pairs=False):
+    require(not (r103_first_wave and r103_two_pairs), "select one arena battle profile")
+    battle = r103_first_wave or r103_two_pairs
+    if battle:
         r103_entry = True
     if r103_entry:
         r102_gate = True
@@ -317,7 +336,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         for line in stream:
             trace.update(line)
             tag, _, payload = line.partition(b" ")
-            if r103_first_wave and tag == b"QA_R103_ROULETTE":
+            if battle and tag == b"QA_R103_ROULETTE":
                 prompt = json.loads(payload)
                 if prompt["command"] >= 0:
                     selections.append(prompt)
@@ -358,7 +377,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                 rows.pop(t, None)
                 rosters.pop(t, None)
                 end = last_transition = t - 1
-            if r103_entry and a.get("room") == 0x103 and (r103_first_wave or arena is None or t == arena):
+            if r103_entry and a.get("room") == 0x103 and (battle or arena is None or t == arena):
                 if tag == b"NATIVE_ENEMY_ROSTER":
                     require(t not in rosters103, "duplicate arena roster")
                     rosters103[t] = a
@@ -369,7 +388,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                 # During teardown the old player storage disappears. Only
                 # the active states before and after must retain live HP.
                 if tag == b"QA_ROOM_PAD_STATE":
-                    require(onward and (stage in ((2, 4), (0x102, 4)) or (r103_first_wave and stage == (0x103, 4)))
+                    require(onward and (stage in ((2, 4), (0x102, 4)) or (battle and stage == (0x103, 4)))
                             and stage[0] == a["room"],
                             "input outside the active room")
                 if tag == b"NATIVE_ENEMY_ROSTER" and t == stop:
@@ -414,7 +433,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         and not a["phase"] and a["frontier"] == "00000000",
                         "death or incomplete player frame")
                 ticks[t] = a
-    consumed = check_pads(folder, inputs, samples, transfer, arena=r103_first_wave)
+    consumed = check_pads(folder, inputs, samples, transfer, arena=battle)
     require(trace.hexdigest() == v["stderr_sha256"] and 0 < pads <= consumed,
             "trace or pad mismatch")
     require(list(ticks) == list(range(start, end + 1)) and ticks.keys() == rosters.keys() == rows.keys(),
@@ -472,9 +491,12 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         epoch = room102[walk]["epoch"]
         entry = check_arena_entry([a for a in samples if a["room"] != 0x103], gate, last_street,
                                   arena, epoch, rosters103[arena], list(actors103[arena].values()))
-        if r103_first_wave:
-            wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop)
-    return dict(scope="CPU combat replay", r103_entry=entry, r103_first_wave=wave, r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
+        if battle:
+            wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop,
+                                    paired=r103_two_pairs)
+    return dict(scope="CPU combat replay", r103_entry=entry,
+                r103_first_wave=wave if r103_first_wave else None,
+                r103_two_pairs=wave if r103_two_pairs else None, r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
                 trace=trace.hexdigest(), pad=l["tape_sha256"], moves=consumed, unused_moves=inputs["planned"] - consumed,
                 arrival_r102=walk, r102_samples=sum(a["room"] == 0x102 for a in samples),
                 actors=actors, money=wallet,
@@ -495,7 +517,9 @@ if __name__ == "__main__":
                        help="also require the R102 exit, menu selection and R103 arrival roster")
     group.add_argument("--r103-first-wave", action="store_true",
                        help="require two confirmed roulettes, both removals and attacks by the second wave")
+    group.add_argument("--r103-two-pairs", action="store_true",
+                       help="require two simultaneous double knockouts and the next two opponents approaching")
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r103_entry=args.r103_entry,
-                            r103_first_wave=args.r103_first_wave), indent=2))
+                            r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs), indent=2))

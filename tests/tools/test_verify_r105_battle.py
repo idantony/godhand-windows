@@ -149,6 +149,36 @@ class ArenaEntryEvidence(unittest.TestCase):
                 row[key] = good
 
 
+    def test_double_knockouts_share_the_same_hit_and_require_both_exits(self):
+        samples = [dict(room=0x103, tick=t, pad=[b, 0, 0, 0, 0, 1, 0, 0])
+                   for t, b in ((200, 512), (201, 4096), (205, 512), (206, 4096))]
+        prompts = [dict(tick=t, mode=3, phase=0, count=1, highlight=0, choices=[14],
+                        confirmed=14, command=14, disabled=[0]) for t in (201, 206)]
+        rosters, actors = {}, {}
+        for tick in range(200, 211):
+            rows = {a["stamp"]: dict(a, state=[0, 6]) for a in self.actors}
+            for stamp, zero in ((2, 202), (3, 202), (6, 207), (7, 207)):
+                if tick >= zero + 1 + stamp % 2:
+                    del rows[stamp]
+                elif tick >= zero:
+                    rows[stamp]["hp"] = 0
+            actors[tick] = rows
+            rosters[tick] = dict(self.roster, count=len(rows))
+
+        def check():
+            return CHECK.check_arena_wave(samples, prompts, rosters, actors, 7, 210, paired=True)
+
+        self.assertEqual(check()["defeats"][6]["removed"], 208)
+        for row, key, bad in ((actors[202][3], "hp", 1), (actors[207][7], "hp", 1),
+                              (actors[204][6], "hp", 0), (actors[210][5], "state", [0, 0]),
+                              (samples[2], "tick", 203), (actors[203][3], "hp", 1)):
+            with self.subTest(key=key, value=bad):
+                good, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = good
+
+
 class StreetGateEvidence(unittest.TestCase):
     def setUp(self):
         self.room = {t: dict(epoch=7, defeats=6, dead2=True, dead16=True,
