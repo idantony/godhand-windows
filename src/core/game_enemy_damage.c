@@ -3589,6 +3589,9 @@ static int projectile_motion_sample(const gh_actor_motion *m,const uint8_t *p,in
         {0x200,0x1b8, 5,6,0x010,0x14200,0x24200102,0x08000000},
         {0x202,0x648,10,0,0x000,0x10000,0x24200502,0x08000000},
         {0x202,0x658,10,0,0x000,0x10700,0x24200502,0x08000000},
+        {0x202,0x67c, 5,0,0x000,0x1010800,0x24200102,0x08000001},
+        {0x202,0x684, 5,0,0x000,0x1010800,0x24200102,0x08000001},
+        {0x203,0x5e0, 5,3,0x004,0x10701,0x04201102,0x08000000},
         {0x202,0x69c,10,5,0x080,0x11500,0x24200102,0x08000400},
         {0x203,0x6a4,10,5,0x9c0,0x11500,0x04200102,0x08000400},
         {0x203,0x6f4,10,4,0x010,0x11500,0x04200102,0x08000400},
@@ -4054,9 +4057,14 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         number(p+0x1740)<=0&&number(p+0x1734)<=0));
     const int devil_contact = enemy && devil_projectile_contact(enemy,source,power);
     const int crossfire=devil_contact&&entry->b.work->room==0x105;
+    /* A second hit after 20B798 finds a spent MD1 fall. The
+     * environment branch refreshes 17CA then returns before 28FB88. */
+    const int fallen_shot=crossfire&&word(p+0x564)==0x203&&word(p+0x2f4)==0x10701&&
+        !half(p+0x54a)&&!word(p+0x17ac)&&word(p+0x17b4)==12&&half(p+0x17ca)<=10;
     if(crossfire&&!call->phase&&
        (rank!=2||entry->b.init->heat[0x10]||!player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
-        (int16_t)half(p+0x54a)<=20||half(p+0x17ca)||number(p+0x1740)>0||number(p+0x1734)>0||
+        (word(p+0x2f4)==0x10701?!fallen_shot:((int16_t)half(p+0x54a)<=20||half(p+0x17ca)))||
+        number(p+0x1740)>0||number(p+0x1734)>0||
         !projectile_motion_sample(&enemy->motion.motion,p,1)))
         return stop(frontier,0x20a178);
     const uint16_t receiver_state=half(p+0x2f4);
