@@ -1164,6 +1164,7 @@ static void usage()
     std::fprintf(stderr,"       --qa-game-over-retry --qa-capture FILE [--qa-r003-controlled | --qa-r102-capture]\n");
     std::fprintf(stderr,"       --qa-r102-walk [--qa-load] --qa-capture FILE [--qa-capture-count 36]\n");
     std::fprintf(stderr,"       --qa-load --qa-raw-r200-tape FILE --qa-capture FILE --qa-capture-scenes SCENE,SCENE,...\n");
+    std::fprintf(stderr,"       --qa-new-game --qa-pad-tape FILE --qa-capture FILE --qa-capture-scenes SCENE,SCENE,...\n");
     std::fprintf(stderr,"       --qa-r102-punch [--qa-load] --qa-capture FILE --qa-capture-count 32\n");
     std::fprintf(stderr,"       --qa-load --qa-raw-r200-tape TAPE  replay bounded physical samples; trace packet state/RNG\n");
     std::fprintf(stderr,"       --qa-hold-title-audio-ready TICK ROOM  QA-only: delay exposing actual title-exit audio completion; ROOM decimal or 0xHEX\n");
@@ -1438,8 +1439,12 @@ static int run_native_application(int argc,char **argv)
     }
     if(qa_load&&(qa_new_game||prefix)){std::fprintf(stderr,"QA load requires the full title flow and a separate profile.\n");return 2;}
     if(qa_capture_scenes.enabled){
-        if(qa_capture_range_explicit||!qa_capture||!qa_raw_tape_path||!qa_load||qa_r003||qa_r102||qa_retry.enabled||qa_pad_tape_path||qa_control.mode||qa_repeat_square.enabled){
-            std::fprintf(stderr,"Sparse scene capture requires raw load replay and cannot mix a capture range or scripted probe.\n");return 2;
+        const bool recorded_load=qa_load&&qa_raw_tape_path&&!qa_new_game&&!qa_pad_tape_path;
+        const bool recorded_new_game=qa_new_game&&qa_pad_tape_path&&!qa_load&&!qa_raw_tape_path&&
+            !qa_title.level_confirm_tick&&!qa_title_audio_hold.tick;
+        if(qa_capture_range_explicit||!qa_capture||!max_ticks||prefix||(!recorded_load&&!recorded_new_game)||
+           qa_r003||qa_r102||qa_retry.enabled||qa_control.mode||qa_repeat_square.enabled){
+            std::fprintf(stderr,"Sparse scene capture requires a bounded Load or New Game tape without a capture range or scripted probe.\n");return 2;
         }
         qa_capture_count=static_cast<unsigned>(qa_capture_scenes.scenes.size());
     }

@@ -15,12 +15,43 @@ def module(name, filename):
 cpu = module('new_game_cpu', 'replay-r100-newgame-cpu-case.py')
 trace = module('pad_trace', 'compare-r100-pad-traces.py')
 sound_exit = module('sound_exit_schedule', 'sound_exit_schedule.py')
+scenes = module('new_game_capture_scenes', 'qa_capture_scenes.py')
 graphics_errors = ('renderer_error', 'world_gpu_error', 'effect_post_error', 'window_error')
 
 
 def require(value, message):
     if not value:
         raise ValueError(message)
+
+
+def capture_plan(first, count, sparse, limit):
+    if sparse is not None:
+        require(first is None and count is None, 'cannot mix sparse and range captures')
+        window = scenes.validate(sparse)
+    else:
+        count = 1 if count is None else count
+        require(type(first) is int and type(count) is int and first > 0 and
+                1 <= count <= scenes.MAX_CAPTURES, 'invalid capture window')
+        window = list(range(first, first + count))
+    require(window[-1] <= limit, 'capture exceeds tick cap')
+    return window
+
+
+def command_plan(command, limit):
+    def option(key):
+        if key not in command:
+            return None
+        pos = command.index(key)
+        require(command.count(key) == 1 and pos + 1 < len(command), 'invalid capture argument')
+        return command[pos + 1]
+
+    sparse = option('--qa-capture-scenes')
+    first, count = option('--qa-capture-frame'), option('--qa-capture-count')
+    if sparse is not None:
+        require(all(n.isascii() and n.isdecimal() for n in sparse.split(',')), 'invalid capture scene')
+        return capture_plan(first, count, list(map(int, sparse.split(','))), limit)
+    require(first is not None and count is not None, 'missing capture range')
+    return capture_plan(int(first), int(count), None, limit)
 
 
 def compare_sound_exit(reference, device):
@@ -184,21 +215,23 @@ def verify(reference, device, *, death_prefix=False):
     command = launch['command']
     capture = Path(command[command.index('--qa-capture') + 1])
     require(capture.resolve().parent == device.resolve() and capture.suffix == '.rgba', 'invalid capture path')
-    first = int(command[command.index('--qa-capture-frame') + 1])
-    count = int(command[command.index('--qa-capture-count') + 1])
-    presented, world, adapters = [], [], []
+    window = command_plan(command, int(cpu_launch['command'][4]))
+    sparse = '--qa-capture-scenes' in command
+    presented, world, adapters, captures = [], [], [], []
     with (device / 'stderr.log').open(encoding='utf-8') as stream:
         for line in stream:
             if line.startswith('QA_DRAW_SKIP'):
                 raise ValueError('diagnostic draw skips cannot verify a full device replay')
+            if sparse and line.startswith(('QA_CAPTURE_PRESENTED ', 'QA_WORLD_CAPTURE ', 'QA scene capture:')):
+                captures.append(line)
             if line.startswith('QA_CAPTURE_PRESENTED '):
                 presented.append(int(line.split()[-1]))
             elif line.startswith('QA_WORLD_CAPTURE '):
                 world.append(json.loads(line.partition(' ')[2]))
             elif line.startswith('D3D11 adapter'):
                 adapters.append(line.strip())
-    require(first > 0 and count > 0 and len(presented) == count, 'invalid or incomplete capture window')
-    window = list(range(first, first + count))
+    if sparse:
+        scenes.verify_evidence(captures, window)
     require(adapters and presented == launch['capture_expected'] == window and
             [row['scene_serial'] for row in world] == window and all(row['presentation_tracking']
             and row['world_bytes'] == 512 * 448 * 4 for row in world), 'missing adapter or presented capture')
@@ -216,7 +249,8 @@ def verify(reference, device, *, death_prefix=False):
                 adapter=adapters,
                 terminal={k: term[k] for k in ('ticks', 'room', 'frontier', 'scene_frames_presented',
                           'movie_frames_presented', 'world_packets_submitted', *graphics_errors)},
-                captured_presentations=presented, capture_basename=capture.stem, capture_files=files)
+                captured_presentations=presented, capture_basename=capture.stem, capture_files=files,
+                **({'capture_scenes': window} if sparse else {}))
 
 
 def main():

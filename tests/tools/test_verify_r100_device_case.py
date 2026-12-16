@@ -11,6 +11,34 @@ VERIFY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(VERIFY)
 
 
+class CapturePlan(unittest.TestCase):
+    def test_consecutive_still_works(self):
+        self.assertEqual(VERIFY.capture_plan(2, None, None, 6), [2])
+        self.assertEqual(VERIFY.command_plan(
+            ['--qa-capture-frame', '4', '--qa-capture-count', '3'], 6), [4, 5, 6])
+
+    def test_sparse_new_game_uses_serials_without_filling_gaps(self):
+        plan = [42700, 51920, 52900]
+        self.assertEqual(VERIFY.capture_plan(None, None, plan, 54000), plan)
+        self.assertEqual(VERIFY.command_plan(
+            ['--qa-new-game', '--qa-capture-scenes', '42700,51920,52900'], 54000), plan)
+
+    def test_rejects_mixed_repeated_unordered_and_out_of_bounds(self):
+        sparse = ['--qa-capture-scenes', '3,7']
+        for argv in (sparse * 2, sparse + ['--qa-capture-frame', '2'],
+                     sparse + ['--qa-capture-count', '1'],
+                     ['--qa-capture-scenes'], ['--qa-capture-count', '1']):
+            with self.subTest(argv=argv), self.assertRaises(ValueError):
+                VERIFY.command_plan(argv, 10)
+        for arg in ('', '1,,2', '3,0', '-1', '4,3', '3,3', '1,11', '1,+2'):
+            with self.subTest(arg=arg), self.assertRaises(ValueError):
+                VERIFY.command_plan(['--qa-capture-scenes', arg], 10)
+        for args in ((None, 1, [3]), (1, None, [3]), (1, 121, None), (0, 1, None),
+                     (1, 0, None), (9, 3, None), (None, None, list(range(1, 122)))):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                VERIFY.capture_plan(*args, 10)
+
+
 class DeviceEvidence(unittest.TestCase):
     def test_diagnostic_window_cannot_claim_complete_presentation(self):
         with tempfile.TemporaryDirectory() as directory:

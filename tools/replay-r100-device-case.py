@@ -67,7 +67,7 @@ def matching_builds(snapshot, cpu_receipt, device_receipt):
     return exe, receipt, cpu_build['executable_sha256'], head, len(shared)
 
 
-def run(reference, receipt, snapshot, destination, first, count, idle_seconds, stage_timing=False):
+def run(reference, receipt, snapshot, destination, first, count, idle_seconds, stage_timing=False, *, capture_scenes=None):
     reference, receipt, snapshot, destination = (p.absolute().resolve() for p in (reference, receipt, snapshot, destination))
     require(reference != destination and reference not in destination.parents, 'destination overlaps the CPU case')
     require(math.isfinite(idle_seconds) and idle_seconds > 0, 'idle timeout must be positive')
@@ -80,7 +80,7 @@ def run(reference, receipt, snapshot, destination, first, count, idle_seconds, s
     require(len(argv) == 9 and argv[5] == '--pad-tape' and argv[7] == '--after-victory-frames'
             and argv[4].isdigit() and argv[8].isdigit() and 0 < int(argv[8]) < int(argv[4]),
             'expected an empty-card New Game recording')
-    require(first > 0 and 1 <= count <= 120 and first + count - 1 <= int(argv[4]), 'invalid capture window')
+    window = proof.capture_plan(first, count, capture_scenes, int(argv[4]))
     cpu_receipt = Path(launch['receipt'])
     require(cpu.digest(cpu_receipt) == launch['receipt_sha256'], 'CPU link receipt changed')
     exe, build, cpu_hash, head, shared = matching_builds(snapshot, cpu_receipt, receipt)
@@ -104,7 +104,11 @@ def run(reference, receipt, snapshot, destination, first, count, idle_seconds, s
         command = [str(exe), '--iso', argv[1], '--ffmpeg', argv[2], '--profile', str(profile),
                    '--hidden', '--muted', '--qa-new-game', '--max-ticks', argv[4], '--qa-pad-tape', str(tape),
                    '--qa-after-victory-frames', argv[8], '--trace-native-input', '--qa-capture',
-                   str(destination / 'scene.rgba'), '--qa-capture-frame', str(first), '--qa-capture-count', str(count)]
+                   str(destination / 'scene.rgba')]
+        if capture_scenes is None:
+            command.extend(['--qa-capture-frame', str(window[0]), '--qa-capture-count', str(len(window))])
+        else:
+            command.extend(['--qa-capture-scenes', ','.join(map(str, window))])
         env = {k: v for k, v in os.environ.items() if not k.startswith('GODHAND_')}
         env['GODHAND_QA_MOVIE0_POLL_SCHEDULE'] = str(movie)
         env['GODHAND_TEST_VOLUME_PERCENT'] = '10'
@@ -115,7 +119,7 @@ def run(reference, receipt, snapshot, destination, first, count, idle_seconds, s
                       route='Recorded empty-card New Game', build_receipt=str(receipt), build_receipt_sha256=cpu.digest(receipt),
                       exe_sha256=build['executable_sha256'], report_sha256=build['report_sha256'],
                       static_sha256_from_authenticated_cpu=inputs, snapshot_sha256=cpu.digest(snapshot),
-                      capture_expected=list(range(first, first + count)), tape_sha256=launch['tape_sha256'],
+                      capture_expected=window, tape_sha256=launch['tape_sha256'],
                       movie_poll_schedule_sha256=launch['movie_poll_schedule_sha256'], test_volume_percent=10,
                       environment_overrides={k: v for k, v in env.items() if k.startswith('GODHAND_')}, **waits)
         cpu.write(destination / 'launch.json', record)
@@ -153,14 +157,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ('reference', 'receipt', 'snapshot', 'destination'):
         parser.add_argument('--' + option, type=Path, required=True)
-    parser.add_argument('--capture-frame', type=int, required=True)
-    parser.add_argument('--capture-count', type=int, default=1)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--capture-frame', type=int)
+    group.add_argument('--capture-scenes', nargs='+', type=int,
+                       help='increasing scene serials from one complete New Game replay (up to 120)')
+    parser.add_argument('--capture-count', type=int)
     parser.add_argument('--idle-timeout', type=float, default=150, help='seconds without a new native game tick')
     parser.add_argument('--stage-timing', action='store_true', help='record opt-in aggregate native stage wall/CPU timing')
     args = parser.parse_args()
     try:
         result = run(args.reference, args.receipt, args.snapshot, args.destination,
-                     args.capture_frame, args.capture_count, args.idle_timeout, args.stage_timing)
+                     args.capture_frame, args.capture_count, args.idle_timeout, args.stage_timing,
+                     capture_scenes=args.capture_scenes)
         print(json.dumps(result['terminal']))
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.exit(1, str(error) + '\n')
