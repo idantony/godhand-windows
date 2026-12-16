@@ -2335,6 +2335,11 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
     if(flags||(!arena_motion_sample(m,p,0x9d0,2,0,0)&&!arena_motion_sample(m,p,0x9d8,2,0,0)&&
        (triangle||(!arena_motion_sample(m,p,0x9b0,2,0,0)&&!arena_motion_sample(m,p,0x9b8,2,0,0)&&
                    !arena_motion_sample(m,p,0x9c0,2,1,0)))))return 0;
+ }else if(m->blend_frames==3){
+    /* 259C08 releases the flip into the ordinary 24DD3C front hit.
+     * The old mirror is still part of the completed C1 at impact. */
+    if(!triangle||flags!=0x10||p[0x17c3]>1||
+       !arena_motion_sample_flags(m,p,0xb2c,3,2u*p[0x17c3],2,0x10))return 0;
  }else if(critical){
     if(!md2_heat_critical_sample(m,p,give))return 0;
  }else if(!triangle){

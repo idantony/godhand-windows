@@ -1665,6 +1665,12 @@ static int registered_devil_wait(const gh_enemy202_move *s,const uint8_t *p)
     if(!p[0x2f6]&&positive_hp(p)&&word(p+0x17b4)==80&&
        (gh_actor_motion_bound_transform_wall(motion,1)||
         gh_actor_motion_bound_transform_recoil(motion,1)))return 1;
+    /* 253DE8 may finish 5E0 without the 259A88 flip. 257E90 consumes
+     * its final combined 208/10 window before selecting the wait row. */
+    if(initializer&&!p[0x2f6]&&positive_hp(p)&&p[0x17c3]<=1&&
+       word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
+       gh_actor_motion_bound_transform_fall(motion))
+        return half(p+0x3ac)==0x218&&completed_fall_sample(motion,p);
     if(!initializer)return gh_actor_motion_bound_transform_wait(motion);
     /* The tested phase-zero entry was bound by this child's own initializer.
      * The initializer has no C1 invocation; 257E90 must still rebind the row. */

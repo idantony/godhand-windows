@@ -572,6 +572,28 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    }
    /* 259DB8 resolves both orientation tests to the same EM20 row. */
    const gh_actor_motion grounded=wait;
+   /* The ordinary fall tail enters 0E01 without a flip. Check that
+    * stale samples stop before either of the random wait draws. */
+   *init=*paused;memcpy(a,before,sizeof(before));
+   tf_put(a+0x2f4,0xe01);tf_put(a+0x16d0,0x04000102);tf_put(a+0x16d4,0x100000);
+   tf_put(a+0x548,(306u<<16)|330);tf_put(a+0x17ac,318);tf_put(a+0x17b4,12);a[0x17c3]=0;
+   tf_put(a+0x3ac,0x218);tf_put(a+0x430,0x42400000);
+   float suspended=NAN;
+   gh_enemy_actor_bindings paused_bindings=*b;paused_bindings.canonical_rate=&suspended;
+   gh_enemy_move_actor idle_rt=runtime;idle_rt.bindings=&paused_bindings;
+   gh_game_mt idle_rng=init->random;
+   wait.sequence_time=13;tf_put(a+0x41c,0x41500000);
+   gh_enemy202_move idle={.stage=8,.devil_selector=transform_reaction_unused_selector};
+   TM_CHECK(gh_enemy_devil_move_00208be0(&idle,&idle_rt,&player.view,e->b.boot_elf,e->b.boot_elf_bytes)&&
+     idle.frontier==0x24c0f0&&!memcmp(&idle_rng,&init->random,sizeof(idle_rng)));
+   wait.sequence_time=47;tf_put(a+0x41c,0x423c0000);
+   TM_CHECK(!gh_game_mt_next_0030f348(&idle_rng,&draw));
+   uint32_t delay=5;
+   if(!(draw&1)){TM_CHECK(!gh_game_mt_next_0030f348(&idle_rng,&draw));delay=30+draw%90;}
+   for(unsigned retry=0;retry<2;retry++)
+    TM_CHECK(gh_enemy_devil_move_00208be0(&idle,&idle_rt,&player.view,e->b.boot_elf,e->b.boot_elf_bytes)&&
+     idle.frontier==0x157c18&&word(a+0x2f4)==0x10e01&&wait.motion.offset==word(resource.bytes+0x1ce8)&&
+     word(a+0x5f0)==delay&&!memcmp(&idle_rng,&init->random,sizeof(idle_rng)));
    for(unsigned face=0;face<2;++face){
     wait=grounded;*init=*paused;memcpy(a,before,sizeof(before));
     tf_put(a+0x2f4,0x1401);tf_put(a+0x3ac,face?0x20c:0xc);

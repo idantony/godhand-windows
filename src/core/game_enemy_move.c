@@ -1939,6 +1939,20 @@ static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
 
 static int completed_registered_motion_call(const gh_enemy202_move *,uint32_t,unsigned,uint16_t);
 
+/* 253DE8 and 257E90 consume overlapping fall flags. Read the completed
+ * sample at +41C, even when +430 has already advanced to the next clip. */
+static int completed_fall_sample(const gh_actor_motion *motion,const uint8_t *actor)
+{
+ uint16_t count,observed;
+ const uint8_t *track=gh_twin_sample_intervals(motion,actor,1,&count,&observed);
+ if(!track||count!=3||!isfinite(motion->sequence_time))return 0;
+ unsigned sampled=0;
+ for(unsigned i=0;i<count;i++,track+=8)
+    if(motion->sequence_time>=half(track)&&motion->sequence_time<=half(track+2))
+        sampled|=half(track+4);
+ return observed==sampled;
+}
+
 /* 254344 consumes the landing trigger before the rank/selector roll.
  * On success 254414 enters 01/14 with the ABC motion still bound.
  * 20B630 can also restore HP while the same fall is grounded. */
@@ -1954,14 +1968,8 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
  if(power==24){
     /* 20A4CC doubled the retained power, then Heat doubled the HP
      * debit. ABC has already replaced the interrupted attack sample. */
-    uint16_t count,observed;
-    const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&observed);
-    if(!records||count!=3||(observed!=0x20c&&observed!=0x208))return 0;
-    unsigned sampled=0;
-    for(unsigned i=0;i<count;i++,records+=8)
-        if(m->sequence_time>=half(records)&&m->sequence_time<=half(records+2))sampled|=half(records+4);
     return s->runtime.entry->b.work->room==0x105&&prior==hp+2*power&&prior<=half(p+0x548)&&
-        !word(p+0x5f0)&&heat_category(s)>=2&&sampled==observed;
+        !word(p+0x5f0)&&heat_category(s)>=2&&(flags==0x20c||flags==0x208)&&completed_fall_sample(m,p);
  }
  if(power!=12)return 0;
  if(flags==0x218)return prior==hp;
