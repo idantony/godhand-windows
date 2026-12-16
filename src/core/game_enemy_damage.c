@@ -5020,6 +5020,15 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
      * rank-one counter decisions are valid throughout the same Take. */
     const int triangle=effect==0x12&&!normal_enemy&&
         (rank==1||entry->b.work->room!=0x100)&&registered_transform_triangle(entry,body,player);
+    /* In 257E90 the newly spawned actor owns 1CE8. Its SEQ8 routes
+     * Give12 through the ground table before the standing counters. */
+    const gh_actor_motion *wait=entry->initialize.model.model.motion_owner;
+    const int grounded=triangle&&(rank==1||rank==2)&&entry->request.flags==0x02000000u&&
+        word(p+0x1644)==entry->request.flags&&word(p+0x2f4)==0x10e01u&&
+        word(p+0x16d4)==0x100000u&&!(word(p+0x16d0)&0xe000u)&&
+        gh_actor_motion_bound_transform_wait(wait)&&wait->b.model==&entry->initialize.model.model&&
+        wait->sequence_time>=0&&wait->sequence_time<wait->motion.frames&&
+        arena_motion_sample(wait,p,0x1ce8,3,1,0x208);
     if(!call->phase){
         const float cooldown=number(p+0x54c),drain=number(p+0x770);
         const float block=number(p+0x1740),armor=number(p+0x1734);
@@ -5030,7 +5039,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             int32_t damage;
             gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,12,0,&damage,frontier);
             if(status)return status;
-            if(rank!=1||(int16_t)half(p+0x54a)<=damage||
+            if((rank!=1&&!grounded)||(int16_t)half(p+0x54a)<=damage||
                word(p+0x16d4)&0x04040000u||half(p+0x3ac)&0x100u||
                word(p+0x16d0)&0x40000u)return stop(frontier,0x20a394);
         }
@@ -5043,7 +5052,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
          * Active 2A uses five raw damage with no Heat multiplier here. */
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
             r100_heat_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
-        if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(flags&0x12cu)||
+        if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&(flags&0x12cu))||
            (behavior&0x840020u)||(status&((exhausted||live_wave||triangle)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
@@ -5134,6 +5143,16 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 return stop(frontier,0x31cfe0);
         }
         call->phase=4;
+    }
+    if(call->phase==DEVIL_DIRECT_COUNTER&&grounded){
+        /* 431020 selects 20B630, then 4311E4 selects 20B798 on
+         * a failed recovery. The 20CAC8 standing draw is not taken. */
+        int recovered;
+        gh_actor_motion_status status=grounded_counter_0020b630(entry->b.init,p,rank,&recovered,frontier);
+        if(status)return status;
+        if(!recovered){p[0x2f4]=1;p[0x2f5]=7;p[0x2f6]=p[0x2f7]=0;}
+        call->reacted=!recovered;call->phase=5;
+        return GH_ACTOR_MOTION_OK;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&triangle){
         /* CAC8 mode1 draws before its Give12 kind rejection. At rank1,

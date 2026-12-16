@@ -478,6 +478,40 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    memcpy(a,before,sizeof(before));
   }
   memcpy(body->bytes,packet,body->size);e->resource=resource;
+  if(!sample&&!selector&&e->request.flags==0x02000000u){
+   gh_actor_model *model=&e->initialize.model.model;
+   const gh_actor_motion *prior=model->motion_owner;
+   TM_CHECK(prior&&prior->motion.offset==word(resource.bytes+0x1ce8));
+   gh_actor_motion wait=*prior;model->motion_owner=&wait;
+   tf_put(a+0x2f4,0x0e01);tf_put(a+0x3ac,0x208);a[0x17c3]=0;
+   gh_actor_motion_call bind={0};
+   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,&wait,&wait.b,
+     word(resource.bytes+0x1ce8),word(resource.bytes+0x1cec),0,3,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   gh_game_init_state *paused=malloc(sizeof(*paused));TM_CHECK(paused);*paused=*init;
+   unsigned seen=0;
+   for(unsigned seed=1;seed<=64&&seen!=3;seed++){
+    *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
+    tf_put(a+0x2f4,0x10e01);tf_put(a+0x16d0,0x04000102);tf_put(a+0x16d4,0x100000);
+    tf_put(a+0x3ac,0x208);a[0x17c3]=0;a[0x17bc]=1;a[0x17bd]=1;
+    wait.sequence_time=12;tf_put(a+0x41c,0x41400000);tf_put(a+0x430,0x41500000);
+    gh_game_mt_seed_0030f2b0(&init->random,seed);gh_game_mt next=init->random;
+    gh_enemy202_hit_call kick={0};
+    wait.original_call.candidate_offset++;
+    TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+      pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==330&&!memcmp(&next,&init->random,sizeof(next)));
+    wait.original_call.candidate_offset--;
+    TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+    const int recover=!(draw&7u);seen|=recover?2u:1u;
+    const int rc=gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc);
+    if(rc)fprintf(stderr,"Grounded transform pc%X phase%u motion%u\n",pc,kick.phase,gh_actor_motion_bound_transform_wait(&wait));
+    TM_CHECK(!rc&&kick.phase==5&&kick.reacted==!recover&&word(a+0x2f4)==(recover?0x1401u:0x701u)&&
+      death_half(a+0x54a)==(recover?330:318)&&word(a+0x17ac)==330&&word(a+0x17b4)==12&&
+      !memcmp(&next,&init->random,sizeof(next)));
+   }
+   TM_CHECK(seen==3);
+   model->motion_owner=prior;*init=*paused;free(paused);memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
+  }
   /* Original CD00 own220 counter restores HP and selects1200/p1. */
   if(!sample&&!selector){
    gh_game_init_state *counter_init=malloc(sizeof(*counter_init));TM_CHECK(counter_init);*counter_init=*init;
