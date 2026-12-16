@@ -4824,11 +4824,10 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
          half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12):gh_enemy_em14_triangle_contact(enemy,player))&&
         gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
         owned_reaction_invocation(enemy)&&m->blend_frames==(thrust?3u:10u)&&m->flags==(p[0x17c3]?2:0)))return 0;
-    if(thrust||((rank==2||heated)&&word(p+0x2f4)==0x00011500u))
+    if(thrust||((rank==2||rank==5)&&word(p+0x2f4)==0x00011500u))
         return stamp<2&&word(p+0x564)==0x214u+stamp&&entry->initialize.model.occurrence==3u+stamp&&
             p[0x17c3]<=1&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
-            (thrust?gh_twin_amplified_thrust(m,p):heated?gh_actor_motion_twin_attack_window(m,p,1,1):
-             gh_actor_motion_twin_attack_sample(m,p));
+            (thrust?gh_twin_amplified_thrust(m,p):gh_actor_motion_twin_attack_window(m,p,rank==5||heated,1));
     return rank==1&&word(p+0x564)==0x214&&!stamp&&
         word(p+0x2f4)==0x00011600u&&half(p+0x3ac)==0x900&&
         r->file_extent>=0x1b2c&&m->motion.offset==word(r->bytes+0x1b24)&&
@@ -6137,18 +6136,21 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  const int getup=grounded&&word(p+0x2f4)==0x00010d01u;
  const int landed=grounded&&!getup;
  const size_t row=mirror?0x5e8:0x5e0;
- /* 432464 -> 20DB14 uses the airborne selector 17B8. On the ground
-  * both 430FF0 entries select 20B630 and take one draw. The second
-  * draw at 20B668 needs rank >= 3, outside these captured contacts. */
- const int owner=(rank==1||rank==2)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
+ const int flank=!grounded&&word(p+0x2f4)==0x000b3c00u;
+ const int landing=grounded&&word(p+0x2f4)==0x01030301u;
+ /* 432464 -> 20DB14 uses selector 17B8. Both ground entries select
+  * 20B630. Its second draw at 20B668 occurs at rank three and above. */
+ const int owner=rank&&rank<=5&&(rank<=2||half(p+0x54a))&&stamp<2&&word(p+0x564)==0x214u+stamp&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     mirror<=1&&(!getup||(!p[0x436]&&gh_twin_live_fall_damage(p)))&&
     !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
     entry->initialize.model.occurrence==3u+stamp&&gh_enemy_em14_triangle_contact(enemy,player)&&
     gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
-    owned_reaction_invocation(enemy);
+    registered_reaction_call(entry,m,flank?0u:2u,!flank);
  if(!owner)return 0;
+ if(flank||landing)return behavior==(flank?0x04300002u:0x04201002u)&&
+    word(p+0x16d4)==(flank?0x08001004u:0x08001000u)&&gh_twin_pincer_sample(m,p,landing);
  if(word(p+0x2f4)==0x00014200u)return !grounded&&behavior==0x04200002u&&
     word(p+0x16d4)==0x08001000u&&gh_actor_motion_twin_formation_sample(m,p);
  /* 25EDF4 retains the lethal Give12, unless another Take has already
@@ -6597,7 +6599,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int twin_heat=boss_strike&&triangle&&body->state->heat[0x10]==1&&p[0x622]==1;
     const unsigned twin_loss=twin_heat?36u:24u;
     const int boss_amplified=boss_strike&&triangle&&
-        (half(p+0x2f4)==0x1600||((rank==2||(rank==5&&(twin_heat||half(p+0x2f4)==0x1700)))&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
+        (half(p+0x2f4)==0x1600||((rank==2||rank==5)&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
          (half(p+0x3ac)&0x800u)))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
     if(boss_amplified&&(!registered_twin_amplified_take(enemy,body,player,rank)||
@@ -6641,8 +6643,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int twin_fall=live_twin&&half(p+0x2f4)==0x0701&&(half(p+0x3ac)&4u);
     /* 20B528 tests SEQ8 first. 430FF0/430FF4 select 20B630.
      * A declined roll reaches 4311E4 -> 20B798 and restarts 0701. */
-    const int twin_ground=live_twin&&(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x0701)&&(half(p+0x3ac)&8u);
-    const int twin_interrupted=live_twin&&((half(p+0x2f4)==0x3c00&&p[0x2f6]==13)||
+    const int twin_ground=live_twin&&(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x0701||word(p+0x2f4)==0x01030301u)&&(half(p+0x3ac)&8u);
+    const int twin_interrupted=live_twin&&((half(p+0x2f4)==0x3c00&&(p[0x2f6]==11||p[0x2f6]==13))||
         (half(p+0x2f4)==0x4200&&p[0x2f6]==1&&(half(p+0x3ac)&0x20u)));
     if((twin_fall||twin_ground||twin_interrupted)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
         (call->phase<3?half(p+0x54a)<=12:

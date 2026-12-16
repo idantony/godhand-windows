@@ -84,6 +84,12 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
         /* turn05 tick 5543 and dodge06 tick 6477 on opposite sides of 274FE8. */
         {2,1,1,407,0xbda61300,0x04201082,45,148,1883600583u,1624267610u,0},
         {3,0,1,244,0xbf1999a0,0x04201082,52,471,1850257890u,1271011927u,0},
+        /* 20B668 adds a second chance on the ground. At the same MT
+         * position the first roll fails and the next one wins. An
+         * airborne contact still consumes only the selector-one draw. */
+        {3,0,3,244,0xbf1999a0,0x04201082,52,471,1850257890u,1271011927u,1},
+        {2,1,5,407,0xbda61300,0x04201082,45,148,1883600583u,1624267610u,0},
+        {0,1,5,547,0xbda61300,0x04201082,45,230,1883600583u,3139483663u,0},
         /* press03 tick 5556. The two ranks share the original 1-in-6 roll. */
         {0,1,2,395,0xbda61300,0x04201082,45,230,1883600583u,3139483663u,0},
         /* The 5E8 follow-ups in wake, dodge and press. Replay each
@@ -170,7 +176,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==23){m->flags^=2;m->original_call.flags=m->flags;}
             memcpy(pre,p,n);gh_enemy202_hit_call call={0};
             if(!trial)init->random.index=626; /* Pause after damage, before either recovery draw. */
-            gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?3:rank,&pc);
+            gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?6:rank,&pc);
             if(trial){
                 if(!status||call.phase)fprintf(stderr,"EM14 air trial%d pc%X phase%u\n",trial,pc,call.phase);
                 CHECK(status&&!call.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
@@ -185,8 +191,13 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             init->random=expected;++p[0x17b4];
             CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&pc==0x20a7e0&&call.phase==3&&
                 !memcmp(&expected,&init->random,sizeof(expected)));--p[0x17b4];
-            CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==cases[i].next&&
-                (ground?(draw&7u)==0:draw%6==0)==recover);
+            CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==cases[i].next);
+            unsigned success=ground?(draw&7u)==0:draw%6==0;
+            if(ground&&rank>=3){
+                CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+                success|=draw%3u==0;
+            }
+            CHECK(success==recover);
             CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&call.phase==5&&call.reacted==!recover&&
                 word(p+0x2f4)==(ground?(recover?0x1401u:0x701u):(recover?0x901u:interrupt?0x701u:0x10701u))&&(word(p+0x548)>>16)==(recover?hp:hp-12)&&
                 word(p+0x54c)==(recover?(ground?0x40a00000u:0x40000000u):0x40400000u)&&word(p+0x17a4)==12&&word(p+0x17a8)==12&&

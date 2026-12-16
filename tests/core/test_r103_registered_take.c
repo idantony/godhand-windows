@@ -973,6 +973,40 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
     return 0;
 }
 
+/* Read the actual EM04 phase-11 charge and the two 250210 landing
+ * sequences. Verify both mirrors, the overlap at sample 12, and the
+ * last in-range sample. No hit packet is needed for this check. */
+static int check_twin_pincer_windows(const uint8_t *r,size_t n)
+{
+    uint8_t p[0x17c4]={0};
+    gh_actor_model model={0};model.root.bytes=p;model.root.size=sizeof(p);
+    gh_actor_motion m={0};m.b.model=&model;m.b.resource=m.motion.bytes=r;
+    m.b.resource_bytes=m.motion.size=n;m.bound=m.complete=m.sequence_valid=1;
+    static const struct { unsigned row,frames,flags,sample; } samples[]={
+        {0x1ac8,18,0x21,0},{0x1ac8,18,0x21,16},
+        {0x560,42,8,11},{0x560,42,0x208,12},{0x560,42,0x218,27},{0x560,42,0x218,41},
+        {0x568,40,0x208,31},{0x568,40,0x218,32},{0x568,40,0x218,39}
+    };
+    for(unsigned i=0;i<sizeof(samples)/sizeof(*samples);++i){
+        const unsigned row=samples[i].row;
+        const int landing=row!=0x1ac8;
+        CHECK(n>=row+8);
+        m.motion.offset=word(r+row);m.sequence_offset=word(r+row+4);
+        m.motion.frames=samples[i].frames;m.sequence_time=(float)samples[i].sample;
+        m.blend_frames=landing?5:0;
+        memcpy(p+0x41c,&m.sequence_time,4);memcpy(p+0x3ac,&samples[i].flags,2);
+        for(unsigned mirror=0;mirror<2;mirror++){
+            p[0x17c3]=(uint8_t)mirror;m.flags=landing?2*mirror:0;
+            CHECK(gh_twin_pincer_sample(&m,p,landing)&&!gh_twin_pincer_sample(&m,p,!landing));
+            m.flags^=2;CHECK(!gh_twin_pincer_sample(&m,p,landing));m.flags^=2;
+            p[0x3ac]^=1;CHECK(!gh_twin_pincer_sample(&m,p,landing));p[0x3ac]^=1;
+            m.motion.frames--;CHECK(!gh_twin_pincer_sample(&m,p,landing));m.motion.frames++;
+            m.sequence_offset++;CHECK(!gh_twin_pincer_sample(&m,p,landing));m.sequence_offset--;
+        }
+    }
+    return 0;
+}
+
 /* Isolate the last-byte bounds of the two readers on real EM04 tables.
  * The registered fixtures exercise the actual C1 and ownership checks. */
 static int check_twin_sample_bounds(const uint8_t *r,size_t n)
@@ -1020,6 +1054,7 @@ int main(int argc,char **argv)
     uint8_t *language_data=load(disc,"etc/core_usa.bin",&language_size);
     CHECK(room_data&&model_data&&language_data);
     CHECK(!check_twin_sample_bounds(model_data,model_size));
+    CHECK(!check_twin_pincer_windows(model_data,model_size));
     gh_bundle room_bundle,language;
     gh_bundle_entry ems,idd;
     CHECK(!gh_bundle_open(room_data,room_size,&room_bundle)&&!gh_bundle_find(&room_bundle,"EMS",0,&ems));

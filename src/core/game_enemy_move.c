@@ -1051,7 +1051,7 @@ static int registered_arena_boss_owner(const gh_enemy202_move *s,const uint8_t *
 static int registered_em27_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_balcony_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
-static int card_getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
+static int getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
 
 static int registered_transform_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -4574,8 +4574,9 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
             if(special>0){
                 /* 262CB4..262CD0 checks stun after 293100, before
                  * the periodic pickup or any further attack choice. */
-                if(!registered_card_stun_owner(s,p)||half(p+0x2f4)!=0x0d01||
-                   !registered_em00_getup_motion(s)||!card_getup_stun_interval(s,p))
+                const int card=registered_card_stun_owner(s,p)&&registered_em00_getup_motion(s);
+                const int twin=registered_boss_stun_owner(s,p)&&gh_twin_live_fall_damage(p);
+                if((!card&&!twin)||half(p+0x2f4)!=0x0d01||!getup_stun_interval(s,p))
                     return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
                 enemy_decision(p,1,0xf,0);
                 *chosen=1;
@@ -14579,7 +14580,8 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
         /* 235338 binds one of the two 1B4C sequences. Keep the
          * actual invocation through 235D04 even after a rank change. */
         const int twin_grab=boss_grab&&registered_arena_boss_owner(s,p)&&
-            word(p+0x2f4)==0x14b00&&p[0x17c3]<=1&&
+            (word(p+0x2f4)==0x14b00||(boss_em15&&word(p+0x2f4)==0x5200&&(flags&1))||
+             (!word(p+0x2f4)&&p[0x436]&&(flags&0x10)))&&p[0x17c3]<=1&&
             completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
             motion->b.resource_bytes>=0x1b58&&motion->motion.frames==66&&
             motion->motion.offset==word(motion->b.resource+0x1b4c)&&

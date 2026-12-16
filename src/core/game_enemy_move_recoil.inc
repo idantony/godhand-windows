@@ -591,6 +591,10 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         word(p+0x17b4)==80;
     const int registered_em0a=registered_em0a_heavy_recoil(s,p);
     const int exhausted=registered_em0a&&word(p+0x17b4)==5;
+    /* IMPACT_PEER selects 0301 variant 1 when the partner leaves 3B.
+     * The flank is recoiling from the broken pair, without a new Take. */
+    const int flank=half(p+0x2f4)==0x0301&&p[0x2f7]==1&&registered_arena_boss_owner(s,p)&&
+        positive_hp(p)&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&s->enemy->timers);
     const int attached=s->enemy&&word(p+0x564)==0x203&&half(p+0x2fe)==0x202&&word(p+0x17b4)==20;
     if(s->state1_phase==DROP_361&&(!attached||p[0x2f6]||s->runtime.timers!=&s->enemy->timers||
        s->damage.phase!=12||!s->damage.reacted||s->damage.effect!=0x19||
@@ -612,9 +616,17 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         !positive_hp(p)&&word(p+0x17b4)==80)||(!positive_hp(p)&&registered_em00_shockwave_recoil(s,p));
     put(p+0x16d0,word(p+0x16d0)|0x1000u);
     if(s->state1_phase==START&&p[0x2f6]){
-        if(p[0x2f7]||p[0x2f6]>3||(!em03&&!r200&&!west&&!exhausted&&!positive_hp(p))||
+        if((p[0x2f7]&&!flank)||p[0x2f6]>3||(!em03&&!r200&&!west&&!exhausted&&!positive_hp(p))||
            !(word(p+0x16d0)&0x4000000u))return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=p[0x2f6]==2?CHOOSE_MOTION:ADVANCE;
+    }
+    if(flank&&s->state1_phase==START){
+        if(!registered_motion_invocation(s,0,0,0,1,0)||!gh_twin_pincer_sample(motion,p,0))
+            return stop(s,0x24f750,GH_ACTOR_MOTION_UNSUPPORTED);
+        /* 24F774 sets -0.15. 24F7B0 goes straight to 24F8F0. */
+        put(p+0x1710,0);put(p+0x5c0,0);put(p+0x5c4,0);
+        put(p+0x5c8,0xbe19999au);put(p+0x5cc,0x3f800000u);
+        s->state1_phase=CHOOSE_MOTION;
     }
     if(s->state1_phase==START||s->state1_phase==DROP_361){
         if(p[0x2f7]||(!em03&&!r200&&!west&&!exhausted&&!positive_hp(p))||word(p+0x6ec))
@@ -797,7 +809,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
             if(status)return status;
             s->state1_phase=TAIL;
         /* 220 follows 250174 -> 2501AC, bypassing 264/265's marker gate. */
-        }else s->state1_phase=p[0x2f6]==3?TAIL:BODY_GIVE;
+        }else s->state1_phase=p[0x2f6]==3?TAIL:flank?WALL_CHECK:BODY_GIVE; /* 25083C */
     }
     if(s->state1_phase==BODY_GIVE){
         put(p+0x54c,0x40400000u);

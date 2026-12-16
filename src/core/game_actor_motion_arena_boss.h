@@ -147,6 +147,30 @@ static inline const gh_em27_short_attack *gh_twin_short_pair(const gh_actor_moti
  return r&&r->row!=0x21c&&m->motion.frames==r->frames?r:NULL;
 }
 
+/* The pincer flank uses 1AC8 without releasing the preceding C1.
+ * An interrupted pair selects 0301 variant 1. 250210 picks one of
+ * the two landing motions, both of which expose the grounded SEQ8. */
+static inline int gh_twin_pincer_sample(const gh_actor_motion *m,const uint8_t *p,int landing)
+{
+ uint16_t count,flags;
+ const uint8_t *spans=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!spans||m->b.resource_bytes<(landing?0x570u:0x1ad0u)||
+    m->b.model->root.size<=0x17c3||p[0x17c3]>1||m->blend_frames!=(landing?5:0)||
+    m->flags!=(landing?2*p[0x17c3]:0)||m->sequence_time<0||
+    m->sequence_time>=m->motion.frames)return 0;
+ unsigned row=landing?(m->motion.frames==42?0x560:0x568):0x1ac8;
+ uint32_t pair[2];memcpy(pair,m->b.resource+row,8);
+ if(pair[0]!=m->motion.offset||pair[1]!=m->sequence_offset||
+    m->motion.frames!=(landing?(row==0x560?42:40):18)||
+    count!=(landing?(row==0x560?3:2):1))return 0;
+ unsigned active=0;
+ for(unsigned i=0;i<count;i++){
+    uint16_t interval[3];memcpy(interval,spans+i*8,6);
+    if(m->sequence_time>=interval[0]&&m->sequence_time<=interval[1])active|=interval[2];
+ }
+ return active==flags&&(landing?(flags&8u)!=0:flags==0x21);
+}
+
 /* The 21A654 attack and its distance overrides share the 21F658 C1.
  * Rebuild the overlapping SEQ intervals at the last completed sample.
  * EM04 row 144 publishes 940 before the attack and 941 on frame 22.

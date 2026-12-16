@@ -732,6 +732,17 @@ Validate the original motion and sequence pair at cue reservation time.
 Retain the authenticated request across deferred playback, including
 retries, even when the live actor has already advanced.
 
+Before a periodic clean rebuild, measure each volume and resolve junctions.
+Count generated program, test and compiler outputs separately from original
+data, source snapshots, saves and verification evidence. Restrict rotation
+to the project's generated output roots. Acquire existing target locks,
+leave the lock files in place and stage outputs on the same volume. Keep
+a recoverable inventory and verify the cold archive before releasing space.
+Run maintenance between batches. Skip dry runs, receipt rechecks and resumed
+replays. Verify a cold main build by checking its compiled and reused object
+counts. Share the newly compiled objects with test tools and record their
+individual exit codes. Report the actual change on the affected drive.
+
 On shared test builds, use `--keep-going --archive-report FRESH.json
 --private-independent-tests` for the reviewed independent tail. Measure
 lock occupancy separately from completion. Wait for a terminal report and

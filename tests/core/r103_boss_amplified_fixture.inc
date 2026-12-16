@@ -3,7 +3,9 @@ static gh_actor_motion_status twin_attack_sample_sound(void *context,const gh_mo
 {
     gh_sequence_sound_proof proof;
     CHECK(request->model==context&&gh_actor_motion_sequence_sound_proof(request,&proof)&&
-        !request->bank&&request->program==0xaa&&word(request->sequence_record)==0x00aa0014);
+        !request->bank&&((request->program==0xaa&&word(request->sequence_record)==0x00aa0014)||
+        (request->program==0x87&&word(request->sequence_record)==0x00870013&&proof.record_index==0&&
+         proof.resource_bytes>=0x150&&proof.sequence_offset==word(proof.resource+0x14c))));
     *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
@@ -106,7 +108,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     /* The selected SEQ survives both a rank change and Heat expiring. */
     static const struct {strike hit;unsigned rank,heat,variant;} fast[]={
         {{0x1ac,28,0x902,196},5,1,0},{{0x1b40,28,0x901,196},5,1,1},
-        {{0x1b40,28,0x901,196},2,1,0},{{0x1b40,27,0x901,559},5,0,1}
+        {{0x1b40,28,0x901,196},2,1,0},{{0x1b40,27,0x901,559},5,0,1},
+        {{0x144,19,0x940,529},5,0,0}
     };
     enum { ATTACK=14, HIGH=ATTACK+2*sizeof(attacks)/sizeof(*attacks),
            STUN=HIGH+2*sizeof(fast)/sizeof(*fast) };
