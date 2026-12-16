@@ -1276,6 +1276,15 @@ int gh_actor_motion_bound_md1_wall(const gh_actor_motion *m)
  return bound_resource_rows(m,row,row);
 }
 
+int gh_actor_motion_bound_md2_exhaustion(const gh_actor_motion *m)
+{
+ if(!m||!gh_actor_motion_registered_em0a_recoil(&m->b))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ const int landed=p[0x2f6]==3;
+ return rd(p+0x17b4)==5&&p[0x2f6]&&bound_zero_start_call(m,landed?5:2)&&
+    m->flags==2u*p[0x17c3]&&bound_resource_rows(m,landed?0xa10:0x9f8,landed?0xa20:0xa08);
+}
+
 int gh_actor_motion_bound_md1_recoil(const gh_actor_motion *m)
 {
  if(!m||!registered_md1_recoil_resource(&m->b))return 0;

@@ -188,7 +188,7 @@ static void emit_em27_triangle(gh_enemy_actor *enemy,gh_title_player_view *playe
  C(!gh_player_attack_hitarea_0010a438(player,give,&pc));
 }
 
-static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *actor,gh_title_player_view *projectile,
+static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *actor,gh_title_player_view *secondary,
  gh_title_player_view *player,const uint8_t *elf,size_t elfBytes,unsigned power,
  gh_hitarea_object give[5],gh_hitarea_object *take,float matrices[2][16],
  gh_hitarea_frame_bindings *out_lb,uint32_t pause[2])
@@ -202,8 +202,8 @@ static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *
   memcpy(matrices[0],gm,sizeof(gm));memcpy(matrices[1],tm,sizeof(tm));
   if(power==12)emit_em27_triangle(candidate,player,give,matrices[0]);
   else{
-   C(!gh_hitarea_object_create_001fe0e8(init,projectile?projectile:player,0,give,&present,&pc)&&present);
-   put(give->bytes+0x40,projectile?UINT32_MAX:0);put(give->bytes+0x44,projectile?0x002e0000:power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
+   C(!gh_hitarea_object_create_001fe0e8(init,secondary?secondary:player,0,give,&present,&pc)&&present);
+   put(give->bytes+0x40,secondary?UINT32_MAX:0);put(give->bytes+0x44,secondary?0x002e0000:power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
    C(!gh_hitarea_add_sphere_001fdaf0(give,&candidate->b.shapes,(const uint8_t *)matrices[0],offset,0x40000000,&index,&pc));
    C(!gh_hitarea_object_set_active_001fd668(give,1,&pc));
   }
@@ -219,7 +219,7 @@ static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *
   if(published)fprintf(stderr,"TRIANGLE227 contact status%u pc%08X phase%u slot%u target%u\n",published,pc,ledger.phase,ledger.slot,ledger.target);
   C(!published);
   const gh_title_player_view *source=NULL;
-  C(!gh_hitarea_object_last_hit_actor(take,&source)&&source==(projectile?projectile:player));
+  C(!gh_hitarea_object_last_hit_actor(take,&source)&&source==(secondary?secondary:player));
   *out_lb=lb;
 }
 
@@ -1289,6 +1289,7 @@ int main(int argc,char**argv){
   {0x1ac,26,12,CASE_RANK2|CASE_PLACED},
   {0x648,3,0,CASE_RANK2},{0x648,78,0,CASE_RANK2},
   {0x6f4,39,12,CASE_RANK2},{0x6a4,42,12,CASE_RANK2},{0x6b0,67,12,CASE_RANK2},
+  {0x69c,12,10,CASE_RANK2|CASE_REINFORCEMENT},
   {0x69c,80,12,CASE_RANK2},{0x6dc,40,12,CASE_RANK2},
   {0x828,46,20,CASE_RANK2|CASE_MD2_FIFTH},{0x6a4,31,20,CASE_RANK2|CASE_REINFORCEMENT},
   {0x828,2,12,CASE_RANK2|CASE_HEAT},{0x830,0,12,CASE_RANK2|CASE_HEAT},{0x8e4,14,12,CASE_RANK2|CASE_HEAT},

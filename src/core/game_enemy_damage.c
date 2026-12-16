@@ -3414,6 +3414,40 @@ static int md1_counter_knockout(const gh_enemy_actor *enemy,int committed)
     return 0;
 }
 
+/* 2501C0 binds Give2E on the falling actor, including after its own
+ * HP reached zero. The receiver is still sampling its 21A538 attack. */
+static int md1_airborne_collision(const gh_enemy_actor *enemy,int committed)
+{
+    const gh_enemy_entry *e=&enemy->entry;
+    const uint8_t *p=e->object.view.bytes;
+    const unsigned hp=half(p+0x54a);
+    if(e->request.object_kind!=0x202||e->request.dependency_flags||e->initialize.model.occurrence!=1||
+       !gh_enemy_entry_model_is_default_counter(&e->initialize.model.model)||
+       !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
+       !hp||hp>half(p+0x548)||word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers)||
+       gh_enemy_timers_room_weapon(&enemy->timers)||p[0x17bc]!=1||p[0x17bd]!=1||
+       word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
+       (committed?(word(p+0x17ac)!=hp+10||word(p+0x2f4)!=0x1101u||
+         word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u):(hp<=10||word(p+0x2f4)!=0x11500u))||
+       !owned_reaction_invocation(enemy)||
+       !arena_motion_sample(&enemy->motion.motion,p,0x69c,10,5,0x80))return 0;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    gh_title_player_view *owner=NULL;
+    const gh_title_player_view *source=NULL;
+    if(gh_hitarea_object_actor(body,&owner)||owner!=&e->object.view||
+       gh_hitarea_object_last_hit_actor(body,&source)||!source||source==owner||
+       !source->bytes||source->size<0x1944||half(source->bytes+0x2fe)!=0x202||
+       source->original_vtable214!=0x4479c8||word(source->bytes+0x214)!=0x4479c8||
+       (source->bytes[0x2f6]!=1&&source->bytes[0x2f6]!=2)||
+       !(word(source->bytes+0x16d0)&0x1000u))return 0;
+    const gh_enemy_entry *sender=registered_body_sender(e,source);
+    if(!sender||sender->request.dependency_kind!=0x20a||sender->request.dependency_flags||
+       sender->initialize.model.occurrence!=2||sender->resource.bytes!=e->resource.bytes||
+       !gh_enemy_entry_model_has_registered_resource(&sender->initialize.model.model))return 0;
+    const gh_actor_motion *m=sender->initialize.model.model.motion_owner;
+    return m&&m->b.model==&sender->initialize.model.model&&gh_actor_motion_bound_md2_exhaustion(m);
+}
+
 static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
 {
     if(!enemy||!enemy->hitareas.created[0])return 0;
@@ -3427,7 +3461,7 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
        word(body->bytes+0x44)!=0x002e0000u||word(body->bytes+0x4c)!=10||word(body->bytes+0x60)!=3)
         return 0;
     if(entry->b.work->room==0x105&&entry->request.dependency_kind==0x203)
-        return md1_counter_knockout(enemy,committed);
+        return md1_counter_knockout(enemy,committed)||md1_airborne_collision(enemy,committed);
     const int recovery=entry->b.work->room==0x101&&entry->request.dependency_kind==0x200;
     if(recovery){
         /* The unarmed 23C620 receiver retains its own 6C pair through
@@ -3948,7 +3982,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int body_recoil=enemy&&effect==0x2e&&(source_kind==0x204||md1_recoil||counter_recoil)&&source!=player&&
         !entry->b.init->heat[0x10]&&player&&!word(player->bytes+0x5fc)&&
         (call->phase?(call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e):
-         md1_recoil?rank==2:rank==1||(rank==2&&entry->request.dependency_kind==0x215&&word(p+0x2f4)==0x16500))&&
+         md1_recoil?rank==2:rank==1||(rank==2&&((entry->request.dependency_kind==0x215&&word(p+0x2f4)==0x16500)||
+         (counter_recoil&&word(p+0x2f4)==0x11500u))))&&
         registered_recoil_take(enemy,call->phase!=0);
     const int recoil = body_recoil || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power)));
@@ -3999,7 +4034,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     if (source_kind == 0x202) {
         if (!devil_recoil&&(!enemy||(!r100_counter_collateral(enemy,p,source,power)&&
             !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!standing_body&&!body_recoil)))
-            return stop(frontier, 0x20a178);
+            return guarded_damage_stop(frontier,0x20a178,"environment_hit.body_source",
+                __func__,__LINE__,call,entry,body,source,player,rank);
     } else if (power && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
         return stop(frontier, 0x20a178);
     }

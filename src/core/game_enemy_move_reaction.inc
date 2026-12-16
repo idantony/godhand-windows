@@ -1771,9 +1771,7 @@ static int md2_exhaustion_landed(const gh_enemy202_move *s,const uint8_t *p)
 {
     return (!s->pending_ai_pc||s->pending_ai_pc==0x24f638)&&s->enemy&&p[0x2f6]==3&&word(p+0x17b4)==5&&
         s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
-        gh_actor_motion_registered_em0a_recoil(&s->runtime.motion->b)&&
-        completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&
-        (bound_recovery_row(s,0xa10)||bound_recovery_row(s,0xa18)||bound_recovery_row(s,0xa20));
+        gh_actor_motion_bound_md2_exhaustion(s->runtime.motion);
 }
 
 static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *p,

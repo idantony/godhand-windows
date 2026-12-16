@@ -453,9 +453,7 @@ static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t 
  const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x43ea60,4);
  if(!initial||word(initial)!=0x24fa18||!land||word(land)!=0x2502a8)return 0;
  if(word(p+0x17b4)==5){
-    if(p[0x2f6]==3)return md2_exhaustion_landed(s,p);
-    if(p[0x2f6])return completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
-        (bound_recovery_row(s,0x9f8)||bound_recovery_row(s,0xa00)||bound_recovery_row(s,0xa08));
+    if(p[0x2f6])return gh_actor_motion_bound_md2_exhaustion(s->runtime.motion);
     if(s->damage.phase!=12||!s->damage.reacted||s->damage.effect!=0x2a)return 0;
     /* The first call authenticates the contact before 24F638 changes
      * the mirror. Any release retry keeps the original resource owner. */
