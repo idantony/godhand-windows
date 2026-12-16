@@ -3825,6 +3825,23 @@ static int equipped_resource_matches(const gh_enemy202_move *s)
         gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model);
 }
 
+/* The attached 227 selector consumes the same completed C1 as the
+ * approach. Variant two rolls the side only at entry, never on retry. */
+static int em27_equipped_approach_call(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(p[0x2f6]!=1)return 0;
+    const unsigned variant=p[0x2f7];
+    switch(s->pending_ai_pc){
+    case 0x213710:return half(p+0x2f4)==0x600&&!variant&&bound_recovery_row(s,0x4b8);
+    case 0x213ea8:return half(p+0x2f4)==0x700&&variant<=1&&bound_recovery_row(s,0x45c);
+    case 0x2147d0:
+        if(half(p+0x2f4)!=0x900||variant>2)return 0;
+        if(variant==2)return bound_recovery_row(s,0x464)||bound_recovery_row(s,0x46c);
+        return bound_recovery_row(s,gh_enemy_sidestep_row(0x227,variant^(p[0x17c3]!=0),1));
+    default:return 0;
+    }
+}
+
 /* Original 211EF4/212528, 2133A8, 213A6C, 21411C, 21438C/538 and
  * 214BB0/B4. Authenticate the issued call, not a later choice's state
  * or mirror. 214298 keeps its dependency pair with +6EC present. */
@@ -4293,7 +4310,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
             registered_exchanged_pickup_owner(s,p)&&r102_armed_em27(enemy,p)&&
             ((completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
               (bound_recovery_row(s,0x44c)||bound_recovery_row(s,0x454)||
-               (s->pending_ai_pc==0x213710&&word(p+0x2f4)==0x10600&&bound_recovery_row(s,0x4b8))))||
+               em27_equipped_approach_call(s,p)))||
              /* Both the ended turn (2146F0) and the low-rank tail
               * (2147AC) re-enter the selector with the turn still bound. */
              (s->pending_ai_pc==0x214298&&half(p+0x2f4)==0x0800&&
