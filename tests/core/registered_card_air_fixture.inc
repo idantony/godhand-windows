@@ -15,9 +15,10 @@ static gh_actor_motion_status card_air_cue(void *opaque,const gh_motion_sound_re
 {
  card_air_audio *a=opaque;
  const unsigned i=a->issued;
- /* The landing row's authored AE becomes B8 on R101 surface four. */
- static const int programs[]={4,0xf6,0xf7,0x14,0x8d,0xb8};
- if(i==5)C(request->sequence_surface==4);
+ /* The authored AE remains AE on R105 surface zero and maps to B8 on R101 surface four. */
+ const int west=a->entry->b.work->room==0x105;
+ const int programs[]={4,0xf6,0xf7,0x14,0x8d,west?0xae:0xb8};
+ if(i==5)C(request->sequence_surface==(west?0:4));
  C(i<6&&request->model==&a->entry->initialize.model.model&&
    request->actor==(i<4?&a->entry->object.view:&request->model->root)&&
    request->sequence_owner==(i<4?NULL:request->model->motion_owner)&&
@@ -32,7 +33,7 @@ static gh_actor_motion_status card_air_cue(void *opaque,const gh_motion_sound_re
    request->program,0,0,linked_voice_probe,&a->env,linked_voice_draw,&a->random,key,i<4?NULL:request);
  if(status)fprintf(stderr,"card air sound %u bank%d status%u pc%X\n",i,bank,status,gh_se_voice_frontier(a->voices));
  gh_se_voice_info info;
- static const unsigned slot[]={3,120,121,13,92,111};
+ const unsigned slot[]={3,120,121,13,92,west?103u:111u};
  C(!status&&*key&&!gh_se_voice_query(a->voices,*key,&info)&&info.pending&&!info.native_voice&&
    info.sample_slot==slot[i]&&info.bank==bank);
  a->parked=0;*handle=*key;++a->issued;*pc=0;return GH_ACTOR_MOTION_OK;
@@ -81,14 +82,15 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
  int32_t bank=-1;int ready=0;
  /* The outer fixture disables ordinary sound loading. Isolate this bank
   * request from its work flags and submit through the zero-gain output. */
- const gh_boot_work audio_work={.room=0x101};
+ const int west=e->b.work->room==0x105;
+ const gh_boot_work audio_work={.room=e->b.work->room};
  C(!gh_enemy_se_banks_from_startup(&bind,&banks)&&
    !gh_enemy_se_request_002cb278(banks,&audio_work,0x227,&bank)&&bank>0);
  for(unsigned n=0;n<16&&!ready;n++)
   C(!gh_dvd_pump(&dvd)&&!gh_enemy_se_banks_update_002cf440(banks)&&!gh_enemy_se_ready_002cb778(banks,bank,&ready));
  C(ready);e->b.banks=banks;
  size_t room_bytes,core_bytes;
- uint8_t *room_data=load(disc,"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
+ uint8_t *room_data=load(disc,west?"st1/r105.dat":"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
  gh_bundle room;C(!gh_bundle_open(room_data,room_bytes,&room));
  gh_game_effects *fx=calloc(1,sizeof(*fx));uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
  C(fx&&esp&&emit&&!gh_game_effects_initialize_00305a68(fx,esp,0x100180,emit,0x26060,core,core_bytes,&room));
@@ -96,9 +98,9 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
    .emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=fx},.work=e->b.work,
    .random=&init->random,.model=m->b.model,.atan_coeff=enemy->b.atan_coeff};
  /* The collision fixture isolates its spheres far outside the room.
-  * Return the two roots to run77/alt for 255B6C's real room rays. */
+  * Use each room's own coordinates for 255B6C's rays. */
  uint8_t source[12];memcpy(source,player->alias_f0,sizeof(source));
- memcpy(player->alias_f0,(uint32_t[]){3248731129u,3204448256u,3220677106u},12);
+ memcpy(player->alias_f0,west?(uint32_t[]){3238335571u,3226291444u,1117416927u}:(uint32_t[]){3248731129u,3204448256u,3220677106u},12);
  unsigned mirrors=0;
  for(unsigned trial=0;mirrors!=3&&trial<12;trial++){
   uint32_t draw;gh_game_mt expected=start;
@@ -108,8 +110,8 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
   if(mirrors&(1u<<mirror))continue;
   mirrors|=1u<<mirror;
   *m=old;memcpy(p,baseline,sizeof(baseline));
-  memcpy(e->object.view.alias_f0,(uint32_t[]){3248750237u,3204448254u,3212128455u},12);
-  memcpy(p+0x16a0,player->alias_f0,12);put(p+0x104,1078015924u);
+  memcpy(e->object.view.alias_f0,west?(uint32_t[]){3237393057u,3226085712u,1117515635u}:(uint32_t[]){3248750237u,3204448254u,3212128455u},12);
+  memcpy(p+0x16a0,player->alias_f0,12);put(p+0x104,west?3223522622u:1078015924u);
   put(p+0x618,0x3f808c82u);put(p+0x760,1034855744u);
   card_air_audio audio={.entry=e,.voices=voices,.bank=bank};
   m->b.sound=card_air_cue;m->b.sound_context=&audio;
@@ -197,5 +199,5 @@ static void check_card_air(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_v
  C(!gh_enemy_se_banks_destroy(banks));gh_se_voice_destroy(voices);
  gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
  *m=old;memcpy(p,baseline,sizeof(baseline));put(p+0x16d0,behavior);init->random=start;
- puts("PASS R101 card 0901 both 5D0/5D8 mirrors, 11 invalid entries, six muted voices, dust retry and 2705D8");
+ printf("PASS R%X EM27 0901 both 5D0/5D8 mirrors, 11 invalid entries, six muted voices, dust retry and 2705D8\n",e->b.work->room);
 }

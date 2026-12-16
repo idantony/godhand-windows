@@ -12,6 +12,7 @@
 #include "game_actor_external_parent.h"
 #include "game_enemy_model.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
 #include "game_effect_create.h"
 #include <fenv.h>
@@ -295,16 +296,16 @@ static int registered_boss_air(const gh_actor_motion_bindings *b)
 
 int gh_actor_motion_registered_card_air(const gh_actor_motion_bindings *b)
 {
- if(!b||!b->model||!b->model->enemy_entry||!b->work||b->work->room!=0x101||
+ if(!b||!b->model||!b->model->enemy_entry||!b->work||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
     b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
  const gh_enemy_entry *e=b->model->enemy_entry;
  if(b->work!=e->b.work||b->resource!=e->resource.bytes||
     b->resource_bytes!=e->resource.file_extent||b->resource_bytes<0x5e8||
-    !gh_effect_registered_r101_em27_short_owner(b->model,&e->object.view))return 0;
+    !gh_enemy_em27_knockdown_owner(b->model))return 0;
  const uint8_t *p=b->model->root.bytes;
  return half(p+0x2f4)==0x0901&&p[0x2f6]<=3&&!p[0x2f7]&&p[0x17c3]<=1&&
-    rd(p+0x560)==0x3e3&&p[0x17b8]==2&&(int16_t)half(p+0x54a)>0&&
+    (int16_t)half(p+0x54a)>0&&
     rd(p+0x17ac)==half(p+0x54a)&&rd(p+0x17ac)<=half(p+0x548)&&rd(p+0x17b4)==12&&
     !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&
     !rd(p+0x704)&&!rd(p+0x708)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738);
@@ -1396,7 +1397,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return registered_wave_counter_seek(b,motion,candidate,start,blend,flags);
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x0901&&b->work&&
     ((b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||
-     (b->work->room==0x101&&rd(root+0x564)==0x227))){
+     ((b->work->room==0x101||b->work->room==0x105)&&rd(root+0x564)==0x227))){
   const size_t row=root[0x2f6]?0x5d8:0x5d0;
   return (registered_boss_air(b)||gh_actor_motion_registered_card_air(b))&&
      (!root[0x2f6]||root[0x2f6]==2)&&!start&&

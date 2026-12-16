@@ -149,6 +149,26 @@ static void registered_md0_counter_fx_fixture(gh_disc *disc,gh_enemy_ems *enemie
  int refs=1;unsigned frames=0;
  while(refs&&frames++<90){C(!md0_fx_frame(&frame,&frame_bind));C(!gh_effect_create_actor_has_live_refs(fx,&actor->view,&refs));}
  C(!refs&&!gh_effect_player_attachment_emitter_is_bound(&stale));
+ /* The other 25BCC0 choice binds 530/534 and publishes 58:59. */
+ gh_actor_motion_call alternate={0};gh_effect_create_request burst=request;burst.index=0x59;
+ C(!gh_actor_motion_call_open_parameters_002a8578(&alternate,motion,&mb,word(resource.bytes+0x530),
+   word(resource.bytes+0x534),0,0,0,1)&&!gh_actor_motion_call_step_002a8578(&alternate)&&alternate.complete);
+ put(raw+0x2f4,0x01011d01);
+ create=(gh_effect_create_call){0};
+ C(gh_effect_create_actor_sequence_model_0014fb48(&create,&request,scale,model)==GH_EFFECT_UNSUPPORTED&&!create.active);
+ C(!gh_effect_create_actor_sequence_model_0014fb48(&create,&burst,scale,model)&&
+   !gh_game_effect_create_00306528(&create,&b)&&create.complete&&create.count==10);
+ gh_effect_view est59;C(!gh_effect_est_at_00306030(fx,0x58,0x59,&est59)&&word(est59.bytes+4)==10);
+ for(unsigned i=0;i<10;i++){
+  gh_effect_emitter_view v;C(!gh_effect_create_emitter_at(fx,i,&v)&&v.initialized&&v.model==model&&
+     v.record.bytes==est59.bytes+16+i*0x2f0&&gh_effect_player_attachment_emitter_is_bound(&v));
+  gh_effect_emitter_view wrong=v;wrong.serial++;C(!gh_effect_player_attachment_emitter_is_bound(&wrong));
+ }
+ C(!md0_fx_frame(&frame,&frame_bind));
+ C(!gh_game_effect_release_00306200(&b.storage,&actor->view,0,0,&pc,&slot));
+ refs=1;frames=0;while(refs&&frames++<120){C(!md0_fx_frame(&frame,&frame_bind));C(!gh_effect_create_actor_has_live_refs(fx,&actor->view,&refs));}
+ C(!refs);
+ *motion=bound;
  create=(gh_effect_create_call){0};C(!gh_effect_create_actor_sequence_model_0014fb48(&create,&request,scale,model)&&
    !gh_game_effect_create_00306528(&create,&b)&&create.complete);
  gh_effect_emitter_view next;C(!gh_effect_create_emitter_at(fx,0,&next)&&next.serial!=stale.serial&&

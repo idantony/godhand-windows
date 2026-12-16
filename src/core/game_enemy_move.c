@@ -1771,8 +1771,8 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         word(actor+0x2f4)==0x00011500u;
     const gh_actor_motion_invocation *counter_call=&motion->original_call;
     const int canonical_counter=s->pending_ai_pc==0x25bcc0&&registered_em00_escape_counter_motion(s)&&
-        motion->motion.offset==word(entry->resource.bytes+0x528)&&
-        motion->sequence_offset==word(entry->resource.bytes+0x52c)&&
+        /* registered_em00_escape_counter_motion verifies both paired rows.
+         * Match the specific 528/27 or 530/59 record below. */
         counter_call->complete&&counter_call->model==&entry->initialize.model.model&&
         counter_call->work==entry->b.work&&counter_call->resource==entry->resource.bytes&&
         counter_call->resource_bytes==entry->resource.file_extent&&
