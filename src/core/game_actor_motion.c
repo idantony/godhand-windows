@@ -817,7 +817,7 @@ static int registered_em02_counter_seek(const gh_actor_motion_bindings *b,
 {
  if(start!=0x40000000u||blend!=2||!b||!b->model||!b->resource||!b->work||
     !b->model->root.bytes||b->model->root.size<=0x17c3||
-    !gh_enemy_entry_model_is_default_counter(b->model)||
+    (!gh_enemy_entry_model_is_default_counter(b->model)&&!registered_arena_md1_resource(b))||
     !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=b->model->root.bytes;

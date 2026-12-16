@@ -4597,6 +4597,7 @@ static int registered_canonical_em02_grab_owner(const gh_enemy202_move *s,const 
         md.bytes==model->script.bytes&&md.size==model->script.size;
 }
 static int arena_em00_unarmed(const gh_enemy202_move *,const uint8_t *);
+static int arena_unarmed_pair_owner(const gh_enemy202_move *,const uint8_t *,unsigned);
 
 static int registered_default_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
@@ -10328,9 +10329,15 @@ static int registered_pursuit_owner(const gh_enemy202_move *s,const uint8_t *p,u
 
 /* 223470 uses the receiver's own 6E8 and the original level-dependent
  * 6EC/6F0 SEQ. The former attachment is now a separate EMS object. */
+static int bound_unarmed_melee_pair(const gh_enemy202_move *);
+
 static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,int bound)
 {
-    if(!registered_em02_after_drop(s,p)){
+    if(arena_unarmed_pair_owner(s,p,1)){
+        /* 21FCAC can select 18 from the last sampled 6DC. */
+        if(s->runtime.entry->resource.file_extent<0x6f4||
+           (!bound&&!s->substate67_motion.active&&!bound_unarmed_melee_pair(s)))return 0;
+    }else if(!registered_em02_after_drop(s,p)){
         const uint32_t mode=word(p+0x16c4);
         if((mode!=2&&(mode||word(p+0x564)!=0x203))||!registered_pursuit_owner(s,p,mode))return 0;
         if(!bound&&!s->substate67_motion.active&&
@@ -12168,23 +12175,31 @@ static int registered_unarmed_em00_attack(const gh_enemy202_move *s,const uint8_
     return !(flags&~2u)&&registered_motion_invocation(s,0,10,flags,0,1)&&bound_em00_attack_pair(s);
 }
 
-static int arena_em00_unarmed(const gh_enemy202_move *s,const uint8_t *p)
+static int arena_unarmed_pair_owner(const gh_enemy202_move *s,const uint8_t *p,unsigned md)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
     return s->enemy&&entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
-        r103_arena_em00(entry)&&entry->object.view.bytes==p&&word(p+0x564)==0x200&&
-        entry->resource.kind==0x204&&!entry->initialize.model.occurrence&&!word(p+0x6ec)&&
+        (md==0?r103_arena_em00(entry):md==1&&r103_arena_em03(entry))&&
+        entry->object.view.bytes==p&&word(p+0x564)==entry->request.dependency_kind&&
+        entry->resource.kind==0x204&&entry->initialize.model.occurrence==md&&!word(p+0x6ec)&&
+        (!md||gh_actor_motion_registered_arena_deflect(&s->runtime.motion->b))&&
         !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers)&&
         registered_motion(&s->runtime)&&registered_own_motion_resource(s);
 }
 
-/* 21FC4C tests Heat and the sampled SEQ bit after Give. The 204
- * factory's EM00 uses the same 21F658 attack pairs as the 202 factory.
- * Only share this continuation, not their opening or movement selectors. */
-static int arena_em00_followup(const gh_enemy202_move *s,const uint8_t *p)
+static int arena_em00_unarmed(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->pending_ai_pc!=0x21a538||!arena_em00_unarmed(s,p)||
-       half(p+0x2f4)!=0x1500||p[0x2f6]!=1||p[0x2f7])return 0;
+    return arena_unarmed_pair_owner(s,p,0);
+}
+
+/* 21FC4C tests Heat and the sampled SEQ bit after Give. The 204
+ * factory's MD0 and MD1 use their respective 21F658 attack pairs.
+ * Only share this continuation, not their opening or movement selectors. */
+static int arena_melee_followup(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x21a538||half(p+0x2f4)!=0x1500||p[0x2f6]!=1||p[0x2f7])return 0;
+    if(word(p+0x564)==0x203)return arena_unarmed_pair_owner(s,p,1)&&bound_unarmed_melee_pair(s);
+    if(!arena_em00_unarmed(s,p))return 0;
     const uint16_t flags=s->runtime.motion->original_call.flags;
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
         bound_em00_attack_pair(s);
@@ -12676,7 +12691,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 motion&&motion->b.model&&motion==motion->b.model->motion_owner&&
                 gh_effect_registered_em27_long_source(motion->b.model,&runtime->entry->object.view)&&
                 completed_interval_sample(motion,p,6);
-            const int followup=canonical_attack||registered_melee||long_em27||arena_em00_followup(s,p)||
+            const int followup=canonical_attack||registered_melee||long_em27||arena_melee_followup(s,p)||
                 r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
             if((timed&&((!default_attack&&!em0a&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&!registered_melee&&word(p+0x5fc))||
                (heat_category(s)>=3&&(hit_flags&0x10u)&&!followup))
@@ -12911,7 +12926,8 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     /* 43B530 and 43B534 share the fixed 23E7F0 C1. Neither draws
      * at 23E790. MD4 can counter a second kick during either front row. */
     const int md4=!released&&unarmed_md4_counter_owner(s,p);
-    const int fixed=(md4||registered_md1_walk_owner(s,p,0))&&positive_hp(p)&&p[0x17c3]<=1&&
+    const int fixed=(md4||registered_md1_walk_owner(s,p,0)||arena_unarmed_pair_owner(s,p,1))&&
+        positive_hp(p)&&p[0x17c3]<=1&&
         ((half(p+0x2f4)==0x7000&&p[0x2f6]<=1)||
          (s->substate67_stage&&(word(p+0x2f4)==0x1500||word(p+0x2f4)==0x1600)));
     if(fixed){

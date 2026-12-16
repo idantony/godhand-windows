@@ -38,9 +38,9 @@ static int check_r103_md0_drop(gh_enemy_actor *enemy)
  memcpy(p,saved,entry->object.view.size);free(saved);return 0;
 }
 
-/* Resume 21FC4C on the real 204 actors after sampling either attack.
+/* Resume 21FC4C on the real 204 actors after sampling MD0 or MD1.
  * At high Heat Gene's activation forces 6C00 before the chooser. */
-static int check_r103_md0_followup(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
+static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
 {
  gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
@@ -64,7 +64,7 @@ static int check_r103_md0_followup(gh_enemy_ems *owner,gh_game_init_state *init,
  memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
  gh_object_opacity_environment opacity={init,&camera,&player.view,1};
  m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
- const unsigned row=stamp==2?0x19c:0x18c;
+ const unsigned row=stamp==2?0x19c:stamp==3?0x18c:0x6dc;
  gh_actor_motion_call bind={0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),
   word(r.bytes+row+4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
@@ -85,11 +85,17 @@ static int check_r103_md0_followup(gh_enemy_ems *owner,gh_game_init_state *init,
    CHECK(status&&word(p+0x2f4)==0x11500&&move.frontier==(trial==2?0x21a538u:0x21f8f8u));
   }
   else{
-   if(status)fprintf(stderr,"MD0 follow pc%08x status%u state%x\n",move.frontier,status,word(p+0x2f4));
+   if(status)fprintf(stderr,"Arena melee follow pc%08x status%u state%x\n",move.frontier,status,word(p+0x2f4));
    CHECK(!status&&move.original_returned&&word(p+0x2f4)==0x6c00);
   }
   CHECK(!memcmp(&init->random,&random,sizeof(random)));
  }
+ if(stamp>=6){
+  memcpy(p+0x2f4,&(uint32_t){0x7000},4);
+  p[0x17c3]=0;
+  CHECK(gh_actor_motion_parameters_supported(&m->b,word(r.bytes+0x3ac),word(r.bytes+0x3b0),0x40000000,2,0));
+  CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r.bytes+0x3ac),word(r.bytes+0x3b0)+4,0x40000000,2,0));
+ }else{
  /* A linked ally can choose 65 after the attack. Stop at the real
   * voice call and ensure a stale C1 cannot consume the pending cue. */
  memcpy(p+0x2f4,&(uint32_t){0x6500},4);
@@ -101,6 +107,7 @@ static int check_r103_md0_followup(gh_enemy_ems *owner,gh_game_init_state *init,
  m->original_call.release_previous=0;
  CHECK(gh_enemy202_move_00208be0(&partner,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
   partner.frontier==0x2311a8&&!p[0x2f6]&&!memcmp(&init->random,&random,sizeof(random)));
+ }
  init->camera=identity;init->active_camera=old_camera;memcpy(score,&old_score,4);
  memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
