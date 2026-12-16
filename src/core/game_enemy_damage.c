@@ -6758,11 +6758,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* Give12 can cross 200 on the second kick during a front recoil.
      * Both twin dependencies take 26ED10 and the two cues at 26ED68.
      * Preserve the original motion and Take across both sound retries. */
-    const int twin_pressure_owner=boss_strike&&triangle&&rank>=3&&rank<=5&&
+    const int twin_pressure_contact=boss_strike&&triangle&&rank>=3&&rank<=5&&
         half(p+0x640)==dependency-0x214u&&enemy->entry.initialize.model.occurrence==3u+half(p+0x640)&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
         p[0x17bd]==1&&p[0x17c3]<=1&&word(p+0x16d0)==0x04200002u&&
-        gh_enemy_em14_triangle_contact(enemy,player)&&owned_reaction_invocation(enemy);
+        gh_enemy_em14_triangle_contact(enemy,player);
+    const int twin_pressure_owner=twin_pressure_contact&&owned_reaction_invocation(enemy);
+    const int twin_evade_pressure=twin_pressure_contact&&word(p+0x2f4)==0x01010a00u&&
+        word(p+0x16d4)==0x08001000u&&owned_reaction_invocation_flags(enemy,0x42u)&&
+        gh_twin_rear_evade_sample(&enemy->motion.motion,p);
     const int twin_front_pressure=twin_pressure_owner&&word(p+0x2f4)==0x00010101u&&
         word(p+0x16d4)==0x08001000u&&front_recoil_pair_flags(&enemy->motion.motion,p,0x1248,half(p+0x3ac),2u*p[0x17c3]);
     const int twin_heat=boss_strike&&triangle&&body->state->heat[0x10]==1&&p[0x622]==1;
@@ -6837,6 +6841,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     unsigned twin_variant=0;
     const gh_em27_short_attack *swing=twin_pressure_owner&&word(p+0x2f4)==0x11500u?
         gh_twin_short_pair(twin_motion,&twin_variant):NULL;
+    /* 235338's grab can miss the player. Its first interval has
+     * closed, and the recovery flag has not opened yet. */
+    const int twin_miss_pressure=twin_pressure_owner&&word(p+0x2f4)==0x14b00u&&
+        word(p+0x16d4)==0x08001000u&&!p[0x436]&&twin_motion->motion.frames==66&&
+        twin_motion->sequence_time>30&&twin_motion->sequence_time<55&&
+        arena_motion_sample_pair(twin_motion,p,0x1b4c,rank==5?0x1b54:0x1b50,10,2u*p[0x17c3],2,0);
     const int twin_swing_pressure=swing&&twin_variant==(rank==5)&&
         (word(p+0x16d4)&~0x400u)==0x08001000u&&!(half(p+0x3ac)&0x12cu)&&
         !p[0x436]&&twin_motion->sequence_time>=0&&twin_motion->sequence_time<swing->frames-1&&
@@ -6853,7 +6863,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (!call->phase||(!(half(p+0x3ac)&0x100u)&&half(p+0x17ca)==10))&&
         gh_twin_combo_sample(twin_motion,p,combo_stamp,call->phase&&call->cleared_amplification)&&
         twin_motion->sequence_offset==word(twin_motion->b.resource+combo_row+(rank==5?8:4));
-    const int twin_pressure=twin_front_pressure||twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
+    const int twin_pressure=twin_front_pressure||twin_evade_pressure||twin_miss_pressure||
+        twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
     const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure;

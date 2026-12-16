@@ -356,6 +356,11 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     }
     if(!gh_enemy_em14_triangle_contact(s->enemy,s->player))return 0;
     if(!positive_hp(p)){
+        /* A lethal repeat during 24DD10 can preempt 268788's mode-five
+         * effect release on the tick that 16EC reaches zero. */
+        if(word(p+0x16d0)==0x04200802u&&word(p+0x16d4)==0x08001000u)
+            return !word(p+0x16ec)&&word(p+0x17ac)&&half(p+0x17ca)>0&&half(p+0x17ca)<=10&&
+                boss_counter_front_recoil(s,p);
         /* 253EC0 still reads the mirror at zero HP. */
         if((word(p+0x16d0)&~0x1000u)!=0x04200002u||word(p+0x16d4)!=0x08001000u)return 0;
         /* 20B798 restarts the fall after a published hit on 0102p1.

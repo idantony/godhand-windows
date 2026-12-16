@@ -124,6 +124,14 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  /* The early 0101 recoil already received the second punch. Keep its
   * lethal HP until 0102p1 instead of adding an airborne contact. */
  const int first_death=lethal&&m->blend_frames==2&&m->sequence_time==2;
+ const int expired=first_death&&(word(p+0x16d0)&0x800u);
+ gh_effect_create_bindings release=*effects;
+ if(expired){
+  CHECK(!word(p+0x16ec)&&word(p+0x17ac)==1);
+  release.storage.actor_match=gh_effect_create_actor_match;
+  release.storage.context=release.storage.effects;
+  effects=&release;
+ }
  const gh_game_mt saved=init->random;
  const uint32_t score=word(entry->b.save.bytes+0x1c);
  memset(entry->b.save.bytes+0x1c,0,2);
@@ -290,6 +298,7 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(status)fprintf(stderr,"EM14 fall tick%u result%u pc%X phase%u stage%u/%u state%X cues%u\n",
     tick,status,move.frontier,move.state1_phase,move.stage,move.substate67_stage,word(p+0x2f4),audio.count);
   CHECK(!status&&move.original_returned&&move.spring_frame.finish.complete&&p[0x17c3]==mirror);
+  if(!tick&&expired)CHECK(!(word(p+0x16d0)&0x800u));
   if(!tick&&amplified)CHECK(word(p+0x618)==(far?0x42800000u:0x40800000u));
   if(!tick)CHECK(move.death_effect_create.complete&&move.death_effect_create.count==6&&audio.count==1);
   if(tick==13)CHECK(audio.count==2&&move.death_effect_cursor==1&&move.death_effect_create.complete);

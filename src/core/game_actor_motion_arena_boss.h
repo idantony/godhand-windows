@@ -3,6 +3,7 @@
 #include "game_actor_motion.h"
 #include "game_enemy_recovery_rows.h"
 #include <string.h>
+#include <fenv.h>
 
 /* Includes the direct cues before 2557F8 publishes phase one. */
 int gh_actor_motion_bound_boss_air(const gh_actor_motion *motion);
@@ -73,6 +74,29 @@ static inline const uint8_t *gh_twin_sample_intervals(const gh_actor_motion *m,
  if(table[0]<0x20||table[0]>n-o||table[1]>(n-o-table[0])/8)return NULL;
  *count=table[1];memcpy(flags,p+0x3ac,2);
  return r+o+table[0];
+}
+
+/* 215C60 issues the rear evade with flag 40. The zero-start EC/F0
+ * survives both the pressure cues and the 20D398 change to action 70. */
+static inline int gh_twin_rear_evade_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags,span[3];
+ const uint8_t *interval=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!interval||count!=1||flags||p[0x436]||m->b.resource_bytes<0xf4||
+    m->b.model->root.size<=0x17c3||p[0x17c3]>1||m->flags!=(0x40u|2u*p[0x17c3])||
+    m->blend_frames!=3||m->motion.frames!=21||!(m->sequence_time>=0&&m->sequence_time<16)||
+    !(m->step_dt>0&&m->step_dt<=20-m->sequence_time))return 0;
+ uint32_t pair[2];memcpy(pair,m->b.resource+0xec,sizeof(pair));
+ memcpy(span,interval,sizeof(span));
+ /* 157C18 advances at nearest even when Move runs in chop mode. */
+ fenv_t env;
+ if(feholdexcept(&env))return 0;
+ if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return 0;}
+ volatile float cursor=m->sequence_time+m->step_dt;
+ const float next=m->step_dt==1?(float)(int)(cursor+0.0001f):cursor;
+ if(fesetenv(&env))return 0;
+ return span[0]==16&&span[1]==21&&span[2]==0x10&&m->motion.offset==pair[0]&&
+    m->sequence_offset==pair[1]&&!memcmp(p+0x430,&next,4);
 }
 
 /* 236190 samples the hold before testing the escape input. The following

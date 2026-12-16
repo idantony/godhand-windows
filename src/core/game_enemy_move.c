@@ -13095,6 +13095,10 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
         }
         return recovered;
     }
+    if(!recovery&&word(p+0x2f4)==0x7000&&m->sequence_time>30)
+        return !p[0x436]&&m->motion.frames==66&&m->sequence_time<55&&
+            half(interval)==26&&half(interval+2)==30&&word(interval+4)==1&&
+            half(interval+8)==55&&half(interval+10)==66&&word(interval+12)==0x10;
     return half(interval)<=half(interval+2)&&half(interval+4)==1&&
         (recovery?m->sequence_time>half(interval+2):m->sequence_time<half(interval));
 }
@@ -13174,6 +13178,10 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
     }
     if(s->substate67_motion.active)return 1;
     if(em00)return em00_wave_counter_sample(s,p,rank);
+    if(s->runtime.motion->flags&0x40u)
+        return word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+            completed_registered_motion_call(s,0,3,0x40u|2u*p[0x17c3])&&
+            gh_twin_rear_evade_sample(s->runtime.motion,p);
     /* The previous C1 can also be 10A8 idle or the 24DD10 front recoil. */
     return (bound_recovery_row(s,0x10a8)&&completed_registered_motion_call(s,0,10,0))||
            boss_counter_front_recoil(s,p)||

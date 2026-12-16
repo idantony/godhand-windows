@@ -106,6 +106,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         /* run57/left: second punch hits 0101 at 9 HP. Include the
          * minimum and exact-power lethal hits from the same early recoil. */
         {0x1250,2,0,9},{0x1250,2,0,1},{0x1250,2,0,12},
+        {0x1248,2,0,1},
         /* run57/right 7930 interrupts EM15's 23566C grab before SEQ1. */
         {0x1b4c,15,0,9},
         /* The surviving twin at 7448 has entered the 1B40 attack window.
@@ -197,14 +198,19 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
             next=sample+rate;
             gh_actor_motion_call attack={0};
-            memcpy(p+0x2f4,&(uint32_t){row==0x1b4c?0x4b00:row==0x1b40?0x01001700:row==0x1250?0x0101:(row==0x1b24||row==0x138)?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
+            memcpy(p+0x2f4,&(uint32_t){row==0x1b4c?0x4b00:row==0x1b40?0x01001700:(row==0x1250||row==0x1248)?0x0101:(row==0x1b24||row==0x138)?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
             m->b.sound=twin_attack_sample_sound;m->b.sound_context=live.model;
             CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(resource.bytes+row),
-                word(resource.bytes+row+(high?8:4)),0,row==0x1b40?3:row==0x1250?2:10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
+                word(resource.bytes+row+(high?8:4)),0,row==0x1b40?3:(row==0x1250||row==0x1248)?2:10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
             p[0x2f6]=1;memcpy(p+0x430,&sample,4);
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
             memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
+            if(row==0x1248){
+                memcpy(p+0x16d0,&(uint32_t){0x04200802},4);
+                memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+                memcpy(p+0x17ca,&(uint16_t){9},2);
+            }
             if(row==0x1b24&&high&&(test.flags&3)){
                 CHECK(word(p+0x41c)==0x4197fffdu&&word(p+0x430)==0x41a1fffdu);
                 memset(p+0x5fc,0,4);
