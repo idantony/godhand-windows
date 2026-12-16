@@ -1346,6 +1346,18 @@ int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy)
  return r105_interrupted_sample(enemy,0);
 }
 
+/* A second contact can land on 24DC38 before the turn bit clears.
+ * The issued two-frame blend and current mirrored sample still own it. */
+static int r105_second_recoil_kick(const gh_enemy_actor *enemy,const uint8_t *p,unsigned phase)
+{
+ const unsigned hp=half(p+0x54a);
+ return word(p+0x2f4)==0x10101&&owned_reaction_invocation(enemy)&&p[0x17c3]<=1&&
+    !half(p+0x3ac)&&front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,0,2u*p[0x17c3])&&
+    word(p+0x16d0)==0x04200002u&&(word(p+0x16d4)&~1u)==0x08000000u&&
+    number(p+0x17cc)<=0&&number(p+0x1734)<=0&&number(p+0x1740)<=0&&
+    (phase<3?hp>12u:hp&&word(p+0x17ac)==hp+12u&&word(p+0x17b4)==12u);
+}
+
 enum r105_square_stage { R105_INCOMING, R105_DAMAGE, R105_MOVE };
 static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_hitarea_object *body,const gh_title_player_view *player,enum r105_square_stage stage)
@@ -5596,12 +5608,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          owned_reaction_invocation(enemy)&&md0_attack_tail_144(&enemy->motion.motion,p)))&&
         !p[0x622]&&!word(p+0x6ec)&&pre_hit_hp&&pre_hit_hp<=12&&pre_hit_hp<=half(p+0x548)&&
         (call->phase<3||(!half(p+0x54a)&&word(p+0x17b4)==12));
+    /* 20A7D0 and 20CEC4 share the recipient's selector and rank.
+     * Authenticate its Take before using the rank-two profile. */
+    const int r105_second_rank=rank==2&&dependency==0x227&&
+        gh_enemy_entry_has_exchange_item(&enemy->entry)&&registered_em27_contact_owner(enemy,p)&&
+        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
+        registered_player_ledger(enemy,body,player)&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)&&
+        isfinite(number(p+0x760))&&isfinite(number(p+0x5a8));
     /* 2146C4's DC/E4 turns are interrupted on the last published
      * sample. At rank two 20D7A8 precedes the 20CEC4 probe. */
     const int turning_kick=triangle&&dependency==0x227&&word(p+0x2f4)==0x01010800u&&
         enemy->motion.motion.blend_frames==5&&!kick_flags&&number(p+0x17cc)<=0&&
         r105_interrupted_sample(enemy,1);
-    const int interrupted_kick=triangle&&dependency==0x227&&(rank==1||(rank==2&&turning_kick))&&
+    const int interrupted_kick=triangle&&dependency==0x227&&(rank==1||(r105_second_rank&&turning_kick))&&
         gh_enemy_entry_has_exchange_item(&enemy->entry)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
         number(p+0x1734)<=0&&number(p+0x1740)<=0&&
@@ -5627,18 +5646,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !word(p+0x6ec)&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
         registered_card_fall_interval(enemy,p);
-    const int em27_kick=triangle&&dependency==0x227&&rank==1&&
+    const int em27_kick=triangle&&dependency==0x227&&
+        (rank==1||(r105_second_rank&&r105_second_recoil_kick(enemy,p,call->phase)))&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
     const int card_triangle=triangle&&dependency==0x227&&(rank==1||rank==2)&&gh_enemy_em27_triangle_take(enemy,p)&&
         registered_card_triangle_sample(enemy,p,CARD_INCOMING);
-    const int turn_square=effect==7&&rank==2&&word(p+0x2f4)==0x01010800u&&
-        enemy->motion.motion.blend_frames==5&&!kick_flags;
-    const int r105_square=effect==7&&(rank==1||turn_square)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
+    const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
-    const int selector_two_pressure=(turn_square&&r105_square)||(interrupted_kick&&turning_kick)||card_triangle||card_turn||
+    const int r105_pressure=r105_second_rank&&(r105_square||interrupted_kick||em27_kick);
+    const int selector_two_pressure=r105_pressure||card_triangle||card_turn||
         card_exhaustion||card_activation||(effect==7&&registered_card_square_motion(enemy,p));
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
@@ -6527,7 +6546,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int em00_counter=rank==2&&source==player&&
             registered_em00_square_probe(enemy,p,effect,opening_move,behavior,status);
         const int square_probe=opening_collateral_counter||boss_square_counter||em00_counter||
-            (r105_square&&turn_square);
+            (r105_square&&r105_pressure);
         if (!triangle && counter_selector && rank >= 2 && !square_probe&&!evade){
 #ifdef GH_NATIVE_STARTUP_QA
             fprintf(stderr,"QA_COUNTER_PROBE_STOP {\"pc\":\"0020CD00\",\"handle\":%u,\"rank\":%u,"
@@ -6550,7 +6569,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 __LINE__,call,&enemy->entry,body,source,player,rank);
         }
         /* Selector 2 validates the east EM27 row without the selector 1 draw. */
-        if ((hit_probe_selector || (boss_strike&&triangle) || card_triangle || (turning_kick&&interrupted_kick)) && !side_em0f) {
+        if ((hit_probe_selector || (boss_strike&&triangle) || card_triangle || (triangle&&r105_pressure)) && !side_em0f) {
             gh_game_mt mt=body->state->random;
             uint32_t probe_random;
             if (hit_probe_selector && gh_game_mt_next_0030f348(&mt, &probe_random))

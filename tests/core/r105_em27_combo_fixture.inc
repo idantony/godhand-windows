@@ -51,7 +51,7 @@ static void check_r105_indirect_reward(gh_enemy_actor *enemy,gh_title_player_vie
 }
 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400 };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
@@ -59,7 +59,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int indirect=(contact.counter&CASE_INDIRECT)!=0;
  const int mirror=(contact.counter&CASE_MIRROR)!=0;
  const int obscured=(contact.counter&CASE_OBSCURED)!=0;
- contact.counter&=~(CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED);
+ const unsigned rank=contact.counter&CASE_RANK2?2u:1u;
+ contact.counter&=~(CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
@@ -89,7 +90,6 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(incoming_6b)sample=(interrupted){0x16b00,322,0,0,10};
  if(indirect&&row==0x1ac&&power==3&&frame==25)sample=(interrupted){0x11500,309,312,3,0};
- const unsigned rank=turn&&(triangle||mirror)?2u:1u;
  if(turn)sample=triangle?(interrupted){0x01010800,198,210,12,29}:(interrupted){0x01010800,318,318,6,4};
  if(recoil)sample=triangle?(interrupted){0x10101,171,183,12,29}:(interrupted){0x10101,303,309,6,4};
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
@@ -97,7 +97,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  const uint32_t behavior=incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
- const uint32_t status_bits=turn?0x08000001:(stunned||evading||waiting||tail||recoil)?0x08000000:0x08000400;
+ const uint32_t status_bits=turn||(rank==2&&recoil)?0x08000001:(stunned||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
@@ -154,7 +154,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(guard)C(flags[frame]==(stamp==1?0:0xc0));
  if(waiting||turn||stunned||evading)C(!flags[frame]);
  if(tail)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(turn&&mirror)||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(mirror&&(turn||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+row+4),0,escape?0:recoil?2:(guard||stunned||evading)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
@@ -531,6 +531,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  }
  const gh_game_mt before=b->entry.init->random;
  const size_t sequence=m->sequence_offset;
+ if(rank==2&&recoil){
+  gh_enemy202_hit_call invalid={0};
+  m->original_call.flags^=2;
+  C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
+    (word(a+0x548)>>16)==hp&&!word(a+0x16e8)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+  m->original_call.flags^=2;
+ }
  for(unsigned bad=0;(!recoil||!triangle)&&bad<(grab||recoil?11u:8u);bad++){
   if(incoming_6b&&bad==0)m->original_call.release_previous=1;
   else if(bad==0)m->sequence_offset+=4;
