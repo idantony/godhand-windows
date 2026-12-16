@@ -1253,8 +1253,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  }
  if((stamp<2&&!placed_dodge)||late_guard||exchanged_guard){
   const int lethal=stamp==1&&frame==27;
-  const uint32_t before=late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
-  const uint32_t timer=exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
+  const int street_guard=row==0x7c4&&rank==2&&!late_guard;
+  const uint32_t before=street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
+  const uint32_t timer=street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
   put(a+0x2f4,stamp&&!lethal?0x01016900:0x00016900);
   put(a+0x548,(before<<16)|(exchanged_guard?322:74));put(a+0x16d0,late_guard?0x04202502:0x04202402);
   if(exchanged_guard){put(a+0x17ac,before);put(a+0x17b4,triangle?12:3);}
@@ -1302,7 +1303,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   /* The reinforcing MD1 has pressure selector 1 (rank 3+).
    * Only the exchanged EM27 uses selector 2 in these rank-two cases. */
-  if(rank==2)C(a[0x17bd]==(late_guard?1:2));
+  if(rank==2)C(a[0x17bd]==(late_guard||street_guard?1:2));
   const unsigned pressure=rank==2&&a[0x17bd]==2?(triangle?20u:5u):0u;
   C(word(a+0x16e8)==pressure);
   put(a+0x17b4,power+1);
