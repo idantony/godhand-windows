@@ -623,6 +623,26 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   transform_counter_component(e,&init.motion.motion,&finish,b,&effect);
   transform_sixc_component(e,&init.motion.motion,&finish,b,&effect);
   transform_heat_take_component(e,&finish,b);
+  if(flags==0x02000000u){
+   gh_game_effects *previous=e->b.effects;e->b.effects=fx;
+   gh_effect_view rows;
+   TM_CHECK(!gh_effect_est_at_00306030(fx,0x58,0x2f,&rows)&&rows.size==16+6*0x2f0);
+   uint8_t payload[0x260]={0};tf_put(payload+0x18c,0x002f0058);
+   const gh_actor_model *owner=&e->initialize.model.model;
+   for(unsigned i=0;i<6;i++){
+    const uint8_t *r=rows.bytes+16+i*0x2f0;
+    gh_effect_emitter_view emit={.payload=payload,.payload_size=sizeof(payload),.initialized=1,
+      .actor=&e->object.view,.selector=&e->object.view,.model=owner,
+      .record={.bytes=r,.size=0x2f0},.part=owner->parts+r[0xbe]};
+    TM_CHECK(gh_effect_knockdown_emitter_is_bound(&emit));
+    emit.part=owner->parts;TM_CHECK(!gh_effect_knockdown_emitter_is_bound(&emit));
+    emit.part=owner->parts+r[0xbe];e->resource.source.generation++;
+    TM_CHECK(!gh_effect_knockdown_emitter_is_bound(&emit));e->resource.source.generation--;
+    tf_put(payload+0x18c,0x00300058);
+    TM_CHECK(!gh_effect_knockdown_emitter_is_bound(&emit));tf_put(payload+0x18c,0x002f0058);
+   }
+   e->b.effects=previous;
+  }
   if(!flags){
    /* This trajectory now ends with 15 live death emitters. The unrelated
     * positive-HP tests below must not inherit a retired actor's bindings. */
