@@ -41,8 +41,35 @@ static gh_object_step_status plank_test_remove(void *context,gh_actor_model *mod
  ++probe->removed;*pc=0;return GH_OBJSTEP_OK;
 }
 
+typedef struct {
+ gh_om300_retire_bindings bindings;
+ gh_om300_full_retirement state;
+ uint32_t destructor;
+ unsigned calls;
+} plank_retirement;
+
+static gh_object_step_status plank_resolve(void *context,uint32_t handle,gh_title_player_view *view,uint32_t *pc)
+{
+ plank_retirement *r=context;
+ *pc=0;
+ return gh_om_factory_object_view(r->bindings.factory,handle,view)?GH_OBJSTEP_CALLEE:GH_OBJSTEP_OK;
+}
+
+static gh_object_step_status plank_destroy(void *context,const gh_object_trans_request *q,
+ const gh_boot_work *work,uint32_t *pc)
+{
+ plank_retirement *r=context;
+ C(work==r->bindings.factory->bindings.work&&q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&
+   !q->this_delta&&q->original_entry==r->destructor&&
+   gh_om_fragment_destroy_descriptor(r->bindings.factory,q->handle,&q->actor,q->original_entry,q->original_vtable));
+ ++r->calls;
+ gh_room_pool_status status=gh_om_destroy_detached_mode3(&r->state,&r->bindings,q->handle,&q->actor,q->original_entry);
+ *pc=r->state.frontier;
+ return status?GH_OBJSTEP_CALLEE:GH_OBJSTEP_OK;
+}
+
 static void plank_break_fixture(unsigned kind,gh_om_factory *factory,gh_boot_work *work,gh_game_init_state *init,
- gh_game_collision_solids *solids,const void *elf,size_t elf_size)
+ gh_game_collision_solids *solids,gh_game_scene_tables *tables,const void *elf,size_t elf_size)
 {
  gh_om_object *o=NULL;
  for(unsigned i=0;i<factory->count;++i)if(factory->objects[i].source.type==kind)o=factory->objects+i;
@@ -114,7 +141,41 @@ static void plank_break_fixture(unsigned kind,gh_om_factory *factory,gh_boot_wor
      w(p+0x9d4)==timer&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  C(!w(p+0x24c)&&(w(p+0x250)&0x80000000u));
+ const uint32_t effect=w(p+0x5ec),handle=o->handle,entry=kind==0x322?0x1960e0:0x197708;
+ C(gh_om_fragment_destroy_descriptor(factory,handle,&o->view,entry,vtable));
+ C(!gh_om_fragment_destroy_descriptor(factory,handle,&o->view,kind==0x322?0x197708:0x1960e0,vtable));
+ C(!gh_om_fragment_destroy_descriptor(factory,handle,&o->view,entry,kind==0x322?0x424f28:0x424e18));
+ put(p+0x9d0,0x80000000);
+ C(!gh_om_fragment_destroy_descriptor(factory,handle,&o->view,entry,vtable));
+ put(p+0x9d0,0xc0000000);
+ work->room=0x101;
+ C(!gh_om_fragment_destroy_descriptor(factory,handle,&o->view,entry,vtable));
+ work->room=0x100;
+ gh_collision_scroll_mutation scroll={0};
+ plank_retirement retirement={.bindings={.factory=factory,.tables=tables,.solids=solids,.scroll=&scroll},.destructor=entry};
+ gh_game_object_step step={0};
+ C(!gh_game_object_step_construct_002c53a8(&step,init));
+ step.live_objects=(gh_object_move_bindings){.resolve=plank_resolve,.context=&retirement,.elf=elf,.elf_bytes=elf_size};
+ step.live_bound=1;
+ const gh_object_trans_bindings trans={.invoke=plank_destroy,.context=&retirement};
+ C(!gh_game_object_step_bind_trans(&step,&trans));
+ gh_room_pools *pools=factory->bindings.pools;
+ const unsigned count=pools->vectors[0].count;
+ int erased=0;
+ /* 30F650 marks two successive passes before calling the destructor. */
+ for(unsigned pass=0;pass<2;pass++){
+  C(!gh_object_live_trans_one_0030f650(&step,pools,work,handle,&erased,&pc)&&!erased&&!pc&&
+    !retirement.calls&&o->registered&&pools->vectors[0].count==count&&
+    (w(p+0x250)&0xe0000000u)==(pass?0xe0000000u:0xc0000000u));
+ }
+ const gh_object_step_status status=gh_object_live_trans_one_0030f650(&step,pools,work,handle,&erased,&pc);
+ if(status||!erased)fprintf(stderr,"OM%X Trans status%u pc%X prefix%u stage%u\n",kind,status,pc,
+    retirement.state.prefix.stage,retirement.state.stage);
+ C(!status&&erased&&!pc&&retirement.calls==1&&retirement.state.stage==5&&!o->registered&&!o->view.bytes&&
+   pools->vectors[0].count==count-1&&!memcmp(&expected,&init->random,sizeof(expected)));
+ void *lookup=NULL;
+ C(gh_room_object_lookup(pools,handle,GH_ROOM_OBJECT_OM,factory,&lookup)==GH_POOL_BOUNDS);
  work->room=room;init->random=prior;
  put((uint8_t *)work+0x574,old_rate);put(init->enemies+0x548,old_enemy_rate);
- printf("PASS R100 OM%X both 2:4 calls, 51 draws, 3+5 fragments, 53/10 through tick43, removal tick61, effect %u\n",kind,w(p+0x5ec));
+ printf("PASS R100 OM%X both 2:4 calls, 51 draws, 3+5 fragments, 53/10 through tick43, removal tick61, Trans destructor %X, effect %u\n",kind,entry,effect);
 }
