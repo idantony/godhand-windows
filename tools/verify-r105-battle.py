@@ -25,15 +25,16 @@ def sha(path):
     return digest.hexdigest()
 
 
-def check_pads(folder, inputs, samples, routed):
+def check_pads(folder, inputs, samples, routed, *, arena=False):
     """Match a controller Move once, even when a cut holds it for many frames."""
+    rooms = (0x105, 2, 0x102, 0x103) if arena else (0x105, 2, 0x102)
     controls = defaultdict(list)
     with (folder / "pad-tape.csv").open(encoding="ascii") as tape:
         require(tape.readline().strip().endswith(",room"), "missing room column")
         for line in tape:
             _, move, *fields, room = map(int, line.split(","))
             if room != 0x100:
-                require(len(fields) == 8 and room in (0x105, 2, 0x102), "invalid pad row")
+                require(len(fields) == 8 and room in rooms, "invalid pad row")
                 controls[room, move].append(fields)
     used = defaultdict(int)
     last = -1
@@ -210,7 +211,55 @@ def check_arena_entry(samples, gate, last, entry, epoch, roster, actors):
                 menu_polls=len(paused), actors=len(actors))
 
 
-def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False, r103_entry=False):
+def check_arena_wave(samples, selections, rosters, occupants, epoch, stop):
+    """Verify both roulette confirmations, living targets, zero HP and removal without retry."""
+    presses = [s for s in samples if s["room"] == 0x103 and s["pad"][0]]
+    require([s["pad"] for s in presses] == [[b, 0, 0, 0, 0, 1, 0, 0] for b in (512, 4096) * 2],
+            "expected two roulette activations and confirmations")
+    require(len(selections) == 2, "missing roulette result")
+    for action, prompt in zip(presses[1::2], selections):
+        index = prompt["highlight"]
+        require(prompt["tick"] == action["tick"] and prompt["mode"] == 3 and prompt["phase"] == 0
+                and prompt["count"] == len(prompt["choices"]) == len(prompt["disabled"])
+                and 0 <= index < prompt["count"] and not prompt["disabled"][index]
+                and prompt["choices"][index] == prompt["confirmed"] == prompt["command"] == 14,
+                "unverified roulette selection")
+    start = presses[0]["tick"]
+    active, defeats = {}, {}
+    confirmed = {2: presses[1]["tick"], 3: presses[3]["tick"]}
+    expected = [0x214, 0x215, 0x200, 0x200, 0x20a, 0x20a, 0x203, 0x203]
+    for t in range(start, stop + 1):
+        roster, actors = rosters.get(t), occupants.get(t, {})
+        require(roster and roster["status"] == 0 and roster["room_epoch"] == epoch
+                and roster["count"] == len(actors) and set(actors) <= set(range(8))
+                and len({a["handle"] for a in actors.values()}) == len(actors), "invalid R103 battle roster")
+        for stamp, dep in enumerate(expected):
+            row = actors.get(stamp)
+            if not row:
+                require(stamp in defeats, "actor disappeared before zero HP")
+                defeats[stamp].setdefault("removed", t)
+                continue
+            require(row["kind"] == 0x204 and row["dependency"] == dep and row["room_epoch"] == epoch
+                    and row["handle"] == active.setdefault(stamp, row["handle"]), "changed arena actor")
+            if stamp in defeats:
+                require(not row["hp"] and "removed" not in defeats[stamp], "actor returned after knockout")
+            elif row["hp"] == 0:
+                require(stamp in confirmed and t > confirmed[stamp]
+                        and (stamp == 2 or (2 in defeats and "removed" in defeats[2])),
+                        "unexpected R103 knockout")
+                defeats[stamp] = dict(zero=t, handle=row["handle"])
+            else:
+                require(row["hp"] > 0, "invalid R103 HP")
+    require(set(defeats) == {2, 3} and all("removed" in hit for hit in defeats.values())
+            and all(occupants[stop][stamp]["state"][:2] == [0, 0x15] for stamp in (6, 7)),
+            "second wave has not attacked")
+    return dict(confirmed=[p["tick"] for p in selections], defeats=defeats, attacking=[6, 7])
+
+
+def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False,
+           r103_entry=False, r103_first_wave=False):
+    if r103_first_wave:
+        r103_entry = True
     if r103_entry:
         r102_gate = True
     if r102_gate:
@@ -254,7 +303,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     if onward:
         next_stage.update({(2, 4): (2, 5), (2, 5): (0x102, 3), (0x102, 3): (0x102, 4)})
     last_street, arena = stop, None
-    arena_roster, arena_actors = None, []
+    rosters103, actors103, selections = {}, defaultdict(dict), []
     if r103_entry:
         next_stage.update({(0x102, 4): (0x102, 5), (0x102, 5): (0x103, 3), (0x103, 3): (0x103, 4)})
     arrival, walk, last_transition = None, None, None
@@ -268,6 +317,11 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         for line in stream:
             trace.update(line)
             tag, _, payload = line.partition(b" ")
+            if r103_first_wave and tag == b"QA_R103_ROULETTE":
+                prompt = json.loads(payload)
+                if prompt["command"] >= 0:
+                    selections.append(prompt)
+                continue
             if r102_gate and tag == b"QA_R102_GATE_TRACE":
                 gate_events.append(json.loads(payload))
                 continue
@@ -304,19 +358,19 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                 rows.pop(t, None)
                 rosters.pop(t, None)
                 end = last_transition = t - 1
-            if r103_entry and a.get("room") == 0x103 and (arena is None or t == arena):
+            if r103_entry and a.get("room") == 0x103 and (r103_first_wave or arena is None or t == arena):
                 if tag == b"NATIVE_ENEMY_ROSTER":
-                    require(not arena_roster or arena_roster["tick"] != t, "duplicate arena roster")
-                    arena_roster = a
+                    require(t not in rosters103, "duplicate arena roster")
+                    rosters103[t] = a
                 if tag == b"NATIVE_ENEMY_STATE":
-                    if arena_actors and arena_actors[0]["tick"] != t:
-                        arena_actors.clear()
-                    arena_actors.append(a)
+                    require(a["stamp"] not in actors103[t], "duplicate arena actor")
+                    actors103[t][a["stamp"]] = a
             if t > end:
                 # During teardown the old player storage disappears. Only
                 # the active states before and after must retain live HP.
                 if tag == b"QA_ROOM_PAD_STATE":
-                    require(onward and stage in ((2, 4), (0x102, 4)) and stage[0] == a["room"],
+                    require(onward and (stage in ((2, 4), (0x102, 4)) or (r103_first_wave and stage == (0x103, 4)))
+                            and stage[0] == a["room"],
                             "input outside the active room")
                 if tag == b"NATIVE_ENEMY_ROSTER" and t == stop:
                     destination_money = a["resources"]["save"]["money"]
@@ -360,7 +414,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         and not a["phase"] and a["frontier"] == "00000000",
                         "death or incomplete player frame")
                 ticks[t] = a
-    consumed = check_pads(folder, inputs, samples, transfer)
+    consumed = check_pads(folder, inputs, samples, transfer, arena=r103_first_wave)
     require(trace.hexdigest() == v["stderr_sha256"] and 0 < pads <= consumed,
             "trace or pad mismatch")
     require(list(ticks) == list(range(start, end + 1)) and ticks.keys() == rosters.keys() == rows.keys(),
@@ -412,13 +466,15 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         require(walk and walk in room102, "missing R102 entry for battle")
         defeat = first_defeat(room102, roster102, rows102, walk, stop)
     gate = check_street_gate(gate_events, room102, rows102, samples, credited, last_street) if r102_gate else None
-    entry = None
+    wave = None
     if r103_entry:
-        require(arena and arena_roster and arena_roster["tick"] == arena
-                and all(row["tick"] == arena for row in arena_actors), "missing R103 arrival")
-        entry = check_arena_entry(samples, gate, last_street, arena, room102[walk]["epoch"],
-                                  arena_roster, arena_actors)
-    return dict(scope="CPU combat replay", r103_entry=entry, r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
+        require(arena and arena in rosters103, "missing R103 arrival")
+        epoch = room102[walk]["epoch"]
+        entry = check_arena_entry([a for a in samples if a["room"] != 0x103], gate, last_street,
+                                  arena, epoch, rosters103[arena], list(actors103[arena].values()))
+        if r103_first_wave:
+            wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop)
+    return dict(scope="CPU combat replay", r103_entry=entry, r103_first_wave=wave, r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
                 trace=trace.hexdigest(), pad=l["tape_sha256"], moves=consumed, unused_moves=inputs["planned"] - consumed,
                 arrival_r102=walk, r102_samples=sum(a["room"] == 0x102 for a in samples),
                 actors=actors, money=wallet,
@@ -437,6 +493,9 @@ if __name__ == "__main__":
                        help="verify the six-credit New Game route and gate trace through panel retirement")
     group.add_argument("--r103-entry", action="store_true",
                        help="also require the R102 exit, menu selection and R103 arrival roster")
+    group.add_argument("--r103-first-wave", action="store_true",
+                       help="require two confirmed roulettes, both removals and attacks by the second wave")
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
-                            r102_order=args.r102_defeats, r102_gate=args.r102_gate, r103_entry=args.r103_entry), indent=2))
+                            r102_order=args.r102_defeats, r102_gate=args.r102_gate, r103_entry=args.r103_entry,
+                            r103_first_wave=args.r103_first_wave), indent=2))

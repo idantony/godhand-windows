@@ -119,6 +119,36 @@ class ArenaEntryEvidence(unittest.TestCase):
                 row[key] = good
 
 
+    def test_two_roulette_results_and_distinct_removals_before_second_wave(self):
+        keys = [(200, 512), (201, 4096), (205, 512), (206, 4096)]
+        samples = [dict(room=0x103, tick=t, pad=[b, 0, 0, 0, 0, 1, 0, 0]) for t, b in keys]
+        prompts = [dict(tick=t, mode=3, phase=0, count=2, highlight=1, choices=[1, 14],
+                        confirmed=14, command=14, disabled=[0, 0]) for t in (201, 206)]
+        rosters, actors = {}, {}
+        for t in range(200, 210):
+            actors[t] = {a["stamp"]: dict(a, state=[0, 0x15]) for a in self.actors}
+            for stamp, zero in ((2, 202), (3, 207)):
+                if t >= zero + 2:
+                    del actors[t][stamp]
+                elif t >= zero:
+                    actors[t][stamp]["hp"] = 0
+            rosters[t] = dict(self.roster, count=len(actors[t]))
+
+        def check():
+            return CHECK.check_arena_wave(samples, prompts, rosters, actors, 7, 209)
+
+        self.assertEqual(check()["defeats"][3]["removed"], 209)
+        for row, key, bad in ((prompts[0], "disabled", [0, 1]), (prompts[1], "confirmed", 7),
+                              (samples[2], "pad", samples[3]["pad"]), (rosters[203], "count", 7),
+                              (actors[201][2], "hp", 0), (actors[207][3], "handle", 99),
+                              (actors[208][3], "hp", 1), (actors[209][7], "state", [0, 1])):
+            with self.subTest(key=key, value=bad):
+                good, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = good
+
+
 class StreetGateEvidence(unittest.TestCase):
     def setUp(self):
         self.room = {t: dict(epoch=7, defeats=6, dead2=True, dead16=True,
