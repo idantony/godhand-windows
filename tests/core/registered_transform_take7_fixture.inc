@@ -489,6 +489,62 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
      word(resource.bytes+0x1ce8),word(resource.bytes+0x1cec),0,3,0,1)&&
      !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
    gh_game_init_state *paused=malloc(sizeof(*paused));TM_CHECK(paused);*paused=*init;
+   /* 21F5A4 can be interrupted inside or after the amplified window.
+    * Compare the front-facing 23566C recovery to both counter draws. */
+   for(unsigned sample_kind=0;sample_kind<4;sample_kind++){
+    gh_actor_motion attack=*prior;model->motion_owner=&attack;
+    const int grab=sample_kind==2,critical=!sample_kind;
+    const unsigned row=grab?0x1d90:0x1c44,mirror=sample_kind&1u;
+    *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
+    tf_put(a+0x2f4,grab?0x4b00:0x1500);a[0x17c3]=(uint8_t)mirror;
+    tf_put(a+0x16d4,0x08100400);a[0x17b9]=3;a[0x17ba]=0;a[0x17bd]=1;
+    gh_actor_motion_call start={0};
+    TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,&attack,&attack.b,
+      word(resource.bytes+row),word(resource.bytes+row+4),0,10,2u*mirror,1)&&
+      !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
+    tf_put(a+0x2f4,grab?0x14b00:0x11500);tf_put(a+0x3ac,grab?16:sample_kind==1?0:0x940);
+    attack.sequence_time=grab?0:sample_kind==1?30:15;
+    memcpy(a+0x41c,&attack.sequence_time,4);memcpy(a+0x430,&(float){attack.sequence_time+1.f},4);
+    if(sample_kind==3)memcpy(a+0x17ca,&(uint16_t){1},2);
+    if(grab)tf_put(a+0x760,0);
+    gh_game_mt next=init->random;
+    gh_enemy202_hit_call kick={0};
+    attack.original_call.candidate_offset++;
+    TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+       pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==330&&!memcmp(&next,&init->random,sizeof(next)));
+    attack.original_call.candidate_offset--;
+    if(grab){
+     /* Exercise D398 success independently of CD00. */
+     unsigned found=0;
+     for(unsigned seed=1;seed<=128&&!found;seed++){
+      gh_game_mt_seed_0030f2b0(&init->random,seed);next=init->random;
+      TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+      if(gh_frame_unit_bits_0030f518_word(draw)>=0x3e4ccccdu)continue;
+      TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+        kick.phase==5&&!kick.reacted&&word(a+0x2f4)==0x01001200&&death_half(a+0x54a)==330&&
+        word(a+0x54c)==0x40400000&&!memcmp(&next,&init->random,sizeof(next)));found=1;
+     }
+     TM_CHECK(found);continue;
+    }
+    if(!critical)TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+    unsigned power=critical?24:12;
+    for(unsigned retry=0;retry<2;retry++){
+     int rc=gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc);
+     if(pc!=0x131e10)fprintf(stderr,"EM20 strike%u rc%d pc%X phase%u hp%u\n",sample_kind,rc,pc,kick.phase,death_half(a+0x54a));
+     TM_CHECK(rc&&pc==0x131e10&&kick.phase==4&&word(a+0x17b4)==power&&death_half(a+0x54a)==330-power&&
+       !memcmp(&next,&init->random,sizeof(next)));
+    }
+    TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,b->actors,&player.view,2,&pc)&&
+       kick.phase==5&&kick.reacted&&word(a+0x2f4)==0x101&&!memcmp(&next,&init->random,sizeof(next)));
+    TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+    unsigned stun=(8u<<(draw&1))*(critical?3u:1u);
+    for(unsigned i=0;i<3;i++)TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+    int post=gh_enemy_devil_take_post_00208be0(&kick,e,&finish->hitareas,&player.view,thresholds,&pc);
+    if(post)fprintf(stderr,"EM20 post%u pc%X phase%u\n",sample_kind,pc,kick.phase);
+    TM_CHECK(!post&&kick.phase==10&&kick.impact.bank==0x58&&kick.impact.index==(critical?0x12u:0x10u)&&
+      kick.impact.heat_after_critical==critical&&word(a+0x5b4)==stun&&!memcmp(&next,&init->random,sizeof(next)));
+   }
+   model->motion_owner=&wait;
    unsigned seen=0;
    for(unsigned seed=1;seed<=64&&seen!=3;seed++){
     *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));

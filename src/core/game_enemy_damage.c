@@ -5295,14 +5295,43 @@ static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,
     return GH_ACTOR_MOTION_OK;
 }
 
+/* 21F5A4, 23566C and 21FD50 publish the same standing Take.
+ * Verify the interrupted clip before replacing the packed AI state.
+ * The post-Take path can still check its retained invocation. */
+static int transform_strike_sample(const gh_enemy_entry *e,int retained)
+{
+    const uint8_t *p=e->object.view.bytes;
+    const gh_actor_motion *m=e->initialize.model.model.motion_owner;
+    if(!m||!registered_reaction_invocation(e,m,2)||m->sequence_time<0||
+       m->sequence_time>=m->motion.frames||word(p+0x6ec)||p[0x17c3]>1)return 0;
+    static const struct {uint32_t state;uint16_t row;uint8_t blend,count;} pairs[]={
+        {0x11500,0x1c30,10,4},{0x11500,0x1c44,10,5},{0x14b00,0x1d90,10,2},
+        {0x31600,0x1c7c,5,4},{0x51600,0x1c90,2,4},{0x71600,0x1ca4,2,2}
+    };
+    for(unsigned i=0;i<sizeof(pairs)/sizeof(*pairs);++i)
+        if((retained||word(p+0x2f4)==pairs[i].state)&&
+           arena_motion_sample_flags(m,p,pairs[i].row,pairs[i].blend,2u*p[0x17c3],
+                                     pairs[i].count,half(p+0x3ac)))return 1;
+    return 0;
+}
+
+static int transform_critical_kick(const gh_enemy_entry *e,const gh_enemy202_hit_call *call,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    const uint8_t *p=e->object.view.bytes;
+    return call->effect==0x12&&call->reacted&&word(p+0x2f4)==0x101&&
+        (half(p+0x3ac)&0x100u)&&half(p+0x54a)&&word(p+0x17b4)==24&&
+        word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+        registered_transform_triangle(e,body,player)&&transform_strike_sample(e,1);
+}
+
 static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const gh_enemy_entry *entry,
     const gh_hitarea_object *body,gh_enemy_actor *normal_enemy,gh_game_scene_tables *actors,
     const gh_title_player_view *source,const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
 {
     uint8_t *p=entry->object.view.bytes;
     const uint16_t effect=half(body->bytes+0x46);
-    /* R100's higher ranks retain their own 20A78C pressure path. The
-     * rank-one counter decisions are valid throughout the same Take. */
+    /* R100's higher ranks retain their own 20A78C pressure path. */
     const int triangle=effect==0x12&&!normal_enemy&&
         (rank==1||entry->b.work->room!=0x100)&&registered_transform_triangle(entry,body,player);
     /* The initial 1CE8 wait and the grounded portion of 5E0 both
@@ -5326,10 +5355,17 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         if(cooldown>0)return GH_ACTOR_MOTION_OK;
         if(triangle){
             int32_t damage;
-            gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,12,0,&damage,frontier);
+            const int strike=rank==2&&entry->request.flags==0x02000000u&&
+                word(p+0x1644)==entry->request.flags&&word(p+0x16d4)==0x08100400u&&
+                !(word(p+0x16d0)&0xe000u)&&p[0x17b9]==3&&!p[0x17ba]&&
+                p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+                isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&isfinite(number(p+0x5a8))&&
+                transform_strike_sample(entry,0);
+            const int critical=strike&&(sequence&0x100u)&&!half(p+0x17ca);
+            gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,critical?24:12,0,&damage,frontier);
             if(status)return status;
-            if((rank!=1&&!grounded&&!airborne)||(int16_t)half(p+0x54a)<=damage||
-               word(p+0x16d4)&0x04040000u||half(p+0x3ac)&0x100u||
+            if((rank!=1&&!grounded&&!airborne&&!strike)||(int16_t)half(p+0x54a)<=damage||
+               word(p+0x16d4)&0x04040000u||(!strike&&(sequence&0x100u))||
                word(p+0x16d0)&0x40000u)return stop(frontier,0x20a394);
         }
         const uint16_t hp=half(p+0x54a);
@@ -5341,7 +5377,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
          * Active 2A uses five raw damage with no Heat multiplier here. */
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
             r100_heat_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
-        if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&!airborne&&(flags&0x12cu))||
+        if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&!airborne&&(flags&(triangle?0x2cu:0x12cu)))||
            (behavior&0x840020u)||(status&((exhausted||live_wave||triangle)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
@@ -5362,9 +5398,17 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         }
         call->phase=2;
     }
-    if(call->phase==2){
+    /* 20A4CC and 20A524 precede 28FB88. A retry after the
+     * additional gain must not award Heat twice. */
+    enum { DEVIL_CRITICAL_POWER=19 };
+    if(call->phase==2&&triangle&&(half(p+0x3ac)&0x100u)){
+        gh_actor_motion_status status=gain_heat_002a9978(&entry->b,4.0f,frontier);
+        if(status)return status;
+        call->phase=DEVIL_CRITICAL_POWER;
+    }
+    if(call->phase==2||call->phase==DEVIL_CRITICAL_POWER){
         put(p+0x17ac,half(p+0x54a));
-        const uint32_t raw=word(body->bytes+0x4c);
+        const uint32_t raw=word(body->bytes+0x4c)*(call->phase==DEVIL_CRITICAL_POWER?2u:1u);
         int32_t power;
         memcpy(&power,&raw,4);
         gh_actor_motion_status status=take_player_power_0028fb88(p,player,entry->b.init,power,
@@ -5452,9 +5496,19 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         return GH_ACTOR_MOTION_OK;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&triangle){
-        /* CAC8 mode1 draws before its Give12 kind rejection. At rank1,
-         * D398 declines before selector random; CD00 then probes own220. */
+        /* CAC8 mode1 draws before its Give12 kind rejection. */
         if(p[0x17bc]==1){uint32_t draw;if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31cfe0);}
+        /* 432304 -> 20D51C. Selector zero with 17B9=3 probes a
+         * unit float at 20D5D0 before CD00. 20D64C refunds the hit
+         * and keeps the three-frame cooldown for own220. */
+        if(rank==2&&!(half(p+0x3ac)&0x100u)&&number(p+0x760)<=1.5707964f&&number(p+0x17cc)<=0){
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31d000);
+            if(gh_frame_unit_bits_0030f518_word(draw)<0x3e4ccccdu){
+                counter_mode(p,0x12,0);p[0x2f7]=1;call->phase=5;
+                return GH_ACTOR_MOTION_OK;
+            }
+        }
         call->phase=18;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER||call->phase==18){
@@ -7650,7 +7704,8 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     }
     const int amplified = (half(p + 0x3ac) & 0x100u) != 0;
     const int amplified_triangle = enemy&&call->effect==0x12&&r100_amplified_triangle_receiver(enemy,p);
-    const int armored_devil=devil&&amplified&&call->effect==0x2e&&!manager_active;
+    const int armored_devil=devil&&amplified&&!manager_active&&
+        (call->effect==0x2e||transform_critical_kick(entry,call,body,player));
     if(amplified&&!armored_devil&&!transform_punch&&(!enemy||manager_active||
         (!amplified_triangle && !(half(body->bytes+0x46)==7&&!call->effect&&r105_combo_square(enemy,p,body,player,R105_DAMAGE)) &&
          !registered_em00_amplified_post(enemy,p,half(body->bytes+0x46)) && !r102_close_em00_punch(enemy, p, half(body->bytes + 0x46)))))
@@ -8173,7 +8228,8 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
     const int environmental_contact=call->effect==0x2e&&entry->b.work&&
         entry->b.work->room==0x100&&word(p+0x564)==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
-    const int armored_contact=amplified&&environmental_contact;
+    const int armored_contact=amplified&&(environmental_contact||
+        transform_critical_kick(entry,call,&hitareas->units[0],player));
     if(call->phase==5){
         if(amplified&&!armored_contact&&!transform_punch)return stop(frontier,0x208ec0);
         p[0x17b0]=15;
