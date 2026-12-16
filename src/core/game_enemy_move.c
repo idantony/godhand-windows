@@ -15816,8 +15816,10 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
             for(unsigned side=0;side<2;side++){
                 if(!(marks&(1u<<side)))continue;
                 gh_om_object *projectile=NULL;
-                gh_scene_placement_status status=gh_om_factory_create_0030fa98(factory,
-                    &s->projectile_create[side],0x3be,0xffff,&projectile);
+                gh_om_runtime_create *create=&s->projectile_create[side];
+                gh_scene_placement_status status=owned?
+                    gh_om_factory_create_transform_3be(factory,create,entry,&projectile):
+                    gh_om_factory_create_0030fa98(factory,create,0x3be,0xffff,&projectile);
                 if(status)return stop(s,factory->frontier?factory->frontier:0x30fa98,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(projectile){
                     status=gh_om_factory_initialize_runtime_3be(factory,projectile);

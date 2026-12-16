@@ -1,6 +1,7 @@
 /* Actual313A60->186738->1BBEB8->1B6E90->shared2A7338.
  * Shared room arena, serial, source registries and lists are borrowed owners. */
 #include "game_om_factory.h"
+#include "game_enemy_entry.h"
 #include "game_om_initialize.h"
 #include "game_om303.h"
 #include "game_om_fragments.h"
@@ -308,7 +309,8 @@ int gh_om_factory_runtime_item_owner(const gh_om_factory *f,const gh_title_playe
  return 0;
 }
 
-gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_runtime_create*c,uint16_t kind,uint16_t id,gh_om_object**out){
+static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_create*c,
+ uint16_t kind,uint16_t id,gh_om_object**out,int transform_shot){
  if(!f||!f->bound||!c||!out)return GH_PLACE_ARGUMENT;*out=NULL;f->frontier=0;f->detail=0;
  if(c->bound&&(c->factory!=f||c->kind!=kind||c->resource_id!=id))return GH_PLACE_BUSY;
  if(c->complete){*out=c->object;return GH_PLACE_OK;}
@@ -320,7 +322,7 @@ gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_ru
  const int mount=kind==0x353&&room==0x102;
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
  const int catapult=kind==0x3bd&&room==0x200;
- const int projectile=kind==0x3be&&(room==0x100||room==0x103||room==0x104||room==0x200);
+ const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
  const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
  if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!em0f_throw&&!mount&&!catapult&&!projectile&&!item&&!ticket))
   return fail(f,0x30fe68,kind,GH_PLACE_UNSUPPORTED);
@@ -366,6 +368,22 @@ gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_ru
  c->complete=1;f->runtime_pending=NULL;
  if(o==f->objects+f->count)f->count++;
  *out=o;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory*f,gh_om_runtime_create*c,uint16_t kind,uint16_t id,gh_om_object**out){
+ return create_runtime(f,c,kind,id,out,0);
+}
+
+/* 2269F0 -> 26BEF0. The registered transformation can move with the
+ * encounter. Its launch does not admit other OM3BE callers in this room. */
+gh_scene_placement_status gh_om_factory_create_transform_3be(gh_om_factory *f,
+ gh_om_runtime_create *c,const gh_enemy_entry *entry,gh_om_object **out)
+{
+ if(!f||!f->bound||!c||!out)return GH_PLACE_ARGUMENT;
+ *out=NULL;
+ if(!entry||entry->b.work!=f->bindings.work||entry->b.pools!=f->bindings.pools||
+    !gh_enemy_entry_has_registered_transform_resource(entry))
+  return fail(f,0x26bef0,0x3be,GH_PLACE_UNSUPPORTED);
+ return create_runtime(f,c,0x3be,0xffff,out,1);
 }
 gh_scene_placement_status gh_om_factory_initialize_runtime_3bd(gh_om_factory *f,gh_om_object *o)
 {

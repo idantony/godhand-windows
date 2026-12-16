@@ -616,9 +616,16 @@ static void transform_shockwave_component(gh_disc *disc,gh_enemy_entry *e,
  /* Retry can interrupt Devil's subtype 3 projectile. Its 58:40 emitters
   * must all stop before 312708 can retire the shorter OM3BE owner. */
  factory=(gh_om_factory){0};create=(gh_om_runtime_create){0};object=NULL;
- TM_CHECK(!gh_om_factory_bind(&factory,&fb,1)&&
-  !gh_om_factory_create_0030fa98(&factory,&create,0x3be,0xffff,&object)&&object&&
+ TM_CHECK(!gh_om_factory_bind(&factory,&fb,1));
+ gh_enemy_entry stale=*e;
+ const uint8_t prior_serial=serial;
+ TM_CHECK(gh_om_factory_create_transform_3be(&factory,&create,&stale,&object)==GH_PLACE_UNSUPPORTED&&
+  !object&&!create.bound&&!factory.count&&serial==prior_serial);
+ TM_CHECK(!gh_om_factory_create_transform_3be(&factory,&create,e,&object)&&object&&
   !gh_om_factory_initialize_runtime_3be(&factory,object));
+ gh_om_object *again=NULL;
+ TM_CHECK(!gh_om_factory_create_transform_3be(&factory,&create,e,&again)&&again==object&&
+  serial==(uint8_t)(prior_serial+1)&&factory.count==1);
  shot=(gh_om3be_state *)object->initialization;
  size_t core_size;uint8_t *core=load(disc,"etc/core.dat",&core_size);
  gh_game_effects *exit_fx=calloc(1,sizeof(*exit_fx));gh_bundle room_bundle;

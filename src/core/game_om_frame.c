@@ -2656,7 +2656,12 @@ static gh_object_step_status projectile_move_001b93e8(gh_om_frame_state *frame,
  uint8_t *p=frame->object->view.bytes,*position=frame->object->view.alias_f0;
  const uint32_t kind=word(p+0x610);
  const int roulette=kind==0x2c&&(work->room==0x100||work->room==0x103||work->room==0x104||work->room==0x200)&&state->shooter;
- const int devil=kind==3&&work->room==0x100;
+ /* The shooter can retire while the projectile is in flight. Check the
+  * completed 58:40 launch on this object without dereferencing the shooter. */
+ const gh_effect_create_call *launch=&state->launch_effect;
+ const int devil=kind==3&&state->shooter&&state->common.object==frame->object&&
+    launch->complete&&launch->request.actor==&frame->object->view&&
+    launch->request.bank==0x58&&launch->request.index==0x40;
  const int em03=kind==0&&work->room==0x104&&state->shooter;
  const int uses_contact=devil||em03;
  if(!frame->runtime_bound||(!roulette&&!uses_contact)||!position||state->stage!=9||

@@ -36,6 +36,9 @@ typedef struct {gh_om_factory *factory;gh_om_object *object;uint16_t kind,resour
  * Supports observed runtime 3EB, 376, 3BE and 3D6 calls with idFFFF.
  * Factory storage must already reserve native capacity for runtime objects. */
 gh_scene_placement_status gh_om_factory_initialize_runtime_mount_001a7820(gh_om_factory *,gh_om_object *);
+struct gh_enemy_entry;
+gh_scene_placement_status gh_om_factory_create_transform_3be(gh_om_factory *,gh_om_runtime_create *,
+ const struct gh_enemy_entry *,gh_om_object **);
 gh_scene_placement_status gh_om_factory_create_0030fa98(gh_om_factory *,gh_om_runtime_create *,uint16_t kind,uint16_t resource_id,gh_om_object **original_object);
 gh_scene_placement_status gh_om_factory_initialize_runtime_ticket_001c0128(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_364(gh_om_factory *,gh_om_object *);
