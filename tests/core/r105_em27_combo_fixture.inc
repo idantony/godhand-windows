@@ -185,8 +185,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  if(lethal_recoil)sample=mirror?(interrupted){0x10101,4,16,12,29}:(interrupted){0x10101,12,24,12,29};
  const int placed_swing=placed_entry&&(row==0x19c||row==0xb8);
- const int placed_dodge=placed_entry&&(recoil||placed_swing),placed_finish=placed_entry&&row==0x1ac;
- if(placed_finish)sample=(interrupted){0x11500,2,14,12,29};
+ const int placed_dodge=placed_entry&&(recoil||placed_swing),placed_finish=placed_entry&&(row==0x1ac||row==0x144);
+ if(placed_finish)sample=row==0x144?(interrupted){0x11500,14,26,12,29}:(interrupted){0x11500,2,14,12,29};
  if(placed_dodge)sample=placed_swing?(interrupted){0x11500,50,62,12,29}:(interrupted){0x10101,62,74,12,29};
  if(late_dodge&&placed_swing)sample=(interrupted){row==0xb8?0x10700:0x11500,row==0xb8?74:54,0,0,29};
  if(late_md0||md4_swing)sample=(interrupted){0x11500,74,0,0,29};
@@ -1227,13 +1227,14 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   const uint32_t before=placed_finish?hp:74;
   put(a+0x548,(before<<16)|74u);
   if(!placed_finish){put(a+0x17ac,0);put(a+0x17b4,0);}
-  C(flags[frame]==(placed_finish?0x900:0x180)&&word(a+0x2f4)==0x11500);
+  C(flags[frame]==(row==0x144?0x940:placed_finish?0x900:0x180)&&word(a+0x2f4)==0x11500);
   gh_enemy202_hit_call hit={0};
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
   if(result)fprintf(stderr,"placed MD0 kick pc%X phase%u state%X\n",pc,hit.phase,word(a+0x2f4));
   C(!result&&hit.reacted&&hit.phase==5&&word(a+0x2f4)==0x701&&word(a+0x17b4)==24&&
     word(a+0x17ac)==before&&(word(a+0x548)>>16)==(placed_finish?0:50));
   a[0x17b0]=15;
+  if(row==0x144)b->entry.work->room=0x102;
   C(gh_enemy_em00_critical_post(m->b.model));
   put(a+0x17ac,0);C(!gh_enemy_em00_critical_post(m->b.model));
   put(a+0x17ac,25);C(!gh_enemy_em00_critical_post(m->b.model));
@@ -1242,6 +1243,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   m->original_call.candidate_offset-=4;
   a[0x17b0]--;C(!gh_enemy_em00_critical_post(m->b.model));a[0x17b0]++;
   C(!arena_critical_voice(enemy,disc,elf,elfBytes));
+  if(row==0x144){b->entry.work->room=0x105;goto release_contact;}
   if(placed_finish){
    gh_game_mt expected=b->entry.init->random;
    a[0x17ca]=0;a[0x17b0]=0;put(a+0x16ec,0);

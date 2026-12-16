@@ -1530,9 +1530,12 @@ int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
  * Later sound updates hold the same resource, not the old actor state. */
 int gh_enemy_em00_critical_post(const gh_actor_model *model)
 {
- if(!model||!model->work||model->work->room!=0x105||!model->motion_owner||
+ if(!model||!model->work||!model->motion_owner||
     !gh_enemy_entry_model_has_registered_resource(model)||!gh_enemy_entry_model_is_default_counter(model))return 0;
  const gh_enemy_entry *e=model->enemy_entry;
+ /* The direct 271D5C CORE01 request also follows an interrupted MD0
+  * attack in R102. The live C1 row and the Take determine the cue. */
+ if(model->work->room!=0x105&&model->work->room!=0x102)return 0;
  const uint8_t *p=model->root.bytes;
  const gh_actor_motion *m=model->motion_owner;
  if(!p||p!=e->object.view.bytes||model->root.size<0x17cc)return 0;
