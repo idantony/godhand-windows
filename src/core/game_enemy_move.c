@@ -4292,7 +4292,8 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
         const int exchanged=weapon_kind==0x363&&dependency==0x227&&
             registered_exchanged_pickup_owner(s,p)&&r102_armed_em27(enemy,p)&&
             ((completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
-              (bound_recovery_row(s,0x44c)||bound_recovery_row(s,0x454)))||
+              (bound_recovery_row(s,0x44c)||bound_recovery_row(s,0x454)||
+               (s->pending_ai_pc==0x213710&&word(p+0x2f4)==0x10600&&bound_recovery_row(s,0x4b8))))||
              /* Both the ended turn (2146F0) and the low-rank tail
               * (2147AC) re-enter the selector with the turn still bound. */
              (s->pending_ai_pc==0x214298&&half(p+0x2f4)==0x0800&&
@@ -7917,6 +7918,14 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int gate=r102_gate_reinforcement(work,p);
     const int r102_em03=r102_em03_stamp8(work,p);
     const int east_em27=r102_east_em27(work,p);
+    /* 213A58 overrides the default C0 pair with 4B8/4BC for a
+     * non-null +6EC. Native room objects retain the owner in timers. */
+    const int equipped_em27=east_em27&&registered_motion(&s->runtime)&&r102_armed_em27(enemy,p);
+    if(east_em27&&(enemy->timers.held||enemy->timers.room_weapon_factory||
+       enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage)&&
+       (!equipped_em27||word(p+0x6ec)||(p[0x2f6]==1&&
+        (!completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)||!bound_recovery_row(s,0x4b8)))))
+        return stop(s,0x213a58,GH_ACTOR_MOTION_UNSUPPORTED);
     const int r102=(work->room==0x102&&dependency==0x200)||r102_area11_em02(work,p)||gate||gate_em0a||r102_em03||east_em27;
     const int side_em0f=r101_arena_em0f(enemy)&&!p[0x2f7];
     const int r101_unarmed=r101_em00_stamp12(work->room,p)||r101_em00_stamp15(work->room,p)||
@@ -7982,7 +7991,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             /* The original table selects 10C0/10C4 for both middle bosses. */
-            const size_t row=held?0x4b8:r104?0x1908:(boss||r200_em1a)?0x10c0:
+            const size_t row=(held||equipped_em27)?0x4b8:r104?0x1908:(boss||r200_em1a)?0x10c0:
                 r200_em0c?0x1ec4:em0a?0x840:side_em0f?0xd10:
                 (dependency==0x202||dependency==0x203)?0x660:0xc0;
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
