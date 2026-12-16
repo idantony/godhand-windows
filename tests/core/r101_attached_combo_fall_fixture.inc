@@ -155,6 +155,44 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
   CHECK(move.death_phase&&!enemy->timers.room_weapon_drop_stage&&
     gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held&&gh_registered_em03_loose361(entry,held));
+  /* A Give12 arrives while 25ED00 is still playing 380. The first
+   * contact replaces saved HP 2 with zero and cannot restore it. */
+  uint32_t pc=0;const uint8_t *land=resource.bytes+0x380;
+  memcpy(p+0x2f4,&(uint32_t){0x10102},4);
+  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+  memset(p+0x17ca,0,2);memset(p+0x54c,0,4);p[0x17b0]=0;
+  gh_actor_motion_call landing={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&landing,m,&m->b,word(land),word(land+4),0,5,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&landing));
+  memcpy(p+0x430,&(float){26},4);
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(p+0x3ac)==0x208);
+  memcpy(p+0x430,&(float){27},4);
+  const gh_game_mt initial=init->random;gh_game_mt expected=initial;
+  for(unsigned i=0;i<2;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  for(unsigned bad=4;;--bad){
+   if(bad==4)held->attach_stage=4;
+   if(bad==3)p[0x17ac]=13;
+   if(bad==2)m->original_call.candidate_offset+=4;
+   if(bad==1)p[0x3ac]^=0x10u;
+   gh_enemy202_hit_call kick={0};
+   int rc=gh_enemy202_hit_0020a178(&kick,enemy,&player->view,3,&pc);
+   if(bad){
+    CHECK(rc&&!kick.phase&&!memcmp(&initial,&init->random,sizeof(initial)));
+    held->attach_stage=5;p[0x17ac]=2;m->original_call.candidate_offset=word(land+4);p[0x3ac]=8;
+    continue;
+   }
+   if(rc)fprintf(stderr,"MD1 landed pc%X phase%u prior%u flags%X time%f\n",pc,kick.phase,word(p+0x17ac),word(p+0x16d4),m->sequence_time);
+   CHECK(!rc&&kick.phase==5&&kick.reacted&&!death_half(p+0x54a)&&!word(p+0x17ac)&&
+      word(p+0x17b4)==12&&word(p+0x2f4)==0x701&&!memcmp(&expected,&init->random,sizeof(expected)));
+   CHECK(!gh_enemy202_hit_0020a178(&kick,enemy,&player->view,3,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   p[0x17b0]=14;p[0x17ca]=9;
+   CHECK(gh_enemy_em03_unarmed_knockdown(enemy,&player->view));
+   move=(gh_enemy202_move){.stage=8,.impact_bindings=impact};
+   result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
+   CHECK(move.pending_ai_pc==0x253de8&&move.state1_phase>=7&&
+      move.reaction_resource_offset==0x5e0&&!memcmp(&expected,&init->random,sizeof(expected)));
+   break;
+  }
  }
  if(!detach){
   CHECK(p[0x436]&&(death_half(p+0x3ac)&0x200));

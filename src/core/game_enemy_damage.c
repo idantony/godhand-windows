@@ -2457,12 +2457,18 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
  const gh_enemy_entry *e=&enemy->entry;
  const gh_actor_motion *m=&enemy->motion.motion;
  const int md0=e->request.dependency_kind==0x200;
+ /* 25E630 may have released 361 before the first 380 retake.
+  * The incoming hit can still hold the lethal HP. 20A524 will save
+  * zero on this contact and its retries. */
+ const int released=e->b.work&&e->b.work->room==0x101&&!enemy->timers.room_weapon_drop_stage&&
+    gh_registered_em03_loose361(e,gh_enemy_timers_loose_weapon_runtime(&enemy->timers));
  const int md1_ground=e->request.dependency_kind==0x203&&word(p+0x16d0)==0x04200002u&&
-    !word(p+0x17ac)&&half(p+0x3ac)==0x208;
+    (!word(p+0x17ac)||released)&&half(p+0x3ac)==0x208;
+ if(enemy->timers.loose&&!(released&&md1_ground))return 0;
  if(!e->b.work||(!md1_ground&&e->b.work->room!=0x105)||e->request.dependency_flags||
     word(p+0x564)!=e->request.dependency_kind||half(p+0x54a)||word(p+0x17b4)!=12||
     word(p+0x17ac)>(move?0u:12u)||word(p+0x17ac)>half(p+0x548)||word(p+0x6ec)||
-    word(p+0x16d4)!=0x08000000u||p[0x17c3]>1||enemy->timers.held||enemy->timers.loose||
+    word(p+0x16d4)!=0x08000000u||p[0x17c3]>1||enemy->timers.held||
     gh_enemy_timers_room_weapon(&enemy->timers)||!gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
     !registered_player_ledger(enemy,&enemy->hitareas.units[0],player)||!owned_reaction_invocation(enemy))return 0;
  if(md0){
@@ -6984,7 +6990,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20B668 consumes a second draw at rank three, even when 20B6A0
      * later declines recovery because the previous HP is already zero. */
     const int md1_repeat=rank==3&&dependency==0x203&&word(p+0x16d0)==0x04200002u&&
-        !word(p+0x17ac)&&half(p+0x3ac)==0x208;
+        word(p+0x17ac)<=12&&half(p+0x3ac)==0x208;
     const int arena_landing=canonical_triangle&&(rank==2||md1_repeat)&&arena_landed_kick(enemy,p,player,0);
     const int ordinary_corpse=arena_landing||heat_ground||(canonical_triangle&&(rank==1||(rank==2&&rank_two_default_death_sample(enemy,player))))||
         (triangle&&(rank==1||rank==2)&&registered_md4_death_take(enemy,p,player));
