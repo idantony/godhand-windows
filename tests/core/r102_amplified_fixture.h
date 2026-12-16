@@ -208,6 +208,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  CHECK(!check_registered_md2_stunned_fall(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,17,0x9d0));
  CHECK(!check_registered_md2_stunned_fall(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,30,0x9d0));
  CHECK(!check_registered_md2_stunned_fall(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,27,0x9d0));
+ CHECK(!check_registered_md2_stunned_fall(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,27,0x9d8));
  CHECK(!check_registered_md2_stunned_fall(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,40,0xadc));
  CHECK(!check_registered_md2_stunned_fall(enemy,player,elf,elf_size,room_state,disc,room_bundle,navigation,40,0x9d8));
  CHECK(!check_registered_md2_getup(enemy,player,elf,elf_size));

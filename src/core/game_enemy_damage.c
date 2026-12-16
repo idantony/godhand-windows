@@ -977,6 +977,11 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  if(p[0x2f6]!=1||p[0x2f7]||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
     !owned_reaction_invocation(enemy)||r->file_extent<0xb4c)return 0;
+ /* The ABC fall can publish SEQ8 before the get-up handler. Both
+  * ranks take the 20B528 ground path and consume one 20B630 draw.
+  * Check the completed sample before the rank-two lethal-only cases. */
+ if(state==0x0701&&word(p+0x2f4)==0x10701&&flags==0x218&&
+    arena_motion_sample(m,p,0xabc,5,3,flags))return MD2_GROUNDED_FALL;
  /* 20A524 replaces the last lethal HP with zero before 20B630.
   * The rank-two roll still belongs to this second grounded Take. */
  if(rank==2){
@@ -988,11 +993,6 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  }
  if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208))
     return md2_getup_row(enemy)?MD2_GETUP:0;
- /* The ABC fall itself can publish SEQ8 before the get-up handler.
-  * 20B528 tests bit 8, while 20B7BC keeps 0701 only on bit 4. */
- if(state==0x0701&&flags==0x218&&m->blend_frames==5&&!m->flags&&
-    m->motion.offset==word(r->bytes+0xabc)&&m->sequence_offset==word(r->bytes+0xac0))
-    return MD2_GROUNDED_FALL;
  if(half(p+0x54a)||m->blend_frames!=5)return 0;
  const unsigned kind=state==0x0701&&(flags&0x12cu)==4?MD2_AIRBORNE:
     state==0x0102&&(flags&0x12cu)==8?MD2_LANDED:0;

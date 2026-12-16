@@ -178,17 +178,18 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
     * Start a new contact with elapsed cooldown, outside the frame scheduler. */
    CHECK(death_half(a+0x3ac)==0x218&&death_half(a+0x54a)==15);
    memset(a+0x54c,0,4);memset(a+0x17ca,0,2);
+   const unsigned rank=prior_row==0x9d8?2:1;
    gh_enemy202_hit_call again={0};expected=init->random;
    motion->original_call.release_previous=0;memcpy(before,a,bytes);
-   CHECK(gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc)&&!again.phase&&
+   CHECK(gh_enemy202_hit_0020a178(&again,enemy,&player->view,rank,&pc)&&!again.phase&&
     !memcmp(before,a,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
    motion->original_call.release_previous=1;
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-   CHECK(!gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc)&&again.phase==5&&again.reacted&&
+   CHECK(!gh_enemy202_hit_0020a178(&again,enemy,&player->view,rank,&pc)&&again.phase==5&&again.reacted&&
     word(a+0x2f4)==0x701&&death_half(a+0x54a)==3&&word(a+0x17ac)==15&&word(a+0x17b4)==12&&
     !memcmp(&expected,&init->random,sizeof(expected)));
    memcpy(before,a,bytes);
-   CHECK(!gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc)&&
+   CHECK(!gh_enemy202_hit_0020a178(&again,enemy,&player->view,rank,&pc)&&
     !memcmp(before,a,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
