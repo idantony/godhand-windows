@@ -3581,7 +3581,11 @@ int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
     if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
     if(word(p+0x564)==0x20a)
         return e->initialize.model.occurrence==2&&gh_actor_motion_registered_em0a_resource(&m->b)&&
-            !p[0x17bc]&&arena_motion_sample(m,p,0x828,10,0,0);
+            !p[0x17bc]&&(arena_motion_sample(m,p,0x828,10,0,0)||arena_motion_sample(m,p,0x838,10,0,0));
+    if(word(p+0x564)==0x202)
+        return e->initialize.model.occurrence==4&&p[0x17bc]==1&&
+            !enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage&&
+            arena_motion_sample(m,p,0x658,10,0,0);
     if(word(p+0x564)==0x200)
         return !e->initialize.model.occurrence&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
             p[0x17bc]==1&&arena_motion_sample(m,p,0x1b8,5,6,0x10);
@@ -4013,7 +4017,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
        (rank!=2||entry->b.init->heat[0x10]||!player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
         (int16_t)half(p+0x54a)<=20||half(p+0x17ca)||number(p+0x1740)>0||number(p+0x1734)>0||
         (word(p+0x564)==0x20a?
-         (word(p+0x2f4)!=0x10000||word(p+0x16d0)!=0x04200502||word(p+0x16d4)!=0x08000000):
+         (word(p+0x2f4)!=(arena_motion_sample(&enemy->motion.motion,p,0x838,10,0,0)?0x10700u:0x10000u)||
+          word(p+0x16d0)!=0x04200502||word(p+0x16d4)!=0x08000000):
+         word(p+0x564)==0x202?
+         (word(p+0x2f4)!=0x10700||word(p+0x16d0)!=0x24200502||word(p+0x16d4)!=0x08000000):
          word(p+0x564)==0x200?
          (word(p+0x2f4)!=0x14200||word(p+0x16d0)!=0x24200102||word(p+0x16d4)!=0x08000000):
          (word(p+0x2f4)!=0x11500||word(p+0x16d0)!=0x04200102||word(p+0x16d4)!=0x08000400))))
