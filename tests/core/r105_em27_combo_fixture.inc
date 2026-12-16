@@ -128,9 +128,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int mirrored_recoil=recoil&&!reinforcement&&(mirror||(counter>=3&&counter<=6)),escape=row==0x518;
  const int md2_recoil=row==0x9b0||row==0x9c0||row==0x9d0||row==0x9d8;
  const int md2_finish=(md2_recoil||row==0x918)&&!md2_heat&&!md2_exhaust&&triangle;
- const int late_dodge=placed_entry&&reinforcement&&(row==0x2e0||row==0x19c||row==0xb8)&&counter==6;
+ const int late_dodge=placed_entry&&reinforcement&&(recoil||row==0x19c||row==0xb8)&&counter==6;
+ const int secondary_evade=late_dodge&&row==0x2e8;
  const int projectile=power==20,md0_projectile=projectile&&row==0x1b8;
- const int md4_walk=projectile&&(row==0x648||row==0x658),md2_chase=projectile&&row==0x838;
+ const int md4_side=projectile&&(row==0x66c||row==0x674);
+ const int md4_walk=md4_side||(projectile&&(row==0x648||row==0x658)),md2_chase=projectile&&row==0x838;
  const int md4_projectile=md4_walk||(projectile&&(turn||row==0x69c)),falling_shot=projectile&&row==0x5e0;
  const int airborne=power==10&&row==0x69c;
  const int late_guard=reinforcement&&((row==0x7c4&&rank==2&&triangle&&!counter)||(projectile&&!md0_projectile&&!md4_projectile)||airborne);
@@ -199,6 +201,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   else if(md2_idle)sample=(interrupted){0x10000,124,148,12,0};
   else if(md2_chase)sample=(interrupted){0x10700,28,52,24,0};
   else if(falling_shot)sample=(interrupted){0x10701,0,0,12,0};
+  else if(md4_side)sample=(interrupted){0x1010900,34,54,20,0};
   else if(turn)sample=(interrupted){0x1010800,54,74,20,0};
   else if(md4_projectile)sample=(interrupted){md4_idle?0x10000:md4_walk?0x10700:0x11500,74,0,0,0};
   else sample=(interrupted){0x11500,50,50,12,0};
@@ -1311,14 +1314,18 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);
    expected=init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));
    if(placed_dodge)C(!gh_game_mt_next_0030f348(&expected,&draw));
-   if(!(draw&3u))break;
+   if(secondary_evade){
+    if(!(draw&3u))continue;
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    if((draw&31u)==3)break;
+   }else if(!(draw&3u))break;
   }
   gh_enemy202_move dodge={.stage=10,.pending_ai_pc=0x20fa64};
   C(!gh_enemy202_hit_0020a178(&dodge.damage,enemy,&player,rank,&pc)&&
-    dodge.damage.phase==5&&!dodge.damage.reacted&&word(a+0x2f4)==0x7000&&
+    dodge.damage.phase==5&&!dodge.damage.reacted&&word(a+0x2f4)==(secondary_evade?0xa00:0x7000)&&
     word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp&&word(a+0x17b4)==12&&
     !memcmp(&expected,&init->random,sizeof(expected)));
-  /* Move clears the turn bit before dispatching the selected 70. */
+  /* Move clears the turn bit before dispatching the selected response. */
   put(a+0x16d4,0x08000000);
   if(placed_dodge){
    if(placed_swing){
@@ -1327,7 +1334,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     put(a+0x430,0);C(!gh_enemy_em00_attack_counter_sample(enemy,a));memcpy(a+0x430,&(float){sample_time+1},4);
    }
    gh_enemy202_move bad=dodge;m->original_call.flags^=2;
-   C(gh_enemy202_move_00208be0(&bad,enemy,&player,elf,elfBytes)&&bad.frontier==0x23e6b0&&
+   C(gh_enemy202_move_00208be0(&bad,enemy,&player,elf,elfBytes)&&bad.frontier==(secondary_evade?0x214de0:0x23e6b0)&&
      !memcmp(&expected,&init->random,sizeof(expected)));
    m->original_call.flags^=2;
   }else{
@@ -1338,6 +1345,22 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   m->b.effect=turn_release;m->b.context=&release;
   memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
   int result=gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes);
+  if(secondary_evade){
+   gh_actor_motion_call *call=&dodge.substate67_motion;
+   if(dodge.frontier!=0x306200)fprintf(stderr,"counter0A start pc%X stage%u\n",dodge.frontier,dodge.substate67_stage);
+   C(result&&dodge.frontier==0x306200&&call->start_frame_bits==0x40a00000&&call->flags==0x40&&
+     call->blend_frames==3&&call->motion_offset==word(resource->bytes+0xec)&&release.sentinel_calls==1&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   call->candidate_offset++;
+   C(gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes)&&dodge.frontier==0x214de0&&release.sentinel_calls==1);
+   call->candidate_offset--;release.pause=0;
+   result=gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes);
+   if(dodge.frontier!=0x26ef60)fprintf(stderr,"counter0A retry pc%X stage%u\n",dodge.frontier,dodge.substate67_stage);
+   C(result&&dodge.frontier==0x26ef60&&release.sentinel_calls==2&&word(a+0x2f4)==0x10a00&&
+     m->original_call.complete&&m->sequence_offset==word(resource->bytes+0xf0)&&m->sequence_time==5);
+   put(score,old_score);
+   goto release_contact;
+  }
   if(dodge.frontier!=0x306200)fprintf(stderr,"counter70 start pc%X ai%X stage%u selector%u\n",dodge.frontier,dodge.pending_ai_pc,dodge.substate67_stage,a[0x17b8]);
   C(result&&dodge.frontier==0x306200&&dodge.reaction_resource_offset==0x3ac&&release.sentinel_calls==1&&
     !gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));

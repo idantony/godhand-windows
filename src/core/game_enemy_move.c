@@ -8792,6 +8792,8 @@ static int em00_front_recoil_sample(const gh_enemy202_move *s,const uint8_t *p)
         half(a+2)==m->motion.frames&&word(a+4)==0x10&&flags==(m->sequence_time>=half(a)?0x10:0);
 }
 
+static int wave_counter_entry(const gh_enemy202_move *,const uint8_t *,unsigned,int,int);
+
 static int em00_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
 {
     const unsigned power=word(p+0x17b4);
@@ -8799,6 +8801,14 @@ static int em00_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
      * MD1's 42E8C4 -> 20654C clears that selector. */
     if(p[0x2f7])return power&&power<=0x7fffu&&
         word(p+0x17ac)==half(p+0x54a)+power&&em00_front_recoil_sample(s,p);
+    /* Give12 can miss 20D398 and take the secondary 20CD00 draw.
+     * Both refund HP and retain the very same front recoil and Take.
+     * Only the selected 0A00 seeks five frames into the rear evade. */
+    if(power==12&&s->runtime.entry->b.work->room==0x105)
+        return s->runtime.entry->request.entry_number&&word(p+0x16d0)==0x24200102u&&
+            word(p+0x16d4)==0x08000000u&&s->runtime.motion->blend_frames==2&&
+            gh_actor_motion_registered_md0_wave_counter(&s->runtime.motion->b)&&
+            wave_counter_entry(s,p,heat_category(s),1,0);
     /* 20CEE8's ordinary Give07 counter restores HP and seeks frame five. */
     const gh_actor_motion *m=s->runtime.motion;
     uint16_t count,flags;
