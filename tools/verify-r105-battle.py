@@ -7,6 +7,8 @@ import argparse
 from collections import defaultdict
 import hashlib
 import json
+import math
+import struct
 from pathlib import Path
 
 
@@ -124,7 +126,67 @@ def first_defeat(room, rosters, actors, start, stop):
     return result
 
 
-def verify(folder, *, require_first_defeat=False, r102_order=None):
+def check_street_gate(events, room, actors, samples, credits, stop):
+    """New Game trace. The stage task finishes while the panels still move."""
+    require(len(credits) == 6 and events and events[0]["event"] == "trigger", "missing gate trigger")
+    trigger = events[0]
+    t = trigger["frame_clock"]
+    end = t + 51
+    state = trigger["player_state"]
+    require(trigger["player15f4"] & 0x400 or (state & 0xff) == 0 and (state >> 8 & 0xff) < 4,
+            "invalid player state at gate")
+    require(t in room and t - 1 in room and end <= stop and credits[-1]["credited"] <= t
+            and room[t]["area15_known"] and room[t]["area15_inside"] and trigger["area_id"] == 15
+            and trigger["defeated"] == room[t]["defeats"] == 6
+            and (trigger["dead2"] or trigger["dead16"])
+            and all(trigger[key] == room[t][key] for key in ("dead2", "dead16"))
+            and not room[t - 1]["door_bit29"]
+            and all(room[i]["door_bit29"] for i in range(t, stop + 1)), "unverified gate transition")
+    arrivals = {25: 0x202, 26: 0x203, 10: 0x200, 19: 0x20a, 63: 0x2ad}
+    expected = [("trigger", t), ("split_task_started", t)] + [("stamp_set", t)] * len(arrivals)
+    expected += [(event, t + 1) for event in ("split_begin", "collision_disabled", "panels_begin")]
+    for step in range(1, 51):
+        if step == 45:
+            expected.append(("gate_end", t + 44))
+        expected.append(("panels_move", t + step))
+    expected += [(event, end) for event in ("panels_end", "retire_mark", "split_end")]
+    require([(e["event"], e["frame_clock"]) for e in events] == expected
+            and all(e["room_epoch"] == room[t]["epoch"] and e["pc"] == e["result"] == 0
+                    for e in events), "incomplete gate tasks")
+    require([e["stamp"] for e in events if e["event"] == "stamp_set" and e["actor_present"]]
+            == list(arrivals), "unconfirmed arrival")
+    before = {a["stamp"] for a in actors[t - 1].values()}
+    new = [a for a in actors[t].values() if a["stamp"] not in before]
+    require(len(new) == len(arrivals) and {a["stamp"]: a["dependency"] for a in new} == arrivals
+            and all(a["kind"] == (0x2ad if a["stamp"] == 63 else 0x202) for a in new),
+            "gate roster differs")
+    require(next(e for e in events if e["event"] == "collision_disabled")["changed_triangles"] > 0,
+            "unchanged gate collision")
+
+    def panels(event):
+        x = tuple(struct.unpack("<f", struct.pack("<I", event[k + "_x_bits"]))[0]
+                  for k in ("left", "right"))
+        require(all(map(math.isfinite, x)), "non-finite panel position")
+        return x
+
+    previous = panels(next(e for e in events if e["event"] == "panels_begin"))
+    for i, e in enumerate((e for e in events if e["event"] == "panels_move"), 1):
+        current = panels(e)
+        require(e["step"] == i and current[0] < previous[0] and current[1] > previous[1],
+                "invalid panel motion")
+        previous = current
+    require(events[-3]["step"] == 50 and panels(events[-3]) == previous, "wrong final panel position")
+    held = [s for s in samples if s["room"] == 0x102 and t <= s["tick"] <= t + 45]
+    require(len(held) == 46 and all(s["tick"] == t + i and s["move"] == held[0]["move"] + (i == 45)
+            and s["offset"] == i % 45 for i, s in enumerate(held)),
+            "gate controller timing changed")
+    return dict(trigger=t, panels_complete=end, spawned=list(arrivals), held_updates=44)
+
+
+def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False):
+    if r102_gate:
+        require(not require_first_defeat and not r102_order, "select one R102 profile")
+        r102_order = [11, 16, 2, 8, 3, 23]
     launch = folder / "launch.json"
     result = folder / "verification.json"
     l = json.loads(launch.read_bytes())
@@ -166,12 +228,15 @@ def verify(folder, *, require_first_defeat=False, r102_order=None):
     trace = hashlib.sha256()
     ticks, rosters, rows = {}, {}, defaultdict(dict)
     room102, roster102, rows102 = {}, {}, defaultdict(dict)
-    spawned, created = [], []
+    spawned, created, gate_events = [], [], []
     pads, offset = 0, 0
     with (folder / "stderr.log").open("rb") as stream:
         for line in stream:
             trace.update(line)
             tag, _, payload = line.partition(b" ")
+            if r102_gate and tag == b"QA_R102_GATE_TRACE":
+                gate_events.append(json.loads(payload))
+                continue
             if tag in (b"QA_TRANSFORM_REQUEST", b"QA_TRANSFORM_FACTORY_RETURN"):
                 (spawned if tag == b"QA_TRANSFORM_REQUEST" else created).append(json.loads(payload))
                 continue
@@ -299,7 +364,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None):
     if require_first_defeat:
         require(walk and walk in room102, "missing R102 entry for battle")
         defeat = first_defeat(room102, roster102, rows102, walk, stop)
-    return dict(scope="CPU combat replay", verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
+    gate = check_street_gate(gate_events, room102, rows102, samples, credited, stop) if r102_gate else None
+    return dict(scope="CPU combat replay", r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
                 trace=trace.hexdigest(), pad=l["tape_sha256"], moves=consumed, unused_moves=inputs["planned"] - consumed,
                 arrival_r102=walk, r102_samples=sum(a["room"] == 0x102 for a in samples),
                 actors=actors, money=wallet,
@@ -314,6 +380,8 @@ if __name__ == "__main__":
     group.add_argument("--r102-defeats", type=int, nargs="+", metavar="STAMP",
                        help="require these R102 credits in order, gate flags and actual removals")
     group.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
+    group.add_argument("--r102-gate", action="store_true",
+                       help="verify the six-credit New Game route and gate trace through panel retirement")
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
-                            r102_order=args.r102_defeats), indent=2))
+                            r102_order=args.r102_defeats, r102_gate=args.r102_gate), indent=2))

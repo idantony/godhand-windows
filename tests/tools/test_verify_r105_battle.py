@@ -1,5 +1,6 @@
 """Unit tests for the physical menu route. No game data is required."""
 import importlib.util
+import struct
 from pathlib import Path
 import tempfile
 import unittest
@@ -89,6 +90,71 @@ class ContinueEvidence(unittest.TestCase):
                 CHECK.check_pads(folder, inputs, [samples[0], *samples[2:]], True)
             with self.assertRaises(ValueError):
                 CHECK.check_pads(folder, dict(inputs, consumed=2, last=samples[1]), samples[:2], True)
+
+
+class StreetGateEvidence(unittest.TestCase):
+    def setUp(self):
+        self.room = {t: dict(epoch=7, defeats=6, dead2=True, dead16=True,
+                              door_bit29=t >= 20, area15_known=True, area15_inside=t == 20)
+                     for t in range(19, 73)}
+        self.events = []
+        self.actors = {19: {}, 20: {}}
+        self.pads = [dict(room=0x102, tick=i + 20, move=3 + (i == 45), offset=i % 45) for i in range(46)]
+
+        def log(event, tick, **fields):
+            self.events.append(dict(event=event, frame_clock=tick, room_epoch=7, pc=0, result=0, **fields))
+
+        def panels(n):
+            def bits(x):
+                return struct.unpack("<I", struct.pack("<f", x))[0]
+            return dict(left_x_bits=bits(-n), right_x_bits=bits(n))
+
+        log("trigger", 20, area_id=15, defeated=6, dead2=1, dead16=1, player_state=0x10200, player15f4=0)
+        log("split_task_started", 20)
+        for s, dep in ((25, 0x202), (26, 0x203), (10, 0x200), (19, 0x20a), (63, 0x2ad)):
+            log("stamp_set", 20, stamp=s, actor_present=1)
+            self.actors[20][s] = dict(stamp=s, kind=0x2ad if s == 63 else 0x202, dependency=dep)
+        log("split_begin", 21)
+        log("collision_disabled", 21, changed_triangles=1)
+        log("panels_begin", 21, **panels(0))
+        for n in range(1, 51):
+            log("panels_move", 20 + n, step=n, **panels(n))
+            if n == 44:
+                log("gate_end", 64)
+        log("panels_end", 71, step=50, **panels(50))
+        log("retire_mark", 71)
+        log("split_end", 71)
+
+    def check(self):
+        return CHECK.check_street_gate(self.events, self.room, self.actors, self.pads,
+                                       [dict(credited=t) for t in range(10, 16)], 72)
+
+    def test_completed_gate_requires_both_tasks_and_every_panel_step(self):
+        self.assertEqual(self.check()["panels_complete"], 71)
+        for i, key, value in [(0, "defeated", 5), (0, "player_state", 0x10900), (2, "actor_present", 0), (8, "changed_triangles", 0),
+                              (13, "step", 2), (29, "left_x_bits", 0), (59, "room_epoch", 8),
+                              (61, "right_x_bits", 0), (63, "pc", 42)]:
+            with self.subTest(i=i, key=key):
+                old = self.events[i][key]
+                self.events[i][key] = value
+                with self.assertRaises(ValueError):
+                    self.check()
+                self.events[i][key] = old
+        self.events.pop()
+        with self.assertRaises(ValueError):
+            self.check()
+
+    def test_gate_rejects_unrelated_spawn_and_wrong_move_clock(self):
+        for record, key, value in [(self.actors[20][26], "dependency", 0x202),
+                                   (self.room[20], "area15_inside", False),
+                                   (self.room[55], "door_bit29", False),
+                                   (self.pads[40], "move", 4), (self.pads[45], "offset", 45)]:
+            with self.subTest(key=key):
+                old = record[key]
+                record[key] = value
+                with self.assertRaises(ValueError):
+                    self.check()
+                record[key] = old
 
 
 if __name__ == "__main__":
