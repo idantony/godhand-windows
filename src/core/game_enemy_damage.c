@@ -2518,7 +2518,10 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
         (arena_motion_sample_flags(&enemy->motion.motion,p,0x380,5,2u*p[0x17c3],1,0x208)||
          arena_motion_sample_flags(&enemy->motion.motion,p,0x388,5,2u*p[0x17c3],1,0x208))))):
      word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
-     (word(p+0x16d0)==0x04200002u&&word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
+     ((word(p+0x16d0)==0x04200002u||
+       (word(p+0x16d0)==0x24200102u&&entry->b.work&&entry->b.work->room==0x105&&
+        arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))&&
+      word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
       (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
       /* 4B's 50C windup acquires SEQ100 after the early grab window. */
       (md0_attack_sample(&enemy->motion.motion,p,0,1,half(p+0x3ac))||

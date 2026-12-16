@@ -299,7 +299,7 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
        !gh_enemy_entry_model_is_registered(&entry->initialize.model.model)||
        entry->object.view.bytes!=p||entry->request.object_kind!=0x202||
        entry->request.dependency_kind!=0x20a||word(p+0x564)!=0x20a||
-       half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
+       half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
        word(p+0x6ec)||s->enemy->timers.held||s->enemy->timers.room_weapon_handle||
        s->enemy->timers.room_weapon_stage)return 0;
     const gh_object_view *resource=&entry->resource;
@@ -309,6 +309,18 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent)return 0;
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0d8,4);
     if(!leaf||word(leaf)!=0x24dd3c)return 0;
+    /* 24E020 retains the mirror chosen by 259C08. The outgoing
+     * flip owns the first Take, then the completed hurt call owns it. */
+    if(p[0x17c3]){
+        if(!entry->b.work||entry->b.work->room!=0x105||!positive_hp(p)||
+           word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+24u||
+           word(p+0x17ac)>half(p+0x548)||!gh_actor_motion_registered_em0a_resource(&motion->b)||
+           !gh_enemy_entry_model_has_registered_resource(motion->b.model))return 0;
+        if(!p[0x2f6]){
+            if(half(p+0x3ac)!=0x10||!completed_registered_motion_call(s,0,3,2)||
+               !bound_recovery_row(s,0xb2c)||!gh_actor_motion_arena_md2_flip_sample(motion,p))return 0;
+        }else if(!completed_registered_motion_call(s,0,2,2))return 0;
+    }
     if(!p[0x2f6]){
         const gh_title_player_view *source=NULL;
         if((!gh_enemy_em0a_triangle_take(s->enemy,p)&&!registered_md2_square_front(s,p))||
