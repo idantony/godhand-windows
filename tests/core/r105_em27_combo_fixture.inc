@@ -637,6 +637,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
     (word(a+0x548)>>16)==hp&&!word(a+0x16e8)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
   m->original_call.flags^=2;
+  if(triangle){
+   put(a+0x3ac,flags[frame]^0x10u);
+   C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
+     (word(a+0x548)>>16)==hp&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+   put(a+0x3ac,flags[frame]);
+  }
  }
  for(unsigned bad=0;(!recoil||!triangle)&&bad<(grab||recoil?11u:8u);bad++){
   if(incoming_6b&&bad==0)m->original_call.release_previous=1;

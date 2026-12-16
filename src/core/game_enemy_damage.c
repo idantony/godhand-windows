@@ -1371,7 +1371,7 @@ static int r105_second_recoil_kick(const gh_enemy_actor *enemy,const uint8_t *p,
 {
  const unsigned hp=half(p+0x54a);
  return word(p+0x2f4)==0x10101&&owned_reaction_invocation(enemy)&&p[0x17c3]<=1&&
-    !half(p+0x3ac)&&front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,0,2u*p[0x17c3])&&
+    front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3])&&
     (word(p+0x16d4)&~1u)==0x08000000u&&isfinite(number(p+0x17cc))&&
     card_behavior(p,number(p+0x17cc)>0?0x04200082u:0x04200002u)&&
     number(p+0x1734)<=0&&number(p+0x1740)<=0&&
@@ -1617,9 +1617,10 @@ static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p
  const unsigned flags=half(p+0x3ac),status=word(p+0x16d4);
  if(m->blend_frames==10)return !(flags&~0x8d0u)&&(status&~0x400u)==0x08000000u&&
     (md0_attack_sample(m,p,0,1,flags)||md0_grab_windup(m,p));
- if(flags||status!=0x08000000u)return 0;
- return front_recoil_pair_flags(m,p,0x2e0,0,2u*p[0x17c3])||
-    arena_motion_sample_flags(m,p,0xdc,5,m->flags,0,0)||
+ if(status!=0x08000000u)return 0;
+ if(m->blend_frames==2)return front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
+ if(flags)return 0;
+ return arena_motion_sample_flags(m,p,0xdc,5,m->flags,0,0)||
     arena_motion_sample_flags(m,p,0xe4,5,m->flags,0,0);
 }
 
