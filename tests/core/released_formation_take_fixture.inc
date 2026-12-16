@@ -87,6 +87,35 @@ static int verify_released_formation_take(const gh_enemy_actor_bindings *b,gh_en
   CHECK(!step&&!ended&&m->sequence_time==sample&&advanced&&!memcmp(p+0x41c,&m->sequence_time,4)&&death_half(p+0x3ac)==0x900);
  }
  const gh_actor_motion issued=*m;
+ if(swing){
+  /* Retain the factory swing through standing death. Stop inside 1CF4A8
+   * on a bad hand index so the same actor can run the nonlethal Take. */
+  const uint32_t hand=held->model.external_parent_index;
+  const uint32_t state=word(p+0x2f4),hp=word(p+0x548);
+  const gh_game_mt before=init->random;
+  held->model.external_parent_index=hand+1;
+  for(unsigned fault=0;fault<6;fault++){
+   memcpy(p+0x2f4,&(uint32_t){fault==1?0x102:2},4);
+   memcpy(p+0x54a,&(uint16_t){0},2);
+   if(fault==2)m->b.borrowed_resource_snapshot_known=1;
+   if(fault==3)m->original_call.release_previous=0;
+   if(fault==4)p[0x17c3]=1;
+   gh_enemy202_move probe={.stage=8,.dispatch_pc=0x25e600};
+   if(fault==5){probe.wait_resource=enemy->entry.resource.source;probe.wait_resource.generation++;}
+   const unsigned expected_pc=fault==3?0x25e600u:fault?0x26b1e8u:0x1cf4a8u;
+   for(unsigned retry=0;retry<2;retry++){
+    const gh_actor_motion_status rc=gh_enemy202_move_00208be0(&probe,enemy,&player->view,elf,elf_size);
+    if(!rc||probe.frontier!=expected_pc)
+      fprintf(stderr,"MD4 death row%X fault%u status%d pc%X\n",row,fault,rc,probe.frontier);
+    CHECK(rc&&probe.frontier==expected_pc&&!probe.death_phase&&
+      !enemy->timers.room_weapon_drop_stage&&gh_enemy_timers_held_weapon(&enemy->timers)==held&&
+      held->model.external_owner==held&&!memcmp(&before,&init->random,sizeof(before)));
+   }
+   *m=issued;p[0x17c3]=0;
+  }
+  held->model.external_parent_index=hand;enemy->timers.frontier=0;
+  memcpy(p+0x2f4,&state,4);memcpy(p+0x548,&hp,4);
+ }
  const gh_enemy_request request=enemy->entry.request;const gh_actor_model *identity=enemy->entry.initialize.model.model.native_identity;
  uint8_t take[0x64];memcpy(take,body->bytes,sizeof(take));const uint32_t hp=word(p+0x548),state=word(p+0x2f4);
  for(unsigned bad=0;bad<(square?19u:held?12u:9u);++bad){

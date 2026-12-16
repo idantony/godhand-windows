@@ -983,6 +983,25 @@ static int arena_md2_standing_death_retry(const gh_enemy202_move *s,const uint8_
         bound_recovery_row(s,row);
 }
 
+/* 25E630 precedes the mode-2 substate table. A lethal standing hit
+ * can leave 21FD50's swing bound, just as a landing retains 253DE8's
+ * fall. The typed drop validates the live attachment again on resume. */
+static int registered_equipped_death(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!registered_default_death_owner(s,p)||s->runtime.timers!=&s->enemy->timers||
+       half(p+0x54a)||p[0x17c3]>1)return 0;
+    const gh_enemy_entry *entry=s->runtime.entry;
+    if(entry->request.dependency_kind==0x203)
+        return registered_md1_recovery(s,p)&&word(p+0x2f4)==0x102&&(half(p+0x3ac)&0x10u)&&
+            bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)&&
+            completed_registered_motion_call(s,0,5,2*p[0x17c3]);
+    return entry->request.dependency_kind==0x202&&!entry->request.dependency_flags&&
+        word(p+0x564)==0x202&&word(p+0x2f4)==2&&!word(p+0x6f0)&&!word(p+0x708)&&
+        !invalid_registered_motion_witness(s)&&own_motion_resource(&s->runtime.motion->b)&&
+        same_wait_resource(s,entry)&&(bound_recovery_row(s,0x474)||bound_recovery_row(s,0x4a4))&&
+        completed_registered_motion_call(s,0,3,2*p[0x17c3]);
+}
+
 static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -1047,13 +1066,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
          * no guest 6EC pointer. A retry after detach must finish 1CF4A8. */
         if(word(p+0x6ec))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         if(runtime->timers&&runtime->timers->held){
-            /* 253E6C's draw can leave the original attachment in place.
-             * 25E630 always drops it. Retry the same typed 1CF4A8 even
-             * after detach has already cleared the parent link. */
-            if(!registered_md1_recovery(s,p)||!registered_default_death_owner(s,p)||
-               word(p+0x2f4)!=0x102||half(p+0x54a)||!(half(p+0x3ac)&0x10u)||
-               !bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)||
-               !completed_registered_motion_call(s,0,5,2*p[0x17c3]))
+            if(!registered_equipped_death(s,p))
                 return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
             const gh_actor_motion_status drop=gh_enemy_timers_drop_equipped_0026b1e8(
                 &enemy->timers,&enemy->entry,enemy->b.actors,&pc);
