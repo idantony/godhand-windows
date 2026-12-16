@@ -191,7 +191,7 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
  if(!normal)transform_plain_punch_checks(e,finish,b,&player.view,base_power,save,thresholds);
  transform_standing_lethal_checks(e,finish,&player.view,base_power,normal,save,thresholds);
  if(normal&&base_power==4)transform_expired_counter_checks(e,finish,&player.view,thresholds);
- for(unsigned attack=0;attack<(normal?3u:4u);++attack)for(unsigned amplified=0;amplified<2;++amplified)
+ for(unsigned attack=0;attack<(normal?3u:6u);++attack)for(unsigned amplified=0;amplified<2;++amplified)
  for(unsigned selector=0;selector<3;++selector){
   if(normal&&!amplified)continue;
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
@@ -204,6 +204,11 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
   if(attack==3){
    tf_put(a+0x2f4,0x31600);tf_put(a+0x16d0,0x04300102);tf_put(a+0x16d4,0x08100000);
    tf_put(player_bytes+0x2f4,0x10001);tf_put(player_bytes+0x15f4,0x10);
+  }
+  if(attack>=4){
+   tf_put(a+0x16d0,0x04200502);tf_put(a+0x16d4,0x08100000);
+   tf_put(player_bytes+0x2f4,attack==4?0x01000600:0x02010600);
+   tf_put(player_bytes+0x15f4,0x410);
   }
   const uint16_t seq=attack==3?(amplified?0x9c1:0x8c1):amplified?0x940:0;
   memcpy(a+0x3ac,&seq,2);memset(a+0x17ca,0,2);a[0x17bc]=(uint8_t)selector;
@@ -279,6 +284,8 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
   TM_CHECK(first&&
     pc==0x131e10&&call.phase==17&&death_half(a+0x54a)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));
   uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));
+  /* Re-entry and post-Take still own this punch when PL00 returns to idle. */
+  if(attack==5)tf_put(player_bytes+0x2f4,0x10000);
   TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
     !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
   const gh_object_source_witness witness=e->resource.source;e->resource.source.generation++;

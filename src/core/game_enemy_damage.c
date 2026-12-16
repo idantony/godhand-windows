@@ -4794,11 +4794,11 @@ static int registered_transform_punch(const gh_enemy_entry *entry,
     /* 3BC7D0 and the two 10A408 sides for skills 0, 4, 10 and 13. */
     if(!((power==6&&program==10)||((power==3||power==4)&&program==100)))return 0;
     if(!entry->b.init->heat[0x10])return 1;
-    /* 1FDFD8 publishes both sides before either Move. The same Give
-     * survives a buffered punch and the player's own hit reaction. */
-    if(player->size<=0x1684||entry->b.init->heat[0x10]!=1||!(word(player->bytes+0x15f4)&0x10u))return 0;
-    const uint32_t action=word(player->bytes+0x2f4);
-    return action==0x0b00||action==0x10b00||action==0x10001;
+    /* 1FDFD8 publishes both sides before either Move. A buffered attack,
+     * hit reaction or dodge can replace PL00's action before 20A178
+     * reads the retained Give. Only the active Heat state is still live. */
+    return player->size>0x1684&&entry->b.init->heat[0x10]==1&&
+        (word(player->bytes+0x15f4)&0x10u);
 }
 /* 20A608 retains the doubled Give7 power even when 28FCB0 has
  * applied Heat. The registered PL00 contact excludes the separate 5FC boost.

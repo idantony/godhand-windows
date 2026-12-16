@@ -208,6 +208,18 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
             peer.bytes&&peer.size>=0x2f8?half(peer.bytes+0x2f4):0,s->substate67_stage,
             half(p+0x3ac),word(p+0x5f0),word(p+0x5f4),word(p+0x5f8),word(p+0x5fc));
     }
+    if(p&&view->size>=0x17cc&&half(p+0x2f4)==0x701&&s->enemy){
+        const gh_hitarea_object *body=&s->enemy->hitareas.units[0];
+        const gh_title_player_view *source=NULL;
+        const uint8_t *hit=s->enemy->hitareas.created[0]&&body->size>=0x64?body->bytes:NULL;
+        fprintf(stderr,"QA_KNOCKDOWN_STOP {\"pc\":\"%08X\",\"stamp\":%u,\"mirror\":%u,"
+            "\"timer16ec\":%u,\"timer17b0\":%u,\"timer17ca\":%u,\"selector17b8\":%u,"
+            "\"source_is_player\":%d,\"flags\":%u,\"bank\":%u,\"program\":%u,\"effect\":%u,\"power\":%u}\n",
+            pc,half(p+0x640),p[0x17c3],word(p+0x16ec),p[0x17b0],half(p+0x17ca),p[0x17b8],
+            hit&&s->player&&!gh_hitarea_object_last_hit_actor(body,&source)&&source==s->player,
+            hit?word(hit+0x60):0,hit?word(hit+0x40):0,hit?half(hit+0x44):0,
+            hit?half(hit+0x46):0,hit?word(hit+0x4c):0);
+    }
     const gh_actor_motion *death_motion=s->runtime.motion;
     const gh_actor_model *death_model=entry?&entry->initialize.model.model:NULL;
     const gh_actor_motion_invocation *death_call=death_motion?&death_motion->original_call:NULL;
