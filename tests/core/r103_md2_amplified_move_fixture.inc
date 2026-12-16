@@ -145,6 +145,7 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
     if(reverse.frontier!=0x26ef60)fprintf(stderr,"reverse status%u pc%08X stage%u state%X\n",opened,
         reverse.frontier,reverse.substate67_stage,word(p+0x2f4));
     CHECK(opened==GH_ACTOR_MOTION_UNSUPPORTED&&reverse.frontier==0x26ef60&&
+     !word(p+0x1870)&&word(p+0x1874)==20&&word(p+0x1878)==0x3e&&
      reverse.reaction_resource_offset==input&&word(p+0x2f4)==0x14400&&word(p+0x430)==0x3f800000&&
      m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&!m->flags);
    }

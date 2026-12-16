@@ -489,6 +489,22 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
       m->blend_frames==3&&m->flags==2*(draw&1u)&&a[0x17c3]==(draw&1u));
   else C(cue.calls==2);
   C(!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  if(triangle){
+   /* The two AT0 foes choose different kicks with the previous mirror
+    * retained. Neither fixed row consumes another random draw. */
+   const int reverse=stamp==5;
+   const unsigned kick=reverse?0x8fc:0x8f0;
+   put(a+0x2f4,reverse?0x4400:0x4500);a[0x17c3]=1;
+   gh_enemy202_move attack={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=reverse?0x231ac0:0x232500};
+   const int status=gh_enemy202_move_00208be0(&attack,enemy,&player,elf,elfBytes);
+   if(attack.frontier!=0x26ef60)fprintf(stderr,"MD2 follow %X pc%X stage%u state%X\n",row,attack.frontier,attack.substate67_stage,word(a+0x2f4));
+   C(status&&attack.frontier==0x26ef60&&attack.reaction_resource_offset==kick&&
+     m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==(reverse?3:10)&&
+     m->flags==2&&m->motion.offset==word(resource->bytes+kick)&&m->sequence_offset==word(resource->bytes+kick+4));
+   for(unsigned off=0x1870;off<=0x1884;off+=0x14)
+    C(word(a+off)==(reverse?0:0x29)&&word(a+off+4)==20&&word(a+off+8)==(reverse?0x3e:0x42));
+   C(!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
   put(score,old_score);
   goto release_contact;
  }
