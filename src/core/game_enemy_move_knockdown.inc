@@ -149,7 +149,7 @@ static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *
  const gh_actor_motion *m=s->runtime.motion;const gh_title_player_view *source=NULL;
  const int prior=grounded?
     (bound_recovery_row(s,0xabc)&&completed_registered_motion_call(s,0,5,0)):
-    ((bound_recovery_row(s,0x9d0)&&completed_registered_motion_call(s,0,2,0))||
+    (((bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8))&&completed_registered_motion_call(s,0,2,0))||
      (bound_recovery_row(s,0xadc)&&completed_registered_motion_call(s,0,3,0)));
  return prior&&!m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
     !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known&&

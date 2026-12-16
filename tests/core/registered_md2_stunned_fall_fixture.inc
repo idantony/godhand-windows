@@ -48,9 +48,9 @@ static int check_registered_md2_stunned_fall(gh_enemy_actor *enemy,gh_game_title
  md2_zero_move_sound sound={model,&entry->object.view,0,0};
  motion->b.effect=original_motion_release;motion->b.context=&release;
  motion->b.sound=md2_zero_move_cue;motion->b.sound_context=&sound;
- /* Issue and sample the actual prior caller: front9D0 at3 or original
+ /* Issue and sample the actual prior caller: front9D0/9D8 at3 or original
   * 2580B8 ADC at33. The real Give12 ledger below selects0701. */
- CHECK(prior_row==0x9d0||prior_row==0xadc);
+ CHECK(prior_row==0x9d0||prior_row==0x9d8||prior_row==0xadc);
  const unsigned prior_blend=prior_row==0xadc?3:2;
  const uint32_t sample_bits=prior_row==0xadc?0x42040000u:0x40400000u;
  memcpy(a+0x2f4,&(uint32_t){prior_row==0xadc?0x0f01u:0x0101u},4);a[0x17c3]=0;
