@@ -491,21 +491,37 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    gh_game_init_state *paused=malloc(sizeof(*paused));TM_CHECK(paused);*paused=*init;
    /* 21F5A4 can be interrupted inside or after the amplified window.
     * Compare the front-facing 23566C recovery to both counter draws. */
-   for(unsigned sample_kind=0;sample_kind<6;sample_kind++){
+   /* The bytes at 2F6 change from bind phase to sample phase. Landing
+    * ORs the old and new mirror bits for variants 0 and 1. */
+   static const struct {
+    unsigned bind,row,mirror,flags,blend,seq,time;
+   } cases[]={
+    {0x1500,0x1c44,0,0,10,0x940,15},{0x1500,0x1c44,1,2,10,0,30},
+    {0x4b00,0x1d90,0,0,10,16,0},{0x1500,0x1c44,1,2,10,0x940,15},
+    {0x101,0x1d08,0,0,2,0,2},{0x101,0x1d08,1,2,2,0x10,39},
+    {0x61200,0x1bc0,0,0,10,0,13},{0x61200,0x1bc0,1,2,10,0,13},
+    {0x6b00,0x1d68,0,0,10,0,32},{0x6b00,0x1d68,1,2,10,0,32},
+    {0x6b00,0x1d70,0,0,10,0,32},{0x6b00,0x1d70,1,2,10,0,32},
+    {0x41200,0x1bf0,0,2,2,0,2},{0x41200,0x1bf0,1,2,2,0,2},
+    {0x1041200,0x1c00,0,0,2,0,2},{0x1041200,0x1c00,0,2,2,0,2},
+    {0x2041200,0x1c10,0,0,2,0,2},{0x2041200,0x1c20,1,2,2,0,2},
+    {0x3041200,0x1c20,0,0,2,0,2},{0x3041200,0x1c10,1,2,2,0,2}
+   };
+   for(unsigned sample_kind=0;sample_kind<sizeof(cases)/sizeof(*cases);sample_kind++){
     gh_actor_motion attack=*prior;model->motion_owner=&attack;
-    const int grab=sample_kind==2,critical=!sample_kind,recoil=sample_kind>=4;
-    const unsigned row=recoil?0x1d08:grab?0x1d90:0x1c44,mirror=sample_kind&1u;
+    const unsigned row=cases[sample_kind].row,mirror=cases[sample_kind].mirror;
+    const int grab=row==0x1d90,critical=!sample_kind,recoil=row==0x1d08;
     const unsigned hp=recoil?(mirror?318u:306u):330u;
     *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
-    tf_put(a+0x2f4,recoil?0x101:grab?0x4b00:0x1500);a[0x17c3]=(uint8_t)mirror;
-    tf_put(a+0x16d4,recoil?0x08100000:0x08100400);a[0x17b9]=3;a[0x17ba]=0;a[0x17bd]=1;
+    tf_put(a+0x2f4,cases[sample_kind].bind);a[0x17c3]=(uint8_t)mirror;
+    tf_put(a+0x16d4,(grab||row==0x1c44)?0x08100400:0x08100000);a[0x17b9]=3;a[0x17ba]=0;a[0x17bd]=1;
     gh_actor_motion_call start={0};
     TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,&attack,&attack.b,
-      word(resource.bytes+row),word(resource.bytes+row+4),0,recoil?2:10,2u*mirror,1)&&
+      word(resource.bytes+row),word(resource.bytes+row+4),0,cases[sample_kind].blend,cases[sample_kind].flags,1)&&
       !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
-    tf_put(a+0x2f4,recoil?0x10101:grab?0x14b00:0x11500);
-    tf_put(a+0x3ac,recoil?(mirror?0x10:0):grab?16:sample_kind==1?0:0x940);
-    attack.sequence_time=recoil?(mirror?39:2):grab?0:sample_kind==1?30:15;
+    tf_put(a+0x2f4,cases[sample_kind].bind+0x10000);
+    tf_put(a+0x3ac,cases[sample_kind].seq);
+    attack.sequence_time=(float)cases[sample_kind].time;
     if(recoil){
      tf_put(a+0x548,(hp<<16)|330);tf_put(a+0x17ac,330);tf_put(a+0x17b4,330-hp);
      memcpy(a+0x17ca,&(uint16_t){7},2);

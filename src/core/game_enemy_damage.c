@@ -1002,10 +1002,10 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
 
 /* The owning C1 and its exact MOT/SEQ pair must still describe the
  * completed sample. The next frame in +430 may cross an interval boundary. */
-static int arena_motion_sample_pair(const gh_actor_motion *m,const uint8_t *p,
+static int motion_sample_data(const gh_actor_motion *m,const uint8_t *p,
     size_t row,size_t candidate,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
 {
- if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags!=call_flags||p[0x17c3]!=((call_flags&2u)>>1)||
+ if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags!=call_flags||
     m->step_stage||m->sequence_stage||m->sequence_pending||
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
  const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
@@ -1022,6 +1022,13 @@ static int arena_motion_sample_pair(const gh_actor_motion *m,const uint8_t *p,
     if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
  }
  return flags==expected;
+}
+
+static int arena_motion_sample_pair(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,size_t candidate,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
+{
+ return p[0x17c3]==((call_flags&2u)>>1)&&
+    motion_sample_data(m,p,row,candidate,blend,call_flags,count,expected);
 }
 
 static int arena_motion_sample_flags(const gh_actor_motion *m,const uint8_t *p,
@@ -5326,6 +5333,23 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
     if(!retained&&word(p+0x2f4)==0x10101&&word(p+0x16d4)==0x08100000u&&
        gh_actor_motion_bound_transform_front(m,1))
         return arena_motion_sample_flags(m,p,0x1d08,2,2u*p[0x17c3],1,half(p+0x3ac));
+    /* 218AF8 holds C1 after the retreat. 6B owns the two recovery
+     * clips. Both can take a fresh standing kick with SEQ flags clear. */
+    if(!retained&&word(p+0x16d4)==0x08100000u&&!half(p+0x3ac)){
+        const unsigned mirror=2u*p[0x17c3];
+        /* 21867C combines previous and current mirror for the first
+         * two landings. A sideways landing uses only the current side. */
+        if((word(p+0x2f4)&0x00ffffffu)==0x51200&&p[0x2f7]<4){
+            const size_t row=gh_actor_motion_transform_retreat_row(p[0x2f7],mirror,4);
+            return (m->flags==mirror||(p[0x2f7]<2&&m->flags==2))&&
+                motion_sample_data(m,p,row,row+4,2,m->flags,0,0);
+        }
+        if((word(p+0x2f4)&0x00ffffffu)==0x71200&&p[0x2f7]<4)
+            return arena_motion_sample_flags(m,p,0x1bc0,10,mirror,0,0);
+        if(word(p+0x2f4)==0x16b00&&gh_actor_motion_bound_transform_recovery(m))
+            return arena_motion_sample_flags(m,p,0x1d68,10,mirror,0,0)||
+                   arena_motion_sample_flags(m,p,0x1d70,10,mirror,0,0);
+    }
     if(word(p+0x16d4)!=0x08100400u)return 0;
     static const struct {uint32_t state;uint16_t row;uint8_t blend,count;} pairs[]={
         {0x11500,0x1c30,10,4},{0x11500,0x1c44,10,5},{0x14b00,0x1d90,10,2},
