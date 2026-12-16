@@ -1,3 +1,55 @@
+#include "frame_state.h"
+
+/* 292620 skips the direct spawn for 9C1. Stop at the native factory
+ * boundary to check both outcomes of the final currency override. */
+static void check_r105_indirect_reward(gh_enemy_actor *enemy,gh_title_player_view *player,
+ gh_room_state *room,const uint8_t *elf,size_t elf_bytes)
+{
+ gh_game_init_state *init=enemy->entry.b.init;
+ uint8_t *a=enemy->entry.object.view.bytes;
+ C(gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(a+0x560)==0x9c1&&!(word(a+0x548)>>16));
+ put(a+0x2f4,0x202);put(init->enemies+0x5a8,0);
+ for(unsigned currency=0;currency<=1;currency++){
+  put(a+0x16d4,0x08000000);put(init->enemies+0x534,31);
+  gh_game_mt expected;uint32_t draw;
+  for(unsigned seed=0;;seed++){
+   C(seed<1024);
+   gh_game_mt_seed_0030f2b0(&init->random,seed);
+   expected=init->random;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   const uint32_t pick=gh_frame_unit_bits_0030f518_word(draw);
+   if(pick<0x3f59999a||pick>=0x3f666666)continue; /* 3E2, no subdraw */
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if((gh_frame_unit_bits_0030f518_word(draw)>=0x3f400000)==currency)break;
+  }
+  const uint16_t kind=currency?0x3c3:0x3e2;
+  gh_enemy202_move move={.stage=8,.death_phase=1,.dispatch_pc=0x25e600,
+     .pending_ai_pc=0x25f1f0,.death_fade_phase=4};
+  C(!gh_enemy202_move_bind_room_state(&move,room));
+  for(unsigned attempt=0;attempt<2;attempt++){
+   const int status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
+   if(move.frontier!=0x30fa98)fprintf(stderr,"R105 indirect reward pc%X phase%u item%X\n",
+       move.frontier,move.death_fade_phase,move.death_item);
+   C(status==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x30fa98&&
+     move.death_drop_registered&&move.death_item==kind&&move.death_drop.selected_kind==kind&&
+     gh_enemy202_move_has_selected_fallback_drop(&move,enemy,kind)&&
+     !gh_enemy202_move_has_selected_currency_drop(&move,enemy,kind)&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&word(init->enemies+0x534)==31);
+  }
+  for(unsigned bad=0;bad<3;bad++){
+   if(!bad)put(a+0x560,0x3c3);
+   if(bad==1)enemy->entry.resource.source.generation++;
+   if(bad==2)enemy->entry.published=0;
+   C(!gh_enemy202_move_has_selected_fallback_drop(&move,enemy,kind));
+   C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&move.death_item==kind);
+   put(a+0x560,0x9c1);enemy->entry.published=1;
+   if(bad==1)enemy->entry.resource.source.generation--;
+  }
+ }
+ puts("PASS R105 indirect 9C1 selection, override, stale owner and retry without redraw");
+}
+
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
 enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
@@ -558,6 +610,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     if(res)fprintf(stderr,"CARD_FALL landed result%d pc%X phase%u\n",res,pc,landed.phase);
     C(!res&&landed.phase==5&&landed.reacted&&word(a+0x2f4)==0x701&&!word(a+0x17ac)&&
       !(word(a+0x548)>>16)&&gh_enemy_r105_kick_fall(enemy)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   }
+   if(indirect){
+    check_r105_indirect_reward(enemy,&player,room,elf,elfBytes);
+    goto release_contact;
    }
    gh_enemy202_move fade={.enemy=enemy,.runtime={.entry=&enemy->entry},.stage=8,
      .dispatch_pc=0x25e600,.pending_ai_pc=0x25f1f0,.death_fade_phase=16,.death_item=0x3c3};

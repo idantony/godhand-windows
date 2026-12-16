@@ -101,11 +101,13 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_title_player_view *actor=&entry->object.view;
     const gh_actor_model *model=&entry->initialize.model.model;
-    return (gh_enemy_entry_model_is_default_counter(model)||
+    const int indirect=entry->exchange_item==0x9c1&&gh_enemy_entry_has_exchange_item(entry)&&
+        gh_enemy_entry_model_is_r105_em27(model);
+    return (indirect||gh_enemy_entry_model_is_default_counter(model)||
         (registered_md2_drop_domain(s)&&gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)))&&
         gh_enemy_entry_model_has_registered_resource(model)&&s->runtime.motion->b.model==model&&
         actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
-        !actor->bytes[0x2f7]&&!half(actor->bytes+0x54a)&&word(actor->bytes+0x560)==0xffff&&
+        !actor->bytes[0x2f7]&&!half(actor->bytes+0x54a)&&(indirect||word(actor->bytes+0x560)==0xffff)&&
         (word(actor->bytes+0x16d4)&0x101002u)==2u;
 }
 
@@ -201,14 +203,15 @@ int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *s,
     registered_default_drop_owner(s);
 }
 
-/* 292048 maps the item carried by the R105 exchange directly to 3C3.
- * The caller set the drop bit before lookup. There is no lottery here. */
+/* 292048 maps a direct 3C3 unchanged. A 9C1 can also produce 3C3
+ * later at 2928F4, with its own registered fallback cursor. */
 static int r105_authored_currency(const gh_enemy_actor *enemy)
 {
  const gh_enemy_entry *e=&enemy->entry;
  const uint8_t *p=e->object.view.bytes;
  return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
-    word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&half(p+0x640)==2&&
+    e->exchange_item==0x3c3&&gh_enemy_entry_has_exchange_item(e)&&
+    word(p+0x564)==0x227&&half(p+0x640)==2&&
     !half(p+0x54a)&&(word(p+0x16d4)&0x101002u)==2&&
     gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model);
 }
@@ -259,7 +262,10 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         const gh_enemy_entry *entry=&s->enemy->entry;
         const int r200_key=item==0x3d9&&(stamp==0||stamp==11)&&!p[0x1650]&&
             gh_enemy201_is_r200_entry(&entry->request,entry->b.work->room);
-        if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
+        if(item==0x9c1&&registered_default_drop_owner(s)){
+            s->death_drop_registered=1;
+            s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
+        }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         else if(r101_key_card||r200_key||(item==0x3c3&&(r101_arena_em27(s->enemy->b.entry.work,p)||
                 r105_authored_currency(s->enemy)))||
