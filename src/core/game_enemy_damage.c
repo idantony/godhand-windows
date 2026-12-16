@@ -6871,10 +6871,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * The unamplified PL00 kick instead starts 0701 at phase zero,
          * including a final hit during recoil or the 6C recovery. */
         const gh_actor_motion *current_md2=&enemy->motion.motion;
-        const int md2_attack_lethal=rank==2&&effect==0x12&&half(p+0x3ac)==0x800&&
+        /* 8D8 adds C000 before its SEQ100 interval. Neither upper bit
+         * participates in 20B528's ground/airborne tests. */
+        const int md2_attack_lethal=rank==2&&effect==0x12&&
             enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&word(p+0x2f4)==0x11500&&
-            (word(p+0x16d0)&~0x200u)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
-            owned_reaction_invocation(enemy)&&arena_motion_sample(current_md2,p,0x918,10,4,0x800);
+            word(p+0x16d4)==0x08000400u&&owned_reaction_invocation(enemy)&&
+            (((word(p+0x16d0)&~0x200u)==0x04200002u&&arena_motion_sample(current_md2,p,0x918,10,4,0x800))||
+             (word(p+0x16d0)==0x04200102u&&arena_motion_sample(current_md2,p,0x8d8,10,6,0xc800)));
         const int md2_ordinary_lethal=(!half(p+0x3ac)||md2_attack_lethal)&&
             (effect==7||(effect==0x12&&word(p+0x17b4)==12&&
                 word(p+0x17ac)>0&&word(p+0x17ac)<=12))&&

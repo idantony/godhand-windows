@@ -134,7 +134,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int turn=row==0xdc||row==0xe4||row==0x67c||row==0x684,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&!reinforcement&&(mirror||(counter>=3&&counter<=6)),escape=row==0x518;
  const int md2_recoil=row==0x9b0||row==0x9c0||row==0x9d0||row==0x9d8;
- const int md2_finish=(md2_recoil||row==0x918)&&!md2_heat&&!md2_exhaust&&triangle;
+ const int md2_finish=(md2_recoil||row==0x918||row==0x8d8)&&!md2_heat&&!md2_exhaust&&triangle;
  const int late_dodge=placed_entry&&reinforcement&&(recoil||row==0x19c||row==0xb8)&&counter==6;
  const int secondary_evade=late_dodge&&row==0x2e8;
  const int projectile=power==20,md0_projectile=projectile&&(row==0x1b8||(row==0x5e0&&placed_entry));
@@ -148,7 +148,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int md4_swing=md4_projectile||md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||row==0x6dc||(row==0x69c&&!airborne);
  const int md2_idle=row==0x828||row==0x830;
  const int md2_landing=row==0xabc;
- const int md2_kick=md2_chase||md2_landing||row==0x8e4||row==0x8cc||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
+ const int md2_kick=md2_chase||md2_landing||row==0x8e4||row==0x8cc||row==0x8d8||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
  const int lethal_grab=grab&&triangle&&!dim&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
  const int lethal_recoil=triangle&&recoil&&rank==2&&counter==7;
@@ -197,6 +197,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
  if(md2_landing)sample=(interrupted){0x10701,76,124,24,29};
  if(row==0xb2c)sample=(interrupted){0x11401,md2_fifth?76:100,md2_fifth?124:148,24,29};
+ if(row==0x8d8)sample=(interrupted){0x11500,4,28,24,29};
  if(row==0x918)sample=(interrupted){0x11500,3,15,12,29};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
@@ -214,7 +215,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   else sample=(interrupted){0x11500,50,50,12,0};
  }
  const uint32_t behavior=falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
-    md2_chase?0x04200502:md0_projectile?0x24200102:counter_attack?0x04200102:
+    md2_chase?0x04200502:md0_projectile?0x24200102:(counter_attack||row==0x8d8)?0x04200102:
     projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
     late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
     giving?0x04300002:md2_idle?0x04200602:
@@ -709,6 +710,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   hit.phase=9;
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(row==0x8d8){
+   /* This is a live attack interrupt. The grounded fixture below
+    * starts from recoil and injects a later 0xB44 pose. */
+   C(word(a+0x2f4)==0x701&&word(a+0x17ac)==4);
+   puts("PASS R105 MD2 interrupted before counter with one lethal kick and one impact");
+   goto release_contact;
+  }
   if(md2_fifth){
    a[0x17ca]=0;a[0x17b0]=0;put(a+0x16ec,0);
    check_r105_ground_retake(enemy,&player,rank,0xb44,12,0,11,&expected);
