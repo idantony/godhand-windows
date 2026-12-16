@@ -7,7 +7,8 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     const uint8_t power=p[0x17b4];
     const uint8_t flags_hi=p[0x3ad];
     const uint32_t saved_hp=word(p+0x17ac);
-    const int md1=word(p+0x564)==0x203;
+    const int lethal_fall=word(p+0x2f4)==0x0701&&!(word(p+0x548)>>16)&&power==24&&model->work->room==0x100;
+    const int md1=word(p+0x564)==0x203&&!lethal_fall;
     const int swing=md1&&enemy->entry.request.object_kind==0x202;
     gh_audio_registry *registry=NULL;gh_audio_output *output=NULL;int32_t native;
     gh_sound_control control={0};gh_se_mix mix;gh_se_voice_engine *voices=NULL;
@@ -19,6 +20,27 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         !gh_se_voice_bind_external_adx(voices,disc,&control,elf,elf_size));
     linked_voice_environment env={0};linked_voice_random random={0};uint32_t handle=0;
     gh_se_voice_info info;
+    if(lethal_fall){
+        for(unsigned bad=0;bad<4;bad++){
+            if(!bad)memcpy(p+0x17ac,&(uint32_t){25},4);
+            if(bad==1)p[0x640]^=1;
+            if(bad==2)p[0x564]^=1;
+            if(bad==3)p[0x6ec]=1;
+            CHECK(gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,1,0,0,
+                linked_voice_probe,&env,linked_voice_draw,&random,&handle)&&!handle&&!random.calls);
+            CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
+            const gh_voice_status rejected=gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,0x121,0,0,
+                linked_voice_probe,&env,linked_voice_draw,&random,&handle);
+            if(!rejected||handle||random.calls)fprintf(stderr,"lethal follow negative %u dep%x status%d handle%u calls%u\n",
+                bad,word(p+0x564),rejected,handle,random.calls);
+            CHECK(rejected&&!handle&&!random.calls);
+            if(!bad)memcpy(p+0x17ac,&saved_hp,4);
+            if(bad==1)p[0x640]^=1;
+            if(bad==2)p[0x564]^=1;
+            if(bad==3)p[0x6ec]=0;
+            CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
+        }
+    }
     if(md1){
         gh_actor_motion *motion=&enemy->motion.motion;
         const gh_actor_motion active=*motion;
@@ -46,7 +68,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     }
     for(unsigned trial=0;trial<7;trial++){
         if(trial==0)++enemy->entry.resource.source.generation;
-        if(trial==1)memcpy(p+0x17ac,&(uint32_t){md1?0:saved_hp+1},4);
+        if(trial==1)memcpy(p+0x17ac,&(uint32_t){md1||lethal_fall?0:saved_hp+1},4);
         if(trial==2)p[0x17b4]=12;
         if(trial==3)++p[0x2f6];
         if(trial==4)p[0x3ad]=8;
@@ -70,7 +92,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         }
     }
     uint32_t follow=0;
-    if(!md1&&(saved_hp==(word(p+0x548)>>16)+36u||(power==5&&word(p+0x564)==0x227))){
+    if(!md1&&(lethal_fall||saved_hp==(word(p+0x548)>>16)+36u||(power==5&&word(p+0x564)==0x227))){
         /* The separate 271DF4 request uses the existing finite CORE transport. */
         CHECK(!gh_se_voice_request_attached(voices,enemy,&follow,model,-1,0,0x121,0,0,
             linked_voice_probe,&env,linked_voice_draw,&random,&follow)&&follow&&
@@ -85,6 +107,6 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
     p[0x2f6]=0;p[0x3ad]=flags_hi;
     gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
-    printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, %u guards and resource retry\n",word(p+0x564),swing?16:md1?12:6);
+    printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, %u guards and resource retry\n",word(p+0x564),swing?16:md1?12:lethal_fall?14:6);
     return 0;
 }

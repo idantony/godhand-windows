@@ -99,6 +99,25 @@ Keep the failed prefix comparison. If the original instructions support a
 changed trajectory, replay the same input from startup against the revised
 build twice and label each comparison with its own references.
 
+## Share controller planning and preserve independent evidence
+
+For long recordings, group only the inputs through the Move where a fix
+can first affect play. Include repeated polls on frozen Moves and keep
+the launch, executable, audio, Retry and card identities with the group.
+Use one representative for a quick experiment. Verify each distinct
+continuation on the final revision before claiming coverage. An input
+match alone says nothing about actor state, scheduler order or RNG.
+For God Hand, run `tools/group-r100-replay-inputs.py --through-move N`
+with the recorded case directories. Wait for the parent's verification
+receipt before deriving a new recording.
+
+A turn, traverse, second turn and attack can share one input plan. Use
+the last verified player pose to estimate movement and check every
+resulting controller sample against the intended time windows. Compare
+the entire trace before the change against its parent. Confirm the
+actual actor and contact on the replay. A visible HP value alone cannot
+identify a room objective. Retain examples that survive the gate opening.
+
 ## Follow the second contact
 
 When two identical button presses reach the same opponent, record both

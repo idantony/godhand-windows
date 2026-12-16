@@ -8259,6 +8259,19 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
             actor[0x3ad]|=1;
             CHECK(!arena_critical_voice(entry,disc,elf,elf_size));
             memcpy(actor,actor_before,sizeof(actor_before));
+            for(unsigned i=1;i<=2;++i){
+                gh_enemy_actor *receiver=selector1_other[i].enemy202;
+                uint8_t *r=receiver->entry.object.view.bytes,copy[0x1944];
+                CHECK(receiver->entry.object.view.size>=sizeof(copy)&&word(r+0x564)==(i==1?0x203u:0x200u));
+                memcpy(copy,r,sizeof(copy));
+                memcpy(r+0x2f4,&(uint32_t){0x0701},4);
+                memcpy(r+0x548,&(uint32_t){74},4);
+                memcpy(r+0x17ac,&(uint32_t){6},4);
+                memcpy(r+0x17b4,&(uint32_t){24},4);
+                memcpy(r+0x3ac,&(uint16_t){i==1?0x980:0x900},2);
+                CHECK(!arena_critical_voice(receiver,disc,elf,elf_size));
+                memcpy(r,copy,sizeof(copy));
+            }
         }
         float origin[3],target[3],enemy_yaw,player_yaw;
         memcpy(origin,entry->entry.object.view.alias_f0,12);

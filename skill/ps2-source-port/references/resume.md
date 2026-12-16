@@ -7,6 +7,31 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## After correcting the random remainders, 2026-12-16
+
+- Use one conversation and the source selected by `.work/Enter-GodHand.ps1`.
+  The last published device comparison used D/direct225p and D/direct227p.
+  These are historical inputs. Both traces reached R105 before the RNG
+  change. Retain their captures and the comparison at tick 28010.
+- Commit 62433679 corrected unsigned remainders at nine reviewed
+  instruction sites. In the extended recording the first changed actor
+  decision occurs at tick 13760. Keep D/ids232diagnostic.json and
+  D/branch-evidence233.json with the pre-change observations. Do not
+  assume the old R105 route reaches that room on a later build.
+- D/source236 at c7c40bfa passed 29 native checks and seven CPU input
+  and actor comparisons. Use D/ids236forks.json for wayA, kickA and cutA.
+  R100 reached ten credits. In wayA, a 4CC interruption at tick 18875
+  took the enemy from 74 HP to 68. In kickA, the transformed recipient
+  lost 12 HP at 14120. In cutA, the player recovered from 16 to 46 HP
+  at 18975. Stamp 6 still had HP when earlier builds cleared R100.
+  Target the remaining live 0202 and 0220. A capped trace with an
+  inactive or defeated player cannot establish another room clear.
+- The private D/author-approach.py supports `--legs` for sequences of
+  stick turns and traversals before an attack. Use D/pad-legs.py to
+  check the earlier case and its negative controls. D/ids236impact.json
+  also includes pivotB and evadeB, two post-Retry zero-HP critical sounds
+  at 2CE588. Compare both on the same frozen executable.
+
 ## Full Direct3D run after the recovery fix, 2026-12-16
 
 - D/live225p and D/direct225p are the CPU and full Direct3D runs on

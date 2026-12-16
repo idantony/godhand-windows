@@ -3757,7 +3757,8 @@ static int registered_amplified_recipient_voice(const struct voice *v)
 static int core_fall_impact_profile(const struct voice *v,const uint8_t *p)
 {
  const int16_t program=v->info.program;
- const int throw_impact=program==0x121&&(r103_boss_throw_player_voice_model(v)||registered_amplified_recipient_voice(v));
+ const int throw_impact=program==0x121&&(r103_boss_throw_player_voice_model(v)||
+    registered_amplified_recipient_voice(v)||v->registered_critical);
  return (throw_impact||(program==0x123&&(player_fall_voice_model(v)||em00_counter_voice_model(v))))&&
     !v->requested_bank&&v->requested_program==program&&!v->info.bank&&
     h(p+4)==(throw_impact?147u:149u)&&w(p+6)==0x00640100u&&
@@ -5007,12 +5008,28 @@ static int registered_room363_critical(const struct voice *v)
 
 /* Direct CORE01. Verify the damage ledger at issue and the same live
  * resource on retry. The recipient can advance before PCM submission. */
+/* 271CF8 tests the interrupted SEQ. A lethal Take clamps HP to zero
+ * and retains the full amplified power. Both requests share this owner. */
+static int registered_opening_lethal_critical(const gh_actor_model *m)
+{
+ if(!m||!m->work||m->work->room!=0x100||m->root.size<0x17b8||
+    !gh_enemy_entry_model_is_default_counter(m)||!gh_enemy_entry_model_has_registered_resource(m))return 0;
+ const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
+ const unsigned dep=e->request.dependency_kind,old=w(a+0x17ac);
+ return !e->request.dependency_flags&&!e->request.appearance&&(dep==0x200||dep==0x203)&&
+    w(a+0x564)==dep&&h(a+0x640)==e->request.entry_number&&!w(a+0x6ec)&&!w(a+0x16c4)&&
+    e->initialize.model.occurrence==(dep==0x203?1u:0u)&&w(a+0x2f4)==0x0701&&
+    (h(a+0x3ac)&0x100u)&&w(a+0x17b4)==24&&!h(a+0x54a)&&old&&old<=24u&&old<=h(a+0x548);
+}
 static int registered_critical_birth(const struct voice *v)
 {
  const gh_actor_model *m=v->model;
  if(!v->direct_request||!v->source_owner||v->part_index!=-1||v->requested_bank||
-    v->requested_program!=1||!gh_enemy_entry_model_has_registered_resource(m))return 0;
+    (v->requested_program!=1&&v->requested_program!=0x121)||
+    !gh_enemy_entry_model_has_registered_resource(m))return 0;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
+ if(registered_opening_lethal_critical(m))return 1;
+ if(v->requested_program!=1)return 0;
  /* 271D5C also issues CORE01 after a surviving R100 EM00 recipient
   * enters 0701. Check the amplified damage at issue, before Move can
   * advance the phase. The resource generation remains pinned on retry. */
@@ -6058,6 +6075,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     !(md2_deflect?gh_actor_motion_arena_md2_deflect(&model->motion_owner->b):
       gh_actor_motion_registered_arena_deflect(&model->motion_owner->b))||
     !gh_actor_motion_bound_deflect(model->motion_owner,md2_deflect?0xb64:0x3bc)))return unsupported(s,0x2cbf78);
+ /* CORE121 also has a generic PCM path. A new direct 271DF4 request
+  * after the lethal 271D5C must retain the same validated damage. */
+ if(index==64&&!origin&&!bank&&program==0x121&&model->work&&model->work->room==0x100&&
+    model->root.size>=0x17b8&&model->enemy_entry&&model->enemy_entry->request.object_kind==0x202&&
+    (model->enemy_entry->request.dependency_kind==0x200||model->enemy_entry->request.dependency_kind==0x203)&&
+    w(model->root.bytes+0x2f4)==0x0701&&!h(model->root.bytes+0x54a)&&(h(model->root.bytes+0x3ac)&0x100u)&&
+    w(model->root.bytes+0x17b4)==24&&(part!=-1||!registered_opening_lethal_critical(model)))
+    return unsupported(s,0x2cbf78);
  const gh_enemy_weapon *ems363=NULL;
  if(index==64&&!bank&&(program==0x115||program==0x11e)&&
     (h(model->root.bytes+0x2fe)==0x363||h(model->root.bytes+0x2fe)==0x361)){
@@ -6089,6 +6114,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      registered_amplified_recipient_voice(v))v->registered_amplified_direct=1;
   if(!origin&&registered_critical_birth(v)){
    v->registered_critical=1;v->critical_resource=model->enemy_entry->resource;
+   if(program==0x121)v->registered_amplified_direct=1;
   }
   if(!origin&&!bank&&program==0x7c&&part==-1&&
      registered_core_counter_owner(v)&&w(model->root.bytes+0x2f4)==0x01006900u){
