@@ -154,6 +154,22 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
      m->motion.offset==word(m->b.resource+0x3ac)&&m->sequence_offset==word(m->b.resource+0x3b0)&&
      m->original_call.flags==2*(i&1)&&m->original_call.start_frame_bits==0x40000000u&&
      m->original_call.blend_frames==2&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   const unsigned combo=i==3;
+   put(a+0x2f4,combo?0x1600:0x1500);put(a+0x3ac,0x10);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+   m->sequence_time=10;put(a+0x41c,0x41200000);put(a+0x430,0x41300000);
+   const uint32_t next_pc=combo?0x21fd50:0x21a538;
+   gh_enemy202_move next={.stage=10,.pending_ai_pc=next_pc};
+   m->original_call.start_frame_bits=0;
+   C(gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes)&&next.frontier==next_pc&&
+     !next.substate67_motion.active&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   m->original_call.start_frame_bits=0x40000000u;
+   if(!combo)C(!gh_game_mt_next_0030f348(&expected,&draw));
+   rc=gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes);
+   if(next.frontier!=0x26ef60)fprintf(stderr,"MD1 exit i%u pc%X stage%u state%X\n",i,next.frontier,next.substate67_stage,word(a+0x2f4));
+   C(rc&&next.frontier==0x26ef60&&word(a+0x2f4)==(combo?0x11600u:0x11500u)&&
+     next.substate67_motion.complete&&m->original_call.blend_frames==10&&
+     (!combo||(m->motion.offset==word(m->b.resource+0x6c4)&&m->sequence_offset==word(m->b.resource+0x6c8)))&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    *m=previous;memcpy(a,old,actor->view.size);free(old);
   }
   if(i==2){

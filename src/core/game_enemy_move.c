@@ -10189,6 +10189,18 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
 
 /* The 202/203 arm of 21A538 consumes one %3 roll. Keep the already
  * selected normal/level5 SEQ when stepping it or resuming a sampled call. */
+/* 23EE04 can select either 15 or 16. Authenticate the same completed
+ * 3AC seek at both consumers before they release the interrupted clip. */
+static int registered_md1_counter_exit(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    return positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&p[0x17c3]<=1&&
+        completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])&&bound_recovery_row(s,0x3ac)&&
+        ((half(p+0x3ac)==0x10&&m->sequence_time>=10&&m->sequence_time<=18)||
+         (p[0x436]&&m->sequence_time>=m->motion.frames-1))&&
+        !memcmp(p+0x41c,&m->sequence_time,4);
+}
+
 static int bound_unarmed_melee_pair(const gh_enemy202_move *s)
 {
     if(!completed_registered_motion_call(s,0,10,0))return 0;
@@ -10214,7 +10226,8 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
         if(!registered_md1_walk_owner(s,p,0)&&!registered_pursuit_owner(s,p,2))return 0;
         /* 211C08, 213EA8 and 2147D0 can also select 1500 through
          * 262AA8. Validate the preceding pair before releasing it. */
-        if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&!registered_md1_front_pair(s,p)){
+        if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
+           !registered_md1_front_pair(s,p)&&!registered_md1_counter_exit(s,p)){
             /* 2147D0 can hand either sidestep to 262AA8. The issued
              * 66C/674 pair is retained across a denied 21F658 release. */
             if(!completed_registered_motion_call(s,0,10,0))return 0;
@@ -10903,7 +10916,23 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     const uint32_t dependency=word(p+0x564);
     const int west_em03=dependency==0x203&&work->room==0x100&&
         half(p+0x640)==19&&!p[0x1650];
-    const int west_6c4=(dependency==0x202&&r100_at3_enemy(work,p))||west_em03;
+    /* 437980[203] -> 220408 always binds 6C4. At level five the
+     * alternate SEQ is 6CC. Resume the issued pair even if Heat changed. */
+    const int md1=dependency==0x203&&positive_hp(p)&&!p[0x2f7]&&p[0x17c3]<=1&&
+        registered_md1_walk_owner(s,p,0)&&
+        (half(p+0x2f4)==0x1600||(s->substate67_stage>=ROTATE&&s->substate67_stage<=FOLLOWUP)||
+         (s->substate67_stage>=5&&s->substate67_stage<=38));
+    if(md1&&!west_em03){
+        const gh_object_view *res=&enemy->entry.resource;
+        const int binding=s->substate67_stage==MOTION&&s->substate67_motion.active;
+        const int entering=word(p+0x2f4)==0x1600&&!s->substate67_stage;
+        if(res->file_extent<0x6d0||(!binding&&(entering?!registered_md1_counter_exit(s,p):
+           (!completed_registered_motion_call(s,0,10,2u*p[0x17c3])||
+            motion->motion.offset!=word(res->bytes+0x6c4)||
+            (motion->sequence_offset!=word(res->bytes+0x6c8)&&motion->sequence_offset!=word(res->bytes+0x6cc))))))
+            return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
+    }
+    const int west_6c4=(dependency==0x202&&r100_at3_enemy(work,p))||west_em03||md1;
     /* 21FF10: dep214 takes 220388 (1B24, second hit F6). Its partner
      * dep215 falls through 21FF40 (138, default second hit at 220FF8). */
     const int twin=registered_arena_boss_owner(s,p)&&!p[0x2f7]&&p[0x17c3]<=1&&
@@ -11059,7 +11088,7 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         const unsigned flags=half(p+0x3ac);
         int chosen=0;
         if(heat_category(s)>=3){
-            if(!west_em03&&!r104&&!north&&!twin&&!registered_default)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!west_em03&&!md1&&!r104&&!north&&!twin&&!registered_default)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 2233D0 calls the guard-timer predicate, then the original
              * contact and SEQ conditions gate the next attack. */
             if(!(number(word(p+0x17cc))>0)&&!p[0x1864]&&(flags&0x10u)){
