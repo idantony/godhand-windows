@@ -2323,6 +2323,17 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
     arena_motion_sample(m,p,0x8cc,10,5,0x8900);
 }
 
+/* 20B528 tests SEQ8 first, including the frame where SEQ4 is still
+ * present. C1 remains on ABC through the declined 20B630 roll. */
+static int md2_heat_landing(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ return (flags==0x20c||flags==0x208||flags==0x218)&&
+    (word(p+0x16d0)&~0x200u)==0x04201002u&&word(p+0x16d4)==0x08000000u&&
+    p[0x17b8]==1&&owned_reaction_invocation(enemy)&&
+    arena_motion_sample(&enemy->motion.motion,p,0xabc,5,3,flags);
+}
+
 /* 20A4CC doubles the retained Give before 28FCB0 applies Heat to HP.
  * Validate both results while the interrupted 21A538 or 2130C8 pair
  * is still bound. The active player does not consume a second Give. */
@@ -2337,12 +2348,15 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
  const uint8_t *give=enemy->hitareas.units[0].bytes;
  const int triangle=half(give+0x46)==0x12;
  const unsigned flags=half(p+0x3ac),critical=(flags>>8)&1u;
- const unsigned reaction=triangle?(critical?0x701:0x101):(critical?0x101:1);
+ const int landing=triangle&&md2_heat_landing(enemy,p);
+ const unsigned reaction=triangle?(critical||landing?0x701:0x101):(critical?0x101:1);
  if(word(p+0x2f4)!=reaction||power!=(word(give+0x4c)<<critical))return 0;
  /* 24DD3C can issue either front recoil after the first strike. A
   * second contact must match that completed call and its empty SEQ.
   * 21A538 can instead still be winding up or already in recovery. */
- if(m->blend_frames==2){
+ if(landing){
+    if(!enemy->entry.b.init->heat[0x10])return 0;
+ }else if(m->blend_frames==2){
     const unsigned mirror=2u*p[0x17c3];
     if(flags||p[0x17c3]>1||(!arena_motion_sample_flags(m,p,0x9d0,2,mirror,0,0)&&
        !arena_motion_sample_flags(m,p,0x9d8,2,mirror,0,0)&&
@@ -6105,7 +6119,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int continuing_knockdown=(dead_airborne||arena_stun_airborne)&&
         half(p+0x2f4)==0x0701&&(half(p+0x3ac)&0x2cu)==4&&
         !(word(p+0x16d4)&0x100040u);
-    const unsigned md2_contact=enemy->entry.request.object_kind==0x204?
+    const int heat_landing=rank==2&&effect==0x12&&source==player&&dependency==0x20a&&
+        word(p+0x2f4)==0x10701&&body->state->heat[0x10]&&
+        r105_md2_heat_take(enemy,body,player)&&md2_heat_landing(enemy,p);
+    const unsigned md2_contact=heat_landing?MD2_GROUNDED_FALL:enemy->entry.request.object_kind==0x204?
         registered_r103_md2_reaction_take(enemy,body,player,rank):
         registered_md2_ground_contact(enemy,body,player,rank);
     const int continued_fall=triangle&&(lethal_follow||md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
@@ -6189,7 +6206,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              half(p+0x2f4)==0x1401&&hp<=opening_square_power&&md2_contact!=R103_MD2_FLIP) ||
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0d01 && (flags&8u) &&
              (md2_contact!=MD2_GETUP||!isfinite(number(p+0x17cc)))) ||
-            (triangle && dependency==0x20a && half(p+0x2f4)==0x0701 && flags==0x218 &&
+            (triangle && dependency==0x20a && half(p+0x2f4)==0x0701 &&
+             (flags==0x218||(rank==2&&(flags&8u)&&body->state->heat[0x10]&&enemy->entry.b.work&&enemy->entry.b.work->room==0x105)) &&
              (md2_contact!=MD2_GROUNDED_FALL||!isfinite(number(p+0x17cc)))) ||
             (!hp && !continuing_knockdown && !continued_fall && !corpse_sequence) || hp >= 0x8000 ||
             !isfinite(drain) || drain > 0 || !isfinite(cooldown) || cooldown > 0 ||
@@ -6515,7 +6533,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             registered_default_contact_owner(enemy,p,effect)&&unarmed_rise_sample(enemy,p);
         const int grounded_kick=(unarmed_rise||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
             saved_hp>0&&saved_hp<0x8000u&&
-            word(p+0x17b4)==12&&half(p+0x54a)==(saved_hp>12?saved_hp-12:0);
+            word(p+0x17b4)==12&&(heat_landing?saved_hp==half(p+0x54a)+24u:
+              half(p+0x54a)==(saved_hp>12?saved_hp-12:0));
         if(corpse_sequence||grounded_kick){
             /* 20B748 table 4311E4 ->20B798. A declined recovery restarts
              * 0701 through CA90, even for a lethal hit with saved HP. */

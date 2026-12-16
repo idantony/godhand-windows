@@ -124,7 +124,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int late_md0=row==0x18c&&triangle&&rank==2;
  const int md4_swing=row==0x6f4||row==0x6a4||row==0x6b0||row==0x6dc||row==0x69c;
  const int md2_idle=row==0x828||row==0x830;
- const int md2_kick=row==0x8e4||row==0x8cc||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
+ const int md2_landing=row==0xabc;
+ const int md2_kick=md2_landing||row==0x8e4||row==0x8cc||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
  const int lethal_grab=grab&&triangle&&!dim&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
  const int lethal_recoil=triangle&&recoil&&rank==2&&counter==7;
@@ -168,15 +169,16 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x9c0)sample=(interrupted){0x10001,128,136,4,10};
  if(md2_exhaust)sample=(interrupted){0x10101,28,52,12,29};
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
+ if(md2_landing)sample=(interrupted){0x10701,76,124,24,29};
  if(row==0xb2c)sample=(interrupted){0x11401,md2_fifth?76:100,md2_fifth?124:148,24,29};
  if(row==0x918)sample=(interrupted){0x11500,3,15,12,29};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
  const int giving=md2_heat&&((row==0x930&&frame==42)||(row==0x8e4&&frame==16));
  if(row==0x8e4&&giving)sample=(interrupted){0x11500,124,148,12,29};
- const uint32_t behavior=late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:giving?0x04300002:md2_idle?0x04200602:(row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ const uint32_t behavior=md2_landing?0x04201002:late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:giving?0x04300002:md2_idle?0x04200602:(row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
- const uint32_t status_bits=md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_idle||md2_recoil||row==0xb2c)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
+ const uint32_t status_bits=md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_landing||md2_idle||md2_recoil||row==0xb2c)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
@@ -252,7 +254,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(tail)put(a+0x5fc,1);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+seq_row),0,escape?0:(recoil||md2_recoil)?2:rising?10:landed?5:(guard||stunned||evading||row==0xb2c)?3:turn?5:10,
+   word(resource->bytes+seq_row),0,escape?0:(recoil||md2_recoil)?2:rising?10:(landed||md2_landing)?5:(guard||stunned||evading||row==0xb2c)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|((late_md0||md4_swing)?74:md2_kick?148:322));put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
@@ -612,11 +614,20 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   gh_game_init_state *init=b->entry.init;
   init->heat[0x10]=1;put(pl+0x15f4,0x510);
   gh_enemy202_hit_call hit={0};
+  gh_game_mt expected=init->random;
+  if(md2_landing){
+   m->original_call.candidate_offset+=4;
+   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x20a178&&!hit.phase&&
+     !memcmp(&expected,&init->random,sizeof(expected))&&(word(a+0x548)>>16)==hp);
+   m->original_call.candidate_offset-=4;
+   uint32_t roll;C(!gh_game_mt_next_0030f348(&expected,&roll));
+  }
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   if(result)fprintf(stderr,"MD2 Heat row%X pc%X phase%u state%X\n",row,pc,hit.phase,word(a+0x2f4));
-  C(!result&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==(triangle?(critical?0x701u:0x101u):(critical?0x101u:1u))&&
+  C(!result&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==(triangle?(critical||md2_landing?0x701u:0x101u):(critical?0x101u:1u))&&
     word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp-stored*2&&word(a+0x17b4)==stored);
-  gh_game_mt expected=init->random;
+  if(md2_landing)C(!memcmp(&expected,&init->random,sizeof(expected)));
+  else expected=init->random;
   uint32_t stun_draw=0;
   if(triangle)C(!gh_game_mt_next_0030f348(&expected,&stun_draw));
   const unsigned increment=(triangle?15u<<(stun_draw&1u):10u)*(critical?3u:1u);
