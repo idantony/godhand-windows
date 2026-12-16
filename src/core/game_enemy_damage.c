@@ -1191,7 +1191,15 @@ static int r105_stunned_ground(const gh_enemy_actor *enemy,const uint8_t *p,int 
     arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,2u*p[0x17c3],3,0x218);
 }
 
-static int default_landed_sample(const gh_actor_motion *,const uint8_t *);
+static int default_landed_sample_flags(const gh_actor_motion *,const uint8_t *,unsigned);
+
+static int r105_landed_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ /* 25EDF4 chooses the pair by the sampled SEQ and one random bit.
+  * The mirror comes from 17C3 independently of the row choice. */
+ return p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
+    default_landed_sample_flags(&enemy->motion.motion,p,2u*p[0x17c3]);
+}
 
 int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
 {
@@ -1205,7 +1213,7 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
        owned_reaction_invocation(enemy)&&(word(p+0x17ac)?
         (md0_grab_windup(&enemy->motion.motion,p)||md0_attack_tail_144(&enemy->motion.motion,p)||
          (p[0x17c3]<=1&&front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]))):
-        default_landed_sample(&enemy->motion.motion,p));
+        r105_landed_sample(enemy,p));
  return gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
     word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||r105_grounded_rise(enemy,p,0x701)||
@@ -2142,12 +2150,18 @@ static int r102_em0a_player_contact(const gh_enemy_actor *enemy,
  * 20B610 sends dependencies below 204 to the same roll as 20A. */
 /* 25EDF4 chooses a facing pair from SEQ200, then consumes one MT
  * draw for the row. Check the issued row, never repeat the choice. */
-static int default_landed_sample(const gh_actor_motion *m,const uint8_t *p)
+static int default_landed_sample_flags(const gh_actor_motion *m,const uint8_t *p,unsigned call_flags)
 {
  const unsigned flags=half(p+0x3ac);
  if((flags!=8&&flags!=0x208)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const size_t row=flags==8?0x370:0x380;
- return arena_motion_sample(m,p,row,5,1,flags)||arena_motion_sample(m,p,row+8,5,1,flags);
+ return arena_motion_sample_flags(m,p,row,5,call_flags,1,flags)||
+    arena_motion_sample_flags(m,p,row+8,5,call_flags,1,flags);
+}
+
+static int default_landed_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ return default_landed_sample_flags(m,p,0);
 }
 
 static int arena_default_death_sample(const gh_enemy_actor *enemy)
@@ -5726,12 +5740,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (standing_kick||r105_short_kick_sample(enemy,p,0)||rise_kick||turning_kick);
     /* 25EDF4 has already bound 370/378 or 380/388. A new Take on
      * that grounded sample goes through 20B630 even at zero HP. */
-    const int landed_em27=triangle&&dependency==0x227&&rank==1&&!half(p+0x54a)&&
+    const int landed_em27=triangle&&dependency==0x227&&(rank==1||r105_second_rank)&&!half(p+0x54a)&&
         word(p+0x2f4)==0x10102&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&!body->state->heat[0x10]&&!p[0x622]&&!word(p+0x6ec)&&
         gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
-        owned_reaction_invocation(enemy)&&default_landed_sample(&enemy->motion.motion,p);
+        r105_landed_sample(enemy,p);
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
     const int lethal_follow=triangle&&dependency==0x227&&(rank==1||r105_second_rank)&&!half(p+0x54a)&&
