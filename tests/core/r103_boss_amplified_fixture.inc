@@ -90,7 +90,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {0x150,18,0x980,448},{0x18c,14,0x900,448},{0x19c,18,0x900,448},{0x1ac,27,0x900,448},
         /* dodge48/back 6158: EM14's mirrored 1600 retains 1B24 and
          * SEQ900 at sample 15, cursor 16, when Give12 takes 424 to 400. */
-        {0x1b24,15,0x900,424},
+        {0x1b24,15,0x900,424},{0x138,46,0x9c0,462},
         /* heat50/late tick 6882: crossed strikes, player enters 0002p1. */
         {0x1ac,28,0x902,196},
         /* finish52/back at 7004. Give12 hits the last four HP before
@@ -114,7 +114,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x144,19,0x940,529},5,0,0},
         /* EM14 and EM15 retain different 221718 pairs. On the last
          * EM15 contact the next cursor has already crossed frame 56. */
+        {{0x1b24,20,0x900,463},5,0,0},
         {{0x1b24,16,0x900,618},5,0,0},{{0x1b24,42,0x900,558},5,0,0},
+        {{0x1b40,22,0x900,510},5,0,0},
         {{0x138,44,0x9c0,618},5,0,0},
         {{0x138,55,0x9c2,618},5,0,0}
     };
@@ -197,8 +199,15 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
             if(row==0x1b40){
                 if(high)p[0x2f7]=(uint8_t)fast[index].variant;
-                memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
-                memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+                if(high&&!fast[index].heat&&!fast[index].variant){
+                    memcpy(p+0x5fc,&(uint32_t){1},4);
+                    gh_enemy202_hit_call stale={0};
+                    CHECK(gh_enemy202_hit_0020a178(&stale,enemy,&player,5,&pc)&&pc==0x20a4e8&&!stale.phase);
+                    memset(p+0x5fc,0,4);
+                }else{
+                    memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+                    memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+                }
             }
         }else if(trial>=12){
             memcpy(p+0x54a,&(uint16_t){trial==12?544:462},2);
@@ -225,7 +234,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 *key[k]^=1;
             }
         }
-        const unsigned rank=high?fast[index].rank:thrust?2:1;
+        const unsigned rank=high?fast[index].rank:word(p+0x2f4)==0x11600&&stamp?3:thrust?2:1;
         if(high&&word(p+0x2f4)==0x11600){
             CHECK(gh_twin_amplified_combo(m,p,stamp)&&!gh_twin_amplified_combo(m,p,stamp^1));
             uint8_t *key[]={p+0x17c3,p+0x41c,p+0x436,p+0x3ac,&m->original_call.release_previous};
@@ -239,7 +248,28 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
         }
         memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
+        const int crossed=high&&!stamp&&fast[index].hit.row==0x1b24&&fast[index].hit.sample==20;
+        arena_front_probe pressure={.entry=entry};
+        const gh_actor_motion_bindings prior_bindings=m->b;
+        if(crossed){
+            m->b.sound=arena_pressure_sound;m->b.sound_context=&pressure;
+            memcpy(p+0x16e8,&(uint32_t){185},4);memset(p+0x16ec,0,4);
+            for(unsigned cue=0;cue<2;cue++){
+                CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_CALLEE&&
+                    pc==0x2cba48&&pressure.calls==2*cue+1&&(word(p+0x548)>>16)==prior-24&&
+                    word(p+0x16e8)==205&&word(p+0x17ac)==prior&&word(p+0x17b4)==24);
+                gh_enemy202_hit_call pending=hit;
+                p[0x17ac]^=1;
+                CHECK(gh_enemy202_hit_0020a178(&pending,enemy,&player,rank,&pc)&&pc==0x26ecd0&&
+                    pressure.calls==2*cue+1&&!memcmp(&init->random,&random,sizeof(random)));
+                p[0x17ac]^=1;
+            }
+        }
         gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
+        if(crossed){
+            CHECK(!word(p+0x16e8)&&word(p+0x16ec)==300&&pressure.calls==4);
+            m->b=prior_bindings;
+        }
         if(thrust&&(result||pc||word(p+0x2f4)!=0x0701))
             fprintf(stderr,"twin thrust status%d pc%08X state%X phase%u hp%u prior%u power%u\n",
                 result,pc,word(p+0x2f4),hit.phase,word(p+0x548)>>16,word(p+0x17ac),word(p+0x17b4));

@@ -1469,8 +1469,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int em14_sphere=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&
      source->size>=0x1896&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1500&&
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&s->pending_damage_kind==0x4e&&
-     w(source->bytes+0x1870)==0x11&&w(take+0x4c)==30&&s->pending_damage==30&&
-     !w(p+0x160c)&&override_bank==UINT32_MAX&&!half(take+0x44);
+     /* 260C20 scales the authored 20 before publishing Give4E.
+      * 109928 passes all of it through, including the 16EC bonus. */
+     w(source->bytes+0x1870)==0x11&&w(source->bytes+0x1874)==20&&
+     w(source->bytes+0x1878)==0x4e&&w(source->bytes+0x187c)==UINT32_MAX&&!half(source->bytes+0x1880)&&
+     half(take+0x46)==0x4e&&w(take+0x60)==3&&s->pending_damage>0&&
+     (uint32_t)s->pending_damage==take_power&&!residual&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+     registered_arena_boss_source(b,source,stamp);
    /* The timed 21FB34 strike publishes Give3D/15 or Give37/20.
     * 260C20 applies the live scale before Take reads power. */
    const int r200_em1a=dependency==0x21a&&!stamp&&w(source->bytes+0x5f4)==1;

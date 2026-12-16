@@ -306,19 +306,24 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  }
  static const struct {unsigned row,sample,mask;} windups[]={
   {0x12c,2,0x800},{0x144,2,0x840},{0x150,2,0x880},
-  {0x18c,2,0x800},{0x19c,2,0x800},{0x1ac,11,0x800}
+  {0x18c,2,0x800},{0x19c,2,0x800},{0x1ac,11,0x800},
+  /* 150 at sample 25 carries 80 after SEQ100 ends at 22. */
+  {0x150,25,0x80},{0x1ac,43,0}
  };
  /* Captured sample, first and last accepted integral samples, high rank. */
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,30,57,47};
  /* Keep each post-windup setup in its own four-case group. The final
   * two use Give18 rather than the counter and its sound/release probes. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, JAB_RECOVERY, THRUST_RECOVERY, TURN, EVADE_STEP, EVADE_ATTACK, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, TURN, EVADE_STEP, EVADE_ATTACK, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
   const unsigned group=pass<step_start?EXTRA_GROUPS:(pass-step_start)/4;
   const int windup=group==COMBO_WINDUP;
-  const int combo=windup||group==COMBO_RECOVERY,turn=group==TURN;
+  const int repeat=group==COMBO_REPEAT;
+  const int short_recovery=pass<step_start-4&&pass>=step_start-8;
+  const int clear_recovery=pass<step_start&&pass>=step_start-4;
+  const int combo=windup||repeat||group==COMBO_RECOVERY,turn=group==TURN;
   const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY;
   const int recoil=group==RECOIL||(pass<4&&stamp);
   const int sidestep=group==STEP||group==EVADE_STEP;
@@ -381,7 +386,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    const unsigned pair=stamp?0x138:0x1b24;
    /* The high-rank 1B24 can still counter at 11.5 with +430 at
     * 12.75. Exercise the final clear sample and both SEQ pairs. */
-   const float sample=windup?(trial==3?11.5f:trial==2?12:trial?1:10):
+   const float sample=repeat?27:windup?(trial==3?11.5f:trial==2?12:trial?1:10):
     stamp?(trial==2?93:65):(trial==1?46:trial==2?70:61);
    memcpy(p+0x2f4,&(uint32_t){0x1600},4);memcpy(p+0x54a,&(uint16_t){64},2);
    memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
@@ -393,11 +398,13 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    memcpy(p+0x430,&sample,4);int ended=0;
    if(windup&&stamp){m->b.sound=boss70_combo_cue;m->b.sound_context=live.model;}
    const gh_actor_motion_status combo_step=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
-   if(combo_step||ended||m->sequence_time!=sample||(word(p+0x3ac)&0xffff)!=(windup?(stamp?0x8c0u:0x800u):0u))
+   const unsigned mask=(windup||repeat?(stamp?0x8c0u:0x800u):0u)|(repeat?0x100u:0u);
+   if(repeat)memcpy(p+0x17ca,&(uint16_t){5},2);
+   if(combo_step||ended||m->sequence_time!=sample||(word(p+0x3ac)&0xffff)!=mask)
     fprintf(stderr,"combo sample stamp%u trial%u status%d pc%08X time%g flags%x\n",
      stamp,trial,combo_step,pc,m->sequence_time,word(p+0x3ac));
-   CHECK(!combo_step&&!ended&&m->sequence_time==sample&&(word(p+0x3ac)&0xffff)==(windup?(stamp?0x8c0u:0x800u):0u)&&
-    (windup||stamp||trial||word(p+0x430)==0x42780000u));
+   CHECK(!combo_step&&!ended&&m->sequence_time==sample&&(word(p+0x3ac)&0xffff)==mask&&
+    (windup||repeat||stamp||trial||word(p+0x430)==0x42780000u));
    if(windup&&rank==5){
     const size_t seq=word(r.bytes+pair+8);
     CHECK(seq<=r.file_extent&&r.file_extent-seq>=40&&word(r.bytes+seq+8)==0x10020u);
@@ -507,8 +514,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   /* A second Give12 can cross 200 on either front recoil. The cues
    * precede the counter draw and the refund of the temporary HP loss. */
   arena_front_probe cue={.entry=entry};
-  const int crossing=recoil&&(trial==1||trial==3);
-  if(recoil){
+  const int pressure_case=recoil||clear_recovery;
+  const int crossing=pressure_case&&(trial==1||trial==3);
+  if(pressure_case){
    m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
    memcpy(p+0x16e8,&(uint32_t){trial==2?180:185},4);memset(p+0x16ec,0,4);
   }
@@ -536,7 +544,16 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
    !move.damage.reacted&&move.damage.phase==5&&move.damage.effect==0x12&&word(p+0x2f4)==0x7000&&
    !gh_game_mt_next_0030f348(&expected,&counter)&&!memcmp(&expected,&init->random,sizeof(expected)));
-  if(recoil){
+  CHECK(move.damage.cleared_amplification==repeat);
+  if(repeat){
+   gh_enemy202_move reject=move;
+   reject.damage.cleared_amplification=0;
+   CHECK((word(p+0x3ac)&0xffff)==(stamp?0x8c0u:0x800u)&&
+    gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
+    reject.frontier==0x23e6b0&&!reject.substate67_stage&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  if(pressure_case){
    CHECK(cue.calls==(crossing?4u:0u)&&word(p+0x16ec)==(crossing?300u:0u)&&
     word(p+0x16e8)==(crossing?0u:trial?200u:185u));
    CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
@@ -574,7 +591,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==12)p[0x640]^=1;
     if(bad==13)p[0x564]^=1;
     if(bad==14)m->sequence_time++;
-    if(bad==15){m->sequence_time=recoil?44:26;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==15){m->sequence_time=repeat?12:short_recovery?22:recoil?44:26;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==16)memcpy(score,&(uint16_t){999},2);
     if(bad==17)p[0x17c3]^=1;
     if(bad==18){
@@ -582,7 +599,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
         attack?windups[(pass-16)/4].row+8:sidestep?0x10e8:0x1b48;
      m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+wrong);
     }
-    if(bad==19){m->sequence_time=jab?32:late?29:windup?13:combo?(stamp?63:45):attack||sidestep?25:18;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==19){m->sequence_time=jab?32:late?29:windup?13:repeat?(stamp?65:46):combo?(stamp?63:45):short_recovery?31:attack||sidestep?25:18;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==20)p[0x3ad]^=8;
     if(bad==21){m->sequence_time=jab?42:late?58:combo?(stamp?95:72):7;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==22)p[0x436]=turn?0:1;

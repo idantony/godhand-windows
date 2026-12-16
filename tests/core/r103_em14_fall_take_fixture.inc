@@ -19,10 +19,10 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
     m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
     CHECK(p[0x17b8]==1&&entry->initialize.model.occurrence==3+stamp);
-    const int flank=clip==6||clip==7,formation=clip==8,interrupt=formation||flank;
+    const int flank=clip==6||clip==7||clip==11,formation=clip==8,interrupt=formation||flank;
     const int rise=clip==9||clip==10;
     const int getup=clip==1||clip==5||rise,landed=clip==2||clip==3,ended_fall=clip==3,ground=landed||getup;
-    const unsigned mirror=ended_fall||clip==4||clip==5||clip==10;
+    const unsigned mirror=ended_fall||clip==4||clip==5||clip==10||clip==11;
     const unsigned expected_flags=formation?0x820:clip==7?0x21:flank?0x31:landed?0x218:getup?0x208:4;
     const size_t fall=mirror?0x5e8:0x5e0,row=formation?0x1b8:flank?0x1ad8:rise?0x368:getup?0x358:fall;
     const float sample=rise?(mirror?1:5):formation?(stamp?10:14):clip==7?4:flank?9:ended_fall?47:landed?40:clip==1?5:2;
@@ -113,6 +113,10 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
         {6,0,1,597,0,0x04300002,36,503,4286278813u,2058033374u,0},
         {6,1,1,597,0,0x04300002,38,361, 674548117u,2272080683u,0},
         {6,1,2,597,0,0x04300002,42,175,4006864138u,3393621522u,1},
+        /* The phase-12 C1 stays unmirrored. 253EB8 uses the actor's
+         * independent mirror for 5E8 after the interrupted flank. */
+        {11,0,3,487,0,0x04300002,36,503,4286278813u,2058033374u,0},
+        {11,1,3,487,0,0x04300002,38,361,674548117u,2272080683u,0},
         /* Before the movement interval, 20B968 still sees bit 20. */
         {7,0,2,597,0,0x04300002,36,503,4286278813u,2058033374u,0},
         /* full52/side and double interrupt 230F20 after the peer marker. */
@@ -168,7 +172,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==10){m->sequence_time=formation?9:rise?26:getup?44:13;memcpy(p+0x41c,&m->sequence_time,4);}
             if(trial==11)p[0x17b8]=2;
             if(trial==12)p[0x2f7]=1;
-            if(trial==13)p[0x17c3]^=1;
+            if(trial==13)p[0x17c3]^=flank?2:1;
             if(trial==14)memcpy(p+0x54a,&(uint16_t){12},2);
             if(trial==15)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
             if(trial==16)p[0x16d5]^=4;
@@ -271,14 +275,14 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                     if(bad==3)++entry->resource.source.generation;
                     if(bad==4)++body->bytes[0x44];
                     if(bad==5)++p[0x3ac];
-                    if(bad==6)p[0x17c3]^=1;
+                    if(bad==6)p[0x17c3]^=flank?2:1;
                     CHECK(gh_enemy202_move_00208be0(&probe,enemy,&player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
                         probe.frontier==0x24c0f0&&!probe.state1_phase&&!probe.substate67_motion.active&&
                         !memcmp(&expected,&init->random,sizeof(expected)));
                     *m=issued;entry->resource=resource;
                     if(bad==4)--body->bytes[0x44];
                     if(bad==5)--p[0x3ac];
-                    if(bad==6)p[0x17c3]^=1;
+                    if(bad==6)p[0x17c3]^=flank?2:1;
                 }
                 /* Start at TIMERS for the landed cases. 20905C clears
                  * the preceding fall's 1000 before the 24C0F0 dispatch. */
@@ -311,7 +315,7 @@ static int check_r103_em14_fall_take(gh_enemy_ems *owner,gh_game_init_state *ini
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,getup,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,1,2,elf,elf_size,effects,disc));
     CHECK(!check_r103_twin_fall_clip(owner,init,0,3,elf,elf_size,effects,disc));
-    for(unsigned stamp=0;stamp<2;stamp++)for(unsigned clip=4;clip<=10;clip++){
+    for(unsigned stamp=0;stamp<2;stamp++)for(unsigned clip=4;clip<=11;clip++){
         if(clip==9&&!stamp)continue;
         if(clip==7&&stamp)continue;
         CHECK(!check_r103_twin_fall_clip(owner,init,stamp,clip,elf,elf_size,effects,disc));

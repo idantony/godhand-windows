@@ -52,6 +52,7 @@ static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *playe
  const uint32_t state=word(p+0x2f4);
  const gh_actor_motion_bindings original=m->b;
  const int flip=state==0x1401;
+ const unsigned pressure=word(p+0x16ec);
  const unsigned mirror=p[0x17c3];
  /* Exercise expiration between 274FE8 and 257948 as well as a live timer. */
  if(!flip&&!e->request.entry_number)memset(p+0x17cc,0,4);
@@ -106,8 +107,11 @@ static int check_twin_recovery(gh_enemy_actor *enemy,gh_title_player_view *playe
   CHECK(!gh_se_voice_update(voices));
   if(word(p+0x2f4)!=(state|0x10000u))break;
  }
- /* 257948 tests 262AA8 when SEQ10 opens before the last 368 cue. */
- if(far)CHECK(row==0x368&&tick+1==36&&audio.cues==2&&(word(p+0x3ac)&0x10)&&
+ /* With the pressure timer running, 262AA8 skips the home-range
+  * choice at SEQ10. The final 368 cue now precedes the idle return. */
+ if(far&&pressure)CHECK(pressure==299&&word(p+0x16ec)==pressure&&row==0x368&&tick+1==46&&
+  audio.cues==3&&(word(p+0x3ac)&0x10)&&word(p+0x618)==0x42800000u&&!word(p+0x2f4));
+ else if(far)CHECK(row==0x368&&tick+1==36&&audio.cues==2&&(word(p+0x3ac)&0x10)&&
   word(p+0x618)==0x42800000u&&word(p+0x2f4)==0x1300u);
  else CHECK(tick+1==(flip?29u:duration)&&audio.cues==(flip?1u:row==0x358?5u:3u)&&
   word(p+0x2f4)==(row==0x358?0xf01u:0u));

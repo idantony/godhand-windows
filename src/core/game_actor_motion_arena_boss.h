@@ -100,7 +100,9 @@ static inline int gh_actor_motion_twin_flank_sample(const gh_actor_motion *m,con
  uint16_t count,flags;
  const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
  if(!records||count!=3||m->b.model->root.size<0x1898||m->b.resource_bytes<0x1ae0||
-    m->flags||m->blend_frames||p[0x436]||p[0x17c3]||p[0x1864])return 0;
+    m->flags||m->blend_frames||p[0x436]||p[0x17c3]>1||p[0x1864])return 0;
+ /* 22D4E4 binds 1AD8 with zero flags. The retained mirror is
+  * consumed independently when 253EB8 chooses the next fall. */
  uint32_t pair[2];memcpy(pair,m->b.resource+0x1ad8,8);
  if(pair[0]!=m->motion.offset||pair[1]!=m->sequence_offset)return 0;
  for(unsigned off=0x1870;off<=0x1884;off+=0x14){

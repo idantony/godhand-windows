@@ -64,6 +64,9 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
  memcpy(springs,enemy->tail.spring_records.pointer,sizeof(springs));
  const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
   .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+ /* 1AD8 does not encode the actor's mirror in its C1. Both values
+  * can reach 20DA18, but a non-boolean mirror is still invalid. */
+ const unsigned invalid_mirror=gh_actor_motion_twin_flank_sample(m,p)?2:1;
  for(unsigned bad=0;bad<13;bad++){
   gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
   const uint32_t seq=word(p+0x41c);
@@ -75,7 +78,7 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==5)++p[0x17ac];
   if(bad==6)++p[0x17b4];
   if(bad==7)++p[0x3ac];
-  if(bad==8)p[0x17c3]^=1;
+  if(bad==8)p[0x17c3]^=invalid_mirror;
   if(bad==9)++p[0x17c8];
   if(bad==10)++p[0x2f7];
   if(bad==11)++p[0x6f0];
@@ -87,7 +90,7 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(bad==5)--p[0x17ac];
   if(bad==6)--p[0x17b4];
   if(bad==7)--p[0x3ac];
-  if(bad==8)p[0x17c3]^=1;
+  if(bad==8)p[0x17c3]^=invalid_mirror;
   if(bad==9)--p[0x17c8];
   if(bad==10)--p[0x2f7];
   if(bad==11)--p[0x6f0];

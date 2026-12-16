@@ -4849,8 +4849,13 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     /* The rank can drop while a previously selected high-rank SEQ
      * stays bound. 28FCB0 scales the doubled 24 to 36 in mode one. */
     const int heated=(rank==2||rank==5)&&p[0x622]==1&&body->state->heat[0x10]==1;
-    const int thrust=(rank==2||rank==5)&&
+    /* The ordinary thrust can be interrupted before activation at frame
+     * 23. The Give pass latches 5FC and clears 400 on the first hit. */
+    const int opening=!heated&&rank>=2&&rank<=5&&word(p+0x2f4)==0x11700u&&
+        !word(p+0x5fc)&&m->sequence_time<23;
+    const int engaged=(rank==2||rank==5)&&
         (word(p+0x2f4)==0x01011700u||(heated&&word(p+0x2f4)==0x00011700u));
+    const int thrust=opening||engaged;
     if(thrust&&!heated){
         const unsigned seq=rank==5?0x1b48:0x1b44;
         if(!r->bytes||r->file_extent<seq+4||r->file_extent>r->size||
@@ -4859,21 +4864,22 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     const int combo=!heated&&stamp<2&&word(p+0x2f4)==0x11600;
     /* 2233D0 clears the opening 400 bit after the first contact. The
      * emitted 1B24 C1 remains active for the later SEQ100 intervals. */
-    const int latched=combo&&!stamp&&rank==5&&word(p+0x5fc)==1;
-    if(!((word(p+0x16d0)&~(combo&&stamp?0x100000u:0u))==((thrust||heated)?0x04300002u:0x04200002u)&&
-        word(p+0x16d4)==(thrust||latched||(combo&&stamp)?0x08001000u:0x08001400u)&&
+    const int latched=combo&&!stamp&&word(p+0x5fc)==1;
+    if(!(gh_twin_recovery_flags(m,p,word(p+0x16d0)&~(combo&&stamp?0x100000u:0u),
+            engaged||heated?0x04300002u:0x04200002u)&&
+        word(p+0x16d4)==(engaged||latched||(combo&&stamp)?0x08001000u:0x08001400u)&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
         body==&enemy->hitareas.units[0]&&
         (heated?(registered_player_take_mode(enemy,body,player,0x204,1)&&half(body->bytes+0x46)==0x12&&
          half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12):gh_enemy_em14_triangle_contact(enemy,player))&&
         gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
         owned_reaction_invocation(enemy)&&m->blend_frames==(thrust?3u:10u)&&m->flags==(p[0x17c3]?2:0)))return 0;
-    if(thrust||((rank==2||rank==5)&&word(p+0x2f4)==0x00011500u))
+    if(thrust||(rank>=2&&rank<=5&&word(p+0x2f4)==0x00011500u))
         return stamp<2&&word(p+0x564)==0x214u+stamp&&entry->initialize.model.occurrence==3u+stamp&&
             p[0x17c3]<=1&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
             (thrust?gh_twin_amplified_thrust(m,p):gh_actor_motion_twin_attack_window(m,p,rank==5||heated,1));
     const size_t row=stamp?0x138:0x1b24;
-    return combo&&(rank==1||rank==2||rank==5)&&word(p+0x564)==0x214u+stamp&&
+    return combo&&rank>=1&&rank<=5&&word(p+0x564)==0x214u+stamp&&
         entry->initialize.model.occurrence==3u+stamp&&p[0x17c3]<=1&&!word(p+0x6ec)&&
         !gh_enemy_timers_weapon_kind(&enemy->timers)&&gh_twin_amplified_combo(m,p,stamp)&&
         m->sequence_offset==word(r->bytes+row+(rank==5?8:4));
@@ -6655,17 +6661,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* Give12 can cross 200 on the second kick during a front recoil.
      * Both twin dependencies take 26ED10 and the two cues at 26ED68.
      * Preserve the original motion and Take across both sound retries. */
-    const int twin_front_pressure=boss_strike&&triangle&&rank>=3&&rank<=5&&
+    const int twin_pressure_owner=boss_strike&&triangle&&rank>=3&&rank<=5&&
         half(p+0x640)==dependency-0x214u&&enemy->entry.initialize.model.occurrence==3u+half(p+0x640)&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
-        p[0x17bd]==1&&word(p+0x2f4)==0x00010101u&&p[0x17c3]<=1&&
-        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
-        gh_enemy_em14_triangle_contact(enemy,player)&&owned_reaction_invocation(enemy)&&
-        front_recoil_pair_flags(&enemy->motion.motion,p,0x1248,half(p+0x3ac),2u*p[0x17c3]);
+        p[0x17bd]==1&&p[0x17c3]<=1&&word(p+0x16d0)==0x04200002u&&
+        gh_enemy_em14_triangle_contact(enemy,player)&&owned_reaction_invocation(enemy);
+    const int twin_front_pressure=twin_pressure_owner&&word(p+0x2f4)==0x00010101u&&
+        word(p+0x16d4)==0x08001000u&&front_recoil_pair_flags(&enemy->motion.motion,p,0x1248,half(p+0x3ac),2u*p[0x17c3]);
     const int twin_heat=boss_strike&&triangle&&body->state->heat[0x10]==1&&p[0x622]==1;
     const unsigned twin_loss=twin_heat?36u:24u;
     const int boss_amplified=boss_strike&&triangle&&
-        (half(p+0x2f4)==0x1600||((rank==2||rank==5)&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
+        (half(p+0x2f4)==0x1600||((rank>=2&&rank<=5)&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
          (half(p+0x3ac)&0x800u)))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
     if(boss_amplified&&(!registered_twin_amplified_take(enemy,body,player,rank)||
@@ -6721,9 +6727,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             __LINE__,call,&enemy->entry,body,source,player,rank);
     /* 20A7B8 charges pressure before 20B528 tests SEQ4/8. A retry
      * must still own the validated 5E0/5E8 and the committed Give12. */
-    const int twin_pressure=twin_front_pressure||((twin_fall||twin_ground)&&
+    const gh_actor_motion *twin_motion=&enemy->motion.motion;
+    unsigned twin_variant=0;
+    const gh_em27_short_attack *swing=twin_pressure_owner&&word(p+0x2f4)==0x11500u?
+        gh_twin_short_pair(twin_motion,&twin_variant):NULL;
+    const int twin_swing_pressure=swing&&twin_variant==(rank==5)&&
+        (word(p+0x16d4)&~0x400u)==0x08001000u&&!(half(p+0x3ac)&0x12cu)&&
+        !p[0x436]&&twin_motion->sequence_time>=0&&twin_motion->sequence_time<swing->frames-1&&
+        arena_motion_sample_pair(twin_motion,p,swing->row,swing->row+4+4*twin_variant,
+            10,2u*p[0x17c3],swing->intervals,half(p+0x3ac));
+    const int twin_pressure=twin_front_pressure||twin_swing_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
-    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure;
+    const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
+    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure;
     const int idle_move=!half(p+0x2f4)&&p[0x2f6]==1&&!half(p+0x3ac);
     /* The angry grab can take original contact before its SEQ bit 800.
      * Its authored brace is already active on that earlier frame. */
@@ -6887,8 +6903,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1))
             return guarded_damage_stop(frontier,0x20a394,command7?"command7_standing":"combo19_standing",__func__,__LINE__,
                 call,&enemy->entry,body,source,player,rank);
+        call->cleared_amplification=half(p+0x17ca)&&(flags&0x100u);
         if (half(p + 0x17ca)) flags &= (uint16_t)~0x100u;
         if ((word(p + 0x16d0) & 0x40000u) || block > 0 || armor > 0) {
+            call->cleared_amplification=0;
             flags |= 0x100;
             put(p + 0x16d4, word(p + 0x16d4) | 0x8000u);
         }
@@ -6987,7 +7005,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
-           ((md2_pressure||twin_pressure)&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
+           ((md2_pressure||twin_pressure||amplified_pressure)&&(!half(p+0x54a)||
+             word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:12u)))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
             return stop(frontier,0x26ecd0);
         const gh_actor_motion_status status=finish_pressure_0026ecd0(call,enemy,rank,3,frontier);

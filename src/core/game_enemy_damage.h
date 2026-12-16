@@ -54,6 +54,8 @@ typedef struct {
     gh_enemy_default_counter_call counter;
 
     uint8_t phase, reacted, effect;
+    /* 20A348 can mask SEQ100 before Move inspects the interrupted C1. */
+    uint8_t cleared_amplification;
 } gh_enemy202_hit_call;
 /* Ordered positive effect-7 and OM304 effect-2E responses at 20A178. The caller keeps
  * this cursor across strict stops and only resets it for a new Move. */

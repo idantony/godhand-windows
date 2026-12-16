@@ -1975,7 +1975,8 @@ static int completed_registered_motion_call(const gh_enemy202_move *,uint32_t,un
 
 /* Read the completed sample at +41C, even when +430 has advanced to
  * the next clip. Fall and attack intervals can overlap. */
-static int completed_interval_sample(const gh_actor_motion *motion,const uint8_t *actor,unsigned expected)
+static int completed_interval_with_mask(const gh_actor_motion *motion,const uint8_t *actor,
+ unsigned expected,unsigned cleared)
 {
  uint16_t count,observed;
  const uint8_t *track=gh_twin_sample_intervals(motion,actor,1,&count,&observed);
@@ -1984,7 +1985,12 @@ static int completed_interval_sample(const gh_actor_motion *motion,const uint8_t
  for(unsigned i=0;i<count;i++,track+=8)
     if(motion->sequence_time>=half(track)&&motion->sequence_time<=half(track+2))
         sampled|=half(track+4);
- return observed==sampled;
+ return sampled==(observed|cleared)&&!(observed&cleared);
+}
+
+static int completed_interval_sample(const gh_actor_motion *motion,const uint8_t *actor,unsigned expected)
+{
+ return completed_interval_with_mask(motion,actor,expected,0);
 }
 
 static int completed_fall_sample(const gh_actor_motion *motion,const uint8_t *actor)
@@ -13025,8 +13031,17 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
             m->step_dt>15.0f-m->sequence_time;
     }
     if(thrust||half(p+0x3ac)==0x50)return boss_counter_strike_sample(m,p,rank,thrust);
-    /* Earlier 21F658 windups carry 800/840/880. */
-    if(half(p+0x3ac)&&gh_actor_motion_twin_attack_window(m,p,rank==5,0))return 1;
+    /* 20D45C tests SEQ100 on the completed sample. After contact,
+     * 21F658 may retain SEQ40/80 even though 800 and 100 have ended. */
+    /* A repeat Take can clear only bit 100. Reconstruct the sampled
+     * mask without changing the flags actually consumed by 20D45C. */
+    const unsigned cleared=s->damage.cleared_amplification?0x100u:0;
+    if(cleared&&(word(p+0x2f4)!=0x7000||s->damage.effect!=0x12||
+       s->damage.phase!=5||s->damage.reacted||!half(p+0x17ca)||half(p+0x17ca)>10))return 0;
+    unsigned variant;
+    const gh_em27_short_attack *short_attack=gh_twin_short_pair(m,&variant);
+    if(short_attack)return variant==(rank==5)&&!p[0x436]&&m->sequence_time<m->motion.frames-1&&
+        !(half(p+0x3ac)&0x12cu)&&completed_interval_with_mask(m,p,short_attack->intervals,cleared);
     /* 2148F4 selects 10E4/10EC by direction XOR mirror. 214BD8 binds
      * the adjacent SEQ at every rank. Neither clip has flag intervals. */
     const int sidestep=bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec);
@@ -13058,8 +13073,7 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
          * C0. At rank five the cursor may already have crossed 13. */
         if(p[0x436]||m->motion.frames!=(stamp?96:78)||m->sequence_time>=m->motion.frames-1)return 0;
         if(half(p+0x3ac))
-            return m->sequence_time<13&&half(p+0x3ac)==(stamp?0x8c0:0x800)&&
-                completed_interval_sample(m,p,count);
+            return !(half(p+0x3ac)&0x12cu)&&completed_interval_with_mask(m,p,count,cleared);
         /* Recovery begins after all overlapping flags have cleared. */
         int recovered=0;
         for(unsigned i=0;i<count;i++,interval+=8){
