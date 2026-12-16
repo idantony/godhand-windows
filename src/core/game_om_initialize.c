@@ -39,7 +39,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
  const uint16_t kind=o->runtime_kind;
  if(gh_om_item_factory_class(kind)&&!gh_om_runtime_item_resource(o))return GH_PLACE_ARGUMENT;
  const int field_item=gh_om_runtime_field_item(kind)&&
-     (kind!=0x3d8||b->work->room==0x100)&&(kind!=0x3d9||b->work->room==0x200);
+     ((kind!=0x3d8&&kind!=0x3d9)||gh_om_runtime_pickup_supported(b->work->room,kind));
  const int runtime=o->runtime_created&&!o->source.bytes&&
    (kind==0x3eb||kind==0x376||kind==0x363||kind==0x364||kind==0x353||kind==0x3be||
     (kind==0x3bd&&b->work->room==0x200)||kind==0x3da||field_item||gh_om_currency_item(o,b->work->room));

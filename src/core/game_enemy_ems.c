@@ -2130,8 +2130,9 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
             (request_stamp==0||request_stamp==11)&&gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
         const int r200_intermediate=call->r200_intermediate&&kind==0x201&&
             gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
-        const int retired_devil=devil&&kind==0x220&&actor->b.work->room==0x100&&
-            !hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2;
+        const int retired_devil=devil&&kind==0x220&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
+            (actor->b.work->room==0x100||(actor->b.work->room==0x105&&request_stamp==0xff&&
+             object_word(bytes+0x2f4)==0x30202&&gh_enemy_entry_has_registered_transform_resource(actor)));
         /* Manager-only removal retains the registered object/model owner.
          * The existing death-mark service authenticates this scenery profile
          * and its no-op virtual mark before unlink_slot commits. Destruction

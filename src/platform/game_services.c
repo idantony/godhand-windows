@@ -7620,7 +7620,7 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
       ((gh_om_roulette_orbs(kind)||kind==0x3c1||kind==0x3c3)&&gh_om_runtime_pickup_supported(s->b.work->room,kind)&&
        gh_om_factory_runtime_item_owner(&s->om_factory,&model->root,kind,&registered_item)&&
        &registered_item->initialization->model==model)||kind==0x3c4||kind==0x3c8||kind==0x3d0||kind==0x3d1||kind==0x3df||
-      (s->b.work->room==0x100&&kind==0x3d8)||(kind>=0x3d3&&kind<=0x3d7))
+      (kind==0x3d8&&gh_om_runtime_pickup_supported(s->b.work->room,kind))||(kind>=0x3d3&&kind<=0x3d7))
    opened=gh_effect_create_om_sparkle_begin_00306838(call,position);
   else if(kind==0x305)opened=gh_effect_create_om305_break_begin_001c2ce0(call,position);
   else if(kind==0x346&&s->b.work->room==0x100&&model->root.original_vtable214==0x426e78&&
@@ -8295,7 +8295,11 @@ static gh_actor_motion_status west_devil_drop_item_002923e8(void *context,gh_om_
  gh_game_services *s=context;
  const uint8_t *p=source?source->bytes:NULL;
  if(!s||!drop||!frontier||!p||!source->alias_f0||source->size<0x642||
-    source->original_vtable214!=0x4479c8||s->b.work->room!=0x100||
+    source->original_vtable214!=0x4479c8||!s->b.work||
+    !gh_om_runtime_pickup_supported(s->b.work->room,0x3d8)||
+    (s->b.work->room==0x105&&(!gh_enemy_ems_transform_take_model(s->enemies,source)||
+      u32(p+0x2f4)!=0x30202||u32(p+0x560)!=kind||source->size<0x16d8||
+      (u32(p+0x16d4)&0x101002u)!=0x100002u))||
     (u32(p+0x2fc)>>16)!=0x220||u32(p+0x564)!=0x220||(u32(p+0x640)&0xffffu)!=0xff||
     p[0x2f4]!=2||p[0x2f5]!=2||(u32(p+0x548)>>16)||kind!=0x3d8){
   if(frontier)*frontier=0x2923e8;
@@ -8565,14 +8569,14 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   return status;
  }
  const gh_om_health_pickup *heal=gh_om_item_health_001c0678(&s->om_factory,item,(uint16_t)kind);
- if(kind==0x3d6||kind==0x3d7||((kind==0x3c3||kind==0x3c4)&&room==0x105)){
+ if(kind==0x3d6||kind==0x3d7||((kind==0x3c3||kind==0x3c4||kind==0x3d8)&&room==0x105)){
   const gh_om_object *owner=NULL;
   if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
  }
  /* 429AC0[3D7-3BC] ->1C15CC. The registered D7 drop awards 1000
   * and issues CORE DE or the transformed player's 2:C8. */
  const int d7_currency=kind==0x3d7;
- const int devil_currency=room==0x100&&kind==0x3d8;
+ const int devil_currency=kind==0x3d8&&gh_om_runtime_pickup_supported(room,kind);
  const int key_card=room==0x101&&kind==0x3e3;
  const int road_key=room==0x200&&kind==0x3d9;
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
@@ -8753,7 +8757,9 @@ static gh_actor_motion_status west_devil_release_00290770(void *context,const gh
  uint32_t *frontier)
 {
  gh_game_services *s=context;
- if(!s||!entry||!frontier||!entry->handle||entry->b.work!=s->b.work||s->b.work->room!=0x100||
+ if(!s||!entry||!frontier||!entry->handle||!s->b.work||entry->b.work!=s->b.work||
+    (s->b.work->room!=0x100&&(s->b.work->room!=0x105||
+     gh_enemy_ems_transform_take_model(s->enemies,&entry->object.view)!=&entry->initialize.model.model))||
     entry->request.object_kind!=0x220||entry->request.dependency_kind!=0x220)
   return GH_ACTOR_MOTION_ARGUMENT;
  int removed=0;
