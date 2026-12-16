@@ -80,7 +80,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     };
     /* Observe each 21A654 attack inside the authored amplification window.
      * The adjacent 144 cases include wake 5787 and flank09 6301. */
-    static const struct {unsigned row,sample,flags,hp;} attacks[]={
+    typedef struct {unsigned row,sample,flags,hp;} strike;
+    static const strike attacks[]={
         {0x12c,16,0x940,448},{0x144,20,0x940,438},{0x144,22,0x941,335},
         {0x150,18,0x980,448},{0x18c,14,0x900,448},{0x19c,18,0x900,448},{0x1ac,27,0x900,448},
         /* dodge48/back 6158: EM14's mirrored 1600 retains 1B24 and
@@ -101,13 +102,17 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         /* The surviving twin at 7448 has entered the 1B40 attack window.
          * +41C at 24, +430 at 25. Cover both sides of the SEQ1 edge. */
         {0x1b40,18,0x900,177},{0x1b40,24,0x901,177},{0x1b40,29,0x901,177},
-        /* Both SEQ variants have the same live intervals. Replay the
-         * rank-five selection at rank five and after a drop to two. */
-        {0x1ac,28,0x902,196},{0x1b40,28,0x901,196},{0x1b40,28,0x901,196}
     };
-    enum { ATTACK=14, STUN=ATTACK+2*sizeof(attacks)/sizeof(*attacks), HIGH=STUN-6 };
+    /* The selected SEQ survives both a rank change and Heat expiring. */
+    static const struct {strike hit;unsigned rank,heat,variant;} fast[]={
+        {{0x1ac,28,0x902,196},5,1,0},{{0x1b40,28,0x901,196},5,1,1},
+        {{0x1b40,28,0x901,196},2,1,0},{{0x1b40,27,0x901,559},5,0,1}
+    };
+    enum { ATTACK=14, HIGH=ATTACK+2*sizeof(attacks)/sizeof(*attacks),
+           STUN=HIGH+2*sizeof(fast)/sizeof(*fast) };
     for(unsigned trial=stamp?ATTACK:0;trial<STUN+sizeof(stun_cases)/sizeof(stun_cases[0]);trial++){
         const int high=trial>=HIGH&&trial<STUN;
+        const unsigned index=high?(trial-HIGH)/2:0;
         float next=0;
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
@@ -142,9 +147,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             memcpy(p+0x16d0,&(uint32_t){0x04200082},4);
             memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
         }else if(trial>=ATTACK){
-            const unsigned i=(trial-ATTACK)/2,row=attacks[i].row;
+            const strike test=high?fast[index].hit:attacks[(trial-ATTACK)/2];
+            const unsigned row=test.row;
             if(row==0x1b24&&stamp)continue;
-            const float sample=(float)attacks[i].sample;
+            const float sample=(float)test.sample;
             /* EM04 high-rank 1AC and 1B40 advance at different rates. */
             float rate=1;
             if(high){
@@ -161,14 +167,14 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 word(resource.bytes+row+(high?8:4)),0,row==0x1b40?3:row==0x1250?2:10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
             p[0x2f6]=1;memcpy(p+0x430,&sample,4);
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-                !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==attacks[i].flags);
-            memcpy(p+0x54a,&(uint16_t){(uint16_t)attacks[i].hp},2);
+                !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
+            memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
             if(row==0x1b4c){
                 CHECK(m->motion.offset==0x4f3b40&&m->sequence_offset==0x4f5c00&&!ended);
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
             }
             if(row==0x1b40){
-                if(high&&trial>=STUN-2)p[0x2f7]=0;
+                if(high)p[0x2f7]=(uint8_t)fast[index].variant;
                 memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
             }
@@ -179,7 +185,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         }
         const unsigned prior=word(p+0x548)>>16;
         const int lethal=prior&&prior<=12;
-        const int heated=high||(word(p+0x3ac)&0xffffu)==0x902;
+        const int heated=high?fast[index].heat:(word(p+0x3ac)&0xffffu)==0x902;
         if(heated){
             init->heat[0x10]=1;p[0x622]=1;
             memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
@@ -198,7 +204,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
         }
         memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
-        const unsigned rank=high?(trial>=STUN-2?2:5):thrust?2:1;
+        const unsigned rank=high?fast[index].rank:thrust?2:1;
         gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
         if(thrust&&(result||pc||word(p+0x2f4)!=0x0701))
             fprintf(stderr,"twin thrust status%d pc%08X state%X phase%u hp%u prior%u power%u\n",
@@ -221,7 +227,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             if(heated){
                 memcpy(raw+0x2f4,&(uint32_t){0x10b00},4);memcpy(raw+0x15f4,&(uint32_t){0x520},4);
                 printf("PASS twin %X rank %u Heat Give12 HP196 to 160, 271810 retry, CORE01/121 and fall\n",
-                    attacks[(trial-ATTACK)/2].row,rank);
+                    high?fast[index].hit.row:attacks[(trial-ATTACK)/2].row,rank);
             }
             continue;
         }

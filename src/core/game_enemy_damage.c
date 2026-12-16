@@ -4760,18 +4760,23 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
 
 /* EM14/15 share 43A688/68C -> 23B084. 23B3E4 sets phase 2 only
  * after both timers expire, before the next Move binds 1B88. */
-static int registered_boss_guard_exit_take(const gh_enemy_actor *enemy,
+static int registered_boss_guard_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;const gh_object_view *r=&entry->resource;
  const float gate=number(p+0x173c),delay=number(p+0x600);
- return (rank==1||rank==2)&&p[0x2f7]<=1&&word(p+0x16d0)==0x04202402u&&
+ const int exit=p[0x2f6]==2;
+ /* 20B128 shares the same 1B80 guard on both sides of the timer.
+  * 20B168 takes the extra rank-three-or-higher roll only if positive. */
+ return (exit?(rank==1||rank==2):(p[0x2f6]==1&&rank>=3&&rank<=5))&&
+    p[0x2f7]<=1&&word(p+0x16d0)==0x04202402u&&
     word(p+0x16d4)==0x08001000u&&!half(p+0x3ac)&&
-    isfinite(gate)&&gate<=0&&isfinite(delay)&&delay<=0&&
+    isfinite(gate)&&isfinite(delay)&&(!exit||(gate<=0&&delay<=0))&&
     p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-    registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x44)==100&&
-    word(body->bytes+0x4c)==3&&gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+    (exit?(registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x44)==100&&
+        word(body->bytes+0x4c)==3):gh_enemy_em14_triangle_contact(enemy,player))&&
+    gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
     owned_reaction_invocation(enemy)&&m->blend_frames==3&&m->flags==(p[0x17c3]?2:0)&&
     r->file_extent>=0x1b88&&m->motion.offset==word(r->bytes+0x1b80)&&
     m->sequence_offset==word(r->bytes+0x1b84);
@@ -4804,8 +4809,13 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     /* The rank can drop while a previously selected high-rank SEQ
      * stays bound. 28FCB0 scales the doubled 24 to 36 in mode one. */
     const int heated=(rank==2||rank==5)&&p[0x622]==1&&body->state->heat[0x10]==1;
-    const int thrust=(rank==2&&word(p+0x2f4)==0x01011700u)||
-        (heated&&(word(p+0x2f4)==0x00011700u||word(p+0x2f4)==0x01011700u));
+    const int thrust=(rank==2||rank==5)&&
+        (word(p+0x2f4)==0x01011700u||(heated&&word(p+0x2f4)==0x00011700u));
+    if(thrust&&!heated){
+        const unsigned seq=rank==5?0x1b48:0x1b44;
+        if(!r->bytes||r->file_extent<seq+4||r->file_extent>r->size||
+           m->sequence_offset!=word(r->bytes+seq))return 0;
+    }
     if(!(word(p+0x16d0)==((thrust||heated)?0x04300002u:0x04200002u)&&
         word(p+0x16d4)==(thrust?0x08001000u:0x08001400u)&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
@@ -6587,7 +6597,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int twin_heat=boss_strike&&triangle&&body->state->heat[0x10]==1&&p[0x622]==1;
     const unsigned twin_loss=twin_heat?36u:24u;
     const int boss_amplified=boss_strike&&triangle&&
-        (half(p+0x2f4)==0x1600||((rank==2||(rank==5&&twin_heat))&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
+        (half(p+0x2f4)==0x1600||((rank==2||(rank==5&&(twin_heat||half(p+0x2f4)==0x1700)))&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
          (half(p+0x3ac)&0x800u)))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
     if(boss_amplified&&(!registered_twin_amplified_take(enemy,body,player,rank)||
@@ -6597,7 +6607,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
     const int boss_guard_exit=boss_strike&&effect==7&&half(p+0x2f4)==0x6900&&p[0x2f6]==2;
-    if(boss_guard_exit&&(!registered_boss_guard_exit_take(enemy,body,player,rank)||
+    if(boss_guard_exit&&(!registered_boss_guard_take(enemy,body,player,rank)||
         (!call->phase&&half(p+0x54a)<=3)||
         (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+3u||
          word(p+0x17b4)!=3))))return stop(frontier,0x20a178);
@@ -7410,7 +7420,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             /* 20AF18 tests bit 2000 even on the last 1B80 sample.
              * 20B128 then selects 20B1E8 without CAC8 or a new cue. */
             (p[0x2f6]==1||boss_guard_exit)&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
-            !(status&0x180040u)&&!(flags&0x12cu)&&p[0x17bd]==1&&rank&&(rank<=2||md2_guard);
+            !(status&0x180040u)&&!(flags&0x12cu)&&p[0x17bd]==1&&rank&&(rank<=2||md2_guard||
+            (boss_recover&&triangle&&registered_boss_guard_take(enemy,body,player,rank)));
         if(recover&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)){
             const gh_enemy_entry_bindings *binding=&enemy->entry.b;
             float from[3],to[3],angle;

@@ -937,6 +937,33 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
         CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!memcmp(pre,p,n)&&
             !memcmp(after,init->heat,sizeof(heat))&&!memcmp(&init->random,&random,sizeof(random)));
     }
+    /* A live 1B80 guard restores the paid Give12 on both branches.
+     * Only a positive timer takes 20B168. Retrying the 7C cue must not
+     * repeat that draw or refresh a timer cleared by the first roll. */
+    if(!rise)for(unsigned timed=0;timed<2;timed++){
+        memcpy(p,bound,n);*m=issued;entry->resource=resource;
+        memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+        p[0x2f6]=1;memcpy(p+0x173c,&(float){timed?8:0},4);
+        memcpy(body->bytes+0x46,&(uint16_t){0x12},2);
+        memcpy(body->bytes+0x44,&(uint16_t){10},2);
+        memcpy(body->bytes+0x4c,&(uint32_t){12},4);
+        arena_front_probe sound={entry,0};
+        m->b.sound=arena_front_sound;m->b.sound_context=&sound;
+        gh_enemy202_hit_call hit={0};gh_game_mt expected=random;
+        gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+        if(timed){
+            uint32_t roll,finish;
+            CHECK(!gh_game_mt_next_0030f348(&expected,&roll));
+            CHECK(status&&pc==0x2cba48&&sound.calls==1&&word(p+0x2f4)==0x01006900u&&
+                !memcmp(&init->random,&expected,sizeof(expected))&&
+                word(p+0x173c)==(gh_frame_unit_bits_0030f518_word(roll)<=0x3f000000u?0:0x41000000u));
+            status=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+            CHECK(!gh_game_mt_next_0030f348(&expected,&finish)&&sound.calls==2&&p[0x17bf]==finish%3u);
+        }else CHECK(!sound.calls&&word(p+0x2f4)==0x6f00);
+        CHECK(!status&&!pc&&hit.phase==5&&(word(p+0x548)>>16)==617&&
+            word(p+0x17ac)==617&&word(p+0x17b4)==12&&!memcmp(&init->random,&expected,sizeof(expected)));
+        init->random=random;
+    }
     memcpy(p,saved,n);*m=old;entry->resource=resource;live.model->motion_owner=old_owner;
     memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=last;
     memcpy(init->heat,heat,sizeof(heat));

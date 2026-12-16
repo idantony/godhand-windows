@@ -188,7 +188,7 @@ static inline int gh_twin_amplified_thrust(const gh_actor_motion *m,const uint8_
  if(pair[0]!=m->motion.offset)return 0;
  if(pair[1]!=m->sequence_offset){
     uint32_t alternate;
-    if(p[0x622]!=1||m->b.resource_bytes<0x1b4c)return 0;
+    if(m->b.resource_bytes<0x1b4c)return 0;
     memcpy(&alternate,m->b.resource+0x1b48,4);
     if(alternate!=m->sequence_offset)return 0;
  }
