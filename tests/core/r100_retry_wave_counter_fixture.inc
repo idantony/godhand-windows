@@ -283,7 +283,7 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   *m=saved_clip;memcpy(e,after,entry->object.view.size);
   init->random=expected;entry->b.work->room=0x102;
   entry->request.entry_number=e[0x640]=16;entry->request.appearance=e[0x1650]=0;
-  entry->request.flags=0;memset(e+0x1644,0,4);
+  entry->request.flags=0x10000000u;memset(e+0x1644,0,4);
   memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
   const unsigned offset=pose?0x19c:0x2e0;
   gh_actor_motion_call source={0};
@@ -296,15 +296,18 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   /* The interrupted 19C SEQ carries a 58:2B effect record. Release
    * its existing binding through the normal game effect owner. */
   m->b.effect=release_stamp19_effect;m->b.context=(void *)effects;
-  for(unsigned bad=0;bad<4;++bad){
+  for(unsigned bad=0;bad<6;++bad){
    gh_enemy202_move test=move;
    if(bad==0)e[0x1650]=1;
    if(bad==1)e[0x1644]=1;
    if(bad==2)m->original_call.candidate_offset+=4;
    if(bad==3)enemy->timers.room_weapon_handle=1;
+   if(bad==4)entry->request.flags=0;
+   if(bad==5)e[0x1647]=0x10;
    CHECK(gh_enemy202_move_00208be0(&test,enemy,&player->view,elf,elf_size)&&test.frontier==0x23e6b0&&
       !test.substate67_stage&&!memcmp(&expected,&init->random,sizeof(expected)));
-   e[0x1650]=e[0x1644]=0;m->original_call.candidate_offset=m->sequence_offset;enemy->timers.room_weapon_handle=0;
+   e[0x1650]=e[0x1644]=e[0x1647]=0;entry->request.flags=0x10000000u;
+   m->original_call.candidate_offset=m->sequence_offset;enemy->timers.room_weapon_handle=0;
   }
   gh_enemy202_move test=move;gh_game_mt ahead=expected;
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&test,enemy,&player->view,elf,elf_size);
