@@ -70,7 +70,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  const int late=enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.entry_number&&word(a+0x564)==0x200;
  const int md4=enemy->entry.request.dependency_kind==0x202;
  put(a+0x2f4,fall?0x102:0x10102);put(a+0x3ac,fall?0x218:0x208);put(a+0x54c,0);
- put(a+0x16d0,(late||md4)?0x24200102:fall?0x04201102:md1?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
+ put(a+0x16d0,(late||md4)?0x24200102:fall?0x04201102:md1&&rank==2?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
  m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
  memcpy(a+0x430,&(float){(float)(frame+1)},4);
  put(a+0x17ac,prior);put(a+0x17b4,12);
@@ -91,6 +91,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
   put(a+0x17ac,prior);
  }
  C(!gh_game_mt_next_0030f348(&expected,&draw));
+ if(rank>=3)C(!gh_game_mt_next_0030f348(&expected,&draw));
  const int res=gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc);
  if(res)fprintf(stderr,"CARD_FALL landed result%d pc%X phase%u\n",res,pc,landed.phase);
  C(!res&&landed.phase==5&&landed.reacted&&word(a+0x2f4)==0x701&&!word(a+0x17ac)&&word(a+0x16e8)==points&&
@@ -103,7 +104,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  if(md1){
   memcpy(a+0x17ca,&(uint16_t){9},2);a[0x17b0]=14;
   C(gh_enemy_em03_unarmed_knockdown(enemy,player));
-  put(a+0x17ac,prior);C(!gh_enemy_em03_unarmed_knockdown(enemy,player));put(a+0x17ac,0);
+  put(a+0x17ac,prior?prior:1);C(!gh_enemy_em03_unarmed_knockdown(enemy,player));put(a+0x17ac,0);
  }
  *random=expected;
 }
@@ -1335,6 +1336,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    check_r105_ground_retake(enemy,&player,rank,0x5e0,34,0,4,&expected);
    check_r105_ground_retake(enemy,&player,rank,0x380,13,0,4,&expected);
    check_r105_ground_retake(enemy,&player,rank,0x388,13,0,4,&expected);
+   check_r105_ground_retake(enemy,&player,3,0x380,16,0,0,&expected);
   }
   printf("PASS R105 stamp %u %X sampled guard restores power %u, retains timer, retries 7C and resets once\n",stamp,row,power);
   goto release_contact;
