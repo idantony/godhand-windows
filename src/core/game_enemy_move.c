@@ -1969,9 +1969,10 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_handle||
     m->b.borrowed_resource_pools||m->b.borrowed_resource_snapshot_known)return 0;
  if(power==24){
-    /* 20A4CC doubled the retained power, then Heat doubled the HP
-     * debit. ABC has already replaced the interrupted attack sample. */
-    return s->runtime.entry->b.work->room==0x105&&prior==hp+2*power&&prior<=half(p+0x548)&&
+    /* 20A4CC doubles the retained power. Only active Heat doubles
+     * the HP debit again. ABC can outlive Heat, so use the recorded loss. */
+    return s->runtime.entry->b.work->room==0x105&&(prior==hp+power||prior==hp+2*power)&&
+        prior<=half(p+0x548)&&
         !word(p+0x5f0)&&heat_category(s)>=2&&(flags==0x20c||flags==0x208)&&completed_fall_sample(m,p);
  }
  if(power!=12)return 0;
@@ -5262,7 +5263,14 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         word(p+0x2f4)==0x10101u&&registered_md1_front_pair(s,p);
     /* 213EA8 also calls 262AA8 as its 658 chase enters the near bands. */
     const int chase_choice=s->pending_ai_pc==0x213ea8&&word(p+0x2f4)==0x10700u;
-    const int md1_choice=md1_front||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
+    /* 24D604 reaches 262AA8 after the delay roll. The MD1 rear
+     * Square keeps the 540/544 pair and its 40 playback flag. */
+    const int rear_square=s->pending_ai_pc==0x24c3c8&&s->state1_phase==40&&
+        word(p+0x2f4)==0x30001u&&word(p+0x17b4)==3&&positive_hp(p)&&
+        word(p+0x17ac)==half(p+0x54a)+3u&&word(p+0x17ac)<=half(p+0x548)&&
+        registered_md1_walk_owner(s,p,0)&&completed_registered_motion_call(s,0,2,0x40)&&
+        bound_recovery_row(s,0x540);
+    const int md1_choice=md1_front||rear_square||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
         (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
         em02_locomotion_call(s,0));
     const int locomotion=md1_choice||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);

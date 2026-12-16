@@ -909,7 +909,15 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource->bytes+0xabc),
      word(resource->bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
    m->sequence_time=12;put(a+0x41c,0x41400000);put(a+0x430,0x41500000);put(a+0x3ac,0x20c);
-   put(a+0x2f4,0x1401);put(a+0x548,(112u<<16)|148);put(a+0x17ac,124);put(a+0x17b4,12);
+   put(a+0x2f4,0x1401);
+   if(counter_attack){
+    C((word(a+0x548)>>16)==28&&word(a+0x17ac)==52&&word(a+0x17b4)==24);
+    put(a+0x17ac,51);
+    gh_enemy202_move invalid={.stage=8};
+    C(gh_enemy202_move_00208be0(&invalid,enemy,&player,elf,elfBytes)&&invalid.frontier==0x24c0f0&&
+      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    put(a+0x17ac,52);
+   }else{put(a+0x548,(112u<<16)|148);put(a+0x17ac,124);put(a+0x17b4,12);}
    put(a+0x54c,0x40a00000);
   }
   m->original_call.blend_frames++;
