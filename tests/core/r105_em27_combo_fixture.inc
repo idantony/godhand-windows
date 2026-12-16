@@ -11,6 +11,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&counter>=3,escape=row==0x518;
  const int lethal_grab=grab&&triangle&&(frame==14||frame==15);
+ const int lethal_attack=row==0x144&&triangle&&frame==26;
+ const int lethal_kick=lethal_grab||lethal_attack;
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery;
  const int incoming_6b=recovery&&contact.counter==CASE_6B;
@@ -25,7 +27,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x98)sample=triangle?(interrupted){0x10000,171,171,12,29}:(interrupted){0x10000,315,318,3,4};
  if(stride)sample=(interrupted){row==0xcc?0x10900:0x01010900,291,291,4,29};
  if(tail)sample=(interrupted){0x11600,294,294,4,0};
- if(row==0x144)sample=(interrupted){0x11500,287,287,6,0};
+ if(row==0x144)sample=lethal_attack?(interrupted){0x11500,1,13,12,29}:(interrupted){0x11500,287,287,6,0};
  if(row==0xb0)sample=(interrupted){0x30000,311,311,4,0};
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(incoming_6b)sample=(interrupted){0x16b00,322,0,0,10};
@@ -81,7 +83,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  uint16_t flags[128];
  const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,row+4,flags,128);
  C(span>frame&&(turn?span==11:span>14)&&span<=128);
- if(row==0x144)C(flags[frame]==(frame<18?0x840:0x940));
+ if(row==0x144)C(flags[frame]==(lethal_attack?0x40:frame<18?0x840:0x940));
  if(row==0x1ac)C(flags[frame]==(frame==25?0x900:frame>=10&&frame<=30?0x800:0));
  if(row==0x138)C(flags[frame]==(tail?0:frame==13?0x9c0:0x8c0));
  if(grab)C(flags[frame]==(frame<10?0:0x800));
@@ -393,11 +395,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(triangle&&(!counter||early_stun)){
   C(gh_enemy_em27_triangle_take(enemy,a));
   const unsigned amplified=(flags[frame]&0x100u)!=0;
-  const unsigned damage=power*(1+amplified),state=(amplified||stunned||lethal_grab)?0x701:0x101;
-  const unsigned remaining=lethal_grab?0:hp-damage;
+  const unsigned damage=power*(1+amplified),state=(amplified||stunned||lethal_kick)?0x701:0x101;
+  const unsigned remaining=lethal_kick?0:hp-damage;
   gh_game_mt expected=before;
   uint32_t draw;
-  if(!amplified&&!stunned&&!lethal_grab)C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+  if(!amplified&&!stunned&&!lethal_kick)C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
   const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
   if(result||word(a+0x2f4)!=state||memcmp(&expected,&b->entry.init->random,sizeof(expected)))
    fprintf(stderr,"R105 hit triangle result%d pc%X phase%u state%X HP%u mt%u/%u\n",result,pc,
@@ -423,7 +425,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==(amplified?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  if(lethal_grab){
+  if(lethal_kick){
    C(gh_enemy_r105_kick_fall(enemy));
    put(a+0x17ac,13);C(!gh_enemy_r105_kick_fall(enemy));put(a+0x17ac,hp);
    m->original_call.flags^=2;C(!gh_enemy_r105_kick_fall(enemy));m->original_call.flags^=2;
