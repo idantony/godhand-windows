@@ -812,6 +812,17 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
       m->motion.offset==word(resource->bytes+rise_row)&&m->sequence_offset==word(resource->bytes+rise_row+4)&&
       m->original_call.blend_frames==10&&m->original_call.release_previous&&
       !memcmp(&expected,&init->random,sizeof(expected)));
+    gh_actor_motion_call recovery={0};
+    C(!gh_actor_motion_call_open_parameters_002a8578(&recovery,m,&m->b,word(resource->bytes+0xb14),
+      word(resource->bytes+0xb18),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&recovery));
+    m->sequence_time=62;put(a+0x41c,0x42780000);put(a+0x430,0x427c0000);
+    put(a+0x16c4,2);put(a+0x16c0,0x3f800000);put(a+0x3ac,0);put(a+0x618,1085847480);
+    gh_enemy202_move marker={.stage=8};
+    const int end=gh_enemy202_move_00208be0(&marker,enemy,&player,elf,elfBytes);
+    if(marker.frontier!=0x26ef60||word(a+0x2f4)!=0x1300)
+     fprintf(stderr,"MD2 rise marker pc%X flags%X state%X stage%u\n",marker.frontier,word(a+0x3ac),word(a+0x2f4),marker.substate67_stage);
+    C(end&&marker.frontier==0x26ef60&&word(a+0x2f4)==0x1300&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
    }
   }
   if(triangle&&critical&&(row==0x930||row==0x8e4)){

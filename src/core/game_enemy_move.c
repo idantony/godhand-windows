@@ -4794,8 +4794,9 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
     /* 2146F0/2147AC and the sidestep's 214D10 share 262AA8. Keep
      * the incoming pair and original blend (2146C0 vs 214BD8) even
      * when 2705D8 has already chosen the next state. */
-    const int md1_move=(turn||sidestep)&&manoeuvre&&registered_md1_unarmed_walk(s,p)&&
-        completed_registered_motion_call(s,0,turn?5:10,0);
+    const int md1_move=(turn||sidestep||(counter&&state==0x6900&&p[0x436]))&&
+        manoeuvre&&registered_md1_unarmed_walk(s,p)&&
+        completed_registered_motion_call(s,0,counter?3:turn?5:10,0);
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||(grab&&registered_exchanged_grab_owner(s,p))||registered_unarmed_destination_owner(s,p)||registered_released_triangle_reaction(s,p)||
          registered_md1_approach_call(s,p)||md1_move||
@@ -5316,7 +5317,12 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&p[0x17c3]<=1&&
         registered_em0a_locomotion_owner(s,p)&&bound_recovery_row(s,0xb74)&&
         p[0x436]&&completed_registered_motion_call(s,0,3,2u*p[0x17c3]);
-    const int md2_owner=md2_square||md2_counter||registered_em0a_locomotion_choice(s,p)||
+    /* 257948 calls the same selector from the SEQ 10 window before
+     * replacing its get-up. The prior Take and the issued C1 still own it. */
+    const int md2_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
+        p[0x2f6]==1&&!p[0x2f7]&&(half(p+0x3ac)&0x10u)&&registered_em0a_getup(s,p)&&
+        completed_registered_motion_call(s,0,10,0);
+    const int md2_owner=md2_rise||md2_square||md2_counter||registered_em0a_locomotion_choice(s,p)||
         (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em0a_locomotion_owner(s,p)&&
          registered_em0a_front_reaction(s,p)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3]));
     if(dependency!=0x20a||(room!=0x100&&!gate_em0a&&!arena_em0a&&!md2_owner))
