@@ -1,5 +1,22 @@
 # Replay verification
 
+## Compare a room shortcut at delayed branches
+
+Capture admission and the first running tick separately when a cold load
+has a different number of loader frames. Compare the enemy manager's
+persistent scalar counters and the random stream before each spawn.
+Resetting the stream after the spawn can hide a different decision until
+the actor dies. Include a retirement or transformation in the comparison.
+Reject a shortcut at the first mismatch even when positions, HP, buttons
+and the later random cursor agree for several seconds. Keep shortcuts
+private and validate each accepted route from its ordinary starting point.
+
+For long GPU runs, take sparse screenshots on the original presentation
+timeline. Keep simulation ticks separate from presentation serials and
+verify each capture against its actual presentation marker. Inspect fast
+motion, the nearest stable frame and a later room. Matching simulation
+logs and a zero error count alone cannot establish image fidelity.
+
 ## Check conditional waves and isolate fast builds
 
 A prepared save can bypass an entire wave. Inspect the room script's

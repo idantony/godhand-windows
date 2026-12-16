@@ -9,13 +9,28 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Windows returns to R101 from New Game.** A muted Direct3D 11 replay
+on `262f24da` started without a memory card, cleared the R103 arena,
+crossed back into R102 and selected Continue on the map. At tick 54,371
+Gene was in R101 with 9 HP and 3,700 G. Windows presented 54,214 scene
+frames and 90 movie frames. All 22,144 shared updates and 92 sound
+waits matched the CPU reference. The verifier checked 109 captured
+presentations. Some R103 combat frames show overlapping images and a
+second, faint HUD. The cause and visual fidelity still need review.
+Recheck a paired recording with
+`python tools/verify-r100-device-case.py --cpu <cpu> --device <gpu> --output <new-report>`.
+
+**First R101 fight on the return route.** On `bdc33b45`, a separate CPU
+replay brought an opponent from 74 to 0 HP at tick 54,282. A further
+contact during the death animation stopped at `0020A178` at tick 54,340.
+This run does not establish a room clear.
+
 **New Game clears the R103 arena and unlocks the return door.** The CPU
 replay on `2429dd0f` defeated all ten opponents, including both optional
 reinforcements. The room script confirmed the two boss defeats at ticks
 52,035 and 52,675, then enabled the return door at 52,751. Gene had
 9 HP and 3,700 G at tick 53,037. The run consumed all 19,780 controller
 inputs without loading a save or retrying. This recording ends in R103.
-Door traversal and Direct3D rendering of this longer route remain unverified.
 Check the recording with `python tools/verify-r105-battle.py <case> --r103-clear`.
 
 **Both bosses take damage in a continuous New Game run.** On `85bd9528`,
@@ -462,11 +477,22 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**Windows 从新游戏连续返回 R101。** `262f24da` 版 Direct3D 11 静音回放从无记忆卡
+状态开始，打完 R103 竞技场，经返回门进入 R102，在地图选择继续。第 54,371 帧，
+主角已在 R101，剩 9 点生命和 3,700 G。Windows 共呈现 54,214 帧场景和 90 帧过场。
+与 CPU 参考记录共有的 22,144 次更新和 92 次音频等待全部一致，验证工具核对了
+109 次画面抓取。部分 R103 战斗画面有重影，界面也有淡淡的重复图像，仍需核实原因和还原度。
+可用 `python tools/verify-r100-device-case.py --cpu <cpu> --device <gpu> --output <new-report>`
+复核两份配对记录。
+
+**返回 R101 后的第一场战斗。** 另一次 `bdc33b45` 版 CPU 回放在第 54,282 帧
+把一名对手的生命从 74 打到 0。第 54,340 帧，死亡动画期间再次发生碰撞，
+回放停在 `0020A178`。这个房间还没有打通。
+
 **从新游戏连续打完 R103 竞技场，返回门已开启。** 在 `2429dd0f` 版 CPU 回放中，
 主角击败全部 10 名敌人，包括两名可选增援。房间脚本在第 52,035 和 52,675 帧确认
 两名首领倒下，第 52,751 帧启用返回门。到第 53,037 帧，主角剩 9 点生命和
-3,700 G。全程未读档、未重试，用完全部 19,780 条输入。这次记录止于 R103，
-这条连续路线的过门和 Direct3D 画面仍待验证。
+3,700 G。全程未读档、未重试，用完全部 19,780 条输入。这次记录止于 R103。
 可用 `python tools/verify-r105-battle.py <case> --r103-clear` 复核。
 
 **从新游戏连续打到两名首领都受伤。** 在 `85bd9528` 版 CPU 回放中，主角于

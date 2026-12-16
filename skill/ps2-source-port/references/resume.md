@@ -7,6 +7,33 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## Windows return and R101 combat, 2026-12-17
+
+- D/direct468a is a full-draw Direct3D 11 New Game on 262f24da.
+  Paired with D/live465a, both the automatic report and the separate
+  paired-strict.json agree. 54371 ticks, 54214 presented scenes, 90
+  movie frames, 22144 shared updates, 20585 consumed room rows, 92
+  observed sound waits and 109 sparse capture pairs. No save, retry
+  or draw skip. The R102 return regained control at 53073, map input
+  used 53945 and 53955, and R101 reached state 4 at 54044.
+  Compare presentation serials 48738 and 50449 (visible trails, even on
+  HUD) with 50041, 51784, 52596, 53125, 53789 and 54136 (stable).
+  Do not certify the effect without an original reference.
+- D/source473 on bdc33b45 passed 446 default native checks across
+  395 modules and all 11 Windows targets. D/milestone473.json names
+  20 checks requiring explicit options. See D/windows473 for receipts.
+  D/room-rise473 replays the verified room-confirmHome465 tape plus
+  F53.T141.W24.T71 from the R101 entry. Actor 13 reaches zero HP at
+  54282 and 0102 at 54313. At 54340 another Give12 hits the dying
+  actor (010102, flags 208) and stops at 20A178. The last 52 inputs
+  are unconsumed. Preserve this case for the death-state retake.
+- D/room-controls/r101-match.py rise473 act473cG 1008 confirms equality
+  through 54312. Tick 1009 diverges. The earlier shortcut spawned a
+  transform and later awarded 20 HP. Neither is confirmed by this New
+  Game. Recheck admission, pre-spawn counters 53E/53F, 2949E8 draws,
+  actor flags and the first death before trusting any longer shortcut.
+  Use diagnostics only for finding inputs and recheck from New Game.
+
 ## R103 New Game clear, 2026-12-17
 
 - Clean 2429dd0f, batch 465, D/room-clear465 and D/fixture-test465A.
