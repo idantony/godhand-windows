@@ -220,6 +220,25 @@ static void tf_recoil_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
  if(row_rank>=3)row_rank=4;
  const uint8_t *local=save+0x8c+2*row_rank,*total=save+0xbac+2*row_rank;
  TM_CHECK(!death_half(local)&&!death_half(total));
+ /* Probe 25E600 before any actor mutation. A live R105 owner must reach
+  * 26A938. A stale resource, nonzero HP or a lost special bit cannot. */
+ const int16_t before_fade_room=e->b.work->room;
+ e->b.work->room=0x105;
+ TM_CHECK(!word(p+0x6e4));tf_put(p+0x6e4,1);
+ for(unsigned test=0;test<4;test++){
+  gh_enemy202_move probe={.stage=8,.devil_selector=transform_reaction_unused_selector,.impact_bindings=fx};
+  TM_CHECK(!gh_enemy202_move_bind_opacity(&probe,&opacity));
+  if(!test)++e->resource.source.generation;
+  if(test==1)p[0x54a]=1;
+  if(test==2)tf_put(p+0x16d4,0x08000000);
+  status=gh_enemy_devil_move_00208be0(&probe,&rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+  if(!test)--e->resource.source.generation;
+  if(test==1)p[0x54a]=0;
+  if(test==2)tf_put(p+0x16d4,0x08100000);
+  TM_CHECK(status&&probe.frontier==(test==3?0x26a938:0x25e600)&&!probe.death_phase&&
+     !death_half(local)&&!death_half(total)&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ }
+ tf_put(p+0x6e4,0);e->b.work->room=before_fade_room;
  for(unsigned frame=0;frame<15;++frame){
   gh_enemy202_move fade={.stage=8,.devil_selector=transform_reaction_unused_selector,.impact_bindings=fx};
   TM_CHECK(!gh_enemy202_move_bind_opacity(&fade,&opacity));

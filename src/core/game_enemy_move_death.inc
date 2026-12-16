@@ -1017,8 +1017,10 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
     gh_title_player_view *actor=&runtime->entry->object.view;
     const gh_boot_work *work=entry->b.work;
     uint32_t pc=0;
-    const int devil=!enemy&&work->room==0x100&&word(p+0x564)==0x220&&
-        half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p);
+    /* The FF actor owns 0202 through 25F1F0, including its next Move
+     * after releasing C1. A matching dependency alone is insufficient. */
+    const int devil=!enemy&&(work->room==0x100||registered_transform_fade(s,p))&&
+        word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!positive_hp(p);
     if(!s->death_phase){
         const uint32_t dependency=word(p+0x564);
         const unsigned stamp=half(p+0x640);
