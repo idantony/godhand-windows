@@ -5029,6 +5029,41 @@ static gh_actor_motion_status transform_counter_choice(gh_enemy202_hit_call *cal
     call->phase=phase;
     return GH_ACTOR_MOTION_OK;
 }
+
+/* Original 432420 maps Give07 and Give12 to 20DB14. A successful recovery is
+ * reported separately from the caller's preserved-fall return value. */
+static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,const gh_enemy_actor *enemy,
+    const gh_title_player_view *player,int *recovered,uint32_t *frontier)
+{
+    uint8_t *p=entry->object.view.bytes;
+    *recovered=0;
+    if(entry->b.init->heat[0x10])return GH_ACTOR_MOTION_OK;
+    const float stagger=number(p+0x17cc);
+    if(!isfinite(stagger))return stop(frontier,0x26f1d8);
+    if(stagger>0||(half(p+0x3ac)&0x100u)||(int32_t)word(p+0x17ac)<=0)
+        return GH_ACTOR_MOTION_OK;
+    const float block=number(p+0x1740);
+    if(!isfinite(block))return stop(frontier,0x20da18);
+    if(block>0||word(player->bytes+0x5fc))return GH_ACTOR_MOTION_OK;
+    const unsigned selector=p[0x17b8];
+    /* 20DB24/28 heads directly to 20DC54 with a zero choice. */
+    if(!selector&&enemy&&(registered_room363_fall_contact(enemy,p)||registered_em00_square_owner(enemy,p,7)))
+        return GH_ACTOR_MOTION_OK;
+    if(selector!=1&&selector!=2)return stop(frontier,0x20db14);
+    uint32_t draw;
+    if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
+        return stop(frontier,0x31cfe0);
+    if(selector==1?draw%6u:draw&3u)return GH_ACTOR_MOTION_OK;
+    restore_counter_hp(p);
+    put(p+0x54c,0x40000000u);
+    put(p+0x17c4,UINT32_MAX);
+    put_half(p+0x17c8,0);
+    p[0x1867]=0;
+    p[0x2f4]=1;p[0x2f5]=9;p[0x2f6]=p[0x2f7]=0;
+    *recovered=1;
+    return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const gh_enemy_entry *entry,
     const gh_hitarea_object *body,gh_enemy_actor *normal_enemy,gh_game_scene_tables *actors,
     const gh_title_player_view *source,const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
@@ -5039,15 +5074,19 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
      * rank-one counter decisions are valid throughout the same Take. */
     const int triangle=effect==0x12&&!normal_enemy&&
         (rank==1||entry->b.work->room!=0x100)&&registered_transform_triangle(entry,body,player);
-    /* In 257E90 the newly spawned actor owns 1CE8. Its SEQ8 routes
-     * Give12 through the ground table before the standing counters. */
-    const gh_actor_motion *wait=entry->initialize.model.model.motion_owner;
-    const int grounded=triangle&&(rank==1||rank==2)&&entry->request.flags==0x02000000u&&
-        word(p+0x1644)==entry->request.flags&&word(p+0x2f4)==0x10e01u&&
-        word(p+0x16d4)==0x100000u&&!(word(p+0x16d0)&0xe000u)&&
-        gh_actor_motion_bound_transform_wait(wait)&&wait->b.model==&entry->initialize.model.model&&
-        wait->sequence_time>=0&&wait->sequence_time<wait->motion.frames&&
-        arena_motion_sample(wait,p,0x1ce8,3,1,0x208);
+    /* The initial 1CE8 wait and the grounded portion of 5E0 both
+     * reach 20B528. Its bit 8 wins on the inclusive 4/8 boundary. */
+    const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
+    const unsigned sequence=half(p+0x3ac);
+    const int landed_source=triangle&&(rank==1||rank==2)&&entry->request.flags==0x02000000u&&
+        word(p+0x1644)==entry->request.flags&&word(p+0x16d4)==0x100000u&&
+        !(word(p+0x16d0)&0xe000u)&&motion&&registered_reaction_invocation(entry,motion,0)&&
+        motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames;
+    const int falling=landed_source&&word(p+0x2f4)==0x10701u&&
+        arena_motion_sample(motion,p,0x5e0,5,3,sequence);
+    const int grounded=(falling&&(sequence&8u))||(landed_source&&word(p+0x2f4)==0x10e01u&&
+        gh_actor_motion_bound_transform_wait(motion)&&arena_motion_sample(motion,p,0x1ce8,3,1,0x208));
+    const int airborne=falling&&sequence==4;
     if(!call->phase){
         const float cooldown=number(p+0x54c),drain=number(p+0x770);
         const float block=number(p+0x1740),armor=number(p+0x1734);
@@ -5058,7 +5097,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             int32_t damage;
             gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,12,0,&damage,frontier);
             if(status)return status;
-            if((rank!=1&&!grounded)||(int16_t)half(p+0x54a)<=damage||
+            if((rank!=1&&!grounded&&!airborne)||(int16_t)half(p+0x54a)<=damage||
                word(p+0x16d4)&0x04040000u||half(p+0x3ac)&0x100u||
                word(p+0x16d0)&0x40000u)return stop(frontier,0x20a394);
         }
@@ -5071,7 +5110,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
          * Active 2A uses five raw damage with no Heat multiplier here. */
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
             r100_heat_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
-        if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&(flags&0x12cu))||
+        if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&!airborne&&(flags&0x12cu))||
            (behavior&0x840020u)||(status&((exhausted||live_wave||triangle)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
@@ -5162,6 +5201,14 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 return stop(frontier,0x31cfe0);
         }
         call->phase=4;
+    }
+    if(call->phase==DEVIL_DIRECT_COUNTER&&airborne){
+        /* 431504 -> 20BA0C keeps the running fall on a failed roll. */
+        int recovered;
+        gh_actor_motion_status status=fall_counter_0020da18(entry,NULL,player,&recovered,frontier);
+        if(status)return status;
+        call->reacted=!recovered;call->phase=5;
+        return GH_ACTOR_MOTION_OK;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&grounded){
         /* 431020 selects 20B630, then 4311E4 selects 20B798 on
@@ -5524,40 +5571,6 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  return word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u)&&
     (behavior&~0x80u)==0x04201002u&&m->blend_frames==5&&
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
-}
-
-/* Original 432420 maps Give07 and Give12 to 20DB14. A successful recovery is
- * reported separately from the caller's preserved-fall return value. */
-static gh_actor_motion_status fall_counter_0020da18(gh_enemy_actor *enemy,
-    const gh_title_player_view *player,int *recovered,uint32_t *frontier)
-{
-    uint8_t *p=enemy->entry.object.view.bytes;
-    *recovered=0;
-    if(enemy->entry.b.init->heat[0x10])return GH_ACTOR_MOTION_OK;
-    const float stagger=number(p+0x17cc);
-    if(!isfinite(stagger))return stop(frontier,0x26f1d8);
-    if(stagger>0||(half(p+0x3ac)&0x100u)||(int32_t)word(p+0x17ac)<=0)
-        return GH_ACTOR_MOTION_OK;
-    const float block=number(p+0x1740);
-    if(!isfinite(block))return stop(frontier,0x20da18);
-    if(block>0||word(player->bytes+0x5fc))return GH_ACTOR_MOTION_OK;
-    const unsigned selector=p[0x17b8];
-    /* 20DB24/28 heads directly to 20DC54 with a zero choice. */
-    if(!selector&&(registered_room363_fall_contact(enemy,p)||registered_em00_square_owner(enemy,p,7)))
-        return GH_ACTOR_MOTION_OK;
-    if(selector!=1&&selector!=2)return stop(frontier,0x20db14);
-    uint32_t draw;
-    if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
-        return stop(frontier,0x31cfe0);
-    if(selector==1?draw%6u:draw&3u)return GH_ACTOR_MOTION_OK;
-    restore_counter_hp(p);
-    put(p+0x54c,0x40000000u);
-    put(p+0x17c4,UINT32_MAX);
-    put_half(p+0x17c8,0);
-    p[0x1867]=0;
-    p[0x2f4]=1;p[0x2f5]=9;p[0x2f6]=p[0x2f7]=0;
-    *recovered=1;
-    return GH_ACTOR_MOTION_OK;
 }
 
 gh_actor_motion_status gh_enemy202_hit_0020a178(
@@ -6423,7 +6436,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
 #endif
-            gh_actor_motion_status result=fall_counter_0020da18(enemy,player,&recovered,frontier);
+            gh_actor_motion_status result=fall_counter_0020da18(&enemy->entry,enemy,player,&recovered,frontier);
             if(result)return result;
 #ifdef GH_NATIVE_STARTUP_QA
             const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");

@@ -60,9 +60,10 @@ static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
     if(s->state1_phase>=8||p[0x2f6])
         return runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
     const gh_title_player_view *source=NULL;
-    return half(p+0x2f4)==0x0701&&!p[0x2f7]&&half(p+0x3ac)==0x208&&
+    const int wait=runtime_motion_invocation(s,0,3,0,1,1)&&bound_recovery_row(s,0x1ce8);
+    const int landed=runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
+    return (wait||landed)&&(half(p+0x3ac)&8u)&&
         word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548)&&
-        runtime_motion_invocation(s,0,3,0,1,1)&&bound_recovery_row(s,0x1ce8)&&
         !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0],&source)&&source==s->player;
 }
 
