@@ -4629,6 +4629,18 @@ static int registered_md1_walk_owner(const gh_enemy202_move *s,const uint8_t *p,
         registered_own_motion_resource(s);
 }
 
+/* 24D55C consumes +608 as a countdown. Only the issued call retains
+ * the randomized frame across 262AA8 and the following 21A538. */
+static int registered_md1_rear_square(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!positive_hp(p)||word(p+0x17b4)!=3||word(p+0x17ac)!=half(p+0x54a)+3u||
+       word(p+0x17ac)>half(p+0x548)||!registered_md1_walk_owner(s,p,0))return 0;
+    const gh_actor_motion_invocation *call=&s->runtime.motion->original_call;
+    return (!call->start_frame_bits||call->start_frame_bits==0x41200000u)&&
+        (call->flags==0x40||call->flags==0x42)&&bound_recovery_row(s,0x540)&&
+        completed_registered_motion_call(s,call->start_frame_bits,2,call->flags);
+}
+
 /* 24DA80 hands the same issued pair to 262AA8 and then 21A538.
  * A stale C1 must be rejected before either consumer draws. */
 static int registered_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
@@ -5266,10 +5278,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     /* 24D604 reaches 262AA8 after the delay roll. The MD1 rear
      * Square keeps the 540/544 pair and its 40 playback flag. */
     const int rear_square=s->pending_ai_pc==0x24c3c8&&s->state1_phase==40&&
-        word(p+0x2f4)==0x30001u&&word(p+0x17b4)==3&&positive_hp(p)&&
-        word(p+0x17ac)==half(p+0x54a)+3u&&word(p+0x17ac)<=half(p+0x548)&&
-        registered_md1_walk_owner(s,p,0)&&(!word(p+0x608)||word(p+0x608)==0x41200000u)&&
-        completed_registered_motion_call(s,word(p+0x608),2,p[0x17c3]?0x42:0x40)&&bound_recovery_row(s,0x540);
+        word(p+0x2f4)==0x30001u&&registered_md1_rear_square(s,p);
     const int md1_choice=md1_front||rear_square||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
         (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
         em02_locomotion_call(s,0));
@@ -10292,7 +10301,8 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
         /* 211C08, 213EA8 and 2147D0 can also select 1500 through
          * 262AA8. Validate the preceding pair before releasing it. */
         if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
-           !registered_md1_front_pair(s,p)&&!registered_md1_counter_exit(s,p)&&!registered_md1_guard_exit(s,p)){
+           !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
+           !registered_md1_counter_exit(s,p)&&!registered_md1_guard_exit(s,p)){
             /* 2147D0 can hand either sidestep to 262AA8. The issued
              * 66C/674 pair is retained across a denied 21F658 release. */
             if(!completed_registered_motion_call(s,0,10,0))return 0;
