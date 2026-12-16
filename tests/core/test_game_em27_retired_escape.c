@@ -978,7 +978,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  C(!gh_game_objects_create(&globalSlots,0,&global)&&!gh_game_objects_create(&roomSlots,1,&objects)&&!gh_stage_slots_reset(&globalSlots,heap)&&!gh_stage_slots_reset(&roomSlots,heap));
  int added;
  uint8_t *devil=NULL;
- if(contact.row==0x9d0&&contact.power==12&&contact.counter==CASE_RANK2){
+ if((contact.row==0x9d0||contact.row==0x918)&&contact.power==12&&contact.counter==CASE_RANK2){
   size_t size;
   devil=load(disc,"em/em20.dat",&size);
   C(devil&&!gh_game_objects_add_pinned_001fece0(objects,0x220,devil,size,&added)&&added&&
@@ -1290,6 +1290,7 @@ int main(int argc,char**argv){
   {0x828,2,12,CASE_RANK2|CASE_HEAT},{0x830,0,12,CASE_RANK2|CASE_HEAT},{0x8e4,14,12,CASE_RANK2|CASE_HEAT},
   {0x8e4,13,6,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},
   {0x8cc,12,12,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},{0x930,42,3,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},
+  {0x918,8,12,CASE_RANK2},
   {0x930,34,12,CASE_RANK2|CASE_HEAT},{0x93c,2,12,CASE_RANK2|CASE_HEAT},
   {0x93c,20,12,CASE_RANK2|CASE_HEAT},{0x8e4,16,12,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},
   {0x930,6,12,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},{0x8e4,28,4,CASE_RANK2|CASE_HEAT},

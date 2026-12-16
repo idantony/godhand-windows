@@ -1946,11 +1946,25 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_actor_motion *m=s->runtime.motion;
  const unsigned flags=half(p+0x3ac),hp=half(p+0x54a);
- if(word(p+0x17b4)!=12||p[0x17b8]!=1||!bound_recovery_row(s,0xabc)||
+ const unsigned power=word(p+0x17b4),prior=word(p+0x17ac);
+ if(p[0x17b8]!=1||!bound_recovery_row(s,0xabc)||
     !completed_registered_motion_call(s,0,5,0)||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_handle||
     m->b.borrowed_resource_pools||m->b.borrowed_resource_snapshot_known)return 0;
- if(flags==0x218)return word(p+0x17ac)==hp;
+ if(power==24){
+    /* 20A4CC doubled the retained power, then Heat doubled the HP
+     * debit. ABC has already replaced the interrupted attack sample. */
+    uint16_t count,observed;
+    const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&observed);
+    if(!records||count!=3||(observed!=0x20c&&observed!=0x208))return 0;
+    unsigned sampled=0;
+    for(unsigned i=0;i<count;i++,records+=8)
+        if(m->sequence_time>=half(records)&&m->sequence_time<=half(records+2))sampled|=half(records+4);
+    return s->runtime.entry->b.work->room==0x105&&prior==hp+2*power&&prior<=half(p+0x548)&&
+        !word(p+0x5f0)&&heat_category(s)>=2&&sampled==observed;
+ }
+ if(power!=12)return 0;
+ if(flags==0x218)return prior==hp;
  /* ABC/AC0's 4 and 208 windows overlap at sample 12. Bit 8 remains
   * set until the next window begins at 35, even after bit 4 clears. */
  return (flags==0x20c||flags==0x208)&&word(p+0x17ac)==hp+12&&

@@ -3905,7 +3905,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
           (!explosive && !catapult && !recoil && !arena_charge && !west_em0a && !registered_om307 && !protected_body && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
-        return stop(frontier, 0x20a178);
+        return guarded_damage_stop(frontier,0x20a178,"environment_hit.source_or_receiver",
+            __func__,__LINE__,call,entry,body,source,player,rank);
     if (source_kind == 0x202) {
         if (!devil_recoil&&(!enemy||(!r100_counter_collateral(enemy,p,source,power)&&
             !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!standing_body&&!body_recoil)))
@@ -6648,7 +6649,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 431664 -> 20BBB0 keeps an existing 0701 fall only with SEQ4.
          * The unamplified PL00 kick instead starts 0701 at phase zero,
          * including a final hit during recoil or the 6C recovery. */
-        const int md2_ordinary_lethal=!half(p+0x3ac)&&
+        const gh_actor_motion *current_md2=&enemy->motion.motion;
+        const int md2_attack_lethal=rank==2&&effect==0x12&&half(p+0x3ac)==0x800&&
+            enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&word(p+0x2f4)==0x11500&&
+            (word(p+0x16d0)&~0x200u)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
+            owned_reaction_invocation(enemy)&&arena_motion_sample(current_md2,p,0x918,10,4,0x800);
+        const int md2_ordinary_lethal=(!half(p+0x3ac)||md2_attack_lethal)&&
             (effect==7||(effect==0x12&&word(p+0x17b4)==12&&
                 word(p+0x17ac)>0&&word(p+0x17ac)<=12))&&
             (effect==7?registered_md2_combo_contact(enemy,body,player):
@@ -6656,11 +6662,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 431664 -> 20BBB0 does not probe rank on a depleted target.
          * The second kick can arrive on either 24DD3C front recoil,
          * including a frame where the turn bit has not cleared. */
-        const gh_actor_motion *current_md2=&enemy->motion.motion;
         const int md2_final_kick=rank==2&&effect==0x12&&md2_ordinary_lethal&&
-            word(p+0x2f4)==0x10101u&&owned_reaction_invocation(enemy)&&
-            current_md2->sequence_time>=0&&current_md2->sequence_time<current_md2->motion.frames&&
-            (arena_motion_sample(current_md2,p,0x9d0,2,0,0)||arena_motion_sample(current_md2,p,0x9d8,2,0,0));
+            (md2_attack_lethal||(word(p+0x2f4)==0x10101u&&owned_reaction_invocation(enemy)&&
+             current_md2->sequence_time>=0&&current_md2->sequence_time<current_md2->motion.frames&&
+             (arena_motion_sample(current_md2,p,0x9d0,2,0,0)||arena_motion_sample(current_md2,p,0x9d8,2,0,0))));
         const int gate_em0a_lethal = !half(p+0x54a) && (rank==1||md2_final_kick) &&
             (md2_ordinary_lethal||(!p[0x2f4]&&
              (p[0x2f5]==0x4b||p[0x2f5]==0x15)&&p[0x2f6]==1&&!p[0x2f7]&&
