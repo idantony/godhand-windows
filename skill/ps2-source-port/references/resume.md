@@ -7,6 +7,30 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 first-life diagnosis, 2026-12-16
+
+- Keep one conversation and W. Full control set 246 and the separate
+  paired Direct3D run D/direct243p predate the newer R105-only fixes.
+  D/source249 at c45d8910 passed 29 checks and the passB comparison to
+  tick 32423. D/room-strikeC249 used empty-card New Game with no Retry.
+  Stamp 1 reached zero at tick 28099. Stamp 2 fell to 158 HP. Gene reached
+  zero at 28859. These runs do not establish an R105 clear.
+- D/room-controls/launch.py generates physical room tapes. D/room-controls/
+  r105-probe.py and r105-probe.inc are a private controlled diagnostic in
+  separate fixture-src-* trees. They use the existing R003 test handoff.
+  The first R105 admission of the full D/fixture-rec248 trace supplied the
+  private fixture-admission.r105 bytes. Never mix a fixture report with a
+  New Game receipt. D/room-controls/check-roster.py checks a full route
+  against its controlled counterpart including Heat and inventory. Use --exact on the same failing
+  build. It verifies the pinned offset of 24190 ticks, 24168 scenes,
+  22144 Moves, one room epoch and 300 actor handles. Derive fresh values
+  if the route changes. Do not add field exclusions to accept a mismatch.
+- D/room-evadeC249 and D/room-tryF249 reproduced failures at ticks 28416
+  and 28469. Their fixtures matched all the way through those stops. On
+  the same source the strikeC controlled probe took 9.915 seconds versus
+  114.513 seconds for the captured full route. Compare active admission
+  and trace hashes before using the quick results on another revision.
+
 ## After correcting the random remainders, 2026-12-16
 
 - Use one conversation and the source selected by `.work/Enter-GodHand.ps1`.

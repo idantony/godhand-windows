@@ -794,6 +794,26 @@ Separate a fresh run with automatic retry disabled from a continuation.
 Report the first zero HP during play and retain the matching room state so
 a teardown reset or a later refill cannot disguise the outcome.
 
+When many tests repeat a long opening, measure one full run and a bounded
+room fixture on the same source. Capture only pointer-free native game
+state at the first room admission after release, before new actors spawn.
+Keep this experiment on a separate test executable and an empty private
+profile. Bind the state to the source, input and reference trace. Record
+the entrance and all counter offsets. Verify every tick, Move, button,
+actor, HP, sample position and random-state observation against the full
+route. Require the same first failure and a clean shutdown. Recheck with a
+second control and reject a changed handle mapping or a shorter trace.
+Use the fixture to screen input branches. Replay promising branches with
+an ordinary empty-card New Game and no state injection before reporting
+progression. Keep the captured state and all disc-derived bytes private.
+
+An animation transition test must include intervening scheduler work.
+Advance collision registration and release spare contacts before checking
+a mutable cooldown. When opening a replacement motion clears the outgoing
+call, validate the pending owner, resource generation, start frame, blend
+and mirror on retry. Check the exact random draw count and paid damage
+after the retry. A mirrored clip and the actor's mirror selector must agree.
+
 When a new random sequence changes an unrelated guard, trace the field to
 its original writer. For a random drop, test both constructor outcomes and
 reject a swapped value after publication. Check damage and motion against
