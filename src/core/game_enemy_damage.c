@@ -1677,11 +1677,12 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
  return gh_actor_motion_registered_md0_wave_counter(&m->b)&&m->b.work->room==0x105&&
     word(p+0x2f4)==0x7000&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
-    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
-    !(flags&~0x8d0u)&&!p[0x436]&&owned_reaction_invocation(enemy)&&
+    word(p+0x16d0)==(enemy->entry.request.entry_number?0x24200102u:0x04200002u)&&
+    word(p+0x16d4)==0x08000000u&&!(flags&~0x8d0u)&&!p[0x436]&&owned_reaction_invocation(enemy)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
     m->step_dt>0&&isfinite(m->step_dt)&&number(p+0x430)==m->sequence_time+m->step_dt&&
-    md0_attack_sample(m,p,0x11500u,0,flags);
+    (md0_attack_sample(m,p,0x11500u,0,flags)||
+     (enemy->entry.request.entry_number&&!flags&&arena_motion_sample(m,p,0xb8,10,0,0)));
 }
 
 static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -3586,7 +3587,7 @@ int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
             p[0x17bc]==1&&arena_motion_sample(m,p,0x1b8,5,6,0x10);
     return word(p+0x564)==0x203&&e->initialize.model.occurrence==1&&
         gh_enemy_entry_model_is_default_counter(&e->initialize.model.model)&&p[0x17bc]==1&&
-        arena_motion_sample(m,p,0x6a4,10,5,0x9c0);
+        (arena_motion_sample(m,p,0x6a4,10,5,0x9c0)||arena_motion_sample(m,p,0x6f4,10,4,0x10));
 }
 
 static int devil_projectile_contact(const gh_enemy_actor *enemy,

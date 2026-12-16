@@ -122,13 +122,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int mirrored_recoil=recoil&&!reinforcement&&(mirror||(counter>=3&&counter<=6)),escape=row==0x518;
  const int md2_recoil=row==0x9b0||row==0x9c0||row==0x9d0||row==0x9d8;
  const int md2_finish=(md2_recoil||row==0x918)&&!md2_heat&&!md2_exhaust&&triangle;
- const int late_dodge=placed_entry&&reinforcement&&row==0x2e0&&counter==6;
+ const int late_dodge=placed_entry&&reinforcement&&(row==0x2e0||row==0x19c||row==0xb8)&&counter==6;
  const int projectile=power==20,md0_projectile=projectile&&row==0x1b8;
  const int airborne=power==10&&row==0x69c;
  const int late_guard=reinforcement&&((row==0x7c4&&rank==2&&triangle&&!counter)||(projectile&&!md0_projectile)||airborne);
  const int late_md0=reinforcement&&((row==0x18c&&triangle&&rank==2)||md0_projectile);
  const int md4_idle=row==0x648;
- const int md4_swing=md4_idle||row==0x6f4||(row==0x6a4&&!projectile)||row==0x6b0||row==0x6dc||(row==0x69c&&!airborne);
+ const int md4_swing=md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||row==0x6dc||(row==0x69c&&!airborne);
  const int md2_idle=row==0x828||row==0x830;
  const int md2_landing=row==0xabc;
  const int md2_kick=md2_landing||row==0x8e4||row==0x8cc||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
@@ -164,10 +164,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  if(lethal_recoil)sample=mirror?(interrupted){0x10101,4,16,12,29}:(interrupted){0x10101,12,24,12,29};
- const int placed_swing=placed_entry&&row==0x19c;
+ const int placed_swing=placed_entry&&(row==0x19c||row==0xb8);
  const int placed_dodge=placed_entry&&(recoil||placed_swing),placed_finish=placed_entry&&row==0x1ac;
  if(placed_finish)sample=(interrupted){0x11500,2,14,12,29};
  if(placed_dodge)sample=placed_swing?(interrupted){0x11500,50,62,12,29}:(interrupted){0x10101,62,74,12,29};
+ if(late_dodge&&placed_swing)sample=(interrupted){row==0xb8?0x10700:0x11500,row==0xb8?74:54,0,0,29};
  if(late_md0||md4_swing)sample=(interrupted){0x11500,74,0,0,29};
  if(md2_kick)sample=(interrupted){row==0x828?0x10000:row==0x830?0x10500:0x11500,148,0,0,triangle?29:0};
  if(md2_recoil)sample=(interrupted){0x10101,triangle?124:136,148,triangle?12:6,triangle?29:10};
@@ -1284,7 +1285,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(placed_dodge){
    if(placed_swing){
     C(gh_enemy_em00_attack_counter_sample(enemy,a));
-    put(a+0x3ac,0);C(!gh_enemy_em00_attack_counter_sample(enemy,a));put(a+0x3ac,flags[frame]);
+    put(a+0x3ac,flags[frame]^0x800);C(!gh_enemy_em00_attack_counter_sample(enemy,a));put(a+0x3ac,flags[frame]);
     put(a+0x430,0);C(!gh_enemy_em00_attack_counter_sample(enemy,a));memcpy(a+0x430,&(float){sample_time+1},4);
    }
    gh_enemy202_move bad=dodge;m->original_call.flags^=2;
