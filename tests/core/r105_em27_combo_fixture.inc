@@ -667,6 +667,18 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   hit.phase=9;
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(hp<=5){
+   hit.phase=12;
+   gh_enemy202_move launch={.stage=8,.damage=hit};
+   C(gh_enemy_md2_exhaustion_launch(enemy,&player));
+   m->original_call.candidate_offset++;
+   C(gh_enemy202_move_00208be0(&launch,enemy,&player,elf,elfBytes)&&launch.frontier==0x24c0f0&&
+     !launch.state1_phase&&!memcmp(&expected,&init->random,sizeof(expected)));
+   m->original_call.candidate_offset--;
+   C(gh_enemy202_move_00208be0(&launch,enemy,&player,elf,elfBytes)&&
+     launch.pending_ai_pc==0x24f638&&launch.state1_phase>=7&&word(a+0x5c8)==0xbf000000&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+  }
   puts("PASS R105 MD2 Heat exhaustion replaces the previous kick with centered Give2A");
   goto release_contact;
  }

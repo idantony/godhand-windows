@@ -2728,6 +2728,15 @@ static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
      (enemy->entry.b.work->room==0x101&&registered_card_exhaustion(enemy,p,player)));
 }
 
+int gh_enemy_md2_exhaustion_launch(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return p&&enemy->entry.object.view.size>0x17c3&&word(p+0x2f4)==0x301&&
+    !half(p+0x54a)&&word(p+0x564)==0x20a&&word(p+0x17b4)==5&&
+    registered_heat_exhaustion_contact(enemy,player,0x2a,5)&&registered_md2_exhaustion(enemy,p,player);
+}
+
 int gh_enemy_heat_exhaustion_post(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_title_player_view *player)
 {

@@ -1765,6 +1765,17 @@ static int registered_md2_knockdown(const gh_enemy202_move *,const uint8_t *);
 
 /* Only the fixed dependency path is bound here. The resource and prepared
  * request belong to the running parent across a suspended factory call. */
+/* Both 250654 and the ground marker at 250770 call 25FE30.
+ * By then 24F638 has released the previous recoil and bound its landing. */
+static int md2_exhaustion_landed(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return (!s->pending_ai_pc||s->pending_ai_pc==0x24f638)&&s->enemy&&p[0x2f6]==3&&word(p+0x17b4)==5&&
+        s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+        gh_actor_motion_registered_em0a_recoil(&s->runtime.motion->b)&&
+        completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&
+        (bound_recovery_row(s,0xa10)||bound_recovery_row(s,0xa18)||bound_recovery_row(s,0xa20));
+}
+
 static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *p,
     uint32_t caller_flags,int *original_return)
 {
@@ -1776,9 +1787,9 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
          * excludes the devil family, independent of the parent model. */
         const unsigned rank=heat_category(s);
         const int md2=word(p+0x564)==0x20a&&caller_flags==0x01000000&&
-            s->pending_ai_pc==0x253de8&&entry->b.work&&entry->b.work->room==0x105&&
-            p[0x2f6]==1&&!half(p+0x54a)&&registered_md2_knockdown(s,p)&&
-            completed_registered_motion_call(s,0,5,0);
+            entry->b.work&&entry->b.work->room==0x105&&!half(p+0x54a)&&
+            (md2_exhaustion_landed(s,p)||(s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&
+             registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
         if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
            entry->object.view.bytes!=p||!entry->published||!registered_motion(&s->runtime)||
            entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2)||

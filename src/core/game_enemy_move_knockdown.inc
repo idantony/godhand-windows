@@ -4,6 +4,7 @@ static int registered_unarmed_fall(const gh_enemy202_move *,const uint8_t *);
 static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uint8_t *p)
 {
     unsigned substate=2;
+    const int exhausted=md2_exhaustion_landed(s,p);
     /* 254264 and 254308 both enter 25FE30. A nonzero manager wait
      * returns zero at 25FEB0 before transform choice or factory work.
      * The caller advances to phase 14 before the next suspendible step. */
@@ -18,7 +19,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
         enemy_decision(p,2,1,0);
         return GH_ACTOR_MOTION_OK;
     }
-    if(s->pending_transform_resource||(s->pending_ai_pc==0x253de8&&
+    if(s->pending_transform_resource||((s->pending_ai_pc==0x253de8||exhausted)&&
        !(word(p+0x16d4)&0x100000u)&&!(word(p+0x1644)&0x800000u)&&(word(p+0x16d0)&0x200u))){
         int selected;
         const gh_actor_motion_status status=registered_transform(s,p,0x01000000,&selected);
