@@ -1970,9 +1970,12 @@ static int r102_slide_local_origin(const struct voice *v,int16_t bank,int16_t pr
 
 /* 21F658 C1. Both rank SEQs on each row contain the same local 6.
  * Authenticate the live record before retaining the cue for deferred PCM. */
-static int arena_md2_strike_origin(const struct voice *v,const gh_sequence_sound_proof *o)
+/* The EM02 and EM04 MD2 clips both issue the original local 6.
+ * Admit a fresh request only from its own current 8E4/8F0 invocation. */
+static int md2_strike_origin(const struct voice *v,const gh_sequence_sound_proof *o)
 {
- const uint8_t *p=r103_em0a_voice_actor(v);
+ if(!gh_enemy_entry_model_has_registered_resource(v->model))return 0;
+ const uint8_t *p=v->model->root.bytes;
  if(!p||w(p+0x2f4)!=0x00011500u||v->part_index!=-1||!o||o->source_bank!=1||
     o->source_program!=6||o->source_flags||o->variations||!v->model->enemy_entry||
     !gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view))return 0;
@@ -2032,7 +2035,11 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
  const int west_slide=west&&(w(west+0x2f4)==0x00011900u||
      (sample&&v->r100_slide18_origin&&v->combat_profile&&
       v->requested_bank==bank&&v->info.bank==bank&&v->info.program==program));
- const int arena_local=arena&&(v->sequence_em0a_charge||v->sequence_em0a_strike)&&v->model->enemy_entry&&
+ const int strike=v->sequence_em0a_strike&&v->requested_program==6&&program==6&&
+    v->requested_bank==bank&&gh_enemy_entry_model_has_registered_resource(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource&&
+    gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view);
+ const int arena_local=arena&&v->sequence_em0a_charge&&v->model->enemy_entry&&
     v->model->enemy_entry->resource.bytes==v->sequence_resource&&
     gh_enemy_entry_model_has_registered_resource(v->model);
  const int arena_cue=arena&&(arena_local||arena_state==0x7500||
@@ -2082,7 +2089,7 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
      (h(actor+0x2f4)==0x4c00&&(actor[0x2f6]==1||actor[0x2f6]==3)&&
       v->requested_program==4&&(program==4||program==5))));
  if(!em0a_actor_bank(v,bank)||v->part_index!=-1||
-    (!r100_em0a_formation_source(v)&&!gate_attack&&!arena_cue&&!arena_close&&!arena_strike_tail)||
+    (!r100_em0a_formation_source(v)&&!gate_attack&&!strike&&!arena_cue&&!arena_close&&!arena_strike_tail)||
     h(p+2)!=(unsigned)program||w(p+12)!=0x00200000u||w(p+20)!=0x005a0040u||
     w(p+40)!=0xffff||w(p+44))return 0;
  if(v->requested_program==0x2c&&program==0x2c)
@@ -6301,7 +6308,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      gh_enemy_entry_model_is_registered(model)&&h(model->root.bytes+0x2fe)==0x202&&
      (w(model->root.bytes+0x564)==0x200||w(model->root.bytes+0x564)==0x202||
       w(model->root.bytes+0x564)==0x203)&&
-     w(model->root.bytes+0x2f4)==0x00016c00u){
+     (w(model->root.bytes+0x2f4)==0x00016c00u||
+      /* The MD4 6B override opens the same original 3E4 and frame-7 cue. */
+      (w(model->root.bytes+0x2f4)==0x00016b00u&&w(model->root.bytes+0x564)==0x202&&
+       model->enemy_entry->initialize.model.occurrence==4&&
+       gh_enemy_entry_model_has_registered_resource(model)&&
+       origin->resource==model->enemy_entry->resource.bytes&&
+       origin->resource_bytes==model->enemy_entry->resource.file_extent))){
    int32_t slot=-1;
    const gh_enemy_se_banks *banks=model->enemy_entry->b.banks;
    if(gh_enemy_se_banks_uses_registry(banks,s->registry)&&
@@ -6321,7 +6334,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(resolved_origin&&program==5&&md0_combo5_origin(v,origin)){
    v->sequence_md0_combo5=1;v->sequence_resource=origin->resource;
   }
-  if(resolved_origin&&program==6&&arena_md2_strike_origin(v,origin)){
+  if(resolved_origin&&program==6&&md2_strike_origin(v,origin)){
    v->sequence_em0a_strike=1;v->sequence_resource=origin->resource;
   }
   /* The EM04 MD2 windup is a single local 6 at frame 2. Both
@@ -6412,7 +6425,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
            origin->resource!=s->voices[index].sequence_resource)){
   return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_em0a_strike&&
-          (!resolved_origin||!arena_md2_strike_origin(s->voices+index,origin)||
+          (!resolved_origin||!md2_strike_origin(s->voices+index,origin)||
            origin->resource!=s->voices[index].sequence_resource)){
   return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_default_recovery&&

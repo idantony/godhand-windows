@@ -10,6 +10,13 @@ static inline int gh_native_trail_depth_fixed4(uint32_t z,int32_t *fixed4)
     *fixed4=(int32_t)(z<<4);
     return 1;
 }
+/* The 2F02B8 projected fan uses the original per-corner depth. The
+ * unprojected 3C00 copy and the impact pass use a fixed screen plane. */
+static inline int gh_native_warp_depth_fixed4(uint32_t z,int projected,int32_t *fixed4)
+{
+    if(!projected&&z!=0xfff0u)return 0;
+    return gh_native_trail_depth_fixed4(z,fixed4);
+}
 /* Both existing strip producers preserve their authored GS IIP bit. In
  * particular 2E1A08 emits flat54 for the grenade-gradient record as well as
  * Gouraud5C for its other gradient records. This does not rewrite PRIM. */

@@ -524,7 +524,8 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
         gh_static_gs_vertex vertices[6]={};
         for(unsigned i=0;i<6;i++){
             const auto &v=packet.quads[0].vertices[i];
-            if(v.u12_4||v.v12_4||v.z>0xffff){
+            if(v.u12_4||v.v12_4||
+               !gh_native_warp_depth_fixed4(v.z,display_base0&&!impact,&vertices[i].xyz_fixed4[2])){
 #ifdef GH_NATIVE_STARTUP_QA
                 report_scene_warp_bounds(app,packet,sampler.tex1,clamp,"vertex_range");
 #endif
@@ -532,10 +533,9 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
             }
             // The projected display warp samples a 512-row texture. Its
             // renderer supplies the aliased rows and validates perspective Q.
-            if((!display_base0||impact)&&(v.q!=1||v.z!=0xfff0))return GH_ID_UNSUPPORTED;
+            if((!display_base0||impact)&&v.q!=1)return GH_ID_UNSUPPORTED;
             vertices[i].stq[0]=v.s;vertices[i].stq[1]=v.t;vertices[i].stq[2]=v.q;
             vertices[i].xyz_fixed4[0]=v.x12_4;vertices[i].xyz_fixed4[1]=v.y12_4;
-            vertices[i].xyz_fixed4[2]=(int32_t)(v.z<<4);
             for(unsigned channel=0;channel<4;channel++)vertices[i].rgba[channel]=(v.rgba>>(channel*8))&255;
         }
         const gh_effect_post_sampler source_sampler={sampler.tex1,clamp,1,

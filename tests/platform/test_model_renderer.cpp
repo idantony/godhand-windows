@@ -232,6 +232,24 @@ static void effect_packets(gh_model_renderer *r,const gh_stage_material &materia
  oracle(warp,base0,state,sample);
  compare(r,warp,"projected mode0 warp from display base zero");
 
+ // R100's projected 2F02B8 fan can straddle the Z16S limit. A vertex
+ // clamp would hide fragments whose interpolated depth passes GEQUAL.
+ auto deep=sample;
+ C(gh_native_warp_depth_fixed4(0xfff0,0,&fixed)&&fixed==0xfff00);
+ C(!gh_native_warp_depth_fixed4(0x24b8e,0,&fixed)&&!gh_native_warp_depth_fixed4(0x1000000,1,&fixed));
+ C(!gh_native_warp_depth_fixed4(0x4f7d,0,&fixed));
+ for(unsigned i=0;i<3;++i){
+  const unsigned z=i?0x24b8eu:0x4f7du;
+  C(gh_native_warp_depth_fixed4(z,1,&deep[i].xyz_fixed4[2]));
+  C((uint32_t)deep[i].xyz_fixed4[2]==z*16);
+ }
+ const gh_static_gs_vertex deep_fan[]={deep[0],deep[1],deep[2],deep[2],deep[2],deep[2]};
+ Surface projected(0x314159,0xfffe);
+ C(!gh_model_renderer_begin(r,0x314159,0xfffe));
+ C(!gh_model_renderer_draw_display_warp(r,&state,image.data(),512*448*4,0x80,deep_fan));
+ oracle(projected,base0,state,deep);
+ compare(r,projected,"projected warp retains wide per-corner Z until pixel conversion");
+
  // Bilinear sampling across the CT24/scene FRAME page boundary.
  const uint8_t display_edge[]={220,100,40,128};
  const uint8_t live_scene[]={0x59,0x41,0x31,128};
