@@ -55,6 +55,27 @@ class PrivateRuns(unittest.TestCase):
   self.assertEqual(stats['removed_bytes'],len(b'linked current test'))
   self.assertTrue(self.exe.exists())
   self.assertEqual(build.cleanup_private_test_commands(commands,copies,self.root/'private')['retained_executable_bytes'],0)
+ def test_cleanup_retries_only_windows_sharing_failures(self):
+  commands,copies=self.prepare()
+  private=commands[0][0]
+  busy=PermissionError('still mapped');busy.winerror=32
+  with patch('workspace_paths.sleep') as delay,patch.object(Path,'unlink',side_effect=busy) as remove:
+   with self.assertRaises(PermissionError):
+    build.cleanup_private_test_commands(commands,copies,self.root/'private')
+   self.assertEqual((remove.call_count,delay.call_count),(5,4))
+  self.assertTrue(private.exists())
+  with patch.object(Path,'unlink',side_effect=PermissionError('unrelated')) as remove:
+   with self.assertRaises(PermissionError):
+    build.cleanup_private_test_commands(commands,copies,self.root/'private')
+   self.assertEqual(remove.call_count,1)
+  original=Path.unlink
+  def transient(path,**opts):
+   if not delay.call_count:raise busy
+   return original(path,**opts)
+  with patch('workspace_paths.sleep') as delay,patch.object(Path,'unlink',autospec=True,side_effect=transient) as remove:
+   build.cleanup_private_test_commands(commands,copies,self.root/'private')
+   self.assertEqual((remove.call_count,delay.call_count),(2,1))
+  self.assertFalse(private.exists());self.assertTrue(self.exe.exists())
  def test_cleanup_rejects_path_outside_owned_run(self):
   with self.assertRaisesRegex(ValueError,'escaped'):
    build.cleanup_private_test_commands([[self.exe]],[],self.root/'private')

@@ -21,6 +21,7 @@ from windows_link_inputs import BuildDirectoryLock
 from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, project_inputs, source_hashes
 
 from workspace_paths import (default_object_cache, native_build_report, overlaps_authored_tree,
+                             retry_windows_file_operation,
                              work_root, write_verification_reports)
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -502,7 +503,7 @@ def cleanup_private_test_commands(commands, copies, root):
         target = Path(command[0])
         if target.parent != root or target.suffix.lower() != ".exe":
             raise ValueError("Private cleanup target escaped its owned directory")
-        target.unlink(missing_ok=True)
+        retry_windows_file_operation(lambda: target.unlink(missing_ok=True))
         removed += 1
     return dict(removed_executables=removed, removed_bytes=sum(x["size"] for x in copies), retained_executable_bytes=0)
 
