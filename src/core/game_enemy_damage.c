@@ -1208,6 +1208,19 @@ static int r105_guard_kick(const gh_enemy_actor *enemy,const gh_hitarea_object *
     gh_enemy_em27_triangle_take(enemy,p)&&r105_counter_clip(enemy,p);
 }
 
+/* A positive 173C sends Give07 through 20B140 and the same selector-2
+ * guard as Give12. The resumed 7C cue sees restored HP and the original
+ * power, while the incoming call still has the previous Take ledger. */
+static int r105_guard_square(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+ const gh_title_player_view *player,int resumed)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return word(p+0x2f4)==(resumed?0x01006900u:0x01016900u)&&number(p+0x173c)>0&&
+    !enemy->entry.b.init->heat[0x10]&&r105_counter_clip(enemy,p)&&
+    registered_player_ledger(enemy,body,player)&&!word(player->bytes+0x5fc)&&
+    square_combo_packet(body);
+}
+
 /* 20AF18 tests bit 2000 before the attack probes. Give07 goes to
  * 20B05C via 430E30. Bind the actual 23B074 counter SEQ and keep
  * the positive-timer 20B140 probe separate from 20B1E8. */
@@ -4549,6 +4562,12 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const uint8_t *p=entry->object.view.bytes;
     const uint32_t saved=word(p+0x17ac),state=word(p+0x2f4);
     const int md1=entry->request.dependency_kind==0x203;
+    if(word(p+0x564)==0x227&&half(body->bytes+0x46)==7){
+        const unsigned power=word(body->bytes+0x4c);
+        return rank==1&&r105_guard_square(enemy,body,player,resumed)&&
+            word(p+0x17b4)==power&&saved&&saved<=half(p+0x548)&&
+            half(p+0x54a)==(resumed?saved:saved>power?saved-power:0);
+    }
     if(word(p+0x564)==0x227)
         return rank==1&&r105_guard_kick(enemy,body,player,resumed)&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
@@ -5626,7 +5645,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return stop(frontier,0x20a178);
     }
     const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
-    const int em27_guard=triangle&&dependency==0x227&&rank==1&&r105_guard_kick(enemy,body,player,0);
+    const int em27_guard=dependency==0x227&&rank==1&&
+        ((triangle&&r105_guard_kick(enemy,body,player,0))||
+         (effect==7&&r105_guard_square(enemy,body,player,0)));
     const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||lethal_follow||landed_em27||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
@@ -6175,7 +6196,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 word(p+0x17ac),rank,word(p+0x760),word(p+0x173c),p[0x17bc],flags,behavior,status,
                 body->state->heat[0x10],word(player->bytes+0x5fc),body->state->random.index);
 #endif
-        const int ordinary_guard=effect==0x12&&ordinary_guard_take(enemy,body,player,rank,0);
+        const int ordinary_guard=(effect==0x12||em27_guard)&&ordinary_guard_take(enemy,body,player,rank,0);
         if(attached_guard&&!ordinary_guard)return stop(frontier,0x20b05c);
         if(ordinary_counter_retake||ordinary_guard||expired_em27){
             /* 430E20[7-3] -> 20B05C checks facing and 173C before death.
@@ -6200,7 +6221,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 return stop(frontier,0x20b05c);
             if(timer>0){
                 if(ordinary_guard&&(call->counter.phase||call->counter.owner||call->counter.sound.model||
-                   call->effect!=0x12||call->reacted))return stop(frontier,0x20b1b0);
+                   call->effect!=(effect==7?0:0x12)||call->reacted))return stop(frontier,0x20b1b0);
                 /* 20CB08 sends selector 2 directly to 20CB2C, skipping
                  * the selector 1 draw. Give07/12 fail at 20CC08.
                  * At ranks 1/2, 274238 retains 173C and the 7C cue

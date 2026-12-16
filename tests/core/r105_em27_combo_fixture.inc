@@ -99,7 +99,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t status_bits=turn?0x08000001:(stunned||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
- const int exchanged_guard=guard&&triangle&&counter;
+ const int exchanged_guard=guard&&counter;
  const unsigned stamp=guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
  C(room->active[12+stamp*24+0x13]==stamp);
  room->active[8]=(uint8_t)(stamp+1);
@@ -327,18 +327,18 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  }
  if(stamp<2||exchanged_guard){
   const int lethal=stamp==1&&frame==27;
-  const uint32_t before=exchanged_guard?171:lethal?9:stamp?33:26;
-  const uint32_t timer=exchanged_guard?1096737564:lethal?1097123948:stamp?1109076522:1096818092;
+  const uint32_t before=exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
+  const uint32_t timer=exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
   put(a+0x2f4,stamp&&!lethal?0x01016900:0x00016900);
   put(a+0x548,(before<<16)|(exchanged_guard?322:74));put(a+0x16d0,0x04202402);
-  if(exchanged_guard){put(a+0x17ac,before);put(a+0x17b4,12);}
+  if(exchanged_guard){put(a+0x17ac,before);put(a+0x17b4,triangle?12:3);}
   put(a+0x16d4,0x08000000);put(a+0x173c,timer);put(a+0x760,lethal?1054474568:stamp?1011735040:1024967040);
   put(a+0x104,0);
   gh_game_mt expected=b->entry.init->random;uint32_t draw;
   stamp9_6b_sound_probe sound={.pause=1};
   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
   gh_enemy202_hit_call hit={0};
-  if(exchanged_guard&&counter>1){
+  if(exchanged_guard&&triangle&&counter>1){
    /* The zero crossing and the negative sample both take 20B1E8.
     * There is no 7C sound or counter reset, even on a repeated call. */
    const uint32_t expired=counter==2?0:3184428928u;
@@ -370,16 +370,20 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    stamp,rc,pc,hit.phase,word(a+0x3ac),word(a+0x548)>>16,enemy->entry.request.object_kind);
   if(!exchanged_guard)C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(rc&&pc==0x2cba48&&sound.calls==1&&sound.program==0x7c&&!sound.bank&&
-    word(a+0x2f4)==0x01006900&&word(a+0x17ac)==before&&word(a+0x17b4)==12&&
+    word(a+0x2f4)==0x01006900&&word(a+0x17ac)==before&&word(a+0x17b4)==power&&
     word(a+0x548)>>16==before&&word(a+0x173c)==timer&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  put(a+0x17b4,power+1);
+  C(gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&pc==0x274238&&sound.calls==1&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  put(a+0x17b4,power);
   m->original_call.release_previous=0;
   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&pc==0x274238&&sound.calls==1);
   m->original_call.release_previous=1;sound.pause=0;
   C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&!hit.reacted&&hit.phase==5&&
     sound.calls==2&&a[0x17bf]==draw%3&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  printf("PASS R105 stamp %u %X sampled guard restores Give12, retains timer, retries 7C and resets once\n",stamp,row);
+  printf("PASS R105 stamp %u %X sampled guard restores power %u, retains timer, retries 7C and resets once\n",stamp,row,power);
   goto release_contact;
  }
  if(guard){
@@ -392,7 +396,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    gh_enemy202_hit_call invalid={0};
    if(!bad)put(a+0x3ac,0);
    if(bad==1)m->original_call.blend_frames=10;
-   if(bad==2)put(a+0x173c,0x3f800000);
+   if(bad==2)put(a+0x173c,0x7fc00000);
    if(bad==3)put(take.bytes+0x44,0x70064);
    if(bad==4)put(a+0x41c,0x41a00000);
    C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,1,&pc)&&!invalid.phase&&
