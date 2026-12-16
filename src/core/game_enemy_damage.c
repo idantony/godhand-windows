@@ -2267,6 +2267,27 @@ static int r105_md2_heat_take(const gh_enemy_actor *enemy,const gh_hitarea_objec
      square_combo_packet(body));
 }
 
+/* The original 100 bit can overlap an outgoing Give. Use the same
+ * bound SEQ sample at 20A4CC and after the receiver changes state. */
+static int md2_heat_critical_sample(const gh_actor_motion *m,const uint8_t *p,const uint8_t *give)
+{
+ const unsigned flags=half(p+0x3ac);
+ const int triangle=half(give+0x46)==0x12;
+ switch(flags){
+ case 0x8900:
+    return arena_motion_sample(m,p,0x8cc,10,5,flags)||arena_motion_sample(m,p,0x8e4,10,7,flags);
+ case 0x4900:
+    return arena_motion_sample(m,p,0x8e4,10,7,flags);
+ case 0x8901:
+    return triangle&&arena_motion_sample(m,p,0x8e4,10,7,flags);
+ case 0x900:
+    return triangle&&(arena_motion_sample(m,p,0x930,10,4,flags)||arena_motion_sample(m,p,0x93c,10,4,flags));
+ case 0x901:
+    return !triangle&&word(give+0x4c)==3&&arena_motion_sample(m,p,0x930,10,4,flags);
+ default:return 0;
+ }
+}
+
 /* 21A538 selects 8CC or the timed 8E4. Before the first Give the
  * 8000, 800 and 100 intervals overlap. 20A4CC doubles both retained
  * PL00 strikes without consuming the attack's random row a second time. */
@@ -2279,14 +2300,15 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
     word(p+0x16d4)!=0x08000400u||!owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const int heat=r105_md2_heat_take(enemy,body,player);
- if(word(p+0x16d0)==0x04300002u)
-    return heat&&half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==3&&arena_motion_sample(m,p,0x930,10,4,0x901);
+ const unsigned flags=half(p+0x3ac);
+ if(flags&1u)
+    return heat&&word(p+0x16d0)==0x04300002u&&md2_heat_critical_sample(m,p,body->bytes);
  /* 21D194 can replace the selected attack with 8E4 for either
   * placement. The transform bit does not select the attack. */
- const unsigned flags=half(p+0x3ac);
  if((word(p+0x16d0)&~0x200u)!=0x04200002u)return 0;
- if(!heat&&!registered_md2_player_contact(enemy,body,player))return 0;
- return ((flags==0x8900||(heat&&flags==0x4900))&&arena_motion_sample(m,p,0x8e4,10,7,flags))||
+ if(heat)return md2_heat_critical_sample(m,p,body->bytes);
+ if(!registered_md2_player_contact(enemy,body,player))return 0;
+ return arena_motion_sample(m,p,0x8e4,10,7,0x8900)||
     arena_motion_sample(m,p,0x8cc,10,5,0x8900);
 }
 
@@ -2314,14 +2336,12 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
        (triangle||(!arena_motion_sample(m,p,0x9b0,2,0,0)&&!arena_motion_sample(m,p,0x9b8,2,0,0)&&
                    !arena_motion_sample(m,p,0x9c0,2,1,0)))))return 0;
  }else if(critical){
-    if(!((flags==0x8900||flags==0x4900)&&arena_motion_sample(m,p,0x8e4,10,7,flags))&&
-       !arena_motion_sample(m,p,0x8cc,10,5,0x8900)&&
-       (triangle||!arena_motion_sample(m,p,0x930,10,4,0x901)))return 0;
+    if(!md2_heat_critical_sample(m,p,give))return 0;
  }else if(!triangle){
     if((flags&&flags!=0x10)||(!arena_motion_sample(m,p,0x8e4,10,7,flags)&&
        !arena_motion_sample(m,p,0x8cc,10,5,flags)))return 0;
  }else if((!arena_motion_sample(m,p,0x828,10,0,0)&&!arena_motion_sample(m,p,0x830,10,0,0)&&
-    !arena_motion_sample(m,p,0x930,10,4,0)&&
+    !arena_motion_sample(m,p,0x930,10,4,0)&&!arena_motion_sample(m,p,0x93c,10,4,0)&&
     !((flags==0x8800||flags==0||flags==0x10)&&
       (arena_motion_sample(m,p,0x8cc,10,5,flags)||arena_motion_sample(m,p,0x8e4,10,7,flags)))))return 0;
  int32_t damage=0;uint32_t pc=0;
