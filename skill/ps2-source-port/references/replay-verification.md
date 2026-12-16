@@ -1,5 +1,23 @@
 # Replay verification
 
+## Promote a short input route to New Game
+
+Anchor a short diagnostic to a full replay by room, player state and RNG.
+Derive both the tick and Move offsets. Map only physical inputs including
+releases. A held Move can have several distinct polls. Compare each
+poll before stitching. Re-run the full no-card route and check every
+player update and the actors by stamp across the overlap. Compare state,
+HP, RNG, position, yaw and cooldown. Different handles between two
+independent sessions are fine, but the handle for each live enemy must
+stay stable within one recording.
+
+Read the command at the selected slot after each shuffle. A timing change
+can put the same command in a different slot. Record button edges, axis
+samples, confirmation, simultaneous HP transitions and individual
+removal times. Verify the next pair's behavior before claiming a wave
+has ended. Keep a regression recording with no optional room traces
+to catch accidental dependencies on the last actor parsed.
+
 ## Verify a split gate
 
 Check the trigger, the room flag transition, the new roster, removal of

@@ -7,6 +7,36 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## New Game to the R103 arena, 2026-12-16
+
+- Keep one active checkout and one conversation. The local handoff
+  audit checks all eleven historical pairs, including the R101 logic.
+  It separately checks the exact MD0 change from ef96d64c against its
+  parent and the current formation routines. Review future deltas.
+- On 38c9680e, D/direct395p and D/direct395b have paired device receipts
+  for the R102 street gate and R103 arrival respectively. The latter
+  ends at 43260. Scene 43094 is the introduction. D/room-arenaLive395
+  records the CPU menu route, including 328 polls on one held Move
+  and an eight-actor arrival at 43151. Verify it with --r103-entry.
+- D/room-secondRound408 on acce2657 uses both charges on the first
+  pair. The second menu opens before the first removal. Use
+  --r103-first-wave. Prefer D/room-twoPairs415 on fc6a87f0 for the
+  next fight. Use --r103-two-pairs. Two Roulette 14 confirmations at
+  44273 and 44694, four removals and the MD2 pair approaching with
+  1 HP left at 45115. No Retry. The short fixture sweepH415 matched
+  1078 player states and 7087 actor rows from ticks 7776 to 8853.
+- On a464ccca, batch 417 verified 29 native checks, five opening
+  routes and all three executable identities. D/room-dodge417 used
+  the left sidestep, retaining 1 HP through 45318. Compared with
+  D/fixture-sidestepD417, the 1281 player states and 7899 enemy rows
+  matched from 7776 to 9056, allowing +36262 ticks and +27915 Move.
+  Give2F from the charging MD2 hits its partner at 45190. The original
+  table at 431CD0 sends dependency 20A to 20C7BC and reaction 1101.
+  Validate the 258E24 AF4/AFC pair, including the mirror bit.
+- Run D/room-controls/check-arena-history.py on a frozen source to
+  verify all five historical profiles when changing the verifier.
+  The archive is private. Device evidence and CPU evidence are separate.
+
 ## R102 street gate from New Game, 2026-12-16
 
 - On 38c9680e run tools/verify-r105-battle.py with D/room-gateExact395
