@@ -67,7 +67,7 @@ struct voice {
  uint8_t finite_source_known;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
  uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_em0a_recovery,sequence_local_slide;
- uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
+ uint8_t sequence_ema2_home,sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_em15_combo,sequence_md0_combo5;
  uint8_t sequence_arena_wall;
@@ -1439,6 +1439,38 @@ static int core_ema2_impact_profile(const struct voice *v,int16_t bank,int16_t p
         h(p+0x18)==(program==0x96?0xff80:0x80)&&h(p+0x1a)==0x80&&
         w(p+0x1c)==0x00070000&&w(p+0x20)==(program==0x96?0x205u:5u)&&w(p+0x24)==1;
 }
+/* 287018 precedes the 178/17C home clip. Its fixed CORE records are
+ * issued by a registered heavy model, independently of later decisions. */
+static int ema2_home_record(const gh_actor_model *model,const gh_sequence_sound_proof *origin,int program)
+{
+ if(!origin||origin->source_bank||origin->source_program!=program||origin->source_flags||
+    origin->variations||!gh_enemy_entry_model_is_registered_heavy(model)||
+    !model->work||model->work->room!=0x100)return 0;
+ const uint8_t *a=model->root.bytes;const gh_actor_motion *m=model->motion_owner;
+ const gh_object_view *r=&model->enemy_entry->resource;
+ if(h(a+0x2fe)!=0x2a2||w(a+0x564)!=0x2a3||w(a+0x2f4)!=0x30400||
+    r->kind!=0x2a2||r->file_extent<0x180||!m||m->b.model!=model||m->b.work!=model->work||
+    m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
+    !m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=r->bytes||
+    m->motion.size!=r->file_extent||m->motion.offset!=w(r->bytes+0x178)||
+    m->sequence_offset!=w(r->bytes+0x17c)||m->flags||m->start_frame_bits||m->blend_frames!=10||
+    origin->resource!=r->bytes||origin->resource_bytes!=r->file_extent||origin->sequence_offset!=m->sequence_offset)return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ const unsigned frame=h(m->pending_sound.sequence_record);
+ return c->complete&&c->model==model&&c->work==model->work&&c->resource==r->bytes&&
+    c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
+    c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&c->blend_frames==10&&
+    !c->flags&&c->release_previous&&
+    ((program==0xb4&&origin->record_index==1&&frame==13)||
+     (program==0x8d&&origin->record_index==2&&frame==46));
+}
+
+static int ema2_home_sound_live(const struct voice *v)
+{
+ return v->sequence_ema2_home&&v->part_index==-1&&gh_enemy_entry_model_is_registered_heavy(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource;
+}
+
 /* Actual 28696C requests EMA2 program 90 and one MT-selected alternate. */
 static int ema2_timer_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -1712,12 +1744,13 @@ static int core_enemy_footstep_profile(const struct voice *v,int16_t bank,int16_
  /* The third home-walk phase also uses CORE B4 for its heavy ground step. */
  const uint16_t state=h(actor+0x2f4);
  const unsigned phase=actor[0x2f6];
- const int ema2_step=dependency==0x2a2&&v->part_index==-1&&
+ const int ema2_step=(gate_death_step&&ema2_home_sound_live(v))||
+     (dependency==0x2a2&&v->part_index==-1&&
      v->model->root.original_vtable214==0x448ca0&&h(actor+0x2fe)==0x2a2&&
      v->model->work&&v->model->work->room==0x100&&
      ((ground_step&&((state==0x0200&&phase==3)||(state==0x0400&&(phase==1||phase==3))||
                      (!state&&phase==5&&v->model->root.size>=0x642&&h(actor+0x640)==6)))||
-      (gate_death_step&&state==0x0400&&phase==3));
+      (gate_death_step&&state==0x0400&&phase==3)));
  const int paired_death=gate_death_step&&((v->sequence_long_grab_b4&&long_grab_death_source_live(v))||
     r103_hold_death_player_voice(v)||
     (v->model->work&&v->model->work->room==0x100&&
@@ -2437,8 +2470,8 @@ static int core_enemy_turn_profile(const struct voice *v,int16_t bank,int16_t pr
  if(program!=0x8d&&program!=0x8e)return 0;
  const unsigned alternate=program==0x8e;
  const int sequence_turn=v->sequence_core_turn&&v->part_index==-1&&
-    gh_enemy_entry_model_is_registered(v->model)&&
-    v->model->enemy_entry->resource.bytes==v->sequence_resource;
+    (ema2_home_sound_live(v)||(gh_enemy_entry_model_is_registered(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource));
  if(alternate&&v->model){
   if(!sequence_turn&&!r104_rear&&(!r104||(h(r104+0x2f4)!=0x1500&&h(r104+0x2f4)!=0x4500)||
       r104[0x2f6]!=1||r104[0x2f7]||v->part_index!=-1))return 0;
@@ -6241,6 +6274,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(origin&&part==-1&&!bank){
    const gh_actor_motion *death=model->motion_owner;
+   if((program==0xb4||program==0x8d)&&death&&key==&death->pending_sound&&ema2_home_record(model,origin,program)){
+    v->sequence_ema2_home=1;v->sequence_resource=origin->resource;
+   }
    if((program==0xd6||program==0xb4)&&death&&key==&death->pending_sound&&
       long_grab_death_record(model,key,origin,program)){
     v->sequence_long_grab_death=(uint8_t)(program==0xd6);

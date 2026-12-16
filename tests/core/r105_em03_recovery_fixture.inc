@@ -81,7 +81,7 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  for(unsigned mode=0;mode<=2;mode+=2)for(unsigned i=0;i<6;i++){
   put(a+0x16c4,mode);
   gh_actor_motion_call approach={0};
-  static const unsigned incoming[]={0x660,0x648,0x674,0x658,0x660,0x648};
+  static const unsigned incoming[]={0x660,0x648,0x674,0x658,0x660,0x650};
   const unsigned from=mode?0x660:incoming[i];
   C(!gh_actor_motion_call_open_parameters_002a8578(&approach,m,&m->b,word(m->b.resource+from),
      word(m->b.resource+from+4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&approach)&&approach.complete);

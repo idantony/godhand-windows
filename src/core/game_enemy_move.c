@@ -10134,7 +10134,8 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
          * 262AA8. Validate the preceding pair before releasing it. */
         if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)){
             if(!registered_md1_walk_owner(s,p,0)||!completed_registered_motion_call(s,0,10,0)||
-               !(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x658)||bound_recovery_row(s,0x674)))return 0;
+               !(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
+                 bound_recovery_row(s,0x658)||bound_recovery_row(s,0x674)))return 0;
         }
     }
     if(post_sample)return 1;

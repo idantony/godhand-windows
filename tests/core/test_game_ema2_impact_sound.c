@@ -353,6 +353,44 @@ int main(int argc,char **argv)
     home_info.program==0x5c&&home_info.sample_slot==2&&home_info.frames&&home_info.rate==11025&&
     home_info.adsr2==0x5fcb&&!memcmp(&local,&before_home,sizeof(local)));
   C(!gh_actor_attached_sound_abort(&home)&&!alt.model.sound_borrowers&&submissions==stops);
+  /* The issued home SEQ owns both the frame13 impact and frame46 turn. */
+  size_t elf_n=(size_t)gh_disc_boot_elf_size(disc);uint8_t *elf=malloc(elf_n);gh_motion_ik_globals ik={0};
+  C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elf_n)&&!gh_motion_ik_globals_from_elf(&ik,elf,elf_n));free(elf);
+  for(unsigned event=0;event<2;event++)for(unsigned trial=0;trial<6;trial++){
+   gh_actor_attached_sound actual={0};landing_sink sink={.source=&actual};
+   gh_frame_random frame={.auxiliary_word=31,.policy=GH_FRAME_CHOP_REFERENCE};
+   gh_actor_motion motion={0};gh_actor_motion_call call={0};uint8_t *a=root->bytes;
+   gh_actor_motion_bindings b={.model=&alt.model,.resource=resource_bytes,.resource_bytes=em_bytes,
+    .work=&work,.sound=landing_consumer,.sound_context=&sink,.sequence_random=&frame,.ik_globals=&ik};
+   alt.model.motion_owner=&motion;
+   memcpy(a+0x570,&(uint16_t){0xffff},2);memcpy(a+0x574,&(uint32_t){2},4);
+   memcpy(a+0x2f4,&(uint32_t){0x20400},4);
+   C(!gh_actor_motion_begin_parameters_002a8578(&motion,&b,landing_word(resource_bytes+0x38),landing_word(resource_bytes+0x3c),0,0,0));
+   C(!gh_actor_motion_call_open_parameters_002a8578(&call,&motion,&b,
+     landing_word(resource_bytes+0x178),landing_word(resource_bytes+0x17c),0,10,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&call)&&motion.original_call.complete);
+   memcpy(a+0x2f4,&(uint32_t){0x30400},4);
+   store(a+0x430,event?46:13);store(a+0x41c,-1);store(a+0x444,1);store(a+0x3a8,1);store(a+0x440,1);
+   if(trial==1)motion.original_call.complete=0;
+   if(trial==2)motion.original_call.blend_frames=3;
+   if(trial==3)motion.original_call.resource_bytes--;
+   if(trial==4)motion.original_call.release_previous=0;
+   if(trial==5)motion.original_call.candidate_offset++;
+   C(!gh_actor_attached_sound_bind(&actual,&alt_bind)&&!gh_actor_attached_sound_bind_scene_tables(&actual,&tables));
+   const unsigned prior=submissions;uint32_t pc=0;
+   const gh_actor_motion_status result=gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+   if(trial)C(result&&!sink.handle&&submissions==prior);
+   else{
+    if(result)fprintf(stderr,"EMA2 home event%u result%u pc%08X calls%u\n",event,result,pc,sink.calls);
+    C(!result&&sink.calls==1&&sink.handle);
+    gh_se_voice_info info;
+    C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,sink.handle,&info)&&info.native_voice&&
+      !info.bank&&info.program==(event?0x8d:0xb4)&&submissions==prior+1);
+    C(!gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&sink.calls==1);
+   }
+   C(!gh_actor_attached_sound_abort(&actual)&&!alt.model.sound_borrowers&&submissions==stops);
+   alt.model.motion_owner=NULL;
+  }
   C(variants==3&&!gh_enemy_model_release_prefix(&alt)&&!gh_enemy_entry_abort_prefix(&other));
  }
  /* 288B78's original zero-HP cry uses the loaded EMA2 bank, not CORE. */
