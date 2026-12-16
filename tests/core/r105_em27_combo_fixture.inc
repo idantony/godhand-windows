@@ -68,8 +68,9 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  const int fall=offset==0x5e0;
  const int md1=enemy->entry.request.dependency_kind==0x203;
  const int late=enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.entry_number&&word(a+0x564)==0x200;
+ const int md4=enemy->entry.request.dependency_kind==0x202;
  put(a+0x2f4,fall?0x102:0x10102);put(a+0x3ac,fall?0x218:0x208);put(a+0x54c,0);
- put(a+0x16d0,late?0x24200102:fall?0x04201102:md1?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
+ put(a+0x16d0,(late||md4)?0x24200102:fall?0x04201102:md1?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
  m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
  memcpy(a+0x430,&(float){(float)(frame+1)},4);
  put(a+0x17ac,prior);put(a+0x17b4,12);
@@ -83,7 +84,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  m->original_call.candidate_offset-=4;
- if(md1||offset==0xb44||(offset==0x380&&enemy->entry.request.dependency_kind==0x200&&word(a+0x564)==0x200)){
+ if(md1||md4||offset==0xb44||(offset==0x380&&enemy->entry.request.dependency_kind==0x200&&word(a+0x564)==0x200)){
   put(a+0x17ac,13);
   C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
     !memcmp(&expected,&init->random,sizeof(expected)));
@@ -732,6 +733,17 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(!rc&&repeat.phase==5&&repeat.reacted&&word(a+0x2f4)==0x10701&&word(a+0x548)==74&&
      !word(a+0x17ac)&&word(a+0x17b4)==12&&word(a+0x16e8)==score&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   check_r105_ground_retake(enemy,&player,rank,0x388,16,0,0,&expected);
+   C(gh_enemy_md4_interrupted_sample(enemy));
+   put(a+0x17ac,1);C(!gh_enemy_md4_interrupted_sample(enemy));put(a+0x17ac,0);
+   release=(turn_release_probe){.pause=1};memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
+   gh_enemy202_move restart={.stage=8,.dispatch_pc=0x24c0f0};
+   C(gh_enemy202_move_00208be0(&restart,enemy,&player,elf,elfBytes)&&restart.frontier==0x306200&&
+     restart.reaction_resource_offset==0x5e0&&restart.state1_phase==7&&release.sentinel_calls==1&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   release.pause=0;
+   C(gh_enemy202_move_00208be0(&restart,enemy,&player,elf,elfBytes)&&restart.state1_phase==8&&
+     release.sentinel_calls==2&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    goto release_contact;
   }
   rc=gh_enemy202_hit_0020a178(&next,enemy,&player,rank,&pc);

@@ -818,7 +818,7 @@ static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
     if(!half(p+0x54a)&&half(p+0x2f4)==0x701&&p[0x2f6]<=1){
         if(word(p+0x17ac)>12)return 0;
         if(p[0x2f6]||s->state1_phase>=7)return registered_default_fall_call(s,p);
-        return word(p+0x17ac)&&gh_enemy_md4_interrupted_sample(enemy);
+        return (word(p+0x17ac)||half(p+0x3ac)==0x208)&&gh_enemy_md4_interrupted_sample(enemy);
     }
     if(!positive_hp(p)||half(p+0x2f4)!=0x101||word(p+0x17ac)!=half(p+0x54a)+12u)return 0;
     if(p[0x2f6]==1)return completed_registered_motion_call(s,0,2,0)&&
