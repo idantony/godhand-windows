@@ -747,7 +747,8 @@ static int registered_arena_landing_death(const gh_enemy202_move *s,const uint8_
         if(!registered_balcony_unarmed(s,p)||p[0x17c3]>1)return 0;
     }else if((dependency!=0x214&&dependency!=0x215)||!registered_boss_reaction_owner(s,p))return 0;
     if(half(p+0x54a)||half(p+0x2f4)!=0x0102||
-       p[0x2f6]>1||word(p+0x17b4)!=12||word(p+0x17ac)>12)return 0;
+       p[0x2f6]>1||(dependency==0x227?!balcony_lethal_ledger(p):
+        word(p+0x17b4)!=12||word(p+0x17ac)>12))return 0;
     const unsigned flags=p[0x17c3]?2:0;
     const uint8_t *choice=elf_span(s->elf,s->elf_bytes,0x443ca0u+4u*(dependency-0x205),4);
     const gh_object_view *r=&s->runtime.entry->resource;
@@ -1063,8 +1064,7 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
         const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||
              r103_arena_em0a(entry)||r103_arena_boss(entry)||
-             (registered_balcony_unarmed(s,p)&&!p[0x2f7]&&!half(p+0x54a)&&
-              word(p+0x17b4)==12&&word(p+0x17ac)<=12));
+             (registered_balcony_unarmed(s,p)&&!p[0x2f7]&&balcony_lethal_ledger(p)));
         const int at3=r100_at3_enemy(work,p);
         const int west=(r100_at2_formation(work,p)||r100_at2_enemy(work,p)||at3||
             r100_west_em03_patrol(work,p)||(r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80))&&!positive_hp(p)&&

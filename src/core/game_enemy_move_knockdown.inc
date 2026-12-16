@@ -262,6 +262,15 @@ static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
     return registered_default_fall_call(s,p);
 }
 
+/* The interrupted C1 belongs to the hit and initial fall. After the
+ * fall has been bound, the damage ledger survives through 25EDF4. */
+static int balcony_lethal_ledger(const uint8_t *p)
+{
+    const unsigned power=word(p+0x17b4),prior=word(p+0x17ac);
+    return !half(p+0x54a)&&prior<=half(p+0x548)&&prior<=power&&
+        (power==12||(power==24&&prior));
+}
+
 /* 253EB8 XORs the zero variant with 17C3. The two dep227 entries
  * select 253F04 or 254080, and 276468 maps the same bit to C1 flag 2.
  * This owner is unarmed, so the drop draw at 253E6C does not run. */
@@ -277,14 +286,16 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
      * A fresh Give12 must prove a live stun or grounded get-up.
      * After release the pending or completed fall owns the call. */
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
-    const int lethal=!hp&&power==12&&(before||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701)&&before<=12&&
-        !p[0x622]&&gh_enemy_entry_has_exchange_item(entry)&&
-        (gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)||
-         (registered_balcony_unarmed(s,p)&&
+    const int lethal=!hp&&!p[0x622]&&gh_enemy_entry_has_exchange_item(entry)&&
+        ((power==12&&before<=12&&(before||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701)&&
+          gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model))||
+         (registered_balcony_unarmed(s,p)&&balcony_lethal_ledger(p)&&
           ((word(p+0x2f4)==0x10701&&registered_default_fall_call(s,p))||
            word(p+0x2f4)==0x701)));
     if(!positive_hp(p)&&!lethal)return 0;
-    const int critical=power==24&&(before==hp+24||before==hp+48);
+    /* The CORE01 request tests timers 15/10. The same lethal swing
+     * reaches 24C0F0 with 14/9 and must validate its motion instead. */
+    const int critical=hp&&power==24&&(before==hp+24||before==hp+48);
     const int follow=lethal||(power==12&&before==hp+12);
     if(before>half(p+0x548)||(!critical&&!follow))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
@@ -298,7 +309,8 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         const float timer=number(word(p+0x17cc));
         const int interrupted=follow&&gh_enemy_entry_has_exchange_item(entry)&&isfinite(timer)&&
             !!(word(p+0x16d0)&0x80u)==(timer>0)&&s->reaction_resource_offset==row;
-        return (critical||interrupted)&&registered_default_fall_call(s,p);
+        return (critical||interrupted||(lethal&&power==24&&s->reaction_resource_offset==row))&&
+            registered_default_fall_call(s,p);
     }
     const gh_title_player_view *source=NULL;
     /* 20A178 can knock a stunned EM04 out of either front recoil.

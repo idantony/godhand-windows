@@ -1318,26 +1318,31 @@ static int r105_landed_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 
 /* Give12 uses 431664 -> 20BBB0. Unless the target is already
  * falling, 20CA90 installs 0701 and retains the interrupted motion. */
-static int balcony_lethal_attack(const gh_enemy_actor *enemy,const uint8_t *p)
+static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_motion *m,const uint8_t *p)
 {
- const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned action=word(p+0x2f4);
- if(!gh_enemy_entry_model_is_r103_balcony(m->b.model)||!owned_reaction_invocation(enemy)||
-    p[0x17c3]>1||m->flags!=2u*p[0x17c3]||!m->original_call.release_previous||
-    !word(p+0x17ac)||word(p+0x17ac)>12||word(p+0x17ac)>half(p+0x548)||
-    word(p+0x17b4)!=12||half(p+0x54a)||p[0x622]||word(p+0x6ec))return 0;
- return ((action==0x14b00||action==0x701)&&balcony_grab_interrupt(m,p))||
-    ((action==0x11600||action==0x701)&&m->motion.frames==96&&
-     m->sequence_time>=0&&m->sequence_time<13&&
-     (arena_motion_sample_pair(m,p,0x138,0x13c,10,m->flags,8,0x8c0)||
-      arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,0x8c0)));
+ if(!gh_enemy_entry_model_is_r103_balcony(m->b.model)||p!=entry->object.view.bytes||
+    !registered_reaction_invocation(entry,m,2u)||p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
+    !word(p+0x17ac)||word(p+0x17ac)>half(p+0x548)||
+    half(p+0x54a)||p[0x622]||word(p+0x6ec))return 0;
+ /* The 138 attack retains Give12 while +3AC bit 100 doubles the
+  * damage ledger. Sample +41C before the frame advances past contact. */
+ const unsigned flags=half(p+0x3ac),power=(flags&0x100u)?24u:12u;
+ if(word(p+0x17b4)!=power||word(p+0x17ac)>power)return 0;
+ if(power==12&&(action==0x14b00||action==0x701)&&balcony_grab_interrupt(m,p))return 1;
+ return (action==0x11600||action==0x701)&&m->motion.frames==96&&
+    (power==12?(m->sequence_time>=0&&m->sequence_time<13&&flags==0x8c0):
+        (m->sequence_time>=13&&m->sequence_time<=60&&
+         (flags==0x9c0||flags==0x9c1||flags==0x9c2||flags==0x1c0)))&&
+    (arena_motion_sample_pair(m,p,0x138,0x13c,10,m->flags,8,flags)||
+     arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,flags));
 }
 
 int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
- if(!half(p+0x54a)&&word(p+0x2f4)==0x701&&balcony_lethal_attack(enemy,p))return 1;
+ if(!half(p+0x54a)&&word(p+0x2f4)==0x701&&balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p))return 1;
  if(!half(p+0x54a))
     return word(p+0x2f4)==0x701&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
        !p[0x622]&&!word(p+0x6ec)&&word(p+0x17b4)==12&&
@@ -1630,6 +1635,10 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
     const gh_enemy_entry *e=model->enemy_entry;
     const uint8_t *a=model->root.bytes;
     const gh_actor_motion *motion=model->motion_owner;
+    /* 271CF8 still submits CORE01 when 20A4CC clamps the last HP. */
+    if(word(a+0x2f4)==0x701)
+        return e->b.init&&!e->b.init->heat[0x10]&&word(a+0x17b4)==24&&
+            a[0x17b0]==15&&half(a+0x17ca)==10&&balcony_lethal_attack(e,motion,a);
     return e->b.init&&!e->b.init->heat[0x10]&&a==e->object.view.bytes&&
         word(a+0x2f4)==0x101&&(int16_t)half(a+0x54a)>0&&word(a+0x17b4)==24&&
         word(a+0x17ac)==half(a+0x54a)+24u&&word(a+0x17ac)<=half(a+0x548)&&
@@ -5199,7 +5208,7 @@ static gh_actor_motion_status counter_cue_00274238(
             return stop(frontier,0x274238);
     }else if(domain==COUNTER_EM27_GUARD){
         if(model->motion_owner!=motion||
-           !(rank==3?gh_enemy_entry_model_is_r103_balcony(model):rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
+           !((rank==3||rank==5)?gh_enemy_entry_model_is_r103_balcony(model):rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
            !(word(entry->object.view.bytes+0x16d0)&0x2000u))return stop(frontier,0x274238);
     }else if(domain!=COUNTER_ORDINARY||!ordinary_counter_model(model))
         return stop(frontier,0x274238);
@@ -5337,7 +5346,7 @@ static gh_actor_motion_status guard_timer_roll(gh_game_init_state *init,uint8_t 
     return GH_ACTOR_MOTION_OK;
 }
 
-/* 430E5C selects 20B05C on the exchanged EM04 body. At rank three
+/* 430E5C selects 20B05C on the exchanged EM04 body. At ranks three and five
  * 20B140 may clear 173C before a suspended 7C call is resumed. */
 static int balcony_guard_kick(const gh_enemy_actor *enemy,const gh_title_player_view *player,int resumed)
 {
@@ -5365,7 +5374,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
             half(p+0x54a)==(resumed?saved:saved>power?saved-power:0);
     }
     if(word(p+0x564)==0x227)
-        return (rank==3?balcony_guard_kick(enemy,player,resumed):
+        return ((rank==3||rank==5)?balcony_guard_kick(enemy,player,resumed):
             (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed))&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
@@ -6602,7 +6611,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
-    const int em27_guard=dependency==0x227&&(rank==3?(triangle&&balcony_guard_kick(enemy,player,0)):
+    const int em27_guard=dependency==0x227&&((rank==3||rank==5)?(triangle&&balcony_guard_kick(enemy,player,0)):
         (rank==1||r105_second_rank)&&((triangle&&r105_guard_kick(enemy,body,player,0))||
          (effect==7&&r105_guard_square(enemy,body,player,0))));
     const int r105_pressure=r105_second_rank&&(r105_square||expired_em27||em27_guard||interrupted_kick||em27_kick);
@@ -7410,7 +7419,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20BB80 checks the clamped HP before the three counter probes.
          * A second kick on 2E0/2E8 can finish the target during recoil. */
         const int lethal_em27=((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||
-            (balcony_strike&&triangle&&p[0x17bd]==2&&balcony_lethal_attack(enemy,p));
+            (balcony_strike&&triangle&&p[0x17bd]==2&&
+             balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p));
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 ||
              r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal || flip_lethal) &&
             !half(p + 0x54a) && rank &&
