@@ -364,11 +364,24 @@ def check_third_pair(controls, rosters, occupants, players, epoch, approach, sto
     return dict(defeats=defeats, vitality=vitality, hp=changes)
 
 
-def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, money):
+def check_twin_hits(history, removed):
+    """Confirm the opening exchange after the last reinforcement leaves."""
+    expected = {0: [618, 613, 577, 559, 541, 529, 505, 493, 481],
+                1: [618, 613, 595, 577, 559, 535, 523]}
+    for stamp, values in expected.items():
+        changes = history[stamp]
+        require([hp for _, hp in changes] == values, "different twin damage")
+        require(changes[1][0] > removed, "early twin damage")
+    require(history[0][1][0] == history[1][1][0], "missing shared opening hit")
+    return history
+
+
+def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, money, *, twin_hits=False):
     """Require both room-script death polls and physical removal before accepting the boss fight."""
     initial = occupants[start]
     require(set(initial) == {0, 1, 8, 9}, "unexpected cast at approach")
     changes = {8: [], 9: []}
+    bosses = {0: [], 1: []}
     defeats, health, awards = {}, [], []
     for tick in range(start, stop + 1):
         roster, actors, player = rosters.get(tick), occupants.get(tick, {}), players.get(tick)
@@ -381,8 +394,8 @@ def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, mo
         kind = resources["last_award_kind"]
         if kind != 0xffff:
             awards.append((tick, kind))
-        require(resources["save"]["money"] == money + (500 if len(awards) == 2 else 0),
-                "wrong extra-wave wallet")
+        bonus = 700 if twin_hits and len(awards) == 3 else 500 if len(awards) == 2 else 0
+        require(resources["save"]["money"] == money + bonus, "wrong extra-wave wallet")
         for stamp, base in initial.items():
             row = actors.get(stamp)
             if row is None:
@@ -392,7 +405,13 @@ def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, mo
             require(all(row[k] == base[k] for k in ("handle", "stamp", "room_epoch", "dependency", "kind"))
                     and "removed" not in defeats.get(stamp, {}), "changed or reappearing actor")
             if stamp < 2:
-                require(row["hp"] == 618, "unexpected boss damage")
+                if twin_hits:
+                    require(row["kind"] == 0x204 and row["dependency"] == 0x214 + stamp,
+                            "unexpected twin identity")
+                    if not bosses[stamp] or bosses[stamp][-1][1] != row["hp"]:
+                        bosses[stamp].append((tick, row["hp"]))
+                else:
+                    require(row["hp"] == 618, "unexpected boss damage")
                 continue
             values = changes[stamp]
             if not values or row["hp"] != values[-1]:
@@ -404,7 +423,8 @@ def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, mo
             106, 82, 58, 46, 34, 22, 10, 0],
         9: [322, 298, 286, 262, 250, 226, 202, 190, 178, 154, 130, 118, 106, 94, 70, 58,
             46, 34, 22, 10, 0]}, "different extra pair damage")
-    require([v for _, v in health] == [1, 51, 1] and [k for _, k in awards] == [0x3d1, 0x3c3]
+    pickups = [0x3d1, 0x3c3, 0x3c4] if twin_hits else [0x3d1, 0x3c3]
+    require([v for _, v in health] == [1, 51, 1] and [k for _, k in awards] == pickups
             and awards[0][0] == health[1][0] and health[2][0] - health[1][0] == 84
             and players[health[2][0]][2:5] == [0x11c348, 1, 10], "wrong pickup or damage")
     require(all(e["room_epoch"] == epoch and start < e["frame_clock"] <= stop for e in events),
@@ -424,8 +444,12 @@ def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, mo
             and set(occupants[stop]) == {0, 1}
             and all(occupants[stop][s]["state"][:2] != [0, 0x7d] for s in (0, 1)),
             "boss encounter not reached")
-    return dict(defeats=defeats, vitality=health, awards=awards, boss_ready=ready[0]["frame_clock"],
-                money=money + 500)
+    result = dict(defeats=defeats, vitality=health, awards=awards, boss_ready=ready[0]["frame_clock"],
+                  money=money + (700 if twin_hits else 500))
+    if twin_hits:
+        result["twin_hits"] = check_twin_hits(bosses, defeats[9]["removed"])
+        require(bosses[0][4][0] < awards[2][0] < bosses[0][5][0], "unexpected 200 G pickup timing")
+    return result
 
 
 def check_arena_six(samples, selections, rosters, occupants, players, epoch, stop, *, events=None):
@@ -447,8 +471,9 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
 
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
-           r103_eight=False):
-    profiles = (r103_first_wave, r103_two_pairs, r103_six, r103_balcony, r103_eight)
+           r103_eight=False, r103_twin_hits=False):
+    profiles = (r103_first_wave, r103_two_pairs, r103_six, r103_balcony, r103_eight, r103_twin_hits)
+    r103_eight = r103_eight or r103_twin_hits
     r103_balcony = r103_balcony or r103_eight
     r103_six = r103_six or r103_balcony
     events = [] if r103_balcony else None
@@ -655,7 +680,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     require(len(wallet) >= 2 and wallet[-1][0] > actors[255]["last"]
             and wallet[-1][1] - wallet[-2][1] == 2000, "missing currency increase after removal")
     if transfer:
-        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (500 if r103_eight else 0)
+        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (700 if r103_twin_hits else 500 if r103_eight else 0)
                 and (onward or pads == consumed), "missing R002 arrival, money or controls")
     if onward:
         require(walk, "missing R102 arrival")
@@ -683,7 +708,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                                    epoch + 1, cut, events=[e for e in events if e["frame_clock"] <= cut])
             wave["extra_pair"] = check_extra_pair(rosters103, actors103, players103,
                                                    [e for e in events if e["frame_clock"] > cut],
-                                                   epoch + 1, cut, stop, wallet[-1][1])
+                                                   epoch + 1, cut, stop, wallet[-1][1], twin_hits=r103_twin_hits)
         elif r103_six:
             wave = check_arena_six(samples, selections, rosters103, actors103, players103, epoch + 1, stop, events=events)
         elif battle:
@@ -721,9 +746,11 @@ if __name__ == "__main__":
                        help="also require the six room-script credits, removals and two balcony landings")
     group.add_argument("--r103-eight", action="store_true",
                        help="require both extra opponents removed, both pickups and the boss release")
+    group.add_argument("--r103-twin-hits", action="store_true",
+                       help="require eight knockouts, the shared first hit and both opening boss damage sequences")
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r103_entry=args.r103_entry,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
-                            r103_eight=args.r103_eight), indent=2))
+                            r103_eight=args.r103_eight, r103_twin_hits=args.r103_twin_hits), indent=2))

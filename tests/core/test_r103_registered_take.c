@@ -1170,8 +1170,11 @@ int main(int argc,char **argv)
     CHECK(!result&&owner);
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_rear(owner,init,&work,elf,elf_size,stamp));
+    gh_effect_create_bindings deflect_effects={
+        .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
+        .work=&work,.random=&init->random,.atan_coeff=camera.atan_coeff};
     for(unsigned stamp=0;stamp<2;++stamp)
-        CHECK(!check_r103_boss_counter70(owner,init,elf,elf_size,stamp,disc));
+        CHECK(!check_r103_boss_counter70(owner,init,elf,elf_size,stamp,disc,&deflect_effects));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!check_boss_deflect_choice(owner,init,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
@@ -1181,9 +1184,6 @@ int main(int argc,char **argv)
         CHECK(!registered_linked_voice(owner,init,disc,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_square_counter(owner,init,elf,elf_size,stamp));
-    gh_effect_create_bindings deflect_effects={
-        .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
-        .work=&work,.random=&init->random,.atan_coeff=camera.atan_coeff};
     for(unsigned stamp=4;stamp<=5;++stamp)for(size_t row=0x8cc;row<=0x8e4;row+=0x18)
         CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=4;stamp<=5;++stamp)for(size_t row=0x9b0;row<=0x9c0;row+=8)

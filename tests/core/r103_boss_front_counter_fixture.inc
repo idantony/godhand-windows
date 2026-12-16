@@ -12,7 +12,7 @@ static gh_actor_motion_status arena_front_sound(void *context,const gh_motion_so
  *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
-static gh_actor_motion_status md2_pressure_sound(void *context,const gh_motion_sound_request *cue,
+static gh_actor_motion_status arena_pressure_sound(void *context,const gh_motion_sound_request *cue,
  uint32_t *handle,uint32_t *pc)
 {
  arena_front_probe *probe=context;
@@ -41,7 +41,7 @@ static int check_md2_wide_pressure(gh_enemy_actor *enemy,gh_title_player_view *p
   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
  CHECK(word(p+0x3ac)==0x800&&m->sequence_time==13);
  arena_front_probe probe={.entry=entry};
- m->b.sound=md2_pressure_sound;m->b.sound_context=&probe;
+ m->b.sound=arena_pressure_sound;m->b.sound_context=&probe;
  memcpy(player->bytes+0x5e8,&(uint32_t){29},4);
  memcpy(packet+0x44,&(uint32_t){0x12000a},4);memcpy(packet+0x4c,&(uint32_t){12},4);
  memcpy(p+0x54a,&(uint16_t){27},2);memset(p+0x54c,0,4);

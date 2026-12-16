@@ -278,6 +278,40 @@ class ExtraPairEvidence(unittest.TestCase):
         self.assertEqual(result["defeats"][9]["removed"], 138)
         self.assertEqual(result["money"], 2700)
 
+    def test_twin_hits_require_both_damage_histories_after_release(self):
+        import copy
+        for t in range(140, 149):
+            self.rosters[t] = copy.deepcopy(self.rosters[139])
+            self.actors[t] = copy.deepcopy(self.actors[139])
+            self.players[t] = [1, t, 0x10d3a8, 0, 11]
+            if t >= 144:
+                self.rosters[t]["resources"]["save"]["money"] = 2900
+            if t == 144:
+                self.rosters[t]["resources"]["last_award_kind"] = 0x3c4
+            self.actors[t][0]["hp"] = (613, 577, 559, 541, 541, 529, 505, 493, 481)[t - 140]
+            self.actors[t][1]["hp"] = (613, 595, 577, 559, 535, 523, 523, 523, 523)[t - 140]
+
+        def verify(hits=True):
+            return CHECK.check_extra_pair(self.rosters, self.actors, self.players, self.events,
+                                          2, 1, 148, 2200, twin_hits=hits)
+        self.assertEqual(verify()["twin_hits"][0][-1], (148, 481))
+        with self.assertRaises(ValueError):
+            verify(False)
+        for row, key, bad in [(self.actors[140][1], "hp", 618), (self.actors[142][0], "hp", 541),
+                              (self.actors[148][1], "hp", 535), (self.actors[144][0], "handle", 777),
+                              (self.rosters[144]["resources"]["save"], "money", 2700),
+                              (self.rosters[144]["resources"], "last_award_kind", 0x3c3),
+                              (self.players[143], 0, 0)]:
+            with self.subTest(key=key, value=bad):
+                old, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    verify()
+                row[key] = old
+        for t in (138, 139):
+            self.actors[t][0]["hp"] = self.actors[t][1]["hp"] = 613
+        with self.assertRaisesRegex(ValueError, "early twin damage"):
+            verify()
+
     def test_reject_incomplete_wave(self):
         for row, key, bad in [(self.actors[12][8], "handle", 900), (self.actors[8][8], "hp", 190),
                               (self.events[1], "dead", False), (self.events[2], "dead_stamps_mask", 0xfc),

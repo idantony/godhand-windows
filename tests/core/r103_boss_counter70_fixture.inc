@@ -36,6 +36,12 @@ static int boss70_finish(gh_enemy202_move *move,const gh_cloth_step_bindings *cl
  uint32_t draw;
  CHECK(!gh_enemy204_move_bind_springs(move,cloth,pivot)&&!gh_game_mt_next_0030f348(expected,&draw));
  const gh_actor_motion_status status=gh_enemy202_move_00208be0(move,move->enemy,move->player,move->elf,move->elf_bytes);
+ /* The pressure effect is submitted after the spring step. Its 58:07
+  * entries each draw a seed. The three 58:0F entries use fixed seeds. */
+ if(move->timer_effect_create.complete){
+  uint32_t seed;
+  CHECK(!gh_game_mt_next_0030f348(expected,&seed)&&!gh_game_mt_next_0030f348(expected,&seed));
+ }
  if(status)fprintf(stderr,"boss70 post pc%08X stage%u/%u\n",move->frontier,move->stage,move->substate67_stage);
  CHECK(!status&&move->original_returned&&move->spring_frame.finish.complete&&
   move->spring_frame.prefix.random_words[0]==draw&&!memcmp(expected,cloth->random,sizeof(*expected)));
@@ -231,7 +237,7 @@ static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *pla
 }
 
 static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,unsigned stamp,gh_disc *disc)
+ const uint8_t *elf,size_t elf_size,unsigned stamp,gh_disc *disc,const gh_effect_create_bindings *effects)
 {
  gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
@@ -470,9 +476,44 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   /* Resume at the ELF selector after navigation, supplied separately by
    * the replay host. The registered Take below chooses the selector. */
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
+  /* A second Give12 can cross 200 on either front recoil. The cues
+   * precede the counter draw and the refund of the temporary HP loss. */
+  arena_front_probe cue={.entry=entry};
+  const int crossing=recoil&&(trial==1||trial==3);
+  if(recoil){
+   m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
+   memcpy(p+0x16e8,&(uint32_t){trial==2?180:185},4);memset(p+0x16ec,0,4);
+  }
+  if(crossing)for(unsigned i=0;i<2;i++){
+   CHECK(gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)==GH_ACTOR_MOTION_CALLEE&&
+    pc==0x2cba48&&cue.calls==2*i+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&
+    word(p+0x17ac)==(word(p+0x548)>>16)+12u&&!memcmp(&expected,&init->random,sizeof(expected)));
+   const gh_enemy202_hit_call pending=move.damage;
+   for(unsigned bad=0;bad<7;bad++){
+    const gh_actor_motion prior_motion=*m;
+    if(!bad)move.damage.pressure_sound.program++;
+    if(bad==1)m->original_call.release_previous=0;
+    if(bad==2)p[0x17ac]^=1;
+    if(bad==3)m->b.borrowed_resource_handle=1;
+    if(bad==5)p[0x640]^=1;
+    if(bad==6)entry->resource.source.generation++;
+    CHECK(gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,bad==4?2:rank,&pc)&&
+     cue.calls==2*i+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    move.damage=pending;*m=prior_motion;
+    if(bad==2)p[0x17ac]^=1;
+    if(bad==5)p[0x640]^=1;
+    if(bad==6)entry->resource.source.generation--;
+   }
+  }
   CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
    !move.damage.reacted&&move.damage.phase==5&&move.damage.effect==0x12&&word(p+0x2f4)==0x7000&&
    !gh_game_mt_next_0030f348(&expected,&counter)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(recoil){
+   CHECK(cue.calls==(crossing?4u:0u)&&word(p+0x16ec)==(crossing?300u:0u)&&
+    word(p+0x16e8)==(crossing?0u:trial?200u:185u));
+   CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
+    cue.calls==(crossing?4u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
   if(turn&&!trial)CHECK(counter==1924988392u&&expected.index==135&&expected.words[0]==3842864249u);
   if(turn)CHECK((word(p+0x548)>>16)==141&&word(p+0x17ac)==141);
   if(combo)CHECK((word(p+0x548)>>16)==64&&word(p+0x17ac)==64);
@@ -481,6 +522,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   if(attack)CHECK((word(p+0x548)>>16)==220&&word(p+0x17ac)==220);
   if(jab||late)CHECK((word(p+0x548)>>16)==585&&word(p+0x17ac)==585);
   const int sequence_release=jab||(attack&&(windups[(pass-16)/4].row==0x144||windups[(pass-16)/4].row==0x19c));
+  if(crossing)CHECK(!gh_enemy202_move_bind_impact(&move,effects));
   boss70_probe probe={.sequence_release=sequence_release};
   m->b.effect=boss70_release;m->b.context=&probe;m->b.sound=boss70_sound;m->b.sound_context=&probe;
   memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
@@ -571,6 +613,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    stamp,trial,move.frontier,move.stage,move.substate67_stage,probe.releases);
   CHECK(status&&move.frontier==0x2714e8&&!memcmp(&expected,&init->random,sizeof(expected))&&
    !boss70_finish(&move,&cloth,&pivot,&expected));
+  if(crossing)CHECK(move.timer_effect_create.complete&&move.timer_effect_create.request.index==0xf&&
+   (word(p+0x16d0)&0x800u));
   CHECK(move.original_returned&&probe.releases==2u+sequence_release&&word(p+0x2f4)==0x17000&&
    m->original_call.complete&&m->motion.offset==pending.motion_offset&&m->sequence_offset==pending.candidate_offset&&
    word(p+0x41c)==0x40000000u&&word(p+0x430)==(alternate?0x40400000u:0x40800000u)&&
@@ -579,6 +623,15 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   /* 3AC doubles the rate before frame ten, crossing the frame-three cue.
    * The alternate starts at normal rate and has its first cue at four. */
   memcpy(p+0x430,&(float){4},4);
+  if(crossing){
+   /* Stage 10 starts after tick_timers. Exercise the expired value
+    * and mode-five release before the ordinary power-20 Give37. */
+   memset(p+0x16ec,0,4);
+   gh_effect_create_bindings release=*effects;
+   release.storage.actor_match=gh_effect_create_actor_match;
+   release.storage.context=release.storage.effects;
+   CHECK(!gh_enemy202_move_bind_impact(&move,&release));
+  }
   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2cba48&&
    probe.sounds==1&&word(p+0x5f0)==8);
   m->original_call.candidate_offset++;
@@ -589,6 +642,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2714e8&&
    !boss70_finish(&move,&cloth,&pivot,&expected)&&
    probe.sounds==2&&word(p+0x5f0)==8&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(crossing)CHECK(!(word(p+0x16d0)&0x800u)&&!word(p+0x16ec));
   if(alternate){
    gh_hitarea_object *give=&enemy->hitareas.units[4];uint8_t give_packet[0x60],geometry[4][0x1fc];
    gh_collision_pair_shape shape[4];const uint8_t *node;

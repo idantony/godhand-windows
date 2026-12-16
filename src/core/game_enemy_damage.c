@@ -6572,7 +6572,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         arena_motion_sample(&enemy->motion.motion,p,0x8f0,10,4,0x800);
     /* EM04/MD0 keeps selector 2 after TXE0. At rank 3 both 07 and
      * 12 use the common 20A7D0 threshold and 20CEC4 low-four-bit draw. */
-    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike;
     const int selector_two_pressure=balcony_strike||r105_pressure||card_triangle||card_turn||
         card_exhaustion||card_activation||(effect==7&&registered_card_square_motion(enemy,p));
     const int balcony_fall=balcony_strike&&card_triangle&&word(p+0x2f4)==0x10701u&&
@@ -6596,6 +6595,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         balcony_strike||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
+    /* Give12 can cross 200 on the second kick during a front recoil.
+     * Both twin dependencies take 26ED10 and the two cues at 26ED68.
+     * Preserve the original motion and Take across both sound retries. */
+    const int twin_pressure=boss_strike&&triangle&&rank>=3&&rank<=5&&
+        half(p+0x640)==dependency-0x214u&&enemy->entry.initialize.model.occurrence==3u+half(p+0x640)&&
+        gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
+        p[0x17bd]==1&&word(p+0x2f4)==0x00010101u&&p[0x17c3]<=1&&
+        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+        gh_enemy_em14_triangle_contact(enemy,player)&&owned_reaction_invocation(enemy)&&
+        front_recoil_pair_flags(&enemy->motion.motion,p,0x1248,half(p+0x3ac),2u*p[0x17c3]);
+    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure;
     const int twin_heat=boss_strike&&triangle&&body->state->heat[0x10]==1&&p[0x622]==1;
     const unsigned twin_loss=twin_heat?36u:24u;
     const int boss_amplified=boss_strike&&triangle&&
@@ -6914,7 +6924,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
-           (md2_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
+           ((md2_pressure||twin_pressure)&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
             return stop(frontier,0x26ecd0);
         const gh_actor_motion_status status=finish_pressure_0026ecd0(call,enemy,rank,3,frontier);

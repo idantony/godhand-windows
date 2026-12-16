@@ -9,6 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Both bosses take damage in a continuous New Game run.** On `85bd9528`,
+the CPU replay hit both twins at tick 48,778. At tick 49,708 their HP
+was 481 and 523. Gene had 1 HP and 2,900 G after a 200 G pickup at
+49,330. The run used all 16,451 controller inputs. Both bosses were
+still fighting when the recording ended. Check the full trace with
+`python tools/verify-r105-battle.py <case> --r103-twin-hits`.
+
 **New Game reaches the twin bosses after eight arena knockouts.** The
 CPU replay on `928ade38` defeated both optional R103 reinforcements.
 The room confirmed their defeats at ticks 47,771 and 48,593. The
@@ -445,6 +452,12 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**从新游戏连续打到两名首领都受伤。** 在 `85bd9528` 版 CPU 回放中，主角于
+第 48,778 帧同时击中两名首领。到第 49,708 帧，首领分别剩 481 和 523 点生命。
+主角在第 49,330 帧捡到 200 G，结束时有 2,900 G，剩 1 点生命。回放用完全部
+16,451 条输入，两名首领仍在战斗。可用
+`python tools/verify-r105-battle.py <case> --r103-twin-hits` 复核完整记录。
 
 **从新游戏连续击倒八名竞技场敌人，进入双首领战。** `928ade38` 的 CPU 回放击败了
 R103 的两名额外增援。房间脚本分别在第 47,771 和 48,593 帧确认击倒，
