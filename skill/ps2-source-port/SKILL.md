@@ -801,6 +801,14 @@ with an exclusive right edge can exercise the general rasterizer by
 shortening X and U together by a subpixel, provided the set of samples and
 UV slope stay identical. Report pass timing separately from frame timing.
 
+When comparing full New Game device runs across revisions, revalidate each
+run against its own CPU proof first. Match the controller and media inputs,
+game-visible audio returns, adapter, all recorded ticks, timed loop ranges
+and hashes of both world and composite captures. Queue depth can differ
+even with identical audio returns. Preserve those differences. Use
+`tools/compare-r100-device-runs.py BEFORE AFTER` for this game's full runs.
+Report measured wall time and the specific frames checked for pixel equality.
+
 For test scheduling, put the most informative routes in the first worker
 group when previous timings predict no increase in total duration. Preserve
 the worker quota, fixed input hashes and original comparison order.

@@ -7,6 +7,18 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## Full Direct3D run after the recovery fix, 2026-12-16
+
+- D/live225p and D/direct225p are the CPU and full Direct3D runs on
+  73afb2ee. Recorded empty-card New Game reached R105 through R003,
+  tick 28010, 7 HP, 27858 scene presentations and 90 movie presentations.
+  All 22555 shared R100 updates and 27 visible waits match. Check ground
+  shading and the HUD in captures 27835 through 27838. No R105 clear.
+- D/source227 at 04c74bc6 passed 28 selected native checks and the eight
+  replay comparisons. The extended routes continue through Retry. Use
+  D/ids227forks.json for those routes, not the shorter no-Retry run.
+  Keep the same worktree and the single-conversation handoff check below.
+
 ## Corrected R100 route, 2026-12-16
 
 - The current source is the single worktree selected by

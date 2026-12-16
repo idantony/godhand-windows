@@ -9,6 +9,15 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Direct3D from New Game on `73afb2ee`.** A hidden, muted Windows run
+with recorded input entered R105 through R003 and reached tick 28,010
+with 7 HP. Direct3D presented 27,858 scene frames and 90 movie frames.
+All 22,555 R100 player updates matched the CPU run at the same tick and
+scene. The 27 game-visible audio waits matched. All four graphics error
+counters stayed at zero. Four R105 captures show the player, an enemy
+and the HUD. Ground shading and health bar alignment still need review.
+R105 remains uncleared. This run ended before the first death.
+
 **Replay change on `92b6f6ae`.** The original game uses unsigned division
 to choose an enemy recovery motion. Correcting that choice changes R100
 positions from tick 3,330 on the recorded New Game route. Earlier R105
@@ -301,6 +310,12 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**`73afb2ee` 从新游戏开始的 Direct3D 验证。** Windows 隐藏窗口使用录制的按键静音运行，
+经过 R003 进入 R105，在第 28,010 步结束时剩余 7 点生命。Direct3D 呈现了 27,858 帧场景
+和 90 帧视频。R100 的 22,555 次玩家更新与 CPU 回放逐项一致，时钟和场景序号均无偏移。
+游戏收到的 27 次音频等待结果一致，四类图形错误计数均为零。R105 的四张截图可见玩家、
+敌人和界面。地面明暗分界和血条位置仍需核对。本次验证在首次死亡前结束，尚未打通 R105。
 
 **`92b6f6ae` 的回放变化。** 原版用无符号除法选择敌人的恢复动作。修正这一选择后，
 同一份新游戏输入从第 3,330 步开始出现 R100 位置差异。下列 R105 成绩只适用于
