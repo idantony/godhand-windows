@@ -287,6 +287,8 @@ static int ordinary_counter_model(const gh_actor_model *model)
     entry->initialize.model.occurrence==(entry->request.dependency_kind==0x203?1u:0u);
 }
 
+static int registered_md4_melee_sample(const gh_enemy_actor *,const uint8_t *);
+
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
 static int registered_default_contact_domain(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified,const gh_om_object *room_weapon)
@@ -310,7 +312,8 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
     !gh_registered_em02_held363(entry,held)||!gh_enemy_entry_model_has_registered_resource(model)))return 0;
  if(!ordinary_counter_model(model)||model->root.bytes!=actor||
     (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
-    (entry->request.dependency_kind==0x202&&!equipped&&((effect!=7&&!(dropped&&effect==0x12))||amplified||room_weapon))||
+    (entry->request.dependency_kind==0x202&&!equipped&&(amplified||room_weapon||
+     (effect!=7&&!(effect==0x12&&(dropped||registered_md4_melee_sample(enemy,actor))))))||
     word(actor+0x564)!=entry->request.dependency_kind||
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
@@ -1034,6 +1037,22 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
     size_t row,unsigned blend,unsigned count,unsigned expected)
 {
  return arena_motion_sample_flags(m,p,row,blend,0,count,expected);
+}
+
+/* The unarmed pursuit selector in 21A538 shares the original MD1
+ * melee pairs. Accept only ordinary samples from the installed attack.
+ * The attack can already have been interrupted by the time impact runs. */
+static int registered_md4_melee_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac);
+ if(enemy->entry.initialize.model.occurrence!=4||enemy->timers.held||enemy->timers.loose||
+    enemy->timers.room_weapon_drop_stage||!gh_enemy_entry_model_has_registered_resource(m->b.model)||
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    (flags&0x12cu))return 0;
+ return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
+    arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
+    arena_motion_sample(m,p,0x69c,10,5,flags);
 }
 
 /* 23D134 publishes the same zero-event flag track on either side of
