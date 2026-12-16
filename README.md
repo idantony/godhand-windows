@@ -18,14 +18,14 @@ and 2,700 G. The run consumed all 15,258 inputs without loading a
 save or retrying. The boss fight remains unfinished on this route.
 Use `python tools/verify-r105-battle.py <case> --r103-eight` to check
 the full CPU recording, including both pickups and the room events.
-The latest verified Windows rendering ends earlier.
 
-**Windows reaches the sixth arena knockout.** The hidden, muted Direct3D 11
-replay on `19c80103` reached tick 46,467. It rendered 46,312 scene frames
-and 90 movie frames with no reported renderer, GPU or window errors.
-CPU and device traces agreed on 22,144 opening player updates,
-13,114 later input rows and 66 sound exit polls. The recording ends
-just before the room script confirms the sixth knockout.
+**Windows reaches the same boss activation.** The hidden, muted Direct3D 11
+replay on `928ade38` reached tick 48,740. It presented 48,585 scene frames
+and 90 movie frames without a reported renderer, GPU, postprocessing or
+window error. CPU and device traces agreed on 22,144 opening player updates,
+15,258 later input rows and 66 sound exit polls. The 103 captured scenes
+cover the final pickup. The camera still faces a wall at the end, so the
+recording does not establish how both bosses look together in combat.
 
 **Six arena knockouts from New Game.** A full CPU replay on `436c7499`
 took the R102 exit, used Roulette 14 twice and defeated the third pair
@@ -450,15 +450,15 @@ substantial verified milestones.
 R103 的两名额外增援。房间脚本分别在第 47,771 和 48,593 帧确认击倒，
 第 48,652 帧开启首领战，最后一名增援在第 48,694 帧退场。到第 48,740 帧，
 两名首领各有 618 点生命，主角剩 1 点生命和 2,700 G。全程执行 15,258 条输入，
-未读档、未重试。这条路线尚未击败两名首领，Windows 画面验证仍在较早的进度。
+未读档、未重试。这条路线尚未击败两名首领。
 用 `python tools/verify-r105-battle.py <case> --r103-eight` 复核完整 CPU 记录，
 其中包括两次拾取和房间事件。
 
-**Windows 版连续击倒竞技场第六名敌人。** 在 `19c80103` 版中，隐藏并静音运行的
-Direct3D 11 程序到达第 46,467 帧，共呈现 46,312 帧场景和 90 帧过场视频，
-渲染器、GPU 和窗口均未报告错误。CPU 和 Windows 两端的 22,144 次开场玩家更新、
-后续 13,114 条输入和 66 次声音退出轮询一致。录制结束时，房间脚本即将确认
-第六次击倒。
+**Windows 版也已触发双首领战。** 在 `928ade38` 版中，隐藏并静音运行的
+Direct3D 11 程序到达第 48,740 帧，共呈现 48,585 帧场景和 90 帧过场视频。
+渲染器、GPU、后处理和窗口均未报告错误。CPU 和 Windows 两端的 22,144 次开场
+玩家更新、后续 15,258 条输入和 66 次声音退出轮询一致。捕获的连续 103 帧
+覆盖了最后一次拾取。结束时镜头仍朝向墙壁，两名首领同屏战斗的画面有待验证。
 
 **从新游戏连续击倒六名竞技场敌人。** 在 `436c7499` 版的完整 CPU 回放中，主角从
 R102 进入 R103，两次使用轮盘技 14，随后击败第三组敌人。最后一名敌人在
