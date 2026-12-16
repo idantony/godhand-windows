@@ -1343,7 +1343,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int devil_combo=combo_packet&&
      ((b->work->room==0x100&&w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff)||
       (combo_model&&combo_model->work==b->work&&combo_model->enemy_entry->b.init==b->init&&
-       combo_model->enemy_entry->request.flags==0x02000000u&&w(source->bytes+0x1644)==0x02000000u));
+       (combo_model->enemy_entry->request.flags==0x02000000u||combo_model->enemy_entry->request.flags==0x400000u)&&
+       w(source->bytes+0x1644)==combo_model->enemy_entry->request.flags));
    const int arena_actor=b->work->room==0x103&&source_kind==0x204&&
      source->size>0x1650&&source->bytes[0x1650]==24;
    const int arena_selector15=arena_actor&&half(source->bytes+0x2f4)==0x1500&&
@@ -1799,11 +1800,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      half(take+0x46)==0x3e&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
    if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!armed16&&!r102_short_hit&&!original_em27_short_hit&&
-      !registered_em20_take&&!area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
+      !registered_em20_take&&!devil_combo&&!area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
       !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&
       (b->work->room!=0x100||(!short_hit&&!stamp19_fall&&!wave_fall&&!west_formation_fall&&
-       !west_em02_capture&&!west_combo&&!devil_melee&&!devil_combo&&!r100_em00_timed&&!north_em00_short&&!north_em00_combo)))
+       !west_em02_capture&&!west_combo&&!devil_melee&&!r100_em00_timed&&!north_em00_short&&!north_em00_combo)))
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
   }
   gh_player_frame_status status=damage_hp_0012c0f8(s,s->pending_damage);

@@ -131,6 +131,39 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
   entry->transform_owner=transform;entry->published=publication;entry->initialize.model.resource=resource.bytes;
   init->enemy_actors[slot]=published;entry->b.pools->objects[registry].owner=registry_owner;
  }
+ /* Isolate the three 221C4C packet variants on the same EMS ledger.
+  * The long attack above and the retained source stay the baseline. */
+ for(unsigned phase=3;phase<=7;phase+=2){
+  const int heavy=phase==7;
+  const unsigned kind=heavy?0x3e:0x3d,power=heavy?10:5;
+  uint8_t image[sizeof(p)],meter[sizeof(init->heat)],save[GH_CORE_SAVE_BYTES];
+  memcpy(image,p,sizeof(p));memcpy(meter,init->heat,sizeof(meter));memcpy(save,b->entry.save.bytes,sizeof(save));
+  memcpy(a+0x2f4,&(uint32_t){0x1600u+(phase<<16)},4);
+  memcpy(take.bytes+0x44,&(uint32_t){kind<<16},4);memcpy(take.bytes+0x4c,&power,4);
+  em00_take_probe probe={.program=0x6e};
+  gh_player_frame_bindings cb=pb;cb.damage_sound_context=&probe;
+  gh_game_player_frame hit={.bound=1,.stage=10,.damage_stage=3,.b=cb};
+  entry->resource.source.generation++;
+  CHECK(gh_game_player_frame_00108ab0(&hit,&cb)==GH_PLAYER_FRAME_UNSUPPORTED&&
+   hit.frontier==0x12c0f8&&hit.damage_stage==4&&!probe.sounds&&word(p+0x548)==0x00640064&&
+   hit.pending_damage==(heavy?8:5)&&word(p+0x160c)==(heavy?2u:0u));
+  entry->resource=resource;
+  a[0x2f6]=4;
+  CHECK(gh_game_player_frame_00108ab0(&hit,&cb)==GH_PLAYER_FRAME_UNSUPPORTED&&hit.frontier==0x12c0f8&&
+   hit.damage_stage==4&&word(p+0x548)==0x00640064&&!probe.sounds);
+  a[0x2f6]=(uint8_t)phase;
+  for(unsigned retry=0;retry<2;retry++){
+   int rc=gh_game_player_frame_00108ab0(&hit,&cb);
+   if(hit.frontier!=0x2cba48)fprintf(stderr,"EM20 combo phase%u pc%X stage%u HP%u score%u flags%X/%X\n",
+     phase,hit.frontier,hit.damage_stage,word(p+0x548)>>16,(uint16_t)word(b->entry.save.bytes+0x1c),
+     request.flags,word(a+0x1644));
+   CHECK(rc==GH_PLAYER_FRAME_UNSUPPORTED&&hit.frontier==0x2cba48&&hit.damage_stage==6&&
+    (word(p+0x548)>>16)==(heavy?96u:98u)&&probe.sounds==retry+1&&!probe.successful_sounds&&
+    (uint16_t)word(b->entry.save.bytes+0x1c)==(heavy?580:740)&&!memcmp(&random,&init->random,sizeof(random)));
+  }
+  memcpy(p,image,sizeof(p));memcpy(init->heat,meter,sizeof(meter));memcpy(b->entry.save.bytes,save,sizeof(save));
+  memset(a+0x2f4,0,4);memcpy(take.bytes+0x44,&(uint32_t){0x003e0000},4);memcpy(take.bytes+0x4c,&(uint32_t){40},4);
+ }
  for(unsigned retry=0;retry<2;++retry)CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
   frame.frontier==0x2cba48&&frame.damage_stage==6&&word(p+0x548)==0x00560064&&word(p+0x160c)==10&&
   (uint16_t)word(b->entry.save.bytes+0x1c)==580&&sound.sounds==retry+1&&!sound.successful_sounds&&
