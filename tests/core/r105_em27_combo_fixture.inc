@@ -207,6 +207,49 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy_ems_em27_escape_motion(owner,handle,&player,&borrowed)&&!borrowed&&
     !gh_enemy_ems_r105_escape(owner,handle,&player,&actor->view,resource)&&
     !memcmp(&prior,&b->entry.init->random,sizeof(prior)));
+  if(prior_hp>50){
+   /* Complete the issued counter at its final sample. +5F4 has
+    * already paid the strike. 274FE8 draws at short range before
+    * 2740D8 consumes an independent mirror word. */
+   C(m->motion.frames==96&&m->sequence_valid);
+   put(a+0x548,((prior_hp-50)<<16)|322);put(a+0x5f4,0);
+   put(a+0x54c,0);put(a+0x1734,0);put(a+0x17cc,0);put(a+0x430,0x42be0000);
+   put(a+0x618,0x3f800000);a[0x17c1]=1;
+   gh_game_mt chosen=prior;uint32_t choice;
+   C(!gh_game_mt_next_0030f348(&chosen,&choice)&&(choice&3));
+   put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+   gh_enemy202_move finish={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+   const int ended=gh_enemy202_move_00208be0(&finish,enemy,&player,elf,elfBytes);
+   if(finish.frontier!=0x26ef60)fprintf(stderr,"escape end pc%X state%X sample%f flags%X\n",
+      finish.frontier,word(a+0x2f4),m->sequence_time,word(a+0x3ac));
+   C(ended&&finish.frontier==0x26ef60&&word(a+0x2f4)==0x1401&&a[0x436]&&
+      m->sequence_time==95&&(word(a+0x3ac)&0xffff)==0x208&&word(a+0x54c)==0x40a00000&&
+      !memcmp(&chosen,&b->entry.init->random,sizeof(chosen)));
+   for(unsigned bad=0;bad<5;bad++){
+    if(bad==0)a[0x436]=0;
+    if(bad==1)put(a+0x5f4,1);
+    if(bad==2)put(a+0x568,1);
+    if(bad==3)m->original_call.candidate_offset+=4;
+    if(bad==4)put(a+0x430,0x42bc0000);
+    gh_enemy202_move reject={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+    C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elfBytes)&&reject.frontier==0x24c0f0&&
+      word(a+0x2f4)==0x1401&&!memcmp(&chosen,&b->entry.init->random,sizeof(chosen)));
+    a[0x436]=1;put(a+0x5f4,0);put(a+0x568,0);m->original_call.candidate_offset=m->sequence_offset;
+    put(a+0x430,0x42be0000);
+   }
+   gh_game_mt expected=chosen;uint32_t draw;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   gh_enemy202_move flip={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+   release.pause=1;a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+   C(gh_enemy202_move_00208be0(&flip,enemy,&player,elf,elfBytes)&&flip.frontier==0x306200&&
+      release.sentinel_calls==3&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   release.pause=0;
+   C(gh_enemy202_move_00208be0(&flip,enemy,&player,elf,elfBytes)&&flip.frontier==0x26ef60&&
+      release.sentinel_calls==4&&word(a+0x2f4)==0x11401&&m->motion.offset==word(resource->bytes+0x618)&&
+      m->original_call.flags==2u*(draw&1u)&&(word(a+0x548)>>16)==prior_hp-50&&
+      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   puts("PASS R105 escape counter end to flip, paid damage, one mirror draw and release retry");
+  }
   printf("PASS R105 exchanged short hold 518 frame %u, live 538 and timer-zero borrow\n",frame);
   goto release_contact;
  }

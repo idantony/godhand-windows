@@ -873,6 +873,16 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
        call->next.resource_bytes==s->runtime.entry->resource.file_extent;
  if(ordinary)return !s->substate67_stage&&gh_enemy_unarmed_rise_flip(s->enemy,s->player);
  if(!s->substate67_stage&&gh_enemy_r105_rise_flip(s->enemy,s->player))return 1;
+ /* 25BCC0 consumes the one-shot 50 HP strike before 274FE8 chooses
+  * a flip at the end of the surviving 528 clip. The old Take ledger
+  * still describes the punch before the grab, not this direct damage. */
+ if(!s->substate67_stage&&bound_recovery_row(s,0x528)){
+    const gh_actor_motion *m=s->runtime.motion;
+    return exchanged_escape_motion(s)&&!half(p+0x568)&&!word(p+0x5f4)&&
+       word(p+0x54c)==0x40a00000u&&half(p+0x3ac)==0x208&&p[0x436]&&
+       m->sequence_valid&&m->motion.frames&&m->sequence_time==m->motion.frames-1&&
+       !memcmp(p+0x41c,&m->sequence_time,4)&&!memcmp(p+0x430,&m->sequence_time,4);
+ }
  const unsigned mirror=s->runtime.motion->original_call.flags;
  return (mirror==0||mirror==2)&&(s->substate67_stage||mirror==2u*p[0x17c3])&&
     (half(p+0x3ac)&8)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
