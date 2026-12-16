@@ -17,6 +17,16 @@ later controller samples, nine menu changes and 53 sound exit polls.
 A separate run on `e3b51f40` captured 111 consecutive scene frames
 around the last R105 hit. These checks cover recorded input.
 
+**Four R102 defeats in one New Game CPU replay.** Build `d01b4b70`
+reached tick 40,837 with Gene alive at 1 HP. The room credited enemies
+11, 16, 2 and 8 in that order. All four left the roster. The street
+gate was still closed. Check the captured CPU directory with
+`python tools/verify-r105-battle.py <case> --r102-defeats 11 16 2 8`.
+
+**First R102 defeat on Windows.** A muted Direct3D 11 replay on
+`edb15d56` presented 38,838 scene frames and 90 movie frames.
+It matched 7,004 controller samples and 53 sound exit polls.
+
 **First R102 defeat on `edb15d56` (CPU replay).** Four kicks took one
 enemy from 74 HP to zero. The room counted the defeat at tick 38,617,
 then the actor left the roster at 38,650. The run ended at tick 38,992
@@ -407,6 +417,15 @@ R102。程序呈现了 37,446 帧场景和 90 帧过场视频。CPU 与 Windows 
 22,144 次 R100 玩家更新、后续 6,012 次手柄采样、9 次菜单变化和 53 次声音
 退出轮询均一致。另一次在 `e3b51f40` 版上的测试抓取了 R105 最后一击前后的
 连续 111 帧场景画面。上述测试使用预录操作。
+
+**从新游戏连续击败 R102 的四名敌人。** `d01b4b70` 版 CPU 回放运行到
+第 40,837 帧，主角还剩 1 点生命值。房间依次记入 11、16、2 和 8 号敌人，
+四名敌人均已退场，街道大门仍然关闭。可对录制的 CPU 回放目录执行
+`python tools/verify-r105-battle.py <case> --r102-defeats 11 16 2 8` 复核。
+
+**Windows 实机验证 R102 首次击败敌人。** `edb15d56` 版静音 Direct3D 11
+回放呈现了 38,838 帧场景和 90 帧视频。7,004 次手柄采样及 53 次音频退出轮询
+均与 CPU 路线一致。
 
 **`edb15d56` 版 R102 首次击败敌人的 CPU 回放。** 四次踢击将一名敌人的生命值
 从 74 降至零。关卡在第 38,617 步计入击败数，第 38,650 步敌人从场上移除。

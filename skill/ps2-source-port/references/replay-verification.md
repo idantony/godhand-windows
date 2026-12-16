@@ -1,5 +1,21 @@
 # Replay verification
 
+## Verify combat progress across a room
+
+Record HP changes per actor handle, room credit and first absent tick
+separately. A blocked hit can restore HP within the same update. A fallen
+actor can stay present after credit and still receive another contact.
+Compare the room epoch, roster identity, dependency, gate bits and actor
+count on every tick. Require an unambiguous pending actor for each single
+counter increase. Split simultaneous defeats into a separate check if
+the game exposes no attribution. Keep the original route-specific checks
+when adding a more general verifier.
+
+When shortening a route for input search, compare the recorded input
+clock and the player update clock through the first divergent frame.
+Count controller samples after death separately. A successful short
+route needs a complete replay before using it as progression evidence.
+
 ## Check controller timing across a save menu
 
 Keep the number of distinct player updates, tape rows, and controller

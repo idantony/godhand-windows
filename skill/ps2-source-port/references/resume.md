@@ -7,6 +7,28 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R102 street, 2026-12-16
+
+- D/room-shortEast380 on d01b4b70 reached 40837 with 1 HP, 8713 consumed
+  rows and 2960 R102 samples. Pass --r102-defeats 11 16 2 8 to
+  tools/verify-r105-battle.py. Credit ticks 38617, 39050, 39677 and
+  40650 preceded first absence at 38650, 39092, 39717 and 40692.
+  The gate remains closed. Keep the earlier admission inputs. The
+  r102-approach.py suffix after --after is
+  `N4.J16.T250.F232.L18.N8.T124.N25.V23.T178.D25.T530.N60.L19.F289.L9.F126.N8.L19.F90.N6.L15.F16.N5.T250.N250`.
+- D/fixture-short8380 is a private search aid. R102 arrival at 631
+  corresponds to 36893. All 38194 compared enemy states and 3945
+  room post records matched. The first tick after arrival has a
+  different MT cursor. The raw input clock can diverge on player death.
+  Recheck each result on the complete, unpatched CPU route.
+- D/direct366p/paired-strict.json verifies the first R102 defeat
+  on edb15d56 with 7004 samples, 53 waits and 38838 presentations.
+  The final hit is visible at scene 38367.
+- Use the current conversation and W alone. The private runner label
+  is letters only and the numeric build id is appended automatically.
+  Reuse its archived executable and receipts if the launch fails before
+  creating a case. Inspect the actual plan.txt before comparing fixtures.
+
 ## New Game R102 admission and first defeat, 2026-12-16
 
 - Batch 370 on ef7b0bc7 built the Windows main and CPU QA executables.
