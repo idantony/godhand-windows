@@ -2277,12 +2277,16 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
   * second contact must match that completed call and its empty SEQ.
   * 21A538 can instead still be winding up or already in recovery. */
  if(m->blend_frames==2){
-    if(flags||(!arena_motion_sample(m,p,0x9d0,2,0,0)&&!arena_motion_sample(m,p,0x9d8,2,0,0)))return 0;
+    if(flags||(!arena_motion_sample(m,p,0x9d0,2,0,0)&&!arena_motion_sample(m,p,0x9d8,2,0,0)&&
+       (triangle||!arena_motion_sample(m,p,0x9c0,2,1,0))))return 0;
  }else if(critical){
     if(!((flags==0x8900||flags==0x4900)&&arena_motion_sample(m,p,0x8e4,10,7,flags))&&
        !arena_motion_sample(m,p,0x8cc,10,5,0x8900)&&
        (triangle||!arena_motion_sample(m,p,0x930,10,4,0x901)))return 0;
- }else if(!triangle||(!arena_motion_sample(m,p,0x828,10,0,0)&&!arena_motion_sample(m,p,0x830,10,0,0)&&
+ }else if(!triangle){
+    if((flags&&flags!=0x10)||(!arena_motion_sample(m,p,0x8e4,10,7,flags)&&
+       !arena_motion_sample(m,p,0x8cc,10,5,flags)))return 0;
+ }else if((!arena_motion_sample(m,p,0x828,10,0,0)&&!arena_motion_sample(m,p,0x830,10,0,0)&&
     !arena_motion_sample(m,p,0x930,10,4,0)&&
     !((flags==0x8800||flags==0||flags==0x10)&&
       (arena_motion_sample(m,p,0x8cc,10,5,flags)||arena_motion_sample(m,p,0x8e4,10,7,flags)))))return 0;
@@ -6563,7 +6567,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 word(p+0x17ac)>0&&word(p+0x17ac)<=12))&&
             (effect==7?registered_md2_combo_contact(enemy,body,player):
                 registered_md2_player_contact(enemy,body,player));
-        const int gate_em0a_lethal = !half(p+0x54a) && rank==1 &&
+        /* 431664 -> 20BBB0 does not probe rank on a depleted target.
+         * The second kick can arrive on either 24DD3C front recoil,
+         * including a frame where the turn bit has not cleared. */
+        const gh_actor_motion *current_md2=&enemy->motion.motion;
+        const int md2_final_kick=rank==2&&effect==0x12&&md2_ordinary_lethal&&
+            word(p+0x2f4)==0x10101u&&owned_reaction_invocation(enemy)&&
+            current_md2->sequence_time>=0&&current_md2->sequence_time<current_md2->motion.frames&&
+            (arena_motion_sample(current_md2,p,0x9d0,2,0,0)||arena_motion_sample(current_md2,p,0x9d8,2,0,0));
+        const int gate_em0a_lethal = !half(p+0x54a) && (rank==1||md2_final_kick) &&
             (md2_ordinary_lethal||(!p[0x2f4]&&
              (p[0x2f5]==0x4b||p[0x2f5]==0x15)&&p[0x2f6]==1&&!p[0x2f7]&&
              r102_em0a_player_contact(enemy,body,player)));
