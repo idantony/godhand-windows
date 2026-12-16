@@ -1021,7 +1021,7 @@ static int r105_combo_front(const gh_enemy202_move *s,const uint8_t *p)
  const unsigned power=word(p+0x17b4);
  if(!s->enemy||e!=&s->enemy->entry||!e->b.work||e->b.work->room!=0x105||
     !registered_motion(&s->runtime)||!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
-    word(p+0x560)!=0x3c3||word(p+0x6ec)||half(p+0x2f4)!=1||p[0x2f6]>1||p[0x2f7]||
+    !gh_enemy_entry_has_exchange_item(e)||word(p+0x6ec)||half(p+0x2f4)!=1||p[0x2f6]>1||p[0x2f7]||
     (power!=3&&power!=4&&power!=6)||!positive_hp(p)||word(p+0x17ac)!=half(p+0x54a)+power)return 0;
  if(p[0x2f6]||s->state1_phase>=8)
     return bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8);

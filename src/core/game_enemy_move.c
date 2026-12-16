@@ -3043,7 +3043,7 @@ static int r105_rear_square_call(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->runtime.motion||!s->runtime.entry||!registered_motion(&s->runtime)||
     !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
-    !bound_recovery_row(s,0x540)||word(p+0x560)!=0x3c3||word(p+0x6ec)||
+    !bound_recovery_row(s,0x540)||!gh_enemy_entry_has_exchange_item(s->runtime.entry)||word(p+0x6ec)||
     half(p+0x2f4)!=1||(p[0x2f6]!=2&&p[0x2f6]!=3)||p[0x2f7]||!positive_hp(p))return 0;
  const gh_actor_motion_invocation *call=&s->runtime.motion->original_call;
  const unsigned power=word(p+0x17b4);

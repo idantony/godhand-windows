@@ -13,6 +13,7 @@ typedef struct {gh_game_init_state *init;gh_room_pools *pools;gh_game_objects *r
  gh_object_resource_bindings resources;gh_static_transform_policy policy;gh_game_effects *effects;const void *boot_elf;size_t boot_elf_bytes;} gh_enemy_entry_bindings;
 typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request request;int32_t manager_kind;uint32_t argument,stage,frontier,handle;
  int slot;uint8_t resource_from_room,room_reference,global_reference,published,preload_reference;
+ uint16_t exchange_item; /* Native copy of the selection at 207DA8. */
  gh_game_title_player object;gh_object_view resource;gh_object_resource_load load,global_load;gh_object_sound_load sound;
  /* Separate virtual Init owns the heavy model; never the ordinary initialize member. */
  const gh_actor_model *heavy_model;
@@ -24,6 +25,7 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *);
  * selected room/global holder and authored MD. Does not require a live clip. */
 int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *);
 int gh_enemy_entry_model_is_r105_em27(const gh_actor_model *);
+int gh_enemy_entry_has_exchange_item(const gh_enemy_entry *);
 int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *);
 /* Canonical released unarmed EM02/EM03 formation descriptor, independent of
  * placement and room. Timers and the current producer remain caller-owned. */

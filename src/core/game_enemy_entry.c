@@ -53,6 +53,15 @@ int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
     entry->resource.file_extent>=0xc98&&!word(model->root.bytes,0x6ec);
 }
 
+/* 207D90 draws once. A later contact must keep that selection, including
+ * the indirect 9C1 value. The attack does not roll or resolve the drop. */
+int gh_enemy_entry_has_exchange_item(const gh_enemy_entry *entry)
+{
+ return entry&&entry->published&&entry->object.view.bytes&&entry->object.view.size>=0x564&&
+    (entry->exchange_item==0x3c3||entry->exchange_item==0x9c1)&&
+    word(entry->object.view.bytes,0x560)==entry->exchange_item;
+}
+
 /* R105 EMS entry 2 requests EM00 on MD0. Registration validates
  * the original stamp, slot and the runtime exchange to EM27. */
 int gh_enemy_entry_model_is_r105_em27(const gh_actor_model *model)

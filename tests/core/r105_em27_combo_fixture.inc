@@ -1,10 +1,12 @@
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b };
+enum { CASE_6B=0x6b, CASE_6B_INDIRECT=0x16b };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
- const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter==CASE_6B?0:contact.counter;
+ const int indirect=contact.counter==CASE_6B_INDIRECT;
+ const unsigned row=contact.row,power=contact.power,frame=contact.frame;
+ const unsigned counter=(contact.counter==CASE_6B||indirect)?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
  const int stunned=row==0x5f0||early_stun,evading=row==0xec;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
@@ -15,7 +17,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int lethal_kick=lethal_grab||lethal_attack;
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery;
- const int incoming_6b=recovery&&contact.counter==CASE_6B;
+ const int incoming_6b=recovery&&(contact.counter==CASE_6B||indirect);
  /* HP before this hit and the previous Take ledger are independent.
   * The counter restores HP while leaving the last power available. */
  typedef struct {uint32_t state,hp,prior_hp,prior_power,skill;} interrupted;
@@ -49,6 +51,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  gh_enemy_ems *owner=NULL;
  uint32_t pc=0,handle=0;
  int detail=0;
+ const unsigned expected_item=indirect?0x9c1:0x3c3;
+ if(indirect)gh_game_mt_seed_0030f2b0(&b->entry.init->random,3);
  const int status=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,room,&eb,&pc,&detail);
  if(status)fprintf(stderr,"R105 spawn %d pc%08X detail%d stage%u\n",status,pc,detail,prefix.stage);
  C(!status&&owner&&prefix.stage==9);
@@ -64,7 +68,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     !enemy->entry.request.dependency_flags&&enemy->hitareas.created[0]);
  else C(gh_enemy_entry_model_has_registered_resource(live.model)&&word(a+0x564)==0x227&&
    enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.dependency_flags==1&&
-   !enemy->entry.request.appearance&&word(a+0x560)==0x3c3&&enemy->hitareas.created[0]);
+   !enemy->entry.request.appearance&&word(a+0x560)==expected_item&&
+   gh_enemy_entry_has_exchange_item(&enemy->entry)&&enemy->hitareas.created[0]);
  gh_title_player_view player;
  uint8_t *pl=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(pl&&!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));
@@ -365,7 +370,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(incoming_6b&&bad==0)m->original_call.release_previous=1;
   else if(bad==0)m->sequence_offset+=4;
   if(bad==1)enemy->entry.published=0;
-  if(bad==2)put(a+0x560,0x3e3);
+  if(bad==2)put(a+0x560,incoming_6b?(indirect?0x3c3:0x9c1):0x3e3);
   if(bad==3&&(waiting||turn||stunned))put(a+0x3ac,0x800);
   if(bad==3&&!waiting&&!turn&&!stunned){
    unsigned other=14;
@@ -386,7 +391,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     word(a+0x2f4)==action&&(word(a+0x548)>>16)==hp&&word(a+0x17ac)==saved_hp&&
     word(a+0x17b4)==saved_power&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
   if(incoming_6b)m->original_call.release_previous=0;
-  m->sequence_offset=sequence;enemy->entry.published=1;put(a+0x560,0x3c3);put(a+0x3ac,flags[frame]);
+  m->sequence_offset=sequence;enemy->entry.published=1;put(a+0x560,expected_item);put(a+0x3ac,flags[frame]);
   m->sequence_time=sample_time;memcpy(a+0x41c,&m->sequence_time,4);
   put(take.bytes+0x4c,power);put(a+0x6ec,0);if(tail)put(a+0x5fc,1);
   put(a+0x16d4,status_bits);put(a+0x16d0,behavior);
@@ -711,6 +716,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const unsigned actual=power*(critical?2:1);
  C(!result&&hit.phase==5&&word(a+0x2f4)==(critical?0x101u:1u)&&(word(a+0x548)>>16)==hp-actual&&
    word(a+0x17ac)==hp&&word(a+0x17b4)==actual);
+ C(word(a+0x560)==expected_item&&gh_enemy_entry_has_exchange_item(&enemy->entry));
  const gh_game_mt after=b->entry.init->random;
  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-actual&&
    !memcmp(&after,&b->entry.init->random,sizeof(after)));

@@ -1324,7 +1324,7 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
 {
  const gh_enemy_entry *e=&enemy->entry;
  if(!e->b.work||e->b.work->room!=0x105||!registered_player_ledger(enemy,body,player)||
-    !square_combo_packet(body)||word(p+0x560)!=0x3c3||word(p+0x6ec)||
+    !square_combo_packet(body)||!gh_enemy_entry_has_exchange_item(e)||word(p+0x6ec)||
     !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
     p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
  const int amplified=(half(p+0x3ac)&0x100u)!=0;
