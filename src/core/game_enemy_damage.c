@@ -2201,7 +2201,7 @@ static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
  return arena_motion_sample(m,p,row,10,4,0x900);
 }
 
-/* 21A538 uses 8E4 for the timed kick. Before the first Give the
+/* 21A538 selects 8CC or the timed 8E4. Before the first Give the
  * 8000, 800 and 100 intervals overlap. 20A4CC doubles both retained
  * PL00 strikes without consuming the attack's random row a second time. */
 static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
@@ -2209,12 +2209,13 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
+ const int timed=word(p+0x16d0)==0x04200202u;
  return enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
-    word(p+0x2f4)==0x11500&&word(p+0x16d0)==0x04200202u&&
+    word(p+0x2f4)==0x11500&&(timed||word(p+0x16d0)==0x04200002u)&&
     word(p+0x16d4)==0x08000400u&&half(p+0x3ac)==0x8900&&
     registered_md2_player_contact(enemy,body,player)&&
     owned_reaction_invocation(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    arena_motion_sample(m,p,0x8e4,10,7,0x8900);
+    arena_motion_sample(m,p,timed?0x8e4:0x8cc,10,timed?7:5,0x8900);
 }
 
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,

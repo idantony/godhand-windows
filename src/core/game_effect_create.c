@@ -4002,8 +4002,11 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
    * Its node and children can outlive both the landing and the hit. */
   const int owner=entry->request.dependency_flags?
      (linked_md0_owner(v->model,v->actor)&&entry->resource.file_extent>=0x5c8):
-     (gh_enemy_entry_model_is_default_counter(v->model)&&(dep==0x200||dep==0x202||dep==0x203)&&
-      registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0));
+     /* MD2's ABC landing issues the same part-zero row. Keep the
+      * published EST bound to its original actor after the clip advances. */
+     (dep==0x20a?registered_enemy_effect_owner(v->model,v->actor,0x20a,2,0xac4):
+       gh_enemy_entry_model_is_default_counter(v->model)&&(dep==0x200||dep==0x202||dep==0x203)&&
+       registered_enemy_effect_owner(v->model,v->actor,dep,dep==0x202?4:dep==0x203?1:0,0x5f0));
   gh_effect_view est;
   if(owner&&
      entry->b.effects&&!gh_effect_est_at_00306030(entry->b.effects,0x58,2,&est)&&

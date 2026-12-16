@@ -989,8 +989,18 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  b.entry.boot_elf_bytes=elfBytes;
 
  if(room_id==0x105){
+  uint8_t *particles=NULL,*emitters=NULL,*core=NULL;
+  if((contact.row==0x8cc||contact.row==0x8e4)&&contact.power==12){
+   size_t bytes;
+   core=load(disc,"etc/core.dat",&bytes);
+   particles=calloc(1,0x100180);emitters=calloc(1,0x26060);
+   b.entry.effects=calloc(1,sizeof(*b.entry.effects));
+   C(core&&particles&&emitters&&b.entry.effects&&
+     !gh_game_effects_initialize_00305a68(b.entry.effects,particles,0x100180,emitters,0x26060,core,bytes,&roomBundle));
+  }
   if(contact.row)check_r105_combo(disc,&b,&room,elf,elfBytes,contact);
   else check_r105_em03_recovery(&b,&room,elf,elfBytes);
+  free(b.entry.effects);free(core);free(emitters);free(particles);
  }else{
  /* A bounded test fixture: only authored physical24/stamp30 is instantiated.
   * The EMS resource, native actor constructor and retirement are unchanged. */
@@ -1264,7 +1274,7 @@ int main(int argc,char**argv){
   {0x3dc,35,4,0},{0x3ec,72,4,0},{0x3ec,53,12,0},{0x2e0,2,12,1},{0x2e0,2,12,2},
   {0x2e0,2,12,3},{0x2e8,2,12,3},{0x2e0,2,12,4},{0x518,20,12,0},{0x518,20,12,1},{0x518,24,12,0},{0x138,11,12,1},
   {0x150,20,12,0},{0x1ac,27,12,CASE_RANK2|CASE_PLACED},
-  {0x8e4,15,12,CASE_RANK2},{0x8e4,12,3,CASE_RANK2},
+  {0x8e4,15,12,CASE_RANK2},{0x8e4,12,3,CASE_RANK2},{0x8cc,17,12,CASE_RANK2},
   {0xe4,5,12,CASE_RANK2|CASE_MIRROR},{0xdc,5,12,CASE_RANK2|CASE_MIRROR},{0xdc,2,4,CASE_RANK2|CASE_MIRROR},
   {0x2e0,2,12,CASE_RANK2|CASE_MIRROR|5},{0x138,13,12,CASE_RANK2|CASE_MIRROR},
   {0x50c,6,12,CASE_RANK2|CASE_MIRROR},{0x50c,19,12,CASE_RANK2|CASE_MIRROR},
