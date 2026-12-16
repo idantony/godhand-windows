@@ -9,23 +9,26 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**New Game to the R103 arena on Windows.** On `38c9680e` the hidden,
-muted Direct3D 11 replay opened the R102 gate, used the exit menu and
-showed the R103 introduction. It presented 43,105 scene frames and 90
-movie frames through tick 43,260. The CPU and device recordings agreed
-on 22,144 R100 player updates, 10,961 later input rows and 66 sound
-exit polls. This recording ends before the arena fight.
+**Windows reaches the sixth arena knockout.** The hidden, muted Direct3D 11
+replay on `19c80103` reached tick 46,467. It rendered 46,312 scene frames
+and 90 movie frames with no reported renderer, GPU or window errors.
+CPU and device traces agreed on 22,144 opening player updates,
+13,114 later input rows and 66 sound exit polls. The recording ends
+just before the room script confirms the sixth knockout.
 
-**Four arena opponents defeated from New Game (CPU).** On `fc6a87f0`
-two uses of Roulette 14 knocked out opponents 2 and 3 together at tick
-44,353 and opponents 6 and 7 at 44,774. All four had left the roster
-by 44,947. The next pair approached at 45,115 with Gene still at 1 HP.
-All 11,439 input rows were consumed without a save or a retry. To check
-that route, run `python tools/verify-r105-battle.py <case> --r103-two-pairs`
-on the full CPU evidence with the gate and Roulette traces enabled.
-A later CPU run on `a464ccca` sidestepped the next charge and reached
-tick 45,318 with 1 HP. The remaining arena fight and subsequent rooms still need a continuous
-playthrough.
+**Six arena knockouts from New Game.** A full CPU replay on `436c7499`
+took the R102 exit, used Roulette 14 twice and defeated the third pair
+in R103. The last opponent reached zero HP at tick 46,371. The room
+credited the sixth knockout at 46,468 and left that actor on the roster
+until 46,627. The optional reinforcements had already arrived at 46,527
+and 46,556. Gene still had 1 HP when both approached at tick 46,709.
+The run consumed all 13,114 input rows without loading a save or retrying.
+The extra pair and the bosses still need a continuous New Game clear.
+
+Check the recorded CPU route with
+`python tools/verify-r105-battle.py <case> --r103-balcony`.
+Enable the gate, Roulette and R103 wave traces when recording.
+`--r103-six` checks the earlier endpoint before the sixth removal.
 
 **New Game to R102 on Windows.** A hidden, muted Direct3D 11 run on
 `8eeafdb0` cleared R105, selected Continue in R002 and entered R102 with
@@ -432,20 +435,22 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**Windows 版从新游戏进入 R103 竞技场。** 在 `38c9680e` 版中，隐藏并静音
-运行的 Direct3D 11 程序打开了 R102 的大门，通过出口菜单进入 R103，显示了
-入场镜头。到第 43,260 帧共呈现 43,105 帧场景和 90 帧过场视频。CPU 和
-Windows 两端的 22,144 次 R100 玩家更新、后续 10,961 条输入和 66 次声音
-退出轮询均一致。这段录像到开战前为止。
+**Windows 版连续击倒竞技场第六名敌人。** 在 `19c80103` 版中，隐藏并静音运行的
+Direct3D 11 程序到达第 46,467 帧，共呈现 46,312 帧场景和 90 帧过场视频，
+渲染器、GPU 和窗口均未报告错误。CPU 和 Windows 两端的 22,144 次开场玩家更新、
+后续 13,114 条输入和 66 次声音退出轮询一致。录制结束时，房间脚本即将确认
+第六次击倒。
 
-**从新游戏连续击败竞技场前四名敌人（CPU 回放）。** 在 `fc6a87f0` 版中，
-两次使用轮盘技 14，第 44,353 帧同时击倒 2、3 号敌人，第 44,774 帧同时
-击倒 6、7 号。第 44,947 帧前四人已全部退场。第 45,115 帧下一组敌人
-正在靠近，主角仍有 1 点生命。全程未读档、未重试，共读完 11,439 条输入。
-对启用大门和轮盘追踪的完整 CPU 记录，运行
-`python tools/verify-r105-battle.py <case> --r103-two-pairs` 即可复核。
-另一次在 `a464ccca` 上的 CPU 回放侧闪避开了下一次冲撞，主角以 1 点生命
-到达第 45,318 帧。竞技场后半程和后续关卡仍需从新游戏连续验证。
+**从新游戏连续击倒六名竞技场敌人。** 在 `436c7499` 版的完整 CPU 回放中，主角从
+R102 进入 R103，两次使用轮盘技 14，随后击败第三组敌人。最后一名敌人在
+第 46,371 帧生命归零，房间脚本在第 46,468 帧确认第六次击倒。两名额外增援分别在
+第 46,527 和 46,556 帧登场，倒地的敌人直到第 46,627 帧才退场。
+第 46,709 帧，两名增援正在靠近，主角还剩 1 点生命。全程读完 13,114 条输入，
+未读档、未重试。从新游戏连续击败增援和两名首领的流程仍待验证。
+
+录制 CPU 路线时需开启大门、轮盘和 R103 波次追踪。用
+`python tools/verify-r105-battle.py <case> --r103-balcony` 复核完整记录。
+`--r103-six` 可检查截至第六名敌人生命归零、尚未退场的记录。
 
 **Windows 版从新游戏进入 R102。** 在 `8eeafdb0` 版中，隐藏并静音运行的
 Direct3D 11 程序打完 R105，在 R002 选择继续，带着 1 点生命值和 2,200 金币进入

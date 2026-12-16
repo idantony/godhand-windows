@@ -1,5 +1,26 @@
 # Replay verification
 
+## Check conditional waves and isolate fast builds
+
+A prepared save can bypass an entire wave. Inspect the room script's
+timer, rank and death tests before reusing a successful save route.
+Record the first zero HP, script credit, removal and each new spawn as
+separate events. A credited enemy may still occupy a live slot when its
+replacement lands. Match the original placement, runtime dependency,
+selected model, live handle and audio bank before sharing behavior.
+For two approaches with similar failure times, compare the player yaw
+with each attacker's relative position before changing the input timing.
+
+Separate scratch link paths from ordinary test outputs, even for two
+invocations in the same session. Include compiler and flags in object
+cache keys. Capture the executable digest at launch and check it again
+at verification. If a different build overwrote the path, retain the
+failure and compare a rebuild from the same source with the archived
+digest. Never replace the recorded digest with the current one.
+A lower optimization level on the edited file can speed up exploration.
+First compare every sampled state, actor, roster, input, resource and
+stop against an optimized run. Promote with the production settings.
+
 ## Promote a short input route to New Game
 
 Anchor a short diagnostic to a full replay by room, player state and RNG.

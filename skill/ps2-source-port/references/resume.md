@@ -7,6 +7,35 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 conditional wave, 2026-12-17
+
+- Direct3D and CPU agreed on D/direct417a at a464ccca through
+  tick 45318. D/direct429a on 19c80103 has the paired strict device
+  receipt through tick 46467. Scene 46216 shows the last hit on stamp 4.
+  Keep the later no-card CPU route D/room-balcony431
+  on 436c7499 as the reference for the extra pair. The older prepared
+  save reached the two bosses without triggering this branch.
+- The third pair reaches zero HP at 45870 and 46371. During the grab
+  the player goes from 1 HP to 21 at 45992, then back to 1 at 46094.
+  The script credits the sixth opponent at 46468. Stamps 8 and 9
+  appear at 46527 and 46556 before stamp 4 retires at 46627.
+  Both reinforcements approach at 46709. Verify with --r103-balcony.
+  D/room-firstSix429 ends earlier and only qualifies for --r103-six.
+- D/room-controls/check-arena-history.py now pins seven profiles.
+  Use the R103 helper arena-short.py with ringSeed418, then map to
+  a full route with arena-route.py. The measured New Game offsets are
+  +42432 ticks and +32760 Move for this seed. Compare against the full
+  recording again whenever the entry, RNG, input clock or polling changes.
+- c754ea5b and a466d8f9 restore the exchanged pair's opening attacks,
+  player knockdowns and the first Square and Triangle reactions.
+  D/fixture-case435eA reaches the next Square counter decision at
+  20D2A0. D/fixture-case435eB reaches the input cap after player death.
+  These short diagnostic runs do not establish a clear.
+- Only the active checkout writes source. Build diagnostic probes inside
+  the dedicated diagnostics subdirectory of the shared test build.
+  Keep independent binaries and receipts for the frozen and live builds.
+  Preserve rejected431-diagnostic-overlap.json with the private evidence.
+
 ## New Game to the R103 arena, 2026-12-16
 
 - Keep one active checkout and one conversation. The local handoff
@@ -34,7 +63,7 @@ below. Sync the installed skill separately from tracked Git blobs.
   table at 431CD0 sends dependency 20A to 20C7BC and reaction 1101.
   Validate the 258E24 AF4/AFC pair, including the mirror bit.
 - Run D/room-controls/check-arena-history.py on a frozen source to
-  verify all five historical profiles when changing the verifier.
+  verify the historical profiles when changing the verifier.
   The archive is private. Device evidence and CPU evidence are separate.
 
 ## R102 street gate from New Game, 2026-12-16
