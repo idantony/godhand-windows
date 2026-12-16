@@ -471,6 +471,28 @@ class StopSummaryTests(unittest.TestCase):
         self.assertEqual(groups[player[0]], {'take_program': 246, 'sound.program': 291})
         self.assertEqual(groups[enemy[0]]['runtime_dependency'], 515)
 
+    def test_effect_status_and_outer_motion_status_are_different_enums(self):
+        _, (_, caller), (_, move) = enemy_chain()
+        inner = dict(caller, pc='00306528', guard='sequence_effect.begin',
+                     function='gh_enemy_sequence_effects_0014fb48', status=3,
+                     effect_call=dict(bank=88, index=89))
+        outer = dict(move, pc=inner['pc'])
+        def pair(a, b):
+            return [(stops.STRICT, a), (stops.ENEMY, b)]
+        for status in (1, 2, 3):
+            rows = pair(dict(inner, status=status), outer)
+            self.assertEqual(stops.rejection_chain(rows)[stops.STRICT]['status'], status)
+            detail = stops.contact_variant(rows, {}, dict(case='fx'))
+            self.assertEqual(detail['separate'], 'no paired player contact')
+        for bad in (dict(status=2), dict(stamp=8), dict(runtime_dependency=512), dict(room=261),
+                    dict(pc='0024C0F0'), dict(phase=2), dict(hp=75)):
+            with self.assertRaises(ValueError):
+                stops.rejection_chain(pair(inner, dict(outer, **bad)))
+        for bad in (dict(status=0), dict(status=5), dict(function='other'), dict(guard='hit'),
+                    dict(effect_call=None), dict(status=True)):
+            with self.assertRaises(ValueError):
+                stops.rejection_chain(pair(dict(inner, **bad), outer))
+
     def test_ambiguous_and_missing_records_have_no_navigation_or_credit(self):
         cases = [self.case('historical', earlier=[strict()]),
                  self.case('caller', strict('enemy_take.caller')),

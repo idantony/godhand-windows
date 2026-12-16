@@ -359,9 +359,31 @@ def enemy_caller(caller, move):
             require(move['death_context'], 'sequence_flags', fields['sequence_flags'])
 
 
+def effect_stop_pair(markers):
+    """0014FB48 emits gh_effect_status before Move translates it to motion status."""
+    if [tag for tag, _ in markers] != [STRICT, ENEMY]:
+        return False
+    (_, inner), (_, outer) = markers
+    if (inner.get('guard') != 'sequence_effect.begin' or
+            inner.get('function') != 'gh_enemy_sequence_effects_0014fb48' or
+            inner.get('pc') != '00306528' or outer.get('pc') != inner['pc'] or
+            type(inner.get('status')) is not int or inner['status'] not in (1, 2, 3) or
+            type(outer.get('status')) is not int or outer['status'] != 4):
+        return False
+    integers(inner, ('room',))
+    require(outer, 'room', inner['room'])
+    receiver = inner.get('receiver')
+    integers(receiver, ('stamp', 'state', 'phase', 'variant', 'hp', 'dependency'))
+    for key in ('stamp', 'state', 'phase', 'variant', 'hp'):
+        require(outer, key, receiver[key])
+    require(outer, 'runtime_dependency', receiver['dependency'])
+    integers(inner.get('effect_call'), ('bank', 'index'))
+    return True
+
+
 def rejection_chain(markers):
     """Validate nested emissions in log order before choosing the primary site."""
-    if len({v['status'] for _, v in markers if 'status' in v}) > 1:
+    if len({v['status'] for _, v in markers if 'status' in v}) > 1 and not effect_stop_pair(markers):
         raise ValueError('conflicting terminal rejection statuses')
     rows = {}
     for tag, row in markers:
