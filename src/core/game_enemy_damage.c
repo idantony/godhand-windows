@@ -6775,7 +6775,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !p[0x436]&&twin_motion->sequence_time>=0&&twin_motion->sequence_time<swing->frames-1&&
         arena_motion_sample_pair(twin_motion,p,swing->row,swing->row+4+4*twin_variant,
             10,2u*p[0x17c3],swing->intervals,half(p+0x3ac));
-    const int twin_pressure=twin_front_pressure||twin_swing_pressure||((twin_fall||twin_ground)&&
+    /* On a repeat Take 20A178 clears SEQ100 before charging pressure.
+     * Only restore it for checking the original 21FD50 sample. Both
+     * sound retries retain Give12, and 20D45C reads the cleared mask. */
+    const unsigned combo_stamp=half(p+0x640);
+    const size_t combo_row=combo_stamp?0x138:0x1b24;
+    const int twin_combo_pressure=twin_pressure_owner&&!boss_amplified&&!twin_heat&&
+        word(p+0x2f4)==0x11600u&&(word(p+0x16d4)&~0x400u)==0x08001000u&&
+        twin_motion->flags==2u*p[0x17c3]&&!(half(p+0x3ac)&0x2cu)&&
+        (!call->phase||(!(half(p+0x3ac)&0x100u)&&half(p+0x17ca)==10))&&
+        gh_twin_combo_sample(twin_motion,p,combo_stamp,call->phase&&call->cleared_amplification)&&
+        twin_motion->sequence_offset==word(twin_motion->b.resource+combo_row+(rank==5?8:4));
+    const int twin_pressure=twin_front_pressure||twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
     const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure;

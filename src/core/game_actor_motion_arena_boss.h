@@ -177,14 +177,19 @@ static inline int gh_twin_pincer_sample(const gh_actor_motion *m,const uint8_t *
 /* 4379D0/D4 dispatch to 220388 and 21FF40. The +8 SEQ can advance
  * past a contact before Take, so read +41C even on the last active frame.
  * Once 0701 replaces the action, the retained C1 still owns the SEQ. */
-static inline int gh_twin_amplified_combo(const gh_actor_motion *m,const uint8_t *p,unsigned stamp)
+static inline int gh_twin_combo_sample(const gh_actor_motion *m,const uint8_t *p,
+ unsigned stamp,int cleared_amplification)
 {
  uint16_t count,flags;
  const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
  const size_t row=stamp?0x138:0x1b24;
  if(!records||stamp>1||m->b.resource_bytes<row+12||m->motion.frames!=(stamp?96:78)||
-    count!=(stamp?8:6)||m->blend_frames!=10||p[0x436]||!(flags&0x100u)||
-    !(m->sequence_time>=13&&m->sequence_time<=(stamp?60:45)))return 0;
+    count!=(stamp?8:6)||m->blend_frames!=10||p[0x436]||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1))return 0;
+ if(cleared_amplification){
+    if(flags&0x100u)return 0;
+    flags|=0x100u;
+ }
  uint32_t pair[3];memcpy(pair,m->b.resource+row,12);
  if(pair[0]!=m->motion.offset||(pair[1]!=m->sequence_offset&&pair[2]!=m->sequence_offset))return 0;
  unsigned active=0;
@@ -194,6 +199,12 @@ static inline int gh_twin_amplified_combo(const gh_actor_motion *m,const uint8_t
     if(m->sequence_time>=interval[0]&&m->sequence_time<=interval[1])active|=interval[2];
  }
  return active==flags;
+}
+
+static inline int gh_twin_amplified_combo(const gh_actor_motion *m,const uint8_t *p,unsigned stamp)
+{
+ return gh_twin_combo_sample(m,p,stamp,0)&&(p[0x3ad]&1u)&&
+    m->sequence_time>=13&&m->sequence_time<=(stamp?60:45);
 }
 
 /* The 21A654 attack and its distance overrides share the 21F658 C1.

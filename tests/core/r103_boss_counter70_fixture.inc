@@ -529,10 +529,10 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   /* Resume at the ELF selector after navigation, supplied separately by
    * the replay host. The registered Take below chooses the selector. */
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
-  /* A second Give12 can cross 200 on either front recoil. The cues
-   * precede the counter draw and the refund of the temporary HP loss. */
+  /* Give12 can cross 200 on recoil, recovery or the twins' own combo.
+   * The cues precede the counter draw and the refund of the HP loss. */
   arena_front_probe cue={.entry=entry};
-  const int pressure_case=recoil||clear_recovery;
+  const int pressure_case=recoil||clear_recovery||combo;
   const int crossing=pressure_case&&(trial==1||trial==3);
   if(pressure_case){
    m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
@@ -543,7 +543,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     pc==0x2cba48&&cue.calls==2*i+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&
     word(p+0x17ac)==(word(p+0x548)>>16)+12u&&!memcmp(&expected,&init->random,sizeof(expected)));
    const gh_enemy202_hit_call pending=move.damage;
-   for(unsigned bad=0;bad<7;bad++){
+   for(unsigned bad=0;bad<(combo?10:7);bad++){
     const gh_actor_motion prior_motion=*m;
     if(!bad)move.damage.pressure_sound.program++;
     if(bad==1)m->original_call.release_previous=0;
@@ -551,12 +551,17 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==3)m->b.borrowed_resource_handle=1;
     if(bad==5)p[0x640]^=1;
     if(bad==6)entry->resource.source.generation++;
+    if(bad==7)move.damage.cleared_amplification^=1;
+    if(bad==8)p[0x17ca]--;
+    if(bad==9)p[0x3ac]^=1;
     CHECK(gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,bad==4?2:rank,&pc)&&
      cue.calls==2*i+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&!memcmp(&expected,&init->random,sizeof(expected)));
     move.damage=pending;*m=prior_motion;
     if(bad==2)p[0x17ac]^=1;
     if(bad==5)p[0x640]^=1;
     if(bad==6)entry->resource.source.generation--;
+    if(bad==8)p[0x17ca]++;
+    if(bad==9)p[0x3ac]^=1;
    }
   }
   CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
