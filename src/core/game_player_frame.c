@@ -2248,10 +2248,23 @@ static int r103_grab_attacker(const gh_boot_work *work,const gh_title_player_vie
     attacker->original_vtable214==0x4479c8&&half(p+0x2fe)==0x204;
 }
 
+static int registered_md2_grab_attacker(const gh_player_frame_bindings *b)
+{
+ gh_enemy_ems_live live={0};
+ if(!b->enemies||!b->grab_attacker_handle||b->grab_attacker_retired||
+    gh_enemy_ems_live_at(b->enemies,b->grab_attacker_handle,&live)||!live.enemy202||
+    live.actor!=&live.enemy202->entry.object||b->grab_attacker!=&live.actor->view||
+    live.model!=&live.enemy202->entry.initialize.model.model||live.model->work!=b->work||
+    live.enemy202->entry.b.init!=b->init||!gh_enemy_entry_model_is_md2_grab_lender(live.model))return 0;
+ const gh_object_view *r=&live.enemy202->entry.resource;
+ return b->grab_resource.bytes==r->bytes&&b->grab_resource.file_extent_known&&
+    b->grab_resource.file_extent==r->file_extent&&b->grab_resource.size==r->size;
+}
+
 static int em0a_grab_impact_source(const gh_player_frame_bindings *b)
 {
  if(r103_grab_attacker(b->work,b->grab_attacker,0x20a))return 1;
- if(b->work->room!=0x102||!b->grab_attacker||!b->grab_attacker->bytes||
+ if((b->work->room!=0x102&&!registered_md2_grab_attacker(b))||!b->grab_attacker||!b->grab_attacker->bytes||
     b->grab_attacker->size<0x568||w(b->grab_attacker->bytes+0x564)!=0x20a)return 0;
  /* The grab bound EM02's paired motion at C88 to the player model. The
   * player consumes its SEQ and owns the emitted effect attachments. */
@@ -2564,7 +2577,7 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
     attacker->original_vtable214!=0x4479c8||w(attacker->bytes+0x564)!=(r104?0x250u:0x20au))
   return fail(s,s->state_entry,GH_PLAYER_FRAME_UNSUPPORTED);
  const uint8_t *source=attacker->bytes;
- const int r100=b->work->room==0x100&&!half(source+0x640)&&source[0x1650]==3;
+ const int r100=b->work->room==0x100&&((!half(source+0x640)&&source[0x1650]==3)||registered_md2_grab_attacker(b));
  const int r102=b->work->room==0x102&&half(source+0x640)==2&&source[0x1650]==5&&
     attacker->size>=0x16c8&&!w(source+0x16c4);
  const int em03=b->work->room==0x104&&attacker->size>0x1651&&

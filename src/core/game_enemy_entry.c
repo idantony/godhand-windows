@@ -40,6 +40,19 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
     (word(actor,0x640)&0xffffu)==entry->request.entry_number;
 }
 
+/* 23566C and 11BAF8 share EM02 MD2. Match the published lender,
+ * including the room's actual MD bytes, across C80, C88 and C90. */
+int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
+{
+ if(!model||!model->work||model->work->room!=0x100||model->root.size<=0x1650||
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
+    !entry->request.dependency_flags&&entry->initialize.model.occurrence==2&&
+    model->root.bytes[0x1650]==entry->request.appearance&&
+    entry->resource.file_extent>=0xc98&&!word(model->root.bytes,0x6ec);
+}
+
 /* R105 EMS entry 2 requests EM00 on MD0. Registration validates
  * the original stamp, slot and the runtime exchange to EM27. */
 int gh_enemy_entry_model_is_r105_em27(const gh_actor_model *model)

@@ -5,7 +5,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
  const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter==CASE_6B?0:contact.counter;
- const int stunned=row==0x5f0,evading=row==0xec;
+ const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
+ const int stunned=row==0x5f0||early_stun,evading=row==0xec;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&counter>=3,escape=row==0x518;
@@ -31,7 +32,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(turn)sample=(interrupted){0x01010800,318,318,6,4};
  if(recoil)sample=(interrupted){0x10101,171,183,12,29};
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
- if(stunned)sample=(interrupted){0x10f01,219,231,12,29};
+ if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  const uint32_t behavior=incoming_6b?0x04008400:stunned?0x04200082:waiting?0x04200402:0x04200002;
  const uint32_t status_bits=turn?0x08000001:(stunned||evading||waiting||tail||recoil)?0x08000000:0x08000400;
@@ -389,7 +390,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   put(a+0x16d4,status_bits);put(a+0x16d0,behavior);
  }
  gh_enemy202_hit_call hit={0};
- if(triangle&&!counter){
+ if(triangle&&(!counter||early_stun)){
   C(gh_enemy_em27_triangle_take(enemy,a));
   const unsigned amplified=(flags[frame]&0x100u)!=0;
   const unsigned damage=power*(1+amplified),state=(amplified||stunned||lethal_grab)?0x701:0x101;
@@ -480,8 +481,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   }
   if(stunned){
    C(gh_enemy_r105_kick_fall(enemy)&&!gh_enemy_em27_critical_post(m->b.model));
-   check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,1);
-   check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,2);
+   if(early_stun){
+    a[0x17c3]^=1;C(!gh_enemy_r105_kick_fall(enemy));a[0x17c3]^=1;
+    put(a+0x3ac,0x10);C(!gh_enemy_r105_kick_fall(enemy));put(a+0x3ac,0);
+   }else{
+    check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,1);
+    check_card_fall_path(disc,enemy,&player,elf,elfBytes,0,2);
+   }
    put(a+0x17cc,0);C(!gh_enemy_r105_kick_fall(enemy));put(a+0x17cc,0x42ea0000);
    m->original_call.candidate_offset+=4;C(!gh_enemy_r105_kick_fall(enemy));m->original_call.candidate_offset-=4;
   }

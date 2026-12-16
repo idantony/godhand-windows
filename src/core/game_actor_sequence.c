@@ -76,10 +76,11 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
    /* 11BAF8 borrows MD2 C88 in phase 2 and C90 in phase 4. The phase
     * increments before sampling. Only C88 is the frame-25 ground impact.
     * EM04 is registered through the live lender, not the EM02 callback. */
-   const int arena_pair=(state==0x00030801u||state==0x00050801u)&&
+   const int md2_pair=(state==0x00030801u||state==0x00050801u)&&
       entry->request.dependency_kind==0x20a&&entry->initialize.model.occurrence==2&&
-      gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
-      gh_enemy_entry_model_has_registered_resource(owner);
+      ((gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
+        gh_enemy_entry_model_has_registered_resource(owner))||
+       gh_enemy_entry_model_is_md2_grab_lender(owner));
    /* 11C608 uses the same four EM04 rows for the first twin and MD1.
     * The twin stays live and must still own boss slot zero. Unlike MD1,
     * there is no authority to use a retained clip after retirement. */
@@ -89,14 +90,14 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       gh_enemy204_is_r103_entry(&entry->request,m->work->room)&&
       entry->b.init->enemy_r103_boss[0]==&entry->object&&owner->root.bytes[0x1650]==15&&
       !s->b.borrowed_resource_snapshot_known&&gh_enemy_entry_model_has_registered_resource(owner);
-   if(arena_pair||twin_grab||exchanged_escape){
+   if(md2_pair||twin_grab||exchanged_escape){
     const gh_actor_motion_invocation *call=&s->original_call;
     if(!call->complete||!call->release_previous||call->model!=m||call->work!=m->work||
        call->resource!=data||call->resource_bytes!=n||call->motion_offset!=s->motion.offset||
        call->candidate_offset!=o||call->start_frame_bits||call->flags||call->blend_frames!=s->blend_frames)return 0;
     borrowed=state==0x00030801u;
    }
-   const int paired_release=state==0x00050801u&&(arena_pair||
+   const int paired_release=state==0x00050801u&&(md2_pair||
       (m->work->room==0x102&&entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags&&
        entry->request.entry_number==2&&entry->request.appearance==5));
    /* Canonical202 uses the same original type3 player rows. The resource

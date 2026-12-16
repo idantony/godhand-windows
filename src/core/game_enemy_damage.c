@@ -1093,8 +1093,12 @@ static int r105_short_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p,i
     return timer<=0&&word(p+0x16d0)==0x04200002u&&
        owned_reaction_invocation_flags(enemy,0x42u)&&(m->flags&0x40u)&&
        arena_motion_sample_flags(m,p,0xec,3,m->flags,1,0);
- return action==(post?0x701u:0x10f01u)&&timer>0&&word(p+0x16d0)==0x04200082u&&
-    owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0);
+ if(action!=(post?0x701u:0x10f01u)||!(timer>0)||word(p+0x16d0)!=0x04200082u||
+    !owned_reaction_invocation_flags(enemy,2))return 0;
+ /* 268508 can arm stun while 24DC38's 2E0/2E8 is still playing.
+  * A second kick can replace 0101 before 2580B8 issues 5F0. */
+ return arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0)||
+    (post&&front_recoil_pair_flags(m,p,0x2e0,half(p+0x3ac),m->flags));
 }
 
 /* 257D88 can start a new stun after binding 368. The 358 row
@@ -3004,6 +3008,43 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,int committed)
 /* 2501C0 and 250850 call 262750(mode0), including a defeated shockwave victim.
  * 20A3D8 tests the receiver's HP. Bind both canonical MD rows and the
  * sender's active 24F638 clip, never a copied view or a matching stamp. */
+/* 25BCC0's MD0 escape counter can publish Give2E against the nearby
+ * MD1 in 24DC38. 20BB80 takes the lethal path before the counter RNG.
+ * Verify the two original invocations, including the receiver's sample,
+ * while the actors still share the room's registered EM02. */
+static int md1_counter_knockout(const gh_enemy_actor *enemy,int committed)
+{
+    const gh_enemy_entry *e=&enemy->entry;
+    const uint8_t *p=e->object.view.bytes;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const unsigned hp=half(p+0x54a),before=committed?word(p+0x17ac):hp;
+    if(e->request.object_kind!=0x202||e->request.dependency_flags||e->initialize.model.occurrence!=1||
+       !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
+       !before||before>10||before>half(p+0x548)||word(p+0x6ec)||
+       word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+       (committed?(hp||word(p+0x2f4)!=2||word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u):
+        word(p+0x2f4)!=0x10101u)||
+       !owned_reaction_invocation(enemy)||
+       !(arena_motion_sample(m,p,0x784,2,1,0x10)||arena_motion_sample(m,p,0x78c,2,1,0x10)))return 0;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    gh_title_player_view *owner=NULL;
+    const gh_title_player_view *source=NULL;
+    if(gh_hitarea_object_actor(body,&owner)||owner!=&e->object.view||
+       gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes||source->size<0x568||
+       word(source->bytes+0x2f4)!=0x01011d01u||word(source->bytes+0x564)!=0x200)return 0;
+    const gh_enemy_entry *sender=registered_body_sender(e,source);
+    if(!sender||sender->request.object_kind!=0x202||sender->request.dependency_kind!=0x200||
+       sender->request.dependency_flags||sender->initialize.model.occurrence||
+       sender->resource.bytes!=e->resource.bytes||sender->resource.file_extent<0x538||
+       !gh_enemy_entry_model_has_registered_resource(&sender->initialize.model.model))return 0;
+    const gh_actor_motion *attack=sender->initialize.model.model.motion_owner;
+    if(!attack||!registered_reaction_invocation(sender,attack,0)||attack->blend_frames)return 0;
+    for(size_t row=0x528;row<=0x530;row+=8)
+        if(attack->motion.offset==word(sender->resource.bytes+row)&&
+           attack->sequence_offset==word(sender->resource.bytes+row+4))return 1;
+    return 0;
+}
+
 static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
 {
     if(!enemy||!enemy->hitareas.created[0])return 0;
@@ -3016,6 +3057,8 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
        body->state!=entry->b.init||word(body->bytes+0x40)!=UINT32_MAX||
        word(body->bytes+0x44)!=0x002e0000u||word(body->bytes+0x4c)!=10||word(body->bytes+0x60)!=3)
         return 0;
+    if(entry->b.work->room==0x105&&entry->request.dependency_kind==0x203)
+        return md1_counter_knockout(enemy,committed);
     const int recovery=entry->b.work->room==0x101&&entry->request.dependency_kind==0x200;
     if(recovery){
         /* The unarmed 23C620 receiver retains its own 6C pair through
@@ -3455,7 +3498,9 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int catapult = r200_catapult_contact(enemy,body,source);
     const int md1_recoil=source_kind==0x202&&entry->b.work&&entry->b.work->room==0x101&&
         entry->request.dependency_kind==0x200;
-    const int body_recoil=enemy&&effect==0x2e&&(source_kind==0x204||md1_recoil)&&source!=player&&
+    const int counter_recoil=source_kind==0x202&&entry->b.work&&entry->b.work->room==0x105&&
+        entry->request.dependency_kind==0x203;
+    const int body_recoil=enemy&&effect==0x2e&&(source_kind==0x204||md1_recoil||counter_recoil)&&source!=player&&
         !entry->b.init->heat[0x10]&&player&&!word(player->bytes+0x5fc)&&
         (call->phase?(call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e):
          md1_recoil?rank==2:rank==1||(rank==2&&entry->request.dependency_kind==0x215&&word(p+0x2f4)==0x16500))&&

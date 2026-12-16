@@ -4606,8 +4606,16 @@ static int registered_md4_approach(const gh_enemy202_move *s,const uint8_t *p)
     return !(flags&~2u)&&bound_recovery_row(s,0x648)&&completed_registered_motion_call(s,0,10,flags);
 }
 
+static int registered_em02_capture(const gh_enemy202_move *,const uint8_t *,int);
+
 static int registered_em02_pursuit_choice(const gh_enemy202_move *s,const uint8_t *p)
 {
+    /* 223470 calls the same selector at clip end and on the optional
+     * Heat recheck. The original 6E8 call remains bound through 2705D8. */
+    if(s->pending_ai_pc==0x223470&&word(p+0x2f4)==0x11800&&
+       (s->substate67_stage==248||s->substate67_stage==253)&&
+       (s->substate67_stage==248?p[0x436]==1:(half(p+0x3ac)&0x10)!=0))
+        return registered_em02_capture(s,p,1);
     return registered_md4_approach(s,p)||(registered_em02_pursuit(s,p)&&em02_locomotion_call(s,0));
 }
 static int registered_em02_pursuit_step(const gh_enemy202_move *s,const uint8_t *p,uint16_t mode)
