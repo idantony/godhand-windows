@@ -9248,10 +9248,16 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   * frame's identity rather than resolving a later callback's handle. */
  const int registered_long=grab_attacker&&!grab_attacker_retired&&
     gh_enemy_ems_default_long_grab_model(s->enemies,grab_attacker)!=NULL;
+ /* PL00+694 is also the lender during the short-grab escape. Keep
+  * its generation-bearing handle through 117600, just as 129718 did
+  * at capture. 117600 checks the live actor and the borrowed bundle. */
+ const int registered_escape=grab_attacker&&!grab_attacker_retired&&
+    !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39&&
+    gh_enemy_ems_default_short_grab_model(s->enemies,grab_attacker)!=NULL;
  const int exchanged_escape=s->b.work->room==0x105&&s->player_grab_escape_stamp==2&&
     !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39;
  const uint32_t grab_handle=s->player_frame.bound?s->player_frame.b.grab_attacker_handle:
-    ((s->b.work->room==0x101||registered_long||exchanged_escape)&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0;
+    ((s->b.work->room==0x101||registered_long||registered_escape||exchanged_escape)&&(grab_attacker||grab_attacker_retired))?s->player_grab_attacker:0;
  gh_player_frame_bindings b={.player=&s->title_player,.work=s->b.work,.init=s->b.init,.camera=s->player_frame.bound?s->player_frame.b.camera:enemy_scene_camera(s),.save=s->b.save,
   .grab_attacker=grab_attacker,.grab_attacker_retired=grab_attacker_retired,
   .grab_attacker_handle=grab_handle,

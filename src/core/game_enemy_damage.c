@@ -1243,11 +1243,22 @@ static int em27_stride_sample(const gh_actor_motion *m,const uint8_t *p,unsigned
 static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0||
-    !gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)||
-    !owned_reaction_invocation_flags(enemy,2))return 0;
+    !gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model))return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
+ /* 23C340: EM27 binds one of five unarmed 6B rows with release=0.
+  * The 6C selection below shares those rows but releases its old SEQ.
+  * A Give07 may replace 6B with action 1 before stun, impact and Move. */
+ if(!m->original_call.release_previous){
+    if((action!=0x16b00u&&action!=1)||!registered_reaction_call(&enemy->entry,m,2,0)||
+       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+       (check_status&&(word(p+0x16d0)!=0x04008400u||word(p+0x16d4)!=0x08000000u)))return 0;
+    for(unsigned i=0;i<DEFAULT_6C_COUNT-1;i++)
+       if(arena_motion_sample_flags(m,p,default_6b_row(i),10,m->flags,0,0))return 1;
+    return 0;
+ }
+ if(!owned_reaction_invocation_flags(enemy,2))return 0;
  if((flags&~0x9d0u)||m->sequence_time<0||!(m->sequence_time<m->motion.frames))return 0;
  /* 20A4CC doubles Give07 on SEQ100. 20BD7C..20BE0C commits
   * the stronger 0101 reaction while the original sample is still live. */
@@ -5466,7 +5477,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (lethal_grab||(call->phase<3?half(p+0x54a)>kick_power:
            half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+kick_power&&word(p+0x17b4)==kick_power))&&
         ((!p[0x2f4]&&enemy->motion.motion.blend_frames==10&&number(p+0x17cc)<=0&&
-           r105_interrupted_sample(enemy,1))||r105_short_kick_sample(enemy,p,0)||rise_kick);
+           enemy->motion.motion.original_call.release_previous&&r105_interrupted_sample(enemy,1))||
+         r105_short_kick_sample(enemy,p,0)||rise_kick);
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
     const int lethal_follow=triangle&&dependency==0x227&&rank==1&&!half(p+0x54a)&&

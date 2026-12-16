@@ -1,9 +1,10 @@
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
+enum { CASE_6B=0x6b };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
- const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter;
+ const unsigned row=contact.row,power=contact.power,frame=contact.frame,counter=contact.counter==CASE_6B?0:contact.counter;
  const int stunned=row==0x5f0,evading=row==0xec;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
@@ -11,6 +12,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int lethal_grab=grab&&triangle&&(frame==14||frame==15);
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery;
+ const int incoming_6b=recovery&&contact.counter==CASE_6B;
  /* HP before this hit and the previous Take ledger are independent.
   * The counter restores HP while leaving the last power available. */
  typedef struct {uint32_t state,hp,prior_hp,prior_power,skill;} interrupted;
@@ -25,12 +27,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x144)sample=(interrupted){0x11500,287,287,6,0};
  if(row==0xb0)sample=(interrupted){0x30000,311,311,4,0};
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
+ if(incoming_6b)sample=(interrupted){0x16b00,322,0,0,10};
  if(turn)sample=(interrupted){0x01010800,318,318,6,4};
  if(recoil)sample=(interrupted){0x10101,171,183,12,29};
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  if(stunned)sample=(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
- const uint32_t behavior=stunned?0x04200082:waiting?0x04200402:0x04200002;
+ const uint32_t behavior=incoming_6b?0x04008400:stunned?0x04200082:waiting?0x04200402:0x04200002;
  const uint32_t status_bits=turn?0x08000001:(stunned||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
@@ -87,7 +90,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+row+4),0,escape?0:recoil?2:(guard||stunned||evading)?3:turn?5:10,
-   evading?0x40:a[0x17c3]?2:0,!escape)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+   evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,stunned?0x42ea0000:0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
@@ -356,7 +359,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const gh_game_mt before=b->entry.init->random;
  const size_t sequence=m->sequence_offset;
  for(unsigned bad=0;!recoil&&bad<(grab?11u:8u);bad++){
-  if(bad==0)m->sequence_offset+=4;
+  if(incoming_6b&&bad==0)m->original_call.release_previous=1;
+  else if(bad==0)m->sequence_offset+=4;
   if(bad==1)enemy->entry.published=0;
   if(bad==2)put(a+0x560,0x3e3);
   if(bad==3&&(waiting||turn||stunned))put(a+0x3ac,0x800);
@@ -378,6 +382,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,1,&pc)&&!rejected.phase&&
     word(a+0x2f4)==action&&(word(a+0x548)>>16)==hp&&word(a+0x17ac)==saved_hp&&
     word(a+0x17b4)==saved_power&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+  if(incoming_6b)m->original_call.release_previous=0;
   m->sequence_offset=sequence;enemy->entry.published=1;put(a+0x560,0x3c3);put(a+0x3ac,flags[frame]);
   m->sequence_time=sample_time;memcpy(a+0x41c,&m->sequence_time,4);
   put(take.bytes+0x4c,power);put(a+0x6ec,0);if(tail)put(a+0x5fc,1);
