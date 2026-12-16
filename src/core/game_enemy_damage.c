@@ -3397,10 +3397,14 @@ static int registered_om307_fall_retake(const gh_enemy_actor *enemy,const gh_ene
     !c->complete||!c->release_previous||c->model!=model||c->work!=entry->b.work||c->resource!=r->bytes||
     c->resource_bytes!=r->file_extent||c->motion_offset!=motion->motion.offset||c->candidate_offset!=motion->sequence_offset||
     c->start_frame_bits||c->blend_frames||c->flags!=motion->flags||
-    half(p+0x3ac)!=4||word(p+0x16d0)!=(md2?0x04210082u:0x04210002u)||word(p+0x16d4)!=0x08000000u||
+    word(p+0x16d0)!=(md2?0x04210082u:0x04210002u)||word(p+0x16d4)!=0x08000000u||
     word(p+0x17b4)!=10||!isfinite(number(p+0x770))||!isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||
     number(p+0x770)>0||number(p+0x1740)>0||number(p+0x1734)>0)return 0;
- const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
+ /* 630's first sample is clear. Its inclusive [1,31] interval selects
+  * SEQ4. Recompute the actual flags before choosing the Take table. */
+ const unsigned hp=half(p+0x54a),prior=word(p+0x17ac),seq=half(p+0x3ac);
+ if((seq!=4&&(md2||seq||motion->sequence_time!=0))||
+    !arena_motion_sample_flags(motion,p,row,0,motion->flags,1,seq))return 0;
  if(md2){
     if(hp)return 0;
  }else if(entry->request.dependency_flags||entry->initialize.model.occurrence!=1||
@@ -3778,7 +3782,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             if(recovered){call->reacted=0;call->phase=5;return GH_ACTOR_MOTION_OK;}
         }
 
-        if(om_fall_retake){
+        if(om_fall_retake&&(flags&4u)){
             /* 20B9B0 -> 20DA18 sees saved HP zero at 20DA68 or
              * Give53 -> 432568 -> 20DC50. Both return zero without
              * drawing. SEQ4 then takes 431608 -> 20BAE0 (A01). */
@@ -3798,8 +3802,9 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             return GH_ACTOR_MOTION_OK;
         }
 
-        /* For original 2E/52, only 20CAC8 draws once for selector 1.
-         * The remaining counter tables reject these effects before RNG. */
+        /* A living Give53 at 630 sample zero also reaches 20BCE8.
+         * Selector 1 draws once at 20CB18, then 4318C8 selects 20C9A8.
+         * The remaining counter tables reject 2E/52/53 before RNG. */
         if (((effect != 0x52 && !grenade) || !dead) && p[0x17bc] == 1) {
             uint32_t random;
             if (gh_game_mt_next_0030f348(&body->state->random, &random))
@@ -5118,9 +5123,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     const int opening=entry->b.work->room==0x100;
     if(opening&&effect==0x2e)return environment_hit(call,entry,body,NULL,source,player,rank,frontier);
-    /* Actual active PL00 row10 wave: Give2A/5, with original t0=1 at20A5C0.
-     * An already-cooling request retains20A2F4's side-effect-free early return;
-     * a new damage invocation is limited to the observed Devil1200/phase5. */
+    /* Active PL00 row10 wave: Give2A/5, with original t0=1 at 20A5C0.
+     * A cooling request retains 20A2F4's side-effect-free early return. */
     const uint32_t cooldown_bits=word(p+0x54c);
     const int cooling=!(cooldown_bits&0x80000000u)&&(cooldown_bits&0x7fffffffu)&&
         (cooldown_bits&0x7f800000u)!=0x7f800000u;
@@ -5129,10 +5133,19 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     const int combo=half(p+0x2f4)==0x1600&&!p[0x2f7]&&
         (p[0x2f6]==3||p[0x2f6]==5||p[0x2f6]==7)&&
         !word(p+0x6ec)&&!(half(p+0x3ac)&0x12cu)&&registered_transform_contact(entry,body,player);
+    /* 431824 -> 20C8D8 tests dependency, not the attack row. At rank
+     * one a registered 220 can take the wave during a live action.
+     * 20B960 tests 24h, so an attack marker of 40h still uses 20BCE8.
+     * A completed call has already replaced its action with 0101. */
+    const int resume_wave=call->phase&&call->effect==0x2a;
+    const int fresh_wave=!call->phase&&!p[0x2f4]&&!word(p+0x6ec)&&
+        !(half(p+0x3ac)&0x12cu)&&!(word(p+0x16d0)&0x4e000u)&&
+        !(word(p+0x16d4)&0x04040000u)&&p[0x17bc]<=2&&p[0x17bd]<=2;
     const int heat_wave=opening&&r100_heat_wave_source(entry,body,source,player)&&
-        rank==2&&!p[0x1650]&&!word(p+0x16c4)&&
-        (word(p+0x2f4)==0x00051200u||combo||(call->phase&&call->effect==0x2a)||
-         (!call->phase&&cooling));
+        !p[0x1650]&&!word(p+0x16c4)&&
+        ((rank==2&&(word(p+0x2f4)==0x00051200u||combo||resume_wave||(!call->phase&&cooling)))||
+         (rank==1&&registered_transform_contact(entry,body,player)&&
+          (fresh_wave||resume_wave||(!call->phase&&cooling))));
     if(!opening||source!=player||half(player->bytes+0x2fe)!=0x100||(effect!=0x12&&!heat_wave)||
        word(body->bytes+0x40)||half(body->bytes+0x44)!=10){
 #ifdef GH_NATIVE_STARTUP_QA

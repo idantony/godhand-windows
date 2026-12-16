@@ -4255,7 +4255,7 @@ static int check_heat_wave_receiver(const gh_enemy_actor_bindings *b,gh_enemy_en
             CHECK(!check_r101_registered_take(normal_enemy,player,r101_attached_rows[i],lb));
         }
     }else if(far_attack)CHECK(!check_em00_heat_recovery(normal_enemy,player));
-    for(unsigned mode=0;!far_attack&&mode<(normal?22u:25u);++mode){
+    for(unsigned mode=0;!far_attack&&mode<(normal?22u:33u);++mode){
         memcpy(p,saved,sizeof(saved));memcpy(pl,wave_player,sizeof(wave_player));
         memcpy(body->bytes,published,body->size);memset(init->heat,0,sizeof(init->heat));
         memcpy(init->heat,&(uint32_t){0x42f00000},4);memcpy(init->heat+4,&(uint32_t){0x42ef3333},4);
@@ -4290,17 +4290,32 @@ static int check_heat_wave_receiver(const gh_enemy_actor_bindings *b,gh_enemy_en
         if(mode==19)memcpy(p+0x564,&(uint32_t){0x21f},4);
         if(mode==20)memcpy(body->bytes+0x46,&(uint16_t){0x2b},2);
         if(mode==21)memcpy(pl+0x2fe,&(uint16_t){0x101},2);
-        if(mode>=22){
+        if(mode>=25){
+            CHECK(lb->boot_elf_size>0x431828-0xff000&&word(lb->boot_elf+0x431824-0xff000)==0x20c8d8);
+            rank=1;
+            memcpy(p+0x2f4,&(uint32_t){mode==27?0x31600u:0x11500u},4);
+            memcpy(p+0x16d0,&(uint32_t){0x04200102},4);
+            memcpy(p+0x16d4,&(uint32_t){mode==26?0x08100000u:0x00100400u},4);
+            memcpy(p+0x3ac,&(uint16_t){mode==26?0:0x40},2);
+            if(mode==27)p[0x17bc]=1;
+            if(mode==28)p[0x3ac]|=4;
+            if(mode==29)p[0x6ec]=1;
+            if(mode==30)p[0x17bc]=3;
+            if(mode==31)p[0x16d2]|=4;
+            if(mode==32)p[0x2f4]=1;
+        }else if(mode>=22){
             memcpy(p+0x2f4,&(uint32_t){0x31600u+(mode-22)*0x20000u},4);
             memcpy(p+0x16d0,&(uint32_t){0x04200102},4);
             memcpy(p+0x16d4,&(uint32_t){0x08100000},4);
         }
         gh_game_mt_seed_0030f2b0(&init->random,4);gh_game_mt expected=init->random;uint32_t draw;
-        if(mode==2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+        if(mode==2||mode==27)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         uint8_t before[0x1944],heat_before[sizeof(init->heat)];memcpy(before,p,sizeof(before));
         memcpy(heat_before,init->heat,sizeof(heat_before));gh_enemy202_hit_call hit={0};
         const gh_actor_motion_status status=fixture_heat_wave_take(&hit,entry,hitareas,normal_enemy,&player->view,rank,&pc); /* 2A must not need the ordinary wall probe. */
-        if(mode>=5&&mode<22){
+        if((mode>=5&&mode<22)||mode>=28){
+            if(status!=GH_ACTOR_MOTION_UNSUPPORTED||pc!=0x20a178||hit.phase)
+                fprintf(stderr,"Heat negative mode%u status%d pc%08X phase%u\n",mode,status,pc,hit.phase);
             CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x20a178&&!hit.phase&&
                 !memcmp(before,p,sizeof(before))&&!memcmp(heat_before,init->heat,sizeof(heat_before))&&
                 !memcmp(&expected,&init->random,sizeof(expected)));continue;
@@ -4358,7 +4373,7 @@ static int check_heat_wave_receiver(const gh_enemy_actor_bindings *b,gh_enemy_en
     player->view.original_vtable214=original_player_vtable;
     if(md1)puts("PASS real PL00 Heatbox Give2A/5 -> attached OM361 MD1 movement and short hurt");
     else if(far_attack)puts("PASS real PL00 Heatbox Give2A/5 -> EM00 18C/19C: rank2, damage5, 0101, stun, CORE40, retry and10 rejects");
-    else printf("PASS real PL00 Heatbox Give2A/5 -> %s: damage5/boost8, pressure, counter MT, score16/base%u draw plus3 impact MT, CORE40/C, retry and17 rejects\n",normal?"canonicalRoomSave31":"canonicalDevil",normal?15u:8u);
+    else printf("PASS real PL00 Heatbox Give2A/5 -> %s: damage5/boost8, pressure, counter MT, score16/base%u draw plus3 impact MT, CORE40/C, retry and %u rejects\n",normal?"canonicalRoomSave31":"canonicalDevil",normal?15u:8u,normal?17u:22u);
     return 0;
 }
 
@@ -6737,7 +6752,8 @@ static int check_em03_fall_retake(gh_enemy_actor *enemy,gh_game_title_player *pl
  const gh_object_view r=entry->resource;
  uint8_t *parts=malloc(0x220u*model->parts_allocated);
  CHECK(parts&&r.file_extent>=0x638&&elf_size>0x43256c-0xff000&&
-   word(elf+0x432568-0xff000)==0x20dc50&&word(elf+0x431608-0xff000)==0x20bae0);
+   word(elf+0x432568-0xff000)==0x20dc50&&word(elf+0x431608-0xff000)==0x20bae0&&
+   word(elf+0x4318c8-0xff000)==0x20c9a8&&word(elf+0x20cb18-0xff000)==0x0c0c73f8);
  for(unsigned i=0;i<model->parts_allocated;i++)memcpy(parts+i*0x220u,model->parts[i].bytes,0x220);
  p[0x17c3]=1;
  memcpy(p+0x2f4,&(uint32_t){0x20a01},4);
@@ -6745,48 +6761,56 @@ static int check_em03_fall_retake(gh_enemy_actor *enemy,gh_game_title_player *pl
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,
     word(r.bytes+0x630),word(r.bytes+0x634),0,0,2,1)&&!gh_actor_motion_call_step_002a8578(&fall));
  p[0x2f6]=3;uint32_t pc=0;int ended=0;
- for(unsigned i=0;i<2;i++)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
- CHECK(death_half(p+0x3ac)==4);
- const gh_actor_motion issued=*m;
- for(unsigned trial=0;trial<10;trial++){
-  const unsigned hp=trial==1?10:trial==2?1:31,remaining=hp>10?hp-10:0;
-  *m=issued;
-  memcpy(p+0x2f4,&(uint32_t){0x30a01},4);
-  memcpy(p+0x54a,&(uint16_t){hp},2);memset(p+0x54c,0,4);
-  memcpy(p+0x17ac,&(uint32_t){hp+10},4);memcpy(p+0x17b4,&(uint32_t){10},4);
-  memcpy(p+0x17ca,&(uint16_t){6},2);
-  memcpy(p+0x17a4,&(uint32_t){100},4);memcpy(p+0x17a8,&(uint32_t){200},4);
-  if(trial==3)m->original_call.candidate_offset++;
-  if(trial==4)m->original_call.release_previous=0;
-  if(trial==5)p[0x17ac]--;
-  if(trial==6)m->b.borrowed_resource_handle=1;
-  if(trial==7)p[0x2f6]=2;
-  if(trial==8)m->original_call.flags=0;
-  if(trial==9)memcpy(p+0x54c,&(float){1.0f},4);
-  gh_enemy202_hit_call call={0};
-  for(unsigned retry=0;retry<2;retry++){
-   const int status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
-   CHECK(!memcmp(&entry->b.init->random,&before,sizeof(before)));
-   if(trial==9){
-    CHECK(!status&&!pc&&!call.phase&&death_half(p+0x54a)==hp&&word(p+0x17a4)==100&&
-      word(p+0x54c)==0x3f800000&&word(p+0x2f4)==0x30a01);
-    continue;
+ for(unsigned frame=0;frame<2;frame++){
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+  CHECK(death_half(p+0x3ac)==(frame?4:0)&&m->sequence_time==frame);
+  const gh_actor_motion issued=*m;
+  for(unsigned trial=0;trial<11;trial++){
+   const unsigned hp=trial==1?10:trial==2?1:frame?31:21,remaining=hp>10?hp-10:0;
+   *m=issued;
+   memcpy(p+0x2f4,&(uint32_t){0x30a01},4);
+   memcpy(p+0x54a,&(uint16_t){hp},2);memset(p+0x54c,0,4);
+   memcpy(p+0x17ac,&(uint32_t){hp+10},4);memcpy(p+0x17b4,&(uint32_t){10},4);
+   memcpy(p+0x17ca,&(uint16_t){6},2);
+   memcpy(p+0x17a4,&(uint32_t){100},4);memcpy(p+0x17a8,&(uint32_t){200},4);
+   if(trial==3)m->original_call.candidate_offset++;
+   if(trial==4)m->original_call.release_previous=0;
+   if(trial==5)p[0x17ac]--;
+   if(trial==6)m->b.borrowed_resource_handle=1;
+   if(trial==7)p[0x2f6]=2;
+   if(trial==8)m->original_call.flags=0;
+   if(trial==9)memcpy(p+0x54c,&(float){1.0f},4);
+   memcpy(p+0x3ac,&(uint16_t){(frame^(trial==10))?4:0},2);
+   gh_game_mt expected=before;entry->b.init->random=before;
+   if(!frame&&!trial){uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));}
+   gh_enemy202_hit_call call={0};
+   for(unsigned retry=0;retry<2;retry++){
+    const int status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+    CHECK(!memcmp(&entry->b.init->random,&expected,sizeof(expected)));
+    if(trial==9){
+     CHECK(!status&&!pc&&!call.phase&&death_half(p+0x54a)==hp&&word(p+0x17a4)==100&&
+       word(p+0x54c)==0x3f800000&&word(p+0x2f4)==0x30a01);
+     continue;
+    }
+    if(trial>=3){
+     if(!status||pc!=0x20a178||call.phase||death_half(p+0x54a)!=hp||word(p+0x17a4)!=100)
+      fprintf(stderr,"MD1 retake trial%u retry%u status%d pc%X phase%u hp%u points%u\n",
+        trial,retry,status,pc,call.phase,death_half(p+0x54a),word(p+0x17a4));
+     CHECK(status&&pc==0x20a178&&!call.phase&&death_half(p+0x54a)==hp&&word(p+0x17a4)==100);
+     continue;
+    }
+    CHECK(!status&&!pc&&call.phase==5&&call.reacted&&call.effect==0x53&&word(p+0x2f4)==0xa01&&
+      word(p+0x17ac)==hp&&death_half(p+0x54a)==remaining&&word(p+0x54c)==0x40400000&&
+      word(p+0x17a4)==110&&word(p+0x17a8)==210&&death_half(p+0x17ca)==10);
    }
-   if(trial>=3){
-    if(!status||pc!=0x20a178||call.phase||death_half(p+0x54a)!=hp||word(p+0x17a4)!=100)
-     fprintf(stderr,"MD1 retake trial%u retry%u status%d pc%X phase%u hp%u points%u\n",
-       trial,retry,status,pc,call.phase,death_half(p+0x54a),word(p+0x17a4));
-    CHECK(status&&pc==0x20a178&&!call.phase&&death_half(p+0x54a)==hp&&word(p+0x17a4)==100);
-    continue;
-   }
-   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&call.effect==0x53&&word(p+0x2f4)==0xa01&&
-     word(p+0x17ac)==hp&&death_half(p+0x54a)==remaining&&word(p+0x54c)==0x40400000&&
-     word(p+0x17a4)==110&&word(p+0x17a8)==210&&death_half(p+0x17ca)==10);
   }
+  *m=issued;
+  memcpy(p+0x3ac,&(uint16_t){frame?4:0},2);
  }
+ entry->b.init->random=before;
  for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
  *m=original;*model=previous;free(parts);
- puts("PASS MD1 630 SEQ4 live and lethal OM307 retakes preserve MT through retries, cooldown and six invalid witnesses");
+ puts("PASS MD1 630 SEQ0/4 live and lethal OM307 retakes, one or zero draws, cooldown and seven invalid witnesses");
  return 0;
 }
 static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundle,
