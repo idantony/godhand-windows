@@ -3375,31 +3375,39 @@ static gh_actor_motion_status grounded_counter_0020b630(gh_game_init_state *init
     return GH_ACTOR_MOTION_OK;
 }
 
-/* sidestep65: zero HP is not a blanket Take capability. The previous
- * lethal Give53 has actually bound the registered MD2 B54 C1, whose
- * frame3 SEQ4 admits another still-published OM307 contact. */
-static int registered_om307_zero_retake(const gh_enemy_actor *enemy,const gh_enemy202_hit_call *call)
+/* 255EB0 phase 3 samples 630 on MD1 and B54 on MD2. Both can still
+ * receive the box after the prior cooldown expires. Verify the sampled
+ * C1 and the preceding hit separately from the new damage transaction. */
+static int registered_om307_fall_retake(const gh_enemy_actor *enemy,const gh_enemy202_hit_call *call,
+ int md2)
 {
  if(!enemy)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const gh_actor_motion *motion=&enemy->motion.motion;
  const gh_actor_model *model=&entry->initialize.model.model;const uint8_t *p=entry->object.view.bytes;
  const gh_object_view *r=&entry->resource;const gh_actor_motion_invocation *c=&motion->original_call;
+ const unsigned row=md2?0xb54:0x630;
  if(!gh_enemy_entry_model_has_registered_resource(model)||model->motion_owner!=motion||
     motion->b.model!=model||motion->b.work!=entry->b.work||motion->b.resource!=r->bytes||
     motion->b.resource_bytes!=r->file_extent||motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
     motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known||
     !motion->bound||!motion->complete||!motion->sequence_valid||motion->motion.bytes!=r->bytes||
-    motion->motion.size!=r->file_extent||r->file_extent<0xb5c||
-    motion->motion.offset!=word(r->bytes+0xb54)||motion->sequence_offset!=word(r->bytes+0xb58)||
+    motion->motion.size!=r->file_extent||r->file_extent<row+8||
+    motion->motion.offset!=word(r->bytes+row)||motion->sequence_offset!=word(r->bytes+row+4)||
     motion->start_frame_bits||motion->blend_frames||p[0x17c3]>1||motion->flags!=(p[0x17c3]?2u:0u)||
     !c->complete||!c->release_previous||c->model!=model||c->work!=entry->b.work||c->resource!=r->bytes||
     c->resource_bytes!=r->file_extent||c->motion_offset!=motion->motion.offset||c->candidate_offset!=motion->sequence_offset||
     c->start_frame_bits||c->blend_frames||c->flags!=motion->flags||
-    half(p+0x54a)||half(p+0x3ac)!=4||word(p+0x16d0)!=0x04210082u||word(p+0x16d4)!=0x08000000u||
+    half(p+0x3ac)!=4||word(p+0x16d0)!=(md2?0x04210082u:0x04210002u)||word(p+0x16d4)!=0x08000000u||
     word(p+0x17b4)!=10||!isfinite(number(p+0x770))||!isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||
     number(p+0x770)>0||number(p+0x1740)>0||number(p+0x1734)>0)return 0;
- if(!call->phase)return word(p+0x2f4)==0x00030a01u&&word(p+0x17ac)>0&&word(p+0x17ac)<=10&&!word(p+0x54c);
- return call->effect==0x53&&call->phase<=12&&!word(p+0x17ac)&&word(p+0x54c)==0x40400000u&&
+ const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
+ if(md2){
+    if(hp)return 0;
+ }else if(entry->request.dependency_flags||entry->initialize.model.occurrence!=1||
+          p[0x17bc]!=1||p[0x17bd]!=1||prior>half(p+0x548)||!prior||prior>0x7fff||
+          hp!=(prior>10?prior-10:0))return 0;
+ if(!call->phase)return word(p+0x2f4)==0x00030a01u&&prior&&(md2?prior<=10:hp>0)&&!word(p+0x54c);
+ return call->effect==0x53&&call->phase<=12&&(!md2||!prior)&&word(p+0x54c)==0x40400000u&&
     (call->phase<=4?word(p+0x2f4)==0x00030a01u:call->reacted&&word(p+0x2f4)==0x0a01u);
 }
 
@@ -3439,7 +3447,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             __LINE__,call,entry,body,source,player,rank);
     const int registered_om307=effect==0x53&&registered_em0a_om307_contact(enemy,body,source);
     const int om307=effect==0x53&&(registered_om307||r100_om307_contact(enemy,body,source));
-    const int om_zero_retake=registered_om307&&registered_om307_zero_retake(enemy,call);
+    const int om_fall_retake=om307&&rank==1&&registered_om307_fall_retake(enemy,call,registered_om307);
     /* SAME registered zero-power scenery source proof used by the existing
      * impact service; the current counter branch is certified separately. */
     const int scenery_counter_source=enemy&&effect==0x2e&&
@@ -3472,13 +3480,12 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
     if(effect==0x53&&(!om307||(rank!=1&&(!om_a01_dead_take||rank!=2))||entry->b.init->heat[0x10]||
        !player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
-       (!om_counter&&!om_a01_dead_take&&!registered_om307)||
+       (!om_counter&&!om_a01_dead_take&&!registered_om307&&!om_fall_retake)||
        (!registered_om307&&word(p+0x16d4)!=0x08000000u)||
        (registered_om307&&((om_behavior&0x80e020u)||(word(p+0x16d4)&0x80040u)||
-          ((int16_t)half(p+0x54a)<=0&&!om_registered_lethal_done&&!om_zero_retake)||
-          (!call->phase&&half(p+0x54a)<=power&&!om_registered_lethal&&!om_zero_retake)||p[0x17bc]||p[0x17bd]>1))||
-       ((half(p+0x3ac)&0x12cu)&&!om_zero_retake)||
-       (om_a01_dead_take&&half(p+0x3ac)))){
+          ((int16_t)half(p+0x54a)<=0&&!om_registered_lethal_done&&!om_fall_retake)||
+          (!call->phase&&half(p+0x54a)<=power&&!om_registered_lethal&&!om_fall_retake)||p[0x17bc]||p[0x17bd]>1))||
+       (!om_fall_retake&&((half(p+0x3ac)&0x12cu)||(om_a01_dead_take&&half(p+0x3ac)))))){
 #ifdef GH_NATIVE_STARTUP_QA
         gh_title_player_view *qa_owner=NULL;const gh_title_player_view *qa_source=NULL;
         const int owner_status=gh_hitarea_object_actor(body,&qa_owner);
@@ -3738,7 +3745,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         }
         if ((status & (grounded_barrel?0x180040u:0x80040u)) ||
             (behavior & ((om307||scenery_counter||r102_rear_body)?0x804020u:0x806020u)) ||
-            (flags & ((grounded_barrel||charge_ground)?0x24u:om_zero_retake?0x28u:0x2cu)) || early_reaction){
+            (flags & ((grounded_barrel||charge_ground)?0x24u:om_fall_retake?0x28u:0x2cu)) || early_reaction){
 #ifdef GH_NATIVE_STARTUP_QA
             if(enemy&&effect==0x2e&&source_kind==0x303){
                 gh_title_player_view *qa_owner=NULL;const int owner_status=gh_hitarea_object_actor(body,&qa_owner);
@@ -3771,10 +3778,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             if(recovered){call->reacted=0;call->phase=5;return GH_ACTOR_MOTION_OK;}
         }
 
-        if(om_zero_retake){
-            /* 20B9B0 ->20DA18 sees the newly saved17AC=0 and returns
-             * before MT (20DA68/6C). SEQ4's Give53 table431608 chooses
-             * 20BAE0, NOT the ordinary death table431768/20BC88. */
+        if(om_fall_retake){
+            /* 20B9B0 -> 20DA18 sees saved HP zero at 20DA68 or
+             * Give53 -> 432568 -> 20DC50. Both return zero without
+             * drawing. SEQ4 then takes 431608 -> 20BAE0 (A01). */
             p[0x2f4]=1;p[0x2f5]=0x0a;p[0x2f6]=p[0x2f7]=0;
             call->reacted=1;call->phase=5;return GH_ACTOR_MOTION_OK;
         }

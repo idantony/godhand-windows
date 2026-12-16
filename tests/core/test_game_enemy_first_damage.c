@@ -6722,6 +6722,73 @@ static int check_registered_om307_contact(gh_enemy_actor *enemy,gh_om_object *om
  return 0;
 }
 
+/* Second published Give53 during the phase-3 630 sample, including
+ * retained calls after the original reaction overwrote 030A01. */
+static int check_em03_fall_retake(gh_enemy_actor *enemy,gh_game_title_player *player,
+ const uint8_t *elf,size_t elf_size)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;
+ gh_actor_model *model=&entry->initialize.model.model;
+ uint8_t *p=entry->object.view.bytes;
+ const gh_actor_motion original=*m;
+ const gh_actor_model previous=*model;
+ const gh_game_mt before=entry->b.init->random;
+ const gh_object_view r=entry->resource;
+ uint8_t *parts=malloc(0x220u*model->parts_allocated);
+ CHECK(parts&&r.file_extent>=0x638&&elf_size>0x43256c-0xff000&&
+   word(elf+0x432568-0xff000)==0x20dc50&&word(elf+0x431608-0xff000)==0x20bae0);
+ for(unsigned i=0;i<model->parts_allocated;i++)memcpy(parts+i*0x220u,model->parts[i].bytes,0x220);
+ p[0x17c3]=1;
+ memcpy(p+0x2f4,&(uint32_t){0x20a01},4);
+ gh_actor_motion_call fall={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,
+    word(r.bytes+0x630),word(r.bytes+0x634),0,0,2,1)&&!gh_actor_motion_call_step_002a8578(&fall));
+ p[0x2f6]=3;uint32_t pc=0;int ended=0;
+ for(unsigned i=0;i<2;i++)CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+ CHECK(death_half(p+0x3ac)==4);
+ const gh_actor_motion issued=*m;
+ for(unsigned trial=0;trial<10;trial++){
+  const unsigned hp=trial==1?10:trial==2?1:31,remaining=hp>10?hp-10:0;
+  *m=issued;
+  memcpy(p+0x2f4,&(uint32_t){0x30a01},4);
+  memcpy(p+0x54a,&(uint16_t){hp},2);memset(p+0x54c,0,4);
+  memcpy(p+0x17ac,&(uint32_t){hp+10},4);memcpy(p+0x17b4,&(uint32_t){10},4);
+  memcpy(p+0x17ca,&(uint16_t){6},2);
+  memcpy(p+0x17a4,&(uint32_t){100},4);memcpy(p+0x17a8,&(uint32_t){200},4);
+  if(trial==3)m->original_call.candidate_offset++;
+  if(trial==4)m->original_call.release_previous=0;
+  if(trial==5)p[0x17ac]--;
+  if(trial==6)m->b.borrowed_resource_handle=1;
+  if(trial==7)p[0x2f6]=2;
+  if(trial==8)m->original_call.flags=0;
+  if(trial==9)memcpy(p+0x54c,&(float){1.0f},4);
+  gh_enemy202_hit_call call={0};
+  for(unsigned retry=0;retry<2;retry++){
+   const int status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc);
+   CHECK(!memcmp(&entry->b.init->random,&before,sizeof(before)));
+   if(trial==9){
+    CHECK(!status&&!pc&&!call.phase&&death_half(p+0x54a)==hp&&word(p+0x17a4)==100&&
+      word(p+0x54c)==0x3f800000&&word(p+0x2f4)==0x30a01);
+    continue;
+   }
+   if(trial>=3){
+    if(!status||pc!=0x20a178||call.phase||death_half(p+0x54a)!=hp||word(p+0x17a4)!=100)
+     fprintf(stderr,"MD1 retake trial%u retry%u status%d pc%X phase%u hp%u points%u\n",
+       trial,retry,status,pc,call.phase,death_half(p+0x54a),word(p+0x17a4));
+    CHECK(status&&pc==0x20a178&&!call.phase&&death_half(p+0x54a)==hp&&word(p+0x17a4)==100);
+    continue;
+   }
+   CHECK(!status&&!pc&&call.phase==5&&call.reacted&&call.effect==0x53&&word(p+0x2f4)==0xa01&&
+     word(p+0x17ac)==hp&&death_half(p+0x54a)==remaining&&word(p+0x54c)==0x40400000&&
+     word(p+0x17a4)==110&&word(p+0x17a8)==210&&death_half(p+0x17ca)==10);
+  }
+ }
+ for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
+ *m=original;*model=previous;free(parts);
+ puts("PASS MD1 630 SEQ4 live and lethal OM307 retakes preserve MT through retries, cooldown and six invalid witnesses");
+ return 0;
+}
 static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundle,
  const gh_room_state *room,const gh_enemy_actor_bindings *b,gh_enemy_actor *enemy,
  gh_game_title_player *player,const gh_hitarea_object player_give[5],
@@ -6929,6 +6996,11 @@ static int check_om307_counter_contact(gh_disc *disc,const gh_bundle *room_bundl
    word(e+0x17a4)==110&&word(e+0x17a8)==210&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  enemy->entry.b.boot_elf=elf;enemy->entry.b.boot_elf_bytes=elf_size;
+ /* Use the original box publication, after the negative cases above. */
+ memcpy(body->bytes,published,sizeof(published));
+ memcpy(om->view.bytes+0x2f4,&(uint32_t){0x102},4);
+ enemy->motion.motion.b.sound=old_sound;enemy->motion.motion.b.sound_context=old_context;
+ CHECK(!check_em03_fall_retake(enemy,player,elf,elf_size));
  puts("PASS real OM307 Give53 A01phase3: HP1/6/10 to0 and new HP0/sourcephase2/rank2 TakeTrue, savedHP0 skips pressure,0TakeMT then original score16/stun1+impact3MT, no repeated HP/points/draws on retry,13 strict negatives");
  om->view.size=om_size;om->view.original_vtable214=om_vtable;memcpy(om->view.bytes+0x214,&om_vtable,4);
  CHECK(!gh_om_factory_release(&factory)&&!gh_scene_dynamic_release(&dynamic));
