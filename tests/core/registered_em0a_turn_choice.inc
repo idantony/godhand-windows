@@ -291,6 +291,32 @@ static int check_em0a_turn_choice(const gh_enemy_actor_bindings *bindings,
     puts("PASS MD2 23BC30 and 23C9F8 all 15 unsigned choices, original pairs, both mirrors and continuation");
     memcpy(b.entry.save.bytes+0x1c,saved_heat,2);
     puts("PASS registered unarmed MD2 selector at both distances, release retry and continuation");
+    /* Keep the outer fixture's manager slot 19. Present the R102 stamp
+     * and appearance only for Move, then restore both before shutdown. */
+    const gh_enemy_request previous=enemy->entry.request;
+    const uint32_t saved_mode=word(p+0x16c4);
+    enemy->entry.request.entry_number=2;enemy->entry.request.appearance=5;
+    memcpy(p+0x640,&(uint16_t){2},2);p[0x1650]=5;memset(p+0x16c4,0,4);
+    memcpy(b.entry.save.bytes+0x1c,&(uint16_t){1631},2);
+    gh_game_mt_seed_0030f2b0(&b.entry.init->random,1);
+    memcpy(p+0x2f4,&(uint32_t){0x1500},4);
+    memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+    memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+    memcpy(p+0x618,&(float){2},4);
+    memset(p+0x760,0,4);p[0x17c3]=0;
+    gh_enemy202_move timed={.stage=10,.pending_ai_pc=0x21a538};
+    const int rc=gh_enemy202_move_00208be0(&timed,enemy,&player->view,elf,elf_size);
+    CHECK(rc&&timed.frontier==0x26ea50&&timed.reaction_resource_offset==0x8e4&&
+        motion->original_call.complete&&motion->original_call.release_previous&&
+        motion->original_call.blend_frames==10&&motion->sequence_offset==word(res->bytes+0x8e8)&&
+        gh_effect_registered_em0a_timed_record(&enemy->entry.initialize.model.model,&actor->view));
+    motion->original_call.release_previous=0;
+    CHECK(!gh_effect_registered_em0a_timed_record(&enemy->entry.initialize.model.model,&actor->view));
+    motion->original_call.release_previous=1;
+    memcpy(b.entry.save.bytes+0x1c,saved_heat,2);
+    enemy->entry.request=previous;
+    memcpy(p+0x640,&(uint16_t){previous.entry_number},2);p[0x1650]=previous.appearance;
+    memcpy(p+0x16c4,&saved_mode,4);
     CHECK(!gh_enemy_actor_shutdown_native(enemy));
     free(enemy);
     b.entry.work->room=room;

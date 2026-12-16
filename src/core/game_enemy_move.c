@@ -12461,7 +12461,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 /* Both 21F658 (blend 10) and 232090 (reverse, blend 3)
                  * clear raw t1, so 2A85B8 releases the previous SEQ. */
                 reverse||
-                ((arena_em0a||boss||r103_arena_em03(runtime->entry))&&s->pending_ai_pc==0x21a538)||
+                ((gate_em0a||arena_em0a||boss||r103_arena_em03(runtime->entry))&&s->pending_ai_pc==0x21a538)||
                 canonical_attack||md2_attack||recovered_selector||wide_kick||
                 devil||west_patrol||unarmed_attack||released_attack||(em00_family&&!r105&&!arena&&!r101&&!arena_em27));
             if(status)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,status);
