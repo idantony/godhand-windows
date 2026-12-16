@@ -5029,14 +5029,16 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
        p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
        word(p+0x17ac)>half(p+0x548))return 0;
     const unsigned power=word(p+0x17b4);
-    /* A repeated hit on the landed MD0 can snapshot zero. On entry
+    /* A repeated hit on the landed MD0 or MD1 can snapshot zero. On entry
      * registered_unarmed_fall still verifies the outgoing Take, then
      * the exact issued knockdown call owns the remaining phases. */
     if(!positive_hp(p)){
         if(half(p+0x54a)||(half(p+0x2f4)!=0x701&&!registered_landing_selected(s,p))||p[0x17b8]!=1||
            !gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model))return 0;
         const unsigned saved=word(p+0x17ac);
-        return md0?(power==12&&saved<=12):(power==24&&saved&&saved<=24);
+        if(md0)return power==12&&saved<=12;
+        return (power==24&&saved&&saved<=24)||
+            (entry->b.work->room==0x105&&power==12&&!saved);
     }
     if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8))
         return power==12&&entry->resource.file_extent>=0x620&&

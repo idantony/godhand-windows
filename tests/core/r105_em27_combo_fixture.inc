@@ -66,7 +66,8 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  C(!gh_actor_motion_call_open_parameters_002a8578(&death,m,&m->b,word(resource->bytes+offset),
    word(resource->bytes+offset+4),0,5,2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&death)&&death.complete);
  put(a+0x2f4,0x10102);put(a+0x3ac,0x208);put(a+0x54c,0);
- put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+ const int md1=enemy->entry.request.dependency_kind==0x203;
+ put(a+0x16d0,md1?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
  m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
  memcpy(a+0x430,&(float){(float)(frame+1)},4);
  put(a+0x17ac,prior);put(a+0x17b4,12);
@@ -80,7 +81,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  m->original_call.candidate_offset-=4;
- if(offset==0xb44||(offset==0x380&&enemy->entry.request.dependency_kind==0x200&&word(a+0x564)==0x200)){
+ if(md1||offset==0xb44||(offset==0x380&&enemy->entry.request.dependency_kind==0x200&&word(a+0x564)==0x200)){
   put(a+0x17ac,13);
   C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
     !memcmp(&expected,&init->random,sizeof(expected)));
@@ -91,6 +92,11 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  if(res)fprintf(stderr,"CARD_FALL landed result%d pc%X phase%u\n",res,pc,landed.phase);
  C(!res&&landed.phase==5&&landed.reacted&&word(a+0x2f4)==0x701&&!word(a+0x17ac)&&word(a+0x16e8)==points&&
    !(word(a+0x548)>>16)&&word(a+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
+ if(md1){
+  put(a+0x17ca,9);a[0x17b0]=14;
+  C(gh_enemy_em03_unarmed_knockdown(enemy,player));
+  put(a+0x17ac,prior);C(!gh_enemy_em03_unarmed_knockdown(enemy,player));put(a+0x17ac,0);
+ }
  *random=expected;
 }
 
@@ -1158,6 +1164,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    if(landed.frontier!=0x26ef60)fprintf(stderr,"MD1 landing wait %X phase%u state%X wait%u\n",landed.frontier,landed.state1_phase,word(a+0x2f4),init->enemies[0x53e]);
    C(ended&&landed.frontier==0x26ef60&&word(a+0x2f4)==0x102&&init->enemies[0x53e]==5&&
       !landed.pending_transform_resource&&!memcmp(&expected,&init->random,sizeof(expected)));
+   check_r105_ground_retake(enemy,&player,rank,0x380,13,0,4,&expected);
+   check_r105_ground_retake(enemy,&player,rank,0x388,13,0,4,&expected);
   }
   printf("PASS R105 stamp %u %X sampled guard restores power %u, retains timer, retries 7C and resets once\n",stamp,row,power);
   goto release_contact;

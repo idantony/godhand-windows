@@ -2233,10 +2233,27 @@ static int default_landed_sample(const gh_actor_motion *m,const uint8_t *p)
  return default_landed_sample_flags(m,p,0);
 }
 
+/* 20A524 snapshots zero again on a second kick. The same MD1
+ * landing must still be bound when 253DE8 consumes the new 0701. */
+static int md1_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const gh_title_player_view *player,int move)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ return e->b.work&&e->b.work->room==0x105&&e->request.dependency_kind==0x203&&
+    !e->request.dependency_flags&&e->initialize.model.occurrence==1&&word(p+0x564)==0x203&&
+    word(p+0x2f4)==(move?0x701u:0x10102u)&&!half(p+0x54a)&&word(p+0x17b4)==12&&
+    word(p+0x17ac)<=(move?0u:12u)&&word(p+0x17ac)<=half(p+0x548)&&!word(p+0x6ec)&&
+    word(p+0x16d0)==0x04200102u&&word(p+0x16d4)==0x08000000u&&half(p+0x3ac)==0x208&&
+    !enemy->timers.held&&!enemy->timers.loose&&!gh_enemy_timers_room_weapon(&enemy->timers)&&
+    gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
+    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&owned_reaction_invocation(enemy)&&
+    p[0x17c3]<=1&&default_landed_sample_flags(&enemy->motion.motion,p,2u*p[0x17c3]);
+}
+
 static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
+ if(md1_landed_kick(enemy,p,player,0))return 1;
  if(word(p+0x2f4)!=0x00010102u||
     half(p+0x54a)||word(p+0x16d0)!=0x04200002u||
     word(p+0x16d4)!=0x08000000u||!owned_reaction_invocation(enemy))return 0;
@@ -2571,7 +2588,7 @@ int gh_enemy_em03_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
  const gh_title_player_view *source=NULL;
  return gh_enemy_entry_model_is_default_counter(model)&&model->motion_owner==&enemy->motion.motion&&
     model->root.size>0x17cb&&half(p+0x17ca)==9&&p[0x17b0]==14&&
-    (unarmed_md1_critical_sample(model,1)||
+    (unarmed_md1_critical_sample(model,1)||md1_landed_kick(enemy,p,player,1)||
      (enemy->entry.request.dependency_kind==0x203&&declined_unarmed_rise(enemy,p)))&&registered_triangle_take(enemy,p)&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
