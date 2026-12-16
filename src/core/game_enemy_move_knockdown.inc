@@ -899,7 +899,18 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
        !call->start_frame_bits&&call->release_previous&&call->next.model==s->runtime.motion->b.model&&
        call->next.work==s->runtime.entry->b.work&&own_motion_resource(&call->next)&&
        call->next.resource_bytes==s->runtime.entry->resource.file_extent;
- if(ordinary)return !s->substate67_stage&&gh_enemy_unarmed_rise_flip(s->enemy,s->player);
+ if(ordinary){
+    if(s->substate67_stage)return 0;
+    if(gh_enemy_unarmed_rise_flip(s->enemy,s->player))return 1;
+    /* 254414 selected a flip directly on landing. Unlike 20B6BC
+     * the last Take still carries the HP before the airborne hit. */
+    const unsigned mirror=p[0x17c3];
+    const float cooldown=number(word(p+0x54c));
+    return s->runtime.entry->request.dependency_kind==0x200&&
+        word(p+0x17ac)==half(p+0x54a)+12u&&!word(p+0x5f0)&&cooldown>0&&cooldown<=5&&
+        (half(p+0x3ac)&8u)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
+        completed_registered_motion_call(s,0,5,2u*mirror)&&completed_fall_sample(s->runtime.motion,p);
+ }
  if(!s->substate67_stage&&gh_enemy_r105_rise_flip(s->enemy,s->player))return 1;
  /* Only the flip sets the five-frame cooldown. 1FD448 can already
   * have advanced it by the time the next Move runs. */

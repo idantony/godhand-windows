@@ -1151,6 +1151,16 @@ static int r105_grounded_rise(const gh_enemy_actor *enemy,const uint8_t *p,unsig
     arena_motion_sample_flags(m,p,0x368,10,m->flags,2,0x208);
 }
 
+static int reinforcement_md0(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ return entry->b.work&&entry->b.work->room==0x105&&entry->request.dependency_kind==0x200&&
+    !entry->request.dependency_flags&&!entry->initialize.model.occurrence&&
+    word(p+0x564)==0x200&&gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
+    gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+    word(p+0x16d0)==0x24200102u;
+}
+
 /* 257948 uses the same unarmed 368 pair for MD0 and MD1. The
  * completed sample owns SEQ208 even as +430 advances past its end. */
 static int unarmed_rise_sample(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -1162,7 +1172,8 @@ static int unarmed_rise_sample(const gh_enemy_actor *enemy,const uint8_t *p)
          (dep==0x203&&entry->initialize.model.occurrence==1))&&word(p+0x564)==dep&&
     !entry->request.dependency_flags&&!t->held&&!t->loose&&!t->room_weapon_drop_stage&&
     !t->room_weapon_handle&&!t->room_weapon_stage&&!t->room_weapon_factory&&
-    word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&p[0x17c3]<=1&&
+    (word(p+0x16d0)==0x04200002u||reinforcement_md0(enemy,p))&&
+    word(p+0x16d4)==0x08000000u&&p[0x17c3]<=1&&
     isfinite(number(p+0x17cc))&&owned_reaction_invocation(enemy)&&
     arena_motion_sample_flags(&enemy->motion.motion,p,0x368,10,2u*p[0x17c3],2,0x208);
 }
@@ -2521,7 +2532,7 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
          arena_motion_sample_flags(&enemy->motion.motion,p,0x388,5,2u*p[0x17c3],1,0x208))))):
      word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
      ((word(p+0x16d0)==0x04200002u||
-       (word(p+0x16d0)==0x24200102u&&entry->b.work&&entry->b.work->room==0x105&&
+       (reinforcement_md0(enemy,p)&&
         arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))&&
       word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
       (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
@@ -6499,7 +6510,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
         /* 20B528 checks bit 8 even when 28FB88 just clamped HP to zero. */
-        const int unarmed_rise=rank==1&&effect==0x12&&source==player&&
+        const int unarmed_rise=(rank==1||(rank==2&&reinforcement_md0(enemy,p)))&&effect==0x12&&source==player&&
             word(p+0x2f4)==0x10d01&&saved_hp<=half(p+0x548)&&
             registered_default_contact_owner(enemy,p,effect)&&unarmed_rise_sample(enemy,p);
         const int grounded_kick=(unarmed_rise||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&

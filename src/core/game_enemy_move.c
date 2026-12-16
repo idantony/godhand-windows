@@ -5022,7 +5022,9 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
         return md0?(power==12&&saved<=12):(power==24&&saved&&saved<=24);
     }
     if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8))
-        return power==12&&word(p+0x17ac)==half(p+0x54a)&&entry->resource.file_extent>=0x620;
+        return power==12&&entry->resource.file_extent>=0x620&&
+            (word(p+0x17ac)==half(p+0x54a)||(md0&&entry->b.work&&entry->b.work->room==0x105&&
+             word(p+0x16d0)==0x24200102u&&word(p+0x17ac)==half(p+0x54a)+power));
     return (power==24||(power==12&&(!md0||p[0x17b8]==1)))&&word(p+0x17ac)==half(p+0x54a)+power;
 }
 static int registered_md1_recovery(const gh_enemy202_move *s,const uint8_t *p)

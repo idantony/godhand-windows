@@ -780,7 +780,19 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);put(a+0x3ac,4);
   put(a+0x2f4,0x10701);put(a+0x16d0,0x24201102);put(a+0x16d4,0x08000000);
   put(a+0x54c,0);put(a+0x16ec,0);a[0x17ca]=0;a[0x17b0]=0;
-  gh_game_mt expected=b->entry.init->random;uint32_t draw;
+  /* Select a real stream which declines the airborne recovery so
+   * that the landing and both outcomes of 20B630 are exercised. */
+  gh_game_mt expected;uint32_t draw;
+  for(unsigned seed=1;;seed++){
+   C(seed<100);
+   gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+   expected=b->entry.init->random;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(!(draw%6))continue;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(frame==15||(!(draw&7))==(frame==14))break;
+  }
+  expected=b->entry.init->random;
   gh_enemy202_hit_call again={0};
   m->original_call.candidate_offset+=4;
   C(gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&pc==0x20a7e0&&again.phase==3&&
@@ -790,6 +802,40 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&again.phase==5&&
     again.reacted==!!(draw%6)&&word(a+0x2f4)==(draw%6?0x10701u:0x901u)&&
     (word(a+0x548)>>16)==(draw%6?38:50)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  C(draw%6);
+  if(frame==15){
+   m->sequence_time=13;put(a+0x41c,0x41500000);put(a+0x430,0x41600000);put(a+0x3ac,0x20c);
+   put(a+0x2f4,0x1401);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
+   put(a+0x54c,0x40a00000);put(a+0x5f0,0);put(a+0x17cc,0);
+   turn_release_probe release={0};m->b.effect=turn_release;m->b.context=&release;
+   gh_enemy202_move stale={.stage=8},move={.stage=8};
+   put(a+0x17ac,49);
+   C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elfBytes)&&stale.frontier==0x24c0f0&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   put(a+0x17ac,50);
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   const int rc=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+   if(move.frontier!=0x26ef60)fprintf(stderr,"MD0 flip pc%X rc%d phase%u\n",move.frontier,rc,move.state1_phase);
+   C(rc&&move.frontier==0x26ef60&&m->motion.offset==word(resource->bytes+0x618)&&
+     m->original_call.flags==2*(draw&1)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   puts("PASS MD0 direct landing flip retains the airborne HP debit");
+  }else{
+   gh_actor_motion_call rise={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&rise,m,&m->b,word(resource->bytes+0x368),
+     word(resource->bytes+0x36c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&rise)&&rise.complete);
+   m->sequence_time=3;put(a+0x41c,0x40400000);put(a+0x430,0x40800000);put(a+0x3ac,0x208);
+   put(a+0x2f4,0x10d01);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
+   put(a+0x54c,0);put(a+0x17cc,0);put(a+0x16ec,0);a[0x17ca]=0;a[0x17b0]=0;
+   const int recover=frame==14;
+   C(!gh_game_mt_next_0030f348(&expected,&draw)&&(!(draw&7))==recover);
+   gh_enemy202_hit_call landed={0};
+   const int rc=gh_enemy202_hit_0020a178(&landed,enemy,&player,rank,&pc);
+   if(rc)fprintf(stderr,"MD0 rise pc%X rc%d phase%u\n",pc,rc,landed.phase);
+   C(!rc&&landed.phase==5&&landed.reacted==!recover&&word(a+0x2f4)==(recover?0x1401u:0x701u)&&
+     (word(a+0x548)>>16)==(recover?38:26)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   C(gh_enemy_unarmed_rise_flip(enemy,&player)==recover);
+   puts("PASS MD0 reinforcement rise checks retained HP and one counter roll");
+  }
   goto release_contact;
  }
  if(placed){
