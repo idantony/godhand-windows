@@ -1,3 +1,72 @@
+/* Resume 21FC4C on the real 204 actors after sampling either attack.
+ * At high Heat Gene's activation forces 6C00 before the chooser. */
+static int check_r103_md0_followup(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
+{
+ gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle;
+ CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
+  !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+ gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;const gh_actor_motion old=*m;
+ const gh_actor_model model=*live.model;const gh_object_view r=entry->resource;
+ const gh_game_mt random=init->random;
+ uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size),raw[GH_TITLE_PLAYER_BYTES]={0};
+ uint8_t *parts=malloc(model.part_count*0x220u),*score=entry->b.save.bytes+0x1c;
+ const uint32_t old_score=word(score);
+ CHECK(saved&&parts&&r.file_extent>=0x1c8&&!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+ memcpy(saved,p,actor->view.size);
+ for(unsigned i=0;i<model.part_count;i++)memcpy(parts+0x220*i,model.parts[i].bytes,0x220);
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x15f4,&(uint32_t){0x1000},4);
+ memcpy(score,&(uint16_t){3000},2);
+ const gh_game_camera identity=init->camera;gh_game_camera *old_camera=init->active_camera;
+ gh_game_pl_camera camera={0};
+ CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
+ gh_object_opacity_environment opacity={init,&camera,&player.view,1};
+ m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
+ const unsigned row=stamp==2?0x19c:0x18c;
+ gh_actor_motion_call bind={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),
+  word(r.bytes+row+4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ const gh_actor_motion active=*m;
+ for(unsigned trial=0;trial<6;trial++){
+  *m=active;
+  memcpy(p+0x2f4,&(uint32_t){0x11500},4);memcpy(p+0x3ac,&(uint16_t){0x10},2);
+  memset(p+0x5f4,0,4);memset(p+0x5fc,0,4);
+  if(!trial)m->original_call.release_previous=0;
+  if(trial==1)m->original_call.candidate_offset=m->sequence_offset=word(r.bytes+0x1c4);
+  if(trial==2)m->b.borrowed_resource_handle=1;
+  if(trial==3)m->original_call.blend_frames=m->blend_frames=3;
+  if(trial==4)m->original_call.motion_offset=m->motion.offset=word(r.bytes+0x1c0);
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x21a538,.substate67_stage=166,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes);
+  if(trial<5){
+   CHECK(status&&word(p+0x2f4)==0x11500&&move.frontier==(trial==2?0x21a538u:0x21f8f8u));
+  }
+  else{
+   if(status)fprintf(stderr,"MD0 follow pc%08x status%u state%x\n",move.frontier,status,word(p+0x2f4));
+   CHECK(!status&&move.original_returned&&word(p+0x2f4)==0x6c00);
+  }
+  CHECK(!memcmp(&init->random,&random,sizeof(random)));
+ }
+ /* A linked ally can choose 65 after the attack. Stop at the real
+  * voice call and ensure a stale C1 cannot consume the pending cue. */
+ memcpy(p+0x2f4,&(uint32_t){0x6500},4);
+ p[0x17c3]=0;m->b.sound=NULL;
+ gh_enemy202_move partner={.stage=10,.pending_ai_pc=0x2311a8};
+ CHECK(gh_enemy202_move_00208be0(&partner,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
+  partner.frontier==0x2cba48&&m->motion.offset==word(r.bytes+0x1c0)&&
+  m->sequence_offset==word(r.bytes+0x1c4)&&m->original_call.release_previous&&!p[0x2f6]);
+ m->original_call.release_previous=0;
+ CHECK(gh_enemy202_move_00208be0(&partner,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
+  partner.frontier==0x2311a8&&!p[0x2f6]&&!memcmp(&init->random,&random,sizeof(random)));
+ init->camera=identity;init->active_camera=old_camera;memcpy(score,&old_score,4);
+ memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
+ for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
+ free(parts);free(saved);return 0;
+}
+
 /* The arena EM00 guard can restore the saved HP after a lethal Give12. */
 static int check_r103_md0_guard_retake(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
 {

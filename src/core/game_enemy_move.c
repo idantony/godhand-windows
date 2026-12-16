@@ -12165,6 +12165,28 @@ static int registered_unarmed_em00_attack(const gh_enemy202_move *s,const uint8_
     return !(flags&~2u)&&registered_motion_invocation(s,0,10,flags,0,1)&&bound_em00_attack_pair(s);
 }
 
+static int arena_em00_unarmed(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    return s->enemy&&entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+        r103_arena_em00(entry)&&entry->object.view.bytes==p&&word(p+0x564)==0x200&&
+        entry->resource.kind==0x204&&!entry->initialize.model.occurrence&&!word(p+0x6ec)&&
+        !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers)&&
+        registered_motion(&s->runtime)&&registered_own_motion_resource(s);
+}
+
+/* 21FC4C tests Heat and the sampled SEQ bit after Give. The 204
+ * factory's EM00 uses the same 21F658 attack pairs as the 202 factory.
+ * Only share this continuation, not their opening or movement selectors. */
+static int arena_em00_followup(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x21a538||!arena_em00_unarmed(s,p)||
+       half(p+0x2f4)!=0x1500||p[0x2f6]!=1||p[0x2f7])return 0;
+    const uint16_t flags=s->runtime.motion->original_call.flags;
+    return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&
+        bound_em00_attack_pair(s);
+}
+
 static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_t *p)
 {
     if(invalid_registered_motion_witness(s))return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -12651,7 +12673,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 motion&&motion->b.model&&motion==motion->b.model->motion_owner&&
                 gh_effect_registered_em27_long_source(motion->b.model,&runtime->entry->object.view)&&
                 completed_interval_sample(motion,p,6);
-            const int followup=canonical_attack||registered_melee||long_em27||
+            const int followup=canonical_attack||registered_melee||long_em27||arena_em00_followup(s,p)||
                 r100_at3_enemy(work,p)||opening||west_em0a||west_patrol_em00;
             if((timed&&((!default_attack&&!em0a&&!r200_em1a&&!r200_em0c)||timed!=1))||(!default_attack&&!west_em0a&&!registered_melee&&word(p+0x5fc))||
                (heat_category(s)>=3&&(hit_flags&0x10u)&&!followup))
@@ -13863,7 +13885,7 @@ static int registered_formation_recipient(const gh_enemy202_move *s,const uint8_
        b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||word(p+0x6ec))return 0;
     const unsigned md=s->runtime.entry->initialize.model.occurrence;
     switch(word(p+0x564)){
-    case 0x200:return registered_unarmed_em00_choice_owner(s,p);
+    case 0x200:return registered_unarmed_em00_choice_owner(s,p)||arena_em00_unarmed(s,p);
     case 0x202:return md==4&&registered_canonical_em02_grab_owner(s,p);
     case 0x203:return md==1&&registered_canonical_em02_grab_owner(s,p);
     case 0x20a:return md==2&&registered_em0a_locomotion_owner(s,p);
