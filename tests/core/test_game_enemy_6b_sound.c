@@ -2290,7 +2290,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  check_original_ses_row(registry,core_ses,core_ses_size,0,0xfc);
  check_original_ses_row(registry,pl00_ses,pl00_ses_size,3,0x17);
  check_program(registry,3,0x17,21,11025,5208);
- const int16_t pickup_rooms[]={0x100,0x101,0x102};
+ const int16_t pickup_rooms[]={0x100,0x101,0x102,0x105};
  for(unsigned room=0;room<sizeof(pickup_rooms)/sizeof(pickup_rooms[0]);++room){
   work.room=pickup_rooms[room];
   for(unsigned collect=0;collect<2;++collect){
@@ -2314,7 +2314,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
    work.room=0x100;item_view.size=sizeof(item_raw);item_model.root.size=sizeof(item_raw);
    item_model.root.original_vtable214=0x429b88;memcpy(item_raw+0x2fe,&(uint16_t){0x3df},2);
    item_raw[0x2f6]=collect?4:0;
-   if(bad==0)work.room=0x105;
+   if(bad==0)work.room=0x104;
    if(bad==1)memcpy(item_raw+0x2fe,&(uint16_t){0x3dd},2);
    if(bad==2)item_model.root.original_vtable214=0x41d220;
    if(bad==3)item_view.size=item_model.root.size=sizeof(item_raw)-1;
@@ -2329,8 +2329,10 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  }
  item_view.size=item_model.root.size=sizeof(item_raw);item_model.root.original_vtable214=0x429b88;
  memcpy(item_raw+0x2fe,&(uint16_t){0x3df},2);work.room=0x100;
- for(unsigned trial=0;trial<8;++trial){
-  work.room=trial==4?0x105:0x100;player_model.root.original_vtable214=trial==5?0x4479c8:0x41d220;
+ /* 12C708 grants 600 before the player cue. Check both the item
+  * and player submissions in R105, retaining a non-pickup room. */
+ for(unsigned trial=0;trial<9;++trial){
+  work.room=trial==4?0x104:trial>=7?0x105:0x100;player_model.root.original_vtable214=trial==5?0x4479c8:0x41d220;
   memcpy(player.bytes+0x2fe,&(uint16_t){trial==6?0x202:0x100},2);
   memcpy(player.bytes+0x5fc,&(uint32_t){trial==7?599:600},4);store(player.bytes+0x5a8,1);
   const int item_cue=trial<3;item_raw[0x2f6]=4;
@@ -2343,7 +2345,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   if(trial==1||trial==2)memcpy((uint8_t *)sample.data,&(uint32_t){original_offset+16},4);
   uint32_t handle=0;frontier=0;const unsigned before=submissions;expected=random;
   gh_actor_motion_status status=gh_actor_attached_sound_motion(&source,&cue,&handle,&frontier);
-  if(trial==1||trial>=4){
+  if(trial==1||(trial>=4&&trial<8)){
    C(status==GH_ACTOR_MOTION_UNSUPPORTED&&!handle&&frontier==0x35fc&&submissions==before);
    if(trial==1)memcpy((uint8_t *)sample.data,&original_offset,4);
   }else{

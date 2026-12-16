@@ -4666,7 +4666,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  /* Only 1C11E4/1C125C/1C12E0's admitted benefit may add the second
   * player cue source. Ordinary direct requests keep their original gates. */
  const int boost_or_heal_cue=program==0x17&&candidate->requested_program==0xdf&&player&&
-    (candidate->roulette_item_handle||((pickup_room==0x100||pickup_room==0x101||pickup_room==0x102)&&
+    (candidate->roulette_item_handle||(gh_om_runtime_pickup_supported(pickup_room,0x3df)&&
       pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
  /* Original1C1370 also requests the same global CORE DE ->PL00 row16.
   * Its complete player/descriptor/sample certificate below is room independent. */
