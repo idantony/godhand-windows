@@ -1816,7 +1816,12 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(wave&&!transform_wave_recoil(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int wall=!s->enemy&&!front&&!wave&&(half(p+0x2f4)==0x0401||s->pending_ai_pc==0x2508d8);
     if(wall&&!transform_wall_recoil(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int wait=!s->enemy&&!front&&!wave&&!wall&&(half(p+0x2f4)==0x0e01||s->wait_resource.owner);
+    const int transform_stun=!s->enemy&&!front&&!wave&&!wall&&
+        (s->pending_ai_pc==0x2580b8||(!s->pending_ai_pc&&half(p+0x2f4)==0x0f01));
+    if(transform_stun&&(!registered_devil_resource(s)||
+       (s->state1_phase<6&&!registered_devil_stun_motion(s,p))))
+        return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int wait=!s->enemy&&!front&&!wave&&!wall&&!transform_stun&&(half(p+0x2f4)==0x0e01||s->wait_resource.owner);
     if(front){
         if(!registered_devil_resource(s)||entry->object.view.bytes!=p||dependency!=0x220||
            half(p+0x2fe)!=0x220||half(p+0x640)!=0xff||!positive_hp(p)||
@@ -1830,13 +1835,13 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(wait&&!registered_devil_wait(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(!s->enemy&&!wait&&!front&&!wave&&!wall&&(!devil||(p[0x2f5]!=1&&p[0x2f5]!=0x11)))
+    if(!s->enemy&&!wait&&!front&&!wave&&!wall&&!transform_stun&&(!devil||(p[0x2f5]!=1&&p[0x2f5]!=0x11)))
         return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(p[0x2f5]==0x1d&&invalid_registered_motion_witness(s))
         return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->state1_phase&&p[0x2f5]==0x1d&&p[0x2f7]==1&&registered_em00_motion_owner(s,p)&&
        !registered_em00_escape_counter_owner(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int regular=!s->state1_phase&&!wait&&!front&&!wave&&!wall;
+    const int regular=!s->state1_phase&&!wait&&!front&&!wave&&!wall&&!transform_stun;
     const int stun=regular&&registered_stun_motion(s,p);
     const int swing_recoil=regular&&(registered_md1_swing_recoil(s,p)||registered_md1_wall_motion(s,p));
     const int card_fall=regular&&p[0x2f5]==7&&registered_card_knockdown(s,p);
@@ -1967,7 +1972,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->state1_phase){
-        if(swing_recoil||wait||front||wave||wall||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;
+        if(swing_recoil||wait||front||wave||wall||transform_stun||registered_room363_fall(s,p)||registered_md2_zero_hp_restart(s,p)||registered_md2_stunned_fall(s,p)||stun||square)s->wait_resource=entry->resource.source;
         if(combo_fall||card_fall||(p[0x2f5]==7&&r103_arena_boss(entry)))
             s->wait_resource=entry->resource.source;
         if(twin_recovery||strike)s->wait_resource=entry->resource.source;

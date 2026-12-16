@@ -2997,13 +2997,12 @@ static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_exchanged_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
 
-static int registered_motion_invocation(const gh_enemy202_move *s,uint32_t start,unsigned blend,
+static int runtime_motion_invocation(const gh_enemy202_move *s,uint32_t start,unsigned blend,
     uint16_t flags,int require_sequence,int release_previous)
 {
-    const gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *motion=s->runtime.motion;
-    if(!enemy||entry!=&enemy->entry||motion!=&enemy->motion.motion||!registered_motion(&s->runtime))return 0;
+    if(!entry||!motion||!registered_motion(&s->runtime))return 0;
     const gh_object_view *resource=&entry->resource;
     const gh_actor_motion_invocation *call=&motion->original_call;
     return motion->bound&&motion->complete&&motion->b.model->motion_owner==motion&&(!require_sequence||motion->sequence_valid)&&
@@ -3016,6 +3015,13 @@ static int registered_motion_invocation(const gh_enemy202_move *s,uint32_t start
         call->start_frame_bits==start&&motion->start_frame_bits==start&&
         call->blend_frames==blend&&motion->blend_frames==blend&&
         call->flags==motion->flags&&call->flags==flags&&!!call->release_previous==release_previous;
+}
+
+static int registered_motion_invocation(const gh_enemy202_move *s,uint32_t start,unsigned blend,
+    uint16_t flags,int require_sequence,int release_previous)
+{
+    return s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+        runtime_motion_invocation(s,start,blend,flags,require_sequence,release_previous);
 }
 
 static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t start,unsigned blend,uint16_t flags)

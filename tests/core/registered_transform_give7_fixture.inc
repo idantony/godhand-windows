@@ -169,8 +169,41 @@ static void transform_give7_component(gh_enemy_entry *e,gh_actor_motion *motion,
   }while((death_half(a+0x2f4)==(enhanced?0x0101:1))&&count<200);
   TM_CHECK(count>2&&count<200&&!sound.pending);
   if(exhaustion){
-   unsigned slot=0;
-   TM_CHECK(count==15&&!gh_game_effect_release_00306200(&effects->storage,&e->object.view,3,2,&pc,&slot));
+   TM_CHECK(count==15);
+   /* The outer scheduler owns +17CC. Cross zero between component calls
+    * and exercise both 2580B8 bindings, effect release and the 2705D8 tail. */
+   for(unsigned step=0;step<18;step++){
+    if(step==2)tf_put(a+0x17cc,0);
+    if(step==17)tf_put(a+0x16c0,0x42c80000);
+    if(step==0||step==1||step==3||step==4){
+     const gh_actor_motion saved_call=*motion;
+     motion->original_call.candidate_offset++;
+     gh_enemy202_move invalid={.stage=8,.impact_bindings=*effects,.player_aux_698_known=1,
+       .devil_selector=transform_reaction_unused_selector};
+     const gh_game_mt seed_before=e->b.init->random;
+     const uint32_t packed=word(a+0x2f4),clock=word(a+0x600);
+     TM_CHECK(gh_enemy_devil_move_00208be0(&invalid,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+       !invalid.substate67_motion.active&&packed==word(a+0x2f4)&&clock==word(a+0x600)&&
+       !memcmp(&seed_before,&e->b.init->random,sizeof(seed_before)));
+     *motion=saved_call;
+    }
+    gh_enemy202_move recover={.stage=8,.impact_bindings=*effects,.player_aux_698_known=1,
+      .devil_selector=transform_reaction_unused_selector};
+    TM_CHECK(!gh_enemy202_move_bind_opacity(&recover,&opacity));
+    gh_actor_motion_status result=gh_enemy_devil_move_00208be0(&recover,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+    while(result==GH_ACTOR_MOTION_CALLEE&&recover.frontier==0x2cba48){
+     ++pauses;result=gh_enemy_devil_move_00208be0(&recover,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+    }
+    const size_t offset=step<3?0x5f0:0x1bc0;
+    if(result)fprintf(stderr,"DEVIL_STUN step%u mirror%u result%u pc%08X phase%u sub%u state%08X\n",
+      step,mirror,result,recover.frontier,recover.state1_phase,recover.substate67_stage,word(a+0x2f4));
+    TM_CHECK(!result&&recover.original_returned&&!recover.enemy&&recover.pending_ai_pc==0x2580b8&&
+      motion->motion.offset==word(e->resource.bytes+offset)&&motion->sequence_offset==word(e->resource.bytes+offset+4)&&
+      motion->original_call.release_previous&&motion->original_call.blend_frames==(step<3?3:10)&&
+      motion->flags==mirror*2&&!!(word(a+0x16d0)&0x80u)==(step<2));
+    TM_CHECK(word(a+0x2f4)==(step<2?0x10f01u:step==2?0x80f01u:step<17?0x90f01u:0x1300u));
+    ++frames;
+   }
   }
   timer_cases+=(unsigned)timer_crossed;
   gh_actor_motion_call end={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&end,motion,original_motion_release,&release)&&

@@ -1448,6 +1448,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     (registered_transform_row(b,0x1c30,motion,candidate)||
      registered_transform_pair(b,0x1c30,0x1c38,motion,candidate)||
      registered_transform_row(b,0x1c44,motion,candidate)))return 1;
+ /* 25825C and 2589BC select the unarmed 220 stun and return pairs. */
+ if(flags==2&&!start&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
+    !rd(root+0x6ec)&&((rd(root+0x2f4)==0x0f01&&blend==3&&registered_transform_row(b,0x5f0,motion,candidate))||
+     (rd(root+0x2f4)==0x80f01&&blend==10&&registered_transform_row(b,0x1bc0,motion,candidate))))return 1;
  /* Original211F1C/212550 pass276468's current mirror, start0/mix10.
   * Only the issued own220 MD0 and the exact idle/turn row are admitted. */
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
