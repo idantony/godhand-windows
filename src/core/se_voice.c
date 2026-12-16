@@ -2,6 +2,7 @@
  * MIT LICENSE.upstream. Actual ELF and user's snddrv.irx evidence:
  * analysis/se-voice-semantics.json. Native DSP adaptation is explicit. */
 #include "se_voice.h"
+#include "game_player_heat.h"
 #include "sound_control.h"
 #include "../assets/adx.h"
 #include "game_actor_model.h"
@@ -4225,7 +4226,7 @@ static int player_active_heat_voice(const struct voice *v,int16_t bank,int16_t p
 {
  const gh_actor_model *model=v->model;
  if(!v->source_owner||!model||!model->work||!model->root.bytes||model->root.size<0x15f8||
-    model->work->room<0x100||model->work->room>0x103||model->root.original_vtable214!=0x41d220||
+    !gh_player_heat_room(model->work->room)||model->root.original_vtable214!=0x41d220||
     h(model->root.bytes+0x2fe)!=0x100||h(model->root.bytes+0x5f2)!=3||
     (w(model->root.bytes+0x15f4)&0x20u)||bank||
     v->requested_bank||v->requested_program!=program||v->part_index!=-1)return 0;
@@ -4247,7 +4248,7 @@ static int player_heat_finish_voice(const struct voice *v,int16_t bank,int16_t p
 {
  const gh_actor_model *m=v->model;
  if(!v->source_owner||!m||!m->work||!m->root.bytes||m->root.size<=0x1684||
-    (m->work->room<0x100||m->work->room>0x103)||m->root.original_vtable214!=0x41d220||
+    !gh_player_heat_room(m->work->room)||m->root.original_vtable214!=0x41d220||
     h(m->root.bytes+0x2fe)!=0x100||w(m->root.bytes+0x2f4)!=0x00010900u||
     m->root.bytes[0x1684]!=1||bank||v->requested_bank||v->requested_program!=program||
     v->part_index!=-1)return 0;
@@ -4488,7 +4489,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const gh_actor_model *heat_model=candidate->model;
  const uint8_t *heat_player=heat_model&&heat_model->root.size>0x1684?heat_model->root.bytes:NULL;
  const int heat_activation=heat_player&&heat_model->work&&
-    (heat_model->work->room>=0x100&&heat_model->work->room<=0x103)&&
+    gh_player_heat_room(heat_model->work->room)&&
     (h(heat_player+0x2f4)==0x0800||h(heat_player+0x2f4)==0x0900)&&heat_player[0x2f6]==1&&!heat_player[0x2f7]&&heat_player[0x1684]==1;
  const int boss_throw=candidate->model&&candidate->model->work&&
     candidate->model->work->room==0x103&&candidate->model->root.bytes&&candidate->model->root.size>=0x300&&

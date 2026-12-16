@@ -1,6 +1,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "registered_em27_room363.h"
 #include "game_effect_create.h"
+#include "game_player_heat.h"
 #include "game_effect_attack.h"
 #include "id_layout_rotation.h"
 #include "game_effects_frame.h"
@@ -1999,14 +2000,14 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   }
  }
  if(c->request.bank==0&&c->request.index==0x22&&c->configuration_nested_scale){
-  if(b->work->room<0x100||b->work->room>0x103||c->count!=21)
+  if(!gh_player_heat_room(b->work->room)||c->count!=21)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;++i)
    if(!player_heat_activation_row(entry.bytes+16+i*0x2f0,i))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0&&c->request.index==0x28&&c->configuration_nested_scale){
-  if((b->work->room<0x100||b->work->room>0x103)||c->count!=12)
+  if(!gh_player_heat_room(b->work->room)||c->count!=12)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;++i)
    if(!player_heat_finish_row(entry.bytes+16+i*0x2f0,i))
@@ -2017,7 +2018,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if(!actor||!actor->bytes||actor->size<0x15f8||actor->original_vtable214!=0x41d220||
      (w(actor->bytes+0x2fc)>>16)!=0x100||c->request.mode!=3||c->request.selector!=-1||
      actor->bytes[0x5f2]!=3||(w(actor->bytes+0x15f4)&0x20u)||c->count!=10||
-     ((b->work->room<0x100||b->work->room>0x103)&&
+     (!gh_player_heat_room(b->work->room)&&
       !((b->work->room==0x104||b->work->room==0x200)&&!actor->bytes[0x2f4]&&actor->bytes[0x2f5]==0x23&&
         actor->bytes[0x2f6]==1&&!actor->bytes[0x2f7])))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -2948,21 +2949,21 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
   return 0;
  }
  if(profile==0x00210000u&&w(payload+0x110)==3&&view->model->work&&
-    ((view->model->work->room>=0x100&&view->model->work->room<=0x104)||view->model->work->room==0x200)){
+    (gh_player_heat_room(view->model->work->room)||view->model->work->room==0x104||view->model->work->room==0x200)){
   const unsigned part=record[0xbe];
   if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<10;++i)if(player_heat_active_row(record,i))return 1;
   return 0;
  }
  if(profile==0x00220000u&&w(payload+0x110)==UINT32_MAX&&view->model->work&&
-    view->model->work->room>=0x100&&view->model->work->room<=0x103){
+    gh_player_heat_room(view->model->work->room)){
   const unsigned part=record[0xbe];
   if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<21;++i)if(player_heat_activation_row(record,i))return 1;
   return 0;
  }
  if(profile==0x00280000u&&!w(payload+0x110)&&view->model->work&&
-    view->model->work->room>=0x100&&view->model->work->room<=0x103){
+    gh_player_heat_room(view->model->work->room)){
   const unsigned part=record[0xbe];
   if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<12;++i)if(player_heat_finish_row(record,i))return 1;

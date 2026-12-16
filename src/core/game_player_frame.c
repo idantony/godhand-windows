@@ -1,5 +1,6 @@
 #include "sdk_rotation_trig.h"
 #include "game_player_frame.h"
+#include "game_player_heat.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_om307.h"
 #include "game_om_plank.h"
@@ -4725,7 +4726,7 @@ static gh_player_frame_status heat_transition_00114120_001142e0(gh_game_player_f
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
  const unsigned motion_row=finishing?0x18:0x10;
- if(b->work->room<0x100||b->work->room>0x103||p[0x2f7])
+ if(!gh_player_heat_room(b->work->room)||p[0x2f7])
   return fail(s,finishing?0x1142e0:0x114120,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
   put(p+0x54c,0x41700000u);
@@ -5401,7 +5402,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
      const int roulette_launch=(b->work->room==0x100||b->work->room==0x103||b->work->room==0x104||b->work->room==0x200)&&s->state_entry==0x112a48&&
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]==0x39&&mode==0;
      const int heat=entry[1]==0x22&&mode==UINT32_MAX&&s->state_entry==0x114120&&flags==1&&
-       (b->work->room>=0x100&&b->work->room<=0x103);
+       gh_player_heat_room(b->work->room);
      const int forward_evade=s->state_entry==0x10d0e0&&
        p[0x2f6]==1&&!p[0x2f7]&&entry[1]>=0x29&&entry[1]<=0x2b&&mode==0;
      const int held_impact=b->work->room==0x104&&s->state_entry==0x11bf20&&p[0x2f6]==3&&!p[0x2f7]&&

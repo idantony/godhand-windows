@@ -213,8 +213,9 @@ static void test_mode_one_closed_attack_window(gh_room_pools *pools)
 static void test_heat_transition_early_square(gh_room_pools *pools)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
- for(unsigned finishing=0;finishing<2;++finishing){
-  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};gh_boot_work work={.room=0x102};
+ const unsigned rooms[]={0x102,0x105,0x106};
+ for(unsigned room=0;room<3;++room)for(unsigned finishing=0;finishing<2;++finishing){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};gh_boot_work work={.room=rooms[room]};
   C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));memset(init,0,sizeof(*init));
   const uint32_t initial=finishing?0x00010900u:0x00010800u;
   put(raw+0x2f4,initial);put(raw+0x548,0x00640064);put(raw+0x15f4,0x10);
@@ -231,12 +232,17 @@ static void test_heat_transition_early_square(gh_room_pools *pools)
   gh_game_player_frame frame={.b=b.frame,.bound=1,.stage=15,
     .state_entry=finishing?0x1142e0:0x114120,.hurt_phase=9};
   const gh_player_frame_status status=gh_game_player_frame_00108ab0(&frame,&b.frame);
+  if(work.room==0x106){
+   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==frame.state_entry&&frame.hurt_phase==9&&
+     !input.phase&&w(raw+0x2f4)==initial&&!memcmp(&random,&init->random,sizeof(random)));
+   continue;
+  }
   C(status&&frame.stage>=16&&frame.hurt_phase==10&&!frame.input_result&&
     input.phase==100&&frame.frontier!=0x123acc&&w(raw+0x2f4)==initial&&raw[0x621]==3&&
     (w(raw+0x3ac)&0xffffu)==0x1840&&w(raw+0x674)==0x3d4ccccd&&
     w(init->heat+4)==0x42f00000&&init->heat[0x10]==1&&!memcmp(&random,&init->random,sizeof(random)));
  }
- free(init);puts("PASS R102 Heat start/end caller INPUT continuations retain early Square and finish input before the independent post-state boundary");
+ free(init);puts("PASS R102/R105 Heat start/end caller INPUT continuations retain early Square and finish input before the independent post-state boundary");
 }
 static void test_reaction_square_rooms(gh_room_pools *pools)
 {
