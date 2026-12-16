@@ -11053,6 +11053,28 @@ static int registered_em00_deflect_combo(const gh_enemy202_move *s,const uint8_t
         m->sequence_time>=half(track)&&m->sequence_time<=half(track+2);
 }
 
+/* 2233D0 and 233D38 use the same 26F1D8 stun predicate, followed
+ * by the sampled SEQ bit and the latched player contact. Keep the
+ * selection after the Give publication so retry cannot publish it twice. */
+static gh_actor_motion_status finish_attack_followup(gh_enemy202_move *s,uint8_t *p,int supported)
+{
+    const unsigned flags=half(p+0x3ac);
+    int chosen=0;
+    if(heat_category(s)>=3){
+        if(!supported)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!(number(word(p+0x17cc))>0)&&(flags&0x10u)&&!p[0x1864]){
+            const gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
+            if(status)return status;
+        }
+    }
+    if(!chosen){
+        if(flags&3u)put(p+0x5fc,1);
+        if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
+    }
+    s->substate67_stage=5;
+    return GH_ACTOR_MOTION_OK;
+}
+
 /* 21FD50's original unarmed phase0 and phase1 use the bound dependency
  * resource, two Give rows, and the yaw shadow at actor+600. */
 static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uint8_t *p)
@@ -11234,22 +11256,9 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
         if(s->state71_exit)s->substate67_stage=5;
     }
     if(s->substate67_stage==FOLLOWUP){
-        const unsigned flags=half(p+0x3ac);
-        int chosen=0;
-        if(heat_category(s)>=3){
-            if(!west_em03&&!counter_combo&&!r104&&!north&&!twin&&!registered_default)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
-            /* 2233D0 calls the guard-timer predicate, then the original
-             * contact and SEQ conditions gate the next attack. */
-            if(!(number(word(p+0x17cc))>0)&&!p[0x1864]&&(flags&0x10u)){
-                const gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
-                if(status)return status;
-            }
-        }
-        if(!chosen){
-            if(flags&3u)put(p+0x5fc,1);
-            if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
-        }
-        s->substate67_stage=5;
+        const gh_actor_motion_status status=finish_attack_followup(s,p,
+            west_em03||counter_combo||r104||north||twin||registered_default);
+        if(status)return status;
     }
     return advance_state0_tail(s,p);
 }
@@ -11398,7 +11407,7 @@ static gh_actor_motion_status advance_boss_paired_attack_0022fae0(gh_enemy202_mo
 static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *p)
 {
     enum { ARMED_MOTION=180, ARMED_EFFECT, ARMED_TRACK, ARMED_STEP,
-        ARMED_ROTATION, ARMED_TRANSLATION, ARMED_FINISH };
+        ARMED_ROTATION, ARMED_TRANSLATION, ARMED_FINISH, ARMED_FOLLOWUP };
     gh_enemy_actor *enemy=s->enemy;
     gh_actor_motion *motion=&enemy->motion.motion;
     const int combination=s->pending_ai_pc==0x21fd50;
@@ -11618,18 +11627,19 @@ static gh_actor_motion_status advance_armed_attack(gh_enemy202_move *s,uint8_t *
         if(s->state71_exit&&(!combination||p[0x2f6]==7)){
             gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
             if(status)return status;
+            s->substate67_stage=5;
         }else{
-            const unsigned hit_flags=half(p+0x3ac);
             if(combination&&p[0x2f6]==7&&p[0x1864])put(p+0x5f4,0);
             if(!combination||word(p+0x5f4)){
                 gh_actor_motion_status status=gh_enemy_attack_area_00260b30(s);
                 if(status)return status;
             }
-            if(heat_category(s)>=3)return stop(s,0x26f1d8,GH_ACTOR_MOTION_UNSUPPORTED);
-            if(hit_flags&3u)put(p+0x5fc,1);
-            if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
+            s->substate67_stage=ARMED_FOLLOWUP;
         }
-        s->substate67_stage=5;
+    }
+    if(s->substate67_stage==ARMED_FOLLOWUP){
+        const gh_actor_motion_status status=finish_attack_followup(s,p,1);
+        if(status)return status;
     }
     return advance_state0_tail(s,p);
 }
