@@ -1520,9 +1520,10 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
  unsigned blend,unsigned index)
 {
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
- const int long_em27=row==0x6b8;
+ const int long_em27=row==0x6b8,attack=long_em27||row==0x19c||row==0x144;
  const size_t candidate=row+(long_em27?8u:4u);
- const unsigned mirror=long_em27&&entry->object.view.bytes[0x17c3]?2u:0u;
+ if(attack&&(entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1))return NULL;
+ const unsigned mirror=attack?2u*entry->object.view.bytes[0x17c3]:0u;
  if(!r->bytes||r->file_extent<candidate+4)return NULL;
  const gh_actor_motion *m=model->motion_owner;
  if(!m||!m->bound||!m->complete||!m->sequence_valid||m->b.model!=model||m->b.work!=entry->b.work||
@@ -1542,7 +1543,7 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
     offset<0x20||offset>r->file_extent-m->sequence_offset||r->file_extent-m->sequence_offset-offset<12)return NULL;
  const uint8_t *record=seq+offset;
  return !w(record)&&h(record+4)==(long_em27?1:0)&&record[7]==0x58&&record[8]==index&&
-    record[9]==0xff&&record[10]==(long_em27?3:7)?record:NULL;
+    record[9]==0xff&&record[10]==(attack?3:7)?record:NULL;
 }
 
 /* 21F658 calls 2A8578 with a3=10 and t1=0. 2C7F00 emits 58:31
@@ -1557,17 +1558,23 @@ const uint8_t *gh_effect_registered_em27_long_source(const gh_actor_model *model
  return record;
 }
 
-const uint8_t *gh_effect_registered_em27_long_record(const gh_actor_model *model,
- const gh_title_player_view *actor)
+static const uint8_t *sampled_em27_record(const gh_actor_model *model,
+ const gh_title_player_view *actor,const uint8_t *record)
 {
- const uint8_t *record=gh_effect_registered_em27_long_source(model,actor);
- if(!record)return NULL;
+ if(!record||record[6]||record[11])return NULL;
+ const float frame=h(record+4);
  const gh_actor_motion *m=model->motion_owner;
  if(m->sequence_stage||!m->sequence_effect_gate||!(actor->bytes[0x410]&0x80)||
     h(actor->bytes+0x3ae)!=1||memcmp(actor->bytes+0x41c,&m->sequence_time,4)||
-    !isfinite(m->sequence_time)||!isfinite(m->sequence_window)||m->sequence_time<1.0f||
-    m->sequence_time>=1.0f+m->sequence_window)return NULL;
+    !isfinite(m->sequence_time)||!isfinite(m->sequence_window)||m->sequence_time<frame||
+    m->sequence_time>=frame+m->sequence_window)return NULL;
  return record;
+}
+
+const uint8_t *gh_effect_registered_em27_long_record(const gh_actor_model *model,
+ const gh_title_player_view *actor)
+{
+ return sampled_em27_record(model,actor,gh_effect_registered_em27_long_source(model,actor));
 }
 
 static int registered_attack_request(const gh_actor_model *model,
@@ -1576,6 +1583,11 @@ static int registered_attack_request(const gh_actor_model *model,
  if(member==0x31&&model&&model->native_identity==model&&model->work&&
     (model->work->room==0x101||model->work->room==0x105))
   return gh_effect_registered_em27_long_record(model,actor)!=NULL;
+ /* Short 144/148 and 19C/1A0 use frame zero. Validate the live
+  * original invocation only at emission, before EST takes ownership. */
+ if((member==0x2b||member==0x2c)&&gh_enemy_entry_model_is_r105_em27(model))
+  return linked_md0_owner(model,actor)&&w(actor->bytes+0x2f4)==0x11500&&
+     sampled_em27_record(model,actor,own_attack_record(model,member==0x2b?0x19c:0x144,10,member))!=NULL;
  return r200_attack_owner(model,actor,member);
 }
 
@@ -3112,8 +3124,7 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
 {
  /* The same registered EM27 owns the four-, six- and eleven-row attacks
   * even after its motion changes. */
- if(member==0x31&&linked_md0_owner(model,actor))return 1;
- if((member==0x2c||member==0x2b)&&gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
+ if((member==0x31||member==0x2c||member==0x2b)&&linked_md0_owner(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  /* The real R102 EM27 request200/flag1 keeps EM02 MD occurrence0.

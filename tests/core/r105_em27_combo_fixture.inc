@@ -839,30 +839,34 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     C(tick<79);
    }
    puts("PASS R105 EM27 24E330 consumes wait on the final frame after 2705D8");
-   gh_actor_motion_call long_call={0};
-   put(a+0x2f4,0x11500);a[0x17c3]=0;
-   C(!gh_actor_motion_call_open_parameters_002a8578(&long_call,m,&m->b,
-     word(resource->bytes+0x6b8),word(resource->bytes+0x6c0),0,10,0,1)&&
-     !gh_actor_motion_call_step_002a8578(&long_call)&&long_call.complete);
-   const gh_effect_create_request req={.bank=0x58,.index=0x31,.actor=&actor->view,.selector=-1};
-   int ended=0;
-   for(unsigned f=0;f<3;f++){
-    C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
-    C(gh_effect_registered_em27_long_source(live.model,&actor->view));
-    gh_effect_create_call effect={0};
-    if(f!=1){
-     C(!gh_effect_registered_em27_long_record(live.model,&actor->view)&&
-       gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
-     continue;
+   static const struct {unsigned row,seq,index,frame,side;} effects[]={
+    {0x19c,0x1a0,0x2b,0,0},{0x144,0x148,0x2c,0,1},{0x6b8,0x6c0,0x31,1,0}};
+   for(unsigned i=0;i<sizeof(effects)/sizeof(*effects);i++){
+    gh_actor_motion_call attack_call={0};
+    put(a+0x2f4,0x11500);a[0x17c3]=(uint8_t)effects[i].side;
+    C(!gh_actor_motion_call_open_parameters_002a8578(&attack_call,m,&m->b,
+      word(resource->bytes+effects[i].row),word(resource->bytes+effects[i].seq),0,10,2*effects[i].side,1)&&
+      !gh_actor_motion_call_step_002a8578(&attack_call)&&attack_call.complete);
+    const gh_effect_create_request req={.bank=0x58,.index=effects[i].index,.actor=&actor->view,.selector=-1};
+    int ended=0;
+    for(unsigned f=0;f<3;f++){
+     C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+     if(effects[i].frame)C(gh_effect_registered_em27_long_source(live.model,&actor->view));
+     gh_effect_create_call effect={0};
+     if(f!=effects[i].frame){
+      C(!gh_effect_registered_em27_long_record(live.model,&actor->view)&&
+        gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
+      continue;
+     }
+     if(effects[i].frame)C(gh_effect_registered_em27_long_record(live.model,&actor->view));
+     m->original_call.candidate_offset+=4;
+     C(gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
+     m->original_call.candidate_offset-=4;
+     C(!gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)&&
+       effect.active&&effect.configuration_model==live.model);
     }
-    C(gh_effect_registered_em27_long_record(live.model,&actor->view));
-    m->original_call.candidate_offset+=4;
-    C(gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
-    m->original_call.candidate_offset-=4;
-    C(!gh_effect_create_actor_sequence_model_0014fb48(&effect,&req,word(a+0x114),live.model)&&
-      effect.active&&effect.configuration_model==live.model);
    }
-   puts("PASS R105 exchanged EM27 6B8/6C0 issues 58:31 only at the authored frame");
+   puts("PASS R105 EM27 attacks issue 58:2B, 2C and 31 only at their authored frames");
   }
   if(recovery){
    put(a+0x104,0);put(a+0x5b4,201);
