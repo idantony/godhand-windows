@@ -22,6 +22,26 @@ class DeviceEvidence(unittest.TestCase):
 
 
 class RoomInputs(unittest.TestCase):
+    def test_menu_must_match_even_if_the_pad_samples_agree(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tape, cpu, device = root / 'tape.csv', root / 'cpu.log', root / 'device.log'
+            tape.write_text('tick,move,buttons,left_x,left_y,right_x,right_y,connected,left_trigger,right_trigger,room\n'
+                            '1,2,0,0,0,0,0,1,0,0,256\n15,4,2,0,0,0,0,1,0,0,2\n')
+            poll = dict(room=2, tick=15, move=4, offset=0, hp=1, scene=12, pad=[2, 0, 0, 0, 0, 1, 0, 0])
+            sample = 'QA_ROOM_PAD_STATE ' + json.dumps(poll) + '\n'
+            change = 'QA_ROOM_MENU ' + json.dumps(dict(room=2, tick=15, move=4, phase=5, choice=0, ready=1)) + '\n'
+            cpu.write_text(change + sample)
+            device.write_text(change + sample)
+            self.assertEqual(VERIFY.compare_room_inputs(tape, cpu, device)['menu_changes'], 1)
+            device.write_text(change.replace('"ready": 1', '"ready": 0') + sample)
+            with self.assertRaisesRegex(ValueError, 'menu state differs'):
+                VERIFY.compare_room_inputs(tape, cpu, device)
+            cpu.write_text(sample)
+            device.write_text(sample)
+            with self.assertRaisesRegex(ValueError, 'missing R002'):
+                VERIFY.compare_room_inputs(tape, cpu, device)
+
     def test_death_prefix_requires_complete_live_moves_and_continuous_death(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -74,7 +94,9 @@ class RoomInputs(unittest.TestCase):
             rows = ''.join(map(sample, range(3)))
             cpu.write_text(rows)
             device.write_text(rows)
-            self.assertEqual(VERIFY.compare_room_inputs(tape, cpu, device), dict(moves=1, samples=3, rooms=[261]))
+            self.assertEqual(VERIFY.compare_room_inputs(tape, cpu, device), dict(
+                moves=1, samples=3, rooms=[261], consumed_rows=2,
+                last_pad_sample=dict(room=261, move=4, tick=17, scene=12, hp=18)))
             device.write_text(rows.replace('512', '513'))
             with self.assertRaisesRegex(ValueError, 'differs'):
                 VERIFY.compare_room_inputs(tape, cpu, device)

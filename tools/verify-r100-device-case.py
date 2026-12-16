@@ -78,11 +78,19 @@ def compare_room_inputs(tape, reference, device, *, death_end_tick=None):
                 controls.setdefault((room, move), []).append(fields)
 
     def read(path):
+        samples, menu = [], []
         with path.open('rb') as log:
-            return [json.loads(line.partition(b' ')[2]) for line in log if line.startswith(b'QA_ROOM_PAD_STATE ')]
+            for line in log:
+                if line.startswith(b'QA_ROOM_PAD_STATE '):
+                    samples.append(json.loads(line.partition(b' ')[2]))
+                elif line.startswith(b'QA_ROOM_MENU '):
+                    menu.append(json.loads(line.partition(b' ')[2]))
+        return samples, menu
 
-    samples = read(reference)
-    require(samples == read(device), 'room input differs between CPU and Direct3D')
+    samples, menu = read(reference)
+    observed, observed_menu = read(device)
+    require(samples == observed, 'room input differs between CPU and Direct3D')
+    require(menu == observed_menu, 'menu state differs between CPU and Direct3D')
     counts = {}
     last_tick = -1
     for sample in samples:
@@ -94,6 +102,18 @@ def compare_room_inputs(tape, reference, device, *, death_end_tick=None):
         counts[key] = offset + 1
         last_tick = sample['tick']
     result = dict(moves=len(counts), samples=len(samples), rooms=sorted({room for room, _ in counts}))
+    result['consumed_rows'] = sum(min(counts.get(key, 0), len(seq)) for key, seq in controls.items())
+    if samples:
+        result['last_pad_sample'] = {key: samples[-1][key] for key in ('room', 'move', 'tick', 'scene', 'hp')}
+    if 2 in result['rooms']:
+        require(menu and all(row['room'] == 2 for row in menu), 'missing R002 menu state')
+        result['menu_changes'] = len(menu)
+        # Three distinct actions share one Move while leaving the save menu.
+        if 0x102 in result['rooms']:
+            battle = module('r105_battle', 'verify-r105-battle.py')
+            walk = next(s['tick'] for s in samples if s['room'] == 0x102)
+            previous = max((s['tick'] for s in samples if s['room'] == 0x105 and s['tick'] < walk), default=-1)
+            battle.check_continue(menu, samples, previous + 1, walk)
     missing = {key: values for key, values in controls.items() if counts.get(key, 0) < len(values)}
     if missing:
         require(death_end_tick is not None and samples, 'incomplete room input coverage')
@@ -191,8 +211,8 @@ def verify(reference, device, *, death_prefix=False):
     last_player_sample = actual[max(actual)]
     return dict(status='verified-device-death-prefix' if partial else 'verified-device-replay', build=launch['source_commit'], comparison=comparison,
                 sound_exit_waits=audio, room_inputs=room_inputs,
-                route=launch['route'], last_player_hp=last_player_sample['hp'][0],
-                last_player_sample={key: last_player_sample[key] for key in ('move', 'tick', 'scene', 'hp')},
+                route=launch['route'], last_r100_hp=last_player_sample['hp'][0],
+                last_r100_sample={key: last_player_sample[key] for key in ('move', 'tick', 'scene', 'hp')},
                 adapter=adapters,
                 terminal={k: term[k] for k in ('ticks', 'room', 'frontier', 'scene_frames_presented',
                           'movie_frames_presented', 'world_packets_submitted', *graphics_errors)},
