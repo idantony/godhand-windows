@@ -244,6 +244,54 @@ class ArenaEntryEvidence(unittest.TestCase):
                 row[key] = good
 
 
+class ExtraPairEvidence(unittest.TestCase):
+    def setUp(self):
+        self.rosters, self.actors, self.players = {}, {}, {}
+        hp = {8: [322, 298, 286, 262, 250, 238, 226, 214, 202, 190, 178, 166, 154, 142, 130,
+                  118, 106, 82, 58, 46, 34, 22, 10, 0],
+              9: [322, 298, 286, 262, 250, 226, 202, 190, 178, 154, 130, 118, 106, 94, 70,
+                  58, 46, 34, 22, 10, 0]}
+        for t in range(1, 140):
+            cast = self.actors[t] = {}
+            for s in (0, 1, 8, 9):
+                if (s == 8 and t >= 33) or (s == 9 and t >= 138):
+                    continue
+                index = t - (1 if s == 8 else 110)
+                value = 618 if s < 2 else hp[s][min(max(index, 0), len(hp[s])-1)]
+                cast[s] = dict(handle=s+100, stamp=s, room_epoch=2, kind=0x204, state=[0, 6, 1],
+                               dependency=0x214+s if s < 2 else 0x227, hp=value)
+            self.players[t] = [51 if 25 <= t < 109 else 1, t, 0x11c348, 1, 10]
+            resources = dict(save=dict(money=2700 if t >= 136 else 2200),
+                             last_award_kind={25: 0x3d1, 136: 0x3c3}.get(t, 0xffff))
+            self.rosters[t] = dict(status=0, room_epoch=2, count=len(cast), resources=resources)
+        self.events = [dict(event="dead_poll", room_epoch=2, frame_clock=t, stamp=s, dead=True)
+                       for t, s in [(24, 8), (132, 9)]]
+        self.events.append(dict(event="boss_ready", frame_clock=134, wave=3, room_epoch=2,
+                                observed_wave_calls_mask=31, dead_stamps_mask=0x3fc))
+
+    def verify(self):
+        return CHECK.check_extra_pair(self.rosters, self.actors, self.players, self.events, 2, 1, 139, 2200)
+
+    def test_distinct_confirmation_and_removal(self):
+        result = self.verify()
+        self.assertEqual(result["boss_ready"], 134)
+        self.assertEqual(result["defeats"][9]["removed"], 138)
+        self.assertEqual(result["money"], 2700)
+
+    def test_reject_incomplete_wave(self):
+        for row, key, bad in [(self.actors[12][8], "handle", 900), (self.actors[8][8], "hp", 190),
+                              (self.events[1], "dead", False), (self.events[2], "dead_stamps_mask", 0xfc),
+                              (self.rosters[25]["resources"], "last_award_kind", 0xffff),
+                              (self.rosters[136]["resources"]["save"], "money", 2200),
+                              (self.players[30], 0, 0), (self.rosters[138], "count", 3),
+                              (self.actors[139][0], "state", [0, 0x7d, 1])]:
+            with self.subTest(key=key, value=bad):
+                old, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    self.verify()
+                row[key] = old
+
+
 class StreetGateEvidence(unittest.TestCase):
     def setUp(self):
         self.room = {t: dict(epoch=7, defeats=6, dead2=True, dead16=True,

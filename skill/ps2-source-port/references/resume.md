@@ -7,6 +7,23 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 eight defeats from New Game, 2026-12-17
+
+- D/room-pair437 on 928ade38 is the continuous CPU baseline through
+  tick 48740. Run tools/verify-r105-battle.py with --r103-eight.
+  D/room-controls/check-arena-history.py checks all eight recordings.
+  Both 618 HP bosses are active, Gene has 1 HP, Heat is full and
+  money is 2700. The device receipt still ends at 46467 on 19c80103.
+- D/room-controls/arena-match.py pair437 case437nA verifies the common
+  5590 player updates, 20205 enemy updates and 4297 mapped controls.
+  Stamps 8 and 9 last appear at ticks 47812 and 48693. Verify the
+  3D1 heal at 47796 and loss at 47880 before the 3C3 pickup at 48677.
+  The room acknowledges stamp 9 at 48593 and releases both bosses at 48652.
+- The next tick reaches the high-rank 19C/1A4 short effect on stamp 1.
+  Use the same registered attack and retained SEQ for 58:46. Compare the
+  paired thrust's 1B44/1B48 voice order before changing voice selection.
+  Short trials remain diagnostic until replayed from boot.
+
 ## R103 conditional wave, 2026-12-17
 
 - Direct3D and CPU agreed on D/direct417a at a464ccca through
@@ -21,7 +38,7 @@ below. Sync the installed skill separately from tracked Git blobs.
   appear at 46527 and 46556 before stamp 4 retires at 46627.
   Both reinforcements approach at 46709. Verify with --r103-balcony.
   D/room-firstSix429 ends earlier and only qualifies for --r103-six.
-- D/room-controls/check-arena-history.py now pins seven profiles.
+- D/room-controls/check-arena-history.py originally pinned seven profiles.
   Use the R103 helper arena-short.py with ringSeed418, then map to
   a full route with arena-route.py. The measured New Game offsets are
   +42432 ticks and +32760 Move for this seed. Compare against the full

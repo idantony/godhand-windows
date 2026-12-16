@@ -9,6 +9,17 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**New Game reaches the twin bosses after eight arena knockouts.** The
+CPU replay on `928ade38` defeated both optional R103 reinforcements.
+The room confirmed their defeats at ticks 47,771 and 48,593. The
+bosses activated at 48,652, before the last reinforcement left the
+roster at 48,694. At 48,740 both bosses had 618 HP. Gene had 1 HP
+and 2,700 G. The run consumed all 15,258 inputs without loading a
+save or retrying. The boss fight remains unfinished on this route.
+Use `python tools/verify-r105-battle.py <case> --r103-eight` to check
+the full CPU recording, including both pickups and the room events.
+The latest verified Windows rendering ends earlier.
+
 **Windows reaches the sixth arena knockout.** The hidden, muted Direct3D 11
 replay on `19c80103` reached tick 46,467. It rendered 46,312 scene frames
 and 90 movie frames with no reported renderer, GPU or window errors.
@@ -23,7 +34,7 @@ credited the sixth knockout at 46,468 and left that actor on the roster
 until 46,627. The optional reinforcements had already arrived at 46,527
 and 46,556. Gene still had 1 HP when both approached at tick 46,709.
 The run consumed all 13,114 input rows without loading a save or retrying.
-The extra pair and the bosses still need a continuous New Game clear.
+This earlier recording ends before the extra pair takes damage.
 
 Check the recorded CPU route with
 `python tools/verify-r105-battle.py <case> --r103-balcony`.
@@ -435,6 +446,14 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**从新游戏连续击倒八名竞技场敌人，进入双首领战。** `928ade38` 的 CPU 回放击败了
+R103 的两名额外增援。房间脚本分别在第 47,771 和 48,593 帧确认击倒，
+第 48,652 帧开启首领战，最后一名增援在第 48,694 帧退场。到第 48,740 帧，
+两名首领各有 618 点生命，主角剩 1 点生命和 2,700 G。全程执行 15,258 条输入，
+未读档、未重试。这条路线尚未击败两名首领，Windows 画面验证仍在较早的进度。
+用 `python tools/verify-r105-battle.py <case> --r103-eight` 复核完整 CPU 记录，
+其中包括两次拾取和房间事件。
+
 **Windows 版连续击倒竞技场第六名敌人。** 在 `19c80103` 版中，隐藏并静音运行的
 Direct3D 11 程序到达第 46,467 帧，共呈现 46,312 帧场景和 90 帧过场视频，
 渲染器、GPU 和窗口均未报告错误。CPU 和 Windows 两端的 22,144 次开场玩家更新、
@@ -446,7 +465,7 @@ R102 进入 R103，两次使用轮盘技 14，随后击败第三组敌人。最�
 第 46,371 帧生命归零，房间脚本在第 46,468 帧确认第六次击倒。两名额外增援分别在
 第 46,527 和 46,556 帧登场，倒地的敌人直到第 46,627 帧才退场。
 第 46,709 帧，两名增援正在靠近，主角还剩 1 点生命。全程读完 13,114 条输入，
-未读档、未重试。从新游戏连续击败增援和两名首领的流程仍待验证。
+未读档、未重试。这份较早的记录结束时，两名增援还未受伤。
 
 录制 CPU 路线时需开启大门、轮盘和 R103 波次追踪。用
 `python tools/verify-r105-battle.py <case> --r103-balcony` 复核完整记录。

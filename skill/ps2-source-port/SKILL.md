@@ -941,6 +941,19 @@ order. Interrupt each suspendible step and check that retry consumes no
 extra draws, displacement or feedback. Record zero HP, retirement, room
 credit and actual pickup balance as separate observations.
 
+When rank changes select a second sequence for the same animation,
+compare the authored intervals, sound records and effect indices for both.
+Use the pair retained at motion start for later hits, interruptions and
+cleanup. A new rank during the clip must not change the sequence retroactively.
+Share the verified pair lookup across consumers and test swapped sequences,
+mirrors and mismatched effect records against the real resource.
+
+Compare short controller trials with a continuous run from boot. Require a
+gap-free lifetime for each actor up to disposal, then confirm the first
+absent update and the room's own completion event. A later boss may activate
+while the previous opponent is still fading. Check intermediate healing,
+damage, wallet changes and player survival even if the ending HP is unchanged.
+
 ## Resume and acceptance
 
 Maintain a compact resume reference throughout work: baseline/pin hashes,
