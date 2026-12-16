@@ -6914,7 +6914,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int md2_square=rank==1&&effect==7&&source==player&&
             registered_md2_combo_contact(enemy,body,player)&&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
-        const int md2_braced=md2_square&&(behavior&0x882000u)==0x800000u&&
+        /* The early C5C grab reaches 20B390 on an ordinary Give12 too.
+         * Its first SEQ800 interval starts after the brace is already live.
+         * Bind both sides of that edge to the completed, unmirrored sample. */
+        const int md2_grab_kick=rank==2&&effect==0x12&&source==player&&
+            word(p+0x2f4)==0x14b00&&status==0x08000400u&&behavior==0x04a00002u&&
+            (!flags||flags==0x800)&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
+            registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
+            arena_motion_sample(&enemy->motion.motion,p,0xc5c,10,4,flags);
+        const int md2_braced=(md2_square||md2_grab_kick)&&(behavior&0x882000u)==0x800000u&&
             !(flags&0x12cu)&&!(status&0x04080040u);
         if ((md2_contact==R103_MD2_BRACED||md2_braced||(r102_stamp2_punch(enemy,p,effect)&&(behavior&0x882000u)==0x800000u)||
              (arena_em0a&&(behavior&0x800000u))) &&
