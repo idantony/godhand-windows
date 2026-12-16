@@ -2083,18 +2083,19 @@ int16_t gh_om_door_break_room(const gh_title_player_view *actor)
  return 0;
 }
 
-/* 429258[1]. The entry tick counts toward the fifteen-tick reaction.
- * 1BC728 branches on the signed low half of the decremented timer. */
-static void door_reaction_001bc6e8(uint8_t *p)
+/* 18B718, 18C520, 199440, 19C9F8 and 19F528 use +654.
+ * The door at 1BC6E8 uses +62C. Entry counts as the first of
+ * fifteen ticks. The exit branch tests the signed low half. */
+static void object_hit_wait(uint8_t *p,unsigned timer)
 {
  if(!p[0x2f5]){
-  sh(p+0x62c,15);
+  sh(p+timer,15);
   p[0x2f5]=1;
   p[0x2f6]=p[0x2f7]=0;
  }
  if(p[0x2f5]!=1)return;
- const uint16_t left=(uint16_t)(half(p+0x62c)-1u);
- sh(p+0x62c,left);
+ const uint16_t left=(uint16_t)(half(p+timer)-1u);
+ sh(p+timer,left);
  if(!left||left>INT16_MAX)memset(p+0x2f4,0,4);
 }
 
@@ -3528,17 +3529,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    const int layered=kind==0x331||(kind==0x332&&w->room==0x104&&
        s->object->view.original_vtable214==0x425c78u);
    if(layered&&phase==1){
-    /* 19C9F8 starts the fifteen-tick wait and decrements immediately. */
-    if(!p[0x2f5]){
-     sh(p+0x654,15);
-     p[0x2f5]=1;
-     p[0x2f6]=p[0x2f7]=0;
-    }
-    if(p[0x2f5]==1){
-     const uint16_t left=(uint16_t)(half(p+0x654)-1u);
-     sh(p+0x654,left);
-     if(!left||(left&0x8000u))p[0x2f4]=p[0x2f5]=p[0x2f6]=p[0x2f7]=0;
-    }
+    object_hit_wait(p,0x654);
     s->phase=4;
    }else if((layered&&(phase==2||phase==3||s->special_phase==8))||
       ((kind==0x30b||kind==0x30c)&&(phase==2||phase==3)&&r101_cylinder_factory(&c->model,phase)==s->factory)){
@@ -3621,23 +3612,15 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    if(status)return status;
    s->phase=4;
   }
-  else if(s->object->source.type==0x325&&p[0x2f4]==1){
-   if(!p[0x2f5]){
-    sh(p+0x654,15);
-    p[0x2f5]=1;
-    p[0x2f6]=p[0x2f7]=0;
-   }
-   if(p[0x2f5]==1){
-    const uint16_t timer=(uint16_t)(half(p+0x654)-1);
-    sh(p+0x654,timer);
-    if((int16_t)timer<=0)memset(p+0x2f4,0,4);
-   }
+  else if((s->object->source.type==0x30a||s->object->source.type==0x309||
+           s->object->source.type==0x325||s->object->source.type==0x33f)&&p[0x2f4]==1){
+   object_hit_wait(p,0x654);
    s->phase=4;
   }
   else if(simple(s->object)||plain(s->object)||segments(s->object)||s->object->source.type==0x307){if(p[0x2f4]){uint32_t pc=state_entry(s->object->source.type,p[0x2f4]);return fail(s,pc?pc:s->entry,f,GH_OBJSTEP_UNSUPPORTED);}}
   else{
    if(door(s->object)&&p[0x2f4]==1&&s->special_phase!=8){
-    door_reaction_001bc6e8(p);
+    object_hit_wait(p,0x62c);
     s->phase=4; /* 1BC1AC: no new 1B7380 check on the expiry tick. */
    }else if((p[0x2f4]==2||p[0x2f4]==3||s->special_phase==8)&&w->room&&
       s->object->source.type==half(p+0x2fe)&&w->room==gh_om_door_break_room(&s->object->view)&&
