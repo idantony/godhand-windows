@@ -110,6 +110,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&(mirror||(counter>=3&&counter<=6)),escape=row==0x518;
+ const int timed_kick=row==0x8e4;
  const int lethal_grab=grab&&triangle&&!dim&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
  const int lethal_recoil=triangle&&recoil&&rank==2&&counter==7;
@@ -145,17 +146,18 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int placed_dodge=placed_entry&&recoil,placed_finish=placed_entry&&row==0x1ac;
  if(placed_finish)sample=(interrupted){0x11500,2,14,12,29};
  if(placed_dodge)sample=(interrupted){0x10101,62,74,12,29};
+ if(timed_kick)sample=(interrupted){0x11500,148,0,0,triangle?29:0};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
- const uint32_t behavior=dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ const uint32_t behavior=timed_kick?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
  const uint32_t status_bits=turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
  const int placed=(row==0x150||placed_finish)&&triangle;
- const unsigned stamp=(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
- C(room->active[12+stamp*24+0x13]==stamp);
+ const unsigned stamp=timed_kick?3:(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
+ C(room->active[8]>stamp&&room->active[12+stamp*24+0x13]==stamp);
  room->active[8]=(uint8_t)(stamp+1);
  gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=stamp};
  gh_enemy_ems_bindings eb={.actor=*b};
@@ -177,6 +179,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(stamp<2)C(gh_enemy_entry_model_is_default_counter(live.model)&&word(a+0x564)==(stamp?0x203:0x200)&&
     enemy->entry.initialize.model.occurrence==stamp&&!enemy->timers.held&&
     !enemy->entry.request.dependency_flags&&enemy->hitareas.created[0]);
+ else if(timed_kick)C(gh_enemy_entry_model_has_registered_resource(live.model)&&word(a+0x564)==0x20a&&
+    enemy->entry.initialize.model.occurrence==2&&!enemy->entry.request.dependency_flags&&enemy->hitareas.created[0]);
  else C(gh_enemy_entry_model_has_registered_resource(live.model)&&word(a+0x564)==0x227&&
    enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.dependency_flags==1&&
    !enemy->entry.request.appearance&&word(a+0x560)==expected_item&&
@@ -215,7 +219,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+seq_row),0,escape?0:recoil?2:rising?10:landed?5:(guard||stunned||evading)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
- put(a+0x548,(hp<<16)|322);put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
+ put(a+0x548,(hp<<16)|(timed_kick?148:322));put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
  put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,stunned?0x42ea0000:0);put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
  put(a+0x3ac,flags[frame]);m->sequence_time=(float)frame;
@@ -411,6 +415,22 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    puts("PASS R105 escape counter end to flip, paid damage, one mirror draw and release retry");
   }
   printf("PASS R105 exchanged short hold 518 frame %u, live 538 and timer-zero borrow\n",frame);
+  goto release_contact;
+ }
+ if(timed_kick){
+  C(flags[frame]==0x8900&&flags[9]==0x8800&&flags[16]==0x8901);
+  const gh_game_mt prior=b->entry.init->random;
+  gh_enemy202_hit_call hit={0};
+  m->original_call.candidate_offset+=4;
+  /* The stale call stops after the base Heat step. Retry from phase
+   * two to avoid charging that step again. */
+  C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x20a4e8&&hit.phase==2&&
+    !memcmp(&prior,&b->entry.init->random,sizeof(prior))&&(word(a+0x548)>>16)==hp);
+  m->original_call.candidate_offset-=4;
+  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
+  if(result)fprintf(stderr,"R105 MD2 timing %u pc%X phase%u state%X\n",power,pc,hit.phase,word(a+0x2f4));
+  C(!result&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==(triangle?0x701u:0x101u)&&
+    word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp-2*power&&word(a+0x17b4)==2*power);
   goto release_contact;
  }
  if(placed){

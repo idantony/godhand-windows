@@ -2201,6 +2201,22 @@ static int registered_r103_md2_amplified_take(const gh_enemy_actor *enemy,
  return arena_motion_sample(m,p,row,10,4,0x900);
 }
 
+/* 21A538 uses 8E4 for the timed kick. Before the first Give the
+ * 8000, 800 and 100 intervals overlap. 20A4CC doubles both retained
+ * PL00 strikes without consuming the attack's random row a second time. */
+static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
+    word(p+0x2f4)==0x11500&&word(p+0x16d0)==0x04200202u&&
+    word(p+0x16d4)==0x08000400u&&half(p+0x3ac)==0x8900&&
+    registered_md2_player_contact(enemy,body,player)&&
+    owned_reaction_invocation(enemy)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample(m,p,0x8e4,10,7,0x8900);
+}
+
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,int after_timers)
 {
@@ -5948,7 +5964,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
                 __LINE__,call,&enemy->entry,body,source,player,rank);
     }
-    const int md2_amplified=arena_md2_amplified||(rank==1&&word(p+0x16d4)==0x08000400u&&
+    const int md2_amplified=arena_md2_amplified||
+        (rank==2&&dependency==0x20a&&r105_md2_amplified_take(enemy,body,player))||
+        (rank==1&&word(p+0x16d4)==0x08000400u&&
         ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&
           registered_md2_player_contact(enemy,body,player))||
          (effect==7&&((word(p+0x2f4)==0x00014b00u&&md2_sequence==0x900)||
