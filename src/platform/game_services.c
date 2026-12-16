@@ -9258,9 +9258,9 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
  /* Once 56E reaches zero, 117760 skips the attacker read. Keep the
   * original handle for the stored 538 borrow even after the attacker's
   * own motion changes. 117600 still checks PL00 and the resource. */
- const int registered_escape=grab_attacker&&!grab_attacker_retired&&
-    !v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39&&
-    (gh_enemy_ems_default_short_grab_model(s->enemies,grab_attacker)!=NULL||
+ const int registered_escape=!v->bytes[0x2f4]&&v->bytes[0x2f5]==0x39&&
+    ((grab_attacker&&!grab_attacker_retired&&
+      gh_enemy_ems_default_short_grab_model(s->enemies,grab_attacker)!=NULL)||
      gh_enemy_ems_em27_escape_motion(s->enemies,s->player_grab_attacker,&s->title_player.view,NULL)!=0);
  /* The paired receiver checks the live EMS actor, handle, MD2 and
   * resource before borrowing C80. Preserve the captured handle here. */

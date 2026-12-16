@@ -94,20 +94,22 @@ static void rocker_audio(gh_om_factory *factory,gh_se_voice_engine *voices,gh_au
  for(size_t i=0;i<factory->count;i++)if(factory->objects[i].source.type==0x310){o=factory->objects+i;break;}
  C(o&&o->initialization);
  gh_actor_model *model=&((gh_om310_state *)o->initialization)->base.common.model;
- C(gh_om310_rocker_factory(model)==factory&&model->work==work&&work->room==0x100);
+ C(gh_om310_rocker_factory(model)==factory&&model->work==work);
+ const unsigned room=work->room;
+ C(room==0x100||room==0x105);
  uint8_t p[48];gh_sound_span sample,raw;gh_adpcm_pcm pcm={0};
- C(!gh_audio_get_program(registry,2,7,0,p)&&h(p+4)==3&&w(p+16)==0x00780078&&
+ C(!gh_audio_get_program(registry,2,7,0,p)&&h(p+4)==3&&w(p+16)==(room==0x100?0x00780078u:0x007f007fu)&&
    !gh_audio_sample_at(registry,2,3,&sample,&raw)&&sample.size==16&&
    !w(sample.data)&&w(sample.data+4)==16000&&w(sample.data+8)==0x5fc080ff&&
    !gh_audio_decode_ps_adpcm(raw.data,raw.size,&pcm)&&pcm.frames==19460);
  gh_audio_pcm_release(&pcm);
- /* R102 uses 127, R100 uses 120. The same sample does not license
+ /* R105 uses 127, R100 uses 120. The same sample does not license
   * a descriptor from the wrong room or a copy of a registered actor. */
  gh_actor_model copy=*model;copy.native_identity=&copy;
  uint32_t id=0,duplicate=0;
  for(unsigned i=0;i<3;i++){
   gh_actor_model *source=i?model:&copy;
-  work->room=i==1?0x102:i==2?0x101:0x100;
+  work->room=i==1?(room==0x100?0x105:0x100):i==2?0x101:room;
   const gh_voice_status rejected=gh_se_voice_request_attached(voices,source,&id,source,-1,2,7,0,0,
     fragment_audio_environment,NULL,NULL,NULL,&id);
   C(rejected==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voices)==0x2cbf78&&
@@ -115,7 +117,7 @@ static void rocker_audio(gh_om_factory *factory,gh_se_voice_engine *voices,gh_au
   C(!gh_se_voice_abort_attached_owner(voices,source)&&!source->sound_borrowers&&
      !gh_se_voice_attached_reservations(voices));
  }
- work->room=0x100;
+ work->room=room;
  C(!gh_se_voice_request_attached(voices,model,&id,model,-1,2,7,0,0,
     fragment_audio_environment,NULL,NULL,NULL,&id)&&id&&model->sound_borrowers==1);
  C(!gh_se_voice_request_attached(voices,model,&duplicate,model,-1,2,7,0,0,
@@ -165,6 +167,13 @@ static void fragment_audio(gh_disc *disc,gh_actor_model *model,gh_om_factory *fa
     info.sample_slot==0&&info.rate==16000&&info.position_mode==2&&info.adsr2==0x5fc0);
  C(!gh_se_voice_abort_attached_owner(voices,model)&&!model->sound_borrowers);
  rocker_audio(factory,voices,registry,work);
+ gh_se_voice_destroy(voices);
+ gh_audio_registry_destroy(registry);
+ free(data);
+ data=load(disc,"se/r105.ses",&bytes);
+ C(!gh_audio_registry_create(&registry)&&!gh_audio_commit_se(registry,2,data,bytes,&token)&&
+    gh_audio_token_complete(registry,token)&&!gh_se_voice_create(registry,(gh_audio_output *)&unused_output,&mix,&voices));
+ work->room=0x105;rocker_audio(factory,voices,registry,work);work->room=0x100;
  gh_se_voice_destroy(voices);
  gh_audio_registry_destroy(registry);
  free(data);

@@ -5726,13 +5726,13 @@ static int om310_rocker_profile(const struct voice *v,int16_t bank,int16_t progr
  const uint8_t *p,const uint8_t *sample)
 {
  if(!v||!v->source_owner||!v->model||!v->model->work||
-    (v->model->work->room!=0x100&&v->model->work->room!=0x102)||
+    (v->model->work->room!=0x100&&v->model->work->room!=0x102&&v->model->work->room!=0x105)||
     !v->model->root.bytes||v->model->root.size<0x920||v->part_index!=-1||
     v->requested_bank!=2||bank!=2||v->info.bank!=2||v->requested_program!=7||program!=7||
     v->info.program!=7||v->model->root.original_vtable214!=0x423e48u||
     w(v->model->root.bytes+0x214)!=0x423e48u||h(v->model->root.bytes+0x2fe)!=0x310||
     !gh_om310_rocker_factory(v->model))return 0;
- /* The two room banks point at slot 3 with distinct authored channel levels. */
+ /* R102 and R105 use 127 on both channels. R100 uses 120 for the same slot. */
  const uint32_t levels=v->model->work->room==0x100?0x00780078u:0x007f007fu;
  return w(p)==0x00070002u&&w(p+4)==0x02170003u&&w(p+8)==0x254u&&
     w(p+12)==0x00200000u&&w(p+16)==levels&&w(p+20)==0x005a0040u&&
