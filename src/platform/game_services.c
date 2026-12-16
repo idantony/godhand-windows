@@ -8576,7 +8576,7 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
  const int placed_currency=(int)gh_om_placed_currency_value(room,kind);
  /* 429AC0 selects 1C1794 (500) or 1C17D8 (200) before 1C2408. */
  const int large_currency=kind==0x3c3&&gh_om_runtime_pickup_supported(room,kind);
- if((room==0x100||room==0x101||room==0x102)&&kind==0x3df)return om_attack_boost_0012c708(s,pickup,item,frontier);
+ if(kind==0x3df&&gh_om_runtime_pickup_supported(room,kind))return om_attack_boost_0012c708(s,pickup,item,frontier);
  if(!(kind==0x3d6||
       (kind==0x3c4&&gh_om_runtime_pickup_supported(room,kind))||heal||d7_currency||key_card||road_key||placed_currency||large_currency||devil_currency))return GH_OBJSTEP_ARGUMENT;
  *frontier=0;

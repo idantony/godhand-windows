@@ -4132,7 +4132,7 @@ static int item_drop_profile(const struct voice *v)
  if(v->registered_item_spawn&&(!registered_item_spawn_live(v)||program!=0xfa))return 0;
  const int drop=program==0xfa&&((kind==0x3e2||gh_om_roulette_orbs(kind))?
     v->registered_item_spawn:gh_om_runtime_pickup_supported(room,(uint16_t)kind));
- const int collect=program==0xfc&&(room==0x100||room==0x101||room==0x102)&&kind==0x3df&&model->root.bytes[0x2f6]==4;
+ const int collect=program==0xfc&&kind==0x3df&&gh_om_runtime_pickup_supported(room,0x3df)&&model->root.bytes[0x2f6]==4;
  if(!drop&&!collect)return 0;
  return !h(p)&&h(p+2)==program&&h(p+4)==(collect?0x7cu:0x7au)&&
     w(p+6)==(collect?0x00780104u:0x02780104u)&&!w(p+0xa)&&

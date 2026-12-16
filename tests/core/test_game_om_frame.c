@@ -111,14 +111,9 @@ static gh_object_step_status item_trans_destroy(void *opaque,const gh_object_tra
  *frontier=p->state.frontier;return status?GH_OBJSTEP_CALLEE:GH_OBJSTEP_OK;
 }
 
-static uint8_t *runtime_pickup_checks(gh_disc *disc,gh_om_factory_bindings *binding,gh_om_initializer_bindings *initializer,
+static void runtime_pickup_room(gh_om_factory_bindings *binding,gh_om_initializer_bindings *initializer,
  gh_game_scene_tables *tables,gh_scene_dynamic_owner *dynamic,const gh_hitarea_shape_bindings *shapes,gh_game_init_state *init,uint16_t kind,uint16_t room)
 {
- C(kind==0x3d8||kind==0x3df||kind==0x3e0||kind==0x3e3);
- size_t bytes;uint8_t *resource=load(disc,kind==0x3d8?"om/omd8.dat":kind==0x3df?"om/omdf.dat":kind==0x3e3?"om/ome3.dat":"om/ome0.dat",&bytes);C(bytes&&(kind==0x3e0||bytes==(kind==0x3d8?10208u:kind==0x3e3?15456u:5472u)));
- gh_game_objects *global=binding->objects;int added;
- C(!gh_game_objects_add_pinned_001fece0(global,kind,resource,bytes,&added)&&added&&
-   !gh_game_objects_set_file_extent(global,kind,resource,bytes));
  uint8_t *save=calloc(1,GH_CORE_SAVE_BYTES);C(save);
  for(unsigned i=0;i<128;i++)sethalf(save+0x28a+16*i,0xffff);
  gh_game_collision_solids solids={0};gh_collision_scroll_mutation scroll={0};
@@ -175,7 +170,19 @@ static uint8_t *runtime_pickup_checks(gh_disc *disc,gh_om_factory_bindings *bind
  void *gone=NULL;C(gh_room_object_lookup(binding->pools,handle,GH_ROOM_OBJECT_OM,&factory,&gone)==GH_POOL_BOUNDS);
  C(!gh_om_factory_release(&factory)&&gh_heap_used(initializer->packet_heap)==baseline);
  free(save);initializer->save=(gh_core_save_view){0};
- printf("PASS actual OM%X resource/model, R100 admission and create retry, one collect/award across sound retry, fade/mark and full native destruction; R2003D9 retained\n",kind);
+ printf("PASS OM%X R%X creation, one award across sound retry and cleanup\n",kind,room);
+}
+
+static uint8_t *runtime_pickup_checks(gh_disc *disc,gh_om_factory_bindings *binding,gh_om_initializer_bindings *initializer,
+ gh_game_scene_tables *tables,gh_scene_dynamic_owner *dynamic,const gh_hitarea_shape_bindings *shapes,gh_game_init_state *init,uint16_t kind,uint16_t room)
+{
+ C(kind==0x3d8||kind==0x3df||kind==0x3e0||kind==0x3e3);
+ size_t bytes;uint8_t *resource=load(disc,kind==0x3d8?"om/omd8.dat":kind==0x3df?"om/omdf.dat":kind==0x3e3?"om/ome3.dat":"om/ome0.dat",&bytes);C(bytes&&(kind==0x3e0||bytes==(kind==0x3d8?10208u:kind==0x3e3?15456u:5472u)));
+ gh_game_objects *global=binding->objects;int added;
+ C(!gh_game_objects_add_pinned_001fece0(global,kind,resource,bytes,&added)&&added&&
+   !gh_game_objects_set_file_extent(global,kind,resource,bytes));
+ runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,room);
+ if(kind==0x3df)runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,0x105);
  return resource;
 }
 

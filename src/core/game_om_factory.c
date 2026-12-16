@@ -274,7 +274,7 @@ int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
  if(kind==0x3c4)return (room>=0x100&&room<=0x103)||room==0x105;
  return gh_om_item_factory_class(kind)||
         (room==0x100&&kind==0x3d8)||
-        ((room==0x100||room==0x101||room==0x102)&&kind==0x3df)||
+        ((room==0x100||room==0x101||room==0x102||room==0x105)&&kind==0x3df)||
         (room==0x101&&kind==0x3e3)||
         (room==0x200&&kind==0x3d9);
 }
