@@ -1754,6 +1754,7 @@ static int registered_em00_getup_motion(const gh_enemy202_move *);
 static int registered_em00_getup_part0(const gh_enemy202_move *,const uint8_t *);
 static int invalid_registered_motion_witness(const gh_enemy202_move *);
 static int registered_devil_attack_motion(const gh_enemy202_move *);
+static unsigned registered_devil_ranged_index(const gh_enemy202_move *);
 static int registered_devil_grab_motion(const gh_enemy202_move *);
 static int registered_linked_turn_effect(const gh_enemy202_move *,const uint8_t *,const uint8_t **);
 static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **effect_record)
@@ -2430,6 +2431,9 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         fprintf(stderr,"]}\n");
     }
 #endif
+    const unsigned ranged_index=registered_devil_ranged_index(s);
+    if(devil_ranged&&s->runtime.entry->transform_owner&&(!ranged_index||half(p+0x3ae)>1))
+        return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_devil_melee=registered_devil_attack_motion(s);
     const int registered_devil_grab=s->pending_ai_pc==0x234d30&&registered_devil_grab_motion(s);
     if(s->pending_ai_pc==0x234d30&&!s->enemy&&dependency==0x220&&
@@ -2439,7 +2443,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     if(s->pending_ai_pc==0x236c60&&!s->enemy&&dependency==0x220&&
        s->runtime.entry->request.flags==0x02000000u&&!registered_devil_hold)
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(!registered_devil_grab&&!registered_devil_hold&&!registered_devil_melee&&!canonical_escape&&!md2_record&&!timed_strike&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
+    if(!ranged_index&&!registered_devil_grab&&!registered_devil_hold&&!registered_devil_melee&&!canonical_escape&&!md2_record&&!timed_strike&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!registered_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!bound_slide&&!arena_em0a&&
        ((!devil&&!devil_grab&&!devil_hold&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
@@ -2572,7 +2576,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                 return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
         }
         if((wave4_short&&(entry[0]!=0x58||entry[1]!=0x2c||mode||flags!=3u))||
-           (devil_ranged&&(entry[0]!=0x58||entry[1]<0x42||entry[1]>0x45||mode||flags!=5u))||
+           (devil_ranged&&(entry[0]!=0x58||entry[1]<0x42||entry[1]>0x45||
+             (ranged_index&&entry[1]!=ranged_index)||mode||flags!=5u))||
            (devil_melee&&(entry[0]!=0x58||entry[1]!=0x4e||mode||flags!=7u))||
            (route&&(entry[0]!=0x58||entry[1]!=0x5d||mode||flags!=5u))||
            (lunge&&(entry[0]!=0x58||entry[1]!=0x5f||mode||flags!=5u))||
@@ -5481,6 +5486,22 @@ static int registered_devil_counter_motion(const gh_enemy202_move *s)
  if(half(p+0x2f4)==0x6900&&((p[0x2f6]<=1&&row!=0x1d50)||(p[0x2f6]==3&&row!=0x1d58)))return 0;
  return row!=SIZE_MAX&&c->motion_offset==word(r->bytes+row)&&c->candidate_offset==word(r->bytes+row+4);
 }
+/* 226EFC issues C1. HP and rank select the pair only once, before the
+ * attack starts. Its frame-zero CORE request stays with that pair. */
+static unsigned registered_devil_ranged_index(const gh_enemy202_move *s)
+{
+    if(s->pending_ai_pc!=0x2269f0||!registered_devil_resource(s))return 0;
+    const gh_actor_motion *m=s->runtime.motion;
+    const gh_object_view *r=&s->runtime.entry->resource;
+    if(r->file_extent<0x1ce8||(m->flags&~2u)||!runtime_motion_invocation(s,0,10,m->flags,1,1))return 0;
+    for(unsigned i=0;i<4;++i){
+        const unsigned row=i<2?0x1cd0:0x1cdc;
+        if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4+(i&1)*4))
+            return 0x42+i;
+    }
+    return 0;
+}
+
 /* 211C08 idle and 213EA8 chase have the same C1/start0/mix10 contract.
  * 2140D0 uses a single pair, unlike the two idle rows. */
 static int registered_devil_locomotion(const gh_enemy202_move *s,uint32_t pc)
@@ -15672,7 +15693,19 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
     gh_actor_motion *motion=runtime->motion;
     uint32_t pc=0;
 
-    const int devil=!s->enemy&&work->room==0x100&&word(p+0x564)==0x220&&p[0x2f7]==2;
+    const int owned=!s->enemy&&entry->transform_owner;
+    const int devil=!s->enemy&&(work->room==0x100||owned)&&word(p+0x564)==0x220&&
+        (p[0x2f7]==2||(owned&&s->substate67_stage>=ROTATE));
+    if(owned){
+        const int opening=!s->substate67_stage&&word(p+0x2f4)==0x02002300u;
+        const int binding=s->substate67_stage==BIND&&s->substate67_motion.active;
+        if(!registered_devil_resource(s)||p[0x17c3]>1||
+           (opening?(!runtime_motion_invocation(s,0,10,2u*p[0x17c3],1,1)||
+             (!bound_recovery_row(s,0x1bc0)&&!bound_recovery_row(s,0x1bc8))):
+             (!binding&&!registered_devil_ranged_index(s))))
+            return stop(s,0x2269f0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!s->wait_resource.owner)s->wait_resource=entry->resource.source;
+    }
     const int em03=s->enemy&&p[0x2f7]<=1&&gh_enemy203_is_r104_entry(&entry->request,work->room);
     if((!devil&&!em03)||!runtime->bindings->canonical_rate)
         return stop(s,0x2269f0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -15701,7 +15734,7 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
             put(p+0x5f0,em03?50u:25u);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+row),word(resource->bytes+sequence),
-                0,10,p[0x17c3]?2:0,0);
+                0,10,p[0x17c3]?2:0,1);
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);

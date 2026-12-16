@@ -42,6 +42,40 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
  const unsigned ranks[]={0,1,2,3,6,100},scores[]={0,1000,3000,5000},categories[]={1,2,3,5};
  const float ranges[]={0,1,4,9,25,64,100,145};unsigned vectors=0;
  const gh_actor_motion bound=*motion;const gh_object_view resource=e->resource;
+ if(e->request.flags==0x02000000u){
+  for(unsigned low=0;low<2;++low)for(unsigned high=0;high<2;++high)for(unsigned mirror=0;mirror<2;++mirror){
+   memcpy(a,base,sizeof(base));*motion=bound;
+   const uint16_t score=high?5000:1000;memcpy(level+0x1c,&score,2);
+   tf_put(a+0x2f4,0);a[0x17c3]=(uint8_t)mirror;
+   gh_actor_motion_call idle={0};
+   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&idle,motion,&binding,
+     word(resource.bytes+0x1bc0),word(resource.bytes+0x1bc4),0,10,2u*mirror,1)&&
+     !gh_actor_motion_call_step_002a8578(&idle));
+   tf_put(a+0x2f4,0x02002300);tf_put(a+0x548,((low?165u:306u)<<16)|330u);
+   tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100000);tf_put(a+0x570,0xffff);
+   tf_put(player_bytes+0xf8,0x41200000);
+   gh_enemy202_move ranged={.stage=10,.pending_ai_pc=0x2269f0,.devil_selector=transform_reaction_unused_selector};
+   const gh_game_mt expected=e->b.init->random;
+   motion->original_call.candidate_offset++;
+   TM_CHECK(gh_enemy_devil_move_00208be0(&ranged,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+      ranged.frontier==0x2269f0&&!ranged.substate67_motion.active&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   motion->original_call.candidate_offset--;
+   const unsigned row=low?0x1cdc:0x1cd0;
+   for(unsigned retry=0;retry<2;++retry){
+    int rc=gh_enemy_devil_move_00208be0(&ranged,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+    if(ranged.frontier!=0x1fd610)fprintf(stderr,"Devil ranged pc%X stage%u state%X rc%d\n",ranged.frontier,ranged.substate67_stage,word(a+0x2f4),rc);
+    TM_CHECK(rc&&ranged.frontier==0x1fd610&&ranged.substate67_motion.complete&&
+      motion->original_call.release_previous&&motion->motion.offset==word(resource.bytes+row)&&
+      motion->flags==mirror*2&&motion->sequence_offset==word(resource.bytes+row+4+4*high)&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   }
+   TM_CHECK(death_half(a+0x3ae)==1&&a[0x3b1]==0x42+2*low+high);
+   a[0x3b1]^=1;
+   TM_CHECK(gh_enemy_sequence_effects_0014fb48(&ranged)&&ranged.frontier==0x14fb48);
+   a[0x3b1]^=1;
+   TM_CHECK(gh_enemy_sequence_effects_0014fb48(&ranged)&&ranged.frontier==0x306528);
+  }
+  memset(level+0x1c,0,2);*motion=bound;memcpy(a,base,sizeof(base));tf_put(player_bytes+0xf8,0);
+ }
  for(unsigned row=0;row<2;++row)for(unsigned mirror=0;mirror<2;++mirror){
   memcpy(a,base,sizeof(base));tf_put(a+0x2f4,row?0x00020000:0);a[0x17c3]=(uint8_t)mirror;
   gh_actor_motion_call idle={0};TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&idle,motion,&motion->b,
