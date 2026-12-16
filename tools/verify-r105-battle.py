@@ -67,7 +67,42 @@ def check_continue(menu, samples, arrival, walk):
             "unverified Continue selection")
 
 
-def verify(folder):
+def first_defeat(room, rosters, actors, start, stop):
+    """Distinguish zero HP, room credit and release of the first R102 actor."""
+    epoch = room[start]["epoch"]
+    require(epoch > 0 and room[start]["defeats"] == 0, "wrong R102 entry")
+    credit = zero = last = handle = None
+    history = []
+    for t in range(start, stop + 1):
+        step, roster = room.get(t), rosters.get(t)
+        rows = actors.get(t, {})
+        require(step and step["completed"] and step["room_known"] and step["epoch"] == epoch
+                and roster and roster["room_epoch"] == epoch and roster["status"] == 0
+                and roster["count"] == len(rows) and all(a["room_epoch"] == epoch for a in rows.values()),
+                "incomplete R102 frame")
+        target = [a for a in rows.values() if a["stamp"] == 11]
+        if target:
+            a = target[0]
+            if handle is None:
+                handle = a["handle"]
+            require(len(target) == 1 and a["handle"] == handle and a["dependency"] == 0x200
+                    and a["kind"] == 0x202 and (last is None or last + 1 == t), "changed R102 actor")
+            if not history or a["hp"] != history[-1][1]:
+                history.append([t, a["hp"]])
+            if not a["hp"]:
+                zero = zero or t
+            last = t
+        else:
+            require(zero and handle not in rows, "unverified R102 removal")
+        if step["defeats"]:
+            credit = credit or t
+        require(step["defeats"] == int(credit is not None), "unexpected R102 defeat count")
+    require([hp for _, hp in history] == [74, 50, 26, 2, 0] and credit and zero <= credit <= last < stop,
+            "missing first R102 defeat")
+    return dict(stamp=11, handle=handle, hp=history, credited=credit, first_absent=last + 1)
+
+
+def verify(folder, *, require_first_defeat=False):
     launch = folder / "launch.json"
     result = folder / "verification.json"
     l = json.loads(launch.read_bytes())
@@ -108,6 +143,7 @@ def verify(folder):
     destination_money = None
     trace = hashlib.sha256()
     ticks, rosters, rows = {}, {}, defaultdict(dict)
+    room102, roster102, rows102 = {}, {}, defaultdict(dict)
     spawned, created = [], []
     pads, offset = 0, 0
     with (folder / "stderr.log").open("rb") as stream:
@@ -117,6 +153,17 @@ def verify(folder):
             if tag in (b"QA_TRANSFORM_REQUEST", b"QA_TRANSFORM_FACTORY_RETURN"):
                 (spawned if tag == b"QA_TRANSFORM_REQUEST" else created).append(json.loads(payload))
                 continue
+            if require_first_defeat and tag in (b"QA_R102_ROOM_POST", b"NATIVE_ENEMY_ROSTER", b"NATIVE_ENEMY_STATE"):
+                entry = json.loads(payload)
+                if entry["room"] == 0x102:
+                    t = entry["tick"]
+                    if tag == b"NATIVE_ENEMY_STATE":
+                        require(entry["handle"] not in rows102[t], "duplicate R102 actor")
+                        rows102[t][entry["handle"]] = entry
+                    else:
+                        group = room102 if tag == b"QA_R102_ROOM_POST" else roster102
+                        require(t not in group, "duplicate R102 frame")
+                        group[t] = entry
             if tag == b"QA_ROOM_MENU":
                 menu.append(json.loads(payload))
             if tag not in (b"QA_NATIVE_STATE", b"NATIVE_ENEMY_ROSTER", b"NATIVE_ENEMY_STATE",
@@ -223,7 +270,11 @@ def verify(folder):
     if onward:
         require(walk, "missing R102 arrival")
         check_continue(menu, samples, arrival, walk)
-    return dict(scope="CPU combat replay", verification=sha(result), arrival_r002=arrival,
+    defeat = None
+    if require_first_defeat:
+        require(walk and walk in room102, "missing R102 entry for battle")
+        defeat = first_defeat(room102, roster102, rows102, walk, stop)
+    return dict(scope="CPU combat replay", verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat,
                 trace=trace.hexdigest(), pad=l["tape_sha256"], moves=consumed, unused_moves=inputs["planned"] - consumed,
                 arrival_r102=walk, r102_samples=sum(a["room"] == 0x102 for a in samples),
                 actors=actors, money=wallet,
@@ -234,5 +285,6 @@ def verify(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
     args = parser.parse_args()
-    print(json.dumps(verify(args.folder), indent=2))
+    print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat), indent=2))
