@@ -65,7 +65,7 @@ struct voice {
  gh_object_source_witness finite_source;
  uint8_t finite_source_known;
  uint8_t sequence_core_ae,sequence_core_aa,sequence_core_a0;
- uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_local_slide;
+ uint8_t sequence_local_attack,sequence_core_attack,sequence_core_turn,sequence_em0a_charge,sequence_em0a_strike,sequence_em0a_recovery,sequence_local_slide;
  uint8_t sequence_player_deflect,sequence_landing_impact,sequence_default_recovery,sequence_borrowed_grab_impact;
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_em15_combo,sequence_md0_combo5;
@@ -1970,14 +1970,16 @@ static int r102_slide_local_origin(const struct voice *v,int16_t bank,int16_t pr
 
 /* 21F658 C1. Both rank SEQs on each row contain the same local 6.
  * Authenticate the live record before retaining the cue for deferred PCM. */
-/* The EM02 and EM04 MD2 clips both issue the original local 6.
- * Admit a fresh request only from its own current 8E4/8F0 invocation. */
-static int md2_strike_origin(const struct voice *v,const gh_sequence_sound_proof *o)
+/* MD2 attacks and recoveries share local sounds. Authenticate the original
+ * C1 and the current record before reserving the voice or retrying it. */
+static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *o,int recovery)
 {
  if(!gh_enemy_entry_model_has_registered_resource(v->model))return 0;
  const uint8_t *p=v->model->root.bytes;
- if(!p||w(p+0x2f4)!=0x00011500u||v->part_index!=-1||!o||o->source_bank!=1||
-    o->source_program!=6||o->source_flags||o->variations||!v->model->enemy_entry||
+ const uint32_t state=w(p+0x2f4);
+ if((recovery?(state!=0x00016b00u&&state!=0x00016c00u):state!=0x00011500u)||
+    v->part_index!=-1||!o||o->source_bank!=1||o->source_flags||o->variations||
+    !v->model->enemy_entry||
     !gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view))return 0;
  const gh_actor_motion *m=v->model->motion_owner;
  const uint8_t *r=o->resource;
@@ -1987,12 +1989,28 @@ static int md2_strike_origin(const struct voice *v,const gh_sequence_sound_proof
     m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||m->b.borrowed_resource_handle||
     m->b.borrowed_resource_snapshot_known)return 0;
  const gh_actor_motion_invocation *call=&m->original_call;
- const size_t row=o->record_index==1?0x8e4:0x8f0;
- const unsigned frame=row==0x8e4?9:5;
- return o->record_index<=1&&m->sequence_time>=frame&&m->sequence_time<frame+m->sequence_window&&
-    m->motion.offset==w(r+row)&&
-    (o->sequence_offset==w(r+row+4)||o->sequence_offset==w(r+row+8))&&
-    w(m->pending_sound.sequence_record)==(0x60000u|frame)&&
+ unsigned frame=0;
+ if(recovery){
+  /* Rows B84..BA4 are shared. Only 6B selects BAC. */
+  static const struct {uint16_t row;uint8_t index,frame,program;} cues[]={
+   {0xb84,0,20,11},{0xb8c,0,20,10},{0xb94,2,17,10},
+   {0xb9c,0,41,4},{0xb9c,1,69,4},{0xba4,0,30,11},{0xbac,0,38,6}};
+  if(o->resource_bytes<0xbb4||h(p+0x2fe)!=0x202)return 0;
+  for(unsigned i=0;i<sizeof(cues)/sizeof(*cues);i++){
+   const size_t row=cues[i].row;
+   if((row!=0xbac||state==0x00016b00u)&&o->record_index==cues[i].index&&
+      o->source_program==cues[i].program&&m->motion.offset==w(r+row)&&
+      o->sequence_offset==w(r+row+4)){frame=cues[i].frame;break;}
+  }
+  if(!frame)return 0;
+ }else{
+  const size_t row=o->record_index==1?0x8e4:0x8f0;
+  if(o->source_program!=6||o->record_index>1||m->motion.offset!=w(r+row)||
+     (o->sequence_offset!=w(r+row+4)&&o->sequence_offset!=w(r+row+8)))return 0;
+  frame=row==0x8e4?9:5;
+ }
+ return m->sequence_time>=frame&&m->sequence_time<frame+m->sequence_window&&
+    w(m->pending_sound.sequence_record)==((uint32_t)o->source_program<<16|frame)&&
     !w(m->pending_sound.sequence_record+4)&&w(m->pending_sound.sequence_record+8)==1&&
     call->complete&&call->release_previous&&call->model==v->model&&call->work==v->model->work&&
     call->resource==r&&call->resource_bytes==o->resource_bytes&&call->motion_offset==m->motion.offset&&
@@ -2039,6 +2057,10 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
     v->requested_bank==bank&&gh_enemy_entry_model_has_registered_resource(v->model)&&
     v->model->enemy_entry->resource.bytes==v->sequence_resource&&
     gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view);
+ const int recovery=v->sequence_em0a_recovery&&v->requested_program==program&&v->requested_bank==bank&&
+    gh_enemy_entry_model_has_registered_resource(v->model)&&
+    v->model->enemy_entry->resource.bytes==v->sequence_resource&&
+    gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view);
  const int arena_local=arena&&v->sequence_em0a_charge&&v->model->enemy_entry&&
     v->model->enemy_entry->resource.bytes==v->sequence_resource&&
     gh_enemy_entry_model_has_registered_resource(v->model);
@@ -2052,7 +2074,7 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
  const int arena_strike_tail=arena&&(arena_state==0x1500||arena_state==0x4400||arena_state==0x4500)&&
     arena[0x2f6]==1&&!arena[0x2f7]&&
     v->requested_program==0x2c&&program==0x2c;
- if(arena&&arena_state==0x6c00&&arena[0x2f6]==1&&!arena[0x2f7]&&
+ if((recovery||(arena&&arena_state==0x6c00&&arena[0x2f6]==1&&!arena[0x2f7]))&&
     em0a_actor_bank(v,bank)&&v->part_index==-1&&v->requested_program==program&&
     (program==0xa||program==0xb))
   return h(p)==(unsigned)bank&&h(p+2)==(unsigned)program&&
@@ -2089,7 +2111,7 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
      (h(actor+0x2f4)==0x4c00&&(actor[0x2f6]==1||actor[0x2f6]==3)&&
       v->requested_program==4&&(program==4||program==5))));
  if(!em0a_actor_bank(v,bank)||v->part_index!=-1||
-    (!r100_em0a_formation_source(v)&&!gate_attack&&!strike&&!arena_cue&&!arena_close&&!arena_strike_tail)||
+    (!r100_em0a_formation_source(v)&&!gate_attack&&!strike&&!recovery&&!arena_cue&&!arena_close&&!arena_strike_tail)||
     h(p+2)!=(unsigned)program||w(p+12)!=0x00200000u||w(p+20)!=0x005a0040u||
     w(p+40)!=0xffff||w(p+44))return 0;
  if(v->requested_program==0x2c&&program==0x2c)
@@ -6334,7 +6356,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(resolved_origin&&program==5&&md0_combo5_origin(v,origin)){
    v->sequence_md0_combo5=1;v->sequence_resource=origin->resource;
   }
-  if(resolved_origin&&program==6&&md2_strike_origin(v,origin)){
+  if(resolved_origin&&origin&&program==origin->source_program&&
+     (program==4||program==6||program==10||program==11)&&md2_clip_origin(v,origin,1)){
+   v->sequence_em0a_recovery=1;v->sequence_resource=origin->resource;
+  }
+  if(resolved_origin&&program==6&&md2_clip_origin(v,origin,0)){
    v->sequence_em0a_strike=1;v->sequence_resource=origin->resource;
   }
   /* The EM04 MD2 windup is a single local 6 at frame 2. Both
@@ -6424,8 +6450,8 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
           (!resolved_origin||!md0_combo5_origin(s->voices+index,origin)||
            origin->resource!=s->voices[index].sequence_resource)){
   return unsupported(s,0x2cbf78);
- }else if(s->voices[index].sequence_em0a_strike&&
-          (!resolved_origin||!md2_strike_origin(s->voices+index,origin)||
+ }else if((s->voices[index].sequence_em0a_strike||s->voices[index].sequence_em0a_recovery)&&
+          (!resolved_origin||!md2_clip_origin(s->voices+index,origin,s->voices[index].sequence_em0a_recovery)||
            origin->resource!=s->voices[index].sequence_resource)){
   return unsupported(s,0x2cbf78);
  }else if(s->voices[index].sequence_default_recovery&&

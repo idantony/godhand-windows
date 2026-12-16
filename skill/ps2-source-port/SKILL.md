@@ -770,6 +770,18 @@ and passage on the far side separately. Recheck the gate after a reload.
 Check awards against the changed inventory or HP. A shared sound cue alone
 cannot identify the reward.
 
+For a late graphics failure, capture the first rejected draw and its source
+fields. Test the conversion separately, including the boundary on either
+side. For example, preserve a projected corner's full supported depth until
+interpolation, then apply the target depth format. For a hidden diagnostic
+run, keep simulation and command production active and resume drawing before
+the failure with valid display history. When dropping geometry expansion
+within that interval, compare the same input, full state trace, resources,
+present counts, pixels and world buffer against a run that expanded it.
+Never use skipped draws to certify an uninterrupted graphics run. In God
+Hand, use `--qa-skip-draw-ticks FIRST END` for a bounded diagnostic interval
+with recorded media and controller timing. END is the first resumed tick.
+
 Keep Retry input on its own clock starting at the observed reload. To replay
 a recording without its armed Retry driver, reject gaps, death, menu events,
 button edges, applied suffix samples or a continue. Preserve the original

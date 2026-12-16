@@ -78,7 +78,8 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  memcpy(old_heat,b->entry.save.bytes+0x1c,2);memset(b->entry.save.bytes+0x1c,0,2);
  put(a+0x16c4,0);put(a+0x760,0);
  static const unsigned attack[]={0x6a4,0x6a4,0x6b0,0x69c,0x69c,0x69c};
- for(unsigned i=0;i<6;i++){
+ for(unsigned mode=0;mode<=2;mode+=2)for(unsigned i=0;i<6;i++){
+  put(a+0x16c4,mode);
   gh_actor_motion_call approach={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&approach,m,&m->b,word(m->b.resource+0x660),
      word(m->b.resource+0x664),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&approach)&&approach.complete);
@@ -159,7 +160,8 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
   }
  }
  memcpy(b->entry.save.bytes+0x1c,old_heat,2);
- puts("PASS registered MD1 mode 0 near and far attacks, release retry and repeat");
+ put(a+0x16c4,0);
+ puts("PASS registered MD1 modes 0 and 2 near and far attacks, release retry and repeat");
  /* A native idle hands the ordinary walk its 648/64C, followed by
   * a single timer draw. The old SEQ may suspend before the draw. */
  put(a+0x2f4,0x500);put(a+0x16c4,0);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);

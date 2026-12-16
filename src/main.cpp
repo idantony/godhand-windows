@@ -59,6 +59,9 @@ struct QueuedEffect {
 struct NativeApp {
     NativeStageTiming timing;
 #ifdef GH_NATIVE_STARTUP_QA
+    // A diagnostic interval owns no scene pixels. Let the host issue every
+    // command, but avoid expanding vertex batches that will never be drawn.
+    bool qa_skip_geometry=false;
     GhQaWarpTrace warp_trace{std::getenv("GODHAND_QA_WARP_TRACE_SCENES")};
     GhQaActorDrawTrace actor_draw_trace{std::getenv("GODHAND_QA_ACTOR_DRAW_TRACE")};
     GhQaWorldDrawTrace world_draw_trace{std::getenv("GODHAND_QA_WORLD_DRAW_SCENE")};
@@ -216,6 +219,9 @@ static gh_object_step_status queue_world(void *opaque,const gh_object_static_com
 {
     auto &app=*(NativeApp*)opaque;
     if(!command||!app.frame_building||!app.building_scene)return GH_OBJSTEP_ARGUMENT;
+#ifdef GH_NATIVE_STARTUP_QA
+    if(app.qa_skip_geometry)return GH_OBJSTEP_OK;
+#endif
     try {
         app.groups.reserve(app.groups.size()+1);size_t index=0;gh_static_transform_frontier f={};
         gh_static_world_status e=gh_static_world_queue_append(app.world_queue,command,&index,&f);
@@ -245,6 +251,9 @@ static gh_actor_model_status queue_actor(void *opaque,const gh_actor_draw_comman
 {
     auto &app=*(NativeApp*)opaque;
     if(!command||!app.frame_building||!app.building_scene)return GH_ACTOR_MODEL_ARGUMENT;
+#ifdef GH_NATIVE_STARTUP_QA
+    if(app.qa_skip_geometry)return GH_ACTOR_MODEL_OK;
+#endif
     try {
         app.groups.reserve(app.groups.size()+1);size_t index=0;gh_static_transform_frontier f={};
         gh_actor_world_status e=gh_actor_world_queue_append(app.actor_queue,command,&index,&f);
@@ -1738,6 +1747,9 @@ static int run_native_application(int argc,char **argv)
             }
 #endif
             host_error=gh_startup_host_set_input(app.host,&input);if(host_error!=GH_HOST_OK)break;
+#ifdef GH_NATIVE_STARTUP_QA
+            app.qa_skip_geometry=qa_pad_tape.enabled&&qa_draw_skip.contains(app.snapshot.ticks+1);
+#endif
             gh_host_phase phase=app.timing.measure(NativeStageTiming::Host,[&]{return gh_startup_host_tick(app.host);});
             if(app.window_error==GH_WINDOW_CLOSED){result=0;break;}
             host_error=gh_startup_host_snapshot(app.host,&app.snapshot);if(host_error!=GH_HOST_OK)break;
@@ -1781,6 +1793,9 @@ static int run_native_application(int argc,char **argv)
 #endif
 #ifdef GH_NATIVE_STARTUP_QA
             const bool qa_skip_drawing=qa_draw_skip.contains(app.snapshot.ticks);
+            if(qa_pad_tape.enabled&&app.qa_skip_geometry!=qa_skip_drawing){
+                std::fprintf(stderr,"Diagnostic geometry interval lost tick alignment.\n");result=5;break;
+            }
             if(qa_skip_drawing){
                 if(!app.snapshot.scene_frame_ready||app.snapshot.game_state!=4||app.snapshot.current_room==0x20||app.display_pending){
                     std::fprintf(stderr,"QA draw skip reached non-gameplay or pending display boundary.\n");result=5;break;
