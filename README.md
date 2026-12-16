@@ -9,6 +9,24 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Windows reached the second R105 wave on `47dbe204`.** A hidden, muted
+Direct3D 11 run started New Game with an empty card, cleared the 12-enemy
+gate in R100, crossed R003 and fought the opening group in R105. Twenty
+consecutive presented frames (30,412–30,431) show two reinforcements
+leaving the lift. The same route on CPU also recorded the transformation
+of a defeated enemy into a 330 HP demon.
+
+The CPU and Windows logs agree on 22,144 R100 player updates and all
+3,192 R105 input samples consumed before Gene died at tick 30,708.
+The remaining 720 planned inputs went unused. The run ended at the
+31,590 tick limit without a graphics error. This verifies the route up to
+death. Clearing R105 and playing through the game remain open.
+
+**Later CPU checks on `eb1f2e98`.** The demon's projectile can hit two
+other types of enemy. Separate replays recorded HP dropping from 124 to
+104 and from 50 to 30. Two further checks exercised a reinforcement
+attacking directly from idle. These checks use recorded input.
+
 **R105 combat on `49a2f5c4`.** Two CPU replays started New Game with an
 empty memory card, cleared the 12-enemy gate in R100 and crossed R003.
 Both cleared the opening group in R105 and reached the next reinforcements.
@@ -345,6 +363,19 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**`47dbe204` 版 Windows 程序到达 R105 第二波战斗。** 隐藏、静音的 Direct3D 11
+程序从空存档开始新游戏，击败 R100 的 12 名敌人，经过 R003，打完 R105 首批敌人。
+连续 20 帧实际呈现的画面（场景帧 30,412 至 30,431）中，两名增援跑下升降台。
+同路线的 CPU 回放也记录到一名被击败的敌人变成了有 330 点生命的恶魔。
+
+两端在 R100 的 22,144 次玩家更新和 R105 实际读取的 3,192 次输入全部一致。
+主角在第 30,708 步死亡，后续预录的 720 条输入未使用。程序到第 31,590 步按测试
+上限退出，没有图形错误。本次只验证到主角死亡，仍未验证通过 R105 和完整游戏流程。
+
+**`eb1f2e98` 版的后续 CPU 测试。** 恶魔的投射物可以打中另外两类敌人。两次回放
+分别记录到生命值从 124 降至 104、从 50 降至 30。另两次测试验证了增援从待机直接
+出招。这些测试都使用预录输入。
 
 **`49a2f5c4` 版的 R105 战斗。** 两条 CPU 回放都从空存档开始新游戏，在 R100
 击败 12 名敌人后经过 R003。两次都打完了 R105 首批敌人，遇到下一批增援。

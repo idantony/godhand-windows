@@ -7,6 +7,30 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 Windows lift and projectile damage, 2026-12-16
+
+- Continue in one conversation from W. Match the source commit, input
+  hashes, executable and log receipts before using prior evidence. The
+  Windows pair D/live306p and D/direct306p is 47dbe204. Read
+  D/direct306p/paired-death-prefix.json. The first of 20 captures is
+  scene.rgba, then scene.scene-30413.rgba through 30431. The lift and
+  two reinforcements are visible. At 30708 the player had zero HP.
+  All 720 future tape rows remained unused. Retain strict coverage as
+  the default for full replays.
+- Batch 315 at eb1f2e98 passed 29 tests and five historical control
+  comparisons. Compare D/room-bundle-315.json
+  with 306 and use the matching short probe to check the next change.
+  D/fixture-dFollow315 passed the 648 to 21A538 transition. In
+  D/fixture-againV315 the 3BE projectile reduced stamp 5 to 104 HP.
+  After stamp 8 attacked, a registered 30A stopped at 18C580 with
+  the player already dead. Prioritize a live route. D/fixture-dLong315
+  reproduced the same 20A178 as 312 at tick 30370. The player still had
+  18 HP and exhaustion 2A power 5 arrived on a mirrored 9D0 at 4 HP.
+- To check sibling attacks, validate the registered actor, its own
+  completed MOT/SEQ pair and the live sender from the Take ledger.
+  Use the saved source only up to the release. After the bind compare
+  the installed reaction and the saved actual hit power.
+
 ## R105 transformation and reinforcements, 2026-12-16
 
 - Use the single active worktree W and the shared build pair. Batch 296

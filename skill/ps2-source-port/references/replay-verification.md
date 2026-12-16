@@ -1,5 +1,22 @@
 # Replay verification
 
+## Distinguish a death from a missing input
+
+Keep the original controller tape and both immutable traces. A post-opening
+Move can span a pause. Compare every sampled pad and offset before deciding
+that a tape ended early. Run `tools/verify-r100-device-case.py` with
+`--cpu`, `--device` and a fresh `--output` first. Only investigate a
+death when the strict check reports incomplete room input coverage.
+
+For an observed death repeat with `--death-prefix` and a separate output.
+The result `verified-device-death-prefix` covers the consumed inputs only.
+Every missing Move must form a consecutive suffix in the same room. The
+last live device observation must match the paired pad sample. Require
+each subsequent tick through the cap with zero HP and death state 2.
+Reject interrupted logs, revivals, skipped controls inside a live Move
+and room changes. Report unused rows separately. The final R100 player
+sample in the report does not describe the player's HP in a later room.
+
 ## Compare a native crash with a clean replay
 
 If the executable has no matching PDB, preserve the exact executable,
