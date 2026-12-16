@@ -371,6 +371,43 @@ static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
 
 /* Real EMS/model owners with an explicit post-Take continuation. No claim
  * that manually prepared contact fields are a physical collision producer. */
+static int balcony_strike_ledger(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_title_player *actor)
+{
+    gh_enemy_ems_live live={0};uint32_t handle;
+    CHECK(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
+        !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+    gh_enemy_actor *enemy=live.enemy202;uint8_t *p=actor->view.bytes;
+    gh_hitarea_object *body=&enemy->hitareas.units[0];
+    CHECK(body->size>=0x64&&body->state==init&&actor->view.size>=0x1980);
+    uint8_t saved[0x1980],saved_body[0x64],heat=init->heat[0x10];
+    memcpy(saved,p,sizeof(saved));memcpy(saved_body,body->bytes,sizeof(saved_body));
+    gh_title_player_view *last=init->hitarea_native->last_hit_actors[body->index];
+    uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player={0};
+    CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+    memcpy(raw+0x2fe,&(uint16_t){0x100},2);
+    init->heat[0x10]=0;
+    static const uint32_t powers[]={3,4,6,12};
+    for(unsigned i=0;i<4;i++){
+        const uint32_t power=powers[i];
+        init->hitarea_native->last_hit_actors[body->index]=&player;
+        memcpy(body->bytes+0x40,&(uint32_t){0},4);
+        memcpy(body->bytes+0x44,&(uint16_t){power>=6?10:0x64},2);
+        memcpy(body->bytes+0x46,&(uint16_t){power==12?0x12:7},2);
+        memcpy(body->bytes+0x4c,&power,4);
+        memcpy(body->bytes+0x60,&(uint32_t){3},4);
+        memcpy(p+0x548,&(uint16_t){322},2);memcpy(p+0x54a,&(uint16_t){322-power},2);
+        memcpy(p+0x17ac,&(uint32_t){322},4);memcpy(p+0x17b4,&power,4);
+        CHECK(gh_enemy_balcony_strike_post(enemy,&player));
+        --p[0x17ac];CHECK(!gh_enemy_balcony_strike_post(enemy,&player));++p[0x17ac];
+        ++body->bytes[0x44];CHECK(!gh_enemy_balcony_strike_post(enemy,&player));--body->bytes[0x44];
+        init->hitarea_native->last_hit_actors[body->index]=&actor->view;
+        CHECK(!gh_enemy_balcony_strike_post(enemy,&player));
+    }
+    init->hitarea_native->last_hit_actors[body->index]=last;init->heat[0x10]=heat;
+    memcpy(p,saved,sizeof(saved));memcpy(body->bytes,saved_body,sizeof(saved_body));
+    return 0;
+}
+
 static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state *init,
     const uint8_t *elf,size_t elf_size,unsigned stamp)
 {
@@ -1113,6 +1150,7 @@ int main(int argc,char **argv)
         p[0x1650]=24;
         CHECK(!gh_enemy_ems_r103_em00_take_model(owner,&actor->view));
         p[0x1650]=10;
+        CHECK(!balcony_strike_ledger(owner,init,actor));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,60,0x3f,UINT32_MAX,0,0x3f800000,60,80));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));
     }

@@ -3080,6 +3080,7 @@ static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int balcony_attack_sample(const gh_enemy202_move *,const uint8_t *);
+static int registered_balcony_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int registered_exchanged_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_default_grab_motion(const gh_enemy202_move *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
@@ -3238,8 +3239,13 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&bound_recovery_row(s,0x1b8)&&
         card_attack_ended(return_motion,p,61,0x10);
     /* Retain the actual completed original invocation across frame resets. */
-    const int registered_reaction_return=s->pending_ai_pc==0x24da80&&s->state1_phase==13&&
-        mode==0x0101&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
+    const int balcony_square_return=s->pending_ai_pc==0x24c3c8&&mode==1&&s->state1_phase==13&&
+        registered_balcony_unarmed(s,p)&&(word(p+0x17b4)==3||word(p+0x17b4)==4||word(p+0x17b4)==6)&&
+        word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
+        (bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8))&&card_attack_ended(return_motion,p,11,0);
+    const int registered_reaction_return=(balcony_square_return||
+        (s->pending_ai_pc==0x24da80&&mode==0x0101&&s->state1_phase==13))&&
+        p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
         completed_registered_motion_call(s,0,2,p[0x17c3]?2u:0u);
     const int registered_counter_return=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
         mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
@@ -5316,7 +5322,8 @@ static int balcony_attack_sample(const gh_enemy202_move *s,const uint8_t *p)
         return completed_interval_sample(m,p,6);
     if(!completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
     return (bound_recovery_row(s,0x18c)&&m->motion.frames==31&&completed_interval_sample(m,p,4))||
-        (bound_recovery_row(s,0x150)&&m->motion.frames==45&&completed_interval_sample(m,p,5));
+        (bound_recovery_row(s,0x150)&&m->motion.frames==45&&completed_interval_sample(m,p,5))||
+        (bound_recovery_row(s,0x1ac)&&m->motion.frames==51&&completed_interval_sample(m,p,4));
 }
 
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
@@ -13026,6 +13033,13 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
     /* Opening a C1 clears the previous original_call before its effects
      * are released. The BIND retry validates the outstanding call instead. */
     if(card){
+        /* 20D398 can interrupt the newly bound 24DA80 recoil. The
+         * refund restores the saved HP but leaves the same Give12. */
+        if(registered_balcony_unarmed(s,p)){
+            if(rank!=3||entry->b.init->heat[0x10]||!gh_enemy_em27_triangle_take(s->enemy,p))return 0;
+            return s->substate67_motion.active||((bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
+                completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&completed_interval_sample(s->runtime.motion,p,1));
+        }
         if(rank!=2||entry->b.init->heat[0x10])return 0;
         return s->substate67_motion.active?gh_enemy_em27_triangle_take(s->enemy,p):
             gh_enemy_em27_counter_sample(s->enemy,p);
@@ -13058,7 +13072,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
          (arena_em00_unarmed(s,p)&&gh_actor_motion_registered_arena_md0_counter(&motion->b)));
     /* The TXE changes 200 to 227. 43B5C4 and 43B7CC select the same
      * 23E784 draw and 23EE04 exit as unarmed EM00. */
-    const int card=actor->size>=0x1898&&registered_unarmed16_owner(s,p)&&
+    const int card=actor->size>=0x1898&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p))&&
         gh_enemy_em27_wave_counter_owner(motion->b.model);
     const int registered_counter=boss||em00||card;
     /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.

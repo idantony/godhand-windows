@@ -46,14 +46,14 @@ static int md0_front_square_sample(const gh_actor_motion *s)
  const uint8_t *p=root->bytes,*data=s->b.resource;const size_t n=s->b.resource_bytes;
  if(!p||!data||n<0x2e0||!m->parts_ready||m->native_identity!=m||!m->work||m->work!=s->b.work||
     root->size<0x17c4||root->original_vtable214!=0x4479c8||
-    rd(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x202||rd(p+0x2f4)!=0x00010001||
+    rd(p+0x214)!=0x4479c8||rd(p+0x2f4)!=0x00010001||
     !half(p+0x54a)||half(p+0x54a)>=0x8000||
     (rd(p+0x17b4)!=3&&rd(p+0x17b4)!=4&&rd(p+0x17b4)!=6)||p[0x17c3]||
     s->flags||s->start_frame_bits||s->blend_frames!=2||!s->sequence_valid||
     s->motion.bytes!=data||s->motion.size!=n||s->motion.flags)return 0;
- const int west=m->work->room==0x100&&rd(p+0x564)==0x200&&half(p+0x640)==8&&
+ const int west=half(p+0x2fe)==0x202&&m->work->room==0x100&&rd(p+0x564)==0x200&&half(p+0x640)==8&&
     p[0x1650]==5&&!rd(p+0x16c4);
- const int exchanged=m->work->room==0x105&&gh_enemy_entry_model_is_r105_em27(m)&&
+ const int exchanged=(gh_enemy_entry_model_is_r105_em27(m)||gh_enemy_entry_model_is_r103_balcony(m))&&
     m->motion_owner==s&&data==m->enemy_entry->resource.bytes&&n==m->enemy_entry->resource.file_extent&&
     !rd(p+0x6ec)&&rd(p+0x17ac)==half(p+0x54a)+rd(p+0x17b4);
  if(!west&&!exchanged)return 0;
@@ -258,6 +258,7 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(kind==0x220&&dependency==0x220&&rd(p+0x2f4)==0x10001u&&
     gh_actor_motion_bound_transform_front(s,0))return admitted|8u;
  if(model->work&&model->work->room==0x103){
+  if(kind==0x204&&dependency==0x227&&md0_front_square_sample(s))return admitted|8u;
   if(kind==0x204&&dependency==0x20a&&rd(p+0x2f4)==0x10001u&&
      gh_actor_motion_bound_arena_md2_front(s))return admitted|8u;
   if(kind==0x204&&model->root.original_vtable214==0x4479c8&&

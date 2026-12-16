@@ -889,7 +889,10 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
     (power!=6&&power!=8&&power!=12)||word(p+0x17ac)!=half(p+0x54a)+power||
     !s->enemy||s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
     invalid_registered_motion_witness(s))return 0;
- if(gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)){
+ if(registered_balcony_unarmed(s,p)){
+    if(power!=12)return 0;
+    if(!p[0x2f6])return gh_enemy_balcony_strike_post(s->enemy,s->player);
+ }else if(gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)){
     if(!gh_enemy_entry_has_exchange_item(s->runtime.entry)||!registered_unarmed16_owner(s,p))return 0;
     if(!p[0x2f6])return gh_enemy_r105_strong_square_post(s->enemy,s->player);
  }else{
@@ -1085,14 +1088,20 @@ static int twin_evade_recoil(const gh_enemy202_move *s,const uint8_t *p)
 /* 43DB40 maps runtime EM27 and EM00 to 24C574. At entry the
  * interrupted combo is still live. After C1 the new 2D0/2D8 row
  * supplies the identity, even while the attached sound is pending. */
-static int r105_combo_front(const gh_enemy202_move *s,const uint8_t *p)
+static int em27_combo_front(const gh_enemy202_move *s,const uint8_t *p)
 {
- const gh_enemy_entry *e=s->runtime.entry;
  const unsigned power=word(p+0x17b4);
+ if(half(p+0x2f4)!=1||p[0x2f6]>1||p[0x2f7]||!positive_hp(p)||
+    (power!=3&&power!=4&&power!=6)||word(p+0x17ac)!=half(p+0x54a)+power)return 0;
+ if(registered_balcony_unarmed(s,p)){
+    if(!p[0x2f6]&&s->state1_phase<8)return gh_enemy_balcony_strike_post(s->enemy,s->player);
+    return (bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8))&&
+        completed_registered_motion_call(s,0,2,p[0x17c3]?2:0);
+ }
+ const gh_enemy_entry *e=s->runtime.entry;
  if(!s->enemy||e!=&s->enemy->entry||!e->b.work||e->b.work->room!=0x105||
     !registered_motion(&s->runtime)||!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
-    !gh_enemy_entry_has_exchange_item(e)||word(p+0x6ec)||half(p+0x2f4)!=1||p[0x2f6]>1||p[0x2f7]||
-    (power!=3&&power!=4&&power!=6)||!positive_hp(p)||word(p+0x17ac)!=half(p+0x54a)+power)return 0;
+    !gh_enemy_entry_has_exchange_item(e)||word(p+0x6ec))return 0;
  if(p[0x2f6]||s->state1_phase>=8)
     return bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8);
  return gh_enemy_r105_combo_sample(s->enemy);
@@ -1170,7 +1179,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         p[0x2f6]<=3&&!p[0x2f7]&&!word(p+0x6ec)&&word(p+0x17b4)==3&&
         registered_motion(runtime)&&gh_effect_registered_r101_em27_short_owner(
             &owner->initialize.model.model,&owner->object.view);
-    const int r105_square_rear=!triangle&&((!p[0x2f6]&&r105_combo_front(s,p))||r105_rear_square_call(s,p));
+    const int r105_square_rear=!triangle&&((!p[0x2f6]&&em27_combo_front(s,p))||r105_rear_square_call(s,p));
     if(!triangle&&s->state1_phase>=32&&s->state1_phase<=40&&
        gh_enemy_entry_model_is_r105_em27(runtime->motion->b.model)&&!r105_square_rear)
         return stop(s,0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1307,7 +1316,7 @@ resume_drop:
                 const uint32_t offset=(dependency==0x200||dependency==0x227)?0x2e0u:0x784u;
                 s->reaction_resource_offset=equipped?0x784u:offset+(random&1u)*8u;
             }else if(boss_square)s->reaction_resource_offset=(random&1u)?0x1238:0x1240;
-            else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||r105_combo_front(s,p))
+            else if(dependency==0x200||r102_east_em27(work,p)||r101_scenery_enemy(work,p)||r101_arena_em27(work,p)||em27_combo_front(s,p))
                 s->reaction_resource_offset=(random&1u)?0x2d0:0x2d8;
             else s->reaction_resource_offset=(random&1u)?0x774:0x77c;
             s->state1_phase=r104?29:7;

@@ -866,11 +866,37 @@ int gh_enemy_em27_triangle_take(const gh_enemy_actor *enemy,const uint8_t *p)
     if(!registered_em27_contact_owner(enemy,p))return 0;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];const gh_title_player_view *player=NULL;
     const unsigned heat=enemy->entry.b.init->heat[0x10];
+    const int balcony=gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
     return heat<=1&&!gh_hitarea_object_last_hit_actor(body,&player)&&
-        registered_player_take_mode(enemy,body,player,0x202,heat)&&
+        registered_player_take_mode(enemy,body,player,balcony?0x204:0x202,heat)&&
         half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
         (!heat||((word(player->bytes+0x15f4)&0x10u)&&registered_card_triangle_sample(enemy,p,
             (word(p+0x2f4)==0x101u||word(p+0x2f4)==0x701u)?CARD_REACTION:CARD_INCOMING)));
+}
+
+static int square_combo_packet(const gh_hitarea_object *);
+
+/* The two deferred actors share the original EM27 damage selectors.
+ * Keep the incoming Give on their actual EM04 body and require PL00 as
+ * the recorded source even when the attack motion has advanced. */
+static int balcony_player_strike(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    if(!gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)||
+       !registered_em27_contact_owner(enemy,p)||!registered_player_take_mode(enemy,body,player,0x204,0))return 0;
+    const uint16_t effect=half(body->bytes+0x46);
+    return (effect==0x12&&gh_enemy_em27_triangle_take(enemy,p))||
+        square_combo_packet(body);
+}
+
+int gh_enemy_balcony_strike_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    if(!enemy||!balcony_player_strike(enemy,player))return 0;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const unsigned power=word(p+0x17b4),hp=half(p+0x54a);
+    return hp&&power==word(enemy->hitareas.units[0].bytes+0x4c)&&
+        word(p+0x17ac)==hp+power&&word(p+0x17ac)<=half(p+0x548);
 }
 
 static int registered_md2_player_contact(const gh_enemy_actor *enemy,
@@ -1694,6 +1720,7 @@ int gh_enemy_em27_wave_counter_owner(const gh_actor_model *m)
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
  const gh_enemy_entry *e=m->enemy_entry;
  const uint8_t *p=m->root.bytes;
+ if(gh_enemy_entry_model_is_r103_balcony(m))return p[0x17c3]<=1&&p[0x17b8]==2;
  return p==e->object.view.bytes&&word(p+0x564)==0x227&&half(p+0x2fe)==0x202&&
     half(p+0x640)==e->request.entry_number&&p[0x17c3]<=1&&p[0x17b8]==2&&
     ((m->work->room==0x101&&gh_effect_registered_r101_em27_short_owner(m,&e->object.view))||
@@ -3086,6 +3113,8 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
         word(view->bytes + 0x214) != view->original_vtable214 ||
         (half(view->bytes+0x2fe)!=0x202&&!r103_arena_punch_target(enemy,word(view->bytes+0x564))&&
          !r103_arena_em0a(enemy,view->bytes)&&!r103_boss_player_strike_target(enemy,view->bytes)&&
+         !(balcony_player_strike(enemy,player)&&power==(int32_t)(word(enemy->hitareas.units[0].bytes+0x4c)*
+             ((half(view->bytes+0x3ac)&0x100u)?2u:1u)))&&
          !r104_player_punch(enemy,view->bytes,7)&&
          !(power==25&&back_circle_contact(enemy,player,0x0f))&&
          !(r200_em1a_triangle(enemy,view->bytes)&&power==12&&
@@ -6446,8 +6475,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
         registered_r103_md2_take_owner(enemy,body,player)&&
         arena_motion_sample(&enemy->motion.motion,p,0x8f0,10,4,0x800);
-    const int pressure_cue=r105_pressure||md2_pressure;
-    const int selector_two_pressure=r105_pressure||card_triangle||card_turn||
+    /* EM04/MD0 keeps selector 2 after TXE0. At rank 3 both 07 and
+     * 12 use the common 20A7D0 threshold and 20CEC4 low-four-bit draw. */
+    const int balcony_strike=dependency==0x227&&rank==3&&balcony_player_strike(enemy,player);
+    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike;
+    const int selector_two_pressure=balcony_strike||r105_pressure||card_triangle||card_turn||
         card_exhaustion||card_activation||(effect==7&&registered_card_square_motion(enemy,p));
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
@@ -6463,6 +6495,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return stop(frontier,0x20a178);
     }
     const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||lethal_follow||landed_em27||card_triangle||
+        balcony_strike||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&
@@ -7800,9 +7833,10 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (registered_md2_amplified_post(enemy,body,amplified_source,0)||
          gh_enemy_md2_heat_reaction(enemy,amplified_source)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
+    const int balcony_square=effect==7&&gh_enemy_balcony_strike_post(enemy,amplified_source);
     const int r105_square=effect==7&&(r105_combo_square(enemy,p,body,amplified_source,R105_DAMAGE)||
         r105_expired_counter_take(enemy,p,body,amplified_source,1));
-    if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !body_collateral &&
+    if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !balcony_square && !body_collateral &&
          !registered_em02_combo_post(enemy,p,effect) && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
          !r100_stamp20(enemy, p) && !stamp8_square && !triangle && !heat_contact && !back_circle && !standing && !room_unarmed_punch(enemy, p, effect) &&
          !em03_punch(enemy, p, effect) && !original_em27_punch(enemy, p, effect) &&
@@ -8328,7 +8362,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         return stop(frontier, 0x271d7c);
     const int charge_body=call->effect==0x2f&&!manager_active&&!amplified&&
         reaction==(dependency==0x20a?0x1101:0x0301)&&!p[0x2f6]&&!p[0x2f7]&&registered_em0a_body_take(enemy,0x2f);
-    if ((!r105_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
+    const int balcony_square=take_effect==7&&!call->effect&&reaction==1&&
+        gh_enemy_balcony_strike_post(enemy,player);
+    if ((!r105_square && !balcony_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&
             !standing &&
