@@ -2032,7 +2032,7 @@ static int attached_front_sample(const gh_enemy_actor *enemy,const uint8_t *p,in
 
 /* A retained Give12 can have less HP left than its damage. 20A524
  * stores that positive remainder and 28FB88 clamps the result to zero. */
-static int attached_front_finish(const uint8_t *p)
+static int attached_clamped_hit(const uint8_t *p)
 {
  const unsigned saved=word(p+0x17ac);
  return !half(p+0x54a)&&saved&&saved<=12&&saved<=half(p+0x548)&&
@@ -2153,7 +2153,7 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     registered_em03_combo_sample(&enemy->entry,m,p,post||state==0x701?0:state))return 1;
  /* 431664 points at 20BBB0. Only 784/78C can supply this
   * interrupted front reaction to stun and impact after 20CA90. */
- if(state==0x0701u&&effect==0x12)return attached_front_finish(p)&&attached_front_sample(enemy,p,0);
+ if(state==0x0701u&&effect==0x12)return attached_clamped_hit(p)&&attached_front_sample(enemy,p,0);
  /* Keep the separately verified Heat activation on its clear interval. */
  return (post||state==0x00010101u)&&(effect==0x12||
     (word(p+0x16d0)==0x04200002u&&!half(p+0x3ac)))&&attached_front_sample(enemy,p,effect==0x12);
@@ -2189,6 +2189,7 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
     }
     if(word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01){
        const unsigned hp=half(p+0x54a),power=word(p+0x17b4),prior=word(p+0x17ac);
+       if(!hp&&word(p+0x2f4)==0x10701&&half(p+0x3ac)==4)return attached_clamped_hit(p);
        return hp&&prior<=half(p+0x548)&&(power==12||power==24)&&
           (prior==hp+power||(prior==hp&&half(p+0x17ca)==10));
     }
@@ -2197,7 +2198,7 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
     if(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600)return 1;
     if(half(p+0x3ac)&0x100u)return word(p+0x2f4)==0x701&&half(p+0x54a)&&
        word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548);
-    if(word(p+0x2f4)==0x0701)return attached_front_finish(p);
+    if(word(p+0x2f4)==0x0701)return attached_clamped_hit(p);
     if(p[0x2f6]==1)return word(p+0x16d0)==0x04200402u||word(p+0x17b4)==12||word(p+0x17b4)==10;
  }
  /* The D398 counter restores HP. Both committed results can be observed
@@ -2234,7 +2235,7 @@ int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_pla
        registered_em03_attached_triangle(enemy,p);
  }
  /* 20BBB0 also reaches this Move on a lethal 24DA80 retake. Keep
-  * attached_front_finish's pre-timer (10) witness exclusive to Take. */
+  * attached_clamped_hit's pre-timer (10) witness exclusive to Take. */
  const unsigned prior=word(p+0x17ac);
  return prior&&prior<=12&&prior<=half(p+0x548)&&word(p+0x17b4)==12&&
     gh_enemy_timers_held_weapon(&enemy->timers)&&registered_default_contact_profile(enemy,p,0x12,1)&&
@@ -6569,8 +6570,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x17ac)<=half(p+0x548)&&(call->phase<3?
           (half(p+0x54a)&&half(p+0x54a)<=24&&word(p+0x17ac)==half(p+0x54a)+24u):
           (!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=24&&call->effect==0x12));
-    const int front_finish=attached_hurt&&(call->phase<3?
-        (half(p+0x54a)&&half(p+0x54a)<=12):attached_front_finish(p));
+    const int last_kick=call->phase<3?(half(p+0x54a)&&half(p+0x54a)<=12):attached_clamped_hit(p);
+    const int front_finish=attached_hurt&&last_kick;
+    const int fall_finish=attached_airborne&&rank==3&&last_kick;
     if(attached&&word(p+0x2f4)==0x0701u&&
        (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2&&
          !(rank==3&&(attached_ground||(half(p+0x3ac)==0x900&&word(p+0x17b4)==24))))))
@@ -6585,7 +6587,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
-        (!front_finish&&!heat_finish&&!heat_ground&&(call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
+        (!front_finish&&!fall_finish&&!heat_finish&&!heat_ground&&(call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
          word(p+0x17ac)!=half(p+0x54a)+retake_damage||word(p+0x17b4)!=retake_power)))))
         return stop(frontier,0x20a178);
     const int opening_203 = attached19||(canonical_triangle&&(dependency==0x202||dependency==0x203))||
@@ -7357,12 +7359,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             rank==3&&live_arena_fall&&canonical_triangle&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
-        const int ordinary_fall=(live_arena_fall||clamped_md0_fall)&&canonical_triangle&&source==player&&
+        const int ordinary_fall=(live_arena_fall||clamped_md0_fall||fall_finish)&&canonical_triangle&&source==player&&
             (rank==1||rank==2||pursuit_fall||(rank==3&&attached_airborne))&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
             (behavior==0x04201002u||pursuit_fall||attached_airborne||(behavior==0x24201102u&&dependency==0x200&&
               enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
               registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&
-            status==0x08000000u&&((live_arena_fall&&attached_fall)||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
+            status==0x08000000u&&(fall_finish||(live_arena_fall&&attached_fall)||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
               (dependency==0x200&&!enemy->entry.initialize.model.occurrence&&
                !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&!enemy->timers.room_weapon_stage))&&
              p[0x17c3]<=1&&fall_motion->flags==2u*p[0x17c3]&&

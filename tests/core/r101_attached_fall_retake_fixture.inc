@@ -11,6 +11,23 @@ static int check_md1_retake(gh_enemy_actor *enemy,gh_title_player_view *player,g
  gh_game_mt_seed_0030f2b0(&input,0xd8a9523du);
  for(unsigned i=0;i<10*624+358;i++)CHECK(!gh_game_mt_next_0030f348(&input,&draw));
  CHECK(input.index==358&&input.words[0]==909564390&&m->sequence_time==2);
+ /* A second Give12 can be lethal during SEQ4. 20DA68 sees saved HP
+  * even after clamping, so the selector must still consume its draw. */
+ for(unsigned hp=2;hp<=12;hp+=10){
+  *m=fall;memcpy(e,saved,sizeof(saved));memcpy(init->heat,heat,sizeof(heat));init->random=input;
+  e[0x16d1]|=2;memset(e+0x54c,0,4);memcpy(e+0x17ca,&(uint16_t){7},2);
+  memcpy(e+0x54a,&hp,2);memcpy(e+0x17ac,&(uint32_t){hp+12},4);memcpy(e+0x17b4,&(uint32_t){12},4);
+  gh_game_mt expected=input;
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw%6==2);
+  gh_enemy202_hit_call hit={0};
+  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc)&&hit.reacted&&hit.phase==5&&
+     word(e+0x2f4)==0x10701&&!death_half(e+0x54a)&&word(e+0x17ac)==hp&&word(e+0x17b4)==12&&
+     death_half(e+0x17ca)==10&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc));
+  hit.phase=9;
+  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10);
+ }
  /* Run the valid contact last and keep its real HP, heat and MT. */
  for(int rank=3;rank>=1;rank-=2)for(int fault=8;fault>=0;fault--){
   *m=fall;memcpy(e,saved,sizeof(saved));memcpy(init->heat,heat,sizeof(heat));init->random=input;

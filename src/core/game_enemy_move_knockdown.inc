@@ -13,7 +13,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
        !half(p+0x54a)&&p[0x2f6]==1&&
        /* 25FE98 has no dependency test. The issued 5E0/5E8 owns
         * a lethal MD0/MD1 landing after its Give packet has expired. */
-       (registered_md2_knockdown(s,p)||registered_room363_fall(s,p)||
+       (registered_md2_knockdown(s,p)||registered_md1_combo_fall(s,p)||registered_room363_fall(s,p)||
         (s->wait_resource.owner&&registered_unarmed_fall(s,p))||
         (registered_default_zero_hp_fall(s,p)&&registered_default_fall_call(s,p)))&&
        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){

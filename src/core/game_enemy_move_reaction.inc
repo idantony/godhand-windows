@@ -1787,6 +1787,7 @@ static gh_actor_motion_status disable_transform_take(gh_enemy202_move *s)
 }
 
 static int registered_md2_knockdown(const gh_enemy202_move *,const uint8_t *);
+static int registered_md1_combo_fall(const gh_enemy202_move *,const uint8_t *);
 
 /* Only the fixed dependency path is bound here. The resource and prepared
  * request belong to the running parent across a suspended factory call. */
@@ -1806,18 +1807,21 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
     gh_game_init_state *manager=entry->b.init;
     *original_return=0;
     if(!s->pending_transform_resource){
-        /* 25FE70 admits one live devil at ranks 1 and 2. 25FEC0
+        /* 25FE70..90 allows one live devil through rank two, then two. 25FEC0
          * excludes the devil family, independent of the parent model. */
         const unsigned rank=heat_category(s);
+        const int md1=word(p+0x564)==0x203&&caller_flags==0x01000000&&
+            s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&!half(p+0x54a)&&
+            (half(p+0x3ac)&0x10u)&&registered_md1_combo_fall(s,p)&&completed_fall_sample(s->runtime.motion,p);
         const int md2=word(p+0x564)==0x20a&&caller_flags==0x01000000&&
             entry->b.work&&entry->b.work->room==0x105&&!half(p+0x54a)&&
             (md2_exhaustion_landed(s,p)||(s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&
              registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
         if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
            entry->object.view.bytes!=p||!entry->published||!registered_motion(&s->runtime)||
-           entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2)||
+           entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2&&!md1)||
            !(word(p+0x16d0)&0x200u)||(word(p+0x16d4)&0x1000000u)||
-           manager->enemies[0x53e]||(rank!=1&&rank!=2))
+           manager->enemies[0x53e]||(rank!=1&&rank!=2&&rank!=3))
             return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t total=0;
         for(uint32_t dep=0x220;dep<=0x223;++dep){
@@ -1826,7 +1830,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
                 return stop(s,0x2919c0,GH_ACTOR_MOTION_UNSUPPORTED);
             total+=count;
         }
-        if(total)return GH_ACTOR_MOTION_OK;
+        if(total>=(rank>2?2u:1u))return GH_ACTOR_MOTION_OK;
         uint32_t kind,frontier=0;
         if(gh_enemy_transform_ready_kind_0025ff90(entry->b.room_objects,&entry->b.resources,&kind,&frontier))
             return stop(s,frontier,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1839,7 +1843,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         /* 26004C consumes one draw. 2600E0..260108 replaces the random
          * kind with 220 for rooms 101..105 below rank 5. */
         const unsigned rank=heat_category(s);
-        if(entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2))
+        if(entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3))
             return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t flags=caller_flags;
         if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
