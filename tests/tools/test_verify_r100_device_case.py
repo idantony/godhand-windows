@@ -22,6 +22,45 @@ class DeviceEvidence(unittest.TestCase):
 
 
 class RoomInputs(unittest.TestCase):
+    def test_death_prefix_requires_complete_live_moves_and_continuous_death(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tape, cpu, device = root / 'tape.csv', root / 'cpu.log', root / 'device.log'
+            header = 'tick,move,buttons,left_x,left_y,right_x,right_y,connected,left_trigger,right_trigger,room\n'
+            head = '1,2,0,0,0,0,0,1,0,0,256\n15,4,0,0,0,0,0,1,0,0,261\n'
+            tail = '16,5,512,0,0,0,0,1,0,0,261\n17,6,0,0,0,0,0,1,0,0,261\n'
+            tape.write_text(header + head + tail)
+            sample = dict(room=261, tick=15, move=4, offset=0, hp=3, scene=10,
+                          pad=[0, 0, 0, 0, 0, 1, 0, 0])
+            live = 'QA_ROOM_PAD_STATE ' + json.dumps(sample) + '\n'
+            cpu.write_text(live)
+
+            def native(tick, hp, room=261):
+                player = dict(ready=1, hp=hp, updates=tick-11, state=[1 if hp else 2])
+                return 'NATIVE_INPUT ' + json.dumps(dict(tick=tick, room=room, player=player, scene_serial=tick-5)) + '\n'
+
+            good = live + native(15, 3) + native(16, 0) + native(17, 0)
+            device.write_text(good)
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                VERIFY.compare_room_inputs(tape, cpu, device)
+            def partial():
+                return VERIFY.compare_room_inputs(tape, cpu, device, death_end_tick=17)
+            result = partial()
+            self.assertEqual(result['moves'], 1)
+            self.assertEqual(result['death_prefix']['unused_rows'], 2)
+            self.assertEqual(result['death_prefix']['first_dead_tick'], 16)
+            for bad in (native(16, 1) + native(17, 0), native(16, 0), native(17, 0),
+                        native(16, 0) + native(17, 3), native(16, 0) + native(17, 0, 262)):
+                device.write_text(live + native(15, 3) + bad)
+                with self.assertRaises(ValueError):
+                    partial()
+            device.write_text(good)
+            for bad in (tail.replace('16,5,', '16,4,'), tail.splitlines(True)[1],
+                        tail.replace(',261', ',262')):
+                tape.write_text(header + head + bad)
+                with self.assertRaises(ValueError):
+                    partial()
+
     def test_post_opening_coverage_and_held_controls(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

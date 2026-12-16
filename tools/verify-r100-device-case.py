@@ -33,7 +33,39 @@ def compare_sound_exit(reference, device):
                 polls=len(expected), cpu=expected, device=actual)
 
 
-def compare_room_inputs(tape, reference, device):
+def death_tail(device, final, missing, end_tick):
+    """Explain a strict suffix only. No unconsumed Move counts as verified."""
+    room, move, tick = final['room'], final['move'], final['tick']
+    require(final['hp'] > 0 and end_tick > tick and
+            all(key == (room, move + i) for i, key in enumerate(missing, 1)),
+            'missing inputs are not a contiguous same-room suffix')
+    expected = tick
+    previous = move
+    with device.open('rb') as log:
+        for line in log:
+            if not line.startswith(b'NATIVE_INPUT '):
+                continue
+            row = json.loads(line.partition(b' ')[2])
+            if row['tick'] < tick:
+                continue
+            player = row['player']
+            require(row['tick'] == expected and row['room'] == room and player['ready'] == 1,
+                    'gap or room change in death observations')
+            if expected == tick:
+                require(player['hp'] == final['hp'] and player['updates'] == move and
+                        row['scene_serial'] == final['scene'], 'last live sample differs')
+            else:
+                require(player['hp'] == 0 and player['state'][:1] == [2] and
+                        previous <= player['updates'] <= previous + 1, 'unproven death suffix')
+            previous = player['updates']
+            expected += 1
+    require(expected == end_tick + 1, 'incomplete death observations')
+    return dict(room=room, last_live_move=move, last_live_tick=tick,
+                first_dead_tick=tick+1, last_observed_tick=end_tick,
+                unused_moves=len(missing), unused_rows=sum(map(len, missing.values())))
+
+
+def compare_room_inputs(tape, reference, device, *, death_end_tick=None):
     """Check each requested post-opening Move and the controls held across pauses."""
     with tape.open(encoding='ascii') as rows:
         if not rows.readline().rstrip().endswith(',room'):
@@ -61,12 +93,15 @@ def compare_room_inputs(tape, reference, device):
                 'unexpected room input or pause offset')
         counts[key] = offset + 1
         last_tick = sample['tick']
-    require(all(counts.get(key, 0) >= len(values) for key, values in controls.items()),
-            'incomplete room input coverage')
-    return dict(moves=len(counts), samples=len(samples), rooms=sorted({room for room, _ in counts}))
+    result = dict(moves=len(counts), samples=len(samples), rooms=sorted({room for room, _ in counts}))
+    missing = {key: values for key, values in controls.items() if counts.get(key, 0) < len(values)}
+    if missing:
+        require(death_end_tick is not None and samples, 'incomplete room input coverage')
+        result['death_prefix'] = death_tail(device, samples[-1], missing, death_end_tick)
+    return result
 
 
-def verify(reference, device):
+def verify(reference, device, *, death_prefix=False):
     launch = cpu.read(device / 'launch.json')
     require('--qa-skip-draw-ticks' not in launch['command'], 'diagnostic draw skips cannot verify a full device replay')
     gpu = cpu.read(device / 'verification.json')
@@ -115,7 +150,12 @@ def verify(reference, device):
     audio = compare_sound_exit(reference / 'stderr.log', device / 'stderr.log')
     expected = trace.samples(reference / 'stderr.log')
     actual = trace.samples(device / 'stderr.log')
-    room_inputs = compare_room_inputs(reference / 'pad-tape.csv', reference / 'stderr.log', device / 'stderr.log')
+    room_inputs = compare_room_inputs(reference / 'pad-tape.csv', reference / 'stderr.log', device / 'stderr.log',
+                                      death_end_tick=term['ticks'] if death_prefix else None)
+    partial = room_inputs and 'death_prefix' in room_inputs
+    if partial:
+        require(term['frontier'] == '00000000' and int(term['room'], 16) == room_inputs['death_prefix']['room'],
+                'death prefix ended at a frontier or in another room')
     comparison = trace.compare(expected, actual)
     require(comparison['right_samples'] == comparison['left_samples'] == comparison['shared_updates'] and
             not comparison['first_difference_by_field'] and all(value['initial'] == 0 and
@@ -149,7 +189,7 @@ def verify(reference, device):
             require(path.stat().st_size == 512 * 448 * 4, 'incomplete RGBA readback')
             files[path.name] = cpu.digest(path)
     last_player_sample = actual[max(actual)]
-    return dict(status='verified-device-replay', build=launch['source_commit'], comparison=comparison,
+    return dict(status='verified-device-death-prefix' if partial else 'verified-device-replay', build=launch['source_commit'], comparison=comparison,
                 sound_exit_waits=audio, room_inputs=room_inputs,
                 route=launch['route'], last_player_hp=last_player_sample['hp'][0],
                 last_player_sample={key: last_player_sample[key] for key in ('move', 'tick', 'scene', 'hp')},
@@ -163,10 +203,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cpu', type=Path, required=True)
     parser.add_argument('--device', type=Path, required=True)
+    parser.add_argument('--death-prefix', action='store_true',
+                        help='Report a distinct partial result for unused controls after a witnessed death')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     try:
-        proof = verify(args.cpu, args.device)
+        proof = verify(args.cpu, args.device, death_prefix=args.death_prefix)
         with args.output.open('x', encoding='utf-8') as stream:
             json.dump(proof, stream, indent=2)
             stream.write('\n')
