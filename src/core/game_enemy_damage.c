@@ -2657,6 +2657,12 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
          arena_motion_sample_flags(&enemy->motion.motion,p,0x388,5,2u*p[0x17c3],1,0x208))))):
      word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
      ((word(p+0x16d0)==0x04200002u||
+       /* Pursuit can retain 24200002 after the same SEQ100 double
+        * damage. Authenticate the incoming 150/18C instead of matching
+        * a room or relaxing the registered reinforcement profile. */
+       (word(p+0x16d0)==0x24200002u&&word(p+0x16c4)==2&&
+        (arena_motion_sample_flags(&enemy->motion.motion,p,0x150,10,2u*p[0x17c3],5,0x180)||
+         arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))||
        (reinforcement_md0(enemy,p)&&
         arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))&&
       word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&

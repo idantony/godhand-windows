@@ -1151,6 +1151,22 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     word(a+0x2f4)==0x701&&word(a+0x17b4)==24&&word(a+0x17ac)==74&&(word(a+0x548)>>16)==50);
   put(a+0x16d4,0x08000000);a[0x17b0]=14;a[0x17ca]=9;
   C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+  const uint32_t prior_mode=word(a+0x16c4);
+  put(a+0x16d0,0x24200002);put(a+0x16c4,2);
+  C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+  put(a+0x16c4,0);C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));put(a+0x16c4,2);
+  m->original_call.release_previous=0;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
+  m->original_call.release_previous=1;
+  const gh_actor_motion saved_attack=*m;
+  const uint32_t saved_frame=word(a+0x41c),saved_flags=word(a+0x3ac);
+  gh_actor_motion_call second_attack={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&second_attack,m,&m->b,word(resource->bytes+0x150),
+    word(resource->bytes+0x154),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&second_attack));
+  m->sequence_time=20;put(a+0x41c,0x41a00000);put(a+0x3ac,0x180);
+  C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+  put(a+0x3ac,0x900);C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
+  *m=saved_attack;put(a+0x41c,saved_frame);put(a+0x3ac,saved_flags);
+  put(a+0x16d0,0x24200102);put(a+0x16c4,prior_mode);
   m->original_call.candidate_offset+=4;
   C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
   m->original_call.candidate_offset-=4;
