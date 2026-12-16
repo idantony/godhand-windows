@@ -253,11 +253,7 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  if(mode==DODGE_INPUT&&!s->phase){
   const unsigned seq=h(p+0x3ac);
   const unsigned pressed=w(work+8);
-  /* 123AB8 allows the buffered face buttons together. After the close
-   * action and height tests the original checks 623, 622, then 621.
-   * An expired motion may already have cleared the packed state. */
-  const int buffered_attack=(seq&0x10u)&&(p[0x621]||p[0x622]||p[0x623])&&
-      !p[0x624]&&!(pressed&7u);
+  const int face=p[0x621]||p[0x622]||p[0x623];
   if(seq&0x40u){
    if(b->work->room==0x700)return fail(s,0x1169d8,GH_PLAYER_FRAME_UNSUPPORTED);
    if(w(work+0x5d8)&0x2000000u){
@@ -267,48 +263,21 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
     return transition(s,out,0,0);
    }
   }
-  /* Actual123AB8 requires bit10 before123AE0 tests the fresh R2 edge.
-   * Reuse123ACC's phase4 readiness/fallthrough even when the motion just
-   * ended and cleared packed state. Bit40 alone never opens this branch. */
-  const int mode_one_r2=(seq&0x10u)&&(pressed&2u);
-  if(buffered_attack||mode_one_r2)s->phase=4;
-  else if(seq&0x40u){
-   /* Original123AB8 enters123ACC only with SEQ10. A SEQ40-only
-    * frame retains early face-button buffers and continues to1240F8;
-    * this gate is shared by Heat, dodge and taunt callers. */
-   if((seq&0x10u)&&(pressed&1u||p[0x621]||p[0x622]||p[0x623]||p[0x624]))
+  /* 123AB8 gates both the fresh R2 check and buffered R1 by SEQ10.
+   * 123B14 consults stock before any face button or close-action scan.
+   * SEQ40 alone keeps these buffers intact and goes straight to 1240DC. */
+  if((seq&0x10u)&&(p[0x624]||(pressed&2u)||(face&&!(pressed&7u))))s->phase=4;
+  else{
+   if((seq&0x50u)==0x50u&&((pressed&1u)||face))
     return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
-   if(!b->auxiliary_bindings_known||b->aux_698||b->aux_6a0||w(p+0x698)||w(p+0x6a0))
-    return fail(s,0x1240f8,GH_PLAYER_FRAME_UNSUPPORTED);
-   if(gh_game_player_buffered_evade_00124110(p))return done(s,out,1);
-   put(p+0x15f4,w(p+0x15f4)|0x400u);
-   if(p[0x61e]){
-    if(!b->camera||!b->camera->constructed||!b->camera->identity)
-     return fail(s,0x138f88,GH_PLAYER_FRAME_UNSUPPORTED);
-    if(((uint32_t)b->camera->identity->mode&1u)&&w(b->camera->fields+0x520))return done(s,out,0);
-    const gh_player_frame_status status=gh_game_player_directional_dodge_00124154(&b->player->view,&pc);
-    return status?fail(s,pc,status):done(s,out,1);
-   }
-  }
-  if(!buffered_attack&&!mode_one_r2){
-   if(seq&0x10u){
-    put(p+0x15f4,w(p+0x15f4)|0x400u);
-    if(pressed&4u){
-     if(h(p+0x2f4)==0x400)return done(s,out,0);
-     return transition(s,out,4,0);
-    }
-   }
-   if((seq&0x40u)&&!w(p+0x698)&&!w(p+0x6a0))put(p+0x15f4,w(p+0x15f4)|0x100u);
-   if(!(seq&0x20u))return done(s,out,0);
-   put(p+0x15f4,w(p+0x15f4)|0x400u);
-   s->phase=8;
+   s->phase=16;
   }
  }
  if(mode==REACTION_INPUT&&!s->phase){
   if(!(h(p+0x3ac)&0x10u))return fail(s,0x123acc,GH_PLAYER_FRAME_ARGUMENT);
   /* Original123ACC keeps the same buffered Triangle dispatch as mode0;
    * the existing123F44 service supplies mode1's combo/SEQ20 readiness. */
-  if((w(work+8)&7u)||p[0x624])
+  if(w(work+8)&7u)
    return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
   s->phase=4;
  }
@@ -388,6 +357,42 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
   gh_player_frame_status e=gh_player_square_input_00123fc8(&b->player->view,b->save,b->init,mode!=IDLE_INPUT,&selected,&pc);
   if(e)return fail(s,pc,e);
   if(selected||mode!=IDLE_INPUT)return done(s,out,selected);
+ }
+ /* A rejected R1 or unready R2 resumes at 124098. Mode one still
+  * tests SEQ40, SEQ10 and SEQ20 separately before the movement tail. */
+ if(s->phase==7&&mode==DODGE_INPUT){
+  if((w(work+8)&1u)&&!b->aux_6a0&&!w(p+0x6a0)){
+   if(h(p+0x2f4)==0xa00)return done(s,out,0);
+   return transition(s,out,10,0);
+  }
+  s->phase=16;
+ }
+ if(s->phase==16){
+  const unsigned seq=h(p+0x3ac);
+  if(seq&0x40u){
+   if(!b->auxiliary_bindings_known||b->aux_698||b->aux_6a0||w(p+0x698)||w(p+0x6a0))
+    return fail(s,0x1240f8,GH_PLAYER_FRAME_UNSUPPORTED);
+   if(gh_game_player_buffered_evade_00124110(p))return done(s,out,1);
+   put(p+0x15f4,w(p+0x15f4)|0x400u);
+   if(p[0x61e]){
+    if(!b->camera||!b->camera->constructed||!b->camera->identity)
+     return fail(s,0x138f88,GH_PLAYER_FRAME_UNSUPPORTED);
+    if(((uint32_t)b->camera->identity->mode&1u)&&w(b->camera->fields+0x520))return done(s,out,0);
+    const gh_player_frame_status status=gh_game_player_directional_dodge_00124154(&b->player->view,&pc);
+    return status?fail(s,pc,status):done(s,out,1);
+   }
+  }
+  if(seq&0x10u){
+   put(p+0x15f4,w(p+0x15f4)|0x400u);
+   if(w(work+8)&4u){
+    if(h(p+0x2f4)==0x400)return done(s,out,0);
+    return transition(s,out,4,0);
+   }
+  }
+  if((seq&0x40u)&&!w(p+0x698)&&!w(p+0x6a0))put(p+0x15f4,w(p+0x15f4)|0x100u);
+  if(!(seq&0x20u))return done(s,out,0);
+  put(p+0x15f4,w(p+0x15f4)|0x400u);
+  s->phase=8;
  }
  if(s->phase==7){if(p[0x621]){if(p[0x61f]&&num(p+0x608)>2.3561945f)return fail(s,0x12c000,GH_PLAYER_FRAME_UNSUPPORTED);if(w(p+0x15f4)&0x8000)return transition(s,out,12,0);return fail(s,0x12c000,GH_PLAYER_FRAME_UNSUPPORTED);}if(w(work+8)&1){if(!p[0x2f4]&&p[0x2f5]==10)return done(s,out,0);return transition(s,out,10,0);}if(gh_game_player_buffered_evade_00124110(p))return done(s,out,1);
   put(p+0x15f4,w(p+0x15f4)|0x400);if(p[0x61e]){if(!b->camera||!b->camera->constructed||!b->camera->identity)return fail(s,0x138f88,GH_PLAYER_FRAME_UNSUPPORTED);if(((uint32_t)b->camera->identity->mode&1u)&&w(b->camera->fields+0x520))return done(s,out,0);

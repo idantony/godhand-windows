@@ -36,7 +36,7 @@ static void test_reaction_triangle(gh_room_pools *pools)
  const int rounds[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
  const uint16_t rooms[]={0x100,0x101,0x200};
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
- for(unsigned room=0;room<3;++room)for(unsigned round=0;round<4;++round)for(unsigned mode=0;mode<10;++mode){
+ for(unsigned room=0;room<3;++room)for(unsigned round=0;round<4;++round)for(unsigned mode=0;mode<11;++mode){
   uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},save[0x1f8]={0};gh_game_title_player player={0};gh_boot_work work={0};
   C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));player.view.alias_f0=raw+0xb0;
   memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,17);const gh_game_mt random=init->random;
@@ -44,20 +44,25 @@ static void test_reaction_triangle(gh_room_pools *pools)
   put(raw+0x5e0,mode==1?1u:0x00010001u);raw[0x622]=2;
   const uint16_t seq=mode==2?0x70:mode==4?0x40:0x50;memcpy(raw+0x3ac,&seq,2);
   put(save+0x1f4,mode==3?2:1);
-  if(mode==5)raw[0x623]=1;if(mode==7)raw[0x624]=1;if(mode==8)put((uint8_t *)&work+8,2);
+  if(mode==5)raw[0x623]=1;
+  if(mode==7||mode==10)raw[0x624]=1;
+  if(mode==8)put((uint8_t *)&work+8,2);
+  if(mode==10)save[0xa8]=2;
   gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
    .current_player=&player.view,.auxiliary_bindings_known=1,.save={mode==9?NULL:save,mode==9?0:sizeof(save)}},
    .targets={.pools=pools,.player=&player.view}};
   gh_player_idle_input call={0};int result=17;
   C(!fesetround(rounds[round]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);const int exceptions=fetestexcept(FE_ALL_EXCEPT);
   gh_player_frame_status status=gh_game_player_reaction_input_active_00123acc(&call,&b,&result);
-  if(mode==4||mode==6||mode==7||mode==8){
+  if(mode==4||mode==6||mode==8){
    C(status==(mode==4?GH_PLAYER_FRAME_ARGUMENT:GH_PLAYER_FRAME_UNSUPPORTED)&&
      call.frontier==(mode==6?0x123f44u:0x123accu)&&result==17&&w(raw+0x2f4)==0x00010101);
    const uint32_t flags=w(raw+0x15f4);const unsigned phase=call.phase;
    C(gh_game_player_reaction_input_active_00123acc(&call,&b,&result)==status&&
      w(raw+0x15f4)==flags&&call.phase==phase&&w(raw+0x2f4)==0x00010101);
-  }else if(mode==0||mode==9){
+  }else if(mode==10){
+   C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0x2b00&&save[0xa8]==2&&raw[0x624]==1);
+  }else if(mode==0||mode==7||mode==9){
    C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x00010101&&w(raw+0x5e0)==0x00010001);
   }else C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0x0b00&&w(raw+0x5e0)==(mode==5?0x00020000u:0x00010000u));
   C(w(raw+0x548)==0x00170064&&!w(raw+0x54c)&&raw[0x622]==2&&
@@ -270,8 +275,10 @@ static void test_reaction_square_rooms(gh_room_pools *pools)
    .targets={.pools=pools,.player=&player.view}};
   gh_player_idle_input call={0};int result=17;
   const gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
-  const int denied=(trial>=7&&trial<=9)||trial==12||trial==13;
+  const int denied=(trial==8||trial==9)||trial==12||trial==13;
   if(denied)C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==(trial>=12?0x123b14u:0x123accu)&&result==17&&w(raw+0x2f4)==initial);
+  else if(trial==7)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==initial&&
+     raw[0x624]==1&&raw[0x621]==2&&!save[0xa8]);
   else if(trial>=14)C(!status&&call.phase==100&&result==(trial!=15)&&
      w(raw+0x2f4)==(trial==15?initial:0xb00u)&&w(raw+0x5e0)==(trial==15?0x20001u:0x20000u)&&
      raw[0x623]==3&&raw[0x621]==(trial==18?0:1)&&w((uint8_t *)&work+8)==0x800040);
@@ -337,6 +344,54 @@ static void test_mode_one_r2(gh_room_pools *pools)
  }
  C(!fesetround(FE_TONEAREST));free(init);
  puts("PASS original mode1 R2: bit10/50 readiness and packed0 owner, bit40-only/noedge/unready/active fallthrough, modal+numeric retry, unchanged1HP/gauge/MT and4FEnv");
+}
+static void test_buffered_roulette(gh_room_pools *pools)
+{
+ const int rounds[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned round=0;round<4;++round)for(unsigned mode=0;mode<14;++mode){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},save[0x1f8]={0};
+  gh_game_title_player player={0};gh_boot_work work={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,83);
+  const gh_game_mt random=init->random;
+  work.room=0x103;put(raw+0x2f4,0x01010600);put(raw+0x548,0x00090064);
+  put(raw+0x15f4,0x20);put(raw+0x5e0,1);
+  const uint16_t seq=mode==1||mode==6?0x10:mode==2?0x40:0x50;
+  memcpy(raw+0x3ac,&seq,2);
+  raw[0x624]=mode==13?0:3;
+  if(mode==6||mode==12)raw[0x627]=1;
+  if(mode==7||mode==8)raw[0x622]=2;
+  const unsigned pressed=mode==1?0:mode==3||mode==11?10:mode==10?12:8;
+  put((uint8_t *)&work+8,pressed);
+  put(init->heat,0x42f00000);put(init->heat+4,mode==3?0x42f00000:0x42ee0000);
+  put(init->heat+12,0x42f00000);put(save+0x1f4,1);
+  const uint8_t stock=mode==5||mode==6||mode==8||mode==10||mode==12?0:1;
+  save[0xa8]=stock;
+  gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
+   .current_player=&player.view,.auxiliary_bindings_known=1,
+   .save={mode==9?NULL:save,mode==4?0xa8:sizeof(save)}},
+   .targets={.pools=pools,.player=&player.view}};
+  gh_player_idle_input call={0};int result=17;
+  C(!fesetround(rounds[round]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);
+  const int exceptions=fetestexcept(FE_ALL_EXCEPT);
+  gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
+  if(mode==4||mode==9){
+   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x1fac58&&call.phase==4&&result==17);
+   C(gh_game_player_dodge_input_00123938(&call,&b,&result)==status&&w(raw+0x2f4)==0x01010600);
+  }else if(mode==2||mode==5||mode==6||mode==13){
+   C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x01010600);
+   C(w(raw+0x15f4)==(mode==6?0x420u:0x520u));
+  }else{
+   const unsigned action=mode==3?8:mode==8?11:mode==10?4:mode==12?6:0x2b;
+   C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==(action<<8));
+  }
+  C(save[0xa8]==stock&&raw[0x624]==(mode==13?0:3)&&w(raw+0x548)==0x00090064&&
+    w((uint8_t *)&work+8)==pressed&&!memcmp(&random,&init->random,sizeof(random))&&
+    fegetround()==rounds[round]&&fetestexcept(FE_ALL_EXCEPT)==exceptions);
+ }
+ C(!fesetround(FE_TONEAREST));free(init);
+ puts("PASS mode1 buffered R1 gates, R2 priority, stock/face/evade fallback and short-save retry");
 }
 static void test_dodge_triangle(gh_room_pools *pools)
 {
@@ -448,7 +503,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
   buttons=saved_buttons;put(raw+0x15f4,flags);put(raw+0x2f4,state);
  }
  work.room=0x101;put(init->enemies+0x514,1);
- /* Original 1FAC58 reads CoreSave+0xA8 on Circle's local skill gate. */
+ /* Original 1FAC58 reads CoreSave+0xA8 for the buffered roulette request. */
  uint8_t save[0xa9]={0};
  b.frame.save=(gh_core_save_view){save,sizeof(save)};
  raw[0x624]=1;
@@ -469,6 +524,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  test_evade_strike(&pools);
  test_forward_evade_square(&pools);
  test_dodge_triangle(&pools);
+ test_buffered_roulette(&pools);
  test_reaction_square_rooms(&pools);
  test_mode_one_closed_attack_window(&pools);
  test_heat_transition_early_square(&pools);
