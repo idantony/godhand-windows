@@ -1170,7 +1170,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
   }else if(projectile){
    const uint32_t launch_type=w(source->bytes+0x610);
-   const int32_t power=b->work->room==0x100&&launch_type==3?30:
+   /* The subtype 3 Give belongs to the launched OM3BE. Its owner
+    * can be a registered transformation outside the opening room. */
+   const int32_t power=launch_type==3?30:
        b->work->room==0x104&&launch_type==0?60:0;
    const int32_t residual=power/4;
    /* 109928 derives the immediate damage and later falls from this Give. */

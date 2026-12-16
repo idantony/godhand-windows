@@ -11,6 +11,7 @@
 #include "game_collision_pair_queries.h"
 #include "game_scene_exit_leaves.h"
 #include "game_om307.h"
+#include "game_om_initialize.h"
 #include "game_om346.h"
 #include "game_om322.h"
 #include "game_om323.h"
@@ -526,8 +527,8 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   C(!gh_core_save_game_level_001fa010((gh_core_save_view){save,sizeof(save)},elf,elf_size,&rank));
   if(rank==2){rank2_points=points;break;}}
  C(rank==2);
- for(unsigned sample=0;sample<=39;++sample){
-  const int om322=sample>30;
+ for(unsigned sample=0;sample<=44;++sample){
+  const int om322=sample>30&&sample<40;
   const unsigned trial=om322?sample-9:sample;
   memset(player_raw,0,sizeof(player_raw));C(!gh_title_player_construct_00107e40(player_raw,sizeof(player_raw),&player.view));
   memset(source_raw,0,sizeof(source_raw));C(!gh_om307_construct_00188f80(source_raw,0xce0,&source));
@@ -556,7 +557,16 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   if(trial==19)put(source_raw+0x2f4,0x00000302);
   if(trial==20)put(source_raw+0x2f4,0x00000402);
   if(trial==21)put(source_raw+0x2f4,0x00010102);
-  if(trial>=22){
+  if(trial>=40){
+   work.room=0x105;
+   C(!gh_om3be_construct_001b8ff8(source_raw,0x630,&source));
+   memcpy(source_raw+0x2fe,&(uint16_t){0x3be},2);
+   put(source_raw+0x610,trial==41?0:trial==42?0x2c:3);
+   if(trial==43)put(source_raw+0x214,0);
+   memcpy(take.bytes+0x46,&(uint16_t){0x41},2);
+   put(take.bytes+0x4c,trial==44?31:30);
+   put(player_raw+0x548,(9u<<16)|100u);
+  }else if(trial>=22){
    if(om322)C(!gh_om322_construct_00196058(source_raw,0x9e0,&source));
    else C(!gh_om323_construct_00197680(source_raw,0x9e0,&source));
    const unsigned phase=trial<=24?trial-21:trial==25?4:1;
@@ -577,7 +587,18 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   gh_game_player_frame frame={.b=b,.bound=1,.stage=10,.damage_stage=trial==16?4:3,
     .pending_damage=10,.pending_damage_kind=0x53};
   C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK);
-  if((trial>=5&&trial<=17)||trial==20||trial==21||trial>=25){C(frame.frontier==0x12c0f8&&frame.damage_stage==4&&
+  if(trial>=40){
+   if(trial>40)C(frame.frontier==0x12c0f8&&frame.damage_stage==4&&
+       (w(player_raw+0x548)>>16)==9&&!w(init->heat+4)&&!probe.sounds);
+   else{
+    C(frame.frontier==0x2cba48&&frame.damage_stage==6&&frame.pending_damage==23&&
+      w(player_raw+0x160c)==7&&!(w(player_raw+0x548)>>16)&&probe.sounds==1);
+    const uint32_t heat=w(init->heat+4),score=w(save+0x1c);
+    C(gh_game_player_frame_00108ab0(&frame,&b)!=GH_PLAYER_FRAME_OK&&
+      frame.frontier==0x2cba48&&probe.sounds==2&&w(player_raw+0x160c)==7&&
+      w(init->heat+4)==heat&&w(save+0x1c)==score);
+   }
+  }else if((trial>=5&&trial<=17)||trial==20||trial==21||trial>=25){C(frame.frontier==0x12c0f8&&frame.damage_stage==4&&
     (w(player_raw+0x548)>>16)==old_hp&&!w(init->heat+4)&&!probe.sounds);}
   else{
    const unsigned next_hp=trial==1?82:trial==2?0:trial==3?6:trial==18?64:85;
