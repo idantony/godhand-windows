@@ -6465,6 +6465,36 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
    CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
      !call.impact.bank&&call.impact.index==0x40&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  const uint8_t *land=entry->resource.bytes+0x388;
+  CHECK(word(land)==0x1f8840&&word(land+4)==0x1fa680);
+  for(unsigned fault=0;fault<4;++fault){
+   memcpy(e,saved,sizeof(saved));*m=bound;bind=(gh_actor_motion_call){0};
+   memcpy(e+0x2f4,&(uint32_t){0x10102},4);memset(e+0x54a,0,2);
+   memcpy(e+0x17ac,&(uint32_t){fault==1?25:2},4);memcpy(e+0x17b4,&(uint32_t){12},4);
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(land),word(land+4),0,5,0,1)&&
+         !gh_actor_motion_call_step_002a8578(&bind));
+   memcpy(e+0x430,&(float){9},4);
+   CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==0x208);
+   memcpy(e+0x430,&(float){10},4);
+   if(fault==2)m->original_call.candidate_offset+=4;
+   if(fault==3)memcpy(e+0x3ac,&(uint16_t){8},2);
+   gh_enemy202_hit_call call={0};gh_game_mt expected=init->random;
+   if(!fault)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   for(unsigned attempt=0;attempt<2;++attempt){
+    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
+    if(fault)CHECK(status&&pc==0x20a178&&!call.phase&&word(e+0x17ac)==(fault==1?25u:2u));
+    else{
+     if(status)fprintf(stderr,"Heat landing retry%u pc%08X phase%u\n",attempt,pc,call.phase);
+     CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==0x701&&!word(e+0x17ac));
+    }
+    CHECK(!death_half(e+0x54a)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   if(!fault){
+    call.phase=9;for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
+          !call.impact.bank&&call.impact.index==0x40&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+  }
  }
  if(held)CHECK(!gh_enemy_timers_release_native(&enemy->timers));
  enemy->timers=timers;
