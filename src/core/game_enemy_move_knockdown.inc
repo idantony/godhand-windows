@@ -952,22 +952,35 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
 {
  if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
     !registered_em00_getup_resource(s))return 0;
+ const int attached=s->runtime.entry->request.dependency_kind==0x203&&s->enemy->timers.held;
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
- if(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
-    (!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p)))return 0;
+ if(!attached&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
+    (!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p))))return 0;
  if(p[0x2f6])
-    return (bound_recovery_row(s,0x618)||(!ordinary&&bound_recovery_row(s,0x620)))&&
+    return (bound_recovery_row(s,0x618)||((attached||!ordinary)&&bound_recovery_row(s,0x620)))&&
         completed_registered_motion_call(s,0,3,2*p[0x17c3]);
  /* 2740D8 may change the mirror before release suspends. The new
   * 618 call owns the side on retry, not the outgoing 358/368. */
  const gh_actor_motion_call *call=&s->substate67_motion;
  if(s->pending_ai_pc==0x259a88&&s->state1_phase==6&&call->active&&!call->complete)
     return same_wait_resource(s,s->runtime.entry)&&s->runtime.entry->resource.file_extent>=0x620&&
-       recovery_call_has_row(s,0x618)&&call->flags==2u*p[0x17c3]&&call->blend_frames==3&&
+       recovery_call_has_row(s,attached&&!(half(p+0x3ac)&0x200u)?0x620:0x618)&&
+       call->flags==2u*p[0x17c3]&&call->blend_frames==3&&
        !call->start_frame_bits&&call->release_previous&&call->next.model==s->runtime.motion->b.model&&
        call->next.work==s->runtime.entry->b.work&&own_motion_resource(&call->next)&&
        call->next.resource_bytes==s->runtime.entry->resource.file_extent;
+ if(attached){
+    if(s->substate67_stage)return 0;
+    if(gh_enemy_em03_attached_rise_flip(s->enemy,s->player))return 1;
+    /* 254414 uses the existing debit on landing, without a new Take. */
+    const unsigned mirror=p[0x17c3],prior=word(p+0x17ac),power=word(p+0x17b4);
+    const float cooldown=number(word(p+0x54c));
+    return (power==12||power==24)&&prior==half(p+0x54a)+power&&prior<=half(p+0x548)&&
+        !word(p+0x5f0)&&cooldown>0&&cooldown<=5&&p[0x17b8]==1&&heat_category(s)>=2&&
+        (half(p+0x3ac)&8u)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
+        completed_registered_motion_call(s,0,5,2u*mirror)&&completed_fall_sample(s->runtime.motion,p);
+ }
  if(ordinary){
     if(s->substate67_stage)return 0;
     if(gh_enemy_unarmed_rise_flip(s->enemy,s->player))return 1;
@@ -1055,7 +1068,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     }
     if(s->substate67_stage==FLIP_SELECT){
         /* 2740D8 permits mirroring when these four original object slots are clear. */
-        if(!(word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||word(p+0x704))){
+        if(!((enemy&&enemy->timers.held)||word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||word(p+0x704))){
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);

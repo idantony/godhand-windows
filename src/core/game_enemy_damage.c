@@ -2207,6 +2207,17 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
     (word(p+0x2f4)==0x7000u&&word(p+0x17ac)==half(p+0x54a));
 }
 
+/* 20B6BC restores HP on an interrupted 5E0/5E8 or 7A4/7AC. */
+int gh_enemy_em03_attached_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x1866)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return word(p+0x2f4)==0x1401&&word(p+0x54c)==0x40a00000u&&!p[0x1866]&&
+    word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&number(p+0x17cc)<=0&&
+    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
+    default_held_ground_sample(enemy,p)&&registered_em03_attached_triangle(enemy,p);
+}
+
 /* 2090C4 ticks both timers after the hit and before the first
  * 24C0F0 call. The retained Take must still name the actual player. */
 int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *enemy,const gh_title_player_view *player)

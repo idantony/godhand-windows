@@ -1203,11 +1203,14 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
   const int combo=rd(p+0x2f4)==0x1600&&b->resource_bytes>=0x6d0&&!rd(p+0x6ec)&&
     (int16_t)half(p+0x54a)>0&&motion==rd(b->resource+0x6c4)&&
     (candidate==rd(b->resource+0x6c8)||candidate==rd(b->resource+0x6cc));
-  const int getup=rd(p+0x2f4)==0xd01&&entry->b.work&&entry->b.work->room==0x101&&
+  const int attached=entry->b.work&&entry->b.work->room==0x101&&
     entry->request.flags==1&&!entry->request.appearance&&model->external_borrowers&&
     gh_registered_em03_owner361(entry)&&(int16_t)half(p+0x54a)>0;
-  if(blend!=((getup||combo)?10u:fall?5u:2u))return 0;
-  const size_t row=getup?((half(p+0x3ac)&0x200)?0x7a4:0x7ac):
+  const int getup=attached&&rd(p+0x2f4)==0xd01;
+  const int flip=attached&&rd(p+0x2f4)==0x1401&&(half(p+0x3ac)&8u);
+  if(blend!=((getup||combo)?10u:fall?5u:flip?3u:2u))return 0;
+  const size_t row=flip?((half(p+0x3ac)&0x200)?0x618:0x620):
+                   getup?((half(p+0x3ac)&0x200)?0x7a4:0x7ac):
                    fall?0x5e8:rd(p+0x2f4)==0x41600?0x4cc:
                    rd(p+0x2f4)==0x61600?0x4e0:0;
   if(!combo&&(!row||b->resource_bytes<row+8||rd(b->resource+row)!=motion||

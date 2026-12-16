@@ -46,6 +46,33 @@ static int check_md1_ground_take(gh_enemy_actor *enemy,gh_title_player_view *pla
       word(p+0x17ac)==38&&word(p+0x17b4)==12&&death_half(p+0x54a)==(counter?38:26)&&
       !memcmp(&expected,&init->random,sizeof(expected)));
    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(counter&&rank==3&&test==1&&t==(rise?3u:13u)){
+    const unsigned side=p[0x17c3];
+    CHECK(gh_enemy_em03_attached_rise_flip(enemy,player));
+    --p[0x17ac];CHECK(!gh_enemy_em03_attached_rise_flip(enemy,player));++p[0x17ac];
+    /* 2090C4 clears the air bit before the 259A88 dispatcher.
+     * A native attachment represents +6EC and suppresses 2740D8's draw. */
+    p[0x434]&=(uint8_t)~8u;p[0x16d1]&=(uint8_t)~0x10u;
+    for(unsigned fail=3;;fail--){
+     gh_enemy202_move move={.stage=8};
+     if(fail==3)p[0x17c3]^=1;
+     if(fail==2)m->original_call.release_previous=0;
+     if(fail==1)p[0x17c8]=1;
+     int result=gh_enemy202_move_00208be0(&move,enemy,player,entry->b.boot_elf,entry->b.boot_elf_bytes);
+     if(fail){
+      CHECK(result&&move.frontier==0x24c0f0&&!memcmp(&expected,&init->random,sizeof(expected)));
+      p[0x17c3]=(uint8_t)side;m->original_call.release_previous=1;p[0x17c8]=0;
+      continue;
+     }
+     if(move.frontier!=0x26ef60)fprintf(stderr,"MD1 flip row%X t%u pc%X side%u stage%u idx%u\n",
+       row,t,move.frontier,side,move.substate67_stage,init->random.index);
+     CHECK(result&&move.frontier==0x26ef60&&move.pending_ai_pc==0x259a88&&
+        word(p+0x2f4)==0x11401&&p[0x17c3]==side&&m->original_call.flags==2*side&&
+        m->motion.offset==word(entry->resource.bytes+0x618)&&m->sequence_offset==word(entry->resource.bytes+0x61c)&&
+        m->original_call.release_previous&&m->blend_frames==3&&!memcmp(&expected,&init->random,sizeof(expected)));
+     break;
+    }
+   }
    if(!counter){
     /* 208BE0 writes the reaction timer before the isolated stun call. */
     p[0x17b0]=15;
