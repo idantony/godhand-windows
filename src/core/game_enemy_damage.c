@@ -2138,8 +2138,9 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
  const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
  const unsigned behavior=word(p+0x16d0),action=word(p+0x2f4);
  const int attack=effect==7&&action==0x11500u&&behavior==0x04200002u&&
-    word(p+0x16d4)==0x08000400u&&half(p+0x3ac)==0x800&&
-    !m->flags&&md0_attack_sample(m,p,action,0,0x800);
+    word(p+0x16d4)==0x08000400u&&!m->flags&&
+    ((half(p+0x3ac)==0x800&&md0_attack_sample(m,p,action,0,0x800))||
+     (m->sequence_time<10&&arena_motion_sample(m,p,0x1ac,10,4,0)));
  if(!attack&&word(p+0x16d4)!=0x08000000u)return 0;
  const int idle=behavior==0x04200402u&&arena_motion_sample(m,p,0x98,10,0,0);
  const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);

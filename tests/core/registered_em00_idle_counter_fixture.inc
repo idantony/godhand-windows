@@ -68,26 +68,26 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
  uint8_t hit[0x64];memcpy(hit,body->bytes,sizeof(hit));
  const uint32_t old_flags=word(p+0x15f4);
  entry->b.work->room=0x102;init->heat[0x10]=1;
- for(unsigned pose=0;pose<5;++pose)for(unsigned fault=0;fault<4;++fault){
+ for(unsigned pose=0;pose<6;++pose)for(unsigned fault=0;fault<4;++fault){
   const int triangle=pose==1;
   memcpy(e,saved,entry->object.view.size);*m=bound;
   if(pose>=2){
-   const uint8_t *front=entry->resource.bytes+(pose==2?0x2d0:pose==3?0x2d8:0x12c);
+   const uint8_t *front=entry->resource.bytes+(pose==2?0x2d0:pose==3?0x2d8:pose==4?0x12c:0x1ac);
    bind=(gh_actor_motion_call){0};
-   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,pose==4?10:2,0,1)&&
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,pose>=4?10:2,0,1)&&
          !gh_actor_motion_call_step_002a8578(&bind));
    memcpy(e+0x2f4,&(uint32_t){0x10001},4);memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
   }
   memcpy(body->bytes,hit,sizeof(hit));memcpy(p+0x15f4,&(uint32_t){fault==1?0:16},4);
   memcpy(e+0x548,&(uint32_t){0x004a004a},4);e[0x622]=0;e[0x17bf]=0;
-  if(pose==4){
+  if(pose>=4){
    memcpy(e+0x2f4,&(uint32_t){0x11500},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
-   CHECK(m->motion.offset==0x194b40&&m->sequence_offset==0x195dc0);
+   CHECK(m->motion.offset==(pose==4?0x194b40u:0x1a98c0u)&&m->sequence_offset==(pose==4?0x195dc0u:0x1ab340u));
   }
-  memcpy(e+0x430,&(float){pose==4?0:4},4);
+  memcpy(e+0x430,&(float){pose>=4?0:4},4);
   CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
         death_half(e+0x3ac)==(pose==4?0x800:0));
-  memcpy(e+0x430,&(float){pose==4?1:5},4);
+  memcpy(e+0x430,&(float){pose>=4?1:5},4);
   if(triangle){
    memcpy(body->bytes+0x44,&(uint32_t){0x0012000a},4);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
   }
