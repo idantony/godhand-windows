@@ -1,4 +1,3 @@
-static int registered_md2_knockdown(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed_fall(const gh_enemy202_move *,const uint8_t *);
 
 /* Original 253DE8 and 254450 use the same lethal landing selection. */

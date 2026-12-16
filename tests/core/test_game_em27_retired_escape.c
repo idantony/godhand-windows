@@ -977,6 +977,13 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  gh_game_objects *global,*objects;
  C(!gh_game_objects_create(&globalSlots,0,&global)&&!gh_game_objects_create(&roomSlots,1,&objects)&&!gh_stage_slots_reset(&globalSlots,heap)&&!gh_stage_slots_reset(&roomSlots,heap));
  int added;
+ uint8_t *devil=NULL;
+ if(contact.row==0x9d0&&contact.power==12&&contact.counter==CASE_RANK2){
+  size_t size;
+  devil=load(disc,"em/em20.dat",&size);
+  C(devil&&!gh_game_objects_add_pinned_001fece0(objects,0x220,devil,size,&added)&&added&&
+    !gh_game_objects_set_file_extent(objects,0x220,devil,size));
+ }
  C(!gh_game_objects_add_pinned_001fece0(objects,0x202,emData,emBytes,&added)&&added&&!gh_game_objects_set_file_extent(objects,0x202,emData,emBytes));
  gh_game_prepare prepare={0};
  uint8_t gameState=0;
@@ -1241,7 +1248,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  free(init);
  free(elf);
  free(coreData);
- free(emData);
+ free(devil);free(emData);
  free(roomData);
 }
 

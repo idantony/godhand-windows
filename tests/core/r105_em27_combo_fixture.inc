@@ -474,6 +474,26 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    m->original_call.candidate_offset-=4;
    C(!gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&again.phase==5&&again.reacted&&
      word(a+0x2f4)==0x10701&&!word(a+0x17ac)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }else{
+   gh_actor_motion_call fall={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource->bytes+0xabc),
+     word(resource->bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   m->sequence_time=35;put(a+0x41c,0x420c0000);put(a+0x430,0x42100000);put(a+0x3ac,0x218);
+   put(a+0x2f4,0x10701);put(a+0x16d0,0x04201202);put(a+0x16d4,0x08000001);
+   uint8_t *score=enemy->entry.b.save.bytes+0x1c;
+   memcpy(score,&(uint16_t){1000},2);
+   init->enemies[0x53e]=0;
+   gh_enemy202_move landing={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x253de8,.state1_phase=13};
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   for(unsigned retry=0;retry<2;retry++){
+    int rc=gh_enemy202_move_00208be0(&landing,enemy,&player,elf,elfBytes);
+    if(!rc||landing.frontier!=0x2905d0)fprintf(stderr,"MD2 transform pc%X rc%d phase%u wait%u\n",
+      landing.frontier,rc,landing.state1_phase,init->enemies[0x53e]);
+    C(rc&&landing.frontier==0x2905d0&&landing.transform_submit_stage==1&&
+      landing.pending_transform_resource==0x220&&landing.death_transform_request.object_kind==0x220&&
+      landing.death_transform_request.flags==0x02000000&&init->enemies[0x53e]==7&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
   }
   puts("PASS R105 MD2 depleted recoil retries the dead-HP dispatch without reapplying the kick");
   goto release_contact;
