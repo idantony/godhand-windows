@@ -7,6 +7,21 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R102 street gate from New Game, 2026-12-16
+
+- On 38c9680e run tools/verify-r105-battle.py with D/room-gateExact395
+  and --r102-gate using the newer verifier. Six credits through stamp 23
+  at 41904, off the roster at 41937. AT0F triggered at 42037. The panels
+  completed 50 moves by 42088. 9959/9959 inputs, 4250 R102 samples,
+  1 HP at 42127. The device replay is a separate validation.
+- The earlier D/room-gateWin395 intentionally remains rejected for 44
+  unused input rows. A raw frame tape and a Move-indexed recording must
+  account for offsets 0 through 44 at Move 32066. Check for divergent
+  held controls before reusing any suffix.
+- D/fixture-areaR12395 and D/fixture-gateC395 are private diagnostics.
+  The short fixture uses raw controls and may keep advancing the input
+  clock while Move is held. Verify every exit on the normal startup path.
+
 ## R102 fifth credit, 2026-12-16
 
 - Batch 392 on 3937040b passed 29 native checks and five earlier

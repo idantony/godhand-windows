@@ -17,11 +17,13 @@ later controller samples, nine menu changes and 53 sound exit polls.
 A separate run on `e3b51f40` captured 111 consecutive scene frames
 around the last R105 hit. These checks cover recorded input.
 
-**Five R102 defeats in one New Game CPU replay.** Build `95965d1c`
-reached tick 41,607 with 1 HP. The room credited enemies 11, 16, 2,
-8 and 3 in order. All five left the roster. The street gate was still
-closed. Verify the CPU recording with
-`python tools/verify-r105-battle.py <case> --r102-defeats 11 16 2 8 3`.
+**R102 street gate from New Game (CPU).** On `38c9680e`, Gene defeated
+11, 16, 2, 8, 3 and 23 in order. The street gate triggered at tick
+42,037. Both panels completed their movement at 42,088 and all five
+new actors were registered. The replay ended at 42,127 with 1 HP.
+All 9,959 planned inputs were consumed. To verify a full CPU recording
+made with `GODHAND_QA_R102_GATE_TRACE=1`, run
+`python tools/verify-r105-battle.py <case> --r102-gate`.
 
 **Four R102 defeats on Windows.** The muted Direct3D 11 replay on
 `d01b4b70` ran for 40,837 ticks and presented 40,683 scene frames and
@@ -419,10 +421,12 @@ R102。程序呈现了 37,446 帧场景和 90 帧过场视频。CPU 与 Windows 
 退出轮询均一致。另一次在 `e3b51f40` 版上的测试抓取了 R105 最后一击前后的
 连续 111 帧场景画面。上述测试使用预录操作。
 
-**从新游戏连续击败 R102 的五名敌人。** `95965d1c` 版 CPU 回放运行到
-第 41,607 帧，主角剩 1 点生命值。房间依次记入 11、16、2、8 和 3 号敌人，
-五人均已退场。街道大门仍然关闭。可对录制的 CPU 回放目录执行
-`python tools/verify-r105-battle.py <case> --r102-defeats 11 16 2 8 3` 复核。
+**从新游戏打通 R102 街道大门（CPU 回放）。** `38c9680e` 版依次击败
+11、16、2、8、3、23 号敌人，第 42,037 帧触发机关，第 42,088 帧双扇门
+完全打开，五个新增对象全部登记。回放结束于第 42,127 帧，主角剩 1 点生命值，
+预排的 9,959 条输入全部读完。对启用 `GODHAND_QA_R102_GATE_TRACE=1`
+录制的完整 CPU 路线，运行 `python tools/verify-r105-battle.py <case> --r102-gate`
+即可复核。
 
 **Windows 实机已验证 R102 的四次击败。** `d01b4b70` 版静音 Direct3D 11
 回放运行了 40,837 帧，实际呈现 40,683 帧场景和 90 帧视频。与 CPU 路线

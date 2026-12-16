@@ -1,5 +1,15 @@
 # Replay verification
 
+## Verify a split gate
+
+Check the trigger, the room flag transition, the new roster, removal of
+the blocking collision and the final positions of both panels. The
+stage task can finish before the second task ends. Check both clocks
+against the same epoch. When converting a raw control recording to an
+update-indexed tape, group samples by room and Move. Preserve any
+button changes during a held Move as explicit offsets. Run the result
+from startup, rejecting unused inputs and comparing the resumed samples.
+
 ## Reduce repeated trace output
 
 For an input search, keep the executable and entire controller tape
