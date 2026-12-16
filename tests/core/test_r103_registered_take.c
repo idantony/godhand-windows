@@ -1037,6 +1037,8 @@ int main(int argc,char **argv)
       }
     }
     for(unsigned stamp=2;stamp<=3;++stamp){
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x37,UINT32_MAX,0,0x3f800000,15,93));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x37,UINT32_MAX,0,0x3fc00000,22,90));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3f800000,30,90));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));

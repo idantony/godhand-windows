@@ -1428,12 +1428,6 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
          w(source->bytes+0x1874)==40&&w(source->bytes+0x1878)==0x3e))));
    /* 41B950 and 41B968 both dispatch to 109A04. Use the committed
     * Take37/3D power, already scaled at 260C4C, even after the AI advances. */
-   const int boss_light_take=source_kind==0x204&&
-     (s->pending_damage_kind==0x37||s->pending_damage_kind==0x3d)&&
-     half(take+0x46)==s->pending_damage_kind&&w(take+0x60)==3&&
-     override_bank==UINT32_MAX&&!half(take+0x44)&&
-     !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
-     registered_arena_boss_source(b,source,stamp);
    const gh_actor_model *em00_take=source_kind==0x204&&dependency==0x200?
      gh_enemy_ems_r103_em00_take_model(b->enemies,source):NULL;
    const int arena_em00_owner=em00_take&&em00_take->work==b->work&&
@@ -1446,12 +1440,16 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      take_power>0&&take_power<=INT32_MAX&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u)&&
      (arena_em00_owner||registered_arena_boss_source(b,source,stamp));
-   /* 21A538 also publishes the unsplit default-bank EM00 Give3D/15. */
-   const int arena_em00_light_take=arena_em00_owner && s->pending_damage_kind==0x3d &&
-     half(take+0x46)==0x3d && w(take+0x60)==3 && override_bank==UINT32_MAX &&
-     !half(take+0x44) && !residual && take_power==15 && s->pending_damage==15;
-   const int arena_hit=(source_kind==0x204&&registered_em0a_take)||arena_em00_light_take||
-     boss_light_take||arena_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
+   /* 37 and 3D both pass the published power intact to 12C0F8.
+    * A grab or counter can change the current AI before that call. */
+   const int arena_light_take=source_kind==0x204&&
+     (s->pending_damage_kind==0x37||s->pending_damage_kind==0x3d)&&
+     half(take+0x46)==s->pending_damage_kind&&w(take+0x60)==3&&
+     override_bank==UINT32_MAX&&!half(take+0x44)&&
+     !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
+     (arena_em00_owner||registered_arena_boss_source(b,source,stamp));
+   const int arena_hit=(source_kind==0x204&&registered_em0a_take)||arena_light_take||
+     arena_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
      arena_slide||arena_em0a_f6||arena_reverse||boss_melee||em15_short||em14_short||boss_deflect||boss_kick||boss_flank;
    const int em14_sphere=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&
      source->size>=0x1896&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1500&&
