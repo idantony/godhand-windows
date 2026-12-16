@@ -1329,14 +1329,21 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      source_move==0x1500&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7];
    /* EM20's selector 16 uses the two Give rows recovered at 221C4C. */
    const unsigned combo_phase=source->bytes[0x2f6];
-   const int devil_combo=b->work->room==0x100&&source_kind==0x220&&dependency==0x220&&
-     stamp==0xff&&source->size>0x1651&&w(source->bytes+0x1644)==0x400000u&&
-     source->bytes[0x1651]==0xff&&half(source->bytes+0x2f4)==0x1600&&
+   const int combo_packet=source_kind==0x220&&dependency==0x220&&stamp==0xff&&
+     source->size>0x1651&&half(source->bytes+0x2f4)==0x1600&&
      override_bank==UINT32_MAX&&!half(take+0x44)&&
      (((combo_phase==3||combo_phase==5)&&s->pending_damage_kind==0x3d&&
        w(take+0x4c)==5&&s->pending_damage==5&&!w(p+0x160c))||
       (combo_phase==7&&s->pending_damage_kind==0x3e&&
        w(take+0x4c)==10&&s->pending_damage==8&&w(p+0x160c)==2));
+   /* R105 uses the transformed EMS slot with flags 02000000.
+    * Resolve the original source from the published Take. */
+   const gh_actor_model *combo_model=combo_packet&&!source->bytes[0x2f7]&&w(take+0x60)==3&&
+      half(take+0x46)==s->pending_damage_kind?gh_enemy_ems_transform_take_model(b->enemies,source):NULL;
+   const int devil_combo=combo_packet&&
+     ((b->work->room==0x100&&w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff)||
+      (combo_model&&combo_model->work==b->work&&combo_model->enemy_entry->b.init==b->init&&
+       combo_model->enemy_entry->request.flags==0x02000000u&&w(source->bytes+0x1644)==0x02000000u));
    const int arena_actor=b->work->room==0x103&&source_kind==0x204&&
      source->size>0x1650&&source->bytes[0x1650]==24;
    const int arena_selector15=arena_actor&&half(source->bytes+0x2f4)==0x1500&&

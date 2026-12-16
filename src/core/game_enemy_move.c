@@ -5525,9 +5525,9 @@ static int registered_devil_front_motion(const gh_enemy202_move *s)
     gh_actor_motion_bound_transform_front(s->runtime.motion,s->pending_ai_pc==0x24da80);
 }
 /* Both real23AFD8 C1 invocations, retained through their sampler/chooser. */
-static int registered_devil_counter_motion(const gh_enemy202_move *s)
+static int registered_devil_counter_pair(const gh_enemy202_move *s)
 {
- if(s->pending_ai_pc!=0x23afd8||!registered_devil_resource(s))return 0;
+ if(!registered_devil_resource(s))return 0;
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
  const gh_object_view *r=&e->resource;const gh_actor_motion_invocation *c=&m->original_call;
  if(r->file_extent<0x1d60||!m->bound||!m->complete||!m->sequence_valid||
@@ -5540,6 +5540,10 @@ static int registered_devil_counter_motion(const gh_enemy202_move *s)
  const uint8_t *p=e->object.view.bytes;
  if(half(p+0x2f4)==0x6900&&((p[0x2f6]<=1&&row!=0x1d50)||(p[0x2f6]==3&&row!=0x1d58)))return 0;
  return row!=SIZE_MAX&&c->motion_offset==word(r->bytes+row)&&c->candidate_offset==word(r->bytes+row+4);
+}
+static int registered_devil_counter_motion(const gh_enemy202_move *s)
+{
+ return s->pending_ai_pc==0x23afd8&&registered_devil_counter_pair(s);
 }
 static unsigned registered_devil_ranged_index(const gh_enemy202_move *s)
 {
@@ -5655,6 +5659,9 @@ static int devil_combo_admission(const gh_enemy202_move *s,const uint8_t *p)
      * The original 1D08 call remains bound until the first combo C1. */
     if(gh_actor_motion_bound_transform_front(s->runtime.motion,1))
         return runtime_motion_invocation(s,0,2,2u*p[0x17c3],1,1);
+    /* 23AFD8 can also choose 16 before replacing its counter clip.
+     * Its dispatch PC has changed. The recorded call has not. */
+    if(registered_devil_counter_pair(s))return 1;
     return (bound_recovery_row(s,0x1bc0)||bound_recovery_row(s,0x1bc8))&&
         runtime_motion_invocation(s,0,10,2u*p[0x17c3],1,1);
  }
