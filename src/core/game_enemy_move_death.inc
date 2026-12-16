@@ -92,6 +92,12 @@ static int registered_md2_drop_domain(const gh_enemy202_move *s)
     s->runtime.entry->request.dependency_kind==0x20a;
 }
 
+static int arena_em00_drop_domain(const gh_enemy202_move *s)
+{
+    return s->enemy&&s->enemy->entry.request.object_kind==0x204&&
+        s->enemy->entry.request.dependency_kind==0x200;
+}
+
 /* 273D30's ordinary mode-one call uses the dying actor's F0 alias. Its
  * released clip is no longer a source of either the position or the item. */
 static int registered_default_drop_owner(const gh_enemy202_move *s)
@@ -104,6 +110,7 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     const int indirect=entry->exchange_item==0x9c1&&gh_enemy_entry_has_exchange_item(entry)&&
         gh_enemy_entry_model_is_r105_em27(model);
     return (indirect||gh_enemy_entry_model_is_default_counter(model)||
+        (arena_em00_drop_domain(s)&&arena_em00_unarmed(s,actor->bytes))||
         (registered_md2_drop_domain(s)&&gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)))&&
         gh_enemy_entry_model_has_registered_resource(model)&&s->runtime.motion->b.model==model&&
         actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
@@ -175,7 +182,8 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
 
 static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->death_drop_registered||registered_md2_drop_domain(s)||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
+    if(s->death_drop_registered||registered_md2_drop_domain(s)||arena_em00_drop_domain(s)||
+       gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
         if(!registered_default_drop_owner(s))return 0;
         s->death_drop_registered=1;
         return 1;

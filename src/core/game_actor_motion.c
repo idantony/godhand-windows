@@ -943,6 +943,27 @@ int gh_actor_motion_registered_md0_wave_counter(const gh_actor_motion_bindings *
        (e->request.flags==0x50100000u&&rd(p+0x1644)==(e->request.flags&0xefff7fffu)))));
 }
 
+/* The 204 factory binds EM04.DAT's MD0 for both ordinary arena
+ * EM00 actors. Their 23E784 choice remains distinct from boss rows. */
+int gh_actor_motion_registered_arena_md0_counter(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||b->work->room!=0x103||!b->model->root.bytes||
+    b->model->root.size<0x17c4||!gh_enemy_entry_model_is_registered(b->model)||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ const gh_object_view *r=&e->resource;
+ gh_bundle_entry md;
+ return gh_enemy204_is_r103_entry(&e->request,b->work->room)&&e->request.dependency_kind==0x200&&
+    e->request.entry_number==half(p+0x640)&&p[0x1650]==e->request.appearance&&
+    half(p+0x2fe)==0x204&&rd(p+0x564)==0x200&&!e->initialize.model.occurrence&&p[0x17c3]<=1&&
+    !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&b->work==e->b.work&&
+    r->kind==0x204&&r->bytes&&r->file_extent_known&&r->file_extent>=0x3bc&&r->file_extent<=r->size&&
+    r->bytes==b->resource&&r->file_extent==b->resource_bytes&&
+    !gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",0,&md)&&
+    b->model->script.bytes==md.bytes&&b->model->script.size==md.size;
+}
+
 /* EM00 takes 23E784 directly. 43B578/57C select the same branch.
  * The draw selecting 3B4 also set cooldown ten before the seek. */
 static int registered_wave_counter_seek(const gh_actor_motion_bindings *b,size_t motion,
@@ -960,7 +981,7 @@ static int registered_wave_counter_seek(const gh_actor_motion_bindings *b,size_t
  const uint32_t cooldown=rd(p+0x54c);
  const size_t row=cooldown==0x41200000u?0x3b4:0x3ac;
  const int card=gh_enemy_em27_wave_counter_owner(b->model);
- const int owner=card||gh_actor_motion_registered_md0_wave_counter(b)||
+ const int owner=card||gh_actor_motion_registered_md0_wave_counter(b)||gh_actor_motion_registered_arena_md0_counter(b)||
     (b->work->room==0x103&&p[0x1650]==15&&gh_enemy204_is_r103_entry(&e->request,b->work->room)&&
      e->request.entry_number<2);
  return owner&&(cooldown==0x40a00000u||cooldown==0x41200000u)&&

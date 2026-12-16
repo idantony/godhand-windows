@@ -65,6 +65,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t
 /* Shared original nonzero start admission, before 2A84A8 releases old SEQ. */
 /* Registered EM0A owner for the original 24FA18/2502A8 recoil rows. */
 int gh_actor_motion_registered_md0_wave_counter(const gh_actor_motion_bindings *);
+int gh_actor_motion_registered_arena_md0_counter(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_md2_exhaustion(const gh_actor_motion *);
 int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *);

@@ -1023,6 +1023,7 @@ int main(int argc,char **argv)
       }
       if(stamp==2||stamp==3||stamp==6||stamp==7)CHECK(!check_r103_shockwave_clips(owner,init,stamp));
       if(stamp==2||stamp==3){
+        CHECK(!check_r103_md0_drop(live.enemy202));
         gh_enemy_entry *entry=&live.enemy202->entry;
         const gh_enemy_request request=entry->request;
         for(unsigned wrong=0;wrong<4;++wrong){

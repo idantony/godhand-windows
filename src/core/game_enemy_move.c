@@ -4596,10 +4596,13 @@ static int registered_canonical_em02_grab_owner(const gh_enemy202_move *s,const 
     return !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",entry->initialize.model.occurrence,&md)&&
         md.bytes==model->script.bytes&&md.size==model->script.size;
 }
+static int arena_em00_unarmed(const gh_enemy202_move *,const uint8_t *);
+
 static int registered_default_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const int canonical_em02=registered_exchanged_grab_owner(s,p)||registered_canonical_em02_grab_owner(s,p)||
-        (registered_em00_motion_owner(s,p)&&!word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
+        ((registered_em00_motion_owner(s,p)||arena_em00_unarmed(s,p))&&
+         !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
          !s->runtime.motion->b.borrowed_resource_owner&&!s->runtime.motion->b.borrowed_resource_entry&&
          !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers));
     if(!s->enemy||s->pending_ai_pc!=0x234d30||
@@ -12894,8 +12897,9 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     const int north=r100_west_em00_patrol(work,p);
     const int boss=r103_arena_boss(&enemy->entry);
     /* Match the unarmed MD0 seek constraints before 23E790 draws. */
-    const int em00=actor->size>=0x1898&&gh_actor_motion_registered_md0_wave_counter(&motion->b)&&
-        registered_unarmed_em00_choice_owner(s,p)&&!room_pickup_pending(&enemy->timers);
+    const int em00=actor->size>=0x1898&&!room_pickup_pending(&enemy->timers)&&
+        ((gh_actor_motion_registered_md0_wave_counter(&motion->b)&&registered_unarmed_em00_choice_owner(s,p))||
+         (arena_em00_unarmed(s,p)&&gh_actor_motion_registered_arena_md0_counter(&motion->b)));
     /* The TXE changes 200 to 227. 43B5C4 and 43B7CC select the same
      * 23E784 draw and 23EE04 exit as unarmed EM00. */
     const int card=actor->size>=0x1898&&registered_unarmed16_owner(s,p)&&

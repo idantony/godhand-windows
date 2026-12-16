@@ -1,3 +1,43 @@
+/* Check the 204 factory independently from the 202 wave counter and
+ * hold the same fallback item across a suspended factory call. */
+static int check_r103_md0_drop(gh_enemy_actor *enemy)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;
+ uint8_t *p=entry->object.view.bytes,*saved=malloc(entry->object.view.size);
+ CHECK(saved);memcpy(saved,p,entry->object.view.size);
+ const gh_object_view r=entry->resource;
+ CHECK(gh_actor_motion_registered_arena_md0_counter(&m->b)&&
+    !gh_actor_motion_registered_md0_wave_counter(&m->b));
+ memcpy(p+0x2f4,&(uint32_t){0x7000},4);
+ for(unsigned i=0;i<2;++i){
+  const unsigned row=i?0x3b4:0x3ac;
+  const uint32_t cooldown=i?0x41200000:0x40a00000;
+  memcpy(p+0x54c,&cooldown,4);
+  CHECK(gh_actor_motion_parameters_supported(&m->b,word(r.bytes+row),word(r.bytes+row+4),0x40000000,2,p[0x17c3]?2:0));
+  CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r.bytes+row),word(r.bytes+row+4)+1,0x40000000,2,p[0x17c3]?2:0));
+ }
+ memcpy(p+0x2f4,&(uint32_t){0x202},4);
+ memset(p+0x54a,0,2);memcpy(p+0x560,&(uint32_t){65535},4);
+ memcpy(p+0x16d4,&(uint32_t){0x08000002},4);
+ gh_enemy202_move move={.enemy=enemy,.runtime={.entry=entry,.motion=m},.stage=8,.death_phase=1,.dispatch_pc=0x25e600,
+   .pending_ai_pc=0x25f1f0,.death_fade_phase=13,.death_drop_registered=1,.death_item=0x3e2};
+ move.death_drop.selected_kind=0x3e2;
+ CHECK(gh_enemy202_move_has_selected_fallback_drop(&move,enemy,0x3e2));
+ CHECK(!gh_enemy202_move_has_selected_fallback_drop(&move,enemy,0x3e1));
+ for(unsigned i=0;i<5;++i){
+  if(!i)entry->resource.source.generation++;
+  if(i==1)entry->published=0;
+  if(i==2)move.death_drop.selected_kind=0x3c1;
+  if(i==3)p[0x54a]=1;
+  if(i==4)entry->initialize.model.occurrence=1;
+  CHECK(!gh_enemy202_move_has_selected_fallback_drop(&move,enemy,0x3e2));
+  entry->resource=r;entry->published=1;move.death_drop.selected_kind=0x3e2;
+  p[0x54a]=0;entry->initialize.model.occurrence=0;
+ }
+ memcpy(p,saved,entry->object.view.size);free(saved);return 0;
+}
+
 /* Resume 21FC4C on the real 204 actors after sampling either attack.
  * At high Heat Gene's activation forces 6C00 before the chooser. */
 static int check_r103_md0_followup(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
