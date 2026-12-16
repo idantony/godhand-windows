@@ -689,6 +689,21 @@ An extra peripheral poll and a display-field boundary may be independent
 of the per-tick controller tape. Mark new samples as authored tests,
 record the display clock and delimit the compared prefix explicitly.
 
+When several routes stop before their controls diverge, run
+`tools/group-r100-replay-inputs.py --through-move N CASE ...` on the
+verified CPU cases. Count repeated rows at each Move. For exploration
+try one representative per identical prefix, plus new inputs that differ
+before the failing encounter. Replay every route for integration. Input
+grouping alone cannot certify a state, a frame or a different executable.
+
+If corrected original arithmetic changes a route, keep the failing comparison.
+Locate the first change in the actor, RNG, player and applied pad records
+separately. Check DIV versus DIVU using the boot ELF and the register that
+reaches MFHI. Exercise high-bit draws in both branches. On a fresh run
+verify the common prefix against the old build and the entire completed
+corrected trace against the next build. Keep prior device results tied to
+their exact revision until the corrected route is rendered again.
+
 When a contact repeats, compare the authored SEQ window, animation rate,
 collision cooldown and per-frame publication before deduplicating.
 Validate the original motion and sequence pair at cue reservation time.

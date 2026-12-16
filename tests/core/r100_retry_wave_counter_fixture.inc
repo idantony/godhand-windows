@@ -145,6 +145,38 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
    puts("PASS MD0 falling Give12: exact lethal counter and overkill continuation, archived RNG cursors");
    *init=*checkpoint;free(checkpoint);*m=issued;memcpy(e,standing,sizeof(standing));
   }
+  if(lethal){
+   /* 254264 enters the manager check after 5E8. The second strike
+    * can have retained zero HP. A camera suspension cannot spend it twice. */
+   const gh_actor_motion issued=*m;
+   uint8_t held[GH_EM202_BYTES];memcpy(held,e,sizeof(held));
+   const uint8_t prior=init->enemies[0x53e];
+   for(unsigned trial=0;trial<4;trial++){
+    memcpy(e,held,sizeof(held));*m=issued;
+    memcpy(e+0x2f4,&(uint32_t){0x10701},4);memcpy(e+0x3ac,&(uint16_t){0x218},2);
+    memcpy(e+0x16d0,&(uint32_t){trial==1?0x24201302:0x24201102},4);
+    memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+    memcpy(e+0x1644,&(uint32_t){0x04000000},4);
+    init->enemies[0x53e]=4;
+    if(trial==2)m->original_call.candidate_offset++;
+    if(trial==3)enemy->timers.room_weapon_handle=1;
+    CHECK(fall.wait_resource.owner);
+    gh_enemy202_move land={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x253de8,
+      .state1_phase=13,.wait_resource=fall.wait_resource};
+    for(unsigned retry=0;retry<2;retry++){
+     const int rc=gh_enemy202_move_00208be0(&land,enemy,&player->view,elf,elf_size);
+     CHECK(rc&&!land.pending_transform_resource&&!memcmp(&random,&init->random,sizeof(random)));
+     if(trial<2&&(land.frontier!=0x26ef60||land.state1_phase!=14||word(e+0x2f4)!=0x102||init->enemies[0x53e]!=3))
+      fprintf(stderr,"MD0 landing profile%u trial%u retry%u pc%X phase%u state%X wait%u owner%d\n",
+        profile,trial,retry,land.frontier,land.state1_phase,word(e+0x2f4),init->enemies[0x53e],!!land.wait_resource.owner);
+     if(trial<2)CHECK(land.frontier==0x26ef60&&land.state1_phase==14&&land.substate67_stage==8&&
+        word(e+0x2f4)==0x102&&init->enemies[0x53e]==3);
+     else CHECK(init->enemies[0x53e]==4&&word(e+0x2f4)==0x10701);
+    }
+    enemy->timers.room_weapon_handle=0;
+   }
+   init->enemies[0x53e]=prior;memcpy(e,held,sizeof(held));*m=issued;
+  }
   m->original_call.candidate_offset++;
   CHECK(gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size)&&fall.frontier==0x253de8&&
     fall.state1_phase==8&&!memcmp(&random,&init->random,sizeof(random)));

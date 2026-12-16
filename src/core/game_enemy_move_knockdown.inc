@@ -1,4 +1,5 @@
 static int registered_md2_knockdown(const gh_enemy202_move *,const uint8_t *);
+static int registered_unarmed_fall(const gh_enemy202_move *,const uint8_t *);
 
 /* Original 253DE8 and 254450 use the same lethal landing selection. */
 static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uint8_t *p)
@@ -9,7 +10,11 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
      * The caller advances to phase 14 before the next suspendible step. */
     if(s->pending_ai_pc==0x253de8&&!s->pending_transform_resource&&
        !(word(p+0x16d4)&0x1100000u)&&!(word(p+0x1644)&0x800000u)&&
-       !half(p+0x54a)&&p[0x2f6]==1&&(registered_md2_knockdown(s,p)||registered_room363_fall(s,p))&&
+       !half(p+0x54a)&&p[0x2f6]==1&&
+       /* 25FE98 has no dependency test. The issued 5E0/5E8 owns
+        * a lethal MD0/MD1 landing after its Give packet has expired. */
+       (registered_md2_knockdown(s,p)||registered_room363_fall(s,p)||
+        (s->wait_resource.owner&&registered_unarmed_fall(s,p)))&&
        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){
         enemy_decision(p,2,1,0);
         return GH_ACTOR_MOTION_OK;
@@ -193,7 +198,7 @@ static int registered_unarmed_fall(const gh_enemy202_move *s,const uint8_t *p)
     if(!registered_unarmed_recovery(s,p))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
-    if(!selected&&half(p+0x2f4)!=0x0701)return 0;
+    if(!selected&&half(p+0x2f4)!=0x0701&&!registered_landing_selected(s,p))return 0;
     if(p[0x2f6]||s->state1_phase>=7)return registered_default_fall_call(s,p);
     return s->runtime.entry->request.dependency_kind==0x200?
         gh_enemy_em00_unarmed_knockdown(s->enemy,s->player):

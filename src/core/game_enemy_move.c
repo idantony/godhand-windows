@@ -4903,6 +4903,15 @@ static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
  * Its raw word remains zero while the runtime owns the attachment. */
 /* The same unarmed MD1 stays registered from 253DE8 through 257948.
  * Keep the current Take distinct from the equipped 361 recovery. */
+/* 254264 / 254308 replace 0701 before the Move tail runs.
+ * A retry at 26EF60 still owns the old fall and must not select twice. */
+static int registered_landing_selected(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->pending_ai_pc==0x253de8&&s->state1_phase==14&&
+        s->substate67_stage>=7&&s->substate67_stage<=18&&
+        !s->pending_transform_resource&&s->wait_resource.owner&&!half(p+0x54a)&&word(p+0x2f4)==0x102;
+}
+
 static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -4925,7 +4934,7 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
      * registered_unarmed_fall still verifies the outgoing Take, then
      * the exact issued knockdown call owns the remaining phases. */
     if(!positive_hp(p)){
-        if(half(p+0x54a)||half(p+0x2f4)!=0x701||p[0x17b8]!=1||
+        if(half(p+0x54a)||(half(p+0x2f4)!=0x701&&!registered_landing_selected(s,p))||p[0x17b8]!=1||
            !gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model))return 0;
         const unsigned saved=word(p+0x17ac);
         return md0?(power==12&&saved<=12):(power==24&&saved&&saved<=24);
