@@ -510,6 +510,23 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
       !memcmp(&next,&init->random,sizeof(next)));
    }
    TM_CHECK(seen==3);
+   /* Resume through the genuine 5E0 C1 up to the unbound EST service. */
+   tf_put(a+0x2f4,0x701);tf_put(a+0x548,(318u<<16)|330);
+   tf_put(a+0x17ac,330);tf_put(a+0x17b4,12);tf_put(a+0x570,0xffff);
+   const gh_enemy_move_actor runtime={e,b,&finish->nodes,&finish->hitareas,&wait,&finish->timers};
+   gh_enemy202_move fall={.stage=8,.devil_selector=transform_reaction_unused_selector};
+   const gh_game_mt keep=init->random;
+   wait.original_call.candidate_offset++;
+   TM_CHECK(gh_enemy_devil_move_00208be0(&fall,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes)&&
+     fall.frontier==0x24c0f0&&!fall.state1_phase&&!memcmp(&keep,&init->random,sizeof(keep)));
+   wait.original_call.candidate_offset--;
+   for(unsigned retry=0;retry<2;retry++){
+    int rc=gh_enemy_devil_move_00208be0(&fall,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes);
+    if(fall.frontier!=0x2a8608)fprintf(stderr,"Devil fall pc%X phase%u rc%u\n",fall.frontier,fall.state1_phase,rc);
+    TM_CHECK(rc&&fall.frontier==0x2a8608&&fall.state1_phase==8&&fall.substate67_motion.complete&&
+      wait.motion.offset==word(resource.bytes+0x5e0)&&wait.sequence_offset==word(resource.bytes+0x5e4)&&
+      !memcmp(&keep,&init->random,sizeof(keep)));
+   }
    model->motion_owner=prior;*init=*paused;free(paused);memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
   }
   /* Original CD00 own220 counter restores HP and selects1200/p1. */

@@ -46,6 +46,26 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
 }
 
 /* 274E98 and 274150 both return zero in the rooms using this profile. */
+/* The 220 table entries at 44036C and 44054C use the ordinary
+ * 5E0/5E8 landing pair. The wait clip belongs to the first call only. */
+static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->enemy||!registered_devil_resource(s)||!positive_hp(p)||
+       s->runtime.entry->request.flags!=0x02000000||word(p+0x1644)!=0x02000000||
+       (s->pending_ai_pc&&s->pending_ai_pc!=0x253de8)||p[0x17c3])return 0;
+    if(s->state1_phase<=10&&(half(p+0x2f4)!=0x0701||p[0x2f7]||p[0x2f6]>1))return 0;
+    const gh_actor_motion *m=s->runtime.motion;
+    if(s->state1_phase==7&&s->substate67_motion.active)
+        return s->substate67_motion.current==m&&s->reaction_resource_offset==0x5e0;
+    if(s->state1_phase>=8||p[0x2f6])
+        return runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
+    const gh_title_player_view *source=NULL;
+    return half(p+0x2f4)==0x0701&&!p[0x2f7]&&half(p+0x3ac)==0x208&&
+        word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548)&&
+        runtime_motion_invocation(s,0,3,0,1,1)&&bound_recovery_row(s,0x1ce8)&&
+        !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0],&source)&&source==s->player;
+}
+
 static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *s,uint8_t *p)
 {
     const float override=number(word(p+0x1734)),timer=number(word(p+0x17cc));
@@ -54,7 +74,8 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
     if(!s->enemy){
         const int landing=s->pending_ai_pc==0x24f638&&gh_actor_motion_bound_transform_recoil(s->runtime.motion,1);
         const int wall=s->pending_ai_pc==0x2508d8&&gh_actor_motion_bound_transform_wall(s->runtime.motion,1);
-        if((!landing&&!wall)||
+        const int fall=s->pending_ai_pc==0x253de8&&registered_transform_fall(s,p);
+        if((!landing&&!wall&&!fall)||
            !positive_hp(p)||!isfinite(override)||!isfinite(timer))
             return stop(s,0x274fe8,GH_ACTOR_MOTION_UNSUPPORTED);
         enemy_decision(p,1,override>0?0x14:timer>0?0xd:0xe,0);
@@ -377,69 +398,75 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
-    gh_actor_motion *motion=&enemy->motion.motion;
-    gh_title_player_view *actor=&enemy->entry.object.view;
+    const gh_enemy_move_actor *rt=&s->runtime;
+    gh_enemy_entry *entry=rt->entry;
+    gh_actor_motion *motion=rt->motion;
+    gh_title_player_view *actor=&entry->object.view;
+    const int devil=!enemy;
+    if(devil&&(!registered_transform_fall(s,p)||!s->wait_resource.owner||!rt->bindings->canonical_rate))
+        return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t pc=0;
-    const int em03=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&
+    const int em03=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         r104_knockdown_motion(p);
     const int registered=registered_md2_knockdown(s,p);
-    const int card=word(p+0x564)==0x227&&enemy->entry.request.dependency_kind==0x200&&
-        enemy->entry.request.dependency_flags==1;
+    const int card=word(p+0x564)==0x227&&entry->request.dependency_kind==0x200&&
+        entry->request.dependency_flags==1;
     if(card&&(!s->wait_resource.owner||!registered_card_knockdown(s,p)))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int md0=!card&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200&&registered_unarmed_fall(s,p);
-    const int pickup=!card&&!md0&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200&&
-        enemy->entry.b.work->room==0x102;
-    if(!card&&!md0&&!pickup&&s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x200)
+    const int md0=!card&&s->wait_resource.owner&&entry->request.dependency_kind==0x200&&registered_unarmed_fall(s,p);
+    const int pickup=!card&&!md0&&s->wait_resource.owner&&entry->request.dependency_kind==0x200&&
+        entry->b.work->room==0x102;
+    if(!card&&!md0&&!pickup&&s->wait_resource.owner&&entry->request.dependency_kind==0x200)
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int own_md1=s->wait_resource.owner&&enemy->entry.request.dependency_kind==0x203&&
-        enemy->entry.request.object_kind==0x202;
+    const int own_md1=s->wait_resource.owner&&entry->request.dependency_kind==0x203&&
+        entry->request.object_kind==0x202;
     const int unarmed=md0||(own_md1&&registered_unarmed_fall(s,p));
-    const int md1=own_md1&&(unarmed||positive_hp(p)||enemy->entry.b.work->room==0x101);
+    const int md1=own_md1&&(unarmed||positive_hp(p)||entry->b.work->room==0x101);
     if(md1&&!unarmed&&!registered_md1_combo_fall(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int boss=r103_arena_boss(&enemy->entry);
+    const int boss=r103_arena_boss(entry);
     const int mirror=(em03||boss||card||md1||md0)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(pickup){
-        const gh_object_source_witness *a=&s->wait_resource,*b=&enemy->entry.resource.source;
+        const gh_object_source_witness *a=&s->wait_resource,*b=&entry->resource.source;
         if(a->owner!=b->owner||a->owner_identity!=b->owner_identity||a->generation!=b->generation||
            a->bytes!=b->bytes||a->size!=b->size||a->kind!=b->kind||
-           !gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)||
-           s->runtime.entry!=&enemy->entry||s->runtime.motion!=motion||
+           !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
+           entry!=&enemy->entry||motion!=&enemy->motion.motion||
            (s->state1_phase==6&&!registered_room363_fall(s,p)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(s->state1_phase==6){
-        const int arena_em0a=r103_arena_em0a(&enemy->entry);
-        const int arena=r103_arena_em00(&enemy->entry)||r103_arena_em03(&enemy->entry)||arena_em0a;
-        if((positive_hp(p)&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!md1&&!md0)||
+        const int arena_em0a=r103_arena_em0a(entry);
+        const int arena=r103_arena_em00(entry)||r103_arena_em03(entry)||arena_em0a;
+        if((positive_hp(p)&&!devil&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!md1&&!md0)||
            p[0x2f6]>1||p[0x2f7]>1||(p[0x17c3]&&!mirror)||
-           word(p+0x6ec)||(!pickup&&!md1&&gh_enemy_timers_weapon_kind(&enemy->timers)))
+           word(p+0x6ec)||(!pickup&&!md1&&gh_enemy_timers_weapon_kind(rt->timers)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
         if(p[0x2f6])s->state1_phase=10;
         else if(pickup||(md1&&!unarmed)){
             /* 253E6C draws exactly once, before changing attachment or yaw. */
             uint32_t draw;
-            if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
+            if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_CALLEE);
             s->state1_phase=(draw&3u)?19:18;
         }else s->state1_phase=19;
     }
     if(s->state1_phase==18){
+        if(devil)return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         if(unarmed||(!pickup&&!md1))return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_actor_motion_status drop=md1?gh_enemy_timers_drop_equipped_0026b1e8(
-            &enemy->timers,&enemy->entry,enemy->b.actors,&pc):gh_enemy_timers_drop_room_weapon_0026b1e8(
-            &enemy->timers,&enemy->entry,enemy->b.actors,enemy->b.weapon_scroll,&pc);
+            rt->timers,entry,rt->bindings->actors,&pc):gh_enemy_timers_drop_room_weapon_0026b1e8(
+            rt->timers,entry,rt->bindings->actors,rt->bindings->weapon_scroll,&pc);
         if(drop)return stop(s,pc?pc:0x26b1e8,drop);
         s->state1_phase=19;
     }
     if(s->state1_phase==19){
         const gh_title_player_view *source=NULL;
-        if(gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source))
+        if(gh_hitarea_object_last_hit_actor(&rt->hitareas->units[0],&source))
             return stop(s,0x253e8c,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x1710,0);
         if(source){
@@ -457,7 +484,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
                 return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
             put(p+0x104,bits(angle));
         }
-        s->reaction_resource_offset=r103_arena_em0a(&enemy->entry)||em03||registered?(side?0xac4:0xabc):
+        s->reaction_resource_offset=r103_arena_em0a(entry)||em03||registered?(side?0xac4:0xabc):
             (side?0x5e8:0x5e0);
         s->state1_phase=em03?17:7;
     }
@@ -472,7 +499,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         s->state1_phase=7;
     }
     if(s->state1_phase==7){
-        const gh_object_view *resource=&enemy->entry.resource;
+        const gh_object_view *resource=&entry->resource;
         if(!resource->bytes||!resource->file_extent_known||
            resource->file_extent<s->reaction_resource_offset+8u||
            resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
@@ -489,8 +516,8 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
 #ifdef GH_NATIVE_STARTUP_QA
             const char *trace=getenv("GODHAND_TRACE_NATIVE_INPUT");
             if(trace&&!strcmp(trace,"1"))
-                gh_effect_create_trace_actor_refs_qa(enemy->entry.b.effects,actor,
-                    "knockdown-C1-rejected",enemy->entry.handle);
+                gh_effect_create_trace_actor_refs_qa(entry->b.effects,actor,
+                    "knockdown-C1-rejected",entry->handle);
 #endif
             return stop(s,call->frontier?call->frontier:0x2a8578,result);
         }
@@ -498,8 +525,8 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     }
     if(s->state1_phase==8){
         gh_effect_create_bindings b=s->impact_bindings;
-        if(!b.storage.effects||((card||md1||md0)&&b.storage.effects!=enemy->entry.b.effects)||
-           b.work!=enemy->entry.b.work||b.random!=&enemy->entry.b.init->random)
+        if(!b.storage.effects||((devil||card||md1||md0)&&b.storage.effects!=entry->b.effects)||
+           b.work!=entry->b.work||b.random!=&entry->b.init->random)
             return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
         b.model=motion->b.model;
         gh_effect_create_call *effect=&s->death_effect_create;
@@ -527,13 +554,13 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(s->state1_phase==10){
         int ended;
         const gh_actor_motion_status result=gh_actor_motion_step_00157c18(motion,
-            *enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+            *rt->bindings->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         if(result)return stop(s,pc?pc:0x157c18,result);
         s->state1_phase=!ended?11:positive_hp(p)?15:13;
     }
     if(s->state1_phase==15){
         if(registered){
-            const gh_boot_work *work=enemy->entry.b.work;
+            const gh_boot_work *work=entry->b.work;
             /* Original274E98 queries AT only in0700. Original274150
              * queries it only in0200/0204 with no active1734 timer.
              * Preserve those query boundaries; all other rooms return zero
@@ -547,12 +574,12 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
         s->state1_phase=11;
     }
     if(s->state1_phase==11){
-        if(gh_player_root_rotation_0014f9f0(actor,enemy->b.entry.work,GH_STATIC_BINARY32_REFERENCE,&pc))
+        if(gh_player_root_rotation_0014f9f0(actor,entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))
             return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=12;
     }
     if(s->state1_phase==12){
-        if(gh_player_root_translation_0014f928(actor,enemy->b.entry.work,GH_STATIC_BINARY32_REFERENCE,&pc))
+        if(gh_player_root_translation_0014f928(actor,entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=(half(p+0x3ac)&0x10u)&&!positive_hp(p)?13:16;
     }
@@ -563,7 +590,7 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
             put(p+0x5f0,0);
             if(heat_category(s)>=2&&(p[0x17b8]==1||p[0x17b8]==2)){
                 uint32_t draw;
-                if(gh_game_mt_next_0030f348(&enemy->b.entry.init->random,&draw))
+                if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                     return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
                 const int flip=p[0x17b8]==1?(draw&1u)!=0:draw%3u!=0; /* 2543E0 DIVU */
                 if(flip){
