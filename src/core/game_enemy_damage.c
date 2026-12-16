@@ -4857,8 +4857,11 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
            m->sequence_offset!=word(r->bytes+seq))return 0;
     }
     const int combo=!heated&&stamp<2&&word(p+0x2f4)==0x11600;
+    /* 2233D0 clears the opening 400 bit after the first contact. The
+     * emitted 1B24 C1 remains active for the later SEQ100 intervals. */
+    const int latched=combo&&!stamp&&rank==5&&word(p+0x5fc)==1;
     if(!((word(p+0x16d0)&~(combo&&stamp?0x100000u:0u))==((thrust||heated)?0x04300002u:0x04200002u)&&
-        word(p+0x16d4)==(thrust||(combo&&stamp)?0x08001000u:0x08001400u)&&
+        word(p+0x16d4)==(thrust||latched||(combo&&stamp)?0x08001000u:0x08001400u)&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
         body==&enemy->hitareas.units[0]&&
         (heated?(registered_player_take_mode(enemy,body,player,0x204,1)&&half(body->bytes+0x46)==0x12&&
@@ -6208,7 +6211,7 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  if(word(p+0x16d4)!=0x08001000u||m->flags!=2*mirror)return 0;
  if(getup)return m->blend_frames==10&&gh_twin_rise_contact(m,p,behavior);
  return word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u)&&
-    (behavior&~0x80u)==0x04201002u&&m->blend_frames==5&&
+    gh_twin_recovery_flags(m,p,behavior&~0x80u,0x04201002u)&&m->blend_frames==5&&
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
 }
 
@@ -6652,14 +6655,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* Give12 can cross 200 on the second kick during a front recoil.
      * Both twin dependencies take 26ED10 and the two cues at 26ED68.
      * Preserve the original motion and Take across both sound retries. */
-    const int twin_pressure=boss_strike&&triangle&&rank>=3&&rank<=5&&
+    const int twin_front_pressure=boss_strike&&triangle&&rank>=3&&rank<=5&&
         half(p+0x640)==dependency-0x214u&&enemy->entry.initialize.model.occurrence==3u+half(p+0x640)&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
         p[0x17bd]==1&&word(p+0x2f4)==0x00010101u&&p[0x17c3]<=1&&
         word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
         gh_enemy_em14_triangle_contact(enemy,player)&&owned_reaction_invocation(enemy)&&
         front_recoil_pair_flags(&enemy->motion.motion,p,0x1248,half(p+0x3ac),2u*p[0x17c3]);
-    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure;
     const int twin_heat=boss_strike&&triangle&&body->state->heat[0x10]==1&&p[0x622]==1;
     const unsigned twin_loss=twin_heat?36u:24u;
     const int boss_amplified=boss_strike&&triangle&&
@@ -6703,7 +6705,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !(word(p+0x16d0)&0x4000u)&&!(word(p+0x16d4)&0x100040u);
     /* 42EB00/42EB04 select 206588 (17B8=1). 20B9B0 tries 20DA18 before
      * 431504 -> 20BA0C preserves 0701p1 on a failed recovery. */
-    const int live_twin=boss_strike&&triangle&&half(p+0x54a)&&call->phase<5;
+    const int pressure_retry=call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND;
+    const int live_twin=boss_strike&&triangle&&half(p+0x54a)&&
+        (call->phase<5||(pressure_retry&&half(p+0x2f4)==0x0701));
     const int twin_fall=live_twin&&half(p+0x2f4)==0x0701&&(half(p+0x3ac)&4u);
     /* 20B528 tests SEQ8 first. 430FF0/430FF4 select 20B630.
      * A declined roll reaches 4311E4 -> 20B798 and restarts 0701. */
@@ -6715,6 +6719,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          (call->effect!=0x12||word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17b4)!=12))))
         return guarded_damage_stop(frontier,0x20a7e0,"twin_retake",__func__,
             __LINE__,call,&enemy->entry,body,source,player,rank);
+    /* 20A7B8 charges pressure before 20B528 tests SEQ4/8. A retry
+     * must still own the validated 5E0/5E8 and the committed Give12. */
+    const int twin_pressure=twin_front_pressure||((twin_fall||twin_ground)&&
+        half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
+    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure;
     const int idle_move=!half(p+0x2f4)&&p[0x2f6]==1&&!half(p+0x3ac);
     /* The angry grab can take original contact before its SEQ bit 800.
      * Its authored brace is already active on that earlier frame. */

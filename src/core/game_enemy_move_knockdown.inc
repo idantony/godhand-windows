@@ -390,7 +390,8 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         /* 20B798 can restart 0701 from the end of the preceding fall,
          * including 0D01p0 before the first 257948 call. The 20905C
          * timer mask clears 1000 before dispatch; 253E14 sets it again. */
-        return (word(p+0x16d0)&~0x1000u)==0x04200082u&&word(p+0x16d4)==0x08001000u&&
+        return gh_twin_recovery_flags(s->runtime.motion,p,word(p+0x16d0)&~0x1000u,0x04200082u)&&
+            word(p+0x16d4)==0x08001000u&&
             isfinite(number(word(p+0x17cc)))&&completed_registered_motion_call(s,0,5,flags)&&
             gh_actor_motion_twin_contact_sample(s->runtime.motion,p,row,1);
     }

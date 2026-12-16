@@ -144,6 +144,18 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x44,&(uint16_t){10},2);
             memcpy(body->bytes+0x60,&(uint32_t){3},4);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
             init->hitarea_native->last_hit_actors[body->index]=&player;
+            if(!trial&&(clip==5||clip==4)){
+                p[0x16d1]|=8;
+                for(unsigned bad=0;bad<3;bad++){
+                    memcpy(p+0x16ec,&(uint32_t){bad==0?0:bad==1?301:252},4);
+                    memcpy(p+0x16e8,&(uint32_t){bad==2},4);
+                    gh_enemy202_hit_call rejected={0};memcpy(pre,p,n);
+                    CHECK(gh_enemy202_hit_0020a178(&rejected,enemy,&player,rank,&pc)&&
+                        pc==0x20a7e0&&!rejected.phase&&!memcmp(pre,p,n)&&
+                        !memcmp(&expected,&init->random,sizeof(expected)));
+                }
+                memset(p+0x16e8,0,4);
+            }
             if(trial==1)body->bytes[0x44]++;
             if(trial==2)body->bytes[0x4c]++;
             if(trial==3)body->bytes[0x60]=1;
@@ -175,6 +187,32 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             if(trial==27&&flank){m->sequence_time=clip==7?5:4;memcpy(p+0x41c,&m->sequence_time,4);}
             if(trial==23){m->flags^=2;m->original_call.flags=m->flags;}
             memcpy(pre,p,n);gh_enemy202_hit_call call={0};
+            /* The 5E0/5E8 hit crosses the pressure threshold before the
+             * recovery draw. Suspend both original sound requests. */
+            if(!trial&&rank>=3&&(!clip||clip==2)){
+                arena_front_probe probe={.entry=entry};
+                m->b.sound=arena_pressure_sound;m->b.sound_context=&probe;
+                memcpy(p+0x16e8,&(uint32_t){185},4);memset(p+0x16ec,0,4);
+                for(unsigned cue=0;cue<2;cue++){
+                    CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_CALLEE&&
+                        pc==0x2cba48&&probe.calls==cue*2+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&
+                        (word(p+0x548)>>16)==hp-12&&!memcmp(&expected,&init->random,sizeof(expected)));
+                    const gh_enemy202_hit_call pending=call;
+                    for(unsigned bad=0;bad<4;bad++){
+                        if(!bad)call.pressure_sound.program++;
+                        if(bad==1)m->original_call.release_previous=0;
+                        if(bad==2)++p[0x17b4];
+                        CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,bad==3?2:rank,&pc)&&
+                            probe.calls==cue*2+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&
+                            (word(p+0x548)>>16)==hp-12&&!memcmp(&expected,&init->random,sizeof(expected)));
+                        call=pending;m->original_call.release_previous=1;p[0x17b4]=12;
+                    }
+                }
+                init->random.index=626;
+                CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player,rank,&pc)&&pc==0x31cfe0&&
+                    call.phase==3&&probe.calls==4&&word(p+0x16ec)==300&&!word(p+0x16e8));
+                m->b=issued.b;
+            }
             if(!trial)init->random.index=626; /* Pause after damage, before either recovery draw. */
             gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player,trial==18?6:rank,&pc);
             if(trial){

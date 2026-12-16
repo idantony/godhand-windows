@@ -298,12 +298,27 @@ static inline int gh_actor_motion_twin_retake_sample(const gh_actor_motion *m,
  return gh_actor_motion_twin_contact_sample(m,p,row,0);
 }
 
+static inline int gh_twin_recovery_flags(const gh_actor_motion *m,const uint8_t *p,
+ uint32_t behavior,uint32_t expected)
+{
+ /* The timer set by 26ECD0 outlives the fall and the get-up. Match
+  * bit 800 only while the reset pressure and countdown agree. */
+ if(behavior&0x800u){
+    uint32_t pressure[2];
+    if(!m||!m->b.model||!p||m->b.model->root.bytes!=p||m->b.model->root.size<0x16f0)return 0;
+    memcpy(pressure,p+0x16e8,8);
+    if(pressure[0]||!pressure[1]||pressure[1]>300)return 0;
+    behavior&=~0x800u;
+ }
+ return behavior==expected;
+}
+
 /* 257D74 binds 358 with a positive stagger timer, otherwise 368.
  * Use the issued invocation because the timer can subsequently expire.
  * The 46-frame rise can retain or clear the stagger flag at contact. */
 static inline int gh_twin_rise_contact(const gh_actor_motion *m,const uint8_t *p,uint32_t behavior)
 {
- if((behavior&~0x80u)!=0x04200002u)return 0;
+ if(!gh_twin_recovery_flags(m,p,behavior&~0x80u,0x04200002u))return 0;
  return ((behavior&0x80u)&&gh_actor_motion_twin_contact_sample(m,p,0x358,0))||
     gh_actor_motion_twin_contact_sample(m,p,0x368,0);
 }

@@ -3,7 +3,9 @@ static gh_actor_motion_status twin_attack_sample_sound(void *context,const gh_mo
 {
     gh_sequence_sound_proof proof;
     CHECK(request->model==context&&gh_actor_motion_sequence_sound_proof(request,&proof)&&
-        !request->bank&&((request->program==0xaa&&word(request->sequence_record)==0x00aa0014)||
+        !request->bank&&((request->program==0x84&&word(request->sequence_record)==0x0084002a&&
+        proof.record_index==2&&proof.resource_bytes>=0x1b30&&proof.sequence_offset==word(proof.resource+0x1b2c))||
+        (request->program==0xaa&&word(request->sequence_record)==0x00aa0014)||
         (request->program==0x87&&word(request->sequence_record)==0x00870013&&proof.record_index==0&&
          proof.resource_bytes>=0x150&&proof.sequence_offset==word(proof.resource+0x14c))));
     *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
@@ -112,7 +114,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x144,19,0x940,529},5,0,0},
         /* EM14 and EM15 retain different 221718 pairs. On the last
          * EM15 contact the next cursor has already crossed frame 56. */
-        {{0x1b24,16,0x900,618},5,0,0},{{0x138,44,0x9c0,618},5,0,0},
+        {{0x1b24,16,0x900,618},5,0,0},{{0x1b24,42,0x900,558},5,0,0},
+        {{0x138,44,0x9c0,618},5,0,0},
         {{0x138,55,0x9c2,618},5,0,0}
     };
     enum { ATTACK=14, HIGH=ATTACK+2*sizeof(attacks)/sizeof(*attacks),
@@ -176,6 +179,14 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
             memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
+            if(row==0x1b24&&high&&test.sample==42){
+                memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+                memset(p+0x5fc,0,4);
+                gh_enemy202_hit_call missing_latch={0};
+                CHECK(gh_enemy202_hit_0020a178(&missing_latch,enemy,&player,5,&pc)&&
+                    pc==0x20a4e8&&!missing_latch.phase);
+                memcpy(p+0x5fc,&(uint32_t){1},4);
+            }
             if(row==0x138){
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
                 if(test.flags&2)memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
