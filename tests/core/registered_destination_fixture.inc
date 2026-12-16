@@ -209,6 +209,45 @@ static void check_md4_approach(const uint8_t *elf,size_t size,gh_enemy_actor *en
  m->original_call.motion_offset--;
  (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,size);
  C(move.frontier==0x157c18&&release.accepted==1&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ e->b.work->room=0x105;
+ /* 2147D0 to 21A538 in pursuit mode. An old candidate or borrowed
+  * model cannot pay the attack draw or release the current clip. */
+ for(unsigned side=0;side<2;side++){
+  const size_t row=side?0x674:0x66c;
+  gh_actor_motion_call step={0};
+  release.reject=0;
+  C(!gh_actor_motion_call_open_parameters_002a8578(&step,m,&m->b,read_word(r+row),read_word(r+row+4),
+    0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&step));
+  word_at(p+0x570,7);word_at(p+0x574,2);
+  word_at(p+0x2f4,0x1500);word_at(p+0x16c4,2);word_at(p+0x16d0,0x24200002);
+  word_at(p+0x16d4,0x08000000);word_at(p+0x618,0x3f36836c);p[0x17c3]=0;
+  for(unsigned i=1;i<5;i++){enemy->hitareas.created[i]=1;enemy->hitareas.units[i].fallback=1;}
+  release=(landing_release_probe){.actor=&model->root,.reject=1};
+  for(unsigned bad=0;bad<3;bad++){
+   if(!bad)m->original_call.candidate_offset++;
+   if(bad==1)m->b.borrowed_resource_handle=1;
+   if(bad==2)e->initialize.model.occurrence=1;
+   gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x21a538};
+   (void)gh_enemy202_move_00208be0(&denied,enemy,player,elf,size);
+   if(denied.frontier!=0x21a538||release.attempts||memcmp(&expected,&e->b.init->random,sizeof(expected)))
+    fprintf(stderr,"MD4 bad%u side%u pc%X release%u rng%u/%u\n",bad,side,denied.frontier,release.attempts,e->b.init->random.index,expected.index);
+   C(denied.frontier==0x21a538&&!release.attempts&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   m->original_call.candidate_offset=m->sequence_offset;m->b.borrowed_resource_handle=0;e->initialize.model.occurrence=4;
+  }
+  gh_enemy202_move melee={.stage=10,.pending_ai_pc=0x21a538};
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  for(unsigned attempt=1;attempt<=2;attempt++){
+   (void)gh_enemy202_move_00208be0(&melee,enemy,player,elf,size);
+   if(melee.frontier!=0x306200)fprintf(stderr,"MD4 sidestep pc%X stage%u row%X\n",
+     melee.frontier,melee.substate67_stage,melee.reaction_resource_offset);
+   C(melee.frontier==0x306200&&release.attempts==attempt&&melee.substate67_motion.pending&&
+     !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  }
+  release.reject=0;
+  (void)gh_enemy202_move_00208be0(&melee,enemy,player,elf,size);
+  C(melee.frontier==0x157c18&&release.accepted==1&&melee.substate67_motion.complete&&
+    !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ }
  puts("PASS MD4 unarmed 648 to 660 approach, release retry, one MT and stale issued call rejection");
 }
 

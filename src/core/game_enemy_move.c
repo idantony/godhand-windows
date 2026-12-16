@@ -10187,9 +10187,13 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
         /* 211C08, 213EA8 and 2147D0 can also select 1500 through
          * 262AA8. Validate the preceding pair before releasing it. */
         if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)){
-            if(!registered_md1_walk_owner(s,p,0)||!completed_registered_motion_call(s,0,10,0)||
+            /* 2147D0 can hand either sidestep to 262AA8. The issued
+             * 66C/674 pair is retained across a denied 21F658 release. */
+            if(!completed_registered_motion_call(s,0,10,0))return 0;
+            const int sidestep=bound_recovery_row(s,0x66c)||bound_recovery_row(s,0x674);
+            if(!sidestep&&(!registered_md1_walk_owner(s,p,0)||
                !(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
-                 bound_recovery_row(s,0x658)||bound_recovery_row(s,0x674)))return 0;
+                 bound_recovery_row(s,0x658))))return 0;
         }
     }
     if(post_sample)return 1;
