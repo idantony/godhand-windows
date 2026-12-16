@@ -990,7 +990,10 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
   if(!root->bytes||root->size<0x568||root->original_vtable214!=0x4479c8||
      w(root->bytes+0x564)!=dependency)return 0;
   const uint16_t state=h(root->bytes+0x2f4);
-  const int arena_em03=request==4&&r103_em03_voice_actor(v)&&(state==0x4e00||state==0x1500);
+  /* The 6C4 counter follow-up uses the same bank 9 cue as 6DC. */
+  const int arena_em03=request==4&&r103_em03_voice_actor(v)&&
+      (state==0x4e00||state==0x1500||(state==0x1600&&bank==9&&v->part_index==-1&&
+       root->bytes[0x2f6]==1&&!root->bytes[0x2f7]&&gh_enemy_entry_model_is_long_grab_lender(v->model)));
   const uint8_t *actor=root->bytes;
   const int r200_em00_stamp2=bank==8&&v->requested_bank==8&&request==6&&v->part_index==-1&&
       v->model->work&&v->model->work->room==0x200&&root->size>0x1650&&

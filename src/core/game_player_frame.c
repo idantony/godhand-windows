@@ -1448,7 +1448,16 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!half(take+0x44)&&
      !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
      (arena_em00_owner||registered_arena_boss_source(b,source,stamp));
-   const int arena_hit=(source_kind==0x204&&registered_em0a_take)||arena_light_take||
+   /* 22360C publishes a zero-power 4A contact before 129718
+    * requests the attacker's MD1. Validate the same live lender. */
+   const gh_actor_model *capture=source_kind==0x204&&dependency==0x203&&
+     s->pending_damage_kind==0x4a?gh_enemy_ems_default_long_grab_model(b->enemies,source):NULL;
+   const int arena_capture=capture&&capture->work==b->work&&capture->enemy_entry->b.init==b->init&&
+     source->size>=0x1882&&w(source->bytes+0x2f4)==0x00011800&&w(source->bytes+0x1870)==15&&
+     !w(source->bytes+0x1874)&&w(source->bytes+0x1878)==0x4a&&w(source->bytes+0x187c)==UINT32_MAX&&
+     !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
+     w(take+0x60)==3&&half(take+0x46)==0x4a&&!take_power&&!s->pending_damage&&!residual;
+   const int arena_hit=arena_capture||(source_kind==0x204&&registered_em0a_take)||arena_light_take||
      arena_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
      arena_slide||arena_em0a_f6||arena_reverse||boss_melee||em15_short||em14_short||boss_deflect||boss_kick||boss_flank;
    const int em14_sphere=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&

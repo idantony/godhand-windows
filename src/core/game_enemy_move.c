@@ -10364,7 +10364,8 @@ static int unarmed_md4_counter_owner(const gh_enemy202_move *s,const uint8_t *p)
 static int registered_em02_counter_exit(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
-    return positive_hp(p)&&(registered_md1_walk_owner(s,p,0)||unarmed_md4_counter_owner(s,p))&&p[0x17c3]<=1&&
+    return positive_hp(p)&&(registered_md1_walk_owner(s,p,0)||arena_unarmed_pair_owner(s,p,1)||
+        unarmed_md4_counter_owner(s,p))&&p[0x17c3]<=1&&
         completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])&&bound_recovery_row(s,0x3ac)&&
         ((half(p+0x3ac)==0x10&&m->sequence_time>=10&&m->sequence_time<=18)||
          (p[0x436]&&m->sequence_time>=m->motion.frames-1))&&
@@ -11137,7 +11138,8 @@ static gh_actor_motion_status advance_unarmed16_0021fd50(gh_enemy202_move *s,uin
     /* 437988 and 43798C -> 220408 both bind 6C4. At level five the
      * alternate SEQ is 6CC. Resume the issued pair even if Heat changed. */
     const int counter_combo=positive_hp(p)&&!p[0x2f7]&&p[0x17c3]<=1&&
-        ((dependency==0x203&&registered_md1_walk_owner(s,p,0))||unarmed_md4_counter_owner(s,p))&&
+        ((dependency==0x203&&(registered_md1_walk_owner(s,p,0)||arena_unarmed_pair_owner(s,p,1)))||
+         unarmed_md4_counter_owner(s,p))&&
         (half(p+0x2f4)==0x1600||(s->substate67_stage>=ROTATE&&s->substate67_stage<=FOLLOWUP)||
          (s->substate67_stage>=5&&s->substate67_stage<=38));
     if(counter_combo&&!west_em03&&!(dependency==0x202&&r100_at3_enemy(work,p))){

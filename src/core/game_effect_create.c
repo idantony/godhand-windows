@@ -1802,10 +1802,15 @@ static int r100_em02_capture_actor(const gh_title_player_view *actor)
  * the same registered model and part, independently of later AI choices. */
 static int em02_capture_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
- if(!registered_enemy_resource_owner(model,actor)||!gh_enemy_entry_model_is_default_counter(model))return 0;
+ if(!registered_enemy_resource_owner(model,actor)||model->part_count<=25)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- return entry->request.dependency_kind==0x202&&!entry->request.dependency_flags&&
-    entry->initialize.model.occurrence==4&&model->part_count>25;
+ /* The 204 factory's MD1 also dispatches 22360C with its own 6E8.
+  * Retain the actual model through expiry even after the AI advances. */
+ if(entry->request.object_kind==0x204)
+    return entry->request.dependency_kind==0x203&&w(actor->bytes+0x564)==0x203&&
+       gh_enemy_entry_model_is_long_grab_lender(model);
+ return gh_enemy_entry_model_is_default_counter(model)&&entry->request.dependency_kind==0x202&&
+    !entry->request.dependency_flags&&entry->initialize.model.occurrence==4;
 }
 static int em02_capture_motion(const gh_actor_model *model,const gh_title_player_view *actor)
 {
@@ -1815,7 +1820,7 @@ static int em02_capture_motion(const gh_actor_model *model,const gh_title_player
  if(!motion||!motion->bound||!motion->complete||!motion->sequence_valid||motion->b.model!=model||
     motion->b.resource!=r->bytes||motion->b.resource_bytes!=r->file_extent||r->file_extent<0x6f4||
     motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||
-    motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||
+    motion->b.borrowed_resource_pools||motion->b.borrowed_resource_handle||motion->b.borrowed_resource_snapshot_known||
     motion->motion.bytes!=r->bytes||motion->motion.size!=r->file_extent||
     motion->motion.offset!=w(r->bytes+0x6e8)||motion->start_frame_bits||motion->blend_frames!=3||
     motion->flags!=(actor->bytes[0x17c3]?2:0)||!(h(actor->bytes+0x3ac)&2u)||w(actor->bytes+0x5f4)||
