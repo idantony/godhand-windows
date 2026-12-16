@@ -12799,21 +12799,26 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.
      * 43B730[202-200] selects the same 23EE04 level-dependent exit. */
     const int released=released_em02_action(s,p,0x7000,0x3ac,0x40000000u,2);
-    /* 43B534 sends unarmed MD1 to the fixed 23E7F0 C1, with no 23E790
-     * level draw. The interrupted attack belongs to the first call only. */
-    const int md1=registered_md1_walk_owner(s,p,0)&&positive_hp(p)&&p[0x17c3]<=1&&
+    /* 43B530 and 43B534 share the fixed 23E7F0 C1. Neither draws
+     * at 23E790. MD4 can counter a second kick during either front row. */
+    const gh_enemy_timers *t=&enemy->timers;
+    const int md4=!released&&word(p+0x564)==0x202&&enemy->entry.initialize.model.occurrence==4&&
+        s->runtime.motion==motion&&s->runtime.timers==t&&registered_canonical_em02_grab_owner(s,p)&&
+        registered_own_motion_resource(s)&&!t->held&&!t->loose&&!t->room_weapon_factory&&
+        !t->room_weapon_handle&&!t->room_weapon_stage&&!t->room_weapon_drop_stage;
+    const int fixed=(md4||registered_md1_walk_owner(s,p,0))&&positive_hp(p)&&p[0x17c3]<=1&&
         ((half(p+0x2f4)==0x7000&&p[0x2f6]<=1)||
          (s->substate67_stage&&(word(p+0x2f4)==0x1500||word(p+0x2f4)==0x1600)));
-    if(md1){
+    if(fixed){
         const int binding=s->substate67_stage==BIND&&s->substate67_motion.active;
         const int entering=word(p+0x2f4)==0x7000&&(!s->substate67_stage||s->substate67_stage==OPEN);
-        /* A blocked follow-up can replace 24DA80 while its 784/78C is
-         * still installed. Release that same C1 exactly once. */
-        if(!binding&&(entering?(!bound_unarmed_melee_pair(s)&&!registered_md1_front_pair(s,p)):
+        /* Only validate the previous C1 until the new bind starts. */
+        if(!binding&&(entering?(md4?!gh_enemy_md4_interrupted_sample(enemy):
+            (!bound_unarmed_melee_pair(s)&&!registered_md1_front_pair(s,p))):
             (!completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])||!bound_recovery_row(s,0x3ac))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released&&!md1)||p[0x2f7]||
+    if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released&&!fixed)||p[0x2f7]||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(registered_counter){
@@ -12860,9 +12865,9 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     if(s->substate67_stage==BIND){
         gh_actor_motion_call *call=&s->substate67_motion;
         const gh_object_view *resource=&enemy->entry.resource;
-        if((registered_counter||md1)&&call->active){
+        if((registered_counter||fixed)&&call->active){
             const size_t row=s->reaction_resource_offset;
-            if((row!=0x3ac&&(md1||row!=0x3b4))||call->current!=motion||call->complete||!call->release_previous||
+            if((row!=0x3ac&&(fixed||row!=0x3b4))||call->current!=motion||call->complete||!call->release_previous||
                call->next.model!=motion->b.model||call->next.work!=work||
                call->motion_offset!=word(resource->bytes+row)||call->candidate_offset!=word(resource->bytes+row+4)||
                !gh_actor_motion_seek_start_for_motion(&call->next,call->motion_offset,call->candidate_offset,

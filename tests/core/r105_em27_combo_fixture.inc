@@ -696,6 +696,27 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(rc||!next.reacted)fprintf(stderr,"MD4 repeat row%X pc%X rc%d phase%u state%X hp%u\n",
     row,pc,rc,next.phase,word(a+0x2f4),word(a+0x548)>>16);
   C(!rc&&next.phase==5&&next.reacted&&word(a+0x17ac)==62&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==50);
+  /* The alternate blocked Take refunds damage and publishes 7000.
+   * 23E7F0 does not consume a clip-selection draw, even on retry. */
+  put(a+0x2f4,0x7000);put(a+0x548,0x3e004a);put(a+0x54c,0x40000000);
+  gh_enemy202_move dodge={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x23e6b0};
+  expected=b->entry.init->random;
+  m->original_call.candidate_offset++;
+  C(gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes)&&dodge.frontier==0x23e6b0&&
+    !dodge.substate67_stage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.candidate_offset--;
+  release=(turn_release_probe){.pause=1};memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
+  rc=gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes);
+  if(dodge.frontier!=0x306200)fprintf(stderr,"MD4 counter bind %X rc%d stage%u\n",dodge.frontier,rc,dodge.substate67_stage);
+  C(rc&&dodge.frontier==0x306200&&release.sentinel_calls==1&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  dodge.substate67_motion.flags^=2;
+  C(gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes)&&dodge.frontier==0x23eca4&&release.sentinel_calls==1);
+  dodge.substate67_motion.flags^=2;release.pause=0;
+  rc=gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes);
+  if(dodge.frontier!=0x26ef60)fprintf(stderr,"MD4 counter sample %X rc%d stage%u\n",dodge.frontier,rc,dodge.substate67_stage);
+  C(rc&&dodge.frontier==0x26ef60&&release.sentinel_calls==2&&word(a+0x2f4)==0x17000&&
+    m->original_call.complete&&m->motion.offset==word(resource->bytes+0x3ac)&&m->sequence_time==2&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   goto release_contact;
  }
  if(md2_finish){
