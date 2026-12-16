@@ -1434,25 +1434,24 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!half(take+0x44)&&
      !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
      registered_arena_boss_source(b,source,stamp);
+   const gh_actor_model *em00_take=source_kind==0x204&&dependency==0x200?
+     gh_enemy_ems_r103_em00_take_model(b->enemies,source):NULL;
+   const int arena_em00_owner=em00_take&&em00_take->work==b->work&&
+     em00_take->enemy_entry->b.init==b->init;
    /* 109928's original 3E dispatch splits the committed Take power at
     * 1099E0 before calling 12C0F8. 230F20's Give has already been scaled;
     * the registered source may have advanced its AI before this consumer. */
-   const int boss_fall_take=source_kind==0x204&&s->pending_damage_kind==0x3e&&
+   const int arena_fall_take=source_kind==0x204&&s->pending_damage_kind==0x3e&&
      half(take+0x46)==0x3e&&w(take+0x60)==3&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      take_power>0&&take_power<=INT32_MAX&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u)&&
-     registered_arena_boss_source(b,source,stamp);
-   /* MIT 21A538 publishes the default-bank EM00 Give3D/15. Like the
-    * existing boss consumer, 109928 reads its committed Take after AI advances.
-    * Only the canonical entered R103 EM00 factory rows authenticate this lane. */
-   const gh_actor_model *em00_take=source_kind==0x204&&dependency==0x200?
-     gh_enemy_ems_r103_em00_take_model(b->enemies,source):NULL;
-   const int arena_em00_light_take=em00_take && em00_take->work==b->work &&
-     em00_take->enemy_entry->b.init==b->init && s->pending_damage_kind==0x3d &&
+     (arena_em00_owner||registered_arena_boss_source(b,source,stamp));
+   /* 21A538 also publishes the unsplit default-bank EM00 Give3D/15. */
+   const int arena_em00_light_take=arena_em00_owner && s->pending_damage_kind==0x3d &&
      half(take+0x46)==0x3d && w(take+0x60)==3 && override_bank==UINT32_MAX &&
      !half(take+0x44) && !residual && take_power==15 && s->pending_damage==15;
    const int arena_hit=(source_kind==0x204&&registered_em0a_take)||arena_em00_light_take||
-     boss_light_take||boss_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
+     boss_light_take||arena_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
      arena_slide||arena_em0a_f6||arena_reverse||boss_melee||em15_short||em14_short||boss_deflect||boss_kick||boss_flank;
    const int em14_sphere=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&
      source->size>=0x1896&&source->bytes[0x1650]==15&&half(source->bytes+0x2f4)==0x1500&&

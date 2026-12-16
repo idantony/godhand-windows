@@ -1035,8 +1035,11 @@ int main(int argc,char **argv)
         }
       }
     }
-    for(unsigned stamp=2;stamp<=3;++stamp)
+    for(unsigned stamp=2;stamp<=3;++stamp){
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3f800000,30,90));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));
+    }
     for(unsigned stamp=0;stamp<2;++stamp){
       /* 21A738 authors 15. 260C4C truncates 15 * 1.5 to 22 before
        * collision. Rank 1 at normal difficulty removes 10 HP once. */
