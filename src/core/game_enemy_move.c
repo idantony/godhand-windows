@@ -1046,6 +1046,7 @@ static int registered_arena_boss_owner(const gh_enemy202_move *s,const uint8_t *
 
 /* 2DCD50 checks the same manager, geometry and visibility gates for all
  * admitted recipients. The actor selects the prompt only after ChkLine. */
+static int registered_em27_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int card_getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
@@ -1068,7 +1069,7 @@ static gh_actor_motion_status stun_offer_002dcd50(gh_enemy202_move *s,uint8_t *p
     const int gate=work->room==0x102&&word(p+0x564)==0x200&&half(p+0x640)==0x10&&!p[0x1650];
     const int side=work->room==0x101&&word(p+0x564)==0x200&&half(p+0x640)==0x16&&p[0x1650]==6;
     /* 44D4B8 -> 2DD17C tests 621 for both 227 placements. */
-    const int em27=r101_arena_em27(work,p)||registered_card_stun_owner(s,p);
+    const int em27=r101_arena_em27(work,p)||registered_em27_stun_owner(s,p);
     /* 44D49C -> 2DD168 always offers 2DD270, irrespective of side. */
     const int transformed=registered_transform_stun_owner(s,p);
     if(!em0a&&((word(p+0x16d0)&0x40000u)||(!gate&&!side&&!em27&&!boss&&!transformed&&
@@ -1410,7 +1411,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const int md2=actor->motion&&actor->motion->b.model==&actor->entry->initialize.model.model&&
                 gh_actor_motion_registered_em0a_resource(&actor->motion->b);
             const int boss=(word(p+0x564)==0x214||word(p+0x564)==0x215)&&registered_boss_stun_owner(s,p);
-            const int card=registered_card_stun_owner(s,p);
+            const int card=registered_em27_stun_owner(s,p);
             const int transformed=registered_transform_stun_owner(s,p);
             if(!transformed&&!md2&&!arena&&!boss&&!card&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
                 return stop(s,timer>0?0x306900:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);

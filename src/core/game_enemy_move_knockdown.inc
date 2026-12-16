@@ -1122,13 +1122,14 @@ static int registered_boss_stun_motion(const gh_enemy202_move *s,const uint8_t *
 
 static int registered_card_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(half(p+0x2f4)!=0x0f01||!registered_card_stun_owner(s,p))return 0;
+ if(half(p+0x2f4)!=0x0f01||!registered_em27_stun_owner(s,p))return 0;
  const uint8_t *start=elf_span(s->elf,s->elf_bytes,0x4426f8,4);
  const uint8_t *recover=elf_span(s->elf,s->elf_bytes,0x4428f4,4);
  if(!start||word(start)!=0x2581fc||!recover||word(recover)!=0x25886c)return 0;
  const unsigned phase=p[0x2f6];
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
-    !half(p+0x568)&&(registered_card_front_clip(s,p)||card_getup_stun_interval(s,p));
+    !half(p+0x568)&&(word(p+0x17b4)==12?
+        (registered_card_front_clip(s,p)||card_getup_stun_interval(s,p)):r105_square_stun_clip(s,p));
  const uint16_t flags=p[0x17c3]?2:0;
  if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,flags)&&bound_recovery_row(s,0x5f0);
  return phase==9&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,0x98);
@@ -1170,7 +1171,7 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     /* Both exchanged MD0 placements dispatch through the same
      * 4426F8 / 4428F4 leaves. Recheck the live resource on retries. */
     const int exchanged=gh_enemy_em27_knockdown_owner(motion->b.model);
-    if(exchanged&&(!s->wait_resource.owner||!registered_card_stun_owner(s,p)||
+    if(exchanged&&(!s->wait_resource.owner||!registered_em27_stun_owner(s,p)||
        (s->state1_phase>BIND&&s->state1_phase<=CHOOSE&&!registered_card_stun_motion(s,p))))
         return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(boss&&(!s->wait_resource.owner||

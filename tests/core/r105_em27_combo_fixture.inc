@@ -993,7 +993,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    hit.impact.index==(critical?(b->entry.init->enemies[0x538]?0:0x12):0x10)&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  printf("PASS R105 exchanged EM27 row %X sample %u, Give07 power %u, repeat, retained stun and impact\n",row,frame,power);
- if(critical)put(a+0x104,0);
+ const int square_stun=rank==2&&mirror&&row==0x138&&power==4;
+ if(square_stun)put(a+0x5b4,201);
+ if(critical||square_stun)put(a+0x104,0);
  put(a+0x16d4,0x08000000);
  stamp9_6b_sound_probe sound={.pause=1};
  turn_release_probe release={0};
@@ -1059,6 +1061,36 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  /* With no opacity service the fixture stops after the sampled frame. */
  C(resumed&&move.frontier==0x26ef60&&move.state1_phase==18&&
    word(a+0x2f4)==0x10001&&word(a+0x430)==0x3f800000);
+ if(square_stun){
+  uint32_t draw;
+  C(!gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  C(word(a+0x17cc)==0x43160000&&word(a+0x600)==0x40800000&&m->original_call.flags==2);
+  gh_effect_create_call fx={0};
+  put(a+0x17ac,hp+1);
+  C(gh_effect_create_registered_card_stun_part4_00306900(&fx,&actor->view,live.model)==GH_EFFECT_UNSUPPORTED);
+  put(a+0x17ac,hp);
+  C(!gh_effect_create_registered_card_stun_part4_00306900(&fx,&actor->view,live.model));
+  put(a+0x16d0,word(a+0x16d0)|0x80u);
+  for(unsigned tick=1;tick<=6;tick++){
+   a[0x434]&=(uint8_t)~8u;
+   put(a+0x16d0,word(a+0x16d0)&0x77288b82u);
+   memcpy(a+0x17cc,&(float){150-tick},4);
+   gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+   if(tick==5){
+    gh_enemy202_move invalid=next;
+    m->original_call.flags^=2;
+    C(gh_enemy202_move_00208be0(&invalid,enemy,&player,elf,elfBytes)&&
+      word(a+0x2f4)==0xf01&&!invalid.substate67_motion.active);
+    m->original_call.flags^=2;
+   }
+   const int rc=gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes);
+   if(next.frontier!=0x26ef60)fprintf(stderr,"Square stun tick%u pc%X state%X\n",tick,next.frontier,word(a+0x2f4));
+   C(rc&&next.frontier==0x26ef60&&word(a+0x2f4)==(tick<4?0x10001u:tick==4?0xf01u:0x10f01u)&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected))&&m->original_call.flags==2);
+  }
+  C(m->motion.offset==word(resource->bytes+0x5f0)&&m->blend_frames==3);
+  puts("PASS R105 EM27 mirrored Square stun through 24CD88 countdown and 5F0");
+ }
  /* Mode 6 shares the C0/C8 pair with mode 8, then returns home. */
  put(a+0x2f4,0x1300);put(a+0x16c4,6);put(a+0x16d0,0x04200000);put(a+0x16d4,0x08000000);
  put(a+0x16c0,0x42b40000);put(a+0x6ec,0);a[0x17c3]=0;

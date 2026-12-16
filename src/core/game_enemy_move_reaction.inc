@@ -851,16 +851,35 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
 
 /* 24DC38 and 2581FC both preserve 276468's mirror on registered MD0.
  * The 268508 effect marker is set later than the first 24E2C4 timer test. */
-static int registered_card_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(word(p+0x564)!=0x227||p[0x622]||p[0x17c3]>1||p[0x17b8]!=2||
-    !positive_hp(p)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=12||
+    !positive_hp(p)||word(p+0x17ac)>half(p+0x548)||
     !registered_unarmed16_owner(s,p)||!same_wait_resource(s,s->runtime.entry)||
     !own_motion_resource(&s->runtime.motion->b)||invalid_registered_motion_witness(s)||
     !gh_enemy_em27_knockdown_owner(s->runtime.motion->b.model))return 0;
  const uint32_t loss=word(p+0x17ac)-half(p+0x54a);
- return (loss==12||(loss==24&&word(p+0x560)==0x3e3))&&isfinite(number(word(p+0x17cc)))&&
+ const uint32_t power=word(p+0x17b4);
+ if(power==12){
+    if(loss!=12&&!(loss==24&&word(p+0x560)==0x3e3))return 0;
+ }else if((power!=3&&power!=4&&power!=6)||loss!=power||
+          !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
+          !gh_enemy_entry_has_exchange_item(s->runtime.entry))return 0;
+ return isfinite(number(word(p+0x17cc)))&&
     isfinite(number(word(p+0x600)))&&isfinite(number(word(p+0x5a8)))&&number(word(p+0x5a8))>0;
+}
+
+/* Only the strong front and get-up paths accept the 12-point contact. */
+static int registered_card_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return word(p+0x17b4)==12&&registered_em27_stun_owner(s,p);
+}
+
+static int r105_square_stun_clip(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return word(p+0x17b4)!=12&&registered_em27_stun_owner(s,p)&&
+    completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
+    (bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8));
 }
 
 static int registered_card_front_clip(const gh_enemy202_move *s,const uint8_t *p)
@@ -1408,6 +1427,10 @@ rear_reaction:
                           bound_recovery_row(s,0x9c0));
     const int bound_md4_square=!triangle&&dependency==0x202&&registered_default_square_reaction(s,p)&&
         motion->complete&&(bound_recovery_row(s,0x774)||bound_recovery_row(s,0x77c));
+    /* 24CD6C reaches the same 600 countdown on a short frontal clip.
+     * No Triangle wait draw, and no second stun roll after the sample. */
+    const int r105_square_stun=!triangle&&word(p+0x2f4)==0x10001&&
+        number(word(p+0x17cc))>0&&!half(p+0x568)&&r105_square_stun_clip(s,p);
     const int common_square_recovery=boss_square||bound_em0a_square||bound_md4_square||
         (!triangle&&devil&&registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root
@@ -1418,7 +1441,7 @@ rear_reaction:
         (boss_stun||arena_stun||card_stun||devil_stun||registered_md2_front_stun_motion(s,p));
     if(s->state1_phase==13){
         if(number(word(p+0x17cc))>0){
-            if(!strike&&!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!strike&&!gate_guard&&!(triangle&&arena_em0a)&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!r105_square_stun&&!bound_front_stun)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
             enemy_decision(p,1,0x0f,0);
             s->state1_phase=strike||(triangle&&(gate_guard||bound_front_stun))?14:17;
         }else{
@@ -1443,7 +1466,7 @@ rear_reaction:
         if(status)return status;
     }
     if(!strike&&s->state1_phase==14&&number(word(p+0x17cc))>0){
-        if(!gate_guard&&!stunned&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square)return stop(s,0x24ccf0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!gate_guard&&!stunned&&!side_em00&&!side_em27_stun&&!r102_em03_stun&&!bound_em0a_square&&!r105_square_stun)return stop(s,0x24ccf0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(bound_front_stun||p[0x2f5]!=0x0f){
             const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
             fenv_t env;

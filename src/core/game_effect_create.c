@@ -223,11 +223,19 @@ static int linked_md0_owner(const gh_actor_model *model,const gh_title_player_vi
     actor->size>0x1650&&w(actor->bytes+0x564)==0x227;
 }
 
+static int r105_stun_contact(const uint8_t *p)
+{
+ const unsigned power=w(p+0x17b4);
+ if(power==12)return 1;
+ return (power==3||power==4||power==6)&&h(p+0x54a)&&
+    w(p+0x17ac)==h(p+0x54a)+power&&w(p+0x17ac)<=h(p+0x548)&&p[0x17b8]==2;
+}
+
 static int registered_card_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  return (gh_effect_registered_r101_em27_short_owner(model,actor)||
     (gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
-     actor->size>=0x17d0&&gh_enemy_entry_has_exchange_item(model->enemy_entry)&&w(actor->bytes+0x17b4)==12))&&model->part_count>4&&
+     actor->size>=0x17d0&&gh_enemy_entry_has_exchange_item(model->enemy_entry)&&r105_stun_contact(actor->bytes)))&&model->part_count>4&&
     model->part_count==model->parts_allocated;
 }
 
