@@ -89,7 +89,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(incoming_6b)sample=(interrupted){0x16b00,322,0,0,10};
  if(indirect&&row==0x1ac&&power==3&&frame==25)sample=(interrupted){0x11500,309,312,3,0};
- if(turn)sample=(interrupted){0x01010800,318,318,6,4};
+ const unsigned rank=turn&&(triangle||mirror)?2u:1u;
+ if(turn)sample=triangle?(interrupted){0x01010800,198,210,12,29}:(interrupted){0x01010800,318,318,6,4};
  if(recoil)sample=triangle?(interrupted){0x10101,171,183,12,29}:(interrupted){0x10101,303,309,6,4};
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
@@ -153,7 +154,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(guard)C(flags[frame]==(stamp==1?0:0xc0));
  if(waiting||turn||stunned||evading)C(!flags[frame]);
  if(tail)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_recoil||(turn&&mirror)||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+row+4),0,escape?0:recoil?2:(guard||stunned||evading)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
@@ -516,6 +517,18 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  }
  /* The transition must reject an incorrect bind before charging Heat,
   * drawing a reaction roll or modifying HP. */
+ if(rank==2){
+  /* Give12 probes D7A8 before CEC4. Give07 goes straight to CEC4.
+   * Choose misses so D140 consumes the last word. */
+  uint32_t first,second_roll;
+  for(unsigned seed=0;;seed++){
+   C(seed<128);gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+   gh_game_mt trial=b->entry.init->random;
+   C(!gh_game_mt_next_0030f348(&trial,&first)&&!gh_game_mt_next_0030f348(&trial,&second_roll));
+   if(triangle?((first&3u)&&(second_roll&15u)!=3):(first&15u)!=3)break;
+  }
+  put(a+0x16e8,0);put(a+0x16ec,0);a[0x17bf]=0;
+ }
  const gh_game_mt before=b->entry.init->random;
  const size_t sequence=m->sequence_offset;
  for(unsigned bad=0;(!recoil||!triangle)&&bad<(grab||recoil?11u:8u);bad++){
@@ -543,7 +556,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    put(a+0x3ac,flags[t]);m->sequence_time=(float)t;memcpy(a+0x41c,&m->sequence_time,4);
   }
   gh_enemy202_hit_call rejected={0};
-  C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,1,&pc)&&!rejected.phase&&
+  C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,rank,&pc)&&!rejected.phase&&
     word(a+0x2f4)==action&&(word(a+0x548)>>16)==hp&&word(a+0x17ac)==saved_hp+(recoil&&bad==9)&&
     word(a+0x17b4)==(recoil&&bad==10?4u:saved_power)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
   if(incoming_6b)m->original_call.release_previous=0;
@@ -565,13 +578,15 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   gh_game_mt expected=before;
   uint32_t draw;
   if(!amplified&&!stunned&&!lethal_kick)C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
-  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
+  if(rank==2)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   if(result||word(a+0x2f4)!=state||memcmp(&expected,&b->entry.init->random,sizeof(expected)))
    fprintf(stderr,"R105 hit triangle result%d pc%X phase%u state%X HP%u mt%u/%u\n",result,pc,
      hit.phase,word(a+0x2f4),word(a+0x548)>>16,b->entry.init->random.index,expected.index);
   C(!result&&hit.phase==5&&word(a+0x2f4)==state&&(word(a+0x548)>>16)==remaining&&
     word(a+0x17ac)==hp&&word(a+0x17b4)==damage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==remaining&&
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&(word(a+0x548)>>16)==remaining&&
+    (rank!=2||word(a+0x16e8)==20)&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   if(amplified){
    C(gh_enemy_em27_critical_post(m->b.model));
@@ -873,7 +888,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   puts("PASS R105 EM27 restores HP, waits on 7C and advances both counter motions");
   goto release_contact;
  }
- const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc);
+ const int result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
  if(result)fprintf(stderr,"R105 hit result=%d pc%08X phase%u state%X hp%u old%u damage%u\n",
    result,pc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x17ac),word(a+0x17b4));
  const int critical=(flags[frame]&0x100u)!=0;
@@ -882,7 +897,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    word(a+0x17ac)==hp&&word(a+0x17b4)==actual);
  C(word(a+0x560)==expected_item&&gh_enemy_entry_has_exchange_item(&enemy->entry));
  const gh_game_mt after=b->entry.init->random;
- C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,1,&pc)&&(word(a+0x548)>>16)==hp-actual&&
+ if(rank==2){
+  gh_game_mt miss=before;uint32_t draw;
+  C(!gh_game_mt_next_0030f348(&miss,&draw)&&!gh_game_mt_next_0030f348(&miss,&draw)&&
+    word(a+0x16e8)==5&&!memcmp(&miss,&after,sizeof(miss)));
+ }
+ C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&(word(a+0x548)>>16)==hp-actual&&
    !memcmp(&after,&b->entry.init->random,sizeof(after)));
  /* 208F34 and 271810 still read the old motion after state 1 wins. */
  hit.phase=8;
