@@ -5,6 +5,8 @@ static gh_actor_motion_status twin_attack_sample_sound(void *context,const gh_mo
     CHECK(request->model==context&&gh_actor_motion_sequence_sound_proof(request,&proof)&&
         !request->bank&&((request->program==0x84&&word(request->sequence_record)==0x0084002a&&
         proof.record_index==2&&proof.resource_bytes>=0x1b30&&proof.sequence_offset==word(proof.resource+0x1b2c))||
+        (request->program==0xaa&&word(request->sequence_record)==0x00aa0012&&
+         !proof.record_index&&proof.resource_bytes>=0x138&&proof.sequence_offset==word(proof.resource+0x134))||
         (request->program==0xaa&&word(request->sequence_record)==0x00aa0014)||
         (request->program==0xaa&&word(request->sequence_record)==0x00aa0022&&
          proof.record_index==2&&proof.resource_bytes>=0x600&&proof.sequence_offset==word(proof.resource+0x5fc))||
@@ -120,6 +122,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x1b40,28,0x901,196},4,1,1},
         {{0x1b40,27,0x901,68},3,0,1},{{0x1b40,28,0x901,68},4,0,1},
         {{0x1b40,26,0x901,427},5,0,1},
+        /* The last 12C sample before SEQ1 already advances the cursor
+         * beyond 18. Check the first active sample separately. */
+        {{0x12c,0x1.17fff6p+4f,0x940,145},5,1,0},
+        {{0x12c,18,0x941,145},5,1,0},
         {{0x144,19,0x940,529},5,0,0},
         /* EM14 and EM15 retain different 221718 pairs. On the last
          * EM15 contact the next cursor has already crossed frame 56. */
@@ -240,7 +246,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         const int heated=high?fast[index].heat:(word(p+0x3ac)&0xffffu)==0x902;
         if(heated){
             init->heat[0x10]=1;p[0x622]=1;
-            memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+            const int windup=high&&fast[index].hit.row==0x12c&&fast[index].hit.sample<18;
+            if(windup)CHECK(word(p+0x41c)==0x418bfffbu&&word(p+0x430)==0x4195fffbu);
+            memcpy(p+0x16d0,&(uint32_t){windup?0x04200002:0x04300002},4);
             memcpy(raw+0x2f4,&(uint32_t){0x10002},4);memcpy(raw+0x15f4,&(uint32_t){0x510},4);
         }
         const int thrust=word(p+0x2f4)==0x01011700u;
@@ -256,6 +264,15 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
         }
         const unsigned rank=high?fast[index].rank:word(p+0x2f4)==0x11600&&stamp?3:thrust?2:1;
+        if(heated&&high&&fast[index].hit.row==0x12c){
+            gh_enemy202_hit_call reject={0};
+            const gh_game_mt before=init->random;
+            p[0x16d2]^=0x10;
+            memcpy(pre,p,n);
+            CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
+                !reject.phase&&!memcmp(pre,p,n)&&!memcmp(&before,&init->random,sizeof(before)));
+            p[0x16d2]^=0x10;
+        }
         if(high&&thrust){
             gh_enemy202_hit_call reject={0};
             const size_t bound_seq=m->original_call.candidate_offset;
