@@ -93,6 +93,16 @@ counter increase. Split simultaneous defeats into a separate check if
 the game exposes no attribution. Keep the original route-specific checks
 when adding a more general verifier.
 
+When an encounter begins with a scripted introduction, check whether the
+game replaces its actors before handing control to the player. Anchor
+the live roster at a verified script boundary. Keep later handle changes
+visible. Include optional waves in the expected population for that run.
+Measure the last hit, each room credit, exit enablement and the first
+update in the destination separately. Some games retain defeated actors
+as interaction targets. A missing input sample during a cutscene is
+insufficient to date a script event. Use adjacent completed states with
+the same room identity and check how the host orders its callbacks.
+
 When shortening a route for input search, compare the recorded input
 clock and the player update clock through the first divergent frame.
 Count controller samples after death separately. A successful short

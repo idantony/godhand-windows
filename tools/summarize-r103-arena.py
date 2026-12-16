@@ -145,6 +145,9 @@ def summarize(case):
     verification_file, verification = frontier.document(case / 'verification.json')
     launch_file, _ = frontier.document(case / 'launch.json')
     comparison, verification = comparison or {}, verification or {}
+    # The no-card host compares a separate opening input stream. Its
+    # terminal is the stdout scheduler result, not a QA_NATIVE_STATE row.
+    no_card = verification.get('status') == 'observed' and 'stderr_sha256' in verification
     path = case / 'stderr.log'
     digest = hashlib.sha256()
     states, rosters, events, wheels, failures = {}, {}, [], [], []
@@ -152,6 +155,7 @@ def summarize(case):
     malformed, applied_tick, last_tick = 0, None, None
     tags = {'QA_NATIVE_STATE', 'NATIVE_ENEMY_STATE', 'NATIVE_ENEMY_ROSTER', 'QA_R103_WAVE_TRACE', 'QA_R103_ROULETTE',
             'NATIVE_FRONTIER', 'NATIVE_SEQUENCE_SOUND_STOP', 'QA_PLAYER_FRAME_STOP', 'QA_ROUTE_STOP'}
+    pending_events = []
     if path.is_file():
         with path.open('rb') as stream:
             for line, raw in enumerate(stream, 1):
@@ -179,6 +183,17 @@ def summarize(case):
                         if last_tick is not None and row['tick'] <= last_tick:
                             ambiguous.add(row['tick'])
                             raise ValueError('non-increasing state tick')
+                        # Some no-card updates have no pad sample. Resolve
+                        # callbacks only between consecutive state records
+                        # and only against the closing roster's own epoch.
+                        for event in pending_events:
+                            roster = rosters.get(row['tick'], {})
+                            if (last_tick is not None and row['tick'] == last_tick + 1
+                                    and row.get('room') == roster.get('room') == 0x103
+                                    and roster.get('room_epoch') == event['room_epoch']
+                                    and row['tick'] not in ambiguous):
+                                event['tick'] = row['tick']
+                        pending_events.clear()
                         last_tick = row['tick']
                         states[row['tick']] = row
                     elif tag == 'NATIVE_ENEMY_STATE':
@@ -207,6 +222,8 @@ def summarize(case):
                         # independent and cannot supply a missing replay tick.
                         tick = applied_tick if applied_tick and applied_tick > (last_tick or 0) else None
                         events.append(dict(line=line, tick=tick, **row))
+                        if no_card:
+                            pending_events.append(events[-1])
                     elif tag == 'QA_R103_ROULETTE':
                         choices, disabled = row.get('choices'), row.get('disabled')
                         if not isinstance(choices, list) or not isinstance(disabled, list) or len(choices) != len(disabled) or \
@@ -238,12 +255,35 @@ def summarize(case):
     first, last = comparison.get('from_tick'), comparison.get('through_tick')
     checks['comparison_counts_match_range'] = (positive(first) and type(last) is int and last >= first and
         comparison.get('matched') == {'raw': last - first + 1, 'state': last - first + 1}) if comparison else None
-    integrity = 'failed' if malformed or False in checks.values() else 'verified' if all(v is True for v in checks.values()) else 'unverified'
+    if no_card:
+        out_file, result = frontier.document(case / 'stdout.log')
+        checks = {
+            'trace_sha256_matches': bool(trace_hash and verification['stderr_sha256'] == trace_hash),
+            'launch_sha256_matches': bool(launch_file.get('sha256') and
+                                          launch_file['sha256'] == verification.get('launch_sha256')),
+            'terminal_matches': bool(result and terminal and result == verification.get('terminal')
+                                     and out_file['sha256'] == verification.get('stdout_sha256')
+                                     and result.get('ticks') == last_tick
+                                     and result.get('frontier') == terminal.get('frontier')
+                                     and unsigned(terminal.get('room'), 16)
+                                     and result.get('room') == format(terminal['room'], '04X')),
+            'run_complete': all(verification.get(key) is True for key in
+                                ('cleanup_complete', 'input_identity_unchanged', 'absent_card_remained_absent',
+                                 'strict_prefix_matched', 'selected_prefix_matched')),
+        }
+    if malformed or False in checks.values():
+        integrity = 'failed'
+    elif no_card:
+        integrity = 'observed'
+    else:
+        integrity = 'verified' if all(v is True for v in checks.values()) else 'unverified'
     epochs = {}
 
     def coverage(tick):
         if not positive(tick):
             return 'tick_unassigned'
+        if integrity == 'observed':
+            return 'observed_extension'
         return 'matched_prefix' if integrity == 'verified' and first <= tick <= last else 'observed_extension' if integrity == 'verified' else 'unverified_observation'
 
     def group(epoch):
@@ -251,13 +291,24 @@ def summarize(case):
             'wave_begin': [], 'first_dead_poll_true': {}, 'six_registered': None,
             'both_bosses_dead': None, 'first_all_dead': None, 'script_boundaries': [], 'roulette_sessions': [], 'boss_hp': None})
 
+    # New Game replaces the presentation actors in the same epoch.
+    # Anchor to the complete pair on the first actual wave. Never transfer
+    # health between handles, even for actors with the same stamp.
+    first_wave = {}
+    if no_card:
+        for event in events:
+            t = event['tick']
+            if (event['event'] == 'wave_begin' and event.get('wave') == 0 and t in pairs
+                    and t not in ambiguous and rosters[t].get('room_epoch') == event['room_epoch']
+                    and states.get(t, {}).get('room') == 0x103):
+                first_wave.setdefault(event['room_epoch'], t)
     for tick, roster in sorted(rosters.items()):
         state = states.get(tick)
         if roster.get('room') != 0x103 or not positive(roster.get('room_epoch')) or not state or state.get('room') != 0x103:
             continue
         g = group(roster['room_epoch'])
         g['observed_tick_range'] = [g['observed_tick_range'][0], tick] if g['observed_tick_range'] else [tick, tick]
-        if tick in pairs and tick not in ambiguous:
+        if tick in pairs and tick not in ambiguous and tick >= first_wave.get(roster['room_epoch'], 0):
             observe_hp(g, state, pairs[tick], roster, coverage)
     # The optional upper pair uses stamps 8 and 9. Select the population
     # per epoch, even when the trace begins after reinforcements_ready.
@@ -328,6 +379,7 @@ def summarize(case):
         'malformed_records': malformed, 'room_epochs': [epochs[e] for e in sorted(epochs)], 'unassigned_roulette': unassigned,
         'terminal': terminal, 'failure_boundaries': failures[-8:],
         'scope': ('Recorded observations only. Comparison covers only its explicit input/state prefix. '
+                  'No-card observations check the launch, logs and terminal. Use verify-r105-battle.py for the route. '
                   'Enemy HP is an observation even within that prefix. Later ticks are observed extension. '
                   'Boss HP includes the first complete pair and subsequent changes to either boss or player HP. '
                   'Alive filters require positive observed HP. Full heat means mode 0 at maximum with positive player HP. '

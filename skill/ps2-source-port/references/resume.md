@@ -7,6 +7,31 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 New Game clear, 2026-12-17
+
+- Clean 2429dd0f, batch 465, D/room-clear465 and D/fixture-test465A.
+  The no-card CPU run reached tick 53037 with 9 HP and 3700 G.
+  The original room credited stamps 0 and 1 at 52035 and 52675.
+  REL1000 enabled jump 1 at 52751. Both actors remained at 020206
+  for message targets. The corresponding zero-HP ticks were 51939
+  and 52589. Check the route with verify-r105-battle.py --r103-clear.
+- arena-match.py clear465 test465A matched 9887 player and 28928
+  enemy updates, 8819 remapped controls, all 19780 route inputs and
+  66 sound waits. arena-route.py 465 clear test465A 10604 compare
+  reconstructed the entire pad tape. Batch 465 verified 29 native
+  checks, five opening routes and ten earlier recordings.
+- Use the controller prefix through the second lethal hit. The short
+  branch stops attacking at the end of T72 and holds N450. Continuing
+  Triangle into the defeated actor in run463cA hits an unsupported
+  rank-three Take at 20A178. Preserve this alternate. Follow the
+  enabled return jump back to R102 with normal controls. Extend the
+  last device proof separately from tick 48740. The older prepared
+  card return cannot certify the no-card route.
+- The full run replaces the presentation actors before wave zero.
+  The active handles are 1083/1084. Keep the new pair together across
+  the encounter. A physical snapshot, the room death predicates and
+  the enabled jump are independent checks.
+
 ## R103 interrupted attacks, 2026-12-17
 
 - The clean revision 185f096f reached tick 51858 on D/room-return458

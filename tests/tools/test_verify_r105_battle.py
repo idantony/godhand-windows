@@ -328,6 +328,32 @@ class ExtraPairEvidence(unittest.TestCase):
                     verify()
                 row[key] = old
 
+    def test_arena_clear_needs_distinct_credits_then_jump(self):
+        history = {0: [(1, 618), (31, 12), (50, 0)], 1: [(1, 618), (45, 25), (80, 0)]}
+        cast = {s: dict(state=[2, 2, 6], hp=0) for s in history}
+        drops = [(12, 0x3d1), (25, 0x3c3), (60, 0x3d1), (90, 0x3d7)]
+        polls = [dict(stamp=0, frame_clock=54, known_stamps_mask=0x3fd, dead_stamps_mask=0x3fd,
+                      six_registered=6, both_bosses_dead=None),
+                 dict(stamp=1, frame_clock=86, known_stamps_mask=0x3ff, dead_stamps_mask=0x3ff,
+                      six_registered=6, both_bosses_dead=True)]
+        jump = dict(polls[1], event="return_jump_enabled", frame_clock=165)
+
+        def verify(events):
+            return CHECK.check_boss_clear(history, 20, cast, polls, events, 175, drops)
+
+        self.assertEqual(verify([jump])["return_jump_enabled"], 165)
+        for events in ([], [jump, jump], [dict(jump, frame_clock=86)], [dict(jump, dead_stamps_mask=255)]):
+            with self.assertRaises(ValueError):
+                verify(events)
+        for row, key, bad in ((polls[1], "stamp", 0), (polls[0], "frame_clock", 49),
+                              (polls[1], "six_registered", 5), (cast[0], "hp", 1),
+                              (cast[1], "state", [2, 1, 1]), (history[0], 1, (31, 620))):
+            with self.subTest(key=key):
+                old, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    verify([jump])
+                row[key] = old
+
     def test_twin_hits_require_both_damage_histories_after_release(self):
         import copy
         for t in range(140, 149):

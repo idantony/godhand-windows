@@ -395,11 +395,43 @@ def check_pressure_exchange(history, health, players, removed, stop):
     return history
 
 
+def check_boss_clear(history, removed, actors, polls, events, stop, awards):
+    """Check the ten-opponent route through REL1000. The two bodies remain as message targets."""
+    require([p["stamp"] for p in polls] == [0, 1], "missing or repeated boss death credit")
+    jumps = [e for e in events if e["event"] == "return_jump_enabled"]
+    require(len(jumps) == 1 and polls[0]["frame_clock"] < polls[1]["frame_clock"]
+            < jumps[0]["frame_clock"] <= stop, "invalid return jump order")
+    for index, event in enumerate([*polls, jumps[0]]):
+        # The script tests stamp 1 only after stamp 0 is dead.
+        known = event.get("known_stamps_mask")
+        require(known in ((0x3fd, 0x3ff) if index == 0 else (0x3ff,)) and event.get("six_registered") == 6
+                and event.get("dead_stamps_mask") == (0x3fd if index == 0 else 0x3ff)
+                and event.get("both_bosses_dead") is (None if known == 0x3fd else index != 0),
+                "incomplete arena credits")
+    kills = {}
+    for stamp, poll in enumerate(polls):
+        values = history[stamp]
+        require(len(values) > 1 and values[0][1] == 618 and values[1][0] > removed
+                and values[-1][1] == 0 and all(x[1] > y[1] for x, y in zip(values, values[1:])),
+                "incomplete boss damage history")
+        zero, credit = values[-1][0], poll["frame_clock"]
+        require(zero <= credit and actors[stamp]["state"] == [2, 2, 6] and actors[stamp]["hp"] == 0,
+                "missing arena death or final pose")
+        kills[stamp] = dict(zero=zero, confirmed=credit, changes=len(values) - 1)
+    require(kills[0]["zero"] < awards[2][0] < kills[1]["zero"] < awards[3][0],
+            "unexpected boss drop order")
+    return dict(bosses=kills, return_jump_enabled=jumps[0]["frame_clock"])
+
+
 def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, money, *,
-                     twin_hits=False, pressure=False):
+                     twin_hits=False, pressure=False, clear=False):
     """Require both room-script death polls and physical removal before accepting the boss fight."""
-    require(not (pressure and twin_hits), "incompatible twin routes")
-    allowed_hp = (1, 51, 30, 16) if pressure else (1, 51)
+    require(sum((pressure, twin_hits, clear)) <= 1, "incompatible twin routes")
+    late = pressure or clear
+    expected_hp = ([1, 51, 30, 9, 59, 45, 31, 20, 9] if clear else
+                   [1, 51, 30, 16, 1] if pressure else [1, 51, 1])
+    pickups = [0x3d1, 0x3c3] + ([0x3d1, 0x3d7] if clear else [0x3c4] if twin_hits else [])
+    balances = [0, 0, 500] + ([500, 1500] if clear else [700] if twin_hits else [])
     initial = occupants[start]
     require(set(initial) == {0, 1, 8, 9}, "unexpected cast at approach")
     changes = {8: [], 9: []}
@@ -409,15 +441,15 @@ def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, mo
         roster, actors, player = rosters.get(tick), occupants.get(tick, {}), players.get(tick)
         require(roster and roster["room_epoch"] == epoch and roster["status"] == 0
                 and roster["count"] == len(actors) and actors.keys() <= initial.keys()
-                and player and player[0] in allowed_hp, "incomplete extra wave")
+                and player and player[0] in expected_hp, "incomplete extra wave")
         if not health or health[-1][1] != player[0]:
             health.append((tick, player[0]))
         resources = roster["resources"]
         kind = resources["last_award_kind"]
         if kind != 0xffff:
             awards.append((tick, kind))
-        bonus = 700 if twin_hits and len(awards) == 3 else 500 if len(awards) == 2 else 0
-        require(resources["save"]["money"] == money + bonus, "wrong extra-wave wallet")
+        require(len(awards) < len(balances) and resources["save"]["money"] == money + balances[len(awards)],
+                "wrong extra-wave wallet")
         for stamp, base in initial.items():
             row = actors.get(stamp)
             if row is None:
@@ -427,7 +459,7 @@ def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, mo
             require(all(row[k] == base[k] for k in ("handle", "stamp", "room_epoch", "dependency", "kind"))
                     and "removed" not in defeats.get(stamp, {}), "changed or reappearing actor")
             if stamp < 2:
-                if twin_hits or pressure:
+                if twin_hits or late:
                     require(row["kind"] == 0x204 and row["dependency"] == 0x214 + stamp,
                             "unexpected twin identity")
                     if not bosses[stamp] or bosses[stamp][-1][1] != row["hp"]:
@@ -444,19 +476,23 @@ def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, mo
         8: [322, 298, 286, 262, 250, 238, 226, 214, 202, 190, 178, 166, 154, 142, 130, 118,
             106, 82, 58, 46, 34, 22, 10, 0],
         9: [322, 298, 286, 262, 250, 226, 202, 190, 178, 154, 130, 118] +
-           ([94, 82, 70, 58, 46, 34, 22, 0] if pressure else [106, 94, 70, 58, 46, 34, 22, 10, 0])
+           ([94, 82, 70, 58, 46, 34, 22, 0] if late else [106, 94, 70, 58, 46, 34, 22, 10, 0])
     }, "different extra pair damage")
-    pickups = [0x3d1, 0x3c3, 0x3c4] if twin_hits else [0x3d1, 0x3c3]
-    expected_hp = [1, 51, 30, 16, 1] if pressure else [1, 51, 1]
     require([v for _, v in health] == expected_hp and [k for _, k in awards] == pickups
             and awards[0][0] == health[1][0], "wrong pickup or damage")
-    if not pressure:
+    if clear:
+        require(awards[2][0] == health[4][0] and all(players[t][2:5] == [0x11add8, 1, 3]
+                for t, _ in health[2:4] + health[5:]), "wrong recovery or damage source")
+    if not late:
         require(health[2][0] - health[1][0] == 84 and players[health[2][0]][2:5] == [0x11c348, 1, 10],
                 "wrong damage after healing")
     require(all(e["room_epoch"] == epoch and start < e["frame_clock"] <= stop for e in events),
             "invalid extra wave events")
     polls = [e for e in events if e["event"] == "dead_poll" and e["dead"]]
     ready = [e for e in events if e["event"] == "boss_ready"]
+    boss_polls = polls[2:] if clear else []
+    if clear:
+        polls = polls[:2]
     require([e["stamp"] for e in polls] == [8, 9] and len(ready) == 1 and ready[0]["wave"] == 3
             and ready[0]["observed_wave_calls_mask"] == 31 and ready[0]["dead_stamps_mask"] == 0x3fc,
             "missing extra pair credits or boss release")
@@ -467,13 +503,16 @@ def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, mo
                 "extra opponent not confirmed and removed")
     require(defeats[8]["confirmed"] < awards[0][0] < defeats[8]["removed"] < defeats[9]["zero"]
             and defeats[9]["confirmed"] < ready[0]["frame_clock"]
-            and (defeats[9]["removed"] < awards[1][0] if pressure
+            and (defeats[9]["removed"] < awards[1][0] if late
                  else ready[0]["frame_clock"] < awards[1][0] < defeats[9]["removed"])
             and set(occupants[stop]) == {0, 1}
             and all(occupants[stop][s]["state"][:2] != [0, 0x7d] for s in (0, 1)),
             "boss encounter not reached")
     result = dict(defeats=defeats, vitality=health, awards=awards, boss_ready=ready[0]["frame_clock"],
-                  money=money + (700 if twin_hits else 500))
+                  money=money + balances[-1])
+    if clear:
+        result["clear"] = check_boss_clear(bosses, defeats[9]["removed"], occupants[stop],
+                                           boss_polls, events, stop, awards)
     if pressure:
         result["pressure"] = check_pressure_exchange(bosses, health, players, defeats[9]["removed"], stop)
         require(ready[0]["frame_clock"] < defeats[9]["removed"] and awards[1][0] < bosses[0][1][0],
@@ -503,10 +542,10 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
 
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
-           r103_eight=False, r103_twin_hits=False, r103_pressure=False):
+           r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False):
     profiles = (r103_first_wave, r103_two_pairs, r103_six, r103_balcony, r103_eight, r103_twin_hits,
-                r103_pressure)
-    r103_eight = r103_eight or r103_twin_hits or r103_pressure
+                r103_pressure, r103_clear)
+    r103_eight = r103_eight or r103_twin_hits or r103_pressure or r103_clear
     r103_balcony = r103_balcony or r103_eight
     r103_six = r103_six or r103_balcony
     events = [] if r103_balcony else None
@@ -713,7 +752,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     require(len(wallet) >= 2 and wallet[-1][0] > actors[255]["last"]
             and wallet[-1][1] - wallet[-2][1] == 2000, "missing currency increase after removal")
     if transfer:
-        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (700 if r103_twin_hits else 500 if r103_eight else 0)
+        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (1500 if r103_clear else 700 if r103_twin_hits else 500 if r103_eight else 0)
                 and (onward or pads == consumed), "missing R002 arrival, money or controls")
     if onward:
         require(walk, "missing R102 arrival")
@@ -742,7 +781,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
             wave["extra_pair"] = check_extra_pair(rosters103, actors103, players103,
                                                    [e for e in events if e["frame_clock"] > cut],
                                                    epoch + 1, cut, stop, wallet[-1][1], twin_hits=r103_twin_hits,
-                                                   pressure=r103_pressure)
+                                                   pressure=r103_pressure, clear=r103_clear)
         elif r103_six:
             wave = check_arena_six(samples, selections, rosters103, actors103, players103, epoch + 1, stop, events=events)
         elif battle:
@@ -784,10 +823,12 @@ if __name__ == "__main__":
                        help="require eight knockouts, the shared first hit and both opening boss damage sequences")
     group.add_argument("--r103-pressure", action="store_true",
                        help="verify the late pickup, all 24 boss HP changes and three player hits")
+    group.add_argument("--r103-clear", action="store_true",
+                       help="require ten arena defeats, four pickups, both final poses and the return jump")
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r103_entry=args.r103_entry,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
                             r103_eight=args.r103_eight, r103_twin_hits=args.r103_twin_hits,
-                            r103_pressure=args.r103_pressure), indent=2))
+                            r103_pressure=args.r103_pressure, r103_clear=args.r103_clear), indent=2))

@@ -9,6 +9,15 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**New Game clears the R103 arena and unlocks the return door.** The CPU
+replay on `2429dd0f` defeated all ten opponents, including both optional
+reinforcements. The room script confirmed the two boss defeats at ticks
+52,035 and 52,675, then enabled the return door at 52,751. Gene had
+9 HP and 3,700 G at tick 53,037. The run consumed all 19,780 controller
+inputs without loading a save or retrying. This recording ends in R103.
+Door traversal and Direct3D rendering of this longer route remain unverified.
+Check the recording with `python tools/verify-r105-battle.py <case> --r103-clear`.
+
 **Both bosses take damage in a continuous New Game run.** On `85bd9528`,
 the CPU replay hit both twins at tick 48,778. At tick 49,708 their HP
 was 481 and 523. Gene had 1 HP and 2,900 G after a 200 G pickup at
@@ -452,6 +461,13 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**从新游戏连续打完 R103 竞技场，返回门已开启。** 在 `2429dd0f` 版 CPU 回放中，
+主角击败全部 10 名敌人，包括两名可选增援。房间脚本在第 52,035 和 52,675 帧确认
+两名首领倒下，第 52,751 帧启用返回门。到第 53,037 帧，主角剩 9 点生命和
+3,700 G。全程未读档、未重试，用完全部 19,780 条输入。这次记录止于 R103，
+这条连续路线的过门和 Direct3D 画面仍待验证。
+可用 `python tools/verify-r105-battle.py <case> --r103-clear` 复核。
 
 **从新游戏连续打到两名首领都受伤。** 在 `85bd9528` 版 CPU 回放中，主角于
 第 48,778 帧同时击中两名首领。到第 49,708 帧，首领分别剩 481 和 523 点生命。

@@ -48,6 +48,32 @@ class ArenaSummaryTests(unittest.TestCase):
             ('NATIVE_ENEMY_ROSTER', dict(common, count=2, status=0)),
             ('QA_NATIVE_STATE', dict(tick=tick, room=259, phase=0, frontier='00000000', player=[player]))]
 
+    def test_no_card_replaces_intro_pair_before_first_wave(self):
+        rows = self.bosses(1, 618, 618, 1)
+        rows += [self.wave(2, 'wave_begin', None, -1, 0)]
+        rows += self.bosses(2, 618, 618, 1, handles=(181, 182))
+        rows += self.bosses(3, 0, 0, 9, handles=(181, 182))
+        rows += self.bosses(4, 5, 5, 9, handles=(182, 181))
+        self.write_case(rows, verified=False)
+        result = dict(ticks=4, frontier='00000000', room='0103')
+        (self.case / 'stdout.log').write_text(json.dumps(result))
+        (self.case / 'launch.json').write_text('{}')
+        def digest(filename):
+            return hashlib.sha256((self.case / filename).read_bytes()).hexdigest()
+        receipt = dict(status='observed', terminal=result, launch_sha256=digest('launch.json'),
+                       stdout_sha256=digest('stdout.log'), stderr_sha256=digest('stderr.log'),
+                       cleanup_complete=True, input_identity_unchanged=True, absent_card_remained_absent=True,
+                       strict_prefix_matched=True, selected_prefix_matched=True)
+        (self.case / 'verification.json').write_text(json.dumps(receipt))
+        summary, = arena.batch_summary([self.case])
+        self.assertEqual(summary['integrity'], 'observed')
+        self.assertIsNone(summary['matched_input_state_ticks'])
+        self.assertEqual(summary['handles_by_stamp'], [181, 182])
+        self.assertEqual(summary['bosses_by_stamp']['1']['first_zero_hp']['tick'], 3)
+        self.assertEqual(arena.summarize(self.case)['room_epochs'][0]['boss_hp']['handle_mismatches'], 1)
+        (self.case / 'stdout.log').write_text('{}')
+        self.assertEqual(arena.summarize(self.case)['integrity']['status'], 'failed')
+
     def test_hp_changes_and_first_simultaneous_minimum(self):
         rows = self.bosses(1, 5, 10, 8)
         rows[:2] = reversed(rows[:2])
