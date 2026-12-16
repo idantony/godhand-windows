@@ -338,6 +338,21 @@ int main(int argc,char **argv)
    variants|=1u<<(draw%2);
    C(!gh_actor_attached_sound_abort(&alt_source)&&!alt.model.sound_borrowers&&submissions==stops);
   }
+  /* The non-randomized home step uses sample 2 on that same bank. */
+  gh_actor_attached_sound home={0};
+  C(!gh_actor_attached_sound_bind(&home,&alt_bind)&&!gh_actor_attached_sound_bind_scene_tables(&home,&tables));
+  memcpy(root->bytes+0x2f4,&(uint32_t){0x20400},4);cue.program=0x5c;
+  const gh_game_mt before_home=local;uint32_t home_handle=0;gh_se_voice_info home_info;
+  other.heavy_model=&model.model;
+  C(gh_actor_attached_sound_motion(&home,&cue,&home_handle,&frontier)&&frontier==0x35fc&&
+    !home_handle&&alt.model.sound_borrowers==1&&submissions==stops);
+  other.heavy_model=&alt.model;
+  C(!gh_actor_attached_sound_motion(&home,&cue,&home_handle,&frontier)&&!frontier&&home_handle&&
+    !gh_se_voice_update(voices)&&!gh_se_voice_query(voices,home_handle,&home_info)&&
+    home_info.native_voice&&home_info.attached_model==&alt.model&&home_info.bank==bank&&
+    home_info.program==0x5c&&home_info.sample_slot==2&&home_info.frames&&home_info.rate==11025&&
+    home_info.adsr2==0x5fcb&&!memcmp(&local,&before_home,sizeof(local)));
+  C(!gh_actor_attached_sound_abort(&home)&&!alt.model.sound_borrowers&&submissions==stops);
   C(variants==3&&!gh_enemy_model_release_prefix(&alt)&&!gh_enemy_entry_abort_prefix(&other));
  }
  /* 288B78's original zero-HP cry uses the loaded EMA2 bank, not CORE. */

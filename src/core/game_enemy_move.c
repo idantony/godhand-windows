@@ -181,6 +181,16 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_title_player_view *view=entry?&entry->object.view:NULL;
     const uint8_t *p=view&&view->bytes&&view->size>=0x568?view->bytes:NULL;
+    if(pc==0x26ab20&&s&&s->pickup_weapon_handle&&s->targets.resolve){
+        const uint32_t handle=s->pickup_weapon_handle;
+        gh_title_player_view object={0};uint32_t target_pc=0;
+        const int result=(int)s->targets.resolve(s->targets.context,handle,&object,&target_pc);
+        const uint8_t *q=!result&&object.bytes&&object.size>=0x668?object.bytes:NULL;
+        fprintf(stderr,"QA_PICKUP_STOP {\"handle\":%u,\"status\":%d,\"resolved\":%d,"
+            "\"kind\":%u,\"vtable\":%u,\"state\":%u,\"ready\":%u,\"size\":%zu}\n",
+            handle,result,q!=NULL,q?half(q+0x2fe):0,object.original_vtable214,
+            q?word(q+0x2f4):0,q?q[0x664]:0,object.size);
+    }
     if(pc==0x230f20&&p&&view->size>=0x186c){
         const gh_object_view *r=&entry->resource;
         const gh_actor_motion *motion=s->runtime.motion;
@@ -5158,7 +5168,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         word(p+0x2f4)==0x10101u&&positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
         (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c))&&
         completed_registered_motion_call(s,0,2,0);
-    const int md1_choice=md1_front||(((distance>144.0f&&registered_md1_walk_owner(s,p,0))||
+    /* 213EA8 also calls 262AA8 as its 658 chase enters the near bands. */
+    const int chase_choice=s->pending_ai_pc==0x213ea8&&word(p+0x2f4)==0x10700u;
+    const int md1_choice=md1_front||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
         (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
         em02_locomotion_call(s,0));
     const int locomotion=md1_choice||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
@@ -10118,9 +10130,12 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
      * on the continuation of an already installed attack. */
     if(!registered_em02_after_drop(s,p)){
         if(!registered_md1_walk_owner(s,p,0)&&!registered_pursuit_owner(s,p,2))return 0;
-        /* The first approach call must still own 213710's 660/664.
-         * A release retry already carries its original selected call. */
-        if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s))return 0;
+        /* 211C08, 213EA8 and 2147D0 can also select 1500 through
+         * 262AA8. Validate the preceding pair before releasing it. */
+        if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)){
+            if(!registered_md1_walk_owner(s,p,0)||!completed_registered_motion_call(s,0,10,0)||
+               !(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x658)||bound_recovery_row(s,0x674)))return 0;
+        }
     }
     if(post_sample)return 1;
     if(half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]||p[0x17c3])return 0;

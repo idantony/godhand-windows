@@ -1479,7 +1479,11 @@ static int ema2_home_cue_profile(const struct voice *v,int16_t bank,int16_t prog
     model->root.original_vtable214!=0x448ca0)return 0;
  const uint8_t *actor=model->root.bytes;
  const int recovery=program==0x5d;
- if(h(actor+0x2fe)!=0x2a2||w(actor+0x564)!=0x2a2)return 0;
+ /* 287018 issues 1/5C for both EMA2 models. 3C3080 maps dependency
+  * 2A3 back to the same SES. Keep recovery 5D on its own source. */
+ const int shared=!recovery&&w(actor+0x564)==0x2a3&&w(actor+0x2f4)==0x20400&&
+    gh_enemy_entry_model_is_registered_heavy(model)&&model->enemy_entry->resource.kind==0x2a2;
+ if(h(actor+0x2fe)!=0x2a2||(!shared&&w(actor+0x564)!=0x2a2))return 0;
  if(recovery){
   if(model->root.size<0x642||h(actor+0x640)!=6||h(actor+0x2f4)||
      actor[0x2f6]!=6||actor[0x2f7])return 0;
