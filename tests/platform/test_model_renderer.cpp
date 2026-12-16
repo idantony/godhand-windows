@@ -430,6 +430,24 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
   Surface expected(0x16304c,50);C(!gh_model_renderer_begin(r,0x16304c,50));C(!gh_model_renderer_draw(r,&state,texture,v.data(),3,indices,3));oracle(expected,material,state,v);compare(r,expected,"actualmaterial37/nearestbilinear/fog/alpha");
   size_t changed=0;for(auto depth:expected.z)if(depth!=50)changed++;C(changed>1000);
  }
+ // ESP03 at 2E5710 multiplies ST by the preceding sprite's scratch
+ // values. Interpolate across the saturation boundary before GS wrap.
+ for(unsigned linear=0;linear<2;++linear){
+  auto aura=state;aura.primitive=0x5b;aura.tex1=linear?0x360:0;aura.test=0x5000c;
+  aura.alpha=UINT64_C(0x8000000048);
+  auto v=triangle(300,255,128);
+  v[0].stq[0]=0;v[1].stq[0]=509.5f;v[2].stq[0]=0;
+  v[0].stq[1]=0;v[1].stq[1]=0;v[2].stq[1]=-509.5f;
+  Surface expected(0x16304c,50);C(!gh_model_renderer_begin(r,0x16304c,50));
+  C(!gh_model_renderer_draw(r,&aura,texture,v.data(),3,indices,3));
+  oracle(expected,material,aura,v);compare(r,expected,"aura/affine-wide-ST");
+  C(std::count_if(expected.z.begin(),expected.z.end(),[](uint16_t z){return z==300;})>1000);
+  v[0].stq[2]=.5f;
+  C(gh_model_renderer_draw(r,&aura,texture,v.data(),3,indices,3)==GH_MODEL_GPU_UNSUPPORTED);
+  v[0].stq[2]=1;v[2].stq[1]=std::numeric_limits<float>::max();
+  C(gh_model_renderer_draw(r,&aura,texture,v.data(),3,indices,3)==GH_MODEL_GPU_UNSUPPORTED);
+  compare(r,expected,"aura/invalid-ST-atomic");
+ }
  // HIGHLIGHT2's vertex alpha brightens RGB while output alpha is the sampled
  // texture alpha. Independent analytic coverage/64-bit GS equations compare
  // the whole real-resource surface, including filtering/fog/blend/alpha-test.

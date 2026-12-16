@@ -665,10 +665,24 @@ static gh_id_error consume_effect(NativeApp &app,const gh_effect_trans_packet &p
             }
             uint32_t texture=0;
             app.world_gpu_error=gh_model_renderer_upload(app.world_renderer,p.material,&texture);
-            if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
-            app.world_gpu_error=gh_model_renderer_draw(app.world_renderer,&state,texture,vertices,
-                p.triangle_vertices,indices,p.triangle_vertices);
-            if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
+            if(app.world_gpu_error==GH_MODEL_GPU_OK)
+                app.world_gpu_error=gh_model_renderer_draw(app.world_renderer,&state,texture,vertices,
+                    p.triangle_vertices,indices,p.triangle_vertices);
+            if(app.world_gpu_error!=GH_MODEL_GPU_OK){
+#ifdef GH_NATIVE_STARTUP_QA
+                float max_st=0;
+                for(unsigned i=0;i<p.triangle_vertices;++i)
+                    for(unsigned k=0;k<2;++k){
+                        const float coord=vertices[i].stq[k];
+                        if(!(coord>=-max_st&&coord<=max_st))max_st=coord<0?-coord:coord;
+                    }
+                std::fprintf(stderr,"QA_AURA_FAILURE stage=%s vertices=%u texture=%ux%u psm=%u tcc=%u tfx=%u tex0=%llX tex1=%llX max_st=%g\n",
+                    texture?"draw":"upload",(unsigned)p.triangle_vertices,(unsigned)p.material->width,
+                    (unsigned)p.material->height,(unsigned)p.material->psm,(unsigned)p.material->draw_tcc,
+                    (unsigned)p.material->draw_tfx,(unsigned long long)p.tex0,(unsigned long long)state.tex1,max_st);
+#endif
+                return GH_ID_UNSUPPORTED;
+            }
             ++app.effect_sprite_packets;app.world_frontier=0;return GH_ID_OK;
         }
         if(trail){

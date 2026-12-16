@@ -41,7 +41,7 @@ typedef struct {gh_object_source_witness source;object_effect_owner object;const
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
  burst_owner burst;} emitter_metadata;
-typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,registered_default_ground,r100_slide_member,registered_em0a_melee,registered_roulette_light,arena_stun_stamp;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
+typedef struct {gh_object_source_witness source;object_effect_owner object;burst_owner burst;uint32_t object_profile;uint8_t enemy_ambient_member;gh_effect_view record,texture,secondary_texture;const gh_title_player_view *actor,*selector;const gh_actor_part *light_part;uint32_t serial,emitter_serial;unsigned emitter_slot;uint8_t associated,initialized,type,quiesced;int32_t parent_emitter,previous,next;uint32_t parent_serial;uint8_t target120_known_null,knockdown,player_attachment,r200_attack_member,r100_stamp20_death,registered_default_ground,r100_slide_member,registered_em0a_melee,em02_capture,registered_roulette_light,arena_stun_stamp;gh_effect_retired_actor retired_actor;gh_room_pools *trail_pools;gh_room_arena_allocation trail[4];gh_esp03_active_state heat;const gh_actor_model *heat_model;} esp_metadata;
 struct gh_effect_native {gh_game_effects *owner;uint64_t identity;uint8_t *esp,*emitters;uint32_t serial;gh_room_pools *trail_pools;
  emitter_metadata slots[256];esp_metadata esps[1024];struct gh_effects_frame_globals *frame_globals;gh_game_scene_tables *frame_actors;};
 static int r103_em0a_effect_actor(const gh_title_player_view *actor);
@@ -4873,6 +4873,27 @@ static int registered_em0a_melee_esp_bound(const gh_game_effects *owner,const gh
     registered_em0a_melee_row(owner,v->record,m->registered_em0a_melee);
 }
 
+/* The last sprite outlives the part-25 emitter. Check its own allocation
+ * and canonical row, even if the emitter slot has already been reused. */
+static int em02_capture_sprite(const gh_game_effects *owner,const gh_effect_esp_view *v,unsigned slot)
+{
+ const esp_metadata *m=owner->native->esps+slot;
+ if(!m->associated||m->quiesced||!m->em02_capture||m->serial!=v->serial||
+    m->emitter_slot!=v->emitter_slot||m->emitter_serial!=v->emitter_serial||
+    !m->actor||m->actor!=v->actor||m->selector!=v->selector||v->actor!=v->selector||
+    m->type!=v->type||m->record.bytes!=v->record.bytes||v->record.size!=0x2f0||
+    v->payload_size!=0x400||v->creator_identity!=owner->native->identity||
+    (m->initialized&&w(v->payload+0x23a)!=0x00290058u)||
+    !(w(owner->native->esp+0x100000+(slot>>5)*4)&(0x80000000u>>(slot&31))))return 0;
+ gh_effect_view est;
+ if(gh_effect_est_at_00306030(owner,0x58,0x29,&est)||!est.bytes||
+    est.size<16+3*0x2f0||w(est.bytes+4)!=3)return 0;
+ for(unsigned i=0;i<3;++i)
+  if(v->record.bytes==est.bytes+16+i*0x2f0)
+   return v->type==v->record.bytes[0x133]&&r100_em02_capture_row(v->record.bytes);
+ return 0;
+}
+
 int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
  if(r200_attack_esp_claimed(owner,v))return r200_attack_esp_bound(owner,v);
@@ -4880,6 +4901,9 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
   * after serial/actor/record corruption, including before 3013B8 writes23A. */
  if(owner&&owner->native&&owner->native->owner==owner&&v&&v->payload){
   const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
+  if(at>=base&&at-base<1024u*0x400u&&!((at-base)%0x400u)&&
+     owner->native->esps[(at-base)/0x400u].em02_capture)
+   return em02_capture_sprite(owner,v,(unsigned)((at-base)/0x400u));
   if(at>=base&&at-base<1024u*0x400u&&!((at-base)%0x400u)&&
      owner->native->esps[(at-base)/0x400u].registered_em0a_melee)
    return registered_em0a_melee_esp_bound(owner,v);
@@ -4938,34 +4962,16 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
     return v->type==v->record.bytes[0x133]&&r103_em0a_slide_row(v->record.bytes,slide_group,i);
   return 0;
  }
- if(profile==0x00290058u&&!r100_em02_capture_actor(v->actor)){
-  gh_effect_emitter_view source;
-  return (v->type==0||v->type==0x1a)&&v->type==v->record.bytes[0x133]&&
-      !gh_effect_create_emitter_at(owner,v->emitter_slot,&source)&&source.serial==v->emitter_serial&&
-      source.actor==v->actor&&source.selector==v->selector&&source.record.bytes==v->record.bytes&&
-      em02_capture_owner(source.model,v->actor)&&gh_effect_em00_attack_emitter_is_bound(&source);
- }
- const int capture=profile==0x00290058u&&
-     r100_em02_capture_actor(v->actor)&&(v->type==0||v->type==0x1a)&&
-     r100_em02_capture_row(v->record.bytes);
+ if(profile==0x00290058u)return 0;
  const int wave4_short=profile==0x002c0058u&&r101_wave4_em27_actor(v->actor);
  const int r200_wave=profile==0x002c0058u&&r200_short_attack_trail_actor(v->actor);
- if(!capture&&!wave4_short&&!r200_wave&&!em00_family_attack_actor(v->actor)&&!em0a_attack_room(v->actor))return 0;
+ if(!wave4_short&&!r200_wave&&!em00_family_attack_actor(v->actor)&&!em0a_attack_room(v->actor))return 0;
  const unsigned index=v->payload[0x23c]|((unsigned)v->payload[0x23d]<<8);
- if(!capture&&v->type!=9&&v->type!=0x12&&v->type!=0x1a&&v->type!=0x20&&(index!=0x1d||v->type))return 0;
+ if(v->type!=9&&v->type!=0x12&&v->type!=0x1a&&v->type!=0x20&&(index!=0x1d||v->type))return 0;
  gh_effect_emitter_view emitter;
  if(!gh_effect_create_emitter_at(owner,v->emitter_slot,&emitter)&&emitter.serial==v->emitter_serial)
     return emitter.actor==v->actor&&emitter.selector==v->selector&&
        emitter.record.bytes==v->record.bytes&&gh_effect_em00_attack_emitter_is_bound(&emitter);
- if(capture){
-  gh_effect_view est;
-  if(w(v->payload+0x23a)!=0x00290058u||gh_effect_est_at_00306030(owner,0x58,0x29,&est)||!est.bytes||
-     est.size<16+3*0x2f0||w(est.bytes+4)!=3)return 0;
-  for(unsigned i=0;i<3;++i)
-   if(v->record.bytes==est.bytes+16+i*0x2f0)
-    return v->type==v->record.bytes[0x133]&&r100_em02_capture_row(v->record.bytes);
-  return 0;
- }
  if((profile&0xffffu)==0x58&&wide_strike_effect_room(v->actor,index)){
   gh_effect_view est;
   if(gh_effect_est_at_00306030(owner,0x58,index,&est)||!est.bytes||
@@ -5259,6 +5265,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   .next=-1,
   .r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),
   .r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),
+  .em02_capture=(uint8_t)(attack&&attack_profile==0x00290058u),
   .registered_em0a_melee=(uint8_t)(registered_em0a_trail_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&
     registered_em0a_melee_row(e,source.record,attack_profile>>16)?attack_profile>>16:0),
   /* Only the live factory can authenticate the recipient. Its registry

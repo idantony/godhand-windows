@@ -14,14 +14,22 @@ to choose an enemy recovery motion. Correcting that choice changes R100
 positions from tick 3,330 on the recorded New Game route. Earlier R105
 results below apply to the listed builds.
 
+**New Game to R105 on `7f7ab543`.** Two recorded CPU routes passed the
+12-defeat gate, confirmed the exit during the paused player update and
+ran 2,785 scene frames in R003. In a separate run with Retry disabled,
+Gene entered R105 at tick 27,885 and still had 7 HP at tick 28,010.
+All 22,555 recorded R100 player updates matched the second CPU replay.
+With longer input, the first route reached zero HP at tick 28,015.
+R105 remains uncleared. A full Direct3D replay on `003585bf` reached
+tick 22,535 before a player aura draw failed.
+
 **R100 gate on `233c854b`.** Two CPU replays from New Game reached 12
 credited defeats with 7 HP and no Retry. A 2,000-coin drop raised the
 balance from 900 to 2,900. Recorded controller input led through the
 gate after the next seven enemies appeared. Near the exit, three more
 enemies entered and a strike effect stopped the replay at `0014FB48`.
 On the same build, the Direct3D run stopped at tick 12,880 while drawing
-a screen distortion. The room transition and R105 still need a fresh
-end-to-end check.
+a screen distortion.
 
 **Corrected New Game replay on `a612eb18`.** With recorded controller
 input, R100 credited the eleventh of twelve required defeats at tick
@@ -298,11 +306,17 @@ substantial verified milestones.
 同一份新游戏输入从第 3,330 步开始出现 R100 位置差异。下列 R105 成绩只适用于
 各自标注的版本。
 
+**`7f7ab543` 从新游戏到 R105 的验证。** 两条 CPU 回放路线都完成了 12 人的开门条件，
+在角色更新暂停时确认离开，随后在 R003 运行了 2,785 帧过场。单独关闭重试功能后，
+Gene 在第 27,885 步进入 R105，到第 28,010 步仍有 7 点生命。再次回放时，R100 的
+22,555 次角色更新全部吻合。延长第一条路线后，角色在第 28,015 步首次失去全部生命。
+目前尚未打通 R105。`003585bf` 上的全程 Direct3D 回放在第 22,535 步绘制玩家光效时停止。
+
 **`233c854b` 上的 R100 开门验证。** 两次从新游戏开始的 CPU 回放都击败了开门所需的
 12 名敌人，剩余 7 点生命，全程未续关。拾取 2,000 金币后，余额从 900 变为 2,900。
 后续路线使用录制的手柄输入，在下一批 7 名敌人出现后穿过大门。靠近出口时又出现
 3 名敌人，回放在一次攻击特效调用 `0014FB48` 处停下。同一版本的 Direct3D 回放在
-第 12,880 步绘制屏幕扭曲效果时停止。房间切换和 R105 仍需重新做全程验证。
+第 12,880 步绘制屏幕扭曲效果时停止。
 
 **修正后的新游戏回放。** 在 `a612eb18` 上，使用录制的手柄输入，R100 在第
 20,161 步记录了开门所需 12 人中的第 11 人。到第 23,000 步，Gene 剩下 25 点生命，

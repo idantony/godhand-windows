@@ -1413,6 +1413,24 @@ static void test_r100_stamp20_wide_strike(gh_disc *disc,gh_heap *heap,const void
  /* Particle consumers retain the authenticated owner after the move changes. */
  put(actor+0x2f4,0x10000);gh_effect_emitter_view retained;
  C(!gh_effect_create_emitter_at(effects,0,&retained)&&gh_effect_em00_attack_emitter_is_bound(&retained));
+ /* 22360C capture, including stale emitter and sprite generations. */
+ put(actor+0x564,0x202);memcpy(actor+0x640,&(uint16_t){29},2);
+ put(actor+0x16c4,2);put(actor+0x2f4,0x11800);
+ request.index=0x29;call=(gh_effect_create_call){0};
+ C(!gh_effect_create_begin(&call,&request)&&!gh_game_effect_create_00306528(&call,&b)&&call.complete);
+ for(unsigned i=6;i<9;i++){
+  gh_effect_emitter_view source;unsigned slot;uint32_t serial,pc;int allocated;
+  C(!gh_effect_create_emitter_at(effects,i,&source)&&source.part==model.model.parts+25);
+  C(!gh_effect_create_esp_allocate_002faa88(&b.storage,i,source.serial,&slot,&serial,&allocated,&pc)&&allocated);
+  gh_effect_esp_view v;
+  C(!gh_effect_create_esp_at(effects,slot,&v)&&v.type==(i==7?0x1a:0));
+  C(gh_effect_em00_attack_esp_is_bound(effects,&v));
+  gh_effect_esp_view bad=v;bad.emitter_serial++;C(!gh_effect_em00_attack_esp_is_bound(effects,&bad));
+  bad=v;bad.serial++;C(!gh_effect_em00_attack_esp_is_bound(effects,&bad));
+  bad=v;bad.creator_identity++;C(!gh_effect_em00_attack_esp_is_bound(effects,&bad));
+  bad=v;bad.record.bytes++;C(!gh_effect_em00_attack_esp_is_bound(effects,&bad));
+  C(!gh_effect_create_esp_abort_partial(effects,slot,serial)&&!gh_effect_em00_attack_esp_is_bound(effects,&v));
+ }
  gh_effect_create_forget_on_owner_destroy(effects);
  C(!gh_enemy_model_release_prefix(&model)&&!gh_game_title_player_release(&enemy)&&!gh_game_room_pools_release(&pools));
  free(effects);free(esp);free(emit);free(em);free(rd);

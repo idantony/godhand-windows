@@ -7,6 +7,7 @@
 #include <memory>
 #include <new>
 #include <cmath>
+#include <cfloat>
 #include <cstring>
 #include <cstdio>
 #include <algorithm>
@@ -304,6 +305,13 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
  if(((s->tex1>>2)&7)!=0||!same_filter||(s->test&~UINT64_C(0x7ffff))||((s->alpha>>0)&3)>2||((s->alpha>>2)&3)>2||((s->alpha>>4)&3)>2||((s->alpha>>6)&3)>2)return GH_MODEL_GPU_UNSUPPORTED;
  std::vector<uint8_t> referenced;try{referenced.resize(count,0);}catch(const std::bad_alloc&){return GH_MODEL_GPU_MEMORY;}
  for(size_t i=0;i<n;i++){if(indices[i]>=count)return GH_MODEL_GPU_ARGUMENT;referenced[indices[i]]=1;}if(!n)return GH_MODEL_GPU_OK;
+ // ESP03 uses Q=1 and the sprite scratch factors at 61B7A8 for S/T.
+ // Keep the complete triangle affine. project_texel clamps after interpolation,
+ // before wrapping. Bound the difference form and a 1024-texel scale.
+ bool affine_list=s->primitive==0x5b;
+ for(size_t i=0;affine_list&&i<count;i++)
+  if(referenced[i]&&input[i].stq[2]!=1.0f)affine_list=false;
+ const double st_limit=affine_list?FLT_MAX/8192.0:16.0;
  std::vector<Vertex> vertices;try{vertices.resize(count);}catch(const std::bad_alloc&){return GH_MODEL_GPU_MEMORY;}
  int32_t min_x=INT32_MAX,min_y=INT32_MAX,max_x=INT32_MIN,max_y=INT32_MIN;
  for(size_t i=0;i<count;i++){const auto&v=input[i];auto&out=vertices[i];
@@ -315,7 +323,7 @@ static gh_model_gpu_error draw_material(gh_model_renderer*r,const gh_model_draw_
   std::memcpy(&out.xyzd[2],&z,sizeof(z));out.xyzd[3]=(v.fog_fixed4>>4)&255;
   const float q_magnitude=std::fabs(v.stq[2]);
   if(!std::isfinite(q_magnitude)||q_magnitude<0.000001f||q_magnitude>1000000)return GH_MODEL_GPU_UNSUPPORTED;
-  for(unsigned c=0;c<3;c++){if(!std::isfinite(v.stq[c])||(c<2&&std::fabs((double)v.stq[c]/v.stq[2])>16))return GH_MODEL_GPU_UNSUPPORTED;out.stq[c]=v.stq[c];}
+  for(unsigned c=0;c<3;c++){if(!std::isfinite(v.stq[c])||(c<2&&std::fabs((double)v.stq[c]/v.stq[2])>st_limit))return GH_MODEL_GPU_UNSUPPORTED;out.stq[c]=v.stq[c];}
   for(unsigned c=0;c<4;c++){if(v.rgba[c]>255)return GH_MODEL_GPU_UNSUPPORTED;out.rgba[c]=v.rgba[c];}
   min_x=(std::min)(min_x,out.xyzd[0]);min_y=(std::min)(min_y,out.xyzd[1]);
   max_x=(std::max)(max_x,out.xyzd[0]);max_y=(std::max)(max_y,out.xyzd[1]);

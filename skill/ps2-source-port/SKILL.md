@@ -782,6 +782,20 @@ Never use skipped draws to certify an uninterrupted graphics run. In God
 Hand, use `--qa-skip-draw-ticks FIRST END` for a bounded diagnostic interval
 with recorded media and controller timing. END is the first resumed tick.
 
+When the simulation advances but a door or confirmation prompt waits,
+compare player updates with actual controller polls. Check which counter
+stops. Retain every repeated input sample at the same update index, including
+neutral releases between button edges. Anchor a new branch to the last
+observed update and verify all earlier controls, actors and scheduler ticks.
+On a room change, an unloaded player slot may show zero HP alongside the old
+update counter. Identify death during active gameplay and check the next
+room's first live HP. Run a separate recording with Retry disabled if an
+extended trace also contains a genuine later death.
+
+For test scheduling, put the most informative routes in the first worker
+group when previous timings predict no increase in total duration. Preserve
+the worker quota, fixed input hashes and original comparison order.
+
 Keep Retry input on its own clock starting at the observed reload. To replay
 a recording without its armed Retry driver, reject gaps, death, menu events,
 button edges, applied suffix samples or a continue. Preserve the original
