@@ -4758,6 +4758,37 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
  return prop_hit_reaction(call,enemy,rank,frontier);
 }
 
+/* 20A7F0 skips the pressure gain while 16EC is positive. 26EE14
+ * has cleared the previous points. The first two Square contacts
+ * share selector one, even after 274310 has installed the guard. */
+static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+ const gh_title_player_view *player,unsigned rank)
+{
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const uint8_t *p=entry->object.view.bytes;
+    const unsigned stamp=half(p+0x640),power=word(body->bytes+0x4c);
+    if(rank<3||rank>5||stamp>=2||p[0x17c3]>1||p[0x436]||
+       word(p+0x564)!=0x214u+stamp||entry->initialize.model.occurrence!=3u+stamp||
+       word(p+0x17b8)!=0x01020101u||p[0x17bc]||p[0x17bd]!=1||
+       (int32_t)word(p+0x16ec)<=0||word(p+0x16e8)||half(body->bytes+0x44)!=100||
+       !r103_boss_player_strike_target(enemy,p)||!registered_player_take(enemy,body,player,0x204)||
+       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
+       !owned_reaction_invocation(enemy)||!m->motion.frames||
+       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1))return 0;
+    const unsigned action=word(p+0x2f4),mirror=2u*p[0x17c3];
+    /* A sidestep may already own the player. The retained hit still
+     * identifies the published Square contact and its original skill. */
+    const unsigned skill=word(player->bytes+0x5e8);
+    if(!((power==3&&!skill)||(power==4&&skill==4)))return 0;
+    if(action==0x14b00u)
+        return word(p+0x16d0)==0x04200802u&&word(p+0x16d4)==0x08001400u&&
+            m->sequence_time<26&&arena_motion_sample_pair(m,p,0x1b4c,rank==5?0x1b54:0x1b50,10,mirror,2,0);
+    return action==0x01016900u&&word(p+0x16d0)==0x04202c02u&&word(p+0x16d4)==0x08001000u&&
+        isfinite(number(p+0x173c))&&isfinite(number(p+0x600))&&
+        arena_motion_sample_flags(m,p,0x1b80,3,mirror,0,0);
+}
+
 /* EM14/15 share 43A688/68C -> 23B084. 23B3E4 sets phase 2 only
  * after both timers expire, before the next Move binds 1B88. */
 static int registered_boss_guard_take(const gh_enemy_actor *enemy,
@@ -4858,7 +4889,10 @@ static gh_actor_motion_status em0a_counter_00274238(gh_enemy202_hit_call *call,
         call->phase=EM0A_COUNTER_SOUND;
     }
     if(call->phase==EM0A_COUNTER_SOUND){
-        if(!motion->b.sound)return stop(frontier,0x2cba48);
+        const gh_motion_sound_request *sound=&call->pressure_sound;
+        if(!motion->b.sound||sound->actor!=&enemy->entry.object.view||
+           sound->model!=motion->b.model||sound->bank||sound->program!=0x7c)
+            return stop(frontier,0x2cba48);
         uint32_t handle=0;
         gh_actor_motion_status status=motion->b.sound(motion->b.sound_context,
             &call->pressure_sound,&handle,frontier);
@@ -6420,6 +6454,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int opening_square_collateral=r100_stamp20(enemy,p)&&opening_move==0x00011500u&&rank==3&&
         word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
         half(p+0x3ac)==0x0840u&&!word(p+0x16ec);
+    const int pressured_square=effect==7&&twin_pressure_square(enemy,body,player,rank);
+    if(effect==7&&rank>=3&&call->phase<5&&r103_boss_player_strike_target(enemy,p)&&
+       (word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x01016900u)&&
+       ((word(p+0x16d0)&0x800u)||(int32_t)word(p+0x16ec)>0)){
+        const unsigned power=word(body->bytes+0x4c);
+        if(!pressured_square||(call->phase<3?half(p+0x54a)<=power:
+            (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||word(p+0x17b4)!=power)))
+            return stop(frontier,0x26ecd0);
+    }
     const int opening_square_pressure = effect==7&&
         ((r100_stamp19(enemy,p)&&(opening_move==0x00001500u||opening_square_followup))||opening_square_collateral)&&
         !p[0x1650]&&!word(p+0x16c4)&&
@@ -6910,7 +6953,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||opening_square_pressure||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
+        if(word(p+0x17ac)&&(((triangle||opening_square_pressure||pressured_square||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
                             (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
@@ -7168,7 +7211,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
         }
-        if (!triangle && !opening_square_pressure && p[0x17bd] == 1 && rank >= 3)
+        if (!triangle && !opening_square_pressure && !pressured_square && p[0x17bd] == 1 && rank >= 3)
             return stop(frontier, 0x26ecd0);
         /* 20B988 routes an active fall through 20DA18. Its saved HP
          * is zero here, so 20BA0C preserves 01/07 and returns one. */
@@ -7433,7 +7476,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * 20B128 then selects 20B1E8 without CAC8 or a new cue. */
             (p[0x2f6]==1||boss_guard_exit)&&(behavior&0x2000u)&&!(behavior&0x804020u)&&
             !(status&0x180040u)&&!(flags&0x12cu)&&p[0x17bd]==1&&rank&&(rank<=2||md2_guard||
-            (boss_recover&&triangle&&registered_boss_guard_take(enemy,body,player,rank)));
+            (boss_recover&&triangle&&registered_boss_guard_take(enemy,body,player,rank))||pressured_square);
         if(recover&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)){
             const gh_enemy_entry_bindings *binding=&enemy->entry.b;
             float from[3],to[3],angle;
@@ -7534,13 +7577,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if (boss_strike && triangle && rank >= 2 && (flags&0x100u)&&!boss_amplified)
             return stop(frontier, 0x20d398);
         const int opening_collateral_counter=(opening_square_pressure&&opening_square_collateral)||stamp8_square_contact;
-        /* Matched20CD00's default Give07/selector1 at the observed rank2 uses the
-         * existing1/32 probe below, not Triangle's earlier20D398 roll.
-         * Admit only the canonical registered boss and its own binding. */
+        /* 20CEA4 selects the low-five-bit roll from rank two onward
+         * for Give07 selector one, including the pressured grab. */
         const gh_actor_model *counter_model=&enemy->entry.initialize.model.model;
         const gh_object_view *counter_resource=&enemy->entry.resource;
         const int boss_square_counter=boss_strike&&effect==7&&counter_selector==1&&
-            rank==2&&source==player&&gh_enemy_entry_model_is_registered(counter_model)&&
+            (rank==2||pressured_square)&&source==player&&gh_enemy_entry_model_is_registered(counter_model)&&
             enemy->motion.motion.b.model==counter_model&&counter_resource->file_extent_known&&
             counter_resource->file_extent<=counter_resource->size&&
             enemy->motion.motion.b.resource==counter_resource->bytes&&

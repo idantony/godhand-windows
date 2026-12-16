@@ -848,6 +848,8 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
     return 0;
 }
 
+#include "r103_twin_pressure_fixture.inc"
+
 /* sqB20: 23B3E4 advances the phase but the 1B80 guard clip and
  * behavior bit 2000 still own the next published Give07. */
 static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,size_t row,unsigned mirror)
@@ -962,6 +964,12 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
         }else CHECK(!sound.calls&&word(p+0x2f4)==0x6f00);
         CHECK(!status&&!pc&&hit.phase==5&&(word(p+0x548)>>16)==617&&
             word(p+0x17ac)==617&&word(p+0x17b4)==12&&!memcmp(&init->random,&expected,sizeof(expected)));
+        init->random=random;
+    }
+    if(!rise)for(unsigned trial=0;trial<18;trial++){
+        memcpy(p,bound,n);*m=issued;entry->resource=resource;
+        memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+        CHECK(!check_pressured_twin_square(enemy,&player,3+trial/6,trial%2,trial%6>=2,trial%6>=4));
         init->random=random;
     }
     memcpy(p,saved,n);*m=old;entry->resource=resource;live.model->motion_owner=old_owner;
