@@ -121,7 +121,8 @@ static int check_devil_armored_take_post(void)
         if(mode==1||mode==8)memcpy(actor+0x17cc,&(float){1},4);
         if(mode==2)memcpy((uint8_t *)&work+0x590,&(uint32_t){0x800},4);
         if(mode==3)memcpy(actor+0x16d4,&(uint32_t){0x8000},4);
-        if(mode==4)actor[0x538]=1;
+        init->enemies[0x538]=(uint8_t)(mode==4);
+        actor[0x538]=(uint8_t)(mode!=4);
         if(mode==5)memcpy(body_bytes+0x24,&(float){NAN},4);
         gh_enemy202_hit_call call={.phase=5,.reacted=1,.effect=mode==6?0x12:0x2e};
         uint32_t frontier=0;

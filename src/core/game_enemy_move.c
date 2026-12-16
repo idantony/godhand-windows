@@ -10207,6 +10207,21 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
     return 0;
 }
 
+/* 21D0A0's far choice 3 publishes profile 12 for MD2 row 930.
+ * +430 has advanced. Give belongs to the completed sample at +41C. */
+static int registered_md2_long_kick(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x21a538||s->runtime.entry->b.work->room!=0x105||
+       word(p+0x2f4)!=0x11500||p[0x17c3]>1||!registered_em0a_locomotion_owner(s,p)||
+       !completed_registered_motion_call(s,0,10,2u*p[0x17c3])||!bound_recovery_row(s,0x930))return 0;
+    const gh_actor_motion *m=s->runtime.motion;
+    static const uint16_t intervals[][4]={{37,44,1,0},{32,45,0x100,0},{88,105,0x10,0},{17,44,0x800,0}};
+    uint16_t count,flags;
+    const uint8_t *a=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    return a&&count==4&&flags==0x901&&m->motion.frames==105&&
+        !memcmp(a,intervals,sizeof(intervals))&&m->sequence_time>=37&&m->sequence_time<=44;
+}
+
 gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -10240,7 +10255,8 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     const int opening_em0a=runtime->entry->b.work->room==0x100&&word(p+0x564)==0x20a&&
         !half(p+0x640)&&p[0x1650]==3;
     const int em0a_long_kick=(opening_em0a||r102_gate_em0a(runtime->entry->b.work,p)||
-        r103_arena_em0a(runtime->entry))&&p[0x2f5]==0x15&&word(p+params+4)==15&&word(p+params+8)==0x37;
+        r103_arena_em0a(runtime->entry)||(profile==12&&!cue&&registered_md2_long_kick(s,p)))&&
+        p[0x2f5]==0x15&&word(p+params+4)==15&&word(p+params+8)==0x37;
     const int boss_long_kick=s->pending_ai_pc==0x22fae0&&r103_arena_boss(runtime->entry)&&
         p[0x2f5]==0x17&&p[0x2f7]<=1&&word(p+params+4)==20&&word(p+params+8)==0x3e&&!cue;
     const int long_kick=profile==12&&!p[0x2f4]&&p[0x2f6]==1&&

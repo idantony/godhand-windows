@@ -152,7 +152,8 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         /* 28FB88 clamps HP at zero but preserves the full selected
          * power. Only the live amplified fall uses the exact HP delta. */
         const uint32_t saved=word(p+0x17ac),power=word(p+0x17b4);
-        const int amplified=positive_hp(p)&&power==24&&saved==half(p+0x54a)+24u;
+        const int amplified=positive_hp(p)&&power==24&&
+            (saved==half(p+0x54a)+24u||gh_enemy_md2_heat_reaction(s->enemy,s->player));
         const int lethal=!half(p+0x54a)&&power==12&&saved<=power&&
             (saved||registered_md2_zero_hp_restart(s,p));
         return (amplified||lethal||registered_md2_stunned_fall(s,p))&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
