@@ -250,7 +250,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  else if(landed)C(flags[frame]==0x218);
  else if(waiting||turn||stunned||evading)C(!flags[frame]);
  if(tail)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(row==0xb2c||mirrored_recoil||(mirror&&(turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+seq_row),0,escape?0:(recoil||md2_recoil)?2:rising?10:landed?5:(guard||stunned||evading||row==0xb2c)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
@@ -659,7 +659,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
       m->blend_frames==3&&m->flags==2*(draw&1u)&&!memcmp(&expected,&init->random,sizeof(expected)));
    put(enemy->entry.b.save.bytes+0x1c,old_score);
   }
-  if(row==0xb2c){
+  if(row==0xb2c||(md2_recoil&&mirror)){
    put(a+0x104,0);put(a+0x16d4,0x08000000);put(a+0x17cc,0);
    turn_release_probe release={0};m->b.effect=turn_release;m->b.context=&release;
    stamp9_6b_sound_probe cue={.pause=1};m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&cue;
@@ -774,6 +774,22 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   m->original_call.candidate_offset+=4;
   C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
   m->original_call.candidate_offset-=4;
+  gh_actor_motion_call fall={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource->bytes+0x5e0),
+    word(resource->bytes+0x5e4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+  m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);put(a+0x3ac,4);
+  put(a+0x2f4,0x10701);put(a+0x16d0,0x24201102);put(a+0x16d4,0x08000000);
+  put(a+0x54c,0);put(a+0x16ec,0);a[0x17ca]=0;a[0x17b0]=0;
+  gh_game_mt expected=b->entry.init->random;uint32_t draw;
+  gh_enemy202_hit_call again={0};
+  m->original_call.candidate_offset+=4;
+  C(gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&pc==0x20a7e0&&again.phase==3&&
+    (word(a+0x548)>>16)==38&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.candidate_offset-=4;
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  C(!gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&again.phase==5&&
+    again.reacted==!!(draw%6)&&word(a+0x2f4)==(draw%6?0x10701u:0x901u)&&
+    (word(a+0x548)>>16)==(draw%6?38:50)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   goto release_contact;
  }
  if(placed){

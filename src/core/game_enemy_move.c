@@ -5312,7 +5312,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         p[0x436]&&completed_registered_motion_call(s,0,3,2u*p[0x17c3]);
     const int md2_owner=md2_square||md2_counter||registered_em0a_locomotion_choice(s,p)||
         (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em0a_locomotion_owner(s,p)&&
-         registered_em0a_front_reaction(s,p)&&completed_registered_motion_call(s,0,2,0));
+         registered_em0a_front_reaction(s,p)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3]));
     if(dependency!=0x20a||(room!=0x100&&!gate_em0a&&!arena_em0a&&!md2_owner))
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->substate67_stage==52||s->substate67_stage==61)return stop(s,0x273c38,GH_ACTOR_MOTION_UNSUPPORTED);

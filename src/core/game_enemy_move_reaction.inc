@@ -316,10 +316,11 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
            word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+24u||
            word(p+0x17ac)>half(p+0x548)||!gh_actor_motion_registered_em0a_resource(&motion->b)||
            !gh_enemy_entry_model_has_registered_resource(motion->b.model))return 0;
-        if(!p[0x2f6]){
-            if(half(p+0x3ac)!=0x10||!completed_registered_motion_call(s,0,3,2)||
-               !bound_recovery_row(s,0xb2c)||!gh_actor_motion_arena_md2_flip_sample(motion,p))return 0;
-        }else if(!completed_registered_motion_call(s,0,2,2))return 0;
+        const int flip=!p[0x2f6]&&half(p+0x3ac)==0x10&&completed_registered_motion_call(s,0,3,2)&&
+            bound_recovery_row(s,0xb2c)&&gh_actor_motion_arena_md2_flip_sample(motion,p);
+        const int recoil=!half(p+0x3ac)&&completed_registered_motion_call(s,0,2,2)&&
+            (bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
+        if(!flip&&!recoil)return 0;
     }
     if(!p[0x2f6]){
         const gh_title_player_view *source=NULL;

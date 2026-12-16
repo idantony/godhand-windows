@@ -2332,7 +2332,9 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
   * second contact must match that completed call and its empty SEQ.
   * 21A538 can instead still be winding up or already in recovery. */
  if(m->blend_frames==2){
-    if(flags||(!arena_motion_sample(m,p,0x9d0,2,0,0)&&!arena_motion_sample(m,p,0x9d8,2,0,0)&&
+    const unsigned mirror=2u*p[0x17c3];
+    if(flags||p[0x17c3]>1||(!arena_motion_sample_flags(m,p,0x9d0,2,mirror,0,0)&&
+       !arena_motion_sample_flags(m,p,0x9d8,2,mirror,0,0)&&
        (triangle||(!arena_motion_sample(m,p,0x9b0,2,0,0)&&!arena_motion_sample(m,p,0x9b8,2,0,0)&&
                    !arena_motion_sample(m,p,0x9c0,2,1,0)))))return 0;
  }else if(m->blend_frames==3){
@@ -6440,8 +6442,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model);
         const int ordinary_fall=(live_arena_fall||clamped_md0_fall)&&canonical_triangle&&source==player&&
             (rank==1||rank==2)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
-            behavior==0x04201002u&&status==0x08000000u&&
-            ((live_arena_fall&&attached_fall)||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
+            (behavior==0x04201002u||(behavior==0x24201102u&&dependency==0x200&&
+              enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
+              registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&
+            status==0x08000000u&&((live_arena_fall&&attached_fall)||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
               (dependency==0x200&&!enemy->entry.initialize.model.occurrence&&
                !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&!enemy->timers.room_weapon_stage))&&
              p[0x17c3]<=1&&fall_motion->flags==2u*p[0x17c3]&&
