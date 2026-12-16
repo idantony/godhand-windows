@@ -213,6 +213,36 @@ class ArenaEntryEvidence(unittest.TestCase):
                     check()
                 row[key] = good
 
+    def test_balcony_requires_both_landings_and_room_results(self):
+        defeats = {i: dict(zero=10, handle=i + 10, removed=22 if i == 4 else 12) for i in range(2, 8)}
+        events = [dict(event="wave_begin", room_epoch=7, wave=i) for i in range(3)]
+        events += [dict(event="dead_poll", room_epoch=7, dead=True, stamp=i,
+                        six_registered=6 if i == 5 else None, frame_clock=13 if i in (4, 5) else 11)
+                   for i in (2, 3, 6, 7, 4, 5)]
+        events.append(dict(event="reinforcements_ready", wave=4, room_epoch=7, frame_clock=21,
+                           observed_wave_calls_mask=23, dead_stamps_mask=0xfc))
+        actors = {tick: {i: self.actors[i] for i in (0, 1)} for tick in range(13, 24)}
+        for stamp in (8, 9):
+            for tick in range(6 + stamp, 24):
+                phase = tick - 6 - stamp
+                actors[tick][stamp] = dict(handle=stamp + 10, room_epoch=7, stamp=stamp,
+                                          kind=0x204, dependency=0x227, hp=322,
+                                          state=[0, 0x76, phase] if phase < 4 else [0, 6, 1])
+
+        def check():
+            return CHECK.check_reinforcements(events, actors, 7, 23, defeats)
+
+        self.assertEqual(check()["arrivals"], {8: 14, 9: 15})
+        for row, key, bad in ((actors[15][9], "handle", 18), (actors[18][9], "state", [0, 6, 1]),
+                              (actors[19][8], "room_epoch", 8), (actors[23][9], "hp", 0),
+                              (events[-1], "dead_stamps_mask", 0), (events[-2], "dead", False),
+                              (defeats[4], "removed", 13), (events[-1], "frame_clock", 14)):
+            with self.subTest(key=key, value=bad):
+                good, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = good
+
 
 class StreetGateEvidence(unittest.TestCase):
     def setUp(self):

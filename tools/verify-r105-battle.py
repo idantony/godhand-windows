@@ -273,7 +273,51 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, pa
     return dict(result, attacking=[6, 7])
 
 
-def check_third_pair(controls, rosters, occupants, players, epoch, approach, stop):
+def check_reinforcements(events, occupants, epoch, stop, defeats):
+    """The last MD2 can still be registered when both newcomers appear."""
+    require(all(e["room_epoch"] == epoch for e in events), "wrong wave epoch")
+    require([e["wave"] for e in events if e["event"] == "wave_begin"] == [0, 1, 2],
+            "missing opening waves")
+    require(all("removed" in hit for hit in defeats.values()), "missing physical removal")
+    dead = [e for e in events if e["event"] == "dead_poll" and e["dead"]]
+    require(len(dead) == 6 and {e["stamp"] for e in dead} == set(range(2, 8))
+            and all(defeats[e["stamp"]]["zero"] <= e["frame_clock"] < defeats[e["stamp"]]["removed"]
+                    for e in dead if e["stamp"] != 5), "unconfirmed arena deaths")
+    # REL0A90 short-circuits after stamp 4. Stamp 5 can be gone before
+    # the script ever polls it. It is first observed dead at the same clock.
+    require([e["stamp"] for e in dead[-2:]] == [4, 5] and dead[-1]["six_registered"] == 6
+            and dead[-1]["frame_clock"] == dead[-2]["frame_clock"] > defeats[5]["removed"],
+            "missing final pair poll")
+    ready = [e for e in events if e["event"] == "reinforcements_ready"]
+    require(len(ready) == 1 and ready[0]["wave"] == 4 and ready[0]["observed_wave_calls_mask"] == 23
+            and ready[0]["dead_stamps_mask"] == 0xfc, "reinforcement event not completed")
+    start, end = dead[-1]["frame_clock"], ready[0]["frame_clock"]
+    require(start < end < defeats[4]["removed"] <= stop, "wrong balcony event order")
+    seen = {a["handle"] for a in defeats.values()} | {occupants[start][i]["handle"] for i in (0, 1)}
+    entries = {}
+    for stamp in (8, 9):
+        rows = [(tick, cast[stamp]) for tick, cast in occupants.items() if stamp in cast]
+        require(rows and start < rows[0][0] < end and len(rows) == stop - rows[0][0] + 1,
+                "incomplete reinforcement lifetime")
+        first, handle = rows[0][0], rows[0][1]["handle"]
+        require(handle and handle not in seen, "reused reinforcement handle")
+        seen.add(handle)
+        phases = []
+        for i, (tick, row) in enumerate(rows):
+            require(tick == first + i and row["room_epoch"] == epoch and row["handle"] == handle
+                    and row["kind"] == 0x204 and row["dependency"] == 0x227 and row["hp"] == 322,
+                    "wrong reinforcement")
+            state = row["state"]
+            if state[:2] == [0, 0x76] and (not phases or phases[-1] != state[2]):
+                phases.append(state[2])
+        require(phases == [0, 1, 2, 3] and rows[-1][1]["state"][:2] == [0, 6],
+                "missing drop, landing or approach")
+        entries[stamp] = first
+    require(entries[8] < entries[9], "reversed entrances")
+    return dict(confirmed=start, ready=end, arrivals=entries)
+
+
+def check_third_pair(controls, rosters, occupants, players, epoch, approach, stop, *, events=None):
     """Follow both MD2s through the recorded grab and wake-up. Death can precede removal."""
     cast = occupants[approach]
     require(set(cast) == {0, 1, 4, 5} and cast[4]["hp"] == cast[5]["hp"] == 148,
@@ -282,12 +326,13 @@ def check_third_pair(controls, rosters, occupants, players, epoch, approach, sto
     require(buttons and set(buttons) == {32768}, "expected only Triangle after the second menu")
     require(any(a["room"] == 0x103 and a["tick"] > approach and a["pad"][7] == 255 for a in controls),
             "missing Heat input")
+    allowed = set(cast) if events is None else set(cast) | {8, 9}
     changes = {4: [], 5: []}
     defeats, vitality = {}, []
     for tick in range(approach, stop + 1):
         roster, actors, player = rosters.get(tick), occupants.get(tick, {}), players.get(tick)
         require(roster and roster["status"] == 0 and roster["room_epoch"] == epoch
-                and roster["count"] == len(actors) and actors.keys() <= cast.keys(),
+                and roster["count"] == len(actors) and actors.keys() <= allowed,
                 "invalid third wave roster")
         require(player and player[0] in (1, 21), "unexpected third wave vitality")
         if not vitality or player[0] != vitality[-1][1]:
@@ -319,7 +364,7 @@ def check_third_pair(controls, rosters, occupants, players, epoch, approach, sto
     return dict(defeats=defeats, vitality=vitality, hp=changes)
 
 
-def check_arena_six(samples, selections, rosters, occupants, players, epoch, stop):
+def check_arena_six(samples, selections, rosters, occupants, players, epoch, stop, *, events=None):
     require(len(selections) == 2, "unexpected roulette count")
     approach = next((t for t in range(selections[1]["tick"] + 1, stop)
                      if all(occupants.get(t, {}).get(i, {}).get("state", [])[:2] == [0, 6]
@@ -328,14 +373,19 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
             "missing approach or wrong initial HP")
     first = check_arena_wave([s for s in samples if s["tick"] <= approach], selections,
                              rosters, occupants, epoch, approach, paired=True)
-    third = check_third_pair(samples, rosters, occupants, players, epoch, approach, stop)
-    return dict(confirmed=first["confirmed"], approach=approach,
-                defeats={**first["defeats"], **third["defeats"]}, vitality=third["vitality"])
+    third = check_third_pair(samples, rosters, occupants, players, epoch, approach, stop, events=events)
+    result = dict(confirmed=first["confirmed"], approach=approach,
+                  defeats={**first["defeats"], **third["defeats"]}, vitality=third["vitality"])
+    if events is not None:
+        result["balcony"] = check_reinforcements(events, occupants, epoch, stop, result["defeats"])
+    return result
 
 
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False,
-           r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False):
-    profiles = (r103_first_wave, r103_two_pairs, r103_six)
+           r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False):
+    profiles = (r103_first_wave, r103_two_pairs, r103_six, r103_balcony)
+    r103_six = r103_six or r103_balcony
+    events = [] if r103_balcony else None
     require(sum(profiles) <= 1, "select one arena battle profile")
     battle = any(profiles)
     if battle:
@@ -397,6 +447,9 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         for line in stream:
             trace.update(line)
             tag, _, payload = line.partition(b" ")
+            if r103_balcony and tag == b"QA_R103_WAVE_TRACE":
+                events.append(json.loads(payload))
+                continue
             if battle and tag == b"QA_R103_ROULETTE":
                 prompt = json.loads(payload)
                 if prompt["command"] >= 0:
@@ -556,7 +609,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         entry = check_arena_entry([a for a in samples if a["room"] != 0x103], gate, last_street,
                                   arena, epoch, rosters103[arena], list(actors103[arena].values()))
         if r103_six:
-            wave = check_arena_six(samples, selections, rosters103, actors103, players103, epoch + 1, stop)
+            wave = check_arena_six(samples, selections, rosters103, actors103, players103, epoch + 1, stop, events=events)
         elif battle:
             wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop,
                                     paired=r103_two_pairs)
@@ -588,8 +641,10 @@ if __name__ == "__main__":
                        help="require two simultaneous double knockouts and the next two opponents approaching")
     group.add_argument("--r103-six", action="store_true",
                        help="require both double knockouts and the recorded third-pair grab and wake-up knockouts")
+    group.add_argument("--r103-balcony", action="store_true",
+                       help="also require the six room-script credits, removals and two balcony landings")
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r103_entry=args.r103_entry,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
-                            r103_six=args.r103_six), indent=2))
+                            r103_six=args.r103_six, r103_balcony=args.r103_balcony), indent=2))
