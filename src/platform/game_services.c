@@ -8518,7 +8518,8 @@ static int registered_item_death_drop(const gh_game_services *s,const gh_enemy_a
  /* 2925EC..292610 chooses currency independently of room/dependency.
   * Only this exact live death cursor may extend the native item domain. */
  if((kind==0x3c4&&live.move202->death_fade_phase==7)||
-    (kind==0x3c3&&s->b.work->room==0x105&&!live.move202->death_drop_registered))
+    (kind==0x3c3&&!live.move202->death_drop_registered&&
+     (s->b.work->room==0x105||gh_enemy_entry_model_is_r103_balcony(live.model))))
   return gh_enemy202_move_has_selected_currency_drop(live.move202,enemy,kind)?1:-1;
  /* The suspended move owns this exact selected item and its pending
   * factory call; the OM factory authenticates the requested resource. */

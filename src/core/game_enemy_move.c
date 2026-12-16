@@ -1049,6 +1049,7 @@ static int registered_arena_boss_owner(const gh_enemy202_move *s,const uint8_t *
 /* 2DCD50 checks the same manager, geometry and visibility gates for all
  * admitted recipients. The actor selects the prompt only after ChkLine. */
 static int registered_em27_stun_owner(const gh_enemy202_move *,const uint8_t *);
+static int registered_balcony_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int card_getup_stun_interval(const gh_enemy202_move *,const uint8_t *);
 static int registered_card_stun_motion(const gh_enemy202_move *,const uint8_t *);
@@ -1413,7 +1414,10 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const int md2=actor->motion&&actor->motion->b.model==&actor->entry->initialize.model.model&&
                 gh_actor_motion_registered_em0a_resource(&actor->motion->b);
             const int boss=(word(p+0x564)==0x214||word(p+0x564)==0x215)&&registered_boss_stun_owner(s,p);
-            const int card=registered_em27_stun_owner(s,p);
+            /* 268508 releases the actor's marker even after 25ED00
+             * has replaced its hit reaction and HP has reached zero. */
+            const int card=registered_em27_stun_owner(s,p)||
+                (timer<=0&&(flags&0x80u)&&registered_balcony_unarmed(s,p));
             const int transformed=registered_transform_stun_owner(s,p);
             if(!transformed&&!md2&&!arena&&!boss&&!card&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
                 return stop(s,timer>0?0x306900:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -3080,7 +3084,6 @@ static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int balcony_attack_sample(const gh_enemy202_move *,const uint8_t *);
-static int registered_balcony_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int registered_exchanged_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_default_grab_motion(const gh_enemy202_move *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
@@ -3269,10 +3272,12 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
                 return_motion==&enemy->motion.motion&&return_motion->b.model==&enemy->entry.initialize.model.model&&
                 return_motion->b.model->motion_owner==return_motion&&card_attack_ended(return_motion,p,176,0xd0)&&
                 gh_effect_registered_em27_long_source(return_motion->b.model,&enemy->entry.object.view);
-        else if(r103_balcony_actor(&enemy->entry,p))
-            registered_short_return=s->substate67_stage==166&&s->state71_exit&&
-                balcony_attack_sample(s,p)&&card_attack_ended(return_motion,p,return_motion->motion.frames,
-                    bound_recovery_row(s,0x144)?0x50:0x10);
+        else if(r103_balcony_actor(&enemy->entry,p)){
+            const gh_em27_short_attack *r=gh_em27_short_pair(return_motion->b.resource,
+                return_motion->b.resource_bytes,return_motion->motion.offset,return_motion->sequence_offset,NULL);
+            registered_short_return=r&&s->substate67_stage==166&&s->state71_exit&&
+                balcony_attack_sample(s,p)&&card_attack_ended(return_motion,p,r->frames,r->end_flags);
+        }
         else registered_short_return=registered_attack_sequence(s,&record);
     }
     /* 2310AC follows only a nonzero 157C18 return. Runtime 227 uses the
@@ -3349,7 +3354,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         mode==0x0d01&&p[0x2f6]==1&&p[0x1864]<=1&&registered_em00_getup_owner(s,p);
     const int registered_flip_return=s->pending_ai_pc==0x259a88&&mode==0x1401&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
-        dependency==0x227&&enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202&&
+        dependency==0x227&&((enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202)||
+         (registered_balcony_unarmed(s,p)&&registered_rise_flip_owner(s,p)))&&
         completed_registered_motion_call(s,0,3,p[0x17c3]?2u:0u);
     const int registered_pickup_return=registered_exchanged_pickup_owner(s,p)&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&return_resource->file_extent>=0x490&&
@@ -5371,14 +5377,9 @@ static int balcony_attack_sample(const gh_enemy202_move *s,const uint8_t *p)
     if(!completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
     /* All ordinary MD0 choices come from 21A538. Validate the frame
      * count and the whole interval track selected by the actual C1. */
-    static const struct {uint16_t row,frames,intervals;} attacks[]={
-        {0x12c,31,5},{0x144,43,5},{0x150,45,5},{0x18c,31,4},
-        {0x19c,34,5},{0x1ac,51,4},{0x21c,70,5}
-    };
-    for(size_t i=0;i<sizeof(attacks)/sizeof(attacks[0]);i++)
-        if(m->motion.frames==attacks[i].frames&&bound_recovery_row(s,attacks[i].row))
-            return completed_interval_sample(m,p,attacks[i].intervals);
-    return 0;
+    const gh_em27_short_attack *r=gh_em27_short_pair(m->b.resource,m->b.resource_bytes,
+        m->motion.offset,m->sequence_offset,NULL);
+    return r&&m->motion.frames==r->frames&&completed_interval_sample(m,p,r->intervals);
 }
 
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
@@ -10726,9 +10727,8 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         word(p+params+4)==20&&word(p+params+8)==0x37&&
         word(p+params+12)==UINT32_MAX&&!cue;
     const int balcony_short=profile==1&&s->pending_ai_pc==0x21a538&&
-        registered_balcony_unarmed(s,p)&&word(p+0x2f4)==0x11500&&
-        p[0x17c3]<=1&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
-        bound_recovery_row(s,0x144)&&word(p+params+4)==20&&word(p+params+8)==0x37&&
+        balcony_attack_sample(s,p)&&runtime->motion->motion.offset==word(runtime->entry->resource.bytes+0x144)&&
+        word(p+params+4)==20&&word(p+params+8)==0x37&&
         word(p+params+12)==UINT32_MAX&&!cue;
     const int alias_short=alias_attack&&profile==1&&s->reaction_resource_offset==0x144;
     const int alias_node_kick=alias_attack&&dependency==0x228&&profile==7&&
@@ -13121,7 +13121,7 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
         /* 20D398 can interrupt the newly bound 24DA80 recoil. The
          * refund restores the saved HP but leaves the same Give12. */
         if(registered_balcony_unarmed(s,p)){
-            if(rank!=3||entry->b.init->heat[0x10]||!gh_enemy_em27_triangle_take(s->enemy,p))return 0;
+            if((rank!=3&&rank!=5)||entry->b.init->heat[0x10]||!gh_enemy_em27_triangle_take(s->enemy,p))return 0;
             return s->substate67_motion.active||gh_enemy_em27_counter_sample(s->enemy,p)||
                 ((bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
                 completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&completed_interval_sample(s->runtime.motion,p,1));

@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
 #include "game_effect_create.h"
 #include "game_player_heat.h"
@@ -1538,7 +1539,7 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
 {
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
  const int long_em27=row==0x6b8,attack=long_em27||row==0x19c||row==0x144;
- const size_t candidate=row+(long_em27?8u:4u);
+ const size_t candidate=row+((long_em27||index==0x46||index==0x5a)?8u:4u);
  if(attack&&(entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1))return NULL;
  const unsigned mirror=attack?2u*entry->object.view.bytes[0x17c3]:0u;
  if(!r->bytes||r->file_extent<candidate+4)return NULL;
@@ -1599,8 +1600,15 @@ const uint8_t *gh_effect_registered_em27_short_record(const gh_actor_model *mode
 {
  if((!gh_enemy_entry_model_is_r105_em27(model)&&!gh_enemy_entry_model_is_r103_balcony(model))||
     !linked_md0_owner(model,actor)||w(actor->bytes+0x2f4)!=0x11500)return NULL;
- const uint8_t *record=own_attack_record(model,0x19c,10,0x2b);
- if(!record)record=own_attack_record(model,0x144,10,0x2c);
+ /* Validate the actual retained pair before looking up the frame-zero effect. */
+ const gh_actor_motion *m=model->motion_owner;
+ if(!m)return NULL;
+ const gh_object_view *resource=&model->enemy_entry->resource;
+ unsigned variant;
+ const gh_em27_short_attack *r=gh_em27_short_pair(resource->bytes,resource->file_extent,
+    m->motion.offset,m->sequence_offset,&variant);
+ if(!r||!r->effect[variant]||(variant&&!gh_enemy_entry_model_is_r103_balcony(model)))return NULL;
+ const uint8_t *record=own_attack_record(model,r->row,10,r->effect[variant]);
  return sampled_em27_record(model,actor,record);
 }
 
@@ -1613,7 +1621,7 @@ static int registered_attack_request(const gh_actor_model *model,
   return gh_effect_registered_em27_long_record(model,actor)!=NULL;
  /* Short 144/148 and 19C/1A0 use frame zero. Validate the live
   * original invocation only at emission, before EST takes ownership. */
- if((member==0x2b||member==0x2c)&&
+ if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&
     (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model))){
   const uint8_t *record=gh_effect_registered_em27_short_record(model,actor);
   return record&&record[8]==member;
@@ -3160,7 +3168,9 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
 {
  /* The same registered EM27 owns the four-, six- and eleven-row attacks
   * even after its motion changes. */
- if((member==0x31||member==0x2c||member==0x2b)&&linked_md0_owner(model,actor))return 1;
+ if((member==0x31||member==0x2c||member==0x2b||
+     ((member==0x46||member==0x5a)&&gh_enemy_entry_model_is_r103_balcony(model)))&&
+    linked_md0_owner(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  /* Actual registered EM00/MD0 uses the existing four/six-row attack

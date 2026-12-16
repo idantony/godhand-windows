@@ -1264,6 +1264,17 @@ int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_vi
 
 /* 235338 issued 50C/510. 20BBB0 replaces 4B00 with 0701 on a
  * lethal Give12, before the motion or its attack flags are released. */
+/* 234DE0, both ordinary and highest-rank SEQs cover the same
+ * lead-in and recovery. 25..27 is the active catch, not a windup. */
+static int balcony_grab_interrupt(const gh_actor_motion *m,const uint8_t *p)
+{
+ const float t=m->sequence_time;
+ if(!(t>=0&&t<61)||m->motion.frames!=61||(t>=20&&t<=27))return 0;
+ const unsigned flags=t<10?0:t<20?0x800:t<44?0:0x10;
+ return arena_motion_sample_pair(m,p,0x50c,0x510,10,m->flags,4,flags)||
+    arena_motion_sample_pair(m,p,0x50c,0x514,10,m->flags,4,flags);
+}
+
 static int md0_grab_windup(const gh_actor_motion *m,const uint8_t *p)
 {
  return m->sequence_time>=0&&m->sequence_time<20&&m->sequence_time<m->motion.frames&&
@@ -1305,15 +1316,34 @@ static int r105_landed_sample(const gh_enemy_actor *enemy,const uint8_t *p)
     default_landed_sample_flags(&enemy->motion.motion,p,2u*p[0x17c3]);
 }
 
+/* Give12 uses 431664 -> 20BBB0. Unless the target is already
+ * falling, 20CA90 installs 0701 and retains the interrupted motion. */
+static int balcony_lethal_attack(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned action=word(p+0x2f4);
+ if(!gh_enemy_entry_model_is_r103_balcony(m->b.model)||!owned_reaction_invocation(enemy)||
+    p[0x17c3]>1||m->flags!=2u*p[0x17c3]||!m->original_call.release_previous||
+    !word(p+0x17ac)||word(p+0x17ac)>12||word(p+0x17ac)>half(p+0x548)||
+    word(p+0x17b4)!=12||half(p+0x54a)||p[0x622]||word(p+0x6ec))return 0;
+ return ((action==0x14b00||action==0x701)&&balcony_grab_interrupt(m,p))||
+    ((action==0x11600||action==0x701)&&m->motion.frames==96&&
+     m->sequence_time>=0&&m->sequence_time<13&&
+     (arena_motion_sample_pair(m,p,0x138,0x13c,10,m->flags,8,0x8c0)||
+      arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,0x8c0)));
+}
+
 int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
+ if(!half(p+0x54a)&&word(p+0x2f4)==0x701&&balcony_lethal_attack(enemy,p))return 1;
  if(!half(p+0x54a))
     return word(p+0x2f4)==0x701&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
        !p[0x622]&&!word(p+0x6ec)&&word(p+0x17b4)==12&&
        word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
-       gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
+       (gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)||
+        (!word(p+0x17ac)&&gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)))&&
        owned_reaction_invocation(enemy)&&(word(p+0x17ac)?
         (md0_grab_windup(&enemy->motion.motion,p)||md0_attack_tail_144(&enemy->motion.motion,p)||
          (p[0x17c3]<=1&&front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]))):
@@ -1370,15 +1400,21 @@ static int r105_expired_counter_take(const gh_enemy_actor *enemy,const uint8_t *
 static int md0_attack_sample(const gh_actor_motion *m,const uint8_t *p,
  unsigned action,int post,unsigned flags)
 {
- static const struct {unsigned action,row,count;} bindings[]={
-    {0x11500,0x12c,5},{0x11500,0x144,5},{0x11500,0x150,5},{0x11500,0x18c,4},
-    {0x11500,0x19c,5},{0x11500,0x1ac,4},{0x11500,0x21c,5},{0x11500,0x6b8,6},
-    {0x11600,0x138,8},{0x14200,0x1b8,6}};
- for(unsigned i=0;i<sizeof(bindings)/sizeof(*bindings);i++)
-    if((post||action==bindings[i].action)&&
-       arena_motion_sample_flags(m,p,bindings[i].row,bindings[i].row==0x1b8?5:10,
-           bindings[i].row==0x1b8?0:m->flags,bindings[i].count,flags))return 1;
- return 0;
+ if(post||action==0x11500){
+    unsigned variant;
+    const gh_em27_short_attack *r=gh_em27_short_pair(m->b.resource,m->b.resource_bytes,
+        m->motion.offset,m->sequence_offset,&variant);
+    if(r&&(!variant||gh_enemy_entry_model_is_r103_balcony(m->b.model))&&
+       m->motion.frames==r->frames&&arena_motion_sample_pair(m,p,r->row,
+       r->row+4u+4u*variant,10,m->flags,r->intervals,flags))return 1;
+    if(arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,flags))return 1;
+ }
+ if(post||action==0x11600){
+    if(arena_motion_sample_flags(m,p,0x138,10,m->flags,8,flags))return 1;
+    if(gh_enemy_entry_model_is_r103_balcony(m->b.model)&&
+       arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,flags))return 1;
+ }
+ return (post||action==0x14200)&&arena_motion_sample_flags(m,p,0x1b8,5,0,6,flags);
 }
 
 /* 227 selects 213198/213794/213F68/21487C before the held overrides.
@@ -1777,7 +1813,7 @@ static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p
  const unsigned flags=half(p+0x3ac),status=word(p+0x16d4);
  /* 20D398 can preempt 21A538, including the six-interval 6B8/6C0. */
  if(balcony)return m->blend_frames==10&&!(flags&~0x8d0u)&&(status&~0x400u)==0x08000000u&&
-    md0_attack_sample(m,p,0x11500,0,flags);
+    (md0_attack_sample(m,p,0x11500,0,flags)||md0_attack_sample(m,p,0x11600,0,flags)||balcony_grab_interrupt(m,p));
  if(m->blend_frames==10)return !(flags&~0x8d0u)&&(status&~0x400u)==0x08000000u&&
     (md0_attack_sample(m,p,0,1,flags)||md0_grab_windup(m,p));
  if(status!=0x08000000u)return 0;
@@ -6477,28 +6513,29 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (standing_kick||r105_short_kick_sample(enemy,p,0)||rise_kick||turning_kick);
     /* 25EDF4 has already bound 370/378 or 380/388. A new Take on
      * that grounded sample goes through 20B630 even at zero HP. */
-    const int landed_em27=triangle&&dependency==0x227&&(rank==1||r105_second_rank)&&!half(p+0x54a)&&
+    const int balcony_strike=dependency==0x227&&(rank==3||(rank==5&&triangle))&&
+        balcony_player_strike(enemy,player);
+    const int dead_kick=triangle&&dependency==0x227&&!half(p+0x54a)&&
+        (balcony_strike||((rank==1||r105_second_rank)&&
+         gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
+         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)));
+    const int landed_em27=dead_kick&&
         word(p+0x2f4)==0x10102&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&!body->state->heat[0x10]&&!p[0x622]&&!word(p+0x6ec)&&
-        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
-        registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
         r105_landed_sample(enemy,p);
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
-    const int lethal_follow=triangle&&dependency==0x227&&(rank==1||r105_second_rank)&&!half(p+0x54a)&&
+    const int lethal_follow=dead_kick&&
         word(p+0x2f4)==0x10701&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&!body->state->heat[0x10]&&
-        !word(p+0x6ec)&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
-        registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
-        registered_card_fall_interval(enemy,p);
+        !word(p+0x6ec)&&registered_card_fall_interval(enemy,p);
     const int em27_kick=triangle&&dependency==0x227&&
         (rank==1||(r105_second_rank&&r105_second_recoil_kick(enemy,p,call->phase)))&&
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
     const int card_triangle=triangle&&dependency==0x227&&
-        (rank==1||rank==2||(rank==3&&word(p+0x2f4)==0x10701&&
-         gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)))&&
+        (rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701))&&
         gh_enemy_em27_triangle_take(enemy,p)&&registered_card_triangle_sample(enemy,p,CARD_INCOMING);
     const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
@@ -6516,10 +6553,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         arena_motion_sample(&enemy->motion.motion,p,0x8f0,10,4,0x800);
     /* EM04/MD0 keeps selector 2 after TXE0. At rank 3 both 07 and
      * 12 use the common 20A7D0 threshold and 20CEC4 low-four-bit draw. */
-    const int balcony_strike=dependency==0x227&&rank==3&&balcony_player_strike(enemy,player);
     const int pressure_cue=r105_pressure||md2_pressure||balcony_strike;
     const int selector_two_pressure=balcony_strike||r105_pressure||card_triangle||card_turn||
         card_exhaustion||card_activation||(effect==7&&registered_card_square_motion(enemy,p));
+    const int balcony_fall=balcony_strike&&card_triangle&&word(p+0x2f4)==0x10701u&&
+        half(p+0x3ac)==4&&registered_card_fall_interval(enemy,p);
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
@@ -6529,8 +6567,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
            !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!r105_stunned_fall(enemy,p))||
            !isfinite(number(p+0x760))||
-           !isfinite(number(p+0x5a8))||(call->phase<3?half(p+0x54a)<=damage:
-             (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage||word(p+0x17b4)!=power)))
+           !isfinite(number(p+0x5a8))||(call->phase<3?(!balcony_fall&&half(p+0x54a)<=damage):
+             ((!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage)&&
+              !(balcony_fall&&!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=damage))||
+             word(p+0x17b4)!=power))
             return stop(frontier,0x20a178);
     }
     const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||lethal_follow||landed_em27||card_triangle||
@@ -7034,7 +7074,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
             (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
         const int airborne_triangle=twin_interrupted||(card_triangle&&(flags&0x20u));
-        const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&live_arena_fall;
+        /* 20DA68 tests the saved HP, even when 28FB88 clamped the current
+         * value to zero. Stun still prevents recovery at 20DA18. */
+        const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&
+            (live_arena_fall||(balcony_fall&&saved_hp&&saved_hp<=12&&
+             !half(p+0x54a)&&word(p+0x17b4)==12));
         if (airborne_square||airborne_triangle||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall||card_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
@@ -7291,7 +7335,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
         /* 20BB80 checks the clamped HP before the three counter probes.
          * A second kick on 2E0/2E8 can finish the target during recoil. */
-        const int lethal_em27=(interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12;
+        const int lethal_em27=((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||
+            (balcony_strike&&triangle&&p[0x17bd]==2&&balcony_lethal_attack(enemy,p));
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 ||
              r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal || flip_lethal) &&
             !half(p + 0x54a) && rank &&
@@ -7600,9 +7645,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         0x2e0,kick_flags,enemy->motion.motion.flags);
                 const int balcony_counter=balcony_strike&&gh_enemy_balcony_strike_post(enemy,player)&&
                     ((effect==7&&word(p+0x2f4)==0x11500u)||
-                     (effect==0x12&&word(p+0x2f4)==0x10101u&&word(p+0x17b4)==12&&
-                      p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
-                      front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,kick_flags,2u*p[0x17c3])));
+                     (effect==0x12&&word(p+0x17b4)==12&&p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
+                      ((word(p+0x2f4)==0x10101u&&front_recoil_pair_flags(&enemy->motion.motion,p,
+                          0x2e0,kick_flags,2u*p[0x17c3]))||
+                       ((word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u)&&
+                        md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags))||
+                       (word(p+0x2f4)==0x14b00u&&balcony_grab_interrupt(&enemy->motion.motion,p)))));
                 const int em27_counter=r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
                     balcony_counter||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||

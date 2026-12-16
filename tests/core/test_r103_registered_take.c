@@ -400,6 +400,31 @@ static int balcony_strike_ledger(gh_enemy_ems *owner,gh_game_init_state *init,gh
         CHECK(!gh_actor_motion_parameters_supported(b,mtb,seq+4,0x40a00000,3,flags));
         CHECK(!gh_actor_motion_parameters_supported(b,mtb,seq,0x40a00000,3,flags^2));
     }
+    /* 21F658 retains a short MOT and one of its two SEQs. Mirrors
+     * must not admit the next short attack's track or 6B8/6BC. */
+    CHECK(b->resource_bytes>=0x6c4);
+    memcpy(p+0x2f4,&(uint32_t){0x1500},4);
+    p[0x17c3]=1;
+    static const uint16_t rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac,0x21c};
+    for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++){
+        const uint8_t *row=b->resource+rows[i];
+        for(unsigned v=4;v<=8;v+=4){
+            CHECK(gh_actor_motion_parameters_supported(b,word(row),word(row+v),0,10,2));
+            CHECK(!gh_actor_motion_parameters_supported(b,word(row),word(b->resource+rows[i?0:1]+v),0,10,2));
+        }
+    }
+    const uint32_t long_clip=word(b->resource+0x6b8);
+    CHECK(gh_actor_motion_parameters_supported(b,long_clip,word(b->resource+0x6c0),0,10,2));
+    CHECK(!gh_actor_motion_parameters_supported(b,long_clip,word(b->resource+0x6bc),0,10,2));
+    memcpy(p+0x2f4,&(uint32_t){0x101},4);
+    CHECK(gh_actor_motion_parameters_supported(b,word(b->resource+0x2e0),word(b->resource+0x2e4),0,2,2));
+    CHECK(!gh_actor_motion_parameters_supported(b,word(b->resource+0x2e0),word(b->resource+0x2ec),0,2,2));
+    memcpy(p+0x2f4,&(uint32_t){0x4b00},4);
+    CHECK(gh_actor_motion_parameters_supported(b,word(b->resource+0x50c),word(b->resource+0x514),0,10,2));
+    CHECK(!gh_actor_motion_parameters_supported(b,word(b->resource+0x50c),word(b->resource+0x148),0,10,2));
+    memcpy(p+0x2f4,&(uint32_t){0x701},4);
+    CHECK(gh_actor_motion_parameters_supported(b,word(b->resource+0x5e8),word(b->resource+0x5ec),0,5,2));
+    CHECK(!gh_actor_motion_parameters_supported(b,word(b->resource+0x5e0),word(b->resource+0x5e4),0,5,2));
     memcpy(p,saved,sizeof(saved));
     gh_effect_create_call marker={0};
     CHECK(gh_effect_create_registered_card_stun_part4_00306900(&marker,&player,live.model)&&!marker.active);

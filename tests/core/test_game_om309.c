@@ -501,6 +501,7 @@ int main(int argc,char**argv){C(argc==3);check_gold_queue();check_carry_entries(
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x100);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d7,0x103);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3d6,0x105);
+ check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c3,0x103);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c3,0x105);
  check_registered_item_lifecycle(d,&b,&tables,&solids,0x3c4,0x105);
  C(!gh_om_runtime_pickup_supported(0x105,0x3e3)&&!gh_om_runtime_pickup_supported(0x104,0x3c3)&&

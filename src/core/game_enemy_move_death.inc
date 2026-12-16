@@ -108,7 +108,7 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     const gh_title_player_view *actor=&entry->object.view;
     const gh_actor_model *model=&entry->initialize.model.model;
     const int indirect=entry->exchange_item==0x9c1&&gh_enemy_entry_has_exchange_item(entry)&&
-        gh_enemy_entry_model_is_r105_em27(model);
+        (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model));
     return (indirect||gh_enemy_entry_model_is_default_counter(model)||
         (arena_em00_drop_domain(s)&&arena_em00_unarmed(s,actor->bytes))||
         (registered_md2_drop_domain(s)&&gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)))&&
@@ -213,15 +213,15 @@ int gh_enemy202_move_has_selected_fallback_drop(const gh_enemy202_move *s,
 
 /* 292048 maps a direct 3C3 unchanged. A 9C1 can also produce 3C3
  * later at 2928F4, with its own registered fallback cursor. */
-static int r105_authored_currency(const gh_enemy_actor *enemy)
+static int exchanged_authored_currency(const gh_enemy_actor *enemy)
 {
  const gh_enemy_entry *e=&enemy->entry;
  const uint8_t *p=e->object.view.bytes;
  return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
     e->exchange_item==0x3c3&&gh_enemy_entry_has_exchange_item(e)&&
-    word(p+0x564)==0x227&&half(p+0x640)==2&&
-    !half(p+0x54a)&&(word(p+0x16d4)&0x101002u)==2&&
-    gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model);
+    word(p+0x564)==0x227&&!half(p+0x54a)&&(word(p+0x16d4)&0x101002u)==2&&
+    ((half(p+0x640)==2&&gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model))||
+     gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model));
 }
 
 int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
@@ -231,7 +231,7 @@ int gh_enemy202_move_has_selected_currency_drop(const gh_enemy202_move *s,
     s->stage!=8||s->dispatch_pc!=0x25e600||s->pending_ai_pc!=0x25f1f0||
     s->death_item!=kind||(s->death_drop.selected_kind&&s->death_drop.selected_kind!=kind))return 0;
  if(kind==0x3c3)return s->death_fade_phase==DEATH_DROP_AUTHORED&&!s->death_drop.selected_kind&&
-    r105_authored_currency(enemy);
+    exchanged_authored_currency(enemy);
  if(s->death_fade_phase!=DEATH_DROP_CURRENCY||kind!=0x3c4)return 0;
  const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
  return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
@@ -276,7 +276,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
         }else if(item==0x9c1&&r101_arena_em27(s->enemy->b.entry.work,p))
             s->death_fade_phase=DEATH_DROP_FALLBACK_DRAW;
         else if(r101_key_card||r200_key||(item==0x3c3&&(r101_arena_em27(s->enemy->b.entry.work,p)||
-                r105_authored_currency(s->enemy)))||
+                exchanged_authored_currency(s->enemy)))||
                 (r103_arena_boss(&s->enemy->entry)&&item==(stamp==0?0x3d1u:0x3d7u))){
             s->death_item=(uint16_t)item;
             s->death_fade_phase=DEATH_DROP_AUTHORED;
@@ -736,15 +736,20 @@ static int registered_em0a_death_owner(const gh_enemy202_move *s,const uint8_t *
     return completed_registered_motion_call(s,call->start_frame_bits,call->blend_frames,call->flags);
 }
 
-/* 443CDC/443CE0 both select 25EDF4. SEQ200 survives the 253DE8
+/* 443CA0[dependency-205] selects 25EDF4 for 214, 215 and 227.
+ * SEQ200 survives the 253DE8
  * landing. 25EDBC passes the original mirror through the single draw
  * to 25F07C. A queued call already owns its selected row. */
-static int registered_twin_landing_death(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_arena_landing_death(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(!registered_boss_reaction_owner(s,p)||half(p+0x54a)||half(p+0x2f4)!=0x0102||
+    const unsigned dependency=word(p+0x564);
+    if(dependency==0x227){
+        if(!registered_balcony_unarmed(s,p)||p[0x17c3]>1)return 0;
+    }else if((dependency!=0x214&&dependency!=0x215)||!registered_boss_reaction_owner(s,p))return 0;
+    if(half(p+0x54a)||half(p+0x2f4)!=0x0102||
        p[0x2f6]>1||word(p+0x17b4)!=12||word(p+0x17ac)>12)return 0;
-    const unsigned stamp=half(p+0x640),flags=p[0x17c3]?2:0;
-    const uint8_t *choice=elf_span(s->elf,s->elf_bytes,0x443cdcu+4u*stamp,4);
+    const unsigned flags=p[0x17c3]?2:0;
+    const uint8_t *choice=elf_span(s->elf,s->elf_bytes,0x443ca0u+4u*(dependency-0x205),4);
     const gh_object_view *r=&s->runtime.entry->resource;
     if(!choice||word(choice)!=0x25edf4||!r->file_extent_known||r->file_extent<0x5f0||
        r->file_extent>r->size)return 0;
@@ -787,10 +792,11 @@ static gh_actor_motion_status advance_knockdown_death_0025ed00(gh_enemy202_move 
      * selects the original 370/378 or380/388 pair with one irand. */
     const int om307_death=r100_om307_knockdown_death_owner(s,p);
     const int twin=r103_arena_boss(entry)&&(p[0x17c3]||word(p+0x17b4)==12);
-    if(twin&&!registered_twin_landing_death(s,p))
+    const int balcony=gh_enemy_entry_model_is_r103_balcony(motion->b.model);
+    if((twin||balcony)&&!registered_arena_landing_death(s,p))
         return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->death_phase==1){
-        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!grenade&&!r200_stamp0&&!west&&!devil&&!om307_death&&!twin&&p[0x17c3]))
+        if(p[0x2f6]>1||positive_hp(p)||(!em0a&&!em03&&!grenade&&!r200_stamp0&&!west&&!devil&&!om307_death&&!twin&&!balcony&&p[0x17c3]))
             return stop(s,0x25ed00,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f6])s->death_phase=5;
         else{
@@ -1056,7 +1062,9 @@ static gh_actor_motion_status advance_death_0025e600(gh_enemy202_move *s,uint8_t
             !positive_hp(p)&&!p[0x2f7];
         const int arena=!positive_hp(p)&&(p[0x2f5]==1||p[0x2f5]==2)&&
             (r103_arena_em00(entry)||r103_arena_em03(entry)||
-             r103_arena_em0a(entry)||r103_arena_boss(entry));
+             r103_arena_em0a(entry)||r103_arena_boss(entry)||
+             (registered_balcony_unarmed(s,p)&&!p[0x2f7]&&!half(p+0x54a)&&
+              word(p+0x17b4)==12&&word(p+0x17ac)<=12));
         const int at3=r100_at3_enemy(work,p);
         const int west=(r100_at2_formation(work,p)||r100_at2_enemy(work,p)||at3||
             r100_west_em03_patrol(work,p)||(r100_west_em00_patrol(work,p)&&word(p+0x17b4)==80))&&!positive_hp(p)&&

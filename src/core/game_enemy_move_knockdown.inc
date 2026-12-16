@@ -279,7 +279,10 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
     const int lethal=!hp&&power==12&&(before||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701)&&before<=12&&
         !p[0x622]&&gh_enemy_entry_has_exchange_item(entry)&&
-        gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model);
+        (gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)||
+         (registered_balcony_unarmed(s,p)&&
+          ((word(p+0x2f4)==0x10701&&registered_default_fall_call(s,p))||
+           word(p+0x2f4)==0x701)));
     if(!positive_hp(p)&&!lethal)return 0;
     const int critical=power==24&&(before==hp+24||before==hp+48);
     const int follow=lethal||(power==12&&before==hp+12);
@@ -897,7 +900,7 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
  if(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
-    !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model))return 0;
+    (!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p)))return 0;
  if(p[0x2f6])
     return (bound_recovery_row(s,0x618)||(!ordinary&&bound_recovery_row(s,0x620)))&&
         completed_registered_motion_call(s,0,3,2*p[0x17c3]);

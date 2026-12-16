@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
 #include "game_actor_axis_rotation.h"
 #include "game_actor_motion.h"
@@ -687,13 +688,39 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
    if(span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&
       candidate==rd(b->resource+row+4))return 1;
  }
+ /* 2740D8 can change the mirror before 259A88. All subsequent
+  * MD0 rows still come from the same registered factory bundle. */
+ const int md0=(entry->request.object_kind==0x202&&entry->resource.kind==0x202)||
+    (p[0x17c3]==1&&gh_enemy_entry_model_is_r103_balcony(b->model));
+ /* 253DE8 uses the mirrored fall. 25EDF4 then picks a landing
+  * from SEQ200 and one draw, independently of that mirror. */
+ if(md0&&p[0x17c3]==1&&blend==5&&!rd(p+0x6ec)&&gh_enemy_entry_model_is_r103_balcony(b->model)){
+  if(rd(p+0x2f4)==0x701)
+   return span(b->resource_bytes,0x5e8,8)&&motion==rd(b->resource+0x5e8)&&candidate==rd(b->resource+0x5ec);
+  if(rd(p+0x2f4)==0x102&&!half(p+0x54a)){
+   const size_t first=(half(p+0x3ac)&0x200u)?0x380:0x370;
+   for(size_t at=first;at<=first+8;at+=8)
+    if(span(b->resource_bytes,at,8)&&motion==rd(b->resource+at)&&candidate==rd(b->resource+at+4))return 1;
+   return 0;
+  }
+ }
+ if(md0&&p[0x17c3]==1&&half(p+0x2f4)==0x6900&&p[0x2f7]<=1&&!rd(p+0x6ec)&&
+    ((!p[0x2f6]&&blend==3)||(p[0x2f6]==2&&blend==10))){
+  const size_t row=p[0x2f6]?0x3a4u:0x39cu;
+  return span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
+ if(md0&&p[0x17c3]==1&&blend==2&&!rd(p+0x6ec)&&
+    (rd(p+0x2f4)==1||rd(p+0x2f4)==0x101)){
+  const size_t first=p[0x2f5]?0x2e0:0x2d0;
+  for(size_t row=first;row<=first+8;row+=8)
+   if(span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+ }
  if(!half(p+0x2f4)&&!p[0x2f7]&&(p[0x2f6]==0||p[0x2f6]==2)&&blend==10&&
-    entry->request.object_kind==0x202&&entry->resource.kind==0x202&&!rd(p+0x6ec)){
+    md0&&!rd(p+0x6ec)){
   const size_t row=p[0x2f6]?0xb0u:0x98u;
   return span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
  }
- if(!p[0x2f6]&&blend==10&&entry->request.object_kind==0x202&&
-    entry->resource.kind==0x202&&!rd(p+0x6ec)){
+ if(!p[0x2f6]&&blend==10&&md0&&!rd(p+0x6ec)){
   const unsigned mode=half(p+0x2f4),variant=p[0x2f7];
   size_t row=SIZE_MAX;
   if(mode==0x0500&&!variant)row=0xb0;
@@ -705,6 +732,16 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
   }
   else if(mode==0x0600&&!variant)row=0xc0;
   else if(mode==0x0700&&variant<=1)row=0xb8;
+  else if(mode==0x4b00&&!variant&&p[0x17c3]==1&&gh_enemy_entry_model_is_r103_balcony(b->model)){
+   /* 235670 retains the mirror for both 50C sequences. */
+   return span(b->resource_bytes,0x50c,12)&&motion==rd(b->resource+0x50c)&&
+       (candidate==rd(b->resource+0x510)||candidate==rd(b->resource+0x514));
+  }
+  else if(mode==0x1500&&!variant&&p[0x17c3]==1&&gh_enemy_entry_model_is_r103_balcony(b->model)){
+   /* 21A538 mirrors the same ordinary attacks. 21ADA8 takes 6C0. */
+   return gh_em27_short_pair(b->resource,b->resource_bytes,motion,candidate,NULL)||
+       (span(b->resource_bytes,0x6b8,12)&&motion==rd(b->resource+0x6b8)&&candidate==rd(b->resource+0x6c0));
+  }
   else if(mode==0x1600&&!variant){
    if(!span(b->resource_bytes,0x138,12)||motion!=rd(b->resource+0x138))return 0;
    return candidate==rd(b->resource+0x13c)||candidate==rd(b->resource+0x140);
@@ -747,7 +784,8 @@ static int registered_default_flip_motion(const gh_actor_motion_bindings *b,
     half(p+0x3ac)==0x208&&p[0x17c3]==1&&half(p+0x54a)&&rd(p+0x17ac)==half(p+0x54a)&&
     rd(p+0x17b4)==12&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
  return (md1||rd(p+0x564)==0x227)&&rd(p+0x2f4)==0x00001401u&&p[0x17c3]&&
-    entry->request.object_kind==0x202&&entry->resource.kind==0x202&&
+    ((entry->request.object_kind==0x202&&entry->resource.kind==0x202)||
+     gh_enemy_entry_model_is_r103_balcony(b->model))&&
     b->work==entry->b.work&&b->resource==entry->resource.bytes&&
     entry->resource.file_extent_known&&entry->resource.file_extent<=entry->resource.size&&
     b->resource_bytes==entry->resource.file_extent&&span(b->resource_bytes,row,8)&&
