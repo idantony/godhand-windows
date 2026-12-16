@@ -116,21 +116,22 @@ def observe_hp(group, state, pair, roster, coverage):
 
 def validate_wave_event(row):
     if (not positive(row.get('room_epoch')) or not unsigned(row['room_epoch'], 64) or
-            row.get('event') not in ('wave_begin', 'dead_poll', 'boss_ready', 'room_ready') or
+            row.get('event') not in ('wave_begin', 'dead_poll', 'boss_ready', 'room_ready',
+                                     'reinforcements_ready', 'return_jump_enabled') or
             ('frame_clock' in row and not unsigned(row['frame_clock'], 32))):
         raise ValueError('invalid wave event')
     known, dead = row.get('known_stamps_mask'), row.get('dead_stamps_mask')
     both, six = row.get('both_bosses_dead'), row.get('six_registered')
-    if (any(v is not None and not unsigned(v, 8) for v in (known, dead)) or
+    if (any(v is not None and not unsigned(v, 10) for v in (known, dead)) or
             (six is not None and (not unsigned(six, 3) or six > 6)) or
             (both is not None and type(both) is not bool)):
         raise ValueError('invalid wave observation')
     if known is not None and dead is not None:
         if (dead & ~known or (both is not None and (known & 3 != 3 or both != (dead & 3 == 3))) or
-                (six is not None and (known & 252 != 252 or six != bin(dead >> 2).count('1')))):
+                (six is not None and (known & 252 != 252 or six != bin((dead & 252) >> 2).count('1')))):
             raise ValueError('conflicting wave masks')
     if row['event'] == 'dead_poll':
-        if not unsigned(row.get('stamp'), 3) or type(row.get('dead')) is not bool:
+        if not unsigned(row.get('stamp'), 4) or row['stamp'] >= 10 or type(row.get('dead')) is not bool:
             raise ValueError('invalid dead predicate')
         bit = 1 << row['stamp']
         if ((known is not None and not known & bit) or
@@ -258,20 +259,26 @@ def summarize(case):
         g['observed_tick_range'] = [g['observed_tick_range'][0], tick] if g['observed_tick_range'] else [tick, tick]
         if tick in pairs and tick not in ambiguous:
             observe_hp(g, state, pairs[tick], roster, coverage)
+    # The optional upper pair uses stamps 8 and 9. Select the population
+    # per epoch, even when the trace begins after reinforcements_ready.
+    reinforced = {e['room_epoch'] for e in events if e['event'] == 'reinforcements_ready'
+                  or (e.get('known_stamps_mask') or 0) & 0x300
+                  or (e['event'] == 'dead_poll' and e['stamp'] >= 8)}
     for event in events:
         g = group(event['room_epoch'])
+        full_mask = 0x3ff if event['room_epoch'] in reinforced else 0xff
         event['comparison_coverage'] = coverage(event['tick'])
         # The host retains these masks within a single room epoch. Never
         # combine separate polls or infer an aggregate from HP.
-        if (g['first_all_dead'] is None and event.get('known_stamps_mask') == 255 and
-                event.get('dead_stamps_mask') == 255 and event.get('both_bosses_dead') is True):
+        if (g['first_all_dead'] is None and event.get('known_stamps_mask') == full_mask and
+                event.get('dead_stamps_mask') == full_mask and event.get('both_bosses_dead') is True):
             g['first_all_dead'] = event
         if event['event'] == 'wave_begin':
             if not any(e['wave'] == event.get('wave') for e in g['wave_begin']):
                 g['wave_begin'].append(event)
         elif event['event'] == 'dead_poll' and event['dead']:
             g['first_dead_poll_true'].setdefault(str(event['stamp']), event)
-        elif event['event'] in ('boss_ready', 'room_ready'):
+        elif event['event'] in ('boss_ready', 'room_ready', 'reinforcements_ready', 'return_jump_enabled'):
             g['script_boundaries'].append(event)
         # Null means unknown, not zero; use only the original emitted aggregate.
         for key in ('six_registered', 'both_bosses_dead'):
@@ -325,7 +332,7 @@ def summarize(case):
                   'Boss HP includes the first complete pair and subsequent changes to either boss or player HP. '
                   'Alive filters require positive observed HP. Full heat means mode 0 at maximum with positive player HP. '
                   'Activation requires adjacent live observations changing mode 0 to 1. Drops require consecutive samples. '
-                  'First all dead requires one event with both masks at 255 and both_bosses_dead true. '
+                  'First all dead requires one event with both masks complete (255 or 1023 with reinforcements) and both_bosses_dead true. '
                   'HP changes establish neither cause nor death. Verified hashes do not establish victory or completion. '
                   'Epochs never share kills. Absent observations remain unknown. UI and room epochs are independent. '
                   'No input recommendation is emitted.')}
@@ -357,6 +364,8 @@ def batch_summary(cases):
             rows.append(dict(case=report['case'], room_epoch=epoch.get('room_epoch'),
                 integrity=status, handles_by_stamp=hp.get('handles_by_stamp'),
                 bosses_by_stamp=bosses, first_all_dead=poll_time(epoch.get('first_all_dead')),
+                return_jump_enabled=poll_time(next((e for e in epoch.get('script_boundaries', [])
+                                                    if e['event'] == 'return_jump_enabled'), None)),
                 matched_input_state_ticks=[comparison['from_tick'], comparison['through_tick']] if status == 'verified' else None,
                 minimum_total_player_alive=hp.get('minimum_total_player_alive'),
                 first_full_heat_tick=(hp.get('first_full_heat') or {}).get('tick'),

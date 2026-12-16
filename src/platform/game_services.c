@@ -4528,6 +4528,7 @@ static int room_r103_outro_1000(gh_game_services *s)
  if(!jump.bytes||gh_scene_at_set_enabled(&s->scene_at,jump,1,&enabled)||!enabled){
   s->r103_task_frontier=s->scene_at.frontier?s->scene_at.frontier:0x2c28f8;return 1;
  }
+ QA_R103_WAVE(s,"return_jump_enabled",-1,-1,0);
  return 0;
 }
 

@@ -249,6 +249,28 @@ class ArenaSummaryTests(unittest.TestCase):
         self.assertIsNone(a['first_all_dead'])
         self.assertIsNone(b['first_all_dead'])
 
+    def test_reinforcements_and_return_jump_are_distinct_from_boss_hp(self):
+        ready = self.wave(2, 'reinforcements_ready', None, -1, 4)
+        rows = [ready, self.poll(0, 255, 255, True, 30), self.poll(8, 511, 511, True, 31)]
+        rows += [self.poll(9, 1023, 511, True, 32), self.state(1)]
+        self.write_case(rows)
+        partial, = arena.batch_summary([self.case])
+        self.assertIsNone(partial['first_all_dead'])
+        self.assertIsNone(partial['return_jump_enabled'])
+        final = self.poll(9, 1023, 1023, True, 33)
+        final[1]['six_registered'] = 6
+        jump = self.wave(2, 'return_jump_enabled', None, -1)
+        jump[1].update(frame_clock=110, known_stamps_mask=1023, dead_stamps_mask=1023,
+                       both_bosses_dead=True, six_registered=6)
+        self.write_case(rows + [final, jump, self.state(2)])
+        complete, = arena.batch_summary([self.case])
+        self.assertEqual(complete['first_all_dead']['frame_clock'], 33)
+        self.assertEqual(complete['return_jump_enabled']['frame_clock'], 110)
+        self.assertEqual(arena.summarize(self.case)['room_epochs'][0]['six_registered'], 6)
+        for stamp, mask in ((10, 0x7ff), (10, 0x3ff), (9, 0x7ff)):
+            with self.assertRaises(ValueError):
+                arena.validate_wave_event(self.poll(stamp, mask, mask, True, 50)[1])
+
     def test_batch_requires_both_masks_and_explicit_true_in_one_record(self):
         for known, dead, both in [(3, 3, True), (255, 3, True), (255, 255, None),
                                   (None, 255, True), (255, None, True)]:
