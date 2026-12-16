@@ -2019,7 +2019,8 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
  /* 232FA0 also issues 8F0. Its own local 6 is the first record
   * at frame five. The adjacent timed 8E4 cue belongs to 21F658. */
  const int wide=state==0x00014500u;
- if((recovery?(state!=0x00016b00u&&state!=0x00016c00u):(!wide&&state!=0x00011500u))||
+ const int windup=state==0x00011a00u&&h(p+0x2fe)==0x202;
+ if((recovery?(state!=0x00016b00u&&state!=0x00016c00u):(!wide&&!windup&&state!=0x00011500u))||
     v->part_index!=-1||!o||o->source_bank!=1||o->source_flags||o->variations||
     !v->model->enemy_entry||
     !gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view))return 0;
@@ -2045,6 +2046,11 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
       o->sequence_offset==w(r+row+4)){frame=cues[i].frame;break;}
   }
   if(!frame)return 0;
+ }else if(windup){
+  /* 224090 opens 950/954 without releasing the previous clip. */
+  if(o->source_program!=6||o->record_index||m->flags||m->motion.offset!=w(r+0x950)||
+     o->sequence_offset!=w(r+0x954))return 0;
+  frame=2;
  }else{
   const size_t row=o->record_index==1?0x8e4:0x8f0;
   if(o->source_program!=6||o->record_index>1||(wide&&row!=0x8f0)||m->motion.offset!=w(r+row)||
@@ -2054,7 +2060,7 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
  return m->sequence_time>=frame&&m->sequence_time<frame+m->sequence_window&&
     w(m->pending_sound.sequence_record)==((uint32_t)o->source_program<<16|frame)&&
     !w(m->pending_sound.sequence_record+4)&&w(m->pending_sound.sequence_record+8)==1&&
-    call->complete&&call->release_previous&&call->model==v->model&&call->work==v->model->work&&
+    call->complete&&!!call->release_previous==!windup&&call->model==v->model&&call->work==v->model->work&&
     call->resource==r&&call->resource_bytes==o->resource_bytes&&call->motion_offset==m->motion.offset&&
     call->candidate_offset==o->sequence_offset&&!call->start_frame_bits&&call->blend_frames==10&&
     call->flags==m->flags;

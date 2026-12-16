@@ -447,6 +447,15 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!res&&shot.phase==5&&shot.reacted&&shot.effect==0x2e&&word(a+0x2f4)==0x1101&&
     word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp-20&&word(a+0x17b4)==20&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  if(md2_chase){
+   gh_actor_motion_call windup={0};
+   put(a+0x2f4,0x1a00);put(a+0x548,(28u<<16)|148);put(a+0x16d0,0x04200102);put(a+0x16d4,0x08000400);
+   put(a+0x444,0x3f800000);put(a+0x3a8,0x3f800000);put(a+0x570,0xffff);a[0x17c3]=0;
+   C(!gh_actor_motion_call_open_parameters_002a8578(&windup,m,&m->b,word(resource->bytes+0x950),
+     word(resource->bytes+0x954),0,10,0,0)&&!gh_actor_motion_call_step_002a8578(&windup)&&windup.complete);
+   put(a+0x2f4,0x11a00);
+   C(!check_r103_md2_strike_voice(enemy,disc,0x950,0)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
   goto release_contact;
  }
  if(escape){

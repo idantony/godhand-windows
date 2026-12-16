@@ -5,13 +5,13 @@ static int check_r103_md2_strike_voice(gh_enemy_actor *enemy,gh_disc *disc,size_
  gh_actor_motion *m=&enemy->motion.motion;gh_actor_model *model=m->b.model;
  uint8_t *p=model->root.bytes;uint32_t pc=0;int ended=0;
  const uint32_t state=word(p+0x2f4);
- const unsigned trigger=row==0x8e4?9:5;
+ const unsigned trigger=row==0x950?2:row==0x8e4?9:5;
  /* Rank-five 8E4 has an authored 0x3F9FFFFB speed track, so frame 9
   * is reached on sample 8. The other clips still have unit speed here. */
  const int fast=row==0x8e4&&m->sequence_offset==word(m->b.resource+0x8ec);
  const unsigned sample=fast?8:trigger;
- const uint32_t time=fast?0x411ffffb:trigger==9?0x41100000:0x40a00000;
- const uint32_t after=fast?0x4133fffa:trigger==9?0x41200000:0x40c00000;
+ const uint32_t time=trigger==2?0x40000000:fast?0x411ffffb:trigger==9?0x41100000:0x40a00000;
+ const uint32_t after=trigger==2?0x40400000:fast?0x4133fffa:trigger==9?0x41200000:0x40c00000;
  const gh_actor_motion_bindings bindings=m->b;
  linked_sequence_capture cue={0};m->b.sound=pause_linked_sequence;m->b.sound_context=&cue;
  for(unsigned frame=first;frame<=sample;frame++){
@@ -37,7 +37,7 @@ static int check_r103_md2_strike_voice(gh_enemy_actor *enemy,gh_disc *disc,size_
  const gh_actor_motion_invocation issued=m->original_call;
  const float clock=m->sequence_time;
  for(unsigned bad=0;bad<8;bad++){
-  if(bad==0)m->original_call.release_previous=0;
+  if(bad==0)m->original_call.release_previous^=1;
   if(bad==1)m->original_call.candidate_offset++;
   if(bad==2)enemy->entry.resource.source.generation++;
   if(bad==3)p[0x2f7]=1;
