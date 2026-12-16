@@ -96,6 +96,35 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
     e->resource=resource;
    }
   }
+  /* A rank-two decision can replace either idle with a combo. The
+   * outgoing idle and its exact mirror still own the first call. */
+  if(!row){
+   const gh_actor_motion old=*motion;
+   e->b.work->room=0x105;
+   tf_put(a+0x2f4,0x1600);tf_put(a+0x548,(330u<<16)|330);tf_put(a+0x6ec,0);
+   tf_put(a+0x5a8,0x3f800000);tf_put(a+0x104,0);tf_put(a+0x570,0xffff);
+   tf_put(level+0x1c,1000);
+   memcpy(player.alias_f0,e->object.view.alias_f0,16);tf_put(player_bytes+0xf8,0x40000000);
+   const gh_game_mt initial=e->b.init->random;
+   gh_enemy_hitareas empty={0};
+   for(unsigned unit=1;unit<5;unit++){empty.created[unit]=1;empty.units[unit].fallback=1;}
+   gh_enemy_move_actor combo_runtime=runtime;combo_runtime.hitareas=&empty;
+   gh_enemy202_move combo={.stage=10,.pending_ai_pc=0x21fd50,.player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+   motion->original_call.candidate_offset++;
+   gh_actor_motion_status denied_combo=gh_enemy_devil_move_00208be0(&combo,&combo_runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+   if(combo.frontier!=0x21fd50)fprintf(stderr,"devil combo rejected mirror%u rc%d pc%X stage%u state%X\n",mirror,denied_combo,combo.frontier,combo.substate67_stage,word(a+0x2f4));
+   TM_CHECK(denied_combo&&combo.frontier==0x21fd50&&!combo.substate67_motion.active&&
+      !memcmp(&initial,&e->b.init->random,sizeof(initial)));
+   motion->original_call.candidate_offset--;
+   combo=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x21fd50,.player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+   gh_actor_motion_status rc=gh_enemy_devil_move_00208be0(&combo,&combo_runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+   if(!combo.substate67_motion.complete)fprintf(stderr,"devil combo mirror%u rc%d pc%X stage%u state%X\n",mirror,rc,combo.frontier,combo.substate67_stage,word(a+0x2f4));
+   TM_CHECK(rc&&combo.substate67_motion.complete&&motion->original_call.complete&&
+      motion->original_call.flags==2u*mirror&&motion->original_call.blend_frames==5&&
+      motion->motion.offset==word(resource.bytes+0x1c7c)&&motion->sequence_offset==word(resource.bytes+0x1c80)&&
+      !memcmp(&initial,&e->b.init->random,sizeof(initial)));
+   *motion=old;e->b.work->room=0x102;tf_put(level+0x1c,0);tf_put(player_bytes+0xf8,0);
+  }
   /* Actual211C08 opens both C1 calls, then pauses before sample on a bad
    * rate. Resume that same call through its genuine sampler/root consumers;
    * this component deliberately retains the absent-body1FD610 boundary. */

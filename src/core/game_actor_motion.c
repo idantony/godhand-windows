@@ -1499,6 +1499,15 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     (registered_transform_row(b,0x1c30,motion,candidate)||
      registered_transform_pair(b,0x1c30,0x1c38,motion,candidate)||
      registered_transform_row(b,0x1c44,motion,candidate)))return 1;
+ /* 21FD50 sends the same mirror through all three EM20 combo calls. */
+ if(flags==2&&!start&&root&&b->model->root.size>0x17c3&&root[0x17c3]==1&&
+    half(root+0x2f4)==0x1600&&!root[0x2f7]&&!rd(root+0x6ec)){
+  const unsigned phase=root[0x2f6];
+  const size_t row=phase==2?0x1c7c:phase==4?0x1c90:0x1ca4;
+  if((phase==2||phase==4||phase==6)&&blend==(phase==2?5u:2u)&&
+     (registered_transform_row(b,row,motion,candidate)||
+      registered_transform_pair(b,row,row+8,motion,candidate)))return 1;
+ }
  /* 25825C and 2589BC select the unarmed 220 stun and return pairs. */
  if(flags==2&&!start&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     !rd(root+0x6ec)&&((rd(root+0x2f4)==0x0f01&&blend==3&&registered_transform_row(b,0x5f0,motion,candidate))||

@@ -1754,6 +1754,7 @@ static int registered_em00_getup_motion(const gh_enemy202_move *);
 static int registered_em00_getup_part0(const gh_enemy202_move *,const uint8_t *);
 static int invalid_registered_motion_witness(const gh_enemy202_move *);
 static int registered_devil_attack_motion(const gh_enemy202_move *);
+static int registered_devil_combo_motion(const gh_enemy202_move *,const uint8_t *);
 static unsigned registered_devil_ranged_index(const gh_enemy202_move *);
 static int registered_devil_grab_motion(const gh_enemy202_move *);
 static int registered_linked_turn_effect(const gh_enemy202_move *,const uint8_t *,const uint8_t **);
@@ -2460,7 +2461,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const unsigned ranged_index=registered_devil_ranged_index(s);
     if(devil_ranged&&s->runtime.entry->transform_owner&&(!ranged_index||half(p+0x3ae)>1))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int registered_devil_melee=registered_devil_attack_motion(s);
+    const int registered_devil_melee=registered_devil_attack_motion(s)||
+        (devil_combo&&registered_devil_combo_motion(s,p));
     const int registered_devil_grab=s->pending_ai_pc==0x234d30&&registered_devil_grab_motion(s);
     if(s->pending_ai_pc==0x234d30&&!s->enemy&&dependency==0x220&&
        (s->runtime.entry->transform_owner||s->runtime.entry->request.flags==0x02000000u)&&
@@ -5622,6 +5624,36 @@ static int registered_devil_attack_motion(const gh_enemy202_move *s)
  return (c->motion_offset==word(r->bytes+0x1c30)&&
           (c->candidate_offset==word(r->bytes+0x1c34)||c->candidate_offset==word(r->bytes+0x1c38)))||
         (c->motion_offset==word(r->bytes+0x1c44)&&c->candidate_offset==word(r->bytes+0x1c48));
+}
+
+static size_t devil_combo_row(unsigned phase)
+{
+ return phase==2?0x1c7c:phase==4?0x1c90:0x1ca4;
+}
+
+/* 21FD50 retains the last issued call until 3/5/7 advances. Rank
+ * five selects +8, so compare the actual pair even on the next tick. */
+static int registered_devil_combo_motion(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(s->pending_ai_pc!=0x21fd50||!registered_devil_resource(s)||p[0x17c3]>1||
+    half(p+0x2f4)!=0x1600||p[0x2f7]||p[0x2f6]<3||p[0x2f6]>7)return 0;
+ const gh_actor_motion *m=s->runtime.motion;
+ const unsigned phase=(p[0x2f6]-1u)&~1u;
+ const size_t row=devil_combo_row(phase);
+ const uint8_t *r=m->b.resource;
+ return m->b.resource_bytes>=row+12&&m->motion.offset==word(r+row)&&
+    (m->sequence_offset==word(r+row+4)||m->sequence_offset==word(r+row+8))&&
+    runtime_motion_invocation(s,0,phase==2?5:2,2u*p[0x17c3],1,1);
+}
+
+static int devil_combo_admission(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!registered_devil_resource(s)||s->runtime.entry->b.work->room!=0x105||p[0x17c3]>1)return 0;
+ if(s->substate67_stage)return 1;
+ if(word(p+0x2f4)==0x1600u)
+    return (bound_recovery_row(s,0x1bc0)||bound_recovery_row(s,0x1bc8))&&
+        runtime_motion_invocation(s,0,10,2u*p[0x17c3],1,1);
+ return registered_devil_combo_motion(s,p);
 }
 
 /* Devil 0220 within the rank >= 3 idle radius. Attack choice at 262AA8
@@ -10817,7 +10849,7 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
     const gh_title_player_view *actor=&entry->object.view;
     gh_actor_motion *motion=runtime->motion;
     const uint8_t *manager=entry->b.init->enemies;
-    if(entry->b.work->room!=0x100||word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||
+    if((entry->b.work->room!=0x100&&!devil_combo_admission(s,p))||word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||
        half(p+0x640)!=0xff||word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers)||
        !runtime->bindings->canonical_rate)
         return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -10848,7 +10880,7 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
             const gh_object_view *resource=&entry->resource;
-            const size_t row=phase==2?0x1c7c:phase==4?0x1c90:0x1ca4;
+            const size_t row=devil_combo_row(phase);
             const size_t sequence=row+(heat==5?8:4);
             if(!resource->bytes||!resource->file_extent_known||
                resource->file_extent>resource->size||resource->file_extent<sequence+4)
