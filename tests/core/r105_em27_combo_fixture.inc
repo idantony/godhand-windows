@@ -1,18 +1,19 @@
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100 };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
  const int indirect=(contact.counter&CASE_INDIRECT)!=0;
- contact.counter&=~CASE_INDIRECT;
+ const int mirror=(contact.counter&CASE_MIRROR)!=0;
+ contact.counter&=~(CASE_INDIRECT|CASE_MIRROR);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
  const int stunned=row==0x5f0||early_stun,evading=row==0xec;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
- const int mirrored_recoil=recoil&&counter>=3,escape=row==0x518;
+ const int mirrored_recoil=recoil&&(mirror||counter>=3),escape=row==0x518;
  const int lethal_grab=grab&&triangle&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
  const int lethal_kick=lethal_grab||lethal_attack;
@@ -36,7 +37,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(incoming_6b)sample=(interrupted){0x16b00,322,0,0,10};
  if(indirect&&row==0x1ac&&power==3&&frame==25)sample=(interrupted){0x11500,309,312,3,0};
  if(turn)sample=(interrupted){0x01010800,318,318,6,4};
- if(recoil)sample=(interrupted){0x10101,171,183,12,29};
+ if(recoil)sample=triangle?(interrupted){0x10101,171,183,12,29}:(interrupted){0x10101,303,309,6,4};
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
@@ -368,7 +369,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   * drawing a reaction roll or modifying HP. */
  const gh_game_mt before=b->entry.init->random;
  const size_t sequence=m->sequence_offset;
- for(unsigned bad=0;!recoil&&bad<(grab?11u:8u);bad++){
+ for(unsigned bad=0;(!recoil||!triangle)&&bad<(grab||recoil?11u:8u);bad++){
   if(incoming_6b&&bad==0)m->original_call.release_previous=1;
   else if(bad==0)m->sequence_offset+=4;
   if(bad==1)enemy->entry.published=0;
@@ -382,17 +383,25 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   }
   if(bad==4)put(take.bytes+0x4c,triangle?11:12);
   if(bad==5)put(a+0x6ec,1);
-  if(bad==6){if(tail)put(a+0x5fc,0);else put(a+0x16d4,(waiting||stunned||evading)?0x08000400:0x08000000);}
+  if(bad==6){if(tail)put(a+0x5fc,0);else put(a+0x16d4,(waiting||stunned||evading||recoil)?0x08000400:0x08000000);}
   if(bad==7)put(a+0x16d0,waiting?0x04200002:0x04200402);
-  if(bad>=8){
+  if(recoil){
+   if(bad==8)a[0x17c3]^=1;
+   if(bad==9)put(a+0x17ac,saved_hp+1);
+   if(bad==10)put(a+0x17b4,4);
+  }else if(bad>=8){
    const unsigned t=bad==8?20:bad==9?25:27;
    put(a+0x3ac,flags[t]);m->sequence_time=(float)t;memcpy(a+0x41c,&m->sequence_time,4);
   }
   gh_enemy202_hit_call rejected={0};
   C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,1,&pc)&&!rejected.phase&&
-    word(a+0x2f4)==action&&(word(a+0x548)>>16)==hp&&word(a+0x17ac)==saved_hp&&
-    word(a+0x17b4)==saved_power&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+    word(a+0x2f4)==action&&(word(a+0x548)>>16)==hp&&word(a+0x17ac)==saved_hp+(recoil&&bad==9)&&
+    word(a+0x17b4)==(recoil&&bad==10?4u:saved_power)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
   if(incoming_6b)m->original_call.release_previous=0;
+  if(recoil){
+   a[0x17c3]=(uint8_t)mirrored_recoil;
+   put(a+0x17ac,saved_hp);put(a+0x17b4,saved_power);
+  }
   m->sequence_offset=sequence;enemy->entry.published=1;put(a+0x560,expected_item);put(a+0x3ac,flags[frame]);
   m->sequence_time=sample_time;memcpy(a+0x41c,&m->sequence_time,4);
   put(take.bytes+0x4c,power);put(a+0x6ec,0);if(tail)put(a+0x5fc,1);

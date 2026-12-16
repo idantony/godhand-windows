@@ -1282,6 +1282,17 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  if(flags&0x100u)return (action==0x11500||action==0x11600||action==0x101)&&
     (!check_status||(word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u))&&
     m->blend_frames==10&&md0_attack_sample(m,p,action,action==0x101,flags);
+ /* A new Give07 can interrupt 24DC38's two-frame front reaction.
+  * Before 20A178 replaces the ledger, prove the preceding strong hit.
+  * Afterward the new Take owns the ledger and 2E0/2E8 is still bound. */
+ if(m->blend_frames==2&&(action==0x10101u||action==1)){
+    const unsigned prior=word(p+0x17b4),hp=half(p+0x54a);
+    return (action==1||((prior==6||prior==8||prior==12)&&hp&&
+           word(p+0x17ac)==hp+prior&&hp+prior<=half(p+0x548)))&&
+       (!check_status||(word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u))&&
+       gh_enemy_entry_has_exchange_item(&enemy->entry)&&p[0x17c3]<=1&&
+       m->flags==(p[0x17c3]?2u:0u)&&front_recoil_pair_flags(m,p,0x2e0,flags,m->flags);
+ }
  /* 2146C4 binds the two ordinary turns with a five-frame blend.
   * 4359DC and 435BDC choose by signed angle and the mirror flag. */
  if(m->blend_frames==5)
