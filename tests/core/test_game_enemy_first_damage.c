@@ -6446,6 +6446,26 @@ static int check_r101_registered_take(gh_enemy_actor *enemy,gh_game_title_player
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
         call.impact.bank==(active?0:0x58)&&call.impact.index==(active?0x40:0x10)&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
+ if(heat){
+  /* A previous Give12 has already removed 24. The next kick at
+   * exactly or below that amount reaches 20BB80 without counter RNG. */
+  memcpy(hit+0x44,&(uint16_t){10},2);
+  for(unsigned hp=2;hp<=24;hp+=22){
+   memcpy(e,saved,sizeof(saved));*m=bound;
+   memcpy(e+0x17ac,&(uint32_t){hp+24},4);memcpy(e+0x17b4,&(uint32_t){12},4);
+   memcpy(e+0x54a,&(uint16_t){hp},2);gh_enemy202_hit_call call={0};
+   gh_game_mt expected=init->random;
+   for(unsigned attempt=0;attempt<2;++attempt){
+    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
+    if(status)fprintf(stderr,"Heat finish hp%u retry%u pc%08X phase%u\n",hp,attempt,pc,call.phase);
+    CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==0x701&&
+     !death_half(e+0x54a)&&word(e+0x17ac)==hp&&word(e+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   call.phase=9;for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
+     !call.impact.bank&&call.impact.index==0x40&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+ }
  if(held)CHECK(!gh_enemy_timers_release_native(&enemy->timers));
  enemy->timers=timers;
  memcpy(init->enemies+0x514,&manager,4);*m=motion;entry->request=request;entry->b.work->room=room;

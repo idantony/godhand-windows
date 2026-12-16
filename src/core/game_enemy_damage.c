@@ -2120,10 +2120,10 @@ int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint
         md0_attack_sample(m,p,0x11500u,0,half(p+0x3ac));
 }
 
-/* 20CD00 and 20D398 see the same published body and completed idle
+/* 20CD00 and 20D398 see the same published body and completed motion
  * sample. With Heat active and 16D4 bit26 clear, both return before
  * their optional rolls. The earlier 20CAC8 draw still belongs to Take. */
-static int em00_heat_idle_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
+static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
 {
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *player=NULL;
@@ -2132,15 +2132,27 @@ static int em00_heat_idle_contact(const gh_enemy_actor *enemy,const uint8_t *p,u
     !registered_default_heat_owner(enemy)||!owned_reaction_invocation(enemy)||
     gh_hitarea_object_last_hit_actor(body,&player)||!registered_player_take_mode(enemy,body,player,0x202,1)||
     !(word(player->bytes+0x15f4)&0x10u)||half(body->bytes+0x46)!=effect||p[0x622]||
-    word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08000000u||
+    word(p+0x16d4)!=0x08000000u||
     p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||
-    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||!arena_motion_sample(m,p,0x98,10,0,0))return 0;
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
- const unsigned hp=half(p+0x54a);
- if(effect==7)return word(p+0x2f4)==0x10000u&&hp&&word(p+0x17ac)==hp+power*2&&
-    word(p+0x17b4)==power&&(((power==3||power==4)&&program==100)||(power==6&&program==10));
- return effect==0x12&&power==12&&program==10&&(word(p+0x2f4)==0x10000u||
-    (word(p+0x2f4)==0x101u&&hp&&word(p+0x17ac)==hp+24&&word(p+0x17b4)==12));
+ const unsigned behavior=word(p+0x16d0),action=word(p+0x2f4);
+ const int idle=behavior==0x04200402u&&arena_motion_sample(m,p,0x98,10,0,0);
+ const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
+ if(effect==7){
+    /* 24C3C8 binds one of the two short front reactions. The next
+     * strike can arrive with that C1 still live. */
+    const int recoil=action==0x10001u&&behavior==0x04200002u&&
+        (arena_motion_sample(m,p,0x2d0,2,0,0)||arena_motion_sample(m,p,0x2d8,2,0,0));
+    return ((idle&&action==0x10000u)||recoil)&&hp&&prior==hp+power*2&&
+        word(p+0x17b4)==power&&(((power==3||power==4)&&program==100)||(power==6&&program==10));
+ }
+ if(effect!=0x12||power!=12||program!=10)return 0;
+ const int recoil=behavior==0x04200002u&&front_recoil_sample(m,p,0x10);
+ if((idle&&action==0x10000u)||(recoil&&action==0x10101u))return 1;
+ if((!idle&&!recoil)||word(p+0x17b4)!=12)return 0;
+ if(action==0x101u)return hp&&prior==hp+24;
+ return recoil&&action==0x701u&&!hp&&prior&&prior<=24&&prior<=half(p+0x548);
 }
 
 /* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
@@ -2158,8 +2170,8 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
         r100_stamp8(enemy,p)&&word(p+0x16c4)==3;
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     const gh_actor_motion *m=&enemy->motion.motion;
-    if(idle&&effect==7&&enemy->entry.b.init&&enemy->entry.b.init->heat[0x10])
-        return em00_heat_idle_contact(enemy,p,effect);
+    if(effect==7&&enemy->entry.b.init&&enemy->entry.b.init->heat[0x10])
+        return em00_heat_contact(enemy,p,effect);
     if((!idle&&!close&&!advancing)||!registered_em00_square(enemy,p,effect)||
        !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model)||
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
@@ -2173,20 +2185,7 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
  * with t0 zero. The unscaled power remains in 17B4. */
 static int registered_em00_heat_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
 {
- if(word(p+0x16d0)==0x04200402u)return em00_heat_idle_contact(enemy,p,0x12);
- const gh_hitarea_object *body=&enemy->hitareas.units[0];
- const gh_title_player_view *player=NULL;
- const gh_actor_motion *m=&enemy->motion.motion;
- if(p!=enemy->entry.object.view.bytes||enemy->entry.request.dependency_kind!=0x200||
-    !registered_default_heat_owner(enemy)||!owned_reaction_invocation(enemy)||
-    gh_hitarea_object_last_hit_actor(body,&player)||!registered_player_take_mode(enemy,body,player,0x202,1)||
-    !(word(player->bytes+0x15f4)&0x10u)||half(body->bytes+0x46)!=0x12||
-    half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=12||p[0x622]||
-    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
-    p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||
-    !front_recoil_sample(m,p,0x10))return 0;
- return word(p+0x2f4)==0x00010101u||(word(p+0x2f4)==0x0101u&&half(p+0x54a)&&
-    word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17b4)==12);
+ return em00_heat_contact(enemy,p,0x12);
 }
 
 /* Check each registered EM04 MD2 reaction against the actual motion
@@ -6129,8 +6128,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached_ground=attached&&(half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p);
     const int attached_fall=attached&&(word(p+0x2f4)==0x10701u||attached_ground);
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
-    /* The lethal Give12 table precedes CAC8 and D398 for both ranks.
-     * Keep the other attachment and Heat profiles nonlethal. */
+    /* The lethal Give12 table precedes CAC8 and D398. 20A524 replaces
+     * the previous receipt once. 28FB88 clamps HP but retains raw 12. */
+    const int heat_finish=heat_retake&&word(p+0x2f4)==0x10101u&&word(p+0x17b4)==12&&
+        word(p+0x17ac)<=half(p+0x548)&&(call->phase<3?
+          (half(p+0x54a)&&half(p+0x54a)<=24&&word(p+0x17ac)==half(p+0x54a)+24u):
+          (!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=24&&call->effect==0x12));
     const int front_finish=attached_hurt&&(call->phase<3?
         (half(p+0x54a)&&half(p+0x54a)<=12):attached_front_finish(p));
     if(attached&&word(p+0x2f4)==0x0701u&&
@@ -6144,7 +6147,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
-        (!front_finish&&(call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
+        (!front_finish&&!heat_finish&&(call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
          word(p+0x17ac)!=half(p+0x54a)+retake_damage||word(p+0x17b4)!=retake_power)))))
         return stop(frontier,0x20a178);
     const int opening_203 = attached19||(canonical_triangle&&(dependency==0x202||dependency==0x203))||
@@ -8028,7 +8031,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     /* 271CF8 tests the interrupted SEQ, then 271D7C/271DF4 follow
      * even if PL00 has already taken a lethal hit on this same tick. */
     const int heat_fall=call->effect==0x12&&call->reacted&&reaction==0x0701&&init->heat[0x10]&&
-        (gh_enemy_em14_triangle_contact(enemy,player)||gh_enemy_em27_triangle_take(enemy,p));
+        (registered_em00_heat_triangle(enemy,p)||gh_enemy_em14_triangle_contact(enemy,player)||gh_enemy_em27_triangle_take(enemy,p));
     const int heat_retake=call->effect==0x12&&call->reacted&&word(p+0x2f4)==0x0101u&&
         init->heat[0x10]&&(registered_em00_heat_triangle(enemy,p)||gh_enemy_em27_triangle_take(enemy,p));
     const int md2_heat=(call->effect==0x12||(!call->effect&&take_effect==7))&&call->reacted&&
