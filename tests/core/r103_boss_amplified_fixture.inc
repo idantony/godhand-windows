@@ -129,6 +129,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x144,19,0x940,529},5,0,0},
         /* EM14 and EM15 retain different 221718 pairs. On the last
          * EM15 contact the next cursor has already crossed frame 56. */
+        {{0x1b24,0x1.2ffffap+4f,0x901,63},5,0,0},
         {{0x1b24,20,0x900,463},5,0,0},
         {{0x1b24,16,0x900,618},5,0,0},{{0x1b24,42,0x900,558},5,0,0},
         {{0x1b40,22,0x900,510},5,0,0},
@@ -203,7 +204,15 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
             memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
-            if(row==0x1b24&&high&&test.sample==42){
+            if(row==0x1b24&&high&&(test.flags&3)){
+                CHECK(word(p+0x41c)==0x4197fffdu&&word(p+0x430)==0x41a1fffdu);
+                memset(p+0x5fc,0,4);
+                gh_enemy202_hit_call early={0};
+                CHECK(gh_enemy202_hit_0020a178(&early,enemy,&player,5,&pc)&&pc==0x20a4e8&&
+                    !early.phase&&(word(p+0x548)>>16)==test.hp);
+                memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+            }
+            if(row==0x1b24&&high&&(test.sample==42||(test.flags&3))){
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
                 memset(p+0x5fc,0,4);
                 gh_enemy202_hit_call missing_latch={0};

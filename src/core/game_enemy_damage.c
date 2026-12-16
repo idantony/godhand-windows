@@ -4946,9 +4946,13 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     const int latched=combo&&!stamp&&word(p+0x5fc)==1;
     /* 260B30 publishes the enemy Give when SEQ1/2 opens. A heated
      * interruption in the earlier SEQ100 window can precede it. */
-    const int short_give=heated&&!thrust&&word(p+0x2f4)==0x11500u&&(half(p+0x3ac)&3u);
+    const int strike=(half(p+0x3ac)&3u)!=0;
+    /* 223418 latches the first active sample of the 1B24 combo.
+     * 5FC stays set between punches even after the Give closes. */
+    if(combo&&!stamp&&strike&&!latched)return 0;
+    const int active_give=strike&&(latched||(heated&&!thrust&&word(p+0x2f4)==0x11500u));
     if(!(gh_twin_recovery_flags(m,p,word(p+0x16d0)&~(combo&&stamp?0x100000u:0u),
-            engaged||short_give?0x04300002u:0x04200002u)&&
+            engaged||active_give?0x04300002u:0x04200002u)&&
         word(p+0x16d4)==(engaged||latched||(combo&&stamp)?0x08001000u:0x08001400u)&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
         body==&enemy->hitareas.units[0]&&
