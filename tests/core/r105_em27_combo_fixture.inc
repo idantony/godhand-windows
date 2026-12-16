@@ -51,7 +51,7 @@ static void check_r105_indirect_reward(gh_enemy_actor *enemy,gh_title_player_vie
 }
 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800 };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
@@ -60,7 +60,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int mirror=(contact.counter&CASE_MIRROR)!=0;
  const int obscured=(contact.counter&CASE_OBSCURED)!=0;
  const unsigned rank=contact.counter&CASE_RANK2?2u:1u;
- contact.counter&=~(CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2);
+ const int dim=(contact.counter&CASE_DIM)!=0,placed_dodge=(contact.counter&CASE_PLACED)!=0;
+ contact.counter&=~(CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
@@ -71,7 +72,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&(mirror||counter>=3),escape=row==0x518;
- const int lethal_grab=grab&&triangle&&(frame==14||frame==15);
+ const int lethal_grab=grab&&triangle&&!dim&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
  const int lethal_kick=lethal_grab||lethal_attack;
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
@@ -84,6 +85,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(!second)sample=(interrupted){0x11600,322,0,0,4};
  if(triangle)sample=frame==13?(interrupted){sample.state,306,306,12,29}:(interrupted){sample.state,318,318,6,29};
  if(grab)sample=triangle?(interrupted){0x14b00,219,219,12,29}:(interrupted){0x14b00,301,307,6,4};
+ if(dim)sample=grab?(interrupted){0x14b00,64,76,12,29}:(interrupted){0x11600,81,81,12,29};
  if(lethal_grab)sample=(interrupted){0x14b00,frame==14?3:12,frame==14?15:24,12,29};
  if(row==0x98)sample=triangle?(interrupted){0x10000,171,171,12,29}:(interrupted){0x10000,315,318,3,4};
  if(stride)sample=(interrupted){row==0xcc?0x10900:0x01010900,291,291,4,29};
@@ -100,16 +102,17 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
+ if(placed_dodge)sample=(interrupted){0x10101,62,74,12,29};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
- const uint32_t behavior=landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ const uint32_t behavior=dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
  const uint32_t status_bits=turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
  const int placed=row==0x150&&triangle;
- const unsigned stamp=placed?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
+ const unsigned stamp=(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
  C(room->active[12+stamp*24+0x13]==stamp);
  room->active[8]=(uint8_t)(stamp+1);
  gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room->active,.spawn_cursor=stamp};
@@ -387,7 +390,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!arena_critical_voice(enemy,disc,elf,elfBytes));
   goto release_contact;
  }
- if(stamp<2||exchanged_guard){
+ if((stamp<2&&!placed_dodge)||exchanged_guard){
   const int lethal=stamp==1&&frame==27;
   const uint32_t before=exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
   const uint32_t timer=exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
@@ -555,6 +558,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   * drawing a reaction roll or modifying HP. */
  if(rank==2&&triangle&&counter==6){
   gh_game_init_state *init=b->entry.init;
+  if(placed_dodge){
+   put(a+0x548,(hp<<16)|74);put(a+0x16d4,0x08000000);
+   put(a+0x444,0x3f800000);put(a+0x3a8,0x3f800000);put(a+0x430,0x40000000);
+   int ended=0;
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&m->sequence_time==2);
+  }
   uint8_t *score=enemy->entry.b.save.bytes+0x1c;
   const unsigned old_score=word(score);
   memcpy(score,&(uint16_t){1000},2);
@@ -564,6 +573,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   for(unsigned seed=0;;seed++){
    C(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);
    expected=init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(placed_dodge)C(!gh_game_mt_next_0030f348(&expected,&draw));
    if(!(draw&3u))break;
   }
   gh_enemy202_move dodge={.stage=10,.pending_ai_pc=0x20fa64};
@@ -573,8 +583,15 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     !memcmp(&expected,&init->random,sizeof(expected)));
   /* Move clears the turn bit before dispatching the selected 70. */
   put(a+0x16d4,0x08000000);
-  C(gh_enemy_em27_counter_sample(enemy,a));
-  m->original_call.flags^=2;C(!gh_enemy_em27_counter_sample(enemy,a));m->original_call.flags^=2;
+  if(placed_dodge){
+   gh_enemy202_move bad=dodge;m->original_call.flags^=2;
+   C(gh_enemy202_move_00208be0(&bad,enemy,&player,elf,elfBytes)&&bad.frontier==0x23e6b0&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   m->original_call.flags^=2;
+  }else{
+   C(gh_enemy_em27_counter_sample(enemy,a));
+   m->original_call.flags^=2;C(!gh_enemy_em27_counter_sample(enemy,a));m->original_call.flags^=2;
+  }
   turn_release_probe release={.pause=1};
   m->b.effect=turn_release;m->b.context=&release;
   memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
@@ -591,7 +608,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     m->original_call.complete&&m->motion.offset==word(resource->bytes+0x3ac)&&
     m->original_call.flags==2u*a[0x17c3]&&m->sequence_time==2&&!memcmp(&expected,&init->random,sizeof(expected)));
   put(score,old_score);
-  puts("PASS R105 selector-two 20D398 dodge from the interrupted sample and one 3AC draw on retry");
+  puts("PASS R105 20D398 dodge from the interrupted sample and one 3AC draw on retry");
   goto release_contact;
  }
  if(rank==2){
@@ -607,6 +624,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   put(a+0x16e8,0);put(a+0x16ec,0);a[0x17bf]=0;
  }
  const gh_game_mt before=b->entry.init->random;
+ if(dim){
+  gh_enemy202_hit_call invalid={0};
+  C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
+    !word(a+0x16e8)&&(word(a+0x548)>>16)==hp&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+  put(a+0x16ec,46);
+ }
  const size_t sequence=m->sequence_offset;
  if(rank==2&&recoil){
   gh_enemy202_hit_call invalid={0};
@@ -694,7 +717,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!result&&hit.phase==5&&word(a+0x2f4)==state&&(word(a+0x548)>>16)==remaining&&
     word(a+0x17ac)==hp&&word(a+0x17b4)==damage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&(word(a+0x548)>>16)==remaining&&
-    (rank!=2||word(a+0x16e8)==(pressure?0u:20u))&&
+    (rank!=2||word(a+0x16e8)==((pressure||dim)?0u:20u))&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   if(amplified){
    C(gh_enemy_em27_critical_post(m->b.model));

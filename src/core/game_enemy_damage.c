@@ -1346,7 +1346,9 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
   * change between the rest/turn C1 and a published player contact.
   * 20A178 still checks the rest of the reaction and guard flags. */
  const unsigned behavior=word(p+0x16d0);
- if(check_status&&((resting?(behavior&~0x200000u)!=0x04000402u:behavior!=0x04200002u)||
+ /* The 268788 pressure effect can outlive multiple attacks. Bit 800
+  * is valid only while the actor's original 16EC counter is active. */
+ if(check_status&&((resting?(behavior&~0x200000u)!=0x04000402u:!card_behavior(p,0x04200002u))||
     word(p+0x16d4)!=(resting?0x08000000u:0x08000400u)))return 0;
  if(resting)return 1;
  /* 235338 binds 50C/510 at rank one. Before sample 20 the grab has
@@ -1371,7 +1373,7 @@ static int r105_second_recoil_kick(const gh_enemy_actor *enemy,const uint8_t *p,
  return word(p+0x2f4)==0x10101&&owned_reaction_invocation(enemy)&&p[0x17c3]<=1&&
     !half(p+0x3ac)&&front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,0,2u*p[0x17c3])&&
     (word(p+0x16d4)&~1u)==0x08000000u&&isfinite(number(p+0x17cc))&&
-    word(p+0x16d0)==(number(p+0x17cc)>0?0x04200082u:0x04200002u)&&
+    card_behavior(p,number(p+0x17cc)>0?0x04200082u:0x04200002u)&&
     number(p+0x1734)<=0&&number(p+0x1740)<=0&&
     (phase<3?hp>12u:hp&&word(p+0x17ac)==hp+12u&&word(p+0x17b4)==12u);
 }
@@ -1610,7 +1612,7 @@ static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p
  if(!gh_enemy_entry_model_is_r105_em27(m->b.model)||!gh_enemy_em27_wave_counter_owner(m->b.model)||
     word(p+0x2f4)!=0x7000||!half(p+0x54a)||word(p+0x17b4)!=12||
     word(p+0x17ac)!=half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||
-    word(p+0x16d0)!=0x04200002u||!owned_reaction_invocation(enemy)||
+    !card_behavior(p,0x04200002u)||!owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned flags=half(p+0x3ac),status=word(p+0x16d4);
  if(m->blend_frames==10)return !(flags&~0x8d0u)&&(status&~0x400u)==0x08000000u&&
