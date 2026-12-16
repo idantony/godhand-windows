@@ -964,16 +964,25 @@ static size_t md2_getup_row(const gh_enemy_actor *enemy)
  return 0;
 }
 
+static int arena_motion_sample(const gh_actor_motion *,const uint8_t *,size_t,unsigned,unsigned,unsigned);
+
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
- if(rank!=1||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
+ if((rank!=1&&rank!=2)||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
  if(p[0x2f6]!=1||p[0x2f7]||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
     !owned_reaction_invocation(enemy)||r->file_extent<0xb4c)return 0;
+ /* 20A524 replaces the last lethal HP with zero before 20B630.
+  * The rank-two roll still belongs to this second grounded Take. */
+ if(rank==2){
+    if(state!=0x0102||half(p+0x54a)||word(p+0x17ac)>12||word(p+0x17b4)!=12||
+       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    return arena_motion_sample(m,p,0xb3c,5,1,8)||arena_motion_sample(m,p,0xb44,5,1,0x208)?MD2_LANDED:0;
+ }
  if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208))
     return md2_getup_row(enemy)?MD2_GETUP:0;
  /* The ABC fall itself can publish SEQ8 before the get-up handler.
@@ -2229,8 +2238,7 @@ static int r105_md2_heat_take(const gh_enemy_actor *enemy,const gh_hitarea_objec
     registered_player_take_mode(enemy,body,player,0x202,1)&&
     (word(player->bytes+0x15f4)&0x10u)&&gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b)&&
     ((half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12)||
-     (half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&
-       (word(body->bytes+0x4c)==3||word(body->bytes+0x4c)==4)));
+     square_combo_packet(body));
 }
 
 /* 21A538 selects 8CC or the timed 8E4. Before the first Give the
@@ -2278,7 +2286,8 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
   * 21A538 can instead still be winding up or already in recovery. */
  if(m->blend_frames==2){
     if(flags||(!arena_motion_sample(m,p,0x9d0,2,0,0)&&!arena_motion_sample(m,p,0x9d8,2,0,0)&&
-       (triangle||!arena_motion_sample(m,p,0x9c0,2,1,0))))return 0;
+       (triangle||(!arena_motion_sample(m,p,0x9b0,2,0,0)&&!arena_motion_sample(m,p,0x9b8,2,0,0)&&
+                   !arena_motion_sample(m,p,0x9c0,2,1,0)))))return 0;
  }else if(critical){
     if(!((flags==0x8900||flags==0x4900)&&arena_motion_sample(m,p,0x8e4,10,7,flags))&&
        !arena_motion_sample(m,p,0x8cc,10,5,0x8900)&&

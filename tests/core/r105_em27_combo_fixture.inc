@@ -80,7 +80,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  m->original_call.candidate_offset-=4;
- if(offset==0x380&&enemy->entry.request.dependency_kind==0x200&&word(a+0x564)==0x200){
+ if(offset==0xb44||(offset==0x380&&enemy->entry.request.dependency_kind==0x200&&word(a+0x564)==0x200)){
   put(a+0x17ac,13);
   C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
     !memcmp(&expected,&init->random,sizeof(expected)));
@@ -119,7 +119,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&(mirror||(counter>=3&&counter<=6)),escape=row==0x518;
- const int md2_recoil=row==0x9c0||row==0x9d0||row==0x9d8;
+ const int md2_recoil=row==0x9b0||row==0x9c0||row==0x9d0||row==0x9d8;
  const int md2_finish=md2_recoil&&!md2_heat&&!md2_exhaust&&triangle;
  const int md2_idle=row==0x828||row==0x830;
  const int md2_kick=row==0x8e4||row==0x8cc||md2_idle||row==0x930||md2_recoil;
@@ -161,6 +161,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(placed_dodge)sample=placed_swing?(interrupted){0x11500,50,62,12,29}:(interrupted){0x10101,62,74,12,29};
  if(md2_kick)sample=(interrupted){row==0x828?0x10000:row==0x830?0x10500:0x11500,148,0,0,triangle?29:0};
  if(md2_recoil)sample=(interrupted){0x10101,triangle?124:136,148,triangle?12:6,triangle?29:10};
+ if(row==0x9b0)sample=(interrupted){0x10001,120,128,4,13};
  if(row==0x9c0)sample=(interrupted){0x10001,128,136,4,10};
  if(md2_exhaust)sample=(interrupted){0x10101,28,52,12,29};
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
@@ -457,6 +458,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   hit.phase=9;
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&
     hit.impact.index==0x10&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(md2_fifth){
+   a[0x17ca]=0;a[0x17b0]=0;put(a+0x16ec,0);
+   check_r105_ground_retake(enemy,&player,rank,0xb44,12,0,11,&expected);
+  }
   puts("PASS R105 MD2 depleted recoil retries the dead-HP dispatch without reapplying the kick");
   goto release_contact;
  }
