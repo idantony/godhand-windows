@@ -1175,17 +1175,20 @@ static int md0_attack_tail_144(const gh_actor_motion *m,const uint8_t *p)
     arena_motion_sample_flags(m,p,0x144,10,m->flags,5,0x40);
 }
 
+static int default_landed_sample(const gh_actor_motion *,const uint8_t *);
+
 int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  if(!half(p+0x54a))
     return word(p+0x2f4)==0x701&&word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&
-       !p[0x622]&&!word(p+0x6ec)&&word(p+0x17b4)==12&&word(p+0x17ac)>0&&
+       !p[0x622]&&!word(p+0x6ec)&&word(p+0x17b4)==12&&
        word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
-       owned_reaction_invocation(enemy)&&(md0_grab_windup(&enemy->motion.motion,p)||
-        md0_attack_tail_144(&enemy->motion.motion,p));
+       owned_reaction_invocation(enemy)&&(word(p+0x17ac)?
+        (md0_grab_windup(&enemy->motion.motion,p)||md0_attack_tail_144(&enemy->motion.motion,p)):
+        default_landed_sample(&enemy->motion.motion,p));
  return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
     word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||r105_grounded_rise(enemy,p,0x701));
@@ -5536,6 +5539,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         ((!p[0x2f4]&&enemy->motion.motion.blend_frames==10&&number(p+0x17cc)<=0&&
            enemy->motion.motion.original_call.release_previous&&r105_interrupted_sample(enemy,1))||
          r105_short_kick_sample(enemy,p,0)||rise_kick);
+    /* 25EDF4 has already bound 370/378 or 380/388. A new Take on
+     * that grounded sample goes through 20B630 even at zero HP. */
+    const int landed_em27=triangle&&dependency==0x227&&rank==1&&!half(p+0x54a)&&
+        word(p+0x2f4)==0x10102&&word(p+0x560)==0x3c3&&word(p+0x17b4)==12&&
+        word(p+0x17ac)<=12&&!body->state->heat[0x10]&&!p[0x622]&&!word(p+0x6ec)&&
+        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
+        registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
+        owned_reaction_invocation(enemy)&&default_landed_sample(&enemy->motion.motion,p);
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
     const int lethal_follow=triangle&&dependency==0x227&&rank==1&&!half(p+0x54a)&&
@@ -5568,7 +5579,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     const int r105_square=effect==7&&rank==1&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     const int em27_guard=triangle&&dependency==0x227&&rank==1&&r105_guard_kick(enemy,body,player,0);
-    const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||lethal_follow||card_triangle||
+    const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||lethal_follow||landed_em27||card_triangle||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
     const int boss_amplified=boss_strike&&triangle&&
@@ -5679,7 +5690,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * A retry at the draw must never restore the previous lethal HP. */
     const int twin_corpse=boss_strike&&triangle&&word(p+0x2f4)==0x00010102u&&
         (call->phase<3||(!word(p+0x17ac)&&call->effect==0x12))&&registered_twin_retake(enemy,player,rank,1);
-    const int corpse_sequence=(ordinary_corpse||md2_contact==MD2_LANDED||twin_corpse)&&!half(p+0x54a)&&
+    const int corpse_sequence=(ordinary_corpse||landed_em27||md2_contact==MD2_LANDED||twin_corpse)&&!half(p+0x54a)&&
         half(p+0x2f4)==0x0102&&p[0x2f6]==1&&!p[0x2f7]&&
         (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
         !(word(p+0x16d4)&0x180040u)&&dead_motion->bound&&dead_motion->complete&&dead_motion->sequence_valid&&

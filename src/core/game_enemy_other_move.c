@@ -1410,7 +1410,10 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
         gh_actor_motion_status status=heavy_walk_home_00286d10(s,actor);
         if(status)return status;
     }else if((s->stage==5&&!half(p+0x2f4)&&work->room==0x100&&
-              word(p+0x564)==0x2a2&&half(p+0x640)==6)||
+              ((word(p+0x564)==0x2a2&&half(p+0x640)==6)||
+               (word(p+0x564)==0x2a3&&half(p+0x640)==14&&
+                actor->prefix.request.object_kind==0x2a2&&
+                actor->prefix.request.dependency_kind==0x2a3&&actor->prefix.request.entry_number==14)))||
              (s->stage>=HEAVY_IDLE_BIND&&s->stage<=HEAVY_IDLE_RECOVER_CUE)){
         gh_actor_motion_status status=heavy_idle_00285f78(s,actor);
         if(status)return status;

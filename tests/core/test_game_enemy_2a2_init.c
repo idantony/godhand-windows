@@ -389,6 +389,21 @@ int main(int argc,char **argv)
             CHECK(!gh_enemy2a2_initialize_00284af8(&full,&actor.view,&requests[variant],0,&resource,
                 &bindings,&pose_bindings,&names,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&original));
             CHECK(original==1&&!memcmp(&expected_random,&init->random,sizeof(expected_random))&&gh_heap_used(heap)==used);
+            if(mode==0&&variant==1){
+                /* 3C03F8[0] selects 285F78 for the second heavy, too.
+                 * Stop at the actual idle bind without modifying the pose. */
+                uint8_t before[GH_EM2A2_BYTES];memcpy(before,bytes,sizeof(before));
+                const size_t extent=call->resource.file_extent;
+                call->resource.file_extent=0;
+                memset(bytes+0x2f4,0,4);memset(bytes+0x15c4,0,4);
+                memcpy(bytes+0x640,&(uint16_t){14},2);
+                memcpy(bytes+0x618,&(float){144},4);
+                gh_enemy_other_move idle={.stage=5};
+                CHECK(gh_enemy2a2_move_002856c0(&idle,&full,&actor.view)==GH_ACTOR_MOTION_BOUNDS&&
+                      idle.frontier==0x286078&&!memcmp(&expected_random,&init->random,sizeof(expected_random)));
+                call->resource.file_extent=extent;
+                memcpy(bytes,before,sizeof(before));
+            }
             if(mode==0&&variant==0){
                 /* Pause the real initialized actor at a deliberately unavailable
                  * death resource. Repeated recovery must not count the NPC twice. */

@@ -14476,7 +14476,10 @@ static gh_actor_motion_status advance_grab_substate4c_00235db8(gh_enemy202_move 
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->b.entry.work;
     uint32_t pc=0;
-    const int r100=work->room==0x100&&word(p+0x564)==0x20a&&!half(p+0x640)&&p[0x1650]==3;
+    const int r100=work->room==0x100&&word(p+0x564)==0x20a&&
+        ((!half(p+0x640)&&p[0x1650]==3)||
+         (!p[0x2f7]&&registered_em0a_locomotion_owner(s,p)&&
+          gh_enemy_entry_model_is_md2_grab_lender(&enemy->entry.initialize.model.model)));
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!p[0x2f7];
     if((!r100&&!r102_gate_em0a(work,p)&&!r103_arena_em0a(&enemy->entry)&&!r104)||
         !s->player||!s->player->bytes||s->player->size<0x55c)

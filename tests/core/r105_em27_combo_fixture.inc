@@ -461,6 +461,25 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
    C(gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes)&&next.frontier==0x26ef60&&
      m->sequence_time==3&&release.sentinel_calls==2);
+   if(lethal_attack){
+    put(a+0x2f4,0x102);a[0x17c3]=0;put(a+0x570,0xffff);
+    gh_actor_motion_call death={0};
+    C(!gh_actor_motion_call_open_parameters_002a8578(&death,m,&m->b,word(resource->bytes+0x380),
+      word(resource->bytes+0x384),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&death)&&death.complete);
+    put(a+0x2f4,0x10102);put(a+0x3ac,0x208);put(a+0x54c,0);
+    put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+    m->sequence_time=16;memcpy(a+0x41c,&m->sequence_time,4);put(a+0x430,0x41880000);
+    gh_enemy202_hit_call landed={0};
+    m->original_call.candidate_offset+=4;
+    C(gh_enemy202_hit_0020a178(&landed,enemy,&player,1,&pc)&&pc==0x20a178&&!landed.phase&&
+      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    m->original_call.candidate_offset-=4;
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    const int res=gh_enemy202_hit_0020a178(&landed,enemy,&player,1,&pc);
+    if(res)fprintf(stderr,"CARD_FALL landed result%d pc%X phase%u\n",res,pc,landed.phase);
+    C(!res&&landed.phase==5&&landed.reacted&&word(a+0x2f4)==0x701&&!word(a+0x17ac)&&
+      !(word(a+0x548)>>16)&&gh_enemy_r105_kick_fall(enemy)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   }
    gh_enemy202_move fade={.enemy=enemy,.runtime={.entry=&enemy->entry},.stage=8,
      .dispatch_pc=0x25e600,.pending_ai_pc=0x25f1f0,.death_fade_phase=16,.death_item=0x3c3};
    put(a+0x2f4,0x202);put(a+0x16d4,0x08000002);
