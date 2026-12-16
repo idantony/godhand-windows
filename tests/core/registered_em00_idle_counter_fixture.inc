@@ -68,11 +68,12 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
  uint8_t hit[0x64];memcpy(hit,body->bytes,sizeof(hit));
  const uint32_t old_flags=word(p+0x15f4);
  entry->b.work->room=0x102;init->heat[0x10]=1;
- for(unsigned pose=0;pose<6;++pose)for(unsigned fault=0;fault<4;++fault){
+ for(unsigned pose=0;pose<8;++pose)for(unsigned fault=0;fault<4;++fault){
   const int triangle=pose==1;
   memcpy(e,saved,entry->object.view.size);*m=bound;
   if(pose>=2){
-   const uint8_t *front=entry->resource.bytes+(pose==2?0x2d0:pose==3?0x2d8:pose==4?0x12c:0x1ac);
+   static const unsigned rows[]={0x2d0,0x2d8,0x12c,0x1ac,0x150,0x19c};
+   const uint8_t *front=entry->resource.bytes+rows[pose-2];
    bind=(gh_actor_motion_call){0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,pose>=4?10:2,0,1)&&
          !gh_actor_motion_call_step_002a8578(&bind));
@@ -82,17 +83,47 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
   memcpy(e+0x548,&(uint32_t){0x004a004a},4);e[0x622]=0;e[0x17bf]=0;
   if(pose>=4){
    memcpy(e+0x2f4,&(uint32_t){0x11500},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
-   CHECK(m->motion.offset==(pose==4?0x194b40u:0x1a98c0u)&&m->sequence_offset==(pose==4?0x195dc0u:0x1ab340u));
+   static const unsigned motion[]={0x194b40,0x1a98c0,0x19a500,0x1a8280};
+   static const unsigned seq[]={0x195dc0,0x1ab340,0x19bcc0,0x1a9680};
+   CHECK(m->motion.offset==motion[pose-4]&&m->sequence_offset==seq[pose-4]);
   }
-  memcpy(e+0x430,&(float){pose>=4?0:4},4);
-  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
-        death_half(e+0x3ac)==(pose==4?0x800:0));
-  memcpy(e+0x430,&(float){pose>=4?1:5},4);
+  float frame=pose==7?15:pose>=4?0:4;
+  memcpy(e+0x430,&frame,4);
+  const unsigned expected_flags=pose==6?0x880:pose==4||pose==7?0x800:0;
+  /* 19C frame 15 publishes CORE131 before the SEQ intervals. */
+  close_sample_cue cue={.actor=m->b.model};
+  const gh_motion_sound_consumer sound=m->b.sound;void *context=m->b.sound_context;
+  m->b.sound=close_sample_sound;m->b.sound_context=&cue;
+  const gh_actor_motion_status sampled=gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+  m->b.sound=sound;m->b.sound_context=context;
+  CHECK(pose==7?(cue.calls==1&&!cue.bank&&cue.program==131):!cue.calls);
+  if(sampled||death_half(e+0x3ac)!=expected_flags)
+   fprintf(stderr,"Heat pose%u frame%.1f pc%X status%d flags%X expected%X\n",pose,frame,pc,sampled,death_half(e+0x3ac),expected_flags);
+  CHECK(!sampled&&death_half(e+0x3ac)==expected_flags);
+  frame+=1;memcpy(e+0x430,&frame,4);
   if(triangle){
    memcpy(body->bytes+0x44,&(uint32_t){0x0012000a},4);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
   }
   if(fault==2)m->original_call.candidate_offset+=4;
   if(fault==3)m->b.borrowed_resource_handle=1;
+  if(pose==7&&!fault){
+   /* The same completed 19C makes the second roll eligible without
+    * Heat. Use the same seed with both contacts and check the refund. */
+   const gh_actor_motion clip=*m;const gh_game_mt old=init->random;
+   uint8_t *before=malloc(entry->object.view.size);CHECK(before);
+   memcpy(before,e,entry->object.view.size);init->heat[0x10]=0;
+   memcpy(p+0x15f4,&(uint32_t){0},4);
+   gh_game_mt mt;uint32_t x;
+   for(unsigned seed=1;;++seed){
+    CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);mt=init->random;
+    CHECK(!gh_game_mt_next_0030f348(&mt,&x)&&!gh_game_mt_next_0030f348(&mt,&x));if((x&31u)==3u)break;
+   }
+   gh_enemy202_hit_call press={0};
+   CHECK(!gh_enemy202_hit_0020a178(&press,enemy,&player->view,2,&pc)&&press.phase==5&&!press.reacted&&
+         word(e+0x2f4)==0xa00&&death_half(e+0x54a)==74&&!memcmp(&init->random,&mt,sizeof(mt)));
+   memcpy(e,before,entry->object.view.size);free(before);*m=clip;init->random=old;
+   init->heat[0x10]=1;memcpy(p+0x15f4,&(uint32_t){16},4);
+  }
   gh_game_mt expected;uint32_t draw;
   for(unsigned seed=1;;++seed){
    CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;

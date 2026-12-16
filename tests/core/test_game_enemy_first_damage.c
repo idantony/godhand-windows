@@ -6564,7 +6564,7 @@ static int check_registered_em00_counter(gh_disc *disc,const gh_bundle *room_bun
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
   if(producer==3){
    if(dependency==0x200&&enemy->entry.request.entry_number==20&&enemy->entry.b.work->room==0x100){
-    CHECK(!check_retry_wave_counter(enemy,player,elf,elf_size,opacity,navigation));
+    CHECK(!check_retry_wave_counter(enemy,player,elf,elf_size,opacity,navigation,effects));
     memcpy(body->bytes,published,sizeof(published));
    }
    static const unsigned md0[]={0x2e0,0x2e8};

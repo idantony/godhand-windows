@@ -1699,15 +1699,17 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
  if(!enemy||!p||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<0x17cc)return 0;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned flags=half(p+0x3ac);
- return gh_actor_motion_registered_md0_wave_counter(&m->b)&&m->b.work->room==0x105&&
+ if(!gh_actor_motion_registered_md0_wave_counter(&m->b))return 0;
+ const int delayed=m->b.work->room==0x105&&enemy->entry.request.entry_number;
+ return (m->b.work->room==0x105||m->b.work->room==0x102)&&
     word(p+0x2f4)==0x7000&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
-    word(p+0x16d0)==(enemy->entry.request.entry_number?0x24200102u:0x04200002u)&&
+    word(p+0x16d0)==(delayed?0x24200102u:0x04200002u)&&
     word(p+0x16d4)==0x08000000u&&!(flags&~0x8d0u)&&!p[0x436]&&owned_reaction_invocation(enemy)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
     m->step_dt>0&&isfinite(m->step_dt)&&number(p+0x430)==m->sequence_time+m->step_dt&&
     (md0_attack_sample(m,p,0x11500u,0,flags)||
-     (enemy->entry.request.entry_number&&!flags&&arena_motion_sample(m,p,0xb8,10,0,0)));
+     (delayed&&!flags&&arena_motion_sample(m,p,0xb8,10,0,0)));
 }
 
 static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -2121,6 +2123,18 @@ int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint
         md0_attack_sample(m,p,0x11500u,0,half(p+0x3ac));
 }
 
+/* 20CD00 consumes the completed MD0 attack interval. It checks
+ * the same ordinary SEQ mask before the Heat and normal branches.
+ * The attack row, trigger list and invocation all belong to this MD0. */
+static int em00_square_attack_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ return word(p+0x2f4)==0x11500u&&word(p+0x16d0)==0x04200002u&&
+    word(p+0x16d4)==0x08000400u&&!m->flags&&!(flags&~0x8c0u)&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    md0_attack_sample(m,p,0x11500u,0,flags);
+}
+
 /* 20CD00 and 20D398 see the same published body and completed motion
  * sample. With Heat active and 16D4 bit26 clear, both return before
  * their optional rolls. The earlier 20CAC8 draw still belongs to Take. */
@@ -2137,10 +2151,7 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
  const unsigned behavior=word(p+0x16d0),action=word(p+0x2f4);
- const int attack=effect==7&&action==0x11500u&&behavior==0x04200002u&&
-    word(p+0x16d4)==0x08000400u&&!m->flags&&
-    ((half(p+0x3ac)==0x800&&md0_attack_sample(m,p,action,0,0x800))||
-     (m->sequence_time<10&&arena_motion_sample(m,p,0x1ac,10,4,0)));
+ const int attack=effect==7&&em00_square_attack_sample(m,p);
  if(!attack&&word(p+0x16d4)!=0x08000000u)return 0;
  const int idle=behavior==0x04200402u&&arena_motion_sample(m,p,0x98,10,0,0);
  const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
@@ -2188,7 +2199,7 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
     if(advancing)return gh_enemy_em00_approach_counter_sample(enemy,p);
     if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x98,10,0,0);
-    return m->sequence_time<10&&arena_motion_sample(m,p,0x1ac,10,4,0);
+    return em00_square_attack_sample(m,p);
 }
 
 /* 24DA80's MD0 0101 recovery retains the 2E0/2E8 sample until

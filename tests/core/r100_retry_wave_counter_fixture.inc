@@ -1,7 +1,8 @@
 /* R100 Retry. The real skill 29 ledger remains live while 20D398
  * selects 7000 during the 2E8 recoil. Carry it into 23E784 and 23ECAC. */
 static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *player,
- const uint8_t *elf,size_t elf_size,const gh_object_opacity_environment *opacity,const gh_scene_nearcheck *navigation)
+ const uint8_t *elf,size_t elf_size,const gh_object_opacity_environment *opacity,const gh_scene_nearcheck *navigation,
+ const gh_effect_create_bindings *effects)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
  gh_actor_model *model=&entry->initialize.model.model;gh_actor_motion *m=&enemy->motion.motion;
@@ -272,6 +273,48 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   m->original_call.release_previous=1;m->original_call.candidate_offset=m->sequence_offset;
   e[0x17ac]=62;e[0x640]=20;enemy->timers.room_weapon_handle=0;
  }
+ /* R102 can interrupt 2E0/2E8 or the 19C attack before the
+  * same rank-two counter. Check the original C1, then its selection. */
+ const gh_enemy_request opening=entry->request;
+ const gh_actor_motion saved_clip=*m;
+ uint8_t *after=malloc(entry->object.view.size);CHECK(after);
+ memcpy(after,e,entry->object.view.size);
+ for(unsigned pose=0;pose<2;++pose){
+  *m=saved_clip;memcpy(e,after,entry->object.view.size);
+  init->random=expected;entry->b.work->room=0x102;
+  entry->request.entry_number=e[0x640]=16;entry->request.appearance=e[0x1650]=0;
+  entry->request.flags=0;memset(e+0x1644,0,4);
+  memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+  const unsigned offset=pose?0x19c:0x2e0;
+  gh_actor_motion_call source={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&source,m,&m->b,word(r+offset),word(r+offset+4),
+        0,pose?10:2,0,1)&&!gh_actor_motion_call_step_002a8578(&source));
+  memcpy(e+0x430,&(float){pose?12:2},4);
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+        death_half(e+0x3ac)==(pose?0x800:0));
+  CHECK(gh_actor_motion_registered_md0_wave_counter(&m->b));
+  /* The interrupted 19C SEQ carries a 58:2B effect record. Release
+   * its existing binding through the normal game effect owner. */
+  m->b.effect=release_stamp19_effect;m->b.context=(void *)effects;
+  for(unsigned bad=0;bad<4;++bad){
+   gh_enemy202_move test=move;
+   if(bad==0)e[0x1650]=1;
+   if(bad==1)e[0x1644]=1;
+   if(bad==2)m->original_call.candidate_offset+=4;
+   if(bad==3)enemy->timers.room_weapon_handle=1;
+   CHECK(gh_enemy202_move_00208be0(&test,enemy,&player->view,elf,elf_size)&&test.frontier==0x23e6b0&&
+      !test.substate67_stage&&!memcmp(&expected,&init->random,sizeof(expected)));
+   e[0x1650]=e[0x1644]=0;m->original_call.candidate_offset=m->sequence_offset;enemy->timers.room_weapon_handle=0;
+  }
+  gh_enemy202_move test=move;gh_game_mt ahead=expected;
+  gh_actor_motion_status status=gh_enemy202_move_00208be0(&test,enemy,&player->view,elf,elf_size);
+  if(status)fprintf(stderr,"R102 counter pose%u pc%X stage%u state%X\n",pose,test.frontier,test.substate67_stage,word(e+0x2f4));
+  CHECK(!status&&test.original_returned&&word(e+0x2f4)==0x17000&&m->sequence_time==2&&
+        m->motion.offset==word(r+0x3ac)&&m->sequence_offset==word(r+0x3b0)&&
+        !gh_game_mt_next_0030f348(&ahead,&draw)&&!memcmp(&ahead,&init->random,sizeof(ahead)));
+ }
+ memcpy(e,after,entry->object.view.size);free(after);*m=saved_clip;entry->request=opening;
+ entry->b.work->room=0x100;init->random=expected;
  const gh_actor_motion_status result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
  if(result)fprintf(stderr,"retry counter pc%X stage%u state%X clock%g\n",move.frontier,move.substate67_stage,word(e+0x2f4),m->sequence_time);
  CHECK(!result&&move.original_returned&&word(e+0x2f4)==0x17000&&word(e+0x5f0)==9&&

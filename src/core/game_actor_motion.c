@@ -931,6 +931,8 @@ int gh_actor_motion_registered_md0_wave_counter(const gh_actor_motion_bindings *
  const uint8_t *p=b->model->root.bytes;
  return half(p+0x2fe)==0x202&&e->request.entry_number==half(p+0x640)&&
     (b->work->room==0x101||(b->work->room==0x100&&e->request.entry_number==20&&!p[0x1650])||
+     (b->work->room==0x102&&e->request.entry_number&&!e->request.flags&&!rd(p+0x1644)&&
+      p[0x1650]==e->request.appearance)||
      (b->work->room==0x105&&p[0x1650]==e->request.appearance&&
       ((!e->request.entry_number&&!e->request.appearance)||
        /* 2736F8 consumes the Set bit on the actor and EMS record.
