@@ -1,5 +1,21 @@
 # Replay verification
 
+## Reduce repeated trace output
+
+For an input search, keep the executable and entire controller tape
+fixed and move only the observation start to just before the branch.
+Check that all retained enemy records, roster changes, player updates,
+room posts and the first stop match an unrestricted control. Always
+rerun the winning tape with the full production verification path.
+Do not infer a speedup from the byte savings.
+
+When a Take fails, compare the previous motion invocation with the
+original call site including its delay slot. A missing release flag on
+a walk-to-attack transition can first surface at contact, many ticks
+after the bind. Cover each predecessor and assert exact random draw
+counts across denied releases and retries. Start each independent
+trial from a saved invocation so earlier effect records cannot leak.
+
 ## Verify combat progress across a room
 
 Record HP changes per actor handle, room credit and first absent tick

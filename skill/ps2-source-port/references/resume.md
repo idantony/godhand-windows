@@ -7,6 +7,25 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R102 fifth credit, 2026-12-16
+
+- Batch 392 on 3937040b passed 29 native checks and five earlier
+  routes with both Windows builds. The five-credit run below has a
+  different executable. D/fixture-rearA392 reached a simultaneous
+  encounter after the withdrawal. Its log starts at 4900. The optional
+  final r102-short.py argument sets only the observation start.
+- D/room-fifth388 on 95965d1c reached 41607 with 1 HP. After 9483
+  consumed rows, 3730 R102 samples and five credits in order 11 16 2 8 3,
+  the gate was still closed. Stamp 3 reached zero on 41201, received
+  credit on 41287 and disappeared on 41328. Recover the full suffix from
+  D/fixture-runA388/plan.txt by replacing only the initial N3 with N4.
+  All 43466 enemy records and 4715 room posts matched. The first
+  post-arrival MT cursor still differs in the short fixture.
+- D/direct380p/paired-strict.json on d01b4b70 verifies the first four
+  defeats with 40683 world frames, 90 movie frames and 53 sound waits.
+  The fourth impact is visible in scene 40410. Keep this identity
+  distinct from the CPU-only fifth credit.
+
 ## R102 street, 2026-12-16
 
 - D/room-shortEast380 on d01b4b70 reached 40837 with 1 HP, 8713 consumed
