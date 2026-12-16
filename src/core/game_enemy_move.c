@@ -5268,8 +5268,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int rear_square=s->pending_ai_pc==0x24c3c8&&s->state1_phase==40&&
         word(p+0x2f4)==0x30001u&&word(p+0x17b4)==3&&positive_hp(p)&&
         word(p+0x17ac)==half(p+0x54a)+3u&&word(p+0x17ac)<=half(p+0x548)&&
-        registered_md1_walk_owner(s,p,0)&&completed_registered_motion_call(s,0,2,0x40)&&
-        bound_recovery_row(s,0x540);
+        registered_md1_walk_owner(s,p,0)&&(!word(p+0x608)||word(p+0x608)==0x41200000u)&&
+        completed_registered_motion_call(s,word(p+0x608),2,p[0x17c3]?0x42:0x40)&&bound_recovery_row(s,0x540);
     const int md1_choice=md1_front||rear_square||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
         (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
         em02_locomotion_call(s,0));

@@ -3581,6 +3581,9 @@ int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
     if(word(p+0x564)==0x20a)
         return e->initialize.model.occurrence==2&&gh_actor_motion_registered_em0a_resource(&m->b)&&
             !p[0x17bc]&&arena_motion_sample(m,p,0x828,10,0,0);
+    if(word(p+0x564)==0x200)
+        return !e->initialize.model.occurrence&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+            p[0x17bc]==1&&arena_motion_sample(m,p,0x1b8,5,6,0x10);
     return word(p+0x564)==0x203&&e->initialize.model.occurrence==1&&
         gh_enemy_entry_model_is_default_counter(&e->initialize.model.model)&&p[0x17bc]==1&&
         arena_motion_sample(m,p,0x6a4,10,5,0x9c0);
@@ -4010,6 +4013,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         (int16_t)half(p+0x54a)<=20||half(p+0x17ca)||number(p+0x1740)>0||number(p+0x1734)>0||
         (word(p+0x564)==0x20a?
          (word(p+0x2f4)!=0x10000||word(p+0x16d0)!=0x04200502||word(p+0x16d4)!=0x08000000):
+         word(p+0x564)==0x200?
+         (word(p+0x2f4)!=0x14200||word(p+0x16d0)!=0x24200102||word(p+0x16d4)!=0x08000000):
          (word(p+0x2f4)!=0x11500||word(p+0x16d0)!=0x04200102||word(p+0x16d4)!=0x08000400))))
         return stop(frontier,0x20a178);
     const uint16_t receiver_state=half(p+0x2f4);

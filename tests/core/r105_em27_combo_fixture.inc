@@ -123,10 +123,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int md2_recoil=row==0x9b0||row==0x9c0||row==0x9d0||row==0x9d8;
  const int md2_finish=(md2_recoil||row==0x918)&&!md2_heat&&!md2_exhaust&&triangle;
  const int late_dodge=placed_entry&&reinforcement&&row==0x2e0&&counter==6;
- const int projectile=power==20;
+ const int projectile=power==20,md0_projectile=projectile&&row==0x1b8;
  const int airborne=power==10&&row==0x69c;
- const int late_guard=reinforcement&&((row==0x7c4&&rank==2&&triangle&&!counter)||projectile||airborne);
- const int late_md0=reinforcement&&row==0x18c&&triangle&&rank==2;
+ const int late_guard=reinforcement&&((row==0x7c4&&rank==2&&triangle&&!counter)||(projectile&&!md0_projectile)||airborne);
+ const int late_md0=reinforcement&&((row==0x18c&&triangle&&rank==2)||md0_projectile);
  const int md4_idle=row==0x648;
  const int md4_swing=md4_idle||row==0x6f4||(row==0x6a4&&!projectile)||row==0x6b0||row==0x6dc||(row==0x69c&&!airborne);
  const int md2_idle=row==0x828||row==0x830;
@@ -185,10 +185,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int giving=md2_heat&&((row==0x930&&frame==42)||(row==0x8e4&&frame==16));
  if(row==0x8e4&&giving)sample=(interrupted){0x11500,124,148,12,29};
  if(airborne)sample=(interrupted){0x11500,74,0,0,0};
- if(projectile)sample=md2_idle?(interrupted){0x10000,124,148,12,0}:(interrupted){0x11500,50,50,12,0};
- const uint32_t behavior=counter_attack?0x04200102:projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:giving?0x04300002:md2_idle?0x04200602:(row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ if(projectile)sample=md0_projectile?(interrupted){0x14200,74,0,0,0}:md2_idle?(interrupted){0x10000,124,148,12,0}:(interrupted){0x11500,50,50,12,0};
+ const uint32_t behavior=md0_projectile?0x24200102:counter_attack?0x04200102:projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:giving?0x04300002:md2_idle?0x04200602:(row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
- const uint32_t status_bits=md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_landing||md2_idle||md2_recoil||row==0xb2c)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
+ const uint32_t status_bits=md0_projectile?0x08000000:md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_landing||md2_idle||md2_recoil||row==0xb2c)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
@@ -340,7 +340,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(tail)put(a+0x5fc,1);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+seq_row),0,escape?0:(recoil||md2_recoil)?2:rising?10:(landed||md2_landing)?5:(guard||stunned||evading||row==0xb2c)?3:turn?5:10,
+   word(resource->bytes+seq_row),0,md0_projectile?5:escape?0:(recoil||md2_recoil)?2:rising?10:(landed||md2_landing)?5:(guard||stunned||evading||row==0xb2c)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|((late_md0||md4_swing||airborne)?74:md2_kick?148:322));put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
