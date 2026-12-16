@@ -2329,8 +2329,9 @@ static int md2_heat_landing(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const unsigned flags=half(p+0x3ac);
  return (flags==0x20c||flags==0x208||flags==0x218)&&
-    (word(p+0x16d0)&~0x200u)==0x04201002u&&word(p+0x16d4)==0x08000000u&&
-    p[0x17b8]==1&&owned_reaction_invocation(enemy)&&
+    ((word(p+0x16d0)&~0x200u)==0x04201002u||
+     (word(p+0x2f4)==0x701&&(word(p+0x16d0)&~0x200u)==0x04200002u))&&
+    word(p+0x16d4)==0x08000000u&&p[0x17b8]==1&&owned_reaction_invocation(enemy)&&
     arena_motion_sample(&enemy->motion.motion,p,0xabc,5,3,flags);
 }
 
@@ -4907,9 +4908,13 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const int placed=entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
         !entry->request.dependency_flags&&gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
         gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
-    return rank==1&&
+    const int guard_md1=rank==2&&md1&&entry->b.work&&entry->b.work->room==0x105&&
+        !entry->request.dependency_flags&&!enemy->timers.held&&!enemy->timers.loose&&
+        !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&
+        word(p+0x16d0)==0x04202502u;
+    return (guard_md1||(rank==1&&word(p+0x16d0)==0x04202402u))&&
         (resumed?state==0x01006900u:(state&~0x01000000u)==0x00016900u)&&
-        word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
+        word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&(!resumed||number(p+0x173c)>0)&&
         registered_player_take(enemy,body,player,(md1||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
