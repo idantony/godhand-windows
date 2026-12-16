@@ -4581,7 +4581,7 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
                 /* 262CB4..262CD0 checks stun after 293100, before
                  * the periodic pickup or any further attack choice. */
                 const int card=registered_card_stun_owner(s,p)&&registered_em00_getup_motion(s);
-                const int twin=registered_boss_stun_owner(s,p)&&gh_twin_live_fall_damage(p);
+                const int twin=registered_boss_stun_owner(s,p)&&gh_twin_getup_damage(p);
                 if((!card&&!twin)||half(p+0x2f4)!=0x0d01||!getup_stun_interval(s,p))
                     return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
                 enemy_decision(p,1,0xf,0);

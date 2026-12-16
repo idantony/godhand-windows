@@ -28,6 +28,21 @@ static inline int gh_twin_live_fall_damage(const uint8_t *p)
  return (hp&&hp<0x8000&&(power==12||power==24)&&prior==hp+power)||gh_twin_heat_fall_damage(p);
 }
 
+/* Give2A can hit during a get-up without restarting it. Keep the
+ * committed power separate from the preceding knockdown's Give12. */
+static inline int gh_twin_heat_rise_damage(const uint8_t *p)
+{
+ uint16_t hp,max;uint32_t prior,power;
+ memcpy(&hp,p+0x54a,2);memcpy(&max,p+0x548,2);
+ memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
+ return hp&&hp<0x8000&&prior<=max&&power==5&&prior==hp+5u;
+}
+
+static inline int gh_twin_getup_damage(const uint8_t *p)
+{
+ return gh_twin_live_fall_damage(p)||gh_twin_heat_rise_damage(p);
+}
+
 /* Give12 can consume fewer than twelve remaining HP. The original
  * Take keeps the pre-hit HP and the full power even after clamping. */
 static inline int gh_twin_lethal_fall_damage(const uint8_t *p)

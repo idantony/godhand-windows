@@ -153,6 +153,50 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
             memcpy(body->bytes+0x46,&(uint16_t){0x12},2);memcpy(body->bytes+0x44,&(uint16_t){10},2);
             memcpy(body->bytes+0x60,&(uint32_t){3},4);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
             init->hitarea_native->last_hit_actors[body->index]=&player;
+            if(getup&&!trial){
+                /* Give2A interrupts 358 and 368 without replacing the C1.
+                 * Heat suppresses recovery after both grounded draws. */
+                memcpy(pre,p,n);
+                memcpy(raw+0x2f4,&(uint32_t){0x10800},4);raw[0x1684]=1;
+                memcpy(raw+0x15f4,&(uint32_t){0x10},4);init->heat[0x10]=1;
+                memcpy(body->bytes+0x46,&(uint16_t){0x2a},2);
+                memcpy(body->bytes+0x4c,&(uint32_t){5},4);
+                for(unsigned level=1;level<=5;++level){
+                    memcpy(p,pre,n);init->random=expected;
+                    memcpy(p+0x548,&(uint32_t){91u<<16|621},4);
+                    p[0x1700]=level==5?255:(uint8_t)level;
+                    const unsigned parity=p[0x1700];
+                    gh_game_mt after=expected;
+                    for(unsigned j=0;j<(level<3?1u:2u);++j)CHECK(!gh_game_mt_next_0030f348(&after,&draw));
+                    gh_enemy202_hit_call pulse={0};
+                    CHECK(!gh_enemy202_hit_0020a178(&pulse,enemy,&player,level,&pc)&&!pc&&
+                        pulse.phase==5&&pulse.effect==0x2a&&pulse.reacted&&word(p+0x2f4)==0x10d01u&&
+                        word(p+0x17ac)==91&&word(p+0x17b4)==5&&(word(p+0x548)>>16)==86&&
+                        word(p+0x17a4)==5&&word(p+0x17a8)==5&&p[0x1700]==(uint8_t)(parity+1)&&
+                        word(p+0x16fc)==(parity&1u?0x3e860a92u:0xbe860a92u)&&
+                        !memcmp(&after,&init->random,sizeof(after))&&m->sequence_time==sample);
+                    CHECK(!gh_enemy202_hit_0020a178(&pulse,enemy,&player,level,&pc)&&
+                        word(p+0x17a4)==5&&p[0x1700]==(uint8_t)(parity+1)&&!memcmp(&after,&init->random,sizeof(after)));
+                    pulse.phase=9;
+                    uint8_t *fields[]={p+0x17ac,p+0x41c,p+0x3ac,p+0x17c3,&m->original_call.release_previous};
+                    for(unsigned bad=0;bad<sizeof(fields)/sizeof(*fields);bad++){
+                        *fields[bad]^=1;
+                        CHECK(gh_enemy202_impact_00271810(&pulse,enemy,&player,&pc)&&pc==0x271810&&
+                            pulse.phase==9&&!memcmp(&after,&init->random,sizeof(after)));
+                        *fields[bad]^=1;
+                    }
+                    for(unsigned j=0;j<3;++j)CHECK(!gh_game_mt_next_0030f348(&after,&draw));
+                    CHECK(!gh_enemy202_impact_00271810(&pulse,enemy,&player,&pc)&&!pc&&pulse.phase==10&&
+                        !pulse.impact.bank&&pulse.impact.index==0x40&&pulse.impact.scale==1&&
+                        !memcmp(&after,&init->random,sizeof(after)));
+                }
+                memcpy(p,pre,n);init->random=expected;
+                memcpy(init->heat,initial_heat,sizeof(initial_heat));
+                memcpy(raw+0x2f4,&(uint32_t){0x10b00},4);raw[0x1684]=0;
+                memcpy(raw+0x15f4,&(uint32_t){0x520},4);
+                memcpy(body->bytes+0x46,&(uint16_t){0x12},2);
+                memcpy(body->bytes+0x4c,&(uint32_t){12},4);
+            }
             if(!trial&&(clip==5||clip==4)){
                 p[0x16d1]|=8;
                 for(unsigned bad=0;bad<3;bad++){

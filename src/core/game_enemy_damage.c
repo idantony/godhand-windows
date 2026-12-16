@@ -3058,6 +3058,23 @@ static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
         m->sequence_offset==word(r->bytes+row+4);
 }
 
+/* The same registered get-up reaches Take, impact and the next Move.
+ * Its SEQ8 remains published until the motion advances again. */
+static int registered_twin_heat_rise(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+    const gh_title_player_view *player)
+{
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const unsigned stamp=half(p+0x640);
+    return stamp<2&&word(p+0x564)==0x214u+stamp&&enemy->entry.initialize.model.occurrence==3u+stamp&&
+        word(p+0x2f4)==0x10d01u&&half(p+0x3ac)==0x208u&&word(p+0x16d4)==0x08001000u&&
+        gh_twin_heat_rise_damage(p)&&registered_player_take_mode(enemy,body,player,0x204,1)&&
+        half(body->bytes+0x44)==10&&half(body->bytes+0x46)==0x2a&&word(body->bytes+0x4c)==5&&
+        r103_heat_activation_contact(enemy,player,0x2a,5)&&owned_reaction_invocation(enemy)&&
+        p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&m->blend_frames==10&&
+        gh_twin_rise_contact(m,p,word(p+0x16d0));
+}
+
 static int r103_give2a_contact(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -4103,6 +4120,17 @@ int gh_enemy_registered_om307_take(const gh_enemy_actor *enemy)
 }
 static void restore_counter_hp(uint8_t *p);
 static gh_actor_motion_status finish_west_counter(gh_enemy202_hit_call *,gh_enemy_actor *,uint32_t *);
+
+/* Original 26A338 alternates the recoil angle without replacing the
+ * actor's current motion. The three small-angle dependencies share
+ * the same wrapping byte counter. */
+static void recoil_angle_0026a338(uint8_t *p)
+{
+    const uint32_t kind=word(p+0x564);
+    const uint32_t angle=kind==0x223||kind==0x275||kind==0x276?0x3dfa35ddu:0x3e860a92u;
+    put(p+0x16fc,angle|(p[0x1700]&1u?0u:0x80000000u));
+    p[0x1700]++;
+}
 
 /* 430FC8 selects 20B630 for EM0A, 43103C selects 20B644 for EM27. The rank roll
  * precedes Heat, saved HP and 26F1D8 even if recovery is impossible. */
@@ -6250,7 +6278,7 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
   * 20B630. Its second draw at 20B668 occurs at rank three and above. */
  const int owner=rank&&rank<=5&&(rank<=2||half(p+0x54a))&&stamp<2&&word(p+0x564)==0x214u+stamp&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-    mirror<=1&&(!getup||(!p[0x436]&&gh_twin_live_fall_damage(p)))&&
+    mirror<=1&&(!getup||(!p[0x436]&&gh_twin_getup_damage(p)))&&
     !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
     entry->initialize.model.occurrence==3u+stamp&&
@@ -7098,8 +7126,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             /* Original 20B394/20B8A8 calls 26A338 and preserves the live Move. */
             if((flags&0x12cu)||(status&0x04080040u)||!half(p+0x54a))
                 return stop(frontier,0x20af20);
-            put(p+0x16fc,p[0x1700]&1u?0x3e860a92u:0xbe860a92u);
-            p[0x1700]++;
+            recoil_angle_0026a338(p);
             call->reacted=1;
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
@@ -7139,6 +7166,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
         }
         if(heat_contact){
+            /* SEQ8 reaches 20B630 before the standing probes. Heat cancels
+             * recovery after the rank draws. Give2A at 431244 selects
+             * 20B778 and then 26A338 while the live get-up C1 continues. */
+            if(boss_strike&&rank&&rank<=5&&registered_twin_heat_rise(enemy,body,player)){
+                int recovered;
+                const gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
+                if(result)return result;
+                if(!recovered)recoil_angle_0026a338(p);
+                call->reacted=!recovered;
+                call->phase=5;
+                return GH_ACTOR_MOTION_OK;
+            }
             /* Depleted HP branches at 20BB40 before 20CAC8. Dispatch
              * 431620[(2A-1)] -> 20BC2C -> 20CA90, with no counter roll. */
             if(!half(p+0x54a)&&rank==2&&word(p+0x2f4)==0x10101u&&
@@ -7350,8 +7389,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !body->state->heat[0x10]) {
             /* 20AF20 goes directly to 20B390 with no block timer flag.
              * Live HP and Heat inactive reach 26A338 without resetting Move. */
-            put(p + 0x16fc, p[0x1700] & 1 ? 0x3e860a92u : 0xbe860a92u);
-            p[0x1700]++;
+            recoil_angle_0026a338(p);
             call->reacted = 1;
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
@@ -8195,7 +8233,9 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int registered_heat=enemy&&call->effect==0x2a&&body->size>=0x64&&
         !manager_active&&!(half(p+0x3ac)&0x100u)&&!word(player->bytes+0x5fc)&&
         (word(p+0x2f4)==0x0101u||(word(p+0x2f4)==0x301u&&!half(p+0x54a)&&
-         registered_md2_exhaustion(enemy,p,player)))&&word(p+0x17b4)==word(body->bytes+0x4c)&&
+         registered_md2_exhaustion(enemy,p,player))||
+         (call->reacted&&word(p+0x2f4)==0x10d01u&&registered_twin_heat_rise(enemy,body,player)))&&
+        word(p+0x17b4)==word(body->bytes+0x4c)&&
         half(body->bytes+0x46)==0x2a&&
         !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&word(body->bytes+0x60)==3&&
         !gh_hitarea_object_actor(body,&exhausted_owner)&&exhausted_owner==actor&&

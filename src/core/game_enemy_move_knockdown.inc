@@ -899,7 +899,9 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
     const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
     const int paired=positive_hp(p)&&word(p+0x17b4)==12&&prior<=half(p+0x548)&&
         ((prior==hp&&half(p+0x2f4)==0x1401)||(prior==hp+18u&&half(p+0x2f4)==0x0d01));
-    if(stamp>1||(!paired&&!gh_twin_live_fall_damage(p))||
+    const int heated_rise=gh_twin_heat_rise_damage(p)&&
+        (word(p+0x2f4)==0x10d01u||(s->wait_resource.owner&&s->pending_ai_pc==0x257948));
+    if(stamp>1||(!paired&&!heated_rise&&!gh_twin_live_fall_damage(p))||
        !registered_arena_boss_owner(s,p)||e->initialize.model.occurrence!=3+stamp||
        invalid_registered_motion_witness(s)||m->b.model->motion_owner!=m||m->b.borrowed_resource_snapshot_known||
        !same_wait_resource(s,e)||e->resource.file_extent<0x620||word(p+0x6ec)||
@@ -1234,7 +1236,7 @@ static int registered_boss_stun_motion(const gh_enemy202_move *s,const uint8_t *
  if(!start||word(start)!=0x2581fc||!recover||word(recover)!=0x2588ac)return 0;
  const unsigned phase=p[0x2f6];
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
-    (registered_boss_front_stun_motion(s,p)||(gh_twin_live_fall_damage(p)&&getup_stun_interval(s,p)));
+    (registered_boss_front_stun_motion(s,p)||(gh_twin_getup_damage(p)&&getup_stun_interval(s,p)));
  const uint16_t flags=p[0x17c3]?2:0;
  if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,flags)&&bound_recovery_row(s,0x5f0);
  return phase==9&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,0x10a8);
