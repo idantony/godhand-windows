@@ -427,7 +427,7 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
        gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,1))return 1;
     /* 21FF08 retains 276468's flags for 221718, including EM14's
      * 220394 pair. 253EC0 reads the same mirror to select 5E0/5E8. */
-    return !stamp&&half(p+0x3ac)==0x900&&bound_recovery_row(s,0x1b24);
+    return gh_twin_amplified_combo(s->runtime.motion,p,stamp);
 }
 
 static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_move *s,uint8_t *p)

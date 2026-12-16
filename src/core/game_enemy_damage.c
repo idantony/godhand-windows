@@ -4856,8 +4856,9 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
         if(!r->bytes||r->file_extent<seq+4||r->file_extent>r->size||
            m->sequence_offset!=word(r->bytes+seq))return 0;
     }
-    if(!(word(p+0x16d0)==((thrust||heated)?0x04300002u:0x04200002u)&&
-        word(p+0x16d4)==(thrust?0x08001000u:0x08001400u)&&
+    const int combo=!heated&&stamp<2&&word(p+0x2f4)==0x11600;
+    if(!((word(p+0x16d0)&~(combo&&stamp?0x100000u:0u))==((thrust||heated)?0x04300002u:0x04200002u)&&
+        word(p+0x16d4)==(thrust||(combo&&stamp)?0x08001000u:0x08001400u)&&
         p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
         body==&enemy->hitareas.units[0]&&
         (heated?(registered_player_take_mode(enemy,body,player,0x204,1)&&half(body->bytes+0x46)==0x12&&
@@ -4868,10 +4869,11 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
         return stamp<2&&word(p+0x564)==0x214u+stamp&&entry->initialize.model.occurrence==3u+stamp&&
             p[0x17c3]<=1&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
             (thrust?gh_twin_amplified_thrust(m,p):gh_actor_motion_twin_attack_window(m,p,rank==5||heated,1));
-    return rank==1&&word(p+0x564)==0x214&&!stamp&&
-        word(p+0x2f4)==0x00011600u&&half(p+0x3ac)==0x900&&
-        r->file_extent>=0x1b2c&&m->motion.offset==word(r->bytes+0x1b24)&&
-        m->sequence_offset==word(r->bytes+0x1b28);
+    const size_t row=stamp?0x138:0x1b24;
+    return combo&&(rank==1||rank==2||rank==5)&&word(p+0x564)==0x214u+stamp&&
+        entry->initialize.model.occurrence==3u+stamp&&p[0x17c3]<=1&&!word(p+0x6ec)&&
+        !gh_enemy_timers_weapon_kind(&enemy->timers)&&gh_twin_amplified_combo(m,p,stamp)&&
+        m->sequence_offset==word(r->bytes+row+(rank==5?8:4));
 }
 
 enum { EM0A_COUNTER_START=15, EM0A_COUNTER_SOUND=42, EM0A_COUNTER_FINISH };

@@ -109,7 +109,11 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     static const struct {strike hit;unsigned rank,heat,variant;} fast[]={
         {{0x1ac,28,0x902,196},5,1,0},{{0x1b40,28,0x901,196},5,1,1},
         {{0x1b40,28,0x901,196},2,1,0},{{0x1b40,27,0x901,559},5,0,1},
-        {{0x144,19,0x940,529},5,0,0}
+        {{0x144,19,0x940,529},5,0,0},
+        /* EM14 and EM15 retain different 221718 pairs. On the last
+         * EM15 contact the next cursor has already crossed frame 56. */
+        {{0x1b24,16,0x900,618},5,0,0},{{0x138,44,0x9c0,618},5,0,0},
+        {{0x138,55,0x9c2,618},5,0,0}
     };
     enum { ATTACK=14, HIGH=ATTACK+2*sizeof(attacks)/sizeof(*attacks),
            STUN=HIGH+2*sizeof(fast)/sizeof(*fast) };
@@ -152,7 +156,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         }else if(trial>=ATTACK){
             const strike test=high?fast[index].hit:attacks[(trial-ATTACK)/2];
             const unsigned row=test.row;
-            if(row==0x1b24&&stamp)continue;
+            if((row==0x1b24&&stamp)||(row==0x138&&!stamp))continue;
             const float sample=(float)test.sample;
             /* EM04 high-rank 1AC and 1B40 advance at different rates. */
             float rate=1;
@@ -164,7 +168,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
             next=sample+rate;
             gh_actor_motion_call attack={0};
-            memcpy(p+0x2f4,&(uint32_t){row==0x1b4c?0x4b00:row==0x1b40?0x01001700:row==0x1250?0x0101:row==0x1b24?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
+            memcpy(p+0x2f4,&(uint32_t){row==0x1b4c?0x4b00:row==0x1b40?0x01001700:row==0x1250?0x0101:(row==0x1b24||row==0x138)?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
             m->b.sound=twin_attack_sample_sound;m->b.sound_context=live.model;
             CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(resource.bytes+row),
                 word(resource.bytes+row+(high?8:4)),0,row==0x1b40?3:row==0x1250?2:10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
@@ -172,6 +176,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
             memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
+            if(row==0x138){
+                memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+                if(test.flags&2)memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+            }
             if(row==0x1b4c){
                 CHECK(m->motion.offset==0x4f3b40&&m->sequence_offset==0x4f5c00&&!ended);
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
@@ -206,8 +214,20 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 *key[k]^=1;
             }
         }
-        memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
         const unsigned rank=high?fast[index].rank:thrust?2:1;
+        if(high&&word(p+0x2f4)==0x11600){
+            CHECK(gh_twin_amplified_combo(m,p,stamp)&&!gh_twin_amplified_combo(m,p,stamp^1));
+            uint8_t *key[]={p+0x17c3,p+0x41c,p+0x436,p+0x3ac,&m->original_call.release_previous};
+            for(unsigned k=0;k<sizeof(key)/sizeof(*key);k++){
+                gh_enemy202_hit_call reject={0};
+                *key[k]^=1;memcpy(pre,p,n);
+                CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
+                    !reject.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
+                    !memcmp(&init->random,&random,sizeof(random)));
+                *key[k]^=1;
+            }
+        }
+        memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
         gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
         if(thrust&&(result||pc||word(p+0x2f4)!=0x0701))
             fprintf(stderr,"twin thrust status%d pc%08X state%X phase%u hp%u prior%u power%u\n",
