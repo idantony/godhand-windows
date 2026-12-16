@@ -915,7 +915,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     const int flip=(wave4||arena_flip||twin)&&s->pending_ai_pc==0x259a88;
     if(s->pending_ai_pc==0x259a88&&!flip)return stop(s,0x259a88,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!canonical_getup&&!opening&&!r103_arena_em00(&enemy->entry)&&!r102_em00_stamp11(work,p)&&!r102_em00_stamp7_grab(work,p)&&
-       !em0a&&!boss_getup&&!r200&&!wave4&&!registered_em00_wall_getup(s,p))
+       !em0a&&!arena_flip&&!boss_getup&&!r200&&!wave4&&!registered_em00_wall_getup(s,p))
         return stop(s,0x257948,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
         if(p[0x2f6]>1)s->substate67_stage=ATTACK;

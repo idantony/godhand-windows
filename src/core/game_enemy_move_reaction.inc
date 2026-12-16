@@ -248,7 +248,13 @@ static int registered_md2_square_input(const gh_enemy202_move *s,const uint8_t *
        !isfinite(number(word(p+0x17cc)))||!(number(word(p+0x17cc))>0)||
        s->enemy->timers.held||s->enemy->timers.room_weapon_handle||s->enemy->timers.room_weapon_stage)return 0;
  }
- const int amplified=(half(p+0x3ac)&0x100u)&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0xc5c);
+ /* The interrupted 21A538 attack still owns C1 at 24C0F0. Only
+  * the sampled early overlap of SEQ8000, 800 and 100 is amplified. */
+ const int early=!arena&&s->runtime.entry->b.work->room==0x105&&half(p+0x3ac)==0x8900&&
+    word(p+0x17b4)==6&&((word(p+0x16d0)==0x04200202u&&bound_recovery_row(s,0x8e4))||
+    (word(p+0x16d0)==0x04200002u&&bound_recovery_row(s,0x8cc)));
+ const int amplified=(half(p+0x3ac)&0x100u)&&completed_registered_motion_call(s,0,10,0)&&
+    (bound_recovery_row(s,0xc5c)||early);
  const int stunned=!(half(p+0x3ac)&0x100u)&&isfinite(number(word(p+0x17cc)))&&
     number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
     completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0xadc);

@@ -1974,11 +1974,19 @@ static int arena_md2_recovery_actor(const gh_enemy202_move *s,const uint8_t *p,s
 static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
 {
  const gh_actor_motion *m=s->runtime.motion;
- if(!arena_md2_recovery_actor(s,p,0xb3c))return 0;
+ /* 443170 dispatches on 20A for both EM04 in the arena and EM02
+  * in R105. Only the latter's ABC fall is established here. */
+ const gh_enemy_entry *e=s->runtime.entry;
+ const int placed=s->enemy&&e==&s->enemy->entry&&e->b.work&&e->b.work->room==0x105&&
+    e->object.view.bytes==p&&m==&s->enemy->motion.motion&&m->b.model==&e->initialize.model.model&&
+    m->b.model->motion_owner==m&&m->b.work==e->b.work&&m->b.resource_bytes>=0xb3c&&
+    !invalid_registered_motion_witness(s)&&gh_actor_motion_registered_em0a_resource(&m->b)&&
+    gh_enemy_entry_model_has_registered_resource(m->b.model)&&positive_hp(p)&&p[0x17c3]<=1;
+ if(!placed&&!arena_md2_recovery_actor(s,p,0xb3c))return 0;
  if(!tail){
   if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7])return 0;
   if(!p[0x2f6])return arena_md2_fall_flip(s,p)||
-     (word(p+0x17b4)==20&&word(p+0x17ac)==half(p+0x54a)&&
+     (!placed&&word(p+0x17b4)==20&&word(p+0x17ac)==half(p+0x54a)&&
       (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
  }
  return m->complete&&m->motion.size==m->b.resource_bytes&&!m->start_frame_bits&&m->blend_frames==3&&

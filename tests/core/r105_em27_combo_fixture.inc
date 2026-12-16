@@ -448,6 +448,48 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    enemy->entry.published=0;C(!gh_effect_stamp19_death_part_is_bound(&dust));enemy->entry.published=1;
    C(gh_effect_stamp19_death_part_is_bound(&dust));
   }
+  gh_game_mt expected=b->entry.init->random;uint32_t draw;
+  uint8_t *score=enemy->entry.b.save.bytes+0x1c;
+  const uint32_t old_score=word(score);
+  memcpy(score,&(uint16_t){1000},2);
+  turn_release_probe release={0};
+  m->b.effect=turn_release;m->b.context=&release;
+  stamp9_6b_sound_probe cue={0};
+  m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&cue;
+  put(a+0x16d4,0x08000000);put(a+0x5f0,0);put(a+0x17cc,0);put(a+0x104,0);
+  if(triangle){
+   gh_actor_motion_call fall={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource->bytes+0xabc),
+     word(resource->bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   m->sequence_time=12;put(a+0x41c,0x41400000);put(a+0x430,0x41500000);put(a+0x3ac,0x20c);
+   put(a+0x2f4,0x1401);put(a+0x548,(112u<<16)|148);put(a+0x17ac,124);put(a+0x17b4,12);
+   put(a+0x54c,0x40a00000);
+  }
+  m->original_call.blend_frames++;
+  gh_enemy202_move stale={.stage=8};
+  C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elfBytes)&&stale.frontier==0x24c0f0&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.blend_frames--;
+  gh_enemy202_move move={.stage=8};
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(!triangle){
+   cue.pause=1;
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x2cba48&&
+     cue.calls==1&&m->motion.offset==word(resource->bytes+(draw&1?0x9d0:0x9d8))&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   cue.pause=0;
+   uint32_t delay,short_wait;
+   C(!gh_game_mt_next_0030f348(&expected,&delay)&&!gh_game_mt_next_0030f348(&expected,&short_wait));
+  }
+  const int response=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+  if(move.frontier!=0x26ef60)fprintf(stderr,"MD2 reply row%X rc%d pc%X stage%u state%X selector%u\n",
+     row,response,move.frontier,move.substate67_stage,word(a+0x2f4),a[0x17b8]);
+  C(response&&move.frontier==0x26ef60&&m->original_call.complete&&m->original_call.release_previous);
+  if(triangle)C(m->motion.offset==word(resource->bytes+0xb2c)&&m->sequence_offset==word(resource->bytes+0xb30)&&
+      m->blend_frames==3&&m->flags==2*(draw&1u)&&a[0x17c3]==(draw&1u));
+  else C(cue.calls==2);
+  C(!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  put(score,old_score);
   goto release_contact;
  }
  if(placed){

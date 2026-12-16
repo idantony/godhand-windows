@@ -726,7 +726,9 @@ static int registered_default_flip_motion(const gh_actor_motion_bindings *b,
     !gh_enemy_entry_model_is_registered(b->model))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=b->model->root.bytes;
- if(b->work->room==0x103&&rd(p+0x564)==0x20a&&rd(p+0x2f4)==0x1401u&&
+ if((b->work->room==0x103||(b->work->room==0x105&&gh_actor_motion_registered_em0a_resource(b)&&
+     gh_enemy_entry_model_has_registered_resource(b->model)))&&
+    rd(p+0x564)==0x20a&&rd(p+0x2f4)==0x1401u&&
     gh_effect_registered_em0a_charge_owner(b->model,&entry->object.view)){
   const size_t row=half(p+0x3ac)&0x200u?0xb2c:0xb34;
   return p[0x17c3]==1&&b->work==entry->b.work&&b->resource==entry->resource.bytes&&
