@@ -2316,7 +2316,11 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
     return heat&&word(p+0x16d0)==0x04300002u&&md2_heat_critical_sample(m,p,body->bytes);
  /* 21D194 can replace the selected attack with 8E4 for either
   * placement. The transform bit does not select the attack. */
- if((word(p+0x16d0)&~0x200u)!=0x04200002u)return 0;
+ /* A counter may already have set 100 on the same 8E4 attack. */
+ const unsigned behavior=word(p+0x16d0);
+ if((behavior&~0x200u)!=0x04200002u)
+    return behavior==0x04200102u&&!heat&&registered_md2_player_contact(enemy,body,player)&&
+        arena_motion_sample(m,p,0x8e4,10,7,0x8900);
  if(heat)return md2_heat_critical_sample(m,p,body->bytes);
  if(!registered_md2_player_contact(enemy,body,player))return 0;
  return arena_motion_sample(m,p,0x8e4,10,7,0x8900)||

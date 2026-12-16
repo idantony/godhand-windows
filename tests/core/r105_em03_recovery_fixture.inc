@@ -170,7 +170,7 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
    if(counter.frontier!=0x26ef60)fprintf(stderr,"MD1 counter i%u pc%X stage%u\n",i,counter.frontier,counter.substate67_stage);
    C(rc&&counter.frontier==0x26ef60&&word(a+0x2f4)==0x17000&&
      m->motion.offset==word(m->b.resource+0x3ac)&&m->sequence_offset==word(m->b.resource+0x3b0)&&
-     m->original_call.flags==2*(i&1)&&m->original_call.start_frame_bits==0x40000000u&&
+     m->original_call.flags==(front?0:2*(i&1))&&m->original_call.start_frame_bits==0x40000000u&&
      m->original_call.blend_frames==2&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    const unsigned combo=i==3;
    put(a+0x2f4,combo?0x1600:0x1500);put(a+0x3ac,0x10);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);

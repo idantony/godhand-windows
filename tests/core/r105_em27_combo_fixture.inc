@@ -173,6 +173,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(md2_recoil)sample=(interrupted){0x10101,triangle?124:136,148,triangle?12:6,triangle?29:10};
  if(row==0x9b0)sample=(interrupted){0x10001,120,128,4,13};
  if(row==0x9c0)sample=(interrupted){0x10001,128,136,4,10};
+ const int counter_attack=row==0x8e4&&md2_fifth&&!md2_heat&&triangle;
+ if(counter_attack)sample=(interrupted){0x11500,52,76,12,29};
  if(md2_exhaust)sample=mirror?(interrupted){0x10101,4,28,12,29}:(interrupted){0x10101,28,52,12,29};
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
  if(md2_landing)sample=(interrupted){0x10701,76,124,24,29};
@@ -184,7 +186,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x8e4&&giving)sample=(interrupted){0x11500,124,148,12,29};
  if(airborne)sample=(interrupted){0x11500,74,0,0,0};
  if(projectile)sample=md2_idle?(interrupted){0x10000,124,148,12,0}:(interrupted){0x11500,50,50,12,0};
- const uint32_t behavior=projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:giving?0x04300002:md2_idle?0x04200602:(row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ const uint32_t behavior=counter_attack?0x04200102:projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:giving?0x04300002:md2_idle?0x04200602:(row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
  const uint32_t status_bits=md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_landing||md2_idle||md2_recoil||row==0xb2c)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
@@ -1123,6 +1125,22 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!hit.reacted&&hit.phase==5&&
     sound.calls==2&&a[0x17bf]==draw%3&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   C(word(a+0x16e8)==pressure);
+  if(late_guard){
+   /* After the defeat, another kick can replace saved HP with zero.
+    * The completed fall owns the landing when the manager is busy. */
+   gh_actor_motion_call down={0};put(a+0x570,0xffff);
+   put(a+0x2f4,0x10701);put(a+0x16d0,0x04201102);put(a+0x16d4,0x08000000);
+   put(a+0x548,74);put(a+0x17ac,0);put(a+0x17b4,12);a[0x17c3]=0;
+   C(!gh_actor_motion_call_open_parameters_002a8578(&down,m,&m->b,word(resource->bytes+0x5e0),
+      word(resource->bytes+0x5e4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&down)&&down.complete);
+   put(a+0x3ac,0x208);m->sequence_time=33;put(a+0x41c,0x42040000);put(a+0x430,0x42080000);
+   gh_game_init_state *init=b->entry.init;init->enemies[0x53e]=6;
+   gh_enemy202_move landed={.stage=8,.dispatch_pc=0x24c0f0};
+   const int ended=gh_enemy202_move_00208be0(&landed,enemy,&player,elf,elfBytes);
+   if(landed.frontier!=0x26ef60)fprintf(stderr,"MD1 landing wait %X phase%u state%X wait%u\n",landed.frontier,landed.state1_phase,word(a+0x2f4),init->enemies[0x53e]);
+   C(ended&&landed.frontier==0x26ef60&&word(a+0x2f4)==0x102&&init->enemies[0x53e]==5&&
+      !landed.pending_transform_resource&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
   printf("PASS R105 stamp %u %X sampled guard restores power %u, retains timer, retries 7C and resets once\n",stamp,row,power);
   goto release_contact;
  }

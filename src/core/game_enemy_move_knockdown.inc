@@ -1,4 +1,5 @@
 static int registered_unarmed_fall(const gh_enemy202_move *,const uint8_t *);
+static int registered_default_fall_call(const gh_enemy202_move *,const uint8_t *);
 
 /* Original 253DE8 and 254450 use the same lethal landing selection. */
 static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uint8_t *p)
@@ -14,7 +15,8 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
        /* 25FE98 has no dependency test. The issued 5E0/5E8 owns
         * a lethal MD0/MD1 landing after its Give packet has expired. */
        (registered_md2_knockdown(s,p)||registered_room363_fall(s,p)||
-        (s->wait_resource.owner&&registered_unarmed_fall(s,p)))&&
+        (s->wait_resource.owner&&registered_unarmed_fall(s,p))||
+        (registered_default_zero_hp_fall(s,p)&&registered_default_fall_call(s,p)))&&
        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){
         enemy_decision(p,2,1,0);
         return GH_ACTOR_MOTION_OK;
