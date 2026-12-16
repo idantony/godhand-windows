@@ -65,7 +65,20 @@ struct QAR100PadTape {
         // Room transitions can span thousands of ticks with only a few Moves.
         // Do not consume a row in a cutscene, on death or in an unexpected room.
         if(!opening&&(!sampled_moves||!snapshot.player_hp||snapshot.player_state[0]==2))return pad;
-        if(!saw_ev01||snapshot.event_state)return pad;
+        // EV04 finishes in the R002 save menu. Its controls can span many
+        // ticks on one player Move. Start the tape offset only when the
+        // original menu is ready. Never synthesize a choice or a button.
+        if(snapshot.current_room==2&&snapshot.save_map_active){
+            const unsigned phase=snapshot.save_map_phase,choice=snapshot.save_map_selected;
+            if(phase!=menu_phase||choice!=menu_choice){
+                menu_phase=phase;menu_choice=choice;
+                std::fprintf(stderr,"QA_ROOM_MENU {\"tick\":%llu,\"move\":%llu,\"room\":2,"
+                    "\"phase\":%u,\"choice\":%u,\"event_state\":%u,\"ready\":%u}\n",
+                    (unsigned long long)snapshot.ticks,(unsigned long long)snapshot.player_updates_completed,
+                    phase,choice,unsigned(snapshot.event_state),unsigned(snapshot.scene_frame_ready));
+            }
+            if(!saw_ev01||phase!=5||!snapshot.scene_frame_ready)return pad;
+        }else if(!saw_ev01||snapshot.event_state)return pad;
         const uint64_t move=snapshot.player_updates_completed;
         if(last_sample!=move)ticks_at_move=0;
         while(next<samples.size()&&samples[next].move<move)++next;
@@ -139,6 +152,7 @@ private:
     std::vector<Sample> samples;
     size_t next=0;
     bool saw_ev01=false;
+    unsigned menu_phase=UINT32_MAX,menu_choice=UINT32_MAX;
     uint64_t ticks_at_move=0;
     uint64_t last_sample=UINT64_MAX,sampled_moves=0,deaths[2]={};
     uint32_t handles[2]={},room_flags=0;

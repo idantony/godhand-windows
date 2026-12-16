@@ -74,6 +74,23 @@ int wmain(int argc, wchar_t **argv)
     if (extended.sample(state).buttons) return 14;
     ++state.player_updates_completed;
     if (routed.sample(state).buttons) return 15;
+    state.player_updates_completed = 104;
+    state.current_room = 2;
+    state.event_state = 1;
+    if (routed.sample(state).buttons) return 16;
+    state.save_map_active = 1;
+    state.save_map_phase = 4;
+    state.scene_frame_ready = 1;
+    if (routed.sample(state).buttons) return 17;
+    state.save_map_phase = 5;
+    state.scene_frame_ready = 0;
+    if (routed.sample(state).buttons) return 18;
+    state.scene_frame_ready = 1;
+    if (routed.sample(state).buttons != 2 || routed.sample(state).buttons) return 19;
+    state.save_map_selected = 1;
+    if (routed.sample(state).buttons != 4096 || routed.sample(state).buttons) return 20;
+    ++state.player_updates_completed;
+    if (routed.sample(state).buttons) return 21;
     return 0;
 }
 '''
@@ -109,10 +126,12 @@ class PadTapeTests(unittest.TestCase):
             opening = row + ",0,0,256"
             continuation = [f"{tick},102,512,0,0,0,0,1,{left},{right},261"
                             for tick, left, right in ((15, 31, 255), (16, 0, 0), (17, 0, 0), (18, 255, 64))]
+            menu = [f"{tick},104,{buttons},0,0,0,0,1,0,0,2"
+                    for tick, buttons in ((20, 2), (21, 0), (22, 4096), (23, 0))]
             rows = [
                 ("legacy.csv", HEADER, [row]),
                 ("扳机.csv", extended, extended_rows),
-                ("route.csv", routed, [opening, *continuation]),
+                ("route.csv", routed, [opening, *continuation, *menu]),
                 ("no-start.csv", routed, continuation),
                 ("same-move.csv", routed, [opening, continuation[0].replace(",102,", ",100,")]),
                 ("negative-room.csv", routed, [opening, continuation[0].replace(",261", ",-1")]),
@@ -129,7 +148,8 @@ class PadTapeTests(unittest.TestCase):
                 inputs.append(str(path))
             result = subprocess.run([str(exe), *inputs], capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stderr.count("QA_ROOM_PAD_STATE "), 4)
+            self.assertEqual(result.stderr.count("QA_ROOM_PAD_STATE "), 8)
+            self.assertEqual(result.stderr.count("QA_ROOM_MENU "), 3)
             self.assertEqual(result.stderr.count("QA_R100_PAD_STATE "), 3)
 
 
