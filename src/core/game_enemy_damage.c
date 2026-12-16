@@ -5125,6 +5125,22 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
 /* 430E5C sends Give12 to 20B05C. 20B190 restores saved HP.
  * Both unarmed guards restore even when Take temporarily clamped HP
  * to zero. Keep the separate attached profile nonlethal. */
+/* 20CB18 samples selector one before 20CC08 rejects Give07/12.
+ * 20B168 makes a separate unit draw for rank three and above. */
+static gh_actor_motion_status guard_timer_roll(gh_game_init_state *init,uint8_t *p,
+    unsigned rank,int probe,uint32_t *frontier)
+{
+    gh_game_mt random=init->random;
+    uint32_t draw;
+    if(probe&&gh_game_mt_next_0030f348(&random,&draw))return stop(frontier,0x31cfe0);
+    if(rank>=3){
+        if(gh_game_mt_next_0030f348(&random,&draw))return stop(frontier,0x31d000);
+        if(gh_frame_unit_bits_0030f518_word(draw)<=0x3f000000u)put(p+0x173c,0);
+    }
+    init->random=random;
+    return GH_ACTOR_MOTION_OK;
+}
+
 static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
     const gh_title_player_view *player,unsigned rank,int resumed)
 {
@@ -5153,10 +5169,13 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         !entry->request.dependency_flags&&!enemy->timers.held&&!enemy->timers.loose&&
         !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&
         (word(p+0x16d0)&~0x100u)==0x04202402u;
-    return (guard_md1||(rank==1&&word(p+0x16d0)==0x04202402u))&&
+    const int placed_guard=rank==3&&placed&&p[0x17bc]==1&&p[0x17bd]==1&&
+        half(p+0x3ac)==0xc0&&word(p+0x16d0)==0x04202402u;
+    return (guard_md1||placed_guard||(rank==1&&word(p+0x16d0)==0x04202402u))&&
         (resumed?state==0x01006900u:(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d4)==0x08000000u&&
-        p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&(!resumed||number(p+0x173c)>0)&&
+        p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&
+        (!resumed||number(p+0x173c)>0||(placed_guard&&!word(p+0x173c)))&&
         registered_player_take(enemy,body,player,(md1||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
@@ -6988,9 +7007,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                  * the selector 1 draw. Give07/12 fail at 20CC08.
                  * At ranks 1/2, 274238 retains 173C and the 7C cue
                  * precedes the single reset draw at 20B1C0. */
-                uint32_t draw;
-                if(!em27_guard&&gh_game_mt_next_0030f348(&body->state->random,&draw))
-                    return stop(frontier,0x31cfe0);
+                const gh_actor_motion_status roll=guard_timer_roll(body->state,p,rank,!em27_guard,frontier);
+                if(roll)return roll;
                 restore_counter_hp(p);
                 if(ordinary_guard){
                     call->phase=ORDINARY_GUARD_CUE;
@@ -7140,18 +7158,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 if(timer>0){
                     /* 20CAC8 draws for probe 1, then rejects effect12 before
                      * the timed 274238 counter is restarted. */
-                    gh_game_mt random=body->state->random;
-                    uint32_t draw;
-                    if(p[0x17bc]==1&&gh_game_mt_next_0030f348(&random,&draw))
-                        return stop(frontier,0x31cfe0);
-                    if(rank>=3){
-                        if(gh_game_mt_next_0030f348(&random,&draw))return stop(frontier,0x31d000);
-                        const uint32_t fraction=gh_frame_unit_bits_0030f518_word(draw);
-                        float roll;
-                        memcpy(&roll,&fraction,sizeof(roll));
-                        if(roll<=0.5f)put(p+0x173c,0);
-                    }
-                    body->state->random=random;
+                    const gh_actor_motion_status roll=guard_timer_roll(body->state,p,rank,p[0x17bc]==1,frontier);
+                    if(roll)return roll;
                     restore_counter_hp(p);
                     p[0x2f4]=p[0x2f6]=0;
                     p[0x2f5]=0x69;

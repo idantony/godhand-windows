@@ -110,7 +110,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
 }
 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000, CASE_EXHAUST=0x10000, CASE_REINFORCEMENT=0x20000 };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000, CASE_EXHAUST=0x10000, CASE_REINFORCEMENT=0x20000, CASE_RANK3=0x40000 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
@@ -118,13 +118,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int indirect=(contact.counter&CASE_INDIRECT)!=0;
  const int mirror=(contact.counter&CASE_MIRROR)!=0;
  const int obscured=(contact.counter&CASE_OBSCURED)!=0;
- const unsigned rank=contact.counter&CASE_RANK2?2u:1u;
+ const unsigned rank=contact.counter&CASE_RANK3?3u:contact.counter&CASE_RANK2?2u:1u;
  const int dim=(contact.counter&CASE_DIM)!=0,placed_entry=(contact.counter&CASE_PLACED)!=0;
  const int md2_heat=(contact.counter&CASE_HEAT)!=0;
  const int md2_fifth=(contact.counter&CASE_MD2_FIFTH)!=0;
  const int md2_exhaust=(contact.counter&CASE_EXHAUST)!=0;
  const int reinforcement=(contact.counter&CASE_REINFORCEMENT)!=0;
- contact.counter&=~(CASE_REINFORCEMENT|CASE_EXHAUST|CASE_MD2_FIFTH|CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
+ contact.counter&=~(CASE_RANK3|CASE_REINFORCEMENT|CASE_EXHAUST|CASE_MD2_FIFTH|CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
@@ -1255,8 +1255,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if((stamp<2&&!placed_dodge)||late_guard||exchanged_guard){
   const int lethal=stamp==1&&frame==27;
   const int street_guard=row==0x7c4&&rank==2&&!late_guard;
-  const uint32_t before=street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
-  const uint32_t timer=street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
+  const uint32_t before=rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
+  const uint32_t timer=rank==3?1075024728u:street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
   put(a+0x2f4,stamp&&!lethal?0x01016900:0x00016900);
   put(a+0x548,(before<<16)|(exchanged_guard?322:74));put(a+0x16d0,late_guard?0x04202502:0x04202402);
   if(exchanged_guard){put(a+0x17ac,before);put(a+0x17b4,triangle?12:3);}
@@ -1298,14 +1298,19 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(pc!=0x2cba48)fprintf(stderr,"R105 hit MD%u guard rc%d pc%X phase%u flags%X hp%u owner%u\n",
    stamp,rc,pc,hit.phase,word(a+0x3ac),word(a+0x548)>>16,enemy->entry.request.object_kind);
   if(!exchanged_guard)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  uint32_t retained_timer=timer;
+  if(rank==3){
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if((float)(draw>>1)*0x1p-31f<=0.5f)retained_timer=0;
+  }
   C(rc&&pc==0x2cba48&&sound.calls==1&&sound.program==0x7c&&!sound.bank&&
     word(a+0x2f4)==0x01006900&&word(a+0x17ac)==before&&word(a+0x17b4)==power&&
-    word(a+0x548)>>16==before&&word(a+0x173c)==timer&&
+    word(a+0x548)>>16==before&&word(a+0x173c)==retained_timer&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   /* The reinforcing MD1 has pressure selector 1 (rank 3+).
    * Only the exchanged EM27 uses selector 2 in these rank-two cases. */
   if(rank==2)C(a[0x17bd]==(late_guard||street_guard?1:2));
-  const unsigned pressure=rank==2&&a[0x17bd]==2?(triangle?20u:5u):0u;
+  const unsigned pressure=rank==3?20u:rank==2&&a[0x17bd]==2?(triangle?20u:5u):0u;
   C(word(a+0x16e8)==pressure);
   put(a+0x17b4,power+1);
   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x274238&&sound.calls==1&&
