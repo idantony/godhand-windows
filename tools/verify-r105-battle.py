@@ -329,16 +329,16 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                 (spawned if tag == b"QA_TRANSFORM_REQUEST" else created).append(json.loads(payload))
                 continue
             if (require_first_defeat or r102_order) and tag in (b"QA_R102_ROOM_POST", b"NATIVE_ENEMY_ROSTER", b"NATIVE_ENEMY_STATE"):
-                entry = json.loads(payload)
-                if entry["room"] == 0x102:
-                    t = entry["tick"]
+                row = json.loads(payload)
+                if row["room"] == 0x102:
+                    t = row["tick"]
                     if tag == b"NATIVE_ENEMY_STATE":
-                        require(entry["handle"] not in rows102[t], "duplicate R102 actor")
-                        rows102[t][entry["handle"]] = entry
+                        require(row["handle"] not in rows102[t], "duplicate R102 actor")
+                        rows102[t][row["handle"]] = row
                     else:
                         group = room102 if tag == b"QA_R102_ROOM_POST" else roster102
                         require(t not in group, "duplicate R102 frame")
-                        group[t] = entry
+                        group[t] = row
             if tag == b"QA_ROOM_MENU":
                 menu.append(json.loads(payload))
             if tag not in (b"QA_NATIVE_STATE", b"NATIVE_ENEMY_ROSTER", b"NATIVE_ENEMY_STATE",
@@ -466,7 +466,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         require(walk and walk in room102, "missing R102 entry for battle")
         defeat = first_defeat(room102, roster102, rows102, walk, stop)
     gate = check_street_gate(gate_events, room102, rows102, samples, credited, last_street) if r102_gate else None
-    wave = None
+    entry = wave = None
     if r103_entry:
         require(arena and arena in rosters103, "missing R103 arrival")
         epoch = room102[walk]["epoch"]
