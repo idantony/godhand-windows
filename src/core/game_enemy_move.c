@@ -12146,6 +12146,8 @@ static int registered_unarmed_em0a_grab(const gh_enemy202_move *s,const uint8_t 
      * Require the C5C receipt when 234D30 resumes after selection. */
     const gh_enemy_entry *entry=s->runtime.entry;
     const int arena=s->enemy&&entry==&s->enemy->entry&&entry->object.view.bytes==p&&
+        entry->b.work&&entry->b.work->room==0x103&&entry->request.object_kind==0x204&&
+        !s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage&&
         s->runtime.motion==&s->enemy->motion.motion&&positive_hp(p)&&!word(p+0x6ec)&&
         !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers)&&
         gh_effect_registered_em0a_charge_owner(&entry->initialize.model.model,&entry->object.view);

@@ -6439,6 +6439,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         ((triangle&&r105_guard_kick(enemy,body,player,0))||
          (effect==7&&r105_guard_square(enemy,body,player,0)));
     const int r105_pressure=r105_second_rank&&(r105_square||expired_em27||em27_guard||interrupted_kick||em27_kick);
+    /* 20A7B8 selects the rank-three threshold for the original MD2
+     * selector one. The live wide kick keeps its row until 20B528. */
+    const int md2_pressure=rank==3&&triangle&&effect==0x12&&word(p+0x2f4)==0x14500u&&
+        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
+        half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
+        registered_r103_md2_take_owner(enemy,body,player)&&
+        arena_motion_sample(&enemy->motion.motion,p,0x8f0,10,4,0x800);
+    const int pressure_cue=r105_pressure||md2_pressure;
     const int selector_two_pressure=r105_pressure||card_triangle||card_turn||
         card_exhaustion||card_activation||(effect==7&&registered_card_square_motion(enemy,p));
     if(card_triangle&&call->phase<5){
@@ -6763,14 +6771,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             const uint32_t total=word(p+0x16e8)+increase;
             if(increase)put(p+0x16e8,total);
             if((int32_t)total>200){
-                if(!r105_pressure){call->phase=14;return stop(frontier,0x26ecd0);}
+                if(!pressure_cue){call->phase=14;return stop(frontier,0x26ecd0);}
                 call->phase=PRESSURE_CORE_SOUND;
             }
         }
         if(call->phase!=PRESSURE_CORE_SOUND)call->phase=3;
     }
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
-        if(!r105_pressure||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
+        if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
+           (md2_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
             return stop(frontier,0x26ecd0);
         const gh_actor_motion_status status=finish_pressure_0026ecd0(call,enemy,rank,3,frontier);
