@@ -3344,6 +3344,39 @@ static gh_actor_motion_status enemy_receive_sound(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
+enum { PRESSURE_CORE_SOUND = 40, PRESSURE_LOCAL_SOUND };
+
+/* 26ED68 emits CORE F7 and then 1595F0(actor)+14 in the actor bank.
+ * 445C10 selects 150 ticks for ranks 1/2, 300 for ranks 3..5.
+ * A paused cue must finish before 26EE10 clears either counter. */
+static gh_actor_motion_status finish_pressure_0026ecd0(gh_enemy202_hit_call *call,
+    gh_enemy_actor *enemy,unsigned rank,unsigned resume,uint32_t *frontier)
+{
+    if(!enemy||!enemy->entry.object.view.bytes)return stop(frontier,0x26ecd0);
+    uint8_t *p=enemy->entry.object.view.bytes;
+    const gh_motion_sound_request *pending=&call->pressure_sound;
+    const int local=call->phase==PRESSURE_LOCAL_SOUND;
+    if(pending->model&&(pending->model!=enemy->motion.motion.b.model||
+       pending->actor!=&enemy->entry.object.view||pending->bank!=local||
+       (uint16_t)pending->program!=(local?(uint16_t)(word(p+0x424)+0x14u):0xf7u)))
+        return stop(frontier,0x2cba48);
+    if (call->phase == PRESSURE_CORE_SOUND) {
+        gh_actor_motion_status status = enemy_receive_sound(call, enemy, 0, 0xf7, frontier);
+        if (status) return status;
+        call->phase = PRESSURE_LOCAL_SOUND;
+    }
+    if (call->phase == PRESSURE_LOCAL_SOUND) {
+        const uint16_t program = (uint16_t)(word(p + 0x424) + 0x14u); /* 1595F0 */
+        gh_actor_motion_status status = enemy_receive_sound(call, enemy, 1, program, frontier);
+        if (status) return status;
+        put(p + 0x16ec, rank >= 3 && rank <= 5 ? 300u : 150u);
+        put(p + 0x16e8, 0);
+        put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) leaves the manager timer alone. */
+        call->phase = resume;
+    }
+    return GH_ACTOR_MOTION_OK;
+}
+
 static int r200_catapult_contact(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
  const gh_title_player_view *source)
 {
@@ -3530,7 +3563,6 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     uint8_t *p = actor->bytes;
     if (!source || !source->bytes || source->size < 0x300)
         return stop(frontier, 0x20a178);
-    enum { PRESSURE_CORE_SOUND = 40, PRESSURE_LOCAL_SOUND };
     const unsigned source_kind = half(source->bytes + 0x2fe);
     const uint32_t power = word(body->bytes + 0x4c);
     const uint16_t effect = half(body->bytes + 0x46);
@@ -3773,21 +3805,9 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             return stop(frontier, 0x1fa010);
         if (call->phase == 1) call->phase = 2;
     }
-    /* 26ECD0 plays both authored cues before clearing pressure. A stalled
-     * sound retains its request and the points already added by 20A178. */
-    if (call->phase == PRESSURE_CORE_SOUND) {
-        gh_actor_motion_status status = enemy_receive_sound(call, enemy, 0, 0xf7, frontier);
-        if (status) return status;
-        call->phase = PRESSURE_LOCAL_SOUND;
-    }
-    if (call->phase == PRESSURE_LOCAL_SOUND) {
-        const uint16_t program = (uint16_t)(word(p + 0x424) + 0x14u); /* 1595F0 */
-        gh_actor_motion_status status = enemy_receive_sound(call, enemy, 1, program, frontier);
-        if (status) return status;
-        put(p + 0x16ec, rank >= 3 && rank <= 5 ? 300u : 150u);
-        put(p + 0x16e8, 0);
-        put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) leaves the manager timer alone. */
-        call->phase = 2;
+    if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
+        const gh_actor_motion_status status=finish_pressure_0026ecd0(call,enemy,rank,2,frontier);
+        if(status)return status;
     }
     if(call->phase==WEST_COUNTER_SOUND||call->phase==WEST_COUNTER_RESET){
         if(!om307&&!scenery_counter_source)return stop(frontier,0x20a178);
@@ -4941,23 +4961,15 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 put(p+0x16e8,points);
             }
             if((int32_t)points>200){
-                if(normal_enemy)call->phase=40; /* Original26ECD0 dep200 voices. */
+                if(normal_enemy)call->phase=PRESSURE_CORE_SOUND; /* Original26ECD0 dep200 voices. */
                 else {put(p+0x16ec,rank>=3?300u:150u);put(p+0x16e8,0);put(p+0x16dc,0);}
             }
         }
         if(call->phase==3)call->phase=DEVIL_DIRECT_COUNTER;
     }
-    if(call->phase==40){
-        gh_actor_motion_status status=enemy_receive_sound(call,normal_enemy,0,0xf7,frontier);
+    if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
+        const gh_actor_motion_status status=finish_pressure_0026ecd0(call,normal_enemy,rank,DEVIL_DIRECT_COUNTER,frontier);
         if(status)return status;
-        call->phase=41;
-    }
-    if(call->phase==41){
-        const uint16_t program=(uint16_t)(word(p+0x424)+0x14u);
-        gh_actor_motion_status status=enemy_receive_sound(call,normal_enemy,1,program,frontier);
-        if(status)return status;
-        put(p+0x16ec,rank>=3?300u:150u);put(p+0x16e8,0);put(p+0x16dc,0);
-        call->phase=DEVIL_DIRECT_COUNTER;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&call->effect==0x2a){
         /* 20D138 returns0. The2A entries of20D398/CD00/D140 return0
@@ -5675,9 +5687,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * stride, idle, grab, dodge or stun. Only the pre-reaction action is
      * eligible here. The 0101 recoil uses its own Take path below. */
     /* Once 257D74 has issued 358 or 368, the same bit-8 arm remains
-     * live through the authored interval. Stun still suppresses the flip. */
+     * live through the authored interval. 20B630 tests stun after the roll. */
     const int rise_kick=triangle&&dependency==0x227&&
-        (((rank==1||(r105_second_rank&&number(p+0x17cc)>0))&&r105_grounded_rise(enemy,p,0x10d01))||
+        (((rank==1||r105_second_rank)&&r105_grounded_rise(enemy,p,0x10d01))||
          (r105_second_rank&&r105_stunned_ground(enemy,p,0)));
     const unsigned pre_hit_hp=call->phase<3?half(p+0x54a):word(p+0x17ac);
     const int lethal_interruption=kick_power==12&&p[0x17bd]==2&&
@@ -6039,9 +6051,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
             if(increase)put(p+0x16e8,total);
-            if((int32_t)total>200){call->phase=14;return stop(frontier,0x26ecd0);}
+            if((int32_t)total>200){
+                if(!r105_pressure){call->phase=14;return stop(frontier,0x26ecd0);}
+                call->phase=PRESSURE_CORE_SOUND;
+            }
         }
-        call->phase = 3;
+        if(call->phase!=PRESSURE_CORE_SOUND)call->phase=3;
+    }
+    if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
+        if(!r105_pressure||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
+           word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
+            return stop(frontier,0x26ecd0);
+        const gh_actor_motion_status status=finish_pressure_0026ecd0(call,enemy,rank,3,frontier);
+        if(status)return status;
     }
     if (call->phase == 14) return stop(frontier,0x26ecd0);
     if (call->phase == 6) return stop(frontier,0x20d2a0);

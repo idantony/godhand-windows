@@ -123,7 +123,7 @@ static gh_player_frame_status paused_motion(void *context,const gh_player_motion
 typedef struct {unsigned calls;int pause;int16_t program;unsigned bank;} stamp9_6b_sound_probe;
 static gh_actor_motion_status stamp9_6b_record_sound(void *context,const gh_motion_sound_request *r,uint32_t *handle,uint32_t *pc){
  stamp9_6b_sound_probe *q=context;C(r&&r->actor&&r->model);q->calls++;q->program=r->program;q->bank=r->bank;
- if(q->pause){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}*handle=q->calls;*pc=0;return GH_ACTOR_MOTION_OK;
+ if(q->pause==1||(q->pause==2&&r->bank==1)){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}*handle=q->calls;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 static void stamp9_6b_reject_fixture(gh_enemy_actor *e,const gh_title_player_view *player,const uint8_t *elf,size_t n,const gh_object_opacity_environment *opacity,const char *label){
  gh_game_mt random=e->entry.b.init->random;uint8_t *a=e->entry.object.view.bytes;
@@ -1239,6 +1239,7 @@ int main(int argc,char**argv){
  static const r105_contact_case contacts[]={
   {0x39c,2,12,CASE_RANK2|1},{0x39c,13,4,CASE_RANK2|CASE_MIRROR|1},
   {0x5e8,47,12,CASE_RANK2|CASE_MIRROR},
+  {0x358,3,12,CASE_RANK2},{0x368,3,12,CASE_RANK2|CASE_MIRROR},{0x368,3,12,CASE_RANK2|CASE_MIRROR|1},
   {0x358,0,12,CASE_RANK2},{0x358,3,12,CASE_RANK2|CASE_MIRROR},
   {0x358,43,12,CASE_RANK2|CASE_MIRROR},{0x368,25,12,CASE_RANK2},
   {0x39c,13,4,4},{0x39c,13,4,5},
