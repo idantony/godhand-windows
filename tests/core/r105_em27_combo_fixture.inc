@@ -137,7 +137,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int md2_finish=(md2_recoil||row==0x918)&&!md2_heat&&!md2_exhaust&&triangle;
  const int late_dodge=placed_entry&&reinforcement&&(recoil||row==0x19c||row==0xb8)&&counter==6;
  const int secondary_evade=late_dodge&&row==0x2e8;
- const int projectile=power==20,md0_projectile=projectile&&row==0x1b8;
+ const int projectile=power==20,md0_projectile=projectile&&(row==0x1b8||(row==0x5e0&&placed_entry));
  const int md4_side=projectile&&(row==0x66c||row==0x674);
  const int md4_walk=md4_side||(projectile&&(row==0x648||row==0x658)),md2_chase=projectile&&row==0x838;
  const int md4_projectile=md4_walk||(projectile&&(turn||row==0x69c)),falling_shot=projectile&&row==0x5e0;
@@ -204,16 +204,16 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x8e4&&giving)sample=(interrupted){0x11500,124,148,12,29};
  if(airborne)sample=(interrupted){0x11500,74,0,0,0};
  if(projectile){
-  if(md0_projectile)sample=(interrupted){0x14200,74,0,0,0};
+  if(falling_shot)sample=(interrupted){0x10701,0,0,12,0};
+  else if(md0_projectile)sample=(interrupted){0x14200,74,0,0,0};
   else if(md2_idle)sample=(interrupted){0x10000,124,148,12,0};
   else if(md2_chase)sample=(interrupted){0x10700,28,52,24,0};
-  else if(falling_shot)sample=(interrupted){0x10701,0,0,12,0};
   else if(md4_side)sample=(interrupted){0x1010900,34,54,20,0};
   else if(turn)sample=(interrupted){0x1010800,54,74,20,0};
   else if(md4_projectile)sample=(interrupted){md4_idle?0x10000:md4_walk?0x10700:0x11500,74,0,0,0};
   else sample=(interrupted){0x11500,50,50,12,0};
  }
- const uint32_t behavior=falling_shot?0x04201102:md4_projectile?(md4_walk?0x24200502:0x24200102):
+ const uint32_t behavior=falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
     md2_chase?0x04200502:md0_projectile?0x24200102:counter_attack?0x04200102:
     projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
     late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
