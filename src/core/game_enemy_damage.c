@@ -4934,8 +4934,12 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
      * 23. The Give pass latches 5FC and clears 400 on the first hit. */
     const int opening=!heated&&valid_rank&&word(p+0x2f4)==0x11700u&&
         !word(p+0x5fc)&&m->sequence_time<23;
-    const int engaged=valid_rank&&
-        (word(p+0x2f4)==0x01011700u||(heated&&word(p+0x2f4)==0x00011700u));
+    /* 230EB0 publishes the thrust before 230EC8 latches 5FC.
+     * Phase one can still have variant zero after the first contact. */
+    const int live_thrust=word(p+0x2f4)==0x11700u&&word(p+0x5fc)==1&&
+        (half(p+0x3ac)&3u)&&m->sequence_time>=23;
+    const int engaged=valid_rank&&(word(p+0x2f4)==0x01011700u||live_thrust||
+        (heated&&word(p+0x2f4)==0x11700u));
     const int thrust=opening||engaged;
     if(thrust&&(!r->file_extent_known||r->file_extent>r->size))return 0;
     /* The owned call and gh_twin_amplified_thrust check the actual

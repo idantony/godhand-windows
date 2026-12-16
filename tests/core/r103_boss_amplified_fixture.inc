@@ -122,6 +122,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x1b40,28,0x901,196},4,1,1},
         {{0x1b40,27,0x901,68},3,0,1},{{0x1b40,28,0x901,68},4,0,1},
         {{0x1b40,26,0x901,427},5,0,1},
+        {{0x1b40,24,0x901,85},3,0,0},
         /* The last 12C sample before SEQ1 already advances the cursor
          * beyond 18. Check the first active sample separately. */
         {{0x12c,0x1.17fff6p+4f,0x940,145},5,1,0},
@@ -231,13 +232,24 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             if(row==0x1b40){
                 if(high&&test.hp==68&&fast[index].heat)CHECK(word(p+0x41c)==0x41dcccce&&word(p+0x430)==0x41e66668);
                 if(high)p[0x2f7]=(uint8_t)fast[index].variant;
-                if(high&&!fast[index].heat&&!fast[index].variant){
+                if(high&&!fast[index].heat&&!fast[index].variant&&test.sample<23){
                     memcpy(p+0x5fc,&(uint32_t){1},4);
                     gh_enemy202_hit_call stale={0};
                     CHECK(gh_enemy202_hit_0020a178(&stale,enemy,&player,5,&pc)&&pc==0x20a4e8&&!stale.phase);
                     memset(p+0x5fc,0,4);
                 }else{
                     memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+                    if(high&&!fast[index].heat&&!fast[index].variant){
+                        /* 230EC8 latched the active thrust even though the
+                         * interrupted move still has variant zero. */
+                        memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+                        memset(p+0x5fc,0,4);
+                        gh_enemy202_hit_call stale={0};memcpy(pre,p,n);
+                        CHECK(gh_enemy202_hit_0020a178(&stale,enemy,&player,fast[index].rank,&pc)&&
+                            pc==0x20a4e8&&!stale.phase&&!memcmp(pre,p,n)&&
+                            !memcmp(&init->random,&random,sizeof(random)));
+                        memcpy(p+0x5fc,&(uint32_t){1},4);
+                    }
                     if(high&&test.sample==26){
                         p[0x16d1]|=8;
                         memset(p+0x16e8,0,4);memcpy(p+0x16ec,&(uint32_t){300},4);
