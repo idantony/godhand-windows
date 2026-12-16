@@ -7,6 +7,28 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 second wave, 2026-12-16
+
+- Use D/room-controls/review.py from W to check the latest CPU bundle,
+  the source revision and the last living update on each route. Pass
+  the batch and --current to require an exact clean checkout. An older
+  milestone may remain valid on its own revision. Read D/room-bundle-345.json
+  (00b335ec). Native tests 29, opening controls five. Matched two CPU
+  New Game traces, 20,940 and 21,705 enemy states.
+- turnHalfV345 has four zero-HP ordinary enemies and the transformed
+  enemy at 306 HP after the last living update 31335. Repeated contact
+  at 31336 paused at 20A178 in the MD4 5E0 fall. riseArcD345 continued
+  after player death at 31471. Never count the cap of 31590 as survival.
+  Windows evidence is still from the earlier 47dbe204 build.
+- For a longer physical controller trial use fork-live.py --extra-moves
+  2000. The launcher preserves the old caps for old inputs. Keep probe
+  logs and launch receipts under D. Do not edit r105-drop.py or its hook
+  while replaying frozen evidence.
+- Batch 344 caught an outdated rejection of R105 item audio and a
+  separate player cue room list. Keep game-enemy-6b-sound in pickup
+  checks alongside game-om-frame, game-om-factory and se-voice. Include
+  an actual out-of-scope room when a previous negative becomes positive.
+
 ## R105 living routes, 2026-12-16
 
 - Use one conversation and one integration tree W. D/room-bundle-330.json

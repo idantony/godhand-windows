@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Second wave on `00b335ec` (CPU replay).** In a run from an empty
+card, four ordinary enemies reached zero HP and the transformed enemy
+had 306 HP left. Gene had 6 HP when a follow-up hit on a falling enemy
+stopped the run. A second route ended in player death. Both matched the
+short replays across 42,645 enemy states. R105 remains uncleared.
+
 **CPU verification on `84fc0685`.** Two New Game runs from empty cards
 matched the shorter R105 combat replays across 37,339 enemy states.
 They stopped at different unimplemented actions. The Windows capture below
@@ -368,6 +374,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**`00b335ec` 版 R105 第二波 CPU 回放。** 从空存储卡开局后，四名普通敌人的
+生命值归零，变身敌人还剩 306 点。玩家剩 6 点血时，回放停在对倒地中敌人的
+追加命中。另一条路线中玩家死亡。两次回放与短回放比对的 42,645 个敌人状态
+均一致。R105 尚未清场。
 
 **`84fc0685` 版 CPU 回放验证。** 两条路线分别从空存储卡开始新游戏，与 R105
 短回放逐项比对，共有 37,339 个敌人状态一致。两条路线分别停在尚未实现的动作上。
