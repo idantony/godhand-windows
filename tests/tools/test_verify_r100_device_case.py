@@ -21,6 +21,33 @@ class DeviceEvidence(unittest.TestCase):
                 VERIFY.verify(case / 'cpu', case)
 
 
+class RoomInputs(unittest.TestCase):
+    def test_post_opening_coverage_and_held_controls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tape, cpu, device = root / 'tape.csv', root / 'cpu.log', root / 'device.log'
+            tape.write_text('tick,move,buttons,left_x,left_y,right_x,right_y,connected,left_trigger,right_trigger,room\n'
+                            '1,2,0,0,0,0,0,1,0,0,256\n15,4,512,0,0,0,0,1,0,255,261\n16,4,0,0,0,0,0,1,0,0,261\n')
+            def sample(i):
+                record = dict(room=261, tick=15+i, move=4, offset=i, hp=18, scene=10+i,
+                              pad=[0 if i else 512, 0, 0, 0, 0, 1, 0, 0 if i else 255])
+                return 'QA_ROOM_PAD_STATE ' + json.dumps(record) + '\n'
+            rows = ''.join(map(sample, range(3)))
+            cpu.write_text(rows)
+            device.write_text(rows)
+            self.assertEqual(VERIFY.compare_room_inputs(tape, cpu, device), dict(moves=1, samples=3, rooms=[261]))
+            device.write_text(rows.replace('512', '513'))
+            with self.assertRaisesRegex(ValueError, 'differs'):
+                VERIFY.compare_room_inputs(tape, cpu, device)
+            cpu.write_text(device.read_text())
+            with self.assertRaisesRegex(ValueError, 'unexpected room'):
+                VERIFY.compare_room_inputs(tape, cpu, device)
+            cpu.write_text(sample(0))
+            device.write_text(sample(0))
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                VERIFY.compare_room_inputs(tape, cpu, device)
+
+
 class SoundExitComparison(unittest.TestCase):
     def compare(self, left, right):
         with tempfile.TemporaryDirectory() as directory:

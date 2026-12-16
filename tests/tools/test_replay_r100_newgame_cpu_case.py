@@ -178,6 +178,24 @@ class ReplayTests(unittest.TestCase):
                 runner.tape_check(path)
 
 
+    def test_room_tape_pins_the_room_of_each_move(self):
+        path, variant = self.root / 'route.csv', self.root / 'variant.csv'
+        header = 'tick,move,buttons,left_x,left_y,right_x,right_y,connected,left_trigger,right_trigger,room\n'
+        opening = '1,2,0,0,0,0,0,1,0,0,256\n'
+        later = '15,4,512,0,0,0,0,1,0,255,261\n'
+        path.write_text(header + opening + later)
+        self.assertEqual(runner.tape_check(path), 2)
+        variant.write_text(header + opening + later.replace('512', '1024'))
+        self.assertEqual(runner.first_control_change(path, variant), 4)
+        variant.write_text(header + opening + later.replace('261', '262'))
+        with self.assertRaises(ValueError):
+            runner.first_control_change(path, variant)
+        for invalid in (later, opening + later.replace('15,4', '15,2'), opening + later.replace('261', '-1'),
+                        opening + later.replace('261', '65536'), opening + later.replace('255', '256')):
+            path.write_text(header + invalid)
+            with self.assertRaises(ValueError):
+                runner.tape_check(path)
+
     def test_pins_read_once_and_detect_source_replacement(self):
         path = self.root / 'iso'
         path.write_bytes(b'fixture-iso')

@@ -33,6 +33,39 @@ def compare_sound_exit(reference, device):
                 polls=len(expected), cpu=expected, device=actual)
 
 
+def compare_room_inputs(tape, reference, device):
+    """Check each requested post-opening Move and the controls held across pauses."""
+    with tape.open(encoding='ascii') as rows:
+        if not rows.readline().rstrip().endswith(',room'):
+            return None
+        cpu.tape_check(tape)
+        controls = {}
+        for line in rows:
+            _, move, *fields, room = map(int, line.split(','))
+            if room != 0x100:
+                controls.setdefault((room, move), []).append(fields)
+
+    def read(path):
+        with path.open('rb') as log:
+            return [json.loads(line.partition(b' ')[2]) for line in log if line.startswith(b'QA_ROOM_PAD_STATE ')]
+
+    samples = read(reference)
+    require(samples == read(device), 'room input differs between CPU and Direct3D')
+    counts = {}
+    last_tick = -1
+    for sample in samples:
+        key = sample['room'], sample['move']
+        offset = counts.get(key, 0)
+        require(key in controls and sample['tick'] > last_tick and sample['offset'] == offset
+                and sample['pad'] == controls[key][min(offset, len(controls[key])-1)],
+                'unexpected room input or pause offset')
+        counts[key] = offset + 1
+        last_tick = sample['tick']
+    require(all(counts.get(key, 0) >= len(values) for key, values in controls.items()),
+            'incomplete room input coverage')
+    return dict(moves=len(counts), samples=len(samples), rooms=sorted({room for room, _ in counts}))
+
+
 def verify(reference, device):
     launch = cpu.read(device / 'launch.json')
     require('--qa-skip-draw-ticks' not in launch['command'], 'diagnostic draw skips cannot verify a full device replay')
@@ -82,6 +115,7 @@ def verify(reference, device):
     audio = compare_sound_exit(reference / 'stderr.log', device / 'stderr.log')
     expected = trace.samples(reference / 'stderr.log')
     actual = trace.samples(device / 'stderr.log')
+    room_inputs = compare_room_inputs(reference / 'pad-tape.csv', reference / 'stderr.log', device / 'stderr.log')
     comparison = trace.compare(expected, actual)
     require(comparison['right_samples'] == comparison['left_samples'] == comparison['shared_updates'] and
             not comparison['first_difference_by_field'] and all(value['initial'] == 0 and
@@ -116,7 +150,7 @@ def verify(reference, device):
             files[path.name] = cpu.digest(path)
     last_player_sample = actual[max(actual)]
     return dict(status='verified-device-replay', build=launch['source_commit'], comparison=comparison,
-                sound_exit_waits=audio,
+                sound_exit_waits=audio, room_inputs=room_inputs,
                 route=launch['route'], last_player_hp=last_player_sample['hp'][0],
                 last_player_sample={key: last_player_sample[key] for key in ('move', 'tick', 'scene', 'hp')},
                 adapter=adapters,

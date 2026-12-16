@@ -54,9 +54,11 @@ def tape_check(path):
                  line[:-1] if line.endswith('\n') else line).split(',') for line in stream)
         header = next(rows, [])
         base = 'tick,move,buttons,left_x,left_y,right_x,right_y,connected'.split(',')
-        if header not in (base, base + ['left_trigger', 'right_trigger']):
+        extended = base + ['left_trigger', 'right_trigger']
+        routed = header == extended + ['room']
+        if header not in (base, extended) and not routed:
             raise ValueError('invalid R100 tape header')
-        last_tick = last_move = -1
+        last_tick = last_move = last_room = -1
         count = 0
         for fields in rows:
             if len(fields) != len(header) or any(re.fullmatch(r'-?[0-9]+', x) is None for x in fields):
@@ -69,9 +71,13 @@ def tape_check(path):
                 raise ValueError('invalid tape ordering/buttons')
             if any(not -32768 <= x <= 32767 for x in rest[:4]) or rest[4] not in (0, 1):
                 raise ValueError('invalid tape axes/connection')
-            if any(not 0 <= x <= 255 for x in rest[5:]):
+            room = rest[-1] if routed else 0x100
+            if (not 0 <= room <= 65535 or (not count and room != 0x100)
+                    or (move == last_move and room != last_room)):
+                raise ValueError('invalid tape room or ambiguous Move')
+            if any(not 0 <= x <= 255 for x in rest[5:7]):
                 raise ValueError('invalid tape trigger')
-            last_tick, last_move = tick, move
+            last_tick, last_move, last_room = tick, move, room
             count += 1
         if not count:
             raise ValueError('empty tape')
@@ -82,7 +88,8 @@ def first_control_change(original, variant):
     """Compare rows of two validated tapes, preserving their sampling timeline."""
     first = None
     with original.open(encoding='ascii') as left, variant.open(encoding='ascii') as right:
-        if left.readline() != right.readline():
+        header = left.readline()
+        if header != right.readline():
             raise ValueError('variant tape must use the reference columns')
         for a, b in zip_longest(left, right):
             if a is None or b is None:
@@ -91,7 +98,7 @@ def first_control_change(original, variant):
                 continue
             old = list(map(int, a.split(',')))
             new = list(map(int, b.split(',')))
-            if old[:2] != new[:2]:
+            if old[:2] != new[:2] or (header.rstrip().endswith(',room') and old[-1] != new[-1]):
                 raise ValueError('variant tape moved a tick or player update')
             if first is None and old[2:] != new[2:]:
                 first = new[1]
