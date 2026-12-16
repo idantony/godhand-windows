@@ -459,7 +459,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(rc||!hit.reacted)fprintf(stderr,"MD4 kick row%X pc%X rc%d phase%u state%X hp%u mode%x selectors%u/%u/%u/%u/%u\n",
     row,pc,rc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x16c4),a[0x17b9],a[0x17ba],a[0x17bb],a[0x17bc],a[0x17bd]);
   C(!rc&&hit.phase==5&&hit.reacted&&word(a+0x17ac)==74&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==62);
-  C(word(a+0x2f4)==0x101&&gh_enemy_md4_melee_sample(enemy));
+  C(word(a+0x2f4)==0x101&&gh_enemy_md4_interrupted_sample(enemy));
   put(a+0x104,0);put(a+0x16d4,0x08000000);
   gh_game_mt expected=b->entry.init->random;uint32_t draw;
   turn_release_probe release={0};m->b.effect=turn_release;m->b.context=&release;
@@ -476,6 +476,20 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(rc&&response.frontier==0x2cba48&&response.state1_phase==8&&response.substate67_motion.complete&&
      m->motion.offset==word(resource->bytes+0x784+8*(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
+  /* The second published contact comes after the hit timer expires. */
+  put(a+0x54c,0);put(a+0x16d0,0x24200002);put(a+0x16d4,0x08000000);
+  put(a+0x2f4,0x10101);put(a+0x16c4,1);put(a+0x760,1072723883);put(a+0x104,1058865866);
+  put(a+0x3ac,0);m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);
+  C(gh_enemy_md4_interrupted_sample(enemy));
+  gh_enemy202_hit_call next={0};
+  m->original_call.candidate_offset++;
+  C(gh_enemy202_hit_0020a178(&next,enemy,&player,rank,&pc)&&pc==0x20a178&&!next.phase&&
+    word(a+0x548)==0x3e004a&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.candidate_offset--;
+  rc=gh_enemy202_hit_0020a178(&next,enemy,&player,rank,&pc);
+  if(rc||!next.reacted)fprintf(stderr,"MD4 repeat row%X pc%X rc%d phase%u state%X hp%u\n",
+    row,pc,rc,next.phase,word(a+0x2f4),word(a+0x548)>>16);
+  C(!rc&&next.phase==5&&next.reacted&&word(a+0x17ac)==62&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==50);
   goto release_contact;
  }
  if(md2_finish){

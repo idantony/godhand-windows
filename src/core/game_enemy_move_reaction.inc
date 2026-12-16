@@ -802,7 +802,7 @@ static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
     if(p[0x2f6]==1)return completed_registered_motion_call(s,0,2,0)&&
         (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c));
     if(p[0x2f6]==3)return completed_registered_motion_call(s,0,2,0x40)&&bound_recovery_row(s,0x540);
-    return (p[0x2f6]==0||p[0x2f6]==2)&&gh_enemy_md4_melee_sample(enemy);
+    return (p[0x2f6]==0||p[0x2f6]==2)&&gh_enemy_md4_interrupted_sample(enemy);
 }
 
 /* Registered default owners share 24DA80's frontal 01/01 entry. */

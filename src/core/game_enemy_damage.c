@@ -311,7 +311,7 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
  if(!ordinary_counter_model(model)||model->root.bytes!=actor||
     (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
     (entry->request.dependency_kind==0x202&&!equipped&&(amplified||room_weapon||
-     (effect!=7&&!(effect==0x12&&(dropped||gh_enemy_md4_melee_sample(enemy))))))||
+     (effect!=7&&!(effect==0x12&&(dropped||gh_enemy_md4_interrupted_sample(enemy))))))||
     word(actor+0x564)!=entry->request.dependency_kind||
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
@@ -1040,7 +1040,7 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
 /* The unarmed pursuit selector in 21A538 shares the original MD1
  * melee pairs. Accept only ordinary samples from the installed attack.
  * The attack can already have been interrupted by the time impact runs. */
-int gh_enemy_md4_melee_sample(const gh_enemy_actor *enemy)
+int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
 {
  if(!enemy||enemy->entry.request.dependency_kind!=0x202||!enemy->entry.object.view.bytes||
     enemy->entry.object.view.size<=0x17c3)return 0;
@@ -1051,6 +1051,10 @@ int gh_enemy_md4_melee_sample(const gh_enemy_actor *enemy)
     enemy->timers.room_weapon_drop_stage||!gh_enemy_entry_model_has_registered_resource(m->b.model)||
     !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     (flags&0x12cu))return 0;
+ /* 24DCD8 owns both front rows. A second Take may arrive before
+  * the counter interval opens or the first recoil has finished. */
+ if(m->blend_frames==2)return !flags&&
+    (arena_motion_sample(m,p,0x784,2,1,0)||arena_motion_sample(m,p,0x78c,2,1,0));
  return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
     arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
     arena_motion_sample(m,p,0x69c,10,5,flags);

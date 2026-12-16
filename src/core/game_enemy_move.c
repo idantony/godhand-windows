@@ -4598,6 +4598,15 @@ static int registered_md1_walk_owner(const gh_enemy202_move *s,const uint8_t *p,
         registered_own_motion_resource(s);
 }
 
+/* 24DA80 hands the same issued pair to 262AA8 and then 21A538.
+ * A stale C1 must be rejected before either consumer draws. */
+static int registered_md1_front_pair(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
+        (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c))&&
+        completed_registered_motion_call(s,0,2,0);
+}
+
 static int registered_md1_idle_walk(const gh_enemy202_move *s,const uint8_t *p,int binding,int choosing)
 {
     if(s->pending_ai_pc!=0x2130c8)return 0;
@@ -5216,9 +5225,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     /* 24E4A8 can decline recovery while the 784/78C front reaction
      * is still bound. 262AA8 then uses the ordinary distance checks. */
     const int md1_front=s->pending_ai_pc==0x24da80&&s->state1_phase==22&&
-        word(p+0x2f4)==0x10101u&&positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
-        (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c))&&
-        completed_registered_motion_call(s,0,2,0);
+        word(p+0x2f4)==0x10101u&&registered_md1_front_pair(s,p);
     /* 213EA8 also calls 262AA8 as its 658 chase enters the near bands. */
     const int chase_choice=s->pending_ai_pc==0x213ea8&&word(p+0x2f4)==0x10700u;
     const int md1_choice=md1_front||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
@@ -10192,7 +10199,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
         if(!registered_md1_walk_owner(s,p,0)&&!registered_pursuit_owner(s,p,2))return 0;
         /* 211C08, 213EA8 and 2147D0 can also select 1500 through
          * 262AA8. Validate the preceding pair before releasing it. */
-        if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)){
+        if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&!registered_md1_front_pair(s,p)){
             /* 2147D0 can hand either sidestep to 262AA8. The issued
              * 66C/674 pair is retained across a denied 21F658 release. */
             if(!completed_registered_motion_call(s,0,10,0))return 0;
