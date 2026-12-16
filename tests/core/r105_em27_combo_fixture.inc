@@ -1189,16 +1189,19 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    if(frame==15||(!(draw&7))==(frame==14))break;
   }
   expected=b->entry.init->random;
+  const unsigned fall_rank=frame==15?3:rank;
+  if(frame==15){put(a+0x16d0,0x24201002);put(a+0x16c4,2);}
   gh_enemy202_hit_call again={0};
   m->original_call.candidate_offset+=4;
-  C(gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&pc==0x20a7e0&&again.phase==3&&
+  C(gh_enemy202_hit_0020a178(&again,enemy,&player,fall_rank,&pc)&&pc==0x20a7e0&&again.phase==3&&
     (word(a+0x548)>>16)==38&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   m->original_call.candidate_offset-=4;
   C(!gh_game_mt_next_0030f348(&expected,&draw));
-  C(!gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&again.phase==5&&
+  C(!gh_enemy202_hit_0020a178(&again,enemy,&player,fall_rank,&pc)&&again.phase==5&&
     again.reacted==!!(draw%6)&&word(a+0x2f4)==(draw%6?0x10701u:0x901u)&&
     (word(a+0x548)>>16)==(draw%6?38:50)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   C(draw%6);
+  if(frame==15)put(a+0x16c4,prior_mode);
   if(frame==15){
    m->sequence_time=13;put(a+0x41c,0x41500000);put(a+0x430,0x41600000);put(a+0x3ac,0x20c);
    put(a+0x2f4,0x1401);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);

@@ -6852,9 +6852,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !half(p+0x54a)&&word(p+0x17b4)==12&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model);
+        /* 20DB14 reads the retained selector after a second contact.
+         * The live MD0 pursuit fall still takes 20DB40's one %6 draw. */
+        const int pursuit_fall=behavior==0x24201002u&&dependency==0x200&&word(p+0x16c4)==2&&
+            rank==3&&live_arena_fall&&canonical_triangle&&
+            registered_default_contact_owner(enemy,p,effect)&&
+            gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
         const int ordinary_fall=(live_arena_fall||clamped_md0_fall)&&canonical_triangle&&source==player&&
-            (rank==1||rank==2)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
-            (behavior==0x04201002u||(behavior==0x24201102u&&dependency==0x200&&
+            (rank==1||rank==2||pursuit_fall)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
+            (behavior==0x04201002u||pursuit_fall||(behavior==0x24201102u&&dependency==0x200&&
               enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
               registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&
             status==0x08000000u&&((live_arena_fall&&attached_fall)||(((dependency==0x203&&enemy->entry.initialize.model.occurrence==1)||
