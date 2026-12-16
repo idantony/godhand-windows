@@ -1345,6 +1345,19 @@ static int transform_recoil_row(const gh_actor_motion_bindings *b,size_t motion,
  return 0;
 }
 
+/* 226EFC issues C1. The frame-zero CORE effect identifies the sequence
+ * for subsequent sound callbacks even if HP or rank has changed. */
+unsigned gh_actor_motion_transform_ranged_effect(const gh_actor_motion *m)
+{
+ if(!bound_zero_start_call(m,10)||(m->flags&~2u))return 0;
+ for(unsigned i=0;i<4;++i){
+  const size_t row=i<2?0x1cd0:0x1cdc;
+  if(registered_transform_pair(&m->b,row,row+4+(i&1)*4,m->motion.offset,m->sequence_offset))
+   return 0x42+i;
+ }
+ return 0;
+}
+
 int gh_actor_motion_bound_transform_fall(const gh_actor_motion *m)
 {
  return bound_zero_start_call(m,5)&&!m->flags&&

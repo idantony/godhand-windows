@@ -5486,20 +5486,10 @@ static int registered_devil_counter_motion(const gh_enemy202_move *s)
  if(half(p+0x2f4)==0x6900&&((p[0x2f6]<=1&&row!=0x1d50)||(p[0x2f6]==3&&row!=0x1d58)))return 0;
  return row!=SIZE_MAX&&c->motion_offset==word(r->bytes+row)&&c->candidate_offset==word(r->bytes+row+4);
 }
-/* 226EFC issues C1. HP and rank select the pair only once, before the
- * attack starts. Its frame-zero CORE request stays with that pair. */
 static unsigned registered_devil_ranged_index(const gh_enemy202_move *s)
 {
-    if(s->pending_ai_pc!=0x2269f0||!registered_devil_resource(s))return 0;
-    const gh_actor_motion *m=s->runtime.motion;
-    const gh_object_view *r=&s->runtime.entry->resource;
-    if(r->file_extent<0x1ce8||(m->flags&~2u)||!runtime_motion_invocation(s,0,10,m->flags,1,1))return 0;
-    for(unsigned i=0;i<4;++i){
-        const unsigned row=i<2?0x1cd0:0x1cdc;
-        if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4+(i&1)*4))
-            return 0x42+i;
-    }
-    return 0;
+    return s->pending_ai_pc==0x2269f0&&registered_devil_resource(s)?
+        gh_actor_motion_transform_ranged_effect(s->runtime.motion):0;
 }
 
 /* 211C08 idle and 213EA8 chase have the same C1/start0/mix10 contract.

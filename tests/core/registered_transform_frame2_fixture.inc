@@ -5,6 +5,7 @@
 #include "registered_transform_retreat_voice_fixture.inc"
 #include "registered_transform_sixb_voice_fixture.inc"
 #include "registered_transform_deflect_step_voice_fixture.inc"
+#include "registered_transform_ranged_voice_fixture.inc"
 #include "registered_transform_held_voice_fixture.inc"
 typedef struct {
  gh_disc *disc;gh_audio_registry *registry;gh_dvd_jobs *dvd;gh_game_cockpit *cockpit;
@@ -117,6 +118,7 @@ static void transform_frame2_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
  printf("PASS transform same-address genuine source generation%llu->%llu: validB refuses pendingA twice/0MT, freshB originaloneMT/onePCM\n",(unsigned long long)source_a.source.generation,(unsigned long long)e->resource.source.generation);
  C(!gh_actor_attached_sound_abort(&f->source)&&!model->sound_borrowers);
  e->b.init->random=before_init;memcpy(a,saved,model->root.size);free(saved);model->motion_owner=&init.motion.motion;
+ verify_transform_ranged_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices);
  verify_transform_retreat_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices,f->registry);
  verify_transform_sixb_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices);
  verify_transform_deflect_step_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices,f->registry);

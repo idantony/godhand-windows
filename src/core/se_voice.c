@@ -72,7 +72,7 @@ struct voice {
  uint8_t sequence_player_cc,sequence_paired_thrust,sequence_linked_turn,sequence_wall_impact;
  uint8_t sequence_em15_combo,sequence_md0_combo5;
  uint8_t sequence_arena_wall;
- uint8_t sequence_transform_wall;
+ uint8_t sequence_transform_wall,sequence_transform_ranged;
  uint8_t borrowed_escape_voice;
  uint8_t sequence_default_grab; /* 1=certified original call, 2=rejected native claim */
  uint16_t default_grab_program;
@@ -3177,10 +3177,10 @@ static int ema2_poison_landing_motion(const gh_actor_model *model)
 /* 251620 and 2519F8 consume the first SEQ record of the two wall clips.
  * Keep the published model/resource generation through deferred playback
  * even when the issuing C1 has already been replaced by recovery. */
-static int transform_wall_voice(const struct voice *v)
+static int transform_sequence_live(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
- if(!v->sequence_transform_wall||!v->source_owner||v->part_index!=-1||
+ if(!v->source_owner||v->part_index!=-1||
     !model||!v->finite_source_known||!gh_enemy_entry_model_is_registered(model))return 0;
  const gh_enemy_entry *e=model->enemy_entry;
  return gh_enemy_entry_has_registered_transform_resource(e)&&
@@ -3194,7 +3194,7 @@ static int core_knockdown_profile(const struct voice *v,int16_t bank,int16_t pro
  if(!v->source_owner||bank||program!=180||v->requested_bank||v->requested_program!=180||
     v->part_index!=-1||w(p)!=0x00b40000u)return 0;
  if(v->sequence_transform_wall){
-  if(!v->sequence_landing_impact||!transform_wall_voice(v))return 0;
+  if(!v->sequence_landing_impact||!transform_sequence_live(v))return 0;
  }else if(v->model&&v->sequence_landing_impact&&gh_enemy_entry_model_is_registered_heavy(v->model)){
   const gh_title_player_view *root=&v->model->root;
   const gh_actor_motion *motion=v->model->motion_owner;
@@ -3325,18 +3325,39 @@ static int r100_devil_spawn_cue(const struct voice *v,const uint8_t *p)
     !w(p+0x18)&&!w(p+0x1c)&&w(p+0x20)==4&&!w(p+0x24)&&!w(p+0x28)&&!w(p+0x2c);
 }
 
-/* EM20's ranged sequence requests the authored CORE 3D cue on frame 22. */
-static int r100_devil_ranged_cue(const struct voice *v,int16_t bank,int16_t program,
+/* Full HP emits CORE 3D once. The lower-HP sequences have four
+ * separately timed records. Verify the actual callback at enqueue. */
+static int transform_ranged_origin(const gh_actor_model *model,const void *key,
+ const gh_sequence_sound_proof *origin)
+{
+ const gh_actor_motion *motion=model->motion_owner;
+ if(!motion||!origin||origin->model!=model||key!=&motion->pending_sound||
+    origin->source_bank||origin->source_program!=0x3d||origin->source_flags||origin->variations||
+    origin->bank||origin->program!=0x3d||origin->sequence_offset!=motion->sequence_offset||
+    origin->resource!=motion->b.resource||origin->resource_bytes!=motion->b.resource_bytes||
+    !model->root.bytes||model->root.size<0x2f8||w(model->root.bytes+0x2f4)!=0x02012300)return 0;
+ const unsigned effect=gh_actor_motion_transform_ranged_effect(motion);
+ const size_t i=origin->record_index;
+ const unsigned frame=h(motion->pending_sound.sequence_record);
+ if(effect==0x42||effect==0x43)return i==3&&frame==22;
+ static const uint8_t frames[2][4]={{26,43,61,77},{25,43,61,76}};
+ return (effect==0x44||effect==0x45)&&i>=1&&i<=4&&frame==frames[effect-0x44][i-1];
+}
+
+static int devil_ranged_cue(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p)
 {
  const gh_actor_model *model=v->model;
  if(!v->source_owner||v->part_index!=-1||bank||program!=0x3d||v->requested_bank||
     v->requested_program!=0x3d||v->info.position_mode!=2||!model||!model->work||
-    model->work->room!=0x100||!model->root.bytes||model->root.size<=0x1651||
+    !model->root.bytes||model->root.size<=0x1651||
     model->root.original_vtable214!=0x4479c8)return 0;
  const uint8_t *actor=model->root.bytes;
- return h(actor+0x2fe)==0x220&&w(actor+0x564)==0x220&&w(actor+0x1644)==0x400000&&
-    actor[0x1651]==0xff&&!actor[0x2f4]&&actor[0x2f5]==0x23&&actor[0x2f7]==2&&
+ if(v->sequence_transform_ranged){
+  if(!transform_sequence_live(v))return 0;
+ }else if(model->work->room!=0x100||w(actor+0x1644)!=0x400000||actor[0x1651]!=0xff||
+          actor[0x2f4]||actor[0x2f5]!=0x23||actor[0x2f7]!=2)return 0;
+ return h(actor+0x2fe)==0x220&&w(actor+0x564)==0x220&&
     w(p)==0x003d0000u&&w(p+4)==0x01140029u&&w(p+8)==0x25a&&w(p+0xc)==0x00230000u&&
     w(p+0x10)==0x00780078u&&w(p+0x14)==0x005a0040u&&w(p+0x18)==0x00800080u&&
     w(p+0x1c)==0x00ff0000u&&w(p+0x20)==4&&!w(p+0x24)&&w(p+0x28)==0xffff&&!w(p+0x2c);
@@ -4726,7 +4747,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int devil_retreat=r100_devil_retreat_cue(candidate,bank,program,p,NULL);
  if(devil_retreat&&!r100_devil_retreat_cue(candidate,bank,program,p,descriptor.data))
   return PCM_UNSUPPORTED();
- const int devil_ranged=r100_devil_ranged_cue(candidate,bank,program,p);
+ const int devil_ranged=devil_ranged_cue(candidate,bank,program,p);
  if(devil_ranged&&(w(descriptor.data)||w(descriptor.data+4)!=22050||
     w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12)))return PCM_UNSUPPORTED();
  const int devil_spawn=r100_devil_spawn_cue(candidate,p);
@@ -5013,7 +5034,7 @@ static int core_grab_sequence(const struct voice *v)
     motion->motion.bytes==motion->b.resource&&motion->motion.size==motion->b.resource_bytes&&
     gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset)&&
     p_actor[0x2f6]==3;
- if(v->sequence_transform_wall&&!transform_wall_voice(v))return 0;
+ if(v->sequence_transform_wall&&!transform_sequence_live(v))return 0;
  return (registered||em00_counter_voice_model(v)||paired_grab_player_voice_model(v)||wall_recoil||r200_wall||em0a_wall||
          v->sequence_wall_impact)&&
     !v->requested_bank&&v->requested_program==7&&
@@ -6218,6 +6239,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
       origin->sequence_offset==w(origin->resource+0x53c)&&origin->record_index==1&&
       !origin->source_bank&&origin->source_program==0xc8&&!origin->source_flags&&!origin->variations)
     v->borrowed_escape_voice=1;
+   if(!bank&&program==0x3d&&birth_source_known&&part==-1&&model->enemy_entry&&
+      model->enemy_entry->request.object_kind==0x220&&model->enemy_entry->transform_owner){
+    if(!transform_ranged_origin(model,key,origin)){drop(s,(int)index,0);return unsupported(s,0x2cbf78);}
+    v->sequence_transform_ranged=1;v->sequence_resource=origin->resource;
+   }
    if(registered_transform_step_origin(v,origin)){
     v->registered_transform_step=1;v->counter_resource=origin->resource;v->counter_resource_bytes=origin->resource_bytes;
    }
@@ -7210,6 +7236,8 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  }
  if(v->registered_item_spawn&&v->info.pending&&v->model&&!registered_item_spawn_live(v))
   return unsupported(s,0x2ce588);
+ if(v->sequence_transform_ranged&&v->info.pending&&!transform_sequence_live(v))
+  return unsupported(s,0x2cbf78);
  if(v->registered_transform_step&&v->info.pending&&!registered_transform_step_live(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_deflect&&v->info.pending&&!registered_transform_deflect_voice(v))
