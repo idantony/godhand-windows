@@ -48,6 +48,34 @@ class ContinueEvidence(unittest.TestCase):
                 check()
             record[key] = old
 
+    def test_ordered_credits_bind_each_living_actor_and_room_flag(self):
+        states, actors, rosters = {}, {}, {}
+        for t in range(1, 9):
+            states[t] = dict(epoch=6, completed=True, room_known=True, defeats=(t >= 4) + (t >= 6),
+                             dead2=t >= 6, dead16=t >= 4)
+            actors[t] = {h: dict(handle=h, kind=0x202, dependency=dep, stamp=stamp, room_epoch=6,
+                                 hp=hp if t < zero else 0)
+                         for h, dep, stamp, hp, zero, last in ((9, 512, 16, 74, 3, 5), (8, 522, 2, 148, 5, 7))
+                         if t <= last}
+            rosters[t] = dict(room_epoch=6, status=0, count=len(actors[t]))
+
+        def check(order=(16, 2)):
+            return CHECK.credited_defeats(states, rosters, actors, 1, 8, order)
+
+        self.assertEqual([(a["stamp"], a["credited"], a["first_absent"]) for a in check()],
+                         [(16, 4, 6), (2, 6, 8)])
+        for order in ((2, 16), (16, 16), (16,), (16, 2, 7)):
+            with self.assertRaises(ValueError):
+                check(order)
+        for row, key, bad in ((states[3], "dead16", True), (states[6], "dead2", False),
+                              (states[5], "defeats", 0), (actors[2][9], "dependency", 522),
+                              (actors[4][8], "hp", 0), (actors[7][8], "hp", 4)):
+            old = row[key]
+            row[key] = bad
+            with self.assertRaises(ValueError):
+                check()
+            row[key] = old
+
     def test_held_polls_do_not_substitute_for_an_unread_action(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
