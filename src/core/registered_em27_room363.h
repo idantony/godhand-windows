@@ -17,19 +17,41 @@ static inline int gh_registered_equipment_owner(const gh_enemy_entry *entry,cons
     held->model.external_parent==model&&held->weapon->bindings.pools==entry->b.pools&&
     held->weapon->bindings.work==entry->b.work;
 }
+/* 1C9268 can resume after publication of the file extent. Resolve the
+ * same object generation for both the deflection and the eventual drop. */
+static inline int gh_registered_equipment_resource(const gh_enemy_weapon *factory,gh_object_view *out)
+{
+ gh_object_view resource;
+ if(!factory||!out||factory->resource.kind!=factory->kind||
+    !factory->resource_owner||gh_game_objects_find(factory->resource_owner,factory->kind,&resource)||
+    !resource.file_extent_known||resource.file_extent>resource.size||
+    resource.bytes!=factory->resource.bytes||resource.size!=factory->resource.size||
+    (factory->resource.file_extent_known&&resource.file_extent!=factory->resource.file_extent)||
+    resource.source.owner!=factory->resource.source.owner||
+    resource.source.owner_identity!=factory->resource.source.owner_identity||
+    resource.source.kind!=factory->resource.source.kind||resource.source.generation!=factory->resource.source.generation||
+    gh_game_objects_validate_source(factory->resource_owner,&resource.source,resource.bytes,resource.file_extent))return 0;
+ *out=resource;
+ return 1;
+}
 /* The same 23D860 C1 publishes Give49 and later supplies the +6EC
  * decision. The caller resolves the live EMS and its typed attachment. */
-static inline int gh_registered_om361_deflect(const gh_enemy_entry *entry,
+static inline int gh_registered_equipped_deflect(const gh_enemy_entry *entry,
  const gh_actor_motion *motion,const gh_enemy_weapon_init *held)
 {
- if(!entry||!motion||!entry->object.view.bytes||entry->object.view.size<0x70c)return 0;
+ if(!entry||!motion||!entry->object.view.bytes||entry->object.view.size<0x70c||!held||!held->weapon)return 0;
+ const gh_enemy_weapon *item=held->weapon;
+ gh_object_view resource;
+ if((item->resource_owner!=entry->b.global_objects&&item->resource_owner!=entry->b.room_objects)||
+    !gh_registered_equipment_resource(item,&resource))return 0;
  const uint8_t *p=entry->object.view.bytes;
  const gh_actor_model *model=&entry->initialize.model.model;
  const gh_actor_motion_bindings *b=&motion->b;
- return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x203&&
-    !entry->request.dependency_flags&&entry->initialize.model.occurrence==1&&
-    gh_pickup_word(p+0x564)==0x203&&!gh_pickup_word(p+0x6f0)&&!gh_pickup_word(p+0x708)&&
-    gh_registered_equipment_owner(entry,held,0x361)&&
+ const unsigned dep=entry->request.dependency_kind;
+ return entry->request.object_kind==0x202&&!entry->request.dependency_flags&&
+    ((dep==0x203&&entry->initialize.model.occurrence==1&&gh_registered_equipment_owner(entry,held,0x361))||
+     (dep==0x202&&entry->initialize.model.occurrence==4&&gh_registered_equipment_owner(entry,held,0x363)))&&
+    gh_pickup_word(p+0x564)==dep&&!gh_pickup_word(p+0x6f0)&&!gh_pickup_word(p+0x708)&&
     gh_enemy_entry_model_has_registered_resource(model)&&b->model==model&&b->work==entry->b.work&&
     b->resource==entry->resource.bytes&&b->resource_bytes==entry->resource.file_extent&&
     !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&

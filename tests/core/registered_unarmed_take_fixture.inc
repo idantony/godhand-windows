@@ -83,8 +83,9 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const unsigned md1_deflect=in_arena&&deflect&&enemy->entry.request.dependency_kind==0x203;
   const unsigned arena_deflect=md1_deflect||(in_arena&&md2_deflect);
   uint8_t *p = actor->view.bytes;
-  CHECK(registered_take_fixture_model(owner, &actor->view,live.model) ==
-        live.model);
+  const int attach363=deflect&&!in_arena&&enemy->entry.request.dependency_kind==0x202;
+  const int equipped=attach361||attach363;
+  CHECK(registered_take_fixture_model(owner,&actor->view,live.model)==(attach363?NULL:live.model));
   gh_title_player_view copied = actor->view;
   CHECK(!registered_take_fixture_model(owner, &copied,live.model));
   gh_actor_motion saved_motion=enemy->motion.motion;
@@ -93,6 +94,10 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   uint8_t *saved = malloc(actor->view.size);
   CHECK(saved);
   memcpy(saved, p, actor->view.size);
+  if(attach363){
+    attachment=gh_enemy_timers_held_weapon_runtime(&enemy->timers);
+    CHECK(attachment&&attachment->attach_stage==5&&attachment->weapon->kind==0x363);
+  }
   if(attach361){
     CHECK(deflect&&!in_arena&&!enemy->timers.held&&enemy->entry.request.dependency_kind==0x203);
     /* Use the factory's authored constructor slot, then retain the registered
@@ -152,7 +157,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     /* Resume the real default23D7D0 at GIVE after its separately verified
      * motion/effect/F6 prefix. Do not fabricate the published ledger. */
     const uint16_t producer_score=(uint16_t)word(bindings->entry.save.bytes+0x1c);
-    if(attach361){
+    if(equipped){
       const uint8_t *r=enemy->entry.resource.bytes;
       gh_actor_motion_call bind={0};
       CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,&enemy->motion.motion,&enemy->motion.motion.b,
@@ -291,7 +296,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const gh_enemy_request admitted_request=enemy->entry.request;
   gh_title_player_view copied_player=player.view;
   const gh_actor_motion admitted_motion=enemy->motion.motion;
-  const unsigned checks=attach361?38u:arena_deflect?36u:arena_md2?27u:md2_deflect?24u:deflect?18u:arena_boss?16u:in_arena?15u:split?14u:12u;
+  const unsigned checks=equipped?39u:arena_deflect?36u:arena_md2?27u:md2_deflect?24u:deflect?18u:arena_boss?16u:in_arena?15u:split?14u:12u;
   for (unsigned wrong = 0; wrong < checks; ++wrong) {
     if(arena_boss&&(wrong==2||wrong==3))continue; /* weapon probes belong to the unarmed factory lane */
     if (wrong == 0)
@@ -338,12 +343,13 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     if(wrong==23)enemy->entry.request.dependency_flags=1;
     if(wrong==24)enemy->entry.request.dependency_kind=md1_deflect||attach361?0x20a:0x203;
     if(wrong==25){
-      if(attach361)attachment->attach_stage=4;
+      if(equipped)attachment->attach_stage=4;
       else enemy->entry.request.appearance=0;
     }
-    if(attach361&&wrong==36)attachment->parent=&player.view;
-    if(attach361&&wrong==37)++enemy->motion.motion.original_call.blend_frames;
-    if(arena_deflect||attach361){
+    if(equipped&&wrong==36)attachment->parent=&player.view;
+    if(equipped&&wrong==37)++enemy->motion.motion.original_call.blend_frames;
+    if(equipped&&wrong==38)++attachment->weapon->resource.source.generation;
+    if(arena_deflect||equipped){
       gh_actor_motion *motion=&enemy->motion.motion;
       if(wrong==26)++enemy->entry.resource.source.generation;
       if(wrong==27)motion->original_call.release_previous=0;
@@ -372,8 +378,9 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     enemy->entry.resource=admitted_resource;live.model->script=admitted_script;
     enemy->entry.initialize.model.occurrence=admitted_occurrence;
     enemy->entry.request=admitted_request;
-    if(arena_deflect||attach361){
-      if(attach361){attachment->parent=&actor->view;attachment->attach_stage=5;}
+    if(arena_deflect||equipped){
+      if(equipped){attachment->parent=&actor->view;attachment->attach_stage=5;}
+      if(equipped&&wrong==38)--attachment->weapon->resource.source.generation;
       enemy->motion.motion=admitted_motion;
       live.model->motion_owner=&enemy->motion.motion;
       init->hitarea_native->last_hit_actors[take.index]=&actor->view;
@@ -487,8 +494,8 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
         !word(init->heat+4)&&!memcmp(&init->random,&before_reaction,sizeof(before_reaction)));
     }
     bindings->entry.work->room=original_room;
-    if(attach361)CHECK(!check_attached_deflect_choice(enemy,&player.view,attachment,elf,elf_size));
-    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",attach361?"attached MD1":md1_deflect?"R103 MD1":arena_deflect?"R103 MD2":md2_deflect?"EM0A MD2":"EM03 default",checks);
+    if(equipped)CHECK(!check_attached_deflect_choice(enemy,&player.view,attachment,elf,elf_size));
+    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",attach363?"attached MD4":attach361?"attached MD1":md1_deflect?"R103 MD1":arena_deflect?"R103 MD2":md2_deflect?"EM0A MD2":"EM03 default",checks);
   }
   CHECK(!gh_hitarea_object_clear_shapes_001fd580(&take, &present, &pc));
   CHECK(!gh_hitarea_object_release_empty_001fe278(&take, &pc));

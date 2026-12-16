@@ -1250,8 +1250,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      !gh_hitarea_object_actor(b->take_object,&deflect_owner)&&deflect_owner==&b->player->view;
    const int arena_deflect=deflect_ledger&&source_kind==0x204;
    const gh_actor_model *deflect_source=unarmed;
-   if(!deflect_source&&deflect_ledger&&source_kind==0x202&&dependency==0x203)
-    deflect_source=gh_enemy_ems_om361_deflect_model(b->enemies,source);
+   if(!deflect_source&&deflect_ledger&&source_kind==0x202&&(dependency==0x203||dependency==0x202))
+    deflect_source=gh_enemy_ems_equipped_deflect_model(b->enemies,source);
    if(arena_deflect&&dependency==0x203)
     deflect_source=gh_enemy_ems_r103_md1_deflect_model(b->enemies,source);
    if(arena_deflect&&dependency==0x20a&&source->size>=0x70c&&

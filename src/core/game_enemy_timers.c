@@ -270,14 +270,7 @@ gh_actor_motion_status gh_enemy_timers_drop_equipped_0026b1e8(gh_enemy_timers *s
     !model->root.bytes||model->root.alias_f0!=factory->object.view.alias_f0||
     !model->root.alias_f0||!model->part_count||!model->parts[0].alias_f0||
     word(model->root.bytes,0x214)!=0x42aa98||(word(model->root.bytes,0x2fc)>>16)!=kind||
-    !factory->resource_owner||gh_game_objects_find(factory->resource_owner,factory->kind,&resource)||
-    !resource.file_extent_known||resource.file_extent>resource.size||
-    resource.bytes!=factory->resource.bytes||resource.size!=factory->resource.size||
-    (factory->resource.file_extent_known&&resource.file_extent!=factory->resource.file_extent)||
-    resource.source.owner!=factory->resource.source.owner||
-    resource.source.owner_identity!=factory->resource.source.owner_identity||
-    resource.source.kind!=factory->resource.source.kind||resource.source.generation!=factory->resource.source.generation||
-    gh_game_objects_validate_source(factory->resource_owner,&resource.source,resource.bytes,resource.file_extent))
+    !gh_registered_equipment_resource(factory,&resource))
   return drop_stop(s,frontier,0x1cf4a8,GH_ACTOR_MOTION_UNSUPPORTED);
  gh_actor_motion_status status=detach_001cf4a8(s,enemy,actors,model,init,frontier);
  if(status)return status;

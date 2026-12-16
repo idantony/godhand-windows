@@ -10580,6 +10580,7 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
         CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100,1));
+        CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,18,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100,0));
     }
     profile[4]=first_damage_profile_clock();
     CHECK(!first_punch(disc,&room_bundle,elf,elf_size,&bindings,owner,&first_live,&second_live,&selector1_live,&stamp10,&stamp11,selector1_other,&weapon_live,

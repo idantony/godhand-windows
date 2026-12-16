@@ -138,14 +138,15 @@ static const gh_enemy_actor *registered_unarmed_take_actor(
 }
 
 /* 23D860 -> 23DA28 selects the default deflection independently of +6EC.
- * The entered source can still own its OM361 when 23DB24 publishes Give49. */
-const gh_actor_model *gh_enemy_ems_om361_deflect_model(
+ * The entered MD1 or MD4 can retain its attachment when 23DB24 publishes Give49. */
+const gh_actor_model *gh_enemy_ems_equipped_deflect_model(
     const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
     const gh_enemy_actor *enemy=registered_take_actor(owner,view,0x202);
     if(!enemy)return NULL;
     const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
-    return gh_registered_om361_deflect(&enemy->entry,&enemy->motion.motion,held)?
+    return enemy->entry.initialize.model.model.motion_owner==&enemy->motion.motion&&
+        gh_registered_equipped_deflect(&enemy->entry,&enemy->motion.motion,held)?
         &enemy->entry.initialize.model.model:NULL;
 }
 

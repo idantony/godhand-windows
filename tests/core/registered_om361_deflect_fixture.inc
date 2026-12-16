@@ -41,7 +41,7 @@ static int check_attached_deflect_choice(gh_enemy_actor *enemy,gh_title_player_v
    held->attach_stage=5;held->parent=&enemy->entry.object.view;
    memcpy(p+0x548,&(uint32_t){((i?57u:65u)<<16)|74},4);
    memcpy(p+0x2f4,&(uint32_t){0x16f00},4);memcpy(p+0x16d0,&(uint32_t){0x04200402},4);
-   memcpy(p+0x16d4,&(uint32_t){0x08000000},4);p[0x17b9]=1;
+   memcpy(p+0x16d4,&(uint32_t){0x08000000},4);p[0x17b9]=held->weapon->kind==0x363?0:1;
    memcpy(p+0x618,&(uint32_t){i?1076333352u:1069223156u},4);
    memcpy(p+0x760,&(uint32_t){i?1025496576u:1029378688u},4);
    memcpy(p+0x16dc,&(uint32_t){99},4);memcpy(p+0x16e0,&(uint32_t){75},4);
@@ -67,7 +67,7 @@ static int check_attached_deflect_choice(gh_enemy_actor *enemy,gh_title_player_v
    for(unsigned retry=0;retry<2;retry++){
     gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
     if(!bad&&move.frontier!=0x26ea50)
-      fprintf(stderr,"OM361 decision case%u pc%08X stage%u state%08X mt%u/%u\n",i,move.frontier,move.substate67_stage,word(p+0x2f4),init->random.index,expected.index);
+      fprintf(stderr,"OM%X decision case%u pc%08X stage%u state%08X mt%u/%u\n",held->weapon->kind,i,move.frontier,move.substate67_stage,word(p+0x2f4),init->random.index,expected.index);
     CHECK(status==GH_ACTOR_MOTION_UNSUPPORTED&&word(p+0x16e0)==75&&!memcmp(pose,p+0x100,sizeof(pose)));
     if(bad)CHECK(word(p+0x2f4)==0x16f00&&word(p+0x16dc)==99&&(uint16_t)word(p+0x17ca)==7&&
        !memcmp(&start,&init->random,sizeof(start)));
@@ -79,6 +79,7 @@ static int check_attached_deflect_choice(gh_enemy_actor *enemy,gh_title_player_v
   }
  }
  init->random=saved;
- puts("PASS registered MD1 OM361 deflect, SEQ10, both rank1 snapshots to 4700 with one MT, rank2 branches, rejected owners and paused tails");
+ printf("PASS registered MD%u OM%X deflect, SEQ10, both rank1 snapshots to 4700 with one MT, rank2 branches, rejected owners and paused tails\n",
+    enemy->entry.initialize.model.occurrence,held->weapon->kind);
  return 0;
 }

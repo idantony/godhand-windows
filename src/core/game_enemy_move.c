@@ -9222,13 +9222,7 @@ static int attached_deflect_sample(const gh_enemy202_move *s,const uint8_t *p)
        enemy->timers.loose||enemy->timers.room_weapon_factory||enemy->timers.room_weapon_handle||
        enemy->timers.room_weapon_stage||enemy->timers.room_weapon_drop_stage)return 0;
     const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
-    if(!gh_registered_om361_deflect(&enemy->entry,m,held)||m->b.model->motion_owner!=m)return 0;
-    const gh_enemy_weapon *item=held->weapon;
-    const gh_object_view *r=&item->resource;
-    if(!item->resource_owner||(item->resource_owner!=enemy->entry.b.global_objects&&
-       item->resource_owner!=enemy->entry.b.room_objects)||r->kind!=0x361||!r->file_extent_known||
-       !r->file_extent||r->file_extent>r->size||
-       gh_game_objects_validate_source(item->resource_owner,&r->source,r->bytes,r->file_extent))return 0;
+    if(!gh_registered_equipped_deflect(&enemy->entry,m,held)||m->b.model->motion_owner!=m)return 0;
     uint16_t count,flags;
     const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&flags);
     return track&&count==1&&flags==0x10&&!p[0x436]&&half(track+4)==flags&&
