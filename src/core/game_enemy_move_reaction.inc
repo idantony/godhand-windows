@@ -786,6 +786,25 @@ static int registered_default_square_reaction(const gh_enemy202_move *s,const ui
         half(p+0x2f4)==1&&p[0x2f6]<=3&&!p[0x2f7]&&(power==3||power==4||power==6);
 }
 
+/* 24DCD8 selects 784/78C for the unarmed 202 and 203 pair.
+ * 24E74C selects the common 540 for a rear hit. Keep the interrupted
+ * melee binding only until the reaction installs its own pair. */
+static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_actor *enemy=s->enemy;
+    if(!enemy||s->runtime.entry!=&enemy->entry||s->runtime.motion!=&enemy->motion.motion||
+       s->runtime.timers!=&enemy->timers||enemy->entry.initialize.model.occurrence!=4||
+       !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
+       enemy->timers.held||enemy->timers.loose||enemy->timers.room_weapon_factory||
+       enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||enemy->timers.room_weapon_drop_stage||
+       !positive_hp(p)||half(p+0x2f4)!=0x101||p[0x2f7]||p[0x17c3]||
+       word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17ac)>half(p+0x548))return 0;
+    if(p[0x2f6]==1)return completed_registered_motion_call(s,0,2,0)&&
+        (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c));
+    if(p[0x2f6]==3)return completed_registered_motion_call(s,0,2,0x40)&&bound_recovery_row(s,0x540);
+    return (p[0x2f6]==0||p[0x2f6]==2)&&gh_enemy_md4_melee_sample(enemy);
+}
+
 /* Registered default owners share 24DA80's frontal 01/01 entry. */
 static int registered_default_reaction_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
@@ -794,7 +813,7 @@ static int registered_default_reaction_owner(const gh_enemy202_move *s,const uin
     const gh_actor_model *model=&entry->initialize.model.model;
     const unsigned dep=entry->request.dependency_kind;
     return gh_enemy_entry_model_is_default_counter(model)&&model->root.bytes==p&&
-        (dep==0x200||dep==0x203)&&!entry->request.dependency_flags&&
+        (dep==0x200||dep==0x203||(dep==0x202&&unarmed_md4_reaction(s,p)))&&!entry->request.dependency_flags&&
         !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
         p[0x17b9]==(dep==0x200?1:0)&&p[0x17ba]==1&&p[0x17bb]==1&&
         p[0x17bc]==1&&p[0x17bd]==1;

@@ -459,6 +459,23 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(rc||!hit.reacted)fprintf(stderr,"MD4 kick row%X pc%X rc%d phase%u state%X hp%u mode%x selectors%u/%u/%u/%u/%u\n",
     row,pc,rc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x16c4),a[0x17b9],a[0x17ba],a[0x17bb],a[0x17bc],a[0x17bd]);
   C(!rc&&hit.phase==5&&hit.reacted&&word(a+0x17ac)==74&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==62);
+  C(word(a+0x2f4)==0x101&&gh_enemy_md4_melee_sample(enemy));
+  put(a+0x104,0);put(a+0x16d4,0x08000000);
+  gh_game_mt expected=b->entry.init->random;uint32_t draw;
+  turn_release_probe release={0};m->b.effect=turn_release;m->b.context=&release;
+  stamp9_6b_sound_probe cue={.pause=1};m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&cue;
+  gh_enemy202_move response={.stage=8};
+  m->original_call.candidate_offset++;
+  C(gh_enemy202_move_00208be0(&response,enemy,&player,elf,elfBytes)&&response.frontier==0x24c0f0&&
+   !response.state1_phase&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  m->original_call.candidate_offset--;
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  for(unsigned retry=0;retry<2;retry++){
+   rc=gh_enemy202_move_00208be0(&response,enemy,&player,elf,elfBytes);
+   if(response.frontier!=0x2cba48)fprintf(stderr,"MD4 hurt row%X pc%X phase%u state%X\n",row,response.frontier,response.state1_phase,word(a+0x2f4));
+   C(rc&&response.frontier==0x2cba48&&response.state1_phase==8&&response.substate67_motion.complete&&
+     m->motion.offset==word(resource->bytes+0x784+8*(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
   goto release_contact;
  }
  if(md2_finish){

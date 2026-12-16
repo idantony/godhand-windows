@@ -287,8 +287,6 @@ static int ordinary_counter_model(const gh_actor_model *model)
     entry->initialize.model.occurrence==(entry->request.dependency_kind==0x203?1u:0u);
 }
 
-static int registered_md4_melee_sample(const gh_enemy_actor *,const uint8_t *);
-
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
 static int registered_default_contact_domain(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified,const gh_om_object *room_weapon)
@@ -313,7 +311,7 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
  if(!ordinary_counter_model(model)||model->root.bytes!=actor||
     (entry->request.dependency_kind!=0x200&&entry->request.dependency_kind!=0x202&&entry->request.dependency_kind!=0x203)||entry->request.dependency_flags||
     (entry->request.dependency_kind==0x202&&!equipped&&(amplified||room_weapon||
-     (effect!=7&&!(effect==0x12&&(dropped||registered_md4_melee_sample(enemy,actor))))))||
+     (effect!=7&&!(effect==0x12&&(dropped||gh_enemy_md4_melee_sample(enemy))))))||
     word(actor+0x564)!=entry->request.dependency_kind||
     word(actor+0x214)!=entry->object.view.original_vtable214||
     enemy->motion.motion.b.model!=model||enemy->motion.motion.b.resource!=entry->resource.bytes||
@@ -1042,8 +1040,11 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
 /* The unarmed pursuit selector in 21A538 shares the original MD1
  * melee pairs. Accept only ordinary samples from the installed attack.
  * The attack can already have been interrupted by the time impact runs. */
-static int registered_md4_melee_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+int gh_enemy_md4_melee_sample(const gh_enemy_actor *enemy)
 {
+ if(!enemy||enemy->entry.request.dependency_kind!=0x202||!enemy->entry.object.view.bytes||
+    enemy->entry.object.view.size<=0x17c3)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned flags=half(p+0x3ac);
  if(enemy->entry.initialize.model.occurrence!=4||enemy->timers.held||enemy->timers.loose||
