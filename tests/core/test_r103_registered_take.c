@@ -1050,6 +1050,12 @@ int main(int argc,char **argv)
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3f800000,30,90));
       CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));
     }
+    for(unsigned stamp=6;stamp<=7;++stamp){
+      /* 21FD50's first and second contacts use the published power even
+       * if the source has already left its 6C4 clip. */
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,5,0x3d,UINT32_MAX,0,0x3f800000,5,98));
+      CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,10,0x3e,UINT32_MAX,0,0x3f800000,10,96));
+    }
     /* 232A3C wide kick and 224194 charge publish 42/F6 and 42/F5.
      * Stamp4 advances its AI and loses its old multiplier before Take.
      * Stamp5 keeps the original 4500p1 or 1A00p3. */

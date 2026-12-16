@@ -1432,6 +1432,11 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      gh_enemy_ems_r103_em00_take_model(b->enemies,source):NULL;
    const int arena_em00_owner=em00_take&&em00_take->work==b->work&&
      em00_take->enemy_entry->b.init==b->init;
+   /* The EM04 MD1 that lends the 18 motion also issues 6C4's two
+    * contacts. The published Take remains live after a selector change. */
+   const gh_actor_model *em03_take=source_kind==0x204&&dependency==0x203?
+     gh_enemy_ems_default_long_grab_model(b->enemies,source):NULL;
+   const int arena_em03_owner=em03_take&&em03_take->work==b->work&&em03_take->enemy_entry->b.init==b->init;
    /* 109928's original 3E dispatch splits the committed Take power at
     * 1099E0 before calling 12C0F8. 230F20's Give has already been scaled;
     * the registered source may have advanced its AI before this consumer. */
@@ -1439,7 +1444,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      half(take+0x46)==0x3e&&w(take+0x60)==3&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      take_power>0&&take_power<=INT32_MAX&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u)&&
-     (arena_em00_owner||registered_arena_boss_source(b,source,stamp));
+     (arena_em00_owner||arena_em03_owner||registered_arena_boss_source(b,source,stamp));
    /* 37 and 3D both pass the published power intact to 12C0F8.
     * A grab or counter can change the current AI before that call. */
    const int arena_light_take=source_kind==0x204&&
@@ -1447,12 +1452,10 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      half(take+0x46)==s->pending_damage_kind&&w(take+0x60)==3&&
      override_bank==UINT32_MAX&&!half(take+0x44)&&
      !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
-     (arena_em00_owner||registered_arena_boss_source(b,source,stamp));
+     (arena_em00_owner||arena_em03_owner||registered_arena_boss_source(b,source,stamp));
    /* 22360C publishes a zero-power 4A contact before 129718
     * requests the attacker's MD1. Validate the same live lender. */
-   const gh_actor_model *capture=source_kind==0x204&&dependency==0x203&&
-     s->pending_damage_kind==0x4a?gh_enemy_ems_default_long_grab_model(b->enemies,source):NULL;
-   const int arena_capture=capture&&capture->work==b->work&&capture->enemy_entry->b.init==b->init&&
+   const int arena_capture=arena_em03_owner&&s->pending_damage_kind==0x4a&&
      source->size>=0x1882&&w(source->bytes+0x2f4)==0x00011800&&w(source->bytes+0x1870)==15&&
      !w(source->bytes+0x1874)&&w(source->bytes+0x1878)==0x4a&&w(source->bytes+0x187c)==UINT32_MAX&&
      !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&

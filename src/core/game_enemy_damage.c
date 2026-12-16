@@ -1702,9 +1702,10 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
  if(!enemy||!p||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<0x17cc)return 0;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned flags=half(p+0x3ac);
- if(!gh_actor_motion_registered_md0_wave_counter(&m->b))return 0;
+ const int arena=gh_actor_motion_registered_arena_md0_counter(&m->b);
+ if(!arena&&!gh_actor_motion_registered_md0_wave_counter(&m->b))return 0;
  const int delayed=m->b.work->room==0x105&&enemy->entry.request.entry_number;
- return (m->b.work->room==0x105||m->b.work->room==0x102)&&
+ return (arena||m->b.work->room==0x105||m->b.work->room==0x102)&&
     word(p+0x2f4)==0x7000&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
     word(p+0x16d0)==(delayed?0x24200102u:0x04200002u)&&

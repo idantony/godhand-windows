@@ -32,8 +32,9 @@ em00_take_sound(void *context, const gh_motion_sound_request *request,
 /* Isolated 109928 caller fixture: real entered EMS actor, real Give builder,
  * pair dispatch and Take publication. Only the sound seam is unavailable. */
 static const gh_actor_model *registered_take_fixture_model(const gh_enemy_ems *owner,
-    const gh_title_player_view *source,const gh_actor_model *candidate)
+    const gh_title_player_view *source,const gh_actor_model *candidate,int arena_combo)
 {
+  if(arena_combo)return gh_enemy_ems_default_long_grab_model(owner,source);
   if(candidate&&candidate->enemy_entry&&candidate->enemy_entry->request.object_kind==0x204&&
      candidate->enemy_entry->request.entry_number<2){
     const gh_enemy_entry *entry=candidate->enemy_entry;uint32_t handle;
@@ -82,12 +83,13 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   const unsigned md2_deflect=deflect&&enemy->entry.request.dependency_kind==0x20a;
   const unsigned md1_deflect=in_arena&&deflect&&enemy->entry.request.dependency_kind==0x203;
   const unsigned arena_deflect=md1_deflect||(in_arena&&md2_deflect);
+  const unsigned arena_combo=in_arena&&!deflect&&enemy->entry.request.dependency_kind==0x203;
   uint8_t *p = actor->view.bytes;
   const int attach363=deflect&&!in_arena&&enemy->entry.request.dependency_kind==0x202;
   const int equipped=attach361||attach363;
-  CHECK(registered_take_fixture_model(owner,&actor->view,live.model)==(attach363?NULL:live.model));
+  CHECK(registered_take_fixture_model(owner,&actor->view,live.model,arena_combo)==(attach363?NULL:live.model));
   gh_title_player_view copied = actor->view;
-  CHECK(!registered_take_fixture_model(owner, &copied,live.model));
+  CHECK(!registered_take_fixture_model(owner, &copied,live.model,arena_combo));
   gh_actor_motion saved_motion=enemy->motion.motion;
   const gh_enemy_timers original_timers=enemy->timers;
   gh_enemy_weapon_init *attachment=NULL;
@@ -137,7 +139,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   memcpy(raw + 0x54c, &(uint32_t){0}, 4);
   memcpy(player.view.alias_f0, actor->view.alias_f0, 16);
   if(!arena_deflect){
-    memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:arena_boss&&split?0x00014200:charge?0x00031a00:kind==0x42?0x00014500:0x00011500}, 4);
+    memcpy(p + 0x2f4, &(uint32_t){deflect?0x00006f00:arena_combo?0x00011600:arena_boss&&split?0x00014200:charge?0x00031a00:kind==0x42?0x00014500:0x00011500}, 4);
     memcpy(p + 0x76c, &scale, 4);
     memcpy(p + 0x3ac, &(uint16_t){boss_short?0x941:1}, 2);
     const uint32_t give[5] = {profile, give_power, kind, bank, cue};
@@ -148,7 +150,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
                            .runtime = {&enemy->entry, &enemy->b, &enemy->nodes,
                                        &enemy->hitareas, &enemy->motion.motion,
                                        &enemy->timers},
-                           .pending_ai_pc = arena_boss&&split?0x230f20:charge?0x224090:kind==0x42?0x232500:0x21a538};
+                           .pending_ai_pc = arena_combo?0x21fd50:arena_boss&&split?0x230f20:charge?0x224090:kind==0x42?0x232500:0x21a538};
   if(arena_deflect){
     /* The caller just finished the actual Move, including the 3BC or B64 bind,
      * impact, F6 and Give. Preserve that unit and its original motion. */
@@ -229,7 +231,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   /* Keep EM14 on the observed 1500p1 row. EM15 advances after Give. */
   const unsigned keep_short=boss_short&&stamp==0;
   if(!deflect&&!keep_short&&(!arena_md2||stamp==4||timed_md2))memcpy(p + 0x2f4, &(uint32_t){0}, 4);
-  if((arena_boss&&!keep_short)||(arena_md2&&stamp==4)||timed_md2){
+  if(arena_combo||(arena_boss&&!keep_short)||(arena_md2&&stamp==4)||timed_md2){
     /* Later AI parameters cannot rescale or replace the published Take. */
     memcpy(p+0x1874,&(uint32_t){999},4);
     memcpy(p+0x76c,&(uint32_t){0},4);
@@ -279,7 +281,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   init->enemy_actors[slot] = published;
   gh_actor_model *identity = live.model->native_identity;
   live.model->native_identity = NULL;
-  CHECK(!registered_take_fixture_model(owner, &actor->view,live.model));
+  CHECK(!registered_take_fixture_model(owner, &actor->view,live.model,arena_combo));
   live.model->native_identity = identity;
   const uint8_t *resource = enemy->entry.initialize.model.resource;
   size_t registry = 0;
