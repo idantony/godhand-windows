@@ -19,6 +19,8 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
   entry->request=*request;entry->resource=*original_resource;entry->published=1;entry->handle=handle;model->native_identity=model;
   model->enemy_entry=entry;model->script=script;entry->initialize.model.occurrence=occurrence;
   init->enemy_actors[entry->slot]=&entry->object;work->room=trial==1?0x105:0x101;
+  const int mirrored=!occurrence&&trial==1;
+  raw[0x17c3]=(uint8_t)mirrored;
   word_at(raw+0x2f4,0x4b00);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,0);
   word_at(raw+0x6e4,0);word_at(raw+0x6e8,0);word_at(raw+0x6ec,0);word_at(raw+0x5a8,0x3f800000);
   word_at(raw+0x570,7);word_at(raw+0x574,2);
@@ -58,7 +60,7 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
    if(move.frontier!=0x306200)fprintf(stderr,"MD4 grab trial%u pc%X stage%u call%u MD%u\n",trial,move.frontier,move.substate67_stage,call->active,entry->initialize.model.occurrence);
    C(move.frontier==0x306200&&call->active&&call->pending&&call->release_previous&&
       call->motion_offset==read_word(resource+row)&&call->candidate_offset==read_word(resource+row+4)&&
-      !call->start_frame_bits&&call->blend_frames==10&&!call->flags&&release.attempts==1);
+      !call->start_frame_bits&&call->blend_frames==10&&call->flags==2u*mirrored&&release.attempts==1);
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
       move.frontier==0x306200&&release.attempts==2&&!release.accepted);
    release.reject=0;
@@ -67,6 +69,12 @@ static void registered_em02_grab_rows(const uint8_t *elf,size_t elf_bytes,
    const unsigned attempts=release.attempts;const uint32_t tracking=read_word(raw+0x5f0),yaw=read_word(raw+0x104);
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
       move.frontier==0x157c18&&release.attempts==attempts&&read_word(raw+0x5f0)==tracking&&read_word(raw+0x104)==yaw);
+   if(mirrored){
+    raw[0x17c3]=0;
+    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
+      move.frontier==0x234d30&&release.attempts==attempts);
+    raw[0x17c3]=1;
+   }
    enemy->motion.motion.sequence_offset++;
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
       move.frontier==0x234d30&&release.attempts==attempts);

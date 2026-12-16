@@ -4537,8 +4537,13 @@ static int registered_default_grab_motion(const gh_enemy202_move *s)
         resource->file_extent<=resource->size&&motion&&motion->bound&&motion->complete&&motion->sequence_valid&&
         motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
         motion->b.model&&motion->b.model->motion_owner==motion&&
-        (registered_exchanged_grab_owner(s,s->runtime.entry->object.view.bytes)?
-         motion->flags==(s->runtime.entry->object.view.bytes[0x17c3]?2u:0u):!motion->flags)&&!motion->start_frame_bits&&
+        /* 235670 passes the mirror from +17C3 on either side of a
+         * pursuit. The installed 50C must retain that same C1. */
+        (row==0x50c?completed_registered_motion_call(s,0,10,
+             s->runtime.entry->object.view.bytes[0x17c3]?2u:0u):
+         registered_exchanged_grab_owner(s,s->runtime.entry->object.view.bytes)?
+             motion->flags==(s->runtime.entry->object.view.bytes[0x17c3]?2u:0u):!motion->flags)&&
+        !motion->start_frame_bits&&
         motion->blend_frames==10&&motion->motion.offset==word(resource->bytes+row)&&
         (motion->sequence_offset==word(resource->bytes+row+4)||motion->sequence_offset==word(resource->bytes+row+8))&&
         (!call->active||(call->complete&&call->current==motion&&call->release_previous&&
