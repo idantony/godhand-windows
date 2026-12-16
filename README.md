@@ -12,8 +12,16 @@ it does not ship a PS2 emulator or use a gameplay remake.
 **Replay change on `92b6f6ae`.** The original game uses unsigned division
 to choose an enemy recovery motion. Correcting that choice changes R100
 positions from tick 3,330 on the recorded New Game route. Earlier R105
-results below apply to the listed builds. The corrected route still
-needs a fresh run through R100 and R105.
+results below apply to the listed builds.
+
+**R100 gate on `233c854b`.** Two CPU replays from New Game reached 12
+credited defeats with 7 HP and no Retry. A 2,000-coin drop raised the
+balance from 900 to 2,900. Recorded controller input led through the
+gate after the next seven enemies appeared. Near the exit, three more
+enemies entered and a strike effect stopped the replay at `0014FB48`.
+On the same build, the Direct3D run stopped at tick 12,880 while drawing
+a screen distortion. The room transition and R105 still need a fresh
+end-to-end check.
 
 **Corrected New Game replay on `a612eb18`.** With recorded controller
 input, R100 credited the eleventh of twelve required defeats at tick
@@ -288,7 +296,13 @@ substantial verified milestones.
 
 **`92b6f6ae` 的回放变化。** 原版用无符号除法选择敌人的恢复动作。修正这一选择后，
 同一份新游戏输入从第 3,330 步开始出现 R100 位置差异。下列 R105 成绩只适用于
-各自标注的版本。修正后的路线还需重新验证 R100 和 R105。
+各自标注的版本。
+
+**`233c854b` 上的 R100 开门验证。** 两次从新游戏开始的 CPU 回放都击败了开门所需的
+12 名敌人，剩余 7 点生命，全程未续关。拾取 2,000 金币后，余额从 900 变为 2,900。
+后续路线使用录制的手柄输入，在下一批 7 名敌人出现后穿过大门。靠近出口时又出现
+3 名敌人，回放在一次攻击特效调用 `0014FB48` 处停下。同一版本的 Direct3D 回放在
+第 12,880 步绘制屏幕扭曲效果时停止。房间切换和 R105 仍需重新做全程验证。
 
 **修正后的新游戏回放。** 在 `a612eb18` 上，使用录制的手柄输入，R100 在第
 20,161 步记录了开门所需 12 人中的第 11 人。到第 23,000 步，Gene 剩下 25 点生命，

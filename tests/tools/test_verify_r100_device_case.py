@@ -11,6 +11,16 @@ VERIFY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(VERIFY)
 
 
+class DeviceEvidence(unittest.TestCase):
+    def test_diagnostic_window_cannot_claim_complete_presentation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            case = Path(directory)
+            (case / 'launch.json').write_text(json.dumps(dict(
+                command=['probe', '--qa-new-game', '--qa-skip-draw-ticks', '1850', '12780'])))
+            with self.assertRaisesRegex(ValueError, 'diagnostic draw skips'):
+                VERIFY.verify(case / 'cpu', case)
+
+
 class SoundExitComparison(unittest.TestCase):
     def compare(self, left, right):
         with tempfile.TemporaryDirectory() as directory:

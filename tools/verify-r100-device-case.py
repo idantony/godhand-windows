@@ -35,6 +35,7 @@ def compare_sound_exit(reference, device):
 
 def verify(reference, device):
     launch = cpu.read(device / 'launch.json')
+    require('--qa-skip-draw-ticks' not in launch['command'], 'diagnostic draw skips cannot verify a full device replay')
     gpu = cpu.read(device / 'verification.json')
     baseline = cpu.read(reference / 'verification.json')
     require(Path(launch['cpu_case']).resolve() == reference.resolve(), 'different reference case')
@@ -94,6 +95,8 @@ def verify(reference, device):
     presented, world, adapters = [], [], []
     with (device / 'stderr.log').open(encoding='utf-8') as stream:
         for line in stream:
+            if line.startswith('QA_DRAW_SKIP'):
+                raise ValueError('diagnostic draw skips cannot verify a full device replay')
             if line.startswith('QA_CAPTURE_PRESENTED '):
                 presented.append(int(line.split()[-1]))
             elif line.startswith('QA_WORLD_CAPTURE '):

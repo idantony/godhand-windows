@@ -506,16 +506,30 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
             return GH_ID_UNSUPPORTED;
         const uint64_t clamp=impact?packet.clamp:sampler.clamp;
         if(display_base0){
-            if(packet.tex0!=UINT64_C(0x2000000664120000)||!app.display_base0_known||clamp)
+            if(packet.tex0!=UINT64_C(0x2000000664120000)||!app.display_base0_known||clamp){
+#ifdef GH_NATIVE_STARTUP_QA
+                report_scene_warp_bounds(app,packet,sampler.tex1,clamp,
+                    !app.display_base0_known?"unknown_display":clamp?"display_clamp":"display_tex0");
+#endif
                 return GH_ID_UNSUPPORTED;
+            }
         }else if(packet.tex0!=UINT64_C(0x2000000620113c00)||packet.source!=GH_EFFECT_SURFACE_3C00||
                  post.capture_serial!=packet.serial||post.capture_slot!=packet.slot){
+#ifdef GH_NATIVE_STARTUP_QA
+            report_scene_warp_bounds(app,packet,sampler.tex1,clamp,"capture_pair");
+            std::fprintf(stderr,"QA_WARP_CAPTURE_OWNER serial=%u slot=%u\n",post.capture_serial,(unsigned)post.capture_slot);
+#endif
             return GH_ID_UNSUPPORTED;
         }
         gh_static_gs_vertex vertices[6]={};
         for(unsigned i=0;i<6;i++){
             const auto &v=packet.quads[0].vertices[i];
-            if(v.u12_4||v.v12_4||v.z>0xffff)return GH_ID_UNSUPPORTED;
+            if(v.u12_4||v.v12_4||v.z>0xffff){
+#ifdef GH_NATIVE_STARTUP_QA
+                report_scene_warp_bounds(app,packet,sampler.tex1,clamp,"vertex_range");
+#endif
+                return GH_ID_UNSUPPORTED;
+            }
             // The projected display warp samples a 512-row texture. Its
             // renderer supplies the aliased rows and validates perspective Q.
             if((!display_base0||impact)&&(v.q!=1||v.z!=0xfff0))return GH_ID_UNSUPPORTED;
@@ -1456,8 +1470,11 @@ static int run_native_application(int argc,char **argv)
         const bool draw_raw_load=qa_load&&!qa_new_game&&qa_raw_tape_path&&!qa_r003&&!qa_r102&&
             !qa_control.mode&&!qa_repeat_square.enabled&&!qa_retry.enabled&&!qa_pad_tape.enabled&&
             !qa_r102_walk.enabled&&!qa_r102_punch.enabled;
-        if(!qa_draw_skip.valid(max_ticks,draw_raw_load,draw_measured,!show&&muted,trace_native_input)){
-            std::fprintf(stderr,"QA draw skip requires bounded raw replay, measured media, hidden mute, trace and16 final drawn ticks.\n");return 2;
+        const bool draw_new_game=qa_new_game&&!qa_load&&qa_pad_tape.enabled&&!qa_raw_tape_path&&
+            !qa_r003&&!qa_r102&&!qa_retry.enabled&&!qa_control.mode&&!qa_repeat_square.enabled&&
+            !qa_r102_walk.enabled&&!qa_r102_punch.enabled&&!qa_title.level_confirm_tick;
+        if(!qa_draw_skip.valid(max_ticks,draw_raw_load||draw_new_game,draw_measured,!show&&muted,trace_native_input)){
+            std::fprintf(stderr,"QA draw skip requires bounded recorded replay, measured media, hidden mute, trace and 16 final drawn ticks.\n");return 2;
         }
     }
 #endif

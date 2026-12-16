@@ -49,6 +49,7 @@ static unsigned r200_attack_rows(unsigned);
 static int r200_attack_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int r200_attack_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_em0a_owner(const gh_actor_model *,const gh_title_player_view *);
+static int registered_em0a_trail_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int registered_em00_owner(const gh_actor_model *,const gh_title_player_view *);
 static int registered_md1_recoil_owner(const gh_actor_model *,const gh_title_player_view *);
 static int enemy_ambient_row(const gh_game_effects *,unsigned,gh_effect_view);
@@ -889,7 +890,7 @@ static int em0a_attack_index(unsigned index)
  * sweep also has the part 10 pair and two independent emitters. */
 static unsigned em0a_melee_rows(unsigned member)
 {
- return member==0x1d?6u:member==0x1e?2u:0;
+ return member==0x1d?6u:member==0x1e?2u:member==0x20?4u:0;
 }
 
 static unsigned em0a_attack_effect_count(int16_t room,unsigned index)
@@ -2047,7 +2048,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   if(index==0x20&&!c->configuration_model)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   if(!b->work||!((b->model==c->configuration_model&&
-      gh_effect_registered_em0a_melee_owner(b->model,c->request.actor,index)&&c->count==em0a_melee_rows(index))||
+      registered_em0a_trail_owner(b->model,c->request.actor,index)&&c->count==em0a_melee_rows(index))||
       (room==b->work->room&&c->count==em0a_attack_effect_count(room,index))))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;++i){
@@ -3241,7 +3242,16 @@ static int registered_md1_recoil_owner(const gh_actor_model *model,const gh_titl
 int gh_effect_registered_em0a_melee_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
- return em0a_melee_rows(member)&&registered_em0a_owner(model,actor);
+ return (member==0x1d||member==0x1e)&&registered_em0a_owner(model,actor);
+}
+
+/* A live child may outlast the sequence that emitted it. Validate the
+ * published MD2 resource here. At dispatch also require the issued 8E4 call. */
+static int registered_em0a_trail_owner(const gh_actor_model *model,
+ const gh_title_player_view *actor,unsigned member)
+{
+ if(member==0x20)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8ec);
+ return gh_effect_registered_em0a_melee_owner(model,actor,member);
 }
 
 static int registered_arena_em0a(const gh_actor_model *model,const gh_title_player_view *actor)
@@ -3257,7 +3267,8 @@ static int registered_arena_em0a(const gh_actor_model *model,const gh_title_play
 const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
- if(!registered_arena_em0a(model,actor)||w(actor->bytes+0x2f4)!=0x00011500u||
+ if((!registered_arena_em0a(model,actor)&&!registered_em0a_trail_owner(model,actor,0x20))||
+    w(actor->bytes+0x2f4)!=0x00011500u||
     actor->bytes[0x17c3])return NULL;
  /* Row 8E4+4 emits 20. Rank five uses a distinct SEQ and EST at +8. */
  const uint8_t *record=own_attack_record(model,0x8e4,10,0x20);
@@ -3538,7 +3549,7 @@ int gh_effect_em00_attack_emitter_is_bound(const gh_effect_emitter_view *v)
  if((profile&0xffffu)==0x58&&em0a_attack_index(profile>>16)){
   const int16_t room=em0a_attack_room(v->actor);
   const unsigned part=v->record.bytes[0xbe],index=profile>>16;
-  return ((gh_effect_registered_em0a_melee_owner(v->model,v->actor,index))||
+  return ((registered_em0a_trail_owner(v->model,v->actor,index))||
          (v->model->work&&room==v->model->work->room&&em0a_attack_effect_count(room,index)))&&
          part<v->model->part_count&&v->part==v->model->parts+part&&
          em0a_attack_effect_row(v->record.bytes,index);
@@ -5248,7 +5259,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   .next=-1,
   .r200_attack_member=(uint8_t)(r200_attack?(attack_profile>>16):0),
   .r100_slide_member=(uint8_t)(r100_slide?(attack_profile>>16):0),
-  .registered_em0a_melee=(uint8_t)(gh_effect_registered_em0a_melee_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&
+  .registered_em0a_melee=(uint8_t)(registered_em0a_trail_owner(e->native->slots[source_slot].provider_model,source.actor,attack_profile>>16)&&
     registered_em0a_melee_row(e,source.record,attack_profile>>16)?attack_profile>>16:0),
   /* Only the live factory can authenticate the recipient. Its registry
    * entry and the emitter slot may both be gone by the final Move. */

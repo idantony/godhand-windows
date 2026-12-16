@@ -16,9 +16,9 @@ struct QADrawSkip {
   if(!s||!*s)return false;for(const char*p=s;*p;++p)if(*p<'0'||*p>'9')return false;
   char *tail=nullptr;errno=0;out=std::strtoull(s,&tail,10);return !errno&&tail&&!*tail;
  }
- bool valid(uint64_t cap,bool raw,bool measured,bool hidden_muted,bool trace)const{
+ bool valid(uint64_t cap,bool recorded,bool measured,bool hidden_muted,bool trace)const{
   return !enabled||(first>=800&&first<end&&cap<=100000&&end<=cap&&cap-end>=16&&
-                    raw&&measured&&hidden_muted&&trace);
+                    recorded&&measured&&hidden_muted&&trace);
  }
  bool contains(uint64_t tick)const{
   if(!enabled)return false;

@@ -1,6 +1,7 @@
 #include "r100_live_tasks.h"
 #include "bgm_requests.h"
 #include "game_effect_release.h"
+#include "game_effect_create.h"
 #include "game_enemy_other_move.h"
 #include "game_enemy_timers.h"
 #include "registered_em27_room363.h"
@@ -1082,6 +1083,31 @@ int main(int argc,char **argv)
         }
         actor->b.canonical_rate=rate;
         puts("PASS registered MD2 sidestep: both mirror directions, random draw, stale registration and retry");
+        /* Stamp 13 uses the MD2 8E4 timing record just like the arena pair.
+         * The issuing call and published model must survive effect dispatch. */
+        {
+            gh_actor_motion_call bind={0};
+            memcpy(p+0x2f4,&(uint32_t){0x00011500},4);
+            p[0x17c3]=0;
+            CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,motion,&motion->b,
+                  word(model_data+0x8e4),word(model_data+0x8e8),0,10,0,1));
+            CHECK(!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+            const gh_actor_model *model=motion->b.model;
+            const uint8_t *record=gh_effect_registered_em0a_timed_record(model,&stamp13->view);
+            CHECK(record&&word(record+4)==0x58000000u&&word(record+8)==0x0007ff20u);
+            const gh_effect_create_request request={.bank=0x58,.index=0x20,.actor=&stamp13->view,.mode=0,.selector=-1};
+            gh_effect_create_call call={0};
+            const uint32_t scale=word(p+0x114);
+            motion->original_call.candidate_offset+=4;
+            CHECK(gh_effect_create_actor_sequence_model_0014fb48(&call,&request,scale,model)==GH_EFFECT_UNSUPPORTED);
+            motion->original_call.candidate_offset-=4;
+            p[0x17c3]=1;
+            CHECK(!gh_effect_registered_em0a_timed_record(model,&stamp13->view));
+            p[0x17c3]=0;
+            CHECK(!gh_effect_create_actor_sequence_model_0014fb48(&call,&request,scale,model)&&
+                  call.configuration_model==model&&call.active&&!memcmp(&init->random,&random,sizeof(random)));
+            memcpy(p,saved,sizeof(saved));*motion=original;
+        }
     }
 
     CHECK(!gh_enemy_manager_get_00290868(init,16,&stamp16)&&stamp16&&
@@ -1118,6 +1144,30 @@ int main(int argc,char **argv)
             actor->entry.resource=resource;
             if(trial==1)actor->entry.request.appearance^=1;
             if(trial==2){if(held)held->attach_stage=5;else actor->entry.request.dependency_flags=0;}
+        }
+        if(!which){
+            const gh_actor_motion saved_motion=actor->motion.motion;
+            uint8_t saved_state[GH_EM202_BYTES];
+            memcpy(saved_state,p,sizeof(saved_state));
+            memcpy(p+0x2f4,&(uint32_t){0x6b00},4);
+            gh_game_mt expected=random;uint32_t draw;
+            CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+            held->attach_stage=4;
+            gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x23b968};
+            CHECK(gh_enemy202_move_00208be0(&reject,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
+                  reject.frontier==0x23b968&&!memcmp(&init->random,&random,sizeof(random)));
+            held->attach_stage=5;
+            gh_enemy202_move recovery={.stage=10,.pending_ai_pc=0x23b968};
+            for(unsigned repeat=0;repeat<2;repeat++){
+                const gh_actor_motion_status status=gh_enemy202_move_00208be0(&recovery,actor,target,elf,elf_size);
+                const gh_actor_motion_call *call=&recovery.substate67_motion;
+                if(!call->complete)fprintf(stderr,"MD4 recovery pc%X stage%u\n",recovery.frontier,recovery.substate67_stage);
+                CHECK(status!=GH_ACTOR_MOTION_OK&&call->complete&&call->release_previous&&call->blend_frames==10&&
+                      call->motion_offset==word(model_data+0x3e4)&&call->candidate_offset==word(model_data+0x3e8)&&
+                      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x2f4)==0x16b00);
+            }
+            memcpy(p,saved_state,sizeof(saved_state));
+            actor->motion.motion=saved_motion;init->random=random;
         }
         gh_enemy202_move entry={.stage=10,.pending_ai_pc=0x20fbb8};
         for(unsigned repeat=0;repeat<2;++repeat){

@@ -2259,7 +2259,9 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int west_em0a=s->pending_ai_pc==0x21a538&&work->room==0x100&&dependency==0x20a&&
         !half(p+0x640)&&p[0x1650]==3;
     const uint8_t *md2_record=registered_em0a_melee_record(s,p);
-    const int em0a=west_em0a||r102_em0a||arena_em0a||md2_record;
+    const int timed_strike=s->pending_ai_pc==0x21a538&&dependency==0x20a&&
+        s->reaction_resource_offset==0x8e4;
+    const int em0a=west_em0a||r102_em0a||arena_em0a||md2_record||timed_strike;
     const int route=((s->pending_ai_pc==0x218c48||s->pending_ai_pc==0x21a218)&&r102_route_runner(work,p))||
         (s->enemy&&r101_arena_em0f(s->enemy)&&(s->pending_ai_pc==0x213710||
          (s->pending_ai_pc==0x218c48&&word(p+0x16c4)==7&&
@@ -2400,7 +2402,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     if(s->pending_ai_pc==0x236c60&&!s->enemy&&dependency==0x220&&
        s->runtime.entry->request.flags==0x02000000u&&!registered_devil_hold)
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(!registered_devil_grab&&!registered_devil_hold&&!registered_devil_melee&&!canonical_escape&&!md2_record&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
+    if(!registered_devil_grab&&!registered_devil_hold&&!registered_devil_melee&&!canonical_escape&&!md2_record&&!timed_strike&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!registered_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
        !r105&&!arena&&!arena_boss_attack&&!paired_boss&&!arena_escape&&!formation&&!arena_slide&&!bound_slide&&!arena_em0a&&
        ((!devil&&!devil_grab&&!devil_hold&&!devil_ranged&&!devil_melee&&!devil_combo&&!escape&&!em0a&&(s->pending_ai_pc!=0x21a538||
@@ -2429,7 +2431,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     gh_effect_create_bindings bindings=s->impact_bindings;
     bindings.model=&s->runtime.entry->initialize.model.model;
     const uint8_t *timed_record=NULL;
-    if(count&&arena_em0a&&s->reaction_resource_offset==0x8e4){
+    if(count&&timed_strike){
         timed_record=gh_effect_registered_em0a_timed_record(bindings.model,actor);
         if(count!=1||!timed_record||s->runtime.motion!=bindings.model->motion_owner)
             return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -9616,12 +9618,14 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *s,const uint8_
         !p[0x2f7]&&!p[0x17c3]&&!word(p+0x6ec)&&!held&&!room_weapon;
 }
 
-/* 43AC54 selects 23B9EC for an ordinary EM03. The follow-up
+/* 43AC50 and 43AC54 select 23B9EC for ordinary EM02 and EM03. The follow-up
  * turns against the installed MOT/SEQ pair without another draw. */
-static int registered_em03_6b_recovery(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_em02_em03_6b_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->pending_ai_pc!=0x23b968||!s->enemy||word(p+0x564)!=0x203||
-       s->runtime.entry->object.view.size<0x1869||s->runtime.entry->initialize.model.occurrence!=1||
+    if(s->pending_ai_pc!=0x23b968||!s->enemy||s->runtime.entry->object.view.size<0x1869)return 0;
+    const uint32_t dependency=word(p+0x564);
+    if((dependency!=0x202&&dependency!=0x203)||
+       s->runtime.entry->initialize.model.occurrence!=(dependency==0x203?1:4)||
        half(p+0x2fe)!=0x202||p[0x17c3]||p[0x2f7]||
        !registered_canonical_em02_grab_owner(s,p)||!registered_own_motion_resource(s))return 0;
     const gh_enemy_timers *timers=s->runtime.timers;
@@ -9761,6 +9765,12 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     /* The original EM02 6C with OM363 starts resource row 3E4. */
     const int r100_armed_6c=substate6c&&enemy&&r100_armed_em02(enemy,p)&&held&&held->weapon&&
         held->weapon->kind==0x363;
+    /* 43AC50 selects 23B9EC. The registered attachment stands in for +6EC
+     * at 23C308, after the ordinary draw and before opening row 3E4. */
+    const int attached_6b=!substate6c&&enemy&&held&&!room_weapon&&!p[0x2f7]&&!p[0x17c3]&&
+        !p[0x1650]&&runtime->entry->initialize.model.occurrence==4&&
+        registered_motion(runtime)&&registered_own_motion_resource(s)&&
+        gh_registered_em02_attachment(runtime->entry,held,0x362);
     const int arena_em0a=substate6c&&r103_arena_em0a(runtime->entry)&&!p[0x2f7];
     const int boss=substate6c&&r103_arena_boss(runtime->entry)&&!p[0x2f7];
     const int arena=substate6c&&(r103_arena_jumper(runtime->entry)||arena_em0a||boss);
@@ -9785,14 +9795,14 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery ||
         r105 || r102_em00_6b || r102_em03_6b || r104_em03_recovery ||
         em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c ||
-        r100_armed_6c || gate_em0a || west_em0a || arena ||
+        r100_armed_6c || attached_6b || gate_em0a || west_em0a || arena ||
         west_step || formation_em00_6c ||
         (work->room==0x100 && ((opening_actor&&!p[0x1650]) || common_6b || stamp8_6c));
-    const int em03_recovery=!known_recovery_variant&&registered_em03_6b_recovery(s,p);
+    const int shared_recovery=!known_recovery_variant&&registered_em02_em03_6b_recovery(s,p);
     const int md2_wait=!known_recovery_variant&&dependency==0x20a&&registered_em0a_wait(s,p);
-    if(!unarmed_em00 && !known_recovery_variant && !em03_recovery && !md2_wait)
+    if(!unarmed_em00 && !known_recovery_variant && !shared_recovery && !md2_wait)
         return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(scenery_recovery||em03_recovery)s->substate67_phase=0x6b;
+    if(scenery_recovery||shared_recovery)s->substate67_phase=0x6b;
     if(md2_wait)s->substate67_phase=substate6c?0x6c:0x6b;
     if(!s->substate67_stage){
         put(p+0x16d0,word(p+0x16d0)|0x400u);
@@ -9841,14 +9851,14 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         }else{
             /* 23C308 overrides the default MT-selected resource when the
              * actor has a weapon. The default dispatch still draws once. */
-            s->reaction_resource_offset=r101_held?0x3e4:default_6b_row(random);
+            s->reaction_resource_offset=(r101_held||attached_6b)?0x3e4:default_6b_row(random);
         }
         s->substate67_stage=START_MOTION;
     }
     if(s->substate67_stage==START_MOTION){
         if(registered_devil&&s->reaction_resource_offset!=0x1d68&&s->reaction_resource_offset!=0x1d70)
             return stop(s,0x23c168,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((!r101_held&&!r100_armed_6c&&(word(p+0x6ec)||(held&&!(r200_recovery&&held->weapon&&held->weapon->kind==0x366))))||
+        if((!r101_held&&!r100_armed_6c&&!attached_6b&&(word(p+0x6ec)||(held&&!(r200_recovery&&held->weapon&&held->weapon->kind==0x366))))||
            (room_weapon&&!r102_armed_6c))
             return stop(s,substate6c?0x23d0f4:0x23c308,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
