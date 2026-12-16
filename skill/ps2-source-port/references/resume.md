@@ -7,6 +7,59 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 interrupted attacks, 2026-12-17
+
+- The clean revision 185f096f reached tick 51858 on D/room-return458
+  from New Game without a card. arena-match.py return458 test458A
+  verified 8708 player states, 26570 enemy states and 7640 remapped
+  inputs. All 18601 controls and 66 audio waits matched. The player
+  had 9 HP. Both twins were present with 39 and 85 HP. The next
+  short tick is lethal. Batch 458 passed 29 tests, five opening
+  routes and ten histories. Keep the GPU evidence separate.
+- 9379161e handles a rank change after the twin thrust starts. 230CC4
+  selects the original 1B40 pair. 20A4E8 reads the current rank for
+  Heat gain. Keep the issued sequence when the rank changes. In
+  test458D both actors take damage on short tick 9031. The player's
+  death on that same tick prevents its use as a live endpoint.
+- 972bf0a5 handles an interrupted fast 12C before the enemy opens its
+  hitbox. 185f096f handles the active first punch on 1B24. 260B30
+  reads the sampled SEQ bits. At 223418 the first active frame sets
+  5FC and clears the opening 400 bit in 16D4. A gap between hits
+  retains 5FC. On the short test458B at 9269, check simultaneous
+  damage on both bosses as well as the player.
+- The private arena relay tries one earlier input window within its
+  existing round limit if all four normal timings fail with unchanged
+  HP and less than 12 ticks gained. It stops on a missing actor or
+  unsupported call. turn4532 and turn4573 reproduce the original stall.
+  Splicing D30 thirteen ticks earlier on test458A led to wide458A,
+  which had 9 HP versus 3 and 85 through tick 9491. That suffix has
+  only short diagnostic evidence. Keep ring458 pinned to 185f096f.
+
+## R103 Heat during recovery, 2026-12-17
+
+- Revision 2ad43e26 reached tick 51466 from New Game without a card
+  in D/room-pulse455. arena-match.py pulse455 test455A matched 8316
+  player states, 25786 enemy states and 7248 mapped inputs. The full
+  CPU run consumed 18209 controls, matched 66 sound waits and completed
+  cleanup. HP was 9 versus 68 and 181. Both bosses were alive. This
+  extends CPU verification only. Batch 455 passed 29 tests, five
+  opening routes and ten histories. Keep the GPU certificate separate.
+- On the short input at tick 8891, Give2A dealt 5 during a live get-up.
+  Both 358 and 368 have tests. The grounded check at 20B630 consumed
+  the rank draws before Heat blocked recovery. 26A338 changed the recoil
+  angle and preserved the running motion. Take, impact and the next stun
+  dispatch all need the updated HP, retained power and bound sequence.
+- In D/room-controls, arena-outcomes.py records throw_start from
+  the contiguous 11D4B0 or 11C608 path. arena-sweep.py and arena-relay.py
+  branch and rank before capture. Preserve last_alive for HP checks.
+  behind454B entered the throw at 9158 and lost HP at 9336. The
+  corresponding ticks in test455B are 9196 and 9374. Comparing death
+  times alone can add 178 ticks without any playable progress.
+  On the other grab in angle456B the forced interval ran from 9099
+  until damage at 9131. The private relay passed six tests and the
+  sweep passed five. Recheck older receipts against the original hashed trace
+  before using their throw timestamps.
+
 ## R103 repeated contact and interrupted recovery, 2026-12-17
 
 - D is a directory under the project's E: volume. For local build

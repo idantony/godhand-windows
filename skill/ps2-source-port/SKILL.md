@@ -982,6 +982,13 @@ absent update and the room's own completion event. A later boss may activate
 while the previous opponent is still fading. Check intermediate healing,
 damage, wallet changes and player survival even if the ending HP is unchanged.
 
+A scripted attack can take control of the player long before HP reaches
+zero. Track the transition into the grab and the uninterrupted forced
+animation on the verified input trace. Branch before the grab. Keep the
+actual damage and death ticks for validation, and rank survival by the
+last controllable update. Discard the inferred lock if the trace has a
+gap, a different handler takes control or the player can break free.
+
 When several alternate controller inputs reach the same defeat, compare
 the stick state at the branch and the last transition into an action.
 A held direction can suppress the next edge. Test a short neutral interval
@@ -989,6 +996,12 @@ before changing direction. Preserve the phase of earlier button pulses.
 Rank only complete trials with the same executable, admission and initial
 state. Stop automated extensions on an unsupported call, a missing actor
 or a change in the room objective. Confirm a better route from boot.
+
+Some effects can apply damage without restarting the current motion.
+Check whether the caller also advances a counter, changes the direction
+of recoil or consumes random draws before it suppresses recovery. Keep
+the damage record through the next state change. Test both sides of the
+transition and reject stale sequence owners and mismatched HP records.
 
 A repeated collision can consume the final sample of one motion while
 the receiver is still playing a reaction to the first hit. Log each
