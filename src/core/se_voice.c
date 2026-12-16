@@ -21,6 +21,7 @@
 #include "enemy_se_banks.h"
 #include "native_frontier_summary.h"
 #include "game_om_frame.h"
+#include "game_om_plank.h"
 #include "registered_em27_room363.h"
 #include "game_camera.h"
 #include "game_actor_scroll_links.h"
@@ -5759,10 +5760,10 @@ static unsigned room_prop_break_profile(const struct voice *v)
  }
  const int om307=kind==0x307&&vtable==0x423608;
  const int om346=kind==0x346&&vtable==0x426e78&&root->size>=0xda0&&root->bytes[0x2f4]==2;
- const int om323=kind==0x323&&vtable==0x424f28&&root->size==0x9e0&&w(root->bytes+0x214)==vtable&&
+ const int plank=gh_om_plank_identity(kind,vtable,root->size)&&w(root->bytes+0x214)==vtable&&
    root->bytes[0x2f4]==2;
- if(room==0x100&&(om307||om323||om346)&&v->requested_program==4&&v->info.program==4){
-  /* 189818, 198000 and 1A17C8 select the same original R100.SES program. */
+ if(room==0x100&&(om307||plank||om346)&&v->requested_program==4&&v->info.program==4){
+  /* 189818, 1969D8, 198000 and 1A17C8 select the same original R100.SES program. */
   return w(p)==0x00040002u&&w(p+4)==0x02170002u&&w(p+8)==0x254u&&w(p+12)==0x00200000u&&
     w(p+16)==0x007f007fu&&w(p+20)==0x005a0040u&&w(p+24)==0x0080fe80u&&
     !w(p+28)&&w(p+32)==0x00030004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44)?room:0;

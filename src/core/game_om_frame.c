@@ -1404,9 +1404,9 @@ static gh_object_step_status om_break_seed_part(gh_om_frame_state *s,gh_actor_mo
 {
  uint8_t *actor=s->object->view.bytes;
  const int om346=s->object->source.type==0x346;
- const int om323=s->object->source.type==0x323;
- if(part>=model->part_count||part>=(om323?10u:om346?20u:18u)||!s->runtime.fragment_atan_coeff)
-  return fail(s,om323?0x1987d0:om346?0x1a20c8:0x18a130,f,GH_OBJSTEP_UNSUPPORTED);
+ const int plank=gh_om_plank_kind(s->object->source.type);
+ if(part>=model->part_count||part>=(plank?10u:om346?20u:18u)||!s->runtime.fragment_atan_coeff)
+  return fail(s,s->object->source.type==0x322?0x1971a8:plank?0x1987d0:om346?0x1a20c8:0x18a130,f,GH_OBJSTEP_UNSUPPORTED);
  gh_actor_part *node=&model->parts[part];
  uint32_t pc=0;
  put(node->bytes+0x154,word(node->bytes+0x154)|0x18u);
@@ -1442,12 +1442,12 @@ static gh_object_step_status om_break_segment_group(gh_om_frame_state *s,gh_acto
  const uint8_t *ranges,unsigned group,uint32_t *f)
 {
  uint8_t *actor=s->object->view.bytes;
- const int om323=s->object->source.type==0x323,om346=s->object->source.type==0x346;
- const unsigned groups=om323?2u:3u;
+ const int plank=gh_om_plank_kind(s->object->source.type),om346=s->object->source.type==0x346;
+ const unsigned groups=plank?2u:3u;
  if(group>=groups)return fail(s,0x14bfe0,f,GH_OBJSTEP_ARGUMENT);
  const unsigned first=ranges[(group+groups)*2],count=ranges[(group+groups)*2+1];
- if(first+count>(om323?10u:om346?20u:18u)||first+count>model->part_count)
-  return fail(s,om323?0x198ac8:om346?0x1a23c0:0x18a3e8,f,GH_OBJSTEP_UNSUPPORTED);
+ if(first+count>(plank?10u:om346?20u:18u)||first+count>model->part_count)
+  return fail(s,s->object->source.type==0x322?0x1974a0:plank?0x198ac8:om346?0x1a23c0:0x18a3e8,f,GH_OBJSTEP_UNSUPPORTED);
  for(unsigned i=0;i<model->script.mesh_count;++i){
   const gh_actor_node_packets *packet;
   if(gh_actor_model_packet_at(model,i,&packet))return fail(s,0x14b6f8,f,GH_OBJSTEP_CALLEE);
@@ -1772,25 +1772,31 @@ static gh_object_step_status om_break_anchor_and_fade(gh_om_frame_state *s,
  return GH_OBJSTEP_ARGUMENT;
 }
 
-static gh_object_step_status om323_break_00198000(gh_om_frame_state *s,
+/* 1969D8 and 198000 have the same six states. All branch destinations
+ * in 424E00 / 424F10 differ by 1628h. The original calls and group tables
+ * are local to each kind, including the separate 1974A0 / 198AC8 split. */
+static gh_object_step_status plank_break_001969d8_00198000(gh_om_frame_state *s,
  const gh_boot_work *work,gh_static_transform_policy policy,uint32_t *f)
 {
  gh_om_object *object=s->object;
- gh_om323_state *owner=(gh_om323_state *)object->initialization;
+ gh_om_plank_state *owner=(gh_om_plank_state *)object->initialization;
+ const unsigned kind=object->source.type;
+ const int om322=kind==0x322;
  gh_actor_model *model=&owner->common.model;
  const gh_om_initializer_bindings *bindings=owner->common.bindings;
  uint8_t *p=object->view.bytes;
  if(work->room!=0x100||object->runtime_created||!object->registered||owner->stage!=6||
-    object->view.original_vtable214!=0x424f28||object->view.size!=0x9e0||
-    word(p+0x214)!=0x424f28||half(p+0x2fe)!=0x323||p[0x9da]||p[0x2f5]>5||
+    !gh_om_plank_identity(kind,object->view.original_vtable214,object->view.size)||
+    word(p+0x214)!=object->view.original_vtable214||half(p+0x2fe)!=kind||p[0x9da]||p[0x2f5]>5||
     !s->runtime_bound||!s->runtime.init||!s->runtime.fragment_atan_coeff||
-    !bindings||!bindings->door_shared||!bindings->door_shared->ranges323_initialized||
+    !bindings||!bindings->door_shared||
+    !(om322?bindings->door_shared->ranges322_initialized:bindings->door_shared->ranges323_initialized)||
     s->runtime.init!=bindings->init||model->root.bytes!=p||model->native_identity!=model||
     model->part_count!=10||p[0x2b4]!=model->part_count||policy!=GH_STATIC_BINARY32_REFERENCE)
-  return fail(s,0x198000,f,GH_OBJSTEP_UNSUPPORTED);
- const uint8_t *ranges=bindings->door_shared->ranges323;
+  return fail(s,om322?0x1969d8:0x198000,f,GH_OBJSTEP_UNSUPPORTED);
+ const uint8_t *ranges=om322?bindings->door_shared->ranges322:bindings->door_shared->ranges323;
  if((unsigned)ranges[4]+ranges[5]>10||(unsigned)ranges[6]+ranges[7]>10||ranges[2]>=10)
-  return fail(s,0x198ac8,f,GH_OBJSTEP_UNSUPPORTED);
+  return fail(s,om322?0x1974a0:0x198ac8,f,GH_OBJSTEP_UNSUPPORTED);
  uint32_t pc=0;
  if(p[0x2f5]>=2){
   if(p[0x2f5]==2&&!(word(p+0x9d0)&0x80000000u)){
@@ -1801,7 +1807,7 @@ static gh_object_step_status om323_break_00198000(gh_om_frame_state *s,
   return om_break_anchor_and_fade(s,model,ranges,1,p+0x9d0,owner->a_created?&owner->box_a:NULL,policy,f);
  }
  if(!p[0x2f5]){
-  /* Two separate 2:4 calls at 198084 and 1984F0 bracket the split. */
+  /* Two 2:4 calls at 196A5C/196EC8 or 198084/1984F0 bracket the split. */
   if(!s->special_phase){
    const gh_object_step_status status=om307_sound(s,model,f);
    if(status)return status;
@@ -3574,11 +3580,11 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    gh_object_step_status status=(p[0x2f4]==2||s->special_phase==8)?fragment_break_001c2da0(s,w,policy,f):remove_object(s,f);
    if(status)return status;
    s->phase=4;
-  } else if(s->object->source.type==0x323&&w->room==0x100&&p[0x2f4]==2){
-   gh_object_step_status status=om323_break_00198000(s,w,policy,f);
+  } else if(gh_om_plank_kind(s->object->source.type)&&w->room==0x100&&p[0x2f4]==2){
+   gh_object_step_status status=plank_break_001969d8_00198000(s,w,policy,f);
    if(status)return status;
    s->phase=4;
-  } else if((s->object->source.type==0x346||s->object->source.type==0x323)&&w->room==0x100&&p[0x2f4]==3){
+  } else if(segments(s->object)&&w->room==0x100&&p[0x2f4]==3){
    gh_object_step_status status=remove_object(s,f);
    if(status)return status;
    s->phase=4;
@@ -3678,7 +3684,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   }
   s->special_phase=1;
  }
- if(s->phase==4){if(s->object->source.type==0x323&&w->room==0x100&&word(p+0x9d0)){
+ if(s->phase==4){if(gh_om_plank_kind(s->object->source.type)&&w->room==0x100&&word(p+0x9d0)){
   if(!s->runtime_bound||!s->runtime.init)return fail(s,0x292f50,f,GH_OBJSTEP_UNSUPPORTED);
   const gh_object_step_status result=fragment_tick_records(s,w,&c->model,p+0x610,0,10,f);
   if(result)return result;

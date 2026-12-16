@@ -2,6 +2,7 @@
 #include "game_player_frame.h"
 #include "game_actor_motion_arena_md2.h"
 #include "game_om307.h"
+#include "game_om_plank.h"
 #include "game_player_attack_hitarea.h"
 #include "game_action_button_set.h"
 #include "game_player_idle_input.h"
@@ -1145,7 +1146,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     half(source->bytes+0x2fe)==0x3be;
   const int falling_plank=b->work->room==0x100&&
     ((source->size==0xda0&&source->original_vtable214==0x426e78&&half(source->bytes+0x2fe)==0x346)||
-     (source->size==0x9e0&&source->original_vtable214==0x424f28&&half(source->bytes+0x2fe)==0x323&&
+     (source->size==0x9e0&&gh_om_plank_identity(half(source->bytes+0x2fe),source->original_vtable214,source->size)&&
       (w(source->bytes+0x9d0)&0x80000000u)&&!half(source->bytes+0x2f6)&&w(take+0x60)==3u))&&
     w(source->bytes+0x214)==source->original_vtable214&&source->bytes[0x2f4]==2&&
     source->bytes[0x2f5]>=1&&source->bytes[0x2f5]<=3;
@@ -1160,7 +1161,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
   }else if(falling_plank||thrown_om307){
    /* 189818 enables the OM307 A Give before writing substate1; it stays
-    * active through the original substate2/3 breakup. OM323 and OM346 share Give53/10.
+    * active through the original substate2/3 breakup. OM322, OM323 and OM346 share Give53/10.
     * Source authentication does not change 109928/12C0F8's common path. */
    if(s->pending_damage_kind!=0x53||s->pending_damage!=10||w(p+0x160c)||
       w(take+0x4c)!=10||w(take+0x40)!=UINT32_MAX||half(take+0x44)||

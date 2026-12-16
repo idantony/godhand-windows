@@ -25,6 +25,7 @@
 #include "../core/game_om_factory.h"
 #include "../core/game_om_box_lottery.h"
 #include "../core/game_om_frame.h"
+#include "../core/game_om_plank.h"
 #include "../core/game_om382.h"
 #include "../core/game_player_factory.h"
 #include "../core/game_actor_scroll_links.h"
@@ -7633,8 +7634,9 @@ static gh_object_step_status om_break_effect(void *context,const gh_actor_model 
   else if(((kind==0x331&&s->b.work->room==0x102)||(kind==0x332&&s->b.work->room==0x104))&&
           model->root.original_vtable214==0x425c78)
    opened=gh_effect_create_om331_break_begin_0019ca58(call,position);
-  else if(kind==0x323&&s->b.work->room==0x100&&model->root.original_vtable214==0x424f28&&
-          model->root.size==0x9e0&&u32(model->root.bytes+0x2f4)==2&&u32(model->root.bytes+0x5f0)==1)
+  else if(s->b.work->room==0x100&&gh_om_plank_identity(kind,model->root.original_vtable214,model->root.size)&&
+          u32(model->root.bytes+0x214)==model->root.original_vtable214&&
+          u32(model->root.bytes+0x2f4)==2&&u32(model->root.bytes+0x5f0)==1)
    opened=gh_effect_create_om307_break_begin_00306838(call,u32(model->root.bytes+0x5ec));
   else if(kind==0x307&&s->b.work->room==0x100&&model->root.original_vtable214==0x423608&&
           model->root.size>=0xce0&&u32(model->root.bytes+0x5f0)==1)

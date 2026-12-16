@@ -12,6 +12,7 @@
 #include "game_scene_exit_leaves.h"
 #include "game_om307.h"
 #include "game_om346.h"
+#include "game_om322.h"
 #include "game_om323.h"
 #include "disc.h"
 #include <stdio.h>
@@ -525,7 +526,9 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   C(!gh_core_save_game_level_001fa010((gh_core_save_view){save,sizeof(save)},elf,elf_size,&rank));
   if(rank==2){rank2_points=points;break;}}
  C(rank==2);
- for(unsigned trial=0;trial<=30;++trial){
+ for(unsigned sample=0;sample<=39;++sample){
+  const int om322=sample>30;
+  const unsigned trial=om322?sample-9:sample;
   memset(player_raw,0,sizeof(player_raw));C(!gh_title_player_construct_00107e40(player_raw,sizeof(player_raw),&player.view));
   memset(source_raw,0,sizeof(source_raw));C(!gh_om307_construct_00188f80(source_raw,0xce0,&source));
   put(source_raw+0x2f4,0x00000202);memcpy(source_raw+0x2fe,&(uint16_t){0x307},2);work.room=0x100;memcpy(take.bytes,take_original,sizeof(take_original));
@@ -554,13 +557,14 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
   if(trial==20)put(source_raw+0x2f4,0x00000402);
   if(trial==21)put(source_raw+0x2f4,0x00010102);
   if(trial>=22){
-   C(!gh_om323_construct_00197680(source_raw,0x9e0,&source));
+   if(om322)C(!gh_om322_construct_00196058(source_raw,0x9e0,&source));
+   else C(!gh_om323_construct_00197680(source_raw,0x9e0,&source));
    const unsigned phase=trial<=24?trial-21:trial==25?4:1;
-   put(source_raw+0x2f4,(phase<<8)|2u);memcpy(source_raw+0x2fe,&(uint16_t){0x323},2);
+   put(source_raw+0x2f4,(phase<<8)|2u);memcpy(source_raw+0x2fe,&(uint16_t){om322?0x322:0x323},2);
    put(source_raw+0x9d0,phase>=3?0xc0000000u:0x80000000u);
    if(trial==26)put(source_raw+0x9d0,0);
    if(trial==27)put(take.bytes+0x60,1);
-   if(trial==28)put(source_raw+0x214,0x426e78);
+   if(trial==28)put(source_raw+0x214,om322?0x424f28:0x424e18);
    if(trial==29)source_raw[0x2f6]=1;
    if(trial==30)source.size--;
   }

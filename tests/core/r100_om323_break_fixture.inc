@@ -1,32 +1,32 @@
-/* OM23.DAT and the R100 placement retain their original nodes and both hitareas. */
+/* OM22.DAT, OM23.DAT and both R100 placements retain their original nodes and both hitareas. */
 typedef struct {
  gh_actor_model *model;
  uint64_t key;
  unsigned sounds,collisions,effects,removed;
-} om323_probe;
+} plank_probe;
 
-static gh_actor_motion_status om323_test_sound(void *context,const gh_motion_sound_request *r,
+static gh_actor_motion_status plank_test_sound(void *context,const gh_motion_sound_request *r,
  uint32_t *handle,uint32_t *pc)
 {
- om323_probe *probe=context;
+ plank_probe *probe=context;
  C(r->model==probe->model&&r->actor->bytes==probe->model->root.bytes&&r->bank==2&&r->program==4);
  C(probe->collisions==(probe->sounds<2?0u:2u));
  if(++probe->sounds&1u){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
  *pc=0;*handle=probe->sounds;return GH_ACTOR_MOTION_OK;
 }
 
-static gh_object_step_status om323_test_collision(void *context,uint64_t key,uint32_t *pc)
+static gh_object_step_status plank_test_collision(void *context,uint64_t key,uint32_t *pc)
 {
- om323_probe *probe=context;
+ plank_probe *probe=context;
  C(probe->key==key&&probe->sounds==2);
  if(++probe->collisions==1){*pc=0x1331b8;return GH_OBJSTEP_UNSUPPORTED;}
  *pc=0;return GH_OBJSTEP_OK;
 }
 
-static gh_object_step_status om323_test_effect(void *context,const gh_actor_model *model,
+static gh_object_step_status plank_test_effect(void *context,const gh_actor_model *model,
  const uint32_t origin[3],uint32_t yaw,uint32_t *pc)
 {
- om323_probe *probe=context;
+ plank_probe *probe=context;
  C(model==probe->model&&probe->collisions==2&&probe->sounds==2&&!probe->effects);
  C(!origin[0]&&!origin[1]&&!origin[2]&&!yaw);
  gh_effect_create_call call={0};
@@ -34,20 +34,20 @@ static gh_object_step_status om323_test_effect(void *context,const gh_actor_mode
  ++probe->effects;*pc=0;return GH_OBJSTEP_OK;
 }
 
-static gh_object_step_status om323_test_remove(void *context,gh_actor_model *model,uint32_t *pc)
+static gh_object_step_status plank_test_remove(void *context,gh_actor_model *model,uint32_t *pc)
 {
- om323_probe *probe=context;
+ plank_probe *probe=context;
  C(model==probe->model&&probe->sounds==4&&!probe->removed);
  ++probe->removed;*pc=0;return GH_OBJSTEP_OK;
 }
 
-static void om323_break_fixture(gh_om_factory *factory,gh_boot_work *work,gh_game_init_state *init,
+static void plank_break_fixture(unsigned kind,gh_om_factory *factory,gh_boot_work *work,gh_game_init_state *init,
  gh_game_collision_solids *solids,const void *elf,size_t elf_size)
 {
  gh_om_object *o=NULL;
- for(unsigned i=0;i<factory->count;++i)if(factory->objects[i].source.type==0x323)o=factory->objects+i;
+ for(unsigned i=0;i<factory->count;++i)if(factory->objects[i].source.type==kind)o=factory->objects+i;
  C(o&&o->registered&&!o->runtime_created);
- gh_om323_state *owner=(gh_om323_state *)o->initialization;
+ gh_om_plank_state *owner=(gh_om_plank_state *)o->initialization;
  uint8_t *p=o->view.bytes;
  const uint8_t *node;gh_collision_pair_shape give,take;
  C(owner->a_created&&owner->common.hitarea_created);
@@ -65,24 +65,29 @@ static void om323_break_fixture(gh_om_factory *factory,gh_boot_work *work,gh_gam
  put((uint8_t *)work+0x574,0x3f800000);put(init->enemies+0x548,0x3f800000);
  gh_game_mt_seed_0030f2b0(&init->random,42);
  gh_game_mt expected=init->random;
- om323_probe probe={.model=&owner->common.model,.key=(uint64_t)w(p+0x544)<<32|w(p+0x540)};
- const gh_object_move_request request={.handle=o->handle,.original_entry=0x197c20,.actor=o->view};
+ plank_probe probe={.model=&owner->common.model,.key=(uint64_t)w(p+0x544)<<32|w(p+0x540)};
+ const gh_object_move_request request={.handle=o->handle,.original_entry=move_entry(kind),.actor=o->view};
  const gh_om_frame_runtime bindings={.init=init,.canonical_rate=&rate,.solids=solids,.context=&probe,
-    .break_effect=om323_test_effect,.break_sound=om323_test_sound,.break_collision=om323_test_collision,
-    .remove_sound=om323_test_remove,.fragment_atan_coeff=envelope.atan_coeff};
+    .break_effect=plank_test_effect,.break_sound=plank_test_sound,.break_collision=plank_test_collision,
+    .remove_sound=plank_test_remove,.fragment_atan_coeff=envelope.atan_coeff};
  gh_om_frame_state move={0};
  C(!gh_om_frame_bind_runtime(&move,&bindings));
  put(p+0x2f4,2);put(p+0x5b0,w(p+0x5b0)|1u);
  p[0x9da]=1;
  C(gh_om_frame_move(&move,factory,&request,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&
-   pc==0x198000&&!probe.sounds&&!memcmp(&expected,&init->random,sizeof(expected)));
+   pc==next_entry(kind)&&!probe.sounds&&!memcmp(&expected,&init->random,sizeof(expected)));
  p[0x9da]=0;
+ const uint32_t vtable=w(p+0x214);
+ put(p+0x214,kind==0x322?0x424f28:0x424e18);
+ C(gh_om_frame_move(&move,factory,&request,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&
+   !probe.sounds&&!memcmp(&expected,&init->random,sizeof(expected)));
+ put(p+0x214,vtable);
  const uint32_t stops[]={0x2cba48,0x1331b8,0x2cba48};
  for(unsigned i=0;i<3;i++){
   gh_object_step_status st=gh_om_frame_move(&move,factory,&request,work,GH_STATIC_BINARY32_REFERENCE,&pc);
   if(st!=GH_OBJSTEP_UNSUPPORTED||pc!=stops[i])
-   fprintf(stderr,"OM323 call%u status%u pc%08X part%u flags%X item%X effect%X bank%X phase%u\n",
-    i,st,pc,p[0x2b4],w(p+0x5b0),w(p+0x560),w(p+0x5ec),w(p+0x5f0),move.special_phase);
+   fprintf(stderr,"OM%X call%u status%u pc%08X part%u flags%X item%X effect%X bank%X phase%u\n",
+    kind,i,st,pc,p[0x2b4],w(p+0x5b0),w(p+0x560),w(p+0x5ec),w(p+0x5f0),move.special_phase);
   C(st==GH_OBJSTEP_UNSUPPORTED&&pc==stops[i]&&!move.complete);
   for(unsigned j=0;j<(i==0?0u:i==1?18u:3u);j++){uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));}
   C(!memcmp(&expected,&init->random,sizeof(expected)));
@@ -91,7 +96,7 @@ static void om323_break_fixture(gh_om_factory *factory,gh_boot_work *work,gh_gam
  for(unsigned t=1;t<=61;t++){
   if(t>1)C(!gh_om_frame_next_call(&move));
   gh_object_step_status status=gh_om_frame_move(&move,factory,&request,work,GH_STATIC_BINARY32_REFERENCE,&pc);
-  if(status)fprintf(stderr,"OM323 tick%u status%u pc%08X phase%u\n",t,status,pc,move.special_phase);
+  if(status)fprintf(stderr,"OM%X tick%u status%u pc%08X phase%u\n",kind,t,status,pc,move.special_phase);
   C(!status&&move.complete&&!pc&&probe.sounds==4&&probe.collisions==2);
   if(t==19)for(unsigned i=0;i<30;i++){uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));}
   C(!memcmp(&expected,&init->random,sizeof(expected)));
@@ -111,5 +116,5 @@ static void om323_break_fixture(gh_om_factory *factory,gh_boot_work *work,gh_gam
  C(!w(p+0x24c)&&(w(p+0x250)&0x80000000u));
  work->room=room;init->random=prior;
  put((uint8_t *)work+0x574,old_rate);put(init->enemies+0x548,old_enemy_rate);
- printf("PASS R100 OM323 both 2:4 calls, 51 draws, 3+5 fragments, 53/10 through tick43, removal tick61, effect %u\n",w(p+0x5ec));
+ printf("PASS R100 OM%X both 2:4 calls, 51 draws, 3+5 fragments, 53/10 through tick43, removal tick61, effect %u\n",kind,w(p+0x5ec));
 }
