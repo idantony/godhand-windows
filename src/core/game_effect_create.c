@@ -1604,7 +1604,7 @@ static int registered_attack_request(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
  if(member==0x31&&model&&model->native_identity==model&&model->work&&
-    (model->work->room==0x101||model->work->room==0x105))
+    (model->work->room==0x101||model->work->room==0x102||model->work->room==0x105))
   return gh_effect_registered_em27_long_record(model,actor)!=NULL;
  /* Short 144/148 and 19C/1A0 use frame zero. Validate the live
   * original invocation only at emission, before EST takes ownership. */

@@ -1838,7 +1838,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
        motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
     /* 21ADA0/21ADA8 replace the short pair with 6B8/6C0 for EM27. */
-    if(r101_short&&motion->motion.offset==word(resource->bytes+0x6b8)){
+    if((r101_short||east27)&&motion->motion.offset==word(resource->bytes+0x6b8)){
         *effect_record=gh_effect_registered_em27_long_record(motion->b.model,&entry->object.view);
         return *effect_record!=NULL;
     }
@@ -3175,7 +3175,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     int registered_short_return=0;
     if(s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&p[0x1864]<=1&&
        (gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)||
-        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model))){
+        gh_enemy_entry_model_is_placed_em27(&enemy->entry.initialize.model.model))){
         const uint8_t *record=NULL;
         /* 21F8B8 consumes the ended 6B8/6C0 call, independently of its frame-one EST. */
         if(return_motion&&return_resource->file_extent>=0x6c4&&

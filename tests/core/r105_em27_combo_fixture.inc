@@ -1808,6 +1808,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
       C(!gh_effect_registered_em27_long_record(live.model,&actor->view));
       --entry->resource.source.generation;
       gh_effect_create_call street={0};
+      m->original_call.candidate_offset-=4;
+      C(gh_effect_create_actor_sequence_model_0014fb48(&street,&req,word(a+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
+      m->original_call.candidate_offset+=4;
       C(gh_effect_registered_em27_long_record(live.model,&actor->view)&&
         !gh_effect_create_actor_sequence_model_0014fb48(&street,&req,word(a+0x114),live.model)&&street.active);
       entry->request.entry_number=2;memcpy(a+0x640,&(uint16_t){2},2);entry->b.work->room=0x105;
