@@ -2173,10 +2173,12 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
     !word(p+0x6ec)&&word(p+0x2f4)==0x701&&half(p+0x17ca)==9&&p[0x17b0]==14&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x16d4)==0x08000000u&&
     (!half(p+0x54a)?
-     /* 2557F8's pressure timer can outlive recovery. A lethal Give
-      * before SEQ100 keeps its ordinary power and the attack's mirror. */
+     /* 2090C4 has cleared 16EC on zero HP. The outgoing 800 effect
+      * remains until 268788 runs after this action. Its lifetime does
+      * not change 253EBC's mirror selection or the retained power. */
      (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
-      card_behavior(p,0x04200002u)&&p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
+      !word(p+0x16ec)&&(word(p+0x16d0)&~0x800u)==0x04200002u&&
+      p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
       arena_motion_sample_flags(&enemy->motion.motion,p,0x1ac,10,2u*p[0x17c3],4,0)):
      word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
      (word(p+0x16d0)==0x04200002u&&word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&

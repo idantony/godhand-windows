@@ -6249,9 +6249,16 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   return GH_EFFECT_ARGUMENT;
  /* The placed OM35D is shorter than an enemy. Only its own stopped
   * CORE4A/CORE50 emitters and unlinked children may release these borrows. */
- const int om35d=(w(actor->bytes+0x2fc)>>16)==0x35d;
- if(om35d?(actor->size<0xb00||actor->original_vtable214!=0x428090||
-            w(actor->bytes+0x214)!=0x428090):actor->size<0x1560)return GH_EFFECT_ARGUMENT;
+ const unsigned kind=w(actor->bytes+0x2fc)>>16;
+ const int om35d=kind==0x35d,om3be=kind==0x3be;
+ if(om35d){
+  if(actor->size<0xb00||actor->original_vtable214!=0x428090||w(actor->bytes+0x214)!=0x428090)
+   return GH_EFFECT_ARGUMENT;
+ }else if(om3be){
+  /* Only subtype 3 publishes 58:40 via 1BB548. The four stopped
+   * emitters and all remaining children must refer to this actor. */
+  if(!devil_projectile_effect_actor(actor)||w(actor->bytes+0x214)!=0x4290c8)return GH_EFFECT_ARGUMENT;
+ }else if(actor->size<0x1560)return GH_EFFECT_ARGUMENT;
  struct gh_effect_native *native=effects->native;
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
  unsigned emitters[256],particles[1024],emitter_count=0,particle_count=0;
@@ -6265,8 +6272,10 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   if(gh_effect_create_emitter_at(effects,i,&view)||view.first_esp_child!=-1||
      !(w(view.payload+0x114)&0x40000000u)||w(view.payload+4)||w(view.payload+8))
    return GH_EFFECT_UNSUPPORTED;
-  const int devil=w(view.payload+0x18c)==0x00030058u&&
+  const int devil=w(view.payload+0x18c)==(om3be?0x00400058u:0x00030058u)&&
     gh_effect_devil_emitter_is_bound(effects,&view);
+  if(om3be&&(!devil||view.actor->bytes!=actor->bytes||view.part!=view.model->parts))
+   return GH_EFFECT_UNSUPPORTED;
   const int heat_ready=player&&w(view.payload+0x18c)==0x00250000u&&
     gh_effect_player_attachment_emitter_is_bound(&view);
   const uint32_t profile=w(view.payload+0x18c);
@@ -6294,8 +6303,9 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
      view.parent_emitter!=-1||view.previous!=-1||view.next!=-1||
      w(view.payload+4)||w(view.payload+8)||w(view.payload+0xc)||w(view.payload+0x10))
    return GH_EFFECT_UNSUPPORTED;
-  const int devil=w(view.payload+0x23a)==0x00030058u&&
-    (view.type==0||view.type==0x1f)&&gh_effect_devil_esp_is_bound(effects,&view);
+  const int devil=w(view.payload+0x23a)==(om3be?0x00400058u:0x00030058u)&&
+    (!view.type||(!om3be&&view.type==0x1f))&&gh_effect_devil_esp_is_bound(effects,&view);
+  if(om3be&&(!devil||view.actor->bytes!=actor->bytes))return GH_EFFECT_UNSUPPORTED;
   const int heat_ready=player&&w(view.payload+0x23a)==0x00250000u&&
     (view.type==0||view.type==9)&&gh_effect_player_attachment_esp_is_bound(effects,&view);
   const uint32_t profile=w(view.payload+0x23a);

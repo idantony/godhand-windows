@@ -613,6 +613,46 @@ static void transform_shockwave_component(gh_disc *disc,gh_enemy_entry *e,
   if(test==14)tf_recoil_component(e,finish,b,m,*effects,&player,&call);
  }
  TM_CHECK(!gh_hitarea_forget_actor_native(init,&player)&&!gh_om_factory_release(&factory));
+ /* Retry can interrupt Devil's subtype 3 projectile. Its 58:40 emitters
+  * must all stop before 312708 can retire the shorter OM3BE owner. */
+ factory=(gh_om_factory){0};create=(gh_om_runtime_create){0};object=NULL;
+ TM_CHECK(!gh_om_factory_bind(&factory,&fb,1)&&
+  !gh_om_factory_create_0030fa98(&factory,&create,0x3be,0xffff,&object)&&object&&
+  !gh_om_factory_initialize_runtime_3be(&factory,object));
+ shot=(gh_om3be_state *)object->initialization;
+ size_t core_size;uint8_t *core=load(disc,"etc/core.dat",&core_size);
+ gh_game_effects *exit_fx=calloc(1,sizeof(*exit_fx));gh_bundle room_bundle;
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ TM_CHECK(core&&exit_fx&&esp&&emit&&!gh_bundle_open(page,rn,&room_bundle)&&
+  !gh_game_effects_initialize_00305a68(exit_fx,esp,0x100180,emit,0x26060,core,core_size,&room_bundle));
+ gh_effect_create_bindings fx=*effects;
+ fx.storage=(gh_effect_release_bindings){.effects=exit_fx,.esp=esp,.esp_bytes=0x100180,
+  .emitters=emit,.emitter_bytes=0x26060};
+ TM_CHECK(!gh_om3be_launch_001bb548(shot,&e->object.view,origin,(float[]){0,0,1},1,3,&fx)&&
+  shot->stage==9&&shot->launch_effect.complete&&shot->launch_effect.count==4);
+ uint8_t *raw=object->view.bytes;int borrowed=0;
+ TM_CHECK(!gh_effect_create_actor_has_live_refs(exit_fx,&object->view,&borrowed)&&borrowed&&
+  gh_effect_create_quiesce_actor_room_exit(exit_fx,&object->view)==GH_EFFECT_ARGUMENT);
+ tf_put(raw+0x250,word(raw+0x250)|0xe0000000u);
+ for(unsigned i=0;i<4;i++){
+  gh_effect_emitter_view live;
+  TM_CHECK(gh_effect_create_quiesce_actor_room_exit(exit_fx,&object->view)==GH_EFFECT_UNSUPPORTED&&
+   !gh_effect_create_emitter_at(exit_fx,0,&live)&&gh_effect_devil_emitter_is_bound(exit_fx,&live));
+  uint8_t *flags=emit+0x260*i+0x114;tf_put(flags,word(flags)|0x40000000u);
+ }
+ tf_put(raw+0x610,0x2c);
+ TM_CHECK(gh_effect_create_quiesce_actor_room_exit(exit_fx,&object->view)==GH_EFFECT_ARGUMENT);
+ tf_put(raw+0x610,3);
+ tf_put(emit+3*0x260+0x18c,0x00030058);
+ TM_CHECK(gh_effect_create_quiesce_actor_room_exit(exit_fx,&object->view)==GH_EFFECT_UNSUPPORTED&&
+  !gh_effect_create_actor_has_live_refs(exit_fx,&object->view,&borrowed)&&borrowed);
+ tf_put(emit+3*0x260+0x18c,0x00400058);
+ TM_CHECK(!gh_effect_create_quiesce_actor_room_exit(exit_fx,&object->view)&&
+  !gh_effect_create_quiesce_actor_room_exit(exit_fx,&object->view)&&
+  !gh_effect_create_actor_has_live_refs(exit_fx,&object->view,&borrowed)&&!borrowed);
+ gh_effect_create_forget_on_owner_destroy(exit_fx);free(exit_fx);free(esp);free(emit);free(core);
+ TM_CHECK(!gh_om_factory_release(&factory));
+ puts("PASS Devil OM3BE room exit validates subtype, 58:40 ownership and all four stops before release");
  gh_game_objects_destroy(objects);free(data);free(page);
  memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);*init=*prior;free(prior);
  *init->hitarea_native=*prior_native;free(prior_native);

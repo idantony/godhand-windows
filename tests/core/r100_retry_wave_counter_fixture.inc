@@ -44,7 +44,7 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   memcpy(e+0x17b4,&(uint32_t){lethal?12:24},4);
   if(lethal){
    e[0x17c3]=1;e[0x17b8]=1;
-   memcpy(e+0x16d0,&(uint32_t){0x04200802},4);memcpy(e+0x16ec,&(uint32_t){100},4);
+   memcpy(e+0x16d0,&(uint32_t){0x04200802},4);memset(e+0x16ec,0,4);
   }
   e[0x17b0]=14;e[0x17ca]=9;memcpy(e+0x3ac,&(uint16_t){lethal?0:grab?0x900:0x902},2);
   m->sequence_time=lethal?6:grab?24:28;memcpy(e+0x41c,&m->sequence_time,4);memcpy(e+0x430,&(float){m->sequence_time+1},4);
@@ -55,14 +55,14 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
    if(bad==2)e[0x17ca]=10;
    if(bad==3)enemy->timers.room_weapon_handle=1;
    if(bad==4)e[0x17ac]++;
-   if(bad==5){if(lethal)e[0x16ec]=0;else e[0x3ad]&=~1u;}
+   if(bad==5){if(lethal)e[0x16ec]=100;else e[0x3ad]&=~1u;}
    gh_enemy202_move no={.stage=8,.dispatch_pc=0x24c0f0};
    CHECK(gh_enemy202_move_00208be0(&no,enemy,&player->view,elf,elf_size)&&no.frontier==0x24c0f0&&
      !no.substate67_motion.active&&!memcmp(&random,&init->random,sizeof(random)));
    enemy->hitareas.units[0].bytes[0x4c]=12;
    m->original_call.candidate_offset=m->sequence_offset;
    e[0x17ca]=9;enemy->timers.room_weapon_handle=0;e[0x17ac]=saved_hp;
-   if(lethal)e[0x16ec]=100;else e[0x3ad]=9;
+   if(lethal)e[0x16ec]=0;else e[0x3ad]=9;
   }
   gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size);

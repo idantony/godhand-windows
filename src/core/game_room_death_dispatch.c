@@ -204,11 +204,11 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
       actor->original_vtable214==0x41d220&&word(actor->bytes+0x214)==0x41d220&&
       (flags&0xe0000000u)==0xe0000000u;
   gh_actor_model *object_model=NULL;
-  const int exiting_35d=borrowed&&kind==0x35d&&actor==&om_view&&b->door.factory&&
+  const int exiting_object=borrowed&&(kind==0x35d||kind==0x3be)&&actor==&om_view&&b->door.factory&&
       !gh_om_factory_model_at(b->door.factory,handle,&object_model)&&object_model&&
       object_model->pools==pools&&object_model->native_identity==object_model&&object_model->ready&&
       object_model->root.bytes==actor->bytes;
-  if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_player&&!exiting_35d)||b->enemy.effects!=b->effects||
+  if(borrowed&&!(kind==0x2ad&&b->defer_2ad)&&((kind!=0x2ad&&kind!=0x202&&kind!=0x220&&!exiting_player&&!exiting_object)||b->enemy.effects!=b->effects||
      gh_effect_create_quiesce_actor_room_exit(b->enemy.effects,actor))){
 #ifdef GH_NATIVE_STARTUP_QA
    trace_retirement_refs(state,b,actor,handle,"death_dispatch_borrowed",closing);
