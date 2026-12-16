@@ -678,7 +678,14 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   /* The second published contact comes after the hit timer expires. */
   put(a+0x54c,0);put(a+0x16d0,0x24200002);put(a+0x16d4,0x08000000);
   put(a+0x2f4,0x10101);put(a+0x16c4,1);put(a+0x760,1072723883);put(a+0x104,1058865866);
-  put(a+0x3ac,0);m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);
+  const int late_recoil=row==0x6f4||row==0x6a4;
+  m->sequence_time=late_recoil?48.f:2.f;
+  memcpy(a+0x41c,&m->sequence_time,4);
+  memcpy(a+0x430,&(float){m->sequence_time+1.f},4);
+  put(a+0x3ac,late_recoil?0:0x10);
+  C(!gh_enemy_md4_interrupted_sample(enemy));
+  put(a+0x3ac,late_recoil?0x10:0);
+  if(late_recoil)put(a+0x16d0,0x24200102);
   C(gh_enemy_md4_interrupted_sample(enemy));
   gh_enemy202_hit_call next={0};
   m->original_call.candidate_offset++;

@@ -1053,8 +1053,10 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
     (flags&0x12cu))return 0;
  /* 24DCD8 owns both front rows. A second Take may arrive before
   * the counter interval opens or the first recoil has finished. */
- if(m->blend_frames==2)return !flags&&
-    (arena_motion_sample(m,p,0x784,2,1,0)||arena_motion_sample(m,p,0x78c,2,1,0));
+ /* Both recoil rows publish 0x10 late (39..56 or 30..91). It
+  * does not enter 20B528's aerial, landed or counter arms. */
+ if(m->blend_frames==2)return !(flags&~0x10u)&&
+    (arena_motion_sample(m,p,0x784,2,1,flags)||arena_motion_sample(m,p,0x78c,2,1,flags));
  return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
     arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
     arena_motion_sample(m,p,0x69c,10,5,flags);
