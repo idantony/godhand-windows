@@ -167,7 +167,11 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
    CHECK(!gh_se_voice_query(audio.voices,audio.handles[i],&submitted)&&!submitted.pending&&submitted.native_voice);
   }
   if(!tick)CHECK(audio.issued==4&&!audio.parked&&word(p+0x16ec)==150&&!word(p+0x16e8));
-  if(contact&&!tick)CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner));
+  if(contact&&!tick){
+   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,partner?2:1));
+   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,3));
+   CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,5));
+  }
   if((word(p+0x2f4)&0xffffu)!=0x901)break;
   const int ground=p[0x2f6]==3;
   const unsigned row=ground?0x5d8:0x5d0;

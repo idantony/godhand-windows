@@ -2,6 +2,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
+#include "game_player_frame.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_enemy_md2_take.h"
 #include "game_enemy_counter_timer.h"
@@ -3573,7 +3574,9 @@ static int registered_r102_recoil_response(const gh_enemy_actor *enemy)
 /* 255C98 calls 262750(mode 4) with power one. The 0901 owner has
  * already sampled its own 5D0 before EM15 receives the body contact.
  * 431834 selects the ordinary 1101; 4300A0/4302F4 still draw at 208E84. */
-static int registered_twin_air_take(const gh_enemy_actor *enemy,int committed)
+enum twin_air_stage { TWIN_AIR_FRESH, TWIN_AIR_REACTED, TWIN_AIR_CUE };
+
+static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_stage stage)
 {
     const gh_enemy_entry *entry=&enemy->entry;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
@@ -3602,10 +3605,14 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,int committed)
     if(word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08001000u||p[0x17bc]||p[0x17bd]!=1||
        !isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||number(p+0x1740)>0||number(p+0x1734)>0||
        !isfinite(number(p+0x17cc))||hp<=0||hp>half(p+0x548))return 0;
-    if(committed){
-        if(word(p+0x2f4)!=0x1101||word(p+0x17ac)!=(uint32_t)hp+1||word(p+0x17ac)>half(p+0x548)||
-           word(p+0x17b4)!=1||word(p+0x54c)!=0x41700000u)return 0;
-    }else if(hp<=1||word(p+0x2f4)!=(partner?0x16500u:0x10101u))return 0;
+    /* A suspended 26ECD0 already owns the HP delta but still has the
+     * interrupted motion. Only the later impact owns state 1101. */
+    const uint32_t interrupted=partner?0x16500u:0x10101u;
+    if(word(p+0x2f4)!=(stage==TWIN_AIR_REACTED?0x1101u:interrupted))return 0;
+    if(stage==TWIN_AIR_FRESH){
+        if(hp<=1)return 0;
+    }else if(word(p+0x17ac)!=(uint32_t)hp+1||word(p+0x17ac)>half(p+0x548)||
+             word(p+0x17b4)!=1||word(p+0x54c)!=0x41700000u)return 0;
     gh_title_player_view *target=NULL;
     const gh_title_player_view *source=NULL;
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
@@ -3699,7 +3706,7 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
 {
     if(!enemy||!enemy->hitareas.created[0])return 0;
     const gh_enemy_entry *entry=&enemy->entry;
-    if(entry->request.dependency_kind==0x215)return registered_twin_air_take(enemy,committed);
+    if(entry->request.dependency_kind==0x215)return registered_twin_air_take(enemy,committed?TWIN_AIR_REACTED:TWIN_AIR_FRESH);
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     const uint8_t *p=entry->object.view.bytes;
     if(!entry->b.work||!p||entry->object.view.size<0x1944||entry->object.view.original_vtable214!=0x4479c8||
@@ -4151,6 +4158,27 @@ static int registered_om307_fall_retake(const gh_enemy_actor *enemy,const gh_ene
     (call->phase<=4?word(p+0x2f4)==0x00030a01u:call->reacted&&word(p+0x2f4)==0x0a01u);
 }
 
+/* 20A7FC adds five for the airborne partner's power-one hit. 26ECD0
+ * can pause for both cues before the receiver enters state 1101. */
+static int twin_air_recoil(const gh_enemy_actor *enemy,const gh_enemy202_hit_call *call,
+    unsigned rank,int impact)
+{
+    if(!enemy->hitareas.created[0])return 0;
+    if(impact)return registered_twin_air_take(enemy,TWIN_AIR_REACTED);
+    const int cue=call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND;
+    if(call->phase&&!cue)return 0;
+    const gh_enemy_entry *entry=&enemy->entry;
+    unsigned saved=0;
+    if(!rank||gh_core_save_game_level_001fa010(entry->b.save,entry->b.boot_elf,
+       entry->b.boot_elf_bytes,&saved)||rank!=saved||
+       !registered_twin_air_take(enemy,cue?TWIN_AIR_CUE:TWIN_AIR_FRESH))return 0;
+    const uint8_t *p=entry->object.view.bytes;
+    const unsigned points=word(p+0x16e8);
+    if(cue)return rank>=3&&!call->reacted&&call->effect==0x2e&&
+        !word(p+0x16ec)&&points>200&&points<=205;
+    return rank<3||(!word(p+0x16ec)&&points<=200);
+}
+
 static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry, const gh_hitarea_object *body, gh_enemy_actor *enemy,
     const gh_title_player_view *source, const gh_title_player_view *player,
@@ -4272,12 +4300,14 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         entry->request.dependency_kind==0x200;
     const int counter_recoil=source_kind==0x202&&entry->b.work&&entry->b.work->room==0x105&&
         entry->request.dependency_kind==0x203;
-    const int body_recoil=enemy&&effect==0x2e&&(source_kind==0x204||md1_recoil||counter_recoil)&&source!=player&&
-        !entry->b.init->heat[0x10]&&player&&!word(player->bytes+0x5fc)&&
-        (call->phase?(call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e):
-         md1_recoil?rank==2:rank==1||(rank==2&&((entry->request.dependency_kind==0x215&&word(p+0x2f4)==0x16500)||
-         (counter_recoil&&word(p+0x2f4)==0x11500u))))&&
-        registered_recoil_take(enemy,call->phase!=0);
+    const int body_source=enemy&&effect==0x2e&&source!=player&&!entry->b.init->heat[0x10]&&
+        player&&player->bytes&&player->size>=0x600&&!word(player->bytes+0x5fc);
+    const int impact=call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e;
+    const int twin=body_source&&source_kind==0x204&&entry->request.dependency_kind==0x215;
+    const int twin_recoil=twin&&twin_air_recoil(enemy,call,rank,impact);
+    const int body_recoil=twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
+        (call->phase?impact:md1_recoil?rank==2:rank==1||(rank==2&&counter_recoil&&word(p+0x2f4)==0x11500u))&&
+        registered_recoil_take(enemy,call->phase!=0));
     const int recoil = body_recoil || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power)));
     const int arena_counter = recoil || arena_charge || (enemy && r103_counter_collateral(enemy,source,power));
@@ -4415,7 +4445,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
                         word(source->bytes+0x2f4),half(p+0x3ac),word(p+0x16d0),word(p+0x16d4),(unsigned)west_patrol);
                 }
 #endif
-                if (!west_patrol && !em03 && !r101_scenery_reaction_enemy(enemy, p))
+                if (!west_patrol && !em03 && !twin_recoil && !r101_scenery_reaction_enemy(enemy, p))
                     return stop(frontier, 0x26ecd0);
                 call->phase = PRESSURE_CORE_SOUND;
             }
