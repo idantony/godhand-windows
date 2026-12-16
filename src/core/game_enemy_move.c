@@ -8350,7 +8350,17 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         ((half(p+0x2f4)==0x1300&&!p[0x2f7]&&
           (!p[0x2f6]||(p[0x2f6]==1&&exchanged_walk)))||exchanged_resume);
     const int r105_home=exchanged_route&&r105_return;
-    const int r102_pickup=(r102_em00&&mode==8)||(exchanged_route&&mode==8);
+    /* 436690[8] -> 218D04 -> 218D30. The ordinary MD0 walk
+     * reads C0/C4. Its exchanged counterpart above takes C0/C8. */
+    const int pickup_owner=mode==8&&registered_unarmed_em00_choice_owner(s,p)&&
+        registered_own_motion_resource(s)&&!enemy->timers.held&&!enemy->timers.room_weapon_factory;
+    const int pickup_walk=pickup_owner&&completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
+        bound_recovery_row(s,0xc0);
+    const int ordinary_pickup=pickup_owner&&
+        ((half(p+0x2f4)==0x1300&&!p[0x2f7]&&(!p[0x2f6]||(p[0x2f6]==1&&pickup_walk)))||
+         (s->substate67_stage>=95&&s->substate67_stage<=104&&s->substate67_motion.complete&&
+          s->substate67_motion.current==motion&&pickup_walk));
+    const int pickup_route=ordinary_pickup||((r102_em00||exchanged_route)&&mode==8);
     /* The R200 opening actors use mode 6 and their original home-walk clip pairs. */
     const int r200_em1a_home=dependency==0x21a&&!stamp&&!p[0x1650];
     const int r200_home=work->room==0x200&&mode==6&&
@@ -8358,7 +8368,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
          (dependency==0x202&&stamp==1&&!p[0x1650])||r200_em1a_home||
          (dependency==0x200&&stamp==2&&!p[0x1650]&&half(p+0x2f4)==0x1300&&
           p[0x2f6]<=1&&!p[0x2f7]&&gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)));
-    if(!registered_walk&&!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!r105_home&&!r102_pickup&&!r200_home&&(work->room!=0x100||
+    if(!registered_walk&&!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!r105_home&&!pickup_route&&!r200_home&&(work->room!=0x100||
        (!em0a_formation&&(mode!=6||(dependency!=0x203&&!em00&&!em02_home&&!em0a)))))
         return stop(s,0x218c48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -8463,10 +8473,10 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         if(fesetenv(&env))return stop(s,0x1f7eb0,GH_ACTOR_MOTION_UNSUPPORTED);
         if(timer<=0||arrived){
             put(p+0x16c0,0);
-            if(r102_pickup&&timer>0){
+            if(pickup_route&&timer>0){
                 enemy_decision(p,0,0x73,0);
                 s->substate67_stage=5;
-            }else if(approach||camera_walk||explosive_escape||r102_pickup||(r102&&mode==0)){
+            }else if(approach||camera_walk||explosive_escape||pickup_route||(r102&&mode==0)){
                 put(p+0x16d4,word(p+0x16d4)|1u);
                 s->substate67_stage=104;
             }else if(r102){
@@ -8526,7 +8536,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         int selected;
         gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
-        s->substate67_stage=!selected&&(registered_walk||r102_home||r105_home||r102_pickup||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
+        s->substate67_stage=!selected&&(registered_walk||r102_home||r105_home||pickup_route||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
     }
     if(s->substate67_stage==103){
         gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);
@@ -8546,17 +8556,20 @@ static gh_actor_motion_status advance_ground_pickup_0023f970(gh_enemy202_move *s
     gh_boot_work *work=enemy->b.entry.work;
     const gh_title_player_view *actor=&enemy->entry.object.view;
     uint32_t pc=0;
-    const int exchanged_owner=registered_exchanged_pickup_owner(s,p);
-    const int exchanged_clip=exchanged_owner&&completed_registered_motion_call(s,0,3,p[0x17c3]?2u:0u)&&
-        motion->motion.offset==word(enemy->entry.resource.bytes+0x488)&&
-        motion->sequence_offset==word(enemy->entry.resource.bytes+0x48c);
-    const int exchanged=exchanged_owner&&
+    /* 23F9A8 has one 488/48C pair for both source types. 2705D8 can
+     * change the decision before the last rotation and attachment. */
+    const int ordinary=registered_em00_motion_owner(s,p)&&registered_own_motion_resource(s)&&
+        (s->substate67_stage>=DECIDE||(word(p+0x16c4)==8&&
+         (!p[0x2f6]?registered_unarmed_em00_choice_owner(s,p):1)));
+    const int owner=ordinary||registered_exchanged_pickup_owner(s,p);
+    const int clip=owner&&completed_registered_motion_call(s,0,3,p[0x17c3]?2u:0u)&&bound_recovery_row(s,0x488);
+    const int pickup=owner&&
         ((half(p+0x2f4)==0x7300&&!p[0x2f7]&&
-          (!p[0x2f6]||(p[0x2f6]==1&&exchanged_clip)))||
-         (s->substate67_stage>=DECIDE&&s->substate67_stage<=ATTACH&&exchanged_clip));
+          (!p[0x2f6]||(p[0x2f6]==1&&clip)))||
+         (s->substate67_stage>=DECIDE&&s->substate67_stage<=ATTACH&&clip));
     const int legacy=work->room==0x102&&word(p+0x564)==0x200&&
         !(enemy->entry.request.dependency_kind==0x200&&(enemy->entry.request.dependency_flags&1u));
-    if(!legacy&&!exchanged)
+    if(!legacy&&!pickup)
         return stop(s,0x23f970,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage)
         s->substate67_stage=p[0x2f6]==0?OPEN:p[0x2f6]==1?SAMPLE:PICKUP;

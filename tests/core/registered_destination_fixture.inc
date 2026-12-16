@@ -265,21 +265,22 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   }
   if(d==1||d==3)registered_em02_grab_rows(elf,elf_bytes,resource,resource_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
   const unsigned original_trials=d?16u:30u;
-  for(unsigned test=0;test<original_trials+15;++test){
-   const int walk=test>=original_trials;
-   const unsigned trial=walk?test-original_trials:d?test:test%15;
-   const unsigned mode=walk?0:test>=15?3:1;
-   const unsigned row=walk?(d?0x660:0xc0):(d?0x650:0xb0);
+  for(unsigned test=0;test<original_trials+(d?15:45);++test){
+   const int walk=test>=original_trials,pickup=test>=original_trials+15,grab=test>=original_trials+30;
+   const unsigned trial=walk?(test-original_trials)%15:d?test:test%15;
+   const unsigned mode=pickup?8:walk?0:test>=15?3:1;
+   const unsigned row=grab?0x488:walk?(d?0x660:0xc0):(d?0x650:0xb0);
    C(read_word(resource+row)&&read_word(resource+row+4));
    uint8_t *raw=model->root.bytes;memcpy(raw,baseline,sizeof(baseline));
    work.room=trial==1?0x101:0x100;enemy->entry.request=request;enemy->entry.resource=original_resource;
    enemy->entry.published=1;model->native_identity=model;init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;
-   word_at(raw+0x2f4,0x1300);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,mode);
+   word_at(raw+0x2f4,grab?0x7300:0x1300);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,mode);
    word_at(raw+0x570,7);word_at(raw+0x574,2);word_at(raw+0x6ec,0);
    landing_release_probe release={.actor=&model->root,.reject=1};
    const gh_actor_motion_bindings bindings={.model=model,.work=&work,.resource=resource,
      .resource_bytes=resource_bytes,.ik_globals=&ik,.effect=landing_release,.context=&release};
    enemy->motion.motion=(gh_actor_motion){.b=bindings,.bound=1,.complete=1};enemy->b.canonical_rate=NULL;
+   if(pickup)model->motion_owner=&enemy->motion.motion;
    switch(trial){
     case 2:enemy->entry.request.dependency_flags=1;break;
     case 3:model->native_identity=NULL;break;
@@ -297,7 +298,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     case 15:word_at(raw+0x16c4,3);break;
    }
    gh_game_mt_seed_0030f2b0(&init->random,91);const gh_game_mt random=init->random;
-   gh_enemy202_move move={.stage=8,.pending_ai_pc=0x218c48};
+   gh_enemy202_move move={.stage=8,.pending_ai_pc=grab?0x23f970:0x218c48};
    C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK);
    if(trial>=2){
     if(move.substate67_motion.active)fprintf(stderr,"destination negative dep%X trial%u pc%X\n",request.dependency_kind,trial,move.frontier);
@@ -306,7 +307,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     gh_actor_motion_call *call=&move.substate67_motion;
     C(move.frontier==0x306200&&call->active&&call->pending&&call->release_previous&&
       call->motion_offset==read_word(resource+row)&&call->candidate_offset==read_word(resource+row+4)&&
-      !call->start_frame_bits&&call->blend_frames==10&&release.attempts==1);
+      !call->start_frame_bits&&call->blend_frames==(grab?3u:10u)&&release.attempts==1);
     C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
       move.frontier==0x306200&&release.attempts==2&&!release.accepted);
     release.reject=0;
@@ -315,10 +316,10 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
     const unsigned attempts=release.attempts;
     /* 219434 can commit a turn before its pose sample. A retry must retain
      * this completed original call despite the new state/variant. */
-    word_at(raw+0x2f4,0x01000800);
+    if(!grab)word_at(raw+0x2f4,0x01000800);
     C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&
       move.frontier==0x157c18&&release.attempts==attempts);
-    C(read_word(raw+0x5f0)==90);
+    if(!grab)C(read_word(raw+0x5f0)==90);
    }
    if(trial<2&&!walk){
     /* The completed original turn calls 262AA8. Mode1 retains its actual
@@ -341,5 +342,5 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   gh_game_objects_destroy(objects);gh_game_objects_destroy(global);free(enemy);free(init);
   C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
  }
- puts("PASS registered mode1 destination EM00/02/03 and mode3 EM00 original B0/650 rows, two rooms, effect-release/constructor retry, no HP/MT changes and13 owner/unsupported-mode guards");
+ puts("PASS registered mode1 destination EM00/02/03 and mode3/8 EM00 original B0/650, C0/C4 and 488/48C rows, two rooms, effect-release/constructor retry, no HP/MT changes and13 owner/unsupported-mode guards");
 }
