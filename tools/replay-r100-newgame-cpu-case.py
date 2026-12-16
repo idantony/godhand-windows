@@ -198,11 +198,12 @@ class InputPins:
 
 
 def run(reference, receipt_path, destination, timeout=300, match_movie_polls=False, variant_tape=None,
-        sound_exit_reference=None, tick_cap=None, window_cadence=False, static_input_reference=None):
+        sound_exit_reference=None, tick_cap=None, window_cadence=False, static_input_reference=None,
+        verify_idle_retry=False):
     pins = InputPins()
     try:
         return _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape,
-                    sound_exit_reference, tick_cap, window_cadence, static_input_reference)
+                    sound_exit_reference, tick_cap, window_cadence, static_input_reference, verify_idle_retry)
     finally:
         pins.close()
 
@@ -265,20 +266,67 @@ def verified_static_inputs(case, reference_launch, base_bytes, *, required=False
     return pins, metadata
 
 
-def replay_inputs(reference, launch_bytes, cmd):
+def unused_retry(reference, source, cmd):
+    """Require a continuous, live recording with the Retry driver armed but idle."""
+    suffix = reference / 'retry-pad.txt'
+    expected = source.get('retry_pad_sha256')
+    if (source.get('game_over_retry') is not True or source.get('command') != cmd
+            or source.get('retry_pad_tape') != str(suffix) or not suffix.is_file()
+            or digest(suffix) != expected or source.get('input_sha256', {}).get(str(suffix)) != expected):
+        raise ValueError('missing or changed Retry inputs')
+    planned = len(suffix.read_bytes().splitlines())
+    ticks = read(reference / 'stdout.log')['ticks']
+    if type(ticks) is not int or not 0 < ticks <= int(cmd[4]) or not planned:
+        raise ValueError('invalid Retry recording length')
+    counts = {b'QA_NATIVE_STATE': 0, b'QA_REPLAY_RESOURCES': 0}
+    summary = applied = None
+    seen_live = False
+    with (reference / 'stderr.log').open('rb') as stream:
+        for line in stream:
+            tag, _, payload = line.partition(b' ')
+            if tag in counts:
+                row = json.loads(payload)
+                counts[tag] += 1
+                if row.get('tick') != counts[tag]:
+                    raise ValueError('non-contiguous Retry evidence')
+                if tag == b'QA_NATIVE_STATE':
+                    hp, move, *_ = row['player']
+                    if move:
+                        if hp <= 0:
+                            raise ValueError('player died in Retry recording')
+                        seen_live = True
+                elif row.get('continue_count') != 0 or row.get('retry_ready') != 0:
+                    raise ValueError('Retry state changed')
+            elif tag == b'QA_CPU_RETRY' and summary is None:
+                summary = json.loads(payload)
+            elif tag == b'QA_CPU_RETRY_SUFFIX' and applied is None:
+                applied = json.loads(payload)
+            elif tag.startswith(b'QA_CPU_RETRY'):
+                raise ValueError('unexpected Retry input or duplicate summary')
+    if (not seen_live or any(n != ticks for n in counts.values())
+            or applied != dict(origin_tick=0, planned=planned, applied=0, complete=False)
+            or not isinstance(summary, dict) or summary.get('hp', 0) <= 0
+            or any(summary.get(k) != 0 for k in ('menu_scene_observed', 'menu_epoch', 'press_tick',
+                   'continue_tick', 'handoff_tick', 'continues_before', 'continues_after', 'first_reloaded_scene'))
+            or any(summary.get(k) is not False for k in ('released', 'complete', 'presented'))):
+        raise ValueError('incomplete or active Retry evidence')
+    return dict(ticks=ticks, retry_pad_sha256=expected, planned=planned, applied=0)
+
+
+def replay_inputs(reference, launch_bytes, cmd, *, verify_idle_retry=False):
     """Import an observed New Game tape, dropping only its diagnostic ranges."""
     if not isinstance(cmd, list) or not all(isinstance(arg, str) for arg in cmd):
         raise ValueError('invalid New Game command')
+    source = json.loads(launch_bytes)
+    retry = source.get('game_over_retry') or source.get('retry_pad_tape')
+    if retry and (not verify_idle_retry or len(cmd) != 15):
+        raise ValueError('observed Retry inputs need a Retry replay or explicit idle verification')
     if len(cmd) == 9:
         return cmd, {}
     if (len(cmd) != 15 or cmd[9] != '--observe-enemies' or cmd[12] != '--observe-r102-room'
             or not all(re.fullmatch('[1-9][0-9]*', cmd[i]) for i in (4, 10, 11, 13, 14))
             or not all(int(cmd[i]) <= int(cmd[i+1]) <= int(cmd[4]) for i in (10, 13))):
         raise ValueError('unexpected New Game observation arguments')
-    # The normal replay does not synthesize a Retry edge or play a second tape.
-    source = json.loads(launch_bytes)
-    if source.get('game_over_retry') or source.get('retry_pad_tape'):
-        raise ValueError('observed Retry inputs need a Retry replay')
     proof = read(reference / 'verification.json')
     if (proof.get('status') != 'observed' or proof.get('timed_out') is not False
             or not all(proof.get(k) is True for k in ('cleanup_complete', 'input_identity_unchanged',
@@ -287,15 +335,19 @@ def replay_inputs(reference, launch_bytes, cmd):
             or any(proof.get(stream + '_sha256') != digest(reference / (stream + '.log'))
                    for stream in ('stdout', 'stderr'))):
         raise ValueError('unverified New Game observation')
-    return cmd[:9], dict(observed_launch_sha256=proof['launch_sha256'], omitted_observers=cmd[9:])
+    metadata = dict(observed_launch_sha256=proof['launch_sha256'], omitted_observers=cmd[9:])
+    if retry:
+        metadata['unused_retry'] = unused_retry(reference, source, cmd)
+    return cmd[:9], metadata
 
 
 def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls, variant_tape, sound_exit_reference, tick_cap=None,
-         window_cadence=False, static_input_reference=None):
+         window_cadence=False, static_input_reference=None, verify_idle_retry=False):
     launch_path = reference / 'launch.json'
     launch_bytes = launch_path.read_bytes()
     launch = json.loads(launch_bytes)
-    cmd, observation = replay_inputs(reference, launch_bytes, launch.get('command', launch.get('argv')))
+    cmd, observation = replay_inputs(reference, launch_bytes, launch.get('command', launch.get('argv')),
+                                     verify_idle_retry=verify_idle_retry)
     if (cmd[5] != '--pad-tape' or cmd[7] != '--after-victory-frames'
             or not cmd[4].isdecimal() or int(cmd[4]) <= 0 or not cmd[8].isdecimal()):
         raise ValueError('expected archived absent-card R100 pad-tape launch')
@@ -460,6 +512,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('reference', 'receipt', 'destination'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--verify-idle-retry', action='store_true',
+                        help='allow observed Retry inputs only after proving they were unused on every tick')
     parser.add_argument('--match-movie-polls', action='store_true',
                         help='repeat the observed frame and EOF reads from the reference run')
     parser.add_argument('--variant-tape', type=Path, help='change physical controls on the same tick/Move timeline')
@@ -475,7 +529,7 @@ def main():
         result = run(args.reference.resolve(), args.receipt.resolve(), args.destination.resolve(), args.timeout,
                      match_movie_polls=args.match_movie_polls, variant_tape=args.variant_tape,
                      sound_exit_reference=args.sound_exit_reference, tick_cap=args.tick_cap, window_cadence=args.window_cadence,
-                     static_input_reference=args.static_input_reference)
+                     static_input_reference=args.static_input_reference, verify_idle_retry=args.verify_idle_retry)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, str(error) + '\n')

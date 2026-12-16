@@ -45,6 +45,52 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unverified'):
             runner.replay_inputs(self.root, raw, command)
 
+    def test_idle_retry_driver_needs_full_live_trace_and_empty_suffix(self):
+        command = ['exe', 'iso', 'decoder', 'profile', '2', '--pad-tape', 'tape',
+                   '--after-victory-frames', '1', '--observe-enemies', '1', '2',
+                   '--observe-r102-room', '1', '2']
+        suffix = self.root / 'retry-pad.txt'
+        suffix.write_bytes(b'0 0 0 0 0 0 0 0 1\n')
+        token = runner.digest(suffix)
+        raw = json.dumps(dict(command=command, game_over_retry=True, retry_pad_tape=str(suffix),
+                              retry_pad_sha256=token, input_sha256={str(suffix): token})).encode()
+        summary = dict(menu_scene_observed=0, menu_epoch=0, press_tick=0, continue_tick=0,
+                       handoff_tick=0, continues_before=0, continues_after=0, first_reloaded_scene=0,
+                       hp=7, released=False, complete=False, presented=False)
+        applied = dict(origin_tick=0, planned=1, applied=0, complete=False)
+        records = [('QA_NATIVE_STATE', dict(tick=i, player=[7, i])) for i in (1, 2)]
+        records += [('QA_REPLAY_RESOURCES', dict(tick=i, continue_count=0, retry_ready=0)) for i in (1, 2)]
+        records += [('QA_CPU_RETRY_SUFFIX', applied), ('QA_CPU_RETRY', summary)]
+        def seal(rows):
+            runner.write(self.root / 'stdout.log', dict(ticks=2))
+            trace = self.root / 'stderr.log'
+            trace.write_bytes(''.join(k + ' ' + json.dumps(v) + '\n' for k, v in rows).encode())
+            runner.write(self.root / 'verification.json', dict(status='observed', timed_out=False,
+                         cleanup_complete=True, input_identity_unchanged=True, absent_card_remained_absent=True,
+                         selected_prefix_matched=True, launch_sha256=runner.hashlib.sha256(raw).hexdigest(),
+                         stderr_sha256=runner.digest(trace), stdout_sha256=runner.digest(self.root / 'stdout.log')))
+        seal(records)
+        with self.assertRaisesRegex(ValueError, 'Retry inputs'):
+            runner.replay_inputs(self.root, raw, command)
+        base, metadata = runner.replay_inputs(self.root, raw, command, verify_idle_retry=True)
+        self.assertEqual(base, command[:9])
+        self.assertEqual(metadata['unused_retry']['ticks'], 2)
+        for i, change in [(1, dict(player=[0, 1])), (2, dict(continue_count=1)), (3, dict(retry_ready=1)),
+                          (4, dict(applied=1)), (5, dict(press_tick=1)), (0, dict(tick=2))]:
+            rows = records.copy()
+            rows[i] = (rows[i][0], dict(rows[i][1], **change))
+            seal(rows)
+            with self.assertRaises(ValueError):
+                runner.replay_inputs(self.root, raw, command, verify_idle_retry=True)
+        for rows in [records[:-1], records[1:], records + records[-1:], records + [('QA_CPU_RETRY_INPUT', {})]]:
+            seal(rows)
+            with self.assertRaises(ValueError):
+                runner.replay_inputs(self.root, raw, command, verify_idle_retry=True)
+        seal(records)
+        suffix.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'Retry inputs'):
+            runner.replay_inputs(self.root, raw, command, verify_idle_retry=True)
+
     def test_bounded_command_preserves_inputs_and_records_limits(self):
         original = ['exe', 'iso', 'decoder', 'profile', '19000', '--pad-tape', 'tape',
                     '--after-victory-frames', '18900']

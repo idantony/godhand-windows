@@ -756,6 +756,29 @@ allocation counters, factory identities and live registries across its return.
 Keep every distinct setup, mode, failure injection and teardown. Run the full
 mode list before and after, and report the speedup for that test alone.
 
+Keep one authoritative source revision for a route search. Parallel runs
+may share immutable inputs and executables with separate output folders.
+Pair every branch with its immediate parent's trace and check scheduler,
+actor roster, trigger flags and physical input up to the first changed sample.
+Schedule the longest measured cases first. Collect all running results even
+when one fails. Compare elapsed batch time with the same mix of cases.
+
+Derive turns from actual collision segments and trigger volumes. Record
+both scheduler tick and player Move because a cutscene can advance just one
+clock. For a gate, prove the kill credit, trigger entry, collision change
+and passage on the far side separately. Recheck the gate after a reload.
+Check awards against the changed inventory or HP. A shared sound cue alone
+cannot identify the reward.
+
+Keep Retry input on its own clock starting at the observed reload. To replay
+a recording without its armed Retry driver, reject gaps, death, menu events,
+button edges, applied suffix samples or a continue. Preserve the original
+launch and compare a fresh CPU replay with the original input, movie reads
+and audio waits before verifying presented frames. In God Hand the CPU tool
+has an explicit `--verify-idle-retry` option for this case. The Direct3D
+replay requires a matching `startup-qa` build and the frozen manifest at
+`analysis/source-snapshot.json`.
+
 When investigating a room goal, retain a synchronized observation of the
 last fully completed tick. Pair actor identities and HP with the same room
 epoch, scheduler result, player state and actual scenario flags. A failed
