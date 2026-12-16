@@ -537,6 +537,47 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  }
  /* The transition must reject an incorrect bind before charging Heat,
   * drawing a reaction roll or modifying HP. */
+ if(rank==2&&triangle&&counter==6){
+  gh_game_init_state *init=b->entry.init;
+  uint8_t *score=enemy->entry.b.save.bytes+0x1c;
+  const unsigned old_score=word(score);
+  memcpy(score,&(uint16_t){1000},2);
+  put(a+0x16e8,0);put(a+0x16ec,0);a[0x17bf]=0;
+  uint32_t draw;
+  gh_game_mt expected;
+  for(unsigned seed=0;;seed++){
+   C(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);
+   expected=init->random;C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(!(draw&3u))break;
+  }
+  gh_enemy202_move dodge={.stage=10,.pending_ai_pc=0x20fa64};
+  C(!gh_enemy202_hit_0020a178(&dodge.damage,enemy,&player,rank,&pc)&&
+    dodge.damage.phase==5&&!dodge.damage.reacted&&word(a+0x2f4)==0x7000&&
+    word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp&&word(a+0x17b4)==12&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  /* Move clears the turn bit before dispatching the selected 70. */
+  put(a+0x16d4,0x08000000);
+  C(gh_enemy_em27_counter_sample(enemy,a));
+  m->original_call.flags^=2;C(!gh_enemy_em27_counter_sample(enemy,a));m->original_call.flags^=2;
+  turn_release_probe release={.pause=1};
+  m->b.effect=turn_release;m->b.context=&release;
+  memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
+  int result=gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes);
+  if(dodge.frontier!=0x306200)fprintf(stderr,"counter70 start pc%X ai%X stage%u selector%u\n",dodge.frontier,dodge.pending_ai_pc,dodge.substate67_stage,a[0x17b8]);
+  C(result&&dodge.frontier==0x306200&&dodge.reaction_resource_offset==0x3ac&&release.sentinel_calls==1&&
+    !gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  dodge.substate67_motion.flags^=2;
+  C(gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes)&&dodge.frontier==0x23eca4&&release.sentinel_calls==1);
+  dodge.substate67_motion.flags^=2;release.pause=0;
+  result=gh_enemy202_move_00208be0(&dodge,enemy,&player,elf,elfBytes);
+  if(dodge.frontier!=0x26ef60)fprintf(stderr,"counter70 resumed pc%X stage%u sample%f\n",dodge.frontier,dodge.substate67_stage,m->sequence_time);
+  C(result&&dodge.frontier==0x26ef60&&release.sentinel_calls==2&&word(a+0x2f4)==0x17000&&
+    m->original_call.complete&&m->motion.offset==word(resource->bytes+0x3ac)&&
+    m->original_call.flags==2u*a[0x17c3]&&m->sequence_time==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+  put(score,old_score);
+  puts("PASS R105 selector-two 20D398 dodge from the interrupted sample and one 3AC draw on retry");
+  goto release_contact;
+ }
  if(rank==2){
   /* Give12 probes D7A8 before CEC4. Give07 goes straight to CEC4.
    * Choose misses so D140 consumes the last word. */

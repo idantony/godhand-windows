@@ -1572,12 +1572,39 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
  return md0_attack_sample(m,p,action,post,flags);
 }
 
+/* 43B5C4/43B7CC select the same 23E784 and 23EE04 branches for
+ * both exchanged MD0 recipients. Check the issued owner again on seek. */
+int gh_enemy_em27_wave_counter_owner(const gh_actor_model *m)
+{
+ if(!m||!m->work||!m->root.bytes||m->root.size<=0x17c3||
+    !gh_enemy_entry_model_has_registered_resource(m))return 0;
+ const gh_enemy_entry *e=m->enemy_entry;
+ const uint8_t *p=m->root.bytes;
+ return p==e->object.view.bytes&&word(p+0x564)==0x227&&half(p+0x2fe)==0x202&&
+    half(p+0x640)==e->request.entry_number&&p[0x17c3]<=1&&p[0x17b8]==2&&
+    ((m->work->room==0x101&&gh_effect_registered_r101_em27_short_owner(m,&e->object.view))||
+     (gh_enemy_entry_model_is_r105_em27(m)&&gh_enemy_entry_has_exchange_item(e)));
+}
+
+static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!gh_enemy_entry_model_is_r105_em27(m->b.model)||!gh_enemy_em27_wave_counter_owner(m->b.model)||
+    word(p+0x2f4)!=0x7000||half(p+0x3ac)||!half(p+0x54a)||word(p+0x17b4)!=12||
+    word(p+0x17ac)!=half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ return front_recoil_pair_flags(m,p,0x2e0,0,2u*p[0x17c3])||
+    arena_motion_sample_flags(m,p,0xdc,5,m->flags,0,0)||
+    arena_motion_sample_flags(m,p,0xe4,5,m->flags,0,0);
+}
+
 int gh_enemy_em27_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  return enemy&&enemy->entry.b.init&&!enemy->entry.b.init->heat[0x10]&&
     enemy->entry.object.view.size>=0x17ca&&gh_enemy_em27_triangle_take(enemy,p)&&
     word(p+0x54c)==0x40000000u&&word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&
-    registered_card_triangle_sample(enemy,p,CARD_COUNTER);
+    (registered_card_triangle_sample(enemy,p,CARD_COUNTER)||exchanged_counter_sample(enemy,p));
 }
 
 /* 230F20 binds the same 1B8 turn throughout its response. Validate the

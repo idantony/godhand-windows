@@ -12565,9 +12565,8 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         registered_unarmed_em00_choice_owner(s,p)&&!room_pickup_pending(&enemy->timers);
     /* The TXE changes 200 to 227. 43B5C4 and 43B7CC select the same
      * 23E784 draw and 23EE04 exit as unarmed EM00. */
-    const int card=work->room==0x101&&actor->size>=0x1898&&registered_unarmed16_owner(s,p)&&
-        gh_effect_registered_r101_em27_short_owner(motion->b.model,actor)&&
-        half(p+0x640)==enemy->entry.request.entry_number&&p[0x17c3]<=1&&p[0x17b8]==2;
+    const int card=actor->size>=0x1898&&registered_unarmed16_owner(s,p)&&
+        gh_enemy_em27_wave_counter_owner(motion->b.model);
     const int registered_counter=boss||em00||card;
     /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.
      * 43B730[202-200] selects the same 23EE04 level-dependent exit. */

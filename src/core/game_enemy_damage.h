@@ -77,6 +77,7 @@ int gh_enemy_em27_activation_take(const gh_enemy_actor *,const uint8_t *,const g
 int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_player_view *player);
 /* Validate the same live MD0 attack before and after 20CEE8 changes action. */
 int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint8_t *actor);
+int gh_enemy_em27_wave_counter_owner(const gh_actor_model *);
 int gh_enemy_em27_counter_sample(const gh_enemy_actor *enemy,const uint8_t *actor);
 int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy);
 int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy);
