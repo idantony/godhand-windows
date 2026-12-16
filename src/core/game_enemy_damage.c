@@ -3128,7 +3128,8 @@ static int scenery_reaction_enemy(const gh_enemy_actor *enemy, const uint8_t *ac
         half(actor+0x2f4)==0x1101&&!actor[0x2f6]&&!actor[0x2f7]&&
         (impact_power==0||impact_power==20)&&enemy->entry.b.work&&enemy->entry.b.work->room==0x100;
     return dependency == 0x200 || dependency == 0x202 || dependency == 0x203 ||
-           r101_scenery_reaction_enemy(enemy, actor) || r102_em27 || west_em0a;
+           r101_scenery_reaction_enemy(enemy, actor) || r102_em27 || west_em0a ||
+           (word(actor+0x2f4)==0x1101&&impact_power==20&&gh_enemy_devil_projectile_take(enemy));
 }
 
 static uint32_t scenery_hit_vtable(unsigned kind)
@@ -3500,15 +3501,48 @@ static int r100_devils_stamp10_recoil(const gh_enemy_entry *entry,const gh_hitar
         half(from+0x2f4)==0x0301&&from[0x2f6]==1&&!from[0x2f7]&&word(from+0x17b4)==80;
 }
 
-static int r100_devil_contact(const gh_enemy_actor *enemy,
-    const gh_title_player_view *source,uint32_t power)
+static int devil_projectile_source(const gh_title_player_view *source,uint32_t power)
 {
-    return enemy->entry.b.work&&enemy->entry.b.work->room==0x100&&power==20&&
-        source&&source->bytes&&source->size==0x630&&
+    return power==20&&source&&source->bytes&&source->size==0x630&&
         source->original_vtable214==0x4290c8&&word(source->bytes+0x214)==0x4290c8&&
         half(source->bytes+0x2fe)==0x3be&&word(source->bytes+0x610)==3;
 }
 
+/* A transformed EM20 can hit the original EMS actors. The retained Take
+ * must resolve to the real OM3BE, including while impact is suspended. */
+int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
+{
+    if(!enemy||!enemy->hitareas.created[0])return 0;
+    const gh_enemy_entry *e=&enemy->entry;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const uint8_t *p=e->object.view.bytes;
+    gh_title_player_view *owner=NULL;
+    const gh_title_player_view *source=NULL;
+    if(!e->b.work||e->b.work->room!=0x105||!p||e->object.view.size<=0x17bd||
+       half(p+0x2fe)!=0x202||e->request.dependency_flags||word(p+0x564)!=e->request.dependency_kind||
+       !body->bytes||body->size<0x64||body->state!=e->b.init||body->fallback||body->group!=2||
+       word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000||
+       word(body->bytes+0x60)!=3||gh_hitarea_object_actor(body,&owner)||owner!=&e->object.view||
+       gh_hitarea_object_last_hit_actor(body,&source)||!devil_projectile_source(source,word(body->bytes+0x4c))||
+       gh_enemy_timers_held_weapon(&enemy->timers)||gh_enemy_timers_room_weapon(&enemy->timers)||
+       !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
+       !owned_reaction_invocation(enemy))return 0;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    if(word(p+0x564)==0x20a)
+        return e->initialize.model.occurrence==2&&gh_actor_motion_registered_em0a_resource(&m->b)&&
+            !p[0x17bc]&&arena_motion_sample(m,p,0x828,10,0,0);
+    return word(p+0x564)==0x203&&e->initialize.model.occurrence==1&&
+        gh_enemy_entry_model_is_default_counter(&e->initialize.model.model)&&p[0x17bc]==1&&
+        arena_motion_sample(m,p,0x6a4,10,5,0x9c0);
+}
+
+static int devil_projectile_contact(const gh_enemy_actor *enemy,
+    const gh_title_player_view *source,uint32_t power)
+{
+    return enemy->entry.b.work&&devil_projectile_source(source,power)&&
+        (enemy->entry.b.work->room==0x100||gh_enemy_devil_projectile_take(enemy));
+}
 static int r103_counter_collateral(const gh_enemy_actor *enemy,const gh_title_player_view *source,
     uint32_t power)
 {
@@ -3919,7 +3953,15 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         !word(p+0x2f4)&&word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
         !half(p+0x3ac)&&(int16_t)half(p+0x54a)>10&&p[0x17bc]==1&&p[0x17bd]==1&&
         number(p+0x1740)<=0&&number(p+0x1734)<=0));
-    const int devil_contact = enemy && r100_devil_contact(enemy,source,power);
+    const int devil_contact = enemy && devil_projectile_contact(enemy,source,power);
+    const int crossfire=devil_contact&&entry->b.work->room==0x105;
+    if(crossfire&&!call->phase&&
+       (rank!=2||entry->b.init->heat[0x10]||!player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
+        (int16_t)half(p+0x54a)<=20||half(p+0x17ca)||number(p+0x1740)>0||number(p+0x1734)>0||
+        (word(p+0x564)==0x20a?
+         (word(p+0x2f4)!=0x10000||word(p+0x16d0)!=0x04200502||word(p+0x16d4)!=0x08000000):
+         (word(p+0x2f4)!=0x11500||word(p+0x16d0)!=0x04200102||word(p+0x16d4)!=0x08000400))))
+        return stop(frontier,0x20a178);
     const uint16_t receiver_state=half(p+0x2f4);
     const int west_em0a = enemy && entry->b.work && entry->b.work->room==0x100 &&
         word(p+0x564)==0x20a && !half(p+0x640) && p[0x1650]==3 && p[0x2f6]==1 &&
@@ -3939,7 +3981,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
         (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
-          (!explosive && !catapult && !recoil && !arena_charge && !west_em0a && !registered_om307 && !protected_body && !scenery_reaction_enemy(enemy,p)))) ||
+          (!explosive && !catapult && !recoil && !arena_charge && !crossfire && !west_em0a && !registered_om307 && !protected_body && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
         return guarded_damage_stop(frontier,0x20a178,"environment_hit.source_or_receiver",
             __func__,__LINE__,call,entry,body,source,player,rank);
@@ -7458,7 +7500,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         const int arena_counter = enemy&&word(body->bytes + 0x40) == UINT32_MAX &&
             r103_counter_collateral(enemy,source,power);
         const int devil_contact = enemy&&word(body->bytes + 0x40) == UINT32_MAX &&
-            r100_devil_contact(enemy,source,power);
+            devil_projectile_contact(enemy,source,power);
         const int source_recoil=devil&&r100_devils_stamp10_recoil(entry,body,source);
         if ((!enemy&&!source_recoil)||(!scenery&&!thrown_box&&!source_recoil&&
             !(enemy&&r100_counter_collateral(enemy,p,source,power))&&!arena_counter&&!devil_contact))
@@ -7822,7 +7864,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         const int arena_counter = word(body->bytes + 0x40) == UINT32_MAX &&
             r103_counter_collateral(enemy,source,power);
         if (!scenery && !thrown_box && !grenade && !shockwave && !catapult && !om307 && !command7 && !r100_counter_collateral(enemy,p,source,power) && !arena_counter && !recoil &&
-            !(word(body->bytes + 0x40) == UINT32_MAX && r100_devil_contact(enemy,source,power)))
+            !(word(body->bytes + 0x40) == UINT32_MAX && devil_projectile_contact(enemy,source,power)))
             return stop(frontier, 0x271810);
         /* The positive manager arm always creates CORE0:C. Only active
          * Heat or original 12C748 (player+5FC != 0) adds attached CORE121. */
@@ -7835,7 +7877,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
          r103_first_wave_em00(enemy) ||
          r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p));
     const int amplified_scenery=amplified&&call->effect==0x2e&&!manager_active&&!init->heat[0x10]&&!boost_timer&&
-        reaction==0x1101&&!p[0x2f6]&&!p[0x2f7]&&registered_zero_power_scenery(enemy,body,player);
+        reaction==0x1101&&!p[0x2f6]&&!p[0x2f7]&&(registered_zero_power_scenery(enemy,body,player)||
+        (word(p+0x17b4)==20&&gh_enemy_devil_projectile_take(enemy)));
     const int boss_square=take_effect==7&&r103_boss_player_strike_target(enemy,p);
     const int r104_punch=take_effect==7&&!call->effect&&take_power==3&&
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room)&&

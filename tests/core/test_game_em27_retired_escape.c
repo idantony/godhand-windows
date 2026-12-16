@@ -1,4 +1,5 @@
 #include "game_enemy_retire.h"
+#include "game_om_initialize.h"
 #include "game_effects_frame.h"
 #include "game_player_frame.h"
 #include "game_player_attack_hitarea.h"
@@ -187,7 +188,7 @@ static void emit_em27_triangle(gh_enemy_actor *enemy,gh_title_player_view *playe
  C(!gh_player_attack_hitarea_0010a438(player,give,&pc));
 }
 
-static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *actor,
+static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *actor,gh_title_player_view *projectile,
  gh_title_player_view *player,const uint8_t *elf,size_t elfBytes,unsigned power,
  gh_hitarea_object give[5],gh_hitarea_object *take,float matrices[2][16],
  gh_hitarea_frame_bindings *out_lb,uint32_t pause[2])
@@ -201,8 +202,8 @@ static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *
   memcpy(matrices[0],gm,sizeof(gm));memcpy(matrices[1],tm,sizeof(tm));
   if(power==12)emit_em27_triangle(candidate,player,give,matrices[0]);
   else{
-   C(!gh_hitarea_object_create_001fe0e8(init,player,0,give,&present,&pc)&&present);
-   put(give->bytes+0x40,0);put(give->bytes+0x44,power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
+   C(!gh_hitarea_object_create_001fe0e8(init,projectile?projectile:player,0,give,&present,&pc)&&present);
+   put(give->bytes+0x40,projectile?UINT32_MAX:0);put(give->bytes+0x44,projectile?0x002e0000:power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
    C(!gh_hitarea_add_sphere_001fdaf0(give,&candidate->b.shapes,(const uint8_t *)matrices[0],offset,0x40000000,&index,&pc));
    C(!gh_hitarea_object_set_active_001fd668(give,1,&pc));
   }
@@ -218,7 +219,7 @@ static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *
   if(published)fprintf(stderr,"TRIANGLE227 contact status%u pc%08X phase%u slot%u target%u\n",published,pc,ledger.phase,ledger.slot,ledger.target);
   C(!published);
   const gh_title_player_view *source=NULL;
-  C(!gh_hitarea_object_last_hit_actor(take,&source)&&source==player);
+  C(!gh_hitarea_object_last_hit_actor(take,&source)&&source==(projectile?projectile:player));
   *out_lb=lb;
 }
 
@@ -773,7 +774,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   const float far_actor[4]={1000,0,1000,1},far_player[4]={1000,0,1001,1};
   memcpy(actor->view.alias_f0,far_actor,16);memcpy(player.view.alias_f0,far_player,16);
   gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
-  publish_em27_strike(candidate,actor,&player.view,elf,elfBytes,3,give,&take,matrices,&lb,pause);
+  publish_em27_strike(candidate,actor,NULL,&player.view,elf,elfBytes,3,give,&take,matrices,&lb,pause);
   candidate->hitareas.units[0]=take;turn_release_probe release={0};
   short_motion->b.effect=turn_release;short_motion->b.context=&release;
   short_motion->b.sound=stamp9_6b_record_sound;short_motion->b.sound_context=&sounds;
@@ -1288,6 +1289,7 @@ int main(int argc,char**argv){
   {0x1ac,26,12,CASE_RANK2|CASE_PLACED},
   {0x6f4,39,12,CASE_RANK2},{0x6a4,42,12,CASE_RANK2},{0x6b0,67,12,CASE_RANK2},
   {0x69c,80,12,CASE_RANK2},{0x6dc,40,12,CASE_RANK2},
+  {0x828,46,20,CASE_RANK2|CASE_MD2_FIFTH},{0x6a4,31,20,CASE_RANK2|CASE_REINFORCEMENT},
   {0x828,2,12,CASE_RANK2|CASE_HEAT},{0x830,0,12,CASE_RANK2|CASE_HEAT},{0x8e4,14,12,CASE_RANK2|CASE_HEAT},
   {0x8e4,13,6,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},
   {0x8cc,12,12,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},{0x930,42,3,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},

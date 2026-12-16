@@ -1932,7 +1932,13 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const uint32_t impact_power=word(p+0x17b4);
         const int west_em0a_scenery=work->room==0x100&&dependency==0x20a&&!half(p+0x640)&&
             p[0x1650]==3&&!p[0x2f7]&&(impact_power==0||impact_power==20);
-        const int scenery=p[0x2f5]==0x11&&(twin_collateral||r101_scenery_enemy(work,p)||
+        const int crossfire=work->room==0x105&&impact_power==20&&!p[0x2f7]&&
+            word(p+0x17ac)==half(p+0x54a)+20u&&
+            (!p[0x2f6]?gh_enemy_devil_projectile_take(s->enemy):
+             (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
+              (dependency==0x20a?(bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc)):
+               dependency==0x203&&(bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600)))));
+        const int scenery=p[0x2f5]==0x11&&(crossfire||twin_collateral||r101_scenery_enemy(work,p)||
             r102_east_em27(work,p)||west_em0a_scenery);
         const int boss_getup=twin_recovery||
             (p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p)));

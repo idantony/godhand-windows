@@ -100,6 +100,7 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *,const gh_title_player_view
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_em14_triangle_contact(const gh_enemy_actor *,const gh_title_player_view *player);
 int gh_enemy_registered_body_collateral_take(const gh_enemy_actor *);
+int gh_enemy_devil_projectile_take(const gh_enemy_actor *);
 int gh_enemy_registered_charge_body_take(const gh_enemy_actor *);
 
 gh_actor_motion_status gh_enemy202_hit_0020a178(

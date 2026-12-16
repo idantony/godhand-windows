@@ -314,7 +314,7 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  memcpy(actor->view.alias_f0,from,16);memcpy(player.alias_f0,to,16);
  gh_hitarea_object give[5],take,original_body=enemy->hitareas.units[0];
  gh_hitarea_frame_bindings ledger;uint32_t pause[2];float matrices[2][16];
- publish_em27_strike(enemy,actor,&player,elf,elfBytes,12,give,&take,matrices,&ledger,pause);
+ publish_em27_strike(enemy,actor,NULL,&player,elf,elfBytes,12,give,&take,matrices,&ledger,pause);
  enemy->hitareas.units[0]=take;
  gh_actor_motion_call swing={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&swing,m,&m->b,word(m->b.resource+0x6a4),

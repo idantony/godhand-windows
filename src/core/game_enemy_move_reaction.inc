@@ -1621,16 +1621,17 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
         }else{
             const gh_object_view *resource=&entry->resource;
             const uint32_t impact_power=word(p+0x17b4);
-            const int west_em0a=work->room==0x100&&word(p+0x564)==0x20a&&!half(p+0x640)&&
-                p[0x1650]==3&&(impact_power==0||impact_power==20);
-            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(west_em0a?0xb04u:0x608u)||
+            const int em0a=word(p+0x564)==0x20a&&
+                ((work->room==0x100&&!half(p+0x640)&&p[0x1650]==3&&(impact_power==0||impact_power==20))||
+                 (impact_power==20&&gh_enemy_devil_projectile_take(s->enemy)));
+            if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(em0a?0xb04u:0x608u)||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x258d80,GH_ACTOR_MOTION_BOUNDS);
             uint32_t random;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&random))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             /* Original dependency020A dispatches to the AF4/AFC resource pairs. */
-            s->reaction_resource_offset=west_em0a?((random&1u)?0xaf4:0xafc):((random&1u)?0x5f8:0x600);
+            s->reaction_resource_offset=em0a?((random&1u)?0xaf4:0xafc):((random&1u)?0x5f8:0x600);
             s->state1_phase=7;
         }
     }
