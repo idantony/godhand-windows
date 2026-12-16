@@ -71,10 +71,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int stunned=row==0x5f0||early_stun||landed||(rising&&!recovered),evading=row==0xec;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
  const int turn=row==0xdc||row==0xe4,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
- const int mirrored_recoil=recoil&&(mirror||counter>=3),escape=row==0x518;
+ const int mirrored_recoil=recoil&&(mirror||(counter>=3&&counter<=6)),escape=row==0x518;
  const int lethal_grab=grab&&triangle&&!dim&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
- const int lethal_kick=lethal_grab||lethal_attack;
+ const int lethal_recoil=triangle&&recoil&&rank==2&&counter==7;
+ const int lethal_kick=lethal_grab||lethal_attack||lethal_recoil;
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery;
  const int incoming_6b=recovery&&contact.counter==CASE_6B;
@@ -102,6 +103,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
+ if(lethal_recoil)sample=mirror?(interrupted){0x10101,4,16,12,29}:(interrupted){0x10101,12,24,12,29};
  if(placed_dodge)sample=(interrupted){0x10101,62,74,12,29};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
@@ -691,7 +693,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     gh_enemy_r105_rise_flip(enemy,&player)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   goto release_contact;
  }
- if(triangle&&(!counter||early_stun)){
+ if(triangle&&(!counter||early_stun||lethal_recoil)){
   C(gh_enemy_em27_triangle_take(enemy,a));
   const unsigned amplified=(flags[frame]&0x100u)!=0;
   const unsigned damage=power*(1+amplified),state=(amplified||stunned||rising||lethal_kick)?0x701:0x101;
@@ -699,7 +701,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   gh_game_mt expected=before;
   uint32_t draw;
   if(!amplified&&!stunned&&!rising&&!lethal_kick)C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
-  if(landed||rising||(rank==2&&!stunned&&!amplified))C(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(landed||rising||(rank==2&&!stunned&&!amplified&&!lethal_kick))C(!gh_game_mt_next_0030f348(&expected,&draw));
   stamp9_6b_sound_probe pressure_sound={.pause=1};
   if(pressure){
    put(a+0x16e8,190);m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&pressure_sound;
@@ -765,13 +767,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     if(bad==3)put(a+0x41c,0x41500000);
     if(bad==4)put(a+0x16d0,0x04200002);
     gh_enemy202_hit_call rejected={0};
-    C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,1,&pc)&&pc==0x20a178&&!rejected.phase&&
+    C(gh_enemy202_hit_0020a178(&rejected,enemy,&player,rank,&pc)&&pc==0x20a178&&!rejected.phase&&
       !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
     m->original_call.flags=m->flags;put(a+0x17ac,hp);put(a+0x3ac,4);put(a+0x16d0,0x04201002);
     memcpy(a+0x41c,&m->sequence_time,4);
    }
    gh_enemy202_hit_call follow={0};
-   const int rc=gh_enemy202_hit_0020a178(&follow,enemy,&player,1,&pc);
+   const int rc=gh_enemy202_hit_0020a178(&follow,enemy,&player,rank,&pc);
    if(rc)fprintf(stderr,"CARD_FALL lethal follow %d pc%X phase%u\n",rc,pc,follow.phase);
    C(!rc&&follow.phase==5&&follow.reacted&&word(a+0x2f4)==0x10701&&!(word(a+0x548)>>16)&&
      !word(a+0x17ac)&&word(a+0x17b4)==12&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));

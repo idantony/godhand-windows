@@ -1203,7 +1203,8 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
        word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
        owned_reaction_invocation(enemy)&&(word(p+0x17ac)?
-        (md0_grab_windup(&enemy->motion.motion,p)||md0_attack_tail_144(&enemy->motion.motion,p)):
+        (md0_grab_windup(&enemy->motion.motion,p)||md0_attack_tail_144(&enemy->motion.motion,p)||
+         (p[0x17c3]<=1&&front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]))):
         default_landed_sample(&enemy->motion.motion,p));
  return gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
@@ -1375,7 +1376,8 @@ static int r105_second_recoil_kick(const gh_enemy_actor *enemy,const uint8_t *p,
     (word(p+0x16d4)&~1u)==0x08000000u&&isfinite(number(p+0x17cc))&&
     card_behavior(p,number(p+0x17cc)>0?0x04200082u:0x04200002u)&&
     number(p+0x1734)<=0&&number(p+0x1740)<=0&&
-    (phase<3?hp>12u:hp&&word(p+0x17ac)==hp+12u&&word(p+0x17b4)==12u);
+    (phase<3?hp>0&&hp<=half(p+0x548):word(p+0x17b4)==12u&&word(p+0x17ac)>0&&
+     word(p+0x17ac)<=half(p+0x548)&&hp==(word(p+0x17ac)>12u?word(p+0x17ac)-12u:0));
 }
 
 enum r105_square_stage { R105_INCOMING, R105_DAMAGE, R105_MOVE };
@@ -5696,7 +5698,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          (r105_second_rank&&r105_stunned_ground(enemy,p,0)));
     const unsigned pre_hit_hp=call->phase<3?half(p+0x54a):word(p+0x17ac);
     const int lethal_interruption=kick_power==12&&p[0x17bd]==2&&
-        (word(p+0x2f4)==0x14b00||(word(p+0x2f4)==0x11500&&dependency==0x227&&
+        ((r105_second_rank&&word(p+0x2f4)==0x10101&&r105_second_recoil_kick(enemy,p,call->phase))||
+         word(p+0x2f4)==0x14b00||(word(p+0x2f4)==0x11500&&dependency==0x227&&
          owned_reaction_invocation(enemy)&&md0_attack_tail_144(&enemy->motion.motion,p)))&&
         !p[0x622]&&!word(p+0x6ec)&&pre_hit_hp&&pre_hit_hp<=12&&pre_hit_hp<=half(p+0x548)&&
         (call->phase<3||(!half(p+0x54a)&&word(p+0x17b4)==12));
@@ -5731,7 +5734,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         owned_reaction_invocation(enemy)&&default_landed_sample(&enemy->motion.motion,p);
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
-    const int lethal_follow=triangle&&dependency==0x227&&rank==1&&!half(p+0x54a)&&
+    const int lethal_follow=triangle&&dependency==0x227&&(rank==1||r105_second_rank)&&!half(p+0x54a)&&
         word(p+0x2f4)==0x10701&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&!body->state->heat[0x10]&&
         !word(p+0x6ec)&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
@@ -6455,7 +6458,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * Move still owns the pending sound, impact, and death dispatch. */
         const int flip_lethal=md2_contact==R103_MD2_FLIP&&!call->effect&&word(p+0x17ac)>0&&
             word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
-        const int lethal_em27=interrupted_kick&&lethal_interruption&&word(p+0x17b4)==12;
+        /* 20BB80 checks the clamped HP before the three counter probes.
+         * A second kick on 2E0/2E8 can finish the target during recoil. */
+        const int lethal_em27=(interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12;
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 ||
              r101_side_arena_punch(enemy,p,effect) || lethal_wave4 || lethal_area11_em02 || registered_square_lethal || flip_lethal) &&
             !half(p + 0x54a) && rank &&
