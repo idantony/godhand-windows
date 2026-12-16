@@ -124,12 +124,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int md2_finish=(md2_recoil||row==0x918)&&!md2_heat&&!md2_exhaust&&triangle;
  const int late_dodge=placed_entry&&reinforcement&&(row==0x2e0||row==0x19c||row==0xb8)&&counter==6;
  const int projectile=power==20,md0_projectile=projectile&&row==0x1b8;
- const int md4_chase=projectile&&row==0x658,md2_chase=projectile&&row==0x838;
+ const int md4_walk=projectile&&(row==0x648||row==0x658),md2_chase=projectile&&row==0x838;
+ const int md4_projectile=md4_walk||(projectile&&row==0x69c);
  const int airborne=power==10&&row==0x69c;
- const int late_guard=reinforcement&&((row==0x7c4&&rank==2&&triangle&&!counter)||(projectile&&!md0_projectile&&!md4_chase)||airborne);
+ const int late_guard=reinforcement&&((row==0x7c4&&rank==2&&triangle&&!counter)||(projectile&&!md0_projectile&&!md4_projectile)||airborne);
  const int late_md0=reinforcement&&((row==0x18c&&triangle&&rank==2)||md0_projectile);
  const int md4_idle=row==0x648;
- const int md4_swing=md4_chase||md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||row==0x6dc||(row==0x69c&&!airborne);
+ const int md4_swing=md4_projectile||md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||row==0x6dc||(row==0x69c&&!airborne);
  const int md2_idle=row==0x828||row==0x830;
  const int md2_landing=row==0xabc;
  const int md2_kick=md2_chase||md2_landing||row==0x8e4||row==0x8cc||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
@@ -188,10 +189,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x8e4&&giving)sample=(interrupted){0x11500,124,148,12,29};
  if(airborne)sample=(interrupted){0x11500,74,0,0,0};
  if(projectile)sample=md0_projectile?(interrupted){0x14200,74,0,0,0}:md2_idle?(interrupted){0x10000,124,148,12,0}:(interrupted){0x11500,50,50,12,0};
- if(md4_chase||md2_chase)sample=md4_chase?(interrupted){0x10700,74,0,0,0}:(interrupted){0x10700,28,52,24,0};
- const uint32_t behavior=md4_chase?0x24200502:md2_chase?0x04200502:md0_projectile?0x24200102:counter_attack?0x04200102:projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:giving?0x04300002:md2_idle?0x04200602:(row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
+ if(md4_projectile)sample=(interrupted){md4_idle?0x10000:md4_walk?0x10700:0x11500,74,0,0,0};
+ if(md2_chase)sample=(interrupted){0x10700,28,52,24,0};
+ const uint32_t behavior=md4_projectile?(md4_walk?0x24200502:0x24200102):md2_chase?0x04200502:md0_projectile?0x24200102:counter_attack?0x04200102:projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:giving?0x04300002:md2_idle?0x04200602:(row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
- const uint32_t status_bits=(md4_chase||md2_chase||md0_projectile)?0x08000000:md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_landing||md2_idle||md2_recoil||row==0xb2c)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
+ const uint32_t status_bits=(md4_walk||md2_chase||md0_projectile)?0x08000000:md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_landing||md2_idle||md2_recoil||row==0xb2c)?0x08000000:turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
@@ -256,7 +258,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const float target[4]={1000,0,1000,1},source[4]={1000,0,1001,1};
  memcpy(actor->view.alias_f0,target,16);memcpy(player.alias_f0,source,16);
  put(a+0x250,word(a+0x250)&~0x8000u);put(a+0x54c,0);
- if(md4_idle){
+ if(md4_idle&&!projectile){
   gh_actor_motion *motion=&enemy->motion.motion;
   const uint8_t *r=motion->b.resource;
   turn_release_probe release={0};stamp9_6b_sound_probe cue={0};
@@ -386,6 +388,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   uint32_t draw;
   if(draws)C(!gh_game_mt_next_0030f348(&expected,&draw));
   C(gh_enemy_devil_projectile_take(enemy));
+  /* In particular 828 and 838 have identical empty tracks and status. */
+  put(a+0x2f4,action==0x10700?0x10000:0x10700);
+  C(gh_enemy202_hit_0020a178(&shot,enemy,&player,rank,&pc)&&pc==0x20a178&&!shot.phase&&
+    (word(a+0x548)>>16)==hp&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+  put(a+0x2f4,action);
   for(unsigned bad=0;bad<4;bad++){
    if(bad==0)put(raw+0x610,0x2c);
    if(bad==1)m->original_call.candidate_offset++;

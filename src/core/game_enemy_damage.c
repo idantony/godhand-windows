@@ -3560,6 +3560,33 @@ static int devil_projectile_source(const gh_title_player_view *source,uint32_t p
 
 /* A transformed EM20 can hit the original EMS actors. The retained Take
  * must resolve to the real OM3BE, including while impact is suspended. */
+/* OM3BE can interrupt several registered actors. The Take dispatcher
+ * overwrites the action before recoil consumes the sample. Keep each
+ * original action paired with its clip at entry, then verify only the
+ * issued motion and sequence until release. */
+static int projectile_motion_sample(const gh_actor_motion *m,const uint8_t *p,int before_take)
+{
+    static const struct {
+        unsigned dependency,row,blend,count,flags,action,behavior,status;
+    } samples[]={
+        {0x200,0x1b8, 5,6,0x010,0x14200,0x24200102,0x08000000},
+        {0x202,0x648,10,0,0x000,0x10000,0x24200502,0x08000000},
+        {0x202,0x658,10,0,0x000,0x10700,0x24200502,0x08000000},
+        {0x202,0x69c,10,5,0x080,0x11500,0x24200102,0x08000400},
+        {0x203,0x6a4,10,5,0x9c0,0x11500,0x04200102,0x08000400},
+        {0x203,0x6f4,10,4,0x010,0x11500,0x04200102,0x08000400},
+        {0x20a,0x828,10,0,0x000,0x10000,0x04200502,0x08000000},
+        {0x20a,0x838,10,0,0x000,0x10700,0x04200502,0x08000000}
+    };
+    for(unsigned i=0;i<sizeof(samples)/sizeof(samples[0]);i++){
+        if(word(p+0x564)!=samples[i].dependency)continue;
+        if(before_take&&(word(p+0x2f4)!=samples[i].action||word(p+0x16d0)!=samples[i].behavior||
+                         word(p+0x16d4)!=samples[i].status))continue;
+        if(arena_motion_sample(m,p,samples[i].row,samples[i].blend,samples[i].count,samples[i].flags))return 1;
+    }
+    return 0;
+}
+
 int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
 {
     if(!enemy||!enemy->hitareas.created[0])return 0;
@@ -3579,19 +3606,16 @@ int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
        !owned_reaction_invocation(enemy))return 0;
     const gh_actor_motion *m=&enemy->motion.motion;
     if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
-    if(word(p+0x564)==0x20a)
-        return e->initialize.model.occurrence==2&&gh_actor_motion_registered_em0a_resource(&m->b)&&
-            !p[0x17bc]&&(arena_motion_sample(m,p,0x828,10,0,0)||arena_motion_sample(m,p,0x838,10,0,0));
-    if(word(p+0x564)==0x202)
-        return e->initialize.model.occurrence==4&&p[0x17bc]==1&&
-            !enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage&&
-            arena_motion_sample(m,p,0x658,10,0,0);
-    if(word(p+0x564)==0x200)
-        return !e->initialize.model.occurrence&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
-            p[0x17bc]==1&&arena_motion_sample(m,p,0x1b8,5,6,0x10);
-    return word(p+0x564)==0x203&&e->initialize.model.occurrence==1&&
-        gh_enemy_entry_model_is_default_counter(&e->initialize.model.model)&&p[0x17bc]==1&&
-        (arena_motion_sample(m,p,0x6a4,10,5,0x9c0)||arena_motion_sample(m,p,0x6f4,10,4,0x10));
+    if(!projectile_motion_sample(m,p,0))return 0;
+    switch(word(p+0x564)){
+    case 0x200:return !e->initialize.model.occurrence&&p[0x17bc]==1&&gh_actor_motion_registered_md0_wave_counter(&m->b);
+    case 0x202:return e->initialize.model.occurrence==4&&p[0x17bc]==1&&
+                      !enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage;
+    case 0x203:return e->initialize.model.occurrence==1&&p[0x17bc]==1&&
+                      gh_enemy_entry_model_is_default_counter(&e->initialize.model.model);
+    case 0x20a:return e->initialize.model.occurrence==2&&!p[0x17bc]&&gh_actor_motion_registered_em0a_resource(&m->b);
+    default:return 0;
+    }
 }
 
 static int devil_projectile_contact(const gh_enemy_actor *enemy,
@@ -4016,14 +4040,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     if(crossfire&&!call->phase&&
        (rank!=2||entry->b.init->heat[0x10]||!player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
         (int16_t)half(p+0x54a)<=20||half(p+0x17ca)||number(p+0x1740)>0||number(p+0x1734)>0||
-        (word(p+0x564)==0x20a?
-         (word(p+0x2f4)!=(arena_motion_sample(&enemy->motion.motion,p,0x838,10,0,0)?0x10700u:0x10000u)||
-          word(p+0x16d0)!=0x04200502||word(p+0x16d4)!=0x08000000):
-         word(p+0x564)==0x202?
-         (word(p+0x2f4)!=0x10700||word(p+0x16d0)!=0x24200502||word(p+0x16d4)!=0x08000000):
-         word(p+0x564)==0x200?
-         (word(p+0x2f4)!=0x14200||word(p+0x16d0)!=0x24200102||word(p+0x16d4)!=0x08000000):
-         (word(p+0x2f4)!=0x11500||word(p+0x16d0)!=0x04200102||word(p+0x16d4)!=0x08000400))))
+        !projectile_motion_sample(&enemy->motion.motion,p,1)))
         return stop(frontier,0x20a178);
     const uint16_t receiver_state=half(p+0x2f4);
     const int west_em0a = enemy && entry->b.work && entry->b.work->room==0x100 &&
