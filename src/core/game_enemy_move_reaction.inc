@@ -1428,9 +1428,9 @@ rear_reaction:
     const int bound_md4_square=!triangle&&dependency==0x202&&registered_default_square_reaction(s,p)&&
         motion->complete&&(bound_recovery_row(s,0x774)||bound_recovery_row(s,0x77c));
     /* 24CD6C reaches the same 600 countdown on a short frontal clip.
-     * No Triangle wait draw, and no second stun roll after the sample. */
+     * Unlike 24E140, Square never clears or tests the old 568 value. */
     const int r105_square_stun=!triangle&&word(p+0x2f4)==0x10001&&
-        number(word(p+0x17cc))>0&&!half(p+0x568)&&r105_square_stun_clip(s,p);
+        number(word(p+0x17cc))>0&&r105_square_stun_clip(s,p);
     const int common_square_recovery=boss_square||bound_em0a_square||bound_md4_square||
         (!triangle&&devil&&registered_devil_front_motion(s));
     /* Matched24DA80 case1: a positive26F1D8 decrements600 before root

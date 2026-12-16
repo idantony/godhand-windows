@@ -994,7 +994,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  printf("PASS R105 exchanged EM27 row %X sample %u, Give07 power %u, repeat, retained stun and impact\n",row,frame,power);
  const int square_stun=rank==2&&mirror&&row==0x138&&power==4;
- if(square_stun)put(a+0x5b4,201);
+ if(square_stun){put(a+0x5b4,201);memcpy(a+0x568,&(uint16_t){1},2);}
  if(critical||square_stun)put(a+0x104,0);
  put(a+0x16d4,0x08000000);
  stamp9_6b_sound_probe sound={.pause=1};
@@ -1088,7 +1088,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(rc&&next.frontier==0x26ef60&&word(a+0x2f4)==(tick<4?0x10001u:tick==4?0xf01u:0x10f01u)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected))&&m->original_call.flags==2);
   }
-  C(m->motion.offset==word(resource->bytes+0x5f0)&&m->blend_frames==3);
+  C(m->motion.offset==word(resource->bytes+0x5f0)&&m->blend_frames==3&&(word(a+0x568)&0xffff)==1);
   puts("PASS R105 EM27 mirrored Square stun through 24CD88 countdown and 5F0");
  }
  /* Mode 6 shares the C0/C8 pair with mode 8, then returns home. */
