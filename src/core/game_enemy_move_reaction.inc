@@ -839,7 +839,7 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
     !s->enemy||s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
     invalid_registered_motion_witness(s))return 0;
  if(gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)){
-    if(word(p+0x560)!=0x3c3||!registered_unarmed16_owner(s,p))return 0;
+    if(!gh_enemy_entry_has_exchange_item(s->runtime.entry)||!registered_unarmed16_owner(s,p))return 0;
     if(!p[0x2f6])return gh_enemy_r105_strong_square_post(s->enemy,s->player);
  }else{
     if(!r102_armed_em27(s->enemy,p))return 0;

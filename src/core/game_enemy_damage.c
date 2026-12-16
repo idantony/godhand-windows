@@ -482,7 +482,7 @@ static int registered_default_triangle_post(const gh_enemy_actor *enemy,const ui
  if(effect==0x12&&(half(actor+0x3ac)&0x100u)&&word(actor+0x564)==0x227&&
     gh_enemy_em27_triangle_take(enemy,actor)&&
     (registered_card_triangle_sample(enemy,actor,CARD_REACTION)||
-     (word(actor+0x560)==0x3c3&&gh_enemy_em27_critical_post(&enemy->entry.initialize.model.model))))return 1;
+     (gh_enemy_entry_has_exchange_item(&enemy->entry)&&gh_enemy_em27_critical_post(&enemy->entry.initialize.model.model))))return 1;
  if(!(half(actor+0x3ac)&0x100u)||(!registered_default_triangle_owner(enemy,actor,effect)&&
     !registered_room363_triangle_contact(enemy,actor,effect)))return 0;
  const uint32_t power=2u*word(enemy->hitareas.units[0].bytes+0x4c);
@@ -1072,7 +1072,7 @@ static int r105_counter_clip(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  return word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
-    p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&word(p+0x560)==0x3c3&&
+    p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
     isfinite(number(p+0x173c))&&gh_enemy_entry_model_is_r105_em27(m->b.model)&&
     owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
@@ -1150,7 +1150,7 @@ int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_vi
  if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x1867)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_title_player_view *source=NULL;
- return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&number(p+0x17cc)<=0&&
+ return gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&number(p+0x17cc)<=0&&
     half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
     word(p+0x17b4)==12&&!p[0x1866]&&word(p+0x54c)==0x40a00000u&&
     word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&r105_grounded_rise(enemy,p,0x1401)&&
@@ -1182,14 +1182,14 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  if(!half(p+0x54a))
-    return word(p+0x2f4)==0x701&&word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&
+    return word(p+0x2f4)==0x701&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
        !p[0x622]&&!word(p+0x6ec)&&word(p+0x17b4)==12&&
        word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
        owned_reaction_invocation(enemy)&&(word(p+0x17ac)?
         (md0_grab_windup(&enemy->motion.motion,p)||md0_attack_tail_144(&enemy->motion.motion,p)):
         default_landed_sample(&enemy->motion.motion,p));
- return word(p+0x560)==0x3c3&&word(p+0x564)==0x227&&
+ return gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
     word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||r105_grounded_rise(enemy,p,0x701));
 }
@@ -1381,7 +1381,7 @@ int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
  const uint8_t *p=model->root.bytes;
  if(word(p+0x564)!=0x227||p[0x17b8]!=2)return 0;
  return (word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(model,&model->enemy_entry->object.view))||
-    (word(p+0x560)==0x3c3&&gh_enemy_entry_model_is_r105_em27(model));
+    (gh_enemy_entry_has_exchange_item(model->enemy_entry)&&gh_enemy_entry_model_is_r105_em27(model));
 }
 
 /* 271D5C is issued after the Take replaced the action. Check the actual
@@ -1395,7 +1395,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  const uint8_t *p=model->root.bytes;
  if(word(p+0x2f4)==0x101u)return word(p+0x560)==0x3e3&&(half(p+0x3ac)&0x100u)&&card_activation_post(model);
  if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
-    (word(p+0x560)==0x3c3&&entry->b.init->heat[0x10])||p[0x622]||word(p+0x6ec)||
+    (gh_enemy_entry_has_exchange_item(entry)&&entry->b.init->heat[0x10])||p[0x622]||word(p+0x6ec)||
     !card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
     !half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
@@ -1435,7 +1435,7 @@ static int default_held_ground_sample(const gh_enemy_actor *enemy,const uint8_t 
  * Keep the live 80 bit tied to the R105 fall issued during stun. */
 static int r105_stunned_fall(const gh_enemy_actor *enemy,const uint8_t *p)
 {
- return enemy->entry.object.view.size>=0x17d0&&word(p+0x560)==0x3c3&&
+ return enemy->entry.object.view.size>=0x17d0&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
     word(p+0x2f4)==0x10701u&&word(p+0x16d0)==0x04201082u&&
     isfinite(number(p+0x17cc))&&number(p+0x17cc)>0&&word(p+0x17b4)==12;
 }
@@ -5563,7 +5563,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !p[0x622]&&!word(p+0x6ec)&&pre_hit_hp&&pre_hit_hp<=12&&pre_hit_hp<=half(p+0x548)&&
         (call->phase<3||(!half(p+0x54a)&&word(p+0x17b4)==12));
     const int interrupted_kick=triangle&&dependency==0x227&&rank==1&&
-        word(p+0x560)==0x3c3&&
+        gh_enemy_entry_has_exchange_item(&enemy->entry)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
         number(p+0x1734)<=0&&number(p+0x1740)<=0&&
         (call->phase||kick_power!=24||!half(p+0x17ca))&&
@@ -5575,7 +5575,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 25EDF4 has already bound 370/378 or 380/388. A new Take on
      * that grounded sample goes through 20B630 even at zero HP. */
     const int landed_em27=triangle&&dependency==0x227&&rank==1&&!half(p+0x54a)&&
-        word(p+0x2f4)==0x10102&&word(p+0x560)==0x3c3&&word(p+0x17b4)==12&&
+        word(p+0x2f4)==0x10102&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&!body->state->heat[0x10]&&!p[0x622]&&!word(p+0x6ec)&&
         gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
@@ -5583,7 +5583,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
     const int lethal_follow=triangle&&dependency==0x227&&rank==1&&!half(p+0x54a)&&
-        word(p+0x2f4)==0x10701&&word(p+0x560)==0x3c3&&word(p+0x17b4)==12&&
+        word(p+0x2f4)==0x10701&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&!body->state->heat[0x10]&&
         !word(p+0x6ec)&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
@@ -6601,7 +6601,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 const int r104_counter=r104_ordinary||(r104_triangle&&grab_windup)||r104_turn_counter;
                 /* 447130[227 - 204] selects 27438C for the exchanged
                  * actor as well. The live Give was checked before damage. */
-                const int recoil_kick=em27_kick&&word(p+0x2f4)==0x10101u&&word(p+0x560)==0x3c3&&
+                const int recoil_kick=em27_kick&&word(p+0x2f4)==0x10101u&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
                     gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
                     registered_player_ledger(enemy,body,player)&&!word(p+0x6ec)&&
                     word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17b4)==12&&

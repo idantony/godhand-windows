@@ -123,7 +123,7 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   gh_actor_motion_call bind={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+prior_row),
     word(resource.bytes+prior_row+4),0,stunned?3:10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  if(west)C(word(p+0x560)==0x3c3);
+  if(west)C(gh_enemy_entry_has_exchange_item(e)&&word(p+0x560)==word(prior+0x560));
   else put(p+0x560,0x3e3);
   put(p+0x548,0x01420142);put(p+0x54c,0);put(p+0x16d0,stunned?0x04200082:0x04200002);
   put(p+0x16d4,stunned?0x08000000:0x08000400);put(p+0x6ec,0);put(p+0x760,996429952u);

@@ -1248,7 +1248,9 @@ int main(int argc,char**argv){
   {0x50c,5,4,0},{0x50c,9,3,0},{0x50c,10,6,0},{0x50c,19,4,1},
   {0x3e4,73,4,0},{0x3c4,0,3,0},{0x3cc,40,6,0},{0x3d4,25,4,1},
   {0x3c4,0,4,CASE_6B},{0x3cc,0,4,CASE_6B},{0x3d4,0,4,CASE_6B},
-  {0x3dc,29,4,CASE_6B},{0x3ec,0,4,CASE_6B},{0x3ec,29,4,CASE_6B_INDIRECT},
+  {0x3dc,29,4,CASE_6B},{0x3ec,0,4,CASE_6B},{0x3ec,29,4,CASE_6B|CASE_INDIRECT},
+  {0x1ac,25,3,CASE_INDIRECT},{0x138,64,3,CASE_INDIRECT},{0x1ac,25,12,CASE_INDIRECT},
+  {0x5f0,33,12,CASE_INDIRECT},{0xec,2,12,CASE_INDIRECT},{0x98,4,12,CASE_INDIRECT},
   {0x3dc,35,4,0},{0x3ec,72,4,0},{0x3ec,53,12,0},{0x2e0,2,12,1},{0x2e0,2,12,2},
   {0x2e0,2,12,3},{0x2e8,2,12,3},{0x2e0,2,12,4},{0x518,20,12,0},{0x518,24,12,0},{0x138,11,12,1},
   {0xe4,6,3,0},{0xdc,0,4,0},{0xe4,10,6,0},{0xdc,6,4,1}

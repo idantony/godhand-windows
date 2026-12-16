@@ -252,7 +252,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
      * After release the pending or completed fall owns the call. */
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
     const int lethal=!hp&&power==12&&(before||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701)&&before<=12&&
-        !p[0x622]&&word(p+0x560)==0x3c3&&
+        !p[0x622]&&gh_enemy_entry_has_exchange_item(entry)&&
         gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model);
     if(!positive_hp(p)&&!lethal)return 0;
     const int critical=power==24&&(before==hp+24||before==hp+48);
@@ -267,7 +267,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(selected||p[0x2f6])return registered_default_fall_call(s,p);
     if(s->state1_phase>=7&&s->state1_phase<=16){
         const float timer=number(word(p+0x17cc));
-        const int interrupted=follow&&word(p+0x560)==0x3c3&&isfinite(timer)&&
+        const int interrupted=follow&&gh_enemy_entry_has_exchange_item(entry)&&isfinite(timer)&&
             !!(word(p+0x16d0)&0x80u)==(timer>0)&&s->reaction_resource_offset==row;
         return (critical||interrupted)&&registered_default_fall_call(s,p);
     }

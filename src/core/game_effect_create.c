@@ -227,7 +227,7 @@ static int registered_card_stun_actor(const gh_actor_model *model,const gh_title
 {
  return (gh_effect_registered_r101_em27_short_owner(model,actor)||
     (gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
-     actor->size>=0x17d0&&w(actor->bytes+0x560)==0x3c3&&w(actor->bytes+0x17b4)==12))&&model->part_count>4&&
+     actor->size>=0x17d0&&gh_enemy_entry_has_exchange_item(model->enemy_entry)&&w(actor->bytes+0x17b4)==12))&&model->part_count>4&&
     model->part_count==model->parts_allocated;
 }
 

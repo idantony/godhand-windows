@@ -1,12 +1,13 @@
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_6B_INDIRECT=0x16b };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
- const int indirect=contact.counter==CASE_6B_INDIRECT;
+ const int indirect=(contact.counter&CASE_INDIRECT)!=0;
+ contact.counter&=~CASE_INDIRECT;
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
- const unsigned counter=(contact.counter==CASE_6B||indirect)?0:contact.counter;
+ const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
  const int stunned=row==0x5f0||early_stun,evading=row==0xec;
  const int second=row!=0x138,guard=row==0x39c||row==0x7c4,grab=row==0x50c;
@@ -17,7 +18,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int lethal_kick=lethal_grab||lethal_attack;
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery;
- const int incoming_6b=recovery&&(contact.counter==CASE_6B||indirect);
+ const int incoming_6b=recovery&&contact.counter==CASE_6B;
  /* HP before this hit and the previous Take ledger are independent.
   * The counter restores HP while leaving the last power available. */
  typedef struct {uint32_t state,hp,prior_hp,prior_power,skill;} interrupted;
@@ -33,6 +34,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0xb0)sample=(interrupted){0x30000,311,311,4,0};
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(incoming_6b)sample=(interrupted){0x16b00,322,0,0,10};
+ if(indirect&&row==0x1ac&&power==3&&frame==25)sample=(interrupted){0x11500,309,312,3,0};
  if(turn)sample=(interrupted){0x01010800,318,318,6,4};
  if(recoil)sample=(interrupted){0x10101,171,183,12,29};
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
@@ -370,7 +372,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   if(incoming_6b&&bad==0)m->original_call.release_previous=1;
   else if(bad==0)m->sequence_offset+=4;
   if(bad==1)enemy->entry.published=0;
-  if(bad==2)put(a+0x560,incoming_6b?(indirect?0x3c3:0x9c1):0x3e3);
+  if(bad==2)put(a+0x560,indirect?0x3c3:incoming_6b?0x9c1:0x3e3);
   if(bad==3&&(waiting||turn||stunned))put(a+0x3ac,0x800);
   if(bad==3&&!waiting&&!turn&&!stunned){
    unsigned other=14;
