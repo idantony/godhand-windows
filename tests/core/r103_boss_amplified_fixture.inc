@@ -14,7 +14,7 @@ static gh_actor_motion_status twin_attack_sample_sound(void *context,const gh_mo
 }
 
 static int check_twin_heat_impact(gh_enemy_actor *enemy,gh_title_player_view *player,
-    gh_enemy202_hit_call hit,gh_disc *disc,const void *elf,size_t elf_size,float next)
+    gh_enemy202_hit_call hit,gh_disc *disc,const void *elf,size_t elf_size,float next,unsigned prior)
 {
     gh_actor_motion *m=&enemy->motion.motion;
     gh_game_init_state *init=enemy->entry.b.init;
@@ -22,7 +22,7 @@ static int check_twin_heat_impact(gh_enemy_actor *enemy,gh_title_player_view *pl
     gh_hitarea_object *body=&enemy->hitareas.units[0];
     const gh_game_mt old=init->random;
     uint32_t pc=0,draw;
-    CHECK(word(p+0x17ac)==196&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==160&&
+    CHECK(prior>36&&word(p+0x17ac)==prior&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==prior-36&&
         !memcmp(p+0x430,&next,4)&&hit.reacted&&hit.effect==0x12);
     hit.phase=9;
     uint8_t *bad[]={p+0x622,p+0x17ac,p+0x17b4,p+0x17c3,p+0x2f6,p+0x3ac,p+0x41c,
@@ -87,7 +87,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     };
     /* Observe each 21A654 attack inside the authored amplification window.
      * The adjacent 144 cases include wake 5787 and flank09 6301. */
-    typedef struct {unsigned row,sample,flags,hp;} strike;
+    typedef struct {unsigned row;float sample;unsigned flags,hp;} strike;
     static const strike attacks[]={
         {0x12c,16,0x940,448},{0x144,20,0x940,438},{0x144,22,0x941,335},
         {0x150,18,0x980,448},{0x18c,14,0x900,448},{0x19c,18,0x900,448},{0x1ac,27,0x900,448},
@@ -114,6 +114,11 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
     static const struct {strike hit;unsigned rank,heat,variant;} fast[]={
         {{0x1ac,28,0x902,196},5,1,0},{{0x1b40,28,0x901,196},5,1,1},
         {{0x1b40,28,0x901,196},2,1,0},{{0x1b40,27,0x901,559},5,0,1},
+        /* Retained 1B48 after the rank falls during Heat. The 27.6
+         * sample is the exact accumulated cursor at the double hit. */
+        {{0x1b40,0x1.b9999cp+4f,0x901,68},3,1,1},
+        {{0x1b40,28,0x901,196},4,1,1},
+        {{0x1b40,27,0x901,68},3,0,1},{{0x1b40,28,0x901,68},4,0,1},
         {{0x1b40,26,0x901,427},5,0,1},
         {{0x144,19,0x940,529},5,0,0},
         /* EM14 and EM15 retain different 221718 pairs. On the last
@@ -173,7 +178,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             const strike test=high?fast[index].hit:attacks[(trial-ATTACK)/2];
             const unsigned row=test.row;
             if((row==0x1b24&&stamp)||(row==0x138&&!stamp))continue;
-            const float sample=(float)test.sample;
+            const float sample=test.sample;
             /* EM04 high-rank 1AC and 1B40 advance at different rates. */
             float rate=1;
             if(high){
@@ -209,6 +214,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
             }
             if(row==0x1b40){
+                if(high&&test.hp==68&&fast[index].heat)CHECK(word(p+0x41c)==0x41dcccce&&word(p+0x430)==0x41e66668);
                 if(high)p[0x2f7]=(uint8_t)fast[index].variant;
                 if(high&&!fast[index].heat&&!fast[index].variant){
                     memcpy(p+0x5fc,&(uint32_t){1},4);
@@ -250,6 +256,19 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
         }
         const unsigned rank=high?fast[index].rank:word(p+0x2f4)==0x11600&&stamp?3:thrust?2:1;
+        if(high&&thrust){
+            gh_enemy202_hit_call reject={0};
+            const size_t bound_seq=m->original_call.candidate_offset;
+            m->original_call.candidate_offset=word(resource.bytes+0x1b44);
+            memcpy(pre,p,n);
+            CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
+                !reject.phase&&!memcmp(pre,p,n)&&!memcmp(&init->random,&random,sizeof(random)));
+            m->original_call.candidate_offset=bound_seq;
+            entry->resource.size=resource.file_extent-1;
+            CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player,rank,&pc)&&
+                !reject.phase&&!memcmp(pre,p,n)&&!memcmp(&init->random,&random,sizeof(random)));
+            entry->resource.size=resource.size;
+        }
         if(high&&word(p+0x2f4)==0x11600){
             CHECK(gh_twin_amplified_combo(m,p,stamp)&&!gh_twin_amplified_combo(m,p,stamp^1));
             uint8_t *key[]={p+0x17c3,p+0x41c,p+0x436,p+0x3ac,&m->original_call.release_previous};
@@ -301,12 +320,12 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(!result&&!pc&&hit.reacted&&word(p+0x2f4)==0x0701&&
                 (word(p+0x548)>>16)==(word(pre+0x548)>>16)-(heated?36u:trial>=STUN?12u:24u)&&
                 p[0x17c3]==pre[0x17c3]);
-            if(heated)CHECK(!check_twin_heat_impact(enemy,&player,hit,disc,elf,elf_size,next));
+            if(heated)CHECK(!check_twin_heat_impact(enemy,&player,hit,disc,elf,elf_size,next,prior));
             CHECK(!em14_knockdown(enemy,&player,disc,elf,elf_size,effects));
             if(heated){
                 memcpy(raw+0x2f4,&(uint32_t){0x10b00},4);memcpy(raw+0x15f4,&(uint32_t){0x520},4);
-                printf("PASS twin %X rank %u Heat Give12 HP196 to 160, 271810 retry, CORE01/121 and fall\n",
-                    high?fast[index].hit.row:attacks[(trial-ATTACK)/2].row,rank);
+                printf("PASS twin %X rank %u Heat Give12 HP%u to %u, 271810 retry, CORE01/121 and fall\n",
+                    high?fast[index].hit.row:attacks[(trial-ATTACK)/2].row,rank,prior,prior-36);
             }
             continue;
         }

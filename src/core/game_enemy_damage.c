@@ -4925,21 +4925,21 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     const uint8_t *p=entry->object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
     const unsigned stamp=half(p+0x640);
-    /* The rank can drop while a previously selected high-rank SEQ
-     * stays bound. 28FCB0 scales the doubled 24 to 36 in mode one. */
-    const int heated=(rank==2||rank==5)&&p[0x622]==1&&body->state->heat[0x10]==1;
+    /* 230CC4 selects the SEQ when opening the move. A later rank
+     * change at 20A4E8 selects the Heat gain but keeps that SEQ.
+     * 28FCB0 scales the doubled 24 to 36 in mode one. */
+    const int valid_rank=rank>=2&&rank<=5;
+    const int heated=valid_rank&&p[0x622]==1&&body->state->heat[0x10]==1;
     /* The ordinary thrust can be interrupted before activation at frame
      * 23. The Give pass latches 5FC and clears 400 on the first hit. */
-    const int opening=!heated&&rank>=2&&rank<=5&&word(p+0x2f4)==0x11700u&&
+    const int opening=!heated&&valid_rank&&word(p+0x2f4)==0x11700u&&
         !word(p+0x5fc)&&m->sequence_time<23;
-    const int engaged=(rank==2||rank==5)&&
+    const int engaged=valid_rank&&
         (word(p+0x2f4)==0x01011700u||(heated&&word(p+0x2f4)==0x00011700u));
     const int thrust=opening||engaged;
-    if(thrust&&!heated){
-        const unsigned seq=rank==5?0x1b48:0x1b44;
-        if(!r->bytes||r->file_extent<seq+4||r->file_extent>r->size||
-           m->sequence_offset!=word(r->bytes+seq))return 0;
-    }
+    if(thrust&&(!r->file_extent_known||r->file_extent>r->size))return 0;
+    /* The owned call and gh_twin_amplified_thrust check the actual
+     * 1B40 pair, including a fast SEQ retained after Heat expires. */
     const int combo=!heated&&stamp<2&&word(p+0x2f4)==0x11600;
     /* 2233D0 clears the opening 400 bit after the first contact. The
      * emitted 1B24 C1 remains active for the later SEQ100 intervals. */
