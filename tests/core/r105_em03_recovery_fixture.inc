@@ -78,14 +78,14 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  memcpy(old_heat,b->entry.save.bytes+0x1c,2);memset(b->entry.save.bytes+0x1c,0,2);
  put(a+0x16c4,0);put(a+0x760,0);
  static const unsigned attack[]={0x6a4,0x6a4,0x6b0,0x69c,0x69c,0x69c};
- for(unsigned mode=0;mode<=2;mode+=2)for(unsigned n=0;n<(mode?6u:8u);n++){
-  const unsigned i=n%6,front=n>=6;
+ for(unsigned mode=0;mode<=2;mode+=2)for(unsigned n=0;n<(mode?6u:9u);n++){
+  const unsigned guard=n==8,i=guard?1:n%6,front=n>=6&&!guard;
   put(a+0x16c4,mode);
   gh_actor_motion_call approach={0};
   static const unsigned incoming[]={0x660,0x648,0x674,0x658,0x660,0x650};
-  const unsigned from=front?0x784+i*8:mode?0x660:incoming[i];
+  const unsigned from=guard?0x7c4:front?0x784+i*8:mode?0x660:incoming[i];
   C(!gh_actor_motion_call_open_parameters_002a8578(&approach,m,&m->b,word(m->b.resource+from),
-     word(m->b.resource+from+4),0,front?2:10,0,1)&&!gh_actor_motion_call_step_002a8578(&approach)&&approach.complete);
+     word(m->b.resource+from+4),0,guard?3:front?2:10,0,1)&&!gh_actor_motion_call_step_002a8578(&approach)&&approach.complete);
   gh_game_mt expected;uint32_t draw;
   for(unsigned seed=0;;seed++){
    C(seed<256);
@@ -95,7 +95,16 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
   }
   put(a+0x2f4,0x1500);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
   memcpy(a+0x618,&(float){i<3?2.6f:2.89f},4);
-  if(front){
+  if(guard){
+   C(m->motion.frames==14);
+   m->sequence_time=13;put(a+0x41c,0x41500000);put(a+0x430,0x41600000);put(a+0x3ac,0);a[0x436]=0;
+   const gh_game_mt start=b->entry.init->random;
+   gh_enemy202_move invalid={.stage=10,.pending_ai_pc=0x21a538};
+   C(gh_enemy202_move_00208be0(&invalid,enemy,&player,elf,elfBytes)&&invalid.frontier==0x21a538&&
+     !invalid.substate67_motion.active&&!memcmp(&start,&b->entry.init->random,sizeof(start)));
+   a[0x436]=1;
+  }
+  if(front||guard){
    m->original_call.candidate_offset++;
    const gh_game_mt start=b->entry.init->random;
    gh_enemy202_move invalid={.stage=10,.pending_ai_pc=0x21a538};
@@ -118,7 +127,7 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
   }
   for(unsigned step=0;step<2;step++){
    gh_enemy202_move move={.stage=10,.pending_ai_pc=0x21a538};
-   if((i==2||front)&&!step){
+   if((i==2||front||guard)&&!step){
     release.pause=1;a[0x570]=65;a[0x571]=1;put(a+0x574,2);
     C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x306200&&
       !move.substate67_motion.complete&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
