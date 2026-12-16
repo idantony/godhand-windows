@@ -503,6 +503,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
      m->flags==2&&m->motion.offset==word(resource->bytes+kick)&&m->sequence_offset==word(resource->bytes+kick+4));
    for(unsigned off=0x1870;off<=0x1884;off+=0x14)
     C(word(a+off)==(reverse?0:0x29)&&word(a+off+4)==20&&word(a+off+8)==(reverse?0x3e:0x42));
+   if(!reverse)C(!check_r103_md2_strike_voice(enemy,disc,kick,1));
    C(!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
   put(score,old_score);

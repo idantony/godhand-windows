@@ -2015,7 +2015,10 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
  if(!gh_enemy_entry_model_has_registered_resource(v->model))return 0;
  const uint8_t *p=v->model->root.bytes;
  const uint32_t state=w(p+0x2f4);
- if((recovery?(state!=0x00016b00u&&state!=0x00016c00u):state!=0x00011500u)||
+ /* 232FA0 also issues 8F0. Its own local 6 is the first record
+  * at frame five. The adjacent timed 8E4 cue belongs to 21F658. */
+ const int wide=state==0x00014500u;
+ if((recovery?(state!=0x00016b00u&&state!=0x00016c00u):(!wide&&state!=0x00011500u))||
     v->part_index!=-1||!o||o->source_bank!=1||o->source_flags||o->variations||
     !v->model->enemy_entry||
     !gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view))return 0;
@@ -2043,7 +2046,7 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
   if(!frame)return 0;
  }else{
   const size_t row=o->record_index==1?0x8e4:0x8f0;
-  if(o->source_program!=6||o->record_index>1||m->motion.offset!=w(r+row)||
+  if(o->source_program!=6||o->record_index>1||(wide&&row!=0x8f0)||m->motion.offset!=w(r+row)||
      (o->sequence_offset!=w(r+row+4)&&o->sequence_offset!=w(r+row+8)))return 0;
   frame=row==0x8e4?9:5;
  }

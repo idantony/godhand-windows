@@ -5264,7 +5264,13 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int md2_square=s->pending_ai_pc==0x24c3c8&&word(p+0x2f4)==0x10001&&
         registered_em0a_locomotion_owner(s,p)&&completed_registered_motion_call(s,0,2,0)&&
         (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
-    const int md2_owner=md2_square||registered_em0a_locomotion_choice(s,p)||
+    /* 23AFD8 dispatches 262AA8 once B74 ends, before opening B7C.
+     * Authenticate the opening clip even when its counter hit missed. */
+    const int md2_counter=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
+        half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&p[0x17c3]<=1&&
+        registered_em0a_locomotion_owner(s,p)&&bound_recovery_row(s,0xb74)&&
+        p[0x436]&&completed_registered_motion_call(s,0,3,2u*p[0x17c3]);
+    const int md2_owner=md2_square||md2_counter||registered_em0a_locomotion_choice(s,p)||
         (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em0a_locomotion_owner(s,p)&&
          registered_em0a_front_reaction(s,p)&&completed_registered_motion_call(s,0,2,0));
     if(dependency!=0x20a||(room!=0x100&&!gate_em0a&&!arena_em0a&&!md2_owner))

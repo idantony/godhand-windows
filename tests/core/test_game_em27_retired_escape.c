@@ -145,6 +145,9 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 #define CHECK C
 #include "registered_unarmed_take_fixture.inc"
 #include "linked_voice_test.inc"
+#include "linked_sequence_capture.inc"
+#include "registered_reaction_voice_rig.inc"
+#include "r103_md2_timed_voice_fixture.inc"
 #include "registered_critical_voice_fixture.inc"
 #undef CHECK
 #include "registered_scenery_impact_fixture.inc"

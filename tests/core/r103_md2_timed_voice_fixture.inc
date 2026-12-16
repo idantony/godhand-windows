@@ -4,6 +4,7 @@ static int check_r103_md2_strike_voice(gh_enemy_actor *enemy,gh_disc *disc,size_
 {
  gh_actor_motion *m=&enemy->motion.motion;gh_actor_model *model=m->b.model;
  uint8_t *p=model->root.bytes;uint32_t pc=0;int ended=0;
+ const uint32_t state=word(p+0x2f4);
  const unsigned trigger=row==0x8e4?9:5;
  /* Rank-five 8E4 has an authored 0x3F9FFFFB speed track, so frame 9
   * is reached on sample 8. The other clips still have unit speed here. */
@@ -66,8 +67,8 @@ static int check_r103_md2_strike_voice(gh_enemy_actor *enemy,gh_disc *disc,size_
   !info.pending&&info.native_voice&&info.bank==8&&info.program==6&&info.sample_slot==5&&info.frames);
  CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
  CHECK(!r103_md2_voice_close(&rig));
- m->b=bindings;memcpy(p+0x2f4,&(uint32_t){0x00011500},4);
- printf("PASS R103 MD2 %zX frame%u local 6 bank8 slot5 %u frames, retry, nine refusals\n",
+ m->b=bindings;memcpy(p+0x2f4,&state,4);
+ printf("PASS registered MD2 %zX frame%u local 6 bank8 slot5 %u frames, retry, nine refusals\n",
   row,trigger,(unsigned)info.frames);
  return 0;
 }
