@@ -397,6 +397,15 @@ class ArenaEntryEvidence(unittest.TestCase):
         return CHECK.check_arena_entry(self.rows, dict(panels_complete=100), 106, 120, 6,
                                        self.roster, self.actors)
 
+    def test_transformed_transfer_preserves_last_live_street_hp(self):
+        history = [[1, 1], [10, 21], [12, 3]]
+        CHECK.check_arrival_hp(history, 1, 3, True)
+        CHECK.check_arrival_hp(None, 1, 1, False)
+        for args in ((history, 1, 1, True), ([], 1, 1, True), ([[2, 0]], 1, 0, True),
+                     (history, 1, 3, False)):
+            with self.assertRaises(ValueError):
+                CHECK.check_arrival_hp(*args)
+
     def test_exit_requires_controller_progress_and_original_factory_rows(self):
         self.assertEqual(self.check(), dict(circle=101, down=103, cross=105, arrival=120, menu_polls=5, actors=8))
         for row, key, bad in ((self.rows[0], "move", 8), (self.rows[2], "pad", self.rows[1]["pad"]),

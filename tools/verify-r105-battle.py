@@ -451,6 +451,13 @@ def check_street_gate(events, room, actors, samples, credits, stop, *, transform
     return dict(trigger=t, panels_complete=end, spawned=list(arrivals), held_updates=44)
 
 
+def check_arrival_hp(street_hp, previous_hp, arrival_hp, standing):
+    if standing:
+        require(street_hp and street_hp[-1][1] > 0, "missing street vitality")
+        previous_hp = street_hp[-1][1]
+    require(arrival_hp == previous_hp, "R103 vitality changed")
+
+
 def check_arena_entry(samples, gate, last, entry, epoch, roster, actors):
     """Require the exit interaction, a continuous menu hold and the original R103 cast."""
     require(gate and gate["panels_complete"] < last < entry and samples[-1]["tick"] == last,
@@ -821,7 +828,10 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     battle = any(profiles)
     if battle:
         r103_entry = True
-    if r103_entry:
+    standing_entry = r103_entry and r102_standing == 7
+    if standing_entry:
+        require(not battle, "standing route only proves the R103 arrival")
+    elif r103_entry:
         r102_gate = True
     if r102_armed or r102_stun:
         require(not (r102_armed and r102_stun) and not r102_guard and not r102_standing, "select one R102 profile")
@@ -977,7 +987,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         if r103_six:
                             players103[t] = a["player"]
                         if not r103_six or not arena:
-                            require(a["player"][0] == ticks[end]["player"][0], "R103 vitality changed")
+                            check_arrival_hp(street_hp, ticks[end]["player"][0], a["player"][0], standing_entry)
                         arena = arena or t
                 continue
             require(a["room"] == 0x105, "unexpected room")
@@ -1045,7 +1055,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         check_continue(menu, samples, arrival, walk)
     escape = defeat = credited = None
     if transformed:
-        require(walk and walk in room102 and term['room'] == '0102', 'missing R102 entry')
+        require(walk and walk in room102 and (term['room'] == '0102' or standing_entry), 'missing R102 entry')
         trace_args = room102, roster102, rows102, walk, last_street, spawned, created
         escape = (standing_counter(*trace_args, count=r102_standing, player_hp=street_hp, guard=r102_guard) if r102_standing
                   else escape_counter(*trace_args, street_hp))
@@ -1119,6 +1129,8 @@ if __name__ == "__main__":
     group.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
     group.add_argument("--r102-gate", action="store_true",
                        help="verify the six-credit New Game route and gate trace through panel retirement")
+    group.add_argument("--r103-standing-entry", action="store_true",
+                       help="require the transformed street gate and the full exit to R103 with the surviving HP")
     group.add_argument("--r103-entry", action="store_true",
                        help="also require the R102 exit, menu selection and R103 arrival roster")
     group.add_argument("--r103-first-wave", action="store_true",
@@ -1140,9 +1152,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r102_escape=args.r102_escape,
-                            r102_air=args.r102_air, r102_standing=args.r102_standing, r102_guard=args.r102_guard,
+                            r102_air=args.r102_air, r102_standing=7 if args.r103_standing_entry else args.r102_standing, r102_guard=args.r102_guard,
                             r102_armed=args.r102_armed, r102_stun=args.r102_stun,
-                            r103_entry=args.r103_entry,
+                            r103_entry=args.r103_entry or args.r103_standing_entry,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
                             r103_eight=args.r103_eight, r103_twin_hits=args.r103_twin_hits,
