@@ -23,7 +23,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
  static const struct {unsigned row,time,flags;} samples[]={
   {0x474,21,0x800},{0x4a4,11,0x800},{0x2e0,46,0x10},{0x2e8,49,0x10},
   {0x474,60,0},{0x4a4,53,0x10}};
- for(unsigned i=0;i<sizeof(samples)/sizeof(*samples);i++)for(unsigned refund=0;refund<2;refund++){
+ for(unsigned i=0;i<sizeof(samples)/sizeof(*samples);i++)for(unsigned refund=0;refund<((i==2||i==3)?4u:2u);refund++){
   const unsigned row=samples[i].row,swing=row==0x474||row==0x4a4;
   memcpy(a,backup,entry->object.view.size);*m=old;memset(init->heat,0,sizeof(init->heat));
   memcpy(a+0x2f4,&(uint32_t){swing?0x4700:0x101},4);a[0x17c3]=0;
@@ -46,10 +46,16 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   CHECK(!status&&!ended&&m->sequence_time==samples[i].time&&death_half(a+0x3ac)==samples[i].flags);
   gh_game_mt expected;
   for(unsigned seed=1;;seed++){
-   CHECK(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-   if(!refund)break;
+   if(!refund||refund==3)break;
+   if(refund==2){
+    if(!(draw&3))continue;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if((draw&31)==3)break;
+    continue;
+   }
    if(draw&3)continue;
    gh_game_mt peek=expected;CHECK(!gh_game_mt_next_0030f348(&peek,&draw));
    if(!!(draw&3)==(i&1))break;
@@ -57,7 +63,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   const gh_game_mt initial=init->random;
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
   CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
-  const unsigned rank=refund?2:1;
+  const unsigned rank=refund==1||refund==2?2:1;
   for(unsigned bad=0;bad<6;bad++){
    const gh_actor_motion original=*m;
    if(!bad)m->original_call.candidate_offset++;
@@ -75,6 +81,26 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   }
   status=gh_enemy202_hit_0020a178(&move.damage,enemy,&player->view,rank,&pc);
   fprintf(stderr,"ROOM363 swing %X rank%u pc%X state%X HP%u MT%u/%u\n",row,rank,pc,word(a+0x2f4),death_half(a+0x54a),init->random.index,expected.index);
+  if(refund>=2){
+   const int delayed=refund==3;
+   CHECK(!status&&move.damage.phase==5&&move.damage.reacted==delayed&&word(a+0x17ac)==62&&
+    word(a+0x17b4)==12&&death_half(a+0x54a)==(delayed?50:62)&&word(a+0x2f4)==(delayed?0x101:0xa00)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   /* The other caller is the successful rear-ray selection of
+    * 24E524. Supply its handoff as a separate component input. */
+   if(delayed)memcpy(a+0x2f4,&(uint32_t){0x01000a00},4);
+   gh_enemy202_move denied=move;weapon->resource.source.generation++;
+   CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player->view,elf,elf_size)&&denied.frontier==0x214de0&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   weapon->resource.source.generation--;
+   status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
+   fprintf(stderr,"ROOM363 evade %X variant%d pc%X state%X clock%g\n",row,delayed,move.frontier,word(a+0x2f4),m->sequence_time);
+   CHECK(!status&&move.original_returned&&m->original_call.complete&&m->motion.offset==word(r.bytes+0xec)&&
+    m->sequence_offset==word(r.bytes+0xf0)&&m->sequence_time==(delayed?0:5)&&m->original_call.flags==0x40&&
+    word(a+0x2f4)==(delayed?0x1010a00:0x10a00)&&gh_enemy_room363_attached(enemy)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   continue;
+  }
   CHECK(!status&&move.damage.phase==5&&move.damage.reacted==!refund&&word(a+0x17ac)==62&&
     word(a+0x17b4)==12&&death_half(a+0x54a)==(refund?62:50)&&word(a+0x2f4)==(refund?0x7000:0x101)&&
     !memcmp(&expected,&init->random,sizeof(expected)));

@@ -9150,6 +9150,10 @@ static int em00_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
     /* Give12 can miss 20D398 and take the secondary 20CD00 draw.
      * Both refund HP and retain the very same front recoil and Take.
      * Only the selected 0A00 seeks five frames into the rear evade. */
+    if(power==12&&gh_enemy_room363_attached(s->enemy))
+        return word(p+0x16d0)==0x04200102u&&word(p+0x16d4)==0x08000000u&&
+            s->runtime.motion->blend_frames==2&&gh_actor_motion_registered_md0_wave_counter(&s->runtime.motion->b)&&
+            wave_counter_entry(s,p,heat_category(s),1,0);
     if(power==12&&s->runtime.entry->b.work->room==0x105)
         return s->runtime.entry->request.entry_number&&word(p+0x16d0)==0x24200102u&&
             word(p+0x16d4)==0x08000000u&&s->runtime.motion->blend_frames==2&&
@@ -9175,8 +9179,12 @@ static int registered_em00_evade(const gh_enemy202_move *s,const uint8_t *p,int 
 {
     const gh_actor_motion *m=s->runtime.motion;
     const gh_actor_motion_call *call=&s->substate67_motion;
+    /* 214E80 subtracts 205. MD0 goes directly to EC/F0 even with a
+     * real room pickup. The 2150E8 drop belongs to a different case. */
+    const int armed=gh_enemy_room363_attached(s->enemy)&&!s->enemy->timers.room_weapon_drop_stage;
     if(!s->enemy||m!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
-       s->runtime.timers!=&s->enemy->timers||s->enemy->timers.held||room_pickup_pending(s->runtime.timers)||
+       s->runtime.timers!=&s->enemy->timers||s->enemy->timers.held||
+       (room_pickup_pending(s->runtime.timers)&&!armed)||
        !positive_hp(p)||p[0x17c3]>1||!registered_default_reaction_owner(s,p)||
        m->b.model->motion_owner!=m||!own_motion_resource(&m->b)||m->b.resource_bytes<0xf4||
        m->b.resource_bytes!=s->runtime.entry->resource.file_extent||
@@ -9186,7 +9194,7 @@ static int registered_em00_evade(const gh_enemy202_move *s,const uint8_t *p,int 
     const uint32_t start=p[0x2f7]?0:0x40a00000u;
     const uint16_t flags=p[0x17c3]?0x42:0x40;
     if(!binding)return bound_recovery_row(s,0xec)&&completed_registered_motion_call(s,start,3,flags);
-    if(!call->active)return em00_evade_predecessor(s,p);
+    if(!call->active)return (!armed||word(p+0x17b4)==12)&&em00_evade_predecessor(s,p);
     /* Opening C1 clears the old receipt before releasing its effects. */
     return recovery_call_has_row(s,0xec)&&!call->complete&&call->release_previous&&
         call->next.model==m->b.model&&call->next.work==m->b.work&&own_motion_resource(&call->next)&&

@@ -229,7 +229,16 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
   gh_enemy202_move stale={.stage=8};
   CHECK(gh_enemy202_move_00208be0(&stale,enemy,&player->view,elf,elf_size)&&stale.frontier==0x24c0f0&&
    init->enemies[0x53e]==4&&!memcmp(&expected,&init->random,sizeof(expected)));
-  memcpy(e+0x17ac,&(uint32_t){2},4);
+  /* A second impact during a lethal fall has already refreshed
+   * saved HP to zero. It cannot manufacture a new entry or use a
+   * stale binding to decrement the remaining wait. */
+  memset(e+0x17ac,0,4);actual->original_call.candidate_offset+=4;
+  stale=(gh_enemy202_move){.stage=8};
+  CHECK(gh_enemy202_move_00208be0(&stale,enemy,&player->view,elf,elf_size)&&stale.frontier==0x24c0f0&&
+   init->enemies[0x53e]==4&&!memcmp(&expected,&init->random,sizeof(expected)));
+  actual->original_call=fall_certificate;
+  for(unsigned repeat=0;repeat<2;repeat++){
+  memcpy(e+0x17ac,&(uint32_t){repeat?2:0},4);
   gh_enemy202_move lethal={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x253de8,
    .state1_phase=13,.wait_resource=resource.source};
   status=gh_enemy202_move_00208be0(&lethal,enemy,&player->view,elf,elf_size);
@@ -237,6 +246,8 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
   CHECK(status&&lethal.frontier==0x26ef60&&lethal.state1_phase==14&&
    word(e+0x2f4)==0x102&&init->enemies[0x53e]==3&&
    gh_enemy_room363_attached(enemy)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(!repeat){memcpy(e+0x2f4,&(uint32_t){0x10701},4);init->enemies[0x53e]=4;}
+  }
   memcpy(e,before,bytes);init->enemies[0x53e]=manager[0x53e];
   /* At the landing, +6EC overrides both ordinary get-up rows. */
   enemy->b.canonical_rate=NULL;
