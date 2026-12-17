@@ -11,9 +11,10 @@ static void transform_chase_component(const gh_enemy_move_actor *rt,gh_title_pla
  const gh_enemy_devil_entry *parent=e->transform_owner;
  const uint32_t camera_flags=word((uint8_t*)e->b.work+0x5e4);
  tf_put((uint8_t*)e->b.work+0x5e4,camera_flags&~0x01000000u);
+ const int street=e->request.dependency_kind==0x221;
  uint8_t origin[16];memcpy(origin,player->alias_f0,16);
  for(unsigned mirror=0;mirror<2;++mirror){
-  memcpy(a,saved,sizeof(saved));*m=original;e->b.work->room=mirror?0x100:0x102;
+  memcpy(a,saved,sizeof(saved));*m=original;e->b.work->room=street?0x101:mirror?0x100:0x102;
   uint8_t *mng=e->b.init->enemies;mng[0x53b]=mng[0x53d]=mng[0x5a5]=mng[0x5b5]=0;
   mng[0x53c]=1;tf_put(mng+0x530,0);
   tf_put(a+0x2f4,0x01000700);a[0x17c3]=(uint8_t)mirror;
@@ -27,7 +28,7 @@ static void transform_chase_component(const gh_enemy_move_actor *rt,gh_title_pla
     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
    if(tick==1){
     const gh_actor_motion bound=*m;
-    for(unsigned bad=0;bad<13;++bad){
+    for(unsigned bad=0;bad<(street?14u:13u);++bad){
      if(bad==0)e->resource.source.generation++;
      if(bad==1)e->transform_owner=NULL;
      if(bad==2)m->b.borrowed_resource_handle=1;
@@ -41,6 +42,7 @@ static void transform_chase_component(const gh_enemy_move_actor *rt,gh_title_pla
      if(bad==10)m->start_frame_bits=0x3f800000;
      if(bad==11)rt->timers->room_weapon_stage=1;
      if(bad==12)m->sequence_valid=0;
+     if(bad==13)tf_put(a+0x1644,0);
      const gh_actor_motion prior=*m;uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
      gh_enemy202_move refused=move;
      const gh_actor_motion_status st=gh_enemy_devil_move_00208be0(&refused,rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
@@ -48,6 +50,7 @@ static void transform_chase_component(const gh_enemy_move_actor *rt,gh_title_pla
       fprintf(stderr,"CHASE220 refusal%u mirror%u pc%X status%u stage%u\n",bad,mirror,refused.frontier,st,refused.substate67_stage);
      TM_CHECK(st&&!memcmp(before,a,sizeof(before))&&!memcmp(m,&prior,sizeof(prior))&&
       !memcmp(&rng,&e->b.init->random,sizeof(rng)));
+     if(bad==13)tf_put(a+0x1644,e->request.flags);
      e->resource=resource;e->transform_owner=parent;*m=bound;rt->timers->room_weapon_stage=0;
     }
    }
@@ -57,8 +60,10 @@ static void transform_chase_component(const gh_enemy_move_actor *rt,gh_title_pla
     TM_CHECK(st&&move.frontier==0x26ef60&&move.wait_resource.owner);
     uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));const gh_actor_motion pending=*m;
     e->resource.source.generation++;
-    TM_CHECK(gh_enemy_devil_move_00208be0(&move,rt,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
-     move.frontier==0x213ea8&&!memcmp(&pending,m,sizeof(pending))&&!memcmp(before,a,sizeof(before)));
+    const gh_actor_motion_status refused=gh_enemy_devil_move_00208be0(&move,rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
+    /* 221 validates its resource before re-entering the paused handler. */
+    TM_CHECK(refused&&(street?(refused==GH_ACTOR_MOTION_ARGUMENT&&move.frontier==0x26ef60):
+     move.frontier==0x213ea8)&&!memcmp(&pending,m,sizeof(pending))&&!memcmp(before,a,sizeof(before)));
     e->resource=resource;TM_CHECK(!gh_enemy202_move_bind_opacity(&move,opacity));
     st=gh_enemy_devil_move_00208be0(&move,rt,player,e->b.boot_elf,e->b.boot_elf_bytes);
    }
@@ -74,5 +79,6 @@ static void transform_chase_component(const gh_enemy_move_actor *rt,gh_title_pla
  memcpy(a,saved,sizeof(saved));*m=original;e->b.work->room=room;
  memcpy(e->b.init->enemies,manager,sizeof(manager));memcpy(player->alias_f0,origin,16);
  tf_put((uint8_t*)e->b.work+0x5e4,camera_flags);
- puts("PASS registered EM20 chase C1 1C00/1C04 through 262AA8 and body, rooms100/102, mirrors, stale call and owner refusals");
+ printf("PASS registered EM20 chase C1 1C00/1C04 through 262AA8 and body, %s, mirrors, stale call and owner refusals\n",
+   street?"R101":"rooms100/102");
 }

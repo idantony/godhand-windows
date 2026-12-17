@@ -105,7 +105,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  const uint32_t root_flags=word((uint8_t*)e->b.work+0x5e4);
  tf_put((uint8_t*)e->b.work+0x5e4,root_flags&~0x20000000u);
  const int street=e->request.dependency_kind==0x221;
- if(!street)transform_chase_component(&runtime,&player,effects,&opacity);
+ transform_chase_component(&runtime,&player,effects,&opacity);
  unsigned truncated=0;
  unsigned frames=0,pauses=0,mirror_frames[2]={0},mirror_pauses[2]={0};
  static const int16_t rooms[]={0x100,0x102,0x104};

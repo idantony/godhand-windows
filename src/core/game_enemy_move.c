@@ -8191,7 +8191,10 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     const unsigned stamp=half(p+0x640);
     const int child=!s->enemy&&(runtime->entry->transform_owner||s->wait_resource.owner||
         runtime->entry->request.flags!=0x00400000u);
-    const int devil=!s->enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&stamp==0xff&&
+    /* 435720 selects 2140D0 (1C00/1C04) for both EM20 variants. */
+    const int street=child&&dependency==0x221&&runtime->entry->request.dependency_kind==dependency&&
+        word(p+0x1644)==0x01000000u;
+    const int devil=!s->enemy&&(dependency==0x220||street)&&half(p+0x2fe)==0x220&&stamp==0xff&&
         (child?registered_devil_resource(s):(work->room==0x100&&p[0x2f7]==1));
     if(!s->enemy&&!devil)return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(child){
