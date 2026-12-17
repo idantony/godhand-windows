@@ -751,6 +751,18 @@ replays. Verify a cold main build by checking its compiled and reused object
 counts. Share the newly compiled objects with test tools and record their
 individual exit codes. Report the actual change on the affected drive.
 
+When short probes keep expanding the same source, give the diagnostic
+builder one locked scratch directory. Construct inputs from a verified
+commit plus the exact instrumentation and candidate edits in memory.
+Hash every previous input and compare the inventory before reuse. Preserve
+a changed tree, an unexpected link or an extra file and build elsewhere.
+Keep reports outside the input tree. Record the base commit, compressed
+changed files, complete tree digest and executable hash in each case.
+Prove reconstruction without the scratch directory. Exercise an unchanged
+build, one changed file, a same-size external edit, an extra file and a
+revert. Measure source writes separately from logs and executable storage.
+Verify an ordinary build from an independent, uninstrumented snapshot.
+
 For large repetitive replay logs, measure allocated bytes separately from
 logical size. On NTFS, try transparent compression on one newly created
 empty trace before passing its handle to the child process. Fall back to

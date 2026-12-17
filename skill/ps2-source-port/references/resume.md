@@ -7,6 +7,34 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R101 third defeat and short replay verification, 2026-12-17
+
+- D/room-third480 on 6a835ac4 reached tick 55778 in a CPU New Game,
+  no card and no retries. Stamps 13, 12 and 5 reached zero HP at 54282,
+  54460 and 55485. The last roster contains 0, 9 and 15. Awards 3C4
+  and 3C8 produced 3900 G and a 30 HP gain. A grab left 1 HP.
+  Extend this recording from R101 tick 54103 with the following input.
+  `F53.T212.V18.T74.N80.L90.F210.R27.F388.T230.W24.F20.D24.T166.N59`
+- D/room-controls/r101-short.py uses the admission, pre-spawn and ready
+  records from D/fixture-readySeed476. A direct Load entered the spawn
+  draws four words late. Require identical MT words before restoring the
+  recorded cursor and compare all six initial spawn records. An earlier
+  shortcut's transformation and 20 HP award were spurious. Preserve
+  D/room-rise473 as the historical failure case.
+- D/room-controls/r101-match.py third480 run487C 2474 matched 1735
+  state samples, 7711 enemy updates and 1675 input samples. The short
+  build included the changes committed as 8db5c355. Run487A and B
+  cover repeated contacts on the landed MD4 and MD0. A ends in player
+  death. The next tasks are surviving the grab by actor 15, checking
+  the simultaneous hit and grab paths and reaching the key carrier.
+  The verified Windows graphics run still ends at 54371.
+- D/room-controls/check_probe_source.py compact479d pick479 pickup480
+  exercises the private source pool and independent reconstruction.
+  A repeated probe wrote zero source files, and a one-file change wrote
+  only that file. Keep diagnostic source deltas and identity receipts.
+  The locked pool rotates with the diagnostic build target. Run the
+  private maintenance tool in due mode between ordinary build batches.
+
 ## Windows return and R101 combat, 2026-12-17
 
 - D/direct468a is a full-draw Direct3D 11 New Game on 262f24da.
