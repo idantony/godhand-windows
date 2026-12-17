@@ -5,6 +5,49 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r105-to-r102"></a>
+## New Game through R105 and R002 to R102 / 从新游戏经 R105、R002 进入 R102
+
+Revision `2c707624` fixes the return from heavy recoil, preserves the
+original wall test for transformed enemies and restores melee after
+successive guards. Earlier inputs can now change the order of attacks,
+drops and random draws. This route starts from New Game with an empty
+profile and uses only physical controller inputs. No Retry, preset gate,
+exit pose or controlled room handoff was enabled.
+
+版本 `2c707624` 修正了重受击后的返回流程，恢复了变身敌人的原版墙面判断，以及
+连续防御后转入近战的动作。攻击、掉落和随机数调用顺序都可能随之改变。本次回放从
+空白档案开始新游戏，只使用手柄输入，全程没有续关、预开门、预设站位或强制换房。
+
+| Native tick / 更新点 | Verified event / 已核实事件 |
+| --- | --- |
+| 27,516 | First R105 input with 18 HP / 首次在 R105 接受输入，剩 18 点血 |
+| 31,186 | Healing pickup restored HP from 4 to 100 / 拾取回复道具，血量从 4 恢复到 100 |
+| 34,671 | The ninth opponent reached zero HP. Gene had 1 HP / 第九名敌人血量归零，主角剩 1 点血 |
+| 34,748–34,772 | Last enemy left the roster, then money rose from 700 to 2,700 G / 最后一名敌人移除，金钱从 700 增至 2,700 G |
+| 35,215 | The original exit led to R002 / 通过原版出口进入 R002 |
+| 38,584–38,586 | Down, release and Cross selected Continue / 按下方向下键、松开、按叉键选择继续 |
+| 38,681–38,860 | R102 entered gameplay and issued 179 frames of render commands / R102 进入游戏状态，生成 179 帧渲染指令 |
+
+The native combat verifier checked nine distinct actors through defeat
+and removal, the transform request, the reward and the complete menu
+sequence. All 7,558 R105 and menu input rows were consumed. Two normal
+boots agreed through tick 38,583, just before the menu inputs diverged.
+The CPU checks do not establish pixel fidelity or a full playthrough.
+The build prepared 395 native modules, passed 446 tests and skipped
+20 optional checks. All eleven Windows target reports and executable
+hashes were checked. A second CPU run without the extra observers
+repeated all 53 audio waits. Extending the route into R102 combat
+stopped at `0x0020A178` on tick 40,101 when the activation wave
+reached an enemy during a melee attack.
+
+原生战斗校验覆盖 9 名敌人的出场、击倒和移除，变身请求、奖励入账以及完整的菜单操作。
+R105 和菜单的 7,558 条输入全部用上。两次正常启动的状态逐帧一致，直至第 38,583 个
+更新点，随后菜单输入分开。CPU 验证范围不含画面准确性或完整通关。构建准备了 395 个
+原生模块，446 项测试通过，另有 20 项可选检查跳过。11 个 Windows 构建目标的报告
+和可执行文件哈希均已核对。去掉额外观察器的复跑也匹配了全部 53 次音频等待。继续进入
+R102 战斗后，神之手发动波命中正在近战攻击的敌人，第 40,101 个更新点停在 `0x0020A178`。
+
 ## R102 exit, R103 Retry and arena contacts / R102 出口、R103 重试与命中
 
 These runs start from a prepared R102 save with no defeats credited

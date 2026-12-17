@@ -814,7 +814,26 @@ ordinary output on unsupported volumes. Compare the same binary, input
 hash, player and actor histories and terminal result with an uncompressed
 run. Keep raw file hashes for each recording. Timings may legitimately
 differ. Preserve historical evidence and avoid compressing an entire
-workspace or any shared build directory.
+workspace or any shared build directory. If individual private diagnostic
+executables must remain available at recorded paths, check for reparse
+points, shared links and active writers. Confirm each closed file against
+its build receipt, then measure allocated space and verify its digest
+again after compression. Execute a compressed probe in the next replay.
+
+A suffix-only trace should carry a machine-readable observation range.
+Reject it at the start of a full-route verifier. Check the coverage,
+ordered actor rows, player and controller records, resource state and
+terminal result against the same fully observed run. When extending
+a controller tape, verify that both the poll and the room continue at
+the boundary. End the extension on gaps or a room change.
+
+Separate the lifetime of an issued animation from the damage ledger.
+A hit can replace saved HP before the original virtual call runs and
+replace power after it returns, while the same clip remains bound.
+Validate each field at the phase where the original reads it. Exercise
+a second hit on the first reissued guard frame, a suspended sound cue,
+an expired timer and a stale motion handle before testing the next AI
+selection. Check HP refunds and random draws on every retry.
 
 On shared test builds, use `--keep-going --archive-report FRESH.json
 --private-independent-tests` for the reviewed independent tail. Measure

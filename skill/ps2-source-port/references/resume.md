@@ -7,6 +7,50 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 defensive reactions, 2026-12-17
+
+- D in this file means the evidence directory on E, never drive D.
+  2bcb649a covers the transform's wall exclusion and rear strike.
+  2c707624 covers the MD4 projectile, motion interruption and repeated
+  guard, including the exit to 21A538 after both timers expire.
+  D/source792, D/cpu792 and D/windows792 identify that revision.
+  D/milestone792.json records 395 modules, 446 tests passed and 20
+  skipped. All eleven Windows executable and report hashes matched.
+- D/room-controls/branch105.py can extend a tape only on consecutive
+  R105 polls. The optional last argument to r105-drop.py run is the
+  first tick to observe. Keep the default of 1 for route verification.
+  check-observation.py tempo789A quick791A matched 2998 state records,
+  11043 actor rows, 5886 pad rows and the terminal result. The trial
+  log shrank from 17178113 to 6854261 bytes. check-roster.py rejects
+  a partial observer. stage105.py reconstructs a trial from the pinned
+  input before publishing only its controller CSV for an ordinary boot.
+- Run E:/godhand_windows/.work/tools/maintain-godhand-builds.py due
+  before a fresh full batch in W. Last cold build receipt is in
+  .work/staging/build-refresh/last-success.json. Normal iterations
+  stay on E. Verified cold archives go to G. Probe binaries are
+  individually verified before and after NTFS compression.
+
+- On 2c707624, check-roster.py defeat799 mirror800 --exact matched
+  8367 states and 32370 enemy samples through 35840. From the verified
+  branch, door802A reached the exit without a position fixture.
+  exit803 left 515 unused rows for the old room. jump805 removes them.
+  check-live-transfer.py exit803 jump805 matched all 39250 states.
+  verify-r105-battle.py accepted jump805 and street807 independently.
+  The latter has all 7558 rows consumed, including Down, release and
+  Cross on Move 29703. It reached R102 at 38681 with 1 HP and 2700 G.
+  check-live-transfer.py jump805 street807 38584 matched 38583 states.
+- The private mirror806 is diagnostic only. The R105 seed omits the
+  previous menu's child field at +130. Raw choices in phases 1 and 2
+  differed from jump805 before save_map_init wrote the default. Never
+  use this short path as a full transfer proof. Keep the failed check.
+  For the regular boot use run-beyond.py --exit-case jump805 with
+  live243p for the pinned assets, a fresh CPU receipt and tick cap.
+  live810 matches 53 sound waits without extra observers. Retiming the
+  earlier R102 controls by 1788 Moves with retime-street.py and the
+  street807 reference yielded through813. Both through813 and mirror814
+  stopped at 20A178 on stamp 11, Heat Give2A power 5, 144 frame 10.
+  This is a separate extended route. Keep the successful arrival proof.
+
 ## R105 after the recoil correction, 2026-12-17
 
 - Apply 3e6f23a0 (outer recoil return), d44b63c6 (flight and guard)

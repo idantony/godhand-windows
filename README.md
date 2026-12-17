@@ -9,6 +9,16 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**New Game through R105 and R002 to R102 on `2c707624`.** Gene
+defeated all nine opponents in R105 and used the original door with
+1 HP left. The CPU replay selected Continue on the save map and
+entered R102 with 2,700 G. All 7,558 recorded inputs for R105 and the
+menu were consumed. No memory card, retry or forced room entry was used.
+A longer replay reached an unresolved Heat activation hit in R102
+at tick 40,101. This result covers native CPU execution.
+[Verification details](docs/PROGRESS.md#r105-to-r102) cover this route.
+Results on earlier revisions below need fresh checks after the recoil fix.
+
 **R103 after the player collision fix, revision `3b16262a`.** The old
 inputs led to a fatal hit at tick 46,829. Two new CPU replays from New
 Game defeated all eight opponents before the bosses, without a memory
@@ -490,6 +500,13 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**从新游戏打通 R105，经 R002 进入 R102，版本 `2c707624`。** CPU 回放中，
+主角击倒了 R105 的全部 9 名敌人，剩 1 点血时通过原版出口，在存档地图选择继续，
+带着 2,700 G 进入 R102。R105 和菜单的 7,558 条输入全部用上了。全程无记忆卡、
+无续关，也没有强制换房。延长回放后，R102 在第 40,101 个更新点遇到尚未恢复的
+神之手发动命中判定。本次验证覆盖原生 CPU 执行。详见[验证记录](docs/PROGRESS.md#r105-to-r102)。
+下文较早版本的路线在受击动作修正后仍需重验。
 
 **修正主角受击判定后的 R103，版本 `3b16262a`。** 旧操作会让主角在第 46,829 帧阵亡。
 两条新的 CPU 回放路线都从无记忆卡的新游戏开始，全程没有重试，均击败了双首领前的八名敌人。

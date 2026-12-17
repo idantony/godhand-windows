@@ -1,6 +1,49 @@
 {
   "schema_version": 1,
   "current_milestone": {
+    "date": "2026-12-17",
+    "native_receipt_created_utc": "2026-12-17T04:49:20.837718+00:00",
+    "full_verification_source": "2c7076249761c56d036f66c172d4e93fe9d61c99",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Native CPU replays from New Game. Rendering and PS2 hardware comparisons require separate evidence.",
+    "new_game_to_r102": {
+      "memory_card_present": false,
+      "retries": 0,
+      "first_r105_control_tick": 27516,
+      "r105_opponents_defeated": 9,
+      "healing_tick": 31186,
+      "last_opponent_zero_hp_tick": 34671,
+      "last_opponent_last_seen_tick": 34748,
+      "reward_tick": 34772,
+      "r002_gameplay_tick": 35215,
+      "continue_inputs": [
+        38584,
+        38585,
+        38586
+      ],
+      "r105_and_menu_rows": 7558,
+      "unused_rows": 0,
+      "common_states_before_menu_input": 38583,
+      "r102_gameplay_tick": 38681,
+      "r102_packet_frames": 179,
+      "terminal_tick": 38860,
+      "hp": 1,
+      "money": 2700,
+      "verified_sound_waits": 53
+    },
+    "remaining": [
+      "Recheck the later rooms and boss fights after the recoil change.",
+      "Review rendered frames and verify full gameplay and save continuity."
+    ]
+  },
+  "milestone_7338623b": {
     "date": "2026-12-12",
     "native_receipt_created_utc": "2026-12-12T05:25:13.627507+00:00",
     "full_verification_source": "7338623b6f4b65691289e67754310b682d18feb2",
