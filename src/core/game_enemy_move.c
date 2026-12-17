@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_actor_sequence.h"
 #include "registered_em27_room363.h"
 #include "game_enemy_home_rows.h"
 #include "game_scene_at_geometry.h"
@@ -1981,10 +1982,8 @@ static int completed_interval_with_mask(const gh_actor_motion *motion,const uint
  uint16_t count,observed;
  const uint8_t *track=gh_twin_sample_intervals(motion,actor,1,&count,&observed);
  if(!track||count!=expected||!isfinite(motion->sequence_time))return 0;
- unsigned sampled=0;
- for(unsigned i=0;i<count;i++,track+=8)
-    if(motion->sequence_time>=half(track)&&motion->sequence_time<=half(track+2))
-        sampled|=half(track+4);
+ if(!isfinite(motion->sequence_window)||motion->sequence_window<0)return 0;
+ const unsigned sampled=gh_actor_sequence_interval_mask(track,count,motion->sequence_time,motion->sequence_window);
  return sampled==(observed|cleared)&&!(observed&cleared);
 }
 

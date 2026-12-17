@@ -1,5 +1,6 @@
 #include "game_actor_motion_arena_md2.h"
 #include "game_actor_motion_md1_recoil.h"
+#include "game_actor_sequence.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_enemy_damage.h"
 #include "game_player_frame.h"
@@ -1061,12 +1062,8 @@ static int motion_sample_data(const gh_actor_motion *m,const uint8_t *p,
     r[o+0x1b]!=1||half(r+o+0x12)!=count)return 0;
  const size_t table=half(r+o+0x10);
  if(table>n-o||n-o-table<count*8u)return 0;
- unsigned flags=0;
- for(unsigned i=0;i<count;i++){
-    const uint8_t *interval=r+o+table+i*8;
-    if(m->sequence_time>=half(interval)&&m->sequence_time<=half(interval+2))flags|=half(interval+4);
- }
- return flags==expected;
+ if(!isfinite(m->sequence_window)||m->sequence_window<0)return 0;
+ return gh_actor_sequence_interval_mask(r+o+table,count,m->sequence_time,m->sequence_window)==expected;
 }
 
 static int arena_motion_sample_pair(const gh_actor_motion *m,const uint8_t *p,

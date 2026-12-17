@@ -218,6 +218,19 @@ static gh_actor_motion_status sound(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b
  if(s->sequence_pending==4){if(!s->b.sound)return fail(f,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);uint32_t original_handle=0;e=s->b.sound(s->b.sound_context,&s->pending_sound,&original_handle,f);if(e){if(!*f)*f=0x2cba48;return e;}/* Original2C7FD0 ignores genuineoriginalhandle0(poolfull). */s->sequence_pending=0;s->sequence_index++;}return GH_ACTOR_MOTION_OK;}
 /* 2C8864..2C8974, with original 2C7E30 decoding an eight-byte
  * record only for format 1. The selected masks are ORed into 3AC. */
+unsigned gh_actor_sequence_interval_mask(const uint8_t *records,unsigned count,float time,float window)
+{
+ unsigned flags=0;
+ for(unsigned i=0;i<count;i++){
+  const uint8_t *record=records+(size_t)i*8;
+  const float first=(float)h(record),last=(float)h(record+2);
+  if((first<=time && time<=last) ||
+     (time<=last && add(last,window)<time) ||
+     (first<=time && time<add(first,window)))flags|=h(record+4);
+ }
+ return flags;
+}
+
 static gh_actor_motion_status sequence_interval_flags(gh_actor_motion *s,
  const uint8_t *sequence,uint32_t *frontier)
 {
@@ -232,15 +245,7 @@ static gh_actor_motion_status sequence_interval_flags(gh_actor_motion *s,
  const float phase_rate=s->b.work->phase569==1?mul(rate,.5f):rate;
  const float window=mul(mul(rf(actor+0x444),rf(actor+0x3a8)),phase_rate);
  if(!isfinite(time)||!isfinite(window))return fail(frontier,0x2c7e30,GH_ACTOR_MOTION_UNSUPPORTED);
- unsigned flags=0;
- for(unsigned i=0;i<count;i++){
-  const uint8_t *record=s->b.resource+offset+(size_t)i*8;
-  const float first=(float)h(record),last=(float)h(record+2);
-  if((first<=time && time<=last) ||
-     (time<=last && add(last,window)<time) ||
-     (first<=time && time<add(first,window)))flags|=h(record+4);
- }
- sh(actor+0x3ac,flags);
+ sh(actor+0x3ac,gh_actor_sequence_interval_mask(s->b.resource+offset,count,time,window));
  return GH_ACTOR_MOTION_OK;
 }
 

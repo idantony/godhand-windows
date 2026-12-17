@@ -12,6 +12,28 @@
 static uint32_t rd(const uint8_t*p){uint32_t x;memcpy(&x,p,4);return x;}
 static void wr(uint8_t*p,uint32_t x){memcpy(p,&x,4);}
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
+/* 2C8864 tests both the inclusive authored interval and the
+ * half-open first-frame window. A 1.2-frame step can carry bit 1
+ * past frame 19. Read the original alternate EM04 track. */
+static void sequence_interval_fixture(gh_disc *disc)
+{
+ size_t n;uint8_t *resource=load(disc,"em/em04.dat",&n);
+ C(n>=0x144);
+ const size_t off=rd(resource+0x140);
+ C(off<=n&&n-off>=0x1c&&!memcmp(resource+off,"SEQ",4));
+ const uint8_t *seq=resource+off;
+ const unsigned table=rd(seq+0x10)&0xffffu,count=rd(seq+0x10)>>16;
+ C(seq[0x1b]==1&&count==8&&table<=n-off&&count*8<=n-off-table);
+ const uint8_t *rows=seq+table;
+ C(gh_actor_sequence_interval_mask(rows,count,17.999998f,1.2f)==0x9c0);
+ C(gh_actor_sequence_interval_mask(rows,count,18,1.2f)==0x9c1);
+ C(gh_actor_sequence_interval_mask(rows,count,19,0)==0x9c1);
+ C(gh_actor_sequence_interval_mask(rows,count,19.199999f,1.2f)==0x9c1);
+ C(gh_actor_sequence_interval_mask(rows,count,19.199999f,1)==0x9c0);
+ C(gh_actor_sequence_interval_mask(rows,count,19.2f,1.2f)==0x9c0);
+ free(resource);
+}
+
 static void sequence_effect_fixture(gh_disc *disc)
 {
  size_t size;
@@ -125,7 +147,7 @@ static gh_actor_motion_status sound_fixture(void*o,const gh_motion_sound_request
   C(gh_actor_motion_sequence_sound_proof(r,&proof));proof_checked=1;
  }
  s->calls++;C(r->model==s->model&&r->actor==&s->model->root&&!r->other_actor&&!r->part&&r->bank==0&&r->program==s->expected&&!r->argument7&&!r->argument8);if(s->calls==2&&s->block_second){s->block_second=0;*f=0x2cdd18;return GH_ACTOR_MOTION_UNSUPPORTED;}*handle=s->completed?100+s->completed:0;s->handles[s->completed++]=*handle;return GH_ACTOR_MOTION_OK;}
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));sequence_effect_fixture(d);borrowed_grab_sound_proof_fixture(d);size_t rn,n,cn;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*core=load(d,"etc/core.dat",&cn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_disc_close(d);
+int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));sequence_interval_fixture(d);sequence_effect_fixture(d);borrowed_grab_sound_proof_fixture(d);size_t rn,n,cn;uint8_t*r=load(d,"st1/r100.dat",&rn),*data=load(d,"pl/pl00.dat",&n),*core=load(d,"etc/core.dat",&cn);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(elf&&!gh_disc_read_boot_elf(d,0,elf,en));gh_disc_close(d);
  gh_bundle room,bundle;gh_bundle_entry md,texture;C(!gh_bundle_open(r,rn,&room)&&!gh_bundle_open(data,n,&bundle)&&!gh_bundle_find(&bundle,"MD",0,&md)&&!gh_bundle_find(&bundle,"TM3",0,&texture));gh_heap*heap;C(!gh_heap_create(16*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view view;C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&view));gh_boot_work work={0};gh_actor_model model={0};int original;C(gh_actor_model_initialize_00149738(&model,&view,&work,&pools,&md,&texture,0,0,GH_STATIC_BINARY32_REFERENCE,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&model.parts_ready);
  gh_game_effects*effects=calloc(1,sizeof(*effects));uint8_t*a=calloc(1,0x100180),*b=calloc(1,0x26060);C(a&&b&&effects&&!gh_game_effects_initialize_00305a68(effects,a,0x100180,b,0x26060,core,cn,&room));bridge observer={.effects={.effects=effects,.esp=a,.esp_bytes=0x100180,.emitters=b,.emitter_bytes=0x26060}};gh_motion_ik_globals globals={0};C(!gh_motion_ik_globals_from_elf(&globals,elf,en));gh_actor_motion current={0};gh_actor_motion_bindings bindings={.model=&model,.resource=data,.resource_bytes=n,.work=&work,.effect=release_effect,.context=&observer,.ik_globals=&globals};size_t motion=rd(data+0x28),seq=rd(data+0x2c);
  C(!gh_actor_motion_begin_002a8578(&current,&bindings,motion,motion,0)&&current.complete&&!current.sequence_valid&&observer.completed==1); /* cold570kind0 realcold306200 scan */

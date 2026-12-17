@@ -15,6 +15,9 @@ typedef struct {const gh_actor_model *model;const uint8_t *resource;size_t resou
  uint32_t surface;uint16_t source_program,variations;uint8_t source_bank,source_flags,borrowed_grab_impact;int16_t bank,program;} gh_sequence_sound_proof;
 /* Compare committed normalized request against the original shared surface map.
  * Returns a CORE base program, or -1 for non-CORE/variable/unknown families. */
+/* Callers validate the extent of count format-1 SEQ records (8 bytes each).
+ * Use the completed sample's time and window, before +430 advances. */
+unsigned gh_actor_sequence_interval_mask(const uint8_t *records,unsigned count,float time,float window);
 int gh_actor_sequence_core_footstep_base(const gh_sequence_sound_proof *);
 int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *,gh_sequence_sound_proof *);
 gh_actor_motion_status gh_actor_motion_sequence_002c7fd0(gh_actor_motion *,float canonical_rate,gh_static_transform_policy,uint32_t *frontier);
