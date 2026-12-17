@@ -13339,7 +13339,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
      * 23E784 draw and 23EE04 exit as unarmed EM00. */
     const int room_exchange=actor->size>=0x1898&&r102_armed_em27(enemy,p)&&registered_exchanged_pickup_owner(s,p);
     const int card=room_exchange||(actor->size>=0x1898&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p))&&
-        gh_enemy_em27_wave_counter_owner(motion->b.model));
+        (work->room==0x102?gh_enemy_em27_unarmed_exchange(enemy):gh_enemy_em27_wave_counter_owner(motion->b.model)));
     /* 23E784 reads +6EC. The typed room attachment leaves the raw
      * guest slot clear and still takes the armed 3AC branch. */
     const int armed=room_exchange||(actor->size>=0x1898&&gh_enemy_room363_attached(enemy)&&

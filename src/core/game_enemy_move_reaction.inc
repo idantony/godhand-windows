@@ -948,6 +948,8 @@ static int exchanged_stun_target(const gh_enemy202_move *s,const uint8_t *p)
  const gh_enemy_timers *t=&s->enemy->timers;
  if(t->held||word(p+0x6ec))return 0;
  if(r102_armed_em27(s->enemy,p))return 1;
+ if((word(p+0x2f4)==0x101||word(p+0x2f4)==0x10101)&&word(p+0x16d4)==0x08000000&&
+    gh_enemy_em27_unarmed_exchange(s->enemy))return 1;
  if(word(p+0x2f4)==0x10d01&&word(p+0x16d4)==0x08000001&&
     gh_enemy_em27_unarmed_exchange(s->enemy)&&registered_em00_getup_owner(s,p))return 1;
  if(half(p+0x2f4)!=0x0f01||p[0x2f7])return 0;

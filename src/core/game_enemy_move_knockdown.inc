@@ -288,8 +288,11 @@ static int balcony_lethal_ledger(const uint8_t *p)
 static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
-    const int released=gh_enemy_em27_unarmed_exchange(s->enemy)&&word(p+0x16d4)==0x08000001&&
-        word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u;
+    const int released=gh_enemy_em27_unarmed_exchange(s->enemy)&&
+        ((word(p+0x16d4)==0x08000001&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u)||
+         (word(p+0x16d4)==0x08000000&&
+          ((word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u)||
+           (word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x2f4)==0x10701))));
     if(!s->enemy||word(p+0x564)!=0x227||p[0x17c3]>1||p[0x2f7]||
        (!registered_unarmed16_owner(s,p)&&!registered_balcony_unarmed(s,p))||
        s->runtime.motion!=&s->enemy->motion.motion||

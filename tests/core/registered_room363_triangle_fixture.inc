@@ -301,6 +301,73 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
     !memcmp(&expected,&init->random,sizeof(expected)));
    if(i==2)CHECK(cues.calls==4&&!word(e+0x16e8)&&word(e+0x16ec)==150&&!strike.pressure_sound.model);
   }
+  /* The released 144 and 138 attacks have different authored windows.
+   * Give12 during 840 rolls the rank-two counter. 9C0 doubles damage
+   * and skips it. Retain the real collision and the detached factory. */
+  actual->b.sound=motion.sound;actual->b.sound_context=motion.sound_context;
+  static const struct {unsigned row,time,state,flags,blend,mirror;} samples[]={
+    {0x144,10,0x11500,0x840,10,0},{0x138,14,0x11600,0x9c0,10,0},
+    {0x98,23,0x10000,0,10,1},{0x2e8,2,0x10101,0,2,1}};
+  const gh_actor_motion idle_source=*actual;
+  uint8_t *saved_source=malloc(bytes);CHECK(saved_source);memcpy(saved_source,e,bytes);
+  for(unsigned i=0;i<sizeof(samples)/sizeof(*samples);++i){
+   *actual=idle_source;memcpy(e,saved_source,bytes);
+   const unsigned row=samples[i].row,critical=i==1;
+   memcpy(body->bytes,published,sizeof(published));
+   memcpy(e+0x2f4,&samples[i].state,4);e[0x17c3]=(uint8_t)samples[i].mirror;
+   memcpy(e+0x16d0,&(uint32_t){i==2?0x04200402:0x04200002},4);
+   memcpy(e+0x16d4,&(uint32_t){i<2?0x08000400:0x08000000},4);
+   memset(e+0x16e8,0,8);memset(e+0x54c,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
+   memcpy(e+0x54a,&(uint16_t){167},2);memcpy(e+0x17ac,&(uint32_t){179},4);
+   memcpy(e+0x17b4,&(uint32_t){12},4);
+   gh_actor_motion_call issue={0};
+   status=gh_actor_motion_call_open_parameters_002a8578(&issue,actual,&actual->b,
+     word(resource.bytes+row),word(resource.bytes+row+4),0,samples[i].blend,2u*samples[i].mirror,1);
+   if(!status)status=gh_actor_motion_call_step_002a8578(&issue);
+   if(status)fprintf(stderr,"released bind %X status%u pc%X\n",row,status,issue.frontier);
+   CHECK(!status);
+   memcpy(e+0x430,&(float){samples[i].time},4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
+   int ended=0;
+   CHECK(!gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+     !ended&&death_half(e+0x3ac)==samples[i].flags);
+   gh_game_mt expected=init->random;
+   uint32_t draw;
+   if(!critical)for(unsigned seed=1;;seed++){
+      CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+      CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+      if(!(draw&3u))break;
+   }
+   gh_enemy202_hit_call hit={0};
+   for(unsigned bad=0;bad<4;bad++){
+    const gh_game_mt snapshot=init->random;
+    if(!bad)actual->original_call.candidate_offset+=4;
+    if(bad==1)enemy->timers.room_weapon_handle=held;
+    if(bad==2)enemy->timers.room_weapon_drop_stage=1;
+    if(bad==3)e[0x3ac]^=1;
+    memcpy(before,e,bytes);
+    CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player->view,rank,&pc)&&pc==0x20a178&&
+      !hit.phase&&!memcmp(before,e,bytes)&&!memcmp(&snapshot,&init->random,sizeof(snapshot)));
+    if(!bad)actual->original_call.candidate_offset-=4;
+    if(bad==3)e[0x3ac]^=1;
+    enemy->timers.room_weapon_handle=0;enemy->timers.room_weapon_drop_stage=0;
+   }
+   status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,rank,&pc);
+   fprintf(stderr,"released Take %X status%u pc%X phase%u hp%u state%X MT%u/%u\n",
+      row,status,pc,hit.phase,death_half(e+0x54a),word(e+0x2f4),init->random.index,expected.index);
+   CHECK(!status&&!pc&&hit.phase==5&&hit.reacted==critical&&death_half(e+0x54a)==(critical?143:167)&&
+     word(e+0x17ac)==167&&word(e+0x17b4)==(critical?24:12)&&word(e+0x2f4)==(critical?0x701:0x7000)&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   if(critical)CHECK(gh_enemy_em27_critical_post(actual->b.model));
+   else{
+    /* Reproduce the caller's clearing of the outgoing attack before
+     * 23E6B0. The 144 receipt cannot counter while still braced. */
+    if(i==0)CHECK(!gh_enemy_em27_counter_sample(enemy,e));
+    memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+    CHECK(gh_enemy_em27_counter_sample(enemy,e));
+    CHECK(gh_enemy_em27_wave_counter_owner(actual->b.model));
+   }
+  }
+  *actual=idle_source;memcpy(e,saved_source,bytes);free(saved_source);
  }else if(exchanged){
   CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program);
   memcpy(e+0x54a,&(uint16_t){322},2);memcpy(e+0x2f4,&(uint32_t){0x51600},4);

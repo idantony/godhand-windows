@@ -1786,7 +1786,14 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
         (md0_attack_sample(motion,a,0x11500,0,half(a+0x3ac))||
          md0_attack_sample(motion,a,0x11600,0,half(a+0x3ac))||balcony_grab_critical(motion,a));
  }
- if(!gh_enemy_em27_knockdown_owner(model)||!model->motion_owner)return 0;
+ /* 20A4CC doubles the Give12 contact on 138 while the released
+  * exchange is attacking. CORE 01 retains this clip only until 253DE8. */
+ const int released=model&&model->enemy_entry&&model->motion_owner&&model->root.size>0x17c3&&
+    model->root.bytes==model->enemy_entry->object.view.bytes&&
+    model->work&&model->work->room==0x102&&gh_registered_exchanged_pickup_owner(model->enemy_entry,model->motion_owner)&&
+    !gh_registered_em27_room363(model,NULL)&&word(model->root.bytes+0x2f4)==0x701&&
+    half(model->root.bytes+0x3ac)==0x9c0&&model->root.bytes[0x17b8]==2;
+ if((!released&&!gh_enemy_em27_knockdown_owner(model))||!model->motion_owner)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;
@@ -1846,8 +1853,10 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
  const gh_actor_motion *m=&enemy->motion.motion;
  /* After 20DA18 changes the selector, 2090C4 clears the falling bit
   * before 24C0F0. The original 0701 Take still requires that bit. */
- const int released=gh_enemy_em27_unarmed_exchange(enemy)&&word(p+0x16d4)==0x08000001&&
-    p[0x17b8]==2&&word(p+0x17b4)==12&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+ const int released=gh_enemy_em27_unarmed_exchange(enemy)&&
+    ((word(p+0x16d4)==0x08000001&&word(p+0x17b4)==12)||
+     (word(p+0x16d4)==0x08000000&&(word(p+0x17b4)==24||word(p+0x17b4)==12)))&&
+    p[0x17b8]==2&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
     (r105_stunned_fall(enemy,p)||(isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&
       ((card_behavior(p,0x04201002u)&&word(p+0x2f4)==0x10701)||
        (card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))));
@@ -1942,8 +1951,12 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
  }
  if(enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]&&gh_enemy_entry_model_is_r103_balcony(m->b.model))
     return role!=CARD_COUNTER&&balcony_heat_kick_sample(enemy,p,post);
- if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!owned_reaction_invocation(enemy)||
-    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
+ const int unarmed=gh_enemy_em27_unarmed_exchange(enemy)&&!enemy->entry.b.init->heat[0x10]&&
+    (word(p+0x16d4)&~0x400u)==0x08000000u&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0;
+ if((!unarmed&&(word(p+0x560)!=0x3e3||
+    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)))||
+    p[0x17b8]!=2||p[0x622]||!owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  if(role==CARD_COUNTER){
     /* 20D398 restores the pre-hit HP without a reaction. 23E6B0
@@ -1954,6 +1967,23 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     const unsigned power=flags&0x100u?24u:12u;
     if(action!=((flags&0x120u)?0x701u:0x101u)||!half(p+0x54a)||word(p+0x17b4)!=power||
        word(p+0x17ac)!=half(p+0x54a)+power*(enemy->entry.b.init->heat[0x10]?2u:1u))return 0;
+ }
+ if(unarmed){
+    /* A 20D398 refund clears the attack status before the caller
+     * checks the same clip. Only the 840 interval can be refunded. */
+    if(flags==0x840||flags==0x9c0){
+       const int critical=flags==0x9c0;
+       const unsigned attack=critical?0x11600:0x11500;
+       return (!post?attack==action:critical==(role==CARD_REACTION))&&
+          word(p+0x16d4)==(role==CARD_COUNTER?0x08000000u:0x08000400u)&&
+          card_behavior(p,0x04200002u)&&md0_attack_sample(m,p,attack,0,flags);
+    }
+    if(word(p+0x16d4)!=0x08000000u||word(p+0x17b4)!=12)return 0;
+    if(m->blend_frames==10&&(word(p+0x16d0)==0x04200402u||(post&&word(p+0x16d0)==0x04200002u))&&!flags)
+       return ((post||action==0x11300u)&&arena_motion_sample_pair(m,p,0xc0,0xc8,10,m->flags,0,0))||
+          ((post||action==0x10000u)&&arena_motion_sample_flags(m,p,0x98,10,m->flags,0,0));
+    if(!card_behavior(p,0x04200002u)||(flags&~0x10u))return 0;
+    return (post||action==0x10101u)&&front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
  }
  /* The C0/C4 stride can be hit before 26F428 sets the cached-ray bit
   * or the attack status. Its recoil keeps both fields clear. */
@@ -1994,7 +2024,10 @@ int gh_enemy_em27_wave_counter_owner(const gh_actor_model *m)
  if(gh_enemy_entry_model_is_r103_balcony(m))return p[0x17c3]<=1&&p[0x17b8]==2;
  return p==e->object.view.bytes&&word(p+0x564)==0x227&&half(p+0x2fe)==0x202&&
     half(p+0x640)==e->request.entry_number&&p[0x17c3]<=1&&p[0x17b8]==2&&
-    ((m->work->room==0x101&&gh_effect_registered_r101_em27_short_owner(m,&e->object.view))||
+    ((m->work->room==0x102&&word(p+0x2f4)==0x7000&&word(p+0x17b4)==12&&
+      word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+      !gh_registered_em27_room363(m,NULL)&&gh_registered_exchanged_pickup_owner(e,m->motion_owner))||
+     (m->work->room==0x101&&gh_effect_registered_r101_em27_short_owner(m,&e->object.view))||
      (gh_enemy_entry_model_is_r105_em27(m)&&gh_enemy_entry_has_exchange_item(e)));
 }
 
