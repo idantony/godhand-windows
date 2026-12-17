@@ -26,8 +26,16 @@ static void check_card_counter(gh_disc *disc,gh_enemy_actor *enemy,gh_title_play
   {0x16c00,0x3e4,35},{0x16c00,0x3ec,5}};
  memcpy(score,&(uint16_t){1000},2);memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
  put(player->bytes+0x15f4,0x520);
- for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
-  const unsigned row=cases[i].row,seq=row+(row==0x6b8?8:4),sample=cases[i].sample;
+ /* A 23E790 even draw chooses 3B4 for the two upper heat categories.
+  * Exercise the actual selector-two refund and a paused release. */
+ for(unsigned level=0;level<3;level++)for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
+  const unsigned row=cases[i].row;
+  if(level&&row!=0x138&&row!=0x2e0&&row!=0xc0)continue;
+  const unsigned rank=level==2?5:level?3:2;
+  const unsigned counter_row=level?0x3b4:0x3ac;
+  const unsigned seq=row+(row==0x6b8||(row==0x138&&level==2)?8:4);
+  const unsigned sample=level&&row==0x138?2:cases[i].sample;
+  memcpy(score,&(uint16_t){level==2?4000:level?3000:1000},2);
   const int recovery=cases[i].state==0x16c00;
   const int stride=row<0x100||recovery,recoil=cases[i].state==0x10101;
   uint16_t flags[256];
@@ -43,6 +51,7 @@ static void check_card_counter(gh_disc *disc,gh_enemy_actor *enemy,gh_title_play
      !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
    put(a+0x560,0x3e3);put(a+0x548,0x00a10142);put(a+0x54c,0);
    put(a+0x16d0,stride?0x04200402:0x04200002);put(a+0x16d4,0x08000000);
+   if(level&&(stride||recoil)){put(a+0x16d0,stride?0x04000402:0x04000002);put(a+0x16d4,0);}
    if(i==1){put(a+0x16d0,0x04200802);put(a+0x16ec,100);}else put(a+0x16ec,0);
    put(a+0x17ac,recoil?173:161);put(a+0x17b4,recoil?12:0);put(a+0x760,996429952u);
    put(a+0x16e8,0);put(a+0x1734,0);put(a+0x1740,0);put(a+0x17cc,0);
@@ -54,8 +63,8 @@ static void check_card_counter(gh_disc *disc,gh_enemy_actor *enemy,gh_title_play
    init->random=contact;gh_game_mt expected=contact;
    gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
    C(!gh_enemy202_move_bind_opacity(&move,opacity));
-   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&move.damage,enemy,player,2,&pc);
-   if(status||word(a+0x2f4)!=0x7000)fprintf(stderr,"COUNTER hit row%X pc%X state%X\n",row,pc,word(a+0x2f4));
+   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&move.damage,enemy,player,rank,&pc);
+   if(status||word(a+0x2f4)!=0x7000)fprintf(stderr,"COUNTER hit rank%u row%X pc%X state%X\n",rank,row,pc,word(a+0x2f4));
    C(!status&&move.damage.phase==5&&!move.damage.reacted&&word(a+0x2f4)==0x7000&&
      word(a+0x17ac)==161&&(word(a+0x548)>>16)==161&&word(a+0x17b4)==12&&
      !gh_game_mt_next_0030f348(&expected,&draw)&&draw==1177193840u&&
@@ -84,8 +93,8 @@ static void check_card_counter(gh_disc *disc,gh_enemy_actor *enemy,gh_title_play
    }
    status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
    if(move.frontier!=0x306200)fprintf(stderr,"COUNTER open row%X pc%X stage%u\n",row,move.frontier,move.substate67_stage);
-   C(status&&move.frontier==0x306200&&move.reaction_resource_offset==0x3ac&&release.sentinel_calls==1&&
-     word(a+0x54c)==0x40a00000u&&!gh_game_mt_next_0030f348(&expected,&draw)&&draw==3291328898u&&
+   C(status&&move.frontier==0x306200&&move.reaction_resource_offset==counter_row&&release.sentinel_calls==1&&
+     word(a+0x54c)==(level?0x41200000u:0x40a00000u)&&!gh_game_mt_next_0030f348(&expected,&draw)&&draw==3291328898u&&
      !memcmp(&expected,&init->random,sizeof(expected)));
    move.substate67_motion.flags^=2;
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x23eca4&&
@@ -94,17 +103,18 @@ static void check_card_counter(gh_disc *disc,gh_enemy_actor *enemy,gh_title_play
    status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes);
    if(status)fprintf(stderr,"COUNTER retry row%X pc%X stage%u\n",row,move.frontier,move.substate67_stage);
    C(!status&&move.original_returned&&release.sentinel_calls==2&&word(a+0x2f4)==0x17000&&
-     m->original_call.complete&&m->motion.offset==word(r.bytes+0x3ac)&&m->sequence_offset==word(r.bytes+0x3b0)&&
-     m->original_call.flags==2*mirror&&m->sequence_time==2&&word(a+0x430)==0x40800000u&&
+     m->original_call.complete&&m->motion.offset==word(r.bytes+counter_row)&&m->sequence_offset==word(r.bytes+counter_row+4)&&
+     m->original_call.flags==2*mirror&&m->sequence_time==2&&word(a+0x430)==(level?0x40400000u:0x40800000u)&&
      !memcmp(&expected,&init->random,sizeof(expected)));
-   put(a+0x430,0x41200000);move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
+   /* 3B4 advances by one sample. Its first SEQ10 interval starts at 30. */
+   put(a+0x430,level?0x41f00000:0x41200000);move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
    C(!gh_enemy202_move_bind_opacity(&move,opacity));
    C(!gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.original_returned&&
       (word(a+0x3ac)&0x10)&&word(a+0x2f4)==0x1600&&
-      !gh_game_mt_next_0030f348(&expected,&draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
+      (rank==5||!gh_game_mt_next_0030f348(&expected,&draw))&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
  }
  *m=old;memcpy(a,actor,sizeof(actor));init->random=saved_mt;memcpy(init->heat,heat,sizeof(heat));
  put(score,saved_score);put(player->bytes+0x15f4,player_flags);
- puts("PASS EM27 23 interrupted rows, both attack and 6C mirrors, selector2 HP161, 23E6B0 retry and 3AC exit");
+ puts("PASS EM27 23 interrupted rows, both attack and 6C mirrors, selector2 HP161, rank 2/3/5 retry, 3AC and 3B4 exits");
 }

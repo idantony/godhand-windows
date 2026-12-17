@@ -13175,7 +13175,9 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
                 ((bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
                 completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&completed_interval_sample(s->runtime.motion,p,1));
         }
-        if(rank!=2||entry->b.init->heat[0x10])return 0;
+        const int street=(rank==3||rank==5)&&gh_effect_registered_r101_em27_short_owner(
+            &entry->initialize.model.model,&entry->object.view)&&word(p+0x560)==0x3e3u;
+        if((rank!=2&&!street)||entry->b.init->heat[0x10])return 0;
         return s->substate67_motion.active?gh_enemy_em27_triangle_take(s->enemy,p):
             gh_enemy_em27_counter_sample(s->enemy,p);
     }

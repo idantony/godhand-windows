@@ -790,6 +790,13 @@ static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *,
  const gh_game_init_state *,int32_t,int,int32_t *,uint32_t *);
 
 /* Shared native MD0/TXE exchange identity; no current motion/SEQ predicate. */
+static int street_card_owner(const gh_actor_model *model)
+{
+ return model&&model->root.bytes&&model->enemy_entry&&
+    gh_effect_registered_r101_em27_short_owner(model,&model->enemy_entry->object.view)&&
+    model->root.size>=0x17be&&word(model->root.bytes+0x560)==0x3e3u;
+}
+
 static int registered_em27_contact_owner(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  if(!enemy||!p||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<=0x17bd||
@@ -1649,6 +1656,17 @@ int gh_enemy_em00_critical_post(const gh_actor_model *model)
     md0_amplified_sample(m,p);
 }
 
+/* 21FD50 can bind 138/140 at the highest heat category. Keep 114120's
+ * activation check on the original 138/13C. Only the normal Give12
+ * and its retained amplified sound or counter inspect this pair. */
+static int street_high_attack_sample(const gh_actor_motion *m,const uint8_t *p,unsigned flags)
+{
+ const gh_actor_model *model=m->b.model;
+ return street_card_owner(model)&&model->enemy_entry->b.init&&
+    !model->enemy_entry->b.init->heat[0x10]&&
+    arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,flags);
+}
+
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
  /* 271D5C requests CORE 01 while the interrupted attack is still
@@ -1681,7 +1699,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
     !(half(p+0x3ac)&0x100u)||!registered_reaction_invocation(entry,m,2u)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- return md0_attack_sample(m,p,0,1,half(p+0x3ac));
+ return md0_attack_sample(m,p,0,1,half(p+0x3ac))||street_high_attack_sample(m,p,half(p+0x3ac));
 }
 
 /* 253F04/254080 retain 5E0/5E8, even across another Give12. The
@@ -1774,6 +1792,10 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     if(action!=((flags&0x120u)?0x701u:0x101u)||!half(p+0x54a)||word(p+0x17b4)!=power||
        word(p+0x17ac)!=half(p+0x54a)+power*(enemy->entry.b.init->heat[0x10]?2u:1u))return 0;
  }
+ /* The C0/C4 stride can be hit before 26F428 sets the cached-ray bit
+  * or the attack status. Its recoil keeps both fields clear. */
+ if(word(p+0x16d0)==0x04000402u&&!word(p+0x16d4)&&!flags&&
+    (post||action==0x10600u)&&arena_motion_sample(m,p,0xc0,10,0,0))return 1;
  if(word(p+0x16d0)==0x04200402u){
     if(word(p+0x16d4)!=0x08000000u||flags)return 0;
     /* Mode 8: 4366B0 -> 218D04, 436774 -> 218D5C. With no 6EC
@@ -1784,16 +1806,18 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     if((post||action==0x16c00u)&&default_6c_sample(m,p))return 1;
     return em27_stride_sample(m,p,action,post);
  }
- if(!card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u)return 0;
- if((post||action==0x10101u)&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
+ const int approach=word(p+0x16d0)==0x04000002u&&!word(p+0x16d4);
+ if(!approach&&(!card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
+ if((post||action==0x10101u)&&(approach||word(p+0x16d4)==0x08000000u)&&word(p+0x17b4)==12&&
     half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&front_recoil_sample(m,p,flags)){
     /* Heat can expire during 24E330. Retain the preceding hit's loss
      * separately from the power of this Take. 20A5DC snapshots HP again
      * immediately before its nested 28FB88 call. */
     const unsigned loss=word(p+0x17ac)-half(p+0x54a);
-    return loss==12||loss==24||role==CARD_COUNTER||(!post&&!loss&&half(p+0x17ca)==10);
+    return loss==12||(!approach&&loss==24)||role==CARD_COUNTER||(!post&&!loss&&half(p+0x17ca)==10);
  }
- return md0_attack_sample(m,p,action,post,flags);
+ return !approach&&(md0_attack_sample(m,p,action,post,flags)||
+    ((post||action==0x11600u)&&street_high_attack_sample(m,p,flags)));
 }
 
 /* 43B5C4/43B7CC select the same 23E784 and 23EE04 branches for
@@ -5376,7 +5400,8 @@ static gh_actor_motion_status counter_cue_00274238(
             return stop(frontier,0x274238);
     }else if(domain==COUNTER_EM27_GUARD){
         if(model->motion_owner!=motion||
-           !((rank==3||rank==5)?gh_enemy_entry_model_is_r103_balcony(model):rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
+           !((rank==3||rank==5)?(gh_enemy_entry_model_is_r103_balcony(model)||street_card_owner(model)):
+             rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
            !(word(entry->object.view.bytes+0x16d0)&0x2000u))return stop(frontier,0x274238);
     }else if(domain!=COUNTER_ORDINARY||!ordinary_counter_model(model))
         return stop(frontier,0x274238);
@@ -5451,7 +5476,8 @@ static gh_actor_motion_status finish_kind_one_counter(gh_enemy202_hit_call *call
 {
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
     if(domain==COUNTER_ORDINARY&&(gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)||
-       gh_enemy_entry_model_is_r103_balcony(&entry->initialize.model.model)))
+       gh_enemy_entry_model_is_r103_balcony(&entry->initialize.model.model)||
+       ((rank==3||rank==5)&&street_card_owner(&entry->initialize.model.model))))
         domain=COUNTER_EM27_GUARD;
     gh_actor_motion_status status=counter_cue_00274238(&call->counter,entry,motion,rank,1,domain,frontier);
     if(status)return status;
@@ -5516,7 +5542,7 @@ static gh_actor_motion_status guard_timer_roll(gh_game_init_state *init,uint8_t 
 
 /* 430E5C selects 20B05C on the exchanged EM04 body. At ranks three and five
  * 20B140 may clear 173C before a suspended 7C call is resumed. */
-static int balcony_guard_kick(const gh_enemy_actor *enemy,const gh_title_player_view *player,int resumed)
+static int high_rank_em27_guard_kick(const gh_enemy_actor *enemy,const gh_title_player_view *player,int resumed)
 {
     const uint8_t *p=enemy->entry.object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
@@ -5524,7 +5550,9 @@ static int balcony_guard_kick(const gh_enemy_actor *enemy,const gh_title_player_
     return (resumed?state==0x1006900u:(state&~0x1000000u)==0x16900u)&&
         card_behavior(p,0x04202402u)&&word(p+0x16d4)==0x08000000u&&
         p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&isfinite(number(p+0x173c))&&
-        balcony_player_strike(enemy,player)&&half(enemy->hitareas.units[0].bytes+0x46)==0x12&&
+        (balcony_player_strike(enemy,player)||(street_card_owner(m->b.model)&&
+          !enemy->entry.b.init->heat[0x10]&&registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
+          gh_enemy_em27_triangle_take(enemy,p)))&&half(enemy->hitareas.units[0].bytes+0x46)==0x12&&
         owned_reaction_invocation(enemy)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
 
@@ -5542,7 +5570,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
             half(p+0x54a)==(resumed?saved:saved>power?saved-power:0);
     }
     if(word(p+0x564)==0x227)
-        return ((rank==3||rank==5)?balcony_guard_kick(enemy,player,resumed):
+        return ((rank==3||rank==5)?high_rank_em27_guard_kick(enemy,player,resumed):
             (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed))&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
@@ -6800,12 +6828,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
     const int card_triangle=triangle&&dependency==0x227&&
-        (rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701))&&
+        (rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
+         ((rank==3||rank==5)&&!body->state->heat[0x10]&&street_card_owner(&enemy->entry.initialize.model.model)))&&
         gh_enemy_em27_triangle_take(enemy,p)&&registered_card_triangle_sample(enemy,p,CARD_INCOMING);
     const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
-    const int em27_guard=dependency==0x227&&((rank==3||rank==5)?(triangle&&balcony_guard_kick(enemy,player,0)):
+    const int em27_guard=dependency==0x227&&((rank==3||rank==5)?(triangle&&high_rank_em27_guard_kick(enemy,player,0)):
         (rank==1||r105_second_rank)&&((triangle&&r105_guard_kick(enemy,body,player,0))||
          (effect==7&&r105_guard_square(enemy,body,player,0))));
     const int r105_pressure=r105_second_rank&&(r105_square||expired_em27||em27_guard||interrupted_kick||em27_kick);
@@ -6818,7 +6847,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         arena_motion_sample(&enemy->motion.motion,p,0x8f0,10,4,0x800);
     /* EM04/MD0 keeps selector 2 after TXE0. At rank 3 both 07 and
      * 12 use the common 20A7D0 threshold and 20CEC4 low-four-bit draw. */
-    const int selector_two_pressure=balcony_strike||r105_pressure||card_triangle||card_turn||
+    const int selector_two_pressure=balcony_strike||r105_pressure||(em27_guard&&(rank==3||rank==5))||card_triangle||card_turn||
         card_exhaustion||card_activation||(effect==7&&registered_card_square_motion(enemy,p));
     const int balcony_fall=balcony_strike&&card_triangle&&word(p+0x2f4)==0x10701u&&
         half(p+0x3ac)==4&&registered_card_fall_interval(enemy,p);
