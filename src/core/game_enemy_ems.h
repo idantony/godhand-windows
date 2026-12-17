@@ -95,6 +95,7 @@ const gh_actor_model *gh_enemy_ems_r103_em00_take_model(const gh_enemy_ems *,con
 const gh_actor_model *gh_enemy_ems_r103_em0a_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Borrow registered runtime storage; use one Move cursor per physical row. */
 gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *,uint32_t handle,gh_enemy_ems_live *);
+gh_actor_motion_status gh_enemy_ems_pickup_0026ab20(gh_enemy_ems *owner,gh_enemy_actor *actor,uint32_t handle);
 /* Registered 284A28/448CA0 class with its original own EMA3 resource binding.
  * This remains valid after manager unlink until the native destructor frees it. */
 int gh_enemy_ems_ema3_retirement_owner(gh_enemy_ems *,uint32_t handle);

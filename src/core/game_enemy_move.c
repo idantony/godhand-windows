@@ -10,6 +10,7 @@
 #include "game_enemy_route_graph.h"
 #include "game_player_targets.h"
 #include "game_enemy_move.h"
+#include "game_enemy_ems.h"
 #include "game_enemy_recovery_rows.h"
 #include "game_effect_attack.h"
 #include "game_actor_motion_arena_boss.h"
@@ -9159,7 +9160,9 @@ static gh_actor_motion_status advance_ground_pickup_0023f970(gh_enemy202_move *s
         s->substate67_stage=s->pickup_weapon_handle?ATTACH:5;
     }
     if(s->substate67_stage==ATTACH){
-        gh_actor_motion_status status=gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,
+        gh_actor_motion_status status=work->room==0x101&&ordinary&&s->enemies?
+            gh_enemy_ems_pickup_0026ab20(s->enemies,enemy,s->pickup_weapon_handle):
+            gh_enemy_timers_pickup_room_weapon_0026ab20(&enemy->timers,
             &enemy->entry,s->projectile_factory,s->pickup_weapon_handle,enemy->b.actors,enemy->b.weapon_scroll);
         if(status)return stop(s,enemy->timers.frontier?enemy->timers.frontier:0x26ab20,status);
         s->pickup_weapon_handle=0;

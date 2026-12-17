@@ -1323,6 +1323,31 @@ gh_scene_placement_status gh_enemy_ems_live_at(gh_enemy_ems *owner,uint32_t hand
     return GH_PLACE_OK;
 }
 
+gh_actor_motion_status gh_enemy_ems_pickup_0026ab20(gh_enemy_ems *owner,gh_enemy_actor *actor,uint32_t handle)
+{
+ if(!owner||!actor||!handle)return GH_ACTOR_MOTION_ARGUMENT;
+ gh_enemy_ems_live receiver,weapon;
+ gh_enemy_timers *to=&actor->timers;
+ to->frontier=0x26ab20;
+ if(gh_enemy_ems_live_at(owner,actor->entry.handle,&receiver)||receiver.enemy202!=actor||
+    gh_enemy_ems_live_at(owner,handle,&weapon)||!weapon.held_weapon||!weapon.weapon||
+    weapon.physical_row>=EMS_ROWS||receiver.physical_row>=EMS_ROWS)return GH_ACTOR_MOTION_UNSUPPORTED;
+ ems_entry *row=owner->entries+weapon.physical_row;
+ ems_entry *target=owner->entries+receiver.physical_row;
+ gh_enemy_timers *from=NULL;
+ if(!to->held){
+    /* A loose weapon can outlive the EMS row that published it. */
+    if(row==target||target->retiring_weapon.loose||target->retiring_weapon.held||
+       (row->other_move.stage&&!row->other_move.original_returned)||
+       (target->other_move.stage&&!target->other_move.original_returned))return GH_ACTOR_MOTION_BUSY;
+    if(row->retiring_weapon.loose)from=&row->retiring_weapon;
+    else if(row->enemy202&&gh_registered_em03_loose361(&row->enemy202->entry,weapon.weapon))
+       from=&row->enemy202->timers;
+    if(!from||gh_enemy_timers_loose_weapon_runtime(from)!=weapon.weapon)return GH_ACTOR_MOTION_UNSUPPORTED;
+ }else if(row!=target||gh_enemy_timers_held_weapon_runtime(to)!=weapon.weapon)return GH_ACTOR_MOTION_BUSY;
+ return gh_enemy_timers_pickup_loose361(to,&actor->entry,from,handle,actor->b.actors,actor->b.weapon_scroll);
+}
+
 int gh_enemy_ems_registered_weapon_view(gh_enemy_ems *owner,uint32_t handle,
     const gh_title_player_view *view)
 {

@@ -9169,6 +9169,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   }
   s->enemy_opacity=(gh_object_opacity_environment){s->b.init,enemy_scene_camera(s),&s->title_player.view,1};
   move->projectile_factory=&s->om_factory;
+  move->enemies=s->enemies;
   move->death_item_spawn=enemy_drop_item_002923e8;
   move->death_item_context=s;
   gh_actor_motion_status e=gh_enemy202_move_bind_navigation(move,&s->step.nearcheck);

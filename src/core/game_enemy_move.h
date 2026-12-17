@@ -88,6 +88,7 @@ typedef struct {
     gh_enemy_devil_selector devil_selector;
     void *devil_selector_context;
     gh_om_factory *projectile_factory;
+    struct gh_enemy_ems *enemies;
     gh_om_runtime_create projectile_create[2];
     const gh_title_player_view *player;
     const void *elf;

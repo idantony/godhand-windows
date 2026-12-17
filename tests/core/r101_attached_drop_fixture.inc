@@ -2,7 +2,7 @@
 #include "r101_attached_landing_fixture.inc"
 
 /* 26B1E8 retains the same published OM across both resumable calls. */
-static int check_r101_attached_drop(gh_enemy_actor *enemy,gh_enemy_weapon_init *held,gh_disc *disc,const gh_bundle *room_bundle)
+static int check_r101_attached_drop(gh_enemy_ems *owner,gh_enemy_actor *enemy,gh_enemy_actor *receiver,gh_enemy_weapon_init *held,gh_disc *disc,const gh_bundle *room_bundle)
 {
  gh_enemy_timers *t=&enemy->timers;gh_enemy_entry *entry=&enemy->entry;
  gh_game_scene_tables *actors=enemy->b.actors;gh_actor_model *parent=held->parent_model,*model=&held->model;
@@ -40,5 +40,5 @@ static int check_r101_attached_drop(gh_enemy_actor *enemy,gh_enemy_weapon_init *
  item->resource.source.generation++;CHECK(!gh_registered_em03_loose361(entry,held));item->resource.source.generation--;
  CHECK(gh_registered_em03_loose361(entry,held));
  printf("PASS R101 OM361 26B1E8/1CF4A8 owner, ray and hierarchy retries, single detach, live loose registration\n");
- return check_r101_attached_landing(disc,room_bundle,held);
+ return check_r101_attached_landing(owner,enemy,receiver,disc,room_bundle,held);
 }

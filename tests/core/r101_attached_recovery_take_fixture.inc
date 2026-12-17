@@ -184,7 +184,7 @@ static int bind_r101_attached_test_item(gh_enemy_actor *enemy,gh_enemy_weapon_in
 }
 
 /* The caller has published skill29 or 37 through the collision ledger. */
-static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
+static int check_r101_attached_take(gh_enemy_ems *owner,gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
  gh_enemy_actor *enemy,gh_game_title_player *player,gh_enemy_actor *receiver)
 {
  gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;
@@ -224,7 +224,7 @@ static int check_r101_attached_take(gh_disc *disc,const gh_bundle *room_bundle,c
   CHECK(!bind_r101_attached_test_item(enemy,&held));
  }
  CHECK(!check_r101_attached_recoveries(enemy,player,held,&drop));
- if(combo)CHECK(!check_r101_attached_drop(enemy,held,disc,room_bundle));
+ if(combo)CHECK(!check_r101_attached_drop(owner,enemy,receiver,held,disc,room_bundle));
  else{
   CHECK(!check_r101_combo_fall(disc,room_bundle,effects,enemy,player,held,&drop,1));
   CHECK(!gh_enemy_timers_release_native(&enemy->timers)&&!bind_r101_attached_test_item(enemy,&held));

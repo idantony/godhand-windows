@@ -4447,7 +4447,7 @@ static const gh_object_view *om363_ground_voice_live(const struct voice *v)
 {
  if(v->registered_om363_ground&&v->model&&v->ems363_factory&&!v->object_factory){
   const gh_enemy_weapon *item=v->ems363_factory;
-  if(!gh_ems_dropped_live(v->model->pools,item,v->object_handle,v->model,v->om363_resource.kind))return NULL;
+  if(!gh_ems_weapon_live(v->model->pools,item,v->object_handle,v->model,v->om363_resource.kind,1))return NULL;
   const gh_object_view *r=&item->resource,*old=&v->om363_resource;
   return r->bytes==old->bytes&&r->file_extent==old->file_extent&&
      same_finite_source(&r->source,&old->source)?r:NULL;

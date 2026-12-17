@@ -29,8 +29,8 @@ typedef struct {const gh_om_factory *factory;gh_room_pools *pools;const gh_actor
 static int emad_effect_binding(const gh_game_effects *,gh_effect_view,const gh_title_player_view *,const gh_title_player_view *);
 static int object_effect_record(const gh_game_effects *,uint32_t,gh_effect_view);
 static int object_owner_live(const object_effect_owner *owner){
- if(owner->dropped)return !owner->factory&&gh_ems_dropped_live(owner->pools,owner->dropped,
-    owner->handle,owner->model,owner->dropped_kind);
+ if(owner->dropped)return !owner->factory&&gh_ems_weapon_live(owner->pools,owner->dropped,
+    owner->handle,owner->model,owner->dropped_kind,1);
  if(!owner->handle||!owner->pools||!owner->factory)return 0;
  void *object=NULL;gh_actor_model *model=NULL;
  return !gh_room_object_lookup(owner->pools,owner->handle,GH_ROOM_OBJECT_OM,owner->factory,&object)&&
