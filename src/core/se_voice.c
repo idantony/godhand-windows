@@ -3493,11 +3493,16 @@ static int registered_transform_step_origin(const struct voice *v,const gh_seque
  const int landed=o&&o->source_program==0xae;
  if(!o||!motion||!m->enemy_entry||v->direct_request||v->part_index!=-1||v->requested_program!=0x11||
     !gh_enemy_entry_has_registered_transform_resource(m->enemy_entry)||
-    w(m->root.bytes+0x2f4)!=(landed?0x030901u:0x00016f00u)||o->source_bank||(!landed&&o->source_program!=0xaa)||
+    o->source_bank||(!landed&&o->source_program!=0xaa)||
     o->source_flags||o->variations||o->bank!=1||o->program!=0x11||h(m->root.bytes+0x424)||
-    v->request_key!=&motion->pending_sound||o->record_index||
+    v->request_key!=&motion->pending_sound||
     o->resource!=m->enemy_entry->resource.bytes||o->resource_bytes!=m->enemy_entry->resource.file_extent||
     motion->sequence_offset!=o->sequence_offset)return 0;
+ /* The proved original record selects one of three step markers on
+  * the 5F8 or 600 sequence. Keep the one-record callers independent. */
+ if(!landed&&w(m->root.bytes+0x2f4)==0x11101)
+  return o->record_index<3&&gh_actor_motion_bound_transform_scenery(motion);
+ if(o->record_index||w(m->root.bytes+0x2f4)!=(landed?0x030901u:0x00016f00u))return 0;
  /* 255D70 issues the landing SEQ's single CORE AE at frame one.
   * The same surface remap as CORE AA resolves it to EM20 local 11. */
  if(landed)return gh_actor_motion_bound_transform_air(motion,1)&&

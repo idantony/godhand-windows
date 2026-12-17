@@ -4,7 +4,7 @@ static gh_actor_motion_status transform_deflect_step_sound(void *opaque,const gh
 {
  transform_deflect_step_probe *p=opaque;gh_sequence_sound_proof proof;
  C(gh_actor_motion_sequence_sound_proof(r,&proof)&&!proof.source_bank&&proof.source_program==0xaa&&
-  !proof.source_flags&&!proof.variations&&!proof.record_index&&r->bank==1&&r->program==0x11);
+  !proof.source_flags&&!proof.variations&&proof.record_index==p->calls&&r->bank==1&&r->program==0x11);
  fprintf(stderr,"DEFLECT_PROOF bank%d program%d source%d/%d surface%u row%zX record%zu key%d\n",proof.bank,proof.program,proof.source_bank,proof.source_program,proof.surface,proof.sequence_offset,proof.record_index,r==&r->sequence_owner->pending_sound);
  gh_enemy_entry *e=p->entry;gh_actor_motion *motion=(gh_actor_motion*)r->sequence_owner;
  const gh_actor_motion saved_motion=*motion;const gh_object_view resource=e->resource;
@@ -82,6 +82,50 @@ static void verify_transform_deflect_step_voice(gh_enemy_entry *e,gh_actor_motio
    C(!gh_actor_attached_sound_abort(source)&&!model->sound_borrowers);resource=e->resource;
   }
  }
+ /* Original 258D80. Each SEQ has three different source frames.
+  * End each submitted sound before the next marker to isolate its MT. */
+ if(!e->request.flags)for(unsigned row=0x5f8;row<=0x600;row+=8)for(unsigned mirror=0;mirror<2;mirror++){
+  memcpy(a,saved,model->root.size);e->b.work->room=0x102;model->motion_owner=motion;
+  memcpy(a+0x2f4,&(uint32_t){0x1101},4);a[0x17c3]=(uint8_t)mirror;memset(a+0x424,0,2);
+  memcpy(a+0x54a,&(uint16_t){259},2);memcpy(a+0x17ac,&(uint32_t){259},4);memset(a+0x17b4,0,4);
+  transform_deflect_step_probe probe={e,source,binding,geometry,random,0,0,0};
+  gh_actor_motion_bindings b=old;b.sound=transform_deflect_step_sound;b.sound_context=&probe;
+  gh_actor_motion_call call={0};C(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&b,
+   word(resource.bytes+row),word(resource.bytes+row+4),0,3,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&call));
+  memcpy(a+0x2f4,&(uint32_t){0x11101},4);
+  C(gh_actor_motion_bound_transform_scenery(motion));
+  motion->original_call.flags^=2;C(!gh_actor_motion_bound_transform_scenery(motion));motion->original_call.flags^=2;
+  a[0x17ac]++;C(!gh_actor_motion_bound_transform_scenery(motion));a[0x17ac]--;
+  gh_game_mt expected=random;e->b.init->random=random;
+  for(unsigned i=0;i<3;i++){
+   probe.negatives=!i&&!mirror;probe.input=expected;probe.handle=0;
+   C(!gh_actor_attached_sound_bind(source,binding)&&!gh_actor_attached_sound_bind_scene_tables(source,geometry));
+   const unsigned before=submissions;uint32_t pc=0,draw;int ended=0;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   for(unsigned tick=0;tick<40&&probe.calls==i;tick++){
+    gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+    if(status)fprintf(stderr,"transform scenery row%X mirror%u record%u pc%X status%u\n",row,mirror,i,pc,status);
+    C(!status);
+   }
+   const unsigned wanted=draw&1;gh_se_voice_info info;
+   C(probe.calls==i+1&&probe.handle&&submissions==before&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   C(!gh_se_voice_query(voices,probe.handle,&info)&&info.pending&&info.bank==16&&info.program==(int)(17+wanted));
+   e->resource.source.generation++;
+   C(gh_se_voice_update(voices)&&submissions==before&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   e->resource=resource;
+   /* Each physical voice can have a different pitch. Compare this
+    * prepared buffer to the exact samples the retry actually submits. */
+   recorded_output_fail_once=1;
+   C(gh_se_voice_update(voices)&&!recorded_output_fail_once&&submissions==before);
+   const int16_t *samples;size_t count;
+   C(!gh_se_voice_pcm_view(voices,probe.handle,&samples,&count)&&count);
+   const uint64_t hash=pcm_hash(samples,count);
+   C(!gh_se_voice_update(voices)&&submissions==before+1&&submitted[before].hash==hash&&
+    submitted[before].frames==count&&submitted[before].rate==48000&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   C(!gh_actor_attached_sound_abort(source)&&!model->sound_borrowers);
+  }
+ }
+ if(!e->request.flags)puts("PASS own220 scenery steps 5F8/600 both mirrors, three physical cues per row, stale pending and exact PCM");
  printf("PASS own220 6F frame6 COREAA->SES16:11/12 both mirrors,10 origin refusals, one SES MT, pending sample/source rejection, retained15/4B/idle PCM %zu/%zu hash%llX/%llX\n",pcm_frames[0],pcm_frames[1],(unsigned long long)pcm_hashes[0],(unsigned long long)pcm_hashes[1]);
  motion->b=old;e->b.work->room=room;e->resource=resource;e->b.init->random=random;memcpy(a,saved,model->root.size);free(saved);
 }

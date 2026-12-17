@@ -1434,6 +1434,19 @@ int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *m)
     m->flags==(m->b.model->root.bytes[0x17c3]?2u:0u);
 }
 
+/* 258D80 advances the selected row with the original mirror until
+ * the three CORE AA markers have been consumed. */
+int gh_actor_motion_bound_transform_scenery(const gh_actor_motion *m)
+{
+ if(!bound_zero_start_call(m,3)||
+    (!registered_transform_row(&m->b,0x5f8,m->motion.offset,m->sequence_offset)&&
+     !registered_transform_row(&m->b,0x600,m->motion.offset,m->sequence_offset)))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ return rd(p+0x2f4)==0x11101&&rd(p+0x564)==0x220&&half(p+0x54a)&&
+    rd(p+0x17ac)==half(p+0x54a)&&!rd(p+0x17b4)&&
+    p[0x17c3]<=1&&m->flags==2u*p[0x17c3];
+}
+
 static int transform_front_row(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,int strong)
 {
