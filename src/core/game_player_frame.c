@@ -1459,14 +1459,17 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      override_bank==UINT32_MAX&&!half(take+0x44)&&
      !residual&&s->pending_damage>0&&(uint32_t)s->pending_damage==take_power&&
      (arena_em00_owner||arena_em03_owner||registered_arena_boss_source(b,source,stamp));
-   /* 22360C publishes a zero-power 4A contact before 129718
-    * requests the attacker's MD1. Validate the same live lender. */
-   const int arena_capture=arena_em03_owner&&s->pending_damage_kind==0x4a&&
+   /* 22360C publishes a zero-power 4A. Both the arena lender and
+    * the unarmed pursuit actors use profile 15 before the grab. */
+   const int pursuit_capture=unarmed&&source->size>=0x1882&&unarmed->work==b->work&&unarmed->enemy_entry->b.init==b->init&&
+     (dependency==0x202||dependency==0x203)&&unarmed->enemy_entry->request.dependency_kind==dependency&&
+     w(source->bytes+0x16c4)==2;
+   const int capture_take=(arena_em03_owner||pursuit_capture)&&s->pending_damage_kind==0x4a&&
      source->size>=0x1882&&w(source->bytes+0x2f4)==0x00011800&&w(source->bytes+0x1870)==15&&
      !w(source->bytes+0x1874)&&w(source->bytes+0x1878)==0x4a&&w(source->bytes+0x187c)==UINT32_MAX&&
      !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      w(take+0x60)==3&&half(take+0x46)==0x4a&&!take_power&&!s->pending_damage&&!residual;
-   const int arena_hit=arena_capture||(source_kind==0x204&&registered_em0a_take)||arena_light_take||
+   const int arena_hit=(arena_em03_owner&&capture_take)||(source_kind==0x204&&registered_em0a_take)||arena_light_take||
      arena_fall_take||(arena_attack&&(arena_em00||arena_em03||arena_em0a_short||arena_em0a_fall))||
      arena_slide||arena_em0a_f6||arena_reverse||boss_melee||em15_short||em14_short||boss_deflect||boss_kick||boss_flank;
    const int em14_sphere=b->work->room==0x103&&source_kind==0x204&&dependency==0x214&&!stamp&&
@@ -1830,7 +1833,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      s->pending_damage==(int32_t)(take_power-take_power/4u);
    if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !registered_em20_take&&!devil_combo&&!area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
-      !em03_fall&&!arena_hit&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
+      !em03_fall&&!arena_hit&&!capture_take&&!em14_sphere&&!em0a_override&&!em0a_kick&&!em0a_reverse&&!em0a_wide&&
       !west_em0a_timed&&!west_em0a_reverse&&!west_em0a_face_kick&&
       (b->work->room!=0x100||(!short_hit&&!stamp19_fall&&!wave_fall&&!west_formation_fall&&
        !west_em02_capture&&!west_combo&&!devil_melee&&!r100_em00_timed&&!north_em00_short&&!north_em00_combo)))

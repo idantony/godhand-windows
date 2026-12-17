@@ -1206,24 +1206,32 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
  const int md2=entry->request.dependency_kind==0x20a&&!entry->request.dependency_flags;
  const int md0=entry->request.dependency_kind==0x200&&entry->request.dependency_flags<=1u;
  const int md1=entry->request.dependency_kind==0x203&&!entry->request.dependency_flags;
- const unsigned occurrence=md2?2u:md1?1u:0u;
+ const int md4=entry->request.dependency_kind==0x202&&!entry->request.dependency_flags;
+ const unsigned occurrence=md2?2u:md1?1u:md4?4u:0u;
+ /* 223470 supplies the same mirror argument for the two pursuit
+  * skeletons. Keep the MD4 exception local to its issued 6E8 pair. */
+ const int capture=(md1||md4)&&!start&&blend==3&&flags==2&&
+    registered_unarmed_resource(b,entry->request.dependency_kind,occurrence,0x6f4)&&
+    gh_enemy_entry_model_is_default_counter(model)&&rd(model->root.bytes+0x2f4)==0x1800&&
+    rd(model->root.bytes+0x16c4)==2&&motion==rd(b->resource+0x6e8)&&
+    (candidate==rd(b->resource+0x6ec)||candidate==rd(b->resource+0x6f0));
  const int arena=entry->request.object_kind==0x204;
  if(arena){
   if(!md2||!arena_md2_mirror_pair(b,motion,candidate,start,blend,flags))return 0;
- }else if(entry->request.object_kind!=0x202||entry->resource.kind!=0x202||(!md0&&!md1&&!md2))return 0;
+ }else if(entry->request.object_kind!=0x202||entry->resource.kind!=0x202||(!md0&&!md1&&!md2&&!capture))return 0;
  /* MD1 has two 21FD50 continuations and the matching 253DE8 fall.
   * The unrelated 234D30 grab uses this skeleton too. */
- if(md1&&(start||b->borrowed_resource_snapshot_known||
+ if((md1||md4)&&(start||b->borrowed_resource_snapshot_known||
     model->root.size<=0x17c3||model->root.bytes[0x17c3]!=1||
     !gh_enemy_entry_model_has_registered_resource(model)))return 0;
- if(((md1||md2)&&(flags!=2u||b->borrowed_resource_owner||b->borrowed_resource_entry||
+ if(((md1||md2||md4)&&(flags!=2u||b->borrowed_resource_owner||b->borrowed_resource_entry||
        b->borrowed_resource_pools||b->borrowed_resource_handle))||
     rd(model->root.bytes+0x564)!=(entry->request.dependency_flags?0x227u:entry->request.dependency_kind)||b->work!=entry->b.work||
     !entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size||
     b->resource!=entry->resource.bytes||b->resource_bytes!=entry->resource.file_extent||
     entry->initialize.model.occurrence!=occurrence||model->part_count>255||model->script.bytes!=entry->initialize.model.geometry.bytes||
     model->script.size!=entry->initialize.model.geometry.size)return 0;
- if(md1){
+ if(md1&&!capture){
   const uint8_t *p=model->root.bytes;
   const int fall=rd(p+0x2f4)==0x701&&entry->b.work&&entry->b.work->room==0x101&&
     entry->request.flags==1&&!entry->request.appearance&&(rd(p+0x16d0)&0x1000)&&

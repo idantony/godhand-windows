@@ -10633,6 +10633,14 @@ static int registered_pursuit_owner(const gh_enemy202_move *s,const uint8_t *p,u
  * 6EC/6F0 SEQ. The former attachment is now a separate EMS object. */
 static int bound_unarmed_melee_pair(const gh_enemy202_move *);
 
+/* 2147D0 leaves the completed unarmed sidestep bound while 262AA8
+ * selects a melee attack or capture. The new C1 replaces it on entry. */
+static int bound_pursuit_sidestep(const gh_enemy202_move *s)
+{
+    return completed_registered_motion_call(s,0,10,0)&&
+        (bound_recovery_row(s,0x66c)||bound_recovery_row(s,0x674));
+}
+
 static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,int bound)
 {
     const int arena=arena_unarmed_pair_owner(s,p,1);
@@ -10646,7 +10654,8 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
         if(!bound&&!s->substate67_motion.active){
             const int approach=(mode==0||mode==2)&&completed_registered_motion_call(s,0,10,0)&&
                 bound_recovery_row(s,mode?0x648:0x674);
-            if(!approach&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
+            const int sidestep=!arena&&mode==2&&bound_pursuit_sidestep(s);
+            if(!approach&&!sidestep&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
         }
     }
     const gh_actor_motion *motion=s->runtime.motion;
@@ -10724,8 +10733,8 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
              gh_actor_motion_bound_deflect(s->runtime.motion,0x3bc)&&default_deflect_window(s->runtime.motion,p))){
             /* 2147D0 can hand either sidestep to 262AA8. The issued
              * 66C/674 pair is retained across a denied 21F658 release. */
-            if(!completed_registered_motion_call(s,0,10,0))return 0;
-            const int sidestep=bound_recovery_row(s,0x66c)||bound_recovery_row(s,0x674);
+            const int sidestep=bound_pursuit_sidestep(s);
+            if(!sidestep&&!completed_registered_motion_call(s,0,10,0))return 0;
             /* 211C08, 2130C8 and 213EA8 retain the issued walk until
              * 21F658. 213710's 660 was checked by bound_md1_approach. */
             const int approach=(bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650)||
