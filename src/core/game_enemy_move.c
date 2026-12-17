@@ -5588,12 +5588,13 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int md2_square=s->pending_ai_pc==0x24c3c8&&word(p+0x2f4)==0x10001&&
         registered_em0a_locomotion_owner(s,p)&&completed_registered_motion_call(s,0,2,0)&&
         (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0));
-    /* 23AFD8 dispatches 262AA8 once B74 ends, before opening B7C.
-     * Authenticate the opening clip even when its counter hit missed. */
+    /* 23B39C..23B3D0 tests 173C, then decrements 600. B74 can
+     * still be playing when the second timer expires. */
     const int md2_counter=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
         half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&p[0x17c3]<=1&&
         registered_em0a_locomotion_owner(s,p)&&bound_recovery_row(s,0xb74)&&
-        p[0x436]&&completed_registered_motion_call(s,0,3,2u*p[0x17c3]);
+        number(word(p+0x173c))<=0&&number(word(p+0x600))<=0&&
+        completed_registered_motion_call(s,0,3,2u*p[0x17c3]);
     /* 257948 calls the same selector from the SEQ 10 window before
      * replacing its get-up. The prior Take and the issued C1 still own it. */
     const int md2_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
