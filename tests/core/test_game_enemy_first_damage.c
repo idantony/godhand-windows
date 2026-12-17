@@ -8431,6 +8431,15 @@ static int first_punch(gh_disc *disc, const gh_bundle *room_bundle, const uint8_
                 memcpy(r+0x17b4,&(uint32_t){24},4);
                 memcpy(r+0x3ac,&(uint16_t){i==1?0x980:0x900},2);
                 CHECK(!arena_critical_voice(receiver,disc,elf,elf_size));
+                if(i==2){
+                    const gh_enemy_request saved_request=receiver->entry.request;
+                    receiver->entry.request.appearance=r[0x1650]=5;
+                    receiver->entry.request.flags=0x04000000u;
+                    memcpy(r+0x16c4,&(uint32_t){1},4);
+                    memcpy(r+0x17ac,&(uint32_t){11},4);
+                    CHECK(!arena_critical_voice(receiver,disc,elf,elf_size));
+                    receiver->entry.request=saved_request;
+                }
                 memcpy(r,copy,sizeof(copy));
             }
         }

@@ -22,11 +22,15 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     linked_voice_environment env={0};linked_voice_random random={0};uint32_t handle=0;
     gh_se_voice_info info;
     if(lethal_fall){
-        for(unsigned bad=0;bad<4;bad++){
+        const int pursuit=enemy->entry.request.appearance==5;
+        for(unsigned bad=0;bad<(pursuit?7u:4u);bad++){
             if(!bad)memcpy(p+0x17ac,&(uint32_t){25},4);
             if(bad==1)p[0x640]^=1;
             if(bad==2)p[0x564]^=1;
             if(bad==3)p[0x6ec]=1;
+            if(bad==4)p[0x16c4]=6;
+            if(bad==5)enemy->entry.request.flags^=0x04000000u;
+            if(bad==6)p[0x1650]^=1;
             CHECK(gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,1,0,0,
                 linked_voice_probe,&env,linked_voice_draw,&random,&handle)&&!handle&&!random.calls);
             CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
@@ -39,6 +43,9 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
             if(bad==1)p[0x640]^=1;
             if(bad==2)p[0x564]^=1;
             if(bad==3)p[0x6ec]=0;
+            if(bad==4)p[0x16c4]=1;
+            if(bad==5)enemy->entry.request.flags^=0x04000000u;
+            if(bad==6)p[0x1650]^=1;
             CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
         }
     }
@@ -108,6 +115,6 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     CHECK(!gh_se_voice_abort_attached_owner(voices,enemy)&&!model->sound_borrowers);
     p[0x2f6]=0;p[0x3ad]=flags_hi;
     gh_se_voice_destroy(voices);gh_audio_output_destroy(output);gh_audio_registry_destroy(registry);
-    printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, %u guards and resource retry\n",word(p+0x564),swing?16:md1?12:lethal_fall?14:6);
+    printf("PASS %03X amplified CORE01 AFD26 muted voice, changed action, %u guards and resource retry\n",word(p+0x564),swing?16:md1?12:lethal_fall?(enemy->entry.request.appearance==5?20:14):6);
     return 0;
 }

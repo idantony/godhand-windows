@@ -5175,8 +5175,14 @@ static int registered_opening_lethal_critical(const gh_actor_model *m)
     !gh_enemy_entry_model_is_default_counter(m)||!gh_enemy_entry_model_has_registered_resource(m))return 0;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
  const unsigned dep=e->request.dependency_kind,old=w(a+0x17ac);
- return !e->request.dependency_flags&&!e->request.appearance&&(dep==0x200||dep==0x203)&&
-    w(a+0x564)==dep&&h(a+0x640)==e->request.entry_number&&!w(a+0x6ec)&&!w(a+0x16c4)&&
+ /* 271D5C and 271DF4 issue the same CORE 01 / 121 pair after a
+  * lethal Give12 on a pursuing EM00. Match the registered placement at
+  * issue only. Pending audio uses the retained resource generation. */
+ const int opening=!e->request.appearance&&!w(a+0x16c4)&&(dep==0x200||dep==0x203);
+ const int pursuing=dep==0x200&&e->request.appearance==5&&
+    e->request.flags==0x04000000u&&w(a+0x16c4)==1;
+ return !e->request.dependency_flags&&(opening||pursuing)&&
+    w(a+0x564)==dep&&h(a+0x640)==e->request.entry_number&&!w(a+0x6ec)&&
     e->initialize.model.occurrence==(dep==0x203?1u:0u)&&w(a+0x2f4)==0x0701&&
     (h(a+0x3ac)&0x100u)&&w(a+0x17b4)==24&&!h(a+0x54a)&&old&&old<=24u&&old<=h(a+0x548);
 }
