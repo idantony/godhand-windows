@@ -1829,12 +1829,20 @@ static int street_high_attack_sample(const gh_actor_motion *m,const uint8_t *p,u
     arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,flags);
 }
 
+/* Solids randomize 16D0 bit 200 before the northern entry first moves.
+ * The same bit survives the transition from Take to CORE 01. */
+static int em27_mode_behavior(const gh_actor_model *model,const uint8_t *p,unsigned expected)
+{
+ return card_behavior(p,expected)||(model&&model->work&&model->work->room==0x101&&
+    gh_enemy_entry_model_is_placed_em27(model)&&card_behavior(p,expected|0x200u));
+}
+
 /* 234DE0 retains the same grab during Take. The reaction or
  * 20D398 refund can clear the brace before Move checks it again. */
 static int street_grab_sample(const gh_actor_motion *m,const uint8_t *p,int post)
 {
- return street_card_owner(m->b.model)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
-    card_behavior(p,0x04200002u)&&(word(p+0x16d4)==0x08000400u||(post&&word(p+0x16d4)==0x08000000u))&&
+ return street_exchange_owner(m->b.model)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    em27_mode_behavior(m->b.model,p,0x04200002u)&&(word(p+0x16d4)==0x08000400u||(post&&word(p+0x16d4)==0x08000000u))&&
     (balcony_grab_interrupt(m,p)||balcony_grab_critical(m,p));
 }
 
@@ -1846,14 +1854,6 @@ static int street_active_combo(const gh_actor_motion *m,const uint8_t *p)
  return card_behavior(p,0x04300002u)&&word(p+0x16d4)==0x08000000u&&
     (flags&0x100u)&&(flags&3u)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
     street_high_attack_sample(m,p,flags);
-}
-
-/* Solids randomize 16D0 bit 200 before the northern entry first moves.
- * The same bit survives the transition from Take to CORE 01. */
-static int em27_mode_behavior(const gh_actor_model *model,const uint8_t *p,unsigned expected)
-{
- return card_behavior(p,expected)||(model&&model->work&&model->work->room==0x101&&
-    gh_enemy_entry_model_is_placed_em27(model)&&card_behavior(p,expected|0x200u));
 }
 
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
@@ -2141,6 +2141,12 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
   * or the attack status. Its recoil keeps both fields clear. */
  if(word(p+0x16d0)==0x04000402u&&!word(p+0x16d4)&&!flags&&
     (post||action==0x10600u)&&arena_motion_sample(m,p,0xc0,10,0,0))return 1;
+ /* The AI can select 4B00 while the previous B0 stride is
+  * still bound. The first 234DE0 sample has not run yet. */
+ if((post||action==0x4b00u)&&word(p+0x16d0)==0x04200602u&&
+    word(p+0x16d4)==0x08000000u&&!flags&&!word(p+0x6ec)&&
+    gh_enemy_entry_model_is_placed_em27(m->b.model)&&p[0x17c3]<=1&&
+    arena_motion_sample_flags(m,p,0xb0,10,2u*p[0x17c3],0,0))return 1;
  if(word(p+0x16d0)==0x04200402u){
     if(word(p+0x16d4)!=0x08000000u||flags)return 0;
     /* Mode 8: 4366B0 -> 218D04, 436774 -> 218D5C. With no 6EC

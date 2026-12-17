@@ -256,24 +256,30 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
   if(j==82*624+208)seeds[1]=seeds[0];
   C(!gh_game_mt_next_0030f348(&seeds[0],&draw));
  }
- for(unsigned clip=0;clip<4;clip++)for(unsigned mirror=0;mirror<2;mirror++)
+ for(unsigned clip=0;clip<6;clip++)for(unsigned mirror=0;mirror<2;mirror++)
  for(unsigned hit=0;hit<2;hit++){
-  const int evade=clip==1,combo=clip==2;
+  const int evade=clip==1,combo=clip==2,grab=clip==4,queued=clip==5;
+  const unsigned row_id=queued?0xb0:grab?0x50c:evade?0xec:combo?0x138:0x6b8;
+  const unsigned seq_id=row_id+((queued||evade)?4:8);
+  const unsigned state=queued?0x4b00:grab?0x14b00:evade?0x01010a00:combo?0x11600:0x11500;
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
   memcpy(p,saved,actor->view.size);
-  put(p+0x2f4,evade?0x01010a00:combo?0x11600:0x11500);p[0x17c3]=(uint8_t)mirror;
+  put(p+0x2f4,state);p[0x17c3]=(uint8_t)mirror;
   put(p+0x570,0xffff);put(p+0x5a8,0x3f800000);put(p+0x6ec,0);
   gh_actor_motion_call bind={0};
-  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+(evade?0xec:combo?0x138:0x6b8)),
-    word(r.bytes+(evade?0xf0:combo?0x140:0x6c0)),0,evade?3:10,(evade?0x40:0)+2*mirror,1)&&
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),
+    word(r.bytes+seq_id),0,evade?3:10,(evade?0x40:0)+2*mirror,1)&&
     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  put(p+0x548,0x01420142);put(p+0x54c,0);put(p+0x16d0,0x04200202);put(p+0x16d4,evade?0x08000000:0x08000400);
+  put(p+0x548,0x01420142);put(p+0x54c,0);
+  put(p+0x16d0,queued?0x04200602:0x04200202);put(p+0x16d4,(evade||queued)?0x08000000:0x08000400);
   put(p+0x760,996429952u);put(p+0x17ac,0);put(p+0x17b4,0);
   put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
   put(p+0x17a4,0);put(p+0x17a8,0);p[0x17bf]=0;p[0x17c1]=0;memset(p+0x17ca,0,2);
-  put(p+0x5b4,0);put(p+0x3ac,evade?0:combo?0x8c0:0xc0);
-  m->sequence_time=evade?1.3f:combo?7.2f:37.0f;memcpy(p+0x41c,&m->sequence_time,4);
-  memcpy(p+0x430,&(float){evade?2.6f:combo?8.4f:38.0f},4);
+  put(p+0x5b4,0);put(p+0x3ac,queued?0:grab?0x800:evade?0:combo?0x8c0:0xc0);
+  /* The grab cursor crosses into bit 100 after sampling the interrupt. */
+  m->sequence_time=queued?30.0f:grab?19.5f:evade?1.3f:combo?7.2f:37.0f;
+  memcpy(p+0x41c,&m->sequence_time,4);
+  memcpy(p+0x430,&(float){queued?31.0f:grab?21.0f:evade?2.6f:combo?8.4f:38.0f},4);
   memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
   init->random=seeds[hit];
   for(unsigned fault=0;fault<3;fault++){
