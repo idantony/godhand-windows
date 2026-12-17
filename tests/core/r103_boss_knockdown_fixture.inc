@@ -39,7 +39,8 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
   {18,60,240,3581697888u,2070714575u},{46,60,383,3581697888u,2762678218u},
   {21,47,376,1548374283u,1581213368u},
   /* run57/left at 8191, first contact with the issued 388. */
-  {15,68,82,2278940076u,3913483870u}
+  {15,68,82,2278940076u,3913483870u},
+  {16,60,240,3581697888u,2070714575u}
  };
  CHECK(prior<=12&&word(p+0x17b4)==12&&m->original_call.release_previous&&
   m->motion.offset==(death==0x380?0x232e00u:0x234980u)&&m->sequence_offset==(death==0x380?0x234940u:0x2367c0u));
@@ -47,6 +48,7 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
  uint8_t *base=malloc(n),*pre=malloc(n);CHECK(base&&pre);memcpy(base,p,n);
  const gh_actor_motion issued=*m;
  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++){
+  const unsigned rank=cases[i].sample==16?3u:2u;
   memcpy(p,base,n);*m=issued;
   memcpy(p+0x430,&cases[i].sample,4);memset(p+0x54c,0,4);
   memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x17cc,&(uint32_t){prior?0xbd92e780:0xbeb91480},4);
@@ -77,7 +79,7 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
     if(bad==10)p[0x17ac]=13;
     else if(bad>=9&&bad<17)*key[bad-9]^=1;
     memcpy(pre,p,n);
-    const gh_actor_motion_status result=gh_enemy202_hit_0020a178(&reject,enemy,player,bad==17?3:2,&pc);
+    const gh_actor_motion_status result=gh_enemy202_hit_0020a178(&reject,enemy,player,bad==17?6:rank,&pc);
     if(!result||reject.phase)fprintf(stderr,"corpse test%u phase%u pc%X\n",bad,reject.phase,pc);
     CHECK(result&&!reject.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
       !memcmp(&init->random,&expected,sizeof(expected)));
@@ -88,23 +90,24 @@ static int check_twin_death_take(gh_enemy_actor *enemy,gh_title_player_view *pla
   }
   gh_enemy202_hit_call hit={0};
   init->random.index=626;
-  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc);
+  const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
   if(pc!=0x31cfe0)fprintf(stderr,"corpse %zx stage%u pc%X\n",death,hit.phase,pc);
   CHECK(status&&pc==0x31cfe0&&hit.phase==3&&!word(p+0x17ac)&&word(p+0x17b4)==12);
   init->random=expected;
   /* 20A524 has already replaced the old ledger on the phase-three retry. */
   p[0x17ac]=1;
-  CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&hit.phase==3&&!memcmp(&init->random,&expected,sizeof(expected)));
+  CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&hit.phase==3&&!memcmp(&init->random,&expected,sizeof(expected)));
   p[0x17ac]=0;
   m->original_call.release_previous=0;
-  CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&hit.phase==3&&!memcmp(&init->random,&expected,sizeof(expected)));
+  CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&hit.phase==3&&!memcmp(&init->random,&expected,sizeof(expected)));
   m->original_call.release_previous=1;
-  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==cases[i].draw&&
-    !gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&hit.phase==5&&hit.reacted&&
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==cases[i].draw);
+  if(rank>=3)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&hit.phase==5&&hit.reacted&&
     word(p+0x2f4)==0x701&&!(word(p+0x548)>>16)&&!word(p+0x17ac)&&word(p+0x17b4)==12&&
     !memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
   memcpy(pre,p,n);
-  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&!memcmp(pre,p,n)&&
+  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(pre,p,n)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   printf("PASS corpse EM%02X %zX mirror%u prior%u sample%u draw%u -> 0701\n",
     word(p+0x564)-0x200,death,mirror,prior,(unsigned)cases[i].sample,draw);
@@ -344,7 +347,13 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
   CHECK(!gh_enemy202_move_bind_opacity(&finish,&opacity)&&!gh_enemy204_move_bind_springs(&finish,&cloth,&pivot)&&
     !gh_enemy202_move_bind_impact(&finish,effects));
   m->b.sound=NULL;
-  CHECK(gh_enemy202_move_00208be0(&finish,enemy,player,elf,elf_size)&&finish.frontier==0x2cba48&&
+  const gh_actor_motion_status finish_step=gh_enemy202_move_00208be0(&finish,enemy,player,elf,elf_size);
+  if(finish.frontier!=0x2cba48||finish.death_phase!=4||finish.reaction_resource_offset!=death||
+     memcmp(&init->random,&next,sizeof(next)))
+   fprintf(stderr,"sampled death status%u pc%X phase%u offset%X want%zX rng%u/%u actor%X/%X sample%g timer%X hp%u\n",
+    finish_step,finish.frontier,finish.death_phase,(unsigned)finish.reaction_resource_offset,death,init->random.index,
+    next.index,word(p+0x16d0),word(p+0x16d4),m->sequence_time,word(p+0x17cc),word(p+0x17ac));
+  CHECK(finish_step&&finish.frontier==0x2cba48&&
     finish.death_phase==4&&finish.reaction_resource_offset==death&&audio.count==2&&
     !memcmp(&init->random,&next,sizeof(next))&&m->original_call.release_previous&&
     m->original_call.flags==2*mirror&&m->motion.offset==word(resource.bytes+death)&&

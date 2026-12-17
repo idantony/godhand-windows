@@ -7020,7 +7020,10 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
   * 20B630. Its second draw at 20B668 occurs at rank three and above. */
  const int finished=landed&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218&&
     word(p+0x17ac)&&gh_twin_lethal_fall_damage(p);
- const int owner=rank&&rank<=5&&(rank<=2||half(p+0x54a)||finished)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
+ /* 0102p1 publishes SEQ208. 20A524 records zero before 20B630,
+  * so 20B668 still draws at higher ranks but 20B6A4 cannot revive. */
+ const int dying=landed&&word(p+0x2f4)==0x00010102u;
+ const int owner=rank&&rank<=5&&(rank<=2||half(p+0x54a)||finished||dying)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     mirror<=1&&(!getup||(!p[0x436]&&gh_twin_getup_damage(p)))&&
     !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
@@ -7038,7 +7041,7 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     word(p+0x16d4)==0x08001000u&&gh_actor_motion_twin_formation_sample(m,p);
  /* 25EDF4 retains the lethal Give12, unless another Take has already
   * overwritten the previous HP during the airborne fall. */
- if(word(p+0x2f4)==0x00010102u)return grounded&&!half(p+0x54a)&&word(p+0x17ac)<=12&&
+ if(dying)return !half(p+0x54a)&&word(p+0x17ac)<=12&&
     word(p+0x17b4)==12&&behavior==0x04200002u&&word(p+0x16d4)==0x08001000u&&
     gh_actor_motion_twin_death_sample(m,p);
  if(word(p+0x2f4)==0x000d3c00u)return !grounded&&behavior==0x04300002u&&

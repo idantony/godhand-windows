@@ -409,6 +409,13 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             return completed_registered_motion_call(s,0,5,flags)&&
                 gh_actor_motion_twin_contact_sample(s->runtime.motion,p,row,1);
         if(s->runtime.motion->blend_frames==2)return boss_counter_front_recoil(s,p);
+        /* 20B798 already replaced 0A00. A lethal Give12 can also
+         * interrupt 214DE0's variant-one rear evade before frame 16.
+         * Recheck its issued EC/F0 and live sample before 253DE8. */
+        if(s->runtime.motion->blend_frames==3)
+            return !(word(p+0x16d0)&0x1000u)&&!word(p+0x16ec)&&
+                completed_registered_motion_call(s,0,3,0x40u|flags)&&
+                gh_twin_rear_evade_sample(s->runtime.motion,p);
         /* Both 439E08/0C dispatch 235338. A lethal hit can interrupt
          * its 1B4C/1B50 grab before the first active SEQ1 interval.
          * Check the same issued C1 and windup as the 7000 counter. */

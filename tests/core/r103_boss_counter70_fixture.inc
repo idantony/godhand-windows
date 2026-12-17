@@ -1,5 +1,5 @@
 /* Component-boundary retry probes. The actor, old motion, Take, MT,
- * selector, C1 and SEQ are real. No device or mixer is opened. */
+ * selector, C1 and SEQ are real. Only the lethal fall uses the muted mixer. */
 typedef struct {unsigned releases,sounds,sequence_release;} boss70_probe;
 static gh_actor_motion_status boss70_release(void *opaque,const gh_title_player_view *actor,
  int32_t kind,uint32_t mode,uint32_t *pc)
@@ -375,8 +375,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  /* Captured sample, first and last accepted integral samples, high rank. */
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,30,57,47};
  /* Keep each post-windup setup in its own four-case group. The final
-  * two use Give18 rather than the counter and its sound/release probes. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, EXTRA_GROUPS };
+  * evade strikes use Give18. The last Give12 interrupts a rear evade. */
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
@@ -387,7 +387,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int clear_recovery=pass<step_start&&pass>=step_start-4;
   const int combo=windup||repeat||group==COMBO_RECOVERY,turn=group==TURN||group==TURN_ACTIVE;
   const int moving_turn=group==TURN_ACTIVE,approach=group==APPROACH;
-  const int rear=group==REAR_EVADE,miss=group==GRAB_MISS;
+  const int lethal_evade=group==LETHAL_EVADE;
+  if(lethal_evade&&(trial!=1||!stamp))continue;
+  const int rear=group==REAR_EVADE||lethal_evade,miss=group==GRAB_MISS;
   const int held_timer=rear&&trial==2;
   const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY;
   const int recoil=group==RECOIL||(pass<4&&stamp);
@@ -587,7 +589,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     * Use the real C1 and a completed sample for the two pressure cues. */
    const unsigned mot=rear?0xec:0x1b4c,seq=mot+(miss&&rank==5?8:4);
    memcpy(p+0x2f4,&(uint32_t){rear?0x01000a00u:0x4b00u},4);
-   memcpy(p+0x54a,&(uint16_t){73},2);
+   memcpy(p+0x54a,&(uint16_t){lethal_evade?3:73},2);
    gh_actor_motion_call prior={0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&prior,m,&m->b,word(r.bytes+mot),
      word(r.bytes+seq),0,rear?3:10,(rear?0x40u:0u)|2u*p[0x17c3],1)&&
@@ -595,8 +597,19 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
    memcpy(p+0x430,&(float){rear?0:52},4);
    int ended=0;
-   for(unsigned i=0;i<(held_timer?2u:rear?3u:1u);i++)
+   for(unsigned i=0;i<(lethal_evade?1u:held_timer?2u:rear?3u:1u);i++)
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+   if(lethal_evade){
+    const gh_game_mt before=init->random;
+    gh_enemy202_hit_call hit={0};
+    CHECK(!m->sequence_time&&m->original_call.flags==0x42&&!word(p+0x16ec));
+    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player.view,rank,&pc)&&!pc&&hit.reacted&&
+     word(p+0x2f4)==0x701&&!(word(p+0x548)>>16)&&word(p+0x17ac)==3&&word(p+0x17b4)==12&&
+     !memcmp(&init->random,&before,sizeof(before)));
+    m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
+    CHECK(!em14_knockdown(enemy,&player.view,disc,elf,elf_size,effects));
+    continue;
+   }
    CHECK(!(word(p+0x3ac)&0xffffu)&&(held_timer?m->sequence_time>1&&m->sequence_time<2:
      rear?m->sequence_time>2&&m->sequence_time<3:m->sequence_time==52));
   }else if(grab){
