@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## R101 northern transformation, 2026-12-18
+
+- Read docs/progress.json first. The private cases below live on the
+  project drive under .work/verification/arena-dec15.
+- direct1557 and live1557 on 7d545f33 reach tick 66468. The right stick
+  diverges from direct1462 at tick 64182, scene 64025. The earlier
+  reward capture at 59587 still differs on both surfaces.
+- room-landing1653 on 17f42c85 reaches tick 67202. Compare landing1653
+  to recheck1653A through diagnostic tick 6072 with r101-match.py and
+  r101-transform-landing.py in room-controls. The parent leaves at 67081.
+  Preserve the R103 turn latch at manager +5A5. The 262BD4 branch reads
+  +5B5. The 293750 latch is independent of the published +5A2 signal.
+- Continue from enemy 21's rank-five 138/140 opening on the next kick.
+  Verify both the retained power and the HP debit before checking the
+  recoil and the part-four stun marker. Compare from tick 740 locally.
+
 ## R101 after the arena, 2026-12-18
 
 Read the current milestone in docs/progress.json first. The evidence

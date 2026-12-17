@@ -9,11 +9,11 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R101 hall fight and first keycard.** A continuous Windows Direct3D 11
-replay shows four enemies defeated in the hall, a health pickup and
-two hits on the key carrier. A longer CPU run collected the key and
-hit two of four reinforcements twice. Gene ended at 1 HP.
-[Evidence and remaining issues](docs/PROGRESS.md#r101-key-and-reinforcements)
+**R101 keycard and enemy transformation.** A continuous Direct3D 11 replay
+shows the keycard pickup and two reinforcements reacting to the same hit.
+A longer Windows CPU run followed the transformation, a ranged attack
+and a second enemy's recovery. The street fight is unfinished.
+[Evidence and remaining issues](docs/PROGRESS.md#r101-street-transform)
 
 **R102 gate and R103 opening.** A continuous Direct3D 11 replay on
 `b1c5c810` shows the street gate opening and two fighters coming through.
@@ -536,10 +536,10 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R101 大厅战与第一张门卡。** Windows Direct3D 11 连续回放已显示
-四名敌人退场、玩家回血，以及持卡人连续两次受击。更长的 CPU 回放
-已拾取门卡并两次同时击中四名增援中的两人，结束时玩家剩 1 点血。
-[验证范围和待修问题](docs/PROGRESS.md#r101-key-and-reinforcements)
+**R101 门卡与敌人变身。** Direct3D 11 连续回放已显示拾取门卡和两名增援
+同时受击。更长的 Windows CPU 回放已验证变身、远程攻击和另一名敌人的
+倒地起身。街道战斗仍未打完。
+[验证范围和待修问题](docs/PROGRESS.md#r101-street-transform)
 
 **R102 开门与 R103 竞技场开局。** `b1c5c810` 的 Direct3D 11 连续回放
 已画出街区大门打开、两名增援穿过大门的过程。另一次 `9db48c9b` CPU 回放

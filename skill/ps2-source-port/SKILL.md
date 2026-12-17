@@ -290,6 +290,20 @@ For God Hand traces of a writable card, use
 to check that the scan ran before the first title and to
 report an unexpected warning at its first tick.
 
+When a short replay passes and a continuous replay stops at the next
+decision, compare the last matching inputs, actors and RNG. Log all
+operands at the failing branch on both runs, including manager bytes.
+Trace each differing field back to its writer and its actual reader.
+A stored request may survive its owner while the per-frame signal is
+already clear. Keep that request live in a regression and check the next
+action, timer and random draws. Avoid clearing unrelated manager state.
+Capture the complete comparison window before starting the long run.
+
+For image comparisons across extended routes, find the first changed
+controller sample in the recorded device logs. Include camera axes.
+Compare pixels at shared presentations before that sample. Report later
+differences separately and keep the raw world and final surface hashes.
+
 A gameplay controller tape may omit startup input supplied by the reference
 driver. Check memory-card prompts, keyboard events and movie timing before
 replacing or disabling its menu driver. Compare the first title and completed

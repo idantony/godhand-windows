@@ -2,6 +2,78 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-18",
+    "native_receipt_created_utc": "2026-12-17T20:00:10.524849+00:00",
+    "full_verification_source": "17f42c852863c60c5a27af317f7edac7a6cb492f",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Direct3D 11 through the keycard pickup and shared hits. Windows CPU through the R101 transformation and northern recovery.",
+    "continuous_d3d11": {
+      "source": "7d545f33badd87f833b2abbbdb8b1b563f7ae715",
+      "ticks": 66468,
+      "scene_frames_presented": 66311,
+      "movie_frames_presented": 90,
+      "world_packets_submitted": 56263782,
+      "r100_compared_updates": 22144,
+      "input_rows_consumed": 32966,
+      "audio_waits_matched": 92,
+      "scene_pairs": 117,
+      "prior_source": "e84872871a89958c60ea6574bf7f67367091bb2a",
+      "shared_scene_pairs": 22,
+      "identical_scene_pairs": 20,
+      "first_changed_pad": {
+        "tick": 64182,
+        "scene": 64025,
+        "move": 52186
+      },
+      "changed_before_input": [
+        59587
+      ],
+      "changed_after_input": [
+        64043
+      ],
+      "key_on_ground": 65090,
+      "key_hud": 65642,
+      "shared_hit": 66269,
+      "final_hp": 1
+    },
+    "r101_transformation": {
+      "source": "17f42c852863c60c5a27af317f7edac7a6cb492f",
+      "profile": "Continuous Windows CPU New Game with an empty memory card slot",
+      "ticks": 67202,
+      "input_rows_consumed": 33700,
+      "audio_waits_matched": 66,
+      "audio_waits_extended": 26,
+      "player_hp": 1,
+      "key_cards": 1,
+      "money": 6400,
+      "matched_player_rows": 5333,
+      "matched_rosters": 5333,
+      "matched_enemy_rows": 18515,
+      "matched_inputs": 5273,
+      "transformation_window": [
+        66468,
+        67202
+      ],
+      "parent_zero_hp": 67002,
+      "spawn": 67038,
+      "parent_removed": 67081,
+      "child_first_hit": 67076,
+      "child_hp": 312,
+      "ranged_choice": 67138,
+      "exchange_kick": 67158,
+      "exchange_hp": 113,
+      "flip": 67171,
+      "next_combo": 67201
+    }
+  },
+  "milestone_7d545f33": {
+    "date": "2026-12-18",
     "native_receipt_created_utc": "2026-12-17T17:58:23.401994+00:00",
     "full_verification_source": "7d545f33badd87f833b2abbbdb8b1b563f7ae715",
     "native_tests_passed": 446,

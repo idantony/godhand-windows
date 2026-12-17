@@ -5,6 +5,72 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r101-street-transform"></a>
+## R101 transformation and recovery / 街道变身与起身
+
+### Direct3D 11 on Windows
+
+The replay on `7d545f33` starts at New Game and ends in R101 at tick
+66,468. It presents 66,311 scenes and 90 movie frames. All 32,966 room
+inputs were consumed, all 92 audio waits matched and the device submitted
+56,263,782 world packets. The renderer, GPU, post-effect and window error
+counters stayed at zero.
+
+| Scene / 画面编号 | Visible on screen / 画面核对 |
+| ---: | --- |
+| 65,090 | Keycard on the ground, 6,400 G / 门卡在地上，持有 6,400 G |
+| 65,642 | One keycard in the HUD / 界面显示一张门卡 |
+| 66,266 | Shockwave during the fight / 战斗中的冲击波 |
+| 66,269 | Two enemies reacting to the hit / 两名敌人同时受击 |
+| 66,311 | Purple-clad enemy down / 紫衣敌人倒地 |
+
+All 117 pairs of world and composite captures passed manifest checks.
+Of 22 scenes shared with `e8487287`, 20 match byte for byte on both
+surfaces. At scene 64,025 the previous tape moves the right stick and the new tape
+leaves it centered. Scene 64,043 therefore compares different camera inputs.
+At scene 59,587, before that change, 1,533 pixels differ on each surface.
+The reward scene and earlier wall and arena rendering issues remain open.
+
+本次 Windows 实机回放从新游戏推进到第 66,468 个更新周期。117 组场景与合成
+画面均通过文件校验。与上一版本共有的 22 组画面中，20 组逐字节一致。第
+64,025 帧开始右摇杆输入已不同，因此第 64,043 帧的镜头不能直接比较。
+第 59,587 帧的场景与合成画面各有 1,533 个像素不同，发生在输入分叉之前。
+奖励画面和此前的墙体、竞技场显示问题仍待检查。
+
+### Windows CPU replay on `17f42c85`
+
+A separate continuous run started at New Game with an empty card.
+The following numbers are gameplay ticks. The diagnostic starts inside
+the street and is checked against the longer run. All 33,700 room inputs
+were consumed. The two runs agree across 5,333 player updates, 5,333
+rosters, 18,515 enemy records and 5,273 input rows. The build passed
+446 native checks and built all 11 Windows targets.
+
+| Tick / 更新周期 | Verified event / 已验证事件 |
+| ---: | --- |
+| 67,002 | Heat defeats enemy 20 and leaves enemy 21 at 161 HP / 爆气同时击倒 20 号敌人、将 21 号敌人的血量降至 161 |
+| 67,038 | A 330 HP enemy appears using the alternate EM20 model / 变身敌人使用另一套 EM20 模型登场，生命值 330 |
+| 67,076 | A kick leaves the new enemy at 312 HP / 踢击后新敌人剩 312 点血 |
+| 67,081 | Enemy 20 leaves the roster after a 43-tick overlap / 两者共存 43 个周期后，20 号敌人退场 |
+| 67,138 | The new enemy selects a ranged attack / 新敌人选择远程攻击 |
+| 67,158 | A critical Heat kick takes enemy 21 from 161 to 113 HP / 爆气暴击使 21 号敌人从 161 血降至 113 |
+| 67,171–67,202 | Enemy 21 flips up and starts another combo / 21 号敌人翻身起立并开始下一套连招 |
+
+An earlier continuous run stopped at 67,119. The R103 bosses had left
+a turn request in the enemy manager. The original attack selector does
+not read that request. The regression keeps it set and checks the chosen
+action, timers and random stream across 1,536 idle decisions.
+
+The run ends with 1 HP, one keycard and 6,400 G. The next exchange and
+the rest of the route remain unverified. No pictures from the CPU replay
+are counted as device evidence.
+
+早先的整段回放在第 67,119 个周期停止。双头目退场后保留了转向请求，原版的
+选招逻辑不会读取它。回归测试保留该值，核对 1,536 组选招、计时和随机数。
+两条路径的 5,333 帧玩家状态、5,333 份名单、18,515 条敌人记录和 5,273 条输入均一致。
+本次 CPU 回放结束时玩家剩 1 点血、持有一张门卡和 6,400 G。后续交战和剩余
+流程仍待验证。变身段目前只验证了游戏状态，画面验证止于上表中的最后一张。
+
 <a id="r101-key-and-reinforcements"></a>
 ## R101 hall, keycard and reinforcements / 大厅战、门卡与增援
 
