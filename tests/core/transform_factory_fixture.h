@@ -4,7 +4,8 @@ static uint32_t tf_word(const void*p){uint32_t v;memcpy(&v,p,4);return v;}
 static void tf_put(void*p,uint32_t v){memcpy(p,&v,4);}
 typedef void (*gh_transform_factory_fixture_hook)(gh_enemy_devil_entry *,gh_enemy_entry_tail *,void *);
 static void check_transform_factory_vectors(gh_disc*disc,const gh_enemy_entry_bindings*input,
- gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned,int include_escape)
+ gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned,int include_escape,
+ gh_transform_factory_fixture_hook street_hook)
 {
  gh_enemy_entry_bindings b=*input;const uint16_t old_room=b.work->room;b.work->room=0x102;
  size_t rn,pn,cn;uint8_t*room=load(disc,"st1/r102.dat",&rn),*parent_data=load(disc,"em/em00.dat",&pn),*child_data=load(disc,"em/em20.dat",&cn);
@@ -87,14 +88,32 @@ static void check_transform_factory_vectors(gh_disc*disc,const gh_enemy_entry_bi
  b.room_objects=md2_objects;b.work->room=0x101;pr=(gh_enemy_request){.object_kind=0x202,.dependency_kind=0x20a,.entry_number=7,.appearance=1,.flags=0x08000000};
  C(gh_enemy_entry_002905d0(&parent,&b,&pr,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&gh_enemy_entry_model_is_registered(&parent.initialize.model.model));
  C(gh_enemy_devil_entry_002905d0(&refused,&b,&request,&parent)==GH_ACTOR_MODEL_UNSUPPORTED&&refused.entry.frontier==0x28ebf0&&gh_enemy_entry_is_registered_transform(&refused.entry)&&gh_enemy_devil_entry_parent_view(&refused)==&parent.object.view);
- C(!gh_enemy_devil_entry_abort_prefix(&refused)&&!gh_enemy_entry_abort_prefix(&parent));gh_game_objects_destroy(md2_objects);free(md2);
+ C(!gh_enemy_devil_entry_abort_prefix(&refused));
+ if(street_hook){
+  /* 251A90 -> 2600E0. The rank-five child shares the em20 owner. */
+  const uint32_t pos[]={3246867098u,0,3256377509u};
+  request.dependency_kind=0x221;request.flags=0x01000000;request.yaw_bits=3201504336u;
+  memcpy(request.position_xyz,pos,12);memcpy(parent.object.view.alias_f0,pos,12);
+  tf_put(parent.object.view.bytes+0x104,request.yaw_bits);
+  gh_enemy_devil_entry street={0};gh_enemy_entry_tail tail={0};
+  C(gh_enemy_devil_entry_002905d0(&street,&b,&request,&parent)==GH_ACTOR_MODEL_UNSUPPORTED&&
+    street.entry.frontier==0x28ebf0&&street.entry.initialize.model.occurrence==1&&
+    gh_enemy_entry_is_registered_transform(&street.entry));
+  street.entry.initialize.model.occurrence=0;
+  C(!gh_enemy_entry_has_registered_transform_resource(&street.entry));
+  street.entry.initialize.model.occurrence=1;
+  C(gh_enemy_devil_continue_002022d0(&tail,&street,NULL)==GH_ACTOR_MODEL_UNSUPPORTED&&tail.frontier==0x2abbe8);
+  street_hook(&street,&tail,hook_context);
+  C(!gh_enemy_devil_entry_abort_prefix(&street));
+ }
+ C(!gh_enemy_entry_abort_prefix(&parent));gh_game_objects_destroy(md2_objects);free(md2);
  gh_game_objects_destroy(objects);C(!gh_game_room_pools_release(&pools));free(room);free(parent_data);free(child_data);b.work->room=old_room;
  puts("PASS own220 factory observedflags0/02000000/actual-current-vectors, typed parent alias, originalNULL vs pending, foreign-preserving rollback and genuine-unlink generation rejection; component SE-disabled, not a completed spawn");
 }
 
 static void check_transform_factory_with_hook_policy(gh_disc*disc,const gh_enemy_entry_bindings*input,
  gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned)
-{check_transform_factory_vectors(disc,input,hook,hook_context,final_source_replaced_pinned,0);}
+{check_transform_factory_vectors(disc,input,hook,hook_context,final_source_replaced_pinned,0,NULL);}
 static void check_transform_factory_with_hook(gh_disc*disc,const gh_enemy_entry_bindings*input,
  gh_transform_factory_fixture_hook hook,void*hook_context)
 {check_transform_factory_with_hook_policy(disc,input,hook,hook_context,0);}

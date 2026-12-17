@@ -1,6 +1,13 @@
 #include "game_enemy_row2.h"
 #include <string.h>
 
+/* 2600E0 retains resource 220 but submits dependency 221 at rank five. */
+int gh_enemy220_transform_request(const gh_enemy_request *r,uint16_t room)
+{
+    return r&&r->object_kind==0x220&&r->entry_number==0xff&&!r->appearance&&!r->dependency_flags&&
+        (r->dependency_kind==0x220||(r->dependency_kind==0x221&&room==0x101&&r->flags==0x01000000u));
+}
+
 /* The matched 213EA8 dependency switch returns adjacent motion and sequence words. */
 size_t gh_enemy_chase_motion_row_00213ea8(uint32_t dependency)
 {
@@ -354,9 +361,12 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
     uint32_t dependency, unsigned *occurrence)
 {
     if (!occurrence) return GH_ACTOR_MODEL_ARGUMENT;
-    /* GetEm00CharIndex(220,220) is -1; SearchData's negative selector
-     * resolves the first MD/TM3 tag. This API returns effective occurrence. */
-    if(kind==0x220&&dependency==0x220){*occurrence=0;return GH_ACTOR_MODEL_OK;}
+    /* 44D620[20] -> 2DE46C. The two explicit cases branch to
+     * 2DE954 and 2DE95C respectively. Select matching MD and TM3. */
+    if(kind==0x220&&(dependency==0x220||dependency==0x221)){
+        *occurrence=dependency-0x220;
+        return GH_ACTOR_MODEL_OK;
+    }
     if (kind==0x202) {
         switch (dependency) {
         case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;

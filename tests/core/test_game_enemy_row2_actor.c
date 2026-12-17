@@ -79,6 +79,30 @@ int main(int argc,char **argv)
     uint8_t *model_data=load(disc,"em/em02.dat",&model_size);
     uint8_t *language_data=load(disc,"etc/core_usa.bin",&language_size);
     CHECK(room_data&&model_data&&language_data);
+    /* 2DE46C uses matching MD/TM3 occurrences in em20 for the two
+     * transform dependencies. Reject mismatched flags before entry. */
+    {
+        size_t length=0;
+        uint8_t *em20=load(disc,"em/em20.dat",&length);
+        const size_t md_offsets[]={0x19cc0,0x4ee40},tm3_offsets[]={0x7d00,0x3b940};
+        CHECK(em20&&length==1240192);
+        gh_enemy_request transform={.object_kind=0x220,.entry_number=0xff,.flags=0x01000000};
+        for(unsigned alt=0;alt<2;alt++){
+            unsigned occurrence=99;
+            transform.dependency_kind=0x220+alt;
+            CHECK(gh_enemy220_transform_request(&transform,0x101));
+            CHECK(!gh_enemy_model_occurrence_002ddea0(0x220,transform.dependency_kind,&occurrence)&&occurrence==alt);
+            gh_bundle_entry md,tm3;
+            CHECK(!gh_enemy_bundle_find(em20,length,"MD",occurrence,&md)&&md.offset==md_offsets[alt]);
+            CHECK(!gh_enemy_bundle_find(em20,length,"TM3",occurrence,&tm3)&&tm3.offset==tm3_offsets[alt]);
+        }
+        CHECK(!gh_enemy220_transform_request(&transform,0x100));
+        transform.entry_number=20;CHECK(!gh_enemy220_transform_request(&transform,0x101));
+        transform.entry_number=0xff;transform.flags=0;CHECK(!gh_enemy220_transform_request(&transform,0x101));
+        transform.flags=0x01000000;transform.dependency_flags=1;CHECK(!gh_enemy220_transform_request(&transform,0x101));
+        transform.dependency_flags=0;transform.dependency_kind=0x222;CHECK(!gh_enemy220_transform_request(&transform,0x101));
+        free(em20);
+    }
     /* Actual R101 row 0 uses the original dependency-203 appearance-1 pair. */
     size_t r101_bytes;
     uint8_t *r101=load(disc,"st1/r101.dat",&r101_bytes);

@@ -685,7 +685,7 @@ static void check_registered_transform_motion(gh_disc*disc,const gh_enemy_actor_
  const size_t entries_bytes=bar->entry_count*sizeof(*bar->entries);void*entries=malloc(entries_bytes?entries_bytes:1);TM_CHECK(entries);
  if(entries_bytes)memcpy(entries,bar->entries,entries_bytes);
  gh_enemy_entry_bindings entry=b->entry;entry.boot_elf=elf;entry.boot_elf_bytes=elf_size;
- transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_vectors(disc,&entry,transform_motion_hook,&probe,0,1);
+ transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_vectors(disc,&entry,transform_motion_hook,&probe,0,1,NULL);
  *b->entry.init=*saved;*b->entry.factory_serial=serial;
  if(entries_bytes)memcpy(saved_bar.entries,entries,entries_bytes);*bar=saved_bar;
  free(entries);free(saved);

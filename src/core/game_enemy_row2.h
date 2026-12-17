@@ -6,6 +6,7 @@ extern "C" {
 #endif
 
 size_t gh_enemy_chase_motion_row_00213ea8(uint32_t dependency);
+int gh_enemy220_transform_request(const gh_enemy_request *,uint16_t room);
 
 /* Bounded actual R100 row2 profile for shared EM202 initialization. */
 int gh_enemy202_is_row2_profile(const gh_enemy_request *);

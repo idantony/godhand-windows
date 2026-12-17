@@ -199,8 +199,7 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
   if(!gh_enemy2ad_is_room_supported_profile(r,b->work->room)||kind!=0||argument)
    return fail(s,0x2905d0);
  }else if(profile==DEVIL_ENTRY){
-  if(r->object_kind!=0x220||r->dependency_kind!=0x220||r->entry_number!=0xff||r->appearance||r->dependency_flags||
-     kind!=0||argument)return fail(s,0x2905d0);
+  if(!gh_enemy220_transform_request(r,b->work->room)||kind!=0||argument)return fail(s,0x2905d0);
  }else if(!gh_enemy204_is_r103_entry(r,b->work->room)&&
      !gh_enemy203_is_r104_entry(r,b->work->room)&&
      !gh_enemy201_is_r200_entry(r,b->work->room)&&
@@ -281,14 +280,17 @@ const gh_title_player_view *gh_enemy_devil_entry_parent_view(const gh_enemy_devi
 int gh_enemy_entry_has_registered_transform_resource(const gh_enemy_entry *e)
 {
  if(!e||!e->transform_owner||&e->transform_owner->entry!=e||!e->transform_owner->bound||
-    e->transform_owner->original_null||e->request.object_kind!=0x220||e->request.dependency_kind!=0x220||
+    e->transform_owner->original_null||!e->b.work||!gh_enemy220_transform_request(&e->request,e->b.work->room)||
     !gh_enemy_entry_model_is_registered(&e->initialize.model.model))return 0;
+ unsigned occurrence;
+ if(gh_enemy_model_occurrence_002ddea0(0x220,e->request.dependency_kind,&occurrence)||
+    occurrence!=e->initialize.model.occurrence)return 0;
  const gh_object_view*r=&e->resource;gh_bundle_entry md,texture;
  if(r->kind!=0x220||!r->bytes||!r->file_extent_known||r->file_extent>r->size||
     (r->source.owner!=e->b.room_objects&&r->source.owner!=e->b.global_objects)||
     gh_game_objects_validate_source(r->source.owner,&r->source,r->bytes,r->file_extent)||
-    gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",0,&md)||
-    gh_enemy_bundle_find(r->bytes,r->file_extent,"TM3",0,&texture))return 0;
+    gh_enemy_bundle_find(r->bytes,r->file_extent,"MD",occurrence,&md)||
+    gh_enemy_bundle_find(r->bytes,r->file_extent,"TM3",occurrence,&texture))return 0;
  return e->initialize.model.geometry.bytes==md.bytes&&e->initialize.model.geometry.size==md.size&&
     e->initialize.model.model.script.bytes==md.bytes&&e->initialize.model.model.script.size==md.size&&
     e->initialize.model.texture.bytes==texture.bytes&&e->initialize.model.texture.size==texture.size;

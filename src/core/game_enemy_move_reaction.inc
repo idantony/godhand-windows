@@ -1838,7 +1838,7 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
 
 /* Transport used by the existing fixed-0220 request. The selected dependency
  * is known to be 0220 before entering this host adapter; the draw still occurs. */
-static gh_actor_motion_status prepare_fixed_220_request(gh_enemy202_move *s,const uint8_t *p,uint32_t flags)
+static gh_actor_motion_status prepare_street_transform(gh_enemy202_move *s,const uint8_t *p,uint32_t flags,unsigned dependency)
 {
     gh_enemy_entry *entry=&s->enemy->entry;
     float xyz[3];
@@ -1847,7 +1847,7 @@ static gh_actor_motion_status prepare_fixed_220_request(gh_enemy202_move *s,cons
     if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
         return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
     s->death_transform_request=(gh_enemy_request){
-        .object_kind=0x220,.dependency_kind=0x220,.yaw_bits=word(p+0x104),
+        .object_kind=0x220,.dependency_kind=(uint16_t)dependency,.yaw_bits=word(p+0x104),
         .flags=flags,.entry_number=0xff
     };
     memcpy(s->death_transform_request.position_xyz,xyz,sizeof(xyz));
@@ -1862,6 +1862,11 @@ static gh_actor_motion_status prepare_fixed_220_request(gh_enemy202_move *s,cons
         draw,entry->b.init->random.index,entry->b.init->enemies[0x53e]);
 #endif
     return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status prepare_fixed_220_request(gh_enemy202_move *s,const uint8_t *p,uint32_t flags)
+{
+    return prepare_street_transform(s,p,flags,0x220);
 }
 
 static gh_actor_motion_status disable_transform_take(gh_enemy202_move *s)
@@ -1882,6 +1887,9 @@ static int registered_md1_combo_fall(const gh_enemy202_move *,const uint8_t *);
  * By then 24F638 has released the previous recoil and bound its landing. */
 static int md2_exhaustion_landed(const gh_enemy202_move *s,const uint8_t *p)
 {
+    /* 251A90 reaches the same decision after the wall landing. */
+    if(s->pending_ai_pc==0x2508d8&&p[0x2f6]==5&&street_md2_wall(s,p))
+        return (half(p+0x3ac)&0x10u)&&completed_interval_sample(s->runtime.motion,p,2);
     return (!s->pending_ai_pc||s->pending_ai_pc==0x24f638)&&s->enemy&&p[0x2f6]==3&&word(p+0x17b4)==5&&
         s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
         gh_actor_motion_bound_md2_exhaustion(s->runtime.motion);
@@ -1901,14 +1909,15 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
             s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&!half(p+0x54a)&&
             (half(p+0x3ac)&0x10u)&&registered_md1_combo_fall(s,p)&&completed_fall_sample(s->runtime.motion,p);
         const int md2=word(p+0x564)==0x20a&&caller_flags==0x01000000&&
-            entry->b.work&&entry->b.work->room==0x105&&!half(p+0x54a)&&
-            (md2_exhaustion_landed(s,p)||(s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&
-             registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
+            entry->b.work&&!half(p+0x54a)&&
+            (((entry->b.work->room==0x105||entry->b.work->room==0x101)&&md2_exhaustion_landed(s,p))||
+             (entry->b.work->room==0x105&&s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&
+              registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
         if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
            entry->object.view.bytes!=p||!entry->published||!registered_motion(&s->runtime)||
            entry->request.dependency_kind!=word(p+0x564)||(word(p+0x564)!=0x200&&!md2&&!md1)||
            !(word(p+0x16d0)&0x200u)||(word(p+0x16d4)&0x1000000u)||
-           manager->enemies[0x53e]||(rank!=1&&rank!=2&&rank!=3))
+           manager->enemies[0x53e]||(rank!=1&&rank!=2&&rank!=3&&!(md2&&rank==5&&entry->b.work->room==0x101)))
             return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t total=0;
         for(uint32_t dep=0x220;dep<=0x223;++dep){
@@ -1930,11 +1939,12 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         /* 26004C consumes one draw. 2600E0..260108 replaces the random
          * kind with 220 for rooms 101..105 below rank 5. */
         const unsigned rank=heat_category(s);
-        if(entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3))
+        const int top=rank==5&&entry->b.work->room==0x101&&md2_exhaustion_landed(s,p);
+        if(entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3&&!top))
             return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t flags=caller_flags;
         if(flags==0x01000000&&(half(p+0x3ac)&0x200))flags=0x02000000;
-        const gh_actor_motion_status status=prepare_fixed_220_request(s,p,flags);
+        const gh_actor_motion_status status=prepare_street_transform(s,p,flags,top?0x221:0x220);
         if(status)return status;
         s->transform_submit_stage=1;
     }

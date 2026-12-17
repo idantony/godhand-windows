@@ -93,8 +93,8 @@ gh_actor_model_status gh_enemy_entry_continue_002022d0(gh_enemy_entry_tail *s,
 gh_actor_model_status gh_enemy_devil_continue_002022d0(gh_enemy_entry_tail *s,
  gh_enemy_devil_entry *devil,gh_game_cockpit *cockpit)
 {
- if(!devil||!devil->parent||devil->entry.request.object_kind!=0x220||
-    devil->entry.request.dependency_kind!=0x220)return GH_ACTOR_MODEL_ARGUMENT;
+ if(!devil||!devil->parent||!devil->entry.b.work||
+    !gh_enemy220_transform_request(&devil->entry.request,devil->entry.b.work->room))return GH_ACTOR_MODEL_ARGUMENT;
  const gh_title_player_view *parent=gh_enemy_devil_entry_parent_view(devil);
  if(!parent||devil->entry.initialize.entry_parent!=parent)return GH_ACTOR_MODEL_BUSY;
  return continue_entry(s,&devil->entry,cockpit,1);

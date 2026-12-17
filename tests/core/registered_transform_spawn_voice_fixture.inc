@@ -158,7 +158,9 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  memcpy(control->listener_matrix_d0,transform,sizeof(transform));
  memcpy(control->listener_position_c0,listener,sizeof(listener));control->listener_mode110=1;
  unsigned accepted=0,rejected=0;
+ const int street=entry->request.dependency_kind==0x221;
  for(unsigned trial=0;trial<26;++trial){
+  if(street&&trial>=18&&trial<=23)continue; /* Unregistered R100 only. */
   memcpy(actor,saved_actor,model->root.size);entry->resource=resource;
   model->script=script;model->native_identity=model;model->enemy_entry=entry;
   entry->published=1;entry->transform_owner=transform_owner;parent->published=1;
@@ -261,6 +263,12 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
       !gh_se_voice_query(voices,handle,&info)&&info.pending&&!info.native_voice);
    }
    if(trial==3)parent->published=0;
+   if(street&&trial==0){
+    C(word(actor+0x564)==0x221);
+    tf_put(actor+0x564,0x220);
+    C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&submissions==before);
+    tf_put(actor+0x564,0x221);
+   }
    if(trial==4){entry->resource.source.generation++;
     C(gh_se_voice_update(voices)==GH_VOICE_UNSUPPORTED&&submissions==before);
     entry->resource=resource;
@@ -284,8 +292,10 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  }
  memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)sample.data,saved_sample,16);
  memcpy(actor,saved_actor,model->root.size);
- transform_critical_voice_cases(fixture,entry,&binding,elf,elf_size);
- transform_fade_voice_cases(fixture,entry,&binding,elf,elf_size);
+ if(!street){
+  transform_critical_voice_cases(fixture,entry,&binding,elf,elf_size);
+  transform_fade_voice_cases(fixture,entry,&binding,elf,elf_size);
+ }
  free(saved_actor);
  memcpy(control->listener_matrix_d0,matrix,sizeof(matrix));
  memcpy(control->listener_position_c0,position,sizeof(position));control->listener_mode110=listener_mode;
@@ -303,6 +313,6 @@ static void verify_registered_transform_spawn_voice(gh_disc *disc,
    .playback_flags=word((uint8_t *)entry->work+0x5e4)};
  fixture.construction_flags=fixture.playback_flags|0x20000000u;
  memcpy((uint8_t *)entry->work+0x5e4,&fixture.construction_flags,4);
- check_transform_factory_with_hook(disc,entry,transform_spawn_voice_hook,&fixture);
+ check_transform_factory_vectors(disc,entry,transform_spawn_voice_hook,&fixture,0,0,transform_spawn_voice_hook);
  memcpy((uint8_t *)entry->work+0x5e4,&fixture.playback_flags,4);
 }

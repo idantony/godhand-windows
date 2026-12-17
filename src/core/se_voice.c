@@ -3367,7 +3367,10 @@ static int r100_devil_spawn_cue(const struct voice *v,const uint8_t *p)
       current->generation!=captured->generation||current->kind!=captured->kind)return 0;
   }
  }else if(model->work->room!=0x100||w(actor+0x1644)!=0x400000||actor[0x1651]!=0xff)return 0;
- return h(actor+0x2fe)==0x220&&w(actor+0x564)==0x220&&
+ /* 2042E0 uses CORE05 for both 220 and 221. The registered entry
+  * above verifies its own MD/TM3 pair before selecting this descriptor. */
+ const uint32_t dependency=model->enemy_entry?model->enemy_entry->request.dependency_kind:0x220;
+ return h(actor+0x2fe)==0x220&&w(actor+0x564)==dependency&&
     w(p)==0x00050000&&w(p+4)==0x00310000&&w(p+8)==0x272&&
     w(p+0xc)==0x00220000&&w(p+0x10)==0x007f007f&&w(p+0x14)==0x005a0040&&
     !w(p+0x18)&&!w(p+0x1c)&&w(p+0x20)==4&&!w(p+0x24)&&!w(p+0x28)&&!w(p+0x2c);
