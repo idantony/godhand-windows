@@ -6013,22 +6013,6 @@ static int r103_md1_counter_retake(const gh_enemy_actor *enemy,
   isfinite(number(p+0x173c));
 }
 
-/* EM20 owns a distinct native runtime and shares the original 208BE0 Take
- * entry for the live scenery or direct player body contacts. */
-/* The actual PL00 activation producer is shared by the two observed receivers.
- * This authenticates the retained Take, never manufactures a player source. */
-static int r100_heat_wave_source(const gh_enemy_entry *entry,const gh_hitarea_object *body,
-    const gh_title_player_view *source,const gh_title_player_view *player)
-{
-    return entry->b.init&&entry->b.work&&entry->b.work->room==0x100&&entry->b.init->heat[0x10]==1&&
-        source==player&&player->bytes&&player->size>0x1684&&
-        player->original_vtable214==0x41d220&&word(player->bytes+0x214)==0x41d220&&
-        half(player->bytes+0x2fe)==0x100&&word(player->bytes+0x2f4)==0x00010800u&&
-        word(player->bytes+0x15f4)==0x10&&player->bytes[0x1684]==1&&
-        body->bytes&&body->size>=0x64&&half(body->bytes+0x46)==0x2a&&
-        !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&
-        word(body->bytes+0x4c)==5&&word(body->bytes+0x60)==3;
-}
 /* The collision ledger preserves both sides of the published contact, even
  * when the player has moved on to a new skill before the enemy update. */
 static int registered_transform_contact(const gh_enemy_entry *entry,
@@ -6042,6 +6026,25 @@ static int registered_transform_contact(const gh_enemy_entry *entry,
         player&&player->bytes&&player->size>=0x600&&player->original_vtable214==0x41d220&&
         word(player->bytes+0x214)==0x41d220&&half(player->bytes+0x2fe)==0x100&&
         !word(player->bytes+0x5fc)&&!word(body->bytes+0x40)&&word(body->bytes+0x60)==3;
+}
+
+/* EM20 owns a distinct native runtime and shares the original 208BE0 Take
+ * entry for the live scenery or direct player body contacts. */
+/* The actual PL00 activation producer is shared by the two observed receivers.
+ * This authenticates the retained Take, never manufactures a player source. */
+static int activation_wave_source(const gh_enemy_entry *entry,const gh_hitarea_object *body,
+    const gh_title_player_view *source,const gh_title_player_view *player)
+{
+    return entry->b.init&&entry->b.work&&entry->b.init->heat[0x10]==1&&
+        (entry->b.work->room==0x100||(entry->b.work->room==0x102&&
+         gh_enemy_entry_standing_transform(entry)&&registered_transform_contact(entry,body,player)))&&
+        source==player&&player->bytes&&player->size>0x1684&&
+        player->original_vtable214==0x41d220&&word(player->bytes+0x214)==0x41d220&&
+        half(player->bytes+0x2fe)==0x100&&word(player->bytes+0x2f4)==0x00010800u&&
+        word(player->bytes+0x15f4)==0x10&&player->bytes[0x1684]==1&&
+        body->bytes&&body->size>=0x64&&half(body->bytes+0x46)==0x2a&&
+        !word(body->bytes+0x40)&&half(body->bytes+0x44)==10&&
+        word(body->bytes+0x4c)==5&&word(body->bytes+0x60)==3;
 }
 
 static int registered_transform_triangle(const gh_enemy_entry *entry,
@@ -6165,7 +6168,7 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
        m->sequence_time>=m->motion.frames||word(p+0x6ec)||p[0x17c3]>1)return 0;
     /* 24DA80 can select guard on the 1D08 recovery interval. The
      * next Take still precedes the first 69 guard motion dispatch. */
-    const int guard_entry=word(p+0x2f4)==0x6900&&half(p+0x3ac)==0x10&&
+    const int guard_entry=word(p+0x2f4)==0x6900&&!(half(p+0x3ac)&~0x10u)&&
         word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u;
     if(!retained&&(word(p+0x2f4)==0x10101||guard_entry)&&word(p+0x16d4)==0x08100000u&&
        gh_actor_motion_bound_transform_front(m,1))
@@ -6284,7 +6287,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         /* 20B920 skips the 100000 death selector while HP stays positive.
          * Active 2A uses five raw damage with no Heat multiplier here. */
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
-            r100_heat_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
+            activation_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&!airborne&&(flags&(triangle?0x2cu:0x12cu)))||
            (behavior&0x840020u)||(status&((exhausted||live_wave||triangle)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
@@ -6704,12 +6707,15 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     const int fresh_wave=!call->phase&&!p[0x2f4]&&!word(p+0x6ec)&&
         !(half(p+0x3ac)&0x12cu)&&!(word(p+0x16d0)&0x4e000u)&&
         !(word(p+0x16d4)&0x04040000u)&&p[0x17bc]<=2&&p[0x17bd]<=2;
-    const int heat_wave=opening&&r100_heat_wave_source(entry,body,source,player)&&
+    /* On the street the activation can interrupt a registered 21F5A4
+     * attack. The issued C1 and SEQ must match before Take overwrites it. */
+    const int wave_retry=resume_wave||(!call->phase&&cooling);
+    const int heat_wave=effect==0x2a&&activation_wave_source(entry,body,source,player)&&
         !p[0x1650]&&!word(p+0x16c4)&&
-        ((rank==2&&(word(p+0x2f4)==0x00051200u||combo||resume_wave||(!call->phase&&cooling)))||
-         (rank==1&&registered_transform_contact(entry,body,player)&&
-          (fresh_wave||resume_wave||(!call->phase&&cooling))));
-    if(!opening||source!=player||half(player->bytes+0x2fe)!=0x100||(effect!=0x12&&!heat_wave)||
+        (opening?((rank==2&&(word(p+0x2f4)==0x00051200u||combo||wave_retry))||
+                  (rank==1&&registered_transform_contact(entry,body,player)&&(fresh_wave||wave_retry))):
+                 (rank==2&&(wave_retry||(fresh_wave&&word(p+0x2f4)==0x11500&&transform_strike_sample(entry,0)))));
+    if(source!=player||half(player->bytes+0x2fe)!=0x100||(!(opening&&effect==0x12)&&!heat_wave)||
        word(body->bytes+0x40)||half(body->bytes+0x44)!=10){
 #ifdef GH_NATIVE_STARTUP_QA
         const uint8_t *from=source&&source->bytes&&source->size>=0x300?source->bytes:NULL;
@@ -6848,7 +6854,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(effect==0x32||effect==0x36)return prop_hit(call,enemy,source,rank,frontier);
     if(effect==0x27)return roulette_shockwave_hit(call,enemy,source,rank,frontier);
     if(effect==0x2a&&rank==5&&r100_stamp31_heat_receiver(&enemy->entry)&&
-       r100_heat_wave_source(&enemy->entry,body,source,player)&&
+       activation_wave_source(&enemy->entry,body,source,player)&&
        (word(p+0x2f4)==0x00011500u||(call->phase&&call->effect==0x2a)))
         return direct_player_hit(call,&enemy->entry,body,enemy,enemy->b.actors,
             source,player,rank,frontier);
@@ -8683,7 +8689,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int heat_contact=has_source&&
         (r103_give2a_contact(enemy,source,effect,(int32_t)word(body->bytes+0x4c))||
          (r100_stamp31_heat_receiver(&enemy->entry)&&word(p+0x2f4)==0x0101&&word(p+0x17b4)==5&&
-          r100_heat_wave_source(&enemy->entry,body,source,source)));
+          activation_wave_source(&enemy->entry,body,source,source)));
     const int back_circle=has_source&&back_circle_contact(enemy,source,effect);
     /* 42FFF0[18-2] and 4302B0[214/215-204] both reach 208E84. */
     const int attached19=has_source&&effect==0x19&&registered_em03_attached19(enemy,source,ATTACHED19_HIT);
@@ -8750,7 +8756,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
 }
 
 
-static int r100_heat_wave_impact(const gh_enemy202_hit_call *call,const gh_enemy_entry *entry,
+static int activation_wave_impact(const gh_enemy202_hit_call *call,const gh_enemy_entry *entry,
     const gh_hitarea_object *body,gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
     const gh_title_player_view *actor=&entry->object.view,*source=NULL;
@@ -8759,7 +8765,7 @@ static int r100_heat_wave_impact(const gh_enemy202_hit_call *call,const gh_enemy
        word(p+0x2f4)!=0x0101||!half(p+0x54a)||word(p+0x17b4)!=5||
        gh_hitarea_object_actor(body,&owner)||owner!=actor||
        gh_hitarea_object_last_hit_actor(body,&source)||
-       !r100_heat_wave_source(entry,body,source,player))return 0;
+       !activation_wave_source(entry,body,source,player))return 0;
     if(enemy)return r100_stamp31_heat_receiver(entry);
     return actor->original_vtable214==0x4479c8&&word(p+0x214)==0x4479c8&&
         half(p+0x2fe)==0x220&&word(p+0x564)==0x220&&half(p+0x640)==0xff&&
@@ -8784,7 +8790,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         return stop(frontier, 0x271810);
     const uint32_t dependency = word(p + 0x564);
     const int manager_active = (int32_t)word(init->enemies + 0x514) > 0;
-    const int heat_wave=r100_heat_wave_impact(call,entry,body,enemy,player);
+    const int heat_wave=activation_wave_impact(call,entry,body,enemy,player);
     const int transform_punch=!enemy&&call->effect==7&&registered_transform_punch(entry,body,player);
     const gh_title_player_view *exhausted_source=NULL;
     gh_title_player_view *exhausted_owner=NULL;

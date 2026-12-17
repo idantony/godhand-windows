@@ -372,6 +372,40 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
   gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;uint32_t draw;
   if(selector==1)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
+  if(!sample&&!selector&&gh_enemy_entry_standing_transform(e)){
+   /* The activation packet interrupts 21F5A4 before the attack ends.
+    * Use the same live source, target and Give2A/5 as the exhaustion tests. */
+   const uint16_t room=e->b.work->room;e->b.work->room=0x102;
+   gh_game_init_state *active=malloc(sizeof(*active));TM_CHECK(active);*active=*init;
+   gh_actor_model *model=&e->initialize.model.model;
+   const gh_actor_motion *previous=model->motion_owner;TM_CHECK(previous);
+   gh_actor_motion live=*previous;model->motion_owner=&live;
+   tf_put(a+0x2f4,0x1500);tf_put(a+0x548,(194u<<16)|330);a[0x17c3]=0;
+   tf_put(a+0x16d4,0x08100400);a[0x17b9]=3;a[0x17ba]=0;a[0x17bd]=1;
+   gh_actor_motion_call open={0};
+   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&open,&live,&live.b,
+     word(resource.bytes+0x1c30),word(resource.bytes+0x1c34),0,10,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&open)&&open.complete);
+   tf_put(a+0x2f4,0x11500);tf_put(a+0x3ac,0x40);live.sequence_time=18;
+   memcpy(a+0x41c,&live.sequence_time,4);memcpy(a+0x430,&(float){19.f},4);
+   tf_put(player_bytes+0x2f4,0x10800);init->heat[0x10]=1;
+   gh_enemy202_hit_call wave={0};gh_game_mt prior=init->random;
+   for(unsigned bad=0;bad<3;bad++){
+    if(!bad)live.original_call.candidate_offset++;
+    if(bad==1)player_bytes[0x1684]=0;
+    if(bad==2)tf_put(body->bytes+0x4c,6);
+    TM_CHECK(gh_enemy_devil_hit_0020a178(&wave,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+     !wave.phase&&death_half(a+0x54a)==194&&!memcmp(&prior,&init->random,sizeof(prior)));
+    live.original_call.candidate_offset=live.sequence_offset;player_bytes[0x1684]=1;tf_put(body->bytes+0x4c,5);
+   }
+   TM_CHECK(!gh_enemy_devil_hit_0020a178(&wave,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+     wave.phase==5&&wave.reacted&&word(a+0x2f4)==0x101&&death_half(a+0x54a)==189&&
+     word(a+0x17b4)==5&&!memcmp(&prior,&init->random,sizeof(prior)));
+   TM_CHECK(!gh_enemy_devil_hit_0020a178(&wave,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+     death_half(a+0x54a)==189&&!memcmp(&prior,&init->random,sizeof(prior)));
+   model->motion_owner=previous;e->b.work->room=room;*init=*active;free(active);
+   tf_put(player_bytes+0x2f4,0x10900);memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
+  }
   for(unsigned bad=0;bad<10;++bad){
    memcpy(a,before,sizeof(before));memcpy(body->bytes,packet,body->size);e->resource=resource;
    if(bad==0)tf_put(body->bytes+0x4c,6);
@@ -561,14 +595,14 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     {0x3041200,0x1c20,0,0,2,0,2},{0x3041200,0x1c10,1,2,2,0,2},
     {0x1500,0x1c30,0,0,10,0x940,6},{0x1500,0x1c30,1,2,10,0x940,6},
     {0x1500,0x1c30,0,0,10,0,24},{0x1500,0x1c44,1,2,10,0,48},{0x101,0x1d08,1,2,2,0,2},
-    {0x101,0x1d08,0,0,2,0x10,52},
+    {0x101,0x1d08,0,0,2,0,20},{0x101,0x1d08,0,0,2,0x10,52},
     {0x41200,0x1bf0,0,2,2,0,5},{0x1041200,0x1c00,1,2,2,0,5},
     {0x2041200,0x1c10,0,0,2,0,5},{0x3041200,0x1c10,1,2,2,0,5}
    };
    for(unsigned sample_kind=0;sample_kind<sizeof(cases)/sizeof(*cases);sample_kind++)
    for(unsigned strike_rank=2;strike_rank>0;--strike_rank){
     /* 25E790's strike, 1D08 retake and the transition to grab. */
-    if(standing!=(sample_kind>=sizeof(cases)/sizeof(*cases)-7))continue;
+    if(standing!=(sample_kind>=sizeof(cases)/sizeof(*cases)-8))continue;
     if(strike_rank==1&&cases[sample_kind].seq!=0x940)continue;
     const int cooldown=sample_kind==3&&strike_rank==2;
     gh_actor_motion attack=*prior;model->motion_owner=&attack;
@@ -585,7 +619,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
       word(resource.bytes+row),word(resource.bytes+row+4),0,cases[sample_kind].blend,cases[sample_kind].flags,1)&&
       !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
     const int terminal=standing&&cases[sample_kind].time==5;
-    const int guard_entry=standing&&recoil&&cases[sample_kind].time==52;
+    const int guard_entry=standing&&recoil&&cases[sample_kind].time>=20;
     tf_put(a+0x2f4,terminal?0x4b00:cases[sample_kind].bind+0x10000);
     tf_put(a+0x3ac,cases[sample_kind].seq);
     attack.sequence_time=(float)cases[sample_kind].time;

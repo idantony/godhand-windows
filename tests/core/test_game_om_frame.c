@@ -182,6 +182,7 @@ static uint8_t *runtime_pickup_checks(gh_disc *disc,gh_om_factory_bindings *bind
  C(!gh_game_objects_add_pinned_001fece0(global,kind,resource,bytes,&added)&&added&&
    !gh_game_objects_set_file_extent(global,kind,resource,bytes));
  runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,room);
+ if(kind==0x3d8)runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,0x102);
  if(kind==0x3df||kind==0x3d8)runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,0x105);
  return resource;
 }

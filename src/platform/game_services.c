@@ -8371,6 +8371,13 @@ static gh_object_step_status om_spawn_dropped_item_002923e8(gh_game_services *s,
 
 /* 28645C uses the explicit 03C8 class from cEmA2's original Init draw.
  * 1C2280 then attaches it to the live owner, followed by the placement mark. */
+/* 2923E8 and 290770 still have a published model. The mode 3 callbacks
+ * below run after unpublication and must accept the same rooms. */
+static int registered_devil_retirement_room(uint16_t room)
+{
+ return room==0x102||room==0x105;
+}
+
 static gh_actor_motion_status west_devil_drop_item_002923e8(void *context,gh_om_box_item_drop *drop,
  const gh_title_player_view *source,uint16_t kind,uint32_t *frontier)
 {
@@ -8379,7 +8386,8 @@ static gh_actor_motion_status west_devil_drop_item_002923e8(void *context,gh_om_
  if(!s||!drop||!frontier||!p||!source->alias_f0||source->size<0x642||
     source->original_vtable214!=0x4479c8||!s->b.work||
     !gh_om_runtime_pickup_supported(s->b.work->room,0x3d8)||
-    (s->b.work->room==0x105&&(!gh_enemy_ems_transform_take_model(s->enemies,source)||
+    (registered_devil_retirement_room(s->b.work->room)&&
+     (!gh_enemy_ems_transform_take_model(s->enemies,source)||
       u32(p+0x2f4)!=0x30202||u32(p+0x560)!=kind||source->size<0x16d8||
       (u32(p+0x16d4)&0x101002u)!=0x100002u))||
     (u32(p+0x2fc)>>16)!=0x220||u32(p+0x564)!=0x220||(u32(p+0x640)&0xffffu)!=0xff||
@@ -8841,7 +8849,7 @@ static gh_actor_motion_status west_devil_release_00290770(void *context,const gh
 {
  gh_game_services *s=context;
  if(!s||!entry||!frontier||!entry->handle||!s->b.work||entry->b.work!=s->b.work||
-    (s->b.work->room!=0x100&&(s->b.work->room!=0x105||
+    (s->b.work->room!=0x100&&(!registered_devil_retirement_room(s->b.work->room)||
      gh_enemy_ems_transform_take_model(s->enemies,&entry->object.view)!=&entry->initialize.model.model))||
     entry->request.object_kind!=0x220||entry->request.dependency_kind!=0x220)
   return GH_ACTOR_MOTION_ARGUMENT;
@@ -9553,13 +9561,14 @@ static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_ob
   * verifies its marked room-pool binding until mode 3 releases it. Do
   * not request a published attack model during destruction. */
  const gh_enemy_entry *retired=live.devil_entry;
- const int r105_retired=s->b.work->room==0x105&&retired&&!retired->published&&
+ const int registered_retired=registered_devil_retirement_room(s->b.work->room)&&
+     retired&&!retired->published&&
      retired->b.work==s->b.work&&retired->handle==q->handle&&retired->transform_owner&&
      retired->request.entry_number==0xff&&retired->request.object_kind==0x220&&
      retired->request.dependency_kind==0x220&&live.actor->view.size>=0x16d8&&
      (u32(raw+0x250)&0x80000000u)&&u32(raw+0x2f4)==0x40202&&!(u32(raw+0x548)>>16)&&
      (u32(raw+0x16d4)&0x101002u)==0x100002u;
- const int devil=live.devil&&(s->b.work->room==0x100||r105_retired)&&live.physical_row==64&&
+ const int devil=live.devil&&(s->b.work->room==0x100||registered_retired)&&live.physical_row==64&&
      live.actor->view.size>=0x642&&live.actor->view.original_vtable214==0x4479c8&&
      (u32(raw+0x2fc)>>16)==0x220&&u32(raw+0x564)==0x220&&(u32(raw+0x640)&0xffffu)==0xff;
  if((live.devil&&!devil)||(!live.devil&&live.physical_row>=64)){
@@ -9622,7 +9631,7 @@ gh_game_services_status gh_game_services_trans_erase(gh_game_services *s,const g
  }
  if(!enemy_destroy_descriptor(q))return GH_SERVICES_OK;
  if(s->enemy_retirement.handle!=q->handle||s->retiring_enemy_actor!=q->actor.bytes||
-    (s->retiring_enemy_devil?((s->b.work->room!=0x100&&s->b.work->room!=0x105)||
+    (s->retiring_enemy_devil?((s->b.work->room!=0x100&&!registered_devil_retirement_room(s->b.work->room))||
      s->retiring_enemy_row!=64):s->retiring_enemy_row>=64))
   return GH_SERVICES_ARGUMENT;
  gh_actor_motion_status status=gh_enemy_ems_finish_detached_mode3(s->enemies,&s->enemy_retirement,
