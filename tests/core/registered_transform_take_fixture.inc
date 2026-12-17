@@ -3,8 +3,8 @@ static gh_actor_motion_status transform_take_unused_selector(void *context,uint3
 /* A separate caller component on the real extra EMS transform actor. Give
  * geometry and Take publication use production collision/HitArea services;
  * the reused sound callback tests consumer availability, not PCM playback. */
-static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_enemy_ems_live *live,
- const gh_enemy_actor_bindings *b,const void *elf,size_t elf_size)
+static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_live *live,
+ const gh_enemy_actor_bindings *b,const void *elf,size_t elf_size,int boosted)
 {
  gh_enemy_entry *entry=live->devil_entry;gh_game_init_state *init=b->entry.init;
  CHECK(entry&&live->devil&&!live->enemy202&&live->physical_row==64&&live->devil_hitareas&&
@@ -55,12 +55,15 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
  memcpy(p+0x548,&(uint32_t){0x00640064},4);memset(p+0x54c,0,4);
  memcpy(player.view.alias_f0,entry->object.view.alias_f0,16);
  memcpy(a+0x2f4,&(uint32_t){0x00011500},4);memcpy(a+0x3ac,&(uint16_t){1},2);
- memcpy(a+0x76c,&(uint32_t){0x3f800000},4);memset(a+0x16ec,0,4);
+ const uint32_t published_power=boosted?60:40,tail=boosted?15:10;
+ const int32_t immediate=boosted?45:30;
+ const uint32_t hurt_hp=boosted?0x00500064:0x00560064;
+ memcpy(a+0x76c,&(uint32_t){0x3f800000},4);memcpy(a+0x16ec,&(uint32_t){boosted?150:0},4);
  const uint32_t give[5]={0,40,0x3e,UINT32_MAX,0};
  memcpy(a+0x1870,give,18);memcpy(a+0x1884,give,18);
  gh_enemy202_move producer={.runtime={.entry=entry,.bindings=b,.hitareas=live->devil_hitareas,.motion=live->devil_motion},
   .pending_ai_pc=0x21a538};
- CHECK(!gh_enemy_attack_area_00260b30(&producer)&&word(live->devil_hitareas->units[4].bytes+0x4c)==40);
+ CHECK(!gh_enemy_attack_area_00260b30(&producer)&&word(live->devil_hitareas->units[4].bytes+0x4c)==published_power);
  gh_hitarea_object take;int present,index;uint32_t pc=0;
  CHECK(!gh_hitarea_object_create_001fe218(init,&player.view,0,&take,&present,&pc)&&present);
  float matrix[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};memcpy(matrix+12,entry->object.view.alias_f0,12);
@@ -76,11 +79,11 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
   GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
  const gh_title_player_view *source=NULL;
  CHECK(!gh_hitarea_object_last_hit_actor(&take,&source)&&source==&entry->object.view&&
-  word(take.bytes+0x4c)==40&&word(take.bytes+0x44)==0x003e0000&&
+  word(take.bytes+0x4c)==published_power&&word(take.bytes+0x44)==0x003e0000&&
   word(take.bytes+0x40)==UINT32_MAX&&word(take.bytes+0x60)==3);
  /* Published data remains the input after the producer advances AI, power,
   * and its live scaling. No Take row or retained source pointer is forged. */
- memset(a+0x2f4,0,4);memcpy(a+0x1874,&(uint32_t){999},4);memset(a+0x76c,0,4);
+ memset(a+0x2f4,0,4);memcpy(a+0x1874,&(uint32_t){999},4);memset(a+0x76c,0,4);memset(a+0x16ec,0,4);
  CHECK(gh_enemy_ems_transform_take_model(owner,source)==live->model);
  em00_take_probe sound={.program=0x6e};memcpy(p+0x1620,&(uint32_t){1},4);
  const gh_player_frame_bindings pb={.player=&player,.work=b->entry.work,.init=init,.save=b->entry.save,
@@ -90,7 +93,7 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
  const int slot=entry->slot;gh_game_title_player *published=init->enemy_actors[slot];
  init->enemy_actors[slot]=NULL;
  CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x12c0f8&&
-  frame.damage_stage==4&&frame.pending_damage==30&&frame.pending_damage_kind==0x3e&&word(p+0x160c)==10&&
+  frame.damage_stage==4&&frame.pending_damage==immediate&&frame.pending_damage_kind==0x3e&&word(p+0x160c)==tail&&
   word(p+0x548)==0x00640064&&!sound.sounds);
  init->enemy_actors[slot]=published;
  const gh_object_view resource=entry->resource;const gh_enemy_request request=entry->request;
@@ -125,15 +128,15 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
     (uint16_t)word(b->entry.save.bytes+0x1c)==900&&!memcmp(&random,&init->random,sizeof(random)));
   }
   memcpy(take.bytes+0x60,&(uint32_t){3},4);memcpy(take.bytes+0x40,&(uint32_t){UINT32_MAX},4);
-  memcpy(take.bytes+0x44,&(uint32_t){0x003e0000},4);memcpy(take.bytes+0x4c,&(uint32_t){40},4);
-  frame.pending_damage=30;memcpy(p+0x160c,&(uint32_t){10},4);
+  memcpy(take.bytes+0x44,&(uint32_t){0x003e0000},4);memcpy(take.bytes+0x4c,&published_power,4);
+  frame.pending_damage=immediate;memcpy(p+0x160c,&tail,4);
   entry->resource=resource;entry->request=request;*live->model=model;entry->initialize.model.texture=texture;
   entry->transform_owner=transform;entry->published=publication;entry->initialize.model.resource=resource.bytes;
   init->enemy_actors[slot]=published;entry->b.pools->objects[registry].owner=registry_owner;
  }
  /* Isolate the three 221C4C packet variants on the same EMS ledger.
   * The long attack above and the retained source stay the baseline. */
- for(unsigned phase=3;phase<=7;phase+=2){
+ for(unsigned phase=3;!boosted&&phase<=7;phase+=2){
   const int heavy=phase==7;
   const unsigned kind=heavy?0x3e:0x3d,power=heavy?10:5;
   uint8_t image[sizeof(p)],meter[sizeof(init->heat)],save[GH_CORE_SAVE_BYTES];
@@ -165,23 +168,23 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
   memset(a+0x2f4,0,4);memcpy(take.bytes+0x44,&(uint32_t){0x003e0000},4);memcpy(take.bytes+0x4c,&(uint32_t){40},4);
  }
  for(unsigned retry=0;retry<2;++retry)CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
-  frame.frontier==0x2cba48&&frame.damage_stage==6&&word(p+0x548)==0x00560064&&word(p+0x160c)==10&&
+  frame.frontier==0x2cba48&&frame.damage_stage==6&&word(p+0x548)==hurt_hp&&word(p+0x160c)==tail&&
   (uint16_t)word(b->entry.save.bytes+0x1c)==580&&sound.sounds==retry+1&&!sound.successful_sounds&&
   !memcmp(&random,&init->random,sizeof(random)));
  const uint32_t heat_after=word(init->heat+4);CHECK(heat_after);
  sound.split=1;
  for(unsigned retry=0;retry<2;++retry)CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
-  frame.frontier==0x2cbba0&&frame.damage_stage==8&&word(p+0x548)==0x00560064&&word(p+0x160c)==10&&
+  frame.frontier==0x2cbba0&&frame.damage_stage==8&&word(p+0x548)==hurt_hp&&word(p+0x160c)==tail&&
   word(init->heat+4)==heat_after&&(uint16_t)word(b->entry.save.bytes+0x1c)==580&&sound.sounds==3&&
   sound.successful_sounds==1&&!memcmp(&random,&init->random,sizeof(random)));
  memset(p+0x1620,0,4);
  for(unsigned retry=0;retry<2;++retry)CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&
-  frame.frontier==0x126770&&frame.damage_stage==11&&word(p+0x548)==0x00560064&&word(p+0x160c)==10&&
+  frame.frontier==0x126770&&frame.damage_stage==11&&word(p+0x548)==hurt_hp&&word(p+0x160c)==tail&&
   word(init->heat+4)==heat_after&&(uint16_t)word(b->entry.save.bytes+0x1c)==580&&sound.sounds==3&&
   sound.successful_sounds==1&&!memcmp(&random,&init->random,sizeof(random)));
  /* Same genuine extra EMS owner, now resume original23D7D0 at Give49.
   * Motion/effect/F6 prefix has separate component coverage. */
- {
+ if(!boosted){
   const gh_actor_motion saved_motion=*live->devil_motion;
   CHECK(b->spawn_effect);live->devil_motion->b.effect=release_stamp19_effect;live->devil_motion->b.context=(void*)b->spawn_effect;
   memcpy(a+0x2f4,&(uint32_t){0x6f00},4);memset(a+0x6ec,0,4);memset(a+0x6f0,0,4);memset(a+0x708,0,4);
@@ -317,6 +320,14 @@ static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_e
  init->continue_count=continues;init->random=random;b->entry.work->room=room;
  memcpy((uint8_t*)b->entry.work+0xac,&saved_ac,4);memcpy((uint8_t*)b->entry.work+0xb0,&saved_b0,4);
  memcpy((uint8_t*)b->entry.work+0x210,&saved_clock,4);memcpy(init->object_pool+0xacd0,&saved_pause,4);
- puts("PASS actual extra EMS220 issued MD0/TM3 R102 Give3E/40 -> collision Take flags3/default0 -> immediate30/residual10; HP100->86 once, score900->580 once,20 parameter/source refusals x2, sound availability/1620/abort suffix retries, unchanged fullMT; PCM/complete reaction not claimed");
+ return 0;
+}
+
+static int check_registered_transform_player_take(gh_enemy_ems *owner,const gh_enemy_ems_live *live,
+ const gh_enemy_actor_bindings *b,const void *elf,size_t elf_size)
+{
+ CHECK(!registered_transform_strike(owner,live,b,elf,elf_size,1));
+ CHECK(!registered_transform_strike(owner,live,b,elf,elf_size,0));
+ puts("PASS extra EMS220 Give3E via collision, base 40 -> 30+10, boosted 60 -> 45+15 after expiry, HP/score once, 20 refusals x2 per strike and unchanged full MT");
  return 0;
 }

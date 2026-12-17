@@ -1312,19 +1312,20 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      !half(source->bytes+0x1880)&&override_bank==UINT32_MAX&&!half(take+0x44)&&
      s->pending_damage_kind==0x4b&&!w(take+0x4c)&&!s->pending_damage&&!residual;
    const int r104_strike=r104_combo||r104_melee||r104_charge||r104_punch||r104_sweep||r104_brace;
-   /* The long EM20 Give's original kind3E splits power 40 into 30 and 10.
-    * A registered transformation can change AI rows before 109928 reads
-    * the player's committed Take. Recover its owner from the extra EMS slot. */
+   /* 260B30 adds half the long strike's base 40 while +16EC is active.
+    * Consume the published 3E split, even if the extra EMS actor has
+    * already switched actions or its timer has expired. */
    const int long_em20=source_kind==0x220&&dependency==0x220&&stamp==0xff&&
      override_bank==UINT32_MAX&&!half(take+0x44)&&s->pending_damage_kind==0x3e&&
-     take_power==40&&s->pending_damage==30&&residual==10;
+     ((take_power==40&&s->pending_damage==30&&residual==10)||
+      (take_power==60&&s->pending_damage==45&&residual==15));
    /* 23D9C4 joins 23DB24 after using the own220 row. Resolve its
     * deflection in the same extra EMS slot as the long attack. */
    const int deflect_em20=deflect_packet&&source_kind==0x220&&dependency==0x220&&stamp==0xff;
    const gh_actor_model *transform=(long_em20||deflect_em20)?gh_enemy_ems_transform_take_model(b->enemies,source):NULL;
    const int registered_em20_take=transform&&transform->work==b->work&&
      transform->enemy_entry->b.init==b->init&&(deflect_em20||(half(take+0x46)==0x3e&&w(take+0x60)==3));
-   const int devil_melee=long_em20&&b->work->room==0x100&&source->size>0x1651&&
+   const int devil_melee=long_em20&&take_power==40&&b->work->room==0x100&&source->size>0x1651&&
      w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff&&
      source_move==0x1500&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7];
    /* EM20's selector 16 uses the two Give rows recovered at 221C4C. */
