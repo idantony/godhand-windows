@@ -6737,7 +6737,7 @@ static gh_actor_motion_status fall_counter_0020da18(const gh_enemy_entry *entry,
     return GH_ACTOR_MOTION_OK;
 }
 
-/* 21F5A4, 23566C and 21FD50 publish the same standing Take.
+/* 21F5A4, 21E760, 23566C and 21FD50 publish the same standing Take.
  * Verify the interrupted clip before replacing the packed AI state.
  * The post-Take path can still check its retained invocation. */
 static int transform_strike_sample(const gh_enemy_entry *e,int retained)
@@ -6780,14 +6780,29 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
                    arena_motion_sample_flags(m,p,0x1d70,10,mirror,0,0);
     }
     if(word(p+0x16d4)!=0x08100400u)return 0;
+    /* 21E760 selects +8 at rank five. 1C28 has a separate airborne
+     * interval and cannot borrow a standing Take. */
+    if(e->request.dependency_kind==0x221&&(retained||word(p+0x2f4)==0x11500)){
+        unsigned index;
+        if(gh_actor_motion_street_melee(m,&index)){
+            static const struct {uint16_t row;uint8_t count;} attacks[]={
+                {0x1c30,4},{0x1cb8,2},{0x1cc4,1}
+            };
+            for(unsigned i=0;i<sizeof(attacks)/sizeof(*attacks);++i){
+                const size_t row=attacks[i].row;
+                if(arena_motion_sample_pair(m,p,row,row+8,10,2u*p[0x17c3],
+                                            attacks[i].count,half(p+0x3ac)))return 1;
+            }
+            return 0;
+        }
+    }
     static const struct {uint32_t state;uint16_t row;uint8_t blend,count;} pairs[]={
         {0x11500,0x1c30,10,4},{0x11500,0x1c44,10,5},{0x14b00,0x1d90,10,2},
         {0x31600,0x1c7c,5,4},{0x51600,0x1c90,2,4},{0x71600,0x1ca4,2,2}
     };
     for(unsigned i=0;i<sizeof(pairs)/sizeof(*pairs);++i){
         const size_t row=pairs[i].row;
-        /* Rank five has a second SEQ for all three selector-16 rows.
-         * The sampled clip persists across Heat expiry and the first Take. */
+        /* Rank five selects +8 for the three combo clips. */
         const int alternate=e->request.dependency_kind==0x221;
         if(alternate&&(pairs[i].state&0xffff)!=0x1600)continue;
         if((retained||word(p+0x2f4)==pairs[i].state)&&
@@ -6850,6 +6865,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             const int street_strike=rank==5&&entry->request.dependency_kind==0x221&&
                 !entry->b.init->heat[0x10]&&
                 ((half(p+0x2f4)==0x1600&&(sequence&0x100u)&&!half(p+0x17ca))||
+                 (word(p+0x2f4)==0x11500&&(!(sequence&0x100u)||!half(p+0x17ca)))||
                  word(p+0x2f4)==0x10101);
             const int strike=(street_strike||((rank==2||(rank==1&&(sequence&0x100u)&&!half(p+0x17ca)))&&
                 (entry->request.flags==0x02000000u||
