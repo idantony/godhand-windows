@@ -158,9 +158,10 @@ static void transform_normal_combo_packet(gh_enemy_entry *e,gh_enemy_devil_finis
    TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
     !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
   }else{
-   TM_CHECK(status&&pc==0x131e10&&call.phase==17&&death_half(a+0x54a)==330-base_power&&a[0x17bf]==(vector>=5?100:(vector!=0)));
+   TM_CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(a+0x2f4)==1&&
+    death_half(a+0x54a)==330-base_power&&a[0x17bf]==(vector>=5?100:(vector!=0)));
    uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));
-   TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+   TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
     !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
    TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
     call.phase==5&&call.reacted&&word(a+0x2f4)==1&&death_half(a+0x54a)==330-base_power&&

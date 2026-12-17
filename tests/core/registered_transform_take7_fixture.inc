@@ -135,10 +135,10 @@ static void transform_plain_punch_checks(gh_enemy_entry *e,gh_enemy_devil_finish
   const gh_actor_motion_status first=gh_enemy_devil_hit_0020a178(&hit,e,&finish->hitareas,NULL,player,rank,&pc);
   if(!mode){
    TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw)); /* rank threshold, one hit cannot reach it */
-   TM_CHECK(first&&hit.phase==17&&a[0x17bf]==1&&death_half(a+0x54a)==259-power&&
+   TM_CHECK(!first&&!pc&&hit.phase==5&&hit.reacted&&a[0x17bf]==1&&death_half(a+0x54a)==259-power&&
     !memcmp(&expected,&init->random,sizeof(expected)));
-   TM_CHECK(gh_enemy_devil_hit_0020a178(&hit,e,&finish->hitareas,NULL,player,rank,&pc)&&hit.phase==17&&
-    !memcmp(&expected,&init->random,sizeof(expected)));
+   TM_CHECK(!gh_enemy_devil_hit_0020a178(&hit,e,&finish->hitareas,NULL,player,rank,&pc)&&hit.phase==5&&
+    death_half(a+0x54a)==259-power&&a[0x17bf]==1&&!memcmp(&expected,&init->random,sizeof(expected)));
    TM_CHECK(!gh_enemy_devil_hit_0020a178(&hit,e,&finish->hitareas,b->actors,player,rank,&pc)&&
     hit.reacted&&word(a+0x2f4)==1&&death_half(a+0x54a)==259-power);
   }else TM_CHECK(!first&&!hit.reacted&&word(a+0x2f4)==0x01001200&&death_half(a+0x54a)==259&&
@@ -250,7 +250,7 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
    memcpy(body->bytes,packet,body->size);memcpy(a,before,sizeof(before));
   }
   /* Exact lethal boundary, both original622 multipliers and the
-   * clear17CA -> forced100 order. Status 100000 bypasses the live ray. */
+   * clear17CA -> forced100 order. Dep220 omits the wall probe. */
   if(!attack&&!selector){
    uint8_t original[GH_EM202_BYTES];memcpy(original,a,sizeof(original));
    gh_game_init_state *initial=malloc(sizeof(*initial));TM_CHECK(initial);*initial=*init;
@@ -270,23 +270,24 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
      if(!alive)TM_CHECK(!result&&!pc&&edge.phase==5&&edge.reacted&&word(a+0x2f4)==0x0202&&
       !death_half(a+0x54a)&&word(a+0x17ac)==damage&&word(a+0x17b4)==raw&&
       !memcmp(&before_init->random,&init->random,sizeof(init->random)));
-     else TM_CHECK(result&&pc==0x131e10&&edge.phase==17&&death_half(a+0x54a)==1);
+     else TM_CHECK(!result&&!pc&&edge.phase==5&&edge.reacted&&death_half(a+0x54a)==1&&
+       word(a+0x17ac)==damage+1&&word(a+0x17b4)==raw);
      memcpy(a,before,sizeof(before));*init=*before_init;free(before_init);
     }
    }
    memcpy(a,original,sizeof(original));*init=*initial;free(initial);
   }
-  /* Missing geometry pauses after the original damage and counter draw. */
+  /* 43D8D0 selects 24C028 with no scene dependency, including on retry. */
   const gh_actor_motion_status first=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc);
   fprintf(stderr,"TRANSFORM_TAKE attack%u amp%u selector%u status%u pc%08X phase%u hp%u/%u MT%u/%u heat%u state%X seq%X flags%X/%X\n",
     attack,amplified,selector,first,pc,call.phase,death_half(a+0x54a),hp,init->random.index,expected.index,
     init->heat[0x10],word(a+0x2f4),death_half(a+0x3ac),word(a+0x16d0),word(a+0x16d4));
-  TM_CHECK(first&&
-    pc==0x131e10&&call.phase==17&&death_half(a+0x54a)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));
+  TM_CHECK(!first&&!pc&&call.phase==5&&call.reacted&&death_half(a+0x54a)==hp&&
+    word(a+0x2f4)==reaction&&!memcmp(&expected,&init->random,sizeof(expected)));
   uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));
   /* Re-entry and post-Take still own this punch when PL00 returns to idle. */
   if(attack==5)tf_put(player_bytes+0x2f4,0x10000);
-  TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+  TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
     !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
   const gh_object_source_witness witness=e->resource.source;e->resource.source.generation++;
   TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
@@ -565,8 +566,8 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     }
     for(unsigned retry=0;!finish_kick&&retry<2;retry++){
      int rc=gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc);
-     if(pc!=0x131e10)fprintf(stderr,"EM20 strike%u rc%d pc%X phase%u hp%u\n",sample_kind,rc,pc,kick.phase,death_half(a+0x54a));
-     TM_CHECK(rc&&pc==0x131e10&&kick.phase==4&&word(a+0x17b4)==power&&word(a+0x17ac)==hp&&death_half(a+0x54a)==hp-power&&
+     if(rc||pc)fprintf(stderr,"EM20 strike%u rc%d pc%X phase%u hp%u\n",sample_kind,rc,pc,kick.phase,death_half(a+0x54a));
+     TM_CHECK(!rc&&!pc&&kick.phase==5&&kick.reacted&&word(a+0x2f4)==0x101&&word(a+0x17b4)==power&&word(a+0x17ac)==hp&&death_half(a+0x54a)==hp-power&&
        !memcmp(&next,&init->random,sizeof(next)));
     }
     TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,b->actors,&player.view,strike_rank,&pc)&&
@@ -727,11 +728,11 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw)); /* D140 threshold */
   const gh_actor_motion_status tri_status=gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc);
   fprintf(stderr,"TRI status%u pc%X phase%u hp%u rng%u/%u bb%u bc%u resistance%X\n",tri_status,pc,call.phase,death_half(a+0x54a),init->random.index,expected.index,a[0x17bb],a[0x17bc],word(a+0x17cc));
-  TM_CHECK(tri_status&&
-   pc==0x131e10&&call.phase==4&&death_half(a+0x54a)==initial_hp-12&&
+  TM_CHECK(!tri_status&&!pc&&call.phase==5&&call.reacted&&word(a+0x2f4)==0x101&&
+   death_half(a+0x54a)==initial_hp-12&&
    !memcmp(&expected,&init->random,sizeof(expected)));
   uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));
-  TM_CHECK(gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+  TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
    !memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&init->random,sizeof(expected)));
   TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,b->actors,&player.view,1,&pc)&&
    call.phase==5&&call.reacted&&word(a+0x2f4)==0x101&&death_half(a+0x54a)==initial_hp-12&&

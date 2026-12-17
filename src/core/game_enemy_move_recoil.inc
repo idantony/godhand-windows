@@ -1877,7 +1877,9 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const int flip=!s->enemy&&(s->pending_ai_pc==0x259a88||
         (!s->pending_ai_pc&&half(p+0x2f4)==0x1401));
     if(flip&&!registered_transform_flip(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int transformed=fall||flip||front||wave||wall||transform_stun;
+    const int rear_strike=!s->enemy&&word(p+0x2f4)==0x30101&&entry->transform_owner&&
+        positive_hp(p)&&registered_devil_rear_pair(s,p);
+    const int transformed=fall||flip||front||wave||wall||transform_stun||rear_strike;
     const int wait=!s->enemy&&!transformed&&(half(p+0x2f4)==0x0e01||s->wait_resource.owner);
     if(front){
         if(!registered_devil_resource(s)||entry->object.view.bytes!=p||dependency!=0x220||

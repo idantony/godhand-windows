@@ -3569,6 +3569,9 @@ gh_actor_motion_status gh_enemy_counter_heat_002a9978(gh_enemy_actor *enemy, uin
 }
 static gh_actor_motion_status first_punch_wall(gh_game_scene_tables *actors,const uint8_t *p,uint32_t *frontier)
 {
+    /* 24BF40 indexes 43D870 by dependency - 208. The 220 entry at
+     * 43D8D0 returns zero at 24C028 before the scene ray is built. */
+    if(word(p+0x564)==0x220)return GH_ACTOR_MOTION_OK;
     if(!actors)return stop(frontier,0x131e10);
     gh_scene_ray_report wall = {0};
     gh_scene_ray_request ray = {.mask = 1, .report_limit = 1, .segmented = 1,

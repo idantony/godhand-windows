@@ -717,6 +717,21 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(rc&&response.frontier==0x2cba48&&response.state1_phase==8&&response.substate67_motion.complete&&
      m->motion.offset==word(resource->bytes+0x784+8*(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
+  if(row==0x6f4&&counter==1){
+   /* The unarmed MD4 can restart melee on the live front reaction. */
+   cue.pause=0;put(a+0x2f4,0x1500);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
+   put(a+0x3ac,0);m->sequence_time=20;put(a+0x41c,0x41a00000);put(a+0x430,0x41a80000);
+   gh_enemy202_move follow={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x21a538};
+   m->original_call.candidate_offset++;
+   C(gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes)&&follow.frontier==0x21a538&&
+     !follow.substate67_stage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   m->original_call.candidate_offset--;
+   rc=gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes);
+   if(follow.frontier!=0x26ef60)fprintf(stderr,"MD4 front melee pc%X stage%u\n",follow.frontier,follow.substate67_stage);
+   C(rc&&follow.frontier==0x26ef60&&m->original_call.complete&&m->original_call.release_previous);
+   puts("PASS R105 MD4 front reaction to melee rejects a stale SEQ before release");
+   goto release_contact;
+  }
   /* The second published contact comes after the hit timer expires. */
   put(a+0x54c,0);put(a+0x16d0,0x24200002);put(a+0x16d4,0x08000000);
   put(a+0x2f4,0x10101);put(a+0x16c4,1);put(a+0x760,1072723883);put(a+0x104,1058865866);

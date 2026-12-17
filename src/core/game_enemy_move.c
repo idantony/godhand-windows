@@ -5775,6 +5775,13 @@ static int registered_devil_resource(const gh_enemy202_move *s)
     !m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
     !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known;
 }
+static int registered_devil_rear_pair(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return registered_devil_resource(s)&&s->runtime.entry->object.view.bytes==p&&
+        p[0x17c3]<=1&&runtime_motion_invocation(s,0,2,0x40u|2u*p[0x17c3],1,1)&&
+        bound_recovery_row(s,0x540);
+}
+
 static int registered_devil_front_motion(const gh_enemy202_move *s)
 {
  return (s->pending_ai_pc==0x24c3c8||s->pending_ai_pc==0x24da80)&&
@@ -10653,6 +10660,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
          * 262AA8. Validate the preceding pair before releasing it. */
         if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
            !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
+           !(unarmed_md4_counter_owner(s,p)&&bound_md1_front_pair(s,p))&&
            !registered_em02_counter_exit(s,p)&&!registered_md1_guard_exit(s,p)&&
            !(positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
              gh_actor_motion_bound_deflect(s->runtime.motion,0x3bc)&&default_deflect_window(s->runtime.motion,p))){

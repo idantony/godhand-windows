@@ -646,7 +646,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
     gh_game_init_state *init=owner->b.init;
     gh_actor_motion *motion=runtime->motion;
     uint32_t pc=0;
-    const int devil=!s->enemy&&owner->b.work->room==0x100&&
+    const int devil=!s->enemy&&(owner->b.work->room==0x100||gh_enemy_entry_has_registered_transform_resource(owner))&&
         owner->request.object_kind==0x220&&owner->request.dependency_kind==0x220&&
         owner->request.entry_number==0xff&&word(p+0x214)==0x4479c8&&
         half(p+0x2fe)==0x220&&word(p+0x564)==0x220&&half(p+0x640)==0xff&&
@@ -1262,7 +1262,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     if(triangle&&s->state1_phase>=30&&s->state1_phase<=40&&
        registered_em27_resource_owner(s,p)&&!rear)
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int devil_rear=devil&&triangle&&work->room==0x100&&half(p+0x2fe)==0x220&&
+    const int devil_rear=devil&&triangle&&(work->room==0x100||gh_enemy_entry_has_registered_transform_resource(owner))&&half(p+0x2fe)==0x220&&
         word(p+0x214)==0x4479c8&&!p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7];
     if(strike&&s->state1_phase==6){
         if(!p[0x2f6])p[0x2f7]^=p[0x17c3];

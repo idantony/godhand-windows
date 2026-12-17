@@ -1616,6 +1616,10 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      (registered_transform_row(b,row,motion,candidate)||
       registered_transform_pair(b,row,row+8,motion,candidate)))return 1;
  }
+ /* 43E370 selects 24E918. 24E96C adds bit 40 to the mirror. */
+ if(!start&&blend==2&&root&&b->model->root.size>0x17c3&&root[0x17c3]<=1&&
+    flags==(0x40u|2u*root[0x17c3])&&rd(root+0x2f4)==0x20101&&!rd(root+0x6ec)&&
+    registered_transform_row(b,0x540,motion,candidate))return 1;
  /* 25825C and 2589BC select the unarmed 220 stun and return pairs. */
  if(flags==2&&!start&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&
     !rd(root+0x6ec)&&((rd(root+0x2f4)==0x0f01&&blend==3&&registered_transform_row(b,0x5f0,motion,candidate))||
