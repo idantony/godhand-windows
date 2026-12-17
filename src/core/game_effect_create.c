@@ -54,6 +54,7 @@ static int registered_em0a_owner(const gh_actor_model *,const gh_title_player_vi
 static int registered_em0a_trail_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
 static int registered_em00_owner(const gh_actor_model *,const gh_title_player_view *);
 static int registered_md1_recoil_owner(const gh_actor_model *,const gh_title_player_view *);
+static int north_recoil_owner(const gh_actor_model *,const gh_title_player_view *,int);
 static int enemy_ambient_row(const gh_game_effects *,unsigned,gh_effect_view);
 static int registered_enemy_resource_owner(const gh_actor_model *,const gh_title_player_view *);
 static int r100_slide_owner(const gh_actor_model *,const gh_title_player_view *,unsigned);
@@ -437,6 +438,8 @@ static int transform_root_source(const gh_actor_model *model,const gh_effect_cre
  if((street_md2_root_owner(model,request->actor)&&motion&&motion->b.model==model&&
      gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset))||
     (registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion))||
+    (north_recoil_owner(model,request->actor,0)&&motion&&motion->b.model==model&&
+     gh_actor_motion_bound_em27_wall(motion))||
     (registered_arena_wall_owner(model,request->actor)&&motion&&motion->b.model==model&&
      gh_actor_motion_bound_arena_wall(motion))){
   const uint8_t *root=model->root.bytes;
@@ -3147,6 +3150,11 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
      (view->model->work->room==0x102&&(r102_gate_guard_effect_actor(actor)||
       r102_em03_stun_model_owner(view->model,actor)))||
      (view->model->work->room==0x103&&r103_em0a_effect_actor(actor))||
+     /* 268508 can clear +16D0 bit 80 before part 4's last particle.
+      * Check the published owner here. Issuing a new marker still
+      * requires registered_card_stun_actor and its damage ledger. */
+     (north_recoil_owner(view->model,actor,0)&&
+      view->model->part_count==view->model->parts_allocated)||
      street_stun_model(view->model,actor)||registered_stun_actor(view->model,actor))&&
     view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
     view->part==view->model->parts+4&&payload&&view->payload_size==0x260&&
@@ -4128,6 +4136,7 @@ static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index
  if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
     v->actor!=v->selector||(!transform_recoil_effect_owner(v->model,v->actor,0)&&
        !registered_arena_wall_owner(v->model,v->actor)&&!street_md2_root_owner(v->model,v->actor)&&
+       !north_recoil_owner(v->model,v->actor,0)&&
        !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||
     v->record.size!=0x2f0||v->payload[0x1ec]||w(v->payload+0x110)!=UINT32_MAX)return 0;
  gh_effect_view est;

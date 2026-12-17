@@ -6471,9 +6471,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     if(arena&&(h(wall->pending_sound.sequence_record)!=1||!birth_source_known)){
      drop(s,(int)index,0);return unsupported(s,0x2cbf78);
     }
-    const int md1=!bank&&origin->model==model&&birth_source_known&&
-        h(wall->pending_sound.sequence_record)==1&&gh_actor_motion_bound_md1_wall(wall);
-    if(transform||arena||md1||gh_actor_motion_bound_em00_wall(wall)){
+    const int north=!bank&&origin->model==model&&birth_source_known&&
+        h(wall->pending_sound.sequence_record)==1&&
+        (gh_actor_motion_bound_md1_wall(wall)||gh_actor_motion_bound_em27_wall(wall));
+    if(transform||arena||north||gh_actor_motion_bound_em00_wall(wall)){
      v->sequence_arena_wall=(uint8_t)arena;
      v->sequence_transform_wall=(uint8_t)transform;
      if(program==7)v->sequence_wall_impact=1;

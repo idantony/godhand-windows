@@ -76,6 +76,8 @@ int gh_actor_motion_registered_em00_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_md2_exhaustion(const gh_actor_motion *);
 int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *);
 int gh_actor_motion_bound_em27_recoil(const gh_actor_motion *);
+int gh_actor_motion_em27_wall_resource(const gh_actor_motion_bindings *);
+int gh_actor_motion_bound_em27_wall(const gh_actor_motion *);
 int gh_actor_motion_registered_arena_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_arena_recoil(const gh_actor_motion *);
 int gh_actor_motion_bound_arena_wall(const gh_actor_motion *);

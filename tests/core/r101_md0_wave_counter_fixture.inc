@@ -297,8 +297,59 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
 /* A new R101 group is set on the north approach. The leader is
  * EM00 -> EM27 with appearance zero. Its entry selector runs once,
  * after the 20FBB8 draw, before starting the normal idle C1. */
+/* Both faces dispatch a distinct pair at impact and on recovery.
+ * Keep the same C1, retained pulse and ten-point wall loss throughout. */
+static void check_north_wall_rows(gh_actor_motion *m,uint8_t *p,gh_game_effects *effects)
+{
+ const gh_actor_motion flight=*m;
+ const gh_actor_motion_bindings mb=m->b;
+ const uint8_t *r=mb.resource;
+ const unsigned flags=2u*p[0x17c3];
+ put(p+0x548,(26u<<16)|322u);put(p+0x6f4,0);
+ for(unsigned face=0;face<2;face++){
+  *m=flight;put(p+0x2f4,0x20401|(face<<24));
+  C(!gh_actor_motion_bound_em27_recoil(m)&&gh_actor_motion_bound_em27_wall(m));
+  for(unsigned phase=2;phase<=4;phase+=2){
+   p[0x2f6]=(uint8_t)phase;
+   const size_t row=(face?0x59c:0x578)+(phase==4?12u:0u);
+   const size_t opposite=face?row-0x24:row+0x24;
+   C(gh_actor_motion_bound_em27_wall(m));
+   C(!gh_actor_motion_parameters_supported(&mb,word(r+opposite),word(r+opposite+4),0,3,flags)&&
+     !gh_actor_motion_parameters_supported(&mb,word(r+row),word(r+row+4),0,3,flags^2)&&
+     !gh_actor_motion_parameters_supported(&mb,word(r+row),word(r+row+4),0,2,flags));
+   put(p+0x17ac,40);C(!gh_actor_motion_bound_em27_wall(m));put(p+0x17ac,41);
+   gh_actor_motion_call wall={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&wall,m,&mb,word(r+row),word(r+row+4),
+     0,3,flags,1)&&!gh_actor_motion_call_step_002a8578(&wall)&&wall.complete);
+   p[0x2f6]++;
+   C(gh_actor_motion_bound_em27_wall(m));
+   if(phase==4){
+    const gh_actor_model *model=mb.model;
+    const gh_title_player_view *actor=&model->enemy_entry->object.view;
+    const uint32_t old=word(p+0x16d0);put(p+0x16d0,old&~0x80u);
+    gh_effect_create_call issue={0};
+    C(gh_effect_create_registered_card_stun_part4_00306900(&issue,actor,model)==GH_EFFECT_UNSUPPORTED);
+    gh_effect_view est;C(!gh_effect_est_at_00306030(effects,0,4,&est)&&est.size>=16+2*0x2f0);
+    uint8_t payload[0x260]={0};put(payload+0x18c,0x40000);put(payload+0x110,3);payload[0x1ec]=4;
+    for(unsigned i=0;i<2;i++){
+     gh_effect_emitter_view v={.model=model,.actor=actor,.selector=actor,.initialized=1,.part=model->parts+4,
+       .record={.bytes=est.bytes+16+i*0x2f0,.size=0x2f0},.payload=payload,.payload_size=sizeof(payload)};
+     C(gh_effect_player_attachment_emitter_is_bound(&v));
+     const uint32_t item=word(p+0x560);put(p+0x560,0x3e3);
+     C(!gh_effect_player_attachment_emitter_is_bound(&v));put(p+0x560,item);
+     v.part=model->parts+3;C(!gh_effect_player_attachment_emitter_is_bound(&v));
+    }
+    put(p+0x16d0,old);
+   }
+   p[0x2f7]^=1;C(!gh_actor_motion_bound_em27_wall(m));p[0x2f7]^=1;
+   m->original_call.release_previous=0;C(!gh_actor_motion_bound_em27_wall(m));m->original_call.release_previous=1;
+  }
+ }
+ *m=flight;put(p+0x2f4,0x301);put(p+0x548,(36u<<16)|322u);
+}
+
 static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
- gh_boot_work *work,const uint8_t *elf,size_t elf_bytes)
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,gh_game_effects *effects)
 {
  unsigned index=0;
  while(index<room->active[8]&&room->active[12+index*24+0x13]!=21)++index;
@@ -669,6 +720,9 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
       word(r.bytes+clip+4),0,land?5:2,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&fly)&&fly.complete);
     if(land)p[0x2f6]=3;
     C(gh_actor_motion_bound_em27_recoil(m));
+    C(!gh_actor_motion_parameters_supported(&mb,word(r.bytes+clip),word(r.bytes+clip+4),0,
+      land?5u:2u,2u*(1-mirror)));
+    if(clip==0x558)check_north_wall_rows(m,p,effects);
     if(!land)for(unsigned index=4;index<=8;index+=4){
      gh_effect_create_call trail={0};
      C(!gh_effect_create_enemy_knockdown_model_002a8608(&trail,&actor->view,index,live.model)&&

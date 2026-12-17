@@ -283,21 +283,36 @@ static int bound_zero_start_call(const gh_actor_motion *,uint32_t);
 
 /* EM27 uses the MD0 flight rows at 24F958 and landing rows at 250210.
  * 2740D8 may choose either mirror before the first 24FFAC invocation. */
-static int em27_recoil_resource(const gh_actor_motion_bindings *b)
+static int em27_launch_owner(const gh_actor_motion_bindings *b,unsigned lost)
 {
  if(!b||!b->model||!b->work||b->work->room!=0x101||b->model->work!=b->work||
     !b->model->root.bytes||b->model->root.size<=0x17c3||!b->resource||b->resource_bytes<0x570||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
     b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
  const uint8_t *p=b->model->root.bytes;
- if(half(p+0x2f4)!=0x301||p[0x2f7]||p[0x2f6]>3||p[0x17c3]>1||
-    rd(p+0x564)!=0x227||rd(p+0x6ec)||!half(p+0x54a)||rd(p+0x17b4)!=5||
-    rd(p+0x17ac)!=half(p+0x54a)+5u||rd(p+0x17ac)>half(p+0x548)||
+ if(p[0x17c3]>1||rd(p+0x564)!=0x227||rd(p+0x6ec)||!half(p+0x54a)||rd(p+0x17b4)!=5||
+    rd(p+0x17ac)!=half(p+0x54a)+lost||rd(p+0x17ac)>half(p+0x548)||
     !gh_enemy_entry_model_is_placed_em27(b->model))return 0;
  const gh_enemy_entry *e=b->model->enemy_entry;
  return e->resource.file_extent_known&&e->resource.file_extent<=e->resource.size&&
     gh_enemy_entry_has_exchange_item(e)&&e->resource.bytes==b->resource&&
     e->resource.file_extent==b->resource_bytes;
+}
+
+static int em27_recoil_resource(const gh_actor_motion_bindings *b)
+{
+ if(!em27_launch_owner(b,5))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==0x301&&!p[0x2f7]&&p[0x2f6]<=3;
+}
+
+/* 272134 and 272344 use the same 28FB88 direct damage as MD1.
+ * Stages zero and one add ten to the retained five-point loss. */
+int gh_actor_motion_em27_wall_resource(const gh_actor_motion_bindings *b)
+{
+ if(!em27_launch_owner(b,15)||b->resource_bytes<0x5b0||((const uint8_t *)b->work)[0x5b1]>1)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==0x401&&p[0x2f6]>=2&&p[0x2f6]<=5&&p[0x2f7]<=1&&!rd(p+0x6f4);
 }
 
 int gh_actor_motion_bound_em27_recoil(const gh_actor_motion *motion)
@@ -733,13 +748,6 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
  if(!entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size||
     b->work!=entry->b.work||b->resource!=entry->resource.bytes||
     b->resource_bytes!=entry->resource.file_extent||rd(p+0x564)!=0x227||!p[0x17c3])return 0;
- if(half(p+0x2f4)==0x301&&em27_recoil_resource(b)){
-  const int landing=p[0x2f6]==2;
-  if((p[0x2f6]&&!landing)||blend!=(landing?5u:2u))return 0;
-  for(size_t row=landing?0x560:0x548;row<=(landing?0x568u:0x558u);row+=8)
-   if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
-  return 0;
- }
  if(half(p+0x2f4)==0x0800&&blend==5){
   for(size_t row=0xdc;row<=0xe4;row+=8)
    if(span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&
@@ -1441,14 +1449,23 @@ int gh_actor_motion_md1_wall_resource(const gh_actor_motion_bindings *b)
     !rd(p+0x6f4)&&rd(p+0x17ac)==half(p+0x54a)+30u;
 }
 
-int gh_actor_motion_bound_md1_wall(const gh_actor_motion *m)
+static int bound_north_wall_call(const gh_actor_motion *m)
 {
- if(!m||!gh_actor_motion_md1_wall_resource(&m->b))return 0;
  const uint8_t *p=m->b.model->root.bytes;
  if(!bound_zero_start_call(m,p[0x2f6]==2?2:3)||m->flags!=(p[0x17c3]?2u:0u))return 0;
  if(p[0x2f6]==2)return bound_resource_rows(m,0x548,0x558);
  const size_t row=(p[0x2f7]?0x59c:0x578)+(p[0x2f6]==5?12u:0u);
  return bound_resource_rows(m,row,row);
+}
+
+int gh_actor_motion_bound_md1_wall(const gh_actor_motion *m)
+{
+ return m&&gh_actor_motion_md1_wall_resource(&m->b)&&bound_north_wall_call(m);
+}
+
+int gh_actor_motion_bound_em27_wall(const gh_actor_motion *m)
+{
+ return m&&gh_actor_motion_em27_wall_resource(&m->b)&&bound_north_wall_call(m);
 }
 
 int gh_actor_motion_bound_md2_exhaustion(const gh_actor_motion *m)
@@ -1635,18 +1652,22 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
- if(root&&b->model->root.size>=0x17c4&&rd(root+0x564)==0x203&&
-    half(root+0x2fe)==0x202&&rd(root+0x17b4)==20&&
-    (half(root+0x2f4)==0x0301||half(root+0x2f4)==0x0401)){
+ if(root&&b->model->root.size>=0x17c4&&half(root+0x2fe)==0x202&&
+    (half(root+0x2f4)==0x0301||half(root+0x2f4)==0x0401)&&
+    ((rd(root+0x564)==0x203&&rd(root+0x17b4)==20)||
+     (rd(root+0x564)==0x227&&rd(root+0x17b4)==5&&b->work&&b->work->room==0x101))){
+    const int north=rd(root+0x564)==0x227;
     if(half(root+0x2f4)==0x0401){
        if((root[0x2f6]!=2&&root[0x2f6]!=4)||start||blend!=3||
-          flags!=(root[0x17c3]?2u:0u)||!gh_actor_motion_md1_wall_resource(b))return 0;
+          flags!=(root[0x17c3]?2u:0u)||
+          !(north?gh_actor_motion_em27_wall_resource(b):gh_actor_motion_md1_wall_resource(b)))return 0;
        const size_t row=(root[0x2f7]?0x59c:0x578)+(root[0x2f6]==4?12u:0u);
        return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
     }
     const int landing=root[0x2f6]==2;
     if((root[0x2f6]&&!landing)||start||blend!=(landing?5u:2u)||
-       flags!=(root[0x17c3]?2u:0u)||!registered_md1_recoil_resource(b))return 0;
+       flags!=(root[0x17c3]?2u:0u)||
+       !(north?em27_recoil_resource(b):registered_md1_recoil_resource(b)))return 0;
     for(size_t row=landing?0x560:0x548;row<=(landing?0x568:0x558);row+=8)
        if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
     return 0;
