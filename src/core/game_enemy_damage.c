@@ -7326,7 +7326,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (standing_kick||r105_short_kick_sample(enemy,p,0)||rise_kick||turning_kick);
     /* 25EDF4 has already bound 370/378 or 380/388. A new Take on
      * that grounded sample goes through 20B630 even at zero HP. */
-    const int balcony_strike=dependency==0x227&&(rank==3||(rank==5&&triangle))&&
+    /* 20A7D0 admits selector two from rank two. Both attacks keep the
+     * registered EM04 animation while EM27 handles the Take. */
+    const int balcony_attack=rank==2&&triangle&&dependency==0x227&&
+        (word(p+0x16d0)==0x04200002u||(word(p+0x2f4)==0x11600u&&
+          word(p+0x16d0)==0x04300002u&&kick_flags==0x9c1u))&&
+        (word(p+0x16d4)&~0x400u)==0x08000000u&&pre_hit_hp>kick_power&&p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
+        (word(p+0x2f4)==0x10101u?
+            front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,kick_flags,2u*p[0x17c3]):
+            md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags));
+    const int balcony_strike=dependency==0x227&&(rank==3||(rank==5&&triangle)||balcony_attack)&&
         balcony_player_strike(enemy,player);
     const int dead_kick=triangle&&dependency==0x227&&!half(p+0x54a)&&
         (balcony_strike||(((rank==2&&gh_enemy_em27_unarmed_exchange(enemy))||
@@ -8482,13 +8491,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if ((hit_probe_selector || (boss_strike&&triangle) || card_triangle || (triangle&&r105_pressure)) && !side_em0f) {
             gh_game_mt mt=body->state->random;
             uint32_t probe_random;
-            if (hit_probe_selector && gh_game_mt_next_0030f348(&mt, &probe_random))
+            /* A balcony fighter retains the EM00 spawn request after its
+             * EM27 exchange. CAC8 draws at CB18 for selector one only.
+             * D7A8 then uses its own roll and CD00 runs once below. */
+            const int exchanged=balcony_strike&&triangle&&p[0x17bc]==2;
+            if (hit_probe_selector&&!exchanged&&gh_game_mt_next_0030f348(&mt, &probe_random))
                 return stop(frontier, 0x31cfe0);
             /* 432320 -> D51C uses the same selector-one D398 draw
              * for Give19. 432044 -> CE78 with 17B9 zero skips CD00. */
             if(triangle||attached19){
                 uint32_t pc=0;
-                const unsigned counter=triangle_counter(p,player,body->state,rank,opening_200||boss_strike,&mt,&pc);
+                const unsigned counter=triangle_counter(p,player,body->state,rank,(opening_200&&!exchanged)||boss_strike,&mt,&pc);
                 if(pc)return stop(frontier,pc);
                 if(counter){
                     body->state->random=mt;

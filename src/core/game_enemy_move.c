@@ -13309,7 +13309,7 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
         /* 20D398 can interrupt the newly bound 24DA80 recoil. The
          * refund restores the saved HP but leaves the same Give12. */
         if(registered_balcony_unarmed(s,p)){
-            if((rank!=3&&rank!=5)||entry->b.init->heat[0x10]||!gh_enemy_em27_triangle_take(s->enemy,p))return 0;
+            if((rank!=2&&rank!=3&&rank!=5)||entry->b.init->heat[0x10]||!gh_enemy_em27_triangle_take(s->enemy,p))return 0;
             return s->substate67_motion.active||gh_enemy_em27_counter_sample(s->enemy,p)||
                 ((bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
                 completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&completed_interval_sample(s->runtime.motion,p,1));
