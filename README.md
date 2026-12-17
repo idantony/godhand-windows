@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R103 arena.** A continuous Direct3D 11 run shows the arena, the
+roulette menu and the opening fight through two removals. A separate CPU
+replay from New Game reached seven removals with 1 HP remaining.
+One reinforcement and both bosses were still active.
+[Replay scope and known issues](docs/PROGRESS.md#standing-arena-seven)
+
 **R102 gate and R103 opening.** A continuous Direct3D 11 replay on
 `b1c5c810` shows the street gate opening and two fighters coming through.
 A separate CPU replay on `9db48c9b` carried 3 HP and 5,400 G into the
@@ -529,6 +535,10 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**R103 竞技场。** Direct3D 11 连续回放已显示竞技场、招式轮盘和前两名敌人退场。
+另一次从新游戏开始的 CPU 回放已验证七人退场，主角剩 1 血，仍有一名增援和两名首领。
+[验证范围与已知问题](docs/PROGRESS.md#standing-arena-seven)
 
 **R102 开门与 R103 竞技场开局。** `b1c5c810` 的 Direct3D 11 连续回放
 已画出街区大门打开、两名增援穿过大门的过程。另一次 `9db48c9b` CPU 回放

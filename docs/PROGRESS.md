@@ -5,6 +5,75 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="standing-arena-seven"></a>
+## Arena reinforcements / 竞技场增援
+
+### Direct3D 11 on Windows / Windows 显卡实测
+
+A muted replay of `9db48c9b` went from New Game to R103 tick 48,967.
+It matched 22,144 R100 updates, 15,464 later input rows and 66 audio
+waits against the CPU recording. The device presented 48,812 scene
+frames and 90 movie frames. All four graphics error counters stayed at
+zero. We checked 63 pairs of world and composite images.
+
+Our first capture request failed at scene 47,096 during room teardown.
+The next run kept the same controls and played the full transition.
+We sampled gameplay on either side of it. Scene 48,019 contains the
+arena beneath a black fade. The room is visible at 48,058. The wheel
+highlights Shockwave at 48,256. The recording runs past the first two
+removals. The wall defect at 40,720 still reproduces in both layers.
+
+在 `9db48c9b` 上从新游戏连续运行到竞技场第 48,967 步。显卡回放与
+CPU 记录对齐了 R100 的 22,144 次更新、后续 15,464 条输入和 66 次声音等待。
+静音测试呈现了 48,812 帧场景和 90 帧影片，四项绘制错误计数均为零，
+核对了 63 组场景层与合成画面。
+
+第一次取图在旧房间卸载中的第 47,096 帧失败。复测保留了相同操作和整个
+转场，在转场前后取图。第 48,019 帧的场景层已有竞技场，合成画面仍为
+黑屏。第 48,058 帧已可见室内，第 48,256 帧轮盘选中 Shockwave。
+显卡回放覆盖前两名敌人退场。第 40,720 帧的墙面缺失仍可复现。
+
+### No-card CPU replay / 无记忆卡 CPU 回放
+
+From New Game, `f09eb8f1` reached tick 51,897 without a retry. It consumed
+18,657 input rows and matched all 66 audio waits. A separate short run
+agreed across 4,612 player updates, 18,130 enemy records, 3,544 arena
+controls and 38 roulette transitions. Use `tools/verify-r105-battle.py`
+with `--r103-standing-wave 7` to check a recording of this route.
+
+The first six opponents reached zero in the order 2, 6, 3, 7, 5, 4.
+The script registered six at tick 50,499. A pickup restored HP from
+3 to 33 at 50,641. Both reinforcements took damage at 50,806. Fighter 9
+went from 10 HP to zero during a get-up at 51,656 and left the roster
+at 51,784. Gene survived with 1 HP and kept fighting. Fighter 8 had
+190 HP and both bosses had 615 HP each at the end.
+
+This verifies seven physical removals. Script credit for the last pair
+and an arena clear remain unverified on this route. The older clear
+recording used a different build. Its controls diverge before the second
+roulette confirmation on the current build.
+
+The full run on `f09eb8f1` passed 446 tests across 395 prepared modules
+and verified 11 Windows targets. It left 20 optional checks unselected.
+
+`f09eb8f1` 从新游戏连续运行到第 51,897 步，全程未重试，执行了
+18,657 条输入，66 次声音等待全部一致。与独立短回放逐项对照，
+4,612 条玩家状态、18,130 条敌人状态、3,544 条竞技场输入及 38 次轮盘变化
+均一致。用 `tools/verify-r105-battle.py` 的 `--r103-standing-wave 7`
+选项可以复核这条路线。
+
+前六名敌人的血量依次归零，编号为 2、6、3、7、5、4。第 50,499 步
+脚本确认六人被击败，第 50,641 步拾取道具，生命从 3 恢复到 33。
+第 50,806 步两名增援同时受击。第 51,656 步，9 号起身时从 10 血降到零，
+第 51,784 步退场。主角剩 1 血，仍能继续攻击。结束时 8 号剩 190 血，
+两名首领各剩 615 血。
+
+本次确认七名敌人退场。最后一对敌人的脚本计数和本路线清场仍待验证。
+旧版清场回放的输入在当前版本第二次确认轮盘招式之前已经出现分歧。
+
+`f09eb8f1` 的完整回归准备了 395 个模块，通过 446 项测试并核验
+11 个 Windows 构建目标。另有 20 项可选检查未运行。
+
 <a id="standing-gate-arena"></a>
 ## Street gate to arena opening / 街区开门与竞技场开局
 
