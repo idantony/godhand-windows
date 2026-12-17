@@ -860,7 +860,18 @@ changed files, complete tree digest and executable hash in each case.
 Prove reconstruction without the scratch directory. Exercise an unchanged
 build, one changed file, a same-size external edit, an extra file and a
 revert. Measure source writes separately from logs and executable storage.
+For focused regression tests, hold an OS writer lock through the last
+input check. Hash the game references and source inventory before and
+after testing. Verify the saved report contains a passing execution for
+every requested case. A link result or an empty selection proves nothing.
 Verify an ordinary build from an independent, uninstrumented snapshot.
+
+When two actors use the same resource with different dependencies, check
+the original model and texture selectors together. Verify both offsets in
+the user's data. Follow each dependency through its own initialization,
+sound, attachment and first movement calls. For effects that outlive a
+grab, preserve which validated call created the effect. Test release,
+a wrong room, a replaced resource and a mismatched body part separately.
 
 Deduplicate short searches by the exact emitted controller bytes. Include
 the executable, probe, encoder, seed files, timing tapes, profile and
