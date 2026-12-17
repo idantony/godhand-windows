@@ -118,7 +118,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
 }
 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
-enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000, CASE_EXHAUST=0x10000, CASE_REINFORCEMENT=0x20000, CASE_RANK3=0x40000 };
+enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000, CASE_EXHAUST=0x10000, CASE_REINFORCEMENT=0x20000, CASE_RANK3=0x40000, CASE_STREET=0x80000 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
 static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
@@ -132,7 +132,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int md2_fifth=(contact.counter&CASE_MD2_FIFTH)!=0;
  const int md2_exhaust=(contact.counter&CASE_EXHAUST)!=0;
  const int reinforcement=(contact.counter&CASE_REINFORCEMENT)!=0;
- contact.counter&=~(CASE_RANK3|CASE_REINFORCEMENT|CASE_EXHAUST|CASE_MD2_FIFTH|CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
+ const int street_test=(contact.counter&CASE_STREET)!=0;
+ contact.counter&=~(CASE_STREET|CASE_RANK3|CASE_REINFORCEMENT|CASE_EXHAUST|CASE_MD2_FIFTH|CASE_HEAT|CASE_INDIRECT|CASE_MIRROR|CASE_OBSCURED|CASE_RANK2|CASE_DIM|CASE_PLACED);
  const unsigned row=contact.row,power=contact.power,frame=contact.frame;
  const unsigned counter=contact.counter==CASE_6B?0:contact.counter;
  const int early_stun=contact.counter==5&&(row==0x2e0||row==0x2e8);
@@ -1172,6 +1173,28 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   m->original_call.release_previous=1;
   const gh_actor_motion saved_attack=*m;
   const uint32_t saved_frame=word(a+0x41c),saved_flags=word(a+0x3ac);
+  if(street_test&&frame==13){
+   /* Keep the actual registered MD0 owner and interrupted 50C sequence
+    * through the amplified CORE01 request and the next motion. */
+   const unsigned prior_room=b->entry.work->room;
+   const uint32_t old_cursor=word(a+0x430);
+   b->entry.work->room=0x101;
+   put(a+0x16d0,0x04200002);
+   gh_actor_motion_call grab={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&grab,m,&m->b,word(resource->bytes+0x50c),
+     word(resource->bytes+0x510),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&grab)&&grab.complete);
+   m->sequence_time=20;put(a+0x41c,0x41a00000);put(a+0x430,0x41a80000);
+   put(a+0x3ac,0x900);a[0x17b0]=15;a[0x17ca]=10;
+   C(gh_enemy_em00_critical_post(m->b.model));
+   m->original_call.candidate_offset+=4;C(!gh_enemy_em00_critical_post(m->b.model));
+   m->original_call.candidate_offset-=4;
+   put(a+0x17ac,73);C(!gh_enemy_em00_critical_post(m->b.model));put(a+0x17ac,74);
+   C(!arena_critical_voice(enemy,disc,elf,elfBytes));
+   a[0x17b0]=14;a[0x17ca]=9;
+   C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+   *m=saved_attack;put(a+0x41c,saved_frame);put(a+0x3ac,saved_flags);put(a+0x430,old_cursor);
+   put(a+0x16d0,0x24200002);b->entry.work->room=prior_room;
+  }
   gh_actor_motion_call second_attack={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&second_attack,m,&m->b,word(resource->bytes+0x150),
     word(resource->bytes+0x154),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&second_attack));
@@ -1199,10 +1222,17 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(!gh_game_mt_next_0030f348(&expected,&draw));
    if(!(draw%6))continue;
    C(!gh_game_mt_next_0030f348(&expected,&draw));
-   if(frame==15||(!(draw&7))==(frame==14))break;
+   int predicted=!(draw&7);
+   if(street_test){
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    predicted|=draw%3u==0;
+   }
+   if(frame==15||predicted==(frame==14))break;
   }
   expected=b->entry.init->random;
-  const unsigned fall_rank=frame==15?3:rank;
+  const unsigned fall_rank=frame==15||street_test?3:rank;
+  const unsigned fall_room=b->entry.work->room;
+  if(street_test){b->entry.work->room=0x101;put(a+0x16d0,0x04201002);}
   if(frame==15){put(a+0x16d0,0x24201002);put(a+0x16c4,2);}
   gh_enemy202_hit_call again={0};
   m->original_call.candidate_offset+=4;
@@ -1214,6 +1244,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     again.reacted==!!(draw%6)&&word(a+0x2f4)==(draw%6?0x10701u:0x901u)&&
     (word(a+0x548)>>16)==(draw%6?38:50)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   C(draw%6);
+  if(street_test){b->entry.work->room=fall_room;put(a+0x16d0,0x24201102);}
   if(frame==15)put(a+0x16c4,prior_mode);
   if(frame==15){
    m->sequence_time=13;put(a+0x41c,0x41500000);put(a+0x430,0x41600000);put(a+0x3ac,0x20c);
@@ -1239,14 +1270,25 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    put(a+0x2f4,0x10d01);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
    put(a+0x54c,0);put(a+0x17cc,0);put(a+0x16ec,0);a[0x17ca]=0;a[0x17b0]=0;
    const int recover=frame==14;
-   C(!gh_game_mt_next_0030f348(&expected,&draw)&&(!(draw&7))==recover);
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   int predicted=!(draw&7);
+   if(street_test){
+    b->entry.work->room=0x101;
+    put(a+0x16d0,0x04200002);
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    predicted|=draw%3u==0;
+   }
+   C(predicted==recover);
    gh_enemy202_hit_call landed={0};
-   const int rc=gh_enemy202_hit_0020a178(&landed,enemy,&player,rank,&pc);
+   const int rc=gh_enemy202_hit_0020a178(&landed,enemy,&player,fall_rank,&pc);
    if(rc)fprintf(stderr,"MD0 rise pc%X rc%d phase%u\n",pc,rc,landed.phase);
    C(!rc&&landed.phase==5&&landed.reacted==!recover&&word(a+0x2f4)==(recover?0x1401u:0x701u)&&
      (word(a+0x548)>>16)==(recover?38:26)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    C(gh_enemy_unarmed_rise_flip(enemy,&player)==recover);
-   puts("PASS MD0 reinforcement rise checks retained HP and one counter roll");
+   if(street_test){
+    b->entry.work->room=fall_room;
+    puts("PASS MD0 street grab, airborne contact and two rise rolls");
+   }else puts("PASS MD0 reinforcement rise checks retained HP and one counter roll");
   }
   put(a+0x548,74);put(a+0x16ec,0);a[0x17ca]=0;a[0x17b0]=0;
   expected=b->entry.init->random;

@@ -1617,14 +1617,22 @@ int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
 /* 271D5C is issued after the Take replaced the action. Check the actual
  * interrupted swing and committed HP loss before admitting direct CORE01.
  * Later sound updates hold the same resource, not the old actor state. */
+/* The same outgoing grab sequence can still own bit 100 when the hit
+ * sound is queued and again when Move enters the knockdown. */
+static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ return md0_attack_sample(m,p,0,1,half(p+0x3ac))||
+    arena_motion_sample(m,p,0x50c,10,4,0x900);
+}
+
 int gh_enemy_em00_critical_post(const gh_actor_model *model)
 {
  if(!model||!model->work||!model->motion_owner||
     !gh_enemy_entry_model_has_registered_resource(model)||!gh_enemy_entry_model_is_default_counter(model))return 0;
  const gh_enemy_entry *e=model->enemy_entry;
- /* The direct 271D5C CORE01 request also follows an interrupted MD0
-  * attack in R102. The live C1 row and the Take determine the cue. */
- if(model->work->room!=0x105&&model->work->room!=0x102)return 0;
+ /* 271D5C queues CORE01 while the interrupted MD0 attack is still
+  * bound. Require the same C1 and doubled Take on the return street. */
+ if(model->work->room!=0x105&&model->work->room!=0x102&&model->work->room!=0x101)return 0;
  const uint8_t *p=model->root.bytes;
  const gh_actor_motion *m=model->motion_owner;
  if(!p||p!=e->object.view.bytes||model->root.size<0x17cc)return 0;
@@ -1638,7 +1646,7 @@ int gh_enemy_em00_critical_post(const gh_actor_model *model)
     word(p+0x2f4)==0x701&&
     p[0x17b0]==15&&half(p+0x17ca)==10&&(half(p+0x3ac)&0x100u)&&
     registered_reaction_invocation(e,m,2u)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    md0_attack_sample(m,p,0,1,half(p+0x3ac));
+    md0_amplified_sample(m,p);
 }
 
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
@@ -2832,9 +2840,7 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
         arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))&&
       word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
       (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
-      /* 4B's 50C windup acquires SEQ100 after the early grab window. */
-      (md0_attack_sample(&enemy->motion.motion,p,0,1,half(p+0x3ac))||
-       arena_motion_sample(&enemy->motion.motion,p,0x50c,10,4,0x900))))&&
+      md0_amplified_sample(&enemy->motion.motion,p)))&&
     registered_triangle_take(enemy,p)&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
@@ -7379,8 +7385,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             rank==3&&live_arena_fall&&canonical_triangle&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
+        const int street_fall=rank==3&&live_arena_fall&&dependency==0x200&&
+            unarmed_street_fall(enemy,p,0x04201002u)&&
+            gh_actor_motion_registered_md0_wave_counter(&fall_motion->b)&&default_falling_sample(enemy,p);
         const int ordinary_fall=(live_arena_fall||clamped_md0_fall||fall_finish)&&canonical_triangle&&source==player&&
-            (rank==1||rank==2||pursuit_fall||(rank==3&&attached_airborne))&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
+            (rank==1||rank==2||pursuit_fall||street_fall||(rank==3&&attached_airborne))&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
             (behavior==0x04201002u||pursuit_fall||attached_airborne||(behavior==0x24201102u&&dependency==0x200&&
               enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
               registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&
@@ -7442,7 +7451,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
         /* 20B528 checks bit 8 even when 28FB88 just clamped HP to zero. */
-        const int unarmed_rise=(rank==1||(rank==2&&reinforcement_md0(enemy,p)))&&effect==0x12&&source==player&&
+        const int street_rise=rank==3&&dependency==0x200&&unarmed_street_fall(enemy,p,0x04200002u)&&
+            gh_actor_motion_registered_md0_wave_counter(&fall_motion->b);
+        const int unarmed_rise=(rank==1||street_rise||(rank==2&&reinforcement_md0(enemy,p)))&&effect==0x12&&source==player&&
             word(p+0x2f4)==0x10d01&&saved_hp<=half(p+0x548)&&
             registered_default_contact_owner(enemy,p,effect)&&unarmed_rise_sample(enemy,p);
         /* 43103C selects 20B644 for the same exchanged 227 during
