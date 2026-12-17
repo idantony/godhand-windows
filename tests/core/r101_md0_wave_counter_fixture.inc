@@ -60,6 +60,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x548,0x640064);
  uint8_t *score=enemy->entry.b.save.bytes+0x1c;const uint32_t old_score=word(score);
  memcpy(score,&(uint16_t){4000},2);
+ for(unsigned power=12;power<=24;power+=12)
  for(unsigned side=0;side<2;side++)for(unsigned bad=0;bad<5;bad++){
   init->random=expected;
   memcpy(p,saved,actor->view.size);
@@ -71,7 +72,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+fall),
     word(r.bytes+fall+4),0,5,2*(side^(bad==3)),1)&&
     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  put(p+0x548,(112u<<16)|148u);put(p+0x17ac,bad==0?148:124);put(p+0x17b4,12);
+  put(p+0x548,(112u<<16)|148u);put(p+0x17ac,bad==0?148:112+power);put(p+0x17b4,power);
   put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000000);put(p+0x5f0,0);put(p+0x17cc,0);
   put(p+0x3ac,0x20c);put(p+0x41c,0x41400000);put(p+0x430,0x41500000);m->sequence_time=bad==1?11:12;
   if(bad==2)m->original_call.release_previous=0;
@@ -84,6 +85,33 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
        move.frontier,move.substate67_stage,word(p+0x2f4));
    C(status&&move.frontier==0x26ef60&&m->motion.offset==word(r.bytes+0xb2c)&&
      m->sequence_offset==word(r.bytes+0xb30)&&m->flags==2u*(mirror&1u));
+  }
+  C(!memcmp(&init->random,&after,sizeof(after)));
+ }
+ /* 274FE8 can select the ordinary get-up. Retry the release
+  * without consuming a second B04/B14 selection. */
+ for(unsigned bad=0;bad<2;bad++){
+  init->random=expected;memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0xd01);p[0x17c3]=0;
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xabc),
+    word(r.bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(40u<<16)|148u);put(p+0x17ac,bad?64:52);put(p+0x17b4,12);
+  put(p+0x16d0,0x04200282);put(p+0x16d4,0x08000000);put(p+0x5b4,0);put(p+0x17cc,0);
+  put(p+0x3ac,0x218);put(p+0x41c,0x42580000);put(p+0x430,0x42580000);m->sequence_time=54;
+  p[0x570]=65;p[0x571]=1;put(p+0x574,2);release=(turn_release_probe){.pause=1};
+  gh_game_mt after=expected;gh_enemy202_move move={.stage=8};
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes));
+  if(bad)C(move.frontier==0x24c0f0&&!release.sentinel_calls);
+  else{
+   uint32_t draw;C(!gh_game_mt_next_0030f348(&after,&draw));
+   const unsigned getup=draw&1u?0xb04:0xb14;
+   C(move.frontier==0x306200&&release.sentinel_calls==1&&
+     move.substate67_motion.motion_offset==word(r.bytes+getup)&&
+     move.substate67_motion.candidate_offset==word(r.bytes+getup+4));
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&
+     move.frontier==0x306200&&release.sentinel_calls==2);
   }
   C(!memcmp(&init->random,&after,sizeof(after)));
  }

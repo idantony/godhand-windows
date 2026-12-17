@@ -1953,9 +1953,11 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
     (positive_hp(p)||(!half(p+0x54a)&&word(p+0x17b4)==10&&
       (half(p+0x2f4)==0x0801||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450))))&&
     ((!s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1)||
-     (s->runtime.entry->b.work->room==0x105&&positive_hp(p)&&word(p+0x17b4)==12&&
-      word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
-      (half(p+0x2f4)==0xd01||s->pending_ai_pc==0x257948)))))return 0;
+     (positive_hp(p)&&word(p+0x17b4)==12&&word(p+0x17ac)<=half(p+0x548)&&
+      (half(p+0x2f4)==0xd01||s->pending_ai_pc==0x257948)&&
+      ((s->runtime.entry->b.work->room==0x105&&word(p+0x17ac)==half(p+0x54a)+24u)||
+       (s->runtime.entry->b.work->room==0x101&&s->runtime.entry->request.entry_number==20&&
+        !s->enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)==half(p+0x54a)+12u))))))return 0;
  if(word(p+0x17b4)==10||(word(p+0x17b4)==80&&
      (half(p+0x2f4)==0x0d01||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948&&
       (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||
@@ -2027,7 +2029,8 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
  if(power==24){
     /* 20A4CC doubles the retained power. Only active Heat doubles
      * the HP debit again. ABC can outlive Heat, so use the recorded loss. */
-    return s->runtime.entry->b.work->room==0x105&&(prior==hp+power||prior==hp+2*power)&&
+    return ((s->runtime.entry->b.work->room==0x105&&(prior==hp+power||prior==hp+2*power))||
+        (north&&!s->enemy->entry.b.init->heat[0x10]&&prior==hp+power))&&
         prior<=half(p+0x548)&&
         !word(p+0x5f0)&&heat_category(s)>=2&&(flags==0x20c||flags==0x208)&&completed_fall_sample(m,p);
  }
@@ -2072,8 +2075,7 @@ static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
  if(!tail){
   if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7])return 0;
   if(!p[0x2f6]&&placed&&e->b.work->room==0x101)
-     return word(p+0x17b4)==12&&word(p+0x17ac)<=half(p+0x548)&&
-        completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
+     return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
   if(!p[0x2f6])return arena_md2_fall_flip(s,p)||
      (!placed&&word(p+0x17b4)==20&&word(p+0x17ac)==half(p+0x54a)&&
       (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
@@ -5745,7 +5747,14 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int md2_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
         p[0x2f6]==1&&!p[0x2f7]&&(half(p+0x3ac)&0x10u)&&registered_em0a_getup(s,p)&&
         completed_registered_motion_call(s,0,10,0);
-    const int md2_owner=md2_rise||md2_square||md2_counter||registered_em0a_locomotion_choice(s,p)||
+    /* On the final sample 2705D8 may have selected 0800 before
+     * 257948 runs 262AA8. B04/B14 still owns the SEQ 10 window. */
+    const int md2_after_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
+        word(p+0x2f4)==0x800&&p[0x436]&&half(p+0x3ac)==0x10&&
+        registered_em0a_recovery_tail(s,p)&&completed_interval_sample(s->runtime.motion,p,2)&&
+        completed_registered_motion_call(s,0,10,s->runtime.motion->flags)&&
+        (s->runtime.motion->flags&~2u)==0;
+    const int md2_owner=md2_rise||md2_after_rise||md2_square||md2_counter||registered_em0a_locomotion_choice(s,p)||
         (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em0a_locomotion_owner(s,p)&&
          registered_em0a_front_reaction(s,p)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3]));
     if(dependency!=0x20a||(room!=0x100&&!gate_em0a&&!arena_em0a&&!md2_owner))
