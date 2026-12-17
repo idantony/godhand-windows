@@ -10463,10 +10463,14 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     /* 23C168 dispatches by dependency, including an issued transformation
      * after the originating enemy has retired. After 2705D8 the current
      * selector may already belong to the next frame. */
-    const int devil=!enemy&&(s->pending_ai_pc==0x23b968||substate6c)&&dependency==0x220&&
-        half(p+0x2fe)==0x220&&stamp==0xff;
+    /* Both dependency tables (43AC50 and 43AEE0) map 220 and 221
+     * to the same one-draw 1D68/1D70 pair at 23C168 and 23CFF0. */
+    const int street=dependency==0x221&&runtime->entry->request.dependency_kind==dependency&&
+        word(p+0x1644)==0x01000000u&&registered_devil_resource(s);
+    const int devil=!enemy&&(s->pending_ai_pc==0x23b968||substate6c)&&
+        (dependency==0x220||street)&&half(p+0x2fe)==0x220&&stamp==0xff;
     if(!enemy&&!devil)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int registered_devil=devil&&registered_devil_resource(s);
+    const int registered_devil=street||(devil&&registered_devil_resource(s));
     if(registered_devil){
         const int post_choice=(s->substate67_stage>=ROOT_ROTATION&&s->substate67_stage<=CUE_SOUND)||
             (s->substate67_stage>=5&&s->substate67_stage<SELECT_MOTION);
