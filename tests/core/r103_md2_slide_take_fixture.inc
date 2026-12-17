@@ -46,7 +46,7 @@ static int check_r103_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor_bin
   memcpy(p+0x430,&(float){14},4);memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
   CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&(word(p+0x3ac)&0xffffu)==8);
  }
- uint32_t seeds[2]={1,2};
+ uint32_t seeds[2]={1,2},high_seeds[2]={0};
  if(fall){
   CHECK(p[0x17b8]==1&&!p[0x17c3]);
   memcpy(p+0x2f4,&(uint32_t){0x0701},4);
@@ -92,13 +92,23 @@ static int check_r103_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor_bin
    unsigned recover=landed?!(draw&7u):draw%6u==0;seeds[recover]=seed;found|=1u<<recover;
   }
   CHECK(found==3);
+  if(landed&&!getup){
+   /* Force a miss on the first roll. Only 20B668 may recover here. */
+   for(unsigned seed=1;seed<=1024&&(!high_seeds[0]||!high_seeds[1]);seed++){
+    gh_game_mt candidate;uint32_t first,second;
+    gh_game_mt_seed_0030f2b0(&candidate,seed);
+    CHECK(!gh_game_mt_next_0030f348(&candidate,&first)&&!gh_game_mt_next_0030f348(&candidate,&second));
+    if(first&7u)high_seeds[second%3u==0]=seed;
+   }
+   CHECK(high_seeds[0]&&high_seeds[1]);
+  }
  }
  memcpy(bound,p,actor->view.size);gh_actor_motion canonical=*m;
  gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
- for(unsigned rank=1;rank<=(fall?2u:1u);++rank)
+ for(unsigned rank=1;rank<=(landed&&!getup?3u:fall?2u:1u);++rank)
  for(unsigned repeat=0;repeat<=(unsigned)(landed&&!getup);++repeat)
- for(unsigned trial=0;trial<(ordinary?25u:getup?24u:fall?22u:16u);trial++){
+ for(unsigned trial=0;trial<(ordinary?25u:getup?24u:rank==3?24u:fall?22u:16u);trial++){
   const unsigned initial_hp=ordinary?50u:repeat?4u:getup?28u:landed?124u:fall?136u:148u;
   memcpy(p,bound,actor->view.size);*m=canonical;entry->resource=resource;entry->request=request;entry->published=1;
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;live.model->motion_owner=m;
@@ -127,10 +137,12 @@ static int check_r103_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor_bin
   if(trial==19)memcpy(p+0x3ac,&(uint16_t){getup==0xb0c?0x208:8},2);
   if(trial==20)m->motion.offset=m->original_call.motion_offset=word(resource.bytes+(ordinary?0x5e8:0x9a8));
   if(trial==21)m->b.borrowed_resource_handle=1;
-  if(trial==22)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(ordinary?0x5ec:getup==0xb14?0xb08:0xb18));
-  if(trial==23){if(ordinary)m->sequence_time+=1;else p[0x16d0]^=0x80;}
+  if(rank==3&&trial==22)m->sequence_time+=1;
+  if(rank==3&&trial==23)m->sequence_pending=1;
+  if(rank!=3&&trial==22)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(ordinary?0x5ec:getup==0xb14?0xb08:0xb18));
+  if(rank!=3&&trial==23){if(ordinary)m->sequence_time+=1;else p[0x16d0]^=0x80;}
   if(trial==24){m->sequence_time=34;memcpy(p+0x41c,&m->sequence_time,4);}
-  gh_game_mt_seed_0030f2b0(&init->random,seeds[trial==1||trial==2||trial==15]);gh_game_mt expected=init->random;uint32_t draw;
+  gh_game_mt_seed_0030f2b0(&init->random,(rank==3?high_seeds:seeds)[trial==1||trial==2||trial==15]);gh_game_mt expected=init->random;uint32_t draw;
   if(trial==2)memcpy(p+0x17cc,&(float){1},4);
   if(trial==15)memcpy(p+0x17cc,&(uint32_t){0x7fc00000},4);
   gh_enemy202_hit_call call={0};gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,rank,&pc);
@@ -158,6 +170,7 @@ static int check_r103_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor_bin
    if(getup)CHECK(!call.phase&&(word(p+0x548)>>16)==initial_hp);
    entry->initialize.model.occurrence=md;continue;
   }
+  if(rank==3)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   if(!airborne||trial!=2)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   CHECK(!status&&!pc&&call.phase==5&&!memcmp(&expected,&init->random,sizeof(expected)));
   const int recovered=trial==1||trial==15;
@@ -353,8 +366,8 @@ static int check_r103_corpse_take(gh_enemy_ems *owner,gh_game_init_state *init,u
  }
  CHECK(seeds[0]&&seeds[1]);
  /* Rank one for ordinary actors uses the existing broad SEQ8 branch.
-  * Probe the new C1 checks only for rank two. */
- for(unsigned rank=2;rank;rank--)for(unsigned trial=0;trial<(md2?19:rank==2?14:2);trial++){
+  * MD2 also takes a second grounded roll at rank three. */
+ for(unsigned rank=md2?3:2;rank;rank--)for(unsigned trial=0;trial<(md2?19:rank==2?14:2);trial++){
   memcpy(p,bound,n);*m=issued;entry->resource=resource;
   memcpy(body->bytes+0x4c,&(uint32_t){trial==10?11:12},4);
   if(trial==2)m->original_call.release_previous=0;
@@ -376,11 +389,12 @@ static int check_r103_corpse_take(gh_enemy_ems *owner,gh_game_init_state *init,u
   memcpy(before,p,n);
   gh_game_mt_seed_0030f2b0(&init->random,seeds[trial==1||trial==15]);
   gh_game_mt expected=init->random;uint32_t draw;gh_enemy202_hit_call hit={0};
-  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player,trial==13?3:rank,&pc);
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player,trial==13?(md2?4:3):rank,&pc);
   if(trial>=2&&trial!=14&&trial!=15){
    CHECK(status&&pc&&!hit.phase&&!memcmp(p,before,n)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }else{
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   if(rank==3)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    if(status)fprintf(stderr,"arena corpse stamp%u row%zX rank%u pc%08X phase%u\n",stamp,row,rank,pc,hit.phase);
    CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x0701&&!(word(p+0x548)>>16)&&
     !word(p+0x17ac)&&word(p+0x17b4)==12&&word(p+0x17a4)==12&&word(p+0x17a8)==12&&
@@ -401,7 +415,7 @@ static int check_r103_corpse_take(gh_enemy_ems *owner,gh_game_init_state *init,u
  memcpy(body->bytes,packet,sizeof(packet));init->hitarea_native->last_hit_actors[body->index]=old_source;init->random=random;
  for(unsigned i=0;i<live.model->part_count;i++)memcpy(live.model->parts[i].bytes,parts+i*0x220,0x220);
  free(save);free(parts);free(before);free(bound);free(saved);
- printf("PASS R103 arena corpse stamp%u row%zX ranks1/2 zero HP restart0701, MT 1+1+3, retry and %d refusals\n",stamp,row,md2?15:12);
+ printf("PASS R103 arena corpse stamp%u row%zX ranks1-%u zero HP restart0701, MT, retry and %d refusals\n",stamp,row,md2?3u:2u,md2?15:12);
  return 0;
 }
 

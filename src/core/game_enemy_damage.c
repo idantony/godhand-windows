@@ -2698,14 +2698,16 @@ static int registered_em00_heat_triangle(const gh_enemy_actor *enemy,const uint8
 static unsigned registered_r103_md2_reaction_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
- /* 20A7B8 selects identical mode-1 pressure for ranks one and two.
-  * Neither 20B960 nor 20DA18 reads rank. SEQ8 uses a different probe. */
- if((rank!=1&&rank!=2)||!enemy||!enemy->entry.object.view.bytes)return 0;
+ /* The grounded 20B630 path draws a second time at rank three.
+  * Require the sampled landing or death clip on that path. */
+ if(!rank||rank>3||!enemy||!enemy->entry.object.view.bytes)return 0;
  const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
  const gh_object_view *r=&entry->resource;
  const uint32_t action=word(p+0x2f4),behavior=word(p+0x16d0);
  const unsigned flags=half(p+0x3ac);
+ if(rank==3&&action!=0x10102&&
+    (action!=0x10701||flags!=0x218||!arena_motion_sample(m,p,0xabc,5,3,flags)))return 0;
  size_t row;unsigned blend,reaction;
  if(rank==1&&action==0x00071900u&&flags==8&&behavior==0x04200002u){
     row=0x9a8;blend=2;reaction=R103_MD2_SLIDE_GROUND;
