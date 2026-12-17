@@ -17,7 +17,7 @@ static int check_md1_ground_take(gh_enemy_actor *enemy,gh_title_player_view *pla
  CHECK(frames>43&&(rise||flags[13]==0x20c));
  unsigned count=0;
  for(unsigned t=0;t<frames;t++)if(flags[t]&8u){
-  for(unsigned rank=1;rank<=3;rank+=2)for(unsigned test=0;test<5;test++){
+  for(unsigned rank=1;rank<=5;rank+=rank==1?2:1)for(unsigned test=0;test<5;test++){
    const unsigned index=test==1;
    *m=clip;memcpy(p,saved,sizeof(saved));memcpy(init->heat,heat,sizeof(heat));init->random=input[index];
    if(rank==3)p[0x16d1]|=2;
@@ -35,7 +35,7 @@ static int check_md1_ground_take(gh_enemy_actor *enemy,gh_title_player_view *pla
    gh_game_mt expected=input[index];
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&((draw&7u)==0)==index);
    int counter=index;
-   if(rank==3){
+   if(rank>=3){
     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
     if(draw%3u==0)counter=1;
    }

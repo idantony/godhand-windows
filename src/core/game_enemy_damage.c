@@ -2163,12 +2163,11 @@ static int registered_em03_swing_sample(const gh_enemy_entry *entry,const gh_act
 /* 21FD50 advances from 4CC to 4E0 via the phase-4 and phase-6
  * calls. Each retains 276468's side with blend 2 and publishes a
  * three-interval SEQ. After Take, use the issued row, not the new mode. */
-static int registered_combo_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,
+static int registered_combo_rows(const gh_enemy_entry *entry,const gh_actor_motion *m,
     const uint8_t *p,unsigned action)
 {
  const unsigned flags=half(p+0x3ac);
- if(word(p+0x16d4)!=0x08000000u||
-    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+ if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     !registered_reaction_invocation(entry,m,2)||!gh_enemy_entry_model_has_registered_resource(m->b.model))return 0;
  return ((!action||action==0x51600)&&arena_motion_sample_flags(m,p,0x4cc,2,m->flags,3,flags))||
         ((!action||action==0x71600)&&arena_motion_sample_flags(m,p,0x4e0,2,m->flags,3,flags));
@@ -2177,7 +2176,13 @@ static int registered_combo_sample(const gh_enemy_entry *entry,const gh_actor_mo
 static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_actor_motion *m,
     const uint8_t *p,unsigned action)
 {
- return word(p+0x16d0)==0x04200002u&&registered_combo_sample(entry,m,p,action);
+ if(word(p+0x16d0)!=0x04200002u)return 0;
+ /* 21FD50 can still have 16D4:400 on the 4CC windup. The issued
+  * blend-2 row and SEQ900 survive 20A4CC until the timer pass. */
+ if(word(p+0x16d4)==0x08000400u)
+    return (!action||action==0x51600)&&!word(p+0x5fc)&&half(p+0x3ac)==0x900&&
+       registered_combo_rows(entry,m,p,0x51600);
+ return word(p+0x16d4)==0x08000000u&&registered_combo_rows(entry,m,p,action);
 }
 
 static int registered_363_swing_sample(const gh_enemy_entry *entry,
@@ -2232,13 +2237,11 @@ static int registered_em02_attack_sample(const gh_enemy_entry *entry,
     const gh_actor_motion *m,const uint8_t *p,unsigned action)
 {
  if(word(p+0x16d4)!=0x08000400u)
-    return registered_combo_sample(entry,m,p,action);
+    return word(p+0x16d4)==0x08000000u&&registered_combo_rows(entry,m,p,action);
  /* At the start of 21FD50's second strike 16D4:400 can still be
   * set. The issued 4CC pair and its blend, not that bit, identify
   * the interruption. Keep authenticating it through the post pass. */
- if((!action||action==0x51600u)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    registered_reaction_invocation(entry,m,2)&&gh_enemy_entry_model_has_registered_resource(m->b.model)&&
-    arena_motion_sample_flags(m,p,0x4cc,2,m->flags,3,half(p+0x3ac)))return 1;
+ if((!action||action==0x51600u)&&registered_combo_rows(entry,m,p,0x51600))return 1;
  return (!action||action==0x14700u)&&registered_363_swing_sample(entry,m,p);
 }
 
@@ -2512,6 +2515,10 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
  const int falling=state==0x701&&half(p+0x3ac)==0x900&&word(p+0x17b4)==24&&
     half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548);
  const int move=falling&&half(p+0x17ca)==9&&word(p+0x16d4)==0x08000000u;
+ if(word(p+0x16d4)==0x08000400u&&enemy->motion.motion.blend_frames==2)
+    return (state==0x51600||(falling&&half(p+0x17ca)==10))&&gh_enemy_timers_held_weapon(&enemy->timers)&&
+       registered_default_contact_profile(enemy,p,0x12,1)&&
+       registered_em03_combo_sample(&enemy->entry,&enemy->motion.motion,p,falling?0:state);
  if(word(p+0x16d4)==0x08000400u||(move&&enemy->motion.motion.blend_frames==3)){
     if(!gh_enemy_timers_held_weapon(&enemy->timers)||!registered_default_contact_profile(enemy,p,0x12,1)||
        !registered_em03_swing_sample(&enemy->entry,&enemy->motion.motion,p,move))return 0;
@@ -7257,7 +7264,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int finishing_swing=attached&&(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600);
     const int attached_swing=attached&&word(p+0x2f4)==0x14700;
     const int amplified_swing=attached_swing&&half(p+0x3ac)==0x900;
-    if(amplified_swing&&!call->phase&&half(p+0x17ca))return stop(frontier,0x20a178);
+    const int pending_combo=finishing_swing&&word(p+0x16d4)==0x08000400u;
+    if((amplified_swing||pending_combo)&&!call->phase&&half(p+0x17ca))return stop(frontier,0x20a178);
     const unsigned retake_power=(finishing_swing||amplified_swing)&&(half(p+0x3ac)&0x100u)?24u:12u;
     const unsigned retake_damage=heat_retake?24u:retake_power;
     /* At rank one these OM361 recoveries enter the ordinary D140
@@ -7269,7 +7277,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached_airborne=attached&&word(p+0x2f4)==0x10701&&half(p+0x3ac)==4&&
         (word(p+0x16d0)&~0x200u)==0x04201002u;
     const int attached_ground=attached&&(half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p);
-    const int attached_pressure=attached_step||attached_swing||attached_airborne||attached_ground||
+    /* 20B65C adds the second grounded roll for every rank >= 3. */
+    const int high_ground=rank>=3&&rank<=5&&attached_ground;
+    const int attached_pressure=attached_step||attached_swing||attached_airborne||attached_ground||pending_combo||
         (attached_hurt&&word(p+0x16d0)==0x04000002u);
     const int attached_fall=attached&&(word(p+0x2f4)==0x10701u||attached_ground);
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
@@ -7286,13 +7296,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int fall_finish=attached_airborne&&rank==3&&last_kick;
     if(attached&&word(p+0x2f4)==0x0701u&&
        (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2&&
-         !(rank==3&&(attached_ground||(half(p+0x3ac)==0x900&&word(p+0x17b4)==24))))))
+         !high_ground&&!(rank==3&&half(p+0x3ac)==0x900&&word(p+0x17b4)==24))))
         return stop(frontier,0x20a178);
     if(attached_guard&&(rank!=1||(call->phase&&call->effect!=effect)||
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
         return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==3&&attached_pressure)&&
+       ((rank!=2&&!(rank==3&&attached_pressure)&&!high_ground&&
          !(rank==1&&(heat_retake||finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
         (!finishing_swing&&!attached_step&&p[0x2f6]!=1)||
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
@@ -8124,7 +8134,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             rank==3&&live_arena_fall&&canonical_triangle&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
-        const int street_fall=rank==3&&live_arena_fall&&dependency==0x200&&
+        const int street_fall=rank>=3&&rank<=5&&live_arena_fall&&dependency==0x200&&
             unarmed_street_fall(enemy,p,0x04201002u)&&
             gh_actor_motion_registered_md0_wave_counter(&fall_motion->b)&&default_falling_sample(enemy,p);
         const int ordinary_fall=(live_arena_fall||clamped_md0_fall||fall_finish)&&canonical_triangle&&source==player&&
@@ -8193,7 +8203,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
         /* 20B528 checks bit 8 even when 28FB88 just clamped HP to zero. */
-        const int street_rise=rank==3&&dependency==0x200&&unarmed_street_fall(enemy,p,0x04200002u)&&
+        const int street_rise=rank>=3&&rank<=5&&dependency==0x200&&unarmed_street_fall(enemy,p,0x04200002u)&&
             gh_actor_motion_registered_md0_wave_counter(&fall_motion->b);
         const int unarmed_rise=(rank==1||street_rise||(rank==2&&reinforcement_md0(enemy,p)))&&effect==0x12&&source==player&&
             word(p+0x2f4)==0x10d01&&saved_hp<=half(p+0x548)&&

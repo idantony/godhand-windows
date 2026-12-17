@@ -1314,7 +1314,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    if(frame==15||predicted==(frame==14))break;
   }
   expected=b->entry.init->random;
-  const unsigned fall_rank=frame==15||street_test?3:rank;
+  const unsigned fall_rank=street_test&&frame==13?5:frame==15||street_test?3:rank;
   const unsigned fall_room=b->entry.work->room;
   if(street_test){b->entry.work->room=0x101;put(a+0x16d0,0x04201002);}
   if(frame==15){put(a+0x16d0,0x24201002);put(a+0x16c4,2);}
