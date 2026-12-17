@@ -946,6 +946,10 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
 static int card_front_stun_hit(const gh_enemy202_move *s,const uint8_t *p)
 {
  const unsigned power=word(p+0x17b4);
+ if(power==5&&s->enemy&&s->runtime.entry==&s->enemy->entry&&
+    s->runtime.motion==&s->enemy->motion.motion&&s->runtime.entry->b.work->room==0x101&&
+    gh_enemy_entry_model_is_placed_em27(s->runtime.motion->b.model)&&gh_enemy_entry_has_exchange_item(s->runtime.entry))
+    return word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17ac)<=half(p+0x548);
  const int interrupted=power==5&&((word(p+0x16d0)&0x80u)||
     (half(p+0x2f4)==0xf01&&p[0x2f6]>=8));
  return (power==6||interrupted)&&word(p+0x560)==0x3e3&&s->enemy&&
@@ -1209,7 +1213,8 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int boss_triangle=arena_boss&&triangle;
     /* 43DFE0 enters 24DBEC directly for the exchanged actor. A zero
      * variant keeps the room pickup and skips the weapon-drop draw. */
-    const int linked_front=triangle&&((word(p+0x17b4)==12&&!p[0x2f7]&&
+    const int linked_front=triangle&&((word(p+0x17b4)==5&&card_front_stun_hit(s,p))||
+        (word(p+0x17b4)==12&&!p[0x2f7]&&
         (r102_armed_em27(s->enemy,p)||gh_enemy_em27_unarmed_exchange(s->enemy))&&
         registered_exchanged_pickup_owner(s,p))||
         registered_balcony_unarmed(s,p)||(work->room==0x101&&

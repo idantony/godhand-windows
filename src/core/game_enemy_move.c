@@ -1420,7 +1420,9 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             /* 268508 releases the actor's marker even after 25ED00
              * has replaced its hit reaction and HP has reached zero. */
             const int card=registered_em27_stun_owner(s,p)||
-                (timer<=0&&(flags&0x80u)&&registered_balcony_unarmed(s,p));
+                (timer<=0&&(flags&0x80u)&&(registered_balcony_unarmed(s,p)||
+                 (work->room==0x101&&gh_enemy_entry_model_is_placed_em27(&actor->entry->initialize.model.model)&&
+                  gh_enemy_entry_has_exchange_item(actor->entry))));
             const int transformed=registered_transform_stun_owner(s,p);
             if(!transformed&&!md2&&!arena&&!boss&&!card&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
                 return stop(s,timer>0?0x306900:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -2279,6 +2281,7 @@ static int registered_devil_recoil_motion(const gh_enemy202_move *);
 static int registered_transform_flip(const gh_enemy202_move *,const uint8_t *);
 static int registered_md1_wall_motion(const gh_enemy202_move *,const uint8_t *);
 static int registered_arena_wall_motion(const gh_enemy202_move *,const uint8_t *);
+static int street_md2_wall(const gh_enemy202_move *,const uint8_t *);
 static int recoil_ground_sample(const gh_enemy202_move *);
 
 /* The two 560 landing records are identical except for frame (1 or 20).
@@ -2292,7 +2295,7 @@ static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint
         if(s->pending_ai_pc!=0x2508d8||(p[0x2f6]!=3&&p[0x2f6]!=5))return NULL;
         /* 2508D8 releases its wait in the arena. Authenticate the live
          * wall clip and completed 2A8578 call on that path. */
-        if(registered_arena_wall_motion(s,p)){
+        if(registered_arena_wall_motion(s,p)||street_md2_wall(s,p)){
             if(!recoil_ground_sample(s))return NULL;
         }else if(!s->wait_resource.owner||!registered_md1_wall_motion(s,p))return NULL;
     }else if(!s->wait_resource.owner||!registered_devil_recoil_motion(s))return NULL;

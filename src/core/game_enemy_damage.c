@@ -3434,6 +3434,27 @@ static int card_stun_activation_clip(const gh_enemy_actor *enemy,const uint8_t *
 /* 21A654 selects 18C/19C for the long unarmed attack. The sampled
  * recovery interval and its original C1 survive 20C8D8 writing 0101.
  * Authenticate that same Take for the later stun and impact calls. */
+/* The placed EM27 retains its own exchanged item. 114120 can
+ * interrupt 234D30 after the critical interval, including SEQ01. */
+static int placed_em27_activation(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const uint8_t *p=e->object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!e->b.work||e->b.work->room!=0x101||!gh_enemy_entry_model_is_placed_em27(&e->initialize.model.model)||
+    !gh_enemy_entry_has_exchange_item(e)||!registered_em27_contact_owner(enemy,p)||!centered_heat_give(player)||
+    !owned_reaction_invocation(enemy)||word(p+0x16d0)!=0x04200a02u||
+    word(p+0x16d4)!=0x08000000u||!half(p+0x54a))return 0;
+ const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
+ const int post=action==0x101&&word(p+0x17b4)==5&&
+     word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17ac)<=half(p+0x548);
+ if((action==0x11600u||post)&&m->motion.frames==96)
+    return !flags&&m->sequence_time>60&&m->sequence_time<96&&
+        arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,0);
+ return (action==0x14b00u||post)&&m->motion.frames==61&&m->sequence_time>25&&
+    m->sequence_time<44&&flags<=1&&arena_motion_sample_pair(m,p,0x50c,0x514,10,m->flags,4,flags);
+}
+
 static int registered_default_heat_activation(const gh_enemy_actor *enemy,
     const gh_title_player_view *player)
 {
@@ -3448,6 +3469,7 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
         if(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5)return 0;
     }
     if(enemy->entry.request.dependency_kind==0x203)return registered_em03_attached_sample(enemy,p,0x2a);
+    if(word(p+0x564)==0x227&&placed_em27_activation(enemy,player))return 1;
     if(word(p+0x564)==0x227)return registered_em27_contact_owner(enemy,p)&&centered_heat_give(player)&&
         m->b.model->motion_owner==m&&
         ((word(p+0x2f4)==0x11600u||(balcony&&word(p+0x2f4)==0x11500u))?em27_activation_clip(m->b.model):
@@ -7367,7 +7389,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return stop(frontier,0x20a178);
     const int card_activation=default_activation&&!balcony_activation&&word(p+0x564)==0x227&&
         enemy->entry.request.entry_number==9;
-    const int em27_activation=balcony_activation||card_activation;
+    const int placed_activation=default_activation&&word(p+0x564)==0x227&&placed_em27_activation(enemy,player);
+    if(placed_activation&&call->phase<5&&(rank!=5||(word(p+0x2f4)!=0x14b00u&&word(p+0x2f4)!=0x11600u)||
+       !(number(p+0x17cc)<=0)||word(p+0x16e8)>(call->phase<3?195u:200u)))return stop(frontier,0x20a178);
+    const int em27_activation=balcony_activation||card_activation||placed_activation;
     const int stun_activation=card_activation&&rank==5&&word(p+0x2f4)==0x10f01u&&
         (call->phase>=2||word(p+0x17ac)!=half(p+0x54a))&&
         card_stun_activation_clip(enemy,p)&&word(p+0x17b4)==(call->phase<3?6u:5u)&&
@@ -7379,7 +7404,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * Keep unverified pressure, armor and lethal paths before the HP write. */
     if(balcony_activation&&call->phase<5&&(rank!=5||
        word(p+0x16e8)>(call->phase<3?195u:200u)))return stop(frontier,0x20a178);
-    if(default_activation&&call->phase<5&&(!rank||(rank>2&&!stun_activation&&!balcony_activation)||p[0x2f6]!=1||
+    if(default_activation&&call->phase<5&&(!rank||(rank>2&&!stun_activation&&!balcony_activation&&!placed_activation)||p[0x2f6]!=1||
        !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
        (call->phase<3?half(p+0x54a)<=5:(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||
         word(p+0x17b4)!=5))))return stop(frontier,0x20a178);

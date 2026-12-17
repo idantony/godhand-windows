@@ -461,11 +461,13 @@ int gh_actor_motion_registered_em0a_resource(const gh_actor_motion_bindings *b)
 
 int gh_actor_motion_registered_em0a_wall_clip(const gh_actor_motion_bindings *b,size_t motion,size_t sequence)
 {
- if(!b||!b->work||b->work->room!=0x100||!b->model||
-    !b->model->root.bytes||b->model->root.size<0x17c4)return 0;
+ if(!b||!b->work||!b->model||!b->model->root.bytes||b->model->root.size<0x17c4)return 0;
  const uint8_t *p=b->model->root.bytes;
- if(half(p+0x2f4)!=0x0401||p[0x2f6]<2||p[0x2f6]>5||p[0x2f7]>1||
-    !half(p+0x54a)||rd(p+0x17b4)!=80||!gh_actor_motion_registered_em0a_resource(b))return 0;
+ const int live=b->work->room==0x100&&half(p+0x54a)&&rd(p+0x17b4)==80;
+ const int lethal=b->work->room==0x101&&!half(p+0x54a)&&rd(p+0x17b4)==5&&
+    rd(p+0x17ac)&&rd(p+0x17ac)<=5&&p[0x17c3]<=1&&!rd(p+0x6ec);
+ if((!live&&!lethal)||half(p+0x2f4)!=0x0401||p[0x2f6]<2||p[0x2f6]>5||
+    p[0x2f7]>1||!gh_actor_motion_registered_em0a_resource(b))return 0;
  static const size_t rows[2][2]={{0x578,0x59c},{0x584,0x5a8}};
  const size_t row=rows[p[0x2f6]>=4][p[0x2f7]];
  return motion==rd(b->resource+row)&&sequence==rd(b->resource+row+4);

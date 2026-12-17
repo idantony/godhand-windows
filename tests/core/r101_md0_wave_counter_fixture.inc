@@ -1,3 +1,14 @@
+static void north_activation_packet(uint8_t *raw,gh_hitarea_object *take)
+{
+ put(raw+0x2f4,0x10800);put(raw+0x15f4,16);raw[0x1684]=1;
+ for(unsigned side=0;side<2;side++){
+  put(raw+0x1660+side*4,0x17);put(raw+0x1668+side*4,5);
+  put(raw+0x1670+side*4,0x2a);put(raw+0x1678+side*4,0);
+  memcpy(raw+0x1680+side*2,&(uint16_t){10},2);
+ }
+ put(take->bytes+0x44,0x2a000a);put(take->bytes+0x4c,5);
+}
+
 /* 21D194's alternate C1 keeps the 8E4 motion but emits a different
  * EST. An EST from the other sequence must not authenticate on retry. */
 static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
@@ -216,13 +227,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  /* Give2A retains power five on both sides of SEQ100. The lethal
   * arm takes 20BC2C directly and the other reaches the standing hit. */
  uint8_t heat_save[sizeof(init->heat)];memcpy(heat_save,init->heat,sizeof(heat_save));
- put(raw+0x2f4,0x10800);put(raw+0x15f4,16);raw[0x1684]=1;
- for(unsigned side=0;side<2;side++){
-  put(raw+0x1660+side*4,0x17);put(raw+0x1668+side*4,5);
-  put(raw+0x1670+side*4,0x2a);put(raw+0x1678+side*4,0);
-  memcpy(raw+0x1680+side*2,&(uint16_t){10},2);
- }
- put(take.bytes+0x44,0x2a000a);put(take.bytes+0x4c,5);
+ north_activation_packet(raw,&take);
  for(unsigned critical=0;critical<2;critical++)for(unsigned lethal=0;lethal<2;lethal++)
  for(unsigned fault=0;fault<7;fault++){
   const unsigned hp=lethal?4:16;
@@ -263,6 +268,23 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   C(!memcmp(&init->random,&expected,sizeof(expected)));
  }
  memcpy(init->heat,heat_save,sizeof(heat_save));
+ /* Both wall faces retain the clamped lethal Give2A. Rebind 578/59C
+  * on impact and 584/5A8 on landing without crossing the two rows. */
+ for(unsigned face=0;face<2;face++)for(unsigned land=0;land<2;land++){
+  memcpy(p,saved,actor->view.size);
+  put(p+0x548,148);put(p+0x17ac,4);put(p+0x17b4,5);
+  put(p+0x2f4,0x401u|((land?4u:2u)<<16)|(face<<24));p[0x17c3]=0;
+  const unsigned row_id=(face?0x59c:0x578)+12*land;
+  const unsigned other=(face?0x578:0x59c)+12*land;
+  const unsigned motion=word(r.bytes+row_id),seq=word(r.bytes+row_id+4);
+  C(gh_actor_motion_registered_em0a_wall_clip(&mb,motion,seq));
+  C(!gh_actor_motion_registered_em0a_wall_clip(&mb,word(r.bytes+other),word(r.bytes+other+4)));
+  C(!gh_actor_motion_registered_em0a_wall_clip(&mb,motion,word(r.bytes+other+4)));
+  p[0x2f6]++;
+  C(gh_actor_motion_registered_em0a_wall_clip(&mb,motion,seq));
+  put(p+0x17ac,6);C(!gh_actor_motion_registered_em0a_wall_clip(&mb,motion,seq));
+  put(p+0x17ac,4);put(p+0x548,(1u<<16)|148u);C(!gh_actor_motion_registered_em0a_wall_clip(&mb,motion,seq));
+ }
  enemy->hitareas.units[0]=old_take;
  for(unsigned i=0;i<5;i++)C(!gh_hitarea_shapes_abort_object(give+i,&pc)&&
    !gh_hitarea_object_release_empty_001fe278(give+i,&pc));
@@ -508,6 +530,41 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
     gh_enemy_entry_has_exchange_item(entry)&&!memcmp(&init->random,&after,sizeof(after)));
   if(!hit)C(gh_enemy_em27_counter_sample(enemy,p));
   C(!gh_enemy202_hit_0020a178(&kick,enemy,&player,5,&pc)&&!memcmp(&init->random,&after,sizeof(after)));
+ }
+ /* 114120 hits the exchanged MD0 while the grab or combo still owns
+  * the last sample. The pressure rise and damage must run only once. */
+ north_activation_packet(raw,&take);
+ for(unsigned sample=0;sample<3;sample++)for(unsigned mirror=0;mirror<2;mirror++)
+ for(unsigned fault=0;fault<6;fault++){
+  init->random=expected;memcpy(init->heat,old_heat,sizeof(old_heat));init->heat[0x10]=1;
+  memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  const unsigned row_id=sample==2?0x138:0x50c;
+  put(p+0x2f4,sample==2?0x11600:0x14b00);p[0x17c3]=(uint8_t)mirror;
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),
+    word(r.bytes+row_id+8),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(166u<<16)|322u);put(p+0x54c,0);put(p+0x17ac,166);put(p+0x17b4,12);
+  put(p+0x16d0,0x04200a02);put(p+0x16d4,0x08000000);put(p+0x6ec,0);
+  put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x17cc,0);put(p+0x1734,0);put(p+0x1740,0);
+  put(p+0x3ac,sample==0);m->sequence_time=sample==0?26.999998f:sample==1?42.f:74.4f;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1.5f},4);
+  if(fault==1)put(p+0x560,0x3e3);
+  if(fault==2)m->original_call.candidate_offset-=4;
+  if(fault==3)put(p+0x3ac,sample!=0);
+  if(fault==4)put(p+0x16e8,196);
+  put(raw+0x1674,fault==5?0:0x2a);
+  gh_enemy202_hit_call wave={0};pc=0;
+  int rc=gh_enemy202_hit_0020a178(&wave,enemy,&player,5,&pc);
+  if(!!rc!=!!fault)fprintf(stderr,"NORTH_WAVE row%X m%u bad%u pc%X phase%u hp%u state%X\n",
+    row_id,mirror,fault,pc,wave.phase,word(p+0x548)>>16,word(p+0x2f4));
+  if(fault)C(rc&&!wave.phase&&(word(p+0x548)>>16)==166&&word(p+0x16e8)==(fault==4?196u:100u));
+  else{
+   C(!rc&&wave.phase==5&&wave.reacted&&wave.effect==0x2a&&word(p+0x2f4)==0x101);
+   C(!gh_enemy202_hit_0020a178(&wave,enemy,&player,5,&pc)&&gh_enemy_em27_activation_take(enemy,p,&player));
+   C(word(p+0x17ac)==166&&word(p+0x17b4)==5&&(word(p+0x548)>>16)==161&&word(p+0x16e8)==105);
+  }
+  C(!memcmp(&init->random,&expected,sizeof(expected)));
  }
  init->random=expected;memcpy(init->heat,old_heat,sizeof(old_heat));enemy->hitareas.units[0]=original_take;
  C(!gh_hitarea_shapes_abort_object(give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));

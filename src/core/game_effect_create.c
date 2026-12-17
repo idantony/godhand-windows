@@ -272,6 +272,13 @@ static int registered_card_stun_actor(const gh_actor_model *model,const gh_title
  /* The marker remains attached after the damage ledger is replaced.
   * Its identity comes from the live registered part, like the twin's. */
  return (gh_effect_registered_r101_em27_short_owner(model,actor)||
+    (model&&model->work&&model->work->room==0x101&&model->motion_owner&&
+     gh_enemy_entry_model_is_placed_em27(model)&&actor==&model->enemy_entry->object.view&&
+     actor->size>=0x17d0&&actor->bytes==model->root.bytes&&w(actor->bytes+0x564)==0x227&&
+     gh_enemy_entry_has_exchange_item(model->enemy_entry)&&
+     ((w(actor->bytes+0x16d0)&0x80u)||(street_stun_recoil(model,actor->bytes)&&
+       w(actor->bytes+0x17b4)==5&&h(actor->bytes+0x54a)&&
+       w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+5u&&w(actor->bytes+0x17ac)<=h(actor->bytes+0x548))))||
     (gh_enemy_entry_model_is_r103_balcony(model)&&actor==&model->enemy_entry->object.view)||
     /* 258290 drops OM363 before the stun marker is released. Its part
      * still belongs to the same registered MD0, independent of the OM. */
@@ -410,13 +417,24 @@ static int registered_arena_wall_owner(const gh_actor_model *model,const gh_titl
     !actor->bytes[0x54a]&&!actor->bytes[0x54b]&&w(actor->bytes+0x17b4)==80;
 }
 
+static int street_md2_root_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ return model&&model->work&&model->work->room==0x101&&actor&&actor->bytes&&actor->size>=0x17c4&&
+    model->root.bytes==actor->bytes&&gh_enemy_entry_model_has_registered_resource(model)&&
+    actor==&model->enemy_entry->object.view&&model->enemy_entry->request.dependency_kind==0x20a&&
+    w(actor->bytes+0x564)==0x20a&&!h(actor->bytes+0x54a)&&w(actor->bytes+0x17b4)==5&&
+    w(actor->bytes+0x17ac)&&w(actor->bytes+0x17ac)<=5;
+}
+
 /* 2515DC and 2519DC bind the actor's own C1. The first face uses the
  * four root emitters of 58:1, while the other face and landings use 58:2. */
 static int transform_root_source(const gh_actor_model *model,const gh_effect_create_request *request)
 {
  if(!request||request->bank!=0x58||request->mode!=-1||request->selector!=-1||!model)return 0;
  const gh_actor_motion *motion=model->motion_owner;
- if((registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion))||
+ if((street_md2_root_owner(model,request->actor)&&motion&&motion->b.model==model&&
+     gh_actor_motion_registered_em0a_wall_clip(&motion->b,motion->motion.offset,motion->sequence_offset))||
+    (registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion))||
     (registered_arena_wall_owner(model,request->actor)&&motion&&motion->b.model==model&&
      gh_actor_motion_bound_arena_wall(motion))){
   const uint8_t *root=model->root.bytes;
@@ -4071,7 +4089,7 @@ static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index
 {
  if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
     v->actor!=v->selector||(!transform_recoil_effect_owner(v->model,v->actor,0)&&
-       !registered_arena_wall_owner(v->model,v->actor)&&
+       !registered_arena_wall_owner(v->model,v->actor)&&!street_md2_root_owner(v->model,v->actor)&&
        !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||
     v->record.size!=0x2f0||v->payload[0x1ec]||w(v->payload+0x110)!=UINT32_MAX)return 0;
  gh_effect_view est;
