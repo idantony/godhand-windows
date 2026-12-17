@@ -73,14 +73,15 @@ int gh_enemy_entry_model_is_r103_balcony(const gh_actor_model *model)
     entry->request.appearance==10&&model->root.bytes[0x1650]==10&&gh_enemy_entry_has_exchange_item(entry);
 }
 
-/* Both placements request EM00 on MD0. Registration checks the actual
+/* These placements request EM00 on MD0. Registration checks the actual
  * stamp, slot, runtime exchange to EM27 and retained MD resource. */
 int gh_enemy_entry_model_is_placed_em27(const gh_actor_model *model)
 {
  if(!model||!model->work||!gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const unsigned stamp=entry->request.entry_number;
- const int placed=(model->work->room==0x105&&stamp==2&&entry->resource.file_extent>=0x140)||
+ const int placed=(model->work->room==0x101&&stamp==21&&entry->resource.file_extent>=0x540)||
+    (model->work->room==0x105&&stamp==2&&entry->resource.file_extent>=0x140)||
     (model->work->room==0x102&&stamp==4&&entry->resource.file_extent>=0x150);
  return placed&&entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
     entry->request.dependency_flags==1&&!entry->request.flags&&

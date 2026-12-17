@@ -3239,13 +3239,26 @@ static int stride_wrapped(const gh_actor_motion *m,const uint8_t *p,unsigned fra
 enum { PARTNER_CHOOSE=242 };
 static int registered_linked_partner(const gh_enemy202_move *,const uint8_t *,int);
 
-static int balcony_stride_return(const gh_enemy202_move *s,const uint8_t *p)
+/* TXE0 keeps the unarmed MD0 owner and initial appearance. Validate
+ * the model and resource against the original registered placement. */
+static int registered_em27_default_placement(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!s->enemy||!s->runtime.entry||!s->runtime.motion||s->runtime.motion!=&s->enemy->motion.motion||
+       !registered_em27_resource_owner(s,p)||p[0x2f7]>(s->pending_ai_pc==0x213ea8?1u:0u)||
+       word(p+0x6ec)||gh_enemy_timers_held_weapon(&s->enemy->timers)||
+       gh_enemy_timers_room_weapon(&s->enemy->timers))return 0;
+    return !word(p+0x6f0)&&!word(p+0x708)&&positive_hp(p)&&p[0x17c3]<=1&&
+        gh_enemy_entry_model_is_placed_em27(s->runtime.motion->b.model);
+}
+
+static int exchanged_stride_return(const gh_enemy202_move *s,const uint8_t *p)
 {
     const unsigned stage=s->substate67_stage;
     const uint32_t action=word(p+0x2f4);
     if((s->pending_ai_pc!=0x2130c8&&s->pending_ai_pc!=0x213710&&
         s->pending_ai_pc!=0x213ea8&&s->pending_ai_pc!=0x2147d0)||
-       p[0x17c3]>1||p[0x1864]>1||!registered_balcony_unarmed(s,p)||
+       p[0x17c3]>1||p[0x1864]>1||
+       !(registered_balcony_unarmed(s,p)||registered_em27_default_placement(s,p))||
        !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
     switch(s->pending_ai_pc){
     case 0x2130c8:
@@ -3259,7 +3272,8 @@ static int balcony_stride_return(const gh_enemy202_move *s,const uint8_t *p)
         if(!bound_recovery_row(s,0xb8))return 0;
         if(!action)return (stage==207||stage==209)&&stride_wrapped(s->runtime.motion,p,70);
         return (action==0x10700||action==0x1010700)&&
-            ((stage==203&&stride_wrapped(s->runtime.motion,p,70))||
+            ((stage==209&&registered_em27_default_placement(s,p))||
+             (stage==203&&stride_wrapped(s->runtime.motion,p,70))||
              (stage==207&&!p[0x2f7]&&number(word(p+0x618))>9.0f));
     case 0x2147d0:
         if(!stride_wrapped(s->runtime.motion,p,83))return 0;
@@ -3268,6 +3282,27 @@ static int balcony_stride_return(const gh_enemy202_move *s,const uint8_t *p)
             bound_recovery_row(s,gh_enemy_sidestep_row(0x227,p[0x2f7]^p[0x17c3],0));
     default:return 0;
     }
+}
+
+/* 211C08 uses 98 at rest and B0 when turning. 20FBB8 uses the
+ * same initial row, with a different blend. A stale entry call
+ * cannot stand in for an idle update at 262AA8. */
+static int registered_em27_default_idle(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->pending_ai_pc==0x211c08&&!half(p+0x2f4)&&registered_em27_default_placement(s,p)&&
+        completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+        ((p[0x2f6]==1&&bound_recovery_row(s,0x98))||(p[0x2f6]==3&&bound_recovery_row(s,0xb0)));
+}
+
+/* 213794 starts C0/C4 with the selected mirror and a ten-frame
+ * blend. The near path can change mode at stage 78 before calling
+ * 262AA8 at 79. The running clip still owns the later decision. */
+static int registered_em27_default_approach(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x213710||!registered_em27_default_placement(s,p))return 0;
+    if(word(p+0x2f4)==0x600&&(!s->substate67_stage||s->substate67_stage==72))return 1;
+    if(word(p+0x2f4)!=0x10600&&!(word(p+0x2f4)==0x600&&s->substate67_stage==73))return 0;
+    return completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_recovery_row(s,0xc0);
 }
 
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
@@ -3428,8 +3463,14 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     /* 2141EC may choose again after 214184 already returned the actor to idle. */
     const int r101_em27_run_tail=r101_arena_em27(work,p)&&s->pending_ai_pc==0x213ea8&&
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
+    /* 20FBB8 resolves the appearance-zero draw before calling 2705D8.
+     * At stage 93 the entry 98/9C still owns the actor. Retrying here
+     * must not repeat the draw or substitute the later 414 exit. */
+    const int exchanged_entry=dependency==0x227&&s->pending_ai_pc==0x20fbb8&&
+        s->substate67_stage==93&&word(p+0x2f4)==0x20100u&&registered_em27_default_placement(s,p)&&
+        completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&bound_recovery_row(s,0x98);
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
-        !r101_em27_run_tail&&!linked_turn_return&&
+        !r101_em27_run_tail&&!exchanged_entry&&!linked_turn_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
         !(s->pending_ai_pc==0x2580b8&&p[0x2f6]==9&&registered_card_stun_motion(s,p))&&
@@ -3441,7 +3482,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
-        !balcony_return&&!balcony_stride_return(s,p)&&!r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_scenery_6b&&!r101_gate_guard&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
+        !balcony_return&&!exchanged_stride_return(s,p)&&!r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_scenery_6b&&!r101_gate_guard&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!r200)
         return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
     float escape=number(word(p+0x16c0)),override=number(word(p+0x1734));
@@ -4725,7 +4766,8 @@ static int registered_exchanged_grab_owner(const gh_enemy202_move *s,const uint8
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
  const gh_enemy_timers *t=s->runtime.timers;
  const int street=gh_effect_registered_r101_em27_short_owner(m->b.model,&e->object.view);
- return (balcony||street||e->b.work->room==0x102)&&e->request.dependency_kind==0x200&&e->request.dependency_flags==1&&
+ return (balcony||street||e->b.work->room==0x102||registered_em27_default_placement(s,p))&&
+    e->request.dependency_kind==0x200&&e->request.dependency_flags==1&&
     e->initialize.model.occurrence==0&&word(p+0x1648)==0x200&&word(p+0x164c)==1&&
     (word(p+0x16c4)==0||word(p+0x16c4)==2)&&!word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec)&&
     t&&!t->held&&!t->room_weapon_factory&&!t->room_weapon_handle&&!t->room_weapon_stage&&
@@ -5536,7 +5578,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&p[0x17c3]<=1&&
         registered_balcony_unarmed(s,p)&&bound_recovery_row(s,0x39c)&&
         completed_registered_motion_call(s,0,3,2u*p[0x17c3]);
-    const int balcony_retry=balcony_stride_return(s,p)||
+    const int balcony_retry=exchanged_stride_return(s,p)||
         (s->pending_ai_pc==0x214de0&&s->substate67_stage==244&&half(p+0x2f4)==0xa00&&
          p[0x2f6]==1&&p[0x2f7]<=1&&p[0x17c3]<=1&&registered_balcony_unarmed(s,p)&&
          completed_default_evade(s));
@@ -5564,6 +5606,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         positive_hp(p)&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
         s->runtime.motion->flags==2u*p[0x17c3];
     const int arena_em27=r101_arena_em27(enemy->b.entry.work,p)||r103_balcony_movement(s,p)||balcony_rise||
+        (word(p+0x564)==0x227&&registered_em27_default_idle(s,p))||
         balcony_retry||balcony_front||balcony_rear||
         balcony_guard||balcony_tail||(s->substate67_stage==169&&registered_em27_attack_sample(s,p));
     /* The gate actors keep their approach route after the override timer
@@ -6305,7 +6348,8 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         case 0x227:
             if(!r105_exchanged_enemy(room_work,p)&&
                !r101_scenery_enemy(room_work,p)&&!r101_gate_exchanged_enemy(room_work,p)&&
-               !r102_east_em27(room_work,p)&&!r101_arena_em27(room_work,p)&&!r103_balcony_movement(s,p))
+               !r102_east_em27(room_work,p)&&!r101_arena_em27(room_work,p)&&!r103_balcony_movement(s,p)&&
+               !registered_em27_default_placement(s,p))
                 return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             /* EM27 uses the default original clip pair. */
             offset=0x98;
@@ -6525,6 +6569,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     r101_scenery_enemy(room_work,p)||r101_gate_exchanged_enemy(room_work,p)||r102_area11_em02(room_work,p)||
                     r102_gate_reinforcement(room_work,p)||
                     r105_opening_enemy(room_work,p)||r102_east_em27(room_work,p)||r101_arena_em27(room_work,p)||r103_balcony_movement(s,p)||
+                    (dependency==0x227&&registered_em27_default_idle(s,p))||
                     r105_gate_approach(actor_state->entry->b.work,p)||
                     (dependency==0x200&&actor_state->entry->b.work->room==0x100&&distance<=144.0f)){
                     status=continue_ordinary_00212670(s,p,distance);
@@ -8293,6 +8338,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
          (p[0x2f6]?registered_md1_approach_call(s,p):registered_md1_unarmed_walk(s,p)));
     const int equipped_em02=em02_equipped_approach(s,p,0x600,0);
     const int canonical_approach=md2_approach||registered_unarmed_em00_approach(s,p)||equipped_em02||
+        (dependency==0x227&&registered_em27_default_approach(s,p))||
         registered_md4_approach(s,p)||registered_em02_pursuit_step(s,p,0x600);
     if(registered_unarmed_em00_choice_owner(s,p)&&!canonical_approach)
         return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);

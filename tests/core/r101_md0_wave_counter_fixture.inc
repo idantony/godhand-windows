@@ -1,3 +1,131 @@
+/* A new R101 group is set on the north approach. The leader is
+ * EM00 -> EM27 with appearance zero. Its entry selector runs once,
+ * after the 20FBB8 draw, before starting the normal idle C1. */
+static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes)
+{
+ unsigned index=0;
+ while(index<room->active[8]&&room->active[12+index*24+0x13]!=21)++index;
+ C(index<room->active[8]);
+ uint8_t *row=room->active+12+index*24;const uint8_t check_flag=row[11];
+ gh_game_title_player *actor=NULL;gh_enemy_ems_set_call spawn={0};uint32_t pc=0,handle=0;
+ row[11]&=0x7f;
+ C(!gh_enemy_ems_set_002952d0(owner,&spawn,21,&actor,&pc)&&actor);
+ row[11]=check_flag;
+ gh_enemy_ems_live live={0};
+ C(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&
+   live.enemy202&&live.model&&gh_enemy_entry_model_has_registered_resource(live.model));
+ gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const gh_actor_motion original=*m;const gh_actor_motion *old_owner=live.model->motion_owner;
+ uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size);C(saved);
+ memcpy(saved,p,actor->view.size);
+ C(!entry->request.appearance&&entry->request.dependency_kind==0x200&&word(p+0x564)==0x227&&
+   gh_enemy_entry_model_is_placed_em27(live.model));
+ const gh_object_view r=entry->resource;
+ uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player={0};
+ C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x2f4,0x10b00);put(raw+0x548,11u<<16);
+ memcpy(player.alias_f0,(float[]){0,0,7},12);
+ gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
+ turn_release_probe release={0};
+ const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
+   .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
+ const gh_game_mt expected=init->random;
+ for(unsigned mirror=0;mirror<2;mirror++){
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  memcpy(p,saved,actor->view.size);
+  put(p+0x2f4,0x100);p[0x17c3]=(uint8_t)mirror;
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0x98),word(r.bytes+0x9c),
+    0,0,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x2f4,0x20100);put(p+0x16d0,0x04208600);put(p+0x16d4,0x08000000);
+  put(p+0x16c0,0);put(p+0x1734,0);p[0x1864]=0;put(p+0x104,0);memset(actor->view.alias_f0,0,12);
+  memcpy(p+0x16a0,player.alias_f0,12);
+  m->sequence_time=57;put(p+0x41c,0x42640000);put(p+0x430,0x42680000);
+  const gh_actor_motion active=*m;
+  for(unsigned fault=1;fault<=5;fault++){
+   *m=active;
+   if(fault==1)m->original_call.candidate_offset+=4;
+   if(fault==2)m->original_call.release_previous=0;
+   if(fault==3)m->original_call.flags^=2;
+   if(fault==4)put(p+0x708,1);
+   if(fault==5)entry->request.appearance++;
+   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fbb8,.substate67_stage=93};
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2705d8&&
+      move.substate67_stage==93&&word(p+0x2f4)==0x20100&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(fault==4)put(p+0x708,0);
+   if(fault==5)entry->request.appearance--;
+  }
+  *m=active;
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fbb8,.substate67_stage=93};
+  gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+  if(move.frontier==0x2705d8||word(p+0x2f4))fprintf(stderr,"NORTH_ENTRY pc%X state%X hp%u mirror%u\n",
+     move.frontier,word(p+0x2f4),word(p+0x548)>>16,mirror);
+  C(move.frontier!=0x2705d8&&!word(p+0x2f4)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  /* Suspend just before advancing the new motion. The second call
+   * must retain the same C1, rate, tracking duration and MT position. */
+  const float *saved_rate=enemy->b.canonical_rate;
+  enemy->b.canonical_rate=NULL;
+  uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t old_score=word(score);
+  memcpy(score,&(uint16_t){mirror?4000:3000},2);
+  gh_game_mt after=expected;
+  for(unsigned k=0;k<3;k++){
+   const unsigned state=k==0?0:k==1?0x600:0x4b00;
+   const unsigned row_id=k==0?0x98:k==1?0xc0:0x50c;
+   const unsigned seq=row_id+(k==2&&mirror?8:4);
+   put(p+0x2f4,state);put(p+0x618,0x42600000);put(p+0x5a8,0x3f800000);
+   p[0x17c3]=(uint8_t)mirror;
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=k==0?0x211c08:k==1?0x213710:0x234d30};
+   uint32_t draw=0;
+   if(k==1)C(!gh_game_mt_next_0030f348(&after,&draw));
+   for(unsigned resume=0;resume<2;resume++){
+    int status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+    if(move.frontier!=0x157c18||m->sequence_offset!=word(r.bytes+seq))
+     fprintf(stderr,"NORTH_BIND mode%X phase%u pc%X seq%zX/%X mt%u/%u\n",
+      state,move.substate67_stage,move.frontier,m->sequence_offset,word(r.bytes+seq),init->random.index,after.index);
+    C(status&&move.frontier==0x157c18&&word(p+0x2f4)==(0x10000|state)&&
+      m->motion.offset==word(r.bytes+row_id)&&m->sequence_offset==word(r.bytes+seq)&&
+      m->original_call.complete&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
+      !memcmp(&init->random,&after,sizeof(after)));
+    if(k==1)C(word(p+0x5f0)==90&&word(p+0x5f4)==120+draw%60u);
+    /* 20 * 0.9f rounds toward zero before the integer conversion.
+     * The first turn then consumes one of the 17 or 20 steps. */
+    if(k==2){
+     if(word(p+0x5f0)!=(mirror?19u:16u))
+      fprintf(stderr,"NORTH_TRACK mirror%u count%u\n",mirror,word(p+0x5f0));
+     C(word(p+0x5f0)==(mirror?19u:16u));
+    }
+   }
+  }
+  put(score,old_score);init->random=expected;enemy->b.canonical_rate=saved_rate;
+  /* 214184 clears 0700 after the last B8 sample. 2141EC can
+   * immediately ask again at distance > 3 using the same call. */
+  put(p+0x2f4,0x01000700);put(p+0x618,0x4175facb);put(p+0x16c0,0);put(p+0x1734,0);
+  put(p+0x104,0);memset(actor->view.alias_f0,0,12);p[0x1864]=0;
+  put(p+0x16d0,0x04200602);put(p+0x16d4,0x08000000);put(p+0x54c,0);
+  bind=(gh_actor_motion_call){0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xb8),word(r.bytes+0xbc),
+    0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  p[0x2f6]=1;put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,0x428a0000);
+  int ended=0;
+  C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended&&
+    m->sequence_time==69&&m->motion.frames==70&&p[0x436]);
+  for(unsigned stage=203;stage<=207;stage+=4){
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x213ea8,.substate67_stage=stage};
+   p[0x436]=0;
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2705d8&&
+     !memcmp(&init->random,&expected,sizeof(expected)));
+   p[0x436]=1;
+   gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+   if(move.frontier==0x2705d8||word(p+0x2f4))fprintf(stderr,"NORTH_WRAP phase%u pc%X state%X\n",
+     stage,move.frontier,word(p+0x2f4));
+   C(move.frontier!=0x2705d8&&!word(p+0x2f4)&&!memcmp(&init->random,&expected,sizeof(expected)));
+  }
+ }
+ memcpy(p,saved,actor->view.size);free(saved);*m=original;live.model->motion_owner=old_owner;
+}
+
 /* R101 return: the same registered EM00 actor counters after 24DA80
  * or while closing a 235338 grab. Keep the live EMS and real MD0. */
 static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
