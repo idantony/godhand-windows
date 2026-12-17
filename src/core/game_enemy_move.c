@@ -10620,14 +10620,14 @@ static int registered_em02_counter_exit(const gh_enemy202_move *s,const uint8_t 
         !memcmp(p+0x41c,&m->sequence_time,4);
 }
 
-/* The mode-zero MD1 can leave 23AFD8 directly for 21A538.
+/* Unarmed MD1 and MD4 can leave 23AFD8 directly for 21A538.
  * Keep the completed guard C1 through the new attack's release. */
-static int registered_md1_guard_exit(const gh_enemy202_move *s,const uint8_t *p)
+static int registered_unarmed_guard_exit(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
     /* 23B39C counts down 600 independently of the looping 7C4. */
     return !half(p+0x3ac)&&number(word(p+0x173c))<=0&&number(word(p+0x600))<=0&&
-        positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
+        positive_hp(p)&&(registered_md1_walk_owner(s,p,0)||unarmed_md4_counter_owner(s,p))&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x7c4)&&
         m->sequence_time>=0&&m->sequence_time<m->motion.frames&&!memcmp(p+0x41c,&m->sequence_time,4);
 }
@@ -10661,7 +10661,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
         if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
            !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
            !(unarmed_md4_counter_owner(s,p)&&bound_md1_front_pair(s,p))&&
-           !registered_em02_counter_exit(s,p)&&!registered_md1_guard_exit(s,p)&&
+           !registered_em02_counter_exit(s,p)&&!registered_unarmed_guard_exit(s,p)&&
            !(positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
              gh_actor_motion_bound_deflect(s->runtime.motion,0x3bc)&&default_deflect_window(s->runtime.motion,p))){
             /* 2147D0 can hand either sidestep to 262AA8. The issued

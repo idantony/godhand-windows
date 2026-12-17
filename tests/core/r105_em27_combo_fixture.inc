@@ -151,12 +151,17 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int projectile=power==20,md0_projectile=projectile&&(row==0x1b8||row==0x3c4||(row==0x5e0&&placed_entry));
  const int md4_side=projectile&&(row==0x66c||row==0x674);
  const int md4_walk=md4_side||(projectile&&(row==0x648||row==0x658)),md2_chase=projectile&&row==0x838;
- const int md4_projectile=md4_walk||(projectile&&(turn||row==0x69c)),falling_shot=projectile&&(row==0x5e0||row==0xabc);
+ const int md4_attack=projectile&&row==0x6c4;
+ const int md4_front=projectile&&(row==0x784||row==0x78c);
+ const int md4_projectile=md4_attack||md4_front||md4_walk||(projectile&&(turn||row==0x69c)),falling_shot=projectile&&(row==0x5e0||row==0xabc);
  const int airborne=power==10&&row==0x69c;
  const int late_guard=reinforcement&&((row==0x7c4&&rank==2&&triangle&&!counter)||(projectile&&!md0_projectile&&!md4_projectile)||airborne);
  const int late_md0=reinforcement&&((row==0x18c&&triangle&&rank==2)||md0_projectile);
  const int md4_idle=row==0x648;
- const int md4_swing=md4_projectile||md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||row==0x6dc||(row==0x69c&&!airborne);
+ const int md4_impact=triangle&&(row==0x5f8||row==0x600);
+ const int md4_recovery=reinforcement&&triangle&&(md4_impact||row==0x658||(row>=0x3c4&&row<=0x3ec));
+ const int md4_guard=reinforcement&&triangle&&row==0x7c4&&rank==1;
+ const int md4_swing=md4_guard||md4_recovery||md4_projectile||md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||row==0x6dc||(row==0x69c&&!airborne);
  const int md2_idle=row==0x828||row==0x830;
  const int md2_landing=row==0xabc;
  const int md2_grab=row==0xc5c;
@@ -199,6 +204,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(placed_dodge)sample=placed_swing?(interrupted){0x11500,50,62,12,29}:(interrupted){0x10101,62,74,12,29};
  if(late_dodge&&placed_swing)sample=(interrupted){row==0xb8?0x10700:0x11500,row==0xb8?74:54,0,0,29};
  if(late_md0||md4_swing)sample=(interrupted){0x11500,74,0,0,29};
+ if(md4_recovery)sample=(interrupted){row==0x658?0x10700:0x16c00,38,38,12,29};
  if(md2_kick)sample=(interrupted){row==0x828?0x10000:row==0x830?0x10500:0x11500,148,0,0,triangle?29:0};
  if(md2_recoil)sample=(interrupted){0x10101,triangle?124:136,148,triangle?12:6,triangle?29:10};
  if(row==0x9b0)sample=(interrupted){0x10001,120,128,4,13};
@@ -217,11 +223,14 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int giving=md2_heat&&((row==0x930&&frame==42)||(row==0x8e4&&frame==16));
  if(row==0x8e4&&giving)sample=(interrupted){0x11500,124,148,12,29};
  if(airborne)sample=(interrupted){0x11500,74,0,0,0};
+ if(md4_impact)sample=(interrupted){0x11101,18,38,20,29};
  if(projectile){
   if(falling_shot)sample=(interrupted){0x10701,0,0,12,0};
   else if(md0_projectile)sample=(interrupted){recovery?0x16c00:0x14200,74,0,0,0};
   else if(md2_idle)sample=(interrupted){0x10000,124,148,12,0};
   else if(md2_chase)sample=(interrupted){0x10700,28,52,24,0};
+  else if(md4_attack)sample=(interrupted){0x11600,38,38,12,0};
+  else if(md4_front)sample=(interrupted){0x10101,50,62,12,0};
   else if(md4_side)sample=(interrupted){0x1010900,34,54,20,0};
   else if(turn)sample=(interrupted){0x1010800,54,74,20,0};
   else if(md4_projectile)sample=(interrupted){md4_idle?0x10000:md4_walk?0x10700:0x11500,74,0,0,0};
@@ -230,12 +239,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t behavior=md2_grab?0x04a00002:falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
     md2_chase?0x04200502:md0_projectile?(recovery?0x24200502:0x24200102):(counter_attack||row==0x8d8)?0x04200102:
     projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
-    late_md0?0x24200102:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
+    (late_md0||md4_impact)?0x24200102:md4_recovery?0x24200502:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
     giving?0x04300002:md2_idle?0x04200602:
     (row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:
     dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
- const uint32_t status_bits=(md4_walk||md2_chase||md0_projectile||falling_shot)?0x08000000:
+ const uint32_t status_bits=(md4_attack||md4_recovery||md4_front||md4_walk||md2_chase||md0_projectile||falling_shot)?0x08000000:
     md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_landing||md2_idle||md2_recoil||row==0xb2c)?0x08000000:
     turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||tail||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
@@ -382,14 +391,14 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x1ac)C(flags[frame]==(frame>=25&&frame<=27?0x900:frame>=10&&frame<=30?0x800:0));
  if(row==0x138)C(flags[frame]==(tail?0:frame==13?0x9c0:0x8c0));
  if(grab)C(flags[frame]==(frame<10?0:0x800));
- if(guard)C(flags[frame]==(stamp==1||late_guard?0:0xc0));
+ if(guard)C(flags[frame]==(stamp==1||late_guard||md4_guard?0:0xc0));
  if(rising)C(flags[frame]==0x208);
  else if(landed)C(flags[frame]==0x218);
  else if(waiting||turn||stunned||evading)C(!flags[frame]);
  if(tail)put(a+0x5fc,1);
  put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+seq_row),0,((md0_projectile&&!recovery)||falling_shot)?5:escape?0:(recoil||md2_recoil)?2:rising?10:(landed||md2_landing)?5:(guard||stunned||evading||row==0xb2c)?3:turn?5:10,
+   word(resource->bytes+seq_row),0,((md0_projectile&&!recovery)||falling_shot)?5:escape?0:(md4_front||recoil||md2_recoil)?2:rising?10:(landed||md2_landing)?5:(md4_impact||guard||stunned||evading||row==0xb2c)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|((late_md0||md4_swing||airborne)?74:md2_kick?148:322));put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
@@ -688,18 +697,25 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   printf("PASS R105 exchanged short hold 518 frame %u, live 538 and timer-zero borrow\n",frame);
   goto release_contact;
  }
- if(md4_swing){
+ if(md4_swing&&!md4_guard){
+  if(md4_recovery){
+   const uint32_t stale=row==0x658?0x16c00:0x10700;
+   put(a+0x2f4,stale);
+   C(!gh_enemy_md4_interrupted_sample(enemy));
+   put(a+0x2f4,action);
+   C(gh_enemy_md4_interrupted_sample(enemy));
+  }
   put(a+0x16c4,2);put(a+0x760,1071649694);put(a+0x104,1078174153);
   gh_game_mt before=b->entry.init->random;
   gh_enemy202_hit_call hit={0};
   m->original_call.candidate_offset+=4;
   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x20a178&&!hit.phase&&
-    word(a+0x548)==0x4a004a&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+    word(a+0x548)==((hp<<16)|74u)&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
   m->original_call.candidate_offset-=4;
   int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   if(rc||!hit.reacted)fprintf(stderr,"MD4 kick row%X pc%X rc%d phase%u state%X hp%u mode%x selectors%u/%u/%u/%u/%u\n",
     row,pc,rc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x16c4),a[0x17b9],a[0x17ba],a[0x17bb],a[0x17bc],a[0x17bd]);
-  C(!rc&&hit.phase==5&&hit.reacted&&word(a+0x17ac)==74&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==62);
+  C(!rc&&hit.phase==5&&hit.reacted&&word(a+0x17ac)==hp&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==hp-12);
   C(word(a+0x2f4)==0x101&&gh_enemy_md4_interrupted_sample(enemy));
   put(a+0x104,0);put(a+0x16d4,0x08000000);
   gh_game_mt expected=b->entry.init->random;uint32_t draw;
@@ -717,6 +733,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(rc&&response.frontier==0x2cba48&&response.state1_phase==8&&response.substate67_motion.complete&&
      m->motion.offset==word(resource->bytes+0x784+8*(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
+  if(md4_recovery)goto release_contact;
   if(row==0x6f4&&counter==1){
    /* The unarmed MD4 can restart melee on the live front reaction. */
    cue.pause=0;put(a+0x2f4,0x1500);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
@@ -1376,13 +1393,14 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   }
   goto release_contact;
  }
- if((stamp<2&&!placed_dodge)||late_guard||exchanged_guard){
+ if((stamp<2&&!placed_dodge)||late_guard||md4_guard||exchanged_guard){
   const int lethal=stamp==1&&frame==27;
   const int street_guard=row==0x7c4&&rank==2&&!late_guard;
-  const uint32_t before=rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
-  const uint32_t timer=rank==3?1075024728u:street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
-  put(a+0x2f4,stamp&&!lethal?0x01016900:0x00016900);
-  put(a+0x548,(before<<16)|(exchanged_guard?322:74));put(a+0x16d0,late_guard?0x04202502:0x04202402);
+  const uint32_t before=md4_guard?14:rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
+  const uint32_t timer=md4_guard?(frame==2?0x4132f82cu:0x4162f82cu):rank==3?1075024728u:street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
+  put(a+0x2f4,stamp&&!lethal&&(!md4_guard||frame==2)?0x01016900:0x00016900);
+  put(a+0x548,(before<<16)|(exchanged_guard?322:74));put(a+0x16d0,md4_guard?0x24202502:late_guard?0x04202502:0x04202402);
+  if(md4_guard){put(a+0x17ac,frame==2?14:26);put(a+0x17b4,12);put(a+0x16c4,2);}
   if(exchanged_guard){put(a+0x17ac,before);put(a+0x17b4,triangle?12:3);}
   put(a+0x16d4,0x08000000);put(a+0x173c,timer);put(a+0x760,lethal?1054474568:stamp?1011735040:1024967040);
   put(a+0x104,0);
@@ -1448,7 +1466,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    goto release_contact;
   }
   put(a+0x16e8,0);put(a+0x16ec,0);
-  if(exchanged_guard){
+  if(exchanged_guard||md4_guard){
    put(a+0x173c,0x7fc00000);
    C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!hit.phase&&
      (word(a+0x548)>>16)==before&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
@@ -1483,6 +1501,27 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!hit.reacted&&hit.phase==5&&
     sound.calls==2&&a[0x17bf]==draw%3&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   C(word(a+0x16e8)==pressure);
+  if(md4_guard&&frame==2){
+   /* The next 23B39C selection keeps the issued guard until 21F658. */
+   put(a+0x2f4,0x1500);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
+   put(a+0x173c,0);put(a+0x600,0);m->sequence_time=25;
+   put(a+0x41c,0x41c80000);put(a+0x430,0x41d00000);
+   for(unsigned bad=0;bad<3;bad++){
+    gh_enemy202_move stale={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x21a538};
+    if(!bad)m->original_call.candidate_offset++;
+    if(bad==1)put(a+0x173c,0x3f800000);
+    if(bad==2)put(a+0x600,0x3f800000);
+    C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elfBytes)&&stale.frontier==0x21a538&&
+      !stale.substate67_stage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    if(!bad)m->original_call.candidate_offset--;
+    put(a+0x173c,0);put(a+0x600,0);
+   }
+   gh_enemy202_move attack={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x21a538};
+   C(gh_enemy202_move_00208be0(&attack,enemy,&player,elf,elfBytes)&&attack.frontier==0x26ef60&&
+     m->original_call.complete&&m->original_call.release_previous);
+   puts("PASS R105 MD4 resumed guard releases to melee only after both timers expire");
+   goto release_contact;
+  }
   if(late_guard){
    /* After the defeat, another kick can replace saved HP with zero.
     * The completed fall owns the landing when the manager is busy. */

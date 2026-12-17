@@ -1086,6 +1086,7 @@ static int arena_motion_sample(const gh_actor_motion *m,const uint8_t *p,
  return arena_motion_sample_flags(m,p,row,blend,0,count,expected);
 }
 
+static int default_6c_sample(const gh_actor_motion *,const uint8_t *);
 static int default_landed_sample(const gh_actor_motion *,const uint8_t *);
 static int default_landed_sample_flags(const gh_actor_motion *,const uint8_t *,unsigned);
 
@@ -1135,6 +1136,27 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
   * does not enter 20B528's aerial, landed or counter arms. */
  if(m->blend_frames==2)return !(flags&~0x10u)&&
     (arena_motion_sample(m,p,0x784,2,1,flags)||arena_motion_sample(m,p,0x78c,2,1,flags));
+ /* 23D134 recovery and 658 pursuit both have empty SEQ tracks.
+  * Match the published state before Take, then the original row
+  * through reaction dispatch until the next C1 replaces it. */
+ const uint32_t action=word(p+0x2f4);
+ if(!flags&&word(p+0x16d4)==0x08000000u){
+    const int after=action==0x101||action==0x701;
+    const int walking=word(p+0x16d0)==0x24200502u;
+    /* 23AFD8 uses 7C4 for MD4 too. 20B18C restores the saved HP
+     * and publishes 01006900 before the 274238 cue can suspend. */
+    if(((action&~0x01000000u)==0x16900||action==0x01006900)&&word(p+0x16d0)==0x24202502u&&
+       isfinite(number(p+0x173c))&&number(p+0x173c)>0&&
+       arena_motion_sample(m,p,0x7c4,3,0,0))return 1;
+    if((after||(walking&&action==0x16c00))&&default_6c_sample(m,p))return 1;
+    if((after||(walking&&action==0x10700))&&arena_motion_sample(m,p,0x658,10,0,0))return 1;
+    /* 258D80 draws one of these two rows after Give2E. The next
+     * 20A5DC updates saved HP and 20A608 replaces the power before
+     * reaction dispatch, while the same clip remains installed. */
+    if((after||(action==0x11101&&word(p+0x16d0)==0x24200102u))&&
+       (arena_motion_sample_flags(m,p,0x5f8,3,m->flags,0,0)||
+        arena_motion_sample_flags(m,p,0x600,3,m->flags,0,0)))return 1;
+ }
  return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
     arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
     arena_motion_sample(m,p,0x69c,10,5,flags);
@@ -4069,6 +4091,8 @@ static int projectile_motion_sample(const gh_actor_motion *m,const uint8_t *p,in
     } samples[]={
         {0x200,0x1b8, 5,6,0x010,0x14200,0x24200102,0x08000000},
         {0x200,0x3c4,10,0,0x000,0x16c00,0x24200502,0x08000000},
+        {0x202,0x784, 2,1,0x000,0x10101,0x24200102,0x08000000},
+        {0x202,0x78c, 2,1,0x000,0x10101,0x24200102,0x08000000},
         {0x202,0x648,10,0,0x000,0x10000,0x24200502,0x08000000},
         {0x202,0x658,10,0,0x000,0x10700,0x24200502,0x08000000},
         {0x202,0x66c,10,0,0x000,0x1010900,0x24200502,0x08000000},
@@ -4078,6 +4102,7 @@ static int projectile_motion_sample(const gh_actor_motion *m,const uint8_t *p,in
         {0x200,0x5e0, 5,3,0x004,0x10701,0x24201102,0x08000000},
         {0x203,0x5e0, 5,3,0x004,0x10701,0x04201102,0x08000000},
         {0x20a,0xabc, 5,3,0x004,0x10701,0x04201102,0x08000000},
+        {0x202,0x6c4,10,8,0x9c0,0x11600,0x24200102,0x08000000},
         {0x202,0x69c,10,5,0x000,0x11500,0x24200102,0x08000400},
         {0x202,0x69c,10,5,0x880,0x11500,0x24200102,0x08000400},
         {0x202,0x69c,10,5,0x080,0x11500,0x24200102,0x08000400},
@@ -4592,8 +4617,11 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int fallen_shot=crossfire&&(word(p+0x564)==0x203||word(p+0x564)==0x200||word(p+0x564)==0x20a)&&
         word(p+0x2f4)==0x10701&&
         !half(p+0x54a)&&!word(p+0x17ac)&&word(p+0x17b4)==12&&half(p+0x17ca)<=10;
+    /* 20A78C skips pressure below rank 3 for selector one. These
+     * MD4 samples have no 20B528 grounded bit or Give2B source. */
+    const int low_md4=crossfire&&rank==1&&word(p+0x564)==0x202&&p[0x17bd]==1;
     if(crossfire&&!call->phase&&
-       (rank!=2||entry->b.init->heat[0x10]||!player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
+       ((!low_md4&&rank!=2)||entry->b.init->heat[0x10]||!player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
         (word(p+0x2f4)==0x10701?!fallen_shot:((int16_t)half(p+0x54a)<=20||half(p+0x17ca)))||
         number(p+0x1740)>0||number(p+0x1734)>0||
         !projectile_motion_sample(&enemy->motion.motion,p,1)))
@@ -5780,6 +5808,13 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
             (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed))&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
+    if(entry->request.dependency_kind==0x202)
+        return rank==1&&(resumed?state==0x01006900u:(state&~0x01000000u)==0x16900u)&&
+            p[0x17bc]==1&&p[0x17bd]==1&&word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
+            half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
+            !enemy->timers.held&&!enemy->timers.loose&&
+            registered_player_take(enemy,body,player,0x202)&&
+            registered_default_triangle_owner(enemy,p,0x12)&&gh_enemy_md4_interrupted_sample(enemy);
     /* A placed MD0 and the arena wrapper enter the same 39C guard.
      * Require the issued clip, its sampled interval and the Take owner. */
     const int placed=entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
