@@ -7,6 +7,45 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## Two street transformations, 2026-12-17
+
+- W is the sole writer. D below always denotes the evidence directory
+  on E. The main and test-tools builds share object caches. The last
+  cold rotation at 13:21 included the historical nested probe roots.
+  Run the maintenance tool's `due` mode before full batches. It checks
+  a seven-day interval and low SSD space (80 GiB, once per day). Leave
+  archived files on G and historical replay executable paths intact.
+  The latter are checked by hash and compressed on E.
+- D/live810 and D/direct811 on 2c707624 are a verified CPU/D3D11 pair.
+  D/direct811/paired-strict.json covers 38860 ticks, 38706 presentations
+  and 90 movie frames, no draw skips. Inspect capture 34519 against the
+  surrounding defeat frames for a doubled HUD. The device run ends near
+  street entry, before either transformed child.
+- A street diagnostic starts from fixture-admission824.r102. In
+  D/room-controls run street-trial.py with a diagnostic binary, a fresh
+  label, through813, cap and optional offset:plan tokens. Set the cap
+  past the last edit. street-carry.py converts observed raw controls to
+  Move rows. Guard the profile, source pad, tick continuity and live HP.
+  Use the resulting CSV only with a fresh no-card replay. Never carry
+  diagnostic memory into the regular run.
+- On aaf30e02, D/room-shadow846 at 41170 passes --r102-escape. The
+  25BCC0 child has flags 01000000. On ed5f6a27, D/room-recovery861
+  passes --r102-air at 41460. It uses rise856A, 2250:A59.F173 cut at
+  3410, and the 253DE8 child with flags 02000000. Both routes have
+  two removals but one net defeat. The recovery second strike changes
+  HP from 21 to 1. Do not merge these routes with the old six credits.
+  D/source859, D/cpu859, D/windows859 and D/milestone859.json are for
+  ed5f6a27, with 395 modules, 446 passes, 20 skips and 11 verified
+  Windows receipts. To replay later inputs use run-beyond.py with
+  --exit-case jump805 --street-case street859 --street-timing street807.
+  This preserves the original 53 polls separately from a fresh admission.
+- Next investigate the remaining R102 credits and the exit. A trial
+  with 2250:A62.F170 reaches a Heat expiry on stamp 11 while its landed
+  death clip is still sampled (reach848B at 2335). Verify the SEQ8
+  dispatch and 259548 against the ELF before implementing it. Other
+  diagnostic branches include press859F and press860C. Terminal runs
+  after player death do not establish progression.
+
 ## R105 defensive reactions, 2026-12-17
 
 - D in this file means the evidence directory on E, never drive D.

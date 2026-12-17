@@ -120,8 +120,11 @@ def credited_defeats(room, rosters, actors, start, stop, order, *, gate_flags=Tr
     return [targets[s] for s in order]
 
 
-def escape_counter(room, rosters, rows, start, stop, requests, returns):
-    """Verify the 25BCC0 spawn while keeping the ordinary six-defeat gate strict."""
+def escape_counter(room, rosters, rows, start, stop, requests, returns, air_hp=None):
+    """Verify either transformed child without crediting it as a defeat."""
+    air = air_hp is not None
+    caller, flags = ("00253DE8", 0x02000000) if air else ("0025BCC0", 0x01000000)
+    parent_hp = [74, 62, 50, 38, 26, 14, 2, 0] if air else [74, 62, 50, 0]
     children = {}
     for t in range(start, stop + 1):
         current = [a for a in rows.get(t, {}).values() if a["kind"] == 0x220]
@@ -142,7 +145,7 @@ def escape_counter(room, rosters, rows, start, stop, requests, returns):
     first, parent = credited_defeats(adjusted, rosters, rows, start, stop, [11, 16])
     require(first["dependency"] == parent["dependency"] == 0x200 and
             [hp for _, hp in first["hp"]] == [74, 69, 45, 21, 0] and
-            [hp for _, hp in parent["hp"]] == [74, 62, 50, 0] and
+            [hp for _, hp in parent["hp"]] == parent_hp and
             first["first_absent"] < parent["hp"][-1][0] < born and parent["credited"] == born + 1 and
             room[born - 1]["defeats"] == 1 and room[born]["defeats"] == 0,
             "wrong escape parent or accounting")
@@ -150,24 +153,38 @@ def escape_counter(room, rosters, rows, start, stop, requests, returns):
     child = children[born]
     calls = [a for a in requests if a["parent"] == handle]
     results = [a for a in returns if a["parent"] == handle]
-    require(len(calls) == len(results) == 1 and calls[0]["caller"] == "0025BCC0" and
-            calls[0]["resource"] == calls[0]["dependency"] == 0x220 and calls[0]["flags"] == 0x01000000 and
+    require(len(calls) == len(results) == 1 and calls[0]["caller"] == caller and
+            calls[0]["resource"] == calls[0]["dependency"] == 0x220 and calls[0]["flags"] == flags and
             calls[0]["manager53e"] == 7 and results[0]["status"] == 0 and results[0]["frontier"] == "00000000" and
             calls[0]["xyz_bits"] == child["position_bits"] and calls[0]["yaw_bits"] == child["yaw_bits"],
             "unverified escape factory")
-    phases, vitality = [], []
+    phases, phase_ticks, vitality = [], [], []
     for t, a in children.items():
         require(a["handle"] == child["handle"] != handle and rows[t].get(a["handle"]) is a,
                 "changed child registration")
         if not phases or phases[-1] != a["state"]:
             phases.append(a["state"])
+            phase_ticks.append(t)
         if not vitality or vitality[-1][1] != a["hp"]:
             vitality.append([t, a["hp"]])
-    require(phases[:8] == [[1, 14, 0], [1, 14, 1], [1, 14, 2], [1, 14, 3],
-                           [1, 7, 1], [1, 14, 0], [1, 14, 1], [1, 20, 1]] and
-            [hp for _, hp in vitality] == [330, 318, 306], "missing wait, fall or flip")
-    return dict(parent=parent, first=first, child=child["handle"], spawn=born, hp=vitality,
-                net_defeats=room[stop]["defeats"])
+    require(phases[:5] == [[1, 14, n] for n in range(4)] + [[1, 7, 1]], "missing wait or fall")
+    result = dict(parent=parent, first=first, child=child["handle"], spawn=born, hp=vitality,
+                  net_defeats=room[stop]["defeats"])
+    if air:
+        require(phases[5:17] == [[1, 9, 1], [1, 9, 2], [1, 9, 3], [0, 0, 0], [0, 0, 1],
+                                 [0, 21, 0], [0, 21, 1], [1, 1, 1], [0, 21, 0], [0, 21, 1],
+                                 [0, 107, 0], [0, 107, 1]] and
+                vitality == [[born, 330], [phase_ticks[4], 318], [phase_ticks[12], 294]],
+                "missing air counter, interrupted attack or second long strike")
+        require([hp for _, hp in air_hp] == [1, 21, 1] and air_hp[0][0] == start and
+                phase_ticks[5] <= air_hp[1][0] < phase_ticks[6] and
+                phase_ticks[14] <= air_hp[2][0] < phase_ticks[15],
+                "unexpected player recovery or strike timing")
+        result.update(lift=phase_ticks[5], landing=phase_ticks[7], player_hp=air_hp)
+    else:
+        require(phases[5:8] == [[1, 14, 0], [1, 14, 1], [1, 20, 1]] and
+                [hp for _, hp in vitality] == [330, 318, 306], "missing wait, fall or flip")
+    return result
 
 
 def first_defeat(room, rosters, actors, start, stop):
@@ -590,7 +607,7 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
     return result
 
 
-def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False, r102_escape=False,
+def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False, r102_escape=False, r102_air=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
            r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False):
     profiles = (r103_first_wave, r103_two_pairs, r103_six, r103_balcony, r103_eight, r103_twin_hits,
@@ -605,8 +622,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         r103_entry = True
     if r103_entry:
         r102_gate = True
-    if r102_escape:
-        require(not (require_first_defeat or r102_order or r102_gate), "select one R102 profile")
+    if r102_escape or r102_air:
+        require(not (require_first_defeat or r102_order or r102_gate or (r102_escape and r102_air)), "select one R102 profile")
     if r102_gate:
         require(not require_first_defeat and not r102_order, "select one R102 profile")
         r102_order = [11, 16, 2, 8, 3, 23]
@@ -656,6 +673,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     trace = hashlib.sha256()
     ticks, rosters, rows = {}, {}, defaultdict(dict)
     room102, roster102, rows102 = {}, {}, defaultdict(dict)
+    air_hp = [] if r102_air else None
     spawned, created, gate_events = [], [], []
     pads, offset = 0, 0
     with (folder / "stderr.log").open("rb") as stream:
@@ -676,7 +694,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
             if tag in (b"QA_TRANSFORM_REQUEST", b"QA_TRANSFORM_FACTORY_RETURN"):
                 (spawned if tag == b"QA_TRANSFORM_REQUEST" else created).append(json.loads(payload))
                 continue
-            if (require_first_defeat or r102_order or r102_escape) and tag in (b"QA_R102_ROOM_POST", b"NATIVE_ENEMY_ROSTER", b"NATIVE_ENEMY_STATE"):
+            if (require_first_defeat or r102_order or r102_escape or r102_air) and tag in (b"QA_R102_ROOM_POST", b"NATIVE_ENEMY_ROSTER", b"NATIVE_ENEMY_STATE"):
                 row = json.loads(payload)
                 if row["room"] == 0x102:
                     t = row["tick"]
@@ -735,7 +753,12 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         require(a["player"][0] == ticks[end]["player"][0], "HP changed on arrival")
                         arrival = arrival or t
                     if phase == (0x102, 4):
-                        require(a["player"][0] == ticks[end]["player"][0], "R102 vitality changed")
+                        hp = a["player"][0]
+                        if r102_air:
+                            if not air_hp or air_hp[-1][1] != hp:
+                                air_hp.append([t, hp])
+                        else:
+                            require(hp == ticks[end]["player"][0], "R102 vitality changed")
                         walk = walk or t
                     if phase == (0x102, 5) and last_street == stop:
                         last_street = t - 1
@@ -810,9 +833,9 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         require(walk, "missing R102 arrival")
         check_continue(menu, samples, arrival, walk)
     escape = defeat = credited = None
-    if r102_escape:
+    if r102_escape or r102_air:
         require(walk and walk in room102 and term['room'] == '0102', 'missing R102 entry')
-        escape = escape_counter(room102, roster102, rows102, walk, last_street, spawned, created)
+        escape = escape_counter(room102, roster102, rows102, walk, last_street, spawned, created, air_hp)
     if r102_order:
         require(walk and walk in room102, "missing R102 entry for battle")
         credited = credited_defeats(room102, roster102, rows102, walk, last_street, r102_order)
@@ -842,7 +865,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         elif battle:
             wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop,
                                     paired=r103_two_pairs)
-    return dict(scope="CPU combat replay", r103_entry=entry, r102_escape=escape,
+    return dict(scope="CPU combat replay", r103_entry=entry, r102_escape=escape if r102_escape else None,
+                r102_air=escape if r102_air else None,
                 r103_first_wave=wave if r103_first_wave else None,
                 r103_two_pairs=wave if r103_two_pairs else None,
                 r103_six=wave if r103_six else None, r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
@@ -857,6 +881,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--r102-air", action="store_true",
+                       help="require the fall transformation, air counter and the second long strike")
     group.add_argument("--r102-escape", action="store_true",
                        help="require the stamp 16 transformation and its live counter adjustment")
     group.add_argument("--r102-defeats", type=int, nargs="+", metavar="STAMP",
@@ -885,7 +911,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r102_escape=args.r102_escape,
-                            r103_entry=args.r103_entry,
+                            r102_air=args.r102_air, r103_entry=args.r103_entry,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
                             r103_eight=args.r103_eight, r103_twin_hits=args.r103_twin_hits,

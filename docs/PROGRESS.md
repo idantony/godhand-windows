@@ -5,6 +5,65 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r102-transform"></a>
+## R102 street transformations / R102 街区变身战斗
+
+Both CPU replays start at New Game with an empty profile. They clear
+R105, leave by the original door, select Continue in R002 and enter
+R102 at tick 38,681. They use the recorded controller, with no Retry
+or forced entry. Both matched 53 sound waits and consumed all recorded
+inputs. Each route crosses the Heat hit that stopped the earlier run at
+40,101. The first opponent leaves at 40,428 in both runs.
+
+两次 CPU 回放都从无存档的新游戏开始，打通 R105，经原版出口进入 R002，
+在地图选继续，于第 38,681 个更新点进入 R102。全程使用录制的手柄输入，无续关、
+无强制换房。两条路线都匹配了 53 次音频等待，输入全部用完，均通过了此前
+在 40,101 处中断的神之手发动判定。第一名敌人均在 40,428 退场。
+
+| Build / 版本 | Profile / 验证参数 | Rows / 后续输入数 | Spawn / 生成 | Last tick / 终点 | Child HP / 变身敌人血量 |
+| --- | --- | ---: | ---: | ---: | --- |
+| `aaf30e02` | `--r102-escape` | 9,046 | 40,840 | 41,170 | 330 → 318 → 306 |
+| `ed5f6a27` | `--r102-air` | 9,336 | 41,194 | 41,460 | 330 → 318 → 294 |
+
+The room counts live registrations. A spawn subtracts one from the
+defeat count before the parent is credited on the next tick. Both
+runs end at one net defeat. The escape route checks the wait, fall
+and flip. The other route checks the lift at 41,215, landing at 41,234,
+an interrupted attack and a second strike. Player HP went from 1 to
+21 at 41,220, then back to 1 at 41,363. The collision test separately
+checks the two damage splits, 30 + 10 and 45 + 15, after the attack
+timer expires. Use `tools/verify-r105-battle.py` with the corresponding
+profile and a complete local replay folder.
+
+关卡按存活登记数计算击败数。变身敌人生成时先扣一次，下一次更新才计入原敌人的退场，
+所以两次回放都只净计击败一人。第一条路线验证了等待、倒地和翻身。第二条路线验证了
+第 41,215 次更新时起跳、第 41,234 次更新时落地，以及首击被打断后的第二次出招。
+主角在 41,220 从 1 点血恢复至 21 点，在 41,363 回落至 1 点。独立碰撞测试还检查了
+攻击加成失效后已经发出的两种伤害分配，分别是 30 加 10 和 45 加 15。
+可用 `tools/verify-r105-battle.py` 配合上表参数和完整本地回放目录复验。
+
+**Graphics scope / 画面范围**
+
+A separate Direct3D 11 run of `2c707624` reached R102 at tick 38,860
+without skipping draws. It presented 38,706 scene frames and 90 movie
+frames. The CPU and device runs matched all 22,144 opening updates,
+7,558 later controller rows and 53 audio waits. The renderer, world,
+post-effect and window error counters stayed at zero. One of 28 captures
+shows a doubled HUD during the R105 defeat effect. The cause is open.
+Neither of the later street fights has been verified on the GPU.
+
+另一次 `2c707624` 的 Direct3D 11 回放全程绘制，运行至 R102 的第 38,860 个更新点，
+显示了 38,706 帧场景和 90 帧过场视频。设备与 CPU 回放的开场 22,144 次更新、
+后续 7,558 条输入和 53 次音频等待均匹配。渲染器、场景、后处理和窗口均未报告错误。
+28 张抽帧中有一张在 R105 击败特效期间出现界面重影，原因待查。两条街区战斗路线仍待 GPU 验证。
+
+The full `ed5f6a27` build prepared 395 modules and passed 446 native
+tests. Twenty optional checks were skipped. The reports and executables
+for all 11 Windows targets matched their recorded hashes.
+
+`ed5f6a27` 完整构建准备了 395 个模块，通过 446 项原生测试，跳过了 20 项可选检查。
+11 个 Windows 目标的报告和程序均与记录的哈希一致。
+
 <a id="r105-to-r102"></a>
 ## New Game through R105 and R002 to R102 / 从新游戏经 R105、R002 进入 R102
 

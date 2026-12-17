@@ -116,6 +116,46 @@ class ContinueEvidence(unittest.TestCase):
                 check()
             obj[key] = previous
 
+    def test_air_counter_preserves_hp_until_the_second_attack(self):
+        room, rosters, actors = {}, {}, {}
+        pos = [7, 4, 2]
+        request = dict(parent=22, caller="00253DE8", resource=544, dependency=544,
+                       flags=0x02000000, manager53e=7, xyz_bits=pos, yaw_bits=29)
+        result = dict(parent=22, status=0, frontier="00000000")
+        phases = [[1, 14, n] for n in range(4)] + [[1, 7, 1], [1, 9, 1], [1, 9, 2], [1, 9, 3],
+                  [0, 0, 0], [0, 0, 1], [0, 21, 0], [0, 21, 1], [1, 1, 1], [0, 21, 0],
+                  [0, 21, 1], [0, 107, 0], [0, 107, 1]]
+        for t in range(1, 32):
+            actors[t] = {}
+            room[t] = dict(epoch=4, room_known=True, completed=True, defeats=int(t >= 6 and t != 15),
+                           dead2=False, dead16=t >= 16)
+            for stamp, h, hp in ((11, 21, [74, 69, 45, 21, 0, 0]),
+                                 (16, 22, [74] * 7 + [62, 50, 38, 26, 14, 2, 0, 0, 0])):
+                if t <= len(hp):
+                    actors[t][h] = dict(handle=h, room_epoch=4, stamp=stamp, kind=0x202,
+                                        dependency=0x200, hp=hp[t-1])
+            if t >= 15:
+                actors[t][23] = dict(handle=23, stamp=255, room_epoch=4, kind=544, dependency=544,
+                                     state=phases[t-15], position_bits=pos, yaw_bits=29,
+                                     hp=330 if t < 19 else 318 if t < 27 else 294)
+            rosters[t] = dict(room_epoch=4, status=0, count=len(actors[t]))
+
+        def check(hit=29):
+            return CHECK.escape_counter(room, rosters, actors, 1, 31, [request], [result],
+                                        [[1, 1], [20, 21], [hit, 1]])
+
+        proof = check()
+        self.assertEqual((proof["lift"], proof["landing"], proof["net_defeats"]), (20, 22, 1))
+        with self.assertRaises(ValueError):
+            check(26)
+        for obj, key, bad in ((request, "caller", "0025BCC0"), (request, "flags", 0x01000000),
+                              (actors[20][23], "hp", 306), (actors[21][23], "state", [1, 9, 3]),
+                              (actors[29][23], "state", [1, 1, 1]), (room[15], "defeats", 1)):
+            old, obj[key] = obj[key], bad
+            with self.assertRaises(ValueError):
+                check()
+            obj[key] = old
+
     def test_held_polls_do_not_substitute_for_an_unread_action(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

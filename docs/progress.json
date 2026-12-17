@@ -2,6 +2,87 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-17",
+    "native_receipt_created_utc": "2026-12-17T05:58:59.976761+00:00",
+    "full_verification_source": "ed5f6a27608070e15e6b19fe601f87a4003be500",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Independent no-card CPU replays through R102 combat. Separate D3D11 run through street entry on 2c707624.",
+    "remaining": [
+      "Resolve the R105 HUD double image and verify the R102 fights on device.",
+      "Recheck the street exit and subsequent rooms, bosses and save continuity on the current build."
+    ],
+    "new_game_to_r102_combat": {
+      "retries": 0,
+      "matched_sound_waits": 53,
+      "arrival_tick": 38681,
+      "net_defeats": 1,
+      "terminal_hp": 1,
+      "money": 2700,
+      "routes": [
+        {
+          "revision": "aaf30e021f1acc0ab3811dd66ead1f4b83f7ea16",
+          "profile": "--r102-escape",
+          "rows": 9046,
+          "unused": 0,
+          "spawn": 40840,
+          "terminal_tick": 41170,
+          "child_hp": [
+            330,
+            318,
+            306
+          ]
+        },
+        {
+          "revision": "ed5f6a27608070e15e6b19fe601f87a4003be500",
+          "profile": "--r102-air",
+          "rows": 9336,
+          "unused": 0,
+          "spawn": 41194,
+          "lift": 41215,
+          "landing": 41234,
+          "terminal_tick": 41460,
+          "child_hp": [
+            330,
+            318,
+            294
+          ],
+          "player_hp": [
+            [
+              38681,
+              1
+            ],
+            [
+              41220,
+              21
+            ],
+            [
+              41363,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    "street_entry_d3d11": {
+      "revision": "2c7076249761c56d036f66c172d4e93fe9d61c99",
+      "terminal_tick": 38860,
+      "opening_updates": 22144,
+      "later_controller_rows": 7558,
+      "sound_waits": 53,
+      "scene_frames": 38706,
+      "movie_frames": 90,
+      "captures": 28,
+      "skipped_draws": false
+    }
+  },
+  "milestone_2c707624": {
+    "date": "2026-12-17",
     "native_receipt_created_utc": "2026-12-17T04:49:20.837718+00:00",
     "full_verification_source": "2c7076249761c56d036f66c172d4e93fe9d61c99",
     "native_tests_passed": 446,

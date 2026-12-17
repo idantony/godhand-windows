@@ -1,5 +1,22 @@
 # Replay verification
 
+## Count transformations separately from removals
+
+Check how the room manager computes progress. If it subtracts live
+registrations from an initial count, a child can reduce the reported
+number before its parent retires. Capture the request, return, distinct
+actor handles, HP history, room epoch and the removal interval. Check
+the unmodified counter on both sides of the spawn. Only normalize it
+for a separate parent-credit check. Keep conventional gate tests strict.
+
+Inspect the complete motion dispatch for each actor type. Lift and
+landing need not occupy adjacent rows. Verify the issued motion,
+sequence, start, blend and mirror on retry. Check direct sound calls
+separately from sequence-triggered sounds, including the random draws
+for variants. An interrupted move can publish damage to the target just
+before a boost expires. Test the retained collision packet after the
+producer's timer, motion and power have changed.
+
 ## Compare a room shortcut at delayed branches
 
 Capture admission and the first running tick separately when a cold load
