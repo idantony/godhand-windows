@@ -138,11 +138,17 @@ static void transform_grab_component(gh_enemy_entry *e,gh_actor_motion *motion,g
   TM_CHECK(count>1&&count<200&&probe.completed==1&&probe.calls==2);
   if(reach)TM_CHECK(word(a+0x2f4)==0x5000&&probe.grab_calls==3);
   else TM_CHECK(word(a+0x2f4)==(high?0x01001200u:0u)&&!probe.grab_calls);
-  if(reach&&e->request.flags==0x02000000u){
+  if(reach&&(!e->request.flags||e->request.flags==0x02000000u)){
    TM_CHECK(gh_enemy_entry_devil_hold_source(e));
    e->resource.source.generation++;
    TM_CHECK(!gh_enemy_entry_devil_hold_source(e));e->resource=resource;
-   tf_put(a+0x1644,0);TM_CHECK(!gh_enemy_entry_devil_hold_source(e));tf_put(a+0x1644,e->request.flags);
+   tf_put(a+0x1644,request.flags^0x02000000u);
+   TM_CHECK(!gh_enemy_entry_devil_hold_source(e));tf_put(a+0x1644,request.flags);
+   e->transform_owner=NULL;
+   TM_CHECK(!gh_enemy_entry_devil_hold_source(e));e->transform_owner=owner;
+   e->request.flags=0x03000000u;tf_put(a+0x1644,e->request.flags);
+   TM_CHECK(!gh_enemy_entry_devil_hold_source(e));e->request=request;tf_put(a+0x1644,request.flags);
+   TM_CHECK(gh_enemy_entry_devil_hold_source(e));
    for(unsigned frame=0;frame<2;++frame){
     gh_enemy202_move hold={.stage=10,.pending_ai_pc=0x236c60,.impact_bindings=*effects,
      .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
@@ -165,5 +171,5 @@ static void transform_grab_component(gh_enemy_entry *e,gh_actor_motion *motion,g
  uint32_t pc=0;TM_CHECK(!gh_collision_solid_set_enabled_001351d8(b->solids,&e->object.view,(solid_flags&1u)!=0,&pc));
  *motion=saved_motion;memcpy(a,saved,sizeof(saved));e->resource=resource;e->request=request;e->transform_owner=owner;
  *e->b.work=work;e->b.save=saved_save;e->b.init->random=random;e->b.init->active_camera=old_camera;e->b.init->enemies[0x53c]=grab_count;
- printf("PASS registered own220 4B rooms100/102/104 mirrors0/1 levels1/5: %u native frames,%u CORE82 retry contracts,%u typed arg5 callback boundaries; issued1D90 C1, empty FX, unchangedMT, missing arg5 service recovery, paused source and8 refusals, no enemy wrapper; 02000000 selector50 paired C1 first two updates\n",frames,voices,successes);
+ printf("PASS registered own220 4B rooms100/102/104 mirrors0/1 levels1/5: %u native frames,%u CORE82 retry contracts,%u typed arg5 callback boundaries; issued1D90 C1, empty FX, unchangedMT, missing arg5 service recovery, paused source and8 refusals, no enemy wrapper; flags%08X selector50 initial pair checked for 0/02000000\n",frames,voices,successes,request.flags);
 }

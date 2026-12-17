@@ -2516,7 +2516,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
        !registered_devil_grab)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_devil_hold=s->pending_ai_pc==0x236c60&&registered_devil_grab_motion(s);
     if(s->pending_ai_pc==0x236c60&&!s->enemy&&dependency==0x220&&
-       s->runtime.entry->request.flags==0x02000000u&&!registered_devil_hold)
+       (s->runtime.entry->transform_owner||s->runtime.entry->request.flags==0x02000000u)&&!registered_devil_hold)
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!ranged_index&&!registered_devil_grab&&!registered_devil_hold&&!registered_devil_melee&&!canonical_escape&&!md2_record&&!timed_strike&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
        !route&&!lunge&&!em0f_strike&&!wave4_short&&!wave4_escape&&!r101&&!r102&&!r102_em02&&!west_em02&&!r200_em02&&!registered_sequence&&!r102_em0a&&!story_escape&&!r200_melee&&!r200_trail&&
@@ -14753,7 +14753,7 @@ static gh_actor_motion_status advance_devil_hold_00236c60(gh_enemy202_move *s,ui
     gh_actor_motion *motion=runtime->motion;
     const gh_boot_work *work=runtime->entry->b.work;
     uint32_t pc=0;
-    const int own=runtime->entry->request.flags==0x02000000u;
+    const int own=runtime->entry->transform_owner||runtime->entry->request.flags==0x02000000u;
     if(s->enemy||(own?(!registered_devil_resource(s)||!gh_enemy_entry_devil_hold_source(runtime->entry)||
        p[0x2f6]>1||(p[0x2f6]&&!registered_devil_grab_motion(s))):work->room!=0x100)||
        word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||
