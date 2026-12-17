@@ -16,10 +16,14 @@ static gh_actor_motion_status twin_body_sound(void *ctx,const gh_motion_sound_re
 
 /* Use the Give actually issued by 255C98 and the two recorded EM15
  * receiver clips. Retain the EMS sender throughout the impact retry. */
+enum { TWIN_RECOVERING=2, TWIN_FINISHING=3 };
+
 static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_title_player_view *player,
  const uint8_t *elf,size_t elf_size,gh_se_voice_engine *voices,const gh_effect_create_bindings *effects,int partner,unsigned rank,int recoil)
 {
  const int long_recoil=recoil==1,repeat=recoil==2;
+ const int recovery=partner==TWIN_RECOVERING||partner==TWIN_FINISHING;
+ const int ended_6c=partner==TWIN_FINISHING;
  gh_game_init_state *init=sender->entry.b.init;
  gh_game_title_player *other=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc;
  CHECK(!gh_enemy_manager_get_00290868(init,1,&other)&&other&&!gh_enemy_ems_handle_for_actor(owner,other,&handle)&&
@@ -31,8 +35,8 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
  CHECK(sender->hitareas.created[5]&&!gh_hitarea_object_actor(give,&actual)&&actual==source&&
        gh_actor_motion_bound_boss_air(air)&&word(source->bytes+0x2f4)==(repeat?0x20901u:0x10901u)&&
        word(give->bytes+0x40)==UINT32_MAX&&word(give->bytes+0x44)==0x002e0000&&word(give->bytes+0x4c)==1);
- const unsigned hp=partner?585:repeat?217:long_recoil?218:537;
- const unsigned row=partner?0x1c0:repeat?0x5f8:long_recoil?0x1248:0x1250;
+ const unsigned hp=recovery?603:partner?585:repeat?217:long_recoil?218:537;
+ const unsigned row=recovery?0x1a98:partner?0x1c0:repeat?0x5f8:long_recoil?0x1248:0x1250;
  const gh_object_view r=enemy->entry.resource;const gh_game_mt initial=init->random;
  const gh_actor_motion old=*m;const gh_actor_model model=*live.model;
  const size_t n=other->view.size;
@@ -46,9 +50,9 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
  memcpy(score,&(uint16_t){rank==5?4000:rank==3?3000:partner?1000:0},2);
  const unsigned points=repeat?0:rank==5?200:195;
  memcpy(p+0x16e8,&points,4);memset(p+0x16ec,0,4);
- memcpy(p+0x2f4,&(uint32_t){partner?0x6500:0x101},4);
+ memcpy(p+0x2f4,&(uint32_t){recovery?0x6c00:partner?0x6500:0x101},4);
  memcpy(p+0x548,&(uint16_t){621},2);memcpy(p+0x54a,&(uint16_t){hp},2);
- memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+ memcpy(p+0x16d0,&(uint32_t){recovery?0x04200402:0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
  memset(p+0x54c,0,4);memset(p+0x5b4,0,4);memset(p+0x17cc,0,4);
  memset(p+0x1740,0,4);memset(p+0x1734,0,4);memset(p+0x17a4,0,8);
  if(long_recoil){
@@ -68,11 +72,26 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),word(r.bytes+row+4),
        0,partner?10:repeat?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
- memcpy(p+0x430,&(float){partner?10:repeat?14:2},4);int ended;
- CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-       word(p+0x430)==(partner?0x41300000:repeat?0x41700000:0x40400000)&&!(word(p+0x3ac)&0xffff));
+ const float sample_at=ended_6c?72:recovery?66:partner?10:repeat?14:2;
+ memcpy(p+0x430,&sample_at,4);int ended;
+ CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended==ended_6c&&
+       !memcmp(p+0x430,&(float){ended?sample_at:sample_at+1},4)&&!(word(p+0x3ac)&0xffff));
+ if(ended_6c)memset(p+0x2f4,0,4);
  memcpy(body->bytes+0x40,give->bytes+0x40,8);memcpy(body->bytes+0x4c,give->bytes+0x4c,4);
  memcpy(body->bytes+0x60,&(uint32_t){3},4);*last=source;
+ if(recovery){
+  for(unsigned bad=0;bad<3;bad++){
+   if(!bad)p[0x16d1]^=4;
+   if(bad==1)p[0x436]^=1;
+   if(bad==2)m->original_call.candidate_offset++;
+   memcpy(before,p,n);gh_enemy202_hit_call call={0};
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,player,rank,&pc)&&pc==0x20a178&&
+         !call.phase&&!memcmp(before,p,n)&&!memcmp(&initial,&init->random,sizeof(initial)));
+   if(!bad)p[0x16d1]^=4;
+   if(bad==1)p[0x436]^=1;
+   if(bad==2)m->original_call.candidate_offset--;
+  }
+ }
  if(recoil){
   for(unsigned bad=0;bad<3;bad++){
    const uint32_t value[]={0,0xbf800000,0x7f800000};

@@ -680,6 +680,50 @@ def check_reinforcement_hits(occupants, players, epoch, cut, stop, *, seventh=Fa
     return dict(approach=cut, player=health, opponents=hits)
 
 
+def check_standing_twins(occupants, players, epoch, events, pickups, start, stop):
+    """Stamp 9 has already retired. The script waits on stamp 8 before polling both."""
+    cast = occupants[start]
+    require(set(cast) == {0, 1, 8}, "missing survivor")
+    changes = {0: [], 1: [], 8: []}
+    health = []
+    removed = None
+    for t in range(start, stop + 1):
+        group, player = occupants.get(t, {}), players.get(t)
+        if 8 not in group and removed is None:
+            last = occupants.get(t - 1, {}).get(8, {})
+            require(last.get("hp") == 0 and last.get("state") == [2, 2, 4], "invalid last reinforcement disposal")
+            removed = t
+        require(group.keys() == ({0, 1} if removed is not None else cast.keys()) and player and player[0] > 0,
+                "incomplete boss handoff")
+        if not health or health[-1][1] != player[0]:
+            health.append((t, player[0]))
+        for stamp, row in group.items():
+            require(row["room_epoch"] == epoch and all(row[k] == cast[stamp][k] for k in
+                    ("handle", "kind", "dependency")), "changed boss handoff actor")
+            history = changes[stamp]
+            if not history or history[-1][1] != row["hp"]:
+                history.append((t, row["hp"]))
+    require(removed is not None and [hp for _, hp in changes[8]] ==
+            [190, 166, 154, 142, 130, 118, 106, 94, 82, 70, 46, 34, 10, 0], "wrong eighth removal")
+    zero = changes[8][-1][0]
+    polls = [e for e in events if e["event"] == "dead_poll" and e["dead"]]
+    ready = [e for e in events if e["event"] == "boss_ready"]
+    require(all(e["room_epoch"] == epoch and start < e["frame_clock"] <= stop for e in events)
+            and [e["stamp"] for e in polls] == [8, 9]
+            and [e["dead_stamps_mask"] for e in polls] == [0x1fc, 0x3fc]
+            and len(ready) == 1 and ready[0]["wave"] == 3 and ready[0]["observed_wave_calls_mask"] == 31
+            and ready[0]["dead_stamps_mask"] == 0x3fc, "unconfirmed final pair")
+    credit, release = polls[0]["frame_clock"], ready[0]["frame_clock"]
+    require([hp for _, hp in health] == [1, 31, 61, 56, 45, 15]
+            and [(e["kind"], e["before"], e["after"], e["maximum"], e["tick"]) for e in pickups] ==
+            [(0x3c8, 1, 31, 100, health[1][0]), (0x3c8, 31, 61, 100, health[2][0])],
+            "wrong double recovery")
+    require([hp for _, hp in changes[0]] == [615, 603, 591] and [hp for _, hp in changes[1]] == [615, 603]
+            and zero <= credit == polls[1]["frame_clock"] < release < health[1][0] < removed < health[2][0]
+            and health[-1][0] < changes[0][1][0] == changes[1][1][0], "wrong boss release or contacts")
+    return dict(zero=zero, confirmed=credit, released=release, removed=removed, player=health, hits=changes)
+
+
 def check_third_pair(controls, rosters, occupants, players, epoch, approach, stop, *, events=None):
     """Follow both MD2s through the recorded grab and wake-up. Death can precede removal."""
     cast = occupants[approach]
@@ -911,7 +955,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     if r103_standing_hits:
         require(not r103_standing_wave, "redundant arena profile")
         r103_standing_wave = 6
-    seventh = r103_standing_wave == 7
+    eighth = r103_standing_wave == 8
+    seventh = r103_standing_wave == 7 or eighth
     if seventh:
         # The seventh removal uses the same six original enemies and a new handle.
         r103_standing_hits = True
@@ -1211,7 +1256,16 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                     cut = next((t for t, cast in actors103.items() if set(cast) == {0, 1, 8, 9}
                                 and all(cast[i]["state"][:2] == [0, 6] for i in (8, 9))), None)
                     require(cut and cut < stop, "missing standing route approach")
-                    wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, stop,
+                    finish = stop
+                    if eighth:
+                        finish = next((t for t, group in actors103.items() if t > cut
+                                       and group.get(8, {}).get("hp") == 190), None)
+                        require(finish and finish < stop, "missing seventh removal follow-up")
+                        wave["twins"] = check_standing_twins(
+                            actors103, players103, epoch + 1, [e for e in events if e["frame_clock"] > cut],
+                            [item for item in pickups if item["tick"] > cut], finish, stop)
+                        pickups = [item for item in pickups if item["tick"] <= cut]
+                    wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, finish,
                                                                 seventh=seventh)
                 wave["balcony"] = check_reinforcements(
                     [e for e in events if e["frame_clock"] <= cut],
@@ -1255,8 +1309,8 @@ if __name__ == "__main__":
                        help="verify the six-credit New Game route and gate trace through panel retirement")
     group.add_argument("--r103-standing-hits", action="store_true",
                        help="require six removals and both reinforcement hit chains on the standing route")
-    group.add_argument("--r103-standing-wave", type=int, choices=(2, 4, 6, 7), default=0,
-                       help="require the standing route through two, four, six or seven arena removals")
+    group.add_argument("--r103-standing-wave", type=int, choices=(2, 4, 6, 7, 8), default=0,
+                       help="require the standing route through two, four, six, seven or eight arena removals")
     group.add_argument("--r103-standing-entry", action="store_true",
                        help="require the transformed street gate and the full exit to R103 with the surviving HP")
     group.add_argument("--r103-entry", action="store_true",

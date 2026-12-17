@@ -168,6 +168,10 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   }
   if(!tick)CHECK(audio.issued==4&&!audio.parked&&word(p+0x16ec)==150&&!word(p+0x16e8));
   if(contact&&!tick){
+   if(partner){
+    CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,TWIN_RECOVERING,2,0));
+    CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,TWIN_FINISHING,2,0));
+   }
    CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,partner?2:1,0));
    CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,3,0));
    CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,partner,5,0));

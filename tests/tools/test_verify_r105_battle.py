@@ -524,6 +524,32 @@ class ArenaEntryEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             check()
 
+    def test_standing_twins_need_both_credits_and_pickups_across_removal(self):
+        survivor = [190, 166, 154, 142, 130, 118, 106, 94, 82, 70, 46, 34, 10, 0, 0, 0, 0]
+        players = {t: [hp] for t, hp in enumerate([1] * 16 + [31, 31, 61, 56, 45, 15, 15, 15])}
+        cast = {t: {i: dict(room_epoch=7, handle=30+i, kind=0x204, dependency=0x214+i,
+                            hp=survivor[t] if i == 8 else 615 if t < 22 else 591 if t == 23 and not i else 603,
+                            state=[2, 2, 4] if i == 8 and t == 16 else [0, 6, 1])
+                    for i in (0, 1, 8) if i != 8 or t < len(survivor)} for t in players}
+        events = [dict(event="dead_poll", dead=True, frame_clock=14, room_epoch=7, stamp=i,
+                       dead_stamps_mask=mask) for i, mask in ((8, 0x1fc), (9, 0x3fc))]
+        events.append(dict(event="boss_ready", wave=3, frame_clock=15, room_epoch=7,
+                           dead_stamps_mask=0x3fc, observed_wave_calls_mask=31))
+        pickups = [dict(kind=0x3c8, tick=t, before=hp, after=hp+30, maximum=100) for t, hp in ((16, 1), (18, 31))]
+
+        def check():
+            return CHECK.check_standing_twins(cast, players, 7, events, pickups, 0, 23)
+
+        self.assertEqual(check()["removed"], 17)
+        for row, key, value in ((cast[13][8], "hp", 5), (cast[16][8], "state", [2, 2, 3]),
+                                (events[0], "dead", False), (events[1], "frame_clock", 15),
+                                (events[2], "wave", 4), (pickups[0], "tick", 17), (players[19], 0, 0),
+                                (cast[22][0], "hp", 615), (cast[23][1], "handle", 32)):
+            previous, row[key] = row[key], value
+            with self.assertRaises(ValueError):
+                check()
+            row[key] = previous
+
     def test_standing_pickup_needs_a_single_matching_live_hp_step(self):
         item = dict(kind=0x3c8, before=3, after=33, maximum=100, tick=12)
         players = {11: [3], 12: [33], 13: [33]}
