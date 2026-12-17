@@ -156,6 +156,46 @@ class ContinueEvidence(unittest.TestCase):
                 check()
             obj[key] = old
 
+    def test_standing_child_and_two_pickups_preserve_the_net_counter(self):
+        room, rosters, actors = {}, {}, {}
+        request = dict(parent=22, caller="0025E790", resource=544, dependency=544,
+                       flags=0, manager53e=7, xyz_bits=[2, 3, 5], yaw_bits=8)
+        result = dict(parent=22, status=0, frontier="00000000")
+        phases = [[0, 4, 0], [0, 4, 1], [1, 0, 1], [0, 0, 0], [0, 21, 0], [0, 21, 1],
+                  [1, 1, 1], [1, 0, 1], [0, 0, 0], [0, 21, 0], [1, 0, 1], [0, 0, 0]]
+        for t in range(1, 86):
+            actors[t] = {}
+            room[t] = dict(epoch=4, room_known=True, completed=True, dead16=t >= 59, dead2=t >= 82,
+                           defeats=int(t >= 6) - int(t >= 20) + int(t >= 59) + int(t >= 82))
+            for stamp, h, dep, hp, release in (
+                    (11, 21, 512, [74, 69, 45, 21, 0], 7),
+                    (16, 22, 512, [74]*9 + [62, 50, 38, 26, 23, 19, 15, 11, 5, 2, 0], 62),
+                    (2, 24, 522, [148]*63 + [145, 141, 137, 131, 128, 124, 120, 108, 96, 84, 72,
+                                             60, 48, 36, 24, 12, 0], 84)):
+                if t < release:
+                    actors[t][h] = dict(handle=h, stamp=stamp, room_epoch=4, kind=514,
+                                        dependency=dep, hp=hp[min(t, len(hp))-1])
+            if t >= 20:
+                actors[t][23] = dict(handle=23, stamp=255, room_epoch=4, kind=544, dependency=544,
+                                     state=phases[min(t-20, 11)], position_bits=[2, 3, 5], yaw_bits=8,
+                                     hp=330 if t < 22 else 326 if t < 26 else 314 if t == 26 else 311 if t < 30 else 307)
+            money = 2700 if t < 60 else 2900 if t < 83 else 3100
+            rosters[t] = dict(room_epoch=4, status=0, count=len(actors[t]), resources=dict(save=dict(money=money)))
+
+        def check():
+            return CHECK.standing_counter(room, rosters, actors, 1, 85, [request], [result])
+
+        proof = check()
+        self.assertEqual((proof["net_defeats"], proof["third"]["first_absent"]), (2, 84))
+        for obj, key, bad in ((request, "caller", "00253DE8"), (request, "flags", 0x01000000),
+                              (room[20], "defeats", 1), (room[58], "defeats", 1), (room[82], "dead2", False),
+                              (actors[26][23], "hp", 326), (actors[30][23], "state", [0, 0, 0]),
+                              (actors[65][24], "hp", 140), (rosters[82]["resources"]["save"], "money", 3100)):
+            old, obj[key] = obj[key], bad
+            with self.assertRaises(ValueError):
+                check()
+            obj[key] = old
+
     def test_held_polls_do_not_substitute_for_an_unread_action(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
