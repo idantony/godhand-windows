@@ -1195,6 +1195,14 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
        (arena_motion_sample_flags(m,p,0x5f8,3,m->flags,0,0)||
         arena_motion_sample_flags(m,p,0x600,3,m->flags,0,0)))return 1;
  }
+ /* 21F658 issued 6A4/6AC. At 28.5 the previous sample is
+  * 8C0 even though the next cursor (30) is already in SEQ100.
+  * 20D398 refunds the debit before 23E6B0 consumes the same call. */
+ if(flags==0x8c0&&unarmed_street_fall(enemy,p,0x04200002u)&&
+    ((action==0x11500&&word(p+0x16d4)==0x08000400u)||
+     (action==0x7000&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
+      half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)))&&
+    p[0x17c3]<=1&&arena_motion_sample_pair(m,p,0x6a4,0x6ac,10,2u*p[0x17c3],5,flags))return 1;
  return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
     arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
     arena_motion_sample(m,p,0x69c,10,5,flags);

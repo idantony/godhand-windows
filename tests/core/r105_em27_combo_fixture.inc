@@ -385,7 +385,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  gh_actor_motion_call call={0};
  const gh_object_view *resource=&enemy->entry.resource;
  uint16_t flags[256];
- const unsigned seq_row=row+(row==0x6b8?8:4);
+ const int street_strike=md4_swing&&row==0x6a4&&street_test;
+ const unsigned seq_row=row+(row==0x6b8||street_strike?8:4);
  const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,seq_row,flags,sizeof(flags)/sizeof(*flags));
  if(span<=frame)fprintf(stderr,"R105 hit row%X sample%u span%u\n",row,frame,span);
  C(span>frame&&(turn?span==11:span>14)&&span<=sizeof(flags)/sizeof(*flags));
@@ -710,6 +711,34 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    puts("PASS R105 escape counter end to flip, paid damage, one mirror draw and release retry");
   }
   printf("PASS R105 exchanged short hold 518 frame %u, live 538 and timer-zero borrow\n",frame);
+  goto release_contact;
+ }
+ if(street_strike){
+  const unsigned room_before=b->entry.work->room;
+  b->entry.work->room=0x101;
+  put(a+0x2f4,0x11500);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);
+  put(a+0x548,38u<<16|74);put(a+0x17ac,38);put(a+0x17b4,12);
+  put(a+0x41c,0x41e40000);put(a+0x430,0x41f00000);m->sequence_time=28.5f;
+  C(flags[28]==0x8c0&&flags[30]==0x9c0&&gh_enemy_md4_interrupted_sample(enemy));
+  put(a+0x3ac,flags[30]);C(!gh_enemy_md4_interrupted_sample(enemy));put(a+0x3ac,flags[28]);
+  m->original_call.candidate_offset++;C(!gh_enemy_md4_interrupted_sample(enemy));m->original_call.candidate_offset--;
+  put(a+0x2f4,0x7000);put(a+0x16d4,0x08000000);
+  C(gh_enemy_md4_interrupted_sample(enemy));
+  put(a+0x17ac,50);C(!gh_enemy_md4_interrupted_sample(enemy));put(a+0x17ac,38);
+  turn_release_probe release={.pause=1};m->b.effect=turn_release;m->b.context=&release;
+  memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
+  gh_enemy202_move response={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x23e6b0};
+  const gh_game_mt expected=b->entry.init->random;
+  int rc=gh_enemy202_move_00208be0(&response,enemy,&player,elf,elfBytes);
+  if(response.frontier!=0x306200)fprintf(stderr,"street counter pc%X rc%d stage%u\n",response.frontier,rc,response.substate67_stage);
+  C(rc&&response.frontier==0x306200&&release.sentinel_calls==1&&response.reaction_resource_offset==0x3ac&&
+    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  release.pause=0;
+  rc=gh_enemy202_move_00208be0(&response,enemy,&player,elf,elfBytes);
+  C(rc&&response.frontier==0x26ef60&&release.sentinel_calls==2&&m->motion.offset==word(resource->bytes+0x3ac)&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  b->entry.work->room=room_before;
+  puts("PASS R101 6A4/6AC sample 28.5 before SEQ100, refund to fixed 3AC, release retry without a draw");
   goto release_contact;
  }
  if(md4_swing&&!md4_guard){
