@@ -536,16 +536,11 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    memcpy(a,before,sizeof(before));
   }
   memcpy(body->bytes,packet,body->size);e->resource=resource;
-  if(!sample&&!selector&&e->request.flags==0x02000000u){
+  if(!sample&&!selector&&(!e->request.flags||e->request.flags==0x02000000u)){
+   const int standing=!e->request.flags;
    gh_actor_model *model=&e->initialize.model.model;
    const gh_actor_motion *prior=model->motion_owner;
-   TM_CHECK(prior&&prior->motion.offset==word(resource.bytes+0x1ce8));
-   gh_actor_motion wait=*prior;model->motion_owner=&wait;
-   tf_put(a+0x2f4,0x0e01);tf_put(a+0x3ac,0x208);a[0x17c3]=0;
-   gh_actor_motion_call bind={0};
-   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,&wait,&wait.b,
-     word(resource.bytes+0x1ce8),word(resource.bytes+0x1cec),0,3,0,1)&&
-     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   TM_CHECK(prior&&prior->motion.offset==word(resource.bytes+(standing?0x1bc0:0x1ce8)));
    gh_game_init_state *paused=malloc(sizeof(*paused));TM_CHECK(paused);*paused=*init;
    /* 21F5A4 can be interrupted inside or after the amplified window.
     * Compare the front-facing 23566C recovery to both counter draws. */
@@ -565,20 +560,22 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     {0x2041200,0x1c10,0,0,2,0,2},{0x2041200,0x1c20,1,2,2,0,2},
     {0x3041200,0x1c20,0,0,2,0,2},{0x3041200,0x1c10,1,2,2,0,2},
     {0x1500,0x1c30,0,0,10,0x940,6},{0x1500,0x1c30,1,2,10,0x940,6},
-    {0x1500,0x1c30,0,0,10,0,24}
+    {0x1500,0x1c30,0,0,10,0,24},{0x1500,0x1c44,1,2,10,0,48},{0x101,0x1d08,1,2,2,0,2}
    };
    for(unsigned sample_kind=0;sample_kind<sizeof(cases)/sizeof(*cases);sample_kind++)
    for(unsigned strike_rank=2;strike_rank>0;--strike_rank){
+    /* Last two cases reproduce 25E790's attack and immediate 1D08 retake. */
+    if(standing!=(sample_kind>=sizeof(cases)/sizeof(*cases)-2))continue;
     if(strike_rank==1&&cases[sample_kind].seq!=0x940)continue;
     const int cooldown=sample_kind==3&&strike_rank==2;
     gh_actor_motion attack=*prior;model->motion_owner=&attack;
     const unsigned row=cases[sample_kind].row,mirror=cases[sample_kind].mirror;
     const int grab=row==0x1d90,finish_kick=row==0x1c30,recoil=row==0x1d08;
     const int critical=(cases[sample_kind].seq&0x100u)&&!cooldown;
-    const unsigned hp=finish_kick?(critical?(mirror?24u:18u):12u):recoil?(mirror?318u:306u):330u;
+    const unsigned hp=standing?(recoil?295u:307u):finish_kick?(critical?(mirror?24u:18u):12u):recoil?(mirror?318u:306u):330u;
     *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
     tf_put(a+0x2f4,cases[sample_kind].bind);a[0x17c3]=(uint8_t)mirror;
-    if(finish_kick)tf_put(a+0x548,(hp<<16)|330);
+    if(standing||finish_kick)tf_put(a+0x548,(hp<<16)|330);
     tf_put(a+0x16d4,(finish_kick||grab||row==0x1c44)?0x08100400:0x08100000);a[0x17b9]=3;a[0x17ba]=0;a[0x17bd]=1;
     gh_actor_motion_call start={0};
     TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,&attack,&attack.b,
@@ -588,7 +585,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     tf_put(a+0x3ac,cases[sample_kind].seq);
     attack.sequence_time=(float)cases[sample_kind].time;
     if(recoil){
-     tf_put(a+0x548,(hp<<16)|330);tf_put(a+0x17ac,330);tf_put(a+0x17b4,330-hp);
+     tf_put(a+0x548,(hp<<16)|330);tf_put(a+0x17ac,standing?307:330);tf_put(a+0x17b4,(standing?307:330)-hp);
      memcpy(a+0x17ca,&(uint16_t){7},2);
     }
     memcpy(a+0x41c,&attack.sequence_time,4);memcpy(a+0x430,&(float){attack.sequence_time+1.f},4);
@@ -637,7 +634,18 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     TM_CHECK(!post&&kick.phase==10&&kick.impact.bank==0x58&&kick.impact.index==(critical?0x12u:0x10u)&&
       kick.impact.heat_after_critical==critical&&word(a+0x5b4)==stun&&!memcmp(&next,&init->random,sizeof(next)));
    }
-   model->motion_owner=&wait;
+   model->motion_owner=prior;*init=*paused;free(paused);memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
+  }
+  if(!sample&&!selector&&e->request.flags==0x02000000u){
+   gh_actor_model *model=&e->initialize.model.model;
+   const gh_actor_motion *prior=model->motion_owner;
+   gh_game_init_state *paused=malloc(sizeof(*paused));TM_CHECK(paused);*paused=*init;
+   gh_actor_motion wait=*prior;model->motion_owner=&wait;
+   tf_put(a+0x2f4,0x0e01);tf_put(a+0x3ac,0x208);a[0x17c3]=0;
+   gh_actor_motion_call bind={0};
+   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,&wait,&wait.b,
+     word(resource.bytes+0x1ce8),word(resource.bytes+0x1cec),0,3,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
    unsigned seen=0;
    for(unsigned seed=1;seed<=64&&seen!=3;seed++){
     *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));

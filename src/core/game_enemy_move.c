@@ -5921,9 +5921,16 @@ static int registered_devil_combo_motion(const gh_enemy202_move *s,const uint8_t
 
 static int devil_combo_admission(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(!registered_devil_resource(s)||s->runtime.entry->b.work->room!=0x105||p[0x17c3]>1)return 0;
+ if(!registered_devil_resource(s)||p[0x17c3]>1)return 0;
+ const gh_enemy_entry *entry=s->runtime.entry;
+ const int standing=gh_enemy_entry_standing_transform(entry);
+ if(entry->b.work->room!=0x105&&!standing)return 0;
  if(s->substate67_stage)return 1;
  if(word(p+0x2f4)==0x1600u){
+    /* 23D7D0 can choose 16 on the deflect clip's first SEQ10.
+     * Keep the exact 1D60 call until the opening 21FD50 bind. */
+    if(standing&&gh_actor_motion_bound_deflect(s->runtime.motion,0x1d60))
+        return (half(p+0x3ac)&0x10u)&&runtime_motion_invocation(s,0,1,2u*p[0x17c3],1,1);
     /* 262AA8 can replace 24DA80 without an intervening idle.
      * The original 1D08 call remains bound until the first combo C1. */
     if(gh_actor_motion_bound_transform_front(s->runtime.motion,1))

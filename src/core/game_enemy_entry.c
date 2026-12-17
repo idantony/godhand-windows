@@ -291,6 +291,13 @@ int gh_enemy_entry_has_registered_transform_resource(const gh_enemy_entry *e)
     e->initialize.model.texture.bytes==texture.bytes&&e->initialize.model.texture.size==texture.size;
 }
 
+int gh_enemy_entry_standing_transform(const gh_enemy_entry *e)
+{
+ return e&&e->b.work&&!e->request.flags&&e->request.entry_number==0xff&&
+    !e->request.appearance&&!e->request.dependency_flags&&
+    gh_enemy_entry_has_registered_transform_resource(e)&&!word(e->object.view.bytes,0x1644);
+}
+
 int gh_enemy_entry_devil_hold_source(const gh_enemy_entry *e)
 {
  if(!e||!e->b.work||e->request.object_kind!=0x220||e->request.dependency_kind!=0x220||

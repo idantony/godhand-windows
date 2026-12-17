@@ -6169,7 +6169,8 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
              * A fresh 20A538 critical uses the issued SEQ at either rank
              * and bypasses the ordinary 20D398/20CD00 probes. */
             const int strike=(rank==2||(rank==1&&(sequence&0x100u)&&!half(p+0x17ca)))&&
-                entry->request.flags==0x02000000u&&
+                (entry->request.flags==0x02000000u||
+                 (rank==2&&gh_enemy_entry_standing_transform(entry)))&&
                 word(p+0x1644)==entry->request.flags&&!(word(p+0x16d0)&0xe000u)&&p[0x17b9]==3&&!p[0x17ba]&&
                 p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
                 isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&isfinite(number(p+0x5a8))&&

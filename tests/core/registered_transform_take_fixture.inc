@@ -136,7 +136,13 @@ static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_li
  }
  /* Isolate the three 221C4C packet variants on the same EMS ledger.
   * The long attack above and the retained source stay the baseline. */
- for(unsigned phase=3;!boosted&&phase<=7;phase+=2){
+ const uint32_t original_flags=word(a+0x1644);
+ for(unsigned standing=0;!boosted&&standing<2;standing++)
+ for(unsigned phase=3;phase<=7;phase+=2){
+  if(standing){
+   entry->request.flags=0;memset(a+0x1644,0,4);
+   CHECK(gh_enemy_entry_standing_transform(entry));
+  }
   const int heavy=phase==7;
   const unsigned kind=heavy?0x3e:0x3d,power=heavy?10:5;
   uint8_t image[sizeof(p)],meter[sizeof(init->heat)],save[GH_CORE_SAVE_BYTES];
@@ -165,6 +171,7 @@ static int registered_transform_strike(gh_enemy_ems *owner,const gh_enemy_ems_li
     (uint16_t)word(b->entry.save.bytes+0x1c)==(heavy?580:740)&&!memcmp(&random,&init->random,sizeof(random)));
   }
   memcpy(p,image,sizeof(p));memcpy(init->heat,meter,sizeof(meter));memcpy(b->entry.save.bytes,save,sizeof(save));
+  entry->request=request;memcpy(a+0x1644,&original_flags,4);
   memset(a+0x2f4,0,4);memcpy(take.bytes+0x44,&(uint32_t){0x003e0000},4);memcpy(take.bytes+0x4c,&(uint32_t){40},4);
  }
  for(unsigned retry=0;retry<2;++retry)CHECK(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&

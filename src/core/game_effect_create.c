@@ -2297,7 +2297,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
     devil_combo_effect_rows(c->request.index):0;
  if(devil_combo){
   if(c->count!=devil_combo||(b->work->room!=0x100&&
-     (b->work->room!=0x105||!registered_devil_attack_owner(b->model,c->request.actor,c->request.index))))
+     !registered_devil_attack_owner(b->model,c->request.actor,c->request.index)))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<devil_combo;++i)
    if(!devil_combo_effect_row(c->request.index,entry.bytes+16+i*0x2f0,i))
