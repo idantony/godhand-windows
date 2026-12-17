@@ -314,6 +314,48 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   memcpy(score,&(uint16_t){1000},2);
   CHECK(!check_twin_amplified_attack(enemy,&player.view,index,mirror));
  }
+ /* 251C34 consumes the wall latch on both sides of distance²=4.
+  * The live projectile saved 538 before the 80+10 point impact. */
+ for(unsigned trial=0;trial<7;trial++){
+  memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
+  memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+  const int far=trial==0,blocked=trial==1,spent=trial==2;
+  const int low=trial==3||trial==4,roll=!far&&!blocked&&!spent;
+  const int flip=roll&&trial!=3;
+  memcpy(score,&(uint16_t){low?1000:4000},2);
+  memcpy(p+0x2f4,&(uint32_t){0x40401},4);
+  memcpy(p+0x54a,&(uint16_t){448},2);memcpy(p+0x17ac,&(uint32_t){538},4);
+  memcpy(p+0x17b4,&(uint32_t){80},4);p[0x17c1]=1;p[0x17c3]=0;
+  memcpy(p+0x56e,&(uint16_t){!spent},2);
+  memcpy(p+0x17cc,&(float){blocked?1:0},4);
+  if(blocked)p[0x16d0]|=0x80;
+  memcpy(p+0x618,&(float){far?4:1.87f},4);
+  gh_actor_motion_call wall={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&wall,m,&m->b,word(r.bytes+0x584),
+    word(r.bytes+0x588),0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&wall)&&wall.complete);
+  p[0x2f6]=5;memcpy(p+0x430,&(float){7},4);memcpy(p+0x444,&(float){1},4);
+  memcpy(p+0x3a8,&(float){1},4);
+  gh_game_mt expected;uint32_t draw;
+  unsigned seed=1;
+  for(;seed<128;seed++){
+   gh_game_mt_seed_0030f2b0(&expected,seed);
+   if(!roll)break;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   if((draw&3u)==(trial==3||trial==5?0u:3u))break;
+  }
+  CHECK(seed<128);
+  gh_game_mt_seed_0030f2b0(&init->random,seed);
+  gh_enemy202_move move={.stage=8,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
+  if(move.frontier!=0x2714e8||word(p+0x2f4)!=(flip?0x1401u:0x50401u))
+    fprintf(stderr,"wall boss%u case%u result%u pc%08X state%X flags%X latch%u dist%X rng%u want%u\n",
+      stamp,trial,status,move.frontier,word(p+0x2f4),word(p+0x3ac)&0xffff,word(p+0x56e)&0xffff,
+      word(p+0x618),init->random.index,expected.index);
+  CHECK(status&&move.frontier==0x2714e8&&word(p+0x2f4)==(flip?0x1401u:0x50401u)&&
+    (word(p+0x56e)&0xffff)==(unsigned)blocked&&(!flip||word(p+0x54c)==0x40a00000)&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&!boss70_finish(&move,&cloth,&pivot,&expected));
+ }
  static const struct {unsigned row,sample,mask;} windups[]={
   {0x12c,2,0x800},{0x144,2,0x840},{0x150,2,0x880},
   {0x18c,2,0x800},{0x19c,2,0x800},{0x1ac,11,0x800},

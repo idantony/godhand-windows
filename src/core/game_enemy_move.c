@@ -2282,6 +2282,8 @@ static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint
     return rec;
 }
 
+static int recoil_ground_sample(const gh_enemy202_move *s);
+
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {
     if(!s||!s->runtime.entry||!s->runtime.entry->object.view.bytes||
@@ -2395,7 +2397,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int linked_effect=registered_linked_turn_effect(s,p,&linked_record);
     const int formation_pair=s->pending_ai_pc==0x230f20&&(r100_at2_formation(work,p)||opening_pair||linked_effect);
     const int recoil_landing=s->pending_ai_pc==0x24f638&&p[0x2f6]==3&&!p[0x2f7]&&
-        word(p+0x17b4)==80&&gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room);
+        word(p+0x17b4)==80&&(gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room)||
+        (half(p+0x3ae)==1&&recoil_ground_sample(s)));
     const int r200_melee=work->room==0x200&&dependency==0x21a&&!half(p+0x640)&&
         s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&s->reaction_resource_offset==0x114c;
     const int side_evade=s->pending_ai_pc==0x214de0&&s->enemy&&r101_arena_em0f(s->enemy)&&
@@ -2822,6 +2825,27 @@ static int registered_transform_fade(const gh_enemy202_move *,const uint8_t *);
 static int registered_devil_front_motion(const gh_enemy202_move *);
 static int registered_devil_counter_motion(const gh_enemy202_move *);
 
+/* 24C378 resumes Move at 2097E0 after both 24F638 and 2508D8.
+ * SEQ8 belongs to the clip just sampled. Landing or flipping can
+ * already have changed the actor's destination and mirror. */
+static int recoil_ground_sample(const gh_enemy202_move *s)
+{
+    if(s->dispatch_pc!=0x24c0f0||(s->pending_ai_pc!=0x24f638&&s->pending_ai_pc!=0x2508d8)||
+       !s->enemy||(s->substate67_stage!=9&&s->substate67_stage!=11))return 0;
+    const gh_actor_motion *m=s->runtime.motion;
+    const gh_enemy_entry *e=s->runtime.entry;
+    if(!m||!e||m->b.model!=&e->initialize.model.model||
+       !gh_enemy_entry_model_has_registered_resource(m->b.model)||invalid_registered_motion_witness(s)||
+       (m->flags!=0&&m->flags!=2))return 0;
+    if(s->pending_ai_pc==0x2508d8)
+        return completed_registered_motion_call(s,0,3,m->flags)&&
+            (bound_recovery_row(s,0x584)||bound_recovery_row(s,0x5a8)||
+             bound_recovery_row(s,0x578)||bound_recovery_row(s,0x59c));
+    if(!completed_registered_motion_call(s,0,5,m->flags))return 0;
+    return bound_recovery_row(s,0x560)||bound_recovery_row(s,0x568)||
+        bound_recovery_row(s,0xa10)||bound_recovery_row(s,0xa18)||bound_recovery_row(s,0xa20);
+}
+
 static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
 {
     /* Extra actors have their own published entry and scene bindings. Only
@@ -2885,7 +2909,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
          (s->pending_ai_pc==0x257948&&state==0x0d01&&p[0x2f6]==1&&!p[0x2f7]));
     const int md1_wall=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x2508d8&&p[0x2f6]==5&&
         registered_md1_wall_motion(s,p);
-    return md1_wall||r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
+    return md1_wall||recoil_ground_sample(s)||r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
         bound_em0a_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
         (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
                                    s->pending_ai_pc==0x25f1f0))||

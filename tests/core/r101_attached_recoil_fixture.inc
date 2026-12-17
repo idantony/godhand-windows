@@ -62,6 +62,13 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
  gh_enemy_se_banks *saved_banks=entry->b.banks;entry->b.banks=rig.banks;
  /* End this sequence of samples with a real detach from the 474 row. */
  const int drop=m->sequence_time==30;
+ const gh_game_camera identity=init->camera;
+ gh_game_pl_camera camera={0};gh_game_camera *old_camera=init->active_camera;
+ CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ float eye[4];memcpy(eye,entry->object.view.alias_f0,12);eye[1]+=4;eye[3]=1;
+ memcpy(camera.fields+0x210,eye,16);eye[2]+=3;memcpy(camera.fields+0x200,eye,16);
+ gh_object_opacity_environment opacity={init,&camera,&player->view,1};
  for(int bad=11;bad>=0;bad--){
   memcpy(e,saved,sizeof(saved));*m=original;held->attach_stage=5;
   e[0x17b0]=14;e[0x17ca]=9;memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
@@ -71,6 +78,7 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
   gh_game_mt expected=init->random;attached_recoil_cues sound={.enemy=enemy,.rig=&rig,.bank=bank};
   m->b.sound=attached_recoil_sound;m->b.sound_context=&sound;
   gh_enemy202_move move={.stage=8,.damage=call,.impact_bindings=owned};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
   switch(bad){
     case 1:held->attach_stage=4;break;
     case 2:m->original_call.release_previous=0;break;
@@ -127,6 +135,7 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
    * 233738 contact is no longer available. */
   e[0x17ca]--;e[0x17b0]--;e[0x16d1]&=~0x10u;
   gh_enemy202_move step={.stage=8,.impact_bindings=owned};
+  CHECK(!gh_enemy202_move_bind_opacity(&step,&opacity));
   m->original_call.release_previous=0;
   CHECK(gh_enemy202_move_00208be0(&step,enemy,&player->view,elf,elf_size)&&step.frontier==0x24c0f0&&
     !memcmp(&expected,&init->random,sizeof(expected)));
@@ -152,6 +161,7 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
     !gh_actor_motion_parameters_supported(&m->b,word(r+0x560),word(r+0x56c),0,5,0)&&
     !gh_actor_motion_parameters_supported(&m->b,word(r+0x560),word(r+0x564),0,5,m->flags^2u));
   step=(gh_enemy202_move){.stage=8,.impact_bindings=owned};
+  CHECK(!gh_enemy202_move_bind_opacity(&step,&opacity));
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   const unsigned landing=draw%3u==2?0x568:0x560;
   /* Suspend the real 2A8578 release, invalidate the binding and retry
@@ -176,6 +186,7 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
   printf("PASS R101 OM361 amplified Give19 row%X -> 0301 %X/%X C1, mirror %u, real 2B/2E/0C and EST\n",
     original.motion.offset==word(r+0x474)?0x474:0x4a4,row,landing,(unsigned)drop);
  }
+ init->camera=identity;init->active_camera=old_camera;
  entry->b.banks=saved_banks;CHECK(!r103_md2_voice_close(&rig));
  gh_effect_create_forget_on_owner_destroy(local);free(local);free(esp);free(emit);free(core);
  memcpy(e,saved,sizeof(saved));*m=original;init->random=original_mt;init->enemies[0x538]=(uint8_t)screen;

@@ -573,11 +573,6 @@ static gh_actor_motion_status state1_recoil_tail(gh_enemy202_move *s,uint8_t *p)
     return status?status:advance_after_mode_handler(s,p);
 }
 
-static gh_actor_motion_status heavy_recoil_tail(gh_enemy202_move *s,uint8_t *p)
-{
-    return s->enemy?advance_state0_tail(s,p):state1_recoil_tail(s,p);
-}
-
 static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_move *s,uint8_t *p)
 {
     enum { START=6, SCREEN_EFFECT, IMPACT, CORE_SWING, CORE_RECOIL,
@@ -778,7 +773,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
                 select_death_after_landing(s,p):choose_after_knockdown_00274fe8(s,p);
             if(recovery)return recovery;
             s->state1_phase=TAIL;
-            return heavy_recoil_tail(s,p);
+            return state1_recoil_tail(s,p);
         }
         if(p[0x2f6]==1&&ended)p[0x2f6]=2;
         fenv_t env;
@@ -822,7 +817,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         if(status)return status;
         s->state1_phase=TAIL;
     }
-    return heavy_recoil_tail(s,p);
+    return state1_recoil_tail(s,p);
 }
 
 /* The two facing variants and their recovery use the same four resource
@@ -1047,12 +1042,32 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
             const gh_actor_motion_status status=select_death_after_landing(s,p);
             if(status)return status;
             s->state1_phase=TAIL;
-            return advance_state0_tail(s,p);
+            return state1_recoil_tail(s,p);
         }
         /* 251BC4 returns for 220..223 without consulting 17C1 or consuming MT. */
         if(!transform&&(half(p+0x3ac)&0x10u)&&p[0x17c1]&&half(p+0x56e)&&number(word(p+0x17cc))<=0){
-            if(number(word(p+0x618))<4.0f)
-                return stop(s,0x251bf8,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* 251C34 clears the one-shot latch even on a distant miss.
+             * Up close, 31CFE0 supplies one draw. Only low bits 00
+             * consult 1FA010, and only ranks below three then stay down. */
+            const float distance2=number(word(p+0x618));
+            if(!isfinite(distance2)||distance2<0)
+                return stop(s,0x251c1c,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(distance2<4.0f){
+                if(!registered_arena_boss_owner(s,p)||!twin_wall_damage(p)||word(p+0x2f4)!=0x50401u||
+                   !bound_recovery_row(s,0x584)||!completed_registered_motion_call(s,0,3,p[0x17c3]?2:0))
+                    return stop(s,0x251bf8,GH_ACTOR_MOTION_UNSUPPORTED);
+                uint32_t draw;
+                gh_game_mt next=entry->b.init->random;
+                if(gh_game_mt_next_0030f348(&next,&draw))
+                    return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+                const unsigned rank=(draw&3u)?0:heat_category(s);
+                if(!(draw&3u)&&!rank)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+                entry->b.init->random=next;
+                if((draw&3u)||rank>=3){
+                    enemy_decision(p,1,0x14,0);
+                    put(p+0x54c,0x40a00000u);
+                }
+            }
             put_half(p+0x56e,0);
         }
         s->state1_phase=TAIL;
@@ -1064,7 +1079,7 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
         if(status)return status;
         s->state1_phase=TAIL;
     }
-    return md1?state1_recoil_tail(s,p):heavy_recoil_tail(s,p);
+    return state1_recoil_tail(s,p);
 }
 
 static int r100_stamp19_om307_reaction(const gh_enemy_entry *entry,const uint8_t *p)

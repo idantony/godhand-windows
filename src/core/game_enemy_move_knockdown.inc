@@ -906,6 +906,14 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
     return advance_state0_tail(s,p);
 }
 
+/* A live wall impact deducts 10 after the projectile's 80.
+ * The two original Take words continue to describe the projectile. */
+static int twin_wall_damage(const uint8_t *p)
+{
+    return positive_hp(p)&&word(p+0x17b4)==80u&&word(p+0x17ac)<=half(p+0x548)&&
+        word(p+0x17ac)==half(p+0x54a)+90u;
+}
+
 /* 257988 reads 276468 again for 358/368 after either fall. Follow the previous
  * C1 at entry and the new C1 after binding, including a selected AI tail. */
 static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
@@ -920,7 +928,9 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
         ((prior==hp&&half(p+0x2f4)==0x1401)||(prior==hp+18u&&half(p+0x2f4)==0x0d01));
     const int retained_rise=gh_twin_rise_damage(p,0)&&
         (word(p+0x2f4)==0x10d01u||(s->wait_resource.owner&&s->pending_ai_pc==0x257948));
-    if(stamp>1||(!paired&&!retained_rise&&!gh_twin_live_fall_damage(p))||
+    const int wall=twin_wall_damage(p)&&e->resource.file_extent>=0x628&&
+        (half(p+0x2f4)==0x1401||(s->wait_resource.owner&&s->pending_ai_pc==0x259a88));
+    if(stamp>1||(!wall&&!paired&&!retained_rise&&!gh_twin_live_fall_damage(p))||
        !registered_arena_boss_owner(s,p)||e->initialize.model.occurrence!=3+stamp||
        invalid_registered_motion_witness(s)||m->b.model->motion_owner!=m||m->b.borrowed_resource_snapshot_known||
        !same_wait_resource(s,e)||e->resource.file_extent<0x620||word(p+0x6ec)||
@@ -939,13 +949,20 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
     const unsigned flags=p[0x17c3]?2u:0u,blend=flip?3u:10u;
     const gh_actor_motion_call *call=&s->substate67_motion;
     if(resuming&&call->active&&!call->complete){
-        const size_t offset=flip?0x618:number(word(p+0x17cc))>0?0x358:0x368;
+        const size_t offset=wall?0x620:flip?0x618:number(word(p+0x17cc))>0?0x358:0x368;
         return recovery_call_has_row(s,offset)&&call->next.model==m->b.model&&call->next.work==e->b.work&&
             !call->next.borrowed_resource_owner&&!call->next.borrowed_resource_handle&&
             !call->next.borrowed_resource_entry&&!call->next.borrowed_resource_pools&&
             !call->next.borrowed_resource_snapshot_known&&
             call->next.resource_bytes==e->resource.file_extent&&!call->start_frame_bits&&
             call->blend_frames==blend&&call->flags==flags&&call->release_previous;
+    }
+    if(wall){
+        if(!flip)return 0;
+        if(!p[0x2f6]&&(!resuming||!s->substate67_stage))
+            return (half(p+0x3ac)&0x210u)==0x10u&&!half(p+0x56e)&&
+                bound_recovery_row(s,0x584)&&completed_registered_motion_call(s,0,3,flags);
+        return bound_recovery_row(s,0x620)&&completed_registered_motion_call(s,0,3,flags);
     }
     if(!p[0x2f6]&&(!resuming||!s->substate67_stage))
         return (half(p+0x3ac)&0x200u)&&

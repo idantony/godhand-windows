@@ -39,7 +39,15 @@ static int check_r101_md1_wall(gh_disc *disc,gh_enemy_actor *enemy,gh_game_title
  memcpy(p+0x104,&(uint32_t){3192380288u},4);
  p[0x17ca]--;p[0x17b0]--;p[0x16d1]&=~0x10u;
  const uint8_t *elf=entry->b.boot_elf;size_t n=entry->b.boot_elf_bytes;
+ const gh_game_camera identity=entry->b.init->camera;
+ gh_game_pl_camera camera={0};gh_game_camera *old_camera=entry->b.init->active_camera;
+ CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&entry->b.init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ entry->b.init->active_camera=camera.identity;
+ float eye[4];memcpy(eye,entry->object.view.alias_f0,12);eye[1]+=4;eye[3]=1;
+ memcpy(camera.fields+0x210,eye,16);eye[2]+=3;memcpy(camera.fields+0x200,eye,16);
+ gh_object_opacity_environment opacity={entry->b.init,&camera,&player->view,1};
  gh_enemy202_move step={.stage=8,.impact_bindings=*effects};
+ CHECK(!gh_enemy202_move_bind_opacity(&step,&opacity));
  held->attach_stage=4;
  CHECK(gh_enemy202_move_00208be0(&step,enemy,&player->view,elf,n)&&step.frontier==0x24c0f0&&
     !actors.ray.native_queries&&death_half(p+0x54a)==54);
@@ -58,12 +66,6 @@ static int check_r101_md1_wall(gh_disc *disc,gh_enemy_actor *enemy,gh_game_title
  /* Enter 2C7F00 at unit rate with sequence effects enabled. */
  p[0x420]&=~1u;
  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
- gh_game_pl_camera camera={0};gh_game_camera *old_camera=entry->b.init->active_camera;
- CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&entry->b.init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
- entry->b.init->active_camera=camera.identity;
- float eye[4];memcpy(eye,entry->object.view.alias_f0,12);eye[1]+=4;eye[3]=1;
- memcpy(camera.fields+0x210,eye,16);eye[2]+=3;memcpy(camera.fields+0x200,eye,16);
- gh_object_opacity_environment opacity={entry->b.init,&camera,&player->view,1};
  unsigned cues=0,packets=0;
  for(unsigned i=0;i<48&&!(p[0x2f6]==5&&word(p+0x430)>=0x40000000);i++){
   const unsigned phase=p[0x2f6];
@@ -134,7 +136,7 @@ static int check_r101_md1_wall(gh_disc *disc,gh_enemy_actor *enemy,gh_game_title
  }
  CHECK(cues==2&&packets==2&&p[0x2f6]==5&&m->motion.offset==word(entry->resource.bytes+0x584));
  CHECK(!gh_se_voice_abort_attached_owner(rig->voices,&sound)&&!m->b.model->sound_borrowers);
- entry->b.init->active_camera=old_camera;
+ entry->b.init->camera=identity;entry->b.init->active_camera=old_camera;
  entry->b.effects=old_effects;entry->b.init->random=before;
  puts("PASS R101 2508D8 real 578/584 C1 wall recovery, CORE7/B4 audio, 58:1/2 EST and rejected retries");
  puts("PASS R101 271EB0 real wall, VT+AC once, 54->44, 0401p2 retained 558 C1 and no MT");
