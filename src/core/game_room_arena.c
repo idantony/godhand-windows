@@ -64,11 +64,13 @@ gh_room_pool_status gh_room_arena_model_visibility_field(
         if (!block->active) continue;
         if (block->offset > a->bytes - 32) return GH_POOL_BOUNDS;
         if ((size_t)block->offset >= end || start >= (size_t)block->offset + 32) continue;
-        /* In the R100 plank effect, the ESP14 +5A0 word aliases the
-         * adjacent original arena block's +10 extent (0x880). Visibility
-         * observes that guest word without updating native allocator metadata. */
+        /* 308D04 can reach the +10 size word written by 2A9584.
+         * R100 and R103 have different aligned payloads here. Keep the
+         * visibility bit separate from native allocation bookkeeping.
+         * Other header offsets, including the links, remain inaccessible. */
         if (offset == 0x5a0 && start == (size_t)block->offset + 16 &&
-            block->handle && block->consumed == 0x880) {
+            block->handle && block->consumed > 32 && !(block->consumed & 15u) &&
+            block->consumed <= a->bytes - block->offset) {
             *out = block->visibility_extent;
             return GH_POOL_OK;
         }

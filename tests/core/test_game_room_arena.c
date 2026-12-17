@@ -4,6 +4,34 @@
 #include <stdlib.h>
 #include <string.h>
 #define C(x) do{if(!(x)){fprintf(stderr,"FAIL %d %s\n",__LINE__,#x);exit(1);}}while(0)
+static void test_visibility_extent(gh_room_pools *pools)
+{
+    gh_room_arena_allocation model, pad, neighbor;
+    const unsigned sizes[] = {0x860, 0x9c0, 0x9c2};
+    C(!gh_room_arena_allocate_002a9538(pools,0x754c10,0,0x4e0,16,&model) && model.pointer);
+    C(!gh_room_arena_allocate_002a9538(pools,0x754c10,0,0x90,16,&pad) && pad.pointer);
+    for (size_t i=0; i<sizeof(sizes)/sizeof(sizes[0]); i++) {
+        uint8_t *flags=NULL,*again=NULL;
+        C(!gh_room_arena_allocate_002a9538(pools,0x754c10,0,sizes[i],16,&neighbor) && neighbor.pointer);
+        uint8_t *extent=(uint8_t*)neighbor.pointer-16;
+        C(extent==(uint8_t*)model.pointer+0x5a0);
+        uint32_t value=sizes[i]+32;
+        C(!memcmp(extent,&value,4));
+        if (sizes[i]&15) {
+            C(gh_room_arena_model_visibility_field(&model,0x5a0,&flags)==GH_POOL_BOUNDS && !flags);
+        } else {
+            C(!gh_room_arena_model_visibility_field(&model,0x5a0,&flags) && flags && flags!=extent);
+            C(!memcmp(flags,&value,4));
+            flags[0]|=2;
+            C(!gh_room_arena_model_visibility_field(&model,0x5a0,&again) && again==flags && (again[0]&2));
+            C(!memcmp(extent,&value,4));
+        }
+        C(!gh_room_arena_free_002a9680(pools,neighbor));
+    }
+    C(!gh_room_arena_free_002a9680(pools,pad));
+    C(!gh_room_arena_free_002a9680(pools,model));
+}
+
 static void test_visibility_alias(gh_room_pools *pools)
 {
     gh_room_arena_allocation model, sibling, pad;
@@ -36,4 +64,4 @@ int main(int argc,char**argv){gh_disc*d;size_t index;gh_disc_entry entry;C(argc=
  C(!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,0x1690,16,&first)&&first.pointer&&!((uintptr_t)first.pointer&15));C((uint8_t*)first.pointer>=(uint8_t*)a->allocation.pointer+32&&(uint8_t*)first.pointer+first.bytes<=(uint8_t*)a->allocation.pointer+a->bytes);C(!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,257,128,&second)&&second.pointer&&!((uintptr_t)second.pointer&127));C(!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,64,16,&third)&&third.pointer&&a->live_allocations==3&&gh_heap_used(heap)==used);memset(first.pointer,0xab,first.bytes);memset(second.pointer,0xbc,second.bytes);memset(third.pointer,0xcd,third.bytes);
  C(!gh_room_arena_free_002a9680(&pools,second));C(!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,128,64,&reused)&&reused.pointer&&reused.handle!=second.handle&&(((uint8_t*)reused.pointer+128<=(uint8_t*)third.pointer)||((uint8_t*)third.pointer+64<=(uint8_t*)reused.pointer)));C(!gh_room_arena_free_002a9680(&pools,first));C(!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,32,16,&small)&&small.pointer==first.pointer&&small.handle!=first.handle);C(gh_room_arena_free_002a9680(&pools,first)==GH_POOL_ARGUMENT);C(((uint8_t*)third.pointer)[0]==0xcd);
  gh_room_pools foreign=pools;C(gh_room_arena_free_002a9680(&foreign,third)==GH_POOL_ARGUMENT);gh_room_arena_allocation refused;C(gh_room_arena_allocate_002a9538(&foreign,0x754c10,0,8,16,&refused)==GH_POOL_ARGUMENT&&!refused.pointer);C(gh_room_arena_clear_002a9528(&pools,0x754c10)==GH_POOL_UNSUPPORTED&&pools.failed_entry==0x2a9680&&a->live_allocations==3);C(gh_game_room_pools_release(&pools)==GH_POOL_UNSUPPORTED&&gh_heap_used(heap)==used);
- C(!gh_room_arena_free_002a9680(&pools,third)&&!gh_room_arena_free_002a9680(&pools,reused)&&!gh_room_arena_free_002a9680(&pools,small)&&!a->live_allocations&&a->free_payload==a->bytes-32);uint32_t serial=pools.next_arena_handle;C(!gh_room_arena_dispose_metadata(a)&&!a->native&&!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,48,16,&small)&&small.handle>serial&&!gh_room_arena_free_002a9680(&pools,small));C(!gh_room_arena_free_002a9680(&pools,(gh_room_arena_allocation){0}));C(!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,UINT32_MAX-32,16,&small)&&!small.pointer);test_visibility_alias(&pools);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(p);gh_disc_close(d);puts("PASS realR100arena boundedfirstfit/alignment/split/nonLIFOfree/merge, SAMEbacking noextraheapusage, liveowner guards and stale/foreignhandle rejection");return 0;}
+ C(!gh_room_arena_free_002a9680(&pools,third)&&!gh_room_arena_free_002a9680(&pools,reused)&&!gh_room_arena_free_002a9680(&pools,small)&&!a->live_allocations&&a->free_payload==a->bytes-32);uint32_t serial=pools.next_arena_handle;C(!gh_room_arena_dispose_metadata(a)&&!a->native&&!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,48,16,&small)&&small.handle>serial&&!gh_room_arena_free_002a9680(&pools,small));C(!gh_room_arena_free_002a9680(&pools,(gh_room_arena_allocation){0}));C(!gh_room_arena_allocate_002a9538(&pools,0x754c10,0,UINT32_MAX-32,16,&small)&&!small.pointer);test_visibility_alias(&pools);test_visibility_extent(&pools);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(p);gh_disc_close(d);puts("PASS realR100arena boundedfirstfit/alignment/split/nonLIFOfree/merge, SAMEbacking noextraheapusage, liveowner guards and stale/foreignhandle rejection");return 0;}
