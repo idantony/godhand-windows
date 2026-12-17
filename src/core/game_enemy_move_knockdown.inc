@@ -169,13 +169,17 @@ static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *
 
 /* The registered own-MD2 Triangle receiver reaches selector07. The user's
  * ELF maps dep20A through440300/4404E0 to ABC/AC4; this is not the B4C
- * scenery fall. Admit only the observed front contact and its bound suffix. */
+ * scenery fall. The north MD2 can be interrupted on either side. */
 static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
        s->runtime.motion!=&s->enemy->motion.motion||
        !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
-       half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3])return 0;
+       half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1)return 0;
+    const int mirrored=p[0x17c3]!=0;
+    if(mirrored&&(!s->runtime.entry->b.work||s->runtime.entry->b.work->room!=0x101||
+       s->runtime.entry->request.entry_number!=20||s->runtime.entry->resource.file_extent<0xacc||
+       !positive_hp(p)))return 0;
     const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
     const uint8_t *front=elf_span(s->elf,s->elf_bytes,0x440314,4);
     const uint8_t *back=elf_span(s->elf,s->elf_bytes,0x4404f4,4);
@@ -198,8 +202,9 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const gh_object_view *resource=&s->runtime.entry->resource;
     return motion->bound&&motion->complete&&motion->sequence_valid&&
         motion->motion.bytes==resource->bytes&&motion->motion.size==resource->file_extent&&
-        motion->motion.offset==word(resource->bytes+0xabc)&&
-        motion->sequence_offset==word(resource->bytes+0xac0);
+        motion->motion.offset==word(resource->bytes+(mirrored?0xac4:0xabc))&&
+        motion->sequence_offset==word(resource->bytes+(mirrored?0xac8:0xac0))&&
+        (!mirrored||completed_registered_motion_call(s,0,5,2));
 }
 
 /* 254028 and 2541A4 release the interrupted swing before the EST
@@ -537,7 +542,9 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(md1&&!unarmed&&!registered_md1_combo_fall(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int boss=r103_arena_boss(entry);
-    const int mirror=(em03||boss||card||md1||md0)&&p[0x17c3];
+    /* 253EB8..253ED0 XORs the selected side before the 440300
+     * dispatch. Mirrored 20A takes 254090, preserving 276468 flags. */
+    const int mirror=(em03||boss||card||md1||md0||registered)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;
     if(boss&&!registered_em14_knockdown(s,p))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);

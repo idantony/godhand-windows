@@ -7964,16 +7964,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
         (call->phase||!half(p+0x17ca))&&md2_heat_strike_take(enemy,body,player)&&
         md2_heat_critical_sample(&enemy->motion.motion,p,body->bytes);
-    /* Both timed MD2 sequences set 8900 before the first Give. Rank
-     * five issues the adjacent 8EC record, with the same seven intervals. */
+    /* The 8E4/8EC swing has seven intervals and takes Give at 8900.
+     * The shorter 8F0/8F8 uses four and takes Give at 0900. */
     const gh_actor_motion *timed_motion=&enemy->motion.motion;
     const int north_timed=rank==5&&effect==0x12&&dependency==0x20a&&
         enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&enemy->entry.request.entry_number==20&&
         word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
         (word(p+0x16d0)&~0x200u)==0x04200002u&&(call->phase||!half(p+0x17ca))&&
         registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
-        timed_motion->motion.frames==77&&timed_motion->sequence_time>=0&&timed_motion->sequence_time<77&&
-        arena_motion_sample_pair(timed_motion,p,0x8e4,0x8ec,10,0,7,0x8900);
+        timed_motion->sequence_time>=0&&timed_motion->sequence_time<timed_motion->motion.frames&&
+        p[0x17c3]<=1&&timed_motion->flags==2u*p[0x17c3]&&
+        ((timed_motion->motion.frames==77&&arena_motion_sample_pair(timed_motion,p,0x8e4,0x8ec,10,0,7,0x8900))||
+         (timed_motion->motion.frames==51&&arena_motion_sample_pair(timed_motion,p,0x8f0,0x8f8,10,timed_motion->flags,4,0x900)));
     const int md2_amplified=north_timed||arena_heat_critical||arena_md2_amplified||
         (rank==2&&dependency==0x20a&&r105_md2_amplified_take(enemy,body,player))||
         (rank==1&&word(p+0x16d4)==0x08000400u&&
@@ -8330,8 +8332,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             registered_md2_player_contact(enemy,body,player)&&
             fall_motion->bound&&fall_motion->complete&&fall_motion->sequence_valid&&
             fall_motion->motion.bytes==fall_resource->bytes&&fall_motion->motion.size==fall_resource->file_extent&&
-            fall_motion->motion.offset==word(fall_resource->bytes+0xabc)&&
-            fall_motion->sequence_offset==word(fall_resource->bytes+0xac0));
+            ((fall_motion->motion.offset==word(fall_resource->bytes+0xabc)&&
+              fall_motion->sequence_offset==word(fall_resource->bytes+0xac0))||
+             (enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&enemy->entry.request.entry_number==20&&p[0x17c3]==1&&
+              word(p+0x2f4)==0x10701&&owned_reaction_invocation(enemy)&&
+              arena_motion_sample_flags(fall_motion,p,0xac4,5,2,3,4))));
         const int pickup_fall=effect==0x12&&falling&&registered_room363_fall_contact(enemy,p);
         /* 20B528 skips the grounded arm. 20B960 tests either SEQ bit
          * 04/20 before the standing probes, including a hit on the way

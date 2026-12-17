@@ -51,20 +51,24 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x548,0x640064);
  uint8_t *score=enemy->entry.b.save.bytes+0x1c;const uint32_t old_score=word(score);
  memcpy(score,&(uint16_t){4000},2);
- for(unsigned bad=0;bad<4;bad++){
+ for(unsigned side=0;side<2;side++)for(unsigned bad=0;bad<5;bad++){
+  init->random=expected;
   memcpy(p,saved,actor->view.size);
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
-  put(p+0x2f4,0x1401);p[0x17c3]=0;
+  put(p+0x2f4,0x1401);p[0x17c3]=(uint8_t)side;
   gh_actor_motion_call bind={0};
-  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xabc),
-    word(r.bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  /* A real completed bind with opposite flags must fail before the roll. */
+  const unsigned fall=side?0xac4:0xabc;
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+fall),
+    word(r.bytes+fall+4),0,5,2*(side^(bad==3)),1)&&
+    !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
   put(p+0x548,(112u<<16)|148u);put(p+0x17ac,bad==0?148:124);put(p+0x17b4,12);
   put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000000);put(p+0x5f0,0);put(p+0x17cc,0);
   put(p+0x3ac,0x20c);put(p+0x41c,0x41400000);put(p+0x430,0x41500000);m->sequence_time=bad==1?11:12;
   if(bad==2)m->original_call.release_previous=0;
   gh_enemy202_move move={.stage=8};gh_game_mt after=expected;
   int status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
-  if(bad<3)C(status&&move.frontier==0x24c0f0&&!move.state1_phase);
+  if(bad<4)C(status&&move.frontier==0x24c0f0&&!move.state1_phase);
   else{
    uint32_t mirror;C(!gh_game_mt_next_0030f348(&after,&mirror));
    if(move.frontier!=0x26ef60)fprintf(stderr,"NORTH_FLIP pc%X stage%u state%X\n",
@@ -76,7 +80,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  }
  init->random=expected;put(score,old_score);
  memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
- puts("PASS north EM0A 8E4 issued SEQ pairs, 58:20 and 58:24");
+ puts("PASS north EM0A 8E4 sequence pairs and both ABC/AC4 landing rolls");
 }
 
 /* A new R101 group is set on the north approach. The leader is

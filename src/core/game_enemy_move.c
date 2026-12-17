@@ -2008,15 +2008,20 @@ static int completed_fall_sample(const gh_actor_motion *motion,const uint8_t *ac
 }
 
 /* 254344 consumes the landing trigger before the rank/selector roll.
- * On success 254414 enters 01/14 with the ABC motion still bound.
+ * On success 254414 enters 01/14 with ABC or AC4 still bound.
  * 20B630 can also restore HP while the same fall is grounded. */
 static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_actor_motion *m=s->runtime.motion;
  const unsigned flags=half(p+0x3ac),hp=half(p+0x54a);
  const unsigned power=word(p+0x17b4),prior=word(p+0x17ac);
- if(p[0x17b8]!=1||!bound_recovery_row(s,0xabc)||
-    !completed_registered_motion_call(s,0,5,0)||
+ /* 2740D8 may already have selected the next mirror. Use the
+  * outgoing 253F14/254090 call to authenticate its own ABC/AC4. */
+ const unsigned prior_flags=m->original_call.flags;
+ const int north=s->runtime.entry->b.work->room==0x101&&s->runtime.entry->request.entry_number==20;
+ if(p[0x17b8]!=1||(prior_flags&&(!north||prior_flags!=2))||
+    !bound_recovery_row(s,prior_flags?0xac4:0xabc)||
+    !completed_registered_motion_call(s,0,5,prior_flags)||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_handle||
     m->b.borrowed_resource_pools||m->b.borrowed_resource_snapshot_known)return 0;
  if(power==24){
