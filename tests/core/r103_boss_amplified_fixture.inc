@@ -337,7 +337,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
         }
         const int normal_heat_jab=heated&&!high&&trial>=ATTACK&&trial<HIGH&&attacks[(trial-ATTACK)/2].row==0x19c;
-        const unsigned rank=high?fast[index].rank:normal_heat_jab?3:word(p+0x2f4)==0x11600&&stamp?3:thrust?2:1;
+        const int stunned_front=trial>=STUN&&m->blend_frames==2;
+        const unsigned rank=high?fast[index].rank:
+            (normal_heat_jab||stunned_front||(word(p+0x2f4)==0x11600&&stamp))?3:thrust?2:1;
         if(heated&&high&&fast[index].hit.row==0x12c){
             gh_enemy202_hit_call reject={0};
             const gh_game_mt before=init->random;
@@ -373,17 +375,24 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
         }
         memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
-        const int crossed=high&&!stamp&&fast[index].hit.row==0x1b24&&fast[index].hit.sample==20;
+        const int crossed=stunned_front||(high&&!stamp&&fast[index].hit.row==0x1b24&&fast[index].hit.sample==20);
         arena_front_probe pressure={.entry=entry};
         const gh_actor_motion_bindings prior_bindings=m->b;
         if(crossed){
             m->b.sound=arena_pressure_sound;m->b.sound_context=&pressure;
-            memcpy(p+0x16e8,&(uint32_t){185},4);memset(p+0x16ec,0,4);
+            const unsigned points=stunned_front?200:185,power=stunned_front?12:24;
+            memcpy(p+0x16e8,&points,4);memset(p+0x16ec,0,4);
             for(unsigned cue=0;cue<2;cue++){
                 CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_CALLEE&&
-                    pc==0x2cba48&&pressure.calls==2*cue+1&&(word(p+0x548)>>16)==prior-24&&
-                    word(p+0x16e8)==205&&word(p+0x17ac)==prior&&word(p+0x17b4)==24);
+                    pc==0x2cba48&&pressure.calls==2*cue+1&&(word(p+0x548)>>16)==prior-power&&
+                    word(p+0x16e8)==points+20&&word(p+0x17ac)==prior&&word(p+0x17b4)==power);
                 gh_enemy202_hit_call pending=hit;
+                if(stunned_front){
+                    memset(p+0x17cc,0,4);
+                    CHECK(gh_enemy202_hit_0020a178(&pending,enemy,&player,rank,&pc)&&
+                        pressure.calls==2*cue+1&&word(p+0x16e8)==220&&!memcmp(&init->random,&random,sizeof(random)));
+                    memcpy(p+0x17cc,&(float){100},4);pending=hit;
+                }
                 p[0x17ac]^=1;
                 CHECK(gh_enemy202_hit_0020a178(&pending,enemy,&player,rank,&pc)&&pc==0x26ecd0&&
                     pressure.calls==2*cue+1&&!memcmp(&init->random,&random,sizeof(random)));

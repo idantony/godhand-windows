@@ -13331,8 +13331,11 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
     }
     if(s->substate67_motion.active)return 1;
     if(em00)return em00_wave_counter_sample(s,p,rank);
+    /* A rear evade can start before the previous 26ECD0 timer
+     * expires. A new counter still uses the interrupted EC sample. */
     if(s->runtime.motion->flags&0x40u)
-        return word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+        return gh_twin_recovery_flags(s->runtime.motion,p,word(p+0x16d0),0x04200002u)&&
+            word(p+0x16d4)==0x08001000u&&
             completed_registered_motion_call(s,0,3,0x40u|2u*p[0x17c3])&&
             gh_twin_rear_evade_sample(s->runtime.motion,p);
     /* The previous C1 can also be 10A8 idle or the 24DD10 front recoil. */

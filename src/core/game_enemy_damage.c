@@ -7533,10 +7533,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* Give12 can cross 200 on the second kick during a front recoil.
      * Both twin dependencies take 26ED10 and the two cues at 26ED68.
      * Preserve the original motion and Take across both sound retries. */
+    /* A positive stun timer blocks the counter after 26ECD0. The
+     * preceding front recoil can still cross 200 and play both cues. */
+    const int stunned_front=word(p+0x2f4)==0x10101u&&word(p+0x16d0)==0x04200082u&&
+        isfinite(number(p+0x17cc))&&number(p+0x17cc)>0;
     const int twin_pressure_contact=boss_strike&&triangle&&rank>=3&&rank<=5&&
         half(p+0x640)==dependency-0x214u&&enemy->entry.initialize.model.occurrence==3u+half(p+0x640)&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
-        p[0x17bd]==1&&p[0x17c3]<=1&&word(p+0x16d0)==0x04200002u&&
+        p[0x17bd]==1&&p[0x17c3]<=1&&(word(p+0x16d0)==0x04200002u||stunned_front)&&
         gh_enemy_em14_triangle_contact(enemy,player);
     const int twin_pressure_owner=twin_pressure_contact&&owned_reaction_invocation(enemy);
     const int twin_evade_pressure=twin_pressure_contact&&word(p+0x2f4)==0x01010a00u&&

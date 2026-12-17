@@ -378,6 +378,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int combo=windup||repeat||group==COMBO_RECOVERY,turn=group==TURN||group==TURN_ACTIVE;
   const int moving_turn=group==TURN_ACTIVE,approach=group==APPROACH;
   const int rear=group==REAR_EVADE,miss=group==GRAB_MISS;
+  const int held_timer=rear&&trial==2;
   const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY;
   const int recoil=group==RECOIL||(pass<4&&stamp);
   const int sidestep=group==STEP||group==EVADE_STEP;
@@ -556,9 +557,10 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
    memcpy(p+0x430,&(float){rear?0:52},4);
    int ended=0;
-   for(unsigned i=0;i<(rear?3u:1u);i++)
+   for(unsigned i=0;i<(held_timer?2u:rear?3u:1u);i++)
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
-   CHECK(!(word(p+0x3ac)&0xffffu)&&(rear?m->sequence_time>2&&m->sequence_time<3:m->sequence_time==52));
+   CHECK(!(word(p+0x3ac)&0xffffu)&&(held_timer?m->sequence_time>1&&m->sequence_time<2:
+     rear?m->sequence_time>2&&m->sequence_time<3:m->sequence_time==52));
   }else if(grab){
    /* EM15 at the rank-two threshold is struck between samples 1 and 2.
     * Both registered bosses share this row, with an alternate rank-five SEQ. */
@@ -603,7 +605,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int crossing=pressure_case&&(trial==1||trial==3);
   if(pressure_case){
    m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
-   memcpy(p+0x16e8,&(uint32_t){trial==2?180:185},4);memset(p+0x16ec,0,4);
+   memcpy(p+0x16e8,&(uint32_t){held_timer?0:trial==2?180:185},4);
+   memcpy(p+0x16ec,&(uint32_t){held_timer?148:0},4);
+   if(held_timer)p[0x16d1]|=8;
   }
   if(crossing)for(unsigned i=0;i<2;i++){
    CHECK(gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)==GH_ACTOR_MOTION_CALLEE&&
@@ -644,8 +648,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     !memcmp(&expected,&init->random,sizeof(expected)));
   }
   if(pressure_case){
-   CHECK(cue.calls==(crossing?4u:0u)&&word(p+0x16ec)==(crossing?300u:0u)&&
-    word(p+0x16e8)==(crossing?0u:trial?200u:185u));
+   CHECK(cue.calls==(crossing?4u:0u)&&word(p+0x16ec)==(crossing?300u:held_timer?148u:0u)&&
+    word(p+0x16e8)==(crossing||held_timer?0u:trial?200u:185u));
    CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
     cue.calls==(crossing?4u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
@@ -658,6 +662,17 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   if(attack)CHECK((word(p+0x548)>>16)==220&&word(p+0x17ac)==220);
   if(jab||late)CHECK((word(p+0x548)>>16)==585&&word(p+0x17ac)==585);
   const int sequence_release=sweep||jab||(attack&&(windups[(pass-16)/4].row==0x144||windups[(pass-16)/4].row==0x19c));
+  if(held_timer){
+   /* Only a live 26ECD0 timer with cleared pressure owns bit 800. */
+   for(unsigned bad=0;bad<3;++bad){
+    gh_enemy202_move retry=move;
+    memcpy(p+0x16e8,&(uint32_t){bad==2},4);
+    memcpy(p+0x16ec,&(uint32_t){bad==0?0:bad==1?301:148},4);
+    CHECK(gh_enemy202_move_00208be0(&retry,enemy,&player.view,elf,elf_size)&&
+     retry.frontier==0x23e6b0&&!retry.substate67_stage&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   memset(p+0x16e8,0,4);
+  }
   if(crossing)CHECK(!gh_enemy202_move_bind_impact(&move,effects));
   boss70_probe probe={.sequence_release=sequence_release};
   m->b.effect=boss70_release;m->b.context=&probe;m->b.sound=boss70_sound;m->b.sound_context=&probe;
@@ -759,7 +774,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   /* 3AC doubles the rate before frame ten, crossing the frame-three cue.
    * The alternate starts at normal rate and has its first cue at four. */
   memcpy(p+0x430,&(float){4},4);
-  if(crossing){
+  if(crossing||held_timer){
    /* Stage 10 starts after tick_timers. Exercise the expired value
     * and mode-five release before the ordinary power-20 Give37. */
    memset(p+0x16ec,0,4);
@@ -778,7 +793,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size)&&move.frontier==0x2714e8&&
    !boss70_finish(&move,&cloth,&pivot,&expected)&&
    probe.sounds==2&&word(p+0x5f0)==8&&!memcmp(&expected,&init->random,sizeof(expected)));
-  if(crossing)CHECK(!(word(p+0x16d0)&0x800u)&&!word(p+0x16ec));
+  if(crossing||held_timer)CHECK(!(word(p+0x16d0)&0x800u)&&!word(p+0x16ec));
   if(alternate){
    gh_hitarea_object *give=&enemy->hitareas.units[4];uint8_t give_packet[0x60],geometry[4][0x1fc];
    gh_collision_pair_shape shape[4];const uint8_t *node;
