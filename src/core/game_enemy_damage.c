@@ -429,12 +429,14 @@ static int registered_room363_ground_contact(const gh_enemy_actor *enemy,const u
     registered_room363_clip(m,(flags&0x200)?0x7a4:0x7ac);
 }
 
+static int registered_room363_interruption(const gh_enemy_actor *,const uint8_t *);
+
 int gh_enemy_room363_triangle_take(const gh_enemy_actor *enemy,const uint8_t *actor)
 {
  if(!gh_enemy_room363_attached(enemy)||enemy->entry.object.view.bytes!=actor||
     enemy->entry.initialize.model.model.motion_owner!=&enemy->motion.motion)return 0;
  if(half(actor+0x3ac)&8u)return registered_room363_ground_contact(enemy,actor);
- return gh_enemy_room363_take_clip(&enemy->entry.initialize.model.model)&&
+ return (gh_enemy_room363_take_clip(&enemy->entry.initialize.model.model)||registered_room363_interruption(enemy,actor))&&
     registered_default_contact_domain(enemy,actor,0x12,1,gh_enemy_timers_room_weapon(&enemy->timers));
 }
 
@@ -1968,6 +1970,8 @@ int gh_enemy_em27_wave_counter_owner(const gh_actor_model *m)
      (gh_enemy_entry_model_is_r105_em27(m)&&gh_enemy_entry_has_exchange_item(e)));
 }
 
+static int registered_363_swing_sample(const gh_enemy_entry *,const gh_actor_motion *,const uint8_t *);
+
 /* 20D398 changes the action to 70 before Move. Recover the interrupted
  * 21A5DC attack from its issued MD0 pair, including the original side
  * and sampled flags. The previous action is no longer in +2F4. */
@@ -1978,6 +1982,14 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
  const unsigned flags=half(p+0x3ac);
  const int arena=gh_actor_motion_registered_arena_md0_counter(&m->b);
  if(!arena&&!gh_actor_motion_registered_md0_wave_counter(&m->b))return 0;
+ /* 20D398 can refund a kick during 23387C. The reaction has already
+  * cleared 16D4:400 when 23E784 tests the attachment. */
+ if(!arena&&gh_enemy_room363_attached(enemy)){
+    return word(p+0x2f4)==0x7000&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
+        word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
+        word(p+0x16d0)==0x04200102&&word(p+0x16d4)==0x08000000&&
+        !(flags&~0x810u)&&registered_363_swing_sample(&enemy->entry,m,p);
+ }
  const int delayed=m->b.work->room==0x105&&enemy->entry.request.entry_number;
  return (arena||m->b.work->room==0x105||m->b.work->room==0x102)&&
     word(p+0x2f4)==0x7000&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
@@ -2082,6 +2094,16 @@ static int registered_em03_combo_sample(const gh_enemy_entry *entry,const gh_act
  return word(p+0x16d0)==0x04200002u&&registered_combo_sample(entry,m,p,action);
 }
 
+static int registered_363_swing_sample(const gh_enemy_entry *entry,
+    const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !registered_reaction_invocation(entry,m,2)||!gh_enemy_entry_model_has_registered_resource(m->b.model))return 0;
+ const unsigned flags=half(p+0x3ac);
+ return arena_motion_sample_flags(m,p,0x474,3,m->flags,3,flags)||
+        arena_motion_sample_flags(m,p,0x4a4,3,m->flags,4,flags);
+}
+
 /* 2338DC/233A80 and 21FD50 use the same OM363 attachment. The
  * interrupted swing retains 16D4:400 until the timer pass. Both swings
  * have three-frame blends and separate SEQ tables, unlike the combo. */
@@ -2096,11 +2118,35 @@ static int registered_em02_attack_sample(const gh_enemy_entry *entry,
  if((!action||action==0x51600u)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
     registered_reaction_invocation(entry,m,2)&&gh_enemy_entry_model_has_registered_resource(m->b.model)&&
     arena_motion_sample_flags(m,p,0x4cc,2,m->flags,3,half(p+0x3ac)))return 1;
- if((action&&action!=0x14700u)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
-    !registered_reaction_invocation(entry,m,2)||!gh_enemy_entry_model_has_registered_resource(m->b.model))return 0;
- const unsigned flags=half(p+0x3ac);
- return arena_motion_sample_flags(m,p,0x474,3,m->flags,3,flags)||
-        arena_motion_sample_flags(m,p,0x4a4,3,m->flags,4,flags);
+ return (!action||action==0x14700u)&&registered_363_swing_sample(entry,m,p);
+}
+
+/* The room pickup uses the ordinary MD0 23387C swing rows.
+ * A second kick can arrive on the 24DC38 recoil before it ends. */
+static int registered_room363_interruption(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned state=word(p+0x2f4),prior=word(p+0x17ac),power=word(p+0x17b4);
+ const int retained=(state==0x101||state==0x701)&&prior&&prior<=half(p+0x548)&&
+    power==12&&half(p+0x54a)==(prior>power?prior-power:0);
+ if(entry->initialize.model.occurrence||word(p+0x16d0)!=0x04200102)return 0;
+ if(m->blend_frames==2){
+    const unsigned flags=half(p+0x3ac);
+    return (state==0x10101||retained)&&word(p+0x16d4)==0x08000000&&power==12&&
+       (retained||(prior<=half(p+0x548)&&(prior==half(p+0x54a)+12u||
+        (prior==half(p+0x54a)&&half(p+0x17ca)==10))))&&
+       p[0x17c3]<=1&&registered_reaction_invocation(entry,m,2)&&
+       gh_enemy_entry_model_has_registered_resource(m->b.model)&&
+       m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+       front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
+ }
+ /* 23387C retains the issued swing through recovery, after the
+  * temporary 16D4:400 bit clears. SEQ100 doubles the power and
+  * does not belong to this ordinary Take. */
+ return (state==0x14700||retained)&&(word(p+0x16d4)&~0x400u)==0x08000000&&
+    !(half(p+0x3ac)&~0x810u)&&m->blend_frames==3&&
+    registered_363_swing_sample(entry,m,p);
 }
 
 /* 20A4CC tests the live SEQ100 interval even while the outgoing
@@ -6923,6 +6969,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (opening_square_power==6&&opening_square_program==10);
     const uint32_t dependency = word(p + 0x564);
     const int canonical_triangle=registered_default_triangle_owner(enemy,p,effect)||registered_room363_triangle_contact(enemy,p,effect);
+    /* 20A5DC refreshes 17AC only inside Take. Never admit that
+     * intermediate value as another incoming kick at 20A178. */
+    if(!call->phase&&canonical_triangle&&dependency==0x200&&enemy->timers.room_weapon_factory&&
+       word(p+0x2f4)==0x10101&&word(p+0x17ac)==half(p+0x54a))return stop(frontier,0x20a178);
     const int heat_retake=canonical_triangle&&dependency==0x200&&body->state->heat[0x10];
     const int attached=canonical_triangle&&dependency==0x203&&enemy->timers.held;
     const int finishing_swing=attached&&(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600);

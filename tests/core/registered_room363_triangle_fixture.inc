@@ -2,6 +2,7 @@
 /* R102 stamp3: original 0200 factory -> registered MD0/0200.
  * Pose/HP are explicit component inputs; Give/Take comes from real collision. */
 #include "registered_room363_drop_fixture.inc"
+#include "registered_room363_counter_fixture.inc"
 static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
@@ -134,6 +135,7 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
   CHECK(!gh_enemy_timers_drop_room_weapon_0026b1e8(&enemy->timers,&enemy->entry,&room_actors,&scroll,&pc));
  }else{
  CHECK(death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&death_half(body->bytes+0x44)==10);
+ CHECK(!check_room363_swing_counter(enemy,player,weapon,elf,elf_size));
  uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));
  const gh_actor_motion_invocation certificate=actual->original_call;
  const gh_object_view weapon_resource=weapon->resource;const void *external_owner=weapon->initialization->model.external_owner;

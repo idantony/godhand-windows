@@ -13292,7 +13292,12 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
      * 23E784 draw and 23EE04 exit as unarmed EM00. */
     const int card=actor->size>=0x1898&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p))&&
         gh_enemy_em27_wave_counter_owner(motion->b.model);
-    const int registered_counter=boss||em00||card;
+    /* 23E784 reads +6EC. The typed room attachment leaves the raw
+     * guest slot clear and still takes the armed 3AC branch. */
+    const int armed=actor->size>=0x1898&&gh_enemy_room363_attached(enemy)&&
+        gh_enemy_timers_weapon_kind(&enemy->timers)==0x363&&
+        gh_actor_motion_registered_md0_wave_counter(&motion->b);
+    const int registered_counter=boss||em00||card||armed;
     /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.
      * 43B730[202-200] selects the same 23EE04 level-dependent exit. */
     const int released=released_em02_action(s,p,0x7000,0x3ac,0x40000000u,2);
@@ -13313,14 +13318,14 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released&&!fixed)||p[0x2f7]||
-       word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers))
+       word(p+0x6ec)||(!armed&&gh_enemy_timers_weapon_kind(&enemy->timers)))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(registered_counter){
         const gh_actor_motion_bindings *b=&motion->b;
         const unsigned stage=s->substate67_stage;
         const int opening=!p[0x2f6]&&(!stage||stage==OPEN||stage==BIND);
         const int tail=(stage==ROTATE||stage==TRANSLATE||stage==GIVE||(stage>=5&&stage<=38))&&
-            (word(p+0x2f4)==0x1500||word(p+0x2f4)==0x1600);
+            (word(p+0x2f4)==0x1600||word(p+0x2f4)==(armed?0x4700u:0x1500u));
         if(actor->size<0x1898||(boss&&p[0x1650]!=15)||!positive_hp(p)||p[0x2f6]>1||
            (!tail&&half(p+0x2f4)!=0x7000)||b->model!=&enemy->entry.initialize.model.model||
            !gh_enemy_entry_model_has_registered_resource(b->model)||b->model->motion_owner!=motion||
@@ -13328,9 +13333,10 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
            b->resource_bytes!=enemy->entry.resource.file_extent||b->resource_bytes<0x3bc||
            b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
            b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
-           (opening&&((stage!=BIND&&s->substate67_motion.active)||!wave_counter_entry(s,p,heat_category(s),em00,card)))||
+           (opening&&((stage!=BIND&&s->substate67_motion.active)||!wave_counter_entry(s,p,heat_category(s),em00||armed,card)||
+             (armed&&stage!=BIND&&motion->blend_frames!=2&&motion->blend_frames!=3)))||
            (!opening&&(!completed_registered_motion_call(s,0x40000000u,2,p[0x17c3]?2:0)||
-              (!bound_recovery_row(s,0x3ac)&&!bound_recovery_row(s,0x3b4)))))
+              (!bound_recovery_row(s,0x3ac)&&(armed||!bound_recovery_row(s,0x3b4))))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(!s->substate67_stage){
@@ -13343,7 +13349,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         put(p+0x54c,0x40a00000u);
         stamp19_attack_parameters(p,20,0,0x37);
         s->reaction_resource_offset=0x3ac;
-        if((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north||registered_counter){
+        if(!armed&&((r100_at3_enemy(work,p)&&word(p+0x564)==0x200)||north||registered_counter)){
             /* 43B578/57C send both bosses to EM00's 23E784 draw. At heat category three
              * or higher the even draw selects the alternate and cooldown ten. */
             uint32_t draw;
@@ -13361,7 +13367,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         const gh_object_view *resource=&enemy->entry.resource;
         if((registered_counter||fixed)&&call->active){
             const size_t row=s->reaction_resource_offset;
-            if((row!=0x3ac&&(fixed||row!=0x3b4))||call->current!=motion||call->complete||!call->release_previous||
+            if((row!=0x3ac&&(fixed||armed||row!=0x3b4))||call->current!=motion||call->complete||!call->release_previous||
                call->next.model!=motion->b.model||call->next.work!=work||
                call->motion_offset!=word(resource->bytes+row)||call->candidate_offset!=word(resource->bytes+row+4)||
                !gh_actor_motion_seek_start_for_motion(&call->next,call->motion_offset,call->candidate_offset,
@@ -13441,8 +13447,10 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         put_half(p+0x17ca,30);
         put(p+0x16dc,0);
         const int follow_up=rank==5||!(draw&3u);
-        enemy_decision(p,0,follow_up?0x16:0x15,0);
-        s->substate67_stage=follow_up?5:ROTATE;
+        /* 23EFA0 sends armed actors directly to 47. Both 16 and
+         * 47 return at 23EFF8, skipping this tick's root/Give tail. */
+        enemy_decision(p,0,follow_up?0x16:armed?0x47:0x15,0);
+        s->substate67_stage=follow_up||armed?5:ROTATE;
     }
     if(s->substate67_stage==ROTATE){
         if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))
