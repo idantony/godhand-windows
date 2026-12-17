@@ -213,6 +213,56 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   }
   C(!memcmp(&init->random,&after,sizeof(after)));
  }
+ /* Give2A retains power five on both sides of SEQ100. The lethal
+  * arm takes 20BC2C directly and the other reaches the standing hit. */
+ uint8_t heat_save[sizeof(init->heat)];memcpy(heat_save,init->heat,sizeof(heat_save));
+ put(raw+0x2f4,0x10800);put(raw+0x15f4,16);raw[0x1684]=1;
+ for(unsigned side=0;side<2;side++){
+  put(raw+0x1660+side*4,0x17);put(raw+0x1668+side*4,5);
+  put(raw+0x1670+side*4,0x2a);put(raw+0x1678+side*4,0);
+  memcpy(raw+0x1680+side*2,&(uint16_t){10},2);
+ }
+ put(take.bytes+0x44,0x2a000a);put(take.bytes+0x4c,5);
+ for(unsigned critical=0;critical<2;critical++)for(unsigned lethal=0;lethal<2;lethal++)
+ for(unsigned fault=0;fault<7;fault++){
+  const unsigned hp=lethal?4:16;
+  init->random=expected;memcpy(init->heat,heat_save,sizeof(heat_save));init->heat[0x10]=1;
+  memcpy(p,saved,actor->view.size);release=(turn_release_probe){0};
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x11500);p[0x17c3]=1;put(p+0x104,0);
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0x8e4),word(r.bytes+0x8ec),
+    0,10,2,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(hp<<16)|148u);put(p+0x17ac,lethal?16:40);put(p+0x17b4,lethal?12:24);
+  put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+  put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  p[0x17bc]=0;p[0x17bd]=1;put(p+0x3ac,critical?0x4900:0);
+  m->sequence_time=critical?29.99999f:43.75f;m->sequence_window=0;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1.25f},4);
+  if(fault==1)m->original_call.release_previous=0;
+  if(fault==2)put(p+0x3ac,critical?0:0x4900);
+  if(fault==3)p[0x17c3]=0;
+  if(fault==4)put(p+0x16e8,196);
+  put(raw+0x1674,fault==5?0:0x2a);put(take.bytes+0x4c,fault==6?6:5);
+  gh_enemy202_hit_call hit={0};pc=0;
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+  if(!!rc!=!!fault)fprintf(stderr,"NORTH_HEAT crit%u lethal%u bad%u pc%X phase%u hp%u state%X\n",
+   critical,lethal,fault,pc,hit.phase,word(p+0x548)>>16,word(p+0x2f4));
+  if(fault)C(rc&&!hit.phase&&(word(p+0x548)>>16)==hp&&word(p+0x16e8)==(fault==4?196u:100u));
+  else{
+   C(!rc&&hit.phase==5&&hit.reacted&&hit.effect==0x2a&&word(p+0x2f4)==(lethal?0x301u:0x101u));
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc));
+   C(word(p+0x17ac)==hp&&word(p+0x17b4)==5&&(word(p+0x548)>>16)==(lethal?0u:11u)&&word(p+0x16e8)==105);
+   C(gh_enemy_md2_activation_reaction(enemy,&player));
+   C(gh_enemy_md2_activation_critical(live.model)==(int)critical);
+   put(p+0x16d4,0x08000000);
+   C(gh_enemy_md2_activation_reaction(enemy,&player));
+   put(p+0x17ac,hp+2);
+   C(!gh_enemy_md2_activation_reaction(enemy,&player)&&!gh_enemy_md2_activation_critical(live.model));
+  }
+  C(!memcmp(&init->random,&expected,sizeof(expected)));
+ }
+ memcpy(init->heat,heat_save,sizeof(heat_save));
  enemy->hitareas.units[0]=old_take;
  for(unsigned i=0;i<5;i++)C(!gh_hitarea_shapes_abort_object(give+i,&pc)&&
    !gh_hitarea_object_release_empty_001fe278(give+i,&pc));

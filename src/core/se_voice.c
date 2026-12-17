@@ -5183,7 +5183,7 @@ static int registered_critical_birth(const struct voice *v)
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
- if(registered_opening_lethal_critical(m))return 1;
+ if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m))return 1;
  if(v->requested_program!=1)return 0;
  /* 271D5C also issues CORE01 after a surviving R100 EM00 recipient
   * enters 0701. Check the amplified damage at issue, before Move can

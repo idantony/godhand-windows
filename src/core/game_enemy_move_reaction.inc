@@ -309,6 +309,13 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent)return 0;
     const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,0x43e0d8,4);
     if(!leaf||word(leaf)!=0x24dd3c)return 0;
+    if(entry->b.work&&entry->b.work->room==0x101&&word(p+0x17b4)==5&&positive_hp(p)&&
+       word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17ac)<=half(p+0x548)){
+        if(!p[0x2f6])return s->damage.phase==12&&s->damage.reacted&&s->damage.effect==0x2a&&
+            gh_enemy_md2_activation_reaction(s->enemy,s->player);
+        return !half(p+0x3ac)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
+            (bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
+    }
     /* 24E020 retains the mirror chosen by 259C08. The outgoing
      * flip owns the first Take, then the completed hurt call owns it. */
     if(p[0x17c3]){

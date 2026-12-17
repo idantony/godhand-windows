@@ -457,7 +457,8 @@ static int registered_em0a_heavy_recoil(const gh_enemy202_move *s,const uint8_t 
     if(s->damage.phase!=12||!s->damage.reacted||s->damage.effect!=0x2a)return 0;
     /* The first call authenticates the contact before 24F638 changes
      * the mirror. Any release retry keeps the original resource owner. */
-    if(!s->state1_phase)return gh_enemy_md2_exhaustion_launch(s->enemy,s->player);
+    if(!s->state1_phase)return gh_enemy_md2_exhaustion_launch(s->enemy,s->player)||
+        gh_enemy_md2_activation_reaction(s->enemy,s->player);
     return s->wait_resource.owner&&same_wait_resource(s,&s->enemy->entry)&&
         (!s->pending_ai_pc||s->pending_ai_pc==0x24f638);
  }
