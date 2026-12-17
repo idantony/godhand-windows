@@ -327,7 +327,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
     if(bad==2)e->resource.source.generation--;
    }
   }
-  unsigned stages=0;
+  unsigned stages=0,transitions=0;
   for(unsigned tick=0;tick<300&&(word(a+0x2f4)&0xffffu)==0x1600;tick++){
    gh_enemy202_move combo={.stage=10,.pending_ai_pc=0x21fd50,.impact_bindings=*effects,
     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
@@ -343,6 +343,21 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
    }
    if(rc)fprintf(stderr,"combo FX mirror%u tick%u pc%X stage%u state%X rc%u\n",mirror,tick,combo.frontier,combo.substate67_stage,word(a+0x2f4),rc);
    TM_CHECK(!rc&&combo.original_returned&&motion->original_call.complete);
+   if(street&&(a[0x2f6]==4||a[0x2f6]==6)){
+    /* The phase is changed before the last 260B30 call. Only the
+     * first transition keeps the light Give active on this sample. */
+    const int first=a[0x2f6]==4;
+    const size_t row=first?0x1c7c:0x1c90;
+    TM_CHECK(motion->motion.offset==word(e->resource.bytes+row)&&
+      motion->sequence_offset==word(e->resource.bytes+row+8)&&
+      word((const uint8_t*)&motion->sequence_time)==(first?0x41e3fffeu:0x418ffffcu)&&word(a+0x5f4)&&
+      (death_half(a+0x3ac)&3u)==(unsigned)first);
+    if(first){
+     const uint8_t *give=finish->hitareas.units[4].bytes;
+     TM_CHECK(word(give+0x4c)==5&&!word(give+0x40)&&word(give+0x44)==0x003d00f0u);
+    }
+    transitions|=first?1u:2u;
+   }
    if(a[0x2f6]==3||a[0x2f6]==5||a[0x2f6]==7){
     const unsigned phase=(a[0x2f6]-3)/2;
     const size_t row=0x1c7c+phase*0x14;
@@ -372,6 +387,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
    }
   }
   TM_CHECK(stages==7&&word(a+0x2f4)==0x1001200u&&!sound.pending);
+  if(street)TM_CHECK(transitions==3);
   gh_actor_motion_call done={0};
   TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&done,motion,original_motion_release,&release)&&
      !gh_actor_motion_call_release_step_002a84a8(&done));

@@ -1339,10 +1339,16 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * 221C4C leaves both contact sounds to the default handler. */
    const unsigned combo_phase=source->bytes[0x2f6];
    const int street_combo=dependency==0x221&&b->work->room==0x101&&!override_bank&&half(take+0x44)==0xf0;
+   /* 21FD50 advances 3 to 4 before 260B30 publishes the last
+    * 1C7C contact. Its low SEQ bit still selects the light Give.
+    * The ordinary 1C90 to 1CA4 transition has no such contact. */
+   const int light_swing=combo_phase==3||combo_phase==5||
+     (street_combo&&combo_phase==4&&source->size>=0x5f8&&
+      (half(source->bytes+0x3ac)&3u)==1&&w(source->bytes+0x5f4));
    const int combo_packet=source_kind==0x220&&stamp==0xff&&
      source->size>0x1651&&half(source->bytes+0x2f4)==0x1600&&
      (street_combo||(dependency==0x220&&override_bank==UINT32_MAX&&!half(take+0x44)))&&
-     (((combo_phase==3||combo_phase==5)&&s->pending_damage_kind==0x3d&&
+     ((light_swing&&s->pending_damage_kind==0x3d&&
        w(take+0x4c)==5&&s->pending_damage==5&&!w(p+0x160c))||
       (combo_phase==7&&s->pending_damage_kind==0x3e&&
        w(take+0x4c)==10&&s->pending_damage==8&&w(p+0x160c)==2));
