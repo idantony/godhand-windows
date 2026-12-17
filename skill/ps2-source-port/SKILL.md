@@ -1068,6 +1068,15 @@ for gameplay candidates and `--require-world` on a prior device log for
 world-layer evidence. Check the earliest explicit failure before treating
 unconsumed audio or input at cleanup as a cause.
 
+A successful Present and zero graphics errors can coexist with a camera
+under the map or a texture covering the view. In this port, use
+`python -B tools/review-device-captures.py DEVICE_CASE` after verifying a
+paired replay. It checks each plane against the recorded hash and ranks
+the world layer by fewest RGB colors and most uniform row samples. Check
+both shortlists and neighboring frames against the composite. Treat a
+normal close-up, fade or dark doorway as a possible false alarm. Save
+scene numbers and observations, without generating another full image set.
+
 Check the world and the final composite independently across a fade.
 The first frame with world geometry can still present solid black. Compare
 an adjacent visible frame and record both scene numbers. A scene with no

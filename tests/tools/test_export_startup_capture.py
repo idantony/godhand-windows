@@ -237,6 +237,39 @@ class StartupCaptureTests(unittest.TestCase):
         self.full_trace(proof, lines)
         return proof, lines
 
+    def test_review_ranks_world_only_but_validates_both_planes(self):
+        review = run_path(str(ROOT / 'tools/review-device-captures.py'))['review']
+        proof, _ = self.full_receipt()
+        receipt = self.directory / 'paired-replay.json'
+        world = self.directory / 'screen.rgba.world.rgba'
+        data = bytes([1, 2, 3, 255, 7, 2, 3, 255]) * (FRAME_PIXELS // 2)
+        world.write_bytes(data)
+        proof['capture_files'][world.name] = hashlib.sha256(data).hexdigest()
+        second = self.directory / 'screen.scene-8.rgba.world.rgba'
+        data = bytes([1, 2, 3, 0, 1, 2, 3, 255]) * (FRAME_PIXELS // 2)
+        second.write_bytes(data)
+        proof['capture_files'][second.name] = hashlib.sha256(data).hexdigest()
+        receipt.write_text(json.dumps(proof))
+        result = review(self.directory, 1)
+        self.assertEqual(result['checked_pairs'], 2)
+        self.assertEqual(result['fewest_colors'], result['most_flat_samples'])
+        self.assertEqual(result['fewest_colors'], [dict(scene=8, world_colors=1,
+                         flat_samples=896, composite_differs=True)])
+        for name in ('screen.rgba', 'screen.rgba.world.rgba', 'stderr.log'):
+            path = self.directory / name
+            saved = path.read_bytes()
+            path.write_bytes(bytes(len(saved)))
+            with self.assertRaises(ValueError):
+                review(self.directory, 1)
+            path.write_bytes(saved)
+        proof.pop('capture_scenes')
+        receipt.write_text(json.dumps(proof))
+        self.assertEqual(review(self.directory, 1), result)
+        proof['capture_scenes'] = [7, 9]
+        receipt.write_text(json.dumps(proof))
+        with self.assertRaises(ValueError):
+            review(self.directory)
+
     def full_trace(self, proof, lines):
         trace = ('\n'.join(lines)+'\n').encode()
         (self.directory/'stderr.log').write_bytes(trace)
