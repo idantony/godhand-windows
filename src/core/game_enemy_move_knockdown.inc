@@ -1016,23 +1016,26 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
  * fall. 2740D8 may choose a new mirror before binding the flip. */
 static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
-    !registered_em00_getup_resource(s))return 0;
+ if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1)return 0;
+ const int arena=s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.entry->object.view.bytes==p&&
+    s->runtime.motion==&s->enemy->motion.motion&&registered_own_motion_resource(s)&&
+    gh_actor_motion_arena_landing_flip(&s->runtime.motion->b)&&!invalid_registered_motion_witness(s);
+ if(!arena&&!registered_em00_getup_resource(s))return 0;
  const int attached=s->runtime.entry->request.dependency_kind==0x203&&s->enemy->timers.held;
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
- if(!attached&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
+ if(!arena&&!attached&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
     (!gh_enemy_em27_unarmed_exchange(s->enemy)&&
      !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p))))return 0;
  if(p[0x2f6])
-    return (bound_recovery_row(s,0x618)||((attached||!ordinary)&&bound_recovery_row(s,0x620)))&&
+    return (bound_recovery_row(s,0x618)||((arena||attached||!ordinary)&&bound_recovery_row(s,0x620)))&&
         completed_registered_motion_call(s,0,3,2*p[0x17c3]);
  /* 2740D8 may change the mirror before release suspends. The new
   * 618 call owns the side on retry, not the outgoing 358/368. */
  const gh_actor_motion_call *call=&s->substate67_motion;
  if(s->pending_ai_pc==0x259a88&&s->state1_phase==6&&call->active&&!call->complete)
     return same_wait_resource(s,s->runtime.entry)&&s->runtime.entry->resource.file_extent>=0x620&&
-       recovery_call_has_row(s,attached&&!(half(p+0x3ac)&0x200u)?0x620:0x618)&&
+       recovery_call_has_row(s,(arena||attached)&&!(half(p+0x3ac)&0x200u)?0x620:0x618)&&
        call->flags==2u*p[0x17c3]&&call->blend_frames==3&&
        !call->start_frame_bits&&call->release_previous&&call->next.model==s->runtime.motion->b.model&&
        call->next.work==s->runtime.entry->b.work&&own_motion_resource(&call->next)&&
@@ -1048,14 +1051,14 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
         (half(p+0x3ac)&8u)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
         completed_registered_motion_call(s,0,5,2u*mirror)&&completed_fall_sample(s->runtime.motion,p);
  }
- if(ordinary){
+ if(ordinary||arena){
     if(s->substate67_stage)return 0;
-    if(gh_enemy_unarmed_rise_flip(s->enemy,s->player))return 1;
+    if(!arena&&gh_enemy_unarmed_rise_flip(s->enemy,s->player))return 1;
     /* 254414 selected a flip directly on landing. Unlike 20B6BC
      * the last Take still carries the HP before the airborne hit. */
     const unsigned mirror=p[0x17c3];
     const float cooldown=number(word(p+0x54c));
-    return s->runtime.entry->request.dependency_kind==0x200&&
+    return (arena||s->runtime.entry->request.dependency_kind==0x200)&&
         word(p+0x17ac)==half(p+0x54a)+12u&&!word(p+0x5f0)&&cooldown>0&&cooldown<=5&&
         (half(p+0x3ac)&8u)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
         completed_registered_motion_call(s,0,5,2u*mirror)&&completed_fall_sample(s->runtime.motion,p);

@@ -1,3 +1,5 @@
+#include "game_actor_motion_arena_md2.h"
+
 /* 21F658 leaves the 6A4 attack bound while 271D5C submits CORE01. */
 static int check_r103_md1_critical(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,gh_disc *disc)
 {
@@ -22,6 +24,21 @@ static int check_r103_md1_critical(gh_enemy_ems *owner,gh_game_init_state *init,
  arena_front_probe probe={.entry=entry};
  m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
  m->b.sound=arena_front_sound;m->b.sound_context=&probe;
+ /* 236680 is shared by both MD1 stamps. Check the released 7F0
+  * invocation and reject copies even when both offsets still match. */
+ memcpy(p+0x2f4,&(uint32_t){0x44e00},4);
+ gh_actor_motion_call finish={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&finish,m,&m->b,word(r.bytes+0x7f0),
+  word(r.bytes+0x7f4),0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&finish)&&finish.complete);
+ p[0x2f6]=5;
+ CHECK(gh_actor_motion_bound_arena_throw(m));
+ gh_actor_motion copy=*m;
+ CHECK(!gh_actor_motion_bound_arena_throw(&copy));
+ m->original_call.release_previous=0;CHECK(!gh_actor_motion_bound_arena_throw(m));
+ m->original_call.release_previous=1;
+ entry->resource.source.generation++;CHECK(!gh_actor_motion_bound_arena_throw(m));entry->resource=r;
+ m->original_call.candidate_offset++;CHECK(!gh_actor_motion_bound_arena_throw(m));m->original_call.candidate_offset--;
+ CHECK(gh_actor_motion_bound_arena_throw(m));
  memcpy(p+0x2f4,&(uint32_t){0x1500},4);
  gh_actor_motion_call bind={0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+0x6a4),
@@ -52,6 +69,24 @@ static int check_r103_md1_critical(gh_enemy_ems *owner,gh_game_init_state *init,
  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player.view,&pc)&&hit.phase==10&&
   hit.impact.bank==0x58&&hit.impact.index==0x12&&hit.impact.heat_after_critical);
  CHECK(!arena_critical_voice(enemy,disc,entry->b.boot_elf,entry->b.boot_elf_bytes));
+ /* The follow-up's amplified samples end at 27, two frames before
+  * the original 6A4 window. Drive the actual SEQ through both edges. */
+ memcpy(p+0x2f4,&(uint32_t){0x1800},4);
+ memcpy(p+0x548,&(uint32_t){0x000e004a},4);
+ bind=(gh_actor_motion_call){0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+0x6e8),
+  word(r.bytes+0x6ec),0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ p[0x2f6]=1;
+ for(unsigned frame=0;frame<=28;frame++){
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+  CHECK(m->sequence_time==(float)frame);
+  if(frame<21)continue;
+  memcpy(p+0x2f4,&(uint32_t){0x701},4);memset(p+0x54a,0,2);
+  memcpy(p+0x17ac,&(uint32_t){14},4);memcpy(p+0x17b4,&(uint32_t){24},4);
+  CHECK(gh_actor_motion_arena_critical(m)==(frame>=22&&frame<=27));
+  if(frame==27)CHECK(!arena_critical_voice(enemy,disc,entry->b.boot_elf,entry->b.boot_elf_bytes));
+  memcpy(p+0x2f4,&(uint32_t){0x11800},4);memcpy(p+0x54a,&(uint16_t){14},2);
+ }
  *source=previous;entry->resource=r;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);

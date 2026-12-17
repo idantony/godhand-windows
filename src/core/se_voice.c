@@ -326,6 +326,15 @@ static const uint8_t *r103_em03_voice_actor(const struct voice *v)
  return stamp==6||stamp==7?actor:NULL;
 }
 
+/* 7F0 uses local programs 6 and 11 on the same registered MD1. */
+static int r103_throw_voice(const struct voice *v,int16_t bank,unsigned request)
+{
+ const uint8_t *p=r103_em03_voice_actor(v);
+ return p&&bank==9&&v->requested_bank==bank&&v->requested_program==(int)request&&
+    v->part_index==-1&&w(p+0x2f4)==0x00054e00&&
+    gh_actor_motion_bound_arena_throw(v->model->motion_owner);
+}
+
 static const uint8_t *r103_em0a_voice_actor(const struct voice *v)
 {
  const uint8_t *actor=r103_voice_actor(v,24);
@@ -1339,8 +1348,8 @@ static int enemy_local_cue_profile(const struct voice *v,int16_t bank,int16_t pr
       w(p+40)==0xffffu&&!w(p+44)&&(!sample||(w(sample)==(alternate?0x1f450u:0x1d090u)&&
          w(sample+4)==11025u&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
   }
-  const int arena_em03=r103_em03_voice_actor(v)&&h(root->bytes+0x2f4)==0x6c00&&
-      root->bytes[0x2f6]==1;
+  const int arena_em03=(r103_em03_voice_actor(v)&&h(root->bytes+0x2f4)==0x6c00&&
+      root->bytes[0x2f6]==1)||(program==11&&r103_throw_voice(v,bank,11));
   const int balcony=v->sequence_default_recovery&&v->sequence_recovery_dependency==0x227&&
       gh_enemy_entry_model_is_r103_balcony(v->model);
   if(h(root->bytes+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!balcony)return 0;
@@ -2314,8 +2323,8 @@ static uint32_t enemy_scene_motion_sample(const struct voice *v,int16_t bank,int
  const int arena_em0a_landing=arena_em0a&&(arena_em0a_state==0x7500||
     (arena_em0a_state==0x6c00&&arena_em0a[0x2f6]==1&&!arena_em0a[0x2f7]));
  const int arena_attack=arena&&h(arena+0x2f4)==0x1500;
- const int arena_em03_attack=em03&&(h(em03+0x2f4)==0x1500||h(em03+0x2f4)==0x4b00)&&
-    em03[0x2f6]==1;
+ const int arena_em03_attack=em03&&(((h(em03+0x2f4)==0x1500||h(em03+0x2f4)==0x4b00)&&
+    em03[0x2f6]==1)||(r103_throw_voice(v,bank,6)));
  const int retreat=em0a&&h(em0a+0x2f4)==0x6c00&&em0a[0x2f6]==1;
  const gh_title_player_view *root=v->model?&v->model->root:NULL;
  const uint8_t *actor=root&&root->size>0x1650?root->bytes:NULL;

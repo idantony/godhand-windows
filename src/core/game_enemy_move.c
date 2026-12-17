@@ -15703,7 +15703,16 @@ static gh_actor_motion_status advance_substate4e_002363e8(gh_enemy202_move *s,ui
         if(!enemy->b.solids||gh_collision_solid_set_enabled_001351d8(enemy->b.solids,actor,0,&pc))
             return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
         const unsigned phase=p[0x2f6];
-        if((!arena_boss&&!wave_em02&&!registered_em03&&(phase==4||phase==5))||phase>7)
+        /* 236680 uses the player's signed HP to select the finisher.
+         * The player can advance its half of 0B01 before the captor. */
+        const int arena_end=(phase==4||phase==5)&&!positive_hp(s->player->bytes)&&
+            r103_arena_em03(&enemy->entry)&&s->runtime.entry==&enemy->entry&&
+            s->runtime.motion==motion&&motion->b.model==&enemy->entry.initialize.model.model&&
+            gh_enemy_entry_model_has_registered_resource(motion->b.model)&&
+            !invalid_registered_motion_witness(s)&&registered_own_motion_resource(s)&&
+            (phase==4?(bound_recovery_row(s,0x7d8)&&completed_registered_motion_call(s,0,0,0)):
+             gh_actor_motion_bound_arena_throw(motion));
+        if((!arena_end&&!arena_boss&&!wave_em02&&!registered_em03&&(phase==4||phase==5))||phase>7)
             return stop(s,0x2363e8,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=phase==5||phase==7?INPUT:(phase&1u)?PROMPT:BIND;
     }

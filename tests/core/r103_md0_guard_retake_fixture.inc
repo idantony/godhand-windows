@@ -157,6 +157,21 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
  CHECK(gh_enemy202_move_00208be0(&partner,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
   partner.frontier==0x2311a8&&!p[0x2f6]&&!memcmp(&init->random,&random,sizeof(random)));
  }
+ if(stamp<=3||stamp>=6){
+  *m=active;
+  memcpy(p+0x2f4,&(uint32_t){0x1401},4);
+  memcpy(p+0x548,&(uint32_t){0x000e004a},4);
+  memcpy(p+0x17ac,&(uint32_t){26},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+  p[0x17c3]=1;
+  for(unsigned face=0;face<2;face++){
+   const unsigned flip=face?0x618:0x620;
+   memcpy(p+0x3ac,&(uint16_t){(uint16_t)(0xc|(face<<9))},2);
+   CHECK(gh_actor_motion_arena_landing_flip(&m->b)&&
+    gh_actor_motion_parameters_supported(&m->b,word(r.bytes+flip),word(r.bytes+flip+4),0,3,2));
+   p[0x17ac]++;CHECK(!gh_actor_motion_arena_landing_flip(&m->b));p[0x17ac]--;
+   entry->resource.source.generation++;CHECK(!gh_actor_motion_arena_landing_flip(&m->b));entry->resource=r;
+  }
+ }
  init->camera=identity;init->active_camera=old_camera;memcpy(score,&old_score,4);
  memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);

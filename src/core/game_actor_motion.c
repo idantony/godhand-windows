@@ -233,6 +233,24 @@ int gh_actor_motion_bound_arena_recoil(const gh_actor_motion *motion)
     bound_resource_rows(motion,0x548,0x568);
 }
 
+/* Both arena fighters reach 259A88 after the 254414 landing.
+ * The same hit debit survives the 2740D8 mirror draw and motion change. */
+int gh_actor_motion_arena_landing_flip(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||b->work->room!=0x103||b->model->work!=b->work||
+    !b->model->root.bytes||b->model->root.size<0x17c4||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ const unsigned dependency=rd(p+0x564);
+ return (dependency==0x200||dependency==0x203)&&e->request.dependency_kind==dependency&&
+    gh_enemy204_is_r103_entry(&e->request,b->work->room)&&b->resource==e->resource.bytes&&
+    b->resource_bytes==e->resource.file_extent&&b->resource_bytes>=0x628&&
+    half(p+0x2f4)==0x1401&&p[0x2f6]<=1&&!p[0x2f7]&&p[0x17c3]<=1&&
+    (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==12&&rd(p+0x17ac)==half(p+0x54a)+12u&&
+    rd(p+0x17ac)<=half(p+0x548)&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
+}
+
 /* 271EB0 keeps the impact clip through phase 2. The 203 jump targets
  * 2512A8, 25142C, 25174C and 2518A8 use the same MOT/SEQ pairs as
  * the 200 fallthrough in room 103, selected by wall face. */
@@ -789,6 +807,8 @@ static int registered_default_flip_motion(const gh_actor_motion_bindings *b,
      motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
  }
  const size_t row=half(p+0x3ac)&0x200u?0x618u:0x620u;
+ if(p[0x17c3]==1&&!p[0x2f6]&&(half(p+0x3ac)&8u)&&gh_actor_motion_arena_landing_flip(b))
+  return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
  /* 20B630 restored HP before 2740D8 selected the mirror. The prior
   * 368 row has SEQ208 and dispatches 618, never its opposite pair. */
  const int md1=rd(p+0x564)==0x203&&entry->request.dependency_kind==0x203&&
@@ -833,6 +853,14 @@ static int registered_arena_md1_resource(const gh_actor_motion_bindings *b)
  const gh_enemy_entry *e=b->model->enemy_entry;
  return e->request.object_kind==0x204&&e->request.dependency_kind==0x203&&
     b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent;
+}
+
+/* 236680 binds 7F0 when a lethal hold advances to phase 5.
+ * The same registered invocation supplies both local sound requests. */
+int gh_actor_motion_bound_arena_throw(const gh_actor_motion *m)
+{
+ return bound_zero_start_call(m,3)&&!m->flags&&registered_arena_md1_resource(&m->b)&&
+    bound_resource_rows(m,0x7f0,0x7f0);
 }
 
 /* 23D860 uses the default row in the EM04 owner's own MD1 package.
@@ -1405,20 +1433,23 @@ int gh_actor_motion_bound_md1_recoil(const gh_actor_motion *m)
  * the receiver now owns a reaction selector. */
 int gh_actor_motion_arena_critical(const gh_actor_motion *m)
 {
- if(!bound_zero_start_call(m,10)||m->flags||m->b.model->root.size<=0x17c3||
+ if(!m||!m->b.model||m->flags||m->b.model->root.size<=0x17c3||
     !m->b.model->root.bytes)return 0;
  const uint8_t *p=m->b.model->root.bytes;
  const int grab=rd(p+0x2f4)==0x0701;
  if(rd(p+0x564)==0x203){
-    /* 6A4 intervals 29..34 and 10..31 share SEQ9C0 only at 29..31.
-     * The lethal Give12 retains the full doubled power after HP clamps. */
-    return grab&&registered_arena_md1_resource(&m->b)&&bound_resource_rows(m,0x6a4,0x6a4)&&
+    /* 6A4 overlaps 9C0 at 29..31. On 6E8 the 100 and 800 intervals
+     * overlap at 22..27. Both retain full power after the HP clamp. */
+    const int attack=bound_zero_start_call(m,10)&&bound_resource_rows(m,0x6a4,0x6a4)&&
+        m->sequence_time>=29&&m->sequence_time<=31&&half(p+0x3ac)==0x9c0;
+    const int follow=bound_zero_start_call(m,3)&&bound_resource_rows(m,0x6e8,0x6e8)&&
+        m->sequence_time>=22&&m->sequence_time<=27&&half(p+0x3ac)==0x900;
+    return grab&&(attack||follow)&&registered_arena_md1_resource(&m->b)&&
         !p[0x17c3]&&!m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&
-        m->sequence_time>=29&&m->sequence_time<=31&&!memcmp(p+0x41c,&m->sequence_time,4)&&
-        half(p+0x3ac)==0x9c0&&!half(p+0x54a)&&rd(p+0x17b4)==24&&
+        !memcmp(p+0x41c,&m->sequence_time,4)&&!half(p+0x54a)&&rd(p+0x17b4)==24&&
         rd(p+0x17ac)>0&&rd(p+0x17ac)<=24&&rd(p+0x17ac)<=half(p+0x548);
  }
- if(!registered_arena_md2_resource(&m->b,0xc64))return 0;
+ if(!bound_zero_start_call(m,10)||!registered_arena_md2_resource(&m->b,0xc64))return 0;
  const size_t row=grab?0xc5c:0x930;
  return (grab||rd(p+0x2f4)==0x0101)&&!p[0x17c3]&&half(p+0x3ac)==0x900&&
     rd(p+0x17b4)==(grab?24u:6u)&&half(p+0x54a)&&
