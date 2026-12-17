@@ -1206,7 +1206,11 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     if(strike&&(!s->wait_resource.owner||!twin_evade_recoil(s,p)))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const unsigned stamp=half(p+0x640),dependency=word(p+0x564);
-    const int devil=!s->enemy&&dependency==0x220&&stamp==0xff;
+    /* 43E130/134 both select 24DFB4. Likewise 43DBC0/4 select
+     * 24CA20. Only the weak hit draws a motion variant. */
+    const int devil=!s->enemy&&stamp==0xff&&(dependency==0x220||
+        (dependency==0x221&&owner->request.dependency_kind==dependency&&
+         gh_enemy_entry_has_registered_transform_resource(owner)));
     const int arena_boss=r103_arena_boss(owner);
     const int boss_square=arena_boss&&!triangle&&!strike;
     const int twin_square_rear=boss_square&&registered_twin_square_rear(s,p);

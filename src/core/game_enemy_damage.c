@@ -4045,9 +4045,9 @@ gh_actor_motion_status gh_enemy_counter_heat_002a9978(gh_enemy_actor *enemy, uin
 }
 static gh_actor_motion_status first_punch_wall(gh_game_scene_tables *actors,const uint8_t *p,uint32_t *frontier)
 {
-    /* 24BF40 indexes 43D870 by dependency - 208. The 220 entry at
-     * 43D8D0 returns zero at 24C028 before the scene ray is built. */
-    if(word(p+0x564)==0x220)return GH_ACTOR_MOTION_OK;
+    /* 24BF40 indexes 43D870 by dependency - 208. Both 43D8D0 and
+     * 43D8D4 return zero at 24C028 before the scene ray is built. */
+    if(word(p+0x564)==0x220||word(p+0x564)==0x221)return GH_ACTOR_MOTION_OK;
     if(!actors)return stop(frontier,0x131e10);
     gh_scene_ray_report wall = {0};
     gh_scene_ray_request ray = {.mask = 1, .report_limit = 1, .segmented = 1,
@@ -6525,11 +6525,25 @@ static int activation_wave_source(const gh_enemy_entry *entry,const gh_hitarea_o
         word(body->bytes+0x4c)==5&&word(body->bytes+0x60)==3;
 }
 
+/* The rank-five child's 257E90 exit is still installed on the first
+ * 6B tick. 20A178 consumes the published Give12 even with Heat active.
+ * Keep the source check valid when the reaction replaces the AI state. */
+static int street_devil_heat_kick(const gh_enemy_entry *e,const gh_hitarea_object *body,
+    const gh_title_player_view *player)
+{
+    if(e->request.dependency_kind!=0x221||!registered_transform_contact(e,body,player))return 0;
+    const uint8_t *p=e->object.view.bytes;
+    return word(p+0x564)==0x221&&word(p+0x1644)==0x01000000u&&half(p+0x640)==0xff&&
+        e->b.init->heat[0x10]==1&&player->size>0x1684&&(word(player->bytes+0x15f4)&0x10u)&&
+        half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10;
+}
+
 static int registered_transform_triangle(const gh_enemy_entry *entry,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     /* 20A524 and the rank-one counter probes use the published Give12
      * and the transformed receiver even during R100's 6B recovery. */
+    if(entry->request.dependency_kind==0x221)return street_devil_heat_kick(entry,body,player);
     return entry->b.work&&registered_transform_contact(entry,body,player)&&
         !entry->b.init->heat[0x10]&&
         half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10;
@@ -6746,11 +6760,16 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
                 isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&isfinite(number(p+0x5a8))&&
                 transform_strike_sample(entry,0);
+            const int exit_kick=rank==5&&street_devil_heat_kick(entry,body,player)&&
+                word(p+0x2f4)==0x6b00&&word(p+0x16d4)==0x100000u&&!(word(p+0x16d0)&0xe000u)&&
+                p[0x17b9]==3&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+                p[0x436]==1&&motion&&registered_reaction_invocation(entry,motion,0)&&
+                arena_motion_sample(motion,p,0x1d48,3,1,0);
             const int critical=strike&&(sequence&0x100u)&&!half(p+0x17ca);
             gh_actor_motion_status status=prospective_player_power_0028fb88(p,player,entry->b.init,critical?24:12,0,&damage,frontier);
             if(status)return status;
             const int standing_finish=strike&&(word(p+0x16d4)&0x100000u)&&!word(player->bytes+0x5fc);
-            if((rank!=1&&!grounded&&!airborne&&!strike)||
+            if((rank!=1&&!grounded&&!airborne&&!strike&&!exit_kick)||
                ((int16_t)half(p+0x54a)<=damage&&!standing_finish)||
                word(p+0x16d4)&0x04040000u||(!strike&&(sequence&0x100u))||
                word(p+0x16d0)&0x40000u)
@@ -7130,7 +7149,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     const gh_title_player_view *source=NULL;
     if((entry->b.work->room!=0x100&&!gh_enemy_entry_has_registered_transform_resource(entry))||!p||view->size<0x1944||
        view->original_vtable214!=0x4479c8||word(p+0x214)!=0x4479c8||
-       half(p+0x2fe)!=0x220||word(p+0x564)!=0x220||half(p+0x640)!=0xff||
+       half(p+0x2fe)!=0x220||half(p+0x640)!=0xff||
+       word(p+0x564)!=(entry->b.work->room==0x100?0x220:entry->request.dependency_kind)||
        !hitareas->created[0]||!body->bytes||body->fallback||body->group!=2||body->size<0x64||
        body->state!=entry->b.init||gh_hitarea_object_actor(body,&owner)||owner!=view||
        gh_hitarea_object_last_hit_actor(body,&source)||!(word(body->bytes+0x60)&1u))
@@ -7158,7 +7178,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     }
     if(registered_transform_punch(entry,body,player))
         return transform_punch_take(call,entry,body,actors,player,rank,frontier);
-    if(effect==0x12&&entry->transform_owner&&!entry->b.init->heat[0x10]){
+    if(effect==0x12&&entry->transform_owner&&(!entry->b.init->heat[0x10]||
+       (rank==5&&street_devil_heat_kick(entry,body,player)))){
         if(!registered_transform_triangle(entry,body,player))return stop(frontier,0x20a178);
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     }
@@ -9396,12 +9417,13 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         exhausted_resource->file_extent<=exhausted_resource->size&&
         enemy->motion.motion.b.resource==exhausted_resource->bytes&&
         enemy->motion.motion.b.resource_bytes==exhausted_resource->file_extent;
-    const int active_heat=(registered_heat||transform_punch)&&init->heat[0x10];
+    const int street_kick=!enemy&&call->effect==0x12&&street_devil_heat_kick(entry,body,player);
+    const int active_heat=(registered_heat||transform_punch||street_kick)&&init->heat[0x10];
     const int exhausted_transform=!enemy&&call->effect==0x2a&&!manager_active&&
         word(p+0x2f4)==0x0101&&half(p+0x54a)&&word(p+0x17b4)==5&&
         registered_transform_exhaustion(entry,body,player);
     const int own_wave=!enemy&&call->effect==0x27&&gh_enemy_transform_shockwave_take(entry,body,player);
-    const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
+    const int devil=!enemy&&(dependency==0x220||street_kick)&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&(own_wave||exhausted_transform||registered_transform_triangle(entry,body,player)||
         (call->effect==0x2e&&registered_transform_scenery(entry,body,player))||
         ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));

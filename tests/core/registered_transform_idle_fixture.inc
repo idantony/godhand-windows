@@ -10,7 +10,7 @@ static gh_actor_motion_status transform_idle_sample_sound(void *context,const gh
 }
 static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,const gh_enemy_actor_bindings *b)
 {
- /* Both constructor configurations retain their own issued MD0/texture. */
+ /* Retain the registered MD and its paired texture for either dependency. */
  uint8_t *a=e->object.view.bytes;const gh_actor_motion_bindings binding=motion->b;
  gh_actor_motion_call call={0};TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&binding,
   word(e->resource.bytes+0x1bc0),word(e->resource.bytes+0x1bc4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call));
@@ -19,7 +19,9 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
  gh_enemy_node_cache nodes={0};gh_enemy_hitareas hitareas={0};gh_enemy_timers timers={0};
  const gh_enemy_move_actor runtime={e,b,&nodes,&hitareas,motion,&timers};
  uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));const gh_game_mt random=e->b.init->random;
- const int16_t room=e->b.work->room;e->b.work->room=0x102;
+ const int street=e->request.dependency_kind==0x221;
+ const int16_t room=e->b.work->room;
+ if(!street)e->b.work->room=0x102;
  const gh_core_save_view save=e->b.save;uint8_t level[0x20]={0};e->b.save=(gh_core_save_view){level,sizeof(level)};
  tf_put(a+0x2f4,0x00010000);tf_put(a+0x16d0,word(a+0x16d0)&~0x200000u);
  tf_put(a+0x618,0x42c80000);tf_put(a+0x760,0);tf_put(a+0x768,0);tf_put(a+0x16d8,1);
@@ -98,7 +100,7 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
   }
   /* A rank-two decision can replace either idle with a combo. The
    * outgoing idle and its exact mirror still own the first call. */
-  if(!row){
+  if(!row&&!street){
    const gh_actor_motion old=*motion;
    e->b.work->room=0x105;
    tf_put(a+0x2f4,0x1600);tf_put(a+0x548,(330u<<16)|330);tf_put(a+0x6ec,0);
@@ -177,6 +179,12 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
  /* Restore the already authenticated unmirrored component binding for the
   * existing chooser vectors below; no pending consumer is overwritten. */
  *motion=bound;
+ if(street){
+  TM_CHECK(vectors==1536);
+  memcpy(a,before,sizeof(before));memcpy(manager,saved_manager,sizeof(saved_manager));
+  e->b.init->random=random;e->b.work->room=room;e->b.save=save;tf_put((uint8_t*)e->b.work+0x5e4,flags);
+  return;
+ }
  /* Explicit post-ray continuation: the real jump helper still needs its
   * AT service. A pause at55 must not re-enter choice/clock or the ray. */
  memcpy(a,base,sizeof(base));tf_put(a+0x2f4,0x00010000);tf_put(a+0x16a0,0);tf_put(a+0x16a8,0x41200000);tf_put(a+0x17d0,word((uint8_t*)e->b.work+0x210));

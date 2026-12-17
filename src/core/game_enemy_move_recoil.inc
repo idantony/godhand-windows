@@ -1961,7 +1961,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     const int transformed=air||fall||flip||front||wave||wall||transform_stun||rear_strike;
     const int wait=!s->enemy&&!transformed&&(half(p+0x2f4)==0x0e01||s->wait_resource.owner);
     if(front){
-        if(!registered_devil_resource(s)||entry->object.view.bytes!=p||dependency!=0x220||
+        if(!registered_devil_resource(s)||entry->object.view.bytes!=p||dependency!=entry->request.dependency_kind||
            half(p+0x2fe)!=0x220||half(p+0x640)!=0xff||!positive_hp(p)||
            !s->runtime.bindings->canonical_rate||
            (s->substate67_motion.active&&s->substate67_motion.current!=s->runtime.motion))

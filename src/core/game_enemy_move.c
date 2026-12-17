@@ -6134,7 +6134,9 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
         (registered_devil_locomotion(s,0x213ea8)||registered_devil_retreat_motion(s)||registered_devil_attack_motion(s)||
          registered_devil_front_motion(s)||registered_devil_counter_motion(s)||registered_devil_air_landing(s));
     if((entry->transform_owner&&!registered)||
-        (work->room!=0x100&&!registered)||word(p+0x564)!=0x220||
+        /* Both 220 and 221 use 263450, 26368C and 272670. */
+        (work->room!=0x100&&!registered)||
+        word(p+0x564)!=(registered?entry->request.dependency_kind:0x220)||
         !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
         word(p+0x6ec)||word(p+0x16c0)||word(p+0x1734)||word(p+0x770)||
         manager[0x53b]||manager[0x53d]||manager[0x5a5]||manager[0x5b5]||
@@ -6272,7 +6274,7 @@ static gh_actor_motion_status devil_far_idle_00262aa8(gh_enemy202_move *s,uint8_
     const float hold=number(word(p+0x770)),guard=number(word(p+0x17cc));
     const int registered=registered_devil_idle_motion(s);
     if((entry->transform_owner&&!registered)||(work->room!=0x100&&!registered)||
-        word(p+0x564)!=0x220||!isfinite(distance)||distance<=144.0f||
+        word(p+0x564)!=(registered?entry->request.dependency_kind:0x220)||!isfinite(distance)||distance<=144.0f||
         !isfinite(go)||!isfinite(avoid)||!isfinite(hold)||!isfinite(guard))
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(go>0)enemy_decision(p,0,0x13,0);
@@ -6362,12 +6364,17 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     gh_actor_motion *motion=actor_state->motion;
     const uint32_t dependency=word(p+0x564);
     const gh_boot_work *room_work=actor_state->entry->b.work;
-    if(dependency==0x220&&actor_state->entry->transform_owner&&!registered_devil_resource(s))
+    /* 434C70, 434E70 and 435070 dispatch 220 and 221 to the
+     * same idle and turn rows in the matching em20 resource. */
+    const int devil=dependency==0x220||dependency==0x221;
+    if((dependency==0x221&&!actor_state->entry->transform_owner)||
+       (devil&&actor_state->entry->transform_owner&&
+        (actor_state->entry->request.dependency_kind!=dependency||!registered_devil_resource(s))))
         return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
     /* Continuing idle/turn frames must retain the genuine C1 invocation,
      * including the side originally supplied by276468. A pending Bind owns
      * its old clip until the real release/begin operation completes. */
-    if(dependency==0x220&&actor_state->entry->transform_owner&&
+    if(devil&&actor_state->entry->transform_owner&&
        (p[0x2f6]==1||p[0x2f6]==3)&&
        (!s->substate67_motion.active||s->substate67_motion.complete)&&
        !registered_devil_idle_motion(s))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -6428,7 +6435,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             if(!r103_arena_boss(actor_state->entry))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x10a8;
             break;
-        case 0x220:offset=0x1bc0;break;
+        case 0x220:case 0x221:offset=0x1bc0;break;
         case 0x250:
             if(!r104_boss||held)return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x18f0;
@@ -6439,7 +6446,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
             const int em02_turn=dependency==0x202||dependency==0x203;
             const int em0f_turn=s->enemy&&r101_arena_em0f(s->enemy);
             const int boss_turn=r103_arena_boss(actor_state->entry);
-            if(dependency!=0x20a&&dependency!=0x200&&!em02_turn&&dependency!=0x220&&
+            if(dependency!=0x20a&&dependency!=0x200&&!em02_turn&&!devil&&
                dependency!=0x227&&!boss_turn&&!r104_boss&&!em0f_turn&&!(r200&&(dependency==0x201||dependency==0x20c||dependency==0x21a)))
                 return stop(s,0x2120e8,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!s->substate67_motion.active){
@@ -6450,7 +6457,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
             }
             /* This dependency selects the same clip for either turn sign. */
-            offset=dependency==0x200||dependency==0x201||dependency==0x227?0xb0:em02_turn?0x650:dependency==0x220?0x1bc8:
+            offset=dependency==0x200||dependency==0x201||dependency==0x227?0xb0:em02_turn?0x650:devil?0x1bc8:
                 r104_boss?0x18f8:(boss_turn||dependency==0x21a)?0x10b0:dependency==0x20c?0x1eb4:em0f_turn?0xd20:0x830;
         }
         if(word(p+0x6ec))return stop(s,turning?0x21251c:0x211ee8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -16620,7 +16627,9 @@ static gh_actor_motion_status advance_ranged_002269f0(gh_enemy202_move *s,uint8_
     uint32_t pc=0;
 
     const int owned=!s->enemy&&entry->transform_owner;
-    const int devil=!s->enemy&&(work->room==0x100||owned)&&word(p+0x564)==0x220&&
+    /* 226A74..80 dispatches 220 through 222 to the shared HP selector. */
+    const int devil=!s->enemy&&(work->room==0x100||owned)&&
+        word(p+0x564)==(owned?entry->request.dependency_kind:0x220)&&
         (p[0x2f7]==2||(owned&&s->substate67_stage>=ROTATE));
     if(owned){
         const int opening=!s->substate67_stage&&word(p+0x2f4)==0x02002300u;

@@ -633,6 +633,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
     emit.part=effect.model->parts;
     TM_CHECK(!gh_effect_devil_emitter_is_bound(fx,&emit));
    }
+   transform_triangle_take_component(e,&finish,b);
    puts("PASS rank-five child bound all eight CORE 58/03 rows and rejected stale generation and wrong part");
   }else{
   transform_timer_effect_component(e,b,&finish,&init.motion.motion,&effect);
@@ -684,10 +685,8 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   TM_CHECK(!gh_enemy_solids_abort_prefix(&pose.solids)&&b->solids->unit_count==units);
   free(emitters);free(esp);free(fx);free(room_data);free(core);
  }
- if(!street){
-  transform_wake_component(e,&init.motion.motion,b);
-  transform_idle_component(e,&init.motion.motion,b);
- }
+ if(!street)transform_wake_component(e,&init.motion.motion,b);
+ transform_idle_component(e,&init.motion.motion,b);
  gh_actor_motion_call release={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));
  /* Native fixture teardown after real release; no game step reads this stack owner. */
  e->initialize.model.model.motion_owner=NULL;e->request.appearance=saved_app;
