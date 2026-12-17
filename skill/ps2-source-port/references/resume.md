@@ -7,9 +7,29 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 after the linked response and counter, 2026-12-17
+
+- D/room-upright580 on 8d754424 reached 47705 with 1 HP, no card or
+  retry. It used 14448 inputs and matched 66 sound waits. The no-device
+  CPU sink requested 10 percent. The two reinforcements have 209 and 82 HP.
+  D/room-controls/arena-match.py upright580 track580A checked 4555
+  player rows, 17040 enemy rows and 3487 mapped controls. This is the new
+  baseline, superseding the earlier 46829 death below. The very next
+  input must change before the forced grab. D/native569.json and
+  native579.json test the chase, partner handoff and two counter contacts.
+- D/room-controls/arena-outcomes.py now tracks 11C348 (1/10) as well
+  as the longer throws. Captures began at 5274, 4453 and 4495 on
+  seek5737B, var560H and v565A. Each death was 77 ticks later. Recheck
+  test-arena-relay.py and test-arena-sweep.py after editing. Terminal
+  state deduplication in pair_search.py is a search heuristic only.
+- D/fixture-j583A on ring580 reaches active Heat at 1 HP. Use its input
+  file from cut 8955 and the 120-point threshold at Heat+12. It stops
+  on 20A4E8 while stamp 8 still owns 138/140. Reconfirm the full traces
+  before using any search result as a new baseline.
+
 ## R103 after the shared player dispatch repair, 2026-12-17
 
-- Supersedes the current route below. The patched executable at 109384
+- The patched executable at 109384
   calls the action, then updates the Heat timer and three Take nodes at
   10938C..109420. Commit 0255d5fc restores these writes outside idle.
   On b1dc4371, D/room-burst547 from New Game agrees with room-release523
