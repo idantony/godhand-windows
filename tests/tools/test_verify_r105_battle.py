@@ -902,7 +902,8 @@ class ExtraPairEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             check()
 
-    def test_street_recovery_requires_both_item_records_and_each_hp_sample(self):
+    @staticmethod
+    def recovery_fixture():
         states, casts, rosters, controls = {}, {}, {}, []
         deps = {0: 515, 5: 514, 9: 551, 12: 512, 13: 515, 15: 512}
         items = [(b"QA_ITEM_RECOVERY", dict(tick=34, room=257, kind=968, before=1, after=31, maximum=100)),
@@ -930,6 +931,11 @@ class ExtraPairEvidence(unittest.TestCase):
             rosters[t] = dict(room=257, room_epoch=9, status=0, count=len(hp),
                               resources=dict(save=dict(money=6400)))
 
+        return states, casts, rosters, controls, items
+
+    def test_street_recovery_requires_both_item_records_and_each_hp_sample(self):
+        states, casts, rosters, controls, items = self.recovery_fixture()
+
         def check(events):
             return CHECK.check_return_fight(states, rosters, casts, controls, 0, 40, 9, 6400, items=events)
 
@@ -950,6 +956,48 @@ class ExtraPairEvidence(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check(items)
                 row[key] = prior
+
+    def test_street_keycard_requires_the_kill_pickup_and_retirement(self):
+        states, casts, rosters, controls, items = self.recovery_fixture()
+        items.append((b"QA_ITEM_AWARD", dict(tick=78, room=257, kind=995, money=6400, bank=0, program=211)))
+        track = [274, 250, 238, 226, 214, 190, 178, 166, 154, 142, 130, 118, 106, 82, 58, 46, 34, 10, 0]
+        cards = {}
+        for t in range(83):
+            cards[t] = dict(tick=t, continue_count=0, retry_ready=0, key_cards=int(t >= 78))
+            if t >= 40:
+                health = 31 if t < 43 else 11
+                states[t] = dict(state=4, phase=0, room=257, scene=t, frontier="00000000", player=[health, t+3])
+                if t < 82:
+                    controls.append(dict(tick=t, move=t+3, scene=t, room=257, hp=health, offset=0))
+                casts[t] = {0: dict(casts[39][0])}
+                if t < 80:
+                    hp = track[min((t-40)//2, len(track)-1)]
+                    casts[t][9] = dict(casts[39][9], hp=hp, state=[1, 7, 1] if hp else [2, 2, 4])
+                rosters[t] = dict(room=257, room_epoch=9, status=0, count=len(casts[t]),
+                                  resources=dict(save=dict(money=6400)))
+            rosters[t]["resources"]["last_award_kind"] = 968 if t == 34 else 995 if t == 78 else 65535
+
+        def check(inventory):
+            return CHECK.check_return_fight(states, rosters, casts, controls, 0, 82, 9, 6400,
+                                            items=items, cards=inventory)
+
+        result = check(cards)
+        self.assertEqual((result["hurt"], result["keycard"]["tick"], result["removed"][9]), (43, 78, 80))
+        for missing in (None, {}, {t: row for t, row in cards.items() if t != 74}):
+            with self.assertRaises(ValueError):
+                check(missing)
+        for row, key, bad in ((items[2][1], "tick", 76), (items[2][1], "program", 210),
+                              (items[2][1], "kind", 968), (cards[77], "key_cards", 1),
+                              (cards[78], "key_cards", 0), (cards[82], "key_cards", 0),
+                              (cards[56], "retry_ready", 1), (cards[40], "continue_count", 1),
+                              (casts[74][9], "hp", 11), (casts[79][9], "state", [1, 7, 1]),
+                              (states[49]["player"], 0, 31), (controls[43], "hp", 31),
+                              (rosters[78]["resources"], "last_award_kind", 65535)):
+            with self.subTest(key=key, value=bad):
+                old, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check(cards)
+                row[key] = old
 
     def test_standing_exit_requires_one_3d7_pickup_and_matching_balance(self):
         clear = dict(retained=10, return_jump_enabled=14)
