@@ -209,6 +209,37 @@ static int check_r103_md0_guard_retake(gh_enemy_ems *owner,gh_game_init_state *i
  memset(body->bytes+0x40,0,4);memcpy(body->bytes+0x44,&(uint16_t){10},2);
  memcpy(body->bytes+0x60,&(uint32_t){3},4);*source=&player.view;
  init->heat[0x10]=0;memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
+ /* The same player ledger can interrupt a registered actor during a
+  * positive manager count. Test the impact after the 50 -> 38 debit. */
+ const uint32_t manager=word(init->enemies+0x514);
+ memcpy(init->enemies+0x514,&(uint32_t){1},4);
+ for(unsigned fault=0;fault<8;fault++){
+  memcpy(p,bound,actor->view.size);*m=active;entry->resource=r;
+  memcpy(p+0x2f4,&(uint32_t){0x101},4);memcpy(p+0x54a,&(uint16_t){38},2);
+  memcpy(p+0x17ac,&(uint32_t){50},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x3ac,&(uint16_t){0x10},2);
+  if(!fault)entry->resource.source.generation++;
+  if(fault==1)m->original_call.candidate_offset++;
+  if(fault==2)p[0x17ac]++;
+  if(fault==3)p[0x17b4]--;
+  if(fault==4)body->bytes[0x44]++;
+  if(fault==5)*source=NULL;
+  if(fault==6)p[0x2f6]++;
+  gh_enemy202_hit_call impact={.phase=9,.effect=0x12};
+  const gh_actor_motion_status rc=gh_enemy202_impact_00271810(&impact,enemy,&player.view,&pc);
+  body->bytes[0x44]=10;*source=&player.view;
+  if(fault<7){
+   CHECK(rc&&pc==0x271810&&impact.phase==9&&!memcmp(&random,&init->random,sizeof(random)));
+   continue;
+  }
+  gh_game_mt after=random;uint32_t draw;
+  for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&after,&draw));
+  CHECK(!rc&&!pc&&impact.phase==10&&!impact.impact.bank&&impact.impact.index==0xc&&
+     (word(p+0x548)>>16)==38&&!memcmp(&after,&init->random,sizeof(after)));
+  CHECK(!gh_enemy202_impact_00271810(&impact,enemy,&player.view,&pc)&&
+     !memcmp(&after,&init->random,sizeof(after)));
+ }
+ init->random=random;memcpy(init->enemies+0x514,&manager,4);
  for(unsigned trial=0;trial<17;trial++){
   memcpy(p,bound,actor->view.size);*m=active;entry->resource=r;
   gh_enemy202_hit_call pending={.phase=3,.effect=0x12};

@@ -9338,7 +9338,16 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     if(call->effect==0x53&&!om307)return stop(frontier,0x271810);
     if (manager_active) {
         const gh_title_player_view *source = NULL;
-        if ((call->effect != 0x2e && !thrown_box && !grenade && !shockwave && !catapult && !om307 && !command7) ||
+        /* 271CAC branches before the amplified test. An ordinary arena
+         * kick still uses CORE 0:C while the manager counter is positive. */
+        const int arena_kick=triangle&&r103_arena_punch_target(enemy,dependency)&&
+            gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
+            registered_player_take(enemy,body,player,0x204)&&owned_reaction_invocation(enemy)&&
+            half(body->bytes+0x44)==10&&word(p+0x2f4)==0x101&&
+            word(p+0x17b4)==12&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+12u&&
+            word(p+0x17ac)<=half(p+0x548);
+        const int approved=thrown_box||grenade||shockwave||catapult||om307||command7||arena_kick;
+        if ((call->effect != 0x2e && !approved) ||
             gh_hitarea_object_last_hit_actor(body,&source) || !source || !source->bytes || source->size < 0x300)
             return stop(frontier, 0x271810);
         const uint32_t power = word(body->bytes + 0x4c);
@@ -9350,7 +9359,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
 
         const int arena_counter = word(body->bytes + 0x40) == UINT32_MAX &&
             r103_counter_collateral(enemy,source,power);
-        if (!scenery && !thrown_box && !grenade && !shockwave && !catapult && !om307 && !command7 && !r100_counter_collateral(enemy,p,source,power) && !arena_counter && !recoil &&
+        if (!scenery && !approved && !r100_counter_collateral(enemy,p,source,power) && !arena_counter && !recoil &&
             !(word(body->bytes + 0x40) == UINT32_MAX && devil_projectile_contact(enemy,source,power)))
             return stop(frontier, 0x271810);
         /* The positive manager arm always creates CORE0:C. Only active
