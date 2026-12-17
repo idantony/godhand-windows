@@ -14206,12 +14206,15 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
     if(!binding)return bound_recovery_row(s,0x1c0)&&completed_registered_motion_call(s,0,10,flags);
     if(!call->active){
         if(!balcony)return linked_partner_predecessor(s,p,flags);
-        /* 439090[227-20A] targets 231214. The selected EM04 keeps the
-         * 21ADA8 long attack until 231254 releases it. The leader has
-         * already replaced action 11500 with the response at 6500. */
+        /* 439090[227-20A] targets 231214. The leader has already
+         * replaced 11500 or 11600 with 6500. Validate the attack
+         * retained by this partner until 231254 releases its C1. */
         const uint8_t *r=entry->resource.bytes;
+        if(p[0x17c3]>1||!completed_registered_motion_call(s,0,10,flags))return 0;
+        if(entry->resource.file_extent>=0x144&&motion->motion.offset==word(r+0x138))
+            return (motion->sequence_offset==word(r+0x13c)||motion->sequence_offset==word(r+0x140))&&
+                motion->motion.frames==96&&completed_interval_sample(motion,p,8);
         return entry->resource.file_extent>=0x6c4&&
-            completed_registered_motion_call(s,0,10,flags)&&
             motion->motion.offset==word(r+0x6b8)&&motion->sequence_offset==word(r+0x6c0)&&
             motion->motion.frames==176&&completed_interval_sample(motion,p,6);
     }
