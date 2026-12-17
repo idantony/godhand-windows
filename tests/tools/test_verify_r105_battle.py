@@ -77,6 +77,45 @@ class ContinueEvidence(unittest.TestCase):
                 check()
             row[key] = old
 
+    def test_escape_debits_the_new_child_before_the_parent_is_counted(self):
+        room, rosters, actors = {}, {}, {}
+        pos = [4, 5, 6]
+        request = dict(parent=22, caller="0025BCC0", resource=544, dependency=544,
+                       flags=0x01000000, manager53e=7, xyz_bits=pos, yaw_bits=29)
+        result = dict(parent=22, status=0, frontier="00000000")
+        phases = [[1, 14, n] for n in range(4)] + [[1, 7, 1], [1, 14, 0], [1, 14, 1], [1, 20, 1]]
+        for t in range(1, 19):
+            actors[t] = {}
+            room[t] = dict(epoch=4, room_known=True, completed=True, defeats=int(t >= 6 and t != 11),
+                           dead2=False, dead16=t >= 12)
+            for stamp, h, hp in ((11, 21, [74, 69, 45, 21, 0, 0]),
+                                 (16, 22, [74] * 7 + [62, 50, 0, 0, 0])):
+                if t <= len(hp):
+                    actors[t][h] = dict(handle=h, room_epoch=4, stamp=stamp, kind=0x202,
+                                        dependency=0x200, hp=hp[t-1])
+            if t >= 11:
+                actors[t][23] = dict(handle=23, stamp=255, room_epoch=4, kind=544, dependency=544,
+                                     state=phases[t-11], position_bits=pos, yaw_bits=29,
+                                     hp=330 if t < 15 else 318 if t == 15 else 306)
+            rosters[t] = dict(room_epoch=4, status=0, count=len(actors[t]))
+
+        def check():
+            return CHECK.escape_counter(room, rosters, actors, 1, 18, [request], [result])
+
+        proof = check()
+        self.assertEqual((proof["spawn"], proof["parent"]["credited"], proof["net_defeats"]), (11, 12, 1))
+        with self.assertRaises(ValueError):
+            CHECK.credited_defeats(room, rosters, actors, 1, 18, [11, 16])
+        for obj, key, bad in ((request, "flags", 0x02000000), (result, "status", 4),
+                              (room[11], "defeats", 1), (room[12], "dead16", False),
+                              (actors[11][23], "position_bits", [5, 6, 7]), (actors[13][23], "state", [1, 14, 0]),
+                              (actors[16][23], "handle", 22), (actors[17][23], "hp", 310)):
+            previous = obj[key]
+            obj[key] = bad
+            with self.assertRaises(ValueError):
+                check()
+            obj[key] = previous
+
     def test_held_polls_do_not_substitute_for_an_unread_action(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
