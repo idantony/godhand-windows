@@ -1337,6 +1337,9 @@ int main(int argc,char **argv)
             CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,0));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x138,0,0));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x138,1,0));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x6b8,1,0));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x50c,0,0));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x50c,1,0));
         }
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,60,0x3f,UINT32_MAX,0,0x3f800000,60,80));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));

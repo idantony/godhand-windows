@@ -11,8 +11,9 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
     gh_actor_motion *m=&enemy->motion.motion;
     gh_hitarea_object *body=&enemy->hitareas.units[0];
     gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*old=*source;
-    const unsigned guard=row==0x39c,recoil=row==0x2e0;
-    const unsigned power=square?(recoil?3:4):12,rank=square?3:5;
+    const unsigned guard=row==0x39c,recoil=row==0x2e0,grab=row==0x50c,swing=row==0x6b8;
+    const unsigned hp=grab&&variant?48:swing?5:22;
+    const unsigned power=square?(recoil?3:4):12,rank=square||swing?3:5;
     const gh_actor_motion previous=*m;
     const gh_actor_model model=*live.model;
     const gh_game_mt random=init->random;
@@ -30,21 +31,21 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
     m->b.sound=arena_front_sound;m->b.sound_context=&probe;
     const uint8_t *r=m->b.resource;
     p[0x17c3]=(uint8_t)mirror;
-    memcpy(p+0x2f4,&(uint32_t){recoil?0x101:guard?0x01006900:0x1600},4);
+    memcpy(p+0x2f4,&(uint32_t){recoil?0x101:guard?0x01006900:grab?0x4b00:swing?0x1500:0x1600},4);
     gh_actor_motion_call bind={0};
     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),
         word(r+row+4+4*variant),0,recoil?2:guard?3:10,2*mirror,1)&&
         !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
     p[0x2f6]=1;
-    memcpy(p+0x430,&(float){recoil?44.0f:guard?(square?14.0f:2.0f):32.4f},4);
+    memcpy(p+0x430,&(float){recoil?44.0f:guard?(square?14.0f:2.0f):grab?21.0f:swing?91.0f:32.4f},4);
     memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-        (word(p+0x3ac)&0xffff)==(recoil?0x10:guard?0xc0:0x9c1));
-    memcpy(p+0x548,&(uint32_t){(22u<<16)|322u},4);
+        (word(p+0x3ac)&0xffff)==(recoil?0x10:guard?0xc0:grab?0x900:swing?0xdc2:0x9c1));
+    memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
     memset(p+0x54c,0,4);memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
-    memcpy(p+0x16d0,&(uint32_t){recoil?0x04200002:guard?0x04202402:0x04300002},4);
-    memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+    memcpy(p+0x16d0,&(uint32_t){recoil||grab?0x04200002:guard?0x04202402:0x04300002},4);
+    memcpy(p+0x16d4,&(uint32_t){grab||swing?0x08000400:0x08000000},4);
     p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;
     p[0x17bb]=1;p[0x17bf]=3;p[0x17c1]=0;
     memcpy(p+0x760,&(uint32_t){1026756608},4);memcpy(p+0x104,&(uint32_t){3222190866u},4);
@@ -94,9 +95,19 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
         CHECK(!gh_game_mt_next_0030f348(&expected,&reset)&&
             !gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&hit.phase==5&&!pc&&
             probe.calls==2&&p[0x17bf]==reset%3&&(word(p+0x548)>>16)==22);
+    }else if(grab&&hp>24){
+        CHECK(!gh_game_mt_next_0030f348(&expected,&roll));
+        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&
+            word(p+0x17ac)==hp&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==hp-24&&
+            gh_enemy_em27_critical_post(live.model));
+        m->original_call.candidate_offset++;
+        CHECK(!gh_enemy_em27_critical_post(live.model));
+        m->original_call.candidate_offset--;
+        p[0x3ac]^=1;
+        CHECK(!gh_enemy_em27_critical_post(live.model));
     }else{
         CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x701&&
-            word(p+0x17ac)==22&&word(p+0x17b4)==24&&!(word(p+0x548)>>16)&&
+            word(p+0x17ac)==hp&&word(p+0x17b4)==24&&!(word(p+0x548)>>16)&&
             word(body->bytes+0x4c)==12&&!probe.calls);
         /* Move sets 17B0 after Take. Only 271CF8 sees both full timers. */
         p[0x17b0]=15;
@@ -106,7 +117,7 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
         ++p[0x17b0];++p[0x17ca];
         p[0x17ac]=25;
         CHECK(!gh_enemy_r105_kick_fall(enemy)&&!gh_enemy_em27_critical_post(live.model));
-        p[0x17ac]=22;p[0x3ac]^=1;
+        p[0x17ac]=(uint8_t)hp;p[0x3ac]^=1;
         CHECK(!gh_enemy_r105_kick_fall(enemy)&&!gh_enemy_em27_critical_post(live.model));
         p[0x3ac]^=1;m->sequence_time=33.6f;
         CHECK(!gh_enemy_r105_kick_fall(enemy)&&!gh_enemy_em27_critical_post(live.model));

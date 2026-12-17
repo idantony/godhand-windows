@@ -1298,6 +1298,17 @@ static int balcony_grab_interrupt(const gh_actor_motion *m,const uint8_t *p)
     arena_motion_sample_pair(m,p,0x50c,0x514,10,m->flags,4,flags);
 }
 
+/* 234DE0 uses either 50C track. The grab's 20..25 vulnerable
+ * interval overlaps bit 800 and touches bit 1 at frame 25. */
+static int balcony_grab_critical(const gh_actor_motion *m,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ return (flags==0x900u||flags==0x901u)&&m->motion.frames==61&&
+    m->sequence_time>=20&&m->sequence_time<=25&&
+    (arena_motion_sample_pair(m,p,0x50c,0x510,10,m->flags,4,flags)||
+     arena_motion_sample_pair(m,p,0x50c,0x514,10,m->flags,4,flags));
+}
+
 static int md0_grab_windup(const gh_actor_motion *m,const uint8_t *p)
 {
  return m->sequence_time>=0&&m->sequence_time<20&&m->sequence_time<m->motion.frames&&
@@ -1358,7 +1369,13 @@ static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_moti
   * damage ledger. Sample +41C before the frame advances past contact. */
  const unsigned flags=half(p+0x3ac),power=(flags&0x100u)?24u:12u;
  if(word(p+0x17b4)!=power||word(p+0x17ac)>power)return 0;
- if(power==12&&(action==0x14b00||action==0x701)&&balcony_grab_interrupt(m,p))return 1;
+ if(action==0x14b00||action==0x701){
+    if(power==12&&balcony_grab_interrupt(m,p))return 1;
+    if(power==24&&balcony_grab_critical(m,p))return 1;
+ }
+ if(power==24&&(action==0x11500u||action==0x701u)&&m->motion.frames==176&&
+    m->sequence_time>=63&&m->sequence_time<=105&&
+    arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,flags))return 1;
  return (action==0x11600||action==0x701)&&m->motion.frames==96&&
     (power==12?(m->sequence_time>=0&&m->sequence_time<13&&flags==0x8c0):
         (m->sequence_time>=13&&m->sequence_time<=60&&
@@ -1700,7 +1717,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
         !word(a+0x6ec)&&(half(a+0x3ac)&0x100u)&&
         registered_reaction_invocation(e,motion,2u)&&
         (md0_attack_sample(motion,a,0x11500,0,half(a+0x3ac))||
-         md0_attack_sample(motion,a,0x11600,0,half(a+0x3ac)));
+         md0_attack_sample(motion,a,0x11600,0,half(a+0x3ac))||balcony_grab_critical(motion,a));
  }
  if(!gh_enemy_em27_knockdown_owner(model)||!model->motion_owner)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
@@ -7331,8 +7348,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
         const int armed_square=effect==7&&rank==1&&source==player&&em27_punch&&exchanged_363_square(enemy,p,player,0);
-        const int balcony_combo=balcony_strike&&amplified_triangle&&word(p+0x2f4)==0x11600&&
-            owned_reaction_invocation(enemy)&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac));
+        const int balcony_combo=balcony_strike&&amplified_triangle&&owned_reaction_invocation(enemy)&&
+            ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
+             (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
         const int verified_motion = balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
