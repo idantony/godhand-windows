@@ -274,6 +274,33 @@ class ContinueEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             six()
 
+    def test_stun_requires_every_loop_sample_and_both_kick_pairs(self):
+        steps = [(0, 322), (1, 310), (2, 307), (3, 301), (4, 297), (5, 293), (6, 287),
+                 (20, 275), (23, 263), (72, 251), (75, 239)]
+        rows = {}
+        for i in range(227):
+            health = [hp for start, hp in steps if start <= i][-1]
+            state = [0, 112, 1] if i == 10 else [1, 1, 1]
+            if i >= 89:
+                state = [1, 15, 0 if i == 89 else 1 if i < 225 else 8 if i == 225 else 9]
+            rows[i] = {4: dict(stamp=4, handle=4, kind=0x202, dependency=0x227, state=state, hp=health)}
+        proof = CHECK.exchanged_stun(rows, 0, 226)
+        self.assertEqual((proof["counter"], proof["stun"], proof["recovery"]), (10, 89, 226))
+        for t, delta in [(10, dict(state=[0, 105, 1])), (20, dict(hp=287)), (75, dict(hp=238)),
+                         (90, dict(state=[1, 15, 0])), (128, dict(state=[0, 15, 1])),
+                         (225, dict(state=[1, 15, 1])), (226, dict(state=[1, 15, 8]))]:
+            with self.subTest(t=t), self.assertRaises(ValueError):
+                CHECK.exchanged_stun({**rows, t: {4: dict(rows[t][4], **delta)}}, 0, 226)
+        for bad in ({t: v for t, v in rows.items() if t != 93}, {**rows, 105: {5: rows[105][4]}},
+                    {**rows, 227: rows[0]}, {**rows, 227: rows[125]},
+                    {**rows, 80: {4: dict(rows[80][4], state=[1, 1])}}):
+            with self.assertRaises(ValueError):
+                CHECK.exchanged_stun(bad, 0, max(bad))
+        with self.assertRaises(ValueError):
+            CHECK.exchanged_stun(rows, 0, 225)
+        with self.assertRaises(ValueError):
+            CHECK.exchanged_stun(rows, 226, 0)
+
     def test_exchanged_opponent_counters_then_deflects(self):
         steps = [(322, 6, 1), (310, 1, 1), (307, 0, 1), (307, 22, 3), (307, 105, 1),
                  (301, 1, 1), (297, 0, 1), (293, 0, 1), (287, 0, 1), (284, 0, 1),
