@@ -1681,7 +1681,7 @@ const uint8_t *gh_effect_registered_em27_short_source(const gh_actor_model *mode
  const gh_title_player_view *actor)
 {
  const int twin=registered_boss_stun_actor(model,actor);
- const int alternate=gh_enemy_entry_model_is_r103_balcony(model)||gh_effect_registered_r101_em27_short_owner(model,actor);
+ const int alternate=gh_enemy_entry_model_is_r103_balcony(model)||gh_effect_r101_em27_attack_owner(model,actor);
  if((!twin&&((!gh_enemy_entry_model_is_r105_em27(model)&&!alternate)||
     !linked_md0_owner(model,actor)))||w(actor->bytes+0x2f4)!=0x11500)return NULL;
  /* Validate the actual retained pair before looking up the frame-zero effect. */
@@ -1713,7 +1713,7 @@ static int registered_attack_request(const gh_actor_model *model,
   * original invocation only at emission, before EST takes ownership. */
  if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&
     (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model)||
-     gh_effect_registered_r101_em27_short_owner(model,actor)||
+     gh_effect_r101_em27_attack_owner(model,actor)||
      ((member==0x46||member==0x5a)&&registered_boss_stun_actor(model,actor)))){
   const uint8_t *record=gh_effect_registered_em27_short_record(model,actor);
   return record&&record[8]==member;
@@ -3251,6 +3251,15 @@ static int em02_em03_attack_actor(const gh_title_player_view *actor)
 
 /* The EM02 MD0 factory owns both the short and long EM27 attacks.
  * Current action and sample are dispatch conditions, not lifetime proofs. */
+/* The northern EM27 and street carrier use the same short attacks
+ * and EST trails. Keep the placement-specific Take and drops separate. */
+int gh_effect_r101_em27_attack_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ return gh_effect_registered_r101_em27_short_owner(model,actor)||
+    (model&&model->work&&model->work->room==0x101&&gh_enemy_entry_model_is_placed_em27(model)&&
+     actor==&model->enemy_entry->object.view);
+}
+
 int gh_effect_registered_r101_em27_short_owner(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
@@ -3272,7 +3281,7 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
   * even after its motion changes. */
  if((member==0x31||member==0x2c||member==0x2b||
      ((member==0x46||member==0x5a)&&(gh_enemy_entry_model_is_r103_balcony(model)||
-       gh_effect_registered_r101_em27_short_owner(model,actor))))&&
+       gh_effect_r101_em27_attack_owner(model,actor))))&&
     linked_md0_owner(model,actor))return 1;
  if((member==0x46||member==0x5a)&&registered_boss_stun_actor(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;

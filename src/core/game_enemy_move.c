@@ -1826,7 +1826,7 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
         entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
         entry->request.dependency_flags==1&&!entry->request.flags&&!entry->request.appearance&&
         gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
-    const int r101_short=gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
+    const int r101_short=gh_effect_r101_em27_attack_owner(&entry->initialize.model.model,&entry->object.view)&&
         entry->initialize.model.model.motion_owner==motion&&s->pending_ai_pc==0x21a538&&
         word(actor+0x2f4)==0x00011500u;
     const gh_actor_motion_invocation *counter_call=&motion->original_call;
@@ -3365,7 +3365,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
                 return_motion->b.model->motion_owner==return_motion&&card_attack_ended(return_motion,p,176,0xd0)&&
                 gh_effect_registered_em27_long_source(return_motion->b.model,&enemy->entry.object.view);
         else if(return_motion&&(r103_balcony_actor(&enemy->entry,p)||
-                gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view))){
+                gh_effect_r101_em27_attack_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view))){
             const gh_em27_short_attack *r=gh_em27_short_pair(return_motion->b.resource,
                 return_motion->b.resource_bytes,return_motion->motion.offset,return_motion->sequence_offset,NULL);
             registered_short_return=r&&s->substate67_stage==166&&s->state71_exit&&
@@ -5533,7 +5533,7 @@ static int registered_em27_attack_sample(const gh_enemy202_move *s,const uint8_t
     if(s->pending_ai_pc!=0x21a538||word(p+0x2f4)!=0x11500||p[0x17c3]>1)return 0;
     const gh_enemy_entry *e=s->runtime.entry;
     const int street=registered_em27_resource_owner(s,p)&&
-        gh_effect_registered_r101_em27_short_owner(s->runtime.motion->b.model,&e->object.view)&&
+        gh_effect_r101_em27_attack_owner(s->runtime.motion->b.model,&e->object.view)&&
         !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&
         !s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage;
     if(!street&&!registered_balcony_unarmed(s,p))return 0;
@@ -10948,7 +10948,7 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
     /* The entered R101 exchanged factory uses the same original row144
      * profile1 Give as its authenticated four-row short trail. */
     const int r101_card_short=profile==1&&
-        gh_effect_registered_r101_em27_short_owner(owned_model,&runtime->entry->object.view)&&
+        gh_effect_r101_em27_attack_owner(owned_model,&runtime->entry->object.view)&&
         s->pending_ai_pc==0x21a538&&runtime->motion==owned_model->motion_owner&&
         (r101_short_record=gh_effect_registered_em27_short_source(owned_model,&runtime->entry->object.view))&&
         (r101_short_record[8]==0x2c||r101_short_record[8]==0x5a)&&
@@ -12715,7 +12715,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int arena=r103_arena_jumper(runtime->entry);
     const int arena_em27=s->pending_ai_pc==0x21a538&&!p[0x2f7]&&
         (r101_arena_em27(work,p)||(half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&p[0x17c3]<=1&&
-         registered_balcony_unarmed(s,p)));
+         (registered_balcony_unarmed(s,p)||registered_em27_default_placement(s,p))));
     const int em27=dependency==0x227&&(r200_alias||r105||east_em27||r101_scenery_enemy(work,p)||arena_em27);
     const int em00_family=dependency==0x200||em27;
     const int boss=r103_arena_boss(runtime->entry);

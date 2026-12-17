@@ -67,10 +67,10 @@ static void r101_card_attack_area(gh_test_r200_entry *f,gh_actor_motion *motion,
  C(!gh_enemy_hitareas_abort_prefix(&hits)&&!gh_game_object_pool_release_001fdfa8(f->init,&pc));
  C(!gh_collision_pairs_sweep_002ba250(&pairs,&pc)&&!gh_collision_pairs_sweep_002ba250(&pairs,&pc)&&!gh_collision_pairs_release(&pairs));
  memcpy(p,saved,entry->object.view.size);free(saved);
- puts("PASS registered R101 factory9 row144 profile1 Give37/20, original HitArea initializer, source/SEQ/parameter negatives and unchanged RNG");
+ puts("PASS registered R101 MD0 row144 profile1 Give37/20, original HitArea initializer, source/SEQ/parameter negatives and unchanged RNG");
 }
 static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,int interrupted){
- const int r101_card=room_id==0x101&&stamp==9&&(member==0x2c||member==0x2b||member==0x31||member==0x46||member==0x5a);
+ const int r101_card=room_id==0x101&&(stamp==9||stamp==21)&&(member==0x2c||member==0x2b||member==0x31||member==0x46||member==0x5a);
  const int default_em00=room_id==0x100&&stamp==10&&(member==0x2c||member==0x5a||member==0x2b||member==0x46);
  gh_test_r200_entry*f=room_id==0x200?gh_test_r200_entry_create(d,stamp):gh_test_room_entry_create(d,room_id,"em/em02.dat",stamp);
  size_t cn;uint8_t*core=gh_test_r200_asset(d,"etc/core.dat",&cn);
@@ -212,9 +212,10 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
    }
    producer.pending_ai_pc=0x21a538;
    if(r101_card){
-    C(gh_effect_registered_r101_em27_short_owner(m,&f->entry->object.view));
+    C(gh_effect_r101_em27_attack_owner(m,&f->entry->object.view));
+    C(gh_effect_registered_r101_em27_short_owner(m,&f->entry->object.view)==(stamp==9));
     gh_title_player_view clone=f->entry->object.view;
-    C(!gh_effect_registered_r101_em27_short_owner(m,&clone));
+    C(!gh_effect_registered_r101_em27_short_owner(m,&clone)&&!gh_effect_r101_em27_attack_owner(m,&clone));
    }
    gh_effect_create_call legacy={0};
    const gh_effect_status legacy_status=gh_effect_create_actor_sequence_in_room_0014fb48(&legacy,&request,effect_scale,&f->work);
@@ -434,6 +435,14 @@ int main(int argc,char **argv)
  run_room(disc,0x101,9,0x46,1);
  run_room(disc,0x101,9,0x31,0);
  run_room(disc,0x101,9,0x31,1);
+ /* Both live R101 exchanges issue the same four normal and alternate
+  * 144 / 19C trails, even if the attack ends before the EST. */
+ for(unsigned interrupted=0;interrupted<2;interrupted++){
+  run_room(disc,0x101,21,0x2c,interrupted);
+  run_room(disc,0x101,21,0x2b,interrupted);
+  run_room(disc,0x101,21,0x5a,interrupted);
+  run_room(disc,0x101,21,0x46,interrupted);
+ }
  run_room(disc,0x100,11,0x2d,0);
  run_room(disc,0x100,11,0x2d,1);
  run_room(disc,0x100,10,0x2c,0);
