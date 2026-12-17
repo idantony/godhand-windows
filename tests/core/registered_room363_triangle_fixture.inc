@@ -95,8 +95,9 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
 {
  const unsigned exchanged=square_rank!=0;
- const unsigned rank=exchanged?square_rank:1;
- const uint32_t power=rank==2?6:exchanged?4:12;
+ const int kick=exchanged&&square_rank==3;
+ const unsigned rank=kick?2:exchanged?square_rank:1;
+ const uint32_t power=kick?12:rank==2?6:exchanged?4:12;
  const uint16_t program=square_rank==1?100:10;
  gh_enemy_actor_bindings b=*bindings;gh_game_init_state *init=b.entry.init;
  const uint16_t old_room=b.entry.work->room;const gh_game_mt saved_rng=init->random;
@@ -169,17 +170,21 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
  const uint8_t *node,*center;gh_collision_pair_shape shape;CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
  float xyz[3],matrix[16]={0};memcpy(xyz,center,12);xyz[1]-=.75f;for(unsigned i=0;i<4;i++)matrix[i*5]=1;
  memcpy(p+0x80,matrix,64);memcpy(p+0xb0,xyz,12);memcpy(player->view.alias_f0,xyz,12);memset(p+0x100,0,12);
- memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memcpy(p+0x5e8,&(uint32_t){rank==2?13:exchanged?4:29},4);memset(p+0x5fc,0,4);memset(p+0x15f4,0,4);
- memcpy(p+0x3ac,&(uint16_t){exchanged?2:1},2);memcpy(p+0x1610,&(float){1},4);
+ memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memcpy(p+0x5e8,&(uint32_t){kick?29:rank==2?13:exchanged?4:29},4);memset(p+0x5fc,0,4);memset(p+0x15f4,0,4);
+ memcpy(p+0x3ac,&(uint16_t){exchanged&&!kick?2:1},2);memcpy(p+0x1610,&(float){1},4);
  for(unsigned i=0;i<2;i++){memcpy(p+0x1660+4*i,&(uint32_t){1},4);memcpy(p+0x1668+4*i,&power,4);
-  memcpy(p+0x1670+4*i,&(uint32_t){exchanged?7:0x12},4);memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&program,2);}
+  memcpy(p+0x1670+4*i,&(uint32_t){exchanged&&!kick?7:0x12},4);memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&program,2);}
  memset(e+0x54c,0,4);CHECK(!gh_hitarea_object_set_active_001fd668(body,1,&pc)&&
   !gh_player_attack_hitarea_0010a438(&player->view,give,&pc)&&
   !gh_collision_pairs_step_002b9d58(b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
   !gh_hitarea_frame_resume_bound_001fdfd8(init,b.entry.work,1,GH_STATIC_BINARY32_REFERENCE,ledger,lb,&pc));
  const gh_title_player_view *source=NULL;CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
   !word(body->bytes+0x40)&&word(body->bytes+0x60)==3);
- if(exchanged){
+ if(kick){
+  CHECK(death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&death_half(body->bytes+0x44)==10);
+  CHECK(!check_room363_swing_counter(enemy,player,weapon,elf,elf_size));
+  CHECK(!gh_enemy_timers_drop_room_weapon_0026b1e8(&enemy->timers,&enemy->entry,&room_actors,&scroll,&pc));
+ }else if(exchanged){
   CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program);
   memcpy(e+0x54a,&(uint16_t){322},2);memcpy(e+0x2f4,&(uint32_t){0x51600},4);
   memcpy(e+0x3ac,&(uint16_t){0x900},2);memset(e+0x17ca,0,2);memset(e+0x54c,0,4);
@@ -413,8 +418,8 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
 {
- for(unsigned rank=0;rank<=2;rank++)
-  CHECK(!check_registered_room363_contact(rank,bindings,player,give,ledger,lb,elf,elf_size,disc));
+ for(unsigned profile=0;profile<=3;profile++)
+  CHECK(!check_registered_room363_contact(profile,bindings,player,give,ledger,lb,elf,elf_size,disc));
  const int drop_old_round=fegetround();const int drop_modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_UPWARD,FE_DOWNWARD};
  for(unsigned mode=0;mode<4;mode++){CHECK(!fesetround(drop_modes[mode]));
   CHECK(!check_registered_room363_drop(bindings,player,give,ledger,lb,elf,elf_size,disc)&&fegetround()==drop_modes[mode]);}

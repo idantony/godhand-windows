@@ -2114,16 +2114,31 @@ static int registered_363_swing_sample(const gh_enemy_entry *entry,
 /* 233738's swing and the opening 21FD50 row can both retain
  * 16D4:400. Authenticate the issued motion and the actual room object
  * before 20A7D0 adds pressure, even on an eventual counter refund. */
-static int room363_ordinary_square(const gh_enemy_actor *enemy,const uint8_t *p,
+static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
  const unsigned state=word(p+0x2f4);
- if(!registered_player_take(enemy,body,player,0x202)||!square_combo_packet(body))return 0;
+ if(!registered_player_take(enemy,body,player,0x202))return 0;
+ const int kick=half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
+ if(!kick&&!square_combo_packet(body))return 0;
  const gh_actor_model *model=&enemy->entry.initialize.model.model;
  const gh_actor_motion *motion=&enemy->motion.motion;
  const gh_om_object *weapon=gh_enemy_timers_room_weapon(&enemy->timers);
  if(!weapon||weapon!=gh_registered_em27_room363(model,NULL)||model->motion_owner!=motion||
     !(motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames))return 0;
+ const int retained=kick&&state==0x101&&word(p+0x17b4)==12&&
+    word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548);
+ if(kick&&(state==0x10101||retained)&&(word(p+0x16d4)&~1u)==0x08000000&&
+    word(p+0x17b4)==12&&p[0x17c3]<=1&&owned_reaction_invocation_flags(enemy,2)&&
+    front_recoil_pair_flags(motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]))return 1;
+ if(kick&&(state==0x1010800||retained)&&word(p+0x16d4)==0x08000001)return p[0x17c3]<=1&&
+    owned_reaction_invocation_flags(enemy,2)&&
+    (arena_motion_sample_flags(motion,p,0xdc,5,motion->flags,0,0)||
+     arena_motion_sample_flags(motion,p,0xe4,5,motion->flags,0,0));
+ if(kick)return (state==0x31600||retained)&&word(p+0x16d4)==0x08000400&&
+    gh_om363_combo_motion_matches(model)&&
+    (arena_motion_sample_pair(motion,p,0x4c0,0x4c4,5,motion->flags,0,0)||
+     arena_motion_sample_pair(motion,p,0x4c0,0x4c8,5,motion->flags,0,0));
  if(state==0x10101)return word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&
     owned_reaction_invocation_flags(enemy,2)&&front_recoil_pair_flags(motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]);
  if((state!=0x14700&&state!=0x31600)||word(p+0x16d4)!=0x08000400||(half(p+0x3ac)&~0x810u))return 0;
@@ -3134,7 +3149,25 @@ static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_
         enemy->entry.resource.file_extent<=enemy->entry.resource.size;
 }
 
+static int attached_exchange_kick(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ if(!enemy||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<0x17ce||
+    word(p+0x564)!=0x227||word(p+0x16d0)!=0x04200002||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *pl=NULL;
+ return !gh_hitarea_object_last_hit_actor(body,&pl)&&room363_ordinary_strike(enemy,p,body,pl)&&
+    half(body->bytes+0x46)==0x12;
+}
+int gh_enemy_em27_room363_kick_post(const gh_enemy_actor *enemy,const uint8_t *p,
+    const gh_title_player_view *player)
+{
+ const gh_title_player_view *source=NULL;
+ return player&&attached_exchange_kick(enemy,p)&&word(p+0x2f4)==0x101&&
+    !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
+}
+
 static int triangle_take_supported(const gh_enemy_actor *enemy, const uint8_t *actor, uint16_t effect) {
+    if(effect==0x12&&attached_exchange_kick(enemy,actor))return 1;
     return effect==0x12&&(registered_default_triangle_owner(enemy,actor,effect)||registered_room363_triangle_contact(enemy,actor,effect)||gh_enemy_em0a_triangle_take(enemy,actor)||gh_enemy_em27_triangle_take(enemy,actor)||r100_stamp19(enemy,actor)||r100_stamp20(enemy,actor)||
         r100_stamp8(enemy,actor)||r100_at2_em03(enemy,actor)||r104_em03_damage_receiver(enemy,actor)||
         r100_west_em00(enemy,actor)||r100_west_em02_em03(enemy,actor)||
@@ -7259,13 +7292,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * would require an unverified 26ECD0 pressure sound. */
     if(balcony_heat_kick&&call->phase<5&&(rank!=5||word(p+0x16e8)>(call->phase<3?180u:200u)))
         return stop(frontier,0x20a178);
-    const int card_triangle=triangle&&dependency==0x227&&
+    const int card_triangle=(triangle&&rank==2&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
          balcony_heat_kick||
          ((rank==3||rank==5)&&street_card_owner(&enemy->entry.initialize.model.model)&&
           (!body->state->heat[0x10]||(rank==5&&(word(p+0x2f4)==0x11500||
            word(p+0x2f4)==0x11600||word(p+0x2f4)==0x10101)))))&&
-        gh_enemy_em27_triangle_take(enemy,p)&&registered_card_triangle_sample(enemy,p,CARD_INCOMING);
+        gh_enemy_em27_triangle_take(enemy,p)&&registered_card_triangle_sample(enemy,p,CARD_INCOMING));
     const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
@@ -7285,7 +7318,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * adding pressure for selector two at rank two, after doubling. */
     const int swing_square=effect==7&&source==player&&(rank==1||rank==2)&&
         exchanged_363_square(enemy,p,player,0);
-    const int room_swing=rank==2&&effect==7&&room363_ordinary_square(enemy,p,body,player);
+    const int room_swing=rank==2&&effect==7&&room363_ordinary_strike(enemy,p,body,player);
     /* EM04/MD0 keeps selector 2 after TXE0. Give07 and Give12 share
      * the 20A7D0 threshold and 20CEC4 low-four-bit draw. */
     const int selector_two_pressure=(armed_guard&&expired_em27)||room_swing||swing_square||

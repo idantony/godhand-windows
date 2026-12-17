@@ -20,23 +20,33 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
  float target[4];memcpy(target,eye,16);target[2]+=3;
  memcpy(camera.fields+0x210,eye,16);memcpy(camera.fields+0x200,target,16);
  gh_object_opacity_environment opacity={init,&camera,&player->view,1};
+ const int exchanged=word(a+0x564)==0x227;
+ if(exchanged)init->enemies[0x518]=0; /* Match this actor's unlit 16D0. */
  static const struct {unsigned row,time,flags;} samples[]={
   {0x474,21,0x800},{0x4a4,11,0x800},{0x2e0,46,0x10},{0x2e8,49,0x10},
-  {0x474,60,0},{0x4a4,53,0x10}};
- for(unsigned i=0;i<sizeof(samples)/sizeof(*samples);i++)for(unsigned refund=0;refund<((i==2||i==3)?4u:2u);refund++){
+  {0x474,60,0},{0x4a4,53,0x10},{0x4c0,8,0},{0x4c0,8,0}};
+ /* The TXE actor retains the opening 4C0 row during 20D398. Check
+  * each 23EE04 exit on its own real PL00 collision ledger. */
+ for(unsigned i=exchanged?6:0;i<(exchanged?sizeof(samples)/sizeof(*samples):6);i++)for(unsigned refund=exchanged;refund<((i==2||i==3)?4u:2u);refund++){
   const unsigned row=samples[i].row,swing=row==0x474||row==0x4a4;
   memcpy(a,backup,entry->object.view.size);*m=old;memset(init->heat,0,sizeof(init->heat));
   memcpy(a+0x2f4,&(uint32_t){swing?0x4700:0x101},4);a[0x17c3]=0;
   memcpy(a+0x16d0,&(uint32_t){0x04200102},4);memcpy(a+0x16d4,&(uint32_t){samples[i].flags==0x800?0x08000400:0x08000000},4);
   memcpy(a+0x16c4,&(uint32_t){8},4);a[0x17b9]=a[0x17ba]=a[0x17bb]=a[0x17bc]=a[0x17bd]=1;
+  if(exchanged){
+    memcpy(a+0x2f4,&(uint32_t){0x31600},4);
+    memcpy(a+0x16d0,&(uint32_t){0x04200002},4);memcpy(a+0x16d4,&(uint32_t){0x08000400},4);
+    a[0x17b9]=a[0x17ba]=a[0x17bc]=a[0x17bd]=2;
+    memset(a+0x16e8,0,8);
+  }
   a[0x17bf]=a[0x17c1]=0;memset(a+0x17ca,0,2);memset(a+0x54c,0,4);memset(a+0x770,0,4);
   memset(a+0x1734,0,4);memset(a+0x1740,0,4);memset(a+0x17cc,0,4);memset(a+0x5b4,0,8);
   memcpy(a+0x760,&(float){.25f},4);memcpy(a+0x5a8,&rate,4);memcpy(a+0x54a,&(uint16_t){62},2);
   memcpy(a+0x17ac,&(uint32_t){74},4);memcpy(a+0x17b4,&(uint32_t){12},4);
   gh_actor_motion_call start={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,m,&m->b,word(r.bytes+row),word(r.bytes+row+4),
-    0,swing?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&start));
-  memcpy(a+0x2f4,&(uint32_t){swing?0x14700:0x10101},4);
+    0,exchanged?5:swing?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&start));
+  memcpy(a+0x2f4,&(uint32_t){exchanged?0x31600:swing?0x14700:0x10101},4);
   memcpy(a+0x430,&(float){samples[i].time},4);memcpy(a+0x444,&rate,4);memcpy(a+0x3a8,&rate,4);
   uint32_t pc=0,draw=0;int ended=0;
   m->sequence_held_weapon=&weapon->view;
@@ -48,7 +58,8 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   for(unsigned seed=1;;seed++){
    CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   /* Selector two skips the first CAC8 draw and goes straight to D398. */
+   if(!exchanged)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    if(!refund||refund==3)break;
    if(refund==2){
     if(!(draw&3))continue;
@@ -115,7 +126,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   if(status)fprintf(stderr,"ROOM363 counter %X pc%X stage%u state%X\n",row,move.frontier,move.substate67_stage,word(a+0x2f4));
   CHECK(!status&&move.original_returned&&m->original_call.complete&&m->motion.offset==word(r.bytes+0x3ac)&&
     m->sequence_offset==word(r.bytes+0x3b0)&&m->sequence_time==2&&word(a+0x2f4)==0x17000&&
-    gh_enemy_room363_attached(enemy)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    (exchanged?gh_enemy_timers_room_weapon(&enemy->timers)==weapon:gh_enemy_room363_attached(enemy))&&!memcmp(&expected,&init->random,sizeof(expected)));
   /* The first SEQ10 starts at frame ten. 23EE44 still draws once
    * for rank two, then returns directly via 16 or the armed 47. */
   memcpy(a+0x430,&(float){10},4);
@@ -124,7 +135,8 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   status=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
   fprintf(stderr,"ROOM363 counter exit %X pc%X stage%u state%X draw%X\n",row,move.frontier,move.substate67_stage,word(a+0x2f4),draw);
   CHECK(!status&&move.original_returned&&word(a+0x2f4)==((draw&3)?0x4700:0x1600)&&
-    word(a+0x2f4)==((i&1)?0x4700:0x1600)&&death_half(a+0x17ca)==30&&gh_enemy_room363_attached(enemy)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    word(a+0x2f4)==((i&1)?0x4700:0x1600)&&death_half(a+0x17ca)==30&&
+    (exchanged?gh_enemy_timers_room_weapon(&enemy->timers)==weapon:gh_enemy_room363_attached(enemy))&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
  *m=old;memcpy(a,backup,entry->object.view.size);free(backup);entry->b.save=saved;enemy->b.canonical_rate=old_rate;
  init->enemies[0x518]=ambient;init->random=rng;memcpy(init->heat,heat,sizeof(heat));init->active_camera=active;init->camera=camera_state;

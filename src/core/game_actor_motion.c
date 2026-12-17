@@ -1031,7 +1031,9 @@ static int registered_wave_counter_seek(const gh_actor_motion_bindings *b,size_t
  const gh_enemy_entry *e=b->model->enemy_entry;
  const uint32_t cooldown=rd(p+0x54c);
  const size_t row=cooldown==0x41200000u?0x3b4:0x3ac;
- const int card=gh_enemy_em27_wave_counter_owner(b->model);
+ const int attached=cooldown==0x40a00000u&&rd(p+0x17ac)==half(p+0x54a)&&rd(p+0x17b4)==12&&
+    gh_registered_em27_room363(b->model,NULL);
+ const int card=attached||gh_enemy_em27_wave_counter_owner(b->model);
  const int owner=card||gh_actor_motion_registered_md0_wave_counter(b)||gh_actor_motion_registered_arena_md0_counter(b)||
     (b->work->room==0x103&&p[0x1650]==15&&gh_enemy204_is_r103_entry(&e->request,b->work->room)&&
      e->request.entry_number<2);
@@ -1554,7 +1556,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     ((b->work->room==0x103&&half(root+0x2fe)==0x204&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||
      (b->work->room==0x100&&b->model->root.size>=0x642&&half(root+0x640)==20&&rd(root+0x564)==0x200)||
      (b->work->room==0x101&&half(root+0x2fe)==0x202&&rd(root+0x564)==0x200)||
-     gh_enemy_em27_wave_counter_owner(b->model)))
+     gh_enemy_em27_wave_counter_owner(b->model)||gh_registered_em27_room363(b->model,NULL)))
   return registered_wave_counter_seek(b,motion,candidate,start,blend,flags);
  if(root&&b->model->root.size>0x17c3&&half(root+0x2f4)==0x0901&&rd(root+0x564)==0x220){
   const int land=root[0x2f6]==2;

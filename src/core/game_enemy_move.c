@@ -4474,6 +4474,9 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
              /* 24DA80 can reselect at recovery with the issued 2E0/2E8
               * stun still bound. The attack motion was already replaced. */
              (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em27_strong_front(s,p))||
+             (s->pending_ai_pc==0x214de0&&word(p+0x2f4)==0x01010a00&&
+              bound_recovery_row(s,0xec)&&completed_registered_motion_call(s,0,3,0x40u|2u*p[0x17c3])&&
+              half(p+0x3ac)==0x10)||
              (s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
               half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&
               bound_recovery_row(s,0x39c)&&completed_registered_motion_call(s,0,3,2u*p[0x17c3]))||
@@ -7832,7 +7835,9 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
     /* A room pickup owns the native equivalent of actor+6EC. The original
      * 213398 selects the same 454/458 pair used by an equipped enemy. */
     const int equipped_em02=em02_equipped_approach(s,p,0x500,0);
-    const int armed=r101_armed||equipped_em02||(r102_em00_stamp3(work,p)&&word(p+0x16c4)==8&&
+    const int exchanged_armed=r102_armed_em27(enemy,p)&&registered_exchanged_pickup_owner(s,p)&&
+        half(p+0x2f4)==0x0500&&p[0x2f6]<=1&&!p[0x2f7];
+    const int armed=r101_armed||equipped_em02||exchanged_armed||(r102_em00_stamp3(work,p)&&word(p+0x16c4)==8&&
         !p[0x2f7]&&!held&&gh_enemy_timers_room_weapon(&enemy->timers)&&
         registered_motion(&s->runtime)&&gh_enemy_entry_model_is_registered(&enemy->entry.initialize.model.model));
     const int gate=r102_gate_reinforcement(work,p);
@@ -13276,6 +13281,12 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
     /* Opening a C1 clears the previous original_call before its effects
      * are released. The BIND retry validates the outstanding call instead. */
     if(card){
+        if(r102_armed_em27(s->enemy,p)&&registered_exchanged_pickup_owner(s,p)){
+            return rank==2&&!entry->b.init->heat[0x10]&&
+                (s->substate67_motion.active||(word(p+0x16d4)==0x08000000u&&
+                gh_om363_combo_motion_matches(&entry->initialize.model.model)&&
+                s->runtime.motion->blend_frames==5&&completed_interval_sample(s->runtime.motion,p,0)));
+        }
         /* 20D398 can interrupt the newly bound 24DA80 recoil. The
          * refund restores the saved HP but leaves the same Give12. */
         if(registered_balcony_unarmed(s,p)){
@@ -13322,13 +13333,14 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
          (arena_em00_unarmed(s,p)&&gh_actor_motion_registered_arena_md0_counter(&motion->b)));
     /* The TXE changes 200 to 227. 43B5C4 and 43B7CC select the same
      * 23E784 draw and 23EE04 exit as unarmed EM00. */
-    const int card=actor->size>=0x1898&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p))&&
-        gh_enemy_em27_wave_counter_owner(motion->b.model);
+    const int room_exchange=actor->size>=0x1898&&r102_armed_em27(enemy,p)&&registered_exchanged_pickup_owner(s,p);
+    const int card=room_exchange||(actor->size>=0x1898&&(registered_unarmed16_owner(s,p)||registered_balcony_unarmed(s,p))&&
+        gh_enemy_em27_wave_counter_owner(motion->b.model));
     /* 23E784 reads +6EC. The typed room attachment leaves the raw
      * guest slot clear and still takes the armed 3AC branch. */
-    const int armed=actor->size>=0x1898&&gh_enemy_room363_attached(enemy)&&
+    const int armed=room_exchange||(actor->size>=0x1898&&gh_enemy_room363_attached(enemy)&&
         gh_enemy_timers_weapon_kind(&enemy->timers)==0x363&&
-        gh_actor_motion_registered_md0_wave_counter(&motion->b);
+        gh_actor_motion_registered_md0_wave_counter(&motion->b));
     const int registered_counter=boss||em00||card||armed;
     /* 43B530[202] and [203] both select 23E7F0, start 2, blend 2.
      * 43B730[202-200] selects the same 23EE04 level-dependent exit. */
@@ -13366,7 +13378,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
            b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
            b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||
            (opening&&((stage!=BIND&&s->substate67_motion.active)||!wave_counter_entry(s,p,heat_category(s),em00||armed,card)||
-             (armed&&stage!=BIND&&motion->blend_frames!=2&&motion->blend_frames!=3)))||
+             (armed&&!room_exchange&&stage!=BIND&&motion->blend_frames!=2&&motion->blend_frames!=3)))||
            (!opening&&(!completed_registered_motion_call(s,0x40000000u,2,p[0x17c3]?2:0)||
               (!bound_recovery_row(s,0x3ac)&&(armed||!bound_recovery_row(s,0x3b4))))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);

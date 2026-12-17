@@ -917,7 +917,8 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
     if(!p[0x2f6])return gh_enemy_r105_strong_square_post(s->enemy,s->player);
  }else{
     if(!r102_armed_em27(s->enemy,p))return 0;
-    if(!p[0x2f6])return gh_enemy_em27_room363_square_post(s->enemy,p,s->player);
+    if(!p[0x2f6])return gh_enemy_em27_room363_square_post(s->enemy,p,s->player)||
+       (power==12&&gh_enemy_em27_room363_kick_post(s->enemy,p,s->player));
  }
  return (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
     completed_registered_motion_call(s,0,2,p[0x17c3]?2:0);
