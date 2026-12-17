@@ -80,7 +80,35 @@ static void verify_r105_recovered_selection(const gh_enemy_model *model,const gh
  C(near&&mid&&far&&heat5);C(!fesetround(FE_TONEAREST));
  printf("PASS real R105 exchanged227 model %u original selection vectors (near%u mid%u far%u heat5%u), exact extraMT and real MTB3/SEQ rows\n",checked,near,mid,far,heat5);
 }
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));const uint8_t*expectedMD=em+762752,*expectedTM3=em+673536;
+/* Check mixed and all-empty runs, including malformed entries beyond
+ * a successful lookup. The same backing memory changes between calls. */
+static void sparse_directory(void)
+{
+ enum { N=101, END=4+8*N };
+ uint8_t raw[END+25]={0},*b=raw+1,*tags=b+4+4*N;
+ gh_bundle_entry item;
+ w(b,0,N);w(b,4,END);memcpy(tags,"MD",2);
+ w(b,4+4*(N-1),END+16);memcpy(tags+4*(N-1),"TM3",3);
+ for(unsigned i=1;i<N-1;i++){
+  const size_t off=4*i;
+  C(!gh_enemy_bundle_find(b,END+24,"MD",0,&item)&&item.bytes==b+END&&item.size==16);
+  C(gh_enemy_bundle_find(b,END+24,"MD",1,&item)==GH_BUNDLE_NOT_FOUND&&!item.bytes);
+  w(tags,off,0x444d);
+  C(gh_enemy_bundle_find(b,END+24,"MD",0,&item)==GH_BUNDLE_BOUNDS);
+  w(tags,off,0x41414141);
+  C(gh_enemy_bundle_find(b,END+24,"MD",0,&item)==GH_BUNDLE_UNSUPPORTED);
+  w(tags,off,0);w(b,4+off,END-1);
+  C(gh_enemy_bundle_find(b,END+24,"MD",0,&item)==GH_BUNDLE_BOUNDS);
+  w(b,4+off,END+7);w(tags,off,0x4400444d); /* Bytes after the NUL are not part of the key. */
+  C(!gh_enemy_bundle_find(b,END+24,"MD",0,&item)&&item.size==7);
+  C(!gh_enemy_bundle_find(b,END+24,"MD",1,&item)&&item.bytes==b+END+7&&
+    item.offset==END+7&&item.size==9&&item.tag[3]=='D');
+  w(b,4+off,0);w(tags,off,0);
+ }
+ C(!gh_enemy_bundle_find(b,END+24,"TM3",0,&item)&&item.bytes==b+END+16&&item.size==8);
+ C(gh_enemy_bundle_find(b,END-1,"MD",0,&item)==GH_BUNDLE_BOUNDS);
+}
+int main(int argc,char**argv){sparse_directory();C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,m;uint8_t*room=load(d,"st1/r100.dat",&n),*em=load(d,"em/em02.dat",&m);gh_bundle bundle;C(!gh_bundle_open(room,n,&bundle));const uint8_t*expectedMD=em+762752,*expectedTM3=em+673536;
  verify_original_default_heat_dispatch(d);
  gh_heap*heap;C(!gh_heap_create(32*1024*1024,&heap));gh_room_pools pools={0};C(!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,heap));gh_object_view resource={0};resource.bytes=em;resource.size=m;resource.kind=0x202;resource.file_extent=m;resource.file_extent_known=1;
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};uint32_t fog=0;for(unsigned mode=0;mode<4;mode++){

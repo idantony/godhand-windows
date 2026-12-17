@@ -4,18 +4,39 @@
 #include <string.h>
 static uint32_t word(const uint8_t*p,size_t o){uint32_t v;memcpy(&v,p+o,4);return v;}
 static uint16_t half(const uint8_t*p,size_t o){uint16_t v;memcpy(&v,p+o,2);return v;}
+/* A reduction of fixed-width loads avoids two calls into the CRT for
+ * every empty span. The directory need not be naturally aligned. */
+enum { HOLES=32 };
+static int empty_span(const uint8_t *offsets,const uint8_t *tags)
+{
+ uint64_t bits=0;
+ for(size_t i=0;i<4*HOLES;i+=sizeof(uint64_t)){
+  uint64_t offset_pair,tag_pair;
+  memcpy(&offset_pair,offsets+i,sizeof(offset_pair));
+  memcpy(&tag_pair,tags+i,sizeof(tag_pair));
+  bits|=offset_pair|tag_pair;
+ }
+ return bits==0;
+}
 /* SearchData scans tags even when reserved directory holes have offset0.
  * Host extent ends at the next populated entry; no game bytes are relocated. */
 gh_bundle_error gh_enemy_bundle_find(const uint8_t*b,size_t n,const char*tag,unsigned occurrence,gh_bundle_entry*out){
  if(!b||!tag||!out)return GH_BUNDLE_ARGUMENT;
  if(n<4)return GH_BUNDLE_BOUNDS;uint32_t count=word(b,0);if(!count||count>(n-4)/8)return GH_BUNDLE_BOUNDS;
  size_t directory=4+(size_t)count*8,previous=directory;uint32_t selected=UINT32_MAX;
+ /* Sparse directories can contain thousands of consecutive holes.
+  * Skip a block only when BOTH its offsets and tags are still zero.
+  * Mixed blocks fall through to the ordered checks, including errors
+  * after a match. Never cache a decision across a resource change. */
+ const uint8_t *offsets=b+4,*tags=offsets+4*(size_t)count;
  for(uint32_t i=0;i<count;i++){
-  size_t offset=word(b,4+4*(size_t)i);const uint8_t*t=b+4+4*(size_t)count+4*(size_t)i;
-  if(!memchr(t,0,4))return GH_BUNDLE_UNSUPPORTED;
-  if(!offset){if(t[0]||t[1]||t[2]||t[3])return GH_BUNDLE_BOUNDS;continue;}
+  const size_t pos=4*(size_t)i,offset=word(offsets,pos);
+  const uint8_t *t=tags+pos;
+  if(!offset&&count-i>=HOLES&&empty_span(offsets+pos,t)){i+=HOLES-1;continue;}
+  if(t[0]&&t[1]&&t[2]&&t[3])return GH_BUNDLE_UNSUPPORTED;
+  if(!offset){if(word(t,0))return GH_BUNDLE_BOUNDS;continue;}
   if(offset<previous||offset>n)return GH_BUNDLE_BOUNDS;previous=offset;
-  if(!strcmp((const char*)t,tag)&&selected==UINT32_MAX){if(!occurrence)selected=i;else occurrence--;}
+  if(selected==UINT32_MAX&&!strcmp((const char*)t,tag)){if(!occurrence)selected=i;else occurrence--;}
  }
  if(selected==UINT32_MAX){*out=(gh_bundle_entry){0};return GH_BUNDLE_NOT_FOUND;}
  size_t start=word(b,4+4*(size_t)selected),end=n;
