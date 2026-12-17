@@ -5,6 +5,65 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="standing-gate-arena"></a>
+## Street gate to arena opening / 街区开门与竞技场开局
+
+### Windows graphics / Windows 画面
+
+A muted Direct3D 11 replay on `b1c5c810` reached tick 46,350 from
+New Game. It presented 46,196 scene frames and 90 movie frames. All
+four graphics error counters stayed at zero. The paired replay matched
+22,144 R100 updates, 53 audio waits and 14,226 later inputs. We captured
+both the world and final composite for 56 scenes.
+
+The HUD shows 5,400 G at scene 46,016. The gate starts to part by 46,021.
+Two approaching fighters are visible through the gate at 46,048 and
+reach Gene by 46,184. Both image layers at 34,519, 40,719 and 40,720
+match the previous replay byte for byte. The opponent still has visible
+holes against the wall at 40,720. The input tapes diverge at Move 34,861,
+so later camera angles differ. This graphics run ends in R102.
+
+静音 Direct3D 11 回放从新游戏运行到第 46,350 次更新，呈现了 46,196 帧场景
+和 90 帧过场视频，四项图形错误计数均为零。配对回放核对了 R100 的 22,144 次
+更新、53 次声音等待和后续 14,226 条输入，另保存了 56 组世界层与合成层画面。
+
+场景帧 46,016 显示 5,400 G，46,021 可见门缝，46,048 可见两名敌人穿过大门，
+46,184 两人已接近主角。34,519、40,719 和 40,720 的两层画面与上次逐字节一致。
+40,720 仍有部分敌人身体被墙面穿透的现象。两条输入从 Move 34,861 起不同，
+之后的镜头也有差异。这次绘制验证止于 R102。
+
+### CPU gameplay / CPU 玩法
+
+On the standing transformation route, seven removals yield six net
+defeats. The transformation added an enemy. The fourth stamp reached
+zero HP at 45,939, earned credit at 46,035 and disappeared at 46,077.
+The 300 G pickup brought the wallet to 5,400 G at 46,060. Area 15
+triggered the gate at 46,174, with collision and both panels changing
+on that update. Panel motion finished at 46,224. The
+`--r102-standing 7` and `--r103-standing-entry` profiles check the
+street and the subsequent menu transfer separately.
+
+A fresh no-card replay on `9db48c9b` reached R103 at 47,286. It used
+15,464 inputs and matched 66 sound waits through tick 48,967. Roulette
+command 14 at 48,408 and 48,702 defeated fighters 2 and 6. The first
+wall impact uses the actor's own animation sequence after the wait
+resource is released. A fast diagnostic matched all 1,682 player rows,
+6,003 enemy rows, 351 arena inputs and 38 wheel transitions in this
+interval. Six fighters remain, and Gene still has 3 HP. This route has
+no verified arena victory or graphics replay beyond the street gate.
+
+站立变身增加了一名敌人，七次退场净计六人。4 号敌人在 45,939 生命归零，
+46,035 计入击倒数，46,077 从场上消失。46,060 拾取 300 G 后持有 5,400 G。
+46,174 触发区域 15，同次更新中碰撞关闭，两扇门开始移动，46,224 移动完成。
+街区与后续选关分别由 `--r102-standing 7` 和 `--r103-standing-entry` 校验。
+
+另一次无记忆卡的完整 CPU 回放从新游戏开始，在 47,286 进入 R103，跑到 48,967，
+消耗 15,464 条输入，匹配 66 次声音等待。48,408 与 48,702 两次确认轮盘指令 14，
+先后击倒 2 号和 6 号敌人。首次撞墙时，等待资源已释放，特效从敌人自身的动作序列触发。
+快速测试与完整回放在这段的 1,682 条主角记录、6,003 条敌人记录、351 条竞技场输入
+和 38 次轮盘变化上完全一致。场上还剩六名敌人，主角剩 3 点生命。这条路线尚未验证
+竞技场胜利，也未验证离开街区后的实际绘制。
+
 <a id="r102-street-armed"></a>
 ## Continuous pickup replay and armed counters / 连续绘制与持械反制
 

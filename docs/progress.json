@@ -2,6 +2,91 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-17",
+    "native_receipt_created_utc": "2026-12-17T10:59:53.847000+00:00",
+    "full_verification_source": "9db48c9ba8d979d594b3f9d4171b54892e451647",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Continuous device run through the R102 gate. Separate no-card CPU replay through two R103 removals.",
+    "continuous_d3d11": {
+      "source": "b1c5c8107e31f1061e02eeb922616c598182b6fc",
+      "ticks": 46350,
+      "scene_frames_presented": 46196,
+      "movie_frames_presented": 90,
+      "world_packets_submitted": 40461438,
+      "r100_compared_updates": 22144,
+      "input_rows_consumed": 14226,
+      "audio_waits_matched": 53,
+      "scene_pairs": 56,
+      "matching_prior_scene_pairs": [
+        34519,
+        40719,
+        40720
+      ],
+      "world_layer_defect_at_scene": 40720,
+      "gate_parting_scene": 46021,
+      "reinforcements_visible_scene": 46048,
+      "approach_scene": 46184
+    },
+    "r102_gate": {
+      "source": "5e68b51df69ade3fbea8a9ac5425dd4085e55813",
+      "verifier": "dade52db7e10c1a7851e9eb66413466f7078d8c3",
+      "profile": "--r102-standing 7",
+      "ticks": 46350,
+      "input_rows_consumed": 14226,
+      "removals": 7,
+      "net_defeats": 6,
+      "player_hp": 3,
+      "wallet": 5400,
+      "trigger": 46174,
+      "panels_complete": 46224
+    },
+    "r103_entry": {
+      "source": "b1c5c8107e31f1061e02eeb922616c598182b6fc",
+      "verifier": "f6d1bf299ca61f651bbb047291d6dbf5b2704dde",
+      "profile": "--r103-standing-entry",
+      "arrival": 47286,
+      "actors": 8,
+      "ticks": 47324,
+      "input_rows_consumed": 15113
+    },
+    "new_game_to_r103_opening": {
+      "source": "9db48c9ba8d979d594b3f9d4171b54892e451647",
+      "ticks": 48967,
+      "input_rows_consumed": 15464,
+      "audio_waits_matched": 66,
+      "player_hp": 3,
+      "wallet_at_entry": 5400,
+      "command_14_ticks": [
+        48408,
+        48702
+      ],
+      "defeated": [
+        {
+          "stamp": 2,
+          "zero_hp": 48488,
+          "last_seen": 48620
+        },
+        {
+          "stamp": 6,
+          "zero_hp": 48792,
+          "last_seen": 48917
+        }
+      ],
+      "matched_player_rows": 1682,
+      "matched_enemy_rows": 6003,
+      "matched_arena_inputs": 351,
+      "matched_roulette_transitions": 38,
+      "remaining": 6
+    }
+  },
+  "milestone_80e3cd32": {
+    "date": "2026-12-17",
     "native_receipt_created_utc": "2026-12-17T09:03:16.272318+00:00",
     "full_verification_source": "80e3cd32ce3856f50b78aa3d7b4945aaf0b4d1ae",
     "native_tests_passed": 446,

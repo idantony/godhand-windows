@@ -9,6 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R102 gate and R103 opening.** A continuous Direct3D 11 replay on
+`b1c5c810` shows the street gate opening and two fighters coming through.
+A separate CPU replay on `9db48c9b` carried 3 HP and 5,400 G into the
+arena and defeated two of the eight starting fighters. The
+[replay notes](docs/PROGRESS.md#standing-gate-arena) describe the
+remaining wall rendering problem and the limits of each test.
+
 **R102 on Direct3D 11.** A continuous muted run on `b0e5e1be` reached
 the 2,000 G pickup after six removals. A separate CPU run on `80e3cd32`
 continued through two counters and a parry from the next opponent.
@@ -522,6 +529,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**R102 开门与 R103 竞技场开局。** `b1c5c810` 的 Direct3D 11 连续回放
+已画出街区大门打开、两名增援穿过大门的过程。另一次 `9db48c9b` CPU 回放
+以 3 点生命和 5,400 G 进入竞技场，击倒了开场八名敌人中的两名。
+[回放记录](docs/PROGRESS.md#standing-gate-arena)列出了靠墙战斗时的绘制缺陷和各项验证的范围。
 
 **R102 连续绘制与持械反制。** `b0e5e1be` 的静音 Direct3D 11 回放已连续绘制到
 六名敌人退场后拾取 2,000 G。另一次 `80e3cd32` CPU 回放继续验证了下一名敌人的
