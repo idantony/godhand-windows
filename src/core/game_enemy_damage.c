@@ -6163,9 +6163,11 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
     const gh_actor_motion *m=e->initialize.model.model.motion_owner;
     if(!m||!registered_reaction_invocation(e,m,2)||m->sequence_time<0||
        m->sequence_time>=m->motion.frames||word(p+0x6ec)||p[0x17c3]>1)return 0;
-    /* A fresh Give can land before 24DA80 finishes the previous
-     * reaction. It must still be the actor's own sampled 1D08. */
-    if(!retained&&word(p+0x2f4)==0x10101&&word(p+0x16d4)==0x08100000u&&
+    /* 24DA80 can select guard on the 1D08 recovery interval. The
+     * next Take still precedes the first 69 guard motion dispatch. */
+    const int guard_entry=word(p+0x2f4)==0x6900&&half(p+0x3ac)==0x10&&
+        word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u;
+    if(!retained&&(word(p+0x2f4)==0x10101||guard_entry)&&word(p+0x16d4)==0x08100000u&&
        gh_actor_motion_bound_transform_front(m,1))
         return arena_motion_sample_flags(m,p,0x1d08,2,2u*p[0x17c3],1,half(p+0x3ac));
     /* 218AF8 holds C1 after the retreat. 6B owns the two recovery

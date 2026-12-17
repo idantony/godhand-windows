@@ -561,13 +561,14 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     {0x3041200,0x1c20,0,0,2,0,2},{0x3041200,0x1c10,1,2,2,0,2},
     {0x1500,0x1c30,0,0,10,0x940,6},{0x1500,0x1c30,1,2,10,0x940,6},
     {0x1500,0x1c30,0,0,10,0,24},{0x1500,0x1c44,1,2,10,0,48},{0x101,0x1d08,1,2,2,0,2},
+    {0x101,0x1d08,0,0,2,0x10,52},
     {0x41200,0x1bf0,0,2,2,0,5},{0x1041200,0x1c00,1,2,2,0,5},
     {0x2041200,0x1c10,0,0,2,0,5},{0x3041200,0x1c10,1,2,2,0,5}
    };
    for(unsigned sample_kind=0;sample_kind<sizeof(cases)/sizeof(*cases);sample_kind++)
    for(unsigned strike_rank=2;strike_rank>0;--strike_rank){
     /* 25E790's strike, 1D08 retake and the transition to grab. */
-    if(standing!=(sample_kind>=sizeof(cases)/sizeof(*cases)-6))continue;
+    if(standing!=(sample_kind>=sizeof(cases)/sizeof(*cases)-7))continue;
     if(strike_rank==1&&cases[sample_kind].seq!=0x940)continue;
     const int cooldown=sample_kind==3&&strike_rank==2;
     gh_actor_motion attack=*prior;model->motion_owner=&attack;
@@ -584,6 +585,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
       word(resource.bytes+row),word(resource.bytes+row+4),0,cases[sample_kind].blend,cases[sample_kind].flags,1)&&
       !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
     const int terminal=standing&&cases[sample_kind].time==5;
+    const int guard_entry=standing&&recoil&&cases[sample_kind].time==52;
     tf_put(a+0x2f4,terminal?0x4b00:cases[sample_kind].bind+0x10000);
     tf_put(a+0x3ac,cases[sample_kind].seq);
     attack.sequence_time=(float)cases[sample_kind].time;
@@ -593,6 +595,10 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     }
     memcpy(a+0x41c,&attack.sequence_time,4);memcpy(a+0x430,&(float){attack.sequence_time+1.f},4);
     if(cooldown)memcpy(a+0x17ca,&(uint16_t){1},2);
+    if(guard_entry){
+     tf_put(a+0x2f4,0x6900);tf_put(a+0x760,0);
+     memcpy(a+0x17ca,&(uint16_t){0},2);
+    }
     if(grab)tf_put(a+0x760,0);
     gh_game_mt next=init->random;
     gh_enemy202_hit_call kick={0};
@@ -606,7 +612,16 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
        pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==hp&&!memcmp(&next,&init->random,sizeof(next)));
      attack.sequence_time=5;memcpy(a+0x41c,&attack.sequence_time,4);
     }
-    if(grab){
+    if(guard_entry){
+     for(unsigned bad=0;bad<3;bad++){
+      tf_put(a+0x17ac,hp+(bad==0?11:12));tf_put(a+0x17b4,bad==1?11:12);
+      tf_put(a+0x2f4,bad==2?0x16900:0x6900);
+      TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
+       pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==hp&&!memcmp(&next,&init->random,sizeof(next)));
+     }
+     tf_put(a+0x2f4,0x6900);
+    }
+    if(grab||guard_entry){
      /* Exercise D398 success independently of CD00. */
      unsigned found=0;
      for(unsigned seed=1;seed<=128&&!found;seed++){
@@ -614,7 +629,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
       TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
       if(gh_frame_unit_bits_0030f518_word(draw)>=0x3e4ccccdu)continue;
       TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
-        kick.phase==5&&!kick.reacted&&word(a+0x2f4)==0x01001200&&death_half(a+0x54a)==330&&
+        kick.phase==5&&!kick.reacted&&word(a+0x2f4)==0x01001200&&death_half(a+0x54a)==hp&&
         word(a+0x54c)==0x40400000&&!memcmp(&next,&init->random,sizeof(next)));found=1;
      }
      TM_CHECK(found);continue;
