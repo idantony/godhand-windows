@@ -1199,6 +1199,29 @@ can select a different starting frame on the same animation. Reproduce the
 original signed or unsigned selection and test every residue with the
 registered resource. Keep the two results separate until they agree.
 
+For a pickup followed by reinforcements, verify the initial inventory,
+the item event, the first changed inventory sample, the carrier's last
+sample and the first new roster independently. A zero-HP enemy can still
+take another hit. A visible pickup can precede disposal. Recheck the
+inventory after the next grab, release and room transition. Bind the
+new group to its own placement records and the item selected at spawn.
+
+Before comparing runs, check that the diagnostic trace spans the entire
+comparison interval. Keep its extra updates outside the continuous run's
+evidence, even if they differ by only one or two frames.
+
+When two actors share a motion, read both adjacent sequence pointers.
+Compare interval masks and effect entries separately. Identical timing
+can emit different members. Verify the exact member at creation, then
+keep the resource owner valid when the actor changes motion. Exercise
+both mirrors and a paused retry with the other sequence's member.
+
+Keep hot builds, replay inputs and process-local temporary files on the
+designated working volume. Rotate only reproducible output after active
+users finish. Check free space, verify the replacement build and hash
+the cold archive before discarding its originals. Record the last
+successful clean rebuild so a failed run stays eligible for recovery.
+
 For a shared melee hit, keep the room visit, placement and live handle
 together for each target. Require both HP changes on the same update and
 check each preceding sample. Verify removals independently of damage.

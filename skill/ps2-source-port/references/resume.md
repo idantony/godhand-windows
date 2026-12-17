@@ -1,5 +1,29 @@
 # God Hand — active native source-port checkpoint
 
+## R101 after the arena, 2026-12-18
+
+Read the current milestone in docs/progress.json first. The evidence
+directory below is relative to the private work root on the project
+drive. The historical letter D in these notes abbreviates the evidence
+directory. It never requests access to a drive named D.
+
+- direct1462 and live1462 on e8487287 reach tick 64200. The last scene
+  is 64043. Keep the 59587 reward mismatch open for investigation.
+- room-key1498 on 9c02f883 ends at 65505. Check the key pickup with
+  --r101-street-keycard. That profile ends before a new group spawns.
+- room-north1530 on 3d75f5cd reaches 66154, one key and 1 HP. Local
+  room-controls/r101-match.py and r101-north.py use north1530,
+  clean1530A and 5024. Add 61130 to local tick numbers for this route.
+- room-group1557 on 7d545f33 stops at 66468. Compare group1557 with
+  full1557A through local tick 5338 using r101-match.py and r101-group.py.
+  Stamps 20 and 21 take hits together at 5293 and 5296. Only the longer
+  diagnostic sees the second roll at 5340. The next interruption involves
+  the mirrored MD2 8F0/8F8 attack. Keep the ABC and AC4 falls separate.
+  A diagnostic-only stop is not a New Game endpoint.
+- Use the private workspace maintenance check between verification
+  batches. Active builds use the project volume. The cold disk holds
+  verified archives and is outside the build loop.
+
 ## New Game through R003 to R105, 2026-12-15
 
 Work resumed. D denotes `.work/verification/arena-dec15`. The evidence in

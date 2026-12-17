@@ -5,6 +5,101 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r101-key-and-reinforcements"></a>
+## R101 hall, keycard and reinforcements / 大厅战、门卡与增援
+
+### Windows Direct3D 11
+
+On `e8487287`, a continuous New Game replay reached tick 64,200.
+The device presented 64,043 scenes and 90 movie frames, submitted
+53,955,904 world packets and consumed 30,698 room inputs. All 92
+audio waits matched. Renderer, world GPU, post-effect and window
+errors stayed at zero. The scene numbers below count presentations.
+Gameplay ticks include updates without scene presentation.
+
+| Scene / 场景画面 | Visible on screen / 画面核对 |
+| ---: | --- |
+| 61,993 | Fight by the statue in the hall / 大厅雕像旁交战 |
+| 62,235 | Fallen enemy and hammer / 倒地的敌人和锤子 |
+| 62,850 | Second pair in the corner / 墙角的另一组敌人 |
+| 63,996 | Health pickup by a barrel / 木桶旁的回血道具 |
+| 64,043 | Carrier facing Gene after the pickup / 回血后与持卡人交战 |
+
+All 120 world and composite capture pairs passed manifest checks.
+Of 13 shared scenes with `a3681c4c`, 11 match byte for byte in both
+planes. Scene 59,587 has 1,533 differing pixels per plane in the reward
+shot. The cause is unresolved. By 62,041 the new recording has already
+started the hall fight. The old run ended at the entrance. Earlier
+camera occlusion and stretched geometry remain open.
+
+### Windows CPU
+
+Three longer runs started from New Game without a memory card. All
+matched the initial 66 sound waits and observed 26 more. The key route
+on `9c02f883` consumed 32,003 inputs over 65,505 ticks. Use
+`tools/verify-r105-battle.py CASE --r101-street-keycard` to check this
+specific endpoint. Each historical profile has its own stop condition.
+
+| Tick / 游戏更新 | Event / 事件 |
+| ---: | --- |
+| 62,233, 62,471, 63,193, 63,712 | Four enemies retired / 四名敌人退场 |
+| 64,153 | HP 1 → 31 / 回血 |
+| 64,179, 64,182 | Carrier HP 322 → 310 → 298 / 持卡人两次受击 |
+| 64,438 | Gene HP 31 → 11 / 玩家受伤 |
+| 65,139 | Carrier HP reached zero / 持卡人生命归零 |
+| 65,247 | Keycard count 0 → 1, money 6,400 G / 获得第一张门卡，金钱不变 |
+| 65,264 | Carrier retired / 持卡人退场 |
+
+The northern route on `3d75f5cd` consumed 32,652 inputs over 66,154
+ticks. Four more actors appeared at 65,799. The largest grabbed Gene
+at 65,896 and reduced HP from 11 to 1 at 65,973. Gene was released at
+66,088 and kept his keycard. The local comparison covered 4,285 player
+states, 4,285 rosters, 13,232 actor samples and 4,225 controls.
+
+With a different input sequence on `7d545f33`, the grab, damage and
+release occurred at 66,153, 66,230 and 66,345. Two attacks hit the
+same two reinforcements at 66,423 and 66,426. Their HP fell from
+148 to 124 to 112 and from 274 to 250 to 238. The first began to
+recover at 66,435. The second was still down at the last tick, 66,468.
+Only the extended diagnostic replay shows that actor starting to roll
+two updates later. Of 32,966 inputs consumed from New Game, the last
+4,539 were checked against that replay, along with 4,599 player states,
+4,599 rosters and 14,802 enemy samples.
+
+The next exit, the rest of the campaign and save compatibility remain
+unverified. The full build on that revision
+passed 446 native tests and verified 11 Windows targets.
+
+### 中文
+
+`e8487287` 从新游戏连续运行 64,200 次更新，显卡实际输出 64,043 帧场景
+和 90 帧影片，提交 53,955,904 个场景绘制包，消耗 30,698 条房间输入。
+92 次音频等待全部匹配，四项渲染和窗口错误计数均为零。场景画面编号
+只统计实际显示的场景，游戏更新编号还包括没有显示场景的时刻。
+
+120 组场景层和最终画面通过清单核验。与上版重合的 13 组画面中，11 组
+两层完全相同。第 59,587 帧奖励画面的每层各有 1,533 个像素不同，原因待查。
+第 62,041 帧新路线已在交战，旧路线停在入口。之前的镜头遮挡和几何拉伸仍待修复。
+早期文档和检查工具用 street 标记这段路线，画面显示战斗发生在大厅内。
+
+三条更长的 CPU 路线均从无记忆卡的新游戏开始。`9c02f883` 在 65,505 次
+更新中消耗 32,003 条输入，验证了拾卡和持卡人退场。`3d75f5cd` 继续到
+第 66,154 次更新，完整消耗 32,652 条输入。第 65,799 次更新出现四名增援，
+第 65,896 次更新玩家被抓，生命随后从 11 降至 1，第 66,088 次更新脱离抓取，
+门卡仍在。玩家状态和敌人名单各 4,285 份、敌人状态 13,232 条、
+操作 4,225 条均与短回放一致。
+
+`7d545f33` 改用另一组操作，抓取、受伤和脱离分别发生在第 66,153、
+66,230、66,345 次更新。第 66,423 和 66,426 次更新，两次攻击均同时命中
+两名增援，生命值分别从 148 降至 124、112 和从 274 降至 250、238。
+第一人在第 66,435 次更新开始翻身。连续回放结束于第 66,468 次更新，
+第二人仍倒地。只有延长的短回放记录到他在两次更新后开始翻身。
+连续回放共消耗 32,966 条操作，最后 4,539 条操作、4,599 份玩家状态、
+4,599 份敌人名单和 14,802 条敌人状态均与短回放一致。
+
+该版本通过 446 项原生测试和 11 个 Windows 目标检查。下一处出口、
+后续主线和存档兼容性尚未完成验证。
+
 <a id="street-pair"></a>
 ## R101 street fight / 返回 R101 后的街战
 
