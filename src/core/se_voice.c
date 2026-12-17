@@ -7633,6 +7633,15 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
    if(error&&error!=GH_VOICE_BOUNDS)return error;
    if(error==GH_VOICE_BOUNDS||!active){drop(s,i,error==GH_VOICE_OK);i=next;continue;}
   }
+  /* 2CDC68 asks 3750E0 for the link before calling 2CEA00. A
+   * priority-suppressed or unqueued start has no native channel.
+   * Status zero at 2CDC98 ages the EE request without a gain update. */
+  if(!v->info.pending&&!v->info.native_voice&&!v->info.retiring&&
+     v->source_owner&&!(v->flags18&0x10u)){
+   if(v->ee_age<0x80000000u&&v->ee_age>v->descriptor[0x22])drop(s,i,0);
+   else ++v->ee_age;
+   i=next;continue;
+  }
   if(!v->info.retiring){
    gh_voice_status attached=attached_update(s,v);
    if(attached){
@@ -7646,7 +7655,7 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
   if(v->info.pending){
    /* Original shared SDE queue has48 entries. Overflowed EE voices observe
     * no SDE handle on the next update; don't invent extra queue capacity. */
-   if(issued>=48){qa_object_voice_decision(v,"queue-capacity",NONE,-1);v->info.pending=0;i=next;continue;}++issued;
+   if(issued>=48){qa_object_voice_decision(v,"queue-capacity",NONE,-1);v->info.pending=0;++v->ee_age;i=next;continue;}++issued;
    unsigned first=v->group_first,end=first+v->group_count,channel;
    int replaced=-1;
    for(channel=first;channel<end && s->channels[channel]!=-1;++channel){}

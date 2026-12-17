@@ -17,7 +17,7 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
  uint8_t *row=(uint8_t*)programs.data+table+program*48,saved_row[48];memcpy(saved_row,row,48);
  unsigned accepted=0,rejected=0;
  const int door=room==0x100&&request==0x1e;
- for(unsigned trial=0;trial<(door?16u:14u);trial++){
+ for(unsigned trial=0;trial<(door?18u:14u);trial++){
   if(trial==12&&!variant)continue;
   defaults();memcpy(row,saved_row,48);
   environment.game_flags_5d8=0xfed50000u; /* Actual jmp123 policy snapshot. */
@@ -35,6 +35,34 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
        probe,NULL,walk_choice,&variant,&handle)&&handle);
   gh_se_voice_info info;C(!gh_se_voice_query(engine,handle,&info)&&info.pending&&info.bank==0&&
        info.program==(int)program&&info.sample_slot==slot&&random_calls==(trial==12?0u:1u));
+  if(trial>=16){
+   /* The fourth equal-priority request loses the three-channel contest.
+    * At 49 requests the final start also falls outside the 48-slot queue. */
+   const unsigned count=trial==16?4:49;
+   uint32_t handles[49]={handle};int keys[48]={0};
+   for(unsigned i=1;i<count;i++)
+    C(!gh_se_voice_request_attached(engine,&owner,keys+i-1,&model,-1,0,request,0,0,
+        probe,NULL,walk_choice,&variant,handles+i)&&handles[i]);
+   rec.extra_channels=2;
+   environment.system_flags_5e4=0x0a000000;environment.gain68_known=1;
+   environment.gain68_bits=0x3f666666;
+   C(!gh_se_voice_update(engine)&&rec.plays==3&&model.sound_borrowers==count);
+   unsigned missing=0;
+   for(unsigned i=0;i<count;i++){
+    C(!gh_se_voice_query(engine,handles[i],&info)&&!info.pending);
+    if(info.native_voice)handles[i]=0;
+    else{C(!info.pitch_q12);missing++;}
+   }
+   C(missing==count-3&&random_calls==count);
+   C(!gh_se_voice_update(engine));
+   for(unsigned i=0;i<count;i++)if(handles[i])
+    C(gh_se_voice_query(engine,handles[i],&info)==GH_VOICE_BOUNDS);
+   C(rec.plays==3&&rec.live==7&&!rec.gains&&!rec.pitches&&!rec.stops&&
+     model.sound_borrowers==3&&random_calls==count);
+   C(!gh_se_voice_abort_attached_owner(engine,&owner)&&!model.sound_borrowers&&rec.stops==3&&!rec.live);
+   gh_se_voice_destroy(engine);accepted++;
+   continue;
+  }
   if(trial>=14){
    /* Both PL00 walk variations can start while the R100 door is fading.
     * Reject unknown and invalid +68 before consuming a pitch or a slot. */

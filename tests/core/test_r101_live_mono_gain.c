@@ -41,7 +41,7 @@ static struct
     size_t nonzero;
     uint64_t hash;
     size_t frames;
-    int live;
+    unsigned live, extra_channels;
 } rec;
 static gh_se_attached_environment environment;
 static unsigned random_calls;
@@ -50,7 +50,7 @@ gh_voice_status __wrap_gh_audio_output_play(gh_audio_output *out, const gh_adpcm
                                             uint32_t *handle)
 {
     C(out == (gh_audio_output *)&rec && pcm && pcm->samples && pcm->frames && rate == 48000 &&
-      !rec.plays);
+      rec.plays <= rec.extra_channels);
     rec.plays++;
     rec.frames = pcm->frames;
     rec.hash = UINT64_C(14695981039346656037);
@@ -63,23 +63,24 @@ gh_voice_status __wrap_gh_audio_output_play(gh_audio_output *out, const gh_adpcm
         rec.hash=(rec.hash^(value>>8))*UINT64_C(1099511628211);
     }
     C(rec.nonzero > 0);
-    rec.live = 1;
-    *handle = 1;
+    rec.live |= 1u << (rec.plays - 1);
+    *handle = rec.plays;
     return GH_VOICE_OK;
 }
 gh_voice_status __wrap_gh_audio_output_active(gh_audio_output *out, uint32_t handle, int *active,
                                               uint64_t *played)
 {
-    C(out == (gh_audio_output *)&rec && handle == 1);
-    *active = rec.live;
+    C(out == (gh_audio_output *)&rec && handle && handle <= rec.plays);
+    *active = !!(rec.live & (1u << (handle - 1)));
     *played = 1;
     return GH_VOICE_OK;
 }
 gh_voice_status __wrap_gh_audio_output_stop(gh_audio_output *out, uint32_t handle)
 {
-    C(out == (gh_audio_output *)&rec && handle == 1);
+    C(out == (gh_audio_output *)&rec && handle && handle <= rec.plays);
+    C(rec.live & (1u << (handle - 1)));
     rec.stops++;
-    rec.live = 0;
+    rec.live &= ~(1u << (handle - 1));
     return GH_VOICE_OK;
 }
 gh_voice_status __wrap_gh_audio_output_voice_gain(gh_audio_output *out, uint32_t handle, float left,
