@@ -183,6 +183,28 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
  /* Restore the already authenticated unmirrored component binding for the
   * existing chooser vectors below; no pending consumer is overwritten. */
  *motion=bound;
+ /* 218548 samples the previous side before the landing bind. For
+  * 221, forward reads bit 28 and backward keeps the side. For 220
+  * the delay slot clears the previous mirror before drawing. */
+ for(unsigned back=0;back<2;++back)for(unsigned previous=0;previous<2;++previous)
+ for(unsigned side=0;side<2;++side){
+  memcpy(a,base,sizeof(base));*motion=bound;
+  tf_put(a+0x2f4,0x041200|(back<<24));tf_put(a+0x16d0,side<<28);
+  tf_put(a+0x570,0xffff);tf_put(a+0x5a8,0x3f800000);a[0x17c3]=(uint8_t)previous;
+  gh_game_mt expected=e->b.init->random;uint32_t draw=0;
+  if(!street)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  const unsigned current=street?(back?previous:side):!(draw&1u);
+  const unsigned mirror=2u*(current|(street?previous:0));
+  const unsigned row=back?0x1c00:0x1bf0;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x217980,
+    .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+  gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
+  TM_CHECK(a[0x2f6]==5&&a[0x17c3]==current&&motion->original_call.complete&&
+     motion->motion.offset==word(resource.bytes+row)&&motion->sequence_offset==word(resource.bytes+row+4)&&
+     motion->blend_frames==2&&!motion->start_frame_bits&&motion->flags==mirror&&
+     !memcmp(&expected,&e->b.init->random,sizeof(expected)));
+ }
+ *motion=bound;e->b.init->random=random;
  if(street){
   TM_CHECK(vectors==1536);
   memcpy(a,before,sizeof(before));memcpy(manager,saved_manager,sizeof(saved_manager));

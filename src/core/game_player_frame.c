@@ -1329,11 +1329,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int devil_melee=long_em20&&take_power==40&&b->work->room==0x100&&source->size>0x1651&&
      w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff&&
      source_move==0x1500&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7];
-   /* EM20's selector 16 uses the two Give rows recovered at 221C4C. */
+   /* 221BD4 sets bank 0, program F0 on the alternate EM20.
+    * 221C4C leaves both contact sounds to the default handler. */
    const unsigned combo_phase=source->bytes[0x2f6];
-   const int combo_packet=source_kind==0x220&&dependency==0x220&&stamp==0xff&&
+   const int street_combo=dependency==0x221&&b->work->room==0x101&&!override_bank&&half(take+0x44)==0xf0;
+   const int combo_packet=source_kind==0x220&&stamp==0xff&&
      source->size>0x1651&&half(source->bytes+0x2f4)==0x1600&&
-     override_bank==UINT32_MAX&&!half(take+0x44)&&
+     (street_combo||(dependency==0x220&&override_bank==UINT32_MAX&&!half(take+0x44)))&&
      (((combo_phase==3||combo_phase==5)&&s->pending_damage_kind==0x3d&&
        w(take+0x4c)==5&&s->pending_damage==5&&!w(p+0x160c))||
       (combo_phase==7&&s->pending_damage_kind==0x3e&&
@@ -1345,7 +1347,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    const int devil_combo=combo_packet&&
      ((b->work->room==0x100&&w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff)||
       (combo_model&&combo_model->work==b->work&&combo_model->enemy_entry->b.init==b->init&&
-       (combo_model->enemy_entry->request.flags==0x02000000u||combo_model->enemy_entry->request.flags==0x400000u||
+       combo_model->enemy_entry->request.dependency_kind==dependency&&
+       (street_combo||combo_model->enemy_entry->request.flags==0x02000000u||combo_model->enemy_entry->request.flags==0x400000u||
         gh_enemy_entry_standing_transform(combo_model->enemy_entry))&&
        w(source->bytes+0x1644)==combo_model->enemy_entry->request.flags));
    const int arena_actor=b->work->room==0x103&&source_kind==0x204&&
@@ -1598,7 +1601,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
-   if(override_bank!=UINT32_MAX&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
+   if(override_bank!=UINT32_MAX&&!devil_combo&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
       !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!armed16&&!r104_strike&&!r200_em0c)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&

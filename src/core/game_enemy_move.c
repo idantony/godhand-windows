@@ -16247,8 +16247,10 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
     const gh_title_player_view *actor=&entry->object.view;
     gh_actor_motion *motion=runtime->motion;
     uint32_t pc=0;
-    if(((entry->transform_owner||work->room!=0x100)&&!registered_devil_resource(s))||
-       word(p+0x564)!=0x220||half(p+0x640)!=0xff||
+    const int street=entry->request.dependency_kind==0x221;
+    if(((street||entry->transform_owner||work->room!=0x100)&&!registered_devil_resource(s))||
+       (street?(word(p+0x564)!=0x221||word(p+0x1644)!=0x01000000u||p[0x17c3]>1):
+        word(p+0x564)!=0x220)||half(p+0x640)!=0xff||
        !runtime->bindings->canonical_rate)
         return stop(s,0x217980,GH_ACTOR_MOTION_UNSUPPORTED);
     if(entry->transform_owner&&!s->wait_resource.owner)s->wait_resource=entry->resource.source;
@@ -16260,8 +16262,14 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
         if(p[0x2f6]==6)s->substate67_stage=HOLD_BIND;
         else if(p[0x2f6]==4){
             unsigned variant=p[0x2f7];
-            const unsigned previous_mirror=p[0x17c3]?2u:0u;
-            if(variant<2){
+            unsigned previous_mirror=p[0x17c3]?2u:0u;
+            /* 218588 and 2185E8 skip the draw for 221. Only the forward
+             * landing replaces its side, using +16D0 bit 28. The other
+             * variant clears S2 in the JAL delay slot before drawing. */
+            if(street&&variant<2){
+                if(!variant)p[0x17c3]=(uint8_t)((word(p+0x16d0)>>28)&1u);
+            }else if(variant<2){
+                previous_mirror=0;
                 uint32_t random;
                 if(gh_game_mt_next_0030f348(&entry->b.init->random,&random))
                     return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
