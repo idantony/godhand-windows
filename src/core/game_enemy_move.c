@@ -13210,7 +13210,9 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     const unsigned stamp=half(p+0x640);
     const size_t pair=stamp?0x138:0x1b24;
     const int combo=stamp<2&&r->file_extent>=pair+12&&m->motion.offset==word(r->bytes+pair);
-    if(!combo&&half(p+0x3ac))return 0;
+    const int grab_active=!combo&&!sidestep&&!recovery&&word(p+0x2f4)==0x7000&&
+        half(p+0x3ac)==1&&m->sequence_time>=26&&m->sequence_time<=30;
+    if(!combo&&half(p+0x3ac)&&!grab_active)return 0;
     if(!recovery&&!sidestep){
         const size_t row=combo?pair:0x1b4c;
         if(r->file_extent<row+12||m->motion.offset!=word(r->bytes+row)||
@@ -13240,7 +13242,9 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
         }
         return recovered;
     }
-    if(!recovery&&word(p+0x2f4)==0x7000&&m->sequence_time>30)
+    /* 20D398 may also select the counter after 23566C enters its
+     * active grab interval. Test the completed sample, not +430. */
+    if(!recovery&&word(p+0x2f4)==0x7000&&(grab_active||m->sequence_time>30))
         return !p[0x436]&&m->motion.frames==66&&m->sequence_time<55&&
             half(interval)==26&&half(interval+2)==30&&word(interval+4)==1&&
             half(interval+8)==55&&half(interval+10)==66&&word(interval+12)==0x10;

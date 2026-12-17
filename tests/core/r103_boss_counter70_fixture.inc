@@ -257,6 +257,16 @@ static int check_twin_evade_take(gh_enemy_actor *enemy,gh_title_player_view *pla
  return 0;
 }
 
+static gh_actor_motion_status boss70_grab_cue(void *context,const gh_motion_sound_request *request,
+ uint32_t *handle,uint32_t *pc)
+{
+ gh_sequence_sound_proof proof;
+ CHECK(request->model==context&&gh_actor_motion_sequence_sound_proof(request,&proof)&&
+   proof.resource_bytes>=0x1b54&&proof.sequence_offset==word(proof.resource+0x1b50)&&
+   !request->bank&&request->program==0x8d&&word(request->sequence_record)==0x008d001au);
+ *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
 static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *init,
  const uint8_t *elf,size_t elf_size,unsigned stamp,gh_disc *disc,const gh_effect_create_bindings *effects)
 {
@@ -604,6 +614,17 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
    CHECK(word(p+0x41c)==(rank==5?0x3fbffffcu:0x3f800000u)&&
     word(p+0x430)==(rank==5?0x403ffffcu:0x40000000u)&&!(word(p+0x3ac)&0xffffu));
+   if(trial==1||trial==2){
+    m->b.sound=boss70_grab_cue;m->b.sound_context=live.model;
+    const float sample=trial==1?26.999996185302734375f:30.0f;
+    memcpy(p+0x430,&sample,4);
+    const gh_actor_motion_status grab_step=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+    if(grab_step||m->sequence_time!=sample||(word(p+0x3ac)&0xffffu)!=1)
+     fprintf(stderr,"sampled grab trial%u status%u pc%X time%g flags%X sound%X/%X record%X\n",
+       trial,grab_step,pc,m->sequence_time,word(p+0x3ac),m->pending_sound.bank,m->pending_sound.program,
+       word(m->pending_sound.sequence_record));
+    CHECK(!grab_step&&!ended&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==1);
+   }
   }
   if(group==EVADE_STEP||group==EVADE_ATTACK){
    CHECK(!check_twin_evade_take(enemy,&player.view,trial>=2,elf,elf_size,disc,&opacity,&cloth,&pivot));

@@ -7949,10 +7949,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(call->phase!=PRESSURE_CORE_SOUND)call->phase=3;
     }
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
+        /* The front recoil can consume the last HP before the two
+         * 26ECD0 voices. The retained Give still carries its full power. */
+        const int twin_front_finish=twin_front_pressure&&call->effect==0x12&&gh_twin_lethal_fall_damage(p);
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
            (exchange_rise&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
            (card_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+24u))||
-           ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&(!half(p+0x54a)||
+           ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&!twin_front_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))
             return stop(frontier,0x26ecd0);

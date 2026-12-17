@@ -109,7 +109,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {0x1250,50,0x10,4},
         /* run57/left: second punch hits 0101 at 9 HP. Include the
          * minimum and exact-power lethal hits from the same early recoil. */
-        {0x1250,2,0,9},{0x1250,2,0,1},{0x1250,2,0,12},
+        {0x1250,2,0,11},{0x1250,2,0,9},{0x1250,2,0,1},{0x1250,2,0,12},
         {0x1248,2,0,1},
         /* run57/right 7930 interrupts EM15's 23566C grab before SEQ1. */
         {0x1b4c,15,0,9},
@@ -345,7 +345,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         }
         const int normal_heat_jab=heated&&!high&&trial>=ATTACK&&trial<HIGH&&attacks[(trial-ATTACK)/2].row==0x19c;
         const int stunned_front=trial>=STUN&&m->blend_frames==2;
-        const unsigned rank=high?fast[index].rank:
+        const int last_recoil=lethal&&prior==11;
+        if(last_recoil)memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+        const unsigned rank=last_recoil?3:high?fast[index].rank:
             (normal_heat_jab||stunned_front||(word(p+0x2f4)==0x11600&&stamp))?3:(thrust||active_jab)?2:1;
         if(heated&&high&&fast[index].hit.row==0x12c){
             gh_enemy202_hit_call reject={0};
@@ -382,16 +384,20 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             }
         }
         memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
-        const int crossed=stunned_front||(high&&!stamp&&fast[index].hit.row==0x1b24&&fast[index].hit.sample==20);
+        const int crossed=last_recoil||stunned_front||(high&&!stamp&&fast[index].hit.row==0x1b24&&fast[index].hit.sample==20);
         arena_front_probe pressure={.entry=entry};
         const gh_actor_motion_bindings prior_bindings=m->b;
         if(crossed){
             m->b.sound=arena_pressure_sound;m->b.sound_context=&pressure;
-            const unsigned points=stunned_front?200:185,power=stunned_front?12:24;
+            const unsigned points=stunned_front?200:185,power=(last_recoil||stunned_front)?12:24;
             memcpy(p+0x16e8,&points,4);memset(p+0x16ec,0,4);
             for(unsigned cue=0;cue<2;cue++){
-                CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)==GH_ACTOR_MOTION_CALLEE&&
-                    pc==0x2cba48&&pressure.calls==2*cue+1&&(word(p+0x548)>>16)==prior-power&&
+                const gh_actor_motion_status next_cue=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
+                if(next_cue!=GH_ACTOR_MOTION_CALLEE||pc!=0x2cba48||pressure.calls!=2*cue+1)
+                    fprintf(stderr,"sampled pressure trial%u cue%u status%u pc%X phase%u calls%u hp%u power%u\n",
+                        trial,cue,next_cue,pc,hit.phase,pressure.calls,word(p+0x548)>>16,word(p+0x17b4));
+                CHECK(next_cue==GH_ACTOR_MOTION_CALLEE&&
+                    pc==0x2cba48&&pressure.calls==2*cue+1&&(word(p+0x548)>>16)==(last_recoil?0:prior-power)&&
                     word(p+0x16e8)==points+20&&word(p+0x17ac)==prior&&word(p+0x17b4)==power);
                 gh_enemy202_hit_call pending=hit;
                 if(stunned_front){
@@ -400,10 +406,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                         pressure.calls==2*cue+1&&word(p+0x16e8)==220&&!memcmp(&init->random,&random,sizeof(random)));
                     memcpy(p+0x17cc,&(float){100},4);pending=hit;
                 }
-                p[0x17ac]^=1;
+                p[0x17ac]^=last_recoil?16:1;
                 CHECK(gh_enemy202_hit_0020a178(&pending,enemy,&player,rank,&pc)&&pc==0x26ecd0&&
                     pressure.calls==2*cue+1&&!memcmp(&init->random,&random,sizeof(random)));
-                p[0x17ac]^=1;
+                p[0x17ac]^=last_recoil?16:1;
             }
         }
         gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
