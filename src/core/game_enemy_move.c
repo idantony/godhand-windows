@@ -3329,7 +3329,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
                 return_motion==&enemy->motion.motion&&return_motion->b.model==&enemy->entry.initialize.model.model&&
                 return_motion->b.model->motion_owner==return_motion&&card_attack_ended(return_motion,p,176,0xd0)&&
                 gh_effect_registered_em27_long_source(return_motion->b.model,&enemy->entry.object.view);
-        else if(r103_balcony_actor(&enemy->entry,p)){
+        else if(return_motion&&(r103_balcony_actor(&enemy->entry,p)||
+                gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view))){
             const gh_em27_short_attack *r=gh_em27_short_pair(return_motion->b.resource,
                 return_motion->b.resource_bytes,return_motion->motion.offset,return_motion->sequence_offset,NULL);
             registered_short_return=r&&s->substate67_stage==166&&s->state71_exit&&

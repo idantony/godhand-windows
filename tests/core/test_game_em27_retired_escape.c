@@ -581,6 +581,34 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
    C(status&&follow.frontier==0x26ef60&&word(a+0x2f4)==0x6c00&&!memcmp(&before,&init->random,sizeof(before)));
    put(score,previous);put(player.view.bytes+0x15f4,player_mode);
   }
+  /* The actual last SEQ sample controls 21F8B8 for either variant,
+   * including rows which never request a trail effect. */
+  put(a+0x2f4,0x11500);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);
+  put(a+0x16c0,0);put(a+0x1734,0);put(a+0x16ec,0);put(a+0x17cc,0);put(a+0x1704,0);
+  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
+  put(a+0x760,0x3db2ba00);put(a+0x738,0);put(player.view.bytes+0x2f4,0x00010101);
+  a[0x1864]=1;
+  const float end=(float)(m->motion.frames-1);
+  memcpy(a+0x430,&end,4);
+  int ended=0;uint32_t pc=0;
+  C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended);
+  const uint32_t sample=word(a+0x3ac);
+  for(unsigned bad=0;bad<4;bad++){
+   gh_enemy202_move tail={.stage=10,.pending_ai_pc=0x21a538,.substate67_stage=166,.state71_exit=1};
+   if(!bad)m->original_call.candidate_offset+=4;
+   if(bad==1)put(a+0x3ac,sample^0x10u);
+   if(bad==2)a[0x436]=0;
+   status=gh_enemy202_move_00208be0(&tail,candidate,&player.view,elf,elfBytes);
+   if(bad<3)C(status&&word(a+0x2f4)==0x11500&&a[0x1864]==1);
+   else{
+    if(word(a+0x2f4)!=0x6c00||a[0x1864])
+     fprintf(stderr,"SHORT_END row%zx variant%u pc%X state%X pending%u flags%X end%u dt%g\n",
+        row,top,tail.frontier,word(a+0x2f4),a[0x1864],sample,a[0x436],m->step_dt);
+    C(word(a+0x2f4)==0x6c00&&!a[0x1864]);
+   }
+   C(!memcmp(&before,&init->random,sizeof(before)));
+   m->original_call.candidate_offset=seq;put(a+0x3ac,sample);a[0x436]=1;
+  }
  }
  candidate->motion.motion.b.effect=default15_binding.effect;
  candidate->motion.motion.b.context=default15_binding.context;
@@ -614,8 +642,8 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   * enters the existing6C branch without consuming another MT word. */
  gh_actor_motion *short_motion=&candidate->motion.motion;
  for(unsigned attack_row=0;attack_row<15;++attack_row){
- /* Row 144 retains the 21A538 C1 even after its effect queue drains. */
- const int strike=attack_row==0;
+ /* All three short attacks retain 21A538 after the last sample. */
+ const int strike=attack_row==0||attack_row==1||attack_row==3;
  const int reaction=attack_row==5||attack_row==6,counter=attack_row==7,evade=attack_row==8||attack_row==9,grab_attempt=attack_row==10,flip=attack_row>=11,mirror=attack_row>=13,completed=strike||reaction||counter||evade||grab_attempt||flip;
  const unsigned original_row=flip?(attack_row&1u?0x618:0x620):grab_attempt?0x50c:evade?0xec:counter?0x3a4:reaction?(attack_row==5?0x2e0:0x2e8):attack_row==4?0xb8:attack_row==3?0x150:attack_row==2?0x518:attack_row?0x1ac:0x144;
  const uint32_t return_state=flip?0x00011401:grab_attempt?0x00014b00:evade?(attack_row==9?0x00010a00:0x01010a00):counter?0x01036900:reaction?0x00010101:attack_row==4?0x01010700:attack_row==2?0x00014d00:0x00011500;
@@ -628,6 +656,10 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   C(gh_actor_motion_parameters_supported(&short_motion->b,mtb,seq,0,2,2));
   C(gh_actor_motion_parameters_supported(&short_motion->b,mtb,seq+4,0,3,2));
  }
+ /* 306200 releases the preceding 144 trail before the next bind. */
+ turn_release_probe cleanup={0};
+ const gh_actor_motion_bindings prior=short_motion->b;
+ short_motion->b.effect=turn_release;short_motion->b.context=&cleanup;
  gh_actor_motion_call short_open={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&short_open,short_motion,&short_motion->b,
    word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),attack_row==9?0x40a00000u:0,(evade||flip)?3:(strike||counter||grab_attempt||attack_row==4)?10:reaction?2:0,evade?0x40:mirror?2:0,completed||attack_row==4));
@@ -635,10 +667,21 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
  if(opened||!short_open.complete)fprintf(stderr,"ATTACK_RETURN_BIND row%X status%u pc%08X stage%u motion_pc%08X\n",
    original_row,(unsigned)opened,short_open.frontier,short_open.stage,short_motion->frontier);
  C(!opened&&short_open.complete);
+ /* The outgoing trail comes from the SEQ table. The separate
+  * +570 sentinel was consumed by the earlier cleanup. */
+ if(attack_row==1)C(short_open.index==1&&!cleanup.sentinel_calls);
+ short_motion->b.effect=prior.effect;short_motion->b.context=prior.context;
  if(evade)C(gh_actor_motion_seek_start_for_motion(&short_motion->b,short_open.motion_offset,
    short_open.candidate_offset,short_open.start_frame_bits,short_open.blend_frames,short_open.flags)==(attack_row==9));
  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
  const gh_actor_motion_invocation original_call=short_motion->original_call;
+ if(strike){
+  int ended=0;uint32_t pc=0;
+  const float end=(float)(short_motion->motion.frames-1);
+  memcpy(a+0x430,&end,4);
+  C(!gh_actor_motion_step_00157c18(short_motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    ended&&short_motion->sequence_time==end);
+ }
  if(grab_attempt){
   /* The same exchanged owner keeps 50C through the initial TAIL.
    * Nothing requests 262AA8 before the authored 10 interval. */
