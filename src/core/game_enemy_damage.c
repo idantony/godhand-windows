@@ -3496,21 +3496,41 @@ static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
         m->sequence_offset==word(r->bytes+row+4);
 }
 
-/* The same registered get-up reaches Take, impact and the next Move.
- * Its SEQ8 remains published until the motion advances again. */
-static int registered_twin_heat_rise(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+/* Give2A always retains its five points of damage. The interrupted
+ * C1 and its last published sample determine the reaction and cue. */
+static int registered_twin_activation(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
     const gh_title_player_view *player)
 {
     const uint8_t *p=enemy->entry.object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
     const unsigned stamp=half(p+0x640);
     return stamp<2&&word(p+0x564)==0x214u+stamp&&enemy->entry.initialize.model.occurrence==3u+stamp&&
-        word(p+0x2f4)==0x10d01u&&half(p+0x3ac)==0x208u&&word(p+0x16d4)==0x08001000u&&
+        r103_boss_player_strike_target(enemy,p)&&word(p+0x16d4)==0x08001000u&&
         gh_twin_rise_damage(p,5)&&registered_player_take_mode(enemy,body,player,0x204,1)&&
         half(body->bytes+0x44)==10&&half(body->bytes+0x46)==0x2a&&word(body->bytes+0x4c)==5&&
         r103_heat_activation_contact(enemy,player,0x2a,5)&&owned_reaction_invocation(enemy)&&
-        p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&m->blend_frames==10&&
-        gh_twin_rise_contact(m,p,word(p+0x16d0));
+        p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&m->blend_frames==10;
+}
+
+/* The same registered get-up reaches Take, impact and the next Move.
+ * Its SEQ8 remains published until the motion advances again. */
+static int registered_twin_heat_rise(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+    const gh_title_player_view *player)
+{
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    return word(p+0x2f4)==0x10d01u&&half(p+0x3ac)==0x208u&&
+        registered_twin_activation(enemy,body,player)&&
+        gh_twin_rise_contact(&enemy->motion.motion,p,word(p+0x16d0));
+}
+
+/* 20A178 replaces the interrupted combo with 0101 before 271CF8.
+ * The original SEQ100 is still sampled at +41C. */
+static int registered_twin_activation_combo(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    return word(p+0x2f4)==0x101u&&p[0x622]==1&&registered_twin_activation(enemy,body,player)&&
+        gh_twin_amplified_combo(&enemy->motion.motion,p,half(p+0x640));
 }
 
 static int r103_give2a_contact(const gh_enemy_actor *enemy,
@@ -5523,7 +5543,11 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     if(thrust||(rank>=2&&rank<=5&&word(p+0x2f4)==0x00011500u))
         return stamp<2&&word(p+0x564)==0x214u+stamp&&entry->initialize.model.occurrence==3u+stamp&&
             p[0x17c3]<=1&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
-            (thrust?gh_twin_amplified_thrust(m,p):gh_actor_motion_twin_attack_window(m,p,rank==5||heated,1));
+            (thrust?gh_twin_amplified_thrust(m,p):
+             /* Activating Heat does not rebind a normal-speed 21F658
+              * already in progress. Validate its actual row and sample. */
+             gh_actor_motion_twin_attack_window(m,p,rank==5||heated,1)||
+             (heated&&gh_actor_motion_twin_attack_sample(m,p)));
     const size_t row=stamp?0x138:0x1b24;
     return combo&&rank>=1&&rank<=5&&word(p+0x564)==0x214u+stamp&&
         entry->initialize.model.occurrence==3u+stamp&&p[0x17c3]<=1&&!word(p+0x6ec)&&
@@ -9237,10 +9261,11 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
          * Keep that unverified caller continuation at its original branch. */
         if((int32_t)word(init->enemies+0x514)>0)return stop(frontier,0x271ca8);
     }
-    /* 271CF8 routes an unamplified Take to the common Heat/costume impact. */
-    const int card_critical=call->effect==0x2a&&call->reacted&&(half(p+0x3ac)&0x100u)&&
-        (int32_t)word(init->enemies+0x514)<=0&&gh_enemy_em27_activation_take(enemy,p,player);
-    if((call->effect==0x32||card_critical)&&(half(p+0x3ac)&0x100u)){
+    /* 271CF8 reads the interrupted SEQ after activation has landed. */
+    const int activation_critical=call->effect==0x2a&&call->reacted&&(half(p+0x3ac)&0x100u)&&
+        (int32_t)word(init->enemies+0x514)<=0&&
+        (gh_enemy_em27_activation_take(enemy,p,player)||registered_twin_activation_combo(enemy,body,player));
+    if((call->effect==0x32||activation_critical)&&(half(p+0x3ac)&0x100u)){
         gh_actor_motion_status status=gh_enemy202_impact_position_00271518(
             enemy,call->impact.position,frontier);
         if(status)return status;

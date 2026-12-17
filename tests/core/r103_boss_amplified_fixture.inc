@@ -96,6 +96,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         /* dodge48/back 6158: EM14's mirrored 1600 retains 1B24 and
          * SEQ900 at sample 15, cursor 16, when Give12 takes 424 to 400. */
         {0x1b24,15,0x900,424},{0x138,46,0x9c0,462},
+        {0x1b24,28,0x900,459},
+        {0x19c,17,0x902,513},
         /* heat50/late tick 6882: crossed strikes, player enters 0002p1. */
         {0x1ac,28,0x902,196},
         /* finish52/back at 7004. Give12 hits the last four HP before
@@ -209,6 +211,39 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
             memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
+            if(row==0x1b24&&!high&&sample==28){
+                /* Activation interrupts the retained 1600 before the next
+                 * punch. Only the cue is amplified, including on retry. */
+                memcpy(p+0x16d4,&(uint32_t){0x08001000},4);p[0x622]=1;
+                memcpy(raw+0x2f4,&(uint32_t){0x10800},4);raw[0x1684]=1;
+                memcpy(raw+0x15f4,&(uint32_t){0x10},4);init->heat[0x10]=1;
+                memcpy(body->bytes+0x46,&(uint16_t){0x2a},2);
+                memcpy(body->bytes+0x4c,&(uint32_t){5},4);
+                gh_enemy202_hit_call pulse={0};
+                CHECK(!gh_enemy202_hit_0020a178(&pulse,enemy,&player,3,&pc)&&!pc&&
+                    pulse.phase==5&&pulse.reacted&&pulse.effect==0x2a&&word(p+0x2f4)==0x101&&
+                    word(p+0x17ac)==459&&word(p+0x17b4)==5&&(word(p+0x548)>>16)==454);
+                gh_game_mt expected=init->random;
+                pulse.phase=9;
+                uint8_t *invalid[]={p+0x622,p+0x17ac,p+0x17b4,p+0x17c3,p+0x2f6,p+0x3ac,
+                    p+0x41c,&m->original_call.release_previous,body->bytes+0x4c,raw+0x1684};
+                for(unsigned i=0;i<sizeof(invalid)/sizeof(*invalid);++i){
+                    *invalid[i]^=1;
+                    CHECK(gh_enemy202_impact_00271810(&pulse,enemy,&player,&pc)&&pc&&pulse.phase==9&&
+                        !memcmp(&expected,&init->random,sizeof(expected)));
+                    *invalid[i]^=1;
+                }
+                uint32_t draw;
+                for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+                CHECK(!gh_enemy202_impact_00271810(&pulse,enemy,&player,&pc)&&!pc&&pulse.phase==10&&
+                    pulse.impact.bank==0x58&&pulse.impact.index==0x12&&pulse.impact.heat_after_critical&&
+                    !gh_enemy202_impact_00271810(&pulse,enemy,&player,&pc)&&
+                    !memcmp(&expected,&init->random,sizeof(expected))&&(word(p+0x548)>>16)==454);
+                init->random=random;
+                memcpy(body->bytes+0x46,&(uint16_t){0x12},2);raw[0x1684]=0;
+                memcpy(raw+0x2f4,&(uint32_t){0x10b00},4);memcpy(raw+0x15f4,&(uint32_t){0x520},4);
+                continue;
+            }
             if(row==0x1248){
                 memcpy(p+0x16d0,&(uint32_t){0x04200802},4);
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
@@ -301,7 +336,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 *key[k]^=1;
             }
         }
-        const unsigned rank=high?fast[index].rank:word(p+0x2f4)==0x11600&&stamp?3:thrust?2:1;
+        const int normal_heat_jab=heated&&!high&&trial>=ATTACK&&trial<HIGH&&attacks[(trial-ATTACK)/2].row==0x19c;
+        const unsigned rank=high?fast[index].rank:normal_heat_jab?3:word(p+0x2f4)==0x11600&&stamp?3:thrust?2:1;
         if(heated&&high&&fast[index].hit.row==0x12c){
             gh_enemy202_hit_call reject={0};
             const gh_game_mt before=init->random;
