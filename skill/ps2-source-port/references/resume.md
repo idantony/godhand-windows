@@ -7,6 +7,23 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R101 release after the amplified punch, 2026-12-17
+
+- D/room-release523 on b93da9cc reached tick 56483 from New Game without
+  a memory card or retry. Stamp 9 went from 238 to 232 HP at 56419.
+  Player action 114120 started at 56421 with 9 HP and 4100 G.
+  D/room-controls/r101-match.py release523 run523A 3179 matched 2440
+  states, 9202 actor updates and 2380 inputs. Extend from tick 54103.
+  `F53.T212.V18.T74.N80.L90.F210.R27.F388.T230.W24.F7.T177.N168.R10.F158.R8.F13.R14.F127.T98.V24.T82.P16.J72`
+- D/native532.json covers the next release contact on d3021b9b. The
+  release uses five HP even with Heat. During stun, 208E84 still draws
+  before 208F44 skips the increment. The subsequent kick needs its own
+  damage and transition checks. No later result is implied by release523.
+- D/room-controls/r101_search.py compares emitted controls and checks
+  cached logs. Use r101-short.py without a window for r101-match.py.
+  A test of the 3020 window on run519A vs thin521 matched 161 states,
+  320 actor updates and the stop. Only use windowed output for scouting.
+
 ## R101 fourth defeat and card holder, 2026-12-17
 
 - D/room-carrier507 on ee45c2c8 reached tick 56385 from a CPU New Game

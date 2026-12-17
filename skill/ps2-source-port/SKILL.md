@@ -763,6 +763,17 @@ build, one changed file, a same-size external edit, an extra file and a
 revert. Measure source writes separately from logs and executable storage.
 Verify an ordinary build from an independent, uninstrumented snapshot.
 
+Deduplicate short searches by the exact emitted controller bytes. Include
+the executable, probe, encoder, seed files, timing tapes, profile and
+observation window in the cache key. For large private inputs a local
+file identity check is only a search hint. Verify cached tapes, logs and
+receipts again on reuse. Reject missing or changed evidence. Group equal
+observed states for review without assuming all hidden state is equal.
+For search only, start actor tracing near the decision under study and
+compare the overlap against a full trace with the same inputs. Measure
+bytes saved separately from runtime. Repeat any claimed breakthrough
+from an independent boot with final input and full observations.
+
 For large repetitive replay logs, measure allocated bytes separately from
 logical size. On NTFS, try transparent compression on one newly created
 empty trace before passing its handle to the child process. Fall back to
