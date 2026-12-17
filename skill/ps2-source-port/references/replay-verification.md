@@ -1,5 +1,31 @@
 # Replay verification
 
+## Check shared dispatch and prove that tests exercised the path
+
+For related actor types, batch the verified selector loads from the same
+executable. Separate in-range shared targets, differing targets, out-of-range
+fallbacks and unrecognized code. Keep the register flow, shifts, delay
+instructions, intervening stores and bounds checks in the evidence. Count a
+default destination reached via a real table slot separately from an index
+that missed the table. A shared destination still needs review of the called
+helpers, owner registration, clip pair, sound requests and cleanup.
+
+Test the first frame, an interrupted frame and a completed invocation. Use
+the exact same valid bindings for deliberate refusals as for the passing
+case. Check which validation returned, any outstanding retry, and the
+unchanged state and random stream. Count actual audio submissions or
+draws for each expected variant. Fail when an entire case was skipped.
+
+When checking ribbon effects, compare edge separation in world space.
+The emitter can rotate an authored local offset. Check the history after
+moving the parent and verify that both buffers expire. For grabs, measure
+height as well as horizontal reach and exercise an out-of-range miss.
+
+Set a bounded test deadline using input length and observed throughput
+under concurrent verification. On timeout, retain the incomplete trace,
+verify a rerun from identical inputs against the completed prefix and
+require a separate successful exit before accepting the result.
+
 ## Compare fast combat tests across different arrivals
 
 Identify the original room entry by a unique match to a verified physical

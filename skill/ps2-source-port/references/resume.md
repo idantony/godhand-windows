@@ -1,5 +1,29 @@
 # God Hand — active native source-port checkpoint
 
+## R101 street grabs and recovery, 2026-12-18
+
+- The cases below are private CPU diagnostics in the project drive's
+  .work/verification/arena-dec15 directory. The GPU comparison on
+  17f42c85 targets tick 67202 only. Check its result separately.
+- 53e905d0 verifies both 25-sample edges on part 29 and 3a0e93f1
+  verifies the rank-five close strike. 7138 and 7141 lower child HP
+  from 288 to 264 and 252. a7d5b067 covers both recovery handlers.
+- 64657ec6 connects the registered grab to PL00's borrowed 1DA0
+  motion, two actual PCM cues and seven CORE38 effects. 56e284e1
+  covers chase. In fixture-north1754A the player dies, Retry becomes
+  available at 7816 and the run ends at 7848 without selecting Retry.
+- e881b72a adds the 1D90 miss recovery interrupt. In fixture-north1758A,
+  the 7592 backstep avoids the grab. The kick at 7638 takes the child
+  to 240 HP. The player dies at 7663. In north1760A a second backstep
+  at 7650 delays the hit by one tick. Check r101-dodge.py against
+  completed updates only. Preserve the applied input prefix. Run a
+  fresh unpatched fixture and a matching normal New Game for proof.
+- 89f5447e extends tools/audit-switch-table.py. With the pinned boot
+  file, use --actor-range 200000:280000 --selector 220,221 and a fresh
+  private --output file. The 124 common and four distinct destinations
+  exclude 13 fallbacks. The scan does not cover all selector loads.
+  Review differing cases and calls reached through the same entry.
+
 ## R101 northern exchange, 2026-12-18
 
 - The following results use private diagnostics in the project drive's
