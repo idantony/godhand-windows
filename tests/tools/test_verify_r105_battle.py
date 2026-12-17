@@ -566,10 +566,43 @@ class ArenaEntryEvidence(unittest.TestCase):
             return CHECK.check_twin_heat(players, contacts, rosters, controls)
 
         self.assertEqual(check(), dict(start=20, end=320, pulse=21, exhaustion=322))
+        branch = {0: contacts[0][:-1] + [(434, 371)], 1: contacts[1][:-2] + [(447, 458)]}
+        self.assertEqual(CHECK.check_twin_heat(players, branch, rosters, controls, continued=True), check())
+        with self.assertRaises(ValueError):
+            CHECK.check_twin_heat(players, branch, rosters, controls)
+        with self.assertRaises(ValueError):
+            CHECK.check_twin_heat(players, {0: branch[0][:-2], 1: branch[1]}, rosters, controls,
+                                  continued=True)
         for row, key, value in ((contacts[1], -5, (22, 513)), (contacts[0], -5, (95, 437)),
                                 (contacts[0], -2, (321, 395)), (controls[0]["pad"], 7, 0),
                                 (rosters[233]["resources"]["heat"], "mode", 0),
                                 (rosters[320]["resources"]["heat"], "current_bits", 1)):
+            previous, row[key] = row[key], value
+            with self.assertRaises(ValueError):
+                check()
+            row[key] = previous
+
+    def test_first_boss_needs_a_released_meter_retained_body_and_live_peer(self):
+        health = list(enumerate((1, 31, 61, 56, 45, 15, 4, 24, 9)))
+        health += [(430, 59), (441, 45), (442, 22), (465, 1)]
+        changes = {0: [(11, 35), (15, 23), (407, 11), (410, 0)],
+                   1: [(12, 218), (320, 200), (402, 195), (420, 171),
+                       (423, 159), (445, 147), (451, 135), (454, 123)]}
+        controls = [dict(room=0x103, tick=99, pad=[0]*7 + [255])]
+        rosters = {t: {"resources": {"heat": dict(mode=int(100 <= t < 400),
+                                                   current_bits=min(300, 400-t), max_bits=300)}}
+                   for t in range(99, 401)}
+        states = [[1, 7, 1], [2, 1, 0], [2, 1, 1], [2, 2, 0], [2, 2, 6]]
+        occupants = {t: {0: {"state": states[min(4, (t-410)//3)]}} for t in range(410, 470)}
+
+        def check():
+            return CHECK.check_retained_twin(occupants, health, changes, rosters, controls, 10, 469)
+
+        self.assertEqual(check(), dict(stamp=0, zero=410, retained=422, recovery=430,
+                                       second_activation=100, second_exhaustion=402))
+        for row, key, value in ((occupants[469][0], "state", [2, 2, 4]), (changes[0], -1, (410, 1)),
+                                (changes[1], -1, (454, 0)), (health, 9, (420, 59)), (health, 9, (430, 58)),
+                                (controls[0]["pad"], 7, 0), (rosters[399]["resources"]["heat"], "mode", 0)):
             previous, row[key] = row[key], value
             with self.assertRaises(ValueError):
                 check()

@@ -490,7 +490,7 @@ def check_arena_entry(samples, gate, last, entry, epoch, roster, actors):
                 menu_polls=len(paused), actors=len(actors))
 
 
-def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, paired=False, standing=0):
+def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, paired=False, standing=0, first_boss=False):
     """Verify both roulette confirmations, living targets, zero HP and removal without retry."""
     presses = [s for s in samples if s["room"] == 0x103 and s["pad"][0]]
     require(standing in (0, 2, 4, 6) and not (standing and paired), "invalid opening wave")
@@ -534,6 +534,10 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, pa
             if stamp in defeats:
                 require(not row["hp"] and "removed" not in defeats[stamp], "actor returned after knockout")
             elif row["hp"] == 0:
+                # The first twin stays registered for the outro. Preserve
+                # the roster checks while the boss profile checks its poses.
+                if first_boss and standing == 6 and stamp == 0 and len(defeats) == 6:
+                    continue
                 require(stamp in expected_hits, "unexpected R103 knockout")
                 group = expected_hits[stamp]
                 if group >= 2:
@@ -685,29 +689,68 @@ def check_reinforcement_hits(occupants, players, epoch, cut, stop, *, seventh=Fa
     return dict(approach=cut, player=health, opponents=hits)
 
 
-def check_twin_heat(health, changes, rosters, controls):
+def check_twin_heat(health, changes, rosters, controls, *, continued=False):
     """Require the same activation pulse on both twins and the later exhausted strike."""
+    if continued:
+        # The next kick changes after exhaustion on the longer tape.
+        health = health[:9]
+        changes = {0: changes[0][:16], 1: changes[1][:12]}
     require([hp for _, hp in health[6:]] == [4, 24, 9], "wrong late recovery or damage")
     expected = ([567, 543, 519, 507, 495, 483, 471, 459, 454, 436, 418, 400, 395, 383],
                 [602, 590, 578, 566, 542, 530, 518, 513, 477, 459, 447, 435])
+    if continued:
+        expected = expected[0][:-1], expected[1][:-2]
     for stamp, prefix in ((0, 3), (1, 2)):
         require([hp for _, hp in changes[stamp][prefix:]] == expected[stamp], "wrong twin damage sequence")
     left, right = changes[0], changes[1]
-    start = left[-6][0] - 1
+    start = left[11][0] - 1
     end = start + 300
     require(left[2][0] < health[6][0] and health[-1][0] < start
-            and right[-5][0] == start + 1 and left[-5][0] == right[-4][0]
-            and left[-3][0] == right[-3][0] < end and left[-2][0] == end + 2
-            and left[-1][0] == right[-2][0], "wrong activation or shared hit timing")
+            and right[9][0] == start + 1 and left[12][0] == right[10][0]
+            and left[14][0] == right[11][0] < end and left[15][0] == end + 2
+            and (continued or left[16][0] == right[12][0]), "wrong activation or shared hit timing")
     require(any(row["room"] == 0x103 and health[-1][0] < row["tick"] <= start and row["pad"][7] == 255
                 for row in controls), "missing boss Heat input")
     check_heat_meter(rosters, start)
     return dict(start=start, end=end, pulse=start + 1, exhaustion=end + 2)
 
 
-def check_standing_twins(occupants, players, epoch, events, pickups, start, stop, *, heat_trace=None):
+def check_retained_twin(occupants, health, changes, rosters, controls, first_end, stop):
+    """Follow both actors through the second Heat cycle and the retained death pose."""
+    left, right = changes[0], changes[1]
+    require([v for _, v in health[8:]] == [9, 59, 45, 22, 1],
+            "wrong recovery after first boss")
+    require([v for _, v in left[-4:]] == [35, 23, 11, 0] and
+            [v for _, v in right[-8:]] == [218, 200, 195, 171, 159, 147, 135, 123],
+            "wrong first boss finishing contacts")
+    second = right[-6][0] - 302
+    require(first_end < left[-3][0] < second < right[-7][0] < second + 300
+            and right[-6][0] < left[-2][0] == left[-1][0] - 3 and right[-1][0] <= stop
+            and any(row["room"] == 0x103 and left[-3][0] < row["tick"] <= second and row["pad"][7] == 255
+                    for row in controls), "missing second activation or exhaustion")
+    check_heat_meter(rosters, second)
+    zero = left[-1][0]
+    require(all(hp > 0 for _, hp in left[:-1]) and all(hp > 0 for _, hp in right),
+            "unexpected earlier defeat")
+    states = []
+    for t in range(zero, stop + 1):
+        state = occupants[t][0]["state"]
+        if not states or states[-1][1] != state:
+            states.append((t, state))
+    require([state for _, state in states] == [[1, 7, 1], [2, 1, 0], [2, 1, 1], [2, 2, 0], [2, 2, 6]],
+            "missing knockdown or retained death pose")
+    retained = states[-1][0]
+    require(zero < retained < health[9][0] < right[-1][0] < health[-1][0] <= stop,
+            "wrong death or recovery order")
+    return dict(stamp=0, zero=zero, retained=retained, recovery=health[9][0],
+                second_activation=second, second_exhaustion=second + 302)
+
+
+def check_standing_twins(occupants, players, epoch, events, pickups, start, stop, *, heat_trace=None,
+                         first_boss=False):
     """Stamp 9 has already retired. The script waits on stamp 8 before polling both."""
     cast = occupants[start]
+    require(not first_boss or heat_trace is not None, "missing first boss controls")
     require(set(cast) == {0, 1, 8}, "missing survivor")
     changes = {0: [], 1: [], 8: []}
     health = []
@@ -734,8 +777,8 @@ def check_standing_twins(occupants, players, epoch, events, pickups, start, stop
     polls = [e for e in events if e["event"] == "dead_poll" and e["dead"]]
     ready = [e for e in events if e["event"] == "boss_ready"]
     require(all(e["room_epoch"] == epoch and start < e["frame_clock"] <= stop for e in events)
-            and [e["stamp"] for e in polls] == [8, 9]
-            and [e["dead_stamps_mask"] for e in polls] == [0x1fc, 0x3fc]
+            and [e["stamp"] for e in polls] == ([8, 9, 0] if first_boss else [8, 9])
+            and [e["dead_stamps_mask"] for e in polls] == ([0x1fc, 0x3fc, 0x3fd] if first_boss else [0x1fc, 0x3fc])
             and len(ready) == 1 and ready[0]["wave"] == 3 and ready[0]["observed_wave_calls_mask"] == 31
             and ready[0]["dead_stamps_mask"] == 0x3fc, "unconfirmed final pair")
     credit, release = polls[0]["frame_clock"], ready[0]["frame_clock"]
@@ -749,8 +792,14 @@ def check_standing_twins(occupants, players, epoch, events, pickups, start, stop
     if heat_trace is None:
         require(len(health) == 6 and len(changes[0]) == 3 and len(changes[1]) == 2, "unexpected further combat")
     else:
-        result["heat"] = check_twin_heat(health, changes, *heat_trace)
+        result["heat"] = check_twin_heat(health, changes, *heat_trace, continued=first_boss)
         expected.append((0x3c1, 4, 24, 100, health[7][0]))
+        if first_boss:
+            result["first_boss"] = check_retained_twin(
+                occupants, health, changes, *heat_trace, result["heat"]["end"], stop)
+            require(polls[2]["frame_clock"] == result["first_boss"]["retained"],
+                    "first twin credited outside retained pose")
+            expected.append((0x3d1, 9, 59, 100, health[9][0]))
     require([(e["kind"], e["before"], e["after"], e["maximum"], e["tick"]) for e in pickups] == expected,
             "wrong boss recovery")
     return result
@@ -983,7 +1032,9 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
            r102_standing=False, r102_guard=False, r102_armed=False, r102_stun=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
            r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False, r103_standing_wave=0,
-           r103_standing_hits=False, r103_standing_heat=False):
+           r103_standing_hits=False, r103_standing_heat=False, r103_first_boss=False):
+    if r103_first_boss:
+        r103_standing_heat = True
     if r103_standing_heat:
         require(not r103_standing_wave, "redundant arena profile")
         r103_standing_wave = 8
@@ -1284,7 +1335,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
             wave = check_arena_six(samples, selections, rosters103, actors103, players103, epoch + 1, stop, events=events)
         elif battle:
             wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop,
-                                    paired=r103_two_pairs, standing=r103_standing_wave)
+                                    paired=r103_two_pairs, standing=r103_standing_wave, first_boss=r103_first_boss)
             if standing_six:
                 cut = stop
                 if r103_standing_hits:
@@ -1299,7 +1350,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         wave["twins"] = check_standing_twins(
                             actors103, players103, epoch + 1, [e for e in events if e["frame_clock"] > cut],
                             [item for item in pickups if item["tick"] > cut], finish, stop,
-                            heat_trace=(rosters103, samples) if r103_standing_heat else None)
+                            heat_trace=(rosters103, samples) if r103_standing_heat else None,
+                            first_boss=r103_first_boss)
                         pickups = [item for item in pickups if item["tick"] <= cut]
                     wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, finish,
                                                                 seventh=seventh)
@@ -1343,6 +1395,8 @@ if __name__ == "__main__":
     group.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
     group.add_argument("--r102-gate", action="store_true",
                        help="verify the six-credit New Game route and gate trace through panel retirement")
+    group.add_argument("--r103-first-boss", action="store_true",
+                       help="require two Heat cycles, the first twin defeat, retained body and 50 HP pickup")
     group.add_argument("--r103-standing-heat", action="store_true",
                        help="require eight removals, the late pickup, shared Heat activation and exhaustion")
     group.add_argument("--r103-standing-hits", action="store_true",
@@ -1376,6 +1430,7 @@ if __name__ == "__main__":
                             r102_armed=args.r102_armed, r102_stun=args.r102_stun,
                             r103_entry=args.r103_entry or args.r103_standing_entry,
                             r103_standing_hits=args.r103_standing_hits, r103_standing_heat=args.r103_standing_heat,
+                            r103_first_boss=args.r103_first_boss,
                             r103_standing_wave=args.r103_standing_wave,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
