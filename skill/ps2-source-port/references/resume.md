@@ -7,6 +7,32 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R102 standing transform and street recovery, 2026-12-17
+
+Use W at the current tip. D/milestone937.json covers runtime 0f83b611,
+395 modules, 446 native tests and 11 Windows targets. Recheck
+D/room-five937 with tools/verify-r105-battle.py --r102-standing 5.
+The empty-card New Game run consumes 11,226 rows through tick 43,350.
+It matches all eight admission streams at 38,681 and 53 sound waits.
+The first five removals are 11, 16, 2, 8 and 3. Preserve the live child
+at 259 HP. Spawning subtracts one before credit. Check lethal hit, room
+credit and first absence separately. The fifth gives 42,951 / 43,047 /
+43,089. Gene goes from 1 to 21 at 43,260. Net four, 3,100 G. Continue
+toward net six, area 15 and the original stamp condition. Extend the input
+from fixture-kill935A at offset 5300. Only move controller rows from a
+fast trial into a fresh boot. The original run is CPU evidence only.
+
+D/direct906 and D/live904 pair the four-removal Windows and CPU runs on
+d51e34d0. Keep paired-export.json with its verified trace digest beside
+the raw logs. Full muted D3D11 reached 42,400 ticks and 42,246 presents.
+Inspect both world and composite at 34518–34520 and 40719–40720. A HUD
+image already in the world layer can come from feedback. Trace the
+source before changing overlay drawing. When shortening a diagnostic
+replay, exclude every tick where the next presentation count stalls.
+Gameplay state alone misses holds such as 1726–1746. Compare input,
+RNG, counters and captured pixels with a full run. Keep draw-skipped
+diagnostics separate from continuous presentation evidence.
+
 ## Two street transformations, 2026-12-17
 
 - W is the sole writer. D below always denotes the evidence directory

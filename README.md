@@ -9,6 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R102 combat on Windows.** A muted Direct3D 11 replay on `d51e34d0`
+started from New Game and presented the fight through the fourth enemy's
+removal. A separate CPU replay on `0f83b611` reached the fifth removal
+and recovered from 1 to 21 HP. One transformation reduced the room's
+net count to four. The exit is still closed. See the
+[verification results and visual issues](docs/PROGRESS.md#r102-street-five).
+
 **R102 street combat from New Game.** On `ed5f6a27`, the CPU replay cleared
 R105, selected Continue on the save map and entered R102 with 1 HP and
 2,700 G. Two opponents left the fight. A new enemy appeared as the
@@ -17,7 +24,7 @@ had 1 HP at tick 41,460. The room credited one net defeat. The exit
 remains closed on this route.
 
 A separate Direct3D 11 run on `2c707624` reached the street entrance.
-The later fight still needs a graphics check. See the
+That run ended before combat. See the
 [replay results](docs/PROGRESS.md#r102-transform) for both routes.
 Earlier results below refer to their own builds.
 
@@ -503,12 +510,17 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**Windows 上的 R102 街区战斗。** `d51e34d0` 的 Direct3D 11 静音回放
+从新游戏开始，已呈现到第四名敌人退场。另一次 `0f83b611` 的 CPU 回放
+打到第五名敌人退场，主角从 1 点生命回到 21 点。期间有一名敌人变身，
+关卡净计击败四人，出口仍然关闭。详见[验证结果与画面问题](docs/PROGRESS.md#r102-street-five)。
+
 **从新游戏进入 R102 街区战斗。** 在 `ed5f6a27` 的 CPU 回放中，主角打通 R105，
 在存档地图选继续，带着 1 点血和 2,700 G 进入 R102。两名敌人先后退场，
 第二名倒下时生成的变身敌人在空中恢复后发起反击。第 41,460 个更新点，
 主角还剩 1 点血。关卡净计击败一人，这条路线的出口仍然关闭。
 
-另一次 Direct3D 11 回放在 `2c707624` 上走到街区入口。后续战斗仍需画面验证。
+另一次 Direct3D 11 回放在 `2c707624` 上走到街区入口。该次回放在战斗前结束。
 两条路线的证据见[回放记录](docs/PROGRESS.md#r102-transform)。下文较早的结果各自对应当时的版本。
 
 **修正主角受击判定后的 R103，版本 `3b16262a`。** 旧操作会让主角在第 46,829 帧阵亡。

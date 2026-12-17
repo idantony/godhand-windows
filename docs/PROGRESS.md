@@ -5,6 +5,45 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r102-street-five"></a>
+## R102 combat on Windows and five CPU removals / Windows 街区战斗和 CPU 五人退场
+
+Both runs started from New Game with an empty card, cleared R105 and chose
+Continue at the save map. Gene entered R102 at tick 38,681 with 1 HP and
+2,700 G. Both matched all 53 recorded sound waits without a retry.
+
+* **Windows, `d51e34d0`.** The muted Direct3D 11 run completed 42,400 ticks,
+  presented 42,246 scene frames and 90 movie frames without skipping draws,
+  and reached the fourth removal with 1 HP and 3,100 G. The CPU comparison
+  covered 22,144 opening updates and 10,276 subsequent input rows. The run
+  recorded 32 selected presentations. At scene 34,519 an earlier HUD image
+  is visible in the world layer under the current overlay. Part of a fighter
+  becomes translucent between scenes 40,719 and 40,720. Both effects need
+  comparison with the original game.
+* **CPU, `0f83b611`.** The replay consumed all 11,226 input rows through
+  tick 43,350. The second opponent spawned a replacement at 40,874,
+  before the parent received credit at 40,913. The replacement still had
+  259 HP at the end. The fifth opponent reached zero HP at 42,951, counted
+  at 43,047 and disappeared at 43,089. Gene recovered to 21 HP at 43,260.
+  The net count is four. The exit requires six and additional room conditions.
+  This build passed 446 native tests and verified 11 Windows targets.
+
+两次回放均从无记忆卡的新游戏出发，打通 R105，在存档地图选择继续。
+主角在第 38,681 次更新时以 1 点生命和 2,700 G 进入 R102。两次都没有重试，
+53 次声音等待均匹配。静音回放无法验证听感。
+
+* **Windows，`d51e34d0`。** Direct3D 11 静音回放完成 42,400 次更新，
+  连续呈现 42,246 帧场景和 90 帧过场，无跳绘。第四名敌人退场后，主角剩
+  1 点生命和 3,100 G。与 CPU 回放核对了开头 22,144 次更新和后续 10,276 条
+  操作，另保留了 32 帧采样。场景帧 34,519 的世界图层里能看到上一层界面残影。
+  从场景帧 40,719 到 40,720，角色身体局部变为半透明。这两处仍需和原版比对。
+* **CPU，`0f83b611`。** 回放完成 43,350 次更新，11,226 条操作全部用完。
+  第二名敌人在 40,874 生成变身敌人，原敌人到 40,913 才计入击败数。变身敌人
+  结束时还剩 259 点生命。第五名敌人在 42,951 生命归零，43,047 计数，
+  43,089 退场。主角在 43,260 回到 21 点生命。关卡净计击败四人，
+  开门需要净计六人并满足其他房间条件。此版本通过 446 项原生测试，核验了
+  11 个 Windows 构建目标。第五人退场和回血仍待图形回放验证。
+
 <a id="r102-transform"></a>
 ## R102 street transformations / R102 街区变身战斗
 

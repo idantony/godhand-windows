@@ -2,6 +2,81 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-17",
+    "native_receipt_created_utc": "2026-12-17T07:26:21.820307+00:00",
+    "full_verification_source": "0f83b6117cccaeafaa9196f4ae0095a183abdfaf",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Empty-card New Game through R105 and Continue into R102. Separate device and CPU builds.",
+    "new_game_to_r102_combat": {
+      "revision": "0f83b6117cccaeafaa9196f4ae0095a183abdfaf",
+      "profile": "--r102-standing 5",
+      "ticks": 43350,
+      "arrival_tick": 38681,
+      "retries": 0,
+      "rows": 11226,
+      "unused": 0,
+      "matched_sound_waits": 53,
+      "frontier": "00000000",
+      "spawn_tick": 40874,
+      "child_hp": 259,
+      "removal_order": [
+        11,
+        16,
+        2,
+        8,
+        3
+      ],
+      "credited_ticks": [
+        40395,
+        40913,
+        41526,
+        42163,
+        43047
+      ],
+      "first_absent_ticks": [
+        40428,
+        40955,
+        41559,
+        42205,
+        43089
+      ],
+      "net_defeats": 4,
+      "terminal_hp": 21,
+      "healing_tick": 43260,
+      "money": 3100,
+      "exit_open": false
+    },
+    "device_replay": {
+      "revision": "d51e34d02e94bdd89c1340c9e13ed27f65b5a334",
+      "profile": "--r102-standing 4",
+      "ticks": 42400,
+      "opening_updates_compared": 22144,
+      "room_inputs": 10276,
+      "matched_sound_waits": 53,
+      "scene_frames_presented": 42246,
+      "movie_frames_presented": 90,
+      "skipped_draws": 0,
+      "world_packets_submitted": 37048857,
+      "captured_presentations": 32,
+      "muted": true,
+      "terminal_room": "0102",
+      "frontier": "00000000",
+      "terminal_hp": 1,
+      "money": 3100
+    },
+    "remaining": [
+      "Check the R105 HUD afterimage and R102 transparency against the original effect paths.",
+      "Verify the fifth removal on device and the R102 exit, subsequent rooms, bosses and save continuity on the current source."
+    ]
+  },
+  "milestone_ed5f6a27": {
+    "date": "2026-12-17",
     "native_receipt_created_utc": "2026-12-17T05:58:59.976761+00:00",
     "full_verification_source": "ed5f6a27608070e15e6b19fe601f87a4003be500",
     "native_tests_passed": 446,
