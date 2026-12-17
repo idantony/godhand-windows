@@ -49,6 +49,19 @@ class CleanHeadTests(unittest.TestCase):
         self.root = private_repo(self, self.template)
         self.count = 0
 
+    @unittest.skipUnless(os.name == "nt", "Windows staging")
+    def test_compression_only_on_empty_staging(self):
+        folder = self.root.resolve() / 'staging'
+        folder.mkdir()
+        with patch.object(subprocess, 'run', side_effect=OSError) as run:
+            self.assertFalse(FREEZE.compress_staging(folder))
+            self.assertEqual(run.call_args.args[0][1:], ['/C', '/Q', str(folder)])
+            (folder / 'existing').write_bytes(b'keep')
+            with self.assertRaises(ValueError):
+                FREEZE.compress_staging(folder)
+            run.assert_called_once()
+            self.assertEqual((folder / 'existing').read_bytes(), b'keep')
+
     def test_fixture_copies_worktree_index_config_and_objects(self):
         for name in ('src/base.c', '.git/index', '.git/config', '.git/HEAD'):
             self.assertFalse((self.root / name).samefile(self.template / name))

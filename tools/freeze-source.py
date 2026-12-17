@@ -9,6 +9,8 @@ import datetime
 import hashlib
 import importlib.util
 import json
+import os
+import stat
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -171,9 +173,26 @@ def clean_head_inputs(project, raw_hashes=None):
                        borrowed_tracked_paths=borrowed)
 
 
+def compress_staging(staging):
+    """Set NTFS inheritance before copying any files or borrowing directories."""
+    if os.name != "nt" or not os.environ.get("SystemRoot"):
+        return False
+    if staging.resolve() != staging or any(staging.iterdir()):
+        raise ValueError("Expected an empty, local snapshot staging directory")
+    compact = Path(os.environ["SystemRoot"]) / "System32" / "compact.exe"
+    try:
+        result = subprocess.run([str(compact), "/C", "/Q", str(staging)], capture_output=True,
+                                creationflags=subprocess.CREATE_NO_WINDOW, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0 and bool(staging.stat().st_file_attributes & stat.FILE_ATTRIBUTE_COMPRESSED)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument("--compress", action="store_true",
+                        help="Request transparent NTFS compression on the new snapshot only")
     parser.add_argument("--clean-git-head", action="store_true",
                         help="Freeze exactly the current clean tracked authored HEAD; reject dirty/untracked inputs")
     parser.add_argument("--resources-from", type=Path, metavar="PROJECT",
@@ -348,6 +367,7 @@ def main():
     # final receipt are ready. A build launched early cannot see partial tools.
     destination.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=destination.name + '.freezing-', dir=destination.parent))
+    compressed = args.compress and compress_staging(staging)
     for parent in {(staging / name).parent for name in names}:
         parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(3):
@@ -376,6 +396,7 @@ def main():
             raise SystemExit("Borrowed junction did not resolve to its recorded source")
     receipt = {"created_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "source_project": str(PROJECT), "snapshot": str(destination),
+        "ntfs_compression_requested": args.compress, "ntfs_compression_set": compressed,
         "source_sha256": copied, "disc_baseline_sha256": baseline_digest,
         "game_data_and_tools": "Borrowed from E:, never copied into authored source",
         "status": "copied-exact-bytes; not-yet-built-or-tested"}
