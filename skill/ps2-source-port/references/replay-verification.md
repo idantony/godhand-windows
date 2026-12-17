@@ -26,6 +26,37 @@ Keep hot files on the project SSD. Check space during active development.
 Rotate only known build roots while idle, preserve input and proof files,
 and verify the fresh binaries and tests before archiving old objects.
 
+## Retiming a transition
+
+When an earlier battle ends sooner, measure the new last movement and
+scheduler tick at the exit. Locate the original transition in the input
+file. Preserve every row of the pause, including buttons on repeated
+movement indices. A room script can read these while the player is frozen.
+Verify that the two endpoints agree on the shift before moving the suffix.
+Preserve its gaps, trigger bytes, connected state, next room and subsequent
+input order. Keep boot movie polls and early audio waits unchanged. Adjust
+only the later waits whose timing was measured relative to the exit.
+
+Replay the retimed opening from a fresh launch, then compare every
+scheduler state of the longer run against this new reference. Also
+compare the paused inputs and transition state to the earlier successful
+exit. Check later room controls against the physical recording, count
+live player updates and record the first loss of control. A script may
+keep running for thousands of updates after a defeat.
+
+## Reproduce sound channel contention
+
+Trace the selected variation, channel group, priority, queue state,
+allocated voice and actor lifetime. A request made during a fade may
+start with a different gain from one already playing. Check the original
+mixing order around pitch selection, submission and actor release.
+An intermittent failure can depend on how quickly earlier native voices
+finish. Make a test audio output hold all channels busy. Try one more
+equal-priority request than the group can play and one more request than
+the queue accepts. Verify the next update, number of native submissions,
+random draws, gain changes and return of actor references. Keep both
+successful and failed examples of the original recording.
+
 ## Find the first change before adjusting controls
 
 Collect enemy updates well before an apparent RNG divergence. Compare

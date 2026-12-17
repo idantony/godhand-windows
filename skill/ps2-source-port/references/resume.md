@@ -1,5 +1,43 @@
 # God Hand — active native source-port checkpoint
 
+## Shorter R100 exit on cbac7f27, 2026-12-18
+
+Private cases below are in .work/verification/arena-dec15. Use source1908
+and cpu1908. Prefix 1902 on e33da3d6 stopped at 2CE588 on update 24189.
+The same inputs also passed on 1906 on that earlier build. The fixed
+three-channel and queue-overflow tests in r102_live_walk_variant_fixture
+reproduce the lost voice without depending on device timing. Compare
+check1904 / prefix-1904 / prefix-1910 in verified-prefixes-1908.json.
+Also retain prefix-1909, which uses the other final turn.
+
+On the shorter route, R100 Move 21837 at 24188 starts the pause. Shift
+the later 1653 rows and waits by 307, preserving all 161 repeated rows.
+The two button pulses in that pause and the state switch before the first
+wait matter. Verify with room-controls/test_r100_gate.py, r100_gate.py
+and verify_gate.py. Use the already retimed prefix-1909 or prefix-1910.
+The older, unretimed inputs are useful only for diagnosing the approach.
+A gate branch uses a move index in R105. The earlier prefix branch uses
+a scheduler tick in R100.
+
+Gate cases 1911, 1912 and 1913 all enter R003 at 24358 and R105 at 27167
+with first measured control at 27209. See their verified-transfer.json.
+The first two allow 530 live updates and the last allows 247. All three
+end in defeat. The alternate 1900 reached an unhandled rank-two EM00
+counter retake at 27554 on e33da3d6. Prioritize the R105 approach and
+confirm the native audio and render paths on each new stable recording.
+Keep earlier R101 evidence scoped to the revision that produced it.
+
+For quick R105 diagnosis, fast105-1920 captures a new admission from
+observed-1914. Compare fast105-1922 against gate-1911 using
+room-controls/compare_fast105.py 1911 1922. It matches all 1,199 states,
+530 inputs, 8,176 actor records and 1,198 roster updates after checking
+seven distinct owners and normalizing the handle base by 298. The older
+R105 fixture used 300. Use room-controls/fast105.py with a fresh numeric
+label, a gate1920-compatible build, limit 4482 and optional MOVE:PLAN
+edits. This branch inherits the W4.N16 edit at Move 22042. A terminal
+scheduler tick has no following pad sample. observe_live_gate.py uses
+strictly earlier inputs for a bounded live recording.
+
 ## R100 control branches on bee94aca, 2026-12-18
 
 - In .work/verification/arena-dec15, source1843 and cpu1843 identify
