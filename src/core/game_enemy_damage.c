@@ -1455,7 +1455,16 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
- if(!half(p+0x54a)&&word(p+0x2f4)==0x701&&balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p))return 1;
+ if(!half(p+0x54a)&&word(p+0x2f4)==0x701){
+    if(balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p))return 1;
+    /* 20B798 may restart 0701 on the first lethal Take of a get-up. */
+    if(word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
+       word(p+0x17ac)<=half(p+0x548)&&p[0x17c3]<=1&&
+       enemy->motion.motion.flags==2u*p[0x17c3]&&
+       gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)&&
+       gh_enemy_entry_has_exchange_item(&enemy->entry)&&
+       exchanged_grounded_rise(enemy,p,0x701))return 1;
+ }
  if(!half(p+0x54a))
     return word(p+0x2f4)==0x701&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
        !p[0x622]&&!word(p+0x6ec)&&word(p+0x17b4)==12&&
@@ -2079,6 +2088,10 @@ static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p
     !card_behavior(p,0x04200002u)||!owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned flags=half(p+0x3ac),status=word(p+0x16d4);
+ /* After the 20D398 refund the issued clip still belongs to the
+  * approach, even though 7000 replaced its action. */
+ if(balcony&&word(p+0x16d0)==0x04200002u&&status==0x08000000u&&!flags&&
+    (arena_motion_sample(m,p,0x98,10,0,0)||default_6c_sample(m,p)||em27_stride_sample(m,p,0,1)))return 1;
  /* 20D398 can preempt 21A538, including the six-interval 6B8/6C0. */
  if(balcony)return m->blend_frames==10&&!(flags&~0x8d0u)&&(status&~0x400u)==0x08000000u&&
     (md0_attack_sample(m,p,0x11500,0,flags)||md0_attack_sample(m,p,0x11600,0,flags)||balcony_grab_interrupt(m,p));
@@ -5842,7 +5855,8 @@ static gh_actor_motion_status counter_cue_00274238(
     }else if(domain==COUNTER_EM27_GUARD){
         if(model->motion_owner!=motion||
            !((rank==3||rank==5)?(gh_enemy_entry_model_is_r103_balcony(model)||street_card_owner(model)):
-             rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
+             (rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
+             (rank==2&&gh_enemy_entry_model_is_r103_balcony(model)))||
            !(word(entry->object.view.bytes+0x16d0)&0x2000u))return stop(frontier,0x274238);
     }else if(domain!=COUNTER_ORDINARY||!ordinary_counter_model(model))
         return stop(frontier,0x274238);
@@ -5994,6 +6008,12 @@ static int balcony_attack_queued(const gh_enemy_actor *enemy,const uint8_t *p)
         m->sequence_time==0&&owned_reaction_invocation(enemy)&&arena_motion_sample(m,p,0x98,10,0,0);
 }
 
+static int balcony_approach_sample(const gh_actor_motion *m,const uint8_t *p,unsigned action)
+{
+    return (action==0x10000u&&arena_motion_sample(m,p,0x98,10,0,0))||
+        (action==0x16c00u&&default_6c_sample(m,p))||em27_stride_sample(m,p,action,0);
+}
+
 /* 20A7D0 admits selector two from rank two. The exchange retains the
  * original EM04 clips. The 3AC interval determines the Give12 power. */
 static int balcony_rank_two_sample(const gh_enemy_actor *enemy,const uint8_t *p,unsigned flags)
@@ -6001,10 +6021,16 @@ static int balcony_rank_two_sample(const gh_enemy_actor *enemy,const uint8_t *p,
     const gh_actor_motion *m=&enemy->motion.motion;
     const unsigned action=word(p+0x2f4),status=word(p+0x16d4);
     if(p[0x17c3]>1||!owned_reaction_invocation(enemy))return 0;
+    if(action==0x10d01u)return exchanged_grounded_rise(enemy,p,action);
+    if(action==0x10101u&&card_behavior(p,0x04200082u)){
+        const float timer=number(p+0x17cc);
+        return isfinite(timer)&&timer>0&&status==0x08000000u&&
+            front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
+    }
+    if(action==0x10f01u)return card_stun_interval(enemy,p);
     if(word(p+0x16d0)==0x04200402u)
         return status==0x08000000u&&!flags&&
-            ((action==0x10000u&&arena_motion_sample(m,p,0x98,10,0,0))||
-             em27_stride_sample(m,p,action,0)||balcony_attack_queued(enemy,p));
+            (balcony_approach_sample(m,p,action)||balcony_attack_queued(enemy,p));
     if(!card_behavior(p,0x04200002u)&&
        !(word(p+0x16d0)==0x04300002u&&(action==0x11500u||action==0x11600u)&&(flags&0x100u)))return 0;
     if(action==0x1010800u&&status==0x08000001u)
@@ -6031,13 +6057,20 @@ static int balcony_counter_source(const gh_enemy_actor *enemy,const gh_title_pla
     if(action==0x10101)return front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
     if(effect==7)return 0;
     if(action==0x14b00)return balcony_grab_interrupt(m,p);
+    if(!flags&&word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
+       balcony_approach_sample(m,p,action))return 1;
     return (action==0x11500||action==0x11600)&&md0_attack_sample(m,p,action,0,flags);
 }
 
 /* Both 430E30 (Give07) and 430E5C (Give12) select 20B05C on this body.
  * The square can land during the 39C guard it just triggered. At ranks three and five
  * 20B140 may clear 173C before a suspended 7C call is resumed. */
-static int high_rank_em27_guard_strike(const gh_enemy_actor *enemy,const gh_title_player_view *player,int resumed)
+static int em27_uses_guard_clip(const gh_actor_model *model,unsigned rank)
+{
+    return rank==3||rank==5||(rank==2&&gh_enemy_entry_model_is_r103_balcony(model));
+}
+
+static int em27_guard_strike(const gh_enemy_actor *enemy,const gh_title_player_view *player,int resumed)
 {
     const uint8_t *p=enemy->entry.object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
@@ -6060,13 +6093,14 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const int md1=entry->request.dependency_kind==0x203;
     if(word(p+0x564)==0x227&&half(body->bytes+0x46)==7){
         const unsigned power=word(body->bytes+0x4c);
-        return (rank==3?high_rank_em27_guard_strike(enemy,player,resumed):
+        return (rank==3?em27_guard_strike(enemy,player,resumed):
             (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_square(enemy,body,player,resumed))&&
             word(p+0x17b4)==power&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>power?saved-power:0);
     }
     if(word(p+0x564)==0x227)
-        return ((rank==3||rank==5)?high_rank_em27_guard_strike(enemy,player,resumed):
+        return (em27_uses_guard_clip(&entry->initialize.model.model,rank)?
+            em27_guard_strike(enemy,player,resumed):
             (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed))&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
@@ -7418,8 +7452,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
-    const int em27_guard=dependency==0x227&&((rank==3||rank==5)?((triangle||(rank==3&&effect==7))&&
-        high_rank_em27_guard_strike(enemy,player,0)):
+    const int em27_guard=dependency==0x227&&(em27_uses_guard_clip(&enemy->entry.initialize.model.model,rank)?
+        ((triangle||(rank==3&&effect==7))&&em27_guard_strike(enemy,player,0)):
         (rank==1||r105_second_rank)&&((triangle&&r105_guard_kick(enemy,body,player,0))||
          (effect==7&&r105_guard_square(enemy,body,player,0))));
     const int r105_pressure=r105_second_rank&&(r105_square||expired_em27||em27_guard||interrupted_kick||em27_kick);
@@ -8090,8 +8124,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             registered_default_contact_owner(enemy,p,effect)&&unarmed_rise_sample(enemy,p);
         /* 43103C selects 20B644 for the same exchanged 227 during
          * the 358/368 grounded interval. Check the EM04 Take first. */
-        const int balcony_rise=balcony_strike&&triangle&&gh_enemy_balcony_strike_post(enemy,player)&&
-            exchanged_grounded_rise(enemy,p,0x10d01);
+        const int balcony_rise=balcony_strike&&triangle&&saved_hp<=half(p+0x548)&&
+            word(body->bytes+0x4c)==12&&exchanged_grounded_rise(enemy,p,0x10d01);
         const int heated_fall=balcony_heat_kick&&card_triangle&&flags==0x218&&
             word(p+0x2f4)==0x10701u&&exchanged_stunned_ground_sample(enemy,p,0);
         const int grounded_kick=(exchange_rise||unarmed_rise||balcony_rise||heated_fall||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&

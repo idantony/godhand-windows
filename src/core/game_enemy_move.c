@@ -5524,7 +5524,16 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_balcony_unarmed(s,p)&&positive_hp(p)&&
         (word(p+0x17b4)==12||word(p+0x17b4)==24)&&
         word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&registered_em27_triangle_rear_call(s,p);
-    const int arena_em27=r101_arena_em27(enemy->b.entry.work,p)||r103_balcony_movement(s,p)||
+    /* 257E64 calls 262AA8 on SEQ bit 10 of the same issued get-up.
+     * The exchanged MD0 still carries the Take that knocked it down. */
+    const int balcony_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
+        registered_balcony_unarmed(s,p)&&registered_em00_getup_motion(s)&&
+        p[0x17c3]<=1&&(half(p+0x3ac)&0x10u)&&
+        (word(p+0x2f4)==0x10d01||(word(p+0x2f4)==0x800&&
+         card_attack_ended(s->runtime.motion,p,s->runtime.motion->motion.frames,0x10)))&&
+        positive_hp(p)&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
+        s->runtime.motion->flags==2u*p[0x17c3];
+    const int arena_em27=r101_arena_em27(enemy->b.entry.work,p)||r103_balcony_movement(s,p)||balcony_rise||
         balcony_retry||balcony_front||balcony_rear||
         balcony_guard||balcony_tail||(s->substate67_stage==169&&balcony_attack_sample(s,p));
     /* The gate actors keep their approach route after the override timer
