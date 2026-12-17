@@ -36,7 +36,7 @@ static void test_reaction_triangle(gh_room_pools *pools)
  const int rounds[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
  const uint16_t rooms[]={0x100,0x101,0x200};
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
- for(unsigned room=0;room<3;++room)for(unsigned round=0;round<4;++round)for(unsigned mode=0;mode<11;++mode){
+ for(unsigned room=0;room<3;++room)for(unsigned round=0;round<4;++round)for(unsigned mode=0;mode<16;++mode){
   uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},save[0x1f8]={0};gh_game_title_player player={0};gh_boot_work work={0};
   C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));player.view.alias_f0=raw+0xb0;
   memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,17);const gh_game_mt random=init->random;
@@ -46,7 +46,15 @@ static void test_reaction_triangle(gh_room_pools *pools)
   put(save+0x1f4,mode==3?2:1);
   if(mode==5)raw[0x623]=1;
   if(mode==7||mode==10)raw[0x624]=1;
-  if(mode==8)put((uint8_t *)&work+8,2);
+  if(mode==8||mode>=11){
+   /* Recovering with R2 and a buffered attack. Check the threshold,
+    * the already-active bypass and unrelated fresh edges separately. */
+   put((uint8_t *)&work+8,mode==14?1:mode==15?4:mode==13?0x82:2);
+   put(init->heat+4,mode==11?0x42ee0000u:0x42f00000u);
+   put(init->heat+12,0x42f00000u);put(init->heat+0x14,9);
+   init->heat[0x10]=(uint8_t)(mode==12);
+   if(mode==13){raw[0x621]=3;raw[0x624]=1;save[0xa8]=2;put(raw+0x2f4,0x01010401u);}
+  }
   if(mode==10)save[0xa8]=2;
   gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
    .current_player=&player.view,.auxiliary_bindings_known=1,.save={mode==9?NULL:save,mode==9?0:sizeof(save)}},
@@ -54,7 +62,14 @@ static void test_reaction_triangle(gh_room_pools *pools)
   gh_player_idle_input call={0};int result=17;
   C(!fesetround(rounds[round]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);const int exceptions=fetestexcept(FE_ALL_EXCEPT);
   gh_player_frame_status status=gh_game_player_reaction_input_active_00123acc(&call,&b,&result);
-  if(mode==4||mode==6||mode==8){
+  if(mode==8||mode==13){
+   C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0x800&&
+     w(init->heat+0x14)==1&&!init->heat[0x10]&&(w(raw+0x15f4)&0x400u));
+   if(mode==13)C(raw[0x621]==3&&raw[0x624]==1&&save[0xa8]==2);
+  }else if(mode==11||mode==12){
+   C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x00010101&&
+     w(init->heat+0x14)==(mode==11?0u:9u)&&init->heat[0x10]==(mode==12));
+  }else if(mode==4||mode==6||mode==14||mode==15){
    C(status==(mode==4?GH_PLAYER_FRAME_ARGUMENT:GH_PLAYER_FRAME_UNSUPPORTED)&&
      call.frontier==(mode==6?0x123f44u:0x123accu)&&result==17&&w(raw+0x2f4)==0x00010101);
    const uint32_t flags=w(raw+0x15f4);const unsigned phase=call.phase;
@@ -69,7 +84,7 @@ static void test_reaction_triangle(gh_room_pools *pools)
     !memcmp(&random,&init->random,sizeof(random))&&fegetround()==rounds[round]&&fetestexcept(FE_ALL_EXCEPT)==exceptions);
  }
  C(!fesetround(FE_TONEAREST));free(init);
- puts("PASS actual hurt SEQ50 buffered Triangle mode1: exhausted/no-save return0, new-set/under-limit/SEQ20 attack, strict other inputs and suffix retry, unchanged HP/cooldown/MT and4FEnv across3 rooms");
+ puts("PASS actual hurt SEQ50 buffered Triangle mode1: fresh R2 release and fallback, exhausted/no-save return0, new-set/under-limit/SEQ20 attack, strict other inputs and suffix retry, unchanged HP/cooldown/MT and4FEnv across3 rooms");
 }
 
 static gh_player_init_status strike_bind(void *opaque,const gh_player_motion_request *motion,uint32_t *pc)

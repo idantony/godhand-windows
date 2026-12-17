@@ -277,9 +277,10 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  }
  if(mode==REACTION_INPUT&&!s->phase){
   if(!(h(p+0x3ac)&0x10u))return fail(s,0x123acc,GH_PLAYER_FRAME_ARGUMENT);
-  /* Original123ACC keeps the same buffered Triangle dispatch as mode0;
-   * the existing123F44 service supplies mode1's combo/SEQ20 readiness. */
-  if(w(work+8)&7u)
+  /* 123AB8 admits recovery on SEQ10. 123AE0 then checks fresh R2
+   * before the buffered R1 and face buttons, just as it does on dodge.
+   * Phase 4 keeps the activation check and its 2A9BC0 latch together. */
+  if(w(work+8)&5u)
    return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
   s->phase=4;
  }
