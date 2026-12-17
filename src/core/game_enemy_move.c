@@ -5575,6 +5575,9 @@ static int registered_em27_attack_sample(const gh_enemy202_move *s,const uint8_t
     return r&&m->motion.frames==r->frames&&completed_interval_sample(m,p,r->intervals);
 }
 
+enum { MELEE_FOLLOWUP_STAGE=169, GRAB_FOLLOWUP_STAGE=180 };
+static int registered_md2_followup_sample(const gh_enemy202_move *,const uint8_t *);
+
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
 {
     if(invalid_registered_motion_witness(s))return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -5636,7 +5639,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int arena_em27=r101_arena_em27(enemy->b.entry.work,p)||r103_balcony_movement(s,p)||balcony_rise||
         (word(p+0x564)==0x227&&registered_em27_default_idle(s,p))||
         balcony_retry||exchanged_front||balcony_rear||
-        balcony_guard||balcony_tail||(s->substate67_stage==169&&registered_em27_attack_sample(s,p));
+        balcony_guard||balcony_tail||(s->substate67_stage==MELEE_FOLLOWUP_STAGE&&registered_em27_attack_sample(s,p));
     /* The gate actors keep their approach route after the override timer
      * expires. 262AA8 then proceeds to the ordinary attack checks. */
     const uint32_t home_mode=word(p+0x16c4);
@@ -5755,7 +5758,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         registered_em0a_recovery_tail(s,p)&&completed_interval_sample(s->runtime.motion,p,2)&&
         completed_registered_motion_call(s,0,10,s->runtime.motion->flags)&&
         (s->runtime.motion->flags&~2u)==0;
-    const int md2_owner=md2_rise||md2_after_rise||md2_square||md2_counter||registered_em0a_locomotion_choice(s,p)||
+    const int md2_owner=md2_rise||md2_after_rise||md2_square||md2_counter||
+        registered_md2_followup_sample(s,p)||registered_em0a_locomotion_choice(s,p)||
         (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em0a_locomotion_owner(s,p)&&
          registered_em0a_front_reaction(s,p)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3]));
     if(dependency!=0x20a||(room!=0x100&&!gate_em0a&&!arena_em0a&&!md2_owner))
@@ -12625,10 +12629,21 @@ static int registered_unarmed_em0a_grab(const gh_enemy202_move *s,const uint8_t 
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&bound_attack_pair(s,rows,1);
 }
 
+typedef struct {uint16_t row,frames,intervals;} md2_attack_track;
+static const md2_attack_track *bound_em0a_melee_track(const gh_enemy202_move *s)
+{
+    static const md2_attack_track tracks[]={
+        {0x93c,58,4},{0x8d8,91,6},{0x918,54,4},{0x8cc,61,5},
+        {0x924,71,4},{0x930,105,4},{0x8f0,51,4},{0x8e4,77,7}
+    };
+    for(size_t i=0;i<sizeof(tracks)/sizeof(*tracks);i++)
+        if(bound_attack_pair(s,&tracks[i].row,1))return &tracks[i];
+    return NULL;
+}
+
 static int bound_em0a_melee_pair(const gh_enemy202_move *s)
 {
-    static const uint16_t rows[]={0x93c,0x8d8,0x918,0x8cc,0x924,0x930,0x8f0,0x8e4};
-    return bound_attack_pair(s,rows,sizeof(rows)/sizeof(rows[0]));
+    return bound_em0a_melee_track(s)!=NULL;
 }
 
 static int registered_unarmed_em0a_attack(const gh_enemy202_move *s,const uint8_t *p)
@@ -12648,6 +12663,35 @@ static int registered_unarmed_em0a_attack(const gh_enemy202_move *s,const uint8_
     const uint16_t flags=s->runtime.motion->original_call.flags;
     return !(flags&~2u)&&registered_motion_invocation(s,0,10,flags,0,1)&&
         bound_em0a_melee_pair(s);
+}
+
+/* 21FC4C checks the bit from the completed sample before calling
+ * 262AA8 again. Use the sequence bound at 21F658, even if rank has
+ * changed. Each pair retains its own interval track. */
+static int registered_md2_followup_sample(const gh_enemy202_move *s,const uint8_t *p)
+{
+    /* 235D04 takes the same selector after a missed C5C grab.
+     * Its timer check precedes the SEQ 10 window at frame 85. */
+    if(s->pending_ai_pc==0x234d30&&s->substate67_stage==GRAB_FOLLOWUP_STAGE){
+        const float timer=number(word(p+0x17cc));
+        if(half(p+0x3ac)!=0x10||!isfinite(timer)||timer>0||p[0x17c3]>1||
+           !registered_unarmed_em0a_grab(s,p)||!registered_em0a_locomotion_owner(s,p)||
+           !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
+        /* 2705D8 can clear the action before 235D04 reads the last SEQ sample. */
+        const gh_actor_motion *m=s->runtime.motion;
+        const unsigned action=word(p+0x2f4);
+        if(action!=0x14b00&&(action||!s->state71_exit||!card_attack_ended(m,p,108,0x10)))return 0;
+        return m->motion.frames==108&&m->sequence_time>=85&&m->sequence_time<108&&
+            completed_interval_sample(m,p,4);
+    }
+    if(s->pending_ai_pc!=0x21a538||s->substate67_stage!=MELEE_FOLLOWUP_STAGE||
+       word(p+0x2f4)!=0x11500||!(half(p+0x3ac)&0x10u)||p[0x1864]||
+       p[0x17c3]>1||!registered_unarmed_em0a_attack(s,p)||
+       !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
+    const gh_actor_motion *m=s->runtime.motion;
+    const md2_attack_track *track=bound_em0a_melee_track(s);
+    return track&&m->motion.frames==track->frames&&m->sequence_time>=0&&
+        m->sequence_time<track->frames&&completed_interval_sample(m,p,track->intervals);
 }
 
 /* Original21A654 default selector for registered unarmed MD0. The phase1
@@ -12715,7 +12759,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     if(invalid_registered_motion_witness(s))return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
     enum { SELECT_ATTACK=160, OPEN_ATTACK, TRACK_ATTACK, STEP_ATTACK,
         ATTACK_ROTATION, ATTACK_TRANSLATION, FINISH_ATTACK, CHOOSE_REVERSE, ATTACK_EFFECT,
-        ATTACK_FOLLOWUP };
+        ATTACK_FOLLOWUP=MELEE_FOLLOWUP_STAGE };
     const gh_enemy_move_actor *runtime=&s->runtime;
     gh_actor_motion *motion=runtime->motion;
     gh_game_init_state *init=runtime->entry->b.init;
@@ -14677,7 +14721,7 @@ gh_actor_motion_status gh_enemy202_move_bind_player_grab(gh_enemy202_move *s,
 
 static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { OPEN_MOTION=170, ADVANCE_OFFSET, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, FINISH, GRAB_SOLID, GRAB_PLAYER, TAIL };
+    enum { OPEN_MOTION=170, ADVANCE_OFFSET, TURN, SAMPLE, CHOOSE, ROTATE, TRANSLATE, FINISH, GRAB_SOLID, GRAB_PLAYER, TAIL=GRAB_FOLLOWUP_STAGE };
     gh_enemy_actor *enemy=s->enemy;
     const gh_enemy_move_actor *runtime=&s->runtime;
     gh_actor_motion *motion=runtime->motion;

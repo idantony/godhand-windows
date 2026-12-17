@@ -139,6 +139,41 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   }
   C(!memcmp(&init->random,&expected,sizeof(expected)));
  }
+ /* 21FC4C reads the completed interval on both SEQs. A stale 10
+  * one frame before the boundary must not start another action. */
+ static const struct {unsigned row,first;} follow[]={
+  {0x8cc,39},{0x8d8,66},{0x8e4,61},{0x8f0,46},
+  {0x918,40},{0x924,51},{0x930,88},{0x93c,40},{0xc5c,85}
+ };
+ for(unsigned j=0;j<sizeof(follow)/sizeof(follow[0]);j++)
+ for(unsigned alt=0;alt<2;alt++)
+ for(unsigned scenario=0;scenario<(follow[j].row==0xc5c?5u:2u);scenario++){
+  const int exited=scenario>=2,bad=scenario==1||scenario>2;
+  init->random=expected;memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  const int grab=follow[j].row==0xc5c;
+  const unsigned action=exited?0:grab?0x14b00:0x11500;
+  release=(turn_release_probe){0};put(p+0x2f4,action);p[0x17c3]=(uint8_t)alt;put(p+0x17cc,0);
+  gh_actor_motion_call bind={0};
+  const unsigned slot=follow[j].row;
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+slot),
+    word(r.bytes+slot+4+4*alt),0,10,2*alt,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(4u<<16)|148u);put(p+0x6ec,0);put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000400);
+  put(p+0x1734,0x3f800000);put(p+0x16c0,0);put(p+0x618,0x40800000);put(p+0x760,0);
+  put(p+0x3ac,0x10);p[0x1864]=0;put(raw+0x15f4,0);
+  m->sequence_time=exited?106.5f:(float)(follow[j].first-bad);m->sequence_window=0;
+  m->step_dt=1;p[0x436]=exited&&scenario!=3;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){exited?107.f:m->sequence_time+1},4);
+  gh_enemy202_move move={.stage=10,.dispatch_pc=0x20f3c0,
+    .pending_ai_pc=grab?0x234d30:0x21a538,.substate67_stage=grab?180:169,
+    .state71_exit=exited&&scenario!=4};
+  int status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+  if(move.frontier!=(bad?0x262aa8u:0x26ef60u))
+   fprintf(stderr,"NORTH_TAIL row%X alt%u scenario%u status%d pc%X state%X stage%u\n",
+    slot,alt,scenario,status,move.frontier,word(p+0x2f4),move.substate67_stage);
+  C(status&&move.frontier==(bad?0x262aa8u:0x26ef60u)&&
+    word(p+0x2f4)==(bad?action:0x8900u)&&!memcmp(&init->random,&expected,sizeof(expected)));
+ }
  /* A kick lands before bit 100. Authenticate the actual published
   * player Take, the interrupted wide kick and the single 24DD3C draw. */
  memcpy(p,saved,actor->view.size);init->random=expected;
