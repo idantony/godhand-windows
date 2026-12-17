@@ -3965,10 +3965,23 @@ static int equipped_resource_matches(const gh_enemy202_move *s)
         gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model);
 }
 
+static float substate6_limit_squared(uint32_t rank,unsigned heat)
+{
+    const unsigned near_rank=heat<3?heat:3;
+    return rank>5?121.0f:rank>=3?49.0f:rank<near_rank?2.25f:16.0f;
+}
+
 /* The attached 227 selector consumes the same completed C1 as the
  * approach. Variant two rolls the side only at entry, never on retry. */
 static int em27_equipped_approach_call(const gh_enemy202_move *s,const uint8_t *p)
 {
+    /* 213C74 can set idle before 213E58 runs the attack selector.
+     * The attached walk C1 remains live until the next dispatch. */
+    if(s->pending_ai_pc==0x213710&&s->substate67_stage==79&&!word(p+0x2f4)){
+        const unsigned heat=heat_category(s);
+        return heat&&number(word(p+0x618))<substate6_limit_squared(word(p+0x16d8),heat)&&
+            bound_recovery_row(s,0x4b8);
+    }
     if(p[0x2f6]!=1)return 0;
     const unsigned variant=p[0x2f7];
     switch(s->pending_ai_pc){
@@ -8332,9 +8345,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     if(s->substate67_stage==78){
         const unsigned heat=heat_category(s);
         if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
-        const uint32_t rank=word(p+0x16d8),near_rank=heat<3?heat:3;
-        const float limit=rank>5?121.0f:rank>=3?49.0f:rank<near_rank?2.25f:16.0f;
-        if(distance<limit){
+        if(distance<substate6_limit_squared(word(p+0x16d8),heat)){
             gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
             if(status)return status;
         }

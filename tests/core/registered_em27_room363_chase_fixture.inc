@@ -55,6 +55,26 @@ static int check_registered_em27_room363_chase(gh_enemy_actor *enemy,gh_om_objec
   CHECK(!gh_enemy202_move_00208be0(&retry,enemy,&player->view,elf,elf_size)&&retry.original_returned&&
     !retry.substate67_motion.active&&motion->original_call.motion_offset==issued.motion_offset&&
     !memcmp(&expected,&init->random,sizeof(expected)));
+  if(approach){
+   /* At rank three the first comparison is strict. Crossing it runs
+    * 2705D8 and 262AA8 in the same update on the already issued walk. */
+   memcpy(p+0x16d8,&(uint32_t){3},4);p[0x1864]=0;
+   for(unsigned inside=0;inside<2;inside++){
+    memcpy(p+0x618,&(float){inside?48.0f:49.0f},4);
+    gh_enemy202_move tail={0};
+    CHECK(!gh_enemy202_move_bind_opacity(&tail,opacity)&&!gh_enemy202_move_bind_navigation(&tail,navigation)&&
+     !gh_enemy202_move_bind_player_aux_698(&tail,NULL)&&!gh_enemy202_move_bind_impact(&tail,effects));
+    tail.stage=10;
+    const unsigned remaining=word(p+0x5f0);
+    status=gh_enemy202_move_00208be0(&tail,enemy,&player->view,elf,elf_size);
+    if(status)fprintf(stderr,"attached walk tail pc%X substage%u action%X\n",
+        tail.frontier,tail.substate67_stage,word(p+0x2f4));
+    CHECK(!status&&tail.original_returned&&tail.pending_ai_pc==0x213710&&
+      word(p+0x2f4)==(inside?0u:0x10600u)&&word(p+0x5f0)+1==remaining&&
+      !tail.substate67_motion.active&&motion->original_call.motion_offset==issued.motion_offset&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
+  }
  }
  init->random=random;
  /* The turn, pursuit and sidestep tails all need the original release flag.
