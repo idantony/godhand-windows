@@ -7817,8 +7817,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         guard_motion->sequence_time<guard_motion->motion.frames&&
         gh_enemy_entry_model_has_registered_resource(guard_motion->b.model)&&
         owned_reaction_invocation(enemy)&&arena_motion_sample(guard_motion,p,0x39c,3,1,0xc0);
+    /* 20B140 probes the retained selector. At rank two 20B160 skips
+     * the extra timer roll, including an unarmed MD0 already in 69. */
+    const int active_em00_retake=opening_move==0x01016900u&&dependency==0x200&&
+        enemy->entry.initialize.model.occurrence==0&&word(p+0x16d0)==0x04202402u&&
+        half(p+0x3ac)==0xc0&&!enemy->timers.held&&!enemy->timers.loose;
     const int rank2_counter_retake=rank==2&&effect==7&&
-        ((opening_move==0x01016900u&&dependency==0x202&&enemy->entry.initialize.model.occurrence==4)||approach_guard)&&
+        ((opening_move==0x01016900u&&dependency==0x202&&enemy->entry.initialize.model.occurrence==4)||
+         active_em00_retake||approach_guard)&&
         registered_default_contact_owner(enemy,p,effect)&&registered_default_counter_owner(enemy,body,player);
     /* 20A7D0 and 20CEC4 share the recipient's selector and rank.
      * Authenticate its Take before using the rank-two profile. */

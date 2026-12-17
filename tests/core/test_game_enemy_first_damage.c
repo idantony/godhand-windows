@@ -5458,7 +5458,7 @@ static int check_registered_counter_retake(gh_enemy_actor *enemy,gh_game_title_p
  gh_actor_model *model=&enemy->entry.initialize.model.model,*identity=model->native_identity;
  const gh_motion_sound_consumer sound=enemy->motion.motion.b.sound;void *context=enemy->motion.motion.b.sound_context;
  for(unsigned receiver_variant=0;receiver_variant<2;++receiver_variant)
- for(unsigned test=0;test<22;++test){
+ for(unsigned test=0;test<24;++test){
   memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
   memcpy(body->bytes,saved_body,sizeof(saved_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));
   model->native_identity=identity;init->heat[0x10]=0;
@@ -5486,15 +5486,19 @@ static int check_registered_counter_retake(gh_enemy_actor *enemy,gh_game_title_p
   if(test==19)memcpy(p+0x2f4,&(uint32_t){0x03000600},4);
   if(test==20)memcpy(e+0x16d0,&(uint32_t){0x04202602},4);
   if(test==21)memcpy(e+0x3ac,&(uint16_t){4},2);
+  const int rank2=test==14||test>=22;
+  if(test==22)memcpy(e+0x3ac,&(uint16_t){0x100},2);
+  if(test==23)e[0x17b9]=0;
+  const unsigned rank=rank2?2:1;
   gh_game_mt_seed_0030f2b0(&init->random,77);gh_game_mt expected=init->random;
   opening_counter_sound cue={.model=enemy->motion.motion.b.model,.actor=&enemy->entry.object.view};
   enemy->motion.motion.b.sound=opening_counter_cue;enemy->motion.motion.b.sound_context=&cue;
   gh_enemy202_hit_call call={0};uint32_t pc=0;
-  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==14?2:1,&pc);
-  if(test>=4&&test!=10&&test!=19&&test!=20){
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc);
+  if(test>=4&&test!=10&&test!=19&&test!=20&&!(test==14&&receiver_variant)){
    if(!status||cue.attempts||memcmp(&expected,&init->random,sizeof(expected)))fprintf(stderr,"registered retake reject case%u status%d pc%08X cue%u RNG%u/%u\n",test,status,pc,cue.attempts,init->random.index,expected.index);
    CHECK(status&&!cue.attempts&&!memcmp(&expected,&init->random,sizeof(expected)));
-   CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,test==14?2:1,&pc)&&
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&
      !cue.attempts&&!memcmp(&expected,&init->random,sizeof(expected)));continue;
   }
   if(test==1||test==2){
@@ -5502,12 +5506,12 @@ static int check_registered_counter_retake(gh_enemy_actor *enemy,gh_game_title_p
      word(e+0x173c)==timer&&!cue.attempts&&!memcmp(&expected,&init->random,sizeof(expected)));
   }else{
    uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-   CHECK(status&&pc==0x2cba48&&call.phase==33&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
+   CHECK(status&&pc==0x2cba48&&call.phase==(rank2?54:33)&&cue.attempts==1&&word(e+0x2f4)==0x01006900&&
      death_half(e+0x54a)==37&&word(e+0x17ac)==37&&word(e+0x173c)==timer&&
      !memcmp(&expected,&init->random,sizeof(expected)));
    if(test==3){memcpy(e+0x54a,&(uint16_t){36},2);memcpy(e+0x17ac,&(uint32_t){1},4);}
    memcpy(p+0x5e8,&(uint32_t){0},4);CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!pc&&call.phase==5&&
+   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,rank,&pc)&&!pc&&call.phase==5&&
      !call.reacted&&cue.attempts==2&&death_half(e+0x54a)==(test==3?36:37)&&
      word(e+0x173c)==timer&&word(e+0x17c4)==UINT32_MAX&&!death_half(e+0x17c8)&&
      e[0x17bf]==draw%3u&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -5517,7 +5521,7 @@ static int check_registered_counter_retake(gh_enemy_actor *enemy,gh_game_title_p
  memcpy(e,saved,enemy->entry.object.view.size);memcpy(p,saved_player,player->view.size);
  memcpy(body->bytes,saved_body,sizeof(saved_body));memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=saved_random;
  free(saved);free(saved_player);
- puts("PASS registered EM00 counter69 re-Take actual7/4/100, published owner vs later skill10/0, HP33->37 before cue, exact173C41C660B8 retained,1+1MT, paused HP not restored twice, zero/negative timer6F without MT;15 unverified profiles remain stopped");return 0;
+ puts("PASS registered EM00 counter69 re-Take actual7/4/100, published owner vs later skill10/0, HP33->37 before cue, exact173C41C660B8 retained,1+1MT, paused HP not restored twice, zero/negative timer6F without MT;rank-two active MD0 and stale selector/sequence checks");return 0;
 }
 
 static int check_registered_counter_move(gh_enemy_actor *enemy,gh_game_title_player *player,
