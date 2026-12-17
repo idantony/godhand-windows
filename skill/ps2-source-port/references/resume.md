@@ -1,5 +1,41 @@
 # God Hand — active native source-port checkpoint
 
+## R100 landing and R101 route boundary, 2026-12-18
+
+The private records below are in .work/verification/arena-dec15 under
+the project root. Check current_milestone separately for public evidence.
+
+- direct1653 on 17f42c85 completed New Game to tick 67202 with 67045
+  scenes, 90 movie frames, 33700 consumed inputs and 92 audio waits.
+  All 117 world/composite pairs have checked files. Against direct1557,
+  22 of the 31 shared pairs are identical. Eight differences precede
+  the first pad change at scene 66291. Inspect the door at 61730 and
+  clothing at 66269. A cause has yet to be established.
+- 1d32713a covers the 75-power 221 strike. 846fcf14 checks 1C28 before
+  takeoff and validates the four 21867C landings. cabe442a scans verified
+  empty directory spans. Frozen source1782 passed 446 native checks and
+  eleven Windows builds. See milestone1782.json and both windows1782b
+  and windows1782c. The first Windows link conflicted with a live probe.
+  Always launch the archived executable after checking its receipt.
+- Run room-controls/r101-north-combo.py short proof1782A street to
+  check 2170 diagnostic updates, 6072 through 8241. Player HP is 4 and
+  221 HP is 156. The attempted New Game room-street1782 died in R100
+  and left its audio tape incomplete. Do not promote this result.
+- The private room-controls/r100-prefix-test.py takes a fresh label,
+  frozen build number and optional last tick before 24649. Compare
+  prefix-1786 (1653) with prefix-1785 (1782). Stamp 255 first moves
+  differently at 12419. The random index diverges briefly at 12724.
+  At 18367 the player takes extra damage and dies at 19366. The one-line
+  diagnostic check1787 restored the earlier behavior through 12764.
+  The supplied boot ELF clears S2 in the delay slots at 218594 and
+  2185F4. Keep the corrected 220 behavior when revisiting the controls.
+  Only 221 bypasses the draw and retains the previous side there.
+- For profiling see fixture-north1776A and fixture-build-check1776.
+  The enemy directory is sparse. The first library comparison was
+  slower than the original. On the same 9278 updates compare 1777
+  with 1779, then 1781 with 1780. Check all trace hashes within pairs.
+  Sound node counts differ across pairs at the first room transition.
+
 ## R101 street grabs and recovery, 2026-12-18
 
 - The cases below are private CPU diagnostics in the project drive's

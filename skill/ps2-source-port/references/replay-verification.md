@@ -1,5 +1,22 @@
 # Replay verification
 
+## Find the first change before adjusting controls
+
+Collect enemy updates well before an apparent RNG divergence. Compare
+each stamp's exact position bits, orientation, action and hit flags in
+addition to the player and random index. On a short reproducible prefix,
+test one change at a time against the old and new binaries. Check the
+original delay slots before changing a recovered routine. If a correction
+invalidates an input recording, preserve both runs and recertify the route.
+
+Profile the busiest callbacks and their callees. Inclusive costs overlap.
+For sparse resource directories, check both the offsets and tags of every
+skipped span, preserve the first error in mixed spans and test mutations
+past an earlier successful match. Compare at least two interleaved pairs
+with identical inputs, observation windows and builds within each side.
+Check the full gameplay and audio records per pair. Keep any cross-pair
+differences visible. Report diagnostic timing separately from frame rate.
+
 ## Check shared dispatch and prove that tests exercised the path
 
 For related actor types, batch the verified selector loads from the same
