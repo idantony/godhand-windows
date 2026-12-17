@@ -851,6 +851,7 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
 #include "r103_twin_pressure_fixture.inc"
 #include "r103_balcony_triangle_fixture.inc"
 #include "r103_balcony_partner_fixture.inc"
+#include "r103_balcony_activation_fixture.inc"
 
 /* sqB20: 23B3E4 advances the phase but the 1B80 guard clip and
  * behavior bit 2000 still own the next published Give07. */
@@ -1325,6 +1326,7 @@ int main(int argc,char **argv)
         p[0x1650]=10;
         CHECK(!balcony_strike_ledger(owner,init,actor));
         for(unsigned mirror=0;mirror<2;mirror++){
+            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8));
             CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x2e0,0,1));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,1));

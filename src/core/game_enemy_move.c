@@ -5442,7 +5442,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
      * either of the 2E0/2E8 clips has finished playing. */
     const int balcony_front=s->pending_ai_pc==0x24da80&&s->state1_phase==22&&
         word(p+0x2f4)==0x10101&&p[0x17c3]<=1&&registered_balcony_unarmed(s,p)&&
-        (word(p+0x17b4)==12||word(p+0x17b4)==24)&&positive_hp(p)&&
+        (word(p+0x17b4)==5||word(p+0x17b4)==12||word(p+0x17b4)==24)&&positive_hp(p)&&
         word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
         (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
         completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&completed_interval_sample(s->runtime.motion,p,1);

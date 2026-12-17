@@ -1589,25 +1589,32 @@ int gh_enemy_r105_strong_square_post(const gh_enemy_actor *enemy,const gh_title_
 /* 21FD50 uses 138/13C below rank five. The 114120 contact replaces
  * 1600 but retains the C1 sample until 24DA80. 430A28 -> 20A578 and
  * 430B18 -> 20A5C0 keep power five even on the last SEQ100 sample. */
-static int card_activation_clip(const gh_actor_model *model)
+static int em27_activation_clip(const gh_actor_model *model)
 {
  if(!model||!model->enemy_entry||!model->motion_owner||model->root.size<0x17c4||
-    !gh_effect_registered_r101_em27_short_owner(model,&model->enemy_entry->object.view))return 0;
+    !model->root.bytes)return 0;
  const gh_enemy_entry *e=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;
- return p&&p==e->object.view.bytes&&e->b.init&&e->b.init->heat[0x10]==1&&
-    word(p+0x560)==0x3e3&&!p[0x622]&&!word(p+0x6ec)&&p[0x17b8]==2&&
+ const int balcony=gh_enemy_entry_model_is_r103_balcony(model);
+ /* 20C8D8 changes the action before 271CF8 consumes the same attack
+  * sample. Until then require the pair belonging to the actual attack. */
+ const int post=word(p+0x2f4)==0x101u;
+ if(!balcony&&(!gh_effect_registered_r101_em27_short_owner(model,&e->object.view)||
+    word(p+0x560)!=0x3e3))return 0;
+ return p==e->object.view.bytes&&e->b.init&&e->b.init->heat[0x10]==1&&
+    !p[0x622]&&!word(p+0x6ec)&&p[0x17b8]==2&&
     p[0x17b9]==2&&p[0x17ba]==2&&p[0x17bb]==1&&p[0x17bc]==2&&p[0x17bd]==2&&
     word(p+0x16d0)==0x04200002u&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
     half(p+0x54a)&&half(p+0x54a)<=half(p+0x548)&&registered_reaction_invocation(e,m,2u)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    md0_attack_sample(m,p,0x11600u,0,half(p+0x3ac));
+    (((post||word(p+0x2f4)==0x11600u)&&md0_attack_sample(m,p,0x11600u,0,half(p+0x3ac)))||
+     (balcony&&(post||word(p+0x2f4)==0x11500u)&&md0_attack_sample(m,p,0x11500u,0,half(p+0x3ac))));
 }
 
-static int card_activation_post(const gh_actor_model *model)
+static int em27_activation_post(const gh_actor_model *model)
 {
- if(!card_activation_clip(model))return 0;
+ if(!em27_activation_clip(model))return 0;
  const uint8_t *p=model->root.bytes;
  return word(p+0x2f4)==0x101u&&word(p+0x17b4)==5&&word(p+0x17ac)==half(p+0x54a)+5u&&
     word(p+0x17ac)<=half(p+0x548);
@@ -1679,6 +1686,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
     const gh_enemy_entry *e=model->enemy_entry;
     const uint8_t *a=model->root.bytes;
     const gh_actor_motion *motion=model->motion_owner;
+    if(e->b.init&&e->b.init->heat[0x10])return (half(a+0x3ac)&0x100u)&&em27_activation_post(model);
     /* 271CF8 still submits CORE01 when 20A4CC clamps the last HP. */
     if(word(a+0x2f4)==0x701)
         return e->b.init&&!e->b.init->heat[0x10]&&word(a+0x17b4)==24&&
@@ -1695,7 +1703,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;
- if(word(p+0x2f4)==0x101u)return word(p+0x560)==0x3e3&&(half(p+0x3ac)&0x100u)&&card_activation_post(model);
+ if(word(p+0x2f4)==0x101u)return word(p+0x560)==0x3e3&&(half(p+0x3ac)&0x100u)&&em27_activation_post(model);
  if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
     (gh_enemy_entry_has_exchange_item(entry)&&entry->b.init->heat[0x10])||p[0x622]||word(p+0x6ec)||
     !card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
@@ -2983,7 +2991,8 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     const gh_actor_motion *m=&enemy->motion.motion;
     const uint8_t *p=enemy->entry.object.view.bytes;
-    if(!registered_player_take_mode(enemy,body,player,0x202,1)||
+    const int balcony=gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
+    if(!registered_player_take_mode(enemy,body,player,balcony?0x204:0x202,1)||
        word(player->bytes+0x2f4)!=0x00010800u||word(player->bytes+0x15f4)!=0x10||
        half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=5)return 0;
     if(word(p+0x2f4)==0x0101u){
@@ -2992,8 +3001,8 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
     if(enemy->entry.request.dependency_kind==0x203)return registered_em03_attached_sample(enemy,p,0x2a);
     if(word(p+0x564)==0x227)return registered_em27_contact_owner(enemy,p)&&centered_heat_give(player)&&
         m->b.model->motion_owner==m&&
-        (word(p+0x2f4)==0x11600u?card_activation_clip(m->b.model):
-            card_activation_post(m->b.model)||card_stun_activation_clip(enemy,p));
+        ((word(p+0x2f4)==0x11600u||(balcony&&word(p+0x2f4)==0x11500u))?em27_activation_clip(m->b.model):
+            em27_activation_post(m->b.model)||card_stun_activation_clip(enemy,p));
     if(enemy->entry.request.dependency_kind!=0x200||!registered_default_heat_owner(enemy)||
        (word(p+0x2f4)!=0x0101u&&word(p+0x2f4)!=0x00011500u)||
        word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
@@ -3039,7 +3048,7 @@ static int r103_heat_activation_contact(const gh_enemy_actor *enemy,
     return effect==0x2a&&power==5&&player->size>0x1684&&half(player->bytes+0x2f4)==0x0800&&
         player->bytes[0x1684]==1&&enemy->entry.b.init->heat[0x10]&&
         (word(player->bytes+0x15f4)&0x10u)&&
-        (r103_first_wave_em00(enemy)||r103_boss_player_strike_target(enemy,target)||side_em02||
+        ((r103_first_wave_em00(enemy)&&word(target+0x564)!=0x227)||r103_boss_player_strike_target(enemy,target)||side_em02||
          r101_wave4_em27(enemy,target)||registered_default_heat_activation(enemy,player)||
          arena_md2_activation(enemy,player));
 }
@@ -3331,6 +3340,8 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
         word(view->bytes + 0x214) != view->original_vtable214 ||
         (half(view->bytes+0x2fe)!=0x202&&!r103_arena_punch_target(enemy,word(view->bytes+0x564))&&
          !r103_arena_em0a(enemy,view->bytes)&&!r103_boss_player_strike_target(enemy,view->bytes)&&
+         !(power==5&&word(view->bytes+0x564)==0x227&&gh_enemy_entry_model_is_r103_balcony(
+           &enemy->entry.initialize.model.model)&&registered_default_heat_activation(enemy,player))&&
          !(balcony_player_strike(enemy,player)&&power==(int32_t)(word(enemy->hitareas.units[0].bytes+0x4c)*
              ((half(view->bytes+0x3ac)&0x100u)?2u:1u)))&&
          !r104_player_punch(enemy,view->bytes,7)&&
@@ -6568,9 +6579,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        !(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||word(p+0x2f4)!=0x10101u||
        (call->phase<2&&(word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+24u))))
         return stop(frontier,0x20a178);
-    const int default_activation=heat_contact&&enemy->entry.request.object_kind==0x202&&
+    const int balcony_activation=heat_contact&&half(player->bytes+0x2f4)==0x800&&
+        word(p+0x564)==0x227&&gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
+    const int default_activation=balcony_activation||(heat_contact&&enemy->entry.request.object_kind==0x202&&
         (enemy->entry.request.dependency_kind==0x200||enemy->entry.request.dependency_kind==0x203)&&
-        half(player->bytes+0x2f4)==0x0800;
+        half(player->bytes+0x2f4)==0x0800);
     const int md2_activation=heat_contact&&r103_arena_em0a(enemy,p)&&half(player->bytes+0x2f4)==0x0800;
     const int arena_expiry=heat_contact&&r103_arena_em0a(enemy,p)&&half(player->bytes+0x2f4)==0x0900;
     if((md2_activation||arena_expiry)&&call->phase<5&&(!rank||rank>3||
@@ -6579,16 +6592,21 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (call->phase<3?(half(p+0x54a)<=5||(rank==3&&word(p+0x16e8)>195)):
           (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5))))
         return stop(frontier,0x20a178);
-    const int card_activation=default_activation&&word(p+0x564)==0x227&&enemy->entry.request.entry_number==9;
+    const int card_activation=default_activation&&!balcony_activation&&word(p+0x564)==0x227&&
+        enemy->entry.request.entry_number==9;
+    const int em27_activation=balcony_activation||card_activation;
     const int stun_activation=card_activation&&rank==5&&word(p+0x2f4)==0x10f01u&&
         (call->phase>=2||word(p+0x17ac)!=half(p+0x54a))&&
         card_stun_activation_clip(enemy,p)&&word(p+0x17b4)==(call->phase<3?6u:5u)&&
         word(p+0x16e8)<=(call->phase<3?195u:200u);
-    if(card_activation&&!stun_activation&&call->phase<5&&(word(p+0x2f4)!=0x11600u||!(number(p+0x17cc)<=0)||
+    if(em27_activation&&!stun_activation&&call->phase<5&&
+       ((card_activation&&word(p+0x2f4)!=0x11600u)||!(number(p+0x17cc)<=0)||
        (!call->phase&&half(p+0x17ca)&&(half(p+0x3ac)&0x100u))))return stop(frontier,0x20a178);
     /* Mode 1 reaches the pressure increment only at rank three and up.
      * Keep unverified pressure, armor and lethal paths before the HP write. */
-    if(default_activation&&call->phase<5&&(!rank||(rank>2&&!stun_activation)||p[0x2f6]!=1||
+    if(balcony_activation&&call->phase<5&&(rank!=5||
+       word(p+0x16e8)>(call->phase<3?195u:200u)))return stop(frontier,0x20a178);
+    if(default_activation&&call->phase<5&&(!rank||(rank>2&&!stun_activation&&!balcony_activation)||p[0x2f6]!=1||
        !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
        (call->phase<3?half(p+0x54a)<=5:(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||
         word(p+0x17b4)!=5))))return stop(frontier,0x20a178);
@@ -6920,7 +6938,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* EM04/MD0 keeps selector 2 after TXE0. At rank 3 both 07 and
      * 12 use the common 20A7D0 threshold and 20CEC4 low-four-bit draw. */
     const int selector_two_pressure=balcony_strike||r105_pressure||(em27_guard&&(rank==3||rank==5))||card_triangle||card_turn||
-        card_exhaustion||card_activation||(effect==7&&registered_card_square_motion(enemy,p));
+        card_exhaustion||em27_activation||(effect==7&&registered_card_square_motion(enemy,p));
     const int balcony_fall=balcony_strike&&card_triangle&&word(p+0x2f4)==0x10701u&&
         half(p+0x3ac)==4&&registered_card_fall_interval(enemy,p);
     if(card_triangle&&call->phase<5){
@@ -7265,7 +7283,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u;
         /* Original20A4CC tests SEQ100, then awards Heat and doubles ordinary
          * Give power. The registered21FD50 row138 is the same caller branch. */
-        const int card_combo=card_activation||(effect==7&&registered_card_combo_take(enemy,p));
+        const int card_combo=em27_activation||(effect==7&&registered_card_combo_take(enemy,p));
         /* 20A4CC..20A574 tests SEQ100 and the published Take kind, not
          * EM00 versus EM03 or the current attack row.  Keep the same live
          * default owner, unarmed selectors and retained Give contract. */

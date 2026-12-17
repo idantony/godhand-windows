@@ -986,10 +986,11 @@ static int registered_card_stun_opening(const gh_enemy202_move *s,const uint8_t 
 
 static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p)
 {
+ const int balcony=word(p+0x17b4)==5&&registered_balcony_unarmed(s,p);
  if(!s->enemy||!positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||
     (word(p+0x17b4)!=12&&word(p+0x17b4)!=5)||
-    !registered_unarmed16_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion||
-    (word(p+0x17b4)==5&&!registered_exchanged_grab_owner(s,p)&&
+    (!balcony&&!registered_unarmed16_owner(s,p))||s->runtime.motion!=&s->enemy->motion.motion||
+    (word(p+0x17b4)==5&&!balcony&&!registered_exchanged_grab_owner(s,p)&&
      !(word(p+0x560)==0x3e3&&!p[0x622]&&gh_effect_registered_r101_em27_short_owner(
         s->runtime.motion->b.model,&s->enemy->entry.object.view))))return 0;
  /* 28FCB0 doubles the loss during Heat but retains Give12 in 17B4.
