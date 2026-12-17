@@ -7,6 +7,21 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R102 standing transformation through the gate, 2026-12-17
+
+- D/room-split1107 on 5e68b51d uses the no-card New Game path through
+  R105 and R002. Run tools/verify-r105-battle.py --r102-standing 7 on
+  dade52db or later. The actor at stamp 4 falls to zero HP at 45939.
+  Credit at 46035, 5400 G at 46060 and first absence at 46077 have
+  separate clocks. Seven removals leave six net credits.
+- Area 15 triggers at 46174. The same tick starts the split, disables
+  collision and moves both panels. The panel task ends at 46224.
+  Keep the six-opponent route's one-tick delay in its own verifier.
+- D/live1109 uses the observed case's whole audio schedule. Confirmed
+  53 visible waits and 14226 consumed rows at tick 46350. D/live1072
+  ended at 40162 with unused input. Preserve it as a negative test.
+  b1c5c810 checks the CPU evidence before launching the graphics pass.
+
 ## R102 exchanged weapon drop and recovery, 2026-12-17
 
 - D is the verification directory on E. The batch launcher confines

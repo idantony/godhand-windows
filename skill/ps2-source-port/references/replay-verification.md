@@ -1,5 +1,20 @@
 # Replay verification
 
+## Reject unusable input traces before drawing a long replay
+
+Check the requested room, Move, held offset, input bytes and menu sequence
+on the CPU trace before starting graphics. An evidence recorder can exit
+successfully after saving an early gameplay stop. Only launch a full paired
+replay once every requested control was consumed. Check both traces again
+after presentation. Preserve any separately named death-prefix diagnostic.
+
+For a replay of an unchanged route, use its complete measured movie and
+sound wait schedules. A donor for the title sequence can leave subsequent
+rooms exposed to host timing. Compare actual game-visible poll records
+through the last transition. Track physical readiness and sound node
+counts separately. A matching release tick alone does not prove that
+all intermediate polls matched.
+
 ## Count transformations separately from removals
 
 Check how the room manager computes progress. If it subtracts live
@@ -8,6 +23,11 @@ number before its parent retires. Capture the request, return, distinct
 actor handles, HP history, room epoch and the removal interval. Check
 the unmodified counter on both sides of the spawn. Only normalize it
 for a separate parent-credit check. Keep conventional gate tests strict.
+Track later opponents even when the child is already absent. Confirm the
+child's debit still applies after the next removal. A new task may run
+during the current scheduler pass or on the next tick. Prove its start,
+collision change, every movement step and release independently from the
+camera end on each route.
 
 Inspect the complete motion dispatch for each actor type. Lift and
 landing need not occupy adjacent rows. Verify the issued motion,
