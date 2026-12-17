@@ -316,11 +316,11 @@ static inline int gh_registered_em27_room363_attack_motion(const gh_actor_model 
 {
  return gh_registered_em27_room363(model,NULL)&&gh_om363_combo_motion_matches(model);
 }
-/* 221E10 publishes two rows. The player consumes the power retained by
+/* 221DD0 (362) and 221E10 (363) each publish two rows. The player consumes the power retained by
  * 260B30, after the original attack and work multipliers have been applied. */
-static inline int gh_om363_combo_give_matches(const gh_actor_model *model,unsigned kind)
+static inline int gh_armed_combo_give_matches(const gh_actor_model *model,unsigned kind,unsigned cue)
 {
- if((kind!=0x3a&&kind!=0x3b)||!gh_om363_combo_motion_matches(model))return 0;
+ if((kind!=0x3a&&kind!=0x3b)||(cue!=0x112&&cue!=0x11d)||!gh_om363_issued_motion(model))return 0;
  const uint8_t *p=model->root.bytes;
  const gh_actor_motion *m=model->motion_owner;
  if(model->root.size<0x1896||gh_pickup_word(p+0x6ec)||p[0x2f7]||
@@ -328,14 +328,16 @@ static inline int gh_om363_combo_give_matches(const gh_actor_model *model,unsign
  const int second=kind==0x3b;
  const uint8_t *row=p+(second?0x1884:0x1870);
  const unsigned offset=second?0x4e0:0x4cc;
- return p[0x2f6]==(second?7:5)&&gh_pickup_word(row)==(second?0x12u:0x13u)&&
+ /* 222814 selects the alternate sequence for the second 362 swing. */
+ const unsigned seq=offset+(second&&cue==0x112?8:4);
+ return m->b.resource_bytes>=0x4e8&&m->b.resource_bytes>=seq+4&&p[0x2f6]==(second?7:5)&&gh_pickup_word(row)==(second?0x12u:0x13u)&&
   gh_pickup_word(row+4)==(second?40u:20u)&&gh_pickup_word(row+8)==kind&&
-  !gh_pickup_word(row+12)&&row[16]==0x1d&&row[17]==1&&
+  !gh_pickup_word(row+12)&&((unsigned)row[16]|((unsigned)row[17]<<8))==cue&&
   m->motion.offset==gh_pickup_word(m->b.resource+offset)&&
-  m->sequence_offset==gh_pickup_word(m->b.resource+offset+4);
+  m->sequence_offset==gh_pickup_word(m->b.resource+seq);
 }
 static inline int gh_registered_em27_room363_give(const gh_actor_model *model,unsigned kind)
 {
- return gh_registered_em27_room363(model,NULL)&&gh_om363_combo_give_matches(model,kind);
+ return gh_registered_em27_room363(model,NULL)&&gh_armed_combo_give_matches(model,kind,0x11d);
 }
 #endif

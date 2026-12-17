@@ -196,10 +196,10 @@ const gh_actor_model *gh_enemy_ems_om363_sweep_take_model(const gh_enemy_ems *ow
     gh_registered_em27_room363(model,&child->view)==child&&gh_om363_sweep_give_matches(model,kind)?model:NULL;
 }
 
-const gh_actor_model *gh_enemy_ems_om363_combo_take_model(const gh_enemy_ems *owner,
-    const gh_title_player_view *view,unsigned kind)
+const gh_actor_model *gh_enemy_ems_armed_combo_take_model(const gh_enemy_ems *owner,
+    const gh_title_player_view *view,unsigned kind,unsigned cue)
 {
- if(!owner||!view)return NULL;
+ if(!owner||!view||(cue!=0x11d&&cue!=0x112))return NULL;
  for(unsigned i=0;i<EMS_ROWS;i++){
   const ems_entry *row=owner->entries+i;
   const gh_enemy_actor *enemy=row->enemy202;
@@ -211,13 +211,13 @@ const gh_actor_model *gh_enemy_ems_om363_combo_take_model(const gh_enemy_ems *ow
   if(enemy->entry.request.dependency_kind==0x202){
    const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
    if(!actor_registered(owner,row)||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||
-      !gh_registered_em02_held363(&enemy->entry,held)||
+      !gh_registered_em02_attachment(&enemy->entry,held,cue==0x112?0x362:0x363)||
       !gh_enemy_entry_model_has_registered_resource(model)||
       enemy->motion.motion.b.resource!=enemy->entry.resource.bytes||
-      !gh_om363_combo_give_matches(model,kind))return NULL;
+      !gh_armed_combo_give_matches(model,kind,cue))return NULL;
    return model;
   }
-  if(enemy->timers.held||!gh_registered_em27_room363_give(model,kind))return NULL;
+  if(cue!=0x11d||enemy->timers.held||!gh_registered_em27_room363_give(model,kind))return NULL;
   const gh_om_object *child=gh_enemy_timers_room_weapon(&enemy->timers);
   return child&&gh_registered_em27_room363(model,&child->view)==child?model:NULL;
  }

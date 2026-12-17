@@ -7273,23 +7273,24 @@ static int check_equipped_approach(gh_enemy_ems *owner,gh_enemy_actor *enemy,con
   const uint32_t fields[4]={j?0x12:0x13,j?40:20,kind,0};
   memcpy(p+0x2f4,&(uint32_t){j?0x71600:0x51600},4);
   memcpy(row,fields,16);memcpy(row+16,&(uint16_t){0x11d},2);
-  CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));
+  CHECK(!gh_enemy_ems_armed_combo_take_model(owner,&entry->object.view,kind,0x11d));
   gh_actor_motion_call call={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,motion,&motion->b,
     word(entry->resource.bytes+offset),word(entry->resource.bytes+offset+4),0,2,p[0x17c3]?2:0,1)&&
     !gh_actor_motion_call_step_002a8578(&call));
-  CHECK(gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind)==model);
-  CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,j?0x3a:0x3b));
+  CHECK(gh_enemy_ems_armed_combo_take_model(owner,&entry->object.view,kind,0x11d)==model);
+  CHECK(!gh_enemy_ems_armed_combo_take_model(owner,&entry->object.view,kind,0x112));
+  CHECK(!gh_enemy_ems_armed_combo_take_model(owner,&entry->object.view,j?0x3a:0x3b,0x11d));
   for(unsigned k=0;k<18;++k){
-   row[k]^=1;CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));row[k]^=1;
+   row[k]^=1;CHECK(!gh_enemy_ems_armed_combo_take_model(owner,&entry->object.view,kind,0x11d));row[k]^=1;
   }
   held->parent=player;
-  CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));
+  CHECK(!gh_enemy_ems_armed_combo_take_model(owner,&entry->object.view,kind,0x11d));
   held->parent=&entry->object.view;
   motion->original_call.candidate_offset^=4;
-  CHECK(!gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind));
+  CHECK(!gh_enemy_ems_armed_combo_take_model(owner,&entry->object.view,kind,0x11d));
   motion->original_call.candidate_offset^=4;
-  CHECK(gh_enemy_ems_om363_combo_take_model(owner,&entry->object.view,kind)==model&&
+  CHECK(gh_enemy_ems_armed_combo_take_model(owner,&entry->object.view,kind,0x11d)==model&&
         !memcmp(&expected,&entry->b.init->random,sizeof(expected)));
  }
  puts("PASS EM02 registered OM363 source: both 221E10 Give rows, attachment, full tuple, C1 ownership and MT");

@@ -3710,20 +3710,26 @@ static int r102_player_weapon_impact_source(const struct voice *v)
  if(!v->model)return v->combat_profile;
  const gh_title_player_view *root=&v->model->root;
  return v->model->work&&
-    /* 221E10 in the equipped combo supplies the same CORE 11D override
-     * as the exchanged attacker. The ledger submits it on PL00. */
+    /* 221DD0 and 221E10 retain the weapon override on PL00. */
     (v->model->work->room==0x102||(v->model->work->room==0x100&&
-       (v->requested_program==0x11d||v->requested_program==0x142||v->requested_program==0x137)))&&
+       (v->requested_program==0x112||v->requested_program==0x11d||
+        v->requested_program==0x142||v->requested_program==0x137)))&&
     root->bytes&&root->size>=0x300&&root->original_vtable214==0x41d220&&
     h(root->bytes+0x2fe)==0x100;
 }
 
-/* CORE 11D and 142 are original OM363 impact rows for the same ADPCM. */
+/* OM362 selects CORE 112. OM363 selects 11D or 142 for the same ADPCM. */
 static int core_r102_weapon_contact(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
  if(bank||v->requested_bank||v->requested_program!=program||
-    (program!=0x11d&&program!=0x142)||!r102_player_weapon_impact_source(v))return 0;
+    (program!=0x112&&program!=0x11d&&program!=0x142)||!r102_player_weapon_impact_source(v))return 0;
+ if(program==0x112)
+  return w(p)==0x01120000u&&w(p+4)==0x04060085u&&w(p+8)==0x50u&&w(p+12)==0x00210000u&&
+         w(p+16)==0x00780078u&&w(p+20)==0x005a0040u&&!w(p+24)&&w(p+28)==0x00ff0000u&&
+         w(p+32)==0x00030005u&&w(p+36)==1&&w(p+40)==0xffffu&&!w(p+44)&&
+         (!sample||(w(sample)==0x7eca0u&&w(sample+4)==16000&&
+                    w(sample+8)==0x5fc080ffu&&!w(sample+12)));
  const uint32_t row=program==0x11d?0x0406008fu:0x040600a7u;
  const uint32_t gain=program==0x11d?0x006e006eu:0x007f007fu;
  return w(p)==((uint32_t)program<<16)&&w(p+4)==row&&

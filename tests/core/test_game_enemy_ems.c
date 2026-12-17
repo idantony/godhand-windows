@@ -1247,6 +1247,7 @@ int main(int argc,char **argv)
         const float *rate=actor->b.canonical_rate;
         uint8_t *p=actor->entry.object.view.bytes,saved[GH_EM202_BYTES],paused[GH_EM202_BYTES];
         memcpy(saved,p,sizeof(saved));
+        uint8_t published[0x28];
         const gh_title_player_view *child=&held362->weapon->object.view;
         const gh_actor_model *parent=&actor->entry.initialize.model.model;
         CHECK(gh_registered_em02_swing362(parent,child,&held362->model)&&
@@ -1288,6 +1289,30 @@ int main(int argc,char **argv)
                     !memcmp(&init->random,&expected,sizeof(expected)));
                 if(!i||i==3)CHECK((word(p+0x1880)&0xffff)==(i?0x141:0x112)&&
                     (word(p+0x1894)&0xffff)==(i?0x141:0x112));
+                if(!i)memcpy(published,p+0x1870,sizeof(published));
+                if(i==1||i==2){
+                    /* Stop before the EST, then test the registered Take at
+                     * the next phase using the two real 221DD0 rows. */
+                    const unsigned kind=i==1?0x3a:0x3b;
+                    const gh_title_player_view *source=&actor->entry.object.view;
+                    uint8_t prior[sizeof(published)];
+                    memcpy(prior,p+0x1870,sizeof(prior));
+                    memcpy(p+0x1870,published,sizeof(published));
+                    CHECK(!gh_enemy_ems_armed_combo_take_model(owner,source,kind,0x112));
+                    ++p[0x2f6];
+                    CHECK(gh_enemy_ems_armed_combo_take_model(owner,source,kind,0x112)==parent);
+                    CHECK(!gh_enemy_ems_armed_combo_take_model(owner,source,kind,0x11d));
+                    CHECK(!gh_enemy_ems_armed_combo_take_model(owner,source,kind^1,0x112));
+                    held->attach_stage=4;
+                    CHECK(!gh_enemy_ems_armed_combo_take_model(owner,source,kind,0x112));
+                    held->attach_stage=5;
+                    const unsigned sequence=motion->sequence_offset;
+                    motion->original_call.candidate_offset=motion->sequence_offset=sequence^4;
+                    CHECK(!gh_enemy_ems_armed_combo_take_model(owner,source,kind,0x112));
+                    motion->original_call.candidate_offset=motion->sequence_offset=sequence;
+                    --p[0x2f6];
+                    memcpy(p+0x1870,prior,sizeof(prior));
+                }
                 if(retry)CHECK(!memcmp(paused,p,sizeof(paused)));
                 memcpy(paused,p,sizeof(paused));
             }

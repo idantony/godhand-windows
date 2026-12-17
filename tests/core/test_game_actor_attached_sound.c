@@ -336,29 +336,34 @@ int main(int argc,char**argv){
   /* 109A10 consumes the equipped combo's retained CORE override on PL00.
    * Use the actual startup SES, sample table and the player's own model. */
   uint16_t kind;memcpy(&kind,object+0x2fe,2);
-  gh_motion_sound_request hit={.model=&model,.actor=&player,.bank=0,.program=0x11d};
-  C(work.room==0x100&&model.root.bytes==object&&player.original_vtable214==0x41d220);
-  C(!gh_actor_attached_sound_bind(&source,&bindings));
-  memcpy(object+0x2fe,&(uint16_t){0x101},2);
-  C(gh_actor_attached_sound_motion(&source,&hit,&handle,&f)==GH_ACTOR_MOTION_UNSUPPORTED&&f==0x2cbf78);
-  C(!gh_actor_attached_sound_abort(&source)&&!model.sound_borrowers);
-  memcpy(object+0x2fe,&(uint16_t){0x100},2);
-  C(!gh_actor_attached_sound_bind(&source,&bindings));
-  C(!gh_actor_attached_sound_motion(&source,&hit,&handle,&f)&&handle&&!f);
-  C(!gh_se_voice_query(voices,handle,&info)&&info.attached_model==&model&&info.pending&&
-    !info.bank&&info.program==0x11d&&info.sample_slot==0x8f&&info.rate==20000);
-  /* Like the pending footstep, this variation takes its EE pitch on
-   * update. The ISO-only fixture can verify the original sample now. */
-  const int16_t *pcm=NULL;size_t frames=0;
-  C(!info.pitch_q12&&gh_se_voice_pcm_view(voices,handle,&pcm,&frames)==GH_VOICE_UNSUPPORTED);
-  gh_sound_span descriptor,tail;gh_adpcm_pcm decoded={0};
-  C(!gh_audio_sample_at(r,0,info.sample_slot,&descriptor,&tail)&&descriptor.size==16);
-  C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&decoded)&&decoded.frames);
-  size_t nonzero=0;for(size_t i=0;i<decoded.frames;i++)nonzero+=decoded.samples[i]!=0;
-  frames=decoded.frames;gh_audio_pcm_release(&decoded);
-  C(nonzero&&!gh_actor_attached_sound_abort(&source)&&!model.sound_borrowers&&!gh_se_voice_active_nodes(voices));
-  memcpy(object+0x2fe,&kind,2);
-  printf("PASS R100 PL00 CORE11D sample8F rate20000 decoded frames=%zu nonzero=%zu deferred pitch and wrong owner rejected\n",frames,nonzero);
+  for(unsigned om362=0;om362<2;om362++){
+   const int16_t cue=om362?0x112:0x11d;
+   gh_motion_sound_request hit={.model=&model,.actor=&player,.bank=0,.program=cue};
+   C(work.room==0x100&&model.root.bytes==object&&player.original_vtable214==0x41d220);
+   C(!gh_actor_attached_sound_bind(&source,&bindings));
+   memcpy(object+0x2fe,&(uint16_t){0x101},2);
+   C(gh_actor_attached_sound_motion(&source,&hit,&handle,&f)==GH_ACTOR_MOTION_UNSUPPORTED&&f==0x2cbf78);
+   C(!gh_actor_attached_sound_abort(&source)&&!model.sound_borrowers);
+   memcpy(object+0x2fe,&(uint16_t){0x100},2);
+   C(!gh_actor_attached_sound_bind(&source,&bindings));
+   C(!gh_actor_attached_sound_motion(&source,&hit,&handle,&f)&&handle&&!f);
+   C(!gh_se_voice_query(voices,handle,&info)&&info.attached_model==&model&&info.pending&&
+     !info.bank&&info.program==cue&&info.sample_slot==(om362?0x85:0x8f)&&info.rate==(om362?16000:20000));
+   /* 112 has no pitch range. Only 11D defers its pitch to update. */
+   const int16_t *pcm=NULL;size_t frames=0;
+   if(om362){
+    C(info.pitch_q12==(16000u*4096u/48000u)&&
+      !gh_se_voice_pcm_view(voices,handle,&pcm,&frames)&&pcm&&frames);
+   }else C(!info.pitch_q12&&gh_se_voice_pcm_view(voices,handle,&pcm,&frames)==GH_VOICE_UNSUPPORTED);
+   gh_sound_span descriptor,tail;gh_adpcm_pcm decoded={0};
+   C(!gh_audio_sample_at(r,0,info.sample_slot,&descriptor,&tail)&&descriptor.size==16);
+   C(!gh_audio_decode_ps_adpcm(tail.data,tail.size,&decoded)&&decoded.frames);
+   size_t nonzero=0;for(size_t i=0;i<decoded.frames;i++)nonzero+=decoded.samples[i]!=0;
+   frames=decoded.frames;gh_audio_pcm_release(&decoded);
+   C(nonzero&&!gh_actor_attached_sound_abort(&source)&&!model.sound_borrowers&&!gh_se_voice_active_nodes(voices));
+   memcpy(object+0x2fe,&kind,2);
+   printf("PASS R100 PL00 CORE%X sample%X rate%u decoded frames=%zu nonzero=%zu pitch and wrong owner checked\n",(unsigned)cue,(unsigned)info.sample_slot,(unsigned)info.rate,frames,nonzero);
+  }
  }
  devil_spawn_sound(d,heap,&pools,&work,output,&bindings);
  request.part=NULL;request.program=0x1e; /* Same 64 EE slots as origin requests; exhaustion precedes MT and borrowing. */

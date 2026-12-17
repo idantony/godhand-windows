@@ -1596,13 +1596,13 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&source->original_kind4ac==0x42c7f0&&
      w(source->bytes+0x4ac)==0x42c7f0&&
      !override_bank&&cue==0x142;
-   /* 221E10 publishes a short hit and a fall on the two OM363 Give rows. */
+   /* 221DD0 and 221E10 share the short hit and fall, with different weapon cues. */
    const int equipped_combo=dependency==0x202&&(b->work->room==0x100||b->work->room==0x102)&&
      ((s->pending_damage_kind==0x3a&&take_power==20)||(s->pending_damage_kind==0x3b&&take_power==40));
    const gh_actor_model *armed_source=(dependency==0x227||equipped_combo)&&source_kind==0x202&&
-     !override_bank&&cue==0x11d&&w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&
+     !override_bank&&(cue==0x11d||(equipped_combo&&cue==0x112))&&w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&
      take_power>0&&take_power<=INT32_MAX&&!residual&&s->pending_damage==(int32_t)take_power?
-       gh_enemy_ems_om363_combo_take_model(b->enemies,source,s->pending_damage_kind):NULL;
+       gh_enemy_ems_armed_combo_take_model(b->enemies,source,s->pending_damage_kind,cue):NULL;
    const int registered_armed16=armed_source&&armed_source->work==b->work&&
      armed_source->enemy_entry->b.init==b->init;
    const int armed16=registered_armed16||(b->work->room==0x102&&dependency==0x200&&stamp==3&&
