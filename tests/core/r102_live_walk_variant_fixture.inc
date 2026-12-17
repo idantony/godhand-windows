@@ -16,7 +16,8 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
  uint32_t table;memcpy(&table,programs.data+4,4);
  uint8_t *row=(uint8_t*)programs.data+table+program*48,saved_row[48];memcpy(saved_row,row,48);
  unsigned accepted=0,rejected=0;
- for(unsigned trial=0;trial<14;trial++){
+ const int door=room==0x100&&request==0x1e;
+ for(unsigned trial=0;trial<(door?16u:14u);trial++){
   if(trial==12&&!variant)continue;
   defaults();memcpy(row,saved_row,48);
   environment.game_flags_5d8=0xfed50000u; /* Actual jmp123 policy snapshot. */
@@ -34,6 +35,31 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
        probe,NULL,walk_choice,&variant,&handle)&&handle);
   gh_se_voice_info info;C(!gh_se_voice_query(engine,handle,&info)&&info.pending&&info.bank==0&&
        info.program==(int)program&&info.sample_slot==slot&&random_calls==(trial==12?0u:1u));
+  if(trial>=14){
+   /* Both PL00 walk variations can start while the R100 door is fading.
+    * Reject unknown and invalid +68 before consuming a pitch or a slot. */
+   environment.system_flags_5e4=0x0a000000;
+   environment.gain64_bits=0;
+   environment.gain68_known=1;
+   environment.gain68_bits=0x7fc00000;
+   C(gh_se_voice_update(engine)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(engine)==0x2ce588&&
+     !rec.plays&&random_calls==1);
+   environment.gain68_bits=trial==14?0x3f666666u:0x3f000000u;
+   const unsigned level=command_level(trial==14?22u:12u);
+   C(!gh_se_voice_update(engine)&&!gh_se_voice_query(engine,handle,&info)&&info.native_voice&&
+     !info.pending&&info.pitch_q12&&info.sample_slot==slot&&rec.frames==info.frames&&rec.hash);
+   same_voice(engine,handle,&info,level);
+   environment.gain68_bits=environment.gain64_bits=0x3f800000;
+   C(!gh_se_voice_update(engine));
+   same_voice(engine,handle,&info,level);
+   C(!gh_se_voice_detach_actor_002ce488(engine,&model)&&!model.sound_borrowers);
+   environment.system_flags_5e4=0;
+   C(!gh_se_voice_update(engine));
+   same_voice(engine,handle,&info,level);
+   C(!rec.gains&&random_calls==1&&!gh_se_voice_abort_attached_owner(engine,&owner)&&rec.stops==1);
+   gh_se_voice_destroy(engine);accepted++;
+   continue;
+  }
   if(trial==1){
    environment.system_flags_5e4=0x0a000000;environment.gain64_bits=0x3f666666;
    C(gh_se_voice_update(engine)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(engine)==0x2ce588&&!rec.plays);

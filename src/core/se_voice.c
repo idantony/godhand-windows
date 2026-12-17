@@ -90,7 +90,8 @@ struct voice {
  uint8_t direct_request,registered_amplified_direct;
  uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program;
  const gh_se_attached_environment *ts_environment;uint16_t ts_distance;
- uint32_t flags18,flags1c;uint16_t selected_pitch,submitted_pitch;int16_t selected_offset;uint8_t pitch_setup,spatial_slow,combat_profile,external_channels,door_spatial,emad_loop,emad_occluded,verified_live_gain;uint16_t spatial_gain;};
+ uint32_t flags18,flags1c;uint16_t selected_pitch,submitted_pitch;int16_t selected_offset;uint8_t pitch_setup,spatial_slow,combat_profile,external_channels,door_spatial,emad_loop,emad_occluded,verified_live_gain;
+ uint8_t mono_start_level;uint16_t spatial_gain;};
 static int long_grab_death_source_live(const struct voice *);
 typedef struct {
  gh_disc *disc;
@@ -7288,12 +7289,17 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
  * detach must recognize the same voice before carrying its gain forward. */
 static int save_map_live_mono_gain_cue(const struct voice *v)
 {
- if(v->info.pending||!v->info.native_voice||v->info.bank||v->part_index!=-1||
-    !v->model||!v->model->work||
+ if(v->info.bank||v->part_index!=-1||!v->model||!v->model->work||
     v->model->root.size<0x5ac||h(v->descriptor+0x14)!=64)return 0;
  const uint8_t *actor=v->model->root.bytes;
  const unsigned kind=h(actor+0x2fe);
  const unsigned room=v->model->work->room;
+ /* 2CE588 may run on the door fade's first queued walk. Keep this
+  * separate from the active 2CEA00 and detach cases. */
+ if(v->info.pending||(v->flags18&0x80000u)){
+  if(room!=0x100||kind!=0x100||v->requested_program!=0x1e||!v->source_owner||
+     (v->info.pending&&v->info.native_voice)||(!v->info.pending&&!v->info.native_voice))return 0;
+ }else if(!v->info.native_voice)return 0;
  if(room==0x101){
   /* The R101 door can enter the map while this finite, centered player
    * cue is still queued in XAudio2. Keep its source and submitted pitch. */
@@ -7309,7 +7315,7 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
    * without drawing another variation or starting a new voice. */
   const uint8_t *p=v->descriptor;
   const int live_player=!v->requested_bank&&!v->external_channels&&!v->info.position_mode&&
-      v->flags18==5&&v->model->native_identity==v->model&&v->model->bound&&
+      (v->flags18&~0x80000u)==5&&v->model->native_identity==v->model&&v->model->bound&&
       v->model->parts_ready&&v->model->root.original_vtable214==0x41d220&&
       w(actor+0x214)==0x41d220&&w(actor+0x5a8)==0x3f800000;
   if(live_player&&v->requested_program==0x1e&&(v->info.program==0x1e||v->info.program==0x1f)){
@@ -7459,10 +7465,12 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
     ((env.sound_flags_ac&&env.sound_flags_b0&&
       (*env.sound_flags_ac&*env.sound_flags_b0&0x400000u))||v->spatial_slow);
  unsigned roulette_slow=0;
- const int live_gain=roulette_cue||(v->model?save_map_live_mono_gain_cue(v):v->verified_live_gain);
+ const int start_fade=v->info.pending&&(env.system_flags_5e4&0x08000000u);
+ const int live_gain=roulette_cue||((!v->info.pending||start_fade)&&
+    (v->model?save_map_live_mono_gain_cue(v):!v->info.pending&&v->verified_live_gain));
  if((env.system_flags_5e4&0x08000000u)&&!live_gain)return unsupported(s,0x2ce588);
  if(env.game_flags_5d8&0x40u)return unsupported(s,0x2cda80);
- if(v->flags18&~5u)return unsupported(s,v->info.pending?0x2ce588:0x2cea00);
+ if(v->flags18&~(live_gain?0x80005u:5u))return unsupported(s,v->info.pending?0x2ce588:0x2cea00);
  if(v->info.pending&&env.reverb)return unsupported(s,0x2ce588);
  if(!v->info.pending&&(v->flags18&4)&&env.gain64_bits!=0x3f800000u&&!live_gain)
   return unsupported(s,0x2cea00);
@@ -7476,6 +7484,16 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   roulette_slow=roulette_cue&&speed<.5f?v->flags1c:0;
  }
  if(!live_gain)return GH_VOICE_OK;
+ /* 2CE6D0 scales the two centered levels by +68 once. The bit set at
+  * 2CE778 excludes this voice from the +64 ramp at 2CEBB4. */
+ if(v->flags18&0x80000u)return GH_VOICE_OK;
+ if(start_fade){
+  const float ratio=sound_float(env.gain68_bits);
+  if(!env.gain68_known||!(ratio>=0&&ratio<=1))return unsupported(s,0x2ce588);
+  v->mono_start_level=(uint8_t)((float)h(v->descriptor+0x10)*ratio);
+  v->flags18|=0x80000u;
+  return GH_VOICE_OK;
+ }
  QA_PENDING_STAGE(v,"gain");status=update_live_mono_gain(s,v,&env,roulette_slow);
  if(!status){
   if(roulette_cue)v->spatial_slow=(uint8_t)(roulette_slow!=0);
@@ -7655,6 +7673,11 @@ static gh_voice_status voice_update_body(gh_se_voice_engine *s,uint32_t *flags_a
     gh_voice_status pitch=resolve_ee_pitch(s,v,v->spatial_slow,&v->selected_pitch);
     if(pitch)return pitch;
     if(!v->selected_pitch)return unsupported(s,0x38e4);gh_voice_status e=prepare_pcm_with_pitch(s,v->info.bank,v->info.program,v->descriptor,v,v->selected_pitch);if(e)return e;v->pitch_setup=2;
+   }
+   /* PCM preparation above restores the authored gain after pitch selection. */
+   if((v->flags18&0x80000u)&&!voice_uses_ee_mix(v)){
+    v->base_gain=(uint16_t)((unsigned)s->mix.se_level_q8*v->mono_start_level/127u);
+    v->info.level_q14=v->info.left_q14=v->info.right_q14=(uint16_t)(v->base_gain/2);
    }
    uint16_t left=v->info.level_q14,right=left;
    if(gate_close_voice(v))right=(uint16_t)(((uint32_t)v->origin_right_gain*(unsigned)v->info.stop_current/0x7f00u)/2u);
