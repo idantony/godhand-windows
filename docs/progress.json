@@ -2,6 +2,151 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-17",
+    "native_receipt_created_utc": "2026-12-17T13:29:41.253967+00:00",
+    "full_verification_source": "1dc925a8d0ab84d3e503a778a0715b700deaba76",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Direct3D 11 through eight R103 removals and the first hits on both bosses. Independent CPU run through activation and exhaustion.",
+    "continuous_d3d11": {
+      "source": "f09eb8f133a841b7f352057de7a1b9142a747c35",
+      "ticks": 53177,
+      "scene_frames_presented": 53022,
+      "movie_frames_presented": 90,
+      "world_packets_submitted": 45528722,
+      "r100_compared_updates": 22144,
+      "input_rows_consumed": 19937,
+      "audio_waits_matched": 66,
+      "scene_pairs": 120,
+      "world_layer_defect_at_scene": 40720,
+      "prior_capture_failure_scene": 47096,
+      "arena_world_under_fade": 48019,
+      "arena_visible": 48058,
+      "shockwave_highlight": 48256,
+      "arena_camera_defects": [
+        50344,
+        52475,
+        52534
+      ],
+      "shared_scene_pairs": 63,
+      "identical_scene_pairs": 37,
+      "matching_prior_examples": [
+        34519,
+        40719,
+        40720
+      ]
+    },
+    "r103_standing": {
+      "source": "05a001ba387207572f4f8054c65476e888873ee2",
+      "verifier": "05a001ba387207572f4f8054c65476e888873ee2",
+      "profile": "--r103-standing-heat",
+      "ticks": 55010,
+      "input_rows_consumed": 21770,
+      "audio_waits_matched": 66,
+      "arrival": 47286,
+      "arrival_hp": 3,
+      "command_14_ticks": [
+        48408,
+        48702
+      ],
+      "defeated": [
+        {
+          "stamp": 2,
+          "zero_hp": 48488,
+          "first_absent": 48621
+        },
+        {
+          "stamp": 6,
+          "zero_hp": 48792,
+          "first_absent": 48918
+        },
+        {
+          "stamp": 3,
+          "zero_hp": 49118,
+          "first_absent": 49356
+        },
+        {
+          "stamp": 7,
+          "zero_hp": 49270,
+          "first_absent": 49441
+        },
+        {
+          "stamp": 5,
+          "zero_hp": 49925,
+          "first_absent": 50147
+        },
+        {
+          "stamp": 4,
+          "zero_hp": 50402,
+          "first_absent": 50658
+        },
+        {
+          "stamp": 9,
+          "zero_hp": 51656,
+          "first_absent": 51784
+        },
+        {
+          "stamp": 8,
+          "zero_hp": 52495,
+          "first_absent": 52731
+        }
+      ],
+      "six_registered": 50499,
+      "reinforcement_entries": [
+        50558,
+        50587
+      ],
+      "item_recovery": {
+        "tick": 50641,
+        "before": 3,
+        "after": 33
+      },
+      "first_shared_hit": 50806,
+      "player_hp": 9,
+      "remaining_hp": {
+        "0": 383,
+        "1": 435
+      },
+      "matched_player_rows": 7725,
+      "matched_enemy_rows": 25189,
+      "matched_arena_inputs": 6657,
+      "matched_roulette_transitions": 38,
+      "cleared": false,
+      "boss_release": 52689,
+      "first_shared_boss_hit": 53171,
+      "activation": 54538,
+      "shared_activation_hit": 54539,
+      "heat_ended": 54838,
+      "exhaustion_hit": 54840,
+      "subsequent_recovery_ticks": [
+        52714,
+        52736,
+        54343
+      ]
+    },
+    "alternate_cpu_route": {
+      "source": "05a001ba387207572f4f8054c65476e888873ee2",
+      "ticks": 56183,
+      "input_rows_consumed": 22943,
+      "audio_waits_matched": 66,
+      "matched_player_rows": 8898,
+      "matched_enemy_rows": 27535,
+      "matched_arena_inputs": 7830,
+      "player_hp": 9,
+      "remaining_hp": {
+        "0": 239,
+        "1": 338
+      },
+      "cleared": false
+    }
+  },
+  "milestone_f09eb8f1": {
+    "date": "2026-12-17",
     "native_receipt_created_utc": "2026-12-17T12:26:43.739895+00:00",
     "full_verification_source": "f09eb8f133a841b7f352057de7a1b9142a747c35",
     "native_tests_passed": 446,

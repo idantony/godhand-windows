@@ -5,6 +5,79 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="standing-arena-heat"></a>
+## R103 twin bosses / 双头目战
+
+The Windows replay and CPU replay use separate builds. Both start at New Game
+without a memory card. Neither uses Retry. Both bosses are still alive when each recording ends.
+
+| Check | Direct3D 11 | CPU |
+| --- | --- | --- |
+| Revision | `f09eb8f1` | `05a001ba` |
+| Final tick | 53,177 | 55,010 |
+| Room input rows consumed | 19,937 | 21,770 |
+| Matched audio waits | 66 | 66 |
+| Player HP at cutoff | 15 | 9 |
+| Boss HP at cutoff | 591 and 603 | 383 and 435 |
+
+### Windows
+
+The hidden, muted device run presented 53,022 scene frames and 90 movie
+frames. All four graphics error counters stayed at zero. We checked 120 pairs
+of world and composite captures. 37 of 63 shared capture pairs matched
+the previous run byte for byte. At scene 48,810 the camera and visible
+opponent differ. The longer tape added right-stick input at 48,780 after
+the old tape ended. At each of the other 25 differing sample points, at
+most 5,363 of 229,376 pixels differ per image. The cause of the local
+differences remains unresolved. The wall defect at scene 40,720 remains.
+There are also visible problems in the arena. A stretched texture fills the
+view at scene 50,344. At 52,475 the camera appears to look up from below
+the floor, and at 52,534 the floor obscures the action. The graphics
+counters did not detect these problems.
+The comparison checks consistency between builds. PS2 image accuracy remains unverified.
+
+### CPU
+
+The room credited the last two reinforcements at tick 52,630. It released
+the bosses at 52,689. The last reinforcement left at 52,731, between two
+health pickups. Both bosses first lost HP at 53,171. The player recovered
+from 4 to 24 HP at 54,343 and took another hit at 54,354.
+
+Heat began at 54,538. The activation hit both opponents for five HP on
+the next tick. The same kick at 54,613 cost them 18 and 36 HP. The meter
+emptied at 54,838. Two ticks later the exhaustion hit cost the first boss
+another five HP. The replay ended during live combat.
+
+Run `tools/verify-r105-battle.py CASE --r103-standing-heat` on the CPU
+recording. It verifies the eight removals, recovery items, hit order,
+input and meter duration. An independent short replay matched 7,725 player
+rows, 25,189 enemy rows and 6,657 arena inputs. The full build at `1dc925a8` passed 446
+native checks and verified 11 Windows targets. We also ran 30 verifier tests.
+
+A different input sequence on the same CPU build reached tick 56,183
+from New Game with 9 HP left. Both bosses survived with 239 and 338 HP.
+This recording consumed 22,943 input rows and matched all 66 audio waits.
+
+### 中文
+
+两次验证分别使用上表中的版本，从无记忆卡的新游戏开始，全程没有重试。
+Windows 隐藏静音回放检查了 120 组场景层和合成画面。与上一版重叠的 63 组里，
+37 组逐字节一致。新路线在第 48,780 帧追加了右摇杆输入，
+第 48,810 帧的镜头与可见敌人位置已不同。其余 25 组画面存在局部差异，
+每张图最多有 5,363 个像素不同，原因待查。第 40,720 帧的墙面仍有显示问题。
+竞技场第 50,344 帧有拉伸的贴图铺满画面，第 52,475 帧的视角疑似在地板下方，
+第 52,534 帧地板挡住了战斗画面。四个图形错误计数器均为零，未能发现这些问题。
+这些对照只能检查版本之间的一致性，尚未验证与 PS2 原画面完全相同。
+
+CPU 回放中，房间脚本在第 52,630 帧确认最后两名增援被击败，
+第 52,689 帧放行头目，最后一名增援在第 52,731 帧退场。
+第 53,171 帧两名头目同时受击。玩家随后从 4 点血回复至 24 点，再次受击后剩 9 点。
+第 54,538 帧发动神之手，下一帧两名头目各掉 5 点血。第 54,613 帧的同一次踢击
+分别造成 18 和 36 点伤害。第 54,838 帧能量耗尽，两帧后第一名头目再掉 5 点血。
+另一条 CPU 路线从新游戏开始，消耗 22,943 行输入，66 次音频等待全部匹配。
+第 56,183 帧玩家剩 9 点血，两名头目分别剩 239 和 338 点血。两条路线都还没清场。
+`1dc925a8` 完整回归通过了 446 项原生测试和 11 个 Windows 目标的验证。
+
 <a id="standing-arena-seven"></a>
 ## Arena reinforcements / 竞技场增援
 

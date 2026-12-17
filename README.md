@@ -9,11 +9,8 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R103 arena.** A continuous Direct3D 11 run shows the arena, the
-roulette menu and the opening fight through two removals. A separate CPU
-replay from New Game reached seven removals with 1 HP remaining.
-One reinforcement and both bosses were still active.
-[Replay scope and known issues](docs/PROGRESS.md#standing-arena-seven)
+**R103 twin bosses.** A continuous Direct3D 11 replay from New Game reached both bosses after eight arena removals. A separate CPU replay verified a full Heat cycle, including its first hit on both bosses. The player had 9 HP left when verification ended. Both bosses were still fighting.
+[Replay scope and known issues](docs/PROGRESS.md#standing-arena-heat)
 
 **R102 gate and R103 opening.** A continuous Direct3D 11 replay on
 `b1c5c810` shows the street gate opening and two fighters coming through.
@@ -536,9 +533,8 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R103 竞技场。** Direct3D 11 连续回放已显示竞技场、招式轮盘和前两名敌人退场。
-另一次从新游戏开始的 CPU 回放已验证七人退场，主角剩 1 血，仍有一名增援和两名首领。
-[验证范围与已知问题](docs/PROGRESS.md#standing-arena-seven)
+**R103 双头目战。** 从新游戏开始的 Direct3D 11 连续回放已跑到竞技场八名敌人退场，并击中两名头目。另一次 CPU 回放验证了神之手从发动到耗尽的完整过程。验证结束时玩家剩 9 点血，两名头目仍在战斗。
+[验证范围与已知问题](docs/PROGRESS.md#standing-arena-heat)
 
 **R102 开门与 R103 竞技场开局。** `b1c5c810` 的 Direct3D 11 连续回放
 已画出街区大门打开、两名增援穿过大门的过程。另一次 `9db48c9b` CPU 回放
