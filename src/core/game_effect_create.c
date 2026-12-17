@@ -277,8 +277,10 @@ static int registered_card_stun_actor(const gh_actor_model *model,const gh_title
      actor->size>=0x17d0&&actor->bytes==model->root.bytes&&w(actor->bytes+0x564)==0x227&&
      gh_enemy_entry_has_exchange_item(model->enemy_entry)&&
      ((w(actor->bytes+0x16d0)&0x80u)||(street_stun_recoil(model,actor->bytes)&&
-       w(actor->bytes+0x17b4)==5&&h(actor->bytes+0x54a)&&
-       w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+5u&&w(actor->bytes+0x17ac)<=h(actor->bytes+0x548))))||
+       h(actor->bytes+0x54a)&&w(actor->bytes+0x17ac)<=h(actor->bytes+0x548)&&
+       ((w(actor->bytes+0x17b4)==5&&w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+5u)||
+        (w(actor->bytes+0x17b4)==12&&!actor->bytes[0x622]&&
+         w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+24u)))))||
     (gh_enemy_entry_model_is_r103_balcony(model)&&actor==&model->enemy_entry->object.view)||
     /* 258290 drops OM363 before the stun marker is released. Its part
      * still belongs to the same registered MD0, independent of the OM. */

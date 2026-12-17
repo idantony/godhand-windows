@@ -991,7 +991,7 @@ static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p
  if(balcony){
     if((power!=12&&power!=24)||(loss!=power&&!heated_kick_loss(p)))return 0;
  }else if(power==12){
-    if(loss!=12&&!(loss==24&&word(p+0x560)==0x3e3))return 0;
+    if(loss!=12&&!(loss==24&&(word(p+0x560)==0x3e3||registered_north_exchange(s,p))))return 0;
  }else if(card_front_stun_hit(s,p)){
     if(loss!=power)return 0;
  }else if((power!=3&&power!=4&&power!=6)||loss!=power||
@@ -1055,7 +1055,7 @@ static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p
  const uint32_t loss=word(p+0x17ac)-half(p+0x54a);
  if(loss!=word(p+0x17b4)&&!(loss==24&&word(p+0x17b4)==12&&!p[0x622]&&
     (p[0x2f6]||s->enemy->entry.b.init->heat[0x10]==1)&&
-    (balcony||(word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(
+    (balcony||registered_north_exchange(s,p)||(word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(
         s->runtime.motion->b.model,&s->enemy->entry.object.view)))))return 0;
  if(!p[0x2f6]){
     const gh_title_player_view *source=NULL;
@@ -1218,6 +1218,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     /* 43DFE0 enters 24DBEC directly for the exchanged actor. A zero
      * variant keeps the room pickup and skips the weapon-drop draw. */
     const int linked_front=triangle&&((word(p+0x17b4)==5&&card_front_stun_hit(s,p))||
+        (heated_kick_loss(p)&&registered_north_exchange(s,p))||
         (word(p+0x17b4)==12&&!p[0x2f7]&&
         (r102_armed_em27(s->enemy,p)||gh_enemy_em27_unarmed_exchange(s->enemy))&&
         registered_exchanged_pickup_owner(s,p))||

@@ -507,7 +507,7 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
    * issue a five-frame fall before 274FE8 selects the flip. */
   if(clip==6){
    if(!hit)continue;
-   init->heat[0x10]=1;put(raw+0x15f4,0x530);
+   init->heat[0x10]=1;put(raw+0x15f4,0x510);
    m->sequence_time=89;put(p+0x41c,0x42b20000);put(p+0x430,0x42b40000);put(p+0x3ac,0xdc2);
    put(p+0x16d0,0x04300302);put(p+0x548,(161u<<16)|322u);put(p+0x17ac,166);put(p+0x17b4,5);
    for(unsigned fault=0;fault<3;fault++){
@@ -574,6 +574,63 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
     gh_enemy_entry_has_exchange_item(entry)&&!memcmp(&init->random,&after,sizeof(after)));
   if(!hit)C(gh_enemy_em27_counter_sample(enemy,p));
   C(!gh_enemy202_hit_0020a178(&kick,enemy,&player,5,&pc)&&!memcmp(&init->random,&after,sizeof(after)));
+ }
+ /* Retain the issued 138/140, 5F0 and 5E0/5E8 pairs through a
+  * three-kick Heat chain. 20A5DC refreshes the previous HP only after
+  * the incoming sample has been checked. Each retry must stay inert. */
+ for(unsigned step=0;step<3;step++)for(unsigned mirror=0;mirror<2;mirror++){
+  init->random=seeds[1];memset(init->heat,0,sizeof(init->heat));init->heat[0x10]=1;
+  put(raw+0x15f4,0x510);put(raw+0x5e8,29);
+  memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  const unsigned hp=113-24*step,clip=step==2?(mirror?0x5e8:0x5e0):step?0x5f0:0x138;
+  const unsigned seq=clip+(step?4:8),flags=step==2?0x218:step?0:0x8c0;
+  put(p+0x2f4,step==2?0x10701:step?0x10f01:0x11600);p[0x17c3]=(uint8_t)mirror;
+  put(p+0x570,0xffff);put(p+0x5a8,0x3f800000);put(p+0x6ec,0);
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+clip),
+    word(r.bytes+seq),0,step==2?5:step?3:10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(hp<<16)|322);put(p+0x54c,0);put(p+0x17ac,step?hp+24:161);put(p+0x17b4,step?12:24);
+  put(p+0x16d0,step==2?0x04201382:step?0x04200382:0x04200302);
+  put(p+0x16d4,step?0x08000000:0x08000400);put(p+0x17cc,step?0x42400000:0);
+  put(p+0x16ec,0);put(p+0x16e8,step?0:180);put(p+0x1734,0);put(p+0x1740,0);
+  put(p+0x760,996429952u);put(p+0x3ac,flags);put(p+0x5b4,0);memset(p+0x17ca,0,2);
+  m->sequence_time=step==2?44:step?30:0;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
+  for(unsigned bad=0;bad<4;bad++){
+   gh_enemy202_hit_call reject={0};
+   if(bad==0)m->original_call.candidate_offset+=4;
+   if(bad==1)put(p+0x560,0x3e3);
+   if(bad==2)put(p+0x3ac,flags^1u);
+   if(bad==3){if(step)put(p+0x17ac,hp);else put(p+0x6ec,1);}
+   C(gh_enemy202_hit_0020a178(&reject,enemy,&player,5,&pc)&&!reject.phase&&
+     (word(p+0x548)>>16)==hp&&!memcmp(&init->random,&seeds[1],sizeof(init->random)));
+   if(!bad)m->original_call.candidate_offset-=4;
+   put(p+0x560,item);put(p+0x3ac,flags);put(p+0x6ec,0);put(p+0x17ac,step?hp+24:161);
+  }
+  gh_enemy202_hit_call impact={0};
+  int rc=gh_enemy202_hit_0020a178(&impact,enemy,&player,5,&pc);
+  if(rc||!impact.reacted)fprintf(stderr,"NORTH_HEAT step%u side%u rc%d pc%X phase%u hp%u state%X\n",
+       step,mirror,rc,pc,impact.phase,word(p+0x548)>>16,word(p+0x2f4));
+  C(!rc&&impact.reacted&&impact.phase==5&&word(p+0x2f4)==(step?0x701u:0x101u)&&
+    word(p+0x17ac)==hp&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==hp-24);
+  const gh_game_mt after=init->random;
+  C(!gh_enemy202_hit_0020a178(&impact,enemy,&player,5,&pc)&&(word(p+0x548)>>16)==hp-24&&
+    !memcmp(&init->random,&after,sizeof(after)));
+  if(!step){
+   gh_actor_motion_call recoil={0};put(p+0x17cc,0x43160000);
+   C(!gh_actor_motion_call_open_parameters_002a8578(&recoil,m,&mb,word(r.bytes+0x2e0),
+     word(r.bytes+0x2e4),0,2,2u*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&recoil)&&recoil.complete);
+   put(p+0x2f4,0x10101);put(p+0x16d0,0x04200302);
+   /* The marker is issued only after Move releases the attack brace. */
+   gh_effect_create_call pending={0};
+   C(gh_effect_create_registered_card_stun_part4_00306900(&pending,&actor->view,live.model)==GH_EFFECT_UNSUPPORTED);
+   put(p+0x16d4,word(p+0x16d4)&~0x400u);
+   gh_effect_create_call fx={0};put(p+0x17ac,hp-12);
+   C(gh_effect_create_registered_card_stun_part4_00306900(&fx,&actor->view,live.model)==GH_EFFECT_UNSUPPORTED);
+   put(p+0x17ac,hp);
+   C(!gh_effect_create_registered_card_stun_part4_00306900(&fx,&actor->view,live.model));
+  }
  }
  /* 114120 hits the exchanged MD0 while the grab or combo still owns
   * the last sample. The pressure rise and damage must run only once. */

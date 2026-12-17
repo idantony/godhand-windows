@@ -1426,6 +1426,14 @@ static int md0_attack_tail_144(const gh_actor_motion *m,const uint8_t *p)
     arena_motion_sample_flags(m,p,0x144,10,m->flags,5,0x40);
 }
 
+static int north_heat_exchange(const gh_enemy_actor *enemy)
+{
+ const gh_actor_model *model=enemy->motion.motion.b.model;
+ return model&&model->work&&model->work->room==0x101&&model->enemy_entry==&enemy->entry&&
+    gh_enemy_entry_model_is_placed_em27(model)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
+    enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]==1;
+}
+
 /* 253F04 can hand off to 0D01 while the last 5E0/5E8 sample
  * still owns SEQ 218. 20B528 tests bit 8 before bit 4. The counter
  * draw at 20B630 still occurs during stun, but cannot restore HP. */
@@ -1434,7 +1442,9 @@ static int exchanged_stunned_ground_sample(const gh_enemy_actor *enemy,const uin
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned state=word(p+0x2f4);
  return (post?state==0x701u:(state==0xd01u||state==0x10701u))&&
-    (card_behavior(p,0x04201082u)||(post&&card_behavior(p,0x04200082u)))&&
+    (north_heat_exchange(enemy)?
+       (card_behavior(p,0x04201382u)||(post&&card_behavior(p,0x04200382u))):
+       (card_behavior(p,0x04201082u)||(post&&card_behavior(p,0x04200082u))))&&
     word(p+0x16d4)==0x08000000u&&isfinite(number(p+0x17cc))&&number(p+0x17cc)>0&&
     !word(p+0x6ec)&&!p[0x622]&&word(p+0x17b4)==12&&
     p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
@@ -2003,9 +2013,11 @@ static int card_stun_interval(const gh_enemy_actor *enemy,const uint8_t *p)
  const float timer=number(p+0x17cc);
  const int balcony=gh_enemy_entry_model_is_r103_balcony(m->b.model)&&word(p+0x17b4)==12;
  const int street=gh_enemy_em27_unarmed_exchange(enemy)&&(word(p+0x16d4)&~1u)==0x08000000u;
+ const int north=north_heat_exchange(enemy)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    word(p+0x17b4)==12&&em27_mode_behavior(m->b.model,p,0x04200182u);
  if(p[0x17b8]!=2||p[0x622]||!isfinite(timer)||timer<=0||
-    word(p+0x16d0)!=0x04200082u||(!street&&word(p+0x16d4)!=0x08000000u)||
-    (!street&&!balcony&&(word(p+0x560)!=0x3e3||
+    (!north&&word(p+0x16d0)!=0x04200082u)||(!street&&word(p+0x16d4)!=0x08000000u)||
+    (!street&&!balcony&&!north&&(word(p+0x560)!=0x3e3||
         !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)))||
     !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     !arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0))return 0;
@@ -2062,12 +2074,14 @@ int gh_enemy_em27_street_stun_sample(const gh_enemy_actor *enemy,const uint8_t *
 
 static int card_stun_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
 {
- if(word(p+0x2f4)!=(post?0x701u:0x10f01u)||!enemy->entry.b.init->heat[0x10]||
-    !card_stun_interval(enemy,p))return 0;
+ const int ground=half(p+0x3ac)==0x218&&north_heat_exchange(enemy);
+ if(word(p+0x2f4)!=(post?0x701u:ground?0x10701u:0x10f01u)||!enemy->entry.b.init->heat[0x10]||
+    !(ground?exchanged_stunned_ground_sample(enemy,p,post):card_stun_interval(enemy,p)))return 0;
  const unsigned hp=half(p+0x54a),before=word(p+0x17ac),power=word(p+0x17b4);
  if(!hp||before>half(p+0x548))return 0;
  return power==12?(before==hp+24u||(!post&&before==hp&&half(p+0x17ca)==10&&
-    gh_enemy_entry_model_is_r103_balcony(enemy->motion.motion.b.model))):
+    (gh_enemy_entry_model_is_r103_balcony(enemy->motion.motion.b.model)||
+     north_heat_exchange(enemy)))):
     !post&&power==5&&(before==hp+5u||(before==hp&&half(p+0x17ca)==10));
 }
 
@@ -2181,6 +2195,12 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
  if((post||action==0x14b00u)&&street_grab_sample(m,p,post))return 1;
  if(role!=CARD_COUNTER&&(post||action==0x11500u)&&street_active_short_kick(m,p))return 1;
  if((post||action==0x11600u)&&street_active_combo(m,p))return 1;
+ /* The northern exchange retains 2685D0's ambient bit on the opening
+  * 138/140 samples. Take can clear the attack brace before recoil. */
+ if(role!=CARD_COUNTER&&(post||action==0x11600u)&&flags==0x8c0u&&north_heat_exchange(enemy)&&
+    em27_mode_behavior(m->b.model,p,0x04200102u)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    (word(p+0x16d4)==0x08000400u||(post&&word(p+0x16d4)==0x08000000u))&&
+    street_high_attack_sample(m,p,flags))return 1;
  if(!approach&&(!em27_mode_behavior(m->b.model,p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
  if((post||action==0x10101u)&&(approach||word(p+0x16d4)==0x08000000u)&&word(p+0x17b4)==12&&
     half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
@@ -8520,7 +8540,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * the 358/368 grounded interval. Check the EM04 Take first. */
         const int balcony_rise=balcony_strike&&triangle&&saved_hp<=half(p+0x548)&&
             word(body->bytes+0x4c)==12&&exchanged_grounded_rise(enemy,p,0x10d01);
-        const int heated_fall=balcony_heat_kick&&card_triangle&&flags==0x218&&
+        const int heated_fall=card_triangle&&flags==0x218&&(balcony_heat_kick||north_heat_exchange(enemy))&&
             word(p+0x2f4)==0x10701u&&exchanged_stunned_ground_sample(enemy,p,0);
         const int street_stun_landing=street_stun&&(flags&8u);
         const int grounded_kick=(exchange_rise||unarmed_rise||balcony_rise||heated_fall||street_stun_landing||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
