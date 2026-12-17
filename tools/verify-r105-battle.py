@@ -197,9 +197,29 @@ def escape_counter(room, rosters, rows, start, stop, requests, returns, air_hp=N
     return result
 
 
-def standing_counter(room, rosters, rows, start, stop, requests, returns, count=3, player_hp=None):
+def guard_after_recoil(rows, handle, hits, recovery, stop):
+    """Check the live EM20's last combo, guard entry, evade and ten-tick cooldown."""
+    require([hp for _, hp in hits] == [251, 245, 239, 236, 232, 224, 218, 210, 206, 194] and
+            recovery < hits[0][0] and hits[-1][0] < stop, "wrong post-recovery hit order")
+    guards = [t for t in range(hits[-1][0] + 1, stop + 1)
+              if rows[t][handle]["state"] == [0, 0x69, 0]]
+    require(len(guards) == 1 and guards[0] + 11 <= stop, "missing guard entry or incomplete evade")
+    guard = guards[0]
+    for dt, state in [(-1, [1, 1, 1]), (0, [0, 0x69, 0])]:
+        row = rows[guard + dt][handle]
+        require(row["state"] == state and row["hp"] == 194 and row.get("cooldown_bits") == 0,
+                "guard did not directly follow live recoil")
+    for dt, phase in enumerate((1, 1, 1, 2, 3, 3, 4, 5, 5, 5, 5), 1):
+        row = rows[guard + dt][handle]
+        timer, = struct.unpack("<I", struct.pack("<f", 11 - dt))
+        require(row["state"] == [0, 0x12, phase] and row["hp"] == 194 and row.get("cooldown_bits") == timer,
+                "wrong evade phase, HP or cooldown")
+    return dict(guard=guard, evade=guard + 1, ready=guard + 11)
+
+
+def standing_counter(room, rosters, rows, start, stop, requests, returns, count=3, player_hp=None, guard=False):
     """The standing transformation debits the room on the parent's last hit."""
-    require(count in (3, 4, 5), "unexpected R102 standing route length")
+    require(count in (3, 4, 5) and (not guard or count == 5), "unexpected R102 standing route length")
     result, phases, ticks, credits = transformed_counter(
         room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2, 8, 3][:count])
     first, parent, third = credits[:3]
@@ -236,13 +256,15 @@ def standing_counter(room, rosters, rows, start, stop, requests, returns, count=
         fifth = credits[4]
         require(fifth["dependency"] == 0x200 and
                 [v for _, v in fifth["hp"]] == [74, 62, 50, 38, 26, 14, 2, 0] and
-                [v for _, v in result["hp"][5:]] == [283, 271, 259] and
-                fourth["first_absent"] < result["hp"][5][0] < result["hp"][-1][0] < fifth["hp"][1][0] and
+                [v for _, v in result["hp"][5:8]] == [283, 271, 259] and (guard or len(result["hp"]) == 8) and
+                fourth["first_absent"] < result["hp"][5][0] < result["hp"][7][0] < fifth["hp"][1][0] and
                 fifth["hp"][-1][0] < fifth["credited"], "wrong interrupted sweep or fifth credit")
         require(player_hp and len(player_hp) == 2 and player_hp[0] == [start, 1] and
                 player_hp[1][1] == 21 and fifth["first_absent"] < player_hp[1][0] <= stop,
                 "missing post-removal recovery")
         result.update(fifth=fifth, player_hp=player_hp)
+        if guard:
+            result["guard_response"] = guard_after_recoil(rows, result["child"], result["hp"][8:], player_hp[1][0], stop)
     return result
 
 
@@ -667,7 +689,7 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
 
 
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False, r102_escape=False, r102_air=False,
-           r102_standing=False,
+           r102_standing=False, r102_guard=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
            r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False):
     profiles = (r103_first_wave, r103_two_pairs, r103_six, r103_balcony, r103_eight, r103_twin_hits,
@@ -682,6 +704,9 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         r103_entry = True
     if r103_entry:
         r102_gate = True
+    if r102_guard:
+        require(not r102_standing, "select one R102 profile")
+        r102_standing = 5
     if r102_standing is True:
         r102_standing = 3
     transformed = r102_escape or r102_air or r102_standing
@@ -900,7 +925,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     if transformed:
         require(walk and walk in room102 and term['room'] == '0102', 'missing R102 entry')
         trace_args = room102, roster102, rows102, walk, last_street, spawned, created
-        escape = (standing_counter(*trace_args, count=r102_standing, player_hp=street_hp) if r102_standing
+        escape = (standing_counter(*trace_args, count=r102_standing, player_hp=street_hp, guard=r102_guard) if r102_standing
                   else escape_counter(*trace_args, street_hp))
     if r102_order:
         require(walk and walk in room102, "missing R102 entry for battle")
@@ -947,6 +972,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--r102-guard", action="store_true",
+                       help="continue past five removals and healing through the EM20 guard and evasion")
     group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4, 5), const=3,
                        help="require the standing transformation, three to five removals and matching pickups")
     group.add_argument("--r102-air", action="store_true",
@@ -979,7 +1006,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r102_escape=args.r102_escape,
-                            r102_air=args.r102_air, r102_standing=args.r102_standing, r103_entry=args.r103_entry,
+                            r102_air=args.r102_air, r102_standing=args.r102_standing, r102_guard=args.r102_guard,
+                            r103_entry=args.r103_entry,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
                             r103_eight=args.r103_eight, r103_twin_hits=args.r103_twin_hits,

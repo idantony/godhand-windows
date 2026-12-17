@@ -237,6 +237,27 @@ class ContinueEvidence(unittest.TestCase):
                 five(recovery)
             row[field] -= 1
 
+    def test_street_guard_requires_recoil_then_every_evade_sample(self):
+        hits = list(enumerate((251, 245, 239, 236, 232, 224, 218, 210, 206, 194), 3))
+        rows = {t: {7: dict(state=[1, 1, 1], hp=194, cooldown_bits=0)} for t in range(12, 26)}
+        rows[14][7]["state"] = [0, 105, 0]
+        for t, (phase, bits) in enumerate(zip((1, 1, 1, 2, 3, 3, 4, 5, 5, 5, 5),
+                (0x41200000, 0x41100000, 0x41000000, 0x40e00000, 0x40c00000, 0x40a00000,
+                 0x40800000, 0x40400000, 0x40000000, 0x3f800000, 0)), 15):
+            rows[t][7].update(state=[0, 18, phase], cooldown_bits=bits)
+        check = CHECK.guard_after_recoil
+        self.assertEqual(check(rows, 7, hits, 2, 25), dict(guard=14, evade=15, ready=25))
+        for t, field, wrong in ((13, "state", [0, 0, 0]), (14, "state", [0, 105, 1]),
+                                (15, "state", [0, 18, 2]), (19, "hp", 182), (22, "cooldown_bits", 0)):
+            old = rows[t][7][field]
+            rows[t][7][field] = wrong
+            with self.assertRaises(ValueError):
+                check(rows, 7, hits, 2, 25)
+            rows[t][7][field] = old
+        for path, recovery, stop in ((hits[:-1], 2, 25), (hits, 3, 25), (hits, 2, 24)):
+            with self.assertRaises(ValueError):
+                check(rows, 7, path, recovery, stop)
+
     def test_held_polls_do_not_substitute_for_an_unread_action(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
