@@ -855,6 +855,53 @@ class ExtraPairEvidence(unittest.TestCase):
                     check()
                 row[key] = old
 
+    def test_street_return_needs_retirement_and_a_same_frame_double_hit(self):
+        states, casts, rosters, controls = {}, {}, {}, []
+        hp = {0: 74, 5: 74, 9: 322, 12: 74, 13: 74, 15: 74}
+        deps = {0: 515, 5: 514, 9: 551, 12: 512, 13: 515, 15: 512}
+        for t in range(21):
+            states[t] = dict(state=4, phase=0, room=257, scene=t, frontier="00000000", player=[1, t + 3])
+            if 1 <= t < 20:
+                controls.append(dict(tick=t, move=t + 3, scene=t, room=257, hp=1, offset=0))
+            if 2 <= t <= 7:
+                hp[13] = [50, 38, 26, 14, 2, 0][t - 2]
+            if 5 <= t <= 10:
+                hp[12] = [50, 38, 26, 14, 2, 0][t - 5]
+            if t in (9, 12):
+                del hp[13 if t == 9 else 12]
+            if 14 <= t <= 16:
+                hp[5] = [62, 50, 38][t - 14]
+            if t in (16, 17):
+                hp[15] = 50 if t == 16 else 38
+            casts[t] = {s: dict(room=257, room_epoch=9, stamp=s, kind=514, dependency=deps[s],
+                                hp=v, handle=100+s, state=[1, 7, 1] if v else [2, 2, 4])
+                        for s, v in hp.items()}
+            rosters[t] = dict(room=257, room_epoch=9, status=0, count=len(hp),
+                              resources=dict(save=dict(money=6400)))
+
+        def check():
+            return CHECK.check_return_fight(states, rosters, casts, controls, 0, 20, 9, 6400)
+
+        result = check()
+        self.assertEqual(result["removed"], {13: 9, 12: 12})
+        self.assertEqual(result["double_contact"], 16)
+        for row, key, bad in ((casts[4][13], "hp", 25), (casts[8][13], "state", [1, 7, 1]),
+                              (casts[9][12], "handle", 101), (casts[9][12], "room_epoch", 8),
+                              (casts[15][5], "dependency", 512), (casts[16][15], "hp", 74),
+                              (casts[16][5], "hp", 50), (casts[12][9], "hp", 300),
+                              (rosters[14], "count", 5), (controls[11], "move", 12),
+                              (controls[1], "tick", 3), (states[16], "state", 5),
+                              (states[19]["player"], 0, 0), (rosters[18]["resources"]["save"], "money", 5400)):
+            with self.subTest(key=key, value=bad):
+                prior, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = prior
+        del casts[10][12]
+        rosters[10]["count"] -= 1
+        with self.assertRaises(ValueError):
+            check()
+
     def test_standing_exit_requires_one_3d7_pickup_and_matching_balance(self):
         clear = dict(retained=10, return_jump_enabled=14)
         item = dict(tick=12, kind=0x3d7, price=1000, before=5400, after=6400)
