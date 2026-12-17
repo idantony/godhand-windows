@@ -64,14 +64,14 @@ static void check_scene_capture(const gh_effect_post_sampler *nearest,const gh_e
   quad->vertex_count=2;
   for(unsigned end=0;end<2;end++){
    quad->vertices[end]=(gh_effect_trans_vertex){
-    .x12_4=28672+(int32_t)(strip+end)*512,.y12_4=29184+(int32_t)end*7168,
+    .x12_4=28672+(int32_t)(strip+end)*512,.y12_4=end?32768:29184,
     .z=65535,.u12_4=(uint16_t)((strip+end)*1024+8),.v12_4=(uint16_t)(end*7168+4),
     .rgba=0x80808080u,.q=1
    };
   }
  }
  gh_effect_post_surface source={malloc(512*448*4),512*448*4,512*4,512,448};
- gh_effect_post_surface target={malloc(256*448*4),256*448*4,256*4,256,448};
+ gh_effect_post_surface target={malloc(256*224*4),256*224*4,256*4,256,224};
  C(source.rgba&&target.rgba);
  for(unsigned y=0;y<448;y++)for(unsigned x=0;x<512;x++){
   uint8_t *p=source.rgba+(size_t)y*source.stride+x*4;
@@ -83,12 +83,12 @@ static void check_scene_capture(const gh_effect_post_sampler *nearest,const gh_e
   memset(target.rgba,0xa5,target.bytes);
   C(!gh_effect_postprocess_capture_scene(&packet,states[filter],&source,&target,28672,29184,NULL,&row));
   C(row==(int)!filter);
-  for(unsigned y=0;y<448;y++)for(unsigned x=0;x<256;x++){
+  for(unsigned y=0;y<224;y++)for(unsigned x=0;x<256;x++){
    const uint8_t *pixel=target.rgba+(size_t)y*target.stride+x*4;
    C(pixel[3]==0xa5);
    if(filter&&!y)C(pixel[0]==0xa5&&pixel[1]==0xa5&&pixel[2]==0xa5);
    else{
-    unsigned expected=filter?((uint8_t)(y-1)+3u*(uint8_t)y)/4:(uint8_t)y;
+    unsigned expected=filter?((uint8_t)(2*y-1)+3u*(uint8_t)(2*y))/4:(uint8_t)(2*y);
     C(pixel[0]==(uint8_t)(x*2)&&pixel[1]==expected&&pixel[2]==73);
    }
   }
@@ -100,6 +100,10 @@ static void check_scene_capture(const gh_effect_post_sampler *nearest,const gh_e
   const uint8_t *pixel=target.rgba+x*4;
   C(pixel[0]==(x+3u*(uint8_t)(x*2))/4&&pixel[1]==16&&pixel[2]==59&&pixel[3]==0xa5);
  }
+ /* A full-height destination would sample only the upper half. */
+ packet.quads[7].vertices[1].y12_4=36352;
+ C(gh_effect_postprocess_capture_scene(&packet,linear,&source,&target,28672,29184,wrapped,&row)==GH_EFFECT_POST_UNSUPPORTED);
+ packet.quads[7].vertices[1].y12_4=32768;
  packet.quads[7].vertices[1].v12_4++;
  memset(target.rgba,0xa5,target.bytes);
  row=-1;

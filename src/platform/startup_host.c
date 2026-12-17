@@ -3395,6 +3395,13 @@ gh_host_error gh_startup_host_resolve_tex0(gh_startup_host *h,uint64_t tex0,cons
     gh_stage_status e=gh_stage_tex0_material(h->game_stage.textures,tex0,material);
     return !e?GH_HOST_OK:e==GH_STAGE_MEMORY?GH_HOST_MEMORY:GH_HOST_ASSET;
 }
+gh_host_error gh_startup_host_read_warp_tail(gh_startup_host *h,uint8_t *rgba,size_t bytes)
+{
+    if(!h||!rgba||!h->display.initialized||h->display.screen_width!=512||h->display.screen_lines!=448)
+        return GH_HOST_ARGUMENT;
+    if(GetCurrentThreadId()!=h->owner_thread)return GH_HOST_THREADS;
+    return gh_stage_read_warp_tail(h->game_stage.textures,rgba,bytes)?GH_HOST_ASSET:GH_HOST_OK;
+}
 gh_host_error gh_startup_host_read_scene_wrap_row(gh_startup_host *h,uint32_t pixels[256])
 {
     if(!h||!pixels||!h->display.initialized||h->display.screen_width!=512||h->display.screen_lines!=448)

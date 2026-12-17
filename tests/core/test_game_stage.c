@@ -41,6 +41,18 @@ int main(int argc,char **argv){
    CHECK(hash==(i?0xc6871dc5u:0xdfadc5e3u));}
   free(rgba);
  }
+ {
+  uint8_t *tail=malloc(256*32*4);CHECK(tail);
+  memset(tail,0xa5,256*32*4);
+  CHECK(gh_stage_read_warp_tail(s,tail,256*32*4-1)==GH_STAGE_BOUNDS&&tail[0]==0xa5);
+  CHECK(gh_stage_read_warp_tail(s,tail,256*32*4)==GH_STAGE_OK);
+  for(unsigned y=0;y<32;y++)for(unsigned x=0;x<256;x++){
+   /* The four pages start at block 3F80 independently of the capture. */
+   CHECK(gh_stage_vram_ct32(s,0x3f80,4,x,y,&pixel)==GH_STAGE_OK);
+   CHECK(u32(tail+4*(256*y+x))==(pixel&0xffffffu));
+  }
+  free(tail);
+ }
  /* Source identity dedup matches150D78 and never increments actual cursor. */
  CHECK(gh_stage_core_textures(s,core,(size_t)entry.size)==GH_STAGE_OK);
  CHECK(gh_stage_texture_cursor_get(s,&cursor)==GH_STAGE_OK && cursor.count==2);

@@ -411,7 +411,7 @@ static gh_model_gpu_error draw_scene_warp(gh_model_renderer *r,
  const gh_model_draw_state *state,const uint8_t *capture,size_t bytes,uint64_t texa,
  const gh_static_gs_vertex vertices[6],bool display_base0)
 {
- const unsigned width=display_base0?512:256,height=width,captured_height=448;
+ const unsigned width=display_base0?512:256,height=width,captured_height=display_base0?448:256;
  const size_t row_bytes=width*4;
  if(!r||!r->begun||!state||!capture||!vertices||r->thread!=GetCurrentThreadId()||
     bytes!=row_bytes*captured_height)return GH_MODEL_GPU_ARGUMENT;

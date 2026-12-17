@@ -484,13 +484,13 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
     if(packet.kind==GH_EFFECT_PASS_SCENE_CAPTURE){
         if(packet.writes_clamp||packet.writes_texa||!packet.serial)return GH_ID_UNSUPPORTED;
         post.initialize(x,y);
-        post.warp_capture.resize(256*448*4);
+        post.warp_capture.resize(256*256*4);
         auto &scene=post.pixels[0];
         gh_model_renderer_audit_context(app.world_renderer,app.snapshot.ticks,app.snapshot.scene_frame_serial,"scene-capture",packet.original_callee,(uint32_t)packet.kind,(uint32_t)packet.source,(uint32_t)packet.destination);
         app.world_gpu_error=app.timing.measure(ordered?NativeStageTiming::OrderedReadback:NativeStageTiming::EffectReadback,[&]{
             return gh_model_renderer_readback(app.world_renderer,scene.data(),scene.size(),nullptr,0);});
         if(app.world_gpu_error!=GH_MODEL_GPU_OK)return GH_ID_UNSUPPORTED;
-        gh_effect_post_surface target={post.warp_capture.data(),post.warp_capture.size(),256*4,256,448};
+        gh_effect_post_surface target={post.warp_capture.data(),post.warp_capture.size(),256*4,256,224};
         const gh_effect_post_sampler state={sampler.tex1,sampler.clamp,1,GH_EFFECT_SAMPLE_NATIVE_SEPARABLE_4BIT};
         uint32_t wrapped_row[256];
         const bool linear=(sampler.tex1&0x20)!=0;
@@ -501,6 +501,12 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
         app.effect_post_error=gh_effect_postprocess_capture_scene(&packet,&state,&post.context.surfaces[0],&target,
             x,y,linear?wrapped_row:nullptr,&post.capture_first_row_known);
         if(app.effect_post_error!=GH_EFFECT_POST_OK)return GH_ID_UNSUPPORTED;
+        // 2FA620 leaves the final 32 texture rows untouched. CT24
+        // sampling can reach them at the lower edge of a distorted fan.
+        if(gh_startup_host_read_warp_tail(app.host,post.warp_capture.data()+256*224*4,256*32*4)!=GH_HOST_OK){
+            app.effect_post_error=GH_EFFECT_POST_BOUNDS;
+            return GH_ID_UNSUPPORTED;
+        }
         post.capture_serial=packet.serial;
         post.capture_slot=packet.slot;
     }else{
@@ -551,7 +557,7 @@ static gh_id_error consume_scene_warp(NativeApp &app,const gh_effect_trans_packe
             GH_EFFECT_SAMPLE_NATIVE_SEPARABLE_4BIT};
         app.effect_post_error=display_base0&&!impact?GH_EFFECT_POST_OK:
             gh_effect_postprocess_warp_source_known(&packet,&source_sampler,512,448,x,y,
-                post.capture_first_row_known,display_base0);
+                post.capture_first_row_known,1);
         if(app.effect_post_error!=GH_EFFECT_POST_OK){
 #ifdef GH_NATIVE_STARTUP_QA
             report_scene_warp_bounds(app,packet,sampler.tex1,clamp,"sample_bounds");

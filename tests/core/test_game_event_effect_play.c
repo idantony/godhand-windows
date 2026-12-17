@@ -140,7 +140,7 @@ static gh_effect_status check_type12_packet(void *context, const gh_effect_trans
             for (unsigned j = 0; j < 2; ++j) {
                 const gh_effect_trans_vertex *v = strip->vertices + j;
                 CHECK(v->x12_4 == 28672 + (int)(i + j) * 32 * 16);
-                CHECK(v->y12_4 == 29184 + (int)j * 448 * 16);
+                CHECK(v->y12_4 == (j ? 2048 * 16 : 29184));
                 CHECK(v->u12_4 == 8 + (i + j) * 64 * 16 && v->v12_4 == 4 + j * 448 * 16);
                 CHECK(v->rgba == 0x80808080 && v->z == 0xffff);
             }

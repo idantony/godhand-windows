@@ -228,6 +228,22 @@ gh_stage_status gh_stage_vram_ct32(const gh_stage_textures *s,uint16_t base,uint
  *out=u32(s->vram+(size_t)a);return GH_STAGE_OK;
 }
 
+/* 2FA620 writes only 224 rows. TBP0 3C00, TBW 4 leaves four
+ * swizzled pages at the end of local memory visible to the fan. */
+gh_stage_status gh_stage_read_warp_tail(const gh_stage_textures *s,uint8_t *rgba,size_t bytes){
+ if(!s||!rgba)return GH_STAGE_ARGUMENT;
+ if(bytes!=256u*32*4)return GH_STAGE_BOUNDS;
+ for(unsigned y=224;y<256;y++)for(unsigned x=0;x<256;x++){
+  uint32_t pixel;
+  gh_stage_status error=gh_stage_vram_ct32(s,0x3c00,4,x,y,&pixel);
+  if(error)return error;
+  uint8_t *target=rgba+((y-224)*256+x)*4;
+  target[0]=(uint8_t)pixel;target[1]=(uint8_t)(pixel>>8);target[2]=(uint8_t)(pixel>>16);
+  target[3]=0; /* CT24 alpha comes from TEXA at draw time. */
+ }
+ return GH_STAGE_OK;
+}
+
 static uint64_t address4(unsigned x,unsigned y,unsigned pitch){
  unsigned bx=(x%128)/32,by=(y%128)/16,cx=x%32,cy=y%16;
  unsigned block=((bx&1)<<1)^((bx&2)<<2)^(by&1)^((by&2)<<1)^((by&4)<<2);

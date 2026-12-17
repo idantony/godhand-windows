@@ -37,11 +37,15 @@ int main(void){
  C(run(&p,&linear)==GH_EFFECT_POST_OK);
  p.zbuf=0x3a0000f8;
  C(run(&p,&linear)==GH_EFFECT_POST_BOUNDS);
- p=packet();t_all(&p,255.5f/256);
+ p=packet();t_all(&p,223.5f/256);
  C(run(&p,&linear)==GH_EFFECT_POST_OK);
- t_all(&p,255.5625f/256);
+ t_all(&p,223.5625f/256);
  C(run(&p,&linear)==GH_EFFECT_POST_BOUNDS);
  C(run(&p,&nearest)==GH_EFFECT_POST_OK);
+ t_all(&p,224.0f/256);
+ C(run(&p,&nearest)==GH_EFFECT_POST_BOUNDS);
+ t_all(&p,255.5f/256);
+ C(run(&p,&linear)==GH_EFFECT_POST_BOUNDS);
  t_all(&p,1);
  C(run(&p,&nearest)==GH_EFFECT_POST_BOUNDS);
  t_all(&p,1.5f/256);
@@ -63,7 +67,8 @@ int main(void){
  }
  linear.tex1=UINT64_C(0xffffff3800000360);
  C(p.quads[0].vertices[4].t>1);
- C(run(&p,&linear)==GH_EFFECT_POST_OK);
+ C(run(&p,&linear)==GH_EFFECT_POST_BOUNDS);
+ C(gh_effect_postprocess_warp_source_known(&p,&linear,512,448,28672,29184,0,1)==GH_EFFECT_POST_OK);
  /* Actual R003 scene1689 first ESP07 uses the original display/FRAME alias. */
  p.original_callee=0x2e9d48;
  p.source=GH_EFFECT_SURFACE_DISPLAY_BASE0;

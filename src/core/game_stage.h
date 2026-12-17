@@ -60,6 +60,7 @@ gh_stage_status gh_stage_texture_forget_source_range(gh_stage_textures *,const v
  * existing font/ID atlas APIs; final tint/test/blend remain renderer work. */
 gh_stage_status gh_stage_texture_rgba(const gh_stage_textures *,uint32_t channel,
  void *rgba,size_t capacity);
+gh_stage_status gh_stage_read_warp_tail(const gh_stage_textures *,uint8_t *rgba,size_t bytes);
 gh_stage_status gh_stage_vram_ct32(const gh_stage_textures *,uint16_t base,uint8_t buffer_width,
  uint32_t x,uint32_t y,uint32_t *raw_pixel);
 /* Actual2C8EF8 startup SLD selection +2C90A0(mode0)+2C9950 sorting.

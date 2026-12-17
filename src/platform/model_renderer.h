@@ -51,8 +51,8 @@ gh_model_gpu_error gh_model_renderer_draw_marker(gh_model_renderer *,const gh_mo
 gh_model_gpu_error gh_model_renderer_draw_display_texel(gh_model_renderer *,
  const gh_model_draw_state *,uint32_t tex0_zero_rgba,
  const gh_static_gs_vertex *,size_t vertex_count,const uint32_t *indices,size_t index_count);
-/* The original mode1 warp reads the first 256 rows of its 256x448 CT24
- * capture with TEXA TA0=128 and AEM=0. Draw the original four fan triangles
+/* The mode1 warp samples a 256x224 capture in the 256x256 CT24
+ * texture with TEXA TA0=128 and AEM=0. Draw the original four fan triangles
  * using the same scene color, depth and rasterization as world packets. */
 gh_model_gpu_error gh_model_renderer_draw_scene_warp(gh_model_renderer *,
  const gh_model_draw_state *, const uint8_t *captured_rgba, size_t bytes, uint64_t texa,

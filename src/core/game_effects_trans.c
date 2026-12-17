@@ -361,7 +361,9 @@ static void warp_capture(gh_effect_trans_packet *packet,const gh_display_state *
        gh_effect_trans_quad*q=packet->quads+i;
        q->vertex_count=2;
        vertex(q->vertices,x+(int)i*32*16,y,i*64*16+8,4,0x80808080,0xffff);
-       vertex(q->vertices+1,x+(int)(i+1)*32*16,y+d->screen_lines*16,
+       /* 2FA898..2FA8D0 adds half the line count to 2048 and
+        * subtracts it again for XYZ. UV still spans all 448 lines. */
+       vertex(q->vertices+1,x+(int)(i+1)*32*16,2048*16,
           (i+1)*64*16+8,(unsigned)d->screen_lines*16+4,0x80808080,0xffff);
     }
 }

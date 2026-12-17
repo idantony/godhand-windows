@@ -235,6 +235,7 @@ gh_host_error gh_startup_host_set_effect_consumer(gh_startup_host *,gh_effect_tr
  * material view until its resource epoch/cache expires. Never creates a second
  * manager, reads the disc or acknowledges a GPU operation. */
 gh_host_error gh_startup_host_resolve_tex0(gh_startup_host *,uint64_t,const gh_stage_material **);
+gh_host_error gh_startup_host_read_warp_tail(gh_startup_host *,uint8_t *rgba,size_t bytes);
 /* 2FA620 samples scene TEX0 row511 on the linear-filtered top edge. In the
  * 512x448 scene layout this row resides in the stage palette allocation. */
 gh_host_error gh_startup_host_read_scene_wrap_row(gh_startup_host *,uint32_t pixels[256]);

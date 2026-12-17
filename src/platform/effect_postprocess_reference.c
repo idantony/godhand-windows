@@ -216,7 +216,7 @@ gh_effect_post_status gh_effect_postprocess_capture_scene(const gh_effect_trans_
     !p->restores_scene_target||p->restore_frame_mask||p->restore_zbuf!=0x3a0000f8||
     x_origin!=28672||y_origin!=29184||overlap(scene,capture))
   return GH_EFFECT_POST_UNSUPPORTED;
- if(scene->width!=512||scene->height!=448||capture->width!=256||capture->height!=448)
+ if(scene->width!=512||scene->height!=448||capture->width!=256||capture->height!=224)
   return GH_EFFECT_POST_BOUNDS;
  for(unsigned strip=0;strip<8;strip++){
   const gh_effect_trans_quad *quad=p->quads+strip;
@@ -224,7 +224,7 @@ gh_effect_post_status gh_effect_postprocess_capture_scene(const gh_effect_trans_
   for(unsigned end=0;end<2;end++){
    const gh_effect_trans_vertex *vertex=quad->vertices+end;
    if(vertex->x12_4!=(int32_t)(x_origin+(strip+end)*512)||
-      vertex->y12_4!=(int32_t)(y_origin+end*7168)||
+      vertex->y12_4!=(int32_t)(y_origin+end*3584)||
       vertex->u12_4!=(strip+end)*1024+8||vertex->v12_4!=end*7168+4||
       vertex->rgba!=0x80808080u||vertex->z!=0xffffu||vertex->q!=1)
     return GH_EFFECT_POST_UNSUPPORTED;
@@ -235,9 +235,9 @@ gh_effect_post_status gh_effect_postprocess_capture_scene(const gh_effect_trans_
  if(status)return status;
  uint8_t boundary[4];
  unsigned first_y=linear?1u:0u;
- status=gh_effect_post_sample(scene,512,512,state,8,first_y*16+4,boundary);
+ status=gh_effect_post_sample(scene,512,512,state,8,first_y*32+4,boundary);
  if(status)return status;
- status=gh_effect_post_sample(scene,512,512,state,255*32+8,447*16+4,boundary);
+ status=gh_effect_post_sample(scene,512,512,state,255*32+8,223*32+4,boundary);
  if(status)return status;
  if(linear&&wrapped_row){
   // U=x*32+8 selects one column; V=4 interpolates wrapped row511 and row0.
@@ -250,10 +250,12 @@ gh_effect_post_status gh_effect_postprocess_capture_scene(const gh_effect_trans_
    }
   }
  }
- for(unsigned y=first_y;y<448;y++){
+ /* The 512x448 source covers a 256x224 rectangle. Both UV
+  * increments are two pixels, with the original half/quarter offsets. */
+ for(unsigned y=first_y;y<capture->height;y++){
   for(unsigned x=0;x<256;x++){
    uint8_t rgba[4];
-   status=gh_effect_post_sample(scene,512,512,state,x*32+8,y*16+4,rgba);
+   status=gh_effect_post_sample(scene,512,512,state,x*32+8,y*32+4,rgba);
    if(status)return status;
    memcpy(capture->rgba+(size_t)y*capture->stride+x*4,rgba,3);
   }
@@ -276,9 +278,9 @@ static float warp_interpolate(float a,float b,float c,float wb,float wc){
  return value;
 }
 static gh_effect_post_status warp_known(const gh_effect_trans_packet*p,const gh_effect_post_sampler*state,
- unsigned width,unsigned height,unsigned ox,unsigned oy,int first_known,int display_alias_known){
+ unsigned width,unsigned height,unsigned ox,unsigned oy,int first_known,int tail_known){
  if(!p||!width||!height||width>2048||height>2048||ox>65535||oy>65535||
-    (first_known!=0&&first_known!=1)||(display_alias_known!=0&&display_alias_known!=1))
+    (first_known!=0&&first_known!=1)||(tail_known!=0&&tail_known!=1))
     return GH_EFFECT_POST_ARGUMENT;
  const int display=p->source==GH_EFFECT_SURFACE_DISPLAY_BASE0;
  if(p->kind!=GH_EFFECT_PASS_SCENE_WARP||p->quad_count!=1||
@@ -294,7 +296,7 @@ static gh_effect_post_status warp_known(const gh_effect_trans_packet*p,const gh_
  warp_sample_vertex vertices[6];
  const unsigned texture_rows=display?512:256;
  const unsigned first_row=display||first_known?0:1;
- const unsigned available_rows=display?(display_alias_known?512:448):256;
+ const unsigned available_rows=tail_known?texture_rows:(display?448:224);
  int safely_inside=1,all_alpha_zero=1;
  for(unsigned i=0;i<6;i++){
     const gh_effect_trans_vertex*v=p->quads[0].vertices+i;
@@ -352,10 +354,10 @@ static gh_effect_post_status warp_known(const gh_effect_trans_packet*p,const gh_
 
 gh_effect_post_status gh_effect_postprocess_warp_source_known(const gh_effect_trans_packet*p,
  const gh_effect_post_sampler*state,uint32_t width,uint32_t height,uint32_t ox,uint32_t oy,
- int first_known,int display_alias_known){
+ int first_known,int tail_known){
  fenv_t env;
  if(feholdexcept(&env))return GH_EFFECT_POST_UNSUPPORTED;
  if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_EFFECT_POST_UNSUPPORTED;}
- gh_effect_post_status status=warp_known(p,state,width,height,ox,oy,first_known,display_alias_known);
+ gh_effect_post_status status=warp_known(p,state,width,height,ox,oy,first_known,tail_known);
  return fesetenv(&env)?GH_EFFECT_POST_UNSUPPORTED:status;
 }
