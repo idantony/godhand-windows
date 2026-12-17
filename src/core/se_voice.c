@@ -5306,8 +5306,11 @@ static int core_critical_sequence(const struct voice *v)
   * Qualify the lethal Give7 at birth. Submission keeps the same issued
   * resource witness even after 25F1F0 advances the actor's step. */
  const int transform_amplified=registered_transform_critical_source(v)&&
-    h(actor+0x2fe)==0x220&&dependency==0x220&&stamp==0xff&&
-    (w(actor+0x2f4)==0x0101u||gh_enemy_transform_lethal_critical_post(model));
+    h(actor+0x2fe)==0x220&&stamp==0xff&&dependency==model->enemy_entry->request.dependency_kind&&
+    ((dependency==0x220&&(w(actor+0x2f4)==0x0101u||gh_enemy_transform_lethal_critical_post(model)))||
+     (dependency==0x221&&model->root.size>=0x17b8&&w(actor+0x1644)==0x01000000u&&
+      w(actor+0x2f4)==0x0101u&&w(actor+0x17b4)==24&&h(actor+0x54a)&&
+      w(actor+0x17ac)==h(actor+0x54a)+24u));
  return (registered_critical_live(v)||registered_room363_critical(v)||registered_amplified_recipient_voice(v)||registered_amplified||transform_amplified||room_actor||arena||r104||r200||r100_devil_scenery_voice_actor(v)||
     ((west_em02||west_em03)&&h(actor+0x2fe)==0x202))&&
     (h(actor+0x3ac)&0x100u)&&v->part_index==-1&&

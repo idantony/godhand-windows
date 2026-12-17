@@ -579,6 +579,86 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
      word(a+0x17b4)==12&&death_half(a+0x54a)==312&&word(a+0x16e8)==20&&
      !memcmp(&before,&init->random,sizeof(before)));
   }
+  /* Counter-hit at sample 12 during either high-rank combo attack.
+   * Re-enter the same completed contact without rolling or paying twice. */
+  init->heat[0x10]=0;
+  tf_put(player_bytes+0x15f4,0x520);
+  for(unsigned second=0;second<2;second++){
+   memcpy(a,saved,sizeof(saved));exit_clip=*prior;
+   tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
+   tf_put(a+0x16ec,0);tf_put(a+0x570,0xffff);
+   const unsigned row=second?0x1c90:0x1c7c;
+   const uint32_t blend=second?2:5;
+   tf_put(a+0x2f4,second?0x41600:0x21600);
+   tf_put(a+0x548,(312u<<16)|330);tf_put(a+0x54c,0);memset(a+0x17ca,0,2);
+   tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100400);
+   tf_put(a+0x16e8,20);tf_put(a+0x5a8,0x3f800000);a[0x17c3]=0;
+   gh_actor_motion_call bind={0};
+   gh_actor_motion_status rc=gh_actor_motion_call_open_parameters_002a8578(&bind,&exit_clip,&exit_clip.b,
+    word(resource.bytes+row),word(resource.bytes+row+8),0,blend,0,1);
+   if(!rc)rc=gh_actor_motion_call_step_002a8578(&bind);
+   if(rc)fprintf(stderr,"child strike row%X status%u pc%X\n",row,rc,bind.frontier);
+   TM_CHECK(!rc&&bind.complete);
+   exit_clip.sequence_time=12.f;exit_clip.sequence_window=1.f;
+   tf_put(a+0x41c,0x41400000);tf_put(a+0x430,0x41500000);
+   tf_put(a+0x2f4,second?0x51600:0x31600);memcpy(a+0x3ac,&(uint16_t){0x9c0},2);
+   for(unsigned bad=0;bad<3;++bad){
+    if(!bad)exit_clip.original_call.candidate_offset++;
+    if(bad==1)a[0x3ac]^=1;
+    if(bad==2)tf_put(a+0x1644,0);
+    gh_enemy202_hit_call denied={0};
+    TM_CHECK(gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
+     !denied.phase&&death_half(a+0x54a)==312&&!memcmp(&before,&init->random,sizeof(before)));
+    if(!bad)exit_clip.original_call.candidate_offset--;
+    if(bad==1)a[0x3ac]^=1;
+    if(bad==2)tf_put(a+0x1644,0x01000000);
+   }
+   gh_enemy202_hit_call critical={0};
+   for(unsigned repeat=0;repeat<2;repeat++){
+    TM_CHECK(!gh_enemy_devil_hit_0020a178(&critical,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
+      critical.phase==5&&critical.reacted&&word(a+0x2f4)==0x101&&word(a+0x17ac)==312&&
+      word(a+0x17b4)==24&&death_half(a+0x54a)==288&&word(a+0x16e8)==40&&
+      !memcmp(&before,&init->random,sizeof(before)));
+   }
+  }
+  /* 20D5D0 precedes CD00. Select separate draws for a refund, an
+   * ordinary recoil, and a refund at the second probe. */
+  unsigned covered=0;
+  for(unsigned seed=1;seed<=128&&covered!=7;seed++){
+   gh_game_mt initial,expected;uint32_t draw;
+   gh_game_mt_seed_0030f2b0(&initial,seed);expected=initial;
+   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   unsigned outcome=1;
+   if(gh_frame_unit_bits_0030f518_word(draw)>=0x3e4ccccdu){
+    TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    outcome=(draw&7u)==3u?4u:2u;
+    if(outcome==2)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   }
+   if(covered&outcome)continue;
+   memcpy(a,saved,sizeof(saved));exit_clip=*prior;
+   tf_put(a+0x2f4,0x101);tf_put(a+0x570,0xffff);a[0x17c3]=0;
+   tf_put(a+0x548,(288u<<16)|330);tf_put(a+0x54c,0);tf_put(a+0x770,0);
+   tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100000);
+   tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);tf_put(a+0x760,0);
+   tf_put(a+0x17ac,312);tf_put(a+0x17b4,24);a[0x17bf]=a[0x17c1]=0;
+   tf_put(a+0x5a8,0x3f800000);tf_put(a+0x16e8,20);tf_put(a+0x16ec,0);
+   gh_actor_motion_call recoil={0};
+   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&recoil,&exit_clip,&exit_clip.b,
+     word(resource.bytes+0x1d08),word(resource.bytes+0x1d0c),0,2,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&recoil)&&recoil.complete);
+   exit_clip.sequence_time=2.f;exit_clip.sequence_window=1.f;
+   tf_put(a+0x41c,0x40000000);tf_put(a+0x430,0x40400000);
+   tf_put(a+0x2f4,0x10101);memset(a+0x3ac,0,2);memcpy(a+0x17ca,&(uint16_t){7},2);
+   init->random=initial;gh_enemy202_hit_call follow={0};
+   for(unsigned repeat=0;repeat<2;repeat++){
+    TM_CHECK(!gh_enemy_devil_hit_0020a178(&follow,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
+      follow.phase==5&&follow.reacted==(outcome==2)&&word(a+0x2f4)==(outcome==2?0x101:0x01001200)&&
+      word(a+0x17ac)==288&&word(a+0x17b4)==12&&death_half(a+0x54a)==(outcome==2?276:288)&&
+      word(a+0x54c)==0x40400000&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   covered|=outcome;
+  }
+  TM_CHECK(covered==7);
   model->motion_owner=prior;
  }else for(unsigned sample=0;sample<3;++sample)for(unsigned selector=0;selector<3;++selector){
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));

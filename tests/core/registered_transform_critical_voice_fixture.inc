@@ -18,13 +18,22 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
  const uint8_t heat=init->heat[0x10];const uint32_t manager=word(init->enemies+0x514);
  const gh_boot_work original_work=*entry->b.work;
  unsigned accepted=0,rejected=0;
- for(unsigned lethal=0;lethal<2;lethal++)for(unsigned trial=0;trial<(lethal?43u:20u);trial++){
+ const int street=entry->request.dependency_kind==0x221;
+ for(unsigned lethal=0;lethal<(street?1u:2u);lethal++)for(unsigned trial=0;trial<(street?23u:lethal?43u:20u);trial++){
   memcpy(actor,saved,model->root.size);entry->resource=resource;model->script=script;model->native_identity=model;
   entry->transform_owner=owner;entry->b.global_objects=global;parent->published=published;
   memcpy(descriptor,saved_descriptor,48);
   memcpy(actor+0x2f4,&(uint32_t){0x0101},4);memcpy(actor+0x3ac,&(uint16_t){0x940},2);
   memcpy(actor+0x17b4,&(uint32_t){8},4);memcpy(actor+0x17ac,&(uint32_t){330},4);
   memcpy(actor+0x54a,&(uint16_t){322},2);
+  if(street){
+   memcpy(actor+0x3ac,&(uint16_t){0x9c0},2);
+   memcpy(actor+0x17ac,&(uint32_t){312},4);memcpy(actor+0x17b4,&(uint32_t){24},4);
+   memcpy(actor+0x54a,&(uint16_t){288},2);
+   if(trial==20)actor[0x17ac]--;
+   if(trial==21)actor[0x17b4]--;
+   if(trial==22)actor[0x1647]=0;
+  }
   if(lethal){
    memcpy(actor+0x2f4,&(uint32_t){0x0202},4);memcpy(actor+0x16d4,&(uint32_t){0x08100400},4);
    memcpy(actor+0x548,&(uint32_t){330},4);memcpy(actor+0x17ac,&(uint32_t){5},4);
@@ -70,7 +79,7 @@ static void transform_critical_voice_cases(const transform_spawn_voice_fixture *
   if(trial==14)entry->resource.file_extent=0;
   if(trial==15)descriptor[16]^=1;
   if(trial==17)memcpy(actor+0x2fe,&(uint16_t){0x221},2);
-  if(trial==18)memcpy(actor+0x564,&(uint32_t){0x221},4);
+  if(trial==18)memcpy(actor+0x564,&(uint32_t){street?0x220:0x221},4);
   gh_actor_attached_sound source={0};C(!gh_actor_attached_sound_bind(&source,binding));
   /* Use the same canonical no-SEH frame binding as the enclosing fixture. */
   gh_game_scene_tables geometry={0};C(!gh_actor_attached_sound_bind_scene_tables(&source,&geometry));

@@ -6627,10 +6627,14 @@ static int registered_transform_triangle(const gh_enemy_entry *entry,
 {
     /* 20A524 and the rank-one counter probes use the published Give12
      * and the transformed receiver even during R100's 6B recovery. */
-    if(entry->request.dependency_kind==0x221)return street_devil_heat_kick(entry,body,player);
-    return entry->b.work&&registered_transform_contact(entry,body,player)&&
-        !entry->b.init->heat[0x10]&&
-        half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10;
+    if(!entry->b.init||!entry->b.work)return 0;
+    if(entry->b.init->heat[0x10])return street_devil_heat_kick(entry,body,player);
+    if(!registered_transform_contact(entry,body,player))return 0;
+    if(entry->request.dependency_kind==0x221){
+        const uint8_t *p=entry->object.view.bytes;
+        if(word(p+0x564)!=0x221||word(p+0x1644)!=0x01000000u||half(p+0x640)!=0xff)return 0;
+    }
+    return half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10;
 }
 
 /* 1142E0 publishes Give2A after Heat has cleared. The damage selector is
@@ -6780,10 +6784,16 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
         {0x11500,0x1c30,10,4},{0x11500,0x1c44,10,5},{0x14b00,0x1d90,10,2},
         {0x31600,0x1c7c,5,4},{0x51600,0x1c90,2,4},{0x71600,0x1ca4,2,2}
     };
-    for(unsigned i=0;i<sizeof(pairs)/sizeof(*pairs);++i)
+    for(unsigned i=0;i<sizeof(pairs)/sizeof(*pairs);++i){
+        const size_t row=pairs[i].row;
+        /* Rank five has a second SEQ for all three selector-16 rows.
+         * The sampled clip persists across Heat expiry and the first Take. */
+        const int alternate=e->request.dependency_kind==0x221;
+        if(alternate&&(pairs[i].state&0xffff)!=0x1600)continue;
         if((retained||word(p+0x2f4)==pairs[i].state)&&
-           arena_motion_sample_flags(m,p,pairs[i].row,pairs[i].blend,2u*p[0x17c3],
-                                     pairs[i].count,half(p+0x3ac)))return 1;
+           arena_motion_sample_pair(m,p,row,row+(alternate?8:4),pairs[i].blend,2u*p[0x17c3],
+                                    pairs[i].count,half(p+0x3ac)))return 1;
+    }
     return 0;
 }
 
@@ -6837,9 +6847,13 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             /* 20A340 clears a retained critical only during the cooldown.
              * A fresh 20A538 critical uses the issued SEQ at either rank
              * and bypasses the ordinary 20D398/20CD00 probes. */
-            const int strike=(rank==2||(rank==1&&(sequence&0x100u)&&!half(p+0x17ca)))&&
+            const int street_strike=rank==5&&entry->request.dependency_kind==0x221&&
+                !entry->b.init->heat[0x10]&&
+                ((half(p+0x2f4)==0x1600&&(sequence&0x100u)&&!half(p+0x17ca))||
+                 word(p+0x2f4)==0x10101);
+            const int strike=(street_strike||((rank==2||(rank==1&&(sequence&0x100u)&&!half(p+0x17ca)))&&
                 (entry->request.flags==0x02000000u||
-                 (rank==2&&gh_enemy_entry_standing_transform(entry)))&&
+                 (rank==2&&gh_enemy_entry_standing_transform(entry)))))&&
                 word(p+0x1644)==entry->request.flags&&!(word(p+0x16d0)&0xe000u)&&p[0x17b9]==3&&!p[0x17ba]&&
                 p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
                 isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&isfinite(number(p+0x5a8))&&
@@ -7000,7 +7014,8 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         /* 432304 -> 20D51C. Selector zero with 17B9=3 probes a
          * unit float at 20D5D0 before CD00. 20D64C refunds the hit
          * and keeps the three-frame cooldown for own220. */
-        if(rank==2&&!(half(p+0x3ac)&0x100u)&&number(p+0x760)<=1.5707964f&&number(p+0x17cc)<=0){
+        if((rank==2||(rank>=3&&entry->request.dependency_kind==0x221&&!entry->b.init->heat[0x10]))&&
+           !(half(p+0x3ac)&0x100u)&&number(p+0x760)<=1.5707964f&&number(p+0x17cc)<=0){
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))return stop(frontier,0x31d000);
             if(gh_frame_unit_bits_0030f518_word(draw)<0x3e4ccccdu){
@@ -9520,14 +9535,15 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
         exhausted_resource->file_extent<=exhausted_resource->size&&
         enemy->motion.motion.b.resource==exhausted_resource->bytes&&
         enemy->motion.motion.b.resource_bytes==exhausted_resource->file_extent;
-    const int street_kick=!enemy&&call->effect==0x12&&street_devil_heat_kick(entry,body,player);
+    const int street_kick=!enemy&&dependency==0x221&&call->effect==0x12&&
+        registered_transform_triangle(entry,body,player);
     const int active_heat=(registered_heat||transform_punch||street_kick)&&init->heat[0x10];
     const int exhausted_transform=!enemy&&call->effect==0x2a&&!manager_active&&
         word(p+0x2f4)==0x0101&&half(p+0x54a)&&word(p+0x17b4)==5&&
         registered_transform_exhaustion(entry,body,player);
     const int own_wave=!enemy&&call->effect==0x27&&gh_enemy_transform_shockwave_take(entry,body,player);
     const int devil=!enemy&&(dependency==0x220||street_kick)&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&(own_wave||exhausted_transform||registered_transform_triangle(entry,body,player)||
+        half(p+0x640)==0xff&&(own_wave||exhausted_transform||street_kick||registered_transform_triangle(entry,body,player)||
         (call->effect==0x2e&&registered_transform_scenery(entry,body,player))||
         ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
     const int thrown_box=call->effect==0x36&&thrown_prop_take(enemy,body);

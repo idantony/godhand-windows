@@ -292,10 +292,8 @@ static void transform_spawn_voice_hook(gh_enemy_devil_entry *call,
  }
  memcpy(descriptor,saved_descriptor,48);memcpy((uint8_t *)sample.data,saved_sample,16);
  memcpy(actor,saved_actor,model->root.size);
- if(!street){
-  transform_critical_voice_cases(fixture,entry,&binding,elf,elf_size);
-  transform_fade_voice_cases(fixture,entry,&binding,elf,elf_size);
- }
+ transform_critical_voice_cases(fixture,entry,&binding,elf,elf_size);
+ if(!street)transform_fade_voice_cases(fixture,entry,&binding,elf,elf_size);
  free(saved_actor);
  memcpy(control->listener_matrix_d0,matrix,sizeof(matrix));
  memcpy(control->listener_position_c0,position,sizeof(position));control->listener_mode110=listener_mode;
