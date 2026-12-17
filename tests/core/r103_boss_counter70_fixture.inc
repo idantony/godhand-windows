@@ -441,6 +441,34 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    memcpy(p+0x430,&sample,4);int ended=0;
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==(sample>=gate?16:0));
+   /* A second kick interrupts the open recoil. With manager+514 positive,
+    * 271CAC selects CORE0:C even when the target is a twin. */
+   if(group==RECOIL&&trial==2){
+    const gh_game_mt original=init->random;
+    gh_game_mt impact_rng=original;
+    uint32_t value;
+    for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&impact_rng,&value));
+    uint32_t manager=word(init->enemies+0x514);
+    uint8_t prior_hit[12];memcpy(prior_hit,p+0x17ac,12);
+    memcpy(init->enemies+0x514,&(uint32_t){1},4);
+    memcpy(p+0x17ac,&(uint32_t){369},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+    p[0x2f6]=0;
+    gh_enemy202_hit_call impact={.phase=9,.effect=0x12,.reacted=1};
+    uint8_t *faults[]={p+0x640,p+0x17ac,p+0x17b4,p+0x2f6,body->bytes+0x44,
+      body->bytes+0x4c,&m->original_call.release_previous};
+    for(unsigned fault=0;fault<sizeof(faults)/sizeof(*faults);fault++){
+     *faults[fault]^=1;
+     CHECK(gh_enemy202_impact_00271810(&impact,enemy,&player.view,&pc)&&pc==0x271810&&
+       impact.phase==9&&!memcmp(&original,&init->random,sizeof(original)));
+     *faults[fault]^=1;
+    }
+    CHECK(!gh_enemy202_impact_00271810(&impact,enemy,&player.view,&pc)&&!pc&&impact.phase==10&&
+      !impact.impact.bank&&impact.impact.index==0xc&&!impact.impact.heat_after_critical&&
+      !gh_enemy202_impact_00271810(&impact,enemy,&player.view,&pc)&&
+      (word(p+0x548)>>16)==357&&!memcmp(&impact_rng,&init->random,sizeof(impact_rng)));
+    init->random=original;memcpy(init->enemies+0x514,&manager,4);
+    memcpy(p+0x17ac,prior_hit,12);p[0x2f6]=1;
+   }
   }else if(combo){
    /* save52/cross 6837 interrupts mirrored 1B24 at 61, cursor 62.
     * 138 instead carries C0 through 63. Both bind +8 at rank five. */

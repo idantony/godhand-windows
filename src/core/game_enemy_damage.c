@@ -9492,7 +9492,10 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         const gh_title_player_view *source = NULL;
         /* 271CAC branches before the amplified test. An ordinary arena
          * kick still uses CORE 0:C while the manager counter is positive. */
-        const int arena_kick=triangle&&r103_arena_punch_target(enemy,dependency)&&
+        const int twin_kick=call->reacted&&r103_boss_player_strike_target(enemy,p)&&
+            half(p+0x640)==dependency-0x214u&&
+            enemy->entry.initialize.model.occurrence==dependency-0x214u+3u;
+        const int arena_kick=triangle&&(r103_arena_punch_target(enemy,dependency)||twin_kick)&&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
             registered_player_take(enemy,body,player,0x204)&&owned_reaction_invocation(enemy)&&
             half(body->bytes+0x44)==10&&word(p+0x2f4)==0x101&&
