@@ -5983,6 +5983,41 @@ static gh_actor_motion_status guard_timer_roll(gh_game_init_state *init,uint8_t 
 
 /* 20D30C can select the same counter during a front recoil and an
  * interrupted attack. Check the retained motion before refunding HP. */
+static int balcony_attack_queued(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    /* 211F1C advances idle once before 2705D8 selects 15 or 16.
+     * The new attack binds its clip on the following Move. */
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const uint32_t action=word(p+0x2f4);
+    return (action==0x1500u||action==0x1600u)&&word(p+0x16d0)==0x04200402u&&
+        word(p+0x16d4)==0x08000000u&&word(p+0x430)==0x3f800000u&&
+        m->sequence_time==0&&owned_reaction_invocation(enemy)&&arena_motion_sample(m,p,0x98,10,0,0);
+}
+
+/* 20A7D0 admits selector two from rank two. The exchange retains the
+ * original EM04 clips. The 3AC interval determines the Give12 power. */
+static int balcony_rank_two_sample(const gh_enemy_actor *enemy,const uint8_t *p,unsigned flags)
+{
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const unsigned action=word(p+0x2f4),status=word(p+0x16d4);
+    if(p[0x17c3]>1||!owned_reaction_invocation(enemy))return 0;
+    if(word(p+0x16d0)==0x04200402u)
+        return status==0x08000000u&&!flags&&
+            ((action==0x10000u&&arena_motion_sample(m,p,0x98,10,0,0))||
+             em27_stride_sample(m,p,action,0)||balcony_attack_queued(enemy,p));
+    if(!card_behavior(p,0x04200002u)&&
+       !(word(p+0x16d0)==0x04300002u&&(action==0x11500u||action==0x11600u)&&(flags&0x100u)))return 0;
+    if(action==0x1010800u&&status==0x08000001u)
+        return !flags&&(arena_motion_sample_flags(m,p,0xdc,5,m->flags,0,0)||
+            arena_motion_sample_flags(m,p,0xe4,5,m->flags,0,0));
+    /* The turn flag survives into a front recoil until Move clears it. */
+    if(action==0x10101u)return (status&~1u)==0x08000000u&&
+        front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
+    if((status&~0x400u)!=0x08000000u)return 0;
+    if(action==0x14b00u)return balcony_grab_interrupt(m,p)||balcony_grab_critical(m,p);
+    return md0_attack_sample(m,p,action,0,flags);
+}
+
 static int balcony_counter_source(const gh_enemy_actor *enemy,const gh_title_player_view *player,
  unsigned effect,unsigned flags)
 {
@@ -5990,7 +6025,7 @@ static int balcony_counter_source(const gh_enemy_actor *enemy,const gh_title_pla
     const gh_actor_motion *m=&enemy->motion.motion;
     const unsigned action=word(p+0x2f4);
     if(!gh_enemy_balcony_strike_post(enemy,player))return 0;
-    if(effect==7&&action==0x11500)return 1;
+    if(effect==7&&(action==0x11500||balcony_attack_queued(enemy,p)))return 1;
     if(effect!=7&&(effect!=0x12||word(p+0x17b4)!=12))return 0;
     if(p[0x17c3]>1||!owned_reaction_invocation(enemy))return 0;
     if(action==0x10101)return front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
@@ -7333,15 +7368,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (standing_kick||r105_short_kick_sample(enemy,p,0)||rise_kick||turning_kick);
     /* 25EDF4 has already bound 370/378 or 380/388. A new Take on
      * that grounded sample goes through 20B630 even at zero HP. */
-    /* 20A7D0 admits selector two from rank two. Both attacks keep the
-     * registered EM04 animation while EM27 handles the Take. */
-    const int balcony_attack=rank==2&&triangle&&dependency==0x227&&
-        (word(p+0x16d0)==0x04200002u||(word(p+0x2f4)==0x11600u&&
-          word(p+0x16d0)==0x04300002u&&kick_flags==0x9c1u))&&
-        (word(p+0x16d4)&~0x400u)==0x08000000u&&pre_hit_hp>kick_power&&p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
-        (word(p+0x2f4)==0x10101u?
-            front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,kick_flags,2u*p[0x17c3]):
-            md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags));
+    const int balcony_attack=rank==2&&triangle&&dependency==0x227&&pre_hit_hp>kick_power&&
+        gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)&&
+        balcony_rank_two_sample(enemy,p,kick_flags);
     const int balcony_strike=dependency==0x227&&(rank==3||(rank==5&&triangle)||balcony_attack)&&
         balcony_player_strike(enemy,player);
     const int dead_kick=triangle&&dependency==0x227&&!half(p+0x54a)&&

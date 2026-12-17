@@ -14,6 +14,7 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
     const unsigned guard=row==0x39c,recoil=row==0x2e0,grab=row==0x50c,swing=row==0x6b8;
     const int leap=row==0x1b8,finish=row==0x2e8;
     const int restore=leap&&entry->request.entry_number==8;
+    const int idle=row==0x98,step=row==0xd4,turn=row==0xdc;
     const unsigned hp=low_rank?322:grab&&variant?48:swing||leap?5:finish?12:22;
     const unsigned power=square?(recoil?3:4):12,rank=low_rank?2:square||swing?3:5;
     const gh_actor_motion previous=*m;
@@ -33,14 +34,16 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
     m->b.sound=arena_front_sound;m->b.sound_context=&probe;
     const uint8_t *r=m->b.resource;
     p[0x17c3]=(uint8_t)mirror;
-    memcpy(p+0x2f4,&(uint32_t){recoil||finish?0x101:guard?0x01006900:
+    memcpy(p+0x2f4,&(uint32_t){idle?0:step?0x01000900:turn?0x01000800:
+        recoil||finish?0x101:guard?0x01006900:
         leap?0x4200:grab?0x4b00:swing?0x1500:0x1600},4);
     gh_actor_motion_call bind={0};
     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),
-        word(r+row+4+4*variant),0,recoil||finish?2:leap?5:guard?3:10,2*mirror,1)&&
+        word(r+row+4+4*variant),0,recoil||finish?2:leap||turn?5:guard?3:10,2*mirror,1)&&
         !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
     p[0x2f6]=1;
-    memcpy(p+0x430,&(float){low_rank==4?18.0f:low_rank&&!finish?76.0f:recoil?44.0f:guard?(square?14.0f:2.0f):
+    memcpy(p+0x430,&(float){idle&&low_rank<3?0.0f:idle||step||turn?2.0f:grab&&low_rank?42.0f:
+        low_rank==4?18.0f:low_rank&&!finish?76.0f:recoil?44.0f:guard?(square?14.0f:2.0f):
         finish?2.0f:leap?12.0f:grab?21.0f:swing?91.0f:32.4f},4);
     memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
@@ -48,8 +51,8 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
         (word(p+0x3ac)&0xffff)==(low_rank==4?0x9c1:low_rank?0:recoil?0x10:guard?0xc0:finish?0:leap?0x820:grab?0x900:swing?0xdc2:0x9c1));
     memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
     memset(p+0x54c,0,4);memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
-    memcpy(p+0x16d0,&(uint32_t){(low_rank&&low_rank!=4)||recoil||grab||leap||finish?0x04200002:guard?0x04202402:0x04300002},4);
-    memcpy(p+0x16d4,&(uint32_t){grab||swing?0x08000400:0x08000000},4);
+    memcpy(p+0x16d0,&(uint32_t){idle||step?0x04200402:(low_rank&&low_rank!=4)||recoil||grab||leap||finish?0x04200002:guard?0x04202402:0x04300002},4);
+    memcpy(p+0x16d4,&(uint32_t){turn?0x08000001:(grab&&!low_rank)||swing?0x08000400:0x08000000},4);
     p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;
     p[0x17bb]=1;p[0x17bf]=3;p[0x17c1]=0;
     memcpy(p+0x760,&(uint32_t){1026756608},4);memcpy(p+0x104,&(uint32_t){3222190866u},4);
@@ -91,6 +94,10 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
             if((!(roll&3u))==restore)break;
         }
     }
+    if(idle&&low_rank<3)memcpy(p+0x2f4,&(uint32_t){low_rank==1?0x1500:0x1600},4);
+    if(finish&&low_rank==3){
+        p[0x16d1]|=8;memcpy(p+0x16ec,&(uint32_t){147},4);
+    }
     if(low_rank&&low_rank!=4){
         p[0x17bf]=0; /* isolate the two probes below the 20D140 threshold */
         memcpy(p+0x5a8,&(float){1},4);
@@ -119,7 +126,7 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
                 row,low_rank,pc,hit.phase,word(p+0x2f4),init->random.index,expected.index);
         CHECK(!status&&!pc&&hit.phase==5&&hit.reacted==(low_rank==3)&&word(p+0x2f4)==action&&
             word(p+0x17ac)==hp&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==(low_rank==3?310:322)&&
-            word(p+0x16e8)==20&&!memcmp(&expected,&init->random,sizeof(expected)));
+            word(p+0x16e8)==(finish&&low_rank==3?0u:20u)&&!memcmp(&expected,&init->random,sizeof(expected)));
         CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&word(p+0x2f4)==action);
     }else if(guard||recoil){
         uint32_t reset;
@@ -193,6 +200,13 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
 static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_title_player *actor,
     unsigned mirror,unsigned row,unsigned variant,unsigned square)
 {
+    if(!mirror&&!variant&&row==0x138){
+        CHECK(!balcony_contact_case(owner,init,actor,0,0x98,0,0,1));
+        CHECK(!balcony_contact_case(owner,init,actor,0,0x98,0,0,2));
+        const unsigned rows[]={0x98,0xd4,0xdc,0x50c};
+        for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++)
+            CHECK(!balcony_contact_case(owner,init,actor,0,rows[i],0,0,3));
+    }
     if((row==0x138&&!variant)||row==0x2e8)
         for(unsigned trial=1;trial<=(row==0x138?4u:3u);trial++)
             CHECK(!balcony_contact_case(owner,init,actor,mirror,row,variant,square,trial));

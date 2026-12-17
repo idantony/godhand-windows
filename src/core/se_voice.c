@@ -1059,7 +1059,7 @@ static int r103_paired_attack_voice_profile(const struct voice *v,int16_t bank,i
 
 /* Resolve the live dependency bank for recovery cues and SEQ program 10. */
 /* The default recovery family carries the same fixed local cue in its own row3E4. */
-/* The EM04 MD0 uses the original five 6C rows. Check local 0A/0B
+/* The EM04 MD0 uses the five unarmed 6C rows. Check local 0A/0B
  * against the originating row, including the second record on 3D4. */
 static int balcony_recovery_record(const gh_sequence_sound_proof *proof)
 {
@@ -1068,10 +1068,12 @@ static int balcony_recovery_record(const gh_sequence_sound_proof *proof)
     !gh_enemy_entry_model_is_r103_balcony(proof->model))return 0;
  const gh_actor_motion *m=proof->model->motion_owner;
  if(!m||m->motion.bytes!=proof->resource||m->motion.size!=proof->resource_bytes)return 0;
- static const uint16_t rows[][4]={{0x3c4,10,0,2},{0x3cc,11,0,9},{0x3d4,10,1,17},{0x3dc,11,0,6}};
+ static const uint16_t rows[][4]={
+  {0x3c4,10,0,2},{0x3cc,11,0,9},{0x3d4,10,1,17},{0x3dc,11,0,6},{0x3ec,10,0,4}};
  for(size_t i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
   const uint16_t *r=rows[i];
-  if(proof->program==r[1]&&proof->record_index==r[2]&&h(m->pending_sound.sequence_record)==r[3]&&
+  if(proof->resource_bytes>=(size_t)r[0]+8&&proof->program==r[1]&&
+     proof->record_index==r[2]&&h(m->pending_sound.sequence_record)==r[3]&&
      m->motion.offset==w(proof->resource+r[0])&&proof->sequence_offset==w(proof->resource+r[0]+4))return 1;
  }
  return 0;
