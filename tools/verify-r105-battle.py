@@ -485,9 +485,14 @@ def check_arena_entry(samples, gate, last, entry, epoch, roster, actors):
                 menu_polls=len(paused), actors=len(actors))
 
 
-def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, paired=False):
+def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, paired=False, standing=0):
     """Verify both roulette confirmations, living targets, zero HP and removal without retry."""
     presses = [s for s in samples if s["room"] == 0x103 and s["pad"][0]]
+    require(standing in (0, 2, 4, 6) and not (standing and paired), "invalid opening wave")
+    kicks = []
+    if standing >= 4:
+        kicks, presses = presses[4:], presses[:4]
+        require(kicks and all(a["pad"][0] == 32768 for a in kicks), "expected follow-up kicks")
     require([s["pad"] for s in presses] == [[b, 0, 0, 0, 0, 1, 0, 0] for b in (512, 4096) * 2],
             "expected two roulette activations and confirmations")
     require(len(selections) == 2, "missing roulette result")
@@ -501,18 +506,22 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, pa
     start = presses[0]["tick"]
     active, defeats = {}, {}
     groups = ((2, 3), (6, 7)) if paired else ((2,), (3,))
+    if standing:
+        groups = tuple((s,) for s in (2, 6, 3, 7, 5, 4)[:standing])
     expected_hits = {stamp: i for i, group in enumerate(groups) for stamp in group}
     require(all(a["tick"] < b["tick"] for a, b in zip(presses, presses[1:])), "unordered roulette")
     expected = [0x214, 0x215, 0x200, 0x200, 0x20a, 0x20a, 0x203, 0x203]
     for t in range(start, stop + 1):
         roster, actors = rosters.get(t), occupants.get(t, {})
         require(roster and roster["status"] == 0 and roster["room_epoch"] == epoch
-                and roster["count"] == len(actors) and set(actors) <= set(range(8))
+                and roster["count"] == len(actors) and set(actors) <= set(range(10 if standing == 6 else 8))
                 and len({a["handle"] for a in actors.values()}) == len(actors), "invalid R103 battle roster")
         for stamp, dep in enumerate(expected):
             row = actors.get(stamp)
             if not row:
                 require(stamp in defeats, "actor disappeared before zero HP")
+                if standing and "removed" not in defeats[stamp]:
+                    require(occupants[t-1][stamp]["state"] == [2, 2, 4], "missing disposal before removal")
                 defeats[stamp].setdefault("removed", t)
                 continue
             require(row["kind"] == 0x204 and row["dependency"] == dep and row["room_epoch"] == epoch
@@ -522,6 +531,13 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, pa
             elif row["hp"] == 0:
                 require(stamp in expected_hits, "unexpected R103 knockout")
                 group = expected_hits[stamp]
+                if group >= 2:
+                    previous = defeats.get(groups[group - 1][0])
+                    require(previous and previous["zero"] < t
+                            and any(previous["zero"] < k["tick"] <= t for k in kicks),
+                            "missing kick between knockouts")
+                    defeats[stamp] = dict(zero=t, handle=row["handle"])
+                    continue
                 require(t > selections[group]["tick"] and
                         (group or t < presses[2]["tick"]), "knockout outside roulette window")
                 if group:
@@ -536,6 +552,16 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, pa
     require(set(defeats) == set(expected_hits) and all("removed" in hit for hit in defeats.values()),
             "incomplete R103 removals")
     result = dict(confirmed=[p["tick"] for p in selections], defeats=defeats)
+    if standing:
+        if standing >= 4:
+            for s in (4, 5):
+                require(any(cast.get(s, {}).get("state", [])[:2] == [0, 0x75]
+                            for t, cast in occupants.items() if defeats[7]["zero"] < t <= stop),
+                        "missing balcony descent")
+        if standing == 6:
+            require(any(a["room"] == 0x103 and defeats[7]["zero"] < a["tick"] < defeats[5]["zero"]
+                        and a["pad"][7] == 255 for a in samples), "missing Heat before third pair")
+        return result
     if paired:
         for a, b in groups:
             require(defeats[a]["zero"] == defeats[b]["zero"], "split roulette knockout")
@@ -547,7 +573,7 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, pa
     return dict(result, attacking=[6, 7])
 
 
-def check_reinforcements(events, occupants, epoch, stop, defeats):
+def check_reinforcements(events, occupants, epoch, stop, defeats, *, standing=False):
     """The last MD2 can still be registered when both newcomers appear."""
     require(all(e["room_epoch"] == epoch for e in events), "wrong wave epoch")
     require([e["wave"] for e in events if e["event"] == "wave_begin"] == [0, 1, 2],
@@ -584,11 +610,24 @@ def check_reinforcements(events, occupants, epoch, stop, defeats):
             state = row["state"]
             if state[:2] == [0, 0x76] and (not phases or phases[-1] != state[2]):
                 phases.append(state[2])
-        require(phases == [0, 1, 2, 3] and rows[-1][1]["state"][:2] == [0, 6],
+        final = rows[-1][1]["state"][:2]
+        require(phases == [0, 1, 2, 3] and (final == [0, 6] or standing and stamp == 9 and final == [0, 9]),
                 "missing drop, landing or approach")
         entries[stamp] = first
     require(entries[8] < entries[9], "reversed entrances")
     return dict(confirmed=start, ready=end, arrivals=entries)
+
+
+def check_standing_recovery(players, items, wave):
+    require(len(items) == 1, "missing or duplicate recovery")
+    item = items[0]
+    t = item["tick"]
+    require(wave["balcony"]["ready"] < t < wave["defeats"][4]["removed"]
+            and item["kind"] == 0x3c8 and (item["before"], item["after"], item["maximum"]) == (3, 33, 100),
+            "unexpected arena pickup")
+    require(t in players and t - 1 in players and len(players) == max(players) - min(players) + 1
+            and all(p[0] == (3 if i < t else 33) for i, p in players.items()), "unexpected arena HP")
+    return dict(tick=t, before=3, after=33)
 
 
 def check_third_pair(controls, rosters, occupants, players, epoch, approach, stop, *, events=None):
@@ -817,20 +856,26 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False, r102_escape=False, r102_air=False,
            r102_standing=False, r102_guard=False, r102_armed=False, r102_stun=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
-           r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False):
+           r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False, r103_standing_wave=0):
+    require(r103_standing_wave in (0, 2, 4, 6), "invalid standing wave")
+    if r103_standing_wave:
+        require(not r102_standing, "redundant street profile")
+        r102_standing = 7
     profiles = (r103_first_wave, r103_two_pairs, r103_six, r103_balcony, r103_eight, r103_twin_hits,
-                r103_pressure, r103_clear)
+                r103_pressure, r103_clear, bool(r103_standing_wave))
     r103_eight = r103_eight or r103_twin_hits or r103_pressure or r103_clear
     r103_balcony = r103_balcony or r103_eight
     r103_six = r103_six or r103_balcony
-    events = [] if r103_balcony else None
+    standing_six = r103_standing_wave == 6
+    events = [] if r103_balcony or standing_six else None
+    pickups = []
     require(sum(profiles) <= 1, "select one arena battle profile")
     battle = any(profiles)
     if battle:
         r103_entry = True
     standing_entry = r103_entry and r102_standing == 7
     if standing_entry:
-        require(not battle, "standing route only proves the R103 arrival")
+        require(not battle or r103_standing_wave, "wrong battle for standing route")
     elif r103_entry:
         r102_gate = True
     if r102_armed or r102_stun:
@@ -901,7 +946,12 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         for line in stream:
             trace.update(line)
             tag, _, payload = line.partition(b" ")
-            if r103_balcony and tag == b"QA_R103_WAVE_TRACE":
+            if standing_six and tag == b"QA_ITEM_RECOVERY":
+                item = json.loads(payload)
+                if item["room"] == 0x103:
+                    pickups.append(item)
+                continue
+            if events is not None and tag == b"QA_R103_WAVE_TRACE":
                 events.append(json.loads(payload))
                 continue
             if battle and tag == b"QA_R103_ROULETTE":
@@ -984,9 +1034,9 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                     if phase == (0x102, 5) and last_street == stop:
                         last_street = t - 1
                     if phase == (0x103, 4):
-                        if r103_six:
+                        if r103_six or standing_six:
                             players103[t] = a["player"]
-                        if not r103_six or not arena:
+                        if not (r103_six or standing_six) or not arena:
                             check_arrival_hp(street_hp, ticks[end]["player"][0], a["player"][0], standing_entry)
                         arena = arena or t
                 continue
@@ -1095,9 +1145,13 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
             wave = check_arena_six(samples, selections, rosters103, actors103, players103, epoch + 1, stop, events=events)
         elif battle:
             wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop,
-                                    paired=r103_two_pairs)
+                                    paired=r103_two_pairs, standing=r103_standing_wave)
+            if standing_six:
+                wave["balcony"] = check_reinforcements(events, actors103, epoch + 1, stop, wave["defeats"], standing=True)
+                wave["recovery"] = check_standing_recovery(players103, pickups, wave)
     return dict(scope="CPU combat replay", r103_entry=entry, r102_escape=escape if r102_escape else None,
                 r102_air=escape if r102_air else None, r102_standing=escape if r102_standing else None,
+                r103_standing_wave=wave if r103_standing_wave else None,
                 r103_first_wave=wave if r103_first_wave else None,
                 r103_two_pairs=wave if r103_two_pairs else None,
                 r103_six=wave if r103_six else None, r102_gate=gate, verification=sha(result), arrival_r002=arrival, first_r102_defeat=defeat, r102_defeats=credited,
@@ -1129,6 +1183,8 @@ if __name__ == "__main__":
     group.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
     group.add_argument("--r102-gate", action="store_true",
                        help="verify the six-credit New Game route and gate trace through panel retirement")
+    group.add_argument("--r103-standing-wave", type=int, choices=(2, 4, 6), default=0,
+                       help="require the standing route through two, four or six arena removals")
     group.add_argument("--r103-standing-entry", action="store_true",
                        help="require the transformed street gate and the full exit to R103 with the surviving HP")
     group.add_argument("--r103-entry", action="store_true",
@@ -1155,6 +1211,7 @@ if __name__ == "__main__":
                             r102_air=args.r102_air, r102_standing=7 if args.r103_standing_entry else args.r102_standing, r102_guard=args.r102_guard,
                             r102_armed=args.r102_armed, r102_stun=args.r102_stun,
                             r103_entry=args.r103_entry or args.r103_standing_entry,
+                            r103_standing_wave=args.r103_standing_wave,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
                             r103_eight=args.r103_eight, r103_twin_hits=args.r103_twin_hits,

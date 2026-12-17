@@ -450,6 +450,45 @@ class ArenaEntryEvidence(unittest.TestCase):
                 row[key] = good
 
 
+    def test_standing_wave_needs_ordered_kicks_and_final_disposal(self):
+        keys = [(200, 512), (201, 4096), (205, 512), (206, 4096)]
+        keys.extend((i, 32768) for i in (209, 212, 215, 218))
+        samples = [dict(room=0x103, tick=t, pad=[b, 0, 0, 0, 0, 1, 0, 0]) for t, b in keys]
+        samples.insert(6, dict(room=0x103, tick=214, pad=[0, 0, 0, 0, 0, 1, 0, 255]))
+        prompts = [dict(tick=t, mode=3, phase=0, count=1, highlight=0, choices=[14],
+                        confirmed=14, command=14, disabled=[0]) for t in (201, 206)]
+        rosters, actors = {}, {}
+        for t in range(200, 222):
+            actors[t] = {a["stamp"]: dict(a, state=[0, 117, 1]) for a in self.actors}
+            for stamp, zero in zip((2, 6, 3, 7, 5, 4), (202, 207, 210, 213, 216, 219)):
+                if t >= zero + 2:
+                    del actors[t][stamp]
+                elif t >= zero:
+                    actors[t][stamp].update(hp=0, state=[2, 2, 4])
+            rosters[t] = dict(self.roster, count=len(actors[t]))
+
+        def check():
+            return CHECK.check_arena_wave(samples, prompts, rosters, actors, 7, 221, standing=6)
+
+        self.assertEqual(list(check()["defeats"]), [2, 6, 3, 7, 5, 4])
+        for row, key, bad in ((actors[220][4], "state", [2, 1, 1]), (actors[209][7], "hp", 0),
+                              (samples[4], "tick", 211), (samples[6]["pad"], 7, 0),
+                              (actors[214][5], "hp", 0), (rosters[218], "count", 8)):
+            with self.subTest(key=key, value=bad):
+                good, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = good
+
+    def test_standing_pickup_needs_a_single_matching_live_hp_step(self):
+        item = dict(kind=0x3c8, before=3, after=33, maximum=100, tick=12)
+        players = {11: [3], 12: [33], 13: [33]}
+        wave = dict(balcony=dict(ready=10), defeats={4: dict(removed=14)})
+        self.assertEqual(CHECK.check_standing_recovery(players, [item], wave)["tick"], 12)
+        for events in ([], [item, item], [dict(item, kind=0x3c9)], [dict(item, tick=13)]):
+            with self.assertRaises(ValueError):
+                CHECK.check_standing_recovery(players, events, wave)
+
     def test_double_knockouts_share_the_same_hit_and_require_both_exits(self):
         samples = [dict(room=0x103, tick=t, pad=[b, 0, 0, 0, 0, 1, 0, 0])
                    for t, b in ((200, 512), (201, 4096), (205, 512), (206, 4096))]
