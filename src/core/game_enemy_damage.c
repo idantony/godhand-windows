@@ -1959,6 +1959,37 @@ static int card_stun_interval(const gh_enemy_actor *enemy,const uint8_t *p)
  return 1;
 }
 
+/* The stun timer can start during 24E330, before the 5F0 bind.
+ * 20BEF4 tests the timer on a second kick, then 253DE8 replaces
+ * the front recoil. A subsequent grounded Take retains 5E0/5E8. */
+int gh_enemy_em27_street_stun_sample(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+{
+ if(!enemy||!p||p!=enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x17cf||
+    !enemy->entry.b.init||enemy->entry.b.init->heat[0x10])return 0;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const float timer=number(p+0x17cc);
+ const unsigned hp=half(p+0x54a),before=word(p+0x17ac);
+ if(!street_card_owner(m->b.model)||p[0x17b8]!=2||p[0x622]||word(p+0x6ec)||
+    !isfinite(timer)||timer<=0||!hp||word(p+0x17b4)!=12||before>half(p+0x548)||
+    (before!=hp+12&&(post||before!=hp||half(p+0x17ca)!=10)))return 0;
+ /* 20B528 tests ground before air. Both bits are set at frame 13.
+  * The last sample persists into 0D01 until 257D30 binds the rise. */
+ const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
+ if(flags==0x218)return exchanged_stunned_ground_sample(enemy,p,post);
+ if(flags==4||flags==0x20c||flags==0x208){
+    const int restart=post&&(flags&8u);
+    return action==(restart?0x701u:0x10701u)&&p[0x17c3]<=1&&
+       (card_behavior(p,0x04201082u)||(restart&&card_behavior(p,0x04200082u)))&&
+       word(p+0x16d4)==0x08000000u&&owned_reaction_invocation(enemy)&&
+       m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+       arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,2u*p[0x17c3],3,flags);
+ }
+ return word(p+0x2f4)==(post?0x701u:0x10101u)&&card_behavior(p,0x04200082u)&&
+    word(p+0x16d4)==0x08000000u&&p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    front_recoil_pair_flags(m,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]);
+}
+
 static int card_stun_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
 {
  if(word(p+0x2f4)!=(post?0x701u:0x10f01u)||!enemy->entry.b.init->heat[0x10]||
@@ -7555,7 +7586,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x17ac)<=half(p+0x548)&&(word(p+0x17ac)==half(p+0x54a)+12u||
         (call->phase==2&&word(p+0x17ac)==half(p+0x54a))||
         (call->phase>=3&&!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=12));
-    const int street_stun=released_kick&&word(p+0x2f4)==0x10f01&&card_stun_interval(enemy,p);
+    const int street_stun=(released_kick&&word(p+0x2f4)==0x10f01&&card_stun_interval(enemy,p))||
+        (triangle&&dependency==0x227&&(rank==3||rank==5)&&gh_enemy_em27_street_stun_sample(enemy,p,0)&&
+         gh_enemy_em27_triangle_take(enemy,p));
     const int stun_kick=street_stun||(triangle&&dependency==0x227&&rank==5&&card_stun_kick(enemy,p,0));
     const int balcony_heat_kick=triangle&&dependency==0x227&&body->state->heat[0x10]&&
         gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
@@ -8276,7 +8309,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(body->bytes+0x4c)==12&&exchanged_grounded_rise(enemy,p,0x10d01);
         const int heated_fall=balcony_heat_kick&&card_triangle&&flags==0x218&&
             word(p+0x2f4)==0x10701u&&exchanged_stunned_ground_sample(enemy,p,0);
-        const int grounded_kick=(exchange_rise||unarmed_rise||balcony_rise||heated_fall||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
+        const int street_stun_landing=street_stun&&(flags&8u);
+        const int grounded_kick=(exchange_rise||unarmed_rise||balcony_rise||heated_fall||street_stun_landing||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&((heat_landing||heated_fall)?saved_hp==half(p+0x54a)+24u:
               half(p+0x54a)==(saved_hp>follow_loss?saved_hp-follow_loss:0));

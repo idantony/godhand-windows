@@ -93,6 +93,7 @@ int gh_enemy_r105_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_vi
 int gh_enemy_balcony_strike_post(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_r105_strong_square_post(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em27_knockdown_owner(const gh_actor_model *);
+int gh_enemy_em27_street_stun_sample(const gh_enemy_actor *,const uint8_t *,int post);
 int gh_enemy_em00_critical_post(const gh_actor_model *);
 int gh_enemy_em27_critical_post(const gh_actor_model *);
 int gh_enemy_em03_swing_critical_post(const gh_actor_model *);

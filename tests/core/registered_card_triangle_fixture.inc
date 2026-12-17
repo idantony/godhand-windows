@@ -310,6 +310,58 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
      case 25:m->sequence_time=(float)frames;memcpy(a+0x41c,&m->sequence_time,4);break;
      case 26:a[0x2f7]=1;break;
     }
+    if(recoil&&!trial&&sample==2){
+     /* A second ordinary kick lands before 24E330 can enter stun.
+      * The following kick reaches the last frame of 253DE8. */
+     static const unsigned samples[]={2,47,47,2,13,22,34},intervals[]={0,0x218,0x218,4,0x20c,0x208,0x218};
+     for(unsigned landed=0;landed<sizeof(samples)/sizeof(*samples);landed++){
+      const unsigned hp0=landed?154:166;
+      *m=bound;memcpy(a,baseline,sizeof(actor));init->random=before;
+      put(a+0x548,(hp0<<16)|322u);put(a+0x17ac,hp0+12);put(a+0x17b4,12);
+      put(a+0x16d0,landed?0x04201082:0x04200082);put(a+0x17cc,0x42ea0000);
+      const unsigned clip=mirror?0x5e8:0x5e0;
+      if(landed){
+       put(a+0x2f4,landed==2?0xd01:0x10701);m->sequence_valid=0;
+       gh_actor_motion_call fall={0};
+       C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource.bytes+clip),
+         word(resource.bytes+clip+4),0,5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+       const float last=(float)samples[landed];int ended=0;
+       memcpy(a+0x430,&last,4);
+       C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended==(last==47)&&
+         (word(a+0x3ac)&0xffff)==intervals[landed]);
+      }
+      const gh_actor_motion retained=*m;
+      for(unsigned bad=0;bad<4;bad++){
+       gh_enemy202_hit_call rejected={0};
+       if(!bad)put(a+0x17cc,0);
+       if(bad==1)put(a+0x17ac,hp0+11);
+       if(bad==2)m->original_call.candidate_offset+=4;
+       if(bad==3)m->original_call.release_previous=0;
+       C(gh_enemy202_hit_0020a178(&rejected,enemy,player,5,&pc)&&!rejected.phase&&
+         (word(a+0x548)>>16)==hp0&&!memcmp(&before,&init->random,sizeof(before)));
+       *m=retained;put(a+0x17ac,hp0+12);put(a+0x17cc,0x42ea0000);
+      }
+      gh_enemy202_hit_call kick={0};gh_game_mt end=before;
+      if(intervals[landed]&8u)for(unsigned j=0;j<2;j++)C(!gh_game_mt_next_0030f348(&end,&draw));
+      int result=gh_enemy202_hit_0020a178(&kick,enemy,player,5,&pc);
+      if(result||memcmp(&end,&init->random,sizeof(end)))
+       fprintf(stderr,"CARD_STUN landed%u mirror%u pc%X phase%u mt%u/%u state%X\n",landed,mirror,
+         pc,kick.phase,init->random.index,end.index,word(a+0x2f4));
+      C(!result&&kick.reacted&&word(a+0x2f4)==(landed==3?0x10701u:0x701u)&&(word(a+0x548)>>16)==hp0-12&&
+         word(a+0x17ac)==hp0&&word(a+0x17b4)==12&&!memcmp(&end,&init->random,sizeof(end)));
+      C(gh_enemy_em27_street_stun_sample(enemy,a,1));
+      if(landed==3)continue; /* 20DA18 kept the current 0701 and skipped the draw. */
+      gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
+      result=gh_enemy202_move_00208be0(&next,enemy,player,elf,elfBytes);
+      if(next.frontier!=0x2a8608)fprintf(stderr,"CARD_STUN_FALL landed%u mirror%u pc%X phase%u row%X\n",
+       landed,mirror,next.frontier,next.state1_phase,(unsigned)next.reaction_resource_offset);
+      C(result&&next.frontier==0x2a8608&&next.state1_phase==8&&next.reaction_resource_offset==clip&&
+        m->original_call.complete&&m->motion.offset==word(resource.bytes+clip));
+     }
+     *m=bound;memcpy(a,baseline,sizeof(actor));init->random=before;
+     put(a+0x548,(initial<<16)|322);put(a+0x760,1007530478u);put(a+0x17ac,322);put(a+0x17b4,12);
+     memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+    }
     if(group&&row==0x6b8&&sample==18&&!trial&&!dim){
      /* Rank three interrupts 6B8 at SEQ C0. Check the exact threshold
       * and both suspended calls against the same uninterrupted draw order. */
