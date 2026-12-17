@@ -208,6 +208,58 @@ class SwitchAuditTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 audit.actor_dispatch(0xf200, invalid, Elf(actor_fixture()).read)
 
+    def test_actor_range_distinguishes_shared_entries_from_fallback(self):
+        raw = actor_fixture()
+        self.elf.write_bytes(raw)
+        with patch.object(audit, "require_boot") as check:
+            text, result = self.invoke("--actor-range", "f200:f380", "--selector", "206,207")
+        check.assert_called_once_with(hashlib.sha256(raw).hexdigest())
+        self.assertEqual(json.loads(text)["same"], 3)
+        comparison = result["comparison"]
+        self.assertEqual(comparison["same"], ["0000f200", "0000f280", "0000f300"])
+        self.assertEqual(comparison["selectors"], [0x206, 0x207])
+        self.assertFalse(comparison["skipped_loads"])
+        for values, key in (([0x205, 0x206], "different"), ([0x206, 0x208], "out_of_range")):
+            _, groups = audit.actor_range("f200:f280", values, Elf(raw).read)
+            self.assertEqual(groups[key], ["0000f200"])
+            self.assertFalse(groups["same"])
+        _, groups = audit.actor_range("f200:f210", [0x206, 0x207], Elf(raw).read)
+        self.assertEqual(groups["skipped_loads"], ["0000f200"])
+        self.assertFalse(groups["same"])
+        for spec in ("f208:f200", "f201:f380", "f200:f3800", "f200:"):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                audit.actor_range(spec, [0x205, 0x206], Elf(raw).read)
+        with self.assertRaises(ValueError):
+            audit.actor_range("f200:f380", [0x205], Elf(raw).read)
+
+    def test_recovery_byte_clear_and_interleaved_grab_stores(self):
+        raw = bytearray(actor_fixture())
+        tail = list(struct.unpack_from("<7I", raw, 0x210))
+        load = immediate(35, 8, 9, 0x564)
+        adjust, limit = immediate(9, 9, 10, -0x205), immediate(11, 10, 11, 3)
+        cases = [
+            (0x480, [load, adjust, limit, immediate(4, 11, 0, (0x100-0x490)//4),
+                     immediate(40, 8, 0, 0x1864)], [4]),
+            (0x540, [load, immediate(43, 8, 0, 0x5f8), adjust, immediate(43, 8, 7, 0x5f0),
+                     immediate(43, 8, 0, 0x580), limit, immediate(43, 8, 0, 0x584),
+                     immediate(4, 11, 0, (0x100-0x560)//4), immediate(43, 8, 0, 0x588)],
+             [1, 3, 4, 6, 8]),
+        ]
+        for start, prefix, stores in cases:
+            site = 0xf000 + start
+            words = prefix + tail
+            struct.pack_into(f"<{len(words)}I", raw, start, *words)
+            row = audit.actor_dispatch(site, [0x205, 0x206], Elf(bytes(raw)).read)
+            self.assertEqual(row["default_target"], "0000f100")
+            self.assertEqual(row["dispatch_bytes"], len(words)*4)
+            self.assertEqual(row["entries"][0]["target"], "0000f500")
+            for i in stores:
+                for change in (4, 1 << 21, 7 << 16 if i == 3 else 1 << 16):
+                    corrupt = bytearray(raw)
+                    struct.pack_into("<I", corrupt, start+4*i, words[i] ^ change)
+                    with self.subTest(site=site, i=i, change=change), self.assertRaises(ValueError):
+                        audit.actor_dispatch(site, [0x205, 0x206], Elf(bytes(corrupt)).read)
+
     def test_actor_requires_hash_and_exclusive_mode(self):
         self.elf.write_bytes(actor_fixture())
         with self.assertRaisesRegex(ValueError, "boot ELF"):

@@ -14,6 +14,8 @@ establish which branches a caller actually reaches.
 Use --site 25465c,25477c,2740d8 --selector 0x227,0x20a for local
 LW +564 dispatches on the pinned boot ELF. Both lists use hex and are
 repeatable. The guarded form reports the zero prerequisites separately.
+--actor-range START:END compares two or more selectors across recognized
+sites in a half-open hex range. Skipped candidates are not evidence.
 """
 from __future__ import annotations
 import argparse
@@ -82,27 +84,39 @@ def move(word):
     return word >> 26 == 0 and rt(word) == 0 and word & 0x7ff == 0x2d
 
 
-def indexed_dispatch(site, start, source, values, read, *, actor=0, float_store=False):
+def indexed_dispatch(site, start, source, values, read, *, actor=0, float_store=False, grab=False):
     """Check register flow from the identified load to JR, including both delays."""
     def require(condition):
         if not condition:
             raise ValueError(f"unsupported indexed dispatch at {site:08x}")
 
     adjust, limit, branch, delay = struct.unpack("<4I", read(site, 16))
+    branch_pc = site + 8
+    high_pc = site + 12
+    if grab:
+        # 234DA0 interleaves stores with the selector math. The SW of
+        # the timer must read a register untouched by LW and ADDIU.
+        clear, _, timer, x, limit, y, branch, delay = struct.unpack("<8I", read(site-4, 32))
+        require(actor not in (source, rt(adjust), rt(limit)))
+        require(rt(timer) and rt(timer) not in (actor, source, rt(adjust)))
+        for op, offset in ((clear, 0x5f8), (timer, 0x5f0), (x, 0x580), (y, 0x584), (delay, 0x588)):
+            require(op >> 26 == 43 and rs(op) == actor and signed16(op) == offset)
+            require(offset == 0x5f0 or not rt(op))
+        branch_pc, high_pc = site + 20, site + 28
     index, flag = rt(adjust), rt(limit)
     require(adjust >> 26 == 9 and source and rs(adjust) == source and index and flag and flag != index)
     require(limit >> 26 == 11 and rs(limit) == index)
     require(branch >> 26 == 4 and rs(branch) == flag and rt(branch) == 0)
     first, count = -signed16(adjust), signed16(limit)
-    default = site + 12 + 4 * signed16(branch)
+    default = branch_pc + 4 + 4 * signed16(branch)
     require(0 < default <= 0xffffffff and 1 <= count <= 2048)
-    high_pc = site + 12
     if actor:
         require(first >= 0)
-        # Only the observed SW zero,+5F4 and SWC1 f0,+600 may precede LUI.
-        if float_store or delay >> 26 == 43:
+        # 23B9BC and 23C674 clear +1864 with SB in the BEQ delay.
+        if not grab and (float_store or delay >> 26 in (40, 43)):
             require(actor not in (index, flag) and rs(delay) == actor and not rt(delay))
-            require((delay >> 26, signed16(delay)) == ((57, 0x600) if float_store else (43, 0x5f4)))
+            allowed = ((57, 0x600),) if float_store else ((43, 0x5f4), (40, 0x1864))
+            require((delay >> 26, signed16(delay)) in allowed)
             high_pc += 4
     elif move(delay) and not rs(delay) and rd(delay) != index:
         # The Give stun dispatch clears a separate register in the BEQ delay.
@@ -213,7 +227,10 @@ def actor_dispatch(site, values, read):
     require(load >> 26 == 35 and signed16(load) == 0x564 and actor and source and actor != source)
     float_store = False
     mask = word(index_pc)
-    if mask >> 26 == 12:  # ANDI unrelated to the selector
+    grab = mask >> 26 == 43 and signed16(mask) == 0x5f8 and index_pc == site + 4
+    if grab:
+        index_pc += 4  # The complete store pattern is checked in indexed_dispatch.
+    elif mask >> 26 == 12:  # ANDI unrelated to the selector
         require(rs(mask) == 2 and rt(mask) == 20 and mask & 0xffff == 0xffff
                 and 20 not in (source, actor))
         index_pc += 4
@@ -224,9 +241,42 @@ def actor_dispatch(site, values, read):
                     and 1 not in (source, actor) and word(index_pc+4) == (17 << 26 | 4 << 21 | 1 << 16))
             float_store = True
             index_pc += 8
-    result = indexed_dispatch(index_pc, site, source, values, read, actor=actor, float_store=float_store)
+    result = indexed_dispatch(index_pc, site, source, values, read, actor=actor, float_store=float_store, grab=grab)
     return dict(result, selector_load=f"{load_pc:08x}", base_register=actor, required_zero_offsets=guards,
                 early_return=f"{early_pc:08x}" if guards else None)
+
+
+def actor_range(spec, values, read):
+    """Only report complete dispatches. Never count a fallback as a shared case."""
+    if not re.fullmatch(r"(?:0[xX])?[0-9a-fA-F]{1,8}:(?:0[xX])?[0-9a-fA-F]{1,8}", spec):
+        raise ValueError("expected START:END in hex")
+    first, end = (int(x, 16) for x in spec.split(":"))
+    if not first or (first | end) & 3 or end <= first or len(values) < 2:
+        raise ValueError("require a nonempty aligned actor range and two or more selectors")
+    rows = []
+    skipped = []
+    groups = {"same": [], "different": [], "out_of_range": []}
+    for i, (insn,) in enumerate(struct.iter_unpack("<I", read(first, end-first))):
+        if insn >> 26 != 35 or signed16(insn) not in (0x564, 0x6ec):
+            continue
+        site = first + 4*i
+        try:
+            row = actor_dispatch(site, values, read)
+        except ValueError:
+            skipped.append(f"{site:08x}")
+            continue
+        if site + row["dispatch_bytes"] > end:
+            skipped.append(f"{site:08x}")
+            continue
+        entries = row["entries"]
+        if any(e["out_of_range"] for e in entries):
+            key = "out_of_range"
+        else:
+            key = "same" if len({e["target"] for e in entries}) == 1 else "different"
+        groups[key].append(row["dispatch_start"])
+        rows.append(row)
+    return rows, dict(first=f"{first:08x}", end_exclusive=f"{end:08x}", selectors=list(values),
+                      skipped_loads=skipped, **groups)
 
 
 def require_boot(digest):
@@ -319,18 +369,21 @@ def main():
                    help="Override the eight project sites in Give mode, addresses in hex")
     p.add_argument("--site", action="append", default=[], metavar="VA[,VA...]",
                    help="Hex actor+564 LW site or checked guard entry, repeatable")
+    p.add_argument("--actor-range", metavar="START:END",
+                   help="Compare recognized actor dispatches in an aligned hex range, excluding END")
     p.add_argument("--selector", action="append", default=[], metavar="HEX[,HEX...]",
-                   help="32-bit hex selector(s) for --site, repeatable")
+                   help="32-bit hex selector(s) for --site or --actor-range, repeatable")
     p.add_argument("--output", type=Path)
     p.add_argument("--self-test", action="store_true")
     args = p.parse_args()
     if args.self_test:
         self_test()
         return 0
-    if not args.elf or not args.output or sum(map(bool, (args.table, args.give, args.site))) != 1:
-        p.error("require --elf, --output and exactly one of --table, --give or --site")
-    if bool(args.site) != bool(args.selector):
-        p.error("--site and --selector must be used together")
+    if not args.elf or not args.output or sum(map(bool, (args.table, args.give, args.site, args.actor_range))) != 1:
+        p.error("require --elf, --output and exactly one of --table, --give, --site or --actor-range")
+    actor = bool(args.site or args.actor_range)
+    if actor != bool(args.selector):
+        p.error("--site or --actor-range requires --selector")
     if args.dispatch and not args.give:
         p.error("--dispatch requires --give")
     dependency = Path(__file__).with_name("function-context.py")
@@ -339,10 +392,13 @@ def main():
     elf = shared["Elf"](raw)
     digest = hashlib.sha256(raw).hexdigest()
     rows = give_rows(args, elf, digest) if args.give else []
-    if args.site:
+    if actor:
         require_boot(digest)
         values = hex_list(args.selector)
-        rows = [actor_dispatch(site, values, elf.read) for site in hex_list(args.site)]
+        if args.actor_range:
+            rows, comparison = actor_range(args.actor_range, values, elf.read)
+        else:
+            rows = [actor_dispatch(site, values, elf.read) for site in hex_list(args.site)]
     for spec in args.table:
         name, address, count = spec.split(":")
         if not name:
@@ -350,12 +406,14 @@ def main():
         rows.append(dict(name=name, **table(int(address, 16), int(count), elf.read)))
     result = {"scope": "actual table indices and target prefixes only; caller dispatch/case labels require independent instruction review",
               "elf_sha256": digest, "reader_sha256": hashlib.sha256(dependency.read_bytes()).hexdigest(), "tables": rows}
-    if args.site or args.give:
+    if actor or args.give:
         result["audit_sha256"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-    if args.site:
+    if actor:
         result["scope"] = ("Local LW +564 selector dispatch only. Groups list in-range selectors "
                            "by target. Execution, actor identity and target behavior are unverified.")
         result["sites"] = "actor_word"
+        if args.actor_range:
+            result["comparison"] = comparison
     if args.give:
         result["scope"] = ("Local signed-halfword dispatch and table observations only. Function labels "
                            "are hints. Reachability, control flow outside this site and behavior remain unverified.")
@@ -363,7 +421,10 @@ def main():
     with args.output.open("x", encoding="utf-8") as file:
         json.dump(result, file, indent=2)
         file.write("\n")
-    if args.give or args.site:
+    if args.actor_range:
+        print(json.dumps({key: len(comparison[key]) for key in ("same", "different", "out_of_range", "skipped_loads")}))
+        compact([r for r in rows if r["dispatch_start"] in comparison["different"]])
+    elif args.give or args.site:
         compact(rows)
     else:
         print(json.dumps({"status": "verified", "tables": len(rows), "output": str(args.output)}))
