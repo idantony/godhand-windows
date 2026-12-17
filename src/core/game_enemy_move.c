@@ -6141,7 +6141,10 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
         word(p+0x564)!=(registered?entry->request.dependency_kind:0x220)||
         !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
         word(p+0x6ec)||word(p+0x16c0)||word(p+0x1734)||word(p+0x770)||
-        manager[0x53b]||manager[0x53d]||manager[0x5a5]||manager[0x5b5]||
+        /* 293750 latches the R103 pair's turn request at 5A5. 29050C
+         * publishes 5A2 only while both bosses live. 262BD4 checks 5B5
+         * independently, even after the pair leaves the room. */
+        manager[0x53b]||manager[0x53d]||manager[0x5b5]||
         (int32_t)word(manager+0x530)>0||(word((const uint8_t*)work+0x5e4)&0x01000000u)||
         s->player->size<0x69c||!s->player_aux_698_known||s->player_aux_698||word(s->player->bytes+0x698))
         return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);

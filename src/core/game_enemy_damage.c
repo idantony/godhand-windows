@@ -1856,6 +1856,22 @@ static int street_active_combo(const gh_actor_motion *m,const uint8_t *p)
     street_high_attack_sample(m,p,flags);
 }
 
+/* The 6B8/6C0 short attack can be interrupted while its own Give
+ * is live. 2685D0's ambient flag and the 16D0 spawn bit survive Take. */
+static int street_active_short_kick(const gh_actor_motion *m,const uint8_t *p)
+{
+ const gh_actor_model *model=m->b.model;
+ return model&&model->work&&model->work->room==0x101&&
+    gh_enemy_entry_model_is_placed_em27(model)&&gh_enemy_entry_has_exchange_item(model->enemy_entry)&&
+    model->enemy_entry->b.init&&model->enemy_entry->b.init->heat[0x10]==1&&
+    !word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    ((em27_mode_behavior(model,p,0x04300102u)&&word(p+0x16d4)==0x08000400u)||
+     (word(p+0x2f4)==0x701&&em27_mode_behavior(model,p,0x04200102u)&&!word(p+0x6f0)&&
+      word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+48u))&&
+    registered_reaction_invocation(model->enemy_entry,m,2u)&&
+    arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,0xdc2);
+}
+
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
  /* 271D5C requests CORE 01 while the interrupted attack is still
@@ -1890,9 +1906,10 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;
  if(word(p+0x2f4)==0x101u)return word(p+0x560)==0x3e3&&(half(p+0x3ac)&0x100u)&&em27_activation_post(model);
- if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
-    (gh_enemy_entry_has_exchange_item(entry)&&entry->b.init->heat[0x10])||p[0x622]||word(p+0x6ec)||
-    (!em27_mode_behavior(model,p,0x04200002u)&&!street_active_combo(m,p))||(word(p+0x16d4)&~0x400u)!=0x08000000u||
+ if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701)return 0;
+ const int short_kick=street_active_short_kick(m,p);
+ if((gh_enemy_entry_has_exchange_item(entry)&&entry->b.init->heat[0x10]&&!short_kick)||p[0x622]||word(p+0x6ec)||
+    (!em27_mode_behavior(model,p,0x04200002u)&&!street_active_combo(m,p)&&!short_kick)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
     !half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
     !(half(p+0x3ac)&0x100u)||!registered_reaction_invocation(entry,m,2u)||
@@ -2162,6 +2179,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
  if((post||action==0x10d01u)&&!(flags&8u)&&number(p+0x17cc)<=0&&
     street_rise_sample(enemy,p,action))return 1;
  if((post||action==0x14b00u)&&street_grab_sample(m,p,post))return 1;
+ if(role!=CARD_COUNTER&&(post||action==0x11500u)&&street_active_short_kick(m,p))return 1;
  if((post||action==0x11600u)&&street_active_combo(m,p))return 1;
  if(!approach&&(!em27_mode_behavior(m->b.model,p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
  if((post||action==0x10101u)&&(approach||word(p+0x16d4)==0x08000000u)&&word(p+0x17b4)==12&&

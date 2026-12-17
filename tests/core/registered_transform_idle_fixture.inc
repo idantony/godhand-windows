@@ -155,6 +155,9 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
   motion->b=prior_bindings;manager[0x53c]=0;
   for(unsigned rr=0;rr<6;++rr)for(unsigned hh=0;hh<4;++hh)for(unsigned dd=0;dd<8;++dd)for(unsigned facing=0;facing<2;++facing){
    memcpy(a,base,sizeof(base));a[0x17c3]=(uint8_t)mirror;memcpy(manager,saved_manager,sizeof(saved_manager));manager[0x53b]=manager[0x53c]=manager[0x53d]=manager[0x5a5]=manager[0x5b5]=0;tf_put(manager+0x530,0);tf_put(manager+0x514,0);tf_put(manager+0x510,0);
+   /* A continuous R103 victory leaves the raw turn latch set. The
+    * retired pair no longer publishes its signal to R101. */
+   if(street){manager[0x5a5]=1;manager[0x5a2]=0;}
    const unsigned rank=ranks[rr],category=categories[hh];const float distance=ranges[dd];
    level[0x1c]=(uint8_t)scores[hh];level[0x1d]=(uint8_t)(scores[hh]>>8);
    tf_put(a+0x2f4,0x00010000);tf_put(a+0x16d8,rank);memcpy(a+0x618,&distance,4);tf_put(a+0x768,facing?0x3f860a92:0);tf_put(a+0x5f4,0);
@@ -173,6 +176,7 @@ static void transform_idle_component(gh_enemy_entry *e,gh_actor_motion *motion,c
    gh_actor_motion_status result=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
    if(!result||word(a+0x2f4)!=expected_state||word(a+0x5f4)!=clock||memcmp(&expected,&e->b.init->random,sizeof(expected)))fprintf(stderr,"idle row%u rank%u cat%u distance%g face%u pc%X state%X/%X clock%X/%X mt%u/%u\n",row,rank,category,distance,facing,move.frontier,word(a+0x2f4),expected_state,word(a+0x5f4),clock,e->b.init->random.index,expected.index);
    TM_CHECK(result&&move.frontier!=0x262aa8&&move.frontier!=0x212670&&word(a+0x2f4)==expected_state&&word(a+0x5f4)==clock&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+   if(street)TM_CHECK(manager[0x5a5]==1&&!manager[0x5a2]);
    uint8_t paused[GH_EM202_BYTES];memcpy(paused,a,sizeof(paused));TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&!memcmp(paused,a,sizeof(paused))&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));++vectors;
   }
  }

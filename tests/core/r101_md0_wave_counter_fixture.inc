@@ -467,7 +467,7 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
   if(j==82*624+208)seeds[1]=seeds[0];
   C(!gh_game_mt_next_0030f348(&seeds[0],&draw));
  }
- for(unsigned clip=0;clip<6;clip++)for(unsigned mirror=0;mirror<2;mirror++)
+ for(unsigned clip=0;clip<7;clip++)for(unsigned mirror=0;mirror<2;mirror++)
  for(unsigned hit=0;hit<2;hit++){
   const int evade=clip==1,combo=clip==2,grab=clip==4,queued=clip==5;
   const unsigned row_id=queued?0xb0:grab?0x50c:evade?0xec:combo?0x138:0x6b8;
@@ -491,7 +491,7 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
   m->sequence_time=queued?30.0f:grab?19.5f:evade?1.3f:combo?7.2f:37.0f;
   memcpy(p+0x41c,&m->sequence_time,4);
   memcpy(p+0x430,&(float){queued?31.0f:grab?21.0f:evade?2.6f:combo?8.4f:38.0f},4);
-  memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+  memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);put(raw+0x15f4,0x520);
   init->random=seeds[hit];
   for(unsigned fault=0;fault<3;fault++){
    gh_enemy202_hit_call bad={0};
@@ -501,6 +501,50 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
      word(p+0x548)==0x01420142&&!memcmp(&init->random,&seeds[hit],sizeof(init->random)));
    if(fault==2)m->original_call.candidate_offset-=4;
    put(p+0x560,item);
+  }
+  /* The same kick is still live at sample 89. The hit doubles the
+   * retained power and Heat doubles only the debit. Both mirrors then
+   * issue a five-frame fall before 274FE8 selects the flip. */
+  if(clip==6){
+   if(!hit)continue;
+   init->heat[0x10]=1;put(raw+0x15f4,0x530);
+   m->sequence_time=89;put(p+0x41c,0x42b20000);put(p+0x430,0x42b40000);put(p+0x3ac,0xdc2);
+   put(p+0x16d0,0x04300302);put(p+0x548,(161u<<16)|322u);put(p+0x17ac,166);put(p+0x17b4,5);
+   for(unsigned fault=0;fault<3;fault++){
+    gh_enemy202_hit_call bad={0};
+    if(fault==0)put(p+0x3ac,0xdc0);
+    if(fault==1)m->original_call.candidate_offset-=4;
+    if(fault==2)put(p+0x560,0x3e3);
+    C(gh_enemy202_hit_0020a178(&bad,enemy,&player,5,&pc)&&!bad.phase&&
+      (word(p+0x548)>>16)==161&&!memcmp(&init->random,&seeds[hit],sizeof(init->random)));
+    if(fault==1)m->original_call.candidate_offset+=4;
+    put(p+0x560,item);put(p+0x3ac,0xdc2);
+   }
+   gh_enemy202_hit_call impact={0};
+   C(!gh_enemy202_hit_0020a178(&impact,enemy,&player,5,&pc)&&impact.phase==5&&impact.reacted&&
+     word(p+0x2f4)==0x701&&word(p+0x17ac)==161&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==113&&
+     gh_enemy_em27_critical_post(live.model)&&!memcmp(&init->random,&seeds[hit],sizeof(init->random)));
+   put(p+0x17ac,137);C(!gh_enemy_em27_critical_post(live.model));put(p+0x17ac,161);
+   m->original_call.release_previous=0;C(!gh_enemy_em27_critical_post(live.model));m->original_call.release_previous=1;
+   gh_actor_motion_call fall={0};
+   const unsigned row=mirror?0x5e8:0x5e0;
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&mb,word(r.bytes+row),
+     word(r.bytes+row+4),0,5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   put(p+0x2f4,0x1401);put(p+0x3ac,0x20c);put(p+0x54c,0x40a00000);put(p+0x5f0,0);
+   m->sequence_time=13;put(p+0x41c,0x41500000);put(p+0x430,0x41600000);
+   for(unsigned fault=0;fault<3;fault++){
+    gh_enemy202_move move={.stage=8};gh_game_mt after=seeds[hit];
+    put(p+0x17ac,fault==0?137:161);m->original_call.release_previous=fault!=1;
+    C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes));
+    if(fault<2)C(move.frontier==0x24c0f0&&!move.state1_phase);
+    else{
+     C(!gh_game_mt_next_0030f348(&after,&draw));
+     C(move.frontier==0x26ef60&&m->flags==2u*(draw&1u)&&m->blend_frames==3&&
+       m->motion.offset==word(r.bytes+0x618)&&m->sequence_offset==word(r.bytes+0x61c));
+    }
+    C(!memcmp(&init->random,&after,sizeof(after)));
+   }
+   continue;
   }
   /* Before the 6B8 kick winds down, 20A4CC uses the original
    * sample at 63, including 100. CORE 01 reads the same clip and
