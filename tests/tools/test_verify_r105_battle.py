@@ -274,6 +274,24 @@ class ContinueEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             six()
 
+    def test_exchanged_opponent_counters_then_deflects(self):
+        steps = [(322, 6, 1), (310, 1, 1), (307, 0, 1), (307, 22, 3), (307, 105, 1),
+                 (301, 1, 1), (297, 0, 1), (293, 0, 1), (287, 0, 1), (284, 0, 1),
+                 (284, 22, 3), (284, 105, 1), (284, 105, 1), (284, 111, 1), (284, 71, 0), (284, 71, 1)]
+        rows = {t: {1: dict(stamp=4, kind=0x202, dependency=0x227, handle=1, hp=h, state=[0, s, f])}
+                for t, (h, s, f) in enumerate(steps)}
+        result = CHECK.exchanged_guard(rows, 0, 15)
+        self.assertEqual((result["counters"], result["deflect"], result["sweep"]), ([4, 11], 13, 14))
+        for t, delta in [(1, dict(hp=311)), (3, dict(dependency=0x200)), (5, dict(handle=2)),
+                         (6, dict(kind=0x204)), (10, dict(state=[0, 22, 4])), (12, dict(hp=283)),
+                         (13, dict(state=[0, 105, 1])), (14, dict(state=[0, 71, 1]))]:
+            with self.subTest(t=t), self.assertRaises(ValueError):
+                CHECK.exchanged_guard({**rows, t: {1: dict(rows[t][1], **delta)}}, 0, 15)
+        with self.assertRaises(ValueError):
+            CHECK.exchanged_guard(rows, 0, 14)
+        with self.assertRaises(ValueError):
+            CHECK.exchanged_guard({**rows, 5: {1: rows[5][1], 2: dict(rows[5][1], handle=2)}}, 0, 15)
+
     def test_street_guard_requires_recoil_then_every_evade_sample(self):
         hits = list(enumerate((251, 245, 239, 236, 232, 224, 218, 210, 206, 194), 3))
         rows = {t: {7: dict(state=[1, 1, 1], hp=194, cooldown_bits=0)} for t in range(12, 26)}

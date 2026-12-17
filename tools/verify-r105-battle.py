@@ -225,6 +225,37 @@ def guard_after_recoil(rows, handle, hits, recovery, stop):
     return dict(guard=guard, evade=guard + 1, ready=guard + 11)
 
 
+def exchanged_guard(rows, pickup, stop):
+    """Follow the same exchanged actor from the last pickup through the parry."""
+    handles = set()
+    hp, states = [], []
+    for t in range(pickup, stop + 1):
+        targets = [a for a in rows.get(t, {}).values() if a["stamp"] == 4]
+        require(len(targets) == 1, "missing or duplicate armed opponent")
+        row = targets[0]
+        handles.add(row["handle"])
+        require(row["kind"] == 0x202 and row["dependency"] == 0x227 and
+                row["handle"] > 0 and len(handles) == 1, "changed exchanged actor")
+        if not hp or hp[-1][1] != row["hp"]:
+            hp.append([t, row["hp"]])
+        if not states or states[-1][1] != row["state"]:
+            states.append((t, row["state"], row["hp"]))
+    require([v for _, v in hp] == [322, 310, 307, 301, 297, 293, 287, 284],
+            "wrong exchanged opponent hit order")
+    reactions = [(i, t, value) for i, (t, state, value) in enumerate(states)
+                 if state in ([0, 0x69, 1], [0, 0x6f, 1])]
+    require(len(reactions) == 3, "wrong guard or deflection count")
+    (first, a, before), (second, b, after), (parry, c, returned) = reactions
+    require(first > 0 and second > first and parry == second + 1 and parry + 2 < len(states) and
+            states[first - 1][1] == states[second - 1][1] == [0, 0x16, 3] and
+            states[first][1] == states[second][1] == [0, 0x69, 1] and
+            states[parry][1] == [0, 0x6f, 1] and
+            [s for _, s, _ in states[parry + 1:]] == [[0, 0x47, 0], [0, 0x47, 1]] and
+            hp[2][0] < a < hp[3][0] and hp[-1][0] < b and before == 307 and after == returned == 284,
+            "wrong counter, parry or sweep sequence")
+    return dict(handle=handles.pop(), hp=hp, counters=[a, b], deflect=c, sweep=states[parry + 1][0])
+
+
 def street_activation(rows, rosters, child, player_hp, pickup):
     """Verify the full-meter interruption and the original delayed death states."""
     hits = child["hp"]
@@ -731,7 +762,7 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
 
 
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False, r102_escape=False, r102_air=False,
-           r102_standing=False, r102_guard=False,
+           r102_standing=False, r102_guard=False, r102_armed=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
            r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False):
     profiles = (r103_first_wave, r103_two_pairs, r103_six, r103_balcony, r103_eight, r103_twin_hits,
@@ -746,6 +777,9 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         r103_entry = True
     if r103_entry:
         r102_gate = True
+    if r102_armed:
+        require(not r102_guard and not r102_standing, "select one R102 profile")
+        r102_standing = 6
     if r102_guard:
         require(not r102_standing, "select one R102 profile")
         r102_standing = 5
@@ -969,6 +1003,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         trace_args = room102, roster102, rows102, walk, last_street, spawned, created
         escape = (standing_counter(*trace_args, count=r102_standing, player_hp=street_hp, guard=r102_guard) if r102_standing
                   else escape_counter(*trace_args, street_hp))
+        if r102_armed:
+            escape["exchanged"] = exchanged_guard(rows102, escape["activation"]["pickup"], last_street)
     if r102_order:
         require(walk and walk in room102, "missing R102 entry for battle")
         credited = credited_defeats(room102, roster102, rows102, walk, last_street, r102_order)
@@ -1014,6 +1050,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--r102-armed", action="store_true",
+                       help="require six removals, the 2000 G pickup and the exchanged opponent's two counters and parry")
     group.add_argument("--r102-guard", action="store_true",
                        help="continue past five removals and healing through the EM20 guard and evasion")
     group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4, 5, 6), const=3,
@@ -1048,7 +1086,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(json.dumps(verify(args.folder, require_first_defeat=args.first_r102_defeat,
                             r102_order=args.r102_defeats, r102_gate=args.r102_gate, r102_escape=args.r102_escape,
-                            r102_air=args.r102_air, r102_standing=args.r102_standing, r102_guard=args.r102_guard,
+                            r102_air=args.r102_air, r102_standing=args.r102_standing, r102_guard=args.r102_guard, r102_armed=args.r102_armed,
                             r103_entry=args.r103_entry,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
