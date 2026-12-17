@@ -939,12 +939,26 @@ static int card_front_stun_hit(const gh_enemy202_move *s,const uint8_t *p)
 
 /* 24DC38 and 2581FC both preserve 276468's mirror on registered MD0.
  * The 268508 effect marker is set later than the first 24E2C4 timer test. */
+static int exchanged_stun_target(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.timers!=&s->enemy->timers||
+    !s->runtime.entry->b.work||s->runtime.entry->b.work->room!=0x102||
+    word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
+    !registered_exchanged_pickup_owner(s,p))return 0;
+ const gh_enemy_timers *t=&s->enemy->timers;
+ if(t->held||word(p+0x6ec))return 0;
+ if(r102_armed_em27(s->enemy,p))return 1;
+ if(half(p+0x2f4)!=0x0f01||p[0x2f7])return 0;
+ if(t->room_weapon_drop_stage)return t->room_weapon_drop_stage==3&&t->room_weapon_drop_enemy==s->runtime.entry;
+ return !t->room_weapon_handle&&!t->room_weapon_factory&&!t->room_weapon_stage;
+}
 static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  const int balcony=registered_balcony_unarmed(s,p);
+ const int room_stun=exchanged_stun_target(s,p);
  if(word(p+0x564)!=0x227||p[0x622]||p[0x17c3]>1||p[0x17b8]!=2||
     !positive_hp(p)||word(p+0x17ac)>half(p+0x548)||
-    (!balcony&&(!registered_unarmed16_owner(s,p)||
+    (!balcony&&!room_stun&&(!registered_unarmed16_owner(s,p)||
         !gh_enemy_em27_knockdown_owner(s->runtime.motion->b.model)))||
     !same_wait_resource(s,s->runtime.entry)||!own_motion_resource(&s->runtime.motion->b)||
     invalid_registered_motion_witness(s))return 0;
@@ -1173,7 +1187,11 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int boss_square=arena_boss&&!triangle&&!strike;
     const int twin_square_rear=boss_square&&registered_twin_square_rear(s,p);
     const int boss_triangle=arena_boss&&triangle;
-    const int linked_front=triangle&&(registered_balcony_unarmed(s,p)||(work->room==0x101&&
+    /* 43DFE0 enters 24DBEC directly for the exchanged actor. A zero
+     * variant keeps the room pickup and skips the weapon-drop draw. */
+    const int linked_front=triangle&&((word(p+0x17b4)==12&&!p[0x2f7]&&
+        r102_armed_em27(s->enemy,p)&&registered_exchanged_pickup_owner(s,p))||
+        registered_balcony_unarmed(s,p)||(work->room==0x101&&
         ((dependency==0x227&&stamp==9)||(owner->request.entry_number==9&&
           owner->request.dependency_kind==0x200&&owner->request.dependency_flags==1)))||
         (work->room==0x105&&word(p+0x17b4)==12&&gh_enemy_entry_model_is_r105_em27(motion->b.model)));

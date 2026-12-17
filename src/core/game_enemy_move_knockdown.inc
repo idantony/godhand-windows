@@ -1371,7 +1371,8 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
     const int boss=!devil&&r103_arena_boss(entry);
     /* Both exchanged MD0 placements dispatch through the same
      * 4426F8 / 4428F4 leaves. Recheck the live resource on retries. */
-    const int exchanged=gh_enemy_em27_knockdown_owner(motion->b.model);
+    const int room_pickup=!devil&&exchanged_stun_target(s,p);
+    const int exchanged=room_pickup||gh_enemy_em27_knockdown_owner(motion->b.model);
     if(exchanged&&(!s->wait_resource.owner||!registered_em27_stun_owner(s,p)||
        (s->state1_phase>BIND&&s->state1_phase<=CHOOSE&&!registered_card_stun_motion(s,p))))
         return stop(s,0x2580b8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1398,6 +1399,12 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
             if(!res->bytes||!res->file_extent_known||res->file_extent<row+8||
                res->file_extent>res->size||motion->b.resource!=res->bytes)
                 return stop(s,phase==8?0x258a10:0x258288,GH_ACTOR_MOTION_BOUNDS);
+            /* 258290 calls 26B1E8 once before the first 5F0 bind. */
+            if(room_pickup&&!phase&&runtime->timers->room_weapon_handle){
+                const gh_actor_motion_status dropped=gh_enemy_timers_drop_room_weapon_0026b1e8(
+                    runtime->timers,entry,s->enemy->b.actors,NULL,&pc);
+                if(dropped)return stop(s,pc?pc:0x26b1e8,dropped);
+            }
             if(word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers))
                 return stop(s,0x26b1e8,GH_ACTOR_MOTION_UNSUPPORTED);
             gh_actor_motion_call *call=&s->substate67_motion;

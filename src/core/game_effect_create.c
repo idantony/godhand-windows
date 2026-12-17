@@ -234,12 +234,30 @@ static int r105_stun_contact(const uint8_t *p)
     w(p+0x17ac)==h(p+0x54a)+power&&w(p+0x17ac)<=h(p+0x548)&&p[0x17b8]==2;
 }
 
+/* A final particle can outlive the 268508 release flag. Resolve the
+ * exact registered actor and its allocated part array for every lookup. */
+static int street_stun_model(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ return model&&model->work&&model->work->room==0x102&&model->enemy_entry&&
+    model==&model->enemy_entry->initialize.model.model&&model->motion_owner&&
+    gh_registered_exchanged_pickup_owner(model->enemy_entry,model->motion_owner)&&
+    actor==&model->enemy_entry->object.view&&actor->size>=0x17d0&&
+    model->root.bytes==actor->bytes&&model->part_count>4&&
+    model->part_count==model->parts_allocated;
+}
+
 static int registered_card_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  /* The marker remains attached after the damage ledger is replaced.
   * Its identity comes from the live registered part, like the twin's. */
  return (gh_effect_registered_r101_em27_short_owner(model,actor)||
     (gh_enemy_entry_model_is_r103_balcony(model)&&actor==&model->enemy_entry->object.view)||
+    /* 258290 drops OM363 before the stun marker is released. Its part
+     * still belongs to the same registered MD0, independent of the OM. */
+    (street_stun_model(model,actor)&&
+     ((w(actor->bytes+0x16d0)&0x80u)||(gh_registered_em27_room363(model,NULL)&&
+       w(actor->bytes+0x17b4)==12&&h(actor->bytes+0x54a)&&
+       w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+12u&&w(actor->bytes+0x17ac)<=h(actor->bytes+0x548))))||
     (gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
      actor->size>=0x17d0&&gh_enemy_entry_has_exchange_item(model->enemy_entry)&&r105_stun_contact(actor->bytes)))&&model->part_count>4&&
     model->part_count==model->parts_allocated;
@@ -2987,7 +3005,8 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
      (view->model->work->room==0x102&&(r102_gate_guard_effect_actor(actor)||
       r102_em03_stun_model_owner(view->model,actor)))||
      (view->model->work->room==0x103&&r103_em0a_effect_actor(actor))||
-     registered_stun_actor(view->model,actor))&&view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
+     street_stun_model(view->model,actor)||registered_stun_actor(view->model,actor))&&
+    view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
     view->part==view->model->parts+4&&payload&&view->payload_size==0x260&&
     w(payload+0x18c)==0x00040000u&&w(payload+0x110)==3&&payload[0x1ec]==4)
   return gh_effect_player_stun_row(view->record);

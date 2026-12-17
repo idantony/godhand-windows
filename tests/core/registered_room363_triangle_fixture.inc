@@ -183,7 +183,51 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
  if(kick){
   CHECK(death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&death_half(body->bytes+0x44)==10);
   CHECK(!check_room363_swing_counter(enemy,player,weapon,elf,elf_size));
-  CHECK(!gh_enemy_timers_drop_room_weapon_0026b1e8(&enemy->timers,&enemy->entry,&room_actors,&scroll,&pc));
+  /* 24E168 has finished the front timer. Seed the completed recoil
+   * and let the real 258290 drop fail and retry at its ground query. */
+  gh_actor_motion_call recoil={0};
+  e[0x17c3]=0;
+  memcpy(e+0x2f4,&(uint32_t){0x101},4);
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&recoil,actual,&actual->b,
+    word(resource.bytes+0x2e8),word(resource.bytes+0x2ec),0,2,0,1)&&
+    !gh_actor_motion_call_step_002a8578(&recoil));
+  memcpy(e+0x2f4,&(uint32_t){0xf01},4);memcpy(e+0x16c4,&(uint32_t){8},4);
+  memcpy(e+0x54a,&(uint16_t){239},2);memcpy(e+0x17ac,&(uint32_t){251},4);
+  memcpy(e+0x17b4,&(uint32_t){12},4);memcpy(e+0x17cc,&(float){135},4);
+  memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000001},4);
+  memset(e+0x568,0,2);memcpy(e+0x5a8,&rate,4);memset(e+0x600,0,4);
+  enemy->b.canonical_rate=&rate;
+  gh_effect_create_call mark={0};
+  CHECK(!gh_effect_create_registered_card_stun_part4_00306900(&mark,&enemy->entry.object.view,actual->b.model));
+  e[0x16d0]|=0x80;
+  const uint32_t held=enemy->timers.room_weapon_handle;
+  const gh_game_mt before_drop=init->random;
+  gh_enemy202_move frame={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+  room_actors.actors_ready=0;
+  status=gh_enemy202_move_00208be0(&frame,enemy,&player->view,elf,elf_size);
+  if(frame.frontier!=0x131e10)fprintf(stderr,"stun drop %X status%u phase%u stage%u\n",
+     frame.frontier,status,frame.state1_phase,enemy->timers.room_weapon_drop_stage);
+  CHECK(status&&frame.frontier==0x131e10&&enemy->timers.room_weapon_drop_stage==1&&
+    enemy->timers.room_weapon_handle==held&&!memcmp(&init->random,&before_drop,sizeof(before_drop)));
+  room_actors.actors_ready=1;
+  frame.wait_resource.generation++;
+  CHECK(gh_enemy202_move_00208be0(&frame,enemy,&player->view,elf,elf_size)&&
+    frame.frontier==0x2580b8&&enemy->timers.room_weapon_handle==held);
+  frame.wait_resource.generation--;
+  status=gh_enemy202_move_00208be0(&frame,enemy,&player->view,elf,elf_size);
+  if(frame.frontier!=0x26ef60)fprintf(stderr,"stun resume %X status%u phase%u stage%u\n",
+      frame.frontier,status,frame.state1_phase,enemy->timers.room_weapon_drop_stage);
+  CHECK(status&&frame.frontier==0x26ef60&&word(e+0x2f4)==0x10f01&&
+    !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_drop_stage&&
+    !weapon->initialization->model.external_parent&&actual->motion.offset==word(resource.bytes+0x5f0)&&
+    actual->sequence_offset==word(resource.bytes+0x5f4)&&!memcmp(&init->random,&before_drop,sizeof(before_drop)));
+  gh_effect_create_call after={0};
+  const gh_actor_model copied=*actual->b.model;
+  CHECK(gh_effect_create_registered_card_stun_part4_00306900(&after,&enemy->entry.object.view,&copied));
+  CHECK(!gh_effect_create_registered_card_stun_part4_00306900(&after,&enemy->entry.object.view,actual->b.model));
+  e[0x16d0]&=(uint8_t)~0x80;
+  gh_effect_create_call stale={0};
+  CHECK(gh_effect_create_registered_card_stun_part4_00306900(&stale,&enemy->entry.object.view,actual->b.model));
  }else if(exchanged){
   CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program);
   memcpy(e+0x54a,&(uint16_t){322},2);memcpy(e+0x2f4,&(uint32_t){0x51600},4);
