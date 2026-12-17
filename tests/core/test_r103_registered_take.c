@@ -1326,9 +1326,11 @@ int main(int argc,char **argv)
         CHECK(!balcony_strike_ledger(owner,init,actor));
         for(unsigned mirror=0;mirror<2;mirror++){
             CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror));
-            CHECK(!balcony_triangle(owner,init,actor,mirror,0x39c,0));
-            CHECK(!balcony_triangle(owner,init,actor,mirror,0x138,0));
-            CHECK(!balcony_triangle(owner,init,actor,mirror,0x138,1));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x2e0,0,1));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,1));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,0));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x138,0,0));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x138,1,0));
         }
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,60,0x3f,UINT32_MAX,0,0x3f800000,60,80));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));

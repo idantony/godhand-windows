@@ -5584,9 +5584,28 @@ static gh_actor_motion_status guard_timer_roll(gh_game_init_state *init,uint8_t 
     return GH_ACTOR_MOTION_OK;
 }
 
-/* 430E5C selects 20B05C on the exchanged EM04 body. At ranks three and five
+/* 20D30C can select the same counter during a front recoil and an
+ * interrupted attack. Check the retained motion before refunding HP. */
+static int balcony_counter_source(const gh_enemy_actor *enemy,const gh_title_player_view *player,
+ unsigned effect,unsigned flags)
+{
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const unsigned action=word(p+0x2f4);
+    if(!gh_enemy_balcony_strike_post(enemy,player))return 0;
+    if(effect==7&&action==0x11500)return 1;
+    if(effect!=7&&(effect!=0x12||word(p+0x17b4)!=12))return 0;
+    if(p[0x17c3]>1||!owned_reaction_invocation(enemy))return 0;
+    if(action==0x10101)return front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
+    if(effect==7)return 0;
+    if(action==0x14b00)return balcony_grab_interrupt(m,p);
+    return (action==0x11500||action==0x11600)&&md0_attack_sample(m,p,action,0,flags);
+}
+
+/* Both 430E30 (Give07) and 430E5C (Give12) select 20B05C on this body.
+ * The square can land during the 39C guard it just triggered. At ranks three and five
  * 20B140 may clear 173C before a suspended 7C call is resumed. */
-static int high_rank_em27_guard_kick(const gh_enemy_actor *enemy,const gh_title_player_view *player,int resumed)
+static int high_rank_em27_guard_strike(const gh_enemy_actor *enemy,const gh_title_player_view *player,int resumed)
 {
     const uint8_t *p=enemy->entry.object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
@@ -5596,7 +5615,7 @@ static int high_rank_em27_guard_kick(const gh_enemy_actor *enemy,const gh_title_
         p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&isfinite(number(p+0x173c))&&
         (balcony_player_strike(enemy,player)||(street_card_owner(m->b.model)&&
           !enemy->entry.b.init->heat[0x10]&&registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
-          gh_enemy_em27_triangle_take(enemy,p)))&&half(enemy->hitareas.units[0].bytes+0x46)==0x12&&
+          gh_enemy_em27_triangle_take(enemy,p)))&&
         owned_reaction_invocation(enemy)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
 
@@ -5609,12 +5628,13 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     const int md1=entry->request.dependency_kind==0x203;
     if(word(p+0x564)==0x227&&half(body->bytes+0x46)==7){
         const unsigned power=word(body->bytes+0x4c);
-        return (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_square(enemy,body,player,resumed)&&
+        return (rank==3?high_rank_em27_guard_strike(enemy,player,resumed):
+            (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_square(enemy,body,player,resumed))&&
             word(p+0x17b4)==power&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>power?saved-power:0);
     }
     if(word(p+0x564)==0x227)
-        return ((rank==3||rank==5)?high_rank_em27_guard_kick(enemy,player,resumed):
+        return ((rank==3||rank==5)?high_rank_em27_guard_strike(enemy,player,resumed):
             (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed))&&
             word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
             half(p+0x54a)==(resumed?saved:saved>12?saved-12:0);
@@ -6885,7 +6905,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
-    const int em27_guard=dependency==0x227&&((rank==3||rank==5)?(triangle&&high_rank_em27_guard_kick(enemy,player,0)):
+    const int em27_guard=dependency==0x227&&((rank==3||rank==5)?((triangle||(rank==3&&effect==7))&&
+        high_rank_em27_guard_strike(enemy,player,0)):
         (rank==1||r105_second_rank)&&((triangle&&r105_guard_kick(enemy,body,player,0))||
          (effect==7&&r105_guard_square(enemy,body,player,0))));
     const int r105_pressure=r105_second_rank&&(r105_square||expired_em27||em27_guard||interrupted_kick||em27_kick);
@@ -8073,14 +8094,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17b4)==12&&
                     owned_reaction_invocation(enemy)&&front_recoil_pair_flags(&enemy->motion.motion,p,
                         0x2e0,kick_flags,enemy->motion.motion.flags);
-                const int balcony_counter=balcony_strike&&gh_enemy_balcony_strike_post(enemy,player)&&
-                    ((effect==7&&word(p+0x2f4)==0x11500u)||
-                     (effect==0x12&&word(p+0x17b4)==12&&p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
-                      ((word(p+0x2f4)==0x10101u&&front_recoil_pair_flags(&enemy->motion.motion,p,
-                          0x2e0,kick_flags,2u*p[0x17c3]))||
-                       ((word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u)&&
-                        md0_attack_sample(&enemy->motion.motion,p,word(p+0x2f4),0,kick_flags))||
-                       (word(p+0x2f4)==0x14b00u&&balcony_grab_interrupt(&enemy->motion.motion,p)))));
+                const int balcony_counter=balcony_strike&&balcony_counter_source(enemy,player,effect,kick_flags);
                 const int em27_counter=r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
                     balcony_counter||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
