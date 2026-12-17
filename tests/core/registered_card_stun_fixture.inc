@@ -22,7 +22,8 @@ static void check_card_stun_offer(gh_enemy_actor *enemy,gh_title_player_view *pl
  init->enemies[0x53c]=busy;put(init->enemies+0x514,lock);
 }
 
-/* Reuse the 3E4 contact and its registered source before the counter trial. */
+/* Reuse both published hit ledgers. The 138/140 attack is interrupted
+ * by Give07 and the 3E4 recovery by Give12. */
 static void check_card_stun(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
  const gh_object_opacity_environment *opacity,const uint8_t *elf,size_t elfBytes)
 {
@@ -31,7 +32,9 @@ static void check_card_stun(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_
  gh_actor_motion *m=&enemy->motion.motion,original=*m;
  const gh_object_view resource=e->resource;
  uint8_t *p=e->object.view.bytes,actor[0x1980],heat[sizeof(init->heat)];
- const unsigned mirror=p[0x17c3];
+ const unsigned square=word(enemy->hitareas.units[0].bytes+0x44)==0x70064;
+ const unsigned mirror=square?1:p[0x17c3],power=square?6:12;
+ const uint32_t player_flags=word(player->bytes+0x15f4);
  const uint32_t score=word(e->b.save.bytes+0x1c);
  const gh_game_mt prior=init->random;
  memcpy(actor,p,sizeof(actor));memcpy(heat,init->heat,sizeof(heat));
@@ -49,15 +52,30 @@ static void check_card_stun(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_
   gh_game_mt_seed_0030f2b0(&init->random,0xd8a9523du);
   uint32_t draw,pc=0;
   for(unsigned i=0;i<85*624+85;i++)C(!gh_game_mt_next_0030f348(&init->random,&draw));
+  if(square){
+   memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+   memcpy(e->b.save.bytes+0x1c,&(uint16_t){1000},2);put(player->bytes+0x15f4,0x520);
+   put(p+0x2f4,0x11600);p[0x17c3]=mirror;put(p+0x570,0xffff);put(p+0x5a8,0x3f800000u);
+   m->sequence_valid=0;gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+0x138),
+      word(resource.bytes+0x140),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x560,0x3e3);put(p+0x548,0x00a10142);put(p+0x54c,0);put(p+0x104,0);
+   put(p+0x16d0,0x4200002);put(p+0x16d4,0x8000400);put(p+0x6ec,0);put(p+0x760,1001110528);
+   put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+   put(p+0x17ac,161);put(p+0x17b4,12);put(p+0x5b4,0);memset(p+0x17ca,0,2);
+   put(p+0x3ac,0x9c0);m->sequence_time=17.999996185302734375f;
+   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){19.199996f},4);
+  }
   gh_enemy202_hit_call hit={0};
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&hit.reacted&&word(p+0x2f4)==0x101&&
-    word(p+0x17ac)==161&&(word(p+0x548)>>16)==149&&word(p+0x17b4)==12);
-  put(p+0x5b4,190);
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,player,square?5:2,&pc)&&hit.reacted&&word(p+0x2f4)==0x101&&
+    word(p+0x17ac)==161&&(word(p+0x548)>>16)==161-power&&word(p+0x17b4)==power);
+  put(p+0x5b4,square?199:190);
   C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)>=200);
   /* The recorded Move enters block 85 at 90, immediately before its
    * four draws. The adjacent start covers the other row independently. */
-  C(init->random.index==89);
-  for(unsigned i=89;i<(odd?90u:91u);i++)C(!gh_game_mt_next_0030f348(&init->random,&draw));
+  /* The amplified Give07 skips the four ordinary counter draws. */
+  C(init->random.index==(square?85u:89u));
+  for(unsigned i=init->random.index;i<(odd?90u:91u);i++)C(!gh_game_mt_next_0030f348(&init->random,&draw));
   gh_game_mt expected=init->random;
   uint32_t side,delay;
   C(expected.words[0]==1066255869u&&!gh_game_mt_next_0030f348(&expected,&draw)&&(draw&1u)==odd&&
@@ -85,7 +103,7 @@ static void check_card_stun(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_
      if(bad==5)m->b.borrowed_resource_snapshot_known=1;
      if(bad==6)put(p+0x17ac,162);
      if(bad==7)put(p+0x6ec,1);
-     if(bad==8)put(p+0x17b4,5);
+     if(bad==8)put(p+0x17b4,square?12:5);
      if(bad==9){if(tick==1||tick==15)p[0x568]=1;else p[0x2f7]=1;}
      const gh_actor_motion_status refused=gh_enemy202_move_00208be0(&denied,enemy,player,elf,elfBytes);
      if(!refused||(denied.frontier!=0x24c0f0&&denied.frontier!=0x24da80)||word(p+0x430)!=word(before+0x430))
@@ -150,8 +168,8 @@ static void check_card_stun(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_
   }
   C(!gh_effect_create_begin_native_shutdown(fx));free(fx);free(esp);free(emit);
   *m=original;memcpy(p,actor,sizeof(actor));memcpy(init->heat,heat,sizeof(heat));init->random=prior;
-  put(e->b.save.bytes+0x1c,score);
+  put(e->b.save.bytes+0x1c,score);put(player->bytes+0x15f4,player_flags);
  }
  free(core);free(room_data);
- puts("PASS card stun 24DA80 2E0/2E8, 270C78, 2581FC and 25886C");
+ printf("PASS card stun Give%02X 24DA80 2E0/2E8, 270C78, 2581FC and 25886C\n",square?7:0x12);
 }

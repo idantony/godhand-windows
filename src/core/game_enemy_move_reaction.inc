@@ -905,6 +905,15 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
     completed_registered_motion_call(s,0,2,p[0x17c3]?2:0);
 }
 
+/* Give07 at 20A574 doubles the power-three contact. After 24E020
+ * the incoming hit ledger can expire while the front stun is live. */
+static int card_strong_square(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return word(p+0x17b4)==6&&word(p+0x560)==0x3e3&&s->enemy&&
+    s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
+    gh_effect_registered_r101_em27_short_owner(s->runtime.motion->b.model,&s->enemy->entry.object.view);
+}
+
 /* 24DC38 and 2581FC both preserve 276468's mirror on registered MD0.
  * The 268508 effect marker is set later than the first 24E2C4 timer test. */
 static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -922,6 +931,8 @@ static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p
     if((power!=12&&power!=24)||loss!=power)return 0;
  }else if(power==12){
     if(loss!=12&&!(loss==24&&word(p+0x560)==0x3e3))return 0;
+ }else if(card_strong_square(s,p)){
+    if(loss!=power)return 0;
  }else if((power!=3&&power!=4&&power!=6)||loss!=power||
           !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
           !gh_enemy_entry_has_exchange_item(s->runtime.entry))return 0;
@@ -935,9 +946,14 @@ static int registered_card_stun_owner(const gh_enemy202_move *s,const uint8_t *p
  return (word(p+0x17b4)==12||word(p+0x17b4)==24)&&registered_em27_stun_owner(s,p);
 }
 
+static int registered_front_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return card_strong_square(s,p)?registered_em27_stun_owner(s,p):registered_card_stun_owner(s,p);
+}
+
 static int r105_square_stun_clip(const gh_enemy202_move *s,const uint8_t *p)
 {
- return word(p+0x17b4)!=12&&registered_em27_stun_owner(s,p)&&
+ return word(p+0x17b4)!=12&&registered_em27_stun_owner(s,p)&&!card_strong_square(s,p)&&
     completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
     (bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8));
 }
@@ -954,7 +970,7 @@ static int registered_card_front_clip(const gh_enemy202_move *s,const uint8_t *p
 static int registered_card_stun_opening(const gh_enemy202_move *s,const uint8_t *p)
 {
  const size_t row=s->reaction_resource_offset;
- if(!registered_card_stun_owner(s,p)||word(p+0x2f4)!=0x101||
+ if(!registered_front_stun_owner(s,p)||word(p+0x2f4)!=0x101||
     (row!=0x2e0&&row!=0x2e8)||s->runtime.motion->b.resource_bytes<row+8)return 0;
  if(s->state1_phase!=7)return registered_card_front_clip(s,p)&&bound_recovery_row(s,row);
  const gh_actor_motion_call *call=&s->substate67_motion;
@@ -1295,8 +1311,9 @@ resume_drop:
                     equipped=0;
                 }
             }
-            if(linked_front&&(word(p+0x17b4)==12||word(p+0x17b4)==24)&&(int32_t)word(p+0x5b4)>=200){
-                if(!registered_card_stun_owner(s,p))return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(linked_front&&(word(p+0x17b4)==12||word(p+0x17b4)==24||
+               card_strong_square(s,p))&&(int32_t)word(p+0x5b4)>=200){
+                if(!registered_em27_stun_owner(s,p))return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
                 s->wait_resource=owner->resource.source;
             }
             uint32_t random=0;
@@ -1425,7 +1442,7 @@ rear_reaction:
     const int devil_stun=devil&&triangle&&(front_stun||(s->state1_phase==25&&number(word(p+0x17cc))>0));
     if((boss_stun||arena_stun||card_stun||devil_stun)&&(half(p+0x568)||
        !(devil_stun?registered_devil_front_motion(s):
-         card_stun?registered_card_stun_owner(s,p)&&registered_card_front_clip(s,p):
+         card_stun?registered_front_stun_owner(s,p)&&registered_card_front_clip(s,p):
          arena_stun?registered_md2_front_stun_motion(s,p):registered_boss_front_stun_motion(s,p))||
        (word(p+0x2f4)!=0x00010101u&&(s->state1_phase<14||word(p+0x2f4)!=0x0f01u))))
         return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);

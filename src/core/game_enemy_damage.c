@@ -616,7 +616,10 @@ static int r101_key_carrier_punch(const gh_enemy_actor *enemy,const uint8_t *act
         half(actor+0x640)==9&&actor[0x1650]==4&&word(actor+0x560)==0x3e3;
 }
 
-/* The original short attacks and21FD50 combo share this acquired DAT. */
+static int owned_reaction_invocation(const gh_enemy_actor *);
+static int street_high_attack_sample(const gh_actor_motion *,const uint8_t *,unsigned);
+
+/* The original short attacks and 21FD50 combo share this acquired DAT. */
 static int registered_card_square_motion(const gh_enemy_actor *enemy,const uint8_t *p)
 {
     const gh_actor_motion *motion=&enemy->motion.motion;
@@ -628,6 +631,8 @@ static int registered_card_square_motion(const gh_enemy_actor *enemy,const uint8
        motion->b.model!=&enemy->entry.initialize.model.model||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
        motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
+    if(state==0x11600u&&owned_reaction_invocation(enemy)&&
+       street_high_attack_sample(motion,p,half(p+0x3ac)))return 1;
     static const unsigned rows[]={0x138,0x144,0x150,0x19c,0x1ac};
     for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i){
         const unsigned row=rows[i];
@@ -1657,8 +1662,8 @@ int gh_enemy_em00_critical_post(const gh_actor_model *model)
 }
 
 /* 21FD50 can bind 138/140 at the highest heat category. Keep 114120's
- * activation check on the original 138/13C. Only the normal Give12
- * and its retained amplified sound or counter inspect this pair. */
+ * activation check on 138/13C. Both Give07 and Give12 can interrupt
+ * this pair before activation. */
 static int street_high_attack_sample(const gh_actor_motion *m,const uint8_t *p,unsigned flags)
 {
  const gh_actor_model *model=m->b.model;
