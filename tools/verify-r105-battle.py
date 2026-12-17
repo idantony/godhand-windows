@@ -630,6 +630,36 @@ def check_standing_recovery(players, items, wave):
     return dict(tick=t, before=3, after=33)
 
 
+def check_reinforcement_hits(occupants, players, epoch, cut, stop):
+    """Check the first exchange from a four-actor approach through both live hit chains."""
+    cast = occupants[cut]
+    require(set(cast) == {0, 1, 8, 9}, "wrong approach roster")
+    hits = {8: [], 9: []}
+    health = []
+    for t in range(cut, stop + 1):
+        group = occupants.get(t, {})
+        player = players.get(t)
+        require(group.keys() == cast.keys() and player and player[0] > 0, "incomplete exchange")
+        if not health or health[-1][1] != player[0]:
+            health.append((t, player[0]))
+        for stamp, initial in cast.items():
+            row = group[stamp]
+            require(row["room_epoch"] == epoch and all(row[k] == initial[k] for k in
+                    ("handle", "kind", "dependency")), "changed exchange actor")
+            if stamp < 2:
+                require(row["hp"] == 615, "unexpected early boss damage")
+                continue
+            history = hits[stamp]
+            if not history or history[-1][1] != row["hp"]:
+                history.append((t, row["hp"]))
+    require([hp for _, hp in health] == [33, 28, 23, 19, 15, 2], "different player exchange")
+    require([hp for _, hp in hits[8]] == [322, 310, 298] and
+            [hp for _, hp in hits[9]] == [322, 310, 298, 286, 274, 262, 250, 238, 226] and
+            health[4][0] < hits[8][1][0] == hits[9][1][0] < health[5][0] < hits[9][-1][0],
+            "different reinforcement exchange")
+    return dict(approach=cut, player=health, opponents=hits)
+
+
 def check_third_pair(controls, rosters, occupants, players, epoch, approach, stop, *, events=None):
     """Follow both MD2s through the recorded grab and wake-up. Death can precede removal."""
     cast = occupants[approach]
@@ -856,7 +886,11 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False, r102_escape=False, r102_air=False,
            r102_standing=False, r102_guard=False, r102_armed=False, r102_stun=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
-           r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False, r103_standing_wave=0):
+           r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False, r103_standing_wave=0,
+           r103_standing_hits=False):
+    if r103_standing_hits:
+        require(not r103_standing_wave, "redundant arena profile")
+        r103_standing_wave = 6
     require(r103_standing_wave in (0, 2, 4, 6), "invalid standing wave")
     if r103_standing_wave:
         require(not r102_standing, "redundant street profile")
@@ -1147,8 +1181,18 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
             wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop,
                                     paired=r103_two_pairs, standing=r103_standing_wave)
             if standing_six:
-                wave["balcony"] = check_reinforcements(events, actors103, epoch + 1, stop, wave["defeats"], standing=True)
-                wave["recovery"] = check_standing_recovery(players103, pickups, wave)
+                cut = stop
+                if r103_standing_hits:
+                    cut = next((t for t, cast in actors103.items() if set(cast) == {0, 1, 8, 9}
+                                and all(cast[i]["state"][:2] == [0, 6] for i in (8, 9))), None)
+                    require(cut and cut < stop, "missing standing route approach")
+                    wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, stop)
+                wave["balcony"] = check_reinforcements(
+                    [e for e in events if e["frame_clock"] <= cut],
+                    {t: rows for t, rows in actors103.items() if t <= cut},
+                    epoch + 1, cut, wave["defeats"], standing=True)
+                wave["recovery"] = check_standing_recovery(
+                    {t: player for t, player in players103.items() if t <= cut}, pickups, wave)
     return dict(scope="CPU combat replay", r103_entry=entry, r102_escape=escape if r102_escape else None,
                 r102_air=escape if r102_air else None, r102_standing=escape if r102_standing else None,
                 r103_standing_wave=wave if r103_standing_wave else None,
@@ -1183,6 +1227,8 @@ if __name__ == "__main__":
     group.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
     group.add_argument("--r102-gate", action="store_true",
                        help="verify the six-credit New Game route and gate trace through panel retirement")
+    group.add_argument("--r103-standing-hits", action="store_true",
+                       help="require six removals and both reinforcement hit chains on the standing route")
     group.add_argument("--r103-standing-wave", type=int, choices=(2, 4, 6), default=0,
                        help="require the standing route through two, four or six arena removals")
     group.add_argument("--r103-standing-entry", action="store_true",
@@ -1211,6 +1257,7 @@ if __name__ == "__main__":
                             r102_air=args.r102_air, r102_standing=7 if args.r103_standing_entry else args.r102_standing, r102_guard=args.r102_guard,
                             r102_armed=args.r102_armed, r102_stun=args.r102_stun,
                             r103_entry=args.r103_entry or args.r103_standing_entry,
+                            r103_standing_hits=args.r103_standing_hits,
                             r103_standing_wave=args.r103_standing_wave,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,

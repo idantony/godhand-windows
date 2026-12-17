@@ -480,6 +480,25 @@ class ArenaEntryEvidence(unittest.TestCase):
                     check()
                 row[key] = good
 
+    def test_reinforcement_hits_require_live_pair_and_simultaneous_contact(self):
+        hp = [33, 28, 23, 19, 15, 15, 15, 15, 15, 15, 2, 2, 2]
+        damage = [322] * 5 + [310, 298, 286, 274, 262, 250, 238, 226]
+        players = {t: [h] for t, h in enumerate(hp)}
+        cast = {t: {i: dict(room_epoch=7, handle=30+i, kind=0x204, dependency=0x227,
+                            hp=615 if i < 2 else damage[min(t, 6)] if i == 8 else damage[t])
+                    for i in (0, 1, 8, 9)} for t in players}
+
+        def check():
+            return CHECK.check_reinforcement_hits(cast, players, 7, 0, 12)
+
+        self.assertEqual(check()["opponents"][9][-1], (12, 226))
+        for row, key, value in ((cast[5][8], "hp", 322), (cast[3][0], "hp", 614),
+                                (cast[9][9], "handle", 31), (players[12], 0, 0)):
+            previous, row[key] = row[key], value
+            with self.assertRaises(ValueError):
+                check()
+            row[key] = previous
+
     def test_standing_pickup_needs_a_single_matching_live_hp_step(self):
         item = dict(kind=0x3c8, before=3, after=33, maximum=100, tick=12)
         players = {11: [3], 12: [33], 13: [33]}
