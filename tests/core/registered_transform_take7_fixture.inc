@@ -560,12 +560,14 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     {0x2041200,0x1c10,0,0,2,0,2},{0x2041200,0x1c20,1,2,2,0,2},
     {0x3041200,0x1c20,0,0,2,0,2},{0x3041200,0x1c10,1,2,2,0,2},
     {0x1500,0x1c30,0,0,10,0x940,6},{0x1500,0x1c30,1,2,10,0x940,6},
-    {0x1500,0x1c30,0,0,10,0,24},{0x1500,0x1c44,1,2,10,0,48},{0x101,0x1d08,1,2,2,0,2}
+    {0x1500,0x1c30,0,0,10,0,24},{0x1500,0x1c44,1,2,10,0,48},{0x101,0x1d08,1,2,2,0,2},
+    {0x41200,0x1bf0,0,2,2,0,5},{0x1041200,0x1c00,1,2,2,0,5},
+    {0x2041200,0x1c10,0,0,2,0,5},{0x3041200,0x1c10,1,2,2,0,5}
    };
    for(unsigned sample_kind=0;sample_kind<sizeof(cases)/sizeof(*cases);sample_kind++)
    for(unsigned strike_rank=2;strike_rank>0;--strike_rank){
-    /* Last two cases reproduce 25E790's attack and immediate 1D08 retake. */
-    if(standing!=(sample_kind>=sizeof(cases)/sizeof(*cases)-2))continue;
+    /* 25E790's strike, 1D08 retake and the transition to grab. */
+    if(standing!=(sample_kind>=sizeof(cases)/sizeof(*cases)-6))continue;
     if(strike_rank==1&&cases[sample_kind].seq!=0x940)continue;
     const int cooldown=sample_kind==3&&strike_rank==2;
     gh_actor_motion attack=*prior;model->motion_owner=&attack;
@@ -581,7 +583,8 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,&attack,&attack.b,
       word(resource.bytes+row),word(resource.bytes+row+4),0,cases[sample_kind].blend,cases[sample_kind].flags,1)&&
       !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
-    tf_put(a+0x2f4,cases[sample_kind].bind+0x10000);
+    const int terminal=standing&&cases[sample_kind].time==5;
+    tf_put(a+0x2f4,terminal?0x4b00:cases[sample_kind].bind+0x10000);
     tf_put(a+0x3ac,cases[sample_kind].seq);
     attack.sequence_time=(float)cases[sample_kind].time;
     if(recoil){
@@ -597,6 +600,12 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
        pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==hp&&!memcmp(&next,&init->random,sizeof(next)));
     attack.original_call.candidate_offset--;
+    if(terminal){
+     attack.sequence_time=4;memcpy(a+0x41c,&attack.sequence_time,4);
+     TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
+       pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==hp&&!memcmp(&next,&init->random,sizeof(next)));
+     attack.sequence_time=5;memcpy(a+0x41c,&attack.sequence_time,4);
+    }
     if(grab){
      /* Exercise D398 success independently of CD00. */
      unsigned found=0;

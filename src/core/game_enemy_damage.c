@@ -6126,6 +6126,15 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
             return (m->flags==mirror||(p[0x2f7]<2&&m->flags==2))&&
                 motion_sample_data(m,p,row,row+4,2,m->flags,0,0);
         }
+        /* 2187E0 can select 4B before the next Take. Until 23566C
+         * binds 1D90 it still owns the last landing sample. */
+        if(word(p+0x2f4)==0x4b00&&m->motion.frames==6&&m->sequence_time==5.0f){
+            for(unsigned v=0;v<4;v++){
+                const size_t row=gh_actor_motion_transform_retreat_row(v,mirror,4);
+                if((m->flags==mirror||(v<2&&m->flags==2))&&
+                   motion_sample_data(m,p,row,row+4,2,m->flags,0,0))return 1;
+            }
+        }
         if((word(p+0x2f4)&0x00ffffffu)==0x71200&&p[0x2f7]<4)
             return arena_motion_sample_flags(m,p,0x1bc0,10,mirror,0,0);
         if(word(p+0x2f4)==0x16b00&&gh_actor_motion_bound_transform_recovery(m))
