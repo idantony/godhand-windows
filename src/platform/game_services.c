@@ -1512,7 +1512,7 @@ static int player_motion_request_matches(gh_game_services*s,const gh_player_moti
   const gh_title_player_view *attacker=&entry->object.view;
   const gh_object_view *resource=&entry->resource;
   return attacker->bytes&&attacker->size>=0x16c8&&attacker->original_vtable214==0x4479c8&&
-    (u32(attacker->bytes+0x2fc)>>16)==0x220&&u32(attacker->bytes+0x564)==0x220&&
+    (u32(attacker->bytes+0x2fc)>>16)==0x220&&u32(attacker->bytes+0x564)==entry->request.dependency_kind&&
     (u32(attacker->bytes+0x640)&0xffffu)==0xff&&!attacker->bytes[0x1650]&&
     !u32(attacker->bytes+0x16c4)&&resource->bytes&&resource->file_extent_known&&
     resource->file_extent>=0x1da8&&resource->file_extent<=resource->size&&

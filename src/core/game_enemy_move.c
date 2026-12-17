@@ -2563,11 +2563,11 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int registered_devil_melee=registered_devil_attack_motion(s)||
         (devil_combo&&registered_devil_combo_motion(s,p));
     const int registered_devil_grab=s->pending_ai_pc==0x234d30&&registered_devil_grab_motion(s);
-    if(s->pending_ai_pc==0x234d30&&!s->enemy&&dependency==0x220&&
+    if(s->pending_ai_pc==0x234d30&&!s->enemy&&(dependency==0x220||dependency==0x221)&&
        (s->runtime.entry->transform_owner||s->runtime.entry->request.flags==0x02000000u)&&
        !registered_devil_grab)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     const int registered_devil_hold=s->pending_ai_pc==0x236c60&&registered_devil_grab_motion(s);
-    if(s->pending_ai_pc==0x236c60&&!s->enemy&&dependency==0x220&&
+    if(s->pending_ai_pc==0x236c60&&!s->enemy&&(dependency==0x220||dependency==0x221)&&
        (s->runtime.entry->transform_owner||s->runtime.entry->request.flags==0x02000000u)&&!registered_devil_hold)
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!ranged_index&&!registered_devil_grab&&!registered_devil_hold&&!registered_devil_melee&&!canonical_escape&&!md2_record&&!timed_strike&&!charge&&!charge_records&&!em03_ranged&&!em03_approach&&!em03_combo&&!r104_melee&&!explicit_root&&!pincer_charge&&!flank_lunge&&
@@ -14819,9 +14819,16 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const uint32_t dependency=word(p+0x564);
     const int own=registered_devil_resource(s);
-    const int declared=runtime->entry->transform_owner||runtime->entry->request.flags==0x02000000u;
+    /* A missing owner on a registered child must not select the R100
+     * opening path. The latter is the separate 00400000 request. */
+    const int declared=runtime->entry->transform_owner||runtime->entry->request.flags==0x02000000u||
+        (!enemy&&runtime->entry->request.flags!=0x00400000u&&
+         gh_enemy_entry_model_is_registered(&runtime->entry->initialize.model.model));
     if(declared&&!own)return stop(s,0x234d30,GH_ACTOR_MOTION_UNSUPPORTED);
-    const int devil=!enemy&&(work->room==0x100||own)&&dependency==0x220&&
+    /* 439DC0, 446010 and 43A058 route both registered EM20 variants
+     * to 235160, the same 1 x 2 reach test and 235A18 respectively. */
+    const int street=own&&dependency==0x221&&gh_enemy_entry_devil_hold_source(runtime->entry);
+    const int devil=!enemy&&((dependency==0x220&&(work->room==0x100||own))||street)&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&!p[0x1650]&&!word(p+0x16c4)&&!p[0x2f7];
     if(!enemy&&!devil)return stop(s,0x234d30,GH_ACTOR_MOTION_UNSUPPORTED);
     if(own){
@@ -15119,7 +15126,7 @@ static gh_actor_motion_status advance_devil_hold_00236c60(gh_enemy202_move *s,ui
     const int own=runtime->entry->transform_owner||runtime->entry->request.flags==0x02000000u;
     if(s->enemy||(own?(!registered_devil_resource(s)||!gh_enemy_entry_devil_hold_source(runtime->entry)||
        p[0x2f6]>1||(p[0x2f6]&&!registered_devil_grab_motion(s))):work->room!=0x100)||
-       word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||
+       word(p+0x564)!=(own?runtime->entry->request.dependency_kind:0x220u)||half(p+0x2fe)!=0x220||
        half(p+0x640)!=0xff||p[0x1650]||word(p+0x16c4)||p[0x2f7]||
        !s->player||!s->player->bytes||s->player->size<0x55c)
         return stop(s,0x236c60,GH_ACTOR_MOTION_UNSUPPORTED);

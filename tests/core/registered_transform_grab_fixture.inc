@@ -46,19 +46,21 @@ static void transform_grab_component(gh_enemy_entry *e,gh_actor_motion *motion,g
  TM_CHECK(unit&&unit->spheres&&unit->spheres->constructed);
  const uint32_t solid_flags=word((uint8_t*)unit->spheres->allocation.pointer+8);
  unsigned frames=0,voices=0,successes=0;
+ const int street=request.dependency_kind==0x221;
  const int16_t rooms[]={0x100,0x102,0x104};
- for(unsigned mirror=0;mirror<2;++mirror)for(unsigned room=0;room<3;++room)for(unsigned high=0;high<2;++high)
- for(unsigned reach=0;reach<2;++reach){
-  memcpy(a,saved,sizeof(saved));*e->b.work=work;e->b.work->room=rooms[room];
+ for(unsigned mirror=0;mirror<2;++mirror)for(unsigned room=0;room<(street?1u:3u);++room)for(unsigned high=0;high<2;++high)
+ for(unsigned trial=0;trial<(street?3u:2u);++trial){
+  const int reach=trial==1;
+  memcpy(a,saved,sizeof(saved));*e->b.work=work;e->b.work->room=street?0x101:rooms[room];
   tf_put((uint8_t*)e->b.work+0x5e4,word((uint8_t*)e->b.work+0x5e4)&~0x20000000u);
   const uint16_t score=high?5000:0;memcpy(save+0x1c,&score,2);
   uint32_t pc=0;TM_CHECK(!gh_collision_solid_set_enabled_001351d8(b->solids,&e->object.view,1,&pc));
   tf_put(a+0x104,0);tf_put(player_bytes+0x104,0);
-  tf_put(a+0x2f4,0x4b00);a[0x17c3]=(uint8_t)mirror;tf_put(a+0x618,reach?0x3f800000u:0x40800000u);
+  tf_put(a+0x2f4,0x4b00);a[0x17c3]=(uint8_t)mirror;tf_put(a+0x618,trial?0x3f800000u:0x40800000u);
   tf_put(a+0x5a8,0x3f800000);tf_put(a+0x16c0,0);tf_put(a+0x1734,0);tf_put(a+0x738,0);
   tf_put(a+0x16ec,0);tf_put(a+0x760,0);tf_put(a+0x768,0);tf_put(a+0x173c,0);
   memcpy(player.view.alias_f0,e->object.view.alias_f0,16);
-  tf_put(player_bytes+0x54c,reach?0:0x41200000u);probe=(transform_grab_probe){.entry=e,.blocked=1};
+  tf_put(player_bytes+0x54c,trial?0:0x41200000u);probe=(transform_grab_probe){.entry=e,.blocked=1};
   e->b.init->random=random;
   if(!mirror&&!room&&!high&&!reach){
    uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));const gh_actor_motion bound=*motion;
@@ -73,15 +75,29 @@ static void transform_grab_component(gh_enemy_entry *e,gh_actor_motion *motion,g
     if(bad==6)tf_put(a+0x6ec,1);
     if(bad==7)e->resource.file_extent=0;
     uint8_t refused[GH_EM202_BYTES];memcpy(refused,a,sizeof(refused));const gh_actor_motion untouched=*motion;
-    gh_enemy202_move move={.stage=10,.pending_ai_pc=0x234d30};
-    TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes)&&
-     !move.enemy&&!memcmp(refused,a,sizeof(refused))&&!memcmp(&untouched,motion,sizeof(untouched))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
+    gh_enemy202_move move={.stage=10,.pending_ai_pc=0x234d30,.impact_bindings=*effects,
+     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
+    TM_CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+    const gh_actor_motion_status denied=gh_enemy_devil_move_00208be0(&move,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes);
+    if(!denied||memcmp(refused,a,sizeof(refused))||memcmp(&untouched,motion,sizeof(untouched)))
+     fprintf(stderr,"GRAB_REJECT dep%X flags%X bad%u status%u pc%X actor%d motion%d\n",request.dependency_kind,
+      request.flags,bad,denied,move.frontier,memcmp(refused,a,sizeof(refused)),memcmp(&untouched,motion,sizeof(untouched)));
+    TM_CHECK(denied&&!move.enemy&&!memcmp(refused,a,sizeof(refused))&&!memcmp(&untouched,motion,sizeof(untouched))&&
+     !memcmp(&random,&e->b.init->random,sizeof(random)));
     model->motion_owner=model_owner;
    }
    e->resource=resource;e->request=request;e->transform_owner=owner;*motion=bound;memcpy(a,before,sizeof(before));
   }
-  unsigned count=0;
+  unsigned count=0,checked_height=0;
   do{
+   /* 221 starts from the elevated 1CF0 pose. With no floor pass in
+    * this fixture place the target at the sampled height or 0.75 above.
+    * Horizontal reach, ray, tracking and the authored interval stay live. */
+   if(street&&trial){
+    float y;memcpy(&y,e->object.view.alias_f0+4,4);
+    if(trial==2)y+=0.75f;
+    memcpy(player.view.alias_f0+4,&y,4);
+   }
    gh_enemy202_move move={.stage=10,.pending_ai_pc=0x234d30,.impact_bindings=*effects,
     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector,
     .devil_player_grab=reach?NULL:transform_grab_player,.devil_grab_context=&probe};
@@ -112,7 +128,11 @@ static void transform_grab_component(gh_enemy_entry *e,gh_actor_motion *motion,g
     probe.blocked=0;
     status=gh_enemy_devil_move_00208be0(&move,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes);++successes;
    }
-   if(status)fprintf(stderr,"GRAB220 room%X mirror%u high%u reach%u frame%u status%u pc%08X stage%u state%08X sample%08X\n",rooms[room],mirror,high,reach,count,status,move.frontier,move.substate67_stage,word(a+0x2f4),word(a+0x430));
+   if(street&&trial&&(death_half(a+0x3ac)&3u)){
+    float y,other;memcpy(&y,e->object.view.alias_f0+4,4);memcpy(&other,player.view.alias_f0+4,4);
+    TM_CHECK((fabsf(y-other)<=0.5f)==reach);++checked_height;
+   }
+   if(status)fprintf(stderr,"GRAB%X room%X mirror%u high%u reach%u frame%u status%u pc%08X stage%u state%08X sample%08X\n",request.dependency_kind,e->b.work->room,mirror,high,reach,count,status,move.frontier,move.substate67_stage,word(a+0x2f4),word(a+0x430));
    TM_CHECK(!status&&move.original_returned&&!move.enemy&&move.wait_resource.generation==resource.source.generation);
    TM_CHECK(motion->motion.offset==word(resource.bytes+0x1d90)&&motion->sequence_offset==word(resource.bytes+0x1d94)&&
     motion->original_call.complete&&motion->original_call.release_previous&&motion->original_call.blend_frames==10&&
@@ -136,10 +156,13 @@ static void transform_grab_component(gh_enemy_entry *e,gh_actor_motion *motion,g
    TM_CHECK(!memcmp(&random,&e->b.init->random,sizeof(random)));++count;++frames;
   }while(death_half(a+0x2f4)==0x4b00&&count<200);
   TM_CHECK(count>1&&count<200&&probe.completed==1&&probe.calls==2);
+  if(street&&trial)TM_CHECK(checked_height);
   if(reach)TM_CHECK(word(a+0x2f4)==0x5000&&probe.grab_calls==3);
   else TM_CHECK(word(a+0x2f4)==(high?0x01001200u:0u)&&!probe.grab_calls);
-  if(reach&&(!e->request.flags||e->request.flags==0x02000000u)){
+  if(reach&&(street||!e->request.flags||e->request.flags==0x02000000u)){
    TM_CHECK(gh_enemy_entry_devil_hold_source(e));
+   tf_put(a+0x564,request.dependency_kind^1u);
+   TM_CHECK(!gh_enemy_entry_devil_hold_source(e));tf_put(a+0x564,request.dependency_kind);
    e->resource.source.generation++;
    TM_CHECK(!gh_enemy_entry_devil_hold_source(e));e->resource=resource;
    tf_put(a+0x1644,request.flags^0x02000000u);
@@ -171,5 +194,6 @@ static void transform_grab_component(gh_enemy_entry *e,gh_actor_motion *motion,g
  uint32_t pc=0;TM_CHECK(!gh_collision_solid_set_enabled_001351d8(b->solids,&e->object.view,(solid_flags&1u)!=0,&pc));
  *motion=saved_motion;memcpy(a,saved,sizeof(saved));e->resource=resource;e->request=request;e->transform_owner=owner;
  *e->b.work=work;e->b.save=saved_save;e->b.init->random=random;e->b.init->active_camera=old_camera;e->b.init->enemies[0x53c]=grab_count;
- printf("PASS registered own220 4B rooms100/102/104 mirrors0/1 levels1/5: %u native frames,%u CORE82 retry contracts,%u typed arg5 callback boundaries; issued1D90 C1, empty FX, unchangedMT, missing arg5 service recovery, paused source and8 refusals, no enemy wrapper; flags%08X selector50 initial pair checked for 0/02000000\n",frames,voices,successes,request.flags);
+ printf("PASS registered own%X 4B %s mirrors0/1 levels1/5, %u native frames, %u CORE82 retries, %u typed arg5 boundaries, C1, empty FX, unchanged MT, stale-source refusals, flags%08X\n",
+   request.dependency_kind,street?"R101":"rooms100/102/104",frames,voices,successes,request.flags);
 }

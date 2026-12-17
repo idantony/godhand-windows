@@ -261,7 +261,7 @@ static void test_devil_player_hold_effect(const void *core,size_t core_size,cons
   put(player->bytes+0x2f4,(uint32_t[]){0x00000d01,0x00010c01,0x01010d01,0x00010d00}[variant]);
   C(gh_effect_create_actor_sequence_in_room_0014fb48(&call,&request,scale,work)==GH_EFFECT_UNSUPPORTED);
  }
- put(player->bytes+0x2f4,0x00010d01);work->room=0x101;
+ put(player->bytes+0x2f4,0x00010d01);work->room=0x103;
  C(gh_effect_create_actor_sequence_in_room_0014fb48(&call,&request,scale,work)==GH_EFFECT_UNSUPPORTED);
  work->room=room_id;
  uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);gh_game_effects *effects=calloc(1,sizeof(*effects));
@@ -296,7 +296,7 @@ static void test_devil_player_hold_effect(const void *core,size_t core_size,cons
     gh_effect_player_attachment_emitter_is_bound(&view));
   put(player->bytes+0x2f4,0);C(gh_effect_player_attachment_emitter_is_bound(&view));
   put(player->bytes+0x2f4,0x00010d01);
-  work->room=0x101;C(!gh_effect_player_attachment_emitter_is_bound(&view));work->room=room_id;
+  work->room=0x103;C(!gh_effect_player_attachment_emitter_is_bound(&view));work->room=room_id;
  }
  C(!gh_game_effect_create_00306528(&call,&b)&&!memcmp(&random,&expected,sizeof(random)));
  gh_effects_frame_globals globals={0};gh_display_state display={0};
@@ -2315,6 +2315,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_em0a_player_hold_impact(core,core_size,&bundle,&c.model,&player.view,&work);
  test_r100_item_and_roulette_player_effects(core,core_size,&bundle,&c.model,&player.view,&work);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x100);
+ test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x101);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x102);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x105);
 

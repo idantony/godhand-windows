@@ -102,7 +102,7 @@ gh_player_frame_status gh_game_player_devil_grab_00129718(gh_player_devil_grab_c
  if(argument!=5||entry->b.work!=b->work||entry->b.init!=b->init||
     !entry->published||!entry->handle||!enemy||actor->size<0x1944||
     actor->original_vtable214!=0x4479c8||w(enemy+0x214)!=0x4479c8||
-    half(enemy+0x2fe)!=0x220||w(enemy+0x564)!=0x220||half(enemy+0x640)!=0xff||
+    half(enemy+0x2fe)!=0x220||w(enemy+0x564)!=entry->request.dependency_kind||half(enemy+0x640)!=0xff||
     enemy[0x1650]||w(enemy+0x16c4)||w(enemy+0x2f4)!=0x5000||
     !gh_enemy_entry_devil_hold_source(entry)||
     player->original_vtable214!=0x41d220||w(player->bytes+0x214)!=0x41d220||
@@ -2168,7 +2168,7 @@ static gh_player_frame_status hurt_devil_grab_0011cee8(gh_game_player_frame *s)
     live.devil_entry->b.work!=b->work||live.devil_entry->b.init!=b->init||
     !gh_enemy_entry_devil_hold_source(live.devil_entry)||
     attacker->original_vtable214!=0x4479c8||w(attacker->bytes+0x214)!=0x4479c8||
-    half(attacker->bytes+0x2fe)!=0x220||w(attacker->bytes+0x564)!=0x220||
+    half(attacker->bytes+0x2fe)!=0x220||w(attacker->bytes+0x564)!=live.devil_entry->request.dependency_kind||
     half(attacker->bytes+0x640)!=0xff||attacker->bytes[0x1650]||w(attacker->bytes+0x16c4)||
     (!continuing&&(attacker->bytes[0x2f4]||(attacker->bytes[0x2f5]!=0x50&&attacker->bytes[0x2f5]!=0x6c)||
       attacker->bytes[0x2f6]>1||attacker->bytes[0x2f7]))||p[0x2f6]>1||p[0x2f7]||
@@ -5492,7 +5492,11 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
        p[0x2f4]==1&&p[0x2f5]==0xd&&p[0x2f6]==1&&!p[0x2f7]&&
        entry[0]==0&&entry[1]==0x38&&entry[8]==0xff&&mode==0&&flags==5&&
        b->grab_attacker&&b->grab_attacker->bytes&&b->grab_attacker->size>=0x1944&&
-       half(b->grab_attacker->bytes+0x2fe)==0x220&&w(b->grab_attacker->bytes+0x564)==0x220&&
+       half(b->grab_attacker->bytes+0x2fe)==0x220&&
+       (w(b->grab_attacker->bytes+0x564)==0x220||
+        (w(b->grab_attacker->bytes+0x564)==0x221&&b->model&&
+         gh_actor_motion_bound_devil_hold(b->model->motion_owner)&&
+         b->grab_attacker==&b->model->motion_owner->b.borrowed_resource_entry->object.view))&&
        half(b->grab_attacker->bytes+0x640)==0xff;
      if(!b->effect_create||(!held_impact&&(entry[8]!=0xff||
         (!boss_throw&&(entry[0]!=0||(!(flags==7&&(rise||grab||heat_finish||roulette_launch||forward_evade))&&!em0a_grab&&!heat&&!devil_grab)))||

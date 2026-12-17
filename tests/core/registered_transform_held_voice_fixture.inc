@@ -45,9 +45,12 @@ static void verify_transform_held_voice(gh_enemy_entry *e,gh_disc *disc,
  C(!gh_actor_model_bind_packet_inputs(&model,e->b.packet_heap,e->b.fog_rgb)&&
   !gh_actor_model_initialize_00149738(&model,&player,e->b.work,e->b.pools,&md,&tm3,0,1,GH_STATIC_BINARY32_REFERENCE,&original)&&original);
  C(word(e->resource.bytes+0x1da0)==0x129dc0&&word(e->resource.bytes+0x1da4)==0x12c6c0);
- for(unsigned where=0;where<3;where++){
-  e->b.work->room=where==0?0x100:where==1?0x102:0x104;
-  if(!gh_enemy_entry_devil_hold_source(e))continue;
+ const int street=e->request.dependency_kind==0x221;
+ const unsigned rooms=street?1:3;
+ unsigned played=0;
+ for(unsigned where=0;where<rooms;where++){
+  e->b.work->room=street?0x101:where==0?0x100:where==1?0x102:0x104;
+  C(gh_enemy_entry_devil_hold_source(e));
   C(!gh_actor_attached_sound_bind(source,binding)&&!gh_actor_attached_sound_bind_scene_tables(source,geometry));
   held_voice_probe probe={.source=source,.entry=e};
   gh_actor_motion motion={.b={.model=&model,.work=e->b.work,.resource=e->resource.bytes,.resource_bytes=e->resource.size,
@@ -62,11 +65,13 @@ static void verify_transform_held_voice(gh_enemy_entry *e,gh_disc *disc,
    C(!gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&probe.calls==cue+1&&probe.handle);
    gh_voice_status update=gh_se_voice_update(voices);if(update)fprintf(stderr,"HELD update%u pc%08X cue%u room%X calls%u\n",update,gh_se_voice_frontier(voices),cue,(unsigned)e->b.work->room,probe.calls);C(!update);gh_se_voice_info info;C(!gh_se_voice_query(voices,probe.handle,&info)&&info.native_voice&&!info.pending&&
      info.bank==(cue?0:3)&&info.program==(cue?0x11c:9)&&submissions==before+1);
+   ++played;
    const unsigned calls=probe.calls;C(!gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&probe.calls==calls);
   }
   C(!memcmp(&random,binding->random,sizeof(random))&&!gh_actor_attached_sound_abort(source)&&!model.sound_borrowers);
  }
  model.motion_owner=NULL;C(!gh_actor_model_release(&model));free(data);e->b.work->room=room;binding->scene->ratios60[1]=gain;
  memcpy(owner->root.bytes+0x2f4,&state,4);memcpy(owner->root.bytes+0x1644,&flags,4);
- puts("PASS live own220 borrowed1DA0 PL00 D01 CORE D1/11C original SEQ through PCM, three rooms, provenance refusals, exact once/fullMT");
+ C(played==2*rooms);
+ printf("PASS own%X borrowed 1DA0 PL00 D01 CORE D1/11C through PCM, rooms tested %u, %u submissions, provenance refusals and full MT\n",e->request.dependency_kind,rooms,played);
 }
