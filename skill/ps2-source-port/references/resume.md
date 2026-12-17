@@ -7,6 +7,27 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R102 exchanged weapon drop and recovery, 2026-12-17
+
+- D is the verification directory on E. The batch launcher confines
+  temporary files to the project's cache. Keep active builds on E and
+  read the cold archive only for rotation or recovery.
+- D/room-stun1046 on 3b36c931 passes --r102-stun on c3333155. The 7000
+  refund retains 287 HP at 45140. Kicks leave 239 HP at 45246. The 5F0
+  loop reaches recovery on the neutral route. Its final 98 samples must
+  be continuous. This input diverges from the earlier parry recording.
+- D/room-rise1064 on 1c33c4e0 passes --r102-standing 6 with 13386 inputs,
+  53 matched waits and 3 HP at 45510. Inspect stamp 4 separately. The
+  first four kicks match the stun route. Six further losses of 12 HP
+  leave 167 HP by 45413. The actor gets up and attacks. Net defeats stay
+  at five. The gate remains closed. Use the corresponding receipt for
+  any device replay. The diagnostic input source is fixture-kick1062B
+  truncated at 7460.
+- ef0a74e9 checks shadowed names in the two combat translation units in
+  both Windows and native builds. The two modules recompiled in each
+  build. Tools and controls under D/room-controls are private. Use
+  probe_delta.py to compare candidate edits after a base change.
+
 ## Standing EM20 release and capture rectangle, 2026-12-17
 
 - D/live989 and D/direct989 on b0e5e1be pass the full paired device proof.

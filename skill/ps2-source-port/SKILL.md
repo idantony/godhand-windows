@@ -800,7 +800,18 @@ end marker. Test each timer independently, including the zero crossing
 during an ordinary live sample. Check the same motion owner's next
 consumer after an interrupt.
 
+When a resumed attack takes the wrong branch after a successful hit, check
+for shadowed local predicates in the enclosing function. Trace the same
+variable from contact through the deferred sound callback and the final
+reaction. Use the compiler's shadow warning on the affected translation
+units. Apply it before computing object keys in both builds and confirm
+which modules actually rebuilt. Test both sides of the branch.
+
 Before a periodic clean rebuild, measure each volume and resolve junctions.
+Check TEMP, TMP and TMPDIR in the actual child process. A fast project
+drive alone does not control a compiler's temporary paths. Set them only
+for the project process tree and verify a launch with inherited paths on
+a different volume. Leave the user's global settings unchanged.
 Count generated program, test and compiler outputs separately from original
 data, source snapshots, saves and verification evidence. Restrict rotation
 to the project's generated output roots. Acquire existing target locks,
