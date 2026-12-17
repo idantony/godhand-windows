@@ -10,6 +10,70 @@ static gh_actor_motion_status transform_attack_sound(void *opaque,const gh_motio
  if(!p->pending){p->pending=r;*pc=0x2cba48;*handle=0;return GH_ACTOR_MOTION_CALLEE;}
  TM_CHECK(p->pending==r);p->pending=NULL;++p->completed;*pc=0;*handle=1;return GH_ACTOR_MOTION_OK;
 }
+/* Complete the actual, still queued 21E760 trails. Leave the earlier
+ * spawn group to its separate fixture, as in the shockwave checks. */
+static void street_attack_trails(gh_enemy_entry *e,const gh_effect_create_bindings *fx,unsigned index)
+{
+ gh_game_effects *owner=fx->storage.effects;
+ const uint32_t tag=(index<<16)|0x58u;
+ unsigned first=256;
+ for(unsigned i=0;i<256;++i){
+  gh_effect_emitter_view v;
+  if(gh_effect_create_emitter_at(owner,i,&v)||word(v.payload+0x18c)!=tag||
+     (word(v.payload+0x114)&0x40000000u))continue;
+  TM_CHECK(v.part==fx->model->parts+29&&gh_effect_devil_emitter_is_bound(owner,&v));
+  first=i;break;
+ }
+ TM_CHECK(first<256&&!gh_effect_create_bind_trail_pools(owner,e->b.pools));
+ gh_effects_frame_globals globals={0};gh_game_scene_aux profile={0};uint32_t ticks=0;
+ const uint32_t old_speed=word((uint8_t*)e->b.work+0x574);
+ TM_CHECK(!gh_effects_frame_globals_from_elf(&globals,e->b.boot_elf,e->b.boot_elf_bytes)&&
+   !gh_effects_frame_set_speed_00292f38(&globals,e->b.init,&globals.canonical_ratio_754c48,0x3f800000));
+ tf_put((uint8_t*)e->b.work+0x574,0x3f800000);
+ const gh_effects_frame_bindings fb={.storage=fx->storage,.work=e->b.work,.init=e->b.init,
+   .globals=&globals,.profile=&profile,.clock=rise_clock,.clock_context=&ticks,
+   .atan_coeff=fx->atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE};
+ uint8_t *part=fx->model->parts[29].bytes;
+ uint8_t saved[64];memcpy(saved,part+0x80,64);
+ const float matrix[16]={1,0,0,0,0,1,0,0,0,0,1,0,7,8,9,1};
+ memcpy(part+0x80,matrix,64);
+ unsigned seen=0,moved=0,alive=0;
+ for(unsigned step=0;step<128;++step){
+  /* No room ambience or player-region refresh in this component. */
+  gh_game_effects_frame frame={.emitter_index=first,.region_stage=4};
+  gh_effect_status status=gh_game_effects_frame_update_0030f228(&frame,&fb);
+  if(status)fprintf(stderr,"STREET_TRAIL %X step%u pc%08X status%u emitter%u/%u esp%u/%u\n",
+    index,step,frame.frontier,status,frame.emitter_index,frame.emitter_stage,frame.esp_index,frame.esp_stage);
+  TM_CHECK(!status);
+  alive=0;
+  for(unsigned slot=0;slot<1024;++slot){
+   gh_effect_esp_view v;
+   if(gh_effect_create_esp_at(owner,slot,&v)||v.type!=0x24||word(v.payload+0x23a)!=tag)continue;
+   TM_CHECK(v.initialized&&gh_effect_esp_trail_is_bound(owner,&v)&&gh_effect_devil_esp_is_bound(owner,&v));
+   gh_effect_esp_view stale=v;stale.serial++;
+   TM_CHECK(!gh_effect_esp_trail_is_bound(owner,&stale));
+   const float *a,*b;unsigned count;
+   TM_CHECK(!gh_effect_create_esp_trail_view_edges(owner,slot,v.serial,&a,&b,&count)&&b&&count==25);
+   for(unsigned k=0;k<2;k++){
+    const uint8_t *packet;size_t size;unsigned stride;
+    TM_CHECK(!gh_effect_create_esp_trail_packet_view(owner,slot,v.serial,k,&packet,&size,&stride)&&
+      stride==0x60&&size==0xf0+25*0x60&&word(packet+0xb8)==1&&word(packet+0xe8)==1);
+   }
+   unsigned second=(word(v.record.bytes)==0x1e1e8010u);
+   float edge=(index<=0x3a&&second)?0.8f:0.9f;
+   /* The emitter rotates the local X offset before part 29 translates it. */
+   const float x=a[0]-b[0],y=a[1]-b[1],z=a[2]-b[2];
+   TM_CHECK(fabsf(x*x+y*y+z*z-edge*edge)<0.0001f);
+   if(a[0]==8&&a[4]==7&&fabsf(b[0]-b[4]-1.0f)<0.0001f)moved|=1u<<second;
+   seen|=1u<<second;++alive;
+  }
+  if(seen==3)tf_put(part+0xb0,0x41000000);
+  if(step>=64&&!alive)break;
+ }
+ TM_CHECK(seen==3&&moved==3&&!alive);
+ memcpy(part+0x80,saved,64);tf_put((uint8_t*)e->b.work+0x574,old_speed);
+ printf("PASS street 58:%02X part29 paired 25-sample trails, double buffers, both edges, movement and expiry\n",index);
+}
 static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion,
  gh_enemy_devil_finish *finish,const gh_enemy_actor_bindings *b,const gh_effect_create_bindings *effects)
 {
@@ -185,6 +249,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
   TM_CHECK((street||truncated)&&count>1&&count<200&&word(a+0x2f4)==next&&!sound.pending);
   if(memcmp(&expected,&e->b.init->random,sizeof(expected)))fprintf(stderr,"ATTACK_MT room%X high%u far%u index%u/%u base%u\n",rooms[rr],high,far,e->b.init->random.index,expected.index,random.index);
   TM_CHECK(!memcmp(&expected,&e->b.init->random,sizeof(expected)));
+  if(street&&!far&&!mirror)street_attack_trails(e,effects,rr?0x39+high:0xaeu+high);
   gh_actor_motion_call end={0};gh_actor_motion_status release_status=gh_actor_motion_call_open_release_002a84a8(&end,motion,original_motion_release,&release);
   if(!release_status)release_status=gh_actor_motion_call_release_step_002a84a8(&end);
   if(release_status)fprintf(stderr,"ATTACK_RELEASE room%X high%u far%u status%u pc%08X kind%X mode%X\n",rooms[rr],high,far,release_status,end.frontier,death_half(a+0x570),word(a+0x574));

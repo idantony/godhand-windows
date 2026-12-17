@@ -1831,6 +1831,7 @@ static int street_melee_row(unsigned index,const uint8_t *row,unsigned i)
   const int attached=index==0xae||index==0xaf;
   part=(attached||i<2)?29:0;
   type=i<2?0x24:0;
+  if(type==0x24&&(row[0x18c]!=3||row[0x18d]!=25||w(row+0x16c)||w(row+0x170)))return 0;
   mask=i==0?0x1e3e8010u:i==1?0x1e1e8010u:attached?0x1e300010u:0x1e320010u;
  }
  return w(row)==mask&&w(row+4)==attr&&row[0xbe]==part&&row[0x133]==type;
@@ -5572,7 +5573,8 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  if(type==1&&!grenade_gradient&&!catapult&&!catapult_impact_gradient&&!ambient_gradient){
   *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
  }
- if(!vtable||(type==0x24&&!r200_attack)||(type==3&&!player_heat_root)||(type==0x1f&&!devil&&!event_trail&&!(enemy_light&&attack_profile==0x00070058u)&&!(player_attachment&&attack_profile==0x00210000u&&
+ const int street_trail=devil&&(attack_profile&0xffffu)==0x58&&street_melee_rows(attack_profile>>16);
+ if(!vtable||(type==0x24&&!r200_attack&&!street_trail)||(type==3&&!player_heat_root)||(type==0x1f&&!devil&&!event_trail&&!(enemy_light&&attack_profile==0x00070058u)&&!(player_attachment&&attack_profile==0x00210000u&&
     (player_heat_active_row(r,8)||player_heat_active_row(r,9))))){*f=0x2faca8;return GH_EFFECT_UNSUPPORTED;}
  const int paired_kick=attack&&attack_profile==0x00500058u&&r103_paired_kick_row(r,0x50);
  const int roulette_charge=player_attachment&&w(source.payload+0x18c)==0x00190000u&&
@@ -6057,7 +6059,9 @@ gh_effect_status gh_effect_create_esp_unlink_002b5ec0(gh_game_effects*e,unsigned
 
 int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_view *v)
 {
- if(v&&v->type==0x24&&gh_effect_attack_esp_is_bound(e,v))return 1;
+ if(v&&v->type==0x24)return gh_effect_attack_esp_is_bound(e,v)||
+    (v->payload&&v->payload_size==0x400&&street_melee_rows(w(v->payload+0x23a)>>16)&&
+     gh_effect_devil_esp_is_bound(e,v));
  if(!v)return 0;
  if(v->type==0x1f&&v->payload&&v->payload_size==0x400){
   const uint32_t tag=w(v->payload+0x23a);
@@ -6378,9 +6382,10 @@ gh_effect_status gh_effect_create_esp24_initialize_002f7240(gh_game_effects *e,u
     !gh_effect_esp_trail_is_bound(e,&v)||policy!=GH_STATIC_BINARY32_REFERENCE)return GH_EFFECT_ARGUMENT;
  const uint8_t *r=v.record.bytes;uint8_t *p=v.payload;
  const unsigned count=r[0x18d];
- /* Actual eight CORE58:68..6B rows have no alternate model/part provider.
-  * Never replace the original nonzero16C path with this genuine NULL path. */
- if((count!=15&&count!=20)||r[0x18c]!=3||w(r+0x16c)||w(r+0x170)||
+ /* CORE58:39/3A/AE/AF sample 25 positions on part 29. The shorter
+  * 68..6B trails use the same two edges with no other model provider. */
+ const int street=street_melee_rows(w(p+0x23a)>>16)!=0;
+ if((street?count!=25:(count!=15&&count!=20))||r[0x18c]!=3||w(r+0x16c)||w(r+0x170)||
     w(r+0x148)||w(p+0x2dc)||w(p+0x2e0)||w(p+0x2d4)!=0x3f800000u||v.parent_emitter<0)
   return GH_EFFECT_UNSUPPORTED;
  float offset[3],first[4],second[4];uint32_t rgba=0;
