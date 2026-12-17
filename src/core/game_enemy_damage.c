@@ -5068,22 +5068,31 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
     if(rank<3||rank>5||stamp>=2||p[0x17c3]>1||p[0x436]||
        word(p+0x564)!=0x214u+stamp||entry->initialize.model.occurrence!=3u+stamp||
        word(p+0x17b8)!=0x01020101u||p[0x17bc]||p[0x17bd]!=1||
-       half(body->bytes+0x44)!=100||
        !r103_boss_player_strike_target(enemy,p)||!registered_player_take(enemy,body,player,0x204)||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
        !owned_reaction_invocation(enemy)||!m->motion.frames||
        !(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1))return 0;
     const unsigned action=word(p+0x2f4),mirror=2u*p[0x17c3];
-    /* A sidestep may already own the player. The retained hit still
-     * identifies the published Square contact and its original skill. */
+    /* Give07 can survive the switch to the next punch or a sidestep.
+     * Keep power and program tied to the published hit on this target. */
     const unsigned skill=word(player->bytes+0x5e8);
     const int first_pair=(power==3&&!skill)||(power==4&&skill==4);
+    const unsigned move=word(player->bytes+0x2f4);
+    /* 368 loses SEQ8 before its final frame. The next Give07 uses
+     * the standing counter probes even though the move is still 0D01. */
+    if(half(body->bytes+0x44)!=100)
+        return half(body->bytes+0x44)==10&&power==6&&skill==13&&rank==5&&
+           move==0x10b00u&&action==0x10d01u&&!word(p+0x16ec)&&
+           word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+           m->sequence_time>25&&arena_motion_sample_pair(m,p,0x368,0x36c,10,mirror,2,0);
+    const int punch=move==0xb00u||move==0x10b00u;
+    const int retained=power==4&&skill==10&&(move==0x02010600u||move==0x03010600u);
     /* 20A7B8 -> 20A7EC. With no active timer, each normal Square
      * adds five to the actor it actually hits. A later punch can reach
      * the second twin for the first time or hit a newly bound swing. */
     if(action==0x11500u||action==0x11600u){
-        const unsigned flags=half(p+0x3ac),move=word(player->bytes+0x2f4);
-        if(rank!=5||(move!=0xb00&&move!=0x10b00)||word(p+0x16ec)||
+        const unsigned flags=half(p+0x3ac);
+        if(rank!=5||(!punch&&!retained)||word(p+0x16ec)||
            !(first_pair||(power==4&&skill==10))||
            word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08001400u||
            (flags!=0x800&&flags!=0x880))return 0;
@@ -5098,7 +5107,7 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
     /* A published power-four Give07 survives the transition to the next
      * player skill. The sampled get-up still carries the grounded bit. */
     if(action==0x10d01u)
-        return rank==5&&power==4&&word(player->bytes+0x2f4)==0x10b00u&&
+        return rank==5&&power==4&&(punch||retained)&&
           !word(p+0x16ec)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
           half(p+0x3ac)==0x208&&m->flags==mirror&&m->blend_frames==10&&
           gh_twin_rise_contact(m,p,word(p+0x16d0));
@@ -7512,7 +7521,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* SEQ8 reaches 20B630 before the standing probes. Give07 at
          * 4311B8 and Give2A at 431244 both select 20B778 for live HP.
          * Heat cancels recovery only after the rank draws. */
-        if((pressured_square&&word(p+0x2f4)==0x10d01u)||
+        if((pressured_square&&word(p+0x2f4)==0x10d01u&&(flags&8u))||
            (heat_contact&&boss_strike&&rank&&rank<=5&&registered_twin_heat_rise(enemy,body,player))){
             int recovered;
             const gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);

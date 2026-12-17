@@ -1081,6 +1081,21 @@ static int registered_square_rear_motion(const gh_actor_motion_bindings *b,size_
  if(rd(p+0x2f4)!=0x00020001u||flags!=(p[0x17c3]?0x42u:0x40u)||
     !gh_enemy_entry_model_is_registered(b->model))return 0;
  const gh_enemy_entry *entry=b->model->enemy_entry;
+ /* 43DDD0/4 -> 24D394. A rear hit on an arena twin seeks 1268,
+  * never the 540 pair used by the ordinary MD0/MD2 handlers. */
+ if(b->work->room==0x103&&entry->request.object_kind==0x204&&entry->request.entry_number<2){
+    const unsigned stamp=half(p+0x640);
+    return entry->request.entry_number==stamp&&entry->b.work==b->work&&
+       rd(p+0x564)==0x214u+stamp&&entry->initialize.model.occurrence==3u+stamp&&
+       gh_enemy204_is_r103_entry(&entry->request,b->work->room)&&
+       gh_enemy_entry_model_has_registered_resource(b->model)&&
+       b->resource==entry->resource.bytes&&b->resource_bytes==entry->resource.file_extent&&
+       p[0x17c3]<=1&&!rd(p+0x6ec)&&
+       half(p+0x54a)&&half(p+0x54a)<0x8000&&rd(p+0x17b4)==6&&
+       rd(p+0x17ac)==half(p+0x54a)+6u&&rd(p+0x17ac)<=half(p+0x548)&&
+       start==rd(p+0x608)&&span(b->resource_bytes,0x1268,8)&&
+       motion==rd(b->resource+0x1268)&&candidate==rd(b->resource+0x126c);
+ }
  const int em00=half(p+0x640)==11&&rd(p+0x564)==0x200&&p[0x1650]==5;
  const int reinforcement=half(p+0x640)==0x17&&rd(p+0x564)==0x202&&!p[0x1650]&&
     rd(p+0x16c4)==2&&entry->request.object_kind==0x202&&entry->request.dependency_kind==0x202&&

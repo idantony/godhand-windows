@@ -310,6 +310,47 @@ static int registered_boss_rear(gh_enemy_ems *owner,gh_game_init_state *init,
     const int published=enemy->entry.published;
     const gh_object_view saved_resource=enemy->entry.resource;
     gh_actor_model forged_model=*motion->b.model;
+    /* 24D394 selects the same pair on both dependencies. The opening
+     * release can suspend after the seek draw. Check both offsets and
+     * mirrors with the registered model and unchanged random stream. */
+    const gh_game_mt initial=init->random;
+    for(unsigned trial=0;trial<4;++trial){
+        *motion=saved_motion;memcpy(p,saved,sizeof(saved));
+        memcpy(p+0x2f4,&(uint32_t){0x20001},4);p[0x17c3]=(uint8_t)(trial&1u);
+        memcpy(p+0x548,&(uint32_t){584u<<16|621},4);
+        memcpy(p+0x17ac,&(uint32_t){590},4);memcpy(p+0x17b4,&(uint32_t){6},4);
+        memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+        memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
+        unsigned calls=0,seed;gh_game_mt expected;
+        motion->sequence_valid=0;motion->b.effect=paused_rear_release;motion->b.context=&calls;
+        for(seed=1;seed<4096;seed++){
+            uint32_t draw;
+            gh_game_mt_seed_0030f2b0(&expected,seed);
+            CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+            if(!!(draw&3u)==(trial>=2))break;
+        }
+        CHECK(seed<4096);gh_game_mt_seed_0030f2b0(&init->random,seed);
+        gh_enemy202_move move={.stage=8,.pending_ai_pc=0x24c3c8,.state1_phase=6};
+        const uint32_t start=trial>=2?0x41200000u:0;
+        const unsigned flags=p[0x17c3]?0x42:0x40;
+        const size_t mot=word(saved_resource.bytes+0x1268),seq=word(saved_resource.bytes+0x126c);
+        for(unsigned retry=0;retry<2;retry++){
+            CHECK(gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size));
+            const gh_actor_motion_call *call=&move.substate67_motion;
+            if(move.frontier!=0x306200)fprintf(stderr,"square rear stamp%u seed%u pc%08X phase%u count%u\n",
+                stamp,seed,move.frontier,move.state1_phase,calls);
+            CHECK(move.frontier==0x306200&&calls==retry+1&&call->active&&!call->complete&&
+                call->motion_offset==mot&&call->candidate_offset==seq&&call->start_frame_bits==start&&
+                word(p+0x608)==start&&call->blend_frames==2&&call->flags==flags&&call->release_previous&&
+                !memcmp(&expected,&init->random,sizeof(expected)));
+        }
+        CHECK(gh_actor_motion_seek_start_for_motion(&motion->b,mot,seq,start,2,flags));
+        CHECK(!gh_actor_motion_seek_start_for_motion(&motion->b,mot,seq+4,start,2,flags));
+        CHECK(!gh_actor_motion_seek_start_for_motion(&motion->b,mot,seq,start^0x41200000u,2,flags));
+        p[0x17ac]^=1;
+        CHECK(!gh_actor_motion_seek_start_for_motion(&motion->b,mot,seq,start,2,flags));
+    }
+    init->random=initial;
     /* Trial 0..5 retain the original variant-one cases. Trial 6..8 seek
      * the same authored row at frame five; later variant-zero trials reject
      * forged bindings before any old-sequence release. */
@@ -974,7 +1015,7 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
             word(p+0x17ac)==617&&word(p+0x17b4)==12&&!memcmp(&init->random,&expected,sizeof(expected)));
         init->random=random;
     }
-    if(!rise)for(unsigned trial=0;trial<6;trial++){
+    if(!rise)for(unsigned trial=0;trial<10;trial++){
         if(stamp&&trial==3)continue;
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;

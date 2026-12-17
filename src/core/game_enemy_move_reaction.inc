@@ -423,6 +423,13 @@ static int r102_gate_rear_reaction(const gh_enemy202_move *s,const uint8_t *p)
 
 /* The 24D0F0 Square and 24DA80 Triangle rear reactions use distinct clips
  * and wait draws, followed by the same stun, attack-choice and root steps. */
+static int registered_twin_square_rear(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return registered_arena_boss_owner(s,p)&&positive_hp(p)&&word(p+0x17b4)==6&&
+        word(p+0x17ac)==half(p+0x54a)+6u&&word(p+0x17ac)<=half(p+0x548)&&
+        !word(p+0x6ec)&&p[0x17c3]<=1;
+}
+
 static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,uint8_t *p,int gate_rear)
 {
     enum { PREPARE=30, BIND, VOICE, RECOVERY_CUE, DELAY, STEP_EFFECT, SAMPLE,
@@ -434,14 +441,19 @@ static gh_actor_motion_status advance_short_rear_reaction(gh_enemy202_move *s,ui
     uint32_t pc=0;
     const int triangle=s->pending_ai_pc==0x24da80;
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room);
-    const size_t row_offset=(r104||gate_rear)?0x9f0u:triangle?0x1268u:0x540u;
+    /* Both twins select 24D394 on rear Square. Keep 24D3B8's draw
+     * and starting offset even though Triangle shares the 1268 clip. */
+    const int twin_square=!triangle&&r103_arena_boss(&enemy->entry);
+    if(twin_square&&!registered_twin_square_rear(s,p))
+        return stop(s,0x24d394,GH_ACTOR_MOTION_UNSUPPORTED);
+    const size_t row_offset=(r104||gate_rear)?0x9f0u:(triangle||twin_square)?0x1268u:0x540u;
     if(s->state1_phase==PREPARE){
         const gh_object_view *resource=&enemy->entry.resource;
         const uint32_t dependency=word(p+0x564);
         const uint32_t selection=triangle?0x43e2f0+(dependency-0x200)*4u:r104?0x43dec0:0x43dd80+(dependency-0x200)*4u;
         /* The 0202 Square leaf 24D14C loads the same 540/544 pair as 24D12C. */
         const uint32_t entry=gate_rear?0x24e75c:triangle?(r104?0x24e76c:0x24e938):
-            r104?0x24d16c:(dependency==0x202||dependency==0x203)?0x24d14c:0x24d12c;
+            twin_square?0x24d394:r104?0x24d16c:(dependency==0x202||dependency==0x203)?0x24d14c:0x24d12c;
         const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,selection,4);
         if(!leaf||word(leaf)!=entry||word(p+0x6ec)||
             !resource->bytes||!resource->file_extent_known||resource->file_extent<row_offset+8||
@@ -1152,6 +1164,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int devil=!s->enemy&&dependency==0x220&&stamp==0xff;
     const int arena_boss=r103_arena_boss(owner);
     const int boss_square=arena_boss&&!triangle&&!strike;
+    const int twin_square_rear=boss_square&&registered_twin_square_rear(s,p);
     const int boss_triangle=arena_boss&&triangle;
     const int linked_front=triangle&&(registered_balcony_unarmed(s,p)||(work->room==0x101&&
         ((dependency==0x227&&stamp==9)||(owner->request.entry_number==9&&
@@ -1260,7 +1273,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
         if(s->state1_phase==28)goto resume_drop;
         if((boss_triangle||r104||gate_rear||r101_card_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:triangle?36:35;
-        else if((r102_square_rear||r105_square_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
+        else if((r102_square_rear||r105_square_rear||twin_square_rear)&&!p[0x2f7]&&(p[0x2f6]==2||p[0x2f6]==3))
             s->state1_phase=p[0x2f6]==2?30:35;
         else if(p[0x2f6]==1)s->state1_phase=11;
         else if((rear||devil_rear)&&p[0x2f6]==2)s->state1_phase=30;
@@ -1279,7 +1292,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
                     return stop(s,pc?pc:0x2da038,GH_ACTOR_MOTION_UNSUPPORTED);
                 if(ordered_abs(angle)>2.3561945f){
                     p[0x2f6]=2;
-                    if(!rear&&!devil_rear&&!r102_square_rear&&!r105_square_rear&&!boss_triangle&&!r104&&!gate_rear&&!r101_card_rear){
+                    if(!rear&&!devil_rear&&!r102_square_rear&&!r105_square_rear&&!twin_square_rear&&!boss_triangle&&!r104&&!gate_rear&&!r101_card_rear){
                         s->state1_phase=19;
                         return stop(s,triangle?entry:0x24d0f0,GH_ACTOR_MOTION_UNSUPPORTED);
                     }
