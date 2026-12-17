@@ -1273,7 +1273,7 @@ static int registered_card_stun_motion(const gh_enemy202_move *s,const uint8_t *
  if(!start||word(start)!=0x2581fc||!recover||word(recover)!=0x25886c)return 0;
  const unsigned phase=p[0x2f6];
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
-    (card_strong_square(s,p)?
+    (card_front_stun_hit(s,p)?
         (!half(p+0x568)&&registered_card_front_clip(s,p)):
      (word(p+0x17b4)==12||word(p+0x17b4)==24)?
         (!half(p+0x568)&&(registered_card_front_clip(s,p)||getup_stun_interval(s,p))):

@@ -2936,6 +2936,26 @@ static int centered_heat_give(const gh_title_player_view *player)
  return 1;
 }
 
+/* 2581FC keeps 5F0/5F4 bound while 114120 supplies Give2A.
+ * 20C8D8 replaces the action with 0101 before the impact callbacks. */
+static int card_stun_activation_clip(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const float timer=number(p+0x17cc);
+ if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!isfinite(timer)||timer<=0||
+    word(p+0x16d0)!=0x04200082u||word(p+0x16d4)!=0x08000000u||
+    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0))return 0;
+ const unsigned hp=half(p+0x54a),before=word(p+0x17ac),power=word(p+0x17b4);
+ if(!hp||before>half(p+0x548))return 0;
+ /* 20A5DC updates 17AC before 28FB88. 17B4 still holds Give07. */
+ if(before==hp)return word(p+0x2f4)==0x10f01u&&power==6&&half(p+0x17ca)==10;
+ if(before!=hp+power)return 0;
+ return (word(p+0x2f4)==0x10f01u&&(power==6||power==5))||
+    (word(p+0x2f4)==0x101u&&power==5);
+}
+
 /* 21A654 selects 18C/19C for the long unarmed attack. The sampled
  * recovery interval and its original C1 survive 20C8D8 writing 0101.
  * Authenticate that same Take for the later stun and impact calls. */
@@ -2954,7 +2974,8 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
     if(enemy->entry.request.dependency_kind==0x203)return registered_em03_attached_sample(enemy,p,0x2a);
     if(word(p+0x564)==0x227)return registered_em27_contact_owner(enemy,p)&&centered_heat_give(player)&&
         m->b.model->motion_owner==m&&
-        (word(p+0x2f4)==0x11600u?card_activation_clip(m->b.model):card_activation_post(m->b.model));
+        (word(p+0x2f4)==0x11600u?card_activation_clip(m->b.model):
+            card_activation_post(m->b.model)||card_stun_activation_clip(enemy,p));
     if(enemy->entry.request.dependency_kind!=0x200||!registered_default_heat_owner(enemy)||
        (word(p+0x2f4)!=0x0101u&&word(p+0x2f4)!=0x00011500u)||
        word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
@@ -6521,11 +6542,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5))))
         return stop(frontier,0x20a178);
     const int card_activation=default_activation&&word(p+0x564)==0x227&&enemy->entry.request.entry_number==9;
-    if(card_activation&&call->phase<5&&(word(p+0x2f4)!=0x11600u||!(number(p+0x17cc)<=0)||
+    const int stun_activation=card_activation&&rank==5&&word(p+0x2f4)==0x10f01u&&
+        (call->phase>=2||word(p+0x17ac)!=half(p+0x54a))&&
+        card_stun_activation_clip(enemy,p)&&word(p+0x17b4)==(call->phase<3?6u:5u)&&
+        word(p+0x16e8)<=(call->phase<3?195u:200u);
+    if(card_activation&&!stun_activation&&call->phase<5&&(word(p+0x2f4)!=0x11600u||!(number(p+0x17cc)<=0)||
        (!call->phase&&half(p+0x17ca)&&(half(p+0x3ac)&0x100u))))return stop(frontier,0x20a178);
     /* Mode 1 reaches the pressure increment only at rank three and up.
      * Keep unverified pressure, armor and lethal paths before the HP write. */
-    if(default_activation&&call->phase<5&&(!rank||rank>2||p[0x2f6]!=1||
+    if(default_activation&&call->phase<5&&(!rank||(rank>2&&!stun_activation)||p[0x2f6]!=1||
        !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
        (call->phase<3?half(p+0x54a)<=5:(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||
         word(p+0x17b4)!=5))))return stop(frontier,0x20a178);

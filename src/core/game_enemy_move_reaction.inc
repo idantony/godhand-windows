@@ -906,10 +906,14 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
 }
 
 /* Give07 at 20A574 doubles the power-three contact. After 24E020
- * the incoming hit ledger can expire while the front stun is live. */
-static int card_strong_square(const gh_enemy202_move *s,const uint8_t *p)
+ * the incoming hit ledger can expire while the front stun is live.
+ * Give2A on 5F0 re-enters the same wait with the old timer. */
+static int card_front_stun_hit(const gh_enemy202_move *s,const uint8_t *p)
 {
- return word(p+0x17b4)==6&&word(p+0x560)==0x3e3&&s->enemy&&
+ const unsigned power=word(p+0x17b4);
+ const int interrupted=power==5&&((word(p+0x16d0)&0x80u)||
+    (half(p+0x2f4)==0xf01&&p[0x2f6]>=8));
+ return (power==6||interrupted)&&word(p+0x560)==0x3e3&&s->enemy&&
     s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
     gh_effect_registered_r101_em27_short_owner(s->runtime.motion->b.model,&s->enemy->entry.object.view);
 }
@@ -931,7 +935,7 @@ static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p
     if((power!=12&&power!=24)||loss!=power)return 0;
  }else if(power==12){
     if(loss!=12&&!(loss==24&&word(p+0x560)==0x3e3))return 0;
- }else if(card_strong_square(s,p)){
+ }else if(card_front_stun_hit(s,p)){
     if(loss!=power)return 0;
  }else if((power!=3&&power!=4&&power!=6)||loss!=power||
           !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
@@ -948,12 +952,12 @@ static int registered_card_stun_owner(const gh_enemy202_move *s,const uint8_t *p
 
 static int registered_front_stun_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
- return card_strong_square(s,p)?registered_em27_stun_owner(s,p):registered_card_stun_owner(s,p);
+ return card_front_stun_hit(s,p)?registered_em27_stun_owner(s,p):registered_card_stun_owner(s,p);
 }
 
 static int r105_square_stun_clip(const gh_enemy202_move *s,const uint8_t *p)
 {
- return word(p+0x17b4)!=12&&registered_em27_stun_owner(s,p)&&!card_strong_square(s,p)&&
+ return word(p+0x17b4)!=12&&registered_em27_stun_owner(s,p)&&!card_front_stun_hit(s,p)&&
     completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
     (bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8));
 }
@@ -1312,7 +1316,8 @@ resume_drop:
                 }
             }
             if(linked_front&&(word(p+0x17b4)==12||word(p+0x17b4)==24||
-               card_strong_square(s,p))&&(int32_t)word(p+0x5b4)>=200){
+               card_front_stun_hit(s,p))&&((int32_t)word(p+0x5b4)>=200||
+               (word(p+0x17b4)==5&&number(word(p+0x17cc))>0))){
                 if(!registered_em27_stun_owner(s,p))return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
                 s->wait_resource=owner->resource.source;
             }
