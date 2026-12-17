@@ -902,6 +902,55 @@ class ExtraPairEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             check()
 
+    def test_street_recovery_requires_both_item_records_and_each_hp_sample(self):
+        states, casts, rosters, controls = {}, {}, {}, []
+        deps = {0: 515, 5: 514, 9: 551, 12: 512, 13: 515, 15: 512}
+        items = [(b"QA_ITEM_RECOVERY", dict(tick=34, room=257, kind=968, before=1, after=31, maximum=100)),
+                 (b"QA_ITEM_AWARD", dict(tick=34, room=257, kind=968, money=6400, bank=0, program=210))]
+        hp = dict.fromkeys(deps, 74)
+        hp[9] = 322
+        for t in range(41):
+            health = 31 if t >= 34 else 1
+            states[t] = dict(state=4, phase=0, room=257, scene=t, frontier="00000000", player=[health, t + 3])
+            if 1 <= t < 40:
+                controls.append(dict(tick=t, move=t + 3, scene=t, room=257, hp=health, offset=0))
+            for stamp, first in ((13, 2), (12, 6), (5, 14), (15, 24)):
+                damage = [50, 38, 26, 14, 2, 0]
+                if stamp in (5, 15):
+                    damage.insert(0, 62)
+                if first <= t < first + len(damage):
+                    hp[stamp] = damage[t - first]
+                if t == first + len(damage) + 1:
+                    del hp[stamp]
+            if t in (36, 38):
+                hp[9] -= 12
+            casts[t] = {s: dict(room=257, room_epoch=9, stamp=s, kind=514, dependency=deps[s],
+                                hp=v, handle=100+s, state=[1, 7, 1] if v else [2, 2, 4])
+                        for s, v in hp.items()}
+            rosters[t] = dict(room=257, room_epoch=9, status=0, count=len(hp),
+                              resources=dict(save=dict(money=6400)))
+
+        def check(events):
+            return CHECK.check_return_fight(states, rosters, casts, controls, 0, 40, 9, 6400, items=events)
+
+        result = check(items)
+        self.assertEqual(result["removed"], {13: 9, 12: 13, 5: 22, 15: 32})
+        self.assertEqual(result["hits"][9], [(0, 322), (36, 310), (38, 298)])
+        for events in (None, [], items[:1], items[::-1], items + items[1:]):
+            with self.assertRaises(ValueError):
+                check(events)
+        for row, key, bad in ((items[0][1], "tick", 33), (items[1][1], "kind", 969),
+                              (items[0][1], "after", 32), (items[1][1], "money", 6500),
+                              (items[1][1], "program", 0), (states[33]["player"], 0, 31),
+                              (states[35]["player"], 0, 1), (controls[33], "hp", 1),
+                              (casts[31][15], "state", [1, 1, 1]), (casts[34][9], "hp", 310),
+                              (casts[36][9], "handle", 7), (casts[38][9], "hp", 286)):
+            with self.subTest(key=key, value=bad):
+                prior, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check(items)
+                row[key] = prior
+
     def test_standing_exit_requires_one_3d7_pickup_and_matching_balance(self):
         clear = dict(retained=10, return_jump_enabled=14)
         item = dict(tick=12, kind=0x3d7, price=1000, before=5400, after=6400)

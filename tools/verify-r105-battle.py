@@ -1070,11 +1070,23 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
     return result
 
 
-def check_return_fight(states, rosters, actors, controls, home, stop, epoch, money):
-    """Follow both removals, then the first simultaneous hit on the next pair."""
+def check_return_fight(states, rosters, actors, controls, home, stop, epoch, money, *, items=None):
+    """Follow the double contact or the separate route to the card carrier."""
     kinds = {0: 0x203, 5: 0x202, 9: 0x227, 12: 0x200, 13: 0x203, 15: 0x200}
     expected = {0: [74], 9: [322], 13: [74, 50, 38, 26, 14, 2, 0],
                 12: [74, 50, 38, 26, 14, 2, 0], 5: [74, 62, 50, 38], 15: [74, 50, 38]}
+    retired, pickup = {12, 13}, None
+    if items is not None:
+        require(len(items) == 2 and [tag for tag, _ in items] == [b"QA_ITEM_RECOVERY", b"QA_ITEM_AWARD"],
+                "wrong street item sequence")
+        recovery, award = (row for _, row in items)
+        pickup = recovery["tick"]
+        require(recovery == dict(room=0x101, tick=pickup, kind=0x3c8, before=1, after=31, maximum=100)
+                and award == dict(room=0x101, tick=pickup, kind=0x3c8, money=money, bank=0, program=0xd2)
+                and home < pickup < stop, "wrong street recovery or reward")
+        expected[5] = expected[15] = [74, 62, 50, 38, 26, 14, 2, 0]
+        expected[9] = [322, 310, 298]
+        retired.update((5, 15))
     require(controls and home < controls[0]["tick"] < stop, "missing street controls")
     start = controls[0]["tick"]
     require(len(controls) == stop - start, "incomplete street controls")
@@ -1082,19 +1094,20 @@ def check_return_fight(states, rosters, actors, controls, home, stop, epoch, mon
     first = states[home]["player"][1]
     for t in range(home, stop + 1):
         state, roster, cast = states.get(t), rosters.get(t), actors.get(t)
+        health = 31 if pickup is not None and t >= pickup else 1
         require(state and state["room"] == 0x101 and state["state"] == 4 and not state["phase"]
-                and state["frontier"] == "00000000" and state["player"][:2] == [1, first + t - home],
+                and state["frontier"] == "00000000" and state["player"][:2] == [health, first + t - home],
                 "street control interrupted")
         if start <= t < stop:
             pad = controls[t - start]
             require((pad["tick"], pad["scene"], pad["room"], pad["move"], pad["offset"], pad["hp"]) ==
-                    (t, state["scene"], 0x101, state["player"][1], 0, 1), "wrong street input frame")
+                    (t, state["scene"], 0x101, state["player"][1], 0, health), "wrong street input frame")
         require(cast and roster and roster["room"] == 0x101 and roster["room_epoch"] == epoch
                 and roster["status"] == 0 and roster["count"] == len(cast)
                 and roster["resources"]["save"]["money"] == money, "street roster or wallet changed")
         missing = kinds.keys() - removed.keys() - cast.keys()
         for stamp in missing:
-            require(stamp in (12, 13) and hits[stamp] and hits[stamp][-1][1] == 0
+            require(stamp in retired and hits[stamp] and hits[stamp][-1][1] == 0
                     and actors[t - 1][stamp]["state"] == [2, 2, 4], "early street retirement")
             removed[stamp] = t
         require(cast.keys() == kinds.keys() - removed.keys(), "unexpected street actor")
@@ -1107,17 +1120,24 @@ def check_return_fight(states, rosters, actors, controls, home, stop, epoch, mon
             if not history or row["hp"] != history[-1][1]:
                 require(not history or t > start, "street damage before controls")
                 history.append((t, row["hp"]))
-    require(len(set(handles.values())) == len(kinds) and removed.keys() == {12, 13}
+    require(len(set(handles.values())) == len(kinds) and removed.keys() == retired
             and {stamp: [hp for _, hp in track] for stamp, track in hits.items()} == expected,
             "wrong street damage or retirement")
-    require(hits[13][-1][0] < removed[13] < hits[12][-1][0] < removed[12] < hits[5][1][0]
-            and hits[5][-1][0] == hits[15][1][0] < hits[15][-1][0] < stop,
-            "street hit order or double contact changed")
-    return dict(first_input=start, inputs=len(controls), hits=dict(hits), removed=removed,
-                double_contact=hits[15][1][0], last_tick=stop)
+    require(hits[13][-1][0] < removed[13] < hits[12][-1][0] < removed[12] < hits[5][1][0],
+            "wrong street hit order")
+    result = dict(first_input=start, inputs=len(controls), hits=dict(hits), removed=removed, last_tick=stop)
+    if pickup is None:
+        require(hits[5][-1][0] == hits[15][1][0] < hits[15][-1][0] < stop,
+                "street double contact changed")
+        result["double_contact"] = hits[15][1][0]
+    else:
+        require(hits[5][-1][0] < removed[5] < hits[15][1][0] < hits[15][-1][0] < removed[15]
+                < pickup < hits[9][1][0] < hits[9][2][0] < stop, "wrong street pickup or attack order")
+        result.update(recovery=recovery, award=award)
+    return result
 
 
-def check_arena_return(states, rosters, waits, controls, start, stop, epoch, clear, *, actors101=None):
+def check_arena_return(states, rosters, waits, controls, start, stop, epoch, clear, *, actors101=None, items101=None):
     """Check the two room transfers after REL1000 and the physical Continue selection."""
     require(list(states) == list(range(start, stop + 1)) and clear["return_jump_enabled"] < start,
             "missing or premature exit")
@@ -1134,7 +1154,8 @@ def check_arena_return(states, rosters, waits, controls, start, stop, epoch, cle
                     and roster["room_epoch"] == epoch + 0x103 - phase[0] and roster["status"] == 0
                     and (roster["count"] == 9 if phase[0] == 0x102 else actors101 is not None or roster["count"] == 6)
                     and roster["resources"]["save"]["money"] == clear["reward"]["after"]
-                    and row["player"][0] == 1, "wrong return roster, balance or HP")
+                    and ((phase[0] == 0x101 and items101 is not None) or row["player"][0] == 1),
+                    "wrong return roster, balance or HP")
     require([p[1:] for p in phases] == [(0x103, 5), (0x102, 3), (0x102, 4),
                                         (0x102, 5), (0x101, 3), (0x101, 4)], "wrong return sequence")
     street, depart, home = [phases[i][0] for i in (2, 3, 5)]
@@ -1142,7 +1163,7 @@ def check_arena_return(states, rosters, waits, controls, start, stop, epoch, cle
     if actors101 is not None:
         split = next((i for i, pad in enumerate(controls) if pad["room"] == 0x101), len(controls))
         fight = check_return_fight(states, rosters, actors101, controls[split:], home, stop, epoch + 2,
-                                   clear["reward"]["after"])
+                                   clear["reward"]["after"], items=items101)
         controls = controls[:split]
     for tick in ((street, home, stop - 1) if fight is None else (street, home)):
         require(tick + 1 <= stop and states[tick + 1]["player"][1:4] ==
@@ -1175,8 +1196,10 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
            r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False, r103_standing_wave=0,
            r103_standing_hits=False, r103_standing_heat=False, r103_first_boss=False, r103_standing_clear=False,
-           r103_standing_return=False, r101_street_pair=False):
-    r103_standing_return = r103_standing_return or r101_street_pair
+           r103_standing_return=False, r101_street_pair=False, r101_street_recovery=False):
+    require(not (r101_street_pair and r101_street_recovery), "conflicting street fights")
+    street_fight = r101_street_pair or r101_street_recovery
+    r103_standing_return = r103_standing_return or street_fight
     r103_standing_clear = r103_standing_clear or r103_standing_return
     retained_bosses = 2 if r103_standing_clear else int(r103_first_boss)
     if retained_bosses:
@@ -1280,13 +1303,16 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     spawned, created, gate_events = [], [], []
     pads, offset = 0, 0
     returning, tail_rosters, waits = {}, {}, []
-    actors101 = defaultdict(dict) if r101_street_pair else None
+    actors101 = defaultdict(dict) if street_fight else None
+    items101 = [] if r101_street_recovery else None
     with (folder / "stderr.log").open("rb") as stream:
         for line in stream:
             trace.update(line)
             tag, _, payload = line.partition(b" ")
             if returning:
-                if actors101 is not None and tag == b"NATIVE_ENEMY_STATE":
+                if items101 is not None and tag in (b"QA_ITEM_RECOVERY", b"QA_ITEM_AWARD"):
+                    items101.append((tag, json.loads(payload)))
+                elif actors101 is not None and tag == b"NATIVE_ENEMY_STATE":
                     row = json.loads(payload)
                     if row["room"] == 0x101:
                         cast = actors101[row["tick"]]
@@ -1423,7 +1449,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         and not a["phase"] and a["frontier"] == "00000000",
                         "death or incomplete player frame")
                 ticks[t] = a
-    consumed = check_pads(folder, inputs, samples, transfer, arena=battle, street=r101_street_pair)
+    consumed = check_pads(folder, inputs, samples, transfer, arena=battle, street=street_fight)
     if r103_standing_return:
         require(returning and v["sound_exit_waits"] == dict(status="extended", matched=66, extra=26, observed=92),
                 "missing arena return or extended sound schedule")
@@ -1550,7 +1576,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                             if r103_standing_return:
                                 wave["return"] = check_arena_return(returning, tail_rosters, waits, return_controls,
                                                                     stop + 1, term["ticks"], epoch + 1, clear,
-                                                                    actors101=actors101)
+                                                                    actors101=actors101, items101=items101)
                         pickups = [item for item in pickups if item["tick"] <= cut]
                     wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, finish,
                                                                 seventh=seventh)
@@ -1594,6 +1620,8 @@ if __name__ == "__main__":
     group.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
     group.add_argument("--r102-gate", action="store_true",
                        help="verify the six-credit New Game route and gate trace through panel retirement")
+    group.add_argument("--r101-street-recovery", action="store_true",
+                       help="verify four removals, the 30 HP pickup and two hits on the card carrier")
     group.add_argument("--r101-street-pair", action="store_true",
                        help="verify the arena return, two street removals and the double contact on the next pair")
     group.add_argument("--r103-standing-return", action="store_true",
@@ -1637,6 +1665,7 @@ if __name__ == "__main__":
                             r103_standing_hits=args.r103_standing_hits, r103_standing_heat=args.r103_standing_heat,
                             r103_first_boss=args.r103_first_boss, r103_standing_clear=args.r103_standing_clear,
                             r103_standing_return=args.r103_standing_return, r101_street_pair=args.r101_street_pair,
+                            r101_street_recovery=args.r101_street_recovery,
                             r103_standing_wave=args.r103_standing_wave,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
