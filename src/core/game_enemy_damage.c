@@ -7736,11 +7736,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
-    /* 20A818 uses the same 26ECD0 pair when the next live kick
-     * interrupts 24DA80. The action and SEQ survive both calls. */
-    const int card_pressure=card_triangle&&rank==5&&word(p+0x2f4)==0x10101u&&
-        body->state->heat[0x10]&&!(half(p+0x3ac)&0x100u)&&
+    /* 20A818 issues 26ECD0 before the reaction. The sampled attack
+     * or recoil still owns the Take across both sound requests. */
+    const int card_pressure=card_triangle&&(rank==3||rank==5)&&
         street_card_owner(&enemy->entry.initialize.model.model);
+    const unsigned card_loss=(half(p+0x3ac)&0x100u?24u:12u)*(body->state->heat[0x10]?2u:1u);
     const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
         attached_pressure||attached_punch;
     const int idle_move=!half(p+0x2f4)&&p[0x2f6]==1&&!half(p+0x3ac);
@@ -8020,7 +8020,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int twin_front_finish=twin_front_pressure&&call->effect==0x12&&gh_twin_lethal_fall_damage(p);
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
            (exchange_rise&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
-           (card_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+24u))||
+           (card_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+card_loss))||
            ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&!twin_front_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))

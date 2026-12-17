@@ -310,6 +310,39 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
      case 25:m->sequence_time=(float)frames;memcpy(a+0x41c,&m->sequence_time,4);break;
      case 26:a[0x2f7]=1;break;
     }
+    if(group&&row==0x6b8&&sample==18&&!trial&&!dim){
+     /* Rank three interrupts 6B8 at SEQ C0. Check the exact threshold
+      * and both suspended calls against the same uninterrupted draw order. */
+     for(unsigned above=0;above<2;above++){
+      gh_enemy202_hit_call charged={0};stamp9_6b_sound_probe cue={.pause=1};
+      m->b.sound_context=&cue;put(a+0x16e8,180+above);
+      gh_game_mt after=before;uint32_t roll=0;
+      for(unsigned j=0;j<3;j++)C(!gh_game_mt_next_0030f348(&after,&roll));
+      if(above){
+       C(gh_enemy202_hit_0020a178(&charged,enemy,player,3,&pc)&&pc==0x2cba48&&charged.phase==40&&
+         cue.calls==1&&!cue.bank&&cue.program==0xf7&&word(a+0x16e8)==201&&(word(a+0x548)>>16)==310);
+       put(a+0x17ac,321);
+       C(gh_enemy202_hit_0020a178(&charged,enemy,player,3,&pc)&&cue.calls==1&&charged.phase==40&&
+         (word(a+0x548)>>16)==310&&!memcmp(&before,&init->random,sizeof(before)));
+       put(a+0x17ac,322);cue.pause=2;
+       C(gh_enemy202_hit_0020a178(&charged,enemy,player,3,&pc)&&pc==0x2cba48&&charged.phase==41&&
+         cue.calls==3&&cue.bank==1&&cue.program==(int16_t)(word(a+0x424)+0x14)&&
+         !memcmp(&before,&init->random,sizeof(before)));
+       cue.pause=0;
+      }
+      int result=gh_enemy202_hit_0020a178(&charged,enemy,player,3,&pc);
+      if(result||memcmp(&after,&init->random,sizeof(after)))
+       fprintf(stderr,"CARD_LIMIT plus%u pc%X phase%u calls%u mt%u/%u state%X\n",above,pc,
+         charged.phase,cue.calls,init->random.index,after.index,word(a+0x2f4));
+      C(!result&&charged.phase==5&&cue.calls==(above?4u:0u)&&word(a+0x16e8)==(above?0u:200u)&&
+        word(a+0x16ec)==(above?300u:0u)&&(word(a+0x548)>>16)==310&&word(a+0x17b4)==12&&
+        word(a+0x17ac)==322&&!memcmp(&after,&init->random,sizeof(after)));
+      C(!gh_enemy202_hit_0020a178(&charged,enemy,player,3,&pc)&&cue.calls==(above?4u:0u)&&
+        (word(a+0x548)>>16)==310&&!memcmp(&after,&init->random,sizeof(after)));
+      *m=bound;memcpy(a,baseline,sizeof(actor));init->random=before;
+      memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+     }
+    }
     if(recoil&&trial==2&&sample==33){
      /* Hold both sounds at the 201 crossing. No damage, pressure or
       * counter draw may recur when either sound resumes. */
