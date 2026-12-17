@@ -1389,13 +1389,18 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
          * Keep the same canonical owner and original-zero +1860 checks. */
         const int r200_elite=dependency>=0x227&&dependency<=0x229&&
             gh_enemy_entry_model_is_r200(&actor->entry->initialize.model.model);
+        /* 446200 and 446204 both jump to 2714A0. A registered 221
+         * therefore runs 2714E8 with the factory-zero spring pointer. */
+        const int street_child=!s->enemy&&dependency==0x221&&
+            actor->entry->request.dependency_kind==dependency&&
+            gh_enemy_entry_has_registered_transform_resource(actor->entry);
         if(s->enemy&&(((dependency==0x214||dependency==0x215)&&
             gh_enemy204_is_r103_entry(&actor->entry->request,actor->entry->b.work->room))||
             gh_enemy203_is_r104_entry(&actor->entry->request,actor->entry->b.work->room))){
             const gh_actor_motion_status status=boss_spring_frame_002714e8(s,p);
             if(status)return status;
         }else if(actor->entry->object.view.initial_memory!=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO||
-            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!r200_021a&&!r200_elite)||
+            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!r200_021a&&!r200_elite&&!street_child)||
             word(p+0x1860))return stop(s,0x2714e8,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=18;
     }
@@ -1463,10 +1468,14 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         if(ambient!=!!(flags&0x100u)||(pending->active&&!pending->complete)){
             const unsigned dependency=word(p+0x564);
             const gh_boot_work *work=actor->entry->b.work;
+            /* 445080 and 445084 both return at 268770 without an EST. */
+            const int flag_only=dependency==0x220||(dependency==0x221&&!s->enemy&&
+                actor->entry->request.dependency_kind==dependency&&
+                gh_enemy_entry_has_registered_transform_resource(actor->entry));
             if(!ambient){
                 gh_effect_create_bindings bindings=s->impact_bindings;
                 bindings.model=&actor->entry->initialize.model.model;
-                if(!(dependency==0x220?gh_enemy_entry_model_is_registered(bindings.model):
+                if(!(flag_only?gh_enemy_entry_model_is_registered(bindings.model):
                      gh_effect_enemy_ambient_member(bindings.model,&actor->entry->object.view)))
                     return stop(s,0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
                 uint32_t pc=0;unsigned slot=0;
@@ -1475,10 +1484,9 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
                 if(gh_game_effect_release_00306200(&bindings.storage,&actor->entry->object.view,4,2,&pc,&slot))
                     return stop(s,pc?pc:0x306200,GH_ACTOR_MOTION_UNSUPPORTED);
                 put(p+0x16d0,flags&~0x100u);
-            }else if(dependency==0x220){
+            }else if(flag_only){
                 if(!gh_enemy_entry_model_is_registered(&actor->entry->initialize.model.model))
                     return stop(s,0x2685d0,GH_ACTOR_MOTION_UNSUPPORTED);
-                /* Original 2685D0's 0220 table entry only sets the flag. */
                 put(p+0x16d0,flags|0x100u);
             }else{
                 gh_effect_create_bindings bindings=s->impact_bindings;
@@ -17817,7 +17825,12 @@ gh_actor_motion_status gh_enemy_devil_move_00208be0(gh_enemy202_move *s,
 {
     if(!s||!rt||!rt->entry||!rt->bindings||!rt->nodes||!rt->hitareas||!rt->motion||!rt->timers||
         !rt->entry->object.view.bytes||rt->entry->object.view.size<0x1869||
-        word(rt->entry->object.view.bytes+0x564)!=0x220||!s->devil_selector)
+        !s->devil_selector)
+        return GH_ACTOR_MOTION_ARGUMENT;
+    const uint32_t dependency=word(rt->entry->object.view.bytes+0x564);
+    if(rt->entry->request.dependency_kind==0x221?
+       (dependency!=0x221||!gh_enemy_entry_has_registered_transform_resource(rt->entry)):
+       dependency!=0x220)
         return GH_ACTOR_MOTION_ARGUMENT;
     return enemy_move(s,NULL,rt,player,elf,elf_bytes);
 }

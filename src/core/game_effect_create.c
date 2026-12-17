@@ -39,7 +39,7 @@ static int object_owner_live(const object_effect_owner *owner){
 typedef struct {gh_room_pools *pools;const gh_enemy_entry *entry;uint32_t handle;} burst_owner;
 typedef struct {gh_object_source_witness source;object_effect_owner object;const gh_title_player_view *actor,*selector;const gh_actor_model *model,*provider_model;uint32_t part_index,part_handle;
  const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;
- uint8_t ambient_member,ambient_destroying;const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
+ uint8_t ambient_member,ambient_destroying,street_grab;const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
  burst_owner burst;} emitter_metadata;
@@ -2761,6 +2761,12 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
  c->slot=slot;c->serial=++e->native->serial;
  const gh_title_player_view *actor=c->configuration_2fa158?c->event_row_actor:c->request.actor;
  e->native->slots[slot]=(emitter_metadata){.source=source,.actor=actor,.selector=c->attachment_selector?c->attachment_selector:(c->request.selector==-1?c->request.actor:NULL),.record=r,.serial=c->serial,.associated=1,.first_esp_child=-1,.provider_model=(r100_slide_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_melee_owner(c->configuration_model,actor,c->request.index)||gh_effect_registered_em0a_charge_owner(c->configuration_model,actor))?c->configuration_model:NULL};
+ /* Preserve the specific 11BAF8 grant across PL00's release, without
+  * retaining a pointer to the lender or accepting another room's 035. */
+ if(!c->request.bank&&c->request.index==0x35&&c->request.mode==-1&&
+    c->configuration_nested_scale&&b->work&&b->work->room==0x101&&
+    north_md2_grab_impact(b->model,actor))
+  e->native->slots[slot].street_grab=1;
  if(c->attachment_selector&&w(c->attachment_selector->bytes+0x564)==0x227&&b->model&&
     weapon_effect_model(b->model,c->request.actor,c->attachment_selector)){
   const gh_actor_model *parent=b->model->external_parent;
@@ -2773,7 +2779,13 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
    }
   }
  }
- if(burst){
+ /* 306528 emits the same eight rows on the second MD. Carry the
+  * registered child and its em20 generation into each particle. */
+ const int street_spawn=c->request.bank==0x58&&c->request.index==3&&
+    c->request.mode==1&&c->request.selector==-1&&c->count==8&&
+    transform_recoil_effect_owner(b->model,actor,0)&&
+    b->model->enemy_entry->request.dependency_kind==0x221;
+ if(burst||street_spawn){
   emitter_metadata *m=e->native->slots+slot;
   const gh_enemy_entry *entry=b->model->enemy_entry;
   m->source=entry->resource.source;
@@ -3247,8 +3259,9 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  }
  if(w(payload+0x18c)==0x00350000u&&w(payload+0x110)==UINT32_MAX){
   const unsigned part=record[0xbe];
-  /* After creation the attachment belongs to PL00, even on release. */
-  if(!view->model->work||(view->model->work->room!=0x100&&view->model->work->room!=0x101&&
+  const emitter_metadata *m=emitter_creator_record(view);
+  if(!view->model->work||((view->model->work->room==0x101)!=!!(m&&m->street_grab))||
+     (view->model->work->room!=0x100&&view->model->work->room!=0x101&&
      view->model->work->room!=0x102&&view->model->work->room!=0x103)||
      part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<4;i++)if(em0a_grab_impact_row(record,i))return 1;
@@ -4354,7 +4367,7 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  }else if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
  uint8_t *payload=n->emitters+(size_t)slot*0x260;
- const int with_owner=m->counter_handle||m->burst.handle||w(payload+0x18c)==0x00250000u;
+ const int with_owner=m->counter_handle||m->burst.handle||m->street_grab||w(payload+0x18c)==0x00250000u;
  *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=payload,.payload_size=0x260,.first_esp_child=m->first_esp_child,
    .creator=with_owner?s:NULL,.creator_identity=with_owner?n->identity:0,.cleanup_only=m->ambient_destroying};return GH_EFFECT_OK;
 }
@@ -4777,7 +4790,11 @@ int gh_effect_devil_emitter_is_bound(const gh_game_effects *owner,const gh_effec
  if(!v||!v->payload||v->payload_size!=0x260||!v->initialized)return 0;
  const uint32_t tag=w(v->payload+0x18c);
  if(tag==0x003d0058u)return v->part&&issued_transform_emitter(owner,v);
- if(!devil_effect_binding(tag,v->actor,v->selector)||!v->model||v->model->root.bytes!=v->actor->bytes||
+ const emitter_metadata *m=tag==0x00030058u&&v->creator==owner?emitter_creator_record(v):NULL;
+ const int street=m&&v->actor==v->selector&&burst_actor_live(&m->burst,&m->source,v->actor)&&
+    m->burst.entry->request.dependency_kind==0x221&&w(v->actor->bytes+0x564)==0x221&&
+    v->model==&m->burst.entry->initialize.model.model;
+ if((!street&&!devil_effect_binding(tag,v->actor,v->selector))||!v->model||v->model->root.bytes!=v->actor->bytes||
     !devil_effect_row(owner,v->record,tag))return 0;
  const unsigned part=v->record.bytes[0xbe];
  return part<v->model->part_count&&v->part==v->model->parts+part;
@@ -4819,9 +4836,12 @@ int gh_effect_devil_esp_is_bound(const gh_game_effects *owner,const gh_effect_es
 {
  if(!v||!v->payload||v->payload_size!=0x400)return 0;
  const uint32_t tag=w(v->payload+0x23a);
- if(tag==0x003d0058u||tag==0x003e0058u){
+ const int street=tag==0x00030058u&&v->actor&&v->actor->bytes&&
+    v->actor->size>=0x568&&w(v->actor->bytes+0x564)==0x221;
+ if(street||tag==0x003d0058u||tag==0x003e0058u){
   if(!owner||!owner->native||owner->native->owner!=owner||v->creator_identity!=owner->native->identity||
-     !transform_fade_record(owner,v->record,tag)||v->type!=v->record.bytes[0x133])return 0;
+     !(street?devil_effect_row(owner,v->record,tag):transform_fade_record(owner,v->record,tag))||
+     v->type!=v->record.bytes[0x133])return 0;
   const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
   if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
   const unsigned slot=(unsigned)((at-base)/0x400u);
@@ -4829,7 +4849,8 @@ int gh_effect_devil_esp_is_bound(const gh_game_effects *owner,const gh_effect_es
   return m->associated&&!m->quiesced&&m->serial==v->serial&&m->record.bytes==v->record.bytes&&
     m->actor==v->actor&&m->selector==v->selector&&m->actor==m->selector&&
     (w(owner->native->esp+0x100000+4*(slot>>5))&(0x80000000u>>(slot&31)))&&
-    ((m->retired_actor.valid&&!m->actor&&v->retired_actor.valid&&!m->burst.handle)||
+    (street?(burst_actor_live(&m->burst,&m->source,v->actor)&&m->burst.entry->request.dependency_kind==0x221):
+     (m->retired_actor.valid&&!m->actor&&v->retired_actor.valid&&!m->burst.handle)||
      burst_actor_live(&m->burst,&m->source,v->actor)||burst_particle_after_unlink(owner,slot));
  }
  return devil_effect_binding(tag,v->actor,v->selector)&&

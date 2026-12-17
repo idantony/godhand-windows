@@ -1755,7 +1755,7 @@ static int registered_devil_wait(const gh_enemy202_move *s,const uint8_t *p)
        entry->resource.file_extent<0x1d50||
        word(p+0x1644)!=entry->request.flags||entry->request.appearance||p[0x1650]||
        entry->request.entry_number!=0xff||entry->request.dependency_flags||
-       word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||half(p+0x640)!=0xff)return 0;
+       word(p+0x564)!=entry->request.dependency_kind||half(p+0x2fe)!=0x220||half(p+0x640)!=0xff)return 0;
     const int alternate=entry->request.flags==0x01000000u;
     const int initializer=alternate||entry->request.flags==0x02000000u;
     if(!initializer&&(!positive_hp(p)||word(p+0x17b4)!=80))return 0;
