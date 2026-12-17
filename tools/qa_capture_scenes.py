@@ -214,6 +214,47 @@ def query_presented_scenes(lines, scenes, *, require_world=False):
                 scope='Capture planning only. No pixel/capture acceptance or MC-only Present proof; no targets changed.')
 
 
+def query_gameplay_candidates(lines, scenes):
+    """Screen proposed captures against CPU state. Only a device log proves a world frame."""
+    import json
+    targets = validate(scenes)
+    if targets is None:
+        raise ValueError('CPU query requires scene serials')
+    hits = {n: [] for n in targets}
+    last = 0
+    for line in lines:
+        if not line.startswith('QA_NATIVE_STATE '):
+            continue
+        row = json.loads(line.partition(' ')[2])
+        tick, serial = row['tick'], row['scene']
+        if (type(tick) is not int or tick <= last or type(serial) is not int
+                or not 0 <= serial <= 2**64 - 1):
+            raise ValueError('invalid CPU tick or scene serial')
+        last = tick
+        if serial not in hits:
+            continue
+        player = row['player']
+        if (not isinstance(player, list) or len(player) < 2
+                or any(type(n) is not int for n in (*player[:2], row['state'], row['phase'], row['room']))):
+            raise ValueError('invalid gameplay sample')
+        hits[serial].append(dict(tick=tick, room=row['room'], phase=row['phase'],
+                                 state=row['state'], hp=player[0], move=player[1]))
+    if not last:
+        raise ValueError('no QA_NATIVE_STATE samples')
+    candidates, rejected = [], []
+    for serial, rows in hits.items():
+        if len(rows) != 1:
+            reason = 'repeated' if rows else 'missing'
+        elif rows[0]['phase'] or rows[0]['state'] != 4 or rows[0]['hp'] <= 0:
+            reason = 'outside live gameplay'
+        else:
+            candidates.append(serial)
+            continue
+        rejected.append(dict(scene=serial, reason=reason, samples=rows))
+    return dict(scope='CPU candidates only, world layer unverified', requested=targets,
+                candidates=candidates, rejected=rejected)
+
+
 def main():
     import argparse
     import hashlib
@@ -222,16 +263,30 @@ def main():
     parser = argparse.ArgumentParser(description='Query actual scene Present candidates in an existing native device log.')
     parser.add_argument('--log', required=True, type=Path)
     parser.add_argument('--scenes', required=True, help='Strictly increasing comma-separated positive scene serials')
-    parser.add_argument('--require-world', action='store_true', help='Only suggest scenes with explicit matching pre-UI world-layer Present evidence')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--cpu-gameplay', action='store_true',
+                      help='Screen gameplay targets using a QA_NATIVE_STATE log before launching the device')
+    mode.add_argument('--require-world', action='store_true', help='Only suggest scenes with explicit matching pre-UI world-layer Present evidence')
     parser.add_argument('--output', type=Path, help='New private JSON result; existing files are never overwritten')
     args = parser.parse_args()
     try:
         if any(not item or not item.isascii() or not item.isdecimal() for item in args.scenes.split(',')):
             raise ValueError('scenes require unsigned ASCII decimal serials')
-        payload = args.log.read_bytes()
-        result = query_presented_scenes(payload.decode('utf-8').splitlines(),
-                                        [int(item) for item in args.scenes.split(',')], require_world=args.require_world)
-        result.update(log=str(args.log.resolve()), log_sha256=hashlib.sha256(payload).hexdigest())
+        scenes = [int(item) for item in args.scenes.split(',')]
+        digest = hashlib.sha256()
+
+        def source(lines):
+            for line in lines:
+                digest.update(line)
+                if not args.cpu_gameplay or line.startswith(b'QA_NATIVE_STATE '):
+                    yield line.decode('utf-8').rstrip('\r\n')
+
+        with args.log.open('rb') as stream:
+            if args.cpu_gameplay:
+                result = query_gameplay_candidates(source(stream), scenes)
+            else:
+                result = query_presented_scenes(source(stream), scenes, require_world=args.require_world)
+        result.update(log=str(args.log.resolve()), log_sha256=digest.hexdigest())
         text = json.dumps(result, indent=2) + '\n'
         if args.output:
             with args.output.open('x', encoding='utf-8') as stream:

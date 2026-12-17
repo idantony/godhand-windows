@@ -1043,6 +1043,20 @@ with an exclusive right edge can exercise the general rasterizer by
 shortening X and U together by a subpixel, provided the set of samples and
 UV slope stay identical. Report pass timing separately from frame timing.
 
+Before a long sparse capture, index the exact published scene serials
+in the matching CPU trace. Check for repeats, room teardown and missing
+player state. A change of room can shift the tick-to-scene offset. Keep
+both the requested list and the reasons for any exclusions. In this port
+use `tools/qa_capture_scenes.py --cpu-gameplay --log LOG --scenes SERIALS`
+for gameplay candidates and `--require-world` on a prior device log for
+world-layer evidence. Check the earliest explicit failure before treating
+unconsumed audio or input at cleanup as a cause.
+
+After an enemy type change, compare the spawn record with the live
+reaction selectors. Check each random draw against the branch table.
+Use separate seeds for refund, dodge and ordinary contact. Verify the
+generator position and the next hit after the sequence.
+
 When comparing full New Game device runs across revisions, revalidate each
 run against its own CPU proof first. Match the controller and media inputs,
 game-visible audio returns, adapter, all recorded ticks, timed loop ranges

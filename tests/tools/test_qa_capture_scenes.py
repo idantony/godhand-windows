@@ -16,6 +16,21 @@ def line(tick, serial, count, **extra):
 
 
 class SceneQueryTests(unittest.TestCase):
+    def test_cpu_screens_room_teardown_and_repeated_scene_without_claiming_present(self):
+        def sample(tick, scene, state=4, hp=3):
+            return 'QA_NATIVE_STATE ' + json.dumps(dict(tick=tick, scene=scene, room=258, phase=0,
+                                                        state=state, player=[hp, 100]))
+
+        lines = [sample(10, 1), sample(11, 2, 5, 0), sample(12, 3, 3),
+                 sample(13, 3), sample(14, 4, hp=0)]
+        result = qa.query_gameplay_candidates(iter(lines), [1, 2, 3, 4, 5])
+        self.assertEqual(result['candidates'], [1])
+        self.assertEqual([r['reason'] for r in result['rejected']],
+                         ['outside live gameplay', 'repeated', 'outside live gameplay', 'missing'])
+        for trace in ([], ['NATIVE_INPUT {}'], lines + [lines[-1]], [sample(1, True)]):
+            with self.assertRaises(ValueError):
+                qa.query_gameplay_candidates(trace, [1])
+
     def test_exact_and_nearest_mc_gap(self):
         rows = [line(1, 7, 10), line(2, 8, 11, card={'phase': 7}),
                 line(3, 9, 11), line(4, 10, 12), line(5, 11, 13)]

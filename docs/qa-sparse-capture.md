@@ -49,6 +49,23 @@ a missing world image. The nearest candidates were 6046 and 6126. Check
 device evidence with `--require-world` below when available. The replay
 still requires both image planes, exact Present records and full comparison.
 
+## Screen proposed gameplay scenes on the CPU
+
+For a New Game route with a private `QA_NATIVE_STATE` trace, check the exact
+published scene serials before a long graphics replay.
+
+```powershell
+python -B tools/qa_capture_scenes.py --cpu-gameplay --log CASE/stderr.log --scenes 47072,47096,47131,48019
+```
+
+Match the reported log hash to the route receipt. The query streams the
+log once and flags missing serials, repeated publications, transitions and
+samples without a living player. In the standing R102 exit trace, serial
+47096 occurred during teardown and serial 47131 crossed the room boundary
+between states 3 and 4. The tool keeps the original request and reports
+each rejection. Cutscenes and menus may still have valid visual evidence.
+Use the device query below for those cases and to confirm the world layer.
+
 ## Offline Present candidates
 
 Before selecting sparse targets, query an existing device trace without running
