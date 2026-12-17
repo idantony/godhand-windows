@@ -901,6 +901,8 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
  candidate->entry.b.save.bytes[0x1c]=(uint8_t)saved_heat;candidate->entry.b.save.bytes[0x1d]=(uint8_t)(saved_heat>>8);
  live.enemy202->motion.motion.b.sound=saved_binding.sound;
  live.enemy202->motion.motion.b.sound_context=saved_binding.sound_context;
+ C(!verify_registered_unarmed_take(owner,&candidate->b,elf,elfBytes,9,2,40,0x3f,
+    UINT32_MAX,0,0x3fc00000,60,80));
  C(!verify_registered_unarmed_take(owner,&candidate->b,elf,elfBytes,9,0,5,0x3d,
     UINT32_MAX,0,0x3fc00000,7,97));
  init->active_camera=previous_camera;

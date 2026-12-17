@@ -1823,13 +1823,18 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 231144 publishes EM00's profile-2 Give3E through the same 260B30
     * as EM02/EM03. At 1099E0 only the committed power selects the split.
     * The registered unarmed source may already have changed actions. */
+   /* The R101 card carrier exchanges MD0 for EM27 at entry. Give3F
+    * shares 1099E0's split with Give3E, then uses its own reaction
+    * table after the HP update. Authenticate the actual EMS owner. */
    const int ordinary_unarmed_fall=unarmed&&unarmed->work==b->work&&
      unarmed->enemy_entry->b.init==b->init&&
-     (dependency==0x200||dependency==0x202||dependency==0x203)&&
-     unarmed->enemy_entry->request.dependency_kind==dependency&&
+     ((s->pending_damage_kind==0x3e&&(dependency==0x200||dependency==0x202||dependency==0x203)&&
+       unarmed->enemy_entry->request.dependency_kind==dependency)||
+      (s->pending_damage_kind==0x3f&&dependency==0x227&&
+       gh_effect_registered_r101_em27_short_owner(unarmed,source)))&&
      override_bank==UINT32_MAX&&!cue&&w(take+0x60)==3&&
-     take_power>0&&take_power<=INT32_MAX&&s->pending_damage_kind==0x3e&&
-     half(take+0x46)==0x3e&&residual==take_power/4u&&
+     take_power>0&&take_power<=INT32_MAX&&
+     half(take+0x46)==s->pending_damage_kind&&residual==take_power/4u&&
      s->pending_damage==(int32_t)(take_power-take_power/4u);
    if(!registered_deflect&&!registered_em0a_take&&!ordinary_unarmed_take&&!ordinary_unarmed_fall&&!r101_em0f_short&&!r101_wide_strike&&!r101_side_em02_fall&&!r200_short&&!r200_em0c&&!r200_default_take&&!r101_short&&!r101_weapon&&!armed47&&!armed16&&!r102_short_hit&&!original_em27_short_hit&&
       !registered_em20_take&&!devil_combo&&!area11_fall&&!r105_short_hit&&!r105_combo_hit&&!original_em27_combo_hit&&!r104_strike&&
