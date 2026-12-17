@@ -296,7 +296,11 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     /* The CORE01 request tests timers 15/10. The same lethal swing
      * reaches 24C0F0 with 14/9 and must validate its motion instead. */
     const int critical=hp&&power==24&&(before==hp+24||before==hp+48);
-    const int follow=lethal||(power==12&&before==hp+12);
+    /* 28FCB0 doubles the HP loss during Heat. The power in 17B4
+     * survives release even when the player has since left Heat. */
+    const int heated=power==12&&hp&&before==hp+24&&word(p+0x560)==0x3e3&&
+        !p[0x622]&&gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view);
+    const int follow=lethal||(power==12&&before==hp+12)||heated;
     if(before>half(p+0x548)||(!critical&&!follow))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&
         (half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x1401);
@@ -307,7 +311,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(selected||p[0x2f6])return registered_default_fall_call(s,p);
     if(s->state1_phase>=7&&s->state1_phase<=16){
         const float timer=number(word(p+0x17cc));
-        const int interrupted=follow&&gh_enemy_entry_has_exchange_item(entry)&&isfinite(timer)&&
+        const int interrupted=follow&&(heated||gh_enemy_entry_has_exchange_item(entry))&&isfinite(timer)&&
             !!(word(p+0x16d0)&0x80u)==(timer>0)&&s->reaction_resource_offset==row;
         return (critical||interrupted||(lethal&&power==24&&s->reaction_resource_offset==row))&&
             registered_default_fall_call(s,p);
@@ -321,7 +325,9 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         (registered_card_front_clip(s,p)||
          (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror)));
     return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
-        interrupted||gh_enemy_r105_kick_fall(s->enemy))&&
+        interrupted||gh_enemy_r105_kick_fall(s->enemy)||
+        (heated&&entry->b.init->heat[0x10]&&bound_recovery_row(s,0x5f0)&&
+         completed_registered_motion_call(s,0,3,2u*mirror)))&&
         gh_enemy_em27_triangle_take(s->enemy,p)&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }

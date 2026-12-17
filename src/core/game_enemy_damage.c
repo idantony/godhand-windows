@@ -631,7 +631,7 @@ static int registered_card_square_motion(const gh_enemy_actor *enemy,const uint8
        motion->b.model!=&enemy->entry.initialize.model.model||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
        motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
-    if(state==0x11600u&&owned_reaction_invocation(enemy)&&
+    if(state==0x11600u&&enemy->entry.b.init&&!enemy->entry.b.init->heat[0x10]&&owned_reaction_invocation(enemy)&&
        street_high_attack_sample(motion,p,half(p+0x3ac)))return 1;
     static const unsigned rows[]={0x138,0x144,0x150,0x19c,0x1ac};
     for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i){
@@ -1662,13 +1662,12 @@ int gh_enemy_em00_critical_post(const gh_actor_model *model)
 }
 
 /* 21FD50 can bind 138/140 at the highest heat category. Keep 114120's
- * activation check on 138/13C. Both Give07 and Give12 can interrupt
- * this pair before activation. */
+ * activation check on 138/13C. Give12 also reaches the other pair
+ * during Heat, while Give07 is verified before activation. */
 static int street_high_attack_sample(const gh_actor_motion *m,const uint8_t *p,unsigned flags)
 {
  const gh_actor_model *model=m->b.model;
  return street_card_owner(model)&&model->enemy_entry->b.init&&
-    !model->enemy_entry->b.init->heat[0x10]&&
     arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,flags);
 }
 
@@ -1773,11 +1772,36 @@ int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_
 /* 21A538, 21FD50 and 230F20 own the attack and turn samples. The action
  * can be replaced by 0101/0701 before 208F34 and 271810 read its flags.
  * 28FCB0 applies Heat separately from the enlarged Give retained in 17B4. */
+/* 2581FC leaves the issued 5F0/5F4 sequence live across the
+ * release hit and a subsequent Give12 during the same stun. */
+static int card_stun_interval(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const float timer=number(p+0x17cc);
+ if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!isfinite(timer)||timer<=0||
+    word(p+0x16d0)!=0x04200082u||word(p+0x16d4)!=0x08000000u||
+    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0))return 0;
+ return 1;
+}
+
+static int card_stun_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+{
+ if(word(p+0x2f4)!=(post?0x701u:0x10f01u)||!enemy->entry.b.init->heat[0x10]||
+    !card_stun_interval(enemy,p))return 0;
+ const unsigned hp=half(p+0x54a),before=word(p+0x17ac),power=word(p+0x17b4);
+ if(!hp||before>half(p+0x548))return 0;
+ return power==12?before==hp+24u:
+    !post&&power==5&&(before==hp+5u||(before==hp&&half(p+0x17ca)==10));
+}
+
 static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uint8_t *p,enum card_sample_role role)
 {
  const int post=role!=CARD_INCOMING;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned action=word(p+0x2f4),flags=half(p+0x3ac);
+ if(role!=CARD_COUNTER&&card_stun_kick(enemy,p,post))return 1;
  if(!post&&action==0x10701&&registered_card_fall_interval(enemy,p)){
     const unsigned previous=word(p+0x17ac),power=word(p+0x17b4);
     return !enemy->entry.b.init->heat[0x10]&&half(p+0x54a)&&previous<=half(p+0x548)&&
@@ -2940,13 +2964,7 @@ static int centered_heat_give(const gh_title_player_view *player)
  * 20C8D8 replaces the action with 0101 before the impact callbacks. */
 static int card_stun_activation_clip(const gh_enemy_actor *enemy,const uint8_t *p)
 {
- const gh_actor_motion *m=&enemy->motion.motion;
- const float timer=number(p+0x17cc);
- if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!isfinite(timer)||timer<=0||
-    word(p+0x16d0)!=0x04200082u||word(p+0x16d4)!=0x08000000u||
-    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
-    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
-    !arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0))return 0;
+ if(!card_stun_interval(enemy,p))return 0;
  const unsigned hp=half(p+0x54a),before=word(p+0x17ac),power=word(p+0x17b4);
  if(!hp||before>half(p+0x548))return 0;
  /* 20A5DC updates 17AC before 28FB88. 17B4 still holds Give07. */
@@ -6857,9 +6875,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
+    const int stun_kick=triangle&&dependency==0x227&&rank==5&&card_stun_kick(enemy,p,0);
     const int card_triangle=triangle&&dependency==0x227&&
-        (rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
-         ((rank==3||rank==5)&&!body->state->heat[0x10]&&street_card_owner(&enemy->entry.initialize.model.model)))&&
+        (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
+         ((rank==3||rank==5)&&street_card_owner(&enemy->entry.initialize.model.model)&&
+          (!body->state->heat[0x10]||(rank==5&&(word(p+0x2f4)==0x11500||
+           word(p+0x2f4)==0x11600||word(p+0x2f4)==0x10101)))))&&
         gh_enemy_em27_triangle_take(enemy,p)&&registered_card_triangle_sample(enemy,p,CARD_INCOMING);
     const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
@@ -6885,10 +6906,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
         /* An equal HP snapshot is valid only inside 20A5DC, never at entry. */
-        if(call->phase<2&&(word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10701u)&&word(p+0x17ac)==half(p+0x54a))
+        if(call->phase<2&&(stun_kick||word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10701u)&&word(p+0x17ac)==half(p+0x54a))
             return stop(frontier,0x20a178);
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
-           !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!r105_stunned_fall(enemy,p))||
+           !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!stun_kick&&!r105_stunned_fall(enemy,p))||
            !isfinite(number(p+0x760))||
            !isfinite(number(p+0x5a8))||(call->phase<3?(!balcony_fall&&half(p+0x54a)<=damage):
              ((!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage)&&
@@ -7012,7 +7033,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
-    const int pressure_cue=r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
+    /* 20A818 uses the same 26ECD0 pair when the next live kick
+     * interrupts 24DA80. The action and SEQ survive both calls. */
+    const int card_pressure=card_triangle&&rank==5&&word(p+0x2f4)==0x10101u&&
+        body->state->heat[0x10]&&!(half(p+0x3ac)&0x100u)&&
+        street_card_owner(&enemy->entry.initialize.model.model);
+    const int pressure_cue=card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
         attached_pressure||attached_punch;
     const int idle_move=!half(p+0x2f4)&&p[0x2f6]==1&&!half(p+0x3ac);
     /* The angry grab can take original contact before its SEQ bit 800.
@@ -7279,6 +7305,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
+           (card_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+24u))||
            ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))

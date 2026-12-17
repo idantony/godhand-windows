@@ -103,6 +103,7 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
  put(player->bytes+0x15f4,0x520);
  size_t room_bytes,core_bytes;
  const int west=e->b.work->room==0x105;
+ const int heated=stunned&&!west;
  const uint8_t busy=init->enemies[0x53c];
  C(west||e->b.work->room==0x101);
  uint8_t *room_data=load(disc,west?"st1/r105.dat":"st1/r101.dat",&room_bytes),*core=load(disc,"etc/core.dat",&core_bytes);
@@ -132,9 +133,25 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   put(p+0x5b4,0);memset(p+0x17ca,0,2);put(p+0x3ac,stunned?0:0x9c0);
   m->sequence_time=14;memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){15},4);
   gh_enemy202_hit_call hit={0};uint32_t pc=0;
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc)&&hit.reacted&&
-    (stunned?gh_enemy_r105_kick_fall(enemy):gh_enemy_em27_critical_post(m->b.model))&&
-    (word(p+0x548)>>16)==(stunned?310u:298u));
+  if(heated){
+   init->heat[0x10]=1;put(player->bytes+0x15f4,0x510);
+   put(p+0x548,(227u<<16)|322);put(p+0x17ac,232);put(p+0x17b4,5);
+   for(unsigned bad=0;bad<4;bad++){
+    const gh_actor_motion valid=*m;
+    if(!bad)put(p+0x17ac,231);
+    if(bad==1)put(p+0x17cc,0);
+    if(bad==2)m->original_call.release_previous=0;
+    if(bad==3)m->original_call.candidate_offset++;
+    const gh_game_mt rng=init->random;
+    C(gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&!hit.phase&&
+       (word(p+0x548)>>16)==227&&!memcmp(&rng,&init->random,sizeof(rng)));
+    *m=valid;put(p+0x17ac,232);put(p+0x17cc,0x42ea0000);
+   }
+  }
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,player,heated?5:1,&pc)&&hit.reacted&&
+    (heated?(gh_enemy_em27_triangle_take(enemy,p)&&word(p+0x17ac)==227&&word(p+0x17b4)==12):
+     stunned?gh_enemy_r105_kick_fall(enemy):gh_enemy_em27_critical_post(m->b.model))&&
+    (word(p+0x548)>>16)==(heated?203u:stunned?310u:298u));
   const gh_game_mt before=init->random;
   p[0x570]=65;p[0x571]=1;put(p+0x574,2);
   turn_release_probe release={.pause=1};stamp9_6b_sound_probe audio={.pause=1};
@@ -173,6 +190,10 @@ static void check_card_fall_path(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
   C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elfBytes)&&move.frontier==0x26ef60&&
     word(p+0x2f4)==0x10701&&effect->serial==serial&&audio.calls==2&&release.sentinel_calls==2&&
     !memcmp(&after,&init->random,sizeof(after)));
+  if(heated){
+   C(word(p+0x17ac)==227&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==203);
+   continue;
+  }
   if(side||stunned)check_card_falling_take(disc,enemy,player,elf,elfBytes);
   for(unsigned frame=1;frame<=14;frame++){
    gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
@@ -328,4 +349,5 @@ static void check_card_fall_pair(gh_disc *disc,gh_enemy_actor *enemy,gh_title_pl
 {
  check_card_fall_path(disc,enemy,player,elf,elfBytes,0,0);
  if(enemy->entry.b.work->room==0x105)check_card_fall_path(disc,enemy,player,elf,elfBytes,1,0);
+ else check_card_fall_path(disc,enemy,player,elf,elfBytes,0,1);
 }

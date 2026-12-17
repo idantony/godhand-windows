@@ -267,6 +267,24 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
      case 25:m->sequence_time=(float)frames;memcpy(a+0x41c,&m->sequence_time,4);break;
      case 26:a[0x2f7]=1;break;
     }
+    if(recoil&&trial==2&&sample==33){
+     /* Hold both sounds at the 201 crossing. No damage, pressure or
+      * counter draw may recur when either sound resumes. */
+     gh_enemy202_hit_call charged={0};
+     stamp9_6b_sound_probe cue={.pause=1};m->b.sound_context=&cue;
+     put(a+0x16e8,181);
+     C(gh_enemy202_hit_0020a178(&charged,enemy,player,5,&pc)&&pc==0x2cba48&&charged.phase==40&&
+       cue.calls==1&&!cue.bank&&cue.program==0xf7&&word(a+0x16e8)==201&&(word(a+0x548)>>16)==250);
+     cue.pause=2;
+     C(gh_enemy202_hit_0020a178(&charged,enemy,player,5,&pc)&&pc==0x2cba48&&charged.phase==41&&
+       cue.calls==3&&cue.bank==1&&cue.program==(int16_t)(word(a+0x424)+0x14));
+     cue.pause=0;
+     C(!gh_enemy202_hit_0020a178(&charged,enemy,player,5,&pc)&&charged.phase==5&&cue.calls==4&&
+       !word(a+0x16e8)&&word(a+0x16ec)==300&&(word(a+0x548)>>16)==250&&
+       word(a+0x17b4)==12&&word(a+0x17ac)==274&&!memcmp(&init->random,&before,sizeof(before)));
+     *m=bound;memcpy(a,baseline,sizeof(actor));
+     put(a+0x548,(initial<<16)|322);put(a+0x760,1032904264u);put(a+0x17ac,298);put(a+0x17b4,12);
+    }
     gh_enemy202_hit_call hit={0};
     gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
     if(trial>=5&&trial!=16){
