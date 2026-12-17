@@ -85,7 +85,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  m->original_call.candidate_offset-=4;
- if(street){
+ if(street||(md1&&enemy->entry.b.work->room==0x102)){
   /* A dangling attachment cannot authorize an unarmed retry. */
   put(a+0x708,1);
   C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
@@ -1550,6 +1550,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    check_r105_ground_retake(enemy,&player,rank,0x380,13,0,4,&expected);
    check_r105_ground_retake(enemy,&player,rank,0x388,13,0,4,&expected);
    check_r105_ground_retake(enemy,&player,3,0x380,16,0,0,&expected);
+   /* R102's unarmed MD1 retains both the 100 behavior bit and two
+    * pre-lethal HP until the next Give12 reaches the sampled 380. */
+   const int16_t prior_room=enemy->entry.b.work->room;
+   enemy->entry.b.work->room=0x102;
+   check_r105_ground_retake(enemy,&player,2,0x380,13,0,2,&expected);
+   enemy->entry.b.work->room=prior_room;
   }
   printf("PASS R105 stamp %u %X sampled guard restores power %u, retains timer, retries 7C and resets once\n",stamp,row,power);
   goto release_contact;

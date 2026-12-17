@@ -196,6 +196,22 @@ class ContinueEvidence(unittest.TestCase):
                 check()
             obj[key] = old
 
+        with self.assertRaises(ValueError):
+            CHECK.standing_counter(room, rosters, actors, 1, 85, [request], [result], count=4)
+        for t in range(86, 96):
+            room[t] = dict(room[85], defeats=2 if t < 93 else 3)
+            rosters[t] = dict(rosters[85])
+            actors[t] = dict(actors[85])
+        for t in range(1, 94):
+            hp = [74, 62, 50, 38, 26, 14, 2, 0][min(7, max(0, t - 85))]
+            actors[t][25] = dict(handle=25, stamp=8, room_epoch=4, kind=514, dependency=515, hp=hp)
+            rosters[t]["count"] += 1
+        proof = CHECK.standing_counter(room, rosters, actors, 1, 95, [request], [result], count=4)
+        self.assertEqual((proof["fourth"]["first_absent"], proof["net_defeats"]), (94, 3))
+        actors[88][25]["hp"] = 37
+        with self.assertRaises(ValueError):
+            CHECK.standing_counter(room, rosters, actors, 1, 95, [request], [result], count=4)
+
     def test_held_polls_do_not_substitute_for_an_unread_action(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

@@ -197,11 +197,12 @@ def escape_counter(room, rosters, rows, start, stop, requests, returns, air_hp=N
     return result
 
 
-def standing_counter(room, rosters, rows, start, stop, requests, returns):
+def standing_counter(room, rosters, rows, start, stop, requests, returns, count=3):
     """The standing transformation debits the room on the parent's last hit."""
+    require(count in (3, 4), "unexpected R102 standing route length")
     result, phases, ticks, credits = transformed_counter(
-        room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2])
-    first, parent, third = credits
+        room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2, 8][:count])
+    first, parent, third = credits[:3]
     born = result["spawn"]
     require(all(r["hp"][0][0] == start for r in credits) and
             [hp for _, hp in parent["hp"]] == [74, 62, 50, 38, 26, 23, 19, 15, 11, 5, 2, 0] and
@@ -224,6 +225,13 @@ def standing_counter(room, rosters, rows, start, stop, requests, returns):
             parent["credited"] < money[1][0] < parent["first_absent"] and
             third["credited"] < money[2][0] < third["first_absent"], "wrong street pickup sequence")
     result.update(third=third, money=money)
+    if count == 4:
+        fourth = credits[3]
+        require(fourth["dependency"] == 0x203 and third["first_absent"] < fourth["hp"][1][0] and
+                [v for _, v in fourth["hp"]] == [74, 62, 50, 38, 26, 14, 2, 0] and
+                fourth["hp"][-1][0] < fourth["credited"] and result["net_defeats"] == 3,
+                "wrong fourth opponent or street credit")
+        result.update(fourth=fourth)
     return result
 
 
@@ -663,10 +671,12 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         r103_entry = True
     if r103_entry:
         r102_gate = True
+    if r102_standing is True:
+        r102_standing = 3
     transformed = r102_escape or r102_air or r102_standing
     if transformed:
         require(not (require_first_defeat or r102_order or r102_gate) and
-                sum((r102_escape, r102_air, r102_standing)) == 1, "select one R102 profile")
+                sum((r102_escape, r102_air, bool(r102_standing))) == 1, "select one R102 profile")
     if r102_gate:
         require(not require_first_defeat and not r102_order, "select one R102 profile")
         r102_order = [11, 16, 2, 8, 3, 23]
@@ -879,7 +889,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     if transformed:
         require(walk and walk in room102 and term['room'] == '0102', 'missing R102 entry')
         trace_args = room102, roster102, rows102, walk, last_street, spawned, created
-        escape = standing_counter(*trace_args) if r102_standing else escape_counter(*trace_args, air_hp)
+        escape = (standing_counter(*trace_args, count=r102_standing) if r102_standing
+                  else escape_counter(*trace_args, air_hp))
     if r102_order:
         require(walk and walk in room102, "missing R102 entry for battle")
         credited = credited_defeats(room102, roster102, rows102, walk, last_street, r102_order)
@@ -925,8 +936,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--r102-standing", action="store_true",
-                       help="require the standing transformation, three removals and two pickups")
+    group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4), const=3,
+                       help="require the standing transformation, three or four removals and two pickups")
     group.add_argument("--r102-air", action="store_true",
                        help="require the fall transformation, air counter and the second long strike")
     group.add_argument("--r102-escape", action="store_true",
