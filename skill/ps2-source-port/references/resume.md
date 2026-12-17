@@ -1,5 +1,35 @@
 # God Hand — active native source-port checkpoint
 
+## R100 control branches on bee94aca, 2026-12-18
+
+- In .work/verification/arena-dec15, source1843 and cpu1843 identify
+  the clean source and the retained CPU test binary. All 446 native tests
+  and 11 Windows builds passed in milestone1843.json and windows1843.
+  The 20 optional checks in skipped_checks were outside this run. Read
+  verified-prefixes-1843.json. The independent runs are separate routes.
+  They do not establish another R100 clear or an uninterrupted playthrough.
+  Compare prior / diagnostic / clean labels and first changed scheduler tick.
+  - 1794 / 1804 / 1844 at 14731 plays both lethal critical cues.
+  - 1825 / 1829 / 1845 at 21489 accepts fresh R2 during recovery.
+  - 1830 / 1840 / 1846 at 21388 takes one ten-power wake kick.
+    The distinct 1824 / 1836 input also moved 312 to 302 once at 20369.
+- Use room-controls/r100-prefix-test.py NEW BUILD CAP with a JSON
+  object containing parent (a successful label string), at (scheduler
+  tick) and plan (for example R22.U33.N23). prefix_inputs.py checks
+  the parent build and translates the first sample through the movement
+  counter. For new builds use replay and pad_sha256 with no edits.
+  Failures write stopped.json separately from receipt.json. Use
+  room-controls/verify-r100-prefixes.py to check fixes against both the
+  original stop and a successful diagnostic on the exact same controls.
+- To resume the fight, prefix-1808 defeats stamp 10 and heals at 18974.
+  The four-sample back dodge at 19562 in prefix-1815 avoids the first
+  hit and stamp 18 goes down at 20040. Adapt the turn at 20069 for stamp
+  255. The path in 1818 remained alive at 24495 but did not clear R100.
+  Keep corrected 220 landing behavior. In R101, fixture-north1813A
+  reaches death with no frontier on the last light contact. The 1C7C
+  transition to phase 4 retains the SEQ bit, the ordinary phase 6
+  transition out of 1C90 has inactive collision data.
+
 ## R100 landing and R101 route boundary, 2026-12-18
 
 The private records below are in .work/verification/arena-dec15 under

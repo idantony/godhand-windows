@@ -1,5 +1,31 @@
 # Replay verification
 
+## Branch a physical controller recording
+
+Keep scheduler tick, scene, movement counter and input row separate. A
+constant offset measured before an animation or a transition may change
+afterwards. Use one completed, playable tick. Match its player movement
+counter and health to the pad sample, then find the unique consumed row
+for that counter and room. Check the connected flag, sample and continuity
+of the edited range. Abort on duplicates or gaps. Store the parent trace,
+recording and executable hashes with the edit. Reapplying the original
+controls must reproduce the entire recording byte for byte.
+
+Treat reusing a recording with a new executable as a separate experiment.
+Keep the old failure and new run. Compare every common update up to the
+first changed event, then check what happened next. For a hit, check the
+actual target, health before and after contact, following frame and retry
+behavior. Check the source's attack marker on an action boundary. A phase
+change can precede publication of the last hit. Bytes left in an inactive
+collision slot alone do not establish contact.
+
+For compressed logs or pad files, enable filesystem compression on a new
+empty handle before writing. Check allocated size after flushing, compare
+the readback hash to a normal file and verify that a second create fails.
+Keep hot files on the project SSD. Check space during active development.
+Rotate only known build roots while idle, preserve input and proof files,
+and verify the fresh binaries and tests before archiving old objects.
+
 ## Find the first change before adjusting controls
 
 Collect enemy updates well before an apparent RNG divergence. Compare
