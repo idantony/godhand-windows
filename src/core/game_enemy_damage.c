@@ -4212,19 +4212,24 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
     /* Standing, ordinary unamplified arm only. 431834 selects 20C784.
      * Retries and the post-hit services must see the actual committed loss. */
     const int hp=(int16_t)half(p+0x54a);
-    if(word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08000000u||
-       half(p+0x3ac)||p[0x17bc]!=1||!isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||
+    /* 20C784 keeps the interrupted 69C call until 1101 opens. SEQ80
+     * does not select the amplified, airborne or grounded branches. */
+    const int swing=!recovery&&p[0x17bd]==1&&half(p+0x3ac)==0x80&&word(p+0x16d0)==0x04200002u&&
+        word(p+0x16d4)==0x08000400u&&owned_reaction_invocation(enemy)&&
+        arena_motion_sample(&enemy->motion.motion,p,0x69c,10,5,0x80);
+    if((!swing&&(word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08000000u||half(p+0x3ac)))||
+       p[0x17bc]!=1||!isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||
        number(p+0x1740)>0||number(p+0x1734)>0)return 0;
     if(committed){
         if(word(p+0x2f4)!=0x1101||hp<=0||word(p+0x17ac)!=(uint32_t)hp+10||
            word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u)return 0;
-    }else if(word(p+0x2f4)!=(recovery?0x16c00u:0x10000u)||hp<=10)return 0;
+    }else if(word(p+0x2f4)!=(recovery?0x16c00u:swing?0x11500u:0x10000u)||hp<=10)return 0;
     gh_title_player_view *target=NULL;
     const gh_title_player_view *source=NULL;
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
        gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
        !source->bytes||source->size<0x1944||source->original_vtable214!=0x4479c8||
-       word(source->bytes+0x564)!=(recovery?0x203u:0x200u)||half(source->bytes+0x2f4)!=0x0301||
+       word(source->bytes+0x564)!=(recovery||swing?0x203u:0x200u)||half(source->bytes+0x2f4)!=0x0301||
        (source->bytes[0x2f6]!=1&&source->bytes[0x2f6]!=2)||
        !(word(source->bytes+0x16d0)&0x1000u))return 0;
     const gh_enemy_entry *sender=registered_body_sender(entry,source);
@@ -4812,7 +4817,9 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int twin=body_source&&source_kind==0x204&&entry->request.dependency_kind==0x215;
     const int twin_recoil=twin&&twin_air_recoil(enemy,call,rank,impact);
     const int body_recoil=twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
-        (call->phase?impact:md1_recoil?rank==2:rank==1||(rank==2&&counter_recoil&&word(p+0x2f4)==0x11500u))&&
+        (call->phase?impact:md1_recoil?rank==2:
+          (source_kind==0x204&&half(p+0x3ac)==0x80)?rank==3:
+          rank==1||(rank==2&&counter_recoil&&word(p+0x2f4)==0x11500u))&&
         registered_recoil_take(enemy,call->phase!=0));
     const int recoil = body_recoil || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power)));
