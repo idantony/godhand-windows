@@ -400,7 +400,7 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
                 s->runtime.motion==&enemy->motion.motion&&enemy->entry.object.view.bytes==p&&
                 (gh_actor_motion_bound_em00_recoil(s->runtime.motion)||
                  (enemy->entry.b.work->room==0x101&&(p[0x2f6]==1||p[0x2f6]==2)&&
-                  registered_md1_swing_recoil(s,p)));
+                  (registered_md1_swing_recoil(s,p)||gh_actor_motion_bound_em27_recoil(s->runtime.motion))));
             const int arena=enemy&&s->runtime.entry==&enemy->entry&&enemy->entry.object.view.bytes==p&&
                 s->runtime.motion==&enemy->motion.motion&&gh_actor_motion_bound_arena_recoil(s->runtime.motion);
             if((!transform&&!r103_arena_boss(&enemy->entry)&&!r200_shockwave_recoil_actor(&enemy->entry,p)&&!west&&!em0a&&!live_default&&!arena)||
@@ -498,6 +498,18 @@ static int registered_charge_recoil_entry(const gh_enemy202_move *s,const uint8_
         s->runtime.motion==&s->enemy->motion.motion&&word(p+0x2f4)==0x00000301u&&
         positive_hp(p)&&word(p+0x17b4)==20&&s->damage.effect==0x2f&&
         gh_enemy_registered_charge_body_take(s->enemy);
+}
+
+/* 43E8E8 and 43EAC8 select the MD0 24F958 and 250210 draws.
+ * 20BAD4 can launch a living actor out of its interrupted fall. */
+static int north_exhaustion_recoil(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(half(p+0x2f4)!=0x301||p[0x2f7]||p[0x2f6]>3||word(p+0x17b4)!=5||
+    word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17ac)>half(p+0x548)||
+    !registered_north_exchange(s,p)||invalid_registered_motion_witness(s))return 0;
+ if(!p[0x2f6])return s->damage.effect==0x2a&&s->damage.reacted&&
+    gh_enemy_heat_exhaustion_post(s->enemy,p,s->player);
+ return gh_actor_motion_bound_em27_recoil(s->runtime.motion);
 }
 
 /* The OM361 represented by the native attachment corresponds to +6EC.
@@ -636,7 +648,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
         if(!body->bytes||body->size<0x50||
            (half(body->bytes+0x46)!=0x0f&&
             !(half(body->bytes+0x46)==0x27&&s->damage.effect==0x27)&&
-            !attached&&!exhausted&&!registered_charge_recoil_entry(s,p))||
+            !attached&&!exhausted&&!north_exhaustion_recoil(s,p)&&!registered_charge_recoil_entry(s,p))||
            gh_hitarea_object_last_hit_actor(body,&source)||!source||!source->bytes)
             return stop(s,0x24f788,GH_ACTOR_MOTION_UNSUPPORTED);
         if(exhausted&&(source!=s->player||half(body->bytes+0x46)!=0x2a))
@@ -2096,7 +2108,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int stamp8_square=r100_stamp8_square_front(s,p);
         if(!(registered_air_recovery(s,p)||registered_em00_getup_owner(s,p)||registered_em00_escape_counter_owner(s,p)||((registered_r102_em03_context_owner(s,p)||registered_r102_area11_stun_owner(s,p))&&positive_hp(p)&&half(p+0x2f4)==0x0101&&
              p[0x2f6]<=1&&!p[0x2f7]&&word(p+0x17b4)==3)||registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)||registered_default_zero_hp_fall(s,p)||registered_room363_fall(s,p)||card_fall||registered_em27_strong_front(s,p)||registered_em27_airborne(s,p)||stun||registered_md2_knockdown(s,p)||registered_default_square_reaction(s,p)||registered_em00_shockwave_recoil(s,p)||registered_em0a_heavy_recoil(s,p)||registered_em0a_front_reaction(s,p)||stamp8_square||om307_fall||om307_landing||west_recoil||registered_arena_wall_motion(s,p)||devil||r104||r200_shockwave||r101_box||r101_wave||scenery||gate_guard_stun||gate_em0a_reaction||gate_em0a_blowaway||r200_triangle||
-            em27_combo_front(s,p)||r105_rear_square_call(s,p)||registered_rise_flip_owner(s,p)||registered_charge_recoil_entry(s,p)||swing_recoil||combo_fall||registered_r100_em0a_wall_motion(s,p)||street_md2_wall(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||(p[0x2f5]==0x14&&arena_md2_flip(s,p,0))||side_stun||r101_grenade_knockdown(s->enemy,p)||
+            em27_combo_front(s,p)||r105_rear_square_call(s,p)||registered_rise_flip_owner(s,p)||registered_charge_recoil_entry(s,p)||north_exhaustion_recoil(s,p)||swing_recoil||combo_fall||registered_r100_em0a_wall_motion(s,p)||street_md2_wall(s,p)||registered_em00_wall_motion(s,p)||r200_catapult||arena_boss||boss_getup||wave4_flip||(p[0x2f5]==0x14&&arena_md2_flip(s,p,0))||side_stun||r101_grenade_knockdown(s->enemy,p)||
             ((dependency==0x20a||stamp19||stamp20||r102_em00||r102_em03||arena||arena_em03||
               r102_east_em27(work,p)||r102_area11_em02(work,p))&&p[0x2f5]==0)||
             (r102_em00&&half(p+0x640)==0x10&&!p[0x1650]&&p[0x2f5]==1&&

@@ -473,6 +473,16 @@ static int transform_root_row(const uint8_t *r,unsigned index,unsigned i)
     w(r+4)==(i?0x00c00000u:0x00e00000u)&&!r[0x133]&&r[0x28e]==seeds[i];
 }
 
+/* Emitters already issued from the attack continue to follow the same
+ * registered MD0 after the landing has replaced the flight clip. */
+static int north_recoil_owner(const gh_actor_model *model,const gh_title_player_view *actor,int issuing)
+{
+ if(!model||!model->work||model->work->room!=0x101||!gh_enemy_entry_model_is_placed_em27(model)||
+    actor!=&model->enemy_entry->object.view||!gh_enemy_entry_has_exchange_item(model->enemy_entry))return 0;
+ return !issuing||(model->motion_owner&&model->motion_owner->b.model==model&&
+    gh_actor_motion_bound_em27_recoil(model->motion_owner));
+}
+
 static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
  const gh_title_player_view *actor,uint32_t index,const gh_actor_model *model)
 {
@@ -487,6 +497,7 @@ static gh_effect_status enemy_knockdown(gh_effect_create_call *c,
   const gh_actor_motion *motion=model?model->motion_owner:NULL;
   const int registered=motion&&motion->b.model==model&&
       ((gh_effect_registered_em0a_charge_owner(model,actor)&&gh_actor_motion_registered_em0a_recoil(&motion->b))||
+       north_recoil_owner(model,actor,1)||
        (registered_em00_owner(model,actor)&&gh_actor_motion_registered_em00_recoil(&motion->b))||
        (registered_md1_recoil_owner(model,actor)&&gh_actor_motion_bound_md1_recoil(motion))||
        (model->root.bytes==actor->bytes&&gh_actor_motion_bound_arena_recoil(motion))||
@@ -2658,7 +2669,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    const int r200=b->work->room==0x200&&r200_shockwave_actor(c->request.actor);
    const int west=b->work->room==0x100&&r100_stamp10_recoil_owner(c->request.actor);
     if((!registered_em0a_owner(b->model,c->request.actor)&&!registered_em00_owner(b->model,c->request.actor)&&
-       !registered_md1_recoil_owner(b->model,c->request.actor)&&
+       !registered_md1_recoil_owner(b->model,c->request.actor)&&!north_recoil_owner(b->model,c->request.actor,1)&&
        !transform_recoil_effect_owner(b->model,c->request.actor,1)&&
        b->work->room!=0x103&&!(b->work->room==0x104&&r104_charge_actor(c->request.actor))&&!r200&&!west)||
       c->count!=(dust?1u:2u))return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -4169,6 +4180,7 @@ int gh_effect_knockdown_emitter_is_bound(const gh_effect_emitter_view *v)
        gh_enemy_entry_model_has_registered_resource(v->model);
  const int registered=registered_fall||arena_recoil||(recoil&&(registered_em0a_owner(v->model,v->actor)||
                               registered_em00_owner(v->model,v->actor)||registered_md1_recoil_owner(v->model,v->actor)||
+                              north_recoil_owner(v->model,v->actor,0)||
                               transform_recoil_effect_owner(v->model,v->actor,0)));
  if(recoil&&!registered&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil)return 0;
  if(!registered&&!arena&&!arena_boss&&!r104_boss&&!r200_recoil&&!west_recoil&&(kind!=0x202||

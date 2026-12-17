@@ -632,6 +632,60 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
    C(!gh_effect_create_registered_card_stun_part4_00306900(&fx,&actor->view,live.model));
   }
  }
+ north_activation_packet(raw,&take);
+ /* During the remaining stun, 26F1D8 skips the air counter draw
+  * and 4314C0[2A-1] selects 20BAD4 even though HP is positive. */
+ for(unsigned mirror=0;mirror<2;mirror++)for(unsigned fault=0;fault<8;fault++){
+  init->random=expected;memset(init->heat,0,sizeof(init->heat));put(raw+0x2f4,0x10900);
+  memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x10701);p[0x17c3]=(uint8_t)mirror;
+  const unsigned row=mirror?0x5e8:0x5e0;gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row),
+    word(r.bytes+row+4),0,5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(41u<<16)|322u);put(p+0x54c,0);put(p+0x17ac,fault==2?41:65);put(p+0x17b4,12);
+  put(p+0x16d0,0x04201382);put(p+0x16d4,0x08000000);put(p+0x6ec,0);
+  put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x17cc,fault==3?0:0x42200000);put(p+0x1734,0);put(p+0x1740,0);
+  put(p+0x3ac,fault==4?0x20c:4);m->sequence_time=8;put(p+0x41c,0x41000000);put(p+0x430,0x41100000);
+  put(raw+0x1674,fault==5?0:0x2a);
+  if(fault==1)put(p+0x560,0x3e3);
+  if(fault==6)m->original_call.candidate_offset+=4;
+  if(fault==7)m->original_call.release_previous=0;
+  gh_enemy202_hit_call pulse={0};pc=0;
+  int rc=gh_enemy202_hit_0020a178(&pulse,enemy,&player,5,&pc);
+  if(!!rc!=!!fault)fprintf(stderr,"NORTH_EXIT side%u bad%u pc%X phase%u hp%u state%X\n",
+     mirror,fault,pc,pulse.phase,word(p+0x548)>>16,word(p+0x2f4));
+  if(fault)C(rc&&!pulse.phase&&(word(p+0x548)>>16)==41);
+  else{
+   C(!rc&&pulse.phase==5&&pulse.reacted&&pulse.effect==0x2a&&word(p+0x2f4)==0x301&&
+     word(p+0x17ac)==41&&word(p+0x17b4)==5&&(word(p+0x548)>>16)==36);
+   C(!gh_enemy202_hit_0020a178(&pulse,enemy,&player,5,&pc)&&(word(p+0x548)>>16)==36);
+   put(p+0x16d0,0x04200382);C(gh_enemy_heat_exhaustion_post(enemy,p,&player));
+   put(p+0x16d0,0x04201382);
+   for(unsigned clip=0x548;clip<=0x568;clip+=8){
+    const int land=clip>=0x560;
+    p[0x2f6]=land?2:0;gh_actor_motion_call fly={0};
+    C(!gh_actor_motion_call_open_parameters_002a8578(&fly,m,&mb,word(r.bytes+clip),
+      word(r.bytes+clip+4),0,land?5:2,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&fly)&&fly.complete);
+    if(land)p[0x2f6]=3;
+    C(gh_actor_motion_bound_em27_recoil(m));
+    if(!land)for(unsigned index=4;index<=8;index+=4){
+     gh_effect_create_call trail={0};
+     C(!gh_effect_create_enemy_knockdown_model_002a8608(&trail,&actor->view,index,live.model)&&
+       trail.request.index==index&&trail.configuration_nested_flags==(mirror?0x80:0));
+    }
+    p[0x17c3]^=1;C(!gh_actor_motion_bound_em27_recoil(m));p[0x17c3]^=1;
+    m->original_call.release_previous=0;C(!gh_actor_motion_bound_em27_recoil(m));m->original_call.release_previous=1;
+    m->original_call.candidate_offset+=4;C(!gh_actor_motion_bound_em27_recoil(m));m->original_call.candidate_offset-=4;
+    const uint32_t item=word(p+0x560);put(p+0x560,0x3e3);
+    gh_effect_create_call bad={0};
+    C(!gh_actor_motion_bound_em27_recoil(m)&&
+      gh_effect_create_enemy_knockdown_model_002a8608(&bad,&actor->view,4,live.model)==GH_EFFECT_UNSUPPORTED);
+    put(p+0x560,item);
+   }
+  }
+  C(!memcmp(&init->random,&expected,sizeof(expected)));
+ }
  /* 114120 hits the exchanged MD0 while the grab or combo still owns
   * the last sample. The pressure rise and damage must run only once. */
  north_activation_packet(raw,&take);

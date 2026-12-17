@@ -3612,6 +3612,25 @@ static int back_circle_contact(const gh_enemy_actor *enemy,
         (r103_boss_player_strike_target(enemy,target)||r104_em03_damage_receiver(enemy,target));
 }
 
+/* 1142E0 follows the previous Heat kick. When 20A5DC has only
+ * refreshed 17AC, 17B4 still holds 12. The issued fall remains
+ * bound through 20BAD4 and the 271D7C impact call. */
+static int north_fall_exhaustion(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned action=word(p+0x2f4),hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4);
+ if(!enemy->entry.b.work||enemy->entry.b.work->room!=0x101||!registered_em27_contact_owner(enemy,p)||
+    !gh_enemy_entry_model_is_placed_em27(m->b.model)||!gh_enemy_entry_has_exchange_item(&enemy->entry)||
+    !centered_heat_give(player)||!hp||saved>half(p+0x548)||p[0x17b8]!=2||p[0x17c3]>1||p[0x622]||
+    word(p+0x6ec)||(!em27_mode_behavior(m->b.model,p,0x04201182u)&&
+     !(action==0x301u&&em27_mode_behavior(m->b.model,p,0x04200182u)))||word(p+0x16d4)!=0x08000000u||
+    !isfinite(number(p+0x17cc))||number(p+0x17cc)<=0||!owned_reaction_invocation(enemy)||
+    !arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,2u*p[0x17c3],3,4))return 0;
+ if(power==5)return (action==0x10701u||action==0x301u)&&saved==hp+5u;
+ return action==0x10701u&&power==12&&(saved==hp+24u||(saved==hp&&half(p+0x17ca)==10));
+}
+
 /* 114358..1143A8 publishes the centered box on both PL00 sides. The
  * last skill number can still describe the preceding Triangle attack.
  * The card carrier retains the 24DC38 pair until Move starts again. */
@@ -3665,7 +3684,8 @@ static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
     (word(player->bytes+0x15f4)&0x10u)&&half(body->bytes+0x46)==0x2a&&
     half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5&&
     (registered_default_heat_owner(enemy)||exchanged||registered_md2_exhaustion(enemy,p,player)||
-     (enemy->entry.b.work->room==0x101&&registered_card_exhaustion(enemy,p,player)));
+     (enemy->entry.b.work->room==0x101&&(registered_card_exhaustion(enemy,p,player)||
+       north_fall_exhaustion(enemy,p,player))));
 }
 
 int gh_enemy_md2_activation_reaction(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -3688,7 +3708,8 @@ int gh_enemy_heat_exhaustion_post(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_title_player_view *player)
 {
  return enemy&&enemy->entry.object.view.bytes==p&&
-    registered_heat_exhaustion_contact(enemy,player,0x2a,5)&&word(p+0x2f4)==0x101&&
+    registered_heat_exhaustion_contact(enemy,player,0x2a,5)&&
+    (word(p+0x2f4)==0x101||(word(p+0x2f4)==0x301&&north_fall_exhaustion(enemy,p,player)))&&
     half(p+0x54a)>0&&word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17b4)==5;
 }
 
@@ -7421,8 +7442,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int card_exhaustion=heat_contact&&enemy->entry.b.work->room==0x101&&
         word(p+0x564)==0x227&&word(player->bytes+0x2f4)==0x10900u;
-    if(card_exhaustion&&call->phase<5&&(!rank||rank>2||!(number(p+0x1734)<=0)||
-       !(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||word(p+0x2f4)!=0x10101u||
+    const int falling_exhaustion=card_exhaustion&&rank==5&&north_fall_exhaustion(enemy,p,player);
+    if(card_exhaustion&&call->phase<5&&(!(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
+       (falling_exhaustion?word(p+0x2f4)!=0x10701u:
+        !rank||rank>2||!(number(p+0x17cc)<=0)||word(p+0x2f4)!=0x10101u)||
        (call->phase<2&&(word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+24u))))
         return stop(frontier,0x20a178);
     const int balcony_activation=heat_contact&&half(player->bytes+0x2f4)==0x800&&
@@ -8362,6 +8385,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
         }
         if(heat_contact){
+            /* 20B960 sees SEQ 4. With a positive 17CC, 26F1D8
+             * declines 20DA18 before its roll. 4314C0[2A-1] selects
+             * 20BAD4, which enters 01/03 through 20CA90. */
+            if(rank==5&&flags==4&&word(p+0x2f4)==0x10701u&&word(p+0x17b4)==5&&
+               north_fall_exhaustion(enemy,p,player)){
+                put(p+0x2f4,0x301);call->reacted=1;call->phase=5;
+                return GH_ACTOR_MOTION_OK;
+            }
             /* Depleted HP branches at 20BB40 before 20CAC8. Dispatch
              * 431620[(2A-1)] -> 20BC2C -> 20CA90, with no counter roll. */
             if(!half(p+0x54a)&&(street_heat||(rank==2&&word(p+0x2f4)==0x10101u&&
@@ -9441,8 +9472,9 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
      * final HP delta computed inside 28FB88. */
     const int registered_heat=enemy&&call->effect==0x2a&&body->size>=0x64&&
         !manager_active&&!(half(p+0x3ac)&0x100u)&&!word(player->bytes+0x5fc)&&
-        (word(p+0x2f4)==0x0101u||(word(p+0x2f4)==0x301u&&!half(p+0x54a)&&
-         (registered_md2_exhaustion(enemy,p,player)||street_md2_activation(enemy,player)))||
+        (word(p+0x2f4)==0x0101u||(word(p+0x2f4)==0x301u&&north_fall_exhaustion(enemy,p,player))||
+         (word(p+0x2f4)==0x301u&&!half(p+0x54a)&&
+          (registered_md2_exhaustion(enemy,p,player)||street_md2_activation(enemy,player)))||
          (call->reacted&&word(p+0x2f4)==0x10d01u&&registered_twin_heat_rise(enemy,body,player)))&&
         word(p+0x17b4)==word(body->bytes+0x4c)&&
         half(body->bytes+0x46)==0x2a&&
@@ -9725,6 +9757,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         !p[0x2f6]&&!p[0x2f7]&&init->heat[0x10]&&player->size>=0x15f8&&
         (word(player->bytes+0x15f4)&0x10u);
     const int exhausted_impact=call->effect==0x2a&&(reaction==0x0101||
+        (word(p+0x2f4)==0x301u&&half(p+0x54a)&&north_fall_exhaustion(enemy,p,player))||
         (word(p+0x2f4)==0x301u&&!half(p+0x54a)&&registered_md2_exhaustion(enemy,p,player)))&&
         r103_heat_exhaustion_contact(enemy,player,take_effect,take_power)&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;

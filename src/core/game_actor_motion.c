@@ -279,6 +279,37 @@ int gh_actor_motion_bound_arena_death(const gh_actor_motion *motion)
  return p[0x2f6]<=(state==0x0102?1u:4u)&&bound_resource_rows(motion,0x370,0x388);
 }
 
+static int bound_zero_start_call(const gh_actor_motion *,uint32_t);
+
+/* EM27 uses the MD0 flight rows at 24F958 and landing rows at 250210.
+ * 2740D8 may choose either mirror before the first 24FFAC invocation. */
+static int em27_recoil_resource(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||b->work->room!=0x101||b->model->work!=b->work||
+    !b->model->root.bytes||b->model->root.size<=0x17c3||!b->resource||b->resource_bytes<0x570||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(half(p+0x2f4)!=0x301||p[0x2f7]||p[0x2f6]>3||p[0x17c3]>1||
+    rd(p+0x564)!=0x227||rd(p+0x6ec)||!half(p+0x54a)||rd(p+0x17b4)!=5||
+    rd(p+0x17ac)!=half(p+0x54a)+5u||rd(p+0x17ac)>half(p+0x548)||
+    !gh_enemy_entry_model_is_placed_em27(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ return e->resource.file_extent_known&&e->resource.file_extent<=e->resource.size&&
+    gh_enemy_entry_has_exchange_item(e)&&e->resource.bytes==b->resource&&
+    e->resource.file_extent==b->resource_bytes;
+}
+
+int gh_actor_motion_bound_em27_recoil(const gh_actor_motion *motion)
+{
+ if(!motion||!em27_recoil_resource(&motion->b))return 0;
+ const uint8_t *p=motion->b.model->root.bytes;
+ const int landing=p[0x2f6]==3;
+ return (p[0x2f6]||(rd(p+0x16d0)&0x1000u))&&
+    bound_resource_rows(motion,landing?0x560:0x548,landing?0x568:0x558)&&
+    bound_zero_start_call(motion,landing?5:2)&&motion->flags==2u*p[0x17c3];
+}
+
 int gh_actor_motion_bound_em00_recoil(const gh_actor_motion *motion)
 {
  if(!motion||!registered_em00_recoil_resource(&motion->b)||
@@ -330,7 +361,6 @@ int gh_actor_motion_registered_card_air(const gh_actor_motion_bindings *b)
     !rd(p+0x704)&&!rd(p+0x708)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738);
 }
 
-static int bound_zero_start_call(const gh_actor_motion *,uint32_t);
 
 static int bound_default_air(const gh_actor_motion *motion)
 {
@@ -703,6 +733,13 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
  if(!entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size||
     b->work!=entry->b.work||b->resource!=entry->resource.bytes||
     b->resource_bytes!=entry->resource.file_extent||rd(p+0x564)!=0x227||!p[0x17c3])return 0;
+ if(half(p+0x2f4)==0x301&&em27_recoil_resource(b)){
+  const int landing=p[0x2f6]==2;
+  if((p[0x2f6]&&!landing)||blend!=(landing?5u:2u))return 0;
+  for(size_t row=landing?0x560:0x548;row<=(landing?0x568u:0x558u);row+=8)
+   if(motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4))return 1;
+  return 0;
+ }
  if(half(p+0x2f4)==0x0800&&blend==5){
   for(size_t row=0xdc;row<=0xe4;row+=8)
    if(span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&
