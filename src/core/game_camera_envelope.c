@@ -94,8 +94,13 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
          word(target.bytes+0x1648)==0x200&&word(target.bytes+0x164c)==1&&
          enemy_camera_method(targets,&target));
     }
+    /* Both transformed variants use 275978's F0 copy. The R101
+     * rank-five spawn retains its alternate dependency and transform flag. */
     const int devil=kind==0x220&&enemy_camera_method(targets,&target)&&
-        word(target.bytes+0x564)==0x220&&(word(target.bytes+0x640)&0xffffu)==0xff;
+        (word(target.bytes+0x640)&0xffffu)==0xff&&
+        (word(target.bytes+0x564)==0x220||
+         (word(target.bytes+0x564)==0x221&&word(target.bytes+0x1644)==0x01000000u&&
+          s->player_model&&s->player_model->work&&s->player_model->work->room==0x101));
     /* The original camera reads 275978 through the same target vtable for EM03. */
     const int r104=kind==0x203&&s->player_model&&s->player_model->work&&
        s->player_model->work->room==0x104&&target.size>0x1651&&

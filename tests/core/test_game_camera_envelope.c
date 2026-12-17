@@ -27,26 +27,33 @@ static void camera_devil_position_fixture(const uint8_t *elf,size_t elf_bytes)
  put(player_bytes+0x640,265);
  put(actor+0x2fc,0x2200000);
  store(target.alias_f0+4,2.f);
- for(unsigned variant=0;variant<6;++variant){
+ gh_boot_work work={0};
+ gh_actor_model model={.work=&work,.root=player};
+ for(unsigned variant=0;variant<13;++variant){
+  const int alternate=variant>=6,distant=variant==1||variant==7;
   gh_game_pl_camera camera={.policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE};
   put(camera.fields+0x51c,1);
   gh_camera_follow follow={.bound=1,.stage=6,.camera=&camera,.player=&player};
   gh_camera_envelope envelope={.loaded=1,.smoothing=.9f};
   uint32_t pc=0;
-  store(target.alias_f0,variant==1?4.f:1.f);
-  put(actor+0x214,variant==2?0:0x4479c8);
-  put(actor+0x564,variant==3?0x221:0x220);
-  put(actor+0x640,variant==4?1:0xff);
-  bindings.elf_bytes=variant==5?51:elf_bytes;
+  work.room=variant==9?0x100:0x101;
+  if(alternate)C(!gh_game_camera_envelope_bind_model(&envelope,&model));
+  store(target.alias_f0,distant?4.f:1.f);
+  put(actor+0x214,variant==2||variant==10?0:0x4479c8);
+  put(actor+0x564,variant==3||alternate?0x221:0x220);
+  put(actor+0x1644,alternate&&variant!=8?0x01000000u:0);
+  put(actor+0x640,variant==4||variant==11?1:0xff);
+  bindings.elf_bytes=variant==5||variant==12?51:elf_bytes;
   store(actor+0x1680,-99.f);
   gh_camera_status status=gh_game_camera_finish_follow_target_00139c88(
       &envelope,&follow,&bindings,NULL,NULL,&pc);
-  if(variant>=2){
+  if((variant>=2&&variant<6)||variant>=8){
    C(status==GH_CAMERA_UNSUPPORTED&&pc==0x13a73c&&envelope.stage==1);
    C(number(actor+0x1680)==-99.f);
    uint32_t fov=word(camera.fields+0x250);
    put(actor+0x214,0x4479c8);
-   put(actor+0x564,0x220);
+   put(actor+0x564,alternate?0x221:0x220);
+   if(alternate){work.room=0x101;put(actor+0x1644,0x01000000u);}
    put(actor+0x640,0xff);
    bindings.elf_bytes=elf_bytes;
    status=gh_game_camera_finish_follow_target_00139c88(&envelope,&follow,&bindings,NULL,NULL,&pc);
@@ -54,7 +61,7 @@ static void camera_devil_position_fixture(const uint8_t *elf,size_t elf_bytes)
   }
   C(!status&&!pc&&!envelope.stage&&!follow.stage);
   C(!memcmp(actor+0x1680,target.alias_f0,12));
-  C(number(camera.fields+0x510)==(variant==1?0.f:1.f));
+  C(number(camera.fields+0x510)==(distant?0.f:1.f));
  }
 }
 int main(int argc,char**argv){C(argc==2);gh_disc*d;size_t i;gh_disc_entry e;C(!gh_disc_open(argv[1],&d)&&!gh_disc_find(d,"st1/r100.dat",&i)&&!gh_disc_entry_at(d,i,&e));uint8_t*raw=malloc((size_t)e.size);size_t en=(size_t)gh_disc_boot_elf_size(d);uint8_t*elf=malloc(en);C(raw&&elf&&!gh_disc_read(d,i,0,raw,(size_t)e.size)&&!gh_disc_read_boot_elf(d,0,elf,en));size_t pl_index;gh_disc_entry pl_file;C(!gh_disc_find(d,"pl/pl00.dat",&pl_index)&&!gh_disc_entry_at(d,pl_index,&pl_file));uint8_t*pl_raw=malloc((size_t)pl_file.size);C(pl_raw&&!gh_disc_read(d,pl_index,0,pl_raw,(size_t)pl_file.size));gh_disc_close(d);camera_object_position_fixture(elf,en);gh_bundle room;C(!gh_bundle_open(raw,(size_t)e.size,&room));gh_game_scene_tables tables={0};C(!gh_scene_actors_0012e670(&tables,&room));
