@@ -73,7 +73,7 @@ def check_continue(menu, samples, arrival, walk):
 def credited_defeats(room, rosters, actors, start, stop, order, *, gate_flags=True, child_handle=None):
     """Match the R102 room counter to living actors, zero HP and actual removal."""
     require(order and len(set(order)) == len(order), "ambiguous R102 defeat order")
-    require(child_handle is None or child_handle > 0 and order[-1] == 255, "invalid transformed target")
+    require(child_handle is None or child_handle > 0 and 255 in order, "invalid transformed target")
     epoch = room[start]["epoch"]
     require(epoch > 0 and room[start]["defeats"] == 0, "wrong R102 entry")
     targets = {}
@@ -135,7 +135,7 @@ def transformed_counter(room, rosters, rows, start, stop, requests, returns, *, 
         children[t] = current[0]
     require(children, "missing escape transformation")
     born = min(children)
-    retiring = order[-1] == 255
+    retiring = 255 in order
     last = max(children)
     require(start < born < stop and len(children) == last - born + 1 and (last < stop if retiring else last == stop),
             "interrupted transformed actor")
@@ -313,9 +313,9 @@ def street_activation(rows, rosters, child, player_hp, pickup):
 
 def standing_counter(room, rosters, rows, start, stop, requests, returns, count=3, player_hp=None, guard=False):
     """The standing transformation debits the room on the parent's last hit."""
-    require(count in (3, 4, 5, 6) and (not guard or count == 5), "unexpected R102 standing route length")
+    require(count in (3, 4, 5, 6, 7) and (not guard or count == 5), "unexpected R102 standing route length")
     result, phases, ticks, credits = transformed_counter(
-        room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2, 8, 3, 255][:count])
+        room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2, 8, 3, 255, 4][:count])
     first, parent, third = credits[:3]
     born = result["spawn"]
     require(all(r["hp"][0][0] == start for r in credits[:5]) and
@@ -335,7 +335,7 @@ def standing_counter(room, rosters, rows, start, stop, requests, returns, count=
         amount = rosters[t]["resources"]["save"]["money"]
         if not money or money[-1][1] != amount:
             money.append([t, amount])
-    expected_money = [2700, 2900, 3100] + ([5100] if count == 6 else [])
+    expected_money = [2700, 2900, 3100] + ([5100] if count >= 6 else []) + ([5400] if count == 7 else [])
     require([v for _, v in money] == expected_money and
             parent["credited"] < money[1][0] < parent["first_absent"] and
             third["credited"] < money[2][0] < third["first_absent"], "wrong street pickup sequence")
@@ -351,20 +351,30 @@ def standing_counter(room, rosters, rows, start, stop, requests, returns, count=
         fifth = credits[4]
         require(fifth["dependency"] == 0x200 and
                 [v for _, v in fifth["hp"]] == [74, 62, 50, 38, 26, 14, 2, 0] and
-                [v for _, v in result["hp"][5:8]] == [283, 271, 259] and (guard or count == 6 or len(result["hp"]) == 8) and
+                [v for _, v in result["hp"][5:8]] == [283, 271, 259] and (guard or count >= 6 or len(result["hp"]) == 8) and
                 fourth["first_absent"] < result["hp"][5][0] < result["hp"][7][0] < fifth["hp"][1][0] and
                 fifth["hp"][-1][0] < fifth["credited"], "wrong interrupted sweep or fifth credit")
-        require(player_hp and len(player_hp) == (3 if count == 6 else 2) and player_hp[0] == [start, 1] and
+        require(player_hp and len(player_hp) == (3 if count >= 6 else 2) and player_hp[0] == [start, 1] and
                 player_hp[1][1] == 21 and fifth["first_absent"] < player_hp[1][0] <= stop,
                 "missing post-removal recovery")
         result.update(fifth=fifth, player_hp=player_hp)
-        if count == 6:
+        if count >= 6:
             sixth = credits[5]
             require(sixth["handle"] == result["child"] and sixth["hp"] == result["hp"] and
                     sixth["hp"][0][0] == born and player_hp[1][0] < sixth["hp"][8][0],
                     "wrong transformation history")
-            result["activation"] = street_activation(rows, rosters, sixth, player_hp, money[-1][0])
+            result["activation"] = street_activation(rows, rosters, sixth, player_hp, money[3][0])
             result["sixth"] = sixth
+        if count == 7:
+            seventh = credits[6]
+            require(seventh["dependency"] == 0x227 and seventh["hp"][0] == [start, 322]
+                    and seventh["credited"] < money[4][0] < seventh["first_absent"]
+                    and money[3][0] < seventh["hp"][1][0] and seventh["hp"][-1][0] < seventh["credited"]
+                    and [v for _, v in seventh["hp"]] == [
+                        322, 310, 307, 301, 297, 293, 287, 275, 263, 251, 239, 227, 215, 203, 191,
+                        179, 167, 143, 131, 119, 107, 83, 71, 59, 47, 35, 23, 11, 0],
+                    "wrong released opponent or lethal kick")
+            result["seventh"] = seventh
         if guard:
             result["guard_response"] = guard_after_recoil(rows, result["child"], result["hp"][8:], player_hp[1][0], stop)
     return result
@@ -377,12 +387,19 @@ def first_defeat(room, rosters, actors, start, stop):
     return result
 
 
-def check_street_gate(events, room, actors, samples, credits, stop):
+def check_street_gate(events, room, actors, samples, credits, stop, *, transformed=False):
     """New Game trace. The stage task finishes while the panels still move."""
-    require(len(credits) == 6 and events and events[0]["event"] == "trigger", "missing gate trigger")
+    require(len(credits) == (7 if transformed else 6) and events and events[0]["event"] == "trigger",
+            "missing gate trigger")
+    if transformed:
+        require([c["stamp"] for c in credits] == [11, 16, 2, 8, 3, 255, 4] and
+                credits[-1]["first_absent"] < events[0]["frame_clock"], "missing transformed gate credits")
     trigger = events[0]
     t = trigger["frame_clock"]
-    end = t + 51
+    # The newly scheduled split runs in the same tick on the standing
+    # transformation route. The original six-opponent trace starts one tick later.
+    begin = t if transformed else t + 1
+    end = begin + 50
     state = trigger["player_state"]
     require(trigger["player15f4"] & 0x400 or (state & 0xff) == 0 and (state >> 8 & 0xff) < 4,
             "invalid player state at gate")
@@ -395,11 +412,11 @@ def check_street_gate(events, room, actors, samples, credits, stop):
             and all(room[i]["door_bit29"] for i in range(t, stop + 1)), "unverified gate transition")
     arrivals = {25: 0x202, 26: 0x203, 10: 0x200, 19: 0x20a, 63: 0x2ad}
     expected = [("trigger", t), ("split_task_started", t)] + [("stamp_set", t)] * len(arrivals)
-    expected += [(event, t + 1) for event in ("split_begin", "collision_disabled", "panels_begin")]
+    expected += [(event, begin) for event in ("split_begin", "collision_disabled", "panels_begin")]
     for step in range(1, 51):
         if step == 45:
             expected.append(("gate_end", t + 44))
-        expected.append(("panels_move", t + step))
+        expected.append(("panels_move", begin + step - 1))
     expected += [(event, end) for event in ("panels_end", "retire_mark", "split_end")]
     require([(e["event"], e["frame_clock"]) for e in events] == expected
             and all(e["room_epoch"] == room[t]["epoch"] and e["pc"] == e["result"] == 0
@@ -867,7 +884,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     trace = hashlib.sha256()
     ticks, rosters, rows = {}, {}, defaultdict(dict)
     room102, roster102, rows102 = {}, {}, defaultdict(dict)
-    street_hp = [] if r102_air or r102_standing in (5, 6) else None
+    street_hp = [] if r102_air or r102_standing in (5, 6, 7) else None
     spawned, created, gate_events = [], [], []
     pads, offset = 0, 0
     with (folder / "stderr.log").open("rb") as stream:
@@ -882,7 +899,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                 if prompt["command"] >= 0:
                     selections.append(prompt)
                 continue
-            if r102_gate and tag == b"QA_R102_GATE_TRACE":
+            if (r102_gate or r102_standing == 7) and tag == b"QA_R102_GATE_TRACE":
                 gate_events.append(json.loads(payload))
                 continue
             if tag in (b"QA_TRANSFORM_REQUEST", b"QA_TRANSFORM_FACTORY_RETURN"):
@@ -1021,7 +1038,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     require(len(wallet) >= 2 and wallet[-1][0] > actors[255]["last"]
             and wallet[-1][1] - wallet[-2][1] == 2000, "missing currency increase after removal")
     if transfer:
-        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (2400 if r102_standing == 6 else 400 if r102_standing else 1500 if r103_clear else 700 if r103_twin_hits else 500 if r103_eight else 0)
+        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (2700 if r102_standing == 7 else 2400 if r102_standing == 6 else 400 if r102_standing else 1500 if r103_clear else 700 if r103_twin_hits else 500 if r103_eight else 0)
                 and (onward or pads == consumed), "missing R002 arrival, money or controls")
     if onward:
         require(walk, "missing R102 arrival")
@@ -1035,13 +1052,18 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
         if r102_armed or r102_stun:
             check = exchanged_guard if r102_armed else exchanged_stun
             escape["exchanged"] = check(rows102, escape["activation"]["pickup"], last_street)
+    if r102_standing == 7:
+        credited = [escape[k] for k in ("first", "parent", "third", "fourth", "fifth", "sixth", "seventh")]
     if r102_order:
         require(walk and walk in room102, "missing R102 entry for battle")
         credited = credited_defeats(room102, roster102, rows102, walk, last_street, r102_order)
     if require_first_defeat:
         require(walk and walk in room102, "missing R102 entry for battle")
         defeat = first_defeat(room102, roster102, rows102, walk, stop)
-    gate = check_street_gate(gate_events, room102, rows102, samples, credited, last_street) if r102_gate else None
+    gate = None
+    if r102_gate or r102_standing == 7:
+        gate = check_street_gate(gate_events, room102, rows102, samples, credited, last_street,
+                                 transformed=r102_standing == 7)
     entry = wave = None
     if r103_entry:
         require(arena and arena in rosters103, "missing R103 arrival")
@@ -1086,8 +1108,8 @@ if __name__ == "__main__":
                        help="require six removals, the 2000 G pickup and the exchanged opponent's two counters and parry")
     group.add_argument("--r102-guard", action="store_true",
                        help="continue past five removals and healing through the EM20 guard and evasion")
-    group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4, 5, 6), const=3,
-                       help="require the standing transformation, three to six removals and matching pickups")
+    group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4, 5, 6, 7), const=3,
+                       help="require the standing transformation, three to seven removals, pickups and the gate after seven")
     group.add_argument("--r102-air", action="store_true",
                        help="require the fall transformation, air counter and the second long strike")
     group.add_argument("--r102-escape", action="store_true",

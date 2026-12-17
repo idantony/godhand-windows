@@ -273,6 +273,35 @@ class ContinueEvidence(unittest.TestCase):
         rosters[534]["count"] = 1
         with self.assertRaises(ValueError):
             six()
+        actors[534] = {}
+        rosters[534]["count"] = 0
+
+        # The transformed child retired before the final opponent. Its
+        # registration still debits one credit through the last pickup.
+        health = [322, 310, 307, 301, 297, 293, 287, 275, 263, 251, 239, 227, 215, 203, 191,
+                  179, 167, 143, 131, 119, 107, 83, 71, 59, 47, 35, 23, 11, 0]
+        for t in range(535, 570):
+            actors[t] = {}
+            room[t] = dict(room[534], defeats=5 if t < 564 else 6)
+            rosters[t] = dict(room_epoch=4, status=0, count=0,
+                              resources=dict(save=dict(money=5100 if t < 566 else 5400)))
+        for t in range(1, 568):
+            actors[t][41] = dict(handle=41, stamp=4, kind=0x202, dependency=0x227, room_epoch=4,
+                                 hp=health[max(0, min(t - 534, len(health) - 1))])
+            rosters[t]["count"] += 1
+
+        def seven():
+            return CHECK.standing_counter(room, rosters, actors, 1, 569, [request], [result],
+                                          count=7, player_hp=recovery + [[440, 3]])
+
+        proof = seven()
+        self.assertEqual((proof["seventh"]["first_absent"], proof["net_defeats"]), (568, 6))
+        for obj, key, bad in ((actors[560][41], "hp", 22), (actors[563][41], "dependency", 0x200),
+                              (rosters[566]["resources"]["save"], "money", 5500), (room[565], "defeats", 5)):
+            old, obj[key] = obj[key], bad
+            with self.assertRaises(ValueError):
+                seven()
+            obj[key] = old
 
     def test_stun_requires_every_loop_sample_and_both_kick_pairs(self):
         steps = [(0, 322), (1, 310), (2, 307), (3, 301), (4, 297), (5, 293), (6, 287),
@@ -701,6 +730,24 @@ class StreetGateEvidence(unittest.TestCase):
     def check(self):
         return CHECK.check_street_gate(self.events, self.room, self.actors, self.pads,
                                        [dict(credited=t) for t in range(10, 16)], 72)
+
+    def test_transformed_gate_split_runs_in_trigger_tick(self):
+        credits = [dict(stamp=stamp, credited=i+1, first_absent=i+2)
+                   for i, stamp in enumerate([11, 16, 2, 8, 3, 255, 4])]
+        def check():
+            return CHECK.check_street_gate(self.events, self.room, self.actors, self.pads,
+                                           credits, 72, transformed=True)
+        with self.assertRaises(ValueError):
+            check()
+        for event in self.events[7:]:
+            if event["event"] != "gate_end":
+                event["frame_clock"] -= 1
+        self.assertEqual(check()["panels_complete"], 70)
+        with self.assertRaises(ValueError):
+            self.check()
+        credits[-1]["first_absent"] = 20
+        with self.assertRaises(ValueError):
+            check()
 
     def test_completed_gate_requires_both_tasks_and_every_panel_step(self):
         self.assertEqual(self.check()["panels_complete"], 71)
