@@ -5547,12 +5547,15 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     /* 223418 latches the first active sample of the 1B24 combo.
      * 5FC stays set between punches even after the Give closes. */
     if(combo&&!stamp&&strike&&!latched)return 0;
-    /* The fast 18C sequence and the normal 144 jab can both set
-     * SEQ1. Only the former has the active Give on this unheated Take. */
+    /* The first SEQ1 sample of the normal 144 jab can be observed
+     * on either side of publishing the outgoing Give. Retain the
+     * interrupted motion and validate the SEQ below in both cases. */
     unsigned variant=0;
     const gh_em27_short_attack *swing=strike&&!thrust&&word(p+0x2f4)==0x11500u?
         gh_twin_short_pair(m,&variant):NULL;
-    const int active_give=strike&&(latched||(swing&&(heated||(variant&&swing->row==0x18c))));
+    const int jab_give=swing&&!variant&&swing->row==0x144&&half(p+0x3ac)==0x941&&
+        (word(p+0x16d0)&0x100000u);
+    const int active_give=strike&&(latched||(swing&&(heated||jab_give||(variant&&swing->row==0x18c))));
     if(!(gh_twin_recovery_flags(m,p,word(p+0x16d0)&~(combo&&stamp?0x100000u:0u),
             engaged||active_give?0x04300002u:0x04200002u)&&
         word(p+0x16d4)==(engaged||latched||(combo&&stamp)?0x08001000u:0x08001400u)&&
@@ -7039,7 +7042,9 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     gh_actor_motion_twin_death_sample(m,p);
  if(word(p+0x2f4)==0x000d3c00u)return !grounded&&behavior==0x04300002u&&
     word(p+0x16d4)==0x08001004u&&gh_actor_motion_twin_flank_sample(m,p);
- if(word(p+0x16d4)!=0x08001000u||m->flags!=2*mirror)return 0;
+ /* An interrupted turn can retain bit zero through the original
+  * front stun, fall, follow-up and get-up. The 20B630 rolls ignore it. */
+ if((word(p+0x16d4)&~(landed?0u:1u))!=0x08001000u||m->flags!=2*mirror)return 0;
  if(getup)return m->blend_frames==10&&gh_twin_rise_contact(m,p,behavior);
  return word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u)&&
     gh_twin_recovery_flags(m,p,behavior&~0x80u,0x04201002u)&&m->blend_frames==5&&

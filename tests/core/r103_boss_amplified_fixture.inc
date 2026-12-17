@@ -98,6 +98,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {0x1b24,15,0x900,424},{0x138,46,0x9c0,462},
         {0x1b24,28,0x900,459},
         {0x19c,17,0x902,513},
+        /* The ordinary jab can publish Give before the incoming kick. */
+        {0x144,22,0x941,287},
         /* heat50/late tick 6882: crossed strikes, player enters 0002p1. */
         {0x1ac,28,0x902,196},
         /* finish52/back at 7004. Give12 hits the last four HP before
@@ -149,6 +151,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         const int high=trial>=HIGH&&trial<STUN;
         const unsigned index=high?(trial-HIGH)/2:0;
         float next=0;
+        int active_jab=0;
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
         memcpy(body->bytes+0x4c,&(uint32_t){trial==1?11:12},4);
@@ -211,6 +214,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
             memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
+            if(!high&&row==0x144&&test.hp==287){
+                active_jab=1;
+                memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+            }
             if(row==0x1b24&&!high&&sample==28){
                 /* Activation interrupts the retained 1600 before the next
                  * punch. Only the cue is amplified, including on retry. */
@@ -339,7 +346,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         const int normal_heat_jab=heated&&!high&&trial>=ATTACK&&trial<HIGH&&attacks[(trial-ATTACK)/2].row==0x19c;
         const int stunned_front=trial>=STUN&&m->blend_frames==2;
         const unsigned rank=high?fast[index].rank:
-            (normal_heat_jab||stunned_front||(word(p+0x2f4)==0x11600&&stamp))?3:thrust?2:1;
+            (normal_heat_jab||stunned_front||(word(p+0x2f4)==0x11600&&stamp))?3:(thrust||active_jab)?2:1;
         if(heated&&high&&fast[index].hit.row==0x12c){
             gh_enemy202_hit_call reject={0};
             const gh_game_mt before=init->random;

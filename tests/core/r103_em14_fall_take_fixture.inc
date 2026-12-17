@@ -215,6 +215,16 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                         !memcmp(&expected,&init->random,sizeof(expected)));
                 }
                 memset(p+0x16e8,0,4);
+                if(rank==2){
+                    /* The turn flag can survive a get-up or airborne
+                     * interruption. Bit one remains outside that path. */
+                    p[0x16d4]|=3;
+                    gh_enemy202_hit_call rejected={0};memcpy(pre,p,n);
+                    CHECK(gh_enemy202_hit_0020a178(&rejected,enemy,&player,rank,&pc)&&
+                        pc==0x20a7e0&&!rejected.phase&&!memcmp(pre,p,n)&&
+                        !memcmp(&expected,&init->random,sizeof(expected)));
+                    p[0x16d4]^=2;
+                }
             }
             if(trial==1)body->bytes[0x44]++;
             if(trial==2)body->bytes[0x4c]++;
