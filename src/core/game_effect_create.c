@@ -1677,11 +1677,12 @@ const uint8_t *gh_effect_registered_em27_long_record(const gh_actor_model *model
  return sampled_em27_record(model,actor,gh_effect_registered_em27_long_source(model,actor));
 }
 
-const uint8_t *gh_effect_registered_em27_short_record(const gh_actor_model *model,
+const uint8_t *gh_effect_registered_em27_short_source(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
  const int twin=registered_boss_stun_actor(model,actor);
- if((!twin&&((!gh_enemy_entry_model_is_r105_em27(model)&&!gh_enemy_entry_model_is_r103_balcony(model))||
+ const int alternate=gh_enemy_entry_model_is_r103_balcony(model)||gh_effect_registered_r101_em27_short_owner(model,actor);
+ if((!twin&&((!gh_enemy_entry_model_is_r105_em27(model)&&!alternate)||
     !linked_md0_owner(model,actor)))||w(actor->bytes+0x2f4)!=0x11500)return NULL;
  /* Validate the actual retained pair before looking up the frame-zero effect. */
  const gh_actor_motion *m=model->motion_owner;
@@ -1690,9 +1691,15 @@ const uint8_t *gh_effect_registered_em27_short_record(const gh_actor_model *mode
  unsigned variant;
  const gh_em27_short_attack *r=gh_em27_short_pair(resource->bytes,resource->file_extent,
     m->motion.offset,m->sequence_offset,&variant);
- if(!r||!r->effect[variant]||(twin?!variant:(variant&&!gh_enemy_entry_model_is_r103_balcony(model))))return NULL;
+ if(!r||!r->effect[variant]||(twin?!variant:(variant&&!alternate)))return NULL;
  const uint8_t *record=own_attack_record(model,r->row,10,r->effect[variant]);
- return sampled_em27_record(model,actor,record);
+ return record&&!record[6]&&!record[11]?record:NULL;
+}
+
+const uint8_t *gh_effect_registered_em27_short_record(const gh_actor_model *model,
+ const gh_title_player_view *actor)
+{
+ return sampled_em27_record(model,actor,gh_effect_registered_em27_short_source(model,actor));
 }
 
 static int registered_attack_request(const gh_actor_model *model,
@@ -1706,6 +1713,7 @@ static int registered_attack_request(const gh_actor_model *model,
   * original invocation only at emission, before EST takes ownership. */
  if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&
     (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model)||
+     gh_effect_registered_r101_em27_short_owner(model,actor)||
      ((member==0x46||member==0x5a)&&registered_boss_stun_actor(model,actor)))){
   const uint8_t *record=gh_effect_registered_em27_short_record(model,actor);
   return record&&record[8]==member;
@@ -3263,7 +3271,8 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
  /* The same registered EM27 owns the four-, six- and eleven-row attacks
   * even after its motion changes. */
  if((member==0x31||member==0x2c||member==0x2b||
-     ((member==0x46||member==0x5a)&&gh_enemy_entry_model_is_r103_balcony(model)))&&
+     ((member==0x46||member==0x5a)&&(gh_enemy_entry_model_is_r103_balcony(model)||
+       gh_effect_registered_r101_em27_short_owner(model,actor))))&&
     linked_md0_owner(model,actor))return 1;
  if((member==0x46||member==0x5a)&&registered_boss_stun_actor(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;

@@ -1870,6 +1870,15 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
        motion->motion.bytes!=resource->bytes||motion->motion.size!=resource->file_extent)return 0;
     /* 21ADA0/21ADA8 replace the short pair with 6B8/6C0 for EM27. */
+    /* The card carrier can issue either short attack sequence. Authenticate
+     * 14C/1A4 at the sampled frame before handing off to the EST owner. */
+    if(r101_short&&resource->file_extent>=0x1a8&&
+       (motion->motion.offset==word(resource->bytes+0x144)||motion->motion.offset==word(resource->bytes+0x19c))){
+        *effect_record=half(actor+0x3ae)?
+            gh_effect_registered_em27_short_record(motion->b.model,&entry->object.view):
+            gh_effect_registered_em27_short_source(motion->b.model,&entry->object.view);
+        return *effect_record!=NULL;
+    }
     if((r101_short||east27)&&motion->motion.offset==word(resource->bytes+0x6b8)){
         *effect_record=gh_effect_registered_em27_long_record(motion->b.model,&entry->object.view);
         return *effect_record!=NULL;
@@ -10887,9 +10896,9 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
      * profile1 Give as its authenticated four-row short trail. */
     const int r101_card_short=profile==1&&
         gh_effect_registered_r101_em27_short_owner(owned_model,&runtime->entry->object.view)&&
-        registered_attack_sequence(s,&r101_short_record)&&
-        runtime->motion->motion.offset==word(runtime->entry->resource.bytes+0x144)&&
-        runtime->motion->sequence_offset==word(runtime->entry->resource.bytes+0x148)&&
+        s->pending_ai_pc==0x21a538&&runtime->motion==owned_model->motion_owner&&
+        (r101_short_record=gh_effect_registered_em27_short_source(owned_model,&runtime->entry->object.view))&&
+        (r101_short_record[8]==0x2c||r101_short_record[8]==0x5a)&&
         word(p+params+4)==20&&word(p+params+8)==0x37&&
         word(p+params+12)==UINT32_MAX&&!cue;
     const int balcony_short=profile==1&&s->pending_ai_pc==0x21a538&&

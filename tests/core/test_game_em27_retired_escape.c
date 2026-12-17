@@ -588,7 +588,9 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   * enters the existing6C branch without consuming another MT word. */
  gh_actor_motion *short_motion=&candidate->motion.motion;
  for(unsigned attack_row=0;attack_row<15;++attack_row){
- const int reaction=attack_row==5||attack_row==6,counter=attack_row==7,evade=attack_row==8||attack_row==9,grab_attempt=attack_row==10,flip=attack_row>=11,mirror=attack_row>=13,completed=reaction||counter||evade||grab_attempt||flip;
+ /* Row 144 retains the 21A538 C1 even after its effect queue drains. */
+ const int strike=attack_row==0;
+ const int reaction=attack_row==5||attack_row==6,counter=attack_row==7,evade=attack_row==8||attack_row==9,grab_attempt=attack_row==10,flip=attack_row>=11,mirror=attack_row>=13,completed=strike||reaction||counter||evade||grab_attempt||flip;
  const unsigned original_row=flip?(attack_row&1u?0x618:0x620):grab_attempt?0x50c:evade?0xec:counter?0x3a4:reaction?(attack_row==5?0x2e0:0x2e8):attack_row==4?0xb8:attack_row==3?0x150:attack_row==2?0x518:attack_row?0x1ac:0x144;
  const uint32_t return_state=flip?0x00011401:grab_attempt?0x00014b00:evade?(attack_row==9?0x00010a00:0x01010a00):counter?0x01036900:reaction?0x00010101:attack_row==4?0x01010700:attack_row==2?0x00014d00:0x00011500;
  put(a+0x2f4,flip?0x00001401:return_state);a[0x17c3]=(uint8_t)mirror;put(a+0x6ec,0);
@@ -602,7 +604,7 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
  }
  gh_actor_motion_call short_open={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&short_open,short_motion,&short_motion->b,
-   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),attack_row==9?0x40a00000u:0,(evade||flip)?3:(counter||grab_attempt||attack_row==4)?10:reaction?2:0,evade?0x40:mirror?2:0,completed||attack_row==4));
+   word(candidate->entry.resource.bytes+original_row),word(candidate->entry.resource.bytes+original_row+4),attack_row==9?0x40a00000u:0,(evade||flip)?3:(strike||counter||grab_attempt||attack_row==4)?10:reaction?2:0,evade?0x40:mirror?2:0,completed||attack_row==4));
  gh_actor_motion_status opened=gh_actor_motion_call_step_002a8578(&short_open);
  if(opened||!short_open.complete)fprintf(stderr,"ATTACK_RETURN_BIND row%X status%u pc%08X stage%u motion_pc%08X\n",
    original_row,(unsigned)opened,short_open.frontier,short_open.stage,short_motion->frontier);
