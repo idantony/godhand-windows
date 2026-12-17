@@ -1083,6 +1083,18 @@ static int default_landed_sample_flags(const gh_actor_motion *,const uint8_t *,u
 /* The unarmed pursuit selector in 21A538 shares the original MD1
  * melee pairs. Accept only ordinary samples from the installed attack.
  * The attack can already have been interrupted by the time impact runs. */
+/* R101's unarmed MD0 and MD4 can receive another Give12 after the
+ * lethal hit. The actor keeps the registered landed clip until 253DE8
+ * installs a new fall. Validate the original timers at both boundaries. */
+static int unarmed_street_fall(const gh_enemy_actor *enemy,const uint8_t *p,uint32_t behavior)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const gh_enemy_timers *t=&enemy->timers;
+ return e->b.work&&e->b.work->room==0x101&&word(p+0x16d0)==behavior&&
+    !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&!t->held&&!t->loose&&
+    !t->room_weapon_handle&&!t->room_weapon_factory&&!t->room_weapon_stage&&!t->room_weapon_drop_stage;
+}
+
 int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
 {
  if(!enemy||enemy->entry.request.dependency_kind!=0x202||!enemy->entry.object.view.bytes||
@@ -1096,13 +1108,14 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
  /* A second Give may overlap the lethal 253DE8 bind. 20DA18
   * sees the newly saved zero HP and keeps the active fall.
   * At frame 13 the simultaneous bit 8 takes priority instead. */
- if(flags==4)return word(p+0x2f4)==0x10701&&word(p+0x16d0)==0x24201102u&&
+ const int restarted=!word(p+0x17ac)&&unarmed_street_fall(enemy,p,0x04201002u);
+ if(flags==4)return word(p+0x2f4)==0x10701&&(word(p+0x16d0)==0x24201102u||restarted)&&
     word(p+0x16d4)==0x08000000u&&!half(p+0x54a)&&word(p+0x17ac)<=12&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
     !enemy->timers.room_weapon_stage&&arena_motion_sample(m,p,0x5e0,5,3,4);
  /* 20B798 restarts 0701 without restoring the credited HP. This
   * clip remains installed until 253DE8 replaces it. */
- if(flags==0x208&&word(p+0x16d0)==0x24200102u&&word(p+0x16d4)==0x08000000u&&
+ if(flags==0x208&&(word(p+0x16d0)==0x24200102u||unarmed_street_fall(enemy,p,0x04200002u))&&word(p+0x16d4)==0x08000000u&&
     !half(p+0x54a)&&word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548))
     return (word(p+0x2f4)==0x10102||(word(p+0x2f4)==0x701&&!word(p+0x17ac)))&&
         !enemy->timers.room_weapon_stage&&default_landed_sample(m,p);
@@ -2464,8 +2477,9 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
     gh_registered_em03_loose361(e,gh_enemy_timers_loose_weapon_runtime(&enemy->timers));
  const int md1_ground=e->request.dependency_kind==0x203&&word(p+0x16d0)==0x04200002u&&
     (!word(p+0x17ac)||released)&&half(p+0x3ac)==0x208;
+ const int md0_ground=md0&&half(p+0x3ac)==0x208&&unarmed_street_fall(enemy,p,0x04200002u);
  if(enemy->timers.loose&&!(released&&md1_ground))return 0;
- if(!e->b.work||(!md1_ground&&e->b.work->room!=0x105)||e->request.dependency_flags||
+ if(!e->b.work||(!md1_ground&&!md0_ground&&e->b.work->room!=0x105)||e->request.dependency_flags||
     word(p+0x564)!=e->request.dependency_kind||half(p+0x54a)||word(p+0x17b4)!=12||
     word(p+0x17ac)>(move?0u:12u)||word(p+0x17ac)>half(p+0x548)||word(p+0x6ec)||
     word(p+0x16d4)!=0x08000000u||p[0x17c3]>1||enemy->timers.held||
@@ -2478,7 +2492,7 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
     return word(p+0x2f4)==(move?0x701u:0x102u)&&word(p+0x16d0)==0x04201102u&&
         m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
         arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,2u*p[0x17c3],3,0x218);
- return word(p+0x2f4)==(move?0x701u:0x10102u)&&(md1_ground||word(p+0x16d0)==(md0?0x24200102u:0x04200102u))&&
+ return word(p+0x2f4)==(move?0x701u:0x10102u)&&(md1_ground||md0_ground||word(p+0x16d0)==(md0?0x24200102u:0x04200102u))&&
     half(p+0x3ac)==0x208&&default_landed_sample_flags(m,p,2u*p[0x17c3]);
 }
 
@@ -2756,7 +2770,7 @@ static int registered_md4_death_take(const gh_enemy_actor *enemy,const uint8_t *
     e->initialize.model.occurrence==4&&word(p+0x564)==0x202&&
     word(p+0x2f4)==0x00010102u&&!half(p+0x54a)&&
     (word(p+0x16d0)==0x24200002u||
-     (word(p+0x16d0)==0x24200102u&&gh_enemy_md4_interrupted_sample(enemy)))&&
+     (half(p+0x3ac)==0x208&&gh_enemy_md4_interrupted_sample(enemy)))&&
     word(p+0x16d4)==0x08000000u&&
     !word(p+0x6ec)&&!gh_enemy_timers_held_weapon(&enemy->timers)&&
     !gh_enemy_timers_room_weapon(&enemy->timers)&&
@@ -6989,11 +7003,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * recovery with saved HP zero, including the original MD0/1 rows. */
     /* 20B668 consumes a second draw at rank three, even when 20B6A0
      * later declines recovery because the previous HP is already zero. */
-    const int md1_repeat=rank==3&&dependency==0x203&&word(p+0x16d0)==0x04200002u&&
+    const int default_repeat=rank==3&&(dependency==0x203||dependency==0x200)&&word(p+0x16d0)==0x04200002u&&
         word(p+0x17ac)<=12&&half(p+0x3ac)==0x208;
-    const int arena_landing=canonical_triangle&&(rank==2||md1_repeat)&&arena_landed_kick(enemy,p,player,0);
+    const int arena_landing=canonical_triangle&&(rank==2||default_repeat)&&arena_landed_kick(enemy,p,player,0);
     const int ordinary_corpse=arena_landing||heat_ground||(canonical_triangle&&(rank==1||(rank==2&&rank_two_default_death_sample(enemy,player))))||
-        (triangle&&(rank==1||rank==2)&&registered_md4_death_take(enemy,p,player));
+        (triangle&&(rank==1||rank==2||(rank==3&&unarmed_street_fall(enemy,p,0x04200002u)))&&registered_md4_death_take(enemy,p,player));
     /* 20A524 overwrites 17AC with the current zero HP before 20B630.
      * A retry at the draw must never restore the previous lethal HP. */
     const int twin_corpse=boss_strike&&triangle&&word(p+0x2f4)==0x00010102u&&
