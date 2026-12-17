@@ -2392,7 +2392,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         !half(p+0x640)&&p[0x1650]==3;
     const uint8_t *md2_record=registered_em0a_melee_record(s,p);
     const int timed_strike=s->pending_ai_pc==0x21a538&&dependency==0x20a&&
-        s->reaction_resource_offset==0x8e4;
+        (s->reaction_resource_offset==0x8e4||(s->reaction_resource_offset==0x8cc&&!md2_record&&
+         work->room==0x101&&s->runtime.entry->request.entry_number==20));
     const int em0a=west_em0a||r102_em0a||arena_em0a||md2_record||timed_strike;
     const int route=((s->pending_ai_pc==0x218c48||s->pending_ai_pc==0x21a218)&&r102_route_runner(work,p))||
         (s->enemy&&r101_arena_em0f(s->enemy)&&(s->pending_ai_pc==0x213710||
@@ -15528,12 +15529,12 @@ static gh_actor_motion_status advance_grab_substate4c_00235db8(gh_enemy202_move 
     gh_title_player_view *actor=&enemy->entry.object.view;
     const gh_boot_work *work=enemy->b.entry.work;
     uint32_t pc=0;
-    const int r100=work->room==0x100&&word(p+0x564)==0x20a&&
-        ((!half(p+0x640)&&p[0x1650]==3)||
+    const int md2=word(p+0x564)==0x20a&&
+        ((work->room==0x100&&!half(p+0x640)&&p[0x1650]==3)||
          (!p[0x2f7]&&registered_em0a_locomotion_owner(s,p)&&
           gh_enemy_entry_model_is_md2_grab_lender(&enemy->entry.initialize.model.model)));
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!p[0x2f7];
-    if((!r100&&!r102_gate_em0a(work,p)&&!r103_arena_em0a(&enemy->entry)&&!r104)||
+    if((!md2&&!r102_gate_em0a(work,p)&&!r103_arena_em0a(&enemy->entry)&&!r104)||
         !s->player||!s->player->bytes||s->player->size<0x55c)
         return stop(s,0x235db8,GH_ACTOR_MOTION_UNSUPPORTED);
     uint8_t *player=s->player->bytes;

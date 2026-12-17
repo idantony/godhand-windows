@@ -979,16 +979,21 @@ static int16_t em00_escape_effect_room(const gh_title_player_view *actor)
  return 0;
 }
 
+static int em0a_timed_index(unsigned index)
+{
+ return index==0x20||index==0x22||index==0x24;
+}
+
 static int em0a_attack_index(unsigned index)
 {
- return index==0x1d||index==0x1e||index==0x20||index==0x24;
+ return index==0x1d||index==0x1e||em0a_timed_index(index);
 }
 
 /* The 8CC strike uses the first pair of part 16 emitters. The 8D8
  * sweep also has the part 10 pair and two independent emitters. */
 static unsigned em0a_melee_rows(unsigned member)
 {
- return member==0x1d?6u:member==0x1e?2u:(member==0x20||member==0x24)?4u:0;
+ return member==0x1d?6u:(member==0x1e||member==0x22)?2u:(member==0x20||member==0x24)?4u:0;
 }
 
 static unsigned em0a_attack_effect_count(int16_t room,unsigned index)
@@ -1179,6 +1184,27 @@ static int devil_player_hold_row(const uint8_t *row,unsigned index)
  return index<7&&w(row)==headers[index]&&w(row+4)==flags[index]&&w(row+0xbc)==configs[index]&&
    w(row+0xc0)==times[index]&&row[0xbe]==(index<2?2:0)&&row[0x133]==types[index]&&
    row[0x12e]==textures[index]&&row[0x28e]==seeds[index]&&!row[0x128]&&!row[0x136];
+}
+
+/* 11BAF8 uses the live attacker's C88 on PL00. Check the
+ * registry before dereferencing a possibly retired lender. */
+static int north_md2_grab_impact(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ const gh_actor_motion *m=model?model->motion_owner:NULL;
+ if(!m||!actor||!actor->bytes||actor->size<0x300||model->root.bytes!=actor->bytes||
+    w(actor->bytes+0x2f4)!=0x30801u||!model->work||model->work->room!=0x101||
+    m->b.work!=model->work||m->b.model!=model||!m->bound||!m->complete||!m->sequence_valid)return 0;
+ const gh_enemy_entry *entry=m->b.borrowed_resource_entry;
+ void *registered=NULL;
+ if(!entry||!m->b.borrowed_resource_pools||!m->b.borrowed_resource_handle||
+    gh_room_object_lookup(m->b.borrowed_resource_pools,m->b.borrowed_resource_handle,
+       GH_ROOM_OBJECT_ENEMY,entry,&registered)||registered!=&entry->object)return 0;
+ const gh_actor_model *owner=m->b.borrowed_resource_owner;
+ return owner==&entry->initialize.model.model&&owner->work==model->work&&
+    owner->pools==m->b.borrowed_resource_pools&&gh_enemy_entry_model_is_md2_grab_lender(owner)&&
+    m->b.resource==entry->resource.bytes&&m->b.resource_bytes==entry->resource.size&&
+    m->motion.bytes==entry->resource.bytes&&m->motion.size==entry->resource.size&&
+    m->motion.offset==w(m->b.resource+0xc88)&&m->sequence_offset==w(m->b.resource+0xc8c);
 }
 
 /* CORE035 is the original attached EM0A hold impact on PL00. */
@@ -1616,7 +1642,7 @@ static uint64_t next_effect_owner_identity(void)
 }
 static int timed_em0a_request(const gh_actor_model *model,const gh_title_player_view *actor,unsigned index)
 {
- if(index!=0x20&&index!=0x24)return 0;
+ if(!em0a_timed_index(index))return 0;
  const uint8_t *record=gh_effect_registered_em0a_timed_record(model,actor);
  return record&&record[8]==index;
 }
@@ -1628,7 +1654,7 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
 {
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
  const int long_em27=row==0x6b8,attack=long_em27||row==0x19c||row==0x144;
- const size_t candidate=row+((long_em27||(row==0x8e4&&index==0x24)||index==0x46||index==0x5a)?8u:4u);
+ const size_t candidate=row+((long_em27||(row==0x8cc&&index==0x22)||(row==0x8e4&&index==0x24)||index==0x46||index==0x5a)?8u:4u);
  if(attack&&(entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1))return NULL;
  const unsigned mirror=attack?2u*entry->object.view.bytes[0x17c3]:0u;
  if(!r->bytes||r->file_extent<candidate+4)return NULL;
@@ -2057,7 +2083,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  /* The timed strike uses the shared EM0A row checks below. */
  if(c->configuration_model&&!c->configuration_part4_stun&&
-    !(c->request.bank==0x58&&(c->request.index==0x20||c->request.index==0x24))&&
+    !(c->request.bank==0x58&&em0a_timed_index(c->request.index))&&
     !registered_short_counter_effect(c->configuration_model,c->request.actor,c->request.index)){
   const int charge=gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor)&&
       (c->request.index==0x1a||c->request.index==0x1b||c->request.index==0x1c||c->request.index==0x23);
@@ -2238,7 +2264,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
   static const uint8_t parts[]={16,16,10,10,0,0};
   static const uint8_t types[]={9,0x12,9,0x12,0,0};
   const int16_t room=em0a_attack_room(c->request.actor);
-  if(index==0x20&&!c->configuration_model)
+  if((index==0x20||index==0x22)&&!c->configuration_model)
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   if(!b->work||!((b->model==c->configuration_model&&
       registered_em0a_trail_owner(b->model,c->request.actor,index)&&c->count==em0a_melee_rows(index))||
@@ -2423,7 +2449,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  if(c->request.bank==0&&c->request.index==0x35&&c->configuration_nested_scale){
-  if((b->work->room!=0x100&&b->work->room!=0x102&&b->work->room!=0x103)||c->count!=4)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  if((b->work->room!=0x100&&b->work->room!=0x102&&b->work->room!=0x103&&
+      !(b->work->room==0x101&&b->model&&b->model->work==b->work&&north_md2_grab_impact(b->model,c->request.actor)))||
+      c->count!=4)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;i++)
    if(!em0a_grab_impact_row(entry.bytes+16+i*0x2f0,i))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
@@ -3199,7 +3227,9 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
  }
  if(w(payload+0x18c)==0x00350000u&&w(payload+0x110)==UINT32_MAX){
   const unsigned part=record[0xbe];
-  if(!view->model->work||(view->model->work->room!=0x100&&view->model->work->room!=0x102&&view->model->work->room!=0x103)||
+  /* After creation the attachment belongs to PL00, even on release. */
+  if(!view->model->work||(view->model->work->room!=0x100&&view->model->work->room!=0x101&&
+     view->model->work->room!=0x102&&view->model->work->room!=0x103)||
      part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
   for(unsigned i=0;i<4;i++)if(em0a_grab_impact_row(record,i))return 1;
   return 0;
@@ -3434,11 +3464,11 @@ int gh_effect_registered_em0a_melee_owner(const gh_actor_model *model,
 }
 
 /* A live child may outlast the sequence that emitted it. Validate the
- * published MD2 resource here. At dispatch also require the issued 8E4 call. */
+ * published MD2 resource here. At dispatch also require the issued 8CC or 8E4 call. */
 static int registered_em0a_trail_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
- if(member==0x24)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8f0)&&
+ if(member==0x22||member==0x24)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8f0)&&
     model->work&&model->work->room==0x101&&model->enemy_entry->request.entry_number==20;
  if(member==0x20)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8ec);
  return gh_effect_registered_em0a_melee_owner(model,actor,member);
@@ -3464,6 +3494,9 @@ const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *mode
  const uint8_t *record=own_attack_record(model,0x8e4,10,0x20);
  if(!record&&registered_em0a_trail_owner(model,actor,0x24))
     record=own_attack_record(model,0x8e4,10,0x24);
+ /* 8CC/8D4 issues 58:22 at frame zero. Only part 16 is attached. */
+ if(!record&&registered_em0a_trail_owner(model,actor,0x22))
+    record=own_attack_record(model,0x8cc,10,0x22);
  return record&&!record[6]&&!record[11]?record:NULL;
 }
 

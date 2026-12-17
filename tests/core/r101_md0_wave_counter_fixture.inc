@@ -24,19 +24,28 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
    .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
  const gh_game_mt expected=init->random;
- for(unsigned variant=0;variant<2;variant++){
+ /* 11BAF8 borrows C88 through this live EMS entry. The lender must
+  * retain the room appearance, model occurrence and published handle. */
+ C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
+ p[0x1650]^=1;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));p[0x1650]^=1;
+ put(p+0x6ec,1);C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));put(p+0x6ec,0);
+ const uint32_t saved_handle=enemy->entry.handle;
+ enemy->entry.handle=0;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));
+ enemy->entry.handle=saved_handle;C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
+ for(unsigned variant=0;variant<3;variant++){
   memcpy(p,saved,actor->view.size);
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
   put(p+0x2f4,0x11500);p[0x17c3]=0;put(p+0x114,0x3f800000);
   gh_actor_motion_call bind={0};
-  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0x8e4),
-    word(r.bytes+(variant?0x8ec:0x8e8)),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  const unsigned member=variant?0x24:0x20;
+  const unsigned row_id=variant==2?0x8cc:0x8e4;
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),
+    word(r.bytes+row_id+(variant?8:4)),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  const unsigned member=variant==2?0x22:variant?0x24:0x20;
   const uint8_t *seq=r.bytes+m->sequence_offset,*record=seq+(word(seq+0x14)&0xffffu);
-  C(m->motion.frames==77&&word(seq+0x14)>>16==1&&word(record+8)==(0x7ff00u|member)&&
+  C(m->motion.frames==(variant==2?61:77)&&word(seq+0x14)>>16==1&&word(record+8)==(0x7ff00u|member)&&
     gh_effect_registered_em0a_timed_record(live.model,&actor->view)==record);
   gh_effect_create_call call={0};
-  gh_effect_create_request req={.actor=&actor->view,.bank=0x58,.selector=-1,.index=member^4u};
+  gh_effect_create_request req={.actor=&actor->view,.bank=0x58,.selector=-1,.index=variant==2?0x24:(member^4u)};
   C(gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
   req.index=member;m->original_call.release_previous=0;
   C(!gh_effect_registered_em0a_timed_record(live.model,&actor->view)&&
@@ -80,7 +89,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  }
  init->random=expected;put(score,old_score);
  memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
- puts("PASS north EM0A 8E4 sequence pairs and both ABC/AC4 landing rolls");
+ puts("PASS north EM0A grab lender, 8CC/8E4 sequences and ABC/AC4 landing rolls");
 }
 
 /* A new R101 group is set on the north approach. The leader is

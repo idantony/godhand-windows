@@ -2657,13 +2657,14 @@ static gh_player_frame_status hurt_paired_grab(gh_game_player_frame *s)
     attacker->original_vtable214!=0x4479c8||w(attacker->bytes+0x564)!=(r104?0x250u:0x20au))
   return fail(s,s->state_entry,GH_PLAYER_FRAME_UNSUPPORTED);
  const uint8_t *source=attacker->bytes;
- const int r100=b->work->room==0x100&&((!half(source+0x640)&&source[0x1650]==3)||registered_md2_grab_attacker(b));
+ const int md2=(b->work->room==0x100&&!half(source+0x640)&&source[0x1650]==3)||
+    registered_md2_grab_attacker(b);
  const int r102=b->work->room==0x102&&half(source+0x640)==2&&source[0x1650]==5&&
     attacker->size>=0x16c8&&!w(source+0x16c4);
  const int em03=b->work->room==0x104&&attacker->size>0x1651&&
     half(source+0x2fe)==0x203&&!half(source+0x640)&&w(source+0x1644)==0x80000u&&
     !source[0x1650]&&!source[0x1651];
- if(r104?!em03:(!r100&&!r102&&!r103_grab_attacker(b->work,attacker,0x20a)))
+ if(r104?!em03:(!md2&&!r102&&!r103_grab_attacker(b->work,attacker,0x20a)))
   return fail(s,s->state_entry,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
   put(p+0x54c,0x40a00000u);
