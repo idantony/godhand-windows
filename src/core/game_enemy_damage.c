@@ -6892,6 +6892,8 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 ((sequence&0x100u)?!half(p+0x17ca):half(p+0x2f4)!=0x1600);
             const int strike=(street_strike||((rank==2||(rank==1&&(sequence&0x100u)&&!half(p+0x17ca)))&&
                 (entry->request.flags==0x02000000u||
+                 (rank==1&&entry->request.dependency_kind==0x220&&entry->request.flags==0x400000u&&
+                  word(p+0x2f4)==0x11500)||
                  (rank==2&&gh_enemy_entry_standing_transform(entry)))))&&
                 word(p+0x1644)==entry->request.flags&&!(word(p+0x16d0)&0xe000u)&&p[0x17b9]==3&&!p[0x17ba]&&
                 p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
