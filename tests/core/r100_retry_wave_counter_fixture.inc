@@ -76,6 +76,23 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
    const gh_actor_motion issued=*m;
    uint8_t standing[GH_EM202_BYTES];memcpy(standing,e,sizeof(standing));
    gh_game_init_state *checkpoint=malloc(sizeof(*checkpoint));CHECK(checkpoint);*checkpoint=*init;
+   /* A Heat kick retains power 12 after taking up to 24 HP.
+    * Continue the issued 5E0 without requiring the expired hit area. */
+   static const unsigned heat_hp[]={13,21,24,25,21,21,21};
+   for(unsigned trial=0;trial<sizeof(heat_hp)/sizeof(heat_hp[0]);++trial){
+    *init=*checkpoint;*m=issued;memcpy(e,standing,sizeof(standing));
+    init->heat[0x10]=trial!=4;
+    memcpy(e+0x2f4,&(uint32_t){0x10701},4);memcpy(e+0x16d0,&(uint32_t){0x04201002},4);
+    memcpy(e+0x17ac,&heat_hp[trial],4);memcpy(e+0x17b4,&(uint32_t){12},4);
+    memset(e+0x54a,0,2);memcpy(e+0x3ac,&(uint16_t){4},2);
+    e[0x17b8]=1;m->sequence_time=0;memset(e+0x41c,0,4);memcpy(e+0x430,&(float){1},4);
+    if(trial==5)m->original_call.candidate_offset++;
+    if(trial==6)e[0x17bc]=0;
+    gh_enemy202_move next={.stage=8,.dispatch_pc=0x24c0f0};
+    CHECK(gh_enemy202_move_00208be0(&next,enemy,&player->view,elf,elf_size)&&
+      next.frontier==(trial<3?0x26ef60:0x24c0f0)&&m->sequence_time==(trial<3?1:0)&&
+      !memcmp(&checkpoint->random,&init->random,sizeof(random)));
+   }
    /* Last two rolls come from the actual Retry contacts. The same
     * selector can rescue 12 -> 0 or leave 2 -> 0 in the existing fall. */
    static const struct {unsigned before,skip,roll;} retake[]={

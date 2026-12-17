@@ -2446,6 +2446,16 @@ static int em00_square_attack_sample(const gh_actor_motion *m,const uint8_t *p)
     md0_attack_sample(m,p,0x11500u,0,flags);
 }
 
+/* 21A538 binds 144. Use the completed sample on either side of
+ * SEQ100, leaving the overlapping Give and double-damage interval
+ * to its own handler. */
+static int em00_heat_swing_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ return (flags==0x840||flags==0x40||flags==0x50)&&
+    arena_motion_sample(m,p,0x144,10,5,flags);
+}
+
 /* 20CD00 and 20D398 see the same published body and completed motion
  * sample. With Heat active and 16D4 bit26 clear, both return before
  * their optional rolls. The earlier 20CAC8 draw still belongs to Take. */
@@ -2463,7 +2473,9 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
  const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
  const unsigned behavior=word(p+0x16d0),action=word(p+0x2f4);
  const int attack=effect==7&&em00_square_attack_sample(m,p);
- if(!attack&&word(p+0x16d4)!=0x08000000u)return 0;
+ const int swing=effect==0x12&&behavior==0x04200002u&&
+    word(p+0x16d4)==0x08000400u&&em00_heat_swing_sample(m,p);
+ if(!attack&&!swing&&word(p+0x16d4)!=0x08000000u)return 0;
  const int idle=behavior==0x04200402u&&arena_motion_sample(m,p,0x98,10,0,0);
  const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
  if(effect==7){
@@ -2483,8 +2495,8 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
     default_landed_sample_flags(m,p,2u*p[0x17c3]))
     return action==0x10102u||(action==0x701u&&!prior);
  const int recoil=behavior==0x04200002u&&front_recoil_sample(m,p,0x10);
- if((idle&&action==0x10000u)||(recoil&&action==0x10101u))return 1;
- if((!idle&&!recoil)||word(p+0x17b4)!=12)return 0;
+ if((idle&&action==0x10000u)||(recoil&&action==0x10101u)||(swing&&action==0x11500u))return 1;
+ if((!idle&&!recoil&&!swing)||word(p+0x17b4)!=12)return 0;
  if(action==0x101u)return hp&&prior==hp+24;
  return recoil&&action==0x701u&&!hp&&prior&&prior<=24&&prior<=half(p+0x548);
 }
@@ -3096,7 +3108,8 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
      * opens. Take reads the completed sample, even if +430 is
      * already over that boundary. Exclude the trailing idle sample. */
     const float t=m->sequence_time;
-    return (t>19&&t<=31&&arena_motion_sample(m,p,0x18c,10,4,t<28?0:0x10))||
+    return em00_heat_swing_sample(m,p)||
+           (t>19&&t<=31&&arena_motion_sample(m,p,0x18c,10,4,t<28?0:0x10))||
            (t>22&&t<=36&&arena_motion_sample(m,p,0x19c,10,5,t<31?0:0x10));
 }
 
@@ -6901,7 +6914,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
        ((rank!=2&&!(rank==3&&attached_pressure)&&
-         !(rank==1&&(finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
+         !(rank==1&&(heat_retake||finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
         (!finishing_swing&&!attached_step&&p[0x2f6]!=1)||
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||

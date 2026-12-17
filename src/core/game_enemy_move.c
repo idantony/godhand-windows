@@ -5242,7 +5242,12 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
         if(half(p+0x54a)||(half(p+0x2f4)!=0x701&&!registered_landing_selected(s,p))||p[0x17b8]!=1||
            !gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model))return 0;
         const unsigned saved=word(p+0x17ac);
-        if(md0)return power==12&&saved<=12;
+        /* 28FB88 clamps the doubled Heat damage, but 20A524 keeps
+         * the raw Give power at +17B4. The bound fall still owns
+         * the subsequent frames after the hit area expires. */
+        if(md0)return power==12&&(saved<=12||(saved<=24&&entry->b.init&&
+            entry->b.init->heat[0x10]&&p[0x17b9]==1&&p[0x17ba]==1&&
+            p[0x17bb]==1&&p[0x17bc]==1&&p[0x17bd]==1));
         return (power==24&&saved&&saved<=24)||
             (power==12&&!saved&&(released||entry->b.work->room==0x105));
     }
