@@ -291,8 +291,11 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const int released=gh_enemy_em27_unarmed_exchange(s->enemy)&&
         ((word(p+0x16d4)==0x08000001&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u)||
          (word(p+0x16d4)==0x08000000&&
-          ((word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u)||
-           (word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x2f4)==0x10701))));
+          ((!half(p+0x54a)&&word(p+0x17b4)==12&&word(p+0x17ac)<=12u&&
+             (word(p+0x17ac)||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701))||
+           (word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u)||
+           (word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
+            (word(p+0x2f4)==0x10701||number(word(p+0x17cc))>0)))));
     if(!s->enemy||word(p+0x564)!=0x227||p[0x17c3]>1||p[0x2f7]||
        (!registered_unarmed16_owner(s,p)&&!registered_balcony_unarmed(s,p))||
        s->runtime.motion!=&s->enemy->motion.motion||
@@ -304,7 +307,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
     const int lethal=!hp&&!p[0x622]&&gh_enemy_entry_has_exchange_item(entry)&&
         ((power==12&&before<=12&&(before||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701)&&
-          gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model))||
+          (released||gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)))||
          (registered_balcony_unarmed(s,p)&&balcony_lethal_ledger(p)&&
           ((word(p+0x2f4)==0x10701&&registered_default_fall_call(s,p))||
            word(p+0x2f4)==0x701)));
@@ -344,6 +347,8 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
         interrupted||gh_enemy_r105_kick_fall(s->enemy)||
         (released&&word(p+0x2f4)==0x701&&(word(p+0x16d0)==0x04200082||
+          /* 2090C4 clears 16EC on death and retains behavior bit 800. */
+          (lethal&&word(p+0x16d0)==0x04200802&&!word(p+0x16ec))||
           (word(p+0x16d0)==0x04200882&&word(p+0x16ec)&&word(p+0x16ec)<=150))&&
          ((bound_recovery_row(s,0x358)&&completed_registered_motion_call(s,0,10,2u*mirror)&&
            half(p+0x3ac)==0x208&&completed_interval_sample(s->runtime.motion,p,2))||

@@ -302,34 +302,50 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
    if(i==2)CHECK(cues.calls==4&&!word(e+0x16e8)&&word(e+0x16ec)==150&&!strike.pressure_sound.model);
   }
   /* The released 144 and 138 attacks have different authored windows.
-   * Give12 during 840 rolls the rank-two counter. 9C0 doubles damage
+   * Give12 during 840/C0 rolls the rank-two counter. Bit 100 doubles damage
    * and skips it. Retain the real collision and the detached factory. */
   actual->b.sound=motion.sound;actual->b.sound_context=motion.sound_context;
   static const struct {unsigned row,time,state,flags,blend,mirror;} samples[]={
     {0x144,10,0x11500,0x840,10,0},{0x138,14,0x11600,0x9c0,10,0},
-    {0x98,23,0x10000,0,10,1},{0x2e8,2,0x10101,0,2,1}};
+    {0x98,23,0x10000,0,10,1},{0x2e8,2,0x10101,0,2,1},
+    {0x144,18,0x11500,0x940,10,1},{0x6b8,0,0x11500,0xc0,10,0},
+    {0xc0,12,0x7300,0,10,1},{0x488,3,0x17300,0,3,1}};
   const gh_actor_motion idle_source=*actual;
   uint8_t *saved_source=malloc(bytes);CHECK(saved_source);memcpy(saved_source,e,bytes);
   for(unsigned i=0;i<sizeof(samples)/sizeof(*samples);++i){
    *actual=idle_source;memcpy(e,saved_source,bytes);
-   const unsigned row=samples[i].row,critical=i==1;
+   const unsigned row=samples[i].row,critical=!!(samples[i].flags&0x100);
+   const int attack=samples[i].state==0x11500||samples[i].state==0x11600;
    memcpy(body->bytes,published,sizeof(published));
    memcpy(e+0x2f4,&samples[i].state,4);e[0x17c3]=(uint8_t)samples[i].mirror;
-   memcpy(e+0x16d0,&(uint32_t){i==2?0x04200402:0x04200002},4);
-   memcpy(e+0x16d4,&(uint32_t){i<2?0x08000400:0x08000000},4);
+   memcpy(e+0x16d0,&(uint32_t){(row==0x98||row==0xc0)?0x04200402:0x04200002},4);
+   memcpy(e+0x16d4,&(uint32_t){attack?0x08000400:0x08000000},4);
    memset(e+0x16e8,0,8);memset(e+0x54c,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
    memcpy(e+0x54a,&(uint16_t){167},2);memcpy(e+0x17ac,&(uint32_t){179},4);
    memcpy(e+0x17b4,&(uint32_t){12},4);
    gh_actor_motion_call issue={0};
    status=gh_actor_motion_call_open_parameters_002a8578(&issue,actual,&actual->b,
-     word(resource.bytes+row),word(resource.bytes+row+4),0,samples[i].blend,2u*samples[i].mirror,1);
+     word(resource.bytes+row),word(resource.bytes+row+((row==0xc0||row==0x6b8)?8:4)),0,samples[i].blend,2u*samples[i].mirror,1);
    if(!status)status=gh_actor_motion_call_step_002a8578(&issue);
    if(status)fprintf(stderr,"released bind %X status%u pc%X\n",row,status,issue.frontier);
    CHECK(!status);
    memcpy(e+0x430,&(float){samples[i].time},4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
    int ended=0;
-   CHECK(!gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-     !ended&&death_half(e+0x3ac)==samples[i].flags);
+   memset(e+0x3ac,0,2);
+   status=gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+   if(status||ended||death_half(e+0x3ac)!=samples[i].flags)
+    fprintf(stderr,"released sample %X status%u pc%X end%d flags%X\n",row,status,pc,ended,death_half(e+0x3ac));
+   CHECK(!status&&!ended&&death_half(e+0x3ac)==samples[i].flags);
+   if(row==0x2e8){
+    gh_effect_create_call repeat={0};
+    CHECK(gh_effect_create_registered_card_stun_part4_00306900(&repeat,&enemy->entry.object.view,actual->b.model));
+    memcpy(e+0x17cc,&(float){135},4);
+    actual->original_call.candidate_offset+=4;
+    CHECK(gh_effect_create_registered_card_stun_part4_00306900(&repeat,&enemy->entry.object.view,actual->b.model));
+    actual->original_call.candidate_offset-=4;
+    CHECK(!gh_effect_create_registered_card_stun_part4_00306900(&repeat,&enemy->entry.object.view,actual->b.model));
+    memset(e+0x17cc,0,4);
+   }
    gh_game_mt expected=init->random;
    uint32_t draw;
    if(!critical)for(unsigned seed=1;;seed++){
@@ -361,11 +377,37 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
    else{
     /* Reproduce the caller's clearing of the outgoing attack before
      * 23E6B0. The 144 receipt cannot counter while still braced. */
-    if(i==0)CHECK(!gh_enemy_em27_counter_sample(enemy,e));
+    if(attack)CHECK(!gh_enemy_em27_counter_sample(enemy,e));
+    memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
     memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
     CHECK(gh_enemy_em27_counter_sample(enemy,e));
     CHECK(gh_enemy_em27_wave_counter_owner(actual->b.model));
    }
+  }
+  /* 20B630 tests the saved HP, even if 28FB88 just clamped 11 to
+   * zero. 227 uses the low bit. Replaying either arm consumes one draw. */
+  for(unsigned refund=0;refund<2;refund++){
+   *actual=idle_source;memcpy(e,saved_source,bytes);
+   memcpy(body->bytes,published,sizeof(published));
+   memcpy(e+0x2f4,&(uint32_t){0x10d01},4);
+   memcpy(e+0x16d0,&(uint32_t){0x04200802},4);
+   memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+   memcpy(e+0x16ec,&(uint32_t){60},4);
+   memset(e+0x54c,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
+   memcpy(e+0x54a,&(uint16_t){11},2);memcpy(e+0x17ac,&(uint32_t){23},4);
+   gh_game_mt expected;
+   for(unsigned seed=1;;++seed){
+    CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+    uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if((draw&1u)!=refund)break;
+   }
+   gh_enemy202_hit_call hit={0};
+   status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,rank,&pc);
+   fprintf(stderr,"released lethal refund%u status%u pc%X phase%u hp%u state%X MT%u/%u\n",
+    refund,status,pc,hit.phase,death_half(e+0x54a),word(e+0x2f4),init->random.index,expected.index);
+   CHECK(!status&&!pc&&hit.phase==5&&hit.reacted==!refund&&death_half(e+0x54a)==11*refund&&
+    word(e+0x17ac)==11&&word(e+0x17b4)==12&&word(e+0x2f4)==(refund?0x1401:0x701)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
   }
   *actual=idle_source;memcpy(e,saved_source,bytes);free(saved_source);
  }else if(exchanged){

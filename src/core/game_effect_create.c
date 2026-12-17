@@ -246,6 +246,27 @@ static int street_stun_model(const gh_actor_model *model,const gh_title_player_v
     model->part_count==model->parts_allocated;
 }
 
+/* 268508 can issue another marker after the 258290 drop. The unarmed
+ * invocation is already on a sampled 24DC38 recoil, before bit 80. */
+static int street_stun_recoil(const gh_actor_model *model,const uint8_t *p)
+{
+ const gh_actor_motion *m=model->motion_owner;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ const gh_object_view *r=&model->enemy_entry->resource;
+ float timer;memcpy(&timer,p+0x17cc,4);
+ if(w(p+0x2f4)!=0x10101||w(p+0x16d4)!=0x08000000||p[0x17b8]!=2||
+    p[0x17c3]>1||w(p+0x6ec)||!isfinite(timer)||timer<=0||!m->bound||!m->sequence_valid||
+    !m->complete||m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
+    m->start_frame_bits||m->blend_frames!=2||m->flags!=2u*p[0x17c3]||
+    !c->complete||!c->release_previous||c->model!=model||c->work!=model->work||
+    c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->start_frame_bits||
+    c->blend_frames!=2||c->flags!=2u*p[0x17c3]||c->motion_offset!=m->motion.offset||
+    c->candidate_offset!=m->sequence_offset)return 0;
+ for(unsigned row=0x2e0;row<=0x2e8;row+=8)
+    if(w(r->bytes+row)==m->motion.offset&&w(r->bytes+row+4)==m->sequence_offset)return 1;
+ return 0;
+}
+
 static int registered_card_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  /* The marker remains attached after the damage ledger is replaced.
@@ -255,7 +276,7 @@ static int registered_card_stun_actor(const gh_actor_model *model,const gh_title
     /* 258290 drops OM363 before the stun marker is released. Its part
      * still belongs to the same registered MD0, independent of the OM. */
     (street_stun_model(model,actor)&&
-     ((w(actor->bytes+0x16d0)&0x80u)||(gh_registered_em27_room363(model,NULL)&&
+     ((w(actor->bytes+0x16d0)&0x80u)||((gh_registered_em27_room363(model,NULL)||street_stun_recoil(model,actor->bytes))&&
        w(actor->bytes+0x17b4)==12&&h(actor->bytes+0x54a)&&
        w(actor->bytes+0x17ac)==h(actor->bytes+0x54a)+12u&&w(actor->bytes+0x17ac)<=h(actor->bytes+0x548))))||
     (gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
