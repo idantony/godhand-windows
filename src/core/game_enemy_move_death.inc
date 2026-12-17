@@ -92,10 +92,11 @@ static int registered_md2_drop_domain(const gh_enemy202_move *s)
     s->runtime.entry->request.dependency_kind==0x20a;
 }
 
-static int arena_em00_drop_domain(const gh_enemy202_move *s)
+static int arena_pair_drop_domain(const gh_enemy202_move *s)
 {
-    return s->enemy&&s->enemy->entry.request.object_kind==0x204&&
-        s->enemy->entry.request.dependency_kind==0x200;
+    if(!s->enemy||s->enemy->entry.request.object_kind!=0x204)return 0;
+    const unsigned dependency=s->enemy->entry.request.dependency_kind;
+    return dependency==0x200||dependency==0x203;
 }
 
 /* 273D30's ordinary mode-one call uses the dying actor's F0 alias. Its
@@ -111,7 +112,8 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
         (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model)||
          gh_enemy_em27_unarmed_exchange(s->enemy));
     return (indirect||gh_enemy_entry_model_is_default_counter(model)||
-        (arena_em00_drop_domain(s)&&arena_em00_unarmed(s,actor->bytes))||
+        (arena_pair_drop_domain(s)&&arena_unarmed_pair_owner(s,actor->bytes,
+            entry->request.dependency_kind==0x203))||
         (registered_md2_drop_domain(s)&&gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)))&&
         gh_enemy_entry_model_has_registered_resource(model)&&s->runtime.motion->b.model==model&&
         actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
@@ -183,14 +185,14 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
 
 static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->death_drop_registered||registered_md2_drop_domain(s)||arena_em00_drop_domain(s)||
+    if(s->death_drop_registered||registered_md2_drop_domain(s)||arena_pair_drop_domain(s)||
        gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
         if(!registered_default_drop_owner(s))return 0;
         s->death_drop_registered=1;
         return 1;
     }
     const gh_enemy_entry *entry=&s->enemy->entry;
-    const int arena=r103_arena_em00(entry)||r103_arena_em03(entry)||r103_arena_em0a(entry);
+    const int arena=r103_arena_em0a(entry);
     const gh_boot_work *work=s->enemy->b.entry.work;
     const int opening=r100_opening_death_drop(work,p);
     const int west=r100_at2_formation(work,p)||r100_at2_enemy(work,p)||opening;
