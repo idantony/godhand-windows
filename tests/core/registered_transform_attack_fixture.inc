@@ -106,7 +106,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  tf_put((uint8_t*)e->b.work+0x5e4,root_flags&~0x20000000u);
  const int street=e->request.dependency_kind==0x221;
  transform_chase_component(&runtime,&player,effects,&opacity);
- unsigned truncated=0;
+ unsigned truncated=0,contact_variants=0;
  unsigned frames=0,pauses=0,mirror_frames[2]={0},mirror_pauses[2]={0};
  static const int16_t rooms[]={0x100,0x102,0x104};
  for(unsigned mirror=0;mirror<2;++mirror)for(unsigned rr=0;rr<(street?2u:3u);++rr)for(unsigned high=0;high<2;++high)for(unsigned far=0;far<2;++far){
@@ -115,7 +115,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
   tf_put(a+0x2f4,0x1500);a[0x17c3]=(uint8_t)mirror;
   tf_put(a+0x618,far?0x40833333u:0x40800000u); /* 4.1 and inclusive4.0 */
   tf_put(a+0x16c0,0);tf_put(a+0x1734,0);tf_put(a+0x738,0);
-  tf_put(a+0x16ec,0);tf_put(a+0x760,0);tf_put(a+0x768,0);tf_put(a+0x5a8,0x3f800000);
+  tf_put(a+0x16ec,street&&mirror?300:0);tf_put(a+0x760,0);tf_put(a+0x768,0);tf_put(a+0x5a8,0x3f800000);
   e->b.init->random=random;unsigned count=0;
   gh_game_mt expected=random;
   if(street){
@@ -128,6 +128,8 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
     TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
     if((draw&1u)==rr)break;
    }
+   /* Starting +16EC also emits the 58:07 and 58:0F timer effects. */
+   if(mirror)for(unsigned i=0;i<2;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
    /* 39/3A carry four particle rows without a fixed seed. */
    if(!far&&rr)for(unsigned i=0;i<4;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   }
@@ -183,6 +185,14 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
    TM_CHECK(motion->motion.offset==word(e->resource.bytes+row)&&motion->sequence_offset==word(e->resource.bytes+seq)&&
     motion->original_call.complete&&motion->original_call.release_previous&&motion->original_call.blend_frames==10&&
     !motion->original_call.start_frame_bits&&motion->original_call.flags==2u*mirror&&motion->flags==2u*mirror);
+   if(street&&(death_half(a+0x3ac)&3u)){
+    /* The published box carries the 260B30 increase. The two attack
+     * parameters still contain the original base power. */
+    const uint8_t *give=finish->hitareas.units[4].bytes;
+    TM_CHECK(word(give+0x4c)==(mirror?75u:50u)&&word(give+0x44)==0x003e00f0u&&
+     !word(give+0x40)&&word(a+0x1874)==50&&word(a+0x1888)==50);
+    contact_variants|=1u<<(mirror*8+rr*4+high*2+far);
+   }
    if(street&&!count){
     unsigned index;
     TM_CHECK(gh_actor_motion_street_melee(motion,&index)&&index==
@@ -256,6 +266,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
   TM_CHECK(!release_status);
  }
  {
+  if(street)TM_CHECK(contact_variants==0xffff);
   TM_CHECK(mirror_frames[0]&&mirror_frames[0]==mirror_frames[1]&&mirror_pauses[0]==mirror_pauses[1]);
   TM_CHECK(sound.completed&&sound.calls==2*sound.completed&&pauses==sound.completed);
   printf("PASS registered %s close4/far4.1 levels1/5 mirrors0/1: %u complete native frames, %u SEQ sound retry contracts, real effects/Give/bodyfinish, no wrapper\n",
