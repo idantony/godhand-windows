@@ -1306,7 +1306,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     save_report()
     last_report = time.monotonic()
 
-    def compile_object(label, source, target, extra_flags=(), *, driver=None,
+    def compile_object(label, source, target, extra_flags=(), *, native_module=False, driver=None,
                        dependency_graph=None, volatile=None):
         command = (common if driver is None else driver) + [*extra_flags, "-c", source, "-o", target]
         key = None
@@ -1333,7 +1333,9 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             # A focused fail-fast test exits before finish_build. Only retain
             # identities for ordinary module misses, never test TUs or shims.
             candidate = None
-            if args.focus and not args.keep_going and driver is None and not extra_flags:
+            # Module warning flags are part of the compilation key. Only
+            # compile_module can opt in, so shims and fixture TUs stay out.
+            if args.focus and not args.keep_going and native_module:
                 try:
                     candidate = (key, target, hashlib.sha256(target.read_bytes()).digest())
                 except OSError:
@@ -1540,7 +1542,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     def compile_module(module):
         name, source = module
         target = output / (name + ".o")
-        compile_object("compile-" + name, source, target, module_warnings(name))
+        compile_object("compile-" + name, source, target, module_warnings(name), native_module=True)
         return name, target
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as workers:
         objects = dict(workers.map(compile_module, prepared_modules))

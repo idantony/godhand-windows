@@ -214,8 +214,14 @@ class NativeFailureEvidence(unittest.TestCase):
         fixture.write_text(source.read_text())
         source.write_text('#include "test_task_threads.inc"\n')
         (project / 'src/core/tiny.c').write_text('#include "tiny.h"\nint tiny(void){return 1;}\n')
-        with patch.dict(build.SPLIT_TEST_SOURCES, {'task-threads': 'tests/platform/test_task_threads.c'}):
+        # Reproduce the extra warning flag on the large damage and movement
+        # modules. A failed test may reuse those objects after a fixture edit.
+        flags = build.module_warnings('game_enemy_damage')
+        self.assertIn('-Wshadow', flags)
+        with patch.object(build, 'module_warnings', return_value=flags), \
+                patch.dict(build.SPLIT_TEST_SOURCES, {'task-threads': 'tests/platform/test_task_threads.c'}):
             failed = self.run_case(project, cache=True)
+            self.assertIn('-Wshadow', next(s['command'] for s in failed['steps'] if s['name']=='compile-tiny'))
             self.assertEqual(failed['status'], 'failed')
             self.assertEqual(failed['failed_test_module_cache']['store_attempts'], 1)
             self.assertEqual(len(list((self.root / 'objects').glob('*/*'))), 1)
