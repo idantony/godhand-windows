@@ -610,9 +610,11 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     const int west=(r100_west_em00_patrol(entry->b.work,p)&&
         !positive_hp(p)&&word(p+0x17b4)==80)||(!positive_hp(p)&&registered_em00_shockwave_recoil(s,p));
     put(p+0x16d0,word(p+0x16d0)|0x1000u);
+    /* 24F664..24F6F4 tests ground before opening the landing clip.
+     * The flight and landing samples keep their current C1 off ground. */
     if(s->state1_phase==START&&p[0x2f6]){
         if((p[0x2f7]&&!flank)||p[0x2f6]>3||(!em03&&!r200&&!west&&!exhausted&&!positive_hp(p))||
-           !(word(p+0x16d0)&0x4000000u))return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
+           (p[0x2f6]==2&&!(word(p+0x16d0)&0x4000000u)))return stop(s,0x24f638,GH_ACTOR_MOTION_UNSUPPORTED);
         s->state1_phase=p[0x2f6]==2?CHOOSE_MOTION:ADVANCE;
     }
     if(flank&&s->state1_phase==START){

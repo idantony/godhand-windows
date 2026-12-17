@@ -1346,6 +1346,42 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   stamp9_6b_sound_probe sound={.pause=1};
   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
   gh_enemy202_hit_call hit={0};
+  if(late_guard&&row==0x7c4&&frame==3){
+   /* Stamp 6 leaves the loop through 3A4 with its guard flag set.
+    * The expired timer refunds the kick before the 3BC deflection. */
+   gh_actor_motion_call exit_call={0},deflect={0};
+   put(a+0x2f4,0x01026900);
+   C(!gh_actor_motion_call_open_parameters_002a8578(&exit_call,m,&m->b,word(resource->bytes+0x3a4),
+      word(resource->bytes+0x3a8),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&exit_call)&&exit_call.complete);
+   put(a+0x2f4,0x01036900);put(a+0x548,(52u<<16)|74);put(a+0x173c,3210263168u);
+   put(a+0x3ac,0);m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);
+   m->original_call.candidate_offset++;
+   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!sound.calls&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   m->original_call.candidate_offset--;
+   const int damage=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
+   if(damage)fprintf(stderr,"MD1 exit Take pc%X phase%u hp%u\n",pc,hit.phase,word(a+0x548)>>16);
+   C(!damage&&hit.phase==5&&hit.reacted&&!sound.calls&&word(a+0x2f4)==0x6f00&&
+     word(a+0x17ac)==52&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==52&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   C(!gh_actor_motion_call_open_parameters_002a8578(&deflect,m,&m->b,word(resource->bytes+0x3bc),
+      word(resource->bytes+0x3c0),0,1,0,1)&&!gh_actor_motion_call_step_002a8578(&deflect)&&deflect.complete);
+   put(a+0x2f4,0x16f00);put(a+0x16d0,0x04200402);put(a+0x430,0x41200000);
+   int ended=0;
+   C(!gh_actor_motion_step_00157c18(m,*b->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+     !ended&&m->sequence_time==10&&(word(a+0x3ac)&0xffff)==0x10);
+   put(a+0x2f4,0x1500);put(a+0x16d0,0x04200102);
+   gh_enemy202_move follow={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x21a538};
+   m->original_call.release_previous=0;
+   C(gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes)&&follow.frontier==0x21a538&&
+     !follow.substate67_stage&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   m->original_call.release_previous=1;
+   const int result=gh_enemy202_move_00208be0(&follow,enemy,&player,elf,elfBytes);
+   if(follow.frontier!=0x26ef60)fprintf(stderr,"MD1 exit melee pc%X stage%u mode%u\n",follow.frontier,follow.substate67_stage,word(a+0x16c4));
+   C(result&&follow.frontier==0x26ef60&&m->original_call.complete&&m->original_call.release_previous);
+   puts("PASS R105 MD1 exiting guard restores the kick once and reaches melee from 3BC");
+   goto release_contact;
+  }
   if(exchanged_guard&&triangle&&counter>1){
    /* The zero crossing and the negative sample both take 20B1E8.
     * There is no 7C sound or counter reset, even on a repeated call. */

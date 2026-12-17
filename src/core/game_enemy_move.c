@@ -2397,8 +2397,9 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int linked_effect=registered_linked_turn_effect(s,p,&linked_record);
     const int formation_pair=s->pending_ai_pc==0x230f20&&(r100_at2_formation(work,p)||opening_pair||linked_effect);
     const int recoil_landing=s->pending_ai_pc==0x24f638&&p[0x2f6]==3&&!p[0x2f7]&&
-        word(p+0x17b4)==80&&(gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room)||
-        (half(p+0x3ae)==1&&recoil_ground_sample(s)));
+        ((word(p+0x17b4)==80&&gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room))||
+         (half(p+0x3ae)==1&&recoil_ground_sample(s)&&
+          (word(p+0x17b4)==80||gh_actor_motion_bound_md2_exhaustion(s->runtime.motion))));
     const int r200_melee=work->room==0x200&&dependency==0x21a&&!half(p+0x640)&&
         s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&s->reaction_resource_offset==0x114c;
     const int side_evade=s->pending_ai_pc==0x214de0&&s->enemy&&r101_arena_em0f(s->enemy)&&
@@ -10651,7 +10652,9 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
          * 262AA8. Validate the preceding pair before releasing it. */
         if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
            !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
-           !registered_em02_counter_exit(s,p)&&!registered_md1_guard_exit(s,p)){
+           !registered_em02_counter_exit(s,p)&&!registered_md1_guard_exit(s,p)&&
+           !(positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
+             gh_actor_motion_bound_deflect(s->runtime.motion,0x3bc)&&default_deflect_window(s->runtime.motion,p))){
             /* 2147D0 can hand either sidestep to 262AA8. The issued
              * 66C/674 pair is retained across a denied 21F658 release. */
             if(!completed_registered_motion_call(s,0,10,0))return 0;

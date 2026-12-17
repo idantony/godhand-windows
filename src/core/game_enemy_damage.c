@@ -5788,8 +5788,15 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         (word(p+0x16d0)&~0x100u)==0x04202402u;
     const int placed_guard=rank==3&&placed&&p[0x17bc]==1&&p[0x17bd]==1&&
         half(p+0x3ac)==0xc0&&word(p+0x16d0)==0x04202402u;
+    /* 23AFD8 keeps bit 2000 set while 3A4 plays. A frontal kick
+     * after 173C expires reaches 20B1E8 even in phase three. */
+    const int exit_md1=guard_md1&&!resumed&&state==0x01036900u&&number(p+0x173c)<=0&&
+        entry->initialize.model.occurrence==1&&gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+        enemy->motion.motion.sequence_time>=0&&enemy->motion.motion.sequence_time<enemy->motion.motion.motion.frames&&
+        owned_reaction_invocation_flags(enemy,0)&&
+        arena_motion_sample(&enemy->motion.motion,p,0x3a4,10,0,0);
     return (guard_md1||placed_guard||(rank==1&&word(p+0x16d0)==0x04202402u))&&
-        (resumed?state==0x01006900u:(state&~0x01000000u)==0x00016900u)&&
+        (resumed?state==0x01006900u:exit_md1||(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&
         (!resumed||number(p+0x173c)>0||(placed_guard&&!word(p+0x173c)))&&
@@ -5797,7 +5804,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
         (md1?(enemy->timers.held?(saved>12&&registered_em03_attached_sample(enemy,p,0x12)):
-            (registered_default_triangle_owner(enemy,p,0x12)&&registered_em03_guard_sample(enemy,p))):
+            (registered_default_triangle_owner(enemy,p,0x12)&&(exit_md1||registered_em03_guard_sample(enemy,p)))):
             ((placed||r103_first_wave_em00(enemy))&&entry->initialize.model.occurrence==0&&
              registered_default_triangle_owner(enemy,p,0x12)&&owned_reaction_invocation(enemy)&&
              arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac))));

@@ -146,8 +146,12 @@ static int check_r101_attached_recoil(gh_disc *disc,const gh_bundle *room_bundle
      !memcmp(&expected,&init->random,sizeof(expected)));
    held->weapon->loose_source_handle--;
   }
+  /* 24F664 does not require contact while the flight clip advances. */
+  CHECK(e[0x2f6]==1);
+  e[0x16d3]&=~4u;
   CHECK(!gh_enemy202_move_00208be0(&step,enemy,&player->view,elf,elf_size)&&step.original_returned&&
      !memcmp(&expected,&init->random,sizeof(expected)));
+  e[0x16d3]|=4u;
   const uint8_t *r=entry->resource.bytes;
   CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+row),word(r+row+4),0,2,0));
   e[0x2f6]=2;e[0x434]&=~8u;
