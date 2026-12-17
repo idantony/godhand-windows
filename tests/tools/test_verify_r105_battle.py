@@ -550,6 +550,31 @@ class ArenaEntryEvidence(unittest.TestCase):
                 check()
             row[key] = previous
 
+    def test_twin_heat_requires_synchronous_pulse_and_meter(self):
+        players = list(zip((1, 2, 3, 4, 5, 6, 10, 15, 17), (1, 31, 61, 56, 45, 15, 4, 24, 9)))
+        contacts = {
+            0: list(zip((0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 21, 95, 140, 276, 322, 442),
+                        (615, 603, 591, 567, 543, 519, 507, 495, 483, 471, 459, 454, 436, 418, 400, 395, 383))),
+            1: list(zip((0, 7, 9, 10, 11, 12, 13, 14, 15, 21, 95, 276, 442, 445),
+                        (615, 603, 602, 590, 578, 566, 542, 530, 518, 513, 477, 459, 447, 435))),
+        }
+        controls = [dict(room=0x103, tick=18, pad=[0] * 7 + [255])]
+        rosters = {t: {"resources": {"heat": dict(mode=int(20 <= t < 320), current_bits=min(300, 320-t),
+                                                   max_bits=300)}} for t in range(19, 321)}
+
+        def check():
+            return CHECK.check_twin_heat(players, contacts, rosters, controls)
+
+        self.assertEqual(check(), dict(start=20, end=320, pulse=21, exhaustion=322))
+        for row, key, value in ((contacts[1], -5, (22, 513)), (contacts[0], -5, (95, 437)),
+                                (contacts[0], -2, (321, 395)), (controls[0]["pad"], 7, 0),
+                                (rosters[233]["resources"]["heat"], "mode", 0),
+                                (rosters[320]["resources"]["heat"], "current_bits", 1)):
+            previous, row[key] = row[key], value
+            with self.assertRaises(ValueError):
+                check()
+            row[key] = previous
+
     def test_standing_pickup_needs_a_single_matching_live_hp_step(self):
         item = dict(kind=0x3c8, before=3, after=33, maximum=100, tick=12)
         players = {11: [3], 12: [33], 13: [33]}

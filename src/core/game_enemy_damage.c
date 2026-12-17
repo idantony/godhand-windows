@@ -950,8 +950,8 @@ static int registered_md2_combo_contact(const gh_enemy_actor *enemy,
 
 /* Validate the actor's own issued C1 before choosing a reaction by
  * motion row. Neither a borrowed clip nor a stale call is sufficient. */
-static int registered_reaction_call(const gh_enemy_entry *entry,
- const gh_actor_motion *m,unsigned allowed,int release_previous)
+static int registered_reaction_call_at(const gh_enemy_entry *entry,
+ const gh_actor_motion *m,unsigned allowed,int release_previous,uint32_t start)
 {
  const gh_actor_motion_invocation *c=&m->original_call;
  const gh_object_view *r=&entry->resource;
@@ -963,9 +963,15 @@ static int registered_reaction_call(const gh_enemy_entry *entry,
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
     !c->complete||c->release_previous!=release_previous||c->model!=m->b.model||c->work!=m->b.work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
-    c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||
+    c->candidate_offset!=m->sequence_offset||c->start_frame_bits!=start||m->start_frame_bits!=start||
     c->blend_frames!=m->blend_frames||c->flags!=m->flags||(c->flags&~allowed))return 0;
  return 1;
+}
+
+static int registered_reaction_call(const gh_enemy_entry *entry,
+ const gh_actor_motion *m,unsigned allowed,int release_previous)
+{
+ return registered_reaction_call_at(entry,m,allowed,release_previous,0);
 }
 
 static int registered_reaction_invocation(const gh_enemy_entry *entry,
@@ -4080,11 +4086,12 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     const gh_actor_motion *m=&enemy->motion.motion;
     const uint8_t *p=entry->object.view.bytes;
+    const int counter=m->start_frame_bits==0x40000000u;
     if(!p||entry->object.view.size<0x1944||entry->object.view.original_vtable214!=0x4479c8||
        !r103_boss_player_strike_target(enemy,p)||word(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x204||
        half(p+0x640)!=1||word(p+0x564)!=0x215||p[0x1650]!=15||entry->initialize.model.occurrence!=4||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
-       !owned_reaction_invocation(enemy)||p[0x17c3]>1||m->flags!=2*p[0x17c3]||
+       !registered_reaction_call_at(entry,m,2,1,counter?0x40000000u:0)||p[0x17c3]>1||m->flags!=2*p[0x17c3]||
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=entry->b.init||
        word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000u||
        word(body->bytes+0x4c)!=1||word(body->bytes+0x60)!=3)return 0;
@@ -4092,6 +4099,7 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
      * Both front reactions are hittable before their SEQ10 interval. */
     /* At 23C92C the twins also bind 1A98 during 6C. The approach
      * flag survives this sample, unlike the 231268 partner clip. */
+    if(counter&&m->blend_frames!=2)return 0;
     const int recovery=m->blend_frames==10&&m->motion.frames==73;
     const int partner=m->blend_frames==10&&!recovery;
     const int repeat=m->blend_frames==3;
@@ -4100,13 +4108,26 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
     const unsigned frames=long_recoil?78:61,release=long_recoil?41:34;
     uint16_t count,flags;
     const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
-    if(!records||flags||(!recovery&&p[0x436]))return 0;
+    if(!records||flags!=(counter?0x80:0)||(!recovery&&p[0x436]))return 0;
     /* The first body hit starts 258D80. After the 15 tick cooldown a
      * second contact can arrive on the last sample of the sender's 5D0. */
     if(repeat){
         if(count||m->motion.frames!=37||!(m->sequence_time>=0&&m->sequence_time<36)||
            (!arena_motion_sample_flags(m,p,0x5f8,3,m->flags,0,0)&&
             !arena_motion_sample_flags(m,p,0x600,3,m->flags,0,0)))return 0;
+    }else if(counter){
+        /* The impact still sees both approach bits. 20905C clears
+         * them before 258D80 handles the already committed contact. */
+        const int released=stage==TWIN_AIR_REACTED&&word(p+0x16d0)==0x04200002u&&
+            word(p+0x16d4)==0x08001000u;
+        /* 23E7F0 opens 3B4 at frame two. The partner's body can hit
+         * during the SEQ80 windup, before Give37 at sample 13. */
+        if(m->motion.frames!=41||count!=3||m->b.resource_bytes<0x3bc||
+           m->motion.offset!=word(m->b.resource+0x3b4)||m->sequence_offset!=word(m->b.resource+0x3b8)||
+           !(m->sequence_time>=2&&m->sequence_time<13)||
+           word(records)!=0xe000du||word(records+4)!=1||word(records+8)!=0x29001eu||
+           word(records+12)!=0x10||word(records+16)!=0x150000u||word(records+20)!=0x80||
+           (!released&&(word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08041000u)))return 0;
     }else if(recovery){
         /* Move can reset 6C to idle on the last sample. After the
          * reaction is posted the next dispatch clears the approach bit. */
@@ -4126,12 +4147,13 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
     const int stunned=(long_recoil||repeat)&&number(p+0x17cc)>0&&(behavior&0x80u);
     if(repeat&&(!(behavior&0x800u)||!gh_twin_recovery_flags(m,p,behavior,stunned?0x04200082u:0x04200002u)||
        word(p+0x17ac)!=(uint32_t)hp+1||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=1))return 0;
-    if((!repeat&&!recovery&&behavior!=(stunned?0x04200082u:0x04200002u))||word(p+0x16d4)!=0x08001000u||p[0x17bc]||p[0x17bd]!=1||
+    if((!repeat&&!recovery&&!counter&&behavior!=(stunned?0x04200082u:0x04200002u))||
+       (!counter&&word(p+0x16d4)!=0x08001000u)||p[0x17bc]||p[0x17bd]!=1||
        !isfinite(number(p+0x1740))||!isfinite(number(p+0x1734))||number(p+0x1740)>0||number(p+0x1734)>0||
        !isfinite(number(p+0x17cc))||hp<=0||hp>half(p+0x548))return 0;
     /* A suspended 26ECD0 already owns the HP delta but still has the
      * interrupted motion. Only the later impact owns state 1101. */
-    const uint32_t interrupted=recovery?(p[0x436]?0:0x16c00u):partner?0x16500u:repeat?0x11101u:0x10101u;
+    const uint32_t interrupted=counter?0x17000u:recovery?(p[0x436]?0:0x16c00u):partner?0x16500u:repeat?0x11101u:0x10101u;
     if(word(p+0x2f4)!=(stage==TWIN_AIR_REACTED?0x1101u:interrupted))return 0;
     if(stage==TWIN_AIR_FRESH){
         if(hp<=1)return 0;

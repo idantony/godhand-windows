@@ -822,6 +822,22 @@ replays. Verify a cold main build by checking its compiled and reused object
 counts. Share the newly compiled objects with test tools and record their
 individual exit codes. Report the actual change on the affected drive.
 
+When promoting a controller trace to a fresh boot, derive the final
+input index from the measured input-to-observation delay. In a trace
+where row t drives state t+1, include the row immediately preceding
+the last verified state. Check a recording that ends on a button press
+and another that ends on a release. Compare the reconstructed rows
+byte for byte, then verify consumption and the resulting actor states.
+A matching terminal PC and HP can hide a dropped final button edge.
+
+When an activation interrupts an attack, record which motion and
+sequence were already bound. Check the completed sample separately
+from the next cursor. Trace the damage, cue selection and any timer
+that survives into the reaction. A new modifier may affect the amount
+of damage without changing the speed of an attack already in progress.
+Exercise interrupted audio calls twice and check that the HP change,
+random draws and timer update each occur once.
+
 For a long diagnostic search, keep a complete player timeline and begin
 detailed enemy and room traces a little before the changed controls.
 Compare every retained record against an untrimmed run using the same

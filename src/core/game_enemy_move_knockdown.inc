@@ -474,7 +474,8 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         return (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,flags))||
             /* An interrupted 0800 turn retains bit 0. Neither 254230
              * nor 2542D0 consumes it. Both mask 00100000. */
-            ((word(p+0x16d0)&~0x1000u)==0x04200082u&&(word(p+0x16d4)&~1u)==0x08001000u&&
+            (gh_twin_recovery_flags(s->runtime.motion,p,word(p+0x16d0)&~0x1000u,0x04200082u)&&
+             (word(p+0x16d4)&~1u)==0x08001000u&&
              registered_boss_front_stun_motion(s,p));
     }
     if(gh_twin_heat_fall_damage(p)&&gh_twin_heat_impact(s->runtime.motion,p))

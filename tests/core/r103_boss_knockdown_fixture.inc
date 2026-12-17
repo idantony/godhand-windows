@@ -153,6 +153,20 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
    reject.frontier==0x24c0f0&&!reject.state1_phase&&!memcmp(&init->random,&saved,sizeof(saved)));
   p[0x16d4]^=2;
  }
+ /* The previous pressure timer can still be running when a stunned
+  * front recoil takes another kick. Neither the marker nor a stale
+  * pressure count alone authorizes the interrupted motion. */
+ if(!lethal&&!amplified&&m->blend_frames==2&&word(p+0x16ec)==300&&!mirror){
+  p[0x16d1]|=8;
+  for(unsigned bad=0;bad<3;bad++){
+   gh_enemy202_move reject={.stage=8,.player_aux_698_known=1};
+   memcpy(p+0x16e8,&(uint32_t){bad==2},4);
+   memcpy(p+0x16ec,&(uint32_t){bad==0?0:bad==1?301:148},4);
+   CHECK(gh_enemy202_move_00208be0(&reject,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    reject.frontier==0x24c0f0&&!reject.state1_phase&&!memcmp(&init->random,&saved,sizeof(saved)));
+  }
+  memset(p+0x16e8,0,4);
+ }
  gh_hitarea_object *body=&enemy->hitareas.units[0];
  if(!lethal&&m->blend_frames==3&&(m->motion.offset==word(resource.bytes+0x5f8)||
      m->motion.offset==word(resource.bytes+0x600))){

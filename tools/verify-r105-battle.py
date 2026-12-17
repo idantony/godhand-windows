@@ -303,12 +303,17 @@ def street_activation(rows, rosters, child, player_hp, pickup):
     require(player_hp[1][0] < start < start + 300 < hits[-5][0] and
             rows[start][h]["state"] == [0, 21, 1] and rows[start + 1][h]["state"] == [1, 1, 1],
             "wrong activation receiver")
+    check_heat_meter(rosters, start)
+    return dict(start=start, end=start + 300, zero=zero, pickup=pickup)
+
+
+def check_heat_meter(rosters, start):
     for t in range(start - 1, start + 301):
+        require(t in rosters, "missing activation roster")
         heat = rosters[t]["resources"]["heat"]
         require(heat["mode"] == int(start <= t < start + 300) and
                 (t > start or heat["current_bits"] == heat["max_bits"] > 0) and
                 (t != start + 300 or heat["current_bits"] == 0), "wrong activation duration or meter")
-    return dict(start=start, end=start + 300, zero=zero, pickup=pickup)
 
 
 def standing_counter(room, rosters, rows, start, stop, requests, returns, count=3, player_hp=None, guard=False):
@@ -680,7 +685,27 @@ def check_reinforcement_hits(occupants, players, epoch, cut, stop, *, seventh=Fa
     return dict(approach=cut, player=health, opponents=hits)
 
 
-def check_standing_twins(occupants, players, epoch, events, pickups, start, stop):
+def check_twin_heat(health, changes, rosters, controls):
+    """Require the same activation pulse on both twins and the later exhausted strike."""
+    require([hp for _, hp in health[6:]] == [4, 24, 9], "wrong late recovery or damage")
+    expected = ([567, 543, 519, 507, 495, 483, 471, 459, 454, 436, 418, 400, 395, 383],
+                [602, 590, 578, 566, 542, 530, 518, 513, 477, 459, 447, 435])
+    for stamp, prefix in ((0, 3), (1, 2)):
+        require([hp for _, hp in changes[stamp][prefix:]] == expected[stamp], "wrong twin damage sequence")
+    left, right = changes[0], changes[1]
+    start = left[-6][0] - 1
+    end = start + 300
+    require(left[2][0] < health[6][0] and health[-1][0] < start
+            and right[-5][0] == start + 1 and left[-5][0] == right[-4][0]
+            and left[-3][0] == right[-3][0] < end and left[-2][0] == end + 2
+            and left[-1][0] == right[-2][0], "wrong activation or shared hit timing")
+    require(any(row["room"] == 0x103 and health[-1][0] < row["tick"] <= start and row["pad"][7] == 255
+                for row in controls), "missing boss Heat input")
+    check_heat_meter(rosters, start)
+    return dict(start=start, end=end, pulse=start + 1, exhaustion=end + 2)
+
+
+def check_standing_twins(occupants, players, epoch, events, pickups, start, stop, *, heat_trace=None):
     """Stamp 9 has already retired. The script waits on stamp 8 before polling both."""
     cast = occupants[start]
     require(set(cast) == {0, 1, 8}, "missing survivor")
@@ -714,14 +739,21 @@ def check_standing_twins(occupants, players, epoch, events, pickups, start, stop
             and len(ready) == 1 and ready[0]["wave"] == 3 and ready[0]["observed_wave_calls_mask"] == 31
             and ready[0]["dead_stamps_mask"] == 0x3fc, "unconfirmed final pair")
     credit, release = polls[0]["frame_clock"], ready[0]["frame_clock"]
-    require([hp for _, hp in health] == [1, 31, 61, 56, 45, 15]
-            and [(e["kind"], e["before"], e["after"], e["maximum"], e["tick"]) for e in pickups] ==
-            [(0x3c8, 1, 31, 100, health[1][0]), (0x3c8, 31, 61, 100, health[2][0])],
-            "wrong double recovery")
-    require([hp for _, hp in changes[0]] == [615, 603, 591] and [hp for _, hp in changes[1]] == [615, 603]
+    require([hp for _, hp in health[:6]] == [1, 31, 61, 56, 45, 15]
+            and [hp for _, hp in changes[0][:3]] == [615, 603, 591]
+            and [hp for _, hp in changes[1][:2]] == [615, 603]
             and zero <= credit == polls[1]["frame_clock"] < release < health[1][0] < removed < health[2][0]
-            and health[-1][0] < changes[0][1][0] == changes[1][1][0], "wrong boss release or contacts")
-    return dict(zero=zero, confirmed=credit, released=release, removed=removed, player=health, hits=changes)
+            and health[5][0] < changes[0][1][0] == changes[1][1][0], "wrong boss release or contacts")
+    expected = [(0x3c8, 1, 31, 100, health[1][0]), (0x3c8, 31, 61, 100, health[2][0])]
+    result = dict(zero=zero, confirmed=credit, released=release, removed=removed, player=health, hits=changes)
+    if heat_trace is None:
+        require(len(health) == 6 and len(changes[0]) == 3 and len(changes[1]) == 2, "unexpected further combat")
+    else:
+        result["heat"] = check_twin_heat(health, changes, *heat_trace)
+        expected.append((0x3c1, 4, 24, 100, health[7][0]))
+    require([(e["kind"], e["before"], e["after"], e["maximum"], e["tick"]) for e in pickups] == expected,
+            "wrong boss recovery")
+    return result
 
 
 def check_third_pair(controls, rosters, occupants, players, epoch, approach, stop, *, events=None):
@@ -951,7 +983,10 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
            r102_standing=False, r102_guard=False, r102_armed=False, r102_stun=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
            r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False, r103_standing_wave=0,
-           r103_standing_hits=False):
+           r103_standing_hits=False, r103_standing_heat=False):
+    if r103_standing_heat:
+        require(not r103_standing_wave, "redundant arena profile")
+        r103_standing_wave = 8
     if r103_standing_hits:
         require(not r103_standing_wave, "redundant arena profile")
         r103_standing_wave = 6
@@ -1263,7 +1298,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         require(finish and finish < stop, "missing seventh removal follow-up")
                         wave["twins"] = check_standing_twins(
                             actors103, players103, epoch + 1, [e for e in events if e["frame_clock"] > cut],
-                            [item for item in pickups if item["tick"] > cut], finish, stop)
+                            [item for item in pickups if item["tick"] > cut], finish, stop,
+                            heat_trace=(rosters103, samples) if r103_standing_heat else None)
                         pickups = [item for item in pickups if item["tick"] <= cut]
                     wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, finish,
                                                                 seventh=seventh)
@@ -1307,6 +1343,8 @@ if __name__ == "__main__":
     group.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
     group.add_argument("--r102-gate", action="store_true",
                        help="verify the six-credit New Game route and gate trace through panel retirement")
+    group.add_argument("--r103-standing-heat", action="store_true",
+                       help="require eight removals, the late pickup, shared Heat activation and exhaustion")
     group.add_argument("--r103-standing-hits", action="store_true",
                        help="require six removals and both reinforcement hit chains on the standing route")
     group.add_argument("--r103-standing-wave", type=int, choices=(2, 4, 6, 7, 8), default=0,
@@ -1337,7 +1375,7 @@ if __name__ == "__main__":
                             r102_air=args.r102_air, r102_standing=7 if args.r103_standing_entry else args.r102_standing, r102_guard=args.r102_guard,
                             r102_armed=args.r102_armed, r102_stun=args.r102_stun,
                             r103_entry=args.r103_entry or args.r103_standing_entry,
-                            r103_standing_hits=args.r103_standing_hits,
+                            r103_standing_hits=args.r103_standing_hits, r103_standing_heat=args.r103_standing_heat,
                             r103_standing_wave=args.r103_standing_wave,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,
