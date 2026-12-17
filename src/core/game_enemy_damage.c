@@ -4178,6 +4178,7 @@ static int projectile_motion_sample(const gh_actor_motion *m,const uint8_t *p,in
     static const struct {
         unsigned dependency,row,blend,count,flags,action,behavior,status;
     } samples[]={
+        {0x227,0x098,10,0,0x000,0x10000,0x04200502,0x08000000},
         {0x200,0x1b8, 5,6,0x010,0x14200,0x24200102,0x08000000},
         {0x200,0x3c4,10,0,0x000,0x16c00,0x24200502,0x08000000},
         {0x202,0x784, 2,1,0x000,0x10101,0x24200102,0x08000000},
@@ -4217,8 +4218,13 @@ int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
     const uint8_t *p=e->object.view.bytes;
     gh_title_player_view *owner=NULL;
     const gh_title_player_view *source=NULL;
-    if(!e->b.work||e->b.work->room!=0x105||!p||e->object.view.size<=0x17bd||
-       half(p+0x2fe)!=0x202||e->request.dependency_flags||word(p+0x564)!=e->request.dependency_kind||
+    if(!e->b.work||!p||e->object.view.size<=0x17bd||half(p+0x2fe)!=0x202)return 0;
+    /* TXE0 retains the EM00 registration and binds the exchanged EM27
+     * to the same MD0. Its live selectors belong to the new dependency. */
+    const int exchange=e->b.work->room==0x102&&registered_em27_contact_owner(enemy,p)&&
+        gh_enemy_entry_has_exchange_item(e)&&word(p+0x560)==0x9c1;
+    if((!exchange&&(e->b.work->room!=0x105||e->request.dependency_flags||
+                    word(p+0x564)!=e->request.dependency_kind))||
        !body->bytes||body->size<0x64||body->state!=e->b.init||body->fallback||body->group!=2||
        word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000||
        word(body->bytes+0x60)!=3||gh_hitarea_object_actor(body,&owner)||owner!=&e->object.view||
@@ -4230,6 +4236,7 @@ int gh_enemy_devil_projectile_take(const gh_enemy_actor *enemy)
     if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
     if(!projectile_motion_sample(m,p,0))return 0;
     switch(word(p+0x564)){
+    case 0x227:return exchange;
     case 0x200:return !e->initialize.model.occurrence&&p[0x17bc]==1&&gh_actor_motion_registered_md0_wave_counter(&m->b);
     case 0x202:return e->initialize.model.occurrence==4&&p[0x17bc]==1&&
                       !enemy->timers.loose&&!enemy->timers.room_weapon_drop_stage;
@@ -4700,7 +4707,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         !half(p+0x3ac)&&(int16_t)half(p+0x54a)>10&&p[0x17bc]==1&&p[0x17bd]==1&&
         number(p+0x1740)<=0&&number(p+0x1734)<=0));
     const int devil_contact = enemy && devil_projectile_contact(enemy,source,power);
-    const int crossfire=devil_contact&&entry->b.work->room==0x105;
+    const int crossfire=devil_contact&&(entry->b.work->room==0x105||entry->b.work->room==0x102);
     /* A second hit after 20B798 finds a spent MD0, MD1 or MD2 fall. The
      * environment branch refreshes 17CA then returns before 28FB88. */
     const int fallen_shot=crossfire&&(word(p+0x564)==0x203||word(p+0x564)==0x200||word(p+0x564)==0x20a)&&

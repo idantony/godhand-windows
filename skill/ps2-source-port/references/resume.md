@@ -7,6 +7,25 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R102 projectile crossfire and smaller trial logs, 2026-12-17
+
+The kill935B diagnostic exposed an EM20 projectile hitting exchanged EM27
+at offset 5158. In cross954A the original TXE0 still owns the MD0, with
+item 9C1, idle row 98 at sample 35 and both selectors at two. Verify
+20A78C adds 20 pressure at rank two, 20CAF4 skips the selector-one draw,
+HP 322 to 302, then the original hit response. The player dies at 5184
+in this diagnostic. Keep room-five937 as the verified recovery route.
+
+For a local suffix trial use street-trial.py with --short and
+--detail-from=5100 when the first edited input is later than 5200.
+street-compare.py checks the whole player timeline and overlapping
+details. packed950A and B match sweep946C and plan944B respectively.
+Use untrimmed data for earlier enemy events. Keep disk activity on the
+project SSD. compact-diagnostics.py is private and only compresses old,
+completed single-link fixture logs. It records a digest per file.
+Do not include the R003 event in diagnostic skip ranges. Its closing
+frames can sample the previous display even after the event clears.
+
 ## R102 standing transform and street recovery, 2026-12-17
 
 Use W at the current tip. D/milestone937.json covers runtime 0f83b611,

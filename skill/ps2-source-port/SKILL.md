@@ -784,6 +784,18 @@ replays. Verify a cold main build by checking its compiled and reused object
 counts. Share the newly compiled objects with test tools and record their
 individual exit codes. Report the actual change on the affected drive.
 
+For a long diagnostic search, keep a complete player timeline and begin
+detailed enemy and room traces a little before the changed controls.
+Compare every retained record against an untrimmed run using the same
+seed and input bytes. Include a death case and a survival case. Retain
+the ordinary fresh boot as the proof of gameplay. Measure allocated
+bytes and elapsed time separately. On Windows, NTFS compression of a new
+log needs a read/write handle. With Python use `x+b` and verify the
+compressed attribute. A write-only handle can silently defeat a
+best-effort compression call. Before compressing old traces in place,
+check for finished runs, external links and concurrent writers. Limit
+the I/O rate and confirm each file's content hash afterward.
+
 When short probes keep expanding the same source, give the diagnostic
 builder one locked scratch directory. Construct inputs from a verified
 commit plus the exact instrumentation and candidate edits in memory.

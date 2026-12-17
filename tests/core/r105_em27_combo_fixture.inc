@@ -149,6 +149,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int late_dodge=placed_entry&&reinforcement&&(recoil||row==0x19c||row==0xb8)&&counter==6;
  const int secondary_evade=late_dodge&&row==0x2e8;
  const int projectile=power==20,md0_projectile=projectile&&(row==0x1b8||row==0x3c4||(row==0x5e0&&placed_entry));
+ const int exchanged_shot=projectile&&street_test&&row==0x98;
  const int md4_side=projectile&&(row==0x66c||row==0x674);
  const int md4_walk=md4_side||(projectile&&(row==0x648||row==0x658)),md2_chase=projectile&&row==0x838;
  const int md4_attack=projectile&&row==0x6c4;
@@ -226,6 +227,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(md4_impact)sample=(interrupted){0x11101,18,38,20,29};
  if(projectile){
   if(falling_shot)sample=(interrupted){0x10701,0,0,12,0};
+  else if(exchanged_shot)sample=(interrupted){0x10000,322,0,0,0};
   else if(md0_projectile)sample=(interrupted){recovery?0x16c00:0x14200,74,0,0,0};
   else if(md2_idle)sample=(interrupted){0x10000,124,148,12,0};
   else if(md2_chase)sample=(interrupted){0x10700,28,52,24,0};
@@ -238,7 +240,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  }
  const uint32_t behavior=md2_grab?(rank==1?0x04a00102:0x04a00002):falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
     md2_chase?0x04200502:md0_projectile?(recovery?0x24200502:0x24200102):(counter_attack||row==0x8d8)?0x04200102:
-    projectile?(md2_idle?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
+    projectile?((md2_idle||exchanged_shot)?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
     (late_md0||md4_impact)?0x24200102:md4_recovery?0x24200502:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
     giving?0x04300002:md2_idle?0x04200602:
     (row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:
@@ -437,7 +439,16 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   const gh_game_mt before=b->entry.init->random;
   gh_game_mt expected=before;
   gh_enemy202_hit_call shot={0};
-  const unsigned draws=md2_idle||md2_chase||falling_shot?0:1;
+  const unsigned draws=md2_idle||md2_chase||falling_shot||exchanged_shot?0:1;
+  const unsigned shot_room=b->entry.work->room;
+  if(exchanged_shot){
+   /* Keep the published MD0 and TXE0 item from the EMS fixture. */
+   C(indirect&&rank==2&&a[0x17bc]==2&&a[0x17bd]==2&&!gh_enemy_devil_projectile_take(enemy));
+   b->entry.work->room=0x102;
+   put(a+0x16e8,0);put(a+0x16ec,0);
+   put(a+0x560,0x3c3);C(!gh_enemy_devil_projectile_take(enemy));put(a+0x560,0x9c1);
+   a[0x17bc]=1;C(!gh_enemy_devil_projectile_take(enemy));a[0x17bc]=2;
+  }
   if(falling_shot)a[0x17ca]=4;
   uint32_t draw;
   if(draws)C(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -470,6 +481,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!res&&shot.phase==5&&shot.reacted&&shot.effect==0x2e&&word(a+0x2f4)==0x1101&&
     word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp-20&&word(a+0x17b4)==20&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  if(exchanged_shot){
+   C(word(a+0x16e8)==20&&gh_enemy_devil_projectile_take(enemy));
+   b->entry.work->room=shot_room;
+  }
   if(md2_idle){
    /* The ordinary guard timer expires on sample 15 before B74 ends.
     * The positive override selects 13 without a draw at 262AA8. */
