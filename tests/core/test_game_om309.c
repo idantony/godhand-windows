@@ -370,6 +370,63 @@ static void check_carry_entries(void)
   --v.size;C(!gh_om_carry_move_entry(&v));
  }
 }
+typedef struct {
+ const gh_om_object *object;
+ unsigned calls;
+} om351_cue_test;
+
+static gh_actor_motion_status check_351_cue(void *context,const gh_motion_sound_request *request,
+ uint32_t *handle,uint32_t *pc)
+{
+ om351_cue_test *test=context;
+ C(request->bank==2&&request->program==0x96&&!request->part&&request->actor==&test->object->view);
+ C(gh_om_registered_model_owner(request->model,NULL)==test->object);
+ *handle=0;
+ if(!test->calls++){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ *pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+static void check_351_rock(gh_om_factory *factory,const gh_om_object *object,gh_boot_work *work,
+ gh_game_init_state *init,gh_game_collision_solids *solids,const gh_title_player_view *player)
+{
+ gh_om_frame_state frame={0};om351_cue_test test={.object=object};
+ const gh_object_move_request q={.handle=object->handle,.original_entry=0x1a6188,.actor=object->view};
+ uint8_t *p=object->view.bytes;
+ const float rate=1;
+ const gh_om_frame_runtime runtime={.init=init,.canonical_rate=&rate,.solids=solids,
+  .break_sound=check_351_cue,.context=&test};
+ const uint16_t was=work->room;work->room=0x101;
+ const gh_game_mt prior=init->random;
+ gh_game_mt_seed_0030f2b0(&init->random,21503);
+ const gh_game_mt before=init->random;
+ gh_game_mt expected=before;uint32_t draw,pc=0;
+ for(unsigned i=0;i<2;i++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+ gh_game_pl_camera camera={0};gh_game_camera *old=init->active_camera;
+ C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=&init->camera;
+ gh_object_opacity_environment env={init,&camera,player,1};
+ C(!gh_om_frame_bind_environment(&frame,&env)&&!gh_om_frame_bind_runtime(&frame,&runtime));
+ const float hit[3]={1,0,0.5f};memcpy(p+0x5c0,hit,sizeof(hit));
+ const uint32_t tail=w(p+0x670);p[0x2f4]=1;
+ C(gh_om_frame_move(&frame,factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&
+   pc==0x2cba48&&!frame.special_phase&&test.calls==1&&!memcmp(&before,&init->random,sizeof(before)));
+ memcpy(p+0x5c0,&(uint32_t){0x7fc00000},4);
+ C(gh_om_frame_move(&frame,factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&
+   pc==0x101e28&&frame.special_phase==1&&test.calls==2&&!memcmp(&before,&init->random,sizeof(before)));
+ memcpy(p+0x5c0,hit,sizeof(hit));
+ const unsigned clock[]={1,0x10002,0x10001,0x20002,0x20001,0x20000};
+ for(unsigned i=0;i<6;i++){
+  if(i)C(!gh_om_frame_next_call(&frame));
+  int status=gh_om_frame_move(&frame,factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
+  if(status)fprintf(stderr,"351 rocker tick%u pc%08X stage%u\n",i,pc,frame.phase);
+  C(!status&&frame.complete&&test.calls==2&&p[0x604]==1&&w(p+0x600)==clock[i]&&w(p+0x670)==tail&&
+     w(p+0x2f4)==(i<5?0x101u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ C(!w(p+0x100)&&!w(p+0x108)&&w(p+0x610)&&w(p+0x618));
+ work->room=was;init->random=prior;init->active_camera=old;
+ puts("PASS R101 OM351 ground reaction, registered cue 2/96 retry, two draws and six ticks");
+}
+
 int main(int argc,char**argv){C(argc==3);check_gold_queue();check_carry_entries();FILE*ef=fopen(argv[2],"rb");C(ef&&!fseek(ef,0,SEEK_END));long en=ftell(ef);C(en>0&&!fseek(ef,0,SEEK_SET));uint8_t*elf=malloc((size_t)en);C(elf&&fread(elf,1,(size_t)en,ef)==(size_t)en);fclose(ef);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t rn,fn,f3n,f4n,f5n,f7n,fan,fen,f10n,f20n,f22n,f23n,f24n,f3fn,f46n,f54n,f5dn,f9n;uint8_t*raw=load(d,"st1/r100.dat",&rn),*file=load(d,"om/om00.dat",&fn);uint8_t*file3=load(d,"om/om03.dat",&f3n);uint8_t*file4=load(d,"om/om04.dat",&f4n);uint8_t*file5=load(d,"om/om05.dat",&f5n);uint8_t*file7=load(d,"om/om07.dat",&f7n);uint8_t*filea=load(d,"om/om0a.dat",&fan);uint8_t*filee=load(d,"om/om0e.dat",&fen);uint8_t*file10=load(d,"om/om10.dat",&f10n);uint8_t*file20=load(d,"om/om20.dat",&f20n);uint8_t*file22=load(d,"om/om22.dat",&f22n);uint8_t*file23=load(d,"om/om23.dat",&f23n);uint8_t*file24=load(d,"om/om24.dat",&f24n);uint8_t*file3f=load(d,"om/om3f.dat",&f3fn);uint8_t*file46=load(d,"om/om46.dat",&f46n);uint8_t*file54=load(d,"om/om54.dat",&f54n);uint8_t*file5d=load(d,"om/om5d.dat",&f5dn);uint8_t*file9=load(d,"om/om09.dat",&f9n);gh_bundle room;gh_bundle_entry oms;C(!gh_bundle_open(raw,rn,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));gh_om_scene_placements placement={0};int original;C(gh_om_scene_bind_001c3cb8(&placement,&oms,&original)==GH_PLACE_UNSUPPORTED);gh_om_placement_record first;C(!gh_om_scene_record_at(&placement,0,&first)&&first.type==0x300&&first.bytes[0x2d]==0);gh_game_prepare prepare={0};uint8_t state=0;C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x100,&state));gh_room_state room_state;C(!gh_room_state_select_002bebc8(&prepare,0x100,0,&room_state));gh_heap*heap;gh_room_pools pools={0};C(!gh_heap_create(16*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));size_t baseline=gh_heap_used(heap);gh_stage_slots gs={0},rs={0};gh_game_objects*global,*local;C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&local)&&!gh_stage_slots_reset(&gs,NULL)&&!gh_stage_slots_reset(&rs,NULL));int added;C(!gh_game_objects_add_pinned_001fece0(global,0x300,file,fn,&added)&&!gh_game_objects_set_file_extent(global,0x300,file,fn));C(!gh_game_objects_add_pinned_001fece0(global,0x303,file3,f3n,&added)&&!gh_game_objects_set_file_extent(global,0x303,file3,f3n));C(!gh_game_objects_add_pinned_001fece0(global,0x304,file4,f4n,&added)&&!gh_game_objects_set_file_extent(global,0x304,file4,f4n));C(!gh_game_objects_add_pinned_001fece0(global,0x305,file5,f5n,&added)&&!gh_game_objects_set_file_extent(global,0x305,file5,f5n));C(!gh_game_objects_add_pinned_001fece0(global,0x307,file7,f7n,&added)&&!gh_game_objects_set_file_extent(global,0x307,file7,f7n));C(!gh_game_objects_add_pinned_001fece0(global,0x30a,filea,fan,&added)&&!gh_game_objects_set_file_extent(global,0x30a,filea,fan));C(!gh_game_objects_add_pinned_001fece0(global,0x30e,filee,fen,&added)&&!gh_game_objects_set_file_extent(global,0x30e,filee,fen));C(!gh_game_objects_add_pinned_001fece0(global,0x310,file10,f10n,&added)&&!gh_game_objects_set_file_extent(global,0x310,file10,f10n));C(!gh_game_objects_add_pinned_001fece0(global,0x320,file20,f20n,&added)&&!gh_game_objects_set_file_extent(global,0x320,file20,f20n));C(!gh_game_objects_add_pinned_001fece0(global,0x322,file22,f22n,&added)&&!gh_game_objects_set_file_extent(global,0x322,file22,f22n));C(!gh_game_objects_add_pinned_001fece0(global,0x323,file23,f23n,&added)&&!gh_game_objects_set_file_extent(global,0x323,file23,f23n));C(!gh_game_objects_add_pinned_001fece0(global,0x324,file24,f24n,&added)&&!gh_game_objects_set_file_extent(global,0x324,file24,f24n));C(!gh_game_objects_add_pinned_001fece0(global,0x33f,file3f,f3fn,&added)&&!gh_game_objects_set_file_extent(global,0x33f,file3f,f3fn));C(!gh_game_objects_add_pinned_001fece0(global,0x346,file46,f46n,&added)&&!gh_game_objects_set_file_extent(global,0x346,file46,f46n));C(!gh_game_objects_add_pinned_001fece0(global,0x354,file54,f54n,&added)&&!gh_game_objects_set_file_extent(global,0x354,file54,f54n));C(!gh_game_objects_add_pinned_001fece0(global,0x35d,file5d,f5dn,&added)&&!gh_game_objects_set_file_extent(global,0x35d,file5d,f5dn));C(!gh_game_objects_add_pinned_001fece0(global,0x309,file9,f9n,&added)&&!gh_game_objects_set_file_extent(global,0x309,file9,f9n));gh_boot_work work={0};uint8_t serial=0;uint32_t fog=0x123456;gh_om_initializer_bindings init={.work=&work,.packet_heap=heap,.fog_rgb=&fog};gh_om_factory_bindings b={.pools=&pools,.work=&work,.room_state=&room_state,.objects=global,.room_objects=local,.factory_serial=&serial,.initializer=&init};const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};gh_game_math_globals math={0};C(!gh_game_math_globals_from_elf(&math,elf,(size_t)en)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));baseline=gh_heap_used(heap);gh_game_init_state*hitstate=malloc(sizeof(*hitstate));C(hitstate);gh_game_init_state_initialize(hitstate);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(hitstate,&frontier)&&!gh_game_object_pool_reset_001fdea8(hitstate));gh_hitarea_shape_bindings shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE};uint8_t foreign_raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view foreign_actor;C(!gh_title_player_construct_00107e40(foreign_raw,sizeof(foreign_raw),&foreign_actor));gh_hitarea_object foreign_unit;int nonnull;C(!gh_hitarea_object_create_001fe218(hitstate,&foreign_actor,0,&foreign_unit,&nonnull,&frontier)&&nonnull);uint32_t zero[3]={0};int index;C(!gh_hitarea_add_sphere_001fdaf0(&foreign_unit,&shapes,foreign_raw+0x80,zero,0x3e800000,&index,&frontier)&&index==0);const uint8_t*foreign_node;gh_collision_pair_shape foreign_shape;C(!gh_hitarea_node_at(&foreign_unit,0,&foreign_node,&foreign_shape));gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);gh_collision_solid_unit*foreign_solid;gh_collision_native_sphere*foreign_solid_sphere;C(!gh_collision_solid_create_unit_001346f8(&solids,heap,&foreign_actor,5,0x3e4ccccd,&foreign_solid,&frontier)&&!gh_collision_solid_create_sphere_00134880(&solids,&foreign_actor,foreign_raw+0x80,zero,0x3f000000,&foreign_solid_sphere,&frontier));baseline=gh_heap_used(heap);gh_game_scene_tables tables={0};C(!gh_scene_actors_0012e670(&tables,&room));gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&tables,heap));gh_om_door_shared shared={0};C(!gh_om_door_shared_from_elf(&shared,elf,(size_t)en));
 
  _Alignas(16) uint8_t fragment308[0x920];
@@ -447,6 +504,7 @@ int main(int argc,char**argv){C(argc==3);check_gold_queue();check_carry_entries(
   else if(i==4)C(w(object->view.bytes+0x548)==0x00280028&&
     w(shape.record+0x1f0)==0x400f5c29&&w(shape.record+0x1f4)==0x3f4ccccd);
   else C(object->view.bytes[0x60c]==(i==1?6:5));
+  if(i==4)check_351_rock(&fragments,object,&work,hitstate,&solids,&foreign_actor);
  }
  size_t canopy_size;
  r101_models[8]=load(d,"om/om57.dat",&canopy_size);

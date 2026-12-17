@@ -1476,12 +1476,15 @@ static gh_object_step_status om_break_segment_group(gh_om_frame_state *s,gh_acto
 }
 
 /* Native binding for the MIT cOmRocker in 0e4ab641:src/cod/0018f618.c.
- * The frame owns the resumable sound call. The actor owns all six swing ticks. */
-static gh_object_step_status om310_rock(gh_om_frame_state *s,gh_static_transform_policy policy,uint32_t *f)
+ * 1A6310 is the same six-tick routine with its scratch fields 0x50
+ * bytes earlier and a different cue. The frame owns the sound retry. */
+static gh_object_step_status om_rock(gh_om_frame_state *s,gh_static_transform_policy policy,uint32_t *f)
 {
  uint8_t *p=s->object->view.bytes;
- if(policy!=GH_STATIC_BINARY32_REFERENCE||s->object->view.size<0x920)
-  return fail(s,0x18f618,f,GH_OBJSTEP_UNSUPPORTED);
+ const int short_layout=s->object->source.type==0x351;
+ if(policy!=GH_STATIC_BINARY32_REFERENCE||s->object->view.size<(short_layout?0x690u:0x920u))
+  return fail(s,short_layout?0x1a6310:0x18f618,f,GH_OBJSTEP_UNSUPPORTED);
+ uint8_t *swing=p+(short_layout?0x600:0x650);
  if(p[0x2f5]==0){
   if(!s->runtime.break_sound)return fail(s,0x2cba48,f,GH_OBJSTEP_UNSUPPORTED);
   if(!s->runtime.init||s->runtime.init!=common(s)->bindings->init)
@@ -1489,7 +1492,7 @@ static gh_object_step_status om310_rock(gh_om_frame_state *s,gh_static_transform
   if(!s->special_phase){
    gh_actor_model *model=NULL;
    if(gh_om_frame_model_at(s,&model))return fail(s,0x2cba48,f,GH_OBJSTEP_ARGUMENT);
-   const gh_motion_sound_request sound={.model=model,.actor=&s->object->view,.bank=2,.program=7};
+   const gh_motion_sound_request sound={.model=model,.actor=&s->object->view,.bank=2,.program=short_layout?0x96:7};
    uint32_t handle=0,pc=0;
    const gh_actor_motion_status status=s->runtime.break_sound(s->runtime.context,&sound,&handle,&pc);
    if(status)return fail(s,pc?pc:0x2cba48,f,status==GH_ACTOR_MOTION_UNSUPPORTED?
@@ -1503,28 +1506,28 @@ static gh_object_step_status om310_rock(gh_om_frame_state *s,gh_static_transform
   gh_game_mt *random=&s->runtime.init->random;
   direction[0]=add(direction[0],mul(fragment_random(random,0),0.01f));
   direction[2]=add(direction[2],mul(fragment_random(random,0),0.01f));
-  memcpy(p+0x660,direction,sizeof direction);
-  put(p+0x670,0x3cd67750);
-  sh(p+0x650,2);
-  sh(p+0x652,0);
+  memcpy(swing+0x10,direction,sizeof direction);
+  put(swing+0x20,0x3cd67750);
+  sh(swing,2);
+  sh(swing+2,0);
   p[0x2f5]=1;
   p[0x2f6]=p[0x2f7]=0;
  }
  if(p[0x2f5]!=1)return GH_OBJSTEP_OK;
- const float speed=number(p+0x670);
+ const float speed=number(swing+0x20);
  float angle;
  if(gh_id_angle_reference_001f7d48(add(number(p+0x100),speed),&angle))
   return fail(s,0x1f7d48,f,GH_OBJSTEP_UNSUPPORTED);
  memcpy(p+0x100,&angle,sizeof angle);
  float damped=mul(speed,0.9f);
- const uint16_t remaining=(uint16_t)(half(p+0x650)-1u);
- sh(p+0x650,remaining);
+ const uint16_t remaining=(uint16_t)(half(swing)-1u);
+ sh(swing,remaining);
  if((int16_t)remaining<=0){
-  const uint16_t swings=half(p+0x652);
+  const uint16_t swings=half(swing+2);
   if((int16_t)swings<2){
-   sh(p+0x652,(uint16_t)(swings+1u));
+   sh(swing+2,(uint16_t)(swings+1u));
    damped=-damped;
-   sh(p+0x650,2);
+   sh(swing,2);
    p[0x2f6]=p[0x2f7]=0;
   }else{
    put(p+0x100,0);
@@ -1532,7 +1535,7 @@ static gh_object_step_status om310_rock(gh_om_frame_state *s,gh_static_transform
    memset(p+0x2f4,0,4);
   }
  }
- memcpy(p+0x670,&damped,sizeof damped);
+ memcpy(swing+0x20,&damped,sizeof damped);
  return GH_OBJSTEP_OK;
 }
 
@@ -3512,7 +3515,11 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   if(s->object->source.type==0x351){
    const unsigned state=p[0x2f4];
    static const uint32_t methods[]={0x1a62b8,0x1a6310,0x1a6550,0x1a6cd8};
-   if(state)return fail(s,state<4?methods[state]:s->entry,f,GH_OBJSTEP_UNSUPPORTED);
+   if(state==1){
+    const gh_object_step_status status=om_rock(s,policy,f);
+    if(status)return status;
+    s->special_phase=0;
+   }else if(state)return fail(s,state<4?methods[state]:s->entry,f,GH_OBJSTEP_UNSUPPORTED);
    s->phase=3;
   }else if(fragment_cylinders(s->object)){
    const unsigned kind=s->object->source.type;
@@ -3608,7 +3615,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
    s->phase = 3;
   }
   else if(s->object->source.type==0x310&&p[0x2f4]==1){
-   const gh_object_step_status status=om310_rock(s,policy,f);
+   const gh_object_step_status status=om_rock(s,policy,f);
    if(status)return status;
    s->phase=4;
   }
