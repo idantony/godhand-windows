@@ -19,13 +19,16 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
  const float *saved_rate=enemy->b.canonical_rate;
  const gh_game_mt saved_mt=e->b.init->random;
  const gh_boot_work saved_work=*work;
- const unsigned rows[]={0x2e8,0x2e0,0x98,0x1ac,0x784,0x78c,0x12c,0x50c,0x98,0x3ec};
- const float samples[]={72,40,12,9,42,41,11,11,0,69};
+ const unsigned rows[]={0x2e8,0x2e0,0x98,0x1ac,0x784,0x78c,0x12c,0x50c,0x98,0x3ec,0x3bc};
+ const float samples[]={72,40,12,9,42,41,11,11,0,69,10};
  work->canonical_rate574=1;enemy->b.canonical_rate=&work->canonical_rate574;
  word_at((uint8_t *)work+0x55c,0x3f800000);
  const int approach=work->room==0x100&&e->request.entry_number==8;
- for(unsigned trial=approach?6:md1?4:0;trial<(approach?10u:6u);trial++){
-  const unsigned row=rows[trial],variant=trial<2||trial==4||trial==5,mirror=trial==1;
+ const uint32_t heat=read_word(e->b.save.bytes+0x1c);
+ for(unsigned trial=0;trial<sizeof(rows)/sizeof(*rows);trial++){
+  const unsigned row=rows[trial],deflect=row==0x3bc;
+  if(md1?(trial!=4&&trial!=5):approach?(trial<6||deflect):(trial>=4&&!deflect))continue;
+  const unsigned variant=trial<2||md1||deflect,mirror=trial==1;
   memcpy(p,baseline,GH_EM202_BYTES);unsigned cues=0;
   landing_release_probe release={.actor=&model->root,.reject=1};
   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=model,.work=work,.resource=r,
@@ -35,6 +38,11 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
   p[0x17b9]=!md1;p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;p[0x17c3]=(uint8_t)mirror;
   word_at(p+0x548,variant?0x003e004a:0x004a004a);word_at(p+0x17ac,74);word_at(p+0x17b4,variant?12:4);
   word_at(p+0x17c4,UINT32_MAX);word_at(p+0x2f4,variant?0x101:trial==2?0:0x1500);
+  if(deflect){
+   word_at(e->b.save.bytes+0x1c,1000);word_at(p+0x2f4,0x6f00);
+   word_at(p+0x548,(71u<<16)|74u);word_at(p+0x17ac,71);word_at(p+0x17b4,6);
+   word_at(p+0x16d0,0x04200002);word_at(p+0x16d4,0x08000000);
+  }
   if(approach){
    word_at(p+0x2f4,row==0x50c?0x14b00:0x11500);
    word_at(p+0x548,(53u<<16)|74u);word_at(p+0x17ac,53);word_at(p+0x17b4,6);
@@ -42,18 +50,18 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
   }
   gh_actor_motion_call old={0};uint32_t pc=0;int ended=0;
   C(!gh_actor_motion_call_open_parameters_002a8578(&old,m,&m->b,read_word(r+row),read_word(r+row+4),
-      0,variant?2:10,mirror?2:0,1)&&!gh_actor_motion_call_step_002a8578(&old));
+      0,deflect?1:variant?2:10,mirror?2:0,1)&&!gh_actor_motion_call_step_002a8578(&old));
   memcpy(p+0x430,&samples[trial],4);
   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
   word_at(p+0x2f4,variant?0x01000a00:0xa00);word_at(p+0x570,7);word_at(p+0x574,2);
   word_at(p+0x54c,0);word_at(p+0x16c0,0x41200000);word_at(p+0x604,0);
   const gh_game_mt before=e->b.init->random;
   uint8_t raw[GH_EM202_BYTES];memcpy(raw,p,sizeof(raw));
-  for(unsigned bad=0;bad<15;bad++){
+  for(unsigned bad=0;bad<(deflect?16u:15u);bad++){
    gh_enemy202_move denied={.stage=10,.pending_ai_pc=0x214de0};
    const gh_actor_motion saved=*m;const gh_object_view resource=e->resource;
    switch(bad){
-   case 0:if(trial<4||approach)p[0x640]^=1;break;
+   case 0:if(!md1)p[0x640]^=1;break;
    case 1:e->resource.source.owner=NULL;break;
    case 2:m->original_call.release_previous=0;break;
    case 3:m->original_call.candidate_offset++;break;
@@ -68,12 +76,14 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
    case 12:enemy->timers.room_weapon_handle=3;break;
    case 13:word_at(p+0x17b4,0);break;
    case 14:if(md1)p[0x17b9]=1;else p[0x17bc]=0;break;
+   case 15:word_at(e->b.save.bytes+0x1c,0);break;
    }
    const gh_actor_motion_status rejected=gh_enemy202_move_00208be0(&denied,enemy,player,elf,elf_bytes);
    if(denied.frontier!=0x214de0)fprintf(stderr,"evade denied row%X bad%u pc%X\n",row,bad,denied.frontier);
    C(rejected&&denied.frontier==0x214de0&&
      !denied.substate67_motion.active&&!release.attempts&&!read_word(p+0x604)&&
      !memcmp(&before,&e->b.init->random,sizeof(before)));
+   if(deflect)word_at(e->b.save.bytes+0x1c,1000);
    *m=saved;e->resource=resource;memcpy(p,raw,sizeof(raw));enemy->timers.room_weapon_handle=0;
   }
   if(trial==4||trial==5)continue;
@@ -123,6 +133,7 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
   C(cues==3&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
  }
  memcpy(p,baseline,GH_EM202_BYTES);*work=saved_work;e->b.init->random=saved_mt;enemy->b.canonical_rate=saved_rate;
+ word_at(e->b.save.bytes+0x1c,heat);
  *m=saved_motion;model->motion_owner=saved_owner;
  if(!md1)puts("PASS registered rear evade: original recoil/counter rows, C1 release, SEQ10 and MT retries, MD1 exclusions");
 }

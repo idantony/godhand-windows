@@ -9354,9 +9354,16 @@ static int em00_front_recoil_sample(const gh_enemy202_move *s,const uint8_t *p)
 
 static int wave_counter_entry(const gh_enemy202_move *,const uint8_t *,unsigned,int,int);
 
+static int default_deflect_window(const gh_actor_motion *,const uint8_t *);
+
 static int em00_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
 {
     const unsigned power=word(p+0x17b4);
+    /* 43B330[0] -> 23DC58. A rank-two deflection may select 0A/1
+     * at 23DCC0 without applying damage or sampling a front recoil. */
+    if(p[0x2f7]&&gh_actor_motion_bound_deflect(s->runtime.motion,0x3bc))
+        return heat_category(s)==2&&power&&power<=0x7fffu&&word(p+0x17ac)==half(p+0x54a)&&
+            default_deflect_window(s->runtime.motion,p);
     /* 24E524 checks 17B9 before the rear ray and variant-one handoff.
      * MD1's 42E8C4 -> 20654C clears that selector. */
     if(p[0x2f7])return power&&power<=0x7fffu&&
