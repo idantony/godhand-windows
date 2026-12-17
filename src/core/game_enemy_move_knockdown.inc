@@ -327,8 +327,10 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
          (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror)));
     return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
         interrupted||gh_enemy_r105_kick_fall(s->enemy)||
-        (heated&&entry->b.init->heat[0x10]&&bound_recovery_row(s,0x5f0)&&
-         completed_registered_motion_call(s,0,3,2u*mirror)))&&
+        (heated&&entry->b.init->heat[0x10]&&
+         ((bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror))||
+          (registered_balcony_unarmed(s,p)&&half(p+0x3ac)==0x218&&bound_recovery_row(s,row)&&
+           completed_registered_motion_call(s,0,5,2u*mirror)))))&&
         gh_enemy_em27_triangle_take(s->enemy,p)&&
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }

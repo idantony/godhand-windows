@@ -1319,7 +1319,7 @@ static int md0_attack_tail_144(const gh_actor_motion *m,const uint8_t *p)
 /* 253F04 can hand off to 0D01 while the last 5E0/5E8 sample
  * still owns SEQ 218. 20B528 tests bit 8 before bit 4. The counter
  * draw at 20B630 still occurs during stun, but cannot restore HP. */
-static int r105_stunned_ground(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+static int exchanged_stunned_ground_sample(const gh_enemy_actor *enemy,const uint8_t *p,int post)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned state=word(p+0x2f4);
@@ -1327,9 +1327,15 @@ static int r105_stunned_ground(const gh_enemy_actor *enemy,const uint8_t *p,int 
     (card_behavior(p,0x04201082u)||(post&&card_behavior(p,0x04200082u)))&&
     word(p+0x16d4)==0x08000000u&&isfinite(number(p+0x17cc))&&number(p+0x17cc)>0&&
     !word(p+0x6ec)&&!p[0x622]&&word(p+0x17b4)==12&&
-    p[0x17c3]<=1&&gh_enemy_entry_model_is_r105_em27(m->b.model)&&owned_reaction_invocation(enemy)&&
+    p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
     arena_motion_sample_flags(m,p,p[0x17c3]?0x5e8:0x5e0,5,2u*p[0x17c3],3,0x218);
+}
+
+static int r105_stunned_ground(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+{
+ return gh_enemy_entry_model_is_r105_em27(enemy->motion.motion.b.model)&&
+    exchanged_stunned_ground_sample(enemy,p,post);
 }
 
 static int default_landed_sample_flags(const gh_actor_motion *,const uint8_t *,unsigned);
@@ -1815,6 +1821,9 @@ static int balcony_heat_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned action=word(p+0x2f4),flags=half(p+0x3ac),status=word(p+0x16d4);
  const unsigned hp=half(p+0x54a),before=word(p+0x17ac),power=word(p+0x17b4);
+ if(flags==0x218&&p[0x17b8]==2&&hp&&before<=half(p+0x548)&&
+    (post||action==0x10701u)&&exchanged_stunned_ground_sample(enemy,p,post))
+    return before==hp+24u||(!post&&before==hp&&half(p+0x17ca)==10);
  if(p[0x17b8]!=2||p[0x622]||p[0x17c3]>1||!owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||!hp||before>half(p+0x548)||
     !card_behavior(p,0x04200002u)||(status&~0x400u)!=0x08000000u||(flags&0x12cu)||
@@ -7621,9 +7630,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * the 358/368 grounded interval. Check the EM04 Take first. */
         const int balcony_rise=balcony_strike&&triangle&&gh_enemy_balcony_strike_post(enemy,player)&&
             exchanged_grounded_rise(enemy,p,0x10d01);
-        const int grounded_kick=(unarmed_rise||balcony_rise||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
+        const int heated_fall=balcony_heat_kick&&card_triangle&&flags==0x218&&
+            word(p+0x2f4)==0x10701u&&exchanged_stunned_ground_sample(enemy,p,0);
+        const int grounded_kick=(unarmed_rise||balcony_rise||heated_fall||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
             saved_hp>0&&saved_hp<0x8000u&&
-            word(p+0x17b4)==12&&(heat_landing?saved_hp==half(p+0x54a)+24u:
+            word(p+0x17b4)==12&&((heat_landing||heated_fall)?saved_hp==half(p+0x54a)+24u:
               half(p+0x54a)==(saved_hp>follow_loss?saved_hp-follow_loss:0));
         if(corpse_sequence||grounded_kick){
             /* 20B748 table 4311E4 ->20B798. A declined recovery restarts

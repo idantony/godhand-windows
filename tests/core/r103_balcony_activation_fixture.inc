@@ -9,13 +9,24 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
  uint8_t *p=enemy->entry.object.view.bytes;
  const uint8_t *r=m->b.resource;
  gh_hitarea_object *body=&enemy->hitareas.units[0];
- const int attack=row==0x150,grab=row==0x50c,stun=row==0x5f0;
- const unsigned hp=attack?168:grab?29:stun?120:144;
- const unsigned pressure=attack?85:grab?5:stun?125:105;
- const unsigned flags=attack?0x90:grab||stun?0:0x10;
- const unsigned open=attack?0x1500:grab?0x4b00:stun?0xf01:0x101;
+ static const struct kick_case {
+    unsigned row,open,blend,hp,pressure,flags;
+    float frame;
+ } samples[]={
+    {0x150,0x1500,10,168,85,0x90,31.499996f},
+    {0x50c,0x4b00,10,29,5,0,29.999996f},
+    {0x2e0,0x101,2,144,105,0x10,44},
+    {0x2e8,0x101,2,144,105,0x10,44},
+    {0x5f0,0xf01,3,120,125,0,30},
+    {0x5e0,0x701,5,96,145,0x218,44},
+    {0x5e8,0x701,5,72,165,0x218,44}
+ };
+ const struct kick_case *test=NULL;
+ for(unsigned i=0;i<sizeof(samples)/sizeof(samples[0]);i++)if(samples[i].row==row)test=samples+i;
+ CHECK(test);
+ const int attack=row==0x150,grab=row==0x50c,stun=row==0x5f0,landed=test->open==0x701;
+ const unsigned hp=test->hp,pressure=test->pressure,open=test->open;
  const unsigned action=attack?0x1600:open|0x10000;
- const unsigned blend=attack||grab?10:stun?3:2;
  uint32_t pc=0;
  const gh_game_mt random=init->random;
  memcpy(player->bytes+0x2f4,&(uint32_t){0x10b00},4);
@@ -33,19 +44,19 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
  }
  gh_actor_motion_call bind={0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),
-    word(r+row+4+(attack||(grab&&mirror)?4:0)),0,blend,2*mirror,1)&&
+    word(r+row+4+(attack||(grab&&mirror)?4:0)),0,test->blend,2*mirror,1)&&
     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  p[0x2f6]=1;
- memcpy(p+0x430,&(float){attack?31.499996f:grab?29.999996f:stun?30:44},4);
+ memcpy(p+0x430,&test->frame,4);
  CHECK(!gh_actor_motion_sequence_002c7fd0(m,attack||grab?1.5f:1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
-    (word(p+0x3ac)&0xffff)==flags);
+    (word(p+0x3ac)&0xffff)==test->flags);
  memcpy(p+0x2f4,&action,4);memcpy(p+0x548,&(uint32_t){(hp<<16)|322},4);
  memcpy(p+0x16e8,&pressure,4);
- memcpy(p+0x16d0,&(uint32_t){stun?0x04200082:0x04200002},4);
+ memcpy(p+0x16d0,&(uint32_t){landed?0x04201082:stun?0x04200082:0x04200002},4);
  memcpy(p+0x16d4,&(uint32_t){attack?0x08000400:0x08000000},4);
  memcpy(p+0x17ac,&(uint32_t){hp+(attack||grab?5:24)},4);
  memcpy(p+0x17b4,&(uint32_t){attack||grab?5:12},4);
- if(stun)memcpy(p+0x17cc,&(float){105},4);
+ if(stun||landed)memcpy(p+0x17cc,&(float){landed?60:105},4);
  memcpy(body->bytes+0x46,&(uint16_t){0x12},2);
  memcpy(body->bytes+0x4c,&(uint32_t){12},4);
  for(unsigned bad=0;bad<8;bad++){
@@ -72,14 +83,15 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_enemy202_hit_call hit={0};
  int status=gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc);
  if(status)fprintf(stderr,"kick row%X pc%X phase%u\n",row,pc,hit.phase);
- CHECK(!status&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==(stun?0x701:0x101));
+ CHECK(!status&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==(stun||landed?0x701:0x101));
  gh_game_mt expected=random;uint32_t draw;
- CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ /* 20B644 and 20B668 draw before the Heat branch at 20B690. */
+ for(unsigned i=0;i<(landed?2u:1u);i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&word(p+0x17ac)==hp&&
     (word(p+0x548)>>16)==hp-24&&word(p+0x17b4)==12&&word(p+0x16e8)==pressure+20&&
     !memcmp(&expected,&init->random,sizeof(expected)));
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
-    word(p+0x5b4)==(stun?0:15u<<(draw&1))&&!memcmp(&expected,&init->random,sizeof(expected)));
+    word(p+0x5b4)==(stun||landed?0:15u<<(draw&1))&&!memcmp(&expected,&init->random,sizeof(expected)));
  hit.phase=9;
  for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&
