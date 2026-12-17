@@ -141,6 +141,9 @@ class RoomInputs(unittest.TestCase):
             self.assertEqual(VERIFY.compare_room_inputs(tape, cpu, device), dict(
                 moves=1, samples=3, rooms=[261], consumed_rows=2,
                 last_pad_sample=dict(room=261, move=4, tick=17, scene=12, hp=18)))
+            self.assertEqual(VERIFY.preflight_room_inputs(tape, cpu)['consumed_rows'], 2)
+            with self.assertRaisesRegex(ValueError, 'missing device'):
+                VERIFY.compare_room_inputs(tape, cpu, None)
             device.write_text(rows.replace('512', '513'))
             with self.assertRaisesRegex(ValueError, 'differs'):
                 VERIFY.compare_room_inputs(tape, cpu, device)
@@ -148,6 +151,8 @@ class RoomInputs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'unexpected room'):
                 VERIFY.compare_room_inputs(tape, cpu, device)
             cpu.write_text(sample(0))
+            with self.assertRaisesRegex(ValueError, 'incomplete'):
+                VERIFY.preflight_room_inputs(tape, cpu)
             device.write_text(sample(0))
             with self.assertRaisesRegex(ValueError, 'incomplete'):
                 VERIFY.compare_room_inputs(tape, cpu, device)

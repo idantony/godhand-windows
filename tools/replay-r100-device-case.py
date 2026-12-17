@@ -88,6 +88,9 @@ def run(reference, receipt, snapshot, destination, first, count, idle_seconds, s
     require(cpu.digest(reference / 'stderr.log') == checked['stderr_sha256']
             and cpu.digest(reference / 'stdout.log') == checked['stdout_sha256'], 'CPU reference trace changed')
     tape, movie = reference / 'pad-tape.csv', reference / 'movie0-polls.txt'
+    # Evidence-only CPU runs can finish at a frontier with unread rows.
+    # The paired full replay would fail its final coverage check there.
+    proof.preflight_room_inputs(tape, reference / 'stderr.log')
     with closing(cpu.InputPins()) as pins:
         require(pins.pin(exe) == build['executable_sha256'] and pins.pin(tape) == launch['tape_sha256']
                 and pins.pin(movie) == launch['movie_poll_schedule_sha256'], 'pinned replay input changed')

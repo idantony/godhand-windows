@@ -97,7 +97,17 @@ def death_tail(device, final, missing, end_tick):
 
 
 def compare_room_inputs(tape, reference, device, *, death_end_tick=None):
-    """Check each requested post-opening Move and the controls held across pauses."""
+    """Compare both traces and check held controls across pauses."""
+    require(device is not None, 'missing device trace')
+    return _check_room_inputs(tape, reference, device, death_end_tick)
+
+
+def preflight_room_inputs(tape, reference):
+    """Check a full CPU recording before starting a long graphics replay."""
+    return _check_room_inputs(tape, reference, None, None)
+
+
+def _check_room_inputs(tape, reference, device, death_end_tick):
     with tape.open(encoding='ascii') as rows:
         if not rows.readline().rstrip().endswith(',room'):
             return None
@@ -119,9 +129,10 @@ def compare_room_inputs(tape, reference, device, *, death_end_tick=None):
         return samples, menu
 
     samples, menu = read(reference)
-    observed, observed_menu = read(device)
-    require(samples == observed, 'room input differs between CPU and Direct3D')
-    require(menu == observed_menu, 'menu state differs between CPU and Direct3D')
+    if device is not None:
+        observed, observed_menu = read(device)
+        require(samples == observed, 'room input differs between CPU and Direct3D')
+        require(menu == observed_menu, 'menu state differs between CPU and Direct3D')
     counts = {}
     last_tick = -1
     for sample in samples:
