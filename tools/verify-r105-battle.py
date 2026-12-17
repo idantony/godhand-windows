@@ -630,20 +630,27 @@ def check_standing_recovery(players, items, wave):
     return dict(tick=t, before=3, after=33)
 
 
-def check_reinforcement_hits(occupants, players, epoch, cut, stop):
-    """Check the first exchange from a four-actor approach through both live hit chains."""
+def check_reinforcement_hits(occupants, players, epoch, cut, stop, *, seventh=False):
+    """Follow the original four handles through contact and any requested disposal."""
     cast = occupants[cut]
     require(set(cast) == {0, 1, 8, 9}, "wrong approach roster")
     hits = {8: [], 9: []}
     health = []
+    removed = None
     for t in range(cut, stop + 1):
         group = occupants.get(t, {})
         player = players.get(t)
-        require(group.keys() == cast.keys() and player and player[0] > 0, "incomplete exchange")
+        if seventh and 9 not in group and removed is None:
+            previous = occupants.get(t - 1, {}).get(9, {})
+            require(previous.get("hp") == 0 and previous.get("state") == [2, 2, 4],
+                    "reinforcement disappeared before disposal")
+            removed = t
+        expected = {0, 1, 8} if removed is not None else cast.keys()
+        require(group.keys() == expected and player and player[0] > 0, "incomplete exchange")
         if not health or health[-1][1] != player[0]:
             health.append((t, player[0]))
-        for stamp, initial in cast.items():
-            row = group[stamp]
+        for stamp, row in group.items():
+            initial = cast[stamp]
             require(row["room_epoch"] == epoch and all(row[k] == initial[k] for k in
                     ("handle", "kind", "dependency")), "changed exchange actor")
             if stamp < 2:
@@ -652,6 +659,19 @@ def check_reinforcement_hits(occupants, players, epoch, cut, stop):
             history = hits[stamp]
             if not history or history[-1][1] != row["hp"]:
                 history.append((t, row["hp"]))
+    if seventh:
+        require(removed is not None and [hp for _, hp in health] == [33, 28, 23, 19, 15, 1],
+                "missing removal or different survival route")
+        require([hp for _, hp in hits[8]] == [322, 310, 298, 274, 262, 250, 238, 214, 202, 190]
+                and [hp for _, hp in hits[9]] == [
+                    322, 310, 298, 286, 274, 262, 250, 238, 226, 214, 202, 190, 178, 166, 154,
+                    142, 130, 106, 94, 82, 70, 58, 46, 34, 22, 10, 0],
+                "different seventh removal hits")
+        zero = hits[9][-1][0]
+        require(health[4][0] < hits[8][1][0] == hits[9][1][0] < zero < health[-1][0]
+                < removed < hits[8][-1][0], "wrong final counter or disposal order")
+        return dict(approach=cut, player=health, opponents=hits,
+                    defeat=dict(stamp=9, handle=cast[9]["handle"], zero=zero, removed=removed))
     require([hp for _, hp in health] == [33, 28, 23, 19, 15, 2], "different player exchange")
     require([hp for _, hp in hits[8]] == [322, 310, 298] and
             [hp for _, hp in hits[9]] == [322, 310, 298, 286, 274, 262, 250, 238, 226] and
@@ -890,6 +910,11 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
            r103_standing_hits=False):
     if r103_standing_hits:
         require(not r103_standing_wave, "redundant arena profile")
+        r103_standing_wave = 6
+    seventh = r103_standing_wave == 7
+    if seventh:
+        # The seventh removal uses the same six original enemies and a new handle.
+        r103_standing_hits = True
         r103_standing_wave = 6
     require(r103_standing_wave in (0, 2, 4, 6), "invalid standing wave")
     if r103_standing_wave:
@@ -1186,7 +1211,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                     cut = next((t for t, cast in actors103.items() if set(cast) == {0, 1, 8, 9}
                                 and all(cast[i]["state"][:2] == [0, 6] for i in (8, 9))), None)
                     require(cut and cut < stop, "missing standing route approach")
-                    wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, stop)
+                    wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, stop,
+                                                                seventh=seventh)
                 wave["balcony"] = check_reinforcements(
                     [e for e in events if e["frame_clock"] <= cut],
                     {t: rows for t, rows in actors103.items() if t <= cut},
@@ -1229,8 +1255,8 @@ if __name__ == "__main__":
                        help="verify the six-credit New Game route and gate trace through panel retirement")
     group.add_argument("--r103-standing-hits", action="store_true",
                        help="require six removals and both reinforcement hit chains on the standing route")
-    group.add_argument("--r103-standing-wave", type=int, choices=(2, 4, 6), default=0,
-                       help="require the standing route through two, four or six arena removals")
+    group.add_argument("--r103-standing-wave", type=int, choices=(2, 4, 6, 7), default=0,
+                       help="require the standing route through two, four, six or seven arena removals")
     group.add_argument("--r103-standing-entry", action="store_true",
                        help="require the transformed street gate and the full exit to R103 with the surviving HP")
     group.add_argument("--r103-entry", action="store_true",

@@ -499,6 +499,31 @@ class ArenaEntryEvidence(unittest.TestCase):
                 check()
             row[key] = previous
 
+    def test_seventh_removal_requires_a_dead_actor_then_disposal_and_live_followup(self):
+        left = [322] * 5 + [310, 298, 274, 262, 250, 238] + [214] * 23 + [202, 190]
+        right = [322] * 5 + list(range(310, 129, -12)) + list(range(106, 9, -12)) + [0] * 3
+        self.assertEqual(right[-4], 10)
+        players = {t: [[33, 28, 23, 19, 15][min(t, 4)] if t <= 30 else 1] for t in range(len(left))}
+        cast = {t: {i: dict(room_epoch=7, handle=30+i, kind=0x204, dependency=0x227,
+                            hp=615 if i < 2 else left[t] if i == 8 else right[t],
+                            state=[2, 2, 4] if i == 9 and t == len(right)-1 else [0, 6, 1])
+                    for i in (0, 1, 8, 9) if i != 9 or t < len(right)} for t in players}
+
+        def check():
+            return CHECK.check_reinforcement_hits(cast, players, 7, 0, len(left)-1, seventh=True)
+
+        self.assertEqual(check()["defeat"], dict(stamp=9, handle=39, zero=30, removed=33))
+        for row, key, value in ((cast[5][9], "hp", 322), (cast[30][9], "hp", 1),
+                                (cast[32][9], "state", [2, 2, 3]), (cast[31][9], "handle", 42),
+                                (cast[34][8], "hp", 0), (players[31], 0, 0)):
+            previous, row[key] = row[key], value
+            with self.assertRaises(ValueError):
+                check()
+            row[key] = previous
+        cast[34][9] = cast[32][9]
+        with self.assertRaises(ValueError):
+            check()
+
     def test_standing_pickup_needs_a_single_matching_live_hp_step(self):
         item = dict(kind=0x3c8, before=3, after=33, maximum=100, tick=12)
         players = {11: [3], 12: [33], 13: [33]}

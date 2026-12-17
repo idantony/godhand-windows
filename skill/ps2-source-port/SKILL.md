@@ -1052,10 +1052,24 @@ for gameplay candidates and `--require-world` on a prior device log for
 world-layer evidence. Check the earliest explicit failure before treating
 unconsumed audio or input at cleanup as a cause.
 
+Check the world and the final composite independently across a fade.
+The first frame with world geometry can still present solid black. Compare
+an adjacent visible frame and record both scene numbers. A scene with no
+world during teardown needs a different capture contract from gameplay.
+Retain the failed attempt and rerun the same controls with the corrected
+sample list. Never remove the transition from the replay itself.
+
 After an enemy type change, compare the spawn record with the live
 reaction selectors. Check each random draw against the branch table.
 Use separate seeds for refund, dodge and ordinary contact. Verify the
 generator position and the next hit after the sequence.
+
+For a grounded hit that clamps HP to zero, retain the positive pre-hit
+HP and exact issued motion until the death handler takes ownership. Test
+both sides of a rank-dependent recovery roll with stun active. Even a
+guaranteed refusal can consume random draws. Record the first zero, the
+last published death phase, the first absence and the next successful
+player action. A paired script may defer credit until both actors die.
 
 When comparing full New Game device runs across revisions, revalidate each
 run against its own CPU proof first. Match the controller and media inputs,
