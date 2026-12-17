@@ -1145,26 +1145,28 @@ int main(int argc,char **argv)
             if(trial==1)actor->entry.request.appearance^=1;
             if(trial==2){if(held)held->attach_stage=5;else actor->entry.request.dependency_flags=0;}
         }
-        if(!which){
+        if(!which)for(unsigned six_c=0;six_c<2;six_c++){
+            const unsigned pc=six_c?0x23c620:0x23b968;
+            const uint32_t mode=six_c?0x6c00:0x6b00;
             const gh_actor_motion saved_motion=actor->motion.motion;
             uint8_t saved_state[GH_EM202_BYTES];
             memcpy(saved_state,p,sizeof(saved_state));
-            memcpy(p+0x2f4,&(uint32_t){0x6b00},4);
+            memcpy(p+0x2f4,&mode,4);
             gh_game_mt expected=random;uint32_t draw;
             CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
             held->attach_stage=4;
-            gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x23b968};
+            gh_enemy202_move reject={.stage=10,.pending_ai_pc=pc};
             CHECK(gh_enemy202_move_00208be0(&reject,actor,target,elf,elf_size)!=GH_ACTOR_MOTION_OK&&
-                  reject.frontier==0x23b968&&!memcmp(&init->random,&random,sizeof(random)));
+                  reject.frontier==pc&&!memcmp(&init->random,&random,sizeof(random)));
             held->attach_stage=5;
-            gh_enemy202_move recovery={.stage=10,.pending_ai_pc=0x23b968};
+            gh_enemy202_move recovery={.stage=10,.pending_ai_pc=pc};
             for(unsigned repeat=0;repeat<2;repeat++){
                 const gh_actor_motion_status status=gh_enemy202_move_00208be0(&recovery,actor,target,elf,elf_size);
                 const gh_actor_motion_call *call=&recovery.substate67_motion;
                 if(!call->complete)fprintf(stderr,"MD4 recovery pc%X stage%u\n",recovery.frontier,recovery.substate67_stage);
                 CHECK(status!=GH_ACTOR_MOTION_OK&&call->complete&&call->release_previous&&call->blend_frames==10&&
                       call->motion_offset==word(model_data+0x3e4)&&call->candidate_offset==word(model_data+0x3e8)&&
-                      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x2f4)==0x16b00);
+                      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x2f4)==(0x10000|mode));
             }
             memcpy(p,saved_state,sizeof(saved_state));
             actor->motion.motion=saved_motion;init->random=random;
