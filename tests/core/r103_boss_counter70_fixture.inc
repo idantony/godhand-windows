@@ -324,7 +324,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,30,57,47};
  /* Keep each post-windup setup in its own four-case group. The final
   * two use Give18 rather than the counter and its sound/release probes. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
@@ -341,7 +341,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int sidestep=group==STEP||group==EVADE_STEP;
   const int moving=sidestep||approach;
   const int attack=(pass>=16&&pass<step_start)||group==EVADE_ATTACK;
-  const int sweep=group==PAIRED_SWEEP;
+  const int rank_drop=group==SWEEP_RANK_DROP;
+  if(rank_drop&&trial)continue;
+  const int sweep=group==PAIRED_SWEEP||rank_drop;
   const int thrust=(pass>=12&&pass<16)||late||sweep,recovery=pass>=8&&pass<12,grab=pass>=4&&pass<8;
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
@@ -456,8 +458,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    /* step12 tick 6470 interrupted the paired lunge with +430 at 18.
     * Include the leading clear sample, first 800 and rank-five SEQ. */
    /* slip 4800: 1B40 at cursor 48 is clear between SEQ100 and SEQ10. */
-   const unsigned pair=sweep?(rank==5?0x1b30:0x1b38):0x1b40;
-   const float sample=sweep?(trial==3?26:trial==2?35:trial?28:30):
+   if(rank_drop)memcpy(score,&(uint16_t){4000},2);
+   const unsigned pair=sweep?((rank_drop||rank==5)?0x1b30:0x1b38):0x1b40;
+   const float sample=rank_drop?27:sweep?(trial==3?26:trial==2?35:trial?28:30):
     late?thrust_samples[trial]:trial==1?1:trial==2?8:17;
    memcpy(p+0x2f4,&(uint32_t){0x1700},4);memcpy(p+0x54a,&(uint16_t){late?585:405},2);
    memcpy(p+0x16d4,&(uint32_t){0x08001400},4);p[0x186a]=2;
@@ -471,7 +474,12 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    memcpy(p+0x430,&sample,4);int ended=0;
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==(sweep?(trial==2?0:trial==1?0x11:1):late||sample<8?0:0x800)&&
-    (trial||word(p+0x430)==(sweep?0x41f80000u:late?0x42400000u:0x41900000u)));
+    (trial||word(p+0x430)==(rank_drop?0x41e00000u:sweep?0x41f80000u:late?0x42400000u:0x41900000u)));
+   if(rank_drop){
+    CHECK(m->motion.offset==word(r.bytes+0x1b30)&&m->sequence_offset==word(r.bytes+0x1b34));
+    memcpy(score,&(uint16_t){1000},2);
+    memcpy(p+0x16d4,&(uint32_t){0x08001000},4);memcpy(p+0x5fc,&(uint32_t){1},4);
+   }
    if(late&&!trial)CHECK(m->motion.offset==5184128&&m->sequence_offset==5192128);
   }else if(recovery){
    /* 23C92C opens the fixed 1A98 without a lottery. Suspend 2A84A8
@@ -632,11 +640,11 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==12)p[0x640]^=1;
     if(bad==13)p[0x564]^=1;
     if(bad==14)m->sequence_time++;
-    if(bad==15){m->sequence_time=repeat?12:short_recovery?22:recoil?44:26;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==15){m->sequence_time=rank_drop?22:repeat?12:short_recovery?22:recoil?44:26;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==16)memcpy(score,&(uint16_t){999},2);
     if(bad==17)p[0x17c3]^=1;
     if(bad==18){
-     const unsigned wrong=sweep?0x1b34:approach?0x10c8:turn?0x10d0:jab?0x14c:combo?(stamp?0x140:0x1b2c):recoil?(pass<4?0x1254:0x124c):
+     const unsigned wrong=rank_drop?0x1b3c:sweep?0x1b34:approach?0x10c8:turn?0x10d0:jab?0x14c:combo?(stamp?0x140:0x1b2c):recoil?(pass<4?0x1254:0x124c):
         attack?windups[(pass-16)/4].row+8:sidestep?0x10e8:0x1b48;
      m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+wrong);
     }
