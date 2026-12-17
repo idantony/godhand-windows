@@ -509,11 +509,14 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     {0x1500,0x1c30,0,0,10,0x940,6},{0x1500,0x1c30,1,2,10,0x940,6},
     {0x1500,0x1c30,0,0,10,0,24}
    };
-   for(unsigned sample_kind=0;sample_kind<sizeof(cases)/sizeof(*cases);sample_kind++){
+   for(unsigned sample_kind=0;sample_kind<sizeof(cases)/sizeof(*cases);sample_kind++)
+   for(unsigned strike_rank=2;strike_rank>0;--strike_rank){
+    if(strike_rank==1&&cases[sample_kind].seq!=0x940)continue;
+    const int cooldown=sample_kind==3&&strike_rank==2;
     gh_actor_motion attack=*prior;model->motion_owner=&attack;
     const unsigned row=cases[sample_kind].row,mirror=cases[sample_kind].mirror;
     const int grab=row==0x1d90,finish_kick=row==0x1c30,recoil=row==0x1d08;
-    const int critical=!sample_kind||(finish_kick&&cases[sample_kind].seq);
+    const int critical=(cases[sample_kind].seq&0x100u)&&!cooldown;
     const unsigned hp=finish_kick?(critical?(mirror?24u:18u):12u):recoil?(mirror?318u:306u):330u;
     *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
     tf_put(a+0x2f4,cases[sample_kind].bind);a[0x17c3]=(uint8_t)mirror;
@@ -531,12 +534,12 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
      memcpy(a+0x17ca,&(uint16_t){7},2);
     }
     memcpy(a+0x41c,&attack.sequence_time,4);memcpy(a+0x430,&(float){attack.sequence_time+1.f},4);
-    if(sample_kind==3)memcpy(a+0x17ca,&(uint16_t){1},2);
+    if(cooldown)memcpy(a+0x17ca,&(uint16_t){1},2);
     if(grab)tf_put(a+0x760,0);
     gh_game_mt next=init->random;
     gh_enemy202_hit_call kick={0};
     attack.original_call.candidate_offset++;
-    TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+    TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
        pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==hp&&!memcmp(&next,&init->random,sizeof(next)));
     attack.original_call.candidate_offset--;
     if(grab){
@@ -546,7 +549,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
       gh_game_mt_seed_0030f2b0(&init->random,seed);next=init->random;
       TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
       if(gh_frame_unit_bits_0030f518_word(draw)>=0x3e4ccccdu)continue;
-      TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+      TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
         kick.phase==5&&!kick.reacted&&word(a+0x2f4)==0x01001200&&death_half(a+0x54a)==330&&
         word(a+0x54c)==0x40400000&&!memcmp(&next,&init->random,sizeof(next)));found=1;
      }
@@ -555,18 +558,18 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     if(!critical&&!finish_kick)TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
     unsigned power=critical?24:12;
     if(finish_kick){
-     TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc)&&
+     TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
        kick.phase==5&&kick.reacted&&word(a+0x2f4)==0x202&&!death_half(a+0x54a)&&
        word(a+0x17b4)==power&&word(a+0x17ac)==hp&&!memcmp(&next,&init->random,sizeof(next)));
      TM_CHECK(gh_enemy_transform_lethal_critical_post(model)==critical);
     }
     for(unsigned retry=0;!finish_kick&&retry<2;retry++){
-     int rc=gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,2,&pc);
+     int rc=gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc);
      if(pc!=0x131e10)fprintf(stderr,"EM20 strike%u rc%d pc%X phase%u hp%u\n",sample_kind,rc,pc,kick.phase,death_half(a+0x54a));
      TM_CHECK(rc&&pc==0x131e10&&kick.phase==4&&word(a+0x17b4)==power&&word(a+0x17ac)==hp&&death_half(a+0x54a)==hp-power&&
        !memcmp(&next,&init->random,sizeof(next)));
     }
-    TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,b->actors,&player.view,2,&pc)&&
+    TM_CHECK(!gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,b->actors,&player.view,strike_rank,&pc)&&
        kick.phase==5&&kick.reacted&&word(a+0x2f4)==(finish_kick?0x202:0x101)&&!memcmp(&next,&init->random,sizeof(next)));
     TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
     unsigned stun=(8u<<(draw&1))*(critical?3u:1u);

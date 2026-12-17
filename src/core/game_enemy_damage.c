@@ -6101,7 +6101,11 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         if(cooldown>0)return GH_ACTOR_MOTION_OK;
         if(triangle){
             int32_t damage;
-            const int strike=rank==2&&entry->request.flags==0x02000000u&&
+            /* 20A340 clears a retained critical only during the cooldown.
+             * A fresh 20A538 critical uses the issued SEQ at either rank
+             * and bypasses the ordinary 20D398/20CD00 probes. */
+            const int strike=(rank==2||(rank==1&&(sequence&0x100u)&&!half(p+0x17ca)))&&
+                entry->request.flags==0x02000000u&&
                 word(p+0x1644)==entry->request.flags&&!(word(p+0x16d0)&0xe000u)&&p[0x17b9]==3&&!p[0x17ba]&&
                 p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
                 isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&isfinite(number(p+0x5a8))&&
@@ -6113,7 +6117,9 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             if((rank!=1&&!grounded&&!airborne&&!strike)||
                ((int16_t)half(p+0x54a)<=damage&&!standing_finish)||
                word(p+0x16d4)&0x04040000u||(!strike&&(sequence&0x100u))||
-               word(p+0x16d0)&0x40000u)return stop(frontier,0x20a394);
+               word(p+0x16d0)&0x40000u)
+                return guarded_damage_stop(frontier,0x20a394,"direct_player_hit.standing_kick",
+                    __func__,__LINE__,call,entry,body,source,player,rank);
         }
         const uint16_t hp=half(p+0x54a);
         const uint32_t behavior=word(p+0x16d0),status=word(p+0x16d4);
