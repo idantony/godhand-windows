@@ -312,15 +312,24 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
     /* 24E020 retains the mirror chosen by 259C08. The outgoing
      * flip owns the first Take, then the completed hurt call owns it. */
     if(p[0x17c3]){
-        if(!entry->b.work||entry->b.work->room!=0x105||!positive_hp(p)||
-           word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+24u||
+        if(!entry->b.work||!positive_hp(p)||word(p+0x17b4)!=12)return 0;
+        const int north=entry->b.work->room==0x101&&entry->request.entry_number==20&&
+            entry->b.init&&!entry->b.init->heat[0x10];
+        if((!north&&entry->b.work->room!=0x105)||
+           word(p+0x17ac)!=half(p+0x54a)+(north?12u:24u)||
            word(p+0x17ac)>half(p+0x548)||!gh_actor_motion_registered_em0a_resource(&motion->b)||
            !gh_enemy_entry_model_has_registered_resource(motion->b.model))return 0;
-        const int flip=!p[0x2f6]&&half(p+0x3ac)==0x10&&completed_registered_motion_call(s,0,3,2)&&
+        /* 232FA0 preserves the mirror through the 8F0 windup.
+         * The 8F8 interval at +41C precedes the 100 window. */
+        const int wide=north&&!p[0x2f6]&&half(p+0x3ac)==0x800&&
+            motion->motion.frames==51&&motion->sequence_time>=0&&motion->sequence_time<51&&
+            completed_registered_motion_call(s,0,10,2)&&completed_interval_sample(motion,p,4)&&
+            motion->motion.offset==word(resource->bytes+0x8f0)&&motion->sequence_offset==word(resource->bytes+0x8f8);
+        const int flip=!north&&!p[0x2f6]&&half(p+0x3ac)==0x10&&completed_registered_motion_call(s,0,3,2)&&
             bound_recovery_row(s,0xb2c)&&gh_actor_motion_arena_md2_flip_sample(motion,p);
         const int recoil=!half(p+0x3ac)&&completed_registered_motion_call(s,0,2,2)&&
             (bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
-        if(!flip&&!recoil)return 0;
+        if(!wide&&!flip&&!recoil)return 0;
     }
     if(!p[0x2f6]){
         const gh_title_player_view *source=NULL;

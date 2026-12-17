@@ -479,7 +479,8 @@ static int registered_em0a_wide_owner(const gh_enemy_move_actor *runtime,const u
         motion&&motion->b.model==model&&motion->b.work==entry->b.work&&
         motion->b.resource==resource->bytes&&motion->b.resource_bytes==resource->file_extent&&
         half(p+0x2f4)==0x4500&&p[0x2f6]<=1&&!p[0x2f7]&&
-        (!p[0x17c3]||(p[0x17c3]==1&&entry->b.work&&entry->b.work->room==0x105&&
+        (!p[0x17c3]||(p[0x17c3]==1&&entry->b.work&&
+         (entry->b.work->room==0x105||(entry->b.work->room==0x101&&entry->request.entry_number==20))&&
          gh_actor_motion_registered_em0a_resource(&motion->b)))&&
         !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(runtime->timers);
 }
