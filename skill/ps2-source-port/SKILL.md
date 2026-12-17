@@ -1289,6 +1289,28 @@ timer state. Compare the next random draw even when a timer prevents
 the visible value from changing. Exercise suspended sounds, the next
 interrupted motion and effect cleanup on the real owner.
 
+When enemy variants share a resource bundle, follow each dispatch table
+through to the actual attack records. Check the selected model, texture,
+clip, sequence and both hit sounds. Rank can change the sequence for a
+shared clip. Keep the issued sequence through the last impact callback.
+
+Audit delay slots on mirrored movement. A branch skipping a random draw
+can also skip the instruction that clears the previous side. Verify the
+old side, movement flags, new side, animation flags and complete random
+state after forward and backward landings.
+
+For branching attacks, cross distance boundaries and random choices
+with both mirrors at low and high rank. Count unseeded particle rows
+separately from AI draws. Suspend a sound submission, resume it and
+compare the resulting sample, tracking timer and random state. Check
+that particles emitted on the final stun frame can still resolve their
+original actor after the stun flag clears.
+
+Track zero HP, further contacts during the fall, death animation, item
+award and retirement as separate events. Replay with attack released
+after the lethal hit. Another hit during the fall may delay retirement.
+Verify health, inventory and currency throughout the overlap.
+
 ## Resume and acceptance
 
 Maintain a compact resume reference throughout work: baseline/pin hashes,

@@ -1,5 +1,24 @@
 # God Hand — active native source-port checkpoint
 
+## R101 northern exchange, 2026-12-18
+
+- The following results use private diagnostics in the project drive's
+  .work/verification/arena-dec15 directory. See the prior milestone
+  below for uninterrupted runs.
+- At 43e144bf, fixture-north1720A ran through tick 7069. Run
+  room-controls/r101-north-combo.py short north1720A to check 998
+  ticks from 6072 to 7069. After a matching New Game, first run
+  r101-match.py with the standing-return route and stop 7069. Then
+  replace short in the exchange check with the real run label.
+- Actor 21 reaches zero at 6534. Item 03C1 raises player HP from 1 to
+  21 at 6642. Actor 21 leaves at 6659. The quick turn faces the 221
+  child. Its combo leaves 4 HP. At 6910 the child loses 24 HP. The next
+  kick at 6913 starts an evasive retreat with HP restored to 288.
+- fc2c9024 adds four 21E760 branches. The 221 high-rank attack carries
+  a bank-0 F0 contact and uses a different clip at long range. Keep
+  the 20D5D0 roll ahead of CD00. Leftward evasion near the western
+  wall runs out of space. Compare movement before and after contact.
+
 ## R101 northern transformation, 2026-12-18
 
 - Read docs/progress.json first. The private cases below live on the
@@ -12,7 +31,7 @@
   r101-transform-landing.py in room-controls. The parent leaves at 67081.
   Preserve the R103 turn latch at manager +5A5. The 262BD4 branch reads
   +5B5. The 293750 latch is independent of the published +5A2 signal.
-- Continue from enemy 21's rank-five 138/140 opening on the next kick.
+- That run ends on enemy 21's rank-five 138/140 opening.
   Verify both the retained power and the HP debit before checking the
   recoil and the part-four stun marker. Compare from tick 740 locally.
 
