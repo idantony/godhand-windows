@@ -1,4 +1,6 @@
 #include "attack_interval_fixture.h"
+static void check_r105_ground_retake(gh_enemy_actor *,gh_title_player_view *,unsigned,unsigned,
+ unsigned,unsigned,unsigned,gh_game_mt *);
 /* 253DE8 has issued 5E0 or 5E8. A new skill29 contact can land while the
  * same clip is falling. Check both real random positions and boundaries. */
 static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
@@ -69,6 +71,25 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
       step.frontier,step.state1_phase,m->sequence_time);
    C(result&&step.frontier==0x26ef60&&m->sequence_time==3&&m->motion.offset==fall.motion.offset&&
      !memcmp(&init->random,&expected,sizeof(expected)));
+   /* 20A524 saves zero on a repeated Take. While still airborne it
+    * keeps the running fall. On the ground 20B630 draws twice and
+    * 20B798 starts another fall with no HP restored. */
+   put(a+0x16d0,0x04201002);put(a+0x16ec,0);put(a+0x16e8,0);
+   put(a+0x54c,0); /* next contact after the three-update lockout */
+   gh_enemy202_hit_call again={0};
+   result=gh_enemy202_hit_0020a178(&again,enemy,player,rank,&pc);
+   if(result)fprintf(stderr,"CARD_RETAKE pc%X phase%u rank%u hp%u state%X flags%X\n",
+     pc,again.phase,rank,hp,word(a+0x2f4),word(a+0x3ac));
+   C(!result&&again.reacted&&again.phase==5&&
+     !word(a+0x17ac)&&!(word(a+0x548)>>16)&&word(a+0x2f4)==0x10701&&
+     !memcmp(&init->random,&expected,sizeof(expected)));
+   check_r105_ground_retake(enemy,player,rank,hp==10?0x380:0x388,15,a[0x17c3],hp==10?hp:0,&expected);
+   C(gh_enemy_r105_kick_fall(enemy));
+   put(a+0x17ac,1);C(!gh_enemy_r105_kick_fall(enemy));put(a+0x17ac,0);
+   step=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0};
+   result=gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
+   C(result&&step.frontier==0x2a8608&&step.state1_phase==8&&
+     step.reaction_resource_offset==(a[0x17c3]?0x5e8u:0x5e0u));
   }
  }
  for(unsigned rank=1;rank<=2;++rank)for(unsigned t=0;t<=12;t++){

@@ -305,9 +305,10 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
      * A fresh Give12 must prove a live stun or grounded get-up.
      * After release the pending or completed fall owns the call. */
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
-    const int carrier_fall=word(p+0x2f4)==0x10701u&&power==12&&before&&before<=12&&
-        word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(
-            &entry->initialize.model.model,&entry->object.view)&&registered_default_fall_call(s,p);
+    const int carrier_fall=power==12&&before<=12&&word(p+0x560)==0x3e3&&
+        gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
+        ((word(p+0x2f4)==0x10701u&&registered_default_fall_call(s,p))||
+         (word(p+0x2f4)==0x701u&&!before));
     const int lethal=!hp&&!p[0x622]&&(carrier_fall||(gh_enemy_entry_has_exchange_item(entry)&&
         ((power==12&&before<=12&&(before||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701)&&
           (released||gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)))||
@@ -336,7 +337,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         const float timer=number(word(p+0x17cc));
         const int street=word(p+0x560)==0x3e3&&power==12&&before==hp+12&&
             gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view);
-        const int interrupted=follow&&(heated||street||gh_enemy_entry_has_exchange_item(entry))&&isfinite(timer)&&
+        const int interrupted=follow&&(heated||street||(lethal&&carrier_fall)||gh_enemy_entry_has_exchange_item(entry))&&isfinite(timer)&&
             !!(word(p+0x16d0)&0x80u)==(timer>0)&&s->reaction_resource_offset==row;
         return (critical||interrupted||(lethal&&power==24&&s->reaction_resource_offset==row))&&
             registered_default_fall_call(s,p);

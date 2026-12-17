@@ -1442,7 +1442,7 @@ static int r105_stunned_ground(const gh_enemy_actor *enemy,const uint8_t *p,int 
 
 static int default_landed_sample_flags(const gh_actor_motion *,const uint8_t *,unsigned);
 
-static int r105_landed_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+static int exchange_landed_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  /* 25EDF4 chooses the pair by the sampled SEQ and one random bit.
   * The mirror comes from 17C3 independently of the row choice. */
@@ -1495,6 +1495,9 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
  const uint8_t *p=enemy->entry.object.view.bytes;
  if(!half(p+0x54a)&&word(p+0x2f4)==0x701){
     if(balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p))return 1;
+    if(!word(p+0x17ac)&&word(p+0x17b4)==12&&p[0x17b8]==2&&!p[0x622]&&
+       !word(p+0x6ec)&&!word(p+0x708)&&!word(p+0x6f0)&&
+       street_card_owner(&enemy->entry.initialize.model.model)&&exchange_landed_sample(enemy,p))return 1;
     /* 20B798 may restart 0701 on the first lethal Take of a get-up. */
     if(word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
        word(p+0x17ac)<=half(p+0x548)&&p[0x17c3]<=1&&
@@ -1513,7 +1516,7 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
        owned_reaction_invocation(enemy)&&(word(p+0x17ac)?
         (md0_grab_windup(&enemy->motion.motion,p)||md0_attack_tail_144(&enemy->motion.motion,p)||
          (p[0x17c3]<=1&&front_recoil_pair_flags(&enemy->motion.motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]))):
-        r105_landed_sample(enemy,p));
+        exchange_landed_sample(enemy,p));
  return gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
     word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||exchanged_grounded_rise(enemy,p,0x701)||
@@ -7598,18 +7601,24 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         balcony_rank_two_sample(enemy,p,kick_flags);
     const int balcony_strike=dependency==0x227&&(rank==3||(rank==5&&triangle)||balcony_attack)&&
         balcony_player_strike(enemy,player);
+    /* A new Give12 can reach 20A178 during the carrier's zero-HP
+     * landing. 20A524 replaces the saved lethal HP with zero. */
+    const int carrier_retake=triangle&&dependency==0x227&&!half(p+0x54a)&&
+        (rank==3||rank==5)&&p[0x17b8]==2&&!word(p+0x708)&&!word(p+0x6f0)&&
+        word(p+0x17ac)<=half(p+0x548)&&street_card_owner(&enemy->entry.initialize.model.model)&&
+        registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p);
     const int dead_kick=triangle&&dependency==0x227&&!half(p+0x54a)&&
         (balcony_strike||(((rank==2&&gh_enemy_em27_unarmed_exchange(enemy))||
          ((rank==1||r105_second_rank)&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)))&&
          registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)));
-    const int landed_em27=dead_kick&&
-        word(p+0x2f4)==0x10102&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x17b4)==12&&
+    const int landed_em27=(carrier_retake||(dead_kick&&gh_enemy_entry_has_exchange_item(&enemy->entry)))&&
+        word(p+0x2f4)==0x10102&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&!body->state->heat[0x10]&&!p[0x622]&&!word(p+0x6ec)&&
-        r105_landed_sample(enemy,p);
+        exchange_landed_sample(enemy,p);
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
-    const int lethal_follow=dead_kick&&
-        word(p+0x2f4)==0x10701&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x17b4)==12&&
+    const int lethal_follow=((carrier_retake&&half(p+0x3ac)==4)||(dead_kick&&gh_enemy_entry_has_exchange_item(&enemy->entry)))&&
+        word(p+0x2f4)==0x10701&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&!body->state->heat[0x10]&&
         !word(p+0x6ec)&&registered_card_fall_interval(enemy,p);
     const int em27_kick=triangle&&dependency==0x227&&
