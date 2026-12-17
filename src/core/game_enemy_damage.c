@@ -6757,6 +6757,10 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
      * clips. Both can take a fresh standing kick with SEQ flags clear. */
     if(!retained&&word(p+0x16d4)==0x08100000u&&!half(p+0x3ac)){
         const unsigned mirror=2u*p[0x17c3];
+        /* 235160 uses +4 even at rank five. After the last reach
+         * interval the same issued 1D90 is interruptible until its end. */
+        if(e->request.dependency_kind==0x221&&word(p+0x2f4)==0x14b00)
+            return arena_motion_sample_pair(m,p,0x1d90,0x1d94,10,mirror,2,0);
         /* 21867C combines previous and current mirror for the first
          * two landings. A sideways landing uses only the current side. */
         if((word(p+0x2f4)&0x00ffffffu)==0x51200&&p[0x2f7]<4){
@@ -6866,6 +6870,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 !entry->b.init->heat[0x10]&&
                 ((half(p+0x2f4)==0x1600&&(sequence&0x100u)&&!half(p+0x17ca))||
                  (word(p+0x2f4)==0x11500&&(!(sequence&0x100u)||!half(p+0x17ca)))||
+                 (word(p+0x2f4)==0x14b00&&!sequence)||
                  word(p+0x2f4)==0x10101);
             const int strike=(street_strike||((rank==2||(rank==1&&(sequence&0x100u)&&!half(p+0x17ca)))&&
                 (entry->request.flags==0x02000000u||

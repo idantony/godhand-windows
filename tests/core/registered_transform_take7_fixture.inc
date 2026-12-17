@@ -626,7 +626,13 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
   }
   /* 20D5D0 precedes CD00. Select separate draws for a refund, an
    * ordinary recoil, and a refund at the second probe. */
-  static const unsigned ordinary[]={0x1d08,0x1cb8,0x1cc4,0x1c30};
+  static const struct {unsigned row,delta,blend,enter,active;float sample;} ordinary[]={
+   {0x1d08,4,2,0x101,0x10101,2.f},
+   {0x1cb8,8,10,0x1500,0x11500,0.f},
+   {0x1cc4,8,10,0x1500,0x11500,0.f},
+   {0x1c30,8,10,0x1500,0x11500,24.f},
+   {0x1d90,4,10,0x4b00,0x14b00,57.f}
+  };
   for(unsigned test=0;test<sizeof(ordinary)/sizeof(*ordinary);++test){
    unsigned covered=0;
    for(unsigned seed=1;seed<=128&&covered!=7;seed++){
@@ -641,23 +647,23 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     }
     if(covered&outcome)continue;
     memcpy(a,saved,sizeof(saved));exit_clip=*prior;
-    tf_put(a+0x2f4,test?0x1500:0x101);tf_put(a+0x570,0xffff);a[0x17c3]=0;
+    tf_put(a+0x2f4,ordinary[test].enter);tf_put(a+0x570,0xffff);a[0x17c3]=0;
     tf_put(a+0x548,(288u<<16)|330);tf_put(a+0x54c,0);tf_put(a+0x770,0);
     tf_put(a+0x16d0,0x04200102);tf_put(a+0x16d4,0x08100000);
     tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);tf_put(a+0x760,0);
     tf_put(a+0x17ac,312);tf_put(a+0x17b4,24);a[0x17bf]=a[0x17c1]=0;
     tf_put(a+0x5a8,0x3f800000);tf_put(a+0x16e8,20);tf_put(a+0x16ec,0);
-    const unsigned row=ordinary[test];
-    if(test)tf_put(a+0x16d4,0x08100400);
+    const unsigned row=ordinary[test].row;
+    if(ordinary[test].enter==0x1500)tf_put(a+0x16d4,0x08100400);
     gh_actor_motion_call recoil={0};
     TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&recoil,&exit_clip,&exit_clip.b,
-      word(resource.bytes+row),word(resource.bytes+row+(test?8:4)),0,test?10:2,0,1)&&
+      word(resource.bytes+row),word(resource.bytes+row+ordinary[test].delta),0,ordinary[test].blend,0,1)&&
       !gh_actor_motion_call_step_002a8578(&recoil)&&recoil.complete);
-    exit_clip.sequence_time=row==0x1c30?24.f:test?0.f:2.f;exit_clip.sequence_window=1.f;
+    exit_clip.sequence_time=ordinary[test].sample;exit_clip.sequence_window=1.f;
     const float following=exit_clip.sequence_time+1.f;
     memcpy(a+0x41c,&exit_clip.sequence_time,4);memcpy(a+0x430,&following,4);
-    tf_put(a+0x2f4,test?0x11500:0x10101);memset(a+0x3ac,0,2);
-    memcpy(a+0x17ca,&(uint16_t){test?0:7},2);
+    tf_put(a+0x2f4,ordinary[test].active);memset(a+0x3ac,0,2);
+    memcpy(a+0x17ca,&(uint16_t){row==0x1d08?7:0},2);
     init->random=initial;gh_enemy202_hit_call follow={0};
     for(unsigned repeat=0;repeat<2;repeat++){
      TM_CHECK(!gh_enemy_devil_hit_0020a178(&follow,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
