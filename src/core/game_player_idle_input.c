@@ -165,8 +165,10 @@ gh_player_frame_status gh_game_player_pickup_prompt_002dbd40(
  const gh_title_player_view *weapon=&target->view;
  if(!weapon->bytes||weapon->size<0x666)return GH_PLAYER_FRAME_ARGUMENT;
  const int raised=weapon->bytes[0x665]!=0;
- /* The same grounded OM363 can be released by an enemy in any room. */
- if(h(weapon->bytes+0x2fe)!=0x363||
+ /* Grounded OM361 and OM363 arrive through the same pickup query.
+  * 2DBD40 selects priority by proximity, independent of the room and kind. */
+ const unsigned kind=h(weapon->bytes+0x2fe);
+ if((kind!=0x361&&kind!=0x363)||
     weapon->original_vtable214!=0x42aa98||w(weapon->bytes+0x214)!=0x42aa98||
     !weapon->bytes[0x664]||raised){
   *frontier=raised?0x2dbfb0:0x2dbd40;

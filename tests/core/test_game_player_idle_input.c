@@ -465,16 +465,17 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  target_pos[0]=1.25f;
  C(!gh_game_player_interact_prompt_002dc108(&b,&prompt,&pc)&&!pc&&
    buttons.entries[3].priority==8&&buttons.entries[3].life==7&&buttons.entries[3].callback_id10==0x2dc1d0);
- /* A dropped 363 uses the same null-argument prompt as a placed one.
-  * The action can be inhibited between publication and acceptance. */
+ /* Dropped 361 and placed or dropped 363 use the same null-argument
+  * prompt. The action can be inhibited between publication and acceptance. */
  {
   uint8_t item[0x666]={0};put(item+0x214,0x42aa98);item[0x2fe]=0x63;item[0x2ff]=3;item[0x664]=1;
   gh_player_target loose={.handle=42,.view={.bytes=item,.size=sizeof(item),
     .original_vtable214=0x42aa98,.alias_f0=(uint8_t *)target_pos}};
   const uint32_t flags=w(raw+0x15f4),state=w(raw+0x2f4);
   const gh_game_action_buttons saved_buttons=buttons;
-  for(unsigned which=0;which<2;which++){
-   work.room=which?0x102:0x100;
+  for(unsigned which=0;which<3;which++){
+   work.room=0x100+which;
+   item[0x2fe]=which==1?0x61:0x63;
    gh_game_action_buttons_reset_001f72c0(&buttons);
    put(raw+0x15f4,0x22);put(raw+0x2f4,0x00010b00);
    target_pos[0]=3;
@@ -499,6 +500,8 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
    item[0x664]=1;item[0x214]^=1;
    C(gh_game_player_pickup_prompt_002dbd40(&b,&loose,&pc)==GH_PLAYER_FRAME_UNSUPPORTED&&pc==0x2dbd40);
    item[0x214]^=1;
+   item[0x2fe]=0x60;
+   C(gh_game_player_pickup_prompt_002dbd40(&b,&loose,&pc)==GH_PLAYER_FRAME_UNSUPPORTED&&pc==0x2dbd40);
   }
   buttons=saved_buttons;put(raw+0x15f4,flags);put(raw+0x2f4,state);
  }
