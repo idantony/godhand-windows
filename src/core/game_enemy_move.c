@@ -5654,7 +5654,18 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
          card_attack_ended(s->runtime.motion,p,s->runtime.motion->motion.frames,0x10)))&&
         positive_hp(p)&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
         s->runtime.motion->flags==2u*p[0x17c3];
-    const int arena_em27=r101_arena_em27(enemy->b.entry.work,p)||r103_balcony_movement(s,p)||balcony_rise||
+    /* 257E64 also runs in the 360 window after the 2508D8 wall
+     * recovery. +17AC still includes the pulse and 28FB88 losses. */
+    const int north_wall_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
+        registered_north_exchange(s,p)&&same_wait_resource(s,s->runtime.entry)&&
+        word(p+0x17b4)==5&&word(p+0x17ac)==half(p+0x54a)+15u&&word(p+0x17ac)<=half(p+0x548)&&
+        ((const uint8_t *)enemy->entry.b.work)[0x5b1]<=1&&
+        completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_recovery_row(s,0x360)&&
+        completed_interval_sample(s->runtime.motion,p,2)&&half(p+0x3ac)==0x10&&
+        (word(p+0x2f4)==0x10d01||((!word(p+0x2f4)||word(p+0x2f4)==0x800)&&
+         card_attack_ended(s->runtime.motion,p,59,0x10)));
+    const int arena_em27=r101_arena_em27(enemy->b.entry.work,p)||r103_balcony_movement(s,p)||
+        balcony_rise||north_wall_rise||
         (word(p+0x564)==0x227&&registered_em27_default_idle(s,p))||
         balcony_retry||exchanged_front||balcony_rear||
         balcony_guard||balcony_tail||(s->substate67_stage==MELEE_FOLLOWUP_STAGE&&registered_em27_attack_sample(s,p));

@@ -740,6 +740,32 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
   }
   C(!memcmp(&init->random,&expected,sizeof(expected)));
  }
+ /* 257E64 follows 2705D8 even on the ending sample. A positive
+  * 16C0 makes the subsequent 262AF8 decision observable without MT. */
+ for(unsigned sample=0;sample<3;sample++)for(unsigned fault=0;fault<5;fault++){
+  init->random=expected;memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0xd01);put(p+0x548,(26u<<16)|322u);put(p+0x6ec,0);
+  put(p+0x17ac,41);put(p+0x17b4,5);p[0x17c3]=0;
+  gh_actor_motion_call stand={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&stand,m,&mb,word(r.bytes+0x360),
+    word(r.bytes+0x364),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&stand)&&stand.complete);
+  put(p+0x2f4,sample==0?0x10d01:sample==1?0:0x800);put(p+0x3ac,0x10);
+  put(p+0x16d0,0x04200302);put(p+0x16d4,0x08000000);put(p+0x16c0,0x3f800000);
+  put(p+0x618,0x42800000);put(p+0x760,0);put(p+0x17cc,0);
+  m->sequence_time=fault==3?40.0f:sample?58.0f:42.0f;m->sequence_window=0;m->step_dt=1;
+  memcpy(p+0x41c,&m->sequence_time,4);p[0x436]=(uint8_t)(sample!=0);
+  put(p+0x430,sample?0x42680000:0x422c0000);
+  if(fault==1)put(p+0x17ac,40);
+  if(fault==2)m->original_call.release_previous=0;
+  if(fault==4)m->original_call.candidate_offset+=4;
+  gh_enemy202_move rise={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x257948,
+    .state1_phase=6,.substate67_stage=236,.wait_resource=r.source};
+  (void)gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elf_bytes);
+  if((word(p+0x2f4)==0x1300)==!!fault)
+   fprintf(stderr,"NORTH_RISE sample%u bad%u pc%X state%X stage%u\n",sample,fault,rise.frontier,word(p+0x2f4),rise.substate67_stage);
+  C((word(p+0x2f4)==0x1300)==!fault&&!memcmp(&init->random,&expected,sizeof(expected)));
+ }
  /* 114120 hits the exchanged MD0 while the grab or combo still owns
   * the last sample. The pressure rise and damage must run only once. */
  north_activation_packet(raw,&take);
