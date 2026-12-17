@@ -58,10 +58,12 @@ static void transform_frame2_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
  gh_enemy_devil_initialize init={.tail=*tail};gh_enemy_devil_bindings b={.cockpit=f->cockpit,.solids=&solids,.ik=&ik,.sound=transform_frame2_sound,.sound_context=f,.rate=1};
  gh_actor_motion_status status=gh_enemy_devil_initialize_0028ebf0(&init,call,&b);
  fprintf(stderr,"TRANSFORM_FRAME2 init status%u pc%08X stage%u motionstage%u row%zX state%08X sample%08X phase%u MT%u/%u\n",status,init.frontier,init.stage,init.motion.stage,init.selected.row,word(a+0x2f4),word(a+0x430),e->b.work->phase569,before_init.index,e->b.init->random.index);
- const size_t initial_row=e->request.flags?0x1ce8:0x1bc0;
+ const int street=e->request.dependency_kind==0x221;
+ const size_t initial_row=street?0x1cf0:e->request.flags?0x1ce8:0x1bc0;
  C(status==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&init.selected.row==initial_row&&init.motion.stage==4&&word(a+0x2f4)==(e->request.flags?0xe01u:0x400u)&&word(a+0x430)==0x3f800000&&!memcmp(&before_init,&e->b.init->random,sizeof(before_init)));
- if(!e->request.flags){
-  verify_transform_deflect_step_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices,f->registry);
+ if(street||!e->request.flags){
+  if(street)verify_transform_ranged_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices);
+  else verify_transform_deflect_step_voice(e,&init.motion.motion,&f->source,&binding,&geometry,voices,f->registry);
   gh_actor_motion_call release={0};C(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));model->motion_owner=NULL;
   gh_se_voice_destroy(voices);memcpy((uint8_t*)e->b.work+0x5e4,&disabled,4);return;
  }
@@ -148,7 +150,7 @@ static void verify_registered_transform_frame2(gh_disc*disc,const gh_enemy_entry
  const gh_game_mt random=entry->init->random;gh_game_cockpit*c;C(!gh_game_cockpit_create(runtime,ids,&entry->init->random,&c)&&!gh_game_cockpit_initialize_00140c88(c,entry->save));
  transform_frame2_fixture f={.disc=disc,.registry=local_registry,.dvd=&jobs,.cockpit=c,.binding=&local_binding};
  const uint32_t flags=word((uint8_t*)entry->work+0x5e4);memcpy((uint8_t*)entry->work+0x5e4,&(uint32_t){flags|0x20000000u},4);
- check_transform_factory_with_hook_policy(disc,&local_entry,transform_frame2_hook,&f,1);
+ check_transform_factory_vectors(disc,&local_entry,transform_frame2_hook,&f,1,0,transform_frame2_hook);
  memcpy((uint8_t*)entry->work+0x5e4,&flags,4);C(!gh_game_cockpit_destroy(c));gh_id_runtime_destroy(runtime);free(ids);free(core);entry->init->random=random;
  C(!gh_enemy_se_banks_destroy(banks));gh_se_voice_destroy(loading_voices);C(!gh_heap_used(sound_heap)&&!gh_heap_destroy(sound_heap));gh_audio_registry_destroy(local_registry);
 }

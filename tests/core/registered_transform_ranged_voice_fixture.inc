@@ -31,7 +31,9 @@ static void verify_transform_ranged_voice(gh_enemy_entry *e,gh_actor_motion *mot
  const gh_actor_motion_bindings prior=motion->b;const gh_object_view resource=e->resource;
  const unsigned frames[]={22,22,43,43};uint64_t sample_hash=0;
  for(unsigned i=0;i<4;i++){
-  memcpy(a,saved,model->root.size);e->b.work->room=0x105;model->motion_owner=motion;
+  memcpy(a,saved,model->root.size);
+  e->b.work->room=e->request.dependency_kind==0x221?0x101:0x105;
+  model->motion_owner=motion;
   memcpy(a+0x2f4,&(uint32_t){0x02002300},4);a[0x17c3]=(uint8_t)(i&1);
   memcpy(a+0x548,&(uint32_t){((i<2?306u:165u)<<16)|330u},4);
   const unsigned row=i<2?0x1cd0:0x1cdc;

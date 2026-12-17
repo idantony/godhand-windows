@@ -2358,7 +2358,9 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         gh_enemy203_is_r104_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room);
     const int em03_combo=s->pending_ai_pc==0x21fd50&&p[0x2f5]==0x16&&p[0x2f6]==1&&!p[0x2f7]&&
         gh_enemy203_is_r104_entry(&s->runtime.entry->request,s->runtime.entry->b.work->room);
-    const int devil_ranged=s->pending_ai_pc==0x2269f0&&dependency==0x220&&p[0x2f7]==2;
+    const int street_ranged=s->pending_ai_pc==0x2269f0&&dependency==0x221&&
+        s->runtime.entry->request.dependency_kind==dependency&&s->runtime.entry->transform_owner;
+    const int devil_ranged=s->pending_ai_pc==0x2269f0&&(dependency==0x220||street_ranged)&&p[0x2f7]==2;
     const int devil_melee=s->pending_ai_pc==0x21a538&&dependency==0x220&&!p[0x2f7];
     const int devil_combo=s->pending_ai_pc==0x21fd50&&dependency==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
@@ -2716,7 +2718,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
             status=transform_root?gh_effect_create_transform_part0_00306900(call,&request,bindings.model):
                 explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
-                (registered_sequence||r200_em02||bound_slide||md2_record||timed_record||
+                (street_ranged||registered_sequence||r200_em02||bound_slide||md2_record||timed_record||
                  ((charge||charge_records)&&gh_effect_registered_em0a_charge_owner(bindings.model,actor)))?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
                     word(p+0x114),bindings.model):
                 gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),sequence_work);

@@ -3408,7 +3408,8 @@ static int devil_ranged_cue(const struct voice *v,int16_t bank,int16_t program,
   if(!transform_sequence_live(v))return 0;
  }else if(model->work->room!=0x100||w(actor+0x1644)!=0x400000||actor[0x1651]!=0xff||
           actor[0x2f4]||actor[0x2f5]!=0x23||actor[0x2f7]!=2)return 0;
- return h(actor+0x2fe)==0x220&&w(actor+0x564)==0x220&&
+ const uint32_t dependency=v->sequence_transform_ranged?model->enemy_entry->request.dependency_kind:0x220;
+ return h(actor+0x2fe)==0x220&&w(actor+0x564)==dependency&&
     w(p)==0x003d0000u&&w(p+4)==0x01140029u&&w(p+8)==0x25a&&w(p+0xc)==0x00230000u&&
     w(p+0x10)==0x00780078u&&w(p+0x14)==0x005a0040u&&w(p+0x18)==0x00800080u&&
     w(p+0x1c)==0x00ff0000u&&w(p+0x20)==4&&!w(p+0x24)&&w(p+0x28)==0xffff&&!w(p+0x2c);
