@@ -422,7 +422,7 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             (gh_actor_motion_twin_attack_window(s->runtime.motion,p,0,0)||
              gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,0));
     }
-    if(power==12&&half(p+0x3ac)==0x820)
+    if(power==((half(p+0x3ac)&0x100u)?24u:12u)&&(half(p+0x3ac)&0x820u)==0x820u)
         return completed_registered_motion_call(s,0,5,flags)&&
             gh_actor_motion_twin_formation_sample(s->runtime.motion,p);
     if(power==12&&(half(p+0x3ac)&8u)&&gh_twin_pincer_sample(s->runtime.motion,p,1))

@@ -101,7 +101,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         /* The ordinary jab can publish Give before the incoming kick. */
         {0x144,22,0x941,287},
         /* heat50/late tick 6882: crossed strikes, player enters 0002p1. */
-        {0x1ac,28,0x902,196},
+        {0x1ac,28,0x902,196},{0x1ac,28,0x902,302},
         /* finish52/back at 7004. Give12 hits the last four HP before
          * the 150 amplification interval. Keep both C1 mirrors. */
         {0x150,11,0x880,4},
@@ -214,7 +214,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
                 !memcmp(p+0x430,&next,4)&&m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==test.flags);
             memcpy(p+0x54a,&(uint16_t){(uint16_t)test.hp},2);
-            if(!high&&row==0x144&&test.hp==287){
+            if(!high&&((row==0x144&&test.hp==287)||(row==0x1ac&&test.hp==302))){
                 active_jab=1;
                 memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
             }
@@ -323,7 +323,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         }
         const unsigned prior=word(p+0x548)>>16;
         const int lethal=prior&&prior<=12;
-        const int heated=high?fast[index].heat:(word(p+0x3ac)&0xffffu)==0x902;
+        const int heated=high?fast[index].heat:!active_jab&&(word(p+0x3ac)&0xffffu)==0x902;
         if(heated){
             init->heat[0x10]=1;p[0x622]=1;
             const int windup=high&&fast[index].hit.row==0x12c&&fast[index].hit.sample<18;

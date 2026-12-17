@@ -5547,15 +5547,15 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     /* 223418 latches the first active sample of the 1B24 combo.
      * 5FC stays set between punches even after the Give closes. */
     if(combo&&!stamp&&strike&&!latched)return 0;
-    /* The first SEQ1 sample of the normal 144 jab can be observed
-     * on either side of publishing the outgoing Give. Retain the
-     * interrupted motion and validate the SEQ below in both cases. */
+    /* The outgoing Give can already be active on the 144 jab (SEQ1)
+     * or 1AC swing (SEQ2). Check the issued C1 and its interval below. */
     unsigned variant=0;
     const gh_em27_short_attack *swing=strike&&!thrust&&word(p+0x2f4)==0x11500u?
         gh_twin_short_pair(m,&variant):NULL;
-    const int jab_give=swing&&!variant&&swing->row==0x144&&half(p+0x3ac)==0x941&&
+    const int normal_give=swing&&!variant&&((swing->row==0x144&&half(p+0x3ac)==0x941)||
+        (swing->row==0x1ac&&half(p+0x3ac)==0x902))&&
         (word(p+0x16d0)&0x100000u);
-    const int active_give=strike&&(latched||(swing&&(heated||jab_give||(variant&&swing->row==0x18c))));
+    const int active_give=strike&&(latched||(swing&&(heated||normal_give||(variant&&swing->row==0x18c))));
     if(!(gh_twin_recovery_flags(m,p,word(p+0x16d0)&~(combo&&stamp?0x100000u:0u),
             engaged||active_give?0x04300002u:0x04200002u)&&
         word(p+0x16d4)==(engaged||latched||(combo&&stamp)?0x08001000u:0x08001400u)&&
@@ -7033,7 +7033,8 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  if(!owner)return 0;
  if(flank||landing)return behavior==(flank?0x04300002u:0x04201002u)&&
     word(p+0x16d4)==(flank?0x08001004u:0x08001000u)&&gh_twin_pincer_sample(m,p,landing);
- if(word(p+0x2f4)==0x00014200u)return !grounded&&behavior==0x04200002u&&
+ if(word(p+0x2f4)==0x00014200u)return !grounded&&
+    behavior==((half(p+0x3ac)&1u)?0x04300002u:0x04200002u)&&
     word(p+0x16d4)==0x08001000u&&gh_actor_motion_twin_formation_sample(m,p);
  /* 25EDF4 retains the lethal Give12, unless another Take has already
   * overwritten the previous HP during the airborne fall. */
@@ -7577,11 +7578,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x16d4)==0x08001000u&&front_recoil_pair_flags(&enemy->motion.motion,p,0x1248,half(p+0x3ac),2u*p[0x17c3]);
     const int twin_heat=boss_strike&&triangle&&body->state->heat[0x10]==1&&p[0x622]==1;
     const unsigned twin_loss=twin_heat?36u:24u;
-    const int boss_amplified=boss_strike&&triangle&&
+    const int formation_amplified=boss_strike&&triangle&&!twin_heat&&rank>=2&&rank<=5&&
+        word(p+0x2f4)==0x14200u&&(half(p+0x3ac)&0x920u)==0x920u&&(call->phase||!half(p+0x17ca));
+    const int boss_amplified=formation_amplified||(boss_strike&&triangle&&
         (half(p+0x2f4)==0x1600||((rank>=2&&rank<=5)&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
          (half(p+0x3ac)&0x800u)))&&
-        (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca));
-    if(boss_amplified&&(!registered_twin_amplified_take(enemy,body,player,rank)||
+        (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca)));
+    if(boss_amplified&&(!(formation_amplified?registered_twin_retake(enemy,player,rank,0):
+        registered_twin_amplified_take(enemy,body,player,rank))||
         (call->phase<=2&&half(p+0x54a)<=twin_loss)||
         ((call->phase==3||call->phase==4)&&(!half(p+0x54a)||
          word(p+0x17ac)!=half(p+0x54a)+twin_loss||word(p+0x17b4)!=24))))
@@ -7636,7 +7640,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(p+0x3ac)==0x218&&half(p+0x54a)<=12&&
         (call->phase<3?gh_twin_live_fall_damage(p):
          (landed_retry&&word(p+0x17ac)&&gh_twin_lethal_fall_damage(p)&&call->effect==0x12));
-    if((twin_fall||twin_ground||twin_interrupted)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
+    if(!formation_amplified&&(twin_fall||twin_ground||twin_interrupted)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
         (!landed_finish&&(call->phase<3?half(p+0x54a)<=follow_loss:
          (call->effect!=0x12||!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+follow_loss||word(p+0x17b4)!=12)))))
         return guarded_damage_stop(frontier,0x20a7e0,"twin_retake",__func__,
