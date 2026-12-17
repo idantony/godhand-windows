@@ -2462,17 +2462,17 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
  }else{
     if(!registered_em03_attached_sample(enemy,p,0x12))return 0;
     if(word(p+0x16d0)==0x04202402u){
-       const unsigned state=word(p+0x2f4),hp=half(p+0x54a);
-       if((state&~0x01000000u)==0x16900u)return hp<=half(p+0x548);
+       const unsigned guard_state=word(p+0x2f4),hp=half(p+0x54a);
+       if((guard_state&~0x01000000u)==0x16900u)return hp<=half(p+0x548);
        /* 20B1E8's expired branch still needs stun and impact. Both
         * outputs must carry the HP saved by this exact contact. */
-       return state==(number(p+0x173c)>0?0x01006900u:0x6f00u)&&hp>12&&hp<=half(p+0x548)&&
+       return guard_state==(number(p+0x173c)>0?0x01006900u:0x6f00u)&&hp>12&&hp<=half(p+0x548)&&
           word(p+0x17ac)==hp&&word(p+0x17b4)==12;
     }
     if((half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p)){
-       const unsigned state=word(p+0x2f4),hp=half(p+0x54a),power=word(p+0x17b4),prior=word(p+0x17ac);
+       const unsigned ground_state=word(p+0x2f4),hp=half(p+0x54a),power=word(p+0x17b4),prior=word(p+0x17ac);
        if(!hp||prior>half(p+0x548))return 0;
-       if(state==0x701||state==0x1401)return power==12&&prior==hp+(state==0x701?12u:0u);
+       if(ground_state==0x701||ground_state==0x1401)return power==12&&prior==hp+(ground_state==0x701?12u:0u);
     }
     if(word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01){
        const unsigned hp=half(p+0x54a),power=word(p+0x17b4),prior=word(p+0x17ac);
@@ -8502,8 +8502,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
            isfinite(number(p+0x17cc))&&registered_default_contact_profile(enemy,p,effect,1)&&
            ordinary_counter_model(&enemy->entry.initialize.model.model))){
             int selected=0;
-            const gh_actor_motion_status status=original_d140_step(call,enemy,body,player,rank,&selected,frontier);
-            if(status)return status;
+            const gh_actor_motion_status counter_result=original_d140_step(call,enemy,body,player,rank,&selected,frontier);
+            if(counter_result)return counter_result;
             if(selected)return GH_ACTOR_MOTION_OK;
             goto d140_finished;
         }
@@ -8518,7 +8518,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             p[0x17bf]++;
             if (p[0x17bf] > 100) p[0x17bf] = 100;
             if (p[0x17bf] >= threshold) {
-                const int r102_em00 = r102_close_em00_punch(enemy, p, effect);
+                const int close_punch = r102_close_em00_punch(enemy, p, effect);
                 const int stamp2=r102_stamp2_punch(enemy,p,effect);
                 const int east_em00=ordinary_punch&&dependency==0x200&&enemy->entry.b.work->room==0x102&&
                     half(p+0x640)==3&&p[0x1650]==1;
@@ -8558,7 +8558,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                      * reject the ordinary Take when that call is not selected. */
                     const int boss_punch=boss_square_counter&&opening_square_producer&&
                         !word(body->bytes+0x40)&&word(body->bytes+0x60)==3;
-                    if(!triangle&&!evade&&!r102_em00&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
+                    if(!triangle&&!evade&&!close_punch&&!synchronous_counter&&!r103_arena_punch_target(enemy,dependency)&&
                        !r104_rear_pressure&&!opening_square_pressure&&!opening_square_melee_counter&&
                        !registered_counter&&!boss_punch&&!md2_square){
                         body->state->random=random_state;
@@ -8596,7 +8596,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         call->phase=DEFAULT_COUNTER_CALLEE;
                         return finish_default_d140_counter(call,enemy,rank,frontier);
                     }
-                    if(r102_em00||synchronous_counter||queued_counter){
+                    if(close_punch||synchronous_counter||queued_counter){
                         /* Preserve 20D140's earlier pressure and retry draws on
                          * the staged stream until the original commit point. */
                         uint32_t duration=0;

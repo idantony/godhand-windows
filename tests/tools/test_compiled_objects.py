@@ -4,13 +4,18 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from compiled_objects import ObjectCache, c_driver, compilation_key, project_inputs, toolchain_key
+from compiled_objects import ObjectCache, c_driver, compilation_key, module_warnings, project_inputs, toolchain_key
 
 
 class CompiledObjectsTests(unittest.TestCase):
     def setUp(self):
         self.scratch = Path(__file__).resolve().parents[2] / ".work/tests/tools"
         self.scratch.mkdir(parents=True, exist_ok=True)
+
+    def test_shadow_checks_for_damage_and_move(self):
+        for name in ("game_enemy_damage", "game_enemy_move"):
+            self.assertIn("-Wshadow", module_warnings(name))
+        self.assertEqual(module_warnings("game_enemy_entry"), ())
 
     def test_compile_keys_change_only_with_reachable_inputs(self):
         hashes = {"a.c": "a", "b.h": "b", "c.h": "c", "other.c": "other"}

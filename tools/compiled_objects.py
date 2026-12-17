@@ -21,6 +21,12 @@ WINDOWS_COMPILER_FLAGS = (
 LOCAL_INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"\r\n]+)"', re.MULTILINE)
 
 
+def module_warnings(name):
+    # Damage and Move share nested attack/recovery branches with distinct
+    # actor predicates. Check their scopes before looking up a cached object.
+    return ("-Wshadow",) if name in ("game_enemy_damage", "game_enemy_move") else ()
+
+
 def c_driver(compiler):
     return [compiler, "cc", "-std=c11", *WINDOWS_COMPILER_FLAGS]
 

@@ -12,7 +12,7 @@ from native_modules import NATIVE_MODULES
 from compiler_response import write_response_file
 from windows_link_inputs import BuildDirectoryLock, capture_link_inputs, verify_link_inputs
 from compiled_objects import (OBJECT_CACHE_DIRECTORY, WINDOWS_COMPILER_FLAGS, ObjectCache,
-                              c_driver, project_inputs, source_hashes)
+                              c_driver, module_warnings, project_inputs, source_hashes)
 
 from workspace_paths import (default_object_cache, overlaps_authored_tree, windows_build_report,
                              work_root, write_build_report)
@@ -211,6 +211,7 @@ def build_target(args, scratch, sdk, compiler, cache_root, build, logs):
         name, source = module
         obj = build / (name + ".o")
         driver = c_driver(compiler)
+        driver.extend(module_warnings(name))
         if args.target in ("startup-qa", "startup-cpu-qa", "startup-waypoint-qa") and name in (
             "startup_host", "memory", "game_services", "video_player", "game_enemy_move",
             "game_enemy_damage", "game_player_frame", "game_om_frame", "se_voice", "audio_events",

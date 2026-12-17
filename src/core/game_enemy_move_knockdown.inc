@@ -1369,7 +1369,7 @@ static int registered_devil_stun_motion(const gh_enemy202_move *s,const uint8_t 
 /* Original 2580B8 stun motions, followed by the 258834 recovery. */
 static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { BIND=6, SAMPLE, ROTATE, TRANSLATE, TAIL, CHOOSE, RETURNED };
+    enum { BIND=6, SAMPLE, ROTATE, TRANSLATE, TAIL, CHOOSE, STUN_RETURNED };
     const gh_enemy_move_actor *runtime=&s->runtime;
     gh_enemy_entry *entry=runtime->entry;
     gh_actor_motion *motion=runtime->motion;
@@ -1476,21 +1476,21 @@ static gh_actor_motion_status advance_stun_002580b8(gh_enemy202_move *s,uint8_t 
                 s->state1_phase=CHOOSE;
             }
         }
-        if(s->state1_phase==TAIL)s->state1_phase=RETURNED;
+        if(s->state1_phase==TAIL)s->state1_phase=STUN_RETURNED;
     }
     if(s->state1_phase==CHOOSE){
         const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):choose_after_substate_002705d8(s,p);
         if(status)return status;
-        s->state1_phase=RETURNED;
+        s->state1_phase=STUN_RETURNED;
     }
-    if(s->state1_phase==RETURNED&&s->substate67_stage<5){
+    if(s->state1_phase==STUN_RETURNED&&s->substate67_stage<5){
         /* Original274150 returns before AT outside0200/0204. Preserve
          * its unresolved query rather than bypassing the original call. */
         if(md2&&(work->room==0x200||work->room==0x204)&&!(number(word(p+0x1734))>0))
             return stop(s,0x274150,GH_ACTOR_MOTION_UNSUPPORTED);
         if(number(word(p+0x1734))>0)enemy_decision(p,0,0x89,0);
         s->substate67_stage=5;
-        s->state1_phase=RETURNED;
+        s->state1_phase=STUN_RETURNED;
     }
     if(md2||boss||exchanged||devil){
         /* 24C0F0 calls stepFadeIn/camera opacity after every state1

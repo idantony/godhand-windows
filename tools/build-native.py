@@ -18,7 +18,7 @@ from native_test_executables import NativeTestExecutables, dependencies
 from native_build_evidence import NativeBuildEvidence
 from compiler_response import write_response_file
 from windows_link_inputs import BuildDirectoryLock
-from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, project_inputs, source_hashes
+from compiled_objects import OBJECT_CACHE_DIRECTORY, ObjectCache, c_driver, module_warnings, project_inputs, source_hashes
 
 from workspace_paths import (default_object_cache, native_build_report, overlaps_authored_tree,
                              retry_windows_file_operation,
@@ -1540,7 +1540,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     def compile_module(module):
         name, source = module
         target = output / (name + ".o")
-        compile_object("compile-" + name, source, target)
+        compile_object("compile-" + name, source, target, module_warnings(name))
         return name, target
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as workers:
         objects = dict(workers.map(compile_module, prepared_modules))

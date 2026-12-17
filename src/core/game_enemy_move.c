@@ -4511,10 +4511,10 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
     const int em27=dependency==0x227;
     if(dependency==0x200||em27){
         if(heat>1&&distance>9.0f&&distance<25.0f&&!word(p+0x16e0)){
-            fenv_t env;
-            if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x263b24,GH_ACTOR_MOTION_CALLEE);
+            fenv_t yaw_env;
+            if(!set_round(&yaw_env,FE_TOWARDZERO))return stop(s,0x263b24,GH_ACTOR_MOTION_CALLEE);
             const float dx=sub(player[0],actor[0]),dz=sub(player[2],actor[2]);
-            if(fesetenv(&env))return stop(s,0x263b24,GH_ACTOR_MOTION_CALLEE);
+            if(fesetenv(&yaw_env))return stop(s,0x263b24,GH_ACTOR_MOTION_CALLEE);
             float yaw;
             if(gh_game_angle_001f8180(dx,dz,&yaw,GH_CAMERA_NATIVE_BINARY32_REFERENCE,&pc))
                 return stop(s,pc?pc:0x1f8180,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -4645,8 +4645,8 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
             }
             if(distance<25.0f&&((word(work+0x210)^word(p+0x17d0))&7u)==0&&
                 !word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&!word(p+0x6f0)){
-                gh_actor_motion_status status=enemy_periodic_pickup_00272588(s,p,chosen);
-                if(status||*chosen)return status;
+                gh_actor_motion_status pickup_status=enemy_periodic_pickup_00272588(s,p,chosen);
+                if(pickup_status||*chosen)return pickup_status;
             }
             if((behavior&2u)&&distance<49.0f&&manager[0x53b])enemy_decision(p,0,0x6c,0);
             else if(p[0x1864]||word(p+0x16dc)||(int32_t)word(manager+0x514)>0||
@@ -13035,12 +13035,12 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         }else{
             const unsigned hit_flags=half(p+0x3ac);
             const uint32_t timed=word(p+0x5f4);
-            const unsigned stamp=half(p+0x640);
+            const unsigned tail_stamp=half(p+0x640);
             const int opening=work->room==0x100&&!p[0x1650]&&
-                ((dependency==0x203&&stamp==19)||(dependency==0x200&&stamp==20));
-            const int west_em0a=work->room==0x100&&em0a&&dependency==0x20a&&stamp==0&&
+                ((dependency==0x203&&tail_stamp==19)||(dependency==0x200&&tail_stamp==20));
+            const int west_em0a=work->room==0x100&&em0a&&dependency==0x20a&&tail_stamp==0&&
                 p[0x1650]==3&&!p[0x2f7];
-            const int west_patrol_em00=work->room==0x100&&dependency==0x200&&stamp==10&&
+            const int west_patrol_em00=work->room==0x100&&dependency==0x200&&tail_stamp==10&&
                 p[0x1650]==5&&word(p+0x16c4)==6&&!p[0x2f7];
             /* 21FC4C also follows the late 6B8/6C0 window. The frame-one
              * 58:31 effect is over by then, but its original call is live. */
@@ -14766,10 +14766,10 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
     if(s->substate67_stage==TAIL){
         const unsigned flags=half(p+0x3ac);
         const int at3_em00=dependency==0x200&&r100_at3_enemy(work,p);
-        const unsigned stamp=half(p+0x640);
+        const unsigned tail_stamp=half(p+0x640);
         const int opening=work->room==0x100&&!p[0x1650]&&
-            ((dependency==0x203&&stamp==19)||(dependency==0x200&&stamp==20));
-        const int west_em0a=work->room==0x100&&dependency==0x20a&&stamp==0&&
+            ((dependency==0x203&&tail_stamp==19)||(dependency==0x200&&tail_stamp==20));
+        const int west_em0a=work->room==0x100&&dependency==0x20a&&tail_stamp==0&&
             p[0x1650]==3&&!p[0x2f7];
         /* 235338 binds one of the two 1B4C sequences. Keep the
          * actual invocation through 235D04 even after a rank change. */
@@ -16642,7 +16642,7 @@ static gh_actor_motion_status pincer_flank_step(gh_enemy202_move *s,uint8_t *p,
 /* 22C3F8 and 22CBC8 share the approach and wait phases of the paired attack. */
 static gh_actor_motion_status advance_boss_pincer(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { BIND=190, CUE, TURN, SAMPLE, ROTATE, TRANSLATE, TIMERS, CANCEL, CHOOSE, COLLISION,
+    enum { BIND=190, CUE, TURN, SAMPLE, ROTATE, TRANSLATE, HOLD_TIMERS, CANCEL, CHOOSE, COLLISION,
            ATTACK_BIND, ATTACK_OFFSET_START, ATTACK_OFFSET_STEP, ATTACK_SAMPLE,
            ATTACK_CHOOSE, ATTACK_ROTATE, ATTACK_TRANSLATE, ATTACK_SIGNAL,
            IMPACT_ALIGN, IMPACT_GIVE, IMPACT_PEER, CHARGE_RATE, CHARGE_UPDATE, CHARGE_EFFECT,
@@ -17082,9 +17082,9 @@ static gh_actor_motion_status advance_boss_pincer(gh_enemy202_move *s,uint8_t *p
     if(s->substate67_stage==TRANSLATE){
         if(gh_player_root_translation_0014f928(actor,entry->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))
             return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
-        s->substate67_stage=TIMERS;
+        s->substate67_stage=HOLD_TIMERS;
     }
-    if(s->substate67_stage==TIMERS){
+    if(s->substate67_stage==HOLD_TIMERS){
         const unsigned phase=p[0x2f6];
         if(!peer&&phase==5)s->substate67_stage=CANCEL;
         else{
