@@ -7,6 +7,27 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 after the R102 standing transformation, 2026-12-17
+
+- D/room-arena1123 on b1c5c810 passes --r103-standing-entry from
+  f6d1bf29. R103 starts at 47286 with 3 HP and 5400 G after the gate
+  and the R002 menu. Keep this route separate from arenaLive395.
+- D/room-wall1146 on 9db48c9b runs from absent-card New Game to 48967.
+  It consumed 15464 controls and matched 66 sound waits. Run the local
+  room-controls/arena-match.py wall1146 strike1144 --opening to compare
+  1682 player and 6003 enemy updates, 351 controls and 38 wheel transitions.
+  The two command 14 confirmations at 48408 and 48702 remove stamps 2 and
+  6 by 48918. The first arena pair on the earlier route was 2 and 3.
+- Use arena_prefix.py to identify the admission from the verified controls.
+  The standing route uses exit jump805. The diagnostic reads transfer1135
+  and starts at local 719. Add 46567 to local ticks and 36895 to Move.
+  Keep 723..1604 as the zero-roster interval during the opening.
+  The controller-only suffix uses arena-route.py with the fresh CPU
+  receipt and both physical clocks. Keep the last input's following tick.
+- No victory on this branch. Under neutral input the second fighter still
+  hits the player after the comparison. Examine the kick's positive
+  manager branch at 271CAC and the follow-up at 2363E8.
+
 ## R102 standing transformation through the gate, 2026-12-17
 
 - D/room-split1107 on 5e68b51d uses the no-card New Game path through

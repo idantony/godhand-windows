@@ -1,5 +1,20 @@
 # Replay verification
 
+## Compare fast combat tests across different arrivals
+
+Identify the original room entry by a unique match to a verified physical
+controller prefix. Check the entry receipt, input hash, player HP, game RNG
+and encounter roster before splicing controls. A common room number cannot
+distinguish routes that used different menu choices and combat histories.
+
+Keep separate offsets for the physical tick and the gameplay Move counter.
+Check all completed player updates, every live enemy, every menu transition,
+and the roster count even during cutscenes. Preserve empty rosters where the
+game suspends the fight. Compare identity within each load generation.
+Verify the complete suffix with a normal startup from the user's data.
+Record the first unsupported call or the last checked tick. Exclude later
+diagnostic deaths and untested graphics from any continuity claim.
+
 ## Reject unusable input traces before drawing a long replay
 
 Check the requested room, Move, held offset, input bytes and menu sequence
