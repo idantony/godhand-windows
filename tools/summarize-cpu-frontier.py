@@ -246,6 +246,12 @@ def summarize(case, *, source=None, receipt=None):
                      f"bank/index {number(emitter.get('bank'))}/{number(emitter.get('index'))} "
                      f"part {emitter.get('est_part')} actor {emitter.get('actor_stamp')} "
                      f"dependency {number(emitter.get('actor_dependency'))}")
+    decision = stop.get('decision_context')
+    manager_fields = ('pair_request_5a5', 'pair_signal_5a2', 'inhibit_5b5', 'grab_53c', 'evade_53d')
+    if (isinstance(decision, dict) and type(decision.get('known')) is int
+            and decision['known'] == 1 and all(type(decision.get(k)) is int
+            and 0 <= decision[k] <= 255 for k in manager_fields)):
+        lines.append("enemy manager " + " ".join(f"{k}={decision[k]:02X}" for k in manager_fields))
     move = stop.get('move_context')
     if isinstance(move, dict) and move.get('known') == 1 and all(
             type(move.get(k)) is int for k in ('stage', 'home_mode', 'timer_bits', 'distance_bits')):

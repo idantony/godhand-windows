@@ -129,6 +129,18 @@ class CpuFrontierSummaryTests(unittest.TestCase):
         self.assertIn('last replay effect: pc 002B61B0 slot 22 bank/index 88(0x0058)/47(0x002F)', text)
         self.assertIn('part 21 actor 2 dependency 551(0x0227)', text)
 
+    def test_retired_pair_request_is_separate_from_active_signal(self):
+        observed = dict(known=1, pair_request_5a5=1, pair_signal_5a2=0,
+                        inhibit_5b5=0, grab_53c=0, evade_53d=0)
+        self.rows(('QA_ENEMY_STOP', dict(decision_context=observed)))
+        self.assertIn("enemy manager pair_request_5a5=01 pair_signal_5a2=00 "
+                      "inhibit_5b5=00 grab_53c=00 evade_53d=00", self.summary()['summary_text'])
+        for invalid in ({}, dict(known=0), dict(known=True), dict(pair_signal_5a2=256),
+                        dict(inhibit_5b5=None), dict(evade_53d=-1)):
+            sample = dict(observed, **invalid) if invalid else {}
+            self.rows(('QA_ENEMY_STOP', dict(decision_context=sample)))
+            self.assertNotIn("enemy manager ", self.summary()['summary_text'])
+
     def test_move_context_requires_a_valid_actor_snapshot(self):
         move = dict(stage=46, home_mode=0, timer_bits=0, distance_bits=0x4342ce8a)
         for known in (0, 1):

@@ -232,6 +232,7 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
             hit?word(hit+0x60):0,hit?word(hit+0x40):0,hit?half(hit+0x44):0,
             hit?half(hit+0x46):0,hit?word(hit+0x4c):0);
     }
+    const uint8_t *manager=entry&&entry->b.init?entry->b.init->enemies:NULL;
     const gh_actor_motion *death_motion=s->runtime.motion;
     const gh_actor_model *death_model=entry?&entry->initialize.model.model:NULL;
     const gh_actor_motion_invocation *death_call=death_motion?&death_motion->original_call:NULL;
@@ -242,6 +243,8 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         "\"effect_cursor\":%u,\"death_phase\":%u,\"drop_kind\":%u,"
         "\"hp\":%u,\"flags16d0\":%u,\"flags16d4\":%u,"
         "\"move_context\":{\"stage\":%u,\"known\":%u,\"home_mode\":%u,\"timer_bits\":%u,\"distance_bits\":%u},"
+        "\"decision_context\":{\"known\":%u,\"pair_request_5a5\":%u,\"pair_signal_5a2\":%u,"
+        "\"inhibit_5b5\":%u,\"grab_53c\":%u,\"evade_53d\":%u},"
         "\"death_context\":{\"manager_known\":%u,\"manager53e\":%u,\"raw1644\":%u,\"sequence_flags\":%u,\"sample430\":%u,"
         "\"saved_hp\":%u,\"retained_power\":%u,\"last_sample_bits\":%u,\"end_count\":%u,"
         "\"registered\":%u,\"default_counter\":%u,\"parts_ready\":%u,\"part_count\":%u,\"resource_extent\":%zu,"
@@ -257,6 +260,8 @@ static gh_actor_motion_status stop_at_source(gh_enemy202_move *s,uint32_t pc,
         (unsigned)s->substate67_stage,(unsigned)(p&&view->size>=0x16c8),
         p&&view->size>=0x16c8?word(p+0x16c4):0,p&&view->size>=0x16c8?word(p+0x16c0):0,
         p&&view->size>=0x16c8?word(p+0x618):0,
+        (unsigned)!!manager,manager?manager[0x5a5]:0,manager?manager[0x5a2]:0,
+        manager?manager[0x5b5]:0,manager?manager[0x53c]:0,manager?manager[0x53d]:0,
         !!(entry&&entry->b.init),entry&&entry->b.init?entry->b.init->enemies[0x53e]:0,
         p&&view->size>=0x1648?word(p+0x1644):0,p&&view->size>=0x3ae?half(p+0x3ac):0,
         p&&view->size>=0x434?word(p+0x430):0,
