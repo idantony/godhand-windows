@@ -2256,16 +2256,24 @@ static int r100_om307_fall_root_effect(const gh_enemy202_move *s,const uint8_t *
 static int registered_devil_recoil_motion(const gh_enemy202_move *);
 static int registered_transform_flip(const gh_enemy202_move *,const uint8_t *);
 static int registered_md1_wall_motion(const gh_enemy202_move *,const uint8_t *);
+static int registered_arena_wall_motion(const gh_enemy202_move *,const uint8_t *);
+static int recoil_ground_sample(const gh_enemy202_move *);
 
 /* The two 560 landing records are identical except for frame (1 or 20).
  * Match the submitted queue element against the actual issued SEQ. */
 static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
-    if(s->dispatch_pc!=0x24c0f0||!s->wait_resource.owner||half(p+0x3ae)!=1||
-       (s->enemy?(s->pending_ai_pc!=0x2508d8||(p[0x2f6]!=3&&p[0x2f6]!=5)||
-        !registered_md1_wall_motion(s,p)):!registered_devil_recoil_motion(s))||
-       m->sequence_offset>m->b.resource_bytes||m->b.resource_bytes-m->sequence_offset<0x20)return NULL;
+    if(s->dispatch_pc!=0x24c0f0||half(p+0x3ae)!=1||m->sequence_offset>m->b.resource_bytes||
+       m->b.resource_bytes-m->sequence_offset<0x20)return NULL;
+    if(s->enemy){
+        if(s->pending_ai_pc!=0x2508d8||(p[0x2f6]!=3&&p[0x2f6]!=5))return NULL;
+        /* 2508D8 releases its wait in the arena. Authenticate the live
+         * wall clip and completed 2A8578 call on that path. */
+        if(registered_arena_wall_motion(s,p)){
+            if(!recoil_ground_sample(s))return NULL;
+        }else if(!s->wait_resource.owner||!registered_md1_wall_motion(s,p))return NULL;
+    }else if(!s->wait_resource.owner||!registered_devil_recoil_motion(s))return NULL;
     const uint8_t *seq=m->b.resource+m->sequence_offset;
     const size_t offset=half(seq+0x14),size=m->b.resource_bytes-m->sequence_offset;
     const unsigned n=half(seq+0x16);
@@ -2281,8 +2289,6 @@ static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint
     }
     return rec;
 }
-
-static int recoil_ground_sample(const gh_enemy202_move *s);
 
 gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
 {

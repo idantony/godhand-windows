@@ -9,6 +9,28 @@ static void r103_recoil_clip(gh_actor_motion *m,size_t row)
  m->sequence_valid=m->complete=m->bound=1;
 }
 
+static int check_r103_wall_root(gh_enemy_entry *entry,gh_actor_motion *motion,unsigned index)
+{
+ gh_actor_model *model=motion->b.model;
+ gh_effect_create_call probe={0};
+ gh_title_player_view copy=entry->object.view;
+ gh_effect_create_request request={.actor=&copy,.bank=0x58,.index=index,.mode=-1,.selector=-1};
+ CHECK(gh_effect_create_transform_part0_00306900(&probe,&request,model)==GH_EFFECT_UNSUPPORTED&&!probe.active);
+ request.actor=&entry->object.view;
+ request.index=3-index;
+ CHECK(gh_effect_create_transform_part0_00306900(&probe,&request,model)==GH_EFFECT_UNSUPPORTED&&!probe.active);
+ request.index=index;
+ ++entry->resource.source.generation;
+ CHECK(gh_effect_create_transform_part0_00306900(&probe,&request,model)==GH_EFFECT_UNSUPPORTED&&!probe.active);
+ --entry->resource.source.generation;
+ motion->sequence_offset^=1;
+ CHECK(gh_effect_create_transform_part0_00306900(&probe,&request,model)==GH_EFFECT_UNSUPPORTED&&!probe.active);
+ motion->sequence_offset^=1;
+ CHECK(!gh_effect_create_transform_part0_00306900(&probe,&request,model)&&
+       probe.active&&probe.configuration_death_part_zero==3);
+ return 0;
+}
+
 static int check_r103_shockwave_clips(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
 {
  gh_game_title_player *actor=NULL;
@@ -43,7 +65,7 @@ static int check_r103_shockwave_clips(gh_enemy_ems *owner,gh_game_init_state *in
   p[0x2f6]=3;
   CHECK(!gh_actor_motion_bound_arena_wall(m));
   r103_recoil_clip(m,row);
-  CHECK(gh_actor_motion_bound_arena_wall(m));
+  CHECK(gh_actor_motion_bound_arena_wall(m)&&!check_r103_wall_root(entry,m,face?2:1));
   m->sequence_offset^=1;CHECK(!gh_actor_motion_bound_arena_wall(m));m->sequence_offset^=1;
   p[0x2f6]=4;
   CHECK(gh_actor_motion_bound_arena_wall(m));
@@ -51,7 +73,7 @@ static int check_r103_shockwave_clips(gh_enemy_ems *owner,gh_game_init_state *in
       word(m->b.resource+row+16),0,3,2));
   p[0x2f6]=5;
   r103_recoil_clip(m,row+12);
-  CHECK(gh_actor_motion_bound_arena_wall(m));
+  CHECK(gh_actor_motion_bound_arena_wall(m)&&!check_r103_wall_root(entry,m,2));
   p[0x2f7]=2;CHECK(!gh_actor_motion_bound_arena_wall(m));
   memcpy(p+0x2f4,&(uint32_t){0x102},4);
   CHECK(gh_actor_motion_bound_arena_death(m));

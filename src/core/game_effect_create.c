@@ -396,13 +396,29 @@ static int transform_recoil_effect_owner(const gh_actor_model *model,
     gh_actor_motion_bound_transform_recoil(model->motion_owner,0);
 }
 
+/* The 204 wall emitters stay on the registered body after C1 advances. */
+static int registered_arena_wall_owner(const gh_actor_model *model,const gh_title_player_view *actor)
+{
+ if(!model||!model->work||model->work->room!=0x103||!actor||!actor->bytes||
+    actor->size<0x17c4||model->root.bytes!=actor->bytes||
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const uint32_t kind=w(actor->bytes+0x564);
+ return actor==&entry->object.view&&actor->bytes[0x1650]==24&&
+    (kind==0x200||kind==0x203)&&entry->request.dependency_kind==kind&&
+    gh_enemy204_is_r103_entry(&entry->request,model->work->room)&&
+    !actor->bytes[0x54a]&&!actor->bytes[0x54b]&&w(actor->bytes+0x17b4)==80;
+}
+
 /* 2515DC and 2519DC bind the actor's own C1. The first face uses the
  * four root emitters of 58:1, while the other face and landings use 58:2. */
 static int transform_root_source(const gh_actor_model *model,const gh_effect_create_request *request)
 {
  if(!request||request->bank!=0x58||request->mode!=-1||request->selector!=-1||!model)return 0;
  const gh_actor_motion *motion=model->motion_owner;
- if(registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion)){
+ if((registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion))||
+    (registered_arena_wall_owner(model,request->actor)&&motion&&motion->b.model==model&&
+     gh_actor_motion_bound_arena_wall(motion))){
   const uint8_t *root=model->root.bytes;
   return (root[0x2f6]==3||root[0x2f6]==5)&&request->index==(root[0x2f6]==3&&!root[0x2f7]?1u:2u);
  }
@@ -3989,6 +4005,7 @@ static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index
 {
  if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
     v->actor!=v->selector||(!transform_recoil_effect_owner(v->model,v->actor,0)&&
+       !registered_arena_wall_owner(v->model,v->actor)&&
        !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||
     v->record.size!=0x2f0||v->payload[0x1ec]||w(v->payload+0x110)!=UINT32_MAX)return 0;
  gh_effect_view est;
