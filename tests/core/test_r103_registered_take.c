@@ -974,6 +974,13 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
             word(p+0x17ac)==617&&word(p+0x17b4)==12&&!memcmp(&init->random,&expected,sizeof(expected)));
         init->random=random;
     }
+    if(!rise)for(unsigned trial=0;trial<6;trial++){
+        if(stamp&&trial==3)continue;
+        memcpy(p,bound,n);*m=issued;entry->resource=resource;
+        memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+        CHECK(!check_twin_swing_square(enemy,&player,stamp,trial));
+        init->random=random;
+    }
     if(!rise)for(unsigned trial=0;trial<18;trial++){
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;

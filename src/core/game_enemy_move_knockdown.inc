@@ -918,9 +918,9 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
     const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
     const int paired=positive_hp(p)&&word(p+0x17b4)==12&&prior<=half(p+0x548)&&
         ((prior==hp&&half(p+0x2f4)==0x1401)||(prior==hp+18u&&half(p+0x2f4)==0x0d01));
-    const int heated_rise=gh_twin_heat_rise_damage(p)&&
+    const int retained_rise=gh_twin_rise_damage(p,0)&&
         (word(p+0x2f4)==0x10d01u||(s->wait_resource.owner&&s->pending_ai_pc==0x257948));
-    if(stamp>1||(!paired&&!heated_rise&&!gh_twin_live_fall_damage(p))||
+    if(stamp>1||(!paired&&!retained_rise&&!gh_twin_live_fall_damage(p))||
        !registered_arena_boss_owner(s,p)||e->initialize.model.occurrence!=3+stamp||
        invalid_registered_motion_witness(s)||m->b.model->motion_owner!=m||m->b.borrowed_resource_snapshot_known||
        !same_wait_resource(s,e)||e->resource.file_extent<0x620||word(p+0x6ec)||

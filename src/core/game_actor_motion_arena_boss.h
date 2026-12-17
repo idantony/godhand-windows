@@ -29,19 +29,20 @@ static inline int gh_twin_live_fall_damage(const uint8_t *p)
  return (hp&&hp<0x8000&&(power==12||power==24)&&prior==hp+power)||gh_twin_heat_fall_damage(p);
 }
 
-/* Give2A can hit during a get-up without restarting it. Keep the
- * committed power separate from the preceding knockdown's Give12. */
-static inline int gh_twin_heat_rise_damage(const uint8_t *p)
+/* 4311B8 and 431244 retain the get-up after a live Give07 or Give2A.
+ * The new power replaces the preceding knockdown's Give12. */
+static inline int gh_twin_rise_damage(const uint8_t *p,unsigned expected)
 {
  uint16_t hp,max;uint32_t prior,power;
  memcpy(&hp,p+0x54a,2);memcpy(&max,p+0x548,2);
  memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
- return hp&&hp<0x8000&&prior<=max&&power==5&&prior==hp+5u;
+ return hp&&hp<0x8000&&prior<=max&&(power==4||power==5)&&
+    (!expected||power==expected)&&prior==hp+power;
 }
 
 static inline int gh_twin_getup_damage(const uint8_t *p)
 {
- return gh_twin_live_fall_damage(p)||gh_twin_heat_rise_damage(p);
+ return gh_twin_live_fall_damage(p)||gh_twin_rise_damage(p,0);
 }
 
 /* Give12 can consume fewer than twelve remaining HP. The original

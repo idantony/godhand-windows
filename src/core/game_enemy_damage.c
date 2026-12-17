@@ -3275,7 +3275,7 @@ static int registered_twin_heat_rise(const gh_enemy_actor *enemy,const gh_hitare
     const unsigned stamp=half(p+0x640);
     return stamp<2&&word(p+0x564)==0x214u+stamp&&enemy->entry.initialize.model.occurrence==3u+stamp&&
         word(p+0x2f4)==0x10d01u&&half(p+0x3ac)==0x208u&&word(p+0x16d4)==0x08001000u&&
-        gh_twin_heat_rise_damage(p)&&registered_player_take_mode(enemy,body,player,0x204,1)&&
+        gh_twin_rise_damage(p,5)&&registered_player_take_mode(enemy,body,player,0x204,1)&&
         half(body->bytes+0x44)==10&&half(body->bytes+0x46)==0x2a&&word(body->bytes+0x4c)==5&&
         r103_heat_activation_contact(enemy,player,0x2a,5)&&owned_reaction_invocation(enemy)&&
         p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&m->blend_frames==10&&
@@ -5068,7 +5068,7 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
     if(rank<3||rank>5||stamp>=2||p[0x17c3]>1||p[0x436]||
        word(p+0x564)!=0x214u+stamp||entry->initialize.model.occurrence!=3u+stamp||
        word(p+0x17b8)!=0x01020101u||p[0x17bc]||p[0x17bd]!=1||
-       (int32_t)word(p+0x16ec)<=0||word(p+0x16e8)||half(body->bytes+0x44)!=100||
+       half(body->bytes+0x44)!=100||
        !r103_boss_player_strike_target(enemy,p)||!registered_player_take(enemy,body,player,0x204)||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
        !owned_reaction_invocation(enemy)||!m->motion.frames||
@@ -5077,7 +5077,32 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
     /* A sidestep may already own the player. The retained hit still
      * identifies the published Square contact and its original skill. */
     const unsigned skill=word(player->bytes+0x5e8);
-    if(!((power==3&&!skill)||(power==4&&skill==4)))return 0;
+    const int first_pair=(power==3&&!skill)||(power==4&&skill==4);
+    /* 20A7B8 -> 20A7EC. With no active timer, each normal Square
+     * adds five to the actor it actually hits. A later punch can reach
+     * the second twin for the first time or hit a newly bound swing. */
+    if(action==0x11500u||action==0x11600u){
+        const unsigned flags=half(p+0x3ac),move=word(player->bytes+0x2f4);
+        if(rank!=5||(move!=0xb00&&move!=0x10b00)||word(p+0x16ec)||
+           !(first_pair||(power==4&&skill==10))||
+           word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08001400u||
+           (flags!=0x800&&flags!=0x880))return 0;
+        if(action==0x11600u)
+            return gh_twin_combo_sample(m,p,stamp,0)&&m->flags==mirror&&
+              m->sequence_offset==word(m->b.resource+(stamp?0x138:0x1b24)+8);
+        unsigned variant=0;
+        const gh_em27_short_attack *swing=gh_twin_short_pair(m,&variant);
+        return swing&&variant==1&&
+            arena_motion_sample_pair(m,p,swing->row,swing->row+8,10,mirror,swing->intervals,flags);
+    }
+    /* A published power-four Give07 survives the transition to the next
+     * player skill. The sampled get-up still carries the grounded bit. */
+    if(action==0x10d01u)
+        return rank==5&&power==4&&word(player->bytes+0x2f4)==0x10b00u&&
+          !word(p+0x16ec)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+          half(p+0x3ac)==0x208&&m->flags==mirror&&m->blend_frames==10&&
+          gh_twin_rise_contact(m,p,word(p+0x16d0));
+    if(!first_pair||(int32_t)word(p+0x16ec)<=0||word(p+0x16e8))return 0;
     if(action==0x14b00u)
         return word(p+0x16d0)==0x04200802u&&word(p+0x16d4)==0x08001400u&&
             m->sequence_time<26&&arena_motion_sample_pair(m,p,0x1b4c,rank==5?0x1b54:0x1b50,10,mirror,2,0);
@@ -6832,8 +6857,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(p+0x3ac)==0x0840u&&!word(p+0x16ec);
     const int pressured_square=effect==7&&twin_pressure_square(enemy,body,player,rank);
     if(effect==7&&rank>=3&&call->phase<5&&r103_boss_player_strike_target(enemy,p)&&
-       (word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x01016900u)&&
-       ((word(p+0x16d0)&0x800u)||(int32_t)word(p+0x16ec)>0)){
+       (((word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x01016900u)&&
+         ((word(p+0x16d0)&0x800u)||(int32_t)word(p+0x16ec)>0))||
+        ((word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u||word(p+0x2f4)==0x10d01u)&&p[0x17bd]==1))){
         const unsigned power=word(body->bytes+0x4c);
         if(!pressured_square||(call->phase<3?half(p+0x54a)<=power:
             (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||word(p+0x17b4)!=power)))
@@ -7483,19 +7509,20 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
+        /* SEQ8 reaches 20B630 before the standing probes. Give07 at
+         * 4311B8 and Give2A at 431244 both select 20B778 for live HP.
+         * Heat cancels recovery only after the rank draws. */
+        if((pressured_square&&word(p+0x2f4)==0x10d01u)||
+           (heat_contact&&boss_strike&&rank&&rank<=5&&registered_twin_heat_rise(enemy,body,player))){
+            int recovered;
+            const gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
+            if(result)return result;
+            if(!recovered)recoil_angle_0026a338(p);
+            call->reacted=!recovered;
+            call->phase=5;
+            return GH_ACTOR_MOTION_OK;
+        }
         if(heat_contact){
-            /* SEQ8 reaches 20B630 before the standing probes. Heat cancels
-             * recovery after the rank draws. Give2A at 431244 selects
-             * 20B778 and then 26A338 while the live get-up C1 continues. */
-            if(boss_strike&&rank&&rank<=5&&registered_twin_heat_rise(enemy,body,player)){
-                int recovered;
-                const gh_actor_motion_status result=grounded_counter_0020b630(body->state,p,rank,&recovered,frontier);
-                if(result)return result;
-                if(!recovered)recoil_angle_0026a338(p);
-                call->reacted=!recovered;
-                call->phase=5;
-                return GH_ACTOR_MOTION_OK;
-            }
             /* Depleted HP branches at 20BB40 before 20CAC8. Dispatch
              * 431620[(2A-1)] -> 20BC2C -> 20CA90, with no counter roll. */
             if(!half(p+0x54a)&&rank==2&&word(p+0x2f4)==0x10101u&&

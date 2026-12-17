@@ -12,6 +12,86 @@ static gh_actor_motion_status grab_sequence_sound(void *context,const gh_motion_
  return GH_ACTOR_MOTION_OK;
 }
 
+/* A retained Give07 can hit a swinging twin and the other twin in
+ * 257948 on consecutive frames. Check each actor's own damage and draws. */
+static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *player,
+ unsigned stamp,unsigned trial)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_game_init_state *init=entry->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const gh_object_view r=entry->resource;
+ uint8_t *p=entry->object.view.bytes,*packet=enemy->hitareas.units[0].bytes;
+ const int rise=trial>=4,combo=trial==3;
+ const unsigned row=rise?0x368:combo?0x1b24:trial==2?0x150:trial?0x12c:0x18c;
+ const unsigned power=trial?4:3,skill=rise?29:combo?4:trial==2?10:trial?4:0;
+ const unsigned points=rise?20:combo?5:trial*5;
+ const unsigned action=rise?0x10d01:combo?0x11600:0x11500;
+ const float sample=rise?15:combo?2:trial==2?9:trial?2.5f:stamp?8.4f:9.6f;
+ const unsigned flags=rise?0x208:trial==2?0x880:0x800;
+ gh_actor_motion_call bind={0};
+ memcpy(p+0x2f4,&(uint32_t){action&~0x10000u},4);p[0x17c3]=0;
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),
+  word(r.bytes+row+(rise?4:8)),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ p[0x2f6]=1;
+ memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);memcpy(p+0x430,&sample,4);
+ uint32_t pc=0;int ended=0;
+ CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&word(p+0x2f4)==action&&(word(p+0x3ac)&0xffffu)==flags);
+ memcpy(p+0x548,&(uint32_t){594u<<16|621},4);
+ memcpy(p+0x5a8,&(float){1},4);memset(p+0x17cc,0,4);memset(p+0x1740,0,4);
+ memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+ memcpy(p+0x16d4,&(uint32_t){rise?0x08001000:0x08001400},4);
+ memcpy(p+0x16e8,&points,4);memset(p+0x16ec,0,4);
+ memcpy(p+0x17b8,&(uint32_t){0x01020101},4);p[0x17bf]=0;p[0x17c1]=0;
+ memcpy(player->bytes+0x2f4,&(uint32_t){trial==2?0xb00:0x10b00},4);
+ memcpy(player->bytes+0x5e8,&skill,4);
+ memcpy(packet+0x44,&(uint32_t){0x70064},4);memcpy(packet+0x4c,&power,4);
+ /* 20CEE8 selects 0A00 on a low-five-bit 3. Grounded Give07 takes
+  * the two earlier 20B630 rolls and skips that standing probe. */
+ unsigned seed;
+ gh_game_mt expected;
+ const int restore=trial!=4;
+ for(seed=1;seed<4096;seed++){
+    uint32_t a,b;
+    gh_game_mt_seed_0030f2b0(&expected,seed);
+    CHECK(!gh_game_mt_next_0030f348(&expected,&a));
+    if(!rise){if((a&31u)==3)break;}
+    else{
+      CHECK(!gh_game_mt_next_0030f348(&expected,&b));
+      if((!(a&7u)||b%3u==0)==restore)break;
+    }
+ }
+ CHECK(seed<4096);gh_game_mt_seed_0030f2b0(&init->random,seed);
+ const gh_game_mt before=init->random;
+ const gh_actor_motion issued=*m;
+ for(unsigned fault=0;fault<5;fault++){
+    gh_enemy202_hit_call bad={0};
+    if(fault==0)m->original_call.release_previous=0;
+    if(fault==1)entry->resource.source.generation++;
+    if(fault==2)m->sequence_time+=1;
+    if(fault==3)packet[0x44]++;
+    if(fault==4)p[0x17c3]^=1;
+    CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,5,&pc)&&!bad.phase&&
+       (word(p+0x548)>>16)==594&&word(p+0x16e8)==points&&
+       !memcmp(&init->random,&before,sizeof(before)));
+    *m=issued;entry->resource=r;packet[0x44]=100;p[0x17c3]=0;
+ }
+ gh_enemy202_hit_call hit={0};
+ CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&!pc&&hit.phase==5);
+ CHECK(word(p+0x2f4)==(rise?(restore?0x1401u:action):0xa00u)&&
+    (word(p+0x548)>>16)==(restore?594u:590u)&&word(p+0x17ac)==594&&
+    word(p+0x17b4)==power&&word(p+0x16e8)==points+5&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+ if(!restore){
+    CHECK(gh_twin_rise_damage(p,4)&&!gh_twin_rise_damage(p,5)&&gh_twin_getup_damage(p));
+    p[0x17ac]^=1;CHECK(!gh_twin_getup_damage(p));p[0x17ac]^=1;
+ }
+ CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&
+    word(p+0x16e8)==points+5&&!memcmp(&expected,&init->random,sizeof(expected)));
+ return 0;
+}
+
 static int check_pressured_twin_square(gh_enemy_actor *enemy,gh_title_player_view *player,
  unsigned rank,unsigned mirror,int guard,int timed)
 {
