@@ -7583,9 +7583,7 @@ static gh_actor_motion_status advance_substate71_0023f028(gh_enemy202_move *s,ui
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<offset+8||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x23f028,GH_ACTOR_MOTION_BOUNDS);
-            const int remainder=(int32_t)word(p+0x17d0)%3;
-            const uint32_t start=s->state71_phase==1?
-                (remainder==1?0x41a00000u:remainder==2?0x42700000u:0):0;
+            const uint32_t start=s->state71_phase==1?gh_state71_start_bits(word(p+0x17d0)):0;
             const uint16_t flags=s->state71_phase==1&&p[0x17c3]?2:0;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(call,
                 motion,&motion->b,word(resource->bytes+offset),word(resource->bytes+offset+4),

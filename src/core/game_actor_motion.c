@@ -1568,10 +1568,31 @@ int gh_actor_motion_bound_transform_wait(const gh_actor_motion *m)
     registered_transform_row(&m->b,row+8,m->motion.offset,m->sequence_offset);
 }
 
+/* 43B930[227-21A] selects 23F0C8. TXE0 changes the runtime
+ * dependency to 227 while the 41C/420 pair still belongs to MD0. */
+static int registered_em27_idle_seek(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model||!b->work||!b->resource||!b->model->root.bytes||
+    b->model->root.size<0x17d4||blend!=10||!start||b->resource_bytes<0x424||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ const uint8_t *p=b->model->root.bytes;
+ if(half(p+0x2f4)!=0x7100||p[0x2f6]||half(p+0x568)||rd(p+0x564)!=0x227||
+    half(p+0x2fe)!=0x202||flags!=(p[0x17c3]?2u:0u)||
+    start!=gh_state71_start_bits(rd(p+0x17d0))||
+    !gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ return e->request.dependency_kind==0x200&&e->request.dependency_flags==1&&
+    b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
+    motion==rd(b->resource+0x41c)&&candidate==rd(b->resource+0x420);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(start&&registered_em27_idle_seek(b,motion,candidate,start,blend,flags))return 1;
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
@@ -1825,6 +1846,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(start_bits&&registered_em27_idle_seek(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(registered_square_rear_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(registered_em02_counter_seek(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  if(start_bits&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start_bits,blend_frames,flags))return 1;

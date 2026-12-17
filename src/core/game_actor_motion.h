@@ -62,6 +62,12 @@ typedef struct gh_actor_motion {gh_actor_motion_bindings b;gh_motion_view motion
  * with blend3/zero respectively. Flags and blend remain separate arguments. */
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *,size_t motion,
  size_t raw_a2_candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags);
+/* 23F118 divides the unsigned serial by three before the 41C call. */
+static inline uint32_t gh_state71_start_bits(uint32_t serial)
+{
+ const unsigned r=serial%3u;
+ return r==1?0x41a00000u:r==2?0x42700000u:0;
+}
 /* Shared original nonzero start admission, before 2A84A8 releases old SEQ. */
 /* Registered EM0A owner for the original 24FA18/2502A8 recoil rows. */
 int gh_actor_motion_registered_md0_wave_counter(const gh_actor_motion_bindings *);

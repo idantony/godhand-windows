@@ -1176,6 +1176,23 @@ absent update and the room's own completion event. A later boss may activate
 while the previous opponent is still fading. Check intermediate healing,
 damage, wallet changes and player survival even if the ending HP is unchanged.
 
+Treat re-entry as a separate test. A short replay can match every damage
+change through a boss fight yet carry different flags from an earlier
+visit to the next room. Compare the first live roster by placement, model,
+HP and action, then compare the first controllable update, wallet and
+random cursor. In God Hand the R103 short route and continuous New Game
+route agreed on both bosses. On returning to R102 the short route loaded
+ten actors and the continuous route loaded nine. A different spawn serial
+can select a different starting frame on the same animation. Reproduce the
+original signed or unsigned selection and test every residue with the
+registered resource. Keep the two results separate until they agree.
+
+For bosses held by the room script, check the transition from zero HP
+through the final pose, the script's death credit, the reward and the
+enabled exit independently. Check the expired HP record before allowing
+a recovery roll. The roll can still advance the random stream even when
+recovery is impossible. Repeat with attack held and released.
+
 A scripted attack can take control of the player long before HP reaches
 zero. Track the transition into the grab and the uninterrupted forced
 animation on the verified input trace. Branch before the grab. Keep the

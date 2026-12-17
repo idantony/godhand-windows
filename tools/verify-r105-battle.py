@@ -490,7 +490,7 @@ def check_arena_entry(samples, gate, last, entry, epoch, roster, actors):
                 menu_polls=len(paused), actors=len(actors))
 
 
-def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, paired=False, standing=0, first_boss=False):
+def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, paired=False, standing=0, retained_bosses=0):
     """Verify both roulette confirmations, living targets, zero HP and removal without retry."""
     presses = [s for s in samples if s["room"] == 0x103 and s["pad"][0]]
     require(standing in (0, 2, 4, 6) and not (standing and paired), "invalid opening wave")
@@ -534,9 +534,9 @@ def check_arena_wave(samples, selections, rosters, occupants, epoch, stop, *, pa
             if stamp in defeats:
                 require(not row["hp"] and "removed" not in defeats[stamp], "actor returned after knockout")
             elif row["hp"] == 0:
-                # The first twin stays registered for the outro. Preserve
-                # the roster checks while the boss profile checks its poses.
-                if first_boss and standing == 6 and stamp == 0 and len(defeats) == 6:
+                # The twins stay registered for the outro. Their separate
+                # history check requires continuous identities and final poses.
+                if standing == 6 and stamp < retained_bosses and len(defeats) == 6:
                     continue
                 require(stamp in expected_hits, "unexpected R103 knockout")
                 group = expected_hits[stamp]
@@ -715,6 +715,17 @@ def check_twin_heat(health, changes, rosters, controls, *, continued=False):
     return dict(start=start, end=end, pulse=start + 1, exhaustion=end + 2)
 
 
+def check_retained_pose(occupants, stamp, zero, stop):
+    states = []
+    for t in range(zero, stop + 1):
+        state = occupants[t][stamp]["state"]
+        if not states or states[-1][1] != state:
+            states.append((t, state))
+    require([state for _, state in states] == [[1, 7, 1], [2, 1, 0], [2, 1, 1], [2, 2, 0], [2, 2, 6]],
+            "missing knockdown or retained death pose")
+    return states[-1][0]
+
+
 def check_retained_twin(occupants, health, changes, rosters, controls, first_end, stop):
     """Follow both actors through the second Heat cycle and the retained death pose."""
     left, right = changes[0], changes[1]
@@ -732,14 +743,7 @@ def check_retained_twin(occupants, health, changes, rosters, controls, first_end
     zero = left[-1][0]
     require(all(hp > 0 for _, hp in left[:-1]) and all(hp > 0 for _, hp in right),
             "unexpected earlier defeat")
-    states = []
-    for t in range(zero, stop + 1):
-        state = occupants[t][0]["state"]
-        if not states or states[-1][1] != state:
-            states.append((t, state))
-    require([state for _, state in states] == [[1, 7, 1], [2, 1, 0], [2, 1, 1], [2, 2, 0], [2, 2, 6]],
-            "missing knockdown or retained death pose")
-    retained = states[-1][0]
+    retained = check_retained_pose(occupants, 0, zero, stop)
     require(zero < retained < health[9][0] < right[-1][0] < health[-1][0] <= stop,
             "wrong death or recovery order")
     return dict(stamp=0, zero=zero, retained=retained, recovery=health[9][0],
@@ -747,10 +751,11 @@ def check_retained_twin(occupants, health, changes, rosters, controls, first_end
 
 
 def check_standing_twins(occupants, players, epoch, events, pickups, start, stop, *, heat_trace=None,
-                         first_boss=False):
+                         retained_bosses=0):
     """Stamp 9 has already retired. The script waits on stamp 8 before polling both."""
     cast = occupants[start]
-    require(not first_boss or heat_trace is not None, "missing first boss controls")
+    require(retained_bosses in (0, 1, 2) and (not retained_bosses or heat_trace is not None),
+            "missing boss profile or controls")
     require(set(cast) == {0, 1, 8}, "missing survivor")
     changes = {0: [], 1: [], 8: []}
     health = []
@@ -777,8 +782,8 @@ def check_standing_twins(occupants, players, epoch, events, pickups, start, stop
     polls = [e for e in events if e["event"] == "dead_poll" and e["dead"]]
     ready = [e for e in events if e["event"] == "boss_ready"]
     require(all(e["room_epoch"] == epoch and start < e["frame_clock"] <= stop for e in events)
-            and [e["stamp"] for e in polls] == ([8, 9, 0] if first_boss else [8, 9])
-            and [e["dead_stamps_mask"] for e in polls] == ([0x1fc, 0x3fc, 0x3fd] if first_boss else [0x1fc, 0x3fc])
+            and [e["stamp"] for e in polls] == [8, 9, 0, 1][:2 + retained_bosses]
+            and [e["dead_stamps_mask"] for e in polls] == [0x1fc, 0x3fc, 0x3fd, 0x3ff][:2 + retained_bosses]
             and len(ready) == 1 and ready[0]["wave"] == 3 and ready[0]["observed_wave_calls_mask"] == 31
             and ready[0]["dead_stamps_mask"] == 0x3fc, "unconfirmed final pair")
     credit, release = polls[0]["frame_clock"], ready[0]["frame_clock"]
@@ -792,11 +797,15 @@ def check_standing_twins(occupants, players, epoch, events, pickups, start, stop
     if heat_trace is None:
         require(len(health) == 6 and len(changes[0]) == 3 and len(changes[1]) == 2, "unexpected further combat")
     else:
-        result["heat"] = check_twin_heat(health, changes, *heat_trace, continued=first_boss)
+        result["heat"] = check_twin_heat(health, changes, *heat_trace, continued=bool(retained_bosses))
         expected.append((0x3c1, 4, 24, 100, health[7][0]))
-        if first_boss:
+        if retained_bosses:
+            before_clear = changes
+            if retained_bosses == 2:
+                result["clear"] = check_standing_clear(occupants, health, changes, polls[2:], events, stop)
+                before_clear = {0: changes[0], 1: [point for point in changes[1] if point[0] <= health[-1][0]]}
             result["first_boss"] = check_retained_twin(
-                occupants, health, changes, *heat_trace, result["heat"]["end"], stop)
+                occupants, health, before_clear, *heat_trace, result["heat"]["end"], stop)
             require(polls[2]["frame_clock"] == result["first_boss"]["retained"],
                     "first twin credited outside retained pose")
             expected.append((0x3d1, 9, 59, 100, health[9][0]))
@@ -883,8 +892,8 @@ def check_pressure_exchange(history, health, players, removed, stop):
     return history
 
 
-def check_boss_clear(history, removed, actors, polls, events, stop, awards):
-    """Check the ten-opponent route through REL1000. The two bodies remain as message targets."""
+def check_boss_exit(polls, events, stop):
+    """REL1000 keeps both bodies as message targets until the return jump."""
     require([p["stamp"] for p in polls] == [0, 1], "missing or repeated boss death credit")
     jumps = [e for e in events if e["event"] == "return_jump_enabled"]
     require(len(jumps) == 1 and polls[0]["frame_clock"] < polls[1]["frame_clock"]
@@ -896,6 +905,37 @@ def check_boss_clear(history, removed, actors, polls, events, stop, awards):
                 and event.get("dead_stamps_mask") == (0x3fd if index == 0 else 0x3ff)
                 and event.get("both_bosses_dead") is (None if known == 0x3fd else index != 0),
                 "incomplete arena credits")
+    return jumps[0]["frame_clock"]
+
+
+def check_standing_clear(occupants, health, history, polls, events, stop):
+    jump = check_boss_exit(polls, events, stop)
+    require(health[-1][1] == 1 and all(values[0][1] == 615 and values[-1][1] == 0 and
+            all(a[1] > b[1] for a, b in zip(values, values[1:])) for values in (history[0], history[1])),
+            "incomplete standing boss history")
+    tail = [hp for t, hp in history[1] if t > health[-1][0]]
+    require(tail == [111, 99, 87, 75, 63, 51, 39, 27, 15, 3, 0], "wrong final boss exchange")
+    zero = history[1][-1][0]
+    retained = check_retained_pose(occupants, 1, zero, stop)
+    require(health[-1][0] < zero < retained == polls[1]["frame_clock"], "second boss credit outside final pose")
+    return dict(stamp=1, zero=zero, retained=retained, return_jump_enabled=jump)
+
+
+def check_exit_reward(clear, credits, rosters, stop):
+    """The second twin's 3D7 gives 1,000 G once after the death poll."""
+    require(len(credits) == 1, "missing or repeated exit pickup")
+    item = credits[0]
+    t = item["tick"]
+    require(clear["retained"] < t < clear["return_jump_enabled"] and
+            item["kind"] == 0x3d7 and item["price"] == 1000 and item["after"] == item["before"] + 1000,
+            "wrong exit pickup or order")
+    require(all(rosters[i]["resources"]["save"]["money"] == item["before" if i < t else "after"]
+                for i in range(clear["retained"], stop + 1)), "wrong exit wallet")
+    return item
+
+
+def check_boss_clear(history, removed, actors, polls, events, stop, awards):
+    jump = check_boss_exit(polls, events, stop)
     kills = {}
     for stamp, poll in enumerate(polls):
         values = history[stamp]
@@ -908,7 +948,7 @@ def check_boss_clear(history, removed, actors, polls, events, stop, awards):
         kills[stamp] = dict(zero=zero, confirmed=credit, changes=len(values) - 1)
     require(kills[0]["zero"] < awards[2][0] < kills[1]["zero"] < awards[3][0],
             "unexpected boss drop order")
-    return dict(bosses=kills, return_jump_enabled=jumps[0]["frame_clock"])
+    return dict(bosses=kills, return_jump_enabled=jump)
 
 
 def check_extra_pair(rosters, occupants, players, events, epoch, start, stop, money, *,
@@ -1028,12 +1068,59 @@ def check_arena_six(samples, selections, rosters, occupants, players, epoch, sto
     return result
 
 
+def check_arena_return(states, rosters, waits, controls, start, stop, epoch, clear):
+    """Check the two room transfers after REL1000 and the physical Continue selection."""
+    require(list(states) == list(range(start, stop + 1)) and clear["return_jump_enabled"] < start,
+            "missing or premature exit")
+    phases = []
+    for t, row in states.items():
+        phase = row["room"], row["state"]
+        require(not row["phase"] and row["frontier"] == "00000000", "incomplete return frame")
+        if not phases or phases[-1][1:] != phase:
+            phases.append((t, *phase))
+        if phase[1] == 4:
+            # The actor and wallet are absent during room teardown.
+            roster = rosters.get(t)
+            require(phase[0] in (0x102, 0x101) and roster and roster["room"] == phase[0]
+                    and roster["room_epoch"] == epoch + 0x103 - phase[0] and roster["status"] == 0
+                    and roster["count"] == (9 if phase[0] == 0x102 else 6)
+                    and roster["resources"]["save"]["money"] == clear["reward"]["after"]
+                    and row["player"][0] == 1, "wrong return roster, balance or HP")
+    require([p[1:] for p in phases] == [(0x103, 5), (0x102, 3), (0x102, 4),
+                                        (0x102, 5), (0x101, 3), (0x101, 4)], "wrong return sequence")
+    street, depart, home = [phases[i][0] for i in (2, 3, 5)]
+    for tick in (street, home, stop - 1):
+        require(tick + 1 <= stop and states[tick + 1]["player"][1:4] ==
+                [states[tick]["player"][1] + 1, 0x10be18, 0], "control did not resume")
+    require(home < stop and controls and all(street < r["tick"] < depart and r["room"] == 0x102 for r in controls),
+            "return input outside street")
+    move = controls[-1]["move"]
+    menu = [s for s in controls if s["move"] == move]
+    # The last physical Cross remains held until the transition.
+    presses = [(i, 8192) for i in (0, 4, 8, 12)] + [(371, 2)] + [(i, 4096) for i in range(381, 401)]
+    require(len(menu) == 401 and all((r["offset"], r["tick"]) == (i, depart - 401 + i)
+                                   for i, r in enumerate(menu))
+            and [(i, a["pad"][0]) for i, a in enumerate(menu) if a["pad"][0]] == presses,
+            "wrong physical Continue sequence")
+    require(len(waits) == 26, "missing sound exit waits")
+    for i, exit_tick in enumerate((start, depart)):
+        segment = waits[13 * i:13 * i + 13]
+        require(all((r["tick"], r["room"], r["next_room"], r["accepted"]) ==
+                    (exit_tick + 2 + j, 0x103 - i, 0x102 - i, 1) for j, r in enumerate(segment))
+                and [r["raw_ready"] for r in segment] == [0] * 12 + [1], "wrong sound release order")
+    return dict(phases=phases, menu_move=move, menu_rows=len(menu), sound_waits=len(waits),
+                active_r101_ticks=stop - home, hp=states[stop]["player"][0])
+
+
 def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=False, r102_escape=False, r102_air=False,
            r102_standing=False, r102_guard=False, r102_armed=False, r102_stun=False,
            r103_entry=False, r103_first_wave=False, r103_two_pairs=False, r103_six=False, r103_balcony=False,
            r103_eight=False, r103_twin_hits=False, r103_pressure=False, r103_clear=False, r103_standing_wave=0,
-           r103_standing_hits=False, r103_standing_heat=False, r103_first_boss=False):
-    if r103_first_boss:
+           r103_standing_hits=False, r103_standing_heat=False, r103_first_boss=False, r103_standing_clear=False,
+           r103_standing_return=False):
+    r103_standing_clear = r103_standing_clear or r103_standing_return
+    retained_bosses = 2 if r103_standing_clear else int(r103_first_boss)
+    if retained_bosses:
         r103_standing_heat = True
     if r103_standing_heat:
         require(not r103_standing_wave, "redundant arena profile")
@@ -1058,7 +1145,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     r103_six = r103_six or r103_balcony
     standing_six = r103_standing_wave == 6
     events = [] if r103_balcony or standing_six else None
-    pickups = []
+    pickups, credits = [], []
     require(sum(profiles) <= 1, "select one arena battle profile")
     battle = any(profiles)
     if battle:
@@ -1088,7 +1175,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     l = json.loads(launch.read_bytes())
     v = json.loads(result.read_bytes())
     term, inputs = v["terminal"], v["room_inputs"]
-    require((term["room"] == "0103") == r103_entry, "R103 requires the arena entry profile")
+    require((term["room"] == "0101") == r103_standing_return and
+            (term["room"] in ("0101", "0103")) == r103_entry, "missing or incorrect arena profile")
     onward = term["room"] == "0102" or r103_entry
     start, stop = inputs["first"]["tick"], term["ticks"]
     cmd = l["command"]
@@ -1112,7 +1200,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
             and sha(Path(cmd[0])) == proof["executable_sha256"] == l["executable_sha256"],
             "mismatched CPU executable")
     transfer = onward or term["room"] == "0002"
-    require(term["frontier"] == "00000000" and term["room"] == term["next_room"] in ("0105", "0002", "0102", "0103")
+    require(term["frontier"] == "00000000" and term["room"] == term["next_room"] in ("0105", "0002", "0102", "0103", "0101")
             and term["game_state"] == 4 and start < stop, "incomplete replay")
     samples, menu = [], []
     end = stop
@@ -1132,14 +1220,26 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     street_hp = [] if r102_air or r102_standing in (5, 6, 7) else None
     spawned, created, gate_events = [], [], []
     pads, offset = 0, 0
+    returning, tail_rosters, waits = {}, {}, []
     with (folder / "stderr.log").open("rb") as stream:
         for line in stream:
             trace.update(line)
             tag, _, payload = line.partition(b" ")
-            if standing_six and tag == b"QA_ITEM_RECOVERY":
+            if returning:
+                if tag == b"QA_ROOM_PAD_STATE":
+                    samples.append(json.loads(payload))
+                elif tag == b"QA_SOUND_EXIT_WAIT":
+                    waits.append(json.loads(payload))
+                elif tag in (b"QA_NATIVE_STATE", b"NATIVE_ENEMY_ROSTER"):
+                    row = json.loads(payload)
+                    group = returning if tag == b"QA_NATIVE_STATE" else tail_rosters
+                    require(row["tick"] not in group, "duplicate return frame")
+                    group[row["tick"]] = row
+                continue
+            if standing_six and tag in (b"QA_ITEM_RECOVERY", b"QA_ITEM_CREDIT"):
                 item = json.loads(payload)
                 if item["room"] == 0x103:
-                    pickups.append(item)
+                    (pickups if tag == b"QA_ITEM_RECOVERY" else credits).append(item)
                 continue
             if events is not None and tag == b"QA_R103_WAVE_TRACE":
                 events.append(json.loads(payload))
@@ -1205,6 +1305,14 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                     phase = (a["room"], a["state"])
                     require(t == last_transition + 1 and a["frontier"] == "00000000" and not a["phase"],
                             "incomplete transition")
+                    if r103_standing_return and phase == (0x103, 5):
+                        require(stage == (0x103, 4), "exit before arena")
+                        returning[t] = a
+                        # The teardown roster is published before the state change.
+                        actors103.pop(t, None)
+                        rosters103.pop(t, None)
+                        destination_money = rosters103[t - 1]["resources"]["save"]["money"]
+                        continue
                     if phase != stage:
                         require(next_stage.get(stage) == phase, "unexpected transition order")
                         stage = phase
@@ -1250,6 +1358,20 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         "death or incomplete player frame")
                 ticks[t] = a
     consumed = check_pads(folder, inputs, samples, transfer, arena=battle)
+    if r103_standing_return:
+        require(returning and v["sound_exit_waits"] == dict(status="extended", matched=66, extra=26, observed=92),
+                "missing arena return or extended sound schedule")
+        # Validate all physical input first. The battle profile ends on
+        # the last live R103 frame, before the second visit to R102.
+        stop = next(iter(returning)) - 1
+        return_controls = [s for s in samples if s["tick"] > stop]
+        exits = [e["frame_clock"] for e in events if e["event"] == "return_jump_enabled"]
+        require(len(exits) == 1 and exits[0] < stop, "missing exit before return")
+        door = [s for s in samples if exits[0] < s["tick"] <= stop]
+        require(door and all(s["room"] == 0x103 for s in door)
+                and [(s["tick"], s["pad"][0]) for s in door if s["pad"][0]] ==
+                [(t, 8192) for t in range(stop - 31, stop, 4)], "missing door interaction")
+        samples = [s for s in samples if s["tick"] <= exits[0]]
     require(trace.hexdigest() == v["stderr_sha256"] and 0 < pads <= consumed,
             "trace or pad mismatch")
     require(list(ticks) == list(range(start, end + 1)) and ticks.keys() == rosters.keys() == rows.keys(),
@@ -1288,7 +1410,11 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     require(len(wallet) >= 2 and wallet[-1][0] > actors[255]["last"]
             and wallet[-1][1] - wallet[-2][1] == 2000, "missing currency increase after removal")
     if transfer:
-        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (2700 if r102_standing == 7 else 2400 if r102_standing == 6 else 400 if r102_standing else 1500 if r103_clear else 700 if r103_twin_hits else 500 if r103_eight else 0)
+        gain = (2700 if r102_standing == 7 else 2400 if r102_standing == 6 else 400 if r102_standing
+                else 1500 if r103_clear else 700 if r103_twin_hits else 500 if r103_eight else 0)
+        if r103_standing_clear:
+            gain += 1000
+        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + gain
                 and (onward or pads == consumed), "missing R002 arrival, money or controls")
     if onward:
         require(walk, "missing R102 arrival")
@@ -1335,7 +1461,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
             wave = check_arena_six(samples, selections, rosters103, actors103, players103, epoch + 1, stop, events=events)
         elif battle:
             wave = check_arena_wave(samples, selections, rosters103, actors103, epoch + 1, stop,
-                                    paired=r103_two_pairs, standing=r103_standing_wave, first_boss=r103_first_boss)
+                                    paired=r103_two_pairs, standing=r103_standing_wave, retained_bosses=retained_bosses)
             if standing_six:
                 cut = stop
                 if r103_standing_hits:
@@ -1351,7 +1477,13 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                             actors103, players103, epoch + 1, [e for e in events if e["frame_clock"] > cut],
                             [item for item in pickups if item["tick"] > cut], finish, stop,
                             heat_trace=(rosters103, samples) if r103_standing_heat else None,
-                            first_boss=r103_first_boss)
+                            retained_bosses=retained_bosses)
+                        if r103_standing_clear:
+                            clear = wave["twins"]["clear"]
+                            clear["reward"] = check_exit_reward(clear, credits, rosters103, stop)
+                            if r103_standing_return:
+                                wave["return"] = check_arena_return(returning, tail_rosters, waits, return_controls,
+                                                                    stop + 1, term["ticks"], epoch + 1, clear)
                         pickups = [item for item in pickups if item["tick"] <= cut]
                     wave["exchange"] = check_reinforcement_hits(actors103, players103, epoch + 1, cut, finish,
                                                                 seventh=seventh)
@@ -1370,7 +1502,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                 trace=trace.hexdigest(), pad=l["tape_sha256"], moves=consumed, unused_moves=inputs["planned"] - consumed,
                 arrival_r102=walk, r102_samples=sum(a["room"] == 0x102 for a in samples),
                 actors=actors, money=wallet,
-                last_tick=stop, hp=ticks[end]["player"][0],
+                last_tick=term["ticks"], hp=ticks[end]["player"][0],
                 frames_after_removal=end - max(a["last"] for a in actors.values()))
 
 
@@ -1395,6 +1527,10 @@ if __name__ == "__main__":
     group.add_argument("--first-r102-defeat", action="store_true", help="require the four-kick stamp 11 route")
     group.add_argument("--r102-gate", action="store_true",
                        help="verify the six-credit New Game route and gate trace through panel retirement")
+    group.add_argument("--r103-standing-return", action="store_true",
+                       help="verify the ten defeats, both exits, Continue and control in R101")
+    group.add_argument("--r103-standing-clear", action="store_true",
+                       help="require the standing route, ten defeats, both retained bodies and the return jump")
     group.add_argument("--r103-first-boss", action="store_true",
                        help="require two Heat cycles, the first twin defeat, retained body and 50 HP pickup")
     group.add_argument("--r103-standing-heat", action="store_true",
@@ -1430,7 +1566,8 @@ if __name__ == "__main__":
                             r102_armed=args.r102_armed, r102_stun=args.r102_stun,
                             r103_entry=args.r103_entry or args.r103_standing_entry,
                             r103_standing_hits=args.r103_standing_hits, r103_standing_heat=args.r103_standing_heat,
-                            r103_first_boss=args.r103_first_boss,
+                            r103_first_boss=args.r103_first_boss, r103_standing_clear=args.r103_standing_clear,
+                            r103_standing_return=args.r103_standing_return,
                             r103_standing_wave=args.r103_standing_wave,
                             r103_first_wave=args.r103_first_wave, r103_two_pairs=args.r103_two_pairs,
                             r103_six=args.r103_six, r103_balcony=args.r103_balcony,

@@ -92,6 +92,40 @@ static int check_registered_em27_triangle(const gh_enemy_actor_bindings *binding
  CHECK(!check_registered_em27_heat_square(enemy,player,give,ledger,lb,base,bytes,0));
  CHECK(!check_registered_em27_exhaustion(enemy,player,give,ledger,lb,base,bytes,NULL,NULL,NULL));
  enemy->entry.published=1;enemy->entry.resource=resource;enemy->motion.motion.b=motion;memcpy(e,base,bytes);
+ /* R102's exchanged MD0 keeps the 41C pair even when a different
+  * street roster changes the serial at 23F118. Exercise both mirrors. */
+ gh_actor_motion *idle=&enemy->motion.motion;
+ const size_t clip=word(resource.bytes+0x41c),sequence=word(resource.bytes+0x420);
+ const uint32_t starts[]={0,0x41a00000u,0x42700000u};
+ CHECK(gh_state71_start_bits(0x80000000u)==starts[2]);
+ for(unsigned side=0;side<2;side++)for(unsigned serial=0;serial<3;serial++){
+  memcpy(e+0x2f4,&(uint32_t){0x7100},4);memcpy(e+0x17d0,&serial,4);
+  e[0x17c3]=(uint8_t)side;memset(e+0x568,0,2);
+  const uint32_t start=starts[serial];
+  const uint16_t flags=(uint16_t)(side*2);
+  if(serial){
+   CHECK(gh_actor_motion_seek_start_for_motion(&motion,clip,sequence,start,10,flags));
+   for(unsigned bad=0;bad<9;bad++){
+    gh_actor_motion_call nope={0};
+    gh_actor_motion_bindings candidate=motion;
+    if(!bad)enemy->entry.resource.source.generation++;
+    if(bad==1)candidate.borrowed_resource_handle=1;
+    if(bad==2)e[0x2f6]=1;
+    if(bad==3)e[0x568]=1;
+    const gh_actor_motion_status deny=gh_actor_motion_call_open_parameters_002a8578(
+     &nope,idle,&candidate,clip+(bad==4),sequence+(bad==5),bad==6?starts[3-serial]:start,
+     bad==7?5:10,bad==8?flags^2:flags,1);
+    CHECK(deny==GH_ACTOR_MOTION_UNSUPPORTED&&nope.frontier==0x157568&&!nope.active&&idle->complete);
+    enemy->entry.resource=resource;e[0x2f6]=e[0x568]=0;
+   }
+  }
+  gh_actor_motion_call call={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,idle,&motion,clip,sequence,start,10,flags,1));
+  const gh_actor_motion_status result=gh_actor_motion_call_step_002a8578(&call);
+  if(result)fprintf(stderr,"sampled EM27 idle serial%u mirror%u status%u pc%X\n",serial,side,result,call.frontier);
+  CHECK(!result&&call.complete&&idle->original_call.complete&&idle->start_frame_bits==start&&
+    idle->motion.offset==clip&&idle->sequence_offset==sequence&&idle->flags==flags&&idle->blend_frames==10);
+ }
  CHECK(!gh_enemy_actor_shutdown_native(enemy));free(enemy);free(base);free(before);free(room_data);
  b.entry.work->room=old_room;memcpy(init->heat,heat,sizeof(heat));memcpy(init->enemies,manager,sizeof(manager));init->random=saved_rng;
  memcpy(player->view.bytes,saved_player,sizeof(saved_player));for(unsigned i=0;i<5;i++)memcpy(give[i].bytes,saved_give[i],0x50);

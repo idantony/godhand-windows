@@ -822,6 +822,83 @@ class ExtraPairEvidence(unittest.TestCase):
                     verify([jump])
                 row[key] = old
 
+    def test_return_keeps_the_wallet_and_requires_physical_continue_and_control(self):
+        states, rosters, waits = {}, {}, []
+        for tick in range(1, 457):
+            room = 259 if tick < 16 else 258 if tick < 451 else 257
+            phase = 5 if tick < 16 or 436 <= tick < 451 else 3 if tick < 30 or 451 <= tick < 453 else 4
+            player = [1, min(tick, 34) if tick < 451 else tick - 419, 0x10be18, 0] if phase == 4 else [0] * 4
+            states[tick] = dict(room=room, state=phase, phase=0, frontier="00000000", player=player)
+            if phase == 4:
+                rosters[tick] = dict(room=room, status=0, room_epoch=8 + 259 - room, count=9 if room == 258 else 6,
+                                     resources=dict(save=dict(money=6400)))
+        for room, start in ((259, 1), (258, 436)):
+            waits.extend(dict(tick=start + 2 + i, room=room, next_room=room-1, accepted=1, raw_ready=int(i == 12))
+                         for i in range(13))
+        buttons = {0: 8192, 4: 8192, 8: 8192, 12: 8192, 371: 2}
+        controls = [dict(tick=35+i, offset=i, room=258, move=34, pad=[4096 if i >= 381 else buttons.get(i, 0)])
+                    for i in range(401)]
+        clear = dict(return_jump_enabled=0, reward=dict(after=6400))
+
+        def check():
+            return CHECK.check_arena_return(states, rosters, waits, controls, 1, 456, 8, clear)
+
+        self.assertEqual(check()["active_r101_ticks"], 3)
+        for row, key, bad in ((states[435], "state", 5), (states[456]["player"], 1, 36),
+                              (controls[381], "pad", [0]), (controls[21], "offset", 22),
+                              (rosters[454]["resources"]["save"], "money", 5400),
+                              (rosters[31], "room_epoch", 7), (rosters[31], "count", 10), (waits[-1], "accepted", 0),
+                              (waits[11], "raw_ready", 1), (clear, "return_jump_enabled", 2)):
+            with self.subTest(key=key):
+                old, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = old
+
+    def test_standing_exit_requires_one_3d7_pickup_and_matching_balance(self):
+        clear = dict(retained=10, return_jump_enabled=14)
+        item = dict(tick=12, kind=0x3d7, price=1000, before=5400, after=6400)
+        rosters = {t: dict(resources=dict(save=dict(money=5400 if t < 12 else 6400))) for t in range(10, 16)}
+
+        def check(items):
+            return CHECK.check_exit_reward(clear, items, rosters, 15)
+
+        self.assertEqual(check([item]), item)
+        for invalid in ([], [item, item], [dict(item, tick=10)], [dict(item, kind=0x3d1)],
+                        [dict(item, tick=14)], [dict(item, price=200)], [dict(item, after=7400)]):
+            with self.assertRaises(ValueError):
+                check(invalid)
+        rosters[15]["resources"]["save"]["money"] = 5400
+        with self.assertRaises(ValueError):
+            check([item])
+
+    def test_standing_clear_needs_both_credits_and_the_full_last_fall(self):
+        live = [(90, 1)]
+        hits = [111, 99, 87, 75, 63, 51, 39, 27, 15, 3, 0]
+        history = {0: [(1, 615), (31, 12), (50, 0)],
+                   1: [(1, 615), (85, 123), *enumerate(hits, 91)]}
+        states = [[1, 7, 1], [2, 1, 0], [2, 1, 1], [2, 2, 0], [2, 2, 6]]
+        cast = {t: {1: dict(state=states[min(t - 101, 4)])} for t in range(101, 111)}
+        polls = [dict(stamp=0, frame_clock=54, known_stamps_mask=0x3fd, dead_stamps_mask=0x3fd,
+                      six_registered=6, both_bosses_dead=None),
+                 dict(stamp=1, frame_clock=105, known_stamps_mask=0x3ff, dead_stamps_mask=0x3ff,
+                      six_registered=6, both_bosses_dead=True)]
+        jump = dict(polls[1], event="return_jump_enabled", frame_clock=109)
+
+        def check():
+            return CHECK.check_standing_clear(cast, live, history, polls, [jump], 110)
+
+        self.assertEqual(check(), dict(stamp=1, zero=101, retained=105, return_jump_enabled=109))
+        for row, key, bad in ((polls[1], "frame_clock", 106), (polls[1], "dead_stamps_mask", 0x3fd),
+                              (jump, "frame_clock", 105), (cast[103][1], "state", [2, 1, 0]),
+                              (cast[110][1], "state", [2, 2, 4]), (history[1], -2, (100, 6)),
+                              (history[0], 1, (31, 618)), (live, 0, (90, 0))):
+            with self.subTest(key=key, value=bad):
+                old, row[key] = row[key], bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = old
+
     def test_twin_hits_require_both_damage_histories_after_release(self):
         import copy
         for t in range(140, 149):
