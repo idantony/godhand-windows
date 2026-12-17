@@ -1332,7 +1332,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   const unsigned fall_rank=street_test&&frame==13?5:frame==15||street_test?3:rank;
   const unsigned fall_room=b->entry.work->room;
   if(street_test){b->entry.work->room=0x101;put(a+0x16d0,0x04201002);}
-  if(frame==15){put(a+0x16d0,0x24201002);put(a+0x16c4,2);}
+  if(frame==15&&!street_test){put(a+0x16d0,0x24201002);put(a+0x16c4,2);}
   gh_enemy202_hit_call again={0};
   m->original_call.candidate_offset+=4;
   C(gh_enemy202_hit_0020a178(&again,enemy,&player,fall_rank,&pc)&&pc==0x20a7e0&&again.phase==3&&
@@ -1343,11 +1343,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     again.reacted==!!(draw%6)&&word(a+0x2f4)==(draw%6?0x10701u:0x901u)&&
     (word(a+0x548)>>16)==(draw%6?38:50)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   C(draw%6);
-  if(street_test){b->entry.work->room=fall_room;put(a+0x16d0,0x24201102);}
+  if(street_test&&frame!=15){b->entry.work->room=fall_room;put(a+0x16d0,0x24201102);}
   if(frame==15)put(a+0x16c4,prior_mode);
   if(frame==15){
    m->sequence_time=13;put(a+0x41c,0x41500000);put(a+0x430,0x41600000);put(a+0x3ac,0x20c);
-   put(a+0x2f4,0x1401);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
+   put(a+0x2f4,0x1401);put(a+0x16d0,street_test?0x04200002:0x24200102);put(a+0x16d4,0x08000000);
    put(a+0x54c,0x40a00000);put(a+0x5f0,0);put(a+0x17cc,0);
    turn_release_probe release={0};m->b.effect=turn_release;m->b.context=&release;
    gh_enemy202_move stale={.stage=8},move={.stage=8};
@@ -1360,7 +1360,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    if(move.frontier!=0x26ef60)fprintf(stderr,"MD0 flip pc%X rc%d phase%u\n",move.frontier,rc,move.state1_phase);
    C(rc&&move.frontier==0x26ef60&&m->motion.offset==word(resource->bytes+0x618)&&
      m->original_call.flags==2*(draw&1)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-   puts("PASS MD0 direct landing flip retains the airborne HP debit");
+   C(word(a+0x17ac)==50&&(word(a+0x548)>>16)==38&&word(a+0x17b4)==12);
+   printf("PASS R%X MD0 direct landing flip retains the airborne HP debit\n",b->entry.work->room);
+   b->entry.work->room=fall_room;
   }else{
    gh_actor_motion_call rise={0};
    C(!gh_actor_motion_call_open_parameters_002a8578(&rise,m,&m->b,word(resource->bytes+0x368),
