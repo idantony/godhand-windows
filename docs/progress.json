@@ -2,6 +2,348 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-17",
+    "native_receipt_created_utc": "2026-12-17T15:52:18.394898+00:00",
+    "full_verification_source": "59844b02f086e88ff8e66807bdaced30a857557b",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Direct3D 11 replay through both R103 defeats and the R101 return. Later CPU replay through two R101 street removals and a double hit.",
+    "continuous_d3d11": {
+      "source": "a3681c4c2ce9e9c067daf8397d308899dfab1572",
+      "ticks": 62198,
+      "scene_frames_presented": 62041,
+      "movie_frames_presented": 90,
+      "world_packets_submitted": 52383533,
+      "r100_compared_updates": 22144,
+      "input_rows_consumed": 28427,
+      "audio_waits_matched": 92,
+      "scene_pairs": 120,
+      "world_layer_defect_at_scene": 40720,
+      "prior_capture_failure_scene": 47096,
+      "arena_world_under_fade": 48019,
+      "arena_visible": 48058,
+      "shockwave_highlight": 48256,
+      "arena_camera_defects": [
+        50344,
+        52475,
+        52534
+      ],
+      "shared_scene_pairs": 11,
+      "identical_scene_pairs": 11,
+      "matching_prior_examples": [
+        34519,
+        40719,
+        40720,
+        48019,
+        48058,
+        48256,
+        48810,
+        50344,
+        52475,
+        52534,
+        53022
+      ],
+      "prior_source": "f09eb8f133a841b7f352057de7a1b9142a747c35",
+      "return_to_r101": 62041,
+      "continue_selected": 61630,
+      "reward_visible": 59587
+    },
+    "r103_standing": {
+      "source": "a3681c4c2ce9e9c067daf8397d308899dfab1572",
+      "verifier": "a3681c4c2ce9e9c067daf8397d308899dfab1572",
+      "profile": "--r103-standing-return",
+      "ticks": 62198,
+      "input_rows_consumed": 28427,
+      "audio_waits_matched": 66,
+      "arrival": 47286,
+      "arrival_hp": 3,
+      "command_14_ticks": [
+        48408,
+        48702
+      ],
+      "defeated": [
+        {
+          "stamp": 2,
+          "zero_hp": 48488,
+          "first_absent": 48621
+        },
+        {
+          "stamp": 6,
+          "zero_hp": 48792,
+          "first_absent": 48918
+        },
+        {
+          "stamp": 3,
+          "zero_hp": 49118,
+          "first_absent": 49356
+        },
+        {
+          "stamp": 7,
+          "zero_hp": 49270,
+          "first_absent": 49441
+        },
+        {
+          "stamp": 5,
+          "zero_hp": 49925,
+          "first_absent": 50147
+        },
+        {
+          "stamp": 4,
+          "zero_hp": 50402,
+          "first_absent": 50658
+        },
+        {
+          "stamp": 9,
+          "zero_hp": 51656,
+          "first_absent": 51784
+        },
+        {
+          "stamp": 8,
+          "zero_hp": 52495,
+          "first_absent": 52731
+        }
+      ],
+      "six_registered": 50499,
+      "reinforcement_entries": [
+        50558,
+        50587
+      ],
+      "item_recovery": {
+        "tick": 50641,
+        "before": 3,
+        "after": 33
+      },
+      "first_shared_hit": 50806,
+      "player_hp": 1,
+      "remaining_hp": {
+        "0": 0,
+        "1": 0
+      },
+      "cleared": true,
+      "boss_release": 52689,
+      "first_shared_boss_hit": 53171,
+      "activation": 54538,
+      "shared_activation_hit": 54539,
+      "heat_ended": 54838,
+      "exhaustion_hit": 54840,
+      "subsequent_recovery_ticks": [
+        52714,
+        52736,
+        54343,
+        58272
+      ],
+      "audio_waits_extended": 26,
+      "first_boss": {
+        "stamp": 0,
+        "zero": 58129,
+        "retained": 58215,
+        "recovery": 58272,
+        "second_activation": 57747,
+        "second_exhaustion": 58049
+      },
+      "second_boss": {
+        "stamp": 1,
+        "zero": 59631,
+        "retained": 59717,
+        "return_jump_enabled": 59793,
+        "reward": {
+          "tick": 59742,
+          "room": 259,
+          "kind": 983,
+          "price": 1000,
+          "before": 5400,
+          "after": 6400
+        }
+      },
+      "return_route": {
+        "phases": [
+          [
+            60823,
+            259,
+            5
+          ],
+          [
+            60841,
+            258,
+            3
+          ],
+          [
+            60897,
+            258,
+            4
+          ],
+          [
+            61801,
+            258,
+            5
+          ],
+          [
+            61819,
+            257,
+            3
+          ],
+          [
+            61870,
+            257,
+            4
+          ]
+        ],
+        "menu_move": 49874,
+        "menu_rows": 401,
+        "sound_waits": 26,
+        "active_r101_ticks": 328,
+        "hp": 1
+      }
+    },
+    "independent_arena_check": {
+      "source": "d975a155e8e670001a5181f0e3532fc7ed6323b5",
+      "profile": "--r103-standing-clear",
+      "ticks": 60731,
+      "consumed_inputs": 27491,
+      "matched_player_rows": 13446,
+      "matched_enemy_rows": 36631,
+      "matched_arena_inputs": 12378,
+      "scope": "R103 only. The short replay has a different roster on the return visit to R102."
+    },
+    "r101_street": {
+      "source": "dcf39baaba957d4245959a1d38230d0a81503684",
+      "verifier": "59844b02f086e88ff8e66807bdaced30a857557b",
+      "profile": "--r101-street-pair",
+      "ticks": 62810,
+      "input_rows_consumed": 29308,
+      "audio_waits_matched": 66,
+      "audio_waits_extended": 26,
+      "player_hp": 1,
+      "active_r101_ticks": 940,
+      "matched_player_rows": 941,
+      "matched_enemy_rows": 4728,
+      "matched_rosters": 941,
+      "matched_inputs": 881,
+      "street": {
+        "first_input": 61929,
+        "inputs": 881,
+        "hits": {
+          "0": [
+            [
+              61870,
+              74
+            ]
+          ],
+          "5": [
+            [
+              61870,
+              74
+            ],
+            [
+              62730,
+              62
+            ],
+            [
+              62733,
+              50
+            ],
+            [
+              62803,
+              38
+            ]
+          ],
+          "9": [
+            [
+              61870,
+              322
+            ]
+          ],
+          "12": [
+            [
+              61870,
+              74
+            ],
+            [
+              62053,
+              50
+            ],
+            [
+              62206,
+              38
+            ],
+            [
+              62209,
+              26
+            ],
+            [
+              62287,
+              14
+            ],
+            [
+              62290,
+              2
+            ],
+            [
+              62343,
+              0
+            ]
+          ],
+          "13": [
+            [
+              61870,
+              74
+            ],
+            [
+              62001,
+              50
+            ],
+            [
+              62004,
+              38
+            ],
+            [
+              62053,
+              26
+            ],
+            [
+              62056,
+              14
+            ],
+            [
+              62105,
+              2
+            ],
+            [
+              62108,
+              0
+            ]
+          ],
+          "15": [
+            [
+              61870,
+              74
+            ],
+            [
+              62803,
+              50
+            ],
+            [
+              62806,
+              38
+            ]
+          ]
+        },
+        "removed": {
+          "12": 62471,
+          "13": 62233
+        },
+        "double_contact": 62803,
+        "last_tick": 62810
+      }
+    }
+  },
+  "milestone_a3681c4c": {
+    "date": "2026-12-17",
     "native_receipt_created_utc": "2026-12-17T14:38:47.050239+00:00",
     "full_verification_source": "a3681c4c2ce9e9c067daf8397d308899dfab1572",
     "native_tests_passed": 446,

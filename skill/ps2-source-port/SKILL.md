@@ -1199,6 +1199,14 @@ can select a different starting frame on the same animation. Reproduce the
 original signed or unsigned selection and test every residue with the
 registered resource. Keep the two results separate until they agree.
 
+For a shared melee hit, keep the room visit, placement and live handle
+together for each target. Require both HP changes on the same update and
+check each preceding sample. Verify removals independently of damage.
+A missing actor trace can resemble an early disposal, and a replacement
+can have exactly the same HP. Test a one-frame shift, a swapped identity,
+a missing sample and a false damage amount. Retain the old shorter replay
+as a separate profile so it cannot pass by consuming later inputs.
+
 For bosses held by the room script, check the transition from zero HP
 through the final pose, the script's death credit, the reward and the
 enabled exit independently. Check the expired HP record before allowing

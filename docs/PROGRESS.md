@@ -5,6 +5,71 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="street-pair"></a>
+## R101 street fight / 返回 R101 后的街战
+
+### Windows Direct3D 11
+
+The [arena return](#standing-arena-return) now has a continuous GPU recording
+from New Game on `a3681c4c`. The run presented 62,041 scenes and 90 movie
+frames over 62,198 ticks. It submitted 52,383,533 world packets, consumed
+28,427 recorded inputs and matched 92 audio waits. The renderer, world GPU,
+post-effect and window error counters stayed at zero.
+
+We compared all 120 sampled scene pairs with their capture manifests.
+Eleven scenes overlap the previous run on `f09eb8f1`. Both planes match
+byte for byte in all eleven, including the wall at 40,720, stretched
+geometry at 50,344 and floor occlusion at 52,475 and 52,534. Those
+problems remain open. A capture during a room transition aborted an
+earlier attempt. The replay tool now checks the scene list against the
+matching CPU trace before launching.
+
+| Scene / 画面序号 | Visible in the final frame / 实际画面 |
+| ---: | --- |
+| 57,974 | Both bosses and Gene / 两名头目和玩家同框 |
+| 59,587 | Fallen boss and 1,000 G reward / 头目倒下，显示 1,000 G 奖励 |
+| 59,645 | Wallet at 6,400 G / 金钱已增至 6,400 G |
+| 61,180 | Approaching the door in R102 / 接近 R102 的门 |
+| 61,630 | Continue selected / 地图选中继续 |
+| 62,041 | Gene facing the R101 statue and two opponents / 玩家面对 R101 雕像和两名敌人 |
+
+### Street combat on CPU
+
+A separate no-card New Game replay on `dcf39baa` ran for 62,810 ticks
+without Retry. It used all 29,308 recorded room inputs. On returning to
+R101, the first 941 player samples, 941 rosters, 4,728 enemy rows and
+881 controls agreed with a short diagnostic run. These counts include
+the arrival sample. The room's first two opponents reached zero HP at
+62,108 and 62,343 and left the roster at 62,233 and 62,471. At 62,803
+one attack reduced two other enemies from 50 to 38 and from 74 to 50 HP.
+The remaining four included the card carrier at 322 HP. The player still
+had 1 HP and 6,400 G. The card pickup and the next exit remain unverified.
+
+Use `python tools/verify-r105-battle.py CASE --r101-street-pair` for this
+longer recording. The earlier return check retains its original endpoint.
+Revision `59844b02` passed 446 native tests, 11 Windows build checks and
+63 targeted tests of the battle verifier and capture tools.
+
+### 中文
+
+`a3681c4c` 从新游戏连续运行到第 62,198 帧，实际显示 62,041 帧场景和
+90 帧影片，提交 52,383,533 个场景绘制包，消耗 28,427 条房间输入，
+92 次音频等待全部匹配。四项渲染和窗口错误计数均为零。
+120 组采样已按清单核验。与上次重合的 11 组采样中，场景层和最终画面
+逐字节相同。第 40,720 帧的墙面遮挡、第 50,344 帧的几何拉伸，
+以及第 52,475 和 52,534 帧的地面遮挡仍需修复。
+先前一次采样落在切换房间期间，导致回放中止。工具现在会先根据
+对应 CPU 记录检查采样时点。
+
+另一条 CPU 回放在 `dcf39baa` 上从无记忆卡的新游戏运行到第 62,810 帧，
+没有重试，完整消耗 29,308 条房间输入。返回 R101 后，包含入场采样在内，
+941 条玩家记录、941 份敌人名单、4,728 条敌人状态和 881 条操作均与短回放一致。
+前两名敌人在第 62,108 和 62,343 帧生命归零，分别在第 62,233 和 62,471 帧退场。
+第 62,803 帧的一次攻击同时把两名敌人的生命从 50 降到 38、从 74 降到 50。
+场上还有四名敌人，持卡人仍有 322 点血。玩家剩 1 点血，持有 6,400 G。
+拾卡和后续出口尚未验证。`59844b02` 通过 446 项原生测试、11 个 Windows
+构建检查和 63 项战斗与采样工具测试。
+
 <a id="standing-arena-return"></a>
 ## Arena victory and return to R101 / 竞技场获胜并返回 R101
 
