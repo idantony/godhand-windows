@@ -191,6 +191,52 @@ static void transform_punch_packet(gh_enemy_entry *e,gh_enemy_devil_finish *fini
  if(!normal)transform_plain_punch_checks(e,finish,b,&player.view,base_power,save,thresholds);
  transform_standing_lethal_checks(e,finish,&player.view,base_power,normal,save,thresholds);
  if(normal&&base_power==4)transform_expired_counter_checks(e,finish,&player.view,thresholds);
+ if(normal&&base_power==4){
+  /* A real 25825C stun loop at frame 22. The resistance timer denies
+   * the counter draw. A second call must leave the first damage intact. */
+  gh_actor_model *model=&e->initialize.model.model;
+  const gh_actor_motion *prior=model->motion_owner;TM_CHECK(prior);
+  gh_game_init_state *paused=malloc(sizeof(*paused));TM_CHECK(paused);*paused=*init;
+  for(unsigned mirror=0;mirror<2;mirror++){
+   *init=*paused;memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);
+   gh_actor_motion stun=*prior;model->motion_owner=&stun;
+   tf_put(a+0x2f4,0xf01);a[0x17c3]=(uint8_t)mirror;tf_put(a+0x6ec,0);
+   gh_actor_motion_call start={0};
+   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,&stun,&stun.b,
+     word(resource.bytes+0x5f0),word(resource.bytes+0x5f4),0,3,2*mirror,1)&&
+     !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
+   tf_put(a+0x2f4,0x10f01);tf_put(a+0x548,(141u<<16)|330u);tf_put(a+0x54c,0);
+   tf_put(a+0x16d0,0x04200182);tf_put(a+0x16d4,0x08100000);
+   tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0x42480000);
+   tf_put(a+0x3ac,0);a[0x17ba]=a[0x17bc]=0;
+   stun.sequence_time=22;tf_put(a+0x41c,0x41b00000);tf_put(a+0x430,0x41b80000);
+   init->heat[0x10]=0;tf_put(init->heat+4,0x42a00000);tf_put(init->heat+12,0x42f00000);
+   tf_put(player_bytes+0x15f4,0x520);tf_put(player_bytes+0x5fc,0);
+   gh_enemy202_hit_call punch={0};const gh_game_mt rng=init->random;
+   uint8_t snapshot[GH_EM202_BYTES];memcpy(snapshot,a,sizeof(snapshot));
+   for(unsigned bad=0;bad<6;bad++){
+    if(!bad)stun.original_call.candidate_offset++;
+    if(bad==1)a[0x17c3]^=1;
+    if(bad==2)tf_put(a+0x17cc,0);
+    if(bad==3)a[0x16d0]&=0x7f;
+    if(bad==4)tf_put(a+0x41c,0);
+    if(bad==5)tf_put(a+0x2f4,0x80f01);
+    uint8_t refused[GH_EM202_BYTES];memcpy(refused,a,sizeof(refused));
+    TM_CHECK(gh_enemy_devil_hit_0020a178(&punch,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+      pc==0x20a394&&!punch.phase&&!memcmp(a,refused,sizeof(refused))&&!memcmp(&rng,&init->random,sizeof(rng)));
+    if(!bad)stun.original_call.candidate_offset--;
+    memcpy(a,snapshot,sizeof(snapshot));
+   }
+   for(unsigned retry=0;retry<2;retry++){
+    TM_CHECK(!gh_enemy_devil_hit_0020a178(&punch,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
+      !pc&&punch.phase==5&&punch.reacted&&word(a+0x2f4)==0x101&&
+      death_half(a+0x54a)==137&&word(a+0x17ac)==141&&word(a+0x17b4)==4&&
+      !memcmp(&rng,&init->random,sizeof(rng)));
+   }
+   model->motion_owner=prior;
+  }
+  memcpy(a,saved,sizeof(saved));*init=*paused;free(paused);
+ }
  for(unsigned attack=0;attack<(normal?3u:6u);++attack)for(unsigned amplified=0;amplified<2;++amplified)
  for(unsigned selector=0;selector<3;++selector){
   if(normal&&!amplified)continue;

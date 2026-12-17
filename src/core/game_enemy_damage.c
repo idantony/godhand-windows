@@ -7131,6 +7131,20 @@ int gh_enemy_transform_lethal_critical_post(const gh_actor_model *model)
         hp<=(p[0x622]==1?3*power/2:2*power);
 }
 
+/* 25825C binds the unarmed stun loop. The 20AF18 Give7 branch
+ * tests the recovery bit 2000 separately. An active 17CC still
+ * contributes to the reaction after the wall check at 20B394. */
+static int transform_stun_interval(const gh_enemy_entry *entry,const gh_actor_motion *m,
+    const uint8_t *p)
+{
+    const float timer=number(p+0x17cc);
+    return word(p+0x2f4)==0x10f01u&&entry->request.dependency_kind==0x220&&
+        (word(p+0x16d0)&0x80u)&&!word(p+0x6ec)&&!half(p+0x3ac)&&p[0x17c3]<=1&&
+        isfinite(timer)&&timer>0&&registered_reaction_invocation(entry,m,2)&&
+        m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+        arena_motion_sample_flags(m,p,0x5f0,3,2u*p[0x17c3],0,0);
+}
+
 static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry,const gh_hitarea_object *body,gh_game_scene_tables *actors,
     const gh_title_player_view *player,unsigned rank,uint32_t *frontier)
@@ -7188,7 +7202,8 @@ static gh_actor_motion_status transform_punch_take(gh_enemy202_hit_call *call,
            (flags&0x2cu)||(word(p+0x16d0)&(recovering?0x80c020u:0x80e020u))||
            (word(p+0x16d4)&0x04080040u)||
            (p[0x2f4]&&word(p+0x2f4)!=0x00010001u&&word(p+0x2f4)!=0x00010101u&&
-            (!motion||motion->b.model!=model||!gh_actor_motion_bound_transform_wait(motion))))
+            (!motion||motion->b.model!=model||(!gh_actor_motion_bound_transform_wait(motion)&&
+             !transform_stun_interval(entry,motion,p)))))
             return stop(frontier,0x20a394);
         /* Evaluate cleared-then-forced SEQ100 before publication. Keep
          * recovery HP restoration and the SEQ8 arm separate. */
