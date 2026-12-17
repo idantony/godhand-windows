@@ -1586,6 +1586,14 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
     root[0x17c3]&&rd(root+0x2f4)==0x6f00&&
     registered_transform_row(b,0x1d60,motion,candidate))return 1;
+ /* 442ACC -> 258FF4: the transformed EM20 uses 276468's mirror
+  * and one of the two own-resource rows after a zero-power hit. */
+ if(!start&&blend==3&&root&&b->model->root.size>0x17c3&&
+    rd(root+0x2f4)==0x1101&&half(root+0x2fe)==0x220&&rd(root+0x564)==0x220&&
+    half(root+0x640)==0xff&&half(root+0x54a)&&rd(root+0x17ac)==half(root+0x54a)&&
+    !rd(root+0x17b4)&&root[0x17c3]==1&&flags==2&&
+    (registered_transform_row(b,0x5f8,motion,candidate)||
+     registered_transform_row(b,0x600,motion,candidate)))return 1;
  /* 442A74 -> 258E24 selects one of two MD2 clips after Give2F. */
  if(root&&b->model->root.size>0x17c3&&rd(root+0x2f4)==0x1101&&
     half(root+0x2fe)==0x204&&rd(root+0x564)==0x20a&&b->work&&b->work->room==0x103){

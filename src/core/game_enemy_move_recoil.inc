@@ -1904,7 +1904,13 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
            a->bytes!=b->bytes||a->size!=b->size||a->kind!=b->kind)
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    const int devil=!s->enemy&&work->room==0x100&&dependency==0x220&&
+    /* 442A60[220-205] selects 258FF4. A registered child shares
+     * the 5F8/600 scenery reaction even after its parent has left. */
+    const int scenery_child=!s->enemy&&dependency==0x220&&registered_devil_resource(s)&&
+        positive_hp(p)&&!word(p+0x17b4)&&word(p+0x17ac)==half(p+0x54a)&&
+        p[0x17c3]<=1&&((half(p+0x2f4)==0x1101&&p[0x2f6]<=1&&!p[0x2f7])||
+                       (s->state1_phase>=12&&s->pending_ai_pc==0x258d80));
+    const int devil=!s->enemy&&(work->room==0x100||scenery_child)&&dependency==0x220&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
     /* A resumed controller owns its source until the terrain tail, even
      * after 2705D8 has replaced the packed state. 257E90 also uses this

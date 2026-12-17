@@ -241,6 +241,7 @@ static void transform_timer_effect_component(gh_enemy_entry *e,const gh_enemy_ac
 #include "registered_transform_idle_fixture.inc"
 #include "registered_transform_chase_fixture.inc"
 #include "registered_transform_attack_fixture.inc"
+#include "registered_transform_scenery_fixture.inc"
 #include "registered_transform_grab_fixture.inc"
 #include "registered_transform_counter_fixture.inc"
 #include "registered_transform_sixc_fixture.inc"
@@ -658,6 +659,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
    gh_effect_create_forget_on_owner_destroy(burst);
    free(emit);free(particles);free(burst);
   }
+  if(!flags)transform_scenery_component(p->disc,e,&finish,b,&room_bundle,room_data,room_n);
   transform_normal_combo_component(e,&finish,b,&init.motion.motion);
   transform_give7_component(e,&init.motion.motion,&finish,b,&effect);
   transform_reaction_component(call,&init.motion.motion,&finish,b);

@@ -3680,13 +3680,10 @@ static uint32_t scenery_hit_vtable(unsigned kind)
 
 /* The counter, critical and Heat arms share the same zero-power Take
  * published by a placed OM303/304. Resolve its live factory once. */
-static const gh_om_object *registered_zero_power_scenery(const gh_enemy_actor *enemy,
+static const gh_om_object *scenery_contact_source(const gh_enemy_entry *entry,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
- const gh_enemy_entry *entry=&enemy->entry;
- const gh_actor_model *receiver=&entry->initialize.model.model;
- if(!gh_enemy_entry_model_is_registered(receiver)||entry->request.object_kind!=0x202||
-    body->fallback||body->state!=entry->b.init||body->group!=2||body->size<0x64||
+ if(!body||!body->bytes||body->fallback||body->state!=entry->b.init||body->group!=2||body->size<0x64||
     half(body->bytes+0x46)!=0x2e||word(body->bytes+0x4c)||
     word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||word(body->bytes+0x60)!=3)return NULL;
  gh_title_player_view *target=NULL;const gh_title_player_view *source=NULL;
@@ -3711,6 +3708,24 @@ static const gh_om_object *registered_zero_power_scenery(const gh_enemy_actor *e
      canonical->root.alias_f0==source->alias_f0?object:NULL;
  }
  return NULL;
+}
+
+static const gh_om_object *registered_zero_power_scenery(const gh_enemy_actor *enemy,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ return e->request.object_kind==0x202&&gh_enemy_entry_model_is_registered(&e->initialize.model.model)?
+    scenery_contact_source(e,body,player):NULL;
+}
+
+/* 20C784 selects 1101 for a living EM20 on Give2E. Its original parent
+ * may already have left. Resolve both the child and the placed OM again
+ * on retries, before the stun draw or impact service. */
+static int registered_transform_scenery(const gh_enemy_entry *entry,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ return gh_enemy_entry_has_registered_transform_resource(entry)&&
+    scenery_contact_source(entry,body,player)!=NULL;
 }
 
 /* 271DA8 still reads the active Heat byte when the interrupted player hit
@@ -4662,9 +4677,11 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
                                            (receiver_state==0x1101 && !p[0x2f7]))));
     /* The summoned R100 EM20 shares the scenery Take handler and resource
      * family. Its runtime supplies the real OM303 body owner. */
-    const int devil_scenery = !enemy && entry->b.work && entry->b.work->room == 0x100 &&
+    const int devil_scenery = !enemy && entry->b.work &&
         half(p + 0x2fe) == 0x220 && word(p + 0x564) == 0x220 &&
-        half(p + 0x640) == 0xff && !power && source_kind == 0x303;
+        half(p + 0x640) == 0xff && !power &&
+        ((entry->b.work->room == 0x100 && source_kind == 0x303) ||
+         registered_transform_scenery(entry,body,player));
     const int devil_recoil=!enemy&&r100_devils_stamp10_recoil(entry,body,source)&&
         (call->phase||(!receiver_state&&p[0x2f6]==1&&!p[0x2f7]&&rank==5));
     const uint32_t source_vtable = om307 ? 0x423608u : catapult ? 0x428c20u : grenade ? 0x4282f0u : barrel ? 0x423e48u :
@@ -6603,7 +6620,8 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
     if(effect==0x2a&&registered_transform_exhaustion(entry,body,player))
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     const int opening=entry->b.work->room==0x100;
-    if(opening&&effect==0x2e)return environment_hit(call,entry,body,NULL,source,player,rank,frontier);
+    if(effect==0x2e&&(opening||registered_transform_scenery(entry,body,player)))
+        return environment_hit(call,entry,body,NULL,source,player,rank,frontier);
     /* Active PL00 row10 wave: Give2A/5, with original t0=1 at 20A5C0.
      * A cooling request retains 20A2F4's side-effect-free early return. */
     const uint32_t cooldown_bits=word(p+0x54c);
@@ -8732,6 +8750,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int own_wave=!enemy&&call->effect==0x27&&gh_enemy_transform_shockwave_take(entry,body,player);
     const int devil=!enemy&&dependency==0x220&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&(own_wave||exhausted_transform||registered_transform_triangle(entry,body,player)||
+        (call->effect==0x2e&&registered_transform_scenery(entry,body,player))||
         ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
     const int thrown_box=call->effect==0x36&&thrown_prop_take(enemy,body);
     if(manager_active&&!heat_wave&&!own_wave){
@@ -9290,8 +9309,10 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
         return stop(frontier,0x208be0);
     const int amplified=!!(half(p+0x3ac)&0x100u);
     const int environmental_contact=call->effect==0x2e&&entry->b.work&&
-        entry->b.work->room==0x100&&word(p+0x564)==0x220&&
-        half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
+        word(p+0x564)==0x220&&half(p+0x2fe)==0x220&&half(p+0x640)==0xff&&
+        (entry->b.work->room==0x100||(hitareas->created[0]&&
+         registered_transform_scenery(entry,&hitareas->units[0],player)));
+    if(call->effect==0x2e&&!environmental_contact)return stop(frontier,0x208be0);
     const int armored_contact=amplified&&(environmental_contact||
         transform_critical_kick(entry,call,&hitareas->units[0],player));
     if(call->phase==5){
