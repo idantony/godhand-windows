@@ -5,6 +5,47 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r102-street-six"></a>
+## Six removals and a 2,000 G pickup / 六人退场与 2,000 G 拾取
+
+The native CPU replay on `b0e5e1be` started from New Game with an absent
+card and no retry. It cleared R105, selected Continue and entered R102
+at tick 38,681. It consumed all 12,836 recorded inputs and matched 53 audio
+waits through tick 44,960. The transformed enemy interrupted an earlier
+sweep. Gene recovered from 1 HP to 21, activated God Hand at tick 44,166
+and took a hit that left him with 3 HP at tick 44,667.
+
+| Event / 事件 | Tick / 更新点 |
+| --- | ---: |
+| Transformed enemy reaches zero HP / 变身敌人生命归零 | 44,829 |
+| Net count becomes five / 关卡净计五人 | 44,905 |
+| Actor leaves the roster / 敌人从名单移除 | 44,907 |
+| Wallet rises from 3,100 G to 5,100 G / 拾取 2,000 G | 44,930 |
+
+Use `tools/verify-r105-battle.py --r102-standing 6` with the observed CPU
+case. The room debits one registration when the child appears. Six
+removals leave the gate closed. On a separate branch, `04088b12` verified
+a guard and evade with the transformed enemy still at 194 HP.
+
+A hidden Direct3D 11 comparison on `0a687c32` corrected the destination
+of the 512 × 448 screen copy to 256 × 224. The baseline and correction
+matched across 42,400 input records. The world and composite changed at
+scenes 34,519 and 34,520 only, among seven samples. Each run skipped
+23,605 earlier draws. This comparison covers the effect before the sixth
+removal. HUD echoes and the partial disappearance of an opponent at
+scene 40,720 still need investigation.
+
+`b0e5e1be` 的原生 CPU 回放从无存档新游戏开始，打通 R105，在地图上选择继续，
+于第 38,681 个更新点进入 R102。全程未重试，至 44,960 用完 12,836 条操作，
+53 次声音等待均匹配。主角从 1 点生命恢复至 21 点，在 44,166 发动神之手，
+44,667 受击后剩 3 点。变身时新增一名敌人，六次退场后关卡净计五人，门仍关闭。
+另一路线 `04088b12` 验证了变身敌人防御和闪避，当时它还剩 194 点生命。
+
+另一次隐藏窗口的 Direct3D 11 对照在 `0a687c32` 上验证了屏幕复制目标尺寸
+修正为 256 × 224。两次回放均跳过前段 23,605 次绘制，42,400 条输入记录一致。
+七个取样场景中仅 34,519、34,520 两处的世界层和合成画面改变。此对照没有覆盖
+第六人退场。界面残影和 40,720 处对手身体局部消失仍需查证。
+
 <a id="r102-street-five"></a>
 ## R102 combat on Windows and five CPU removals / Windows 街区战斗和 CPU 五人退场
 

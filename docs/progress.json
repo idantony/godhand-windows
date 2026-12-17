@@ -2,6 +2,74 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-17",
+    "native_receipt_created_utc": "2026-12-17T08:24:01.598865+00:00",
+    "full_verification_source": "b0e5e1be3c6af2ac7a189f8a991fcc0ca6c5bc73",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "CPU New Game through R105 and Continue to R102. Separate shortened graphics comparison.",
+    "new_game_to_r102_six": {
+      "revision": "b0e5e1be3c6af2ac7a189f8a991fcc0ca6c5bc73",
+      "tool": "tools/verify-r105-battle.py",
+      "profile": "--r102-standing 6",
+      "arrival_tick": 38681,
+      "ticks": 44960,
+      "room_inputs": 12836,
+      "unused_inputs": 0,
+      "sound_waits": 53,
+      "retries": 0,
+      "player_hp": 3,
+      "money": 5100,
+      "removed": 6,
+      "registration_debit": 1,
+      "net_defeats": 5,
+      "gate_open": false,
+      "activation_start": 44166,
+      "activation_end": 44466,
+      "zero_hp": 44829,
+      "credited": 44905,
+      "first_absent": 44907,
+      "pickup": 44930,
+      "rendered": false
+    },
+    "guard_branch": {
+      "revision": "04088b12d037b1115256a9d914ed9373ae6b5f91",
+      "profile": "--r102-guard",
+      "ticks": 44220,
+      "child_hp": 194
+    },
+    "warp_comparison": {
+      "revision": "0a687c32fdf2fb613c2bfc5f432e0ea5d524ea81",
+      "continuous": false,
+      "ticks": 42400,
+      "draws_omitted": 23605,
+      "draws_presented": 18641,
+      "sampled_scenes": [
+        34518,
+        34519,
+        34520,
+        38676,
+        40719,
+        40720,
+        42226
+      ],
+      "changed_scenes": [
+        34519,
+        34520
+      ],
+      "remaining_issues": [
+        "HUD feedback",
+        "partial disappearance at 40720"
+      ]
+    }
+  },
+  "milestone_0f83b611": {
+    "date": "2026-12-17",
     "native_receipt_created_utc": "2026-12-17T07:26:21.820307+00:00",
     "full_verification_source": "0f83b6117cccaeafaa9196f4ae0095a183abdfaf",
     "native_tests_passed": 446,

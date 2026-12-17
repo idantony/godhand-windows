@@ -580,6 +580,19 @@ Build a single fixture over the actual producer and receiver for the packet
 family. Include pending sound or wall retries, changed owners, both mirrors,
 the full random state and the first ordinary update after the reaction.
 
+Track a replacement actor from the factory return through the last live
+handle, manager unpublication and pool removal. Keep the registration debit
+in the ledger after a delayed death credit. Verify zero HP, credit, absence
+and wallet changes on their own ticks. Replay the earlier surviving branch
+too. Test a missing frame, an early pickup and a reappearing handle.
+
+For a GS feedback pass, decode both signed XYZ corners relative to XYOFFSET.
+Keep the UV span, drawn area, sampled extent and physical page ownership
+separate. Check a pixel in the untouched rows as well as the active copy.
+Compare both world and composite hashes before and after the effect. Only
+skip earlier draws for diagnostics once a continuous run proves the same
+sampled history, input and sound schedule. Repeat after changing the path.
+
 Periodically check which work changed a route, which work repeated and
 where elapsed time went. Use the first repeated failure to choose a small
 diagnostic or a reusable test. For a speed change, freeze both versions and

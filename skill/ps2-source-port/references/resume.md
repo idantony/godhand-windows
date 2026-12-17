@@ -7,6 +7,27 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## Standing EM20 release and capture rectangle, 2026-12-17
+
+- D/room-six985 on b0e5e1be passes --r102-standing 6 at 44960. All
+  12836 inputs and 53 waits match. D/room-guard965 on 04088b12 is a
+  different branch with a living child. Preserve --r102-guard and the
+  earlier 3, 4 and 5 profiles. Their room count differs by one after spawn.
+- 2A interrupts state 11500 at 44167. Zero HP at 44829 precedes the
+  2923E8 drop, 290770 manager release and detached mode 3. Net five at
+  44905, absent 44907, money 5100 at 44930. Ending HP 3. Continuing
+  fixture-retire983A unchanged leads to KO. The alternate roll988A
+  contact with stamp 4 reaches 20A4E8. Check pickup on each variation.
+- On 0a687c32 D/delta969 vs D/tail957 changed only world and composite
+  for scenes 34519 and 34520 in seven pairs. D/direct906 is the earlier
+  continuous baseline. 2FA620 writes 256 by 224. Keep the source height,
+  previous composite and remaining 3F80 pages distinct. A faint overlay
+  and the holes at 40720 still need separate tests.
+- Use the two shared Windows build roots. The private batch driver checks
+  for scheduled maintenance between runs. Keep hot inputs and logs on E
+  and read cold archives only for an explicit recovery. For longer tests
+  seek a small tail of active logs before parsing a complete record.
+
 ## R102 projectile crossfire and smaller trial logs, 2026-12-17
 
 The kill935B diagnostic exposed an EM20 projectile hitting exchanged EM27

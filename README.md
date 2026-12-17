@@ -9,6 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R102 transformation and pickup.** A CPU run on `b0e5e1be` reached six
+removals from New Game. Gene picked up 2,000 G and finished the recorded
+route with 3 HP and 5,100 G. The transformation added a combatant, so
+the room counted five defeats and the gate stayed closed. A separate
+graphics comparison corrected a stretched impact effect. See the
+[replay boundaries](docs/PROGRESS.md#r102-street-six).
+
 **R102 combat on Windows.** A muted Direct3D 11 replay on `d51e34d0`
 started from New Game and presented the fight through the fourth enemy's
 removal. A separate CPU replay on `0f83b611` reached the fifth removal
@@ -509,6 +516,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**R102 变身敌人退场与拾取。** `b0e5e1be` 的 CPU 回放从新游戏开始，
+累计六名敌人退场。主角拾取 2,000 G 后剩 3 点生命，持有 5,100 G。
+变身时场上新增一名敌人，因此关卡净计五人，门仍关闭。另一次画面对照
+验证了受击特效的拉伸修正。详见[验证范围](docs/PROGRESS.md#r102-street-six)。
 
 **Windows 上的 R102 街区战斗。** `d51e34d0` 的 Direct3D 11 静音回放
 从新游戏开始，已呈现到第四名敌人退场。另一次 `0f83b611` 的 CPU 回放
