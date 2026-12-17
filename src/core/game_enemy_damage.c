@@ -5070,8 +5070,8 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
        word(p+0x17b8)!=0x01020101u||p[0x17bc]||p[0x17bd]!=1||
        !r103_boss_player_strike_target(enemy,p)||!registered_player_take(enemy,body,player,0x204)||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
-       !owned_reaction_invocation(enemy)||!m->motion.frames||
-       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1))return 0;
+       !owned_reaction_invocation_flags(enemy,word(p+0x2f4)==0x01010a00u?0x42u:2u)||
+       !m->motion.frames||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1))return 0;
     const unsigned action=word(p+0x2f4),mirror=2u*p[0x17c3];
     /* Give07 can survive the switch to the next punch or a sidestep.
      * Keep power and program tied to the published hit on this target. */
@@ -5086,6 +5086,10 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
            word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
            m->sequence_time>25&&arena_motion_sample_pair(m,p,0x368,0x36c,10,mirror,2,0);
     const int punch=move==0xb00u||move==0x10b00u;
+    if(action==0x10101u)
+        return rank==5&&punch&&first_pair&&!word(p+0x16ec)&&
+           word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
+           front_recoil_pair_flags(m,p,0x1248,half(p+0x3ac),mirror);
     const int retained=power==4&&skill==10&&(move==0x02010600u||move==0x03010600u);
     /* 20A7B8 -> 20A7EC. With no active timer, each normal Square
      * adds five to the actor it actually hits. A later punch can reach
@@ -5111,7 +5115,17 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
           !word(p+0x16ec)&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
           half(p+0x3ac)==0x208&&m->flags==mirror&&m->blend_frames==10&&
           gh_twin_rise_contact(m,p,word(p+0x16d0));
-    if(!first_pair||(int32_t)word(p+0x16ec)<=0||word(p+0x16e8))return 0;
+    /* A front recoil can choose 0A00 or 6900 before punch two.
+     * A guard alone does not imply the 26ECD0 timer is active. */
+    if(!first_pair)return 0;
+    if(action==0x01010a00u)
+        return rank==5&&punch&&word(p+0x16d0)==0x04200002u&&
+            word(p+0x16d4)==0x08001000u&&!word(p+0x16ec)&&gh_twin_rear_evade_sample(m,p);
+    if(action==0x01016900u&&!word(p+0x16ec))
+        return rank==5&&punch&&word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08001000u&&
+            isfinite(number(p+0x173c))&&isfinite(number(p+0x600))&&
+            arena_motion_sample_flags(m,p,0x1b80,3,mirror,0,0);
+    if((int32_t)word(p+0x16ec)<=0||word(p+0x16e8))return 0;
     if(action==0x14b00u)
         return word(p+0x16d0)==0x04200802u&&word(p+0x16d4)==0x08001400u&&
             m->sequence_time<26&&arena_motion_sample_pair(m,p,0x1b4c,rank==5?0x1b54:0x1b50,10,mirror,2,0);
@@ -5178,13 +5192,16 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     const int heated=valid_rank&&p[0x622]==1&&body->state->heat[0x10]==1;
     /* The ordinary thrust can be interrupted before activation at frame
      * 23. The Give pass latches 5FC and clears 400 on the first hit. */
-    const int opening=!heated&&valid_rank&&word(p+0x2f4)==0x11700u&&
-        !word(p+0x5fc)&&m->sequence_time<23;
+    /* Variant one can still be tracking. The activation pass in
+     * 230EB0..230EC8 publishes the Give before latching +5FC. */
+    const int paired=half(p+0x2f4)==0x1700&&p[0x2f6]==1&&p[0x2f7]<=1;
+    const int opening=!heated&&valid_rank&&paired&&!word(p+0x5fc)&&
+        m->sequence_time<23&&word(p+0x16d4)==0x08001400u;
     /* 230EB0 publishes the thrust before 230EC8 latches 5FC.
      * Phase one can still have variant zero after the first contact. */
     const int live_thrust=word(p+0x2f4)==0x11700u&&word(p+0x5fc)==1&&
         (half(p+0x3ac)&3u)&&m->sequence_time>=23;
-    const int engaged=valid_rank&&(word(p+0x2f4)==0x01011700u||live_thrust||
+    const int engaged=!opening&&valid_rank&&(word(p+0x2f4)==0x01011700u||live_thrust||
         (heated&&word(p+0x2f4)==0x11700u));
     const int thrust=opening||engaged;
     if(thrust&&(!r->file_extent_known||r->file_extent>r->size))return 0;
@@ -5200,7 +5217,12 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     /* 223418 latches the first active sample of the 1B24 combo.
      * 5FC stays set between punches even after the Give closes. */
     if(combo&&!stamp&&strike&&!latched)return 0;
-    const int active_give=strike&&(latched||(heated&&!thrust&&word(p+0x2f4)==0x11500u));
+    /* The fast 18C sequence and the normal 144 jab can both set
+     * SEQ1. Only the former has the active Give on this unheated Take. */
+    unsigned variant=0;
+    const gh_em27_short_attack *swing=strike&&!thrust&&word(p+0x2f4)==0x11500u?
+        gh_twin_short_pair(m,&variant):NULL;
+    const int active_give=strike&&(latched||(swing&&(heated||(variant&&swing->row==0x18c))));
     if(!(gh_twin_recovery_flags(m,p,word(p+0x16d0)&~(combo&&stamp?0x100000u:0u),
             engaged||active_give?0x04300002u:0x04200002u)&&
         word(p+0x16d4)==(engaged||latched||(combo&&stamp)?0x08001000u:0x08001400u)&&
@@ -6868,7 +6890,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(effect==7&&rank>=3&&call->phase<5&&r103_boss_player_strike_target(enemy,p)&&
        (((word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x01016900u)&&
          ((word(p+0x16d0)&0x800u)||(int32_t)word(p+0x16ec)>0))||
-        ((word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u||word(p+0x2f4)==0x10d01u)&&p[0x17bd]==1))){
+        ((word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u||
+          word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10d01u||
+          word(p+0x2f4)==0x01010a00u||word(p+0x2f4)==0x01016900u)&&p[0x17bd]==1))){
         const unsigned power=word(body->bytes+0x4c);
         if(!pressured_square||(call->phase<3?half(p+0x54a)<=power:
             (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||word(p+0x17b4)!=power)))

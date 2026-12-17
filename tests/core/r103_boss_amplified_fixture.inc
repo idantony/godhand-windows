@@ -135,6 +135,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x1b24,20,0x900,463},5,0,0},
         {{0x1b24,16,0x900,618},5,0,0},{{0x1b24,42,0x900,558},5,0,0},
         {{0x1b40,22,0x900,510},5,0,0},
+        /* The paired thrust is tracking, variant 1, before SEQ1. */
+        {{0x1b40,0x1.466664p+4f,0x900,583},5,0,1},
+        {{0x18c,0x1.0ccccap+4f,0x901,618},5,0,0},
         {{0x138,44,0x9c0,618},5,0,0},
         {{0x138,55,0x9c2,618},5,0,0}
     };
@@ -235,10 +238,18 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 CHECK(m->motion.offset==0x4f3b40&&m->sequence_offset==0x4f5c00&&!ended);
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
             }
+            if(row==0x18c&&high&&!fast[index].heat){
+                CHECK(word(p+0x41c)==0x41866665&&word(p+0x430)==0x418ffffe);
+                gh_enemy202_hit_call missing={0};
+                CHECK(gh_enemy202_hit_0020a178(&missing,enemy,&player,5,&pc)&&
+                    pc==0x20a4e8&&!missing.phase&&!memcmp(&init->random,&random,sizeof(random)));
+                memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+            }
             if(row==0x1b40){
                 if(high&&test.hp==68&&fast[index].heat)CHECK(word(p+0x41c)==0x41dcccce&&word(p+0x430)==0x41e66668);
                 if(high)p[0x2f7]=(uint8_t)fast[index].variant;
-                if(high&&!fast[index].heat&&!fast[index].variant&&test.sample<23){
+                if(high&&!fast[index].heat&&test.sample<23){
+                    if(fast[index].variant)CHECK(word(p+0x41c)==0x41a33332&&word(p+0x430)==0x41accccc);
                     memcpy(p+0x5fc,&(uint32_t){1},4);
                     gh_enemy202_hit_call stale={0};
                     CHECK(gh_enemy202_hit_0020a178(&stale,enemy,&player,5,&pc)&&pc==0x20a4e8&&!stale.phase);
