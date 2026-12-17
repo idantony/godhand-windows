@@ -1786,9 +1786,11 @@ static int card_stun_interval(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const float timer=number(p+0x17cc);
- if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!isfinite(timer)||timer<=0||
+ const int balcony=gh_enemy_entry_model_is_r103_balcony(m->b.model)&&word(p+0x17b4)==12;
+ if(p[0x17b8]!=2||p[0x622]||!isfinite(timer)||timer<=0||
     word(p+0x16d0)!=0x04200082u||word(p+0x16d4)!=0x08000000u||
-    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
+    (!balcony&&(word(p+0x560)!=0x3e3||
+        !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)))||
     !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     !arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0))return 0;
  return 1;
@@ -1800,8 +1802,30 @@ static int card_stun_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
     !card_stun_interval(enemy,p))return 0;
  const unsigned hp=half(p+0x54a),before=word(p+0x17ac),power=word(p+0x17b4);
  if(!hp||before>half(p+0x548))return 0;
- return power==12?before==hp+24u:
+ return power==12?(before==hp+24u||(!post&&before==hp&&half(p+0x17ca)==10&&
+    gh_enemy_entry_model_is_r103_balcony(enemy->motion.motion.b.model))):
     !post&&power==5&&(before==hp+5u||(before==hp&&half(p+0x17ca)==10));
+}
+
+/* The last update of 21A538 can leave 1600 with the short attack
+ * still bound. 20C8D8 replaces the action again before stun and impact.
+ * Recover the interrupted branch from the registered C1 and its sample. */
+static int balcony_heat_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p,int post)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned action=word(p+0x2f4),flags=half(p+0x3ac),status=word(p+0x16d4);
+ const unsigned hp=half(p+0x54a),before=word(p+0x17ac),power=word(p+0x17b4);
+ if(p[0x17b8]!=2||p[0x622]||p[0x17c3]>1||!owned_reaction_invocation(enemy)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||!hp||before>half(p+0x548)||
+    !card_behavior(p,0x04200002u)||(status&~0x400u)!=0x08000000u||(flags&0x12cu)||
+    (post&&(action!=0x101u||power!=12||before!=hp+24u)))return 0;
+ if((post||action==0x11500u||action==0x1600u)&&md0_attack_sample(m,p,0x11500,0,flags))return 1;
+ if((post||action==0x14b00u)&&balcony_grab_interrupt(m,p))return 1;
+ /* A second kick can interrupt 24E330. 20A5DC saves the current
+  * HP again inside Take, after the pre-hit ledger has been checked. */
+ return (post||action==0x10101u)&&status==0x08000000u&&power==12&&
+    (before==hp+24u||(!post&&before==hp&&half(p+0x17ca)==10))&&
+    front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
 }
 
 static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uint8_t *p,enum card_sample_role role)
@@ -1816,6 +1840,8 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
        (power==12||power==24)&&(previous==half(p+0x54a)+power||
        (previous==half(p+0x54a)&&half(p+0x17ca)==10));
  }
+ if(enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]&&gh_enemy_entry_model_is_r103_balcony(m->b.model))
+    return role!=CARD_COUNTER&&balcony_heat_kick_sample(enemy,p,post);
  if(word(p+0x560)!=0x3e3||p[0x17b8]!=2||p[0x622]||!owned_reaction_invocation(enemy)||
     !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
@@ -3342,6 +3368,9 @@ gh_actor_motion_status gh_enemy202_damage_0028fb88(
          !r103_arena_em0a(enemy,view->bytes)&&!r103_boss_player_strike_target(enemy,view->bytes)&&
          !(power==5&&word(view->bytes+0x564)==0x227&&gh_enemy_entry_model_is_r103_balcony(
            &enemy->entry.initialize.model.model)&&registered_default_heat_activation(enemy,player))&&
+         !(power==12&&enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]&&
+           gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)&&
+           gh_enemy_em27_triangle_take(enemy,view->bytes))&&
          !(balcony_player_strike(enemy,player)&&power==(int32_t)(word(enemy->hitareas.units[0].bytes+0x4c)*
              ((half(view->bytes+0x3ac)&0x100u)?2u:1u)))&&
          !r104_player_punch(enemy,view->bytes,7)&&
@@ -6914,8 +6943,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
     const int stun_kick=triangle&&dependency==0x227&&rank==5&&card_stun_kick(enemy,p,0);
+    const int balcony_heat_kick=triangle&&dependency==0x227&&body->state->heat[0x10]&&
+        gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
+    /* 20A800 adds 20. Do not start this Take if the next operation
+     * would require an unverified 26ECD0 pressure sound. */
+    if(balcony_heat_kick&&call->phase<5&&(rank!=5||word(p+0x16e8)>(call->phase<3?180u:200u)))
+        return stop(frontier,0x20a178);
     const int card_triangle=triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
+         balcony_heat_kick||
          ((rank==3||rank==5)&&street_card_owner(&enemy->entry.initialize.model.model)&&
           (!body->state->heat[0x10]||(rank==5&&(word(p+0x2f4)==0x11500||
            word(p+0x2f4)==0x11600||word(p+0x2f4)==0x10101)))))&&

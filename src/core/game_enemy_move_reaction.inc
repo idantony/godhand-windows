@@ -932,7 +932,7 @@ static int registered_em27_stun_owner(const gh_enemy202_move *s,const uint8_t *p
  const uint32_t loss=word(p+0x17ac)-half(p+0x54a);
  const uint32_t power=word(p+0x17b4);
  if(balcony){
-    if((power!=12&&power!=24)||loss!=power)return 0;
+    if((power!=12&&power!=24)||(loss!=power&&!heated_kick_loss(p)))return 0;
  }else if(power==12){
     if(loss!=12&&!(loss==24&&word(p+0x560)==0x3e3))return 0;
  }else if(card_front_stun_hit(s,p)){
@@ -986,7 +986,7 @@ static int registered_card_stun_opening(const gh_enemy202_move *s,const uint8_t 
 
 static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p)
 {
- const int balcony=word(p+0x17b4)==5&&registered_balcony_unarmed(s,p);
+ const int balcony=(word(p+0x17b4)==5||heated_kick_loss(p))&&registered_balcony_unarmed(s,p);
  if(!s->enemy||!positive_hp(p)||half(p+0x2f4)!=0x0101||p[0x2f6]>1||p[0x2f7]||
     (word(p+0x17b4)!=12&&word(p+0x17b4)!=5)||
     (!balcony&&!registered_unarmed16_owner(s,p))||s->runtime.motion!=&s->enemy->motion.motion||
@@ -998,8 +998,8 @@ static int registered_em27_front_kick(const gh_enemy202_move *s,const uint8_t *p
  const uint32_t loss=word(p+0x17ac)-half(p+0x54a);
  if(loss!=word(p+0x17b4)&&!(loss==24&&word(p+0x17b4)==12&&!p[0x622]&&
     (p[0x2f6]||s->enemy->entry.b.init->heat[0x10]==1)&&
-    word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(
-        s->runtime.motion->b.model,&s->enemy->entry.object.view)))return 0;
+    (balcony||(word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(
+        s->runtime.motion->b.model,&s->enemy->entry.object.view)))))return 0;
  if(!p[0x2f6]){
     const gh_title_player_view *source=NULL;
     return (word(p+0x17b4)==5?(gh_enemy_heat_exhaustion_post(s->enemy,p,s->player)||

@@ -4639,6 +4639,16 @@ static int registered_balcony_unarmed(const gh_enemy202_move *s,const uint8_t *p
     !s->enemy->timers.room_weapon_stage;
 }
 
+/* 28FCB0 leaves 12 in 17B4 while removing 24 HP. Check the
+ * committed loss after the Give and even the Heat timer have expired.
+ * Callers separately authenticate the current actor and motion. */
+static int heated_kick_loss(const uint8_t *p)
+{
+ const unsigned hp=half(p+0x54a);
+ return hp&&!p[0x622]&&word(p+0x17b4)==12&&word(p+0x17ac)==hp+24u&&
+    word(p+0x17ac)<=half(p+0x548);
+}
+
 /* Raw227 retains its factory-selected MD0 after a real room-weapon
  * release. Original439E54 selects234DE0 and the default short catch. */
 static int registered_exchanged_grab_owner(const gh_enemy202_move *s,const uint8_t *p)
@@ -5443,7 +5453,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int balcony_front=s->pending_ai_pc==0x24da80&&s->state1_phase==22&&
         word(p+0x2f4)==0x10101&&p[0x17c3]<=1&&registered_balcony_unarmed(s,p)&&
         (word(p+0x17b4)==5||word(p+0x17b4)==12||word(p+0x17b4)==24)&&positive_hp(p)&&
-        word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
+        (word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)||
+         heated_kick_loss(p))&&
         (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
         completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&completed_interval_sample(s->runtime.motion,p,1);
     const int balcony_rear=s->state1_phase==37&&(word(p+0x2f4)==0x30101||

@@ -1326,7 +1326,10 @@ int main(int argc,char **argv)
         p[0x1650]=10;
         CHECK(!balcony_strike_ledger(owner,init,actor));
         for(unsigned mirror=0;mirror<2;mirror++){
-            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8));
+            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,stamp==8?0x150:0x50c));
+            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,stamp==8?0x2e8:0x2e0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,0x5f0));
             CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x2e0,0,1));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,1));

@@ -298,8 +298,9 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const int critical=hp&&power==24&&(before==hp+24||before==hp+48);
     /* 28FCB0 doubles the HP loss during Heat. The power in 17B4
      * survives release even when the player has since left Heat. */
-    const int heated=power==12&&hp&&before==hp+24&&word(p+0x560)==0x3e3&&
-        !p[0x622]&&gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view);
+    const int heated=heated_kick_loss(p)&&
+        (registered_balcony_unarmed(s,p)||(word(p+0x560)==0x3e3&&
+         gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)));
     const int follow=lethal||(power==12&&before==hp+12)||heated;
     if(before>half(p+0x548)||(!critical&&!follow))return 0;
     const int selected=s->pending_ai_pc==0x253de8&&s->state1_phase>=11&&!p[0x2f6]&&

@@ -704,6 +704,15 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
    return 0;
   }
  }
+ /* 2581FC and 25886C retain 276468's side while entering and
+  * leaving stun. Both rows use the deferred EM04's own MD0. */
+ if(md0&&p[0x17c3]==1&&half(p+0x2f4)==0xf01&&!p[0x2f7]&&!rd(p+0x6ec)&&
+    gh_enemy_entry_model_is_r103_balcony(b->model)&&!b->borrowed_resource_owner&&
+    !b->borrowed_resource_entry&&!b->borrowed_resource_handle&&!b->borrowed_resource_pools&&
+    !b->borrowed_resource_snapshot_known&&((!p[0x2f6]&&blend==3)||(p[0x2f6]==8&&blend==10))){
+  const size_t row=p[0x2f6]?0x98:0x5f0;
+  return span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
  if(md0&&p[0x17c3]==1&&half(p+0x2f4)==0x6900&&p[0x2f7]<=1&&!rd(p+0x6ec)&&
     ((!p[0x2f6]&&blend==3)||(p[0x2f6]==2&&blend==10))){
   const size_t row=p[0x2f6]?0x3a4u:0x39cu;
