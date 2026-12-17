@@ -1553,7 +1553,8 @@ static int md0_attack_sample(const gh_actor_motion *m,const uint8_t *p,
     unsigned variant;
     const gh_em27_short_attack *r=gh_em27_short_pair(m->b.resource,m->b.resource_bytes,
         m->motion.offset,m->sequence_offset,&variant);
-    if(r&&(!variant||gh_enemy_entry_model_is_r103_balcony(m->b.model))&&
+    if(r&&(!variant||gh_enemy_entry_model_is_r103_balcony(m->b.model)||
+       (street_card_owner(m->b.model)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]))&&
        m->motion.frames==r->frames&&arena_motion_sample_pair(m,p,r->row,
        r->row+4u+4u*variant,10,m->flags,r->intervals,flags))return 1;
     if(arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,flags))return 1;
@@ -1800,6 +1801,25 @@ static int street_high_attack_sample(const gh_actor_motion *m,const uint8_t *p,u
     arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,flags);
 }
 
+/* 234DE0 retains the same grab during Take. The reaction or
+ * 20D398 refund can clear the brace before Move checks it again. */
+static int street_grab_sample(const gh_actor_motion *m,const uint8_t *p,int post)
+{
+ return street_card_owner(m->b.model)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    card_behavior(p,0x04200002u)&&(word(p+0x16d4)==0x08000400u||(post&&word(p+0x16d4)==0x08000000u))&&
+    (balcony_grab_interrupt(m,p)||balcony_grab_critical(m,p));
+}
+
+/* 21FD50 can still own an active Give when 20A4CC doubles the
+ * interruption. Preserve the same sample through CORE01 and 253DE8. */
+static int street_active_combo(const gh_actor_motion *m,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ return card_behavior(p,0x04300002u)&&word(p+0x16d4)==0x08000000u&&
+    (flags&0x100u)&&(flags&3u)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    street_high_attack_sample(m,p,flags);
+}
+
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
  /* 271D5C requests CORE 01 while the interrupted attack is still
@@ -1836,12 +1856,13 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  if(word(p+0x2f4)==0x101u)return word(p+0x560)==0x3e3&&(half(p+0x3ac)&0x100u)&&em27_activation_post(model);
  if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
     (gh_enemy_entry_has_exchange_item(entry)&&entry->b.init->heat[0x10])||p[0x622]||word(p+0x6ec)||
-    !card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
+    (!card_behavior(p,0x04200002u)&&!street_active_combo(m,p))||(word(p+0x16d4)&~0x400u)!=0x08000000u||
     !half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
     !(half(p+0x3ac)&0x100u)||!registered_reaction_invocation(entry,m,2u)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
- return md0_attack_sample(m,p,0,1,half(p+0x3ac))||street_high_attack_sample(m,p,half(p+0x3ac));
+ return md0_attack_sample(m,p,0,1,half(p+0x3ac))||street_high_attack_sample(m,p,half(p+0x3ac))||
+    street_grab_sample(m,p,1);
 }
 
 /* 253F04/254080 retain 5E0/5E8, even across another Give12. The
@@ -2040,9 +2061,13 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     return em27_stride_sample(m,p,action,post);
  }
  const int approach=word(p+0x16d0)==0x04000002u&&!word(p+0x16d4);
+ if((post||action==0x14b00u)&&street_grab_sample(m,p,post))return 1;
+ if((post||action==0x11600u)&&street_active_combo(m,p))return 1;
  if(!approach&&(!card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
  if((post||action==0x10101u)&&(approach||word(p+0x16d4)==0x08000000u)&&word(p+0x17b4)==12&&
-    half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&front_recoil_sample(m,p,flags)){
+    half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+    (front_recoil_sample(m,p,flags)||(!approach&&street_card_owner(m->b.model)&&p[0x17c3]==1&&
+      !word(p+0x6ec)&&front_recoil_pair_flags(m,p,0x2e0,flags,2)))){
     /* Heat can expire during 24E330. Retain the preceding hit's loss
      * separately from the power of this Take. 20A5DC snapshots HP again
      * immediately before its nested 28FB88 call. */

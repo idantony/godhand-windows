@@ -160,11 +160,14 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
  static const unsigned rows[]={0x12c,0x144,0x150,0x18c,0x19c,0x1ac,0x21c,0x6b8,0x138};
  const unsigned fixed=sizeof(cases)/sizeof(*cases);
  unsigned covered=0,expanded=0,pickup_samples=0;
- const unsigned pickup_group=1+sizeof(rows)/sizeof(*rows);
+ /* Exercise the second C1 on all seven ordinary 21A538 choices. */
+ const unsigned row_count=sizeof(rows)/sizeof(*rows);
+ const unsigned pickup_group=1+row_count+7;
  for(unsigned group=0;group<=pickup_group;group++){
   const int pickup=group==pickup_group;
-  const unsigned attack=pickup?0xc0:group?rows[group-1]:0;
-  const unsigned sequence=attack+(pickup||attack==0x6b8?8:4);
+  const int alternate=group>row_count&&!pickup;
+  const unsigned attack=pickup?0xc0:group?rows[(group-1)%row_count]:0;
+  const unsigned sequence=attack+(alternate||pickup||attack==0x6b8?8:4);
   uint16_t timeline[256]={0};unsigned frames=fixed;
   if(group){
    frames=test_attack_intervals(resource.bytes,resource.file_extent,attack,sequence,
@@ -173,8 +176,9 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
    if(pickup)C(frames==36&&word(resource.bytes+0xc0)==0x183240&&
       word(resource.bytes+0xc8)==0x184800&&word(resource.bytes+0xc4)!=0x184800);
   }
-  for(unsigned variant=0;variant<(pickup?2u:group?4u:1u);variant++)for(unsigned tick=0;tick<frames+pickup;tick++){
+  for(unsigned variant=0;variant<(pickup||!group?2u:4u);variant++)for(unsigned tick=0;tick<frames+pickup;tick++){
    const unsigned i=group?fixed:tick,mirror=variant&1,dim=variant>>1;
+   if(!group&&mirror&&cases[i].action!=0x10101u)continue;
    const int fractional=pickup&&tick==frames;
    const unsigned frame=fractional?11:tick;
    const contact binding=group?(contact){pickup?0x11300:attack==0x138?0x11600:0x11500,
@@ -189,7 +193,7 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
    put(a+0x570,0xffff);a[0x17c3]=(uint8_t)mirror;put(a+0x5a8,0x3f800000u);
    gh_actor_motion_call bind={0};
    C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),
-     word(resource.bytes+row+(pickup||row==0x6b8?8:4)),0,recoil?2:row==0x1b8?5:10,2*mirror,1)&&
+     word(resource.bytes+row+(alternate||pickup||row==0x6b8?8:4)),0,recoil?2:row==0x1b8?5:10,2*mirror,1)&&
      !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
    put(a+0x560,0x3e3);put(a+0x548,0x01420142);put(a+0x54c,0);put(a+0x16d0,stride?0x04200402:0x04200002);
    put(a+0x16d4,stride||recoil||row==0x1b8?0x08000000:0x08000400);put(a+0x6ec,0);
@@ -208,6 +212,45 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
    }
    uint8_t baseline[sizeof(actor)];memcpy(baseline,a,sizeof(actor));const gh_actor_motion bound=*m;
 
+   /* Rank five can interrupt the last Give in 21FD50 or the grab
+    * before its counter. Verify retained SEQ instead of the next frame. */
+   if(group&&row==0x138&&sample==55){
+    for(unsigned grab=0;grab<2;grab++){
+     *m=bound;memcpy(a,baseline,sizeof(actor));m->sequence_valid=0;
+     put(a+0x2f4,grab?0x14b00:0x11600);const unsigned base=grab?0x50c:0x138;
+     gh_actor_motion_call next={0};
+     C(!gh_actor_motion_call_open_parameters_002a8578(&next,m,&m->b,word(resource.bytes+base),
+       word(resource.bytes+base+(grab&&!mirror?4:8)),0,10,2*mirror,1)&&
+       !gh_actor_motion_call_step_002a8578(&next)&&next.complete);
+     put(a+0x548,(274u<<16)|322u);put(a+0x17ac,298);put(a+0x17b4,24);
+     put(a+0x16d0,(grab?0x4200002u:0x4300002u)|(dim?0x800u:0));
+     put(a+0x16d4,grab?0x08000400u:0x08000000u);
+     put(a+0x3ac,grab?0x900u:0x9c2u);m->sequence_time=grab?22.5f:55.20002f;
+     memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){grab?24.0f:56.40002f},4);
+     memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);put(player->bytes+0x15f4,0x520);
+     init->random=direct;
+     const gh_game_mt prior=init->random;
+     for(unsigned bad=0;bad<4;bad++){
+      const gh_actor_motion keep=*m;const uint32_t flags0=word(a+0x3ac);
+      if(!bad)m->original_call.release_previous=0;
+      if(bad==1)put(a+0x3ac,flags0^2);
+      if(bad==2)m->original_call.candidate_offset+=4;
+      gh_enemy202_hit_call hit={0};
+      const int result=gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc);
+      if(bad<3)C(result&&!hit.phase&&(word(a+0x548)>>16)==274);
+      else{
+       if(result)fprintf(stderr,"STREET_INTERRUPT grab%u dim%u side%u pc%X stage%u\n",grab,dim,mirror,pc,hit.phase);
+       C(!result&&hit.reacted&&(word(a+0x548)>>16)==250&&word(a+0x2f4)==0x701);
+       C(gh_enemy_em27_critical_post(m->b.model));
+       put(a+0x16d4,0x08000000);C(gh_enemy_em27_critical_post(m->b.model));
+       put(a+0x17ac,273);C(!gh_enemy_em27_critical_post(m->b.model));
+      }
+      C(!memcmp(&prior,&init->random,sizeof(prior)));
+      *m=keep;put(a+0x3ac,flags0);
+     }
+    }
+    *m=bound;memcpy(a,baseline,sizeof(actor));
+   }
    if(group&&row==0x150&&sample==20){
     for(unsigned fault=0;fault<(dim?5u:3u);fault++){
      if(!fault)a[0x17c3]^=1;
