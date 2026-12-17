@@ -1259,7 +1259,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      !gh_hitarea_object_actor(b->take_object,&deflect_owner)&&deflect_owner==&b->player->view;
    const int arena_deflect=deflect_ledger&&source_kind==0x204;
    const gh_actor_model *deflect_source=unarmed;
-   if(!deflect_source&&deflect_ledger&&source_kind==0x202&&(dependency==0x203||dependency==0x202))
+   if(!deflect_source&&deflect_ledger&&source_kind==0x202&&
+      (dependency==0x203||dependency==0x202||dependency==0x227))
     deflect_source=gh_enemy_ems_equipped_deflect_model(b->enemies,source);
    if(arena_deflect&&dependency==0x203)
     deflect_source=gh_enemy_ems_r103_md1_deflect_model(b->enemies,source);
@@ -1561,12 +1562,21 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 233738 publishes the same two OM363 Take rows for these armed cEm00 actors. */
    const int single_om363=b->work->room==0x100&&dependency==0x202&&stamp==18?9:
      b->work->room==0x102&&dependency==0x200&&stamp==3?1:0;
-   const int armed47=single_om363&&source->size>0x1650&&
-     source->bytes[0x1650]==single_om363&&half(source->bytes+0x2f4)==0x4700&&
+   const gh_actor_model *sweep=dependency==0x227&&source_kind==0x202&&
+     !override_bank&&cue==0x142&&w(take+0x60)==3&&half(take+0x46)==s->pending_damage_kind&&
+     take_power>0&&take_power<=INT32_MAX&&!residual&&take_power==(uint32_t)s->pending_damage?
+       gh_enemy_ems_om363_sweep_take_model(b->enemies,source,s->pending_damage_kind):NULL;
+   /* 260B30 applies attack multipliers before publishing the Take.
+    * Verify the raw sweep pair at the producer and use its committed
+    * power here, as for the combination below. */
+   const int registered_sweep=sweep&&sweep->work==b->work&&sweep->enemy_entry->b.init==b->init;
+   const int armed47=source->size>0x1650&&
+     (registered_sweep||(single_om363&&source->bytes[0x1650]==single_om363&&
+       ((s->pending_damage_kind==0x3b&&s->pending_damage==60)||
+        (s->pending_damage_kind==0x3a&&s->pending_damage==40))))&&
+     half(source->bytes+0x2f4)==0x4700&&
      source->bytes[0x2f6]==1&&!source->bytes[0x2f7]&&source->original_kind4ac==0x42c7f0&&
      w(source->bytes+0x4ac)==0x42c7f0&&
-     ((s->pending_damage_kind==0x3b&&s->pending_damage==60)||
-      (s->pending_damage_kind==0x3a&&s->pending_damage==40))&&
      !override_bank&&cue==0x142;
    /* 221E10 publishes a short hit and a fall on the two OM363 Give rows. */
    const int equipped_combo=dependency==0x202&&(b->work->room==0x100||b->work->room==0x102)&&

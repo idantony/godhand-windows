@@ -3,10 +3,101 @@
  * Pose/HP are explicit component inputs; Give/Take comes from real collision. */
 #include "registered_room363_drop_fixture.inc"
 #include "registered_room363_counter_fixture.inc"
-static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_actor_bindings *bindings,
+#include "game_enemy_counter_timer.h"
+
+static gh_actor_motion_status room363_counter_sound(void *context,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ unsigned *calls=context;
+ CHECK(!cue->bank&&cue->program==0x7c&&cue->actor&&cue->model&&cue->actor->bytes==cue->model->root.bytes);
+ if(!(*calls)++){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+/* Reuse the actual Square collision. Test 20D30C on a 21FD50 opening
+ * clip, including a suspended 274238 sound and the post-cue reset. */
+static int check_exchanged_room363_counter(gh_enemy_actor *enemy,gh_game_title_player *player,
+ gh_om_object *weapon)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_game_init_state *init=entry->b.init;
+ const gh_game_mt initial=init->random;
+ gh_actor_motion *motion=&enemy->motion.motion,old=*motion;
+ uint8_t *a=entry->object.view.bytes,*before=malloc(entry->object.view.size);
+ CHECK(before);memcpy(before,a,entry->object.view.size);
+ const uint8_t *r=entry->resource.bytes;
+ gh_actor_motion_call issue={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&issue,motion,&motion->b,
+    word(r+0x4c0),word(r+0x4c4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&issue));
+ memcpy(a+0x2f4,&(uint32_t){0x31600},4);
+ memcpy(a+0x16d0,&(uint32_t){0x04200002},4);memcpy(a+0x16d4,&(uint32_t){0x08000400},4);
+ memcpy(a+0x54a,&(uint16_t){307},2);memcpy(a+0x430,&(float){1},4);
+ memcpy(a+0x444,&(float){1},4);memcpy(a+0x3a8,&(float){1},4);
+ uint32_t pc=0,draw,delay;int ended=0;
+ motion->sequence_held_weapon=&weapon->view;
+ CHECK(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&motion->sequence_time==1&&!death_half(a+0x3ac));
+ motion->sequence_held_weapon=NULL;
+ a[0x17bf]=1;a[0x17c1]=1;
+ unsigned calls=0;
+ motion->b.sound=room363_counter_sound;motion->b.sound_context=&calls;
+ gh_game_mt expected;
+ for(unsigned seed=1;;seed++){
+    CHECK(seed<1024);
+    gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if((draw&15)==3)continue;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if(draw&3)continue;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if(!(draw&3))break;
+ }
+ CHECK(!gh_enemy_counter_delay_00274238(GH_COUNTER_TIMER_EM27,2,&expected,&delay,&pc));
+ gh_enemy202_hit_call take={0};
+ int status=gh_enemy202_hit_0020a178(&take,enemy,&player->view,2,&pc);
+ if(pc!=0x2cba48)fprintf(stderr,"EM27 counter %u pc%X phase%u state%X MT%u/%u HP%u\n",
+  status,pc,take.phase,word(a+0x2f4),init->random.index,expected.index,death_half(a+0x54a));
+ CHECK(status&&pc==0x2cba48&&calls==1&&death_half(a+0x54a)==307&&word(a+0x17ac)==307&&
+   word(a+0x17b4)==4&&word(a+0x16e8)==5&&word(a+0x2f4)==0x1006900&&word(a+0x173c)==delay&&
+   !memcmp(&init->random,&expected,sizeof(expected)));
+ CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ CHECK(!gh_enemy202_hit_0020a178(&take,enemy,&player->view,2,&pc)&&!pc&&calls==2&&
+    take.phase==5&&!take.reacted&&a[0x17bf]==draw%3&&word(a+0x16e8)==5&&
+    !memcmp(&init->random,&expected,sizeof(expected)));
+ /* After the timer expires the same Square deflects through 20B1E8.
+  * Set the heading and advance the real 39C clip to sample 17. */
+ gh_actor_motion_call guard={0};
+ memcpy(a+0x16d4,&(uint32_t){0x08000000},4);
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&guard,motion,&motion->b,
+    word(r+0x39c),word(r+0x3a0),0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&guard));
+ memcpy(a+0x2f4,&(uint32_t){0x1016900},4);memcpy(a+0x16d0,&(uint32_t){0x04202402},4);
+ memset(a+0x173c,0,4);memset(a+0x54c,0,4);memset(a+0x104,0,4);
+ memcpy(a+0x430,&(float){17},4);memcpy(a+0x444,&(float){1},4);memcpy(a+0x3a8,&(float){1},4);
+ motion->sequence_held_weapon=&weapon->view;
+ CHECK(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+   !ended&&motion->sequence_time==17&&death_half(a+0x3ac)==0xc0);
+ motion->sequence_held_weapon=NULL;
+ float xyz[3],target[3];memcpy(xyz,player->view.alias_f0,12);memcpy(target,entry->object.view.alias_f0,12);
+ target[2]+=1;memcpy(player->view.alias_f0,target,12);
+ gh_enemy202_hit_call expired={0};
+ status=gh_enemy202_hit_0020a178(&expired,enemy,&player->view,2,&pc);
+ if(status)fprintf(stderr,"EM27 expired guard status%u pc%X phase%u state%X pressure%u\n",
+    status,pc,expired.phase,word(a+0x2f4),word(a+0x16e8));
+ CHECK(!status&&!pc&&expired.reacted&&expired.phase==5&&word(a+0x2f4)==0x6f00&&calls==2&&
+   word(a+0x16e8)==10&&death_half(a+0x54a)==307&&!memcmp(&init->random,&expected,sizeof(expected)));
+ memcpy(player->view.alias_f0,xyz,12);
+ init->random=initial;*motion=old;memcpy(a,before,entry->object.view.size);free(before);
+ return 0;
+}
+
+static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
 {
+ const unsigned exchanged=square_rank!=0;
+ const unsigned rank=exchanged?square_rank:1;
+ const uint32_t power=rank==2?6:exchanged?4:12;
+ const uint16_t program=square_rank==1?100:10;
  gh_enemy_actor_bindings b=*bindings;gh_game_init_state *init=b.entry.init;
  const uint16_t old_room=b.entry.work->room;const gh_game_mt saved_rng=init->random;
  uint8_t heat[sizeof(init->heat)],manager[sizeof(init->enemies)],saved_player[GH_TITLE_PLAYER_BYTES],saved_give[5][0x50];
@@ -78,10 +169,10 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
  const uint8_t *node,*center;gh_collision_pair_shape shape;CHECK(!gh_hitarea_node_at(body,0,&node,&shape)&&!gh_collision_pair_shape_position(&shape,&center));
  float xyz[3],matrix[16]={0};memcpy(xyz,center,12);xyz[1]-=.75f;for(unsigned i=0;i<4;i++)matrix[i*5]=1;
  memcpy(p+0x80,matrix,64);memcpy(p+0xb0,xyz,12);memcpy(player->view.alias_f0,xyz,12);memset(p+0x100,0,12);
- memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memcpy(p+0x5e8,&(uint32_t){exchanged?4:29},4);memset(p+0x5fc,0,4);memset(p+0x15f4,0,4);
+ memcpy(p+0x2f4,&(uint32_t){0x00010b00},4);memcpy(p+0x5e8,&(uint32_t){rank==2?13:exchanged?4:29},4);memset(p+0x5fc,0,4);memset(p+0x15f4,0,4);
  memcpy(p+0x3ac,&(uint16_t){exchanged?2:1},2);memcpy(p+0x1610,&(float){1},4);
- for(unsigned i=0;i<2;i++){memcpy(p+0x1660+4*i,&(uint32_t){1},4);memcpy(p+0x1668+4*i,&(uint32_t){exchanged?4:12},4);
-  memcpy(p+0x1670+4*i,&(uint32_t){exchanged?7:0x12},4);memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&(uint16_t){exchanged?100:10},2);}
+ for(unsigned i=0;i<2;i++){memcpy(p+0x1660+4*i,&(uint32_t){1},4);memcpy(p+0x1668+4*i,&power,4);
+  memcpy(p+0x1670+4*i,&(uint32_t){exchanged?7:0x12},4);memset(p+0x1678+4*i,0,4);memcpy(p+0x1680+2*i,&program,2);}
  memset(e+0x54c,0,4);CHECK(!gh_hitarea_object_set_active_001fd668(body,1,&pc)&&
   !gh_player_attack_hitarea_0010a438(&player->view,give,&pc)&&
   !gh_collision_pairs_step_002b9d58(b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc)&&
@@ -89,7 +180,7 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
  const gh_title_player_view *source=NULL;CHECK(!gh_hitarea_object_last_hit_actor(body,&source)&&source==&player->view&&
   !word(body->bytes+0x40)&&word(body->bytes+0x60)==3);
  if(exchanged){
-  CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==4&&death_half(body->bytes+0x44)==100);
+  CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program);
   memcpy(e+0x54a,&(uint16_t){322},2);memcpy(e+0x2f4,&(uint32_t){0x51600},4);
   memcpy(e+0x3ac,&(uint16_t){0x900},2);memset(e+0x17ca,0,2);memset(e+0x54c,0,4);
   memcpy(e+0x16d0,&(uint32_t){0x04200102},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
@@ -99,15 +190,17 @@ static int check_registered_room363_contact(unsigned exchanged,const gh_enemy_ac
   const gh_game_mt rng=init->random;
   gh_enemy202_hit_call take={0};
   const uint32_t handle=enemy->timers.room_weapon_handle;
+  memset(e+0x16e8,0,8);
+  if(rank==1)CHECK(!check_exchanged_room363_counter(enemy,player,weapon));
   enemy->timers.room_weapon_handle++;
-  status=gh_enemy202_hit_0020a178(&take,enemy,&player->view,1,&pc);
+  status=gh_enemy202_hit_0020a178(&take,enemy,&player->view,rank,&pc);
   fprintf(stderr,"EM27 Square rejected status%u pc%08X phase%u state%08X HP%u\n",status,pc,take.phase,word(e+0x2f4),death_half(e+0x54a));
-  CHECK(status&&pc==0x20a4e8&&take.phase==2&&death_half(e+0x54a)==322&&!memcmp(&init->random,&rng,sizeof(rng)));
+  CHECK(status&&pc==0x20a4e8&&take.phase==2&&death_half(e+0x54a)==322&&!word(e+0x16e8)&&!memcmp(&init->random,&rng,sizeof(rng)));
   enemy->timers.room_weapon_handle=handle;
-  status=gh_enemy202_hit_0020a178(&take,enemy,&player->view,1,&pc);
+  status=gh_enemy202_hit_0020a178(&take,enemy,&player->view,rank,&pc);
   fprintf(stderr,"EM27 Square Take status%u pc%08X phase%u state%08X HP%u\n",status,pc,take.phase,word(e+0x2f4),death_half(e+0x54a));
   CHECK(!status&&!pc&&take.phase==5&&take.reacted&&word(e+0x2f4)==0x101&&word(e+0x17ac)==322&&
-   word(e+0x17b4)==8&&death_half(e+0x54a)==314&&!memcmp(&init->random,&rng,sizeof(rng))&&
+   word(e+0x17b4)==2*power&&death_half(e+0x54a)==322-2*power&&word(e+0x16e8)==(rank==2?20u:0u)&&!memcmp(&init->random,&rng,sizeof(rng))&&
    gh_enemy_em27_room363_square_post(enemy,e,&player->view));
   for(unsigned bad=0;bad<6;bad++){
    const gh_actor_motion_invocation orig=actual->original_call;
@@ -320,8 +413,8 @@ static int check_registered_room363_triangle(const gh_enemy_actor_bindings *bind
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,gh_disc *disc)
 {
- for(unsigned exchanged=0;exchanged<2;exchanged++)
-  CHECK(!check_registered_room363_contact(exchanged,bindings,player,give,ledger,lb,elf,elf_size,disc));
+ for(unsigned rank=0;rank<=2;rank++)
+  CHECK(!check_registered_room363_contact(rank,bindings,player,give,ledger,lb,elf,elf_size,disc));
  const int drop_old_round=fegetround();const int drop_modes[]={FE_TONEAREST,FE_TOWARDZERO,FE_UPWARD,FE_DOWNWARD};
  for(unsigned mode=0;mode<4;mode++){CHECK(!fesetround(drop_modes[mode]));
   CHECK(!check_registered_room363_drop(bindings,player,give,ledger,lb,elf,elf_size,disc)&&fegetround()==drop_modes[mode]);}

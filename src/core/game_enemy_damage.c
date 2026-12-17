@@ -1218,12 +1218,19 @@ static int card_behavior(const uint8_t *p,unsigned expected)
 
 /* Runtime EM27 has the same 23B074 guard on both sides of timer expiry.
  * The outgoing +430 cursor can have moved beyond the sampled flags. */
+static int registered_room363_guard(const gh_enemy_actor *enemy)
+{
+ const gh_actor_model *model=&enemy->entry.initialize.model.model;
+ const gh_om_object *object=gh_enemy_timers_room_weapon(&enemy->timers);
+ return object&&gh_registered_em27_room363(model,NULL)==object&&model->motion_owner==&enemy->motion.motion;
+}
+
 static int r105_counter_clip(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  return card_behavior(p,0x04202402u)&&word(p+0x16d4)==0x08000000u&&
     p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
-    isfinite(number(p+0x173c))&&gh_enemy_entry_model_is_r105_em27(m->b.model)&&
+    isfinite(number(p+0x173c))&&(gh_enemy_entry_model_is_r105_em27(m->b.model)||registered_room363_guard(enemy))&&
     owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
 }
 
@@ -2102,6 +2109,26 @@ static int registered_363_swing_sample(const gh_enemy_entry *entry,
  const unsigned flags=half(p+0x3ac);
  return arena_motion_sample_flags(m,p,0x474,3,m->flags,3,flags)||
         arena_motion_sample_flags(m,p,0x4a4,3,m->flags,4,flags);
+}
+
+/* 233738's swing and the opening 21FD50 row can both retain
+ * 16D4:400. Authenticate the issued motion and the actual room object
+ * before 20A7D0 adds pressure, even on an eventual counter refund. */
+static int room363_ordinary_square(const gh_enemy_actor *enemy,const uint8_t *p,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const unsigned state=word(p+0x2f4);
+ if(!registered_player_take(enemy,body,player,0x202)||!square_combo_packet(body))return 0;
+ const gh_actor_model *model=&enemy->entry.initialize.model.model;
+ const gh_actor_motion *motion=&enemy->motion.motion;
+ const gh_om_object *weapon=gh_enemy_timers_room_weapon(&enemy->timers);
+ if(!weapon||weapon!=gh_registered_em27_room363(model,NULL)||model->motion_owner!=motion||
+    !(motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames))return 0;
+ if(state==0x10101)return word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&
+    owned_reaction_invocation_flags(enemy,2)&&front_recoil_pair_flags(motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]);
+ if((state!=0x14700&&state!=0x31600)||word(p+0x16d4)!=0x08000400||(half(p+0x3ac)&~0x810u))return 0;
+ return state==0x14700?registered_363_swing_sample(&enemy->entry,motion,p):
+    motion->blend_frames==5&&gh_om363_combo_motion_matches(model);
 }
 
 /* 2338DC/233A80 and 21FD50 use the same OM363 attachment. The
@@ -7139,7 +7166,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
         registered_player_ledger(enemy,body,player)&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)&&
         isfinite(number(p+0x760))&&isfinite(number(p+0x5a8));
-    const int expired_em27=dependency==0x227&&(rank==1||r105_second_rank)&&effect==7&&
+    const int armed_guard=rank==2&&dependency==0x227&&effect==7&&registered_room363_guard(enemy)&&
+        registered_player_take(enemy,body,player,0x202)&&isfinite(number(p+0x760))&&isfinite(number(p+0x5a8));
+    const int expired_em27=dependency==0x227&&(rank==1||r105_second_rank||armed_guard)&&effect==7&&
         r105_expired_counter_take(enemy,p,body,player,0);
     const int ordinary_counter_retake=(rank2_counter_retake||(opening_square_contact&&opening_move==0x01016900u)||
         (rank==1&&(r103_md1_counter_retake(enemy,body,player)||registered_default_counter_owner(enemy,body,player)||
@@ -7252,9 +7281,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
         registered_r103_md2_take_owner(enemy,body,player)&&
         arena_motion_sample(&enemy->motion.motion,p,0x8f0,10,4,0x800);
-    /* EM04/MD0 keeps selector 2 after TXE0. At rank 3 both 07 and
-     * 12 use the common 20A7D0 threshold and 20CEC4 low-four-bit draw. */
-    const int selector_two_pressure=balcony_strike||r105_pressure||(em27_guard&&(rank==3||rank==5))||card_triangle||card_turn||
+    /* 20A4E8 gives ranks one and two the same Heat. 20A7D0 starts
+     * adding pressure for selector two at rank two, after doubling. */
+    const int swing_square=effect==7&&source==player&&(rank==1||rank==2)&&
+        exchanged_363_square(enemy,p,player,0);
+    const int room_swing=rank==2&&effect==7&&room363_ordinary_square(enemy,p,body,player);
+    /* EM04/MD0 keeps selector 2 after TXE0. Give07 and Give12 share
+     * the 20A7D0 threshold and 20CEC4 low-four-bit draw. */
+    const int selector_two_pressure=(armed_guard&&expired_em27)||room_swing||swing_square||
+        balcony_strike||r105_pressure||(em27_guard&&(rank==3||rank==5))||card_triangle||card_turn||
         card_exhaustion||em27_activation||(effect==7&&registered_card_square_motion(enemy,p));
     const int balcony_fall=balcony_strike&&card_triangle&&word(p+0x2f4)==0x10701u&&
         half(p+0x3ac)==4&&registered_card_fall_interval(enemy,p);
@@ -7605,7 +7640,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * EM00 versus EM03 or the current attack row.  Keep the same live
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
-        const int armed_square=effect==7&&rank==1&&source==player&&em27_punch&&exchanged_363_square(enemy,p,player,0);
+        const int armed_square=em27_punch&&swing_square;
         const int balcony_combo=balcony_strike&&amplified_triangle&&owned_reaction_invocation(enemy)&&
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
@@ -8442,7 +8477,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     owned_reaction_invocation(enemy)&&front_recoil_pair_flags(&enemy->motion.motion,p,
                         0x2e0,kick_flags,enemy->motion.motion.flags);
                 const int balcony_counter=balcony_strike&&balcony_counter_source(enemy,player,effect,kick_flags);
-                const int em27_counter=r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
+                const int em27_counter=room_swing||r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
                     balcony_counter||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||em27_counter||r104_counter;

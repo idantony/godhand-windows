@@ -188,7 +188,7 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
     p[0x1650]==9&&(p[0x2f5]==0x16||p[0x2f5]==0x47);
  const int r102=s->b.work->room==0x102&&dependency==0x200&&stamp==3&&
     p[0x1650]==1&&(p[0x2f5]==0x16||p[0x2f5]==0x47);
- const int exchanged=s->b.work->room==0x102&&p[0x2f5]==0x16&&
+ const int exchanged=s->b.work->room==0x102&&(p[0x2f5]==0x16||p[0x2f5]==0x47)&&
     gh_registered_em27_room363(s->b.model,weapon);
  /* 44C974 -> 2C8614. In the equipped combination and both sweep
   * variants, the registered 362 rows carry 113 or 114, never 111. */

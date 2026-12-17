@@ -107,7 +107,7 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *owner,con
 static uint32_t object_word(const uint8_t *);
 /* Authenticate the actual published ledger source, without container casts.
  * Live AI parameters may already differ from the Give committed to Take. */
-static const gh_enemy_actor *registered_take_actor(
+static const gh_enemy_actor *entered_take_actor(
     const gh_enemy_ems *owner, const gh_title_player_view *view, unsigned kind)
 {
     if (!owner || !view) return NULL;
@@ -122,12 +122,17 @@ static const gh_enemy_actor *registered_take_actor(
             !gh_enemy_entry_model_is_registered(model) ||
             model->enemy_entry != &enemy->entry ||
             enemy->entry.request.object_kind != kind ||
-            object_word(p+0x6ec) ||
-            enemy->timers.room_weapon_handle ||
-            enemy->timers.room_weapon_stage) return NULL;
+            object_word(p+0x6ec)) return NULL;
         return enemy;
     }
     return NULL;
+}
+
+static const gh_enemy_actor *registered_take_actor(
+    const gh_enemy_ems *owner,const gh_title_player_view *view,unsigned kind)
+{
+    const gh_enemy_actor *enemy=entered_take_actor(owner,view,kind);
+    return enemy&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage?enemy:NULL;
 }
 
 static const gh_enemy_actor *registered_unarmed_take_actor(
@@ -142,8 +147,17 @@ static const gh_enemy_actor *registered_unarmed_take_actor(
 const gh_actor_model *gh_enemy_ems_equipped_deflect_model(
     const gh_enemy_ems *owner,const gh_title_player_view *view)
 {
-    const gh_enemy_actor *enemy=registered_take_actor(owner,view,0x202);
+    const gh_enemy_actor *enemy=entered_take_actor(owner,view,0x202);
     if(!enemy)return NULL;
+    if(enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage){
+        /* 23DB24 publishes Give49 from the actor. Its 26AB20 pickup
+         * remains attached through the 3BC deflection. */
+        const gh_actor_model *model=&enemy->entry.initialize.model.model;
+        const gh_om_object *child=gh_enemy_timers_room_weapon(&enemy->timers);
+        return !enemy->timers.held&&child&&model->motion_owner==&enemy->motion.motion&&
+            gh_registered_em27_room363(model,&child->view)==child&&
+            gh_actor_motion_bound_deflect(&enemy->motion.motion,0x3bc)?model:NULL;
+    }
     const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
     return enemy->entry.initialize.model.model.motion_owner==&enemy->motion.motion&&
         gh_registered_equipped_deflect(&enemy->entry,&enemy->motion.motion,held)?
@@ -170,6 +184,17 @@ const gh_actor_model *gh_enemy_ems_r103_md1_deflect_model(
 }
 
 static int actor_registered(const gh_enemy_ems *,const ems_entry *);
+
+const gh_actor_model *gh_enemy_ems_om363_sweep_take_model(const gh_enemy_ems *owner,
+    const gh_title_player_view *view,unsigned kind)
+{
+ const gh_enemy_actor *enemy=entered_take_actor(owner,view,0x202);
+ if(!enemy||enemy->timers.held)return NULL;
+ const gh_actor_model *model=&enemy->entry.initialize.model.model;
+ const gh_om_object *child=gh_enemy_timers_room_weapon(&enemy->timers);
+ return child&&model->motion_owner==&enemy->motion.motion&&
+    gh_registered_em27_room363(model,&child->view)==child&&gh_om363_sweep_give_matches(model,kind)?model:NULL;
+}
 
 const gh_actor_model *gh_enemy_ems_om363_combo_take_model(const gh_enemy_ems *owner,
     const gh_title_player_view *view,unsigned kind)

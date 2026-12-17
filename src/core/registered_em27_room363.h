@@ -252,7 +252,7 @@ static inline const gh_om_object *gh_registered_em27_home363(const gh_actor_mode
     gh_pickup_word(parent->root.bytes+0x6ec))return NULL;
  return gh_registered_em27_room363_mode(parent,requested,6);
 }
-static inline int gh_om363_combo_motion_matches(const gh_actor_model *model)
+static inline int gh_om363_issued_motion(const gh_actor_model *model)
 {
  if(!model||!model->motion_owner||!model->root.bytes||model->root.size<=0x17c3||
     !model->motion_owner->b.resource)return 0;
@@ -262,6 +262,32 @@ static inline int gh_om363_combo_motion_matches(const gh_actor_model *model)
     c->resource!=m->b.resource||c->resource_bytes!=m->b.resource_bytes||c->motion_offset!=m->motion.offset||
     c->candidate_offset!=m->sequence_offset||c->start_frame_bits||m->start_frame_bits||c->release_previous!=1||
     c->blend_frames!=m->blend_frames||c->flags!=m->flags||m->flags!=(model->root.bytes[0x17c3]?2u:0u))return 0;
+ return 1;
+}
+
+/* 23387C writes identical Give rows on the two sides. A 474 sweep
+ * publishes 3B/60 and 4A4 publishes 3A/40, both with cue 142. */
+static inline int gh_om363_sweep_give_matches(const gh_actor_model *model,unsigned kind)
+{
+ if((kind!=0x3a&&kind!=0x3b)||!gh_om363_issued_motion(model)||model->root.size<0x1896)return 0;
+ const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;
+ const unsigned offset=kind==0x3b?0x474:0x4a4;
+ if(gh_pickup_word(p+0x2f4)!=0x14700||gh_pickup_word(p+0x6ec)||m->blend_frames!=3||
+    m->b.resource_bytes<offset+8||m->motion.offset!=gh_pickup_word(m->b.resource+offset)||
+    m->sequence_offset!=gh_pickup_word(m->b.resource+offset+4))return 0;
+ for(unsigned i=0;i<2;i++){
+    const uint8_t *row=p+0x1870+0x14*i;
+    if(gh_pickup_word(row)!=0x12||gh_pickup_word(row+4)!=(kind==0x3b?60u:40u)||
+       gh_pickup_word(row+8)!=kind||gh_pickup_word(row+12)||row[16]!=0x42||row[17]!=1)return 0;
+ }
+ return 1;
+}
+
+static inline int gh_om363_combo_motion_matches(const gh_actor_model *model)
+{
+ if(!gh_om363_issued_motion(model))return 0;
+ const gh_actor_motion *m=model->motion_owner;
  const uint8_t *r=m->b.resource;
  return m->b.resource_bytes>=0x4e8&&
   ((m->blend_frames==5&&m->motion.offset==gh_pickup_word(r+0x4c0)&&

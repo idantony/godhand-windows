@@ -3115,6 +3115,7 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t
 static int registered_motion(const gh_enemy_move_actor *);
 static int registered_exchanged_pickup_owner(const gh_enemy202_move *,const uint8_t *);
 static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
+static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int balcony_attack_sample(const gh_enemy202_move *,const uint8_t *);
@@ -4470,6 +4471,12 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
               p[0x2f6]==1&&p[0x2f7]<=1&&
               completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&
               (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4)))||
+             /* 24DA80 can reselect at recovery with the issued 2E0/2E8
+              * stun still bound. The attack motion was already replaced. */
+             (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em27_strong_front(s,p))||
+             (s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
+              half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&
+              bound_recovery_row(s,0x39c)&&completed_registered_motion_call(s,0,3,2u*p[0x17c3]))||
              gh_registered_em27_room363_attack_motion(&enemy->entry.initialize.model.model));
         if(!stamp18&&!r101&&!r102&&!exchanged&&!registered_em02_equipped_choice(s,p))
             return stop(s,0x263560,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -9489,7 +9496,8 @@ static gh_actor_motion_status advance_substate69_0023afd8(gh_enemy202_move *s,ui
     const int exchanged_counter=!devil&&dependency==0x227&&half(p+0x2f4)==0x6900&&
         p[0x2f7]<=1&&p[0x2f6]<=3&&p[0x17c3]<=1&&
         registered_motion(&s->runtime)&&registered_own_motion_resource(s)&&
-        (gh_enemy_entry_model_is_r105_em27(motion->b.model)||registered_balcony_unarmed(s,p))&&
+        (gh_enemy_entry_model_is_r105_em27(motion->b.model)||registered_balcony_unarmed(s,p)||
+         (r102_armed_em27(enemy,p)&&registered_exchanged_pickup_owner(s,p)))&&
         !word(p+0x6ec)&&positive_hp(p)&&
         (!p[0x2f6]||(bound_recovery_row(s,p[0x2f6]==3?0x3a4:0x39c)&&
          completed_registered_motion_call(s,0,p[0x2f6]==3?10:3,p[0x17c3]?2:0)));
@@ -9790,7 +9798,7 @@ static int exchanged_deflect_sample(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
     if(p[0x17b9]!=2||!positive_hp(p)||!registered_motion(&s->runtime)||
-       !gh_enemy_entry_model_is_r105_em27(m->b.model)||!registered_own_motion_resource(s)||
+       !gh_enemy_entry_model_is_placed_em27(m->b.model)||!registered_own_motion_resource(s)||
        !gh_actor_motion_bound_deflect(m,0x3bc))return 0;
     return default_deflect_window(m,p);
 }
@@ -9801,11 +9809,13 @@ static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8
 {
     const float distance=number(word(p+0x618)),face=number(word(p+0x760));
     const unsigned level=heat_category(s);
-    const int exchanged=word(p+0x564)==0x227&&s->runtime.entry->b.work->room==0x105;
+    const int room_attached=r102_armed_em27(s->enemy,p)&&registered_exchanged_pickup_owner(s,p);
+    const int exchanged=word(p+0x564)==0x227&&(s->runtime.entry->b.work->room==0x105||room_attached);
     const int selector=exchanged?exchanged_deflect_sample(s,p):p[0x17b9]<=1;
     return (level==1||level==2)&&p[0x2f6]==1&&!p[0x2f7]&&selector&&
-        !word(p+0x6ec)&&(!s->enemy->timers.held||attached)&&!s->enemy->timers.room_weapon_handle&&
-        !s->enemy->timers.room_weapon_stage&&isfinite(distance)&&distance>=0&&
+        !word(p+0x6ec)&&(!s->enemy->timers.held||attached)&&
+        (room_attached||(!s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage))&&
+        isfinite(distance)&&distance>=0&&
         isfinite(face)&&face>=0&&face<=number(0x3fa78d36)&&
         (word(p+0x16d0)&0x200000u)&&(word(p+0x16d4)&0x08000000u)&&
         !(word(p+0x16d4)&0x10380u);
@@ -10077,7 +10087,8 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
         /* Matched23D7D0 always commits the original timer/26EE40 prefix,
          * then irand&3. For normal200..204, frontal selector0/1 makes
          * forced268068 return0 without an internal draw or45 selection. */
-        const int held=normal_default&&enemy->timers.held&&attached_deflect_sample(s,p);
+        const int held=normal_default&&((enemy->timers.held&&attached_deflect_sample(s,p))||
+            (r102_armed_em27(enemy,p)&&registered_exchanged_pickup_owner(s,p)));
         if((normal_default||md1_owner)&&!default_deflect_fallback_fields(s,p,held))
             return default_deflect_frontier(s,0x26ee40);
         const unsigned rank=heat_category(s);
@@ -10755,7 +10766,9 @@ gh_actor_motion_status gh_enemy_attack_area_00260b30(gh_enemy202_move *s)
         (s->pending_ai_pc==0x233738||s->pending_ai_pc==0x21fd50)&&
         runtime->entry->b.work->room==0x101&&word(p+0x564)==0x203&&half(p+0x640)==13;
     const int r102_weapon_swing=enemy&&(r102_armed_em00(enemy,p)||
-        (s->pending_ai_pc==0x21fd50&&r102_armed_em27(enemy,p)))&&
+        (r102_armed_em27(enemy,p)&&(s->pending_ai_pc==0x21fd50||
+         (s->pending_ai_pc==0x233738&&gh_om363_sweep_give_matches(
+             &enemy->entry.initialize.model.model,word(p+params+8))))))&&
         ((profile==0x12&&s->pending_ai_pc==0x233738)||
          ((profile==0x12||profile==0x13)&&s->pending_ai_pc==0x21fd50));
     const uint16_t cue=half(p+params+16);

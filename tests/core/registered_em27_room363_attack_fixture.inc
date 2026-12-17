@@ -179,6 +179,35 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
      word(e+0x1874)==(side?40:60)&&(word(e+0x1880)&0xffff)==0x142&&
      !memcmp(&expected,&init->random,sizeof(expected))&&!word(emit+0x26000));
   }
+  /* The 47 sweep uses the same registered child as 16, including
+   * the sound reached on 474 after the first thirty samples. */
+  memcpy(e+0x2f4,&(uint32_t){0x14700},4);
+  const unsigned kind=side?0x3a:0x3b;
+  const gh_actor_model *swing_model=&enemy->entry.initialize.model.model;
+  CHECK(gh_om363_sweep_give_matches(swing_model,kind)&&
+    !gh_om363_sweep_give_matches(swing_model,side?0x3b:0x3a));
+  for(unsigned index=0;index<2;index++){
+   uint8_t *fields=e+0x1870+index*0x14;
+   for(unsigned field=0;field<18;field++){
+    fields[field]^=1;
+    CHECK(!gh_om363_sweep_give_matches(swing_model,kind));
+    fields[field]^=1;
+   }
+  }
+  motion->original_call.candidate_offset^=4;
+  CHECK(!gh_om363_sweep_give_matches(swing_model,kind));
+  motion->original_call.candidate_offset^=4;
+  if(!side){
+   em27_armed_sound sweep={0};
+   motion->b.sound_context=&sweep;motion->sequence_held_weapon=&weapon->view;
+   memcpy(e+0x444,&(float){1},4);memcpy(e+0x3a8,&(float){1},4);
+   for(unsigned n=0;n<96&&motion->sequence_time<36;n++){
+    int ended=0;
+    CHECK(!gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+   }
+   CHECK(sweep.swing113+sweep.swing11d>0);
+   motion->sequence_held_weapon=NULL;
+  }
  }
  memcpy(e,pre_attack,actor_bytes);*motion=pre_motion;init->random=pre_random;
  sounds.pause_next=1;unsigned sound_retries=0,effect_retries=0;
