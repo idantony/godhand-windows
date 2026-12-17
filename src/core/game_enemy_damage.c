@@ -5090,7 +5090,11 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
         return rank==5&&punch&&first_pair&&!word(p+0x16ec)&&
            word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
            front_recoil_pair_flags(m,p,0x1248,half(p+0x3ac),mirror);
-    const int retained=power==4&&skill==10&&(move==0x02010600u||move==0x03010600u);
+    /* The player can enter either lateral dodge before the second
+     * target consumes Give07. Phase zero selects the direction and
+     * phase one runs the step. Keep the original skill/power pair. */
+    const int sidestep=(move&~0x01010000u)==0x02000600u;
+    const int retained=sidestep&&((power==4&&skill==10)||(power==3&&!skill));
     /* 20A7B8 -> 20A7EC. With no active timer, each normal Square
      * adds five to the actor it actually hits. A later punch can reach
      * the second twin for the first time or hit a newly bound swing. */

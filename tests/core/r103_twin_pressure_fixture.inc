@@ -20,6 +20,7 @@ static const struct twin_square_case {
 } twin_squares[]={
  /* Opening punches and the two already published sidesteps. */
  {0x18c,0x11500,0,3, 0,0x800,0x10b00,9.6f},
+ {0x18c,0x11500,0,3, 0,0x800,0x02010600,8.4f},
  {0x12c,0x11500,4,4, 5,0x800,0x10b00,2.5f},
  {0x150,0x11500,10,4,10,0x880,0xb00,9},
  {0x150,0x11500,10,4,10,0x880,0x02010600,9},
@@ -28,6 +29,7 @@ static const struct twin_square_case {
  /* The first two get-up hits take the recovery and decline branches. */
  {0x368,0x10d01,29,4,20,0x208,0x10b00,15},
  {0x368,0x10d01,10,4,20,0x208,0xb00,15},
+ {0x368,0x10d01,10,4,20,0x208,0x03000600,15},
  {0x368,0x10d01,13,6,25,0,0x10b00,34},
  /* Front recoil and the following evade or guard. */
  {0x1250,0x10101,0,3,55,0,0xb00,30},
@@ -84,16 +86,22 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
  if(guard)expected=init->random;
  const gh_game_mt before=init->random;
  const gh_actor_motion issued=*m;
- for(unsigned fault=0;fault<5;fault++){
+ const int step=(c->player>>24)>=2;
+ for(unsigned fault=0;fault<(step?8u:5u);fault++){
     gh_enemy202_hit_call bad={0};
     if(fault==0)m->original_call.release_previous=0;
     if(fault==1)entry->resource.source.generation++;
     if(fault==2)m->sequence_time+=1;
     if(fault==3)packet[0x44]++;
     if(fault==4)p[0x17c3]^=1;
+    if(fault==5)player->bytes[0x2f6]=2;
+    if(fault==6)player->bytes[0x2f7]=1;
+    if(fault==7)player->bytes[0x5e8]=skill?0:10;
     CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,5,&pc)&&!bad.phase&&
        (word(p+0x548)>>16)==594&&word(p+0x16e8)==points&&
        !memcmp(&init->random,&before,sizeof(before)));
+    memcpy(player->bytes+0x2f4,&c->player,4);
+    memcpy(player->bytes+0x5e8,&skill,4);
     *m=issued;entry->resource=r;packet[0x44]=late?10:100;p[0x17c3]=0;
  }
  gh_enemy202_hit_call hit={0};
