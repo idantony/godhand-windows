@@ -237,6 +237,43 @@ class ContinueEvidence(unittest.TestCase):
                 five(recovery)
             row[field] -= 1
 
+        # A registered child offsets the room count once. Its delayed
+        # death credit precedes removal and the pickup has its own clock.
+        for t in range(116, 535):
+            age = t - 450
+            hp = (194 if t <= 120 else 189 if t < 435 else 27 if t < 442 else
+                  23 if t < 444 else 19 if t < 446 else 7 if t < 450 else 0)
+            state = [0, 21, 1] if t == 120 else [0, 105, 0] if t == 449 else [1, 1, 1]
+            if age >= 0:
+                state = [2, 2, 1 if age < 32 else 2 if age == 32 else 3 if age < 76 else 4]
+            actors[t] = {23: dict(actors[115][23], hp=hp, state=state)} if t < 528 else {}
+            room[t] = dict(room[115], defeats=4 if t < 526 else 5)
+            heat = dict(mode=int(120 <= t < 420), current_bits=100 if t < 420 else 0, max_bits=100)
+            rosters[t] = dict(room_epoch=4, status=0, count=len(actors[t]),
+                              resources=dict(heat=heat, save=dict(money=3100 if t < 532 else 5100)))
+
+        def six():
+            return CHECK.standing_counter(room, rosters, actors, 1, 534, [request], [result],
+                                          count=6, player_hp=recovery + [[440, 3]])
+
+        verified = six()
+        self.assertEqual(verified["activation"], dict(start=120, end=420, zero=450, pickup=532))
+        self.assertEqual((verified["sixth"]["first_absent"], verified["net_defeats"]), (528, 5))
+        for obj, key, bad in ((actors[120][23], "state", [0, 21, 0]), (actors[121][23], "hp", 188),
+                              (rosters[130]["resources"]["heat"], "mode", 0),
+                              (rosters[420]["resources"]["heat"], "current_bits", 1),
+                              (actors[449][23], "state", [0, 105, 1]), (actors[482][23], "state", [2, 2, 1]),
+                              (actors[516][23], "hp", 7), (room[526], "defeats", 4), (room[528], "defeats", 4),
+                              (rosters[528], "count", 1), (rosters[526]["resources"]["save"], "money", 5100)):
+            old, obj[key] = obj[key], bad
+            with self.assertRaises(ValueError):
+                six()
+            obj[key] = old
+        actors[534] = actors[527]
+        rosters[534]["count"] = 1
+        with self.assertRaises(ValueError):
+            six()
+
     def test_street_guard_requires_recoil_then_every_evade_sample(self):
         hits = list(enumerate((251, 245, 239, 236, 232, 224, 218, 210, 206, 194), 3))
         rows = {t: {7: dict(state=[1, 1, 1], hp=194, cooldown_bits=0)} for t in range(12, 26)}

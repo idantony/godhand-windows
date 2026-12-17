@@ -70,9 +70,10 @@ def check_continue(menu, samples, arrival, walk):
             "unverified Continue selection")
 
 
-def credited_defeats(room, rosters, actors, start, stop, order, *, gate_flags=True):
+def credited_defeats(room, rosters, actors, start, stop, order, *, gate_flags=True, child_handle=None):
     """Match the R102 room counter to living actors, zero HP and actual removal."""
     require(order and len(set(order)) == len(order), "ambiguous R102 defeat order")
+    require(child_handle is None or child_handle > 0 and order[-1] == 255, "invalid transformed target")
     epoch = room[start]["epoch"]
     require(epoch > 0 and room[start]["defeats"] == 0, "wrong R102 entry")
     targets = {}
@@ -91,7 +92,9 @@ def credited_defeats(room, rosters, actors, start, stop, order, *, gate_flags=Tr
                 continue
             target = targets.setdefault(stamp, dict(stamp=stamp, handle=handle, dependency=a["dependency"], hp=[]))
             history = target["hp"]
-            require(stamp not in seen and a["kind"] == 0x202 and a["handle"] == handle == target["handle"]
+            child = child_handle is not None and stamp == 255
+            require(stamp not in seen and a["kind"] == (0x220 if child else 0x202)
+                    and (not child or handle == child_handle) and a["handle"] == handle == target["handle"]
                     and a["dependency"] == target["dependency"] and "first_absent" not in target,
                     "changed R102 actor")
             require(0 <= a["hp"] < 0x8000 and (history or a["hp"]) and
@@ -107,8 +110,8 @@ def credited_defeats(room, rosters, actors, start, stop, order, *, gate_flags=Tr
             require(step["defeats"] == len(credits) + 1 and len(credits) < len(order),
                     "unexpected R102 defeat count")
             stamp = order[len(credits)]
-            pending = [a["stamp"] for a in rows.values() if a["kind"] == 0x202
-                       and not a["hp"] and a["stamp"] not in credits]
+            pending = [a["stamp"] for a in rows.values() if (a["kind"] == 0x202 or
+                       (child_handle is not None and a["handle"] == child_handle)) and not a["hp"] and a["stamp"] not in credits]
             require(pending == [stamp], "ambiguous R102 credit")
             credits[stamp] = t
             targets[stamp]["credited"] = t
@@ -121,7 +124,7 @@ def credited_defeats(room, rosters, actors, start, stop, order, *, gate_flags=Tr
 
 
 def transformed_counter(room, rosters, rows, start, stop, requests, returns, *, caller, flags, order):
-    """Account for one surviving EM20 while verifying each original actor independently."""
+    """Undo one registration debit, then match each credit to its actor."""
     children = {}
     for t in range(start, stop + 1):
         current = [a for a in rows.get(t, {}).values() if a["kind"] == 0x220]
@@ -132,14 +135,19 @@ def transformed_counter(room, rosters, rows, start, stop, requests, returns, *, 
         children[t] = current[0]
     require(children, "missing escape transformation")
     born = min(children)
-    require(start < born < stop and len(children) == stop - born + 1, "interrupted transformed actor")
+    retiring = order[-1] == 255
+    last = max(children)
+    require(start < born < stop and len(children) == last - born + 1 and (last < stop if retiring else last == stop),
+            "interrupted transformed actor")
     # The room counts initial minus live registrations. A new child debits
     # the room immediately, even if the parent is credited much later.
+    # Retain the debit after a child dies. Its own credit is independent.
     adjusted = {}
     for t in range(start, stop + 1):
         require(t in room and 0 <= room[t]["defeats"] < len(order), "wrong live enemy count")
-        adjusted[t] = dict(room[t], defeats=room[t]["defeats"] + int(t in children))
-    credits = credited_defeats(adjusted, rosters, rows, start, stop, order)
+        adjusted[t] = dict(room[t], defeats=room[t]["defeats"] + int(t >= born))
+    credits = credited_defeats(adjusted, rosters, rows, start, stop, order,
+                               child_handle=children[born]["handle"] if retiring else None)
     first, parent = credits[:2]
     require(first["dependency"] == parent["dependency"] == 0x200 and
             [hp for _, hp in first["hp"]] == [74, 69, 45, 21, 0] and
@@ -217,14 +225,40 @@ def guard_after_recoil(rows, handle, hits, recovery, stop):
     return dict(guard=guard, evade=guard + 1, ready=guard + 11)
 
 
+def street_activation(rows, rosters, child, player_hp, pickup):
+    """Verify the full-meter interruption and the original delayed death states."""
+    hits = child["hp"]
+    zero, credit, absent = hits[-1][0], child["credited"], child["first_absent"]
+    require([v for _, v in hits[-5:]] == [27, 23, 19, 7, 0] and
+            hits[-5][0] < player_hp[2][0] < hits[-4][0] and player_hp[2][1] == 3 and
+            credit == zero + 76 and absent == credit + 2 and pickup > absent, "wrong release or pickup")
+    h = child["handle"]
+    require(rows[zero - 1][h]["state"] == [0, 105, 0], "wrong final guard entry")
+    for t in range(zero, absent):
+        phase = 1 if t < zero + 32 else 2 if t == zero + 32 else 3 if t < credit else 4
+        require(rows[t][h]["state"] == [2, 2, phase], "wrong transformed death phase")
+    wave = [t for (prev, hp), (t, after) in zip(hits, hits[1:]) if (hp, after) == (194, 189)]
+    require(len(wave) == 1, "missing activation hit")
+    start = wave[0] - 1
+    require(player_hp[1][0] < start < start + 300 < hits[-5][0] and
+            rows[start][h]["state"] == [0, 21, 1] and rows[start + 1][h]["state"] == [1, 1, 1],
+            "wrong activation receiver")
+    for t in range(start - 1, start + 301):
+        heat = rosters[t]["resources"]["heat"]
+        require(heat["mode"] == int(start <= t < start + 300) and
+                (t > start or heat["current_bits"] == heat["max_bits"] > 0) and
+                (t != start + 300 or heat["current_bits"] == 0), "wrong activation duration or meter")
+    return dict(start=start, end=start + 300, zero=zero, pickup=pickup)
+
+
 def standing_counter(room, rosters, rows, start, stop, requests, returns, count=3, player_hp=None, guard=False):
     """The standing transformation debits the room on the parent's last hit."""
-    require(count in (3, 4, 5) and (not guard or count == 5), "unexpected R102 standing route length")
+    require(count in (3, 4, 5, 6) and (not guard or count == 5), "unexpected R102 standing route length")
     result, phases, ticks, credits = transformed_counter(
-        room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2, 8, 3][:count])
+        room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2, 8, 3, 255][:count])
     first, parent, third = credits[:3]
     born = result["spawn"]
-    require(all(r["hp"][0][0] == start for r in credits) and
+    require(all(r["hp"][0][0] == start for r in credits[:5]) and
             [hp for _, hp in parent["hp"]] == [74, 62, 50, 38, 26, 23, 19, 15, 11, 5, 2, 0] and
             parent["hp"][-1][0] == born and parent["credited"] == born + 39,
             "wrong standing transformation or delayed credit")
@@ -234,14 +268,15 @@ def standing_counter(room, rosters, rows, start, stop, requests, returns, count=
             "wrong third opponent or hit order")
     require(phases[:12] == [[0, 4, 0], [0, 4, 1], [1, 0, 1], [0, 0, 0], [0, 21, 0], [0, 21, 1],
                             [1, 1, 1], [1, 0, 1], [0, 0, 0], [0, 21, 0], [1, 0, 1], [0, 0, 0]] and
-            (result["hp"][:5] if count == 5 else result["hp"]) == [[ticks[i], hp] for i, hp in ((0, 330), (2, 326), (6, 314), (7, 311), (10, 307))],
+            (result["hp"][:5] if count >= 5 else result["hp"]) == [[ticks[i], hp] for i, hp in ((0, 330), (2, 326), (6, 314), (7, 311), (10, 307))],
             "wrong standing child hit sequence")
     money = []
     for t in range(start, stop + 1):
         amount = rosters[t]["resources"]["save"]["money"]
         if not money or money[-1][1] != amount:
             money.append([t, amount])
-    require([v for _, v in money] == [2700, 2900, 3100] and
+    expected_money = [2700, 2900, 3100] + ([5100] if count == 6 else [])
+    require([v for _, v in money] == expected_money and
             parent["credited"] < money[1][0] < parent["first_absent"] and
             third["credited"] < money[2][0] < third["first_absent"], "wrong street pickup sequence")
     result.update(third=third, money=money)
@@ -252,17 +287,24 @@ def standing_counter(room, rosters, rows, start, stop, requests, returns, count=
                 fourth["hp"][-1][0] < fourth["credited"] and result["net_defeats"] == count - 1,
                 "wrong fourth opponent or street credit")
         result.update(fourth=fourth)
-    if count == 5:
+    if count >= 5:
         fifth = credits[4]
         require(fifth["dependency"] == 0x200 and
                 [v for _, v in fifth["hp"]] == [74, 62, 50, 38, 26, 14, 2, 0] and
-                [v for _, v in result["hp"][5:8]] == [283, 271, 259] and (guard or len(result["hp"]) == 8) and
+                [v for _, v in result["hp"][5:8]] == [283, 271, 259] and (guard or count == 6 or len(result["hp"]) == 8) and
                 fourth["first_absent"] < result["hp"][5][0] < result["hp"][7][0] < fifth["hp"][1][0] and
                 fifth["hp"][-1][0] < fifth["credited"], "wrong interrupted sweep or fifth credit")
-        require(player_hp and len(player_hp) == 2 and player_hp[0] == [start, 1] and
+        require(player_hp and len(player_hp) == (3 if count == 6 else 2) and player_hp[0] == [start, 1] and
                 player_hp[1][1] == 21 and fifth["first_absent"] < player_hp[1][0] <= stop,
                 "missing post-removal recovery")
         result.update(fifth=fifth, player_hp=player_hp)
+        if count == 6:
+            sixth = credits[5]
+            require(sixth["handle"] == result["child"] and sixth["hp"] == result["hp"] and
+                    sixth["hp"][0][0] == born and player_hp[1][0] < sixth["hp"][8][0],
+                    "wrong transformation history")
+            result["activation"] = street_activation(rows, rosters, sixth, player_hp, money[-1][0])
+            result["sixth"] = sixth
         if guard:
             result["guard_response"] = guard_after_recoil(rows, result["child"], result["hp"][8:], player_hp[1][0], stop)
     return result
@@ -762,7 +804,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     trace = hashlib.sha256()
     ticks, rosters, rows = {}, {}, defaultdict(dict)
     room102, roster102, rows102 = {}, {}, defaultdict(dict)
-    street_hp = [] if r102_air or r102_standing == 5 else None
+    street_hp = [] if r102_air or r102_standing in (5, 6) else None
     spawned, created, gate_events = [], [], []
     pads, offset = 0, 0
     with (folder / "stderr.log").open("rb") as stream:
@@ -916,7 +958,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     require(len(wallet) >= 2 and wallet[-1][0] > actors[255]["last"]
             and wallet[-1][1] - wallet[-2][1] == 2000, "missing currency increase after removal")
     if transfer:
-        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (400 if r102_standing else 1500 if r103_clear else 700 if r103_twin_hits else 500 if r103_eight else 0)
+        require(arrival and last_transition == stop and destination_money == wallet[-1][1] + (2400 if r102_standing == 6 else 400 if r102_standing else 1500 if r103_clear else 700 if r103_twin_hits else 500 if r103_eight else 0)
                 and (onward or pads == consumed), "missing R002 arrival, money or controls")
     if onward:
         require(walk, "missing R102 arrival")
@@ -974,8 +1016,8 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--r102-guard", action="store_true",
                        help="continue past five removals and healing through the EM20 guard and evasion")
-    group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4, 5), const=3,
-                       help="require the standing transformation, three to five removals and matching pickups")
+    group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4, 5, 6), const=3,
+                       help="require the standing transformation, three to six removals and matching pickups")
     group.add_argument("--r102-air", action="store_true",
                        help="require the fall transformation, air counter and the second long strike")
     group.add_argument("--r102-escape", action="store_true",
