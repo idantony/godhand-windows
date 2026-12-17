@@ -35,32 +35,32 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));memcpy(heat,init->heat,sizeof(heat));
  gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*old=*source;
  uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t old_score=word(score);
- for(unsigned test=0;test<6;test++){
-  const unsigned grab=test&1,rank=test<2?2:test<4?3:5;
+ for(unsigned test=0;test<8;test++){
+  const unsigned approach=test>=6,grab=!approach&&(test&1),rank=test<2?2:test<4?3:5;
   memcpy(p,saved,actor->view.size);memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);*source=&player;
   put(body->bytes+0x40,0);put(body->bytes+0x44,0x0012000a);put(body->bytes+0x4c,12);put(body->bytes+0x60,3);
-  const unsigned hp=grab?74:62;
-  put(p+0x2f4,grab?0x4b00:0x101);put(p+0x548,hp<<16|74);put(p+0x54c,0);
-  put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000000);put(p+0x17cc,0);put(p+0x1740,0);put(p+0x1734,0);
+  const unsigned hp=approach||grab?74:62;
+  put(p+0x2f4,approach?0x6b00:grab?0x4b00:0x101);put(p+0x548,hp<<16|74);put(p+0x54c,0);
+  put(p+0x16d0,approach?0x04008000:0x04200002);put(p+0x16d4,0x08000000);put(p+0x17cc,0);put(p+0x1740,0);put(p+0x1734,0);
   put(p+0x760,0x3f800000);put(p+0x5a8,0x3f800000);put(p+0x104,0);memset(actor->view.alias_f0,0,12);
   turn_release_probe release={0};
   const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
    .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
-  const unsigned clip=grab?0x50c:rank==2?0x2e0:0x2e8;
-  p[0x17c3]=rank==5;
+  const unsigned clip=approach?(test==6?0x3c4:0x3ec):grab?0x50c:rank==2?0x2e0:0x2e8;
+  p[0x17c3]=!approach&&rank==5;
   gh_actor_motion_call bind={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+clip),word(r.bytes+clip+(grab&&rank==5?8:4)),
-    0,grab?10:2,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  p[0x2f6]=1;put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,grab?0x41400000:0x40000000);
+    0,grab||approach?10:2,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  p[0x2f6]=1;put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,approach?0x41700000:grab?0x41400000:0x40000000);
   int ended=0;
   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-    !ended&&m->sequence_time==(grab?12:2)&&(word(p+0x3ac)&65535)==(grab?0x800u:0));
+    !ended&&m->sequence_time==(approach?15:grab?12:2)&&(word(p+0x3ac)&65535)==(grab?0x800u:0));
   gh_game_mt expected;uint32_t draw;gh_game_mt_seed_0030f2b0(&expected,0xd8a9523du);
   /* The two return contacts at 9841/9784 start two draws before
    * the reported stops (block 80, index 565 or 302). */
-  for(unsigned i=0;i<80*624+(grab?300:563);++i)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  for(unsigned i=0;i<80*624+((test&1)?300:563);++i)C(!gh_game_mt_next_0030f348(&expected,&draw));
   init->random=expected;
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
   C(!gh_enemy202_move_bind_opacity(&move,&opacity));
@@ -93,12 +93,12 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    *m=prior;*source=&player;p[0x17ac]=(uint8_t)hp;p[0x640]=12;
    put(p+0x430,next);p[0x436]=0;p[0x3ad]=grab?8:0;body->bytes[0x4c]=12;put(p+0x738,0);
   }
-  const int alternate=grab&&rank>=3;
+  const int alternate=(test&1)&&rank>=3;
   const size_t counter=alternate?0x3b4:0x3ac;
   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x306200&&
     move.pending_ai_pc==0x23e6b0&&move.reaction_resource_offset==counter&&release.sentinel_calls==1&&
     word(p+0x54c)==(alternate?0x41200000u:0x40a00000u)&&
-    !gh_game_mt_next_0030f348(&expected,&draw)&&draw==(grab?2313237688u:964030179u)&&
+    !gh_game_mt_next_0030f348(&expected,&draw)&&draw==((test&1)?2313237688u:964030179u)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   const gh_actor_motion_call pending=move.substate67_motion;
   C(pending.active&&!pending.complete&&pending.release_previous&&pending.flags==2*p[0x17c3]&&
@@ -132,8 +132,27 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
   C(!gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.original_returned&&
     (word(p+0x3ac)&0x10)&&word(p+0x2f4)==(rank<5?0x1500u:0x1600u)&&
     (rank==5||!gh_game_mt_next_0030f348(&expected,&draw))&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(rank==5){
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
+   C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+   m->original_call.candidate_offset++;
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x21fd50&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   m->original_call.candidate_offset--;
+   release.pause=1;memcpy(p+0x570,&(uint16_t){321},2);put(p+0x574,2);
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x306200&&
+      move.substate67_motion.active&&move.substate67_motion.candidate_offset==word(r.bytes+0x140)&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   move.substate67_motion.candidate_offset++;
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x21fd50&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   move.substate67_motion.candidate_offset--;release.pause=0;
+   C(!gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.original_returned&&
+      word(p+0x2f4)==0x11600&&m->motion.offset==word(r.bytes+0x138)&&m->sequence_offset==word(r.bytes+0x140)&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+  }
  }
- puts("PASS R101 MD0 20D398 from 2E0/2E8 and 50C to 23E6B0, C1 retry, 3AC/3B4, 1500/1600");
+ puts("PASS R101 MD0 20D398 from 2E0/2E8, 6B and 50C to 23E6B0, C1 retry, 3AC/3B4, 1500/1600 and rank-five 138/140");
  init->active_camera=previous_camera;init->camera=identity;
  put(score,old_score);*source=old;init->random=saved_mt;memcpy(init->heat,heat,sizeof(heat));memcpy(body->bytes,packet,sizeof(packet));
  memcpy(p,saved,actor->view.size);*m=original;live.model->motion_owner=owner_motion;free(saved);

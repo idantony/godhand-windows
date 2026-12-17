@@ -11421,7 +11421,8 @@ static int registered_unarmed16_owner(const gh_enemy202_move *s,const uint8_t *p
 
 /* 23DC58 can publish 1600 while 3BC still owns the last sample.
  * 437980[0] selects 21FF40. Below rank five the unarmed MD0 pair
- * is 138/13C. Only the first call observes the interrupted deflect. */
+ * is 138/13C. Rank five uses 138/140 after 23EE04. Retain the
+ * issued pair through retries even if the rank subsequently changes. */
 static int registered_em00_deflect_combo(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
@@ -11432,22 +11433,31 @@ static int registered_em00_deflect_combo(const gh_enemy202_move *s,const uint8_t
        !gh_enemy_entry_model_has_registered_resource(m->b.model)||m->b.resource_bytes<0x3c4||
        invalid_registered_motion_witness(s))return 0;
     const unsigned flags=p[0x17c3]?2:0;
+    const unsigned room=s->runtime.entry->b.work->room;
+    const int street=room==0x101&&gh_actor_motion_registered_md0_wave_counter(&m->b);
+    const uint8_t *r=s->runtime.entry->resource.bytes;
     if((stage>=5&&stage<=32)||stage==37||stage==38||word(p+0x2f4)==0x11600u)
-        return bound_recovery_row(s,0x138)&&completed_registered_motion_call(s,0,10,flags);
+        return (bound_recovery_row(s,0x138)||(street&&m->bound&&m->sequence_valid&&m->motion.bytes==r&&
+            m->motion.offset==word(r+0x138)&&m->sequence_offset==word(r+0x140)))&&
+            completed_registered_motion_call(s,0,10,flags);
     if(word(p+0x2f4)!=0x1600u||(stage&&stage!=200))return 0;
-    if(call->active)return stage==200&&recovery_call_has_row(s,0x138)&&!call->complete&&
+    if(call->active)return stage==200&&call->current==m&&call->next.resource==r&&
+        call->motion_offset==word(r+0x138)&&(call->candidate_offset==word(r+0x13c)||
+        (street&&call->candidate_offset==word(r+0x140)))&&!call->complete&&
         call->release_previous&&!call->start_frame_bits&&call->blend_frames==10&&call->flags==flags&&
         call->next.model==m->b.model&&call->next.work==m->b.work&&own_motion_resource(&call->next)&&
         call->next.resource_bytes==m->b.resource_bytes;
     const unsigned rank=heat_category(s);
-    if(stage||!rank||rank>2)return 0;
-    if(gh_actor_motion_bound_deflect(m,0x3bc)&&default_deflect_window(m,p))return 1;
-    /* 23EE04 can exit a 3AC dodge through the same 21FF40 leaf. */
+    if(stage||!rank||(rank>2&&!(street&&rank==5)))return 0;
+    if(rank<=2&&gh_actor_motion_bound_deflect(m,0x3bc)&&default_deflect_window(m,p))return 1;
+    /* The alternate 3B4 dodge carries two earlier trigger intervals.
+     * 23EE04 enters this leaf at its third interval, SEQ10. */
     uint16_t count,observed;
     const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&observed);
-    return s->runtime.entry->b.work->room==0x105&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
-        bound_recovery_row(s,0x3ac)&&completed_registered_motion_call(s,0x40000000u,2,flags)&&
-        track&&count==1&&observed==0x10&&word(track+4)==0x10&&
+    if(!track||observed!=0x10||!completed_registered_motion_call(s,0x40000000u,2,flags))return 0;
+    if(count==3)return street&&bound_recovery_row(s,0x3b4)&&completed_interval_sample(m,p,3);
+    return count==1&&(street||(room==0x105&&gh_actor_motion_registered_md0_wave_counter(&m->b)))&&
+        bound_recovery_row(s,0x3ac)&&word(track+4)==0x10&&
         m->sequence_time>=half(track)&&m->sequence_time<=half(track+2);
 }
 
@@ -13285,6 +13295,16 @@ static int em00_wave_counter_sample(const gh_enemy202_move *s,const uint8_t *p,u
        s->runtime.entry->b.work->room==0x103)
         return gh_enemy_em00_attack_counter_sample(s->enemy,p);
     if(s->runtime.entry->b.work->room!=0x101)return 0;
+    /* 20D398 can replace the unarmed 23C340 6B motion with 7000.
+     * Its five rows have no SEQ intervals and exclude weapon row 3E4. */
+    if(word(p+0x16d0)==0x04008000u&&word(p+0x16d4)==0x08000000u&&
+       p[0x17c3]<=1&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+       !p[0x436]&&m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
+       m->step_dt>0&&isfinite(m->step_dt)&&number(word(p+0x430))==m->sequence_time+m->step_dt&&
+       completed_interval_sample(m,p,0)&&!half(p+0x3ac)){
+        for(unsigned i=0;i<DEFAULT_6C_COUNT-1;++i)
+            if(bound_recovery_row(s,default_6b_row(i)))return 1;
+    }
     const gh_object_view *r=&s->runtime.entry->resource;
     uint16_t count,flags;
     const uint8_t *a=gh_twin_sample_intervals(m,p,1,&count,&flags);
