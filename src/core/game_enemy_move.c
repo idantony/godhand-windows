@@ -5937,6 +5937,13 @@ static int devil_combo_admission(const gh_enemy202_move *s,const uint8_t *p)
  return registered_devil_combo_motion(s,p);
 }
 
+static int registered_devil_air_landing(const gh_enemy202_move *s)
+{
+    const uint8_t *p=s->runtime.entry->object.view.bytes;
+    return s->pending_ai_pc==0x2557f8&&registered_devil_resource(s)&&p[0x17c3]<=1&&
+        gh_actor_motion_bound_transform_air(s->runtime.motion,1);
+}
+
 /* Devil 0220 within the rank >= 3 idle radius. Attack choice at 262AA8
  * consumes the rear reaction and melee or ranged draws before 212670. */
 static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,
@@ -5953,7 +5960,7 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const float guard=number(word(p+0x17cc));
     const int registered=idle_caller?registered_devil_idle_motion(s):
         (registered_devil_locomotion(s,0x213ea8)||registered_devil_retreat_motion(s)||registered_devil_attack_motion(s)||
-         registered_devil_front_motion(s)||registered_devil_counter_motion(s));
+         registered_devil_front_motion(s)||registered_devil_counter_motion(s)||registered_devil_air_landing(s));
     if((entry->transform_owner&&!registered)||
         (work->room!=0x100&&!registered)||word(p+0x564)!=0x220||
         !isfinite(distance)||distance<0||!isfinite(behind)||!isfinite(face)||!isfinite(guard)||
@@ -13462,8 +13469,8 @@ static gh_actor_motion_status formation_attack_peer(gh_enemy202_move *s,uint32_t
 static gh_actor_motion_status turn_formation_target_002a7498(gh_enemy202_move *s,
     uint8_t *p,const gh_title_player_view *target_actor)
 {
-    const gh_title_player_view *actor=&s->enemy->entry.object.view;
-    const gh_boot_work *work=s->enemy->b.entry.work;
+    const gh_title_player_view *actor=&s->runtime.entry->object.view;
+    const gh_boot_work *work=s->runtime.entry->b.work;
     uint32_t pc=0;
     float origin[3],target[3],turn;
     const float yaw=number(word(p+0x104)),rate=number(word(p+0x5a8));

@@ -411,6 +411,63 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
  memcpy(a,saved,sizeof(saved));memcpy(body->bytes,body_saved,body->size);e->resource=resource;e->b.save=old_save;*init=*saved_init;free(saved_init);
 }
 /* Genuine ordinary triangle packet; heading makes both directional counters decline. */
+/* Refuse each direct cue once. The previous C1, mirror draw and accepted
+ * cue are observable across the two different stops in 2557F8. */
+static gh_actor_motion_status transform_air_cue(void *opaque,const gh_motion_sound_request *r,
+ uint32_t *handle,uint32_t *pc)
+{
+ unsigned *calls=opaque;
+ TM_CHECK(*calls<4&&r->model&&r->actor==&r->model->enemy_entry->object.view&&
+    r->bank==(*calls<2?1:0)&&r->program==(*calls<2?4:0xf6));
+ *handle=0;*pc=0x2cba48;
+ if(!((*calls)++&1))return GH_ACTOR_MOTION_CALLEE;
+ *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+static void transform_air_checks(gh_enemy_move_actor runtime,const gh_title_player_view *player)
+{
+ gh_enemy_entry *e=runtime.entry;gh_game_init_state *init=e->b.init;
+ gh_actor_model *model=&e->initialize.model.model;uint8_t *a=e->object.view.bytes;
+ uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
+ const gh_game_mt saved=init->random;gh_game_mt next=saved;
+ gh_actor_motion lift=*runtime.motion;unsigned calls=0;uint32_t draw;
+ lift.b.sound=transform_air_cue;lift.b.sound_context=&calls;
+ const gh_actor_motion *old=model->motion_owner;model->motion_owner=&lift;runtime.motion=&lift;
+ gh_enemy202_move move={.stage=8,.devil_selector=transform_reaction_unused_selector};
+ lift.original_call.candidate_offset++;
+ TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+    move.frontier==0x24c0f0&&!move.state1_phase&&!calls&&!memcmp(&next,&init->random,sizeof(next)));
+ lift.original_call.candidate_offset--;
+ TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+ for(unsigned retry=0;retry<2;retry++){
+  int rc=gh_enemy_devil_move_00208be0(&move,&runtime,player,e->b.boot_elf,e->b.boot_elf_bytes);
+  if(move.frontier!=0x2cba48)fprintf(stderr,"air%u rc%d pc%X stage%u calls%u\n",retry,rc,move.frontier,move.state1_phase,calls);
+  TM_CHECK(rc==GH_ACTOR_MOTION_CALLEE&&move.frontier==0x2cba48&&calls==1+2*retry&&
+     gh_actor_motion_bound_transform_air(&lift,0)&&!gh_actor_motion_bound_transform_air(&lift,1)&&
+     lift.motion.offset==word(e->resource.bytes+0x1d10)&&lift.flags==2u*(draw&1)&&
+     !memcmp(&next,&init->random,sizeof(next)));
+  e->resource.source.generation++;
+  TM_CHECK(gh_enemy_devil_move_00208be0(&move,&runtime,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+     calls==1+2*retry&&!memcmp(&next,&init->random,sizeof(next)));
+  e->resource.source.generation--;
+ }
+ TM_CHECK(!gh_game_mt_next_0030f348(&next,&draw));
+ (void)gh_enemy_devil_move_00208be0(&move,&runtime,player,e->b.boot_elf,e->b.boot_elf_bytes);
+ TM_CHECK(calls==4&&word(a+0x2f4)==0x010901&&word(a+0x16ec)==150&&
+    !word(a+0x16e8)&&!word(a+0x16dc)&&!memcmp(&next,&init->random,sizeof(next)));
+ /* Simulate the floor ray's transition. 255D70 must use 5D8, not lift+8. */
+ tf_put(a+0x2f4,0x020901);
+ gh_enemy202_move land={.stage=8,.devil_selector=transform_reaction_unused_selector};
+ for(unsigned retry=0;retry<2;retry++){
+  int rc=gh_enemy_devil_move_00208be0(&land,&runtime,player,e->b.boot_elf,e->b.boot_elf_bytes);
+  TM_CHECK(rc&&land.frontier==0x306528&&land.death_effect_create.active&&
+     land.death_effect_create.configuration_death_part_zero==3&&
+     gh_actor_motion_bound_transform_air(&lift,1)&&lift.motion.offset==word(e->resource.bytes+0x5d8)&&
+     !memcmp(&next,&init->random,sizeof(next)));
+ }
+ model->motion_owner=old;init->random=saved;memcpy(a,before,sizeof(before));
+}
+
 static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
  const gh_enemy_actor_bindings *b)
 {
@@ -637,6 +694,7 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
        kick.phase==5&&kick.reacted==!recover&&word(a+0x17ac)==318&&word(a+0x17b4)==12&&
        word(a+0x2f4)==(recover?(ground?0x1401u:0x901u):(ground?0x701u:0x10701u))&&
        death_half(a+0x54a)==(recover?318:306)&&!memcmp(&next,&init->random,sizeof(next)));
+     if(recover&&!ground)transform_air_checks(runtime,&player.view);
     }
     TM_CHECK(seen==3);
    }

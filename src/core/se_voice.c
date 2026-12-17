@@ -55,7 +55,7 @@ struct voice {
   * Retain the resource kind through deferred PCM submission. */
  uint8_t registered_om363_ground;gh_object_view om363_resource;
  const gh_enemy_weapon *ems363_factory;
- uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_step;
+ uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_air,registered_transform_step;
  uint8_t registered_em00_parry,registered_r103_md1_deflect,registered_r103_md2_deflect,registered_r103_md2_air,registered_r103_boss_air,registered_card_air;gh_object_view parry_resource;
  uint8_t registered_critical;gh_object_view critical_resource;
  gh_object_view item_spawn_resource;
@@ -3401,13 +3401,42 @@ static int devil_ranged_cue(const struct voice *v,int16_t bank,int16_t program,
 }
 
 /* EM20's rise and reaction use its authored dynamic SES bank. */
+/* 2559F0 and 255A14 use the newly issued EM20 lift. The two voices
+ * may play after the next sample, so retain the registered source. */
+static int transform_air_request(const gh_actor_model *m,int16_t bank,int16_t program,
+ const gh_audio_registry *registry)
+{
+ if(!m->enemy_entry||m!=&m->enemy_entry->initialize.model.model||m->root.size<=0x17c3||
+    !gh_enemy_entry_has_registered_transform_resource(m->enemy_entry)||
+    !gh_actor_motion_bound_transform_air(m->motion_owner,0))return 0;
+ const uint8_t *p=m->root.bytes;
+ if(w(p+0x2f4)!=0x0901||w(p+0x424)||!(w(p+0x16d0)&0x1000u)||
+    !h(p+0x54a)||w(p+0x17ac)!=h(p+0x54a)||w(p+0x17b4)!=12)return 0;
+ if(!bank)return program==0xf6;
+ int32_t local=-1;
+ const gh_enemy_se_banks *banks=m->enemy_entry->b.banks;
+ return program==4&&bank>=4&&gh_enemy_se_banks_uses_registry(banks,registry)&&
+    !gh_enemy_se_resolve_002cb418(banks,0x220,&local)&&bank==local;
+}
+
+static int transform_air_voice(const struct voice *v)
+{
+ const gh_actor_model *m=v->model;
+ if(!v->registered_transform_air||!v->direct_request||v->part_index!=-1||!m||!m->enemy_entry||
+    m!=&m->enemy_entry->initialize.model.model||!gh_enemy_entry_has_registered_transform_resource(m->enemy_entry))return 0;
+ const gh_object_view *r=&m->enemy_entry->resource;
+ return r->bytes==v->parry_resource.bytes&&r->file_extent==v->parry_resource.file_extent&&
+    same_finite_source(&r->source,&v->parry_resource.source);
+}
+
 static int r100_devil_rise_cue(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
 {
  const gh_actor_model *model=v->model;
  const int request=v->requested_program;
+ const int air=transform_air_voice(v)&&request==4&&program>=4&&program<=6;
  if(!v->source_owner||v->part_index!=-1||bank<4||bank!=v->requested_bank||
-    !model||!model->work||model->work->room!=0x100||
+    !model||!model->work||(!air&&model->work->room!=0x100)||
     !model->root.bytes||model->root.size<=0x1651||
     model->root.original_vtable214!=0x4479c8)return 0;
  const uint8_t *actor=model->root.bytes;
@@ -3438,7 +3467,7 @@ static int r100_devil_rise_cue(const struct voice *v,int16_t bank,int16_t progra
   offset=program==0x0a?76576:85808;
   variants=program==0x0a?1:0;
  }else return 0;
- if(h(actor+0x2fe)!=0x220||w(actor+0x564)!=0x220||w(actor+0x1644)!=0x400000||
+ if(h(actor+0x2fe)!=0x220||w(actor+0x564)!=0x220||(!air&&w(actor+0x1644)!=0x400000)||
     actor[0x1651]!=0xff||h(p)!=(unsigned)bank||h(p+2)!=(unsigned)program||
     h(p+4)!=slot||w(p+6)!=0x02500228||h(p+0xe)!=0x10||w(p+0x10)!=0x007f007f||
     w(p+0x14)!=0x005a0040||w(p+0x18)||w(p+0x1c)||w(p+0x20)!=(0x00030005|(variants<<8))||
@@ -3461,14 +3490,20 @@ static int registered_transform_step_live(const struct voice *v)
 static int registered_transform_step_origin(const struct voice *v,const gh_sequence_sound_proof *o)
 {
  const gh_actor_model *m=v->model;const gh_actor_motion *motion=m?m->motion_owner:NULL;
+ const int landed=o&&o->source_program==0xae;
  if(!o||!motion||!m->enemy_entry||v->direct_request||v->part_index!=-1||v->requested_program!=0x11||
     !gh_enemy_entry_has_registered_transform_resource(m->enemy_entry)||
-    w(m->root.bytes+0x2f4)!=0x00016f00u||o->source_bank||o->source_program!=0xaa||
+    w(m->root.bytes+0x2f4)!=(landed?0x030901u:0x00016f00u)||o->source_bank||(!landed&&o->source_program!=0xaa)||
     o->source_flags||o->variations||o->bank!=1||o->program!=0x11||h(m->root.bytes+0x424)||
     v->request_key!=&motion->pending_sound||o->record_index||
     o->resource!=m->enemy_entry->resource.bytes||o->resource_bytes!=m->enemy_entry->resource.file_extent||
-    o->resource_bytes<0x1d68||o->sequence_offset!=w(o->resource+0x1d64)||
-    motion->motion.offset!=w(o->resource+0x1d60)||motion->sequence_offset!=o->sequence_offset||
+    motion->sequence_offset!=o->sequence_offset)return 0;
+ /* 255D70 issues the landing SEQ's single CORE AE at frame one.
+  * The same surface remap as CORE AA resolves it to EM20 local 11. */
+ if(landed)return gh_actor_motion_bound_transform_air(motion,1)&&
+    h(motion->pending_sound.sequence_record)==1;
+ if(o->resource_bytes<0x1d68||o->sequence_offset!=w(o->resource+0x1d64)||
+    motion->motion.offset!=w(o->resource+0x1d60)||
     !motion->bound||!motion->complete||!motion->sequence_valid||motion->b.model!=m||
     motion->b.work!=m->work||motion->b.resource!=o->resource||motion->b.resource_bytes!=o->resource_bytes||
     motion->b.borrowed_resource_owner||motion->b.borrowed_resource_entry||motion->b.borrowed_resource_pools||
@@ -3802,6 +3837,7 @@ static int core_close_impact_profile(const struct voice *v,const uint8_t *p)
     model->enemy_entry->request.dependency_kind>=0x200&&model->enemy_entry->request.dependency_kind<=0x204&&
     h(actor+0x2f4)==0x6f00&&!actor[0x2f6]&&!actor[0x2f7];
  const int registered_deflect=registered_md2_deflect_voice(v)||registered_transform_deflect_voice(v)||
+    transform_air_voice(v)||
     registered_em00_parry_voice(v)||registered_r103_parry_voice(v);
  if(!player&&!boss_deflect&&!normal_deflect&&!registered_deflect)return 0;
  if(player&&v->info.program==0xf5&&(v->model->work->room==0x103||
@@ -6176,6 +6212,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const int boss_air=air_kind==0x214||air_kind==0x215;
  const int air_cue=h(model->root.bytes+0x2f4)==0x0901&&
     (program==0xf6||program==0xf7||program==4||program==0x14);
+ const int transform_air=air_cue&&air_kind==0x220;
+ if(transform_air&&(origin||part!=-1||!transform_air_request(model,bank,program,s->registry)))
+    return unsupported(s,0x2cbf78);
  const int arena_air=air_cue&&model->work&&model->work->room==0x103&&
     h(model->root.bytes+0x2fe)==0x204&&(air_kind==0x20a||boss_air);
  const int card_air=air_cue&&model->work&&model->root.size>=0x642&&air_kind==0x227&&
@@ -6259,6 +6298,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
    v->counter_resource=model->enemy_entry->resource.bytes;
    v->counter_resource_bytes=model->enemy_entry->resource.file_extent;
    v->transform_deflect_source=model->enemy_entry->resource.source;
+  }
+  if(transform_air){
+   v->registered_transform_air=1;v->parry_resource=model->enemy_entry->resource;
   }
   if(card_air){
    v->registered_card_air=1;v->parry_resource=model->enemy_entry->resource;
@@ -6661,6 +6703,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if(v->setup_stage==1){if(v->variants){if(!v->random)return unsupported(s,0x31cfe0);uint32_t word;gh_voice_status e=v->random(v->random_context,&word,&s->frontier);if(e){if(!s->frontier)s->frontier=0x31cfe0;return e;}v->info.program=(int16_t)(v->info.program+(int32_t)(word%((uint32_t)v->variants+1)));v->setup_stage=2;/* DRAWcommitted BEFORElookup/retry. */}else v->setup_stage=3;}
  if(v->setup_stage==2){gh_audio_status got=gh_audio_get_program(s->registry,v->info.bank,v->info.program,0,v->descriptor);if(got==GH_AUDIO_BOUNDS||got==GH_AUDIO_DISABLED||got==GH_AUDIO_NOT_FOUND){*disposition=got==GH_AUDIO_BOUNDS?"descriptor_bounds":got==GH_AUDIO_DISABLED?"descriptor_disabled":"descriptor_missing";drop(s,(int)index,0);return GH_VOICE_OK;}if(got)return unsupported(s,0x374cb8);v->setup_stage=3;}
  if(v->setup_stage==3){
+  if(v->registered_transform_air&&!transform_air_voice(v))return unsupported(s,0x2cbf78);
   if(v->registered_transform_fade&&!transform_fade_voice(s,v))return unsupported(s,0x2cbf78);
   if(v->variants&&v->descriptor[0x23])return unsupported(s,0x2cbd10);
   if(!origin&&!v->registered_recoil_sequence&&core_heavy_recoil_descriptor(v)&&
@@ -7316,6 +7359,8 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
  if(v->registered_item_spawn&&v->info.pending&&v->model&&!registered_item_spawn_live(v))
   return unsupported(s,0x2ce588);
  if(v->sequence_transform_ranged&&v->info.pending&&!transform_sequence_live(v))
+  return unsupported(s,0x2cbf78);
+ if(v->registered_transform_air&&v->info.pending&&!transform_air_voice(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_step&&v->info.pending&&!registered_transform_step_live(v))
   return unsupported(s,0x2cbf78);

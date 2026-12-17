@@ -369,7 +369,9 @@ static int transform_root_source(const gh_actor_model *model,const gh_effect_cre
  }
  if(!transform_recoil_effect_owner(model,request->actor,0))return 0;
  const uint8_t *p=request->actor->bytes;
- if(w(p+0x17b4)==12)return request->index==2&&gh_actor_motion_bound_transform_fall(motion);
+ if(w(p+0x17b4)==12)return request->index==2&&
+    (w(p+0x2f4)==0x020901?gh_actor_motion_bound_transform_air(motion,1):
+     gh_actor_motion_bound_transform_fall(motion));
  if(w(p+0x17b4)!=80)return 0;
  if(gh_actor_motion_bound_transform_wall(motion,0))
   return request->index==(motion->sequence_offset==w(motion->b.resource+0x57c)?1u:2u);

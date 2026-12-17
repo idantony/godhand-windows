@@ -97,6 +97,7 @@ int gh_actor_motion_registered_transform_retreat(const gh_actor_motion_bindings 
 int gh_actor_motion_bound_transform_recovery(const gh_actor_motion *);
 int gh_actor_motion_bound_transform_front(const gh_actor_motion *,int strong);
 int gh_actor_motion_bound_transform_recoil(const gh_actor_motion *,int landing);
+int gh_actor_motion_bound_transform_air(const gh_actor_motion *,int landed);
 int gh_actor_motion_bound_transform_fall(const gh_actor_motion *);
 unsigned gh_actor_motion_transform_ranged_effect(const gh_actor_motion *);
 int gh_actor_motion_bound_transform_wall(const gh_actor_motion *,int recovery);

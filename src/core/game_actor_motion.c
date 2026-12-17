@@ -1472,6 +1472,14 @@ unsigned gh_actor_motion_transform_ranged_effect(const gh_actor_motion *m)
  return 0;
 }
 
+int gh_actor_motion_bound_transform_air(const gh_actor_motion *m,int landed)
+{
+ if(!bound_zero_start_call(m,landed?0:3)||!m->b.model||m->b.model->root.size<=0x17c3||
+    !m->b.model->root.bytes||m->b.model->root.bytes[0x17c3]>1||
+    m->flags!=2u*m->b.model->root.bytes[0x17c3])return 0;
+ return registered_transform_row(&m->b,landed?0x5d8:0x1d10,m->motion.offset,m->sequence_offset);
+}
+
 int gh_actor_motion_bound_transform_fall(const gh_actor_motion *m)
 {
  return bound_zero_start_call(m,5)&&!m->flags&&
@@ -1535,6 +1543,12 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      (b->work->room==0x101&&half(root+0x2fe)==0x202&&rd(root+0x564)==0x200)||
      gh_enemy_em27_wave_counter_owner(b->model)))
   return registered_wave_counter_seek(b,motion,candidate,start,blend,flags);
+ if(root&&b->model->root.size>0x17c3&&half(root+0x2f4)==0x0901&&rd(root+0x564)==0x220){
+  const int land=root[0x2f6]==2;
+  return (!root[0x2f6]||land)&&!root[0x2f7]&&!start&&root[0x17c3]<=1&&
+     flags==2u*root[0x17c3]&&blend==(land?0u:3u)&&
+     registered_transform_row(b,land?0x5d8:0x1d10,motion,candidate);
+ }
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x0901&&b->work&&
     ((b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||
      ((b->work->room==0x101||b->work->room==0x105)&&rd(root+0x564)==0x227))){

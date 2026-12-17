@@ -1122,11 +1122,10 @@ static int registered_em0a_om307_fall(const gh_enemy202_move *s,const uint8_t *p
 static gh_actor_motion_status enemy_vertical_ray(gh_enemy202_move *s,uint8_t *p,
     int floor,float tolerance,uint32_t site,int *landed)
 {
-    gh_enemy_actor *enemy=s->enemy;
-    gh_title_player_view *actor=&enemy->entry.object.view;
+    gh_title_player_view *actor=&s->runtime.entry->object.view;
     uint32_t pc=0;
     float now[3],point[4]={0,0,0,1};
-    if(!position(actor,now)||!enemy->b.actors)
+    if(!position(actor,now)||!s->runtime.bindings->actors)
         return stop(s,0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
     fenv_t env;
     if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x131e10,GH_ACTOR_MOTION_CALLEE);
@@ -1138,7 +1137,7 @@ static gh_actor_motion_status enemy_vertical_ray(gh_enemy202_move *s,uint8_t *p,
     ray.to[1]=add(now[1],floor?-10.0f:10.0f);
     if(fesetenv(&env))return stop(s,0x131e10,GH_ACTOR_MOTION_CALLEE);
     int hit=0;
-    if(gh_scene_ray_query_00131e10(enemy->b.actors,&ray,&hit,&pc))
+    if(gh_scene_ray_query_00131e10(s->runtime.bindings->actors,&ray,&hit,&pc))
         return stop(s,pc?pc:0x131e10,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!set_round(&env,FE_TOWARDZERO))return stop(s,site,GH_ACTOR_MOTION_CALLEE);
     *landed=hit==1&&floor&&now[1]<=add(point[1],tolerance);
@@ -1200,10 +1199,43 @@ static int card_air_owner(const gh_enemy202_move *s,const uint8_t *p)
     return lift&&word(lift)==0x2558e4&&land&&word(land)==0x255ce0&&mirror&&word(mirror)==0x274138;
 }
 
+/* 20DA18 restores the child before 2557F8. EM20's lift and landing
+ * are not adjacent in its own motion table. Keep the issued 5E0 until
+ * the mirror draw and authenticate the new pair on every resumed call. */
+static int transform_air_owner(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!registered_devil_resource(s)||s->runtime.entry->object.view.bytes!=p||
+       (s->runtime.entry->request.flags!=0x01000000u&&s->runtime.entry->request.flags!=0x02000000u)||
+       word(p+0x1644)!=s->runtime.entry->request.flags||word(p+0x564)!=0x220||
+       !s->runtime.hitareas||!s->runtime.bindings||!s->runtime.bindings->canonical_rate||
+       !positive_hp(p)||p[0x17c3]>1||s->runtime.motion->b.resource_bytes<0x1d18||
+       word(p+0x6e4)||word(p+0x6e8)||word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||
+       word(p+0x704)||word(p+0x70c)||word(p+0x730)||word(p+0x738))return 0;
+    const uint8_t *lift=elf_span(s->elf,s->elf_bytes,0x4413fc,4);
+    const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x4415ec,4);
+    const uint8_t *mirror=elf_span(s->elf,s->elf_bytes,0x446fac,4);
+    return lift&&word(lift)==0x255974&&land&&word(land)==0x255d70&&mirror&&word(mirror)==0x274138;
+}
+
+static int transform_air_entry(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(!transform_air_owner(s,p)||word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a))return 0;
+    if(p[0x2f6]){
+        const int landed=p[0x2f6]==3;
+        return gh_actor_motion_bound_transform_air(s->runtime.motion,landed);
+    }
+    const gh_title_player_view *source=NULL;
+    return !p[0x17c3]&&word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&!p[0x1867]&&
+        (p[0x17b8]==1||p[0x17b8]==2)&&half(p+0x3ac)==4&&
+        gh_actor_motion_bound_transform_fall(s->runtime.motion)&&
+        !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0],&source)&&source==s->player;
+}
+
 /* A subsequent frame must still own the C1 selected by the preceding phase. */
 static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(half(p+0x2f4)!=0x0901||p[0x2f6]>3||p[0x2f7]||!positive_hp(p))return 0;
+    if(!s->enemy)return transform_air_entry(s,p);
     if(word(p+0x564)==0x227)
         return card_air_owner(s,p)&&(p[0x2f6]?gh_actor_motion_bound_card_air(s->runtime.motion):
             word(p+0x16d0)==0x04200002u&&gh_enemy_em27_fall_recovery_post(s->enemy,s->player));
@@ -1241,18 +1273,23 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
           JITTER, RISE, FLOOR, CEILING, AIR_SAMPLE, VELOCITY, AIR_ROTATE, AIR_TRANSLATE,
           BODY_GIVE, DUST, LAND_SAMPLE, CHOOSE_AI, LAND_ROTATE, LAND_TRANSLATE, TURN,
           ATTACK, DONE};
-    gh_enemy_actor *enemy=s->enemy;
+    gh_enemy_entry *entry=s->runtime.entry;
+    const int devil=!s->enemy;
     gh_actor_motion *motion=s->runtime.motion;
-    gh_title_player_view *actor=&enemy->entry.object.view;
-    const gh_boot_work *work=enemy->entry.b.work;
+    gh_title_player_view *actor=&entry->object.view;
+    const gh_boot_work *work=entry->b.work;
     uint32_t pc=0;
-    const int arena=enemy->entry.request.dependency_kind==0x20a||word(p+0x564)==0x20a;
-    const int twin=r103_arena_boss(&enemy->entry);
+    const int arena=entry->request.dependency_kind==0x20a||word(p+0x564)==0x20a;
+    const int twin=r103_arena_boss(entry);
     const int card=word(p+0x564)==0x227||
-        (enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.dependency_flags==1);
-    const int checked=arena||twin||card;
-    const unsigned lift_row=arena?0xa84u:0x5d0u;
-    if((twin||card)&&s->state1_phase>CHOOSE_AI&&(!same_wait_resource(s,&enemy->entry)||
+        (entry->request.dependency_kind==0x200&&entry->request.dependency_flags==1);
+    const int checked=arena||twin||card||devil;
+    const unsigned lift_row=devil?0x1d10u:arena?0xa84u:0x5d0u;
+    const unsigned land_row=arena?0xa8cu:0x5d8u;
+    if(devil&&(!transform_air_owner(s,p)||(s->state1_phase>CHOOSE_AI&&
+       (!bound_recovery_row(s,0x5d8)||!runtime_motion_invocation(s,0,0,2u*p[0x17c3],1,1)))))
+        return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
+    if((twin||card)&&s->state1_phase>CHOOSE_AI&&(!same_wait_resource(s,entry)||
        !(card?registered_unarmed16_owner(s,p):registered_arena_boss_owner(s,p))||
        invalid_registered_motion_witness(s)))
         return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1261,21 +1298,21 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     if(checked&&s->state1_phase>START&&s->state1_phase<=CHOOSE_AI){
         const int landing=s->state1_phase>=DUST;
         const unsigned phase=p[0x2f6];
-        if(!(card?card_air_owner(s,p):twin?arena_twin_air_owner(s,p):arena_md2_air_owner(s,p))||
+        if((!devil&&!(card?card_air_owner(s,p):twin?arena_twin_air_owner(s,p):arena_md2_air_owner(s,p)))||
            half(p+0x2f4)!=0x0901||p[0x2f7]||
            (s->state1_phase==OPEN?(phase!=0&&phase!=2):
             s->state1_phase<=JITTER?phase!=0:
             s->state1_phase<DUST?(phase!=1&&phase!=2):
             phase!=(s->state1_phase==DUST?2u:3u))||
-           (s->state1_phase>OPEN&&(!bound_recovery_row(s,lift_row+(landing?8u:0u))||
-            !completed_registered_motion_call(s,0,landing?0:3,p[0x17c3]?2:0))))
+           (s->state1_phase>OPEN&&(!bound_recovery_row(s,landing?land_row:lift_row)||
+            !runtime_motion_invocation(s,0,landing?0:3,p[0x17c3]?2:0,1,1))))
             return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if(s->state1_phase==START){
         float xyz[3];
-        if(!registered_air_recovery(s,p)||!position(actor,xyz)||!enemy->entry.b.init)
+        if(!registered_air_recovery(s,p)||!position(actor,xyz)||!entry->b.init)
             return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(twin||card)s->wait_resource=enemy->entry.resource.source;
+        if(twin||card||devil)s->wait_resource=entry->resource.source;
         memcpy(s->reaction_ray_from,actor->alias_f0,sizeof(s->reaction_ray_from));
         memcpy(s->reaction_ray_to,actor->alias_f0,sizeof(s->reaction_ray_to));
         put(p+0x16d0,word(p+0x16d0)|0x1000u);
@@ -1290,14 +1327,14 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     }
     if(s->state1_phase==CHOOSE){
         uint32_t draw;
-        if(gh_game_mt_next_0030f348(&enemy->entry.b.init->random,&draw))
+        if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
         p[0x17c3]=(uint8_t)(draw&1u);
         s->state1_phase=OPEN;
     }
     if(s->state1_phase==OPEN){
         const int landing=p[0x2f6]==2;
-        const unsigned row=lift_row+(landing?8u:0u);
+        const unsigned row=landing?land_row:lift_row;
         gh_actor_motion_call *call=&s->substate67_motion;
         s->reaction_resource_offset=row;
         if(!call->active){
@@ -1317,10 +1354,17 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         s->state1_phase=landing?DUST:VOICE;
     }
-    /* 2559C4 and 26ECD0 each issue two independent requests. Never repeat a
-     * successful cue, the pressure increment, or a random draw on retry. */
+    /* EM20 takes 26ED60 directly to the rank timer. Only the two
+     * 2559C4 cues are played. Retry must not replay the increment. */
     while(s->state1_phase>=VOICE&&s->state1_phase<=PRESSURE_VOICE){
         const unsigned phase=s->state1_phase;
+        if(devil&&phase==PRESSURE){
+            const unsigned rank=heat_category(s);
+            if(!rank||rank>5)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
+            put(p+0x16ec,rank>=3?300u:150u);put(p+0x16e8,0);put(p+0x16dc,0);
+            s->state1_phase=CACHE_SOURCE;
+            break;
+        }
         const int local=phase==VOICE||phase==PRESSURE_VOICE;
         const int program=local?(int16_t)(word(p+0x424)+(phase==VOICE?4u:0x14u)):
             (phase==IMPACT?0xf6:0xf7);
@@ -1344,14 +1388,14 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     if(s->state1_phase==CACHE_SOURCE){
         const gh_title_player_view *source=NULL;
         float target[3];
-        if(gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)||
+        if(gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0],&source)||
             (source&&!position(source,target)))return stop(s,0x255a40,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x5f0,source?10u:0u);
         if(source)memcpy(p+0x5d0,target,sizeof(target));
         s->state1_phase=JITTER;
     }
     if(s->state1_phase==JITTER){
-        gh_game_mt next=enemy->entry.b.init->random;
+        gh_game_mt next=entry->b.init->random;
         uint32_t draw;
         if(gh_game_mt_next_0030f348(&next,&draw))return stop(s,0x31d020,GH_ACTOR_MOTION_UNSUPPORTED);
         const float yaw=number(word(p+0x104));
@@ -1360,7 +1404,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         float angle=add(yaw,mul(number(gh_frame_jitter_bits_0031d020_word(draw)),number(0x3f060a92)));
         if(fesetenv(&env)||gh_id_angle_reference_001f7d48(angle,&angle))
             return stop(s,0x1f7d48,GH_ACTOR_MOTION_UNSUPPORTED);
-        enemy->entry.b.init->random=next;
+        entry->b.init->random=next;
         put(p+0x104,bits(angle));p[0x2f6]=1;s->state1_phase=RISE;
     }
     if(s->state1_phase==RISE){
@@ -1383,10 +1427,14 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     }
     if(s->state1_phase==DUST){
         gh_effect_create_call *call=&s->death_effect_create;
-        if(!call->active&&gh_effect_create_enemy_death_part0_00306900(call,actor,-1))
-            return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((twin||card)&&(call->request.actor!=actor||call->request.bank!=0x58||call->request.index!=2||
-           call->request.mode!=-1||call->request.selector!=-1||call->configuration_death_part_zero!=1))
+        if(!call->active){
+            const gh_effect_create_request request={.actor=actor,.bank=0x58,.index=2,.mode=-1,.selector=-1};
+            if(devil?gh_effect_create_transform_part0_00306900(call,&request,motion->b.model):
+               gh_effect_create_enemy_death_part0_00306900(call,actor,-1))
+                return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
+        if((twin||card||devil)&&(call->request.actor!=actor||call->request.bank!=0x58||call->request.index!=2||
+           call->request.mode!=-1||call->request.selector!=-1||call->configuration_death_part_zero!=(devil?3:1)))
             return stop(s,0x306900,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_effect_create_bindings bindings=s->impact_bindings;
         bindings.model=motion->b.model;
@@ -1397,10 +1445,10 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     }
     if(s->state1_phase==AIR_SAMPLE||s->state1_phase==LAND_SAMPLE){
         const int air=s->state1_phase==AIR_SAMPLE;
-        if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!s->runtime.bindings->canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
         if(air)put_half(p+0x434,half(p+0x434)|8u);
         int ended;
-        gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,*enemy->b.canonical_rate,
+        gh_actor_motion_status status=gh_actor_motion_step_00157c18(motion,*s->runtime.bindings->canonical_rate,
             GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
         if(status)return stop(s,pc?pc:0x157c18,status);
         s->state1_phase=air?VELOCITY:ended?CHOOSE_AI:LAND_ROTATE;
@@ -1415,7 +1463,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     }
     if(s->state1_phase==CHOOSE_AI){
         if(word(p+0x700))return stop(s,0x274e98,GH_ACTOR_MOTION_UNSUPPORTED);
-        gh_actor_motion_status status=choose_after_substate_002705d8(s,p);
+        gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):choose_after_substate_002705d8(s,p);
         if(status)return status;
         s->state1_phase=LAND_ROTATE;
     }
@@ -1444,7 +1492,8 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
     if(s->state1_phase==ATTACK){
         if(word(p+0x700))return stop(s,0x274e98,GH_ACTOR_MOTION_UNSUPPORTED);
         int chosen;
-        gh_actor_motion_status status=attack_choice_00262aa8(s,p,&chosen);
+        gh_actor_motion_status status=devil?devil_near_choice_00262aa8(s,p,0,&chosen):
+            attack_choice_00262aa8(s,p,&chosen);
         if(status)return status;
         s->state1_phase=DONE;
     }
@@ -1882,7 +1931,11 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
     if(flip&&!registered_transform_flip(s,p))return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     const int rear_strike=!s->enemy&&word(p+0x2f4)==0x30101&&entry->transform_owner&&
         positive_hp(p)&&registered_devil_rear_pair(s,p);
-    const int transformed=fall||flip||front||wave||wall||transform_stun||rear_strike;
+    const int air=!s->enemy&&(s->pending_ai_pc==0x2557f8||
+        (!s->pending_ai_pc&&half(p+0x2f4)==0x0901));
+    if(air&&(s->state1_phase<6?!registered_air_recovery(s,p):!transform_air_owner(s,p)))
+        return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int transformed=air||fall||flip||front||wave||wall||transform_stun||rear_strike;
     const int wait=!s->enemy&&!transformed&&(half(p+0x2f4)==0x0e01||s->wait_resource.owner);
     if(front){
         if(!registered_devil_resource(s)||entry->object.view.bytes!=p||dependency!=0x220||
