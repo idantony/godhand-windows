@@ -5,6 +5,71 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="standing-arena-return"></a>
+## Arena victory and return to R101 / 竞技场获胜并返回 R101
+
+The CPU replay on `a3681c4c` starts at New Game without a card or Retry.
+It follows the revised R102 street fight. Gene entered R103 with 3 HP,
+survived eight removals and used the God Hand twice against the two bosses.
+
+| Event / 事件 | Tick / 帧 |
+| --- | ---: |
+| First activation / 第一次发动神之手 | 54,538 |
+| Second activation / 第二次发动 | 57,747 |
+| First boss at zero HP / 第一名头目生命归零 | 58,129 |
+| First defeat credited / 脚本确认第一次击败 | 58,215 |
+| Recovery from 9 to 59 HP / 生命从 9 恢复到 59 | 58,272 |
+| Player down to 1 HP / 玩家降至 1 点血 | 58,716 |
+| Second boss at zero HP / 第二名头目生命归零 | 59,631 |
+| All ten defeats credited / 脚本确认十名对手全部击败 | 59,717 |
+| Reward, 5,400 to 6,400 G / 金钱从 5,400 增至 6,400 G | 59,742 |
+| Return door enabled / 返回门开放 | 59,793 |
+| R102 active again / 回到 R102 | 60,897 |
+| Continue confirmed / 确认继续 | 61,781 |
+| R101 active again / 回到 R101 | 61,870 |
+
+Both defeated bosses remain registered for the outro. The check follows
+their final poses and the room script's death credits. The replay consumed
+all 28,427 room inputs through tick 62,198, including a single Move held
+across 401 map samples. It matched 66 recorded audio waits and observed
+26 additional waits during the return. Control resumed for 328 updates in
+R101 with 1 HP and 6,400 G. Use
+`python tools/verify-r105-battle.py CASE --r103-standing-return` on a local
+recording. The shorter `--r103-standing-clear` check ends in the arena.
+
+An independent arena trial and a full replay on `d975a155` agreed on 13,446
+player rows, 36,631 enemy rows and 12,378 input rows through tick 60,731.
+After leaving the arena the trial spawned ten actors in R102, while the
+full route spawned nine. The full run exposed an unhandled animation start
+on the exchanged MD0 actor. The fix uses the original unsigned remainder,
+the actor's own clip and the mirror selected by the original caller.
+The full build passed 446 native tests and verified 11 Windows targets.
+The combat verifier passed 34 tests.
+
+This is CPU evidence. The [earlier Windows run](#standing-arena-heat) for this route
+ends during the boss fight. Its camera and wall defects remain open.
+The R101 card pickup and later progression still need verification.
+
+### 中文
+
+本次在 `a3681c4c` 上从无记忆卡的新游戏开始，沿修订后的 R102 街战路线
+连续运行，全程没有重试。玩家以 3 点血进入竞技场，八名敌人退场后，
+两次发动神之手。两名头目倒下后仍保留在场景内。验证器分别核对了
+生命归零、最后姿势、房间脚本确认、拾取奖励和开门。
+
+连续回放运行到第 62,198 帧，完整消耗 28,427 条房间输入。
+地图菜单期间同一个动作计数对应 401 次采样。前 66 次音频等待与记录一致，
+返回途中另有 26 次。进入 R101 后继续运行了 328 帧，玩家剩 1 点血，
+持有 6,400 G。完整构建通过 446 项原生测试和 11 个 Windows 目标检查，
+战斗验证器通过 34 项测试。
+
+在 `d975a155` 上，短回放与连续流程到第 60,731 帧为止的竞技场记录一致。
+回到 R102 后，短回放生成十个角色，连续流程生成九个。
+这暴露了换装敌人从非零帧开始播放动作的缺口。新版本按原版的无符号余数
+选择起始帧，并核对动作资源与镜像方向。这条路线的图形验证范围仍以
+[先前的 Windows 回放](#standing-arena-heat) 为准。镜头、墙面、R101 卡片拾取
+和后续流程仍待验证。
+
 <a id="standing-arena-heat"></a>
 ## R103 twin bosses / 双头目战
 

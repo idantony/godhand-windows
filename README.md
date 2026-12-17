@@ -9,8 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R103 twin bosses.** A continuous Direct3D 11 replay from New Game reached both bosses after eight arena removals. A separate CPU replay verified a full Heat cycle, including its first hit on both bosses. The player had 9 HP left when verification ended. Both bosses were still fighting.
-[Replay scope and known issues](docs/PROGRESS.md#standing-arena-heat)
+**R103 victory and return to R101.** On the revised street route, a CPU
+replay from New Game cleared all ten arena opponents, collected 1,000 G
+and returned through R102. Gene resumed play in R101 with 1 HP and
+6,400 G. The Direct3D 11 recording for this route currently reaches the
+opening hits on both bosses.
+[Replay and remaining graphics issues](docs/PROGRESS.md#standing-arena-return)
 
 **R102 gate and R103 opening.** A continuous Direct3D 11 replay on
 `b1c5c810` shows the street gate opening and two fighters coming through.
@@ -533,8 +537,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R103 双头目战。** 从新游戏开始的 Direct3D 11 连续回放已跑到竞技场八名敌人退场，并击中两名头目。另一次 CPU 回放验证了神之手从发动到耗尽的完整过程。验证结束时玩家剩 9 点血，两名头目仍在战斗。
-[验证范围与已知问题](docs/PROGRESS.md#standing-arena-heat)
+**R103 竞技场获胜，返回 R101。** 新路线从无记忆卡的新游戏连续跑起，
+CPU 回放已击败竞技场全部十名对手，拾取 1,000 G 奖励，经 R102 返回 R101。
+恢复操作时玩家剩 1 点血，持有 6,400 G。这条路线的 Direct3D 11 画面
+已验证到击中两名头目的开局。
+[验证范围和画面问题](docs/PROGRESS.md#standing-arena-return)
 
 **R102 开门与 R103 竞技场开局。** `b1c5c810` 的 Direct3D 11 连续回放
 已画出街区大门打开、两名增援穿过大门的过程。另一次 `9db48c9b` CPU 回放
