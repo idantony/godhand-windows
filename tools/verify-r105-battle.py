@@ -197,11 +197,11 @@ def escape_counter(room, rosters, rows, start, stop, requests, returns, air_hp=N
     return result
 
 
-def standing_counter(room, rosters, rows, start, stop, requests, returns, count=3):
+def standing_counter(room, rosters, rows, start, stop, requests, returns, count=3, player_hp=None):
     """The standing transformation debits the room on the parent's last hit."""
-    require(count in (3, 4), "unexpected R102 standing route length")
+    require(count in (3, 4, 5), "unexpected R102 standing route length")
     result, phases, ticks, credits = transformed_counter(
-        room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2, 8][:count])
+        room, rosters, rows, start, stop, requests, returns, caller="0025E790", flags=0, order=[11, 16, 2, 8, 3][:count])
     first, parent, third = credits[:3]
     born = result["spawn"]
     require(all(r["hp"][0][0] == start for r in credits) and
@@ -214,7 +214,7 @@ def standing_counter(room, rosters, rows, start, stop, requests, returns, count=
             "wrong third opponent or hit order")
     require(phases[:12] == [[0, 4, 0], [0, 4, 1], [1, 0, 1], [0, 0, 0], [0, 21, 0], [0, 21, 1],
                             [1, 1, 1], [1, 0, 1], [0, 0, 0], [0, 21, 0], [1, 0, 1], [0, 0, 0]] and
-            result["hp"] == [[ticks[i], hp] for i, hp in ((0, 330), (2, 326), (6, 314), (7, 311), (10, 307))],
+            (result["hp"][:5] if count == 5 else result["hp"]) == [[ticks[i], hp] for i, hp in ((0, 330), (2, 326), (6, 314), (7, 311), (10, 307))],
             "wrong standing child hit sequence")
     money = []
     for t in range(start, stop + 1):
@@ -225,13 +225,24 @@ def standing_counter(room, rosters, rows, start, stop, requests, returns, count=
             parent["credited"] < money[1][0] < parent["first_absent"] and
             third["credited"] < money[2][0] < third["first_absent"], "wrong street pickup sequence")
     result.update(third=third, money=money)
-    if count == 4:
+    if count >= 4:
         fourth = credits[3]
         require(fourth["dependency"] == 0x203 and third["first_absent"] < fourth["hp"][1][0] and
                 [v for _, v in fourth["hp"]] == [74, 62, 50, 38, 26, 14, 2, 0] and
-                fourth["hp"][-1][0] < fourth["credited"] and result["net_defeats"] == 3,
+                fourth["hp"][-1][0] < fourth["credited"] and result["net_defeats"] == count - 1,
                 "wrong fourth opponent or street credit")
         result.update(fourth=fourth)
+    if count == 5:
+        fifth = credits[4]
+        require(fifth["dependency"] == 0x200 and
+                [v for _, v in fifth["hp"]] == [74, 62, 50, 38, 26, 14, 2, 0] and
+                [v for _, v in result["hp"][5:]] == [283, 271, 259] and
+                fourth["first_absent"] < result["hp"][5][0] < result["hp"][-1][0] < fifth["hp"][1][0] and
+                fifth["hp"][-1][0] < fifth["credited"], "wrong interrupted sweep or fifth credit")
+        require(player_hp and len(player_hp) == 2 and player_hp[0] == [start, 1] and
+                player_hp[1][1] == 21 and fifth["first_absent"] < player_hp[1][0] <= stop,
+                "missing post-removal recovery")
+        result.update(fifth=fifth, player_hp=player_hp)
     return result
 
 
@@ -726,7 +737,7 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     trace = hashlib.sha256()
     ticks, rosters, rows = {}, {}, defaultdict(dict)
     room102, roster102, rows102 = {}, {}, defaultdict(dict)
-    air_hp = [] if r102_air else None
+    street_hp = [] if r102_air or r102_standing == 5 else None
     spawned, created, gate_events = [], [], []
     pads, offset = 0, 0
     with (folder / "stderr.log").open("rb") as stream:
@@ -807,9 +818,9 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
                         arrival = arrival or t
                     if phase == (0x102, 4):
                         hp = a["player"][0]
-                        if r102_air:
-                            if not air_hp or air_hp[-1][1] != hp:
-                                air_hp.append([t, hp])
+                        if street_hp is not None:
+                            if not street_hp or street_hp[-1][1] != hp:
+                                street_hp.append([t, hp])
                         else:
                             require(hp == ticks[end]["player"][0], "R102 vitality changed")
                         walk = walk or t
@@ -889,8 +900,8 @@ def verify(folder, *, require_first_defeat=False, r102_order=None, r102_gate=Fal
     if transformed:
         require(walk and walk in room102 and term['room'] == '0102', 'missing R102 entry')
         trace_args = room102, roster102, rows102, walk, last_street, spawned, created
-        escape = (standing_counter(*trace_args, count=r102_standing) if r102_standing
-                  else escape_counter(*trace_args, air_hp))
+        escape = (standing_counter(*trace_args, count=r102_standing, player_hp=street_hp) if r102_standing
+                  else escape_counter(*trace_args, street_hp))
     if r102_order:
         require(walk and walk in room102, "missing R102 entry for battle")
         credited = credited_defeats(room102, roster102, rows102, walk, last_street, r102_order)
@@ -936,8 +947,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4), const=3,
-                       help="require the standing transformation, three or four removals and two pickups")
+    group.add_argument("--r102-standing", nargs="?", type=int, choices=(3, 4, 5), const=3,
+                       help="require the standing transformation, three to five removals and matching pickups")
     group.add_argument("--r102-air", action="store_true",
                        help="require the fall transformation, air counter and the second long strike")
     group.add_argument("--r102-escape", action="store_true",

@@ -212,6 +212,31 @@ class ContinueEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             CHECK.standing_counter(room, rosters, actors, 1, 95, [request], [result], count=4)
 
+        actors[88][25]["hp"] = 38
+        for t in range(96, 116):
+            actors[t] = {23: dict(actors[95][23], hp=[283, 271, 259][min(2, t - 96)])}
+            room[t] = dict(room[95], defeats=3 if t < 109 else 4)
+            rosters[t] = dict(rosters[95])
+        for t in range(1, 111):
+            hp = [74, 62, 50, 38, 26, 14, 2, 0][min(7, max(0, t - 99))]
+            actors[t][26] = dict(handle=26, stamp=3, room_epoch=4, kind=514, dependency=512, hp=hp)
+            rosters[t]["count"] += 1
+
+        def five(hp):
+            return CHECK.standing_counter(room, rosters, actors, 1, 115, [request], [result], count=5, player_hp=hp)
+
+        recovery = [[1, 1], [114, 21]]
+        verified = five(recovery)
+        self.assertEqual((verified["net_defeats"], verified["fifth"]["first_absent"]), (4, 111))
+        for bad in (None, [[1, 1]], [[1, 1], [110, 21]], [[1, 1], [114, 20]]):
+            with self.assertRaises(ValueError):
+                five(bad)
+        for row, field in ((actors[97][23], "hp"), (actors[105][26], "hp"), (room[109], "defeats")):
+            row[field] += 1
+            with self.assertRaises(ValueError):
+                five(recovery)
+            row[field] -= 1
+
     def test_held_polls_do_not_substitute_for_an_unread_action(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

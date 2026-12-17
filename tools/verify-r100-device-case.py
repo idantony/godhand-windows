@@ -152,6 +152,14 @@ def compare_room_inputs(tape, reference, device, *, death_end_tick=None):
     return result
 
 
+def checked_trace(directory, receipt, key):
+    """Forward the authenticated log digest to the pixel exporter."""
+    digest = cpu.digest(directory / 'stderr.log')
+    require(digest == receipt[key] and cpu.digest(directory / 'stdout.log') == receipt['stdout_sha256'],
+            'changed run trace')
+    return digest
+
+
 def verify(reference, device, *, death_prefix=False):
     launch = cpu.read(device / 'launch.json')
     require('--qa-skip-draw-ticks' not in launch['command'], 'diagnostic draw skips cannot verify a full device replay')
@@ -187,9 +195,8 @@ def verify(reference, device, *, death_prefix=False):
             'different disc or decoder')
     for name, field in [('pad-tape.csv', 'tape_sha256'), ('movie0-polls.txt', 'movie_poll_schedule_sha256')]:
         require(cpu.digest(reference / name) == launch[field] == cpu_launch[field], f'different {name}')
-    for directory, receipt, key in ((reference, baseline, 'stderr_sha256'), (device, gpu, 'trace_sha256')):
-        require(cpu.digest(directory / 'stderr.log') == receipt[key] and
-                cpu.digest(directory / 'stdout.log') == receipt['stdout_sha256'], 'changed run trace')
+    checked_trace(reference, baseline, 'stderr_sha256')
+    trace_sha256 = checked_trace(device, gpu, 'trace_sha256')
     term = cpu.read(device / 'stdout.log')
     require(term == gpu['terminal'] and all(term[k] == baseline['terminal'][k]
             for k in ('ticks', 'frontier', 'room')), 'CPU/device terminal differs')
@@ -249,7 +256,7 @@ def verify(reference, device, *, death_prefix=False):
                 adapter=adapters,
                 terminal={k: term[k] for k in ('ticks', 'room', 'frontier', 'scene_frames_presented',
                           'movie_frames_presented', 'world_packets_submitted', *graphics_errors)},
-                captured_presentations=presented, capture_basename=capture.stem, capture_files=files,
+                trace_sha256=trace_sha256, captured_presentations=presented, capture_basename=capture.stem, capture_files=files,
                 **({'capture_scenes': window} if sparse else {}))
 
 

@@ -12,6 +12,22 @@ SPEC.loader.exec_module(VERIFY)
 
 
 class CapturePlan(unittest.TestCase):
+    def test_export_trace_digest_requires_both_original_logs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            case = Path(tmp)
+            err, out = case / 'stderr.log', case / 'stdout.log'
+            err.write_bytes(b'QA_CAPTURE_PRESENTED 34519\n')
+            out.write_bytes(b'{}')
+            digest = VERIFY.cpu.digest(err)
+            receipt = dict(trace_sha256=digest, stdout_sha256=VERIFY.cpu.digest(out))
+            self.assertEqual(VERIFY.checked_trace(case, receipt, 'trace_sha256'), digest)
+            for path in (err, out):
+                saved = path.read_bytes()
+                path.write_bytes(saved + b' ')
+                with self.assertRaises(ValueError):
+                    VERIFY.checked_trace(case, receipt, 'trace_sha256')
+                path.write_bytes(saved)
+
     def test_consecutive_still_works(self):
         self.assertEqual(VERIFY.capture_plan(2, None, None, 6), [2])
         self.assertEqual(VERIFY.command_plan(
