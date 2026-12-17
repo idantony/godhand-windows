@@ -20,11 +20,12 @@ second, faint HUD. The cause and visual fidelity still need review.
 Recheck a paired recording with
 `python tools/verify-r100-device-case.py --cpu <cpu> --device <gpu> --output <new-report>`.
 
-**Three opponents defeated on returning to R101.** A separate CPU replay
-on `6a835ac4` started a new game without a memory card. Three opponents
-reached zero HP at ticks 54,282, 54,460 and 55,485 and left the active
-roster. At the recording limit of 55,778 ticks, Gene had 1 HP and 3,900 G.
-Three opponents remained active. The graphics replay above ends earlier.
+**Four opponents defeated on returning to R101.** A CPU replay on
+`ee45c2c8` started a new game without a memory card. Four opponents reached
+zero HP at ticks 54,282, 54,460, 55,485 and 55,691 and left the active
+roster. At the recording limit of 56,385 ticks, Gene had 9 HP and 4,100 G.
+Two opponents remained. The card holder had 238 of 322 HP. The graphics
+replay above ends earlier. The card drop and pickup remain unverified.
 
 **New Game clears the R103 arena and unlocks the return door.** The CPU
 replay on `2429dd0f` defeated all ten opponents, including both optional
@@ -486,10 +487,11 @@ substantial verified milestones.
 可用 `python tools/verify-r100-device-case.py --cpu <cpu> --device <gpu> --output <new-report>`
 复核两份配对记录。
 
-**返回 R101 后已击败三名对手。** `6a835ac4` 版 CPU 回放从没有记忆卡的新游戏开始。
-三名对手分别在第 54,282、54,460 和 55,485 帧生命归零，随后退场。到记录上限
-第 55,778 帧，主角剩 1 点生命和 3,900 G，场上还有三名对手。上面的图形回放
-尚未覆盖这段战斗。
+**返回 R101 后已击败四名对手。** `ee45c2c8` 版 CPU 回放从没有记忆卡的新游戏开始。
+四名对手分别在第 54,282、54,460、55,485 和 55,691 帧生命归零，随后退场。
+到记录上限第 56,385 帧，主角剩 9 点生命和 4,100 G。场上还有两名对手，其中
+持卡敌人从 322 点生命降到 238 点。上面的图形回放尚未覆盖这段战斗。
+卡片掉落和拾取仍待验证。
 
 **从新游戏连续打完 R103 竞技场，返回门已开启。** 在 `2429dd0f` 版 CPU 回放中，
 主角击败全部 10 名敌人，包括两名可选增援。房间脚本在第 52,035 和 52,675 帧确认

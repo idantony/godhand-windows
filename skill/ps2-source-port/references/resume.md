@@ -7,6 +7,24 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R101 fourth defeat and card holder, 2026-12-17
+
+- D/room-carrier507 on ee45c2c8 reached tick 56385 from a CPU New Game
+  without a card or retry. Stamps 13, 12, 5 and 15 reached zero HP at
+  54282, 54460, 55485 and 55691. All four retired. Stamps 0 and 9 remain
+  with 74 and 238 HP. Gene has 9 HP and 4100 G. No card drop yet.
+- D/room-controls/r101-match.py carrier507 dash507J 3081 matched 2342
+  states, 9006 enemy updates and 2282 inputs at offset 53304. Extend the
+  input below from tick 54103 and check the next breakthrough from New Game.
+  `F53.T212.V18.T74.N80.L90.F210.R27.F388.T230.W24.F7.T177.N168.R10.F158.R8.F13.R14.F127.T98.V24.T72`
+- A release input can be present but ineligible. In the diagnostic
+  at this point the meter reads 0x42efffff, one float below the 120.0
+  threshold at 0x42f00000. Check raw bits before modifying input handling
+  or gain math. Keep release attempts and control samples separate.
+- Full suite D/milestone495.json was on d8089181. For ee45c2c8 see
+  D/native507a.json and D/windows507/native/receipt.json. The graphics
+  run D/direct468a on 262f24da still ends at tick 54371.
+
 ## R101 third defeat and short replay verification, 2026-12-17
 
 - D/room-third480 on 6a835ac4 reached tick 55778 in a CPU New Game,
