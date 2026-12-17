@@ -288,11 +288,13 @@ static int balcony_lethal_ledger(const uint8_t *p)
 static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
+    const int released=gh_enemy_em27_unarmed_exchange(s->enemy)&&word(p+0x16d4)==0x08000001&&
+        word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u;
     if(!s->enemy||word(p+0x564)!=0x227||p[0x17c3]>1||p[0x2f7]||
        (!registered_unarmed16_owner(s,p)&&!registered_balcony_unarmed(s,p))||
        s->runtime.motion!=&s->enemy->motion.motion||
        !same_wait_resource(s,entry)||word(p+0x6f0)||word(p+0x708)||
-       !gh_enemy_em27_knockdown_owner(&entry->initialize.model.model))return 0;
+       (!released&&!gh_enemy_em27_knockdown_owner(&entry->initialize.model.model)))return 0;
     /* 20A178 can replace the damage packet without restarting 253DE8.
      * A fresh Give12 must prove a live stun or grounded get-up.
      * After release the pending or completed fall owns the call. */
@@ -338,6 +340,12 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
          (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror)));
     return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
         interrupted||gh_enemy_r105_kick_fall(s->enemy)||
+        (released&&word(p+0x2f4)==0x701&&(word(p+0x16d0)==0x04200082||
+          (word(p+0x16d0)==0x04200882&&word(p+0x16ec)&&word(p+0x16ec)<=150))&&
+         ((bound_recovery_row(s,0x358)&&completed_registered_motion_call(s,0,10,2u*mirror)&&
+           half(p+0x3ac)==0x208&&completed_interval_sample(s->runtime.motion,p,2))||
+          (number(word(p+0x17cc))>0&&bound_recovery_row(s,0x5f0)&&
+           completed_registered_motion_call(s,0,3,2u*mirror)&&completed_interval_sample(s->runtime.motion,p,0))))||
         (heated&&entry->b.init->heat[0x10]&&
          ((bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror))||
           (registered_balcony_unarmed(s,p)&&half(p+0x3ac)==0x218&&bound_recovery_row(s,row)&&
@@ -1006,7 +1014,8 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
  if(!attached&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
-    (!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p))))return 0;
+    (!gh_enemy_em27_unarmed_exchange(s->enemy)&&
+     !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p))))return 0;
  if(p[0x2f6])
     return (bound_recovery_row(s,0x618)||((attached||!ordinary)&&bound_recovery_row(s,0x620)))&&
         completed_registered_motion_call(s,0,3,2*p[0x17c3]);

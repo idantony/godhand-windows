@@ -343,6 +343,18 @@ static int registered_default_contact_profile(const gh_enemy_actor *enemy,const 
  return registered_default_contact_domain(enemy,actor,effect,amplified,NULL);
 }
 
+/* 26B1E8 leaves the exchanged MD0 in mode 8. A suspended drop or a
+ * stale typed slot is not a completed unarmed handoff. */
+int gh_enemy_em27_unarmed_exchange(const gh_enemy_actor *enemy)
+{
+ if(!enemy||!enemy->entry.b.work||enemy->entry.b.work->room!=0x102||
+    !gh_registered_exchanged_pickup_owner(&enemy->entry,&enemy->motion.motion))return 0;
+ const gh_enemy_timers *t=&enemy->timers;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return !t->held&&!t->room_weapon_factory&&!t->room_weapon_handle&&!t->room_weapon_stage&&
+    !t->room_weapon_drop_stage&&!word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec);
+}
+
 /* 21FD50's 4CC C1 belongs to the real 26AB20 room OM363 attachment.
  * The guest+6EC stays zero in the native typed representation; neither a
  * raw value nor an unregistered lookalike can supply this certificate. */
@@ -1264,10 +1276,12 @@ static int exchanged_grounded_rise(const gh_enemy_actor *enemy,const uint8_t *p,
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const float timer=number(p+0x17cc);
+ const int released=gh_enemy_em27_unarmed_exchange(enemy)&&p[0x17b8]==2&&p[0x17c3]<=1&&
+    m->flags==2u*p[0x17c3]&&word(p+0x17b4)==12;
  if(word(p+0x2f4)!=state||!card_behavior(p,timer>0?0x04200082u:0x04200002u)||
-    word(p+0x16d4)!=0x08000000u||!isfinite(timer)||p[0x436]||
+    word(p+0x16d4)!=(released?0x08000001u:0x08000000u)||!isfinite(timer)||p[0x436]||
     word(p+0x6ec)||p[0x622]||!enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
-    (!gh_enemy_entry_model_is_r105_em27(m->b.model)&&!gh_enemy_entry_model_is_r103_balcony(m->b.model))||
+    (!released&&!gh_enemy_entry_model_is_r105_em27(m->b.model)&&!gh_enemy_entry_model_is_r103_balcony(m->b.model))||
     !owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  return arena_motion_sample_flags(m,p,0x358,10,m->flags,2,0x208)||
@@ -1832,6 +1846,12 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
  const gh_actor_motion *m=&enemy->motion.motion;
  /* After 20DA18 changes the selector, 2090C4 clears the falling bit
   * before 24C0F0. The original 0701 Take still requires that bit. */
+ const int released=gh_enemy_em27_unarmed_exchange(enemy)&&word(p+0x16d4)==0x08000001&&
+    p[0x17b8]==2&&word(p+0x17b4)==12&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    (r105_stunned_fall(enemy,p)||(isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&
+      ((card_behavior(p,0x04201002u)&&word(p+0x2f4)==0x10701)||
+       (card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))));
+ if(released)return !p[0x622]&&default_falling_sample(enemy,p);
  return gh_enemy_em27_knockdown_owner(m->b.model)&&!p[0x622]&&
     (card_behavior(p,0x04201002u)||r105_stunned_fall(enemy,p)||
      (card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))&&
@@ -1863,9 +1883,10 @@ static int card_stun_interval(const gh_enemy_actor *enemy,const uint8_t *p)
  const gh_actor_motion *m=&enemy->motion.motion;
  const float timer=number(p+0x17cc);
  const int balcony=gh_enemy_entry_model_is_r103_balcony(m->b.model)&&word(p+0x17b4)==12;
+ const int street=gh_enemy_em27_unarmed_exchange(enemy)&&word(p+0x16d4)==0x08000001u;
  if(p[0x17b8]!=2||p[0x622]||!isfinite(timer)||timer<=0||
-    word(p+0x16d0)!=0x04200082u||word(p+0x16d4)!=0x08000000u||
-    (!balcony&&(word(p+0x560)!=0x3e3||
+    word(p+0x16d0)!=0x04200082u||(!street&&word(p+0x16d4)!=0x08000000u)||
+    (!street&&!balcony&&(word(p+0x560)!=0x3e3||
         !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)))||
     !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     !arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0))return 0;
@@ -7285,14 +7306,22 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_em27_triangle_take(enemy,p)&&!(half(p+0x3ac)&0x12cu)&&
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
-    const int stun_kick=triangle&&dependency==0x227&&rank==5&&card_stun_kick(enemy,p,0);
+    /* 20A5DC refreshes the ledger between entry and the actual debit. */
+    const int released_kick=triangle&&dependency==0x227&&rank==2&&!body->state->heat[0x10]&&
+        word(p+0x16d4)==0x08000001&&word(p+0x17b4)==12&&p[0x17b8]==2&&
+        gh_enemy_em27_unarmed_exchange(enemy)&&gh_enemy_em27_triangle_take(enemy,p)&&
+        word(p+0x17ac)<=half(p+0x548)&&(word(p+0x17ac)==half(p+0x54a)+12u||
+        (call->phase==2&&word(p+0x17ac)==half(p+0x54a)));
+    const int street_stun=released_kick&&word(p+0x2f4)==0x10f01&&card_stun_interval(enemy,p);
+    const int stun_kick=street_stun||(triangle&&dependency==0x227&&rank==5&&card_stun_kick(enemy,p,0));
     const int balcony_heat_kick=triangle&&dependency==0x227&&body->state->heat[0x10]&&
         gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
     /* 20A800 adds 20. Do not start this Take if the next operation
      * would require an unverified 26ECD0 pressure sound. */
     if(balcony_heat_kick&&call->phase<5&&(rank!=5||word(p+0x16e8)>(call->phase<3?180u:200u)))
         return stop(frontier,0x20a178);
-    const int card_triangle=(triangle&&rank==2&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
+    const int exchange_rise=released_kick&&exchanged_grounded_rise(enemy,p,0x10d01);
+    const int card_triangle=exchange_rise||street_stun||(triangle&&rank==2&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
          balcony_heat_kick||
          ((rank==3||rank==5)&&street_card_owner(&enemy->entry.initialize.model.model)&&
@@ -7333,7 +7362,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(call->phase<2&&(stun_kick||word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10701u)&&word(p+0x17ac)==half(p+0x54a))
             return stop(frontier,0x20a178);
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
-           !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!stun_kick&&!r105_stunned_fall(enemy,p))||
+           !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!stun_kick&&!exchange_rise&&!r105_stunned_fall(enemy,p))||
            !isfinite(number(p+0x760))||
            !isfinite(number(p+0x5a8))||(call->phase<3?(!balcony_fall&&half(p+0x54a)<=damage):
              ((!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage)&&
@@ -7462,7 +7491,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int card_pressure=card_triangle&&rank==5&&word(p+0x2f4)==0x10101u&&
         body->state->heat[0x10]&&!(half(p+0x3ac)&0x100u)&&
         street_card_owner(&enemy->entry.initialize.model.model);
-    const int pressure_cue=card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
+    const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
         attached_pressure||attached_punch;
     const int idle_move=!half(p+0x2f4)&&p[0x2f6]==1&&!half(p+0x3ac);
     /* The angry grab can take original contact before its SEQ bit 800.
@@ -7730,6 +7759,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     }
     if(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND){
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
+           (exchange_rise&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
            (card_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+24u))||
            ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
@@ -7977,7 +8007,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             exchanged_grounded_rise(enemy,p,0x10d01);
         const int heated_fall=balcony_heat_kick&&card_triangle&&flags==0x218&&
             word(p+0x2f4)==0x10701u&&exchanged_stunned_ground_sample(enemy,p,0);
-        const int grounded_kick=(unarmed_rise||balcony_rise||heated_fall||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
+        const int grounded_kick=(exchange_rise||unarmed_rise||balcony_rise||heated_fall||md2_contact==MD2_GETUP||md2_contact==MD2_GROUNDED_FALL||pickup_ground||attached_ground||slide_ground||twin_ground||(interrupted_kick&&rise_kick))&&
             saved_hp>0&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&((heat_landing||heated_fall)?saved_hp==half(p+0x54a)+24u:
               half(p+0x54a)==(saved_hp>follow_loss?saved_hp-follow_loss:0));

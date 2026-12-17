@@ -5,6 +5,17 @@
 #include "registered_room363_counter_fixture.inc"
 #include "game_enemy_counter_timer.h"
 
+typedef struct {unsigned calls,pause;int16_t program;unsigned bank;} exchange_rise_sound_probe;
+static gh_actor_motion_status exchange_rise_record_sound(void *ctx,const gh_motion_sound_request *r,
+ uint32_t *handle,uint32_t *pc)
+{
+ exchange_rise_sound_probe *s=ctx;
+ CHECK(r&&r->actor&&r->model);
+ s->calls++;s->program=r->program;s->bank=r->bank;
+ if(s->pause==1||(s->pause==2&&r->bank)){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ *handle=s->calls;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status room363_counter_sound(void *context,const gh_motion_sound_request *cue,
  uint32_t *handle,uint32_t *pc)
 {
@@ -228,6 +239,68 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
   e[0x16d0]&=(uint8_t)~0x80;
   gh_effect_create_call stale={0};
   CHECK(gh_effect_create_registered_card_stun_part4_00306900(&stale,&enemy->entry.object.view,actual->b.model));
+  /* 258290 released the real room object. The same Give12 must use
+   * the current unarmed 5F0, 5E0 and 358 clips in the three intervals. */
+  e[0x16d0]|=0x80;
+  CHECK(gh_enemy_em27_unarmed_exchange(enemy));
+  enemy->timers.room_weapon_handle=held;
+  CHECK(!gh_enemy_em27_unarmed_exchange(enemy));
+  enemy->timers.room_weapon_handle=0;
+  enemy->timers.room_weapon_drop_stage=1;
+  CHECK(!gh_enemy_em27_unarmed_exchange(enemy));
+  enemy->timers.room_weapon_drop_stage=0;
+  memset(init->heat,0,sizeof(init->heat));
+  uint8_t published[0x50];memcpy(published,body->bytes,sizeof(published));
+  for(unsigned i=0;i<3;++i){
+   const unsigned row=i==0?0x5f0:i==1?0x5e0:0x358;
+   const unsigned state=i==0?0x10f01:i==1?0x10701:0x10d01;
+   const unsigned hp=239-12*i;
+   memcpy(body->bytes,published,sizeof(published));
+   gh_actor_motion_call issue={0};
+   if(i)CHECK(!gh_actor_motion_call_open_parameters_002a8578(&issue,actual,&actual->b,
+     word(resource.bytes+row),word(resource.bytes+row+4),0,i==1?5:10,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&issue));
+   memcpy(e+0x2f4,&state,4);memcpy(e+0x16d0,&(uint32_t){i==1?0x04201082:0x04200082},4);
+   memcpy(e+0x430,&(float){i?3:35},4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
+   e[0x17b9]=e[0x17ba]=e[0x17bc]=e[0x17bd]=2;
+   memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17ca,0,2);
+   memset(e+0x54c,0,4);memset(e+0x16ec,0,4);memcpy(e+0x16e8,&(uint32_t){i==2?190:0},4);
+   int ended=0;
+   CHECK(!gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&death_half(e+0x3ac)==(i==0?0:i==1?4:0x208));
+   gh_game_mt expected=init->random;
+   gh_enemy202_hit_call strike={0};
+   for(unsigned bad=0;bad<3;bad++){
+    if(!bad)actual->original_call.candidate_offset+=4;
+    if(bad==1)enemy->timers.room_weapon_handle=held;
+    if(bad==2)enemy->timers.room_weapon_drop_stage=1;
+    memcpy(before,e,bytes);
+    CHECK(gh_enemy202_hit_0020a178(&strike,enemy,&player->view,rank,&pc)&&pc==0x20a178&&
+     !strike.phase&&!memcmp(before,e,bytes)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    if(!bad)actual->original_call.candidate_offset-=4;
+    enemy->timers.room_weapon_handle=0;enemy->timers.room_weapon_drop_stage=0;
+   }
+   exchange_rise_sound_probe cues={.pause=1};
+   if(i==2){
+    actual->b.sound=exchange_rise_record_sound;actual->b.sound_context=&cues;
+    CHECK(gh_enemy202_hit_0020a178(&strike,enemy,&player->view,rank,&pc)&&pc==0x2cba48&&
+      cues.calls==1&&!cues.bank&&cues.program==0xf7&&word(e+0x16e8)==210&&death_half(e+0x54a)==hp-12);
+    strike.pressure_sound.program++;
+    CHECK(gh_enemy202_hit_0020a178(&strike,enemy,&player->view,rank,&pc)&&pc==0x2cba48&&cues.calls==1);
+    strike.pressure_sound.program--;cues.pause=2;
+    CHECK(gh_enemy202_hit_0020a178(&strike,enemy,&player->view,rank,&pc)&&pc==0x2cba48&&
+      cues.calls==3&&cues.bank==1&&cues.program==(int16_t)(word(e+0x424)+0x14)&&
+      !word(e+0x16ec)&&word(e+0x16e8)==210&&!memcmp(&expected,&init->random,sizeof(expected)));
+    cues.pause=0;uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   }
+   status=gh_enemy202_hit_0020a178(&strike,enemy,&player->view,rank,&pc);
+   fprintf(stderr,"exchange kick %X status%u pc%X phase%u hp%u state%X MT%u/%u\n",
+    row,status,pc,strike.phase,death_half(e+0x54a),word(e+0x2f4),init->random.index,expected.index);
+   CHECK(!status&&!pc&&strike.phase==5&&strike.reacted&&death_half(e+0x54a)==hp-12&&
+    word(e+0x17ac)==hp&&word(e+0x17b4)==12&&word(e+0x2f4)==(i==1?0x10701:0x701)&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+   if(i==2)CHECK(cues.calls==4&&!word(e+0x16e8)&&word(e+0x16ec)==150&&!strike.pressure_sound.model);
+  }
  }else if(exchanged){
   CHECK(death_half(body->bytes+0x46)==7&&word(body->bytes+0x4c)==power&&death_half(body->bytes+0x44)==program);
   memcpy(e+0x54a,&(uint16_t){322},2);memcpy(e+0x2f4,&(uint32_t){0x51600},4);
