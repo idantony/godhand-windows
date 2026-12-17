@@ -1048,10 +1048,10 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
 
 /* The owning C1 and its exact MOT/SEQ pair must still describe the
  * completed sample. The next frame in +430 may cross an interval boundary. */
-static int motion_sample_data(const gh_actor_motion *m,const uint8_t *p,
+static int issued_motion_interval(const gh_actor_motion *m,const uint8_t *p,
     size_t row,size_t candidate,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
 {
- if(half(p+0x3ac)!=expected||m->blend_frames!=blend||m->flags!=call_flags||
+ if(m->blend_frames!=blend||m->flags!=call_flags||
     m->step_stage||m->sequence_stage||m->sequence_pending||
     !isfinite(m->sequence_time)||memcmp(p+0x41c,&m->sequence_time,4))return 0;
  const uint8_t *r=m->b.resource;const size_t n=m->b.resource_bytes,o=m->sequence_offset;
@@ -1064,6 +1064,12 @@ static int motion_sample_data(const gh_actor_motion *m,const uint8_t *p,
  if(table>n-o||n-o-table<count*8u)return 0;
  if(!isfinite(m->sequence_window)||m->sequence_window<0)return 0;
  return gh_actor_sequence_interval_mask(r+o+table,count,m->sequence_time,m->sequence_window)==expected;
+}
+
+static int motion_sample_data(const gh_actor_motion *m,const uint8_t *p,
+    size_t row,size_t candidate,unsigned blend,unsigned call_flags,unsigned count,unsigned expected)
+{
+ return half(p+0x3ac)==expected&&issued_motion_interval(m,p,row,candidate,blend,call_flags,count,expected);
 }
 
 static int arena_motion_sample_pair(const gh_actor_motion *m,const uint8_t *p,
@@ -5839,8 +5845,10 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         !entry->request.dependency_flags&&!enemy->timers.held&&!enemy->timers.loose&&
         !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&
         (word(p+0x16d0)&~0x100u)==0x04202402u;
-    const int placed_guard=rank==3&&placed&&p[0x17bc]==1&&p[0x17bd]==1&&
-        half(p+0x3ac)==0xc0&&word(p+0x16d0)==0x04202402u;
+    /* The retained 39C guard can still carry the approach's 0200 bit.
+     * 20AF18 selects on 2000, then 20B05C reads facing and timer. */
+    const int placed_guard=placed&&p[0x17bc]==1&&p[0x17bd]==1&&half(p+0x3ac)==0xc0&&
+        ((rank==3&&word(p+0x16d0)==0x04202402u)||(rank==1&&word(p+0x16d0)==0x04202602u));
     /* 23AFD8 keeps bit 2000 set while 3A4 plays. A frontal kick
      * after 173C expires reaches 20B1E8 even in phase three. */
     const int exit_md1=guard_md1&&!resumed&&state==0x01036900u&&number(p+0x173c)<=0&&
@@ -5852,7 +5860,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         (resumed?state==0x01006900u:exit_md1||(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&
-        (!resumed||number(p+0x173c)>0||(placed_guard&&!word(p+0x173c)))&&
+        (!resumed||number(p+0x173c)>0||(rank==3&&placed_guard&&!word(p+0x173c)))&&
         registered_player_take(enemy,body,player,(md1||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
@@ -7838,11 +7846,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* The early C5C grab reaches 20B390 on an ordinary Give12 too.
          * Its first SEQ800 interval starts after the brace is already live.
          * Bind both sides of that edge to the completed, unmirrored sample. */
-        const int md2_grab_kick=rank==2&&effect==0x12&&source==player&&
-            word(p+0x2f4)==0x14b00&&status==0x08000400u&&behavior==0x04a00002u&&
+        const int md2_grab_kick=effect==0x12&&source==player&&
+            word(p+0x2f4)==0x14b00&&status==0x08000400u&&
+            ((rank==2&&behavior==0x04a00002u)||(rank==1&&behavior==0x04a00102u&&flags==0x800))&&
             (!flags||flags==0x800)&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
             registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
-            arena_motion_sample(&enemy->motion.motion,p,0xc5c,10,4,flags);
+            /* A second hit inside +17CA clears 100 before testing the brace.
+             * Validate the authored interval prior to that one-bit change. */
+            !p[0x17c3]&&half(p+0x3ac)==flags&&
+            issued_motion_interval(&enemy->motion.motion,p,0xc5c,0xc60,10,0,4,
+                flags|(call->cleared_amplification?0x100u:0));
         const int md2_braced=(md2_square||md2_grab_kick)&&(behavior&0x882000u)==0x800000u&&
             !(flags&0x12cu)&&!(status&0x04080040u);
         if ((md2_contact==R103_MD2_BRACED||md2_braced||(r102_stamp2_punch(enemy,p,effect)&&(behavior&0x882000u)==0x800000u)||
