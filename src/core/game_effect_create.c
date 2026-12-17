@@ -1810,11 +1810,19 @@ static int registered_short_counter_effect(const gh_actor_model *model,
     w(actor->bytes+0x2f4)==0x01011d01u);
 }
 
-static int street_ranged_request(const gh_actor_model *model,const gh_effect_create_request *q)
+static int street_attack_index(unsigned index)
 {
- return !q->mode&&q->bank==0x58&&q->selector==-1&&devil_ranged_effect_rows(q->index)&&
-    transform_recoil_effect_owner(model,q->actor,0)&&model->enemy_entry->request.dependency_kind==0x221&&
-    w(q->actor->bytes+0x564)==0x221&&w(q->actor->bytes+0x2f4)==0x02012300&&
+ return devil_ranged_effect_rows(index)||devil_combo_effect_rows(index);
+}
+
+static int street_attack_request(const gh_actor_model *model,const gh_effect_create_request *q)
+{
+ if(q->mode||q->bank!=0x58||q->selector!=-1||!street_attack_index(q->index)||
+    !transform_recoil_effect_owner(model,q->actor,0)||model->enemy_entry->request.dependency_kind!=0x221||
+    w(q->actor->bytes+0x564)!=0x221)return 0;
+ if(devil_combo_effect_rows(q->index))
+  return w(q->actor->bytes+0x1644)==0x01000000u&&registered_devil_attack_owner(model,q->actor,q->index);
+ return w(q->actor->bytes+0x2f4)==0x02012300&&
     gh_actor_motion_transform_ranged_effect(model->motion_owner)==q->index;
 }
 
@@ -1825,7 +1833,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  const int charge=registered_em0a_charge_request(model,request);
  const int card=!request->mode&&registered_short_counter_effect(model,request->actor,request->index);
  if((!charge&&request->mode)||
-    (!charge&&!card&&!street_ranged_request(model,request)&&!registered_attack_request(model,request->actor,request->index)&&
+    (!charge&&!card&&!street_attack_request(model,request)&&!registered_attack_request(model,request->actor,request->index)&&
      !timed_em0a_request(model,request->actor,request->index)&&
      !(gh_effect_registered_em0a_melee_owner(model,request->actor,request->index)&&
        w(request->actor->bytes+0x2f4)==0x00011500u)&&
@@ -2126,8 +2134,8 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  /* The timed strike uses the shared EM0A row checks below. */
- if(c->configuration_model&&c->request.bank==0x58&&devil_ranged_effect_rows(c->request.index)){
-  if(c->configuration_model!=b->model||!street_ranged_request(b->model,&c->request))
+ if(c->configuration_model&&c->request.bank==0x58&&street_attack_index(c->request.index)){
+  if(c->configuration_model!=b->model||!street_attack_request(b->model,&c->request))
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }else if(c->configuration_model&&!c->configuration_part4_stun&&
     !(c->request.bank==0x58&&em0a_timed_index(c->request.index))&&
@@ -2812,7 +2820,7 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
     c->request.mode==1&&c->request.selector==-1&&c->count==8&&
     transform_recoil_effect_owner(b->model,actor,0)&&
     b->model->enemy_entry->request.dependency_kind==0x221;
- if(burst||street_spawn||street_ranged_request(b->model,&c->request)){
+ if(burst||street_spawn||street_attack_request(b->model,&c->request)){
   emitter_metadata *m=e->native->slots+slot;
   const gh_enemy_entry *entry=b->model->enemy_entry;
   m->source=entry->resource.source;
@@ -2994,7 +3002,7 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
      !(c->request.bank==0x58&&!c->request.mode&&c->request.selector==-1&&
        c->configuration_nested_scale&&timed_em0a_request(b->model,c->request.actor,c->request.index))&&
      !registered_em0a_charge_request(b->model,&c->request)&&
-     !street_ranged_request(b->model,&c->request)&&
+     !street_attack_request(b->model,&c->request)&&
      !(c->configuration_part4_stun&&registered_stun_request(c,b->model)))))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
  if(!c->stage){e=select_est(c,b);if(e||c->complete)return e;}
@@ -4825,7 +4833,7 @@ int gh_effect_devil_emitter_is_bound(const gh_game_effects *owner,const gh_effec
  if(!v||!v->payload||v->payload_size!=0x260||!v->initialized)return 0;
  const uint32_t tag=w(v->payload+0x18c);
  if(tag==0x003d0058u)return v->part&&issued_transform_emitter(owner,v);
- const int shared=tag==0x00030058u||((tag&0xffffu)==0x58&&devil_ranged_effect_rows(tag>>16));
+ const int shared=tag==0x00030058u||((tag&0xffffu)==0x58&&street_attack_index(tag>>16));
  const emitter_metadata *m=shared&&v->creator==owner?emitter_creator_record(v):NULL;
  const int street=m&&v->actor==v->selector&&burst_actor_live(&m->burst,&m->source,v->actor)&&
     m->burst.entry->request.dependency_kind==0x221&&w(v->actor->bytes+0x564)==0x221&&
@@ -4872,7 +4880,7 @@ int gh_effect_devil_esp_is_bound(const gh_game_effects *owner,const gh_effect_es
 {
  if(!v||!v->payload||v->payload_size!=0x400)return 0;
  const uint32_t tag=w(v->payload+0x23a);
- const int street=(tag==0x00030058u||((tag&0xffffu)==0x58&&devil_ranged_effect_rows(tag>>16)))&&
+ const int street=(tag==0x00030058u||((tag&0xffffu)==0x58&&street_attack_index(tag>>16)))&&
     v->actor&&v->actor->bytes&&
     v->actor->size>=0x568&&w(v->actor->bytes+0x564)==0x221;
  if(street||tag==0x003d0058u||tag==0x003e0058u){

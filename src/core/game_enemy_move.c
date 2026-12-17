@@ -2367,7 +2367,10 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         s->runtime.entry->request.dependency_kind==dependency&&s->runtime.entry->transform_owner;
     const int devil_ranged=s->pending_ai_pc==0x2269f0&&(dependency==0x220||street_ranged)&&p[0x2f7]==2;
     const int devil_melee=s->pending_ai_pc==0x21a538&&dependency==0x220&&!p[0x2f7];
-    const int devil_combo=s->pending_ai_pc==0x21fd50&&dependency==0x220&&
+    const int street_combo=s->pending_ai_pc==0x21fd50&&dependency==0x221&&
+        s->runtime.entry->request.dependency_kind==dependency&&word(p+0x1644)==0x01000000u&&
+        s->runtime.entry->transform_owner;
+    const int devil_combo=s->pending_ai_pc==0x21fd50&&(dependency==0x220||street_combo)&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
     const gh_boot_work *work=s->runtime.entry->b.work;
     const int r102=s->pending_ai_pc==0x21a538&&work->room==0x102&&
@@ -2723,7 +2726,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
             status=transform_root?gh_effect_create_transform_part0_00306900(call,&request,bindings.model):
                 explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
-                (street_ranged||registered_sequence||r200_em02||bound_slide||md2_record||timed_record||
+                (street_ranged||street_combo||registered_sequence||r200_em02||bound_slide||md2_record||timed_record||
                  ((charge||charge_records)&&gh_effect_registered_em0a_charge_owner(bindings.model,actor)))?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
                     word(p+0x114),bindings.model):
                 gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),sequence_work);
@@ -6107,9 +6110,12 @@ static int devil_combo_admission(const gh_enemy202_move *s,const uint8_t *p)
  if(!registered_devil_resource(s)||p[0x17c3]>1)return 0;
  const gh_enemy_entry *entry=s->runtime.entry;
  const int standing=gh_enemy_entry_standing_transform(entry);
- if(entry->b.work->room!=0x105&&!standing)return 0;
+ const int street=entry->request.dependency_kind==0x221;
+ if(entry->b.work->room!=0x105&&!standing&&!street)return 0;
  if(s->substate67_stage)return 1;
  if(word(p+0x2f4)==0x1600u){
+    if(street)return (bound_recovery_row(s,0x1bc0)||bound_recovery_row(s,0x1bc8))&&
+        runtime_motion_invocation(s,0,10,2u*p[0x17c3],1,1);
     /* 23D7D0 can choose 16 on the deflect clip's first SEQ10.
      * Keep the exact 1D60 call until the opening 21FD50 bind. */
     if(standing&&gh_actor_motion_bound_deflect(s->runtime.motion,0x1d60))
@@ -6150,7 +6156,8 @@ static gh_actor_motion_status devil_near_choice_00262aa8(gh_enemy202_move *s,uin
     const float guard=number(word(p+0x17cc));
     const int registered=idle_caller?registered_devil_idle_motion(s):
         (registered_devil_locomotion(s,0x213ea8)||registered_devil_retreat_motion(s)||registered_devil_attack_motion(s)||
-         registered_devil_front_motion(s)||registered_devil_counter_motion(s)||registered_devil_air_landing(s));
+         registered_devil_front_motion(s)||registered_devil_counter_motion(s)||registered_devil_air_landing(s)||
+         registered_devil_combo_motion(s,p));
     if((entry->transform_owner&&!registered)||
         /* Both 220 and 221 use 263450, 26368C and 272670. */
         (work->room!=0x100&&!registered)||
@@ -11414,7 +11421,10 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
     const gh_title_player_view *actor=&entry->object.view;
     gh_actor_motion *motion=runtime->motion;
     const uint8_t *manager=entry->b.init->enemies;
-    if((entry->b.work->room!=0x100&&!devil_combo_admission(s,p))||word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||
+    const int street=entry->request.dependency_kind==0x221;
+    if((entry->b.work->room!=0x100&&!devil_combo_admission(s,p))||
+       (street?(word(p+0x564)!=0x221||entry->b.work->room!=0x101||word(p+0x1644)!=0x01000000u):
+        word(p+0x564)!=0x220)||half(p+0x2fe)!=0x220||
        half(p+0x640)!=0xff||word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers)||
        !runtime->bindings->canonical_rate)
         return stop(s,0x21fd50,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11435,6 +11445,12 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
             stamp19_attack_parameters(p,5,0,0x3d);
             put(p+0x1888,10);
             put(p+0x188c,0x3e);
+            /* 221928 selects the same row as 221898, but 221BD4
+             * supplies (0,F0) to both attack records instead of (-1,0). */
+            if(street){
+                put(p+0x187c,0);put_half(p+0x1880,0xf0);
+                put(p+0x1890,0);put_half(p+0x1894,0xf0);
+            }
         }
         s->substate67_stage=(p[0x2f6]&1u)?TRACK:BIND;
     }
@@ -11538,10 +11554,17 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
             if(status)return status;
         }
         const unsigned flags=half(p+0x3ac);
-        if(heat_category(s)>=3&&number(word(p+0x17cc))<=0&&!p[0x1864]&&(flags&0x10u))
-            return stop(s,0x262aa8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(flags&3u)put(p+0x5fc,1);
-        if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
+        /* 2233F8 can chain directly on SEQ10. A chosen attack
+         * returns at 223440 before the old hit latch is cleared. */
+        int chosen=0;
+        if(heat_category(s)>=3&&number(word(p+0x17cc))<=0&&!p[0x1864]&&(flags&0x10u)){
+            const gh_actor_motion_status status=devil_near_choice_00262aa8(s,p,0,&chosen);
+            if(status)return status;
+        }
+        if(!chosen){
+            if(flags&3u)put(p+0x5fc,1);
+            if(word(p+0x5fc))put(p+0x16d4,word(p+0x16d4)&~0x400u);
+        }
         s->substate67_stage=5;
     }
     return advance_state0_tail(s,p);

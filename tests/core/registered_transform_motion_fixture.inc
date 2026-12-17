@@ -634,6 +634,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
     TM_CHECK(!gh_effect_devil_emitter_is_bound(fx,&emit));
    }
    transform_triangle_take_component(e,&finish,b);
+   transform_attack_component(e,&init.motion.motion,&finish,b,&effect);
    puts("PASS rank-five child bound all eight CORE 58/03 rows and rejected stale generation and wrong part");
   }else{
   transform_timer_effect_component(e,b,&finish,&init.motion.motion,&effect);
