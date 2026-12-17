@@ -7,6 +7,23 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 after the shared player dispatch repair, 2026-12-17
+
+- Supersedes the current route below. The patched executable at 109384
+  calls the action, then updates the Heat timer and three Take nodes at
+  10938C..109420. Commit 0255d5fc restores these writes outside idle.
+  On b1dc4371, D/room-burst547 from New Game agrees with room-release523
+  through 46828 in player state and RNG, then the old input dies in R103
+  at 46829. Gene first fell to 1 HP in R105 at 32174. The 446 passing
+  default checks in all-native547.json do not establish route survival.
+- D/fixture-first553A on ring553 with sidestepD417, ringSeed418, 719,
+  210 and cut 8955 matched 3678 player rows and 13532 enemy rows through
+  4396 (+42432) against room-burst547 via arena-match.py trace().
+  The 4196 observation window on thin555A matched ring554C through
+  4499 including 1216 enemy rows. Use the full window for acceptance.
+  Pair search at D/room-controls/pair_search.py keeps private candidates.
+  Preserve the source revision of all older R101 and graphics results.
+
 ## R101 release after the amplified punch, 2026-12-17
 
 - D/room-release523 on b93da9cc reached tick 56483 from New Game without

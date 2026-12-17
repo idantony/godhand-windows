@@ -199,6 +199,12 @@ recording under its actual source revision and record a new full replay before
 claiming the corrected outcome. Do not invent tick, HP, room or RNG guards to
 force the corrected program back onto an incorrect reference.
 
+When a shared action dispatcher returns, check its common tail against
+every supported action family. Test a transition that bypasses idle.
+If the old input now fails, compare the first affected contact, including
+timers and hit shapes. Check whether the low health or other precondition
+came from an earlier room before changing the current encounter.
+
 Audit the original successor after an operation ends, including jump-table
 destinations and each random call. A host shortcut can reproduce a recording
 while omitting the original AI tail. When review confirms that omission,

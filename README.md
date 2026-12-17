@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Current replay on `b1dc4371`.** The player now updates protection and
+collision after every action. Replaying the previous inputs from New Game
+matches the earlier player state and RNG through tick 46,828. At 46,829
+Gene takes a fatal hit in R103. The longer runs below apply to the
+revisions shown. The revised route still needs a complete replay.
+
 **Windows returns to R101 from New Game.** A muted Direct3D 11 replay
 on `262f24da` started without a memory card, cleared the R103 arena,
 crossed back into R102 and selected Continue on the map. At tick 54,371
@@ -479,6 +485,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**当前版本 `b1dc4371` 的回放结果。** 现在每个动作执行后都会更新主角的保护状态和受击判定。
+沿用原有操作从新游戏开始，前 46,828 帧的主角状态和随机数状态与旧版一致。
+第 46,829 帧主角在 R103 受到致命一击。下面走得更远的记录分别对应所标注的旧版，
+新路线还需从头验证。
 
 **Windows 从新游戏连续返回 R101。** `262f24da` 版 Direct3D 11 静音回放从无记忆卡
 状态开始，打完 R103 竞技场，经返回门进入 R102，在地图选择继续。第 54,371 帧，
