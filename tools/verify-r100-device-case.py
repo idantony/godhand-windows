@@ -1,5 +1,6 @@
 """Check an archived R100 New Game Direct3D run against the CPU run it used."""
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -35,6 +36,45 @@ def capture_plan(first, count, sparse, limit):
         window = list(range(first, first + count))
     require(window[-1] <= limit, 'capture exceeds tick cap')
     return window
+
+
+def transition_scenes(reference, launch, window):
+    """Check first publication against a matching observed CPU trace, when available."""
+    observed = launch.get('reference')
+    digest = launch.get('observed_launch_sha256')
+    if not observed or not digest:
+        return None
+    folder = Path(observed)
+    # An archived reference can be offline. Only consult a local sibling.
+    if folder.parent != reference.parent or folder == reference:
+        return None
+    meta, trace_path = folder / 'launch.json', folder / 'stderr.log'
+    try:
+        if cpu.digest(meta) != digest:
+            return None
+        source = cpu.read(meta)
+        receipt = cpu.read(folder / 'verification.json')
+        if (receipt.get('launch_sha256') != digest or source.get('tape_sha256') != launch['tape_sha256']
+                or source.get('executable_sha256') != launch['input_sha256'][launch['command'][0]]):
+            return None
+        hashed = hashlib.sha256()
+
+        def lines(stream):
+            for line in stream:
+                hashed.update(line)
+                if line.startswith(b'QA_NATIVE_STATE '):
+                    yield line.decode('utf-8')
+
+        with trace_path.open('rb') as stream:
+            report = scenes.query_gameplay_candidates(lines(stream), window)
+        if hashed.hexdigest() != receipt.get('stderr_sha256'):
+            return None
+        # A serial can repeat through the first gameplay tick. The first
+        # publication determines which frame the device will capture.
+        return [r['scene'] for r in report['rejected']
+                if r['samples'] and r['samples'][0]['state'] in (3, 5)]
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
 
 
 def command_plan(command, limit):

@@ -1066,7 +1066,19 @@ both the requested list and the reasons for any exclusions. In this port
 use `tools/qa_capture_scenes.py --cpu-gameplay --log LOG --scenes SERIALS`
 for gameplay candidates and `--require-world` on a prior device log for
 world-layer evidence. Check the earliest explicit failure before treating
-unconsumed audio or input at cleanup as a cause.
+unconsumed audio or input at cleanup as a cause. Connect the CPU check
+to the device launcher so a planned thirty-minute run can fail early.
+Match the observed launch, executable, controls and trace hash first.
+For a repeated serial, inspect its first publication. Preserve exact
+targets when testing a transition deliberately and still require the
+device to supply a matching world layer.
+
+A dropped weapon can outlive its original actor. Track its handle and
+resource generation separately from the holder and parent bone. Test a
+second actor picking it up both before and after the old actor retires.
+Pause and resume attachment after the hierarchy link changes. Verify
+one owner, one borrower, continued audio and particle tracking, and
+balanced teardown. Reject a second landing event on the held item.
 
 A successful Present and zero graphics errors can coexist with a camera
 under the map or a texture covering the view. In this port, use

@@ -28,6 +28,30 @@ class CapturePlan(unittest.TestCase):
                     VERIFY.checked_trace(case, receipt, 'trace_sha256')
                 path.write_bytes(saved)
 
+    def test_first_publication_at_room_change(self):
+        with tempfile.TemporaryDirectory() as root:
+            reference = Path(root) / 'cpu'
+            observed = Path(root) / 'observed'
+            observed.mkdir()
+            meta = observed / 'launch.json'
+            meta.write_text(json.dumps(dict(executable_sha256='exe', tape_sha256='pad')))
+            launch = dict(reference=str(observed), observed_launch_sha256=VERIFY.cpu.digest(meta),
+                          command=['game'], input_sha256={'game': 'exe'}, tape_sha256='pad')
+            trace = observed / 'stderr.log'
+            rows = [(10, 4), (11, 5), (12, 3), (12, 4), (13, 4)]
+            trace.write_bytes(b'other row\n' + b''.join(
+                b'QA_NATIVE_STATE ' + json.dumps(dict(tick=i, scene=s, state=g, phase=0,
+                                                     player=[1, i], room=257)).encode() + b'\n'
+                for i, (s, g) in enumerate(rows, 1)))
+            receipt = dict(launch_sha256=VERIFY.cpu.digest(meta), stderr_sha256=VERIFY.cpu.digest(trace))
+            (observed / 'verification.json').write_text(json.dumps(receipt))
+            self.assertEqual(VERIFY.transition_scenes(reference, launch, [10, 11, 12, 13]), [11, 12])
+            self.assertEqual(VERIFY.transition_scenes(reference, launch, [10, 13]), [])
+            self.assertIsNone(VERIFY.transition_scenes(reference, dict(launch, tape_sha256='other'), [12]))
+            self.assertIsNone(VERIFY.transition_scenes(reference, {}, [12]))
+            trace.write_bytes(trace.read_bytes() + b'changed')
+            self.assertIsNone(VERIFY.transition_scenes(reference, launch, [12]))
+
     def test_consecutive_still_works(self):
         self.assertEqual(VERIFY.capture_plan(2, None, None, 6), [2])
         self.assertEqual(VERIFY.command_plan(

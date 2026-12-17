@@ -67,7 +67,7 @@ def matching_builds(snapshot, cpu_receipt, device_receipt):
     return exe, receipt, cpu_build['executable_sha256'], head, len(shared)
 
 
-def run(reference, receipt, snapshot, destination, first, count, idle_seconds, stage_timing=False, *, capture_scenes=None):
+def run(reference, receipt, snapshot, destination, first, count, idle_seconds, stage_timing=False, *, capture_scenes=None, allow_transition_captures=False):
     reference, receipt, snapshot, destination = (p.absolute().resolve() for p in (reference, receipt, snapshot, destination))
     require(reference != destination and reference not in destination.parents, 'destination overlaps the CPU case')
     require(math.isfinite(idle_seconds) and idle_seconds > 0, 'idle timeout must be positive')
@@ -88,6 +88,12 @@ def run(reference, receipt, snapshot, destination, first, count, idle_seconds, s
     require(cpu.digest(reference / 'stderr.log') == checked['stderr_sha256']
             and cpu.digest(reference / 'stdout.log') == checked['stdout_sha256'], 'CPU reference trace changed')
     tape, movie = reference / 'pad-tape.csv', reference / 'movie0-polls.txt'
+    transitions = None
+    if capture_scenes is not None or len(window) > 1:
+        transitions = proof.transition_scenes(reference, launch, window)
+        if transitions and not allow_transition_captures:
+            raise ValueError(f'Room transitions may have no pre-UI world frame at scenes {transitions}. '
+                             'Choose nearby gameplay scenes or use --allow-transition-captures to probe them.')
     # Evidence-only CPU runs can finish at a frontier with unread rows.
     # The paired full replay would fail its final coverage check there.
     proof.preflight_room_inputs(tape, reference / 'stderr.log')
@@ -122,7 +128,7 @@ def run(reference, receipt, snapshot, destination, first, count, idle_seconds, s
                       route='Recorded empty-card New Game', build_receipt=str(receipt), build_receipt_sha256=cpu.digest(receipt),
                       exe_sha256=build['executable_sha256'], report_sha256=build['report_sha256'],
                       static_sha256_from_authenticated_cpu=inputs, snapshot_sha256=cpu.digest(snapshot),
-                      capture_expected=window, tape_sha256=launch['tape_sha256'],
+                      capture_expected=window, transition_scenes=transitions, tape_sha256=launch['tape_sha256'],
                       movie_poll_schedule_sha256=launch['movie_poll_schedule_sha256'], test_volume_percent=10,
                       environment_overrides={k: v for k, v in env.items() if k.startswith('GODHAND_')}, **waits)
         cpu.write(destination / 'launch.json', record)
@@ -165,13 +171,15 @@ def main():
     group.add_argument('--capture-scenes', nargs='+', type=int,
                        help='increasing scene serials from one complete New Game replay (up to 120)')
     parser.add_argument('--capture-count', type=int)
+    parser.add_argument('--allow-transition-captures', action='store_true',
+                        help='attempt selected room transitions while retaining strict world-frame verification')
     parser.add_argument('--idle-timeout', type=float, default=150, help='seconds without a new native game tick')
     parser.add_argument('--stage-timing', action='store_true', help='record opt-in aggregate native stage wall/CPU timing')
     args = parser.parse_args()
     try:
         result = run(args.reference, args.receipt, args.snapshot, args.destination,
                      args.capture_frame, args.capture_count, args.idle_timeout, args.stage_timing,
-                     capture_scenes=args.capture_scenes)
+                     capture_scenes=args.capture_scenes, allow_transition_captures=args.allow_transition_captures)
         print(json.dumps(result['terminal']))
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.exit(1, str(error) + '\n')
