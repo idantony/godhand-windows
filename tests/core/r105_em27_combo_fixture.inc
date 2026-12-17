@@ -1276,6 +1276,21 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(!arena_critical_voice(enemy,disc,elf,elfBytes));
    a[0x17b0]=14;a[0x17ca]=9;
    C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+   /* 21F658 selects 194 at rank five. Sample the actual opening of
+    * SEQ100 and retain it through the critical cue and timer tick. */
+   gh_actor_motion_call short_attack={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&short_attack,m,&m->b,word(resource->bytes+0x18c),
+     word(resource->bytes+0x194),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&short_attack)&&short_attack.complete);
+   int ended=0;put(a+0x430,0x41500000);
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+     m->sequence_time==13&&(word(a+0x3ac)&0xffff)==0x900);
+   a[0x17b0]=15;a[0x17ca]=10;
+   C(gh_enemy_em00_critical_post(m->b.model));
+   m->original_call.candidate_offset++;C(!gh_enemy_em00_critical_post(m->b.model));m->original_call.candidate_offset--;
+   a[0x17c3]=1;C(!gh_enemy_em00_critical_post(m->b.model));a[0x17c3]=0;
+   C(!arena_critical_voice(enemy,disc,elf,elfBytes));
+   a[0x17b0]=14;a[0x17ca]=9;
+   C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
    *m=saved_attack;put(a+0x41c,saved_frame);put(a+0x3ac,saved_flags);put(a+0x430,old_cursor);
    put(a+0x16d0,0x24200002);b->entry.work->room=prior_room;
   }

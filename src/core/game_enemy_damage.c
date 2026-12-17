@@ -1750,7 +1750,11 @@ int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
  * sound is queued and again when Move enters the knockdown. */
 static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
 {
+ /* 21A538 also issues the high-rank 18C/194 attack. Authenticate
+  * its SEQ100 sample when 271D5C queues CORE01, then on knockdown. */
  return md0_attack_sample(m,p,0,1,half(p+0x3ac))||
+    (m->b.work&&m->b.work->room==0x101&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+     p[0x17c3]<=1&&arena_motion_sample_pair(m,p,0x18c,0x194,10,2u*p[0x17c3],4,half(p+0x3ac)))||
     arena_motion_sample(m,p,0x50c,10,4,0x900);
 }
 
