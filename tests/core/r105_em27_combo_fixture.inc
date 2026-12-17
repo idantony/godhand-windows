@@ -134,7 +134,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int indirect=(contact.counter&CASE_INDIRECT)!=0;
  const int mirror=(contact.counter&CASE_MIRROR)!=0;
  const int obscured=(contact.counter&CASE_OBSCURED)!=0;
- const unsigned rank=contact.counter&CASE_RANK3?3u:contact.counter&CASE_RANK2?2u:1u;
+ const int street_md0_guard=contact.row==0x39c&&(contact.counter&CASE_STREET);
+ const unsigned rank=street_md0_guard?5u:contact.counter&CASE_RANK3?3u:contact.counter&CASE_RANK2?2u:1u;
  const int dim=(contact.counter&CASE_DIM)!=0,placed_entry=(contact.counter&CASE_PLACED)!=0;
  const int md2_heat=(contact.counter&CASE_HEAT)!=0;
  const int md2_fifth=(contact.counter&CASE_MD2_FIFTH)!=0;
@@ -1476,9 +1477,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if((stamp<2&&!placed_dodge)||late_guard||md4_guard||exchanged_guard){
   const int lethal=stamp==1&&frame==27;
   const int street_guard=row==0x7c4&&rank==2&&!late_guard;
-  const uint32_t before=md4_guard?14:rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
-  const uint32_t timer=md4_guard?(frame==2?0x4132f82cu:0x4162f82cu):rank==3?1075024728u:street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
-  put(a+0x2f4,stamp&&!lethal&&(!md4_guard||frame==2)?0x01016900:0x00016900);
+  const unsigned guard_room=enemy->entry.b.work->room;
+  if(street_md0_guard)enemy->entry.b.work->room=0x101;
+  const uint32_t before=street_md0_guard?(frame==2?50:26):md4_guard?14:rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
+  const uint32_t timer=street_md0_guard?0x41400000:md4_guard?(frame==2?0x4132f82cu:0x4162f82cu):rank==3?1075024728u:street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
+  put(a+0x2f4,street_md0_guard||(stamp&&!lethal&&(!md4_guard||frame==2))?0x01016900:0x00016900);
   put(a+0x548,(before<<16)|(exchanged_guard?322:74));put(a+0x16d0,md4_guard?0x24202502:late_guard?0x04202502:
       !stamp&&frame==18?0x04202602:0x04202402);
   if(md4_guard){put(a+0x17ac,frame==2?14:26);put(a+0x17b4,12);put(a+0x16c4,2);}
@@ -1547,7 +1550,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    goto release_contact;
   }
   put(a+0x16e8,0);put(a+0x16ec,0);
-  if(exchanged_guard||md4_guard){
+  if(exchanged_guard||md4_guard||street_md0_guard){
    put(a+0x173c,0x7fc00000);
    C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!hit.phase&&
      (word(a+0x548)>>16)==before&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
@@ -1558,7 +1561,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    stamp,rc,pc,hit.phase,word(a+0x3ac),word(a+0x548)>>16,enemy->entry.request.object_kind);
   if(!exchanged_guard)C(!gh_game_mt_next_0030f348(&expected,&draw));
   uint32_t retained_timer=timer;
-  if(rank==3){
+  if(rank>=3){
    C(!gh_game_mt_next_0030f348(&expected,&draw));
    if((float)(draw>>1)*0x1p-31f<=0.5f)retained_timer=0;
   }
@@ -1569,7 +1572,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   /* The reinforcing MD1 has pressure selector 1 (rank 3+).
    * Only the exchanged EM27 uses selector 2 in these rank-two cases. */
   if(rank==2)C(a[0x17bd]==(late_guard||street_guard?1:2));
-  const unsigned pressure=rank==3?20u:rank==2&&a[0x17bd]==2?(triangle?20u:5u):0u;
+  const unsigned pressure=rank>=3?20u:rank==2&&a[0x17bd]==2?(triangle?20u:5u):0u;
   C(word(a+0x16e8)==pressure);
   put(a+0x17b4,power+1);
   C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x274238&&sound.calls==1&&
@@ -1582,6 +1585,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!hit.reacted&&hit.phase==5&&
     sound.calls==2&&a[0x17bf]==draw%3&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   C(word(a+0x16e8)==pressure);
+  if(street_md0_guard){
+   C(word(a+0x548)>>16==before&&word(a+0x17ac)==before);
+   enemy->entry.b.work->room=guard_room;
+   goto release_contact;
+  }
   if(md4_guard&&frame==2){
    /* The next 23B39C selection keeps the issued guard until 21F658. */
    put(a+0x2f4,0x1500);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);

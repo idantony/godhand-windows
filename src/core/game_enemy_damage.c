@@ -6209,8 +6209,9 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         (word(p+0x16d0)&~0x100u)==0x04202402u;
     /* The retained 39C guard can still carry the approach's 0200 bit.
      * 20AF18 selects on 2000, then 20B05C reads facing and timer. */
+    const int street_guard=rank==5&&unarmed_street_fall(enemy,p,0x04202402u);
     const int placed_guard=placed&&p[0x17bc]==1&&p[0x17bd]==1&&half(p+0x3ac)==0xc0&&
-        ((rank==3&&word(p+0x16d0)==0x04202402u)||(rank==1&&word(p+0x16d0)==0x04202602u));
+        (street_guard||(rank==3&&word(p+0x16d0)==0x04202402u)||(rank==1&&word(p+0x16d0)==0x04202602u));
     /* 23AFD8 keeps bit 2000 set while 3A4 plays. A frontal kick
      * after 173C expires reaches 20B1E8 even in phase three. */
     const int exit_md1=guard_md1&&!resumed&&state==0x01036900u&&number(p+0x173c)<=0&&
@@ -6222,7 +6223,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         (resumed?state==0x01006900u:exit_md1||(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&
-        (!resumed||number(p+0x173c)>0||(rank==3&&placed_guard&&!word(p+0x173c)))&&
+        (!resumed||number(p+0x173c)>0||((rank==3||street_guard)&&placed_guard&&!word(p+0x173c)))&&
         registered_player_take(enemy,body,player,(md1||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
@@ -7859,6 +7860,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (triangle && dependency==0x20a && half(p+0x2f4)==0x0701 &&
              (flags==0x218||(rank==2&&(flags&8u)&&body->state->heat[0x10]&&enemy->entry.b.work&&enemy->entry.b.work->room==0x105)) &&
              (md2_contact!=MD2_GROUNDED_FALL||!isfinite(number(p+0x17cc)))) ||
+            /* A bad retained guard timer must fail before the HP debit.
+             * A valid high-rank guard may reset this timer at 20B18C. */
+            (dependency==0x200&&effect==0x12&&(opening_move&~0x01000000u)==0x16900u&&
+             !isfinite(number(p+0x173c)))||
             (!hp && !continuing_knockdown && !continued_fall && !corpse_sequence) || hp >= 0x8000 ||
             !isfinite(drain) || drain > 0 || !isfinite(cooldown) || cooldown > 0 ||
             !isfinite(block) || !isfinite(armor))
