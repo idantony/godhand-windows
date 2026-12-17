@@ -1582,6 +1582,28 @@ unsigned gh_actor_motion_transform_ranged_effect(const gh_actor_motion *m)
  return 0;
 }
 
+/* 21E760 chooses one of four MD1 attacks. 1C28 has no attached effect.
+ * The remaining pairs distinguish normal and rank-five sequences. */
+int gh_actor_motion_street_melee(const gh_actor_motion *m,unsigned *effect)
+{
+ if(!effect||!bound_zero_start_call(m,10)||!m->b.model->enemy_entry||
+    m->b.model->enemy_entry->request.dependency_kind!=0x221)return 0;
+ const gh_title_player_view *actor=&m->b.model->root;
+ if(!actor->bytes||actor->size<=0x17c3||rd(actor->bytes+0x564)!=0x221||
+    rd(actor->bytes+0x1644)!=0x01000000u||actor->bytes[0x17c3]>1||
+    m->flags!=2u*actor->bytes[0x17c3])return 0;
+ static const struct {unsigned row,index;} clips[]={{0x1c28,0},{0x1c30,0xae},{0x1cb8,0x39},{0x1cc4,0xa1}};
+ for(unsigned i=0;i<sizeof(clips)/sizeof(*clips);++i){
+  const size_t row=clips[i].row;
+  for(unsigned high=0;high<=(clips[i].index!=0);++high)
+   if(registered_transform_pair(&m->b,row,row+4+4*high,m->motion.offset,m->sequence_offset)){
+    *effect=clips[i].index+high;
+    return 1;
+   }
+ }
+ return 0;
+}
+
 int gh_actor_motion_bound_transform_air(const gh_actor_motion *m,int landed)
 {
  if(!bound_zero_start_call(m,landed?0:3)||!m->b.model||m->b.model->root.size<=0x17c3||
@@ -1764,6 +1786,12 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
     (registered_transform_row(b,0x1c30,motion,candidate)||
      registered_transform_pair(b,0x1c30,0x1c38,motion,candidate)||
      registered_transform_row(b,0x1c44,motion,candidate)))return 1;
+ if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&
+    root[0x17c3]==1&&rd(root+0x2f4)==0x1500&&rd(root+0x564)==0x221&&
+    rd(root+0x1644)==0x01000000u&&
+    (registered_transform_row(b,0x1c28,motion,candidate)||
+     registered_transform_row(b,0x1cb8,motion,candidate)||registered_transform_pair(b,0x1cb8,0x1cc0,motion,candidate)||
+     registered_transform_row(b,0x1cc4,motion,candidate)||registered_transform_pair(b,0x1cc4,0x1ccc,motion,candidate)))return 1;
  /* 21FD50 sends the same mirror through all three EM20 combo calls. */
  if(flags==2&&!start&&root&&b->model->root.size>0x17c3&&root[0x17c3]==1&&
     half(root+0x2f4)==0x1600&&!root[0x2f7]&&!rd(root+0x6ec)){

@@ -1323,9 +1323,17 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 23D9C4 joins 23DB24 after using the own220 row. Resolve its
     * deflection in the same extra EMS slot as the long attack. */
    const int deflect_em20=deflect_packet&&source_kind==0x220&&dependency==0x220&&stamp==0xff;
-   const gh_actor_model *transform=(long_em20||deflect_em20)?gh_enemy_ems_transform_take_model(b->enemies,source):NULL;
+   /* 21E760 publishes 50 with CORE F0 on both contacts. 1099E0
+    * retains a quarter of that published value for the fall. */
+   const int street_em20=source_kind==0x220&&dependency==0x221&&stamp==0xff&&
+     b->work->room==0x101&&source->size>=0x1648&&w(source->bytes+0x1644)==0x01000000u&&
+     !override_bank&&half(take+0x44)==0xf0&&s->pending_damage_kind==0x3e&&
+     take_power==50&&s->pending_damage==38&&residual==12;
+   const gh_actor_model *transform=(long_em20||street_em20||deflect_em20)?
+     gh_enemy_ems_transform_take_model(b->enemies,source):NULL;
    const int registered_em20_take=transform&&transform->work==b->work&&
-     transform->enemy_entry->b.init==b->init&&(deflect_em20||(half(take+0x46)==0x3e&&w(take+0x60)==3));
+     transform->enemy_entry->request.dependency_kind==dependency&&transform->enemy_entry->b.init==b->init&&
+     (deflect_em20||(half(take+0x46)==0x3e&&w(take+0x60)==3));
    const int devil_melee=long_em20&&take_power==40&&b->work->room==0x100&&source->size>0x1651&&
      w(source->bytes+0x1644)==0x400000u&&source->bytes[0x1651]==0xff&&
      source_move==0x1500&&source->bytes[0x2f6]==1&&!source->bytes[0x2f7];
@@ -1601,7 +1609,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        s->pending_damage_kind==0x3a&&s->pending_damage==20)||
       (source->bytes[0x2f6]==7&&w(source->bytes+0x188c)==0x3b&&half(source->bytes+0x1894)==0x11d&&
        s->pending_damage_kind==0x3b&&s->pending_damage==40)));
-   if(override_bank!=UINT32_MAX&&!devil_combo&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
+   if(override_bank!=UINT32_MAX&&!devil_combo&&!registered_em20_take&&!registered_em0a_take&&!boss_melee&&!em0a_override&&!arena_slide&&!arena_em0a_f6&&
       !em0a_wide&&!west_em0a_face_kick&&!r101_weapon&&!armed47&&!armed16&&!r104_strike&&!r200_em0c)
     return fail(s,0x12c0f8,GH_PLAYER_FRAME_UNSUPPORTED);
    const int stamp8_attack=b->work->room==0x100&&dependency==0x200&&stamp==8&&

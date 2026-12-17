@@ -1810,9 +1810,35 @@ static int registered_short_counter_effect(const gh_actor_model *model,
     w(actor->bytes+0x2f4)==0x01011d01u);
 }
 
+static unsigned street_melee_rows(unsigned index)
+{
+ if(index==0x39||index==0x3a)return 6;
+ if(index==0xa1||index==0xa2)return 8;
+ if(index==0xae||index==0xaf)return 4;
+ return 0;
+}
+
+static int street_melee_row(unsigned index,const uint8_t *row,unsigned i)
+{
+ if(i>=street_melee_rows(index)||row[0x128]||row[0x136])return 0;
+ unsigned type=0,part=0,attr=0x00c00000u,mask;
+ if(index==0xa1||index==0xa2){
+  part=i?0:4;
+  type=i<4?0:i==7?0x1a:9;
+  attr=type==0x1a?0x00800000u:type?0x00e00000u:attr;
+  mask=type==9?0x1e3e8010u:i==1?0x1efe0010u:0x1efe8010u;
+ }else{
+  const int attached=index==0xae||index==0xaf;
+  part=(attached||i<2)?29:0;
+  type=i<2?0x24:0;
+  mask=i==0?0x1e3e8010u:i==1?0x1e1e8010u:attached?0x1e300010u:0x1e320010u;
+ }
+ return w(row)==mask&&w(row+4)==attr&&row[0xbe]==part&&row[0x133]==type;
+}
+
 static int street_attack_index(unsigned index)
 {
- return devil_ranged_effect_rows(index)||devil_combo_effect_rows(index);
+ return devil_ranged_effect_rows(index)||devil_combo_effect_rows(index)||street_melee_rows(index);
 }
 
 static int street_attack_request(const gh_actor_model *model,const gh_effect_create_request *q)
@@ -1820,6 +1846,11 @@ static int street_attack_request(const gh_actor_model *model,const gh_effect_cre
  if(q->mode||q->bank!=0x58||q->selector!=-1||!street_attack_index(q->index)||
     !transform_recoil_effect_owner(model,q->actor,0)||model->enemy_entry->request.dependency_kind!=0x221||
     w(q->actor->bytes+0x564)!=0x221)return 0;
+ if(street_melee_rows(q->index)){
+  unsigned index;
+  return w(q->actor->bytes+0x2f4)==(q->index>=0xae?0x1500u:0x11500u)&&
+     gh_actor_motion_street_melee(model->motion_owner,&index)&&index==q->index;
+ }
  if(devil_combo_effect_rows(q->index))
   return w(q->actor->bytes+0x1644)==0x01000000u&&registered_devil_attack_owner(model,q->actor,q->index);
  return w(q->actor->bytes+0x2f4)==0x02012300&&
@@ -1832,6 +1863,9 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  if(!request||request->bank!=0x58||request->selector!=-1)return GH_EFFECT_UNSUPPORTED;
  const int charge=registered_em0a_charge_request(model,request);
  const int card=!request->mode&&registered_short_counter_effect(model,request->actor,request->index);
+ /* 21F7B8 calls 2A8608 directly. Its scale starts at 1.0 and
+  * reads the actor's +114 only when +434 bit 1 is set. */
+ const int direct=(request->index==0xae||request->index==0xaf)&&street_attack_request(model,request);
  if((!charge&&request->mode)||
     (!charge&&!card&&!street_attack_request(model,request)&&!registered_attack_request(model,request->actor,request->index)&&
      !timed_em0a_request(model,request->actor,request->index)&&
@@ -1842,7 +1876,8 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
        request->actor->bytes[0x2f6]==em0a_slide_phase(request->index)&&
        !request->actor->bytes[0x2f7]&&(int16_t)(w(request->actor->bytes+0x548)>>16)>0))||!scale||
     (scale&0x80000000u)||(scale&0x7f800000u)==0x7f800000u||
-    scale!=w(request->actor->bytes+0x114))return GH_EFFECT_UNSUPPORTED;
+    scale!=(direct&&!(request->actor->bytes[0x434]&2u)?0x3f800000u:w(request->actor->bytes+0x114)))
+  return GH_EFFECT_UNSUPPORTED;
  gh_effect_status status=gh_effect_create_begin(call,request);
  if(!status){
   call->configuration_nested_scale=scale;call->configuration_model=model;
@@ -2457,6 +2492,14 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<devil_combo;++i)
    if(!devil_combo_effect_row(c->request.index,entry.bytes+16+i*0x2f0,i))
+    return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }
+ const unsigned street_melee=c->request.bank==0x58&&c->configuration_nested_scale?
+    street_melee_rows(c->request.index):0;
+ if(street_melee){
+  if(!c->configuration_model||c->count!=street_melee)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<c->count;i++)
+   if(!street_melee_row(c->request.index,entry.bytes+16+i*0x2f0,i))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
  const unsigned devil_ranged=c->request.bank==0x58&&c->configuration_nested_scale?
@@ -4719,9 +4762,9 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
 static int devil_effect_row(const gh_game_effects *owner,gh_effect_view row,uint32_t tag)
 {
  const uint32_t index=tag>>16;
- const unsigned combo=devil_combo_effect_rows(index);
+ const unsigned combo=devil_combo_effect_rows(index),melee=street_melee_rows(index);
  const unsigned expected=index==3?8:index==0x3f?23:index==0x40?4:
-    devil_melee_effect_index(index)?2:combo?combo:devil_ranged_effect_rows(index);
+    devil_melee_effect_index(index)?2:combo?combo:melee?melee:devil_ranged_effect_rows(index);
  if((tag&0xffffu)!=0x58||!expected||!row.bytes||row.size!=0x2f0||
     row.bytes[0x128]||row.bytes[0x136])return 0;
  gh_effect_view est;
@@ -4729,7 +4772,7 @@ static int devil_effect_row(const gh_game_effects *owner,gh_effect_view row,uint
  const unsigned count=w(est.bytes+4);
  if(count!=expected||count>(est.size-16)/0x2f0)return 0;
  for(unsigned i=0;i<count;i++)if(row.bytes==est.bytes+16+i*0x2f0)
-  return combo?devil_combo_effect_row(index,row.bytes,i):
+  return combo?devil_combo_effect_row(index,row.bytes,i):melee?street_melee_row(index,row.bytes,i):
       !devil_melee_effect_index(index)||devil_melee_effect_row(row.bytes,i);
  return 0;
 }
@@ -4838,7 +4881,7 @@ int gh_effect_devil_emitter_is_bound(const gh_game_effects *owner,const gh_effec
  const int street=m&&v->actor==v->selector&&burst_actor_live(&m->burst,&m->source,v->actor)&&
     m->burst.entry->request.dependency_kind==0x221&&w(v->actor->bytes+0x564)==0x221&&
     v->model==&m->burst.entry->initialize.model.model;
- if((!street&&!devil_effect_binding(tag,v->actor,v->selector))||!v->model||v->model->root.bytes!=v->actor->bytes||
+ if((!street&&(street_melee_rows(tag>>16)||!devil_effect_binding(tag,v->actor,v->selector)))||!v->model||v->model->root.bytes!=v->actor->bytes||
     !devil_effect_row(owner,v->record,tag))return 0;
  const unsigned part=v->record.bytes[0xbe];
  return part<v->model->part_count&&v->part==v->model->parts+part;
@@ -4898,7 +4941,7 @@ int gh_effect_devil_esp_is_bound(const gh_game_effects *owner,const gh_effect_es
      (m->retired_actor.valid&&!m->actor&&v->retired_actor.valid&&!m->burst.handle)||
      burst_actor_live(&m->burst,&m->source,v->actor)||burst_particle_after_unlink(owner,slot));
  }
- return devil_effect_binding(tag,v->actor,v->selector)&&
+ return !street_melee_rows(tag>>16)&&devil_effect_binding(tag,v->actor,v->selector)&&
     devil_effect_row(owner,v->record,tag)&&v->record.bytes[0x133]==v->type;
 }
 
@@ -5849,7 +5892,7 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
  }
  if(tag==0x00340058u||tag==0x005c0058u)return gh_effect_em00_attack_esp_is_bound(e,v);
  if(tag==0x003f0058u||((tag&0xffffu)==0x58&&
-    (devil_ranged_effect_rows(tag>>16)||devil_combo_effect_rows(tag>>16))))
+    street_attack_index(tag>>16)))
   return gh_effect_devil_esp_is_bound(e,v);
  if(tag==0x003b006cu||tag==0x0001006cu||tag==0x00350000u||tag==0x00420000u||tag==0x00270058u||tag==0x00590058u||
     tag==0x005d0058u||tag==0x005f0058u||tag==0x00050058u||tag==0x00170000u||tag==0x00220000u||tag==0x00280000u||tag==0x00190000u||

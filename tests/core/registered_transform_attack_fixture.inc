@@ -45,15 +45,29 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
  unsigned truncated=0;
  unsigned frames=0,pauses=0,mirror_frames[2]={0},mirror_pauses[2]={0};
  static const int16_t rooms[]={0x100,0x102,0x104};
- for(unsigned mirror=0;!street&&mirror<2;++mirror)for(unsigned rr=0;rr<3;++rr)for(unsigned high=0;high<2;++high)for(unsigned far=0;far<2;++far){
-  memcpy(a,saved,sizeof(saved));e->b.work->room=rooms[rr];
+ for(unsigned mirror=0;mirror<2;++mirror)for(unsigned rr=0;rr<(street?2u:3u);++rr)for(unsigned high=0;high<2;++high)for(unsigned far=0;far<2;++far){
+  memcpy(a,saved,sizeof(saved));e->b.work->room=street?0x101:rooms[rr];
   const uint16_t score=high?5000:0;memcpy(save+0x1c,&score,2);
   tf_put(a+0x2f4,0x1500);a[0x17c3]=(uint8_t)mirror;
   tf_put(a+0x618,far?0x40833333u:0x40800000u); /* 4.1 and inclusive4.0 */
   tf_put(a+0x16c0,0);tf_put(a+0x1734,0);tf_put(a+0x738,0);
   tf_put(a+0x16ec,0);tf_put(a+0x760,0);tf_put(a+0x768,0);tf_put(a+0x5a8,0x3f800000);
   e->b.init->random=random;unsigned count=0;
-  if(!rr&&!high&&!far){
+  gh_game_mt expected=random;
+  if(street){
+   a[0x17c3]=(uint8_t)!mirror;
+   tf_put(a+0x16d0,(word(a+0x16d0)&~0x10000000u)|(mirror<<28));
+   uint32_t draw;
+   for(unsigned seed=1;;seed++){
+    TM_CHECK(seed<=128);
+    gh_game_mt_seed_0030f2b0(&e->b.init->random,seed);expected=e->b.init->random;
+    TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if((draw&1u)==rr)break;
+   }
+   /* 39/3A carry four particle rows without a fixed seed. */
+   if(!far&&rr)for(unsigned i=0;i<4;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  }
+  if(!street&&!rr&&!high&&!far){
    const gh_object_view resource=e->resource;const gh_enemy_devil_entry *owner=e->transform_owner;
    const gh_actor_motion bound=*motion;uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
    for(unsigned bad=0;bad<8;++bad){
@@ -80,7 +94,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
    gh_enemy202_move move={.stage=10,.pending_ai_pc=0x21a538,.impact_bindings=*effects,
     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
    TM_CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
-   if(!truncated)player.size=0x15f7;
+   if(!street&&!truncated)player.size=0x15f7;
    gh_actor_motion_status status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
    if(status==GH_ACTOR_MOTION_CALLEE&&move.frontier==0x2cba48){
     const uint32_t sample=word(a+0x430),tracking=word(a+0x5f0);const gh_game_mt paused=e->b.init->random;
@@ -100,12 +114,26 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
    }
    if(status)fprintf(stderr,"TRANSFORM_ATTACK room%X high%u far%u frame%u status%u pc%08X stage%u state%08X sample%08X\n",rooms[rr],high,far,count,status,move.frontier,move.substate67_stage,word(a+0x2f4),word(a+0x430));
    TM_CHECK(!status&&move.original_returned&&!move.enemy);
-   const size_t row=far?0x1c44:0x1c30,seq=row+(!far&&high?8:4);
+   const size_t row=street?(far?(rr?0x1c28:0x1cc4):(rr?0x1cb8:0x1c30)):(far?0x1c44:0x1c30);
+   const size_t seq=row+(high&&row!=0x1c28&&row!=0x1c44?8:4);
    TM_CHECK(motion->motion.offset==word(e->resource.bytes+row)&&motion->sequence_offset==word(e->resource.bytes+seq)&&
     motion->original_call.complete&&motion->original_call.release_previous&&motion->original_call.blend_frames==10&&
     !motion->original_call.start_frame_bits&&motion->original_call.flags==2u*mirror&&motion->flags==2u*mirror);
-   if(!count)TM_CHECK(word(a+0x1870)==(far?13u:0u)&&word(a+0x1874)==40&&word(a+0x1878)==0x3e);
-   if(!rr&&!high&&!far&&!count){
+   if(street&&!count){
+    unsigned index;
+    TM_CHECK(gh_actor_motion_street_melee(motion,&index)&&index==
+      (far?(rr?0u:0xa1u+high):(rr?0x39u+high:0xaeu+high)));
+    for(unsigned k=0;k<2;k++){
+     const uint8_t *record=a+0x1870+k*0x14;
+     TM_CHECK(!word(record)&&word(record+4)==50&&word(record+8)==0x3e&&
+       !word(record+12)&&(word(record+16)&0xffff)==0xf0);
+    }
+    motion->original_call.candidate_offset++;
+    TM_CHECK(!gh_actor_motion_street_melee(motion,&index));
+    motion->original_call.candidate_offset--;
+   }
+   if(!street&&!count)TM_CHECK(word(a+0x1870)==(far?13u:0u)&&word(a+0x1874)==40&&word(a+0x1878)==0x3e);
+   if(!street&&!rr&&!high&&!far&&!count){
     const gh_actor_motion bound=*motion;uint8_t before[GH_EM202_BYTES];memcpy(before,a,sizeof(before));
     /* The constructor independently authenticates C1, even in room100;
      * an admitted actor/model alone must not allocate its attack effects. */
@@ -154,8 +182,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
   }while(a[0x2f5]==0x15&&count<200);
   const uint32_t next=high?0x01001200u:0;
   if(word(a+0x2f4)!=next)fprintf(stderr,"ATTACK_NEXT %X/%X heat10%u\n",word(a+0x2f4),next,e->b.init->heat[0x10]);
-  TM_CHECK(truncated&&count>1&&count<200&&word(a+0x2f4)==next&&!sound.pending);
-  gh_game_mt expected=random; /* All actual attack EST rows carry fixed seeds. */
+  TM_CHECK((street||truncated)&&count>1&&count<200&&word(a+0x2f4)==next&&!sound.pending);
   if(memcmp(&expected,&e->b.init->random,sizeof(expected)))fprintf(stderr,"ATTACK_MT room%X high%u far%u index%u/%u base%u\n",rooms[rr],high,far,e->b.init->random.index,expected.index,random.index);
   TM_CHECK(!memcmp(&expected,&e->b.init->random,sizeof(expected)));
   gh_actor_motion_call end={0};gh_actor_motion_status release_status=gh_actor_motion_call_open_release_002a84a8(&end,motion,original_motion_release,&release);
@@ -163,10 +190,11 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
   if(release_status)fprintf(stderr,"ATTACK_RELEASE room%X high%u far%u status%u pc%08X kind%X mode%X\n",rooms[rr],high,far,release_status,end.frontier,death_half(a+0x570),word(a+0x574));
   TM_CHECK(!release_status);
  }
- if(!street){
+ {
   TM_CHECK(mirror_frames[0]&&mirror_frames[0]==mirror_frames[1]&&mirror_pauses[0]==mirror_pauses[1]);
   TM_CHECK(sound.completed&&sound.calls==2*sound.completed&&pauses==sound.completed);
-  printf("PASS registered own220 attack rooms100/102/104 close4/far4.1 levels1/5 mirrors0/1: %u complete native frames, %u SEQ sound retry contracts, real effects/Give/bodyfinish, no wrapper\n",frames,pauses);
+  printf("PASS registered %s close4/far4.1 levels1/5 mirrors0/1: %u complete native frames, %u SEQ sound retry contracts, real effects/Give/bodyfinish, no wrapper\n",
+    street?"own221 R101 four melee clips":"own220 attack rooms100/102/104",frames,pauses);
  }
  /* Follow selector 16 on the same registered actor, including the
   * transition between the three authored effect groups. */

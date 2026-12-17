@@ -2366,6 +2366,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int street_ranged=s->pending_ai_pc==0x2269f0&&dependency==0x221&&
         s->runtime.entry->request.dependency_kind==dependency&&s->runtime.entry->transform_owner;
     const int devil_ranged=s->pending_ai_pc==0x2269f0&&(dependency==0x220||street_ranged)&&p[0x2f7]==2;
+    const int street_melee=s->pending_ai_pc==0x21a538&&dependency==0x221&&
+        s->runtime.entry->request.dependency_kind==dependency&&registered_devil_attack_motion(s);
     const int devil_melee=s->pending_ai_pc==0x21a538&&dependency==0x220&&!p[0x2f7];
     const int street_combo=s->pending_ai_pc==0x21fd50&&dependency==0x221&&
         s->runtime.entry->request.dependency_kind==dependency&&word(p+0x1644)==0x01000000u&&
@@ -2726,7 +2728,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
                 flags==3u&&request.bank==0x58&&request.index==0x46&&!mode)?work:NULL;
             status=transform_root?gh_effect_create_transform_part0_00306900(call,&request,bindings.model):
                 explicit_root?gh_effect_create_enemy_death_part0_00306900(call,actor,mode):
-                (street_ranged||street_combo||registered_sequence||r200_em02||bound_slide||md2_record||timed_record||
+                (street_ranged||street_combo||street_melee||registered_sequence||r200_em02||bound_slide||md2_record||timed_record||
                  ((charge||charge_records)&&gh_effect_registered_em0a_charge_owner(bindings.model,actor)))?gh_effect_create_actor_sequence_model_0014fb48(call,&request,
                     word(p+0x114),bindings.model):
                 gh_effect_create_actor_sequence_in_room_0014fb48(call,&request,word(p+0x114),sequence_work);
@@ -6080,6 +6082,10 @@ static int registered_devil_attack_motion(const gh_enemy202_move *s)
     c->motion_offset!=m->motion.offset||c->candidate_offset!=m->sequence_offset||
     c->start_frame_bits||m->start_frame_bits||c->blend_frames!=10||m->blend_frames!=10||
     c->flags!=m->flags||(c->flags&~2u))return 0;
+ if(e->request.dependency_kind==0x221){
+    unsigned effect;
+    return gh_actor_motion_street_melee(m,&effect);
+ }
  return (c->motion_offset==word(r->bytes+0x1c30)&&
           (c->candidate_offset==word(r->bytes+0x1c34)||c->candidate_offset==word(r->bytes+0x1c38)))||
         (c->motion_offset==word(r->bytes+0x1c44)&&c->candidate_offset==word(r->bytes+0x1c48));
@@ -12908,12 +12914,14 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int released_attack=s->enemy&&registered_released_formation_owner(s,p)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
     const int registered_devil=registered_devil_resource(s);
-    const int devil=(work->room==0x100||registered_devil)&&dependency==0x220&&half(p+0x2fe)==0x220&&
+    const int street_melee=dependency==0x221&&runtime->entry->request.dependency_kind==dependency&&
+        word(p+0x1644)==0x01000000u&&registered_devil;
+    const int devil=((dependency==0x220&&(work->room==0x100||registered_devil))||street_melee)&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&(!p[0x2f7]||post_sample);
     /* A typed transform witness is authoritative even in an old admitted room.
      * Before the bind use its issued resource; thereafter retain the actual
      * 21F5A4 C1, including across a chooser which rewrites the AI state. */
-    if((runtime->entry->transform_owner||gh_enemy_entry_model_is_registered(&runtime->entry->initialize.model.model))&&dependency==0x220&&
+    if((runtime->entry->transform_owner||gh_enemy_entry_model_is_registered(&runtime->entry->initialize.model.model))&&(dependency==0x220||street_melee)&&
        (!registered_devil||(!post_sample&&(half(p+0x2f4)!=0x1500||p[0x2f6]>1||p[0x2f7]))||
         ((p[0x2f6]||post_sample||s->substate67_stage==ATTACK_EFFECT)&&!registered_devil_attack_motion(s))))
         return stop(s,0x21a538,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -12979,8 +12987,21 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
         p[0x1864]=0;
         put(p+0x5f0,tracking[heat]);put(p+0x5f4,0);put(p+0x5fc,0);
         put(p+0x604,0);put(p+0x608,0x3f800000u);put(p+0x60c,0);
-        stamp19_attack_parameters(p,40,close?0:0xd,0x3e);
-        s->reaction_resource_offset=close?0x1c30:0x1c44;
+        if(street_melee){
+            /* 4371CC -> 21E760. One draw per attack, after fixing
+             * the side from the actor's behavior word. */
+            p[0x17c3]=(uint8_t)((word(p+0x16d0)>>28)&1u);
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&init->random,&draw))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            stamp19_attack_parameters(p,50,0,0x3e);
+            put(p+0x187c,0);put_half(p+0x1880,0xf0);
+            put(p+0x1890,0);put_half(p+0x1894,0xf0);
+            s->reaction_resource_offset=close?((draw&1u)?0x1cb8:0x1c30):((draw&1u)?0x1c28:0x1cc4);
+        }else{
+            stamp19_attack_parameters(p,40,close?0:0xd,0x3e);
+            s->reaction_resource_offset=close?0x1c30:0x1c44;
+        }
         s->substate67_stage=OPEN_ATTACK;
     }
     if(s->substate67_stage==SELECT_ATTACK&&reverse){
@@ -13157,7 +13178,8 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
             const unsigned heat=heat_category(s);
             if(reverse&&!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
             const int long_sequence=(em27&&row==0x6b8)||
-                (heat==5&&(r200_em0c||r200_em1a||default_attack||em0a||em0f||row==0x6a4||row==0x6dc||row==0x6f4||row==0x1c30));
+                (heat==5&&(r200_em0c||r200_em1a||default_attack||em0a||em0f||row==0x6a4||row==0x6dc||row==0x6f4||row==0x1c30||
+                 (street_melee&&(row==0x1cb8||row==0x1cc4))));
             const size_t seq=row+((r104||r104_wide)?s->substate67_phase:long_sequence?8:4);
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent>resource->size||
                resource->file_extent<seq+4)
@@ -13187,11 +13209,12 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
                 const unsigned heat=heat_category(s);
                 if(!heat)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
                 const gh_effect_create_request request={
-                    .bank=0x58,.index=heat==5?0x4d:0x4c,.actor=actor,.mode=0,.selector=-1};
+                    .bank=0x58,.index=street_melee?(heat==5?0xaf:0xae):(heat==5?0x4d:0x4c),.actor=actor,.mode=0,.selector=-1};
                 const uint32_t scale=(half(p+0x434)&2u)?word(p+0x114):0x3f800000u;
                 put(p+0x574,0);
                 put_half(p+0x570,0);
-                if(gh_effect_create_actor_sequence_0014fb48(effect,&request,scale))
+                if(street_melee?gh_effect_create_actor_sequence_model_0014fb48(effect,&request,scale,bindings.model):
+                   gh_effect_create_actor_sequence_0014fb48(effect,&request,scale))
                     return stop(s,0x2a8608,GH_ACTOR_MOTION_UNSUPPORTED);
             }
             if(gh_game_effect_create_00306528(effect,&bindings)||!effect->complete)
