@@ -7,15 +7,37 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R103 boss release after restoring player damage, 2026-12-17
+
+- Use 3b16262a as the execution baseline. D/source637, cpu637 and
+  fixture-build-ring637 belong together. D/milestone637.json has 395
+  prepared modules, 446 passes and 20 skips. All 11 D/windows637 target
+  receipts and executable hashes passed. Keep the older R101 and device
+  runs tied to their own revisions.
+- From D/room-controls, use arena-match.py twins637 proof637A
+  --boss-release and arena-match.py snack637 long641A --boss-release.
+  Both full runs start with no card and no retry and match 66 waits.
+  D/room-twins637 reaches 48901 with 1 HP and boss HP 582/618.
+  D/room-snack637 reaches 49280 with 1 HP and 594/618, after 16023
+  inputs, 6130 matching player rows and 22371 matching actor rows.
+  On that route the script releases the bosses at 48756. The 500 G
+  credit lands at 48778, item 3C8 heals 1 to 31 at 48781 and stamps
+  8 and 9 last appear at 48797 and 48794. Keep all four clocks.
+- check_boss_release.py rejects a duplicate defeat, a recovery shifted
+  by one tick, a wrong credit and a missing final roster. ring638 was
+  an instrumented drop probe only. The next short tick 6849 on long641A
+  is fatal. Change controls before the first damaging sequence. Use
+  ring637 for searches. evade643F reaches 26ECD0 on a punch. New tapes
+  require another no-card reference before any device claims.
+
 ## R103 after the linked response and counter, 2026-12-17
 
 - D/room-upright580 on 8d754424 reached 47705 with 1 HP, no card or
   retry. It used 14448 inputs and matched 66 sound waits. The no-device
   CPU sink requested 10 percent. The two reinforcements have 209 and 82 HP.
   D/room-controls/arena-match.py upright580 track580A checked 4555
-  player rows, 17040 enemy rows and 3487 mapped controls. This is the new
-  baseline, superseding the earlier 46829 death below. The very next
-  input must change before the forced grab. D/native569.json and
+  player rows, 17040 enemy rows and 3487 mapped controls. That route passed
+  the earlier 46829 death and stopped before the next forced grab. D/native569.json and
   native579.json test the chase, partner handoff and two counter contacts.
 - D/room-controls/arena-outcomes.py now tracks 11C348 (1/10) as well
   as the longer throws. Captures began at 5274, 4453 and 4495 on

@@ -998,6 +998,22 @@ order. Interrupt each suspendible step and check that retry consumes no
 extra draws, displacement or feedback. Record zero HP, retirement, room
 credit and actual pickup balance as separate observations.
 
+When several consumers rebuild the same animation flags, check the
+original sample time, signed window and comparison order at both endpoints.
+Share one evaluator with the motion driver. Exercise values immediately
+below, at and above each edge using the original precision. In God Hand,
+gh_actor_sequence_interval_mask uses the stored sequence_time and
+sequence_window. The inclusive authored interval and the half-open window
+starting at its first sample can both contribute. Rounding the time or
+deriving it again from the display frame can change the result.
+
+For random drops, record the defeated owner, draw, item identity and
+position at spawn in a diagnostic build. Vary only the controller route.
+Check the actual inventory, wallet or HP delta on an independent build
+without that instrumentation. A room script can release a boss before
+the previous actors leave the roster. Compare script events, zero HP,
+last registration and pickup separately in the same hashed log pass.
+
 When rank changes select a second sequence for the same animation,
 compare the authored intervals, sound records and effect indices for both.
 Use the pair retained at motion start for later hits, interruptions and

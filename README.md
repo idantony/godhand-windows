@@ -9,12 +9,16 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**Revised R103 route on `8d754424`.** After the player collision fix,
-the old inputs led to a fatal hit at tick 46,829. New controller inputs
-carried Gene through tick 47,705 from New Game without a memory card or a
-retry. He had 1 HP and the two reinforcements had 209 and 82 HP. All
-14,448 planned inputs and 66 sound waits matched. This CPU check ends
-before the next grab. The longer runs below apply to the revisions shown.
+**R103 after the player collision fix, revision `3b16262a`.** The old
+inputs led to a fatal hit at tick 46,829. Two new CPU replays from New
+Game defeated all eight opponents before the bosses, without a memory
+card or a retry. On one route Gene entered the boss fight with 1 HP and
+reduced the first boss to 582 HP. On the other he picked up a healing
+item at tick 48,781, recovering from 1 to 31 HP. At tick 49,280 he was
+back at 1 HP and the bosses had 594 and 618 HP. All 16,023 inputs and
+66 sound waits matched on that route. The fight and the rendered replay
+still need verification on this revision. Longer runs below refer to
+the older builds shown.
 
 **Windows returns to R101 from New Game.** A muted Direct3D 11 replay
 on `262f24da` started without a memory card, cleared the R103 arena,
@@ -487,10 +491,12 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**`8d754424` 版 R103 新路线。** 修正主角受击判定后，旧操作会在第 46,829 帧导致主角阵亡。
-换用新的手柄操作后，CPU 回放从无记忆卡的新游戏连续运行到第 47,705 帧，全程没有重试。
-当时主角剩 1 点生命，两名增援敌人分别剩 209 和 82 点生命。14,448 条输入全部执行，
-66 次声音等待全部匹配。验证在下一次抓取前结束。下面走得更远的记录分别对应所标注的旧版。
+**修正主角受击判定后的 R103，版本 `3b16262a`。** 旧操作会让主角在第 46,829 帧阵亡。
+两条新的 CPU 回放路线都从无记忆卡的新游戏开始，全程没有重试，均击败了双首领前的八名敌人。
+第一条路线中，主角以 1 点生命进入首领战，把第一名首领打到 582 点生命。第二条路线中，
+主角在第 48,781 帧捡到回复道具，生命从 1 回到 31。到第 49,280 帧时，主角又只剩 1 点生命，
+两名首领分别剩 594 和 618 点生命。这条路线的 16,023 条输入全部执行，66 次声音等待全部匹配。
+这个版本仍需验证双首领战后续和实际画面。下方走得更远的记录对应各自标注的旧版。
 
 **Windows 从新游戏连续返回 R101。** `262f24da` 版 Direct3D 11 静音回放从无记忆卡
 状态开始，打完 R103 竞技场，经返回门进入 R102，在地图选择继续。第 54,371 帧，
