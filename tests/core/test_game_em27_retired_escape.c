@@ -555,6 +555,32 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
   if(opened||!call.complete)fprintf(stderr,"DEFAULT15 row%zx top%u status%d pc%08X stage%u\n",row,top,opened,call.frontier,call.stage);
   C(!opened&&call.complete&&call.release_previous);
   C(!memcmp(&before,&init->random,sizeof(before)));
+  if(row==0x144&&top){
+   /* 21FC4C samples the late SEQ10 after Give. A transformation
+    * interrupts this pending attack through 12C530 without a draw. */
+   uint8_t *score=candidate->entry.b.save.bytes+0x1c;
+   const uint32_t previous=word(score),player_mode=word(player.view.bytes+0x15f4);
+   memcpy(score,&(uint16_t){4000},2);put(player.view.bytes+0x15f4,player_mode|0x1000);
+   put(a+0x2f4,0x11500);put(a+0x16d0,0x4200002);put(a+0x16d4,0x8000400);
+   put(a+0x5f4,0);put(a+0x5fc,0);put(a+0x16c4,0);
+   memcpy(a+0x430,&(float){33.75f},4);
+   int ended=0;uint32_t pc=0;
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+     !ended&&m->sequence_time==33.75f&&(word(a+0x3ac)&0xffffu)==0x50);
+   for(unsigned bad=0;bad<3;bad++){
+    gh_enemy202_move failed={.stage=10,.pending_ai_pc=0x21a538,.substate67_stage=166};
+    if(bad==0)m->original_call.release_previous=0;
+    if(bad==1)put(a+0x41c,0);
+    if(bad==2)m->original_call.candidate_offset+=4;
+    C(gh_enemy202_move_00208be0(&failed,candidate,&player.view,elf,elfBytes)&&
+      failed.frontier==0x21f8f8&&word(a+0x2f4)==0x11500&&!memcmp(&before,&init->random,sizeof(before)));
+    m->original_call.release_previous=1;m->original_call.candidate_offset=seq;memcpy(a+0x41c,&m->sequence_time,4);
+   }
+   gh_enemy202_move follow={.stage=10,.pending_ai_pc=0x21a538,.substate67_stage=166};
+   status=gh_enemy202_move_00208be0(&follow,candidate,&player.view,elf,elfBytes);
+   C(status&&follow.frontier==0x26ef60&&word(a+0x2f4)==0x6c00&&!memcmp(&before,&init->random,sizeof(before)));
+   put(score,previous);put(player.view.bytes+0x15f4,player_mode);
+  }
  }
  candidate->motion.motion.b.effect=default15_binding.effect;
  candidate->motion.motion.b.context=default15_binding.context;
@@ -613,6 +639,24 @@ static void stamp9_recovery_fixture(gh_disc *disc,gh_enemy_ems *owner,gh_game_in
    short_open.candidate_offset,short_open.start_frame_bits,short_open.blend_frames,short_open.flags)==(attack_row==9));
  candidate->entry.b.save.bytes[0x1c]=candidate->entry.b.save.bytes[0x1d]=0;
  const gh_actor_motion_invocation original_call=short_motion->original_call;
+ if(grab_attempt){
+  /* The same exchanged owner keeps 50C through the initial TAIL.
+   * Nothing requests 262AA8 before the authored 10 interval. */
+  const gh_game_mt before=init->random;
+  uint8_t *score=candidate->entry.b.save.bytes+0x1c;const uint32_t previous=word(score);
+  memcpy(score,&(uint16_t){4000},2);put(a+0x3ac,0);put(a+0x17cc,0);put(a+0x16c4,0);
+  put(a+0x16d0,0x04200002u);put(a+0x16d4,0x08000400u);put(a+0x2f4,0x14b00);
+  for(unsigned bad=0;bad<3;bad++){
+   gh_enemy202_move attempt={.stage=10,.pending_ai_pc=0x234d30,.substate67_stage=180};
+   if(!bad)short_motion->original_call.release_previous=0;
+   if(bad==1)short_motion->original_call.candidate_offset+=4;
+   status=gh_enemy202_move_00208be0(&attempt,candidate,&player.view,elf,elfBytes);
+   C(status&&attempt.frontier==(bad<2?0x26f1d8u:0x26ef60u)&&
+     word(a+0x2f4)==0x14b00&&!memcmp(&before,&init->random,sizeof(before)));
+   short_motion->original_call=original_call;
+  }
+  put(score,previous);
+ }
  for(unsigned trial=0;trial<(completed?9u:attack_row==2?6u:5u);trial++){
   put(a+0x2f4,return_state);a[0x1864]=trial==1?2:trial==5||trial==8?0:1;put(a+0x738,0);
   put(a+0x16c0,0);put(a+0x1734,0);put(a+0x16ec,0);put(a+0x760,0x3db2ba00);
