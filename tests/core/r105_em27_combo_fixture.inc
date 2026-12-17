@@ -50,8 +50,8 @@ static void check_r105_indirect_reward(gh_enemy_actor *enemy,gh_title_player_vie
  puts("PASS R105 indirect 9C1 selection, override, stale owner and retry without redraw");
 }
 
-/* Reuse the issued motion and check the single 20B630 roll for both
- * the placed EM00 and exchanged EM27. Neither can receive credit twice. */
+/* Reuse the issued landing motion. 20B630 always rolls and 20B65C
+ * adds one more draw at ranks 3..5 before the saved HP check. */
 static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view *player,
  unsigned rank,unsigned offset,unsigned frame,unsigned mirror,unsigned prior,gh_game_mt *random)
 {
@@ -85,6 +85,14 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  m->original_call.candidate_offset-=4;
+ if(street&&md4&&rank>=4){
+  C(gh_enemy202_hit_0020a178(&landed,enemy,player,6,&pc)&&pc==0x20a178&&!landed.phase&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  enemy->entry.b.work->room=0x105;
+  C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  enemy->entry.b.work->room=0x101;
+ }
  if(street||(md1&&enemy->entry.b.work->room==0x102)){
   /* A dangling attachment cannot authorize an unarmed retry. */
   put(a+0x708,1);
@@ -853,6 +861,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    const unsigned original_room=enemy->entry.b.work->room;
    enemy->entry.b.work->room=0x101;
    check_r105_ground_retake(enemy,&player,3,0x380,9,0,2,&expected);
+   check_r105_ground_retake(enemy,&player,4,0x380,12,0,0,&expected);
+   /* The R101 follow-up after 2 -> 0 HP still belongs to row 388. */
+   check_r105_ground_retake(enemy,&player,5,0x388,12,0,2,&expected);
    C(gh_enemy_md4_interrupted_sample(enemy));
    enemy->entry.b.work->room=original_room;
    check_r105_ground_retake(enemy,&player,rank,0x388,16,0,0,&expected);

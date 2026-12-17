@@ -7777,7 +7777,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x17ac)<=12&&half(p+0x3ac)==0x208;
     const int arena_landing=canonical_triangle&&(rank==2||default_repeat)&&arena_landed_kick(enemy,p,player,0);
     const int ordinary_corpse=arena_landing||heat_ground||(canonical_triangle&&(rank==1||(rank==2&&rank_two_default_death_sample(enemy,player))))||
-        (triangle&&(rank==1||rank==2||(rank==3&&unarmed_street_fall(enemy,p,0x04200002u)))&&registered_md4_death_take(enemy,p,player));
+        (triangle&&(rank==1||rank==2||((rank>=3&&rank<=5)&&unarmed_street_fall(enemy,p,0x04200002u)))&&
+         registered_md4_death_take(enemy,p,player));
     /* 20A524 overwrites 17AC with the current zero HP before 20B630.
      * A retry at the draw must never restore the previous lethal HP. */
     const int twin_corpse=boss_strike&&triangle&&word(p+0x2f4)==0x00010102u&&
