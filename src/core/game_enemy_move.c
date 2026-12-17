@@ -3195,6 +3195,9 @@ static int stride_wrapped(const gh_actor_motion *m,const uint8_t *p,unsigned fra
 /* The movement functions can call 2705D8 and then 262AA8 in one
  * update. The first choice clears 2F4, but does not replace the C1.
  * Verify the same owner and row on both sides of that choice. */
+enum { PARTNER_CHOOSE=242 };
+static int registered_linked_partner(const gh_enemy202_move *,const uint8_t *,int);
+
 static int balcony_stride_return(const gh_enemy202_move *s,const uint8_t *p)
 {
     const unsigned stage=s->substate67_stage;
@@ -3207,7 +3210,10 @@ static int balcony_stride_return(const gh_enemy202_move *s,const uint8_t *p)
     case 0x2130c8:
         return stage==190&&action==0x10500&&bound_recovery_row(s,0xb0);
     case 0x213710:
-        return ((stage==78&&action==0x10600)||(stage==79&&!action))&&bound_recovery_row(s,0xc0);
+        /* 213E48 still selects when 213C74 was skipped at long range.
+         * If both execute, the earlier call can already have set idle. */
+        return ((stage==78&&action==0x10600)||(stage==79&&(!action||action==0x10600)))&&
+            bound_recovery_row(s,0xc0);
     case 0x213ea8:
         if(!bound_recovery_row(s,0xb8))return 0;
         if(!action)return (stage==207||stage==209)&&stride_wrapped(s->runtime.motion,p,70);
@@ -3382,6 +3388,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !mode&&!p[0x2f6]&&!p[0x2f7]&&number(word(p+0x618))>9.0f;
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
         !r101_em27_run_tail&&!linked_turn_return&&
+        !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
+          word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
         !(s->pending_ai_pc==0x2580b8&&p[0x2f6]==9&&registered_card_stun_motion(s,p))&&
         !(s->pending_ai_pc==0x2557f8&&p[0x2f6]==3&&p[0x436]==1&&p[0x1864]<=1&&
           gh_actor_motion_bound_card_air(return_motion)&&!return_motion->step_stage&&
@@ -14168,22 +14176,35 @@ static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p
     return registered_unarmed_em00_choice_owner(s,p)&&bound_em00_attack_pair(s);
 }
 
-static int registered_r101_linked_partner(const gh_enemy202_move *s,const uint8_t *p,int binding)
+static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,int binding)
 {
     const gh_enemy_entry *entry=&s->enemy->entry;
     const gh_actor_motion *motion=&s->enemy->motion.motion;
     const gh_actor_motion_call *call=&s->substate67_motion;
     const gh_enemy_request *request=&entry->request;
     const int em03=request->dependency_kind==0x203;
-    if(!entry->b.work||entry->b.work->room!=0x101||request->dependency_flags||
+    const int balcony=word(p+0x564)==0x227;
+    if(balcony){
+        if(!registered_balcony_unarmed(s,p)||p[0x1864]>1)return 0;
+    }else if(!entry->b.work||entry->b.work->room!=0x101||request->dependency_flags||
        request->flags!=(em03?1u:0u)||request->appearance!=(em03?0:4)||p[0x1650]!=request->appearance||
-       !gh_enemy202_is_room_supported_profile(request,entry->b.work->room)||
-       !registered_linked_motion_owner(s,p,0x1c8)||
+       !gh_enemy202_is_room_supported_profile(request,entry->b.work->room))return 0;
+    if(!registered_linked_motion_owner(s,p,0x1c8)||
        !own_motion_resource(&motion->b)||!gh_enemy_entry_model_has_registered_resource(motion->b.model))
         return 0;
     const uint16_t flags=p[0x17c3]?2:0;
     if(!binding)return bound_recovery_row(s,0x1c0)&&completed_registered_motion_call(s,0,10,flags);
-    if(!call->active)return linked_partner_predecessor(s,p,flags);
+    if(!call->active){
+        if(!balcony)return linked_partner_predecessor(s,p,flags);
+        /* 439090[227-20A] targets 231214. The selected EM04 keeps the
+         * 21ADA8 long attack until 231254 releases it. The leader has
+         * already replaced action 11500 with the response at 6500. */
+        const uint8_t *r=entry->resource.bytes;
+        return entry->resource.file_extent>=0x6c4&&
+            completed_registered_motion_call(s,0,10,flags)&&
+            motion->motion.offset==word(r+0x6b8)&&motion->sequence_offset==word(r+0x6c0)&&
+            motion->motion.frames==176&&completed_interval_sample(motion,p,6);
+    }
     return recovery_call_has_row(s,0x1c0)&&!call->complete&&call->release_previous&&
         call->next.model==motion->b.model&&call->next.work==entry->b.work&&own_motion_resource(&call->next)&&
         call->next.resource_bytes==entry->resource.file_extent&&!call->start_frame_bits&&
@@ -14211,7 +14232,7 @@ static int registered_formation_recipient(const gh_enemy202_move *s,const uint8_
 
 static gh_actor_motion_status advance_formation_partner_002311a8(gh_enemy202_move *s,uint8_t *p)
 {
-    enum { BIND=239, VOICE, STEP, CHOOSE, ROTATE, TRANSLATE };
+    enum { BIND=239, VOICE, STEP, CHOOSE=PARTNER_CHOOSE, ROTATE, TRANSLATE };
     gh_enemy_actor *enemy=s->enemy;
     const gh_boot_work *work=enemy->entry.b.work;
     const gh_title_player_view *actor=&enemy->entry.object.view;
@@ -14229,9 +14250,11 @@ static gh_actor_motion_status advance_formation_partner_002311a8(gh_enemy202_mov
         completed_registered_motion_call(s,0,10,motion->original_call.flags);
     const int resumed=response&&s->substate67_stage>=CHOOSE&&s->substate67_stage<=TRANSLATE;
     const unsigned stage=s->substate67_stage?s->substate67_stage:(p[0x2f6]?STEP:BIND);
-    const int registered_partner=work&&work->room==0x101&&(dependency==0x200||dependency==0x203)?
+    const int linked=(work&&work->room==0x101&&(dependency==0x200||dependency==0x203))||
+        dependency==0x227;
+    const int registered_partner=linked?
         (stage<BIND||stage>CHOOSE||word(p+0x2f4)==(stage<=VOICE?0x6500u:0x16500u))&&
-        registered_r101_linked_partner(s,p,stage==BIND):
+        registered_linked_partner(s,p,stage==BIND):
         (registered&&(dependency==0x214||dependency==0x215))||
         (recipient&&half(p+0x2f4)==0x6500&&
          ((!p[0x2f6]&&(s->substate67_stage!=VOICE||response))||(p[0x2f6]==1&&response)));

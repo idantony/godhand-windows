@@ -731,6 +731,10 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
     if(span(b->resource_bytes,at,8)&&motion==rd(b->resource+at)&&candidate==rd(b->resource+at+4))return 1;
   }
   else if(mode==0x0600&&!variant)row=0xc0;
+  /* 2311DC mirrors the partner's own 1C0/1C4 pair after the exchange. */
+  else if(mode==0x6500&&!variant&&gh_enemy_entry_model_is_r103_balcony(b->model)&&
+          !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&
+          !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known)row=0x1c0;
   else if(mode==0x0700&&variant<=1)row=0xb8;
   else if(mode==0x4b00&&!variant&&p[0x17c3]==1&&gh_enemy_entry_model_is_r103_balcony(b->model)){
    /* 235670 retains the mirror for both 50C sequences. */
