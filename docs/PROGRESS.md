@@ -5,6 +5,45 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r102-street-armed"></a>
+## Continuous pickup replay and armed counters / 连续绘制与持械反制
+
+On `b0e5e1be`, a hidden, muted Direct3D 11 replay ran continuously from
+New Game to tick 44,960. The verifier matched 22,144 R100 updates, 53
+audio waits and the later input schedule. The run consumed 12,836 input
+rows. It presented 44,806 scene frames and 90 movie frames with all four
+graphics error counters at zero. The 39 sampled scenes have both world
+and composite captures. Both layers at 34,518–34,520 matched the shorter
+corrected run byte for byte.
+
+An opponent partially disappears against a wall at scene 40,720. The
+defect is visible in the world layer. Scene 44,776 shows the 2,000 G
+award. At 44,804 the HUD still shows 4,900 G while the observed CPU
+wallet already holds 5,100 G. This comparison covers the input schedule
+in R102. The detailed enemy and wallet history comes from CPU traces.
+
+The separate New Game CPU run on `80e3cd32` used 13,066 inputs and matched
+53 audio waits. Run `tools/verify-r105-battle.py --r102-armed` on that case
+to check the six removals, pickups and continuing fight. The same opponent
+(stamp 4, dependency 0x227) went from 322 to 284 HP, countered at ticks
+45,021 and 45,157, parried at 45,175 and began a sweep at 45,185. The
+recording ends at 45,190 with Gene at 3 HP, the room count at five and
+the gate closed. Surviving the sweep remains unverified.
+
+`b0e5e1be` 的隐藏窗口静音 Direct3D 11 回放从新游戏连续绘制到 44,960。
+验证器比对了 R100 的 22,144 次更新、53 次声音等待和后续操作时序。
+全程消费 12,836 条输入，呈现 44,806 帧场景与 90 帧过场，四项图形错误计数
+均为零。39 个采样场景均保留世界层和合成画面。其中 34,518 至 34,520 两层数据
+与修正后的短回放逐字节一致。场景 40,720 中靠墙敌人的部分身体在世界层就已缺失。
+44,776 能看到 2,000 G 奖励，44,804 的界面仍显示 4,900 G。同期 CPU 记录的钱包
+已为 5,100 G。R102 比对的是操作时序，敌人和钱包的逐步记录来自 CPU。
+
+另一次 `80e3cd32` 无画面回放从新游戏用完 13,066 条输入，匹配 53 次声音等待。
+用 `tools/verify-r105-battle.py --r102-armed` 可复核六人退场、拾取和后续交手。
+编号 4 的敌人从 322 点血降到 284 点，在 45,021 和 45,157 两次反制，45,175 格挡，
+45,185 开始横扫。回放在 45,190 结束，主角剩 3 点血，关卡净计五人，出口仍关闭。
+尚未验证主角能否躲过这次横扫。
+
 <a id="r102-street-six"></a>
 ## Six removals and a 2,000 G pickup / 六人退场与 2,000 G 拾取
 

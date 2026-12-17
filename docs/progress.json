@@ -2,6 +2,69 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-17",
+    "native_receipt_created_utc": "2026-12-17T09:03:16.272318+00:00",
+    "full_verification_source": "80e3cd32ce3856f50b78aa3d7b4945aaf0b4d1ae",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Continuous device run through the pickup. Separate later CPU run through the armed parry and sweep opening.",
+    "continuous_d3d11": {
+      "source": "b0e5e1be3c6af2ac7a189f8a991fcc0ca6c5bc73",
+      "ticks": 44960,
+      "scene_frames_presented": 44806,
+      "movie_frames_presented": 90,
+      "world_packets_submitted": 39473399,
+      "r100_compared_updates": 22144,
+      "input_rows_consumed": 12836,
+      "audio_waits_matched": 53,
+      "scene_pairs": 39,
+      "matching_corrected_scene_pairs": [
+        34518,
+        34519,
+        34520
+      ],
+      "world_layer_defect_at_scene": 40720,
+      "award_visible_scene": 44776,
+      "hud_at_scene_44804": 4900
+    },
+    "new_game_to_r102_armed": {
+      "source": "80e3cd32ce3856f50b78aa3d7b4945aaf0b4d1ae",
+      "verifier": "b466d99b8ad859ca5632961643449a46ac3a0e3c",
+      "profile": "--r102-armed",
+      "ticks": 45190,
+      "input_rows_consumed": 13066,
+      "audio_waits_matched": 53,
+      "removals": 6,
+      "net_defeats": 5,
+      "player_hp": 3,
+      "wallet": 5100,
+      "opponent_stamp": 4,
+      "opponent_hp": [
+        322,
+        310,
+        307,
+        301,
+        297,
+        293,
+        287,
+        284
+      ],
+      "counter_ticks": [
+        45021,
+        45157
+      ],
+      "parry_tick": 45175,
+      "sweep_start": 45185,
+      "gate_open": false
+    }
+  },
+  "milestone_b0e5e1be": {
+    "date": "2026-12-17",
     "native_receipt_created_utc": "2026-12-17T08:24:01.598865+00:00",
     "full_verification_source": "b0e5e1be3c6af2ac7a189f8a991fcc0ca6c5bc73",
     "native_tests_passed": 446,

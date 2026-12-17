@@ -9,6 +9,19 @@ below. Sync the installed skill separately from tracked Git blobs.
 
 ## Standing EM20 release and capture rectangle, 2026-12-17
 
+- D/live989 and D/direct989 on b0e5e1be pass the full paired device proof.
+  D/direct989/paired-replay.json is already written by the replay tool.
+  Recompute verify in memory. 44960 ticks, 44806 scenes, 90 movie frames,
+  39 scene pairs. Six verified PNG exports are private under direct989/verified.
+  At scene 40720 the holes already affect world. Compare the preceding
+  geometry, depth and effect submissions before changing composition.
+- D/room-armed1017 on 80e3cd32 passes --r102-armed on b466d99b. The
+  unchanged 363 pickup belongs to the exchanged actor. Keep the raw Give
+  power separate from the scaled Take. Guard at 45021 and 45157, parry
+  at 45175, sweep at 45185. Ends with 3 HP at 45190. Continuing the same
+  diagnostic controls loses at offset 7167. A kick at offset 7070 on
+  the alternate input interrupts the 4C0 row. Check the original issued
+  track and 23E784 weapon decision before changing the counter.
 - D/room-six985 on b0e5e1be passes --r102-standing 6 at 44960. All
   12836 inputs and 53 waits match. D/room-guard965 on 04088b12 is a
   different branch with a living child. Preserve --r102-guard and the

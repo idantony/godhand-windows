@@ -684,6 +684,20 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+When a runner writes its own paired receipt, recheck it in memory. Compare
+the recomputed proof with the stored one and retain exclusive creation
+for new outputs. Compare a small window around the first wrong frame in
+both the world layer and final composite. Distinguish the wallet update
+from the rolling HUD count. A matched input schedule alone cannot prove
+the corresponding actor state.
+
+For repeated builds keep a shared main output and a separate shared test
+output. Check maintenance between batches, under the same writer locks.
+After a clean rotation require fresh compiler work, test counts and binary
+hashes. Track the volume that actually holds temporary files. On NTFS,
+compress an empty snapshot staging directory before populating it and
+attaching borrowed inputs. Compare content hashes and allocated bytes.
+
 Use a single integration tree for the active conversation. A parallel replay
 is safe when its inputs, executable and results belong to a named revision.
 Check patch equivalence and live file contents before importing an older

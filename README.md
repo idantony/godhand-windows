@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R102 on Direct3D 11.** A continuous muted run on `b0e5e1be` reached
+the 2,000 G pickup after six removals. A separate CPU run on `80e3cd32`
+continued through two counters and a parry from the next opponent.
+The gate stayed closed. The [replay notes](docs/PROGRESS.md#r102-street-armed)
+show where each recording ends and which visual defects remain.
+
 **R102 transformation and pickup.** A CPU run on `b0e5e1be` reached six
 removals from New Game. Gene picked up 2,000 G and finished the recorded
 route with 3 HP and 5,100 G. The transformation added a combatant, so
@@ -516,6 +522,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**R102 连续绘制与持械反制。** `b0e5e1be` 的静音 Direct3D 11 回放已连续绘制到
+六名敌人退场后拾取 2,000 G。另一次 `80e3cd32` CPU 回放继续验证了下一名敌人的
+两次反制和一次格挡。门仍关闭。[回放记录](docs/PROGRESS.md#r102-street-armed)
+列出了两条路线的终点和现存画面缺陷。
 
 **R102 变身敌人退场与拾取。** `b0e5e1be` 的 CPU 回放从新游戏开始，
 累计六名敌人退场。主角拾取 2,000 G 后剩 3 点生命，持有 5,100 G。
