@@ -838,18 +838,19 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    for(unsigned opening=0;opening<2;opening++){
     /* 25E790's strike, 1D08 retake and the transition to grab. */
     if(standing!=(sample_kind>=sizeof(cases)/sizeof(*cases)-8))continue;
-    if(strike_rank==1&&cases[sample_kind].seq!=0x940)continue;
-    if(opening&&(standing||strike_rank!=1||cases[sample_kind].bind!=0x1500))continue;
+    const int retake=opening&&cases[sample_kind].row==0x1d08;
+    if(strike_rank==1&&!retake&&cases[sample_kind].seq!=0x940)continue;
+    if(opening&&(standing||strike_rank!=1||(!retake&&cases[sample_kind].bind!=0x1500)))continue;
     const int cooldown=sample_kind==3&&strike_rank==2;
     gh_actor_motion attack=*prior;model->motion_owner=&attack;
     const unsigned row=cases[sample_kind].row,mirror=cases[sample_kind].mirror;
-    const int grab=row==0x1d90,finish_kick=row==0x1c30&&!opening,recoil=row==0x1d08;
+    const int grab=row==0x1d90,finish_kick=retake||(row==0x1c30&&!opening),recoil=row==0x1d08;
     const int critical=(cases[sample_kind].seq&0x100u)&&!cooldown;
-    const unsigned hp=opening?243u:standing?(recoil?295u:307u):finish_kick?(critical?(mirror?24u:18u):12u):recoil?(mirror?318u:306u):330u;
+    const unsigned hp=retake?(mirror?7u:4u):opening?243u:standing?(recoil?295u:307u):finish_kick?(critical?(mirror?24u:18u):12u):recoil?(mirror?318u:306u):330u;
     *init=*paused;memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
     tf_put(a+0x2f4,cases[sample_kind].bind);a[0x17c3]=(uint8_t)mirror;
-    /* The opening child is still in 11500 when the Triangle connects.
-     * Repeat on both mirrors and both rows without making the hit lethal. */
+    /* Compare the nonlethal opening strike to the next contact in
+     * the 1D08 recoil. The observed HP pairs are 28/4 and 19/7. */
     e->request.flags=opening?0x400000u:prior_flags;
     if(opening)tf_put(a+0x1644,e->request.flags);
     if(standing||finish_kick||opening)tf_put(a+0x548,(hp<<16)|330);
@@ -861,9 +862,12 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     const int terminal=standing&&cases[sample_kind].time==5;
     const int guard_entry=standing&&recoil&&cases[sample_kind].time>=20;
     tf_put(a+0x2f4,terminal?0x4b00:cases[sample_kind].bind+0x10000);
-    tf_put(a+0x3ac,cases[sample_kind].seq);
-    attack.sequence_time=(float)cases[sample_kind].time;
-    if(recoil){
+    tf_put(a+0x3ac,retake?0:cases[sample_kind].seq);
+    attack.sequence_time=retake?2.f:(float)cases[sample_kind].time;
+    if(retake){
+     tf_put(a+0x17ac,mirror?19u:28u);tf_put(a+0x17b4,mirror?12u:24u);
+     memcpy(a+0x17ca,&(uint16_t){7},2);
+    }else if(recoil){
      tf_put(a+0x548,(hp<<16)|330);tf_put(a+0x17ac,standing?307:330);tf_put(a+0x17b4,(standing?307:330)-hp);
      memcpy(a+0x17ca,&(uint16_t){7},2);
     }
@@ -880,6 +884,15 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
     TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
        pc==0x20a394&&!kick.phase&&death_half(a+0x54a)==hp&&!memcmp(&next,&init->random,sizeof(next)));
     attack.original_call.candidate_offset--;
+    if(retake){
+     for(unsigned wrong=0;wrong<3;wrong++){
+      const size_t field=wrong==0?0x17ac:wrong==1?0x17b4:0x1644;
+      a[field]^=1;
+      TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
+       !kick.phase&&death_half(a+0x54a)==hp&&!memcmp(&next,&init->random,sizeof(next)));
+      a[field]^=1;
+     }
+    }
     if(terminal){
      attack.sequence_time=4;memcpy(a+0x41c,&attack.sequence_time,4);
      TM_CHECK(gh_enemy_devil_hit_0020a178(&kick,e,&finish->hitareas,NULL,&player.view,strike_rank,&pc)&&
