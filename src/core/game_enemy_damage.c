@@ -1776,7 +1776,7 @@ int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
  const uint8_t *p=model->root.bytes;
  if(word(p+0x564)!=0x227||p[0x17b8]!=2)return 0;
  return gh_enemy_entry_model_is_r103_balcony(model)||
-    (word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(model,&model->enemy_entry->object.view))||
+    street_exchange_owner(model)||
     (gh_enemy_entry_has_exchange_item(model->enemy_entry)&&gh_enemy_entry_model_is_r105_em27(model));
 }
 
@@ -1848,6 +1848,14 @@ static int street_active_combo(const gh_actor_motion *m,const uint8_t *p)
     street_high_attack_sample(m,p,flags);
 }
 
+/* Solids randomize 16D0 bit 200 before the northern entry first moves.
+ * The same bit survives the transition from Take to CORE 01. */
+static int em27_mode_behavior(const gh_actor_model *model,const uint8_t *p,unsigned expected)
+{
+ return card_behavior(p,expected)||(model&&model->work&&model->work->room==0x101&&
+    gh_enemy_entry_model_is_placed_em27(model)&&card_behavior(p,expected|0x200u));
+}
+
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
  /* 271D5C requests CORE 01 while the interrupted attack is still
@@ -1884,7 +1892,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  if(word(p+0x2f4)==0x101u)return word(p+0x560)==0x3e3&&(half(p+0x3ac)&0x100u)&&em27_activation_post(model);
  if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701||
     (gh_enemy_entry_has_exchange_item(entry)&&entry->b.init->heat[0x10])||p[0x622]||word(p+0x6ec)||
-    (!card_behavior(p,0x04200002u)&&!street_active_combo(m,p))||(word(p+0x16d4)&~0x400u)!=0x08000000u||
+    (!em27_mode_behavior(model,p,0x04200002u)&&!street_active_combo(m,p))||(word(p+0x16d4)&~0x400u)!=0x08000000u||
     !half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
     !(half(p+0x3ac)&0x100u)||!registered_reaction_invocation(entry,m,2u)||
@@ -1947,8 +1955,8 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
        (card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))));
  if(released)return !p[0x622]&&default_falling_sample(enemy,p);
  return gh_enemy_em27_knockdown_owner(m->b.model)&&!p[0x622]&&
-    (card_behavior(p,0x04201002u)||r105_stunned_fall(enemy,p)||
-     (card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))&&
+    (em27_mode_behavior(m->b.model,p,0x04201002u)||r105_stunned_fall(enemy,p)||
+     (em27_mode_behavior(m->b.model,p,0x04200002u)&&word(p+0x2f4)==0x901))&&
     word(p+0x16d4)==0x08000000u&&default_falling_sample(enemy,p);
 }
 
@@ -2149,10 +2157,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     street_rise_sample(enemy,p,action))return 1;
  if((post||action==0x14b00u)&&street_grab_sample(m,p,post))return 1;
  if((post||action==0x11600u)&&street_active_combo(m,p))return 1;
- /* The solids selector may set 16D0 bit 200 on entry. */
- const int placed=gh_enemy_entry_model_is_placed_em27(m->b.model)&&m->b.model->work->room==0x101;
- if(!approach&&(!(card_behavior(p,0x04200002u)||(placed&&card_behavior(p,0x04200202u)))||
-    (word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
+ if(!approach&&(!em27_mode_behavior(m->b.model,p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
  if((post||action==0x10101u)&&(approach||word(p+0x16d4)==0x08000000u)&&word(p+0x17b4)==12&&
     half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
     (front_recoil_sample(m,p,flags)||(!approach&&street_exchange_owner(m->b.model)&&p[0x17c3]==1&&
@@ -7959,7 +7964,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
         (call->phase||!half(p+0x17ca))&&md2_heat_strike_take(enemy,body,player)&&
         md2_heat_critical_sample(&enemy->motion.motion,p,body->bytes);
-    const int md2_amplified=arena_heat_critical||arena_md2_amplified||
+    /* Both timed MD2 sequences set 8900 before the first Give. Rank
+     * five issues the adjacent 8EC record, with the same seven intervals. */
+    const gh_actor_motion *timed_motion=&enemy->motion.motion;
+    const int north_timed=rank==5&&effect==0x12&&dependency==0x20a&&
+        enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&enemy->entry.request.entry_number==20&&
+        word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
+        (word(p+0x16d0)&~0x200u)==0x04200002u&&(call->phase||!half(p+0x17ca))&&
+        registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
+        timed_motion->motion.frames==77&&timed_motion->sequence_time>=0&&timed_motion->sequence_time<77&&
+        arena_motion_sample_pair(timed_motion,p,0x8e4,0x8ec,10,0,7,0x8900);
+    const int md2_amplified=north_timed||arena_heat_critical||arena_md2_amplified||
         (rank==2&&dependency==0x20a&&r105_md2_amplified_take(enemy,body,player))||
         (rank==1&&word(p+0x16d4)==0x08000400u&&
         ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&

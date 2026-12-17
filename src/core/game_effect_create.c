@@ -988,7 +988,7 @@ static int em0a_attack_index(unsigned index)
  * sweep also has the part 10 pair and two independent emitters. */
 static unsigned em0a_melee_rows(unsigned member)
 {
- return member==0x1d?6u:member==0x1e?2u:member==0x20?4u:0;
+ return member==0x1d?6u:member==0x1e?2u:(member==0x20||member==0x24)?4u:0;
 }
 
 static unsigned em0a_attack_effect_count(int16_t room,unsigned index)
@@ -1614,6 +1614,13 @@ static uint64_t next_effect_owner_identity(void)
       memory_order_relaxed,memory_order_relaxed))return (uint64_t)old+1;
  return 0;
 }
+static int timed_em0a_request(const gh_actor_model *model,const gh_title_player_view *actor,unsigned index)
+{
+ if(index!=0x20&&index!=0x24)return 0;
+ const uint8_t *record=gh_effect_registered_em0a_timed_record(model,actor);
+ return record&&record[8]==index;
+}
+
 /* Each attack issues one bank 58 record. Check the actual
  * completed call, including the previous SEQ release, before reading the owner's SEQ. */
 static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
@@ -1621,7 +1628,7 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
 {
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
  const int long_em27=row==0x6b8,attack=long_em27||row==0x19c||row==0x144;
- const size_t candidate=row+((long_em27||index==0x46||index==0x5a)?8u:4u);
+ const size_t candidate=row+((long_em27||(row==0x8e4&&index==0x24)||index==0x46||index==0x5a)?8u:4u);
  if(attack&&(entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1))return NULL;
  const unsigned mirror=attack?2u*entry->object.view.bytes[0x17c3]:0u;
  if(!r->bytes||r->file_extent<candidate+4)return NULL;
@@ -1749,7 +1756,7 @@ gh_effect_status gh_effect_create_actor_sequence_model_0014fb48(gh_effect_create
  const int card=!request->mode&&registered_short_counter_effect(model,request->actor,request->index);
  if((!charge&&request->mode)||
     (!charge&&!card&&!registered_attack_request(model,request->actor,request->index)&&
-     !(request->index==0x20&&gh_effect_registered_em0a_timed_record(model,request->actor))&&
+     !timed_em0a_request(model,request->actor,request->index)&&
      !(gh_effect_registered_em0a_melee_owner(model,request->actor,request->index)&&
        w(request->actor->bytes+0x2f4)==0x00011500u)&&
      !(r100_slide_owner(model,request->actor,request->index)&&
@@ -2050,7 +2057,7 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  }
  /* The timed strike uses the shared EM0A row checks below. */
  if(c->configuration_model&&!c->configuration_part4_stun&&
-    !(c->request.bank==0x58&&c->request.index==0x20)&&
+    !(c->request.bank==0x58&&(c->request.index==0x20||c->request.index==0x24))&&
     !registered_short_counter_effect(c->configuration_model,c->request.actor,c->request.index)){
   const int charge=gh_effect_registered_em0a_charge_owner(c->configuration_model,c->request.actor)&&
       (c->request.index==0x1a||c->request.index==0x1b||c->request.index==0x1c||c->request.index==0x23);
@@ -2897,8 +2904,8 @@ gh_effect_status gh_game_effect_create_00306528(gh_effect_create_call*c,const gh
      !registered_short_counter_effect(b->model,c->request.actor,c->request.index)&&
      !r100_slide_owner(b->model,c->request.actor,c->request.index)&&
      !gh_effect_registered_em0a_melee_owner(b->model,c->request.actor,c->request.index)&&
-     !(c->request.bank==0x58&&c->request.index==0x20&&!c->request.mode&&c->request.selector==-1&&
-       c->configuration_nested_scale&&gh_effect_registered_em0a_timed_record(b->model,c->request.actor))&&
+     !(c->request.bank==0x58&&!c->request.mode&&c->request.selector==-1&&
+       c->configuration_nested_scale&&timed_em0a_request(b->model,c->request.actor,c->request.index))&&
      !registered_em0a_charge_request(b->model,&c->request)&&
      !(c->configuration_part4_stun&&registered_stun_request(c,b->model)))))
   return fail(c,0x303a30,GH_EFFECT_UNSUPPORTED);
@@ -3431,6 +3438,8 @@ int gh_effect_registered_em0a_melee_owner(const gh_actor_model *model,
 static int registered_em0a_trail_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
+ if(member==0x24)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8f0)&&
+    model->work&&model->work->room==0x101&&model->enemy_entry->request.entry_number==20;
  if(member==0x20)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8ec);
  return gh_effect_registered_em0a_melee_owner(model,actor,member);
 }
@@ -3453,6 +3462,8 @@ const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *mode
     actor->bytes[0x17c3])return NULL;
  /* Row 8E4+4 emits 20. Rank five uses a distinct SEQ and EST at +8. */
  const uint8_t *record=own_attack_record(model,0x8e4,10,0x20);
+ if(!record&&registered_em0a_trail_owner(model,actor,0x24))
+    record=own_attack_record(model,0x8e4,10,0x24);
  return record&&!record[6]&&!record[11]?record:NULL;
 }
 

@@ -1038,8 +1038,9 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
  const int attached=s->runtime.entry->request.dependency_kind==0x203&&s->enemy->timers.held;
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
+ const int north=registered_north_exchange(s,p);
  if(!arena&&!attached&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
-    (!gh_enemy_em27_unarmed_exchange(s->enemy)&&
+    (!north&&!gh_enemy_em27_unarmed_exchange(s->enemy)&&
      !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p))))return 0;
  if(p[0x2f6])
     return (bound_recovery_row(s,0x618)||((arena||attached||!ordinary)&&bound_recovery_row(s,0x620)))&&
@@ -1065,9 +1066,10 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
         (half(p+0x3ac)&8u)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
         completed_registered_motion_call(s,0,5,2u*mirror)&&completed_fall_sample(s->runtime.motion,p);
  }
- if(ordinary||arena){
+ if(ordinary||arena||north){
     if(s->substate67_stage)return 0;
-    if(!arena&&gh_enemy_unarmed_rise_flip(s->enemy,s->player))return 1;
+    if(ordinary&&!arena&&gh_enemy_unarmed_rise_flip(s->enemy,s->player))return 1;
+    if(north&&(word(p+0x17b4)!=12||word(p+0x17ac)>half(p+0x548)))return 0;
     /* 254414 selected a flip directly on landing. Unlike 20B6BC
      * the last Take still carries the HP before the airborne hit. */
     const unsigned mirror=p[0x17c3];

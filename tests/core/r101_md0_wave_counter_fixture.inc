@@ -1,3 +1,84 @@
+/* 21D194's alternate C1 keeps the 8E4 motion but emits a different
+ * EST. An EST from the other sequence must not authenticate on retry. */
+static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes)
+{
+ unsigned i=0;
+ while(i<room->active[8]&&room->active[12+i*24+0x13]!=20)++i;
+ C(i<room->active[8]);
+ uint8_t *row=room->active+12+i*24;const uint8_t original=row[11];row[11]&=0x7f;
+ gh_game_title_player *actor=NULL;gh_enemy_ems_set_call set={0};uint32_t pc=0,handle=0;
+ C(!gh_enemy_ems_set_002952d0(owner,&set,20,&actor,&pc)&&actor);
+ row[11]=original;
+ gh_enemy_ems_live live={0};
+ C(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&
+   live.enemy202&&live.model&&gh_enemy_entry_model_has_registered_resource(live.model));
+ gh_enemy_actor *enemy=live.enemy202;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const gh_actor_motion original_motion=*m;const gh_actor_motion *old_owner=live.model->motion_owner;
+ const gh_object_view r=enemy->entry.resource;uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size);
+ C(saved&&enemy->entry.initialize.model.occurrence==2&&word(p+0x564)==0x20a);
+ memcpy(saved,p,actor->view.size);
+ gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
+ turn_release_probe release={0};
+ const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
+   .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
+ const gh_game_mt expected=init->random;
+ for(unsigned variant=0;variant<2;variant++){
+  memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x11500);p[0x17c3]=0;put(p+0x114,0x3f800000);
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0x8e4),
+    word(r.bytes+(variant?0x8ec:0x8e8)),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  const unsigned member=variant?0x24:0x20;
+  const uint8_t *seq=r.bytes+m->sequence_offset,*record=seq+(word(seq+0x14)&0xffffu);
+  C(m->motion.frames==77&&word(seq+0x14)>>16==1&&word(record+8)==(0x7ff00u|member)&&
+    gh_effect_registered_em0a_timed_record(live.model,&actor->view)==record);
+  gh_effect_create_call call={0};
+  gh_effect_create_request req={.actor=&actor->view,.bank=0x58,.selector=-1,.index=member^4u};
+  C(gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
+  req.index=member;m->original_call.release_previous=0;
+  C(!gh_effect_registered_em0a_timed_record(live.model,&actor->view)&&
+    gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)==GH_EFFECT_UNSUPPORTED);
+  m->original_call.release_previous=1;
+  C(!gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)&&call.active&&
+    call.configuration_model==live.model&&call.request.index==member&&!memcmp(&init->random,&expected,sizeof(expected)));
+ }
+ /* 254414 uses the latest debit, and 2740D8 selects the mirror once. */
+ uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player={0};
+ C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x548,0x640064);
+ uint8_t *score=enemy->entry.b.save.bytes+0x1c;const uint32_t old_score=word(score);
+ memcpy(score,&(uint16_t){4000},2);
+ for(unsigned bad=0;bad<4;bad++){
+  memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x1401);p[0x17c3]=0;
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xabc),
+    word(r.bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(112u<<16)|148u);put(p+0x17ac,bad==0?148:124);put(p+0x17b4,12);
+  put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000000);put(p+0x5f0,0);put(p+0x17cc,0);
+  put(p+0x3ac,0x20c);put(p+0x41c,0x41400000);put(p+0x430,0x41500000);m->sequence_time=bad==1?11:12;
+  if(bad==2)m->original_call.release_previous=0;
+  gh_enemy202_move move={.stage=8};gh_game_mt after=expected;
+  int status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+  if(bad<3)C(status&&move.frontier==0x24c0f0&&!move.state1_phase);
+  else{
+   uint32_t mirror;C(!gh_game_mt_next_0030f348(&after,&mirror));
+   if(move.frontier!=0x26ef60)fprintf(stderr,"NORTH_FLIP pc%X stage%u state%X\n",
+       move.frontier,move.substate67_stage,word(p+0x2f4));
+   C(status&&move.frontier==0x26ef60&&m->motion.offset==word(r.bytes+0xb2c)&&
+     m->sequence_offset==word(r.bytes+0xb30)&&m->flags==2u*(mirror&1u));
+  }
+  C(!memcmp(&init->random,&after,sizeof(after)));
+ }
+ init->random=expected;put(score,old_score);
+ memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
+ puts("PASS north EM0A 8E4 issued SEQ pairs, 58:20 and 58:24");
+}
+
 /* A new R101 group is set on the north approach. The leader is
  * EM00 -> EM27 with appearance zero. Its entry selector runs once,
  * after the 20FBB8 draw, before starting the normal idle C1. */
@@ -171,7 +252,7 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
   if(j==82*624+208)seeds[1]=seeds[0];
   C(!gh_game_mt_next_0030f348(&seeds[0],&draw));
  }
- for(unsigned clip=0;clip<3;clip++)for(unsigned mirror=0;mirror<2;mirror++)
+ for(unsigned clip=0;clip<4;clip++)for(unsigned mirror=0;mirror<2;mirror++)
  for(unsigned hit=0;hit<2;hit++){
   const int evade=clip==1,combo=clip==2;
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
@@ -199,6 +280,22 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
      word(p+0x548)==0x01420142&&!memcmp(&init->random,&seeds[hit],sizeof(init->random)));
    if(fault==2)m->original_call.candidate_offset-=4;
    put(p+0x560,item);
+  }
+  /* Before the 6B8 kick winds down, 20A4CC uses the original
+   * sample at 63, including 100. CORE 01 reads the same clip and
+   * HP snapshot even after Take has selected the fall. */
+  if(clip==3){
+   if(!hit)continue;
+   m->sequence_time=63;put(p+0x41c,0x427c0000);put(p+0x430,0x42800000);put(p+0x3ac,0xdc0);
+   put(p+0x548,(274u<<16)|322u);put(p+0x17ac,286);put(p+0x17b4,12);
+   gh_enemy202_hit_call impact={0};
+   C(!gh_enemy202_hit_0020a178(&impact,enemy,&player,5,&pc)&&impact.reacted&&impact.phase==5&&
+     word(p+0x2f4)==0x701&&word(p+0x17b4)==24&&word(p+0x17ac)==274&&(word(p+0x548)>>16)==250&&
+     gh_enemy_em27_critical_post(live.model)&&!memcmp(&init->random,&seeds[hit],sizeof(init->random)));
+   put(p+0x17ac,273);C(!gh_enemy_em27_critical_post(live.model));put(p+0x17ac,274);
+   put(p+0x560,0x3e3);C(!gh_enemy_em27_critical_post(live.model));put(p+0x560,item);
+   m->original_call.release_previous=0;C(!gh_enemy_em27_critical_post(live.model));
+   continue;
   }
   gh_enemy202_hit_call kick={0};gh_game_mt after=seeds[hit];
   C(!gh_game_mt_next_0030f348(&after,&draw)&&draw==(hit?1343832029u:1177193840u));

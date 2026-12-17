@@ -1319,6 +1319,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  C(!verify_registered_unarmed_take(owner,&b,elf,elfBytes,12,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));
  r101_em00_fall_take(owner,&b,elf,elfBytes);
  check_em27_default_entry(owner,&room,init,&work,elf,elfBytes);
+ check_north_timed_strike(owner,&room,init,&work,elf,elfBytes);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));
  free(effect_data);

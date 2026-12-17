@@ -2054,10 +2054,11 @@ static int arena_md2_recovery_actor(const gh_enemy202_move *s,const uint8_t *p,s
 static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
 {
  const gh_actor_motion *m=s->runtime.motion;
- /* 443170 dispatches on 20A for both EM04 in the arena and EM02
-  * in R105. Only the latter's ABC fall is established here. */
+ /* 443170 dispatches on 20A for EM04 and both EM02 placements.
+  * The R101 kick can replace the ledger before ABC reaches frame 12. */
  const gh_enemy_entry *e=s->runtime.entry;
- const int placed=s->enemy&&e==&s->enemy->entry&&e->b.work&&e->b.work->room==0x105&&
+ const int placed=s->enemy&&e==&s->enemy->entry&&e->b.work&&
+    (e->b.work->room==0x105||(e->b.work->room==0x101&&e->request.entry_number==20))&&
     e->object.view.bytes==p&&m==&s->enemy->motion.motion&&m->b.model==&e->initialize.model.model&&
     m->b.model->motion_owner==m&&m->b.work==e->b.work&&m->b.resource_bytes>=0xb3c&&
     !invalid_registered_motion_witness(s)&&gh_actor_motion_registered_em0a_resource(&m->b)&&
@@ -2065,6 +2066,9 @@ static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
  if(!placed&&!arena_md2_recovery_actor(s,p,0xb3c))return 0;
  if(!tail){
   if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7])return 0;
+  if(!p[0x2f6]&&placed&&e->b.work->room==0x101)
+     return word(p+0x17b4)==12&&word(p+0x17ac)<=half(p+0x548)&&
+        completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
   if(!p[0x2f6])return arena_md2_fall_flip(s,p)||
      (!placed&&word(p+0x17b4)==20&&word(p+0x17ac)==half(p+0x54a)&&
       (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
