@@ -7757,9 +7757,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_motion_view dead_view;gh_bundle_entry dead_md;
     /* 20B630 draws once for ranks one and two. 20B6A0 then rejects
      * recovery with saved HP zero, including the original MD0/1 rows. */
-    /* 20B668 consumes a second draw at rank three, even when 20B6A0
-     * later declines recovery because the previous HP is already zero. */
-    const int default_repeat=rank==3&&(dependency==0x203||dependency==0x200)&&word(p+0x16d0)==0x04200002u&&
+    /* 20B65C skips the second draw only below rank three. Even a
+     * zero-HP retake consumes it before 20B6A4 declines recovery. */
+    const int default_repeat=(rank==3||((rank==4||rank==5)&&dependency==0x200&&
+        unarmed_street_fall(enemy,p,0x04200002u)))&&
+        (dependency==0x203||dependency==0x200)&&word(p+0x16d0)==0x04200002u&&
         word(p+0x17ac)<=12&&half(p+0x3ac)==0x208;
     const int arena_landing=canonical_triangle&&(rank==2||default_repeat)&&arena_landed_kick(enemy,p,player,0);
     const int ordinary_corpse=arena_landing||heat_ground||(canonical_triangle&&(rank==1||(rank==2&&rank_two_default_death_sample(enemy,player))))||

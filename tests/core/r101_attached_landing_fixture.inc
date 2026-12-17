@@ -1,4 +1,5 @@
 #include "game_ray_query.h"
+#include "registered_landed_take_fixture.inc"
 
 typedef struct {
  r103_md2_voice_rig rig;linked_voice_environment env;linked_voice_random random;
@@ -45,6 +46,8 @@ static int check_r101_transfer(gh_enemy_ems *owner,gh_enemy_actor *old,gh_enemy_
  CHECK(gh_registered_em03_loose361(&old->entry,item)&&!saved.held&&!saved.loose&&
        !gh_enemy_ems_live_at(owner,handle,&live)&&live.weapon==item&&live.model==&item->model);
  const unsigned source_row=live.physical_row;
+ for(unsigned row=0x380;row<=0x388;row+=8)
+  CHECK(!check_registered_landed_take(owner,receiver->entry.b.init,receiver->entry.request.entry_number,row));
  e[0x17c3]=1;
  q[0x664]=0;
  CHECK(gh_enemy_ems_pickup_0026ab20(owner,receiver,handle)&&!receiver->timers.held&&old->timers.loose);
