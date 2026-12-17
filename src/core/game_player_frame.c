@@ -2049,7 +2049,6 @@ static gh_player_frame_status idle_frame(gh_game_player_frame*s){const gh_player
  if(s->idle_phase==8){if(!p[0x61f])p[0x1600]=2;s->idle_phase=9;}
  if(s->idle_phase==9){if(!b->idle_input||!b->idle_input_bindings)return fail(s,0x123938,GH_PLAYER_FRAME_UNSUPPORTED);const gh_player_frame_bindings*q=&b->idle_input_bindings->frame;if(q->player!=b->player||q->init!=b->init||q->work!=b->work||q->current_player!=b->current_player)return fail(s,0x123938,GH_PLAYER_FRAME_ARGUMENT);if(!s->input_started){gh_player_frame_status e=gh_player_idle_input_begin(b->idle_input);if(e)return fail(s,0x123938,e);s->input_started=1;}gh_player_frame_status e=gh_game_player_idle_input_00123938(b->idle_input,b->idle_input_bindings,&s->input_result);if(e)return fail(s,b->idle_input->frontier?b->idle_input->frontier:0x123938,e);s->idle_phase=10;}
  if(s->idle_phase==10){if(!s->input_result){gh_player_frame_status e=gh_game_player_idle_cleanup_0012bfb8(b->idle_input);if(e)return fail(s,b->idle_input->frontier?b->idle_input->frontier:0x12bfb8,e);}s->idle_phase=11;}
- if(s->idle_phase==11){if(b->init->heat[0x10])put(p+0x54c,0x40a00000);if(!b->take_binding_known)return fail(s,0x1fd610,GH_PLAYER_FRAME_UNSUPPORTED);if(b->take_object){while(s->post_take_index<3){int16_t index=(int16_t)half(p+0x67c+s->post_take_index*4);gh_hitarea_status e=gh_hitarea_object_set_node_active_001fd610(b->take_object,index,p[0x1603]==0,&pc);if(e)return fail(s,pc?pc:0x1fd610,GH_PLAYER_FRAME_CALLEE);s->post_take_index++;}}s->idle_phase=12;}
  return GH_PLAYER_FRAME_OK;
 }/* 1299F0 angle0/mode0 for the original grab approach. Both actors retain
  * their canonical position stores; the grab changes player X/Z only. */
@@ -5372,6 +5371,20 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  }
  if(s->stage==15&&s->state_entry==0x10c5a8){gh_player_frame_status e=gh_game_player_run_0010c5a8(&s->run,b);if(e)return fail(s,s->run.frontier?s->run.frontier:0x10c5a8,e);s->stage=16;}
  if(s->stage==16){
+  /* 10938C follows every state handler. During Heat, 1093B0 refreshes
+   * the damage cooldown before the three Take nodes and 12BB38. */
+  if(!s->post_take_index&&b->init->heat[0x10])put(p+0x54c,0x40a00000);
+  if(!b->take_binding_known)return fail(s,0x1fd610,GH_PLAYER_FRAME_UNSUPPORTED);
+  if(b->take_object){
+   while(s->post_take_index<3){
+    const int16_t index=(int16_t)half(p+0x67c+4*s->post_take_index);
+    gh_hitarea_status status=gh_hitarea_object_set_node_active_001fd610(
+        b->take_object,index,p[0x1603]==0,&pc);
+    if(status)return fail(s,pc?pc:0x1fd610,GH_PLAYER_FRAME_CALLEE);
+    s->post_take_index++;
+   }
+  }else s->post_take_index=3;
+  if(s->state_entry==0x10be18&&s->idle_phase==11)s->idle_phase=12;
   const gh_effect_create_bindings effect={.work=b->work,.random=&b->init->random,.model=b->model,
      .storage=b->effects?*b->effects:(gh_effect_release_bindings){0}};
   gh_player_post_status e=gh_player_state_effect_with_create_0012bb38(&s->post_state,&b->player->view,

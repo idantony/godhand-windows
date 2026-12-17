@@ -510,6 +510,29 @@ static void test_om307_player_take(const uint8_t *elf,size_t elf_size,const char
  const gh_hitarea_shape_bindings shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE};
  C(!gh_hitarea_add_sphere_001fdaf0(&give,&shapes,(const uint8_t *)matrix,zero,0x3f800000,&index,&pc)&&
    !gh_hitarea_add_sphere_001fdaf0(&take,&shapes,(const uint8_t *)matrix,zero,0x3f800000,&index,&pc));
+ /* 10938C is the return site of the action table. Exercise the real
+  * Take node in each of the three actor slots, including during attacks. */
+ {
+  const uint8_t *record;gh_collision_pair_shape shape;
+  C(!gh_hitarea_node_at(&take,0,&record,&shape));
+  const uint32_t old_flags=w(shape.record);
+  uint8_t saved[sizeof(player_raw)];memcpy(saved,player_raw,sizeof(saved));
+  const uint8_t active=init->heat[0x10];
+  const uint32_t entries[]={0x10be18,0x10d3a8,0x10c5a8};
+  for(unsigned i=0;i<3;i++)for(unsigned heat=0;heat<=1;heat++)for(unsigned hide=0;hide<=1;hide++){
+   memcpy(player_raw,saved,sizeof(saved));init->heat[0x10]=(uint8_t)heat;
+   put(player_raw+0x54c,0x3f800000);player_raw[0x1603]=(uint8_t)hide;
+   for(unsigned j=0;j<3;j++)put(player_raw+0x67c+4*j,i==j?(uint32_t)index:UINT32_MAX);
+   put(shape.record,hide?old_flags|2u:old_flags&~2u);
+   gh_player_frame_bindings b={.player=&player,.init=init,.work=&work,.elf=elf,.elf_bytes=elf_size,
+       .take_binding_known=1,.take_object=&take};
+   gh_game_player_frame step={.b=b,.bound=1,.stage=16,.state_entry=entries[i]};
+   C(gh_game_player_frame_00108ab0(&step,&b)!=GH_PLAYER_FRAME_OK&&step.post_take_index==3);
+   C(w(player_raw+0x54c)==(heat?0x40a00000u:0x3f800000u));
+   C((w(shape.record)&2u)==(hide?0u:2u));
+  }
+  put(shape.record,old_flags);memcpy(player_raw,saved,sizeof(saved));init->heat[0x10]=active;
+ }
  put(give.bytes+0x40,UINT32_MAX);memcpy(give.bytes+0x46,&(uint16_t){0x53},2);put(give.bytes+0x4c,10);
  C(!gh_hitarea_object_set_active_001fd668(&give,1,&pc)&&!gh_hitarea_object_set_active_001fd668(&take,1,&pc)&&
    !gh_collision_pairs_step_002b9d58(&pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
@@ -761,7 +784,7 @@ static void check_hurt_buffered_evade(const void *elf,size_t elf_bytes)
   const gh_game_mt before=init->random;
   const gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,
    .current_player=&player.view,.elf=elf,.elf_bytes=elf_bytes,
-   .auxiliary_bindings_known=auxiliary!=UNKNOWN,
+   .take_binding_known=1,.auxiliary_bindings_known=auxiliary!=UNKNOWN,
    .aux_698=auxiliary==HAS_698?&other:NULL,.aux_6a0=auxiliary==HAS_6A0?&other:NULL,
    .numeric_policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE};
   C(!b.camera&&!b.node_cache);

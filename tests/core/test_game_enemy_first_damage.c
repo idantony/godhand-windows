@@ -1973,7 +1973,7 @@ static int player_rise_sequence(gh_disc *disc,const gh_bundle *room,gh_game_titl
           gh_effect_create_esp_at(effects,0,&child)!=GH_EFFECT_OK);
     const gh_effect_release_bindings release={.effects=effects,.esp=esp,.esp_bytes=0x100180,
         .emitters=emit,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=effects};
-    const gh_player_frame_bindings stun_bind={.player=player,.init=init,.work=work,.model=model,.effects=&release};
+    const gh_player_frame_bindings stun_bind={.player=player,.init=init,.work=work,.model=model,.effects=&release,.take_binding_known=1};
     memcpy(raw+0x2f4,&(uint32_t){0x01000601},4);
     gh_game_player_frame stun={.b=stun_bind,.bound=1,.stage=16};
     CHECK(gh_game_player_frame_00108ab0(&stun,&stun_bind)==GH_PLAYER_FRAME_UNSUPPORTED&&
