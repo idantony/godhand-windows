@@ -50,10 +50,21 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
 /* 274E98 and 274150 both return zero in the rooms using this profile. */
 /* The 220 table entries at 44036C and 44054C use the ordinary
  * 5E0/5E8 landing pair. The wait clip belongs to the first call only. */
+static int registered_transform_wait_hit(const gh_enemy202_move *s,const uint8_t *p)
+{
+    /* The interrupted 257E90 invocation is still live after either
+     * 20B630 outcome. Re-entry after 5E0 can change the wait row. */
+    return runtime_motion_invocation(s,0,3,0,1,1)&&
+        ((half(p+0x3ac)==8&&bound_recovery_row(s,0x1cf0))||
+         (half(p+0x3ac)==0x208&&(bound_recovery_row(s,0x1ce8)||
+          bound_recovery_row(s,0x1d48)||bound_recovery_row(s,0x1d40))));
+}
+
 static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(s->enemy||!registered_devil_resource(s)||!positive_hp(p)||
-       s->runtime.entry->request.flags!=0x02000000||word(p+0x1644)!=0x02000000||
+       (s->runtime.entry->request.flags!=0x02000000u&&s->runtime.entry->request.flags!=0x01000000u)||
+       word(p+0x1644)!=s->runtime.entry->request.flags||
        (s->pending_ai_pc&&s->pending_ai_pc!=0x253de8)||p[0x17c3])return 0;
     if(s->state1_phase<=10&&(half(p+0x2f4)!=0x0701||p[0x2f7]||p[0x2f6]>1))return 0;
     const gh_actor_motion *m=s->runtime.motion;
@@ -62,7 +73,7 @@ static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
     if(s->state1_phase>=8||p[0x2f6])
         return runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
     const gh_title_player_view *source=NULL;
-    const int wait=runtime_motion_invocation(s,0,3,0,1,1)&&bound_recovery_row(s,0x1ce8);
+    const int wait=registered_transform_wait_hit(s,p);
     const int landed=runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
     return (wait||landed)&&(half(p+0x3ac)&8u)&&
         word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548)&&
@@ -867,10 +878,23 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
                 s->substate67_stage=5;
                 return advance_state0_tail(s,p);
             }
-            /* Ordinary 25FE30 returns before any Devil spawn or RNG draw. */
-            if((word(p+0x16d4)&0x1000000u)||(word(p+0x16d0)&0x200u)||
-               enemy->entry.b.init->enemies[0x53e])
-                return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* 25BF18 passes 01000000 and ignores 25FE30's return.
+             * Consume 294998 once, before quota and factory selection.
+             * A suspended factory retains both its draw and its request. */
+            if(s->pending_transform_resource||(word(p+0x16d4)&0x1000000u)||
+               (word(p+0x16d0)&0x200u)||enemy->entry.b.init->enemies[0x53e]){
+                if((word(p+0x16d4)&0x1000000u)||word(p+0x564)!=0x200||
+                   word(p+0x2f4)!=0x1011d01||!registered_em00_escape_counter_motion(s))
+                    return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
+                if(s->pending_transform_resource||
+                   !gh_enemy_manager_consume_wait_00294998(enemy->entry.b.init)){
+                    int selected;
+                    const gh_actor_motion_status status=registered_transform(s,p,0x01000000,&selected);
+                    if(status)return status;
+                    s->pending_transform_resource=0;
+                    s->transform_submit_stage=0;
+                }
+            }
             enemy_decision(p,2,2,0);
             s->substate67_stage=ROTATE;
         }else{
@@ -1034,8 +1058,9 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
 
 static int registered_transform_flip(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(!registered_devil_resource(s)||s->runtime.entry->request.flags!=0x02000000||
-       word(p+0x1644)!=0x02000000||!positive_hp(p)||p[0x17c3]>1||
+    if(!registered_devil_resource(s)||
+       (s->runtime.entry->request.flags!=0x02000000u&&s->runtime.entry->request.flags!=0x01000000u)||
+       word(p+0x1644)!=s->runtime.entry->request.flags||!positive_hp(p)||p[0x17c3]>1||
        (s->pending_ai_pc&&s->pending_ai_pc!=0x259a88))return 0;
     const gh_actor_motion_call *call=&s->substate67_motion;
     if(s->pending_ai_pc&&call->active&&!call->complete){
@@ -1048,7 +1073,9 @@ static int registered_transform_flip(const gh_enemy202_move *s,const uint8_t *p)
         if(half(p+0x2f4)!=0x1401||p[0x2f7]||p[0x2f6]>1)return 0;
     }
     if(!p[0x2f6]&&(!s->pending_ai_pc||!call->complete))
-        return gh_actor_motion_bound_transform_fall(s->runtime.motion);
+        return gh_actor_motion_bound_transform_fall(s->runtime.motion)||
+            (word(p+0x17ac)==half(p+0x54a)&&word(p+0x17b4)==12&&
+             word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&registered_transform_wait_hit(s,p));
     return runtime_motion_invocation(s,0,3,2u*p[0x17c3],1,1)&&bound_recovery_row(s,0x618);
 }
 

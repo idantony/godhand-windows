@@ -1690,7 +1690,8 @@ static int registered_devil_wait(const gh_enemy202_move *s,const uint8_t *p)
        word(p+0x1644)!=entry->request.flags||entry->request.appearance||p[0x1650]||
        entry->request.entry_number!=0xff||entry->request.dependency_flags||
        word(p+0x564)!=0x220||half(p+0x2fe)!=0x220||half(p+0x640)!=0xff)return 0;
-    const int initializer=entry->request.flags==0x02000000u;
+    const int alternate=entry->request.flags==0x01000000u;
+    const int initializer=alternate||entry->request.flags==0x02000000u;
     if(!initializer&&(!positive_hp(p)||word(p+0x17b4)!=80))return 0;
     if(s->wait_resource.owner){
         const gh_object_source_witness *current=&entry->resource.source;
@@ -1716,7 +1717,9 @@ static int registered_devil_wait(const gh_enemy202_move *s,const uint8_t *p)
     if(!initializer)return gh_actor_motion_bound_transform_wait(motion);
     /* The tested phase-zero entry was bound by this child's own initializer.
      * The initializer has no C1 invocation; 257E90 must still rebind the row. */
-    return p[0x2f6]||((half(p+0x3ac)&0x200u)&&bound_recovery_row(s,0x1ce8));
+    if(p[0x2f6])return 1;
+    return alternate?(!(half(p+0x3ac)&0x200u)&&bound_recovery_row(s,0x1cf0)):
+        ((half(p+0x3ac)&0x200u)&&bound_recovery_row(s,0x1ce8));
 }
 
 /* MIT 257E90, reached through the 3BF738 phase-0E direct descriptor.

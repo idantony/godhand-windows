@@ -91,6 +91,27 @@ static void registered_em00_escape_counter_rows(const uint8_t *elf,size_t elf_by
    C(gh_enemy202_move_00208be0(&heat,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&heat.frontier==0x157c18&&heat.substate67_stage==235&&read_word(entry->b.init->heat+4)==0x41200000&&read_word(raw+0x548)==hit_hp);
    C(gh_enemy202_move_00208be0(&heat,enemy,player,elf,elf_bytes)!=GH_ACTOR_MOTION_OK&&heat.frontier==0x157c18&&read_word(entry->b.init->heat+4)==0x41200000&&read_word(raw+0x548)==hit_hp&&release.attempts==attempts&&!memcmp(&random,&entry->b.init->random,sizeof(random)));
    memcpy(entry->b.init->heat,heat_before,sizeof(heat_before));entry->b.save.bytes[0x1f]=difficulty;word_at(raw+0x548,hp_before);word_at(raw+0x5f4,hit_flag_before);
+   /* 25BF20 ignores the transform result. A nonzero manager delay
+    * consumes one count even with 16D0 bit 9 set. A stale invocation
+    * must fail before consuming either the delay or a draw. */
+   if(trial){
+    const uint8_t delay=entry->b.init->enemies[0x53e];
+    for(unsigned bad=0;bad<4;bad++){
+     enemy->motion.motion=bound;memcpy(raw,paused,sizeof(paused));
+     word_at(raw+0x548,hp);word_at(raw+0x16d0,0x04200202);
+     word_at(raw+0x16d4,bad==2?0x09000000:0x08000000);word_at(raw+0x1644,0);
+     entry->b.init->enemies[0x53e]=4;
+     if(bad==1)enemy->motion.motion.original_call.release_previous=0;
+     if(bad==3)enemy->motion.motion.original_call.candidate_offset++;
+     gh_enemy202_move choose=move;choose.substate67_stage=236;
+     (void)gh_enemy202_move_00208be0(&choose,enemy,player,elf,elf_bytes);
+     C(entry->b.init->enemies[0x53e]==(bad?4:3)&&!choose.pending_transform_resource&&
+       !memcmp(&random,&entry->b.init->random,sizeof(random)));
+     if(bad)C(choose.frontier==0x25fe30||choose.frontier==0x25bcc0||choose.frontier==0x24c0f0);
+     else C(read_word(raw+0x2f4)==0x202&&choose.substate67_stage!=236);
+    }
+    entry->b.init->enemies[0x53e]=delay;memcpy(raw,paused,sizeof(paused));enemy->motion.motion=bound;
+   }
    /* Genuine completed528/530 C1, post-sample terrain tail. No synthetic
     * animation completion or sound acknowledgment is used here. */
    const uint8_t ground_parts=raw[0x2b4];

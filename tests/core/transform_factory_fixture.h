@@ -1,10 +1,10 @@
-/* Component requests use the two observed R102 call vectors, never stock actor writes. */
+/* Component requests use observed R102 call vectors, never stock actor writes. */
 #include "game_enemy_entry_tail.h"
 static uint32_t tf_word(const void*p){uint32_t v;memcpy(&v,p,4);return v;}
 static void tf_put(void*p,uint32_t v){memcpy(p,&v,4);}
 typedef void (*gh_transform_factory_fixture_hook)(gh_enemy_devil_entry *,gh_enemy_entry_tail *,void *);
-static void check_transform_factory_with_hook_policy(gh_disc*disc,const gh_enemy_entry_bindings*input,
- gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned)
+static void check_transform_factory_vectors(gh_disc*disc,const gh_enemy_entry_bindings*input,
+ gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned,int include_escape)
 {
  gh_enemy_entry_bindings b=*input;const uint16_t old_room=b.work->room;b.work->room=0x102;
  size_t rn,pn,cn;uint8_t*room=load(disc,"st1/r102.dat",&rn),*parent_data=load(disc,"em/em00.dat",&pn),*child_data=load(disc,"em/em20.dat",&cn);
@@ -15,9 +15,11 @@ static void check_transform_factory_with_hook_policy(gh_disc*disc,const gh_enemy
  for(unsigned i=0;i<slots.count;++i)if(tf_word(slots.records+i*0x5c+0x20)==0x220)tf_put(slots.records+i*0x5c+4,0); /* Exercise owning refs, not pinned negative refcount. */
  gh_enemy_entry parent={0};gh_enemy_request pr={.object_kind=0x202,.dependency_kind=0x200,.entry_number=11};int original;
  C(gh_enemy_entry_002905d0(&parent,&b,&pr,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&parent.frontier==0x28ebf0&&gh_enemy_entry_model_is_registered(&parent.initialize.model.model));
- static const uint32_t xyz[2][3]={{1096189145u,1025758992u,3255374249u},{1097144376u,1025758992u,3255458687u}};
- static const uint32_t yaw[]={3218722170u,1075511445u},flags[]={0,0x02000000};
- for(unsigned vector=0;vector<2;++vector){
+ static const uint32_t xyz[][3]={{1096189145u,1025758992u,3255374249u},{1097144376u,1025758992u,3255458687u},
+    {1098366313u,1025758992u,3251870597u}};
+ static const uint32_t yaw[]={3218722170u,1075511445u,3212460728u},flags[]={0,0x02000000,0x01000000};
+ C(!include_escape||!final_source_replaced_pinned);
+ for(unsigned vector=0;vector<(include_escape?3u:2u);++vector){
   memcpy(parent.object.view.alias_f0,xyz[vector],12);tf_put(parent.object.view.bytes+0x104,yaw[vector]);
   gh_enemy_request request={.object_kind=0x220,.dependency_kind=0x220,.entry_number=0xff,.flags=flags[vector],.yaw_bits=yaw[vector]};memcpy(request.position_xyz,xyz[vector],12);
   const gh_game_mt random=b.init->random;const uint32_t count=tf_word(b.init->enemies+0x508);const uint8_t serial=*b.factory_serial;
@@ -90,6 +92,9 @@ static void check_transform_factory_with_hook_policy(gh_disc*disc,const gh_enemy
  puts("PASS own220 factory observedflags0/02000000/actual-current-vectors, typed parent alias, originalNULL vs pending, foreign-preserving rollback and genuine-unlink generation rejection; component SE-disabled, not a completed spawn");
 }
 
+static void check_transform_factory_with_hook_policy(gh_disc*disc,const gh_enemy_entry_bindings*input,
+ gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned)
+{check_transform_factory_vectors(disc,input,hook,hook_context,final_source_replaced_pinned,0);}
 static void check_transform_factory_with_hook(gh_disc*disc,const gh_enemy_entry_bindings*input,
  gh_transform_factory_fixture_hook hook,void*hook_context)
 {check_transform_factory_with_hook_policy(disc,input,hook,hook_context,0);}

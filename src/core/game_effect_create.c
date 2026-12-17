@@ -3916,7 +3916,8 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
   * Preserve that owner after the fall clip has been replaced. */
  const int transformed=!mirror&&transform_recoil_effect_owner(v->model,v->actor,0)&&
     v->model->work==v->model->enemy_entry->b.work&&
-    v->model->enemy_entry->request.flags==0x02000000u&&
+    (v->model->enemy_entry->request.flags==0x02000000u||
+     v->model->enemy_entry->request.flags==0x01000000u)&&
     v->model->enemy_entry->resource.file_extent>=0x5e8;
  const int linked=linked_md0_owner(v->model,v->actor)&&
     v->model->work==v->model->enemy_entry->b.work&&

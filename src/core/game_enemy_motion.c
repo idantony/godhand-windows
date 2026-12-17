@@ -115,11 +115,12 @@ gh_actor_motion_status gh_enemy_devil_initial_motion_select_00204400(
     e->object.view.bytes[0x1650]||e->request.entry_number!=0xff||e->request.dependency_flags)
   return GH_ACTOR_MOTION_UNSUPPORTED;
  const uint32_t flags=word(e->object.view.bytes,0x1644);
- if(flags!=e->request.flags)return GH_ACTOR_MOTION_BUSY;
+ if(flags!=e->request.flags||flags!=e->transform_owner->request.flags)return GH_ACTOR_MOTION_BUSY;
  gh_enemy_devil_motion_selection selected={.row=0x1bc0,.substate=4};
  if(flags&0x400000u){selected.row=0x1d78;selected.phase=2;}
  else if(flags&0x02000000u){selected.row=0x1ce8;selected.mode=1;selected.substate=0xe;selected.sequence_or=0x200;}
- else if(flags&0x01000000u){*frontier=0x2044a4;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ /* 2044B4 binds 1CF0 and joins 2046B4 without setting SEQ200. */
+ else if(flags&0x01000000u){selected.row=0x1cf0;selected.mode=1;selected.substate=0xe;}
  const gh_object_view*r=&e->resource;
  if(r->file_extent<selected.row+8){*frontier=0x204a7c;return GH_ACTOR_MOTION_BOUNDS;}
  selected.motion_offset=word(r->bytes,selected.row);selected.sequence_offset=word(r->bytes,selected.row+4);
@@ -210,7 +211,7 @@ gh_actor_motion_status gh_enemy_devil_initialize_0028ebf0(gh_enemy_devil_initial
   gh_actor_motion_status status=gh_enemy_devil_initial_motion_select_00204400(e,&s->selected,&pc);
   if(status)return devil_stop(s,pc?pc:0x204400,status);
   if(s->selected.sequence_or){uint16_t seq;memcpy(&seq,p+0x3ac,2);seq|=s->selected.sequence_or;memcpy(p+0x3ac,&seq,2);}
-  /* 02000000 commits1/0E only AFTER the original begin returns. Other
+  /* 204498 and 2044D8 commit 1/0E after the original begin returns. Other
    * selected arms write0/04 before begin, matching204414 and2044EC. */
   if(!s->selected.mode){p[0x2f4]=0;p[0x2f5]=s->selected.substate;p[0x2f6]=s->selected.phase;p[0x2f7]=0;}
   s->stage=4;

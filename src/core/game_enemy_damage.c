@@ -6131,18 +6131,23 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
     /* R100's higher ranks retain their own 20A78C pressure path. */
     const int triangle=effect==0x12&&!normal_enemy&&
         (rank==1||entry->b.work->room!=0x100)&&registered_transform_triangle(entry,body,player);
-    /* The initial 1CE8 wait and the grounded portion of 5E0 both
-     * reach 20B528. Its bit 8 wins on the inclusive 4/8 boundary. */
+    /* 20B528 tests the completed SEQ. Both 257E90 exit rows set
+     * 208 even after 1CF0's plain bit 8. Ground wins the 4/8 boundary. */
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
     const unsigned sequence=half(p+0x3ac);
-    const int landed_source=triangle&&(rank==1||rank==2)&&entry->request.flags==0x02000000u&&
+    const int alternate_wait=entry->request.flags==0x01000000u;
+    const int landed_source=triangle&&(rank==1||rank==2)&&(alternate_wait||entry->request.flags==0x02000000u)&&
         word(p+0x1644)==entry->request.flags&&word(p+0x16d4)==0x100000u&&
         !(word(p+0x16d0)&0xe000u)&&motion&&registered_reaction_invocation(entry,motion,0)&&
         motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames;
     const int falling=landed_source&&word(p+0x2f4)==0x10701u&&
         arena_motion_sample(motion,p,0x5e0,5,3,sequence);
-    const int grounded=(falling&&(sequence&8u))||(landed_source&&word(p+0x2f4)==0x10e01u&&
-        gh_actor_motion_bound_transform_wait(motion)&&arena_motion_sample(motion,p,0x1ce8,3,1,0x208));
+    const int grounded=(falling&&(sequence&8u))||(landed_source&&
+        gh_actor_motion_bound_transform_wait(motion)&&
+        ((word(p+0x2f4)==0x10e01u&&(arena_motion_sample(motion,p,0x1ce8,3,1,0x208)||
+                                       arena_motion_sample(motion,p,0x1cf0,3,1,8)))||
+         (word(p+0x2f4)==0x30e01u&&(arena_motion_sample(motion,p,0x1d40,3,1,0x208)||
+                                       arena_motion_sample(motion,p,0x1d48,3,1,0x208)))));
     const int airborne=falling&&sequence==4;
     if(!call->phase){
         const float cooldown=number(p+0x54c),drain=number(p+0x770);

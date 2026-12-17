@@ -273,11 +273,13 @@ static void transform_reaction_diagnostic(const gh_enemy202_move *s,const gh_act
 static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_motion *motion,
  gh_enemy_devil_finish *finish,const gh_enemy_actor_bindings *b)
 {
- gh_enemy_entry *e=&call->entry;if(e->request.flags!=0x02000000u)return;
+ gh_enemy_entry *e=&call->entry;if(!e->request.flags)return;
+ const int alt=e->request.flags==0x01000000u;
+ const unsigned wait=alt?0x1cf0:0x1ce8,exit_row=alt?0x1d48:0x1d40;
  uint8_t *a=e->object.view.bytes;
- TM_CHECK(word(a+0x1644)==0x02000000u&&word(a+0x2f4)==0x0e01u&&
+ TM_CHECK(word(a+0x1644)==e->request.flags&&word(a+0x2f4)==0x0e01u&&
   gh_enemy_entry_is_registered_transform(e)&&motion->b.model==&e->initialize.model.model&&
-  (death_half(a+0x3ac)&0x200u));
+  death_half(a+0x3ac)==(alt?8:0x208));
  float component_rate=*b->canonical_rate;gh_enemy_actor_bindings component_bindings=*b;component_bindings.canonical_rate=&component_rate;
  const gh_enemy_move_actor runtime={e,&component_bindings,&finish->nodes,&finish->hitareas,motion,&finish->timers};
  _Alignas(16) uint8_t player_bytes[0x640]={0};
@@ -320,8 +322,8 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
   transform_reaction_diagnostic(&move,motion,e);
   const uint32_t timer_bits=parity?5u:second%90u+30u; /* signed timerA, original integer decrement */
   TM_CHECK(status&&move.frontier==0x157c18&&move.dispatch_pc==0x24c0f0&&move.pending_ai_pc==0x257e90&&
-   a[0x2f6]==1&&motion->motion.offset==word(resource.bytes+0x1ce8)&&
-   motion->sequence_offset==word(resource.bytes+0x1cec)&&motion->original_call.blend_frames==3&&
+   a[0x2f6]==1&&motion->motion.offset==word(resource.bytes+wait)&&
+   motion->sequence_offset==word(resource.bytes+wait+4)&&motion->original_call.blend_frames==3&&
    motion->original_call.release_previous==1&&word(a+0x5f0)==timer_bits&&
    !memcmp(&expected,&e->b.init->random,sizeof(expected)));
   const uint32_t sampled=word(a+0x430);
@@ -367,7 +369,7 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
   memcpy(camera.fields+0x210,eye,sizeof(eye));memcpy(camera.fields+0x200,target,sizeof(target));
   gh_object_opacity_environment opacity={e->b.init,&camera,&player,1};
   TM_CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
-  TM_CHECK(!move.enemy&&death_half(a+0x3ac)==0x208);
+  TM_CHECK(!move.enemy&&death_half(a+0x3ac)==(alt?8:0x208));
   /* Missing scene data is a resumable original ground-query failure,
    * not a reason to skip bodyfinish or access a legacy actor wrapper. */
   component_bindings.actors=NULL;
@@ -481,7 +483,7 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
  gh_actor_motion_status ending_status=gh_enemy_devil_move_00208be0(&ending_move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
  transform_reaction_diagnostic(&ending_move,motion,e);
  TM_CHECK(ending_status&&ending_move.frontier==0x157c18&&a[0x2f6]==3&&
-   motion->motion.offset==word(resource.bytes+0x1d40)&&motion->sequence_offset==word(resource.bytes+0x1d44)&&
+   motion->motion.offset==word(resource.bytes+exit_row)&&motion->sequence_offset==word(resource.bytes+exit_row+4)&&
    motion->original_call.blend_frames==3&&motion->original_call.release_previous==1&&!ending.attempts&&
    !memcmp(&before_ending,&e->b.init->random,sizeof(before_ending)));
  const float last_authored=(float)(motion->motion.frames-1);memcpy(a+0x430,&last_authored,4);
@@ -501,7 +503,7 @@ static void transform_reaction_component(gh_enemy_devil_entry *call,gh_actor_mot
  tf_put((uint8_t*)e->b.work+0x5e4,root_flags);
  e->b.init->random=random;
  /* Preserve the completed current clip for the caller's real release. */
- puts("PASS own220 actual02000000 0E01 dispatcher/1CE8 C1: odd/even original draws, same-frame timer, sample-rate retry no redraw, stale/flags/holder rejects and parent-publication-independent own resource");
+ puts("PASS own220 wait and exit rows through 0E01, odd/even original draws, same-frame timer, sample-rate retry no redraw, stale/flags/holder rejects and parent-publication-independent own resource");
 }
 
 static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*tail,void*opaque)
@@ -519,12 +521,12 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
  const uint8_t saved_app=e->request.appearance;const gh_enemy_request request=e->request;const gh_object_view resource=e->resource;const uint8_t published=e->published;const uint32_t occurrence=e->initialize.model.occurrence;const gh_enemy_devil_entry*owner=e->transform_owner;
  uint8_t saved[GH_EM202_BYTES],after[GH_EM202_BYTES];memcpy(saved,a,sizeof(saved));
  gh_enemy_devil_motion_selection selected={0};uint32_t pc=0;
- TM_CHECK(!gh_enemy_devil_initial_motion_select_00204400(e,&selected,&pc)&&!pc&&selected.row==(request.flags?0x1ce8u:0x1bc0u)&&!memcmp(saved,a,sizeof(saved)));
+ TM_CHECK(!gh_enemy_devil_initial_motion_select_00204400(e,&selected,&pc)&&!pc&&selected.row==(request.flags==0x01000000u?0x1cf0u:request.flags?0x1ce8u:0x1bc0u)&&!memcmp(saved,a,sizeof(saved)));
  for(unsigned test=0;test<10;++test){
   if(test==0)e->published=0;if(test==1)e->resource.bytes++;
   if(test==2)e->resource.source.generation++;if(test==3)e->resource.file_extent=0;
   if(test==4)e->request.dependency_kind=0x221;if(test==5)e->initialize.model.occurrence=1;
-  if(test==6){e->request.flags=0x1000000;memcpy(a+0x1644,&e->request.flags,4);}
+  if(test==6){e->request.flags^=0x1000000;memcpy(a+0x1644,&e->request.flags,4);}
   if(test==7){e->request.appearance=0x1e;a[0x1650]=0x1e;}
   if(test==8)e->request.flags^=1;if(test==9)e->transform_owner=NULL;
   memcpy(after,a,sizeof(after));TM_CHECK(gh_enemy_devil_initial_motion_select_00204400(e,&selected,&pc)&&!memcmp(after,a,sizeof(after))&&!memcmp(&random,&e->b.init->random,sizeof(random)));
@@ -535,12 +537,12 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
  TM_CHECK(gh_enemy_devil_initialize_0028ebf0(&init,call,&binding)==GH_ACTOR_MOTION_BUSY&&p->core_calls==1);memcpy(a+0x1644,&flags,4);
  status=gh_enemy_devil_initialize_0028ebf0(&init,call,&binding);
  fprintf(stderr,"TRANSFORM_INITIAL flags%08X status%u pc%08X row%04zX state%08X SEQ%04X sample%08X coreAckUnitOnly%u SEQrefusals%u\n",flags,status,init.frontier,init.selected.row,word(a+0x2f4),death_half(a+0x3ac),word(a+0x430),p->core_calls,p->seq_refusals);
- TM_CHECK(init.selected.row==(flags?0x1ce8u:0x1bc0u)&&init.motion.motion_offset==word(resource.bytes+init.selected.row)&&init.motion.sequence_offset==word(resource.bytes+init.selected.row+4)&&
+ TM_CHECK(init.selected.row==(flags==0x01000000u?0x1cf0u:flags?0x1ce8u:0x1bc0u)&&init.motion.motion_offset==word(resource.bytes+init.selected.row)&&init.motion.sequence_offset==word(resource.bytes+init.selected.row+4)&&
   init.motion.motion.bound&&init.motion.motion.complete&&init.motion.motion.sequence_valid&&word(a+0x2f4)==(flags?0x00000e01u:0x00000400u)&&
   word(a+0x54c)==0x41700000&&!word(a+0x24c)&&word(a+0x1704)==0x3f800000&&(word(a+0x250)&0x10)&&p->core_calls==2&&!memcmp(&random,&e->b.init->random,sizeof(random)));
  TM_CHECK((status==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&init.motion.stage==4)||init.frontier==0x2cba48);
  if(init.frontier==0x152a20){
-  TM_CHECK((death_half(a+0x3ac)&0x200u)==(flags?0x200u:0));
+  TM_CHECK((death_half(a+0x3ac)&0x200u)==(flags==0x02000000u?0x200u:0));
   TM_CHECK(gh_enemy_devil_initialize_0028ebf0(&init,call,&binding)==GH_ACTOR_MOTION_UNSUPPORTED&&init.frontier==0x152a20&&p->core_calls==2);
   gh_enemy_devil_pose pose={0};
   gh_motion_solve_bindings solve={.model=&e->initialize.model.model,.work=e->b.work,
@@ -623,7 +625,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   transform_counter_component(e,&init.motion.motion,&finish,b,&effect);
   transform_sixc_component(e,&init.motion.motion,&finish,b,&effect);
   transform_heat_take_component(e,&finish,b);
-  if(flags==0x02000000u){
+  if(flags==0x02000000u||flags==0x01000000u){
    gh_game_effects *previous=e->b.effects;e->b.effects=fx;
    gh_effect_view rows;
    TM_CHECK(!gh_effect_est_at_00306030(fx,0x58,0x2f,&rows)&&rows.size==16+6*0x2f0);
@@ -681,11 +683,11 @@ static void check_registered_transform_motion(gh_disc*disc,const gh_enemy_actor_
  const size_t entries_bytes=bar->entry_count*sizeof(*bar->entries);void*entries=malloc(entries_bytes?entries_bytes:1);TM_CHECK(entries);
  if(entries_bytes)memcpy(entries,bar->entries,entries_bytes);
  gh_enemy_entry_bindings entry=b->entry;entry.boot_elf=elf;entry.boot_elf_bytes=elf_size;
- transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_with_hook(disc,&entry,transform_motion_hook,&probe);
+ transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_vectors(disc,&entry,transform_motion_hook,&probe,0,1);
  *b->entry.init=*saved;*b->entry.factory_serial=serial;
  if(entries_bytes)memcpy(saved_bar.entries,entries,entries_bytes);*bar=saved_bar;
  free(entries);free(saved);
- puts("PASS own220 actual flags0/02000000 original init rows/states/SEQ, commonstatus/zeroMT, CORE05 refusal then component-only callback ack, resource/input/specialflags rejects; no native PCM or live constructor completion claim");
+ puts("PASS own220 actual flags0/01000000/02000000 original init rows/states/SEQ, commonstatus/zeroMT, CORE05 refusal then component-only callback ack, resource/input/specialflags rejects; no native PCM or live constructor completion claim");
 }
 
 #undef TM_CHECK
