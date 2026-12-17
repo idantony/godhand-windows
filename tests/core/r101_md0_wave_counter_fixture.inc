@@ -518,11 +518,11 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
   if(j==82*624+208)seeds[1]=seeds[0];
   C(!gh_game_mt_next_0030f348(&seeds[0],&draw));
  }
- for(unsigned clip=0;clip<7;clip++)for(unsigned mirror=0;mirror<2;mirror++)
+ for(unsigned clip=0;clip<8;clip++)for(unsigned mirror=0;mirror<2;mirror++)
  for(unsigned hit=0;hit<2;hit++){
-  const int evade=clip==1,combo=clip==2,grab=clip==4,queued=clip==5;
+  const int evade=clip==1,combo=clip==2,grab=clip==4||clip==7,queued=clip==5;
   const unsigned row_id=queued?0xb0:grab?0x50c:evade?0xec:combo?0x138:0x6b8;
-  const unsigned seq_id=row_id+((queued||evade)?4:8);
+  const unsigned seq_id=row_id+((queued||evade||(clip==7&&!hit))?4:8);
   const unsigned state=queued?0x4b00:grab?0x14b00:evade?0x01010a00:combo?0x11600:0x11500;
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
   memcpy(p,saved,actor->view.size);
@@ -552,6 +552,97 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
      word(p+0x548)==0x01420142&&!memcmp(&init->random,&seeds[hit],sizeof(init->random)));
    if(fault==2)m->original_call.candidate_offset-=4;
    put(p+0x560,item);
+  }
+  /* Both 234DE0 candidates overlap SEQ100 and 800 at 22.5.
+   * Interrupting the grab after wall recovery is independent of Heat. */
+  if(clip==7){
+   put(p+0x16d0,0x04200302);put(p+0x548,(26u<<16)|322u);put(p+0x17ac,41);put(p+0x17b4,5);
+   m->sequence_time=22.5f;put(p+0x41c,0x41b40000);put(p+0x430,0x41c00000);
+   for(unsigned fault=0;fault<3;fault++){
+    gh_enemy202_hit_call bad={0};put(p+0x3ac,fault==0?0x800:0x900);
+    if(fault==1)put(p+0x560,0x3e3);
+    if(fault==2)m->original_call.release_previous=0;
+    C(gh_enemy202_hit_0020a178(&bad,enemy,&player,5,&pc)&&!bad.phase&&(word(p+0x548)>>16)==26&&
+      !memcmp(&init->random,&seeds[hit],sizeof(init->random)));
+    put(p+0x560,item);m->original_call.release_previous=1;
+   }
+   gh_enemy202_hit_call impact={0};
+   int rc=gh_enemy202_hit_0020a178(&impact,enemy,&player,5,&pc);
+   if(rc)fprintf(stderr,"NORTH_GRAB %u %u pc%X phase%u hp%u\n",mirror,hit,pc,impact.phase,word(p+0x548)>>16);
+   C(!rc&&impact.phase==5&&impact.reacted&&word(p+0x2f4)==0x701&&word(p+0x17ac)==26&&
+     word(p+0x17b4)==24&&(word(p+0x548)>>16)==2&&gh_enemy_em27_critical_post(live.model)&&
+     !memcmp(&init->random,&seeds[hit],sizeof(init->random)));
+   C(!gh_enemy202_hit_0020a178(&impact,enemy,&player,5,&pc)&&(word(p+0x548)>>16)==2);
+   put(p+0x17ac,41);C(!gh_enemy_em27_critical_post(live.model));put(p+0x17ac,26);
+   /* A second contact reaches 20DA68 on 5E0/5E8. The saved HP is
+    * positive even after 28FB88 has clamped the new HP to zero. */
+   gh_actor_motion_call fall={0};const unsigned row=mirror?0x5e8:0x5e0;
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&mb,word(r.bytes+row),
+     word(r.bytes+row+4),0,5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   put(p+0x2f4,0x10701);put(p+0x16d0,0x04201302);put(p+0x16d4,0x08000000);
+   put(p+0x54c,0);put(p+0x5f0,0);memset(p+0x17ca,0,2);put(p+0x3ac,4);
+   m->sequence_time=2;put(p+0x41c,0x40000000);put(p+0x430,0x40400000);
+   gh_game_mt after=seeds[hit];C(!gh_game_mt_next_0030f348(&after,&draw));
+   const int recover=!(draw&3u);C(recover==!hit);
+   gh_enemy202_hit_call second={0};
+   rc=gh_enemy202_hit_0020a178(&second,enemy,&player,5,&pc);
+   if(rc||second.reacted==recover)fprintf(stderr,"NORTH_AIR %u %u pc%X phase%u hp%u state%X\n",
+      mirror,hit,pc,second.phase,word(p+0x548)>>16,word(p+0x2f4));
+   C(!rc&&second.phase==5&&second.reacted==!recover&&word(p+0x2f4)==(recover?0x901:0x10701)&&
+     word(p+0x17ac)==2&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==(recover?2:0)&&
+     !memcmp(&init->random,&after,sizeof(after)));
+   C(!gh_enemy202_hit_0020a178(&second,enemy,&player,5,&pc)&&!memcmp(&init->random,&after,sizeof(after)));
+   if(recover)continue;
+   /* Enter 254264 with a submitted fall. The nonzero 294998 delay
+    * is consumed once, before any transform draw or factory work. */
+   const uint8_t old_delay=init->enemies[0x53e];init->enemies[0x53e]=6;
+   put(p+0x16d0,0x04200302);put(p+0x16d4,0x08000000);
+   gh_enemy202_move land={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x253de8,
+     .state1_phase=13,.wait_resource=r.source};
+   for(unsigned fault=0;fault<3;fault++){
+    gh_enemy202_move bad=land;
+    if(!fault)m->original_call.candidate_offset+=4;
+    if(fault==1)put(p+0x560,0x3e3);
+    if(fault==2)bad.wait_resource.generation++;
+    C(gh_enemy202_move_00208be0(&bad,enemy,&player,elf,elf_bytes)&&init->enemies[0x53e]==6&&
+      word(p+0x2f4)==0x10701&&!memcmp(&init->random,&after,sizeof(after)));
+    if(!fault)m->original_call.candidate_offset-=4;
+    put(p+0x560,item);
+   }
+   (void)gh_enemy202_move_00208be0(&land,enemy,&player,elf,elf_bytes);
+   if(word(p+0x2f4)!=0x102)fprintf(stderr,"NORTH_LAND pc%X state%X phase%u\n",
+       land.frontier,word(p+0x2f4),land.state1_phase);
+   C(word(p+0x2f4)==0x102&&init->enemies[0x53e]==5&&!memcmp(&init->random,&after,sizeof(after)));
+   init->enemies[0x53e]=old_delay;
+   /* The landed body can receive another published kick. At rank 5
+    * 20B630 takes two draws but the new HP snapshot forbids a refund. */
+   gh_actor_motion_call ground={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&ground,m,&mb,word(r.bytes+0x380),word(r.bytes+0x384),
+     0,5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&ground)&&ground.complete);
+   put(p+0x2f4,0x10102);put(p+0x54c,0);put(p+0x3ac,0x208);put(p+0x5f0,0);memset(p+0x17ca,0,2);
+   m->sequence_time=16;put(p+0x41c,0x41800000);put(p+0x430,0x41880000);
+   for(unsigned j=0;j<2;j++)C(!gh_game_mt_next_0030f348(&after,&draw));
+   gh_enemy202_hit_call last={0};rc=gh_enemy202_hit_0020a178(&last,enemy,&player,5,&pc);
+   if(rc||!last.reacted)fprintf(stderr,"NORTH_GROUND %u pc%X phase%u state%X\n",mirror,pc,last.phase,word(p+0x2f4));
+   C(!rc&&last.phase==5&&last.reacted&&word(p+0x2f4)==0x701&&!word(p+0x17ac)&&
+     !(word(p+0x548)>>16)&&!memcmp(&init->random,&after,sizeof(after)));
+   C(!gh_enemy202_hit_0020a178(&last,enemy,&player,5,&pc)&&!memcmp(&init->random,&after,sizeof(after)));
+   /* Re-enter on the restarted fall. At 20DA68 saved HP is zero,
+    * so the active air interval cannot spend another counter draw. */
+   put(p+0x16d0,0x04200302);put(p+0x16d4,0x08000000);
+   gh_enemy202_move again={.stage=8};
+   C(gh_enemy202_move_00208be0(&again,enemy,&player,elf,elf_bytes)&&
+     again.frontier==0x2a8608&&again.state1_phase==8&&again.substate67_motion.complete);
+   C(m->motion.offset==word(r.bytes+(p[0x17c3]?0x5e8:0x5e0)));
+   const gh_game_mt restarted=init->random;
+   put(p+0x2f4,0x10701);put(p+0x16d0,0x04201302);put(p+0x16d4,0x08000000);
+   put(p+0x54c,0);put(p+0x3ac,4);memset(p+0x17ca,0,2);
+   m->sequence_time=2;put(p+0x41c,0x40000000);put(p+0x430,0x40400000);
+   gh_enemy202_hit_call repeat={0};
+   C(!gh_enemy202_hit_0020a178(&repeat,enemy,&player,5,&pc)&&repeat.phase==5&&repeat.reacted&&
+     !word(p+0x17ac)&&word(p+0x2f4)==0x10701&&!(word(p+0x548)>>16)&&
+     !memcmp(&init->random,&restarted,sizeof(restarted)));
+   continue;
   }
   /* The same kick is still live at sample 89. The hit doubles the
    * retained power and Heat doubles only the debit. Both mirrors then

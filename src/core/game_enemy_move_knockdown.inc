@@ -1,5 +1,30 @@
 static int registered_unarmed_fall(const gh_enemy202_move *,const uint8_t *);
 
+/* 20B798 restarts a fall after landing. Only the original 25EDF4
+ * row is available until 253DE8 replaces it. */
+static int north_restarted_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const unsigned flags=half(p+0x3ac);
+    const size_t row=flags==8?0x370:0x380;
+    return (flags==8||flags==0x208)&&(bound_recovery_row(s,row)||bound_recovery_row(s,row+8))&&
+        completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&completed_interval_sample(s->runtime.motion,p,1);
+}
+
+/* A second Give12 can be lethal while 253DE8 already owns 5E0/5E8.
+ * The fall continues on its issued clip with the new HP snapshot. */
+static int north_lethal_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    return s->enemy&&entry==&s->enemy->entry&&entry->b.work&&entry->b.work->room==0x101&&
+        half(p+0x2f4)==0x701&&p[0x2f6]<=1&&!p[0x2f7]&&!half(p+0x54a)&&!p[0x622]&&p[0x17b8]==2&&p[0x17c3]<=1&&
+        word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
+        !word(p+0x6f0)&&!word(p+0x708)&&s->runtime.motion==&s->enemy->motion.motion&&
+        registered_unarmed16_owner(s,p)&&same_wait_resource(s,entry)&&
+        gh_enemy_entry_model_is_placed_em27(s->runtime.motion->b.model)&&gh_enemy_entry_has_exchange_item(entry)&&
+        (p[0x2f6]?registered_default_fall_call(s,p):
+         !word(p+0x17ac)&&(s->state1_phase>=7?registered_default_fall_call(s,p):north_restarted_fall(s,p)));
+}
+
 /* Original 253DE8 and 254450 use the same lethal landing selection. */
 static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uint8_t *p)
 {
@@ -14,7 +39,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
        /* 25FE98 has no dependency test. The issued 5E0/5E8 owns
         * a lethal MD0/MD1 landing after its Give packet has expired. */
        (registered_md2_knockdown(s,p)||registered_md1_combo_fall(s,p)||registered_room363_fall(s,p)||
-        (s->wait_resource.owner&&registered_unarmed_fall(s,p))||
+        (s->wait_resource.owner&&(registered_unarmed_fall(s,p)||north_lethal_fall(s,p)))||
         (registered_default_zero_hp_fall(s,p)&&registered_default_fall_call(s,p)))&&
        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){
         enemy_decision(p,2,1,0);
@@ -314,7 +339,7 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         gh_effect_registered_r101_em27_short_owner(&entry->initialize.model.model,&entry->object.view)&&
         ((word(p+0x2f4)==0x10701u&&registered_default_fall_call(s,p))||
          (word(p+0x2f4)==0x701u&&!before));
-    const int lethal=!hp&&!p[0x622]&&(carrier_fall||(gh_enemy_entry_has_exchange_item(entry)&&
+    const int lethal=!hp&&!p[0x622]&&(carrier_fall||north_lethal_fall(s,p)||(gh_enemy_entry_has_exchange_item(entry)&&
         ((power==12&&before<=12&&(before||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701)&&
           (released||gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)))||
          (registered_balcony_unarmed(s,p)&&balcony_lethal_ledger(p)&&
@@ -356,7 +381,8 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         (registered_card_front_clip(s,p)||
          (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror)));
     return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
-        interrupted||gh_enemy_em27_street_stun_sample(s->enemy,p,1)||gh_enemy_r105_kick_fall(s->enemy)||
+        interrupted||north_lethal_fall(s,p)||gh_enemy_em27_street_stun_sample(s->enemy,p,1)||
+        gh_enemy_r105_kick_fall(s->enemy)||
         (released&&word(p+0x2f4)==0x701&&(word(p+0x16d0)==0x04200082||
           /* 2090C4 clears 16EC on death and retains behavior bit 800. */
           (lethal&&word(p+0x16d0)==0x04200802&&!word(p+0x16ec))||

@@ -110,7 +110,8 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     const gh_actor_model *model=&entry->initialize.model.model;
     const int indirect=entry->exchange_item==0x9c1&&gh_enemy_entry_has_exchange_item(entry)&&
         (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model)||
-         gh_enemy_em27_unarmed_exchange(s->enemy));
+         gh_enemy_em27_unarmed_exchange(s->enemy)||
+         (entry->b.work->room==0x101&&gh_enemy_entry_model_is_placed_em27(model)));
     return (indirect||gh_enemy_entry_model_is_default_counter(model)||
         (arena_pair_drop_domain(s)&&arena_unarmed_pair_owner(s,actor->bytes,
             entry->request.dependency_kind==0x203))||

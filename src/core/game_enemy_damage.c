@@ -1847,13 +1847,31 @@ static int em27_mode_behavior(const gh_actor_model *model,const uint8_t *p,unsig
     gh_enemy_entry_model_is_placed_em27(model)&&card_behavior(p,expected|0x200u));
 }
 
+/* 2685D0's ambient bit can remain set after Heat expires. It is
+ * independent of the 20A4CC critical interval and 20DA18 counter. */
+static int north_unarmed_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ const gh_actor_model *model=m->b.model;
+ return model&&model->work&&model->work->room==0x101&&gh_enemy_entry_model_is_placed_em27(model)&&
+    model->motion_owner==m&&model->root.bytes==p&&gh_enemy_entry_has_exchange_item(model->enemy_entry)&&
+    model->enemy_entry->b.init&&!model->enemy_entry->b.init->heat[0x10]&&
+    !word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3];
+}
+
+static int north_ambient_grab(const gh_actor_motion *m,const uint8_t *p)
+{
+ return north_unarmed_sample(m,p)&&em27_mode_behavior(m->b.model,p,0x04200102u)&&
+    balcony_grab_critical(m,p);
+}
+
 /* 234DE0 retains the same grab during Take. The reaction or
  * 20D398 refund can clear the brace before Move checks it again. */
 static int street_grab_sample(const gh_actor_motion *m,const uint8_t *p,int post)
 {
  return street_exchange_owner(m->b.model)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
-    em27_mode_behavior(m->b.model,p,0x04200002u)&&(word(p+0x16d4)==0x08000400u||(post&&word(p+0x16d4)==0x08000000u))&&
-    (balcony_grab_interrupt(m,p)||balcony_grab_critical(m,p));
+    (word(p+0x16d4)==0x08000400u||(post&&word(p+0x16d4)==0x08000000u))&&
+    (north_ambient_grab(m,p)||(em27_mode_behavior(m->b.model,p,0x04200002u)&&
+     (balcony_grab_interrupt(m,p)||balcony_grab_critical(m,p))));
 }
 
 /* 21FD50 can still own an active Give when 20A4CC doubles the
@@ -1919,7 +1937,8 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
  if(!p||p!=entry->object.view.bytes||!entry->b.init||word(p+0x2f4)!=0x701)return 0;
  const int short_kick=street_active_short_kick(m,p);
  if((gh_enemy_entry_has_exchange_item(entry)&&entry->b.init->heat[0x10]&&!short_kick)||p[0x622]||word(p+0x6ec)||
-    (!em27_mode_behavior(model,p,0x04200002u)&&!street_active_combo(m,p)&&!short_kick)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
+    (!em27_mode_behavior(model,p,0x04200002u)&&!street_active_combo(m,p)&&!short_kick&&
+     !north_ambient_grab(m,p))||(word(p+0x16d4)&~0x400u)!=0x08000000u||
     !half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=24||
     word(p+0x17ac)!=half(p+0x54a)+(entry->b.init->heat[0x10]?48u:24u)||
     !(half(p+0x3ac)&0x100u)||!registered_reaction_invocation(entry,m,2u)||
@@ -1981,9 +2000,15 @@ static int registered_card_fall_interval(const gh_enemy_actor *enemy,const uint8
       ((card_behavior(p,0x04201002u)&&word(p+0x2f4)==0x10701)||
        (card_behavior(p,0x04200002u)&&word(p+0x2f4)==0x901))));
  if(released)return !p[0x622]&&default_falling_sample(enemy,p);
- return gh_enemy_em27_knockdown_owner(m->b.model)&&!p[0x622]&&
-    (em27_mode_behavior(m->b.model,p,0x04201002u)||r105_stunned_fall(enemy,p)||
-     (em27_mode_behavior(m->b.model,p,0x04200002u)&&word(p+0x2f4)==0x901))&&
+ /* The ambient 2685D0 bit survives the grabbed fighter's 253DE8
+  * bind and 2090C4 clears only the falling bit after a successful roll. */
+ const gh_actor_model *model=m->b.model;
+ const int north=north_unarmed_sample(m,p)&&
+    ((word(p+0x2f4)==0x10701&&em27_mode_behavior(model,p,0x04201102u))||
+     (word(p+0x2f4)==0x901&&em27_mode_behavior(model,p,0x04200102u)));
+ return gh_enemy_em27_knockdown_owner(model)&&!p[0x622]&&
+    (north||em27_mode_behavior(model,p,0x04201002u)||r105_stunned_fall(enemy,p)||
+     (em27_mode_behavior(model,p,0x04200002u)&&word(p+0x2f4)==0x901))&&
     word(p+0x16d4)==0x08000000u&&default_falling_sample(enemy,p);
 }
 
@@ -7801,13 +7826,21 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (balcony_strike||(((rank==2&&gh_enemy_em27_unarmed_exchange(enemy))||
          ((rank==1||r105_second_rank)&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)))&&
          registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)));
-    const int landed_em27=(carrier_retake||(dead_kick&&gh_enemy_entry_has_exchange_item(&enemy->entry)))&&
+    /* 25ED00 keeps the zero-HP Take body until the fade. 20A524
+     * replaces the old two-point snapshot before 20B630 rolls. */
+    const int north_retake=triangle&&dependency==0x227&&rank==5&&!half(p+0x54a)&&
+        p[0x17b8]==2&&!word(p+0x708)&&!word(p+0x6f0)&&word(p+0x17ac)<=half(p+0x548)&&
+        north_unarmed_sample(&enemy->motion.motion,p)&&!p[0x622]&&
+        em27_mode_behavior(enemy->motion.motion.b.model,p,word(p+0x2f4)==0x10701u?0x04201102u:0x04200102u)&&
+        word(p+0x16d4)==0x08000000u&&registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p);
+    const int repeated_kick=carrier_retake||north_retake;
+    const int landed_em27=(repeated_kick||(dead_kick&&gh_enemy_entry_has_exchange_item(&enemy->entry)))&&
         word(p+0x2f4)==0x10102&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&!body->state->heat[0x10]&&!p[0x622]&&!word(p+0x6ec)&&
         exchange_landed_sample(enemy,p);
     /* 20B988 retains a lethal 0701 when another published Give12 arrives
      * on the falling interval. 20A5DC then snapshots the clamped HP. */
-    const int lethal_follow=((carrier_retake&&half(p+0x3ac)==4)||(dead_kick&&gh_enemy_entry_has_exchange_item(&enemy->entry)))&&
+    const int lethal_follow=((repeated_kick&&half(p+0x3ac)==4)||(dead_kick&&gh_enemy_entry_has_exchange_item(&enemy->entry)))&&
         word(p+0x2f4)==0x10701&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&!body->state->heat[0x10]&&
         !word(p+0x6ec)&&registered_card_fall_interval(enemy,p);
