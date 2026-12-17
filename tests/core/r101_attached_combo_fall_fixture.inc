@@ -127,6 +127,36 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   if(!detach&&frame==2)CHECK(!check_md1_retake(enemy,&player->view,held));
   if(!detach&&frame==3)CHECK(!check_md1_ground_take(enemy,&player->view,row));
   if(detach==1&&frame==2){
+   /* Replay the same 5E0 sample after the real release with a live
+    * receiver, then with the last two HP. A stale weapon cannot own
+    * 20DA18 even if the current motion is still valid. */
+   uint8_t original[0x1944],heat[sizeof(init->heat)];
+   memcpy(original,p,sizeof(original));memcpy(heat,init->heat,sizeof(heat));
+   const gh_game_mt before=init->random;
+   for(unsigned hp=2;hp<=26;hp+=24)for(unsigned bad=0;bad<=1;++bad){
+    memcpy(p,original,sizeof(original));memcpy(init->heat,heat,sizeof(heat));
+    memset(p+0x54c,0,4);memcpy(p+0x17ca,&(uint16_t){7},2);
+    memcpy(p+0x54a,&hp,2);memcpy(p+0x17ac,&(uint32_t){hp+12},4);
+    memcpy(p+0x16d0,&(uint32_t){0x04201002},4);
+    gh_game_mt_seed_0030f2b0(&init->random,0xd8a9523du);
+    for(unsigned j=0;j<10*624+358;j++)CHECK(!gh_game_mt_next_0030f348(&init->random,&draw));
+    gh_game_mt expected=init->random;
+    if(bad)held->weapon->loose_source_handle++;
+    gh_enemy202_hit_call take={0};uint32_t pc=0;
+    const int rc=gh_enemy202_hit_0020a178(&take,enemy,&player->view,5,&pc);
+    if(bad){
+     held->weapon->loose_source_handle--;
+     CHECK(rc&&pc==0x20a7e0&&take.phase==3&&!memcmp(&expected,&init->random,sizeof(expected)));
+     continue;
+    }
+    if(rc)fprintf(stderr,"released MD1 hp%u rc%d pc%X phase%u flags%X state%X\n",hp,rc,pc,take.phase,death_half(p+0x3ac),word(p+0x2f4));
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw%6==2);
+    CHECK(!rc&&take.phase==5&&take.reacted&&word(p+0x2f4)==0x10701&&
+       death_half(p+0x54a)==(hp==2?0:14)&&word(p+0x17ac)==hp&&word(p+0x17b4)==12&&
+       !memcmp(&expected,&init->random,sizeof(expected)));
+    CHECK(!gh_enemy202_hit_0020a178(&take,enemy,&player->view,5,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   memcpy(p,original,sizeof(original));memcpy(init->heat,heat,sizeof(heat));init->random=before;
    gh_enemy202_hit_call again={0};uint32_t pc=0;
    memset(p+0x54c,0,4);memcpy(p+0x17ca,&(uint16_t){7},2);
    int rc=gh_enemy202_hit_0020a178(&again,enemy,&player->view,1,&pc);
@@ -193,6 +223,36 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
       move.reaction_resource_offset==0x5e0&&!memcmp(&expected,&init->random,sizeof(expected)));
    break;
   }
+  /* Reuse the released item and the issued 5E0. A surviving MD1
+   * reaches 257948 and selects 368. The weapon remains collectible. */
+  CHECK(gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held);
+  memcpy(p+0x54a,&(uint16_t){14},2);memcpy(p+0x17ac,&(uint32_t){26},4);
+  memcpy(p+0x2f4,&(uint32_t){0xd01},4);memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+  memset(p+0x5b4,0,4);memset(p+0x17cc,0,4);
+  memcpy(p+0x430,&(float){47},4);
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(p+0x3ac)==0x218);
+  memcpy(p+0x430,&(float){48},4);p[0x436]=1;
+  gh_enemy202_move stale={.stage=8,.impact_bindings=impact};
+  ++held->weapon->loose_source_handle;
+  CHECK(gh_enemy202_move_00208be0(&stale,enemy,&player->view,elf,bytes)&&stale.frontier==0x24c0f0);
+  --held->weapon->loose_source_handle;
+  move=(gh_enemy202_move){.stage=8,.impact_bindings=impact};
+  result=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,bytes);
+  if(move.frontier!=0x26ef60)fprintf(stderr,"released getup pc%X state%X step%u\n",move.frontier,word(p+0x2f4),move.state1_phase);
+  CHECK(result&&move.frontier==0x26ef60&&move.pending_ai_pc==0x257948&&
+     word(p+0x2f4)==0x10d01&&m->motion.offset==word(resource.bytes+0x368)&&
+     m->sequence_offset==word(resource.bytes+0x36c)&&m->original_call.release_previous&&
+     m->blend_frames==10&&gh_enemy_timers_loose_weapon_runtime(&enemy->timers)==held);
+  memcpy(p+0x430,&(float){3},4);
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(p+0x3ac)==0x208);
+  memcpy(p+0x430,&(float){4},4);memset(p+0x54c,0,4);memset(p+0x17ca,0,2);p[0x17b0]=0;
+  expected=init->random;
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));int recover=!(draw&7u);
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));recover|=draw%3u==0;
+  gh_enemy202_hit_call rise={0};
+  CHECK(!gh_enemy202_hit_0020a178(&rise,enemy,&player->view,5,&pc)&&rise.phase==5&&
+     rise.reacted==!recover&&word(p+0x2f4)==(recover?0x1401u:0x701u)&&
+     death_half(p+0x54a)==(recover?14:2)&&!memcmp(&init->random,&expected,sizeof(expected)));
  }
  if(!detach){
   CHECK(p[0x436]&&(death_half(p+0x3ac)&0x200));

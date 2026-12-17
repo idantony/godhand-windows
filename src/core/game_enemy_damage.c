@@ -1122,6 +1122,13 @@ static int default_landed_sample_flags(const gh_actor_motion *,const uint8_t *,u
 /* R101's unarmed MD0 and MD4 can receive another Give12 after the
  * lethal hit. The actor keeps the registered landed clip until 253DE8
  * installs a new fall. Validate the original timers at both boundaries. */
+static int released_street_weapon(const gh_enemy_actor *enemy)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ return entry->b.work&&entry->b.work->room==0x101&&!enemy->timers.held&&!enemy->timers.room_weapon_drop_stage&&
+    gh_registered_em03_loose361(entry,gh_enemy_timers_loose_weapon_runtime(&enemy->timers));
+}
+
 static int unarmed_fall(const gh_enemy_actor *enemy,const uint8_t *p,uint32_t behavior)
 {
  const gh_enemy_timers *t=&enemy->timers;
@@ -1313,7 +1320,7 @@ static int unarmed_rise_sample(const gh_enemy_actor *enemy,const uint8_t *p)
  const gh_enemy_timers *t=&enemy->timers;
  return ((dep==0x200&&!entry->initialize.model.occurrence)||
          (dep==0x203&&entry->initialize.model.occurrence==1))&&word(p+0x564)==dep&&
-    !entry->request.dependency_flags&&!t->held&&!t->loose&&!t->room_weapon_drop_stage&&
+    !entry->request.dependency_flags&&!t->held&&(!t->loose||released_street_weapon(enemy))&&!t->room_weapon_drop_stage&&
     !t->room_weapon_handle&&!t->room_weapon_stage&&!t->room_weapon_factory&&
     (word(p+0x16d0)==0x04200002u||reinforcement_md0(enemy,p))&&
     word(p+0x16d4)==0x08000000u&&p[0x17c3]<=1&&
@@ -2826,8 +2833,7 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
  /* 25E630 may have released 361 before the first 380 retake.
   * The incoming hit can still hold the lethal HP. 20A524 will save
   * zero on this contact and its retries. */
- const int released=e->b.work&&e->b.work->room==0x101&&!enemy->timers.room_weapon_drop_stage&&
-    gh_registered_em03_loose361(e,gh_enemy_timers_loose_weapon_runtime(&enemy->timers));
+ const int released=released_street_weapon(enemy);
  const int md1_ground=e->request.dependency_kind==0x203&&word(p+0x16d0)==0x04200002u&&
     (!word(p+0x17ac)||released)&&half(p+0x3ac)==0x208;
  const int md0_ground=md0&&half(p+0x3ac)==0x208&&unarmed_street_fall(enemy,p,0x04200002u);
@@ -7278,7 +7284,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (word(p+0x16d0)&~0x200u)==0x04201002u;
     const int attached_ground=attached&&(half(p+0x3ac)&8u)&&default_held_ground_sample(enemy,p);
     /* 20B65C adds the second grounded roll for every rank >= 3. */
-    const int high_ground=rank>=3&&rank<=5&&attached_ground;
+    const int high_rank=rank>=3&&rank<=5;
+    const int high_ground=high_rank&&attached_ground;
+    const int high_air=high_rank&&attached_airborne;
     const int attached_pressure=attached_step||attached_swing||attached_airborne||attached_ground||pending_combo||
         (attached_hurt&&word(p+0x16d0)==0x04000002u);
     const int attached_fall=attached&&(word(p+0x2f4)==0x10701u||attached_ground);
@@ -7293,7 +7301,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           (!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=24&&call->effect==0x12));
     const int last_kick=call->phase<3?(half(p+0x54a)&&half(p+0x54a)<=12):attached_clamped_hit(p);
     const int front_finish=attached_hurt&&last_kick;
-    const int fall_finish=attached_airborne&&rank==3&&last_kick;
+    const int fall_finish=high_air&&last_kick;
     if(attached&&word(p+0x2f4)==0x0701u&&
        (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2&&
          !high_ground&&!(rank==3&&half(p+0x3ac)==0x900&&word(p+0x17b4)==24))))
@@ -7302,7 +7310,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
         return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==3&&attached_pressure)&&!high_ground&&
+       ((rank!=2&&!(rank==3&&attached_pressure)&&!high_ground&&!high_air&&
          !(rank==1&&(heat_retake||finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
         (!finishing_swing&&!attached_step&&p[0x2f6]!=1)||
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
@@ -8123,8 +8131,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int live_arena_fall=saved_hp>12&&saved_hp<0x8000u&&
             word(p+0x17b4)==12&&half(p+0x54a)==saved_hp-12;
         /* 20DA68 reads the HP saved before 28FB88 clamped it. Even
-         * an exact or excess hit on a falling MD0 can be undone. */
-        const int clamped_md0_fall=dependency==0x200&&saved_hp&&saved_hp<=12&&
+         * an exact or excess hit on MD0 or a released MD1 can be undone. */
+        const int clamped_fall=saved_hp&&saved_hp<=12&&
             !half(p+0x54a)&&word(p+0x17b4)==12&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model);
@@ -8134,11 +8142,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             rank==3&&live_arena_fall&&canonical_triangle&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
-        const int street_fall=rank>=3&&rank<=5&&live_arena_fall&&dependency==0x200&&
+        const int street_fall=high_rank&&live_arena_fall&&dependency==0x200&&
             unarmed_street_fall(enemy,p,0x04201002u)&&
             gh_actor_motion_registered_md0_wave_counter(&fall_motion->b)&&default_falling_sample(enemy,p);
-        const int ordinary_fall=(live_arena_fall||clamped_md0_fall||fall_finish)&&canonical_triangle&&source==player&&
-            (rank==1||rank==2||pursuit_fall||street_fall||(rank==3&&attached_airborne))&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
+        /* 253E6C can drop OM361 before the next hit on 5E0/5E8.
+         * 20DA18 still rolls selector one from the receiver, even
+         * while the released item has its own live room slot. */
+        const int released_fall=dependency==0x203&&high_rank&&(live_arena_fall||clamped_fall)&&
+            source==player&&canonical_triangle&&behavior==0x04201002u&&status==0x08000000u&&
+            word(p+0x2f4)==0x10701u&&p[0x17b8]==1&&released_street_weapon(enemy)&&
+            saved_hp<=half(p+0x548)&&p[0x17c3]<=1&&fall_motion->flags==2u*p[0x17c3]&&default_falling_sample(enemy,p);
+        const int ordinary_fall=(live_arena_fall||(dependency==0x200&&clamped_fall)||fall_finish)&&canonical_triangle&&source==player&&
+            (rank==1||rank==2||pursuit_fall||street_fall||high_air)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
             (behavior==0x04201002u||pursuit_fall||attached_airborne||(behavior==0x24201102u&&dependency==0x200&&
               enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
               registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&
@@ -8173,7 +8188,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&
             (live_arena_fall||(balcony_fall&&saved_hp&&saved_hp<=12&&
              !half(p+0x54a)&&word(p+0x17b4)==12));
-        if (airborne_square||airborne_triangle||((r104_triangle||ordinary_fall||md2_fall||pickup_fall||twin_fall||card_fall) && falling && !(flags & 0x100u))) {
+        if (airborne_square||airborne_triangle||((r104_triangle||ordinary_fall||released_fall||md2_fall||pickup_fall||twin_fall||card_fall) && falling && !(flags & 0x100u))) {
             int recovered;
 #ifdef GH_NATIVE_STARTUP_QA
             const unsigned before_rng=body->state->random.index;
@@ -8203,8 +8218,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
         /* 20B528 checks bit 8 even when 28FB88 just clamped HP to zero. */
-        const int street_rise=rank>=3&&rank<=5&&dependency==0x200&&unarmed_street_fall(enemy,p,0x04200002u)&&
-            gh_actor_motion_registered_md0_wave_counter(&fall_motion->b);
+        const int street_rise=high_rank&&
+            ((dependency==0x200&&unarmed_street_fall(enemy,p,0x04200002u)&&
+              gh_actor_motion_registered_md0_wave_counter(&fall_motion->b))||
+             (dependency==0x203&&p[0x17b8]==1&&released_street_weapon(enemy)));
         const int unarmed_rise=(rank==1||street_rise||(rank==2&&reinforcement_md0(enemy,p)))&&effect==0x12&&source==player&&
             word(p+0x2f4)==0x10d01&&saved_hp<=half(p+0x548)&&
             registered_default_contact_owner(enemy,p,effect)&&unarmed_rise_sample(enemy,p);

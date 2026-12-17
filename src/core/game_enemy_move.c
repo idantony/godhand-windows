@@ -5254,7 +5254,12 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
     }else if(entry->request.dependency_kind!=0x203||entry->request.dependency_flags||
        entry->initialize.model.occurrence!=1||entry->object.view.bytes!=p||
        word(p+0x564)!=0x203||!gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model))return 0;
-    const int released=!md0&&!half(p+0x54a)&&!word(p+0x17ac)&&word(p+0x17b4)==12&&
+    /* A live 253DE8 can release OM361 before a later kick. 257D30
+     * selects the unarmed row on get-up, even while the item is live. */
+    const int released=!md0&&word(p+0x17b4)==12&&
+        ((!half(p+0x54a)&&!word(p+0x17ac))||
+         ((half(p+0x2f4)==0xd01||half(p+0x2f4)==0x701||half(p+0x2f4)==0x1401)&&
+          positive_hp(p)&&p[0x17b8]==1&&s->runtime.motion==&s->enemy->motion.motion))&&
         entry->b.work&&entry->b.work->room==0x101&&
         gh_registered_em03_loose361(entry,gh_enemy_timers_loose_weapon_runtime(t));
     if(entry->resource.file_extent<0x5f0||invalid_registered_motion_witness(s)||
