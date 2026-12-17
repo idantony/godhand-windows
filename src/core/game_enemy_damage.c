@@ -817,6 +817,14 @@ static int street_card_owner(const gh_actor_model *model)
     model->root.size>=0x17be&&word(model->root.bytes+0x560)==0x3e3u;
 }
 
+/* 207D90 already selected the placement's drop. Neither changing the
+ * published item nor borrowing the carrier's 3E3 is a valid contact. */
+static int street_exchange_owner(const gh_actor_model *model)
+{
+ return street_card_owner(model)||(model&&model->work&&model->work->room==0x101&&
+    gh_enemy_entry_model_is_placed_em27(model)&&gh_enemy_entry_has_exchange_item(model->enemy_entry));
+}
+
 static int registered_em27_contact_owner(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  if(!enemy||!p||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<=0x17bd||
@@ -1574,7 +1582,7 @@ static int md0_attack_sample(const gh_actor_motion *m,const uint8_t *p,
     const gh_em27_short_attack *r=gh_em27_short_pair(m->b.resource,m->b.resource_bytes,
         m->motion.offset,m->sequence_offset,&variant);
     if(r&&(!variant||gh_enemy_entry_model_is_r103_balcony(m->b.model)||
-       (street_card_owner(m->b.model)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]))&&
+       (street_exchange_owner(m->b.model)&&!word(p+0x6ec)&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]))&&
        m->motion.frames==r->frames&&arena_motion_sample_pair(m,p,r->row,
        r->row+4u+4u*variant,10,m->flags,r->intervals,flags))return 1;
     if(arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,flags))return 1;
@@ -1817,7 +1825,7 @@ int gh_enemy_em00_critical_post(const gh_actor_model *model)
 static int street_high_attack_sample(const gh_actor_motion *m,const uint8_t *p,unsigned flags)
 {
  const gh_actor_model *model=m->b.model;
- return street_card_owner(model)&&model->enemy_entry->b.init&&
+ return street_exchange_owner(model)&&model->enemy_entry->b.init&&
     arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,flags);
 }
 
@@ -2080,9 +2088,15 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     (word(p+0x16d4)&~0x400u)==0x08000000u&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
     isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0;
  const int rear=(post||action==0x30101u)&&street_rear_sample(enemy,p);
- if((!unarmed&&(word(p+0x560)!=0x3e3||
-    !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)))||
-    p[0x17b8]!=2||p[0x622]||(!rear&&!owned_reaction_invocation(enemy))||
+ /* 215C60 can be interrupted while EC/F0 still owns the step.
+  * 20D398 may replace the action before the caller checks it again. */
+ const int retreat=(post||action==0x01010a00u)&&!enemy->entry.b.init->heat[0x10]&&
+    !word(p+0x6ec)&&word(p+0x16d4)==0x08000000u&&number(p+0x17cc)<=0&&
+    gh_enemy_entry_model_is_placed_em27(m->b.model)&&m->b.model->work->room==0x101&&
+    owned_reaction_invocation_flags(enemy,0x42u)&&(m->flags&0x40u)&&
+    arena_motion_sample_flags(m,p,0xec,3,m->flags,1,flags);
+ if((!unarmed&&!street_exchange_owner(m->b.model))||
+    p[0x17b8]!=2||p[0x622]||(!rear&&!retreat&&!owned_reaction_invocation(enemy))||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  if(role==CARD_COUNTER){
     /* 20D398 restores the pre-hit HP without a reaction. 23E6B0
@@ -2135,10 +2149,13 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     street_rise_sample(enemy,p,action))return 1;
  if((post||action==0x14b00u)&&street_grab_sample(m,p,post))return 1;
  if((post||action==0x11600u)&&street_active_combo(m,p))return 1;
- if(!approach&&(!card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
+ /* The solids selector may set 16D0 bit 200 on entry. */
+ const int placed=gh_enemy_entry_model_is_placed_em27(m->b.model)&&m->b.model->work->room==0x101;
+ if(!approach&&(!(card_behavior(p,0x04200002u)||(placed&&card_behavior(p,0x04200202u)))||
+    (word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
  if((post||action==0x10101u)&&(approach||word(p+0x16d4)==0x08000000u)&&word(p+0x17b4)==12&&
     half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
-    (front_recoil_sample(m,p,flags)||(!approach&&street_card_owner(m->b.model)&&p[0x17c3]==1&&
+    (front_recoil_sample(m,p,flags)||(!approach&&street_exchange_owner(m->b.model)&&p[0x17c3]==1&&
       !word(p+0x6ec)&&front_recoil_pair_flags(m,p,0x2e0,flags,2)))){
     /* Heat can expire during 24E330. Retain the preceding hit's loss
      * separately from the power of this Take. 20A5DC snapshots HP again
@@ -2146,7 +2163,7 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     const unsigned loss=word(p+0x17ac)-half(p+0x54a);
     return loss==12||(!approach&&loss==24)||role==CARD_COUNTER||(!post&&!loss&&half(p+0x17ca)==10);
  }
- return !approach&&(md0_attack_sample(m,p,action,post,flags)||
+ return !approach&&(retreat||md0_attack_sample(m,p,action,post,flags)||
     ((post||action==0x11600u)&&street_high_attack_sample(m,p,flags)));
 }
 
@@ -2164,7 +2181,7 @@ int gh_enemy_em27_wave_counter_owner(const gh_actor_model *m)
     ((m->work->room==0x102&&word(p+0x2f4)==0x7000&&word(p+0x17b4)==12&&
       word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
       !gh_registered_em27_room363(m,NULL)&&gh_registered_exchanged_pickup_owner(e,m->motion_owner))||
-     (m->work->room==0x101&&gh_effect_registered_r101_em27_short_owner(m,&e->object.view))||
+     street_exchange_owner(m)||
      (gh_enemy_entry_model_is_r105_em27(m)&&gh_enemy_entry_has_exchange_item(e)));
 }
 
@@ -6036,7 +6053,7 @@ static gh_actor_motion_status counter_cue_00274238(
             return stop(frontier,0x274238);
     }else if(domain==COUNTER_EM27_GUARD){
         if(model->motion_owner!=motion||
-           !((rank==3||rank==5)?(gh_enemy_entry_model_is_r103_balcony(model)||street_card_owner(model)):
+           !((rank==3||rank==5)?(gh_enemy_entry_model_is_r103_balcony(model)||street_exchange_owner(model)):
              (rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
              (rank==2&&gh_enemy_entry_model_is_r103_balcony(model)))||
            !(word(entry->object.view.bytes+0x16d0)&0x2000u))return stop(frontier,0x274238);
@@ -6114,7 +6131,7 @@ static gh_actor_motion_status finish_kind_one_counter(gh_enemy202_hit_call *call
     const gh_actor_motion *motion=entry->initialize.model.model.motion_owner;
     if(domain==COUNTER_ORDINARY&&(gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)||
        gh_enemy_entry_model_is_r103_balcony(&entry->initialize.model.model)||
-       ((rank==3||rank==5)&&street_card_owner(&entry->initialize.model.model))))
+       ((rank==3||rank==5)&&street_exchange_owner(&entry->initialize.model.model))))
         domain=COUNTER_EM27_GUARD;
     gh_actor_motion_status status=counter_cue_00274238(&call->counter,entry,motion,rank,1,domain,frontier);
     if(status)return status;
@@ -7647,7 +7664,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int card_triangle=exchange_rise||street_stun||(triangle&&rank==2&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
          balcony_heat_kick||
-         ((rank==3||rank==5)&&street_card_owner(&enemy->entry.initialize.model.model)&&
+         ((rank==3||rank==5)&&street_exchange_owner(&enemy->entry.initialize.model.model)&&
           (!body->state->heat[0x10]||(rank==5&&(word(p+0x2f4)==0x11500||
            word(p+0x2f4)==0x11600||word(p+0x2f4)==0x10101)))))&&
         gh_enemy_em27_triangle_take(enemy,p)&&registered_card_triangle_sample(enemy,p,CARD_INCOMING));
@@ -7680,7 +7697,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * current HP to zero. Both EM04 exchanges use selector two. */
     const int exchange_fall=card_triangle&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==4&&
         (balcony_strike||((rank==3||rank==5)&&!body->state->heat[0x10]&&
-         street_card_owner(&enemy->entry.initialize.model.model)&&p[0x17b8]==2))&&
+         street_exchange_owner(&enemy->entry.initialize.model.model)&&p[0x17b8]==2))&&
         registered_card_fall_interval(enemy,p);
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
@@ -7823,7 +7840,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20A818 issues 26ECD0 before the reaction. The sampled attack
      * or recoil still owns the Take across both sound requests. */
     const int card_pressure=card_triangle&&(rank==3||rank==5)&&
-        street_card_owner(&enemy->entry.initialize.model.model);
+        street_exchange_owner(&enemy->entry.initialize.model.model);
     const unsigned card_loss=(half(p+0x3ac)&0x100u?24u:12u)*(body->state->heat[0x10]?2u:1u);
     const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
         attached_pressure||attached_punch;

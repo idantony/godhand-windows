@@ -70,15 +70,15 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
   uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t old_score=word(score);
   memcpy(score,&(uint16_t){mirror?4000:3000},2);
   gh_game_mt after=expected;
-  for(unsigned k=0;k<3;k++){
-   const unsigned state=k==0?0:k==1?0x600:0x4b00;
-   const unsigned row_id=k==0?0x98:k==1?0xc0:0x50c;
+  for(unsigned k=0;k<4;k++){
+   const unsigned state=k==0?0:k==1?0x600:k==2?0x4b00:0x500;
+   const unsigned row_id=k==0?0x98:k==1?0xc0:k==2?0x50c:0xb0;
    const unsigned seq=row_id+(k==2&&mirror?8:4);
    put(p+0x2f4,state);put(p+0x618,0x42600000);put(p+0x5a8,0x3f800000);
    p[0x17c3]=(uint8_t)mirror;
-   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=k==0?0x211c08:k==1?0x213710:0x234d30};
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=k==0?0x211c08:k==1?0x213710:k==2?0x234d30:0x2130c8};
    uint32_t draw=0;
-   if(k==1)C(!gh_game_mt_next_0030f348(&after,&draw));
+   if(k==1||k==3)C(!gh_game_mt_next_0030f348(&after,&draw));
    for(unsigned resume=0;resume<2;resume++){
     int status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
     if(move.frontier!=0x157c18||m->sequence_offset!=word(r.bytes+seq))
@@ -88,7 +88,8 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
       m->motion.offset==word(r.bytes+row_id)&&m->sequence_offset==word(r.bytes+seq)&&
       m->original_call.complete&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
       !memcmp(&init->random,&after,sizeof(after)));
-    if(k==1)C(word(p+0x5f0)==90&&word(p+0x5f4)==120+draw%60u);
+    if(k==1)C(word(p+0x5f0)==90);
+    if(k==1||k==3)C(word(p+0x5f4)==120+draw%60u);
     /* 20 * 0.9f rounds toward zero before the integer conversion.
      * The first turn then consumes one of the 17 or 20 steps. */
     if(k==2){
@@ -122,7 +123,100 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
      stage,move.frontier,word(p+0x2f4));
    C(move.frontier!=0x2705d8&&!word(p+0x2f4)&&!memcmp(&init->random,&expected,sizeof(expected)));
   }
+  /* 211C08 switches the phase before the attack check. The previous
+   * MD0 call is authoritative for both transitions, even on a retry. */
+  for(unsigned turn=0;turn<2;turn++)for(unsigned wrong=0;wrong<2;wrong++){
+   memcpy(p,saved,actor->view.size);*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
+   const unsigned row_id=(turn^wrong)?0xb0:0x98;
+   put(p+0x2f4,turn?0:0x20000);p[0x17c3]=(uint8_t)mirror;
+   bind=(gh_actor_motion_call){0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),word(r.bytes+row_id+4),
+      0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x618,0x42600000);put(p+0x16c0,0x41200000);put(p+0x760,0);put(p+0x6ec,0);
+   put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000000);put(p+0x1734,0);
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46};
+   gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+   if((move.frontier==0x262aa8)!=wrong||(!wrong&&word(p+0x2f4)!=0x1300))
+    fprintf(stderr,"NORTH_IDLE row%X turn%u mirror%u pc%X state%X\n",row_id,turn,mirror,move.frontier,word(p+0x2f4));
+   C((move.frontier==0x262aa8)==wrong&&word(p+0x2f4)==(wrong?(turn?0u:0x20000u):0x1300u)&&
+     !memcmp(&init->random,&expected,sizeof(expected)));
+  }
  }
+ /* Exercise the real entry-21 body with an ordinary Give12. The carrier's
+  * key, a changed item, and a stale SEQ must fail before the counter roll. */
+ *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+ memcpy(p,saved,actor->view.size);
+ const gh_hitarea_object original_take=enemy->hitareas.units[0];
+ gh_hitarea_object give[5],take;gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
+ put(p+0x54c,0);put(p+0x250,word(p+0x250)&~0x8000u);put(raw+0x250,word(raw+0x250)&~0x8000u);
+ memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
+ memcpy(player.alias_f0,(float[]){1000,0,1001,1},16);
+ put(raw+0x548,0x640064);put(raw+0x5fc,0);
+ publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,3,give,&take,matrices,&lb,pause);
+ enemy->hitareas.units[0]=take;
+ C(!gh_hitarea_object_set_active_001fd668(give,0,&pc));
+ put(give->bytes+0x44,0x12000a);put(give->bytes+0x4c,12);
+ put(p+0x54c,0);put(raw+0x5fc,0);put(raw+0x15f4,0x520);
+ C(!gh_hitarea_object_set_active_001fd668(give,1,&pc)&&!gh_hitarea_object_set_active_001fd668(&take,1,&pc)&&
+   !gh_collision_pairs_step_002b9d58(enemy->b.shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+ gh_hitarea_frame ledger={0};
+ C(!gh_frame_counter_advance(work)&&
+   !gh_hitarea_frame_resume_bound_001fdfd8(init,work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
+ const unsigned item=entry->exchange_item;
+ C(gh_enemy_entry_has_exchange_item(entry));
+ uint8_t old_heat[sizeof(init->heat)];memcpy(old_heat,init->heat,sizeof(old_heat));
+ gh_game_mt seeds[2];uint32_t draw;
+ gh_game_mt_seed_0030f2b0(&seeds[0],0xd8a9523du);
+ for(unsigned j=0;j<84*624+238;j++){
+  if(j==82*624+208)seeds[1]=seeds[0];
+  C(!gh_game_mt_next_0030f348(&seeds[0],&draw));
+ }
+ for(unsigned clip=0;clip<3;clip++)for(unsigned mirror=0;mirror<2;mirror++)
+ for(unsigned hit=0;hit<2;hit++){
+  const int evade=clip==1,combo=clip==2;
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
+  memcpy(p,saved,actor->view.size);
+  put(p+0x2f4,evade?0x01010a00:combo?0x11600:0x11500);p[0x17c3]=(uint8_t)mirror;
+  put(p+0x570,0xffff);put(p+0x5a8,0x3f800000);put(p+0x6ec,0);
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+(evade?0xec:combo?0x138:0x6b8)),
+    word(r.bytes+(evade?0xf0:combo?0x140:0x6c0)),0,evade?3:10,(evade?0x40:0)+2*mirror,1)&&
+    !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,0x01420142);put(p+0x54c,0);put(p+0x16d0,0x04200202);put(p+0x16d4,evade?0x08000000:0x08000400);
+  put(p+0x760,996429952u);put(p+0x17ac,0);put(p+0x17b4,0);
+  put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  put(p+0x17a4,0);put(p+0x17a8,0);p[0x17bf]=0;p[0x17c1]=0;memset(p+0x17ca,0,2);
+  put(p+0x5b4,0);put(p+0x3ac,evade?0:combo?0x8c0:0xc0);
+  m->sequence_time=evade?1.3f:combo?7.2f:37.0f;memcpy(p+0x41c,&m->sequence_time,4);
+  memcpy(p+0x430,&(float){evade?2.6f:combo?8.4f:38.0f},4);
+  memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+  init->random=seeds[hit];
+  for(unsigned fault=0;fault<3;fault++){
+   gh_enemy202_hit_call bad={0};
+   if(fault<2)put(p+0x560,fault?(item==0x9c1?0x3c3:0x9c1):0x3e3);
+   else m->original_call.candidate_offset+=4;
+   C(gh_enemy202_hit_0020a178(&bad,enemy,&player,5,&pc)&&!bad.phase&&
+     word(p+0x548)==0x01420142&&!memcmp(&init->random,&seeds[hit],sizeof(init->random)));
+   if(fault==2)m->original_call.candidate_offset-=4;
+   put(p+0x560,item);
+  }
+  gh_enemy202_hit_call kick={0};gh_game_mt after=seeds[hit];
+  C(!gh_game_mt_next_0030f348(&after,&draw)&&draw==(hit?1343832029u:1177193840u));
+  if(hit)for(unsigned roll=0;roll<2;roll++)C(!gh_game_mt_next_0030f348(&after,&draw));
+  int status=gh_enemy202_hit_0020a178(&kick,enemy,&player,5,&pc);
+  if(status||kick.reacted!=hit||memcmp(&init->random,&after,sizeof(after)))
+   fprintf(stderr,"NORTH_KICK hit%u clip%u pc%X phase%u state%X HP%u MT%u/%u item%X\n",
+     hit,clip,pc,kick.phase,word(p+0x2f4),word(p+0x548)>>16,init->random.index,after.index,item);
+  C(!status&&kick.phase==5&&kick.reacted==hit&&word(p+0x2f4)==(hit?0x101u:0x7000u)&&
+    word(p+0x17ac)==322&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==(hit?310:322)&&
+    gh_enemy_entry_has_exchange_item(entry)&&!memcmp(&init->random,&after,sizeof(after)));
+  if(!hit)C(gh_enemy_em27_counter_sample(enemy,p));
+  C(!gh_enemy202_hit_0020a178(&kick,enemy,&player,5,&pc)&&!memcmp(&init->random,&after,sizeof(after)));
+ }
+ init->random=expected;memcpy(init->heat,old_heat,sizeof(old_heat));enemy->hitareas.units[0]=original_take;
+ C(!gh_hitarea_shapes_abort_object(give,&pc)&&!gh_hitarea_shapes_abort_object(&take,&pc));
+ C(!gh_hitarea_object_release_empty_001fe278(give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ puts("PASS north EM27 kick and counter, attack and retreat, retained assigned item");
  memcpy(p,saved,actor->view.size);free(saved);*m=original;live.model->motion_owner=old_owner;
 }
 
