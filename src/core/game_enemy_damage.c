@@ -3765,6 +3765,17 @@ static int r103_heat_exhaustion_contact(const gh_enemy_actor *enemy,
 
 /* 11B2E8..11B330 sets both sides to shape17 / Give2A / power10,
  * mode zero. 114120 and 1142E0 instead publish power5 with mode one. */
+static int wake_kick_packet(const gh_title_player_view *player,const gh_hitarea_object *body)
+{
+    const uint8_t *src=player->bytes;
+    if(player->size<=0x1684||word(src+0x2f4)!=0x01010401u||src[0x1684]||
+       half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=10)return 0;
+    for(unsigned i=0;i<2;i++)
+        if(word(src+0x1660+4*i)!=0x17||word(src+0x1668+4*i)!=10||word(src+0x1670+4*i)!=0x2a||
+           word(src+0x1678+4*i)||half(src+0x1680+2*i)!=10)return 0;
+    return 1;
+}
+
 static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -3773,11 +3784,7 @@ static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body=&enemy->hitareas.units[0];const uint8_t *src=player->bytes;
     const gh_actor_motion *m=&enemy->motion.motion;const gh_object_view *r=&entry->resource;
     if(!r103_boss_player_strike_target(enemy,p)||!registered_player_take_mode(enemy,body,player,0x204,1)||
-       word(src+0x2f4)!=0x01010401u||src[0x1684]||!(word(src+0x15f4)&0x10u)||
-       half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=10)return 0;
-    for(unsigned i=0;i<2;i++)
-        if(word(src+0x1660+4*i)!=0x17||word(src+0x1668+4*i)!=10||word(src+0x1670+4*i)!=0x2a||
-           word(src+0x1678+4*i)||half(src+0x1680+2*i)!=10)return 0;
+       !(word(src+0x15f4)&0x10u)||!wake_kick_packet(player,body))return 0;
     if(p[0x622]!=1||word(p+0x16d4)!=0x08001000u||half(p+0x3ac)||
        p[0x17b9]!=1||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
@@ -6639,11 +6646,17 @@ static int registered_transform_triangle(const gh_enemy_entry *entry,
 
 /* 1142E0 publishes Give2A after Heat has cleared. The damage selector is
  * shared with activation, but 271DA8 now chooses the ordinary impact. */
-static int registered_transform_exhaustion(const gh_enemy_entry *entry,
+/* Both inactive-Heat Give2A producers use 20C8D8. Distinguish the
+ * ten-power wake kick from the five-power exhaustion wave at the source. */
+static int registered_transform_inactive_2a(const gh_enemy_entry *entry,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
-    return registered_transform_contact(entry,body,player)&&!entry->b.init->heat[0x10]&&
-        player->size>0x1684&&word(player->bytes+0x2f4)==0x00010900u&&
+    if(!registered_transform_contact(entry,body,player)||entry->b.init->heat[0x10]||
+       player->size<=0x1684)return 0;
+    if(word(body->bytes+0x4c)==10)
+        return entry->request.dependency_kind==0x220&&word(player->bytes+0x15f4)==0x20&&
+            wake_kick_packet(player,body);
+    return word(player->bytes+0x2f4)==0x00010900u&&
         word(player->bytes+0x15f4)==0x10&&player->bytes[0x1684]==1&&
         half(body->bytes+0x46)==0x2a&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5;
 }
@@ -6904,16 +6917,16 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         const uint32_t behavior=word(p+0x16d0),status=word(p+0x16d4);
         uint16_t flags=half(p+0x3ac);
         if(half(p+0x17ca))flags&=(uint16_t)~0x100u;
-        const int exhausted=!normal_enemy&&effect==0x2a&&registered_transform_exhaustion(entry,body,player);
+        const int inactive_2a=!normal_enemy&&effect==0x2a&&registered_transform_inactive_2a(entry,body,player);
         /* 20B920 skips the 100000 death selector while HP stays positive.
          * Active 2A uses five raw damage with no Heat multiplier here. */
         const int live_wave=!normal_enemy&&effect==0x2a&&hp>5&&
             activation_wave_source(entry,body,source,player)&&!word(player->bytes+0x5fc);
         if(!hp||hp>=0x8000||drain>0||block>0||armor>0||(!grounded&&!airborne&&(flags&(triangle?0x2cu:0x12cu)))||
-           (behavior&0x840020u)||(status&((exhausted||live_wave||triangle)?0x080040u:0x180040u))||
+           (behavior&0x840020u)||(status&((inactive_2a||live_wave||triangle)?0x080040u:0x180040u))||
            /* Give2A's20C8D8 receiver arm does not inspect packed state.
             * A genuine exhaustion contact can interrupt the live1200 attack. */
-           (exhausted&&(hp<=5||!rank||rank>5||
+           (inactive_2a&&(hp<=word(body->bytes+0x4c)||!rank||rank>5||
                        (status&0x04040000u)||(behavior&0xe000u))))
             return stop(frontier,0x20a394);
         put_half(p+0x3ac,flags);
@@ -7308,7 +7321,7 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
         if(!registered_transform_triangle(entry,body,player))return stop(frontier,0x20a178);
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     }
-    if(effect==0x2a&&registered_transform_exhaustion(entry,body,player))
+    if(effect==0x2a&&registered_transform_inactive_2a(entry,body,player))
         return direct_player_hit(call,entry,body,NULL,actors,source,player,rank,frontier);
     const int opening=entry->b.work->room==0x100;
     if(effect==0x2e&&(opening||registered_transform_scenery(entry,body,player)))
@@ -9564,12 +9577,12 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int street_kick=!enemy&&dependency==0x221&&call->effect==0x12&&
         registered_transform_triangle(entry,body,player);
     const int active_heat=(registered_heat||transform_punch||street_kick)&&init->heat[0x10];
-    const int exhausted_transform=!enemy&&call->effect==0x2a&&!manager_active&&
-        word(p+0x2f4)==0x0101&&half(p+0x54a)&&word(p+0x17b4)==5&&
-        registered_transform_exhaustion(entry,body,player);
+    const int inactive_transform=!enemy&&call->effect==0x2a&&!manager_active&&
+        word(p+0x2f4)==0x0101&&half(p+0x54a)&&registered_transform_inactive_2a(entry,body,player)&&
+        word(p+0x17b4)==word(body->bytes+0x4c);
     const int own_wave=!enemy&&call->effect==0x27&&gh_enemy_transform_shockwave_take(entry,body,player);
     const int devil=!enemy&&(dependency==0x220||street_kick)&&half(p+0x2fe)==0x220&&
-        half(p+0x640)==0xff&&(own_wave||exhausted_transform||street_kick||registered_transform_triangle(entry,body,player)||
+        half(p+0x640)==0xff&&(own_wave||inactive_transform||street_kick||registered_transform_triangle(entry,body,player)||
         (call->effect==0x2e&&registered_transform_scenery(entry,body,player))||
         ((call->effect==0x12||call->effect==0x2e||heat_wave)&&entry->b.work&&entry->b.work->room==0x100));
     const int thrown_box=call->effect==0x36&&thrown_prop_take(enemy,body);
@@ -10140,7 +10153,7 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
        (half(p+0x3ac)&0x100u)||entry->b.init->heat[0x10]||word(player->bytes+0x5fc)))
         return stop(frontier,0x208be0);
     if(call->effect==0x2a&&entry->transform_owner&&!entry->b.init->heat[0x10]&&
-       !registered_transform_exhaustion(entry,&hitareas->units[0],player))
+       !registered_transform_inactive_2a(entry,&hitareas->units[0],player))
         return stop(frontier,0x208be0);
     const int amplified=!!(half(p+0x3ac)&0x100u);
     const int environmental_contact=call->effect==0x2e&&entry->b.work&&

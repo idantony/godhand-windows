@@ -320,7 +320,7 @@ static void transform_heat_take_component(gh_enemy_entry *e,gh_enemy_devil_finis
  puts("PASS registered own220 PL00 Give7/6, 7/3, 7/4: attack, recovery, chained reaction, SEQ100, selectors0/1/2, ray retry, source refusal and post stun/impact MT");
 }
 
-/* Real Heat exhaustion Give2A: isolated from the Give7 matrix above. */
+/* Heat exhaustion and the recovery kick both reach the inactive Give2A branch. */
 static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil_finish *finish,
  const gh_enemy_actor_bindings *b)
 {
@@ -356,7 +356,10 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
 
  const size_t threshold_offset=0x3bf160-0xff000;TM_CHECK(e->b.boot_elf_bytes>=threshold_offset+20);
  const uint8_t *thresholds=(const uint8_t*)e->b.boot_elf+threshold_offset;
- for(unsigned sample=0;sample<3;++sample)for(unsigned selector=0;selector<3;++selector){
+ for(unsigned sample=0;sample<4;++sample)for(unsigned selector=0;selector<3;++selector){
+  const int wake=sample==3;
+  const unsigned power=wake?10:5;
+  tf_put(packet+0x4c,power);
   memcpy(a,saved,sizeof(saved));memcpy(body->bytes,packet,body->size);memset(save,0,sizeof(save));
   const uint16_t initial_hp=sample==2?330:sample?299:217;
   tf_put(a+0x548,(uint32_t)initial_hp<<16|initial_hp);tf_put(a+0x54c,0);tf_put(a+0x770,0);
@@ -368,6 +371,18 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
   tf_put(a+0x16e8,37);tf_put(a+0x16ec,0);
   tf_put(player_bytes+0x2f4,0x00010900);tf_put(player_bytes+0x15f4,0x10);
   player_bytes[0x1684]=1;tf_put(player_bytes+0x5fc,0);
+  if(wake){
+   /* Retain the actual registered contact and substitute the two 11B2E8
+    * parameters for the recovery sample, before any damage is applied. */
+   tf_put(a+0x2f4,0x11500);tf_put(a+0x16d4,0x08100400);
+   tf_put(player_bytes+0x2f4,0x01010401);tf_put(player_bytes+0x15f4,0x20);
+   player_bytes[0x1684]=0;
+   for(unsigned side=0;side<2;side++){
+    tf_put(player_bytes+0x1660+4*side,0x17);tf_put(player_bytes+0x1668+4*side,10);
+    tf_put(player_bytes+0x1670+4*side,0x2a);tf_put(player_bytes+0x1678+4*side,0);
+   }
+   tf_put(player_bytes+0x1680,0x000a000a);
+  }
   tf_put(init->heat,0);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);init->heat[0x10]=0;
   gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;uint32_t draw;
   if(selector==1)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -406,13 +421,15 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
    model->motion_owner=previous;e->b.work->room=room;*init=*active;free(active);
    tf_put(player_bytes+0x2f4,0x10900);memcpy(a,before,sizeof(before));memset(save,0,sizeof(save));
   }
-  for(unsigned bad=0;bad<10;++bad){
+  static const unsigned corrupt[]={0x1660,0x1664,0x1668,0x166c,0x1670,0x1674,0x1678,0x167c,0x1680,0x1682,0x15f4,0x2f7};
+  for(unsigned bad=0;bad<10+(wake?sizeof(corrupt)/sizeof(*corrupt):0);++bad){
    memcpy(a,before,sizeof(before));memcpy(body->bytes,packet,body->size);e->resource=resource;
+   if(bad>=10)player_bytes[corrupt[bad-10]]^=1;
    if(bad==0)tf_put(body->bytes+0x4c,6);
    if(bad==1)tf_put(body->bytes+0x60,1);
    if(bad==2)e->resource.source.generation++;
-   if(bad==3)player_bytes[0x1684]=0;
-   if(bad==4)memcpy(a+0x54a,&(uint16_t){5},2);
+   if(bad==3)player_bytes[0x1684]^=1;
+   if(bad==4)memcpy(a+0x54a,&(uint16_t){(uint16_t)power},2);
    if(bad==5)memcpy(a+0x3ac,&(uint16_t){0x100},2);
    if(bad==6)tf_put(a+0x16d4,word(a+0x16d4)|0x40000u);
    if(bad==7)memcpy(a+0x3ac,&(uint16_t){8},2);
@@ -422,22 +439,23 @@ static void transform_exhaustion_take_component(gh_enemy_entry *e,gh_enemy_devil
    gh_enemy202_hit_call denied={0};gh_game_mt unchanged=init->random;
    TM_CHECK(gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
     !denied.phase&&!memcmp(a,denied_actor,sizeof(before))&&!memcmp(&unchanged,&init->random,sizeof(unchanged)));
-   player_bytes[0x1684]=1;init->heat[0x10]=0;
+   if(bad>=10)player_bytes[corrupt[bad-10]]^=1;
+   player_bytes[0x1684]=(uint8_t)!wake;init->heat[0x10]=0;
   }
   memcpy(a,before,sizeof(before));memcpy(body->bytes,packet,body->size);e->resource=resource;
   gh_enemy202_hit_call call={0};
   TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
-   call.phase==5&&call.reacted&&word(a+0x2f4)==0x101&&death_half(a+0x54a)==initial_hp-5&&
-   word(a+0x17b4)==5&&word(a+0x16e8)==37&&!word(a+0x16ec)&&!word(init->heat)&&
+   call.phase==5&&call.reacted&&word(a+0x2f4)==0x101&&death_half(a+0x54a)==initial_hp-power&&
+   word(a+0x17b4)==power&&word(a+0x16e8)==37&&!word(a+0x16ec)&&!word(init->heat)&&
    !memcmp(&expected,&init->random,sizeof(expected)));
   TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,1,&pc)&&
-   death_half(a+0x54a)==initial_hp-5&&!memcmp(&expected,&init->random,sizeof(expected)));
+   death_half(a+0x54a)==initial_hp-power&&!memcmp(&expected,&init->random,sizeof(expected)));
   TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=8u<<(draw&1u);
   for(unsigned i=0;i<3;++i)TM_CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   TM_CHECK(!gh_enemy_devil_take_post_00208be0(&call,e,&finish->hitareas,&player.view,thresholds,&pc)&&
    call.phase==10&&call.impact.bank==0x58&&call.impact.index==0x10&&
    /* Rank 1 scales the original 16 points by 1.5 at 1FA280. */
-   death_half(a+0x54a)==initial_hp-5&&word(a+0x5b4)==stun&&death_half(save+0x1c)==24&&
+   death_half(a+0x54a)==initial_hp-power&&word(a+0x5b4)==stun&&death_half(save+0x1c)==24&&
    !memcmp(&expected,&init->random,sizeof(expected)));
  }
  TM_CHECK(!gh_hitarea_shapes_abort_object(&give,&pc)&&!gh_hitarea_object_release_empty_001fe278(&give,&pc));
