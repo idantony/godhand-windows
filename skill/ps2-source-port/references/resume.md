@@ -7,6 +7,66 @@ each numbered directory belongs to that frozen build. Keep the old tapes,
 profiles, scheduling files and receipts. The source root is the worktree W
 below. Sync the installed skill separately from tracked Git blobs.
 
+## R105 after the recoil correction, 2026-12-17
+
+- Apply 3e6f23a0 (outer recoil return), d44b63c6 (flight and guard)
+  and 3033a63f (wait/fall projectile and guard timers) together. Changes
+  in the outer Move affect drops, target choices and the next MT draw.
+  D/source750, cpu750, windows750 and milestone750.json are 3033a63f.
+  The native run prepared 395 modules with 446 passes and 20 skips.
+  All eleven Windows target reports and executable hashes were checked.
+- D/room-heal750 started from New Game with an absent card and no retry.
+  D/room-controls/check-roster.py heal750 heal751 --exact matched
+  5419 native states, 5376 pad rows and 29326 actor samples through
+  tick 32892 at 20A394. Both replays showed 4 to 100 HP at 31186,
+  and 28 HP at the interruption. This is CPU evidence only. Reuse the
+  verified R105 tape on a new revision and validate each new prefix.
+- For R105, D/room-controls/r102-checkpoint.py build with arena='r105'
+  uses the r105-drop.inc hook and r105-drop.py runner. The 9412-byte
+  seed retains manager +534 and +5A8. The 9404-byte predecessor misses
+  the duplicate drop draw at 29405. Do not use it as a route witness.
+  compare-cut.py room-landing721 fixture-lift728 checks an interrupted
+  prefix only. That full run left an audio schedule unconsumed, so keep
+  it separate from the verified heal750 pair.
+- Start from D/room-heal750 for private controller variations. Pass
+  'MOVE:STEPS' to the drop runner in test mode to replace controls in
+  a bounded R105 segment. check-branch105.py verified seven existing
+  trial tapes byte for byte after removing a redundant CSV write.
+  Newly created trace streams need read/write access for NTFS compression.
+  Keep existing trace hashes and target archives intact.
+- At 26c500f0 the R105 rank-one critical uses the same fresh 1C44
+  sequence as the earlier rank-two strike. D/native756.json covers both
+  ranks and retries. The private candidate D/fixture-kick755 ran to
+  tick 9400 with 9 HP. Its last real Move was 27912 at tick 9211.
+  No new R105 clear has been shown on this revision. Restore continuous
+  input coverage and compare a normal boot before using a later room.
+
+## R103 twin combat and the wall return audit, 2026-12-17
+
+- Treat 8efed672 and earlier runs as historical after correcting recoil
+  returns. D/source704 and cpu704 produced D/room-arc704 from New Game,
+  no card and no retry. D/release-arc704-long706A.json binds 16267
+  inputs, 66 waits, 6374 player and 22839 enemy rows through 49524.
+  Player HP was 1. The two bosses still had 538 and 448 HP. No clear.
+- D/room-controls/arena-match.py arc704 long706A --boss-release
+  also verifies 83 wheel transitions and command 14 confirmations at
+  44273, 44694, 48910 and 49228. UI epochs differ between the two
+  startup paths. Run check_boss_release.py for ten tests. The earlier
+  recovery route D/room-thrust689 on e49402e1 used 16126 inputs and
+  66 waits through 49383, with 1 HP and 560/559 HP remaining.
+- Recheck both projectile and melee tapes when changing 24C378.
+  A successful recoil leaf can leave substate67_stage at zero and
+  skip the outer actor update entirely. Check the 2097E0 body writes,
+  14FB48 part-zero dust, 26EB20 pitch, 2714E8 springs and draw order.
+  Wall cases second705C and second705E exercised the near 251C34
+  flip before the return audit. Do not infer current progress from them.
+- From W, run the private E:/godhand_windows/.work/tools/maintain-godhand-builds.py due
+  before a fresh full batch. Verification also checks this automatically
+  through .work/Verify-GodHandBatch.py. The interval is seven days or
+  one day with under 80 GiB free on E. Keep the two shared build roots
+  and their locks. Recovery records are in .work/staging/build-refresh.
+  Only the verified build archives go to cold storage.
+
 ## R103 boss release after restoring player damage, 2026-12-17
 
 - Use 3b16262a as the execution baseline. D/source637, cpu637 and

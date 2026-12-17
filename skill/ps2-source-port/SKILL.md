@@ -746,6 +746,33 @@ Mutate one event, one frame and one owner in separate negative tests.
 Record whether the run ended by death, an unsupported call or a tick cap.
 A longer trace with a dead player does not extend playable coverage.
 
+For a multi-actor hit, pin the issued animation, sequence and damage
+packet before the response. Re-reading the current difficulty or movement
+after contact can select a different clip. Cover a rank change and both
+edges of the transition into a dodge. Require the outer Move to return
+through body update, ground alignment, effects and any secondary motion.
+Check a known random draw in the last stage and retry after an interrupted
+stage. A successful inner return alone can hide an uninitialized phase.
+
+For a roulette or other randomized command menu, compare the complete
+choice order, disabled entries, cursor, highlight, confirmation and input
+clock across independent runs. Track resource epochs separately for each
+startup. Reject an epoch change mid-visit and any disabled selection.
+Use actual damage and subsequent player state to assess a confirmed move.
+
+When two fast paths start with the same RNG and drift at the first
+drop, inspect persistent item history and counters across room teardown.
+Pin the serialization version, field widths, full capture hash and the
+specific reader used by the builder. Reject a legacy reader on a newer
+snapshot. Compare continuous player, enemy, roster, inventory and RNG
+samples through the first differing draw. Separate unconsumed audio
+schedules on a failed prefix from a verified clean startup.
+
+Check timer-driven exits against the caller before requiring a clip's
+end marker. Test each timer independently, including the zero crossing
+during an ordinary live sample. Check the same motion owner's next
+consumer after an interrupt.
+
 Before a periodic clean rebuild, measure each volume and resolve junctions.
 Count generated program, test and compiler outputs separately from original
 data, source snapshots, saves and verification evidence. Restrict rotation
