@@ -101,6 +101,65 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
 
 /* R101 registered MD0/TXE0 actor. The script's item assignment and
  * sampled SEQ fields are explicit inputs. Publish Give12 through 1FDFD8. */
+/* The EM04 exchange keeps its 358/368 get-up and 540 rear recoil.
+ * Check every sample against an independent expansion of the SEQ. */
+static void check_card_rise_contacts(gh_enemy_actor *enemy,gh_title_player_view *player)
+{
+ gh_actor_motion *m=&enemy->motion.motion,old=*m;
+ gh_game_init_state *init=enemy->entry.b.init;
+ const gh_object_view *r=&enemy->entry.resource;
+ uint8_t *a=enemy->entry.object.view.bytes,saved[0x1980],heat[sizeof(init->heat)];
+ memcpy(saved,a,sizeof(saved));memcpy(heat,init->heat,sizeof(heat));
+ const gh_game_mt before=init->random;
+ const unsigned rows[]={0x358,0x368,0x540};
+ for(unsigned i=0;i<3;i++)for(unsigned side=0;side<2;side++){
+  const int rear=i==2;
+  const unsigned row=rows[i],mode=rear?0x30101:0x10d01;
+  uint16_t timeline[96];
+  const unsigned frames=test_attack_intervals(r->bytes,r->file_extent,row,row+4,timeline,96);
+  C(frames==(rear?39:row==0x358?71:46));
+  *m=old;memcpy(a,saved,sizeof(saved));
+  put(a+0x2f4,mode);a[0x17c3]=(uint8_t)side;m->sequence_valid=0;
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r->bytes+row),
+     word(r->bytes+row+4),0,rear?2:10,(rear?0x40:0)|2u*side,1)&&
+     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  const gh_actor_motion bound=*m;
+  uint8_t ready[sizeof(saved)];memcpy(ready,a,sizeof(ready));
+  for(unsigned tick=0;tick<frames;tick++){
+   *m=bound;memcpy(a,ready,sizeof(ready));init->random=before;memcpy(init->heat,heat,sizeof(heat));
+   const int ground=(timeline[tick]&8u)!=0;
+   put(a+0x548,(130u<<16)|322u);put(a+0x17ac,142);put(a+0x17b4,12);
+   put(a+0x16d0,ground?0x04200082:0x04200002);put(a+0x16d4,0x08000000);
+   put(a+0x17cc,ground?0x42ea0000:0);put(a+0x760,996429952u);
+   put(a+0x3ac,timeline[tick]);a[0x436]=0;
+   m->sequence_time=(float)tick;memcpy(a+0x41c,&m->sequence_time,4);
+   memcpy(a+0x430,&(float){tick+1.0f},4);
+   uint32_t pc=0,draw=0;
+   for(unsigned bad=0;bad<3;bad++){
+    gh_enemy202_hit_call reject={0};
+    if(!bad)m->original_call.release_previous=0;
+    if(bad==1)m->original_call.flags^=0x40;
+    if(bad==2)put(a+0x3ac,timeline[tick]^0x10);
+    C(gh_enemy202_hit_0020a178(&reject,enemy,player,5,&pc)&&!reject.phase&&
+       word(a+0x548)>>16==130&&!memcmp(&before,&init->random,sizeof(before)));
+    m->original_call=bound.original_call;put(a+0x3ac,timeline[tick]);
+   }
+   gh_game_mt after=before;
+   for(unsigned j=0;j<(ground?2u:3u);j++)C(!gh_game_mt_next_0030f348(&after,&draw));
+   gh_enemy202_hit_call hit={0};
+   int result=gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc);
+   if(result||!hit.reacted||memcmp(&after,&init->random,sizeof(after)))
+    fprintf(stderr,"CARD_RISE row%X frame%u side%u pc%X phase%u mt%u/%u state%X\n",
+       row,tick,side,pc,hit.phase,init->random.index,after.index,word(a+0x2f4));
+   C(!result&&hit.reacted&&(word(a+0x548)>>16)==118&&word(a+0x17ac)==130&&
+     word(a+0x2f4)==(ground?0x701u:0x101u)&&!memcmp(&after,&init->random,sizeof(after)));
+   if(ground)C(gh_enemy_em27_street_stun_sample(enemy,a,1));
+  }
+ }
+ *m=old;memcpy(a,saved,sizeof(saved));init->random=before;memcpy(init->heat,heat,sizeof(heat));
+}
+
 static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_hitarea_object *give,const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elfBytes)
 {
@@ -310,6 +369,7 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
      case 25:m->sequence_time=(float)frames;memcpy(a+0x41c,&m->sequence_time,4);break;
      case 26:a[0x2f7]=1;break;
     }
+    if(!group&&!i&&!trial)check_card_rise_contacts(enemy,player);
     if(recoil&&!trial&&sample==2){
      /* A second ordinary kick lands before 24E330 can enter stun.
       * The following kick reaches the last frame of 253DE8. */

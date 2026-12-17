@@ -1293,6 +1293,23 @@ static int r105_short_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p,i
 
 /* 257D88 can start a new stun after binding 368. The 358 row
  * already had time left. Both publish 208 only while grounded. */
+/* 257D30 keeps 358/368 from the grounded interval through the
+ * upright recovery. 20B528 tests the sampled flag, not the cursor. */
+static int street_rise_sample(const gh_enemy_actor *enemy,const uint8_t *p,unsigned state)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const float timer=number(p+0x17cc);
+ const unsigned flags=half(p+0x3ac);
+ if(!street_card_owner(m->b.model)||!enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
+    word(p+0x2f4)!=state||!card_behavior(p,timer>0?0x04200082u:0x04200002u)||
+    word(p+0x16d4)!=0x08000000u||!isfinite(timer)||p[0x436]||p[0x622]||word(p+0x6ec)||
+    p[0x17b8]!=2||p[0x17c3]>1||word(p+0x17b4)!=12||!owned_reaction_invocation(enemy)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    (flags!=0x208&&flags&&flags!=0x10))return 0;
+ return arena_motion_sample_flags(m,p,0x358,10,2u*p[0x17c3],2,flags)||
+    arena_motion_sample_flags(m,p,0x368,10,2u*p[0x17c3],2,flags);
+}
+
 static int exchanged_grounded_rise(const gh_enemy_actor *enemy,const uint8_t *p,unsigned state)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
@@ -1959,6 +1976,21 @@ static int card_stun_interval(const gh_enemy_actor *enemy,const uint8_t *p)
  return 1;
 }
 
+/* 24E72C binds 540/544 with bit 40. A new Give12 may arrive
+ * before 24DA80 releases that rear reaction. */
+static int street_rear_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac),hp=half(p+0x54a),previous=word(p+0x17ac);
+ return street_card_owner(m->b.model)&&enemy->entry.b.init&&!enemy->entry.b.init->heat[0x10]&&
+    p[0x17b8]==2&&p[0x17c3]<=1&&!p[0x622]&&!word(p+0x6ec)&&
+    card_behavior(p,0x04200002u)&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
+    hp&&previous<=half(p+0x548)&&(previous==hp||previous==hp+12)&&
+    (flags==0||flags==0x10)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    owned_reaction_invocation_flags(enemy,0x42)&&
+    arena_motion_sample_flags(m,p,0x540,2,0x40u|2u*p[0x17c3],1,flags);
+}
+
 /* The stun timer can start during 24E330, before the 5F0 bind.
  * 20BEF4 tests the timer on a second kick, then 253DE8 replaces
  * the front recoil. A subsequent grounded Take retains 5E0/5E8. */
@@ -1970,8 +2002,10 @@ int gh_enemy_em27_street_stun_sample(const gh_enemy_actor *enemy,const uint8_t *
  const float timer=number(p+0x17cc);
  const unsigned hp=half(p+0x54a),before=word(p+0x17ac);
  if(!street_card_owner(m->b.model)||p[0x17b8]!=2||p[0x622]||word(p+0x6ec)||
-    !isfinite(timer)||timer<=0||!hp||word(p+0x17b4)!=12||before>half(p+0x548)||
+    !isfinite(timer)||!hp||word(p+0x17b4)!=12||before>half(p+0x548)||
     (before!=hp+12&&(post||before!=hp||half(p+0x17ca)!=10)))return 0;
+ if((timer>0||half(p+0x3ac)==0x208)&&street_rise_sample(enemy,p,post?0x701u:0x10d01u))return 1;
+ if(timer<=0)return 0;
  /* 20B528 tests ground before air. Both bits are set at frame 13.
   * The last sample persists into 0D01 until 257D30 binds the rise. */
  const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
@@ -2042,9 +2076,10 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
  const int unarmed=gh_enemy_em27_unarmed_exchange(enemy)&&!enemy->entry.b.init->heat[0x10]&&
     (word(p+0x16d4)&~0x400u)==0x08000000u&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
     isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0;
+ const int rear=(post||action==0x30101u)&&street_rear_sample(enemy,p);
  if((!unarmed&&(word(p+0x560)!=0x3e3||
     !gh_effect_registered_r101_em27_short_owner(m->b.model,&enemy->entry.object.view)))||
-    p[0x17b8]!=2||p[0x622]||!owned_reaction_invocation(enemy)||
+    p[0x17b8]!=2||p[0x622]||(!rear&&!owned_reaction_invocation(enemy))||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  if(role==CARD_COUNTER){
     /* 20D398 restores the pre-hit HP without a reaction. 23E6B0
@@ -2092,6 +2127,9 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     return em27_stride_sample(m,p,action,post);
  }
  const int approach=word(p+0x16d0)==0x04000002u&&!word(p+0x16d4);
+ if(rear)return post||word(p+0x17ac)==half(p+0x54a)+12u||half(p+0x17ca)==10;
+ if((post||action==0x10d01u)&&!(flags&8u)&&number(p+0x17cc)<=0&&
+    street_rise_sample(enemy,p,action))return 1;
  if((post||action==0x14b00u)&&street_grab_sample(m,p,post))return 1;
  if((post||action==0x11600u)&&street_active_combo(m,p))return 1;
  if(!approach&&(!card_behavior(p,0x04200002u)||(word(p+0x16d4)&~0x400u)!=0x08000000u))return 0;
@@ -7635,7 +7673,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
         /* An equal HP snapshot is valid only inside 20A5DC, never at entry. */
-        if(call->phase<2&&(stun_kick||word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10701u)&&word(p+0x17ac)==half(p+0x54a))
+        if(call->phase<2&&(stun_kick||word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x30101u||word(p+0x2f4)==0x10701u)&&word(p+0x17ac)==half(p+0x54a))
             return stop(frontier,0x20a178);
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
            !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!stun_kick&&!exchange_rise&&!r105_stunned_fall(enemy,p))||
