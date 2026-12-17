@@ -7667,8 +7667,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int selector_two_pressure=(armed_guard&&expired_em27)||room_swing||swing_square||
         balcony_strike||r105_pressure||(em27_guard&&(rank==3||rank==5))||card_triangle||card_turn||
         card_exhaustion||em27_activation||(effect==7&&registered_card_square_motion(enemy,p));
-    const int balcony_fall=balcony_strike&&card_triangle&&word(p+0x2f4)==0x10701u&&
-        half(p+0x3ac)==4&&registered_card_fall_interval(enemy,p);
+    /* 20DA18 rolls against saved HP even when Give12 clamped the
+     * current HP to zero. Both EM04 exchanges use selector two. */
+    const int exchange_fall=card_triangle&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==4&&
+        (balcony_strike||((rank==3||rank==5)&&!body->state->heat[0x10]&&
+         street_card_owner(&enemy->entry.initialize.model.model)&&p[0x17b8]==2))&&
+        registered_card_fall_interval(enemy,p);
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
@@ -7678,9 +7682,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
            !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!stun_kick&&!exchange_rise&&!r105_stunned_fall(enemy,p))||
            !isfinite(number(p+0x760))||
-           !isfinite(number(p+0x5a8))||(call->phase<3?(!balcony_fall&&!exchange_rise&&half(p+0x54a)<=damage):
+           !isfinite(number(p+0x5a8))||(call->phase<3?(!exchange_fall&&!exchange_rise&&half(p+0x54a)<=damage):
              ((!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage)&&
-              !((balcony_fall||exchange_rise)&&!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=damage))||
+              !((exchange_fall||exchange_rise)&&!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=damage))||
              word(p+0x17b4)!=power))
             return stop(frontier,0x20a178);
     }
@@ -8302,7 +8306,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 20DA68 tests the saved HP, even when 28FB88 clamped the current
          * value to zero. Stun still prevents recovery at 20DA18. */
         const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&
-            (live_arena_fall||(balcony_fall&&saved_hp&&saved_hp<=12&&
+            (live_arena_fall||(exchange_fall&&saved_hp&&saved_hp<=12&&
              !half(p+0x54a)&&word(p+0x17b4)==12));
         if (airborne_square||airborne_triangle||((r104_triangle||ordinary_fall||released_fall||md2_fall||pickup_fall||twin_fall||card_fall) && falling && !(flags & 0x100u))) {
             int recovered;

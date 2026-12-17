@@ -20,6 +20,57 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
  }
  mt[1]=sequence;
  C(mt[0].words[0]==387749914u&&mt[1].words[0]==1272738663u);
+ /* The travelling Give12 can exhaust the carrier's last ten HP.
+  * Both outcomes at 20DA18 read the pre-debit value, including the
+  * exact-zero boundary, and keep the same 5E0/5E8 invocation. */
+ if(!stunned)for(unsigned rank=3;rank<=5;rank+=2)for(unsigned hp=10;hp<=12;hp+=2)
+ for(unsigned index=0;index<2;index++){
+  *m=fall;memcpy(a,saved,sizeof(saved));init->random=mt[index];
+  memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);
+  put(a+0x548,(hp<<16)|322);put(a+0x17ac,hp+24);put(a+0x2f4,0x10701);
+  put(a+0x16d0,0x04201802);put(a+0x16d4,0x08000000);put(a+0x16ec,125);
+  put(a+0x54c,0);put(a+0x16e8,0);put(a+0x17cc,0);put(a+0x3ac,4);
+  memcpy(a+0x17ca,&(uint16_t){7},2);
+  m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);
+  gh_game_mt expected=init->random;
+  uint32_t pc=0;gh_enemy202_hit_call kick={0};
+  m->original_call.candidate_offset++;
+  C(gh_enemy202_hit_0020a178(&kick,enemy,player,rank,&pc)&&!kick.phase&&
+    word(a+0x548)>>16==hp&&!memcmp(&init->random,&expected,sizeof(expected)));
+  m->original_call=fall.original_call;
+  /* This fixture also runs in R105. Its different item assignment
+   * cannot qualify a placed recipient for the street exchange. */
+  if(enemy->entry.b.work->room!=0x101){
+   C(gh_enemy202_hit_0020a178(&kick,enemy,player,rank,&pc)&&!kick.phase&&
+      word(a+0x548)>>16==hp&&!memcmp(&init->random,&expected,sizeof(expected)));
+   continue;
+  }
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  const int recover=!(draw&3u);
+  C(recover==!index);
+  int result=gh_enemy202_hit_0020a178(&kick,enemy,player,rank,&pc);
+  if(result||kick.reacted!=!recover||kick.phase!=5||word(a+0x2f4)!=(recover?0x901u:0x10701u)||
+     (word(a+0x548)>>16)!=(recover?hp:0)||memcmp(&init->random,&expected,sizeof(expected)))
+   fprintf(stderr,"CARD_LAST hp%u rank%u pc%X phase%u state%X reacted%d recover%d ledger%u>%u power%u mt%u/%u timer%X\n",
+    hp,rank,pc,kick.phase,word(a+0x2f4),kick.reacted,recover,word(a+0x17ac),word(a+0x548)>>16,
+    word(a+0x17b4),init->random.index,expected.index,word(a+0x17cc));
+  C(!result&&kick.reacted==!recover&&kick.phase==5&&word(a+0x2f4)==(recover?0x901u:0x10701u)&&
+    word(a+0x17ac)==hp&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==(recover?hp:0)&&
+    !memcmp(&init->random,&expected,sizeof(expected)));
+  C(gh_enemy_em27_fall_recovery_post(enemy,player)==recover);
+  C(!gh_enemy202_hit_0020a178(&kick,enemy,player,rank,&pc)&&!memcmp(&init->random,&expected,sizeof(expected)));
+  if(!recover){
+   gh_enemy202_move step={.stage=8,.dispatch_pc=0x24c0f0};
+   put(a+0x17ac,13);
+   C(gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes)&&step.frontier==0x24c0f0);
+   put(a+0x17ac,hp);step=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0};
+   result=gh_enemy202_move_00208be0(&step,enemy,player,elf,elfBytes);
+   if(step.frontier!=0x26ef60)fprintf(stderr,"CARD_DEAD pc%X phase%u sample%g\n",
+      step.frontier,step.state1_phase,m->sequence_time);
+   C(result&&step.frontier==0x26ef60&&m->sequence_time==3&&m->motion.offset==fall.motion.offset&&
+     !memcmp(&init->random,&expected,sizeof(expected)));
+  }
+ }
  for(unsigned rank=1;rank<=2;++rank)for(unsigned t=0;t<=12;t++){
   *m=fall;memcpy(a,saved,sizeof(saved));
   init->random=mt[rank-1];memset(init->heat,0,sizeof(init->heat));put(init->heat,0x42f00000);

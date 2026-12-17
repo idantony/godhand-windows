@@ -305,12 +305,15 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
      * A fresh Give12 must prove a live stun or grounded get-up.
      * After release the pending or completed fall owns the call. */
     const unsigned power=word(p+0x17b4),before=word(p+0x17ac),hp=half(p+0x54a);
-    const int lethal=!hp&&!p[0x622]&&gh_enemy_entry_has_exchange_item(entry)&&
+    const int carrier_fall=word(p+0x2f4)==0x10701u&&power==12&&before&&before<=12&&
+        word(p+0x560)==0x3e3&&gh_effect_registered_r101_em27_short_owner(
+            &entry->initialize.model.model,&entry->object.view)&&registered_default_fall_call(s,p);
+    const int lethal=!hp&&!p[0x622]&&(carrier_fall||(gh_enemy_entry_has_exchange_item(entry)&&
         ((power==12&&before<=12&&(before||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x701)&&
           (released||gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)))||
          (registered_balcony_unarmed(s,p)&&balcony_lethal_ledger(p)&&
           ((word(p+0x2f4)==0x10701&&registered_default_fall_call(s,p))||
-           word(p+0x2f4)==0x701)));
+           word(p+0x2f4)==0x701)))));
     if(!positive_hp(p)&&!lethal)return 0;
     /* The CORE01 request tests timers 15/10. The same lethal swing
      * reaches 24C0F0 with 14/9 and must validate its motion instead. */
