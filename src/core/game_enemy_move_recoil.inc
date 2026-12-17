@@ -1173,7 +1173,8 @@ static int arena_twin_air_owner(const gh_enemy202_move *s,const uint8_t *p)
  * 5E0 fall and the player Take are authoritative only before the lift. */
 static int card_air_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(!registered_unarmed16_owner(s,p)||invalid_registered_motion_witness(s)||
+    if((!registered_unarmed16_owner(s,p)&&!registered_balcony_unarmed(s,p))||
+       invalid_registered_motion_witness(s)||
        !same_wait_resource(s,s->runtime.entry)||s->enemy->timers.held||s->enemy->timers.room_weapon_handle||
        !gh_actor_motion_registered_card_air(&s->runtime.motion->b))return 0;
     const uint8_t *lift=elf_span(s->elf,s->elf_bytes,0x441418,4);

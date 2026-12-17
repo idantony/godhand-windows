@@ -1001,8 +1001,9 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
       h(actor+0x2fe)==0x201&&dependency==0x200&&h(actor+0x640)==2&&!actor[0x1650]&&
       w(actor+0x2f4)==0x00011500u;
   /* TXE0 changes the local bank to EM27 but keeps the EM04 root.
-   * Only the validated local SEQ may reuse this descriptor family. */
-  const int balcony=em27&&registered_local&&gh_enemy_entry_model_is_r103_balcony(v->model);
+   * The local SEQ and 2559F0 air cue have separate origin checks. */
+  const int balcony=em27&&(registered_local||v->registered_card_air)&&
+      gh_enemy_entry_model_is_r103_balcony(v->model);
   if(h(actor+0x2fe)!=0x202&&!r103_em00_voice_actor(v)&&!arena_em03&&!r200_em00_stamp2&&!balcony)return 0;
  }else if(!root&&!v->combat_profile)return 0;
  const int random_variant=program==request&&!direct_five&&(!(em02||em0f)||program==4);
@@ -3697,7 +3698,8 @@ static int registered_em00_parry_voice(const struct voice *v)
  if(v->registered_card_air){
   if(!v->model||!v->model->enemy_entry||
      !(gh_effect_registered_r101_em27_short_owner(v->model,&v->model->enemy_entry->object.view)||
-       gh_enemy_entry_model_is_r105_em27(v->model)))return 0;
+       gh_enemy_entry_model_is_r105_em27(v->model)||
+       gh_enemy_entry_model_is_r103_balcony(v->model)))return 0;
  }else if(!v->registered_em00_parry||!em00_parry_resource(v->model))return 0;
  const gh_object_view *now=&v->model->enemy_entry->resource,*birth=&v->parry_resource;
  return now->bytes==birth->bytes&&now->file_extent==birth->file_extent&&
@@ -6177,9 +6179,10 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  const int arena_air=air_cue&&model->work&&model->work->room==0x103&&
     h(model->root.bytes+0x2fe)==0x204&&(air_kind==0x20a||boss_air);
  const int card_air=air_cue&&model->work&&model->root.size>=0x642&&air_kind==0x227&&
-    h(model->root.bytes+0x2fe)==0x202&&
-    ((model->work->room==0x101&&h(model->root.bytes+0x640)==9)||
-     (model->work->room==0x105&&h(model->root.bytes+0x640)==2));
+    ((h(model->root.bytes+0x2fe)==0x202&&
+      ((model->work->room==0x101&&h(model->root.bytes+0x640)==9)||
+       (model->work->room==0x105&&h(model->root.bytes+0x640)==2)))||
+     gh_enemy_entry_model_is_r103_balcony(model));
  if((arena_air||card_air)&&(origin||part!=-1||
     !air_recovery_cue(model,bank,program,boss_air,card_air,s->registry)))return unsupported(s,0x2cbf78);
  const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&

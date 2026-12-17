@@ -1356,6 +1356,14 @@ static int r105_landed_sample(const gh_enemy_actor *enemy,const uint8_t *p)
     default_landed_sample_flags(&enemy->motion.motion,p,2u*p[0x17c3]);
 }
 
+/* 230F20 keeps the leader on 1B8 while 2311A8 switches its
+ * partner. During SEQ20 the same Take first tests 20DA18. */
+static int balcony_leap_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ return half(p+0x3ac)==0x820&&m->motion.frames==61&&m->sequence_time>=10&&m->sequence_time<22&&
+    arena_motion_sample_flags(m,p,0x1b8,5,0,6,0x820);
+}
+
 /* Give12 uses 431664 -> 20BBB0. Unless the target is already
  * falling, 20CA90 installs 0701 and retains the interrupted motion. */
 static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_motion *m,const uint8_t *p)
@@ -1369,6 +1377,9 @@ static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_moti
   * damage ledger. Sample +41C before the frame advances past contact. */
  const unsigned flags=half(p+0x3ac),power=(flags&0x100u)?24u:12u;
  if(word(p+0x17b4)!=power||word(p+0x17ac)>power)return 0;
+ if(power==12&&(action==0x14200||action==0x701)&&balcony_leap_sample(m,p))return 1;
+ if(power==12&&(action==0x10101||action==0x701)&&
+    front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]))return 1;
  if(action==0x14b00||action==0x701){
     if(power==12&&balcony_grab_interrupt(m,p))return 1;
     if(power==24&&balcony_grab_critical(m,p))return 1;
@@ -1793,7 +1804,10 @@ int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_
  return word(p+0x2f4)==0x901&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
     word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&
-    gh_enemy_em27_triangle_take(enemy,p)&&registered_card_fall_interval(enemy,p)&&
+    gh_enemy_em27_triangle_take(enemy,p)&&(registered_card_fall_interval(enemy,p)||
+     (enemy->entry.object.view.size>0x1867&&gh_enemy_entry_model_is_r103_balcony(enemy->motion.motion.b.model)&&
+      !p[0x622]&&!p[0x1867]&&word(p+0x16d4)==0x08000000u&&owned_reaction_invocation(enemy)&&
+      balcony_leap_sample(&enemy->motion.motion,p)))&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
@@ -7600,7 +7614,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             !(flags&8u)&&!(behavior&0x80e020u)&&!(status&0x80040u)&&(int16_t)half(p+0x54a)>0&&
             !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
             (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
-        const int airborne_triangle=twin_interrupted||(card_triangle&&(flags&0x20u));
+        const int airborne_balcony=balcony_strike&&triangle&&flags==0x820&&
+            word(p+0x2f4)==0x14200u&&p[0x17b8]==2&&
+            balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p);
+        const int airborne_triangle=airborne_balcony||twin_interrupted||(card_triangle&&(flags&0x20u));
         /* 20DA68 tests the saved HP, even when 28FB88 clamped the current
          * value to zero. Stun still prevents recovery at 20DA18. */
         const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&

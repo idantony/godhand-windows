@@ -12,7 +12,9 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
     gh_hitarea_object *body=&enemy->hitareas.units[0];
     gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*old=*source;
     const unsigned guard=row==0x39c,recoil=row==0x2e0,grab=row==0x50c,swing=row==0x6b8;
-    const unsigned hp=grab&&variant?48:swing?5:22;
+    const int leap=row==0x1b8,finish=row==0x2e8;
+    const int restore=leap&&entry->request.entry_number==8;
+    const unsigned hp=grab&&variant?48:swing||leap?5:finish?12:22;
     const unsigned power=square?(recoil?3:4):12,rank=square||swing?3:5;
     const gh_actor_motion previous=*m;
     const gh_actor_model model=*live.model;
@@ -31,20 +33,22 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
     m->b.sound=arena_front_sound;m->b.sound_context=&probe;
     const uint8_t *r=m->b.resource;
     p[0x17c3]=(uint8_t)mirror;
-    memcpy(p+0x2f4,&(uint32_t){recoil?0x101:guard?0x01006900:grab?0x4b00:swing?0x1500:0x1600},4);
+    memcpy(p+0x2f4,&(uint32_t){recoil||finish?0x101:guard?0x01006900:
+        leap?0x4200:grab?0x4b00:swing?0x1500:0x1600},4);
     gh_actor_motion_call bind={0};
     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),
-        word(r+row+4+4*variant),0,recoil?2:guard?3:10,2*mirror,1)&&
+        word(r+row+4+4*variant),0,recoil||finish?2:leap?5:guard?3:10,2*mirror,1)&&
         !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
     p[0x2f6]=1;
-    memcpy(p+0x430,&(float){recoil?44.0f:guard?(square?14.0f:2.0f):grab?21.0f:swing?91.0f:32.4f},4);
+    memcpy(p+0x430,&(float){recoil?44.0f:guard?(square?14.0f:2.0f):
+        finish?2.0f:leap?12.0f:grab?21.0f:swing?91.0f:32.4f},4);
     memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-        (word(p+0x3ac)&0xffff)==(recoil?0x10:guard?0xc0:grab?0x900:swing?0xdc2:0x9c1));
+        (word(p+0x3ac)&0xffff)==(recoil?0x10:guard?0xc0:finish?0:leap?0x820:grab?0x900:swing?0xdc2:0x9c1));
     memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
     memset(p+0x54c,0,4);memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
-    memcpy(p+0x16d0,&(uint32_t){recoil||grab?0x04200002:guard?0x04202402:0x04300002},4);
+    memcpy(p+0x16d0,&(uint32_t){recoil||grab||leap||finish?0x04200002:guard?0x04202402:0x04300002},4);
     memcpy(p+0x16d4,&(uint32_t){grab||swing?0x08000400:0x08000000},4);
     p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;
     p[0x17bb]=1;p[0x17bf]=3;p[0x17c1]=0;
@@ -56,6 +60,10 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
     memcpy(body->bytes+0x46,&(uint16_t){square?7:0x12},2);memcpy(body->bytes+0x4c,&power,4);
     memcpy(body->bytes+0x60,&(uint32_t){3},4);*source=&player;
     init->heat[0x10]=0;
+    if(leap||finish){
+        p[0x17b8]=2;
+        memset(p+0x17ca,0,2);memset(p+0x16e8,0,4);memset(p+0x16ec,0,4);
+    }
     gh_game_mt expected=init->random;
     gh_enemy202_hit_call hit={0};
     uint32_t delay=0,roll=0;
@@ -72,6 +80,16 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
             if((first&15)!=3&&(threshold&3)==1&&!(retry&3))break;
         }
         CHECK(!gh_enemy_counter_delay_00274238(GH_COUNTER_TIMER_EM27,rank,&expected,&delay,&pc));
+    }
+    if(leap){
+        /* 20DB14 uses selector two after this hit has clamped HP.
+         * Only a zero low pair restores the saved HP and selects 0901. */
+        for(unsigned seed=1;;seed++){
+            CHECK(seed<256);
+            gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+            CHECK(!gh_game_mt_next_0030f348(&expected,&roll));
+            if((!(roll&3u))==restore)break;
+        }
     }
     gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
     if(guard||recoil){
@@ -95,6 +113,19 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
         CHECK(!gh_game_mt_next_0030f348(&expected,&reset)&&
             !gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&hit.phase==5&&!pc&&
             probe.calls==2&&p[0x17bf]==reset%3&&(word(p+0x548)>>16)==22);
+    }else if(leap||finish){
+        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted==!restore&&
+            word(p+0x2f4)==(restore?0x901:0x701)&&word(p+0x17ac)==hp&&
+            word(p+0x17b4)==12&&(word(p+0x548)>>16)==(restore?hp:0));
+        CHECK(gh_enemy_em27_fall_recovery_post(enemy,&player)==restore&&
+            gh_enemy_r105_kick_fall(enemy)==!restore);
+        CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&
+            word(p+0x17ac)==hp&&(word(p+0x548)>>16)==(restore?hp:0));
+        m->original_call.candidate_offset++;
+        CHECK(!gh_enemy_em27_fall_recovery_post(enemy,&player)&&!gh_enemy_r105_kick_fall(enemy));
+        m->original_call.candidate_offset--;
+        p[0x3ac]^=1;
+        CHECK(!gh_enemy_em27_fall_recovery_post(enemy,&player)&&!gh_enemy_r105_kick_fall(enemy));
     }else if(grab&&hp>24){
         CHECK(!gh_game_mt_next_0030f348(&expected,&roll));
         CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&

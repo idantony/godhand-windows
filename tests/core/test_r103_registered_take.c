@@ -1339,6 +1339,8 @@ int main(int argc,char **argv)
             CHECK(!balcony_contact(owner,init,actor,mirror,0x138,0,0));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x138,1,0));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x6b8,1,0));
+            if(!mirror)CHECK(!balcony_contact(owner,init,actor,0,0x1b8,0,0));
+            CHECK(!balcony_contact(owner,init,actor,mirror,0x2e8,0,0));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x50c,0,0));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x50c,1,0));
         }
