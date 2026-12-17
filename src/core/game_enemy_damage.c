@@ -6784,11 +6784,15 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
                    arena_motion_sample_flags(m,p,0x1d70,10,mirror,0,0);
     }
     if(word(p+0x16d4)!=0x08100400u)return 0;
-    /* 21E760 selects +8 at rank five. 1C28 has a separate airborne
-     * interval and cannot borrow a standing Take. */
+    /* At rank five 21E760 uses +8 except for 1C28. Its sole +4
+     * sequence first exposes a standing counter, then sets 0x24
+     * on takeoff. Never count an airborne sample as a standing hit. */
     if(e->request.dependency_kind==0x221&&(retained||word(p+0x2f4)==0x11500)){
         unsigned index;
         if(gh_actor_motion_street_melee(m,&index)){
+            if(!index)
+                return !(half(p+0x3ac)&0x24u)&&
+                    arena_motion_sample_pair(m,p,0x1c28,0x1c2c,10,2u*p[0x17c3],4,half(p+0x3ac));
             static const struct {uint16_t row;uint8_t count;} attacks[]={
                 {0x1c30,4},{0x1cb8,2},{0x1cc4,1}
             };
@@ -6866,12 +6870,13 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
             /* 20A340 clears a retained critical only during the cooldown.
              * A fresh 20A538 critical uses the issued SEQ at either rank
              * and bypasses the ordinary 20D398/20CD00 probes. */
+            /* 20A340 reads the completed sequence even during the
+             * 21867C landing. Let transform_strike_sample validate the
+             * action and issued pair once, including the four retreats.
+             * Only the fresh critical path is verified for the combo. */
             const int street_strike=rank==5&&entry->request.dependency_kind==0x221&&
                 !entry->b.init->heat[0x10]&&
-                ((half(p+0x2f4)==0x1600&&(sequence&0x100u)&&!half(p+0x17ca))||
-                 (word(p+0x2f4)==0x11500&&(!(sequence&0x100u)||!half(p+0x17ca)))||
-                 (word(p+0x2f4)==0x14b00&&!sequence)||
-                 word(p+0x2f4)==0x10101);
+                ((sequence&0x100u)?!half(p+0x17ca):half(p+0x2f4)!=0x1600);
             const int strike=(street_strike||((rank==2||(rank==1&&(sequence&0x100u)&&!half(p+0x17ca)))&&
                 (entry->request.flags==0x02000000u||
                  (rank==2&&gh_enemy_entry_standing_transform(entry)))))&&
