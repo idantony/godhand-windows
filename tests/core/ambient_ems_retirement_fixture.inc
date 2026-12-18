@@ -21,7 +21,7 @@ static void ambient_ems_retirement_frame(gh_game_effects *effects,
  C(!status);
 }
 static void ambient_ems_retirement_begin(gh_game_effects *effects,
- gh_effect_release_bindings *storage,gh_enemy_actor *enemy,const void *elf,size_t elf_bytes)
+ gh_effect_release_bindings *storage,gh_enemy_actor *enemy,const void *elf,size_t elf_bytes,int pause_only)
 {
  C(gh_effect_enemy_ambient_member(&enemy->entry.initialize.model.model,&enemy->entry.object.view)==0xb);
  gh_effect_create_call call={0};
@@ -45,15 +45,17 @@ static void ambient_ems_retirement_begin(gh_game_effects *effects,
  C(word(request.actor->bytes+0x250)&0x80000000u);
  const gh_game_mt random=enemy->entry.b.init->random;
  ambient_ems_retirement_frame(effects,storage,enemy->entry.b.work,enemy->entry.b.init,elf,elf_bytes);
- ambient_ems_retirement_frame(effects,storage,enemy->entry.b.work,enemy->entry.b.init,elf,elf_bytes);
+ if(!pause_only)ambient_ems_retirement_frame(effects,storage,enemy->entry.b.work,enemy->entry.b.init,elf,elf_bytes);
  for(unsigned j=0;j<2;++j){const unsigned i=ambient_retirement_slots[j];
-  C(word(storage->emitters+0x26040+(i>>5)*4)&(UINT32_C(0x80000000)>>(i&31)));
+  const uint32_t mask=UINT32_C(0x80000000)>>(i&31);
+  C(word(storage->emitters+0x26020+(i>>5)*4)&mask);
+  C(!!(word(storage->emitters+0x26040+(i>>5)*4)&mask)==!pause_only);
  }
  C(!memcmp(&random,&enemy->entry.b.init->random,sizeof(random)));
 }
 static void ambient_ems_retirement_finish(gh_game_effects *effects,
  gh_effect_release_bindings *storage,gh_boot_work *work,gh_game_init_state *init,
- const void *elf,size_t elf_bytes)
+ const void *elf,size_t elf_bytes,int paused_at_release)
 {
  const gh_game_mt random=init->random;
  for(unsigned j=0;j<2;++j){gh_effect_emitter_view v;const unsigned i=ambient_retirement_slots[j];
@@ -62,10 +64,13 @@ static void ambient_ems_retirement_finish(gh_game_effects *effects,
   C(!status&&v.cleanup_only&&v.serial==ambient_retirement_serials[j]&&!v.actor&&!v.selector&&!v.model&&!v.part);
   const unsigned off=(i>>5)*4;const uint32_t mask=UINT32_C(0x80000000)>>(i&31);
   const uint32_t final=word(storage->emitters+0x26040+off);
+  const uint32_t pause=word(storage->emitters+0x26020+off);
+  if(paused_at_release)put(storage->emitters+0x26020+off,pause&~mask);
   put(storage->emitters+0x26040+off,final&~mask);
   gh_effect_emitter_view invalid;
   C(gh_effect_create_emitter_at(effects,i,&invalid)==GH_EFFECT_UNSUPPORTED);
   put(storage->emitters+0x26040+off,final);
+  put(storage->emitters+0x26020+off,pause);
   float matrix[16];uint32_t pc=0;
   C(gh_effect_node_world_matrix_native(effects,1,i,v.serial,matrix,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_EFFECT_UNSUPPORTED);
  }

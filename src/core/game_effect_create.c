@@ -40,7 +40,7 @@ static int object_owner_live(const object_effect_owner *owner){
 typedef struct {gh_room_pools *pools;const gh_enemy_entry *entry;uint32_t handle;} burst_owner;
 typedef struct {gh_object_source_witness source;object_effect_owner object;const gh_title_player_view *actor,*selector;const gh_actor_model *model,*provider_model;uint32_t part_index,part_handle;
  const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;
- uint8_t ambient_member,ambient_destroying,street_grab;const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
+ uint8_t ambient_member,cleanup_stage,street_grab;const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
  burst_owner burst;} emitter_metadata;
@@ -4581,11 +4581,13 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
     !(m->initialized&&m->actor==m->selector&&
       street_aura_marked(&m->burst,&m->source,m->actor,w(n->emitters+(size_t)slot*0x260+0x18c))))
   return GH_EFFECT_UNSUPPORTED;
- if(m->ambient_destroying){
-  /* The original final destroy branch reads only the emitter itself. */
+ if(m->cleanup_stage){
+  /* 300628 consumes pause before destroy. Only a slot detached in
+   * the pause pass can be waiting for its destroy bit. */
   const uint8_t *payload=n->emitters+(size_t)slot*0x260;
   if(m->actor||m->selector||m->model||m->first_esp_child!=-1||
-     !(w(n->emitters+0x26040+(slot>>5)*4)&mask)||
+     (!(w(n->emitters+0x26040+(slot>>5)*4)&mask)&&
+      !(m->cleanup_stage==2&&(w(n->emitters+0x26020+(slot>>5)*4)&mask)))||
      w(payload+0xf0)!=0x44fd58u||!(w(payload+0x114)&0x40000000u)||
      w(payload+4)||w(payload+8)||w(payload+0x10))return GH_EFFECT_UNSUPPORTED;
  }else if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
@@ -4594,7 +4596,7 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  const int with_owner=m->counter_handle||m->burst.handle||m->street_grab||
     (m->object.handle&&m->selector&&m->selector!=m->actor)||w(payload+0x18c)==0x00250000u;
  *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=payload,.payload_size=0x260,.first_esp_child=m->first_esp_child,
-   .creator=with_owner?s:NULL,.creator_identity=with_owner?n->identity:0,.cleanup_only=m->ambient_destroying};return GH_EFFECT_OK;
+   .creator=with_owner?s:NULL,.creator_identity=with_owner?n->identity:0,.cleanup_only=m->cleanup_stage!=0};return GH_EFFECT_OK;
 }
 
 static int om307_esp04_row(const gh_game_effects *owner,uint32_t profile,gh_effect_view row)
@@ -5066,9 +5068,11 @@ int gh_effect_devil_esp_is_bound(const gh_game_effects *owner,const gh_effect_es
  const int street=(tag==0x00030058u||((tag&0xffffu)==0x58&&street_attack_index(tag>>16)))&&
     v->actor&&v->actor->bytes&&
     v->actor->size>=0x568&&w(v->actor->bytes+0x564)==0x221;
- if(street||tag==0x003d0058u||tag==0x003e0058u){
+ const int retained=tag==0x00030058u&&v->retired_actor.valid&&!v->actor&&!v->selector&&
+    (v->type==0||v->type==0x1f);
+ if(street||retained||tag==0x003d0058u||tag==0x003e0058u){
   if(!owner||!owner->native||owner->native->owner!=owner||v->creator_identity!=owner->native->identity||
-     !(street?devil_effect_row(owner,v->record,tag):transform_fade_record(owner,v->record,tag))||
+     !((street||retained)?devil_effect_row(owner,v->record,tag):transform_fade_record(owner,v->record,tag))||
      v->type!=v->record.bytes[0x133])return 0;
   const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
   if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
@@ -5077,7 +5081,9 @@ int gh_effect_devil_esp_is_bound(const gh_game_effects *owner,const gh_effect_es
   return m->associated&&!m->quiesced&&m->serial==v->serial&&m->record.bytes==v->record.bytes&&
     m->actor==v->actor&&m->selector==v->selector&&m->actor==m->selector&&
     (w(owner->native->esp+0x100000+4*(slot>>5))&(0x80000000u>>(slot&31)))&&
-    (street?((burst_actor_live(&m->burst,&m->source,v->actor)||
+    (retained?(m->retired_actor.valid&&!m->burst.handle&&m->initialized&&m->type==v->type&&
+        m->emitter_serial&&m->parent_emitter==-1&&!m->parent_serial&&m->previous==-1&&m->next==-1):
+     street?((burst_actor_live(&m->burst,&m->source,v->actor)||
       street_aura_marked(&m->burst,&m->source,v->actor,tag))&&m->burst.entry->request.dependency_kind==0x221):
      (m->retired_actor.valid&&!m->actor&&v->retired_actor.valid&&!m->burst.handle)||
      burst_actor_live(&m->burst,&m->source,v->actor)||burst_particle_after_unlink(owner,slot));
@@ -6930,7 +6936,7 @@ static void detach_destroying_emitters(struct gh_effect_native *n,
   if(m->ambient_member){
    /* Mint cleanup-only ownership while the original native part is live. */
    if(!ambient_emitter_actor_live(m))continue;
-   m->ambient_destroying=1;
+   m->cleanup_stage=1;
   }
   m->actor=NULL;
   m->selector=NULL;
@@ -6950,6 +6956,62 @@ static int retain_actor_display(esp_metadata *m,const uint8_t *p)
     .opacity={p[0x2b6],p[0x2b7],p[0x2bc]},.valid=1};
  m->actor=m->selector=NULL;
  return 1;
+}
+
+/* 290770 can release an entire living group during an event. A stopped
+ * emitter already in the pause mask will never run Move again. Unlinked
+ * particles keep their tint and opacity until their own final pass. */
+gh_effect_status gh_effect_create_detach_event_enemy(gh_game_effects *e,const gh_actor_model *model)
+{
+ if(!e||!model)return GH_EFFECT_ARGUMENT;
+ if(!e->native||!model->work||model->work->room!=0x101||
+    !model->enemy_entry||model->enemy_entry->published||
+    !gh_enemy_entry_model_has_marked_resource(model))return GH_EFFECT_OK;
+ struct gh_effect_native *n=e->native;
+ if(n->owner!=e)return GH_EFFECT_ARGUMENT;
+ const gh_title_player_view *actor=&model->enemy_entry->object.view;
+ const uint8_t *p=actor->bytes;
+ if(actor->size<0x1978||actor->original_vtable214!=0x4479c8||
+    (w(p+0x250)&0xe0000002u)!=0xe0000002u||(int16_t)h(p+0x54a)<=0)return GH_EFFECT_OK;
+ for(unsigned i=0;i<256;i++){
+  emitter_metadata *m=n->slots+i;
+  if(m->actor!=actor||m->selector!=actor||!m->initialized||m->first_esp_child!=-1)continue;
+  const uint32_t bit=UINT32_C(0x80000000)>>(i&31);
+  const unsigned off=4*(i>>5);
+  if(!(w(n->emitters+0x26020+off)&bit))continue;
+  gh_effect_emitter_view v;
+  if(gh_effect_create_emitter_at(e,i,&v)||v.model!=model)continue;
+  const uint8_t *x=v.payload;
+  if(w(x+0xf0)!=0x44fd58u||!(w(x+0x114)&0x40000000u)||w(x+4)||w(x+8)||w(x+0x10))continue;
+  const uint32_t tag=w(x+0x18c);
+  if(!(((tag==0xb0058||tag==0xc0058)&&m->ambient_member&&gh_effect_enemy_light_emitter_is_bound(e,&v))||
+       (tag==0x310058&&gh_effect_r200_attack_emitter_is_bound(e,&v))||
+       (tag==0x30058&&m->burst.handle&&gh_effect_devil_emitter_is_bound(e,&v))))continue;
+  /* Retain just the metadata required by 3028E8. Do not retire the
+   * slot here or let a new emitter inherit its serial. */
+  *m=(emitter_metadata){.record=m->record,.serial=m->serial,.associated=1,
+      .initialized=1,.first_esp_child=-1,.cleanup_stage=(w(n->emitters+0x26040+off)&bit)?1:2};
+ }
+ for(unsigned i=0;i<1024;i++){
+  esp_metadata *m=n->esps+i;
+  if(m->actor!=actor||m->selector!=actor||!m->initialized||!m->emitter_serial||
+     m->emitter_slot>=256||m->parent_emitter!=-1||m->parent_serial||m->previous!=-1||
+     m->next!=-1||!m->target120_known_null)continue;
+  gh_effect_esp_view v;
+  if(gh_effect_create_esp_at(e,i,&v))continue;
+  const uint8_t *x=v.payload;
+  if(w(x+4)||w(x+8)||w(x+12)||w(x+16)||w(x+0x114)||w(x+0x120))continue;
+  const uint32_t tag=w(x+0x23a);
+  if(!(((tag==0xb0058||tag==0xc0058)&&m->enemy_ambient_member&&!m->type&&
+        gh_effect_enemy_light_esp_is_bound(e,&v))||
+       (tag==0x310058&&(!m->type||m->type==9||m->type==0x1a)&&gh_effect_r200_attack_esp_is_bound(e,&v))||
+       (tag==0x30058&&m->burst.handle&&gh_effect_devil_esp_is_bound(e,&v))))continue;
+  if(!retain_actor_display(m,p))return GH_EFFECT_UNSUPPORTED;
+  m->light_part=NULL;
+  m->burst=(burst_owner){0};
+  m->source=(gh_object_source_witness){0};
+ }
+ return GH_EFFECT_OK;
 }
 
 gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,

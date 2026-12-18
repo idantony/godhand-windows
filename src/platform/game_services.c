@@ -9583,9 +9583,15 @@ static gh_game_services_status destroy_ems_enemy(gh_game_services *s,const gh_ob
      retired->request.dependency_kind==0x220&&live.actor->view.size>=0x16d8&&
      (u32(raw+0x250)&0x80000000u)&&u32(raw+0x2f4)==0x40202&&!(u32(raw+0x548)>>16)&&
      (u32(raw+0x16d4)&0x101002u)==0x100002u;
- const int devil=live.devil&&(s->b.work->room==0x100||registered_retired)&&live.physical_row==64&&
+ /* The side-door event also removes the living transformed child.
+  * Its placement was captured by 2956F0 before the manager unlink. */
+ const int street=retired&&retired->b.work==s->b.work&&retired->handle==q->handle&&
+     gh_enemy_entry_r101_devil_matches(retired,raw)&&gh_enemy_entry_model_has_marked_resource(live.model)&&
+     (int16_t)(u32(raw+0x548)>>16)>0;
+ const int devil=live.devil&&live.physical_row==64&&
      live.actor->view.size>=0x642&&live.actor->view.original_vtable214==0x4479c8&&
-     (u32(raw+0x2fc)>>16)==0x220&&u32(raw+0x564)==0x220&&(u32(raw+0x640)&0xffffu)==0xff;
+     (u32(raw+0x2fc)>>16)==0x220&&(u32(raw+0x640)&0xffffu)==0xff&&
+     (street||((s->b.work->room==0x100||registered_retired)&&u32(raw+0x564)==0x220));
  if((live.devil&&!devil)||(!live.devil&&live.physical_row>=64)){
   *frontier=q->original_entry;return GH_SERVICES_FRONTIER;
  }
@@ -9645,9 +9651,10 @@ gh_game_services_status gh_game_services_trans_erase(gh_game_services *s,const g
   return GH_SERVICES_OK;
  }
  if(!enemy_destroy_descriptor(q))return GH_SERVICES_OK;
+ /* destroy_ems_enemy authenticated the room and child before the model
+  * was freed. Finish that same handle, actor and physical slot. */
  if(s->enemy_retirement.handle!=q->handle||s->retiring_enemy_actor!=q->actor.bytes||
-    (s->retiring_enemy_devil?((s->b.work->room!=0x100&&!registered_devil_retirement_room(s->b.work->room))||
-     s->retiring_enemy_row!=64):s->retiring_enemy_row>=64))
+    (s->retiring_enemy_devil?s->retiring_enemy_row!=64:s->retiring_enemy_row>=64))
   return GH_SERVICES_ARGUMENT;
  gh_actor_motion_status status=gh_enemy_ems_finish_detached_mode3(s->enemies,&s->enemy_retirement,
   q->handle,owner,frontier);

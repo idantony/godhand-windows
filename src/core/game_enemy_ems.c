@@ -2356,7 +2356,8 @@ static gh_actor_motion_status retire_mode3(gh_enemy_ems *owner,gh_enemy_full_ret
         /* The registered 2AD derived destructor itself owns the original
          * bank-wide kill. Its bank step retains the backing guard; all other
          * classes keep the existing preflight. No physical free occurs here. */
-        if((!entry||!entry->enemy2ad)&&(gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
+        if((!entry||!entry->enemy2ad)&&(gh_effect_create_detach_event_enemy(b->effects,model)||
+           gh_effect_create_prepare_actor_retirement(b->effects,&actor->object.view)||
            gh_effect_create_actor_has_live_refs(b->effects,&actor->object.view,&borrowed)||borrowed)){
 #ifdef GH_NATIVE_STARTUP_QA
             if(actor->b.work&&actor->b.work->room!=0x100){

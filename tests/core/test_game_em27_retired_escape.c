@@ -1182,7 +1182,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  impact_om_data=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release,0x304);
  impact_om03=verify_registered_scenery_impact(disc,&roomBundle,&room,owner,&b,elf,elfBytes,&release,0x303);
  gh_scene_dynamic_owner dynamic={.bound=1,.tables=&actors};
- ambient_ems_retirement_begin(effects,&release,live.enemy202,elf,elfBytes);
+ ambient_ems_retirement_begin(effects,&release,live.enemy202,elf,elfBytes,0);
  gh_enemy_retire_bindings rb={.effects=effects,.dynamic=&dynamic,.release_effect=release_effect,.effect_context=&release};
  gh_enemy_full_retirement retirement={0};
  /* Genuine original unlink precedes the paused destructor preflight.  The
@@ -1240,14 +1240,11 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  dynamic.bound=1;
  gh_actor_motion_status retired=gh_enemy_ems_retire_0030f8b0(owner,&retirement,handle,&rb,&frontier);
  C(!retired&&retirement.stage==7);
- ambient_ems_retirement_finish(effects,&release,&work,init,elf,elfBytes);
+ ambient_ems_retirement_finish(effects,&release,&work,init,elf,elfBytes,0);
  C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  C(!gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
  gh_enemy_retire_bindings ema3_retire=rb;ema3_retire.voices=unlink_voices;
  registered_ema3_retire_fixture(disc,&eb,&room,elf,elfBytes,&ema3_retire);
- gh_se_voice_destroy(unlink_voices);
- gh_audio_registry_destroy(unlink_registry);
- gh_audio_output_destroy(silent_output);
  C(gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
  C(gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
  const size_t retired_heap=gh_heap_used(heap);
@@ -1301,10 +1298,28 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  C(!gh_enemy_ems_set_002952d0(owner,&respawn,30,&second,&frontier)&&second);
  uint32_t second_handle=0;
  C(!gh_enemy_ems_handle_for_actor(owner,second,&second_handle)&&second_handle!=handle);
- put(second->view.bytes+0x250,word(second->view.bytes+0x250)|0xa0000000u);
+ /* This time the event unlinks a living actor after only the pause
+  * pass. The effect allocator must keep both later mask transitions. */
+ gh_enemy_ems_live again;
+ C(!gh_enemy_ems_live_at(owner,second_handle,&again)&&again.enemy202);
+ put(second->view.bytes+0x250,word(second->view.bytes+0x250)|0xe0000002u);
+ ambient_ems_retirement_begin(effects,&release,again.enemy202,elf,elfBytes,1);
+ gh_enemy_manager_remove second_remove={0};
+ C(!gh_enemy_ems_remove_00290770(owner,&second_remove,second_handle,unlink_voices,&removed,&frontier)&&removed);
  row[0x14]=1;
  gh_enemy_full_retirement second_retirement={0};
  C(!gh_enemy_ems_retire_0030f8b0(owner,&second_retirement,second_handle,&rb,&frontier));
+ for(unsigned j=0;j<2;j++){
+  const unsigned slot=ambient_retirement_slots[j];
+  gh_effect_emitter_view pending;
+  C(!gh_effect_create_emitter_at(effects,slot,&pending)&&pending.cleanup_only&&
+    !pending.actor&&!pending.selector&&!pending.model&&!pending.part);
+ }
+ ambient_ems_retirement_frame(effects,&release,&work,init,elf,elfBytes);
+ ambient_ems_retirement_finish(effects,&release,&work,init,elf,elfBytes,1);
+ gh_se_voice_destroy(unlink_voices);
+ gh_audio_registry_destroy(unlink_registry);
+ gh_audio_output_destroy(silent_output);
  C(!gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
  C(gh_enemy_ems_em27_escape_motion(owner,handle,&player.view,NULL));
  /* Actual canonical source epoch reset invalidates the old borrowed witness,

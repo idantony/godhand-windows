@@ -298,6 +298,7 @@ gh_effect_status gh_effect_create_esp_finish_hidden_14(struct gh_esp14_instance 
 /* Native deletion state for the original unlinked CORE58:02 death sprite.
  * Other effect borrows still have to clear before the actor is freed. */
 /* Release host attachments after their original effects stop reading the actor. */
+gh_effect_status gh_effect_create_detach_event_enemy(gh_game_effects *,const gh_actor_model *);
 gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_detach_ev07_stopped_effects(gh_game_effects *,const gh_title_player_view *);
 gh_effect_status gh_effect_create_actor_has_live_refs(const gh_game_effects *,
