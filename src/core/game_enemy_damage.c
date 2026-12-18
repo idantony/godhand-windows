@@ -2903,7 +2903,7 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
 static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_t *p,
     uint16_t effect,uint32_t action,uint32_t behavior,uint32_t status)
 {
-    const int idle=action==0x00010000u&&behavior==0x04200402u&&status==0x08000000u;
+    const int idle=(action==0x10000u||action==0x30000u)&&behavior==0x04200402u&&status==0x08000000u;
     const int close=action==0x00011500u&&behavior==0x04200002u&&status==0x08000400u;
     /* 20CE78 sees the completed MD0 sample during the R100 approach.
      * Authenticate the bound clip and recompute its flag intervals. */
@@ -2918,7 +2918,11 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
        !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model)||
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
     if(advancing)return gh_enemy_em00_approach_counter_sample(enemy,p);
-    if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,0x98,10,0,0);
+    /* Turning still owns B0/B4. The 144 swing can publish SEQ10
+     * alongside 40 after the active Give, before changing state. */
+    if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,action==0x30000u?0xb0:0x98,10,0,0);
+    if(half(p+0x3ac)==0x50)return !m->flags&&m->sequence_time<m->motion.frames&&
+        arena_motion_sample(m,p,0x144,10,5,0x50);
     return em00_square_attack_sample(m,p);
 }
 

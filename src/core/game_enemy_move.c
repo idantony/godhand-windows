@@ -9389,6 +9389,12 @@ static int em00_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
        !gh_twin_sample_intervals(m,p,1,&count,&flags)||!(m->sequence_time>=0))return 0;
     if((word(p+0x16d0)&~0x400u)==0x24200202u&&word(p+0x16d4)==0x08000000u)
         return gh_enemy_em00_approach_counter_sample(s->enemy,p);
+    /* A successful 20CEE8 roll preserves the turning or swing
+     * invocation after Move clears the transient behavior flags. */
+    if(bound_recovery_row(s,0xb0)||bound_recovery_row(s,0x144))
+        return word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+            m->sequence_time<m->motion.frames&&
+            (bound_recovery_row(s,0xb0)?!count&&!flags:count==5&&flags==0x50);
     if(flags)return 0;
     return (!count&&bound_recovery_row(s,0x98)&&m->sequence_time<m->motion.frames)||
         (count==4&&bound_recovery_row(s,0x1ac)&&m->sequence_time<10);

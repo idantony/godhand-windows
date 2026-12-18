@@ -8,6 +8,18 @@ static gh_actor_motion_status evade_cue(void *opaque,const gh_motion_sound_reque
  ++*count;*handle=1;return GH_ACTOR_MOTION_OK;
 }
 
+/* 144 releases its own SEQ effect before the actor's +570 slot.
+ * A paused release must retry kind 0 before consuming kind 7. */
+static gh_actor_motion_status swing_evade_release(void *opaque,const gh_title_player_view *actor,
+ int32_t kind,uint32_t mode,uint32_t *frontier)
+{
+ landing_release_probe *p=opaque;
+ if(p->accepted)return landing_release(opaque,actor,kind,mode,frontier);
+ C(actor==p->actor&&kind==0&&mode==2);++p->attempts;
+ if(p->reject){*frontier=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ ++p->accepted;return GH_ACTOR_MOTION_OK;
+}
+
 static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_actor *enemy,
  const gh_title_player_view *player,const gh_motion_ik_globals *ik,const uint8_t *baseline)
 {
@@ -19,25 +31,31 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
  const float *saved_rate=enemy->b.canonical_rate;
  const gh_game_mt saved_mt=e->b.init->random;
  const gh_boot_work saved_work=*work;
- const unsigned rows[]={0x2e8,0x2e0,0x98,0x1ac,0x784,0x78c,0x12c,0x50c,0x98,0x3ec,0x3bc};
- const float samples[]={72,40,12,9,42,41,11,11,0,69,10};
+ const unsigned rows[]={0x2e8,0x2e0,0x98,0x1ac,0x784,0x78c,0x12c,0x50c,0x98,0x3ec,0x3bc,0xb0,0x144};
+ const float samples[]={72,40,12,9,42,41,11,11,0,69,10,4,38};
  work->canonical_rate574=1;enemy->b.canonical_rate=&work->canonical_rate574;
  word_at((uint8_t *)work+0x55c,0x3f800000);
  const int approach=work->room==0x100&&e->request.entry_number==8;
  const uint32_t heat=read_word(e->b.save.bytes+0x1c);
  for(unsigned trial=0;trial<sizeof(rows)/sizeof(*rows);trial++){
   const unsigned row=rows[trial],deflect=row==0x3bc;
-  if(md1?(trial!=4&&trial!=5):approach?(trial<6||deflect):(trial>=4&&!deflect))continue;
+  const int md1_clip=row==0x784||row==0x78c;
+  const int approach_clip=trial>=6&&trial<=9;
+  if(md1!=md1_clip||approach!=approach_clip)continue;
   const unsigned variant=trial<2||md1||deflect,mirror=trial==1;
   memcpy(p,baseline,GH_EM202_BYTES);unsigned cues=0;
   landing_release_probe release={.actor=&model->root,.reject=1};
   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=model,.work=work,.resource=r,
-   .resource_bytes=e->resource.file_extent,.ik_globals=ik,.effect=landing_release,.context=&release,
+   .resource_bytes=e->resource.file_extent,.ik_globals=ik,.effect=row==0x144?swing_evade_release:landing_release,.context=&release,
    .sound=evade_cue,.sound_context=&cues}};
   model->motion_owner=m;word_at(p+0x570,0xffff);word_at(p+0x5a8,0x3f800000);
   p[0x17b9]=!md1;p[0x17ba]=p[0x17bb]=p[0x17bc]=p[0x17bd]=1;p[0x17c3]=(uint8_t)mirror;
   word_at(p+0x548,variant?0x003e004a:0x004a004a);word_at(p+0x17ac,74);word_at(p+0x17b4,variant?12:4);
   word_at(p+0x17c4,UINT32_MAX);word_at(p+0x2f4,variant?0x101:trial==2?0:0x1500);
+  if(row==0xb0||row==0x144){
+   word_at(p+0x2f4,row==0xb0?0x30000:0x11500);
+   word_at(p+0x16d0,0x04200002);word_at(p+0x16d4,0x08000000);
+  }
   if(deflect){
    word_at(e->b.save.bytes+0x1c,1000);word_at(p+0x2f4,0x6f00);
    word_at(p+0x548,(71u<<16)|74u);word_at(p+0x17ac,71);word_at(p+0x17b4,6);
@@ -119,14 +137,14 @@ static void registered_rear_evade(const uint8_t *elf,size_t elf_bytes,gh_enemy_a
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes));
    if(move.frontier!=0x2db6b0)fprintf(stderr,"evade row%X frame%u pc%X stage%u state%X time%g\n",
      row,frame,move.frontier,move.substate67_stage,read_word(p+0x2f4),m->sequence_time);
-   C(move.frontier==0x2db6b0&&release.accepted==1&&m->sequence_time==sample&&
+   C(move.frontier==0x2db6b0&&release.accepted==1u+(row==0x144)&&m->sequence_time==sample&&
      read_word(p+0x54c)==(!variant||frame>=4?0x41700000u:0)&&
      read_word(p+0x2f4)==(sample>=16?0x1300u:variant?0x01010a00u:0x10a00u));
    m->original_call.release_previous=0;
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x214de0);
    m->original_call.release_previous=1;
    C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x2db6b0&&
-     m->sequence_time==sample&&release.attempts==2);
+     m->sequence_time==sample&&release.attempts==2u+(row==0x144));
    if(sample>=16)break;
    memcpy(&sample,p+0x430,4);
   }
