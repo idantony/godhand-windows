@@ -980,6 +980,21 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(rc&&response.frontier==0x2cba48&&response.state1_phase==8&&response.substate67_motion.complete&&
      m->motion.offset==word(resource->bytes+0x784+8*(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
+  if(row==0x660){
+   /* After 24DA80's wait, 262AA8 may choose 18 instead of 15. */
+   cue.pause=0;put(a+0x2f4,0x1800);put(a+0x16d0,0x24200002);
+   m->sequence_time=45;put(a+0x41c,0x42340000);put(a+0x430,0x42380000);
+   gh_enemy202_move capture={.stage=10,.pending_ai_pc=0x223470};
+   put(a+0x3ac,0);
+   C(gh_enemy202_move_00208be0(&capture,enemy,&player,elf,elfBytes)&&capture.frontier==0x223470&&
+     !capture.substate67_motion.active&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   put(a+0x3ac,0x10);
+   rc=gh_enemy202_move_00208be0(&capture,enemy,&player,elf,elfBytes);
+   if(capture.frontier!=0x26ef60)fprintf(stderr,"MD4 front grab pc%X\n",capture.frontier);
+   C(rc&&capture.frontier==0x26ef60&&capture.substate67_motion.complete&&
+     m->motion.offset==word(resource->bytes+0x6e8)&&m->original_call.blend_frames==3&&
+     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
   if(md4_capture||md4_recovery)goto release_contact;
   if(row==0x6f4&&counter==1){
    /* The unarmed MD4 can restart melee on the live front reaction. */

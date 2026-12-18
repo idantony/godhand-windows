@@ -10922,7 +10922,13 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
                 completed_registered_motion_call(s,0,5,0)&&
                 (bound_recovery_row(s,0x67c)||bound_recovery_row(s,0x684))&&
                 card_attack_ended(s->runtime.motion,p,11,0);
-            if(!approach&&!sidestep&&!turn&&!guard&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
+            /* The same 24DA80 -> 262AA8 handoff as 21A538, this
+             * time with 18 selected while the front clip still has SEQ10. */
+            const int front=!arena&&mode==2&&word(p+0x564)==0x202&&
+                half(p+0x3ac)==0x10&&bound_md1_front_pair(s,p)&&
+                completed_interval_sample(s->runtime.motion,p,1);
+            if(!approach&&!sidestep&&!turn&&!guard&&!front&&
+               !(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
         }
     }
     const gh_actor_motion *motion=s->runtime.motion;
