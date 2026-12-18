@@ -1446,6 +1446,7 @@ int main(int argc,char**argv){
   {0x39c,19,6,CASE_RANK2|CASE_MIRROR},{0x2e0,55,4,CASE_RANK2|CASE_MIRROR},
   {0x2e0,2,12,CASE_RANK2|CASE_MIRROR|6},{0xdc,5,12,CASE_RANK2|6},
   {0x2e0,2,12,CASE_RANK2|CASE_MIRROR},{0x138,5,4,CASE_RANK2|CASE_MIRROR},
+  {0x138,53,3,CASE_RANK2},
   {0xe4,6,3,0},{0xdc,0,4,0},{0xe4,10,6,0},{0xdc,6,4,1}
  };
  for(unsigned i=0;i<sizeof(contacts)/sizeof(contacts[0]);i++)run_room(disc,0x105,contacts[i]);

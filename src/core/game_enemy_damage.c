@@ -1646,9 +1646,22 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  if((flags&~0x9d0u)||m->sequence_time<0||!(m->sequence_time<m->motion.frames))return 0;
  /* 20A4CC doubles Give07 on SEQ100. 20BD7C..20BE0C commits
   * the stronger 0101 reaction while the original sample is still live. */
- if(flags&0x100u)return (action==0x11500||action==0x11600||action==0x101)&&
-    (!check_status||(word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u))&&
-    m->blend_frames==10&&md0_attack_sample(m,p,action,action==0x101,flags);
+ if(flags&0x100u){
+    if((action!=0x11500&&action!=0x11600&&action!=0x101)||m->blend_frames!=10||
+       !md0_attack_sample(m,p,action,action==0x101,flags))return 0;
+    if(!check_status)return 1;
+    if(word(p+0x16d0)!=0x04200002u)return 0;
+    if(word(p+0x16d4)==0x08000400u)return 1;
+    /* 21FD50 latches the first Give at +5FC and clears 16D4:400.
+     * A later SEQ100 interval still doubles the incoming punch. */
+    if(action==0x11500||word(p+0x16d4)!=0x08000000u||word(p+0x5fc)!=1||
+       flags!=0x9c0||!arena_motion_sample_flags(m,p,0x138,10,m->flags,8,flags))return 0;
+    const uint8_t *seq=m->b.resource+m->sequence_offset;
+    const uint8_t *interval=seq+half(seq+0x10);
+    for(unsigned i=0;i<8;i++,interval+=8)
+       if((word(interval+4)&3u)&&half(interval+2)<=m->sequence_time)return 1;
+    return 0;
+ }
  /* A new Give07 can interrupt 24DC38's two-frame front reaction.
   * Before 20A178 replaces the ledger, prove the preceding strong hit.
   * Afterward the new Take owns the ledger and 2E0/2E8 is still bound. */
