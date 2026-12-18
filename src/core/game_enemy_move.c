@@ -15044,6 +15044,13 @@ static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p
         return bound_recovery_row(s,0x4b8)&&completed_registered_motion_call(s,0,10,flags);
     }
     if(!completed_registered_motion_call(s,0,10,flags))return 0;
+    /* 26EC60 can interrupt an arena chase before 231254 releases C0/C4.
+     * The previous sequence sample belongs to this actor's own MD0. */
+    if(bound_recovery_row(s,0xc0)){
+        const gh_actor_motion *m=s->runtime.motion;
+        return s->runtime.entry->request.appearance==6&&registered_unarmed_em00_choice_owner(s,p)&&
+            m->motion.frames==36&&m->sequence_time>=0&&m->sequence_time<36&&completed_interval_sample(m,p,0);
+    }
     for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)
         if(bound_recovery_row(s,default_6c_rows[i]))return 1;
     return registered_unarmed_em00_choice_owner(s,p)&&bound_em00_attack_pair(s);
@@ -15058,10 +15065,12 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
     const int em03=request->dependency_kind==0x203;
     const int balcony=word(p+0x564)==0x227;
     const int opening_partner=em03&&entry->b.work&&r101_em03_stamp0(entry->b.work->room,p);
+    const int arena=request->dependency_kind==0x200&&request->appearance==6;
     if(balcony){
         if(!registered_balcony_unarmed(s,p)||p[0x1864]>1)return 0;
     }else if(!entry->b.work||entry->b.work->room!=0x101||request->dependency_flags||
-       request->flags!=(em03&&!opening_partner?1u:0u)||request->appearance!=(opening_partner?1:em03?0:4)||p[0x1650]!=request->appearance||
+       request->flags!=(em03&&!opening_partner?1u:0u)||(!arena&&request->appearance!=(opening_partner?1:em03?0:4))||
+       half(p+0x640)!=request->entry_number||p[0x1650]!=request->appearance||
        !gh_enemy202_is_room_supported_profile(request,entry->b.work->room))return 0;
     if(!registered_linked_motion_owner(s,p,0x1c8)||
        !own_motion_resource(&motion->b)||!gh_enemy_entry_model_has_registered_resource(motion->b.model))

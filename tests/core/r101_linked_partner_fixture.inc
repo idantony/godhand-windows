@@ -75,6 +75,14 @@ static void r101_linked_partner_row(const uint8_t *elf,size_t elf_bytes,gh_enemy
     read_word(p+0x41c)==0x41100000&&(read_word(p+0x3ac)&0xffff)==0x900);
   word_at(p+0x430,0x41200000);
  }
+ if(row==0xc0){
+  uint32_t pc=0;
+  C(e->request.appearance==6&&m->motion.frames==36);
+  word_at(p+0x430,0x41300000);
+  C(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    read_word(p+0x41c)==0x41300000&&!read_word(p+0x3ac));
+  word_at(p+0x430,0x41400000);
+ }
  /* Retain the interrupted 1AC/1B0 sample from the cold start. */
  if(row==0x1ac&&delta==4){
   C(m->motion.offset==0x1a98c0&&m->sequence_offset==0x1ab340);
@@ -108,7 +116,10 @@ static void r101_linked_partner_row(const uint8_t *elf,size_t elf_bytes,gh_enemy
    m->blend_frames=m->original_call.blend_frames=10;m->original_call.release_previous=1;
    break;
   }
-  case 16:m->original_call.candidate_offset=m->sequence_offset=read_word(r+row+12);break;
+  case 16:
+   if(row==0xc0)m->sequence_time=36;
+   else m->original_call.candidate_offset=m->sequence_offset=read_word(r+row+12);
+   break;
   case 17:m->sequence_valid=0;break;
   case 18:word_at(p+0x6ec,1);break;
   case 19:m->original_call.candidate_offset=m->sequence_offset=

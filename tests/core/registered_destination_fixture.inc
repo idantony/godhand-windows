@@ -434,7 +434,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   {0x100,0x203,5,11,0x04000000u},{0x101,0x203,1,0,0},{0x101,0x203,0,13,1},
   {0x101,0x200,4,12,0},{0x100,0x200,5,8,0x48800000u},
   {0x100,0x202,0,32,0x04000000u},
-  {0x102,0x202,0,25,0},{0x102,0x203,0,26,0}
+  {0x102,0x202,0,25,0},{0x102,0x203,0,26,0},{0x101,0x200,6,22,0}
  };
  for(unsigned d=0;d<sizeof(cases)/sizeof(*cases);++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
@@ -465,6 +465,11 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
+  if(request.appearance==6){
+   r101_linked_partner_row(elf,elf_bytes,enemy,&player,&ik,0xc0,4);
+   puts("PASS R101 arena 2311A8 interrupts an MD0 chase, retains one release and one voice");
+   goto cleanup;
+  }
   if(request.entry_number==25||request.entry_number==26){
    check_gate_capture(elf,elf_bytes,enemy,&player,&ik,baseline);
    goto cleanup;
