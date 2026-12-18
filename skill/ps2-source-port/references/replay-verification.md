@@ -10,6 +10,13 @@ Rotate shared build outputs between jobs under the same locks as the
 builders. Preserve inputs, saves and manifests. Verify a cold rebuild
 before archiving its predecessor. Skip the rotation during source edits.
 
+For a host with several drives, verify the actual scratch directory,
+compiler caches and child process temp paths. Check the free space of the
+affected volume before and after a normal batch. Distinguish an empty test
+profile or a lock directory from compiled data. Check whether rotation
+is due on the active drive before a build, and access a cold drive only
+when a verified archive or recovery is needed.
+
 ## Separate game ticks from displayed scenes
 
 Record the revision, input limit, movie count and presented scene count
@@ -129,6 +136,25 @@ admission, input base, timing, runner, trace settings and stop policy.
 Keep a margin for the next sampled update. Mark skipped trials unrun.
 Always replay a successful candidate independently on a clean build.
 
+
+## Resolve events that affect a group
+
+When a search returns one target, check where it calls each actor relative
+to the comparison that chooses the nearest one. A callback can run on every
+eligible actor even when the caller only consumes a yes or no result.
+Record the manager order, handles, registered owners, pending cue and
+player reward separately. Interrupt each sound in turn. Revalidate the
+owner before resuming, and test a missing owner and a second target
+outside the cone. A repeated input-service wait must leave the final
+reward unchanged.
+
+For a shared attack, preserve the two interrupted samples independently.
+Compare their resource offsets, timing, mirror and actor state before
+the hit, during the reaction and at the next dispatch. Read the ordinary
+per-frame flag mask before requiring an unchanged flag. Prove both health
+changes on the same tick and both subsequent reactions from one input.
+When the enemy takes control after the player update, exclude the changed
+sample from the input search. Keep rejecting unexplained state differences.
 
 ## Separate damage, defeat credit and removal
 

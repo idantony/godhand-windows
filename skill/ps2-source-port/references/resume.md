@@ -1,8 +1,47 @@
 # God Hand — active native source-port checkpoint
 
+## Paired radial and taunt, 2026-12-18
+
+The clean source for the paired radial is 21782887 in source3626.
+The Windows program uses main3626 and the archived CPU probe uses
+cpu3627. Compare the no-card New Game run with the street replay
+using verify_paired_contact.py 3630 3626 3629 radial in the private
+room-controls directory. The 13,178 states and 76,295 enemy rows agree.
+The short arena replay has one loading RNG difference at tick 44449.
+Both owners take 90 damage at 50801, one leaving the 10C0 stride,
+the other leaving the 10B0 turn. Their 2090C4 update clears bit 0400
+before 24C0F0. Both are airborne at 50844 and take another 12 at
+51301. The tape ends at 51326 with 1 HP against 496 and 419.
+Do not extend the same kick loop blindly. Probe ha3624 dies at 7636.
+
+The last complete native suite and all 11 Windows links were checked
+on afb1d926 in source3597. Use verify_paired_taunt.py 3617 3597 3605
+taunt with the archived cpu3598 receipt. The actual trigger at arena
+index 7906 leads to 114460 at tick 51737. 291CD8 visits each visible
+owner before the nearest comparison. Hold both pressure cues across
+their waits and grant one reward at 114588. The 52,015-tick run
+ends at 1 HP against 388 and 259. The later radial revision passed
+the registered Take suite and its own Windows and CPU links.
+
+For the longer living branch, verify_arena_controls.py 3571 3564
+3568 advance checks through 52160 with 340 and 295 HP. The alternate
+3572 3564 3569 turn checks the repeated quick turn and interruption
+of phase 17. These are CPU results. Neither a room exit nor new device
+presentation has been established. Search a second evade from the
+actual post-update window. After the first back dodge, ha3607
+has a new opening at 6646. The follow-ups ha3611 and ha3612 keep
+60 HP through 6701. Check the shorter kick gaps before the next hit.
+
+The private maintenance tool accepts usage for an on-demand report
+of build and cache storage. Its regular due check runs before build
+locks on E. Keep the archive on G cold. Skip .tools and reference
+junctions when measuring frozen sources. Replaying a previous check
+can use its archived CPU program after checking the original receipt,
+even after the shared target has been relinked.
+
 ## Inactive wake kick and retained fast combo, 2026-12-18
 
-The clean Windows and native checks use a9b68d91, source3525,
+The earlier Windows and native checks used a9b68d91, source3525,
 windows3525 and milestone3525.json. The startup CPU executable in
 cpu3529 has a separate receipt. Use verify_twin_branch.py 3530 3525
 3528 in the private room-controls directory. The no-card New Game
