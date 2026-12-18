@@ -920,7 +920,8 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
 {
  const uint32_t power=word(p+0x17b4);
  if(half(p+0x2f4)!=0x101||p[0x2f6]>1||p[0x2f7]||!positive_hp(p)||
-    (power!=6&&power!=8&&power!=12&&power!=24)||word(p+0x17ac)!=half(p+0x54a)+power||
+    (power!=6&&power!=8&&power!=12&&power!=24)||!gh_enemy_front_combo_debit(
+        s->runtime.entry,word(p+0x17ac),half(p+0x54a),power,p[0x2f6])||
     !s->enemy||s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
     invalid_registered_motion_witness(s))return 0;
  if(registered_balcony_unarmed(s,p)){
@@ -1176,7 +1177,8 @@ static int em27_combo_front(const gh_enemy202_move *s,const uint8_t *p)
 {
  const unsigned power=word(p+0x17b4);
  if(half(p+0x2f4)!=1||p[0x2f6]>1||p[0x2f7]||!positive_hp(p)||
-    (power!=3&&power!=4&&power!=6)||word(p+0x17ac)!=half(p+0x54a)+power)return 0;
+    (power!=3&&power!=4&&power!=6)||!gh_enemy_front_combo_debit(
+        s->runtime.entry,word(p+0x17ac),half(p+0x54a),power,p[0x2f6]))return 0;
  if(registered_balcony_unarmed(s,p)){
     if(!p[0x2f6]&&s->state1_phase<8)return gh_enemy_balcony_strike_post(s->enemy,s->player);
     return (bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8))&&

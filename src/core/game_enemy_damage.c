@@ -1650,8 +1650,10 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  /* 20A4CC doubles Give07 on SEQ100. 20BD7C..20BE0C commits
   * the stronger 0101 reaction while the original sample is still live. */
  if(flags&0x100u){
-    if((action!=0x11500&&action!=0x11600&&action!=0x101)||m->blend_frames!=10||
-       !md0_attack_sample(m,p,action,action==0x101,flags))return 0;
+    const int grab=(action==0x14b00||action==0x101)&&enemy->entry.b.init&&
+        enemy->entry.b.init->heat[0x10]&&flags==0x900&&arena_motion_sample_flags(m,p,0x50c,10,m->flags,4,flags);
+    if(!grab&&((action!=0x11500&&action!=0x11600&&action!=0x101)||m->blend_frames!=10||
+       !md0_attack_sample(m,p,action,action==0x101,flags)))return 0;
     if(!check_status)return 1;
     if(word(p+0x16d0)!=0x04200002u)return 0;
     if(word(p+0x16d4)==0x08000400u)return 1;
@@ -1668,13 +1670,21 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  /* A new Give07 can interrupt 24DC38's two-frame front reaction.
   * Before 20A178 replaces the ledger, prove the preceding strong hit.
   * Afterward the new Take owns the ledger and 2E0/2E8 is still bound. */
- if(m->blend_frames==2&&(action==0x10101u||action==1)){
+ if(m->blend_frames==2&&(action==0x10101u||action==0x10001u||action==1)){
     const unsigned prior=word(p+0x17b4),hp=half(p+0x54a);
-    return (action==1||((prior==6||prior==8||prior==12)&&hp&&
-           word(p+0x17ac)==hp+prior&&hp+prior<=half(p+0x548)))&&
+    const int heat=enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]&&!p[0x622];
+    const unsigned saved=word(p+0x17ac);
+    const int strong=prior==6||prior==8||prior==12||(heat&&prior==5);
+    const int weak=prior==3||prior==4||prior==6;
+    const int short_clip=heat&&!flags&&!m->flags&&
+        (arena_motion_sample(m,p,0x2d0,2,0,0)||arena_motion_sample(m,p,0x2d8,2,0,0));
+    if(action!=1&&action!=(short_clip?0x10001u:0x10101u))return 0;
+    return (action==1||((short_clip?weak:strong)&&hp&&
+           saved<=half(p+0x548)&&(prior==5?saved==hp+5:
+            gh_enemy_front_combo_debit(&enemy->entry,saved,hp,prior,1))))&&
        (!check_status||(word(p+0x16d0)==0x04200002u&&(word(p+0x16d4)&~1u)==0x08000000u))&&
        gh_enemy_entry_has_exchange_item(&enemy->entry)&&p[0x17c3]<=1&&
-       m->flags==(p[0x17c3]?2u:0u)&&front_recoil_pair_flags(m,p,0x2e0,flags,m->flags);
+       m->flags==(p[0x17c3]?2u:0u)&&(short_clip||front_recoil_pair_flags(m,p,0x2e0,flags,m->flags));
  }
  /* 2146C4 binds the two ordinary turns with a five-frame blend.
   * 4359DC and 435BDC choose by signed angle and the mirror flag. */
@@ -1740,15 +1750,19 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
  const gh_hitarea_object *body,const gh_title_player_view *player,enum r105_square_stage stage)
 {
  const gh_enemy_entry *e=&enemy->entry;
- if(!e->b.work||e->b.work->room!=0x105||!registered_player_ledger(enemy,body,player)||
+ const int heat=e->b.init&&e->b.init->heat[0x10]==1;
+ if(!e->b.work||e->b.work->room!=0x105||!registered_player_take_mode(enemy,body,player,0x202,heat)||
+    (heat&&(!(word(player->bytes+0x15f4)&0x10u)||p[0x622]||!registered_em27_contact_owner(enemy,p)))||
     !square_combo_packet(body)||!gh_enemy_entry_has_exchange_item(e)||word(p+0x6ec)||
     !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
     p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
  const int amplified=(half(p+0x3ac)&0x100u)!=0;
  const unsigned power=word(body->bytes+0x4c)*(1u+amplified),hp=half(p+0x54a);
+ const unsigned loss=power*(1u+heat);
  if(stage!=R105_INCOMING){
-    if(word(p+0x2f4)!=(amplified?0x101u:1u)||!hp||word(p+0x17ac)!=hp+power||word(p+0x17b4)!=power)return 0;
- }else if(word(p+0x2f4)==1||word(p+0x2f4)==0x101||hp<=power)return 0;
+    if(word(p+0x2f4)!=(amplified?0x101u:1u)||!hp||word(p+0x17b4)!=power||
+       !gh_enemy_front_combo_debit(e,word(p+0x17ac),hp,power,0))return 0;
+ }else if(word(p+0x2f4)==1||word(p+0x2f4)==0x101||hp<=loss)return 0;
  return r105_interrupted_sample(enemy,stage!=R105_MOVE);
 }
 
@@ -7917,10 +7931,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         registered_default_contact_owner(enemy,p,effect)&&registered_default_counter_owner(enemy,body,player);
     /* 20A7D0 and 20CEC4 share the recipient's selector and rank.
      * Authenticate its Take before using the rank-two profile. */
+    const int hot_square=rank==2&&dependency==0x227&&effect==7&&body->state->heat[0x10]&&
+        r105_combo_square(enemy,p,body,player,R105_INCOMING);
     const int r105_second_rank=rank==2&&dependency==0x227&&
         gh_enemy_entry_has_exchange_item(&enemy->entry)&&registered_em27_contact_owner(enemy,p)&&
         gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)&&
-        registered_player_ledger(enemy,body,player)&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)&&
+        (registered_player_ledger(enemy,body,player)||hot_square)&&
         isfinite(number(p+0x760))&&isfinite(number(p+0x5a8));
     const int armed_guard=rank==2&&dependency==0x227&&effect==7&&registered_room363_guard(enemy)&&
         registered_player_take(enemy,body,player,0x202)&&isfinite(number(p+0x760))&&isfinite(number(p+0x5a8));
@@ -8053,7 +8069,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           (!body->state->heat[0x10]||(rank==5&&(word(p+0x2f4)==0x11500||
            word(p+0x2f4)==0x11600||word(p+0x2f4)==0x10101)))))&&
         gh_enemy_em27_triangle_take(enemy,p)&&registered_card_triangle_sample(enemy,p,CARD_INCOMING));
-    const int r105_square=effect==7&&(rank==1||r105_second_rank)&&r105_combo_square(enemy,p,body,player,R105_INCOMING);
+    const int r105_square=effect==7&&(rank==1||r105_second_rank)&&
+        (body->state->heat[0x10]?hot_square:r105_combo_square(enemy,p,body,player,R105_INCOMING));
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
     const int em27_guard=dependency==0x227&&(em27_uses_guard_clip(&enemy->entry.initialize.model.model,rank)?
@@ -9994,7 +10011,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
      * the same unmanaged Heat impact on this lethal short recoil. */
     const int heat_finish=!call->effect&&call->reacted&&take_effect==7&&reaction==2&&
         init->heat[0x10]&&em00_heat_contact(enemy,p,7);
-    const int heat_impact=(heat_retake||heat_fall||heat_finish||md2_heat||active_boss_strike||active_side_square||(call->effect==0x2a&&
+    const int hot_combo=!call->effect&&take_effect==7&&init->heat[0x10]&&
+        r105_combo_square(enemy,p,body,player,R105_DAMAGE);
+    const int heat_impact=(heat_retake||heat_fall||heat_finish||md2_heat||hot_combo||active_boss_strike||active_side_square||(call->effect==0x2a&&
         r103_heat_activation_contact(enemy,player,take_effect,take_power)))&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;
     const gh_title_player_view *scenery_source=NULL;

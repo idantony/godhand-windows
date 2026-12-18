@@ -87,6 +87,22 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
 int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint8_t *actor);
 int gh_enemy_em27_wave_counter_owner(const gh_actor_model *);
 int gh_enemy_em27_counter_sample(const gh_enemy_actor *enemy,const uint8_t *actor);
+/* At 20A4CC the active Heat flag applies to the current square Take.
+ * A bound 24C574/24DC38 can outlast Heat. On later samples +17AC and
+ * +17B4 still describe the hit that issued the clip. Give2A has its own
+ * fixed five-point debit and never enters this calculation. */
+static inline int gh_enemy_front_combo_debit(const gh_enemy_entry *entry,unsigned prior,
+    unsigned hp,unsigned power,int issued)
+{
+ if(entry&&entry->b.work&&entry->b.work->room==0x105&&entry->b.init&&
+    entry->request.dependency_kind==0x200&&entry->request.dependency_flags==1&&
+    entry->object.view.bytes&&entry->object.view.size>0x622&&!entry->object.view.bytes[0x622]){
+    if(entry->b.init->heat[0x10])return prior==hp+power*2;
+    if(issued&&prior==hp+power*2)return 1;
+ }
+ return prior==hp+power;
+}
+
 int gh_enemy_r105_combo_sample(const gh_enemy_actor *enemy);
 int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy);
 int gh_enemy_em03_attached_rise_flip(const gh_enemy_actor *enemy,const gh_title_player_view *player);

@@ -4,6 +4,7 @@
 #include "game_actor_sequence.h"
 #include "game_enemy_model.h"
 #include "game_enemy_entry.h"
+#include "game_enemy_damage.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
@@ -55,7 +56,8 @@ static int md0_front_square_sample(const gh_actor_motion *s)
     p[0x1650]==5&&!rd(p+0x16c4);
  const int exchanged=(gh_enemy_entry_model_is_r105_em27(m)||gh_enemy_entry_model_is_r103_balcony(m))&&
     m->motion_owner==s&&data==m->enemy_entry->resource.bytes&&n==m->enemy_entry->resource.file_extent&&
-    !rd(p+0x6ec)&&rd(p+0x17ac)==half(p+0x54a)+rd(p+0x17b4);
+    !rd(p+0x6ec)&&gh_enemy_front_combo_debit(m->enemy_entry,rd(p+0x17ac),
+        half(p+0x54a),rd(p+0x17b4),1);
  if(!west&&!exchanged)return 0;
  size_t row=SIZE_MAX;
  for(size_t at=0x2d0;at<=0x2d8;at+=8)
