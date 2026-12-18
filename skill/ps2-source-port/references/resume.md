@@ -1,8 +1,30 @@
 # God Hand — active native source-port checkpoint
 
+## R105 two retirements and camera cut, 2026-12-18
+
+Use .work/verification/arena-dec15. Clean bb0336a9 has source2147,
+cpu2147, windows2147 and milestone2147.json. All 446 tests and 11 Windows
+targets passed. Shortened New Game prefix-2148 and fast105-2144 were
+promoted with room-controls/promote_fast105.py 2147 2148 2144 --run-as 2149.
+Do not reuse the destination. Gate 2149 reached 30,403 with 13 HP. Stamp 2
+and stamp 1 leave the roster on ticks 28,996 and 29,699. Compare 3,237
+R105 states, 3,194 controls and 17,613 enemy samples. The next group
+is still alive. From the same inputs, 24335:N32.L13.U820.P740 reaches
+them. Check fast105-2155 at sample 10 on 8E4. The second punch can land
+on a different actor. Compare the retained Give through impact and Move.
+
+direct2086 on 07d78457 reached tick 28,265 with 45 capture pairs. Compare
+pixels2035 with pixels2086 at 27,912. The active camera changed between
+Move and Trans. Check the stage and actors before touching the HUD.
+display2105 records the display read mask. Shortened nearview-2108
+and nearview-2113 omit 25,195 draws. They each took under 227 seconds.
+Only 19 of 25 scene pairs matched direct2086 exactly. Investigate fence
+pixels before using reduced rendering for visual comparisons. A reduced
+draw plan remains a diagnostic.
+
 ## R105 counter, grab escape and device replay, 2026-12-18
 
-The latest clean source is 5ee4400c. In .work/verification/arena-dec15,
+This earlier clean source is 5ee4400c. In .work/verification/arena-dec15,
 source2065, cpu2065, milestone2065.json and windows2065 belong together.
 All 446 native tests passed and 11 Windows targets built. The shortened
 opening in prefix-2066 is the matching New Game parent. The third grab
@@ -26,13 +48,13 @@ interruption test must pass through timers. The guard timer at +173C
 and the phase of a looping 7C4 clip are independent. Retain both when
 checking the 7C sound retry. 276468 reads +17C3 for the mirror.
 
-The latest device receipt direct2035 is for 2b74a64d. It covers 28,265
+The earlier device receipt direct2035 is for 2b74a64d. It covers 28,265
 ticks from New Game. pixels2035 contains 27 exported composites.
 Scenes 27,722 and 28,052 show the stick prompt. At 27,912 a horizontal
 surface crosses the fighters in both world and composite. Compare with
 27,954 and check the camera, visibility and projected stage geometry
 before changing the HUD. The second grab continues beyond this run.
-The next unresolved diagnostic fast105-2061 has Give12 on an exchanged
+The former stop in fast105-2061 has Give12 on an exchanged
 EM27 that chose 16 while retaining the B0 turn at sample 7.
 
 ## R105 incoming hits and storage checks, 2026-12-18

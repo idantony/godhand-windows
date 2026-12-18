@@ -1046,6 +1046,39 @@ numbers and actual GPU captures. Its idle timeout counts seconds since the last
 new game tick. A slow but advancing run can finish. If the child stalls,
 `verification.json` records the last observed tick and the logs remain available.
 
+### Camera changes during an update
+
+Compare the stage, actor and effect transforms at the exact presentation
+where the defect begins. When the active camera changes during an update,
+check which later routines reload the pointer in the original program.
+A camera cached at the start of Move can be one frame old even with a
+matching input trace. In God Hand, 319590, 31A6C4 and 14D184 read the
+live camera. Check the switch and its two neighbors across scroll,
+visibility, depth ordering and rendering. Count meshes using each camera
+and compare the world and composite images separately.
+
+For render skipping, track reads of the previous display in every draw
+producer. Walk backward from the first requested presentation through
+consecutive dependent frames. Treat discontinuities as boundaries even
+when the game state number stays the same. In God Hand the CPU observer's
+QA_DISPLAY_BASE0 mask identifies static, actor and effect reads as bits
+1, 2 and 4. Compare the plan with a continuous render on the same build.
+Matching simulation state alone cannot certify colors or textures.
+Retain the earliest differing region, material and texture source for a
+repeat run, including differences that predate the camera switch.
+
+### Effect lifetimes after an enemy leaves
+
+Record a particle's runtime owner while its model and resource are
+registered. A factory dependency can differ from the live selector after
+a model exchange. Check a detached particle after emitter slot reuse and
+again after the actor is gone. Keep its original lifetime, tint and
+opacity. When testing, advance both the actor and effect clocks. In God
+Hand scaled particles read Work+574 even when the actor's rate was set
+through another binding. A zero rate can leave the emitter alive forever.
+Include a failed draw followed by a retry and check for extra random
+draws, changed payload bytes, stale links and eventual destruction.
+
 ### Scene exits that depend on audio completion
 
 When two runs first disagree on a room transition, compare their room and

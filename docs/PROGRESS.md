@@ -6,7 +6,47 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="opening-replay"></a>
-## R105 grab escape and counterattack / R105 挣脱与反击
+## R105 first two opponents and camera cut / R105 前两名敌人与镜头切换
+
+On `bb0336a9` the Windows CPU replay ran from New Game to tick 30,403.
+The player entered R105 with 13 HP and still had 13 HP at the last input.
+The replay matched the shorter test over 3,237 room updates, 3,194 inputs
+and 17,613 enemy records. All 27 scheduled sound waits matched.
+The full build passed 446 native tests and built 11 Windows targets.
+
+| Opponent / 敌人 | Starting HP / 初始生命 | Zero HP at tick / 生命归零 | Gone from roster / 从列表移除 |
+| --- | ---: | ---: | ---: |
+| EM27, stamp 2 | 322 | 28,915 | 28,996 |
+| EM03, stamp 1 | 74 | 29,618 | 29,699 |
+
+The EM27 death sequence keeps the final stun marker bound to the correct
+model. Unlinked dust can finish after the enemy leaves. The player can
+dodge the next opponent's counters and land the final punch.
+Three more enemies remain in the street.
+
+On `07d78457` a separate muted Direct3D 11 replay presented 28,113 scene
+frames and 90 movie frames through tick 28,265. It submitted 26,279,016
+world packets. All 45 pairs of world and composite files passed integrity
+checks. In scene 27,912 the stage now uses the camera selected during
+the update. The surface that covered the fighters is gone. Some sampled
+fence pixels still differ across runs. This render ends before the two
+defeats in the longer CPU test.
+
+`bb0336a9` 的 Windows CPU 回放从新游戏运行到第 30,403 次更新。进入
+R105 和最后一次操作时，玩家均有 13 点生命。与短回放逐条比对，3,237 次
+房间更新、3,194 次操作和 17,613 条敌人记录均一致。27 次音频等待全部匹配。
+446 项原生测试通过，11 个 Windows 目标构建成功。
+
+EM27 倒地时，眩晕标记仍跟随原模型。敌人移除后，已经脱离模型的扬尘
+能自然消散。玩家接着避开 EM03 的反击并将其击倒。街上还有三名敌人。
+
+`07d78457` 的独立 Direct3D 11 静音回放运行到第 28,265 次更新，呈现
+28,113 帧场景和 90 帧过场视频，提交 26,279,016 个场景绘制包。
+45 对场景和合成图像均通过文件校验。第 27,912 帧场景已改用本次更新
+中切换的新相机，遮挡角色的平面消失了。部分栅栏像素在重复运行时仍有差异。
+这次画面验证结束时，两名敌人尚未退场。
+
+### Earlier grab escape and counterattack / 先前的挣脱与反击
 
 On `2b74a64d` a muted Windows Direct3D 11 replay ran from New Game with
 an empty card slot through tick 28,265. It presented 28,113 scene frames
@@ -26,7 +66,7 @@ All 27 pairs of world and composite captures passed file checks.
 | 28,052 | Another grab prompt / 再次出现抓取提示 |
 
 The renderer, world GPU, post-processing and window counters stayed
-clear. Scene 27,912 still needs investigation. Audible playback and
+clear. The later camera fix is described above. Audible playback and
 pixel equivalence to the console remain unverified.
 
 On `5ee4400c` all 446 native tests passed and all 11 Windows targets
