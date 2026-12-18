@@ -8806,7 +8806,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x2f4)==0x14200u&&(half(p+0x3ac)&0x920u)==0x920u&&(call->phase||!half(p+0x17ca));
     const int boss_amplified=formation_amplified||(boss_strike&&triangle&&
         (half(p+0x2f4)==0x1600||((rank>=2&&rank<=5)&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
-         (half(p+0x3ac)&0x800u)))&&
+         ((half(p+0x3ac)&0x800u)||
+          (word(p+0x2f4)==0x11500u&&half(p+0x3ac)==0x180u))))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca)));
     if(boss_amplified&&(!(formation_amplified?registered_twin_retake(enemy,player,rank,0):
         registered_twin_amplified_take(enemy,body,player,rank))||

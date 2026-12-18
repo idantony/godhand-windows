@@ -133,6 +133,10 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x12c,0x1.17fff6p+4f,0x940,145},5,1,0},
         {{0x12c,18,0x941,145},5,1,0},
         {{0x144,19,0x940,529},5,0,0},
+        /* SEQ800 has closed. The retained fast sample still has
+         * SEQ100 even when the next cursor has crossed frame 22. */
+        {{0x150,20,0x180,580},5,0,0},
+        {{0x150,0x1.4ffffcp+4f,0x180,580},5,0,0},
         /* EM14 and EM15 retain different 221718 pairs. On the last
          * EM15 contact the next cursor has already crossed frame 56. */
         {{0x1b24,0x1.2ffffap+4f,0x901,63},5,0,0},
@@ -207,7 +211,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             next=sample+rate;
             gh_actor_motion_call attack={0};
             memcpy(p+0x2f4,&(uint32_t){row==0x1b4c?0x4b00:row==0x1b40?0x01001700:(row==0x1250||row==0x1248)?0x0101:(row==0x1b24||row==0x138)?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
-            m->b.sound=twin_attack_sample_sound;m->b.sound_context=live.model;
+            m->b.sound=row==0x150?twin_swing_150_sound:twin_attack_sample_sound;
+            m->b.sound_context=live.model;
             CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(resource.bytes+row),
                 word(resource.bytes+row+(high?8:4)),0,row==0x1b40?3:(row==0x1250||row==0x1248)?2:10,2*p[0x17c3],1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
             p[0x2f6]=1;memcpy(p+0x430,&sample,4);
@@ -349,6 +354,20 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         if(last_recoil)memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
         const unsigned rank=last_recoil?3:high?fast[index].rank:
             (normal_heat_jab||stunned_front||(word(p+0x2f4)==0x11600&&stamp))?3:(thrust||active_jab)?2:1;
+        if(high&&fast[index].hit.row==0x150){
+            const gh_actor_motion saved=*m;
+            const uint32_t bits=word(p+0x41c);
+            for(unsigned i=0;i<2;i++){
+                /* A matching cursor cannot authenticate a stale mask. */
+                m->sequence_time=i?22.0f:19.0f;
+                memcpy(p+0x41c,&m->sequence_time,4);
+                memcpy(pre,p,n);
+                gh_enemy202_hit_call stale={0};
+                CHECK(gh_enemy202_hit_0020a178(&stale,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
+                    !stale.phase&&!memcmp(pre,p,n)&&!memcmp(&init->random,&random,sizeof(random)));
+            }
+            *m=saved;memcpy(p+0x41c,&bits,4);
+        }
         if(heated&&high&&fast[index].hit.row==0x12c){
             gh_enemy202_hit_call reject={0};
             const gh_game_mt before=init->random;

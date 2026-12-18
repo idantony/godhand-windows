@@ -71,12 +71,25 @@ static int boss70_finish(gh_enemy202_move *move,const gh_cloth_step_bindings *cl
 
 /* SEQ100 rejects all three counter probes before the first draw.
  * Keep Take independent of the subsequent 24C0F0 Move. */
+static gh_actor_motion_status twin_swing_150_sound(void *context,const gh_motion_sound_request *request,
+ uint32_t *handle,uint32_t *pc)
+{
+ gh_sequence_sound_proof proof;
+ CHECK(request->model==context&&gh_actor_motion_sequence_sound_proof(request,&proof)&&
+  !request->bank&&request->program==0x87&&word(request->sequence_record)==0x00870014&&
+  !proof.record_index&&proof.resource_bytes>=0x15c&&
+  (proof.sequence_offset==word(proof.resource+0x154)||proof.sequence_offset==word(proof.resource+0x158)));
+ *handle=0;*pc=0;
+ return GH_ACTOR_MOTION_OK;
+}
+
 static int check_twin_amplified_attack(gh_enemy_actor *enemy,const gh_title_player_view *player,
  unsigned index,unsigned mirror)
 {
  static const struct {uint16_t row,sample,mask;} rows[]={
   {0x12c,16,0x940},{0x144,22,0x941},{0x150,18,0x980},
-  {0x18c,14,0x900},{0x19c,18,0x900},{0x1ac,27,0x900}
+  {0x18c,14,0x900},{0x19c,18,0x900},{0x1ac,27,0x900},
+  {0x150,20,0x180},{0x150,21,0x180}
  };
  const gh_object_view r=enemy->entry.resource;
  gh_actor_motion *m=&enemy->motion.motion;
@@ -89,6 +102,7 @@ static int check_twin_amplified_attack(gh_enemy_actor *enemy,const gh_title_play
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(r.bytes+row),
   word(r.bytes+row+4),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
  p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+ if(row==0x150){m->b.sound=twin_swing_150_sound;m->b.sound_context=m->b.model;}
  memcpy(p+0x430,&(float){rows[index].sample},4);int ended=0;
  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
   (uint16_t)word(p+0x3ac)==rows[index].mask);
@@ -318,7 +332,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  const gh_cloth_step_bindings cloth={.templates=&tables,.globals=&globals,.random=&init->random,
   .actors=enemy->b.actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
  memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
- for(unsigned index=0;index<6;index++)for(unsigned mirror=0;mirror<2;mirror++){
+ for(unsigned index=0;index<8;index++)for(unsigned mirror=0;mirror<2;mirror++){
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   memcpy(score,&(uint16_t){1000},2);

@@ -269,10 +269,15 @@ static inline int gh_actor_motion_twin_attack_window(const gh_actor_motion *m,co
 {
  uint16_t count,flags;
  const uint8_t *records=gh_twin_sample_intervals(m,p,0,&count,&flags);
- if(!records||(flags&0x900u)!=(amplified?0x900u:0x800u))return 0;
+ if(!records)return 0;
  unsigned variant;
  const gh_em27_short_attack *r=gh_twin_short_pair(m,&variant);
  if(!r||variant!=(unsigned)high_rank||count!=r->intervals)return 0;
+ /* 150 closes SEQ800 at frame 20. SEQ100 remains set before the
+  * outgoing Give at 22. Check the actual overlap again below. */
+ const int late=amplified&&r->row==0x150&&flags==0x180&&
+    m->sequence_time>=20&&m->sequence_time<22;
+ if(!late&&(flags&0x900u)!=(amplified?0x900u:0x800u))return 0;
  unsigned active=0,first_amplified=UINT16_MAX;
  for(unsigned i=0;i<count;++i){
     uint16_t interval[3];memcpy(interval,records+i*8,sizeof(interval));
