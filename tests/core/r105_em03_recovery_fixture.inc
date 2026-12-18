@@ -480,6 +480,53 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.state1_phase==8&&
    release.sentinel_calls==2&&m->motion.offset==word(m->b.resource+0x5e0)&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+ /* A surviving amplified hit can flip directly from the first 5E0
+  * landing. There is no further Give, HP refund or second mirror draw. */
+ {
+  const gh_actor_motion previous=*m;
+  uint8_t *saved=malloc(actor->view.size);C(saved);memcpy(saved,a,actor->view.size);
+  uint8_t score[2];memcpy(score,b->entry.save.bytes+0x1c,2);
+  memcpy(b->entry.save.bytes+0x1c,&(uint16_t){4000},2);
+  put(a+0x2f4,0x1401);put(a+0x548,(40u<<16)|74u);put(a+0x17ac,64);put(a+0x17b4,24);
+  put(a+0x54c,0x40800000);put(a+0x5f0,0);put(a+0x3ac,0x20c);a[0x17c3]=0;a[0x17b8]=1;
+  m->sequence_time=13;memcpy(a+0x41c,&m->sequence_time,4);put(a+0x430,0x41600000);
+  for(unsigned bad=0;bad<5;bad++){
+   if(!bad)m->original_call.candidate_offset++;
+   if(bad==1)put(a+0x17ac,63);
+   if(bad==2)put(a+0x54c,0);
+   if(bad==3)a[0x17b8]=2;
+   if(bad==4)a[0x41c]^=1;
+   gh_enemy202_move no={.stage=8,.dispatch_pc=0x24c0f0};
+   C(gh_enemy202_move_00208be0(&no,enemy,&player,elf,elfBytes)&&no.frontier==0x24c0f0&&
+     !no.substate67_motion.active&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   if(!bad)m->original_call.candidate_offset--;
+   if(bad==4)a[0x41c]^=1;
+   put(a+0x17ac,64);put(a+0x54c,0x40800000);a[0x17b8]=1;
+  }
+  const gh_actor_motion landed=*m;
+  uint8_t *start=malloc(actor->view.size);C(start);memcpy(start,a,actor->view.size);
+  for(unsigned side=0;side<2;side++){
+   uint32_t draw;gh_game_mt after;
+   memcpy(a,start,actor->view.size);*m=landed;
+   for(unsigned seed=0;;seed++){
+    C(seed<256);gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+    after=b->entry.init->random;C(!gh_game_mt_next_0030f348(&after,&draw));
+    if((draw&1u)==side)break;
+   }
+   for(unsigned step=0;step<2;step++){
+   gh_enemy202_move flip={.stage=8,.dispatch_pc=0x24c0f0};
+   int rc=gh_enemy202_move_00208be0(&flip,enemy,&player,elf,elfBytes);
+   if(flip.frontier!=0x26ef60)fprintf(stderr,"MD1 critical flip rc%d pc%X step%u\n",rc,flip.frontier,step);
+   C(rc&&flip.frontier==0x26ef60&&word(a+0x2f4)==0x11401&&a[0x17c3]==(draw&1u)&&
+     word(a+0x17ac)==64&&word(a+0x548)>>16==40&&m->motion.offset==word(m->b.resource+0x618)&&
+     m->sequence_offset==word(m->b.resource+0x61c)&&m->original_call.blend_frames==3&&
+     !memcmp(&after,&b->entry.init->random,sizeof(after)));
+   }
+  }
+  free(start);
+  memcpy(b->entry.save.bytes+0x1c,score,2);memcpy(a,saved,actor->view.size);free(saved);
+  *m=previous;b->entry.init->random=expected;
+ }
  /* At time 2 another Give12 reaches 20DA18. Check both exits on
   * the same issued clip, including that a declined roll retains C1. */
  put(a+0x2f4,0x10701);put(a+0x16d0,0x04201002);put(a+0x16d4,0x08000000);

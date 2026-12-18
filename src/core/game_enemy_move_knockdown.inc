@@ -1183,8 +1183,11 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
      * the last Take still carries the HP before the airborne hit. */
     const unsigned mirror=p[0x17c3];
     const float cooldown=number(word(p+0x54c));
-    return (arena||s->runtime.entry->request.dependency_kind==0x200)&&
-        (amplified||word(p+0x17ac)==half(p+0x54a)+12u)&&!word(p+0x5f0)&&cooldown>0&&cooldown<=5&&
+    const int md1=ordinary&&!arena&&s->runtime.entry->request.dependency_kind==0x203&&
+        word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
+        p[0x17b8]==1&&heat_category(s)>=2;
+    return (md1||((arena||s->runtime.entry->request.dependency_kind==0x200)&&
+        (amplified||word(p+0x17ac)==half(p+0x54a)+12u)))&&!word(p+0x5f0)&&cooldown>0&&cooldown<=5&&
         (half(p+0x3ac)&8u)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
         completed_registered_motion_call(s,0,5,2u*mirror)&&completed_fall_sample(s->runtime.motion,p);
  }

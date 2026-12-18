@@ -4183,6 +4183,29 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
            (t>22&&t<=36&&arena_motion_sample(m,p,0x19c,10,5,t<31?0:0x10));
 }
 
+const gh_md2_attack_track gh_md2_attacks[8]={
+    {0x93c,58,4},{0x8d8,91,6},{0x918,54,4},{0x8cc,61,5},
+    {0x924,71,4},{0x930,105,4},{0x8f0,51,4},{0x8e4,77,7}
+};
+
+/* 21A538 selected row+8 at rank five. 20A4CC checks the 100 bit
+ * of the already issued track. The other intervals can overlap it.
+ * Keep the same motion and its mirror through 20A574. */
+static int md2_melee_interruption(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac);
+ if(!(flags&0x100u)||word(p+0x2f4)!=0x11500u||word(p+0x16d4)!=0x08000400u||
+    (word(p+0x16d0)&~0x200u)!=0x04200002u||p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||!owned_reaction_invocation(enemy))return 0;
+ for(size_t i=0;i<sizeof(gh_md2_attacks)/sizeof(*gh_md2_attacks);i++){
+    const gh_md2_attack_track *track=&gh_md2_attacks[i];
+    if(m->motion.frames==track->frames&&arena_motion_sample_pair(m,p,track->row,track->row+8,
+       10,m->flags,track->intervals,flags))return 1;
+ }
+ return 0;
+}
+
 /* PL00 114120 submits Give2A with the original shape17 attachment. */
 /* 114120 publishes the centered Give on both sides. The completed
  * 21D0A0 attack sample remains bound until the reaction takes over. */
@@ -4198,11 +4221,11 @@ static int arena_md2_activation(const gh_enemy_actor *enemy,const gh_title_playe
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  if(word(p+0x2f4)!=0x11500u&&!(word(p+0x2f4)==0x101u&&half(p+0x54a)&&
     word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17b4)==5))return 0;
- static const uint16_t samples[][2]={{0x8cc,5},{0x8d8,6},{0x8e4,7},{0x8f0,4},
-    {0x918,4},{0x924,4},{0x930,4},{0x93c,4}};
- for(size_t i=0;i<sizeof(samples)/sizeof(samples[0]);++i)
-    if(arena_motion_sample_flags(m,p,samples[i][0],10,m->flags,samples[i][1],0)||
-       (samples[i][0]==0x8e4&&arena_motion_sample_flags(m,p,0x8e4,10,m->flags,7,0x8800)))return 1;
+ for(size_t i=0;i<sizeof(gh_md2_attacks)/sizeof(*gh_md2_attacks);++i){
+    const gh_md2_attack_track *track=&gh_md2_attacks[i];
+    if(arena_motion_sample_flags(m,p,track->row,10,m->flags,track->intervals,0)||
+       (track->row==0x8e4&&arena_motion_sample_flags(m,p,track->row,10,m->flags,track->intervals,0x8800)))return 1;
+ }
  return 0;
 }
 
@@ -9433,18 +9456,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
         (call->phase||!half(p+0x17ca))&&md2_heat_strike_take(enemy,body,player)&&
         md2_heat_critical_sample(&enemy->motion.motion,p,body->bytes);
-    /* The 8E4/8EC swing has seven intervals and takes Give at 8900.
-     * The shorter 8F0/8F8 uses four and takes Give at 0900. */
-    const gh_actor_motion *timed_motion=&enemy->motion.motion;
     const int north_timed=rank==5&&effect==0x12&&dependency==0x20a&&
-        enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&enemy->entry.request.entry_number==20&&
-        word(p+0x2f4)==0x11500u&&word(p+0x16d4)==0x08000400u&&
-        (word(p+0x16d0)&~0x200u)==0x04200002u&&(call->phase||!half(p+0x17ca))&&
-        registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
-        timed_motion->sequence_time>=0&&timed_motion->sequence_time<timed_motion->motion.frames&&
-        p[0x17c3]<=1&&timed_motion->flags==2u*p[0x17c3]&&
-        ((timed_motion->motion.frames==77&&arena_motion_sample_pair(timed_motion,p,0x8e4,0x8ec,10,0,7,0x8900))||
-         (timed_motion->motion.frames==51&&arena_motion_sample_pair(timed_motion,p,0x8f0,0x8f8,10,timed_motion->flags,4,0x900)));
+        enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
+        (call->phase||!half(p+0x17ca))&&registered_md2_player_contact(enemy,body,player)&&
+        md2_melee_interruption(enemy,p);
     const int gate_md2_amplified=rank==2&&dependency==0x20a&&r102_stamp2(enemy,p)&&
         (md2_sequence&0x100u)&&(call->phase||!half(p+0x17ca))&&
         (word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x14400u||word(p+0x2f4)==0x14b00u);

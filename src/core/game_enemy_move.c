@@ -5553,8 +5553,12 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
     /* 20B6BC restores HP on a grounded counter. A flip selected
      * directly at 254414 keeps the last airborne debit instead. */
     if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8)){
-        if(power!=12||entry->resource.file_extent<0x620)return 0;
+        if(entry->resource.file_extent<0x620)return 0;
         const unsigned saved=word(p+0x17ac),hp=half(p+0x54a);
+        /* 254414 can select 259A88 on the first landing of an
+         * amplified MD1 fall. No second Take or refund has occurred. */
+        if(!md0&&power==24)return saved==hp+power&&p[0x17b8]==1;
+        if(power!=12)return 0;
         if(saved==hp)return 1;
         if(!md0||!entry->b.work||saved!=hp+power)return 0;
         const unsigned behavior=word(p+0x16d0);
@@ -13032,22 +13036,17 @@ static int registered_unarmed_em0a_grab(const gh_enemy202_move *s,const uint8_t 
     return !(flags&~2u)&&completed_registered_motion_call(s,0,10,flags)&&bound_attack_pair(s,rows,1);
 }
 
-typedef struct {uint16_t row,frames,intervals;} md2_attack_track;
-static const md2_attack_track *bound_em0a_melee_track(const gh_enemy202_move *s)
+static const gh_md2_attack_track *bound_em0a_melee_track(const gh_enemy202_move *s)
 {
-    static const md2_attack_track tracks[]={
-        {0x93c,58,4},{0x8d8,91,6},{0x918,54,4},{0x8cc,61,5},
-        {0x924,71,4},{0x930,105,4},{0x8f0,51,4},{0x8e4,77,7}
-    };
-    for(size_t i=0;i<sizeof(tracks)/sizeof(*tracks);i++)
-        if(bound_attack_pair(s,&tracks[i].row,1))return &tracks[i];
+    for(size_t i=0;i<sizeof(gh_md2_attacks)/sizeof(*gh_md2_attacks);i++)
+        if(bound_attack_pair(s,&gh_md2_attacks[i].row,1))return &gh_md2_attacks[i];
     return NULL;
 }
 
 static int completed_md2_melee_sample(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
-    const md2_attack_track *track=bound_em0a_melee_track(s);
+    const gh_md2_attack_track *track=bound_em0a_melee_track(s);
     return track&&m->motion.frames==track->frames&&m->sequence_time>=0&&
         m->sequence_time<track->frames&&completed_interval_sample(m,p,track->intervals);
 }

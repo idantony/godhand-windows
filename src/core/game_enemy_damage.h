@@ -130,6 +130,9 @@ int gh_enemy_em03_swing_recoil_entry(const gh_enemy_actor *,const gh_title_playe
 int gh_enemy_em27_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_md4_heat_debit(const gh_enemy_actor *);
 int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *);
+/* Original unarmed 21A538 rows shared by Move and interrupted Take. */
+typedef struct {uint16_t row,frames,intervals;} gh_md2_attack_track;
+extern const gh_md2_attack_track gh_md2_attacks[8];
 int gh_enemy_md2_heat_reaction(const gh_enemy_actor *,const gh_title_player_view *player);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_em14_triangle_contact(const gh_enemy_actor *,const gh_title_player_view *player);

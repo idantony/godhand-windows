@@ -1400,7 +1400,14 @@ static int registered_enemy_mirror_backend(const gh_actor_motion_bindings *b,
     entry->request.flags==1&&!entry->request.appearance&&model->external_borrowers&&
     gh_registered_em03_owner361(entry)&&(int16_t)half(p+0x54a)>0;
   const int getup=attached&&rd(p+0x2f4)==0xd01;
-  const int flip=attached&&rd(p+0x2f4)==0x1401&&(half(p+0x3ac)&8u);
+  /* 2740D8 can mirror an unarmed 259A88 after the original 5E0/5E8
+   * landing. Its amplified debit survives the side change. */
+  const int landing=rd(p+0x2f4)==0x1401&&(half(p+0x3ac)&0x208u)==0x208u&&
+     gh_enemy_entry_model_is_default_counter(model)&&p[0x17b8]==1&&
+     !rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704)&&
+     (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==24&&
+     rd(p+0x17ac)==half(p+0x54a)+24u&&rd(p+0x17ac)<=half(p+0x548);
+  const int flip=landing||(attached&&rd(p+0x2f4)==0x1401&&(half(p+0x3ac)&8u));
   /* 221F1C passes the side returned by 276468 on the windup too.
    * Both sequences share the same 4C0 motion and a five-frame blend. */
   const int windup=attached&&rd(p+0x2f4)==0x21600&&!rd(p+0x6ec)&&

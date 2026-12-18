@@ -493,6 +493,55 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   }
   C(!memcmp(&init->random,&after,sizeof(after)));
  }
+ /* Interrupt each 21A538 track with a published Give12. The completed
+  * sample is authoritative even when the next cursor has another mask. */
+ {
+  uint8_t before[sizeof(init->heat)];memcpy(before,init->heat,sizeof(before));
+  const unsigned cases[][3]={{0x93c,21,0x900},{0x8d8,35,0xc900},{0x918,20,0x900},
+    {0x8cc,17,0x8900},{0x924,22,0x900},{0x930,33,0x900},{0x8f0,19,0x900},{0x8e4,15,0x8900}};
+  for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);i++)for(unsigned side=0;side<2;side++){
+   memcpy(p,saved,actor->view.size);init->random=expected;memcpy(init->heat,before,sizeof(before));
+   release=(turn_release_probe){0};*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   put(p+0x2f4,0x11500);p[0x17c3]=(uint8_t)side;put(p+0x104,0);
+   gh_actor_motion_call bind={0};
+   const unsigned off=cases[i][0];
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+off),word(r.bytes+off+8),
+     0,10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x548,(148u<<16)|148u);put(p+0x17ac,0);put(p+0x17b4,0);
+   put(p+0x16d0,stamp==7?0x04200202:0x04200002);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+   put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+   put(p+0x3ac,cases[i][2]);m->sequence_time=(float)cases[i][1];m->sequence_window=0;
+   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1.5f},4);
+   for(unsigned bad=0;bad<3;bad++){
+    /* Each independent contact starts before 20A394 sets +17CA.
+     * The rejected call has already completed that initial phase. */
+    p[0x17ca]=p[0x17cb]=0;
+    if(!bad)m->original_call.candidate_offset+=4;
+    if(bad==1)p[0x17c3]^=1;
+    if(bad==2)put(p+0x3ac,cases[i][2]^0x800);
+    gh_enemy202_hit_call reject={0};
+    const int rejected=gh_enemy202_hit_0020a178(&reject,enemy,&player,5,&pc);
+    if(!rejected||word(p+0x17ac)||word(p+0x548)>>16!=148||word(p+0x16e8)!=100)
+      fprintf(stderr,"MD2 reject %u %X mirror%u bad%u pc%X phase%u hp%u old%u pressure%u seq%X state%X timer%u\n",
+        stamp,off,side,bad,pc,reject.phase,word(p+0x548)>>16,word(p+0x17ac),word(p+0x16e8),
+        word(p+0x3ac),word(p+0x2f4),p[0x17ca]);
+    C(rejected&&pc==0x20a4e8&&reject.phase==2&&p[0x17ca]==10&&
+      !word(p+0x17ac)&&word(p+0x548)>>16==148&&word(p+0x16e8)==100);
+    if(!bad)m->original_call.candidate_offset-=4;
+    if(bad==1)p[0x17c3]^=1;
+    if(bad==2)put(p+0x3ac,cases[i][2]);
+   }
+   p[0x17ca]=p[0x17cb]=0;
+   gh_enemy202_hit_call hit={0};pc=0;
+   int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+   if(rc||word(p+0x2f4)!=0x701)fprintf(stderr,"MD2 melee %u row%X side%u pc%X phase%u state%X hp%u\n",
+     stamp,off,side,pc,hit.phase,word(p+0x2f4),word(p+0x548)>>16);
+   C(!rc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x701);
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&word(p+0x17ac)==148&&
+     word(p+0x17b4)==24&&word(p+0x548)>>16==124&&!memcmp(&init->random,&expected,sizeof(expected)));
+  }
+  memcpy(init->heat,before,sizeof(before));init->random=expected;
+ }
  /* Give2A retains power five on both sides of SEQ100. The lethal
   * arm takes 20BC2C directly and the other reaches the standing hit. */
  uint8_t heat_save[sizeof(init->heat)];memcpy(heat_save,init->heat,sizeof(heat_save));
