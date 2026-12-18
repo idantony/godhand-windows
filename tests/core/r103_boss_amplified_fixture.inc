@@ -135,6 +135,8 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         /* The outgoing Give is still open at the retained fast sample. */
         {{0x12c,0x1.2bfff6p+4f,0x941,521},3,0,0},
         {{0x144,19,0x940,529},5,0,0},
+        /* 800 has expired but 100 and Give1 remain until 23. */
+        {{0x144,0x1.67fff6p+4f,0x141,509},5,0,0},
         /* SEQ800 has closed. The retained fast sample still has
          * SEQ100 even when the next cursor has crossed frame 22. */
         {{0x150,20,0x180,580},5,0,0},
@@ -289,17 +291,18 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 CHECK(m->motion.offset==0x4f3b40&&m->sequence_offset==0x4f5c00&&!ended);
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
             }
-            if(row==0x12c&&high&&!fast[index].heat){
-                CHECK(word(p+0x41c)==0x4195fffbu&&word(p+0x430)==0x419ffffbu&&gh_twin_fast_sample(m));
+            if((row==0x12c||row==0x144)&&high&&!fast[index].heat&&(test.flags&1)){
+                CHECK(word(p+0x41c)==(row==0x12c?0x4195fffbu:0x41b3fffbu)&&
+                    word(p+0x430)==(row==0x12c?0x419ffffbu:0x41bdfffbu)&&gh_twin_fast_sample(m));
                 const gh_actor_motion issued=*m;
                 for(unsigned i=0;i<4;i++){
                     gh_enemy202_hit_call bad={0};
                     if(i)memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
                     if(i==1)m->step_dt=1;
-                    if(i==2)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+0x130);
+                    if(i==2)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+row+4);
                     if(i==3)m->original_call.candidate_offset++;
                     memcpy(pre,p,n);
-                    CHECK(gh_enemy202_hit_0020a178(&bad,enemy,&player,3,&pc)&&pc==0x20a4e8&&
+                    CHECK(gh_enemy202_hit_0020a178(&bad,enemy,&player,fast[index].rank,&pc)&&pc==0x20a4e8&&
                         !bad.phase&&!memcmp(pre,p,n)&&!memcmp(&random,&init->random,sizeof(random)));
                     *m=issued;
                 }

@@ -355,8 +355,11 @@ static inline int gh_actor_motion_twin_attack_window(const gh_actor_motion *m,co
  if(!r||variant!=(unsigned)high_rank||count!=r->intervals)return 0;
  /* 150 closes SEQ800 at frame 20. SEQ100 remains set before the
   * outgoing Give at 22. Check the actual overlap again below. */
- const int late=amplified&&r->row==0x150&&flags==0x180&&
-    m->sequence_time>=20&&m->sequence_time<22;
+ /* The fast 144 jab has an additional overlap. After 22 the
+  * reach bit 800 drops before 100 and Give1 expire at 23. */
+ const int late=amplified&&((r->row==0x150&&flags==0x180&&
+    m->sequence_time>=20&&m->sequence_time<22)||
+    (r->row==0x144&&variant&&flags==0x141&&m->sequence_time>22&&m->sequence_time<=23));
  if(!late&&(flags&0x900u)!=(amplified?0x900u:0x800u))return 0;
  unsigned active=0,first_amplified=UINT16_MAX;
  for(unsigned i=0;i<count;++i){

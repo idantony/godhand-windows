@@ -4376,22 +4376,39 @@ static int wake_kick_packet(const gh_title_player_view *player,const gh_hitarea_
 /* 11B280 also reaches 11B2E8 through held input with variant zero.
  * The twins' approach binds the fast 10C8 SEQ with release_previous=0.
  * 20C8D8 changes the action only, leaving that sample for 271810. */
-static int registered_twin_approach_wake(const gh_enemy_actor *enemy,
+static int registered_twin_inactive_wake(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
     if(effect!=0x2a||power!=10)return 0;
     const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];const gh_actor_motion *m=&enemy->motion.motion;
+    const unsigned stamp=half(p+0x640);
     if(!r103_boss_player_strike_target(enemy,p)||!registered_player_take(enemy,body,player,0x204)||
-       !wake_kick_packet(player,body,0x00010401u)||word(player->bytes+0x15f4)||
-       word(p+0x564)!=0x214u||half(p+0x640)||entry->initialize.model.occurrence!=3||
-       word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08001004u||p[0x622]!=1||
+       stamp>=2||word(p+0x564)!=0x214u+stamp||entry->initialize.model.occurrence!=3u+stamp||
+       word(p+0x16d0)!=0x04200002u||p[0x622]!=1||
        p[0x17b9]!=1||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||p[0x17c1]!=1||
        word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)||
-       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
-       !registered_reaction_call(entry,m,0,0)||!arena_motion_sample_pair(m,p,0x10c0,0x10c8,10,0,0,0))return 0;
-    return word(p+0x2f4)==0x13c00u||(word(p+0x2f4)==0x0101u&&half(p+0x54a)&&
-        word(p+0x17ac)==half(p+0x54a)+10u&&word(p+0x17b4)==10);
+       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model))return 0;
+    const uint32_t action=word(p+0x2f4);
+    const int post=action==0x0101u;
+    if(post&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||word(p+0x17b4)!=10))return 0;
+    if(wake_kick_packet(player,body,0x00010401u)&&!word(player->bytes+0x15f4))
+        return !stamp&&(post||action==0x13c00u)&&word(p+0x16d4)==0x08001004u&&
+            registered_reaction_call(entry,m,0,0)&&arena_motion_sample_pair(m,p,0x10c0,0x10c8,10,0,0,0);
+    /* 11B280 variant one can interrupt a missed 23566C grab
+     * or a 21F658 strike outside its active Give interval. */
+    if(!wake_kick_packet(player,body,0x01010401u)||word(player->bytes+0x15f4)!=0x20u||
+       !owned_reaction_invocation(enemy)||p[0x17c3]>1||p[0x436]||!gh_twin_fast_sample(m))return 0;
+    if(word(p+0x16d4)==0x08001000u)
+        return (post||action==0x14b00u)&&m->sequence_time>30&&m->sequence_time<55&&
+            arena_motion_sample_pair(m,p,0x1b4c,0x1b54,10,2u*p[0x17c3],2,0);
+    if(word(p+0x16d4)!=0x08001400u||(!post&&action!=0x11500u))return 0;
+    /* 150 is still winding up, before SEQ100. The 19C kick is in recovery. */
+    if(m->motion.frames==45)
+        return m->sequence_time>=0&&m->sequence_time<17&&
+            arena_motion_sample_pair(m,p,0x150,0x158,10,2u*p[0x17c3],5,0x880);
+    return m->sequence_time>22&&m->sequence_time<31&&
+        arena_motion_sample_pair(m,p,0x19c,0x1a4,10,2u*p[0x17c3],5,0);
 }
 
 static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
@@ -4473,7 +4490,7 @@ static int r103_give2a_contact(const gh_enemy_actor *enemy,
     return r103_heat_activation_contact(enemy,player,effect,power)||
         r103_heat_exhaustion_contact(enemy,player,effect,power)||
         registered_boss_wake_kick(enemy,player,effect,power)||
-        registered_twin_approach_wake(enemy,player,effect,power);
+        registered_twin_inactive_wake(enemy,player,effect,power);
 }
 
 static int r100_amplified_triangle_receiver(const gh_enemy_actor *enemy,const uint8_t *actor)
@@ -6611,7 +6628,8 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     /* The strike can lower PL00's rank before this reciprocal Take.
      * 21F658 has already bound the 134 SEQ. At SEQ1 the outgoing
      * Give is active and the following cursor may have passed 19. */
-    const int fast_jab=swing&&variant&&swing->row==0x12c&&half(p+0x3ac)==0x941&&
+    const int fast_jab=swing&&variant&&((swing->row==0x12c&&half(p+0x3ac)==0x941)||
+        (swing->row==0x144&&(half(p+0x3ac)==0x941||half(p+0x3ac)==0x141)))&&
         gh_twin_fast_sample(m);
     const int active_give=strike&&(latched||(swing&&(heated||normal_give||fast_jab||
         (variant&&swing->row==0x18c))));
@@ -8945,7 +8963,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int boss_amplified=formation_amplified||(boss_strike&&triangle&&
         (half(p+0x2f4)==0x1600||((rank>=2&&rank<=5)&&(half(p+0x2f4)==0x1500||half(p+0x2f4)==0x1700)&&
          ((half(p+0x3ac)&0x800u)||
-          (word(p+0x2f4)==0x11500u&&half(p+0x3ac)==0x180u))))&&
+          (word(p+0x2f4)==0x11500u&&(half(p+0x3ac)==0x180u||half(p+0x3ac)==0x141u)))))&&
         (half(p+0x3ac)&0x100u)&&(call->phase||!half(p+0x17ca)));
     if(boss_amplified&&(!(formation_amplified?registered_twin_retake(enemy,player,rank,0):
         registered_twin_amplified_take(enemy,body,player,rank))||
