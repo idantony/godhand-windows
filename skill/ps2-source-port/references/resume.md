@@ -1,5 +1,28 @@
 # God Hand — active native source-port checkpoint
 
+## Twin wall contact, 2026-12-18
+
+The clean baseline is 2e39535e. D/source3243, cpu3243, windows3243 and
+milestone3243.json bind 395 modules, 446 tests, 20 skips and eleven
+Windows targets. Pair gate-3245 with observed-3246. From room-controls,
+arena_twin_wall_compare.py 3245 3244 compares the normal boot with
+fixture-sx3244 and fixture-ha3243. All three reach 51,254 in the normal
+clock with 10 HP and two live enemies at 472/371. The second normal boot
+also matched 165,462 enemy rows and 66 audio waits. The earlier device
+proof below uses its own inputs. Keep those receipts separate.
+
+The next input after the shared impact is the main risk. The delayed
+side rolls run into the final sample of the 1AD8 flank. Inspect 22D6B0
+and the pending 1AE0 bind in ar32412D. A wall check at 22D87C can also
+advance the phase before frame-zero emitters are consumed in ha3203.
+These are diagnostic inputs only. A different path retains 32 HP but
+ha3253 reaches a 1AA0 bystander hit. Do not count a KO as progress.
+
+The private wheel_plan.py now checks the first selectable poll after
+Heat. Run test-wheel-plan.py before making new tapes. Verify the
+confirmed command and slot from the resulting trace. Use the maintenance
+check between clean batches. TMP, TEMP and TMPDIR must stay on E.
+
 ## Device replay through both reinforcements, 2026-12-18
 
 Pair direct2977 with live2977 on b98c8081. Retain the 58 capture pairs,

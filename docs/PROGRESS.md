@@ -5,6 +5,40 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="twin-wall"></a>
+## One shockwave hits both R103 bosses / R103 双首领同时撞墙
+
+Two native Windows CPU runs on `2e39535e` followed the same controller
+inputs from New Game with no card. After R105, the player selected
+Continue in R002 and cleared the R102 gate. In R103 the eighth opponent
+left at tick 49,820. The player still had 60 HP and had collected 500 G.
+The two bosses started with 621 HP each.
+
+| Tick / 步数 | Event / 事件 | Player / 玩家 | EM14 | EM15 |
+| ---: | --- | ---: | ---: | ---: |
+| 49,820 | Eight defeats / 八名对手退场 | 60 | 621 | 621 |
+| 50,903 | Before the hit / 冲击波命中前 | 10 | 562 | 461 |
+| 50,904 | Shared hit / 同时受击 | 10 | 482 | 381 |
+| 50,930 | Wall impact / 撞墙 | 10 | 472 | 371 |
+| 51,254 | Replay limit / 回放上限 | 10 | 472 | 371 |
+
+The two runs matched on 51,254 state records, 165,462 enemy records
+and all 66 audio waits. Shorter probes matched 13,106 state records
+and 76,151 enemy records. All 446 selected tests passed and the 11
+Windows builds were verified. The graphical replay below uses the
+earlier inputs. The new route has yet to clear the fight or verify
+rendering and audible playback.
+
+在 `2e39535e` 上，两次 Windows CPU 回放均从无记忆卡的新游戏开始，
+打通 R105，在 R002 选择“继续”，随后打开 R102 大门。进入 R103 后，
+第八名对手退场时玩家仍有 60 点生命，已经拾取 500 G。两名首领初始生命
+各为 621 点。冲击波各扣 80 点，撞墙再各扣 10 点。
+
+两次回放的 51,254 条游戏状态、165,462 条敌人记录和 66 次音频等待均吻合。
+分段验证另核对了 13,106 条游戏状态和 76,151 条敌人记录。
+446 项测试通过，11 个 Windows 构建已校验。下方图形验证对应较早的路线。
+新路线仍需打完这场战斗并验证画面和实际声音。
+
 <a id="opening-replay"></a>
 ## Eight R103 opponents defeated / R103 擂台八名对手退场
 

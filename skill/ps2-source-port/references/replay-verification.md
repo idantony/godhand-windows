@@ -1,5 +1,18 @@
 # Replay verification
 
+## Verify two actors reacting to the same event
+
+Capture both identities and the last positive HP before the event.
+Compare the projectile damage and the wall loss separately. An impact
+can leave the original attack power in the ledger while the HP delta
+includes both hits. Check both directions of the next body collision
+and verify the timer, owner, active motion and random cursor on return.
+
+For menu input, anchor the first directional pulse to the first
+selectable sample. Recovery can delay that sample while the choices
+look identical. Verify the confirmed action, highlighted slot and
+availability on replay before using the result as a new input prefix.
+
 ## Verify a finishing hit and its follow-up
 
 A doubled hit may leave the original attack power in the damage
