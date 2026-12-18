@@ -82,11 +82,16 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
  uint8_t hit[0x64];memcpy(hit,body->bytes,sizeof(hit));
  const uint32_t old_flags=word(p+0x15f4);
  entry->b.work->room=0x102;init->heat[0x10]=1;
- for(unsigned pose=0;pose<8;++pose)for(unsigned fault=0;fault<4;++fault){
-  const int triangle=pose==1;
+ for(unsigned pose=0;pose<11;++pose)for(unsigned fault=0;fault<4;++fault){
+  const int triangle=pose==1,r105=pose>=8,grab=pose==10;
   memcpy(e,saved,entry->object.view.size);*m=bound;
   if(pose>=2){
-   static const unsigned rows[]={0x2d0,0x2d8,0x12c,0x1ac,0x150,0x19c};
+   static const unsigned rows[]={0x2d0,0x2d8,0x12c,0x1ac,0x150,0x19c,0x12c,0x19c,0x50c};
+   if(r105){
+    entry->b.work->room=0x105;entry->request.entry_number=e[0x640]=0;
+    entry->request.appearance=e[0x1650]=0;
+    memcpy(e+0x17ac,&(uint32_t){79},4);memcpy(e+0x17b4,&(uint32_t){5},4);
+   }
    const uint8_t *front=entry->resource.bytes+rows[pose-2];
    bind=(gh_actor_motion_call){0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,pose>=4?10:2,0,1)&&
@@ -96,14 +101,14 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
   memcpy(body->bytes,hit,sizeof(hit));memcpy(p+0x15f4,&(uint32_t){fault==1?0:16},4);
   memcpy(e+0x548,&(uint32_t){0x004a004a},4);e[0x622]=0;e[0x17bf]=0;
   if(pose>=4){
-   memcpy(e+0x2f4,&(uint32_t){0x11500},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
-   static const unsigned motion[]={0x194b40,0x1a98c0,0x19a500,0x1a8280};
-   static const unsigned seq[]={0x195dc0,0x1ab340,0x19bcc0,0x1a9680};
+   memcpy(e+0x2f4,&(uint32_t){grab?0x14b00:0x11500},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+   static const unsigned motion[]={0x194b40,0x1a98c0,0x19a500,0x1a8280,0x194b40,0x1a8280,0x23edc0};
+   static const unsigned seq[]={0x195dc0,0x1ab340,0x19bcc0,0x1a9680,0x195dc0,0x1a9680,0x240c40};
    CHECK(m->motion.offset==motion[pose-4]&&m->sequence_offset==seq[pose-4]);
   }
-  float frame=pose==7?15:pose>=4?0:4;
+  float frame=grab?5:pose==9?13:pose==8?2:pose==7?15:pose>=4?0:4;
   memcpy(e+0x430,&frame,4);
-  const unsigned expected_flags=pose==6?0x880:pose==4||pose==7?0x800:0;
+  const unsigned expected_flags=pose==6?0x880:pose==4||(pose>=7&&!grab)?0x800:0;
   /* 19C frame 15 publishes CORE131 before the SEQ intervals. */
   close_sample_cue cue={.actor=m->b.model};
   const gh_motion_sound_consumer sound=m->b.sound;void *context=m->b.sound_context;
@@ -151,7 +156,7 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
    const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
    if(!fault&&status)fprintf(stderr,"idle Heat raw%u attempt%u pc%08X phase%u hp%u\n",raw,attempt,pc,call.phase,death_half(e+0x54a));
    if(fault){
-    CHECK(status&&pc==(triangle?0x20a178:0x20cd00)&&death_half(e+0x54a)==(triangle?74:hp)&&
+    CHECK(status&&pc==((triangle||r105)?0x20a178:0x20cd00)&&death_half(e+0x54a)==((triangle||r105)?74:hp)&&
           !memcmp(&initial,&init->random,sizeof(initial)));
    }else{
     CHECK(!status&&!pc&&call.phase==5&&call.reacted&&word(e+0x2f4)==(triangle?0x101u:1u)&&
@@ -159,7 +164,20 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
           !memcmp(&expected,&init->random,sizeof(expected)));
    }
   }
+  if(r105&&!fault){
+   memset(e+0x5b4,0,4);
+   m->original_call.candidate_offset+=4;
+   CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(e+0x5b4));
+   m->original_call.candidate_offset-=4;
+   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==10&&
+         !memcmp(&expected,&init->random,sizeof(expected)));
+   for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   call.phase=9;
+   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
+         !call.impact.bank&&call.impact.index==0x40&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
  }
+ entry->b.work->room=0x102;
  /* A final Square on either short recoil clamps HP before 271810.
   * Validate power, reaction and the three impact draws on replay. */
  for(unsigned side=0;side<2;++side){

@@ -2849,10 +2849,10 @@ int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint
 /* 20CD00 consumes the completed MD0 attack interval. It checks
  * the same ordinary SEQ mask before the Heat and normal branches.
  * The attack row, trigger list and invocation all belong to this MD0. */
-static int em00_square_attack_sample(const gh_actor_motion *m,const uint8_t *p)
+static int em00_square_attack_sample(const gh_actor_motion *m,const uint8_t *p,int retained)
 {
  const unsigned flags=half(p+0x3ac);
- return word(p+0x2f4)==0x11500u&&word(p+0x16d0)==0x04200002u&&
+ return word(p+0x2f4)==(retained?1u:0x11500u)&&word(p+0x16d0)==0x04200002u&&
     word(p+0x16d4)==0x08000400u&&!m->flags&&!(flags&~0x8c0u)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
     md0_attack_sample(m,p,0x11500u,0,flags);
@@ -2871,7 +2871,7 @@ static int em00_heat_swing_sample(const gh_actor_motion *m,const uint8_t *p)
 /* 20CD00 and 20D398 see the same published body and completed motion
  * sample. With Heat active and 16D4 bit26 clear, both return before
  * their optional rolls. The earlier 20CAC8 draw still belongs to Take. */
-static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
+static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect,int incoming)
 {
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *player=NULL;
@@ -2884,10 +2884,14 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
  const unsigned behavior=word(p+0x16d0),action=word(p+0x2f4);
- const int attack=effect==7&&em00_square_attack_sample(m,p);
+ /* 208F34 still sees the issued swing after Take changes the state. */
+ const int retained=!incoming&&action==1&&enemy->entry.b.work->room==0x105;
+ const int attack=effect==7&&em00_square_attack_sample(m,p,retained);
+ const int grab=effect==7&&(action==0x14b00u||retained)&&behavior==0x04200002u&&
+    word(p+0x16d4)==0x08000400u&&md0_grab_windup(m,p);
  const int swing=effect==0x12&&behavior==0x04200002u&&
     word(p+0x16d4)==0x08000400u&&em00_heat_swing_sample(m,p);
- if(!attack&&!swing&&word(p+0x16d4)!=0x08000000u)return 0;
+ if(!attack&&!grab&&!swing&&word(p+0x16d4)!=0x08000000u)return 0;
  const int idle=behavior==0x04200402u&&arena_motion_sample(m,p,0x98,10,0,0);
  const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
  if(effect==7){
@@ -2895,9 +2899,13 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
      * strike can arrive with that C1 still live. */
     const int recoil=behavior==0x04200002u&&
         (arena_motion_sample(m,p,0x2d0,2,0,0)||arena_motion_sample(m,p,0x2d8,2,0,0));
-    if(word(p+0x17b4)!=power||!(((power==3||power==4)&&program==100)||(power==6&&program==10)))return 0;
+    if(!(((power==3||power==4)&&program==100)||(power==6&&program==10)))return 0;
+    /* Before 20A4CC, +17AC and +17B4 can still belong to the pulse.
+     * The same sampled swing must survive the debit and the CD00 test. */
+    if(incoming)return (attack||grab)&&hp>power*2&&hp<=half(p+0x548);
+    if(word(p+0x17b4)!=power)return 0;
     if(action==2)return recoil&&!hp&&prior&&prior<=power*2&&prior<=half(p+0x548);
-    return ((idle&&action==0x10000u)||(recoil&&action==0x10001u)||attack)&&hp&&prior==hp+power*2;
+    return ((idle&&action==0x10000u)||(recoil&&action==0x10001u)||attack||grab)&&hp&&prior==hp+power*2;
  }
  if(effect!=0x12||power!=12||program!=10)return 0;
  /* 20A524 replaces the pre-lethal HP with zero on a grounded
@@ -2911,6 +2919,11 @@ static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16
  if((!idle&&!recoil&&!swing)||word(p+0x17b4)!=12)return 0;
  if(action==0x101u)return hp&&prior==hp+24;
  return recoil&&action==0x701u&&!hp&&prior&&prior<=24&&prior<=half(p+0x548);
+}
+
+static int em00_heat_contact(const gh_enemy_actor *enemy,const uint8_t *p,uint16_t effect)
+{
+ return em00_heat_sample(enemy,p,effect,0);
 }
 
 /* 211F1C binds 98/9C throughout EM00 idle. The empty SEQ interval
@@ -2939,7 +2952,7 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
     if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,action==0x30000u?0xb0:0x98,10,0,0);
     if(half(p+0x3ac)==0x50)return !m->flags&&m->sequence_time<m->motion.frames&&
         arena_motion_sample(m,p,0x144,10,5,0x50);
-    return em00_square_attack_sample(m,p);
+    return em00_square_attack_sample(m,p,0);
 }
 
 /* 24DA80's MD0 0101 recovery retains the 2E0/2E8 sample until
@@ -7893,7 +7906,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         p[0x17bd]==1&&(word(p+0x16d0)&0x2000u)&&!(word(p+0x16d0)&0x804020u)&&
         word(p+0x16d4)==0x08000000u&&p[0x17bc]==1&&!body->state->heat[0x10]&&
         !word(player->bytes+0x5fc);
-    const int ordinary_punch = room_unarmed_punch(enemy,p,effect)||registered_em00_square_owner(enemy,p,effect)||
+    const int heated_swing=effect==7&&rank==2&&dependency==0x200&&enemy->entry.b.work&&
+        enemy->entry.b.work->room==0x105&&body->state->heat[0x10]==1&&
+        em00_heat_sample(enemy,p,effect,call->phase<2);
+    const int ordinary_punch = heated_swing||room_unarmed_punch(enemy,p,effect)||registered_em00_square_owner(enemy,p,effect)||
         registered_em02_combo_square(enemy,p,effect,rank,call->phase==3||call->phase==4);
     const int side_em0f=dependency==0x20f&&r101_side_arena_punch(enemy,p,effect);
     /* 20CC04 rejects Give12 without a selector-1 roll. 432304
@@ -9560,7 +9576,9 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
          gh_enemy_md2_heat_reaction(enemy,amplified_source)||
          (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
     const int balcony_square=effect==7&&gh_enemy_balcony_strike_post(enemy,amplified_source);
-    const int r105_square=effect==7&&(r105_combo_square(enemy,p,body,amplified_source,R105_DAMAGE)||
+    const int r105_square=effect==7&&((word(p+0x2f4)==1u&&enemy->entry.b.work->room==0x105&&
+        registered_heat_square_post(enemy,amplified_source)&&em00_heat_contact(enemy,p,7))||
+        r105_combo_square(enemy,p,body,amplified_source,R105_DAMAGE)||
         r105_expired_counter_take(enemy,p,body,amplified_source,1));
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !balcony_square && !body_collateral &&
          !registered_em02_combo_post(enemy,p,effect) && word(p + 0x564) != 0x20a && !r100_stamp19(enemy, p) &&
