@@ -128,7 +128,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
 enum { CASE_6B=0x6b, CASE_INDIRECT=0x100, CASE_MIRROR=0x200, CASE_OBSCURED=0x400, CASE_RANK2=0x800, CASE_DIM=0x1000, CASE_PLACED=0x2000, CASE_HEAT=0x4000, CASE_MD2_FIFTH=0x8000, CASE_EXHAUST=0x10000, CASE_REINFORCEMENT=0x20000, CASE_RANK3=0x40000, CASE_STREET=0x80000, CASE_ACTIVATION=0x100000 };
 typedef struct { unsigned row,frame,power,counter; } r105_contact_case;
-static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,
+static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_state *room,const gh_bundle *bundle,
  const uint8_t *elf,size_t elfBytes,r105_contact_case contact)
 {
  const int activation=(contact.counter&CASE_ACTIVATION)!=0;
@@ -2531,6 +2531,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&pc==0x157c18);
   m->original_call.flags^=2;
   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+  const gh_effect_create_bindings fx={.work=b->entry.work,.random=&b->entry.init->random,.atan_coeff=b->atan_coeff};
+  C(!verify_registered_ground_retirement(disc,bundle,enemy,&player,&fx,elf,elfBytes));
   puts("PASS R105 lethal stun punch, one death selection across voice retries and bound death sample");
   goto release_contact;
  }

@@ -1,3 +1,8 @@
+static uint32_t ground_retirement_clock(void *context)
+{
+ uint32_t *clock=context;
+ return (*clock)++;
+}
 typedef struct {unsigned packets,retries;int reject;} registered_ground_packets;
 static gh_effect_status registered_ground_emit(void *opaque,const gh_effect_trans_packet *packet)
 {
@@ -21,6 +26,8 @@ static int verify_registered_ground_retirement(gh_disc *disc,const gh_bundle *ro
  size_t core_bytes;uint8_t *core=load(disc,"etc/core.dat",&core_bytes);
  gh_game_effects *owner=calloc(1,sizeof(*owner));uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
  CHECK(core&&owner&&esp&&emit&&!gh_game_effects_initialize_00305a68(owner,esp,0x100180,emit,0x26060,core,core_bytes,room));
+ gh_game_effects *previous=enemy->entry.b.effects;
+ enemy->entry.b.effects=owner;
  gh_effect_create_bindings producer=*source;
  producer.model=model;producer.storage=(gh_effect_release_bindings){.effects=owner,.esp=esp,.emitters=emit,.esp_bytes=0x100180,.emitter_bytes=0x26060};
  memcpy(actor+0x2f4,&(uint32_t){0x00020202},4);memset(actor+0x54a,0,2);
@@ -36,11 +43,13 @@ static int verify_registered_ground_retirement(gh_disc *disc,const gh_bundle *ro
  gh_effects_frame_globals globals={0};gh_game_scene_aux profile={0};uint32_t clock=0,pc=0;
  CHECK(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size));
  const gh_effects_frame_bindings update={.storage=producer.storage,.work=source->work,.init=init,
-   .current_player=player,.globals=&globals,.profile=&profile,.clock=stamp19_effect_clock,
+   .current_player=player,.globals=&globals,.profile=&profile,.clock=ground_retirement_clock,
    .clock_context=&clock,.atan_coeff=source->atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=enemy->b.actors};
  gh_game_effects_frame frame={0};unsigned age=0;
  for(;age<120;age++){
-  CHECK(!gh_game_effects_frame_update_0030f228(&frame,&update));
+  const gh_effect_status status=gh_game_effects_frame_update_0030f228(&frame,&update);
+  if(status)fprintf(stderr,"ground effect age%u status%d pc%X stage%u\n",age,status,frame.frontier,frame.stage);
+  CHECK(!status);
   if(!(word(emit+0x26000+(create.slot>>5)*4)&(0x80000000u>>(create.slot&31))))break;
  }
  CHECK(age<120);unsigned slots[1024],live=0;
@@ -59,13 +68,14 @@ static int verify_registered_ground_retirement(gh_disc *disc,const gh_bundle *ro
  memcpy(actor+0x2f4,&(uint32_t){0x00040202},4);memcpy(actor+0x250,&(uint32_t){0xe0210020},4);
  enemy->entry.published=0;CHECK(!gh_enemy_entry_model_is_registered(model));
  const gh_game_mt retained_random=init->random;
- if(word(actor+0x564)==0x20a){
+ const uint32_t runtime=word(actor+0x564);
+ if(runtime==0x20a||runtime==0x227){
   /* A slot reused with a different dependency is not the original owner. */
   memcpy(actor+0x564,&(uint32_t){0x200},4);
   int borrowed=0;CHECK(!gh_effect_create_prepare_actor_retirement(owner,&enemy->entry.object.view)&&
     !gh_effect_create_actor_has_live_refs(owner,&enemy->entry.object.view,&borrowed)&&borrowed&&
     !memcmp(&retained_random,&init->random,sizeof(retained_random)));
-  memcpy(actor+0x564,&(uint32_t){0x20a},4);
+  memcpy(actor+0x564,&runtime,4);
  }
  for(unsigned bad=0;bad<3;bad++){
   const unsigned offset=bad==0?4:bad==1?0x120:0x11c;uint32_t prior[1024];
@@ -113,6 +123,7 @@ static int verify_registered_ground_retirement(gh_disc *disc,const gh_bundle *ro
   if(!remaining)break;
  }
  CHECK(age<160&&pending&&hidden&&packets.packets&&packets.retries==1&&!memcmp(&retained_random,&init->random,sizeof(retained_random)));
+ enemy->entry.b.effects=previous;
  gh_stage_textures_destroy(textures);gh_effect_create_forget_on_owner_destroy(owner);
  free(before);free(owner);free(esp);free(emit);free(core);
  memcpy(actor,saved,sizeof(saved));model->native_identity=identity;enemy->entry.published=published;init->random=random;

@@ -5486,6 +5486,21 @@ int gh_effect_esp08_screen_row(gh_effect_view row)
  return gh_effect_r003_esp08_row(row)||gh_effect_esp08_grid_row(row);
 }
 
+/* An exchanged MD0 keeps the factory's EM00 resource. The selector
+ * compared at actor teardown is the live EM27 dependency instead. */
+static uint16_t ground_sprite_dependency(const gh_effect_emitter_view *source)
+{
+ const gh_actor_model *model=source->model;
+ const gh_title_player_view *actor=source->actor;
+ if(!actor||actor!=source->selector)return 0;
+ if(gh_enemy_entry_model_is_r105_em27(model)&&actor==&model->enemy_entry->object.view&&
+    gh_enemy_entry_has_exchange_item(model->enemy_entry)&&w(actor->bytes+0x564)==0x227)return 0x227;
+ if(registered_enemy_effect_owner(model,actor,0x20a,2,0xac4)||
+    (gh_enemy_entry_model_is_default_counter(model)&&registered_enemy_resource_owner(model,actor)))
+  return (uint16_t)model->enemy_entry->request.dependency_kind;
+ return 0;
+}
+
 static int ev1a_esp08_emitter_bound(const gh_game_effects *e,const gh_effect_emitter_view *source)
 {
  const uint32_t tag=w(source->payload+0x18c);
@@ -5658,10 +5673,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
   .r100_stamp20_death=(uint8_t)(death_ground&&source.model&&source.model->work&&source.model->work->room==0x100&&r100_stamp20_dead_actor(source.actor)),
   /* 58:02 can survive manager unlink and reuse of its emitter slot.
    * Capture the registered dependency while the source is still live. */
-  .ground_dependency=(uint16_t)(death_ground&&source.actor==source.selector&&
-    (registered_enemy_effect_owner(source.model,source.actor,0x20a,2,0xac4)||
-     (gh_enemy_entry_model_is_default_counter(source.model)&&registered_enemy_resource_owner(source.model,source.actor)))?
-    source.model->enemy_entry->request.dependency_kind:0),
+  .ground_dependency=death_ground?ground_sprite_dependency(&source):0,
   .knockdown=(uint8_t)(knock||death_ground),
   .player_attachment=(uint8_t)(player_attachment||player_heat_root),
   .heat_model=e->native->slots[source_slot].provider_model,
@@ -6860,7 +6872,8 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
  const int md2_ground=actor->size>=0x1651&&w(actor->bytes+0x564)==0x20a;
  const int registered_ground=actor->size>=0x1651&&actor->original_vtable214==0x4479c8&&
     (w(actor->bytes+0x2fc)>>16)==0x202&&
-    (md2_ground||(w(actor->bytes+0x564)>=0x200&&w(actor->bytes+0x564)<=0x203))&&
+    (md2_ground||(w(actor->bytes+0x564)==0x227&&h(actor->bytes+0x640)==2&&!actor->bytes[0x1650]&&
+      w(actor->bytes+0x2f4)==0x40202)||(w(actor->bytes+0x564)>=0x200&&w(actor->bytes+0x564)<=0x203))&&
     !(w(actor->bytes+0x548)>>16)&&actor->bytes[0x2f4]==2;
  const int legacy=opening||r102_ground||em03_retained||side_ground;
  if((!legacy&&!registered_ground)||(w(actor->bytes+0x250)&0xa0008000u)!=0xa0000000u)

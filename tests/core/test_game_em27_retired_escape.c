@@ -1,6 +1,10 @@
 #include "game_enemy_retire.h"
 #include "game_om_initialize.h"
 #include "game_effects_frame.h"
+#include "game_camera_projection.h"
+#include "game_effects_trans.h"
+#include "game_effect_node.h"
+#include "game_esp14.h"
 #include "game_player_frame.h"
 #include "game_player_attack_hitarea.h"
 #include "game_hitarea_frame.h"
@@ -145,6 +149,7 @@ static gh_actor_motion_status turn_release(void *context,const gh_title_player_v
 }
 #define CHECK C
 #include "registered_unarmed_take_fixture.inc"
+#include "registered_ground_retirement_fixture.inc"
 #include "linked_voice_test.inc"
 #include "linked_sequence_capture.inc"
 #include "registered_reaction_voice_rig.inc"
@@ -1043,7 +1048,8 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  uint8_t state=0;
  float rate=1;
  C(!gh_game_init_002a5b18(init,&work,&state,&rate,save));
- rate=1;
+ /* Scaled 58:02 emitter clocks read Work+574 directly. */
+ work.canonical_rate574=rate=1;
  gh_id_state*ids=calloc(1,sizeof(*ids));
  C(ids&&!gh_id_system_init_002acc70(ids,&idd));
  gh_id_runtime*runtime;
@@ -1102,7 +1108,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
    C(core&&particles&&emitters&&b.entry.effects&&
      !gh_game_effects_initialize_00305a68(b.entry.effects,particles,0x100180,emitters,0x26060,core,bytes,&roomBundle));
   }
-  if(contact.row)check_r105_combo(disc,&b,&room,elf,elfBytes,contact);
+  if(contact.row)check_r105_combo(disc,&b,&room,&roomBundle,elf,elfBytes,contact);
   else check_r105_em03_recovery(&b,&room,elf,elfBytes);
   free(b.entry.effects);free(core);free(emitters);free(particles);
  }else{
