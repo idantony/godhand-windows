@@ -139,14 +139,16 @@ static gh_actor_motion_status choose_after_knockdown_00274fe8(gh_enemy202_move *
 /* A zero-HP Give12 on the already-issued landed death clip still calls
  * 24C0F0/253DE8. Take preserved zero in17AC, so a nonzero saved-HP test is
  * inappropriate here. Authenticate that exact prior C1 and published source;
- * 253F14 then opens the ordinary ABC/AC0 row, not a synthetic death shortcut. */
+ * 253F14/254090 then open ABC/AC4. Heat may have crossed a rank
+ * boundary during Take, so use the outgoing B3C/B44 and its own side. */
 static int registered_md2_zero_hp_restart(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
     s->runtime.motion!=&s->enemy->motion.motion||
     !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
     !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
-    half(p+0x2f4)!=0x0701||p[0x2f6]||p[0x2f7]||p[0x17c3]||
+    half(p+0x2f4)!=0x0701||p[0x2f6]||p[0x2f7]||p[0x17c3]>1||
+    (p[0x17c3]&&(!s->runtime.entry->b.work||!r102_gate_em0a(s->runtime.entry->b.work,p)))||
     half(p+0x54a)||word(p+0x17ac)||word(p+0x17b4)!=12||
     (half(p+0x3ac)&0x12cu)!=8||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
@@ -163,7 +165,8 @@ static int registered_md2_zero_hp_restart(const gh_enemy202_move *s,const uint8_
     c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
     c->resource==r->bytes&&c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
     c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&!m->start_frame_bits&&
-    c->blend_frames==5&&m->blend_frames==5&&!c->flags&&!m->flags&&
+    c->blend_frames==5&&m->blend_frames==5&&c->flags==2u*p[0x17c3]&&m->flags==c->flags&&
+    (!p[0x17c3]||completed_interval_sample(m,p,1))&&
     !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }
 
@@ -187,7 +190,7 @@ static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *
  const int prior=grounded?
     (bound_recovery_row(s,mirror?0xac4:0xabc)&&completed_registered_motion_call(s,0,5,2u*mirror)):
     (((bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8))&&completed_registered_motion_call(s,0,2,2u*mirror))||
-     (!mirror&&bound_recovery_row(s,0xadc)&&completed_registered_motion_call(s,0,3,0)));
+     ((!mirror||gate_md2_recovery(s,p))&&bound_recovery_row(s,0xadc)&&completed_registered_motion_call(s,0,3,2u*mirror)));
  return prior&&!m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
     !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known&&
     !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
@@ -210,7 +213,10 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         const int street=owner->b.work->room==0x105&&heat_category(s)==2&&
             (p[0x2f6]||(positive_hp(p)?registered_md2_stunned_fall(s,p):
              gh_enemy_r105_md2_interrupted_melee(s->enemy)));
-        if(!north&&!street)return 0;
+        const int gate=gate_md2_recovery(s,p)&&(p[0x2f6]||registered_md2_stunned_fall(s,p)||
+            (word(p+0x17b4)==24&&half(p+0x3ac)==0x900&&bound_recovery_row(s,0x8fc)&&
+             completed_registered_motion_call(s,0,3,2)&&completed_interval_sample(s->runtime.motion,p,4)));
+        if(!north&&!street&&!gate&&!registered_md2_zero_hp_restart(s,p))return 0;
     }
     const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
     const uint8_t *front=elf_span(s->elf,s->elf_bytes,0x440314,4);
@@ -229,7 +235,8 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             (saved||registered_md2_zero_hp_restart(s,p));
         const int rise=positive_hp(p)&&power==12&&saved==half(p+0x54a)+12u&&
             saved<=half(p+0x548)&&heat_category(s)==2&&gh_enemy_r105_md2_grounded_getup(s->enemy);
-        return (amplified||lethal||rise||registered_md2_stunned_fall(s,p))&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
+        return (amplified||lethal||rise||gate_md2_retake(s,p,0x218,12)||
+            registered_md2_stunned_fall(s,p))&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
             !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
     }
     const gh_actor_motion *motion=s->runtime.motion;
@@ -1349,13 +1356,13 @@ static int registered_md2_stun_motion(const gh_enemy202_move *s,const uint8_t *p
     s->runtime.motion->b.borrowed_resource_snapshot_known||half(p+0x2f4)!=0x0f01||p[0x2f7]||
     !isfinite(number(word(p+0x17cc)))||!isfinite(number(word(p+0x600)))||
     !isfinite(number(word(p+0x5a8)))||!(number(word(p+0x5a8))>0))return 0;
- const unsigned phase=p[0x2f6];
+ const unsigned phase=p[0x2f6],flags=2u*p[0x17c3];
  if(!phase)return (number(word(p+0x17cc))>0)&&(word(p+0x16d0)&0x80u)&&
-    completed_registered_motion_call(s,0,2,0)&&
+    completed_registered_motion_call(s,0,2,flags)&&
     (bound_recovery_row(s,0x9b0)||bound_recovery_row(s,0x9b8)||bound_recovery_row(s,0x9c0)||
      bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
- if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0xadc);
- return phase==9&&completed_registered_motion_call(s,0,10,0)&&bound_recovery_row(s,0x828);
+ if(phase==1||phase==8)return completed_registered_motion_call(s,0,3,flags)&&bound_recovery_row(s,0xadc);
+ return phase==9&&completed_registered_motion_call(s,0,10,flags)&&bound_recovery_row(s,0x828);
 }
 
 /* 257DA4 takes the 270C78 stun exit when the 358 get-up ends with

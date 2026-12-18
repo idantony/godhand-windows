@@ -14,6 +14,78 @@
 #include "registered_md2_stun_move_fixture.inc"
 #include "registered_md2_square_first_frame_fixture.inc"
 #include "md2_zero_impulse_counter_triangle_fixture.inc"
+/* Keep the factory actor and the published PL00 Give12. Bind each
+ * issued attack and ask the original Step to sample its actual SEQ. */
+static int check_gate_md2_interruption(gh_enemy_actor *enemy,gh_game_title_player *player)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_model *model=&entry->initialize.model.model;
+ gh_game_init_state *init=entry->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const gh_actor_motion original=*m;
+ const gh_actor_model old_model=*model;
+ const gh_game_mt random=init->random;
+ const uint8_t *r=entry->resource.bytes;
+ gh_hitarea_object *body=&enemy->hitareas.units[0];
+ uint8_t *p=entry->object.view.bytes,packet[0x64],heat[sizeof(init->heat)];
+ const size_t bytes=entry->object.view.size;
+ uint8_t *saved=malloc(bytes),*parts=malloc(0x220u*model->parts_allocated);
+ CHECK(saved&&parts&&body->size>=sizeof(packet)&&entry->resource.file_extent>=0xc64);
+ memcpy(saved,p,bytes);memcpy(packet,body->bytes,sizeof(packet));memcpy(heat,init->heat,sizeof(heat));
+ for(unsigned i=0;i<model->parts_allocated;i++)memcpy(parts+0x220*i,model->parts[i].bytes,0x220);
+ static const struct {unsigned row,state,blend,mirror,seq;float t;} cases[]={
+  {0x8e4,0x1500,10,0,0x8900,15},{0x8e4,0x1500,10,0,0x900,22},
+  {0x8e4,0x1500,10,0,0x4900,26},{0xc5c,0x4b00,10,0,0x900,27},
+  {0x8fc,0x4400,3,1,0x900,13}
+ };
+ for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
+  const unsigned row=cases[i].row;
+  *m=original;*model=old_model;memcpy(p,saved,bytes);memcpy(body->bytes,packet,sizeof(packet));
+  memcpy(init->heat,heat,sizeof(heat));init->random=random;
+  registered_md2_getup_release release={.actor=&model->root};
+  m->b.effect=registered_md2_getup_release_probe;m->b.context=&release;
+  memcpy(p+0x2f4,&cases[i].state,4);p[0x17c3]=(uint8_t)cases[i].mirror;
+  memcpy(p+0x16d0,&(uint32_t){row==0xc5c?0x04a00002:0x04200002},4);
+  gh_actor_motion_call call={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(r+row),word(r+row+4),
+        0,cases[i].blend,2*cases[i].mirror,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+  p[0x2f6]=1;memcpy(p+0x430,&cases[i].t,4);
+  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+  int ended=0;uint32_t pc=0;
+  const gh_actor_motion_status step=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+  if(step||death_half(p+0x3ac)!=cases[i].seq||m->sequence_time!=cases[i].t)
+   fprintf(stderr,"gate MD2 row %X time %.2f step%u pc%08X sample%.2f flags%04X\n",
+      row,(double)cases[i].t,step,pc,(double)m->sequence_time,death_half(p+0x3ac));
+  CHECK(!step&&!ended&&death_half(p+0x3ac)==cases[i].seq&&m->sequence_time==cases[i].t);
+  const gh_actor_motion active=*m;
+  for(int bad=4;bad>=0;--bad){
+   *m=active;memcpy(p+0x41c,&m->sequence_time,4);
+   if(bad==1)m->original_call.candidate_offset+=4;
+   if(bad==2){m->sequence_time=0;memcpy(p+0x41c,&m->sequence_time,4);}
+   if(bad==3)p[0x41c]^=1;
+   gh_enemy202_hit_call hit={0};
+   if(bad==4)p[0x17c3]^=1;
+   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,2,&pc);
+   if(bad==4)p[0x17c3]^=1;
+   if(bad){
+    CHECK(status&&!hit.phase&&!hit.reacted&&death_half(p+0x54a)==124&&
+      !memcmp(&random,&init->random,sizeof(random))&&!memcmp(heat,init->heat,sizeof(heat)));
+   }else{
+    if(status)fprintf(stderr,"gate MD2 row %X pc%08X phase%u\n",row,pc,hit.phase);
+    CHECK(!status&&hit.reacted&&hit.phase==5&&death_half(p+0x54a)==100&&word(p+0x17b4)==24&&
+       word(p+0x17ac)==124&&word(p+0x2f4)==0x701&&word(init->heat+4)==0x40c00000);
+    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player->view,2,&pc)&&death_half(p+0x54a)==100&&
+       !memcmp(&random,&init->random,sizeof(random)));
+   }
+  }
+ }
+ *m=original;*model=old_model;memcpy(p,saved,bytes);memcpy(body->bytes,packet,sizeof(packet));
+ for(unsigned i=0;i<model->parts_allocated;i++)memcpy(model->parts[i].bytes,parts+0x220*i,0x220);
+ memcpy(init->heat,heat,sizeof(heat));init->random=random;free(parts);free(saved);
+ puts("PASS gate MD2 sampled interruption, three attacks, five intervals and stable retries");
+ return 0;
+}
+
 static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
  gh_game_title_player *player,const gh_hitarea_object give[5],gh_hitarea_frame *ledger,
  const gh_hitarea_frame_bindings *lb,const uint8_t *elf,size_t elf_size,const gh_room_state *room_state,unsigned r100,
@@ -134,6 +206,7 @@ static int check_md2_amplified_profile(const gh_enemy_actor_bindings *bindings,
    memset(e+0x770,0,4);memset(e+0x1734,0,4);memset(e+0x1740,0,4);memset(e+0x17cc,0,4);
    memset(e+0x17b9,0,4);e[0x17bb]=e[0x17bd]=1;memset(e+0x17a4,0,8);memset(e+0x5b4,0,4);
    memcpy(e+0x760,&(float){.25f},4);memset(init->enemies+0x514,0,4);
+   if(!test&&!r100&&!square)CHECK(!check_gate_md2_interruption(enemy,player));
    if(test==2)enemy->entry.published=0;
    if(test==3)enemy->entry.handle++;
    if(test==4)enemy->motion.motion.b.resource=NULL;

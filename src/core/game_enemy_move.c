@@ -2035,6 +2035,35 @@ static int completed_fall_sample(const gh_actor_motion *motion,const uint8_t *ac
  return completed_interval_sample(motion,actor,3);
 }
 
+/* A zero-HP fall continues on the actor's own row after the collision
+ * ledger has expired. Its phase-zero entry still needs the PL00 Take. */
+static int gate_md2_recovery(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_entry *e=s->runtime.entry;
+ const gh_actor_motion *m=s->runtime.motion;
+ return s->enemy&&e==&s->enemy->entry&&e->b.work&&r102_gate_em0a(e->b.work,p)&&
+    charge_owner_00224090(e,p)&&e->request.entry_number==2&&e->request.appearance==5&&
+    m==&s->enemy->motion.motion&&m->b.model==&e->initialize.model.model&&m->b.model->motion_owner==m&&
+    m->b.work==e->b.work&&m->b.resource_bytes>=0xb3c&&!invalid_registered_motion_witness(s)&&
+    gh_actor_motion_registered_em0a_resource(&m->b)&&gh_enemy_entry_model_has_registered_resource(m->b.model)&&
+    p[0x17c3]<=1&&
+    ((positive_hp(p)&&heat_category(s)==2)||(word(p+0x2f4)==0x10701&&!half(p+0x54a)&&word(p+0x17b4)==12&&
+       word(p+0x17ac)<=12&&bound_recovery_row(s,p[0x17c3]?0xac4:0xabc)&&
+       completed_registered_motion_call(s,0,5,2u*p[0x17c3])));
+}
+
+/* 20B630 and 20DA18 keep the bound ABC through dispatch. Only the
+ * successful recovery branches restore the HP saved at 20A524. */
+static int gate_md2_retake(const gh_enemy202_move *s,const uint8_t *p,unsigned flags,unsigned debit)
+{
+ const gh_title_player_view *source=NULL;
+ return gate_md2_recovery(s,p)&&!p[0x17c3]&&word(p+0x17b4)==12&&
+    word(p+0x17ac)==half(p+0x54a)+debit&&word(p+0x17ac)<=half(p+0x548)&&
+    half(p+0x3ac)==flags&&bound_recovery_row(s,0xabc)&&completed_registered_motion_call(s,0,5,0)&&
+    completed_fall_sample(s->runtime.motion,p)&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
+    !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
+}
+
 /* 254344 consumes the landing trigger before the rank/selector roll.
  * On success 254414 enters 01/14 with ABC or AC4 still bound.
  * 20B630 can also restore HP while the same fall is grounded. */
@@ -2047,7 +2076,7 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
   * outgoing 253F14/254090 call to authenticate its own ABC/AC4. */
  const unsigned prior_flags=m->original_call.flags;
  const int north=s->runtime.entry->b.work->room==0x101&&s->runtime.entry->request.entry_number==20;
- if(p[0x17b8]!=1||(prior_flags&&(!north||prior_flags!=2))||
+ if(p[0x17b8]!=1||(prior_flags&&(prior_flags!=2||(!north&&!gate_md2_recovery(s,p))))||
     !bound_recovery_row(s,prior_flags?0xac4:0xabc)||
     !completed_registered_motion_call(s,0,5,prior_flags)||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_handle||
@@ -2097,9 +2126,14 @@ static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
     m->b.model->motion_owner==m&&m->b.work==e->b.work&&m->b.resource_bytes>=0xb3c&&
     !invalid_registered_motion_witness(s)&&gh_actor_motion_registered_em0a_resource(&m->b)&&
     gh_enemy_entry_model_has_registered_resource(m->b.model)&&positive_hp(p)&&p[0x17c3]<=1;
- if(!placed&&!arena_md2_recovery_actor(s,p,0xb3c))return 0;
+ const int gate=!placed&&gate_md2_recovery(s,p);
+ if(!placed&&!gate&&!arena_md2_recovery_actor(s,p,0xb3c))return 0;
  if(!tail){
   if(half(p+0x2f4)!=0x1401||p[0x2f6]>1||p[0x2f7])return 0;
+  if(!p[0x2f6]&&gate){
+     if(half(p+0x3ac)==0x218)return gate_md2_retake(s,p,0x218,0)&&arena_md2_fall_flip(s,p);
+     return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
+  }
   if(!p[0x2f6]&&placed&&e->b.work->room==0x101)
      return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
   if(!p[0x2f6])return arena_md2_fall_flip(s,p)||

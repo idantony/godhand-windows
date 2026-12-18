@@ -401,7 +401,11 @@ int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
  if(!motion)return 0;
  if(gh_actor_motion_bound_boss_air(motion)||gh_actor_motion_bound_card_air(motion))
     return motion->b.model->root.bytes[0x2f6]!=0;
- const int arena=registered_arena_md2_resource(&motion->b,0xa94);
+ const gh_actor_motion_bindings *b=&motion->b;
+ const int gate=b->work&&b->work->room==0x102&&gh_actor_motion_registered_em0a_resource(b)&&
+    gh_enemy_entry_model_has_registered_resource(b->model)&&half(b->model->root.bytes+0x640)==2&&
+    b->model->root.bytes[0x1650]==5&&!rd(b->model->root.bytes+0x16c4);
+ const int arena=gate||registered_arena_md2_resource(b,0xa94);
  if(!arena&&(!registered_unarmed_resource(&motion->b,0x200,0,0x5e0)||
     !gh_enemy_entry_model_has_registered_resource(motion->b.model)))return 0;
  const uint8_t *p=motion->b.model->root.bytes;

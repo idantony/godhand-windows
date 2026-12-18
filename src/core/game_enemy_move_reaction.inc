@@ -420,7 +420,8 @@ static int registered_md2_stun_resource(const gh_enemy202_move *s,const uint8_t 
 {
     return s->enemy&&s->runtime.entry==&s->enemy->entry&&
         s->runtime.motion==&s->enemy->motion.motion&&s->runtime.entry->object.view.bytes==p&&
-        registered_md2_stun_context_owner(s)&&positive_hp(p)&&!p[0x17c3]&&
+        registered_md2_stun_context_owner(s)&&positive_hp(p)&&
+        (!p[0x17c3]||(p[0x17c3]==1&&gate_md2_recovery(s,p)))&&
         !word(p+0x6ec)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
         !s->enemy->timers.room_weapon_stage;
 }

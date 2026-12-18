@@ -4176,6 +4176,8 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
  const int paired_md2=md2&&v->model->work&&v->model->work==v->model->enemy_entry->b.work&&
     v->model->enemy_entry->resource.file_extent>=0xacc&&
     (v->model->work->room==0x105||
+     (v->model->work->room==0x102&&v->model->enemy_entry->request.entry_number==2&&
+      v->model->enemy_entry->request.appearance==5)||
      (v->model->work->room==0x101&&v->model->enemy_entry->request.entry_number==20));
  if(!linked&&!md1&&!transformed&&!paired_md2&&(mirror||(!canonical&&!md2)))return 0;
  const gh_enemy_entry *entry=v->model->enemy_entry;

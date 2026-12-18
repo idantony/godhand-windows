@@ -1077,7 +1077,7 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
   * ranks take the 20B528 ground path and consume one 20B630 draw.
   * Check the completed sample before the rank-two lethal-only cases. */
  const int street_mirror=rank==2&&p[0x17c3]==1&&!body->state->heat[0x10]&&
-    enemy->entry.b.work&&enemy->entry.b.work->room==0x105;
+    enemy->entry.b.work&&(enemy->entry.b.work->room==0x105||r102_stamp2(enemy,p));
  if(state==0x0701&&word(p+0x2f4)==0x10701&&flags==0x218&&
     arena_motion_sample_flags(m,p,street_mirror?0xac4:0xabc,5,street_mirror?2:0,3,flags))
     return MD2_GROUNDED_FALL;
@@ -1090,7 +1090,9 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     if(state==0x0701)return arena_motion_sample_flags(m,p,street_mirror?0xac4:0xabc,
         5,street_mirror?2:0,3,4)?MD2_AIRBORNE:0;
     if(state!=0x0102)return 0;
-    return arena_motion_sample(m,p,0xb3c,5,1,8)||arena_motion_sample(m,p,0xb44,5,1,0x208)?MD2_LANDED:0;
+    const unsigned side=street_mirror&&r102_stamp2(enemy,p)?2u:0u;
+    return arena_motion_sample_flags(m,p,0xb3c,5,side,1,8)||
+       arena_motion_sample_flags(m,p,0xb44,5,side,1,0x208)?MD2_LANDED:0;
  }
  if(state==0x0d01&&m->blend_frames==10&&(flags==8||flags==0x208))
     return md2_getup_row(enemy)?MD2_GETUP:0;
@@ -3341,6 +3343,26 @@ static int md2_player_strike_contact(const gh_enemy_actor *enemy,
     registered_md2_player_contact(enemy,body,player);
 }
 
+/* 21A538, 231BB0 and 231AC0 retain the guard's issued attack. Test the
+ * sampled interval before 20A4CC and again after 20A574 writes power. */
+static int gate_md2_critical_sample(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+ const gh_title_player_view *player,int post)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!r102_em0a_player_contact(enemy,body,player)||!owned_reaction_invocation(enemy)||
+    word(p+0x16c4)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ const unsigned flags=half(p+0x3ac);
+ const uint32_t state=word(p+0x2f4);
+ if(!post&&state==0x14b00u)
+    return word(p+0x16d0)==0x04a00002u&&arena_motion_sample(m,p,0xc5c,10,4,0x900);
+ if(word(p+0x16d0)!=0x04200002u)return 0;
+ if(!post&&state==0x14400u)
+    return (m->flags==0||m->flags==2)&&arena_motion_sample_flags(m,p,0x8fc,3,m->flags,4,0x900);
+ return (post||state==0x11500u)&&(flags==0x8900||flags==0x900||flags==0x4900)&&
+    arena_motion_sample(m,p,0x8e4,10,7,flags);
+}
+
 static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player)
 {
@@ -3432,7 +3454,8 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
            word(p+0x16d0)!=0x04200002u||!half(p+0x54a))return 0;
     }else if(!md2_player_strike_contact(enemy,body,player))return 0;
     const unsigned sequence=half(p+0x3ac)&~0x8000u;
-    return (sequence==0x900||(effect==7&&sequence==0x901))&&word(p+0x17b4)==power*2&&
+    return (sequence==0x900||(effect==7&&sequence==0x901)||
+        (sequence==0x4900&&gate_md2_critical_sample(enemy,body,player,1)))&&word(p+0x17b4)==power*2&&
         word(p+0x17ac)==half(p+0x54a)+power*2&&
         word(p+0x2f4)==(effect==0x12?0x701u:0x101u);
 }
@@ -8581,7 +8604,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         p[0x17c3]<=1&&timed_motion->flags==2u*p[0x17c3]&&
         ((timed_motion->motion.frames==77&&arena_motion_sample_pair(timed_motion,p,0x8e4,0x8ec,10,0,7,0x8900))||
          (timed_motion->motion.frames==51&&arena_motion_sample_pair(timed_motion,p,0x8f0,0x8f8,10,timed_motion->flags,4,0x900)));
-    const int md2_amplified=north_timed||arena_heat_critical||arena_md2_amplified||
+    enum { amplified_power_ready = 16, stamp2_counter_cue = 18, stamp2_counter_reset = 19 };
+    const int gate_md2_amplified=rank==2&&dependency==0x20a&&r102_stamp2(enemy,p)&&
+        (md2_sequence&0x100u)&&(call->phase||!half(p+0x17ca))&&
+        (word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x14400u||word(p+0x2f4)==0x14b00u);
+    if(gate_md2_amplified&&(call->phase<=2||call->phase==amplified_power_ready)&&
+       (word(p+0x16d4)!=0x08000400u||!gate_md2_critical_sample(enemy,body,player,0)))
+        return guarded_damage_stop(frontier,0x20a4e8,"amplified_motion",__func__,
+            __LINE__,call,&enemy->entry,body,source,player,rank);
+    const int md2_amplified=gate_md2_amplified||north_timed||arena_heat_critical||arena_md2_amplified||
         (rank==2&&dependency==0x20a&&r105_md2_amplified_take(enemy,body,player))||
         (rank==1&&word(p+0x16d4)==0x08000400u&&
         ((effect==0x12&&word(p+0x2f4)==0x00011500u&&md2_sequence==0x900&&word(p+0x16d0)==0x04200002u&&
@@ -8656,7 +8687,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         }
         call->phase = 2;
     }
-    enum { amplified_power_ready = 16, stamp2_counter_cue = 18, stamp2_counter_reset = 19 };
     if (call->phase == 2 && (half(p + 0x3ac) & 0x100u)) {
         const int amplified_triangle = triangle && (r100_amplified_triangle_receiver(enemy,p) ||
             r103_first_wave_em00(enemy) || r103_arena_em0a(enemy,p) ||
@@ -8953,7 +8983,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((fall_motion->motion.offset==word(fall_resource->bytes+0xabc)&&
               fall_motion->sequence_offset==word(fall_resource->bytes+0xac0))||
              (enemy->entry.b.work&&((enemy->entry.b.work->room==0x101&&enemy->entry.request.entry_number==20)||
-              (enemy->entry.b.work->room==0x105&&rank==2&&!body->state->heat[0x10]))&&p[0x17c3]==1&&
+              ((enemy->entry.b.work->room==0x105||r102_stamp2(enemy,p))&&rank==2&&!body->state->heat[0x10]))&&
+              p[0x17c3]==1&&
               word(p+0x2f4)==0x10701&&owned_reaction_invocation(enemy)&&
               arena_motion_sample_flags(fall_motion,p,0xac4,5,2,3,4))));
         const int pickup_fall=effect==0x12&&falling&&registered_room363_fall_contact(enemy,p);

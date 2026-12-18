@@ -1198,7 +1198,7 @@ static int arena_md2_air_owner(const gh_enemy202_move *s,const uint8_t *p)
     const uint8_t *lift=elf_span(s->elf,s->elf_bytes,0x4413a4,4);
     const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x441594,4);
     return word(p+0x564)==0x20a&&lift&&word(lift)==0x255914&&land&&word(land)==0x255d10&&
-        arena_md2_recovery_actor(s,p,0xac4)&&
+        (arena_md2_recovery_actor(s,p,0xac4)||gate_md2_recovery(s,p))&&
         !m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_handle&&
         !m->b.borrowed_resource_pools&&!m->b.borrowed_resource_snapshot_known&&
         !word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x70c)&&!word(p+0x730)&&!word(p+0x738);
@@ -1296,6 +1296,7 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
     if(word(p+0x564)==0x20a){
         if(!arena_md2_air_owner(s,p))return 0;
         if(p[0x2f6])return gh_actor_motion_bound_em00_air_recovery(s->runtime.motion);
+        if(s->runtime.entry->b.work->room==0x102)return p[0x17b8]==1&&gate_md2_retake(s,p,4,0);
         return !p[0x17c3]&&p[0x17b8]==1&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)&&
             half(p+0x3ac)==4&&bound_recovery_row(s,0xabc)&&completed_registered_motion_call(s,0,5,0);
     }
