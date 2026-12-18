@@ -136,17 +136,33 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
    CHECK(gh_enemy202_move_00208be0(&recovery,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
      recovery.frontier==0x306200&&attempts==1&&recovery.substate67_motion.release_previous);
    init->random=random;
+  }
+  /* A second hit can also interrupt either rank of 235670. */
+  for(unsigned kind=0;kind<3;kind++){
+   unsigned attempts=0;
    *m=active;
    memcpy(p+0x570,&(uint16_t){65535},2);
+   memcpy(p+0x2f4,&(uint32_t){kind?0x4b00:0x6c00},4);
    gh_actor_motion_call before={0};
-   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&before,m,&m->b,word(r.bytes+0x3d4),
-     word(r.bytes+0x3d8),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&before)&&before.complete);
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&before,m,&m->b,word(r.bytes+(kind?0x7cc:0x3d4)),
+     word(r.bytes+(kind==2?0x7d4:kind?0x7d0:0x3d8)),0,10,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&before)&&before.complete);
    memcpy(p+0x2f4,&(uint32_t){0x7000},4);
    memcpy(p+0x548,&(uint32_t){0x004a004a},4);
    memcpy(p+0x17ac,&(uint32_t){74},4);memcpy(p+0x17b4,&(uint32_t){12},4);
    memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
-   memset(p+0x3ac,0,2);m->sequence_time=23;
-   memcpy(p+0x41c,&(float){23},4);memcpy(p+0x430,&(float){24},4);
+   memset(p+0x3ac,0,2);m->sequence_time=kind?11:23;
+   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
+   if(kind){
+    memcpy(p+0x2f4,&(uint32_t){0x14b00},4);
+    for(unsigned stale=0;stale<2;stale++){
+     gh_enemy202_move tail={.stage=10,.pending_ai_pc=0x234d30,.substate67_stage=180};
+     m->original_call.release_previous=!stale;
+     CHECK(gh_enemy202_move_00208be0(&tail,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
+       tail.frontier==(stale?0x26f1d8u:0x26ef60u)&&!memcmp(&init->random,&random,sizeof(random)));
+    }
+    memcpy(p+0x2f4,&(uint32_t){0x7000},4);
+   }
    memcpy(p+0x570,&(uint16_t){7},2);memcpy(p+0x574,&(uint32_t){2},4);
    m->b.effect=pause_md1_capture;m->b.context=&attempts;
    for(unsigned trial=0;trial<4;trial++){
@@ -155,7 +171,7 @@ static int check_r103_melee_followup(gh_enemy_ems *owner,gh_game_init_state *ini
     m->original_call.candidate_offset=m->sequence_offset+(trial==1);
     memcpy(p+0x17ac,&(uint32_t){trial==2?73:74},4);
     CHECK(gh_enemy202_move_00208be0(&counter,enemy,&player.view,entry->b.boot_elf,entry->b.boot_elf_bytes)&&
-      counter.frontier==(trial==3?0x306200u:0x23e6b0u)&&attempts==(trial==3?2u:1u)&&
+      counter.frontier==(trial==3?0x306200u:0x23e6b0u)&&attempts==(trial==3?1u:0u)&&
       !memcmp(&init->random,&random,sizeof(random)));
    }
    memcpy(p+0x570,&(uint16_t){65535},2);

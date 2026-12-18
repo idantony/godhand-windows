@@ -13813,24 +13813,38 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
            boss_counter_interrupted_motion(s,p,rank);
 }
 
-/* The original Take counter opens the dodge clip at sample two,
- * then chooses a fresh attack at its SEQ gate. */
+/* The two 235670 SEQ choices stay bound after a rank change. Check
+ * the motion and the published sample before 235D04 or a counter. */
+static int arena_rank_grab_sample(const gh_enemy202_move *s,const uint8_t *p,size_t row,unsigned frames)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ return p[0x17c3]<=1&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+    m->b.resource_bytes>=row+12&&m->motion.frames==frames&&
+    m->motion.offset==word(m->b.resource+row)&&
+    (m->sequence_offset==word(m->b.resource+row+4)||m->sequence_offset==word(m->b.resource+row+8))&&
+    completed_interval_sample(m,p,2);
+}
+
 /* 20D398 can refund Give12 during the 23D134 recovery. 23E7F0
  * still consumes the completed 6C row before replacing the motion. */
 static int md1_recovery_counter(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_actor_motion *m=s->runtime.motion;
  /* Arena EM03 takes the same 6C recovery on the shared EM04 model. */
- if((!registered_md1_walk_owner(s,p,0)&&!arena_unarmed_pair_owner(s,p,1))||
+ const int arena=arena_unarmed_pair_owner(s,p,1);
+ if((!registered_md1_walk_owner(s,p,0)&&!arena)||
     word(p+0x2f4)!=0x7000||p[0x17c3]>1||
     word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||
     word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||half(p+0x3ac)||
-    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
-    !completed_registered_motion_call(s,0,10,2u*p[0x17c3])||!completed_interval_sample(m,p,0))return 0;
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ if(arena&&arena_rank_grab_sample(s,p,0x7cc,61))return 1;
+ if(!completed_registered_motion_call(s,0,10,2u*p[0x17c3])||!completed_interval_sample(m,p,0))return 0;
  for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)if(bound_recovery_row(s,default_6c_rows[i]))return 1;
  return 0;
 }
 
+/* The original Take counter opens the dodge clip at sample two,
+ * then chooses a fresh attack at its SEQ gate. */
 static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { OPEN=110, RETARGET, TURN, SAMPLE, ROTATE, TRANSLATE, GIVE, FINISH, BIND };
@@ -15294,14 +15308,13 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
          * actual invocation through 235D04 even after a rank change. */
         const int twin_grab=boss_grab&&registered_arena_boss_owner(s,p)&&
             (word(p+0x2f4)==0x14b00||(boss_em15&&word(p+0x2f4)==0x5200&&(flags&1))||
-             (!word(p+0x2f4)&&p[0x436]&&(flags&0x10)))&&p[0x17c3]<=1&&
-            completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
-            motion->b.resource_bytes>=0x1b58&&motion->motion.frames==66&&
-            motion->motion.offset==word(motion->b.resource+0x1b4c)&&
-            (motion->sequence_offset==word(motion->b.resource+0x1b50)||
-             motion->sequence_offset==word(motion->b.resource+0x1b54))&&
-            completed_interval_sample(motion,p,2);
-        const int followup=registered_grab||twin_grab||at3_em00||opening||west_em0a;
+             (!word(p+0x2f4)&&p[0x436]&&(flags&0x10)))&&
+            arena_rank_grab_sample(s,p,0x1b4c,66);
+        const int arena_grab=arena&&arena_unarmed_pair_owner(s,p,1)&&positive_hp(p)&&
+            (word(p+0x2f4)==0x14b00||(word(p+0x2f4)==0x4e00&&(flags&1))||
+             (!word(p+0x2f4)&&p[0x436]&&(flags&0x10)))&&
+            arena_rank_grab_sample(s,p,0x7cc,61);
+        const int followup=registered_grab||twin_grab||arena_grab||at3_em00||opening||west_em0a;
         const unsigned heat=heat_category(s);
         const int choose=heat>=3&&!(number(word(p+0x17cc))>0)&&(flags&0x10u);
         if(!devil&&heat>=3&&!followup&&(!wave_em02||choose))
