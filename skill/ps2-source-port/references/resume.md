@@ -1,5 +1,29 @@
 # God Hand — active native source-port checkpoint
 
+## Paired pressure cues, 2026-12-18
+
+The current native source is b6f1a3d2 in source3732. Check main3732
+and cpu3733. The registered Take suite passed after each pressure
+change. The preceding complete suite is recorded under source3696.
+
+Use verify_paired_pressure.py 3736 3732 3735 pressure in room-controls.
+This no-card CPU replay reaches 51755. It agrees with the street
+replay on 13,607 states and 77,153 enemy rows. The single short-probe
+RNG difference at loading tick 44449 remains. All 66 waits match.
+The input in ha3734 keeps 60 HP through 51216. At 51517
+both bosses lose twelve during the same update. The last state has
+1 HP against 412 and 359. The camera and device have no new proof.
+The route does not clear the room.
+
+The active 1B30 sweep, 1B40 recovery and 1A98 follow-up can each
+cross 200 pressure during Give12. Validate the prior SEQ through
+both sound retries and the subsequent refund. Do not count the
+temporary twelve damage before the counter as a successful hit.
+On street3737 the continuation ha3737 dies at 8229. Change the
+earlier attack or evade. Compare health_edges.py 7290 ha3737 ha3738
+and check the update after the stick sample before running a split.
+The private tools have 19 checks across the three modules below.
+
 ## Two-target wake kick and radial recovery, 2026-12-18
 
 Use the clean source 445adc88 in source3696. The native suite passed
