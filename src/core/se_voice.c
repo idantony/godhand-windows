@@ -6279,7 +6279,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  if((arena_air||gate_air||card_air)&&(origin||part!=-1||
     !air_recovery_cue(model,bank,program,boss_air,card_air,s->registry)))return unsupported(s,0x2cbf78);
  const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&
-    h(model->root.bytes+0x2fe)==0x204&&(air_kind==0x203||air_kind==0x227||(air_kind==0x20a&&!arena_air));
+    h(model->root.bytes+0x2fe)==0x204&&(air_kind==0x203||(air_kind==0x227&&!card_air)||(air_kind==0x20a&&!arena_air));
  const int md2_deflect=arena_deflect&&air_kind==0x20a;
  if(arena_deflect&&(origin||part!=-1||w(model->root.bytes+0x2f4)!=0x6f00||
     !model->motion_owner||model->motion_owner->b.model!=model||

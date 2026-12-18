@@ -1544,6 +1544,18 @@ static int balcony_leap_sample(const gh_actor_motion *m,const uint8_t *p)
     arena_motion_sample_flags(m,p,0x1b8,5,0,6,0x820);
 }
 
+/* 20B960 tests SEQ20 independently of the remaining HP. Retain
+ * 28FB88's exact nonlethal loss for the counter and the 0701 fall. */
+static int balcony_leap_loss(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned hp=half(p+0x54a);
+ return hp&&word(p+0x17ac)==hp+12u&&word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
+    p[0x17b8]==2&&!p[0x17c3]&&!p[0x622]&&!word(p+0x6ec)&&word(p+0x16d4)==0x08000000u&&
+    gh_enemy_entry_model_is_r103_balcony(m->b.model)&&owned_reaction_invocation(enemy)&&
+    balcony_leap_sample(m,p);
+}
+
 /* Give12 uses 431664 -> 20BBB0. Unless the target is already
  * falling, 20CA90 installs 0701 and retains the interrupted motion. */
 static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_motion *m,const uint8_t *p)
@@ -1605,7 +1617,8 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
         exchange_landed_sample(enemy,p));
  return gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
-    word(p+0x17ac)<=half(p+0x548)&&(r105_short_kick_sample(enemy,p,1)||exchanged_grounded_rise(enemy,p,0x701)||
+    word(p+0x17ac)<=half(p+0x548)&&((word(p+0x2f4)==0x701&&balcony_leap_loss(enemy,p))||
+        r105_short_kick_sample(enemy,p,1)||exchanged_grounded_rise(enemy,p,0x701)||
         r105_stunned_ground(enemy,p,1));
 }
 
@@ -2526,6 +2539,15 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
      (delayed&&!flags&&arena_motion_sample(m,p,0xb8,10,0,0)));
 }
 
+/* 231254 leaves the partner on its own 1C0/1C4 until 2311A8
+ * completes. Both 20D324 and 20D398 can preempt that empty track. */
+static int balcony_partner_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ return gh_enemy_entry_model_is_r103_balcony(m->b.model)&&p[0x17c3]<=1&&
+    m->motion.frames==51&&m->sequence_time>=0&&m->sequence_time<51&&
+    arena_motion_sample_flags(m,p,0x1c0,10,2u*p[0x17c3],0,0);
+}
+
 static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
@@ -2539,7 +2561,8 @@ static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p
  /* After the 20D398 refund the issued clip still belongs to the
   * approach, even though 7000 replaced its action. */
  if(balcony&&word(p+0x16d0)==0x04200002u&&status==0x08000000u&&!flags&&
-    (arena_motion_sample(m,p,0x98,10,0,0)||default_6c_sample(m,p)||em27_stride_sample(m,p,0,1)))return 1;
+    (arena_motion_sample(m,p,0x98,10,0,0)||default_6c_sample(m,p)||em27_stride_sample(m,p,0,1)||
+     balcony_partner_sample(m,p)))return 1;
  /* At samples 60..62 of 6B8, bit 400 joins 8C0 before 100
   * turns on. 20D398 can refund Give12 after the attack bit has
   * cleared. Require that exact issued 6B8/6C0 interval. */
@@ -6969,6 +6992,7 @@ static int balcony_counter_source(const gh_enemy_actor *enemy,const gh_title_pla
     if(p[0x17c3]>1||!owned_reaction_invocation(enemy))return 0;
     if(action==0x10101)return front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]);
     if(effect==7)return 0;
+    if(action==0x16500)return !flags&&balcony_partner_sample(m,p);
     if(action==0x14b00)return balcony_grab_interrupt(m,p);
     if(!flags&&word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
        balcony_approach_sample(m,p,action))return 1;
@@ -9309,7 +9333,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
         const int airborne_balcony=balcony_strike&&triangle&&flags==0x820&&
             word(p+0x2f4)==0x14200u&&p[0x17b8]==2&&
-            balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p);
+            (balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||balcony_leap_loss(enemy,p));
         const int airborne_triangle=airborne_balcony||twin_interrupted||(card_triangle&&(flags&0x20u));
         /* 20DA68 tests the saved HP, even when 28FB88 clamped the current
          * value to zero. Stun still prevents recovery at 20DA18. */

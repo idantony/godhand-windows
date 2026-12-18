@@ -1,5 +1,5 @@
 /* Both deferred actors keep EM04 MD0 and use 227 after the exchange.
- * Run the approach and interrupt 6B8 or either 138 track with real C1s. */
+ * Replay the completed leader and the partner's interrupted C1. */
 typedef struct {gh_enemy_entry *entry;unsigned count;} balcony_partner_probe;
 
 static gh_actor_motion_status balcony_partner_sound(void *context,const gh_motion_sound_request *cue,
@@ -60,16 +60,39 @@ static int balcony_partner(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
  CHECK(!gh_enemy202_move_00208be0(&chase,enemy,&player,elf,elf_size)&&
     chase.original_returned&&!chase.frontier&&word(p+0x2f4)==0x1300);
 
+ /* The leader is on the last sample when 2310AC calls 2705D8. */
+ if(!mirror&&row==0x1ac){
+    memcpy(p+0x2f4,&(uint32_t){0x4200},4);
+    bind=(gh_actor_motion_call){0};
+    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x1b8),
+        word(r+0x1bc),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+    p[0x2f6]=1;p[0x1864]=0;memcpy(p+0x430,&(float){60},4);
+    memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+    const float step=1;enemy->b.canonical_rate=&step;
+    gh_enemy202_move leader={.stage=10,.pending_ai_pc=0x230f20,.substate67_stage=232};
+    CHECK(!gh_enemy202_move_bind_opacity(&leader,&opacity));
+    m->original_call.release_previous=0;
+    CHECK(gh_enemy202_move_00208be0(&leader,enemy,&player,elf,elf_size)&&leader.frontier==0x2705d8&&
+        leader.substate67_stage==233&&p[0x436]==1&&m->sequence_time==60);
+    m->original_call.release_previous=1;
+    p[0x3ac]^=1;
+    CHECK(gh_enemy202_move_00208be0(&leader,enemy,&player,elf,elf_size)&&leader.frontier==0x2705d8);
+    p[0x3ac]^=1;
+    CHECK(!gh_enemy202_move_00208be0(&leader,enemy,&player,elf,elf_size)&&leader.original_returned&&
+        word(p+0x2f4)==0x1300&&p[0x436]==1&&!probe.count);
+    enemy->b.canonical_rate=rate;
+ }
  const int high=row==0x138;
- memcpy(p+0x2f4,&(uint32_t){high?0x1600:0x1500},4);
+ const unsigned state=high?0x1600:row==0xc0?0x600:row==0x3a4?0x26900:row==0x3ec?0x6c00:0x1500;
+ memcpy(p+0x2f4,&state,4);
  bind=(gh_actor_motion_call){0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),
-    word(r+row+(high&&!mirror?4:8)),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+    word(r+row+(row==0x6b8||(high&&mirror)?8:4)),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  p[0x2f6]=1;
- memcpy(p+0x430,&(float){high?33.6f:77},4);
+ memcpy(p+0x430,&(float){high?33.6f:row==0x6b8?77:row==0x1ac?21:10},4);
  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
  CHECK(!gh_actor_motion_sequence_002c7fd0(m,high?1.2f:1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
-    (word(p+0x3ac)&0xffff)==(high?0x9c0:0xdc2));
+    (word(p+0x3ac)&0xffff)==(high?0x9c0:row==0x6b8?0xdc2:row==0x1ac?0x800:0));
  memcpy(p+0x2f4,&(uint32_t){0x6500},4);
  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x2311a8};
  gh_actor_motion_call *call=&move.substate67_motion;

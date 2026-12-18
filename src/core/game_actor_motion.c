@@ -1747,7 +1747,8 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x0901&&b->work&&
     ((b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||
-     ((b->work->room==0x101||b->work->room==0x105)&&rd(root+0x564)==0x227))){
+     ((b->work->room==0x101||b->work->room==0x105||
+       gh_enemy_entry_model_is_r103_balcony(b->model))&&rd(root+0x564)==0x227))){
   const size_t row=root[0x2f6]?0x5d8:0x5d0;
   return (registered_boss_air(b)||gh_actor_motion_registered_card_air(b))&&
      (!root[0x2f6]||root[0x2f6]==2)&&!start&&

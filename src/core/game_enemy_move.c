@@ -3485,7 +3485,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
      * default 1B8/1BC pair and the 445E20 selector table's 2709E0 path. */
     const int linked_turn_return=s->pending_ai_pc==0x230f20&&s->substate67_stage==233&&
         word(p+0x2f4)==0x00014200u&&p[0x1864]<=1&&
-        gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)&&
+        (gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)||
+         (registered_balcony_unarmed(s,p)&&positive_hp(p)&&p[0x17c3]<=1&&
+          return_motion->b.model->motion_owner==return_motion&&completed_interval_sample(return_motion,p,6)))&&
         completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&bound_recovery_row(s,0x1b8)&&
         card_attack_ended(return_motion,p,61,0x10);
     /* Retain the actual completed original invocation across frame resets. */
@@ -5724,10 +5726,14 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (s->pending_ai_pc==0x214de0&&s->substate67_stage==244&&half(p+0x2f4)==0xa00&&
          p[0x2f6]==1&&p[0x2f7]<=1&&p[0x17c3]<=1&&
          (registered_balcony_unarmed(s,p)||registered_north_exchange(s,p))&&completed_default_evade(s));
-    /* 24E498 can choose an attack as the recoil delay expires, before
-     * either of the 2E0/2E8 clips has finished playing. */
+    /* 24E498 may run during recoil, or after 2705D8 cleared the
+     * action. In the latter case require the corresponding last frame. */
+    const int ended_front=s->pending_ai_pc==0x24da80&&s->state1_phase==22&&
+        !word(p+0x2f4)&&registered_balcony_unarmed(s,p)&&
+        ((bound_recovery_row(s,0x2e0)&&card_attack_ended(s->runtime.motion,p,58,0x10))||
+         (bound_recovery_row(s,0x2e8)&&card_attack_ended(s->runtime.motion,p,81,0x10)));
     const int exchanged_front=s->pending_ai_pc==0x24da80&&s->state1_phase==22&&
-        word(p+0x2f4)==0x10101&&p[0x17c3]<=1&&
+        (word(p+0x2f4)==0x10101||ended_front)&&p[0x17c3]<=1&&
         (registered_balcony_unarmed(s,p)||(registered_north_exchange(s,p)))&&
         (word(p+0x17b4)==5||word(p+0x17b4)==12||word(p+0x17b4)==24)&&positive_hp(p)&&
         (word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)||
@@ -14862,10 +14868,21 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
     if(!call->active){
         if(!balcony)return linked_partner_predecessor(s,p,flags);
         /* 439090[227-20A] targets 231214. The leader has already
-         * replaced 11500 or 11600 with 6500. Validate the attack
-         * retained by this partner until 231254 releases its C1. */
+         * written 6500. Authenticate the interrupted C1 until 231254
+         * releases it, including chase and the exit from 23AFD8. */
         const uint8_t *r=entry->resource.bytes;
         if(p[0x17c3]>1||!completed_registered_motion_call(s,0,10,flags))return 0;
+        const int chase=bound_recovery_row(s,0xc0);
+        if(chase||bound_recovery_row(s,0x3a4))
+            return motion->motion.frames==(chase?36u:16u)&&
+                motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames&&
+                completed_interval_sample(motion,p,0);
+        for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)
+            if(bound_recovery_row(s,default_6c_rows[i]))return completed_interval_sample(motion,p,0);
+        const gh_em27_short_attack *short_pair=gh_em27_short_pair(r,entry->resource.file_extent,
+            motion->motion.offset,motion->sequence_offset,NULL);
+        if(short_pair)return motion->motion.frames==short_pair->frames&&
+            completed_interval_sample(motion,p,short_pair->intervals);
         if(entry->resource.file_extent>=0x144&&motion->motion.offset==word(r+0x138))
             return (motion->sequence_offset==word(r+0x13c)||motion->sequence_offset==word(r+0x140))&&
                 motion->motion.frames==96&&completed_interval_sample(motion,p,8);

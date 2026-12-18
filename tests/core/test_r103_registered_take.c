@@ -1385,8 +1385,9 @@ int main(int argc,char **argv)
             CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,stamp==8?0x2e8:0x2e0));
             CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,0x5f0));
             CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,mirror?0x5e8:0x5e0));
-            CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror,0x6b8));
-            CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror,0x138));
+            const unsigned partner_rows[]={0x6b8,0x138,0xc0,0x3a4,0x3ec,0x1ac};
+            for(unsigned i=0;i<sizeof(partner_rows)/sizeof(*partner_rows);++i)
+                CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror,partner_rows[i]));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x2e0,0,1));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,1));
             CHECK(!balcony_contact(owner,init,actor,mirror,0x39c,0,0));
