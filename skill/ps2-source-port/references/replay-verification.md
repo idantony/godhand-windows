@@ -1,5 +1,31 @@
 # Replay verification
 
+## Verify retained collisions and pauses in player input
+
+Check a collision at the frame when the receiver reads it. The source
+may already have advanced to a recovery motion. Validate both published
+actors, the room allocation, resource generation, retained packet and
+power. Test each target independently, then replay the whole group
+with unchanged input. Track random draws separately for the response
+selector and effect placement. A retry must not debit HP or draw twice.
+
+Use gameplay state and input samples as separate clocks. After the
+player loses control, the scene and other actors can continue while
+the input count stays fixed. Check the last accepted input, the first
+frame without control, and subsequent HP and actor records. A replay
+that ends at its time limit with zero HP has not verified a restart.
+
+For paired animations compare both participants' phase transitions.
+The attacker and player can resume independently. Check the original
+motion's step records against the selected surface and costume before
+matching a sound program. At a hit, record the interrupted sequence,
+previous HP, retained damage, and the receiver at issue and at retry.
+
+When a short replay agrees on control bits and HP, compare positions
+and RNG states too. Report the first known difference and keep the
+full replay as the acceptance run. Bind executable hashes to the frozen
+source and validate the suite receipt before reusing the build root.
+
 ## Check the actual owner when several actors share one model
 
 Track the factory request, registered actor, model occurrence and the

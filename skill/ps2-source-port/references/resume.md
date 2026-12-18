@@ -35,8 +35,39 @@ verify output pixels, audible playback or obtaining the second key.
   Stamp 10 attacks, returns to idle and walks. Gene's HP drops from 83
   to 69, 42, 24 and 10. Stamp 20 requests 2236E8 at 61390. One card.
   Native4170 ran 446 tests. Windows4170 has 11 checked link receipts.
-  Private hr4176A/B probes reach 20A178 past the slide effects and the
-  first local cue. Repeat from clean source before extending the proof.
+- `verify_r101_slide.py` checks 4180 on cpu4179, 4672e84a. It matches
+  199986 actor records through 61389. Stamp 20 moves from 1900 phase 1
+  to phases 2 and 3. Its body retains Give 2E, power 10, at 61413.
+- `verify_r101_contacts.py` checks 4193/4194 on cpu4192, c4d2831e.
+  On the original tape, 200216 actor records match through 61412.
+  The slide hits the partner, guard and carrier. The first tape loses
+  control at 61417. The second, hr4143E, retains 17 HP and hits the
+  carrier again. Keep the tapes separate.
+- `verify_r101_rise.py` checks 4201/4202 on cpu4200, 5c93aa0e.
+  The two prefixes match 200656 and 200646 actor records respectively.
+  The released 9A8 motion precedes B0C, blend 10, without a fresh Take.
+  On hr4143E stamp 7 has 114 HP and reaches 129718 at 61504. The
+  hr4143B run reaches the 61532 cap with zero player HP. The game
+  stops polling inputs at 61416. Neither run verifies another card.
+  `verify_shared_build.py NUMBER FULL_COMMIT 446` checks the native
+  suite and every Windows link against sourceNUMBER. Run this before
+  any shared executable is replaced. For 4200 it checked 395 modules,
+  446 tests and 11 links. The default suite skips 20 opt-in checks.
+- `verify_r101_grab_release.py` checks 4212 on cpu4211, 6e54c641.
+  The hr4208A tape matches 201126 actor records through 61503.
+  Stamp 7 and the player enter paired phases 0, 1, 4 and 5. Stamp 7
+  resumes at 61568. The player returns to idle at 61590 with 17 HP
+  and attacks at 61592. After 5814 accepted input samples the run
+  stops at 61610 on 2CE588. Stamp 0 retains 64 to 40 HP, 0701 and
+  CORE 01. The short probe already differs in position at 61457.
+  Do not transplant its outcome or the inferred time of player death.
+  The native window and CPU tool both linked from source4211.
+  Eight focused checks passed. The second card is still outstanding.
+- `verify_r101_grab_evade.py` checks 4215 on that same CPU tool.
+  Inputs first differ on pad tick 61535. Player position, RNG, player
+  and carrier states still match for all 87 frames through 61590.
+  The player falls to 3 HP at 61642 and 0 at 61655. The 61750 cap
+  confirms no continue or second card. Keep the two outcomes separate.
 
 The hot workspace has two build roots on E. Run the private
 `.work/tools/maintain-godhand-builds.py due` at clean batch boundaries.
