@@ -271,11 +271,15 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
  C(e->initialize.model.occurrence==(e->request.dependency_kind==0x203?1u:4u));
  gh_game_mt_seed_0030f2b0(&e->b.init->random,11);
  const gh_game_mt expected=e->b.init->random;
- const unsigned trials=e->request.dependency_kind==0x203?6u:2u;
+ /* Check the retained C1 from each MD1 movement, including an idle
+  * or turn where the capture chooser has already changed the side. */
+ static const struct {unsigned row,mode,side;} cases[]={
+  {0x66c,2,0},{0x674,2,1},{0x66c,0,0},{0x66c,1,0},
+  {0x7c4,0,0},{0x7c4,1,1},{0x648,0,0},{0x650,0,1}};
+ const unsigned trials=e->request.dependency_kind==0x203?sizeof(cases)/sizeof(*cases):2u;
  for(unsigned trial=0;trial<trials;trial++){
-  const int guard=trial>=4;
-  const unsigned side=trial<2?trial:0,mode=trial<2?2:(trial&1u);
-  const unsigned row=guard?0x7c4:0x66c+side*8;
+  const unsigned row=cases[trial].row,mode=cases[trial].mode,side=cases[trial].side;
+  const int guard=row==0x7c4;
   memcpy(p,baseline,GH_EM202_BYTES);
   landing_release_probe release={.actor=&model->root};
   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=model,.work=e->b.work,
@@ -294,8 +298,10 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
   word_at(p+0x16d0,0x04200002);word_at(p+0x16d4,0x08000000);p[0x17c3]=(uint8_t)side;
   word_at(p+0x570,7);word_at(p+0x574,2);
   release=(landing_release_probe){.actor=&model->root,.reject=1};
-  for(unsigned bad=0;bad<(guard?6u:3u);bad++){
-   if(bad==3)word_at(p+0x600,0x3f800000);
+  const int idle=row==0x648||row==0x650;
+  for(unsigned bad=0;bad<(guard?6u:idle?4u:3u);bad++){
+   if(bad==3&&idle)word_at(p+0x16c4,1);
+   if(bad==3&&guard)word_at(p+0x600,0x3f800000);
    if(bad==4)word_at(p+0x173c,0x3f800000);
    if(bad==5)word_at(p+0x41c,0x41800000);
    if(!bad)m->original_call.candidate_offset++;
@@ -306,9 +312,18 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
    C(denied.frontier==0x223470&&!release.attempts&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
    m->original_call.candidate_offset=m->sequence_offset;m->b.borrowed_resource_handle=0;
    enemy->timers.room_weapon_handle=0;
+   if(idle)word_at(p+0x16c4,mode);
    if(guard){word_at(p+0x600,0);word_at(p+0x173c,0);word_at(p+0x41c,0x41700000);}
   }
   if(side){
+   word_at(p+0x16c4,6);
+   C(!gh_actor_motion_parameters_supported(&m->b,read_word(r+0x6e8),read_word(r+0x6ec),0,3,2));
+   word_at(p+0x16c4,mode);
+   if(mode<=1){
+    word_at(p+0x6ec,1);
+    C(!gh_actor_motion_parameters_supported(&m->b,read_word(r+0x6e8),read_word(r+0x6ec),0,3,2));
+    word_at(p+0x6ec,0);
+   }
    C(!gh_actor_motion_parameters_supported(&m->b,read_word(r+0x6e8),read_word(r+0x648),0,3,2));
    C(!gh_actor_motion_parameters_supported(&m->b,read_word(r+0x6e8),read_word(r+0x6ec),0,10,2));
   }

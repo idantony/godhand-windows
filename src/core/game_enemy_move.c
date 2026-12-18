@@ -5086,6 +5086,12 @@ static int released_em02_action(const gh_enemy202_move *s,const uint8_t *p,
     return (mirror==0||mirror==2)&&completed_registered_motion_call(s,start,blend,mirror)&&
         bound_recovery_row(s,row);
 }
+static int bound_em02_idle_pair(const gh_enemy202_move *s,unsigned mirror)
+{
+    return completed_registered_motion_call(s,0,10,mirror)&&
+        (bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650));
+}
+
 /* 212634..212648 branches to 212670 for either dependency after a zero
  * choice. Both own the 648/650 idle records, including MD4 after release. */
 static int registered_em02_destination_idle(const gh_enemy202_move *s,const uint8_t *p)
@@ -5101,8 +5107,7 @@ static int registered_em02_destination_idle(const gh_enemy202_move *s,const uint
         mirror=s->runtime.motion->original_call.flags;
         if(mirror!=0&&mirror!=2)return 0;
     }else if(!registered_md1_unarmed_walk(s,p))return 0;
-    return completed_registered_motion_call(s,0,10,mirror)&&
-        (bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650));
+    return bound_em02_idle_pair(s,mirror);
 }
 
 static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,float distance)
@@ -10873,12 +10878,15 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
         /* 21FCAC, approach and front recoil can all reach 18.
          * Once 223470 starts releasing the old SEQ its C1 is gone. */
         if(!bound&&!s->substate67_motion.active){
-            const int approach=(mode==0||mode==2)&&completed_registered_motion_call(s,0,10,0)&&
-                bound_recovery_row(s,mode?0x648:0x674);
             /* 223470 reads the rank and side, not the patrol mode. 262AA8
              * can dispatch it directly from either sidestep or the end of
              * the empty-handed 7C4 guard before the new C1 is issued. */
             const int md1=!arena&&word(p+0x564)==0x203&&positive_hp(p);
+            /* 211C08 and 2130C8 leave 648/650 bound on a mode-zero
+             * 262AA8 selection. The chooser can change +17C3 first. */
+            const int approach=(md1&&!mode&&bound_em02_idle_pair(s,0))||
+                ((mode==0||mode==2)&&completed_registered_motion_call(s,0,10,0)&&
+                 bound_recovery_row(s,mode?0x648:0x674));
             const int sidestep=!arena&&(mode==2||md1)&&bound_pursuit_sidestep(s);
             const int guard=md1&&registered_unarmed_guard_exit(s,p);
             if(!approach&&!sidestep&&!guard&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
