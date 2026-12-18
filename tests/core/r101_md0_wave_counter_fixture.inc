@@ -1998,6 +1998,68 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t old_score=word(score);
  if(side){
   check_r101_fall_parts(live,actor,effects);
+  {
+  /* 2516C8's mode-four body contact is power one. The second actor
+   * is still in the two-hit reaction when the cooldown expires. */
+  gh_game_title_player *collider=NULL;
+  C(!gh_enemy_manager_get_00290868(init,24,&collider)&&collider&&collider!=actor);
+  const uint32_t from_state=word(collider->view.bytes+0x2f4),manager=word(init->enemies+0x514);
+  put(init->enemies+0x514,0);init->heat[0x10]=0;
+  put(collider->view.bytes+0x2f4,0x10901);
+  *source=&collider->view;
+  put(body->bytes+0x40,UINT32_MAX);put(body->bytes+0x44,0x002e0000);
+  put(body->bytes+0x4c,1);put(body->bytes+0x60,3);
+  put(p+0x2f4,0x10101);put(p+0x548,38u<<16|74u);put(p+0x54c,0);
+  put(p+0x17ac,50);put(p+0x17b4,12);put(p+0x3ac,0);
+  put(p+0x16d0,0x24200002);put(p+0x16d4,0x08000000);
+  put(p+0x770,0);put(p+0x1740,0);put(p+0x1734,0);p[0x17bc]=p[0x17bd]=1;
+  for(unsigned bad=0;bad<4;bad++){
+   uint8_t *field=bad==0?collider->view.bytes+0x2f5:bad==1?body->bytes+0x4c:bad==2?p+0x1650:p+0x17ac;
+   *field^=1;
+   gh_enemy202_hit_call deny={0};
+   C(gh_enemy202_hit_0020a178(&deny,enemy,&player,5,&pc)&&!deny.phase&&
+     word(p+0x548)>>16==38&&!memcmp(&saved_mt,&init->random,sizeof(saved_mt)));
+   *field^=1;
+  }
+  gh_enemy202_hit_call bump={0};
+  C(!gh_enemy202_hit_0020a178(&bump,enemy,&player,5,&pc)&&bump.phase==5&&bump.reacted&&
+    word(p+0x2f4)==0x1101&&word(p+0x548)>>16==37&&word(p+0x17ac)==38&&word(p+0x17b4)==1);
+  const gh_game_mt after_bump=init->random;
+  C(!gh_enemy202_hit_0020a178(&bump,enemy,&player,5,&pc)&&word(p+0x548)>>16==37&&
+    !memcmp(&after_bump,&init->random,sizeof(after_bump)));
+  put(collider->view.bytes+0x2f4,from_state);put(init->enemies+0x514,manager);
+  init->random=saved_mt;memcpy(init->heat,heat,sizeof(heat));
+  /* The same 50C call feeds CORE01 before the first Move and the
+   * amplified fall afterwards. The later rise has its own SEQ208. */
+  for(unsigned phase=0;phase<3;phase++){
+   const unsigned row_id=phase==2?0x368:0x50c;
+   const unsigned seq=row_id+(phase==1?8:4);
+   memcpy(p,saved,actor->view.size);*source=&player;
+   put(body->bytes+0x40,0);put(body->bytes+0x44,0x0012000a);
+   put(body->bytes+0x4c,12);put(body->bytes+0x60,3);
+   put(p+0x2f4,phase==2?0x10d01:0x14b00);put(p+0x548,37u<<16|74u);put(p+0x54c,0);
+   put(p+0x16d0,0x24200002);put(p+0x16d4,0x08000000);
+   put(p+0x16ec,0);p[0x17c3]=0;p[0x17b8]=1;
+   turn_release_probe release={0};
+   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=live.model,.work=work,.resource=r.bytes,
+     .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release}};
+   live.model->motion_owner=m;
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row_id),word(r.bytes+seq),
+     0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   const float sample=phase==2?3.0f:22.499996f;memcpy(p+0x430,&sample,4);
+   C(!gh_actor_motion_sequence_002c7fd0(m,phase==2?1.0f:1.5f,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+     (word(p+0x3ac)&0xffff)==(phase==2?0x208:0x900));
+   put(p+0x2f4,0x701);put(p+0x548,phase==2?74:13u<<16|74u);
+   put(p+0x17ac,phase==2?1:37);put(p+0x17b4,phase==2?12:24);
+   p[0x17b0]=15;memcpy(p+0x17ca,&(uint16_t){10},2);
+   C(gh_enemy_em00_critical_post(live.model)==(phase!=2));
+   p[0x17b0]=14;memcpy(p+0x17ca,&(uint16_t){9},2);
+   C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+   m->original_call.candidate_offset++;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
+   m->original_call.candidate_offset--;p[0x1650]=0;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
+  }
+  }
   /* 20A524 retains the final two HP until 28FB88 consumes Give12.
    * Both orientations still own the 213710 approach at 253DE8. */
   for(unsigned mirror=0;mirror<2;mirror++){

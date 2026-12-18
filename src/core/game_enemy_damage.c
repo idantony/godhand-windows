@@ -1502,6 +1502,15 @@ static int reinforcement_md0(const gh_enemy_actor *enemy,const uint8_t *p)
     word(p+0x16d0)==0x24200102u;
 }
 
+static int side_pursuit_sample_owner(const gh_actor_motion *,const uint8_t *);
+static int side_md0_rise(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ if(!enemy)return 0;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return enemy->entry.request.dependency_kind==0x200&&p[0x17b8]==1&&
+    side_pursuit_sample_owner(m,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b);
+}
+
 /* 257948 uses the same unarmed 368 pair for MD0 and MD1. The
  * completed sample owns SEQ208 even as +430 advances past its end. */
 static int unarmed_rise_sample(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -1513,7 +1522,7 @@ static int unarmed_rise_sample(const gh_enemy_actor *enemy,const uint8_t *p)
          (dep==0x203&&entry->initialize.model.occurrence==1))&&word(p+0x564)==dep&&
     !entry->request.dependency_flags&&!t->held&&(!t->loose||released_street_weapon(enemy))&&!t->room_weapon_drop_stage&&
     !t->room_weapon_handle&&!t->room_weapon_stage&&!t->room_weapon_factory&&
-    (word(p+0x16d0)==0x04200002u||reinforcement_md0(enemy,p))&&
+    (word(p+0x16d0)==0x04200002u||reinforcement_md0(enemy,p)||side_md0_rise(enemy,p))&&
     word(p+0x16d4)==0x08000000u&&p[0x17c3]<=1&&
     isfinite(number(p+0x17cc))&&owned_reaction_invocation(enemy)&&
     arena_motion_sample_flags(&enemy->motion.motion,p,0x368,10,2u*p[0x17c3],2,0x208);
@@ -2157,7 +2166,8 @@ static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
   * its SEQ100 sample when 271D5C queues CORE01, then on knockdown. */
  return md0_attack_sample(m,p,0,1,half(p+0x3ac))||
     (side_pursuit_sample_owner(m,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
-     arena_motion_sample_pair(m,p,0x144,0x14c,10,m->flags,5,half(p+0x3ac)))||
+     (arena_motion_sample_pair(m,p,0x144,0x14c,10,m->flags,5,half(p+0x3ac))||
+      balcony_grab_critical(m,p)))||
     (m->b.work&&m->b.work->room==0x101&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
      p[0x17c3]<=1&&arena_motion_sample_pair(m,p,0x18c,0x194,10,2u*p[0x17c3],4,half(p+0x3ac)))||
     arena_motion_sample(m,p,0x50c,10,4,0x900);
@@ -4003,6 +4013,8 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
       * remains until 268788 runs after this action. Its lifetime does
       * not change 253EBC's mirror selection or the retained power. */
      (!word(p+0x16ec)&&arena_landed_kick(enemy,p,player,1))||
+     (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
+      !word(p+0x16ec)&&side_md0_rise(enemy,p)&&unarmed_rise_sample(enemy,p))||
      /* 20A524 can also interrupt 213710 before the next 21A538.
       * 28FB88 clamps HP, retaining the issued C0/C4 and its mirror. */
      (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
@@ -5231,10 +5243,14 @@ static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
        half(source->bytes+0x2fe)!=0x202||word(source->bytes+0x564)!=0x200||
        source->original_vtable214!=0x4479c8||word(source->bytes+0x214)!=0x4479c8)
         return 0;
-    /* Original2516C8 calls262750(mode4): retained2E/power1. Only the
-     * already implemented20A3E8 behavior1000 return is certified here;
-     * this does not broaden the ordinary10-power reaction/post services. */
-    if(word(body->bytes+0x4c)==1&&
+    /* 2516C8 calls 262750(mode 4) with power one. The MD2 already
+     * falling returns early. A side-arena MD0 can take the original
+     * one-point contact from a second unarmed MD0 instead. */
+    const int side=word(body->bytes+0x4c)==1&&receiver->b.work->room==0x101&&
+       receiver->request.dependency_kind==0x200&&receiver->request.appearance==6&&p[0x1650]==6&&
+       gh_enemy202_is_room_supported_profile(&receiver->request,0x101)&&
+       gh_enemy_entry_model_has_registered_resource(&receiver->initialize.model.model)&&!word(p+0x6ec);
+    if(word(body->bytes+0x4c)==1&&!side&&
        (receiver->request.dependency_kind!=0x20a||!(word(p+0x16d0)&0x1000u)))return 0;
     gh_title_player_view *owner=NULL;
     const gh_title_player_view *published=NULL;
@@ -5242,7 +5258,11 @@ static int registered_r102_recoil_take(const gh_enemy_actor *enemy,
        gh_hitarea_object_last_hit_actor(body,&published)||published!=source)return 0;
     const gh_enemy_entry *sender=registered_body_sender(receiver,source);
     return sender&&sender->request.object_kind==0x202&&sender->request.dependency_kind==0x200&&
-        !sender->request.dependency_flags&&!sender->initialize.model.occurrence&&sender->resource.kind==0x202;
+        !sender->request.dependency_flags&&!sender->initialize.model.occurrence&&sender->resource.kind==0x202&&
+        (!side||(sender!=receiver&&sender->request.appearance==6&&source->bytes[0x1650]==6&&
+          sender->resource.bytes==receiver->resource.bytes&&gh_enemy202_is_room_supported_profile(&sender->request,0x101)&&
+          gh_enemy_entry_model_has_registered_resource(&sender->initialize.model.model)&&
+          word(source->bytes+0x2f4)==0x10901&&!word(source->bytes+0x6ec)));
 }
 
 static int registered_r102_recoil_response(const gh_enemy_actor *enemy)
@@ -6199,7 +6219,13 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int protected_body=recoil_body&&word(p+0x564)==0x20a&&(word(p+0x16d0)&0x1000u);
     /* The standing EM00 reaches the ordinary 431834 response. Its selector
      * at 17BC draws in CAC8 before 2E is rejected by the counter tables. */
-    const int standing_body=recoil_body&&word(p+0x564)==0x200&&
+    const int side_bump=recoil_body&&power==1&&word(p+0x564)==0x200&&
+        ((call->phase==5&&call->reacted&&call->effect==0x2e&&word(p+0x2f4)==0x1101&&
+          word(p+0x17b4)==1&&word(p+0x17ac)==half(p+0x54a)+1u)||
+        (!call->phase&&word(p+0x2f4)==0x10101&&word(p+0x16d0)==0x24200002u&&
+        word(p+0x16d4)==0x08000000u&&half(p+0x54a)>1&&!half(p+0x3ac)&&
+        word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17b4)==12&&p[0x17bc]==1&&p[0x17bd]==1));
+    const int standing_body=recoil_body&&power==10&&word(p+0x564)==0x200&&
         ((call->phase==5&&call->reacted&&call->effect==0x2e&&word(p+0x2f4)==0x1101&&word(p+0x17b4)==10)||
         (rank==1&&
         !entry->b.init->heat[0x10]&&player&&player->bytes&&player->size>=0x600&&!word(player->bytes+0x5fc)&&
@@ -6249,7 +6275,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
             __func__,__LINE__,call,entry,body,source,player,rank);
     if (source_kind == 0x202) {
         if (!devil_recoil&&(!enemy||(!r100_counter_collateral(enemy,p,source,power)&&
-            !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!standing_body&&!body_recoil)))
+            !registered_em0a_body_take(enemy,0x2e)&&!charge_body&&!protected_body&&!side_bump&&!standing_body&&!body_recoil)))
             return guarded_damage_stop(frontier,0x20a178,"environment_hit.body_source",
                 __func__,__LINE__,call,entry,body,source,player,rank);
     } else if (power && !arena_counter && !explosive && !catapult && !devil_contact && !om307) {
@@ -10090,7 +10116,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * another draw only at rank three, after the grounded test. */
         const int rank_two_rise=rank==2&&dependency==0x200&&
             (unarmed_fall(enemy,p,0x04200002u)||reinforcement_md0(enemy,p));
-        const int unarmed_rise=(rank==1||street_rise||rank_two_rise)&&effect==0x12&&source==player&&
+        const int unarmed_rise=(rank==1||street_rise||rank_two_rise||
+            (rank>=2&&rank<=5&&side_md0_rise(enemy,p)))&&effect==0x12&&source==player&&
             word(p+0x2f4)==0x10d01&&saved_hp<=half(p+0x548)&&
             registered_default_contact_owner(enemy,p,effect)&&unarmed_rise_sample(enemy,p);
         /* 43103C selects 20B644 for the same exchanged 227 during
