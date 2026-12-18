@@ -457,6 +457,44 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
  }
 }
 
+/* 271D5C sees the high-rank sequence before 2090C4 clears the outgoing
+ * attack latch. Both actors still have their EMS appearance-six placement. */
+static void r101_interrupted_swing(gh_enemy_actor *enemy,const gh_motion_ik_globals *ik)
+{
+ gh_enemy_entry *e=&enemy->entry;
+ gh_actor_model *model=&e->initialize.model.model;
+ uint8_t *p=model->root.bytes;
+ const unsigned md1=e->initialize.model.occurrence,row=md1?0x6dc:0x144;
+ const uint8_t *r=e->resource.bytes;
+ gh_actor_motion *m=&enemy->motion.motion;
+ int (*critical)(const gh_actor_model *)=md1?gh_enemy_em03_swing_critical_post:gh_enemy_em00_critical_post;
+ C(md1<=1&&e->request.entry_number==(md1?32:23)&&gh_enemy_entry_model_has_registered_resource(model));
+ landing_release_probe release={.actor=&model->root};
+ partner_release_probe effects={.sentinel=&release};
+ *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=model,.work=e->b.work,
+   .resource=r,.resource_bytes=e->resource.file_extent,.ik_globals=ik,
+   .effect=partner_release,.context=&effects}};
+ model->motion_owner=m;word_at(p+0x570,0xffff);
+ word_at(p+0x2f4,0x11500);word_at(p+0x16d0,md1?0x24200202:0x24200002);
+ word_at(p+0x16d4,0x08000400);p[0x17c3]=0;
+ gh_actor_motion_call call={0};uint32_t pc=0;
+ C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,read_word(r+row),
+   read_word(r+row+8),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+ const float sample=md1?22.499996f:18.749990f;
+ memcpy(p+0x430,&sample,4);
+ C(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   (read_word(p+0x3ac)&0xffff)==(md1?0x900:0x940));
+ word_at(p+0x2f4,0x701);word_at(p+0x548,((md1?50u:14u)<<16)|74u);
+ word_at(p+0x17ac,md1?74:38);word_at(p+0x17b4,24);p[0x17b0]=15;p[0x17ca]=10;p[0x17cb]=0;
+ C(critical(model));
+ ++p[0x17ac];C(!critical(model));--p[0x17ac];
+ p[0x17c3]=1;C(!critical(model));p[0x17c3]=0;
+ m->original_call.candidate_offset+=4;C(!critical(model));m->original_call.candidate_offset-=4;
+ p[0x3ac]^=1;C(!critical(model));p[0x3ac]^=1;
+ p[0x1650]=0;C(!critical(model));p[0x1650]=6;
+ C(critical(model));
+}
+
 static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
  const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
 {
@@ -465,7 +503,8 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   {0x100,0x203,5,11,0x04000000u},{0x101,0x203,1,0,0},{0x101,0x203,0,13,1},
   {0x101,0x200,4,12,0},{0x100,0x200,5,8,0x48800000u},
   {0x100,0x202,0,32,0x04000000u},
-  {0x102,0x202,0,25,0},{0x102,0x203,0,26,0},{0x101,0x200,6,22,0}
+  {0x102,0x202,0,25,0},{0x102,0x203,0,26,0},{0x101,0x200,6,22,0},
+  {0x101,0x200,6,23,0},{0x101,0x203,6,32,0}
  };
  for(unsigned d=0;d<sizeof(cases)/sizeof(*cases);++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
@@ -497,6 +536,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;
   if(request.appearance==6){
+   if(request.entry_number!=22){r101_interrupted_swing(enemy,&ik);goto cleanup;}
    r101_linked_partner_row(elf,elf_bytes,enemy,&player,&ik,0xc0,4);
    puts("PASS R101 arena 2311A8 interrupts an MD0 chase, retains one release and one voice");
    goto cleanup;

@@ -2136,11 +2136,28 @@ int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
  * Later sound updates hold the same resource, not the old actor state. */
 /* The same outgoing grab sequence can still own bit 100 when the hit
  * sound is queued and again when Move enters the knockdown. */
+/* The side fight's cEm202 entries keep pursuit and the randomized
+ * 200 bit across 20BFFC. Qualify the EMS request and issued side before
+ * accepting that behavior for both 271D5C and 253DE8. */
+static int side_critical_pursuit(const gh_actor_motion *m,const uint8_t *p)
+{
+ const gh_actor_model *model=m->b.model;
+ if(!model||!model->enemy_entry||model->root.size<=0x17c3||model->root.bytes!=p||
+    !model->work||model->work->room!=0x101||model->motion_owner!=m)return 0;
+ const gh_enemy_request *request=&model->enemy_entry->request;
+ return (word(p+0x16d0)&~0x200u)==0x24200002u&&
+    gh_enemy202_is_room_supported_profile(request,0x101)&&
+    request->appearance==6&&p[0x1650]==6&&request->entry_number==half(p+0x640)&&
+    p[0x17c3]<=1&&m->flags==2u*p[0x17c3];
+}
+
 static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
 {
  /* 21A538 also issues the high-rank 18C/194 attack. Authenticate
   * its SEQ100 sample when 271D5C queues CORE01, then on knockdown. */
  return md0_attack_sample(m,p,0,1,half(p+0x3ac))||
+    (side_critical_pursuit(m,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+     arena_motion_sample_pair(m,p,0x144,0x14c,10,m->flags,5,half(p+0x3ac)))||
     (m->b.work&&m->b.work->room==0x101&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
      p[0x17c3]<=1&&arena_motion_sample_pair(m,p,0x18c,0x194,10,2u*p[0x17c3],4,half(p+0x3ac)))||
     arena_motion_sample(m,p,0x50c,10,4,0x900);
@@ -3000,7 +3017,8 @@ static int unarmed_md1_critical_sample(const gh_actor_model *model,int move)
  /* 260B30 sets +16D0:100000 when the enemy's own Give opens.
   * 271D5C can run on that same tick, before the boxes are retired. */
  const unsigned behavior=word(p+0x16d0);
- if(behavior!=0x04200002u&&(behavior!=0x04300002u||!(flags&3u)))return 0;
+ if(behavior!=0x04200002u&&(behavior!=0x04300002u||!(flags&3u))&&
+    !side_critical_pursuit(m,p))return 0;
  return unarmed_attack_sample(m,p,flags,1);
 }
 
@@ -3991,6 +4009,7 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
          arena_motion_sample_flags(&enemy->motion.motion,p,0x388,5,2u*p[0x17c3],1,0x208))))):
      (arena_leader_loss(enemy,player,p)||(word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
      ((word(p+0x16d0)==0x04200002u||
+       side_critical_pursuit(&enemy->motion.motion,p)||
        /* Pursuit can retain 24200002 after the same SEQ100 double
         * damage. Authenticate the incoming 150/18C instead of matching
         * a room or relaxing the registered reinforcement profile. */

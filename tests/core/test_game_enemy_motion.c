@@ -6,6 +6,7 @@
 #include "game_enemy_factory.h"
 #include "game_enemy_model.h"
 #include "game_enemy_move.h"
+#include "game_enemy_damage.h"
 #include "disc.h"
 #include <stdlib.h>
 #include <stdio.h>
