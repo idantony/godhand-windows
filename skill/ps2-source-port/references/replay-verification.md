@@ -1,5 +1,24 @@
 # Replay verification
 
+## Check a short replay before spending a full run
+
+Rebuild the intended input stream from the independently verified opening
+and the ordered controller edits. Normalize only proven room-specific
+offsets on the diagnostic copy. Check the schema, length and every
+field of each row, including repeated rows during pauses. Report the
+first disagreement with its tick and move. Test for a changed button,
+wrong room offset and missing tail. Keep the full run independent of
+the diagnostic state snapshot. Compare the live player, enemies, room
+roster and resources afterward. Record each offset and the hashes of
+both inputs, binaries and traces. Keep the first difference on failure.
+
+A hit can arrive between AI selection and motion replacement. Authenticate
+the issued motion and its sampled flags at contact. Test a real timer
+pass before the next dispatch if the frame clears temporary attack
+bits. With two multipliers, check each intermediate value and the final
+HP change independently. Retry an interrupted sound and confirm that
+neither damage nor random draws repeat.
+
 ## Branch a physical controller recording
 
 Keep scheduler tick, scene, movement counter and input row separate. A

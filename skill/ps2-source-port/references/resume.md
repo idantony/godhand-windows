@@ -1,5 +1,40 @@
 # God Hand — active native source-port checkpoint
 
+## R105 counter, grab escape and device replay, 2026-12-18
+
+The latest clean source is 5ee4400c. In .work/verification/arena-dec15,
+source2065, cpu2065, milestone2065.json and windows2065 belong together.
+All 446 native tests passed and 11 Windows targets built. The shortened
+opening in prefix-2066 is the matching New Game parent. The third grab
+escape in gate-2067 still costs HP. R105 has 1,750 live pad samples.
+The last has HP 3 at 28,958. HP reaches zero at 28,959. Do not infer
+a win from the 29,363 tick cap or the zero frontier.
+
+Use room-controls/promote_fast105.py BUILD PARENT DIAGNOSTIC for a
+dry run. Add --run-as FRESH_NUMBER only on a clean parent matching the
+archived EXE. For 2065 2066 2060 the transfer to 2067 checked 56,250
+pad rows before launch and then matched 2,197 R105 updates, 13,486
+enemy rows and all 1,750 inputs. The diagnostic uses the seed from
+fast105-1920. Its entry offsets are version-specific. A missing early
+dodge can change the entire fight. Correct the edit list when preflight
+fails. Keep the original diagnostic, source overlay and receipts.
+
+For Heat hits separate SEQ100's doubled power at +17B4 from the extra
+HP debit relative to +17AC. The fixed exhaustion pulse is a different
+producer. 2090C4 clears +16D0 bit 100000 before Move. A 6B8/6C0
+interruption test must pass through timers. The guard timer at +173C
+and the phase of a looping 7C4 clip are independent. Retain both when
+checking the 7C sound retry. 276468 reads +17C3 for the mirror.
+
+The latest device receipt direct2035 is for 2b74a64d. It covers 28,265
+ticks from New Game. pixels2035 contains 27 exported composites.
+Scenes 27,722 and 28,052 show the stick prompt. At 27,912 a horizontal
+surface crosses the fighters in both world and composite. Compare with
+27,954 and check the camera, visibility and projected stage geometry
+before changing the HUD. The second grab continues beyond this run.
+The next unresolved diagnostic fast105-2061 has Give12 on an exchanged
+EM27 that chose 16 while retaining the B0 turn at sample 7.
+
 ## R105 incoming hits and storage checks, 2026-12-18
 
 After the cf24a306 milestone, 43b5b9d9 accepts a second receiver on the

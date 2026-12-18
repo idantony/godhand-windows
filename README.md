@@ -9,10 +9,10 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**New Game to the R105 street fight.** A correction to the landing
-animation changed the timing of the opening fight. On `cbac7f27`,
-Windows rendered 27,348 scenes on a new route through the exit and into
-R105. The recorded controls still end in defeat on the longer CPU run.
+**R105 grab escape and counterattack.** Windows rendered 28,113 scene
+frames from New Game on `2b74a64d`. The recording shows Heat, a left-stick
+escape and a counterattack. One sampled view has obstructed geometry.
+On `5ee4400c` a longer CPU run reached 1,750 street inputs before defeat.
 [Replay scope and remaining work](docs/PROGRESS.md#opening-replay)
 
 **R101 keycard and enemy transformation.** A continuous Direct3D 11 replay
@@ -542,9 +542,10 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**从新游戏进入 R105 街头战。** 修正落地动作后，开场战斗的时序发生了变化。
-在 `cbac7f27` 上，Windows 沿新路线通过换区门，进入 R105，共呈现
-27,348 帧场景画面。使用同一组操作继续进行 CPU 回放，玩家仍会战败。
+**R105 街头战的挣脱与反击。** 在 `2b74a64d` 上，Windows 从新游戏开始
+连续呈现了 28,113 帧场景画面。可以看到神之手发动、左摇杆挣脱和反击。
+一张抽查画面有场景几何体遮挡角色。在 `5ee4400c` 上延长 CPU 回放后，
+玩家在街头战中完成 1,750 次操作，随后战败。
 [回放范围和待解决的问题](docs/PROGRESS.md#opening-replay)
 
 **R101 门卡与敌人变身。** Direct3D 11 连续回放已显示拾取门卡和两名增援

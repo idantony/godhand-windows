@@ -6,7 +6,48 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="opening-replay"></a>
-## New Game through the R105 grab / 从新游戏到 R105 抓取
+## R105 grab escape and counterattack / R105 挣脱与反击
+
+On `2b74a64d` a muted Windows Direct3D 11 replay ran from New Game with
+an empty card slot through tick 28,265. It presented 28,113 scene frames
+and 90 movie frames, submitted 26,277,366 world packets and matched
+the CPU reference over 21,837 opening updates and 27 sound waits.
+R105 consumed 1,056 inputs. The last one was at tick 28,264 with 13 HP.
+All 27 pairs of world and composite captures passed file checks.
+
+| Scene / 场景画面 | Observation / 观察结果 |
+| ---: | --- |
+| 24,007 | Next Area prompt / 换区提示 |
+| 27,238 | Arm effect at Heat activation / 发动神之手时的手臂特效 |
+| 27,722 | Left-stick escape prompt / 左摇杆挣脱提示 |
+| 27,765 | Attacker flips after the escape / 挣脱后对手翻倒 |
+| 27,912 | A horizontal surface cuts across both actors in the world and composite images / 场景层和合成画面均有横向几何体遮挡两名角色 |
+| 27,954 | Both actors visible again / 两名角色重新可见 |
+| 28,052 | Another grab prompt / 再次出现抓取提示 |
+
+The renderer, world GPU, post-processing and window counters stayed
+clear. Scene 27,912 still needs investigation. Audible playback and
+pixel equivalence to the console remain unverified.
+
+On `5ee4400c` all 446 native tests passed and all 11 Windows targets
+built. A CPU repeat matched all 21,837 opening and 1,056 street input
+records and 27 sound waits on the same route. A separate controller
+sequence continued to tick 29,363. Its 1,750 R105 inputs ended at
+28,958 with 3 HP. The player reached zero HP at 28,959. The street
+fight remains unfinished. The R101 recordings below use earlier builds.
+
+在 `2b74a64d` 上，Windows 从无存档的新游戏静音回放到第 28,265 次更新。
+共呈现 28,113 帧场景和 90 帧过场视频，提交 26,277,366 个场景绘制包。
+27 对场景和合成画面通过文件校验。尽管渲染相关错误计数均为零，画面
+27,912 仍有遮挡。实际听感和原机画面一致性还需核对。
+
+在 `5ee4400c` 上，446 项原生测试通过，11 个 Windows 目标构建成功。
+CPU 重放与原记录的 21,837 条开场操作、1,056 条街头操作和 27 次音频等待
+逐条一致。另一条路线延长到第 29,363 次更新。玩家在 R105 完成 1,750 次
+操作后剩余 3 点生命，在第 28,959 次更新时战败。当前路线尚未打通街头战。
+下文到达 R101 的记录仅适用于各自版本。
+
+### Earlier opening route / 早期路线
 
 Correcting the landing mirror and random draws changed the opening fight.
 The old controls now lead to a different outcome. The previous R101
@@ -56,7 +97,7 @@ recording on the new CPU build matched each of the 21,837 R100 and
 291 R105 controller records and all 27 audio waits. This comparison
 does not cover the later fight or a new device render.
 
-后续修复覆盖连续反击、格挡后撤、侧移与两种动作被打断的情况。最新 CPU
+后续修复覆盖连续反击、格挡后撤、侧移与两种动作被打断的情况。该版本的 CPU
 构建沿相同输入跑到第 27,500 个更新周期，两个房间的操作记录和音频等待
 全部一致。446 项原生测试通过，11 个 Windows 目标均构建成功。上面的
 实机画面来自此前的 `cbac7f27`。
