@@ -1,5 +1,16 @@
 # God Hand — active native source-port checkpoint
 
+## R105 incoming hits and storage checks, 2026-12-18
+
+After the cf24a306 milestone, 43b5b9d9 accepts a second receiver on the
+same tick. Compare fast105-1938 and fast105-1944 at diagnostic tick 3571.
+The first fighter loses 3 HP, the second 6. SEQ100 skips both counter
+rolls. On 6a8fa26b the next Take can interrupt 15 or 16 before either
+attack replaces 98/9C. Compare fast105-1946 and fast105-1950. Both fixes
+passed five focused tests. Neither run proves a win. Check the Heat
+activation on fast105-1947, exchanged 227, row 138, sample 61, SEQ C0.
+The full recording and the device captures below predate these fixes.
+
 ## Shortened opening replay and R105 counter checks, 2026-12-18
 
 In .work/verification/arena-dec15 the direct1921 receipt and pixels1921
@@ -493,6 +504,13 @@ diagnostics separate from continuous presentation evidence.
   one day with under 80 GiB free on E. Keep the two shared build roots
   and their locks. Recovery records are in .work/staging/build-refresh.
   Only the verified build archives go to cold storage.
+  The private focus_pool.py test and r102-checkpoint.py build paths
+  call before_private_build before taking a writer lock. This pins
+  temporary files to .work/cache/tmp/private-builds on E. A dirty
+  checkout defers a due maintenance pass to the next clean invocation.
+  There is no background disk scan. Use the private
+  .work/tools/test-maintain-godhand-builds.py to check cadence,
+  output identities and deferral without moving any build files.
 
 ## R103 boss release after restoring player damage, 2026-12-17
 
