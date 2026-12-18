@@ -1132,7 +1132,8 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
  const int attached=s->runtime.entry->request.dependency_kind==0x203&&s->enemy->timers.held;
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
- const int north=registered_north_exchange(s,p)||registered_gate_unarmed(s,p);
+ const int guard=registered_gate_unarmed(s,p);
+ const int north=registered_north_exchange(s,p)||guard;
  const int pickup=!arena&&r102_armed_em27(s->enemy,p);
  if(!arena&&!attached&&!pickup&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
     (!north&&!gh_enemy_em27_unarmed_exchange(s->enemy)&&
@@ -1178,7 +1179,11 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
      * landing can choose 259A88 before the next Take replaces this pair. */
     const int amplified=(ordinary&&md0_heat_fall_debit(s->runtime.entry,p))||
         (north&&word(p+0x17b4)==24&&p[0x17b8]==2&&word(p+0x17ac)==half(p+0x54a)+48u);
-    if(north&&((word(p+0x17b4)!=12&&!amplified)||word(p+0x17ac)>half(p+0x548)))return 0;
+    /* 2543E0 also admits the guard's normal 24-point kick at
+     * the first landing interval, before the 12-point follow-up. */
+    const int guard_kick=guard&&word(p+0x17b4)==24&&p[0x17b8]==2&&
+        word(p+0x17ac)==half(p+0x54a)+24u&&heat_category(s)>=2;
+    if(north&&((word(p+0x17b4)!=12&&!amplified&&!guard_kick)||word(p+0x17ac)>half(p+0x548)))return 0;
     /* 254414 selected a flip directly on landing. Unlike 20B6BC
      * the last Take still carries the HP before the airborne hit. */
     const unsigned mirror=p[0x17c3];
@@ -1186,7 +1191,7 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
     const int md1=ordinary&&!arena&&s->runtime.entry->request.dependency_kind==0x203&&
         word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
         p[0x17b8]==1&&heat_category(s)>=2;
-    return (md1||((arena||s->runtime.entry->request.dependency_kind==0x200)&&
+    return (md1||guard_kick||((arena||s->runtime.entry->request.dependency_kind==0x200)&&
         (amplified||word(p+0x17ac)==half(p+0x54a)+12u)))&&!word(p+0x5f0)&&cooldown>0&&cooldown<=5&&
         (half(p+0x3ac)&8u)&&bound_recovery_row(s,mirror?0x5e8:0x5e0)&&
         completed_registered_motion_call(s,0,5,2u*mirror)&&completed_fall_sample(s->runtime.motion,p);
