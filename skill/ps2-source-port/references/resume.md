@@ -1,5 +1,53 @@
 # God Hand — active native source-port checkpoint
 
+## R101 upper room and shared build maintenance, 2026-12-19
+
+Run the following private checks from room-controls in order. Use a
+clean, frozen source and a fresh branch number for further replays.
+These are no-card CPU runs with 92 recorded sound waits. They do not
+verify output pixels, audible playback or obtaining the second key.
+
+- `verify_r101_pursuit.py` checks 4114 and 4115 on cpu4113, 38350924.
+  The 21A538 follow-up samples the actual MD1 interval track. Keep the
+  alternate tracks on 6A4, 6DC and 6F4 when testing rank changes.
+- `verify_r101_upstairs.py` checks 4122 on cpu4121, 42ed7e26 against
+  4115. At 60916 OM318 can emit only five fragments despite six model
+  parts. OM317 can emit six. Both return to the common retirement path.
+- `verify_r101_area_zero.py` checks 4126, cpu4121. At 61007 REL0528
+  activates 7, 10, 11, 16 and 17. The roster rises from five to ten.
+  Stamp 7 has 148 HP and is assigned the other card. Stamps 16 and 17
+  are escaping actors. Do not count both as opponents.
+- `verify_r101_home.py` compares 4138 to 4137 on cpu4136, 64c53a30.
+  Match 196796 actor records through 61070. The northern 227 returns
+  to its post with C0/C8, then binds 98/9C. Its chase used C0/C4.
+- `verify_r101_carrier.py` compares 4155 to 4157 on cpu4156, 4380ff8e.
+  Both use hr4143B. The upper doorway is close to (15.2, 5.1, -29.7).
+  Verify the actual motion into the building. Stamp 7 issues 8E4/8EC
+  at 61275. Check that it survives the effect. The next stop at 61277
+  is the escape cue on stamp 17.
+- `verify_r101_escape_voice.py` checks 4165 on cpu4164, 5ea5a2a5.
+  Earlier controls agree through 61276 including 198856 actor records.
+  The 30/34 sequence issues CORE 8D at frame 15. At 61284 stamp 10
+  starts 21A538. Native4161 includes ten focused tests on the audio
+  and enemy changes.
+- `verify_r101_guards.py` checks 4171 on cpu4170, beb9fda9. It matches
+  198926 actor records through 61283 and 5594 inputs to the next stop.
+  Stamp 10 attacks, returns to idle and walks. Gene's HP drops from 83
+  to 69, 42, 24 and 10. Stamp 20 requests 2236E8 at 61390. One card.
+  Native4170 ran 446 tests. Windows4170 has 11 checked link receipts.
+  Private hr4176A/B probes reach 20A178 past the slide effects and the
+  first local cue. Repeat from clean source before extending the proof.
+
+The hot workspace has two build roots on E. Run the private
+`.work/tools/maintain-godhand-builds.py due` at clean batch boundaries.
+The 20261219-004620 rotation checked 11 Windows targets, 446 tests and
+a cold main build of 404 objects. A concurrent builder now waits for
+the maintenance lock and rereads the pending state. Check
+`test-maintain-godhand-builds.py` after changing lock or storage rules.
+The usage command scans E only. It is for periodic accounting. Compare
+its reported scope before and after a rebuild, separately from drive
+free space. The archived copy is on G. Keep all routine reads on E.
+
 ## R101 keycard after the twins and northern stairs, 2026-12-19
 
 In room-controls replay the four private verifiers in order. These runs

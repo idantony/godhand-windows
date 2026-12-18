@@ -1,5 +1,25 @@
 # Replay verification
 
+## Check the actual owner when several actors share one model
+
+Track the factory request, registered actor, model occurrence and the
+actual motion and sequence offsets. Two actors sharing a resource can
+choose different tracks or use the same motion with a different event
+table. Check the complete interval mask from the last sample when the
+pose has advanced, including overlapping flags. Include the release
+of the previous effect, the next voice and the retry boundary. Verify
+that an interrupt does not issue either event twice.
+
+For scene props, compare the model's part count to the capacity read
+by the fragment loop and its table. Test one prop below the model
+count and one exactly at capacity. Match the number of random draws
+and the first post-break actor tick on an identical input.
+
+For shared test fixtures, reset the room and registration before each
+profile. A test of a rejected call should verify the first rejected
+stage, the original caller and the absence of side effects. A later
+pause in an unrelated handler is insufficient.
+
 ## Separate repeated calls to the same combat selector
 
 Group failures by the actor, calling action, stage, clip and sequence,
