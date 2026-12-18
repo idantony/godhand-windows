@@ -1971,6 +1971,17 @@ static int registered_md2_fall_row(const gh_enemy202_move *s,const uint8_t *p)
     bound_recovery_row(s,0xac4));
 }
 
+/* 274FE8 can select 257948 on the final 9A8 sample without a Take. */
+static int registered_slide_getup(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ return m&&m->bound&&m->complete&&m->sequence_valid&&gh_enemy_entry_model_is_r101_slide_owner(m->b.model)&&
+    word(p+0x2f4)==0x0d01&&!word(p+0x17ac)&&!word(p+0x17b4)&&!p[0x17c3]&&
+    bound_recovery_row(s,0x9a8)&&m->original_call.complete&&m->original_call.release_previous&&
+    m->blend_frames==2&&!m->flags&&!m->start_frame_bits&&m->motion.frames==38&&
+    word(p+0x430)==bits(37.0f)&&p[0x436]==1&&half(p+0x3ac)==8;
+}
+
 static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!(s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
@@ -1979,7 +1990,10 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
     !invalid_registered_motion_witness(s)&&s->runtime.motion->b.model->motion_owner==s->runtime.motion&&
     (positive_hp(p)||(!half(p+0x54a)&&word(p+0x17b4)==10&&
       (half(p+0x2f4)==0x0801||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450))))&&
-    ((!s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1)||
+    ((!word(p+0x17ac)&&!word(p+0x17b4)&&!s->enemy->entry.b.init->heat[0x10]&&
+      (half(p+0x2f4)==0x0d01||s->pending_ai_pc==0x257948)&&
+      gh_enemy_entry_model_is_r101_slide_owner(s->runtime.motion->b.model))||
+     (!s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1)||
      (positive_hp(p)&&word(p+0x17b4)==12&&word(p+0x17ac)<=half(p+0x548)&&
       (half(p+0x2f4)==0xd01||s->pending_ai_pc==0x257948)&&
       ((s->runtime.entry->b.work->room==0x105&&
@@ -1999,7 +2013,7 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
   * mutable damage value. The get-up rows also own their post-choice tail. */
  const int entering=half(p+0x2f4)==0x0d01&&!p[0x2f7]&&p[0x2f6]<=1;
  const int returning=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948;
- return (entering&&!p[0x2f6]&&registered_md2_fall_row(s,p))||
+ return (entering&&!p[0x2f6]&&(registered_md2_fall_row(s,p)||registered_slide_getup(s,p)))||
     ((entering||returning)&&(bound_recovery_row(s,0xb04)||
       bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
 }
@@ -2204,7 +2218,7 @@ static int registered_em0a_getup(const gh_enemy202_move *s,const uint8_t *p)
  /* 2508D8's original wall recovery finishes584/5A8, then274FE8 selects
   * this same257948 get-up without replacing retained Take.power80. */
  if(!p[0x2f6]&&s->runtime.motion->complete&&
-    (registered_md2_fall_row(s,p)||(word(p+0x17b4)==10&&bound_recovery_row(s,0xa70))||
+    (registered_md2_fall_row(s,p)||registered_slide_getup(s,p)||(word(p+0x17b4)==10&&bound_recovery_row(s,0xa70))||
      (word(p+0x17b4)==80&&(bound_recovery_row(s,0x584)||
                               bound_recovery_row(s,0x5a8)))))return 1;
  for(size_t row=0xb04;row<=0xb14;row+=8)
@@ -5968,10 +5982,12 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         p[0x2f6]==1&&!p[0x2f7]&&(half(p+0x3ac)&0x10u)&&registered_em0a_getup(s,p)&&
         p[0x17c3]<=1&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
         completed_interval_sample(s->runtime.motion,p,2);
-    /* On the final sample 2705D8 may have selected 0800 before
-     * 257948 runs 262AA8. B04/B14 still owns the SEQ 10 window. */
+    /* 2705D8 can select 0800 or leave the upstairs slider idle before
+     * 257948 runs 262AA8. The completed get-up still owns SEQ 10. */
     const int md2_after_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
-        word(p+0x2f4)==0x800&&p[0x436]&&half(p+0x3ac)==0x10&&
+        (word(p+0x2f4)==0x800||(!word(p+0x2f4)&&!word(p+0x17b4)&&!word(p+0x17ac)&&
+         gh_enemy_entry_model_is_r101_slide_owner(s->runtime.motion->b.model)&&bound_recovery_row(s,0xb0c)))&&
+        p[0x436]&&half(p+0x3ac)==0x10&&
         registered_em0a_recovery_tail(s,p)&&completed_interval_sample(s->runtime.motion,p,2)&&
         completed_registered_motion_call(s,0,10,s->runtime.motion->flags)&&
         (s->runtime.motion->flags&~2u)==0;

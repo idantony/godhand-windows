@@ -1,7 +1,7 @@
 /* The two upper gate guards retain their own MD0, unlike the fixed
  * card drop on stamp 9. Check a real attack tail and the next walk. */
 static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
- gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,uint8_t stamp)
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,uint8_t stamp,gh_game_effects *effects)
 {
  unsigned i=0;
  while(i<room->active[8]&&room->active[12+i*24+0x13]!=stamp)++i;
@@ -15,6 +15,21 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    live.enemy202&&live.model&&gh_enemy_entry_model_has_registered_resource(live.model));
  gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
  C(entry->request.entry_number==stamp&&entry->request.appearance==4&&gh_enemy_entry_has_exchange_item(entry));
+ /* CORE58:2 is attached to the original part-zero owner. */
+ gh_game_effects *prior_effects=entry->b.effects;entry->b.effects=effects;
+ gh_effect_view dust={0};
+ C(entry->b.effects&&!gh_effect_est_at_00306030(entry->b.effects,0x58,2,&dust)&&dust.size==16+0x2f0);
+ uint8_t dust_payload[0x260]={0};put(dust_payload+0x18c,0x20058);put(dust_payload+0x110,UINT32_MAX);
+ gh_effect_emitter_view v={.model=live.model,.actor=&actor->view,.selector=&actor->view,.initialized=1,
+   .part=live.model->parts,.record={.bytes=dust.bytes+16,.size=0x2f0},
+   .payload=dust_payload,.payload_size=sizeof(dust_payload)};
+ C(gh_effect_stamp19_death_part_is_bound(&v));
+ ++entry->resource.source.generation;C(!gh_effect_stamp19_death_part_is_bound(&v));--entry->resource.source.generation;
+ const uint32_t item=word(actor->view.bytes+0x560);
+ put(actor->view.bytes+0x560,0x3e3);C(!gh_effect_stamp19_death_part_is_bound(&v));put(actor->view.bytes+0x560,item);
+ v.part++;C(!gh_effect_stamp19_death_part_is_bound(&v));v.part--;
+ v.record.bytes++;C(!gh_effect_stamp19_death_part_is_bound(&v));v.record.bytes--;
+ C(gh_effect_stamp19_death_part_is_bound(&v));entry->b.effects=prior_effects;
  gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion original=*m;const gh_actor_motion *previous=live.model->motion_owner;
  const float *rate=enemy->b.canonical_rate;
@@ -295,6 +310,38 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
      move.frontier==0x306200&&release.sentinel_calls==2);
   }
   C(!memcmp(&init->random,&after,sizeof(after)));
+ }
+ /* 2236E8 finishes its untouched 9A8 slide on sample 37. B0C is
+  * fixed when the 200 bit is clear. No extra MT draw on a C1 retry. */
+ for(unsigned bad=0;bad<=6;bad++){
+  init->random=expected;memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x71900);p[0x17c3]=0;release=(turn_release_probe){0};
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0x9a8),
+    word(r.bytes+0x9ac),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x2f4,0xd01);put(p+0x548,148u<<16|148u);put(p+0x17ac,0);put(p+0x17b4,0);
+  put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000400);put(p+0x5b4,0);put(p+0x17cc,0);
+  put(p+0x3ac,8);put(p+0x41c,0x42140000);put(p+0x430,0x42140000);p[0x436]=1;m->sequence_time=37;
+  put(p+0x570,321);put(p+0x574,2);release=(turn_release_probe){.pause=1};
+  if(bad==1)put(p+0x430,0x42100000);
+  if(bad==2)m->original_call.release_previous=0;
+  if(bad==3)put(p+0x17b4,5);
+  if(bad==4)m->sequence_offset+=4;
+  if(bad==5)p[0x436]=0;
+  if(bad==6)put(p+0x3ac,0x208);
+  gh_enemy202_move rise={.stage=8};
+  C(gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elf_bytes));
+  if(bad)C(rise.frontier==0x24c0f0&&!release.sentinel_calls);
+  else{
+   if(rise.frontier!=0x306200)fprintf(stderr,"slide rise %08X stage%u calls%u row%zX\n",rise.frontier,rise.substate67_stage,release.sentinel_calls,rise.substate67_motion.motion_offset);
+   C(rise.frontier==0x306200&&release.sentinel_calls==1&&
+     rise.substate67_motion.motion_offset==word(r.bytes+0xb0c)&&
+     rise.substate67_motion.candidate_offset==word(r.bytes+0xb10));
+   C(gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elf_bytes)&&
+     rise.frontier==0x306200&&release.sentinel_calls==2);
+  }
+  C(!memcmp(&expected,&init->random,sizeof(expected)));
  }
  /* 232500 retains the preceding step's mirror. At rank five
   * 232FA0 binds 8F0/8F8 with no additional draw. */
