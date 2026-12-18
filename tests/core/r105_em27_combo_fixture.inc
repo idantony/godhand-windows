@@ -52,8 +52,8 @@ static void check_r105_indirect_reward(gh_enemy_actor *enemy,gh_title_player_vie
 
 /* Reuse the issued landing motion. 20B630 always rolls and 20B65C
  * adds one more draw at ranks 3..5 before the saved HP check. */
-static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view *player,
- unsigned rank,unsigned offset,unsigned frame,unsigned mirror,unsigned prior,gh_game_mt *random)
+static void check_ground_retake_behavior(gh_enemy_actor *enemy,gh_title_player_view *player,
+ unsigned rank,unsigned offset,unsigned frame,unsigned mirror,unsigned prior,gh_game_mt *random,int turned)
 {
  gh_game_init_state *init=enemy->entry.b.init;
  uint8_t *a=enemy->entry.object.view.bytes;
@@ -71,7 +71,7 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
  const int md4=enemy->entry.request.dependency_kind==0x202;
  put(a+0x2f4,fall?0x102:0x10102);put(a+0x3ac,fall?0x218:0x208);put(a+0x54c,0);
  const int street=enemy->entry.b.work->room==0x101;
- put(a+0x16d0,street?0x04200002:(late||md4)?0x24200102:fall?0x04201102:md1&&rank==2?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
+ put(a+0x16d0,street?0x04200002:(late||md4)?0x24200102:fall?0x04201102:md1&&turned?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
  m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
  memcpy(a+0x430,&(float){(float)(frame+1)},4);
  put(a+0x17ac,prior);put(a+0x17b4,12);
@@ -123,6 +123,12 @@ static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view 
   put(a+0x17ac,prior?prior:1);C(!gh_enemy_em03_unarmed_knockdown(enemy,player));put(a+0x17ac,0);
  }
  *random=expected;
+}
+
+static void check_r105_ground_retake(gh_enemy_actor *enemy,gh_title_player_view *player,
+ unsigned rank,unsigned offset,unsigned frame,unsigned mirror,unsigned prior,gh_game_mt *random)
+{
+ check_ground_retake_behavior(enemy,player,rank,offset,frame,mirror,prior,random,rank==2);
 }
 
 /* Isolate the original R105 EM00/03 guard or the exchanged EM27 combo. */
@@ -2067,6 +2073,52 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    const int16_t prior_room=enemy->entry.b.work->room;
    enemy->entry.b.work->room=0x102;
    check_r105_ground_retake(enemy,&player,2,0x380,13,0,2,&expected);
+   check_ground_retake_behavior(enemy,&player,2,0x380,13,0,8,&expected,0);
+   check_ground_retake_behavior(enemy,&player,3,0x388,13,0,8,&expected,0);
+   /* Rebind this registered unarmed MD1 to the issued 69C windup.
+    * Use the same real Give12 with three boost ticks remaining. */
+   gh_actor_motion_call kick={0};
+   const gh_enemy_request request=enemy->entry.request;
+   const uint8_t appearance=a[0x1650];
+   enemy->entry.request.entry_number=8;enemy->entry.request.appearance=0;
+   memcpy(a+0x640,&(uint16_t){8},2);a[0x1650]=0;
+   put(a+0x2f4,0x1500);put(a+0x548,(74u<<16)|74);put(a+0x16d0,0x04200002);
+   put(a+0x16d4,0x08000400);put(a+0x17ac,0);put(a+0x17b4,0);put(a+0x17cc,0);
+   put(a+0x54c,0);put(a+0x173c,0);put(a+0x1740,0);put(a+0x1734,0);
+   put(a+0x16e8,0);put(a+0x16ec,0);a[0x17c3]=0;put(a+0x17ca,0);
+   put(pl+0x5fc,3);put(pl+0x5e8,29);init->enemies[0x53e]=0;
+   C(!gh_actor_motion_call_open_parameters_002a8578(&kick,m,&m->b,word(resource->bytes+0x69c),
+     word(resource->bytes+0x6a0),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&kick)&&kick.complete);
+   put(a+0x2f4,0x11500);put(a+0x3ac,0x80);m->sequence_time=22;
+   memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){23},4);
+   for(int bad=3;bad>=0;bad--){
+    if(bad==1)m->original_call.candidate_offset+=4;
+    if(bad==2)put(pl+0x5fc,601);
+    if(bad==3)a[0x41c]^=1;
+    gh_enemy202_hit_call boost={0};
+    int result=gh_enemy202_hit_0020a178(&boost,enemy,&player,2,&pc);
+    if(bad){
+     C(result&&!boost.phase&&(word(a+0x548)>>16)==74&&!memcmp(&expected,&init->random,sizeof(expected)));
+     if(bad==1)m->original_call.candidate_offset-=4;
+     if(bad==2)put(pl+0x5fc,3);
+     if(bad==3)a[0x41c]^=1;
+     continue;
+    }
+    if(result)fprintf(stderr,"boosted MD1 status%d pc%X phase%u\n",result,pc,boost.phase);
+    C(!result&&boost.reacted&&boost.phase==5&&word(a+0x2f4)==0x101&&
+      word(a+0x17ac)==74&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==56);
+    boost.phase=9;a[0x538]=1;init->enemies[0x538]=0;
+    result=gh_enemy202_impact_00271810(&boost,enemy,&player,&pc);
+    if(result||boost.impact.index!=0x40)fprintf(stderr,"boosted MD1 impact status%d pc%X phase%u bank%u index%u manager%u flags%X\n",
+      result,pc,boost.phase,boost.impact.bank,boost.impact.index,word(init->enemies+0x514),word(a+0x3ac));
+    C(!result&&boost.phase==10&&
+      !boost.impact.bank&&boost.impact.index==0x40);
+    expected=init->random;
+    C(!gh_enemy202_impact_00271810(&boost,enemy,&player,&pc)&&(word(a+0x548)>>16)==56&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   put(pl+0x5fc,0);enemy->entry.request=request;a[0x1650]=appearance;
+   memcpy(a+0x640,&(uint16_t){request.entry_number},2);
    enemy->entry.b.work->room=prior_room;
   }
   printf("PASS R105 stamp %u %X sampled guard restores power %u, retains timer, retries 7C and resets once\n",stamp,row,power);

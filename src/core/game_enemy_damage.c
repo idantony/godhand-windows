@@ -289,6 +289,8 @@ static int ordinary_counter_model(const gh_actor_model *model)
     entry->initialize.model.occurrence==(entry->request.dependency_kind==0x203?1u:0u);
 }
 
+static int boosted_md1_kick(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
+
 /* The original EM00 probes consume the published Give, not room or later
  * player skill. Authenticate this unarmed selector profile through its owner. */
 static int registered_default_contact_domain(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect,int amplified,const gh_om_object *room_weapon)
@@ -326,7 +328,9 @@ static int registered_default_contact_domain(const gh_enemy_actor *enemy,const u
     !body->bytes||body->size<0x64||gh_hitarea_object_actor(body,&owner)||owner!=&entry->object.view||
     gh_hitarea_object_last_hit_actor(body,&source)||!source||source->size<0x1684||
     source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||half(source->bytes+0x2fe)!=0x100||
-    body->state->heat[0x10]!=activation||word(source->bytes+0x5fc)||
+    body->state->heat[0x10]!=activation||
+    (word(source->bytes+0x5fc)&&(effect!=0x12||room_weapon||held||amplified||
+       !boosted_md1_kick(enemy,actor,source)))||
     half(body->bytes+0x46)!=effect||word(body->bytes+0x40)||word(body->bytes+0x60)!=3)return 0;
  /* 20A4CC..20A574 does not test +6EC. Keep ordinary unarmed probes
   * separate; the amplified caller can retain a real 26AB20-bound OM361. */
@@ -1172,6 +1176,25 @@ static int unarmed_fall(const gh_enemy_actor *enemy,const uint8_t *p,uint32_t be
  return word(p+0x16d0)==behavior&&
     !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&!t->held&&!t->loose&&
     !t->room_weapon_handle&&!t->room_weapon_factory&&!t->room_weapon_stage&&!t->room_weapon_drop_stage;
+}
+
+/* 12C748 tests the remaining boost ticks at contact. 28FCA0 applies
+ * 1.5 to HP only. The retained Give12 still selects the ordinary front
+ * reaction and 271DA8 requests CORE40 followed by sound 121. */
+static int boosted_md1_kick(const gh_enemy_actor *enemy,const uint8_t *p,const gh_title_player_view *player)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!e->b.work||e->b.work->room!=0x102||e->request.dependency_kind!=0x203||e->request.dependency_flags||
+    e->request.entry_number!=8||half(p+0x640)!=8||e->request.appearance||p[0x1650]||
+    e->initialize.model.occurrence!=1||!gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
+    !unarmed_fall(enemy,p,0x04200002u)||!word(player->bytes+0x5fc)||word(player->bytes+0x5fc)>600||
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !arena_motion_sample(m,p,0x69c,10,5,0x80))return 0;
+ const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
+ if(word(p+0x2f4)==0x11500&&word(p+0x16d4)==0x08000400u)
+    return (hp>18&&hp<=half(p+0x548))||(hp&&prior==hp+18&&prior<=half(p+0x548)&&word(p+0x17b4)==12);
+ return word(p+0x2f4)==0x101&&hp&&prior==hp+18&&prior<=half(p+0x548)&&word(p+0x17b4)==12;
 }
 
 static int unarmed_street_fall(const gh_enemy_actor *enemy,const uint8_t *p,uint32_t behavior)
@@ -3211,7 +3234,8 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
   * zero on this contact and its retries. */
  const int released=released_street_weapon(enemy);
  const int md1_ground=e->request.dependency_kind==0x203&&word(p+0x16d0)==0x04200002u&&
-    (!word(p+0x17ac)||released)&&half(p+0x3ac)==0x208;
+    (!word(p+0x17ac)||released||(e->b.work&&e->b.work->room==0x102&&
+      unarmed_fall(enemy,p,0x04200002u)))&&half(p+0x3ac)==0x208;
  const int md0_ground=md0&&half(p+0x3ac)==0x208&&unarmed_street_fall(enemy,p,0x04200002u);
  /* The MD1 in 102 keeps behavior bit 100 throughout its 380 landing,
   * as in 105. Reject stale weapon stages before checking the issued pair. */
@@ -10227,7 +10251,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         r102_at0b_em02_punch(enemy,p,take_effect));
     const int boosted_impact=!manager_active&&!init->heat[0x10]&&boost_timer&&boost_timer<=600&&
         !p[0x1650]&&enemy->entry.b.work&&enemy->entry.b.work->room==0x102&&
-        (boosted_scenery||boosted_at0b);
+        (boosted_scenery||boosted_at0b||
+         (call->effect==0x12&&take_effect==0x12&&word(p+0x2f4)==0x101&&
+          boosted_md1_kick(enemy,p,player)&&registered_triangle_take(enemy,p)));
     const gh_title_player_view *heat_source=NULL;
     const int32_t take_power=(int32_t)word(body->bytes+0x4c);
     const uint16_t reaction=half(p+0x2f4);

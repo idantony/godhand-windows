@@ -4342,7 +4342,13 @@ static int boost_impact_voice(const struct voice *v,int16_t bank,int16_t program
        (h(actor+0x2fe)==0x202&&w(actor+0x564)==0x200&&h(actor+0x640)==31))&&
       h(actor+0x2f4)==0x0101&&!actor[0x2f7]&&w(actor+0x17b4)==5&&
       (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1));
-  if(!gate_ceramic&&!west_scenery&&!west_boosted_hit&&!west_heat_wave&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
+  const int street_boosted=at0b&&v->model->root.size>=0x17b8&&
+      w(actor+0x564)==0x203&&h(actor+0x640)==8&&!actor[0x1650]&&
+      h(actor+0x2f4)==0x0101&&!actor[0x2f7]&&w(actor+0x17b4)==12&&
+      h(actor+0x54a)&&w(actor+0x17ac)==h(actor+0x54a)+18u&&w(actor+0x17ac)<=h(actor+0x548)&&
+      (!actor[0x2f6]||(v->combat_profile&&actor[0x2f6]==1))&&
+      gh_enemy_entry_model_has_registered_resource(v->model);
+  if(!gate_ceramic&&!west_scenery&&!street_boosted&&!west_boosted_hit&&!west_heat_wave&&!r100_devil_scenery_voice_actor(v)&&!active_impact&&!local&&
      !r102_east_em27_voice(v,0x1101,0)&&
      !(v->combat_profile&&r102_east_em27_voice(v,0x1101,1)))return 0;
  }else if(!v->combat_profile)return 0;

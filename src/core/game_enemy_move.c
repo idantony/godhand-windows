@@ -13741,6 +13741,20 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
 
 /* The original Take counter opens the dodge clip at sample two,
  * then chooses a fresh attack at its SEQ gate. */
+/* 20D398 can refund Give12 during the 23D134 recovery. 23E7F0
+ * still consumes the completed 6C row before replacing the motion. */
+static int md1_recovery_counter(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_actor_motion *m=s->runtime.motion;
+ if(!registered_md1_walk_owner(s,p,0)||word(p+0x2f4)!=0x7000||p[0x17c3]>1||
+    word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||half(p+0x3ac)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !completed_registered_motion_call(s,0,10,2u*p[0x17c3])||!completed_interval_sample(m,p,0))return 0;
+ for(unsigned i=0;i<DEFAULT_6C_COUNT;i++)if(bound_recovery_row(s,default_6c_rows[i]))return 1;
+ return 0;
+}
+
 static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { OPEN=110, RETARGET, TURN, SAMPLE, ROTATE, TRANSLATE, GIVE, FINISH, BIND };
@@ -13783,7 +13797,7 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         const int entering=word(p+0x2f4)==0x7000&&(!s->substate67_stage||s->substate67_stage==OPEN);
         /* Only validate the previous C1 until the new bind starts. */
         if(!binding&&(entering?(md4?!gh_enemy_md4_interrupted_sample(enemy):
-            (!bound_unarmed_melee_pair(s)&&!bound_md1_front_pair(s,p))):
+            (!bound_unarmed_melee_pair(s)&&!bound_md1_front_pair(s,p)&&!md1_recovery_counter(s,p))):
             (!completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])||!bound_recovery_row(s,0x3ac))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
