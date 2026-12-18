@@ -9,12 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R103 twin fight from New Game.** A Windows CPU replay on `48b841dd`
-started without a memory card. At ticks 53,169 and 53,172, Gene hit
-both bosses for 12 HP each time. At tick 53,184 he had 3 HP left.
-The bosses had 232 and 119 HP and the fight was still in progress.
-The street and New Game recordings matched on 15,036 shared updates.
-All 66 audio waits matched. This run did not test rendering or playback.
+**R103 twin fight from New Game.** A Windows CPU replay on `901a7eb9`
+started without a memory card. At tick 53,355 a broken prop dropped
+a 2,000 G pickup. Gene had not collected it when the recording ended
+at tick 53,401. He had 3 HP and the bosses had 184 and 83 HP.
+The street and New Game recordings matched on 15,253 shared updates
+and all 66 audio waits matched. The fight is still open. This run did
+not test rendering or playback.
 
 **R103 on Direct3D 11.** A muted Windows replay reached tick 51,458 on
 `78740e1f`. The captured frames show the shockwave, the bosses colliding
@@ -570,10 +571,10 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**从新游戏进入 R103 双首领战。** 在 `48b841dd` 上，Windows CPU 回放从无记忆卡的
-新游戏开始。第 53,169 和 53,172 步，吉恩连续两次踢中两名首领，每次各造成 12 点伤害。
-第 53,184 步回放结束时，吉恩剩 3 点生命，两名首领分别剩 232 和 119 点，战斗仍在进行。
-从街道和新游戏开始的两条回放在重合的 15,036 步中一致，66 次音频等待全部吻合。
+**从新游戏进入 R103 双首领战。** 在 `901a7eb9` 上，Windows CPU 回放从无记忆卡的
+新游戏开始。第 53,355 步，一个物件被打破，掉出 2,000 G 的钱袋。第 53,401 步
+回放结束时，吉恩还没捡到钱袋，剩 3 点生命，两名首领分别剩 184 和 83 点，战斗仍在进行。
+从街道和新游戏开始的两条回放在重合的 15,253 步中一致，66 次音频等待全部吻合。
 本次未验证画面和声音播放。
 
 **R103 双首领战的实机画面。** Windows 静音 Direct3D 11 回放在 `78740e1f`

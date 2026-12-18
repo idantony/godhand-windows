@@ -17,6 +17,18 @@ profile or a lock directory from compiled data. Check whether rotation
 is due on the active drive before a build, and access a cold drive only
 when a verified archive or recovery is needed.
 
+## Check a random drop across different starting points
+
+Keep the original controls and a second recording where the object
+does not break. Match the random draw index, source kind and selected
+item on the failing frame. Use object handles only within their own
+run. Independent boots can allocate the same prop at different handles.
+Compare the complete prefix before the failure and the whole control
+recording. Check creation, pickup, wallet credit and sound separately.
+A selected drop does not prove collection. If different enemies and
+props can create the same item, check the callers before extending a
+shared room predicate. Test that the unrelated caller stays restricted.
+
 ## Separate game ticks from displayed scenes
 
 Record the revision, input limit, movie count and presented scene count

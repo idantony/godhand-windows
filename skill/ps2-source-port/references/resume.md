@@ -1,5 +1,40 @@
 # God Hand — active native source-port checkpoint
 
+## R103 breakable and the 2000 G drop, 2026-12-18
+
+Use the clean 901a7eb9 snapshot source3878, milestone3878.json,
+windows3878 and cpu3881/startup-cpu-qa. The build passed 446 native
+checks across 395 modules. It skipped 20 optional checks and linked
+all eleven Windows targets. The archived CPU program matches the
+tested build. The main program has SHA-256 prefix 8f449c92ba1b6a78.
+
+From room-controls run these with the project Python and -B.
+
+    promote_dodge.py dw3879b0n0 9672 3882 --build street3880 --cpu 3881 --snapshot 3878 --mode verify
+    verify_d8_drop.py --boot
+
+The no-card result is gate-3882/verified-contacts.json. Compare 15,253
+shared updates, 80,445 enemy rows and 5,156 late boss rows across the
+three starts. All 66 audio waits matched. At tick 53401 the player has
+3 HP against 184 and 83. This is CPU evidence only. Neither boss is dead.
+
+In dw3874b7n1 the 30A object selected 3D8 at arena tick 9626, RNG
+index 189, then creation stopped at 30FE68. The identical input in
+ha3876 now reaches a KO at 9696. The control dw3874b7n0 and ha3877
+agree through 9679. Startup tick 53355 has the same drop. No D8 credit
+or award occurred. The component covers a real D8 resource, runtime
+owner, a simulated benefit retry and cleanup. Keep the devil retirement
+room gate separate. The pickup table entry at 1C1610 awards 2000 G.
+
+To continue use street3876 for diagnostics, with ha3876 and ha3877 as
+the two inputs after the 9618 contact. Consult dw3879.jsonl before
+trying more candidates. A new search on this build can skip dw3879.
+Try earlier neutral samples before the next rush. Preserve the last
+hit and the D8 drop separately. For a kill check each actor's zero HP,
+the room's death polls and return_jump_enabled independently. The
+script can retain both final poses as targets for messages. An active
+actor handle after the death poll is expected.
+
 ## New Game through the interrupted twin strike, 2026-12-18
 
 Use source3849 at 48b841dd, main3849/native and the archived
