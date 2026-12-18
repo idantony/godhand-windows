@@ -186,6 +186,21 @@ static inline int gh_twin_blocked_lunge(const gh_actor_motion *m,const uint8_t *
     c->motion_offset==pair[0]&&c->candidate_offset==pair[1];
 }
 
+/* 22D88C..22D8B8 starts the last flank motion before the action
+ * advances to phase 17. 22D8F4 tests the sampled SEQ20. A hit at
+ * frame 12 still belongs to this branch with the cursor already at 13. */
+static inline int gh_twin_flank_exit_air(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags,span[4];uint32_t pair[2];float next;
+ const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!records||count!=1||flags!=0x20||m->b.resource_bytes<0x1af0||
+    m->flags||m->blend_frames!=3||m->motion.frames!=31||p[0x436])return 0;
+ memcpy(pair,m->b.resource+0x1ae8,8);memcpy(span,records,8);memcpy(&next,p+0x430,4);
+ return pair[0]==m->motion.offset&&pair[1]==m->sequence_offset&&
+    !span[0]&&span[1]==12&&span[2]==flags&&!span[3]&&
+    m->sequence_time>=0&&m->sequence_time<=12&&next==m->sequence_time+1;
+}
+
 /* 22D4D8 and 22D4E4 bind the flank's 1AD8 recovery. Its two
  * authored Give records remain on the actor after a 20DA18 decision.
  * Callers separately check the issued C1, EMS registration and Take. */

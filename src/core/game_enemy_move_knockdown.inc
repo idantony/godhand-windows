@@ -495,6 +495,8 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             gh_actor_motion_twin_formation_sample(s->runtime.motion,p);
     if(power==12&&(half(p+0x3ac)&8u)&&gh_twin_pincer_sample(s->runtime.motion,p,1))
         return completed_registered_motion_call(s,0,5,flags);
+    if(power==12&&half(p+0x3ac)==0x20&&gh_twin_flank_exit_air(s->runtime.motion,p))
+        return registered_motion_invocation(s,0,3,0,1,0);
     if(power==12&&half(p+0x3ac)==0x21&&gh_twin_pincer_sample(s->runtime.motion,p,0))
         return registered_motion_invocation(s,0,0,0,1,0);
     if(power==12&&(half(p+0x3ac)&0x20u))
