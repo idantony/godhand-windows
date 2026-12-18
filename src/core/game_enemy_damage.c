@@ -3254,6 +3254,22 @@ static int md2_heat_critical_sample(const gh_actor_motion *m,const uint8_t *p,co
 /* 21A538 selects 8CC or the timed 8E4. Before the first Give the
  * 8000, 800 and 100 intervals overlap. 20A4CC doubles both retained
  * PL00 strikes without consuming the attack's random row a second time. */
+static int r105_md2_early_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
+    (word(p+0x16d0)&~0x200u)==0x04200002u&&owned_reaction_invocation(enemy)&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    (arena_motion_sample(m,p,0x8e4,10,7,0x8900)||arena_motion_sample(m,p,0x8cc,10,5,0x8900));
+}
+
+static int md2_amplified_contact(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ return half(body->bytes+0x46)==7?registered_md2_combo_contact(enemy,body,player):
+    registered_md2_player_contact(enemy,body,player);
+}
+
 static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player)
 {
@@ -3266,17 +3282,14 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
  const unsigned flags=half(p+0x3ac);
  if(flags&1u)
     return heat&&word(p+0x16d0)==0x04300002u&&md2_heat_critical_sample(m,p,body->bytes);
- /* 21D194 can replace the selected attack with 8E4 for either
-  * placement. The transform bit does not select the attack. */
- /* A counter may already have set 100 on the same 8E4 attack. */
+ /* 21D194 can select 8E4 for either placement. A counter may have
+  * already set 100 on that attack. */
  const unsigned behavior=word(p+0x16d0);
  if((behavior&~0x200u)!=0x04200002u)
     return behavior==0x04200102u&&!heat&&registered_md2_player_contact(enemy,body,player)&&
         arena_motion_sample(m,p,0x8e4,10,7,0x8900);
  if(heat)return md2_heat_critical_sample(m,p,body->bytes);
- if(!registered_md2_player_contact(enemy,body,player))return 0;
- return arena_motion_sample(m,p,0x8e4,10,7,0x8900)||
-    arena_motion_sample(m,p,0x8cc,10,5,0x8900);
+ return md2_amplified_contact(enemy,body,player)&&r105_md2_early_sample(enemy,p);
 }
 
 /* 20B528 tests SEQ8 first, including the frame where SEQ4 is still
@@ -3348,12 +3361,19 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     if(enemy->entry.request.object_kind==0x204){
         if(!registered_r103_md2_amplified_take(enemy,body,player,after_timers)||
            word(p+0x16d0)!=0x04200002u||!half(p+0x54a))return 0;
-    }else if(effect==7?!registered_md2_combo_contact(enemy,body,player):
-       !registered_md2_player_contact(enemy,body,player))return 0;
+    }else if(!md2_amplified_contact(enemy,body,player))return 0;
     const unsigned sequence=half(p+0x3ac)&~0x8000u;
     return (sequence==0x900||(effect==7&&sequence==0x901))&&word(p+0x17b4)==power*2&&
         word(p+0x17ac)==half(p+0x54a)+power*2&&
         word(p+0x2f4)==(effect==0x12?0x701u:0x101u);
+}
+
+int gh_enemy_r105_md2_amplified_square_move(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ const uint8_t *p=enemy?enemy->entry.object.view.bytes:NULL;
+ return p&&enemy->entry.object.view.size>=0x17d0&&word(p+0x2f4)==0x101u&&
+    word(p+0x16d4)==0x08000000u&&registered_md2_amplified_post(enemy,&enemy->hitareas.units[0],player,1)&&
+    r105_md2_early_sample(enemy,p);
 }
 
 int gh_enemy_r103_md2_amplified_square_move(const gh_enemy_actor *enemy,const gh_title_player_view *player)

@@ -287,7 +287,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     projectile?((md2_idle||exchanged_shot)?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
     (late_md0||md4_impact)?0x24200102:md4_recovery?0x24200502:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
     (giving||short_give)?0x04300002:md2_idle?0x04200602:
-    (row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&md2_heat)?0x04200202:
+    (row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&(md2_heat||row==0x8e4))?0x04200202:
     dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
  const uint32_t status_bits=(activation||grab_end||short_flinch||(hot_combo&&recoil))?0x08000000:(md4_attack||md4_recovery||md4_front||md4_walk||md2_chase||md0_projectile||falling_shot)?0x08000000:
