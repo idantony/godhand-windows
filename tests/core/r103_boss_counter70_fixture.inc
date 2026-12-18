@@ -281,6 +281,82 @@ static gh_actor_motion_status boss70_grab_cue(void *context,const gh_motion_soun
  *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
+/* Two shockwave victims can publish the same 578 collision in the
+ * same frame. A real 20A3B0 refreshes the Take timer on either side. */
+static int bind_twin_wall(gh_enemy_actor *enemy,unsigned hp,unsigned recovery)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;
+ uint8_t *p=entry->object.view.bytes;
+ const unsigned row=recovery?0x584:0x578;
+ const uint8_t *r=entry->resource.bytes;
+ memcpy(p+0x548,&(uint32_t){621|(hp<<16)},4);
+ memcpy(p+0x17ac,&(uint32_t){hp+90},4);
+ memcpy(p+0x17b4,&(uint32_t){80},4);
+ memcpy(p+0x2f4,&(uint32_t){recovery?0x40401:0x20401},4);
+ memcpy(p+0x16d0,&(uint32_t){0x04201002},4);p[0x17c3]=0;
+ gh_actor_motion_call bind={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),word(r+row+4),
+   0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ ++p[0x2f6];
+ CHECK(gh_actor_motion_bound_twin_wall(m)&&!check_r103_wall_root(entry,m,1+recovery));
+ ++p[0x17ac];CHECK(!gh_actor_motion_bound_twin_wall(m));--p[0x17ac];
+ m->original_call.release_previous=0;
+ CHECK(!gh_actor_motion_bound_twin_wall(m));m->original_call.release_previous=1;
+ if(!recovery){
+  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+  memcpy(p+0x430,&(float){7},4);
+  uint32_t pc;int ended;
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+        !ended&&(uint16_t)word(p+0x3ac)==4&&m->sequence_time==7);
+ }
+ return 0;
+}
+
+static int check_twin_wall_contact(gh_enemy_ems *owner,gh_enemy_actor *enemy,gh_title_player_view *player,unsigned stamp)
+{
+ gh_game_init_state *init=enemy->entry.b.init;
+ gh_game_title_player *other=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc;
+ CHECK(!gh_enemy_manager_get_00290868(init,stamp^1,&other)&&other&&
+       !gh_enemy_ems_handle_for_actor(owner,other,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+ gh_enemy_actor *peer=live.enemy202;
+ const gh_actor_model model=*live.model;const gh_actor_motion motion=peer->motion.motion;
+ const gh_game_mt random=init->random;
+ uint8_t *p=enemy->entry.object.view.bytes,*s=other->view.bytes;
+ const size_t n=enemy->entry.object.view.size;
+ uint8_t *before=malloc(n),*backup=malloc(other->view.size),*parts=malloc(model.part_count*0x220u);
+ CHECK(before&&backup&&parts);
+ memcpy(backup,s,other->view.size);
+ for(unsigned i=0;i<model.part_count;i++)memcpy(parts+0x220*i,model.parts[i].bytes,0x220);
+ CHECK(!bind_twin_wall(enemy,stamp?371:472,0)&&!bind_twin_wall(peer,stamp?472:371,0));
+ gh_hitarea_object *body=&enemy->hitareas.units[0];
+ uint8_t old[0x64];memcpy(old,body->bytes,sizeof(old));
+ gh_title_player_view **last=&init->hitarea_native->last_hit_actors[body->index],*previous=*last;
+ *last=&other->view;
+ memcpy(body->bytes+0x40,&(uint32_t){UINT32_MAX},4);
+ memcpy(body->bytes+0x44,&(uint32_t){0x002e0000},4);
+ memcpy(body->bytes+0x4c,&(uint32_t){1},4);
+ memset(p+0x54c,0,4);memset(p+0x17ca,0,2);
+ uint8_t *bad[]={p+0x17ac,s+0x17b4,body->bytes+0x4c,&peer->motion.motion.original_call.release_previous};
+ for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++){
+  gh_enemy202_hit_call rejected={0};
+  *bad[i]^=1;memcpy(before,p,n);
+  CHECK(gh_enemy202_hit_0020a178(&rejected,enemy,player,3,&pc)&&pc==0x20a178&&
+        !rejected.phase&&!memcmp(before,p,n)&&!memcmp(&init->random,&random,sizeof(random)));
+  *bad[i]^=1;
+ }
+ memcpy(before,p,n);memcpy(before+0x17ca,&(uint16_t){10},2);
+ gh_enemy202_hit_call hit={0};
+ CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc)&&hit.phase==5&&!hit.reacted&&
+       hit.effect==0x2e&&!memcmp(before,p,n)&&!memcmp(&init->random,&random,sizeof(random)));
+ CHECK(!bind_twin_wall(enemy,stamp?371:472,1));
+ *last=previous;memcpy(body->bytes,old,sizeof(old));
+ *live.model=model;peer->motion.motion=motion;memcpy(s,backup,other->view.size);
+ for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
+ free(before);free(backup);free(parts);
+ return 0;
+}
+
 static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *init,
  const uint8_t *elf,size_t elf_size,unsigned stamp,gh_disc *disc,const gh_effect_create_bindings *effects)
 {
@@ -338,6 +414,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   memcpy(score,&(uint16_t){1000},2);
   CHECK(!check_twin_amplified_attack(enemy,&player.view,index,mirror));
  }
+ memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
+ CHECK(!check_twin_wall_contact(owner,enemy,&player.view,stamp));
  /* 251C34 consumes the wall latch on both sides of distance²=4.
   * The live projectile saved 538 before the 80+10 point impact. */
  for(unsigned trial=0;trial<7;trial++){
@@ -376,7 +454,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     fprintf(stderr,"wall boss%u case%u result%u pc%08X state%X flags%X latch%u dist%X rng%u want%u\n",
       stamp,trial,status,move.frontier,word(p+0x2f4),word(p+0x3ac)&0xffff,word(p+0x56e)&0xffff,
       word(p+0x618),init->random.index,expected.index);
-  CHECK(status&&move.frontier==0x2714e8&&word(p+0x2f4)==(flip?0x1401u:0x50401u)&&
+  CHECK(status&&move.frontier==0x2714e8&&(word(p+0x16d0)&0x1000u)&&word(p+0x2f4)==(flip?0x1401u:0x50401u)&&
     (word(p+0x56e)&0xffff)==(unsigned)blocked&&(!flip||word(p+0x54c)==0x40a00000)&&
     !memcmp(&expected,&init->random,sizeof(expected))&&!boss70_finish(&move,&cloth,&pivot,&expected));
  }

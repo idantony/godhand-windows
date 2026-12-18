@@ -7,6 +7,17 @@
 
 /* Includes the direct cues before 2557F8 publishes phase one. */
 int gh_actor_motion_bound_boss_air(const gh_actor_motion *motion);
+int gh_actor_motion_bound_twin_wall(const gh_actor_motion *motion);
+
+/* The projectile's 80 stays in 17B4. The subsequent wall contact
+ * adds ten to the loss before the first 578 sample. */
+static inline int gh_twin_wall_damage(const uint8_t *p)
+{
+ uint16_t hp,max;uint32_t prior,power;
+ memcpy(&max,p+0x548,2);memcpy(&hp,p+0x54a,2);
+ memcpy(&prior,p+0x17ac,4);memcpy(&power,p+0x17b4,4);
+ return hp&&hp<0x8000&&prior<=max&&power==80&&prior==hp+90u;
+}
 
 /* 258D80 and its local voice retain the incoming body damage after
  * the sender has already moved on to another clip. */

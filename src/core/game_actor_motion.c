@@ -339,7 +339,7 @@ static int registered_arena_md2_resource(const gh_actor_motion_bindings *,size_t
 
 /* Both 4413CC/D0 and 4415BC/C0 select the ordinary air and landing
  * pairs of the registered boss's own EM04 resource. */
-static int registered_boss_air(const gh_actor_motion_bindings *b)
+static int registered_boss_recoil_resource(const gh_actor_motion_bindings *b)
 {
  if(!b||!b->model||!b->work||b->work->room!=0x103||b->model->work!=b->work||
     !b->model->root.bytes||b->model->root.size<=0x17c3||b->borrowed_resource_owner||
@@ -347,7 +347,7 @@ static int registered_boss_air(const gh_actor_motion_bindings *b)
     b->borrowed_resource_snapshot_known)return 0;
  const uint8_t *p=b->model->root.bytes;
  const unsigned stamp=half(p+0x640);
- if(half(p+0x2f4)!=0x0901||p[0x2f6]>3||p[0x2f7]||stamp>1||p[0x1650]!=15||
+ if(stamp>1||p[0x1650]!=15||
     half(p+0x2fe)!=0x204||rd(p+0x564)!=0x214u+stamp||p[0x17c3]>1||
     (int16_t)half(p+0x54a)<=0||rd(p+0x6e4)||rd(p+0x6e8)||rd(p+0x6ec)||
     rd(p+0x6f0)||rd(p+0x700)||rd(p+0x704)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738)||
@@ -357,6 +357,26 @@ static int registered_boss_air(const gh_actor_motion_bindings *b)
     e->request.dependency_kind==0x214u+stamp&&e->initialize.model.occurrence==3u+stamp&&
     b->work==e->b.work&&b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
     b->resource_bytes>=0x5e0;
+}
+
+static int registered_boss_air(const gh_actor_motion_bindings *b)
+{
+ if(!registered_boss_recoil_resource(b))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ return half(p+0x2f4)==0x0901&&p[0x2f6]<=3&&!p[0x2f7];
+}
+
+/* 2515DC binds 578 and 2519DC binds 584 after the extra ten
+ * wall damage. Authenticate the caller separately from the lethal
+ * EM00/EM03 projectile path, which also binds these two rows. */
+int gh_actor_motion_bound_twin_wall(const gh_actor_motion *m)
+{
+ if(!m||!registered_boss_recoil_resource(&m->b)||!bound_zero_start_call(m,3))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ if((rd(p+0x2f4)!=0x30401u&&rd(p+0x2f4)!=0x50401u)||m->flags!=2u*p[0x17c3]||
+    !gh_twin_wall_damage(p))return 0;
+ const size_t row=p[0x2f6]==3?0x578:0x584;
+ return bound_resource_rows(m,row,row);
 }
 
 int gh_actor_motion_registered_card_air(const gh_actor_motion_bindings *b)

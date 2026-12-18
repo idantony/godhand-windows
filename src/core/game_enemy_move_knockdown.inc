@@ -1021,12 +1021,6 @@ static gh_actor_motion_status advance_em00_escape_counter_0025bcc0(gh_enemy202_m
 
 /* A live wall impact deducts 10 after the projectile's 80.
  * The two original Take words continue to describe the projectile. */
-static int twin_wall_damage(const uint8_t *p)
-{
-    return positive_hp(p)&&word(p+0x17b4)==80u&&word(p+0x17ac)<=half(p+0x548)&&
-        word(p+0x17ac)==half(p+0x54a)+90u;
-}
-
 /* 257988 reads 276468 again for 358/368 after either fall. Follow the previous
  * C1 at entry and the new C1 after binding, including a selected AI tail. */
 static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
@@ -1041,7 +1035,7 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
         ((prior==hp&&half(p+0x2f4)==0x1401)||(prior==hp+18u&&half(p+0x2f4)==0x0d01));
     const int retained_rise=gh_twin_rise_damage(p,0)&&
         (word(p+0x2f4)==0x10d01u||(s->wait_resource.owner&&s->pending_ai_pc==0x257948));
-    const int wall=twin_wall_damage(p)&&e->resource.file_extent>=0x628&&
+    const int wall=gh_twin_wall_damage(p)&&e->resource.file_extent>=0x628&&
         (half(p+0x2f4)==0x1401||(s->wait_resource.owner&&s->pending_ai_pc==0x259a88));
     if(stamp>1||(!wall&&!paired&&!retained_rise&&!gh_twin_live_fall_damage(p))||
        !registered_arena_boss_owner(s,p)||e->initialize.model.occurrence!=3+stamp||

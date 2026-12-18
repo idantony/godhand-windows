@@ -977,7 +977,7 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
            (!r200&&!default_lethal&&!positive_hp(p))||p[0x2f6]<2||p[0x2f6]>5)
             return stop(s,0x2508d8,GH_ACTOR_MOTION_UNSUPPORTED);
         /* 250914 restores the per-frame protection before dispatching. */
-        if(em00||transform||north)put(p+0x16d0,word(p+0x16d0)|0x1000u);
+        if(em00||transform||north||r103_arena_boss(entry))put(p+0x16d0,word(p+0x16d0)|0x1000u);
         switch(p[0x2f6]){
             case 2:s->state1_phase=BIND;break;
             case 3:s->state1_phase=SAMPLE;break;
@@ -1095,7 +1095,7 @@ static gh_actor_motion_status advance_wall_recoil_002508d8(gh_enemy202_move *s,u
             if(!isfinite(distance2)||distance2<0)
                 return stop(s,0x251c1c,GH_ACTOR_MOTION_UNSUPPORTED);
             if(distance2<4.0f){
-                if(!registered_arena_boss_owner(s,p)||!twin_wall_damage(p)||word(p+0x2f4)!=0x50401u||
+                if(!registered_arena_boss_owner(s,p)||!gh_twin_wall_damage(p)||word(p+0x2f4)!=0x50401u||
                    !bound_recovery_row(s,0x584)||!completed_registered_motion_call(s,0,3,p[0x17c3]?2:0))
                     return stop(s,0x251bf8,GH_ACTOR_MOTION_UNSUPPORTED);
                 uint32_t draw;

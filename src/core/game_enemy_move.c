@@ -2352,7 +2352,8 @@ static const uint8_t *transform_root_record(const gh_enemy202_move *s,const uint
         if(s->pending_ai_pc!=0x2508d8||(p[0x2f6]!=3&&p[0x2f6]!=5))return NULL;
         /* 2508D8 releases its wait in the arena. Authenticate the live
          * wall clip and completed 2A8578 call on that path. */
-        if(registered_arena_wall_motion(s,p)||street_md2_wall(s,p)){
+        if(registered_arena_wall_motion(s,p)||street_md2_wall(s,p)||
+           (registered_arena_boss_owner(s,p)&&gh_actor_motion_bound_twin_wall(m))){
             if(!recoil_ground_sample(s))return NULL;
         }else if(!s->wait_resource.owner||!registered_north_wall_motion(s,p))return NULL;
     }else if(!s->wait_resource.owner||!registered_devil_recoil_motion(s))return NULL;

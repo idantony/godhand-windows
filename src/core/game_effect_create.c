@@ -1,4 +1,5 @@
 #include "game_actor_motion_md1_recoil.h"
+#include "game_actor_motion_arena_boss.h"
 #include "game_enemy_recovery_rows.h"
 #include "registered_em27_room363.h"
 #include "game_effect_create.h"
@@ -205,9 +206,9 @@ static int registered_md2_stun_owner(const gh_actor_model *model,const gh_title_
 
 static int r103_pincer_boss(const gh_title_player_view *);
 
-/* 268508 uses CORE 4 on part 4 for every ordinary dependency. Only
- * 223 changes the part. A retained emitter may outlive the front clip. */
-static int registered_boss_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
+/* 268508 uses part 4 and 2515DC uses the root. Both emitters can
+ * outlive the motion that created them. Check the live owner here. */
+static int registered_twin_effect_actor(const gh_actor_model *model,const gh_title_player_view *actor)
 {
  if(!model||!model->work||model->work->room!=0x103||!r103_pincer_boss(actor)||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
@@ -307,7 +308,7 @@ static int registered_transform_stun_actor(const gh_actor_model *model,const gh_
 
 static int registered_stun_actor(const gh_actor_model *model,const gh_title_player_view *actor)
 {
- return registered_md2_stun_owner(model,actor)||registered_boss_stun_actor(model,actor)||
+ return registered_md2_stun_owner(model,actor)||registered_twin_effect_actor(model,actor)||
     registered_card_stun_actor(model,actor)||registered_transform_stun_actor(model,actor);
 }
 
@@ -322,7 +323,7 @@ static gh_effect_status create_registered_stun_part4(gh_effect_create_call *c,
 gh_effect_status gh_effect_create_registered_boss_stun_part4_00306900(gh_effect_create_call *c,
  const gh_title_player_view *actor,const gh_actor_model *model)
 {
- if(!registered_boss_stun_actor(model,actor))return GH_EFFECT_UNSUPPORTED;
+ if(!registered_twin_effect_actor(model,actor))return GH_EFFECT_UNSUPPORTED;
  return create_registered_stun_part4(c,actor,model);
 }
 
@@ -440,6 +441,8 @@ static int transform_root_source(const gh_actor_model *model,const gh_effect_cre
     (registered_md1_recoil_owner(model,request->actor)&&gh_actor_motion_bound_md1_wall(motion))||
     (north_recoil_owner(model,request->actor,0)&&motion&&motion->b.model==model&&
      gh_actor_motion_bound_em27_wall(motion))||
+    (registered_twin_effect_actor(model,request->actor)&&motion&&motion->b.model==model&&
+     gh_actor_motion_bound_twin_wall(motion))||
     (registered_arena_wall_owner(model,request->actor)&&motion&&motion->b.model==model&&
      gh_actor_motion_bound_arena_wall(motion))){
   const uint8_t *root=model->root.bytes;
@@ -1752,7 +1755,7 @@ const uint8_t *gh_effect_registered_em27_long_record(const gh_actor_model *model
 const uint8_t *gh_effect_registered_em27_short_source(const gh_actor_model *model,
  const gh_title_player_view *actor)
 {
- const int twin=registered_boss_stun_actor(model,actor);
+ const int twin=registered_twin_effect_actor(model,actor);
  const int alternate=gh_enemy_entry_model_is_r103_balcony(model)||gh_effect_r101_em27_attack_owner(model,actor);
  if((!twin&&((!gh_enemy_entry_model_is_r105_em27(model)&&!alternate)||
     !linked_md0_owner(model,actor)))||w(actor->bytes+0x2f4)!=0x11500)return NULL;
@@ -1786,7 +1789,7 @@ static int registered_attack_request(const gh_actor_model *model,
  if((member==0x2b||member==0x2c||member==0x46||member==0x5a)&&
     (gh_enemy_entry_model_is_r105_em27(model)||gh_enemy_entry_model_is_r103_balcony(model)||
      gh_effect_r101_em27_attack_owner(model,actor)||
-     ((member==0x46||member==0x5a)&&registered_boss_stun_actor(model,actor)))){
+     ((member==0x46||member==0x5a)&&registered_twin_effect_actor(model,actor)))){
   const uint8_t *record=gh_effect_registered_em27_short_record(model,actor);
   return record&&record[8]==member;
  }
@@ -3468,7 +3471,7 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
      ((member==0x46||member==0x5a)&&(gh_enemy_entry_model_is_r103_balcony(model)||
        gh_effect_r101_em27_attack_owner(model,actor))))&&
     linked_md0_owner(model,actor))return 1;
- if((member==0x46||member==0x5a)&&registered_boss_stun_actor(model,actor))return 1;
+ if((member==0x46||member==0x5a)&&registered_twin_effect_actor(model,actor))return 1;
  if(!model||!actor||!actor->bytes||actor->size<0x1978)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  /* Actual registered EM00/MD0 uses the existing four/six-row attack
@@ -4220,6 +4223,7 @@ static int transform_root_emitter(const gh_effect_emitter_view *v,unsigned index
 {
  if(!v->initialized||!v->part||!v->model||v->part!=v->model->parts||
     v->actor!=v->selector||(!transform_recoil_effect_owner(v->model,v->actor,0)&&
+       !registered_twin_effect_actor(v->model,v->actor)&&
        !registered_arena_wall_owner(v->model,v->actor)&&!street_md2_root_owner(v->model,v->actor)&&
        !north_recoil_owner(v->model,v->actor,0)&&
        !(v->model->work&&v->model->work->room==0x101&&registered_md1_recoil_owner(v->model,v->actor)))||

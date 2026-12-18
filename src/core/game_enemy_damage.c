@@ -5666,6 +5666,36 @@ static int registered_om307_fall_retake(const gh_enemy_actor *enemy,const gh_ene
     (call->phase<=4?word(p+0x2f4)==0x00030a01u:call->reacted&&word(p+0x2f4)==0x0a01u);
 }
 
+/* Both partners can hit the same wall after a single shockwave.
+ * 250914 protects each receiver. 20A3B0 refreshes 17CA before
+ * 20A3EC declines Give2E without changing HP or drawing. */
+static int twin_wall_contact(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+    const gh_title_player_view *source)
+{
+    const gh_enemy_entry *e=&enemy->entry;
+    const uint8_t *p=e->object.view.bytes;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    gh_title_player_view *owner=NULL;
+    const gh_title_player_view *last=NULL;
+    if(!enemy->hitareas.created[0]||body!=&enemy->hitareas.units[0]||!body->bytes||
+       body->size<0x64||body->fallback||body->group!=2||body->state!=e->b.init||
+       word(body->bytes+0x44)!=0x002e0000u||word(body->bytes+0x4c)!=1||word(body->bytes+0x60)!=3||
+       gh_hitarea_object_actor(body,&owner)||owner!=&e->object.view||source==owner||
+       gh_hitarea_object_last_hit_actor(body,&last)||source!=last||
+       m->b.model!=&e->initialize.model.model||!gh_actor_motion_bound_twin_wall(m)||
+       p[0x2f6]!=3||!(word(p+0x16d0)&0x1000u)||half(p+0x3ac)!=4||p[0x436]||
+       !arena_motion_sample_flags(m,p,0x578,3,m->flags,1,4))return 0;
+    const gh_enemy_entry *sender=registered_body_sender(e,source);
+    if(!sender||sender->request.entry_number==e->request.entry_number||
+       sender->resource.bytes!=e->resource.bytes)return 0;
+    const gh_actor_model *model=&sender->initialize.model.model;
+    const gh_actor_motion *a=model->motion_owner;
+    const uint8_t *s=source->bytes;
+    return a&&a->b.model==model&&gh_actor_motion_bound_twin_wall(a)&&
+       s[0x2f6]==3&&(word(s+0x16d0)&0x1000u)&&!s[0x436]&&
+       arena_motion_sample_flags(a,s,0x578,3,a->flags,1,4);
+}
+
 /* 20A7FC adds five for the airborne partner's power-one hit. 26ECD0
  * can pause for both cues before the receiver enters state 1101. */
 static int twin_air_recoil(const gh_enemy_actor *enemy,const gh_enemy202_hit_call *call,
@@ -5814,7 +5844,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int impact=call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e;
     const int twin=body_source&&source_kind==0x204&&entry->request.dependency_kind==0x215;
     const int twin_recoil=twin&&twin_air_recoil(enemy,call,rank,impact);
-    const int body_recoil=twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
+    const int protected_wall=body_source&&source_kind==0x204&&!call->phase&&twin_wall_contact(enemy,body,source);
+    const int body_recoil=protected_wall||twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
         (call->phase?impact:md1_recoil?rank==2:
           (source_kind==0x204&&half(p+0x3ac)==0x80)?rank==3:
           rank==1||(rank==2&&counter_recoil&&word(p+0x2f4)==0x11500u))&&
