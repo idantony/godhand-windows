@@ -901,6 +901,41 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
    uint8_t *field=p+(unsigned[]){0x560,0x6ec,0x1644,0x1650}[j];
    *field^=1;C(!gh_enemy_entry_model_is_r101_slide_owner(live.model));*field^=1;
   }
+  /* A Heat kick can interrupt 8E4 before its SEQ100 interval or
+   * catch the released C5C grab. Both still own their alternate SEQ. */
+  gh_hitarea_object *body=&enemy->hitareas.units[0];
+  uint8_t packet[0x64],raw[GH_TITLE_PLAYER_BYTES]={0};
+  gh_title_player_view player={0};
+  C(body->bytes&&body->size>=sizeof(packet)&&!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+  memcpy(packet,body->bytes,sizeof(packet));
+  gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*prior=*source;
+  const uint8_t old_heat=init->heat[0x10];init->heat[0x10]=1;
+  *source=&player;memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x15f4,0x530);
+  put(body->bytes+0x40,0);put(body->bytes+0x44,0x0012000a);
+  put(body->bytes+0x4c,12);put(body->bytes+0x60,3);
+  for(unsigned grab=0;grab<2;grab++){
+   memcpy(p,saved,actor->view.size);release=(turn_release_probe){0};
+   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   const unsigned at=grab?0xc5c:0x8e4;
+   put(p+0x2f4,grab?0x14b00:0x11500);p[0x17c3]=0;
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+at),word(r.bytes+at+8),
+      0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x2f4,0x101);put(p+0x548,124u<<16|148u);put(p+0x17ac,148);put(p+0x17b4,12);
+   put(p+0x16d0,0x24200002);put(p+0x16d4,grab?0x08000000:0x08000400);
+   m->sequence_time=grab?52.499996f:9.999995f;m->sequence_window=grab?1.5f:1.25f;
+   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+m->sequence_window},4);
+   put(p+0x3ac,grab?0:0x8800);
+   C(gh_enemy_md2_heat_reaction(enemy,&player));
+   for(unsigned fault=0;fault<6;fault++){
+    uint8_t *field=fault==0?body->bytes+0x4c:fault==1?p+0x3ac:fault==2?p+0x17ac:
+      fault==3?p+0x1650:fault==4?init->heat+0x10:p+0x17c3;
+    *field^=1;C(!gh_enemy_md2_heat_reaction(enemy,&player));*field^=1;
+   }
+   m->original_call.candidate_offset++;
+   C(!gh_enemy_md2_heat_reaction(enemy,&player)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  init->heat[0x10]=old_heat;*source=prior;memcpy(body->bytes,packet,sizeof(packet));
   memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
   live.model->blend_globals=old_blend;
   puts("PASS R101 side MD2 8E4, 8CC and 8D8 trails with authenticated stamp and resource");
@@ -1998,6 +2033,60 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t old_score=word(score);
  if(side){
   check_r101_fall_parts(live,actor,effects);
+  /* Same published Give12, including an interrupted linked pair.
+   * SEQ100 doubles the retained power. Active Heat doubles the HP
+   * debit independently, including on the final short recoil. */
+  static const struct { unsigned row,delta,blend,action,hp,flags;float sample; } contacts[]={
+   {0x1b8,4,5,0x14200,74,0x10,57},{0x1c0,4,10,0x16500,74,0,16},
+   {0x1ac,8,10,0x11500,50,0,32},{0x18c,8,10,0x11500,74,0x900,14.4f},
+   {0x2e8,4,2,0x10101,2,0x10,44}
+  };
+  for(unsigned j=0;j<sizeof(contacts)/sizeof(*contacts);j++){
+   const unsigned at=contacts[j].row,hp=contacts[j].hp,flags=contacts[j].flags;
+   const unsigned power=(flags&0x100)?24:12;
+   memcpy(p,saved,actor->view.size);memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=1;
+   memcpy(score,&(uint16_t){4000},2);*source=&player;put(raw+0x15f4,0x530);
+   put(body->bytes+0x40,0);put(body->bytes+0x44,0x0012000a);put(body->bytes+0x4c,12);put(body->bytes+0x60,3);
+   put(p+0x2f4,contacts[j].action);put(p+0x548,hp<<16|74u);put(p+0x54c,0);
+   put(p+0x16d0,0x24200002);put(p+0x16d4,contacts[j].action==0x11500?0x08000400:0x08000000);
+   put(p+0x17cc,0);put(p+0x1740,0);put(p+0x1734,0);put(p+0x770,0);put(p+0x16e8,0);
+   put(p+0x17ac,hp==74?0:hp+24);put(p+0x17b4,hp==74?0:12);
+   p[0x17c3]=0;memset(p+0x17b9,1,5);
+   put(p+0x760,0x3f800000);put(p+0x5a8,0x3f800000);put(p+0x104,0);memset(actor->view.alias_f0,0,12);
+   turn_release_probe release={0};
+   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=live.model,.work=work,.resource=r.bytes,
+     .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release}};
+   live.model->motion_owner=m;gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+at),
+     word(r.bytes+at+contacts[j].delta),0,contacts[j].blend,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   m->sequence_time=contacts[j].sample;m->sequence_window=at==0x18c?1.2f:1;
+   put(p+0x3ac,flags);memcpy(p+0x41c,&m->sequence_time,4);
+   memcpy(p+0x430,&(float){m->sequence_time+m->sequence_window},4);
+   init->random=saved_mt;
+   for(unsigned fault=0;fault<3;fault++){
+    if(!fault)m->original_call.candidate_offset++;
+    if(fault==1)p[0x3ac]^=4;
+    if(fault==2)raw[0x15f4]^=0x10;
+    gh_enemy202_hit_call invalid={0};
+    C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,5,&pc)&&!invalid.phase&&
+      word(p+0x548)>>16==hp&&!memcmp(&init->random,&saved_mt,sizeof(saved_mt)));
+    if(!fault)m->original_call.candidate_offset--;
+    if(fault==1)p[0x3ac]^=4;
+    if(fault==2)raw[0x15f4]^=0x10;
+   }
+   gh_enemy202_hit_call hit={0};
+   const int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+   if(rc||hit.phase!=5)fprintf(stderr,"Heat row%X pc%X phase%u hp%u action%X\n",at,pc,hit.phase,word(p+0x548)>>16,word(p+0x2f4));
+   C(!rc&&hit.reacted&&hit.phase==5&&word(p+0x17ac)==hp&&word(p+0x17b4)==power&&
+     word(p+0x2f4)==(hp<=power*2||power==24?0x701u:0x101u));
+   const gh_game_mt after=init->random;
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&word(p+0x17ac)==hp&&
+     word(p+0x548)>>16==(hp>power*2?hp-power*2:0)&&!memcmp(&init->random,&after,sizeof(after)));
+  }
+  memcpy(p,saved,actor->view.size);memcpy(body->bytes,packet,sizeof(packet));
+  init->random=saved_mt;memcpy(init->heat,heat,sizeof(heat));put(raw+0x15f4,0x520);
+  put(score,old_score);*source=old;*m=original;live.model->motion_owner=owner_motion;live.model->blend_globals=previous_blend;
   {
   /* 2516C8's mode-four body contact is power one. The second actor
    * is still in the two-hit reaction when the cooldown expires. */

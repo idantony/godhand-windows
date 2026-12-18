@@ -21,7 +21,7 @@ static void r101_linked_partner_row(const uint8_t *elf,size_t elf_bytes,gh_enemy
  gh_actor_motion *m=&enemy->motion.motion;const uint8_t *r=e->resource.bytes;
  const unsigned swing=row==0x474||row==0x4a4,combo=row==0x4cc||row==0x4e0;
  const unsigned melee=row>=0x69c&&row<=0x6f4;
- const unsigned md1=swing||combo||row==0x4b8||melee,attack=row<0x300||melee;
+ const unsigned md1=swing||combo||row==0x4b8||melee,attack=row<0x300||row==0x50c||melee;
  C(gh_enemy_entry_model_has_registered_resource(model)&&e->initialize.model.occurrence==md1&&
    read_word(r+0x3e4)==0x206840&&read_word(r+0x3e8)==0x2092c0&&
    read_word(r+0x4b8)==0x232240&&read_word(r+0x4bc)==0x233880&&
@@ -75,6 +75,14 @@ static void r101_linked_partner_row(const uint8_t *elf,size_t elf_bytes,gh_enemy
     read_word(p+0x41c)==0x41100000&&(read_word(p+0x3ac)&0xffff)==0x900);
   word_at(p+0x430,0x41200000);
  }
+ if(row==0xb0||row==0x50c){
+  uint32_t pc=0;
+  C(e->request.appearance==6&&(row==0xb0||m->motion.frames==61));
+  word_at(p+0x430,0x3f800000);
+  C(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    read_word(p+0x41c)==0x3f800000);
+  word_at(p+0x430,0x40000000);
+ }
  if(row==0xc0){
   uint32_t pc=0;
   C(e->request.appearance==6&&m->motion.frames==36);
@@ -125,7 +133,7 @@ static void r101_linked_partner_row(const uint8_t *elf,size_t elf_bytes,gh_enemy
    break;
   }
   case 16:
-   if(row==0xc0)m->sequence_time=36;
+   if(row==0xc0||row==0xb0)m->sequence_time=m->motion.frames;
    else m->original_call.candidate_offset=m->sequence_offset=read_word(r+row+12);
    break;
   case 17:m->sequence_valid=0;break;

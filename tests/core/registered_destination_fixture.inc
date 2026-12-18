@@ -537,6 +537,8 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   const gh_object_view original_resource=enemy->entry.resource;
   if(request.appearance==6){
    if(request.entry_number==25){
+    r101_linked_partner_row(elf,elf_bytes,enemy,&player,&ik,0xb0,4);
+    r101_linked_partner_row(elf,elf_bytes,enemy,&player,&ik,0x50c,8);
     r101_linked_partner_row(elf,elf_bytes,enemy,&player,&ik,0x138,8);
     goto cleanup;
    }

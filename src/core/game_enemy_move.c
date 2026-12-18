@@ -5548,7 +5548,9 @@ static int registered_landing_selected(const gh_enemy202_move *s,const uint8_t *
 static int md0_heat_fall_debit(const gh_enemy_entry *entry,const uint8_t *p)
 {
     return entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
-        entry->b.work&&entry->b.work->room==0x105&&entry->b.init&&entry->b.init->heat[0x10]&&
+        entry->b.work&&(entry->b.work->room==0x105||
+         (entry->b.work->room==0x101&&entry->request.appearance==6&&p[0x1650]==6))&&
+        entry->b.init&&entry->b.init->heat[0x10]&&
         !p[0x622]&&p[0x17b8]==1&&word(p+0x17b4)==24&&positive_hp(p)&&
         word(p+0x17ac)==half(p+0x54a)+48u&&word(p+0x17ac)<=half(p+0x548);
 }
@@ -15085,6 +15087,14 @@ static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p
     if(!completed_registered_motion_call(s,0,10,flags))return 0;
     /* 26EC60 can interrupt an arena chase before 231254 releases C0/C4.
      * The previous sequence sample belongs to this actor's own MD0. */
+    if(s->runtime.entry->request.appearance==6){
+        const gh_actor_motion *m=s->runtime.motion;
+        const int chase=bound_recovery_row(s,0xb0);
+        const int grab=bound_attack_pair(s,(const uint16_t[]){0x50c},1);
+        if(chase||grab)return registered_unarmed_em00_choice_owner(s,p)&&
+            m->sequence_time>=0&&m->sequence_time<m->motion.frames&&(!grab||m->motion.frames==61)&&
+            completed_interval_sample(m,p,grab?4:0);
+    }
     if(s->runtime.entry->request.appearance==6&&
        bound_attack_pair(s,(const uint16_t[]){0x138},1)){
         /* 26EC60 can also select this actor during the 138 swing.

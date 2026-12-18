@@ -517,7 +517,8 @@ static int registered_default_triangle_post(const gh_enemy_actor *enemy,const ui
  const uint32_t power=2u*word(enemy->hitareas.units[0].bytes+0x4c);
  const uint32_t previous=word(actor+0x17ac);
  const unsigned damage=enemy->entry.request.dependency_kind==0x200&&
-    enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
+    enemy->entry.b.work&&(enemy->entry.b.work->room==0x105||
+    (enemy->entry.b.work->room==0x101&&enemy->entry.request.appearance==6))&&
     enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]&&!actor[0x622]?power*2:power;
  return previous>0&&previous<=INT16_MAX&&word(actor+0x17b4)==power&&
     half(actor+0x54a)==(previous>damage?previous-damage:0u);
@@ -2173,6 +2174,18 @@ static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
     arena_motion_sample(m,p,0x50c,10,4,0x900);
 }
 
+/* 21A538 can bind either SEQ. Impact and the subsequent CORE01
+ * both read the completed +41C sample, never the next cursor. */
+static int side_md0_short_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!side_pursuit_sample_owner(m,p)||!gh_actor_motion_registered_md0_wave_counter(&m->b))return 0;
+ unsigned variant=0;
+ const gh_em27_short_attack *pair=gh_em27_short_pair(m->b.resource,m->b.resource_bytes,
+    m->motion.offset,m->sequence_offset,&variant);
+ return pair&&m->motion.frames==pair->frames&&
+    arena_motion_sample_pair(m,p,pair->row,pair->row+4+4*variant,10,m->flags,pair->intervals,half(p+0x3ac));
+}
+
 static int em00_heat_critical_swing(const gh_actor_motion *m,const uint8_t *p)
 {
  const unsigned flags=half(p+0x3ac);
@@ -2188,6 +2201,8 @@ static int em00_critical_loss(const gh_enemy_entry *e,const gh_actor_motion *m,c
  if(!prior||prior>half(p+0x548)||word(p+0x17b4)!=24)return 0;
  if(e->b.work&&e->b.work->room==0x105&&e->b.init&&e->b.init->heat[0x10])
     return hp&&prior==hp+48u&&em00_heat_critical_swing(m,p);
+ if(e->b.init&&e->b.init->heat[0x10]&&side_pursuit_sample_owner(m,p))
+    return hp&&prior==hp+48u&&half(p+0x3ac)==0x900&&side_md0_short_sample(m,p);
  return hp==(prior>24?prior-24:0)&&md0_amplified_sample(m,p);
 }
 
@@ -3407,8 +3422,9 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
     word(p+0x16d4)==0x08000400u&&md0_grab_windup(m,p);
  /* 20A574 doubles the incoming power first. The independent Heat
   * multiplier at 28FCD8 changes HP loss, not the stored attack power. */
- if(effect==0x12&&behavior==0x04200002u&&word(p+0x16d4)==0x08000400u&&
-    power==12&&program==10&&em00_heat_critical_swing(m,p)){
+ if(effect==0x12&&word(p+0x16d4)==0x08000400u&&power==12&&program==10&&
+    ((behavior==0x04200002u&&em00_heat_critical_swing(m,p))||
+     (half(p+0x3ac)==0x900&&side_md0_short_sample(m,p)))){
     const uint32_t hp=half(p+0x54a),prior=word(p+0x17ac);
     if(action==0x11500u)return hp&&hp<=half(p+0x548);
     return action==0x701u&&hp&&word(p+0x17b4)==24&&prior==hp+48&&prior<=half(p+0x548);
@@ -3418,11 +3434,15 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
  const int finished=effect==0x12&&behavior==0x04200002u&&word(p+0x16d4)==0x08000400u&&
     p[0x436]==1&&m->sequence_time==m->motion.frames-1&&number(p+0x430)==m->sequence_time&&
     (arena_motion_sample(m,p,0x18c,10,4,0x10)||arena_motion_sample(m,p,0x19c,10,5,0x10));
- const int swing=effect==0x12&&behavior==0x04200002u&&
-    word(p+0x16d4)==0x08000400u&&(em00_heat_swing_sample(m,p)||
+ const int side=effect==0x12&&side_pursuit_sample_owner(m,p)&&
+    gh_actor_motion_registered_md0_wave_counter(&m->b);
+ const unsigned mask=half(p+0x3ac);
+ const int side_swing=side&&!(mask&0x12cu)&&side_md0_short_sample(m,p);
+ const int swing=effect==0x12&&word(p+0x16d4)==0x08000400u&&
+    (side_swing||(behavior==0x04200002u&&(em00_heat_swing_sample(m,p)||
        (unarmed_street_fall(enemy,p,0x04200002u)&&!(half(p+0x3ac)&0x12cu)&&
         (arena_motion_sample_pair(m,p,0x1ac,0x1b4,10,0,4,half(p+0x3ac))||
-         arena_motion_sample_pair(m,p,0x12c,0x134,10,0,5,half(p+0x3ac)))));
+         arena_motion_sample_pair(m,p,0x12c,0x134,10,0,5,half(p+0x3ac)))))));
  if(!attack&&!grab&&!swing&&!finished&&word(p+0x16d4)!=0x08000000u)return 0;
  const int idle=behavior==0x04200402u&&arena_motion_sample(m,p,0x98,10,0,0);
  const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
@@ -3445,10 +3465,23 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
  if(effect!=0x12||power!=12||program!=10)return 0;
  /* 20A524 replaces the pre-lethal HP with zero on a grounded
   * follow-up. 20B630 still consumes a draw before 20B6A0 declines. */
- if(!hp&&behavior==0x04200002u&&half(p+0x3ac)==0x208&&p[0x17c3]<=1&&
+ if(!hp&&(behavior==0x04200002u||side)&&half(p+0x3ac)==0x208&&p[0x17c3]<=1&&
     word(p+0x17b4)==12&&prior<=24&&prior<=half(p+0x548)&&
     default_landed_sample_flags(m,p,2u*p[0x17c3]))
     return action==0x10102u||(action==0x701u&&!prior);
+ /* 26EC60 and 2311A8 share this Heat Give12. Until the next bind
+  * the leader retains 1B8 and the recipient its own 1C0. */
+ if(side&&word(p+0x16d4)==0x08000000u){
+    const unsigned flags=half(p+0x3ac);
+    const int partner=m->motion.frames==51&&arena_motion_sample_flags(m,p,0x1c0,10,m->flags,0,0);
+    const int leader=(flags==0||flags==0x10)&&arena_motion_sample_flags(m,p,0x1b8,5,m->flags,6,flags);
+    const int recovery=front_recoil_pair_flags(m,p,0x2e0,0x10,m->flags);
+    if(partner||leader||recovery){
+        if(action==(partner?0x16500u:leader?0x14200u:0x1000a00u)||(recovery&&action==0x10101u))return hp&&hp<=half(p+0x548);
+        if(recovery&&action==0x701u&&!hp)return prior&&prior<=24u&&prior<=half(p+0x548)&&word(p+0x17b4)==12;
+        return action==0x101u&&hp&&prior==hp+24u&&prior<=half(p+0x548)&&word(p+0x17b4)==12;
+    }
+ }
  const int recoil=behavior==0x04200002u&&front_recoil_sample(m,p,0x10);
  if(finished&&!action)return hp&&hp<=half(p+0x548);
  if((idle&&action==0x10000u)||(recoil&&action==0x10101u)||(swing&&action==0x11500u))return 1;
@@ -3802,7 +3835,12 @@ static int md2_heat_landing(const gh_enemy_actor *enemy,const uint8_t *p)
  * is still bound. The active player does not consume a second Give. */
 int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
- if(!enemy||!md2_heat_strike_take(enemy,&enemy->hitareas.units[0],player))return 0;
+ if(!enemy)return 0;
+ const int side=enemy->entry.request.appearance==6&&
+    gh_enemy_entry_model_is_r101_slide_owner(&enemy->entry.initialize.model.model)&&
+    registered_player_take_mode(enemy,&enemy->hitareas.units[0],player,0x202,1)&&
+    gh_actor_motion_registered_em0a_resource(&enemy->motion.motion.b);
+ if(!side&&!md2_heat_strike_take(enemy,&enemy->hitareas.units[0],player))return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned before=word(p+0x17ac),power=word(p+0x17b4);
@@ -3822,7 +3860,14 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
  /* 24DD3C can issue either front recoil after the first strike. A
   * second contact must match that completed call and its empty SEQ.
   * 21A538 can instead still be winding up or already in recovery. */
- if(landing){
+ if(side){
+    if(!triangle||critical||lethal||landing||half(give+0x44)!=10||word(give+0x4c)!=12||
+       !(word(player->bytes+0x15f4)&0x10u)||!side_pursuit_sample_owner(m,p))return 0;
+    if(word(p+0x16d4)==0x08000000u){
+        if(!arena_motion_sample_pair(m,p,0xc5c,0xc64,10,m->flags,4,0))return 0;
+    }else if(word(p+0x16d4)!=0x08000400u||
+       !arena_motion_sample_pair(m,p,0x8e4,0x8ec,10,m->flags,7,0x8800))return 0;
+ }else if(landing){
     if(!enemy->entry.b.init->heat[0x10])return 0;
  }else if(m->blend_frames==2){
     if(flags||p[0x17c3]>1||(!md2_front_recoil_sample(m,p)&&
@@ -4013,6 +4058,8 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
       * remains until 268788 runs after this action. Its lifetime does
       * not change 253EBC's mirror selection or the retained power. */
      (!word(p+0x16ec)&&arena_landed_kick(enemy,p,player,1))||
+     (!word(p+0x16ec)&&entry->request.appearance==6&&entry->b.init&&entry->b.init->heat[0x10]&&
+      registered_em00_heat_triangle(enemy,p))||
      (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
       !word(p+0x16ec)&&side_md0_rise(enemy,p)&&unarmed_rise_sample(enemy,p))||
      /* 20A524 can also interrupt 213710 before the next 21A538.
@@ -9017,7 +9064,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if((heat_retake||attached)&&call->phase<5&&
        ((rank!=2&&!combo_pressure&&!(high_rank&&street_heat_kick)&&!(rank==3&&attached_pressure)&&!high_ground&&!high_air&&
          !(rank==1&&(heat_retake||finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
-        (!finishing_swing&&!combo_opening&&!attached_step&&p[0x2f6]!=1&&!(heat_retake&&!word(p+0x2f4)))||
+        (!finishing_swing&&!combo_opening&&!attached_step&&p[0x2f6]!=1&&
+         !(heat_retake&&(!word(p+0x2f4)||(street_heat_kick&&dependency==0x200&&word(p+0x2f4)==0x1000a00u))))||
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
