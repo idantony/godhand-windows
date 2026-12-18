@@ -31,6 +31,40 @@ static void check_idle_circle(gh_player_idle_input_bindings *bindings)
   }
  }
 }
+static void test_quick_turn_recovery(gh_room_pools *pools)
+{
+ /* 10CB10 calls 123938 after root motion. On SEQ50 the turn can
+  * repeat without restarting its motion or applying 1242BC. */
+ static const struct {
+  uint16_t mask,pressed;
+  unsigned evade,expected;
+ } cases[]={
+  {0x50,4,0,0x10400},{0x10,4,0,0x10400},{0x50,4,1,0x600},
+  {0x10,4,1,0x10400},{0x50,5,1,0xa00},{0x50,6,1,0x800}
+ };
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ for(unsigned i=0;i<sizeof(cases)/sizeof(*cases);++i){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_game_title_player player={0};gh_boot_work work={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  memset(init,0,sizeof(*init));gh_game_mt_seed_0030f2b0(&init->random,7);const gh_game_mt random=init->random;
+  work.room=0x103;put((uint8_t *)&work+8,cases[i].pressed);
+  put(raw+0x2f4,0x10400);put(raw+0x548,0x00010064);put(raw+0x15f4,0x20);
+  put(raw+0x3ac,cases[i].mask);raw[0x627]=(uint8_t)cases[i].evade;
+  put(init->heat+4,0x42f00000);put(init->heat+12,0x42f00000);
+  gh_player_idle_input input={0};
+  gh_player_idle_input_bindings b={.frame={.player=&player,.work=&work,.init=init,
+    .current_player=&player.view,.auxiliary_bindings_known=1,.idle_input=&input,.take_binding_known=1},
+    .targets={.pools=pools,.player=&player.view}};
+  b.frame.idle_input_bindings=&b;
+  gh_game_player_frame frame={.b=b.frame,.bound=1,.stage=15,.state_entry=0x10cb10,.hurt_phase=6};
+  const gh_player_frame_status status=gh_game_player_frame_00108ab0(&frame,&b.frame);
+  C(status&&frame.stage>=16&&input.phase==100&&frame.input_result==(cases[i].expected!=0x10400)&&
+    w(raw+0x2f4)==cases[i].expected&&w(raw+0x15f4)==0x420&&w(raw+0x548)==0x00010064&&
+    !memcmp(&random,&init->random,sizeof(random)));
+ }
+ free(init);puts("PASS 10CB10 repeated quick turn, dodge mask, taunt and R2 priority");
+}
+
 static void test_reaction_triangle(gh_room_pools *pools)
 {
  const int rounds[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
@@ -69,7 +103,7 @@ static void test_reaction_triangle(gh_room_pools *pools)
   }else if(mode==11||mode==12){
    C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x00010101&&
      w(init->heat+0x14)==(mode==11?0u:9u)&&init->heat[0x10]==(mode==12));
-  }else if(mode==4||mode==6||mode==14||mode==15){
+  }else if(mode==4||mode==6){
    C(status==(mode==4?GH_PLAYER_FRAME_ARGUMENT:GH_PLAYER_FRAME_UNSUPPORTED)&&
      call.frontier==(mode==6?0x123f44u:0x123accu)&&result==17&&w(raw+0x2f4)==0x00010101);
    const uint32_t flags=w(raw+0x15f4);const unsigned phase=call.phase;
@@ -77,14 +111,14 @@ static void test_reaction_triangle(gh_room_pools *pools)
      w(raw+0x15f4)==flags&&call.phase==phase&&w(raw+0x2f4)==0x00010101);
   }else if(mode==10){
    C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0x2b00&&save[0xa8]==2&&raw[0x624]==1);
-  }else if(mode==0||mode==7||mode==9){
+  }else if(mode==0||mode==7||mode==9||mode==14||mode==15){
    C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x00010101&&w(raw+0x5e0)==0x00010001);
   }else C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0x0b00&&w(raw+0x5e0)==(mode==5?0x00020000u:0x00010000u));
   C(w(raw+0x548)==0x00170064&&!w(raw+0x54c)&&raw[0x622]==2&&
     !memcmp(&random,&init->random,sizeof(random))&&fegetround()==rounds[round]&&fetestexcept(FE_ALL_EXCEPT)==exceptions);
  }
  C(!fesetround(FE_TONEAREST));free(init);
- puts("PASS actual hurt SEQ50 buffered Triangle mode1: fresh R2 release and fallback, exhausted/no-save return0, new-set/under-limit/SEQ20 attack, strict other inputs and suffix retry, unchanged HP/cooldown/MT and4FEnv across3 rooms");
+ puts("PASS actual hurt SEQ50 buffered Triangle mode1: fresh R2 release and fallback, exhausted/no-save return0, new-set/under-limit/SEQ20 attack, face priority over turn and taunt, suffix retry, unchanged HP/cooldown/MT and4FEnv across3 rooms");
 }
 
 static gh_player_init_status strike_bind(void *opaque,const gh_player_motion_request *motion,uint32_t *pc)
@@ -290,8 +324,10 @@ static void test_reaction_square_rooms(gh_room_pools *pools)
    .targets={.pools=pools,.player=&player.view}};
   gh_player_idle_input call={0};int result=17;
   const gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
-  const int denied=(trial==8||trial==9)||trial==12||trial==13;
-  if(denied)C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==(trial>=12?0x123b14u:0x123accu)&&result==17&&w(raw+0x2f4)==initial);
+  const int denied=trial==12||trial==13;
+  if(denied)C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x123b14u&&result==17&&w(raw+0x2f4)==initial);
+  else if(trial==8||trial==9)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==initial&&
+      w(raw+0x5e0)==1&&raw[0x621]==2&&(w(raw+0x15f4)&0x400u));
   else if(trial==7)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==initial&&
      raw[0x624]==1&&raw[0x621]==2&&!save[0xa8]);
   else if(trial>=14)C(!status&&call.phase==100&&result==(trial!=15)&&
@@ -334,8 +370,10 @@ static void test_mode_one_r2(gh_room_pools *pools)
   C(!fesetround(rounds[round]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);
   const int exceptions=fetestexcept(FE_ALL_EXCEPT);
   gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
-  if(mode==6||mode==12){
-   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==(mode==6?0x123accu:0x1169d8u)&&result==17);
+  if(mode==12){
+   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x1169d8u&&result==17);
+  }else if(mode==6){
+   C(!status&&result==1&&call.phase==100&&w(raw+0x2f4)==0xa00&&w(init->heat+0x14)==9);
   }else if(mode==9){
    C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x2c2b58&&call.phase==4&&probes==1&&
      w(init->heat+0x14)==9&&w(raw+0x2f4)==0x01010600&&result==17);
@@ -430,8 +468,8 @@ static void test_dodge_triangle(gh_room_pools *pools)
   gh_player_idle_input call={0};int result=17;
   C(!fesetround(rounds[round]));feclearexcept(FE_ALL_EXCEPT);feraiseexcept(FE_DIVBYZERO);const int exceptions=fetestexcept(FE_ALL_EXCEPT);
   const gh_player_frame_status status=gh_game_player_dodge_input_00123938(&call,&b,&result);
-  if(mode==6||mode==7){
-   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==(mode==7?0x123f44u:0x123accu)&&
+  if(mode==7){
+   C(status==GH_PLAYER_FRAME_UNSUPPORTED&&call.frontier==0x123f44u&&
      result==17&&w(raw+0x2f4)==0x01010600);
    C(gh_game_player_dodge_input_00123938(&call,&b,&result)==status&&w(raw+0x2f4)==0x01010600);
   }else if(mode==1||mode==4||mode==8)C(!status&&!result&&call.phase==100&&w(raw+0x2f4)==0x01010600);
@@ -537,6 +575,7 @@ int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));
  check_attack_height_object(&b,argv[1]);
  check_idle_circle(&b);
  test_mode_one_r2(&pools);
+ test_quick_turn_recovery(&pools);
  test_reaction_triangle(&pools);
  test_forward_evade_triangle(&pools);
  test_evade_strike(&pools);

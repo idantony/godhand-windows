@@ -431,7 +431,9 @@ static gh_player_frame_status hurt_input_00123938(gh_game_player_frame *s)
    if(status)return fail(s,b->idle_input->frontier?b->idle_input->frontier:0x123acc,status);
    s->input_started=2;
   }
-  if(s->input_result)return GH_PLAYER_FRAME_OK;
+  /* 1240CC and 124278 also return directly on a repeated action.
+   * A zero from 124518 must not run the movement tail a second time. */
+  if(s->input_result||(w(work+8)&5u))return GH_PLAYER_FRAME_OK;
  }
  if(animation&0x40u){
   if(b->work->room==0x700||(w(work+0x5d8)&0x02000000u)||

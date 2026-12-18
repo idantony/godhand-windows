@@ -268,20 +268,14 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
   /* 123AB8 gates both the fresh R2 check and buffered R1 by SEQ10.
    * 123B14 consults stock before any face button or close-action scan.
    * SEQ40 alone keeps these buffers intact and goes straight to 1240DC. */
-  if((seq&0x10u)&&(p[0x624]||(pressed&2u)||(face&&!(pressed&7u))))s->phase=4;
-  else{
-   if((seq&0x50u)==0x50u&&((pressed&1u)||face))
-    return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
-   s->phase=16;
-  }
+  if((seq&0x10u)&&(p[0x624]||(pressed&7u)||face))s->phase=4;
+  else s->phase=16;
  }
  if(mode==REACTION_INPUT&&!s->phase){
   if(!(h(p+0x3ac)&0x10u))return fail(s,0x123acc,GH_PLAYER_FRAME_ARGUMENT);
   /* 123AB8 admits recovery on SEQ10. 123AE0 then checks fresh R2
    * before the buffered R1 and face buttons, just as it does on dodge.
    * Phase 4 keeps the activation check and its 2A9BC0 latch together. */
-  if(w(work+8)&5u)
-   return fail(s,0x123acc,GH_PLAYER_FRAME_UNSUPPORTED);
   s->phase=4;
  }
  if(!s->phase)s->phase=1;
@@ -341,7 +335,6 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  }
  if(s->phase==5){if(s->b.targets.player!=&b->player->view)return fail(s,0x129cc8,GH_PLAYER_FRAME_ARGUMENT);gh_player_target_status e=gh_player_small_object_gate_00129cc8(&s->b.targets,&pc);if(e)return target_status(s,e,pc);s->phase=6;}
  if(s->phase==6){/*2948C8's TWO original fields, notenemy_kept16. */if(w(b->init->enemies+0x5ac)||w(b->init->enemies+0x5b0))return fail(s,0x2948c8,GH_PLAYER_FRAME_UNSUPPORTED);s->phase=7;}
- if(s->phase==7&&mode==REACTION_INPUT&&!p[0x621]&&!p[0x622]&&!p[0x623])return done(s,out,0);
  if(s->phase==7&&p[0x623]){
   int selected;
   const gh_player_frame_status status=gh_player_circle_input_00123de4(
@@ -363,11 +356,15 @@ static gh_player_frame_status body(gh_player_idle_input*s,int*out,enum player_in
  }
  /* A rejected R1 or unready R2 resumes at 124098. Mode one still
   * tests SEQ40, SEQ10 and SEQ20 separately before the movement tail. */
- if(s->phase==7&&mode==DODGE_INPUT){
+ if(s->phase==7&&mode!=IDLE_INPUT){
   if((w(work+8)&1u)&&!b->aux_6a0&&!w(p+0x6a0)){
    if(h(p+0x2f4)==0xa00)return done(s,out,0);
    return transition(s,out,10,0);
   }
+  /* In a hurt animation the caller handles movement. A fresh turn
+   * still has to go through 1240DC first, so SEQ40 can dodge before
+   * 124254 tests bit 4 under SEQ10. */
+  if(mode==REACTION_INPUT&&!(w(work+8)&4u))return done(s,out,0);
   s->phase=16;
  }
  if(s->phase==16){
