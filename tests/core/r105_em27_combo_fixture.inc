@@ -249,7 +249,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(counter_attack)sample=(interrupted){0x11500,52,76,12,29};
  if(md2_exhaust)sample=mirror?(interrupted){0x10101,4,28,12,29}:(interrupted){0x10101,28,52,12,29};
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
- if(md2_grab)sample=(interrupted){0x14b00,148,0,0,29};
+ if(md2_grab)sample=(interrupted){0x14b00,148,0,0,triangle?29:10};
  if(md2_landing)sample=(interrupted){0x10701,76,124,24,29};
  if(row==0xb2c)sample=(interrupted){0x11401,md2_fifth?76:100,md2_fifth?124:148,24,29};
  if(row==0x8d8)sample=(interrupted){0x11500,4,28,24,29};
@@ -1331,7 +1331,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   goto release_contact;
  }
  if(md2_grab){
-  C(triangle&&flags[frame]==(frame==5?0:frame==27?0x900:0x800));
+  C(flags[frame]==(frame<=5?0:frame==27?0x900:0x800));
   if(frame==27)memcpy(a+0x17ca,&(uint16_t){7},2);
   const gh_game_mt prior=b->entry.init->random;
   gh_enemy202_hit_call hit={0};
@@ -1339,7 +1339,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   m->original_call.candidate_offset+=4;
   int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   if(pc!=0x20a7e0)fprintf(stderr,"C5C stale %X phase%u hp%u\n",pc,hit.phase,word(a+0x548)>>16);
-  C(rc&&pc==0x20a7e0&&hit.phase==3&&(word(a+0x548)>>16)==136);
+  C(rc&&pc==0x20a7e0&&hit.phase==3&&(word(a+0x548)>>16)==148-power);
   m->original_call.candidate_offset-=4;
   C(hit.cleared_amplification==(frame==27));
   if(frame==27){
@@ -1350,7 +1350,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   }
   rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   C(!rc&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==0x14b00&&
-    word(a+0x17ac)==148&&(word(a+0x548)>>16)==136&&word(a+0x17b4)==12&&
+    word(a+0x17ac)==148&&(word(a+0x548)>>16)==148-power&&word(a+0x17b4)==power&&
     word(a+0x16fc)==(frame==15?0x3e860a92u:0xbe860a92u)&&a[0x1700]==1+(frame==15)&&
     !memcmp(&prior,&b->entry.init->random,sizeof(prior)));
   goto release_contact;

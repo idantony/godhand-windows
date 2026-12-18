@@ -3263,7 +3263,7 @@ static int r105_md2_early_sample(const gh_enemy_actor *enemy,const uint8_t *p)
     (arena_motion_sample(m,p,0x8e4,10,7,0x8900)||arena_motion_sample(m,p,0x8cc,10,5,0x8900));
 }
 
-static int md2_amplified_contact(const gh_enemy_actor *enemy,
+static int md2_player_strike_contact(const gh_enemy_actor *enemy,
  const gh_hitarea_object *body,const gh_title_player_view *player)
 {
  return half(body->bytes+0x46)==7?registered_md2_combo_contact(enemy,body,player):
@@ -3289,7 +3289,7 @@ static int r105_md2_amplified_take(const gh_enemy_actor *enemy,
     return behavior==0x04200102u&&!heat&&registered_md2_player_contact(enemy,body,player)&&
         arena_motion_sample(m,p,0x8e4,10,7,0x8900);
  if(heat)return md2_heat_critical_sample(m,p,body->bytes);
- return md2_amplified_contact(enemy,body,player)&&r105_md2_early_sample(enemy,p);
+ return md2_player_strike_contact(enemy,body,player)&&r105_md2_early_sample(enemy,p);
 }
 
 /* 20B528 tests SEQ8 first, including the frame where SEQ4 is still
@@ -3361,7 +3361,7 @@ static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
     if(enemy->entry.request.object_kind==0x204){
         if(!registered_r103_md2_amplified_take(enemy,body,player,after_timers)||
            word(p+0x16d0)!=0x04200002u||!half(p+0x54a))return 0;
-    }else if(!md2_amplified_contact(enemy,body,player))return 0;
+    }else if(!md2_player_strike_contact(enemy,body,player))return 0;
     const unsigned sequence=half(p+0x3ac)&~0x8000u;
     return (sequence==0x900||(effect==7&&sequence==0x901))&&word(p+0x17b4)==power*2&&
         word(p+0x17ac)==half(p+0x54a)+power*2&&
@@ -8973,20 +8973,22 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int md2_square=rank==1&&effect==7&&source==player&&
             registered_md2_combo_contact(enemy,body,player)&&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
-        /* The early C5C grab reaches 20B390 on an ordinary Give12 too.
+        /* The early C5C grab reaches 20B390 on either punch or kick.
          * Its first SEQ800 interval starts after the brace is already live.
          * Bind both sides of that edge to the completed, unmirrored sample. */
-        const int md2_grab_kick=effect==0x12&&source==player&&
+        const int md2_grab=(effect==0x12||(effect==7&&rank==2&&enemy->entry.b.work&&
+            enemy->entry.b.work->room==0x105))&&source==player&&
             word(p+0x2f4)==0x14b00&&status==0x08000400u&&
             ((rank==2&&behavior==0x04a00002u)||(rank==1&&behavior==0x04a00102u&&flags==0x800))&&
-            (!flags||flags==0x800)&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
-            registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
+            (!flags||flags==0x800)&&word(p+0x17b4)==word(body->bytes+0x4c)&&
+            word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
+            md2_player_strike_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
             /* A second hit inside +17CA clears 100 before testing the brace.
              * Validate the authored interval prior to that one-bit change. */
             !p[0x17c3]&&half(p+0x3ac)==flags&&
             issued_motion_interval(&enemy->motion.motion,p,0xc5c,0xc60,10,0,4,
                 flags|(call->cleared_amplification?0x100u:0));
-        const int md2_braced=(md2_square||md2_grab_kick)&&(behavior&0x882000u)==0x800000u&&
+        const int md2_braced=(md2_square||md2_grab)&&(behavior&0x882000u)==0x800000u&&
             !(flags&0x12cu)&&!(status&0x04080040u);
         if ((md2_contact==R103_MD2_BRACED||md2_braced||(r102_stamp2_punch(enemy,p,effect)&&(behavior&0x882000u)==0x800000u)||
              (arena_em0a&&(behavior&0x800000u))) &&
