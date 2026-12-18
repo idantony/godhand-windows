@@ -1,5 +1,19 @@
 # Replay verification
 
+## Compare the first active frames after a return
+
+Check input in the scheduler's order when several samples share a
+player timer. Track the number of samples held at each timer value
+across menus. Keep the previous room in the replay when an apparent
+shortcut changes the roster, an enemy manager latch or a random draw.
+
+If two random cursors separate briefly and then agree, compare the
+call sites in their original order on both runs. A different particle
+count can shift the seeds used by the next group of effects. Confirm
+the counters before spawning and the manager flags again when the
+first attack is interrupted. Keep a rejected shortcut for finding
+candidate inputs only. Reproduce each change from an ordinary boot.
+
 ## Check final hits against the room script
 
 A character can lose its last hit point before the room script credits

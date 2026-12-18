@@ -1,5 +1,40 @@
 # God Hand — active native source-port checkpoint
 
+## R101 after defeating both opponents, 2026-12-18
+
+Use the return to R102 below and the no-card boot back-3956 on
+fe0d8c0f. Run verify_back_boot.py 3956 from room-controls. The first
+54804 ticks match return-3947. The next 1260 ticks agree with the
+street probe sx3954 on 9873 enemy observations, the player, resources
+and roster. The pad recording uses 864 entries, including 401 for one
+Move value. The room changes at 55686. R101 starts running at 55737
+and the player advances through 56064 with 3 HP. All 92 audio waits
+matched. This covers CPU timing only.
+
+For new controls use street3935 and sx3954 up to local tick 19628
+or the no-card input through 55796. The first new pad row has Move
+43801. The street path preserves the earlier R102 and R103 history.
+Never accept a direct R101 Load as equivalent. In home3960 the first
+enemy inherited a different manager byte at +53F. home3962 restored
+both pre-spawn counters and all six spawn cursors, but tick 741
+still had index 530 instead of 533. Tracing full3968 and home3969
+showed seven particle draws in the ordinary run and four in the
+shortcut before the next 91 emitter draws. The following update
+converged. At the later partner switch, home3975 also lacked +5A5.
+Keep these failures for testing future shortcuts.
+
+The first R101 left dodge F53.W28.T208 is a failure regression.
+Run verify_r101_draws.py and verify_r101_partner.py in room-controls.
+In branch-3978, the no-card boot on fe0d8c0f stops at 2311A8 at
+55867. The same stop and manager flags occur in sx3977. On f8726916,
+native3979 covers the interruption of MD1's 4CC/4D0 combo at the
+active 900 sample. Use source3981, cpu3981 and branch-3982 for the
+ordinary test. It matches 55866 ticks and 182018 enemy rows before
+the handoff. Stamp 13 enters 6500 and finishes the response at
+55917. The player loses the remaining 3 HP at 55888. A clean end at
+56085 validates that fix only. Continue from back-3956 with a different
+approach. Preserve the boss route and use ordinary inputs.
+
 ## R103 simultaneous death polls and return jump, 2026-12-18
 
 Use the clean fe0d8c0f snapshot source3933, milestone3933.json,
@@ -28,7 +63,7 @@ verify_street_return.py. Both full boots agree through 54804, including
 R102 starts at 54642 and the player advances again at 54698. Continue
 from the verified street replay sx3952 on street3935. Its final 16656
 updates and 84022 enemy rows match the boot. The player has 3 HP and
-1900 G. The next task is the ramp and return to R101.
+1900 G. Continue with the R101 evidence above.
 
 Use ha3936 through local tick 10721, then N83.R4.F55.O32.N180.
 The last Circle pulse in the full recording is followed by neutral input
