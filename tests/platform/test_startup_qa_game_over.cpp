@@ -6,7 +6,7 @@
 int main()
 {
     using Capture=QAGameOverRetryProbe::Capture;
-    const unsigned rooms[]={0x100,0x105};
+    const unsigned rooms[]={0x100,0x101,0x105};
     for(unsigned room : rooms){
         QAGameOverRetryProbe retry;
         retry.enabled=true;
@@ -25,6 +25,22 @@ int main()
         CHECK(!retry.wants_confirm(s,ready)&&retry.presented(s,idle,true)==Capture::none);
         CHECK(retry.presented(s,ready,true)==Capture::menu&&retry.wants_confirm(s,ready));
         CHECK(retry.room==room&&retry.menu_scene==80&&retry.menu_epoch==2);
+        s.player_hp=1;
+        CHECK(!retry.wants_confirm(s,ready));
+        s.player_hp=0;
+        s.player_pose_ready=0;
+        CHECK(!retry.wants_confirm(s,ready));
+        s.player_pose_ready=1;
+        s.player_state[0]=1;
+        CHECK(!retry.wants_confirm(s,ready));
+        s.player_state[0]=2;
+        s.scene_frame_ready=0;
+        CHECK(!retry.wants_confirm(s,ready));
+        s.scene_frame_ready=1;
+        ++s.ui_resource_epoch;
+        CHECK(!retry.wants_confirm(s,ready));
+        --s.ui_resource_epoch;
+        CHECK(retry.wants_confirm(s,ready));
         auto bad_input=retry;
         gh_native_input_snapshot input={};
         input.raw_pressed=0x80;
@@ -56,6 +72,6 @@ int main()
         CHECK(retry.presented(s,idle,true)==Capture::reloaded&&retry.reloaded_scene==83);
         CHECK(retry.reloaded_epoch==3&&retry.player_hp==100);
     }
-    std::puts("PASS R100/R105 presented Game Over, single mapped Cross, exact continue and visible retry ordering");
+    std::puts("PASS R100/R101/R105 presented Game Over, single mapped Cross, exact continue and visible retry ordering");
     return 0;
 }

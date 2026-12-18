@@ -15,8 +15,10 @@ struct QAGameOverRetryProbe {
     {
         if(!enabled||s.phase!=GH_HOST_RUNNING||s.game_state!=4||!s.scene_frame_ready||
            !s.scene_frame_serial)return Capture::none;
-        if(!menu_scene&&(s.current_room==0x100||s.current_room==0x105)&&
-           game_over.retry_ready&&s.player_pose_ready&&!s.player_hp&&s.player_state[0]==2){
+        // The host checks the active cockpit, its menu phase and the selected
+        // Retry row. Record the actual room for the later same-room handoff.
+        if(!menu_scene&&game_over.retry_ready&&s.player_pose_ready&&
+           !s.player_hp&&s.player_state[0]==2){
             room=s.current_room;
             menu_scene=s.scene_frame_serial;
             menu_epoch=s.ui_resource_epoch;
@@ -36,7 +38,8 @@ struct QAGameOverRetryProbe {
 
     bool wants_confirm(const gh_startup_snapshot &s,gh_qa_game_over_state game_over) const
     {
-        return menu_scene&&!press_tick&&game_over.retry_ready&&s.game_state==4&&
+        return menu_scene&&!press_tick&&game_over.retry_ready&&s.phase==GH_HOST_RUNNING&&
+            s.game_state==4&&s.scene_frame_ready&&s.player_pose_ready&&!s.player_hp&&s.player_state[0]==2&&
             s.current_room==room&&s.scene_frame_serial==menu_scene&&s.ui_resource_epoch==menu_epoch;
     }
 
