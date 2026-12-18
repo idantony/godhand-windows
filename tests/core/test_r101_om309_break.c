@@ -2,6 +2,7 @@
 #include "game_om303.h"
 #include "game_om_fragments.h"
 #include "game_om_frame.h"
+#include "game_om_box_lottery.h"
 #include "disc.h"
 #include "se_voice.h"
 #include "game_camera_envelope.h"
@@ -65,7 +66,7 @@ static const gh_om_factory *cylinder_owner(const gh_actor_model *model)
  return gh_om_r101_cylinder_break_factory(model,NULL);
 }
 
-typedef struct {gh_om_factory *factory;unsigned calls;int reject_query;} lottery_probe;
+typedef struct {gh_om_factory *factory;unsigned calls;int reject_query;uint32_t vtable;} lottery_probe;
 
 static gh_object_step_status resolve_lottery_actor(void *context,uint32_t handle,
  gh_title_player_view *view,uint32_t *frontier)
@@ -84,7 +85,7 @@ static gh_object_step_status reject_lottery_drop(void *context,gh_om_box_item_dr
  const gh_title_player_view *source,uint32_t *frontier)
 {
  lottery_probe *probe=context;
- CHECK(source->original_vtable214==0x4237e8&&drop->selected_kind==0x3d7);
+ CHECK(source->original_vtable214==probe->vtable&&drop->selected_kind==0x3d7);
  ++probe->calls;
  *frontier=0x30fa98;
  return GH_OBJSTEP_UNSUPPORTED;
@@ -115,7 +116,7 @@ static void verify_registered_lottery(gh_om_factory *factory,gh_om_object *objec
   /* Seed1 includes the original nearby query with an empty enemy manager.
    * Seed2 selects the ordinary lottery branch. Both finish at item3D7. */
   for(unsigned i=0;i<4;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-  lottery_probe probe={.factory=factory,.reject_query=seed==1};
+  lottery_probe probe={.factory=factory,.reject_query=seed==1,.vtable=object->view.original_vtable214};
   gh_om_frame_runtime bound=*runtime;
   bound.context=&probe;
   bound.drop_item=reject_lottery_drop;
@@ -123,7 +124,9 @@ static void verify_registered_lottery(gh_om_factory *factory,gh_om_object *objec
   bound.scene_tables=initializer->dynamic->tables;
   gh_om_frame_state frame={.phase=1,.special_phase=6};
   CHECK(!gh_om_frame_bind_runtime(&frame,&bound));
-  const gh_object_move_request request={.handle=object->handle,.original_entry=0x18b568,.actor=object->view};
+  const unsigned kind=object->source.type;
+  const gh_object_move_request request={.handle=object->handle,
+      .original_entry=kind==0x30b?0x18d160:kind==0x30c?0x18df18:0x18b568,.actor=object->view};
   if(seed==1){
    uint32_t frontier=0;
    gh_game_mt prefix=init->random;
@@ -132,14 +135,27 @@ static void verify_registered_lottery(gh_om_factory *factory,gh_om_object *objec
        GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED);
    CHECK(frontier==0x291510&&frame.special_phase==12&&frame.box_lottery_phase==1&&
        !probe.calls&&!memcmp(&prefix,&init->random,sizeof(prefix)));
+   if(kind!=0x309){
+    CHECK(gh_om_box_lottery_owner(&frame));
+    put_word(object->view.bytes+0x214,0x4237e8);
+    CHECK(!gh_om_box_lottery_owner(&frame));
+    put_word(object->view.bytes+0x214,probe.vtable);
+    put_word(object->view.bytes+0x560,0x3d6);
+    CHECK(!gh_om_box_lottery_owner(&frame));
+    CHECK(gh_om_frame_move(&frame,factory,&request,initializer->work,
+       GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED);
+    CHECK(frontier==0x291010&&frame.special_phase==12&&frame.box_lottery_phase==1&&!probe.calls);
+    put_word(object->view.bytes+0x560,0xffff);
+    CHECK(gh_om_box_lottery_owner(&frame)&&!memcmp(&prefix,&init->random,sizeof(prefix)));
+   }
   }
   for(unsigned retry=1;retry<=2;++retry){
    uint32_t frontier=0;
    CHECK(gh_om_frame_move(&frame,factory,&request,initializer->work,
        GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED);
    if(frontier!=0x30fa98||memcmp(&expected,&init->random,sizeof(expected)))
-    fprintf(stderr,"OM309 lottery seed%u retry%u frontier%X special%u lottery%u calls%u selected%X rng%u expected%u\n",
-        seed,retry,frontier,frame.special_phase,frame.box_lottery_phase,probe.calls,
+    fprintf(stderr,"OM%03X lottery seed%u retry%u frontier%X special%u lottery%u calls%u selected%X rng%u expected%u\n",
+        kind,seed,retry,frontier,frame.special_phase,frame.box_lottery_phase,probe.calls,
         frame.box_item_drop.selected_kind,init->random.index,expected.index);
    CHECK(frontier==0x30fa98&&probe.calls==retry&&frame.special_phase==7&&
        frame.box_lottery_phase==2&&!word(init->enemies+0x534)&&
@@ -152,7 +168,7 @@ static void verify_registered_lottery(gh_om_factory *factory,gh_om_object *objec
  put_word(init->enemies+0x534,saved_pity);
  free(save);
  free(saved_actor);
- puts("PASS canonical OM309 parameter-zero success, nearby fallback, exact draws and spawn retry");
+ printf("PASS canonical OM%03X parameter-zero success, nearby fallback, exact draws and spawn retry\n",object->source.type);
 }
 
 static int verify(int argc,char **argv,uint16_t kind)
@@ -287,7 +303,8 @@ static int verify(int argc,char **argv,uint16_t kind)
  CHECK(status&&frontier==0x1fa010);
  gh_game_mt retained=hitareas->random;CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&frontier==0x1fa010&&!memcmp(&retained,&hitareas->random,sizeof(retained)));
  CHECK(probe.effects==2&&probe.sounds==2&&probe.collisions==2);
- if(kind==0x309)verify_registered_lottery(&factory,object,&init,&runtime);
+ verify_registered_lottery(&factory,object,&init,&runtime);
+ CHECK(!memcmp(&retained,&hitareas->random,sizeof(retained)));
  if(cylinder){
   gh_om_frame_state die={0};
   put_word(actor+0x2f4,3);

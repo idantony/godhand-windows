@@ -1114,8 +1114,9 @@ static int registered_om309_drop_owner(const gh_om_frame_state *s)
      gh_om309_break_factory(&object->initialization->model)==s->factory;
 }
 
-/* 18C680 and 19F688 both call 1B7908. Its 1B7BB8 continuation
- * submits the unconfigured 30A or 33F to 2923E8 with parameter zero.
+/* 18C680 and 19F688 share 1B7908 with the R101 cylinders at
+ * 18D470 and 18E228. Its 1B7BB8 continuation submits unconfigured
+ * objects to 2923E8 with parameter zero.
  * The owner must still be the object in this room's pool on retry. */
 int gh_om_box_lottery_owner(const gh_om_frame_state *s)
 {
@@ -1132,7 +1133,9 @@ int gh_om_box_lottery_owner(const gh_om_frame_state *s)
  void *actual=NULL;
  return ((box&&(room==0x100||room==0x101||room==0x103||
     (room==0x105&&o->initialization&&gh_om30a_break_factory(&o->initialization->model)==s->factory)))||
-    (fixture&&room==0x103))&&
+    (fixture&&room==0x103)||
+    (room==0x101&&(o->source.type==0x30b||o->source.type==0x30c)&&o->initialization&&
+     gh_om_r101_cylinder_break_factory(&o->initialization->model,NULL)==s->factory))&&
     !gh_room_object_lookup(s->factory->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,s->factory,&actual)&&actual==o;
 }
 
