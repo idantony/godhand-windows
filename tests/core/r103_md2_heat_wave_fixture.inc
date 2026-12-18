@@ -66,6 +66,42 @@ static int check_arena_md2_heat_wave(gh_enemy_actor *enemy,gh_title_player_view 
   }
   free(baseline);
  }
+ /* A kick in active Heat retains Give12 and debits 24 HP. Check
+  * 271DA8 with both interrupted melee rows and a clamped 9D0 retake. */
+ const unsigned rows[]={0x8f0,0x8d8,0x9d0};
+ const unsigned frames[]={2,18,44};
+ for(unsigned trial=0;trial<3;trial++){
+  const int lethal=trial==2;
+  *m=original;memcpy(p,saved,size);memcpy(raw,pl,sizeof(pl));
+  memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
+  init->heat[0x10]=1;
+  memcpy(raw+0x15f4,&(uint32_t){16},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
+  memcpy(body->bytes+0x44,&(uint32_t){0x12000a},4);memcpy(body->bytes+0x4c,&(uint32_t){12},4);
+  memcpy(p+0x2f4,&(uint32_t){lethal?0x101:0x1500},4);
+  memcpy(p+0x16d4,&(uint32_t){lethal?0x08000000:0x08000400},4);
+  p[0x17c3]=0;
+  gh_actor_motion_call bind={0};const unsigned row=rows[trial];
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),
+   word(r.bytes+row+4),0,lethal?2:10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  p[0x2f6]=1;
+  int ended=0;uint32_t pc=0;
+  for(unsigned i=0;i<=frames[trial];i++)
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+  CHECK(m->sequence_time==(float)frames[trial]&&word(p+0x3ac)==(trial==1?0xc000u:0u));
+  memcpy(p+0x2f4,&(uint32_t){lethal?0x701:0x101},4);
+  memcpy(p+0x54a,&(uint16_t){lethal?0:124},2);
+  memcpy(p+0x17ac,&(uint32_t){lethal?23:148},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+  gh_enemy202_hit_call hit={.phase=9,.effect=0x12,.reacted=1};
+  m->original_call.candidate_offset++;
+  CHECK(!gh_enemy_md2_heat_reaction(enemy,player));m->original_call.candidate_offset--;
+  memcpy(p+0x17ac,&(uint32_t){lethal?25:147},4);
+  CHECK(!gh_enemy_md2_heat_reaction(enemy,player));
+  memcpy(p+0x17ac,&(uint32_t){lethal?23:148},4);
+  CHECK(gh_enemy_md2_heat_reaction(enemy,player));
+  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&
+    !hit.impact.bank&&hit.impact.index==0x40&&!hit.impact.heat_after_critical);
+  init->random=before;
+ }
  *m=original;memcpy(p,saved,size);free(saved);memcpy(raw,pl,sizeof(pl));
  memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
  return 0;

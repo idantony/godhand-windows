@@ -3556,12 +3556,17 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned before=word(p+0x17ac),power=word(p+0x17b4);
  if(!owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
-    !half(p+0x54a)||before>half(p+0x548))return 0;
+    !before||before>half(p+0x548))return 0;
  const uint8_t *give=enemy->hitareas.units[0].bytes;
  const int triangle=half(give+0x46)==0x12;
  const unsigned flags=half(p+0x3ac),critical=(flags>>8)&1u;
  const int landing=triangle&&md2_heat_landing(enemy,p);
- const unsigned reaction=triangle?(critical||landing?0x701:0x101):(critical?0x101:1);
+ /* 20BBB0 also selects 0701 when 28FCB0 clamps a second kick
+  * to zero during the arena 24DD3C front recoil. */
+ const int lethal=!half(p+0x54a);
+ if(lethal&&(!triangle||critical||flags||!registered_r103_md2_take_mode(enemy,&enemy->hitareas.units[0],player,2,1)||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||!md2_front_recoil_sample(m,p)))return 0;
+ const unsigned reaction=triangle?(critical||landing||lethal?0x701:0x101):(critical?0x101:1);
  if(word(p+0x2f4)!=reaction||power!=(word(give+0x4c)<<critical))return 0;
  /* 24DD3C can issue either front recoil after the first strike. A
   * second contact must match that completed call and its empty SEQ.
@@ -3584,12 +3589,13 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
        !arena_motion_sample(m,p,0x8cc,10,5,flags)))return 0;
  }else if((!arena_motion_sample(m,p,0x828,10,0,0)&&!arena_motion_sample(m,p,0x830,10,0,0)&&
     !arena_motion_sample(m,p,0x930,10,4,0)&&!arena_motion_sample(m,p,0x93c,10,4,0)&&
-    !arena_motion_sample(m,p,0x8d8,10,6,0)&&
+    !arena_motion_sample(m,p,0x8f0,10,4,0)&&
+    !((!flags||flags==0xc000)&&arena_motion_sample(m,p,0x8d8,10,6,flags))&&
     !((flags==0x8800||flags==0||flags==0x10)&&
       (arena_motion_sample(m,p,0x8cc,10,5,flags)||arena_motion_sample(m,p,0x8e4,10,7,flags)))))return 0;
  int32_t damage=0;uint32_t pc=0;
  return !prospective_player_power_0028fb88(p,player,enemy->entry.b.init,(int32_t)power,0,&damage,&pc)&&
-    damage>0&&before==half(p+0x54a)+(unsigned)damage;
+    damage>0&&(lethal?before<=(unsigned)damage:before==half(p+0x54a)+(unsigned)damage);
 }
 
 static int registered_md2_amplified_post(const gh_enemy_actor *enemy,
