@@ -14,11 +14,12 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
     const unsigned guard=row==0x39c,recoil=row==0x2e0,grab=row==0x50c,swing=row==0x6b8;
     const int leap=row==0x1b8,finish=row==0x2e8,partner=row==0x1c0,short_hit=row==0x150;
     const int restore=leap&&entry->request.entry_number==8;
+    const int rear=row==0x144;
     const int idle=row==0x98,step=row==0xd4,turn=row==0xdc;
     const int stunned=row==0x5f0,rising=row==0x358;
     const int stagger=stunned||rising;
     const int lethal_rise=rising&&!low_rank,lethal_stun=stunned&&!low_rank;
-    const unsigned hp=lethal_stun?5:short_hit?10:surviving_leap?322:lethal_rise?10:stagger?310:low_rank&&!guard?322:grab&&variant?48:swing||leap?5:finish?12:22;
+    const unsigned hp=rear?94:lethal_stun?5:short_hit?10:surviving_leap?322:lethal_rise?10:stagger?310:low_rank&&!guard?322:grab&&variant?48:swing||leap?5:finish?12:22;
     const unsigned power=square?(recoil?3:4):12,rank=partner?3:low_rank?2:square||swing||lethal_rise||lethal_stun||surviving_leap?3:5;
     const gh_actor_motion previous=*m;
     const gh_actor_model model=*live.model;
@@ -39,23 +40,23 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
     p[0x17c3]=(uint8_t)mirror;
     memcpy(p+0x2f4,&(uint32_t){stunned?0xf01:rising?0xd01:idle?0:step?0x01000900:turn?0x01000800:
         recoil||finish?0x101:guard?0x01006900:
-        partner?0x6500:leap?0x4200:grab?0x4b00:swing||short_hit?0x1500:0x1600},4);
+        partner?0x6500:leap?0x4200:grab?0x4b00:swing||short_hit||rear?0x1500:0x1600},4);
     gh_actor_motion_call bind={0};
     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+row),
         word(r+row+4+4*variant),0,recoil||finish?2:leap||turn?5:guard||stunned?3:10,2*mirror,1)&&
         !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
     p[0x2f6]=1;
     memcpy(p+0x430,&(float){lethal_stun?29.0f:stagger?3.0f:guard&&low_rank?2.0f:idle&&low_rank<3?0.0f:idle||step||turn?2.0f:grab&&low_rank?42.0f:
-        short_hit?13.5f:partner?15.0f:swing&&low_rank?60.0f:low_rank==4?18.0f:low_rank&&!finish?76.0f:recoil?44.0f:guard?(square?14.0f:2.0f):
+        rear?21.24999f:short_hit?13.5f:partner?15.0f:swing&&low_rank?60.0f:low_rank==4?18.0f:low_rank&&!finish?76.0f:recoil?44.0f:guard?(square?14.0f:2.0f):
         finish?2.0f:surviving_leap?20.0f:leap?12.0f:grab?21.0f:swing?91.0f:32.4f},4);
     memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-        (word(p+0x3ac)&0xffff)==(rising?0x208:guard?0xc0:swing&&low_rank?0xcc0:low_rank==4?0x9c1:low_rank||stunned?0:recoil?0x10:finish?0:leap?0x820:short_hit?0x880:grab?0x900:swing?0xdc2:0x9c1));
+        (word(p+0x3ac)&0xffff)==(rear?0x940:rising?0x208:guard?0xc0:swing&&low_rank?0xcc0:low_rank==4?0x9c1:low_rank||stunned?0:recoil?0x10:finish?0:leap?0x820:short_hit?0x880:grab?0x900:swing?0xdc2:0x9c1));
     memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
     memset(p+0x54c,0,4);memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
-    memcpy(p+0x16d0,&(uint32_t){guard?0x04202402:stagger?0x04200082:idle||step?0x04200402:(low_rank&&low_rank!=4)||recoil||grab||leap||finish||short_hit?0x04200002:0x04300002},4);
-    memcpy(p+0x16d4,&(uint32_t){turn?0x08000001:(grab||swing||short_hit)&&!low_rank?0x08000400:0x08000000},4);
+    memcpy(p+0x16d0,&(uint32_t){guard?0x04202402:stagger?0x04200082:idle||step?0x04200402:(low_rank&&low_rank!=4)||recoil||grab||leap||finish||short_hit||rear?0x04200002:0x04300002},4);
+    memcpy(p+0x16d4,&(uint32_t){turn?0x08000001:(grab||swing||short_hit||rear)&&!low_rank?0x08000400:0x08000000},4);
     p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;
     p[0x17bb]=1;p[0x17bf]=3;p[0x17c1]=0;
     memcpy(p+0x760,&(uint32_t){1026756608},4);memcpy(p+0x104,&(uint32_t){3222190866u},4);
@@ -66,7 +67,7 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
     memcpy(body->bytes+0x46,&(uint16_t){square?7:0x12},2);memcpy(body->bytes+0x4c,&power,4);
     memcpy(body->bytes+0x60,&(uint32_t){3},4);*source=&player;
     init->heat[0x10]=0;
-    if(leap||finish||low_rank||stagger){
+    if(leap||finish||low_rank||stagger||rear){
         p[0x17b8]=2;
         memset(p+0x17ca,0,2);memset(p+0x16e8,0,4);memset(p+0x16ec,0,4);
     }
@@ -213,6 +214,39 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
         m->original_call.candidate_offset--;
         p[0x3ac]^=1;
         CHECK(!gh_enemy_em27_fall_recovery_post(enemy,&player)&&!gh_enemy_r105_kick_fall(enemy));
+    }else if(rear){
+        CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&
+            word(p+0x17ac)==94&&word(p+0x17b4)==24&&(word(p+0x548)>>16)==70&&
+            gh_enemy_em27_critical_post(live.model)&&!memcmp(&expected,&init->random,sizeof(expected)));
+        /* 24E980 binds the same 540 C1 on the following ordinary kick. */
+        const unsigned flags=0x40u|2u*mirror;
+        for(unsigned i=0;i<2;i++){
+            p[0x2f6]=2;
+            CHECK(gh_actor_motion_parameters_supported(&m->b,word(r+0x540),word(r+0x544),0,2,flags));
+            CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x540),word(r+0x544),0,2,flags^2u));
+            CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x540),word(r+0x544),0,3,flags));
+            CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x540),word(r+0x53c),0,2,flags));
+            p[0x17ac]--;
+            CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x540),word(r+0x544),0,2,flags));
+            p[0x17ac]++;
+            gh_actor_motion_call start={0};
+            CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,m,&m->b,word(r+0x540),word(r+0x544),0,2,flags,1)&&
+                !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
+            if(!i){
+                memcpy(p+0x430,&(float){3},4);
+                CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&!(word(p+0x3ac)&0xffff));
+                memcpy(p+0x17ac,&(uint32_t){70},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+                memcpy(p+0x54a,&(uint16_t){58},2);
+            }
+        }
+        /* Component inputs for the later 257D34 get-up after 5E0/5E8. */
+        memcpy(p+0x2f4,&(uint32_t){0xd01},4);memcpy(p+0x3ac,&(uint16_t){0x218},2);
+        memcpy(p+0x17cc,&(float){45},4);p[0x16d0]|=0x80;
+        CHECK(gh_actor_motion_parameters_supported(&m->b,word(r+0x358),word(r+0x35c),0,10,2*mirror));
+        CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x368),word(r+0x36c),0,10,2*mirror));
+        CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x358),word(r+0x35c),0,10,2*(1-mirror)));
+        p[0x17ac]--;
+        CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r+0x358),word(r+0x35c),0,10,2*mirror));
     }else if(grab&&hp>24){
         /* Selector two bypasses CB18. SEQ100 precludes both later rolls. */
         CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&

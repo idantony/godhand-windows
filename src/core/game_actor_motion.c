@@ -1845,13 +1845,26 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      (registered_transform_row(b,row,motion,candidate)||
       registered_transform_pair(b,row,row+8,motion,candidate)))return 1;
  }
- /* The activation pulse can reach 24E980 on exchanged MD0 as well.
-  * Validate the retained loss here, before generic bit 40 admission. */
+ /* 257D34 preserves the selected side while the stunned target
+  * rises from a 5E0/5E8 landing. 17CC selects the 358 recovery. */
+ if(root&&b->model->root.size>=0x17d0&&rd(root+0x2f4)==0xd01&&
+    gh_enemy_entry_model_is_r103_balcony(b->model)&&half(root+0x3ac)==0x218&&
+    (rd(root+0x16d0)&0x80u)&&scalar(root+0x17cc)>0)
+    return !start&&blend==10&&root[0x17c3]<=1&&flags==2u*root[0x17c3]&&
+       !rd(root+0x6ec)&&registered_balcony_resource(b,0x360)&&isfinite(scalar(root+0x17cc))&&
+       half(root+0x54a)&&rd(root+0x17b4)==12&&rd(root+0x17ac)==half(root+0x54a)+12u&&
+       rd(root+0x17ac)<=half(root+0x548)&&
+       motion==rd(b->resource+0x358)&&candidate==rd(b->resource+0x35c);
+ /* The activation pulse and both kicks can enter 24E980.
+  * Validate the retained loss before generic bit 40 admission. */
  if(root&&b->model->root.size>0x17c3&&rd(root+0x2f4)==0x20101&&
-    rd(root+0x17b4)==5&&gh_enemy_entry_model_is_r103_balcony(b->model))
+    (rd(root+0x17b4)==5||rd(root+0x17b4)==12||rd(root+0x17b4)==24)&&gh_enemy_entry_model_is_r103_balcony(b->model))
     return !start&&blend==2&&root[0x17c3]<=1&&flags==(0x40u|2u*root[0x17c3])&&
        !rd(root+0x6ec)&&registered_balcony_resource(b,0x548)&&
-       half(root+0x54a)&&rd(root+0x17ac)==half(root+0x54a)+5u&&rd(root+0x17ac)<=half(root+0x548)&&
+       half(root+0x54a)&&rd(root+0x17ac)==half(root+0x54a)+rd(root+0x17b4)&&
+       rd(root+0x17ac)<=half(root+0x548)&&
+       (rd(root+0x17b4)==5||(root[0x17b8]==2&&
+        half(root+0x3ac)==(rd(root+0x17b4)==24?0x940:0)))&&
        motion==rd(b->resource+0x540)&&candidate==rd(b->resource+0x544);
  /* 43E370 selects 24E918. 24E96C adds bit 40 to the mirror. */
  if(!start&&blend==2&&root&&b->model->root.size>0x17c3&&root[0x17c3]<=1&&
