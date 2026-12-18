@@ -20,6 +20,14 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None):
     if type(padding) is not int or not 16 <= padding <= 1000:
         raise ValueError('retain at least16 drawn ticks on each side of a non-gameplay range')
     blocked = []
+    scene_breaks = []
+    # Gameplay can continue across an event handoff without a new scene.
+    # Older traces without serials still use the room and game-state checks.
+    has_scenes = any(isinstance(row, dict) and 'scene' in row for row in states.values())
+    previous = states.get(first - 1)
+    if has_scenes and (not isinstance(previous, dict) or type(previous.get('scene')) is not int
+                       or previous['scene'] < 0 or previous.get('tick') != first - 1):
+        raise ValueError(f'missing or invalid scene before tick {first}')
     for tick in range(first, end):
         row = states.get(tick)
         if (not isinstance(row, dict) or row.get('tick') != tick or
@@ -28,6 +36,15 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None):
             raise ValueError(f'missing or unknown CPU state at tick {tick}')
         if row['phase'] != 0 or row['frontier'] != '00000000':
             raise ValueError(f'incomplete CPU update at tick {tick}')
+        if has_scenes:
+            if type(row.get('scene')) is not int or row['scene'] < 0:
+                raise ValueError(f'missing or invalid scene at tick {tick}')
+            if row['scene'] != previous['scene'] + 1:
+                if scene_breaks and scene_breaks[-1][1] == tick:
+                    scene_breaks[-1][1] += 1
+                else:
+                    scene_breaks.append([tick, tick + 1])
+            previous = row
         if row['state'] != 4 or row['room'] == 0x20:
             if blocked and blocked[-1][1] == tick:
                 blocked[-1][1] += 1
@@ -45,7 +62,7 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None):
             if not 1 <= a < b <= cap + 1:
                 raise ValueError('retain draw interval must have positive length within1..cap+1')
             explicit.append([a, b])
-    candidates = [[max(first, a-padding), min(end, b+padding)] for a, b in blocked]
+    candidates = [[max(first, a-padding), min(end, b+padding)] for a, b in blocked + scene_breaks]
     candidates += [[max(first, a), min(end, b)] for a, b in explicit
                    if a < end and b > first]
     drawn = []
@@ -73,6 +90,8 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None):
         replay_arguments=['--skip-draw-intervals', *arguments],
         scope='Planning only. Requires the existing measured device replay, actual '
               'presentation/history/capture checks and complete input/state comparison.')
+    if has_scenes:
+        result['scene_discontinuities'] = scene_breaks
     if retain_draw_intervals is not None:
         result['explicit_retain_draw_intervals'] = explicit
     return result

@@ -29,6 +29,28 @@ class DrawPlanTests(unittest.TestCase):
         self.assertEqual(result['skip_draw_intervals'], ['800:804','845:950'])
         self.assertEqual(result['omitted_ticks'], 109)
 
+    def test_gameplay_handoff_without_a_fresh_scene(self):
+        states = self.states(2200)
+        for t, row in states.items():
+            row['scene'] = t - min(21, max(0, t - 1725))
+        plan = planner.plan(states, 800, 2100, 2200)
+        self.assertEqual(plan['non_gameplay_ranges'], [])
+        self.assertEqual(plan['scene_discontinuities'], [[1726, 1747]])
+        self.assertEqual(plan['skip_draw_intervals'], ['800:1710', '1763:2100'])
+        # A skip starting on the first repeated scene also needs its predecessor.
+        plan = planner.plan(states, 1726, 2100, 2200, retain_draw_intervals=['1730:1780'])
+        self.assertEqual(plan['retained_draw_ranges'], [[1726, 1780]])
+        self.assertEqual(plan['skip_draw_intervals'], ['1780:2100'])
+
+    def test_partial_serials_fail_before_planning(self):
+        for t, bad in ((799, None), (800, -1), (801, True), (830, '1')):
+            states = self.states()
+            for row in states.values():
+                row['scene'] = row['tick']
+            states[t]['scene'] = bad
+            with self.subTest(t=t), self.assertRaisesRegex(ValueError, 'scene'):
+                planner.plan(states, 800, 950, 1000)
+
     def test_title_is_retained_and_close_windows_merge(self):
         states = self.states()
         states[830]['room'] = 0x20
