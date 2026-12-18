@@ -5726,6 +5726,7 @@ static int registered_em27_attack_sample(const gh_enemy202_move *s,const uint8_t
 }
 
 enum { MELEE_FOLLOWUP_STAGE=169, GRAB_FOLLOWUP_STAGE=180 };
+static int registered_md1_melee_followup(const gh_enemy202_move *,const uint8_t *);
 static int registered_md2_followup_sample(const gh_enemy202_move *,const uint8_t *);
 
 static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t *p,int *chosen)
@@ -5854,14 +5855,16 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int md1_front=s->pending_ai_pc==0x24da80&&s->state1_phase==22&&
         word(p+0x2f4)==0x10101u&&registered_md1_front_pair(s,p);
     /* 213EA8 also calls 262AA8 as its 658 chase enters the near bands. */
-    const int chase_choice=s->pending_ai_pc==0x213ea8&&word(p+0x2f4)==0x10700u;
+    const int chase_choice=s->pending_ai_pc==0x213ea8&&(word(p+0x2f4)==0x10700u||
+        (s->substate67_stage==209&&word(p+0x2f4)==0x1010700u&&
+         s->runtime.motion->motion.frames==75&&completed_interval_sample(s->runtime.motion,p,0)));
     /* 24D604 reaches 262AA8 after the delay roll. The MD1 rear
      * Square keeps the 540/544 pair and its 40 playback flag. */
     const int rear_square=s->pending_ai_pc==0x24c3c8&&s->state1_phase==40&&
         word(p+0x2f4)==0x30001u&&registered_md1_rear_square(s,p);
     const int md1_evade=s->pending_ai_pc==0x214de0&&s->substate67_stage==244&&
         word(p+0x2f4)==0x01010a00u&&registered_md1_evade_exit(s,p);
-    const int md1_choice=md1_evade||md1_front||rear_square||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
+    const int md1_choice=md1_evade||md1_front||rear_square||registered_md1_melee_followup(s,p)||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
         (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
         em02_locomotion_call(s,0));
     const int locomotion=md1_choice||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
@@ -11141,6 +11144,27 @@ static int bound_unarmed_melee_pair(const gh_enemy202_move *s)
     return 0;
 }
 
+/* 21FC4C reads the completed Give interval before 262AA8.
+ * The strike retains the 21F658 call. Use the sequence that was
+ * actually bound, including alternate tracks and overlapping flags. */
+static int registered_md1_melee_window(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x21a538||!(half(p+0x3ac)&0x10u)||p[0x1864]||p[0x17c3]||
+       !registered_md1_walk_owner(s,p,0)||!bound_unarmed_melee_pair(s))return 0;
+    const gh_actor_motion *m=s->runtime.motion;
+    uint16_t count,observed;
+    const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&observed);
+    return track&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+        isfinite(m->sequence_window)&&m->sequence_window>=0&&
+        gh_actor_sequence_interval_mask(track,count,m->sequence_time,m->sequence_window)==observed;
+}
+
+static int registered_md1_melee_followup(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->substate67_stage==MELEE_FOLLOWUP_STAGE&&word(p+0x2f4)==0x11500&&
+        registered_md1_melee_window(s,p);
+}
+
 static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t *p,int post_sample)
 {
     if(s->pending_ai_pc!=0x21a538||!s->enemy)return 0;
@@ -11156,6 +11180,8 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
            !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
            !(unarmed_md4_counter_owner(s,p)&&bound_md1_front_pair(s,p))&&
            !registered_em02_counter_exit(s,p)&&!registered_unarmed_guard_exit(s,p)&&
+           /* 262AA8 can select another 1500 while the old C1 remains bound. */
+           !(word(p+0x2f4)==0x1500&&registered_md1_melee_window(s,p))&&
            !(positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
              gh_actor_motion_bound_deflect(s->runtime.motion,0x3bc)&&default_deflect_window(s->runtime.motion,p))){
             /* 2147D0 can hand either sidestep to 262AA8. The issued

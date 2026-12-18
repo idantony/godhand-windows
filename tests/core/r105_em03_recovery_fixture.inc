@@ -77,6 +77,66 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  uint8_t old_heat[2];
  memcpy(old_heat,b->entry.save.bytes+0x1c,2);memset(b->entry.save.bytes+0x1c,0,2);
  put(a+0x16c4,0);put(a+0x760,0);
+ /* The common 21FC4C window comes from the issued track, even
+  * if the attack immediately chooses another 1500 on the next tick. */
+ {
+  const gh_actor_motion previous=*m;
+  uint8_t *saved=malloc(actor->view.size);C(saved);memcpy(saved,a,actor->view.size);
+  const gh_game_mt rng=b->entry.init->random;
+  memcpy(b->entry.save.bytes+0x1c,&(uint16_t){4000},2);
+  const unsigned rows[][3]={{0x69c,4,127},{0x6dc,8,54},{0x6f4,8,50},{0x6a4,8,56},{0x658,4,0}};
+  for(unsigned k=0;k<5;k++){
+   const int chase=k==4;
+   const uint32_t state=chase?0x1010700u:0x11500u;
+   const unsigned off=rows[k][0],seq=off+rows[k][1];
+   memcpy(a,saved,actor->view.size);*m=previous;
+   put(a+0x2f4,state);put(a+0x16c4,0);put(a+0x760,0);a[0x17c3]=a[0x1864]=0;
+   put(a+0x16d0,0x04200002);put(a+0x16d4,chase?0x8000000:0x8000400);
+   put(a+0x16c0,0x41200000);put(a+0x1734,0);put(a+0x5fc,0);
+   gh_actor_motion_call call={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(m->b.resource+off),
+     word(m->b.resource+seq),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+   memcpy(a+0x430,&(float){(float)rows[k][2]},4);
+   put(a+0x444,0x3f800000);put(a+0x3a8,0x3f800000);
+   int ended=0;
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+   C((word(a+0x3ac)&0x10u)==(chase?0:0x10u));
+   gh_enemy202_move move={.stage=10,.pending_ai_pc=chase?0x213ea8:0x21a538,.substate67_stage=chase?209:169};
+   m->original_call.candidate_offset+=4;
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x262aa8&&
+     word(a+0x2f4)==state&&!memcmp(&rng,&b->entry.init->random,sizeof(rng)));
+   m->original_call.candidate_offset-=4;
+   const unsigned observed=word(a+0x3ac);
+   put(a+0x3ac,observed^0x80u);
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x262aa8&&
+     word(a+0x2f4)==state&&!memcmp(&rng,&b->entry.init->random,sizeof(rng)));
+   put(a+0x3ac,observed);
+   gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+   if(move.frontier==0x262aa8||word(a+0x2f4)!=0x1300)
+    fprintf(stderr,"MD1 followup row%X pc%X state%X\n",off,move.frontier,word(a+0x2f4));
+   C(move.frontier!=0x262aa8&&word(a+0x2f4)==0x1300&&!memcmp(&rng,&b->entry.init->random,sizeof(rng)));
+   if(k==1){
+    put(a+0x2f4,0x1500);put(a+0x16c0,0);put(a+0x618,0x3f800000);
+    gh_enemy202_move again={.stage=10,.pending_ai_pc=0x21a538};
+    put(a+0x3ac,0);
+    C(gh_enemy202_move_00208be0(&again,enemy,&player,elf,elfBytes)&&again.frontier==0x21a538&&
+      !again.substate67_stage&&!memcmp(&rng,&b->entry.init->random,sizeof(rng)));
+    put(a+0x3ac,observed);
+    gh_game_mt expected=rng;uint32_t draw;
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    release.pause=1;a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+    C(gh_enemy202_move_00208be0(&again,enemy,&player,elf,elfBytes)&&again.frontier==0x306200&&
+      !again.substate67_motion.complete&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    release.pause=0;
+    C(gh_enemy202_move_00208be0(&again,enemy,&player,elf,elfBytes)&&again.frontier==0x26ef60&&
+      again.substate67_motion.complete&&word(a+0x2f4)==0x11500&&
+      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    b->entry.init->random=rng;
+   }
+  }
+  *m=previous;memcpy(a,saved,actor->view.size);free(saved);
+  memset(b->entry.save.bytes+0x1c,0,2);
+ }
  static const unsigned attack[]={0x6a4,0x6a4,0x6b0,0x69c,0x69c,0x69c};
  for(unsigned mode=0;mode<=2;mode+=2)for(unsigned n=0;n<(mode?6u:11u);n++){
   const unsigned guard=n==8,rear=n>=9,i=(guard||rear)?1:n%6,front=n==6||n==7;
