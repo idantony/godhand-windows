@@ -806,6 +806,8 @@ static int r103_standing_take(const gh_enemy_actor *enemy,const gh_title_player_
     return (skill==37&&power==10)||(skill==100&&power==20)||(skill==101&&power==30);
 }
 
+static int twin_command7_thrust(const gh_enemy_actor *,const uint8_t *,int);
+
 static int r103_standing_post(const gh_enemy_actor *enemy,const gh_title_player_view *player,
     uint16_t effect)
 {
@@ -813,7 +815,8 @@ static int r103_standing_post(const gh_enemy_actor *enemy,const gh_title_player_
     const uint8_t *p=enemy->entry.object.view.bytes;
     const uint32_t power=word(enemy->hitareas.units[0].bytes+0x4c);
     const int reaction=effect==0x22?
-        word(p+0x2f4)==0x0001&&half(p+0x3ac)==(r103_boss_player_strike_target(enemy,p)?0x800:0x840):
+        (r103_boss_player_strike_target(enemy,p)?twin_command7_thrust(enemy,p,1):
+         word(p+0x2f4)==0x0001&&half(p+0x3ac)==0x840):
         word(p+0x2f4)==0x0101&&!half(p+0x3ac);
     return reaction&&half(p+0x54a)>0&&
         word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17b4)==power;
@@ -8189,16 +8192,22 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
 /* The 1B40 thrust is interruptible before the frame-18 amplification.
  * 20CAC8 selector zero returns directly. The Give22 dispatches at
  * 4322C0, 431EB0 and 432140 also return without advancing MT. */
-static int twin_command7_thrust(const gh_enemy_actor *enemy,const uint8_t *p)
+static int twin_command7_thrust(const gh_enemy_actor *enemy,const uint8_t *p,int post)
 {
     const gh_actor_motion *m=&enemy->motion.motion;
-    return word(p+0x2f4)==0x11700u&&!word(p+0x5fc)&&!word(p+0x6ec)&&
-        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u&&
+    /* 230CF8's 1B40 thrust has a clear recovery after the final
+     * 901 interval. Command 7 still carries an unamplified Give22. */
+    const int recovery=m->sequence_time>=30&&m->sequence_time<58;
+    const unsigned flags=recovery?0:0x800;
+    return word(p+0x2f4)==(post?1u:recovery?0x01011700u:0x11700u)&&
+        word(p+0x5fc)==(unsigned)recovery&&!word(p+0x6ec)&&
+        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==(recovery?0x08001000u:0x08001400u)&&
         !word(p+0x16ec)&&p[0x17bd]==1&&p[0x17bc]==0&&p[0x17ba]==2&&
         p[0x17b9]==1&&p[0x17bb]==1&&p[0x17c3]<=1&&
-        m->sequence_time>=8&&m->sequence_time<18&&owned_reaction_invocation(enemy)&&
-        (arena_motion_sample_pair(m,p,0x1b40,0x1b44,3,2u*p[0x17c3],4,0x800)||
-         arena_motion_sample_pair(m,p,0x1b40,0x1b48,3,2u*p[0x17c3],4,0x800));
+        (recovery||(m->sequence_time>=8&&m->sequence_time<18))&&
+        !p[0x436]&&m->motion.frames==61&&owned_reaction_invocation(enemy)&&
+        (arena_motion_sample_pair(m,p,0x1b40,0x1b44,3,2u*p[0x17c3],4,flags)||
+         arena_motion_sample_pair(m,p,0x1b40,0x1b48,3,2u*p[0x17c3],4,flags));
 }
 
 gh_actor_motion_status gh_enemy202_hit_0020a178(
@@ -8366,10 +8375,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          word(p+0x17b4)!=10))))return stop(frontier,0x20a178);
     const int back_circle=back_circle_contact(enemy,player,effect);
     const int twin_command=effect==0x22&&r103_boss_player_strike_target(enemy,p);
-    const int standing_take=(twin_command?rank==3:rank==1)&&(effect==0x19||effect==0x22)&&
+    const int standing_take=(twin_command?(rank==3||rank==5):rank==1)&&(effect==0x19||effect==0x22)&&
         r103_standing_take(enemy,player,effect);
     if(standing_take&&twin_command&&call->phase<5&&
-       (!twin_command7_thrust(enemy,p)||word(p+0x16e8)>(call->phase<3?180u:200u)))
+       (!twin_command7_thrust(enemy,p,0)||word(p+0x16e8)>(call->phase<3?180u:200u)))
         return stop(frontier,0x20a178);
     const int evade=effect==0x18&&rank==2&&twin_evade_strike(enemy,player);
     if(evade&&call->phase<5){

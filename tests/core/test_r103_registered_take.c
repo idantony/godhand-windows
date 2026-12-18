@@ -1031,10 +1031,10 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
         CHECK(!check_pressured_twin_square(enemy,&player,3+trial/6,trial%2,trial%6>=2,trial%6>=4));
         init->random=random;
     }
-    if(!rise){
+    if(!rise)for(int recovery=0;recovery<=1;recovery++){
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
-        CHECK(!check_twin_command7(enemy,&player,mirror));
+        CHECK(!check_twin_command7(enemy,&player,mirror,recovery));
         init->random=random;
     }
     memcpy(p,saved,n);*m=old;entry->resource=resource;live.model->motion_owner=old_owner;
