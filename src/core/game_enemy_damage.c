@@ -4420,6 +4420,14 @@ static int registered_twin_inactive_wake(const gh_enemy_actor *enemy,
         arena_motion_sample_pair(m,p,0x19c,0x1a4,10,2u*p[0x17c3],5,0);
 }
 
+/* 21483C mirrors the chosen side before 2148F4 selects its pair.
+ * After the reaction replaces +2F4 only the C1 retains the side. */
+static size_t twin_step_row(const uint8_t *p)
+{
+    if(half(p+0x2f4)!=0x0900||p[0x2f6]!=1||p[0x2f7]>1||p[0x17c3]>1)return 0;
+    return (p[0x2f7]^p[0x17c3])?0x10ec:0x10e4;
+}
+
 static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -4442,15 +4450,10 @@ static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
         if(m->blend_frames!=3||(!post&&word(p+0x2f4)!=0x01011700u))return 0;
         row=0x1b38;
     }else if(word(p+0x16d0)==0x04200402u){
-        /* 2147FC sets bit400. 21483C mirrors the authored sidestep
-         * before 2148F4 chooses the pair and 214BD8 binds blend10. */
         if(m->blend_frames!=10||word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)||
            r->file_extent<0x10f4)return 0;
-        if(post)row=m->motion.offset==word(r->bytes+0x10e4)?0x10e4:0x10ec;
-        else{
-            if(half(p+0x2f4)!=0x0900||p[0x2f6]!=1||p[0x2f7]>1)return 0;
-            row=(p[0x2f7]^!!p[0x17c3])?0x10ec:0x10e4;
-        }
+        row=post?(m->motion.offset==word(r->bytes+0x10e4)?0x10e4:0x10ec):twin_step_row(p);
+        if(!row)return 0;
     }else return 0;
     return r->file_extent>=row+8&&m->motion.offset==word(r->bytes+row)&&
         m->sequence_offset==word(r->bytes+row+4);
@@ -4593,8 +4596,7 @@ static int twin_evade_receiver(const uint8_t *p)
 {
     if(half(p+0x3ac))
         return word(p+0x2f4)==0x00011500u&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u;
-    return half(p+0x2f4)==0x0900&&p[0x2f6]==1&&p[0x2f7]<=1&&
-        word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08001000u;
+    return twin_step_row(p)&&word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08001000u;
 }
 
 static int twin_evade_strike_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -8284,6 +8286,21 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
 }
 
+/* 211EE8 can select the rear evade before 215C60 binds EC.
+ * Both the pending evade and 214BD8 step retain bit 400 and an
+ * empty interval table across the two pressure calls. */
+static int twin_movement_pressure(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    const gh_actor_motion *m=&enemy->motion.motion;
+    if(word(p+0x16d0)!=0x04200402u||word(p+0x16d4)!=0x08001000u||
+       p[0x436]||!owned_reaction_invocation(enemy))return 0;
+    const int idle=word(p+0x2f4)==0x01000a00u;
+    const size_t row=idle?0x10a8:twin_step_row(p);
+    if(idle?(m->motion.frames!=121||m->sequence_time!=0):
+       (!row||m->motion.frames!=26||!(m->sequence_time>=0&&m->sequence_time<25)))return 0;
+    return arena_motion_sample_pair(m,p,row,row+4,10,2u*p[0x17c3],0,0);
+}
+
 /* 26ECD0 may run during the paired sweep or after the Give closes.
  * 230EC8 keeps the latch set through the end of the attack. */
 static int twin_pair_pressure_sample(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -9003,13 +9020,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int twin_pair_pressure=twin_pressure_target&&twin_pair_pressure_sample(enemy,p);
     const int twin_pressure_contact=twin_pressure_target&&(word(p+0x16d0)==0x04200002u||stunned_front);
     const int twin_pressure_owner=twin_pressure_contact&&owned_reaction_invocation(enemy);
-    /* 211EE8 can select the rear evade before 215C60 binds EC.
-     * The retained idle still belongs to 10A8 at sample zero. */
-    const int twin_idle_pressure=twin_pressure_target&&word(p+0x2f4)==0x01000a00u&&
-        word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08001000u&&
-        !p[0x436]&&twin_motion->motion.frames==121&&
-        twin_motion->sequence_time==0&&owned_reaction_invocation(enemy)&&
-        arena_motion_sample_pair(twin_motion,p,0x10a8,0x10ac,10,2u*p[0x17c3],0,0);
+    const int twin_move_pressure=twin_pressure_target&&twin_movement_pressure(enemy,p);
     const int twin_evade_pressure=twin_pressure_contact&&word(p+0x2f4)==0x01010a00u&&
         word(p+0x16d4)==0x08001000u&&owned_reaction_invocation_flags(enemy,0x42u)&&
         gh_twin_rear_evade_sample(&enemy->motion.motion,p);
@@ -9123,7 +9134,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         twin_motion->sequence_time>=0&&twin_motion->sequence_time<41&&
         registered_boss_guard_take(enemy,body,player,rank)&&
         arena_motion_sample_flags(twin_motion,p,0x1b80,3,2u*p[0x17c3],0,0);
-    const int twin_pressure=twin_pair_pressure||twin_guard_pressure||twin_front_pressure||twin_idle_pressure||twin_evade_pressure||
+    const int twin_pressure=twin_pair_pressure||twin_guard_pressure||twin_front_pressure||twin_move_pressure||twin_evade_pressure||
         twin_stride_pressure||twin_grab_pressure||twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;

@@ -514,6 +514,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY||clamped;
   const int recoil=group==RECOIL||(pass<4&&stamp);
   const int sidestep=group==STEP||group==EVADE_STEP;
+  const int step_pressure=group==STEP&&(trial&1);
   const int moving=sidestep||approach;
   const int attack=(pass>=16&&pass<step_start)||group==EVADE_ATTACK;
   const int rank_drop=group==SWEEP_RANK_DROP;
@@ -667,9 +668,13 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     * last sample 1, next cursor 2. Only the low-rank SEQ is live. */
    const int second=group==EVADE_ATTACK;
    /* jab 4818: 144 at cursor 40 combines SEQ40 with SEQ10. */
-   const unsigned index=second?2:jab?1:(pass-16)/4,variant=trial>>1;
+   const unsigned index=second?2:jab?1:(pass-16)/4;
+   const unsigned variant=step_pressure?(trial==1):trial>>1;
+   if(step_pressure)p[0x17c3]=(uint8_t)!stamp;
    const unsigned row=approach?0x10c0:sidestep?((variant^p[0x17c3])?0x10ec:0x10e4):windups[index].row;
-   const float sample=approach?7:jab?jab_samples[trial]:second?1:attack?(float)windups[index].sample:row==0x10ec&&!stamp?16:13;
+   /* A rank-five Give12 can catch EM14 at sample six, variant zero,
+    * with the mirrored 10EC pair. Cross both sides and mirrors. */
+   const float sample=step_pressure&&rank==5?6:approach?7:jab?jab_samples[trial]:second?1:attack?(float)windups[index].sample:row==0x10ec&&!stamp?16:13;
    memcpy(p+0x2f4,&(uint32_t){approach?0x600:sidestep?0x0900|(variant<<24):0x1500},4);
    memcpy(p+0x54a,&(uint16_t){jab?585:second?405:attack?220:280},2);
    if(!moving)memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
@@ -857,7 +862,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    memcpy(p+0x16d0,&(uint32_t){active_sweep?0x04300002:recovery?0x04200402:0x04200002},4);
    memcpy(p+0x16d4,&(uint32_t){0x08001000},4);memcpy(p+0x5fc,&(uint32_t){1},4);
   }
-  const int pressure_case=idle_evade||special_pressure||guard||recoil||clear_recovery||combo||rear||miss||paired_cue||stride||braced;
+  const int pressure_case=step_pressure||idle_evade||special_pressure||guard||recoil||clear_recovery||combo||rear||miss||paired_cue||stride||braced;
   const int crossing=pressure_case&&(trial==1||trial==3);
   if(pressure_case){
    m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
@@ -872,7 +877,10 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    const gh_enemy202_hit_call pending=move.damage;
    /* Keep the substituted sequence and its interrupted state byte together. */
    size_t wrong_seq=0,field=0x5fc;
-   if(idle_evade){wrong_seq=0x10b4;field=0x16d1;}
+   if(step_pressure){
+    wrong_seq=m->sequence_offset==word(r.bytes+0x10e8)?0x10f0:0x10e8;
+    field=0x16d1;
+   }else if(idle_evade){wrong_seq=0x10b4;field=0x16d1;}
    else if(special_pressure){wrong_seq=rank==5?0x1b1c:0x1b20;field=0x16d4;}
    else if(stride){wrong_seq=0x10c4;field=0x16d4;}
    else if(braced){wrong_seq=rank==5?0x1b50:0x1b54;field=0x16d5;}
@@ -881,7 +889,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(recovery)field=0x16d1;
    }else if(combo)field=0x17ca;
    const uint8_t held=p[field];
-   for(unsigned bad=0;bad<(wrong_seq?11:combo?10:7);bad++){
+   for(unsigned bad=0;bad<(step_pressure?12:wrong_seq?11:combo?10:7);bad++){
     const gh_actor_motion prior_motion=*m;
     if(!bad)move.damage.pressure_sound.program++;
     if(bad==1)m->original_call.release_previous^=1;
@@ -895,6 +903,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     }
     if(bad==8)p[field]=combo?held-1:held^(field==0x5fc?1:4);
     if(bad==10)p[0x16d2]^=0x10;
+    if(bad==11)p[0x2f7]^=1;
     if(bad==9)p[0x3ac]^=1;
     CHECK(gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,bad==4?2:rank,&pc)&&
      cue.calls==2*i+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -903,6 +912,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==5)p[0x640]^=1;
     if(bad==6)entry->resource.source.generation--;
     if(bad==8)p[field]=held;
+    if(bad==11)p[0x2f7]^=1;
     if(bad==10)p[0x16d2]^=0x10;
     if(bad==9)p[0x3ac]^=1;
    }
