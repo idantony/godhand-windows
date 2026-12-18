@@ -2971,6 +2971,16 @@ static int em00_square_attack_sample(const gh_actor_motion *m,const uint8_t *p,i
 /* 21A538 binds 144. Use the completed sample on either side of
  * SEQ100, leaving the overlapping Give and double-damage interval
  * to its own handler. */
+/* 24DD3C selects one of two front reactions. Both have an empty SEQ
+ * table. A later Give must still belong to the issued MOT/SEQ pair. */
+static int md2_front_recoil_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(p[0x17c3]>1)return 0;
+ const unsigned mirror=2u*p[0x17c3];
+ return arena_motion_sample_flags(m,p,0x9d0,2,mirror,0,0)||
+        arena_motion_sample_flags(m,p,0x9d8,2,mirror,0,0);
+}
+
 static int em00_heat_swing_sample(const gh_actor_motion *m,const uint8_t *p)
 {
  const unsigned flags=half(p+0x3ac);
@@ -3388,9 +3398,7 @@ int gh_enemy_md2_heat_reaction(const gh_enemy_actor *enemy,const gh_title_player
  if(landing){
     if(!enemy->entry.b.init->heat[0x10])return 0;
  }else if(m->blend_frames==2){
-    const unsigned mirror=2u*p[0x17c3];
-    if(flags||p[0x17c3]>1||(!arena_motion_sample_flags(m,p,0x9d0,2,mirror,0,0)&&
-       !arena_motion_sample_flags(m,p,0x9d8,2,mirror,0,0)&&
+    if(flags||p[0x17c3]>1||(!md2_front_recoil_sample(m,p)&&
        (triangle||(!arena_motion_sample(m,p,0x9b0,2,0,0)&&!arena_motion_sample(m,p,0x9b8,2,0,0)&&
                    !arena_motion_sample(m,p,0x9c0,2,1,0)))))return 0;
  }else if(m->blend_frames==3){
@@ -3914,8 +3922,7 @@ static int registered_md2_exhaustion(const gh_enemy_actor *enemy,const uint8_t *
      enemy->entry.b.work->room!=0x105||!registered_md2_player_ledger(enemy,&enemy->hitareas.units[0],player))||
     !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
     (word(p+0x16d0)&~0x200u)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
-    p[0x17c3]>1||(!arena_motion_sample_flags(m,p,0x9d0,2,2u*p[0x17c3],0,0)&&
-                   !arena_motion_sample_flags(m,p,0x9d8,2,2u*p[0x17c3],0,0)))return 0;
+    !md2_front_recoil_sample(m,p))return 0;
  const unsigned action=word(p+0x2f4),hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4);
  if(saved>half(p+0x548))return 0;
  if(!hp)return power==5&&saved&&saved<=5&&(action==0x10101u||action==0x301u);
@@ -5914,8 +5921,15 @@ static gh_actor_motion_status prop_hit(gh_enemy202_hit_call *call,
   const uint32_t state=word(p+0x2f4);
   /* The final live sphere query can publish a new Take after cooldown,
    * while the receiver is still sampling the rear reaction. */
-  if(!gh_enemy_r102_om338_take(enemy,source)||
-     (!call->phase&&state!=0x00031a00u&&state!=0x00030101u))
+  if(!gh_enemy_r102_om338_take(enemy,source))return stop(frontier,0x20a178);
+  const gh_actor_motion *motion=&enemy->motion.motion;
+  /* OM338 can break during the preceding player kick. Its zero-power
+   * sphere then hits the same EM0A after 24DD3C has bound the recoil. */
+  if(!call->phase&&state!=0x00031a00u&&state!=0x00030101u&&
+     !(state==0x00010101u&&word(p+0x16d0)==0x04200002u&&
+       word(p+0x16d4)==0x08000000u&&owned_reaction_invocation(enemy)&&
+       motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames&&
+       md2_front_recoil_sample(motion,p)))
    return stop(frontier,0x20a178);
  }else if(!thrown_prop_take(enemy,body))
   return stop(frontier,0x20a178);
@@ -9201,7 +9215,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int md2_final_kick=rank==2&&effect==0x12&&md2_ordinary_lethal&&
             (md2_attack_lethal||(word(p+0x2f4)==0x10101u&&owned_reaction_invocation(enemy)&&
              current_md2->sequence_time>=0&&current_md2->sequence_time<current_md2->motion.frames&&
-             (arena_motion_sample(current_md2,p,0x9d0,2,0,0)||arena_motion_sample(current_md2,p,0x9d8,2,0,0))));
+             !p[0x17c3]&&md2_front_recoil_sample(current_md2,p)));
         const int gate_em0a_lethal = !half(p+0x54a) && (rank==1||md2_final_kick) &&
             (md2_ordinary_lethal||(!p[0x2f4]&&
              (p[0x2f5]==0x4b||p[0x2f5]==0x15)&&p[0x2f6]==1&&!p[0x2f7]&&
