@@ -207,6 +207,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(late_combo)sample=(interrupted){0x11600,288,292,4,0};
  if(row==0x144)sample=lethal_attack?(interrupted){0x11500,1,13,12,29}:(interrupted){0x11500,287,287,6,0};
  if(row==0xb0)sample=triangle?(interrupted){0x30000,322,0,0,29}:(interrupted){0x30000,311,311,4,0};
+ if((row==0xb0||row==0x98)&&rank==2&&triangle)
+  sample=(interrupted){row==0xb0?0x1600:0x1500,187,199,12,29};
  if(recovery)sample=triangle?(interrupted){0x16c00,219,231,12,29}:(interrupted){0x16c00,297,297,6,4};
  if(incoming_6b)sample=(interrupted){0x16b00,322,0,0,10};
  if(indirect&&row==0x1ac&&power==3&&frame==25)sample=(interrupted){0x11500,309,312,3,0};

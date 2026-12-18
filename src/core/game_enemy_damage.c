@@ -1707,11 +1707,11 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  if(m->blend_frames!=10)return 0;
  /* 211F1C idle, 2120E8 turning and 23D134 recovery all have empty
   * flag tracks. Preserve the issued pair after 20A178 sets action 1. */
- /* 2705D8 selects 15 or 16 at the end of idle. The next Take
-  * runs before either attack has replaced the issued 98/9C. */
- const int resting=((action==0x10000||action==0x1500||action==0x1600||action==1)&&
-    arena_motion_sample(m,p,0x98,10,0,0))||
-    ((action==0x30000||action==1)&&arena_motion_sample(m,p,0xb0,10,0,0))||
+ /* 2705D8 selects 15 or 16 after idle or turn. The next Take
+  * can precede the first attack C1 on either 98/9C or B0/B4. */
+ const int selected=action==0x1500||action==0x1600;
+ const int resting=((action==0x10000||selected||action==1)&&arena_motion_sample(m,p,0x98,10,0,0))||
+    ((action==0x30000||selected||action==1)&&arena_motion_sample(m,p,0xb0,10,0,0))||
     /* 23AFD8 can retire phase 3 before the next AI dispatch. */
     ((action==0||action==1)&&p[0x436]&&m->motion.frames==16&&m->sequence_time==15&&
      arena_motion_sample_flags(m,p,0x3a4,10,m->flags,0,0))||
@@ -8071,8 +8071,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         enemy->motion.motion.blend_frames==10&&number(p+0x17cc)<=0&&
         enemy->motion.motion.original_call.release_previous&&r105_interrupted_sample(enemy,1);
     const int second_attack=r105_second_rank&&standing_kick&&!(kick_flags&0x2cu)&&
-        (word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u||word(p+0x2f4)==0x14b00u)&&
-        pre_hit_hp>kick_power;
+        (word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u||word(p+0x2f4)==0x14b00u||
+         word(p+0x2f4)==0x1500u||word(p+0x2f4)==0x1600u)&&pre_hit_hp>kick_power;
     const int interrupted_kick=triangle&&dependency==0x227&&(rank==1||rise_kick||second_attack||(r105_second_rank&&turning_kick))&&
         gh_enemy_entry_has_exchange_item(&enemy->entry)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
@@ -8319,8 +8319,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
     /* 20A818 issues 26ECD0 before the reaction. The sampled attack
      * or recoil still owns the Take across both sound requests. */
-    const int card_pressure=card_triangle&&(rank==3||rank==5)&&
-        street_exchange_owner(&enemy->entry.initialize.model.model);
+    const int falling_pressure=r105_second_rank&&!body->state->heat[0x10]&&
+        half(p+0x3ac)==4&&r105_stunned_fall(enemy,p)&&registered_card_fall_interval(enemy,p);
+    const int card_pressure=card_triangle&&(falling_pressure||((rank==3||rank==5)&&
+        street_exchange_owner(&enemy->entry.initialize.model.model)));
     const unsigned card_loss=(half(p+0x3ac)&0x100u?24u:12u)*(body->state->heat[0x10]?2u:1u);
     const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
         attached_pressure||attached_punch;

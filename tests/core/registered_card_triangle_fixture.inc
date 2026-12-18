@@ -124,7 +124,23 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
    if(bad==15)put(a+0x16ec,301);
    gh_enemy202_hit_call hit={0};uint32_t pc=0;
    gh_game_mt expected=init->random;
+   const int crossing=stunned&&rank==2&&t==3;
+   stamp9_6b_sound_probe cue={.pause=1};
+   if(crossing){
+    put(a+0x16e8,190);m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&cue;
+    C(gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&pc==0x2cba48&&
+      cue.calls==1&&!cue.bank&&cue.program==0xf7&&word(a+0x16e8)==210&&
+      !word(a+0x16ec)&&(word(a+0x548)>>16)==hp-12);
+    hit.pressure_sound.program++;
+    C(gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&pc==0x2cba48&&cue.calls==1);
+    hit.pressure_sound.program--;cue.pause=2;
+    C(gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&pc==0x2cba48&&
+      cue.calls==3&&cue.bank==1&&cue.program==(int16_t)(word(a+0x424)+0x14)&&
+      word(a+0x16e8)==210&&!word(a+0x16ec)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    cue.pause=0;
+   }
    gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
+   if(crossing)C(cue.calls==4&&word(a+0x16ec)==150&&!hit.pressure_sound.model);
    if(bad){
     C(status&&pc==0x20a178&&!hit.phase&&(word(a+0x548)>>16)==hp&&!memcmp(&expected,&init->random,sizeof(expected)));
    }else{
@@ -134,7 +150,7 @@ static void check_card_falling_take(gh_disc *disc,gh_enemy_actor *enemy,gh_title
       rank,t,hit.phase,pc,word(a+0x2f4),word(a+0x548)>>16,init->random.index,expected.index);
     C(!status&&hit.phase==5&&hit.reacted==!restored&&word(a+0x2f4)==(restored?0x901:0x10701)&&
       (word(a+0x548)>>16)==(restored?hp:hp-12)&&word(a+0x17ac)==hp&&word(a+0x17b4)==12&&
-      word(a+0x16e8)==(rank==2&&!active?20u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+      word(a+0x16e8)==(rank==2&&!active&&!crossing?20u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
     C(gh_enemy_em27_fall_recovery_post(enemy,player)==restored);
     if(!restored&&t==2){
      const float next=sample+1;memcpy(a+0x430,&next,4);
