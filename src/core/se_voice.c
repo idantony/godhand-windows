@@ -1548,6 +1548,22 @@ static int ema2_timer_cue_profile(const struct voice *v,int16_t bank,int16_t pro
     w(sample+4)==11025&&w(sample+8)==0x5fcb80ff&&!w(sample+12));
 }
 
+/* 28626C requests bank 1 / 5D for the resident after the offer is
+ * taken. The 2A7 bank has its own gain, duplicate limit and sample. */
+static int ema3_recovery_cue(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *p,const uint8_t *sample)
+{
+ if(!v->source_owner||bank<1||bank==2||bank==3||v->requested_bank!=bank||
+    v->requested_program!=0x5d||(program!=0x5d&&program!=0x5e)||v->part_index!=-1||
+    !gh_enemy_entry_model_is_r101_ema3(v->model)||w(v->model->root.bytes+0x2f4)!=0x60000)return 0;
+ const int alternate=program==0x5e;
+ return h(p)==(unsigned)bank&&h(p+2)==(unsigned)program&&h(p+4)==(alternate?4:3)&&
+    w(p+6)==0x0250022du&&!w(p+0xa)&&h(p+0xe)==0x20&&w(p+0x10)==0x00780078u&&
+    w(p+0x14)==0x005a0040u&&!w(p+0x18)&&w(p+0x1c)==0x00030000u&&
+    w(p+0x20)==(alternate?0x30085u:0x30185u)&&w(p+0x24)==0x401u&&w(p+0x28)==0xffffu&&!w(p+0x2c)&&
+    (!sample||(w(sample)==(alternate?0x5e60u:0x4ae0u)&&w(sample+4)==11025&&w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
+}
+
 /* The original EMA2 walk-home and recovery cues share their bank envelope. */
 static int ema2_home_cue_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -4933,6 +4949,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
                 w(descriptor.data)==0x5be0&&w(descriptor.data+4)==16000;
  const int ema2_timer_voice=(adsr2==0x5fcb&&
     (ema2_timer_cue_profile(candidate,bank,program,p,descriptor.data)||
+     ema3_recovery_cue(candidate,bank,program,p,descriptor.data)||
      ema2_home_cue_profile(candidate,bank,program,p,descriptor.data)||
      ema2_death_cue_profile(candidate,bank,program,p,descriptor.data)))||
     (adsr2==0x5fc0&&r102_ema2_poison_profile(candidate,bank,program,p,descriptor.data));
@@ -6177,6 +6194,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
      !centered_enemy_motion_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !em0a_timed_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor)&&
      !ema2_timer_cue_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
+     !ema3_recovery_cue(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !core_r101_weapon_player_impact_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !enemy_pressure_cue_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
      !core_fall_impact_profile(candidate,candidate->descriptor)&&

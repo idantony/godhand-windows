@@ -94,6 +94,28 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
      fprintf(stderr,"MD1 return trial%u pc%X state%X\n",trial,idle.frontier,read_word(raw+0x2f4));
     C(read_word(raw+0x2f4)==(trial!=3?0x600u:0x1300u)&&
       !memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
+    if(trial==4||trial==5){
+     /* Both 648 and 650 release their C1 before the approach timer.
+      * A suspended release may retry without drawing another delay. */
+     gh_enemy202_move approach={.stage=10,.pending_ai_pc=0x213710};
+     const float *rate=enemy->b.canonical_rate;enemy->b.canonical_rate=NULL;
+     word_at(raw+0x570,7);word_at(raw+0x574,2);
+     release=(landing_release_probe){.actor=&model->root,.reject=1};
+     (void)gh_enemy202_move_00208be0(&approach,enemy,player,elf,elf_bytes);
+     C(approach.frontier==0x306200&&release.attempts==1&&approach.substate67_stage==72&&
+       !memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
+     approach.substate67_motion.candidate_offset++;
+     C(gh_enemy202_move_00208be0(&approach,enemy,player,elf,elf_bytes)&&approach.frontier==0x213710&&release.attempts==1);
+     approach.substate67_motion.candidate_offset--;release.reject=0;
+     gh_game_mt next=expected;uint32_t draw;C(!gh_game_mt_next_0030f348(&next,&draw));
+     for(unsigned retry=0;retry<2;retry++){
+      (void)gh_enemy202_move_00208be0(&approach,enemy,player,elf,elf_bytes);
+      C(approach.frontier==0x157c18&&release.attempts==2&&read_word(raw+0x2f4)==0x10600&&
+        m->motion.offset==read_word(resource->bytes+0x660)&&m->sequence_offset==read_word(resource->bytes+0x664)&&
+        read_word(raw+0x5f4)==120+draw%60&&!memcmp(&next,&enemy->entry.b.init->random,sizeof(next)));
+     }
+     enemy->b.canonical_rate=rate;
+    }
     continue;
    }
    for(unsigned action=0;action<2;action++){

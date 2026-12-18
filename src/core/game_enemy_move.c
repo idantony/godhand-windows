@@ -5258,6 +5258,23 @@ static int bound_em02_idle_pair(const gh_enemy202_move *s,unsigned mirror)
         (bound_recovery_row(s,0x648)||bound_recovery_row(s,0x650));
 }
 
+static int own_motion_resource(const gh_actor_motion_bindings *);
+
+/* After 21262C chooses approach with an expired home timer, authenticate
+ * the old idle, the pending release, then the issued 660/664 pair. */
+static int md1_home_approach(const gh_enemy202_move *s,const uint8_t *p)
+{
+    if(s->pending_ai_pc!=0x213710||!md1_home_ready(s,p)||s->runtime.entry->resource.file_extent<0x668)return 0;
+    if(p[0x2f6]||s->substate67_stage>=73)return bound_md1_approach(s);
+    const gh_actor_motion_call *call=&s->substate67_motion;
+    if(!call->active)return bound_em02_idle_pair(s,2u*p[0x17c3]);
+    return s->substate67_stage==72&&recovery_call_has_row(s,0x660)&&!call->complete&&
+        call->release_previous&&!call->start_frame_bits&&call->flags==2u*p[0x17c3]&&
+        call->blend_frames==10&&call->next.model==s->runtime.motion->b.model&&
+        call->next.work==s->runtime.entry->b.work&&own_motion_resource(&call->next)&&
+        call->next.resource_bytes==s->runtime.entry->resource.file_extent;
+}
+
 /* 212634..212648 branches to 212670 for either dependency after a zero
  * choice. Both own the 648/650 idle records, including MD4 after release. */
 static int registered_em02_destination_idle(const gh_enemy202_move *s,const uint8_t *p)
@@ -5323,11 +5340,11 @@ static int ordinary_approach_range(const gh_enemy202_move *s,const uint8_t *p,fl
      * the incoming pair and original blend (2146C0 vs 214BD8) even
      * when 2705D8 has already chosen the next state. */
     const int md1_move=(turn||sidestep||(counter&&state==0x6900&&number(word(p+0x173c))<=0&&number(word(p+0x600))<=0))&&
-        manoeuvre&&registered_md1_unarmed_walk(s,p)&&
+        manoeuvre&&(registered_md1_unarmed_walk(s,p)||(turn&&md1_home_ready(s,p)))&&
         completed_registered_motion_call(s,0,counter?3:turn?5:10,0);
     return isfinite(distance)&&distance>=0&&distance<=144.0f&&
         (released||(grab&&registered_exchanged_grab_owner(s,p))||registered_unarmed_destination_owner(s,p)||registered_released_triangle_reaction(s,p)||
-         registered_md1_approach_call(s,p)||md1_move||
+         registered_md1_approach_call(s,p)||md1_home_approach(s,p)||md1_move||
          (s->pending_ai_pc==0x2130c8&&registered_md1_walk_owner(s,p,0)&&em02_locomotion_call(s,0))||
          (word(p+0x564)==0x203&&registered_em02_destination_idle(s,p))||
          (word(p+0x564)==0x203&&((room==0x100&&(stamp==19||(stamp==11&&p[0x1650]==5&&word(p+0x16c4)==6)))||
@@ -8679,7 +8696,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
      * a matching state left by an earlier destination walk. */
     const int registered_destination=half(p+0x2f4)==0x0600&&p[0x2f6]<=1&&!p[0x2f7]&&
         (registered_unarmed_destination_owner(s,p)||
-         (p[0x2f6]?registered_md1_approach_call(s,p):registered_md1_unarmed_walk(s,p)));
+         md1_home_approach(s,p)||(p[0x2f6]?registered_md1_approach_call(s,p):registered_md1_unarmed_walk(s,p)));
     const int equipped_em02=em02_equipped_approach(s,p,0x600,0);
     const int canonical_approach=md2_approach||registered_unarmed_em00_approach(s,p)||equipped_em02||
         (dependency==0x227&&registered_em27_default_approach(s,p))||
