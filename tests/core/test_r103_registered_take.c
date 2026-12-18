@@ -831,24 +831,30 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
     uint8_t *p=entry->object.view.bytes,*raw=player->bytes;const size_t n=entry->object.view.size;
     uint8_t *bound=malloc(n),*pre=malloc(n);CHECK(bound&&pre&&p[0x622]==1);
     const gh_object_view resource=entry->resource;const gh_actor_motion issued=*m;
-    memcpy(raw+0x15f4,&(uint32_t){16},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
+    const int approach=row==0x10c0;
+    const unsigned rank=approach?5:2;
+    if(approach){
+        memcpy(p+0x16d4,&(uint32_t){0x08001004},4);p[0x17c1]=1;
+        memcpy(p+0x16e8,&(uint32_t){40},4);memset(p+0x16ec,0,4);
+    }
+    memcpy(raw+0x15f4,&(uint32_t){approach?0:16},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
     memcpy(raw+0x1610,&(float){1},4);
     for(unsigned side=0;side<2;side++){
         memcpy(raw+0x1660+4*side,&(uint32_t){0x17},4);memcpy(raw+0x1668+4*side,&(uint32_t){10},4);
         memcpy(raw+0x1670+4*side,&(uint32_t){0x2a},4);memset(raw+0x1678+4*side,0,4);
         memcpy(raw+0x1680+2*side,&(uint16_t){10},2);
     }
-    const int sidestep=row!=0x1b38;const unsigned hp=sidestep?585:541;
+    const int sidestep=!approach&&row!=0x1b38;const unsigned hp=approach?586:sidestep?585:541;
     memcpy(p+0x548,&(uint32_t){hp<<16|621},4);memset(p+0x5b4,0,8);
-    memcpy(p+0x17ac,&(uint32_t){hp+18},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+    memcpy(p+0x17ac,&(uint32_t){hp+(approach?12:18)},4);memcpy(p+0x17b4,&(uint32_t){12},4);
     memset(p+0x17cc,0,4);memcpy(p+0x16d0,&(uint32_t){sidestep?0x04200402:0x04200002},4);
     memcpy(body->bytes+0x46,&(uint16_t){0x2a},2);memcpy(body->bytes+0x44,&(uint16_t){10},2);
     memcpy(bound,p,n);
-    for(unsigned trial=0;trial<18;trial++){
+    for(unsigned trial=0;trial<(approach?22u:18u);trial++){
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
-        memcpy(raw+0x2f4,&(uint32_t){trial==1?0x10800:trial==2?0x10900:0x01010401},4);
+        memcpy(raw+0x2f4,&(uint32_t){trial==1?0x10800:trial==2?0x10900:approach&&trial!=18?0x10401:0x01010401},4);
         raw[0x1684]=(uint8_t)(trial==1||trial==2||trial==3);
-        init->heat[0x10]=(uint8_t)(trial!=2&&trial!=4);
+        init->heat[0x10]=(uint8_t)(approach?trial==4:trial!=2&&trial!=4);
         memcpy(body->bytes+0x4c,&(uint32_t){trial==5?5:10},4);
         if(trial==6)++m->original_call.blend_frames;
         if(trial==7)entry->resource.source.generation++;
@@ -859,12 +865,15 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
         if(trial==15)p[0x2f7]^=1;
         if(trial==16)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(row==0x10e4?0x10f0:0x10e8));
         if(trial==17)p[0x16d1]^=4;
+        if(trial==19)m->original_call.release_previous=1;
+        if(trial==20)memcpy(p+0x16e8,&(uint32_t){181},4);
+        if(trial==21)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+0x10c4);
         raw[0x166c]=(uint8_t)(trial==12?5:10);
         raw[0x5fc]=(uint8_t)(trial==13);
         gh_game_mt expected=init->random;uint32_t pc=0,draw;
         uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));memcpy(pre,p,n);
         gh_enemy202_hit_call hit={0};
-        gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,player,trial==14?3:2,&pc);
+        gh_actor_motion_status result=gh_enemy202_hit_0020a178(&hit,enemy,player,trial==14?3:rank,&pc);
         if(trial){
             CHECK(result&&pc&&!hit.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
                 !memcmp(&expected,&init->random,sizeof(expected)));continue;
@@ -874,18 +883,21 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
             (word(p+0x548)>>16)==hp-10&&word(p+0x17ac)==hp&&word(p+0x17b4)==10&&
             word(p+0x17a4)==10&&word(p+0x17a8)==10&&!memcmp(heat,init->heat,sizeof(heat))&&
             !memcmp(&expected,&init->random,sizeof(expected)));
-        memcpy(pre,p,n);CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,2,&pc)&&!memcmp(pre,p,n));
+        CHECK(word(p+0x54c)==0x40400000u&&(!approach||word(p+0x16e8)==60));
+        memcpy(pre,p,n);CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(pre,p,n));
         CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
             word(p+0x5b4)==(15u<<(draw&1u))&&!memcmp(&expected,&init->random,sizeof(expected)));
         hit.phase=9;p[0x17b4]=5;
         CHECK(gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
         p[0x17b4]=10;for(unsigned j=0;j<3;++j)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&
-            !hit.impact.bank&&hit.impact.index==0x40&&!memcmp(&expected,&init->random,sizeof(expected)));
+            hit.impact.bank==(approach?0x58:0)&&hit.impact.index==(approach?0x10:0x40)&&
+            !memcmp(&expected,&init->random,sizeof(expected)));
         CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
     }
     free(pre);free(bound);
-    printf("PASS R103 boss%u wake-up %zX Give2A/10 active Heat %u to%u, stun + CORE40, retry and 17 refusals\n",stamp,row,hp,hp-10);
+    printf("PASS R103 boss%u wake-up %zX Give2A/10 %u to%u, stun + %s, retry and %u refusals\n",
+        stamp,row,hp,hp-10,approach?"58:10":"CORE40",approach?21:17);
     return 0;
 }
 
@@ -913,17 +925,19 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
     for(unsigned i=0;i<live.model->part_count;i++)memcpy(parts+i*0x220,live.model->parts[i].bytes,0x220);
     uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
     m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
-    const int sidestep=row==0x10e4||row==0x10ec,rise=row!=0x1b80;
+    const int approach=row==0x10c0,sidestep=row==0x10e4||row==0x10ec,rise=row!=0x1b80;
     const unsigned variant=(row==0x10ec)^mirror;
-    memcpy(p+0x2f4,&(uint32_t){sidestep?(variant<<24|0x0900):rise?0x01001700:0x01006900},4);
+    memcpy(p+0x2f4,&(uint32_t){approach?0x3c00:sidestep?(variant<<24|0x0900):rise?0x01001700:0x01006900},4);
     p[0x17c3]=(uint8_t)mirror;
     gh_actor_motion_call bind={0};
     CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),
-        word(resource.bytes+row+4),0,sidestep?10:3,mirror?2:0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-    p[0x2f6]=1;memcpy(p+0x430,&(float){sidestep?6:rise?61:24},4);memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+        word(resource.bytes+row+(approach?8:4)),0,sidestep||approach?10:3,mirror?2:0,!approach)&&
+        !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+    p[0x2f6]=1;memcpy(p+0x430,&(float){approach?23.99999f:sidestep?6:rise?61:24},4);memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-        word(p+0x430)==(sidestep?0x40e00000u:rise?0x42780000u:0x41c80000u)&&!(word(p+0x3ac)&0xffffu));
+        (approach?m->sequence_time==23.99999f:word(p+0x430)==(sidestep?0x40e00000u:rise?0x42780000u:0x41c80000u))&&
+        !(word(p+0x3ac)&0xffffu));
     gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
     CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
     memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
@@ -1264,6 +1278,7 @@ int main(int argc,char **argv)
     for(unsigned stamp=0;stamp<2;++stamp)for(size_t row=0x1238;row<=0x1240;row+=8)
         CHECK(!check_arena_front_counter(owner,init,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=0;stamp<2;++stamp){
+        if(!stamp)CHECK(!registered_boss_bound_take(owner,init,stamp,0x10c0,0));
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b80,0));
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b38,0));
         for(unsigned mirror=0;mirror<=1;mirror++)for(size_t row=0x10e4;row<=0x10ec;row+=8)

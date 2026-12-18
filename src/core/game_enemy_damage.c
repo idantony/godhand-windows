@@ -4362,15 +4362,36 @@ static int r103_heat_exhaustion_contact(const gh_enemy_actor *enemy,
 
 /* 11B2E8..11B330 sets both sides to shape17 / Give2A / power10,
  * mode zero. 114120 and 1142E0 instead publish power5 with mode one. */
-static int wake_kick_packet(const gh_title_player_view *player,const gh_hitarea_object *body)
+static int wake_kick_packet(const gh_title_player_view *player,const gh_hitarea_object *body,uint32_t action)
 {
     const uint8_t *src=player->bytes;
-    if(player->size<=0x1684||word(src+0x2f4)!=0x01010401u||src[0x1684]||
+    if(player->size<=0x1684||word(src+0x2f4)!=action||src[0x1684]||
        half(body->bytes+0x46)!=0x2a||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=10)return 0;
     for(unsigned i=0;i<2;i++)
         if(word(src+0x1660+4*i)!=0x17||word(src+0x1668+4*i)!=10||word(src+0x1670+4*i)!=0x2a||
            word(src+0x1678+4*i)||half(src+0x1680+2*i)!=10)return 0;
     return 1;
+}
+
+/* 11B280 also reaches 11B2E8 through held input with variant zero.
+ * The twins' approach binds the fast 10C8 SEQ with release_previous=0.
+ * 20C8D8 changes the action only, leaving that sample for 271810. */
+static int registered_twin_approach_wake(const gh_enemy_actor *enemy,
+    const gh_title_player_view *player,uint16_t effect,int32_t power)
+{
+    if(effect!=0x2a||power!=10)return 0;
+    const gh_enemy_entry *entry=&enemy->entry;const uint8_t *p=entry->object.view.bytes;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];const gh_actor_motion *m=&enemy->motion.motion;
+    if(!r103_boss_player_strike_target(enemy,p)||!registered_player_take(enemy,body,player,0x204)||
+       !wake_kick_packet(player,body,0x00010401u)||word(player->bytes+0x15f4)||
+       word(p+0x564)!=0x214u||half(p+0x640)||entry->initialize.model.occurrence!=3||
+       word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08001004u||p[0x622]!=1||
+       p[0x17b9]!=1||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||p[0x17c1]!=1||
+       word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)||
+       !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
+       !registered_reaction_call(entry,m,0,0)||!arena_motion_sample_pair(m,p,0x10c0,0x10c8,10,0,0,0))return 0;
+    return word(p+0x2f4)==0x13c00u||(word(p+0x2f4)==0x0101u&&half(p+0x54a)&&
+        word(p+0x17ac)==half(p+0x54a)+10u&&word(p+0x17b4)==10);
 }
 
 static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
@@ -4381,7 +4402,7 @@ static int registered_boss_wake_kick(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body=&enemy->hitareas.units[0];const uint8_t *src=player->bytes;
     const gh_actor_motion *m=&enemy->motion.motion;const gh_object_view *r=&entry->resource;
     if(!r103_boss_player_strike_target(enemy,p)||!registered_player_take_mode(enemy,body,player,0x204,1)||
-       !(word(src+0x15f4)&0x10u)||!wake_kick_packet(player,body))return 0;
+       !(word(src+0x15f4)&0x10u)||!wake_kick_packet(player,body,0x01010401u))return 0;
     if(p[0x622]!=1||word(p+0x16d4)!=0x08001000u||half(p+0x3ac)||
        p[0x17b9]!=1||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]||p[0x17bd]!=1||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
@@ -4451,7 +4472,8 @@ static int r103_give2a_contact(const gh_enemy_actor *enemy,
 {
     return r103_heat_activation_contact(enemy,player,effect,power)||
         r103_heat_exhaustion_contact(enemy,player,effect,power)||
-        registered_boss_wake_kick(enemy,player,effect,power);
+        registered_boss_wake_kick(enemy,player,effect,power)||
+        registered_twin_approach_wake(enemy,player,effect,power);
 }
 
 static int r100_amplified_triangle_receiver(const gh_enemy_actor *enemy,const uint8_t *actor)
@@ -7393,7 +7415,7 @@ static int registered_transform_inactive_2a(const gh_enemy_entry *entry,
        player->size<=0x1684)return 0;
     if(word(body->bytes+0x4c)==10)
         return entry->request.dependency_kind==0x220&&word(player->bytes+0x15f4)==0x20&&
-            wake_kick_packet(player,body);
+            wake_kick_packet(player,body,0x01010401u);
     return word(player->bytes+0x2f4)==0x00010900u&&
         word(player->bytes+0x15f4)==0x10&&player->bytes[0x1684]==1&&
         half(body->bytes+0x46)==0x2a&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5;
@@ -8381,8 +8403,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
        (call->phase<3?half(p+0x54a)<=5:(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||
         word(p+0x17b4)!=5))))return stop(frontier,0x20a178);
+    const int approach_wake=heat_contact&&word(body->bytes+0x4c)==10&&!enemy->entry.b.init->heat[0x10];
     if(heat_contact&&word(body->bytes+0x4c)==10&&call->phase<5&&
-       (rank!=2||word(p+0x2f4)==0x0101u||
+       ((approach_wake?(rank!=5||word(p+0x16e8)>(call->phase<3?180u:200u)):rank!=2)||word(p+0x2f4)==0x0101u||
         (!call->phase&&(half(p+0x54a)<=10||number(p+0x1734)>0||number(p+0x1740)>0))||
         (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||
          word(p+0x17b4)!=10))))return stop(frontier,0x20a178);
@@ -9272,7 +9295,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||twin_command||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
+        if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
                             (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
