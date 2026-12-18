@@ -1492,6 +1492,17 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
     gh_startup_host *h=context;gh_game_services_scene_view s;(void)argument;
     if(gh_game_services_get_scene_view(h->services,&s))return GH_SCENE_STEP_ARGUMENT;
     gh_game_pl_camera *camera=active_scene_camera(h,s.pl_camera);
+    /* A camera can be released between Move and Trans. Scroll (319590),
+     * depth (31A6C4) and model constants (14D184) read the live 5CAFF0.
+     * Keep the same binding on a suspended call. */
+    if((address==0x30f090||address==0x2c5470||address==0x30f650)&&
+       (!h->object_step.static_bound||h->object_step.static_objects.camera!=camera)){
+        gh_object_static_bindings b={.meshes=s.meshes,.scene_at=s.scene_at,.camera=camera,
+            .player=&s.title_player->view,.textures=h->game_stage.textures,.world_light=s.world_light,
+            .projection=&h->render_projection,.emit=h->world_emit,.context=h->world_context};
+        gh_object_step_status e=gh_game_object_step_bind_static(&h->object_step,&b,h->boot_reference,h->boot_reference_bytes);
+        if(e){if(frontier)*frontier=address;return GH_SCENE_STEP_CALLEE;}
+    }
     gh_scene_aux_status aux=GH_AUX_OK;
     if(address==0x160020&&argument==0){
         int started=0;
@@ -1565,13 +1576,6 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         if(!h->object_step.live_bound){
             gh_object_move_bindings b={move_actor_view,move_actor_invoke,h,h->boot_reference,h->boot_reference_bytes};
             gh_object_step_status e=gh_game_object_step_bind_live(&h->object_step,&b);
-            if(e){if(frontier)*frontier=address;return GH_SCENE_STEP_CALLEE;}
-        }
-        if(!h->object_step.static_bound||h->object_step.static_objects.camera!=camera){
-            gh_object_static_bindings b={.meshes=s.meshes,.scene_at=s.scene_at,.camera=camera,
-                .player=&s.title_player->view,.textures=h->game_stage.textures,.world_light=s.world_light,
-                .projection=&h->render_projection,.emit=h->world_emit,.context=h->world_context};
-            gh_object_step_status e=gh_game_object_step_bind_static(&h->object_step,&b,h->boot_reference,h->boot_reference_bytes);
             if(e){if(frontier)*frontier=address;return GH_SCENE_STEP_CALLEE;}
         }
         gh_object_step_status e=gh_game_move_objects_0030f090(&h->object_step,s.pools,&h->work,scene_profile_clock,h,frontier);

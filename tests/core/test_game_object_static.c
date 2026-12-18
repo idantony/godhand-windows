@@ -90,7 +90,8 @@ int main(int argc,char**argv){lookup_identity_regression();C(argc==2);gh_disc*d;
  /* RealR020 empty layer-manager init supplies this isolated visibility0
   * configuration. This does not claim R100's positive SCA initialization. */
  gh_scene_at_manager at={0};C(!gh_scene_at_initialize_002c0f90(&at,&room20));gh_title_player_view player={0};uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};
- queue_fixture queue={0};gh_object_static_bindings bindings={&meshes,&at,&camera,&player,textures,light,&projection,emit,&queue};C(!gh_game_object_step_bind_static(&state,&bindings,elf,elf_bytes)&&state.globals_loaded&&state.depth_shift==0&&state.moved_objects_5caffc==0);
+ gh_game_pl_camera move_camera=camera;
+ queue_fixture queue={0};gh_object_static_bindings bindings={&meshes,&at,&move_camera,&player,textures,light,&projection,emit,&queue};C(!gh_game_object_step_bind_static(&state,&bindings,elf,elf_bytes)&&state.globals_loaded&&state.depth_shift==0&&state.moved_objects_5caffc==0);
  for(size_t i=0;i<meshes.count;i++){
   const gh_scene_mesh_object *expected;gh_scene_mesh_object *found=NULL;size_t index=SIZE_MAX;
   C(!gh_scene_meshes_object_at(&meshes,i,&expected));
@@ -122,10 +123,18 @@ int main(int argc,char**argv){lookup_identity_regression();C(argc==2);gh_disc*d;
  }
  ww((uint8_t*)&work+0x5d8,0);ww((uint8_t*)&work+0x210,0);
  gh_light_player_parts parts={player.bytes,NULL,0};C(!gh_game_world_light_select_002d8408(light,0,&parts)&&!gh_game_world_light_move_002d7560(light,&work,&pools,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ /* A cut can end after Move. Only Trans can consume the new projection.
+  * Rebinding must preserve the frame counters and loaded globals. */
+ move_camera.constructed=0;
+ gh_object_static_bindings draw_bindings=bindings;draw_bindings.camera=&camera;
+ C(!gh_game_object_step_bind_static(&state,&draw_bindings,NULL,0)&&
+   state.static_objects.camera==&camera&&state.globals_loaded&&state.moved_objects_5caffc==156);
  /* Exercise original force-visible debug bit as an explicit CPU queue fixture,
   * not as a production visibility bypass or a rendered R100 frame. */
  ((uint8_t*)&work)[0x58d]=0x80;
  C(gh_game_objects_trans_static_0030f650(&state,&pools,&work,&f)==GH_OBJSTEP_UNSUPPORTED&&f==0x14b810&&state.trans_phase==3&&!queue.count);
+ C(gh_game_object_step_bind_static(&state,&bindings,NULL,0)==GH_OBJSTEP_ARGUMENT&&
+   state.static_objects.camera==&camera&&state.trans_phase==3);
  size_t first=state.pending.object_index;const gh_scene_mesh_object*first_object;C(!gh_scene_meshes_object_at(&meshes,first,&first_object));uint64_t visits=first_object->materials[0].consumer_visits;
  C(!fesetround(FE_UPWARD));queue.available=1;queue.fail_setup=1;C(gh_game_objects_trans_static_0030f650(&state,&pools,&work,&f)==GH_OBJSTEP_CALLEE&&f==0x14c6b8&&state.trans_phase==4&&queue.count==1&&queue.kinds[0]==GH_OBJECT_NODE_GEOMETRY);
  queue.fail_setup=0;C(!gh_game_objects_trans_static_0030f650(&state,&pools,&work,&f)&&!state.trans_stage&&first_object->materials[0].consumer_visits==visits&&queue.geometry==queue.setups&&queue.geometry>0&&fegetround()==FE_UPWARD);C(!fesetround(FE_TONEAREST));
