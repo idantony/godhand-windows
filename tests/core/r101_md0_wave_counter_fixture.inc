@@ -2007,8 +2007,9 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    m->original_call.candidate_offset++;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
   }
   /* 20D398 refunds the raw Take during several 21A538 swings. The
-   * original actor still owns the sampled low-rank sequence at 23E784. */
-  static const unsigned refund[][3]={{0x12c,11,0x840},{0x18c,8,0x800},{0x19c,6,0x800}};
+   * original actor retains its selected low or high sequence at 23E784. */
+  static const unsigned refund[][4]={{0x12c,11,0x840,4},{0x18c,8,0x800,4},
+      {0x19c,6,0x800,4},{0x19c,3,0x800,8}};
   for(unsigned i=0;i<sizeof(refund)/sizeof(*refund);i++){
    const unsigned clip=refund[i][0];
    memcpy(p,saved,actor->view.size);put(p+0x2f4,0x11500);put(p+0x548,14u<<16|74u);
@@ -2018,9 +2019,9 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
      .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release}};
    live.model->motion_owner=m;
    gh_actor_motion_call bind={0};
-   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+clip),word(r.bytes+clip+4),
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+clip),word(r.bytes+clip+refund[i][3]),
      0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-   const float time=(float)refund[i][1];
+   const float time=refund[i][3]==8?3.599999f:(float)refund[i][1];
    put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);memcpy(p+0x430,&time,4);
    int ended=0;
    C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&

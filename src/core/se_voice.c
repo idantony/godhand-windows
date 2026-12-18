@@ -2100,14 +2100,20 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
   * at frame five. The adjacent timed 8E4 cue belongs to 21F658. */
  const int wide=state==0x00014500u;
  const int windup=state==0x00011a00u&&h(p+0x2fe)==0x202;
- if((recovery?(state!=0x00016b00u&&state!=0x00016c00u):(!wide&&!windup&&state!=0x00011500u))||
+ /* 240548 binds 884/888 without releasing a predecessor. The
+  * side-arena arrival issues local 6 on the sixth frame of this fall. */
+ const int arrival=state==0x00017500u&&h(p+0x2fe)==0x202&&
+    v->model->work&&v->model->work->room==0x101&&h(p+0x640)==33&&p[0x1650]==6&&
+    v->model->enemy_entry->request.entry_number==33&&v->model->enemy_entry->request.appearance==6;
+ const unsigned blend=arrival?3:10;
+ if((recovery?(state!=0x00016b00u&&state!=0x00016c00u):(!wide&&!windup&&!arrival&&state!=0x00011500u))||
     v->part_index!=-1||!o||o->source_bank!=1||o->source_flags||o->variations||
     !v->model->enemy_entry||
     !gh_effect_registered_em0a_charge_owner(v->model,&v->model->enemy_entry->object.view))return 0;
  const gh_actor_motion *m=v->model->motion_owner;
  const uint8_t *r=o->resource;
  if(!m||r!=v->model->enemy_entry->resource.bytes||o->resource_bytes!=v->model->enemy_entry->resource.file_extent||
-    m->motion.bytes!=r||m->motion.size!=o->resource_bytes||m->start_frame_bits||m->blend_frames!=10||
+    m->motion.bytes!=r||m->motion.size!=o->resource_bytes||m->start_frame_bits||m->blend_frames!=blend||
     p[0x17c3]>1||m->flags!=2u*p[0x17c3]||w(p+0x6ec)||m->b.borrowed_resource_owner||
     m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||m->b.borrowed_resource_handle||
     m->b.borrowed_resource_snapshot_known)return 0;
@@ -2127,6 +2133,10 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
       o->sequence_offset==w(r+row+4)){frame=cues[i].frame;break;}
   }
   if(!frame)return 0;
+ }else if(arrival){
+  if(o->source_program!=6||o->record_index||m->flags||m->motion.offset!=w(r+0x884)||
+     o->sequence_offset!=w(r+0x888))return 0;
+  frame=6;
  }else if(windup){
   /* 224090 opens 950/954 without releasing the previous clip. */
   if(o->source_program!=6||o->record_index||m->flags||m->motion.offset!=w(r+0x950)||
@@ -2141,9 +2151,9 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
  return m->sequence_time>=frame&&m->sequence_time<frame+m->sequence_window&&
     w(m->pending_sound.sequence_record)==((uint32_t)o->source_program<<16|frame)&&
     !w(m->pending_sound.sequence_record+4)&&w(m->pending_sound.sequence_record+8)==1&&
-    call->complete&&!!call->release_previous==!windup&&call->model==v->model&&call->work==v->model->work&&
+    call->complete&&!!call->release_previous==!(windup||arrival)&&call->model==v->model&&call->work==v->model->work&&
     call->resource==r&&call->resource_bytes==o->resource_bytes&&call->motion_offset==m->motion.offset&&
-    call->candidate_offset==o->sequence_offset&&!call->start_frame_bits&&call->blend_frames==10&&
+    call->candidate_offset==o->sequence_offset&&!call->start_frame_bits&&call->blend_frames==blend&&
     call->flags==m->flags;
 }
 

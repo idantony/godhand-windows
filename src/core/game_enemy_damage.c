@@ -2699,6 +2699,9 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
     m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
     m->step_dt>0&&isfinite(m->step_dt)&&number(p+0x430)==m->sequence_time+m->step_dt&&
     (md0_attack_sample(m,p,0x11500u,0,flags)||
+     /* At rank five 21F658 can bind 1A4 instead of 1A0. Read the
+      * retained C1 and its actual interval before opening the counter. */
+     (side&&m->motion.frames==34&&arena_motion_sample_pair(m,p,0x19c,0x1a4,10,m->flags,5,flags))||
      /* 20D398 can also refund a kick during MD0's lateral step.
       * The two unarmed 09 variants retain their empty SEQ and C1. */
      (!delayed&&m->b.work->room==0x105&&!flags&&

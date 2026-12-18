@@ -10825,7 +10825,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         (!substate6c&&r101_em00_stamp15(work->room,p)));
     const int r101_em02_6b=!substate6c&&r101_em02_stamp5(work->room,p)&&!p[0x2f7];
     const int r101_side_unarmed_6c=substate6c&&r101_arena_airborne(enemy)&&!p[0x2f7]&&
-        ((dependency==0x202&&stamp==0x27)||(dependency==0x200&&stamp==0x18));
+        ((dependency==0x202&&stamp==0x27)||
+         /* 23C6A4 takes the same unarmed draw for both side waves. */
+         (dependency==0x200&&p[0x1650]==6&&stamp==enemy->entry.request.entry_number&&
+          enemy->entry.request.dependency_kind==0x200&&!enemy->entry.request.dependency_flags&&
+          !word(p+0x6ec)&&registered_unarmed_em00_choice_owner(s,p)));
     const int r101_em03_recovery=!p[0x2f7]&&
         ((!substate6c&&(r101_em03_stamp0(work->room,p)||r101_gate_exchanged_enemy(work,p)))||
          (substate6c&&r101_arena_airborne(enemy)&&dependency==0x203&&stamp==0x20));
