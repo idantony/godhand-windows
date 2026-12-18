@@ -21,6 +21,9 @@ static const struct twin_square_case {
  /* A normal-speed thrust interrupted at the first active sample.
   * The second Give07 arrives during the resulting front recoil. */
  {0x1b40,0x01011700,0,3,20,0x901,0x10b00,23},
+ {0x1b40,0x11700,0,3,20,0x901,0xb00,24},
+ {0x10cc,0x10800,4,4,20,0,0x10b00,0},
+ {0x10d4,0x10800,4,4,20,0,0x10b00,0},
  {0x1248,0x10101,4,4,25,0,0x10b00,13},
  /* Opening punches and the two already published sidesteps. */
  {0x18c,0x11500,0,3, 0,0x800,0x10b00,9.6f},
@@ -52,8 +55,9 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
  const unsigned row=c->row,action=c->action,power=c->power,skill=c->skill,points=c->points,flags=c->flags;
  const int rise=flags==0x208,late=power==6,guard=row==0x1b80;
  const int thrust=row==0x1b40,front=row==0x1248;
- const unsigned rank=thrust||front?3:5;
- const unsigned blend=row==0x1250||front?2:(row==0xec||guard||thrust)?3:10;
+ const int turn=row==0x10cc||row==0x10d4;
+ const unsigned rank=thrust||front||turn?3:5;
+ const unsigned blend=turn?5:row==0x1250||front?2:(row==0xec||guard||thrust)?3:10;
  const float sample=row==0x18c&&stamp?8.4f:c->sample;
  gh_actor_motion_call bind={0};
  memcpy(p+0x2f4,&(uint32_t){action&~0x10000u},4);p[0x17c3]=0;
@@ -67,7 +71,7 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
  memcpy(p+0x548,&(uint32_t){594u<<16|621},4);
  memcpy(p+0x5a8,&(float){1},4);memset(p+0x17cc,0,4);memset(p+0x1740,0,4);
  memcpy(p+0x16d0,&(uint32_t){thrust?0x04300002:guard?0x04202402:0x04200002},4);
- memcpy(p+0x16d4,&(uint32_t){(flags&0x800)&&!thrust?0x08001400:0x08001000},4);
+ memcpy(p+0x16d4,&(uint32_t){turn?0x08001001:(flags&0x800)&&!thrust?0x08001400:0x08001000},4);
  if(thrust||front){
     memcpy(p+0x5fc,&(uint32_t){thrust?1:0},4);
     memcpy(p+0x17ac,&(uint32_t){thrust?606:600},4);
@@ -101,7 +105,7 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
  const gh_game_mt before=init->random;
  const gh_actor_motion issued=*m;
  const int step=(c->player>>24)>=2;
- for(unsigned fault=0;fault<(step||thrust?8u:5u);fault++){
+ for(unsigned fault=0;fault<(step||thrust||turn?8u:5u);fault++){
     gh_enemy202_hit_call bad={0};
     if(fault==0)m->original_call.release_previous=0;
     if(fault==1)entry->resource.source.generation++;

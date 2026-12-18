@@ -6353,11 +6353,19 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
     const int punch=move==0xb00u||move==0x10b00u;
     /* The first Square can meet 230EB0 after 230EC8 latches +5FC.
      * SEQ100 doubles Give07 before the selector-one pressure test. */
-    if(action==0x01011700u)
-        return rank==3&&move==0x10b00u&&power==3&&!skill&&!word(p+0x16ec)&&
+    if(action==0x01011700u||action==0x11700u)
+        return rank==3&&punch&&power==3&&!skill&&!word(p+0x16ec)&&
             word(p+0x5fc)==1&&half(p+0x3ac)==0x901u&&word(p+0x16d0)==0x04300002u&&
             word(p+0x16d4)==0x08001000u&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
             gh_twin_amplified_thrust(m,p);
+    /* 214298 selects the turn from 10CC/10D4. The second Square
+     * can arrive after the C1 opens, before the first rotation step. */
+    if(action==0x10800u)
+        return rank==3&&move==0x10b00u&&skill==4&&power==4&&!word(p+0x16ec)&&
+            word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001001u&&
+            m->motion.frames==16&&m->sequence_time==0&&
+            (arena_motion_sample_flags(m,p,0x10cc,5,mirror,0,0)||
+             arena_motion_sample_flags(m,p,0x10d4,5,mirror,0,0));
     if(action==0x10101u)
         return (rank==5||rank==3)&&punch&&first_pair&&!word(p+0x16ec)&&
            word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
@@ -8471,18 +8479,19 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
         half(p+0x3ac)==0x0840u&&!word(p+0x16ec);
     const int pressured_square=effect==7&&twin_pressure_square(enemy,body,player,rank);
-    const int thrust_square=pressured_square&&word(p+0x2f4)==0x01011700u;
+    const int thrust_square=pressured_square&&half(p+0x2f4)==0x1700;
     if(effect==7&&rank>=3&&call->phase<5&&r103_boss_player_strike_target(enemy,p)&&
        (((word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x01016900u)&&
          ((word(p+0x16d0)&0x800u)||(int32_t)word(p+0x16ec)>0))||
         ((word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u||
           word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10d01u||
           word(p+0x2f4)==0x01010a00u||word(p+0x2f4)==0x01016900u||
-          word(p+0x2f4)==0x01011700u)&&p[0x17bd]==1))){
+          word(p+0x2f4)==0x10800u||word(p+0x2f4)==0x01011700u||word(p+0x2f4)==0x11700u)&&p[0x17bd]==1))){
         const unsigned power=word(body->bytes+0x4c)*(thrust_square?2u:1u);
         if(!pressured_square||(call->phase<3?half(p+0x54a)<=power:
             (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||word(p+0x17b4)!=power)))
-            return stop(frontier,0x26ecd0);
+            return guarded_damage_stop(frontier,0x26ecd0,"twin_pressure_square",__func__,__LINE__,
+                call,&enemy->entry,body,source,player,rank);
     }
     /* 20A78C tests selector 17BD and rank independently of the effect.
      * An interrupted 474/4A4 swing has selector one. Its 17B9 is zero,
