@@ -2539,6 +2539,13 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     if(action!=((flags&0x120u)?0x701u:0x101u)||!half(p+0x54a)||word(p+0x17b4)!=power||
        word(p+0x17ac)!=half(p+0x54a)+power*(enemy->entry.b.init->heat[0x10]?2u:1u))return 0;
  }
+ /* The gate guard may retain 2685D0 bit 100 on the unamplified
+  * 6B8 sweep. Preserve its own 6C0 sequence through the Take. */
+ if(flags==0xc0&&word(p+0x16d0)==0x04200102u&&
+    gh_enemy_entry_model_is_r101_gate_guard(m->b.model)&&!enemy->entry.b.init->heat[0x10]&&
+    !word(p+0x6ec)&&m->motion.frames==176&&(post||action==0x11500u)&&
+    word(p+0x16d4)==(role==CARD_COUNTER?0x08000000u:0x08000400u))
+    return arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,flags);
  if(unarmed){
     /* A 20D398 refund clears the attack status before the caller
      * checks the same clip. Bit 100 bypasses the refund draw. */
@@ -10043,18 +10050,21 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* The early C5C grab reaches 20B390 on either punch or kick.
          * Its first SEQ800 interval starts after the brace is already live.
          * Bind both sides of that edge to the completed, unmirrored sample. */
+        const int north_grab=rank==5&&behavior==0x04a00102u&&flags==0x800&&
+            enemy->entry.request.entry_number==20&&
+            gh_enemy_entry_model_is_r101_slide_owner(&enemy->entry.initialize.model.model);
         const int md2_grab=(effect==0x12||(effect==7&&rank==2&&enemy->entry.b.work&&
             enemy->entry.b.work->room==0x105))&&source==player&&
             word(p+0x2f4)==0x14b00&&status==0x08000400u&&
             ((rank==2&&behavior==0x04a00002u)||(rank==1&&behavior==0x04a00102u&&flags==0x800)||
-             (rank==3&&r101_carrier_brace(enemy,p)))&&
+             (rank==3&&r101_carrier_brace(enemy,p))||north_grab)&&
             (!flags||flags==0x800)&&word(p+0x17b4)==word(body->bytes+0x4c)&&
             word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
             md2_player_strike_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
             /* A second hit inside +17CA clears 100 before testing the brace.
              * Validate the authored interval prior to that one-bit change. */
             !p[0x17c3]&&half(p+0x3ac)==flags&&
-            issued_motion_interval(&enemy->motion.motion,p,0xc5c,0xc60,10,0,4,
+            issued_motion_interval(&enemy->motion.motion,p,0xc5c,north_grab?0xc64:0xc60,10,0,4,
                 flags|(call->cleared_amplification?0x100u:0));
         const int md2_braced=(md2_square||md2_grab)&&(behavior&0x882000u)==0x800000u&&
             !(flags&0x12cu)&&!(status&0x04080040u);

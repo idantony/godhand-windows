@@ -230,6 +230,46 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
  publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,12,give,&take,matrices,&lb,pause);
  enemy->hitareas.units[0]=take;
+ /* Give12 crosses the guard's mirrored 6B8 sweep before SEQ100. */
+ for(unsigned bad=0;bad<3;bad++){
+  memcpy(p,saved,actor->view.size);init->random=before;
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x11500);p[0x17c3]=1;put(p+0x570,0xffff);
+  gh_actor_motion_call sweep={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&sweep,m,&mb,word(r.bytes+0x6b8),
+    word(r.bytes+0x6c0),0,10,2,1)&&!gh_actor_motion_call_step_002a8578(&sweep)&&sweep.complete);
+  put(p+0x548,274u<<16|322u);put(p+0x17ac,274);put(p+0x17b4,12);
+  put(p+0x16d0,0x04200102);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+  put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1740,0);put(p+0x1734,0);put(p+0x17cc,0);
+  p[0x17b8]=2;p[0x17bc]=p[0x17bd]=2;
+  put(p+0x41c,0x42100000);put(p+0x430,0x42140000);put(p+0x3ac,0xc0);
+  p[0x436]=0;m->sequence_time=36;m->sequence_window=1;m->step_dt=1;
+  put(p+0x760,0);put(p+0x5a8,0x3f800000);
+  if(!bad)p[0x17c3]=0;
+  if(bad==1)m->original_call.candidate_offset+=4;
+  gh_game_mt after=before;
+  if(bad==2){
+   /* Selector two skips CAC8. Exercise D398's single refund draw. */
+   uint32_t draw;unsigned attempts=0;
+   do{
+    init->random=after;
+    C(++attempts<64&&!gh_game_mt_next_0030f348(&after,&draw));
+   }while(draw&3u);
+  }
+  gh_enemy202_hit_call hit={0};
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+  if(bad<2)C(rc&&pc==0x20a178&&!hit.phase&&word(p+0x548)>>16==274&&
+    !memcmp(&before,&init->random,sizeof(before)));
+  else {
+   if(rc)fprintf(stderr,"GATE_SWEEP pc%X phase%u rc%d\n",pc,hit.phase,rc);
+   /* D398 restores HP. The caller clears the attack bit after Take. */
+   C(!rc&&hit.phase==5&&!hit.reacted&&word(p+0x17ac)==274&&word(p+0x17b4)==12&&
+     word(p+0x548)>>16==274&&word(p+0x2f4)==0x7000&&word(p+0x16d4)==0x08000400&&
+     word(p+0x54c)==0x40000000&&word(p+0x17c4)==UINT32_MAX&&
+     !memcmp(&after,&init->random,sizeof(after)));
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&!memcmp(&after,&init->random,sizeof(after)));
+  }
+ }
  for(unsigned fault=0;fault<=3;fault++){
   memcpy(p,saved,actor->view.size);init->random=before;
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
@@ -958,6 +998,33 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  gh_hitarea_object give[5],take;gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
  publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,12,give,&take,matrices,&lb,pause);
  enemy->hitareas.units[0]=take;
+ /* The rank-five 4B grab uses C64 with the same motion as C60.
+  * The wrong issued call stops after Take. A retry must keep HP. */
+ {
+  init->random=expected;release=(turn_release_probe){0};
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x14b00);p[0x17c3]=0;put(p+0x570,0xffff);
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xc5c),
+    word(r.bytes+0xc64),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,124u<<16|148u);put(p+0x17ac,136);put(p+0x17b4,12);
+  put(p+0x16d0,0x04a00102);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+  put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,0x800);
+  m->sequence_time=22.5f;m->sequence_window=1.5f;m->step_dt=1.5f;
+  put(p+0x41c,0x41b40000);put(p+0x430,0x41c00000);
+  gh_enemy202_hit_call hit={0};
+  m->original_call.candidate_offset=word(r.bytes+0xc60);
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+  if(pc!=0x20a7e0)fprintf(stderr,"ALT_BRACE pc%X phase%u rc%d\n",pc,hit.phase,rc);
+  C(rc&&pc==0x20a7e0&&hit.phase==3&&word(p+0x548)>>16==112);
+  m->original_call.candidate_offset=word(r.bytes+0xc64);
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&hit.phase==5&&hit.reacted&&
+    word(p+0x2f4)==0x14b00&&word(p+0x17ac)==124&&word(p+0x548)>>16==112&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  memcpy(p,saved,actor->view.size);put(p+0x54c,0);put(p+0x250,word(p+0x250)&~0x8000u);
+  memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
+ }
  for(unsigned fault=0;fault<4;fault++){
   init->random=expected;release=(turn_release_probe){0};
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
