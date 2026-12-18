@@ -16,7 +16,7 @@ static gh_actor_motion_status ema3_escape_voice(void *ctx,const gh_motion_sound_
  *handle=1;return GH_ACTOR_MOTION_OK;
 }
 
-static void check_ema3_escape_cue(gh_actor_model *model,const gh_object_view *r,
+static void check_ema3_turn_cue(gh_actor_model *model,const gh_object_view *r,uint32_t state,
  const uint8_t *elf,size_t elf_bytes)
 {
  C(gh_enemy_entry_model_is_r101_ema3(model)&&!gh_enemy_entry_model_is_registered_heavy(model));
@@ -27,7 +27,7 @@ static void check_ema3_escape_cue(gh_actor_model *model,const gh_object_view *r,
  unsigned attempts=0;
  gh_actor_motion m={.bound=1,.complete=1,.b={.model=model,.work=model->work,.resource=r->bytes,
    .resource_bytes=r->file_extent,.ik_globals=&ik,.sound=ema3_escape_voice,.sound_context=&attempts}};
- model->motion_owner=&m;put(p+0x570,0xffff);put(p+0x2f4,0x30200);
+ model->motion_owner=&m;put(p+0x570,0xffff);put(p+0x2f4,state);
  gh_actor_motion_call call={0};uint32_t pc=0;
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,&m,&m.b,word(r->bytes+0x30),word(r->bytes+0x34),
    0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
@@ -95,7 +95,8 @@ static void registered_ema3_retire_fixture(gh_disc *disc,const gh_enemy_ems_bind
   C(hp>0);
   gh_enemy2a2_init *source=&live.enemy2a2->prefix;
   const gh_object_view resource=source->resource;
-  check_ema3_escape_cue(live.model,&resource,elf,elf_bytes);
+  check_ema3_turn_cue(live.model,&resource,0x30200,elf,elf_bytes);
+  check_ema3_turn_cue(live.model,&resource,0x50000,elf,elf_bytes);
   /* At 286274, EMA3 goes straight to E0. Pause before 5D and prove
    * retries validate the same placement without consuming an MT draw. */
   {

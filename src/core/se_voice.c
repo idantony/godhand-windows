@@ -1486,13 +1486,14 @@ static int heavy_turn_record(const gh_actor_model *model,const gh_sequence_sound
 {
  if(!origin||origin->source_bank||origin->source_program!=program||origin->source_flags||
     origin->variations)return 0;
- const int escape=gh_enemy_entry_model_is_r101_ema3(model);
- if(!escape&&(!gh_enemy_entry_model_is_registered_heavy(model)||!model->work||model->work->room!=0x100))return 0;
+ const int ema3=gh_enemy_entry_model_is_r101_ema3(model);
+ if(!ema3&&(!gh_enemy_entry_model_is_registered_heavy(model)||!model->work||model->work->room!=0x100))return 0;
  const uint8_t *a=model->root.bytes;const gh_actor_motion *m=model->motion_owner;
  const gh_object_view *r=&model->enemy_entry->resource;
- /* The R101 escape clip issues CORE 8D before the two surface steps. */
- const unsigned row=escape?0x30:0x178;
- if(escape?w(a+0x2f4)!=0x30200:
+ /* Idle phase 4 at 2861D0 and departure phase 2 at 28697C both
+  * bind 30/34 and advance their phase before the frame-15 CORE 8D. */
+ const unsigned row=ema3?0x30:0x178;
+ if(ema3?(w(a+0x2f4)!=0x30200&&w(a+0x2f4)!=0x50000):
     (h(a+0x2fe)!=0x2a2||w(a+0x564)!=0x2a3||w(a+0x2f4)!=0x30400||r->kind!=0x2a2))return 0;
  if(r->file_extent<row+8||!m||m->b.model!=model||m->b.work!=model->work||
     m->b.resource!=r->bytes||m->b.resource_bytes!=r->file_extent||
@@ -1506,7 +1507,7 @@ static int heavy_turn_record(const gh_actor_model *model,const gh_sequence_sound
     c->resource_bytes==r->file_extent&&c->motion_offset==m->motion.offset&&
     c->candidate_offset==m->sequence_offset&&!c->start_frame_bits&&c->blend_frames==10&&
     !c->flags&&c->release_previous&&
-    (escape?(program==0x8d&&!origin->record_index&&frame==15):
+    (ema3?(program==0x8d&&!origin->record_index&&frame==15):
      ((program==0xb4&&origin->record_index==1&&frame==13)||
       (program==0x8d&&origin->record_index==2&&frame==46)));
 }
