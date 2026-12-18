@@ -171,7 +171,7 @@ static const gh_actor_model *registered_unarmed_take_model(
     return enemy?&enemy->entry.initialize.model.model:NULL;
 }
 
-const gh_actor_model *gh_enemy_ems_r103_md1_deflect_model(
+const gh_actor_model *gh_enemy_ems_r103_default_deflect_model(
     const gh_enemy_ems *owner, const gh_title_player_view *view)
 {
     const gh_enemy_actor *enemy=registered_unarmed_take_actor(owner,view,0x204);
@@ -179,7 +179,7 @@ const gh_actor_model *gh_enemy_ems_r103_md1_deflect_model(
     const gh_actor_model *model=&enemy->entry.initialize.model.model;
     const gh_actor_motion *motion=&enemy->motion.motion;
     return motion->b.model==model&&model->motion_owner==motion&&
-        gh_actor_motion_registered_arena_deflect(&motion->b)&&
+        gh_actor_motion_arena_default_deflect(&motion->b)&&
         gh_actor_motion_bound_deflect(motion,0x3bc)?model:NULL;
 }
 

@@ -77,8 +77,8 @@ const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *,const gh
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Default EM02 deflection retains a typed 26AB20 attachment. */
 const gh_actor_model *gh_enemy_ems_equipped_deflect_model(const gh_enemy_ems *,const gh_title_player_view *);
-/* 23D860 own MD1 motion on the entered R103 deflect source. */
-const gh_actor_model *gh_enemy_ems_r103_md1_deflect_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* 23D860 own MD0 or MD1 motion on the entered R103 deflect source. */
+const gh_actor_model *gh_enemy_ems_r103_default_deflect_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Active 221DD0/221E10 source with its registered equipment or exchanged room object. */
 const gh_actor_model *gh_enemy_ems_om363_sweep_take_model(const gh_enemy_ems *,const gh_title_player_view *,unsigned kind);
 const gh_actor_model *gh_enemy_ems_armed_combo_take_model(const gh_enemy_ems *,const gh_title_player_view *,unsigned kind,unsigned cue);

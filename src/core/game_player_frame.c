@@ -1251,7 +1251,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      s->pending_damage_kind==0x49&&half(take+0x46)==0x49&&
      !w(take+0x4c)&&!s->pending_damage&&!residual&&w(take+0x60)==3&&
      override_bank==UINT32_MAX&&!half(take+0x44);
-   /* R103's 23D860 own MD1 arm joins 23DB24 too. Keep the issuing
+   /* R103's 23D860 own MD0/MD1 arm joins 23DB24 too. Keep the issuing
     * motion and the exact player Take owner bound across admission retries. */
    gh_title_player_view *deflect_owner=NULL;
    const int deflect_ledger=deflect_packet&&
@@ -1262,8 +1262,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    if(!deflect_source&&deflect_ledger&&source_kind==0x202&&
       (dependency==0x203||dependency==0x202||dependency==0x227))
     deflect_source=gh_enemy_ems_equipped_deflect_model(b->enemies,source);
-   if(arena_deflect&&dependency==0x203)
-    deflect_source=gh_enemy_ems_r103_md1_deflect_model(b->enemies,source);
+   if(arena_deflect&&(dependency==0x203||dependency==0x227))
+    deflect_source=gh_enemy_ems_r103_default_deflect_model(b->enemies,source);
    if(arena_deflect&&dependency==0x20a&&source->size>=0x70c&&
       !w(source->bytes+0x6f0)&&!w(source->bytes+0x708)){
     const gh_actor_model *model=gh_enemy_ems_r103_em0a_take_model(b->enemies,source);

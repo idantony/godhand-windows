@@ -48,8 +48,9 @@ static const gh_actor_model *registered_take_fixture_model(const gh_enemy_ems *o
      candidate->enemy_entry->request.dependency_kind==0x20a)
     return gh_enemy_ems_r103_em0a_take_model(owner,source);
   if(candidate&&candidate->enemy_entry&&candidate->enemy_entry->request.object_kind==0x204&&
-     candidate->enemy_entry->request.dependency_kind==0x203)
-    return gh_enemy_ems_r103_md1_deflect_model(owner,source);
+     (candidate->enemy_entry->request.dependency_kind==0x203||
+      (candidate->enemy_entry->request.dependency_kind==0x200&&word(source->bytes+0x2f4)==0x16f00)))
+    return gh_enemy_ems_r103_default_deflect_model(owner,source);
   return candidate&&candidate->work&&candidate->work->room==0x103?
       gh_enemy_ems_r103_em00_take_model(owner,source):gh_enemy_ems_unarmed_take_model(owner,source);
 }
@@ -82,7 +83,8 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
   gh_enemy_actor *enemy = live.enemy202;
   const unsigned md2_deflect=deflect&&enemy->entry.request.dependency_kind==0x20a;
   const unsigned md1_deflect=in_arena&&deflect&&enemy->entry.request.dependency_kind==0x203;
-  const unsigned arena_deflect=md1_deflect||(in_arena&&md2_deflect);
+  const unsigned md0_deflect=in_arena&&deflect&&enemy->entry.request.dependency_kind==0x200;
+  const unsigned arena_deflect=md0_deflect||md1_deflect||(in_arena&&md2_deflect);
   const unsigned arena_combo=in_arena&&!deflect&&enemy->entry.request.dependency_kind==0x203;
   uint8_t *p = actor->view.bytes;
   const int attach363=deflect&&!in_arena&&enemy->entry.request.dependency_kind==0x202;
@@ -342,7 +344,8 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     if(wrong==20)enemy->entry.resource.source.owner=NULL;
     if(wrong==21)enemy->entry.resource.file_extent_known=0;
     if(wrong==22)enemy->entry.resource.kind=0x203;
-    if(wrong==23)enemy->entry.request.dependency_flags=1;
+    /* Deferred MD0 starts at one. Always change the admitted value. */
+    if(wrong==23)enemy->entry.request.dependency_flags^=1;
     if(wrong==24)enemy->entry.request.dependency_kind=md1_deflect||attach361?0x20a:0x203;
     if(wrong==25){
       if(equipped)attachment->attach_stage=4;
@@ -367,11 +370,14 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
       frame.pending_damage_kind=0x3e;
       memcpy(take.bytes+0x44,&(uint32_t){0x003e00f6},4);
     }
-    for (unsigned retry = 0; retry < 2; ++retry)
-      CHECK(gh_game_player_frame_00108ab0(&frame, &pb) ==
-                GH_PLAYER_FRAME_UNSUPPORTED &&
-            frame.frontier == 0x12c0f8 && word(raw + 0x548) == health &&
-            !word(init->heat + 4) && !probe.sounds);
+    for (unsigned retry = 0; retry < 2; ++retry) {
+      const gh_player_frame_status result=gh_game_player_frame_00108ab0(&frame,&pb);
+      if(result!=GH_PLAYER_FRAME_UNSUPPORTED||frame.frontier!=0x12c0f8)
+        fprintf(stderr,"Take stamp%u kind%02X mutation %u retry %u status %d frontier %08X\n",
+                stamp,kind,wrong,retry,(int)result,frame.frontier);
+      CHECK(result==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x12c0f8&&
+            word(raw + 0x548)==health&&!word(init->heat + 4)&&!probe.sounds);
+    }
     memcpy(take.bytes + 0x44, &cue, 2);
     memcpy(take.bytes + 0x40, &bank, 4);
     memcpy(p + 0x6ec, &(uint32_t){0}, 4);
@@ -511,7 +517,7 @@ static int verify_registered_player_take(gh_enemy_ems *owner,
     }
     bindings->entry.work->room=original_room;
     if(equipped)CHECK(!check_attached_deflect_choice(enemy,&player.view,attachment,elf,elf_size));
-    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",attach363?"attached MD4":attach361?"attached MD1":md1_deflect?"R103 MD1":arena_deflect?"R103 MD2":md2_deflect?"EM0A MD2":"EM03 default",checks);
+    printf("PASS live registered %s Give49/0->typed collision Take, HP/Heat/score/MT unchanged,%u admission rejects; PL00 ELF01/02->CORECF->motion binding in4 rooms with no repeated sound on retry\n",attach363?"attached MD4":attach361?"attached MD1":md0_deflect?"R103 MD0":md1_deflect?"R103 MD1":arena_deflect?"R103 MD2":md2_deflect?"EM0A MD2":"EM03 default",checks);
   }
   CHECK(!gh_hitarea_object_clear_shapes_001fd580(&take, &present, &pc));
   CHECK(!gh_hitarea_object_release_empty_001fe278(&take, &pc));

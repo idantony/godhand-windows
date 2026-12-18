@@ -923,6 +923,19 @@ int gh_actor_motion_registered_arena_deflect(const gh_actor_motion_bindings *b)
  return registered_arena_md1_resource(b);
 }
 
+/* 43B140[227-205] also selects 23D860. The exchanged MD0 and the
+ * original MD1 share 3BC, but only MD1 can lend the long grab. */
+int gh_actor_motion_arena_default_deflect(const gh_actor_motion_bindings *b)
+{
+ if(registered_arena_md1_resource(b))return 1;
+ if(!b||!gh_enemy_entry_model_is_r103_balcony(b->model)||b->work!=b->model->work||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;
+ return b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
+    b->resource_bytes>=0x3c4&&b->model->root.size>0x17c3&&rd(b->model->root.bytes+0x564)==0x227;
+}
+
 int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
 {
  return registered_arena_md2_resource(b,0xb6c)&&b->model->root.size>0x17c3&&
@@ -1794,7 +1807,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      motion==rd(b->resource+0xb64)&&candidate==rd(b->resource+0xb68);
  /* 23DA28 passes 276468's mirror only with this own 3BC/3C0 pair. */
  if(flags==2&&!start&&blend==1&&root&&b->model->root.size>0x17c3&&
-    root[0x17c3]==1&&rd(root+0x2f4)==0x6f00&&gh_actor_motion_registered_arena_deflect(b)&&
+    root[0x17c3]==1&&rd(root+0x2f4)==0x6f00&&gh_actor_motion_arena_default_deflect(b)&&
     motion==rd(b->resource+0x3bc)&&candidate==rd(b->resource+0x3c0))return 1;
  /* 213F30 keeps 276468's mirror through 2140D0 and 214138. */
  if(flags==2&&!start&&blend==10&&root&&b->model->root.size>0x17c3&&root[0x17c3]&&

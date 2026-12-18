@@ -797,10 +797,10 @@ static int registered_boss_square_counter(gh_enemy_ems *owner,gh_game_init_state
 #include "r103_shockwave_recoil_fixture.inc"
 #include "r103_md2_body_fixture.inc"
 #include "r103_md1_counter_retake_fixture.inc"
-#include "r103_md1_deflect_fixture.inc"
 #include "r103_md1_borrowed_sequence_fixture.inc"
 #include "r103_md1_ordinary_counter_fixture.inc"
 #include "r103_md2_slide_take_fixture.inc"
+#include "r103_md1_deflect_fixture.inc"
 #include "r103_md2_flip_lethal_fixture.inc"
 #include "r103_critical_voice_fixture.inc"
 #include "r103_md2_amplified_fixture.inc"
@@ -1340,7 +1340,6 @@ int main(int argc,char **argv)
     for(unsigned i=2;i<=3;i++)CHECK(!check_r103_md0_guard_retake(owner,init,i));
     for(unsigned i=6;i<=7;i++)CHECK(!check_r103_md1_critical(owner,init,i,disc));
     CHECK(!check_r103_md1_counter_retake(owner,&bindings.actor));
-    CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
     for(unsigned i=0;i<2;i++)for(int swing=0;swing<=1;swing++)
         CHECK(!check_arena_recoil_contact(owner,init,elf,elf_size,i,&deflect_effects,swing));
     CHECK(!check_r103_md1_ordinary_counter(owner,&bindings.actor));
@@ -1402,6 +1401,7 @@ int main(int argc,char **argv)
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,2,60,0x3f,UINT32_MAX,0,0x3f800000,60,80));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,stamp,0,15,0x3d,UINT32_MAX,0,0x3f800000,15,93));
     }
+    CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));
     puts("PASS R103 registered EM00 Take3D/15 uses existing consumer; owner/clone/parameters and repeated commit guarded");
