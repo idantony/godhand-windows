@@ -198,7 +198,9 @@ static int check_r103_md2_air(gh_enemy_ems *owner,gh_game_init_state *init,
    for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   }
   gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,&player.view,elf,elf_size);
-  if(status)fprintf(stderr,"MD2 air %u tick %u result%d pc%08X phase%u\n",mirror,tick,status,move.frontier,move.state1_phase);
+  if(status||!move.original_returned||memcmp(&expected,&init->random,sizeof(expected)))
+   fprintf(stderr,"MD2 air %u tick %u result%d pc%08X phase%u returned%u MT %u/%u\n",
+    mirror,tick,status,move.frontier,move.state1_phase,move.original_returned,expected.index,init->random.index);
   CHECK(!status&&move.original_returned&&!memcmp(&expected,&init->random,sizeof(expected)));
   if(audio.submitted<audio.issued){
    if(!tick){

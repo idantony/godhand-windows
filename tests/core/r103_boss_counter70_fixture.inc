@@ -369,13 +369,21 @@ static int check_twin_wall_contact(gh_enemy_ems *owner,gh_enemy_actor *enemy,gh_
 }
 
 static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_size,unsigned stamp,gh_disc *disc,const gh_effect_create_bindings *effects)
+ const uint8_t *elf,size_t elf_size,unsigned stamp,gh_disc *disc,
+ const uint8_t *core,size_t core_size,const gh_bundle *room)
 {
  gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
   !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
  gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
  gh_actor_motion *m=&enemy->motion.motion;gh_hitarea_object *body=&enemy->hitareas.units[0];
+ /* These independent counter trials stop emitters without advancing a room
+  * frame to retire them. Keep their 256 slots local to this boss. */
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ gh_game_effects *provider=calloc(1,sizeof(*provider));
+ CHECK(esp&&emit&&provider&&!gh_game_effects_initialize_00305a68(provider,esp,0x100180,emit,0x26060,core,core_size,room));
+ const gh_effect_create_bindings effects={.storage={.effects=provider,.esp=esp,.emitters=emit,.esp_bytes=0x100180,.emitter_bytes=0x26060},
+  .work=entry->b.work,.random=&init->random,.atan_coeff=enemy->b.atan_coeff};
  const gh_object_view r=entry->resource;const gh_game_mt random=init->random;
  const gh_actor_motion old=*m;const gh_actor_model model=*live.model;
  uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size),*bound=malloc(actor->view.size);
@@ -479,7 +487,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,45,57,30};
  /* Keep each post-windup setup in its own four-case group. The final
   * evade strikes use Give18. The last Give12 interrupts a rear evade. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, SWEEP_PRESSURE, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
@@ -506,7 +514,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int attack=(pass>=16&&pass<step_start)||group==EVADE_ATTACK;
   const int rank_drop=group==SWEEP_RANK_DROP;
   if(rank_drop&&trial)continue;
-  const int sweep=group==PAIRED_SWEEP||rank_drop;
+  const int pressure_sweep=group==SWEEP_PRESSURE;
+  if(pressure_sweep&&!(trial&1))continue;
+  const int sweep=group==PAIRED_SWEEP||rank_drop||pressure_sweep;
   const int thrust=(pass>=12&&pass<16)||late||sweep,recovery=pass>=8&&pass<12,grab=pass>=4&&pass<8;
   memcpy(p,bound,actor->view.size);*m=active;live.model->motion_owner=m;
   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
@@ -670,11 +680,14 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    /* slip 4800: 1B40 at cursor 48 is clear between SEQ100 and SEQ10. */
    if(rank_drop)memcpy(score,&(uint16_t){4000},2);
    const unsigned pair=sweep?((rank_drop||rank==5)?0x1b30:0x1b38):0x1b40;
-   const float sample=rank_drop?27:sweep?(trial==3?(stamp?27:26):trial==2?35:trial?28:30):
+   /* 1B38 retains SEQ1 at 32 but has closed it at 60.
+    * 1B30 has the equivalent transition between 29 and 44. */
+   const float sample=pressure_sweep?(trial==3?(stamp?44:29):(stamp?60:32)):
+    rank_drop?27:sweep?(trial==3?(stamp?27:26):trial==2?35:trial?28:30):
     clamped?60:late?thrust_samples[trial]:trial==1?1:trial==2?8:17;
    memcpy(p+0x2f4,&(uint32_t){0x1700},4);memcpy(p+0x54a,&(uint16_t){late?585:405},2);
    memcpy(p+0x16d4,&(uint32_t){0x08001400},4);p[0x186a]=2;
-   if(sweep&&trial==1){m->b.sound=boss70_sweep_cue;m->b.sound_context=live.model;}
+   if(!pressure_sweep&&sweep&&trial==1){m->b.sound=boss70_sweep_cue;m->b.sound_context=live.model;}
    if(clamped){m->b.sound=boss70_thrust_cue;m->b.sound_context=live.model;}
    gh_actor_motion_call lunge={0};
    CHECK(r.file_extent>=0x1b4c&&
@@ -684,8 +697,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
    memcpy(p+0x430,&sample,4);int ended=0;
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!!ended==clamped&&
-    m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==(clamped?0x10:sweep?(trial==2?0:trial==1?0x11:1):late||sample<8?0:0x800)&&
+    m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==(clamped?0x10:pressure_sweep?!stamp:sweep?(trial==2?0:trial==1?0x11:1):late||sample<8?0:0x800)&&
     (clamped?(p[0x436]==1&&word(p+0x430)==0x42700000u):trial||word(p+0x430)==(rank_drop?0x41e00000u:sweep?0x41f80000u:late?0x42400000u:0x41900000u)));
+   if(sweep)CHECK(gh_twin_sweep_row(m,p)==pair);
    if(rank_drop){
     CHECK(m->motion.offset==word(r.bytes+0x1b30)&&m->sequence_offset==word(r.bytes+0x1b34));
     memcpy(score,&(uint16_t){1000},2);
@@ -736,7 +750,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
      word(p+0x2f4)==0x701&&!(word(p+0x548)>>16)&&word(p+0x17ac)==3&&word(p+0x17b4)==12&&
      !memcmp(&init->random,&before,sizeof(before)));
     m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
-    CHECK(!em14_knockdown(enemy,&player.view,disc,elf,elf_size,effects));
+    CHECK(!em14_knockdown(enemy,&player.view,disc,elf,elf_size,&effects));
     continue;
    }
    CHECK(!(word(p+0x3ac)&0xffffu)&&(held_timer?m->sequence_time>1&&m->sequence_time<2:
@@ -810,8 +824,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   /* Give12 can cross 200 on recoil, recovery or the twins' own combo.
    * The cues precede the counter draw and the refund of the HP loss. */
   arena_front_probe cue={.entry=entry};
-  const int active_sweep=group==PAIRED_SWEEP&&trial==3;
-  const int paired_cue=active_sweep||recovery||group==THRUST_RECOVERY;
+  const int active_sweep=(group==PAIRED_SWEEP&&trial==3)||(pressure_sweep&&!stamp);
+  const int paired_cue=active_sweep||pressure_sweep||recovery||group==THRUST_RECOVERY;
   if(paired_cue){
    memcpy(p+0x2f4,&(uint32_t){recovery?0x16c00:0x01011700},4);
    memcpy(p+0x16d0,&(uint32_t){active_sweep?0x04300002:recovery?0x04200402:0x04200002},4);
@@ -839,7 +853,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==5)p[0x640]^=1;
     if(bad==6)entry->resource.source.generation++;
     if(bad==7){
-     if(paired_cue)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x1b3c);
+     if(paired_cue)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(pressure_sweep&&rank!=5?0x1b34:0x1b3c));
      else move.damage.cleared_amplification^=1;
     }
     if(bad==8){if(paired_cue)p[recovery?0x16d1:0x5fc]^=recovery?4:1;else p[0x17ca]--;}
@@ -928,7 +942,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    }
    memset(p+0x16e8,0,4);
   }
-  if(crossing)CHECK(!gh_enemy202_move_bind_impact(&move,effects));
+  if(crossing)CHECK(!gh_enemy202_move_bind_impact(&move,&effects));
   boss70_probe probe={.sequence_release=sequence_release};
   m->b.effect=boss70_release;m->b.context=&probe;m->b.sound=boss70_sound;m->b.sound_context=&probe;
   memcpy(p+0x570,&(uint16_t){321},2);memcpy(p+0x574,&(uint32_t){2},4);
@@ -1033,7 +1047,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    /* Stage 10 starts after tick_timers. Exercise the expired value
     * and mode-five release before the ordinary power-20 Give37. */
    memset(p+0x16ec,0,4);
-   gh_effect_create_bindings release=*effects;
+   gh_effect_create_bindings release=effects;
    release.storage.actor_match=gh_effect_create_actor_match;
    release.storage.context=release.storage.effects;
    CHECK(!gh_enemy202_move_bind_impact(&move,&release));
@@ -1111,6 +1125,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
  init->random=random;free(parts);free(bound);free(saved);
+ CHECK(!gh_effect_create_begin_native_shutdown(provider));
+ free(provider);free(emit);free(esp);
  printf("PASS R103 boss%u D398 to 23E6B0 from idle/recoil, active and completed 10CC/10D4 turns, 10C0 approach, 10E4/10EC sidestep and 150 windup with Give18, 24F050 recoil and local cue, 1B40 thrust, 1B4C grab, 144 SEQ50, 1B40, 1A98 and 1B24/138 recovery, rows3AC/3B4 rank2/3/5, mirror, release and sound retry, 3B4 Give37, 15/16 exit\n",stamp);
  return 0;
 }

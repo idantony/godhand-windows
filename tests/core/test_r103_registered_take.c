@@ -1393,7 +1393,7 @@ int main(int argc,char **argv)
         .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060},
         .work=&work,.random=&init->random,.atan_coeff=camera.atan_coeff};
     for(unsigned stamp=0;stamp<2;++stamp)
-        CHECK(!check_r103_boss_counter70(owner,init,elf,elf_size,stamp,disc,&deflect_effects));
+        CHECK(!check_r103_boss_counter70(owner,init,elf,elf_size,stamp,disc,effect_core,effect_bytes,&room_bundle));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!check_boss_deflect_choice(owner,init,elf,elf_size,stamp));
     for(unsigned stamp=0;stamp<2;++stamp)

@@ -108,6 +108,28 @@ static inline const uint8_t *gh_twin_sample_intervals(const gh_actor_motion *m,
  return r+o+table[0];
 }
 
+/* 230CE0 binds the adjacent SEQ for either short sweep. A player's
+ * rank can change before 26ECD0 and 23E6B0 read the retained sample.
+ * The two flags overlap for exactly the first frame of the Give. */
+static inline size_t gh_twin_sweep_row(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags;
+ const uint8_t *interval=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!interval||count!=2||m->blend_frames!=3||p[0x436]||
+    m->b.resource_bytes<0x1b40||m->b.model->root.size<=0x17c3||
+    p[0x17c3]>1||m->flags!=2u*p[0x17c3])return 0;
+ const int fast=m->motion.frames==60;
+ if((!fast&&m->motion.frames!=64)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames-1))return 0;
+ const size_t row=fast?0x1b30:0x1b38;
+ uint32_t pair[2];memcpy(pair,m->b.resource+row,sizeof(pair));
+ const uint16_t first=fast?24:28,last=fast?29:34;
+ const uint16_t expected[]={first,last,1,0,0,first,0x10,0};
+ if(m->motion.offset!=pair[0]||m->sequence_offset!=pair[1]||memcmp(interval,expected,sizeof(expected)))return 0;
+ const unsigned mask=(m->sequence_time<=first?0x10u:0u)|
+     (m->sequence_time>=first&&m->sequence_time<=last?1u:0u);
+ return flags==mask?row:0;
+}
+
 /* A reciprocal hit can lower the player's rank after an attack was
  * issued. The fast EM04 rows here have one speed record spanning
  * the clip. Check the sample against that record before reusing it. */

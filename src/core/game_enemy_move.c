@@ -13617,34 +13617,28 @@ static int boss_counter_strike_sample(const gh_actor_motion *m,const uint8_t *p,
      * 230CE0 binds the adjacent SEQ on both short variants. */
     const uint8_t *r=m->b.resource;
     if(!r||m->b.resource_bytes<0x1b4c)return 0;
-    const int sweep=paired&&m->motion.offset!=word(r+0x1b40);
-    /* The player can lose rank during the same pair attack. 230CE0
-     * has already selected the clip. Keep its row, adjacent SEQ and
-     * length together through the counter, including a 5 -> 2 drop. */
-    const int fast_sweep=sweep&&m->motion.offset==word(r+0x1b30);
-    const size_t row=sweep?(fast_sweep?0x1b30:0x1b38):paired?0x1b40:0x144;
+    if(paired&&m->motion.offset!=word(r+0x1b40))return gh_twin_sweep_row(m,p)!=0;
+    const size_t row=paired?0x1b40:0x144;
     uint16_t count,flags;
     const uint8_t *interval=gh_twin_sample_intervals(m,p,1,&count,&flags);
-    const unsigned frames=sweep?(fast_sweep?60:64):paired?61:43;
+    const unsigned frames=paired?61:43;
     /* 22FC4C can finish before the counter binds. Its final SEQ10
      * sample and clamped cursor both remain at frame 60. */
-    const int ended=paired&&!sweep&&m->sequence_time==60&&p[0x436]==1&&
+    const int ended=paired&&m->sequence_time==60&&p[0x436]==1&&
         word(p+0x430)==0x42700000u&&!(m->motion.flags&1u);
     if(!interval||m->motion.offset!=word(r+row)||
-       m->sequence_offset!=word(r+row+(!sweep&&rank==5?8:4))||
+       m->sequence_offset!=word(r+row+(rank==5?8:4))||
        m->motion.frames!=frames||(!ended&&(p[0x436]||m->sequence_time>=frames-1)))return 0;
-    static const uint16_t fast[][3]={{24,29,1},{0,24,0x10}};
-    static const uint16_t normal[][3]={{28,34,1},{0,28,0x10}};
     static const uint16_t lunge[][3]={{23,29,1},{18,29,0x100},{8,29,0x800},{58,61,0x10}};
     static const uint16_t jab[][3]={{22,23,1},{0,43,0x40},{18,23,0x100},{33,43,0x10},{0,22,0x800}};
-    const uint16_t (*gates)[3]=sweep?(fast_sweep?fast:normal):paired?lunge:jab;
-    if(count!=(sweep?2:paired?4:5))return 0;
+    const uint16_t (*gates)[3]=paired?lunge:jab;
+    if(count!=(paired?4:5))return 0;
     unsigned active=0;
     for(unsigned i=0;i<count;i++,interval+=8){
         if(half(interval)!=gates[i][0]||half(interval+2)!=gates[i][1]||word(interval+4)!=gates[i][2])return 0;
         if(m->sequence_time>=gates[i][0]&&m->sequence_time<=gates[i][1])active|=gates[i][2];
     }
-    return flags==active&&(ended?flags==0x10:sweep||(paired?(flags==0||flags==0x800):flags==0x50));
+    return flags==active&&(ended?flags==0x10:(paired?(flags==0||flags==0x800):flags==0x50));
 }
 
 /* Take has changed the pending action to 7000. Authenticate the last

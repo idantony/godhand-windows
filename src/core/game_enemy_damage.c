@@ -8269,9 +8269,8 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
 }
 
-/* The two 26ECD0 cues can interrupt a paired attack or its 23C92C
- * recovery. An outgoing SEQ1 is still exposed on the short sweep,
- * but has already closed on the thrust and the 6C recovery. */
+/* 26ECD0 may run during the paired sweep or after the Give closes.
+ * 230EC8 keeps the latch set through the end of the attack. */
 static int twin_pair_pressure_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 {
     const gh_actor_motion *m=&enemy->motion.motion;
@@ -8283,8 +8282,12 @@ static int twin_pair_pressure_sample(const gh_enemy_actor *enemy,const uint8_t *
         m->sequence_time>27&&m->sequence_time<72&&
         arena_motion_sample_pair(m,p,0x1a98,0x1a9c,10,mirror,1,0);
     if(word(p+0x5fc)!=1)return 0;
-    if(behavior==0x04300002u)return m->motion.frames==60&&m->sequence_time>24&&m->sequence_time<=29&&
-        arena_motion_sample_pair(m,p,0x1b30,0x1b34,3,mirror,2,1);
+    if(m->motion.frames!=61){
+        const size_t row=gh_twin_sweep_row(m,p);
+        const unsigned flags=half(p+0x3ac);
+        return row&&!(flags&0x10u)&&behavior==(flags?0x04300002u:0x04200002u)&&
+            arena_motion_sample_pair(m,p,row,row+4,3,mirror,2,flags);
+    }
     return behavior==0x04200002u&&m->motion.frames==61&&m->sequence_time>=30&&m->sequence_time<58&&
         (arena_motion_sample_pair(m,p,0x1b40,0x1b44,3,mirror,4,0)||
          arena_motion_sample_pair(m,p,0x1b40,0x1b48,3,mirror,4,0));
