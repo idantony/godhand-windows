@@ -147,7 +147,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x1b40,0x1.466664p+4f,0x900,583},5,0,1},
         {{0x18c,0x1.0ccccap+4f,0x901,618},5,0,0},
         {{0x138,44,0x9c0,618},5,0,0},
-        {{0x138,55,0x9c2,618},5,0,0}
+        {{0x138,55,0x9c2,618},5,0,0},
+        /* The hit arrives at rank two with the fast 140 sequence still active. */
+        {{0x138,55.20001984f,0x9c2,307},2,0,0}
     };
     enum { ATTACK=14, HIGH=ATTACK+2*sizeof(attacks)/sizeof(*attacks),
            STUN=HIGH+2*sizeof(fast)/sizeof(*fast) };
@@ -392,6 +394,16 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         }
         if(high&&word(p+0x2f4)==0x11600){
             CHECK(gh_twin_amplified_combo(m,p,stamp)&&!gh_twin_amplified_combo(m,p,stamp^1));
+            if(rank==2&&stamp){
+                const size_t issued_sequence=m->original_call.candidate_offset;
+                CHECK(issued_sequence==word(resource.bytes+0x140));
+                m->original_call.candidate_offset=word(resource.bytes+0x13c);
+                gh_enemy202_hit_call stale={0};memcpy(pre,p,n);
+                CHECK(gh_enemy202_hit_0020a178(&stale,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
+                    !stale.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
+                    !memcmp(&init->random,&random,sizeof(random)));
+                m->original_call.candidate_offset=issued_sequence;
+            }
             uint8_t *key[]={p+0x17c3,p+0x41c,p+0x436,p+0x3ac,&m->original_call.release_previous};
             for(unsigned k=0;k<sizeof(key)/sizeof(*key);k++){
                 gh_enemy202_hit_call reject={0};

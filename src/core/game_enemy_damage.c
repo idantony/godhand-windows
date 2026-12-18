@@ -6588,11 +6588,12 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
               * already in progress. Validate its actual row and sample. */
              gh_actor_motion_twin_attack_window(m,p,rank==5||heated,1)||
              (heated&&gh_actor_motion_twin_attack_sample(m,p)));
-    const size_t row=stamp?0x138:0x1b24;
+    /* The rank at 20A4E8 determines Heat only. 21FD50 already issued
+     * its SEQ before the player's rank could change. Validate the
+     * retained pair and the mask sampled from that exact SEQ. */
     return combo&&rank>=1&&rank<=5&&word(p+0x564)==0x214u+stamp&&
         entry->initialize.model.occurrence==3u+stamp&&p[0x17c3]<=1&&!word(p+0x6ec)&&
-        !gh_enemy_timers_weapon_kind(&enemy->timers)&&gh_twin_amplified_combo(m,p,stamp)&&
-        m->sequence_offset==word(r->bytes+row+(rank==5?8:4));
+        !gh_enemy_timers_weapon_kind(&enemy->timers)&&gh_twin_amplified_combo(m,p,stamp);
 }
 
 enum { EM0A_COUNTER_START=15, EM0A_COUNTER_SOUND=42, EM0A_COUNTER_FINISH };
@@ -8962,13 +8963,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * Only restore it for checking the original 21FD50 sample. Both
      * sound retries retain Give12, and 20D45C reads the cleared mask. */
     const unsigned combo_stamp=half(p+0x640);
-    const size_t combo_row=combo_stamp?0x138:0x1b24;
     const int twin_combo_pressure=twin_pressure_owner&&!boss_amplified&&!twin_heat&&
         word(p+0x2f4)==0x11600u&&(word(p+0x16d4)&~0x400u)==0x08001000u&&
         twin_motion->flags==2u*p[0x17c3]&&!(half(p+0x3ac)&0x2cu)&&
         (!call->phase||(!(half(p+0x3ac)&0x100u)&&half(p+0x17ca)==10))&&
-        gh_twin_combo_sample(twin_motion,p,combo_stamp,call->phase&&call->cleared_amplification)&&
-        twin_motion->sequence_offset==word(twin_motion->b.resource+combo_row+(rank==5?8:4));
+        gh_twin_combo_sample(twin_motion,p,combo_stamp,call->phase&&call->cleared_amplification);
     /* 20A818 runs before the 20B128 guard roll. Both 26ECD0 cues
      * still belong to the sampled 23B084 guard, even on a refund. */
     const int twin_guard_pressure=boss_strike&&triangle&&half(p+0x2f4)==0x6900&&
