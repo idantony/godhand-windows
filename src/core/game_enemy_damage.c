@@ -2288,6 +2288,10 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
     m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
     m->step_dt>0&&isfinite(m->step_dt)&&number(p+0x430)==m->sequence_time+m->step_dt&&
     (md0_attack_sample(m,p,0x11500u,0,flags)||
+     /* 20D398 can also refund a kick during MD0's lateral step.
+      * The two unarmed 09 variants retain their empty SEQ and C1. */
+     (!delayed&&m->b.work->room==0x105&&!flags&&
+       (arena_motion_sample(m,p,0xcc,10,0,0)||arena_motion_sample(m,p,0xd4,10,0,0)))||
      (delayed&&!flags&&arena_motion_sample(m,p,0xb8,10,0,0)));
 }
 

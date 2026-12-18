@@ -208,10 +208,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  if(lethal_recoil)sample=mirror?(interrupted){0x10101,4,16,12,29}:(interrupted){0x10101,12,24,12,29};
- const int placed_swing=placed_entry&&(row==0x19c||row==0xb8);
+ const int placed_step=placed_entry&&stride&&counter==6;
+ const int placed_swing=placed_entry&&(row==0x19c||row==0xb8||placed_step);
  const int placed_dodge=placed_entry&&(recoil||placed_swing),placed_finish=placed_entry&&(row==0x1ac||row==0x144);
  if(placed_finish)sample=row==0x144?(interrupted){0x11500,14,26,12,29}:(interrupted){0x11500,2,14,12,29};
  if(placed_dodge)sample=placed_swing?(interrupted){0x11500,50,62,12,29}:(interrupted){0x10101,62,74,12,29};
+ if(placed_step)sample=(interrupted){row==0xcc?0x10900:0x01010900,70,74,12,29};
  if(late_dodge&&placed_swing)sample=(interrupted){row==0xb8?0x10700:0x11500,row==0xb8?74:54,0,0,29};
  if(late_md0||md4_swing)sample=(interrupted){0x11500,74,0,0,29};
  if(md4_recovery)sample=(interrupted){row==0x658?0x10700:0x16c00,38,38,12,29};
@@ -1772,6 +1774,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     word(a+0x17ac)==hp&&(word(a+0x548)>>16)==hp&&word(a+0x17b4)==12&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   /* Move clears the turn bit before dispatching the selected response. */
+  if(placed_step)put(a+0x16d0,word(a+0x16d0)&~0x400u);
   put(a+0x16d4,0x08000000);
   if(placed_dodge){
    if(placed_swing){
