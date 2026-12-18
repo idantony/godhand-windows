@@ -1599,12 +1599,32 @@ static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_moti
      arena_motion_sample_pair(m,p,0x138,0x140,10,m->flags,8,flags));
 }
 
+/* 20A5DC stores Give12 even when active Heat doubles the HP loss.
+ * The front recoil can remain bound while 20BBB0 selects 701. */
+static int balcony_heat_recoil_finish(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned hp=half(p+0x54a),before=word(p+0x17ac),action=word(p+0x2f4);
+ if(!enemy->entry.b.init||!enemy->entry.b.init->heat[0x10]||
+    !gh_enemy_entry_model_is_r103_balcony(m->b.model)||!owned_reaction_invocation(enemy)||
+    p[0x622]||word(p+0x6ec)||p[0x17b8]!=2||p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    !before||before>half(p+0x548)||word(p+0x17b4)!=12||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !front_recoil_pair_flags(m,p,0x2e0,half(p+0x3ac),m->flags))return 0;
+ if(hp)return hp<=24&&action==0x10101u&&
+     (before==hp+24u||(before==hp&&half(p+0x17ca)==10));
+ /* Move decrements both timers before dispatching 24C0F0. */
+ return before<=24&&(((action==0x10101u||action==0x701)&&half(p+0x17ca)==10)||
+     (action==0x701&&half(p+0x17ca)==9&&p[0x17b0]==14));
+}
+
 int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  if(!half(p+0x54a)&&word(p+0x2f4)==0x701){
-    if(balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p))return 1;
+    if(balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||balcony_heat_recoil_finish(enemy,p))return 1;
     if(!word(p+0x17ac)&&word(p+0x17b4)==12&&p[0x17b8]==2&&!p[0x622]&&
        !word(p+0x6ec)&&!word(p+0x708)&&!word(p+0x6f0)&&
        street_card_owner(&enemy->entry.initialize.model.model)&&exchange_landed_sample(enemy,p))return 1;
@@ -2372,6 +2392,7 @@ static int balcony_heat_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned action=word(p+0x2f4),flags=half(p+0x3ac),status=word(p+0x16d4);
  const unsigned hp=half(p+0x54a),before=word(p+0x17ac),power=word(p+0x17b4);
+ if(post&&action==0x701&&balcony_heat_recoil_finish(enemy,p))return 1;
  if(flags==0x218&&p[0x17b8]==2&&hp&&before<=half(p+0x548)&&
     (post||action==0x10701u)&&exchanged_stunned_ground_sample(enemy,p,post))
     return before==hp+24u||(!post&&before==hp&&half(p+0x17ca)==10);
@@ -8709,7 +8730,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (balcony_strike||released_fall_kick||((rank==3||rank==5)&&!body->state->heat[0x10]&&
          street_exchange_owner(&enemy->entry.initialize.model.model)&&p[0x17b8]==2))&&
         registered_card_fall_interval(enemy,p);
-    const int finish_card_kick=exchange_fall||exchange_rise||released_finish;
+    const int heat_recoil_finish=card_triangle&&balcony_heat_kick&&balcony_heat_recoil_finish(enemy,p);
+    const int finish_card_kick=exchange_fall||exchange_rise||released_finish||heat_recoil_finish;
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
@@ -9682,7 +9704,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
         /* 20BB80 checks the clamped HP before the three counter probes.
          * A second kick on 2E0/2E8 can finish the target during recoil. */
-        const int lethal_em27=released_finish||(r105_square&&p[0x17bd]==2&&word(p+0x2f4)==0x10f01&&
+        const int lethal_em27=released_finish||heat_recoil_finish||(r105_square&&p[0x17bd]==2&&word(p+0x2f4)==0x10f01&&
              word(p+0x17ac)&&word(p+0x17ac)<=word(p+0x17b4)&&word(p+0x17b4)==word(body->bytes+0x4c))||
             ((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||
             (balcony_strike&&triangle&&p[0x17bd]==2&&

@@ -324,8 +324,11 @@ static int registered_md1_combo_fall(const gh_enemy202_move *s,const uint8_t *p)
 static int balcony_lethal_ledger(const uint8_t *p)
 {
     const unsigned power=word(p+0x17b4),prior=word(p+0x17ac);
-    return !half(p+0x54a)&&prior<=half(p+0x548)&&prior<=power&&
-        (power==12||(power==24&&prior));
+    /* Heat can leave a clamped loss of 13..24 with Give12. At
+     * entry 701 must prove the heated hit. After the fall binds,
+     * the retained motion and death calls can outlive Heat. */
+    return !half(p+0x54a)&&prior<=half(p+0x548)&&prior<=24&&
+        ((power==12&&(prior<=12||(!p[0x622]&&p[0x17b8]==2)))||(power==24&&prior));
 }
 
 /* 253EB8 XORs the zero variant with 17C3. The two dep227 entries
@@ -362,6 +365,8 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
           ((word(p+0x2f4)==0x10701&&registered_default_fall_call(s,p))||
            word(p+0x2f4)==0x701)))));
     if(!positive_hp(p)&&!lethal)return 0;
+    if(lethal&&power==12&&before>12&&word(p+0x2f4)==0x701&&s->state1_phase<=6&&
+       !gh_enemy_r105_kick_fall(s->enemy))return 0;
     /* The CORE01 request tests timers 15/10. The same lethal swing
      * reaches 24C0F0 with 14/9 and must validate its motion instead. */
     const int critical=hp&&power==24&&(before==hp+24||before==hp+48);

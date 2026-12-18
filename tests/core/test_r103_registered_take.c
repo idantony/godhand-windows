@@ -1387,6 +1387,7 @@ int main(int argc,char **argv)
             CHECK(!balcony_activation(owner,init,actor,mirror,track,0));
             CHECK(!balcony_activation(owner,init,actor,mirror,track,stamp==8?0x150:0x50c));
             CHECK(!balcony_activation(owner,init,actor,mirror,track,stamp==8?0x2e8:0x2e0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,RELEASE_FINISH,stamp==8?0x2e8:0x2e0));
             CHECK(!balcony_activation(owner,init,actor,mirror,track,0x5f0));
             CHECK(!balcony_activation(owner,init,actor,mirror,track,mirror?0x5e8:0x5e0));
             const unsigned partner_rows[]={0x6b8,0x138,0xc0,0x3a4,0x3ec,0x1ac};

@@ -2,7 +2,7 @@
  * different C1s on the same update. The second interrupts recoil,
  * and the third sends the stunned target into 253DE8. */
 static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,unsigned mirror,
- unsigned row)
+ unsigned row,int finish)
 {
  gh_game_init_state *init=enemy->entry.b.init;
  gh_actor_motion *m=&enemy->motion.motion;
@@ -26,7 +26,9 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
  for(unsigned i=0;i<sizeof(samples)/sizeof(samples[0]);i++)if(samples[i].row==row)test=samples+i;
  CHECK(test);
  const int early=row==0x138,attack=row==0x150,grab=row==0x50c,stun=row==0x5f0,landed=test->open==0x701;
- const unsigned rank=early?3:5,hp=test->hp,pressure=test->pressure,open=test->open;
+ const unsigned rank=early||(finish&&mirror)?3:5;
+ const unsigned hp=finish?(mirror?24:row==0x2e8?22:17):test->hp,pressure=test->pressure,open=test->open;
+ const unsigned wrong_hp=hp==24?23:24;
  const unsigned action=attack?0x1600:open|0x10000;
  uint32_t pc=0;
  const gh_game_mt random=init->random;
@@ -66,12 +68,12 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
     if(bad==1)m->original_call.candidate_offset++;
     if(bad==2)p[0x3ad]^=1;
     if(bad==3)memcpy(p+0x2f4,&(uint32_t){0x10600},4);
-    if(bad==4)memcpy(p+0x548,&(uint32_t){(24u<<16)|322},4);
+    if(bad==4)memcpy(p+0x548,&(uint32_t){(wrong_hp<<16)|322},4);
     if(bad==5)m->b.borrowed_resource_handle=1;
     if(bad==6)memcpy(p+0x16e8,&(uint32_t){181},4);
     int status=gh_enemy202_hit_0020a178(&denied,enemy,player,bad==7?2:rank,&pc);
     if(!status||denied.phase)fprintf(stderr,"kick %X bad%u status%d phase%u pc%X\n",row,bad,status,denied.phase,pc);
-    CHECK(status&&!denied.phase&&(word(p+0x548)>>16)==(bad==4?24:hp)&&
+    CHECK(status&&!denied.phase&&(word(p+0x548)>>16)==(bad==4?wrong_hp:hp)&&
         word(p+0x16e8)==(bad==6?181:pressure)&&!memcmp(&random,&init->random,sizeof(random)));
     if(bad==0)player->bytes[0x15f4]=0x10;
     if(bad==1)m->original_call.candidate_offset--;
@@ -84,12 +86,12 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
  gh_enemy202_hit_call hit={0};
  int status=gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc);
  if(status)fprintf(stderr,"kick row%X pc%X phase%u\n",row,pc,hit.phase);
- CHECK(!status&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==(stun||landed?0x701:0x101));
+ CHECK(!status&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==(stun||landed||finish?0x701:0x101));
  gh_game_mt expected=random;uint32_t draw;
  /* 20B644 and 20B668 draw before the Heat branch at 20B690. */
- for(unsigned i=0;i<(landed?2u:1u);i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ for(unsigned i=0;i<(finish?0u:landed?2u:1u);i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&word(p+0x17ac)==hp&&
-    (word(p+0x548)>>16)==hp-24&&word(p+0x17b4)==12&&word(p+0x16e8)==pressure+20&&
+    (word(p+0x548)>>16)==(finish?0:hp-24)&&word(p+0x17b4)==12&&word(p+0x16e8)==pressure+20&&
     !memcmp(&expected,&init->random,sizeof(expected)));
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
     word(p+0x5b4)==(stun||landed?0:15u<<(draw&1))&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -98,6 +100,16 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&
     !hit.impact.bank&&hit.impact.index==0x40&&!memcmp(&expected,&init->random,sizeof(expected)));
  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ if(finish){
+    p[0x17b0]=14;p[0x17ca]=9;
+    CHECK(gh_enemy_em27_triangle_take(enemy,p)&&gh_enemy_r105_kick_fall(enemy));
+    p[0x17b0]=13;
+    CHECK(!gh_enemy_em27_triangle_take(enemy,p)&&!gh_enemy_r105_kick_fall(enemy));
+    p[0x17b0]=14;
+    memcpy(p+0x17ac,&(uint32_t){25},4);
+    CHECK(!gh_enemy_em27_triangle_take(enemy,p)&&!gh_enemy_r105_kick_fall(enemy));
+    memcpy(p+0x17ac,&hp,4);
+ }
  m->original_call.release_previous=0;
  CHECK(!gh_enemy_em27_triangle_take(enemy,p));
  return 0;
@@ -106,7 +118,7 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
 /* The centered PL00 release hits two exchanged MD0s on different
  * alternate attack tracks. 20A4CC awards Heat on the high kick. Neither
  * that branch nor active Heat doubles the five-point Give2A. */
-enum release_track { RELEASE_SHORT, RELEASE_HIGH, RELEASE_GRAB, RELEASE_RECOVERY };
+enum release_track { RELEASE_SHORT, RELEASE_HIGH, RELEASE_GRAB, RELEASE_RECOVERY, RELEASE_FINISH };
 static int balcony_activation(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_title_player *actor,
  unsigned mirror,enum release_track track,unsigned kick_row)
 {
@@ -157,7 +169,7 @@ static int balcony_activation(gh_enemy_ems *owner,gh_game_init_state *init,gh_ga
  memcpy(body->bytes+0x60,&(uint32_t){3},4);*source=&player;
  memcpy(init->heat,(float[]){120,120,120,120},16);init->heat[0x10]=1;
  if(kick_row){
-    CHECK(!balcony_heat_kick(enemy,&player,mirror,kick_row));
+    CHECK(!balcony_heat_kick(enemy,&player,mirror,kick_row,track==RELEASE_FINISH));
  }else{
     memcpy(p+0x2f4,&open,4);
     gh_actor_motion_call bind={0};
