@@ -1267,8 +1267,70 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x2cba48&&
     cue.calls==1&&m->motion.offset==word(resource->bytes+(draw&1?0x9d0:0x9d8))&&
     m->original_call.flags==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+  uint32_t delay;
+  C(!gh_game_mt_next_0030f348(&expected,&delay)&&!gh_game_mt_next_0030f348(&expected,&draw));
+  cue.pause=0;put(a+0x17cc,0x43160000);put(a+0x16d0,0x04200082);
+  int result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+  if(move.frontier!=0x26ef60)fprintf(stderr,"MD2 front stun pc%X phase%u state%X\n",move.frontier,move.state1_phase,word(a+0x2f4));
+  C(result&&move.frontier==0x26ef60&&word(a+0x2f4)==0x10101&&
+    word(a+0x5f4)==delay%45+44&&word(a+0x600)==0x41600000&&!memcmp(&expected,&init->random,sizeof(expected)));
+  put(a+0x2f4,0x701);put(a+0x17ac,40);put(a+0x548,(28u<<16)|148);
+  gh_game_effects *fx=b->entry.effects;
+  const gh_effect_create_bindings effects={.storage={.effects=fx,.esp=fx->esp_storage,
+    .esp_bytes=fx->esp_storage_bytes,.emitters=fx->emitter_storage,.emitter_bytes=fx->emitter_storage_bytes,
+    .actor_match=gh_effect_create_actor_match,.context=fx},.work=b->entry.work,
+    .random=&init->random,.model=live.model,.atan_coeff=b->atan_coeff};
+  gh_enemy202_move fall={.stage=8};
+  C(!gh_enemy202_move_bind_impact(&fall,&effects));
+  cue.pause=1;
+  result=gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes);
+  if(fall.frontier!=0x2cba48)fprintf(stderr,"MD2 stagger fall pc%X phase%u\n",fall.frontier,fall.state1_phase);
+  const gh_effect_create_call *effect=&fall.death_effect_create;
+  C(result&&fall.frontier==0x2cba48&&effect->complete&&effect->request.index==0x30&&effect->slot>=5&&
+    m->motion.offset==word(resource->bytes+0xac4)&&m->sequence_offset==word(resource->bytes+0xac8)&&
+    m->flags==2&&m->blend_frames==5);
+  gh_effect_view est;C(!gh_effect_est_at_00306030(fx,0x58,0x30,&est));
+  a[0x17c3]=0;
+  for(unsigned i=0;i<6;i++){
+   gh_effect_emitter_view v;
+   C(!gh_effect_create_emitter_at(fx,effect->slot-5+i,&v)&&v.record.bytes==est.bytes+16+i*0x2f0&&
+     v.model==live.model&&gh_effect_knockdown_emitter_is_bound(&v));
+   v.part=live.model->parts;C(!gh_effect_knockdown_emitter_is_bound(&v));
+  }
+  a[0x17c3]=1;
+  put(a+0x2f4,0x10701);put(a+0x16d0,0x04201082);
+  put(a+0x54c,0);put(a+0x3ac,0x218);m->sequence_time=52;
+  put(a+0x41c,0x42500000);put(a+0x430,0x42540000);
+  expected=init->random;gh_enemy202_hit_call kick={0};
+  m->original_call.flags=0;
+  C(gh_enemy202_hit_0020a178(&kick,enemy,&player,rank,&pc)&&!kick.phase&&
+    (word(a+0x548)>>16)==28&&!memcmp(&expected,&init->random,sizeof(expected)));
+  m->original_call.flags=2;
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  C(!gh_enemy202_hit_0020a178(&kick,enemy,&player,rank,&pc)&&kick.reacted&&kick.phase==5&&
+    word(a+0x2f4)==0x701&&word(a+0x17ac)==28&&(word(a+0x548)>>16)==16&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  put(a+0x2f4,0xd01);put(a+0x16d0,0x04200082);
+  m->sequence_time=54;put(a+0x41c,0x42580000);put(a+0x430,0x42580000);
+  C(gh_actor_motion_registered_em0a_recover(&m->b));
+  m->original_call.flags=0;C(!gh_actor_motion_registered_em0a_recover(&m->b));m->original_call.flags=2;
+  gh_enemy202_move rise={.stage=8};
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  result=gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elfBytes);
+  if(rise.frontier!=0x26ef60)fprintf(stderr,"MD2 mirrored get-up pc%X state%X\n",rise.frontier,word(a+0x2f4));
+  C(result&&rise.frontier==0x26ef60&&word(a+0x2f4)==0x10d01&&m->original_call.flags==2&&
+    m->motion.offset==word(resource->bytes+(draw&1?0xb04:0xb14))&&!memcmp(&expected,&init->random,sizeof(expected)));
+  m->sequence_time=draw&1?65:63;
+  memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){m->sequence_time+1},4);
+  put(a+0x16c4,2);put(a+0x16c0,0x3f800000);put(a+0x3ac,0x10);put(a+0x618,1085847480);
+  put(a+0x17cc,0);put(a+0x16d0,0x04200002);
+  gh_enemy202_move marker={.stage=8};
+  result=gh_enemy202_move_00208be0(&marker,enemy,&player,elf,elfBytes);
+  if(marker.frontier!=0x26ef60||word(a+0x2f4)!=0x1300)
+    fprintf(stderr,"MD2 mirror marker pc%X state%X\n",marker.frontier,word(a+0x2f4));
+  C(result&&marker.frontier==0x26ef60&&word(a+0x2f4)==0x1300&&!memcmp(&expected,&init->random,sizeof(expected)));
   put(score,old_score);
-  puts("PASS R105 mirrored MD2 sidestep, front recoil and original 8E4 trail");
+  puts("PASS R105 mirrored MD2 sidestep, attack, stun, knockdown, attached effects and get-up");
   goto release_contact;
  }
  if(md2_landing&&triangle&&!md2_heat){

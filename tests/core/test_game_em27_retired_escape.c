@@ -1100,7 +1100,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
 
  if(room_id==0x105){
   uint8_t *particles=NULL,*emitters=NULL,*core=NULL;
-  if((contact.row==0x8cc||contact.row==0x8e4)&&contact.power==12){
+  if((contact.row==0x8cc||contact.row==0x8e4||contact.row==0x84c||contact.row==0x854)&&contact.power==12){
    size_t bytes;
    core=load(disc,"etc/core.dat",&bytes);
    particles=calloc(1,0x100180);emitters=calloc(1,0x26060);

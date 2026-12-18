@@ -396,7 +396,7 @@ static int registered_boss_front_stun_motion(const gh_enemy202_move *s,const uin
  * completed own-MD2 front invocation rather than that mutable selector. */
 static int registered_md2_front_stun_motion(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(!s->enemy||s->pending_ai_pc!=0x24da80||s->state1_phase<11||p[0x2f7]||p[0x17c3]||
+    if(!s->enemy||s->pending_ai_pc!=0x24da80||s->state1_phase<11||p[0x2f7]||p[0x17c3]>1||
        s->runtime.entry!=&s->enemy->entry||s->runtime.entry->object.view.bytes!=p||
        s->runtime.motion!=&s->enemy->motion.motion)return 0;
     const gh_actor_motion *motion=s->runtime.motion;
@@ -410,7 +410,7 @@ static int registered_md2_front_stun_motion(const gh_enemy202_move *s,const uint
        call->model!=b->model||call->work!=b->work||call->resource!=b->resource||
        call->resource_bytes!=b->resource_bytes||call->motion_offset!=motion->motion.offset||
        call->candidate_offset!=motion->sequence_offset||call->start_frame_bits||motion->start_frame_bits||
-       call->blend_frames!=2||motion->blend_frames!=2||call->flags||motion->flags)return 0;
+       call->blend_frames!=2||motion->blend_frames!=2||call->flags!=2u*p[0x17c3]||motion->flags!=call->flags)return 0;
     return bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8);
 }
 

@@ -1061,6 +1061,8 @@ int gh_enemy_r105_md2_grounded_getup(const gh_enemy_actor *enemy)
  return arena_motion_sample(m,p,row,10,2,row==0xb0c?8:0x208);
 }
 
+static int arena_motion_sample_flags(const gh_actor_motion *,const uint8_t *,size_t,unsigned,unsigned,unsigned,unsigned);
+
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
@@ -1074,8 +1076,11 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  /* The ABC fall can publish SEQ8 before the get-up handler. Both
   * ranks take the 20B528 ground path and consume one 20B630 draw.
   * Check the completed sample before the rank-two lethal-only cases. */
+ const int street_mirror=rank==2&&p[0x17c3]==1&&!body->state->heat[0x10]&&
+    enemy->entry.b.work&&enemy->entry.b.work->room==0x105;
  if(state==0x0701&&word(p+0x2f4)==0x10701&&flags==0x218&&
-    arena_motion_sample(m,p,0xabc,5,3,flags))return MD2_GROUNDED_FALL;
+    arena_motion_sample_flags(m,p,street_mirror?0xac4:0xabc,5,street_mirror?2:0,3,flags))
+    return MD2_GROUNDED_FALL;
  if(rank==2&&state==0x0d01&&gh_enemy_r105_md2_grounded_getup(enemy))return MD2_GETUP;
  /* 20A524 replaces the last lethal HP with zero before 20B630.
   * The rank-two roll still belongs to this second grounded Take. */
@@ -8891,7 +8896,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             fall_motion->motion.bytes==fall_resource->bytes&&fall_motion->motion.size==fall_resource->file_extent&&
             ((fall_motion->motion.offset==word(fall_resource->bytes+0xabc)&&
               fall_motion->sequence_offset==word(fall_resource->bytes+0xac0))||
-             (enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&enemy->entry.request.entry_number==20&&p[0x17c3]==1&&
+             (enemy->entry.b.work&&((enemy->entry.b.work->room==0x101&&enemy->entry.request.entry_number==20)||
+              (enemy->entry.b.work->room==0x105&&rank==2&&!body->state->heat[0x10]))&&p[0x17c3]==1&&
               word(p+0x2f4)==0x10701&&owned_reaction_invocation(enemy)&&
               arena_motion_sample_flags(fall_motion,p,0xac4,5,2,3,4))));
         const int pickup_fall=effect==0x12&&falling&&registered_room363_fall_contact(enemy,p);

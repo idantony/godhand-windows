@@ -589,7 +589,7 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
        (row==0xb54||motion->flags==(p[0x17c3]?2u:0u)))return 1;
   }
  }
- /* 274FE8 may select 010D while 253DE8's ABC/AC0 remains bound.
+ /* 274FE8 may select 010D with either of 253DE8's fall rows still bound.
   * 257948 does not read Take power. C1 clears original_call before old
   * effects are released, so retain the native row/phase witness as well
   * as validating a committed invocation when one is present. */
@@ -608,9 +608,11 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
  if(!call->complete&&(call->model||call->work||call->resource||call->resource_bytes||
     call->motion_offset||call->candidate_offset||call->start_frame_bits||
     call->blend_frames||call->flags||call->release_previous))return 0;
- const int old_abc=motion->motion.offset==rd(b->resource+0xabc)&&
-    motion->sequence_offset==rd(b->resource+0xac0)&&motion->blend_frames==5&&!motion->flags;
- if(!p[0x2f6]&&old_abc){
+ const int mirrored=p[0x17c3]==1&&b->work&&b->work->room==0x105;
+ const size_t fall=mirrored?0xac4:0xabc;
+ if(!p[0x2f6]&&motion->motion.offset==rd(b->resource+fall)&&
+    motion->sequence_offset==rd(b->resource+fall+4)&&motion->blend_frames==5&&
+    motion->flags==(mirrored?2u:0u)){
     if(motion->bound&&motion->complete&&motion->sequence_valid)return 1;
     /* motion_call stage2 has finished genuine C1 release but has not yet
      * replaced the old row. Move retains the pending get-up arguments. */

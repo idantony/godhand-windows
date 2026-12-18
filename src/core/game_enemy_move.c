@@ -1962,6 +1962,12 @@ static int registered_md2_getup_pending(const gh_enemy202_move *s)
  return 0;
 }
 
+static int registered_md2_fall_row(const gh_enemy202_move *s,const uint8_t *p)
+{
+ return bound_recovery_row(s,0xabc)||(p[0x17c3]==1&&s->runtime.entry->b.work->room==0x105&&
+    bound_recovery_row(s,0xac4));
+}
+
 static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(!(s->enemy&&s->runtime.entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
@@ -1990,7 +1996,7 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
   * mutable damage value. The get-up rows also own their post-choice tail. */
  const int entering=half(p+0x2f4)==0x0d01&&!p[0x2f7]&&p[0x2f6]<=1;
  const int returning=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948;
- return (entering&&!p[0x2f6]&&bound_recovery_row(s,0xabc))||
+ return (entering&&!p[0x2f6]&&registered_md2_fall_row(s,p))||
     ((entering||returning)&&(bound_recovery_row(s,0xb04)||
       bound_recovery_row(s,0xb0c)||bound_recovery_row(s,0xb14)));
 }
@@ -2161,7 +2167,7 @@ static int registered_em0a_getup(const gh_enemy202_move *s,const uint8_t *p)
  /* 2508D8's original wall recovery finishes584/5A8, then274FE8 selects
   * this same257948 get-up without replacing retained Take.power80. */
  if(!p[0x2f6]&&s->runtime.motion->complete&&
-    (bound_recovery_row(s,0xabc)||(word(p+0x17b4)==10&&bound_recovery_row(s,0xa70))||
+    (registered_md2_fall_row(s,p)||(word(p+0x17b4)==10&&bound_recovery_row(s,0xa70))||
      (word(p+0x17b4)==80&&(bound_recovery_row(s,0x584)||
                               bound_recovery_row(s,0x5a8)))))return 1;
  for(size_t row=0xb04;row<=0xb14;row+=8)
@@ -5808,7 +5814,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
      * replacing its get-up. The prior Take and the issued C1 still own it. */
     const int md2_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
         p[0x2f6]==1&&!p[0x2f7]&&(half(p+0x3ac)&0x10u)&&registered_em0a_getup(s,p)&&
-        completed_registered_motion_call(s,0,10,0);
+        p[0x17c3]<=1&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+        completed_interval_sample(s->runtime.motion,p,2);
     /* On the final sample 2705D8 may have selected 0800 before
      * 257948 runs 262AA8. B04/B14 still owns the SEQ 10 window. */
     const int md2_after_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&

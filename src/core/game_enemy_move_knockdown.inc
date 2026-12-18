@@ -174,7 +174,7 @@ static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *
 {
  const int grounded=half(p+0x3ac)==0x218;
  if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
-    half(p+0x2f4)!=0x0701||p[0x2f6]||p[0x2f7]||p[0x17c3]||!positive_hp(p)||
+    half(p+0x2f4)!=0x0701||p[0x2f6]||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||
     word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)+12u||
     !isfinite(number(word(p+0x17cc)))||!(number(word(p+0x17cc))>0)||
     !(word(p+0x16d0)&0x80u)||(word(p+0x16d0)&0x80e020u)||
@@ -183,10 +183,11 @@ static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *
     !gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)||
     !gh_enemy_em0a_triangle_take(s->enemy,p))return 0;
  const gh_actor_motion *m=s->runtime.motion;const gh_title_player_view *source=NULL;
+ const unsigned mirror=p[0x17c3];
  const int prior=grounded?
-    (bound_recovery_row(s,0xabc)&&completed_registered_motion_call(s,0,5,0)):
-    (((bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8))&&completed_registered_motion_call(s,0,2,0))||
-     (bound_recovery_row(s,0xadc)&&completed_registered_motion_call(s,0,3,0)));
+    (bound_recovery_row(s,mirror?0xac4:0xabc)&&completed_registered_motion_call(s,0,5,2u*mirror)):
+    (((bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8))&&completed_registered_motion_call(s,0,2,2u*mirror))||
+     (!mirror&&bound_recovery_row(s,0xadc)&&completed_registered_motion_call(s,0,3,0)));
  return prior&&!m->b.borrowed_resource_owner&&!m->b.borrowed_resource_entry&&!m->b.borrowed_resource_pools&&
     !m->b.borrowed_resource_handle&&!m->b.borrowed_resource_snapshot_known&&
     !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
@@ -202,9 +203,14 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
        !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
        half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1)return 0;
     const int mirrored=p[0x17c3]!=0;
-    if(mirrored&&(!s->runtime.entry->b.work||s->runtime.entry->b.work->room!=0x101||
-       s->runtime.entry->request.entry_number!=20||s->runtime.entry->resource.file_extent<0xacc||
-       !positive_hp(p)))return 0;
+    if(mirrored){
+        const gh_enemy_entry *owner=s->runtime.entry;
+        if(!owner->b.work||owner->resource.file_extent<0xacc||!positive_hp(p))return 0;
+        const int north=owner->b.work->room==0x101&&owner->request.entry_number==20;
+        const int street=owner->b.work->room==0x105&&heat_category(s)==2&&
+            (p[0x2f6]||registered_md2_stunned_fall(s,p));
+        if(!north&&!street)return 0;
+    }
     const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
     const uint8_t *front=elf_span(s->elf,s->elf_bytes,0x440314,4);
     const uint8_t *back=elf_span(s->elf,s->elf_bytes,0x4404f4,4);
