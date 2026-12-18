@@ -1,5 +1,19 @@
 # God Hand — active native source-port checkpoint
 
+## R101 second wave, first confirmed loss, 2026-12-19
+
+Run `verify_wave_two_loss.py` in private room-controls for CPU 4570
+on 5c22eee9 and New Game branch 4571. Controls 4567B agree through
+the loss. At 66248 stamp 25 reaches zero. At 66266 the player also
+reaches zero. Stamp 25 leaves the roster at 66386 with the other two
+at 26 and 124 HP. The room stops polling on defeat. Compare 4574A,
+the same raw inputs through that tick with a neutral tail, through
+66519 including all 683 player states and 1847 enemy observations.
+This proves a loss with two cards and no continue. Start a new input
+branch before 66266. Keep the 50C grab's critical sample and both
+the one-point contact and the ten-point slide distinct. The 33 slide
+owner does not prove resource lending during a grab.
+
 ## R101 first wave cleared, 2026-12-19
 
 Run `verify_arena_wave_one.py` in private room-controls against CPU 4540,

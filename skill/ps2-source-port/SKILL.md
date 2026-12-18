@@ -844,6 +844,14 @@ and another that ends on a release. Compare the reconstructed rows
 byte for byte, then verify consumption and the resulting actor states.
 A matching terminal PC and HP can hide a dropped final button edge.
 
+When a fresh boot stops polling room input at a defeat, retain the
+original tape and compare all observations through the loss. Check
+the last consumed input, release edge and first divergence. If a raw
+diagnostic keeps polling after defeat, run a separate tape with only
+the unconsumed tail centered. Compare the complete window again,
+including input, player, RNG, roster and individual actors. Record
+enemy zero HP and departure separately from player loss.
+
 When continuing a controller search, compare the expanded input rows
 across batches on the same executable, starting state and schedules.
 Different button durations can generate the same inputs up to a KO.
@@ -895,6 +903,11 @@ compressed attribute. A write-only handle can silently defeat a
 best-effort compression call. Before compressing old traces in place,
 check for finished runs, external links and concurrent writers. Limit
 the I/O rate and confirm each file's content hash afterward.
+For compiler reports, check a completed build and its bound executable
+before compressing. Verify the receipt's report digest where available.
+Reject junctions, hard links, incomplete builds and changed files.
+Compress new reports once after the writer closes. Keep the fast
+maintenance check independent of directory size and offline archives.
 
 When short probes keep expanding the same source, give the diagnostic
 builder one locked scratch directory. Construct inputs from a verified
