@@ -5,6 +5,37 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="twin-contact"></a>
+## R103 partner collision and follow-up attacks / R103 同伴碰撞和追击
+
+Two Windows CPU runs on `78740e1f` started from New Game without a memory
+card. They reproduced the R105 clear, Continue in R002, six R102 defeats
+and eight R103 defeats. Both bosses were still alive at the input limit.
+
+| Tick / 步 | Event / 事件 | EM14 HP | EM15 HP |
+| ---: | --- | ---: | ---: |
+| 50,794 | Paired charge / 夹击 | 562 | 485 |
+| 50,795 | Shockwave / 冲击波 | 482 | 485 |
+| 50,796 | Body collision / 撞上同伴 | 482 | 475 |
+| 50,806 | Wall impact / 撞墙 | 472 | 475 |
+| 51,458 | After follow-up attacks / 追击后 | 412 | 331 |
+
+The player had 1 HP left. The two runs matched on 51,458 game state
+samples, 165,870 enemy records and 66 audio waits. The shorter diagnostic
+runs also matched on the overlapping 13,310 states and 76,559 enemy records.
+The build passed 446 tests across 395 modules and built all 11 Windows
+targets. Twenty optional checks were skipped. The earlier Direct3D 11
+capture uses different inputs. The longer route still needs a graphics
+and listening check, both defeats, the arena exit and a save/load test.
+
+`78740e1f` 的两次 Windows CPU 回放均从无记忆卡的新游戏开始，完成 R105，
+在 R002 选择继续，随后在 R102 击败六人，在 R103 击败八人。到输入结束时，
+玩家剩 1 点生命，双首领仍在场。两次回放的 51,458 条游戏状态、165,870 条
+敌人记录和 66 次音频等待一致。短回放在重叠区间的 13,310 条状态和 76,559 条
+敌人记录也一致。395 个模块的 446 项测试通过，11 个 Windows 目标均构建成功，
+跳过了 20 项可选检查。较早的 Direct3D 11 画面采用另一条路线。这条更长的路线
+仍需验证画面和实际听感，击败双首领，确认离场和存读档。
+
 <a id="twin-wall"></a>
 ## One shockwave hits both R103 bosses / R103 双首领同时撞墙
 

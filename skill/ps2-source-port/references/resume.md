@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## R103 body collision, 2026-12-18
+
+Use revision 78740e1f with source3303, cpu3303, windows3303 and
+milestone3303.json. The two empty-card runs are gate-3306 and
+observed-3307. In room-controls run arena_twin_guard_compare.py 3306
+3305 to check both shorter inputs. The shockwave, body collision and
+wall loss occur at 50795, 50796 and 50806. The input ends at 51458
+with 1 HP against 412 and 331. Extending the kick string in ha3298
+leads to a KO. Check the earlier opening from ha3309 at 6591 with
+60 HP. Use wheel_plan.py and check the confirmed slot. Command 7 in
+ha3314 reaches a 1B40 recovery with variant one, latch +5FC set and
+clear SEQ flags. Preserve the interrupted sample through stun and impact.
+Command 14 in ha3315 takes a different route. Keep the test helpers in
+the E drive workspace. Run check_pair_search.py before changing search
+timings. The single pass preserved the terminal fingerprints.
+
 ## Twin wall contact, 2026-12-18
 
 The clean baseline is 2e39535e. D/source3243, cpu3243, windows3243 and
@@ -11,12 +27,9 @@ clock with 10 HP and two live enemies at 472/371. The second normal boot
 also matched 165,462 enemy rows and 66 audio waits. The earlier device
 proof below uses its own inputs. Keep those receipts separate.
 
-The next input after the shared impact is the main risk. The delayed
-side rolls run into the final sample of the 1AD8 flank. Inspect 22D6B0
-and the pending 1AE0 bind in ar32412D. A wall check at 22D87C can also
-advance the phase before frame-zero emitters are consumed in ha3203.
-These are diagnostic inputs only. A different path retains 32 HP but
-ha3253 reaches a 1AA0 bystander hit. Do not count a KO as progress.
+The 1AD8 interruption, frame-zero emitters and the interrupted 1AA0
+are covered in 78740e1f. Keep ar32412D, ha3203 and ha3253 as earlier
+failure examples. A KO still ends the route.
 
 The private wheel_plan.py now checks the first selectable poll after
 Heat. Run test-wheel-plan.py before making new tapes. Verify the

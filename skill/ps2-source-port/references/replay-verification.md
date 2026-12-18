@@ -1,5 +1,20 @@
 # Replay verification
 
+## Keep action identity across a cancellation
+
+An input call can replace the action and direction before the old action
+releases its effects or camera. Validate the incoming variant at entry.
+On a confirmed transition, resume the pending release with the old call
+state and preserve the new action bytes. Interrupt each release once and
+check that the retry neither polls input again nor spends stock twice.
+Exercise each direction. A zero direction can hide a stale variant check.
+
+Collect input windows and the last live rows while verifying the trace
+digest. Compare the resulting row digest against an independent full scan
+on live, stopped and defeated runs. Use the observed action changes to
+choose when to vary the controls. Check the number of distinct outcomes
+before claiming that a new schedule saves simulation time.
+
 ## Verify two actors reacting to the same event
 
 Capture both identities and the last positive HP before the event.

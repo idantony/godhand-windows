@@ -9,7 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R103 twin fight on Windows CPU.** Two runs on `2e39535e` reproduced
+**R103 follow-up attacks.** Two Windows CPU runs on `78740e1f` reached
+tick 51,458 with both bosses still fighting. The shockwave hit one boss,
+who struck the other before hitting the wall. After the follow-up attacks
+the bosses had 412 and 331 HP and the player had 1 HP.
+[Replay details](docs/PROGRESS.md#twin-contact)
+
+**Earlier R103 route.** Two runs on `2e39535e` reproduced
 a shared shockwave and wall impact after eight defeats. At tick 51,254
 the player had 10 HP and the two opponents had 472 and 371 HP.
 Both were still fighting. [Replay details](docs/PROGRESS.md#twin-wall)
@@ -551,7 +557,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R103 双首领战。** `2e39535e` 的两次 Windows CPU 回放均在击败八名对手后，
+**R103 双首领战后续。** `78740e1f` 的两次 Windows CPU 回放都到了第 51,458 步。
+冲击波命中一名首领，他撞上同伴后又撞墙。玩家继续追击，两名首领分别剩 412 和
+331 点生命，玩家剩 1 点，战斗仍在进行。[回放详情](docs/PROGRESS.md#twin-contact)
+
+**较早的 R103 路线。** `2e39535e` 的两次 Windows CPU 回放均在击败八名对手后，
 用同一次冲击波把两名首领打到墙上。第 51,254 步结束时，玩家剩 10 点生命，
 两名首领分别剩 472 和 371 点，战斗尚未结束。[回放详情](docs/PROGRESS.md#twin-wall)
 
