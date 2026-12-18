@@ -13622,10 +13622,9 @@ static int boss_counter_strike_sample(const gh_actor_motion *m,const uint8_t *p,
     uint16_t count,flags;
     const uint8_t *interval=gh_twin_sample_intervals(m,p,1,&count,&flags);
     const unsigned frames=paired?61:43;
-    /* 22FC4C can finish before the counter binds. Its final SEQ10
-     * sample and clamped cursor both remain at frame 60. */
-    const int ended=paired&&m->sequence_time==60&&p[0x436]==1&&
-        word(p+0x430)==0x42700000u&&!(m->motion.flags&1u);
+    /* 22FC4C can finish at 60 or cross it from a fractional SEQ10
+     * sample. The counter still needs the motion that produced it. */
+    const int ended=interval&&paired&&gh_twin_terminal_sample(m,p,rank==5);
     if(!interval||m->motion.offset!=word(r+row)||
        m->sequence_offset!=word(r+row+(rank==5?8:4))||
        m->motion.frames!=frames||(!ended&&(p[0x436]||m->sequence_time>=frames-1)))return 0;
@@ -13674,7 +13673,8 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
             word(p+0x430)==bits(m->sequence_time+m->step_dt)&&completed_interval_sample(m,p,0);
     }
     if(thrust||half(p+0x3ac)==0x50)return boss_counter_strike_sample(m,p,rank,thrust);
-    if(p[0x436]&&!s->damage.cleared_amplification&&word(p+0x16d4)==0x08001400u&&
+    /* Between Take and this selector 2090C4 clears bit 400. */
+    if(p[0x436]&&!s->damage.cleared_amplification&&word(p+0x16d4)==0x08001000u&&
        gh_twin_combo_end(m,p,half(p+0x640)))return 1;
     /* 20D45C tests SEQ100 on the completed sample. After contact,
      * 21F658 may retain SEQ40/80 even though 800 and 100 have ended. */
@@ -13724,7 +13724,8 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
         /* 20D45C reads the completed sample at +41C. Before SEQ100
          * starts at 13, 1B24 carries 800 and 138 additionally carries
          * C0. At rank five the cursor may already have crossed 13. */
-        if(p[0x436]||m->motion.frames!=(stamp?96:78)||m->sequence_time>=m->motion.frames-1)return 0;
+        if(p[0x436]||m->motion.frames!=(stamp?96:78)||m->sequence_time>=m->motion.frames-1||
+           (stamp&&rank==5&&!(m->sequence_time+m->step_dt<=95)))return 0;
         if(half(p+0x3ac))
             return !(half(p+0x3ac)&0x12cu)&&completed_interval_with_mask(m,p,count,cleared);
         /* Recovery begins after all overlapping flags have cleared. */

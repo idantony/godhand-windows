@@ -490,7 +490,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,45,57,30};
  /* Keep each post-windup setup in its own four-case group. The final
   * evade strikes use Give18. The last Give12 interrupts a rear evade. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, SWEEP_PRESSURE, GRAB_WINDUP, PAIRED_STRIDE, IDLE_EVADE, SPECIAL_PRESSURE, PARTNER_RESPONSE, COMBO_END, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, SWEEP_PRESSURE, GRAB_WINDUP, PAIRED_STRIDE, IDLE_EVADE, SPECIAL_PRESSURE, PARTNER_RESPONSE, COMBO_END, THRUST_FAST_END, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
@@ -515,7 +515,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int guard=group==GUARD_HIT,idle=(pass<4&&!stamp)||idle_evade;
   if(guard&&trial!=1&&trial!=3)continue;
   const int held_timer=rear&&trial==2;
-  const int clamped=group==THRUST_CLAMP;
+  const int fast_end=group==THRUST_FAST_END;
+  if(fast_end&&(!stamp||trial!=3))continue;
+  const int clamped=group==THRUST_CLAMP||fast_end;
   const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY||clamped;
   const int recoil=group==RECOIL||(pass<4&&stamp);
   const int sidestep=group==STEP||group==EVADE_STEP;
@@ -716,9 +718,14 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    const unsigned pair=sweep?((rank_drop||rank==5)?0x1b30:0x1b38):0x1b40;
    /* 1B38 retains SEQ1 at 32 but has closed it at 60.
     * 1B30 has the equivalent transition between 29 and 44. */
+   float last=60;
+   if(fast_end){
+    const uint32_t captured=0x426b3339u;
+    memcpy(&last,&captured,4);
+   }
    const float sample=pressure_sweep?(trial==3?(stamp?44:29):(stamp?60:32)):
     rank_drop?27:sweep?(trial==3?(stamp?27:26):trial==2?35:trial?28:30):
-    clamped?60:late?thrust_samples[trial]:trial==1?1:trial==2?8:17;
+    clamped?last:late?thrust_samples[trial]:trial==1?1:trial==2?8:17;
    memcpy(p+0x2f4,&(uint32_t){0x1700},4);memcpy(p+0x54a,&(uint16_t){late?585:405},2);
    memcpy(p+0x16d4,&(uint32_t){0x08001400},4);p[0x186a]=2;
    if(!pressure_sweep&&sweep&&trial==1){m->b.sound=boss70_sweep_cue;m->b.sound_context=live.model;}
@@ -957,6 +964,30 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    !move.damage.reacted&&move.damage.phase==5&&move.damage.effect==0x12&&word(p+0x2f4)==0x7000&&
    !gh_game_mt_next_0030f348(&expected,&counter)&&!memcmp(&expected,&init->random,sizeof(expected)));
   CHECK(move.damage.cleared_amplification==repeat);
+  if(combo_end||fast_end){
+   /* This fixture resumes at the selector after 2090C4. Apply its
+    * status mask before checking the retained counter input. */
+   CHECK(word(p+0x16d4)==0x08001400u);
+   memcpy(p+0x16d4,&(uint32_t){word(p+0x16d4)&0xffb1dbbbu},4);
+   const gh_actor_motion issued=*m;
+   for(unsigned bad=0;bad<(combo_end?5u:4u);bad++){
+    gh_enemy202_move reject=move;
+    if(!bad)m->step_dt=0;
+    if(bad==1)p[0x430]^=1;
+    if(bad==2)p[0x436]=0;
+    if(bad==3){m->sequence_time-=1;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==4)p[0x16d5]^=4;
+    const gh_actor_motion_status rejected=gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size);
+    if(!rejected||reject.frontier!=0x23e6b0)
+     fprintf(stderr,"terminal case%u trial%u bad%u pc%08X\n",group,trial,bad,reject.frontier);
+    CHECK(rejected&&reject.frontier==0x23e6b0&&!reject.substate67_stage&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+    *m=issued;memcpy(p+0x41c,&m->sequence_time,4);
+    if(bad==1)p[0x430]^=1;
+    if(bad==2)p[0x436]=1;
+    if(bad==4)p[0x16d5]^=4;
+   }
+  }
   if(repeat){
    gh_enemy202_move reject=move;
    reject.damage.cleared_amplification=0;
