@@ -18,6 +18,21 @@ Check world and composite hashes separately, then inspect selected
 frames around the event. Keep later CPU-only input and audible review
 outside the graphics claim.
 
+## Compare hits across dispatch sites
+
+Decode the subtraction, range check and branch delay slot separately
+at every table. Label in-range entries that point to a default routine
+separately from bounds misses. Compare energy, amplification, damage,
+recovery time and reaction before reusing logic. Exercise different
+base indices in a synthetic test, then verify the actual ELF. A shared
+destination alone does not establish which call path ran.
+
+For airborne actions retain the issued motion, owner, mirror and resource
+through the final sample. A floor ray can update the phase before the
+airborne step. A recovery decision can also change the state before
+effects and pitch consume the last landing pose. Test both transitions
+with mismatched motion rows and a repeated callback.
+
 ## Keep action identity across a cancellation
 
 An input call can replace the action and direction before the old action

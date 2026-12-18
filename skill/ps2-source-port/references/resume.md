@@ -1,5 +1,35 @@
 # God Hand — active native source-port checkpoint
 
+## Twin radial launch and recovery, 2026-12-18
+
+The latest full check is 54dd768e. Use source3469, windows3469 and
+milestone3469.json. The CPU executable archived under cpu3471 was
+built from source3469 and matches its startup-cpu-qa target. In the
+private room-controls directory run verify_twin_branch.py 3472 3469
+3474 and verify_twin_branch.py 3473 3469. Both replay from New Game
+with no memory card. The first reproduces ha3470 and sx3474, the
+second reproduces the earlier route through tick 51904.
+
+Command 3 at 60 HP produces the Give1C hit at 50436. EM15 goes from
+521 to 431 HP, lands at 50479, selects a flip at 50508 and returns to
+idle at 50531. The input ends at 50673 at 46 HP against 574 and 431.
+Continuing to mash kicks leads to a KO in ha3468. On the longer route
+the bosses have 388 and 295 HP at 51904 with 1 HP left to the player.
+In ha3476, interrupting the kick just after 8133 still permits the
+grab at 8178. Change an earlier missed attack to alter the approach.
+Use street3475 only to inspect windows and street3467 to confirm the
+pad route without code overlays. No new device replay covers the
+radial launch yet.
+
+For a new build freeze a clean head, keep the CPU executable beside
+its receipt with --keep-executable and reuse the canonical main
+and test-tools roots. Run the private build maintenance check before
+taking a writer lock. Check individual ELF dispatch starts with
+tools/audit-switch-table.py --give 0x1c,0x22,0x2a. The shared sample
+on the last airborne step still belongs to 5B8, including phases
+2 and 4. The landing motion 5C0 owns the ground pitch calculation
+even after selecting 1401.
+
 ## Twin kicks and radial Roulette contact, 2026-12-18
 
 The clean CPU baseline is 7da4cb0e. Check source3410, cpu3410,
