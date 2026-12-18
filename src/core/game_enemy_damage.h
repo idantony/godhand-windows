@@ -5,6 +5,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* 26ED68..26EE28, shared by threshold crossings and forced taunts.
+ * Retain the same request and phase through a pending attached cue. */
+gh_actor_motion_status gh_enemy_pressure_cues_0026ed68(gh_enemy_actor *,unsigned rank,
+    gh_motion_sound_request *,uint8_t *phase,uint32_t *frontier);
 /* The Take and its immediate direction check borrow the same Give source. */
 int gh_enemy_r102_om338_take(const gh_enemy_actor *,const gh_title_player_view *);
 /* Original stamp20 counter Heat gain uses the canonical R100 Heat owner. */

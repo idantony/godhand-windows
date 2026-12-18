@@ -5477,11 +5477,10 @@ static int r200_heavy_recoil_collateral(const gh_enemy202_hit_call *call,
         (call->phase||(half(target+0x2f4)==0x6b00&&target[0x2f6]==1&&!target[0x2f7]));
 }
 
-static gh_actor_motion_status enemy_receive_sound(gh_enemy202_hit_call *call,
+static gh_actor_motion_status emit_enemy_sound(gh_motion_sound_request *request,
     gh_enemy_actor *enemy, int16_t bank, uint16_t program, uint32_t *frontier)
 {
     const gh_actor_motion_bindings *b = &enemy->motion.motion.b;
-    gh_motion_sound_request *request = &call->pressure_sound;
     if (!b->sound || !b->model) return stop(frontier, 0x2cba48);
     if (!request->model) {
         *request = (gh_motion_sound_request){
@@ -5496,37 +5495,54 @@ static gh_actor_motion_status enemy_receive_sound(gh_enemy202_hit_call *call,
     return GH_ACTOR_MOTION_OK;
 }
 
+static gh_actor_motion_status enemy_receive_sound(gh_enemy202_hit_call *call,
+    gh_enemy_actor *enemy,int16_t bank,uint16_t program,uint32_t *frontier)
+{
+    return emit_enemy_sound(&call->pressure_sound,enemy,bank,program,frontier);
+}
+
 enum { PRESSURE_CORE_SOUND = 40, PRESSURE_LOCAL_SOUND };
 
 /* 26ED68 emits CORE F7 and then 1595F0(actor)+14 in the actor bank.
  * 445C10 selects 150 ticks for ranks 1/2, 300 for ranks 3..5.
  * A paused cue must finish before 26EE10 clears either counter. */
-static gh_actor_motion_status finish_pressure_0026ecd0(gh_enemy202_hit_call *call,
-    gh_enemy_actor *enemy,unsigned rank,unsigned resume,uint32_t *frontier)
+gh_actor_motion_status gh_enemy_pressure_cues_0026ed68(gh_enemy_actor *enemy,unsigned rank,
+    gh_motion_sound_request *pending,uint8_t *phase,uint32_t *frontier)
 {
     if(!enemy||!enemy->entry.object.view.bytes)return stop(frontier,0x26ecd0);
     uint8_t *p=enemy->entry.object.view.bytes;
-    const gh_motion_sound_request *pending=&call->pressure_sound;
-    const int local=call->phase==PRESSURE_LOCAL_SOUND;
+    if(!phase||!pending||(*phase&&*phase!=PRESSURE_CORE_SOUND&&*phase!=PRESSURE_LOCAL_SOUND))
+        return stop(frontier,0x26ed68);
+    if(!*phase)*phase=PRESSURE_CORE_SOUND;
+    const int local=*phase==PRESSURE_LOCAL_SOUND;
     if(pending->model&&(pending->model!=enemy->motion.motion.b.model||
        pending->actor!=&enemy->entry.object.view||pending->bank!=local||
        (uint16_t)pending->program!=(local?(uint16_t)(word(p+0x424)+0x14u):0xf7u)))
         return stop(frontier,0x2cba48);
-    if (call->phase == PRESSURE_CORE_SOUND) {
-        gh_actor_motion_status status = enemy_receive_sound(call, enemy, 0, 0xf7, frontier);
+    if (*phase == PRESSURE_CORE_SOUND) {
+        gh_actor_motion_status status = emit_enemy_sound(pending, enemy, 0, 0xf7, frontier);
         if (status) return status;
-        call->phase = PRESSURE_LOCAL_SOUND;
+        *phase = PRESSURE_LOCAL_SOUND;
     }
-    if (call->phase == PRESSURE_LOCAL_SOUND) {
+    if (*phase == PRESSURE_LOCAL_SOUND) {
         const uint16_t program = (uint16_t)(word(p + 0x424) + 0x14u); /* 1595F0 */
-        gh_actor_motion_status status = enemy_receive_sound(call, enemy, 1, program, frontier);
+        gh_actor_motion_status status = emit_enemy_sound(pending, enemy, 1, program, frontier);
         if (status) return status;
         put(p + 0x16ec, rank >= 3 && rank <= 5 ? 300u : 150u);
         put(p + 0x16e8, 0);
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) leaves the manager timer alone. */
-        call->phase = resume;
+        *phase = 0;
     }
     return GH_ACTOR_MOTION_OK;
+}
+
+static gh_actor_motion_status finish_pressure_0026ecd0(gh_enemy202_hit_call *call,
+    gh_enemy_actor *enemy,unsigned rank,unsigned resume,uint32_t *frontier)
+{
+    gh_actor_motion_status status=gh_enemy_pressure_cues_0026ed68(enemy,rank,
+        &call->pressure_sound,&call->phase,frontier);
+    if(!status)call->phase=(uint8_t)resume;
+    return status;
 }
 
 static int r200_catapult_contact(const gh_enemy_actor *enemy,const gh_hitarea_object *body,

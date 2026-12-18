@@ -113,6 +113,12 @@ typedef struct gh_player_frame_bindings {gh_game_title_player *player;gh_boot_wo
  /* Original2CBBA0 then clear Work AC/B0 bit400000. Handle0 clears flags only. */
  gh_player_devil_grab_stop roulette_stop_sound;
 } gh_player_frame_bindings;
+typedef struct {
+ uint64_t visited;
+ uint32_t handle;
+ gh_motion_sound_request request;
+ uint8_t cursor,phase,rank,accepted;
+} gh_player_taunt_scan;
 /* Native continuation only; all actual mutable fields live in borrowed owners.
  * Each source-prefix stage commits once. Error retry requires same bindings;
  * Legacy149EB8 errors latch until a fresh runtime to avoid prefix replay.
@@ -125,6 +131,7 @@ typedef struct {gh_player_frame_bindings b;uint32_t stage,frontier;uint8_t bound
  gh_player_opacity_call opacity_call;gh_game_player_frame_tail tail;gh_actor_finish_model_call finish_model;
  gh_player_walk_call walk;
  gh_player_run_call run;
+ gh_player_taunt_scan taunt;
  uint8_t enemy_focus_fallback,enemy_focus_previous,script_wait_phase;
  uint32_t frontier_line;
 } gh_game_player_frame;

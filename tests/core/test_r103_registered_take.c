@@ -1130,6 +1130,120 @@ static int check_twin_sample_bounds(const uint8_t *r,size_t n)
     return 0;
 }
 
+typedef struct {
+    const gh_enemy_actor *owner[2];
+    unsigned calls,first;
+} twin_taunt_audio;
+
+static gh_actor_motion_status twin_taunt_sound(void *opaque,const gh_motion_sound_request *cue,
+    uint32_t *handle,uint32_t *pc)
+{
+    twin_taunt_audio *audio=opaque;
+    const unsigned n=audio->calls,bank=(n/2)&1u;
+    if(!n)audio->first=cue->actor==&audio->owner[1]->entry.object.view;
+    const gh_enemy_actor *enemy=audio->owner[audio->first^(n>=4)];
+    CHECK(n<8&&cue->model==&enemy->entry.initialize.model.model&&cue->actor==&enemy->entry.object.view&&
+        cue->bank==(int)bank&&cue->program==(bank?0x14:0xf7)&&!cue->sequence_owner);
+    ++audio->calls;
+    if(!(n&1u)){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
+    *handle=1;*pc=0;
+    return GH_ACTOR_MOTION_OK;
+}
+
+/* Pause each cue separately on both sides of the manager traversal.
+ * A second eligible target must not double the reward at 114588. */
+static int registered_twin_taunt(gh_enemy_ems *owner,gh_game_init_state *init,gh_boot_work *work,
+    gh_game_scene_tables *actors,const uint8_t *elf,size_t elf_size)
+{
+    gh_game_title_player *actor[8]={0},player={0};
+    uint8_t raw[GH_TITLE_PLAYER_BYTES]={0},saved[2][0x1980],hp[8][2],heat[sizeof(init->heat)];
+    gh_actor_motion_bindings original[2];
+    gh_enemy_actor *enemy[2];
+    twin_taunt_audio audio={0};
+    CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+    memcpy(heat,init->heat,sizeof(heat));
+    for(unsigned i=0;i<8;++i){
+        CHECK(!gh_enemy_manager_get_00290868(init,i,&actor[i])&&actor[i]);
+        uint8_t *p=actor[i]->view.bytes;
+        memcpy(hp[i],p+0x54a,2);
+        if(i>=2){memset(p+0x54a,0,2);continue;}
+        uint32_t handle;gh_enemy_ems_live live={0};
+        CHECK(init->enemy_r103_boss[i]==actor[i]&&actor[i]->view.size>=sizeof(saved[i])&&
+            !gh_enemy_ems_handle_for_actor(owner,actor[i],&handle)&&
+            !gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+        memcpy(saved[i],p,sizeof(saved[i]));
+        enemy[i]=live.enemy202;audio.owner[i]=enemy[i];
+        gh_actor_motion_bindings *motion=&enemy[i]->motion.motion.b;
+        original[i]=*motion;
+        motion->sound=twin_taunt_sound;motion->sound_context=&audio;
+    }
+    for(unsigned trial=0;trial<6;++trial){
+        uint8_t data[GH_CORE_SAVE_BYTES]={0};
+        const int high=trial==1;
+        data[0x1f]=1;
+        memcpy(data+0x1c,&(uint16_t){high?4100:0},2);
+        memset(init->heat,0,sizeof(init->heat));
+        memcpy(init->heat,&(float){120},4);
+        memcpy(raw+0x2f4,&(uint32_t){0x10a00},4);
+        memcpy(raw+0x3ac,&(uint16_t){1},2);
+        memcpy(raw+0x568,&(uint16_t){1},2);
+        memcpy(player.view.alias_f0,(float[]){9,0,-104},12);
+        memcpy(raw+0x104,&(float){0},4);
+        for(unsigned i=0;i<2;++i){
+            uint8_t *p=actor[i]->view.bytes;
+            memcpy(p,saved[i],sizeof(saved[i]));
+            memcpy(p+0x54a,&(uint16_t){100},2);
+            memcpy(actor[i]->view.alias_f0,(float[]){9,0,-102+(float)i},12);
+            memset(p+0x16c0,0,4);
+            memcpy(p+0x16d0,&(uint32_t){trial==2&&i==1?0x40000u:0},4);
+            memcpy(p+0x16ec,&(uint32_t){7},4);
+            memcpy(p+0x16e8,&(uint32_t){11},4);
+            memcpy(p+0x16dc,&(uint32_t){17},4);
+            if(trial==3)memcpy(actor[i]->view.alias_f0+8,&(float){-106},4);
+            if(trial==4)memcpy(actor[i]->view.alias_f0+4,&(float){3},4);
+            if(trial==5)memcpy(actor[i]->view.alias_f0+8,&(float){-88},4);
+        }
+        audio.calls=0;
+        const unsigned eligible=trial<2?2:trial==2?1:0;
+        gh_player_frame_bindings b={.player=&player,.work=work,.init=init,.enemies=owner,
+            .actors=actors,.elf=elf,.elf_bytes=elf_size,.save={data,sizeof(data)}};
+        gh_game_player_frame frame={.b=b,.bound=1,.stage=15,.state_entry=0x114460,.hurt_phase=5};
+        for(unsigned n=0;n<2*eligible;++n){
+            CHECK(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_CALLEE&&
+                frame.frontier==0x2cba48&&audio.calls==2*n+1&&!raw[0x568]&&!word(init->heat+4));
+            const unsigned stamp=audio.first^(n>=2);
+            CHECK(word(actor[stamp]->view.bytes+0x16ec)==7);
+            if(n==1){
+                init->enemy_r103_boss[stamp]=NULL;
+                CHECK(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+                    frame.frontier==0x291cd8&&audio.calls==3);
+                init->enemy_r103_boss[stamp]=actor[stamp];
+            }
+        }
+        /* The input service is deliberately absent after the reward. */
+        for(unsigned retry=0;retry<2;++retry){
+            CHECK(gh_game_player_frame_00108ab0(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&
+                frame.frontier==0x123938&&audio.calls==4*eligible&&!raw[0x568]);
+            CHECK(word(init->heat+4)==(eligible?(high?0x40c00000u:0x41400000u):0)&&
+                (word(data+0x1c)&65535)==(high?4100:eligible?375:0));
+        }
+        for(unsigned i=0;i<2;++i){
+            const uint8_t *p=actor[i]->view.bytes;
+            CHECK(word(p+0x16ec)==(i<eligible?(high?300u:150u):7u)&&
+                word(p+0x16e8)==(i<eligible?0u:11u)&&word(p+0x16dc)==(i<eligible?0u:17u));
+        }
+    }
+    for(unsigned i=0;i<8;++i){
+        if(i<2){
+            enemy[i]->motion.motion.b=original[i];
+            memcpy(actor[i]->view.bytes,saved[i],sizeof(saved[i]));
+        }else memcpy(actor[i]->view.bytes+0x54a,hp[i],2);
+    }
+    memcpy(init->heat,heat,sizeof(heat));
+    puts("PASS R103 paired taunt, per-owner cue retries, rank timers and a single PL00 award");
+    return 0;
+}
+
 int main(int argc,char **argv)
 {
     CHECK(argc==2);
@@ -1255,6 +1369,7 @@ int main(int argc,char **argv)
     gh_scene_placement_status result=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&bindings,&frontier,&detail);
     if(result)fprintf(stderr,"spawn status%d frontier%08x detail%d row%u\n",result,frontier,detail,prefix.spawn_cursor);
     CHECK(!result&&owner);
+    CHECK(!registered_twin_taunt(owner,init,&work,&actors,elf,elf_size));
     for(unsigned stamp=0;stamp<2;++stamp)
         CHECK(!registered_boss_rear(owner,init,&work,elf,elf_size,stamp));
     gh_effect_create_bindings deflect_effects={

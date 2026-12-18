@@ -17,6 +17,7 @@
 #include "game_player_root_delta.h"
 #include "game_player_post_init.h"
 #include "game_enemy_ems.h"
+#include "game_enemy_damage.h"
 #include "game_enemy_row2.h"
 #include "native_player_take_summary.h"
 #include <string.h>
@@ -1123,21 +1124,29 @@ static gh_player_frame_status hurt_rise_0011b280(gh_game_player_frame *s)
 
 /* The Take ledger already owns the scaled power. The boss manager and EMS
  * must still identify the same attacker used by the collision producer. */
-static int registered_arena_boss_source(const gh_player_frame_bindings *b,
-    const gh_title_player_view *source, unsigned stamp)
+static gh_enemy_actor *registered_arena_boss(const gh_player_frame_bindings *b,
+    const gh_title_player_view *source, unsigned stamp,uint32_t *id)
 {
-    if (!b->init || !b->enemies || b->work->room != 0x103 || stamp >= 2) return 0;
+    if (!b->init || !b->enemies || b->work->room != 0x103 || stamp >= 2) return NULL;
     const gh_game_title_player *boss = b->init->enemy_r103_boss[stamp];
     uint32_t handle;
     if (!boss || &boss->view != source ||
-        gh_enemy_ems_handle_for_actor(b->enemies, boss, &handle) || !handle) return 0;
+        gh_enemy_ems_handle_for_actor(b->enemies, boss, &handle) || !handle) return NULL;
     gh_enemy_ems_live live;
     if (gh_enemy_ems_live_at(b->enemies, handle, &live) || live.actor != boss ||
-        !gh_enemy_entry_model_is_registered(live.model)) return 0;
+        !live.enemy202 || !gh_enemy_entry_model_is_registered(live.model) ||
+        live.model->enemy_entry != &live.enemy202->entry) return NULL;
     const gh_enemy_entry *entry = live.model->enemy_entry;
+    if (id) *id = handle;
     return entry->b.init == b->init && entry->b.work == b->work &&
         entry->request.entry_number == stamp &&
-        gh_enemy204_is_r103_entry(&entry->request, b->work->room);
+        gh_enemy204_is_r103_entry(&entry->request, b->work->room) ? live.enemy202 : NULL;
+}
+
+static int registered_arena_boss_source(const gh_player_frame_bindings *b,
+    const gh_title_player_view *source, unsigned stamp)
+{
+    return registered_arena_boss(b,source,stamp,NULL)!=NULL;
 }
 
 static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_player_frame_bindings*b=&s->b;uint8_t*p=b->player->view.bytes;uint32_t pc=0;
@@ -4666,21 +4675,16 @@ static gh_player_frame_status interact_00115310(gh_game_player_frame *s)
 
 /* 291B90 only sees the single authored stamp-zero enemy in R104.
  * 447A8C dispatches 26F200 before the caller awards Heat and rank input. */
-static gh_player_frame_status r104_taunt_nearby_00291b90(gh_game_player_frame *s, int *accepted)
+static gh_player_frame_status taunt_visible_0026f200(gh_game_player_frame *s,
+    const gh_game_title_player *enemy,int *accepted)
 {
-    const gh_player_frame_bindings *b = &s->b;
-    gh_game_title_player *enemy = NULL;
-    *accepted = 0;
-    if (gh_enemy_manager_get_00290868(b->init, 0, &enemy))
-        return fail(s, 0x291bd8, GH_PLAYER_FRAME_ARGUMENT);
-    if (!enemy) return GH_PLAYER_FRAME_OK;
-
+    const gh_player_frame_bindings *b=&s->b;
+    *accepted=0;
     const gh_title_player_view *view = &enemy->view;
     uint8_t *p = view->bytes;
     const gh_title_player_view *player = &b->player->view;
     if (!p || view->size < 0x16f0 || !view->alias_f0 || !player->alias_f0 ||
-        view->original_vtable214 != 0x4479c8 || half(p + 0x2fe) != 0x203 ||
-        w(p + 0x564) != 0x250)
+        view->original_vtable214 != 0x4479c8)
         return fail(s, 0x291cd8, GH_PLAYER_FRAME_UNSUPPORTED);
     if ((int16_t)half(p + 0x54a) <= 0) return GH_PLAYER_FRAME_OK;
 
@@ -4724,6 +4728,24 @@ static gh_player_frame_status r104_taunt_nearby_00291b90(gh_game_player_frame *s
     put(p + 0x16d0, hit == 1 ? flags & ~0x200000u : flags | 0x200000u);
     if (hit == 1 || (flags & 0x40000u)) return GH_PLAYER_FRAME_OK;
 
+    *accepted=1;
+    return GH_PLAYER_FRAME_OK;
+}
+
+static gh_player_frame_status r104_taunt_nearby_00291b90(gh_game_player_frame *s, int *accepted)
+{
+    const gh_player_frame_bindings *b = &s->b;
+    gh_game_title_player *enemy = NULL;
+    *accepted = 0;
+    if (gh_enemy_manager_get_00290868(b->init, 0, &enemy))
+        return fail(s, 0x291bd8, GH_PLAYER_FRAME_ARGUMENT);
+    if (!enemy) return GH_PLAYER_FRAME_OK;
+
+    uint8_t *p=enemy->view.bytes;
+    if(!p||enemy->view.size<0x16f0||half(p+0x2fe)!=0x203||w(p+0x564)!=0x250)
+        return fail(s,0x291cd8,GH_PLAYER_FRAME_UNSUPPORTED);
+    gh_player_frame_status status=taunt_visible_0026f200(s,enemy,accepted);
+    if(status||!*accepted)return status;
     unsigned rank;
     if (gh_core_save_game_level_001fa010(b->save, b->elf, b->elf_bytes, &rank))
         return fail(s, 0x1fa010, GH_PLAYER_FRAME_ARGUMENT);
@@ -4736,14 +4758,71 @@ static gh_player_frame_status r104_taunt_nearby_00291b90(gh_game_player_frame *s
     return GH_PLAYER_FRAME_OK;
 }
 
+/* 291BEC iterates the manager chain. 291CD8 dispatches the callback
+ * before 291CE8 compares distances, so each visible enemy receives the
+ * forced pressure cues. Only the final non-null result rewards PL00. */
+static gh_player_frame_status twin_taunt_00291b90(gh_game_player_frame *s,int *accepted)
+{
+    const gh_player_frame_bindings *b=&s->b;
+    gh_player_taunt_scan *scan=&s->taunt;
+    gh_game_init_state *init=b->init;
+    *accepted=0;
+    if(!scan->visited&&!scan->phase){
+        if(!init->enemy_top)return GH_PLAYER_FRAME_OK;
+        unsigned first=0;
+        while(first<64&&init->enemy_top!=init->enemies+first*20)++first;
+        if(first==64)return fail(s,0x291bd8,GH_PLAYER_FRAME_ARGUMENT);
+        scan->cursor=(uint8_t)first;
+    }
+    while(scan->cursor!=UINT8_MAX){
+        unsigned i=scan->cursor;
+        if(i>=64||(scan->visited&(UINT64_C(1)<<i))||init->enemies[20*i+16]!=1)
+            return fail(s,0x291bec,GH_PLAYER_FRAME_ARGUMENT);
+        const gh_game_title_player *actor=init->enemy_actors[i];
+        if(!actor||!actor->view.bytes||actor->view.size<0x54c)
+            return fail(s,0x291bf8,GH_PLAYER_FRAME_ARGUMENT);
+        const uint8_t *a=actor->view.bytes;
+        if(scan->phase||(half(a+0x2fe)>=0x200&&half(a+0x2fe)<0x280&&(int16_t)half(a+0x54a)>0)){
+            uint32_t handle=0,pc=0;
+            if(actor->view.size<0x16f0||w(a+0x214)!=0x4479c8)
+                return fail(s,0x291cd8,GH_PLAYER_FRAME_UNSUPPORTED);
+            gh_enemy_actor *enemy=registered_arena_boss(b,&actor->view,half(a+0x640),&handle);
+            if(!enemy||(scan->phase&&handle!=scan->handle)||
+               enemy->motion.motion.b.model!=&enemy->entry.initialize.model.model)
+                return fail(s,0x291cd8,GH_PLAYER_FRAME_UNSUPPORTED);
+            int visible=1;
+            if(!scan->phase){
+                gh_player_frame_status status=taunt_visible_0026f200(s,actor,&visible);
+                if(status)return status;
+            }
+            if(visible){
+                if(!scan->phase){
+                    unsigned rank;
+                    if(gh_core_save_game_level_001fa010(b->save,b->elf,b->elf_bytes,&rank))
+                        return fail(s,0x1fa010,GH_PLAYER_FRAME_ARGUMENT);
+                    scan->rank=(uint8_t)rank;
+                    scan->handle=handle;
+                }
+                if(gh_enemy_pressure_cues_0026ed68(enemy,scan->rank,&scan->request,&scan->phase,&pc))
+                    return fail(s,pc?pc:0x26ed68,GH_PLAYER_FRAME_CALLEE);
+                scan->accepted=scan->rank;
+            }
+        }
+        scan->visited|=UINT64_C(1)<<i;
+        scan->cursor=init->enemy_next[i];
+    }
+    *accepted=scan->accepted;
+    return GH_PLAYER_FRAME_OK;
+}
+
 static gh_player_frame_status taunt_00114460(gh_game_player_frame *s)
 {
- enum {BIND=1,SAMPLE,ROTATE,TRANSLATE,MARKER,HEAT,RANK,INPUT};
+ enum {BIND=1,SAMPLE,ROTATE,TRANSLATE,MARKER,HEAT,RANK,INPUT,SCAN};
  const gh_player_frame_bindings *b=&s->b;
  gh_title_player_view *actor=&b->player->view;
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
- if(b->work->room!=0x104)return fail(s,0x114460,GH_PLAYER_FRAME_UNSUPPORTED);
+ if(b->work->room!=0x104&&b->work->room!=0x103)return fail(s,0x114460,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
   if(p[0x2f6]){
    s->hurt_phase=p[0x2f6]==1?SAMPLE:INPUT;
@@ -4793,13 +4872,18 @@ static gh_player_frame_status taunt_00114460(gh_game_player_frame *s)
  if(s->hurt_phase==MARKER){
   s->hurt_phase=INPUT;
   if((half(p+0x3ac)&1u)&&half(p+0x568)){
-   int rank;
-   const gh_player_frame_status status=r104_taunt_nearby_00291b90(s,&rank);
-   if(status){s->hurt_phase=MARKER;return status;}
    sh(p+0x568,0);
-   s->pending_damage=rank;
-   if(rank)s->hurt_phase=HEAT;
+   s->taunt=(gh_player_taunt_scan){0};
+   s->hurt_phase=SCAN;
   }
+ }
+ if(s->hurt_phase==SCAN){
+  int rank;
+  const gh_player_frame_status status=b->work->room==0x103?
+      twin_taunt_00291b90(s,&rank):r104_taunt_nearby_00291b90(s,&rank);
+  if(status)return status;
+  s->pending_damage=rank;
+  s->hurt_phase=rank?HEAT:INPUT;
  }
  if(s->hurt_phase==HEAT){
   if(gh_game_heat_gain_002a9978(b->init,b->work,b->save,s->pending_damage==5?6.0f:12.0f,&pc))

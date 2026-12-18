@@ -4719,19 +4719,23 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const uint8_t *player=candidate->model&&candidate->model->root.size>=0x5ec?
     candidate->model->root.bytes:NULL;
  const uint32_t skill=player?w(player+0x5e8):UINT32_MAX;
- /* The original Square combo and R104 grab escape share PL00 row 4. */
- /* PL00/SYS rows 1E–20 are the original CORE E6 taunt cue group. */
+ /* PL00 230 requests CORE E6. The alternate taunt 8A0 requests DA,
+  * which resolves to PL00 12 with sample 11 at offset zero. */
  static const uint32_t taunt_sample_offsets[]={0x14f40u,0x16ef0u,0x1390u};
- const int taunt_voice=adsr2==0x5fcb&&bank==3&&program>=0x1e&&program<=0x20&&
-    candidate->source_owner&&candidate->requested_bank==0&&candidate->requested_program==0xe6&&
-    candidate->part_index==-1&&player&&candidate->model->work&&candidate->model->work->room==0x104&&
+ const int taunt_da=candidate->requested_program==0xda&&program==0x12;
+ const int taunt_e6=candidate->requested_program==0xe6&&program>=0x1e&&program<=0x20;
+ const int taunt_voice=adsr2==0x5fcb&&bank==3&&(taunt_da||taunt_e6)&&
+    candidate->source_owner&&candidate->requested_bank==0&&candidate->part_index==-1&&
+    player&&candidate->model->work&&(candidate->model->work->room==0x103||candidate->model->work->room==0x104)&&
     candidate->model->root.original_vtable214==0x41d220&&h(player+0x2fe)==0x100&&
     w(player+0x2f4)==0x00010a00u&&w(p)==(((uint32_t)program<<16)|3u)&&
-    w(p+4)==(0x000f001au+(uint32_t)(program-0x1e))&&w(p+8)==0x50&&w(p+12)==0x00210000u&&
-    w(p+16)==(program==0x20?0x007f007fu:0x00780078u)&&w(p+20)==0x005a0040u&&!w(p+24)&&
+    w(p+4)==(taunt_da?0x000f0011u:0x000f001au+(uint32_t)(program-0x1e))&&
+    w(p+8)==(taunt_da?0x55u:0x50u)&&w(p+12)==0x00210000u&&
+    w(p+16)==(taunt_da||program==0x20?0x007f007fu:0x00780078u)&&w(p+20)==0x005a0040u&&!w(p+24)&&
     w(p+28)==0x00ff0000u&&w(p+32)==(program==0x1e?0x205u:5u)&&!w(p+36)&&
-    w(p+40)==0xffffu&&!w(p+44)&&w(descriptor.data)==taunt_sample_offsets[program-0x1e]&&
+    w(p+40)==0xffffu&&!w(p+44)&&w(descriptor.data)==(taunt_da?0u:taunt_sample_offsets[program-0x1e])&&
     w(descriptor.data+4)==11025;
+ /* The original Square combo and R104 grab escape share PL00 row 4. */
  const int player_cc=adsr2==0x5fcb&&candidate->source_owner&&bank==3&&program==4&&
     candidate->requested_bank==0&&candidate->requested_program==0xcc&&candidate->part_index==-1&&
     ((candidate->sequence_player_cc&&w(p)==0x00040003u)||
