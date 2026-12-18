@@ -13938,7 +13938,11 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
     /* 43B530 and 43B534 share the fixed 23E7F0 C1. Neither draws
      * at 23E790. MD4 can counter a second kick during either front row. */
     const int md4=!released&&unarmed_md4_counter_owner(s,p);
-    const int fixed=(md4||registered_md1_walk_owner(s,p,0)||arena_unarmed_pair_owner(s,p,1))&&
+    /* 43B534 selects the fixed 3AC row even with the OM361 attached.
+     * The held object still changes the exit at 23EFA0. */
+    const int attached=actor->size>=0x1898&&enemy->timers.held&&registered_md1_recovery(s,p)&&registered_md1_attached(&enemy->entry,&enemy->timers)&&
+        registered_own_motion_resource(s)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17b4)==12;
+    const int fixed=(md4||attached||registered_md1_walk_owner(s,p,0)||arena_unarmed_pair_owner(s,p,1))&&
         positive_hp(p)&&p[0x17c3]<=1&&
         ((half(p+0x2f4)==0x7000&&p[0x2f6]<=1)||
          (s->substate67_stage&&(word(p+0x2f4)==0x1500||word(p+0x2f4)==0x1600)));
@@ -13946,13 +13950,13 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         const int binding=s->substate67_stage==BIND&&s->substate67_motion.active;
         const int entering=word(p+0x2f4)==0x7000&&(!s->substate67_stage||s->substate67_stage==OPEN);
         /* Only validate the previous C1 until the new bind starts. */
-        if(!binding&&(entering?(md4?!gh_enemy_md4_interrupted_sample(enemy):
+        if(!binding&&(entering?(attached?!gh_enemy_em03_opening_counter(enemy):md4?!gh_enemy_md4_interrupted_sample(enemy):
             (!bound_unarmed_melee_pair(s)&&!bound_md1_front_pair(s,p)&&!md1_recovery_counter(s,p))):
             (!completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])||!bound_recovery_row(s,0x3ac))))
             return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
     if((!r100_at2_enemy(work,p)&&!r100_at3_enemy(work,p)&&!opening_em03&&!north&&!registered_counter&&!released&&!fixed)||p[0x2f7]||
-       word(p+0x6ec)||(!armed&&gh_enemy_timers_weapon_kind(&enemy->timers)))
+       word(p+0x6ec)||(!armed&&!(attached&&fixed)&&gh_enemy_timers_weapon_kind(&enemy->timers)))
         return stop(s,0x23e6b0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(registered_counter){
         const gh_actor_motion_bindings *b=&motion->b;
@@ -14083,8 +14087,9 @@ static gh_actor_motion_status advance_wave_counter_0023e6b0(gh_enemy202_move *s,
         const int follow_up=rank==5||!(draw&3u);
         /* 23EFA0 sends armed actors directly to 47. Both 16 and
          * 47 return at 23EFF8, skipping this tick's root/Give tail. */
-        enemy_decision(p,0,follow_up?0x16:armed?0x47:0x15,0);
-        s->substate67_stage=follow_up||armed?5:ROTATE;
+        const int weapon_exit=armed||attached;
+        enemy_decision(p,0,follow_up?0x16:weapon_exit?0x47:0x15,0);
+        s->substate67_stage=follow_up||weapon_exit?5:ROTATE;
     }
     if(s->substate67_stage==ROTATE){
         if(gh_player_root_rotation_0014f9f0(actor,work,GH_STATIC_BINARY32_REFERENCE,&pc))

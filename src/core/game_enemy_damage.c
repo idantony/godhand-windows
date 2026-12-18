@@ -3075,8 +3075,44 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
     (word(p+0x16d0)==0x04200002u&&!half(p+0x3ac)))&&attached_front_sample(enemy,p,effect==0x12);
 }
 
+/* The first 21FD50 strike binds 4C0 with blend 5. The end marker
+ * advances phase 3 to 4 before 20A178, while 222090 has yet to bind
+ * 4CC. The timer pass can clear the attack bit after the debit. */
+static int attached_combo_opening(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned state=word(p+0x2f4),status=word(p+0x16d4);
+ const int incoming=state==0x31600||state==0x41600;
+ if(enemy->entry.request.dependency_kind!=0x203||word(p+0x16d0)!=0x04200002u||
+    !gh_enemy_timers_held_weapon(&enemy->timers)||
+    !registered_default_contact_profile(enemy,p,0x12,1)||
+    !registered_reaction_invocation(&enemy->entry,m,2)||!gh_enemy_entry_model_has_registered_resource(m->b.model)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    (status!=0x08000400u&&(incoming||status!=0x08000000u)))return 0;
+ if(incoming){
+    if(state==0x41600){
+       if(p[0x436]!=1||number(p+0x430)!=m->motion.frames-1||
+          m->sequence_time>number(p+0x430)||m->sequence_time<number(p+0x430)-1)return 0;
+    }else if(p[0x436])return 0;
+ }else{
+    const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
+    if((state!=0x101&&state!=0x7000)||!hp||prior>half(p+0x548)||word(p+0x17b4)!=12||
+       prior!=hp+(state==0x101?12u:0u))return 0;
+ }
+ return arena_motion_sample_pair(m,p,0x4c0,0x4c4,5,m->flags,0,0)||
+        arena_motion_sample_pair(m,p,0x4c0,0x4c8,5,m->flags,0,0);
+}
+
+int gh_enemy_em03_opening_counter(const gh_enemy_actor *enemy)
+{
+ if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x17ce)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return word(p+0x2f4)==0x7000&&word(p+0x16d4)==0x08000000u&&attached_combo_opening(enemy,p);
+}
+
 static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
 {
+ if(enemy->motion.motion.blend_frames==5&&attached_combo_opening(enemy,p))return 1;
  /* An active 474/4A4 can publish SEQ900. 20A4CC doubles Give12 and
   * 20BF04 selects 0701. The dispatcher clears status 400 before Move. */
  const unsigned state=word(p+0x2f4);
@@ -8628,6 +8664,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int heat_retake=canonical_triangle&&dependency==0x200&&body->state->heat[0x10];
     const int attached=canonical_triangle&&dependency==0x203&&enemy->timers.held;
     const int finishing_swing=attached&&(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600);
+    const int combo_opening=attached&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x41600);
     const int attached_swing=attached&&word(p+0x2f4)==0x14700;
     const int amplified_swing=attached_swing&&half(p+0x3ac)==0x900;
     const int pending_combo=finishing_swing&&word(p+0x16d4)==0x08000400u;
@@ -8647,7 +8684,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int high_rank=rank>=3&&rank<=5;
     const int high_ground=high_rank&&attached_ground;
     const int high_air=high_rank&&attached_airborne;
-    const int attached_pressure=attached_step||attached_swing||attached_airborne||attached_ground||pending_combo||
+    const int combo_pressure=high_rank&&(combo_opening||finishing_swing);
+    const int attached_pressure=combo_pressure||attached_step||attached_swing||attached_airborne||attached_ground||pending_combo||
         (attached_hurt&&word(p+0x16d0)==0x04000002u);
     const int attached_fall=attached&&(word(p+0x2f4)==0x10701u||attached_ground);
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
@@ -8664,15 +8702,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int fall_finish=high_air&&last_kick;
     if(attached&&word(p+0x2f4)==0x0701u&&
        (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2&&
-         !high_ground&&!(rank==3&&half(p+0x3ac)==0x900&&word(p+0x17b4)==24))))
+         !high_ground&&!(half(p+0x3ac)==0x900&&word(p+0x17b4)==24&&
+             (rank==3||(high_rank&&registered_em03_combo_sample(&enemy->entry,&enemy->motion.motion,p,0)))))))
         return stop(frontier,0x20a178);
     if(attached_guard&&(rank!=1||(call->phase&&call->effect!=effect)||
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
         return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!(rank==3&&attached_pressure)&&!high_ground&&!high_air&&
+       ((rank!=2&&!combo_pressure&&!(rank==3&&attached_pressure)&&!high_ground&&!high_air&&
          !(rank==1&&(heat_retake||finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
-        (!finishing_swing&&!attached_step&&p[0x2f6]!=1&&!(heat_retake&&!word(p+0x2f4)))||
+        (!finishing_swing&&!combo_opening&&!attached_step&&p[0x2f6]!=1&&!(heat_retake&&!word(p+0x2f4)))||
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
