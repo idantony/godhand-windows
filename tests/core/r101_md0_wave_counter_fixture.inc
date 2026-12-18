@@ -1928,14 +1928,15 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
 /* R101 return: the same registered EM00 actor counters after 24DA80
  * or while closing a 235338 grab. Keep the live EMS and real MD0. */
 static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
- gh_boot_work *work,const uint8_t *elf,size_t elf_bytes)
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,unsigned stamp)
 {
+ const int side=stamp==23;
  unsigned physical=0;
- while(physical<room->active[8]&&room->active[12+physical*24+0x13]!=12)++physical;
+ while(physical<room->active[8]&&room->active[12+physical*24+0x13]!=stamp)++physical;
  C(physical<room->active[8]);uint8_t *row=room->active+12+physical*24;
  const uint8_t enabled=row[11];row[11]&=0x7f;
  uint32_t pc=0,handle=0;gh_enemy_ems_set_call set={0};gh_game_title_player *actor=NULL;
- C(!gh_enemy_ems_set_002952d0(owner,&set,12,&actor,&pc)&&actor);
+ C(!gh_enemy_ems_set_002952d0(owner,&set,stamp,&actor,&pc)&&actor);
  row[11]=enabled;
  gh_enemy_ems_live live={0};
  C(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&
@@ -1944,9 +1945,10 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  const gh_object_view r=entry->resource;
  uint8_t *p=actor->view.bytes;
  C(entry->initialize.model.occurrence==0&&gh_enemy_entry_model_is_default_counter(live.model)&&
-   word(p+0x564)==0x200&&p[0x1650]==4&&r.file_extent>0x518);
+   word(p+0x564)==0x200&&p[0x1650]==(side?6:4)&&r.file_extent>0x5f0);
  gh_actor_motion *m=&enemy->motion.motion;const gh_actor_motion original=*m;
  const gh_actor_motion *owner_motion=live.model->motion_owner;
+ const gh_motion_ik_globals *previous_blend=live.model->blend_globals;
  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player={0};
  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
@@ -1962,6 +1964,52 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));memcpy(heat,init->heat,sizeof(heat));
  gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*old=*source;
  uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t old_score=word(score);
+ if(side){
+  /* The same 230F20 leader takes Give12 on both sides of SEQ100.
+   * A second contact during 253DE8 uses the already bound 5E0. */
+  for(unsigned trial=0;trial<3;trial++){
+   const int falling=trial==2;
+   const unsigned row=falling?0x5e0:0x1b8,hp=falling?50:74,power=trial==1?24:12;
+   memcpy(p,saved,actor->view.size);memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+   memcpy(score,&(uint16_t){4000},2);*source=&player;
+   put(body->bytes+0x40,0);put(body->bytes+0x44,0x0012000a);put(body->bytes+0x4c,12);put(body->bytes+0x60,3);
+   put(p+0x2f4,falling?0x10701:0x14200);put(p+0x548,hp<<16|74);put(p+0x54c,0);
+   put(p+0x16d0,falling?0x24201002:0x24200002);put(p+0x16d4,0x08000000);
+   put(p+0x17cc,0);put(p+0x1740,0);put(p+0x1734,0);p[0x17c3]=0;
+   put(p+0x760,0x3f800000);put(p+0x5a8,0x3f800000);put(p+0x104,0);memset(actor->view.alias_f0,0,12);
+   turn_release_probe release={0};
+   const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
+     .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
+   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row),word(r.bytes+row+4),
+     0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);
+   put(p+0x430,falling?0x40000000:trial?0x41b80000:0x41980000);
+   C(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+     (word(p+0x3ac)&65535)==(falling?4u:trial?0x920u:0x820u));
+   gh_game_mt expected;uint32_t draw;gh_game_mt_seed_0030f2b0(&expected,1);
+   init->random=expected;
+   if(power==12)C(!gh_game_mt_next_0030f348(&expected,&draw)&&draw%6);
+   gh_enemy202_move move={.stage=2};
+   int result=gh_enemy202_hit_0020a178(&move.damage,enemy,&player,5,&pc);
+   if(result||move.damage.phase!=5||!move.damage.reacted)
+    fprintf(stderr,"side trial%u rc%d pc%X phase%u reaction%u hp%u saved%u power%u flags%X mode%u choice%u motion%u rng%u\n",
+     trial,result,pc,move.damage.phase,move.damage.reacted,word(p+0x548)>>16,word(p+0x17ac),word(p+0x17b4),
+     word(p+0x16d0),p[0x17bd],p[0x17b8],m->motion.frames,init->random.index);
+   C(!result&&move.damage.phase==5&&move.damage.reacted);
+   C(word(p+0x17ac)==hp&&word(p+0x17b4)==power&&word(p+0x548)>>16==hp-power&&
+      word(p+0x2f4)==(falling?0x10701u:0x701u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(!falling){
+    p[0x17b0]=14;memcpy(p+0x17ca,&(uint16_t){9},2);
+    C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+    put(p+0x17ac,hp-1);C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));put(p+0x17ac,hp);
+    m->original_call.candidate_offset++;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
+   }
+  }
+  puts("PASS R101 side arena 230F20 Give12, doubled damage and a second airborne Take");
+  goto restore_wave;
+ }
  for(unsigned test=0;test<8;test++){
   const unsigned approach=test>=6,grab=!approach&&(test&1),rank=test<2?2:test<4?3:5;
   memcpy(p,saved,actor->view.size);memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
@@ -2080,6 +2128,8 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
   }
  }
  puts("PASS R101 MD0 20D398 from 2E0/2E8, 6B and 50C to 23E6B0, C1 retry, 3AC/3B4, 1500/1600 and rank-five 138/140");
+restore_wave:
+ live.model->blend_globals=previous_blend;
  init->active_camera=previous_camera;init->camera=identity;
  put(score,old_score);*source=old;init->random=saved_mt;memcpy(init->heat,heat,sizeof(heat));memcpy(body->bytes,packet,sizeof(packet));
  memcpy(p,saved,actor->view.size);*m=original;live.model->motion_owner=owner_motion;free(saved);

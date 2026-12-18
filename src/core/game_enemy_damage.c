@@ -1628,6 +1628,23 @@ static int exchange_landed_sample(const gh_enemy_actor *enemy,const uint8_t *p)
 
 /* 230F20 keeps the leader on 1B8 while 2311A8 switches its
  * partner. During SEQ20 the same Take first tests 20DA18. */
+static int arena_leader_loss(const gh_enemy_actor *enemy,const gh_title_player_view *player,const uint8_t *p)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac),power=flags&0x100u?24u:12u;
+ const uint8_t *give=enemy->hitareas.units[0].bytes;
+ return (flags==0x820u||flags==0x920u)&&e->b.work&&e->b.work->room==0x101&&e->request.dependency_kind==0x200&&
+    e->request.appearance==6&&p[0x1650]==6&&!e->request.dependency_flags&&
+    gh_enemy202_is_room_supported_profile(&e->request,0x101)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+    !word(p+0x6ec)&&!p[0x17c3]&&!p[0x622]&&p[0x17b8]==1&&p[0x17bd]==1&&
+    registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&owned_reaction_invocation(enemy)&&
+    half(give+0x46)==0x12&&word(give+0x4c)==12&&half(p+0x54a)>0&&
+    word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==power&&
+    m->motion.frames==61&&m->sequence_time>=0&&m->sequence_time<61&&
+    arena_motion_sample_flags(m,p,0x1b8,5,0,6,flags);
+}
+
 static int balcony_leap_sample(const gh_actor_motion *m,const uint8_t *p)
 {
  return half(p+0x3ac)==0x820&&m->motion.frames==61&&m->sequence_time>=10&&m->sequence_time<22&&
@@ -3972,7 +3989,7 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
        (word(p+0x16d0)==0x04200002u&&half(p+0x3ac)==0x208&&
         (arena_motion_sample_flags(&enemy->motion.motion,p,0x380,5,2u*p[0x17c3],1,0x208)||
          arena_motion_sample_flags(&enemy->motion.motion,p,0x388,5,2u*p[0x17c3],1,0x208))))):
-     word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
+     (arena_leader_loss(enemy,player,p)||(word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
      ((word(p+0x16d0)==0x04200002u||
        /* Pursuit can retain 24200002 after the same SEQ100 double
         * damage. Authenticate the incoming 150/18C instead of matching
@@ -3983,7 +4000,7 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
        (reinforcement_md0(enemy,p)&&
         arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))&&
       (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
-      em00_critical_loss(entry,&enemy->motion.motion,p)))&&
+      em00_critical_loss(entry,&enemy->motion.motion,p)))))&&
     registered_triangle_take(enemy,p)&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
@@ -9925,8 +9942,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model);
         /* 20DB14 reads the retained selector after a second contact.
          * The live MD0 pursuit fall still takes 20DB40's one %6 draw. */
-        const int pursuit_fall=behavior==0x24201002u&&dependency==0x200&&word(p+0x16c4)==2&&
-            rank==3&&live_arena_fall&&canonical_triangle&&
+        const int side_fall=high_rank&&enemy->entry.request.appearance==6&&p[0x1650]==6&&
+            unarmed_street_fall(enemy,p,0x24201002u)&&gh_enemy202_is_room_supported_profile(&enemy->entry.request,0x101)&&
+            gh_actor_motion_registered_md0_wave_counter(&fall_motion->b);
+        const int pursuit_fall=behavior==0x24201002u&&dependency==0x200&&
+            ((word(p+0x16c4)==2&&rank==3)||side_fall)&&live_arena_fall&&canonical_triangle&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
         const int street_fall=high_rank&&live_arena_fall&&dependency==0x200&&
@@ -9988,7 +10008,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int airborne_balcony=balcony_strike&&triangle&&flags==0x820&&
             word(p+0x2f4)==0x14200u&&p[0x17b8]==2&&
             (balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||balcony_leap_loss(enemy,p));
-        const int airborne_triangle=airborne_balcony||twin_interrupted||(card_triangle&&(flags&0x20u));
+        const int airborne_leader=triangle&&source==player&&word(p+0x2f4)==0x14200u&&
+            arena_leader_loss(enemy,player,p);
+        const int airborne_triangle=airborne_balcony||airborne_leader||twin_interrupted||(card_triangle&&(flags&0x20u));
         /* 20DA68 tests the saved HP, even when 28FB88 clamped the current
          * value to zero. Stun still prevents recovery at 20DA18. */
         const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&

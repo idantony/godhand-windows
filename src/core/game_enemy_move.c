@@ -5587,8 +5587,14 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
         if(saved==hp)return 1;
         if(!md0||!entry->b.work||saved!=hp+power)return 0;
         const unsigned behavior=word(p+0x16d0);
-        if(entry->b.work->room==0x101&&p[0x17b8]==1)
-            return behavior==0x04200002u||(p[0x2f6]==1&&behavior==0x00200002u);
+        if(entry->b.work->room==0x101&&p[0x17b8]==1){
+            /* 254414 can select the same landing flip while the
+             * airborne arena group retains the pursuit flag. */
+            const int side=entry->request.appearance==6&&p[0x1650]==6&&
+                gh_enemy202_is_room_supported_profile(&entry->request,0x101);
+            const unsigned movement=side?behavior&~0x20000000u:behavior;
+            return movement==0x04200002u||(p[0x2f6]==1&&movement==0x00200002u);
+        }
         return entry->b.work->room==0x105&&
             (behavior==0x24200102u||(p[0x2f6]==1&&behavior==0x20200102u));
     }
