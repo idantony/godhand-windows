@@ -13674,6 +13674,8 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
             word(p+0x430)==bits(m->sequence_time+m->step_dt)&&completed_interval_sample(m,p,0);
     }
     if(thrust||half(p+0x3ac)==0x50)return boss_counter_strike_sample(m,p,rank,thrust);
+    if(p[0x436]&&!s->damage.cleared_amplification&&word(p+0x16d4)==0x08001400u&&
+       gh_twin_combo_end(m,p,half(p+0x640)))return 1;
     /* 20D45C tests SEQ100 on the completed sample. After contact,
      * 21F658 may retain SEQ40/80 even though 800 and 100 have ended. */
     /* A repeat Take can clear only bit 100. Reconstruct the sampled

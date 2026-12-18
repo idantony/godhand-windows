@@ -381,6 +381,31 @@ static inline int gh_twin_combo_sample(const gh_actor_motion *m,const uint8_t *p
  return active==flags;
 }
 
+/* 221758 steps the combo before 2705D8 changes the action. EM15
+ * can be idle at Take with its 138 motion still bound. +41C retains
+ * the actual sample while +430 is clamped to the final frame. */
+static inline int gh_twin_combo_end(const gh_actor_motion *m,const uint8_t *p,unsigned stamp)
+{
+ uint16_t count,flags;
+ const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!records||stamp!=1||count!=8||flags||m->b.resource_bytes<0x144||
+    m->motion.frames!=96||(m->motion.flags&1u)||m->blend_frames!=10||
+    m->b.model->root.size<=0x17c3||p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
+    p[0x436]!=1||!(m->sequence_time>=0&&m->sequence_time<=95))return 0;
+ float cursor;memcpy(&cursor,p+0x430,4);
+ if(cursor!=95)return 0;
+ uint32_t pair[3];memcpy(pair,m->b.resource+0x138,sizeof(pair));
+ if(pair[0]!=m->motion.offset)return 0;
+ if(m->sequence_offset==pair[2]){
+    if(!gh_twin_fast_sample(m)||!(m->sequence_time+m->step_dt>95))return 0;
+ }else if(m->sequence_offset!=pair[1]||m->step_dt!=1||m->sequence_time!=95)return 0;
+ for(unsigned i=0;i<count;i++){
+    uint16_t v[2];memcpy(v,records+8*i,4);
+    if(v[0]>v[1]||v[1]>=m->sequence_time)return 0;
+ }
+ return 1;
+}
+
 static inline int gh_twin_amplified_combo(const gh_actor_motion *m,const uint8_t *p,unsigned stamp)
 {
  return gh_twin_combo_sample(m,p,stamp,0)&&(p[0x3ad]&1u)&&

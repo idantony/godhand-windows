@@ -9122,10 +9122,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * sound retries retain Give12, and 20D45C reads the cleared mask. */
     const unsigned combo_stamp=half(p+0x640);
     const int twin_combo_pressure=twin_pressure_owner&&!boss_amplified&&!twin_heat&&
-        word(p+0x2f4)==0x11600u&&(word(p+0x16d4)&~0x400u)==0x08001000u&&
+        (word(p+0x16d4)&~0x400u)==0x08001000u&&
         twin_motion->flags==2u*p[0x17c3]&&!(half(p+0x3ac)&0x2cu)&&
         (!call->phase||(!(half(p+0x3ac)&0x100u)&&half(p+0x17ca)==10))&&
-        gh_twin_combo_sample(twin_motion,p,combo_stamp,call->phase&&call->cleared_amplification);
+        ((word(p+0x2f4)==0x11600u&&
+          gh_twin_combo_sample(twin_motion,p,combo_stamp,call->phase&&call->cleared_amplification))||
+         (!word(p+0x2f4)&&word(p+0x16d4)==0x08001400u&&!call->cleared_amplification&&
+          gh_twin_combo_end(twin_motion,p,combo_stamp)));
     /* 20A818 runs before the 20B128 guard roll. Both 26ECD0 cues
      * still belong to the sampled 23B084 guard, even on a refund. */
     const int twin_guard_pressure=boss_strike&&triangle&&half(p+0x2f4)==0x6900&&
