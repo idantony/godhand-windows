@@ -23,6 +23,23 @@ combined schedule with extension disabled. Compare gameplay through
 the first actions after reload. Verify actual device samples if a later
 input layer can override a scheduled row. Report presentation separately.
 
+## Check that a shared fixture reaches every case
+
+When several actors share an animation test, count completed cases by
+placement and sampled interval. Check the count at the caller. An early
+return can leave a passing executable with an entire contact untested.
+Run the actors back to back. Restore the borrowed motion owner, blend
+globals and collision bindings on every exit, including the branch
+that finishes after checking a single resource. A rejected bind on the
+next actor can reveal a pointer into a previous test's stack.
+
+For a blocked hit, record HP before contact, after the provisional debit,
+after the facing and timer tests, and after the sound callback resumes.
+Interrupt the cue and try a stale motion pair. Confirm the original pair
+can finish once and the provisional loss stays refunded. Count the
+selector draw, timer roll and post-cue draw separately. Check a sibling
+that skips the selector, plus a hit that actually removes health.
+
 ## Verify retained collisions and pauses in player input
 
 Check a collision at the frame when the receiver reads it. The source

@@ -1,5 +1,33 @@
 # God Hand — active native source-port checkpoint
 
+## R101 upper guards and return to idle, 2026-12-19
+
+Use the private room-controls verifiers on E. Each compares raw control
+replays from New Game against the corresponding accelerated run. These
+are CPU observations. Keep rendering and listening checks separate.
+
+- `verify_r101_retreat_kick.py` checks 4275 and 4276 on 6f30551b.
+  The issued 930 pair and the sixth retreat cue pass. Route 4275
+  reaches stamp 7's interrupted grab at 61800. Route 4276 stops at
+  the selected limit of 61699 with 12 player HP.
+- `verify_r101_gate_brace.py` checks 4292 and 4293 on b736ea44.
+  The kick reduces stamp 7 from 124 to 112. The following OM303
+  contact leaves both HP and the grab intact. Guards 10 and 11
+  share the short and long attack emitter service. Keep the separate
+  fixed keycard identity for stamp 9.
+- `verify_r101_ema3_idle.py` checks 4298 and 4299 on 437eec5b.
+  Stamp 17 goes from walk home to idle at 61942 and reaches idle
+  phase 3 at 61976. The dependency check at 286274 selects E0
+  without the usual clip draw. The two routes then stop at distinct
+  contacts at 62225 and 62175.
+- `verify_r101_guard_refund.py` checks 4312 and 4313 on 8404723b.
+  Match all 1205 frames and 12030 actor records. The 7C4 retake at
+  61339 debits 74 to 62 and restores 74. On the other route the B74
+  block keeps 88 HP. Hits at 62273 and 62276 then reduce it to 64.
+  Continue from 61452 for the slide on MD1 and 62325 for MD2 pressure.
+  The pressure contact has only a provisional 52 HP at this stop.
+  The second keycard has yet to be collected.
+
 ## R101 critical hits, Retry and gate guards, 2026-12-19
 
 Use room-controls on E for the private evidence. Run the checks below
