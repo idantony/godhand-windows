@@ -13663,10 +13663,14 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
         return next>15?p[0x436]==1&&word(p+0x430)==0x41700000u:
             !p[0x436]&&word(p+0x430)==bits(next);
     }
-    /* 213A58 always binds 10C0+4 on approach, including rank five. */
-    if(!thrust&&bound_recovery_row(s,0x10c0)){
-        return m->motion.frames==36&&!p[0x436]&&m->sequence_time<35&&
-            isfinite(m->step_dt)&&m->step_dt>0&&m->sequence_time+m->step_dt<=35&&
+    /* 213A58 uses the adjacent SEQ on approach. 439090[214-20A]
+     * and [215-20A] both lead to 231214. If 20D398 interrupts the
+     * formation recipient, 231254's 1C0/1C4 still owns the sample. */
+    const int partner=!thrust&&bound_recovery_row(s,0x1c0);
+    if(partner||(!thrust&&bound_recovery_row(s,0x10c0))){
+        const unsigned frames=partner?51u:36u;
+        return m->motion.frames==frames&&!p[0x436]&&m->sequence_time<frames-1&&
+            isfinite(m->step_dt)&&m->step_dt>0&&m->sequence_time+m->step_dt<=frames-1&&
             word(p+0x430)==bits(m->sequence_time+m->step_dt)&&completed_interval_sample(m,p,0);
     }
     if(thrust||half(p+0x3ac)==0x50)return boss_counter_strike_sample(m,p,rank,thrust);
