@@ -783,11 +783,13 @@ static int r103_standing_take(const gh_enemy_actor *enemy,const gh_title_player_
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     const gh_actor_model *model=&entry->initialize.model.model;
     const uint8_t *p=entry->object.view.bytes;
-    if(!r103_first_wave_em00(enemy)||entry->object.view.size<0x17d0||
+    if(entry->object.view.size<0x17d0)return 0;
+    const int twin=effect==0x22&&r103_boss_player_strike_target(enemy,p);
+    if((!twin&&!r103_first_wave_em00(enemy))||
        !registered_player_take(enemy,body,player,0x204)||
        !gh_enemy_entry_model_is_registered(model)||
        entry->object.view.original_vtable214!=0x4479c8||word(p+0x214)!=0x4479c8||
-       half(p+0x2fe)!=0x204||word(p+0x564)!=0x200||half(p+0x640)!=entry->request.entry_number||
+       half(p+0x2fe)!=0x204||(!twin&&word(p+0x564)!=0x200)||half(p+0x640)!=entry->request.entry_number||
        half(body->bytes+0x46)!=effect||half(body->bytes+0x44)!=10)return 0;
     if(effect==0x22){
         const gh_actor_motion_bindings *b=&enemy->motion.motion.b;
@@ -811,7 +813,7 @@ static int r103_standing_post(const gh_enemy_actor *enemy,const gh_title_player_
     const uint8_t *p=enemy->entry.object.view.bytes;
     const uint32_t power=word(enemy->hitareas.units[0].bytes+0x4c);
     const int reaction=effect==0x22?
-        word(p+0x2f4)==0x0001&&half(p+0x3ac)==0x840:
+        word(p+0x2f4)==0x0001&&half(p+0x3ac)==(r103_boss_player_strike_target(enemy,p)?0x800:0x840):
         word(p+0x2f4)==0x0101&&!half(p+0x3ac);
     return reaction&&half(p+0x54a)>0&&
         word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17b4)==power;
@@ -8127,6 +8129,21 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
 }
 
+/* The 1B40 thrust is interruptible before the frame-18 amplification.
+ * 20CAC8 selector zero returns directly. The Give22 dispatches at
+ * 4322C0, 431EB0 and 432140 also return without advancing MT. */
+static int twin_command7_thrust(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    const gh_actor_motion *m=&enemy->motion.motion;
+    return word(p+0x2f4)==0x11700u&&!word(p+0x5fc)&&!word(p+0x6ec)&&
+        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001400u&&
+        !word(p+0x16ec)&&p[0x17bd]==1&&p[0x17bc]==0&&p[0x17ba]==2&&
+        p[0x17b9]==1&&p[0x17bb]==1&&p[0x17c3]<=1&&
+        m->sequence_time>=8&&m->sequence_time<18&&owned_reaction_invocation(enemy)&&
+        (arena_motion_sample_pair(m,p,0x1b40,0x1b44,3,2u*p[0x17c3],4,0x800)||
+         arena_motion_sample_pair(m,p,0x1b40,0x1b48,3,2u*p[0x17c3],4,0x800));
+}
+
 gh_actor_motion_status gh_enemy202_hit_0020a178(
     gh_enemy202_hit_call *call, gh_enemy_actor *enemy, const gh_title_player_view *player,
     unsigned rank, uint32_t *frontier) {
@@ -8291,7 +8308,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (call->phase==3&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||
          word(p+0x17b4)!=10))))return stop(frontier,0x20a178);
     const int back_circle=back_circle_contact(enemy,player,effect);
-    const int standing_take=rank==1&&(effect==0x19||effect==0x22)&&r103_standing_take(enemy,player,effect);
+    const int twin_command=effect==0x22&&r103_boss_player_strike_target(enemy,p);
+    const int standing_take=(twin_command?rank==3:rank==1)&&(effect==0x19||effect==0x22)&&
+        r103_standing_take(enemy,player,effect);
+    if(standing_take&&twin_command&&call->phase<5&&
+       (!twin_command7_thrust(enemy,p)||word(p+0x16e8)>(call->phase<3?180u:200u)))
+        return stop(frontier,0x20a178);
     const int evade=effect==0x18&&rank==2&&twin_evade_strike(enemy,player);
     if(evade&&call->phase<5){
         const unsigned hp=half(p+0x54a);
@@ -8430,7 +8452,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !word(player->bytes+0x5fc)&&!body->state->heat[0x10];
     const int opening_200 = r100_stamp20(enemy,p)||
         (triangle&&(r100_stamp8(enemy,p)||r103_first_wave_em00(enemy)))||
-        (heat_contact&&r103_first_wave_em00(enemy))||west_em00||stamp8_square_contact||standing_take;
+        (heat_contact&&r103_first_wave_em00(enemy))||west_em00||stamp8_square_contact||(standing_take&&!twin_command);
     const int opening_pair = opening_203 || opening_200;
     const uint32_t opening_move=word(p+0x2f4);
     if(stamp8_square_contact&&!call->phase&&
@@ -8750,7 +8772,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int em27_punch = r105_square||em27_guard||original_em27_punch(enemy,p,effect)||em27_kick||interrupted_kick||lethal_follow||landed_em27||card_triangle||
         balcony_strike||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
-    const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade)&&r103_boss_player_strike_target(enemy,p);
+    const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade||twin_command)&&r103_boss_player_strike_target(enemy,p);
     /* Give12 can cross 200 on the second kick during a front recoil.
      * Both twin dependencies take 26ED10 and the two cues at 26ED68.
      * Preserve the original motion and Take across both sound retries. */
@@ -9067,11 +9089,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int ordinary_stance=command7?
             opening_move==0x00011500u&&flags==0x840&&word(p+0x16d0)==0x04200002u&&
             word(p+0x16d4)==0x08000400u:standing19&&!flags;
-        if(standing_take&&(!ordinary_stance||
+        if(standing_take&&((!ordinary_stance&&!twin_command)||
             hp<=opening_square_power||block>0||armor>0||
             !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
             word(p+0x16d0)&0x846020u||word(p+0x16d4)&0x04080040u||
-            p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1))
+            (!twin_command&&(p[0x17b9]!=1||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1))))
             return guarded_damage_stop(frontier,0x20a394,command7?"command7_standing":"combo19_standing",__func__,__LINE__,
                 call,&enemy->entry,body,source,player,rank);
         call->cleared_amplification=half(p+0x17ca)&&(flags&0x100u);
@@ -9162,7 +9184,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
+        if(word(p+0x17ac)&&(((triangle||twin_command||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
                             (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
@@ -9498,7 +9520,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
         }
-        if (!triangle && !east_square && !opening_square_pressure && !pressured_square && !attached_punch && p[0x17bd] == 1 && rank >= 3)
+        if (!triangle && !east_square && !opening_square_pressure && !pressured_square && !attached_punch && !twin_command && p[0x17bd] == 1 && rank >= 3)
             return stop(frontier, 0x26ecd0);
         /* 20B988 routes an active fall through 20DA18. Its saved HP
          * is zero here, so 20BA0C preserves 01/07 and returns one. */
@@ -9891,7 +9913,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             registered_em00_square_probe(enemy,p,effect,opening_move,behavior,status);
         const int square_probe=east_square||east_exchange||opening_collateral_counter||boss_square_counter||em00_counter||
             (r105_square&&r105_pressure);
-        if (!triangle && counter_selector && rank >= 2 && !square_probe&&!evade){
+        if (!triangle && counter_selector && rank >= 2 && !square_probe&&!evade&&!twin_command){
 #ifdef GH_NATIVE_STARTUP_QA
             fprintf(stderr,"QA_COUNTER_PROBE_STOP {\"pc\":\"0020CD00\",\"handle\":%u,\"rank\":%u,"
                 "\"effect\":%u,\"power\":%u,\"bank\":%u,\"program\":%u,\"take_flags\":%u,"
@@ -9937,7 +9959,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             }
             body->state->random=mt;
         }
-        /* Give22 consumes selector-one CAC8 above. 4322C0 and 431EB0
+        /* Give22 consumes CAC8 only with selector one. 4322C0 and 431EB0
          * select the D398/CD00 returns. D140 rejects it before the
          * threshold draw. 431780[22h-1] shares Give07's 20BD6C wall ray. */
         if(command7)goto d140_finished;

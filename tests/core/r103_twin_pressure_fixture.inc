@@ -145,6 +145,69 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
  return 0;
 }
 
+/* Command 7 hits the pre-activation sample of the same thrust. */
+static int check_twin_command7(gh_enemy_actor *enemy,gh_title_player_view *player,unsigned mirror)
+{
+ gh_enemy_entry *entry=&enemy->entry;
+ gh_game_init_state *init=entry->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const uint8_t *r=entry->resource.bytes;
+ uint8_t *p=entry->object.view.bytes,*packet=enemy->hitareas.units[0].bytes,*a=player->bytes;
+ memcpy(p+0x2f4,&(uint32_t){0x1700},4);p[0x17c3]=(uint8_t)mirror;
+ gh_actor_motion_call bind={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x1b40),
+   word(r+0x1b44),0,3,mirror*2,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ p[0x2f6]=1;
+ memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+ memcpy(p+0x430,&(float){17.880016f},4);
+ uint32_t pc=0,draw;int ended=0;
+ CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+    (word(p+0x3ac)&0xffff)==0x800);
+ memcpy(p+0x548,&(uint32_t){621u<<16|621},4);
+ memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
+ memset(p+0x16e8,0,8);memset(p+0x17ca,0,2);memset(p+0x5fc,0,4);
+ memcpy(p+0x5a8,&(float){1},4);memset(p+0x17cc,0,4);
+ memcpy(a+0x2f4,&(uint32_t){0x12000},4);memcpy(a+0x5e8,&(uint32_t){29},4);a[0x1684]=1;
+ for(unsigned i=0;i<2;i++){
+    memcpy(a+0x1660+4*i,&(uint32_t){0x16},4);memcpy(a+0x1668+4*i,&(uint32_t){50},4);
+    memcpy(a+0x1670+4*i,&(uint32_t){0x22},4);memset(a+0x1678+4*i,0,4);
+    memcpy(a+0x1680+2*i,&(uint16_t){10},2);
+ }
+ memcpy(packet+0x44,&(uint32_t){0x22000a},4);memcpy(packet+0x4c,&(uint32_t){50},4);
+ gh_game_mt expected=init->random;
+ uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
+ const unsigned offsets[]={0x3ad,0x17ba,0x17bc,0x17c3,0x5fc,0x41c,0x16d5};
+ for(unsigned i=0;i<12;i++){
+    gh_enemy202_hit_call bad={0};
+    uint8_t *changed=i<7?p+offsets[i]:i==7?a+0x166c:i==8?packet+0x4c:NULL;
+    if(changed)*changed^=1;
+    if(i==9)p[0x16e8]=181;
+    if(i==10)m->original_call.candidate_offset++;
+    CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,i==11?1:3,&pc)&&!bad.phase&&
+        word(p+0x2f4)==0x11700&&(word(p+0x548)>>16)==621&&!p[0x17ca]&&
+        !memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
+    if(changed)*changed^=1;
+    if(i==9)p[0x16e8]=0;
+    if(i==10)m->original_call.candidate_offset--;
+ }
+ gh_enemy202_hit_call hit={0};
+ for(unsigned i=0;i<2;i++)CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,3,&pc)&&hit.reacted&&
+    hit.phase==5&&hit.effect==0x22&&word(p+0x2f4)==1&&(word(p+0x548)>>16)==571&&
+    word(p+0x17ac)==621&&word(p+0x17b4)==50&&word(p+0x16e8)==20&&
+    !memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
+ CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ const unsigned stun=word(p+0x5b4)+(15u<<(draw&1));
+ CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==stun&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+ const unsigned manager=word(init->enemies+0x514);
+ memcpy(init->enemies+0x514,&(uint32_t){2},4);hit.phase=9;
+ for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ for(unsigned i=0;i<2;i++)CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&
+    hit.phase==10&&!hit.impact.bank&&hit.impact.index==0xc&&!memcmp(&expected,&init->random,sizeof(expected)));
+ memcpy(init->enemies+0x514,&manager,4);
+ return 0;
+}
+
 static int check_pressured_twin_square(gh_enemy_actor *enemy,gh_title_player_view *player,
  unsigned rank,unsigned mirror,int guard,int timed)
 {
