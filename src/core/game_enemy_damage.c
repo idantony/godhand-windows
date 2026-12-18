@@ -8225,6 +8225,14 @@ gh_actor_motion_status gh_enemy_devil_hit_0020a178(gh_enemy202_hit_call *call,
  * 0701 ticks. The bound 358 or 368 identifies the get-up itself.
  * 257988 saves 276468(+17C3) in s4. 257D74 passes it as flags
  * to the get-up on either side, with blend 10. */
+/* SEQ8 precedes SEQ4 at 20B528. A Give12 on the 368 rise can
+ * consume the remaining HP before 20B630 rolls for recovery. */
+static int twin_ground_finish_state(const uint8_t *p)
+{
+    return (word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218)||
+           (word(p+0x2f4)==0x10d01u&&half(p+0x3ac)==0x208);
+}
+
 static int registered_twin_retake(const gh_enemy_actor *enemy,
  const gh_title_player_view *player,unsigned rank,int grounded)
 {
@@ -8242,7 +8250,7 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  const int landing=grounded&&word(p+0x2f4)==0x01030301u;
  /* 432464 -> 20DB14 uses selector 17B8. Both ground entries select
   * 20B630. Its second draw at 20B668 occurs at rank three and above. */
- const int finished=landed&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218&&
+ const int finished=grounded&&twin_ground_finish_state(p)&&
     word(p+0x17ac)&&gh_twin_lethal_fall_damage(p);
  /* 0102p1 publishes SEQ208. 20A524 records zero before 20B630,
   * so 20B668 still draws at higher ranks but 20B6A4 cannot revive. */
@@ -8250,7 +8258,7 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  const int owner=rank&&rank<=5&&(rank<=2||half(p+0x54a)||finished||dying)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     mirror<=1&&(!getup||(!p[0x436]&&(half(p+0x3ac)==8?
-        gh_twin_radial_damage(p)||gh_twin_live_fall_damage(p):gh_twin_getup_damage(p))))&&
+        gh_twin_radial_damage(p)||gh_twin_live_fall_damage(p):finished||gh_twin_getup_damage(p))))&&
     !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
     entry->initialize.model.occurrence==3u+stamp&&
@@ -8280,7 +8288,11 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  if((word(p+0x16d4)&~(landed?0u:1u))!=0x08001000u||m->flags!=2*mirror)return 0;
  if(getup&&half(p+0x3ac)==8)return behavior==0x04200002u&&
     word(p+0x16d4)==0x08001000u&&gh_twin_radial_rise_sample(m,p);
- if(getup)return m->blend_frames==10&&gh_twin_rise_contact(m,p,behavior);
+ if(getup){
+    if(finished||(half(p+0x54a)<=12&&!entry->b.init->heat[0x10]))
+        return gh_twin_lethal_rise_sample(m,p,behavior);
+    return m->blend_frames==10&&gh_twin_rise_contact(m,p,behavior);
+ }
  return word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u)&&
     gh_twin_recovery_flags(m,p,behavior&~0x80u,0x04201002u)&&m->blend_frames==5&&
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
@@ -9077,9 +9089,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* A landed Give12 can consume the final HP. Resume its pressure
      * sounds and 20B630 using the saved HP, without charging damage again. */
     const int landed_retry=!half(p+0x54a)&&(pressure_retry||call->phase==3)&&
-        word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218;
+        twin_ground_finish_state(p);
     const int live_twin=boss_strike&&triangle&&(half(p+0x54a)||landed_retry)&&
-        (call->phase<5||(pressure_retry&&half(p+0x2f4)==0x0701));
+        (call->phase<5||(pressure_retry&&(half(p+0x2f4)==0x0701||landed_retry)));
     const int twin_fall=live_twin&&half(p+0x2f4)==0x0701&&(half(p+0x3ac)&4u);
     /* 20B528 tests SEQ8 first. 430FF0/430FF4 select 20B630.
      * A declined roll reaches 4311E4 -> 20B798 and restarts 0701. */
@@ -9088,8 +9100,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (p[0x2f6]==17&&(half(p+0x3ac)&0x20u))))||
         (half(p+0x2f4)==0x4200&&p[0x2f6]==1&&(half(p+0x3ac)&0x20u)));
     const unsigned follow_loss=twin_ground&&twin_heat?18u:12u;
-    const int landed_finish=twin_ground&&!twin_heat&&word(p+0x2f4)==0x10701u&&
-        half(p+0x3ac)==0x218&&half(p+0x54a)<=12&&
+    const int landed_finish=twin_ground&&!twin_heat&&twin_ground_finish_state(p)&&half(p+0x54a)<=12&&
         (call->phase<3?gh_twin_live_fall_damage(p):
          (landed_retry&&word(p+0x17ac)&&gh_twin_lethal_fall_damage(p)&&call->effect==0x12));
     if(!formation_amplified&&(twin_fall||twin_ground||twin_interrupted)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
@@ -9139,7 +9150,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         arena_motion_sample_flags(twin_motion,p,0x1b80,3,2u*p[0x17c3],0,0);
     const int twin_pressure=twin_pair_pressure||twin_guard_pressure||twin_front_pressure||twin_move_pressure||twin_evade_pressure||
         twin_stride_pressure||twin_grab_pressure||twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
-        half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
+        (half(p+0x2f4)==0x0701||landed_finish)&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
     /* 20A818 issues 26ECD0 before the reaction. The sampled attack
      * or recoil still owns the Take across both sound requests. */

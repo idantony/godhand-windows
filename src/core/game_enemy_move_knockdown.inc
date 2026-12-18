@@ -487,6 +487,9 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             gh_actor_motion_twin_death_sample(s->runtime.motion,p);
         /* 20B798 can restart the just-interrupted fall at zero HP.
          * The live landed C1 still owns SEQ218 until 253DE8 replaces it. */
+        if(half(p+0x3ac)==0x208)
+            return completed_registered_motion_call(s,0,10,flags)&&
+                gh_twin_lethal_rise_sample(s->runtime.motion,p,word(p+0x16d0));
         if(half(p+0x3ac)==0x218&&word(p+0x17b4)==12)
             return completed_registered_motion_call(s,0,5,flags)&&
                 gh_actor_motion_twin_contact_sample(s->runtime.motion,p,row,1);

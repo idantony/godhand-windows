@@ -588,4 +588,14 @@ static inline int gh_twin_rise_contact(const gh_actor_motion *m,const uint8_t *p
  return ((behavior&0x80u)&&gh_actor_motion_twin_contact_sample(m,p,0x358,0))||
     gh_actor_motion_twin_contact_sample(m,p,0x368,0);
 }
+
+/* 20B798 replaces the action after a declined recovery. The previous
+ * 368 still owns the 208 sample when 253DE8 binds the fall. */
+static inline int gh_twin_lethal_rise_sample(const gh_actor_motion *m,const uint8_t *p,uint32_t behavior)
+{
+ float next;
+ return behavior==0x04200002u&&m->blend_frames==10&&m->step_dt==1&&
+    gh_actor_motion_twin_contact_sample(m,p,0x368,0)&&!p[0x436]&&
+    gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
+}
 #endif
