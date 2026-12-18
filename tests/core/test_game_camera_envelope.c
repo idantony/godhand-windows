@@ -29,25 +29,25 @@ static void camera_devil_position_fixture(const uint8_t *elf,size_t elf_bytes)
  store(target.alias_f0+4,2.f);
  gh_boot_work work={0};
  gh_actor_model model={.work=&work,.root=player};
- for(unsigned variant=0;variant<13;++variant){
-  const int alternate=variant>=6,distant=variant==1||variant==7;
+ for(unsigned variant=0;variant<17;++variant){
+  const int alternate=variant>=6,distant=variant==1||variant==7||variant==14;
   gh_game_pl_camera camera={.policy=GH_CAMERA_NATIVE_BINARY32_REFERENCE};
   put(camera.fields+0x51c,1);
   gh_camera_follow follow={.bound=1,.stage=6,.camera=&camera,.player=&player};
   gh_camera_envelope envelope={.loaded=1,.smoothing=.9f};
   uint32_t pc=0;
-  work.room=variant==9?0x100:0x101;
+  work.room=variant==9||variant==16?0x100:0x101;
   if(alternate)C(!gh_game_camera_envelope_bind_model(&envelope,&model));
   store(target.alias_f0,distant?4.f:1.f);
   put(actor+0x214,variant==2||variant==10?0:0x4479c8);
   put(actor+0x564,variant==3||alternate?0x221:0x220);
-  put(actor+0x1644,alternate&&variant!=8?0x01000000u:0);
+  put(actor+0x1644,variant==15?0x03000000u:variant>=13?0x02000000u:alternate&&variant!=8?0x01000000u:0);
   put(actor+0x640,variant==4||variant==11?1:0xff);
   bindings.elf_bytes=variant==5||variant==12?51:elf_bytes;
   store(actor+0x1680,-99.f);
   gh_camera_status status=gh_game_camera_finish_follow_target_00139c88(
       &envelope,&follow,&bindings,NULL,NULL,&pc);
-  if((variant>=2&&variant<6)||variant>=8){
+  if((variant>=2&&variant<6)||(variant>=8&&variant<=12)||variant>=15){
    C(status==GH_CAMERA_UNSUPPORTED&&pc==0x13a73c&&envelope.stage==1);
    C(number(actor+0x1680)==-99.f);
    uint32_t fov=word(camera.fields+0x250);

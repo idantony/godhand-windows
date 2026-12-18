@@ -2449,8 +2449,7 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         s->runtime.entry->request.dependency_kind==dependency&&registered_devil_attack_motion(s);
     const int devil_melee=s->pending_ai_pc==0x21a538&&dependency==0x220&&!p[0x2f7];
     const int street_combo=s->pending_ai_pc==0x21fd50&&dependency==0x221&&
-        s->runtime.entry->request.dependency_kind==dependency&&word(p+0x1644)==0x01000000u&&
-        s->runtime.entry->transform_owner;
+        gh_enemy_entry_r101_devil_matches(s->runtime.entry,p);
     const int devil_combo=s->pending_ai_pc==0x21fd50&&(dependency==0x220||street_combo)&&
         half(p+0x2fe)==0x220&&half(p+0x640)==0xff;
     const gh_boot_work *work=s->runtime.entry->b.work;
@@ -8409,8 +8408,7 @@ static gh_actor_motion_status advance_substate7_00213ea8(gh_enemy202_move *s,uin
     const int child=!s->enemy&&(runtime->entry->transform_owner||s->wait_resource.owner||
         runtime->entry->request.flags!=0x00400000u);
     /* 435720 selects 2140D0 (1C00/1C04) for both EM20 variants. */
-    const int street=child&&dependency==0x221&&runtime->entry->request.dependency_kind==dependency&&
-        word(p+0x1644)==0x01000000u;
+    const int street=child&&dependency==0x221&&gh_enemy_entry_r101_devil_matches(runtime->entry,p);
     const int devil=!s->enemy&&(dependency==0x220||street)&&half(p+0x2fe)==0x220&&stamp==0xff&&
         (child?registered_devil_resource(s):(work->room==0x100&&p[0x2f7]==1));
     if(!s->enemy&&!devil)return stop(s,0x213ea8,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -10739,8 +10737,8 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
      * selector may already belong to the next frame. */
     /* Both dependency tables (43AC50 and 43AEE0) map 220 and 221
      * to the same one-draw 1D68/1D70 pair at 23C168 and 23CFF0. */
-    const int street=dependency==0x221&&runtime->entry->request.dependency_kind==dependency&&
-        word(p+0x1644)==0x01000000u&&registered_devil_resource(s);
+    const int street=dependency==0x221&&gh_enemy_entry_r101_devil_matches(runtime->entry,p)&&
+        registered_devil_resource(s);
     const int devil=!enemy&&(s->pending_ai_pc==0x23b968||substate6c)&&
         (dependency==0x220||street)&&half(p+0x2fe)==0x220&&stamp==0xff;
     if(!enemy&&!devil)return stop(s,s->pending_ai_pc,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -11782,7 +11780,7 @@ static gh_actor_motion_status advance_devil_combo_0021fd50(gh_enemy202_move *s,u
     const uint8_t *manager=entry->b.init->enemies;
     const int street=entry->request.dependency_kind==0x221;
     if((entry->b.work->room!=0x100&&!devil_combo_admission(s,p))||
-       (street?(word(p+0x564)!=0x221||entry->b.work->room!=0x101||word(p+0x1644)!=0x01000000u):
+       (street?(!gh_enemy_entry_r101_devil_matches(entry,p)):
         word(p+0x564)!=0x220)||half(p+0x2fe)!=0x220||
        half(p+0x640)!=0xff||word(p+0x6ec)||gh_enemy_timers_weapon_kind(runtime->timers)||
        !runtime->bindings->canonical_rate)
@@ -13269,8 +13267,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int released_attack=s->enemy&&registered_released_formation_owner(s,p)&&
         s->pending_ai_pc==0x21a538&&half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&!p[0x2f7];
     const int registered_devil=registered_devil_resource(s);
-    const int street_melee=dependency==0x221&&runtime->entry->request.dependency_kind==dependency&&
-        word(p+0x1644)==0x01000000u&&registered_devil;
+    const int street_melee=dependency==0x221&&registered_devil&&gh_enemy_entry_r101_devil_matches(runtime->entry,p);
     const int devil=((dependency==0x220&&(work->room==0x100||registered_devil))||street_melee)&&half(p+0x2fe)==0x220&&
         half(p+0x640)==0xff&&s->pending_ai_pc==0x21a538&&(!p[0x2f7]||post_sample);
     /* A typed transform witness is authoritative even in an old admitted room.
@@ -16717,7 +16714,7 @@ static gh_actor_motion_status advance_devil_retreat_00217980(gh_enemy202_move *s
     uint32_t pc=0;
     const int street=entry->request.dependency_kind==0x221;
     if(((street||entry->transform_owner||work->room!=0x100)&&!registered_devil_resource(s))||
-       (street?(word(p+0x564)!=0x221||word(p+0x1644)!=0x01000000u||p[0x17c3]>1):
+       (street?(!gh_enemy_entry_r101_devil_matches(entry,p)||p[0x17c3]>1):
         word(p+0x564)!=0x220)||half(p+0x640)!=0xff||
        !runtime->bindings->canonical_rate)
         return stop(s,0x217980,GH_ACTOR_MOTION_UNSUPPORTED);

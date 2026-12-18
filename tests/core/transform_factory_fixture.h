@@ -89,10 +89,10 @@ static void check_transform_factory_vectors(gh_disc*disc,const gh_enemy_entry_bi
  C(gh_enemy_entry_002905d0(&parent,&b,&pr,0,0,&original)==GH_ACTOR_MODEL_UNSUPPORTED&&gh_enemy_entry_model_is_registered(&parent.initialize.model.model));
  C(gh_enemy_devil_entry_002905d0(&refused,&b,&request,&parent)==GH_ACTOR_MODEL_UNSUPPORTED&&refused.entry.frontier==0x28ebf0&&gh_enemy_entry_is_registered_transform(&refused.entry)&&gh_enemy_devil_entry_parent_view(&refused)==&parent.object.view);
  C(!gh_enemy_devil_entry_abort_prefix(&refused));
- if(street_hook){
-  /* 251A90 -> 2600E0. The rank-five child shares the em20 owner. */
+ if(street_hook)for(unsigned fall=0;fall<2;fall++){
+  /* 251A90 and 253DE8 enter 2600E0 with different origin flags. */
   const uint32_t pos[]={3246867098u,0,3256377509u};
-  request.dependency_kind=0x221;request.flags=0x01000000;request.yaw_bits=3201504336u;
+  request.dependency_kind=0x221;request.flags=fall?0x02000000:0x01000000;request.yaw_bits=3201504336u;
   memcpy(request.position_xyz,pos,12);memcpy(parent.object.view.alias_f0,pos,12);
   tf_put(parent.object.view.bytes+0x104,request.yaw_bits);
   gh_enemy_devil_entry street={0};gh_enemy_entry_tail tail={0};
@@ -103,7 +103,20 @@ static void check_transform_factory_vectors(gh_disc*disc,const gh_enemy_entry_bi
   C(!gh_enemy_entry_has_registered_transform_resource(&street.entry));
   street.entry.initialize.model.occurrence=1;
   C(gh_enemy_devil_continue_002022d0(&tail,&street,NULL)==GH_ACTOR_MODEL_UNSUPPORTED&&tail.frontier==0x2abbe8);
-  street_hook(&street,&tail,hook_context);
+  uint8_t *root=street.entry.object.view.bytes;
+  C(gh_enemy_entry_r101_devil_matches(&street.entry,root)&&
+    !gh_enemy_entry_r101_devil_matches(&street.entry,parent.object.view.bytes));
+  tf_put(root+0x1644,request.flags^0x03000000u);
+  C(!gh_enemy_entry_r101_devil_matches(&street.entry,root));
+  street.entry.request.flags^=0x03000000u;
+  C(!gh_enemy_entry_r101_devil_matches(&street.entry,root));
+  street.entry.request.flags=request.flags;
+  tf_put(root+0x1644,request.flags);
+  const uint32_t stamp=tf_word(root+0x640);
+  tf_put(root+0x640,7);C(!gh_enemy_entry_r101_devil_matches(&street.entry,root));
+  tf_put(root+0x640,stamp);
+  C(gh_enemy_entry_r101_devil_matches(&street.entry,root));
+  if(!fall)street_hook(&street,&tail,hook_context);
   C(!gh_enemy_devil_entry_abort_prefix(&street));
  }
  C(!gh_enemy_entry_abort_prefix(&parent));gh_game_objects_destroy(md2_objects);free(md2);

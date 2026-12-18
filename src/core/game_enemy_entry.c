@@ -377,6 +377,18 @@ int gh_enemy_entry_standing_transform(const gh_enemy_entry *e)
     gh_enemy_entry_has_registered_transform_resource(e)&&!word(e->object.view.bytes,0x1644);
 }
 
+/* 2600E0 chooses 221 for either landing. Shared locomotion still
+ * belongs to the issued child after the parent leaves the roster. */
+int gh_enemy_entry_r101_devil_matches(const gh_enemy_entry *e,const uint8_t *p)
+{
+ return e&&e->b.work&&p&&e->object.view.bytes==p&&e->object.view.size>=0x1648&&
+    e->request.dependency_kind==0x221&&e->transform_owner&&e->transform_owner->bound&&
+    &e->transform_owner->entry==e&&same_request(&e->transform_owner->request,&e->request)&&
+    gh_enemy220_transform_request(&e->request,e->b.work->room)&&
+    word(p,0x564)==0x221&&word(p,0x1644)==e->request.flags&&
+    (word(p,0x640)&0xffffu)==0xff;
+}
+
 int gh_enemy_entry_devil_hold_source(const gh_enemy_entry *e)
 {
  if(!e||!e->b.work||!gh_enemy220_transform_request(&e->request,e->b.work->room))return 0;

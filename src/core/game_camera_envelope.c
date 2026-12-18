@@ -1,4 +1,5 @@
 #include "game_camera_envelope.h"
+#include "game_enemy_row2.h"
 #include "sdk_rotation_trig.h"
 #include "id_layout_rotation.h"
 #include <string.h>
@@ -99,8 +100,8 @@ static gh_camera_status finish(gh_camera_envelope*s,gh_camera_follow*follow,
     const int devil=kind==0x220&&enemy_camera_method(targets,&target)&&
         (word(target.bytes+0x640)&0xffffu)==0xff&&
         (word(target.bytes+0x564)==0x220||
-         (word(target.bytes+0x564)==0x221&&word(target.bytes+0x1644)==0x01000000u&&
-          s->player_model&&s->player_model->work&&s->player_model->work->room==0x101));
+         (word(target.bytes+0x564)==0x221&&s->player_model&&s->player_model->work&&
+          gh_enemy221_transform_profile(s->player_model->work->room,word(target.bytes+0x1644))));
     /* The original camera reads 275978 through the same target vtable for EM03. */
     const int r104=kind==0x203&&s->player_model&&s->player_model->work&&
        s->player_model->work->room==0x104&&target.size>0x1651&&
