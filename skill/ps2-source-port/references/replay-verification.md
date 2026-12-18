@@ -1,5 +1,20 @@
 # Replay verification
 
+## Match input samples during an event
+
+Track the game clock, player update counter and sample offset separately.
+A cutscene may hold one player update across many samples. Verify each
+offset, including button changes while a menu is open. Check the recorded
+input against the row for that room, update and offset. A held final value
+is valid only if the game's input reader repeats it. When shortening a
+recording, trim by consumed rows. Test skipped offsets and changed buttons.
+
+After a faster exit, derive the new tick and move origins independently.
+Use the sound polls observed at the new door and verify each on a fresh
+launch. Treat a missing player during loading as a transition until the
+destination reports player state. Require living HP, subsequent zero HP
+and actual removal for each defeated actor. Check new arrivals separately.
+
 ## Check a short replay before spending a full run
 
 Rebuild the intended input stream from the independently verified opening

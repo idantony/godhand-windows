@@ -6,7 +6,67 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="opening-replay"></a>
-## R105 first two opponents and camera cut / R105 前两名敌人与镜头切换
+## R105 exit and R002 Continue / R105 出口与 R002 继续游戏
+
+On `8d6e648c` a Windows CPU run started New Game with an empty card slot
+and fought through the street. Six opponents started with positive HP.
+Two more entered at tick 31,808. The table counts each by its room stamp
+and checks both zero HP and removal. Stamp 63 had zero HP on entry and
+stayed in the roster. It is excluded.
+
+| Stamp / 编号 | Starting HP / 初始生命 | Zero HP at tick / 生命归零 | First absent tick / 首次离场 |
+| ---: | ---: | ---: | ---: |
+| 0 | 74 | 27,610 | 27,688 |
+| 2 | 322 | 28,915 | 28,996 |
+| 1 | 74 | 29,618 | 29,699 |
+| 6 | 74 | 31,229 | 31,312 |
+| 5 | 148 | 31,711 | 31,969 |
+| 7 | 74 | 32,347 | 32,475 |
+| 3 | 148 | 32,522 | 32,661 |
+| 8 | 74 | 32,619 | 32,757 |
+
+The controller sampled 6,099 times across 5,980 player updates. A single
+update spanned 120 samples during the reinforcement event. The player
+went from 13 HP to 1, recovered to 21 and reached R002 at tick 33,326.
+All 40 sound waits matched through tick 33,673. From R105 entry onward,
+6,507 native states and 26,867 enemy records matched the short diagnostic
+after aligning clocks and identifiers.
+
+A longer replay matched the first 33,673 states, selected Continue and
+entered R102 at tick 36,742. All 53 scheduled sound waits matched.
+After 434 R102 input samples, a hit on stamp 11 stopped at `0020A178`
+on tick 38,217. Continue leaves the save menu without writing a save.
+The full build passed 446 native tests and built 11 Windows targets.
+
+The separate muted Direct3D 11 replay on `bb0336a9` reached tick 29,790,
+with 29,638 scene frames, 90 movie frames and 27,677,957 world packets.
+All 87 pairs of captured world and composite files passed integrity checks.
+This covers the camera cut at scene 27,912 and the first part of the fight.
+Some fence pixels still vary between runs.
+
+`8d6e648c` 的 Windows CPU 回放从空卡槽开始新游戏。街上最初有六名
+生命值大于零的敌人，第 31,808 次更新又来了两名增援。上表分别记录
+每名敌人生命归零和离场的时间。编号 63 入场时生命值就是零，始终留在
+列表中，未计入战果。
+
+增援登场时，一次玩家更新跨了 120 次手柄采样。全段共 6,099 次采样，
+对应 5,980 次玩家更新。玩家从 13 点生命降到 1 点，恢复到 21 点后开门，
+在第 33,326 次更新进入 R002。到第 33,673 次更新，40 次声音等待全部匹配。
+从进入 R105 起，对齐计时和对象编号后，6,507 条游戏状态和 26,867 条
+敌人记录均与短回放一致。
+
+更长的回放逐条复现了前 33,673 次更新，在存档菜单选择“继续”，
+第 36,742 次更新进入 R102。53 次声音等待全部匹配。进入 R102 后记录到
+434 次手柄采样，第 38,217 次更新击中编号 11 的敌人时停在 `0020A178`。
+选择“继续”会直接离开菜单，本次未验证写入存档。完整构建通过 446 项
+原生测试，11 个 Windows 目标均构建成功。
+
+`bb0336a9` 的独立 Direct3D 11 静音回放运行到第 29,790 次更新，呈现
+29,638 帧场景和 90 帧过场视频，提交 27,677,957 个场景绘制包。
+87 对场景和合成图像均通过文件校验，覆盖第 27,912 帧的镜头切换与
+前段战斗。部分栅栏像素在重复运行时仍有差异。
+
+## R105 camera cut and two tracked opponents / R105 镜头切换与两名敌人的退场
 
 On `bb0336a9` the Windows CPU replay ran from New Game to tick 30,403.
 The player entered R105 with 13 HP and still had 13 HP at the last input.
@@ -22,7 +82,7 @@ The full build passed 446 native tests and built 11 Windows targets.
 The EM27 death sequence keeps the final stun marker bound to the correct
 model. Unlinked dust can finish after the enemy leaves. The player can
 dodge the next opponent's counters and land the final punch.
-Three more enemies remain in the street.
+Three of the six initial opponents remain. Stamp 0 had already left at tick 27,688.
 
 On `07d78457` a separate muted Direct3D 11 replay presented 28,113 scene
 frames and 90 movie frames through tick 28,265. It submitted 26,279,016
@@ -38,7 +98,7 @@ R105 和最后一次操作时，玩家均有 13 点生命。与短回放逐条�
 446 项原生测试通过，11 个 Windows 目标构建成功。
 
 EM27 倒地时，眩晕标记仍跟随原模型。敌人移除后，已经脱离模型的扬尘
-能自然消散。玩家接着避开 EM03 的反击并将其击倒。街上还有三名敌人。
+能自然消散。玩家接着避开 EM03 的反击并将其击倒。最初六名敌人中还剩三名，编号 0 已在第 27,688 次更新离场。
 
 `07d78457` 的独立 Direct3D 11 静音回放运行到第 28,265 次更新，呈现
 28,113 帧场景和 90 帧过场视频，提交 26,279,016 个场景绘制包。

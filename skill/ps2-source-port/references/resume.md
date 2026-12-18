@@ -1,5 +1,27 @@
 # God Hand — active native source-port checkpoint
 
+## New Game through R002 Continue into R102, 2026-12-18
+
+In .work/verification/arena-dec15 the clean build 8d6e648c is source2266,
+cpu2266, gpu2266, windows2266 and milestone2266.json. All 446 checks and
+11 Windows targets passed. Use prefix-2267 and room-controls.
+promote_fast105_v2.py 2266 2267 2275 --run-as 2279 verifies the recorded
+diagnostic against a full run to tick 33,673. Never replace either folder.
+The turn and X pulses open the door with 21 HP. The same program verifies
+2262 against 2268 through 34,173 without opening the door. The latter
+supplies observed-2280 and live2280 through 32,950. Confirm a separate
+device receipt before claiming any of those frames. The last checked
+device run is direct2156 on bb0336a9 through 29,790 with 87 capture pairs.
+
+r100_continue.py joins the controls from gate-2279 with room-landing1653.
+Both tick and Move origins changed by 1,882 here. Derive them independently.
+Gate 2281 passed all 53 sound waits, Continue and 434 R102 samples with
+21 HP. At tick 38,217 the player hits stamp 11, dependency 200, during
+Heat. Inspect gh_enemy202_hit.contact_source_or_effect at 20A178,
+skill 72 hex, effect 2A, power 5, program 10. Keep this failure and the
+successful prefix separate. Retest the R102 diagnostic using the new entry.
+Keep the global opening and all eight R105 retirements on the clean replay.
+
 ## R105 two retirements and camera cut, 2026-12-18
 
 Use .work/verification/arena-dec15. Clean bb0336a9 has source2147,
