@@ -206,8 +206,8 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   * sample, including the frame whose next cursor has already left it. */
  gh_game_init_state *rise_init=malloc(sizeof(*rise_init));CHECK(rise_init);*rise_init=*init;
  memcpy(score,&(uint16_t){0},2);
- for(unsigned trial=0;trial<4;trial++){
-  const unsigned mirror=trial&1,flip=trial>>1;
+ for(unsigned trial=0;trial<8;trial++){
+  const unsigned mirror=trial&1,flip=(trial>>1)&1,rank=1+(trial>>2);
   gh_actor_motion_call rise={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&rise,m,&m->b,word(r+0x368),word(r+0x36c),0,10,2*mirror,1)&&
     !gh_actor_motion_call_step_002a8578(&rise)&&rise.complete);
@@ -215,7 +215,7 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   memcpy(e+0x2f4,&(uint32_t){0x10d01},4);
   memcpy(e+0x54a,&(uint16_t){hp},2);memcpy(e+0x17ac,&(uint32_t){hp+12},4);
   memcpy(e+0x3ac,&(uint16_t){0x208},2);e[0x17c3]=mirror;e[0x17b8]=1;
-  m->sequence_time=mirror?25:3;memcpy(e+0x41c,&m->sequence_time,4);
+  m->sequence_time=mirror?25:rank==2?2:3;memcpy(e+0x41c,&m->sequence_time,4);
   memcpy(e+0x430,&(float){m->sequence_time+1},4);
   gh_game_mt mt;uint32_t roll,pc=0;
   for(unsigned seed=0;;seed++){
@@ -224,7 +224,7 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
    if(((roll&7u)==0)==flip)break;
   }
   gh_enemy202_hit_call hit={0};
-  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,1,&pc);
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,rank,&pc);
   if(rc||hit.reacted==flip)fprintf(stderr,"MD0 rise Take %u pc%X phase%u hp%u action%X\n",trial,pc,hit.phase,death_half(e+0x54a),word(e+0x2f4));
   CHECK(!rc&&hit.phase==5&&hit.reacted==!flip&&word(e+0x2f4)==(flip?0x1401u:0x701u)&&
     death_half(e+0x54a)==(flip?hp:hp-12)&&word(e+0x17ac)==hp&&word(e+0x17b4)==12&&
@@ -258,7 +258,7 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);
  }
  free(rise_init);memcpy(score,&(uint16_t){1000},2);
- puts("PASS MD0 rising Give12: 368 -> 618 or 5E0/5E8, both sides, HP, Take timers and draw parity");
+ puts("PASS MD0 rising Give12: 368 -> 618 or 5E0/5E8, ranks 1/2, both sides, HP, Take timers and draw parity");
  free(recoil);
  gh_actor_motion_call bind={0};uint32_t pc=0,draw;int ended=0;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x2e8),word(r+0x2ec),0,2,0,1)&&

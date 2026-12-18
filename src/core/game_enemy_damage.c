@@ -8991,7 +8991,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             ((dependency==0x200&&unarmed_street_fall(enemy,p,0x04200002u)&&
               gh_actor_motion_registered_md0_wave_counter(&fall_motion->b))||
              (dependency==0x203&&p[0x17b8]==1&&released_street_weapon(enemy)));
-        const int unarmed_rise=(rank==1||street_rise||(rank==2&&reinforcement_md0(enemy,p)))&&effect==0x12&&source==player&&
+        /* 20B60C selects the MD0 draw by dependency. 20B65C adds
+         * another draw only at rank three, after the grounded test. */
+        const int rank_two_rise=rank==2&&dependency==0x200&&
+            (unarmed_fall(enemy,p,0x04200002u)||reinforcement_md0(enemy,p));
+        const int unarmed_rise=(rank==1||street_rise||rank_two_rise)&&effect==0x12&&source==player&&
             word(p+0x2f4)==0x10d01&&saved_hp<=half(p+0x548)&&
             registered_default_contact_owner(enemy,p,effect)&&unarmed_rise_sample(enemy,p);
         /* 43103C selects 20B644 for the same exchanged 227 during
