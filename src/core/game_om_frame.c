@@ -1,6 +1,7 @@
 /* Readable original waiting-state Move for verified R100 OM classes.
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
+#include "game_om31a.h"
 #include "game_om_box_lottery.h"
 #ifdef GH_NATIVE_STARTUP_QA
 #include <stdio.h>
@@ -789,7 +790,7 @@ static unsigned fragment_capacity(uint16_t kind)
 {
  const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(kind);
  if(profile)return profile->fragments;
- return kind==0x303?10:kind==0x339?4:6;
+ return kind==0x303?10:(kind==0x31a||kind==0x339)?4:6;
 }
 
 static gh_object_step_status fragment_spawn_001c3540(gh_om_frame_state *state,
@@ -3813,9 +3814,9 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
   const unsigned kind=object->source.type;
   const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(kind);
   const size_t bytes=profile?profile->bytes:kind==0x303?0x9e0:kind==0x304?0x850:kind==0x309?0x9c0:
-     kind==0x339?GH_OM339_BYTES:GH_OM338_BYTES;
+     kind==0x31a?GH_OM31A_BYTES:kind==0x339?GH_OM339_BYTES:GH_OM338_BYTES;
   const uint32_t vtable=profile?profile->vtable:kind==0x303?0x423230:kind==0x304?0x423338:kind==0x309?0x4237e8:
-     kind==0x339?0x426268:0x426180;
+     kind==0x31a?0x4246a8:kind==0x339?0x426268:0x426180;
   const int retiring=kind==0x309||kind==0x304;
   if((!gh_om_is_ceramic_fragment(kind)&&kind!=0x309&&kind!=0x304)||!object->source.bytes||object->runtime_created||
      !object->registered||object->stage!=7||object->handle!=binding->handle||
@@ -3835,7 +3836,7 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
      (expected_model&&canonical!=expected_model))continue;
   /* 1936A8 -> 1C29D0, VT+B0/C0 match303/336; retain the real
    * placed factory/model/resource witness, never a class-tag lookalike. */
-  if((kind==0x31b||kind==0x339)&&gh_om_registered_model_owner(canonical,NULL)!=object)continue;
+  if((kind==0x31a||kind==0x31b||kind==0x339)&&gh_om_registered_model_owner(canonical,NULL)!=object)continue;
   return binding;
  }
  return NULL;

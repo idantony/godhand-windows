@@ -106,7 +106,7 @@ const gh_om_factory *gh_om_fragment_break_factory(const gh_actor_model *);
  * and the per-class segment count are verified separately. */
 static inline int gh_om_is_ceramic_fragment(unsigned kind)
 {
- return kind==0x303||kind==0x31b||kind==0x336||kind==0x338||kind==0x339;
+ return kind==0x303||kind==0x31a||kind==0x31b||kind==0x336||kind==0x338||kind==0x339;
 }
 const gh_om_factory *gh_om338_break_factory(const gh_actor_model *);
 /* Resolve the registered OM338 owner from its canonical factory/model-root
