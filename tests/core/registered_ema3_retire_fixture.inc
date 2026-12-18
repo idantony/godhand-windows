@@ -2,6 +2,51 @@
  * exit requires. No sound/effect success is substituted for an unknown call. */
 #include "game_enemy_2a2_final.h"
 #include "game_object_live_trans.h"
+/* The 30/34 pair on the R101 EMA3 model. The first
+ * request must retain the same live, registered SEQ across a pause. */
+static gh_actor_motion_status ema3_escape_voice(void *ctx,const gh_motion_sound_request *request,
+ uint32_t *handle,uint32_t *frontier)
+{
+ unsigned *attempts=ctx;
+ gh_sequence_sound_proof proof;
+ C(gh_actor_motion_sequence_sound_proof(request,&proof)&&proof.source_program==0x8d&&
+   !proof.source_bank&&!proof.record_index&&word(request->sequence_record)==0x8d000f);
+ if(!(*attempts)++){*frontier=0x2cbf78;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ *handle=1;return GH_ACTOR_MOTION_OK;
+}
+
+static void check_ema3_escape_cue(gh_actor_model *model,const gh_object_view *r,
+ const uint8_t *elf,size_t elf_bytes)
+{
+ C(gh_enemy_entry_model_is_r101_ema3(model)&&!gh_enemy_entry_model_is_registered_heavy(model));
+ uint8_t *p=model->root.bytes,*saved=malloc(model->root.size);C(saved);
+ memcpy(saved,p,model->root.size);
+ const gh_actor_motion *old=model->motion_owner;
+ gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
+ unsigned attempts=0;
+ gh_actor_motion m={.bound=1,.complete=1,.b={.model=model,.work=model->work,.resource=r->bytes,
+   .resource_bytes=r->file_extent,.ik_globals=&ik,.sound=ema3_escape_voice,.sound_context=&attempts}};
+ model->motion_owner=&m;put(p+0x570,0xffff);put(p+0x2f4,0x30200);
+ gh_actor_motion_call call={0};uint32_t pc=0;
+ C(!gh_actor_motion_call_open_parameters_002a8578(&call,&m,&m.b,word(r->bytes+0x30),word(r->bytes+0x34),
+   0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+ put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,0x41700000);
+ C(gh_actor_motion_sequence_002c7fd0(&m,1,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+   pc==0x2cbf78&&m.sequence_pending&&attempts==1);
+ gh_sequence_sound_proof proof;
+ gh_motion_sound_request copy=m.pending_sound;
+ C(!gh_actor_motion_sequence_sound_proof(&copy,&proof));
+ p[0x1561]^=1;
+ C(!gh_actor_motion_sequence_sound_proof(&m.pending_sound,&proof));
+ p[0x1561]^=1;
+ m.pending_sound.sequence_record[0]++;
+ C(!gh_actor_motion_sequence_sound_proof(&m.pending_sound,&proof));
+ m.pending_sound=copy;
+ C(!gh_actor_motion_sequence_002c7fd0(&m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&attempts==2&&!m.sequence_pending);
+ C(!gh_actor_motion_sequence_002c7fd0(&m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&attempts==2);
+ model->motion_owner=old;memcpy(p,saved,model->root.size);free(saved);
+}
+
 static gh_object_step_status ema3_retire_resolve(void *context,uint32_t handle,
  gh_title_player_view *view,uint32_t *pc)
 {
@@ -49,6 +94,7 @@ static void registered_ema3_retire_fixture(gh_disc *disc,const gh_enemy_ems_bind
   C(hp>0);
   gh_enemy2a2_init *source=&live.enemy2a2->prefix;
   const gh_object_view resource=source->resource;
+  check_ema3_escape_cue(live.model,&resource,elf,elf_bytes);
   const gh_model_view script=live.model->script;
   const gh_game_mt before=bindings.actor.entry.init->random;
   for(unsigned bad=0;bad<5;++bad){

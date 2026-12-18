@@ -114,7 +114,7 @@ int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
 
 /* 284AF8 has a separate native virtual-Init owner. Its factory publishes the
  * same actor/registry/resource contract, without pretending to be an EM202. */
-int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)
+static int registered_heavy_model(const gh_actor_model *model,unsigned kind)
 {
  if(!model||model->native_identity!=model||!model->bound||!model->parts_ready||
     !model->ready||!model->root.bytes||model->root.size<0x15c4||!model->enemy_entry)return 0;
@@ -125,13 +125,34 @@ int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)
     model->root.alias_f0!=entry->object.view.alias_f0||
     entry->b.init->enemy_actors[entry->slot]!=&entry->object||entry->b.init->enemies[entry->slot*20+16]!=1||
     model->root.original_vtable214!=0x448ca0||word(model->root.bytes,0x214)!=0x448ca0||
-    entry->request.object_kind!=0x2a2||word(model->root.bytes,0x564)!=entry->request.dependency_kind||
+    entry->request.object_kind!=kind||word(model->root.bytes,0x564)!=entry->request.dependency_kind||
     (word(model->root.bytes,0x2fc)>>16)!=entry->request.object_kind||
     (word(model->root.bytes,0x640)&0xffffu)!=entry->request.entry_number||
     !entry->resource.bytes||!entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size)return 0;
  void *registered=NULL;
  return !gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)&&
     registered==&entry->object;
+}
+
+int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)
+{
+ return registered_heavy_model(model,0x2a2);
+}
+
+int gh_enemy_entry_model_is_r101_ema3(const gh_actor_model *model)
+{
+ if(!registered_heavy_model(model,0x2a3)||model->work->room!=0x101)return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_object_view *resource=&entry->resource;
+ const gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
+ unsigned md;gh_bundle_entry script;
+ return gh_enemy2a2_is_r101_entry(&entry->request)&&model->root.bytes[0x1561]==entry->request.entry_number&&
+    resource->kind==0x2a3&&resource->file_extent>=0x38&&holder&&resource->source.owner==holder&&
+    resource->source.kind==resource->kind&&
+    !gh_game_objects_validate_source(holder,&resource->source,resource->bytes,resource->file_extent)&&
+    !gh_enemy_model_occurrence_002ddea0(0x2a3,0x2a7,&md)&&
+    !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",md,&script)&&
+    model->script.bytes==script.bytes&&model->script.size==script.size;
 }
 
 int gh_enemy_entry_is_released_formation(const gh_enemy_entry *entry)

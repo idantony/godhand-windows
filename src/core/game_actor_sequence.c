@@ -23,7 +23,8 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  size_t n=s->b.resource_bytes;
  const size_t o=s->sequence_offset;
  int borrowed=0,literal_core_origin=0;
- if(gh_enemy_entry_model_is_registered(m)||gh_enemy_entry_model_is_registered_heavy(m)){
+ if(gh_enemy_entry_model_is_registered(m)||gh_enemy_entry_model_is_registered_heavy(m)||
+    gh_enemy_entry_model_is_r101_ema3(m)){
   const gh_object_view *resource=&m->enemy_entry->resource;
   if(!resource->bytes||data!=resource->bytes||n!=resource->file_extent||
      !resource->file_extent_known||resource->file_extent>resource->size)return 0;
