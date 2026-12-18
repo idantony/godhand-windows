@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Cleared the first R101 side arena wave.** Two Windows CPU replays
+from New Game on `558891fd` defeated all three enemies without a continue.
+The second wave arrived with the player at 7 HP and two keycards. Both
+runs stopped at tick 65,870 on the incoming heavy enemy's voice cue.
+[First-wave evidence](docs/PROGRESS.md#r101-wave-one)
+
 **Entered the R101 side arena with two keycards.** On `1dcab74f`, two
 Windows CPU replays from New Game reached the same three enemies with
 1 HP and no continues. Both stopped at tick 64,453 as one enemy switched
@@ -592,6 +598,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**已打完 R101 侧门战斗区第一波。** 在 `558891fd` 上，两次 Windows CPU 回放
+都从新游戏开始，击败三名敌人，全程未续关。第二波登场时，玩家还剩 7 点生命，
+持有两张钥匙卡。两次均在第 65,870 步停在重型敌人的登场语音。
+[第一波验证记录](docs/PROGRESS.md#r101-wave-one)
 
 **已带两张钥匙卡进入 R101 侧门战斗区。** 在 `1dcab74f` 上，两次 Windows CPU
 回放都从新游戏开始，全程未续关。第一波 3 名敌人登场，吉恩还剩 1 点生命。

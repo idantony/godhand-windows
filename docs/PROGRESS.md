@@ -5,6 +5,42 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r101-wave-one"></a>
+## R101 first wave cleared / R101 第一波战斗结束
+
+Two independent Windows CPU replays on `558891fd` started from New Game
+with identical controls, no memory card and no continues. Both collected
+two cards at ticks 59,526 and 62,793. A detour restored 60 HP before the door.
+The runs agreed through the stop. A separate diagnostic replay matched
+1,124 consecutive player states and rosters and 2,529 enemy records in
+each run from tick 64,747 through 65,870.
+
+两次独立的 Windows CPU 回放均从新游戏开始，使用同一组输入，全程未使用
+记忆卡或续关。玩家在第 59,526 步和第 62,793 步分别取得一张钥匙卡，进门前
+绕路回复了 60 点生命。两次回放的状态记录一致。另一次短回放与两次完整回放
+分别核对，第 64,747 至 65,870 步的 1,124 组玩家状态、敌人名单以及 2,529 条
+敌人记录均吻合。
+
+| Tick / 步 | Event / 事件 |
+| ---: | --- |
+| 64,381 / 64,390 | Two pickups restore HP from 1 to 31 to 61 / 两次拾取后，生命从 1 升至 31，再升至 61 |
+| 64,661 / 64,663 | Side door opens and nine street actors leave / 通过侧门，街上九个对象退场 |
+| 64,678 | First wave enters with 74 HP each / 第一波三人登场，各有 74 点生命 |
+| 65,249 / 65,377 | Enemy 23 reaches zero HP and leaves / 23 号生命归零，随后退场 |
+| 65,397 / 65,525 | Enemy 22 reaches zero HP and leaves / 22 号生命归零，随后退场 |
+| 65,716 / 65,844 | Enemy 32 reaches zero HP and leaves / 32 号生命归零，随后退场 |
+| 65,862 | Second wave enters with 74, 74 and 148 HP / 第二波三人登场，生命分别为 74、74、148 |
+| 65,870 | Enemy 33 requests bank 7, program 6 at `002CBF78` / 33 号请求登场语音，回放在此暂停 |
+
+The same source passed 446 standard and 20 optional native tests. The
+main Windows program and ten tools were built and checked. The remaining
+three waves, third card, main gate, rendered and audible output here,
+persistent saves and later gameplay still need verification.
+
+同一版源码通过了 446 项常规测试和 20 项可选测试。已构建并核对 Windows 主程序
+和 10 个工具。其余三波战斗、第三张卡、主门、这一段的画面和声音、持久存读档及
+后续流程仍待验证。
+
 <a id="r101-side-arena"></a>
 ## R101 side arena / R101 侧门战斗区
 

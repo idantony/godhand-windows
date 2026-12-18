@@ -1,5 +1,18 @@
 # God Hand — active native source-port checkpoint
 
+## R101 first wave cleared, 2026-12-19
+
+Run `verify_arena_wave_one.py` in private room-controls against CPU 4540,
+source 558891fd, branches 4541 and 4543 and controls 4539A. Two pickups
+after card two bring HP to 61. Check all three departures, including the
+last at 65844. At 65862 the new stamps are 24, 25 and 33. The player has
+7 HP and two cards. The current verified stop at 65870 is stamp 33's
+local bank 7 program 6, MD2 row 884/888. Keep the entrance clip's
+three-frame blend and no previous release distinct from the normal
+21A538 call. Confirm 240548's sound origin and deferred sample before
+extending combat. Keep the extra hit on landed MD1 in a separate replay.
+Verify graphics, audible sound and persistent saves separately.
+
 ## R101 side arena entry, 2026-12-19
 
 Run `verify_arena_entry.py` in private room-controls for CPU 4481,

@@ -1279,6 +1279,14 @@ after its actor leaves, retain only the required display values. Check
 slot reuse against the original serial and exercise shutdown on both sides
 of the transition. A successful release alone does not verify the next draw.
 
+For multi-wave encounters, record each actor's last positive HP, first
+zero HP, last registered tick and first absent tick. Verify wave changes
+against the new identities and the original trigger. Continue the trace
+through slot reuse. Keep an input that stops after the finishing blow
+and one that attacks again during landing. Compare saved HP, the second
+hit, counter draws and retirement on each route. Qualify the completed
+motion sample before checking the next cursor.
+
 Before comparing runs, check that the diagnostic trace spans the entire
 comparison interval. Keep its extra updates outside the continuous run's
 evidence, even if they differ by only one or two frames.

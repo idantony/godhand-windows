@@ -2,6 +2,88 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-19",
+    "native_receipt_created_utc": "2026-12-18T22:07:19.419561+00:00",
+    "full_verification_source": "558891fd980890873dcad43392ae6e928cea3011",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 466,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two independent Windows CPU runs from New Game with no memory card, through retirement of the first wave and arrival of the second in the R101 side arena. Direct3D 11 coverage on this route ends at tick 51458 on 78740e1f.",
+    "cpu_r101_side_arena": {
+      "source": "558891fd980890873dcad43392ae6e928cea3011",
+      "room": "0101",
+      "runs": 2,
+      "keycard_ticks": [
+        59526,
+        62793
+      ],
+      "healing_ticks": [
+        64381,
+        64390
+      ],
+      "door_tick": 64661,
+      "street_roster_cleared_tick": 64663,
+      "first_wave_tick": 64678,
+      "first_wave_stamps": [
+        22,
+        32,
+        23
+      ],
+      "initial_hp_each": 74,
+      "first_wave_defeats": [
+        {
+          "stamp": 23,
+          "zero_hp_tick": 65249,
+          "first_absent_tick": 65377
+        },
+        {
+          "stamp": 22,
+          "zero_hp_tick": 65397,
+          "first_absent_tick": 65525
+        },
+        {
+          "stamp": 32,
+          "zero_hp_tick": 65716,
+          "first_absent_tick": 65844
+        }
+      ],
+      "second_wave_tick": 65862,
+      "second_wave_stamps": [
+        24,
+        25,
+        33
+      ],
+      "second_wave_initial_hp": [
+        74,
+        74,
+        148
+      ],
+      "key_cards": 2,
+      "continues": 0,
+      "player_hp": 7,
+      "ticks": 65870,
+      "frontier": "002CBF78",
+      "blocked_action": "Incoming MD2 voice on bank 7 program 6",
+      "comparison_ticks": [
+        64747,
+        65870
+      ],
+      "enemy_records_compared_per_run": 2529
+    },
+    "remaining": [
+      "Verify all remaining side arena waves, third card and main gate.",
+      "Check rendering and audible output on this route.",
+      "Verify persistent save and load and the remaining game progression."
+    ]
+  },
+  "milestone_1dcab74f": {
+    "date": "2026-12-19",
     "native_receipt_created_utc": "2026-12-18T21:19:00.245465+00:00",
     "full_verification_source": "1dcab74f9530cf9eca8866eb314803ccf88762ae",
     "native_tests_passed": 446,
