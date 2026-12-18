@@ -468,7 +468,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,30,57,47};
  /* Keep each post-windup setup in its own four-case group. The final
   * evade strikes use Give18. The last Give12 interrupts a rear evade. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
@@ -482,6 +482,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int lethal_evade=group==LETHAL_EVADE;
   if(lethal_evade&&(trial!=1||!stamp))continue;
   const int rear=group==REAR_EVADE||lethal_evade,miss=group==GRAB_MISS;
+  const int guard=group==GUARD_HIT,idle=pass<4&&!stamp;
+  if(guard&&trial!=1&&trial!=3)continue;
   const int held_timer=rear&&trial==2;
   const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY;
   const int recoil=group==RECOIL||(pass<4&&stamp);
@@ -499,7 +501,26 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);
   p[0x17c3]=(trial&1)^(recovery||moving||combo||turn);
   boss70_probe prior_probe={0};
-  if(turn){
+  if(idle||guard){
+   /* 211EE8 binds 10A8 on either side. 23B084 binds 1B80 before
+    * the two pressure sounds and the subsequent 20B128 refund. */
+   const unsigned row=guard?0x1b80:0x10a8;
+   if(guard){
+    memset(actor->view.alias_f0,0,12);memset(p+0x104,0,4);
+    memcpy(p+0x2f4,&(uint32_t){0x01006900},4);
+    memcpy(p+0x16d0,&(uint32_t){0x04202402},4);
+    memset(p+0x173c,0,4);memcpy(p+0x600,&(float){6},4);
+    p[0x17c3]=(uint8_t)stamp;
+   }
+   gh_actor_motion_call call={0};int ended;
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(r.bytes+row),
+    word(r.bytes+row+4),0,guard?3:10,2u*p[0x17c3],1)&&
+    !gh_actor_motion_call_step_002a8578(&call)&&call.complete);
+   p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   memcpy(p+0x430,&(float){guard?2:0},4);uint32_t sample_pc;
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&sample_pc)&&
+    !ended&&!((uint16_t)word(p+0x3ac))&&m->sequence_time==(guard?2:0));
+  }else if(turn){
    /* end56/hold: the 214298 turn ends on 7504, choosing 0A00.
     * The next published Give12 runs before 0A00 can bind its motion. */
    const gh_enemy_actor_bindings bindings=enemy->b;
@@ -755,7 +776,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   /* Give12 can cross 200 on recoil, recovery or the twins' own combo.
    * The cues precede the counter draw and the refund of the HP loss. */
   arena_front_probe cue={.entry=entry};
-  const int pressure_case=recoil||clear_recovery||combo||rear||miss;
+  const int pressure_case=guard||recoil||clear_recovery||combo||rear||miss;
   const int crossing=pressure_case&&(trial==1||trial==3);
   if(pressure_case){
    m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
@@ -789,6 +810,15 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==9)p[0x3ac]^=1;
    }
   }
+  if(guard){
+   for(unsigned retry=0;retry<2;retry++){
+    CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
+     move.damage.reacted&&move.damage.phase==5&&word(p+0x2f4)==0x6f00&&cue.calls==4&&
+     word(p+0x16ec)==300&&!word(p+0x16e8)&&(word(p+0x548)>>16)==word(p+0x17ac)&&
+     word(p+0x17b4)==12&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   continue;
+  }
   CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
    !move.damage.reacted&&move.damage.phase==5&&move.damage.effect==0x12&&word(p+0x2f4)==0x7000&&
    !gh_game_mt_next_0030f348(&expected,&counter)&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -816,6 +846,13 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   if(attack)CHECK((word(p+0x548)>>16)==220&&word(p+0x17ac)==220);
   if(jab||late)CHECK((word(p+0x548)>>16)==585&&word(p+0x17ac)==585);
   const int sequence_release=sweep||jab||(attack&&(windups[(pass-16)/4].row==0x144||windups[(pass-16)/4].row==0x19c));
+  if(idle){
+   gh_enemy202_move retry=move;
+   p[0x17c3]^=1;
+   CHECK(gh_enemy202_move_00208be0(&retry,enemy,&player.view,elf,elf_size)&&
+    retry.frontier==0x23e6b0&&!retry.substate67_stage&&!memcmp(&expected,&init->random,sizeof(expected)));
+   p[0x17c3]^=1;
+  }
   if(held_timer){
    /* Only a live 26ECD0 timer with cleared pressure owns bit 800. */
    for(unsigned bad=0;bad<3;++bad){

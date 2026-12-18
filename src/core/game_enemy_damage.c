@@ -8947,7 +8947,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (!call->phase||(!(half(p+0x3ac)&0x100u)&&half(p+0x17ca)==10))&&
         gh_twin_combo_sample(twin_motion,p,combo_stamp,call->phase&&call->cleared_amplification)&&
         twin_motion->sequence_offset==word(twin_motion->b.resource+combo_row+(rank==5?8:4));
-    const int twin_pressure=twin_front_pressure||twin_evade_pressure||twin_miss_pressure||
+    /* 20A818 runs before the 20B128 guard roll. Both 26ECD0 cues
+     * still belong to the sampled 23B084 guard, even on a refund. */
+    const int twin_guard_pressure=boss_strike&&triangle&&half(p+0x2f4)==0x6900&&
+        p[0x2f6]==1&&!word(p+0x16ec)&&word(p+0x16d0)==0x04202402u&&
+        p[0x17c3]<=1&&!p[0x436]&&twin_motion->motion.frames==42&&
+        twin_motion->sequence_time>=0&&twin_motion->sequence_time<41&&
+        registered_boss_guard_take(enemy,body,player,rank)&&
+        arena_motion_sample_flags(twin_motion,p,0x1b80,3,2u*p[0x17c3],0,0);
+    const int twin_pressure=twin_guard_pressure||twin_front_pressure||twin_evade_pressure||twin_miss_pressure||
         twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;

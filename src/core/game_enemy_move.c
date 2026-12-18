@@ -13841,7 +13841,11 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
             completed_registered_motion_call(s,0,3,0x40u|2u*p[0x17c3])&&
             gh_twin_rear_evade_sample(s->runtime.motion,p);
     /* The previous C1 can also be 10A8 idle or the 24DD10 front recoil. */
-    return (bound_recovery_row(s,0x10a8)&&completed_registered_motion_call(s,0,10,0))||
+    return (p[0x17c3]<=1&&bound_recovery_row(s,0x10a8)&&
+            completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+            s->runtime.motion->motion.frames==121&&!p[0x436]&&
+            s->runtime.motion->sequence_time>=0&&s->runtime.motion->sequence_time<120&&
+            !half(p+0x3ac)&&completed_interval_sample(s->runtime.motion,p,0))||
            boss_counter_front_recoil(s,p)||
            boss_counter_interrupted_motion(s,p,rank);
 }
