@@ -131,7 +131,7 @@ static int check_arena_front_counter_case(gh_enemy_ems *owner,gh_game_init_state
  memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
  gh_object_opacity_environment opacity={init,&camera,&player.view,1};
  memcpy(score,&(uint16_t){md2?1000:0},2);p[0x17bf]=md2?7:3;p[0x17c1]=!md2;
- if(row==0x8e4)CHECK(!check_arena_md2_heat_wave(enemy,&player.view,init));
+ if(row==0x8e4)CHECK(!check_arena_md2_heat_wave(enemy,&player.view,init,&opacity,elf,elf_size));
  memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
  uint32_t threshold,face,timer,reset;unsigned seed;gh_game_mt expected;
  for(seed=1;seed<1024;seed++){

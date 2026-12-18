@@ -929,6 +929,20 @@ int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
     b->model->root.bytes[0x17c3]<=1;
 }
 
+int gh_actor_motion_bound_arena_md2_landed_wave(const gh_actor_motion *m)
+{
+ if(!m||!registered_arena_md2_resource(&m->b,0xb24)||!bound_resource_rows(m,0xb1c,0xb1c)||
+    m->b.model->root.size<=0x17c3)return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return (rd(p+0x2f4)==0x11301u||rd(p+0x2f4)==0x202u||rd(p+0x2f4)==0x302u)&&!half(p+0x54a)&&!rd(p+0x17ac)&&rd(p+0x17b4)==5&&
+    p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&c->flags==m->flags&&
+    c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&
+    c->resource==m->b.resource&&c->resource_bytes==m->b.resource_bytes&&
+    c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
+    !c->start_frame_bits&&!m->start_frame_bits&&c->blend_frames==3&&m->blend_frames==3;
+}
+
 int gh_actor_motion_bound_deflect(const gh_actor_motion *m,size_t row)
 {
  if((row!=0x3bc&&row!=0xb64&&row!=0x1d60)||!bound_resource_rows(m,row,row))return 0;

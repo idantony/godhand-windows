@@ -78,6 +78,7 @@ int gh_enemy_room363_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_registered_om307_take(const gh_enemy_actor *);
 int gh_enemy_md2_activation_reaction(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_md2_activation_critical(const gh_actor_model *);
+int gh_enemy_md2_landed_wave(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_md2_exhaustion_launch(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_heat_exhaustion_post(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
 int gh_enemy_em27_activation_take(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);

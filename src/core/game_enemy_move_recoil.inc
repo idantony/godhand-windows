@@ -1925,6 +1925,97 @@ static gh_actor_motion_status advance_devil_wait_00257e90(gh_enemy202_move *s,ui
     return status?status:advance_after_mode_handler(s,p);
 }
 
+/* 431244 -> 20B778 selects this flinch even at zero HP. The landed
+ * MD2 keeps the 200 side of 259630, with its own new mirror draw. */
+static int arena_landed_wave(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    const gh_actor_motion *m=s->runtime.motion;
+    if(!s->enemy||entry!=&s->enemy->entry||entry->object.view.bytes!=p||
+       s->runtime.hitareas!=&s->enemy->hitareas||!r103_arena_em0a(entry)||
+       m!=&s->enemy->motion.motion||m->b.model!=&entry->initialize.model.model||
+       !gh_effect_registered_em0a_charge_owner(m->b.model,&entry->object.view)||
+       m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
+       m->b.resource!=entry->resource.bytes||m->b.resource_bytes!=entry->resource.file_extent||
+       m->b.resource_bytes<0xb4c||m->b.borrowed_resource_snapshot_known||
+       invalid_registered_motion_witness(s)||half(p+0x54a)||word(p+0x17ac)||word(p+0x17b4)!=5||
+       half(p+0x2f4)!=0x1301||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
+       word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||word(p+0x704))return 0;
+    if(!p[0x2f6]&&s->state1_phase<=6)return gh_enemy_md2_landed_wave(s->enemy,s->player);
+    if(s->state1_phase==7){
+        const gh_actor_motion_call *call=&s->substate67_motion;
+        return !call->active||(recovery_call_has_row(s,0xb1c)&&call->next.model==m->b.model&&
+            call->next.work==entry->b.work&&call->next.resource_bytes==m->b.resource_bytes&&
+            !call->start_frame_bits&&call->blend_frames==3&&call->flags==2u*p[0x17c3]&&call->release_previous);
+    }
+    return completed_registered_motion_call(s,0,3,2u*p[0x17c3])&&bound_recovery_row(s,0xb1c);
+}
+
+static gh_actor_motion_status advance_landed_wave_00259548(gh_enemy202_move *s,uint8_t *p)
+{
+    enum { ENTER=6, BIND, VOICE, DISABLE, SAMPLE, FINISH, TAIL };
+    gh_actor_motion *m=s->runtime.motion;
+    gh_title_player_view *actor=&s->enemy->entry.object.view;
+    uint32_t pc=0;
+    if(s->state1_phase<TAIL&&!arena_landed_wave(s,p))return stop(s,0x259548,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(s->state1_phase==ENTER){
+        if(!p[0x2f6]){
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&s->enemy->entry.b.init->random,&draw))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            p[0x17c3]=(uint8_t)(draw&1);
+            s->reaction_resource_offset=0xb1c;
+            s->state1_phase=BIND;
+        }else s->state1_phase=DISABLE;
+    }
+    if(s->state1_phase==BIND){
+        gh_actor_motion_call *call=&s->substate67_motion;
+        const uint8_t *row=m->b.resource+0xb1c;
+        if(!call->active){
+            const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
+                call,m,&m->b,word(row),word(row+4),0,3,2u*p[0x17c3],1);
+            if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        }
+        const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
+        if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
+        ++p[0x1866];
+        s->state1_phase=VOICE;
+    }
+    if(s->state1_phase==VOICE){
+        if(!m->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+        const gh_motion_sound_request cue={.model=m->b.model,.actor=actor,.bank=1,.program=(int16_t)word(p+0x424)};
+        uint32_t handle;
+        const gh_actor_motion_status status=m->b.sound(m->b.sound_context,&cue,&handle,&pc);
+        if(status)return stop(s,pc?pc:0x2cba48,status);
+        p[0x2f6]=1;
+        s->state1_phase=DISABLE;
+    }
+    if(s->state1_phase==DISABLE){
+        if(!s->enemy->b.solids||gh_collision_solid_set_enabled_001351d8(s->enemy->b.solids,actor,0,&pc))
+            return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
+        s->state1_phase=SAMPLE;
+    }
+    if(s->state1_phase==SAMPLE){
+        int ended;
+        put_half(p+0x434,half(p+0x434)|8u);
+        const gh_actor_motion_status status=gh_actor_motion_step_00157c18(m,*s->runtime.bindings->canonical_rate,
+            GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+        if(status)return stop(s,pc?pc:0x157c18,status);
+        s->state1_phase=ended?FINISH:TAIL;
+    }
+    if(s->state1_phase==FINISH){
+        if(word(p+0x1644)&0x800000u)enemy_decision(p,2,3,0);
+        else{
+            if((word(p+0x16d4)&0x1000000u)||(word(p+0x16d0)&0x200u))
+                return stop(s,0x25fe30,GH_ACTOR_MOTION_UNSUPPORTED);
+            (void)gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init);
+            enemy_decision(p,2,2,0);
+        }
+        s->state1_phase=TAIL;
+    }
+    return state1_recoil_tail(s,p);
+}
+
 static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -2148,7 +2239,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
              r102_em00_stamp11(work,p)||
              r102_em00_stamp7_grab(work,p)||
              (r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])))||
-            (arena_em0a&&(p[0x2f5]==1||p[0x2f5]==7||p[0x2f5]==0xd||p[0x2f5]==0xf))||
+            (arena_em0a&&(p[0x2f5]==1||p[0x2f5]==7||p[0x2f5]==0xd||p[0x2f5]==0xf||arena_landed_wave(s,p)))||
             ((dependency==0x200||dependency==0x202||dependency==0x203)&&p[0x2f5]==0x11)))
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }
@@ -2204,6 +2295,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         if(p[0x2f5]==9)expected=0x2557f8;
         if(p[0x2f5]==0x0a)expected=0x255eb0;
         if(p[0x2f5]==0x11)expected=0x258d80;
+        if(p[0x2f5]==0x13)expected=0x259548;
         if(p[0x2f5]==0x1d)expected=0x25bcc0;
         if(p[0x2f5]==0xd)expected=0x257948;
         if(wait&&p[0x2f5]==0xe)expected=0x257e90;
@@ -2215,6 +2307,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         s->pending_ai_pc=word(descriptor+4);
         s->state1_phase=6;
     }
+    if(s->pending_ai_pc==0x259548)return advance_landed_wave_00259548(s,p);
     if(wait&&s->pending_ai_pc==0x257e90)return advance_devil_wait_00257e90(s,p);
     if(s->pending_ai_pc==0x24f638)return advance_boss_heavy_recoil_0024f638(s,p);
     if(s->pending_ai_pc==0x2508d8)return advance_wall_recoil_002508d8(s,p);

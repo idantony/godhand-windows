@@ -266,6 +266,9 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
     gh_actor_motion_bound_transform_front(s,0))return admitted|8u;
  if(model->work&&model->work->room==0x103){
   if(kind==0x204&&dependency==0x227&&md0_front_square_sample(s))return admitted|8u;
+  /* 259928 holds bit 8 for the grounded wave through the last sample. */
+  if(kind==0x204&&dependency==0x20a&&rd(p+0x2f4)==0x11301u&&
+     gh_actor_motion_bound_arena_md2_landed_wave(s))return admitted|8u;
   if(kind==0x204&&dependency==0x20a&&rd(p+0x2f4)==0x10001u&&
      gh_actor_motion_bound_arena_md2_front(s))return admitted|8u;
   if(kind==0x204&&model->root.original_vtable214==0x4479c8&&
