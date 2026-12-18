@@ -16,6 +16,9 @@ QUOTA_SPEC = importlib.util.spec_from_file_location('cpu_replay_quota', Path(__f
 cpu_quota = importlib.util.module_from_spec(QUOTA_SPEC)
 QUOTA_SPEC.loader.exec_module(cpu_quota)
 CpuPermit = cpu_quota.CpuPermit
+TRACE_SPEC = importlib.util.spec_from_file_location('replay_trace', Path(__file__).with_name('replay_trace.py'))
+replay_trace = importlib.util.module_from_spec(TRACE_SPEC)
+TRACE_SPEC.loader.exec_module(replay_trace)
 
 DEFAULT_IDLE_TIMEOUT = 90.0
 ENEMY_SPEC = importlib.util.spec_from_file_location('replay_enemy_observation', Path(__file__).with_name('enemy_observation.py'))
@@ -624,7 +627,7 @@ def _replay(args, peripheral):
     queued = time.perf_counter()
     with CpuPermit() as permit:
         permit_wait = time.perf_counter() - queued
-        with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
+        with replay_trace.new_log(stderr) as err, (trial / "stdout.log").open("xb") as out:
             peripheral.unchanged()
             child = permit.popen(cmd, env=environment, stdout=out, stderr=err)
             try:

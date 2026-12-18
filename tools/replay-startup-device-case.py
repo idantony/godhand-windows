@@ -527,7 +527,7 @@ def run(args):
         recorded["device_launch_sha256"] = cpu.digest(media_path)
     write(trial / "launch.json", recorded)
     stderr = trial / "stderr.log"
-    with stderr.open("xb") as err, (trial / "stdout.log").open("xb") as out:
+    with cpu.replay_trace.new_log(stderr) as err, (trial / "stdout.log").open("xb") as out:
         child = subprocess.Popen(cmd, cwd=trial, stdin=subprocess.DEVNULL, stdout=out, stderr=err, env=env,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         try:

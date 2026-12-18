@@ -133,7 +133,7 @@ def run(reference, receipt, snapshot, destination, first, count, idle_seconds, s
                       environment_overrides={k: v for k, v in env.items() if k.startswith('GODHAND_')}, **waits)
         cpu.write(destination / 'launch.json', record)
         stdout, stderr = destination / 'stdout.log', destination / 'stderr.log'
-        with stdout.open('xb') as out, stderr.open('xb') as err:
+        with stdout.open('xb') as out, cpu.replay_trace.new_log(stderr) as err:
             child = subprocess.Popen(command, cwd=destination, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                      env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             try:

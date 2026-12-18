@@ -18,6 +18,9 @@ QUOTA_SPEC = importlib.util.spec_from_file_location('cpu_replay_quota', Path(__f
 cpu_quota = importlib.util.module_from_spec(QUOTA_SPEC)
 QUOTA_SPEC.loader.exec_module(cpu_quota)
 CpuPermit = cpu_quota.CpuPermit
+TRACE_SPEC = importlib.util.spec_from_file_location('replay_trace', Path(__file__).with_name('replay_trace.py'))
+replay_trace = importlib.util.module_from_spec(TRACE_SPEC)
+TRACE_SPEC.loader.exec_module(replay_trace)
 
 SOUND_SPEC = importlib.util.spec_from_file_location(
     'r100_sound_exit_schedule', Path(__file__).with_name('sound_exit_schedule.py'))
@@ -465,7 +468,7 @@ def _run(reference, receipt_path, destination, timeout, pins, match_movie_polls,
     with CpuPermit() as permit:
         start = time.monotonic()
         timed_out = False
-        with (destination / 'stdout.log').open('xb') as out, (destination / 'stderr.log').open('xb') as err:
+        with (destination / 'stdout.log').open('xb') as out, replay_trace.new_log(destination / 'stderr.log') as err:
             child = permit.popen(cmd, stdout=out, stderr=err, env=environment)
             try:
                 child.wait(timeout=timeout)
