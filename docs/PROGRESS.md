@@ -5,6 +5,62 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="opening-replay"></a>
+## New Game through the R105 grab / 从新游戏到 R105 抓取
+
+Correcting the landing mirror and random draws changed the opening fight.
+The old controls now lead to a different outcome. The previous R101
+recordings remain evidence for the builds named below.
+
+On `cbac7f27`, a new controller recording with no starting card left
+R100 after 21,837 live updates, 307 fewer than the earlier route.
+The last live input was at tick 24,188 with 13 HP. The recording kept
+the repeated controller samples during the door pause. R003 began at
+24,358 and R105 at 27,167. The first R105 input arrived at 27,209.
+
+The muted Windows Direct3D 11 run ended at the requested tick 27,500.
+It matched all 21,837 R100 updates and 27 audio waits against the CPU
+reference, then also accounted for 291 R105 controller samples. It
+presented 27,348 scene frames and 90 movie frames and submitted
+25,544,637 world packets. The renderer, GPU, post-processing and window
+error counters stayed clear. All 18 pairs of world and composite
+captures passed file checks. Selected composite frames were inspected.
+
+| Scene | Visible event / 画面 |
+| ---: | --- |
+| 14,610 | Indoor fight / 室内战斗 |
+| 22,938 | Impact particles and 400 G / 冲击粒子与 400 G |
+| 24,007 | Next Area prompt at the exit / 换区门前的操作提示 |
+| 27,205 | Street fight / 街头近战 |
+| 27,314 | Left-stick escape prompt / 被抓取后的左摇杆提示 |
+
+A longer CPU run recorded 530 R105 inputs. HP fell to 1 at tick 27,518
+and to 0 at 27,739. The recording does not establish a win, accurate
+sound output or pixel equivalence to a PS2. The earlier wall, reward
+and arena rendering differences remain open.
+
+修正落地动画的镜像与随机数调用后，原来的按键记录会导向不同的战斗结果。
+在 `cbac7f27` 上，新路线保留了换区暂停期间的重复输入，比之前少用
+307 次开场操作。Windows 从无存档的新游戏连续运行到第 27,500 个更新周期。
+开场 21,837 次更新与 27 次音频等待均和 CPU 记录一致。18 组场景和合成画面
+通过文件校验，抽查画面可见换区提示、街头战斗和被抓后的挣脱提示。延长
+CPU 回放后，玩家在第 27,739 个更新周期战败。实机回放使用静音模式，
+尚未验证听感与原版画面的一致性。下文到达 R101 的记录仅适用于各自版本。
+
+### Verification on `072b539e`
+
+The follow-up fixes cover counter retakes, a deflection into a rear
+evade, side steps and two interrupted motions. All 446 native tests
+passed and all 11 Windows targets built. Repeating the 27,500-tick
+recording on the new CPU build matched each of the 21,837 R100 and
+291 R105 controller records and all 27 audio waits. This comparison
+does not cover the later fight or a new device render.
+
+后续修复覆盖连续反击、格挡后撤、侧移与两种动作被打断的情况。最新 CPU
+构建沿相同输入跑到第 27,500 个更新周期，两个房间的操作记录和音频等待
+全部一致。446 项原生测试通过，11 个 Windows 目标均构建成功。上面的
+实机画面来自此前的 `cbac7f27`。
+
 <a id="r101-street-transform"></a>
 ## R101 transformation and recovery / 街道变身与起身
 

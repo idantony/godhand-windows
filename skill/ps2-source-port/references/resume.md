@@ -1,5 +1,26 @@
 # God Hand — active native source-port checkpoint
 
+## Shortened opening replay and R105 counter checks, 2026-12-18
+
+In .work/verification/arena-dec15 the direct1921 receipt and pixels1921
+belong to cbac7f27. Read the capture scene IDs in paired-replay.json.
+Use export-startup-capture.py --scene for scene plans. The --ticks mode
+needs a recorded tick plan. The last rendered tick is 27500 and the last
+controller sample is at 27499. Do not append an unconsumed pad row.
+
+The clean 072b539e snapshot is source1942. Check milestone1942.json,
+windows1942 receipts, cpu1942 and live1942. From room-controls, run
+test_fast105_summary.py and fast105_summary.py 1927 1934 1937 1938.
+The summaries read each log once and check its hash. They explain
+diagnostic stops only. On one scheduler tick a single player contact
+can reach several receivers. Compare the receiver, retained clip pair,
+sample and guard even if the stop tick does not change. In 1934 and
+1938 the first receiver advances and the second stops at 20A178,
+R105 stamp 2, exchanged 227, action 11600, sample 53, flags 9C0.
+The old 144 motion releases SEQ kind 0 before the actor effect.
+The paired counter tests now cover a pause and retry in this order.
+Keep all earlier street evidence attached to its original build.
+
 ## Shorter R100 exit on cbac7f27, 2026-12-18
 
 Private cases below are in .work/verification/arena-dec15. Use source1908
