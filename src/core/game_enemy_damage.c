@@ -3796,6 +3796,47 @@ static int registered_md2_exhaustion(const gh_enemy_actor *enemy,const uint8_t *
  return action==0x10101u&&power==12&&(saved==hp+24u||(saved==hp&&half(p+0x17ca)==10));
 }
 
+/* 1142E0 can arrive before the outgoing 24C574 reaction finishes.
+ * The last punch preceded the gauge clearing. The centered Give2A
+ * uses its own five-point power once 20A5DC updates the ledger. */
+static int r105_em27_exhaustion(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!gh_enemy_entry_model_is_r105_em27(m->b.model)||!registered_em27_contact_owner(enemy,p)||
+    !gh_enemy_entry_has_exchange_item(&enemy->entry)||!centered_heat_give(player)||
+    !owned_reaction_invocation(enemy)||p[0x622]||p[0x17b8]!=2||m->flags||
+    word(p+0x16d0)!=0x04200002u||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ const unsigned hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4),action=word(p+0x2f4);
+ if(!hp||saved>half(p+0x548))return 0;
+ const int post=action==0x101u;
+ const unsigned status=word(p+0x16d4);
+ const int short_clip=(post||action==0x10001u)&&status==0x08000000u&&
+    (arena_motion_sample(m,p,0x2d0,2,0,0)||arena_motion_sample(m,p,0x2d8,2,0,0));
+ const int grab=(post||action==0x14b00u)&&
+    (status==0x08000400u||(post&&status==0x08000000u))&&md0_grab_windup(m,p);
+ if(!short_clip&&!grab)return 0;
+ if(power==5)return saved==hp+5u;
+ return !post&&(power==3||power==4||power==6)&&
+    (saved==hp+power*2||(saved==hp&&half(p+0x17ca)==10));
+}
+
+/* The unarmed MD1 is still swinging when the exhaustion box overlaps
+ * it. 20BCE8 ignores the attack latch at +16D4 bit 10. */
+static int r105_md1_exhaustion_swing(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac);
+ return enemy->entry.b.work->room==0x105&&enemy->entry.request.dependency_kind==0x203&&
+    registered_default_heat_owner(enemy)&&centered_heat_give(player)&&owned_reaction_invocation(enemy)&&
+    (word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x101u)&&word(p+0x16d0)==0x04200002u&&
+    word(p+0x16d4)==0x08000400u&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&!m->flags&&
+    ((flags==0x80&&arena_motion_sample(m,p,0x69c,10,5,flags))||
+     (!flags&&arena_motion_sample(m,p,0x6dc,10,4,flags)));
+}
+
 static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
  const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -3808,7 +3849,10 @@ static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
     player->size>0x1684&&word(player->bytes+0x2f4)==0x00010900&&player->bytes[0x1684]==1&&
     (word(player->bytes+0x15f4)&0x10u)&&half(body->bytes+0x46)==0x2a&&
     half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==5&&
-    (registered_default_heat_owner(enemy)||exchanged||registered_md2_exhaustion(enemy,p,player)||
+    ((enemy->entry.b.work->room==0x105&&word(p+0x564)==0x203&&(word(p+0x16d4)&0x400u)?
+       r105_md1_exhaustion_swing(enemy,p,player):registered_default_heat_owner(enemy))||
+     exchanged||registered_md2_exhaustion(enemy,p,player)||
+     (enemy->entry.b.work->room==0x105&&r105_em27_exhaustion(enemy,p,player))||
      (enemy->entry.b.work->room==0x101&&(registered_card_exhaustion(enemy,p,player)||
        north_fall_exhaustion(enemy,p,player))));
 }
@@ -7646,6 +7690,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #endif
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
+    const int r105_exhaustion=heat_contact&&rank==2&&enemy->entry.b.work->room==0x105&&
+        word(player->bytes+0x2f4)==0x10900u&&!body->state->heat[0x10];
     const int card_exhaustion=heat_contact&&enemy->entry.b.work->room==0x101&&
         word(p+0x564)==0x227&&word(player->bytes+0x2f4)==0x10900u;
     const int falling_exhaustion=card_exhaustion&&rank==5&&north_fall_exhaustion(enemy,p,player);
@@ -8094,7 +8140,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * the 20A7D0 threshold and 20CEC4 low-four-bit draw. */
     const int selector_two_pressure=(armed_guard&&expired_em27)||room_swing||swing_square||
         balcony_strike||r105_pressure||(em27_guard&&(rank==3||rank==5))||card_triangle||card_turn||
-        card_exhaustion||em27_activation||(effect==7&&registered_card_square_motion(enemy,p));
+        card_exhaustion||em27_activation||(r105_exhaustion&&dependency==0x227)||
+        (effect==7&&registered_card_square_motion(enemy,p));
     /* 20DA18 rolls against saved HP even when Give12 clamped the
      * current HP to zero. Both EM04 exchanges use selector two. */
     const int exchange_fall=card_triangle&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==4&&
@@ -8663,10 +8710,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
              * 1601-before-step4, status and SEQ branches guarded; do not
              * impose an observed attack/reaction state on this common arm.
              * Preserve the published contact and completed damage prefix. */
+            /* 1142E0 can reach both receivers with the attack bit still set.
+             * The registered contact above already verified their C1 and SEQ. */
+            const int latched_expiry=r105_exhaustion&&(status&0x400u)&&
+                ((dependency==0x203&&word(p+0x2f4)==0x11500u)||
+                 (dependency==0x227&&word(p+0x2f4)==0x14b00u));
             const int registered_standing=(boss_strike||street_heat||md2_activation||registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))&&
                 !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
                 !(status&0x00080040u)&&(int16_t)half(p+0x54a)>0&&
-                (status&status_mask)==(boss_strike?0x1000u:(street_heat||md2_activation)?0x400u:0u)&&
+                (status&status_mask)==(boss_strike?0x1000u:(street_heat||md2_activation||latched_expiry)?0x400u:0u)&&
                 gh_enemy_entry_model_is_registered(standing_model)&&
                 enemy->motion.motion.b.model==standing_model&&
                 standing_resource->file_extent_known&&
