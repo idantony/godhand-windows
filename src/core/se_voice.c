@@ -257,8 +257,7 @@ static int registered_em14_reaction_voice(const struct voice *v,unsigned phase,u
  const int strike=reaction==0x201,body=reaction==0x1101;
  if(body){
   if(w(p+0x2f4)!=(0x1101u|(phase<<16))||w(p+0x564)!=0x215||
-     !h(p+0x54a)||h(p+0x54a)>=0x8000||w(p+0x17ac)!=h(p+0x54a)+1u||
-     w(p+0x17ac)>h(p+0x548)||w(p+0x17b4)!=1)return 0;
+     !gh_twin_body_damage(p))return 0;
  }else if(strike){
   if(phase||h(p+0x2f4)!=0x201||p[0x2f6]||p[0x2f7]!=1-p[0x17c3]||
      !h(p+0x54a)||w(p+0x17ac)!=h(p+0x54a)+8u||w(p+0x17b4)!=8)return 0;

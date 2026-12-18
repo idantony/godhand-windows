@@ -38,6 +38,41 @@ static gh_actor_motion_status twin_air_cue(void *opaque,const gh_motion_sound_re
 
 #include "r103_twin_air_contact_fixture.inc"
 
+/* Bind EM14's 24F638 clip and retain a power-ten body packet for
+ * the live receiver. Restore the interrupted air case afterwards. */
+static int check_twin_heavy_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_title_player_view *player,
+ const uint8_t *elf,size_t elf_size,gh_se_voice_engine *voices,const gh_effect_create_bindings *effects)
+{
+ gh_actor_motion *m=&sender->motion.motion;
+ const gh_actor_motion prior=*m;
+ const gh_actor_model model=*m->b.model;
+ gh_hitarea_object *give=&sender->hitareas.units[5];
+ const size_t n=sender->entry.object.view.size;
+ uint8_t *p=sender->entry.object.view.bytes,*copy=malloc(n),*parts=malloc(model.part_count*0x220);
+ CHECK(copy&&parts&&give->size>=0x50&&word(give->bytes+0x4c)==1);
+ memcpy(copy,p,n);
+ for(unsigned i=0;i<model.part_count;i++)memcpy(parts+i*0x220,model.parts[i].bytes,0x220);
+ memcpy(p+0x2f4,&(uint32_t){0x301},4);p[0x17c3]=0;
+ memcpy(p+0x548,&(uint32_t){(541u<<16)|621},4);
+ memcpy(p+0x17b4,&(uint32_t){80},4);memcpy(p+0x17ac,&(uint32_t){621},4);
+ memcpy(p+0x16d0,&(uint32_t){0x04201002},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+ gh_actor_motion_call bind={0};
+ const uint8_t *r=m->b.resource;
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x548),
+       word(r+0x54c),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ p[0x2f6]=1;memcpy(p+0x430,&(float){6},4);memcpy(p+0x54c,&(float){3},4);
+ uint32_t pc;int ended;
+ CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+       !ended&&(word(p+0x3ac)&0xffff)==5);
+ memcpy(give->bytes+0x4c,&(uint32_t){10},4);
+ CHECK(!check_twin_air_contact(owner,sender,player,elf,elf_size,voices,effects,TWIN_HEAVY,3,0));
+ memcpy(give->bytes+0x4c,&(uint32_t){1},4);
+ memcpy(p,copy,n);*m=prior;*m->b.model=model;
+ for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+i*0x220,0x220);
+ free(parts);free(copy);
+ return 0;
+}
+
 static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
  const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc,gh_enemy_ems *contact,int partner)
 {
@@ -169,6 +204,7 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
   if(!tick)CHECK(audio.issued==4&&!audio.parked&&word(p+0x16ec)==150&&!word(p+0x16e8));
   if(contact&&!tick){
    if(partner){
+    CHECK(!check_twin_heavy_contact(contact,enemy,player,elf,elf_size,audio.voices,effects));
     CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,TWIN_RECOVERING,2,0));
     CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,TWIN_FINISHING,2,0));
     CHECK(!check_twin_air_contact(contact,enemy,player,elf,elf_size,audio.voices,effects,TWIN_COUNTER,3,0));

@@ -4949,6 +4949,44 @@ static int registered_r102_recoil_response(const gh_enemy_actor *enemy)
  * 431834 selects the ordinary 1101; 4300A0/4302F4 still draw at 208E84. */
 enum twin_air_stage { TWIN_AIR_FRESH, TWIN_AIR_REACTED, TWIN_AIR_CUE };
 
+/* 24F638 can also send the first twin into the standing partner.
+ * 2501C0 uses Give2E power ten, distinct from the one-point 5D0 fall.
+ * Both samples must still belong to the same live EM04. */
+static int twin_heavy_body_take(const gh_enemy_actor *enemy,enum twin_air_stage stage)
+{
+    const gh_enemy_entry *entry=&enemy->entry;
+    const uint8_t *p=entry->object.view.bytes;
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const unsigned hp=half(p+0x54a);
+    const int reacted=stage==TWIN_AIR_REACTED;
+    if(stage==TWIN_AIR_CUE||word(p+0x2f4)!=(reacted?0x1101u:0x10000u)||
+       (word(p+0x16d0)!=0x04200402u&&!(reacted&&word(p+0x16d0)==0x04200002u))||
+       word(p+0x16d4)!=0x08001000u||p[0x17bc]||p[0x17bd]!=1||word(p+0x16ec)||
+       word(p+0x16e8)>(reacted?200u:180u)||!hp||hp>half(p+0x548)||p[0x436]||
+       (reacted?(word(p+0x17ac)!=hp+10||word(p+0x17ac)>half(p+0x548)||
+          word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u):hp<=10)||
+       !(number(p+0x1740)<=0&&number(p+0x1734)<=0&&number(p+0x17cc)<=0)||
+       m->start_frame_bits||m->motion.frames!=121||!(m->sequence_time>=0&&m->sequence_time<120)||
+       !arena_motion_sample_flags(m,p,0x10a8,10,m->flags,0,0))return 0;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    gh_title_player_view *target=NULL;
+    const gh_title_player_view *source=NULL;
+    if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
+       gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
+       !source->bytes||source->size<0x1944||source->original_vtable214!=0x4479c8)return 0;
+    const gh_enemy_entry *sender=registered_body_sender(entry,source);
+    if(!sender||sender->resource.bytes!=entry->resource.bytes||sender->initialize.model.occurrence!=3||
+       !gh_enemy_entry_model_has_registered_resource(&sender->initialize.model.model))return 0;
+    const gh_actor_motion *a=sender->initialize.model.model.motion_owner;
+    const uint8_t *s=source->bytes;
+    return a&&a->b.model==&sender->initialize.model.model&&word(s+0x214)==0x4479c8&&
+        half(s+0x2fe)==0x204&&!half(s+0x640)&&word(s+0x564)==0x214&&word(s+0x2f4)==0x10301u&&
+        s[0x17c3]<=1&&a->flags==2u*s[0x17c3]&&(word(s+0x16d0)&0x1000u)&&
+        word(s+0x17b4)==80&&word(s+0x17ac)==half(s+0x54a)+80u&&word(s+0x17ac)<=half(s+0x548)&&
+        registered_reaction_invocation(sender,a,2)&&a->motion.frames==20&&
+        a->sequence_time>=0&&a->sequence_time<20&&arena_motion_sample_flags(a,s,0x548,2,a->flags,1,5);
+}
+
 static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_stage stage)
 {
     const gh_enemy_entry *entry=&enemy->entry;
@@ -4963,7 +5001,9 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
        !registered_reaction_call_at(entry,m,2,1,counter?0x40000000u:0)||p[0x17c3]>1||m->flags!=2*p[0x17c3]||
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=entry->b.init||
        word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000u||
-       word(body->bytes+0x4c)!=1||word(body->bytes+0x60)!=3)return 0;
+       word(body->bytes+0x60)!=3)return 0;
+    if(word(body->bytes+0x4c)==10)return twin_heavy_body_take(enemy,stage);
+    if(word(body->bytes+0x4c)!=1)return 0;
     /* Retain the interrupted 24DD10 or 231268 C1 through impact.
      * Both front reactions are hittable before their SEQ10 interval. */
     /* At 23C92C the twins also bind 1A98 during 6C. The approach
