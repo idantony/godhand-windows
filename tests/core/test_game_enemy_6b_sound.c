@@ -2369,13 +2369,16 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  /* OMC1 can be collected while releasing Heat in R102. Its D3 cue
   * is the same player row as R103 healing and key cards. */
  const uint32_t saved_d3_state=word(player.bytes+0x2f4);
+ const uint32_t saved_boost=word(player.bytes+0x5fc);
  static const struct {int16_t room,request;unsigned slot,sample,offset;} pickups[]={
   {0x103,0xd3,11,11,0x1c890},{0x102,0xd3,11,11,0x1c890},{0x200,0xd3,11,11,0x1c890},
-  {0x105,0xd4,12,12,0x1baf0},{0x100,0xdc,20,18,0x1ef30},{0x104,0xd2,10,10,0x1dc60}
+  {0x105,0xd4,12,12,0x1baf0},{0x100,0xdc,20,18,0x1ef30},{0x104,0xd2,10,10,0x1dc60},
+  {0x101,0xdf,23,21,0x21d30},{0x103,0xdf,23,21,0x21d30}
  };
  for(unsigned trial=0;trial<sizeof(pickups)/sizeof(*pickups);trial++){
  const unsigned slot=pickups[trial].slot,sample_slot=pickups[trial].sample;
  work.room=pickups[trial].room;
+ if(pickups[trial].request==0xdf)memset(player.bytes+0x5fc,0,4);
  if(trial>=4)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010b00},4);
  if(trial==3)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010101},4);
  if(trial==1)memcpy(player.bytes+0x2f4,&(uint32_t){0x00010800},4);
@@ -2404,6 +2407,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
  }
  C(!gh_actor_attached_sound_abort(&source)&&!player_model.sound_borrowers);
  memcpy(player.bytes+0x2f4,&saved_d3_state,4);
+ memcpy(player.bytes+0x5fc,&saved_boost,4);
  }
  work.room=0x100;
  /* Actual playerD01 binds original EM20 row1DA0 through 23A300(arg0F).

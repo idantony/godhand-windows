@@ -4797,11 +4797,12 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
     w(descriptor.data)==0x23fa0&&w(descriptor.data+4)==16000;
  const gh_actor_model *pickup_model=candidate->model;
  const unsigned pickup_room=pickup_model&&pickup_model->work?pickup_model->work->room:0;
- /* Only 1C11E4/1C125C/1C12E0's admitted benefit may add the second
-  * player cue source. Ordinary direct requests keep their original gates. */
+ /* 1C0F18 sends the same CORE DF player cue for a half heal from
+  * OMD1 in R101 and R103. It does not set the boost timer. The
+  * owner, SES row and PCM sample checks below apply to both paths. */
  const int boost_or_heal_cue=program==0x17&&candidate->requested_program==0xdf&&player&&
     (candidate->roulette_item_handle||(gh_om_runtime_pickup_supported(pickup_room,0x3df)&&
-      pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x103);
+      pickup_model->root.size>=0x600&&w(player+0x5fc)==600)||pickup_room==0x101||pickup_room==0x103);
  /* Original1C1370 also requests the same global CORE DE ->PL00 row16.
   * Its complete player/descriptor/sample certificate below is room independent. */
  const int large_currency_cue=program==0x16&&candidate->requested_program==0xde;
