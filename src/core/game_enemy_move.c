@@ -12777,6 +12777,14 @@ static const md2_attack_track *bound_em0a_melee_track(const gh_enemy202_move *s)
     return NULL;
 }
 
+static int completed_md2_melee_sample(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    const md2_attack_track *track=bound_em0a_melee_track(s);
+    return track&&m->motion.frames==track->frames&&m->sequence_time>=0&&
+        m->sequence_time<track->frames&&completed_interval_sample(m,p,track->intervals);
+}
+
 static int bound_em0a_melee_pair(const gh_enemy202_move *s)
 {
     return bound_em0a_melee_track(s)!=NULL;
@@ -12824,10 +12832,7 @@ static int registered_md2_followup_sample(const gh_enemy202_move *s,const uint8_
        word(p+0x2f4)!=0x11500||!(half(p+0x3ac)&0x10u)||p[0x1864]||
        p[0x17c3]>1||!registered_unarmed_em0a_attack(s,p)||
        !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
-    const gh_actor_motion *m=s->runtime.motion;
-    const md2_attack_track *track=bound_em0a_melee_track(s);
-    return track&&m->motion.frames==track->frames&&m->sequence_time>=0&&
-        m->sequence_time<track->frames&&completed_interval_sample(m,p,track->intervals);
+    return completed_md2_melee_sample(s,p);
 }
 
 /* Original21A654 default selector for registered unarmed MD0. The phase1

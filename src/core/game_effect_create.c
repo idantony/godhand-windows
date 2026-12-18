@@ -1692,9 +1692,10 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
  const int long_em27=row==0x6b8,attack=long_em27||row==0x19c||row==0x144;
  const int md2_alt=(row==0x8cc&&index==0x22)||(row==0x8e4&&index==0x24);
  const size_t candidate=row+((long_em27||md2_alt||index==0x46||index==0x5a)?8u:4u);
- if((attack||md2_alt)&&(entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1))return NULL;
+ const int directional=attack||md2_alt||(row==0x8e4&&index==0x20);
+ if(directional&&(entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1))return NULL;
  /* MD2 retains the selected side without changing SEQ flags 7 to 3. */
- const unsigned mirror=(attack||md2_alt)?2u*entry->object.view.bytes[0x17c3]:0u;
+ const unsigned mirror=directional?2u*entry->object.view.bytes[0x17c3]:0u;
  if(!r->bytes||r->file_extent<candidate+4)return NULL;
  const gh_actor_motion *m=model->motion_owner;
  if(!m||!m->bound||!m->complete||!m->sequence_valid||m->b.model!=model||m->b.work!=entry->b.work||
@@ -3614,7 +3615,7 @@ const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *mode
  if((!registered_arena_em0a(model,actor)&&!registered_em0a_trail_owner(model,actor,0x20))||
     w(actor->bytes+0x2f4)!=0x00011500u||actor->bytes[0x17c3]>1)return NULL;
  /* Row 8E4+4 emits 20. Rank five uses a distinct SEQ and EST at +8. */
- const uint8_t *record=actor->bytes[0x17c3]?NULL:own_attack_record(model,0x8e4,10,0x20);
+ const uint8_t *record=own_attack_record(model,0x8e4,10,0x20);
  if(!record&&registered_em0a_trail_owner(model,actor,0x24))
     record=own_attack_record(model,0x8e4,10,0x24);
  /* 8CC/8D4 issues 58:22 at frame zero. Only part 16 is attached. */

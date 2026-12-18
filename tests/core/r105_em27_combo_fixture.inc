@@ -177,9 +177,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int md4_guard=reinforcement&&triangle&&row==0x7c4&&rank==1;
  const int md4_swing=md4_guard||md4_recovery||md4_projectile||md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||(!md1_expiry&&(row==0x6dc||(row==0x69c&&!airborne)));
  const int md2_idle=row==0x828||row==0x830;
+ const int md2_step=row==0x84c||row==0x854;
  const int md2_landing=row==0xabc;
  const int md2_grab=row==0xc5c;
- const int md2_kick=md2_grab||md2_chase||md2_landing||row==0x8e4||row==0x8cc||row==0x8d8||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
+ const int md2_kick=md2_step||md2_grab||md2_chase||md2_landing||row==0x8e4||row==0x8cc||row==0x8d8||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
  const int lethal_grab=grab&&triangle&&!dim&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
  const int lethal_recoil=triangle&&recoil&&rank==2&&counter==7;
@@ -250,6 +251,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(md2_exhaust)sample=mirror?(interrupted){0x10101,4,28,12,29}:(interrupted){0x10101,28,52,12,29};
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
  if(md2_grab)sample=(interrupted){0x14b00,148,0,0,triangle?29:10};
+ if(md2_step)sample=(interrupted){0x101,64,76,12,29};
  if(md2_landing)sample=(interrupted){0x10701,76,124,24,29};
  if(md2_landing&&triangle&&!md2_heat)sample=(interrupted){0xd01,100,112,12,29};
  if(row==0xb2c)sample=(interrupted){0x11401,md2_fifth?76:100,md2_fifth?124:148,24,29};
@@ -452,7 +454,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  else if(landed)C(flags[frame]==0x218);
  else if(flipping||waiting||turn||stunned||evading)C(!flags[frame]);
  if(gave)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(flipping||turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(md2_step||row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(flipping||turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+seq_row),0,((md0_projectile&&!recovery)||falling_shot)?5:escape?0:(md4_front||recoil||md2_recoil||short_flinch)?2:rising?10:(landed||md2_landing)?5:(flipping||md4_impact||guard||stunned||evading||row==0xb2c)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
@@ -1216,6 +1218,57 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!result&&word(enemy->hitareas.units[4].bytes+0x4c)==15&&
     (word(enemy->hitareas.units[4].bytes+0x44)>>16)==0x37&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   puts("PASS R105 MD2 row 930 long kick validates the sampled Give before publishing");
+  goto release_contact;
+ }
+ if(md2_step){
+  /* The published kick has set 0101, while 2147D0 still owns the
+   * sampled side. The subsequent 8E4 uses the same mirror bit. */
+  gh_game_init_state *init=b->entry.init;
+  uint8_t *score=enemy->entry.b.save.bytes+0x1c;
+  const uint32_t old_score=word(score);
+  memcpy(score,&(uint16_t){1000},2);init->heat[0x10]=0;
+  gh_game_mt expected=init->random;uint32_t draw;
+  put(a+0x104,0);put(a+0x16d4,0x08000000);
+  turn_release_probe release={0};m->b.effect=turn_release;m->b.context=&release;
+  stamp9_6b_sound_probe cue={.pause=1};m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&cue;
+  C(m->original_call.flags==2&&!flags[frame]);
+  gh_enemy202_move stale={.stage=8},move={.stage=8};
+  m->original_call.flags=0;
+  C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elfBytes)&&stale.frontier==0x24c0f0&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  m->original_call.flags=2;
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  const int rc=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
+  C(rc&&move.frontier==0x2cba48&&cue.calls==1&&m->motion.offset==word(resource->bytes+(draw&1?0x9d0:0x9d8))&&
+    m->original_call.flags==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+  gh_actor_motion_call strike={0};
+  put(a+0x2f4,0x11500);
+  C(!gh_actor_motion_call_open_parameters_002a8578(&strike,m,&m->b,word(resource->bytes+0x8e4),
+    word(resource->bytes+0x8e8),0,10,2,1)&&!gh_actor_motion_call_step_002a8578(&strike)&&strike.complete);
+  const uint8_t *record=gh_effect_registered_em0a_timed_record(live.model,&actor->view);
+  C(record&&!word(record)&&word(record+4)==0x58000000&&word(record+8)==0x0007ff20);
+  a[0x17c3]=0;C(!gh_effect_registered_em0a_timed_record(live.model,&actor->view));a[0x17c3]=1;
+  m->original_call.flags=0;C(!gh_effect_registered_em0a_timed_record(live.model,&actor->view));
+  m->original_call.flags=2;C(gh_effect_registered_em0a_timed_record(live.model,&actor->view)==record);
+  /* On either side of frame 61 the same 8E4 can be interrupted.
+   * A mask from the other interval must not authenticate the hit. */
+  const unsigned recovery=md2_fifth?61:59;
+  put(a+0x2f4,0x101);put(a+0x104,0);
+  put(a+0x548,(40u<<16)|148);put(a+0x17ac,52);
+  m->sequence_time=(float)recovery;memcpy(a+0x41c,&m->sequence_time,4);
+  memcpy(a+0x430,&(float){(float)(recovery+1)},4);
+  put(a+0x3ac,md2_fifth?0:0x10);
+  stale=(gh_enemy202_move){.stage=8};move=(gh_enemy202_move){.stage=8};
+  C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elfBytes)&&stale.frontier==0x24c0f0&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  put(a+0x3ac,md2_fifth?0x10:0);
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  cue=(stamp9_6b_sound_probe){.pause=1};
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x2cba48&&
+    cue.calls==1&&m->motion.offset==word(resource->bytes+(draw&1?0x9d0:0x9d8))&&
+    m->original_call.flags==2&&!memcmp(&expected,&init->random,sizeof(expected)));
+  put(score,old_score);
+  puts("PASS R105 mirrored MD2 sidestep, front recoil and original 8E4 trail");
   goto release_contact;
  }
  if(md2_landing&&triangle&&!md2_heat){
