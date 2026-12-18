@@ -1247,6 +1247,19 @@ users finish. Check free space, verify the replacement build and hash
 the cold archive before discarding its originals. Record the last
 successful clean rebuild so a failed run stays eligible for recovery.
 
+When a hit changes rank, check which motion sequence was bound at
+issuance. Verify the retained speed record against the clip and the
+sampled delta. Compare the last sample, next cursor and end flag
+separately. Preserve any final sound cue at the clamped last frame.
+Check the reaction both before and after the ordinary update masks.
+
+Before replaying a directional input, check controller provenance,
+the cancel interval, the previous stick position and the owner on
+the following update. A hurt action can take over between the input
+and its effect. Compare branches at the last live frame before the
+first HP loss. Report damage, both enemy HP values and time separately.
+Do not credit later damage or a collision on a lethal update.
+
 For a shared melee hit, keep the room visit, placement and live handle
 together for each target. Require both HP changes on the same update and
 check each preceding sample. Verify removals independently of damage.

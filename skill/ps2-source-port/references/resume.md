@@ -1,5 +1,38 @@
 # God Hand — active native source-port checkpoint
 
+## Two-target wake kick and radial recovery, 2026-12-18
+
+Use the clean source 445adc88 in source3696. The native suite passed
+446 tests with 20 opt-in checks skipped. The eleven Windows receipts in
+windows3696 include the same CPU program archived under cpu3697.
+Run verify_radial_refund.py 3700 3696 3699 refund in the private
+room-controls directory. New Game with no card agrees with the street
+probe on 12,906 game states and 75,751 enemy records. The short arena
+probe has one RNG difference at 44449 during loading. All 66 sound
+waits match. This checks CPU gameplay only.
+
+At 50825 the 1B40 thrust and 10C0 stride each take 90. Check the
+209040 mask before 24C0F0. At 50928 the kick hits the 360 get-up,
+20B630 refunds twelve, then 259A88 selects 620. A failed roll selects
+0701 instead. At 51054 PL00 still has 60 HP against 460 and 407.
+For the other branch use verify_twin_wake.py 3674 3670 3673 wake
+with c7db0e96 and cpu3671. Both targets take ten at 50968.
+
+The next pad route in street3701 starts from ha3701. Use
+input_windows.split at raw cuts 7312, 7343 and 7375 to reproduce
+ha3706, ha3711 and ha3715. The kick at 7423 leaves 448 and 395
+with 60 player HP. Keep the early prefix when testing alternatives
+to the first loss at 7486. ha3715 reaches 26ECD0 during an EM15
+sweep at 7569. Run health_edges.py 7290 ha3715 ha3718 ha3720 to
+compare only damage before the first loss. A later technical stop
+still needs resolution and a verified route needs ordinary replay.
+
+Run test_input_windows, test_dodge_search and test_health_edges
+together. Hot files stay on E. The private maintenance check uses
+a seven-day interval and an early trigger below 80 GiB free after
+one day. Its usage report counts output trees and caches separately
+from game inputs and evidence. Keep cold archives on G.
+
 ## Paired radial and taunt, 2026-12-18
 
 The clean source for the paired radial is 21782887 in source3626.
