@@ -6,7 +6,17 @@ Use source3849 at 48b841dd, main3849/native and the archived
 cpu3850/startup-cpu-qa. The focused r103-registered-take tests passed
 after 9fb792cc and 48b841dd. The full suite below predates both changes.
 
-In room-controls run verify_twin_contacts.py 3853 3849 3852 interrupted
+The longer no-card recording uses the same source and executable.
+Run promote_dodge.py dw3869b4n0 9455 3870 --mode verify in room-controls.
+It checks the input prefix, twin-dodge3870.json and the independent
+plain arena, street and New Game replays. In gate-3870/verified-contacts.json
+look for tick 53184, 3 HP against 232 and 119, 66 audio waits, 15,036
+shared game updates, 80,011 enemy rows and 4,722 matching boss rows.
+The original KO is at arena tick 9510. The verified run stops while the
+player is alive. Both bosses take damage together at 53169 and 53172.
+Rendering, speaker output and a room clear are still unverified.
+
+For the preceding recording, run verify_twin_contacts.py 3853 3849 3852 interrupted
 with twin-interrupted.json. Check gate-3853/verified-contacts.json.
 The no-card replay and fixture-sx3852 agree on 13,989 game updates
 and 77,917 enemy rows. All 66 audio waits matched. The RNG difference
@@ -16,11 +26,17 @@ rows with fixture-ha3851 as well. The shorter tape ends at arena tick
 12 HP from each boss. At 52137 the player is alive at 3 HP against
 388 and 371. This CPU check leaves the fight and device output open.
 
-Use street3862 only for diagnostics. In ha3862 the bosses reach
-364 and 347 before the KO at 8563. In dw3864b5n0 they reach 364 and
-323 before the KO at 8643. The input suite covers the completed cancel
-sample, the next player update and an unchanged prefix. Reproduce any
-surviving route without logging changes before extending gate-3853.
+For another attempt on street3862 use dodge_search.py with a fresh
+numeric dw label, bounded rounds, two workers and the parent names.
+Pass matching batches after --skip-tested. The search rejects a
+different build, verifies terminal KO markers and suppresses exact
+duplicates. The first 24 trials of dw3869 include four controls that
+differ only after KO. The movement mask on the next attack update
+may give a buffered attack priority. Keep those alternatives available.
+Use promote_dodge.py in check mode before selecting a new run label.
+It is specific to the controller prefix shared through arena tick 8404
+and the current pair of live bosses. A boss defeat needs separate
+retirement and room checks.
 
 ## Twin contact replay batch, 2026-12-18
 

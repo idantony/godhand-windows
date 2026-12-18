@@ -10,9 +10,10 @@ the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
 **R103 twin fight from New Game.** A Windows CPU replay on `48b841dd`
-started without a memory card. At tick 51,852 one kick took 12 HP
-from each boss. When the recording ended at tick 52,137, Gene had
-3 HP and the bosses had 388 and 371 HP. The fight was still in progress.
+started without a memory card. At ticks 53,169 and 53,172, Gene hit
+both bosses for 12 HP each time. At tick 53,184 he had 3 HP left.
+The bosses had 232 and 119 HP and the fight was still in progress.
+The street and New Game recordings matched on 15,036 shared updates.
 All 66 audio waits matched. This run did not test rendering or playback.
 
 **R103 on Direct3D 11.** A muted Windows replay reached tick 51,458 on
@@ -570,9 +571,10 @@ substantial verified milestones.
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
 **从新游戏进入 R103 双首领战。** 在 `48b841dd` 上，Windows CPU 回放从无记忆卡的
-新游戏开始。第 51,852 步，吉恩一脚踢中两名首领，各造成 12 点伤害。第 52,137 步
-回放结束时，吉恩剩 3 点生命，两名首领分别剩 388 和 371 点，战斗仍在进行。
-66 次音频等待全部吻合。本次未验证画面和声音播放。
+新游戏开始。第 53,169 和 53,172 步，吉恩连续两次踢中两名首领，每次各造成 12 点伤害。
+第 53,184 步回放结束时，吉恩剩 3 点生命，两名首领分别剩 232 和 119 点，战斗仍在进行。
+从街道和新游戏开始的两条回放在重合的 15,036 步中一致，66 次音频等待全部吻合。
+本次未验证画面和声音播放。
 
 **R103 双首领战的实机画面。** Windows 静音 Direct3D 11 回放在 `78740e1f`
 上运行到第 51,458 步，拍到了冲击波、两名首领互撞和撞墙。另两次 CPU 回放在

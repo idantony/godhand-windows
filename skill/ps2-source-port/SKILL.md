@@ -844,6 +844,14 @@ and another that ends on a release. Compare the reconstructed rows
 byte for byte, then verify consumption and the resulting actor states.
 A matching terminal PC and HP can hide a dropped final button edge.
 
+When continuing a controller search, compare the expanded input rows
+across batches on the same executable, starting state and schedules.
+Different button durations can generate the same inputs up to a KO.
+Only discard a different tail if the trace confirms the final KO marker
+and zero health on that exact update. Keep tails for a live ending or
+an unsupported call. Check the selected input again without diagnostic
+changes and from normal startup before reporting it as progress.
+
 Before testing a new stick direction, check the cancel mask on the
 completed update immediately before the input takes effect. Require
 consecutive updates and exclude a hit or grab on the consuming update.
