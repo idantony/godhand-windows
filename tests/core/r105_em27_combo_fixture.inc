@@ -449,7 +449,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  gh_actor_motion_call call={0};
  const gh_object_view *resource=&enemy->entry.resource;
  uint16_t flags[256];
- const int street_strike=md4_swing&&row==0x6a4&&street_test;
+ const int street_strike=md4_swing&&(row==0x6a4||row==0x6dc||row==0x6f4)&&street_test;
  const unsigned seq_row=row+(row==0x6b8||street_strike?8:4);
  const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,seq_row,flags,sizeof(flags)/sizeof(*flags));
  if(span<=frame)fprintf(stderr,"R105 hit row%X sample%u span%u\n",row,frame,span);
@@ -907,9 +907,30 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   b->entry.work->room=0x101;
   put(a+0x2f4,0x11500);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);
   put(a+0x548,38u<<16|74);put(a+0x17ac,38);put(a+0x17b4,12);
-  put(a+0x41c,0x41e40000);put(a+0x430,0x41f00000);m->sequence_time=28.5f;
-  C(flags[28]==0x8c0&&flags[30]==0x9c0&&gh_enemy_md4_interrupted_sample(enemy));
-  put(a+0x3ac,flags[30]);C(!gh_enemy_md4_interrupted_sample(enemy));put(a+0x3ac,flags[28]);
+  if(row==0x6a4){
+   put(a+0x41c,0x41e40000);put(a+0x430,0x41f00000);m->sequence_time=28.5f;
+   C(flags[28]==0x8c0&&flags[30]==0x9c0);
+  }else if(row==0x6dc){
+   C(span==81&&flags[13]==0x800&&!flags[51]);
+   put(a+0x41c,0x424c0000);put(a+0x430,0x42500000);put(a+0x3ac,flags[51]);
+   m->sequence_time=51.0f;m->sequence_window=1.0f;
+   C(gh_enemy_md4_interrupted_sample(enemy));
+   put(a+0x3ac,flags[13]);
+   put(a+0x41c,0x4157fffc);put(a+0x430,0x416ffffc);
+   memcpy(&m->sequence_time,a+0x41c,4);
+  }else{
+   C(span==64&&flags[2]==0);
+   put(a+0x41c,0x403ffffc);put(a+0x430,0x408ffffd);
+   memcpy(&m->sequence_time,a+0x41c,4);
+  }
+  m->sequence_window=1.5f;
+  C(gh_enemy_md4_interrupted_sample(enemy));
+  put(a+0x3ac,row==0x6a4?flags[30]:flags[frame]^0x10u);
+  C(!gh_enemy_md4_interrupted_sample(enemy));put(a+0x3ac,flags[frame]);
+  a[0x17c3]^=1;C(!gh_enemy_md4_interrupted_sample(enemy));a[0x17c3]^=1;
+  put(a+0x2f4,0x101);put(a+0x17ac,50);C(gh_enemy_md4_interrupted_sample(enemy));
+  put(a+0x17ac,38);C(!gh_enemy_md4_interrupted_sample(enemy));
+  put(a+0x2f4,0x11500);
   m->original_call.candidate_offset++;C(!gh_enemy_md4_interrupted_sample(enemy));m->original_call.candidate_offset--;
   put(a+0x2f4,0x7000);put(a+0x16d4,0x08000000);
   C(gh_enemy_md4_interrupted_sample(enemy));
@@ -927,7 +948,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(rc&&response.frontier==0x26ef60&&release.sentinel_calls==2&&m->motion.offset==word(resource->bytes+0x3ac)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   b->entry.work->room=room_before;
-  puts("PASS R101 6A4/6AC sample 28.5 before SEQ100, refund to fixed 3AC, release retry without a draw");
+  printf("PASS R101 %X/%X fractional interruption, debit, refund to fixed 3AC and release retry without a draw\n",row,seq_row);
   goto release_contact;
  }
  if(md4_swing&&!md4_guard){

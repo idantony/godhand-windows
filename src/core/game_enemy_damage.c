@@ -1288,14 +1288,21 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
     if((after||(action==0x10600&&word(p+0x16d0)==0x24200402u&&word(p+0x16d4)==0x08000000u))&&
        arena_motion_sample_flags(m,p,0x660,10,2u*p[0x17c3],0,0))return 1;
  }
- /* 21F658 issued 6A4/6AC. At 28.5 the previous sample is
-  * 8C0 even though the next cursor (30) is already in SEQ100.
-  * 20D398 refunds the debit before 23E6B0 consumes the same call. */
- if(flags==0x8c0&&unarmed_street_fall(enemy,p,0x04200002u)&&
+ /* Rank five selects the alternate SEQ on three 21A538 rows.
+  * Match the issued interval at +41C, including fractional steps
+  * that reach a different mask at the next cursor in +430. */
+ if(unarmed_street_fall(enemy,p,0x04200002u)&&
     ((action==0x11500&&word(p+0x16d4)==0x08000400u)||
+     ((action==0x101||action==0x701)&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
+      word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548))||
      (action==0x7000&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
       half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)))&&
-    p[0x17c3]<=1&&arena_motion_sample_pair(m,p,0x6a4,0x6ac,10,2u*p[0x17c3],5,flags))return 1;
+    p[0x17c3]<=1){
+    const unsigned side=2u*p[0x17c3];
+    if(arena_motion_sample_pair(m,p,0x6a4,0x6ac,10,side,5,flags)||
+       arena_motion_sample_pair(m,p,0x6dc,0x6e4,10,side,4,flags)||
+       arena_motion_sample_pair(m,p,0x6f4,0x6fc,10,side,4,flags))return 1;
+ }
  return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
     arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
     arena_motion_sample(m,p,0x69c,10,5,flags);
