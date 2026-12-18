@@ -384,6 +384,54 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
     CHECK(gh_enemy_em27_wave_counter_owner(actual->b.model));
    }
   }
+  /* The street pair can take rank-three Give12 on the approach,
+   * mid-turn or before 23C340 releases its 6B sample. All three
+   * contacts still own the original published collision. */
+  static const struct {unsigned row,seq,state,behavior,flags,blend,frame;} east[]={
+   {0xc0,0xc8,0x11300,0x04200402,0x08000000,10,3},
+   {0xdc,0xe0,0x1010800,0x04200002,0x08000001,5,6},
+   {0x3d4,0x3d8,0x16b00,0x04008400,0x08000000,10,41}};
+  for(unsigned i=0;i<sizeof(east)/sizeof(*east);i++){
+   *actual=idle_source;memcpy(e,saved_source,bytes);memcpy(body->bytes,published,sizeof(published));
+   memcpy(e+0x2f4,&east[i].state,4);e[0x17c3]=0;
+   memcpy(e+0x16c4,&(uint32_t){i==2?0:8},4);
+   memcpy(e+0x16d0,&east[i].behavior,4);memcpy(e+0x16d4,&east[i].flags,4);
+   memset(e+0x16e8,0,8);memset(e+0x54c,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
+   memcpy(e+0x54a,&(uint16_t){167},2);memset(e+0x17ac,0,4);memset(e+0x17b4,0,4);
+   gh_actor_motion_call issue={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&issue,actual,&actual->b,
+     word(resource.bytes+east[i].row),word(resource.bytes+east[i].seq),0,east[i].blend,0,i!=2)&&
+     !gh_actor_motion_call_step_002a8578(&issue));
+   memcpy(e+0x430,&(float){east[i].frame},4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
+   int ended=0;memset(e+0x3ac,0,2);
+   status=gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+   if(status||ended||death_half(e+0x3ac))fprintf(stderr,"east sample row%X status%d pc%X end%d flags%X\n",
+     east[i].row,status,pc,ended,death_half(e+0x3ac));
+   CHECK(!status&&!ended&&!death_half(e+0x3ac));
+   gh_game_mt expected;uint32_t draw;
+   for(unsigned seed=0;;seed++){
+    CHECK(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));if(!(draw&3u))break;
+   }
+   gh_enemy202_hit_call hit={0};
+   for(unsigned bad=0;bad<3;bad++){
+    if(!bad)actual->original_call.candidate_offset+=4;
+    if(bad==1)enemy->timers.room_weapon_handle=held;
+    if(bad==2)actual->original_call.release_previous^=1;
+    memcpy(before,e,bytes);const gh_game_mt snapshot=init->random;
+    CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc)&&pc==0x20a178&&
+      !hit.phase&&!memcmp(e,before,bytes)&&!memcmp(&snapshot,&init->random,sizeof(snapshot)));
+    if(!bad)actual->original_call.candidate_offset-=4;
+    if(bad==1)enemy->timers.room_weapon_handle=0;
+    if(bad==2)actual->original_call.release_previous^=1;
+   }
+   status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc);
+   if(status||hit.reacted)fprintf(stderr,"east Take row%X pc%X phase%u HP%u action%X\n",
+     east[i].row,pc,hit.phase,death_half(e+0x54a),word(e+0x2f4));
+   CHECK(!status&&!hit.reacted&&hit.phase==5&&word(e+0x2f4)==0x7000&&
+     death_half(e+0x54a)==167&&word(e+0x17ac)==167&&word(e+0x17b4)==12&&
+     word(e+0x16e8)==20&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
   /* 20B630 tests the saved HP, even if 28FB88 just clamped 11 to
    * zero. 227 uses the low bit. Replaying either arm consumes one draw. */
   for(unsigned refund=0;refund<2;refund++){

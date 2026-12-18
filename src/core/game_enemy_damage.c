@@ -1688,6 +1688,49 @@ static int em27_stride_sample(const gh_actor_motion *m,const uint8_t *p,unsigned
     return 0;
 }
 
+static int em27_unarmed_6b_sample(const gh_enemy_actor *enemy,const uint8_t *p,unsigned action,int check_status)
+{
+    const gh_actor_motion *m=&enemy->motion.motion;
+    if((action!=0x16b00u&&action!=1)||!registered_reaction_call(&enemy->entry,m,2,0)||
+       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+       (check_status&&(word(p+0x16d0)!=0x04008400u||word(p+0x16d4)!=0x08000000u)))return 0;
+    for(unsigned i=0;i<DEFAULT_6C_COUNT-1;i++)
+       if(arena_motion_sample_flags(m,p,default_6b_row(i),10,m->flags,0,0))return 1;
+    return 0;
+}
+
+/* 2193B0 uses C0/C8 on the way to the pickup. 214298 can still be
+ * turning after the attachment. Authenticate the weapon at contact. */
+static int r102_exchange_approach(const gh_enemy_actor *enemy,const uint8_t *p,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    const gh_actor_motion *m=&enemy->motion.motion;
+    if(!enemy->entry.b.work||enemy->entry.b.work->room!=0x102||half(p+0x640)!=4||
+       !gh_enemy_entry_model_is_placed_em27(m->b.model)||!gh_enemy_entry_has_exchange_item(&enemy->entry)||
+       p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
+       !registered_player_take(enemy,body,player,0x202)||half(p+0x3ac)||
+       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    const int kick=half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
+    if(!kick&&!square_combo_packet(body))return 0;
+    const unsigned action=word(p+0x2f4);
+    if(action==0x16b00&&!word(p+0x16c4))
+        return registered_em27_contact_owner(enemy,p)&&!enemy->timers.room_weapon_factory&&
+            !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&!enemy->timers.room_weapon_drop_stage&&
+            em27_unarmed_6b_sample(enemy,p,action,1);
+    if(!gh_registered_exchanged_pickup_owner(&enemy->entry,m))return 0;
+    if(action==0x1010800&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000001u){
+        const gh_om_object *weapon=gh_enemy_timers_room_weapon(&enemy->timers);
+        return (weapon?weapon==gh_registered_em27_room363(m->b.model,NULL):
+            gh_enemy_em27_unarmed_exchange(enemy)&&registered_em27_contact_owner(enemy,p))&&
+            owned_reaction_invocation_flags(enemy,2)&&
+            (arena_motion_sample_flags(m,p,0xdc,5,m->flags,0,0)||
+             arena_motion_sample_flags(m,p,0xe4,5,m->flags,0,0));
+    }
+    if(!gh_enemy_em27_unarmed_exchange(enemy)||!registered_em27_contact_owner(enemy,p))return 0;
+    return action==0x11300&&word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08000000u&&
+        owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_pair(m,p,0xc0,0xc8,10,m->flags,0,0);
+}
+
 /* The published Give can arrive on either side of a SEQ boundary.
  * Keep checking the retained attack after damage replaces the action.
  * 20A4CC and the active Give windows have their own continuations. */
@@ -1702,12 +1745,7 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
   * The 6C selection below shares those rows but releases its old SEQ.
   * A Give07 may replace 6B with action 1 before stun, impact and Move. */
  if(!m->original_call.release_previous){
-    if((action!=0x16b00u&&action!=1)||!registered_reaction_call(&enemy->entry,m,2,0)||
-       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
-       (check_status&&(word(p+0x16d0)!=0x04008400u||word(p+0x16d4)!=0x08000000u)))return 0;
-    for(unsigned i=0;i<DEFAULT_6C_COUNT-1;i++)
-       if(arena_motion_sample_flags(m,p,default_6b_row(i),10,m->flags,0,0))return 1;
-    return 0;
+    return em27_unarmed_6b_sample(enemy,p,action,check_status);
  }
  if(!owned_reaction_invocation_flags(enemy,2))return 0;
  if(m->sequence_time<0||!(m->sequence_time<m->motion.frames))return 0;
@@ -2578,6 +2616,9 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
     !(motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames))return 0;
  const int retained=kick&&state==0x101&&word(p+0x17b4)==12&&
     word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548);
+ if(kick&&(state==0x16c00||retained)&&(word(p+0x16d0)&~0x400u)==0x04200002&&
+    word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&motion->flags==2u*p[0x17c3]&&
+    owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(motion,p,0x3e4,10,motion->flags,0,0))return 1;
  if(kick&&(state==0x10101||retained)&&(word(p+0x16d4)&~1u)==0x08000000&&
     word(p+0x17b4)==12&&p[0x17c3]<=1&&owned_reaction_invocation_flags(enemy,2)&&
     front_recoil_pair_flags(motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]))return 1;
@@ -3707,7 +3748,10 @@ static int registered_em0a_recover_take(const gh_enemy_actor *enemy,const uint8_
 static int attached_exchange_kick(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  if(!enemy||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<0x17ce||
-    word(p+0x564)!=0x227||word(p+0x16d0)!=0x04200002||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
+    word(p+0x564)!=0x227||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
+ if(word(p+0x16d0)!=0x04200002&&
+    !(word(p+0x16d0)==0x04200402&&(word(p+0x2f4)==0x16c00||word(p+0x2f4)==0x101)&&
+      arena_motion_sample_flags(&enemy->motion.motion,p,0x3e4,10,2u*p[0x17c3],0,0)))return 0;
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *pl=NULL;
  return !gh_hitarea_object_last_hit_actor(body,&pl)&&room363_ordinary_strike(enemy,p,body,pl)&&
@@ -8318,7 +8362,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(balcony_heat_kick&&call->phase<5&&(rank!=5||word(p+0x16e8)>(call->phase<3?180u:200u)))
         return stop(frontier,0x20a178);
     const int exchange_rise=released_kick&&exchanged_grounded_rise(enemy,p,0x10d01);
-    const int card_triangle=exchange_rise||street_stun||(triangle&&rank==2&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
+    /* 20A7B8 and 20A7D0 join at 20A7E4. The square probe still
+     * uses 17B9 at 20CE78, independently of the pressure selector. */
+    const int east_square=rank==3&&effect==7&&source==player&&
+        enemy->entry.b.work&&enemy->entry.b.work->room==0x102&&half(p+0x640)==3&&p[0x1650]==1&&
+        (word(p+0x16c4)==8||!word(p+0x16c4))&&gh_actor_motion_registered_md0_wave_counter(&enemy->motion.motion.b)&&
+        registered_player_take(enemy,body,player,0x202)&&
+        square_combo_packet(body)&&registered_em00_square_probe(enemy,p,effect,
+            word(p+0x2f4),word(p+0x16d0),word(p+0x16d4));
+    const int east_exchange=rank==3&&dependency==0x227&&p[0x17bd]==2&&
+        r102_exchange_approach(enemy,p,body,player);
+    const int card_triangle=(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&rank==2&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
          balcony_heat_kick||
          ((rank==3||rank==5)&&street_exchange_owner(&enemy->entry.initialize.model.model)&&
@@ -8348,7 +8402,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int room_swing=rank==2&&effect==7&&room363_ordinary_strike(enemy,p,body,player);
     /* EM04/MD0 keeps selector 2 after TXE0. Give07 and Give12 share
      * the 20A7D0 threshold and 20CEC4 low-four-bit draw. */
-    const int selector_two_pressure=(armed_guard&&expired_em27)||room_swing||swing_square||
+    const int selector_two_pressure=east_exchange||(armed_guard&&expired_em27)||room_swing||swing_square||
         balcony_strike||r105_pressure||(em27_guard&&(rank==3||rank==5))||card_triangle||card_turn||
         card_exhaustion||em27_activation||(r105_exhaustion&&dependency==0x227)||
         (effect==7&&registered_card_square_motion(enemy,p));
@@ -8783,7 +8837,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||opening_square_pressure||pressured_square||attached_punch||street_heat||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
+        if(word(p+0x17ac)&&(((triangle||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
                             (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
@@ -9101,7 +9155,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase = 5;
             return GH_ACTOR_MOTION_OK;
         }
-        if (!triangle && !opening_square_pressure && !pressured_square && !attached_punch && p[0x17bd] == 1 && rank >= 3)
+        if (!triangle && !east_square && !opening_square_pressure && !pressured_square && !attached_punch && p[0x17bd] == 1 && rank >= 3)
             return stop(frontier, 0x26ecd0);
         /* 20B988 routes an active fall through 20DA18. Its saved HP
          * is zero here, so 20BA0C preserves 01/07 and returns one. */
@@ -9492,7 +9546,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * two uses the same 20CEE8 low-five-bit probe as the twins. */
         const int em00_counter=rank==2&&source==player&&
             registered_em00_square_probe(enemy,p,effect,opening_move,behavior,status);
-        const int square_probe=opening_collateral_counter||boss_square_counter||em00_counter||
+        const int square_probe=east_square||east_exchange||opening_collateral_counter||boss_square_counter||em00_counter||
             (r105_square&&r105_pressure);
         if (!triangle && counter_selector && rank >= 2 && !square_probe&&!evade){
 #ifdef GH_NATIVE_STARTUP_QA
@@ -9623,7 +9677,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                     owned_reaction_invocation(enemy)&&front_recoil_pair_flags(&enemy->motion.motion,p,
                         0x2e0,kick_flags,enemy->motion.motion.flags);
                 const int balcony_counter=balcony_strike&&balcony_counter_source(enemy,player,effect,kick_flags);
-                const int em27_counter=room_swing||r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
+                const int em27_counter=east_exchange||room_swing||r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
                     balcony_counter||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);
                 const int synchronous_counter=stamp2||east_em00||r102_em03_punch(enemy,p,effect)||at0b_em02||
                     r101_side_arena_punch(enemy,p,effect)||em27_counter||r104_counter;

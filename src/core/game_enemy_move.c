@@ -10097,6 +10097,18 @@ static int exchanged_deflect_sample(const gh_enemy202_move *s,const uint8_t *p)
     return default_deflect_window(m,p);
 }
 
+/* 43B330[0] reaches 23DC58 for a frontal rank-three deflection.
+ * 268068 does not roll the selector-two rear step for unarmed EM00. */
+static int east_md0_deflection(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    return s->runtime.entry->b.work->room==0x102&&word(p+0x564)==0x200&&
+        half(p+0x640)==3&&p[0x1650]==1&&p[0x17b9]==1&&positive_hp(p)&&
+        word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+        registered_unarmed_em00_choice_owner(s,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+        gh_actor_motion_bound_deflect(m,0x3bc)&&default_deflect_window(m,p);
+}
+
 /* Rank1/2 normal200..204 uses original268068's default zero arm for
  * selectors0/1 and frontal facing. Distance does not turn these into45. */
 static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8_t *p,int attached)
@@ -10106,7 +10118,8 @@ static int default_deflect_fallback_fields(const gh_enemy202_move *s,const uint8
     const int room_attached=r102_armed_em27(s->enemy,p)&&registered_exchanged_pickup_owner(s,p);
     const int exchanged=word(p+0x564)==0x227&&(s->runtime.entry->b.work->room==0x105||room_attached);
     const int selector=exchanged?exchanged_deflect_sample(s,p):p[0x17b9]<=1;
-    return (level==1||level==2)&&p[0x2f6]==1&&!p[0x2f7]&&selector&&
+    return (level==1||level==2||(level==3&&east_md0_deflection(s,p)))&&
+        p[0x2f6]==1&&!p[0x2f7]&&selector&&
         !word(p+0x6ec)&&(!s->enemy->timers.held||attached)&&
         (room_attached||(!s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage))&&
         isfinite(distance)&&distance>=0&&
@@ -10387,7 +10400,7 @@ static gh_actor_motion_status advance_boss_deflect_0023d7d0(gh_enemy202_move *s,
             return default_deflect_frontier(s,0x26ee40);
         const unsigned rank=heat_category(s);
         const int boss=enemy&&r103_arena_boss(entry);
-        if(!rank||word(p+0x6ec)||(rank>1&&!transform&&!(normal_default&&rank==2)&&(word(p+0x2f4)!=0x00016f00u||
+        if(!rank||word(p+0x6ec)||(rank>1&&!transform&&!(normal_default&&(rank==2||rank==3))&&(word(p+0x2f4)!=0x00016f00u||
            !(half(p+0x3ac)&0x10u)||!(arena_md2?issued_bound:boss&&registered_boss_deflect(s,p)))))
             return stop(s,0x23e5e8,GH_ACTOR_MOTION_UNSUPPORTED);
         put_half(p+0x17ca,30);
@@ -10624,6 +10637,10 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const gh_om_object *room_weapon=gh_enemy_timers_room_weapon(runtime->timers);
     const int r102_armed_6c=substate6c&&work->room==0x102&&dependency==0x200&&
         stamp==3&&p[0x1650]==1&&room_weapon&&room_weapon->runtime_kind==0x363;
+    /* 43AEE0[227-200] reaches 23C6A4. 23D0F4 overrides the
+     * random row with 3E4 after the exchanged actor's second swing. */
+    const int exchanged_6c=substate6c&&em27_recovery&&room_weapon&&r102_armed_em27(enemy,p)&&
+        registered_exchanged_pickup_owner(s,p)&&p[0x17c3]<=1;
     /* The original EM02 6C with OM363 starts resource row 3E4. */
     const int r100_armed_6c=substate6c&&enemy&&r100_armed_em02(enemy,p)&&held&&held->weapon&&
         held->weapon->kind==0x363;
@@ -10681,6 +10698,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
             return stop(s,gate_em0a?(substate6c?0x23c9f8:0x23bc70):substate6c?0x23c6a4:0x23ba2c,
                         GH_ACTOR_MOTION_BOUNDS);
+        if(exchanged_6c&&(!gh_registered_em27_room363_attack_motion(motion->b.model)||
+           !bound_recovery_row(s,0x4e0)||!card_attack_ended(motion,p,65,0x10)))
+            return stop(s,0x23d0f4,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t random=0;
         if(!boss&&!r101_em0f&&gh_game_mt_next_0030f348(&runtime->entry->b.init->random,&random))
             return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -10709,7 +10729,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         }else if(substate6c){
             s->reaction_resource_offset=default_6c_rows[random%DEFAULT_6C_COUNT];
             /* 23D100 selects the weapon row after the default draw. */
-            if(p[0x2f7]||r101_held||r102_armed_6c||r100_armed_6c||attached_362)s->reaction_resource_offset=0x3e4;
+            if(p[0x2f7]||r101_held||r102_armed_6c||exchanged_6c||r100_armed_6c||attached_362)s->reaction_resource_offset=0x3e4;
         }else{
             /* 23C308 overrides the default MT-selected resource when the
              * actor has a weapon. The default dispatch still draws once. */
@@ -10721,9 +10741,19 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         if(registered_devil&&s->reaction_resource_offset!=0x1d68&&s->reaction_resource_offset!=0x1d70)
             return stop(s,0x23c168,GH_ACTOR_MOTION_UNSUPPORTED);
         if((!r101_held&&!r100_armed_6c&&!attached_362&&(word(p+0x6ec)||(held&&!(r200_recovery&&held->weapon&&held->weapon->kind==0x366))))||
-           (room_weapon&&!r102_armed_6c))
+           (room_weapon&&!r102_armed_6c&&!exchanged_6c))
             return stop(s,substate6c?0x23d0f4:0x23c308,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
+        if(exchanged_6c){
+            const gh_object_view *r=&runtime->entry->resource;
+            if(s->reaction_resource_offset!=0x3e4||r->file_extent<0x3ec||
+               (call->active&&(call->current!=motion||call->complete||!call->release_previous||
+                call->motion_offset!=word(r->bytes+0x3e4)||call->candidate_offset!=word(r->bytes+0x3e8)||
+                call->start_frame_bits||call->blend_frames!=10||call->flags!=2u*p[0x17c3]||
+                call->next.model!=motion->b.model||call->next.work!=work||call->next.resource!=r->bytes||
+                call->next.resource_bytes!=r->file_extent||!own_motion_resource(&call->next))))
+                return stop(s,0x23d0f4,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
         if(md2_wait){
             const size_t row=s->reaction_resource_offset;
             const gh_object_view *r=&runtime->entry->resource;
@@ -10740,7 +10770,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 call,motion,&motion->b,word(row),word(row+4),0,10,p[0x17c3]?2:0,
                 /* 43AF28/2C -> 23C92C reaches 23D134 with t1=0. 2A85B8
                  * releases the old SEQ before installing the twins' 1A98. */
-                boss||unarmed_em00||em0c_6c||devil||md2_wait||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
+                boss||unarmed_em00||em0c_6c||devil||md2_wait||exchanged_6c||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
                   r102_armed_6c||r102_area11_6c||arena||west_step));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
@@ -11765,7 +11795,8 @@ static int registered_em00_deflect_combo(const gh_enemy202_move *s,const uint8_t
     const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&observed);
     if(!track||observed!=0x10||!completed_registered_motion_call(s,0x40000000u,2,flags))return 0;
     if(count==3)return street&&bound_recovery_row(s,0x3b4)&&completed_interval_sample(m,p,3);
-    return count==1&&(street||(room==0x105&&gh_actor_motion_registered_md0_wave_counter(&m->b)))&&
+    return count==1&&(street||((room==0x105||(room==0x102&&rank==2&&word(p+0x17b4)==12&&
+        word(p+0x17ac)==half(p+0x54a)))&&gh_actor_motion_registered_md0_wave_counter(&m->b)))&&
         bound_recovery_row(s,0x3ac)&&word(track+4)==0x10&&
         m->sequence_time>=half(track)&&m->sequence_time<=half(track+2);
 }

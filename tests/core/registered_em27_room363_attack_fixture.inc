@@ -270,6 +270,38 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
  CHECK(ticks<600&&(observed&(1u<<3))&&(observed&(1u<<5))&&(observed&(1u<<7))&&(rank_raw?death_half(e+0x2f4)==0x4700:!word(e+0x2f4))&&
   gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&sounds.swing113&&sounds.swing11d&&sound_retries==1&&effect_retries==1&&sounds.failures==2);
  fprintf(stderr,"EM27 ARMED complete rank%u mirror%u ticks%u phases%X sound%u/%u MT%u->%u swings%u next%08X\n",rank_raw,mirror,ticks,observed,sounds.swing113,sounds.swing11d,attack_rng.index,init->random.index,death_half(e+0x568),word(e+0x2f4));
+ /* On the R102 recovery exit 23D0F4 chooses 3E4 after the
+  * default draw. Keep the live room object and the completed swing. */
+ if(!rank_raw){
+  const gh_actor_motion ended=*motion;
+  const gh_game_mt saved=init->random;
+  memcpy(rejected,e,actor_bytes);
+  for(unsigned trial=0;trial<3;trial++){
+   *motion=ended;memcpy(e,rejected,actor_bytes);
+   memcpy(e+0x2f4,&(uint32_t){0x6c00},4);memcpy(e+0x16c4,&(uint32_t){8},4);
+   if(!trial)motion->original_call.candidate_offset+=4;
+   if(trial==1)e[0x436]=0;
+   gh_enemy202_move recover={0};
+   CHECK(!gh_enemy202_move_bind_opacity(&recover,&opacity)&&!gh_enemy202_move_bind_navigation(&recover,&navigation)&&
+     !gh_enemy202_move_bind_player_aux_698(&recover,NULL)&&!gh_enemy202_move_bind_impact(&recover,&fx));
+   recover.stage=10;recover.pending_ai_pc=0x23c620;
+   status=gh_enemy202_move_00208be0(&recover,enemy,&player->view,elf,elf_size);
+   if(trial<2){
+    CHECK(status&&recover.frontier==0x23d0f4&&!memcmp(&saved,&init->random,sizeof(saved)));
+    continue;
+   }
+   if(status)fprintf(stderr,"armed recovery pc%X stage%u cursor%X sample%g flags%X\n",
+     recover.frontier,recover.substate67_stage,word(e+0x430),motion->sequence_time,death_half(e+0x3ac));
+   gh_game_mt expected=saved;uint32_t draw;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+   CHECK(!status&&recover.original_returned&&word(e+0x2f4)==0x16c00&&
+     motion->motion.offset==word(enemy->entry.resource.bytes+0x3e4)&&
+     motion->sequence_offset==word(enemy->entry.resource.bytes+0x3e8)&&motion->original_call.release_previous&&
+     motion->original_call.blend_frames==10&&motion->original_call.flags==2u*e[0x17c3]&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  memcpy(e,rejected,actor_bytes);*motion=ended;init->random=saved;
+ }
  for(unsigned drain=0;drain<600;drain++)CHECK(!gh_game_effects_frame_update_0030f228(&frame,&fxb));
  for(unsigned i=0;i<8;i++)CHECK(!word(emit+0x26000+i*4));
  for(unsigned i=0;i<32;i++)CHECK(!word(esp+0x100000+i*4));
