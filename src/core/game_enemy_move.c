@@ -10787,9 +10787,9 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
             const uint8_t *row=runtime->entry->resource.bytes+s->reaction_resource_offset;
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(row),word(row+4),0,10,p[0x17c3]?2:0,
-                /* 43AF28/2C -> 23C92C reaches 23D134 with t1=0. 2A85B8
-                 * releases the old SEQ before installing the twins' 1A98. */
-                boss||unarmed_em00||em0c_6c||devil||md2_wait||exchanged_6c||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
+                /* Arena EM03 and the twins (43AF28/2C -> 23C92C) reach
+                 * 23D134 with t1=0. 2A85B8 releases the old SEQ. */
+                boss||(arena&&r103_arena_em03(runtime->entry))||unarmed_em00||em0c_6c||devil||md2_wait||exchanged_6c||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
                   r102_armed_6c||r102_area11_6c||arena||west_step));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }
@@ -13820,7 +13820,9 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
 static int md1_recovery_counter(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_actor_motion *m=s->runtime.motion;
- if(!registered_md1_walk_owner(s,p,0)||word(p+0x2f4)!=0x7000||p[0x17c3]>1||
+ /* Arena EM03 takes the same 6C recovery on the shared EM04 model. */
+ if((!registered_md1_walk_owner(s,p,0)&&!arena_unarmed_pair_owner(s,p,1))||
+    word(p+0x2f4)!=0x7000||p[0x17c3]>1||
     word(p+0x17b4)!=12||word(p+0x17ac)!=half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||
     word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||half(p+0x3ac)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
