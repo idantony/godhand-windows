@@ -8269,6 +8269,27 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     gh_actor_motion_twin_contact_sample(m,p,row,landed);
 }
 
+/* The two 26ECD0 cues can interrupt a paired attack or its 23C92C
+ * recovery. An outgoing SEQ1 is still exposed on the short sweep,
+ * but has already closed on the thrust and the 6C recovery. */
+static int twin_pair_pressure_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const uint32_t state=word(p+0x2f4),behavior=word(p+0x16d0);
+    const unsigned mirror=2u*p[0x17c3];
+    if((state!=0x01011700u&&state!=0x16c00u)||word(p+0x16d4)!=0x08001000u||
+       p[0x436]||!owned_reaction_invocation(enemy))return 0;
+    if(state==0x16c00u)return behavior==0x04200402u&&m->motion.frames==73&&
+        m->sequence_time>27&&m->sequence_time<72&&
+        arena_motion_sample_pair(m,p,0x1a98,0x1a9c,10,mirror,1,0);
+    if(word(p+0x5fc)!=1)return 0;
+    if(behavior==0x04300002u)return m->motion.frames==60&&m->sequence_time>24&&m->sequence_time<=29&&
+        arena_motion_sample_pair(m,p,0x1b30,0x1b34,3,mirror,2,1);
+    return behavior==0x04200002u&&m->motion.frames==61&&m->sequence_time>=30&&m->sequence_time<58&&
+        (arena_motion_sample_pair(m,p,0x1b40,0x1b44,3,mirror,4,0)||
+         arena_motion_sample_pair(m,p,0x1b40,0x1b48,3,mirror,4,0));
+}
+
 /* The 1B40 thrust is interruptible before the frame-18 amplification.
  * 20CAC8 selector zero returns directly. The Give22 dispatches at
  * 4322C0, 431EB0 and 432140 also return without advancing MT. */
@@ -8960,13 +8981,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(p+0x640)==dependency-0x214u&&enemy->entry.initialize.model.occurrence==3u+half(p+0x640)&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
         p[0x17bd]==1&&p[0x17c3]<=1&&gh_enemy_em14_triangle_contact(enemy,player);
-    /* 22FAE0 can select 1B30. While SEQ1 is open the attack
-     * publishes bit 00100000 and clears the 0400 tracking flag. */
-    const gh_actor_motion *sweep_motion=&enemy->motion.motion;
-    const int twin_sweep_pressure=twin_pressure_target&&word(p+0x2f4)==0x01011700u&&word(p+0x16d0)==0x04300002u&&
-        word(p+0x16d4)==0x08001000u&&word(p+0x5fc)==1&&owned_reaction_invocation(enemy)&&!p[0x436]&&
-        sweep_motion->motion.frames==60&&sweep_motion->sequence_time>24&&sweep_motion->sequence_time<=29&&
-        arena_motion_sample_pair(sweep_motion,p,0x1b30,0x1b34,3,2u*p[0x17c3],2,1);
+    const int twin_pair_pressure=twin_pressure_target&&twin_pair_pressure_sample(enemy,p);
     const int twin_pressure_contact=twin_pressure_target&&(word(p+0x16d0)==0x04200002u||stunned_front);
     const int twin_pressure_owner=twin_pressure_contact&&owned_reaction_invocation(enemy);
     const int twin_evade_pressure=twin_pressure_contact&&word(p+0x2f4)==0x01010a00u&&
@@ -9080,7 +9095,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         twin_motion->sequence_time>=0&&twin_motion->sequence_time<41&&
         registered_boss_guard_take(enemy,body,player,rank)&&
         arena_motion_sample_flags(twin_motion,p,0x1b80,3,2u*p[0x17c3],0,0);
-    const int twin_pressure=twin_sweep_pressure||twin_guard_pressure||twin_front_pressure||twin_evade_pressure||twin_miss_pressure||
+    const int twin_pressure=twin_pair_pressure||twin_guard_pressure||twin_front_pressure||twin_evade_pressure||twin_miss_pressure||
         twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
