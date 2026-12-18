@@ -408,8 +408,9 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
  const gh_motion_ik_globals *old_blend=live.model->blend_globals;
  uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size);C(saved);
  memcpy(saved,p,actor->view.size);
- const int md2=enemy->entry.request.entry_number==7;
- const unsigned hp=md2?88:74,rank=md2?3:5,slot=md2?0xb74:0x7c4;
+ const int side=enemy->entry.request.entry_number==33,carrier=enemy->entry.request.entry_number==7;
+ const int md2=carrier||side;
+ const unsigned hp=side?95:carrier?88:74,rank=carrier?3:5,slot=md2?0xb74:0x7c4;
  put(p+0x54c,0);
  gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
@@ -435,7 +436,7 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
    md2,opened,bind.frontier,bind.stage,word(r.bytes+slot),word(r.bytes+slot+4),m->detail);
  C(!opened&&bind.complete);
  put(p+0x548,(hp<<16)|(md2?148u:74u));put(p+0x17ac,0);put(p+0x17b4,0);
- put(p+0x16d0,md2?0x04202602:0x04202402);put(p+0x16d4,0x08000000);
+ put(p+0x16d0,side?0x24202402:carrier?0x04202602:0x04202402);put(p+0x16d4,0x08000000);
  put(p+0x54c,0);put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);
  put(p+0x173c,0x41400000);put(p+0x760,0);p[0x17bc]=!md2;p[0x17bd]=1;
  p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,0);
@@ -491,7 +492,7 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
  }
  /* 274FE8 keeps the carrier's 100 -> 88 Take while 257948 rolls
   * for a side. A blocked C1 release must retain that choice. */
- if(md2){
+ if(carrier){
   uint8_t *score=enemy->entry.b.save.bytes+0x1c;const uint32_t score_before=word(score);
   memcpy(score,&(uint16_t){4000},2);
   for(unsigned bad=0;bad<=4;bad++){
@@ -575,7 +576,7 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
  }
  /* The threshold is crossed on a second Give12 while 9D8 is live.
   * Retry the two sound requests independently without replaying 28FB88. */
- if(md2)for(unsigned level=3;level<=5;level+=2){
+ if(carrier)for(unsigned level=3;level<=5;level+=2){
   memcpy(p,saved,actor->view.size);init->random=before;
   *m=(gh_actor_motion){.b=mb,.complete=1,.bound=1};live.model->motion_owner=m;
   put(p+0x570,0xffff);put(p+0x2f4,0x10101);p[0x17c3]=0;
@@ -605,7 +606,7 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
  }
  /* 20BBB0 observes four remaining HP on the 9D0 recoil. The ABC
   * landing later selects the second em20 model once at rank five. */
- if(md2){
+ if(carrier){
   memcpy(p,saved,actor->view.size);init->random=expected=before;
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
   put(p+0x570,0xffff);put(p+0x2f4,0x10101);p[0x17c3]=0;
@@ -653,6 +654,140 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
   }
   put(score,score_before);init->enemies[0x53e]=wait;
  }
+ /* Same published Take on the wide strike, then on either completed
+  * falling clip. Exercise both branches of 20B630 before Move rebinds. */
+ if(side){
+  uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
+  for(unsigned test=0;test<6;test++){
+   const unsigned wide=test<2,mirror=test&1;
+   const unsigned row=wide?0x8f0:mirror?0xac4:0xabc;
+   memcpy(p,saved,actor->view.size);memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
+   release=(turn_release_probe){0};*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   put(p+0x570,0xffff);put(p+0x2f4,wide?0x14500:0x10701);p[0x17c3]=(uint8_t)mirror;
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row),
+     word(r.bytes+row+(wide?8:4)),0,wide?10:5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x548,(35u<<16)|148u);put(p+0x17ac,47);put(p+0x17b4,12);
+   put(p+0x16d0,wide?0x24200002:0x24201002);put(p+0x16d4,wide?0x08000400:0x08000000);put(p+0x54c,0);
+   put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+   p[0x17ca]=p[0x17cb]=p[0x17bc]=0;p[0x17bd]=1;put(p+0x3ac,wide?0x900:0x218);
+   m->sequence_time=wide?18.f:(float)m->motion.frames-4;m->sequence_window=wide?1.5f:1.f;
+   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+m->sequence_window},4);
+   const int recovered=test>=4;
+   expected=init->random=before;
+   if(!wide){
+    for(unsigned seed=1;seed<=64;seed++){
+     uint32_t a,b;gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+     C(!gh_game_mt_next_0030f348(&expected,&a)&&!gh_game_mt_next_0030f348(&expected,&b));
+     if((!(a&7)||!(b%3))==recovered)break;
+     C(seed<64);
+    }
+   }
+   gh_enemy202_hit_call bad={0};m->original_call.candidate_offset++;
+   C(gh_enemy202_hit_0020a178(&bad,enemy,&player,5,&pc)&&word(p+0x548)>>16==35&&
+     pc==(wide?0x20a4e8u:0x20a178u));
+   m->original_call.candidate_offset--;p[0x17ca]=p[0x17cb]=0;
+   gh_enemy202_hit_call trial={0};
+   const int rc=gh_enemy202_hit_0020a178(&trial,enemy,&player,5,&pc);
+   if(rc)fprintf(stderr,"side grounded %u pc%X phase%u hp%u\n",test,pc,trial.phase,word(p+0x548)>>16);
+   C(!rc&&trial.phase==5&&trial.reacted==!recovered&&word(p+0x17ac)==35&&
+     word(p+0x17b4)==(wide?24u:12u)&&word(p+0x548)>>16==(wide?11u:recovered?35u:23u)&&
+     word(p+0x2f4)==(recovered?0x1401u:0x701u));
+   C(!gh_enemy202_hit_0020a178(&trial,enemy,&player,5,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(recovered){
+    p[0x17b8]=1;put(p+0x570,321);put(p+0x574,2);release=(turn_release_probe){.pause=1};
+    gh_enemy202_move flip={.stage=8};
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    for(unsigned retry=0;retry<2;retry++){
+     if(retry){
+      flip.substate67_motion.candidate_offset+=4;
+      C(gh_enemy202_move_00208be0(&flip,enemy,&player,elf,elf_bytes)&&flip.frontier==0x259a88&&
+        release.sentinel_calls==1&&!memcmp(&expected,&init->random,sizeof(expected)));
+      flip.substate67_motion.candidate_offset-=4;
+     }
+     int rc=gh_enemy202_move_00208be0(&flip,enemy,&player,elf,elf_bytes);
+     if(flip.frontier!=0x306200)fprintf(stderr,"side flip %u pc%X status%d\n",mirror,flip.frontier,rc);
+     C(rc&&flip.frontier==0x306200&&release.sentinel_calls==1+retry&&
+       p[0x17c3]==(draw&1u)&&flip.substate67_motion.motion_offset==word(r.bytes+0xb2c)&&
+       flip.substate67_motion.candidate_offset==word(r.bytes+0xb30)&&
+       !memcmp(&expected,&init->random,sizeof(expected)));
+    }
+   }
+  }
+  /* The uncharged opening sample can exhaust HP before the two
+   * 26ECD0 sounds. Neither retry may debit HP or advance the RNG. */
+  for(unsigned mirror=0;mirror<=1;mirror++){
+   memcpy(p,saved,actor->view.size);init->random=before;
+   release=(turn_release_probe){0};*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   put(p+0x570,0xffff);put(p+0x2f4,0x14500);p[0x17c3]=(uint8_t)mirror;
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0x8f0),
+     word(r.bytes+0x8f8),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x548,11u<<16|148u);put(p+0x17ac,23);put(p+0x17b4,12);
+   put(p+0x16d0,0x24200002);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+   put(p+0x16e8,190);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+   p[0x17ca]=p[0x17cb]=p[0x17bc]=0;p[0x17bd]=1;put(p+0x3ac,0);
+   m->sequence_time=1;m->sequence_window=1;m->step_dt=1;
+   put(p+0x41c,0x3f800000);put(p+0x430,0x40000000);
+   gh_enemy202_hit_call final={0};voice=(stamp9_6b_sound_probe){.pause=1};
+   for(unsigned pass=0;pass<2;pass++){
+    voice.pause=pass+1;
+    int rc=gh_enemy202_hit_0020a178(&final,enemy,&player,5,&pc);
+    if(pc!=0x2cba48)fprintf(stderr,"side wide %u pass%u rc%d pc%X phase%u\n",mirror,pass,rc,pc,final.phase);
+    C(rc&&pc==0x2cba48&&voice.calls==1+2*pass&&voice.bank==pass&&
+      (unsigned)voice.program==(pass?word(p+0x424)+0x14:0xf7)&&word(p+0x548)==148&&
+      word(p+0x17ac)==11&&word(p+0x17b4)==12&&word(p+0x16e8)==210&&!word(p+0x16ec));
+    m->original_call.candidate_offset+=4;
+    C(gh_enemy202_hit_0020a178(&final,enemy,&player,5,&pc)&&pc==0x26ecd0&&voice.calls==1+2*pass);
+    m->original_call.candidate_offset-=4;
+   }
+   voice.pause=0;
+   C(!gh_enemy202_hit_0020a178(&final,enemy,&player,5,&pc)&&final.phase==5&&final.reacted&&
+     !word(p+0x16e8)&&word(p+0x16ec)==300&&word(p+0x2f4)==0x701&&voice.calls==4);
+   C(!gh_enemy202_hit_0020a178(&final,enemy,&player,5,&pc)&&word(p+0x548)==148&&
+     word(p+0x17ac)==11&&word(p+0x17b4)==12&&voice.calls==4&&!memcmp(&init->random,&before,sizeof(before)));
+   /* A second published Give reaches 20BA0C during the falling clip.
+    * It must retain 01/07 and replace the saved 11 with zero. */
+   const unsigned row=mirror?0xac4:0xabc;
+   gh_actor_motion_call fall={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&mb,word(r.bytes+row),
+     word(r.bytes+row+4),0,5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   put(p+0x2f4,0x10701);put(p+0x16d0,0x24201002);put(p+0x16d4,0x08000000);
+   put(p+0x41c,0x40000000);put(p+0x430,0x40400000);put(p+0x3ac,4);
+   m->sequence_time=2;m->sequence_window=1;m->step_dt=1;
+   p[0x17ca]=p[0x17cb]=0;put(p+0x54c,0);
+   gh_enemy202_hit_call next={0};
+   m->original_call.candidate_offset+=4;
+   int rejected=gh_enemy202_hit_0020a178(&next,enemy,&player,5,&pc);
+   if(pc!=0x20a178)fprintf(stderr,"side stale %u rc%d pc%X phase%u saved%u\n",mirror,rejected,pc,next.phase,word(p+0x17ac));
+   C(rejected&&pc==0x20a178&&!next.phase&&word(p+0x17ac)==11);
+   m->original_call.candidate_offset-=4;
+   int rc=gh_enemy202_hit_0020a178(&next,enemy,&player,5,&pc);
+   if(rc)fprintf(stderr,"side follow %u rc%d pc%X phase%u\n",mirror,rc,pc,next.phase);
+   C(!rc&&next.phase==5&&next.reacted&&word(p+0x2f4)==0x10701&&word(p+0x548)==148&&
+     !word(p+0x17ac)&&word(p+0x17b4)==12&&voice.calls==4&&!memcmp(&init->random,&before,sizeof(before)));
+   const unsigned landed=mirror?0xb3c:0xb44;
+   gh_actor_motion_call end={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&end,m,&mb,word(r.bytes+landed),
+     word(r.bytes+landed+4),0,5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&end)&&end.complete);
+   put(p+0x2f4,0x10102);put(p+0x16d0,0x24200002);
+   put(p+0x41c,0x41700000);put(p+0x430,0x41800000);put(p+0x3ac,mirror?8:0x208);
+   m->sequence_time=15;m->sequence_window=1;m->step_dt=1;
+   p[0x17ca]=p[0x17cb]=0;put(p+0x54c,0);
+   gh_enemy202_hit_call grounded={0};expected=before;
+   C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+   m->original_call.release_previous=0;
+   C(gh_enemy202_hit_0020a178(&grounded,enemy,&player,5,&pc)&&pc==0x20a178&&!grounded.phase&&
+     !memcmp(&init->random,&before,sizeof(before)));
+   m->original_call.release_previous=1;
+   rc=gh_enemy202_hit_0020a178(&grounded,enemy,&player,5,&pc);
+   if(rc)fprintf(stderr,"side landed %u rc%d pc%X phase%u\n",mirror,rc,pc,grounded.phase);
+   C(!rc&&grounded.phase==5&&grounded.reacted&&word(p+0x2f4)==0x701&&word(p+0x548)==148&&
+     !word(p+0x17ac)&&word(p+0x17b4)==12&&voice.calls==4);
+   C(!gh_enemy202_hit_0020a178(&grounded,enemy,&player,5,&pc)&&!memcmp(&init->random,&expected,sizeof(expected)));
+  }
+  memcpy(init->heat,heat,sizeof(heat));
+ }
  /* The upstairs carrier is braced before the first SEQ800 frame. A
   * failed validation after the debit must not spend another twelve HP. */
  if(md2)for(unsigned late=0;late<=1;late++){
@@ -661,21 +796,21 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
   put(p+0x570,0xffff);put(p+0x2f4,0x14b00);p[0x17c3]=0;
   gh_actor_motion_call bind={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xc5c),
-    word(r.bytes+0xc60),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+    word(r.bytes+(side?0xc64:0xc60)),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
   put(p+0x548,(124u<<16)|148u);put(p+0x17ac,0);put(p+0x17b4,0);
-  put(p+0x16d0,0x04a00202);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+  put(p+0x16d0,side?0x24a00002:0x04a00202);put(p+0x16d4,0x08000400);put(p+0x54c,0);
   put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
   p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,late?0x800:0);
   m->sequence_time=late?11.f:4.f;m->sequence_window=0;m->step_dt=1;
   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
   gh_enemy202_hit_call hit={0};
   m->original_call.candidate_offset+=4;
-  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc);
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
   if(pc!=0x20a7e0)fprintf(stderr,"BRACE stale late%u rc%d pc%X phase%u hp%u\n",late,rc,pc,hit.phase,word(p+0x548)>>16);
   C(rc&&pc==0x20a7e0&&hit.phase==3&&word(p+0x548)>>16==112);
   m->original_call.candidate_offset-=4;
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&hit.phase==5&&hit.reacted);
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&word(p+0x2f4)==0x14b00&&
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&hit.phase==5&&hit.reacted);
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&word(p+0x2f4)==0x14b00&&
     word(p+0x17ac)==124&&word(p+0x17b4)==12&&word(p+0x548)>>16==112&&
     !memcmp(&init->random,&before,sizeof(before)));
  }
@@ -896,6 +1031,9 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
     call.configuration_model==live.model&&call.request.index==member&&!memcmp(&init->random,&expected,sizeof(expected)));
  }
  if(stamp==33){
+  memcpy(p,saved,actor->view.size);*m=original_motion;live.model->motion_owner=old_owner;
+  live.model->blend_globals=old_blend;
+  north_guard_retakes(live,work,init,elf,elf_bytes);
   C(gh_enemy_entry_model_is_r101_slide_owner(live.model)&&!gh_enemy_entry_model_is_md2_grab_lender(live.model));
   for(unsigned j=0;j<4;j++){
    uint8_t *field=p+(unsigned[]){0x560,0x6ec,0x1644,0x1650}[j];

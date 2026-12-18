@@ -2093,7 +2093,9 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p)
  /* 2740D8 may already have selected the next mirror. Use the
   * outgoing 253F14/254090 call to authenticate its own ABC/AC4. */
  const unsigned prior_flags=m->original_call.flags;
- const int north=s->runtime.entry->b.work->room==0x101&&s->runtime.entry->request.entry_number==20;
+ const gh_enemy_entry *e=s->runtime.entry;
+ const int north=e->b.work->room==0x101&&(e->request.entry_number==20||
+    (e->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(&e->initialize.model.model)));
  if(p[0x17b8]!=1||(prior_flags&&(prior_flags!=2||(!north&&!gate_md2_recovery(s,p))))||
     !bound_recovery_row(s,prior_flags?0xac4:0xabc)||
     !completed_registered_motion_call(s,0,5,prior_flags)||
@@ -2141,7 +2143,9 @@ static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
   * The R101 kick can replace the ledger before ABC reaches frame 12. */
  const gh_enemy_entry *e=s->runtime.entry;
  const int placed=s->enemy&&e==&s->enemy->entry&&e->b.work&&
-    (carrier||e->b.work->room==0x105||(e->b.work->room==0x101&&e->request.entry_number==20))&&
+    (carrier||e->b.work->room==0x105||(e->b.work->room==0x101&&
+     (e->request.entry_number==20||(e->request.appearance==6&&
+      gh_enemy_entry_model_is_r101_slide_owner(&e->initialize.model.model)))))&&
     e->object.view.bytes==p&&m==&s->enemy->motion.motion&&m->b.model==&e->initialize.model.model&&
     m->b.model->motion_owner==m&&m->b.work==e->b.work&&m->b.resource_bytes>=0xb3c&&
     !invalid_registered_motion_witness(s)&&gh_actor_motion_registered_em0a_resource(&m->b)&&

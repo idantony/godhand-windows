@@ -1108,7 +1108,24 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     !owned_reaction_invocation(enemy)||r->file_extent<0xb4c)return 0;
  /* 20B528 sees the same grounded bit on the carrier's B04/B14.
   * Keep the issued row through the debit and the 20B630 counter. */
- if(rank==5)return state==0x0d01&&gh_enemy_md2_grounded_getup(enemy,rank)?MD2_GETUP:0;
+ if(rank==5){
+    if(state==0x0d01&&gh_enemy_md2_grounded_getup(enemy,rank))return MD2_GETUP;
+    if(p[0x17c3]>1||word(p+0x16d4)!=0x08000000u||enemy->entry.request.appearance!=6||
+       !gh_enemy_entry_model_is_r101_slide_owner(&enemy->entry.initialize.model.model)||
+       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    /* A second Take can reach 20BA0C while airborne or 20B630
+     * on the B3C/B44 landing. At zero HP only the latter rolls. */
+    const int spent=!half(p+0x54a)&&word(p+0x17ac)<=12&&word(p+0x17b4)==12&&!body->state->heat[0x10];
+    if(state==0x0102&&spent&&word(p+0x16d0)==0x24200002u&&
+       (flags==8||flags==0x208)&&arena_motion_sample_flags(m,p,flags==8?0xb3c:0xb44,5,2u*p[0x17c3],1,flags))
+        return MD2_LANDED;
+    /* 253DE8's last ABC/AC4 samples still expose SEQ8 before the
+     * rising call. 20B630 consumes both rolls at rank five. */
+    if(state==0x0701&&(flags==0x218||(flags==4&&spent))&&word(p+0x16d0)==0x24201002u&&
+       arena_motion_sample_flags(m,p,p[0x17c3]?0xac4:0xabc,5,2u*p[0x17c3],3,flags))
+        return flags==4?MD2_AIRBORNE:MD2_GROUNDED_FALL;
+    return 0;
+ }
  /* The ABC fall can publish SEQ8 before the get-up handler. Both
   * ranks take the 20B528 ground path and consume one 20B630 draw.
   * Check the completed sample before the rank-two lethal-only cases. */
@@ -4316,11 +4333,15 @@ static int md2_melee_interruption(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned flags=half(p+0x3ac);
- if(!(flags&0x100u)||word(p+0x2f4)!=0x11500u||word(p+0x16d4)!=0x08000400u||
-    (word(p+0x16d0)&~0x200u)!=0x04200002u||p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
+ const int side=enemy->entry.request.appearance==6&&
+    gh_enemy_entry_model_is_r101_slide_owner(&enemy->entry.initialize.model.model)&&side_pursuit_sample_owner(m,p);
+ const int wide=side&&word(p+0x2f4)==0x14500u;
+ if(!(flags&0x100u)||(!wide&&word(p+0x2f4)!=0x11500u)||word(p+0x16d4)!=0x08000400u||
+    (!side&&(word(p+0x16d0)&~0x200u)!=0x04200002u)||p[0x17c3]>1||m->flags!=2u*p[0x17c3]||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||!owned_reaction_invocation(enemy))return 0;
  for(size_t i=0;i<sizeof(gh_md2_attacks)/sizeof(*gh_md2_attacks);i++){
     const gh_md2_attack_track *track=&gh_md2_attacks[i];
+    if(wide&&track->row!=0x8f0)continue;
     if(m->motion.frames==track->frames&&arena_motion_sample_pair(m,p,track->row,track->row+8,
        10,m->flags,track->intervals,flags))return 1;
  }
@@ -7360,9 +7381,12 @@ static int room363_guard_cue(const gh_actor_model *model,unsigned rank)
 static int north_md2_guard(const gh_enemy_entry *entry,unsigned rank)
 {
     const uint8_t *p=entry->object.view.bytes;
-    return rank==3&&entry->request.entry_number==7&&entry->b.work&&entry->b.work->room==0x101&&
-        gh_enemy_entry_model_is_md2_grab_lender(&entry->initialize.model.model)&&
-        word(p+0x16d0)==0x04202602u&&word(p+0x16d4)==0x08000000u&&
+    const gh_actor_model *model=&entry->initialize.model.model;
+    return entry->b.work&&entry->b.work->room==0x101&&
+        ((rank==3&&entry->request.entry_number==7&&gh_enemy_entry_model_is_md2_grab_lender(model)&&
+          word(p+0x16d0)==0x04202602u)||
+         (rank==5&&entry->request.appearance==6&&gh_enemy_entry_model_is_r101_slide_owner(model)&&
+          word(p+0x16d0)==0x24202402u))&&word(p+0x16d4)==0x08000000u&&
         !p[0x17bc]&&p[0x17bd]==1;
 }
 
@@ -7508,12 +7532,13 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
     const uint32_t action=word(p+0x2f4);
     const int guard=triangle?(action==0x16900u||(rank==3&&action==0x1016900u)):action==0x1016900u;
     const int north=triangle&&north_md2_guard(&enemy->entry,rank)&&
-        action==(resumed?0x1006900u:0x1016900u)&&registered_md2_player_contact(enemy,body,player)&&
+        (action==(resumed?0x1006900u:0x1016900u)||(!resumed&&rank==5&&action==0x16900u))&&
+        registered_md2_player_contact(enemy,body,player)&&
         owned_reaction_invocation(enemy)&&arena_motion_sample(m,p,0xb74,3,0,0);
-    return (rank==2||(rank==3&&triangle))&&(resumed?action==0x1006900u:guard)&&
+    return (north||((rank==2||(rank==3&&triangle))&&(resumed?action==0x1006900u:guard)))&&
         (north||word(p+0x16d0)==0x04202402u)&&word(p+0x16d4)==0x08000000u&&
         !half(p+0x3ac)&&!p[0x17c3]&&isfinite(number(p+0x173c))&&
-        (!resumed||number(p+0x173c)>0||(rank==3&&!word(p+0x173c)))&&
+        (!resumed||number(p+0x173c)>0||((rank==3||north)&&!word(p+0x173c)))&&
         (north||registered_r103_md2_take_owner(enemy,body,player))&&
         (triangle?(power==12&&half(body->bytes+0x44)==10):square_combo_packet(body))&&
         word(p+0x17b4)==power&&half(p+0x54a)&&
@@ -9656,11 +9681,20 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20A818 calls 26ECD0 before the grounded counter, even if the
      * latest ordinary kick spent the remaining HP. Validate the retained
      * debit separately on either suspended sound request. */
-    const int md2_ground_pressure=rank==3&&triangle&&md2_contact==MD2_GROUNDED_FALL&&
-        enemy->entry.request.object_kind==0x204&&!body->state->heat[0x10]&&
+    const int md2_ground_pressure=triangle&&md2_contact==MD2_GROUNDED_FALL&&
+        ((rank==3&&enemy->entry.request.object_kind==0x204)||rank==5)&&!body->state->heat[0x10]&&
         p[0x17bd]==1&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218;
+    /* 20A818 tests pressure before the 20BB40 zero-HP branch.
+     * Both suspended sound calls still belong to the opening 8F0. */
+    const int side_wide_pressure=rank==5&&triangle&&effect==0x12&&!body->state->heat[0x10]&&
+        word(p+0x2f4)==0x14500u&&
+        word(p+0x16d4)==0x08000400u&&p[0x17bd]==1&&!half(p+0x3ac)&&
+        gh_enemy_entry_model_is_r101_slide_owner(&enemy->entry.initialize.model.model)&&
+        registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
+        side_pursuit_sample_owner(&enemy->motion.motion,p)&&
+        arena_motion_sample_pair(&enemy->motion.motion,p,0x8f0,0x8f8,10,enemy->motion.motion.flags,4,0);
     const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||
-        md2_ground_pressure||balcony_strike||twin_pressure||amplified_pressure||attached_pressure||attached_punch;
+        md2_ground_pressure||side_wide_pressure||balcony_strike||twin_pressure||amplified_pressure||attached_pressure||attached_punch;
     const int continued_fall=triangle&&(lethal_follow||md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
@@ -9915,7 +9949,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
            (exchange_rise&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
            (card_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+card_loss))||
-           (md2_ground_pressure&&(word(p+0x17ac)>half(p+0x548)||
+           ((md2_ground_pressure||side_wide_pressure)&&(word(p+0x17ac)>half(p+0x548)||
              half(p+0x54a)!=(word(p+0x17ac)>12?word(p+0x17ac)-12u:0u)))||
            ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&!twin_front_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
@@ -10264,8 +10298,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* The early C5C grab reaches 20B390 on either punch or kick.
          * Its first SEQ800 interval starts after the brace is already live.
          * Bind both sides of that edge to the completed, unmirrored sample. */
-        const int north_grab=rank==5&&behavior==0x04a00102u&&flags==0x800&&
-            enemy->entry.request.entry_number==20&&
+        const int north_grab=rank==5&&
+            ((behavior==0x04a00102u&&flags==0x800&&enemy->entry.request.entry_number==20)||
+             (behavior==0x24a00002u&&enemy->entry.request.appearance==6))&&
             gh_enemy_entry_model_is_r101_slide_owner(&enemy->entry.initialize.model.model);
         const int md2_grab=(effect==0x12||(effect==7&&rank==2&&enemy->entry.b.work&&
             enemy->entry.b.work->room==0x105))&&source==player&&
@@ -10426,7 +10461,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (md2_attack_lethal||(word(p+0x2f4)==0x10101u&&owned_reaction_invocation(enemy)&&
              current_md2->sequence_time>=0&&current_md2->sequence_time<current_md2->motion.frames&&
              !p[0x17c3]&&md2_front_recoil_sample(current_md2,p)));
-        const int gate_em0a_lethal = !half(p+0x54a) && (rank==1||md2_final_kick) &&
+        const int gate_em0a_lethal = !half(p+0x54a) && (rank==1||md2_final_kick||side_wide_pressure) &&
             (md2_ordinary_lethal||(!p[0x2f4]&&
              (p[0x2f5]==0x4b||p[0x2f5]==0x15)&&p[0x2f6]==1&&!p[0x2f7]&&
              r102_em0a_player_contact(enemy,body,player)));
