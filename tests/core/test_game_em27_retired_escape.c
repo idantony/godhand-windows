@@ -1349,7 +1349,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  registered_long_pair_fixture(disc,&owner,&room,init,&work,elf,elfBytes,0,&rb);
  registered_md0_escape_fixture(disc,owner,&room,init,&work,elf,elfBytes,&rb);
  registered_md0_counter_fx_fixture(disc,owner,&room,init,&work,&roomBundle,elf,elfBytes,&rb,&actors,camera.atan_coeff);
- r101_md0_wave_counter(owner,&room,init,&work,elf,elfBytes,12);
+ r101_md0_wave_counter(owner,&room,init,&work,elf,elfBytes,12,effects);
  C(!verify_registered_unarmed_take(owner,&b,elf,elfBytes,12,2,30,0x3e,UINT32_MAX,0,0x3fc00000,45,85));
  r101_em00_fall_take(owner,&b,elf,elfBytes);
  check_em27_default_entry(owner,&room,init,&work,elf,elfBytes,effects);
@@ -1363,7 +1363,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  check_r101_gate_guard(owner,&room,init,&work,elf,elfBytes,10,effects);
  check_r101_gate_guard(owner,&room,init,&work,elf,elfBytes,11,effects);
  check_upper_slide_contacts(owner,init,elf,elfBytes);
- r101_md0_wave_counter(owner,&room,init,&work,elf,elfBytes,23);
+ r101_md0_wave_counter(owner,&room,init,&work,elf,elfBytes,23,effects);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));
  free(effect_data);

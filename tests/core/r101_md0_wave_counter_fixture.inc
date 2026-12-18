@@ -64,6 +64,37 @@ static void check_street_em27_return(gh_enemy_actor *enemy,const gh_actor_motion
  }
 }
 
+static void check_r101_fall_parts(gh_enemy_ems_live live,gh_game_title_player *actor,gh_game_effects *effects)
+{
+ gh_enemy_entry *entry=&live.enemy202->entry;
+ const int side=entry->request.appearance==6;
+ gh_game_effects *previous=entry->b.effects;entry->b.effects=effects;
+ /* 253DE8 publishes all six 58:2F/30 emitters on the same skeleton.
+  * Each row retains its side and part after the AI changes actions. */
+ for(unsigned index=side?0x30:0x2f;index<=0x30;index++){
+  gh_effect_view rows={0};
+  C(!gh_effect_est_at_00306030(effects,0x58,index,&rows)&&rows.size==16+6*0x2f0);
+  uint8_t payload[0x260]={0};put(payload+0x18c,(index<<16)|0x58);
+  for(unsigned i=0;i<6;i++){
+   const uint8_t *record=rows.bytes+16+i*0x2f0;
+   C(record[0xbe]<live.model->part_count);
+   gh_effect_emitter_view fall={.model=live.model,.actor=&actor->view,.selector=&actor->view,.initialized=1,
+     .part=live.model->parts+record[0xbe],.record={.bytes=record,.size=0x2f0},
+     .payload=payload,.payload_size=sizeof(payload)};
+   C(gh_effect_knockdown_emitter_is_bound(&fall));
+   ++entry->resource.source.generation;C(!gh_effect_knockdown_emitter_is_bound(&fall));--entry->resource.source.generation;
+   put(payload+0x18c,((index==0x30?0x2fu:0x30u)<<16)|0x58);C(!gh_effect_knockdown_emitter_is_bound(&fall));
+   put(payload+0x18c,(index<<16)|0x58);
+   if(!side){
+    const uint32_t item=word(actor->view.bytes+0x560);
+    put(actor->view.bytes+0x560,0x3e3);C(!gh_effect_knockdown_emitter_is_bound(&fall));put(actor->view.bytes+0x560,item);
+   }
+   fall.part=live.model->parts;C(!gh_effect_knockdown_emitter_is_bound(&fall));
+  }
+ }
+ entry->b.effects=previous;
+}
+
 /* The two upper gate guards retain their own MD0, unlike the fixed
  * card drop on stamp 9. Check a real attack tail and the next walk. */
 static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
@@ -96,24 +127,7 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  v.part++;C(!gh_effect_stamp19_death_part_is_bound(&v));v.part--;
  v.record.bytes++;C(!gh_effect_stamp19_death_part_is_bound(&v));v.record.bytes--;
  C(gh_effect_stamp19_death_part_is_bound(&v)&&gh_enemy_entry_model_is_r101_gate_guard(live.model));
- /* 253DE8 publishes all six 58:2F/30 emitters on the same skeleton.
-  * Each row retains its side and part after the AI changes actions. */
- for(unsigned index=0x2f;index<=0x30;index++){
-  gh_effect_view rows={0};
-  C(!gh_effect_est_at_00306030(effects,0x58,index,&rows)&&rows.size==16+6*0x2f0);
-  uint8_t payload[0x260]={0};put(payload+0x18c,(index<<16)|0x58);
-  for(unsigned i=0;i<6;i++){
-   const uint8_t *record=rows.bytes+16+i*0x2f0;
-   C(record[0xbe]<live.model->part_count);
-   gh_effect_emitter_view fall={.model=live.model,.actor=&actor->view,.selector=&actor->view,.initialized=1,
-     .part=live.model->parts+record[0xbe],.record={.bytes=record,.size=0x2f0},
-     .payload=payload,.payload_size=sizeof(payload)};
-   C(gh_effect_knockdown_emitter_is_bound(&fall));
-   ++entry->resource.source.generation;C(!gh_effect_knockdown_emitter_is_bound(&fall));--entry->resource.source.generation;
-   put(actor->view.bytes+0x560,0x3e3);C(!gh_effect_knockdown_emitter_is_bound(&fall));put(actor->view.bytes+0x560,item);
-   fall.part=live.model->parts;C(!gh_effect_knockdown_emitter_is_bound(&fall));
-  }
- }
+ check_r101_fall_parts(live,actor,effects);
  entry->b.effects=prior_effects;
  C(!verify_registered_unarmed_take(owner,&enemy->b,elf,elf_bytes,stamp,2,30,0x3e,
     UINT32_MAX,0,0x3fc00000,45,85));
@@ -1928,7 +1942,7 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
 /* R101 return: the same registered EM00 actor counters after 24DA80
  * or while closing a 235338 grab. Keep the live EMS and real MD0. */
 static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
- gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,unsigned stamp)
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,unsigned stamp,gh_game_effects *effects)
 {
  const int side=stamp==23;
  unsigned physical=0;
@@ -1965,6 +1979,33 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  gh_title_player_view **source=&init->hitarea_native->last_hit_actors[body->index],*old=*source;
  uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t old_score=word(score);
  if(side){
+  check_r101_fall_parts(live,actor,effects);
+  /* 20A524 retains the final two HP until 28FB88 consumes Give12.
+   * Both orientations still own the 213710 approach at 253DE8. */
+  for(unsigned mirror=0;mirror<2;mirror++){
+   memcpy(p,saved,actor->view.size);*source=&player;
+   put(body->bytes+0x40,0);put(body->bytes+0x44,0x0012000a);
+   put(body->bytes+0x4c,12);put(body->bytes+0x60,3);
+   put(p+0x2f4,0x10600);put(p+0x548,2u<<16|74u);put(p+0x54c,0);
+   put(p+0x16d0,0x24200002);put(p+0x16d4,0x08000000);
+   put(p+0x16ec,0);p[0x17c3]=(uint8_t)mirror;
+   turn_release_probe release={0};
+   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=live.model,.work=work,.resource=r.bytes,
+     .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release}};
+   live.model->motion_owner=m;
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+0xc0),word(r.bytes+0xc4),
+     0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x430,0x41980000);
+   C(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&!(word(p+0x3ac)&0xffff));
+   put(p+0x2f4,0x701);put(p+0x548,74);put(p+0x17ac,2);put(p+0x17b4,12);
+   p[0x17b0]=14;memcpy(p+0x17ca,&(uint16_t){9},2);
+   C(gh_enemy_em00_unarmed_knockdown(enemy,&player));
+   p[0x17c3]^=1;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));p[0x17c3]^=1;
+   put(p+0x17ac,0);C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
+   put(p+0x17ac,13);C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));put(p+0x17ac,2);
+   m->original_call.candidate_offset++;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
+  }
   /* The same 230F20 leader takes Give12 on both sides of SEQ100.
    * A second contact during 253DE8 uses the already bound 5E0. */
   for(unsigned trial=0;trial<3;trial++){

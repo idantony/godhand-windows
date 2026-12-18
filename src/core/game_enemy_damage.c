@@ -2139,7 +2139,7 @@ int gh_enemy_em27_knockdown_owner(const gh_actor_model *model)
 /* The side fight's cEm202 entries keep pursuit and the randomized
  * 200 bit across 20BFFC. Qualify the EMS request and issued side before
  * accepting that behavior for both 271D5C and 253DE8. */
-static int side_critical_pursuit(const gh_actor_motion *m,const uint8_t *p)
+static int side_pursuit_sample_owner(const gh_actor_motion *m,const uint8_t *p)
 {
  const gh_actor_model *model=m->b.model;
  if(!model||!model->enemy_entry||model->root.size<=0x17c3||model->root.bytes!=p||
@@ -2156,7 +2156,7 @@ static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
  /* 21A538 also issues the high-rank 18C/194 attack. Authenticate
   * its SEQ100 sample when 271D5C queues CORE01, then on knockdown. */
  return md0_attack_sample(m,p,0,1,half(p+0x3ac))||
-    (side_critical_pursuit(m,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+    (side_pursuit_sample_owner(m,p)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
      arena_motion_sample_pair(m,p,0x144,0x14c,10,m->flags,5,half(p+0x3ac)))||
     (m->b.work&&m->b.work->room==0x101&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
      p[0x17c3]<=1&&arena_motion_sample_pair(m,p,0x18c,0x194,10,2u*p[0x17c3],4,half(p+0x3ac)))||
@@ -3018,7 +3018,7 @@ static int unarmed_md1_critical_sample(const gh_actor_model *model,int move)
   * 271D5C can run on that same tick, before the boxes are retired. */
  const unsigned behavior=word(p+0x16d0);
  if(behavior!=0x04200002u&&(behavior!=0x04300002u||!(flags&3u))&&
-    !side_critical_pursuit(m,p))return 0;
+    !side_pursuit_sample_owner(m,p))return 0;
  return unarmed_attack_sample(m,p,flags,1);
 }
 
@@ -3997,6 +3997,12 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
       * remains until 268788 runs after this action. Its lifetime does
       * not change 253EBC's mirror selection or the retained power. */
      (!word(p+0x16ec)&&arena_landed_kick(enemy,p,player,1))||
+     /* 20A524 can also interrupt 213710 before the next 21A538.
+      * 28FB88 clamps HP, retaining the issued C0/C4 and its mirror. */
+     (word(p+0x17b4)==12&&word(p+0x17ac)&&word(p+0x17ac)<=12&&
+      !word(p+0x16ec)&&side_pursuit_sample_owner(&enemy->motion.motion,p)&&
+      owned_reaction_invocation(enemy)&&
+      arena_motion_sample_flags(&enemy->motion.motion,p,0xc0,10,2u*p[0x17c3],0,0))||
      (word(p+0x17b4)==12&&word(p+0x17ac)<=12&&
       !word(p+0x16ec)&&(word(p+0x16d0)&~0x800u)==0x04200002u&&
       p[0x17c3]<=1&&owned_reaction_invocation(enemy)&&
@@ -4009,7 +4015,7 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
          arena_motion_sample_flags(&enemy->motion.motion,p,0x388,5,2u*p[0x17c3],1,0x208))))):
      (arena_leader_loss(enemy,player,p)||(word(p+0x17b4)==12?declined_unarmed_rise(enemy,p):
      ((word(p+0x16d0)==0x04200002u||
-       side_critical_pursuit(&enemy->motion.motion,p)||
+       side_pursuit_sample_owner(&enemy->motion.motion,p)||
        /* Pursuit can retain 24200002 after the same SEQ100 double
         * damage. Authenticate the incoming 150/18C instead of matching
         * a room or relaxing the registered reinforcement profile. */

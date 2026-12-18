@@ -4286,7 +4286,14 @@ static int registered_knockdown_row(const gh_effect_emitter_view *v,unsigned ind
      (v->model->work->room==0x102&&v->model->enemy_entry->request.entry_number==2&&
       v->model->enemy_entry->request.appearance==5)||
      (v->model->work->room==0x101&&v->model->enemy_entry->request.entry_number==20));
- if(!linked&&!md1&&!transformed&&!paired_md2&&(mirror||(!canonical&&!md2)))return 0;
+ /* 254044 also uses 58/30 after the mirrored side-arena MD0
+  * approach. Keep following the published parts once the C1 changes. */
+ const int side=canonical&&dep==0x200&&v->model->work&&v->model->work->room==0x101&&
+    v->model->enemy_entry->request.appearance==6&&v->actor->bytes[0x1650]==6&&
+    v->model->enemy_entry->request.entry_number==h(v->actor->bytes+0x640)&&
+    gh_enemy202_is_room_supported_profile(&v->model->enemy_entry->request,0x101)&&
+    gh_enemy_entry_model_has_registered_resource(v->model);
+ if(!linked&&!md1&&!side&&!transformed&&!paired_md2&&(mirror||(!canonical&&!md2)))return 0;
  const gh_enemy_entry *entry=v->model->enemy_entry;
  gh_effect_view est;
  if(!entry->b.effects||gh_effect_est_at_00306030(entry->b.effects,0x58,index,&est)||
