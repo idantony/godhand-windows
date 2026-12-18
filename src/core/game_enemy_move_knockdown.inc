@@ -205,10 +205,11 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     const int mirrored=p[0x17c3]!=0;
     if(mirrored){
         const gh_enemy_entry *owner=s->runtime.entry;
-        if(!owner->b.work||owner->resource.file_extent<0xacc||!positive_hp(p))return 0;
-        const int north=owner->b.work->room==0x101&&owner->request.entry_number==20;
+        if(!owner->b.work||owner->resource.file_extent<0xacc)return 0;
+        const int north=owner->b.work->room==0x101&&owner->request.entry_number==20&&positive_hp(p);
         const int street=owner->b.work->room==0x105&&heat_category(s)==2&&
-            (p[0x2f6]||registered_md2_stunned_fall(s,p));
+            (p[0x2f6]||(positive_hp(p)?registered_md2_stunned_fall(s,p):
+             gh_enemy_r105_md2_interrupted_melee(s->enemy)));
         if(!north&&!street)return 0;
     }
     const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);

@@ -158,7 +158,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int turn=row==0xdc||row==0xe4||row==0x67c||row==0x684,triangle=power==12,recoil=row==0x2e0||row==0x2e8;
  const int mirrored_recoil=recoil&&!reinforcement&&(mirror||(counter>=3&&counter<=6)),escape=row==0x518;
  const int md2_recoil=row==0x9b0||row==0x9c0||row==0x9d0||row==0x9d8;
- const int md2_finish=(md2_recoil||row==0x918||row==0x8d8)&&!md2_heat&&!md2_exhaust&&triangle;
+ const int mirrored_finish=mirror&&triangle&&(row==0x8cc||row==0x8e4||row==0x924);
+ const int md2_finish=(mirrored_finish||md2_recoil||row==0x918||row==0x8d8)&&!md2_heat&&!md2_exhaust&&triangle;
  const int late_dodge=placed_entry&&reinforcement&&(recoil||row==0x19c||row==0xb8)&&counter==6;
  const int secondary_evade=late_dodge&&row==0x2e8;
  const int projectile=power==20,md0_projectile=projectile&&(row==0x1b8||row==0x3c4||(row==0x5e0&&placed_entry));
@@ -181,7 +182,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int md2_step=row==0x84c||row==0x854;
  const int md2_landing=row==0xabc;
  const int md2_grab=row==0xc5c;
- const int md2_kick=md2_step||md2_grab||md2_chase||md2_landing||row==0x8e4||row==0x8cc||row==0x8d8||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
+ const int md2_kick=mirrored_finish||md2_step||md2_grab||md2_chase||md2_landing||row==0x8e4||row==0x8cc||row==0x8d8||md2_idle||row==0x930||row==0x93c||row==0x918||row==0xb2c||md2_recoil;
  const int lethal_grab=grab&&triangle&&!dim&&(frame==14||frame==15);
  const int lethal_attack=row==0x144&&triangle&&frame==26;
  const int lethal_recoil=triangle&&recoil&&rank==2&&counter==7;
@@ -258,6 +259,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(md2_landing&&triangle&&!md2_heat)sample=(interrupted){0xd01,100,112,12,29};
  if(row==0xb2c)sample=(interrupted){0x11401,md2_fifth?76:100,md2_fifth?124:148,24,29};
  if(row==0x8d8)sample=(interrupted){0x11500,4,28,24,29};
+ if(mirrored_finish)sample=(interrupted){0x11500,4,16,12,29};
  if(row==0x918)sample=(interrupted){0x11500,3,15,12,29};
  if(landed)sample=(interrupted){0xd01,141,153,12,29};
  if(rising)sample=(interrupted){0x10d01,117,129,12,29};
@@ -287,7 +289,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(expiry)sample=md1_expiry?(interrupted){0x11500,74,0,0,4}:
     grab?(interrupted){0x14b00,268,276,4,13}:(interrupted){0x10001,262,270,4,13};
  if(activation)sample=(interrupted){row==0x98?0x1500:grab?0x14b00:0x11600,295,301,6,13};
- const uint32_t behavior=md2_grab?(rank==1?0x04a00102:0x04a00002):falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
+ const uint32_t behavior=mirrored_finish?0x04200002:md2_grab?(rank==1?0x04a00102:0x04a00002):falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
     md2_chase?0x04200502:md0_projectile?(recovery?0x24200502:0x24200102):(counter_attack||row==0x8d8)?0x04200102:
     projectile?((md2_idle||exchanged_shot)?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
     (late_md0||md4_impact)?0x24200102:md4_recovery?(row==0x660||street_test?0x24200402:0x24200502):md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
@@ -456,7 +458,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  else if(landed)C(flags[frame]==0x218);
  else if(flipping||waiting||turn||stunned||evading)C(!flags[frame]);
  if(gave)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(md2_step||row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(flipping||turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(mirrored_finish||md2_step||row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(flipping||turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
    word(resource->bytes+seq_row),0,((md0_projectile&&!recovery)||falling_shot)?5:escape?0:(md4_front||recoil||md2_recoil||short_flinch)?2:rising?10:(landed||md2_landing)?5:(flipping||md4_impact||guard||stunned||evading||row==0xb2c)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
@@ -1140,14 +1142,18 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    puts("PASS R105 MD2 interrupted before counter with one lethal kick and one impact");
    goto release_contact;
   }
-  if(md2_fifth){
+  if(md2_fifth||mirrored_finish){
    a[0x17ca]=0;a[0x17b0]=0;put(a+0x16ec,0);
-   check_r105_ground_retake(enemy,&player,rank,0xb44,12,0,11,&expected);
+   if(md2_fifth)check_r105_ground_retake(enemy,&player,rank,0xb44,12,0,11,&expected);
    /* A second contact during the new fall preserves the phase
     * and does not repeat the roll from the grounded arm. */
    gh_actor_motion_call fall={0};
-   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource->bytes+0xabc),
-     word(resource->bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   turn_release_probe release={0};
+   if(mirrored_finish){m->b.effect=turn_release;m->b.context=&release;}
+   const size_t landing=mirrored_finish?0xac4:0xabc;
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource->bytes+landing),
+     word(resource->bytes+landing+4),0,5,mirrored_finish?2:0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   put(a+0x16d4,0x08000000);
    m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);put(a+0x3ac,4);
    put(a+0x2f4,0x10701);put(a+0x16d0,0x04201002);put(a+0x54c,0);
    gh_enemy202_hit_call again={0};

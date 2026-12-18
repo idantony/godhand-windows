@@ -2,6 +2,7 @@
 #define GH_GAME_ENEMY_MD2_TAKE_H
 #include "game_enemy_actor.h"
 
+int gh_enemy_r105_md2_interrupted_melee(const gh_enemy_actor *);
 int gh_enemy_r105_md2_grounded_getup(const gh_enemy_actor *);
 /* Validate the retained 930 Take after the Move timer sweep. */
 int gh_enemy_r105_md2_amplified_square_move(const gh_enemy_actor *,const gh_title_player_view *);

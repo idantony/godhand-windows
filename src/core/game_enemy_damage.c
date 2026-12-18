@@ -1087,7 +1087,8 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  if(rank==2){
     if(half(p+0x54a)||word(p+0x17ac)>12||word(p+0x17b4)!=12||
        !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
-    if(state==0x0701)return arena_motion_sample(m,p,0xabc,5,3,4)?MD2_AIRBORNE:0;
+    if(state==0x0701)return arena_motion_sample_flags(m,p,street_mirror?0xac4:0xabc,
+        5,street_mirror?2:0,3,4)?MD2_AIRBORNE:0;
     if(state!=0x0102)return 0;
     return arena_motion_sample(m,p,0xb3c,5,1,8)||arena_motion_sample(m,p,0xb44,5,1,0x208)?MD2_LANDED:0;
  }
@@ -3296,6 +3297,23 @@ static int r105_md2_early_sample(const gh_enemy_actor *enemy,const uint8_t *p)
     (word(p+0x16d0)&~0x200u)==0x04200002u&&owned_reaction_invocation(enemy)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
     (arena_motion_sample(m,p,0x8e4,10,7,0x8900)||arena_motion_sample(m,p,0x8cc,10,5,0x8900));
+}
+
+/* 20B528 checks air and ground before 431664 can start a lethal
+ * fall. 21F658's mirrored attack still owns its unamplified sample. */
+int gh_enemy_r105_md2_interrupted_melee(const gh_enemy_actor *enemy)
+{
+ if(!enemy||!enemy->entry.b.work||enemy->entry.b.work->room!=0x105||
+    !enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
+    enemy->entry.request.dependency_kind!=0x20a||!owned_reaction_invocation(enemy))return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ if(!p||enemy->entry.object.view.size<=0x17c3||p[0x17c3]>1||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ const unsigned flags=half(p+0x3ac),mirror=2u*p[0x17c3];
+ return (flags==0x8800&&arena_motion_sample_flags(m,p,0x8cc,10,mirror,5,flags))||
+    (flags==0x800&&arena_motion_sample_flags(m,p,0x924,10,mirror,4,flags))||
+    (flags==0x10&&arena_motion_sample_flags(m,p,0x8e4,10,mirror,7,flags));
 }
 
 static int md2_player_strike_contact(const gh_enemy_actor *enemy,
@@ -9154,7 +9172,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&word(p+0x2f4)==0x11500&&
             word(p+0x16d4)==0x08000400u&&owned_reaction_invocation(enemy)&&
             (((word(p+0x16d0)&~0x200u)==0x04200002u&&arena_motion_sample(current_md2,p,0x918,10,4,0x800))||
-             (word(p+0x16d0)==0x04200102u&&arena_motion_sample(current_md2,p,0x8d8,10,6,0xc800)));
+             (word(p+0x16d0)==0x04200102u&&arena_motion_sample(current_md2,p,0x8d8,10,6,0xc800))||
+             (word(p+0x16d0)==0x04200002u&&gh_enemy_r105_md2_interrupted_melee(enemy)));
         const int md2_ordinary_lethal=(!half(p+0x3ac)||md2_attack_lethal)&&
             (effect==7||(effect==0x12&&word(p+0x17b4)==12&&
                 word(p+0x17ac)>0&&word(p+0x17ac)<=12))&&
