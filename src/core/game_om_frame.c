@@ -2446,8 +2446,8 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
   gh_title_player_view owner={0};
   uint32_t pc=0;
   const gh_actor_model *carrier=init->item_attachment_owner;
-  const int street=room==0x101&&gh_enemy_entry_r101_offer_owner(carrier,attached)&&
-     word(p+0x634)==10&&word(carrier->root.bytes+0x15c4)==s->object->handle;
+  const int street=room==0x101&&word(p+0x634)==10&&
+     gh_enemy_entry_r101_offer_attached(carrier,attached,s->object->handle);
   if((room!=0x100&&!street)||kind!=0x3c8||!carrier||!s->runtime.resolve_actor||
      s->runtime.resolve_actor(s->runtime.context,attached,&owner,&pc)||
      owner.bytes!=carrier->root.bytes)

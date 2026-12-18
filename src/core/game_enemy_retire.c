@@ -84,7 +84,9 @@ gh_actor_motion_status gh_enemy_detach_offer_001c2370(const gh_actor_model *carr
     *frontier=0x1c2370;
     const int opening=gh_enemy_entry_model_is_registered_heavy(carrier)&&carrier->root.size>=0x15c8&&
         carrier->work->room==0x100&&word(carrier->root.bytes+0x560)==0x3c8;
-    if(!opening&&!(carrier&&carrier->enemy_entry&&gh_enemy_entry_r101_offer_owner(carrier,carrier->enemy_entry->handle)))
+    if(!opening&&!(carrier&&carrier->enemy_entry&&carrier->root.bytes&&carrier->root.size>=0x15c8&&
+       (gh_enemy_entry_r101_offer_owner(carrier,carrier->enemy_entry->handle)||
+        gh_enemy_entry_r101_offer_attached(carrier,carrier->enemy_entry->handle,word(carrier->root.bytes+0x15c4)))))
         return GH_ACTOR_MOTION_UNSUPPORTED;
     uint8_t *p=carrier->root.bytes;
     const uint32_t handle=word(p+0x15c4);

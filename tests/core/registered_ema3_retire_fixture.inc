@@ -164,12 +164,32 @@ static void registered_ema3_retire_fixture(gh_disc *disc,const gh_enemy_ems_bind
    live.model->native_identity=live.model;source->resource=resource;live.model->script=script;
    put(actor->view.bytes+0x564,0x2a7);
   }
+  /* Keep an issued item across the real cEms unlink, through both
+   * registry passes and the virtual destructor. */
+  gh_room_pools *offer_pools=live.model->pools;
+  uint8_t offer_data[0x690]={0};
+  gh_om_object active_offer={.runtime_created=1,.runtime_kind=0x3c8,.registered=1,
+      .view={.bytes=offer_data,.size=sizeof(offer_data),.alias_f0=offer_data+0xf0}};
+  gh_om_factory offer_factory={.objects=&active_offer,.count=1,.capacity=1,.bound=1,
+      .bindings={.pools=offer_pools,.work=live.model->work}};
+  gh_om_init_state offer_init={.object=&active_offer,.item_attachment_owner=live.model};
+  offer_init.model=(gh_actor_model){.root=active_offer.view,.pools=offer_pools,.native_identity=&offer_init.model};
+  active_offer.initialization=&offer_init;
+  C(!gh_room_object_register(offer_pools,&active_offer,&offer_factory,GH_ROOM_OBJECT_OM,9,&active_offer.handle));
+  put(actor->view.bytes+0x560,0x3c8);put(actor->view.bytes+0x15c4,active_offer.handle);
+  put(offer_data+0x630,handle);put(offer_data+0x634,10);
+  C(gh_enemy_entry_r101_offer_attached(live.model,handle,active_offer.handle));
   gh_enemy_death_mark mark={0};
   C(!gh_enemy_death_mark_00312708(&mark,owner,handle,retire->voices,&pc)&&
     (word(actor->view.bytes+0x250)&0x80000002u)==0x80000002u);
   gh_enemy_manager_remove remove={0};int removed=0;
   C(!gh_enemy_ems_remove_00290770(owner,&remove,handle,retire->voices,&removed,&pc)&&removed&&
     gh_enemy_ems_ema3_retirement_owner(owner,handle));
+  C(!gh_enemy_entry_r101_offer_owner(live.model,handle)&&
+    gh_enemy_entry_r101_offer_attached(live.model,handle,active_offer.handle)&&
+    !gh_enemy_entry_r101_offer_attached(live.model,handle,active_offer.handle+1)&&
+    !gh_enemy_entry_r101_offer_attached(live.model,handle+1,active_offer.handle)&&
+    !gh_om_r101_item_follow_001c2378(&offer_init));
   gh_game_object_step trans={.live_bound=1,.live_objects={.resolve=ema3_retire_resolve,
     .context=owner,.elf=elf,.elf_bytes=elf_bytes}};
   int erased=0;
@@ -184,6 +204,8 @@ static void registered_ema3_retire_fixture(gh_disc *disc,const gh_enemy_ems_bind
   fprintf(stderr,"EMA3 retire%u status%u pc%X stage%u dtor%u owner%d lookup%u MTsame%d\n",
     stamp,retired,pc,call.stage,call.destructor.stage,still_owned,lookup,unchanged);
   C(!retired&&call.stage==7&&!still_owned&&!lookup&&!live.actor&&!live.model&&unchanged);
+  C(!offer_init.item_attachment_owner&&!word(offer_data+0x630)&&
+    !gh_room_object_unregister(offer_pools,active_offer.handle,&offer_factory));
   prior_handle=handle;
   printf("PASS actual EMA3 stamp%u dep2A7 livingHP%u full mark/unlink/284A90/base/resource retirement; five typed-source rejects,0MT\n",stamp,hp);
  }

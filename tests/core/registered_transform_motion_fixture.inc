@@ -630,6 +630,17 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
     e->resource.source.generation++;
     TM_CHECK(!gh_effect_devil_emitter_is_bound(fx,&emit));
     e->resource.source.generation--;
+    /* An issued aura remains identifiable until the room object is
+     * destroyed. Losing publication alone is insufficient. */
+    const uint32_t flags250=word(a+0x250);
+    e->published=0;
+    TM_CHECK(!gh_effect_devil_emitter_is_bound(fx,&emit));
+    tf_put(a+0x250,flags250|0x80000002u);
+    TM_CHECK(!gh_effect_create_emitter_at(fx,i,&emit)&&gh_effect_devil_emitter_is_bound(fx,&emit));
+    e->resource.source.generation++;
+    TM_CHECK(gh_effect_create_emitter_at(fx,i,&emit)&&!gh_effect_devil_emitter_is_bound(fx,&emit));
+    e->resource.source.generation--;
+    tf_put(a+0x250,flags250);e->published=published;
     emit.part=effect.model->parts;
     TM_CHECK(!gh_effect_devil_emitter_is_bound(fx,&emit));
    }

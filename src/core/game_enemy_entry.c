@@ -167,21 +167,25 @@ int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
 
 /* 284AF8 has a separate native virtual-Init owner. Its factory publishes the
  * same actor/registry/resource contract, without pretending to be an EM202. */
-static int registered_heavy_model(const gh_actor_model *model,unsigned kind)
+static int registered_heavy_model(const gh_actor_model *model,unsigned kind,int unlinked)
 {
  if(!model||model->native_identity!=model||!model->bound||!model->parts_ready||
     !model->ready||!model->root.bytes||model->root.size<0x15c4||!model->enemy_entry)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- if(entry->heavy_model!=model||!entry->published||!entry->handle||entry->slot<0||entry->slot>=64||
+ if(entry->heavy_model!=model||!entry->handle||entry->slot<0||entry->slot>=64||
     !entry->b.init||!entry->b.work||!entry->b.pools||model->work!=entry->b.work||model->pools!=entry->b.pools||
     model->root.bytes!=entry->object.view.bytes||model->root.size!=entry->object.view.size||
     model->root.alias_f0!=entry->object.view.alias_f0||
-    entry->b.init->enemy_actors[entry->slot]!=&entry->object||entry->b.init->enemies[entry->slot*20+16]!=1||
     model->root.original_vtable214!=0x448ca0||word(model->root.bytes,0x214)!=0x448ca0||
     entry->request.object_kind!=kind||word(model->root.bytes,0x564)!=entry->request.dependency_kind||
     (word(model->root.bytes,0x2fc)>>16)!=entry->request.object_kind||
     (word(model->root.bytes,0x640)&0xffffu)!=entry->request.entry_number||
     !entry->resource.bytes||!entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size)return 0;
+ if(unlinked){
+    if(entry->published||entry->b.init->enemy_actors[entry->slot]==&entry->object||
+       (word(model->root.bytes,0x250)&0x80000002u)!=0x80000002u)return 0;
+ }else if(!entry->published||entry->b.init->enemy_actors[entry->slot]!=&entry->object||
+          entry->b.init->enemies[entry->slot*20+16]!=1)return 0;
  void *registered=NULL;
  return !gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)&&
     registered==&entry->object;
@@ -189,12 +193,12 @@ static int registered_heavy_model(const gh_actor_model *model,unsigned kind)
 
 int gh_enemy_entry_model_is_registered_heavy(const gh_actor_model *model)
 {
- return registered_heavy_model(model,0x2a2);
+ return registered_heavy_model(model,0x2a2,0);
 }
 
-int gh_enemy_entry_model_is_r101_ema3(const gh_actor_model *model)
+static int r101_ema3_model(const gh_actor_model *model,int unlinked)
 {
- if(!registered_heavy_model(model,0x2a3)||model->work->room!=0x101)return 0;
+ if(!registered_heavy_model(model,0x2a3,unlinked)||model->work->room!=0x101)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_object_view *resource=&entry->resource;
  const gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
@@ -206,6 +210,20 @@ int gh_enemy_entry_model_is_r101_ema3(const gh_actor_model *model)
     !gh_enemy_model_occurrence_002ddea0(0x2a3,0x2a7,&md)&&
     !gh_enemy_bundle_find(resource->bytes,resource->file_extent,"MD",md,&script)&&
     model->script.bytes==script.bytes&&model->script.size==script.size;
+}
+
+int gh_enemy_entry_model_is_r101_ema3(const gh_actor_model *model)
+{
+ return r101_ema3_model(model,0);
+}
+
+/* 290770 removes the manager slot before the last 1C2378 and 284A90.
+ * A marked actor can keep its existing offer but cannot issue another. */
+int gh_enemy_entry_r101_offer_attached(const gh_actor_model *model,uint32_t handle,uint32_t item)
+{
+ return model&&model->enemy_entry&&item&&model->root.size>=0x15c8&&
+    model->enemy_entry->handle==handle&&r101_ema3_model(model,!model->enemy_entry->published)&&
+    word(model->root.bytes,0x560)==0x3c8&&word(model->root.bytes,0x15c4)==item;
 }
 
 /* 28645C reads the item chosen by Init. Only the observed 3C8

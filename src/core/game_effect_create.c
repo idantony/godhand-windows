@@ -4552,12 +4552,30 @@ static int burst_actor_live(const burst_owner *owner,const gh_object_source_witn
     transform_recoil_effect_owner(&owner->entry->initialize.model.model,actor,0);
 }
 
+/* Event release removes a living EM21 from cEms before the next
+ * 2FB310 / 2FB0E8 pass. Existing 58:03 children still borrow its
+ * original room object and resource until the actual destructor. */
+static int street_aura_marked(const burst_owner *owner,const gh_object_source_witness *source,
+ const gh_title_player_view *actor,uint32_t tag)
+{
+ if(tag!=0x00030058u||!burst_actor_backed(owner,source,actor))return 0;
+ const gh_enemy_entry *e=owner->entry;
+ const uint8_t *p=actor->bytes;
+ return !e->published&&gh_enemy_entry_r101_devil_matches(e,p)&&
+    e->initialize.model.model.root.bytes==p&&h(p+0x2fe)==0x220&&
+    actor->original_vtable214==0x4479c8&&w(p+0x214)==0x4479c8&&
+    (int16_t)h(p+0x54a)>0&&(w(p+0x250)&0x80000002u)==0x80000002u;
+}
+
 gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned slot,gh_effect_emitter_view*out){
  if(!s||!out||slot>=256||!s->native||s->native->owner!=s)return GH_EFFECT_ARGUMENT;
  const struct gh_effect_native*n=s->native;const emitter_metadata*m=&n->slots[slot];uint32_t mask=0x80000000u>>(slot&31);if(!m->associated||m->quiesced||!(w(n->emitters+0x26000+(slot>>5)*4)&mask))return GH_EFFECT_UNSUPPORTED;
  if(m->object.handle&&!object_owner_live(&m->object))return GH_EFFECT_UNSUPPORTED;
  if(m->counter_handle&&!counter_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
- if(m->burst.handle&&!burst_actor_live(&m->burst,&m->source,m->actor))return GH_EFFECT_UNSUPPORTED;
+ if(m->burst.handle&&!burst_actor_live(&m->burst,&m->source,m->actor)&&
+    !(m->initialized&&m->actor==m->selector&&
+      street_aura_marked(&m->burst,&m->source,m->actor,w(n->emitters+(size_t)slot*0x260+0x18c))))
+  return GH_EFFECT_UNSUPPORTED;
  if(m->ambient_destroying){
   /* The original final destroy branch reads only the emitter itself. */
   const uint8_t *payload=n->emitters+(size_t)slot*0x260;
@@ -4994,7 +5012,8 @@ int gh_effect_devil_emitter_is_bound(const gh_game_effects *owner,const gh_effec
  if(tag==0x003d0058u)return v->part&&issued_transform_emitter(owner,v);
  const int shared=tag==0x00030058u||((tag&0xffffu)==0x58&&street_attack_index(tag>>16));
  const emitter_metadata *m=shared&&v->creator==owner?emitter_creator_record(v):NULL;
- const int street=m&&v->actor==v->selector&&burst_actor_live(&m->burst,&m->source,v->actor)&&
+ const int street=m&&v->actor==v->selector&&
+    (burst_actor_live(&m->burst,&m->source,v->actor)||street_aura_marked(&m->burst,&m->source,v->actor,tag))&&
     m->burst.entry->request.dependency_kind==0x221&&w(v->actor->bytes+0x564)==0x221&&
     v->model==&m->burst.entry->initialize.model.model;
  if((!street&&(street_melee_rows(tag>>16)||!devil_effect_binding(tag,v->actor,v->selector)))||!v->model||v->model->root.bytes!=v->actor->bytes||
@@ -5053,7 +5072,8 @@ int gh_effect_devil_esp_is_bound(const gh_game_effects *owner,const gh_effect_es
   return m->associated&&!m->quiesced&&m->serial==v->serial&&m->record.bytes==v->record.bytes&&
     m->actor==v->actor&&m->selector==v->selector&&m->actor==m->selector&&
     (w(owner->native->esp+0x100000+4*(slot>>5))&(0x80000000u>>(slot&31)))&&
-    (street?(burst_actor_live(&m->burst,&m->source,v->actor)&&m->burst.entry->request.dependency_kind==0x221):
+    (street?((burst_actor_live(&m->burst,&m->source,v->actor)||
+      street_aura_marked(&m->burst,&m->source,v->actor,tag))&&m->burst.entry->request.dependency_kind==0x221):
      (m->retired_actor.valid&&!m->actor&&v->retired_actor.valid&&!m->burst.handle)||
      burst_actor_live(&m->burst,&m->source,v->actor)||burst_particle_after_unlink(owner,slot));
  }
@@ -5794,7 +5814,10 @@ gh_effect_status gh_effect_create_esp_at(const gh_game_effects*e,unsigned slot,g
  if(!e||!out||slot>=1024||!e->native||e->native->owner!=e)return GH_EFFECT_ARGUMENT;const esp_metadata*m=&e->native->esps[slot];if(!m->associated||m->quiesced||!(w(e->native->esp+0x100000+(slot>>5)*4)&(UINT32_C(0x80000000)>>(slot&31))))return GH_EFFECT_UNSUPPORTED;
  if(m->object.handle&&!object_owner_live(&m->object))return GH_EFFECT_UNSUPPORTED;
  if(m->burst.handle&&!burst_actor_live(&m->burst,&m->source,m->actor)&&
-    !burst_particle_after_unlink(e,slot))return GH_EFFECT_UNSUPPORTED;
+    !burst_particle_after_unlink(e,slot)&&
+    !(m->initialized&&m->actor==m->selector&&(m->type==0||m->type==0x1f)&&
+      street_aura_marked(&m->burst,&m->source,m->actor,w(e->native->esp+(size_t)slot*0x400+0x23a))))
+  return GH_EFFECT_UNSUPPORTED;
  *out=(gh_effect_esp_view){.record=m->record,.texture=m->texture,.secondary_texture=m->secondary_texture,.actor=m->actor,.selector=m->selector,.light_part=m->light_part,.payload=e->native->esp+(size_t)slot*0x400,.payload_size=0x400,.serial=m->serial,.emitter_serial=m->emitter_serial,.emitter_slot=m->emitter_slot,.initialized=m->initialized,.type=m->type,.globals=e->native->frame_globals,.scene_actors=e->native->frame_actors,.parent_emitter=m->parent_emitter,.previous=m->previous,.next=m->next,.parent_serial=m->parent_serial,.target120_known_null=m->target120_known_null,.retired_actor=m->retired_actor,.creator_identity=e->native->identity};return GH_EFFECT_OK;
 }
 gh_effect_status gh_effect_create_esp_heat_aura_init_002e35c0(gh_game_effects *e,unsigned slot,
