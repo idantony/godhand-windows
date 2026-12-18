@@ -844,6 +844,14 @@ and another that ends on a release. Compare the reconstructed rows
 byte for byte, then verify consumption and the resulting actor states.
 A matching terminal PC and HP can hide a dropped final button edge.
 
+Before testing a new stick direction, check the cancel mask on the
+completed update immediately before the input takes effect. Require
+consecutive updates and exclude a hit or grab on the consuming update.
+Preserve the raw input bytes through the last hit you intend to keep.
+If the stick is still held, find an existing neutral sample or replay
+the centered prefix and measure its timing again. Verify the action
+actually entered on the new run.
+
 When a controller replay can end early, verify the reason against the
 last completed simulation update. A knockout requires the corresponding
 event and zero HP on that tick. An exhausted input tape requires a live

@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R103 twin fight from New Game.** A Windows CPU replay on `48b841dd`
+started without a memory card. At tick 51,852 one kick took 12 HP
+from each boss. When the recording ended at tick 52,137, Gene had
+3 HP and the bosses had 388 and 371 HP. The fight was still in progress.
+All 66 audio waits matched. This run did not test rendering or playback.
+
 **R103 on Direct3D 11.** A muted Windows replay reached tick 51,458 on
 `78740e1f`. The captured frames show the shockwave, the bosses colliding
 and the wall impact. Two CPU runs on `7da4cb0e` continued to tick 51,904.
@@ -562,6 +568,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**从新游戏进入 R103 双首领战。** 在 `48b841dd` 上，Windows CPU 回放从无记忆卡的
+新游戏开始。第 51,852 步，吉恩一脚踢中两名首领，各造成 12 点伤害。第 52,137 步
+回放结束时，吉恩剩 3 点生命，两名首领分别剩 388 和 371 点，战斗仍在进行。
+66 次音频等待全部吻合。本次未验证画面和声音播放。
 
 **R103 双首领战的实机画面。** Windows 静音 Direct3D 11 回放在 `78740e1f`
 上运行到第 51,458 步，拍到了冲击波、两名首领互撞和撞墙。另两次 CPU 回放在
