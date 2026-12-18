@@ -844,13 +844,29 @@ and another that ends on a release. Compare the reconstructed rows
 byte for byte, then verify consumption and the resulting actor states.
 A matching terminal PC and HP can hide a dropped final button edge.
 
+When a controller replay can end early, verify the reason against the
+last completed simulation update. A knockout requires the corresponding
+event and zero HP on that tick. An exhausted input tape requires a live
+player at the requested end. Report unsupported calls separately. Pin
+the tape hash and compare enemy states and HP on each contact as well
+as at the end, since a counter can refund damage within one update.
+
+When new tests change the random stream in an unrelated case, check
+the occupancy of shared object and effect pools before changing the
+expected draws. A stopped emitter may occupy a slot until a later
+frame. Give independent trials their own initialized pools when they
+omit that frame. Preserve the game's allocation limit and verify the
+original cleanup path separately.
+
 When an activation interrupts an attack, record which motion and
 sequence were already bound. Check the completed sample separately
 from the next cursor. Trace the damage, cue selection and any timer
 that survives into the reaction. A new modifier may affect the amount
 of damage without changing the speed of an attack already in progress.
 Exercise interrupted audio calls twice and check that the HP change,
-random draws and timer update each occur once.
+random draws and timer update each occur once. Verify speed and attack
+interval boundaries separately against the original calls. An attack
+can stay active on the first frame after a speed override expires.
 
 For a long diagnostic search, keep a complete player timeline and begin
 detailed enemy and room traces a little before the changed controls.
