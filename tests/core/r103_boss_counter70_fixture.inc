@@ -670,7 +670,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    /* slip 4800: 1B40 at cursor 48 is clear between SEQ100 and SEQ10. */
    if(rank_drop)memcpy(score,&(uint16_t){4000},2);
    const unsigned pair=sweep?((rank_drop||rank==5)?0x1b30:0x1b38):0x1b40;
-   const float sample=rank_drop?27:sweep?(trial==3?26:trial==2?35:trial?28:30):
+   const float sample=rank_drop?27:sweep?(trial==3?(stamp?27:26):trial==2?35:trial?28:30):
     clamped?60:late?thrust_samples[trial]:trial==1?1:trial==2?8:17;
    memcpy(p+0x2f4,&(uint32_t){0x1700},4);memcpy(p+0x54a,&(uint16_t){late?585:405},2);
    memcpy(p+0x16d4,&(uint32_t){0x08001400},4);p[0x186a]=2;
@@ -809,7 +809,13 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   /* Give12 can cross 200 on recoil, recovery or the twins' own combo.
    * The cues precede the counter draw and the refund of the HP loss. */
   arena_front_probe cue={.entry=entry};
-  const int pressure_case=guard||recoil||clear_recovery||combo||rear||miss;
+  const int active_sweep=group==PAIRED_SWEEP&&trial==3;
+  if(active_sweep){
+   memcpy(p+0x2f4,&(uint32_t){0x01011700},4);
+   memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
+   memcpy(p+0x16d4,&(uint32_t){0x08001000},4);memcpy(p+0x5fc,&(uint32_t){1},4);
+  }
+  const int pressure_case=guard||recoil||clear_recovery||combo||rear||miss||active_sweep;
   const int crossing=pressure_case&&(trial==1||trial==3);
   if(pressure_case){
    m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
@@ -822,7 +828,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     pc==0x2cba48&&cue.calls==2*i+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&
     word(p+0x17ac)==(word(p+0x548)>>16)+12u&&!memcmp(&expected,&init->random,sizeof(expected)));
    const gh_enemy202_hit_call pending=move.damage;
-   for(unsigned bad=0;bad<(combo?10:7);bad++){
+   for(unsigned bad=0;bad<(active_sweep?11:combo?10:7);bad++){
     const gh_actor_motion prior_motion=*m;
     if(!bad)move.damage.pressure_sound.program++;
     if(bad==1)m->original_call.release_previous=0;
@@ -830,8 +836,12 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==3)m->b.borrowed_resource_handle=1;
     if(bad==5)p[0x640]^=1;
     if(bad==6)entry->resource.source.generation++;
-    if(bad==7)move.damage.cleared_amplification^=1;
-    if(bad==8)p[0x17ca]--;
+    if(bad==7){
+     if(active_sweep)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x1b3c);
+     else move.damage.cleared_amplification^=1;
+    }
+    if(bad==8){if(active_sweep)p[0x5fc]^=1;else p[0x17ca]--;}
+    if(bad==10)p[0x16d2]^=0x10;
     if(bad==9)p[0x3ac]^=1;
     CHECK(gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,bad==4?2:rank,&pc)&&
      cue.calls==2*i+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -839,7 +849,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==2)p[0x17ac]^=1;
     if(bad==5)p[0x640]^=1;
     if(bad==6)entry->resource.source.generation--;
-    if(bad==8)p[0x17ca]++;
+    if(bad==8){if(active_sweep)p[0x5fc]^=1;else p[0x17ca]++;}
+    if(bad==10)p[0x16d2]^=0x10;
     if(bad==9)p[0x3ac]^=1;
    }
   }
