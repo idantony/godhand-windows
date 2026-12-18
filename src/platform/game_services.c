@@ -1028,23 +1028,14 @@ static gh_scene_status room_r100_move(void*p,uint32_t*frontier){
  (void)p;if(frontier)*frontier=0;return gh_r100_move_00000740();
 }
 static gh_r100_init_status room_r100_om_view(void*p,uint32_t handle,gh_r100_om_view*out,uint32_t*frontier){
- gh_game_services*s=p;gh_title_player_view v;const gh_title_player_view *player=NULL;
- /* Original shared OM registry also contains ID100. Let SearchOM read and
-  * reject its real ID before considering the name, rather than failing a
-  * class cast simply because the first canonical entry is the player. */
- if(gh_game_player_factory_scalar_view(&s->player_factory,handle,&player)==GH_PLAYER_OK){
-  *out=(gh_r100_om_view){player->bytes,player->size,player->bytes};return GH_R100_INIT_OK;
+ /* SearchOM walks the shared object vector. Resolve the actual actor,
+  * including event and effect children, before the caller filters by ID. */
+ gh_title_player_view v;
+ const gh_game_services_status status=gh_game_services_actor_view(p,handle,&v);
+ if(status){
+  if(frontier)*frontier=0x14fd98;
+  return status==GH_SERVICES_FRONTIER?GH_R100_INIT_UNSUPPORTED:GH_R100_INIT_CALLEE;
  }
- if(s->player_child.handle==handle&&s->player_child.complete){
-  const gh_title_player_view *child=&s->player_child.object.view;
-  *out=(gh_r100_om_view){child->bytes,child->size,child->bytes};return GH_R100_INIT_OK;
- }
- gh_enemy_ems_live enemy;
- if(gh_enemy_ems_live_at(s->enemies,handle,&enemy)){if(frontier)*frontier=0x14fd98;return GH_R100_INIT_CALLEE;}
- if(enemy.actor){const gh_title_player_view *view=&enemy.actor->view;
-  *out=(gh_r100_om_view){view->bytes,view->size,view->bytes};return GH_R100_INIT_OK;}
- gh_scene_placement_status e=gh_om_factory_object_view(&s->om_factory,handle,&v);
- if(e){if(frontier)*frontier=0x14fd98;return GH_R100_INIT_UNSUPPORTED;}
  *out=(gh_r100_om_view){v.bytes,v.size,v.bytes};return GH_R100_INIT_OK;
 }
 static gh_player_init_status player_model_initialize(void*p,gh_game_title_player*player,gh_boot_work*work,
