@@ -486,6 +486,38 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
    C(move.frontier!=0x262aa8&&word(p+0x2f4)==0x1300&&
      word(p+0x560)==drop&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  /* 214298 asks for an attack both during the turn and on
+   * its last sample. A cleared action must retain the last sample. */
+  for(unsigned right=0;right<2;right++)for(unsigned pass=0;pass<3;pass++){
+   memcpy(p,saved,actor->view.size);*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
+   const unsigned turn_row=right?0xe4:0xdc;
+   put(p+0x2f4,0x10800);p[0x17c3]=(uint8_t)mirror;
+   bind=(gh_actor_motion_call){0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+turn_row),
+     word(r.bytes+turn_row+4),0,5,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,pass?0x41200000:0);
+   int finished=0;
+   stamp9_6b_sound_probe footstep={0};
+   int turn_status=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&finished,&pc);
+   if(turn_status){
+    C(pass&&turn_status==GH_ACTOR_MOTION_UNSUPPORTED&&pc==0x2cba48&&m->sequence_pending==4);
+    m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&footstep;
+    turn_status=gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&finished,&pc);
+    C(footstep.calls==1&&!m->sequence_pending);
+   }
+   C(!turn_status&&finished==!!pass);
+   const unsigned action=pass==2?0:0x10800;
+   put(p+0x2f4,action);put(p+0x618,0x42600000);put(p+0x16c0,0x41200000);
+   put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000001);put(p+0x1734,0);
+   put(p+0x16d8,0);put(p+0x760,0);
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x214298,.substate67_stage=pass==1?56:59};
+   if(pass)p[0x436]=0;else m->original_call.blend_frames=10;
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&
+     move.frontier==0x262aa8&&word(p+0x2f4)==action&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(pass)p[0x436]=1;else m->original_call.blend_frames=5;
+   gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+   C(move.frontier!=0x262aa8&&word(p+0x2f4)==0x1300&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
   /* 214184 clears 0700 after the last B8 sample. 2141EC can
    * immediately ask again at distance > 3 using the same call. */
   put(p+0x2f4,0x01000700);put(p+0x618,0x4175facb);put(p+0x16c0,0);put(p+0x1734,0);

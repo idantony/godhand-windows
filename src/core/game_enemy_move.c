@@ -5746,6 +5746,14 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (distance<=144.0f||!(word(p+0x16d0)&0x200000u));
     const int r101_box=r101_scenery_enemy(enemy->b.entry.work,p);
     const int r101_gate=r101_gate_exchanged_enemy(enemy->b.entry.work,p);
+    /* 2146F0 calls on the last sample. 2147AC also calls while
+     * turning, or after 2705D8 has cleared the finished action. */
+    const int north_turn=s->pending_ai_pc==0x214298&&registered_north_exchange(s,p)&&
+        (ended_em27_turn(s,p)||
+         (word(p+0x2f4)==0x10800&&completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&
+          (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4))&&
+          s->runtime.motion->motion.frames==11&&completed_interval_sample(s->runtime.motion,p,0)&&
+          (s->substate67_stage==59||(s->substate67_stage==56&&card_attack_ended(s->runtime.motion,p,11,0)))));
     const int balcony_tail=r103_balcony_actor(&enemy->entry,p)&&ended_em27_turn(s,p);
     /* DECIDE in 23AFD8 also calls 262AA8 after its looping 39C
      * sample. Keep the issued MD0 call, including variant-one impulse. */
@@ -5800,7 +5808,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         balcony_rise||north_wall_rise||
         (word(p+0x564)==0x227&&registered_em27_default_idle(s,p))||
         balcony_retry||exchanged_front||balcony_rear||
-        balcony_guard||balcony_tail||(s->substate67_stage==MELEE_FOLLOWUP_STAGE&&registered_em27_attack_sample(s,p));
+        balcony_guard||balcony_tail||north_turn||(s->substate67_stage==MELEE_FOLLOWUP_STAGE&&registered_em27_attack_sample(s,p));
     /* The gate actors keep their approach route after the override timer
      * expires. 262AA8 then proceeds to the ordinary attack checks. */
     const uint32_t home_mode=word(p+0x16c4);
