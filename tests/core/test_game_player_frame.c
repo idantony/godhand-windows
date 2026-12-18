@@ -384,6 +384,58 @@ static void test_r103_roulette_owner(const uint8_t *elf,size_t elf_size)
  C(fixture.owners==2&&fixture.effects==2&&slot.view==&fixture.view);
  free(init);
 }
+static gh_player_frame_status shot_exit_effect(void *ctx,const gh_player_frame_effect_request *r,uint32_t *pc)
+{
+ unsigned *calls=ctx;
+ C(r->actor&&r->kind==0x2e&&r->mode==UINT32_MAX&&r->selector==-1);
+ *pc=0x306528;
+ return ++*calls==1?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_OK;
+}
+
+static gh_player_frame_status shot_exit_camera(void *ctx,const gh_player_frame_bindings *b,uint32_t *pc)
+{
+ unsigned *calls=ctx;
+ C(!(w(b->player->view.bytes+0x15f4)&2u));
+ *pc=0x124f60;
+ return ++*calls==1?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_OK;
+}
+
+/* Resume at 112C50 with SEQ40, interrupt via real right-stick input,
+ * then retry both exit calls. The action byte belongs to the dodge. */
+static void test_shot_evade(const uint8_t *elf,size_t elf_size)
+{
+ gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
+ gh_game_init_state_initialize(init);
+ gh_boot_work work={.room=0x103};
+ gh_game_pl_camera camera={.identity=&init->camera,.constructed=1};
+ gh_game_title_player player={0};
+ for(unsigned direction=1;direction<=3;direction++){
+  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
+  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  put(raw+0x2f4,0x12300);put(raw+0x3ac,0x40);put(raw+0x15f4,0x202);
+  raw[0x61e]=1;put(raw+0x610,direction==3?0xbfc90fdb:0x3fc90fdb);
+  put(raw+0x614,direction==1?0x40490fdb:0x3fc90fdb);
+  unsigned effects=0,exits=0;
+  gh_player_idle_input input={0};gh_player_idle_input_bindings controls={0};
+  gh_player_frame_bindings b={.player=&player,.work=&work,.init=init,.camera=&camera,
+   .current_player=&player.view,.elf=elf,.elf_bytes=elf_size,.auxiliary_bindings_known=1,
+   .idle_input=&input,.idle_input_bindings=&controls,.effect_context=&effects,
+   .effect_create=shot_exit_effect,.damage_camera_exit=shot_exit_camera,.damage_context=&exits};
+  controls.frame=b;
+  gh_game_player_frame shot={.b=b,.bound=1,.stage=15,.state_entry=0x112a48,.hurt_phase=10};
+  const unsigned stops[]={0x306528,0x124f60,0x1fd610};
+  for(unsigned i=0;i<3;i++){
+   C(gh_game_player_frame_00108ab0(&shot,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&shot.frontier==stops[i]);
+   C(shot.input_result&&input.phase==100&&w(raw+0x2f4)==((direction<<24)|0x600u)&&
+     w(raw+0x54c)==0x40a00000&&effects==(i?2u:1u)&&exits==i);
+   raw[0x61e]=0;
+  }
+  C(shot.stage==16&&(w(raw+0x15f4)&0x422u)==0x420u);
+ }
+ free(init);
+ puts("PASS command14 -> three directional dodges, effect and camera retries keep the selected action");
+}
+
 static void test_roulette_rows(const uint8_t *elf,size_t elf_size)
 {
  gh_game_init_state *init=calloc(1,sizeof(*init));C(init);
@@ -810,6 +862,7 @@ static void check_hurt_buffered_evade(const void *elf,size_t elf_bytes)
 
 int main(int argc,char**argv){C(argc==2||argc==3);FILE*f=fopen(argv[1],"rb");C(f&&!fseek(f,0,SEEK_END));long bytes=ftell(f);C(bytes>52&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)bytes);C(elf&&fread(elf,1,(size_t)bytes,f)==(size_t)bytes);fclose(f);
 check_hurt_buffered_evade(elf,(size_t)bytes);
+test_shot_evade(elf,(size_t)bytes);
 check_fall_clip_rows(elf,(size_t)bytes);
 check_rise_attack_bind(elf,(size_t)bytes);
 check_r101_dying_dispatch(elf,(size_t)bytes);

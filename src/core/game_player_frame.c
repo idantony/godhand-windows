@@ -3564,8 +3564,13 @@ static gh_player_frame_status roulette_shot_00112a48(gh_game_player_frame *s)
  uint8_t *p=actor->bytes;
  uint32_t pc=0;
  if((b->work->room!=0x100&&b->work->room!=0x103&&b->work->room!=0x104&&b->work->room!=0x200)||
-    p[0x2f7]||actor->size<0x1685)
+    actor->size<0x1685)
   return fail(s,0x112a48,GH_PLAYER_FRAME_UNSUPPORTED);
+ /* 112C50 may replace all four action bytes. On the 112C60 exit
+  * and its retries, +2F7 belongs to the next action. */
+ const int cancelled=s->input_started&&s->input_result&&
+     (s->hurt_phase==END_EFFECT||s->hurt_phase==END_CAMERA);
+ if(!cancelled&&p[0x2f7])return fail(s,0x112a48,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
   put(p+0x54c,0x41f00000);
   uint8_t *enemies=b->init->enemies;
@@ -3622,6 +3627,7 @@ static gh_player_frame_status roulette_shot_00112a48(gh_game_player_frame *s)
   if(status)return fail(s,pc?pc:0x157c18,status);
   s->hurt_phase=ended?END_EFFECT:ROTATE;
  }
+finish_shot:
  if(s->hurt_phase==END_EFFECT){
   if(!(w(p+0x15f4)&0x10u)){
    if(!b->effect_create)return fail(s,0x129630,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -3676,7 +3682,7 @@ static gh_player_frame_status roulette_shot_00112a48(gh_game_player_frame *s)
   if(status)return fail(s,b->idle_input->frontier?b->idle_input->frontier:0x123938,status);
   if(s->input_result){
    s->hurt_phase=END_EFFECT;
-   return roulette_shot_00112a48(s);
+   goto finish_shot;
   }
   put(p+0x674,0x3d4ccccdu);
   sh(p+0x3ac,half(p+0x3ac)|0x800u);
