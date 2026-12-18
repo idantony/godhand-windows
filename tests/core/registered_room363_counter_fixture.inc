@@ -227,6 +227,46 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
     m->original_call.complete&&m->motion.offset==word(r.bytes+0x5e0)&&m->sequence_offset==word(r.bytes+0x5e4)&&
     gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  if(i==5){
+   /* Use the issued 5E0 as a component input after the effect wait.
+    * A second real Give12 at sample two takes 20DA18's refund. */
+   memcpy(a+0x2f4,&(uint32_t){0x10701},4);memcpy(a+0x16d0,&(uint32_t){0x04201802},4);
+   memcpy(a+0x16d4,&(uint32_t){0x08000000},4);memset(a+0x54c,0,4);
+   memcpy(a+0x430,&(float){2},4);memcpy(a+0x444,&rate,4);memcpy(a+0x3a8,&rate,4);
+   m->sequence_held_weapon=&weapon->view;
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&m->sequence_time==2&&death_half(a+0x3ac)==4);
+   m->sequence_held_weapon=NULL;
+   for(unsigned seed=1;;seed++){
+    CHECK(seed<1000);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if(!(draw&3))break;
+   }
+   gh_enemy202_hit_call retake={0};
+   status=gh_enemy202_hit_0020a178(&retake,enemy,&player->view,rank,&pc);
+   fprintf(stderr,"TXE airborne status%u pc%X phase%u HP%u state%X MT%u/%u\n",
+    status,pc,retake.phase,death_half(a+0x54a),word(a+0x2f4),init->random.index,expected.index);
+   CHECK(!status&&retake.phase==5&&!retake.reacted&&word(a+0x2f4)==0x901&&
+     word(a+0x17ac)==262&&death_half(a+0x54a)==262&&word(a+0x17b4)==12&&
+     !memcmp(&init->random,&expected,sizeof(expected)));
+   memcpy(a+0x16d0,&(uint32_t){0x04200802},4);
+   CHECK(gh_enemy_em27_fall_recovery_post(enemy,&player->view));
+   gh_enemy202_move air={.stage=8,.dispatch_pc=0x24c0f0};
+   weapon->resource.source.generation++;
+   CHECK(gh_enemy202_move_00208be0(&air,enemy,&player->view,elf,elf_size)&&air.frontier==0x24c0f0&&
+     !air.state1_phase&&!memcmp(&expected,&init->random,sizeof(expected)));
+   weapon->resource.source.generation--;
+   m->b.sound=NULL;
+   for(unsigned retry=0;retry<2;retry++){
+    status=gh_enemy202_move_00208be0(&air,enemy,&player->view,elf,elf_size);
+    fprintf(stderr,"TXE lift status%u pc%X phase%u MT%u/%u\n",status,air.frontier,
+       air.state1_phase,init->random.index,expected.index);
+    CHECK(status&&air.frontier==0x2cba48&&air.pending_ai_pc==0x2557f8&&
+     !a[0x17c3]&&m->motion.offset==word(r.bytes+0x5d0)&&m->sequence_offset==word(r.bytes+0x5d4)&&
+     m->original_call.complete&&gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   }
+  }
  }
  *m=old;memcpy(a,backup,entry->object.view.size);free(backup);entry->b.save=saved;enemy->b.canonical_rate=old_rate;
  init->enemies[0x518]=ambient;init->random=rng;memcpy(init->heat,heat,sizeof(heat));init->active_camera=active;init->camera=camera_state;

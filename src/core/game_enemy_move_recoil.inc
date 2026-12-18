@@ -1229,9 +1229,10 @@ static int arena_twin_air_owner(const gh_enemy202_move *s,const uint8_t *p)
  * 5E0 fall and the player Take are authoritative only before the lift. */
 static int card_air_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if((!registered_unarmed16_owner(s,p)&&!registered_balcony_unarmed(s,p))||
-       invalid_registered_motion_witness(s)||
-       !same_wait_resource(s,s->runtime.entry)||s->enemy->timers.held||s->enemy->timers.room_weapon_handle||
+    const int armed=registered_exchanged_pickup_owner(s,p)&&r102_armed_em27(s->enemy,p);
+    if((!armed&&!registered_unarmed16_owner(s,p)&&!registered_balcony_unarmed(s,p))||
+       invalid_registered_motion_witness(s)||!same_wait_resource(s,s->runtime.entry)||
+       s->enemy->timers.held||(!armed&&s->enemy->timers.room_weapon_handle)||
        !gh_actor_motion_registered_card_air(&s->runtime.motion->b))return 0;
     const uint8_t *lift=elf_span(s->elf,s->elf_bytes,0x441418,4);
     const uint8_t *land=elf_span(s->elf,s->elf_bytes,0x441608,4);
@@ -1278,7 +1279,8 @@ static int registered_air_recovery(const gh_enemy202_move *s,const uint8_t *p)
     if(!s->enemy)return transform_air_entry(s,p);
     if(word(p+0x564)==0x227)
         return card_air_owner(s,p)&&(p[0x2f6]?gh_actor_motion_bound_card_air(s->runtime.motion):
-            word(p+0x16d0)==0x04200002u&&gh_enemy_em27_fall_recovery_post(s->enemy,s->player));
+            (word(p+0x16d0)==0x04200002u||(word(p+0x16d0)==0x04200802u&&r102_armed_em27(s->enemy,p)))&&
+            gh_enemy_em27_fall_recovery_post(s->enemy,s->player));
     if(word(p+0x564)==0x214||word(p+0x564)==0x215){
         if(!arena_twin_air_owner(s,p))return 0;
         const gh_actor_motion *motion=s->runtime.motion;
@@ -1331,7 +1333,7 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
        (!bound_recovery_row(s,0x5d8)||!runtime_motion_invocation(s,0,0,2u*p[0x17c3],1,1)))))
         return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
     if((twin||card)&&s->state1_phase>CHOOSE_AI&&(!same_wait_resource(s,entry)||
-       !(card?registered_unarmed16_owner(s,p):registered_arena_boss_owner(s,p))||
+       !(card?(registered_unarmed16_owner(s,p)||r102_armed_em27(s->enemy,p)):registered_arena_boss_owner(s,p))||
        invalid_registered_motion_witness(s)))
         return stop(s,0x2557f8,GH_ACTOR_MOTION_UNSUPPORTED);
     /* A parked direct cue owns the new C1 before the phase byte advances.
@@ -1367,10 +1369,14 @@ static gh_actor_motion_status advance_air_recovery_002557f8(gh_enemy202_move *s,
         }
     }
     if(s->state1_phase==CHOOSE){
-        uint32_t draw;
-        if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
-            return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
-        p[0x17c3]=(uint8_t)(draw&1u);
+        /* 255884 calls 2740D8 before 255894. An attached room
+         * pickup occupies the original +6EC and preserves the hand. */
+        if(!card||!r102_armed_em27(s->enemy,p)){
+            uint32_t draw;
+            if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
+                return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
+            p[0x17c3]=(uint8_t)(draw&1u);
+        }
         s->state1_phase=OPEN;
     }
     if(s->state1_phase==OPEN){

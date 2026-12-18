@@ -3210,6 +3210,7 @@ static int registered_scenery_6b_recovery(const gh_enemy202_move *,const uint8_t
 
 static int registered_motion(const gh_enemy_move_actor *);
 static int registered_exchanged_pickup_owner(const gh_enemy202_move *,const uint8_t *);
+static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
 static int r102_armed_em27(const gh_enemy_actor *,const uint8_t *);
 static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
@@ -4635,6 +4636,11 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
               completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&
               (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4)))||
              ended_em27_turn(s,p)||
+             /* 2557F8 lets the landing turn ten times before 262AA8.
+              * 5D8 still owns the completed sample during selection. */
+             (s->pending_ai_pc==0x2557f8&&word(p+0x2f4)==0x30901&&!word(p+0x5f0)&&
+              same_wait_resource(s,&enemy->entry)&&gh_actor_motion_bound_card_air(s->runtime.motion)&&
+              completed_registered_motion_call(s,0,0,2u*p[0x17c3]))||
              /* 24DA80 can reselect at recovery with the issued 2E0/2E8
               * stun still bound. The attack motion was already replaced. */
              (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em27_strong_front(s,p))||
@@ -5397,7 +5403,6 @@ static int own_motion_resource(const gh_actor_motion_bindings *b)
     !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known;
 }
 
-static int same_wait_resource(const gh_enemy202_move *,const gh_enemy_entry *);
 
 /* The +6EC test at 257D30 reads the same live relation as 253DE8.
  * Its raw word remains zero while the runtime owns the attachment. */

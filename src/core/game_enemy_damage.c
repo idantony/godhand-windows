@@ -2246,10 +2246,11 @@ int gh_enemy_em27_fall_recovery_post(const gh_enemy_actor *enemy,const gh_title_
  return word(p+0x2f4)==0x901&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
     word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&
-    gh_enemy_em27_triangle_take(enemy,p)&&(registered_card_fall_interval(enemy,p)||
+    ((enemy->entry.object.view.size>0x1867&&!p[0x1867]&&!p[0x622]&&attached_exchange_kick(enemy,p))||
+    (gh_enemy_em27_triangle_take(enemy,p)&&(registered_card_fall_interval(enemy,p)||
      (enemy->entry.object.view.size>0x1867&&gh_enemy_entry_model_is_r103_balcony(enemy->motion.motion.b.model)&&
       !p[0x622]&&!p[0x1867]&&word(p+0x16d4)==0x08000000u&&owned_reaction_invocation(enemy)&&
-      balcony_leap_sample(&enemy->motion.motion,p)))&&
+      balcony_leap_sample(&enemy->motion.motion,p)))))&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
@@ -2665,7 +2666,8 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
     registered_363_swing_sample(&enemy->entry,motion,p))return 1;
  if(kick&&!refunded&&p[0x17b8]==2&&p[0x17c3]<=1&&motion->flags==2u*p[0x17c3]&&
     word(p+0x16d4)==0x08000000&&word(p+0x17ac)<=half(p+0x548)){
-    if(state==0x10701&&(word(p+0x16d0)&~0x800u)==0x04201002u&&default_falling_sample(enemy,p))return 1;
+    if(((state==0x10701&&(word(p+0x16d0)&~0x800u)==0x04201002u)||
+        (state==0x901&&(word(p+0x16d0)&~0x800u)==0x04200002u))&&default_falling_sample(enemy,p))return 1;
     if(default_held_ground_sample(enemy,p))return 1;
  }
  if(kick&&!refunded&&(state==0x51600||state==0x14700||state==0x701)&&
@@ -3819,7 +3821,8 @@ static int attached_exchange_kick(const gh_enemy_actor *enemy,const uint8_t *p)
     if(state!=0x10701&&state!=0x701&&state!=0x1401)return 0;
     break;
  case 0x04200802:
-    if(state!=0x51600&&state!=0x14700&&state!=0x701&&state!=0x10101&&state!=0x101&&state!=0x31600)return 0;
+    if(state!=0x51600&&state!=0x14700&&state!=0x701&&state!=0x901&&
+       state!=0x10101&&state!=0x101&&state!=0x31600)return 0;
     break;
  case 0x04300002:
     if(half(p+0x3ac)!=0x901||(state!=0x51600&&state!=0x14700&&state!=0x701))return 0;
