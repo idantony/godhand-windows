@@ -139,7 +139,7 @@ static void roulette_command(context *c,gh_game_services_scene_view *scene)
  memcpy(saved,player,sizeof(saved));
  const int16_t original_room=c->bindings.work->room;
  const uint32_t flags_b0=c->sound_control.flags_b0,flags_ac=c->sound_control.flags_ac;
- const uint16_t rooms[]={0x100,0x103,0x104,0x200};
+ const uint16_t rooms[]={0x100,0x103,0x104,0x200,0x103};
  for(unsigned i=0;i<sizeof(rooms)/sizeof(rooms[0]);++i){
   memcpy(player,saved,sizeof(saved));c->bindings.work->room=rooms[i];
   memset(player+0x698,0,4);memset(player+0x6a0,0,4);memset(player+0x161c,0,4);
@@ -147,8 +147,8 @@ static void roulette_command(context *c,gh_game_services_scene_view *scene)
   memcpy(player+0x165c,&(uint32_t){1},4);memcpy(player+0x640,&(uint32_t){1},4);
   c->sound_control.flags_b0=flags_b0|0x400000u;c->sound_control.flags_ac=flags_ac|0x400000u;
   uint32_t frontier;
-  CHECK(!gh_game_services_roulette_command_00125f38(c->services,14,&frontier)&&!frontier);
-  CHECK(!memcmp(player+0x2f4,&(uint32_t){0x2300},4)&&
+  CHECK(!gh_game_services_roulette_command_00125f38(c->services,i==4?11:14,&frontier)&&!frontier);
+  CHECK(!memcmp(player+0x2f4,&(uint32_t){i==4?0x2900:0x2300},4)&&
         !memcmp(player+0x165c,&(uint32_t){0},4)&&
         !memcmp(player+0x54c,&(uint32_t){0x41f00000},4)&&player[0x648]==0x5a&&
         !(c->sound_control.flags_b0&0x400000u)&&!(c->sound_control.flags_ac&0x400000u));
@@ -167,7 +167,7 @@ static void roulette_command(context *c,gh_game_services_scene_view *scene)
  }
  memcpy(player,saved,sizeof(saved));c->bindings.work->room=original_room;
  c->sound_control.flags_b0=flags_b0;c->sound_control.flags_ac=flags_ac;
- puts("PASS original Roulette14 native R100/R103/R104/R200 handoff and eight unchanged rejection cases");
+ puts("PASS original Roulette14 R100/R103/R104/R200 and Roulette11 R103 handoff and eight unchanged rejection cases");
 }
 int main(int argc,char**argv){
  gh_disc*disc;CHECK(argc==2&&gh_disc_open(argv[1],&disc)==GH_DISC_OK);size_t core_bytes,language_bytes;

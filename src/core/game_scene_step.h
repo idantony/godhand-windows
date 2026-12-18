@@ -20,6 +20,16 @@ extern "C" {
 #endif
 typedef enum {GH_SCENE_STEP_OK,GH_SCENE_STEP_ARGUMENT,GH_SCENE_STEP_BOUNDS,
  GH_SCENE_STEP_UNSUPPORTED,GH_SCENE_STEP_CALLEE,GH_SCENE_STEP_THREAD} gh_scene_step_status;
+/* The two 125F38 tables distinguish commands with a live range check
+ * from those with no target requirement. Scope new paths to R103. */
+static inline int gh_roulette_r103_target_choice(unsigned command)
+{
+ return command==1||command==2||command==3||command==7||command==15;
+}
+static inline int gh_scene_roulette_choice(unsigned room,unsigned command)
+{
+ return command==14||(room==0x103&&(command==11||gh_roulette_r103_target_choice(command)));
+}
 /* Separate actual Main+18C NearCheck, NOT Main+0C's32 registrationrecords.
  * Serializedrelativeindices remain immutable/bounded, never hostpointers. */
 typedef struct {gh_scene_table_view pairs,vertices,indices;uint32_t pair_count,

@@ -7161,24 +7161,39 @@ static gh_player_frame_status player_square_attack(void *context,
  }
  return status;
 }
-/* The authored 125F38 choice 14 ends the Roulette sound and enters
- * original PL00 00/23. Its switch branch needs no positional alignment.
- * Command7 has a separate R103 registered non-boss alignment path. */
+/* Shared 12651C tail for the wheel entries that end the voice. */
+static gh_scene_step_status roulette_end_sound(void *context,uint8_t *p,uint32_t *frontier)
+{
+ gh_game_services *s=context;
+ if(!s->b.sound_control){*frontier=0x2cbba0;return GH_SCENE_STEP_UNSUPPORTED;}
+ const uint32_t voice=u32(p+0x161c);
+ if(voice){
+  const gh_player_abort_status status=stop_player_abort_voice(s,voice,frontier);
+  if(status)return status==GH_PLAYER_ABORT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:GH_SCENE_STEP_CALLEE;
+ }
+ memset(p+0x161c,0,4);
+ s->b.sound_control->flags_b0&=~0x400000u;
+ s->b.sound_control->flags_ac&=~0x400000u;
+ *frontier=0;
+ return GH_SCENE_STEP_OK;
+}
 gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services *s,
  unsigned command,uint32_t *frontier)
 {
  if(!s||!frontier)return GH_SCENE_STEP_ARGUMENT;
  *frontier=0x125f38;
  gh_title_player_view *player=&s->title_player.view;
- if(command==7){
+ if(!s->b.work||!gh_scene_roulette_choice(s->b.work->room,command))return GH_SCENE_STEP_UNSUPPORTED;
+ if(gh_roulette_r103_target_choice(command)){
   if(!player->bytes||player->size<0x644)return GH_SCENE_STEP_UNSUPPORTED;
   const uint32_t handle=u32(player->bytes+0x640);gh_enemy_ems_live live={0};
   if(handle&&gh_enemy_ems_live_at(s->enemies,handle,&live))return GH_SCENE_STEP_UNSUPPORTED;
-  return gh_roulette_r103_command7(&live,s->b.work,s->b.init,handle,player,
+  return gh_roulette_r103_target_command(command,roulette_end_sound,s,&live,s->b.work,s->b.init,handle,player,
    &s->player_target_644,s->b.boot_elf,s->b.boot_elf_bytes,frontier);
  }
  uint8_t *p=player->bytes;
- if(command!=14||(s->b.work->room!=0x100&&s->b.work->room!=0x103&&s->b.work->room!=0x104&&s->b.work->room!=0x200)||
+ /* 126250 and 1262C8 do not check distance or rotate a target. */
+ if((s->b.work->room!=0x100&&s->b.work->room!=0x103&&s->b.work->room!=0x104&&s->b.work->room!=0x200)||
     !p||player->size<0x1660||
     p[0x2f4]||p[0x2f5]!=0x2b||p[0x2f6]!=1||p[0x2f7]||!s->b.sound_control)
   return GH_SCENE_STEP_UNSUPPORTED;
@@ -7186,15 +7201,9 @@ gh_scene_step_status gh_game_services_roulette_command_00125f38(gh_game_services
   *frontier=u32(p+0x698)?0x12ac28:0x12b928;
   return GH_SCENE_STEP_UNSUPPORTED;
  }
- const uint32_t voice=u32(p+0x161c);
- if(voice){
-  const gh_player_abort_status status=stop_player_abort_voice(s,voice,frontier);
-  if(status)return status==GH_PLAYER_ABORT_UNSUPPORTED?GH_SCENE_STEP_UNSUPPORTED:GH_SCENE_STEP_CALLEE;
- }
- s->b.sound_control->flags_b0&=~0x400000u;
- s->b.sound_control->flags_ac&=~0x400000u;
- p[0x2f4]=0;p[0x2f5]=0x23;p[0x2f6]=0;p[0x2f7]=0;
- memset(p+0x161c,0,4);
+ const gh_scene_step_status ended=roulette_end_sound(s,p,frontier);
+ if(ended)return ended;
+ p[0x2f4]=0;p[0x2f5]=command==11?0x29:0x23;p[0x2f6]=0;p[0x2f7]=0;
  memset(p+0x165c,0,4);
  const uint32_t cooldown=0x41f00000u;
  memcpy(p+0x54c,&cooldown,4);

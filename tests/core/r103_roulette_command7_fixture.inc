@@ -1,4 +1,13 @@
 #include "../../src/platform/roulette_r103_command7.h"
+typedef struct roulette_sound_probe { unsigned calls,reject; } roulette_sound_probe;
+static gh_scene_step_status roulette_mock_end_sound(void *ctx,uint8_t *player,uint32_t *pc)
+{
+ roulette_sound_probe *probe=ctx;
+ ++probe->calls;
+ if(probe->reject){*pc=0x2cbba0;return GH_SCENE_STEP_UNSUPPORTED;}
+ memset(player+0x161c,0,4);
+ return GH_SCENE_STEP_OK;
+}
 /* Exercise both registered bosses and a regular fighter on the same XZ boundary. */
 static int check_r103_roulette_command7(gh_enemy_ems *owner,gh_game_init_state *init,
  gh_boot_work *work,const uint8_t *elf,size_t elf_size,unsigned stamp)
@@ -44,7 +53,7 @@ static int check_r103_roulette_command7(gh_enemy_ems *owner,gh_game_init_state *
   uint8_t snapshot[GH_TITLE_PLAYER_BYTES];memcpy(snapshot,raw,sizeof(snapshot));memcpy(before,actor->view.bytes,size);
   const int mode=trial<4?modes[trial]:FE_TONEAREST;
   CHECK(!fesetround(mode)&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
-  const gh_scene_step_status status=gh_roulette_r103_command7(&candidate,work,init,token,&player.view,&used,image,bytes,&pc);
+  const gh_scene_step_status status=gh_roulette_r103_target_command(7,NULL,NULL,&candidate,work,init,token,&player.view,&used,image,bytes,&pc);
   CHECK(fegetround()==mode&&fetestexcept(FE_ALL_EXCEPT)==FE_DIVBYZERO&&!memcmp(&random,&init->random,sizeof(random)));
   CHECK(!fesetround(FE_TONEAREST)&&!feclearexcept(FE_ALL_EXCEPT));
   if(trial<5){
@@ -65,16 +74,50 @@ static int check_r103_roulette_command7(gh_enemy_ems *owner,gh_game_init_state *
    if(trial==11)CHECK(pc==0x12ac28);if(trial==12)CHECK(pc==0x12b928);
    if(trial>=11&&trial<=13){
     memset(raw+0x698,0,4);memset(raw+0x6a0,0,4);
-    CHECK(!gh_roulette_r103_command7(&candidate,work,init,token,&player.view,&used,elf,elf_size,&pc)&&
+    CHECK(!gh_roulette_r103_target_command(7,NULL,NULL,&candidate,work,init,token,&player.view,&used,elf,elf_size,&pc)&&
      !pc&&word(raw+0x2f4)==0x2000&&!word(raw+0x165c)&&word(raw+0x161c)==99&&
      word(player.view.alias_f0)==0xbe0f5c29&&word(player.view.alias_f0+8)==0x3fab851f);
    }
   }
  }
  memcpy(actor->view.bytes,saved,size);
+ const struct {unsigned command,action;float z;} choices[]={
+  {1,0x18,2.5f},{2,0x1d,3.3f},{3,0x19,7.0f},{15,0x2a,2.0f}};
+ for(unsigned i=0;i<sizeof(choices)/sizeof(choices[0]);++i){
+  const unsigned cmd=choices[i].command;
+  for(unsigned trial=0;trial<4;++trial){
+   memcpy(actor->view.bytes,saved,size);memset(raw,0,sizeof(raw));
+   CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+   memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x12b00},4);
+   memcpy(raw+0x640,&handle,4);memcpy(raw+0x165c,&(uint32_t){1},4);
+   memcpy(raw+0x161c,&(uint32_t){99},4);
+   memcpy(raw+0x104,&(float){0},4);memcpy(actor->view.bytes+0x104,&(float){.25f},4);
+   memset(actor->view.alias_f0,0,12);
+   const float pos[3]={0,5,trial==1?7.0001f:7.0f};
+   memcpy(player.view.alias_f0,pos,12);
+   if(trial==2)memcpy(raw+0x698,&(uint32_t){1},4);
+   uint8_t prior[GH_TITLE_PLAYER_BYTES];memcpy(prior,raw,sizeof(raw));
+   roulette_sound_probe sound={.reject=trial==3};
+   const gh_scene_step_status result=gh_roulette_r103_target_command(cmd,roulette_mock_end_sound,&sound,
+    &live,work,init,handle,&player.view,&slot,cmd==3?NULL:elf,cmd==3?0:elf_size,&pc);
+   CHECK(!memcmp(&random,&init->random,sizeof(random)));
+   CHECK(sound.calls==(cmd==15&&(trial==0||trial==3)));
+   if(trial==1||trial==2||(trial==3&&cmd==15)){
+    CHECK((trial==1?!result&&!pc:result&&pc==(trial==2?0x12ac28u:0x2cbba0u))&&
+     !memcmp(prior,raw,sizeof(raw))&&gh_rc7_float(actor->view.bytes+0x104)==.25f);
+    continue;
+   }
+   CHECK(!result&&!pc&&word(raw+0x2f4)==(choices[i].action<<8)&&!word(raw+0x165c)&&
+    word(raw+0x161c)==(cmd==15?0u:99u)&&word(raw+0x54c)==0x41f00000&&raw[0x648]==0x5a);
+   CHECK(gh_rc7_float(player.view.alias_f0)==0&&gh_rc7_float(player.view.alias_f0+4)==5&&
+    gh_rc7_float(player.view.alias_f0+8)==choices[i].z);
+   if(cmd==3)CHECK(!word(raw+0x104)&&gh_rc7_float(actor->view.bytes+0x104)==.25f);
+   else CHECK(fabsf(gh_rc7_float(raw+0x104))>3.14f&&fabsf(gh_rc7_float(actor->view.bytes+0x104))<.0001f);
+  }
+ }
  /* No target selection or room widening is inferred from a command token. */
  const uint16_t room=work->room;work->room=0x102;
- CHECK(gh_roulette_r103_command7(&live,work,init,handle,&player.view,&slot,elf,elf_size,&pc)&&pc==0x125f38);
+ CHECK(gh_roulette_r103_target_command(7,NULL,NULL,&live,work,init,handle,&player.view,&slot,elf,elf_size,&pc)&&pc==0x125f38);
  work->room=room;
  memcpy(actor->view.bytes,saved,size);free(saved);free(before);free(expected_target);
  printf("PASS R103 command7 registered stamp %u: original XZ49 gate, unchanged Y, SDK-facing +VU-bearing local(-.14,0,1.34), retained voice, fourFEnv and strict owner/aux/numeric/retry guards\n",stamp);
