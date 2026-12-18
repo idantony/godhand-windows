@@ -8759,8 +8759,6 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int card_pressure=card_triangle&&(released_fall_kick||falling_pressure||attached_exchange_kick(enemy,p)||((rank==3||rank==5)&&
         street_exchange_owner(&enemy->entry.initialize.model.model)));
     const unsigned card_loss=(half(p+0x3ac)&0x100u?24u:12u)*(body->state->heat[0x10]?2u:1u);
-    const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
-        attached_pressure||attached_punch;
     const int idle_move=!half(p+0x2f4)&&p[0x2f6]==1&&!half(p+0x3ac);
     /* The angry grab can take original contact before its SEQ bit 800.
      * Its authored brace is already active on that earlier frame. */
@@ -8802,6 +8800,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const unsigned md2_contact=heat_landing?MD2_GROUNDED_FALL:enemy->entry.request.object_kind==0x204?
         registered_r103_md2_reaction_take(enemy,body,player,rank):
         registered_md2_ground_contact(enemy,body,player,rank);
+    /* 20A818 calls 26ECD0 before the grounded counter, even if the
+     * latest ordinary kick spent the remaining HP. Validate the retained
+     * debit separately on either suspended sound request. */
+    const int md2_ground_pressure=rank==3&&triangle&&md2_contact==MD2_GROUNDED_FALL&&
+        enemy->entry.request.object_kind==0x204&&!body->state->heat[0x10]&&
+        p[0x17bd]==1&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==0x218;
+    const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||
+        md2_ground_pressure||balcony_strike||twin_pressure||amplified_pressure||attached_pressure||attached_punch;
     const int continued_fall=triangle&&(lethal_follow||md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
@@ -9057,6 +9063,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if(!pressure_cue||(int32_t)word(p+0x16e8)<=200||!word(p+0x17ac)||
            (exchange_rise&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+12u))||
            (card_pressure&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+card_loss))||
+           (md2_ground_pressure&&(word(p+0x17ac)>half(p+0x548)||
+             half(p+0x54a)!=(word(p+0x17ac)>12?word(p+0x17ac)-12u:0u)))||
            ((md2_pressure||twin_pressure||amplified_pressure)&&!landed_finish&&!twin_front_finish&&(!half(p+0x54a)||
              word(p+0x17ac)!=half(p+0x54a)+(amplified_pressure?twin_loss:follow_loss)))||
            word(p+0x17b4)!=word(body->bytes+0x4c)*(1u+!!(half(p+0x3ac)&0x100u)))

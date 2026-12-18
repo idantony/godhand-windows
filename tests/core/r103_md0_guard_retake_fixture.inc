@@ -8,18 +8,20 @@ static int check_r103_pair_drop(gh_enemy_actor *enemy)
  CHECK(saved);memcpy(saved,p,entry->object.view.size);
  const gh_object_view r=entry->resource;
  const unsigned md=entry->initialize.model.occurrence;
- const uint16_t selected=md?0x3c1:0x3e2;
- CHECK(md<=1&&(md?gh_actor_motion_registered_arena_deflect(&m->b):
-    gh_actor_motion_registered_arena_md0_counter(&m->b))&&!gh_actor_motion_registered_md0_wave_counter(&m->b));
- memcpy(p+0x2f4,&(uint32_t){0x7000},4);
- /* The 3B4 cooldown variant belongs to MD0. MD1 deflection has
-  * its own contact fixture and 3AC invocation. */
- for(unsigned i=0;i<(md?1u:2u);++i){
-  const unsigned row=i?0x3b4:0x3ac;
-  const uint32_t cooldown=i?0x41200000:0x40a00000;
-  memcpy(p+0x54c,&cooldown,4);
-  CHECK(gh_actor_motion_parameters_supported(&m->b,word(r.bytes+row),word(r.bytes+row+4),0x40000000,2,p[0x17c3]?2:0));
-  CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r.bytes+row),word(r.bytes+row+4)+1,0x40000000,2,p[0x17c3]?2:0));
+ const uint16_t selected=md==2?0x3c8:md?0x3c1:0x3e2;
+ if(md!=2){
+  CHECK(md<=1&&(md?gh_actor_motion_registered_arena_deflect(&m->b):
+     gh_actor_motion_registered_arena_md0_counter(&m->b))&&!gh_actor_motion_registered_md0_wave_counter(&m->b));
+  memcpy(p+0x2f4,&(uint32_t){0x7000},4);
+  /* The 3B4 cooldown variant belongs to MD0. MD1 deflection has
+   * its own contact fixture and 3AC invocation. */
+  for(unsigned i=0;i<(md?1u:2u);++i){
+   const unsigned row=i?0x3b4:0x3ac;
+   const uint32_t cooldown=i?0x41200000:0x40a00000;
+   memcpy(p+0x54c,&cooldown,4);
+   CHECK(gh_actor_motion_parameters_supported(&m->b,word(r.bytes+row),word(r.bytes+row+4),0x40000000,2,p[0x17c3]?2:0));
+   CHECK(!gh_actor_motion_parameters_supported(&m->b,word(r.bytes+row),word(r.bytes+row+4)+1,0x40000000,2,p[0x17c3]?2:0));
+  }
  }
  memcpy(p+0x2f4,&(uint32_t){0x202},4);
  memset(p+0x54a,0,2);memcpy(p+0x560,&(uint32_t){65535},4);

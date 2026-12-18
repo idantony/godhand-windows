@@ -88,7 +88,8 @@ static int registered_md2_drop_domain(const gh_enemy202_move *s)
 {
  return s->enemy&&s->runtime.entry==&s->enemy->entry&&
     s->runtime.motion==&s->enemy->motion.motion&&
-    s->runtime.entry->request.object_kind==0x202&&
+    (s->runtime.entry->request.object_kind==0x202||
+     (s->runtime.entry->b.work&&r103_arena_em0a(s->runtime.entry)))&&
     s->runtime.entry->request.dependency_kind==0x20a;
 }
 
@@ -115,7 +116,9 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
     return (indirect||gh_enemy_entry_model_is_default_counter(model)||
         (arena_pair_drop_domain(s)&&arena_unarmed_pair_owner(s,actor->bytes,
             entry->request.dependency_kind==0x203))||
-        (registered_md2_drop_domain(s)&&gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)))&&
+        (registered_md2_drop_domain(s)&&(entry->request.object_kind==0x204?
+            gh_effect_registered_em0a_charge_owner(model,actor):
+            gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b))))&&
         gh_enemy_entry_model_has_registered_resource(model)&&s->runtime.motion->b.model==model&&
         actor->alias_f0&&half(actor->bytes+0x2f4)==0x0202&&!actor->bytes[0x2f6]&&
         !actor->bytes[0x2f7]&&!half(actor->bytes+0x54a)&&(indirect||word(actor->bytes+0x560)==0xffff)&&
@@ -193,7 +196,6 @@ static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
         return 1;
     }
     const gh_enemy_entry *entry=&s->enemy->entry;
-    const int arena=r103_arena_em0a(entry);
     const gh_boot_work *work=s->enemy->b.entry.work;
     const int opening=r100_opening_death_drop(work,p);
     const int west=r100_at2_formation(work,p)||r100_at2_enemy(work,p)||opening;
@@ -202,7 +204,7 @@ static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
          (word(p+0x564)==0x203&&half(p+0x640)==0x20));
     const int grenade=r101_arena_em0f(s->enemy)&&!positive_hp(p)&&word(p+0x17b4)==50;
     const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
-    return arena||west||side||grenade||east||r102_em00_stamp3(work,p)||
+    return west||side||grenade||east||r102_em00_stamp3(work,p)||
         registered_r102_area11_stun_owner(s,p)||r101_arena_em27(work,p);
 }
 

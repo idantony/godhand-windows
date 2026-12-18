@@ -1284,6 +1284,7 @@ int main(int argc,char **argv)
         CHECK(!gh_effect_registered_em0a_charge_owner(live.model,&actor->view));
         entry->initialize.model.occurrence=2;
         CHECK(gh_effect_registered_em0a_charge_owner(live.model,&actor->view));
+        CHECK(!check_r103_pair_drop(live.enemy202));
       }
       if(stamp==2||stamp==3||stamp==6||stamp==7){
         CHECK(!check_r103_shockwave_clips(owner,init,stamp));
