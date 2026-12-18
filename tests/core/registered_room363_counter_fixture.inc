@@ -24,18 +24,23 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
  if(exchanged)init->enemies[0x518]=0; /* Match this actor's unlit 16D0. */
  static const struct {unsigned row,time,flags;} samples[]={
   {0x474,21,0x800},{0x4a4,11,0x800},{0x2e0,46,0x10},{0x2e8,49,0x10},
-  {0x474,60,0},{0x4a4,53,0x10},{0x4c0,8,0},{0x4c0,8,0}};
+  {0x474,60,0},{0x4a4,53,0x10},{0x4c0,8,0},{0x4c0,8,0},
+  {0x4e0,49,0},{0x3e4,83,0}};
  /* The TXE actor retains the opening 4C0 row during 20D398. Check
   * each 23EE04 exit on its own real PL00 collision ledger. */
  for(unsigned i=exchanged?6:0;i<(exchanged?sizeof(samples)/sizeof(*samples):6);i++)for(unsigned refund=exchanged;refund<((i==2||i==3)?4u:2u);refund++){
   const unsigned row=samples[i].row,swing=row==0x474||row==0x4a4;
+  const unsigned strike=row==0x4e0?0x71600:row==0x3e4?0x16c00:0x31600;
+  const unsigned rank=row==0x4e0?3:refund==1||refund==2?2:1;
+  memcpy(save+0x1c,&(uint16_t){rank==3?2000:1000},2);
   memcpy(a,backup,entry->object.view.size);*m=old;memset(init->heat,0,sizeof(init->heat));
   memcpy(a+0x2f4,&(uint32_t){swing?0x4700:0x101},4);a[0x17c3]=0;
   memcpy(a+0x16d0,&(uint32_t){0x04200102},4);memcpy(a+0x16d4,&(uint32_t){samples[i].flags==0x800?0x08000400:0x08000000},4);
   memcpy(a+0x16c4,&(uint32_t){8},4);a[0x17b9]=a[0x17ba]=a[0x17bb]=a[0x17bc]=a[0x17bd]=1;
   if(exchanged){
-    memcpy(a+0x2f4,&(uint32_t){0x31600},4);
-    memcpy(a+0x16d0,&(uint32_t){0x04200002},4);memcpy(a+0x16d4,&(uint32_t){0x08000400},4);
+    memcpy(a+0x2f4,&strike,4);
+    memcpy(a+0x16d0,&(uint32_t){row==0x3e4?0x04200402:0x04200002},4);
+    memcpy(a+0x16d4,&(uint32_t){row==0x4c0?0x08000400:0x08000000},4);
     a[0x17b9]=a[0x17ba]=a[0x17bc]=a[0x17bd]=2;
     memset(a+0x16e8,0,8);
   }
@@ -45,8 +50,8 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   memcpy(a+0x17ac,&(uint32_t){74},4);memcpy(a+0x17b4,&(uint32_t){12},4);
   gh_actor_motion_call start={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,m,&m->b,word(r.bytes+row),word(r.bytes+row+4),
-    0,exchanged?5:swing?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&start));
-  memcpy(a+0x2f4,&(uint32_t){exchanged?0x31600:swing?0x14700:0x10101},4);
+    0,row==0x3e4?10:row==0x4c0?5:swing?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&start));
+  memcpy(a+0x2f4,&(uint32_t){exchanged?strike:swing?0x14700:0x10101},4);
   memcpy(a+0x430,&(float){samples[i].time},4);memcpy(a+0x444,&rate,4);memcpy(a+0x3a8,&rate,4);
   uint32_t pc=0,draw=0;int ended=0;
   m->sequence_held_weapon=&weapon->view;
@@ -74,7 +79,6 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   const gh_game_mt initial=init->random;
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x20fa64};
   CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
-  const unsigned rank=refund==1||refund==2?2:1;
   for(unsigned bad=0;bad<6;bad++){
    const gh_actor_motion original=*m;
    if(!bad)m->original_call.candidate_offset++;
@@ -116,6 +120,13 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
     word(a+0x17b4)==12&&death_half(a+0x54a)==(refund?62:50)&&word(a+0x2f4)==(refund?0x7000:0x101)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   if(!refund)continue;
+  if(row==0x4e0||row==0x3e4){
+   CHECK(word(a+0x16e8)==20);
+   gh_enemy202_move stale=move;m->original_call.candidate_offset++;
+   CHECK(gh_enemy202_move_00208be0(&stale,enemy,&player->view,elf,elf_size)&&
+      stale.frontier==0x23e6b0&&!memcmp(&expected,&init->random,sizeof(expected)));
+   m->original_call.candidate_offset--;
+  }
   /* At Move, timer processing has cleared the temporary swing bit. */
   memcpy(a+0x16d4,&(uint32_t){0x08000000},4);
   gh_enemy202_move denied=move;weapon->resource.source.generation++;
@@ -128,7 +139,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
     m->sequence_offset==word(r.bytes+0x3b0)&&m->sequence_time==2&&word(a+0x2f4)==0x17000&&
     (exchanged?gh_enemy_timers_room_weapon(&enemy->timers)==weapon:gh_enemy_room363_attached(enemy))&&!memcmp(&expected,&init->random,sizeof(expected)));
   /* The first SEQ10 starts at frame ten. 23EE44 still draws once
-   * for rank two, then returns directly via 16 or the armed 47. */
+   * for ranks two and three, then returns directly via 16 or the armed 47. */
   memcpy(a+0x430,&(float){10},4);
   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x20fa64};
   CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_game_mt_next_0030f348(&expected,&draw));
@@ -140,5 +151,5 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
  }
  *m=old;memcpy(a,backup,entry->object.view.size);free(backup);entry->b.save=saved;enemy->b.canonical_rate=old_rate;
  init->enemies[0x518]=ambient;init->random=rng;memcpy(init->heat,heat,sizeof(heat));init->active_camera=active;init->camera=camera_state;
- puts("PASS room363 swing and front retake, six issued samples, rank-two refunds, armed 3AC without a draw and both exits");return 0;
+ puts("PASS room363 swing and front retake, second swing and 3E4 recovery, rank-two and rank-three refunds, armed 3AC without a draw and both exits");return 0;
 }

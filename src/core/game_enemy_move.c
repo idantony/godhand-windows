@@ -4638,9 +4638,13 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
              /* 24DA80 can reselect at recovery with the issued 2E0/2E8
               * stun still bound. The attack motion was already replaced. */
              (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em27_strong_front(s,p))||
-             (s->pending_ai_pc==0x214de0&&word(p+0x2f4)==0x01010a00&&
-              bound_recovery_row(s,0xec)&&completed_registered_motion_call(s,0,3,0x40u|2u*p[0x17c3])&&
-              half(p+0x3ac)==0x10)||
+             /* 214DE0 starts the 20CD00 evade at five. The forced
+              * variant starts at zero and reaches the same SEQ10. */
+             (s->pending_ai_pc==0x214de0&&half(p+0x2f4)==0xa00&&p[0x2f6]==1&&p[0x2f7]<=1&&
+              p[0x17c3]<=1&&bound_recovery_row(s,0xec)&&
+              completed_registered_motion_call(s,p[0x2f7]?0:0x40a00000u,3,0x40u|2u*p[0x17c3])&&
+              half(p+0x3ac)==0x10&&(p[0x2f7]||(s->substate67_stage==244&&
+                word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)&&completed_interval_sample(s->runtime.motion,p,1))))||
              (s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&
               half(p+0x2f4)==0x6900&&p[0x2f6]==1&&p[0x2f7]<=1&&
               bound_recovery_row(s,0x39c)&&completed_registered_motion_call(s,0,3,2u*p[0x17c3]))||
@@ -13742,10 +13746,17 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
      * are released. The BIND retry validates the outstanding call instead. */
     if(card){
         if(r102_armed_em27(s->enemy,p)&&registered_exchanged_pickup_owner(s,p)){
-            return rank==2&&!entry->b.init->heat[0x10]&&
-                (s->substate67_motion.active||(word(p+0x16d4)==0x08000000u&&
-                gh_om363_combo_motion_matches(&entry->initialize.model.model)&&
-                s->runtime.motion->blend_frames==5&&completed_interval_sample(s->runtime.motion,p,0)));
+            if((rank!=2&&rank!=3)||entry->b.init->heat[0x10])return 0;
+            if(s->substate67_motion.active)return 1;
+            if(word(p+0x16d4)!=0x08000000u||half(p+0x3ac)||p[0x17c3]>1)return 0;
+            const gh_actor_motion *m=s->runtime.motion;
+            if(m->blend_frames==5)return rank==2&&gh_om363_combo_motion_matches(&entry->initialize.model.model)&&
+                completed_interval_sample(m,p,0);
+            if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+            if(bound_recovery_row(s,0x3e4))return rank==2&&
+                completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&completed_interval_sample(m,p,0);
+            return bound_recovery_row(s,0x4e0)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
+                completed_interval_sample(m,p,3);
         }
         /* 20D398 can interrupt the newly bound 24DA80 recoil. The
          * refund restores the saved HP but leaves the same Give12. */

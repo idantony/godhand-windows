@@ -2616,6 +2616,11 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
     !(motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames))return 0;
  const int retained=kick&&state==0x101&&word(p+0x17b4)==12&&
     word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548);
+ /* 21FD50's second swing clears the amplified mask at sample
+  * 17. Give12 can hit through sample 49 before SEQ10 opens. */
+ if(kick&&(state==0x71600||retained)&&word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&
+    motion->flags==2u*p[0x17c3]&&gh_registered_em27_room363_attack_motion(model)&&
+    owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(motion,p,0x4e0,2,motion->flags,3,0))return 1;
  if(kick&&(state==0x16c00||retained)&&(word(p+0x16d0)&~0x400u)==0x04200002&&
     word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&motion->flags==2u*p[0x17c3]&&
     owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(motion,p,0x3e4,10,motion->flags,0,0))return 1;
@@ -8372,7 +8377,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x2f4),word(p+0x16d0),word(p+0x16d4));
     const int east_exchange=rank==3&&dependency==0x227&&p[0x17bd]==2&&
         r102_exchange_approach(enemy,p,body,player);
-    const int card_triangle=(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&rank==2&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
+    const int card_triangle=(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
+        (rank==2||(rank==3&&word(p+0x2f4)==0x71600))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
          balcony_heat_kick||
          ((rank==3||rank==5)&&street_exchange_owner(&enemy->entry.initialize.model.model)&&
