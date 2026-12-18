@@ -150,28 +150,34 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
 }
 
 /* The same thrust can be interrupted by either Roulette attack. */
+enum twin_roulette_pose { TWIN_THRUST, TWIN_THRUST_END, TWIN_STRIDE, TWIN_TURN };
+
 static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *player,
- unsigned mirror,int recovery,int radial)
+ unsigned mirror,int radial,enum twin_roulette_pose pose)
 {
  gh_enemy_entry *entry=&enemy->entry;
  gh_game_init_state *init=entry->b.init;
  gh_actor_motion *m=&enemy->motion.motion;
  const uint8_t *r=entry->resource.bytes;
  uint8_t *p=entry->object.view.bytes,*packet=enemy->hitareas.units[0].bytes,*a=player->bytes;
+ const int stride=pose==TWIN_STRIDE,turn=pose==TWIN_TURN,moving=stride||turn;
+ const int recovery=pose!=TWIN_THRUST;
+ const size_t motion=turn?0x10b0:stride?0x10c0:0x1b40;
+ const size_t sequence=moving?motion+4:recovery?0x1b48:0x1b44;
  const unsigned rank=recovery?5:3,hp=recovery?521:621;
- const uint32_t action=recovery?0x01011700u:0x11700u;
+ const uint32_t action=turn?0x30000u:stride?0x10600u:recovery?0x01011700u:0x11700u;
  memcpy(p+0x2f4,&(uint32_t){action&~0x10000u},4);p[0x17c3]=(uint8_t)mirror;
  gh_actor_motion_call bind={0};
- CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+0x1b40),
-   word(r+(recovery?0x1b48:0x1b44)),0,3,mirror*2,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
- p[0x2f6]=1;
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+motion),
+   word(r+sequence),0,moving?10:3,mirror*2,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ p[0x2f6]=turn?3:1;
  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
- memcpy(p+0x430,&(float){recovery?35.5679855f:17.880016f},4);
+ memcpy(p+0x430,&(float){turn?0.3f:stride?22.48f:recovery?35.5679855f:17.880016f},4);
  uint32_t pc=0,draw;int ended=0;
  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     (word(p+0x3ac)&0xffff)==(recovery?0:0x800));
  memcpy(p+0x548,&(uint32_t){hp<<16|621},4);
- memcpy(p+0x16d0,&(uint32_t){0x04200002},4);
+ memcpy(p+0x16d0,&(uint32_t){moving?0x04200402:0x04200002},4);
  memcpy(p+0x16d4,&(uint32_t){recovery?0x08001000:0x08001400},4);
  const unsigned points=recovery?80:0;
  memcpy(p+0x16e8,&points,4);memset(p+0x16ec,0,4);memset(p+0x17ca,0,2);
@@ -212,7 +218,7 @@ static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *playe
     word(p+0x54c)==(radial?0x41700000u:0x40400000u)&&
     !memcmp(init->heat+4,&gauge,4)&&!memcmp(init->heat+8,&gauge,4)&&
     (radial||!memcmp(heat,init->heat,sizeof(heat)))&&!memcmp(&expected,&init->random,sizeof(expected)));
- /* The old thrust remains attached during stun and impact. */
+ /* The previous sample remains attached during stun and impact. */
  p[0x5fc]^=1;
  CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&
     !memcmp(&expected,&init->random,sizeof(expected)));
@@ -233,6 +239,14 @@ static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *playe
  memcpy(init->enemies+0x514,&manager,4);
  if(radial){
     CHECK(gh_enemy_twin_radial_post(enemy,player));
+    if(moving){
+        /* The 2090C4 Move mask drops the movement bit before 24C0F0. */
+        memcpy(p+0x16d0,&(uint32_t){word(p+0x16d0)&0x77288b82u},4);
+        CHECK(gh_enemy_twin_radial_post(enemy,player));
+        m->sequence_offset=m->original_call.candidate_offset=word(r+0x10c8);
+        CHECK(!gh_enemy_twin_radial_post(enemy,player));
+        m->sequence_offset=m->original_call.candidate_offset=word(r+sequence);
+    }
     p[0x17b4]^=1;CHECK(!gh_enemy_twin_radial_post(enemy,player));p[0x17b4]^=1;
     /* Both branches take their last airborne sample after changing phase. */
     for(unsigned phase=1;phase<=5;phase+=2){

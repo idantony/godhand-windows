@@ -812,7 +812,7 @@ static int r103_standing_take(const gh_enemy_actor *enemy,const gh_title_player_
     return (skill==37&&power==10)||(skill==100&&power==20)||(skill==101&&power==30);
 }
 
-static int twin_roulette_thrust(const gh_enemy_actor *,const uint8_t *,uint32_t);
+static int twin_command_sample(const gh_enemy_actor *,const uint8_t *,int radial,int post);
 
 static int r103_standing_post(const gh_enemy_actor *enemy,const gh_title_player_view *player,
     uint16_t effect)
@@ -820,8 +820,8 @@ static int r103_standing_post(const gh_enemy_actor *enemy,const gh_title_player_
     if(!r103_standing_take(enemy,player,effect))return 0;
     const uint8_t *p=enemy->entry.object.view.bytes;
     const uint32_t power=word(enemy->hitareas.units[0].bytes+0x4c);
-    const int reaction=effect==0x1c?twin_roulette_thrust(enemy,p,0x02000801u):effect==0x22?
-        (r103_boss_player_strike_target(enemy,p)?twin_roulette_thrust(enemy,p,1):
+    const int reaction=effect==0x1c?twin_command_sample(enemy,p,1,1):effect==0x22?
+        (r103_boss_player_strike_target(enemy,p)?twin_command_sample(enemy,p,0,1):
          word(p+0x2f4)==0x0001&&half(p+0x3ac)==0x840):
         word(p+0x2f4)==0x0101&&!half(p+0x3ac);
     return reaction&&half(p+0x54a)>0&&
@@ -8245,14 +8245,32 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
 /* The 1B40 thrust is interruptible before the frame-18 amplification.
  * 20CAC8 selector zero returns directly. The Give22 dispatches at
  * 4322C0, 431EB0 and 432140 also return without advancing MT. */
-static int twin_roulette_thrust(const gh_enemy_actor *enemy,const uint8_t *p,uint32_t post)
+static int twin_command_sample(const gh_enemy_actor *enemy,const uint8_t *p,int radial,int post)
 {
     const gh_actor_motion *m=&enemy->motion.motion;
+    const uint32_t reaction=radial?0x02000801u:1u;
+    /* Give1C can interrupt the 10B0 turn or the 10C0 stride before the
+     * thrust starts. The post-hit call still owns this sample until
+     * the airborne handler binds 5B8. The faster 10C8 is a separate SEQ. */
+    if(radial&&m->blend_frames==10){
+        const int turn=m->motion.frames==61;
+        const size_t row=turn?0x10b0:0x10c0;
+        if(!turn&&m->motion.frames!=36)return 0;
+        /* The 2090C4 Move mask clears 0400 before the new reaction. */
+        const uint32_t behavior=word(p+0x16d0);
+        if(behavior!=0x04200402u&&(!post||behavior!=0x04200002u))return 0;
+        return word(p+0x2f4)==(post?reaction:turn?0x30000u:0x10600u)&&word(p+0x16d4)==0x08001000u&&
+            word(p+0x5fc)==1&&!word(p+0x6ec)&&!word(p+0x16ec)&&
+            p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+            p[0x17c3]<=1&&!p[0x436]&&
+            m->sequence_time>=0&&m->sequence_time<m->motion.frames&&owned_reaction_invocation(enemy)&&
+            arena_motion_sample_pair(m,p,row,row+4,10,2u*p[0x17c3],0,0);
+    }
     /* 230CF8's 1B40 thrust has a clear recovery after the final
      * 901 interval. Command 7 still carries an unamplified Give22. */
     const int recovery=m->sequence_time>=30&&m->sequence_time<58;
     const unsigned flags=recovery?0:0x800;
-    return word(p+0x2f4)==(post?post:recovery?0x01011700u:0x11700u)&&
+    return word(p+0x2f4)==(post?reaction:recovery?0x01011700u:0x11700u)&&
         word(p+0x5fc)==(unsigned)recovery&&!word(p+0x6ec)&&
         word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==(recovery?0x08001000u:0x08001400u)&&
         !word(p+0x16ec)&&p[0x17bd]==1&&p[0x17bc]==0&&p[0x17ba]==2&&
@@ -8432,8 +8450,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int standing_take=(twin_command?(rank==3||rank==5):rank==1)&&(effect==0x19||effect==0x22||effect==0x1c)&&
         r103_standing_take(enemy,player,effect);
     if(standing_take&&twin_command&&call->phase<5&&
-       (!twin_roulette_thrust(enemy,p,0)||word(p+0x16e8)>(call->phase<3?180u:200u)))
-        return stop(frontier,0x20a178);
+       (!twin_command_sample(enemy,p,effect==0x1c,0)||word(p+0x16e8)>(call->phase<3?180u:200u)))
+        return guarded_damage_stop(frontier,0x20a178,"twin_command_receiver",__func__,__LINE__,
+            call,&enemy->entry,body,source,player,rank);
     const int evade=effect==0x18&&rank==2&&twin_evade_strike(enemy,player);
     if(evade&&call->phase<5){
         const unsigned hp=half(p+0x54a);
