@@ -13677,18 +13677,11 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     const unsigned cleared=s->damage.cleared_amplification?0x100u:0;
     if(cleared&&(word(p+0x2f4)!=0x7000||s->damage.effect!=0x12||
        s->damage.phase!=5||s->damage.reacted||!half(p+0x17ca)||half(p+0x17ca)>10))return 0;
-    /* 21A654 can choose the EM14-only 1B18 special. The single
-     * Give at 18..19 can overlap the 80 interval at 0..45. */
-    if(!half(p+0x640)&&word(p+0x564)==0x214&&r->file_extent>=0x1b24&&
-       m->motion.offset==word(r->bytes+0x1b18)){
-        return !cleared&&!p[0x436]&&m->motion.frames==56&&m->sequence_time<55&&
-            m->sequence_offset==word(r->bytes+(rank==5?0x1b20:0x1b1c))&&
-            completed_interval_sample(m,p,2);
-    }
     unsigned variant;
-    const gh_em27_short_attack *short_attack=gh_twin_short_pair(m,&variant);
+    const gh_em27_short_attack *short_attack=gh_twin_interrupted_strike(m,p,&variant);
     if(short_attack)return variant==(rank==5)&&!p[0x436]&&m->sequence_time<m->motion.frames-1&&
-        !(half(p+0x3ac)&0x12cu)&&completed_interval_with_mask(m,p,short_attack->intervals,cleared);
+        !(half(p+0x3ac)&0x12cu)&&!(cleared&&short_attack->row==0x1b18)&&
+        completed_interval_with_mask(m,p,short_attack->intervals,cleared);
     /* 2148F4 selects 10E4/10EC by direction XOR mirror. 214BD8 binds
      * the adjacent SEQ at every rank. Neither clip has flag intervals. */
     const int sidestep=bound_recovery_row(s,0x10e4)||bound_recovery_row(s,0x10ec);

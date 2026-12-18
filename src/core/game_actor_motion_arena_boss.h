@@ -310,6 +310,26 @@ static inline const gh_em27_short_attack *gh_twin_short_pair(const gh_actor_moti
  return r&&r->row!=0x21c&&m->motion.frames==r->frames?r:NULL;
 }
 
+/* 21A7F0 gives only EM14 a seventh short attack. 21A84C selects
+ * its fast sequence at rank five. The interrupted call survives both
+ * 26ECD0 pressure sounds and the following 23E6B0 counter. */
+static inline const gh_em27_short_attack *gh_twin_interrupted_strike(
+ const gh_actor_motion *m,const uint8_t *p,unsigned *variant)
+{
+ const gh_em27_short_attack *r=gh_twin_short_pair(m,variant);
+ if(r)return r;
+ static const gh_em27_short_attack special={0x1b18,56,2,0,{0,0}};
+ if(!m->b.resource||m->b.resource_bytes<0x1b24||m->motion.frames!=special.frames||
+    !m->b.model||m->b.model->root.bytes!=p||m->b.model->root.size<0x642)return NULL;
+ uint32_t dependency,pair[3];uint16_t stamp;
+ memcpy(&dependency,p+0x564,4);memcpy(&stamp,p+0x640,2);
+ memcpy(pair,m->b.resource+special.row,sizeof(pair));
+ if(dependency!=0x214||stamp||m->motion.offset!=pair[0])return NULL;
+ if(m->sequence_offset!=pair[1]&&m->sequence_offset!=pair[2])return NULL;
+ if(variant)*variant=m->sequence_offset==pair[2];
+ return &special;
+}
+
 /* The pincer flank uses 1AC8 without releasing the preceding C1.
  * An interrupted pair selects 0301 variant 1. 250210 picks one of
  * the two landing motions, both of which expose the grounded SEQ8. */

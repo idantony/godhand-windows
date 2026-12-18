@@ -8999,9 +8999,17 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         half(p+0x640)==dependency-0x214u&&enemy->entry.initialize.model.occurrence==3u+half(p+0x640)&&
         gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
         p[0x17bd]==1&&p[0x17c3]<=1&&gh_enemy_em14_triangle_contact(enemy,player);
+    const gh_actor_motion *twin_motion=&enemy->motion.motion;
     const int twin_pair_pressure=twin_pressure_target&&twin_pair_pressure_sample(enemy,p);
     const int twin_pressure_contact=twin_pressure_target&&(word(p+0x16d0)==0x04200002u||stunned_front);
     const int twin_pressure_owner=twin_pressure_contact&&owned_reaction_invocation(enemy);
+    /* 211EE8 can select the rear evade before 215C60 binds EC.
+     * The retained idle still belongs to 10A8 at sample zero. */
+    const int twin_idle_pressure=twin_pressure_target&&word(p+0x2f4)==0x01000a00u&&
+        word(p+0x16d0)==0x04200402u&&word(p+0x16d4)==0x08001000u&&
+        !p[0x436]&&twin_motion->motion.frames==121&&
+        twin_motion->sequence_time==0&&owned_reaction_invocation(enemy)&&
+        arena_motion_sample_pair(twin_motion,p,0x10a8,0x10ac,10,2u*p[0x17c3],0,0);
     const int twin_evade_pressure=twin_pressure_contact&&word(p+0x2f4)==0x01010a00u&&
         word(p+0x16d4)==0x08001000u&&owned_reaction_invocation_flags(enemy,0x42u)&&
         gh_twin_rear_evade_sample(&enemy->motion.motion,p);
@@ -9081,10 +9089,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             __LINE__,call,&enemy->entry,body,source,player,rank);
     /* 20A7B8 charges pressure before 20B528 tests SEQ4/8. A retry
      * must still own the validated 5E0/5E8 and the committed Give12. */
-    const gh_actor_motion *twin_motion=&enemy->motion.motion;
     unsigned twin_variant=0;
     const gh_em27_short_attack *swing=twin_pressure_owner&&word(p+0x2f4)==0x11500u?
-        gh_twin_short_pair(twin_motion,&twin_variant):NULL;
+        gh_twin_interrupted_strike(twin_motion,p,&twin_variant):NULL;
     const int twin_stride_pressure=twin_pressure_contact&&word(p+0x2f4)==0x13c00u&&
         twin_paired_stride(enemy,p)&&gh_twin_fast_sample(twin_motion);
     /* 235338 holds the brace before the grab. A miss clears it
@@ -9116,7 +9123,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         twin_motion->sequence_time>=0&&twin_motion->sequence_time<41&&
         registered_boss_guard_take(enemy,body,player,rank)&&
         arena_motion_sample_flags(twin_motion,p,0x1b80,3,2u*p[0x17c3],0,0);
-    const int twin_pressure=twin_pair_pressure||twin_guard_pressure||twin_front_pressure||twin_evade_pressure||
+    const int twin_pressure=twin_pair_pressure||twin_guard_pressure||twin_front_pressure||twin_idle_pressure||twin_evade_pressure||
         twin_stride_pressure||twin_grab_pressure||twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
