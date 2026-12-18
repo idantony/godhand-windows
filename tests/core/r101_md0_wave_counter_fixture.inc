@@ -1,3 +1,54 @@
+static void check_street_em27_return(gh_enemy_actor *enemy,const gh_actor_motion_bindings *mb,
+ gh_title_player_view *player,const uint8_t *elf,size_t elf_bytes,unsigned mirror)
+{
+ gh_enemy_entry *entry=&enemy->entry;uint8_t *p=entry->object.view.bytes;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const gh_object_view r=entry->resource;
+ gh_game_init_state *init=entry->b.init;const gh_game_mt expected=init->random;
+ /* 218C48 replaces the chase C0/C4 with C0/C8 in home mode.
+  * Neither a stale pickup nor the chase pair can resume that walk. */
+ *m=(gh_actor_motion){.b=*mb,.bound=1,.complete=1};
+ p[0x17c3]=(uint8_t)mirror;
+ put(p+0x2f4,0x1300);put(p+0x16c4,6);put(p+0x16d0,0x04200000);put(p+0x16d4,0x08000000);
+ put(p+0x16c0,0x43e10000);put(p+0x104,0);put(p+0x5a8,0x3f800000);
+ memset(entry->object.view.alias_f0,0,12);memcpy(p+0x16a0,player->alias_f0,12);
+ gh_actor_motion_call bind={0};
+ C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,mb,word(r.bytes+0xc0),
+    word(r.bytes+0xc4),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ for(unsigned bad=0;bad<3;bad++){
+  gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x218c48};
+  if(!bad)put(p+0x560,0x3e3);
+  if(bad==1)p[0x2f6]=1;
+  if(bad==2)put(p+0x6ec,1);
+  C(gh_enemy202_move_00208be0(&reject,enemy,player,elf,elf_bytes)&&reject.frontier==0x218c48&&
+    !reject.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+  put(p+0x560,entry->exchange_item);p[0x2f6]=0;put(p+0x6ec,0);
+ }
+ enemy->b.canonical_rate=NULL;
+ gh_enemy202_move move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x218c48};
+ for(unsigned pass=0;pass<2;pass++){
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x157c18&&
+    move.substate67_stage==96&&move.substate67_motion.complete&&word(p+0x2f4)==0x11300&&
+    m->motion.offset==word(r.bytes+0xc0)&&m->sequence_offset==word(r.bytes+0xc8)&&
+    m->original_call.release_previous&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
+    word(p+0x5f0)==90&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ /* A stale walk cannot stand in for the already issued home idle. */
+ put(p+0x2f4,0x10300);put(p+0x16c0,0);put(p+0x16ec,0);
+ move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2112f0};
+ C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x2112f0&&
+   !move.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+ p[0x2f6]=0;
+ move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2112f0};
+ for(unsigned pass=0;pass<2;pass++){
+  C(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes)&&move.frontier==0x157c18&&
+    move.substate67_stage==81&&move.substate67_motion.complete&&word(p+0x2f4)==0x10300&&
+    m->motion.offset==word(r.bytes+0x98)&&m->sequence_offset==word(r.bytes+0x9c)&&
+    m->original_call.release_previous&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
+    word(p+0x5f0)==9&&!memcmp(&expected,&init->random,sizeof(expected)));
+ }
+}
+
 /* The two upper gate guards retain their own MD0, unlike the fixed
  * card drop on stamp 9. Check a real attack tail and the next walk. */
 static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
@@ -181,6 +232,10 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    gh_enemy202_move_00208be0(&choose,enemy,&player,elf,elf_bytes);
    C(choose.frontier!=0x2705d8&&word(p+0x2f4)==0x8900u&&!memcmp(&init->random,&before,sizeof(before)));
   }
+ }
+ for(unsigned side=0;side<2;side++){
+  memcpy(p,saved,actor->view.size);init->random=before;
+  check_street_em27_return(enemy,&mb,&player,elf,elf_bytes,side);
  }
  /* 254414 can select the flip after either strike. Exercise the
   * first landing window and the last frame on both 5E0 and 5E8. */
@@ -1423,48 +1478,8 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
      stage,move.frontier,word(p+0x2f4));
    C(move.frontier!=0x2705d8&&!word(p+0x2f4)&&!memcmp(&init->random,&expected,sizeof(expected)));
   }
-  /* 218C48 replaces the chase C0/C4 with C0/C8 in home mode.
-   * Neither a stale pickup nor the chase pair can resume that walk. */
-  memcpy(p,saved,actor->view.size);*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
-  p[0x17c3]=(uint8_t)mirror;
-  put(p+0x2f4,0x1300);put(p+0x16c4,6);put(p+0x16d0,0x04200000);put(p+0x16d4,0x08000000);
-  put(p+0x16c0,0x43e10000);put(p+0x104,0);put(p+0x5a8,0x3f800000);
-  memset(actor->view.alias_f0,0,12);memcpy(p+0x16a0,player.alias_f0,12);
-  bind=(gh_actor_motion_call){0};
-  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xc0),
-     word(r.bytes+0xc4),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  for(unsigned bad=0;bad<3;bad++){
-   gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x218c48};
-   if(!bad)put(p+0x560,0x3e3);
-   if(bad==1)p[0x2f6]=1;
-   if(bad==2)put(p+0x6ec,1);
-   C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elf_bytes)&&reject.frontier==0x218c48&&
-     !reject.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
-   put(p+0x560,entry->exchange_item);p[0x2f6]=0;put(p+0x6ec,0);
-  }
-  enemy->b.canonical_rate=NULL;
-  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x218c48};
-  for(unsigned pass=0;pass<2;pass++){
-   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x157c18&&
-     move.substate67_stage==96&&move.substate67_motion.complete&&word(p+0x2f4)==0x11300&&
-     m->motion.offset==word(r.bytes+0xc0)&&m->sequence_offset==word(r.bytes+0xc8)&&
-     m->original_call.release_previous&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
-     word(p+0x5f0)==90&&!memcmp(&expected,&init->random,sizeof(expected)));
-  }
-  /* A stale walk cannot stand in for the already issued home idle. */
-  put(p+0x2f4,0x10300);put(p+0x16c0,0);put(p+0x16ec,0);
-  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2112f0};
-  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2112f0&&
-    !move.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
-  p[0x2f6]=0;
-  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2112f0};
-  for(unsigned pass=0;pass<2;pass++){
-   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x157c18&&
-     move.substate67_stage==81&&move.substate67_motion.complete&&word(p+0x2f4)==0x10300&&
-     m->motion.offset==word(r.bytes+0x98)&&m->sequence_offset==word(r.bytes+0x9c)&&
-     m->original_call.release_previous&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
-     word(p+0x5f0)==9&&!memcmp(&expected,&init->random,sizeof(expected)));
-  }
+  memcpy(p,saved,actor->view.size);
+  check_street_em27_return(enemy,&mb,&player,elf,elf_bytes,mirror);
   enemy->b.canonical_rate=saved_rate;
   /* 211C08 switches the phase before the attack check. The previous
    * MD0 call is authoritative for both transitions, even on a retry. */

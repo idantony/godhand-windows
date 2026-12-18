@@ -7397,7 +7397,8 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
     }else if(word(p+0x564)==0x227){
         if(word(p+0x16c4)!=6||word(p+0x6ec)||s->runtime.entry!=&s->enemy->entry||
            s->runtime.motion!=&s->enemy->motion.motion||!registered_motion(&s->runtime)||
-           (!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_north_exchange(s,p)))return 0;
+           (!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&
+            !registered_north_exchange(s,p)&&!registered_gate_unarmed(s,p)))return 0;
     }else if(!registered_canonical_em02_grab_owner(s,p))return 0;
     return registered_own_motion_resource(s);
 }
@@ -9191,7 +9192,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
      * Only mode 14 takes the alternate SEQ at 848. */
     const int md2_walk=(mode==2||mode==6)&&registered_em0a_locomotion_owner(s,p)&&
         !enemy->timers.room_weapon_factory&&registered_own_motion_resource(s);
-    const int walk_owner=md2_walk||((mode==6||mode==2)&&registered_home_owner(s,p));
+    /* The exchanged EM27 walker below uses C0/C8, never 660/664. */
+    const int walk_owner=md2_walk||(dependency!=0x227&&(mode==6||mode==2)&&registered_home_owner(s,p));
     const size_t destination_row=md2_walk?0x840:walk_owner&&enemy->timers.held?0x4b8:
         (mode==0||walk_owner)?(dependency==0x200?0xc0:0x660):
         (dependency==0x200?0xb0:0x650);
@@ -9254,8 +9256,10 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int r105_return=mode==6&&work->room==0x105&&s->runtime.entry==&enemy->entry&&
         s->runtime.motion==motion&&registered_motion(&s->runtime)&&
         gh_enemy_entry_model_is_r105_em27(motion->b.model);
-    const int north_return=mode==6&&registered_north_exchange(s,p);
-    const int exchanged_owner=(north_return||r105_return||registered_exchanged_pickup_owner(s,p))&&!word(p+0x6ec)&&
+    /* The two unarmed gate guards also retain their own assigned
+     * drop when 2705D8 sends them back through the EM27 walk. */
+    const int street_return=mode==6&&(registered_north_exchange(s,p)||registered_gate_unarmed(s,p));
+    const int exchanged_owner=(street_return||r105_return||registered_exchanged_pickup_owner(s,p))&&!word(p+0x6ec)&&
         !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
     const int exchanged_walk=exchanged_owner&&completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
         motion->motion.offset==word(enemy->entry.resource.bytes+0xc0)&&
@@ -9268,7 +9272,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
           (!p[0x2f6]||(p[0x2f6]==1&&exchanged_walk)))||exchanged_resume);
     /* The placed MD0 retains its assigned drop while turning back.
      * 218C48 uses C0/C8 here, even when C0/C4 was active in pursuit. */
-    const int placed_home=exchanged_route&&(north_return||r105_return);
+    const int placed_home=exchanged_route&&(street_return||r105_return);
     /* 436690[8] -> 218D04 -> 218D30. The ordinary MD0 walk
      * reads C0/C4. Its exchanged counterpart above takes C0/C8. */
     const int pickup_owner=mode==8&&registered_unarmed_em00_choice_owner(s,p)&&
