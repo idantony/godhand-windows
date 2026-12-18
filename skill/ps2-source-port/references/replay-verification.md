@@ -1,5 +1,19 @@
 # Replay verification
 
+## Separate damage, defeat credit and removal
+
+Track each actor by room entry and identity. Record the first transition
+from positive HP to zero, the room counter change and the first roster
+without that actor. Pair an immediate stop after the finishing input with
+continued attacks. A grounded hit can restart the death animation, change
+the rank or delay removal. Require a single credit and check later spawns.
+
+When an input grants rank points, record the rank before contact and the
+resource chosen for the interrupted motion. A later dispatch may see a
+different rank. Verify the recorded motion, side, interval and owner on
+resume. Check the zero-HP tail after the hit record has expired as well as
+the initial transition while its source is still available.
+
 ## Match input samples during an event
 
 Track the game clock, player update counter and sample offset separately.

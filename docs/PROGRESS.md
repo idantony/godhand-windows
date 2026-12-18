@@ -6,6 +6,55 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="opening-replay"></a>
+## R102 with 21 HP / 带着 21 点生命进入 R102
+
+Two runs started New Game with an empty card slot, cleared R105 and
+chose Continue in R002. Both reached R102 at tick 36,742. Their inputs
+diverge in R102. Neither run tested a save or a reload.
+
+**Windows graphics.** The muted Direct3D 11 replay on `e84d27fd` ended
+at tick 40,408 with 21 HP. Its CPU reference recorded two defeats in
+R102, stamps 11 and 16. The comparison covered 21,837 opening updates,
+8,727 later input samples, nine menu changes and 53 sound waits.
+The renderer presented 40,254 scene frames and 90 movie frames and
+submitted 36,073,017 world packets. All 75 world and composite pairs
+passed file integrity checks. Some views are partially obscured by
+nearby walls. The captures do not establish visual parity with PS2.
+
+**Windows CPU.** On `cf3e5299` the run ended at tick 41,018 with
+21 HP after 3,235 R102 input samples. The room credited three defeats.
+The finishing kick, the credit and the guard's removal occurred on
+different updates. Comparing the common portion of the short diagnostic with the
+full replay matched 2,870 states and 27,100 enemy records after aligning
+clocks and identifiers and excluding the diagnostic card state.
+
+| R102 stamp / 编号 | Zero HP / 生命归零 | Room credit / 房间计数 | First absent / 首次离场 |
+| ---: | ---: | ---: | ---: |
+| 11 | 38,427 | 38,523 | 38,556 |
+| 16 | 39,614 | 39,697 | 39,739 |
+| 2 | 40,156 | 40,250 | 40,292 |
+
+All 446 native tests passed and 11 Windows targets built. The gate is
+still closed here. Earlier routes below used different inputs and builds.
+
+两次回放均从空卡槽开始新游戏，打通 R105 后在 R002 选择“继续”，
+第 36,742 次更新进入 R102。进入街区后两次回放的操作不同，均未验证存读档。
+
+**Windows 画面。** `e84d27fd` 的 Direct3D 11 静音回放运行到第 40,408 次更新，
+玩家剩余 21 点生命。配对的 CPU 记录显示编号 11 和 16 的敌人离场。
+两端核对了开局 21,837 次更新、后续 8,727 次输入采样、9 次菜单变化和
+53 次声音等待。程序呈现 40,254 帧场景和 90 帧过场视频，提交 36,073,017 个
+场景绘制包。75 对场景图与合成图均通过文件校验。部分视角会被近处的墙遮挡，
+这些截图还不足以确认画面与 PS2 一致。
+
+**Windows CPU。** `cf3e5299` 在 R102 记录了 3,235 次输入采样。
+第 41,018 次更新结束时，玩家还有 21 点生命，房间已计入三次击败。
+上表分别列出每名敌人生命归零、房间计数和离场的时刻。对齐时间和对象编号，
+排除短回放的卡槽状态后，两次回放中的 2,870 条状态和 27,100 条敌人记录相符。
+446 项原生测试全部通过，11 个 Windows 目标均构建成功。这条路线尚未开门。
+下方历史记录使用了不同的构建和操作。
+
+<a id="r105-continue"></a>
 ## R105 exit and R002 Continue / R105 出口与 R002 继续游戏
 
 On `8d6e648c` a Windows CPU run started New Game with an empty card slot

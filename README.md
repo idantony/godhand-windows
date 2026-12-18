@@ -9,11 +9,11 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R105 street exit.** A New Game CPU replay on `8d6e648c` cleared six
-opponents and two reinforcements, entered the save menu with 21 HP
-and continued into R102. A hit there stopped at `0020A178`. A separate
-muted Direct3D 11 run on `bb0336a9` covered the camera cut and the first
-part of the street fight.
+**New Game into the R102 street fight.** A muted Direct3D 11 run on
+`e84d27fd` cleared R105, selected Continue and reached the second
+defeat in R102. A separate CPU replay on `cf3e5299` defeated three
+opponents there and ended with 21 HP. The gate is still closed on
+this route. The run did not write a save.
 [Replay scope and remaining work](docs/PROGRESS.md#opening-replay)
 
 **R101 keycard and enemy transformation.** A continuous Direct3D 11 replay
@@ -543,10 +543,10 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**R105 街区出口。** `8d6e648c` 的 CPU 回放从新游戏开始，击倒六名敌人
-和两名增援，带着 21 点生命进入存档菜单，选择“继续”后进入 R102。
-玩家在下一场战斗中击中敌人时停在 `0020A178`。`bb0336a9` 的独立
-Direct3D 11 静音回放已验证镜头切换和前段街头战斗。
+**从新游戏到 R102 街头战斗。** `e84d27fd` 的 Direct3D 11 静音回放
+打通 R105，在菜单中选择“继续”，进入 R102 并击败两名敌人。
+`cf3e5299` 的独立 CPU 回放在 R102 击败三人，结束时还剩 21 点生命。
+这条路线的大门仍然关闭，本次没有写入存档。
 [回放范围和待解决的问题](docs/PROGRESS.md#opening-replay)
 
 **R101 门卡与敌人变身。** Direct3D 11 连续回放已显示拾取门卡和两名增援

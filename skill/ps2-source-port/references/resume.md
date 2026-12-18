@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## Three R102 credits from New Game, 2026-12-18
+
+Use .work/verification/arena-dec15. Clean cf3e5299 is source2391,
+cpu2391, windows2391 and milestone2391.json. The native suite passed
+446 tests and all 11 Windows targets built. Run room-controls/street_compare_v2.py
+2392 to recheck gate-2392 against the earlier prefix and fixture-sx2380.
+It reached tick 41,018 with 21 HP and three room credits. Use the same
+prefix and fresh labels for the next street trials. After stamp 2 the
+wall blocks the straight approach to stamp 8. Inspect the attack boost
+timer before Take, the 28FB88 HP debit and the 271DA8 sound branch.
+
+For graphics use source2320 at e84d27fd, gate-2321, live2328 and
+direct2328/paired-replay.json. All 75 pairs passed file verification.
+The two-credit route ends at 40,408. Its second room credit is later
+than in gate-2392. Keep these two timelines separate.
+
 ## New Game through R002 Continue into R102, 2026-12-18
 
 In .work/verification/arena-dec15 the clean build 8d6e648c is source2266,
