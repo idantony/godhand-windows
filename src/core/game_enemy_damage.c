@@ -1576,6 +1576,12 @@ static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_moti
     if(power==12&&balcony_grab_interrupt(m,p))return 1;
     if(power==24&&balcony_grab_critical(m,p))return 1;
  }
+ /* 21A538 has two 150 tracks. Before their frame-17 critical
+  * window, 20BB80 can finish either with ordinary Give12. */
+ if(power==12&&(action==0x11500u||action==0x701u)&&flags==0x880&&
+    m->motion.frames==45&&m->sequence_time>=0&&m->sequence_time<17&&
+    (arena_motion_sample_pair(m,p,0x150,0x154,10,m->flags,5,flags)||
+     arena_motion_sample_pair(m,p,0x150,0x158,10,m->flags,5,flags)))return 1;
  if(power==24&&(action==0x11500u||action==0x701u)&&m->motion.frames==176&&
     m->sequence_time>=63&&m->sequence_time<=105&&
     arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,flags))return 1;
