@@ -29,7 +29,26 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  put(actor->view.bytes+0x560,0x3e3);C(!gh_effect_stamp19_death_part_is_bound(&v));put(actor->view.bytes+0x560,item);
  v.part++;C(!gh_effect_stamp19_death_part_is_bound(&v));v.part--;
  v.record.bytes++;C(!gh_effect_stamp19_death_part_is_bound(&v));v.record.bytes--;
- C(gh_effect_stamp19_death_part_is_bound(&v));entry->b.effects=prior_effects;
+ C(gh_effect_stamp19_death_part_is_bound(&v)&&gh_enemy_entry_model_is_r101_gate_guard(live.model));
+ /* 253DE8 publishes all six 58:2F/30 emitters on the same skeleton.
+  * Each row retains its side and part after the AI changes actions. */
+ for(unsigned index=0x2f;index<=0x30;index++){
+  gh_effect_view rows={0};
+  C(!gh_effect_est_at_00306030(effects,0x58,index,&rows)&&rows.size==16+6*0x2f0);
+  uint8_t payload[0x260]={0};put(payload+0x18c,(index<<16)|0x58);
+  for(unsigned i=0;i<6;i++){
+   const uint8_t *record=rows.bytes+16+i*0x2f0;
+   C(record[0xbe]<live.model->part_count);
+   gh_effect_emitter_view fall={.model=live.model,.actor=&actor->view,.selector=&actor->view,.initialized=1,
+     .part=live.model->parts+record[0xbe],.record={.bytes=record,.size=0x2f0},
+     .payload=payload,.payload_size=sizeof(payload)};
+   C(gh_effect_knockdown_emitter_is_bound(&fall));
+   ++entry->resource.source.generation;C(!gh_effect_knockdown_emitter_is_bound(&fall));--entry->resource.source.generation;
+   put(actor->view.bytes+0x560,0x3e3);C(!gh_effect_knockdown_emitter_is_bound(&fall));put(actor->view.bytes+0x560,item);
+   fall.part=live.model->parts;C(!gh_effect_knockdown_emitter_is_bound(&fall));
+  }
+ }
+ entry->b.effects=prior_effects;
  gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion original=*m;const gh_actor_motion *previous=live.model->motion_owner;
  const float *rate=enemy->b.canonical_rate;
@@ -69,8 +88,32 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    C(!memcmp(&init->random,&before,sizeof(before)));
    put(p+0x560,entry->exchange_item);put(p+0x6ec,0);p[0x436]=1;m->original_call.release_previous=1;
   }
-  put(p+0x2f4,0x500);put(p+0x1734,0);p[0x1864]=0;
+  /* Both guards use 234DE0's own short catch. Preserve the authored
+   * sequence and tracking count when the first Advance is retried. */
   enemy->b.canonical_rate=NULL;
+  uint8_t *score=entry->b.save.bytes+0x1c;const uint32_t prior_score=word(score);
+  memcpy(score,&(uint16_t){side?4000:3000},2);
+  put(p+0x2f4,0x4b00);p[0x17c3]=(uint8_t)side;
+  for(unsigned fault=0;fault<3;fault++){
+   gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x234d30};
+   if(!fault)put(p+0x560,0x3e3);
+   if(fault==1)++entry->resource.source.generation;
+   if(fault==2)put(p+0x6ec,1);
+   C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elf_bytes)&&reject.frontier==0x234d30&&
+     word(p+0x2f4)==0x4b00&&!memcmp(&before,&init->random,sizeof(before)));
+   put(p+0x560,item);put(p+0x6ec,0);
+   if(fault==1)--entry->resource.source.generation;
+  }
+  gh_enemy202_move grab={.stage=10,.pending_ai_pc=0x234d30};
+  for(unsigned pass=0;pass<2;pass++){
+   C(gh_enemy202_move_00208be0(&grab,enemy,&player,elf,elf_bytes)&&grab.frontier==0x157c18&&
+     word(p+0x2f4)==0x14b00&&m->motion.offset==word(r.bytes+0x50c)&&
+     m->sequence_offset==word(r.bytes+(side?0x514:0x510))&&m->flags==2*side&&
+     m->original_call.release_previous&&m->original_call.blend_frames==10&&
+     word(p+0x5f0)==(side?19u:16u)&&!memcmp(&init->random,&before,sizeof(before)));
+  }
+  put(score,prior_score);
+  put(p+0x2f4,0x500);put(p+0x1734,0);p[0x1864]=0;
   for(unsigned stale=0;stale<2;stale++){
    gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x2130c8};
    if(!stale)p[0x2f7]=1;else p[0x17c3]=2;

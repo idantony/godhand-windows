@@ -2386,6 +2386,7 @@ static int registered_em27_grab_attacker(const gh_player_frame_bindings *b,
     live.enemy202->entry.b.init==b->init&&
     (gh_effect_registered_r101_em27_short_owner(live.model,attacker)||
      ((gh_enemy_entry_model_is_r103_balcony(live.model)||
+       gh_enemy_entry_model_is_r101_gate_guard(live.model)||
        (b->work->room==0x101&&gh_enemy_entry_model_is_placed_em27(live.model)))&&
       live.model->enemy_entry==&live.enemy202->entry&&
       b->grab_resource.bytes==live.enemy202->entry.resource.bytes&&

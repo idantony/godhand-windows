@@ -853,7 +853,8 @@ static int street_card_owner(const gh_actor_model *model)
  * published item nor borrowing the carrier's 3E3 is a valid contact. */
 static int street_exchange_owner(const gh_actor_model *model)
 {
- return street_card_owner(model)||(model&&model->work&&model->work->room==0x101&&
+ return street_card_owner(model)||gh_enemy_entry_model_is_r101_gate_guard(model)||
+    (model&&model->work&&model->work->room==0x101&&
     gh_enemy_entry_model_is_placed_em27(model)&&gh_enemy_entry_has_exchange_item(model->enemy_entry));
 }
 
@@ -5107,9 +5108,7 @@ static int registered_em0a_body_take(const gh_enemy_actor *enemy,uint16_t effect
     const int north=effect==0x2e&&entry->b.work&&entry->b.work->room==0x101;
     if(north){
         const gh_enemy_request *r=&entry->request;
-        const int guard=(r->entry_number==10||r->entry_number==11)&&r->dependency_kind==0x200&&
-            r->dependency_flags==1&&r->appearance==4&&!entry->initialize.model.occurrence&&
-            gh_enemy_entry_has_exchange_item(entry);
+        const int guard=gh_enemy_entry_model_is_r101_gate_guard(&entry->initialize.model.model);
         const int partner=!r->entry_number&&r->dependency_kind==0x203&&!r->dependency_flags&&
             r->appearance==1&&entry->initialize.model.occurrence==1;
         const int carrier=r->entry_number==7&&r->dependency_kind==0x20a&&!r->dependency_flags&&

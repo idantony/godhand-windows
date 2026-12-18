@@ -4960,7 +4960,8 @@ static int registered_exchanged_grab_owner(const gh_enemy202_move *s,const uint8
  if(!balcony&&!registered_em27_resource_owner(s,p))return 0;
  const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
  const gh_enemy_timers *t=s->runtime.timers;
- const int street=gh_effect_registered_r101_em27_short_owner(m->b.model,&e->object.view);
+ const int street=gh_effect_registered_r101_em27_short_owner(m->b.model,&e->object.view)||
+    registered_gate_actor(s,p);
  return (balcony||street||e->b.work->room==0x102||registered_em27_default_placement(s,p))&&
     e->request.dependency_kind==0x200&&e->request.dependency_flags==1&&
     e->initialize.model.occurrence==0&&word(p+0x1648)==0x200&&word(p+0x164c)==1&&
@@ -5760,13 +5761,10 @@ static int registered_gate_unarmed(const gh_enemy202_move *s,const uint8_t *p)
 
 static int registered_gate_actor(const gh_enemy202_move *s,const uint8_t *p)
 {
-    const gh_enemy_entry *e=s->runtime.entry;
-    return e&&e->b.work&&r101_gate_exchanged_enemy(e->b.work,p)&&e->request.appearance==4&&
-        p[0x2f7]<=1&&p[0x17c3]<=1&&
-        e->request.dependency_kind==0x200&&!e->request.flags&&e->request.dependency_flags==1&&
-        registered_em27_resource_owner(s,p)&&s->runtime.motion==&s->enemy->motion.motion&&
-        gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)&&
-        gh_enemy_entry_has_exchange_item(e)&&positive_hp(p)&&!word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&
+    return p[0x2f7]<=1&&p[0x17c3]<=1&&registered_em27_resource_owner(s,p)&&
+        s->runtime.motion==&s->enemy->motion.motion&&
+        gh_enemy_entry_model_is_r101_gate_guard(s->runtime.motion->b.model)&&
+        positive_hp(p)&&!word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&
         !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers);
 }
 

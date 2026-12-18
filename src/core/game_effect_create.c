@@ -222,7 +222,8 @@ static int registered_twin_effect_actor(const gh_actor_model *model,const gh_tit
  * skeleton after the originating Take or motion has been replaced. */
 static int linked_md0_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
- if(gh_enemy_entry_model_is_r103_balcony(model))return actor==&model->enemy_entry->object.view;
+ if(gh_enemy_entry_model_is_r103_balcony(model)||gh_enemy_entry_model_is_r101_gate_guard(model))
+    return actor==&model->enemy_entry->object.view;
  if(gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
  return gh_enemy_entry_model_is_placed_em27(model)&&actor==&model->enemy_entry->object.view&&
     actor->size>0x1650&&w(actor->bytes+0x564)==0x227;
@@ -4388,18 +4389,6 @@ static int enemy_landing_emitter(const gh_effect_emitter_view *v)
  return appearance==6&&stamp>=0x20&&stamp<=0x22&&kind==dependency[stamp-0x20];
 }
 
-/* A 58:02 part-zero emitter persists after the guard changes actions.
- * The exchanged item ties the MD0 guard to the original placement. */
-static int upper_gate_dust_owner(const gh_effect_emitter_view *v)
-{
- const gh_enemy_entry *entry=v->model->enemy_entry;
- return entry->b.work->room==0x101&&v->actor==&entry->object.view&&
-    (entry->request.entry_number==10||entry->request.entry_number==11)&&
-    entry->request.appearance==4&&v->actor->bytes[0x1650]==4&&
-    entry->request.object_kind==0x202&&entry->request.dependency_kind==0x200&&
-    entry->request.dependency_flags==1&&!entry->request.flags&&gh_enemy_entry_has_exchange_item(entry)&&
-    gh_enemy_entry_model_has_registered_resource(v->model);
-}
 
 int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
 {
@@ -4418,7 +4407,7 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
    * MD0 has a different runtime selector even though the factory says 200.
    * Its node and children can outlive both the landing and the hit. */
   const int owner=entry->request.dependency_flags?
-     ((linked_md0_owner(v->model,v->actor)||upper_gate_dust_owner(v))&&entry->resource.file_extent>=0x5c8):
+     (linked_md0_owner(v->model,v->actor)&&entry->resource.file_extent>=0x5c8):
      /* MD2's ABC landing issues the same part-zero row. Keep the
       * published EST bound to its original actor after the clip advances. */
      (dep==0x20a?registered_enemy_effect_owner(v->model,v->actor,0x20a,2,0xac4):

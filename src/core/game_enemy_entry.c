@@ -79,6 +79,21 @@ int gh_enemy_entry_has_exchange_item(const gh_enemy_entry *entry)
     word(entry->object.view.bytes,0x560)==entry->exchange_item;
 }
 
+/* The two upstairs MD0 guards use TXE0's 227 handler. Registration
+ * verifies the live stamp, runtime dependency, selected MD and generation.
+ * The assigned drop distinguishes both guards from stamp 9's keycard. */
+int gh_enemy_entry_model_is_r101_gate_guard(const gh_actor_model *model)
+{
+ if(!model||!model->work||model->work->room!=0x101||
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_enemy_request *r=&entry->request;
+ return (r->entry_number==10||r->entry_number==11)&&r->object_kind==0x202&&
+    r->dependency_kind==0x200&&r->dependency_flags==1&&!r->flags&&
+    r->appearance==4&&model->root.bytes[0x1650]==4&&
+    !entry->initialize.model.occurrence&&gh_enemy_entry_has_exchange_item(entry);
+}
+
 /* 2952D0 admits EM04 entries 8/9. TXE0 publishes EM27 on the same MD0.
  * Registration ties kind, stamp, runtime dependency and model occurrence
  * to the original request and verifies the allocation and file generation. */
