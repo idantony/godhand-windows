@@ -49,6 +49,8 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
   }
  }
  entry->b.effects=prior_effects;
+ C(!verify_registered_unarmed_take(owner,&enemy->b,elf,elf_bytes,stamp,2,30,0x3e,
+    UINT32_MAX,0,0x3fc00000,45,85));
  gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion original=*m;const gh_actor_motion *previous=live.model->motion_owner;
  const float *rate=enemy->b.canonical_rate;
@@ -316,6 +318,43 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
   C(!gh_enemy202_hit_0020a178(&contact,enemy,&player,5,&pc)&&word(p+0x17ac)==2&&word(p+0x17b4)==12&&
     word(p+0x548)>>16==(recover?2u:0u)&&word(p+0x2f4)==(recover?0x901u:0x10701u)&&
     !memcmp(&init->random,&expected,sizeof(expected)));
+ }
+ /* 274FE8 keeps the carrier's 100 -> 88 Take while 257948 rolls
+  * for a side. A blocked C1 release must retain that choice. */
+ if(md2){
+  uint8_t *score=enemy->entry.b.save.bytes+0x1c;const uint32_t score_before=word(score);
+  memcpy(score,&(uint16_t){4000},2);
+  for(unsigned bad=0;bad<=4;bad++){
+   memcpy(p,saved,actor->view.size);init->random=expected=before;
+   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   put(p+0x2f4,0x10701);p[0x17c3]=0;put(p+0x570,0xffff);
+   gh_actor_motion_call fall={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&mb,word(r.bytes+0xabc),
+     word(r.bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   put(p+0x2f4,0xd01);put(p+0x548,88u<<16|148u);put(p+0x17ac,100);put(p+0x17b4,12);
+   put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000000);put(p+0x5b4,0);put(p+0x17cc,0);
+   put(p+0x3ac,0x218);put(p+0x41c,0x42580000);put(p+0x430,0x42580000);p[0x436]=1;
+   m->sequence_time=54;m->sequence_window=1;
+   put(p+0x570,321);put(p+0x574,2);release=(turn_release_probe){.pause=1};
+   if(bad==1)put(p+0x560,0x3c3);
+   if(bad==2)put(p+0x17ac,99);
+   if(bad==3)put(p+0x6ec,1);
+   if(bad==4)m->original_call.candidate_offset+=4;
+   gh_enemy202_move rise={.stage=8};
+   C(gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elf_bytes));
+   if(bad)C(rise.frontier==0x24c0f0&&!release.sentinel_calls);
+   else{
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    const size_t row=draw&1?0xb04:0xb14;
+    C(rise.frontier==0x306200&&release.sentinel_calls==1&&
+      rise.substate67_motion.motion_offset==word(r.bytes+row)&&
+      rise.substate67_motion.candidate_offset==word(r.bytes+row+4));
+    C(gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elf_bytes)&&
+      rise.frontier==0x306200&&release.sentinel_calls==2);
+   }
+   C(!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  put(score,score_before);
  }
  /* The upstairs carrier is braced before the first SEQ800 frame. A
   * failed validation after the debit must not spend another twelve HP. */

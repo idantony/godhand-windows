@@ -1999,7 +1999,12 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
       ((s->runtime.entry->b.work->room==0x105&&
         (word(p+0x17ac)==half(p+0x54a)+24u||
          (heat_category(s)==2&&!s->enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)==half(p+0x54a)+12u)))||
-       (s->runtime.entry->b.work->room==0x101&&s->runtime.entry->request.entry_number==20&&
+       /* Both R101 MD2s reach 274FE8 with the ordinary 12-point loss.
+        * Stamp 7 keeps the card during its fall and the get-up tail. */
+       (s->runtime.entry->b.work->room==0x101&&
+        (s->runtime.entry->request.entry_number==20||
+         (s->runtime.entry->request.entry_number==7&&word(p+0x560)==0x3e3&&
+          gh_enemy_entry_model_is_md2_grab_lender(s->runtime.motion->b.model)))&&
         !s->enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)==half(p+0x54a)+12u))))))return 0;
  if(word(p+0x17b4)==10||(word(p+0x17b4)==80&&
      (half(p+0x2f4)==0x0d01||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948&&
