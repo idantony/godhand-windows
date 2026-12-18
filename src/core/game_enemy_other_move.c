@@ -1,4 +1,5 @@
 #include "game_enemy_other_move.h"
+#include "game_enemy_entry.h"
 #include "game_om382.h"
 #include "registered_em27_room363.h"
 #include "game_model_texture_scroll.h"
@@ -653,7 +654,7 @@ enum {
     HEAVY_IDLE_RECOVER_CUE
 };
 
-/* 285F78 settles the west cEmA2 after its original walk home, then holds
+/* 285F78 settles cEmA2 or cEmA3 after the original walk home, then holds
  * the second clip until the timed mode-1 proximity query permits a rise. */
 static gh_actor_motion_status heavy_idle_00285f78(gh_enemy_other_move *s,
     gh_enemy2a2_virtual_init *actor)
@@ -662,6 +663,19 @@ static gh_actor_motion_status heavy_idle_00285f78(gh_enemy_other_move *s,
     const gh_boot_work *work=prefix->bindings.work;
     uint8_t *p=prefix->root->bytes;
     uint32_t pc=0;
+    /* 3C03F8[0] dispatches both returning EMA3 placements to 285F78.
+     * Recheck the live asset on a paused cue before consuming it. */
+    if(work->room==0x101){
+        const gh_actor_model *model=&prefix->model.model;
+        const gh_object_view *r=&prefix->resource;
+        if(!gh_enemy2a2_is_r101_entry(&prefix->request)||!gh_enemy_entry_model_is_r101_ema3(model)||
+           p[0x1561]!=prefix->request.entry_number||prefix->root->bytes!=model->root.bytes||
+           model->work!=work||!r->file_extent_known||r->file_extent>r->size||
+           r->bytes!=model->enemy_entry->resource.bytes||
+           r->file_extent!=model->enemy_entry->resource.file_extent||
+           r->source.generation!=model->enemy_entry->resource.source.generation)
+            return stop(s,0x285eb8,GH_ACTOR_MOTION_UNSUPPORTED);
+    }
     if(s->stage==5){
         const uint32_t held=word(p+0x15c4);
         if(held){
@@ -689,8 +703,11 @@ static gh_actor_motion_status heavy_idle_00285f78(gh_enemy_other_move *s,
         }
         if(p[0x2f6]==6){
             /* 28626C selects one original clip before the 5D actor cue. */
-            uint32_t draw;
-            if(!prefix->bindings.random||gh_game_mt_next_0030f348(prefix->bindings.random,&draw))
+            uint32_t draw=0;
+            /* 286274 and 28627C select E0 directly for 2A7/2AB. */
+            const unsigned dependency=word(p+0x564);
+            if(dependency!=0x2a7&&dependency!=0x2ab&&
+               (!prefix->bindings.random||gh_game_mt_next_0030f348(prefix->bindings.random,&draw)))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_ARGUMENT);
             const unsigned choice=draw%3u; /* 286294 DIVU */
             s->reaction_resource_offset=choice==1?0xe8:choice==2?0xf0:0xe0;
@@ -1407,7 +1424,8 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
              (s->stage>=HEAVY_HOME_ROUTE&&s->stage<=HEAVY_HOME_ARRIVAL)){
         gh_actor_motion_status status=heavy_walk_home_00286d10(s,actor);
         if(status)return status;
-    }else if((s->stage==5&&!half(p+0x2f4)&&work->room==0x100&&
+    }else if((s->stage==5&&!half(p+0x2f4)&&work->room==0x101)||
+             (s->stage==5&&!half(p+0x2f4)&&work->room==0x100&&
               ((word(p+0x564)==0x2a2&&half(p+0x640)==6)||
                (word(p+0x564)==0x2a3&&half(p+0x640)==14&&
                 actor->prefix.request.object_kind==0x2a2&&

@@ -1,6 +1,7 @@
 /* Real authored R101 EMA3 factory owners, retired while still alive as scene
  * exit requires. No sound/effect success is substituted for an unknown call. */
 #include "game_enemy_2a2_final.h"
+#include "game_enemy_other_move.h"
 #include "game_object_live_trans.h"
 /* The 30/34 pair on the R101 EMA3 model. The first
  * request must retain the same live, registered SEQ across a pause. */
@@ -95,6 +96,29 @@ static void registered_ema3_retire_fixture(gh_disc *disc,const gh_enemy_ems_bind
   gh_enemy2a2_init *source=&live.enemy2a2->prefix;
   const gh_object_view resource=source->resource;
   check_ema3_escape_cue(live.model,&resource,elf,elf_bytes);
+  /* At 286274, EMA3 goes straight to E0. Pause before 5D and prove
+   * retries validate the same placement without consuming an MT draw. */
+  {
+   uint8_t *p=actor->view.bytes;
+   const uint32_t old_action=word(p+0x2f4),held=word(p+0x15c4);
+   const gh_game_mt prior=bindings.actor.entry.init->random;
+   put(p+0x2f4,0x60000);put(p+0x15c4,0);
+   gh_enemy_other_move idle={.stage=5};
+   for(unsigned retry=0;retry<2;retry++){
+    if(retry)++source->resource.source.generation;
+    else p[0x1561]^=1;
+    C(gh_enemy2a2_move_002856c0(&idle,live.enemy2a2,&actor->view)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      idle.frontier==0x285eb8);
+    if(retry)--source->resource.source.generation;
+    else p[0x1561]^=1;
+    C(gh_enemy2a2_move_002856c0(&idle,live.enemy2a2,&actor->view)==GH_ACTOR_MOTION_UNSUPPORTED&&
+      idle.frontier==0x2cba48&&idle.reaction_resource_offset==0xe0&&
+      idle.sound_request.model==live.model&&idle.sound_request.actor==&actor->view&&
+      idle.sound_request.bank==1&&idle.sound_request.program==0x5d&&word(p+0x2f4)==0x60000&&
+      !memcmp(&prior,&bindings.actor.entry.init->random,sizeof(prior)));
+   }
+   put(p+0x2f4,old_action);put(p+0x15c4,held);
+  }
   const gh_model_view script=live.model->script;
   const gh_game_mt before=bindings.actor.entry.init->random;
   for(unsigned bad=0;bad<5;++bad){
