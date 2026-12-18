@@ -10179,7 +10179,7 @@ static int registered_em0a_deflect_owner(const gh_enemy202_move *s,const uint8_t
         (arena?(same_wait_resource(s,entry)&&!word(p+0x6ec)&&!word(p+0x6f0)&&
            gh_actor_motion_arena_md2_deflect(&motion->b)):gh_actor_motion_registered_em0a_resource(&motion->b))&&
         positive_hp(p)&&!word(p+0x708)&&!s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&
-        !s->enemy->timers.room_weapon_stage&&(rank==1||(arena&&rank==2));
+        !s->enemy->timers.room_weapon_stage&&(rank==1||(arena&&(rank==2||rank==3)));
 }
 
 /* Original 23D7D0 after a frontal recovery guard. */

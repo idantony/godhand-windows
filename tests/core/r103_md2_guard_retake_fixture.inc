@@ -58,14 +58,15 @@ static int check_md2_triangle_guard(gh_enemy_actor *enemy,gh_game_title_player *
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&
    !gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&call.phase==5&&
    probe->calls==2&&p[0x17bf]==draw%3&&!memcmp(&expected,&init->random,sizeof(expected)));
- /* At rank three the same B74 guard was already on variant one.
+ /* Rank three can meet either variant of the B74 guard.
   * 20B168 consumes one draw whether the timer survives or clears. */
  const size_t size=entry->object.view.size;uint8_t *base=malloc(size);
  CHECK(base);memcpy(base,p,size);
  const gh_game_mt original=init->random;
  unsigned outcomes=0;
- for(unsigned seed=1;seed<=32&&outcomes!=3;seed++){
-  memcpy(p,base,size);memcpy(p+0x2f4,&(uint32_t){0x01016900},4);
+ for(unsigned seed=1;seed<=32&&outcomes!=15;seed++)
+ for(unsigned variant=0;variant<2;variant++){
+  memcpy(p,base,size);memcpy(p+0x2f4,&(uint32_t){variant?0x01016900:0x16900},4);
   memcpy(p+0x54a,&(uint16_t){27},2);memset(p+0x54c,0,4);
   memcpy(p+0x16e8,&(uint32_t){45},4);memset(p+0x16ec,0,4);
   gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
@@ -84,9 +85,9 @@ static int check_md2_triangle_guard(gh_enemy_actor *enemy,gh_game_title_player *
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&
     !gh_enemy202_hit_0020a178(&call,enemy,&player->view,3,&pc)&&call.phase==5&&
     probe->calls==2&&p[0x17bf]==draw%3&&!memcmp(&init->random,&expected,sizeof(expected)));
-  outcomes|=clear?1u:2u;
+  outcomes|=(clear?1u:2u)<<(variant*2);
  }
- CHECK(outcomes==3);memcpy(p,base,size);free(base);init->random=original;
+ CHECK(outcomes==15);memcpy(p,base,size);free(base);init->random=original;
  puts("PASS R103 MD2 B74 Give12 rank two and three, both timer outcomes and one reset after resume");return 0;
 }
 
@@ -211,12 +212,21 @@ static int check_md2_guard_retake(gh_enemy_actor *enemy,gh_game_title_player *pl
  CHECK(!status&&last.phase==5&&last.reacted&&word(p+0x2f4)==0x6f00&&(word(p+0x548)>>16)==122&&
     word(p+0x17ac)==122&&word(p+0x17b4)==6&&probe->calls==2&&!memcmp(&expected,&init->random,sizeof(expected)));
  m->b.sound=md2_expired_guard_sound;
+ /* 43B358 takes the same unarmed B64 entry on rank three. Exercise
+  * the pending Move directly, with a stale resource as a negative. */
+ const uint32_t score=word(entry->b.save.bytes+0x1c);
+ memcpy(entry->b.save.bytes+0x1c,&(uint16_t){3000},2);
+ gh_enemy202_move invalid={.stage=10,.pending_ai_pc=0x23d7d0,.player_aux_698_known=1};
+ m->b.borrowed_resource_handle=1;
+ CHECK(gh_enemy202_move_00208be0(&invalid,enemy,&player->view,elf,size)&&invalid.frontier==0x23d7d0);
+ m->b.borrowed_resource_handle=0;
  gh_enemy202_move deflect={.stage=2,.damage=last,.player_aux_698_known=1,.impact_bindings=*effects};
  CHECK(!gh_enemy202_move_bind_opacity(&deflect,opacity));
  status=gh_enemy202_move_00208be0(&deflect,enemy,&player->view,elf,size);
  CHECK(status==GH_ACTOR_MOTION_CALLEE&&deflect.damage.phase==12&&probe->calls==4&&deflect.frontier==0x2cba48&&deflect.pending_ai_pc==0x23d7d0&&
     m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==1&&!m->flags&&
     m->motion.offset==word(r.bytes+0xb64)&&m->sequence_offset==word(r.bytes+0xb68));
+ memcpy(entry->b.save.bytes+0x1c,&score,4);
  puts("PASS R103 MD2 B74 rank2 retake, 20B1B0 one reset, 20B1E8 to 23D7D0 B64, 3 pairs, 4 mismatches, 14 entry and 8 retry refusals");
  return 0;
 }

@@ -6836,8 +6836,11 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
     const uint8_t *p=enemy->entry.object.view.bytes;
     const uint32_t power=word(body->bytes+0x4c);
     const int triangle=half(body->bytes+0x46)==0x12;
-    const unsigned guard=triangle&&rank==2?0x00016900u:0x01016900u;
-    return (rank==2||(rank==3&&triangle))&&word(p+0x2f4)==(resumed?0x01006900u:guard)&&
+    /* A rank-three kick can meet B74 before or after the first
+     * guard. 20AF18 tests behavior 2000 on either variant. */
+    const uint32_t action=word(p+0x2f4);
+    const int guard=triangle?(action==0x16900u||(rank==3&&action==0x1016900u)):action==0x1016900u;
+    return (rank==2||(rank==3&&triangle))&&(resumed?action==0x1006900u:guard)&&
         word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
         !half(p+0x3ac)&&!p[0x17c3]&&isfinite(number(p+0x173c))&&
         (!resumed||number(p+0x173c)>0||(rank==3&&!word(p+0x173c)))&&
