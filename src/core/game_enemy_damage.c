@@ -2378,6 +2378,10 @@ static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p
  /* 20D398 can preempt 21A538, including the six-interval 6B8/6C0. */
  if(balcony)return m->blend_frames==10&&!(flags&~0x8d0u)&&(status&~0x400u)==0x08000000u&&
     (md0_attack_sample(m,p,0x11500,0,flags)||md0_attack_sample(m,p,0x11600,0,flags)||balcony_grab_interrupt(m,p));
+ /* 20D398 has replaced idle or turn with 7000 and cleared 400.
+  * The 23E784 seek still owns the original empty SEQ track. */
+ if(!flags&&status==0x08000000u&&
+    (arena_motion_sample(m,p,0x98,10,0,0)||arena_motion_sample(m,p,0xb0,10,0,0)))return 1;
  if(m->blend_frames==10)return !(flags&~0x8d0u)&&(status&~0x400u)==0x08000000u&&
     (md0_attack_sample(m,p,0,1,flags)||md0_grab_windup(m,p));
  if(status!=0x08000000u)return 0;
@@ -8070,9 +8074,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int standing_kick=triangle&&dependency==0x227&&!p[0x2f4]&&
         enemy->motion.motion.blend_frames==10&&number(p+0x17cc)<=0&&
         enemy->motion.motion.original_call.release_previous&&r105_interrupted_sample(enemy,1);
+    /* 211F1C and 2120E8 can still be active when the kick lands.
+     * The issued sample above authenticates each idle/turn or attack. */
+    const uint32_t interrupted_action=word(p+0x2f4);
     const int second_attack=r105_second_rank&&standing_kick&&!(kick_flags&0x2cu)&&
-        (word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u||word(p+0x2f4)==0x14b00u||
-         word(p+0x2f4)==0x1500u||word(p+0x2f4)==0x1600u)&&pre_hit_hp>kick_power;
+        (interrupted_action==0x10000u||interrupted_action==0x30000u||
+         interrupted_action==0x1500u||interrupted_action==0x1600u||
+         interrupted_action==0x11500u||interrupted_action==0x11600u||
+         interrupted_action==0x14b00u)&&pre_hit_hp>kick_power;
     const int interrupted_kick=triangle&&dependency==0x227&&(rank==1||rise_kick||second_attack||(r105_second_rank&&turning_kick))&&
         gh_enemy_entry_has_exchange_item(&enemy->entry)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)&&
