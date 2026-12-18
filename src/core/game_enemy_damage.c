@@ -2102,28 +2102,32 @@ static int street_active_short_kick(const gh_actor_motion *m,const uint8_t *p)
     arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,0xdc2);
 }
 
-/* 21FD50 keeps 4CC bound to the exchanged pickup through both
- * Give windows. At the POST pass the completed hit still owns C1. */
-static int room363_first_combo(const gh_actor_model *model,int post)
+/* 21FD50 and 233738 both leave the issued row bound to the pickup
+ * until 253DE8. Only SEQ100 can amplify the original Give12. */
+static int room363_amplified_swing(const gh_actor_model *model,int post)
 {
  if(!model||!model->root.bytes||model->root.size<0x17ce||!model->motion_owner)return 0;
  const uint8_t *p=model->root.bytes;const unsigned flags=half(p+0x3ac);
- if(word(p+0x564)!=0x227||word(p+0x2f4)!=(post?0x701u:0x51600u)||
-    (flags!=0x900&&flags!=0x901)||word(p+0x16d4)!=0x08000000u||
+ const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
+ const int sweep=m->blend_frames==3;
+ if(word(p+0x564)!=0x227||word(p+0x2f4)!=(post?0x701u:sweep?0x14700u:0x51600u)||
+    (flags!=0x900&&flags!=0x901)||(word(p+0x16d4)&~0x400u)!=0x08000000u||
+    (!sweep&&(word(p+0x16d4)&0x400u)&&flags!=0x900)||
     (word(p+0x16d0)!=0x04200002u&&word(p+0x16d0)!=0x04200802u&&
      !(flags==0x901&&word(p+0x16d0)==0x04300002u))||
-    p[0x17c3]>1||!gh_registered_em27_room363_attack_motion(model))return 0;
- const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
- return e->b.init&&!e->b.init->heat[0x10]&&p==e->object.view.bytes&&
-    (!post||(word(p+0x17b4)==24&&half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
-       word(p+0x17ac)==half(p+0x54a)+24u))&&
-    registered_reaction_invocation(e,m,2)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    arena_motion_sample_flags(m,p,0x4cc,2,2u*p[0x17c3],3,flags);
+    p[0x17c3]>1||!gh_registered_em27_room363(model,NULL)||!gh_om363_issued_motion(model)||
+    !e->b.init||e->b.init->heat[0x10]||p!=e->object.view.bytes||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||!registered_reaction_invocation(e,m,2))return 0;
+ if(post&&(word(p+0x17b4)!=24||!half(p+0x54a)||word(p+0x17ac)>half(p+0x548)||
+    word(p+0x17ac)!=half(p+0x54a)+24u))return 0;
+ if(sweep)return arena_motion_sample_flags(m,p,0x4a4,3,m->flags,4,flags)||
+    arena_motion_sample_flags(m,p,0x474,3,m->flags,3,flags);
+ return arena_motion_sample_flags(m,p,0x4cc,2,m->flags,3,flags);
 }
 
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
- if(room363_first_combo(model,1))return 1;
+ if(room363_amplified_swing(model,1))return 1;
  /* 271D5C requests CORE 01 while the interrupted attack is still
   * bound. Check the retained 21A538/21FD50 before 24DA80 binds recoil. */
  if(gh_enemy_entry_model_is_r103_balcony(model)&&model->motion_owner){
@@ -2664,15 +2668,18 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
     if(state==0x10701&&(word(p+0x16d0)&~0x800u)==0x04201002u&&default_falling_sample(enemy,p))return 1;
     if(default_held_ground_sample(enemy,p))return 1;
  }
- if(kick&&!refunded&&(state==0x51600||state==0x701)&&room363_first_combo(model,state==0x701))return 1;
+ if(kick&&!refunded&&(state==0x51600||state==0x14700||state==0x701)&&
+    room363_amplified_swing(model,state==0x701))return 1;
  /* 21FD50's second swing clears the amplified mask at sample
   * 17. Give12 can hit through sample 49 before SEQ10 opens. */
  if(kick&&(state==0x71600||retained)&&word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&
     motion->flags==2u*p[0x17c3]&&gh_registered_em27_room363_attack_motion(model)&&
     owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(motion,p,0x4e0,2,motion->flags,3,0))return 1;
- if(kick&&(state==0x16c00||retained)&&(word(p+0x16d0)&~0x400u)==0x04200002&&
+ if(kick&&(state==0x16c00||state==0x10500||retained)&&(word(p+0x16d0)&~0x400u)==0x04200002&&
     word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&motion->flags==2u*p[0x17c3]&&
-    owned_reaction_invocation_flags(enemy,2)&&arena_motion_sample_flags(motion,p,0x3e4,10,motion->flags,0,0))return 1;
+    owned_reaction_invocation_flags(enemy,2)&&
+    ((state!=0x10500&&arena_motion_sample_flags(motion,p,0x3e4,10,motion->flags,0,0))||
+     (state!=0x16c00&&arena_motion_sample_flags(motion,p,0x454,10,motion->flags,0,0))))return 1;
  if(kick&&(state==0x10101||retained)&&(word(p+0x16d4)&~1u)==0x08000000&&
     word(p+0x17b4)==12&&p[0x17c3]<=1&&owned_reaction_invocation_flags(enemy,2)&&
     front_recoil_pair_flags(motion,p,0x2e0,half(p+0x3ac),2u*p[0x17c3]))return 1;
@@ -3812,14 +3819,14 @@ static int attached_exchange_kick(const gh_enemy_actor *enemy,const uint8_t *p)
     if(state!=0x10701&&state!=0x701&&state!=0x1401)return 0;
     break;
  case 0x04200802:
-    if(state!=0x51600&&state!=0x701&&state!=0x10101&&state!=0x101&&state!=0x31600)return 0;
+    if(state!=0x51600&&state!=0x14700&&state!=0x701&&state!=0x10101&&state!=0x101&&state!=0x31600)return 0;
     break;
  case 0x04300002:
-    if(half(p+0x3ac)!=0x901||(state!=0x51600&&state!=0x701))return 0;
+    if(half(p+0x3ac)!=0x901||(state!=0x51600&&state!=0x14700&&state!=0x701))return 0;
     break;
  case 0x04200402:
-    if((state!=0x16c00&&state!=0x101)||
-       !arena_motion_sample_flags(&enemy->motion.motion,p,0x3e4,10,2u*p[0x17c3],0,0))return 0;
+    if(state!=0x16c00&&state!=0x10500&&state!=0x101)return 0;
+    if(enemy->motion.motion.blend_frames!=10)return 0;
     break;
  default:return 0;
  }
@@ -8478,7 +8485,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         r102_exchange_approach(enemy,p,body,player);
     const int card_triangle=(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
         (rank==2||(rank==3&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x71600||
-         word(p+0x2f4)==0x14700||word(p+0x2f4)==0x51600||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01||
+         word(p+0x2f4)==0x10500||word(p+0x2f4)==0x14700||word(p+0x2f4)==0x51600||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01||
          word(p+0x2f4)==0x10101)))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
          balcony_heat_kick||

@@ -26,13 +26,13 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   {0x474,21,0x800,0},{0x4a4,11,0x800,0},{0x2e0,46,0x10,0},{0x2e8,49,0x10,0},
   {0x474,60,0,0},{0x4a4,53,0x10,0},{0x4c0,8,0,2},{0x4c0,8,0,2},
   {0x4e0,49,0,3},{0x3e4,83,0,2},{0x474,60,0,3},{0x4a4,22,0,3},{0x4c0,8,0,3},
-  {0x2e8,2,0,3},{0x2e0,1,0,3},{0x4a4,3,0x800,3},{0x474,21,0x800,3}};
+  {0x2e8,2,0,3},{0x2e0,1,0,3},{0x4a4,3,0x800,3},{0x474,21,0x800,3},{0x454,8,0,3}};
  /* The TXE actor retains the opening 4C0 row during 20D398. Check
   * each 23EE04 exit on its own real PL00 collision ledger. */
  for(unsigned i=exchanged?6:0;i<(exchanged?sizeof(samples)/sizeof(*samples):6);i++)for(unsigned refund=exchanged;refund<((i==2||i==3)?4u:2u);refund++){
   const unsigned row=samples[i].row,swing=row==0x474||row==0x4a4;
   const unsigned strike=swing?0x14700:(row==0x2e0||row==0x2e8)?0x10101:
-     row==0x4e0?0x71600:row==0x3e4?0x16c00:0x31600;
+     row==0x4e0?0x71600:row==0x3e4?0x16c00:row==0x454?0x10500:0x31600;
   const unsigned rank=exchanged?samples[i].exchange_rank:refund==1||refund==2?2:1;
   memcpy(save+0x1c,&(uint16_t){rank==3?2000:1000},2);
   memcpy(a,backup,entry->object.view.size);*m=old;memset(init->heat,0,sizeof(init->heat));
@@ -41,7 +41,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   memcpy(a+0x16c4,&(uint32_t){8},4);a[0x17b9]=a[0x17ba]=a[0x17bb]=a[0x17bc]=a[0x17bd]=1;
   if(exchanged){
     memcpy(a+0x2f4,&strike,4);
-    memcpy(a+0x16d0,&(uint32_t){row==0x3e4?0x04200402:0x04200002},4);
+    memcpy(a+0x16d0,&(uint32_t){row==0x3e4||row==0x454?0x04200402:0x04200002},4);
     memcpy(a+0x16d4,&(uint32_t){row==0x4c0||samples[i].flags==0x800?0x08000400:0x08000000},4);
     a[0x17b9]=a[0x17ba]=a[0x17bc]=a[0x17bd]=2;
     memset(a+0x16e8,0,8);
@@ -52,7 +52,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   memcpy(a+0x17ac,&(uint32_t){74},4);memcpy(a+0x17b4,&(uint32_t){12},4);
   gh_actor_motion_call start={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,m,&m->b,word(r.bytes+row),word(r.bytes+row+4),
-    0,row==0x3e4?10:row==0x4c0?5:swing?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&start));
+    0,row==0x3e4||row==0x454?10:row==0x4c0?5:swing?3:2,0,1)&&!gh_actor_motion_call_step_002a8578(&start));
   memcpy(a+0x2f4,&(uint32_t){exchanged?strike:swing?0x14700:0x10101},4);
   memcpy(a+0x430,&(float){samples[i].time},4);memcpy(a+0x444,&rate,4);memcpy(a+0x3a8,&rate,4);
   uint32_t pc=0,draw=0;int ended=0;
@@ -151,9 +151,9 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
     word(a+0x2f4)==((i&1)?0x4700:0x1600)&&death_half(a+0x17ca)==30&&
     (exchanged?gh_enemy_timers_room_weapon(&enemy->timers)==weapon:gh_enemy_room363_attached(enemy))&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
- /* Interrupt 21FD50 on the same registered room weapon and PL00
+ /* Interrupt 21FD50 or 233738 on the registered room weapon and PL00
   * collision. Follow the actual Take, stun, impact and 253E6C draw. */
- if(exchanged)for(unsigned i=0;i<3;i++){
+ if(exchanged)for(unsigned i=0;i<6;i++){
   const unsigned rank=i?3:2;
   *m=old;memcpy(a,backup,entry->object.view.size);
   memset(init->heat,0,sizeof(init->heat));memset(a+0x54c,0,4);
@@ -165,14 +165,30 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   a[0x17bf]=a[0x17c1]=a[0x17c3]=0;memset(a+0x17ca,0,2);memset(a+0x770,0,4);
   memset(a+0x1734,0,4);memset(a+0x1740,0,4);memset(a+0x17cc,0,4);memset(a+0x5b4,0,8);
   memcpy(a+0x760,&(float){.25f},4);memcpy(a+0x5a8,&rate,4);
-  const float sample=!i?20:i==1?18:26;
+  const float sample=!i?20:i==1?18:i==2?26:i==3?16:i==4?32:1;
+  if(i==5){
+   memcpy(a+0x16d0,&(uint32_t){0x04200802},4);
+   memcpy(a+0x16d4,&(uint32_t){0x08000400},4);
+  }
+  if(i==3||i==4){
+   const unsigned row=i==3?0x4a4:0x474;
+   gh_actor_motion_call swing={0};
+   memcpy(a+0x2f4,&(uint32_t){0x14700},4);
+   memcpy(a+0x16d4,&(uint32_t){0x08000400},4);
+   memcpy(a+0x16d0,&(uint32_t){0x04200802},4);
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&swing,m,&m->b,word(r.bytes+row),word(r.bytes+row+4),
+     0,3,0,1)&&!gh_actor_motion_call_step_002a8578(&swing));
+  }
   if(i==2)memcpy(a+0x16d0,&(uint32_t){0x04300002},4);
   memcpy(a+0x430,&sample,4);memcpy(a+0x444,&rate,4);memcpy(a+0x3a8,&rate,4);
   uint32_t pc=0,draw;int ended=0;
+  em27_armed_sound sound={0};
+  if(i==5){m->b.sound=em27_armed_record_sound;m->b.sound_context=&sound;}
   m->sequence_held_weapon=&weapon->view;
   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
     !ended&&m->sequence_time==sample&&death_half(a+0x3ac)==(i==2?0x901:0x900));
   m->sequence_held_weapon=NULL;
+  if(i==5)CHECK(sound.calls==2&&sound.swing113==1);
   gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;
   gh_enemy202_hit_call hit={0};
   weapon->resource.source.generation++;

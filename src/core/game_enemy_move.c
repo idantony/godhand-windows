@@ -13771,7 +13771,7 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
             if(bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))
                 return completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&completed_interval_sample(m,p,1);
             if(half(p+0x3ac))return 0;
-            if(bound_recovery_row(s,0x3e4))return rank==2&&
+            if(bound_recovery_row(s,0x454)||(rank==2&&bound_recovery_row(s,0x3e4)))return
                 completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&completed_interval_sample(m,p,0);
             return bound_recovery_row(s,0x4e0)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
                 completed_interval_sample(m,p,3);
