@@ -479,6 +479,56 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
     !word(p+0x16e8)&&word(p+0x16ec)==300&&voice.calls==5&&word(p+0x548)>>16==28);
   C(!gh_enemy202_hit_0020a178(&contact,enemy,&player,level,&pc)&&voice.calls==5&&word(p+0x548)>>16==28);
  }
+ /* 20BBB0 observes four remaining HP on the 9D0 recoil. The ABC
+  * landing later selects the second em20 model once at rank five. */
+ if(md2){
+  memcpy(p,saved,actor->view.size);init->random=expected=before;
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x570,0xffff);put(p+0x2f4,0x10101);p[0x17c3]=0;
+  gh_actor_motion_call recoil={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&recoil,m,&mb,word(r.bytes+0x9d0),
+    word(r.bytes+0x9d4),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&recoil)&&recoil.complete);
+  put(p+0x548,4u<<16|148u);put(p+0x17ac,16);put(p+0x17b4,12);
+  put(p+0x16d0,0x04200a02);put(p+0x16d4,0x08000000);put(p+0x54c,0);
+  put(p+0x16e8,0);put(p+0x16ec,200);put(p+0x1740,0);put(p+0x1734,0);put(p+0x17cc,0);
+  p[0x17bc]=0;p[0x17bd]=1;put(p+0x3ac,0);put(p+0x41c,0x40000000);put(p+0x430,0x40400000);
+  m->sequence_time=2;m->sequence_window=1;m->step_dt=1;
+  gh_enemy202_hit_call kick={0};voice=(stamp9_6b_sound_probe){0};
+  int rc=gh_enemy202_hit_0020a178(&kick,enemy,&player,5,&pc);
+  if(rc)fprintf(stderr,"LAST_KICK pc%X phase%u status%d\n",pc,kick.phase,rc);
+  C(!rc&&kick.phase==5&&kick.reacted&&word(p+0x548)>>16==0&&word(p+0x17ac)==4&&
+    word(p+0x17b4)==12&&word(p+0x2f4)==0x701&&!memcmp(&init->random,&expected,sizeof(expected)));
+  C(!gh_enemy202_hit_0020a178(&kick,enemy,&player,5,&pc)&&word(p+0x17ac)==4);
+  gh_actor_motion_call fall={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&mb,word(r.bytes+0xabc),
+    word(r.bytes+0xac0),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+  m->sequence_time=35;m->sequence_window=1;m->step_dt=1;
+  put(p+0x41c,0x420c0000);put(p+0x430,0x42100000);put(p+0x3ac,0x218);
+  put(p+0x2f4,0x10701);put(p+0x16d0,0x04201202);put(p+0x16ec,0);
+  uint8_t *score=enemy->entry.b.save.bytes+0x1c;const uint32_t score_before=word(score);
+  const uint8_t wait=init->enemies[0x53e];init->enemies[0x53e]=0;
+  memcpy(score,&(uint16_t){4000},2);
+  gh_enemy202_move landing={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x253de8,.state1_phase=13};
+  for(unsigned fault=0;fault<3;fault++){
+   gh_enemy202_move bad=landing;
+   if(!fault)put(p+0x17ac,13);
+   if(fault==1)put(p+0x560,0);
+   if(fault==2)m->original_call.release_previous=0;
+   C(gh_enemy202_move_00208be0(&bad,enemy,&player,elf,elf_bytes)&&
+     !init->enemies[0x53e]&&!memcmp(&expected,&init->random,sizeof(expected)));
+   put(p+0x17ac,4);put(p+0x560,0x3e3);m->original_call.release_previous=1;
+  }
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  for(unsigned retry=0;retry<2;retry++){
+   rc=gh_enemy202_move_00208be0(&landing,enemy,&player,elf,elf_bytes);
+   if(landing.frontier!=0x2905d0)fprintf(stderr,"LAST_FALL pc%X phase%u rc%d\n",landing.frontier,landing.state1_phase,rc);
+   C(rc&&landing.frontier==0x2905d0&&landing.transform_submit_stage==1&&
+     landing.pending_transform_resource==0x220&&landing.death_transform_request.object_kind==0x220&&
+     landing.death_transform_request.dependency_kind==0x221&&landing.death_transform_request.flags==0x02000000&&
+     init->enemies[0x53e]==7&&word(p+0x560)==0x3e3&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  put(score,score_before);init->enemies[0x53e]=wait;
+ }
  /* The upstairs carrier is braced before the first SEQ800 frame. A
   * failed validation after the debit must not spend another twelve HP. */
  if(md2)for(unsigned late=0;late<=1;late++){

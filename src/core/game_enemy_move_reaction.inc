@@ -1935,6 +1935,17 @@ static int md2_exhaustion_landed(const gh_enemy202_move *s,const uint8_t *p)
         gh_actor_motion_bound_md2_exhaustion(s->runtime.motion);
 }
 
+/* 254308 and 250770 reach the same 25FE30 decision. The original
+ * Take has expired by the 253DE8 landing marker. Use its own ABC. */
+static int carrier_landed(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->pending_ai_pc==0x253de8&&word(p+0x2f4)==0x10701u&&
+        !half(p+0x54a)&&word(p+0x17ac)>0&&word(p+0x17ac)<=12&&word(p+0x17b4)==12&&
+        (half(p+0x3ac)&0x10u)&&registered_md2_knockdown(s,p)&&
+        gh_enemy_entry_model_is_r101_md2_carrier(s->runtime.motion->b.model)&&
+        completed_registered_motion_call(s,0,5,0)&&completed_fall_sample(s->runtime.motion,p);
+}
+
 static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *p,
     uint32_t caller_flags,int *original_return)
 {
@@ -1951,6 +1962,7 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         const int md2=word(p+0x564)==0x20a&&caller_flags==0x01000000&&
             entry->b.work&&!half(p+0x54a)&&
             (((entry->b.work->room==0x105||entry->b.work->room==0x101)&&md2_exhaustion_landed(s,p))||
+             carrier_landed(s,p)||
              (entry->b.work->room==0x105&&s->pending_ai_pc==0x253de8&&p[0x2f6]==1&&
               registered_md2_knockdown(s,p)&&completed_registered_motion_call(s,0,5,0)));
         if(!s->enemy||entry!=&s->enemy->entry||!manager||!entry->b.work||
@@ -1979,7 +1991,8 @@ static gh_actor_motion_status registered_transform(gh_enemy202_move *s,uint8_t *
         /* 26004C consumes one draw. 2600E0..260108 replaces the random
          * kind with 220 for rooms 101..105 below rank 5. */
         const unsigned rank=heat_category(s);
-        const int top=rank==5&&entry->b.work->room==0x101&&md2_exhaustion_landed(s,p);
+        const int top=rank==5&&entry->b.work->room==0x101&&
+            (md2_exhaustion_landed(s,p)||carrier_landed(s,p));
         if(entry->b.work->room<0x101||entry->b.work->room>0x105||(rank!=1&&rank!=2&&rank!=3&&!top))
             return stop(s,0x260014,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t flags=caller_flags;

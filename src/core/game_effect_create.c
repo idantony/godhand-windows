@@ -5645,7 +5645,8 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int attack=(((attack_profile&0xffffu)==0x58&&
     (r103_em0a_slide_rows(attack_profile>>16)||r103_pincer_effect_rows(attack_profile>>16)))||
     child==9||child==0x12||child==0x1a||child==0x20||
-    attack_profile==0x00500058u||attack_profile==0x00140058u||(!child&&(attack_profile==0x001d0058u||attack_profile==0x00290058u)))&&gh_effect_em00_attack_emitter_is_bound(&source);
+    attack_profile==0x00500058u||attack_profile==0x00140058u||(!child&&(attack_profile==0x001d0058u||
+    attack_profile==0x00260058u||attack_profile==0x00290058u)))&&gh_effect_em00_attack_emitter_is_bound(&source);
  const int knock=(r[0x133]==0||r[0x133]==9||
     (r[0x133]==0x1a&&(((r[0xbe]==25||r[0xbe]==21)&&attack_profile==0x002f0058u)||
      (r[0xbe]==25&&attack_profile==0x00300058u)||

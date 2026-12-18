@@ -5,7 +5,8 @@
 int gh_enemy220_transform_request(const gh_enemy_request *r,uint16_t room)
 {
     return r&&r->object_kind==0x220&&r->entry_number==0xff&&!r->appearance&&!r->dependency_flags&&
-        (r->dependency_kind==0x220||(r->dependency_kind==0x221&&room==0x101&&r->flags==0x01000000u));
+        (r->dependency_kind==0x220||(r->dependency_kind==0x221&&room==0x101&&
+         (r->flags==0x01000000u||r->flags==0x02000000u)));
 }
 
 /* The matched 213EA8 dependency switch returns adjacent motion and sequence words. */

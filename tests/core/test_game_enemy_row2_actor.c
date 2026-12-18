@@ -97,6 +97,9 @@ int main(int argc,char **argv)
             CHECK(!gh_enemy_bundle_find(em20,length,"TM3",occurrence,&tm3)&&tm3.offset==tm3_offsets[alt]);
         }
         CHECK(!gh_enemy220_transform_request(&transform,0x100));
+        transform.flags=0x03000000;CHECK(!gh_enemy220_transform_request(&transform,0x101));
+        transform.flags=0x02000000;CHECK(gh_enemy220_transform_request(&transform,0x101));
+        CHECK(!gh_enemy220_transform_request(&transform,0x105));
         transform.entry_number=20;CHECK(!gh_enemy220_transform_request(&transform,0x101));
         transform.entry_number=0xff;transform.flags=0;CHECK(!gh_enemy220_transform_request(&transform,0x101));
         transform.flags=0x01000000;transform.dependency_flags=1;CHECK(!gh_enemy220_transform_request(&transform,0x101));

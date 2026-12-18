@@ -10196,7 +10196,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         /* 431664 -> 20BBB0 does not probe rank on a depleted target.
          * The second kick can arrive on either 24DD3C front recoil,
          * including a frame where the turn bit has not cleared. */
-        const int md2_final_kick=rank==2&&effect==0x12&&md2_ordinary_lethal&&
+        const int carrier_final=rank==5&&word(p+0x16d0)==0x04200a02u&&word(p+0x16d4)==0x08000000u&&
+            gh_enemy_entry_model_is_r101_md2_carrier(&enemy->entry.initialize.model.model);
+        const int md2_final_kick=(rank==2||carrier_final)&&effect==0x12&&md2_ordinary_lethal&&
             (md2_attack_lethal||(word(p+0x2f4)==0x10101u&&owned_reaction_invocation(enemy)&&
              current_md2->sequence_time>=0&&current_md2->sequence_time<current_md2->motion.frames&&
              !p[0x17c3]&&md2_front_recoil_sample(current_md2,p)));

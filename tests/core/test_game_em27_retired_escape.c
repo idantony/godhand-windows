@@ -1326,6 +1326,11 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  r101_em00_fall_take(owner,&b,elf,elfBytes);
  check_em27_default_entry(owner,&room,init,&work,elf,elfBytes,effects);
  check_north_timed_strike(owner,&room,init,&work,elf,elfBytes,20);
+ /* Re-register em20 in this room epoch for the rank-five landing. */
+ size_t devil_size=0;C(!devil);
+ devil=load(disc,"em/em20.dat",&devil_size);
+ C(devil&&!gh_game_objects_add_pinned_001fece0(objects,0x220,devil,devil_size,&added)&&added&&
+   !gh_game_objects_set_file_extent(objects,0x220,devil,devil_size));
  check_north_timed_strike(owner,&room,init,&work,elf,elfBytes,7);
  check_r101_gate_guard(owner,&room,init,&work,elf,elfBytes,10,effects);
  check_r101_gate_guard(owner,&room,init,&work,elf,elfBytes,11,effects);
