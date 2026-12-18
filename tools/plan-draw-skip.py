@@ -20,8 +20,8 @@ def add_display_read(reads, row, current):
         raise ValueError('invalid display read')
     tick, mask = row.get('tick'), row.get('mask')
     if (type(tick) is not int or tick <= 0 or tick != current or tick in reads
-            or type(mask) is not int or mask not in (1, 2, 3)):
-        raise ValueError('display read must identify the current tick and geometry source once')
+            or type(mask) is not int or not 1 <= mask <= 7):
+        raise ValueError('display read must identify the current tick and source mask once')
     reads[tick] = mask
 
 

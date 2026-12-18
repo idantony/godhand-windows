@@ -99,13 +99,13 @@ class DrawPlanTests(unittest.TestCase):
     def test_display_reads_bridge_retained_ranges(self):
         result = planner.plan(self.states(), 800, 950, 1000,
                               retain_draw_intervals=['820:830', '835:860'],
-                              display_reads={t: 3 for t in range(831, 836)})
+                              display_reads={t: 7 for t in range(831, 836)})
         self.assertEqual(result['retained_draw_ranges'], [[820, 860]])
         self.assertEqual(result['skip_draw_intervals'], ['800:820', '860:950'])
 
     def test_display_read_is_bound_to_its_state(self):
         for row in ([], {}, dict(tick=801, mask=1), dict(tick=True, mask=2),
-                    dict(tick=800, mask=True), dict(tick=800, mask=4)):
+                    dict(tick=800, mask=True), dict(tick=800, mask=8)):
             with self.subTest(row=row), self.assertRaisesRegex(ValueError, 'display read'):
                 planner.add_display_read({}, row, 800)
         with self.assertRaisesRegex(ValueError, 'display read'):
@@ -121,7 +121,7 @@ class DrawPlanTests(unittest.TestCase):
             (root/'verification.json').write_text(json.dumps(report))
             self.assertEqual(planner.from_case(root,800,950)['skip_draw_intervals'], ['800:950'])
             trace.write_text(''.join('QA_NATIVE_STATE '+json.dumps(r)+'\n' +
-                ('QA_DISPLAY_BASE0 '+json.dumps(dict(tick=t, mask=2))+'\n' if t==950 else '')
+                ('QA_DISPLAY_BASE0 '+json.dumps(dict(tick=t, mask=4))+'\n' if t==950 else '')
                 for t,r in states.items()))
             report['trace_sha256'] = planner.digest(trace)
             (root/'verification.json').write_text(json.dumps(report))

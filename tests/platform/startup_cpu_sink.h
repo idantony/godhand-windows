@@ -67,7 +67,7 @@ __typeof__(&waveOutRestart) __imp_waveOutRestart=sink_device;
 
 typedef struct {
  unsigned world,actor,shadow,effects,ui,movie;
- unsigned display_read_mask; /* current tick, static=1, actor=2 */
+ unsigned display_read_mask; /* current tick, static=1, actor=2, effect=4 */
  unsigned render_warm_resets;uint32_t last_reset_parity;
  const gh_screen_textures *screen_textures;unsigned display_initializations;
 } fixture_sink;
@@ -122,7 +122,11 @@ static gh_actor_model_status actor(void *p,const gh_actor_draw_command *command,
 static gh_actor_model_status shadow(void *p,const gh_shadow_group *command,uint32_t *frontier)
 {(void)frontier;fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(command);f->shadow++;return GH_ACTOR_MODEL_OK;}
 static gh_effect_status effect(void *p,const gh_effect_trans_packet *packet)
-{fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(packet);f->effects++;return GH_EFFECT_OK;}
+{
+ fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(packet);
+ if(packet->source==GH_EFFECT_SURFACE_DISPLAY_BASE0)f->display_read_mask|=4;
+ f->effects++;return GH_EFFECT_OK;
+}
 static gh_id_error save_map_draw(void *p,const gh_id_base *base,const gh_id_draw_job *job,
  const gh_packed_message_state *packed,uint16_t chapter,uint32_t *frontier)
 {
