@@ -1146,6 +1146,29 @@ class StreetGateEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             check()
 
+    def test_six_defeats_ending_with_pickup_owner_start_split_immediately(self):
+        credits = [dict(stamp=s, credited=i+1, first_absent=i+2)
+                   for i, s in enumerate([11, 16, 2, 8, 3, 4])]
+
+        def check():
+            return CHECK.check_street_gate(self.events, self.room, self.actors, self.pads,
+                                           credits, 72, pickup=True)
+
+        with self.assertRaises(ValueError):
+            check()
+        for event in self.events[7:]:
+            if event["event"] != "gate_end":
+                event["frame_clock"] -= 1
+        self.assertEqual(check()["panels_complete"], 70)
+        for row, key, bad in [(credits[-1], "stamp", 23), (credits[-1], "first_absent", 20),
+                              (self.pads[13], "offset", 0), (self.events[8], "changed_triangles", 0)]:
+            with self.subTest(key=key):
+                good = row[key]
+                row[key] = bad
+                with self.assertRaises(ValueError):
+                    check()
+                row[key] = good
+
     def test_completed_gate_requires_both_tasks_and_every_panel_step(self):
         self.assertEqual(self.check()["panels_complete"], 71)
         for i, key, value in [(0, "defeated", 5), (0, "player_state", 0x10900), (2, "actor_present", 0), (8, "changed_triangles", 0),

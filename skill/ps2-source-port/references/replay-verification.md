@@ -14,6 +14,21 @@ different rank. Verify the recorded motion, side, interval and owner on
 resume. Check the zero-HP tail after the hit record has expired as well as
 the initial transition while its source is still available.
 
+## Verify an interrupted attachment
+
+An attack may end after the character drops its weapon. Capture the
+actor, selector, object handle, resource generation and emitter serial
+when the effect starts. Check an attached attack and a release while
+its child particles still exist. Confirm that the old trail drains
+once, that a new trail requires a valid attachment and that a reused
+handle, changed source or stale serial fails before changing state.
+
+During a long replay keep full input and sound schedules. For quick
+experiments restrict detailed actor logging to the last few seconds.
+Run the successful prefix again with complete observations, then
+repeat from normal startup. Compare damage, recovery draws, room
+credits and roster removals on the same clock before promoting it.
+
 ## Match input samples during an event
 
 Track the game clock, player update counter and sample offset separately.

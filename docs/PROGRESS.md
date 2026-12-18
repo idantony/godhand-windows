@@ -6,6 +6,60 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="opening-replay"></a>
+## R102 gate with 41 HP / 剩余 41 点生命打开 R102 大门
+
+**Windows CPU.** The `fc6ee62a` run started New Game with an empty
+card slot, cleared R105 and selected Continue in R002. It reached R102
+at tick 36,742. After the sixth defeat the room disabled gate collision
+and added five actors at tick 43,336. The player clock held for 44 updates
+while the game kept reading inputs. The two panels moved apart for 50
+steps and finished at 43,386. The run ended at 43,518 with 41 HP.
+
+| R102 stamp / 编号 | Zero HP / 生命归零 | Room credit / 房间计数 | First absent / 首次离场 |
+| ---: | ---: | ---: | ---: |
+| 11 | 38,427 | 38,523 | 38,556 |
+| 16 | 39,614 | 39,697 | 39,739 |
+| 2 | 40,156 | 40,250 | 40,292 |
+| 8 | 41,018 | 41,114 | 41,156 |
+| 3 | 41,677 | 41,773 | 41,815 |
+| 4 | 42,934 | 43,020 | 43,062 |
+
+The full run consumed 5,735 R102 input samples and matched 53 sound
+waits. Clock and handle alignment with the short diagnostic matched
+5,370 states and 43,491 enemy records, excluding the diagnostic card
+state. All 446 native tests passed and 11 Windows targets built.
+The route exercises the interrupted plank swing, dropped weapon trail,
+midair recovery and the direct money drop.
+
+**Windows graphics.** The muted Direct3D 11 replay on `456b033e` and
+its paired CPU reference reached the first five removals and ended at
+tick 42,570 with 41 HP. The final frame shows the suplex prompt and the
+plank still in the opponent's hand. The renderer presented 42,416 scene
+frames and 90 movie frames and submitted 37,937,953 world packets.
+The comparison covered 21,837 opening updates, 10,889 later input
+samples, nine menu changes and 53 sound waits. All 118 world and
+composite pairs passed integrity checks. This graphics run stops before
+the gate. Visual parity, listening tests and save persistence remain open.
+
+**Windows CPU。** `fc6ee62a` 从空卡槽开始新游戏，打通 R105，在 R002
+选择“继续”，第 36,742 次更新进入 R102。上表记录六名敌人生命归零、房间
+计数和离场的时刻。第 43,336 次更新，大门碰撞解除，五个角色生成。玩家
+动作计时暂停了 44 次更新，期间游戏仍继续读取输入。两扇门连续移动 50 步，
+第 43,386 次更新完成开启。回放到第 43,518 次更新时，玩家还剩 41 点生命。
+
+程序读取了 5,735 次 R102 输入，匹配全部 53 次声音等待。对齐时钟和对象
+编号并排除短回放的卡槽状态后，5,370 条状态和 43,491 条敌人记录均相符。
+446 项原生测试全部通过，11 个 Windows 目标均构建成功。这条路线覆盖了
+持木板攻击被打断、武器脱手后的轨迹、空中受身和直接掉落钱袋。
+
+**Windows 画面。** `456b033e` 的 Direct3D 11 静音回放及配对 CPU 记录
+验证到第五名敌人离场，第 42,570 次更新结束时剩余 41 点生命。最后一帧
+出现摔投提示，对手仍手持木板。程序呈现了 42,416 帧场景和 90 帧过场
+视频，提交了 37,937,953 个场景绘制包。两端核对了开局 21,837 次更新、
+后续 10,889 次输入采样、9 次菜单变化和 53 次声音等待。118 对场景图和
+合成图均通过文件校验。这次显卡回放尚未到达大门。画面对照、实际听感和
+存读档仍需单独验证。
+
 ## R102 with 21 HP / 带着 21 点生命进入 R102
 
 Two runs started New Game with an empty card slot, cleared R105 and

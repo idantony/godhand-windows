@@ -2,6 +2,110 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-18",
+    "native_receipt_created_utc": "2026-12-18T06:13:34.016692+00:00",
+    "full_verification_source": "fc6ee62a8644fc1754fc2a364bf3dd3804264eec",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "New Game through Continue in R002. The device run and its paired CPU reference stop before the sixth R102 defeat. A later CPU build extends the same route.",
+    "continuous_d3d11": {
+      "source": "456b033ef1a1719cb85cd49a20d0a9e3d2704b32",
+      "ticks": 42570,
+      "scene_frames_presented": 42416,
+      "movie_frames_presented": 90,
+      "world_packets_submitted": 37937953,
+      "r100_compared_updates": 21837,
+      "later_input_samples": 10889,
+      "menu_changes": 9,
+      "matched_audio_waits": 53,
+      "verified_capture_pairs": 118,
+      "last_input_hp": 41,
+      "paired_cpu_r102_retired_stamps": [
+        11,
+        16,
+        2,
+        8,
+        3
+      ],
+      "room": "0102",
+      "frontier": "00000000",
+      "muted": true
+    },
+    "longer_cpu": {
+      "source": "fc6ee62a8644fc1754fc2a364bf3dd3804264eec",
+      "ticks": 43518,
+      "room": "0102",
+      "frontier": "00000000",
+      "menu_selection": "Continue",
+      "r102_entry_tick": 36742,
+      "r102_input_samples": 5735,
+      "matched_audio_waits": 53,
+      "matched_diagnostic_states": 5370,
+      "matched_diagnostic_enemy_records": 43491,
+      "ending_hp": 41,
+      "r102_retirements": [
+        {
+          "stamp": 11,
+          "zero_hp": 38427,
+          "credit": 38523,
+          "first_absent": 38556
+        },
+        {
+          "stamp": 16,
+          "zero_hp": 39614,
+          "credit": 39697,
+          "first_absent": 39739
+        },
+        {
+          "stamp": 2,
+          "zero_hp": 40156,
+          "credit": 40250,
+          "first_absent": 40292
+        },
+        {
+          "stamp": 8,
+          "zero_hp": 41018,
+          "credit": 41114,
+          "first_absent": 41156
+        },
+        {
+          "stamp": 3,
+          "zero_hp": 41677,
+          "credit": 41773,
+          "first_absent": 41815
+        },
+        {
+          "stamp": 4,
+          "zero_hp": 42934,
+          "credit": 43020,
+          "first_absent": 43062
+        }
+      ],
+      "r102_gate": {
+        "trigger": 43336,
+        "panels_complete": 43386,
+        "spawned": [
+          25,
+          26,
+          10,
+          19,
+          63
+        ],
+        "held_updates": 44
+      }
+    },
+    "remaining": [
+      "Follow the 41 HP route from the newly opened gate into the next encounter.",
+      "Verify later device frames, sound playback and save persistence separately."
+    ]
+  },
+  "milestone_cf3e5299": {
+    "date": "2026-12-18",
     "native_receipt_created_utc": "2026-12-18T04:18:03.908767+00:00",
     "full_verification_source": "cf3e52995ad27414c0441190bda15d2e272274d2",
     "native_tests_passed": 446,

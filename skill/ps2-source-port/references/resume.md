@@ -1,5 +1,38 @@
 # God Hand — active native source-port checkpoint
 
+## R102 gate with six credits and 41 HP, 2026-12-18
+
+Use .work/verification/arena-dec15. Source2698 at fc6ee62a passed
+446 tests and 11 Windows targets. Check milestone2698.json and windows2698.
+The same revision built source2693 and cpu2693. From room-controls
+run street_compare_v3.py 2694 11 16 2 8 3 4 for the earlier stop,
+then street_gate_compare.py 2706 11 16 2 8 3 4 for the gate.
+Keep fixture-sx2690 and fixture-sx2703 with their respective receipts.
+
+The gate starts at 43,336. The actor clock holds for 44 updates while
+input offsets run through 44. Stamp 4 is gone before the trigger.
+Use check_street_gate with pickup=True for this order. The panels start
+on the trigger tick and finish at 43,386. Keep the earlier stamp 23
+one-tick delay separate. Gate-2706 ends at 43,518 with 41 HP. Follow
+stamps 25 and 26 as they approach the player after the split.
+
+## Five R102 credits with a device replay, 2026-12-18
+
+Use .work/verification/arena-dec15. Source2623 at 456b033e produced
+cpu2623, gpu2623 and gate-2624 from fixture-sx2622. Recheck the retirements
+with room-controls/street_compare_v3.py 2624 11 16 2 8 3. Preserve
+observed-2625, live2625 and direct2625/paired-replay.json together.
+All 118 world and composite pairs passed integrity checks. The last
+presentation is scene 42,416 at tick 42,570 with 41 HP. Stamp 4 is alive.
+The gate is closed and this replay used an empty memory card slot.
+
+The full suite on source2675 at 0e10b88d passed 446 native tests and
+11 Windows targets. Check milestone2675.json and windows2675. After an
+amplified interruption track the OM363 hand, any existing swing emitter
+and the next actor motion separately. A second hit can reach zero HP
+before 20DA18 restores the saved value. Follow the original rank and
+timer paths and require the first absent roster after the room credit.
+
 ## Three R102 credits from New Game, 2026-12-18
 
 Use .work/verification/arena-dec15. Clean cf3e5299 is source2391,

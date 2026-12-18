@@ -394,7 +394,7 @@ def first_defeat(room, rosters, actors, start, stop):
     return result
 
 
-def check_street_gate(events, room, actors, samples, credits, stop, *, transformed=False):
+def check_street_gate(events, room, actors, samples, credits, stop, *, transformed=False, pickup=False):
     """New Game trace. The stage task finishes while the panels still move."""
     require(len(credits) == (7 if transformed else 6) and events and events[0]["event"] == "trigger",
             "missing gate trigger")
@@ -403,9 +403,12 @@ def check_street_gate(events, room, actors, samples, credits, stop, *, transform
                 credits[-1]["first_absent"] < events[0]["frame_clock"], "missing transformed gate credits")
     trigger = events[0]
     t = trigger["frame_clock"]
-    # The newly scheduled split runs in the same tick on the standing
-    # transformation route. The original six-opponent trace starts one tick later.
-    begin = t if transformed else t + 1
+    # The split runs immediately on both observed routes ending with
+    # stamp 4. The earlier stamp 23 route schedules it one tick later.
+    if pickup:
+        require(not transformed and [c["stamp"] for c in credits] == [11, 16, 2, 8, 3, 4]
+                and credits[-1]["first_absent"] < t, "missing pickup route credits")
+    begin = t if transformed or pickup else t + 1
     end = begin + 50
     state = trigger["player_state"]
     require(trigger["player15f4"] & 0x400 or (state & 0xff) == 0 and (state >> 8 & 0xff) < 4,
