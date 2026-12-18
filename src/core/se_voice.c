@@ -2044,9 +2044,25 @@ static const uint8_t *r100_em0a_slide_actor(const struct voice *v)
  return w(actor+0x214)==0x4479c8&&w(actor+0x16c4)==9?actor:NULL;
 }
 
-/* Both fixed local cues borrow the same authenticated rank1 slide SEQ.
- * Keep that origin while pending, or after a decoded voice detaches. */
-static int r102_slide_local_origin(const struct voice *v,int16_t bank,int16_t program)
+/* The upstairs guard can issue either rank sequence for the same slide. */
+static int north_slide_sequence(const gh_actor_model *model,const gh_sequence_sound_proof *o,unsigned program)
+{
+ const gh_actor_motion *m=model->motion_owner;
+ if(!gh_enemy_entry_model_is_r101_slide_owner(model)||model->root.bytes[0x17c3]||
+    !m||!m->bound||!m->complete||m->b.model!=model||m->b.resource!=o->resource||
+    m->start_frame_bits||m->flags||m->blend_frames!=10||
+    m->motion.offset!=w(o->resource+0x98c)||m->sequence_offset!=o->sequence_offset||
+    (o->sequence_offset!=w(o->resource+0x990)&&o->sequence_offset!=w(o->resource+0x994))||
+    h(m->pending_sound.sequence_record)!=(program==6?10:39))return 0;
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return c->complete&&c->release_previous&&c->model==model&&c->work==model->work&&
+    c->resource==o->resource&&c->resource_bytes==o->resource_bytes&&
+    c->motion_offset==m->motion.offset&&c->candidate_offset==o->sequence_offset&&
+    !c->start_frame_bits&&!c->flags&&c->blend_frames==10;
+}
+
+/* Preserve the authenticated cue through a retry or a detached voice. */
+static int em0a_slide_local_origin(const struct voice *v,int16_t bank,int16_t program)
 {
  return v->sequence_local_slide&&v->requested_bank==bank&&
     v->requested_program==program&&(program==6||program==0x18)&&
@@ -2180,7 +2196,7 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
     (!sample||(w(sample)==(program==0xa?0x19130u:0x1bfd0u)&&w(sample+4)==11025&&
       w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  if(((arena&&arena_state==0x1900&&arena[0x2f6]==1&&!arena[0x2f7])||west_slide||
-     r102_slide_local_origin(v,bank,program))&&
+     em0a_slide_local_origin(v,bank,program))&&
     em0a_actor_bank(v,bank)&&v->part_index==-1&&v->requested_program==0x18&&program==0x18)
   return h(p)==(unsigned)bank&&h(p+2)==0x18&&w(p+4)==0x02230010u&&
     w(p+8)==0x23c&&w(p+12)==0x00200000u&&
@@ -2189,7 +2205,7 @@ static int em0a_attack_voice_profile(const struct voice *v,int16_t bank,int16_t 
     (!sample||(w(sample)==0x1ea40u&&w(sample+4)==16000u&&
       w(sample+8)==0x5fcb80ffu&&!w(sample+12)));
  const uint8_t *actor=r102_em0a_voice_actor(v);
- const int gate_slide6=program==6&&r102_slide_local_origin(v,bank,program);
+ const int gate_slide6=program==6&&em0a_slide_local_origin(v,bank,program);
  /* Original EM02 row950/954 (SEQ318A00 frame2) retains the live EM0A bank.
   * Only the published charge owner may use its unchanged program6 sample. */
  const int gate_charge=actor&&v->requested_bank==bank&&v->requested_program==6&&program==6&&
@@ -6699,13 +6715,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   if(resolved_origin&&origin&&part==-1&&origin->source_bank==1&&
      origin->source_program==program&&(program==6||program==0x18)&&
      !origin->source_flags&&!origin->variations&&
-     origin->record_index==(program==6?0u:3u)&&r102_em0a_voice_actor(v)&&
-     w(model->root.bytes+0x2f4)==0x00011900u&&
+     origin->record_index==(program==6?0u:3u)&&
      gh_enemy_entry_model_is_registered(model)&&
+     w(model->root.bytes+0x2f4)==0x00011900u&&
      origin->resource==model->enemy_entry->resource.bytes&&
      origin->resource_bytes==model->enemy_entry->resource.file_extent&&
      origin->resource_bytes>=0x998&&
-     origin->sequence_offset==w(origin->resource+0x990)){
+     ((r102_em0a_voice_actor(v)&&origin->sequence_offset==w(origin->resource+0x990))||
+      north_slide_sequence(model,origin,program))){
    v->sequence_local_slide=1;v->sequence_resource=origin->resource;
   }
   /* Both registered partners use the same EM04 motion row and local SE bank. */

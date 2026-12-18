@@ -970,13 +970,14 @@ static void west_stamp8_square_front(const uint8_t *elf,size_t elf_bytes,
  puts("PASS stamp8 Square powers3/4/6 front: actual allocated MD0/EM02 2D0+2D8, native empty Take sourceNULL fallback, one selectionMT, start0 blend2 C1+voice retries, unchanged HP/flags/stun, phase1 no-reselect/valid firstsample/tail retry and23 owner/resource/power exclusions");
 }
 
-static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
- const uint8_t *resource,size_t resource_bytes,const gh_bundle *room)
+static void placed_md2_slide(const uint8_t *elf,size_t elf_bytes,
+ const uint8_t *resource,size_t resource_bytes,const gh_bundle *room,int north)
 {
  gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
  C(!gh_game_room_pools_initialize_002a5d80(&pools,room,heap));
  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_init_state *init=calloc(1,sizeof(*init));C(enemy&&init);
- gh_boot_work work={.room=0x100};uint32_t fog=0;
+ const unsigned room_id=north?0x101:0x100;
+ gh_boot_work work={.room=room_id};uint32_t fog=0;
  uint8_t player_bytes[0x640]={0},save_bytes[GH_CORE_SAVE_BYTES]={0},scenario=0,serial=0;
  gh_game_init_state_initialize(init);C(!gh_game_enemy_reset_00290230(init));
  gh_stage_slots global_slots={0},room_slots={0};gh_game_objects *global,*objects;
@@ -986,7 +987,8 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
    !gh_game_objects_set_file_extent(objects,0x202,resource,resource_bytes));
  const gh_title_player_view player={.bytes=player_bytes,.size=sizeof(player_bytes),.alias_f0=player_bytes+0xf0};
  word_at(player_bytes+0xf8,0x3f800000);
- const gh_enemy_request request={.object_kind=0x202,.dependency_kind=0x20a,.appearance=3};
+ const gh_enemy_request request={.object_kind=0x202,.dependency_kind=0x20a,.appearance=north?0:3,
+   .entry_number=north?20:0};
  const gh_enemy_entry_bindings factory={.init=init,.pools=&pools,.global_objects=global,.room_objects=objects,
    .work=&work,.room_heap=heap,.packet_heap=heap,.fog_rgb=&fog,.save={save_bytes,sizeof(save_bytes)},
    .scenario14=&scenario,.factory_serial=&serial,.policy=GH_STATIC_BINARY32_REFERENCE};
@@ -1006,13 +1008,23 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
    !gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff)&&
    !gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));
  enemy->hitareas.b=(gh_hitarea_shape_bindings){.pairs=&pairs,.math=&math,.policy=GH_STATIC_BINARY32_REFERENCE};
- uint8_t *raw=enemy->entry.object.view.bytes;word_at(raw+0x16c4,9);
+ uint8_t *raw=enemy->entry.object.view.bytes;word_at(raw+0x16c4,north?0:9);
  gh_actor_model *model=&enemy->entry.initialize.model.model;gh_bundle_entry md,md0;
  C(!gh_enemy_bundle_find(resource,resource_bytes,"MD",2,&md)&&
    !gh_enemy_bundle_find(resource,resource_bytes,"MD",0,&md0));
  C(model->ready&&model->parts_ready&&model->part_count&&model->native_identity==model&&
    model->script.bytes==md.bytes&&model->script.size==md.size);
  const gh_model_view script=model->script;
+ C(gh_enemy_entry_model_is_r101_slide_owner(model)==north);
+ if(north){
+  init->enemy_actors[enemy->entry.slot]=NULL;
+  C(!gh_enemy_entry_model_is_r101_slide_owner(model));
+  init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;
+  enemy->entry.resource.source.owner=NULL;
+  C(!gh_enemy_entry_model_is_r101_slide_owner(model));
+  enemy->entry.resource=original_resource;
+  C(gh_enemy_entry_model_is_r101_slide_owner(model));
+ }
  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
  const gh_actor_motion_bindings bindings={.model=model,.work=&work,.resource=resource,
    .resource_bytes=resource_bytes,.ik_globals=&ik};
@@ -1028,7 +1040,7 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
  for(unsigned rank=0;rank<4;++rank)for(unsigned phase=0;phase<8;phase+=2){
   for(unsigned iteration=0;iteration<=20;++iteration){
    const unsigned trial=iteration==20?0:iteration+1;
-   memcpy(raw,baseline,sizeof(baseline));work.room=0x100;model->script=script;model->native_identity=model;
+   memcpy(raw,baseline,sizeof(baseline));work.room=room_id;model->script=script;model->native_identity=model;
    enemy->entry.request=request;enemy->entry.resource=original_resource;enemy->entry.published=1;
    enemy->entry.object.view.original_vtable214=0x4479c8;enemy->b.canonical_rate=NULL;
    word_at(save_bytes+0x1c,heats[rank]);word_at(raw+0x2f4,0x1900u|(phase<<16));
@@ -1041,12 +1053,12 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
    for(unsigned i=1;i<5;++i){enemy->hitareas.created[i]=1;enemy->hitareas.units[i].fallback=1;}
    gh_game_mt_seed_0030f2b0(&init->random,77);const gh_game_mt before=init->random;
    switch(trial){
-    case 1:work.room=0x101;break;
+    case 1:work.room=north?0x100:0x101;break;
     case 2:enemy->entry.request.object_kind=0x203;break;
     case 3:word_at(raw+0x564,0x200);break;
     case 4:raw[0x640]=1;break;
     case 5:raw[0x1650]=4;break;
-    case 6:word_at(raw+0x16c4,8);break;
+    case 6:if(north)enemy->entry.request.flags=1;else word_at(raw+0x16c4,8);break;
     case 7:word_at(raw+0x548,148);break;
     case 8:raw[0x2f5]=0x18;break;
     case 9:raw[0x2f6]=8;break;
@@ -1113,7 +1125,7 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
   * the next state before the original scene tail can pause; that retry
   * still owns the old bound row, not a newly selected getup action. */
  for(unsigned phase=5;phase<=7;phase+=2)for(unsigned flip=0;flip<2;++flip){
-  memcpy(raw,baseline,sizeof(baseline));work.room=0x100;model->script=script;model->native_identity=model;
+  memcpy(raw,baseline,sizeof(baseline));work.room=room_id;model->script=script;model->native_identity=model;
   enemy->entry.request=request;enemy->entry.resource=original_resource;enemy->entry.published=1;
   enemy->entry.object.view.original_vtable214=0x4479c8;
   word_at(raw+0x2f4,0x1900u|(phase<<16));word_at(raw+0x548,(148u<<16)|148u);
@@ -1152,8 +1164,8 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
  const unsigned queue_groups[]={0x15,0x1f,0x16,0x17,0x18},queue_phases[]={1,1,3,5,7};
  for(unsigned q=0;q<5;++q)for(unsigned trial=0;trial<=23;++trial){
   /* Keep the original 0..20 order; append R102 identity negatives only to group17. */
-  if(trial>=21&&q!=3)continue;
-  memcpy(raw,baseline,sizeof(baseline));work.room=0x100;model->script=script;model->native_identity=model;
+  if(trial>=21&&(q!=3||north))continue;
+  memcpy(raw,baseline,sizeof(baseline));work.room=room_id;model->script=script;model->native_identity=model;
   enemy->entry.request=request;enemy->entry.resource=original_resource;enemy->entry.published=1;
   enemy->entry.object.view.original_vtable214=0x4479c8;
   word_at(raw+0x2f4,0x1900u|(queue_phases[q]<<16));word_at(raw+0x548,(148u<<16)|148u);
@@ -1164,8 +1176,8 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
   *motion=(gh_actor_motion){.b=bindings,.bound=1,.complete=1,.sequence_valid=1,.sequence_offset=queue_seq[q]};
   C(!gh_motion_open_mtb3(resource,resource_bytes,read_word(resource+queue_rows[q]),&motion->motion));
   switch(trial){
-   case 1:work.room=0x101;break;
-   case 2:word_at(raw+0x16c4,8);break;
+   case 1:work.room=north?0x100:0x101;break;
+   case 2:if(north)enemy->entry.request.flags=1;else word_at(raw+0x16c4,8);break;
    case 3:raw[0x640]=1;break;
    case 4:word_at(raw+0x564,0x200);break;
    case 5:C(!gh_model_open_scr(md0.bytes,md0.size,&model->script));break;
@@ -1224,7 +1236,8 @@ static void west_actor0_slide(const uint8_t *elf,size_t elf_bytes,
  C(!gh_collision_pairs_release(&pairs));
  gh_game_objects_destroy(objects);gh_game_objects_destroy(global);
  free(enemy);free(init);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
- puts("PASS R100 actor0 original2236E8: allocatedEM02 MD2/five rank-selected SEQpairs/phase0,2,4,6 parameters+C1, reachablelevels1/2/3/5, no selectionMT, realctor/release retry, committed turn countdown/numeric retry, five typed-model SEQqueues+retry and20 owner/phase/MD/request exclusions");
+ if(north)puts("PASS R101 stamp20 original2236E8 four levels, C1 retry, five slide effect queues and owner exclusions");
+ else puts("PASS R100 actor0 original2236E8: allocatedEM02 MD2/five rank-selected SEQpairs/phase0,2,4,6 parameters+C1, reachablelevels1/2/3/5, no selectionMT, realctor/release retry, committed turn countdown/numeric retry, five typed-model SEQqueues+retry and20 owner/phase/MD/request exclusions");
 }
 
 #include "registered_em02_grab_fixture.inc"
@@ -1317,7 +1330,8 @@ int main(int argc,char**argv){C(argc==2||argc==3);check_default_deflect(argv[1],
   west_om307_fall_entry(elf,(size_t)en,em,m);
   west_om307_hp0_landing(elf,(size_t)en,em,m,&bundle);
   west_stamp8_square_front(elf,(size_t)en,em,m,&bundle);
-  west_actor0_slide(elf,(size_t)en,em,m,&bundle);
+  placed_md2_slide(elf,(size_t)en,em,m,&bundle,0);
+  placed_md2_slide(elf,(size_t)en,em,m,&bundle,1);
   registered_destination_rows(elf,(size_t)en,em,m,&bundle);
   registered_exchanged_pickup_rows(elf,(size_t)en,em,m,&bundle,d);
   registered_em00_choice(elf,(size_t)en,em,m,&bundle);

@@ -903,6 +903,14 @@ static int r100_slide_actor(const gh_title_player_view *actor)
     actor->bytes[0x1650]==3&&w(actor->bytes+0x16c4)==9;
 }
 
+static int r101_slide_actor(const gh_title_player_view *actor)
+{
+ return actor&&actor->bytes&&actor->size>=0x1978&&actor->original_vtable214==0x4479c8&&
+    w(actor->bytes+0x214)==0x4479c8&&(w(actor->bytes+0x2fc)>>16)==0x202&&
+    w(actor->bytes+0x564)==0x20a&&(w(actor->bytes+0x640)&0xffffu)==20&&
+    !actor->bytes[0x1650];
+}
+
 static int r102_slide_actor(const gh_title_player_view *actor)
 {
  return actor&&actor->bytes&&actor->size>=0x1978&&actor->original_vtable214==0x4479c8&&
@@ -3587,21 +3595,22 @@ static int r200_attack_owner(const gh_actor_model *model,const gh_title_player_v
     registered==&entry->object;
 }
 
-/* Both authenticated kind202/20A placements use EM02 MD occurrence2.
+/* These kind202/20A placements use EM02 MD occurrence2.
  * Keep registration independent of mutable action/phase for live effects. */
 static int r100_slide_owner(const gh_actor_model *model,const gh_title_player_view *actor,
     unsigned member)
 {
- const int r102=r102_slide_actor(actor);
- if(!r103_em0a_slide_rows(member)||(!r100_slide_actor(actor)&&!r102)||!model)return 0;
+ const int r102=r102_slide_actor(actor),north=r101_slide_actor(actor);
+ if(!r103_em0a_slide_rows(member)||(!r100_slide_actor(actor)&&!r102&&!north)||!model)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  if(!entry||model!=&entry->initialize.model.model||model->native_identity!=model||
-    !model->ready||!model->parts_ready||!entry->b.work||entry->b.work->room!=(r102?0x102:0x100)||
+    !model->ready||!model->parts_ready||!entry->b.work||entry->b.work->room!=(north?0x101:r102?0x102:0x100)||
     !entry->b.pools||model->work!=entry->b.work||model->pools!=entry->b.pools||!entry->handle||
     actor!=&entry->object.view||model->root.bytes!=actor->bytes||model->root.size!=actor->size||
     model->root.alias_f0!=actor->alias_f0||model->root.original_vtable214!=0x4479c8||
     entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x20a||
-    entry->request.entry_number!=(unsigned)(r102?2:0)||entry->request.dependency_flags||
+    entry->request.entry_number!=(unsigned)(north?20:r102?2:0)||entry->request.dependency_flags||
+    (north&&!gh_enemy_entry_model_is_r101_slide_owner(model))||
     (r102&&(entry->request.appearance!=5||!gh_enemy_entry_model_is_registered(model)))||
     entry->initialize.model.resource!=entry->resource.bytes||entry->resource.kind!=0x202||
     !entry->resource.bytes||!entry->resource.file_extent_known||
@@ -3769,7 +3778,7 @@ static int r100_slide_source_bound(const gh_game_effects *owner,const gh_effect_
 static int r100_slide_esp_bound(const gh_game_effects *owner,const gh_effect_esp_view *v)
 {
  if(!owner||!owner->native||owner->native->owner!=owner||!v||!v->payload||
-    v->payload_size!=0x400||(!r100_slide_actor(v->actor)&&!r102_slide_actor(v->actor))||v->actor!=v->selector||
+    v->payload_size!=0x400||(!r100_slide_actor(v->actor)&&!r102_slide_actor(v->actor)&&!r101_slide_actor(v->actor))||v->actor!=v->selector||
     !v->record.bytes||v->record.size!=0x2f0||v->type!=v->record.bytes[0x133])return 0;
  const uintptr_t base=(uintptr_t)owner->native->esp,at=(uintptr_t)v->payload;
  if(at<base||at-base>=1024u*0x400u||(at-base)%0x400u)return 0;
@@ -5619,7 +5628,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const uint32_t attack_profile=w(source.payload+0x18c);
  const int r100_slide=r100_slide_source_bound(e,&source);
  if((attack_profile&0xffffu)==0x58&&r103_em0a_slide_rows(attack_profile>>16)&&
-    (r100_slide_actor(source.actor)||r102_slide_actor(source.actor))&&!r100_slide){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
+    (r100_slide_actor(source.actor)||r102_slide_actor(source.actor)||r101_slide_actor(source.actor))&&!r100_slide){*f=0x2faa88;return GH_EFFECT_UNSUPPORTED;}
  const int attack=(((attack_profile&0xffffu)==0x58&&
     (r103_em0a_slide_rows(attack_profile>>16)||r103_pincer_effect_rows(attack_profile>>16)))||
     child==9||child==0x12||child==0x1a||child==0x20||

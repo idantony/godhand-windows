@@ -1609,7 +1609,10 @@ static int em0a_slide_motion_owner(const gh_enemy202_move *s,const uint8_t *p)
  const gh_object_view *resource=&entry->resource;
  const gh_actor_model *model=&entry->initialize.model.model;
  const int west=entry->b.work->room==0x100&&!entry->request.entry_number&&p[0x1650]==3&&word(p+0x16c4)==9;
- if(!west&&!(r102_gate_em0a(entry->b.work,p)&&!entry->request.dependency_flags&&
+ const int north=gh_enemy_entry_model_is_r101_slide_owner(model)&&
+    !word(p+0x6ec)&&!s->enemy->timers.held&&
+    !s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage;
+ if(!west&&!north&&!(r102_gate_em0a(entry->b.work,p)&&!entry->request.dependency_flags&&
      gh_enemy_entry_model_is_registered(model)))return 0;
  gh_bundle_entry md;
  return resource->kind==0x202&&resource->bytes&&resource->file_extent_known&&

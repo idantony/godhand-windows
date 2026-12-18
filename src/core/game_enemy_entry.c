@@ -55,6 +55,19 @@ int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
     entry->resource.file_extent>=0xc98&&!word(model->root.bytes,0x6ec);
 }
 
+/* The MD2 slide, its attached effects and the later body contact share
+ * a published actor. Its phase can advance between those callbacks. */
+int gh_enemy_entry_model_is_r101_slide_owner(const gh_actor_model *model)
+{
+ if(!model||!model->work||model->work->room!=0x101||
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
+    entry->request.entry_number==20&&!entry->request.appearance&&!model->root.bytes[0x1650]&&
+    !entry->request.flags&&!entry->request.dependency_flags&&entry->initialize.model.occurrence==2&&
+    entry->resource.file_extent>=0x9b0;
+}
+
 /* 207D90 draws once. A later contact must keep that selection, including
  * the indirect 9C1 value. The attack does not roll or resolve the drop. */
 int gh_enemy_entry_has_exchange_item(const gh_enemy_entry *entry)
