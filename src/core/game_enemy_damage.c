@@ -1683,7 +1683,10 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  if(m->blend_frames!=10)return 0;
  /* 211F1C idle, 2120E8 turning and 23D134 recovery all have empty
   * flag tracks. Preserve the issued pair after 20A178 sets action 1. */
- const int resting=((action==0x10000||action==1)&&arena_motion_sample(m,p,0x98,10,0,0))||
+ /* 2705D8 selects 15 or 16 at the end of idle. The next Take
+  * runs before either attack has replaced the issued 98/9C. */
+ const int resting=((action==0x10000||action==0x1500||action==0x1600||action==1)&&
+    arena_motion_sample(m,p,0x98,10,0,0))||
     ((action==0x30000||action==1)&&arena_motion_sample(m,p,0xb0,10,0,0))||
     ((action==0x16c00||action==1)&&default_6c_sample(m,p))||
     em27_stride_sample(m,p,action,action==1);

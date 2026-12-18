@@ -1371,6 +1371,7 @@ int main(int argc,char**argv){
   {0x98,35,20,CASE_RANK2|CASE_INDIRECT|CASE_STREET},
   {0x98,4,12,0},{0x50c,4,12,0},{0x50c,14,12,0},{0x50c,15,12,0},{0x50c,15,12,CASE_INDIRECT},{0x50c,19,12,0},
   {0x98,6,4,0},{0x98,0,3,0},{0x98,10,6,0},{0x98,6,4,1},
+  {0x98,6,4,CASE_RANK2|CASE_INDIRECT},{0x98,7,4,CASE_RANK2|CASE_INDIRECT},
   {0x50c,5,4,0},{0x50c,9,3,0},{0x50c,10,6,0},{0x50c,19,4,1},
   {0x3e4,73,4,0},{0x3c4,0,3,0},{0x3cc,40,6,0},{0x3d4,25,4,1},
   {0x3c4,0,4,CASE_6B},{0x3cc,0,4,CASE_6B},{0x3d4,0,4,CASE_6B},
