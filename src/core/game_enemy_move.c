@@ -14874,7 +14874,10 @@ static gh_actor_motion_status advance_formation_00230f20(gh_enemy202_move *s,uin
 static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p,uint16_t flags)
 {
     if(s->runtime.entry->request.dependency_kind==0x203){
-        if(bound_recovery_row(s,0x4e0))return completed_registered_motion_call(s,0,2,flags);
+        /* 26EC60 can also take this partner during phase 5. Its phase 4
+         * bind uses 4CC/4D0 with the same two-frame release as phase 6. */
+        if(bound_recovery_row(s,0x4cc)||bound_recovery_row(s,0x4e0))
+            return !word(p+0x6ec)&&completed_registered_motion_call(s,0,2,flags);
         /* Both ordinary 233738 choices (2338DC/233A80) issue a releasing
          * blend 3. Neither 26EC60 nor 2311A8 tests the outgoing SEQ mask. */
         if(bound_recovery_row(s,0x474)||bound_recovery_row(s,0x4a4))
