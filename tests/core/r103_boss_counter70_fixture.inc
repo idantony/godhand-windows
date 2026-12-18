@@ -487,7 +487,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,45,57,30};
  /* Keep each post-windup setup in its own four-case group. The final
   * evade strikes use Give18. The last Give12 interrupts a rear evade. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, SWEEP_PRESSURE, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, SWEEP_PRESSURE, GRAB_WINDUP, PAIRED_STRIDE, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
@@ -503,6 +503,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int lethal_evade=group==LETHAL_EVADE;
   if(lethal_evade&&(trial!=1||!stamp))continue;
   const int rear=group==REAR_EVADE||lethal_evade,miss=group==GRAB_MISS;
+  const int stride=group==PAIRED_STRIDE,braced=group==GRAB_WINDUP;
+  if((stride||braced)&&!(trial&1))continue;
   const int guard=group==GUARD_HIT,idle=pass<4&&!stamp;
   if(guard&&trial!=1&&trial!=3)continue;
   const int held_timer=rear&&trial==2;
@@ -727,6 +729,22 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    memcpy(p+0x430,&sampled,4);int ended=0;
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     m->sequence_time==sampled&&word(p+0x430)==(trial==3?0x427c0000u:0x426c0000u)&&!(word(p+0x3ac)&0xffffu));
+  }else if(stride||braced){
+   /* The pincer stride ignores the old mirror. The grab uses it. */
+   const unsigned row=stride?0x10c0:0x1b4c;
+   const unsigned seq=stride?0x10c8:rank==5?0x1b54:0x1b50;
+   memcpy(p+0x2f4,&(uint32_t){stride?0x3c00:0x4b00},4);
+   memcpy(p+0x16d4,&(uint32_t){stride?0x08001004:0x08001400},4);
+   memcpy(p+0x54a,&(uint16_t){395},2);
+   p[0x17c3]=(uint8_t)stamp;
+   gh_actor_motion_call prior={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&prior,m,&m->b,word(r.bytes+row),
+     word(r.bytes+seq),0,10,stride?0:2*stamp,!stride)&&!gh_actor_motion_call_step_002a8578(&prior)&&prior.complete);
+   p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   memcpy(p+0x430,&(float){stride?15:9},4);
+   int ended=0;
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+      !(word(p+0x3ac)&0xffffu)&&m->sequence_time==(stride?15:9));
   }else if(rear||miss){
    /* A rear evade can take Give12 at 2.6, a missed grab at 52.
     * Use the real C1 and a completed sample for the two pressure cues. */
@@ -831,7 +849,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    memcpy(p+0x16d0,&(uint32_t){active_sweep?0x04300002:recovery?0x04200402:0x04200002},4);
    memcpy(p+0x16d4,&(uint32_t){0x08001000},4);memcpy(p+0x5fc,&(uint32_t){1},4);
   }
-  const int pressure_case=guard||recoil||clear_recovery||combo||rear||miss||paired_cue;
+  const int pressure_case=guard||recoil||clear_recovery||combo||rear||miss||paired_cue||stride||braced;
   const int crossing=pressure_case&&(trial==1||trial==3);
   if(pressure_case){
    m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
@@ -844,19 +862,22 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     pc==0x2cba48&&cue.calls==2*i+1&&word(p+0x16e8)==205&&!word(p+0x16ec)&&
     word(p+0x17ac)==(word(p+0x548)>>16)+12u&&!memcmp(&expected,&init->random,sizeof(expected)));
    const gh_enemy202_hit_call pending=move.damage;
-   for(unsigned bad=0;bad<(paired_cue?11:combo?10:7);bad++){
+   uint8_t *status=p+(stride?0x16d4:braced?0x16d5:recovery?0x16d1:combo?0x17ca:0x5fc);
+   const uint8_t held=*status;
+   for(unsigned bad=0;bad<(paired_cue||stride||braced?11:combo?10:7);bad++){
     const gh_actor_motion prior_motion=*m;
     if(!bad)move.damage.pressure_sound.program++;
-    if(bad==1)m->original_call.release_previous=0;
+    if(bad==1)m->original_call.release_previous^=1;
     if(bad==2)p[0x17ac]^=1;
     if(bad==3)m->b.borrowed_resource_handle=1;
     if(bad==5)p[0x640]^=1;
     if(bad==6)entry->resource.source.generation++;
     if(bad==7){
-     if(paired_cue)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(pressure_sweep&&rank!=5?0x1b34:0x1b3c));
+     if(stride||braced)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(stride?0x10c4:rank==5?0x1b50:0x1b54));
+     else if(paired_cue)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(pressure_sweep&&rank!=5?0x1b34:0x1b3c));
      else move.damage.cleared_amplification^=1;
     }
-    if(bad==8){if(paired_cue)p[recovery?0x16d1:0x5fc]^=recovery?4:1;else p[0x17ca]--;}
+    if(bad==8)*status=combo?held-1:held^(stride||braced||recovery?4:1);
     if(bad==10)p[0x16d2]^=0x10;
     if(bad==9)p[0x3ac]^=1;
     CHECK(gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,bad==4?2:rank,&pc)&&
@@ -865,7 +886,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==2)p[0x17ac]^=1;
     if(bad==5)p[0x640]^=1;
     if(bad==6)entry->resource.source.generation--;
-    if(bad==8){if(paired_cue)p[recovery?0x16d1:0x5fc]^=recovery?4:1;else p[0x17ca]++;}
+    if(bad==8)*status=held;
     if(bad==10)p[0x16d2]^=0x10;
     if(bad==9)p[0x3ac]^=1;
    }
@@ -896,6 +917,10 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     word(p+0x16e8)==(crossing||held_timer?0u:trial?200u:185u));
    CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
     cue.calls==(crossing?4u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  if(stride||braced){
+   CHECK((word(p+0x548)>>16)==395&&word(p+0x17ac)==395&&word(p+0x17b4)==12);
+   if(stride)continue;
   }
   if(special||fast_grab){
    const gh_actor_motion issued=*m;

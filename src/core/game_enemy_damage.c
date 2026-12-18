@@ -4373,6 +4373,16 @@ static int wake_kick_packet(const gh_title_player_view *player,const gh_hitarea_
     return 1;
 }
 
+/* 22C4FC and 22CCD8 pass flags=0 and release=0 even when
+ * +17C3 still holds the mirror of an earlier attack. */
+static int twin_paired_stride(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    const gh_actor_motion *m=&enemy->motion.motion;
+    return word(p+0x16d4)==0x08001004u&&!p[0x436]&&m->motion.frames==36&&
+        m->sequence_time>=0&&m->sequence_time<35&&registered_reaction_call(&enemy->entry,m,0,0)&&
+        motion_sample_data(m,p,0x10c0,0x10c8,10,0,0,0);
+}
+
 /* 11B280 also reaches 11B2E8 through held input with variant zero.
  * The twins' approach binds the fast 10C8 SEQ with release_previous=0.
  * 20C8D8 changes the action only, leaving that sample for 271810. */
@@ -4393,8 +4403,7 @@ static int registered_twin_inactive_wake(const gh_enemy_actor *enemy,
     const int post=action==0x0101u;
     if(post&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||word(p+0x17b4)!=10))return 0;
     if(wake_kick_packet(player,body,0x00010401u)&&!word(player->bytes+0x15f4))
-        return !stamp&&(post||action==0x13c00u)&&word(p+0x16d4)==0x08001004u&&
-            registered_reaction_call(entry,m,0,0)&&arena_motion_sample_pair(m,p,0x10c0,0x10c8,10,0,0,0);
+        return !stamp&&!p[0x17c3]&&(post||action==0x13c00u)&&twin_paired_stride(enemy,p);
     /* 11B280 variant one can interrupt a missed 23566C grab
      * or a 21F658 strike outside its active Give interval. */
     if(!wake_kick_packet(player,body,0x01010401u)||word(player->bytes+0x15f4)!=0x20u||
@@ -9070,11 +9079,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     unsigned twin_variant=0;
     const gh_em27_short_attack *swing=twin_pressure_owner&&word(p+0x2f4)==0x11500u?
         gh_twin_short_pair(twin_motion,&twin_variant):NULL;
-    /* 235338's grab can miss the player. Its first interval has
-     * closed, and the recovery flag has not opened yet. */
-    const int twin_miss_pressure=twin_pressure_owner&&word(p+0x2f4)==0x14b00u&&
-        word(p+0x16d4)==0x08001000u&&!p[0x436]&&twin_motion->motion.frames==66&&
-        twin_motion->sequence_time>30&&twin_motion->sequence_time<55&&
+    const int twin_stride_pressure=twin_pressure_contact&&word(p+0x2f4)==0x13c00u&&
+        twin_paired_stride(enemy,p)&&gh_twin_fast_sample(twin_motion);
+    /* 235338 holds the brace before the grab. A miss clears it
+     * after the 26..30 Give and before the recovery at frame 55. */
+    const int twin_grab_pressure=twin_pressure_owner&&word(p+0x2f4)==0x14b00u&&
+        !p[0x436]&&twin_motion->motion.frames==66&&
+        ((word(p+0x16d4)==0x08001400u&&twin_motion->sequence_time>=0&&twin_motion->sequence_time<26)||
+         (word(p+0x16d4)==0x08001000u&&twin_motion->sequence_time>30&&twin_motion->sequence_time<55))&&
         arena_motion_sample_pair(twin_motion,p,0x1b4c,rank==5?0x1b54:0x1b50,10,2u*p[0x17c3],2,0);
     const int twin_swing_pressure=swing&&twin_variant==(rank==5)&&
         (word(p+0x16d4)&~0x400u)==0x08001000u&&!(half(p+0x3ac)&0x12cu)&&
@@ -9098,8 +9110,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         twin_motion->sequence_time>=0&&twin_motion->sequence_time<41&&
         registered_boss_guard_take(enemy,body,player,rank)&&
         arena_motion_sample_flags(twin_motion,p,0x1b80,3,2u*p[0x17c3],0,0);
-    const int twin_pressure=twin_pair_pressure||twin_guard_pressure||twin_front_pressure||twin_evade_pressure||twin_miss_pressure||
-        twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
+    const int twin_pressure=twin_pair_pressure||twin_guard_pressure||twin_front_pressure||twin_evade_pressure||
+        twin_stride_pressure||twin_grab_pressure||twin_swing_pressure||twin_combo_pressure||((twin_fall||twin_ground)&&
         half(p+0x2f4)==0x0701&&rank>=3&&rank<=5);
     const int amplified_pressure=boss_amplified&&rank>=3&&rank<=5;
     /* 20A818 issues 26ECD0 before the reaction. The sampled attack
