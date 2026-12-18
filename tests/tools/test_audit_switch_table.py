@@ -146,6 +146,19 @@ class SwitchAuditTests(unittest.TestCase):
             self.invoke("--give", "3", "--table", "test:f400:2")
         self.assertFalse(self.output.exists())
 
+    def test_give_presets_keep_independent_index_bases(self):
+        names = [site[0] for site in audit.GIVE_SITES]
+        self.assertEqual(names[:5], ["Heat", "amplification", "damage", "cooldown", "counter"])
+        # The same hit can address a valid slot in one table and miss another.
+        sites = [(names[1], 0xf080, 0xf200), (names[4], 0xf080, 0xf300)]
+        raw = fixture({0x200: immediate(9, 9, 10, -28)})
+        args = SimpleNamespace(give=["0x1c,3"], dispatch=[])
+        with patch.object(audit, "GIVE_SITES", sites), patch.object(audit, "require_boot") as check:
+            amp, counter = audit.give_rows(args, Elf(raw), "1"*64)
+        check.assert_called_once_with("1"*64)
+        self.assertEqual([e["slot"] for e in amp["entries"]], ["0000f400", None])
+        self.assertEqual([e["slot"] for e in counter["entries"]], [None, "0000f400"])
+
     def test_presets_require_matching_boot_hash(self):
         fake_script = self.root / "tools/audit-switch-table.py"
         baseline = self.root / "analysis/disc-baseline.json"

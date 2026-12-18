@@ -5,7 +5,7 @@ words and its target prefix hashed; direct J/JAL and conditional branch targets
 are reported to make case-label transcription reviewable. This does not infer
 the index expression, delay-slot effects, prototype, or whole function body.
 
-Alternatively --give 7,18,25,34 selects compact rows from eight known
+Alternatively --give 7,18,25,34 selects compact rows from eleven known
 Give dispatches on the project's pinned boot ELF. Override the sites with
 repeatable --dispatch NAME:FUNCTION_VA:INDEX_VA (hex ADDIU address).
 Function labels are navigation hints. The local instruction checks do not
@@ -31,7 +31,9 @@ import sys
 # Function label and index adjustment VA only. Derive each table, length,
 # first value and out-of-range destination from the supplied ELF.
 GIVE_SITES = (
-    ("Heat", 0x20a178, 0x20a3fc), ("cooldown", 0x20a178, 0x20a710),
+    ("Heat", 0x20a178, 0x20a3fc),
+    ("amplification", 0x20a178, 0x20a54c), ("damage", 0x20a178, 0x20a594),
+    ("cooldown", 0x20a178, 0x20a710), ("counter", 0x20a178, 0x20b034),
     ("D398", 0x20d398, 0x20d4cc), ("CD00", 0x20cd00, 0x20ce0c),
     ("living", 0x20a178, 0x20bd44), ("dead", 0x20a178, 0x20bb58),
     ("stun", 0x208be0, 0x208ddc), ("points", 0x208be0, 0x208d5c),
