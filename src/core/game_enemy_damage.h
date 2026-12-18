@@ -71,6 +71,7 @@ int gh_enemy_transform_shockwave_take(const gh_enemy_entry *,const gh_hitarea_ob
 /* Direct 271D5C before Move advances the just-completed Give7 timers.
  * The voice caller also validates the exact resource generation. */
 int gh_enemy_transform_lethal_critical_post(const gh_actor_model *);
+int gh_enemy_transform_takeoff_hit(const gh_actor_model *);
 /* 26AB20 attachment, 21FD50 C1 and published Give12 are separate lifetimes. */
 int gh_enemy_room363_attached(const gh_enemy_actor *);
 int gh_enemy_em27_unarmed_exchange(const gh_enemy_actor *);

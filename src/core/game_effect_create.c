@@ -451,6 +451,11 @@ static int transform_root_source(const gh_actor_model *model,const gh_effect_cre
  }
  if(!transform_recoil_effect_owner(model,request->actor,0))return 0;
  const uint8_t *p=request->actor->bytes;
+ /* 253DE8 also queues the 5E0 landing on a critical 1C28 hit.
+  * At the shared interval 20C the actor already selected 1401. */
+ if(w(p+0x17b4)==24)return request->index==2&&gh_enemy_entry_r101_devil_matches(model->enemy_entry,p)&&
+    w(p+0x2f4)==0x1401&&h(p+0x3ac)==0x20c&&h(p+0x54a)&&w(p+0x17ac)==h(p+0x54a)+24u&&
+    w(p+0x17ac)<=h(p+0x548)&&gh_actor_motion_bound_transform_fall(motion);
  if(w(p+0x17b4)==12)return request->index==2&&
     (w(p+0x2f4)==0x020901?gh_actor_motion_bound_transform_air(motion,1):
      gh_actor_motion_bound_transform_fall(motion));

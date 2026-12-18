@@ -633,7 +633,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
     emit.part=effect.model->parts;
     TM_CHECK(!gh_effect_devil_emitter_is_bound(fx,&emit));
    }
-   if(flags==0x01000000u)transform_triangle_take_component(e,&finish,b);
+   transform_triangle_take_component(e,&finish,b);
    transform_attack_component(e,&init.motion.motion,&finish,b,&effect);
    if(flags==0x01000000u){
     transform_recovery_component(e,&init.motion.motion,&finish,b,&effect);

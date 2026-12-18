@@ -98,6 +98,10 @@ static int registered_transform_fall(const gh_enemy202_move *s,const uint8_t *p)
     if(s->state1_phase>=8||p[0x2f6])
         return runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
     const gh_title_player_view *source=NULL;
+    /* 20BA3C chooses the same 5E0 knockdown from the 1C28 jump.
+     * Only the interrupted frame still owns that melee invocation. */
+    if(gh_enemy_transform_takeoff_hit(m->b.model))
+        return !gh_hitarea_object_last_hit_actor(&s->runtime.hitareas->units[0],&source)&&source==s->player;
     const int wait=registered_transform_wait_hit(s,p);
     const int landed=runtime_motion_invocation(s,0,5,0,1,1)&&bound_recovery_row(s,0x5e0);
     return (wait||landed)&&(half(p+0x3ac)&8u)&&

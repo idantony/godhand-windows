@@ -7676,10 +7676,8 @@ static int registered_transform_triangle(const gh_enemy_entry *entry,
     if(!entry->b.init||!entry->b.work)return 0;
     if(entry->b.init->heat[0x10])return street_devil_heat_kick(entry,body,player);
     if(!registered_transform_contact(entry,body,player))return 0;
-    if(entry->request.dependency_kind==0x221){
-        const uint8_t *p=entry->object.view.bytes;
-        if(word(p+0x564)!=0x221||word(p+0x1644)!=0x01000000u||half(p+0x640)!=0xff)return 0;
-    }
+    if(entry->request.dependency_kind==0x221&&
+       !gh_enemy_entry_r101_devil_matches(entry,entry->object.view.bytes))return 0;
     return half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&half(body->bytes+0x44)==10;
 }
 
@@ -7872,16 +7870,47 @@ static int transform_strike_sample(const gh_enemy_entry *e,int retained)
     return 0;
 }
 
+/* At 1C28 the completed interval changes from 900 to 924 on
+ * takeoff. Check the interrupted clip again after 20BA3C replaces
+ * the attack with 0701, before the next motion is issued. */
+static int transform_takeoff_sample(const gh_enemy_entry *e)
+{
+    const uint8_t *p=e->object.view.bytes;
+    const gh_actor_motion *m=e->initialize.model.model.motion_owner;
+    unsigned effect;
+    /* Take still owns attack bit 400. The move dispatcher clears
+     * it before 253DE8 consumes the same interrupted invocation. */
+    const uint32_t status=word(p+0x16d4);
+    return !e->b.init->heat[0x10]&&half(p+0x3ac)==0x924&&
+        (status==0x08100400u||(word(p+0x2f4)==0x701&&status==0x08100000u))&&
+        !word(p+0x6ec)&&m&&registered_reaction_invocation(e,m,2)&&
+        m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+        gh_actor_motion_street_melee(m,&effect)&&!effect&&
+        arena_motion_sample_pair(m,p,0x1c28,0x1c2c,10,2u*p[0x17c3],4,0x924);
+}
+
+int gh_enemy_transform_takeoff_hit(const gh_actor_model *model)
+{
+    if(!gh_enemy_entry_model_is_registered(model)||!model->enemy_entry->b.init||
+       model->root.size<=0x17c3)return 0;
+    const gh_enemy_entry *entry=model->enemy_entry;
+    const uint8_t *p=model->root.bytes;
+    return gh_enemy_entry_r101_devil_matches(entry,p)&&word(p+0x2f4)==0x701&&
+        half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+24u&&word(p+0x17ac)<=half(p+0x548)&&
+        word(p+0x17b4)==24&&transform_takeoff_sample(entry);
+}
+
 static int transform_critical_kick(const gh_enemy_entry *e,const gh_enemy202_hit_call *call,
     const gh_hitarea_object *body,const gh_title_player_view *player)
 {
     const uint8_t *p=e->object.view.bytes;
     const unsigned hp=half(p+0x54a),previous=word(p+0x17ac);
-    const int applied=hp?(word(p+0x2f4)==0x101&&previous==hp+24u):
+    const int takeoff=word(p+0x2f4)==0x701&&gh_enemy_transform_takeoff_hit(&e->initialize.model.model);
+    const int applied=hp?((takeoff||word(p+0x2f4)==0x101)&&previous==hp+24u):
         (word(p+0x2f4)==0x202&&previous&&previous<=24u&&(word(p+0x16d4)&0x100000u));
     return call->effect==0x12&&call->reacted&&applied&&
         (half(p+0x3ac)&0x100u)&&word(p+0x17b4)==24&&previous<=half(p+0x548)&&
-        registered_transform_triangle(e,body,player)&&transform_strike_sample(e,1);
+        registered_transform_triangle(e,body,player)&&(takeoff||transform_strike_sample(e,1));
 }
 
 static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const gh_enemy_entry *entry,
@@ -7910,7 +7939,8 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                                        arena_motion_sample(motion,p,0x1cf0,3,1,8)))||
          (word(p+0x2f4)==0x30e01u&&(arena_motion_sample(motion,p,0x1d40,3,1,0x208)||
                                        arena_motion_sample(motion,p,0x1d48,3,1,0x208)))));
-    const int airborne=falling&&sequence==4;
+    const int takeoff=triangle&&rank==5&&word(p+0x2f4)==0x11500&&transform_takeoff_sample(entry);
+    const int airborne=(falling&&sequence==4)||takeoff;
     if(!call->phase){
         const float cooldown=number(p+0x54c),drain=number(p+0x770);
         const float block=number(p+0x1740),armor=number(p+0x1734);
@@ -7937,7 +7967,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 word(p+0x1644)==entry->request.flags&&!(word(p+0x16d0)&0xe000u)&&p[0x17b9]==3&&!p[0x17ba]&&
                 p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
                 isfinite(number(p+0x760))&&isfinite(number(p+0x17cc))&&isfinite(number(p+0x5a8))&&
-                transform_strike_sample(entry,0);
+                (takeoff||transform_strike_sample(entry,0));
             const int exit_kick=rank==5&&street_devil_heat_kick(entry,body,player)&&
                 word(p+0x2f4)==0x6b00&&word(p+0x16d4)==0x100000u&&!(word(p+0x16d0)&0xe000u)&&
                 p[0x17b9]==3&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
@@ -7955,7 +7985,7 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
                 word(p+0x2f4)==0x10101u&&!sequence&&!entry->b.init->heat[0x10]&&
                 (prior==12||prior==24)&&word(p+0x17ac)==half(p+0x54a)+prior&&
                 word(p+0x17ac)<=half(p+0x548)&&transform_strike_sample(entry,0);
-            const int standing_finish=(strike||opening_retake)&&
+            const int standing_finish=((strike&&!takeoff)||opening_retake)&&
                 (word(p+0x16d4)&0x100000u)&&!word(player->bytes+0x5fc);
             if((rank!=1&&!grounded&&!airborne&&!strike&&!exit_kick)||
                ((int16_t)half(p+0x54a)<=damage&&!standing_finish)||
@@ -8081,10 +8111,12 @@ static gh_actor_motion_status direct_player_hit(gh_enemy202_hit_call *call,const
         call->phase=4;
     }
     if(call->phase==DEVIL_DIRECT_COUNTER&&airborne){
-        /* 431504 -> 20BA0C keeps the running fall on a failed roll. */
+        /* 431504 -> 20BA0C preserves an existing 0701 with SEQ4.
+         * A critical 1C28 bypasses the roll and starts a fresh fall. */
         int recovered;
         gh_actor_motion_status status=fall_counter_0020da18(entry,NULL,player,&recovered,frontier);
         if(status)return status;
+        if(takeoff&&!recovered)put(p+0x2f4,0x701);
         call->reacted=!recovered;call->phase=5;
         return GH_ACTOR_MOTION_OK;
     }

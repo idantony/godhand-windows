@@ -607,48 +607,51 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
  if(street){
   gh_actor_model *model=&e->initialize.model.model;
   const gh_actor_motion *prior=model->motion_owner;
-  TM_CHECK(prior&&prior->motion.offset==word(resource.bytes+0x1cf0));
+  const int alternate=e->request.flags==0x01000000u;
+  TM_CHECK(prior&&prior->motion.offset==word(resource.bytes+(alternate?0x1cf0:0x1ce8)));
   gh_actor_motion exit_clip=*prior;model->motion_owner=&exit_clip;
-  gh_actor_motion_call start={0};
-  tf_put(a+0x2f4,0x20e01);a[0x17c3]=0;
-  TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,&exit_clip,&exit_clip.b,
-    word(resource.bytes+0x1d48),word(resource.bytes+0x1d4c),0,3,0,1)&&
-    !gh_actor_motion_call_step_002a8578(&start)&&start.complete&&exit_clip.motion.frames==31);
-  exit_clip.sequence_time=30.f;exit_clip.sequence_window=1.f;
-  memcpy(a+0x41c,&exit_clip.sequence_time,4);memcpy(a+0x430,&exit_clip.sequence_time,4);
-  a[0x436]=1;tf_put(a+0x2f4,0x6b00);tf_put(a+0x548,0x014a014a);
-  tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
-  tf_put(a+0x16d0,0x04000102);tf_put(a+0x16d4,0x100000);
-  tf_put(a+0x16e8,0);tf_put(a+0x16ec,0);memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);
-  a[0x622]=1;
   tf_put(init->heat,0);tf_put(init->heat+4,0x42a00000);tf_put(init->heat+8,0);tf_put(init->heat+12,0x42f00000);
-  init->heat[0x10]=1;
   const gh_game_mt before=init->random;
-  for(unsigned bad=0;bad<5;bad++){
-   if(!bad)e->resource.source.generation++;
-   if(bad==1)tf_put(body->bytes+0x4c,11);
-   if(bad==2)a[0x436]=0;
-   if(bad==3)exit_clip.original_call.blend_frames=4;
-   if(bad==4)tf_put(a+0x564,0x220);
-   gh_enemy202_hit_call denied={0};
-   TM_CHECK(gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
-    !denied.phase&&death_half(a+0x54a)==330&&!memcmp(&before,&init->random,sizeof(before)));
-   e->resource=resource;memcpy(body->bytes,packet,body->size);a[0x436]=1;
-   exit_clip.original_call.blend_frames=3;tf_put(a+0x564,0x221);
-  }
-  gh_enemy202_hit_call call={0};
-  for(unsigned repeat=0;repeat<2;repeat++){
-   TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
-     call.phase==5&&call.reacted&&word(a+0x2f4)==0x101&&word(a+0x17ac)==330&&
-     word(a+0x17b4)==12&&death_half(a+0x54a)==312&&word(a+0x16e8)==20&&
-     !memcmp(&before,&init->random,sizeof(before)));
+  if(alternate){
+   gh_actor_motion_call start={0};
+   tf_put(a+0x2f4,0x20e01);a[0x17c3]=0;
+   TM_CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,&exit_clip,&exit_clip.b,
+     word(resource.bytes+0x1d48),word(resource.bytes+0x1d4c),0,3,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&start)&&start.complete&&exit_clip.motion.frames==31);
+   exit_clip.sequence_time=30.f;exit_clip.sequence_window=1.f;
+   memcpy(a+0x41c,&exit_clip.sequence_time,4);memcpy(a+0x430,&exit_clip.sequence_time,4);
+   a[0x436]=1;tf_put(a+0x2f4,0x6b00);tf_put(a+0x548,0x014a014a);
+   tf_put(a+0x54c,0);tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
+   tf_put(a+0x16d0,0x04000102);tf_put(a+0x16d4,0x100000);
+   tf_put(a+0x16e8,0);tf_put(a+0x16ec,0);memset(a+0x3ac,0,2);memset(a+0x17ca,0,2);
+   a[0x622]=1;
+   init->heat[0x10]=1;
+   for(unsigned bad=0;bad<5;bad++){
+    if(!bad)e->resource.source.generation++;
+    if(bad==1)tf_put(body->bytes+0x4c,11);
+    if(bad==2)a[0x436]=0;
+    if(bad==3)exit_clip.original_call.blend_frames=4;
+    if(bad==4)tf_put(a+0x564,0x220);
+    gh_enemy202_hit_call denied={0};
+    TM_CHECK(gh_enemy_devil_hit_0020a178(&denied,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
+     !denied.phase&&death_half(a+0x54a)==330&&!memcmp(&before,&init->random,sizeof(before)));
+    e->resource=resource;memcpy(body->bytes,packet,body->size);a[0x436]=1;
+    exit_clip.original_call.blend_frames=3;tf_put(a+0x564,0x221);
+   }
+   gh_enemy202_hit_call call={0};
+   for(unsigned repeat=0;repeat<2;repeat++){
+    TM_CHECK(!gh_enemy_devil_hit_0020a178(&call,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
+      call.phase==5&&call.reacted&&word(a+0x2f4)==0x101&&word(a+0x17ac)==330&&
+      word(a+0x17b4)==12&&death_half(a+0x54a)==312&&word(a+0x16e8)==20&&
+      !memcmp(&before,&init->random,sizeof(before)));
+   }
   }
   /* Counter-hit during both combo attacks and close/far 21E760 strikes.
    * Re-enter the same completed contact without rolling or paying twice. */
   init->heat[0x10]=0;
   tf_put(player_bytes+0x15f4,0x520);
-  for(unsigned strike=0;strike<4;strike++){
-   const int second=strike==1,melee=strike>=2,jump=strike==3;
+  for(unsigned strike=0;strike<6;strike++){
+   const int second=strike==1,melee=strike>=2,jump=strike>=3,air=strike>=4;
    memcpy(a,saved,sizeof(saved));exit_clip=*prior;
    tf_put(a+0x770,0);tf_put(a+0x1740,0);tf_put(a+0x1734,0);tf_put(a+0x17cc,0);
    tf_put(a+0x16ec,jump?75:0);tf_put(a+0x570,0xffff);
@@ -665,21 +668,13 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
    if(rc)fprintf(stderr,"child strike row%X status%u pc%X\n",row,rc,bind.frontier);
    TM_CHECK(!rc&&bind.complete);
    tf_put(a+0x2f4,melee?0x11500:second?0x51600:0x31600);
-   exit_clip.sequence_window=jump?.5f:1.f;
-   if(jump){
-    /* The completed sample is still standing even if +430 points
-     * to takeoff. The genuine 0x924 sample at 8 must be refused. */
-    exit_clip.sequence_time=8.f;
-    tf_put(a+0x41c,0x41000000);tf_put(a+0x430,0x41080000);
-    memcpy(a+0x3ac,&(uint16_t){0x924},2);
-    gh_enemy202_hit_call air={0};
-    TM_CHECK(gh_enemy_devil_hit_0020a178(&air,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
-     !air.phase&&death_half(a+0x54a)==312&&!memcmp(&before,&init->random,sizeof(before)));
-   }
-   exit_clip.sequence_time=jump?7.5f:melee?10.f:12.f;
+   /* The sample at 7.5 is standing even when the next time is 8.
+    * At 8 both the half and full update window enter 20BA3C. */
+   exit_clip.sequence_window=jump&&strike!=5?.5f:1.f;
+   exit_clip.sequence_time=air?8.f:jump?7.5f:melee?10.f:12.f;
    const float next_time=exit_clip.sequence_time+exit_clip.sequence_window;
    memcpy(a+0x41c,&exit_clip.sequence_time,4);memcpy(a+0x430,&next_time,4);
-   memcpy(a+0x3ac,&(uint16_t){jump?0x900:melee?0x940:0x9c0},2);
+   memcpy(a+0x3ac,&(uint16_t){air?0x924:jump?0x900:melee?0x940:0x9c0},2);
    for(unsigned bad=0;bad<3;++bad){
     if(!bad)exit_clip.original_call.candidate_offset++;
     if(bad==1)a[0x3ac]^=1;
@@ -689,15 +684,40 @@ static void transform_triangle_take_component(gh_enemy_entry *e,gh_enemy_devil_f
      !denied.phase&&death_half(a+0x54a)==312&&!memcmp(&before,&init->random,sizeof(before)));
     if(!bad)exit_clip.original_call.candidate_offset--;
     if(bad==1)a[0x3ac]^=1;
-    if(bad==2)tf_put(a+0x1644,0x01000000);
+    if(bad==2)tf_put(a+0x1644,e->request.flags);
    }
    gh_enemy202_hit_call critical={0};
    for(unsigned repeat=0;repeat<2;repeat++){
     TM_CHECK(!gh_enemy_devil_hit_0020a178(&critical,e,&finish->hitareas,NULL,&player.view,5,&pc)&&
-      critical.phase==5&&critical.reacted&&word(a+0x2f4)==0x101&&word(a+0x17ac)==312&&
+      critical.phase==5&&critical.reacted&&word(a+0x2f4)==(air?0x701:0x101)&&word(a+0x17ac)==312&&
       word(a+0x17b4)==24&&death_half(a+0x54a)==288&&word(a+0x16e8)==(jump?20u:40u)&&
       word(a+0x16ec)==(jump?75u:0u)&&
       !memcmp(&before,&init->random,sizeof(before)));
+   }
+   TM_CHECK(gh_enemy_transform_takeoff_hit(model)==air);
+   if(air){
+    tf_put(a+0x16d4,0x08100000u);
+    TM_CHECK(gh_enemy_transform_takeoff_hit(model));
+    exit_clip.original_call.candidate_offset++;
+    TM_CHECK(!gh_enemy_transform_takeoff_hit(model));
+    exit_clip.original_call.candidate_offset--;
+    tf_put(a+0x1644,e->request.flags^0x03000000u);
+    TM_CHECK(!gh_enemy_transform_takeoff_hit(model));
+    tf_put(a+0x1644,e->request.flags);
+    gh_enemy202_move fall={.stage=8,.devil_selector=transform_reaction_unused_selector};
+    const gh_enemy_move_actor runtime={e,b,&finish->nodes,&finish->hitareas,&exit_clip,&finish->timers};
+    for(unsigned retry=0;retry<2;retry++){
+     TM_CHECK(gh_enemy_devil_move_00208be0(&fall,&runtime,&player.view,e->b.boot_elf,e->b.boot_elf_bytes)&&
+      fall.frontier==0x2a8608&&fall.state1_phase==8&&fall.substate67_motion.complete&&
+      gh_actor_motion_bound_transform_fall(&exit_clip)&&!memcmp(&before,&init->random,sizeof(before)));
+    }
+    tf_put(a+0x2f4,0x1401);tf_put(a+0x3ac,0x1020c);
+    gh_effect_create_call dust={0};
+    gh_effect_create_request root={.actor=&e->object.view,.bank=0x58,.index=2,.mode=-1,.selector=-1};
+    tf_put(a+0x17ac,311);
+    TM_CHECK(gh_effect_create_transform_part0_00306900(&dust,&root,model)==GH_EFFECT_UNSUPPORTED&&!dust.active);
+    tf_put(a+0x17ac,312);
+    TM_CHECK(!gh_effect_create_transform_part0_00306900(&dust,&root,model)&&dust.configuration_death_part_zero==3);
    }
   }
   /* 20D5D0 precedes CD00. Select separate draws for a refund, an
