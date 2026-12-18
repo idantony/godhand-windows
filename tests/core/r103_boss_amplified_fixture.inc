@@ -150,6 +150,11 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         /* The paired thrust is tracking, variant 1, before SEQ1. */
         {{0x1b40,0x1.466664p+4f,0x900,583},5,0,1},
         {{0x18c,0x1.0ccccap+4f,0x901,618},5,0,0},
+        /* Reciprocal Give12 after the enemy has lowered the player's rank. */
+        {{0x18c,0x1.0ccccap+4f,0x901,395},3,0,0},
+        {{0x19c,21.5f,0x901,395},3,0,0},
+        {{0x1ac,28,0x902,395},3,0,0},
+        {{0x1ac,29,0x902,395},3,0,0},
         {{0x138,44,0x9c0,618},5,0,0},
         {{0x138,55,0x9c2,618},5,0,0},
         /* The hit arrives at rank two with the fast 140 sequence still active. */
@@ -213,6 +218,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 CHECK(seq<=resource.file_extent&&resource.file_extent-seq>=40&&word(resource.bytes+seq+8)==0x10020u);
                 memcpy(&rate,resource.bytes+seq+36,4);
                 CHECK(rate>1.0f&&rate<1.51f);
+                if(row==0x1ac&&sample==29)rate=1;
             }
             next=sample+rate;
             gh_actor_motion_call attack={0};
@@ -291,28 +297,29 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 CHECK(m->motion.offset==0x4f3b40&&m->sequence_offset==0x4f5c00&&!ended);
                 memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
             }
-            if((row==0x12c||row==0x144)&&high&&!fast[index].heat&&(test.flags&1)){
-                CHECK(word(p+0x41c)==(row==0x12c?0x4195fffbu:0x41b3fffbu)&&
-                    word(p+0x430)==(row==0x12c?0x419ffffbu:0x41bdfffbu)&&gh_twin_fast_sample(m));
+            if(high&&!fast[index].heat&&(test.flags&3)&&
+                (row==0x12c||row==0x144||row==0x18c||row==0x19c||row==0x1ac)){
+                if(row==0x12c||row==0x144)CHECK(word(p+0x41c)==(row==0x12c?0x4195fffbu:0x41b3fffbu)&&
+                    word(p+0x430)==(row==0x12c?0x419ffffbu:0x41bdfffbu));
+                if(row==0x18c)CHECK(word(p+0x41c)==0x41866665&&word(p+0x430)==0x418ffffe);
+                const int final_give=row==0x1ac&&sample==29;
+                CHECK(gh_twin_fast_span(m,row==0x1ac?29:m->motion.frames)==!final_give&&
+                    (word(p+0x440)==0x3f800000u)==final_give);
                 const gh_actor_motion issued=*m;
                 for(unsigned i=0;i<4;i++){
                     gh_enemy202_hit_call bad={0};
                     if(i)memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
-                    if(i==1)m->step_dt=1;
-                    if(i==2)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+row+4);
+                    if(i==1)m->step_dt=final_give?1.5f:1;
+                    if(i==2)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(final_give?0x1a4:row+4));
                     if(i==3)m->original_call.candidate_offset++;
                     memcpy(pre,p,n);
-                    CHECK(gh_enemy202_hit_0020a178(&bad,enemy,&player,fast[index].rank,&pc)&&pc==0x20a4e8&&
-                        !bad.phase&&!memcmp(pre,p,n)&&!memcmp(&random,&init->random,sizeof(random)));
+                    const gh_actor_motion_status rejected=gh_enemy202_hit_0020a178(&bad,enemy,&player,fast[index].rank,&pc);
+                    if(!rejected||pc!=0x20a4e8||bad.phase)
+                        fprintf(stderr,"fast Give row%X rank%u fault%u status%d pc%08X phase%u\n",
+                            row,fast[index].rank,i,rejected,pc,bad.phase);
+                    CHECK(rejected&&pc==0x20a4e8&&!bad.phase&&!memcmp(pre,p,n)&&!memcmp(&init->random,&random,sizeof(random)));
                     *m=issued;
                 }
-            }
-            if(row==0x18c&&high&&!fast[index].heat){
-                CHECK(word(p+0x41c)==0x41866665&&word(p+0x430)==0x418ffffe);
-                gh_enemy202_hit_call missing={0};
-                CHECK(gh_enemy202_hit_0020a178(&missing,enemy,&player,5,&pc)&&
-                    pc==0x20a4e8&&!missing.phase&&!memcmp(&init->random,&random,sizeof(random)));
-                memcpy(p+0x16d0,&(uint32_t){0x04300002},4);
             }
             if(row==0x1b40){
                 if(high&&test.hp==68&&fast[index].heat)CHECK(word(p+0x41c)==0x41dcccce&&word(p+0x430)==0x41e66668);

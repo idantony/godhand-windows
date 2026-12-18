@@ -131,9 +131,8 @@ static inline size_t gh_twin_sweep_row(const gh_actor_motion *m,const uint8_t *p
 }
 
 /* A reciprocal hit can lower the player's rank after an attack was
- * issued. The fast EM04 rows here have one speed record spanning
- * the clip. Check the sample against that record before reusing it. */
-static inline int gh_twin_fast_sample(const gh_actor_motion *m)
+ * issued. Verify the completed sample against the issued speed record. */
+static inline int gh_twin_fast_span(const gh_actor_motion *m,unsigned end)
 {
  const size_t o=m->sequence_offset,n=m->b.resource_bytes;
  if(!m->b.resource||o>n||n-o<40)return 0;
@@ -141,8 +140,14 @@ static inline int gh_twin_fast_sample(const gh_actor_motion *m)
  uint16_t speed[4];
  memcpy(speed,seq+8,4);
  memcpy(speed+2,seq+32,4);
- return speed[0]==32&&speed[1]==1&&!speed[2]&&speed[3]==m->motion.frames&&
+ return speed[0]==32&&speed[1]==1&&!speed[2]&&speed[3]==end&&end<=m->motion.frames&&
+    m->sequence_time>=0&&m->sequence_time<end&&
     m->step_dt>1.0f&&m->step_dt<2.0f&&!memcmp(&m->step_dt,seq+36,4);
+}
+
+static inline int gh_twin_fast_sample(const gh_actor_motion *m)
+{
+ return gh_twin_fast_span(m,m->motion.frames);
 }
 
 /* 215C60 issues the rear evade with flag 40. The zero-start EC/F0

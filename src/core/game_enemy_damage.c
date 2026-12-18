@@ -6634,14 +6634,20 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     const int normal_give=swing&&!variant&&((swing->row==0x144&&half(p+0x3ac)==0x941)||
         (swing->row==0x1ac&&half(p+0x3ac)==0x902))&&
         (word(p+0x16d0)&0x100000u);
-    /* The strike can lower PL00's rank before this reciprocal Take.
-     * 21F658 has already bound the 134 SEQ. At SEQ1 the outgoing
-     * Give is active and the following cursor may have passed 19. */
-    const int fast_jab=swing&&variant&&((swing->row==0x12c&&half(p+0x3ac)==0x941)||
-        (swing->row==0x144&&(half(p+0x3ac)==0x941||half(p+0x3ac)==0x141)))&&
-        gh_twin_fast_sample(m);
-    const int active_give=strike&&(latched||(swing&&(heated||normal_give||fast_jab||
-        (variant&&swing->row==0x18c))));
+    /* The outgoing Give can lower PL00's rank before the reciprocal
+     * Take. 21F658 already bound the fast SEQ. Check its actual speed
+     * here and its complete interval mask in the attack window below. */
+    const int fast_give=swing&&variant;
+    /* 2C7FD0 applies speed on [start,end). On 1AC the last Give
+     * at 29 is already back at unit speed. A normal SEQ cannot own
+     * an accelerated sample even if the two Give intervals agree. */
+    if(swing){
+        const unsigned end=swing->row==0x1ac?29:swing->frames;
+        if(fast_give&&m->sequence_time<end){
+            if(!gh_twin_fast_span(m,end)||memcmp(p+0x440,&m->step_dt,4))return 0;
+        }else if(word(p+0x440)!=0x3f800000u||(fast_give&&m->step_dt!=1))return 0;
+    }
+    const int active_give=strike&&(latched||(swing&&(heated||normal_give||fast_give)));
     if(!(gh_twin_recovery_flags(m,p,word(p+0x16d0)&~(combo&&stamp?0x100000u:0u),
             engaged||active_give?0x04300002u:0x04200002u)&&
         word(p+0x16d4)==(engaged||latched||(combo&&stamp)?0x08001000u:0x08001400u)&&
@@ -6657,7 +6663,7 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
             (thrust?gh_twin_amplified_thrust(m,p):
              /* Activating Heat does not rebind a normal-speed 21F658
               * already in progress. Validate its actual row and sample. */
-             gh_actor_motion_twin_attack_window(m,p,rank==5||heated||fast_jab,1)||
+             gh_actor_motion_twin_attack_window(m,p,rank==5||heated||fast_give,1)||
              (heated&&gh_actor_motion_twin_attack_sample(m,p)));
     /* The rank at 20A4E8 determines Heat only. 21FD50 already issued
      * its SEQ before the player's rank could change. Validate the
