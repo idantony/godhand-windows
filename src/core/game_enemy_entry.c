@@ -68,6 +68,9 @@ int gh_enemy_entry_model_is_r101_md2_carrier(const gh_actor_model *model)
  * a published actor. Its phase can advance between those callbacks. */
 int gh_enemy_entry_model_is_r101_slide_owner(const gh_actor_model *model)
 {
+ /* 2236E8 uses MD2 for both upstairs placements. The second retains
+  * its keycard through the attack and its delayed dust and voice cues. */
+ if(gh_enemy_entry_model_is_r101_md2_carrier(model))return 1;
  if(!model||!model->work||model->work->room!=0x101||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
@@ -75,6 +78,19 @@ int gh_enemy_entry_model_is_r101_slide_owner(const gh_actor_model *model)
     entry->request.entry_number==20&&!entry->request.appearance&&!model->root.bytes[0x1650]&&
     !entry->request.flags&&!entry->request.dependency_flags&&entry->initialize.model.occurrence==2&&
     entry->resource.file_extent>=0x9b0;
+}
+
+/* 274FE8 may enter 257948 without changing the retained Take.
+ * Both MD2s can complete a slide with no prior hit or with a 12-point
+ * kick still recorded. Check that same loss across C1 and 262AA8. */
+int gh_enemy_entry_model_has_r101_md2_recovery(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_r101_slide_owner(model))return 0;
+ const uint8_t *p=model->root.bytes;
+ const uint32_t health=word(p,0x548),hp=health>>16;
+ const uint32_t saved=word(p,0x17ac),power=word(p,0x17b4);
+ return hp&&hp<0x8000u&&((!saved&&!power)||
+    (power==12&&saved==hp+12u&&saved<=(health&0xffffu)));
 }
 
 /* 207D90 draws once. A later contact must keep that selection, including

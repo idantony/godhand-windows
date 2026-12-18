@@ -5116,10 +5116,9 @@ static int registered_em0a_body_take(const gh_enemy_actor *enemy,uint16_t effect
         const int guard=gh_enemy_entry_model_is_r101_gate_guard(&entry->initialize.model.model);
         const int partner=!r->entry_number&&r->dependency_kind==0x203&&!r->dependency_flags&&
             r->appearance==1&&entry->initialize.model.occurrence==1;
-        const int carrier=r->entry_number==7&&r->dependency_kind==0x20a&&!r->dependency_flags&&
-            r->appearance==1&&entry->initialize.model.occurrence==2;
-        if(r->flags!=(carrier?0x08000000u:0)||r->object_kind!=0x202||(!guard&&!partner&&!carrier)||
-           !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model))return 0;
+        const int md2=gh_enemy_entry_model_is_r101_slide_owner(&entry->initialize.model.model);
+        if(!md2&&(r->flags||r->object_kind!=0x202||(!guard&&!partner)||
+           !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)))return 0;
     }else if(!entry->b.work||(effect==0x2e&&entry->b.work->room!=0x102)||
        (!arena&&(entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200))||
        (effect==0x2e&&(entry->request.entry_number!=16||entry->request.appearance))||
@@ -5135,8 +5134,9 @@ static int registered_em0a_body_take(const gh_enemy_actor *enemy,uint16_t effect
     if(gh_hitarea_object_actor(body,&target)||target!=&entry->object.view||
        gh_hitarea_object_last_hit_actor(body,&source)||!source||source==target||
        !source->bytes||source->size<=0x1650||source->original_vtable214!=0x4479c8||
-       word(source->bytes+0x564)!=0x20a||(effect==0x2e&&half(source->bytes+0x640)!=(north?20:2))||
-       source->bytes[0x1650]!=(north?0:arena?24:5))return 0;
+       word(source->bytes+0x564)!=0x20a||
+       (!north&&((effect==0x2e&&half(source->bytes+0x640)!=2)||
+        source->bytes[0x1650]!=(arena?24:5))))return 0;
     const gh_enemy_entry *sender=registered_body_sender(entry,source);
     if(north)return sender&&sender!=entry&&sender->resource.bytes==entry->resource.bytes&&
         gh_enemy_entry_model_is_r101_slide_owner(&sender->initialize.model.model);

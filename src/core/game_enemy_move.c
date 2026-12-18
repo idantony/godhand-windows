@@ -1971,12 +1971,12 @@ static int registered_md2_fall_row(const gh_enemy202_move *s,const uint8_t *p)
     bound_recovery_row(s,0xac4));
 }
 
-/* 274FE8 can select 257948 on the final 9A8 sample without a Take. */
+/* 274FE8 selects 257948 on the final 9A8 sample. */
 static int registered_slide_getup(const gh_enemy202_move *s,const uint8_t *p)
 {
  const gh_actor_motion *m=s->runtime.motion;
- return m&&m->bound&&m->complete&&m->sequence_valid&&gh_enemy_entry_model_is_r101_slide_owner(m->b.model)&&
-    word(p+0x2f4)==0x0d01&&!word(p+0x17ac)&&!word(p+0x17b4)&&!p[0x17c3]&&
+ return m&&m->bound&&m->complete&&m->sequence_valid&&
+    word(p+0x2f4)==0x0d01&&!p[0x17c3]&&gh_enemy_entry_model_has_r101_md2_recovery(m->b.model)&&
     bound_recovery_row(s,0x9a8)&&m->original_call.complete&&m->original_call.release_previous&&
     m->blend_frames==2&&!m->flags&&!m->start_frame_bits&&m->motion.frames==38&&
     word(p+0x430)==bits(37.0f)&&p[0x436]==1&&half(p+0x3ac)==8;
@@ -1989,22 +1989,19 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
     gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)&&
     !invalid_registered_motion_witness(s)&&s->runtime.motion->b.model->motion_owner==s->runtime.motion&&
     (positive_hp(p)||(!half(p+0x54a)&&word(p+0x17b4)==10&&
-      (half(p+0x2f4)==0x0801||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450))))&&
-    ((!word(p+0x17ac)&&!word(p+0x17b4)&&!s->enemy->entry.b.init->heat[0x10]&&
-      (half(p+0x2f4)==0x0d01||s->pending_ai_pc==0x257948)&&
-      gh_enemy_entry_model_is_r101_slide_owner(s->runtime.motion->b.model))||
-     (!s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1)||
-     (positive_hp(p)&&word(p+0x17b4)==12&&word(p+0x17ac)<=half(p+0x548)&&
-      (half(p+0x2f4)==0xd01||s->pending_ai_pc==0x257948)&&
-      ((s->runtime.entry->b.work->room==0x105&&
-        (word(p+0x17ac)==half(p+0x54a)+24u||
-         (heat_category(s)==2&&!s->enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)==half(p+0x54a)+12u)))||
-       /* Both R101 MD2s reach 274FE8 with the ordinary 12-point loss.
-        * Stamp 7 keeps the card during its fall and the get-up tail. */
-       (s->runtime.entry->b.work->room==0x101&&
-        (s->runtime.entry->request.entry_number==20||
-         gh_enemy_entry_model_is_r101_md2_carrier(s->runtime.motion->b.model))&&
-        !s->enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)==half(p+0x54a)+12u))))))return 0;
+      (half(p+0x2f4)==0x0801||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x254450))))))return 0;
+ const int heat_off=!s->enemy->entry.b.init->heat[0x10];
+ const unsigned room=s->runtime.entry->b.work->room;
+ if(!heat_off||heat_category(s)!=1){
+    if(half(p+0x2f4)!=0x0d01&&s->pending_ai_pc!=0x257948)return 0;
+    if(room==0x101){
+       if(!heat_off||!gh_enemy_entry_model_has_r101_md2_recovery(s->runtime.motion->b.model))return 0;
+    }else{
+       const unsigned saved=word(p+0x17ac),hp=half(p+0x54a);
+       if(room!=0x105||!positive_hp(p)||word(p+0x17b4)!=12||saved>half(p+0x548)||
+          !(saved==hp+24u||(heat_off&&heat_category(s)==2&&saved==hp+12u)))return 0;
+    }
+ }
  if(word(p+0x17b4)==10||(word(p+0x17b4)==80&&
      (half(p+0x2f4)==0x0d01||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948&&
       (bound_recovery_row(s,0xb04)||bound_recovery_row(s,0xb0c)||
@@ -3365,15 +3362,12 @@ static int r101_slide_reaction(const gh_enemy202_move *s,const uint8_t *p)
     const gh_enemy_entry *entry=s->runtime.entry;
     if(!s->enemy||entry!=&s->enemy->entry||!entry->b.work||
        entry->b.work->room!=0x101||p[0x17c3]>1)return 0;
-    const uint32_t dependency=word(p+0x564);
-    const int carrier=dependency==0x20a&&half(p+0x640)==7&&p[0x1650]==1&&
-        entry->request.flags==0x08000000u&&!entry->request.dependency_flags&&
-        entry->request.appearance==1&&gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
+    const int md2=gh_enemy_entry_model_is_r101_slide_owner(&entry->initialize.model.model);
     return half(p+0x2f4)==0x1101&&word(p+0x17b4)==10&&positive_hp(p)&&
-        !p[0x2f7]&&word(p+0x17ac)==half(p+0x54a)+10u&&(carrier||registered_gate_unarmed(s,p))&&
+        !p[0x2f7]&&word(p+0x17ac)==half(p+0x54a)+10u&&(md2||registered_gate_unarmed(s,p))&&
         (!p[0x2f6]?gh_enemy_registered_body_collateral_take(s->enemy):
          (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
-          (carrier?(bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc)):
+          (md2?(bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc)):
            (bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600)))));
 }
 
@@ -6004,8 +5998,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     /* 2705D8 can select 0800 or leave the upstairs slider idle before
      * 257948 runs 262AA8. The completed get-up still owns SEQ 10. */
     const int md2_after_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
-        (word(p+0x2f4)==0x800||(!word(p+0x2f4)&&!word(p+0x17b4)&&!word(p+0x17ac)&&
-         gh_enemy_entry_model_is_r101_slide_owner(s->runtime.motion->b.model)&&bound_recovery_row(s,0xb0c)))&&
+        (word(p+0x2f4)==0x800||(!word(p+0x2f4)&&bound_recovery_row(s,0xb0c)&&
+         gh_enemy_entry_model_has_r101_md2_recovery(s->runtime.motion->b.model)))&&
         p[0x436]&&half(p+0x3ac)==0x10&&
         registered_em0a_recovery_tail(s,p)&&completed_interval_sample(s->runtime.motion,p,2)&&
         completed_registered_motion_call(s,0,10,s->runtime.motion->flags)&&

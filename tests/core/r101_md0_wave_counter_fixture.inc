@@ -437,11 +437,11 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
  *m=original;live.model->motion_owner=old_owner;live.model->blend_globals=old_blend;
 }
 
-static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *init,
- const uint8_t *elf,size_t elf_bytes)
+static void check_upper_slide_from(gh_enemy_ems *owner,gh_game_init_state *init,
+ const uint8_t *elf,size_t elf_bytes,unsigned from)
 {
  gh_game_title_player *sender=NULL;uint32_t handle=0,pc=0;
- C(!gh_enemy_manager_get_00290868(init,20,&sender)&&sender);
+ C(!gh_enemy_manager_get_00290868(init,from,&sender)&&sender);
  gh_enemy_ems_live source={0};
  C(!gh_enemy_ems_handle_for_actor(owner,sender,&handle)&&!gh_enemy_ems_live_at(owner,handle,&source)&&
    source.enemy202&&gh_enemy_entry_model_is_r101_slide_owner(source.model));
@@ -451,7 +451,7 @@ static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *i
  const uint32_t old_source=word(sender->view.bytes+0x2f4),manager=word(init->enemies+0x514);
  const uint8_t heat=init->heat[0x10];
  init->heat[0x10]=0;put(init->enemies+0x514,0);
- const unsigned stamps[]={0,10,11,7};
+ const unsigned stamps[]={0,10,11,from==7?20u:7u};
  for(unsigned i=0;i<4;i++){
   gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};
   C(!gh_enemy_manager_get_00290868(init,stamps[i],&actor));
@@ -467,19 +467,25 @@ static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *i
   memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));
   gh_title_player_view **sender_slot=&init->hitarea_native->last_hit_actors[body->index],*old=*sender_slot;
   const gh_game_mt before=init->random;
-  if(i==0||i==3)north_guard_retakes(live,enemy->entry.b.work,init,elf,elf_bytes);
+  if(from==20&&(i==0||i==3))north_guard_retakes(live,enemy->entry.b.work,init,elf,elf_bytes);
   const unsigned hp=i==0?74:i==3?148:322;
   *sender_slot=&sender->view;
   put(body->bytes+0x40,UINT32_MAX);put(body->bytes+0x44,0x002e0000);
   put(body->bytes+0x4c,10);put(body->bytes+0x60,3);
   for(unsigned alternate=0;alternate<2;alternate++){
    memcpy(p,saved,actor->view.size);init->random=before;
+   const int crossing=from==7&&i==3&&!alternate;
    put(sender->view.bytes+0x2f4,alternate?0x61900:0x31900);
-   put(p+0x2f4,!i?0x11500:i==3?(alternate?0x14500:0x11500):(alternate?0x11600:0x10500));
-   put(p+0x548,hp<<16|hp);put(p+0x54c,0);put(p+0x3ac,0);put(p+0x770,0);
+   put(p+0x2f4,!i?0x11500:i==3?(crossing?0x31900:alternate?0x14500:0x11500):(alternate?0x11600:0x10500));
+   put(p+0x548,hp<<16|hp);put(p+0x54c,0);put(p+0x3ac,crossing?0x921:0);put(p+0x770,0);
    put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000000);put(p+0x1740,0);put(p+0x1734,0);
    put(p+0x16e8,0);put(p+0x16ec,0);p[0x17bc]=i?2:1;p[0x17bd]=1;
    C(gh_enemy_registered_body_collateral_take(enemy));
+   if(from==7){
+    C(word(sender->view.bytes+0x560)==0x3e3);
+    put(sender->view.bytes+0x560,0x3c3);C(!gh_enemy_registered_body_collateral_take(enemy));
+    put(sender->view.bytes+0x560,0x3e3);
+   }
    gh_title_player_view clone=sender->view;
    *sender_slot=&clone;C(!gh_enemy_registered_body_collateral_take(enemy));
    *sender_slot=&actor->view;C(!gh_enemy_registered_body_collateral_take(enemy));*sender_slot=&sender->view;
@@ -490,6 +496,19 @@ static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *i
    for(unsigned j=0;j<2;j++){
     gh_enemy_entry *e=j?&enemy->entry:&source.enemy202->entry;
     ++e->resource.source.generation;C(!gh_enemy_registered_body_collateral_take(enemy));--e->resource.source.generation;
+   }
+   /* The sliding receiver has bit 1000. 20A178 sets its contact
+    * timer and returns before 28FB88. Keep the previous kick. */
+   if(crossing){
+    put(p+0x16d0,0x04301002);put(p+0x548,124u<<16|148u);put(p+0x17ac,136);put(p+0x17b4,12);
+    put(p+0x17ca,0);p[0x17bc]=0;
+    gh_enemy202_hit_call skip={0};
+    for(unsigned pass=0;pass<2;pass++)
+     C(!gh_enemy202_hit_0020a178(&skip,enemy,&player,5,&pc)&&!skip.reacted&&skip.phase==5&&
+       skip.effect==0x2e&&word(p+0x2f4)==0x31900&&word(p+0x548)>>16==124&&
+       word(p+0x17ac)==136&&word(p+0x17b4)==12&&p[0x17ca]==10&&
+       !memcmp(&before,&init->random,sizeof(before)));
+    continue;
    }
    gh_game_mt expected=before;uint32_t draw;
    if(!i)C(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -505,13 +524,19 @@ static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *i
      hit.impact.bank==0x58&&hit.impact.index==0x10);
    C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&(word(p+0x548)>>16)==hp-10&&
      !memcmp(&expected,&init->random,sizeof(expected)));
-   if(i==3)C(word(p+0x560)==0x3e3);
+   if(i==3)C(word(p+0x560)==(from==7?0xffffu:0x3e3u));
   }
   *sender_slot=old;memcpy(body->bytes,packet,sizeof(packet));memcpy(p,saved,actor->view.size);free(saved);
   init->random=before;
  }
  put(sender->view.bytes+0x2f4,old_source);init->heat[0x10]=heat;put(init->enemies+0x514,manager);
- puts("PASS R101 slide body on partner, guards and carrier with retained source, ten damage, rank draw and impact retry");
+}
+static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *init,
+ const uint8_t *elf,size_t elf_bytes)
+{
+ check_upper_slide_from(owner,init,elf,elf_bytes,20);
+ check_upper_slide_from(owner,init,elf,elf_bytes,7);
+ puts("PASS R101 slide from both MD2s on distinct targets with retained source, ten damage, rank draw and impact retry");
 }
 
 static void north_activation_packet(uint8_t *raw,gh_hitarea_object *take)
@@ -696,7 +721,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  }
  /* 2236E8 finishes its untouched 9A8 slide on sample 37. B0C is
   * fixed when the 200 bit is clear. No extra MT draw on a C1 retry. */
- for(unsigned bad=0;bad<=6;bad++){
+ for(unsigned bad=0;bad<=8;bad++){
   init->random=expected;memcpy(p,saved,actor->view.size);
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
   put(p+0x2f4,0x71900);p[0x17c3]=0;release=(turn_release_probe){0};
@@ -713,9 +738,12 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   if(bad==4)m->sequence_offset+=4;
   if(bad==5)p[0x436]=0;
   if(bad==6)put(p+0x3ac,0x208);
+  if(bad>=7){
+   put(p+0x548,124u<<16|148u);put(p+0x17ac,bad==7?135:136);put(p+0x17b4,12);
+  }
   gh_enemy202_move rise={.stage=8};
   C(gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elf_bytes));
-  if(bad)C(rise.frontier==0x24c0f0&&!release.sentinel_calls);
+  if(bad&&bad!=8)C(rise.frontier==0x24c0f0&&!release.sentinel_calls);
   else{
    if(rise.frontier!=0x306200)fprintf(stderr,"slide rise %08X stage%u calls%u row%zX\n",rise.frontier,rise.substate67_stage,release.sentinel_calls,rise.substate67_motion.motion_offset);
    C(rise.frontier==0x306200&&release.sentinel_calls==1&&

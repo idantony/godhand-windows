@@ -908,8 +908,10 @@ static int r101_slide_actor(const gh_title_player_view *actor)
 {
  return actor&&actor->bytes&&actor->size>=0x1978&&actor->original_vtable214==0x4479c8&&
     w(actor->bytes+0x214)==0x4479c8&&(w(actor->bytes+0x2fc)>>16)==0x202&&
-    w(actor->bytes+0x564)==0x20a&&(w(actor->bytes+0x640)&0xffffu)==20&&
-    !actor->bytes[0x1650];
+    w(actor->bytes+0x564)==0x20a&&
+    (((w(actor->bytes+0x640)&0xffffu)==20&&!actor->bytes[0x1650])||
+     ((w(actor->bytes+0x640)&0xffffu)==7&&actor->bytes[0x1650]==1&&
+      w(actor->bytes+0x1644)==0x08000000u&&w(actor->bytes+0x560)==0x3e3));
 }
 
 static int r102_slide_actor(const gh_title_player_view *actor)
@@ -3613,7 +3615,7 @@ static int r100_slide_owner(const gh_actor_model *model,const gh_title_player_vi
     actor!=&entry->object.view||model->root.bytes!=actor->bytes||model->root.size!=actor->size||
     model->root.alias_f0!=actor->alias_f0||model->root.original_vtable214!=0x4479c8||
     entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x20a||
-    entry->request.entry_number!=(unsigned)(north?20:r102?2:0)||entry->request.dependency_flags||
+    (!north&&entry->request.entry_number!=(unsigned)(r102?2:0))||entry->request.dependency_flags||
     (north&&!gh_enemy_entry_model_is_r101_slide_owner(model))||
     (r102&&(entry->request.appearance!=5||!gh_enemy_entry_model_is_registered(model)))||
     entry->initialize.model.resource!=entry->resource.bytes||entry->resource.kind!=0x202||

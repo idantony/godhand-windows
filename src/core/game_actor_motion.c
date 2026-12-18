@@ -645,10 +645,10 @@ int gh_actor_motion_registered_em0a_recover(const gh_actor_motion_bindings *b)
  if(!call->complete&&(call->model||call->work||call->resource||call->resource_bytes||
     call->motion_offset||call->candidate_offset||call->start_frame_bits||
     call->blend_frames||call->flags||call->release_previous))return 0;
- /* The uninjured slide ends on 9A8. C1 may release that row before
+ /* A slide ends on 9A8 and can retain the prior kick. C1 may release it before
   * binding the B0C get-up. Require the same resource throughout. */
- if(!p[0x2f6]&&!p[0x17c3]&&!power&&!rd(p+0x17ac)&&motion->blend_frames==2&&
-    !motion->flags&&gh_enemy_entry_model_is_r101_slide_owner(b->model)&&
+ if(!p[0x2f6]&&!p[0x17c3]&&motion->blend_frames==2&&
+    !motion->flags&&gh_enemy_entry_model_has_r101_md2_recovery(b->model)&&
     motion->motion.offset==rd(b->resource+0x9a8)&&motion->sequence_offset==rd(b->resource+0x9ac)){
     if(motion->bound&&motion->complete&&motion->sequence_valid)return 1;
     return !call->complete&&!motion->bound&&!motion->complete&&!motion->sequence_valid&&
