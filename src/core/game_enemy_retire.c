@@ -140,7 +140,10 @@ static int devil_220(const gh_enemy_ems_live *entry,uint32_t kind)
     const gh_title_player_view *view=&entry->actor->view;
     return kind==0x220&&entry->devil&&entry->devil_motion&&entry->devil_hitareas&&
         entry->devil_solids&&entry->init&&view->size>=0x1978&&
-        view->original_vtable214==0x4479c8&&word(view->bytes+0x564)==0x220;
+        view->original_vtable214==0x4479c8&&
+        (word(view->bytes+0x564)==0x220||
+         (entry->devil_entry&&entry->model==&entry->devil_entry->initialize.model.model&&
+          gh_enemy_entry_r101_devil_matches(entry->devil_entry,view->bytes)));
 }
 
 static int r103_204(const gh_enemy_ems_live *entry,uint32_t kind)

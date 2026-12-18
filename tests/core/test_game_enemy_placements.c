@@ -16,6 +16,45 @@ static uint8_t*load(gh_disc*d,const char*name,size_t*n){size_t i;gh_disc_entry e
 static uint16_t oracle(uint32_t bits,int angle){float a,b;uint32_t factor=angle?0x42652ee0:0x41a00000;memcpy(&a,&bits,4);memcpy(&b,&factor,4);fenv_t saved;C(!feholdexcept(&saved));double exact=(double)a*(double)b;volatile int64_t integer=(int64_t)exact;uint16_t result=(uint16_t)(uint64_t)integer;C(!fesetenv(&saved));return result;}
 static void expected_table(uint8_t*out,const gh_bundle_entry*ems){memset(out,0,0x600);uint32_t count=w(ems->bytes+4);for(unsigned i=0;i<count;i++){const uint8_t*src=ems->bytes+12+(size_t)i*64;uint8_t*dst=out+(size_t)i*24;const unsigned offsets[]={0,4,8,0x14};for(unsigned k=0;k<4;k++){uint16_t value=oracle(w(src+offsets[k]),k==3);memcpy(dst+k*2,&value,2);}memcpy(dst+8,src+0x20,8);memcpy(dst+0x10,src+0x28,4);}}
 
+static void test_survivor_slots(void)
+{
+    gh_em_scene_placements em={0};
+    uint8_t actor[0x1650]={0},position[12];
+    gh_title_player_view view={.bytes=actor,.size=sizeof(actor),.alias_f0=position};
+    uint32_t pc=0;
+    put(actor+0x2fc,0x2200000);put(actor+0x564,0x221);put(actor+0x548,0x014a014a);
+    put(actor+0x1644,0x02000000);put(actor+0x164c,0x1234abcd);
+    put(position,0xc1180000);put(position+4,0x3e800000);put(position+8,0xc2010000);
+    put(actor+0x104,0xbfc90fdb);
+    uint8_t *a=em.scratch10,*b=a+24;
+    a[0x14]=0x56;a[0x15]=0x78;
+    uint8_t before[48];memcpy(before,a,48);
+    C(!gh_enemy_store_survivor_002956f0(&em,1,&view,&pc)&&!memcmp(before,a,48));
+    for(unsigned i=0;i<3;i++){
+        put(actor+0x548,i==0?0x14a:i==1?0xffff014a:0x014a014a);
+        if(i==2)put(actor+0x2fc,0x2020000);
+        C(!gh_enemy_store_survivor_002956f0(&em,0,&view,&pc)&&!memcmp(before,a,48));
+    }
+    put(actor+0x2fc,0x2200000);
+    put(actor+0x104,0x7fc00000);
+    C(gh_enemy_store_survivor_002956f0(&em,0,&view,&pc)==GH_PLACE_UNSUPPORTED&&
+        pc==0x295828&&!memcmp(before,a,48));
+    put(actor+0x104,0xbfc90fdb);
+    C(!gh_enemy_store_survivor_002956f0(&em,0,&view,&pc)&&!pc);
+    /* The position is a separate allocation. Its XYZ come from +F0,
+     * whereas yaw is inline at +104. Bytes 14/15 remain unchanged. */
+    C(w(a)==0x0005ff42u&&w(a+4)==0xffa7fd7bu&&w(a+8)==0x02000000&&w(a+12)==0x1234abcd);
+    C(w(a+16)==0xff20211eu&&w(a+20)==0x014a7856u&&!memcmp(b,before+24,24));
+    memcpy(before,a,24);
+    put(actor+0x2fc,0x2230000);put(actor+0x564,0x223);put(actor+0x548,0x0001014a);
+    C(!gh_enemy_store_survivor_002956f0(&em,0,&view,&pc)&&!memcmp(a,before,24));
+    C(w(b+16)==0xff23231eu&&w(b+20)==0x00010000);
+    memcpy(before,a,48);
+    view.alias_f0=NULL;
+    C(!gh_enemy_store_survivor_002956f0(&em,0,&view,&pc)&&!memcmp(a,before,48));
+    puts("PASS 2956F0 survivor slots, alias XYZ, inline yaw, scenario, signed HP, full array and failed conversion");
+}
+
 static void test_clear_set_flags(gh_room_state *room,const gh_bundle_entry *ems)
 {
     memset(room->active,0,room->size);
@@ -87,7 +126,7 @@ static void test_clear_set_flags(gh_room_state *room,const gh_bundle_entry *ems)
     puts("PASS actual R100 stamp8 RoomSave updates, first match, full stamp width and missing-entry cases");
 }
 
-int main(int argc,char**argv){C(argc==2);gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,n20;uint8_t*raw=load(d,"st1/r100.dat",&n),*raw20=load(d,"st0/r020.dat",&n20),*immutable=malloc(n);C(immutable);memcpy(immutable,raw,n);gh_bundle bundle,b20;gh_bundle_entry ems,empty;C(!gh_bundle_open(raw,n,&bundle)&&!gh_bundle_find(&bundle,"EMS",0,&ems)&&!gh_bundle_open(raw20,n20,&b20)&&!gh_bundle_find(&b20,"EMS",0,&empty)&&w(ems.bytes)==0x534d45&&w(ems.bytes+4)==30&&!w(empty.bytes+4));
+int main(int argc,char**argv){C(argc==2);test_survivor_slots();gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t n,n20;uint8_t*raw=load(d,"st1/r100.dat",&n),*raw20=load(d,"st0/r020.dat",&n20),*immutable=malloc(n);C(immutable);memcpy(immutable,raw,n);gh_bundle bundle,b20;gh_bundle_entry ems,empty;C(!gh_bundle_open(raw,n,&bundle)&&!gh_bundle_find(&bundle,"EMS",0,&ems)&&!gh_bundle_open(raw20,n20,&b20)&&!gh_bundle_find(&b20,"EMS",0,&empty)&&w(ems.bytes)==0x534d45&&w(ems.bytes+4)==30&&!w(empty.bytes+4));
  gh_game_prepare prepare={0};uint8_t game_state=0;C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x100,&game_state));gh_room_state room;C(!gh_room_state_select_002bebc8(&prepare,0x100,0,&room)&&room.size>=0x60c);gh_boot_work work={0};uint8_t stop=0;gh_em_scene_placements state={.stop_flag=&stop};const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};uint8_t before[0x1650],expected[0x600],outside[sizeof(prepare.fields)];C(room.size<=sizeof(before));
  for(unsigned mode=0;mode<4;mode++){C(!fesetround(modes[mode])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));work.flags=0;stop=0;memset(room.active,0xa5,room.size);put(room.active,0x12345678);memcpy(before,room.active,room.size);memcpy(outside,prepare.fields,sizeof(outside));state.file=(gh_bundle_entry){0};state.source_entries=(gh_bundle_entry){0};state.room04=77;memset(state.scratch10,0x5a,48);int original=9;expected_table(expected,&ems);
  /* Old API stays strict/compatible, without committing a positive table. */

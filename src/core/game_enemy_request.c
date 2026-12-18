@@ -3,6 +3,42 @@
 #include <string.h>
 static uint32_t word(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
 static uint16_t half(const uint8_t*p){uint16_t v;memcpy(&v,p,2);return v;}
+
+gh_scene_placement_status gh_enemy_store_survivor_002956f0(gh_em_scene_placements *em,
+    uint8_t scenario14,const gh_title_player_view *view,uint32_t *frontier)
+{
+    if(!em||!frontier)return GH_PLACE_ARGUMENT;
+    *frontier=0;
+    if(scenario14==1||!view)return GH_PLACE_OK;
+    const uint8_t *p=view->bytes;
+    if(!p||view->size<0x54c)return GH_PLACE_BOUNDS;
+    const unsigned kind=half(p+0x2fe);
+    const int hp=(int16_t)half(p+0x54a);
+    if(hp<=0||(kind!=0x220&&kind!=0x223))return GH_PLACE_OK;
+    /* 295660 chooses the first of two records with a zero stamp. */
+    uint8_t *row=em->scratch10;
+    if(row[0x13])row+=24;
+    if(row[0x13])return GH_PLACE_OK;
+    if(view->size<0x1650||!view->alias_f0)return GH_PLACE_BOUNDS;
+    /* Resolve the virtual position alias and inline yaw before publishing
+     * anything. A failed conversion must not occupy a second slot on retry. */
+    uint16_t packed[4];
+    static const uint32_t pc[]={0x2957c8,0x2957dc,0x2957f0,0x295828};
+    for(unsigned i=0;i<4;++i){
+        uint32_t bits=word(i==3?p+0x104:(const uint8_t *)view->alias_f0+4*i);
+        gh_scene_placement_status status=gh_em_quantize_chopzero_reference(bits,i==3,&packed[i],frontier);
+        if(status){*frontier=pc[i];return status;}
+    }
+    memcpy(row,packed,8);
+    memcpy(row+8,p+0x1644,4);
+    memcpy(row+12,p+0x164c,4);
+    row[0x10]=30;
+    row[0x11]=p[0x564];
+    row[0x12]=(uint8_t)kind;
+    memcpy(row+0x16,p+0x54a,2);
+    row[0x13]=0xff;
+    return GH_PLACE_OK;
+}
 gh_scene_placement_status gh_enemy_request_from_room_00294ca0(const gh_room_state*room,unsigned index,gh_em_numeric_policy policy,gh_enemy_request*out,int*spawn,int16_t*saved,uint32_t*f){
  if(!room||!room->active||!out||!spawn||!saved||!f)return GH_PLACE_ARGUMENT;*f=0;*spawn=0;if(room->size<9||room->active[8]>64||index>=room->active[8]||room->size<12+(size_t)(index+1)*24)return GH_PLACE_BOUNDS;
  const uint8_t*p=room->active+12+(size_t)index*24;if(p[0x14]==1||(word(p+8)&0x80000000u))return GH_PLACE_OK;
