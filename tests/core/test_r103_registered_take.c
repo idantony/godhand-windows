@@ -1380,11 +1380,15 @@ int main(int argc,char **argv)
         p[0x1650]=10;
         CHECK(!balcony_strike_ledger(owner,init,actor));
         for(unsigned mirror=0;mirror<2;mirror++){
-            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,0));
-            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,stamp==8?0x150:0x50c));
-            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,stamp==8?0x2e8:0x2e0));
-            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,0x5f0));
-            CHECK(!balcony_activation(owner,init,actor,mirror,stamp==8,mirror?0x5e8:0x5e0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,RELEASE_GRAB,0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,RELEASE_RECOVERY,0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,RELEASE_RECOVERY,0x138));
+            const enum release_track track=stamp==8?RELEASE_HIGH:RELEASE_SHORT;
+            CHECK(!balcony_activation(owner,init,actor,mirror,track,0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,track,stamp==8?0x150:0x50c));
+            CHECK(!balcony_activation(owner,init,actor,mirror,track,stamp==8?0x2e8:0x2e0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,track,0x5f0));
+            CHECK(!balcony_activation(owner,init,actor,mirror,track,mirror?0x5e8:0x5e0));
             const unsigned partner_rows[]={0x6b8,0x138,0xc0,0x3a4,0x3ec,0x1ac};
             for(unsigned i=0;i<sizeof(partner_rows)/sizeof(*partner_rows);++i)
                 CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror,partner_rows[i]));

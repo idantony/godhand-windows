@@ -1569,6 +1569,12 @@ static int balcony_lethal_attack(const gh_enemy_entry *entry,const gh_actor_moti
   * damage ledger. Sample +41C before the frame advances past contact. */
  const unsigned flags=half(p+0x3ac),power=(flags&0x100u)?24u:12u;
  if(word(p+0x17b4)!=power||word(p+0x17ac)>power)return 0;
+ /* Heat can expire with the 5F0 stun still bound. The next ordinary
+  * Give12 tests clamped HP at 20BB80 before any counter selection. */
+ if(power==12&&(action==0x10f01||action==0x701)&&p[0x17b8]==2&&
+    word(p+0x16d0)==0x04200082u&&word(p+0x16d4)==0x08000000u&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)>0&&m->sequence_time>=0&&
+    m->sequence_time<m->motion.frames&&arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0))return 1;
  if(power==12&&(action==0x14200||action==0x701)&&balcony_leap_sample(m,p))return 1;
  if(power==12&&(action==0x10101||action==0x701)&&
     front_recoil_pair_flags(m,p,0x2e0,flags,2u*p[0x17c3]))return 1;
@@ -1972,7 +1978,9 @@ static int em27_activation_clip(const gh_actor_model *model)
     half(p+0x54a)&&half(p+0x54a)<=half(p+0x548)&&registered_reaction_invocation(e,m,2u)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
     (((post||word(p+0x2f4)==0x11600u)&&md0_attack_sample(m,p,0x11600u,0,half(p+0x3ac)))||
-     (balcony&&(post||word(p+0x2f4)==0x11500u)&&md0_attack_sample(m,p,0x11500u,0,half(p+0x3ac))));
+     (balcony&&(post||word(p+0x2f4)==0x11500u)&&md0_attack_sample(m,p,0x11500u,0,half(p+0x3ac)))||
+     (balcony&&(post||word(p+0x2f4)==0x14b00u)&&m->flags==2u*p[0x17c3]&&
+        m->sequence_time<10&&balcony_grab_interrupt(m,p)));
 }
 
 static int em27_activation_post(const gh_actor_model *model)
@@ -2372,6 +2380,8 @@ static int balcony_heat_kick_sample(const gh_enemy_actor *enemy,const uint8_t *p
     !card_behavior(p,0x04200002u)||(status&~0x400u)!=0x08000000u||(flags&0x12cu)||
     (post&&(action!=0x101u||power!=12||before!=hp+24u)))return 0;
  if((post||action==0x11500u||action==0x1600u)&&md0_attack_sample(m,p,0x11500,0,flags))return 1;
+ if((post||action==0x11600u)&&flags==0x8c0&&m->motion.frames==96&&m->sequence_time<13&&
+    md0_attack_sample(m,p,0x11600,0,flags))return 1;
  if((post||action==0x14b00u)&&balcony_grab_interrupt(m,p))return 1;
  /* A second kick can interrupt 24E330. 20A5DC saves the current
   * HP again inside Take, after the pre-hit ledger has been checked. */
@@ -4012,7 +4022,8 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
     if(word(p+0x564)==0x227)return registered_em27_contact_owner(enemy,p)&&centered_heat_give(player)&&
         m->b.model->motion_owner==m&&
         (r105_em27_activation_sample(enemy,p)||
-         ((word(p+0x2f4)==0x11600u||(balcony&&word(p+0x2f4)==0x11500u))?em27_activation_clip(m->b.model):
+         ((word(p+0x2f4)==0x11600u||(balcony&&(word(p+0x2f4)==0x11500u||
+            word(p+0x2f4)==0x14b00u)))?em27_activation_clip(m->b.model):
             em27_activation_post(m->b.model)||card_stun_activation_clip(enemy,p)));
     if(enemy->entry.request.dependency_kind!=0x200||!registered_default_heat_owner(enemy)||
        (word(p+0x2f4)!=0x0101u&&word(p+0x2f4)!=0x00011500u)||
@@ -8199,7 +8210,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (!call->phase&&half(p+0x17ca)&&(half(p+0x3ac)&0x100u))))return stop(frontier,0x20a178);
     /* Mode 1 reaches the pressure increment only at rank three and up.
      * Keep unverified pressure, armor and lethal paths before the HP write. */
-    if(balcony_activation&&call->phase<5&&(rank!=5||
+    if(balcony_activation&&call->phase<5&&((rank!=5&&rank!=3)||
        word(p+0x16e8)>(call->phase<3?195u:200u)))return stop(frontier,0x20a178);
     if(default_activation&&call->phase<5&&(!rank||(rank>2&&!stun_activation&&!balcony_activation&&!placed_activation)||
        (p[0x2f6]!=1&&!(r105_activation&&!p[0x2f6]))||
@@ -8573,7 +8584,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
     /* 20A800 adds 20. Do not start this Take if the next operation
      * would require an unverified 26ECD0 pressure sound. */
-    if(balcony_heat_kick&&call->phase<5&&(rank!=5||word(p+0x16e8)>(call->phase<3?180u:200u)))
+    if(balcony_heat_kick&&call->phase<5&&((rank!=5&&rank!=3)||word(p+0x16e8)>(call->phase<3?180u:200u)))
         return stop(frontier,0x20a178);
     const int exchange_rise=released_kick&&exchanged_grounded_rise(enemy,p,0x10d01);
     /* 20A7B8 and 20A7D0 join at 20A7E4. The square probe still

@@ -923,17 +923,21 @@ int gh_actor_motion_registered_arena_deflect(const gh_actor_motion_bindings *b)
  return registered_arena_md1_resource(b);
 }
 
-/* 43B140[227-205] also selects 23D860. The exchanged MD0 and the
- * original MD1 share 3BC, but only MD1 can lend the long grab. */
-int gh_actor_motion_arena_default_deflect(const gh_actor_motion_bindings *b)
+static int registered_balcony_resource(const gh_actor_motion_bindings *b,size_t end)
 {
- if(registered_arena_md1_resource(b))return 1;
  if(!b||!gh_enemy_entry_model_is_r103_balcony(b->model)||b->work!=b->model->work||
     b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
     b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
  const gh_enemy_entry *e=b->model->enemy_entry;
  return b->resource==e->resource.bytes&&b->resource_bytes==e->resource.file_extent&&
-    b->resource_bytes>=0x3c4&&b->model->root.size>0x17c3&&rd(b->model->root.bytes+0x564)==0x227;
+    b->resource_bytes>=end&&b->model->root.size>0x17c3&&rd(b->model->root.bytes+0x564)==0x227;
+}
+
+/* 43B140[227-205] also selects 23D860. The exchanged MD0 and the
+ * original MD1 share 3BC, but only MD1 can lend the long grab. */
+int gh_actor_motion_arena_default_deflect(const gh_actor_motion_bindings *b)
+{
+ return registered_arena_md1_resource(b)||registered_balcony_resource(b,0x3c4);
 }
 
 int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
@@ -1841,6 +1845,14 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
      (registered_transform_row(b,row,motion,candidate)||
       registered_transform_pair(b,row,row+8,motion,candidate)))return 1;
  }
+ /* The activation pulse can reach 24E980 on exchanged MD0 as well.
+  * Validate the retained loss here, before generic bit 40 admission. */
+ if(root&&b->model->root.size>0x17c3&&rd(root+0x2f4)==0x20101&&
+    rd(root+0x17b4)==5&&gh_enemy_entry_model_is_r103_balcony(b->model))
+    return !start&&blend==2&&root[0x17c3]<=1&&flags==(0x40u|2u*root[0x17c3])&&
+       !rd(root+0x6ec)&&registered_balcony_resource(b,0x548)&&
+       half(root+0x54a)&&rd(root+0x17ac)==half(root+0x54a)+5u&&rd(root+0x17ac)<=half(root+0x548)&&
+       motion==rd(b->resource+0x540)&&candidate==rd(b->resource+0x544);
  /* 43E370 selects 24E918. 24E96C adds bit 40 to the mirror. */
  if(!start&&blend==2&&root&&b->model->root.size>0x17c3&&root[0x17c3]<=1&&
     flags==(0x40u|2u*root[0x17c3])&&rd(root+0x2f4)==0x20101&&!rd(root+0x6ec)&&

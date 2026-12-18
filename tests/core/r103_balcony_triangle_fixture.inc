@@ -17,9 +17,9 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
     const int idle=row==0x98,step=row==0xd4,turn=row==0xdc;
     const int stunned=row==0x5f0,rising=row==0x358;
     const int stagger=stunned||rising;
-    const int lethal_rise=rising&&!low_rank;
-    const unsigned hp=short_hit?10:surviving_leap?322:lethal_rise?10:stagger?310:low_rank&&!guard?322:grab&&variant?48:swing||leap?5:finish?12:22;
-    const unsigned power=square?(recoil?3:4):12,rank=partner?3:low_rank?2:square||swing||lethal_rise||surviving_leap?3:5;
+    const int lethal_rise=rising&&!low_rank,lethal_stun=stunned&&!low_rank;
+    const unsigned hp=lethal_stun?5:short_hit?10:surviving_leap?322:lethal_rise?10:stagger?310:low_rank&&!guard?322:grab&&variant?48:swing||leap?5:finish?12:22;
+    const unsigned power=square?(recoil?3:4):12,rank=partner?3:low_rank?2:square||swing||lethal_rise||lethal_stun||surviving_leap?3:5;
     const gh_actor_motion previous=*m;
     const gh_actor_model model=*live.model;
     const gh_game_mt random=init->random;
@@ -45,13 +45,13 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
         word(r+row+4+4*variant),0,recoil||finish?2:leap||turn?5:guard||stunned?3:10,2*mirror,1)&&
         !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
     p[0x2f6]=1;
-    memcpy(p+0x430,&(float){stagger?3.0f:guard&&low_rank?2.0f:idle&&low_rank<3?0.0f:idle||step||turn?2.0f:grab&&low_rank?42.0f:
+    memcpy(p+0x430,&(float){lethal_stun?29.0f:stagger?3.0f:guard&&low_rank?2.0f:idle&&low_rank<3?0.0f:idle||step||turn?2.0f:grab&&low_rank?42.0f:
         short_hit?13.5f:partner?15.0f:swing&&low_rank?60.0f:low_rank==4?18.0f:low_rank&&!finish?76.0f:recoil?44.0f:guard?(square?14.0f:2.0f):
         finish?2.0f:surviving_leap?20.0f:leap?12.0f:grab?21.0f:swing?91.0f:32.4f},4);
     memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-        (word(p+0x3ac)&0xffff)==(rising?0x208:guard?0xc0:swing&&low_rank?0xcc0:low_rank==4?0x9c1:low_rank?0:recoil?0x10:finish?0:leap?0x820:short_hit?0x880:grab?0x900:swing?0xdc2:0x9c1));
+        (word(p+0x3ac)&0xffff)==(rising?0x208:guard?0xc0:swing&&low_rank?0xcc0:low_rank==4?0x9c1:low_rank||stunned?0:recoil?0x10:finish?0:leap?0x820:short_hit?0x880:grab?0x900:swing?0xdc2:0x9c1));
     memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
     memset(p+0x54c,0,4);memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
     memcpy(p+0x16d0,&(uint32_t){guard?0x04202402:stagger?0x04200082:idle||step?0x04200402:(low_rank&&low_rank!=4)||recoil||grab||leap||finish||short_hit?0x04200002:0x04300002},4);
@@ -128,11 +128,11 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
         if(status||pc||word(p+0x2f4)!=0x701||memcmp(&expected,&init->random,sizeof(expected)))
             fprintf(stderr,"stagger row%X pc%X phase%u state%X rng%u expected%u\n",
                 row,pc,hit.phase,word(p+0x2f4),init->random.index,expected.index);
-        const unsigned remaining=lethal_rise?0:hp-12;
+        const unsigned remaining=lethal_rise||lethal_stun?0:hp-12;
         CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x701&&
             word(p+0x17ac)==hp&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==remaining);
         CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&(word(p+0x548)>>16)==remaining);
-        if(rising){
+        if(rising||lethal_stun){
             CHECK(gh_enemy_r105_kick_fall(enemy));
             m->original_call.candidate_offset++;
             CHECK(!gh_enemy_r105_kick_fall(enemy));
@@ -253,6 +253,7 @@ static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
 {
     if(row==0x1b8)CHECK(!balcony_contact_case(owner,init,actor,mirror,row,variant,square,0,1));
     if(row==0x6b8){
+        CHECK(!balcony_contact_case(owner,init,actor,mirror,0x5f0,0,0,0,0));
         for(unsigned track=0;track<2;++track)
             CHECK(!balcony_contact_case(owner,init,actor,mirror,0x150,track,0,0,0));
         CHECK(!balcony_contact_case(owner,init,actor,mirror,row,variant,square,1,0));

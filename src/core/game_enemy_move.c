@@ -5743,7 +5743,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int balcony_rear=s->state1_phase==37&&(word(p+0x2f4)==0x30101||
         (!word(p+0x2f4)&&card_attack_ended(s->runtime.motion,p,39,0x10)))&&
         registered_balcony_unarmed(s,p)&&positive_hp(p)&&
-        (word(p+0x17b4)==12||word(p+0x17b4)==24)&&
+        (word(p+0x17b4)==12||word(p+0x17b4)==24||
+         (word(p+0x17b4)==5&&enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)<=half(p+0x548)))&&
         word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&registered_em27_triangle_rear_call(s,p);
     /* 257E64 calls 262AA8 on SEQ bit 10 of the same issued get-up.
      * The exchanged MD0 still carries the Take that knocked it down. */
