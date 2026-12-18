@@ -1,5 +1,20 @@
 # Replay verification
 
+## Verify a finishing hit and its follow-up
+
+A doubled hit may leave the original attack power in the damage
+record. Check the last positive HP, the bonus at contact, and the
+clamp to zero. A lethal result can skip a random draw for counter
+selection while still drawing for stun and impact. Compare the random
+cursor after each stage and on retry. Sample the timers at contact
+and again when movement takes over. Confirm removal from the live
+registry after landing, including after the bonus expires.
+
+When a command is refused for a new actor, compare its target virtual,
+the original range dispatch and the active resource generation. Test
+the distance boundary on both sides, a missing target and a stale
+handle. Verify damage separately from successful targeting.
+
 ## Follow hit timing across a temporary bonus
 
 Capture the bonus flag both when the enemy enters a reaction and

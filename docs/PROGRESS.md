@@ -45,16 +45,17 @@ loading update. The comparison uses the longer probe, which includes
 that update. All 446 requested native tests passed and the 11 Windows
 targets built. The 20 optional checks are outside these totals.
 
-**Direct3D 11.** The muted replay on `739eead5` and its paired CPU
-reference cover the first six arena removals, both arrivals and the
-first pickup. They end at 48,156 with 40 HP. The renderer presented
-48,001 scene frames and 90 movie frames and submitted 42,534,686 world
-packets. We checked 56 pairs of world and composite images, 21,837
-opening updates, 15,360 later input samples and 66 sound waits.
+**Direct3D 11.** The muted replay on `b98c8081` reached the same limit
+of 50,109 ticks. The paired CPU trace supplies the removal times above.
+The renderer presented 49,954 scene frames and 90 movie frames and
+submitted 43,802,597 world packets. We checked 58 pairs of world and
+composite images, 21,837 opening updates, 17,313 later input samples
+and 66 sound waits. Scene 49,747 shows the kick, 49,851 shows the
+two remaining opponents on the balcony and 49,917 shows the cash award.
 The foreground silhouette in street frame 43,470 and motion blur in
 arena frame 45,971 still need comparison with original footage.
-Both reinforcement defeats, the rest of the fight, audible playback
-and persistent save/load need separate verification on the device.
+The remaining fight, arena exit, audible playback and persistent
+save/load still need verification.
 
 **Windows CPU。** `b98c8081` 从空卡槽开始新游戏，打通 R105，在 R002
 选择“继续”，以 41 点生命打开 R102 的大门。第 44,448 次更新进入 R103。
@@ -72,12 +73,13 @@ and persistent save/load need separate verification on the device.
 不同，因此这里使用覆盖整个加载过程的较长记录核对。446 项原生测试全部
 通过，11 个 Windows 目标构建成功，另有 20 项可选检查未运行。
 
-**Direct3D 11。** `739eead5` 的静音图形回放及配对 CPU 记录覆盖前六人退场、
-两名增援登场和首次回血。第 48,156 次更新时主角剩 40 点生命。程序呈现
-48,001 帧场景和 90 帧影片，提交 42,534,686 个场景绘制包。检查了 56 组场景
-和合成画面，核对了 21,837 次开局更新、15,360 次后续输入和 66 次声音等待。
+**Direct3D 11。** `b98c8081` 的静音图形回放也到达了第 50,109 次更新。
+上表的退场时间来自配对 CPU 记录。程序呈现 49,954 帧场景和 90 帧影片，
+提交 43,802,597 个场景绘制包。检查了 58 组场景和合成画面，核对了 21,837 次
+开局更新、17,313 次后续输入和 66 次声音等待。第 49,747 帧能看到踢击，
+第 49,851 帧出现阳台上的两名对手，第 49,917 帧显示金钱奖励。
 街区第 43,470 帧的半透明前景人影和擂台第 45,971 帧的动态模糊仍需与原版对照。
-两名增援退场的画面、后续战斗、实际听感和存读档仍需单独验证。
+后续战斗、擂台出口、实际听感和存读档仍需单独验证。
 
 <a id="r102-gate-41"></a>
 ## R102 gate with 41 HP / 剩余 41 点生命打开 R102 大门

@@ -1,5 +1,20 @@
 # God Hand — active native source-port checkpoint
 
+## Device replay through both reinforcements, 2026-12-18
+
+Pair direct2977 with live2977 on b98c8081. Retain the 58 capture pairs,
+pixels2977/report.json and the CPU receipts below. The expected result
+is a drained tick cap at 50,109, 49,954 scenes, 90 movie frames,
+17,313 later input samples and 66 sound waits. No audible test here.
+
+For the higher HP route, use fixture-ha3116 and fixture-ha3120 as
+private input sources. Rebuild from the clean revision before relying
+on their results. The command 7 input in fixture-ha3126 reaches the
+EM14 Give22 contact after selecting the target. Check the active 1B40
+motion and rank-three counter selectors before applying damage.
+The private trials have different timing and reward history. Do not
+extend the verified 50,109-tick tape with their suffixes.
+
 ## Two R103 reinforcements defeated, 2026-12-18
 
 Use .work/verification/arena-dec15. Source2974 at b98c8081 produced
