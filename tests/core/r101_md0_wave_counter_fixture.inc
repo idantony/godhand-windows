@@ -178,6 +178,38 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    C(choose.frontier!=0x2705d8&&word(p+0x2f4)==0x8900u&&!memcmp(&init->random,&before,sizeof(before)));
   }
  }
+ /* At 254414 the second hit has changed 298 HP to 286. The flip
+  * must consume the retained 5E0/5E8 sample before the next Take. */
+ for(unsigned side=0;side<2;side++)for(unsigned fault=0;fault<6;fault++){
+  memcpy(p,saved,actor->view.size);init->random=before;
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x1401);p[0x17c3]=(uint8_t)side;
+  const unsigned row=side?0x5e8:0x5e0;
+  gh_actor_motion_call fall={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&mb,word(r.bytes+row),
+    word(r.bytes+row+4),0,5,2*(side^(fault==3)),1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+  put(p+0x548,(286u<<16)|322);put(p+0x17ac,fault==0?297:298);put(p+0x17b4,12);
+  put(p+0x16d0,0x4200002);put(p+0x16d4,0x08000000);put(p+0x3ac,0x218);
+  put(p+0x54c,0x40a00000);put(p+0x5f0,0);
+  m->sequence_time=47;m->sequence_window=1;put(p+0x41c,0x423c0000);put(p+0x430,0x423c0000);p[0x436]=1;
+  if(fault==1)put(p+0x560,0x3e3);
+  if(fault==2)m->original_call.release_previous=0;
+  if(fault==4)++entry->resource.source.generation;
+  gh_enemy202_move flip={.stage=8};gh_game_mt after=before;uint32_t draw;
+  int rc=gh_enemy202_move_00208be0(&flip,enemy,&player,elf,elf_bytes);
+  if(fault==4)--entry->resource.source.generation;
+  if(fault<5)C(rc&&flip.frontier==0x24c0f0&&!flip.state1_phase);
+  else{
+   C(!gh_game_mt_next_0030f348(&after,&draw));
+   /* The fixture withholds the frame rate. Retrying Advance must
+    * keep the first clip, mirror and random position. */
+   C(rc&&flip.frontier==0x157c18&&m->flags==2*(draw&1u)&&m->blend_frames==3&&
+     m->motion.offset==word(r.bytes+0x618)&&m->sequence_offset==word(r.bytes+0x61c));
+   C(gh_enemy202_move_00208be0(&flip,enemy,&player,elf,elf_bytes)&&flip.frontier==0x157c18&&
+     m->flags==2*(draw&1u)&&m->motion.offset==word(r.bytes+0x618));
+  }
+  C(!memcmp(&init->random,&after,sizeof(after))&&(word(p+0x548)>>16)==286);
+ }
  init->random=before;enemy->b.canonical_rate=rate;
  memcpy(p,saved,actor->view.size);free(saved);*m=original;live.model->motion_owner=previous;
 }

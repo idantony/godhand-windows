@@ -1132,7 +1132,7 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
  const int attached=s->runtime.entry->request.dependency_kind==0x203&&s->enemy->timers.held;
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
- const int north=registered_north_exchange(s,p);
+ const int north=registered_north_exchange(s,p)||registered_gate_unarmed(s,p);
  const int pickup=!arena&&r102_armed_em27(s->enemy,p);
  if(!arena&&!attached&&!pickup&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
     (!north&&!gh_enemy_em27_unarmed_exchange(s->enemy)&&

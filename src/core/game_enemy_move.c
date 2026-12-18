@@ -5616,6 +5616,7 @@ static int registered_em00_getup_resource(const gh_enemy202_move *s)
        (registered_em27_resource_owner(s,p)||registered_balcony_unarmed(s,p))&&
        s->runtime.motion->b.model==model&&
        (gh_effect_registered_r101_em27_short_owner(model,&entry->object.view)||
+        (half(p+0x2f4)==0x1401&&registered_gate_unarmed(s,p))||
         (positive_hp(p)&&(gh_enemy_em27_knockdown_owner(model)||
          (gh_enemy_em27_unarmed_exchange(s->enemy)&&p[0x17c3]<=1&&word(p+0x17b4)==12&&
           word(p+0x17ac)<=half(p+0x548)&&(word(p+0x17ac)==half(p+0x54a)+12u||
