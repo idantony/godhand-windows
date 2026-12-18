@@ -1,5 +1,6 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_step.h"
+#include "game_actor_motion_arena_boss.h"
 #include "game_actor_matrix.h"
 #include "game_actor_sequence.h"
 #include "game_enemy_model.h"
@@ -265,6 +266,8 @@ static unsigned motion_flags_allowed(const gh_actor_motion *s){
  if(kind==0x220&&dependency==0x220&&rd(p+0x2f4)==0x10001u&&
     gh_actor_motion_bound_transform_front(s,0))return admitted|8u;
  if(model->work&&model->work->room==0x103){
+  if(kind==0x204&&p[0x2f5]==8&&(p[0x2f6]==1||p[0x2f6]==2||p[0x2f6]==4)&&
+     gh_actor_motion_bound_twin_radial(s))return admitted|8u;
   if(kind==0x204&&dependency==0x227&&md0_front_square_sample(s))return admitted|8u;
   /* 259928 holds bit 8 for the grounded wave through the last sample. */
   if(kind==0x204&&dependency==0x20a&&rd(p+0x2f4)==0x11301u&&

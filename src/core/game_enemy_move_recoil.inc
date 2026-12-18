@@ -56,6 +56,18 @@ static int registered_em27_airborne(const gh_enemy202_move *s,const uint8_t *p)
     completed_registered_motion_call(s,0,3,p[0x17c3]?2:0);
 }
 
+/* 214 and 215 share the 2547B0, 254D1C and 254FEC draws with 227,
+ * but follow 254574 for variant 2 and skip the 20A speed scale. */
+static int registered_twin_radial_air(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(half(p+0x2f4)!=0x0801||p[0x2f7]!=2||p[0x2f6]>5||
+    !positive_hp(p)||!registered_arena_boss_owner(s,p)||
+    gh_enemy_timers_held_weapon(&s->enemy->timers)||word(p+0x6ec)||word(p+0x6f0)||
+    word(p+0x700)||word(p+0x704)||invalid_registered_motion_witness(s))return 0;
+ if(!p[0x2f6])return gh_enemy_twin_radial_post(s->enemy,s->player);
+ return gh_actor_motion_bound_twin_radial(s->runtime.motion);
+}
+
 static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s,uint8_t *p)
 {
     enum { START=6, SCREEN_EFFECT, IMPACT, OPEN_MOTION, VOICE, LAUNCH,
@@ -72,14 +84,17 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int west_scope=work->room==0x100&&word(p+0x564)==0x203&&half(p+0x640)==19;
     const int registered_landing=registered_em0a_landing(s,p);
     const int west_landing=west_scope&&r100_om307_landing_owner(s,p);
-    const int default_air=word(p+0x564)==0x227&&p[0x2f7]==1;
+    const int em27_air=word(p+0x564)==0x227&&p[0x2f7]==1;
+    const int twin_air=r103_arena_boss(&enemy->entry)&&p[0x2f7]==2;
+    const int default_air=em27_air||twin_air;
     if(west_scope&&!west_landing)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==START){
         if(west_landing||registered_landing){
             if(half(p+0x2f4)!=0x0801||p[0x2f7]||(p[0x2f6]!=2&&p[0x2f6]!=3))
                 return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(default_air){
-            if(!registered_em27_airborne(s,p))return stop(s,0x254450,GH_ACTOR_MOTION_UNSUPPORTED);
+            if(!(twin_air?registered_twin_radial_air(s,p):registered_em27_airborne(s,p)))
+                return stop(s,0x254450,GH_ACTOR_MOTION_UNSUPPORTED);
         }else if(p[0x2f7]!=2||p[0x2f6]>5)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
         switch(p[0x2f6]){
         case 1: s->state1_phase=AIRBORNE; break;
@@ -91,7 +106,7 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
         put(p+0x1710,0);
         /* 254540 uses the active Heat byte, not the level. Only variants
          * 3 and 4 dispatch 292E80 / 2717D0. */
-        put(p+0x5c4,default_air?(init->heat[0x10]?0x3cd4fdf4u:0x3d1fbe77u):0x3e6f9db2u);
+        put(p+0x5c4,em27_air?(init->heat[0x10]?0x3cd4fdf4u:0x3d1fbe77u):0x3e6f9db2u);
         s->state1_phase=(grenade||default_air)?IMPACT:SCREEN_EFFECT;
     }
     if(s->state1_phase==SCREEN_EFFECT){
@@ -2151,7 +2166,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
         const int arena_em0a=r103_arena_em0a(entry);
         const int arena_boss=r103_arena_boss(entry)&&
             (p[0x2f5]<=1||strike||p[0x2f5]==3||p[0x2f5]==4||
-             (p[0x2f5]==7&&registered_em14_knockdown(s,p)));
+             (p[0x2f5]==7&&registered_em14_knockdown(s,p))||registered_twin_radial_air(s,p));
         const int gate_em0a_reaction=r102_gate_em0a(work,p)&&p[0x2f5]==1&&
             !p[0x2f7]&&(p[0x2f6]<=1||r102_gate_rear_reaction(s,p));
         const int gate_em0a_blowaway=r102_gate_em0a(work,p)&&p[0x2f5]==8&&p[0x2f7]==2;

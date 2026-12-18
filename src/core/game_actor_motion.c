@@ -359,6 +359,19 @@ static int registered_boss_recoil_resource(const gh_actor_motion_bindings *b)
     b->resource_bytes>=0x5e0;
 }
 
+/* 254C7C sets bit 8 after updating the phase on the landing sample.
+ * 2 and 4 therefore still refer to the airborne clip, not the floor. */
+int gh_actor_motion_bound_twin_radial(const gh_actor_motion *m)
+{
+ if(!m||!registered_boss_recoil_resource(&m->b)||!bound_zero_start_call(m,3))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ const unsigned phase=p[0x2f6];
+ if(half(p+0x2f4)!=0x0801||p[0x2f7]!=2||phase>5||!gh_twin_radial_damage(p)||
+    m->flags!=2u*p[0x17c3])return 0;
+ const size_t row=phase==3?0x5c0:phase==5?0x5c8:0x5b8;
+ return bound_resource_rows(m,row,row);
+}
+
 static int registered_boss_air(const gh_actor_motion_bindings *b)
 {
  if(!registered_boss_recoil_resource(b))return 0;

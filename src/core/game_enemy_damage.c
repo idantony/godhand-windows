@@ -828,6 +828,12 @@ static int r103_standing_post(const gh_enemy_actor *enemy,const gh_title_player_
         word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17b4)==power;
 }
 
+int gh_enemy_twin_radial_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+    return enemy&&player&&player->bytes&&player->size>0x1684&&enemy->entry.object.view.bytes&&
+        r103_standing_post(enemy,player,0x1c);
+}
+
 static gh_actor_motion_status prospective_player_power_0028fb88(const uint8_t *,const gh_title_player_view *,
  const gh_game_init_state *,int32_t,int,int32_t *,uint32_t *);
 

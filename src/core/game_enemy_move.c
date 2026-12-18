@@ -2281,6 +2281,17 @@ static int r100_om307_knockdown_death_owner(const gh_enemy202_move *s,const uint
 
 /* The original 254450 motion may still own its last part-zero effect
  * after 274FE8 has selected a new mode. Check that invocation directly. */
+static int registered_twin_radial_landing(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(s->dispatch_pc!=0x24c0f0||s->pending_ai_pc!=0x254450||!registered_arena_boss_owner(s,p))return 0;
+ if(half(p+0x2f4)==0x0801)return (p[0x2f6]==3||p[0x2f6]==5)&&
+    gh_actor_motion_bound_twin_radial(s->runtime.motion);
+ /* 274FE8 already selected the next action before the final ground sample. */
+ return (word(p+0x2f4)==0x1401u||word(p+0x2f4)==0x0d01u)&&p[0x436]&&
+    gh_twin_radial_damage(p)&&p[0x17c3]<=1&&bound_recovery_row(s,0x5c0)&&
+    completed_registered_motion_call(s,0,3,p[0x17c3]?2:0);
+}
+
 static int registered_em27_landing_sequence(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(s->dispatch_pc!=0x24c0f0||s->pending_ai_pc!=0x254450||
@@ -2899,7 +2910,7 @@ static gh_actor_motion_status ground_sequence_0014fb48(gh_enemy202_move *s,const
     const int grenade=s->pending_ai_pc==0x254450&&r101_grenade_knockdown(s->enemy,p);
     const int blowaway=s->pending_ai_pc==0x254450&&
         (r102_gate_em0a(work,p)||r200_landing||grenade||r100_om307_landing_sequence(s,p)||
-         registered_em27_landing_sequence(s,p)||registered_em0a_recovery_tail(s,p));
+         registered_twin_radial_landing(s,p)||registered_em27_landing_sequence(s,p)||registered_em0a_recovery_tail(s,p));
     if(!(blowaway||em0a_formation||bound_em0a_charge_followup(s,p)||
          (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00))||
          (s->dispatch_pc==0x24c0f0&&(s->pending_ai_pc==0x253de8||getup||
@@ -3020,7 +3031,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
         registered_north_wall_motion(s,p);
     const int landed_wave=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x259548&&
         half(p+0x3ac)==0x208&&gh_actor_motion_bound_arena_md2_landed_wave(s->runtime.motion);
-    return landed_wave||north_wall||recoil_ground_sample(s)||r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
+    return registered_twin_radial_landing(s,p)||landed_wave||north_wall||recoil_ground_sample(s)||r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
         bound_em0a_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
         (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||
                                    s->pending_ai_pc==0x25f1f0))||

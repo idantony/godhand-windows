@@ -231,6 +231,31 @@ static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *playe
  for(unsigned i=0;i<2;i++)CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&
     hit.phase==10&&!hit.impact.bank&&hit.impact.index==0xc&&!memcmp(&expected,&init->random,sizeof(expected)));
  memcpy(init->enemies+0x514,&manager,4);
+ if(radial){
+    CHECK(gh_enemy_twin_radial_post(enemy,player));
+    p[0x17b4]^=1;CHECK(!gh_enemy_twin_radial_post(enemy,player));p[0x17b4]^=1;
+    /* Both branches take their last airborne sample after changing phase. */
+    for(unsigned phase=1;phase<=5;phase+=2){
+        const size_t row=phase==1?0x5b8:phase==3?0x5c0:0x5c8;
+        p[0x2f6]=(uint8_t)(phase-1);bind=(gh_actor_motion_call){0};
+        CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,
+            word(r+row),word(r+row+4),0,3,mirror*2,1)&&
+            !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+        p[0x2f6]=(uint8_t)phase;
+        CHECK(gh_actor_motion_bound_twin_radial(m));
+        p[0x17b4]^=1;CHECK(!gh_actor_motion_bound_twin_radial(m));p[0x17b4]^=1;
+        ++m->original_call.candidate_offset;CHECK(!gh_actor_motion_bound_twin_radial(m));
+        --m->original_call.candidate_offset;
+        p[0x17c3]^=1;CHECK(!gh_actor_motion_bound_twin_radial(m));p[0x17c3]^=1;
+        p[0x2f6]=phase==1?3:1;CHECK(!gh_actor_motion_bound_twin_radial(m));
+        if(phase==1){
+            p[0x2f6]=4;CHECK(gh_actor_motion_bound_twin_radial(m));
+            p[0x2f6]=2;CHECK(gh_actor_motion_bound_twin_radial(m));
+            p[0x434]|=8;
+            CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc));
+        }
+    }
+ }
  return 0;
 }
 

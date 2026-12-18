@@ -1037,7 +1037,8 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
         (word(p+0x2f4)==0x10d01u||(s->wait_resource.owner&&s->pending_ai_pc==0x257948));
     const int wall=gh_twin_wall_damage(p)&&e->resource.file_extent>=0x628&&
         (half(p+0x2f4)==0x1401||(s->wait_resource.owner&&s->pending_ai_pc==0x259a88));
-    if(stamp>1||(!wall&&!paired&&!retained_rise&&!gh_twin_live_fall_damage(p))||
+    const int radial=gh_twin_radial_damage(p)&&e->resource.file_extent>=0x628;
+    if(stamp>1||(!radial&&!wall&&!paired&&!retained_rise&&!gh_twin_live_fall_damage(p))||
        !registered_arena_boss_owner(s,p)||e->initialize.model.occurrence!=3+stamp||
        invalid_registered_motion_witness(s)||m->b.model->motion_owner!=m||m->b.borrowed_resource_snapshot_known||
        !same_wait_resource(s,e)||e->resource.file_extent<0x620||word(p+0x6ec)||
@@ -1056,13 +1057,19 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
     const unsigned flags=p[0x17c3]?2u:0u,blend=flip?3u:10u;
     const gh_actor_motion_call *call=&s->substate67_motion;
     if(resuming&&call->active&&!call->complete){
-        const size_t offset=wall?0x620:flip?0x618:number(word(p+0x17cc))>0?0x358:0x368;
+        const size_t offset=radial?(flip?0x620:0x360):wall?0x620:flip?0x618:number(word(p+0x17cc))>0?0x358:0x368;
         return recovery_call_has_row(s,offset)&&call->next.model==m->b.model&&call->next.work==e->b.work&&
             !call->next.borrowed_resource_owner&&!call->next.borrowed_resource_handle&&
             !call->next.borrowed_resource_entry&&!call->next.borrowed_resource_pools&&
             !call->next.borrowed_resource_snapshot_known&&
             call->next.resource_bytes==e->resource.file_extent&&!call->start_frame_bits&&
             call->blend_frames==blend&&call->flags==flags&&call->release_previous;
+    }
+    if(radial){
+        if(!p[0x2f6]&&(!resuming||!s->substate67_stage))
+            return (half(p+0x3ac)&0x218u)==0x18u&&p[0x436]&&
+                bound_recovery_row(s,0x5c0)&&completed_registered_motion_call(s,0,3,flags);
+        return bound_recovery_row(s,flip?0x620:0x360)&&completed_registered_motion_call(s,0,blend,flags);
     }
     if(wall){
         if(!flip)return 0;
