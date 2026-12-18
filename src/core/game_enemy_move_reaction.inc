@@ -1773,6 +1773,7 @@ static gh_actor_motion_status advance_scenery_reaction_00258d80(gh_enemy202_move
             const uint32_t impact_power=word(p+0x17b4);
             const int em0a=word(p+0x564)==0x20a&&
                 ((work->room==0x100&&!half(p+0x640)&&p[0x1650]==3&&(impact_power==0||impact_power==20))||
+                 (work->room==0x101&&impact_power==10&&gh_enemy_registered_body_collateral_take(s->enemy))||
                  (impact_power==20&&(gh_enemy_devil_projectile_take(s->enemy)||
                   gh_enemy_registered_charge_body_take(s->enemy))));
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(em0a?0xb04u:0x608u)||

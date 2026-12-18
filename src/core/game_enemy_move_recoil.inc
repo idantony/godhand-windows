@@ -2206,7 +2206,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             (!p[0x2f6]?gh_enemy_registered_charge_body_take(s->enemy):
              (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
               (bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc))));
-        const int scenery=p[0x2f5]==0x11&&(charge||crossfire||twin_collateral||r101_scenery_enemy(work,p)||
+        const int scenery=p[0x2f5]==0x11&&(r101_slide_reaction(s,p)||charge||crossfire||twin_collateral||r101_scenery_enemy(work,p)||
             r102_east_em27(work,p)||west_em0a_scenery);
         const int boss_getup=twin_recovery||
             (p[0x2f5]==0x0d&&(r103_heavy_recoil_getup(s->enemy,p)||r104_heavy_recoil_getup(s->enemy,p)||registered_em0a_getup(s,p)));

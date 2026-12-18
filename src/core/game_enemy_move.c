@@ -3334,6 +3334,25 @@ static int card_attack_ended(const gh_actor_motion *m,const uint8_t *p,unsigned 
         word(p+0x41c)==bits(m->sequence_time)&&half(p+0x3ac)==flags;
 }
 
+/* At entry 258D80 consumes the retained hit. The source can leave
+ * before the response ends, so resume from the issued row. */
+static int r101_slide_reaction(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *entry=s->runtime.entry;
+    if(!s->enemy||entry!=&s->enemy->entry||!entry->b.work||
+       entry->b.work->room!=0x101||p[0x17c3]>1)return 0;
+    const uint32_t dependency=word(p+0x564);
+    const int carrier=dependency==0x20a&&half(p+0x640)==7&&p[0x1650]==1&&
+        entry->request.flags==0x08000000u&&!entry->request.dependency_flags&&
+        entry->request.appearance==1&&gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
+    return half(p+0x2f4)==0x1101&&word(p+0x17b4)==10&&positive_hp(p)&&
+        !p[0x2f7]&&word(p+0x17ac)==half(p+0x54a)+10u&&(carrier||registered_gate_unarmed(s,p))&&
+        (!p[0x2f6]?gh_enemy_registered_body_collateral_take(s->enemy):
+         (p[0x2f6]==1&&completed_registered_motion_call(s,0,3,p[0x17c3]?2:0)&&
+          (carrier?(bound_recovery_row(s,0xaf4)||bound_recovery_row(s,0xafc)):
+           (bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600)))));
+}
+
 /* 2147AC rechecks the rank even if 2705D8 cleared the turn.
  * The model still holds the last sample issued by 214298. */
 static int ended_em27_turn(const gh_enemy202_move *s,const uint8_t *p)
@@ -3630,7 +3649,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         !(s->pending_ai_pc==0x23c620&&mode==0x6c00&&p[0x2f6]==1&&
           registered_unarmed16_owner(s,p)&&p[0x1864]<=1)&&
         !(r101_arena_em27(work,p)&&s->pending_ai_pc==0x214de0&&!p[0x2f4])&&
-        !balcony_return&&!exchanged_stride_return(s,p)&&!r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_scenery_6b&&!r101_gate_guard&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
+        !balcony_return&&!exchanged_stride_return(s,p)&&!r103_arena_boss(&enemy->entry)&&!r101_box&&!r101_scenery_6b&&!r101_gate_guard&&
+        !(s->pending_ai_pc==0x258d80&&s->state1_phase==12&&p[0x2f6]==1&&r101_slide_reaction(s,p)&&
+          return_motion->motion.frames&&card_attack_ended(return_motion,p,return_motion->motion.frames,0))&&!r102_route_runner(work,p)&&!r105_exchanged_enemy(work,p)&&
         !r102_east_em27(work,p)&&!gh_enemy203_is_r104_entry(&enemy->entry.request,work->room)&&!r200)
         return stop(s,0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
     float escape=number(word(p+0x16c0)),override=number(word(p+0x1734));

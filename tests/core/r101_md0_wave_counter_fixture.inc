@@ -75,6 +75,84 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  memcpy(p,saved,actor->view.size);free(saved);*m=original;live.model->motion_owner=previous;
 }
 
+/* Exercise the same retained Give against MD1, transformed MD0 and
+ * the MD2 card carrier. A sliding actor can already be recovering
+ * when an earlier hit is consumed. */
+static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *init)
+{
+ gh_game_title_player *sender=NULL;uint32_t handle=0,pc=0;
+ C(!gh_enemy_manager_get_00290868(init,20,&sender)&&sender);
+ gh_enemy_ems_live source={0};
+ C(!gh_enemy_ems_handle_for_actor(owner,sender,&handle)&&!gh_enemy_ems_live_at(owner,handle,&source)&&
+   source.enemy202&&gh_enemy_entry_model_is_r101_slide_owner(source.model));
+ gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
+ C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x2f4,0x1010600);
+ const uint32_t old_source=word(sender->view.bytes+0x2f4),manager=word(init->enemies+0x514);
+ const uint8_t heat=init->heat[0x10];
+ init->heat[0x10]=0;put(init->enemies+0x514,0);
+ const unsigned stamps[]={0,10,11,7};
+ for(unsigned i=0;i<4;i++){
+  gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};
+  C(!gh_enemy_manager_get_00290868(init,stamps[i],&actor));
+  if(!actor){
+   gh_enemy_ems_set_call set={0};
+   C(!stamps[i]&&!gh_enemy_ems_set_002952d0(owner,&set,0,&actor,&pc)&&actor);
+  }
+  C(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
+  gh_enemy_actor *enemy=live.enemy202;
+  gh_hitarea_object *body=&enemy->hitareas.units[0];
+  uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size),packet[0x64];
+  C(saved&&body->bytes&&body->size>=sizeof(packet));
+  memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));
+  gh_title_player_view **sender_slot=&init->hitarea_native->last_hit_actors[body->index],*old=*sender_slot;
+  const gh_game_mt before=init->random;
+  const unsigned hp=i==0?74:i==3?148:322;
+  *sender_slot=&sender->view;
+  put(body->bytes+0x40,UINT32_MAX);put(body->bytes+0x44,0x002e0000);
+  put(body->bytes+0x4c,10);put(body->bytes+0x60,3);
+  for(unsigned alternate=0;alternate<2;alternate++){
+   memcpy(p,saved,actor->view.size);init->random=before;
+   put(sender->view.bytes+0x2f4,alternate?0x61900:0x31900);
+   put(p+0x2f4,!i?0x11500:i==3?(alternate?0x14500:0x11500):(alternate?0x11600:0x10500));
+   put(p+0x548,hp<<16|hp);put(p+0x54c,0);put(p+0x3ac,0);put(p+0x770,0);
+   put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000000);put(p+0x1740,0);put(p+0x1734,0);
+   put(p+0x16e8,0);put(p+0x16ec,0);p[0x17bc]=i?2:1;p[0x17bd]=1;
+   C(gh_enemy_registered_body_collateral_take(enemy));
+   gh_title_player_view clone=sender->view;
+   *sender_slot=&clone;C(!gh_enemy_registered_body_collateral_take(enemy));
+   *sender_slot=&actor->view;C(!gh_enemy_registered_body_collateral_take(enemy));*sender_slot=&sender->view;
+   const unsigned offsets[]={0x40,0x44,0x46,0x4c,0x60};
+   for(unsigned j=0;j<5;j++){
+    body->bytes[offsets[j]]^=1;C(!gh_enemy_registered_body_collateral_take(enemy));body->bytes[offsets[j]]^=1;
+   }
+   for(unsigned j=0;j<2;j++){
+    gh_enemy_entry *e=j?&enemy->entry:&source.enemy202->entry;
+    ++e->resource.source.generation;C(!gh_enemy_registered_body_collateral_take(enemy));--e->resource.source.generation;
+   }
+   gh_game_mt expected=before;uint32_t draw;
+   if(!i)C(!gh_game_mt_next_0030f348(&expected,&draw));
+   gh_enemy202_hit_call hit={0};
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&hit.reacted&&hit.phase==5&&hit.effect==0x2e);
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&word(p+0x2f4)==0x1101&&
+     word(p+0x17ac)==hp&&word(p+0x17b4)==10&&(word(p+0x548)>>16)==hp-10&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   /* 271518 consumes three draws to jitter the impact position. */
+   for(unsigned j=0;j<3;j++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+   hit.phase=9;
+   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&
+     hit.impact.bank==0x58&&hit.impact.index==0x10);
+   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&(word(p+0x548)>>16)==hp-10&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   if(i==3)C(word(p+0x560)==0x3e3);
+  }
+  *sender_slot=old;memcpy(body->bytes,packet,sizeof(packet));memcpy(p,saved,actor->view.size);free(saved);
+  init->random=before;
+ }
+ put(sender->view.bytes+0x2f4,old_source);init->heat[0x10]=heat;put(init->enemies+0x514,manager);
+ puts("PASS R101 slide body on partner, guards and carrier with retained source, ten damage, rank draw and impact retry");
+}
+
 static void north_activation_packet(uint8_t *raw,gh_hitarea_object *take)
 {
  put(raw+0x2f4,0x10800);put(raw+0x15f4,16);raw[0x1684]=1;
