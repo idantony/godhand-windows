@@ -1,5 +1,47 @@
 # God Hand — active native source-port checkpoint
 
+## R103 simultaneous death polls and return jump, 2026-12-18
+
+Use the clean fe0d8c0f snapshot source3933, milestone3933.json,
+windows3933 and cpu3934/startup-cpu-qa. All eleven Windows receipts
+match the source. Both CPU links have SHA-256 prefix a71bf0e366673acb.
+The full run passed 446 tests, with 20 optional checks skipped.
+Run the first command in room-controls and the second from the source
+worktree, using the project Python with -B.
+
+    promote_dodge.py ha3936 10721 3938 --build street3935 --cpu 3934 --snapshot 3933 --victory --mode verify
+    python -B <room-controls>/verify_victory_wave.py 3939 3938
+
+Check gate-3938 and wave-3939. The arena and street inputs are ha3938
+and sx3938. The no-card runs match on 54450 states, 171854 enemies and
+66 audio waits. The early presentation pair gets replaced within the
+same room epoch. Anchor the actual pair at boss_ready. EM15 fell at 54093
+and entered the death wait at 54179. EM14 fell at 54145, restarted
+twice and reached the wait at 54335. 0670 tests stamp 1 only after
+stamp 0. Both dead polls succeeded at 54335. The return jump was
+enabled at 54411. Keep the older standing and reward routes distinct.
+
+Use return-3947 and return-3948 for the actual no-card door transition.
+From room-controls run verify_no_card_return.py 3947 and
+verify_street_return.py. Both full boots agree through 54804, including
+173333 enemy observations and 79 waits. The transition starts at 54624,
+R102 starts at 54642 and the player advances again at 54698. Continue
+from the verified street replay sx3952 on street3935. Its final 16656
+updates and 84022 enemy rows match the boot. The player has 3 HP and
+1900 G. The next task is the ramp and return to R101.
+
+Use ha3936 through local tick 10721, then N83.R4.F55.O32.N180.
+The last Circle pulse in the full recording is followed by neutral input
+during the transition. sx3949 kept Circle pulses during the loading
+screens. Retain that mismatch. ha3945 diagnoses the door but creates
+ten actors in the next room because it lacks prior street history.
+Its first RNG divergence is 54680. The street start and both full
+boots agree on nine actors. Do not continue from the arena-only state.
+
+Do not infer new graphics or save coverage from these CPU runs. Retain
+the previous source and GPU certificates. Use the currently verified
+controls for a new continuous graphics replay before judging the fight.
+
 ## R103 breakable and the 2000 G drop, 2026-12-18
 
 Use the clean 901a7eb9 snapshot source3878, milestone3878.json,

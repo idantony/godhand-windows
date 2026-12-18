@@ -9,13 +9,14 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**R103 twin fight from New Game.** A Windows CPU replay on `901a7eb9`
-started without a memory card. At tick 53,355 a broken prop dropped
-a 2,000 G pickup. Gene had not collected it when the recording ended
-at tick 53,401. He had 3 HP and the bosses had 184 and 83 HP.
-The street and New Game recordings matched on 15,253 shared updates
-and all 66 audio waits matched. The fight is still open. This run did
-not test rendering or playback.
+**R103 twin fight from New Game.** Two Windows CPU replays on `fe0d8c0f`
+reached tick 54,450 without a memory card. The arena script confirmed
+both defeats at tick 54,335 and opened the return exit at tick 54,411.
+Gene had 3 HP and 1,900 G. Two longer runs returned to
+R102 at tick 54,642 and reached tick 54,804 with control restored.
+These CPU runs checked game state and audio timing. The latest
+graphics check on this route is described below.
+[Battle and exit checks](docs/PROGRESS.md#twin-exit)
 
 **R103 on Direct3D 11.** A muted Windows replay reached tick 51,458 on
 `78740e1f`. The captured frames show the shockwave, the bosses colliding
@@ -571,11 +572,12 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**从新游戏进入 R103 双首领战。** 在 `901a7eb9` 上，Windows CPU 回放从无记忆卡的
-新游戏开始。第 53,355 步，一个物件被打破，掉出 2,000 G 的钱袋。第 53,401 步
-回放结束时，吉恩还没捡到钱袋，剩 3 点生命，两名首领分别剩 184 和 83 点，战斗仍在进行。
-从街道和新游戏开始的两条回放在重合的 15,253 步中一致，66 次音频等待全部吻合。
-本次未验证画面和声音播放。
+**从新游戏打完 R103 双首领战。** 在 `fe0d8c0f` 上，Windows CPU 回放从无记忆卡的
+新游戏开始，两次都运行到第 54,450 步。竞技场脚本在第 54,335 步确认两名首领死亡，
+第 54,411 步开放返回出口。吉恩剩 3 点生命，持有 1,900 G。
+两次延长回放都在第 54,642 步回到 R102，恢复控制后运行至第 54,804 步。
+这批 CPU 回放验证了游戏状态和音频时序，画面验证范围见下文。
+[战斗和出口验证记录](docs/PROGRESS.md#twin-exit)
 
 **R103 双首领战的实机画面。** Windows 静音 Direct3D 11 回放在 `78740e1f`
 上运行到第 51,458 步，拍到了冲击波、两名首领互撞和撞墙。另两次 CPU 回放在

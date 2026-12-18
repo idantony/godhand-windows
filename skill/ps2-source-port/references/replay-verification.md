@@ -1,5 +1,21 @@
 # Replay verification
 
+## Check final hits against the room script
+
+A character can lose its last hit point before the room script credits
+the defeat. Keep the first zero, each interrupted death transition, the
+last stable pose and the script's own result as separate observations.
+Check whether the script polls several opponents on the same update.
+Preserve the original poll order. Use the event that starts combat to
+identify the live roster when the opening scene reuses actor numbers.
+
+When a hit interrupts an animation, compare the last sampled time and
+the next playback cursor separately. A fractional final step can cross
+the end without sampling the last integer. Check the actual playback
+rounding mode and restore the caller's mode after recomputing the step.
+Test the timer pass between hit handling and movement. A direct call
+that skips it can preserve flags that the full game has already cleared.
+
 ## Limit the disk cost of long replays
 
 Separate active build outputs from evidence and the original input.

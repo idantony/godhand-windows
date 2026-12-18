@@ -5,6 +5,68 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="twin-exit"></a>
+## R103 twin fight and exit / R103 双首领战与出口
+
+Two Windows CPU runs on `fe0d8c0f` started from New Game without
+a memory card. One also recorded the arena script's death checks.
+The runs matched on all 54,450 player states, 171,854 enemy records
+and 66 audio waits. A separate street replay matched the final 16,302
+updates. A shorter arena replay also matched both bosses' positions,
+facing, actions and health from tick 50,824 through 54,450.
+
+| Tick / 步 | Event / 事件 | EM14 HP | EM15 HP |
+| ---: | --- | ---: | ---: |
+| 54,092 | Before the grab / 抓取受击前 | 40 | 11 |
+| 54,093 | Fast grab interrupted / 高速抓取中断 | 16 | 0 |
+| 54,096 | Second contact / 追击 | 4 | 0 |
+| 54,145 | Kick during get-up / 起身时被踢中 | 0 | 0 |
+| 54,335 | Both deaths confirmed / 脚本确认两人死亡 | 0 | 0 |
+| 54,411 | Exit enabled / 出口启用 | 0 | 0 |
+
+EM15 reached the final pose at tick 54,179. Two more hits restarted
+EM14's fall after its HP reached zero. The script waited for EM14
+before checking EM15, so both death checks succeeded on the same update.
+
+Two longer New Game runs followed the same controls through the exit.
+The return to R102 began at tick 54,624. The room changed at 54,642
+and player updates resumed at 54,698. At tick 54,804 Gene had 3 HP
+and 1,900 G. Both runs matched on 54,804 player states, 173,333 enemy
+records and all 79 audio waits. The street replay also matched the
+last 16,656 updates, including the nine actors present on return.
+Starting directly in the arena left different street actors after the
+return. That shortcut only verifies the fight.
+
+An earlier CPU run on `901a7eb9` reproduced a 2,000 G drop from a
+broken prop at tick 53,355. That recording ended before collection.
+
+The build passed 446 tests across 395 modules and linked all eleven
+Windows targets. Twenty optional checks were skipped. The last verified
+Direct3D 11 run on this route ended at tick 51,458 on an older build.
+Rendering, audible playback and a save/load round trip after this fight
+still need verification.
+
+在 `fe0d8c0f` 上，两次 Windows CPU 回放都从无记忆卡的新游戏开始。其中一次
+还记录了房间脚本的死亡判定。两次回放的 54,450 条玩家状态、171,854 条敌人记录
+和 66 次音频等待全部一致。从街道开始的回放匹配了最后 16,302 步。从竞技场
+开始的短回放也核对了第 50,824 至 54,450 步两名首领的位置、朝向、动作和生命值。
+
+EM15 在第 54,179 步进入最终姿势。EM14 生命值归零后又被击中两次，倒地动作
+重新开始。脚本等到 EM14 死亡后才检查 EM15，因此在同一步确认了两人死亡。
+
+两次延长回放都从新游戏开始，沿用同一套操作。第 54,624 步开始过门，第 54,642 步
+回到 R102，第 54,698 步恢复玩家更新。第 54,804 步吉恩还有 3 点生命和 1,900 G。
+两次回放的 54,804 条玩家状态、173,333 条敌人记录和 79 次音频等待全部匹配。
+从街道开始的对照回放也匹配了最后 16,656 步，包括返回街道后的 9 名角色。
+直接从竞技场开始会改变返回后出现的角色，因此这种短回放只用于验证战斗。
+
+此前在 `901a7eb9` 上，第 53,355 步一个物件被打破，掉出 2,000 G 的钱袋。
+那次回放结束时还没有拾取钱袋。
+
+完整构建通过了 395 个模块的 446 项测试，11 个 Windows 目标均链接成功，另有
+20 项可选检查未运行。这条路线最近一次通过验证的 Direct3D 11 画面来自旧版，
+止于第 51,458 步。后续画面、实际声音播放和战后存读档仍需验证。
+
 <a id="twin-kicks"></a>
 ## R103 on Direct3D 11 and the next kicks / R103 实机画面与后续踢击
 

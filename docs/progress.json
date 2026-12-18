@@ -2,6 +2,70 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-18",
+    "native_receipt_created_utc": "2026-12-18T14:43:15.315673+00:00",
+    "full_verification_source": "fe0d8c0f2204bf20b5457facf81c867127b96f8a",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 20,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two Windows CPU replays from New Game through the twin fight and two longer replays through the R102 return on fe0d8c0f. Direct3D 11 coverage on this route ends at tick 51458 on 78740e1f.",
+    "cpu_twin_exit": {
+      "source": "fe0d8c0f2204bf20b5457facf81c867127b96f8a",
+      "ticks": 54450,
+      "room": "0103",
+      "frontier": "00000000",
+      "matched_states": 54450,
+      "matched_enemy_records": 171854,
+      "matched_audio_waits": 66,
+      "matched_street_updates": 16302,
+      "matched_arena_enemy_records": 7254,
+      "ending_hp": 3,
+      "ending_money": 1900,
+      "bosses": [
+        {
+          "stamp": 0,
+          "first_zero_hp": 54145,
+          "fall_restarts": 2,
+          "retained": 54335,
+          "confirmed": 54335
+        },
+        {
+          "stamp": 1,
+          "first_zero_hp": 54093,
+          "fall_restarts": 0,
+          "retained": 54179,
+          "confirmed": 54335
+        }
+      ],
+      "return_jump_enabled": 54411
+    },
+    "remaining": [
+      "Check the last attacks and the room transition on Direct3D 11.",
+      "Verify audible playback, save/load and further gameplay on this route."
+    ],
+    "no_card_return": {
+      "ticks": 54804,
+      "room": "0102",
+      "frontier": "00000000",
+      "matched_states": 54804,
+      "matched_enemy_records": 173333,
+      "matched_audio_waits": 79,
+      "matched_street_updates": 16656,
+      "matched_street_enemy_records": 84022,
+      "transition_start": 54624,
+      "room_change": 54642,
+      "player_update_resumed": 54698,
+      "ending_hp": 3,
+      "ending_money": 1900,
+      "ending_roster_count": 9
+    }
+  },
+  "milestone_7da4cb0e": {
+    "date": "2026-12-18",
     "native_receipt_created_utc": "2026-12-18T10:41:16.592530+00:00",
     "full_verification_source": "7da4cb0ede8f3f1b3a0824983af7d7410fb907ef",
     "native_tests_passed": 446,
