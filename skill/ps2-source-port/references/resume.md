@@ -1,5 +1,50 @@
 # God Hand — active native source-port checkpoint
 
+## R101 four street defeats and two recovery routes, 2026-12-19
+
+In room-controls verify the no-card boots in order. Inspect
+`verify_r101_heat.py`, `verify_r101_expiry.py`, `verify_r101_four.py`
+and `verify_r101_cylinder.py`. These runs check CPU state, real
+controller samples, request order and 92 audio waits. They provide no
+new rendering evidence.
+
+- Native4031, source4032 and cpu4032 on d07179f6 cover MD4 and MD0
+  concurrent hits. Branch 4033 agrees with 4011 through 56656.
+  The first kick takes stamp 5 from 74 to 50, then to 26 and 2 on
+  successive kicks. At 56793 stamp 5 reaches zero while stamp 15
+  reaches 50. At 56838 stamp 15 has 26 HP.
+- Native4037, source4039 and cpu4039 on e1302c9a cover 1142E0
+  interrupting MD0's 19C/1A4 during the active 802 interval. Give2A
+  takes five HP, adds five pressure and consumes one selector draw.
+  Branch 4040 matches 4033 through 56883. Stamp 5 leaves the roster at
+  56919. Continuing to attack from the same position kills Gene at
+  57060. Branch 4044 uses F42 after T389 instead. It matches 4040 through
+  56923, reduces stamp 15 to 9 at 56984 and zero at 56987. At 57201
+  Gene still has 3 HP and 1900 G. Stamp 15 leaves at 57269 in 4048.
+- Branches 4048, 4052 and 4057 all use 4046D. They match 188456 enemy
+  rows through 57478. The original break stopped at 31D000 with
+  MT index 256. Native4050 and cpu4051 on 1d3eeb69 select OMC8 after
+  three further draws, then stop at 30FA98. Native4055 and cpu4056
+  on c2403395 create the item. At 57504 the player goes from 3 to
+  33 HP once, the award requests D2, and the boot runs through 57683.
+  The two remaining actors have stamps 0 and 9. No key is confirmed.
+- Prefer 4046E and run `verify_r101_half.py`. At 57514 branch 4058
+  applied the heal but stopped at 35FC before the DF award. Native4059,
+  source4061 and cpu4061 on bbd44722 cover the PL00 slot 23/sample 21
+  cue without a boost timer. Branch 4062 matches 4058 through 57513,
+  including 188526 enemy records. It applies 3 to 53 HP and emits one
+  award at 57514. Gene has 53 HP through 57693 and the 92 waits match.
+  This tests the request and PCM path, not audible playback.
+
+Continue from the ordinary 4062 tape. For short trials only, use
+home4063 with the 4046E suffix after tick 55796, then append controls.
+
+`F30.T119.P18.T105.V27.T159.N96.R44.F124.J16.T389.F42.T236.R80.F188.T224`
+
+Trials hr4063A through H reach the wall near Z -9.7 or turn back.
+Check the collision map and original triggers before trying to reach
+stamp 9 near (-20.7, -4.75) in XZ. Do not infer a clear from this roster.
+
 ## R101 street approach after the twins, 2026-12-18
 
 Use back-3956 through tick 55796. In room-controls run
@@ -26,7 +71,7 @@ former failure 4010 through 56542. Stamp 5 counters at 56543 with
 56590, then the player falls at 56614. Keep both as regressions.
 For Heat use 4009C (F124.J16.T260). Branch 4011 on 70b19b99
 reaches 20A178 at tick 56657 on a 12-power hit with flags 80.
-Verify the next response from a full boot before advancing.
+The full boot comparison is recorded above.
 
 ## R101 after defeating both opponents, 2026-12-18
 

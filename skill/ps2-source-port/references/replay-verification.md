@@ -1,5 +1,19 @@
 # Replay verification
 
+## Verify drops through the benefit and its sound
+
+When a break or pickup can pause, keep independent evidence for the
+source object, the lottery, the item constructor, the benefit and the
+final award. Save the RNG position at each boundary and retry a paused
+query with a mismatched owner. Check that a valid retry resumes with the
+same selection and does not resubmit earlier side effects.
+
+In God Hand an HP change can precede a rejected sound. Pair the recovery
+with the award record and check the following HP samples. For shared
+player cues, verify the logical request, selected bank, resolved sample
+and playback rate. Test a modified descriptor, restore it and retry. A
+successful recorded submission alone does not prove audible output.
+
 ## Identify the attack that was actually interrupted
 
 If one attack works on only one side, log the issued motion and
