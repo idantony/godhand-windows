@@ -7185,6 +7185,15 @@ static int room363_guard_cue(const gh_actor_model *model,unsigned rank)
         arena_motion_sample_flags(m,p,0x39c,3,2u*p[0x17c3],1,0xc0);
 }
 
+static int north_md2_guard(const gh_enemy_entry *entry,unsigned rank)
+{
+    const uint8_t *p=entry->object.view.bytes;
+    return rank==3&&entry->request.entry_number==7&&entry->b.work&&entry->b.work->room==0x101&&
+        gh_enemy_entry_model_is_md2_grab_lender(&entry->initialize.model.model)&&
+        word(p+0x16d0)==0x04202602u&&word(p+0x16d4)==0x08000000u&&
+        !p[0x17bc]&&p[0x17bd]==1;
+}
+
 static gh_actor_motion_status counter_cue_00274238(
     gh_enemy_default_counter_call *call,const gh_enemy_entry *entry,const gh_actor_motion *motion,
     unsigned rank,unsigned kind,counter_domain domain,uint32_t *frontier)
@@ -7194,7 +7203,9 @@ static gh_actor_motion_status counter_cue_00274238(
         return stop(frontier,0x274238);
     gh_actor_model *model=motion->b.model;
     if(model!=&entry->initialize.model.model)return stop(frontier,0x274238);
-    if(domain==COUNTER_BOSS_FRONT||domain==COUNTER_MD2_FRONT){
+    if(domain==COUNTER_MD2_FRONT&&north_md2_guard(entry,rank)){
+        if(model->motion_owner!=motion)return stop(frontier,0x274238);
+    }else if(domain==COUNTER_BOSS_FRONT||domain==COUNTER_MD2_FRONT){
         const int md2=domain==COUNTER_MD2_FRONT;
         if((rank!=(md2?2u:1u)&&!(md2&&rank==3&&kind==1&&
              (word(entry->object.view.bytes+0x16d0)&0x2000u)))||
@@ -7324,11 +7335,14 @@ static int arena_md2_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obj
      * guard. 20AF18 tests behavior 2000 on either variant. */
     const uint32_t action=word(p+0x2f4);
     const int guard=triangle?(action==0x16900u||(rank==3&&action==0x1016900u)):action==0x1016900u;
+    const int north=triangle&&north_md2_guard(&enemy->entry,rank)&&
+        action==(resumed?0x1006900u:0x1016900u)&&registered_md2_player_contact(enemy,body,player)&&
+        owned_reaction_invocation(enemy)&&arena_motion_sample(m,p,0xb74,3,0,0);
     return (rank==2||(rank==3&&triangle))&&(resumed?action==0x1006900u:guard)&&
-        word(p+0x16d0)==0x04202402u&&word(p+0x16d4)==0x08000000u&&
+        (north||word(p+0x16d0)==0x04202402u)&&word(p+0x16d4)==0x08000000u&&
         !half(p+0x3ac)&&!p[0x17c3]&&isfinite(number(p+0x173c))&&
         (!resumed||number(p+0x173c)>0||(rank==3&&!word(p+0x173c)))&&
-        registered_r103_md2_take_owner(enemy,body,player)&&
+        (north||registered_r103_md2_take_owner(enemy,body,player))&&
         (triangle?(power==12&&half(body->bytes+0x44)==10):square_combo_packet(body))&&
         word(p+0x17b4)==power&&half(p+0x54a)&&
         word(p+0x17ac)==half(p+0x54a)+(resumed?0u:power)&&
@@ -7481,7 +7495,13 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model);
     /* The same unarmed MD1 guard is published on 7C4 with or without
      * bit 100. 20B05C tests facing and the timer in both cases. */
-    const int guard_md1=rank==2&&md1&&entry->b.work&&
+    /* The first 7C4 block can be followed immediately by a second
+     * contact. 20B168 can clear the timer before its paused cue. */
+    const int north_md1=rank==5&&entry->b.work&&entry->b.work->room==0x101&&
+        !entry->request.entry_number&&half(body->bytes+0x46)==0x12&&
+        word(p+0x16d0)==0x04202402u&&p[0x17bc]==1&&p[0x17bd]==1&&
+        state==(resumed?0x01006900u:0x01016900u)&&registered_em03_guard_sample(enemy,p);
+    const int guard_md1=(rank==2||north_md1)&&md1&&entry->b.work&&
         !entry->request.dependency_flags&&!enemy->timers.held&&!enemy->timers.loose&&
         !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&
         (word(p+0x16d0)&~0x100u)==0x04202402u;
@@ -7514,7 +7534,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         (resumed?state==0x01006900u:exit_md1||(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&
-        (!resumed||number(p+0x173c)>0||((rank==3||street_guard)&&placed_guard&&!word(p+0x173c)))&&
+        (!resumed||number(p+0x173c)>0||((north_md1||((rank==3||street_guard)&&placed_guard))&&!word(p+0x173c)))&&
         registered_player_take(enemy,body,player,(md1||placed)?0x202:0x204)&&
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&

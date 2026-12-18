@@ -224,7 +224,103 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
 /* Exercise the same retained Give against MD1, transformed MD0 and
  * the MD2 card carrier. A sliding actor can already be recovering
  * when an earlier hit is consumed. */
-static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *init)
+/* Re-enter the same guard after the first counter. MD1 draws once at
+ * 20CB18, MD2 skips that probe. Both roll at 20B168 and reset at 20B1C0. */
+static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
+ gh_game_init_state *init,const uint8_t *elf,size_t elf_bytes)
+{
+ gh_enemy_actor *enemy=live.enemy202;gh_game_title_player *actor=live.actor;
+ gh_actor_motion *m=&enemy->motion.motion,original=*m;
+ const gh_actor_motion *old_owner=live.model->motion_owner;
+ const gh_object_view r=enemy->entry.resource;
+ const gh_motion_ik_globals *old_blend=live.model->blend_globals;
+ uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size);C(saved);
+ memcpy(saved,p,actor->view.size);
+ const int md2=enemy->entry.request.entry_number==7;
+ const unsigned hp=md2?88:74,rank=md2?3:5,slot=md2?0xb74:0x7c4;
+ put(p+0x54c,0);
+ gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
+ C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x548,0x640064);
+ put(p+0x250,word(p+0x250)&~0x8000u);put(raw+0x250,word(raw+0x250)&~0x8000u);
+ memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
+ memcpy(player.alias_f0,(float[]){1000,0,1001,1},16);
+ gh_hitarea_object give[5],take,old=enemy->hitareas.units[0];
+ gh_hitarea_frame_bindings lb;uint32_t pause[2],pc=0;float matrices[2][16];
+ publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,12,give,&take,matrices,&lb,pause);
+ enemy->hitareas.units[0]=take;
+ gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
+ turn_release_probe release={0};stamp9_6b_sound_probe voice={.pause=1};
+ const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
+   .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release,
+   .sound=stamp9_6b_record_sound,.sound_context=&voice};
+ *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+ put(p+0x2f4,0x1016900);p[0x17c3]=0;put(p+0x104,0);put(p+0x570,0xffff);put(p+0x5a8,0x3f800000);
+ gh_actor_motion_call bind={0};
+ int opened=gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+slot),word(r.bytes+slot+4),0,3,0,1);
+ if(!opened)opened=gh_actor_motion_call_step_002a8578(&bind);
+ if(opened)fprintf(stderr,"NORTH_GUARD md2%d bind%d pc%X stage%u pair%X/%X detail%u\n",
+   md2,opened,bind.frontier,bind.stage,word(r.bytes+slot),word(r.bytes+slot+4),m->detail);
+ C(!opened&&bind.complete);
+ put(p+0x548,(hp<<16)|(md2?148u:74u));put(p+0x17ac,0);put(p+0x17b4,0);
+ put(p+0x16d0,md2?0x04202602:0x04202402);put(p+0x16d4,0x08000000);
+ put(p+0x54c,0);put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);
+ put(p+0x173c,0x41400000);put(p+0x760,0);p[0x17bc]=!md2;p[0x17bd]=1;
+ p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,0);
+ m->sequence_time=2;m->sequence_window=0;m->step_dt=1;put(p+0x41c,0x40000000);put(p+0x430,0x40400000);
+ const gh_game_mt before=init->random;gh_game_mt expected=before;uint32_t draw;
+ gh_enemy202_hit_call hit={0};
+ if(!md2)C(!gh_game_mt_next_0030f348(&expected,&draw));
+ C(!gh_game_mt_next_0030f348(&expected,&draw));
+ int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
+ if(pc!=0x2cba48)fprintf(stderr,"NORTH_GUARD md2%d status%d pc%X stage%u hp%u\n",md2,rc,pc,hit.phase,word(p+0x548)>>16);
+ C(rc&&pc==0x2cba48&&voice.calls==1&&!voice.bank&&voice.program==0x7c&&
+    word(p+0x17ac)==hp&&word(p+0x17b4)==12&&word(p+0x548)>>16==hp&&
+    word(p+0x2f4)==0x1006900&&!memcmp(&init->random,&expected,sizeof(expected)));
+ m->original_call.candidate_offset+=4;
+ C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&pc==0x274238&&voice.calls==1&&
+    !memcmp(&init->random,&expected,sizeof(expected)));
+ m->original_call.candidate_offset-=4;voice.pause=0;
+ C(!gh_game_mt_next_0030f348(&expected,&draw));
+ C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&hit.phase==5);
+ C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&voice.calls==2&&
+    word(p+0x548)>>16==hp&&p[0x17bf]==draw%3&&!memcmp(&init->random,&expected,sizeof(expected)));
+ /* The upstairs carrier is braced before the first SEQ800 frame. A
+  * failed validation after the debit must not spend another twelve HP. */
+ if(md2)for(unsigned late=0;late<=1;late++){
+  memcpy(p,saved,actor->view.size);init->random=before;release=(turn_release_probe){0};
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x570,0xffff);put(p+0x2f4,0x14b00);p[0x17c3]=0;
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xc5c),
+    word(r.bytes+0xc60),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(124u<<16)|148u);put(p+0x17ac,0);put(p+0x17b4,0);
+  put(p+0x16d0,0x04a00202);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+  put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,late?0x800:0);
+  m->sequence_time=late?11.f:4.f;m->sequence_window=0;m->step_dt=1;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
+  gh_enemy202_hit_call hit={0};
+  m->original_call.candidate_offset+=4;
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc);
+  if(pc!=0x20a7e0)fprintf(stderr,"BRACE stale late%u rc%d pc%X phase%u hp%u\n",late,rc,pc,hit.phase,word(p+0x548)>>16);
+  C(rc&&pc==0x20a7e0&&hit.phase==3&&word(p+0x548)>>16==112);
+  m->original_call.candidate_offset-=4;
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&hit.phase==5&&hit.reacted);
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&word(p+0x2f4)==0x14b00&&
+    word(p+0x17ac)==124&&word(p+0x17b4)==12&&word(p+0x548)>>16==112&&
+    !memcmp(&init->random,&before,sizeof(before)));
+ }
+ enemy->hitareas.units[0]=old;
+ for(unsigned i=0;i<5;i++)C(!gh_hitarea_shapes_abort_object(give+i,&pc)&&
+    !gh_hitarea_object_release_empty_001fe278(give+i,&pc));
+ C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
+ init->random=before;memcpy(p,saved,actor->view.size);free(saved);
+ *m=original;live.model->motion_owner=old_owner;live.model->blend_globals=old_blend;
+}
+
+static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *init,
+ const uint8_t *elf,size_t elf_bytes)
 {
  gh_game_title_player *sender=NULL;uint32_t handle=0,pc=0;
  C(!gh_enemy_manager_get_00290868(init,20,&sender)&&sender);
@@ -253,6 +349,7 @@ static void check_upper_slide_contacts(gh_enemy_ems *owner,gh_game_init_state *i
   memcpy(saved,p,actor->view.size);memcpy(packet,body->bytes,sizeof(packet));
   gh_title_player_view **sender_slot=&init->hitarea_native->last_hit_actors[body->index],*old=*sender_slot;
   const gh_game_mt before=init->random;
+  if(i==0||i==3)north_guard_retakes(live,enemy->entry.b.work,init,elf,elf_bytes);
   const unsigned hp=i==0?74:i==3?148:322;
   *sender_slot=&sender->view;
   put(body->bytes+0x40,UINT32_MAX);put(body->bytes+0x44,0x002e0000);
@@ -329,6 +426,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion original_motion=*m;const gh_actor_motion *old_owner=live.model->motion_owner;
  const gh_object_view r=enemy->entry.resource;uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size);
+ const gh_motion_ik_globals *old_blend=live.model->blend_globals;
  C(saved&&enemy->entry.initialize.model.occurrence==2&&word(p+0x564)==0x20a);
  memcpy(saved,p,actor->view.size);
  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
@@ -404,6 +502,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   p[0x1650]=0;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));p[0x1650]=1;
   C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
   memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
+  live.model->blend_globals=old_blend;
   puts("PASS R101 MD2 card carrier with both 8E4 sequences and the alternate 8CC");
   return;
  }
@@ -614,32 +713,6 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   }
   C(!memcmp(&init->random,&after,sizeof(after)));
  }
- /* The upstairs carrier is braced before the first SEQ800 frame. A
-  * failed validation after the debit must not spend another twelve HP. */
- if(stamp==7)for(unsigned late=0;late<=1;late++){
-  memcpy(p,saved,actor->view.size);init->random=expected;release=(turn_release_probe){0};
-  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
-  put(p+0x2f4,0x14b00);p[0x17c3]=0;
-  gh_actor_motion_call bind={0};
-  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xc5c),
-    word(r.bytes+0xc60),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  put(p+0x548,(124u<<16)|148u);put(p+0x17ac,0);put(p+0x17b4,0);
-  put(p+0x16d0,0x04a00202);put(p+0x16d4,0x08000400);put(p+0x54c,0);
-  put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
-  p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,late?0x800:0);
-  m->sequence_time=late?11.f:4.f;m->sequence_window=0;m->step_dt=1;
-  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
-  gh_enemy202_hit_call hit={0};
-  m->original_call.candidate_offset+=4;
-  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc);
-  if(pc!=0x20a7e0)fprintf(stderr,"BRACE stale late%u rc%d pc%X phase%u hp%u\n",late,rc,pc,hit.phase,word(p+0x548)>>16);
-  C(rc&&pc==0x20a7e0&&hit.phase==3&&word(p+0x548)>>16==112);
-  m->original_call.candidate_offset-=4;
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&hit.phase==5&&hit.reacted);
-  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&word(p+0x2f4)==0x14b00&&
-    word(p+0x17ac)==124&&word(p+0x17b4)==12&&word(p+0x548)>>16==112&&
-    !memcmp(&init->random,&expected,sizeof(expected)));
- }
  /* Interrupt each 21A538 track with a published Give12. The completed
   * sample is authoritative even when the next cursor has another mask. */
  {
@@ -756,6 +829,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
  init->random=expected;put(score,old_score);
  memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
+ live.model->blend_globals=old_blend;
  puts("PASS north EM0A grab lender, 8CC/8E4 sequences and ABC/AC4 landing rolls");
 }
 

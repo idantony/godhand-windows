@@ -1329,7 +1329,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  check_north_timed_strike(owner,&room,init,&work,elf,elfBytes,7);
  check_r101_gate_guard(owner,&room,init,&work,elf,elfBytes,10,effects);
  check_r101_gate_guard(owner,&room,init,&work,elf,elfBytes,11,effects);
- check_upper_slide_contacts(owner,init);
+ check_upper_slide_contacts(owner,init,elf,elfBytes);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));
  free(effect_data);
