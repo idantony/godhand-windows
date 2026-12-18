@@ -13626,9 +13626,13 @@ static int boss_counter_strike_sample(const gh_actor_motion *m,const uint8_t *p,
     uint16_t count,flags;
     const uint8_t *interval=gh_twin_sample_intervals(m,p,1,&count,&flags);
     const unsigned frames=sweep?(fast_sweep?60:64):paired?61:43;
+    /* 22FC4C can finish before the counter binds. Its final SEQ10
+     * sample and clamped cursor both remain at frame 60. */
+    const int ended=paired&&!sweep&&m->sequence_time==60&&p[0x436]==1&&
+        word(p+0x430)==0x42700000u&&!(m->motion.flags&1u);
     if(!interval||m->motion.offset!=word(r+row)||
-       m->sequence_offset!=word(r+row+(!sweep&&rank==5?8:4))||p[0x436]||
-       m->motion.frames!=frames||m->sequence_time>=frames-1)return 0;
+       m->sequence_offset!=word(r+row+(!sweep&&rank==5?8:4))||
+       m->motion.frames!=frames||(!ended&&(p[0x436]||m->sequence_time>=frames-1)))return 0;
     static const uint16_t fast[][3]={{24,29,1},{0,24,0x10}};
     static const uint16_t normal[][3]={{28,34,1},{0,28,0x10}};
     static const uint16_t lunge[][3]={{23,29,1},{18,29,0x100},{8,29,0x800},{58,61,0x10}};
@@ -13640,7 +13644,7 @@ static int boss_counter_strike_sample(const gh_actor_motion *m,const uint8_t *p,
         if(half(interval)!=gates[i][0]||half(interval+2)!=gates[i][1]||word(interval+4)!=gates[i][2])return 0;
         if(m->sequence_time>=gates[i][0]&&m->sequence_time<=gates[i][1])active|=gates[i][2];
     }
-    return flags==active&&(sweep||(paired?(flags==0||flags==0x800):flags==0x50));
+    return flags==active&&(ended?flags==0x10:sweep||(paired?(flags==0||flags==0x800):flags==0x50));
 }
 
 /* Take has changed the pending action to 7000. Authenticate the last

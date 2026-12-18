@@ -41,6 +41,17 @@ static gh_actor_motion_status boss70_sweep_cue(void *context,const gh_motion_sou
   proof.record_index==2&&cue->bank==1&&cue->program==0x1f&&word(cue->sequence_record)==0x001f001cu);
  *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
 }
+/* The final clamped thrust sample also issues AA at frame 60. */
+static gh_actor_motion_status boss70_thrust_cue(void *context,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ gh_sequence_sound_proof proof;
+ CHECK(cue->model==context&&gh_actor_motion_sequence_sound_proof(cue,&proof)&&
+  proof.resource_bytes>=0x1b4c&&proof.record_index==5&&!cue->bank&&cue->program==0xaa&&
+  word(cue->sequence_record)==0x00aa003cu&&
+  (proof.sequence_offset==word(proof.resource+0x1b44)||proof.sequence_offset==word(proof.resource+0x1b48)));
+ *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+}
 static gh_actor_motion_status boss70_turn_cue(void *opaque,const gh_motion_sound_request *cue,
  uint32_t *handle,uint32_t *pc)
 {
@@ -468,7 +479,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,30,57,47};
  /* Keep each post-windup setup in its own four-case group. The final
   * evade strikes use Give18. The last Give12 interrupts a rear evade. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
@@ -487,7 +498,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   const int guard=group==GUARD_HIT,idle=pass<4&&!stamp;
   if(guard&&trial!=1&&trial!=3)continue;
   const int held_timer=rear&&trial==2;
-  const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY;
+  const int clamped=group==THRUST_CLAMP;
+  const int jab=group==JAB_RECOVERY,late=group==THRUST_RECOVERY||clamped;
   const int recoil=group==RECOIL||(pass<4&&stamp);
   const int sidestep=group==STEP||group==EVADE_STEP;
   const int moving=sidestep||approach;
@@ -659,10 +671,11 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    if(rank_drop)memcpy(score,&(uint16_t){4000},2);
    const unsigned pair=sweep?((rank_drop||rank==5)?0x1b30:0x1b38):0x1b40;
    const float sample=rank_drop?27:sweep?(trial==3?26:trial==2?35:trial?28:30):
-    late?thrust_samples[trial]:trial==1?1:trial==2?8:17;
+    clamped?60:late?thrust_samples[trial]:trial==1?1:trial==2?8:17;
    memcpy(p+0x2f4,&(uint32_t){0x1700},4);memcpy(p+0x54a,&(uint16_t){late?585:405},2);
    memcpy(p+0x16d4,&(uint32_t){0x08001400},4);p[0x186a]=2;
    if(sweep&&trial==1){m->b.sound=boss70_sweep_cue;m->b.sound_context=live.model;}
+   if(clamped){m->b.sound=boss70_thrust_cue;m->b.sound_context=live.model;}
    gh_actor_motion_call lunge={0};
    CHECK(r.file_extent>=0x1b4c&&
     !gh_actor_motion_call_open_parameters_002a8578(&lunge,m,&m->b,word(r.bytes+pair),
@@ -670,9 +683,9 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     !gh_actor_motion_call_step_002a8578(&lunge)&&lunge.complete);
    p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
    memcpy(p+0x430,&sample,4);int ended=0;
-   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-    m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==(sweep?(trial==2?0:trial==1?0x11:1):late||sample<8?0:0x800)&&
-    (trial||word(p+0x430)==(rank_drop?0x41e00000u:sweep?0x41f80000u:late?0x42400000u:0x41900000u)));
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!!ended==clamped&&
+    m->sequence_time==sample&&(uint16_t)word(p+0x3ac)==(clamped?0x10:sweep?(trial==2?0:trial==1?0x11:1):late||sample<8?0:0x800)&&
+    (clamped?(p[0x436]==1&&word(p+0x430)==0x42700000u):trial||word(p+0x430)==(rank_drop?0x41e00000u:sweep?0x41f80000u:late?0x42400000u:0x41900000u)));
    if(rank_drop){
     CHECK(m->motion.offset==word(r.bytes+0x1b30)&&m->sequence_offset==word(r.bytes+0x1b34));
     memcpy(score,&(uint16_t){1000},2);
@@ -909,7 +922,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   if(!trial){
    const gh_actor_motion prior_motion=*m;
    const uint32_t dependency=word(p+0x564),sample=word(p+0x41c);
-   for(unsigned bad=0;bad<(turn||approach||rear?28u:miss?21u:combo?24u:jab||late||sweep?23u:thrust?22u:recoil?19u:attack||sidestep?21u:grab||recovery?18u:10u);bad++){
+   for(unsigned bad=0;bad<(clamped?26u:turn||approach||rear?28u:miss?21u:combo?24u:jab||late||sweep?23u:thrust?22u:recoil?19u:attack||sidestep?21u:grab||recovery?18u:10u);bad++){
     gh_enemy202_move reject=move;
     if(bad==0)entry->resource.source.generation++;
     if(bad==1)m->b.borrowed_resource_handle=1;
@@ -937,7 +950,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     if(bad==19){m->sequence_time=miss?55:jab?32:late?29:windup?13:repeat?(stamp?65:46):combo?(stamp?63:45):short_recovery?31:attack||sidestep?25:18;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==20)p[0x3ad]^=8;
     if(bad==21){m->sequence_time=jab?42:late?58:combo?(stamp?95:72):approach?35:7;memcpy(p+0x41c,&m->sequence_time,4);}
-    if(bad==22)p[0x436]=turn&&!moving_turn?0:1;
+    if(bad==22)p[0x436]=clamped||(turn&&!moving_turn)?0:1;
     if(bad==23){
      const unsigned other=stamp?0x1b24:0x138;
      m->motion.offset=m->original_call.motion_offset=word(r.bytes+other);
@@ -952,7 +965,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
      !memcmp(&expected,&init->random,sizeof(expected))&&word(p+0x54c)==0x40000000u);
     entry->resource=r;*m=prior_motion;live.model->motion_owner=m;*source=&player.view;
     if(bad==20)p[0x3ad]^=8;
-    if(bad==22)p[0x436]=(uint8_t)(turn&&!moving_turn);
+    if(bad==22)p[0x436]=(uint8_t)(clamped||(turn&&!moving_turn));
     if(bad==24)p[0x430]^=1;
     if(grab||recovery||thrust||attack||moving||recoil||combo||jab||turn||rear||miss){
      memcpy(p+0x640,&(uint16_t){stamp},2);memcpy(p+0x564,&dependency,4);

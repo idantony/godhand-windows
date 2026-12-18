@@ -8273,18 +8273,22 @@ static int twin_command_sample(const gh_enemy_actor *enemy,const uint8_t *p,int 
 {
     const gh_actor_motion *m=&enemy->motion.motion;
     const uint32_t reaction=radial?0x02000801u:1u;
-    /* Give1C can interrupt the 10B0 turn or the 10C0 stride before the
+    /* Give22 takes the 10A8 idle. Give1C can interrupt the turn or stride before the
      * thrust starts. The post-hit call still owns this sample until
      * the airborne handler binds 5B8. The faster 10C8 is a separate SEQ. */
-    if(radial&&m->blend_frames==10){
-        const int turn=m->motion.frames==61;
-        const size_t row=turn?0x10b0:0x10c0;
-        if(!turn&&m->motion.frames!=36)return 0;
+    if(m->blend_frames==10){
+        const int idle=m->motion.frames==121,turn=m->motion.frames==61;
+        const size_t row=idle?0x10a8:turn?0x10b0:0x10c0;
+        const int stride=m->motion.frames==36;
+        if(radial?(!turn&&!stride):!idle)return 0;
         /* The 2090C4 Move mask clears 0400 before the new reaction. */
         const uint32_t behavior=word(p+0x16d0);
         if(behavior!=0x04200402u&&(!post||behavior!=0x04200002u))return 0;
-        return word(p+0x2f4)==(post?reaction:turn?0x30000u:0x10600u)&&word(p+0x16d4)==0x08001000u&&
-            word(p+0x5fc)==1&&!word(p+0x6ec)&&!word(p+0x16ec)&&
+        /* 213A58 binds the stride without overwriting the previous
+         * attack latch. A missed attack leaves zero in this slot. */
+        const uint32_t latch=word(p+0x5fc);
+        return word(p+0x2f4)==(post?reaction:idle?0x10000u:turn?0x30000u:0x10600u)&&word(p+0x16d4)==0x08001000u&&
+            (latch==1||(stride&&!latch))&&!word(p+0x6ec)&&!word(p+0x16ec)&&
             p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
             p[0x17c3]<=1&&!p[0x436]&&
             m->sequence_time>=0&&m->sequence_time<m->motion.frames&&owned_reaction_invocation(enemy)&&
@@ -8292,11 +8296,15 @@ static int twin_command_sample(const gh_enemy_actor *enemy,const uint8_t *p,int 
     }
     /* 230CF8's 1B40 thrust has a clear recovery after the final
      * 901 interval. Command 7 still carries an unamplified Give22. */
+    /* The 209040 update mask clears 0400 after impact and before
+     * 24C0F0. The interrupted thrust has not been replaced yet. */
     const int recovery=m->sequence_time>=30&&m->sequence_time<58;
     const unsigned flags=recovery?0:0x800;
     return word(p+0x2f4)==(post?reaction:recovery?0x01011700u:0x11700u)&&
         word(p+0x5fc)==(unsigned)recovery&&!word(p+0x6ec)&&
-        word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==(recovery?0x08001000u:0x08001400u)&&
+        word(p+0x16d0)==0x04200002u&&
+        (word(p+0x16d4)==(recovery?0x08001000u:0x08001400u)||
+         (radial&&post&&!recovery&&word(p+0x16d4)==0x08001000u))&&
         !word(p+0x16ec)&&p[0x17bd]==1&&p[0x17bc]==0&&p[0x17ba]==2&&
         p[0x17b9]==1&&p[0x17bb]==1&&p[0x17c3]<=1&&
         (recovery||(m->sequence_time>=8&&m->sequence_time<18))&&

@@ -150,7 +150,7 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
 }
 
 /* The same thrust can be interrupted by either Roulette attack. */
-enum twin_roulette_pose { TWIN_THRUST, TWIN_THRUST_END, TWIN_STRIDE, TWIN_TURN };
+enum twin_roulette_pose { TWIN_THRUST, TWIN_THRUST_END, TWIN_FAST_THRUST, TWIN_STRIDE, TWIN_TURN, TWIN_STRIDE_MISS, TWIN_IDLE };
 
 static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *player,
  unsigned mirror,int radial,enum twin_roulette_pose pose)
@@ -160,28 +160,31 @@ static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *playe
  gh_actor_motion *m=&enemy->motion.motion;
  const uint8_t *r=entry->resource.bytes;
  uint8_t *p=entry->object.view.bytes,*packet=enemy->hitareas.units[0].bytes,*a=player->bytes;
- const int stride=pose==TWIN_STRIDE,turn=pose==TWIN_TURN,moving=stride||turn;
- const int recovery=pose!=TWIN_THRUST;
- const size_t motion=turn?0x10b0:stride?0x10c0:0x1b40;
- const size_t sequence=moving?motion+4:recovery?0x1b48:0x1b44;
- const unsigned rank=recovery?5:3,hp=recovery?521:621;
- const uint32_t action=turn?0x30000u:stride?0x10600u:recovery?0x01011700u:0x11700u;
+ const int idle=pose==TWIN_IDLE,miss=pose==TWIN_STRIDE_MISS,fast=pose==TWIN_FAST_THRUST;
+ const int stride=pose==TWIN_STRIDE||miss,turn=pose==TWIN_TURN,moving=stride||turn||idle;
+ const int recovery=pose!=TWIN_THRUST&&!fast;
+ const size_t motion=idle?0x10a8:turn?0x10b0:stride?0x10c0:0x1b40;
+ const size_t sequence=moving?motion+4:recovery||fast?0x1b48:0x1b44;
+ const unsigned rank=recovery||fast?5:3,hp=idle||fast?586:miss?509:recovery?521:621;
+ const uint32_t action=idle?0x10000u:turn?0x30000u:stride?0x10600u:recovery?0x01011700u:0x11700u;
  memcpy(p+0x2f4,&(uint32_t){action&~0x10000u},4);p[0x17c3]=(uint8_t)mirror;
  gh_actor_motion_call bind={0};
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r+motion),
    word(r+sequence),0,moving?10:3,mirror*2,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  p[0x2f6]=turn?3:1;
  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
- memcpy(p+0x430,&(float){turn?0.3f:stride?22.48f:recovery?35.5679855f:17.880016f},4);
+ const float sample=idle?0x1.7ffff2p+2f:miss?0x1.f7ae3ep+4f:fast?0x1.02d0e6p+4f:
+     turn?0.3f:stride?22.48f:recovery?35.5679855f:17.880016f;
+ memcpy(p+0x430,&sample,4);
  uint32_t pc=0,draw;int ended=0;
  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     (word(p+0x3ac)&0xffff)==(recovery?0:0x800));
  memcpy(p+0x548,&(uint32_t){hp<<16|621},4);
  memcpy(p+0x16d0,&(uint32_t){moving?0x04200402:0x04200002},4);
  memcpy(p+0x16d4,&(uint32_t){recovery?0x08001000:0x08001400},4);
- const unsigned points=recovery?80:0;
+ const unsigned points=miss?120:idle||fast?60:recovery?80:0;
  memcpy(p+0x16e8,&points,4);memset(p+0x16ec,0,4);memset(p+0x17ca,0,2);
- memcpy(p+0x5fc,&(uint32_t){recovery},4);
+ memcpy(p+0x5fc,&(uint32_t){recovery&&!miss},4);
  memcpy(p+0x5a8,&(float){1},4);memset(p+0x17cc,0,4);
  const uint32_t power=radial?90:50,effect=radial?0x1c:0x22;
  const uint16_t program=radial?0x123:10;
@@ -199,13 +202,14 @@ static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *playe
  for(unsigned i=0;i<14;i++){
     gh_enemy202_hit_call bad={0};
     uint8_t *changed=i<7?p+offsets[i]:i==7?a+0x166c:i==8?packet+0x4c:i==12?packet+0x44:i==13?a+0x1660:NULL;
-    if(changed)*changed^=1;
+    const unsigned delta=stride&&i==4?2:1;
+    if(changed)*changed^=delta;
     if(i==9)p[0x16e8]=181;
     if(i==10)m->original_call.candidate_offset++;
     CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,i==11?1:rank,&pc)&&!bad.phase&&
         word(p+0x2f4)==action&&(word(p+0x548)>>16)==hp&&!p[0x17ca]&&
         !memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
-    if(changed)*changed^=1;
+    if(changed)*changed^=delta;
     if(i==9)p[0x16e8]=(uint8_t)points;
     if(i==10)m->original_call.candidate_offset--;
  }
@@ -219,10 +223,10 @@ static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *playe
     !memcmp(init->heat+4,&gauge,4)&&!memcmp(init->heat+8,&gauge,4)&&
     (radial||!memcmp(heat,init->heat,sizeof(heat)))&&!memcmp(&expected,&init->random,sizeof(expected)));
  /* The previous sample remains attached during stun and impact. */
- p[0x5fc]^=1;
+ p[0x5fc]^=stride?2:1;
  CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&
     !memcmp(&expected,&init->random,sizeof(expected)));
- p[0x5fc]^=1;
+ p[0x5fc]^=stride?2:1;
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  const unsigned stun=word(p+0x5b4)+(15u<<(draw&1));
  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==stun&&
@@ -239,6 +243,11 @@ static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *playe
  memcpy(init->enemies+0x514,&manager,4);
  if(radial){
     CHECK(gh_enemy_twin_radial_post(enemy,player));
+    if(!recovery){
+        memcpy(p+0x16d4,&(uint32_t){word(p+0x16d4)&0xffb1dbbbu},4);
+        CHECK(gh_enemy_twin_radial_post(enemy,player));
+        p[0x5fc]=1;CHECK(!gh_enemy_twin_radial_post(enemy,player));p[0x5fc]=0;
+    }
     if(moving){
         /* The 2090C4 Move mask drops the movement bit before 24C0F0. */
         memcpy(p+0x16d0,&(uint32_t){word(p+0x16d0)&0x77288b82u},4);

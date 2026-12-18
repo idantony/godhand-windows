@@ -1061,7 +1061,8 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
         init->random=random;
     }
     if(!rise)for(int radial=0;radial<=1;radial++)
-    for(int pose=TWIN_THRUST;pose<=(radial?TWIN_TURN:TWIN_THRUST_END);++pose){
+    for(int pose=TWIN_THRUST;pose<=TWIN_IDLE;++pose){
+        if(radial?pose==TWIN_IDLE:(pose>TWIN_THRUST_END&&pose!=TWIN_IDLE))continue;
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
         CHECK(!check_twin_roulette(enemy,&player,mirror,radial,(enum twin_roulette_pose)pose));
