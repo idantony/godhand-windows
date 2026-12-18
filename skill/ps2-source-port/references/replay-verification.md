@@ -1,5 +1,23 @@
 # Replay verification
 
+## Limit the disk cost of long replays
+
+Separate active build outputs from evidence and the original input.
+On NTFS, enable compression on new large trace files before the child
+inherits the stream. Fall back to ordinary writes when unavailable.
+Check live reads, final bytes, hash and allocated size after flushing.
+Rotate shared build outputs between jobs under the same locks as the
+builders. Preserve inputs, saves and manifests. Verify a cold rebuild
+before archiving its predecessor. Skip the rotation during source edits.
+
+## Separate game ticks from displayed scenes
+
+Record the revision, input limit, movie count and presented scene count
+for each run. Choose screenshots by the recorded presentation number.
+Check world and composite hashes separately, then inspect selected
+frames around the event. Keep later CPU-only input and audible review
+outside the graphics claim.
+
 ## Keep action identity across a cancellation
 
 An input call can replace the action and direction before the old action

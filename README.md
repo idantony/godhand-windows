@@ -9,6 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**R103 on Direct3D 11.** A muted Windows replay reached tick 51,458 on
+`78740e1f`. The captured frames show the shockwave, the bosses colliding
+and the wall impact. Two CPU runs on `7da4cb0e` continued to tick 51,904.
+Both bosses were still fighting at 388 and 295 HP. The player had 1 HP.
+[What each run verified](docs/PROGRESS.md#twin-kicks)
+
 **R103 follow-up attacks.** Two Windows CPU runs on `78740e1f` reached
 tick 51,458 with both bosses still fighting. The shockwave hit one boss,
 who struck the other before hitting the wall. After the follow-up attacks
@@ -556,6 +562,11 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**R103 双首领战的实机画面。** Windows 静音 Direct3D 11 回放在 `78740e1f`
+上运行到第 51,458 步，拍到了冲击波、两名首领互撞和撞墙。另两次 CPU 回放在
+`7da4cb0e` 上运行到第 51,904 步。两名首领分别剩 388 和 295 点生命，玩家剩
+1 点，战斗仍在进行。[分项验证结果](docs/PROGRESS.md#twin-kicks)
 
 **R103 双首领战后续。** `78740e1f` 的两次 Windows CPU 回放都到了第 51,458 步。
 冲击波命中一名首领，他撞上同伴后又撞墙。玩家继续追击，两名首领分别剩 412 和

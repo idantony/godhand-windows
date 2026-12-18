@@ -1,5 +1,25 @@
 # God Hand — active native source-port checkpoint
 
+## Twin kicks and radial Roulette contact, 2026-12-18
+
+The clean CPU baseline is 7da4cb0e. Check source3410, cpu3410,
+windows3410, milestone3410.json, gate-3414 and observed-3415. Both
+New Game runs ended at tick 51904 at 1 HP against 388 and 295.
+The shorter ha3412 route matched ha3454 on a9be00a5. Do not assume
+the old pre-collision-fix arena clear will reproduce. The muted
+Direct3D 11 pair live3358 and direct3358 on 78740e1f reaches tick
+51458. See pixels3358 for the nine inspected composites.
+
+Resume the earlier 60 HP opportunity in ha3455. Confirm choice 3
+from the original wheel. The clean a9be00a5 build reaches 20A178 at
+fixture tick 6707 after PL00 C8/CC, CORE24 and all frame-28 sounds.
+The incoming effect is 1C with power 90 and program 123h. Compare
+430890, 4309F0, 430AE0, 430BD0 and 430E20 with their individual
+index bases before sharing any command 7 reaction. Rerun both this
+case and the existing ha3412 input after changing the receiver.
+Keep hot builds on E. The private build rotation checks age and
+free space at batch boundaries and leaves busy source trees alone.
+
 ## R103 body collision, 2026-12-18
 
 Use revision 78740e1f with source3303, cpu3303, windows3303 and

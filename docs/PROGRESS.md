@@ -5,6 +5,47 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="twin-kicks"></a>
+## R103 on Direct3D 11 and the next kicks / R103 实机画面与后续踢击
+
+The muted Direct3D 11 run on `78740e1f` reached tick 51,458 from New
+Game. Windows presented 51,303 scene frames and 90 movie frames. The
+renderer, GPU, postprocessing and window reported no errors. The verifier
+checked 50 capture pairs and matched 21,837 shared R100 updates and 66
+audio waits. Nine selected composites were inspected for the shockwave,
+partner hit, wall dust and pursuit.
+
+Two CPU runs on `7da4cb0e` reproduced the route from an empty card
+through eight R103 defeats and continued for 446 more ticks. The player
+dodged four times and dealt 60 more damage. Both runs ended at the input
+limit with 1 HP, 1,900 G and both bosses attacking.
+
+| Tick / 步 | Event / 事件 | EM14 HP | EM15 HP |
+| ---: | --- | ---: | ---: |
+| 51,585 | Before kicks / 踢击前 | 412 | 331 |
+| 51,586 | First hit / 第一次命中 | 400 | 319 |
+| 51,589 | Second hit / 第二次命中 | 388 | 307 |
+| 51,862 | Follow-up / 追击 | 388 | 295 |
+
+The CPU runs matched on 51,904 states, 166,762 enemy records and 66
+audio waits. The build passed 446 tests across 395 modules and built
+all 11 Windows targets. Twenty optional checks were skipped. The last
+446 ticks still need a graphics check. The current collision model
+still needs both defeats, the arena exit and a save/load round trip.
+Audible playback, transparency and motion blur need separate review.
+
+`78740e1f` 的静音 Direct3D 11 回放从新游戏运行到第 51,458 步。Windows 显示了
+51,303 帧场景和 90 帧过场，渲染、显卡、后处理和窗口均未报错。验证工具核对了
+50 组画面，R100 的 21,837 次共同更新和 66 次音频等待均匹配。另抽看了 9 张合成图，
+核对冲击波、同伴受击、撞墙烟尘和追击。
+
+`7da4cb0e` 的两次 CPU 回放均从无存档的新游戏开始，在 R103 击败八名对手后继续
+战斗。比显卡回放多跑的 446 步中，玩家闪避四次，追加 60 点伤害。输入结束时玩家
+剩 1 点生命和 1,900 G，两名首领仍在进攻。两次回放的 51,904 条状态、166,762 条
+敌人记录和 66 次音频等待一致。395 个模块的 446 项测试通过，11 个 Windows 目标
+均构建成功，跳过 20 项可选检查。最后 446 步仍需验证画面。碰撞修正后还需重新验证
+击败两名首领、离场和存读档。实际听感、透明效果和动态模糊也待核对。
+
 <a id="twin-contact"></a>
 ## R103 partner collision and follow-up attacks / R103 同伴碰撞和追击
 
@@ -24,17 +65,15 @@ The player had 1 HP left. The two runs matched on 51,458 game state
 samples, 165,870 enemy records and 66 audio waits. The shorter diagnostic
 runs also matched on the overlapping 13,310 states and 76,559 enemy records.
 The build passed 446 tests across 395 modules and built all 11 Windows
-targets. Twenty optional checks were skipped. The earlier Direct3D 11
-capture uses different inputs. The longer route still needs a graphics
-and listening check, both defeats, the arena exit and a save/load test.
+targets. Twenty optional checks were skipped. The [Direct3D 11 replay](#twin-kicks)
+now covers this route through tick 51,458.
 
 `78740e1f` 的两次 Windows CPU 回放均从无记忆卡的新游戏开始，完成 R105，
 在 R002 选择继续，随后在 R102 击败六人，在 R103 击败八人。到输入结束时，
 玩家剩 1 点生命，双首领仍在场。两次回放的 51,458 条游戏状态、165,870 条
 敌人记录和 66 次音频等待一致。短回放在重叠区间的 13,310 条状态和 76,559 条
 敌人记录也一致。395 个模块的 446 项测试通过，11 个 Windows 目标均构建成功，
-跳过了 20 项可选检查。较早的 Direct3D 11 画面采用另一条路线。这条更长的路线
-仍需验证画面和实际听感，击败双首领，确认离场和存读档。
+跳过了 20 项可选检查。[Direct3D 11 回放](#twin-kicks)现已覆盖这条路线至第 51,458 步。
 
 <a id="twin-wall"></a>
 ## One shockwave hits both R103 bosses / R103 双首领同时撞墙
