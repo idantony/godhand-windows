@@ -2003,8 +2003,7 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
         * Stamp 7 keeps the card during its fall and the get-up tail. */
        (s->runtime.entry->b.work->room==0x101&&
         (s->runtime.entry->request.entry_number==20||
-         (s->runtime.entry->request.entry_number==7&&word(p+0x560)==0x3e3&&
-          gh_enemy_entry_model_is_md2_grab_lender(s->runtime.motion->b.model)))&&
+         gh_enemy_entry_model_is_r101_md2_carrier(s->runtime.motion->b.model))&&
         !s->enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)==half(p+0x54a)+12u))))))return 0;
  if(word(p+0x17b4)==10||(word(p+0x17b4)==80&&
      (half(p+0x2f4)==0x0d01||(s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x257948&&
@@ -2139,11 +2138,13 @@ static int arena_md2_recovery_actor(const gh_enemy202_move *s,const uint8_t *p,s
 static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
 {
  const gh_actor_motion *m=s->runtime.motion;
+ const int carrier=s->enemy&&s->runtime.entry==&s->enemy->entry&&m==&s->enemy->motion.motion&&
+    gh_enemy_entry_model_is_r101_md2_carrier(m->b.model);
  /* 443170 dispatches on 20A for EM04 and both EM02 placements.
   * The R101 kick can replace the ledger before ABC reaches frame 12. */
  const gh_enemy_entry *e=s->runtime.entry;
  const int placed=s->enemy&&e==&s->enemy->entry&&e->b.work&&
-    (e->b.work->room==0x105||(e->b.work->room==0x101&&e->request.entry_number==20))&&
+    (carrier||e->b.work->room==0x105||(e->b.work->room==0x101&&e->request.entry_number==20))&&
     e->object.view.bytes==p&&m==&s->enemy->motion.motion&&m->b.model==&e->initialize.model.model&&
     m->b.model->motion_owner==m&&m->b.work==e->b.work&&m->b.resource_bytes>=0xb3c&&
     !invalid_registered_motion_witness(s)&&gh_actor_motion_registered_em0a_resource(&m->b)&&
@@ -2156,6 +2157,9 @@ static int arena_md2_flip(const gh_enemy202_move *s,const uint8_t *p,int tail)
      if(half(p+0x3ac)==0x218)return gate_md2_retake(s,p,0x218,0)&&arena_md2_fall_flip(s,p);
      return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
   }
+  if(!p[0x2f6]&&carrier)
+     return placed&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17b4)==12&&
+        gh_enemy_md2_grounded_getup(s->enemy,heat_category(s));
   if(!p[0x2f6]&&placed&&e->b.work->room==0x101)
      return word(p+0x17ac)<=half(p+0x548)&&completed_fall_sample(m,p)&&arena_md2_fall_flip(s,p);
   if(!p[0x2f6])return arena_md2_fall_flip(s,p)||

@@ -1077,9 +1077,11 @@ static int arena_motion_sample(const gh_actor_motion *,const uint8_t *,size_t,un
 /* 257AC4 can issue any of the three get-ups. The grounded Give12
  * and 253DE8 both see the same completed sample, even after 20B630
  * selects 0701 and before the fall replaces the get-up. */
-int gh_enemy_r105_md2_grounded_getup(const gh_enemy_actor *enemy)
+int gh_enemy_md2_grounded_getup(const gh_enemy_actor *enemy,unsigned rank)
 {
- if(!enemy||!enemy->entry.b.work||enemy->entry.b.work->room!=0x105||
+ if(!enemy||!enemy->entry.b.work||
+    !((rank==2&&enemy->entry.b.work->room==0x105)||
+      (rank==5&&gh_enemy_entry_model_is_r101_md2_carrier(&enemy->entry.initialize.model.model)))||
     !enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
     !owned_reaction_invocation(enemy))return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
@@ -1096,13 +1098,16 @@ static int arena_motion_sample_flags(const gh_actor_motion *,const uint8_t *,siz
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
- if((rank!=1&&rank!=2)||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
+ if((rank!=1&&rank!=2&&rank!=5)||!registered_md2_player_contact(enemy,body,player)||half(body->bytes+0x46)!=0x12)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
  const gh_object_view *r=&enemy->entry.resource;const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned state=half(p+0x2f4),flags=half(p+0x3ac);
  if(p[0x2f6]!=1||p[0x2f7]||
     (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
     !owned_reaction_invocation(enemy)||r->file_extent<0xb4c)return 0;
+ /* 20B528 sees the same grounded bit on the carrier's B04/B14.
+  * Keep the issued row through the debit and the 20B630 counter. */
+ if(rank==5)return state==0x0d01&&gh_enemy_md2_grounded_getup(enemy,rank)?MD2_GETUP:0;
  /* The ABC fall can publish SEQ8 before the get-up handler. Both
   * ranks take the 20B528 ground path and consume one 20B630 draw.
   * Check the completed sample before the rank-two lethal-only cases. */
@@ -1111,7 +1116,7 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
  if(state==0x0701&&word(p+0x2f4)==0x10701&&flags==0x218&&
     arena_motion_sample_flags(m,p,street_mirror?0xac4:0xabc,5,street_mirror?2:0,3,flags))
     return MD2_GROUNDED_FALL;
- if(rank==2&&state==0x0d01&&gh_enemy_r105_md2_grounded_getup(enemy))return MD2_GETUP;
+ if(rank==2&&state==0x0d01&&gh_enemy_md2_grounded_getup(enemy,rank))return MD2_GETUP;
  /* 20A524 replaces the last lethal HP with zero before 20B630.
   * The rank-two roll still belongs to this second grounded Take. */
  if(rank==2){

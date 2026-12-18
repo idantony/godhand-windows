@@ -57,6 +57,13 @@ int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
     entry->resource.file_extent>=0xc98&&!word(model->root.bytes,0x6ec);
 }
 
+/* Keep the published MD2 and its assigned key across 253DE8 and 257948. */
+int gh_enemy_entry_model_is_r101_md2_carrier(const gh_actor_model *model)
+{
+ return gh_enemy_entry_model_is_md2_grab_lender(model)&&model->work->room==0x101&&
+    model->enemy_entry->request.entry_number==7&&word(model->root.bytes,0x560)==0x3e3;
+}
+
 /* The MD2 slide, its attached effects and the later body contact share
  * a published actor. Its phase can advance between those callbacks. */
 int gh_enemy_entry_model_is_r101_slide_owner(const gh_actor_model *model)

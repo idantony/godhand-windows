@@ -234,7 +234,7 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         const int lethal=!half(p+0x54a)&&power==12&&saved<=power&&
             (saved||registered_md2_zero_hp_restart(s,p));
         const int rise=positive_hp(p)&&power==12&&saved==half(p+0x54a)+12u&&
-            saved<=half(p+0x548)&&heat_category(s)==2&&gh_enemy_r105_md2_grounded_getup(s->enemy);
+            saved<=half(p+0x548)&&gh_enemy_md2_grounded_getup(s->enemy,heat_category(s));
         return (amplified||lethal||rise||gate_md2_retake(s,p,0x218,12)||
             registered_md2_stunned_fall(s,p))&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
             !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;

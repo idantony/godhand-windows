@@ -354,6 +354,53 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
    }
    C(!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  /* Grounded Give12 on each issued recovery row. At rank five 20B630
+   * rolls twice. Only a successful counter draws the flip direction. */
+  for(unsigned side=0;side<2;side++)for(unsigned refund=0;refund<2;refund++){
+   const size_t row=side?0xb14:0xb04;
+   memcpy(p,saved,actor->view.size);release=(turn_release_probe){0};
+   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   put(p+0x2f4,0x10d01);p[0x17c3]=0;put(p+0x570,0xffff);
+   gh_actor_motion_call rise={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&rise,m,&mb,word(r.bytes+row),
+     word(r.bytes+row+4),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&rise)&&rise.complete);
+   put(p+0x548,(88u<<16)|148u);put(p+0x17ac,100);put(p+0x17b4,12);
+   put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000000);put(p+0x54c,0);
+   put(p+0x5b4,0);put(p+0x17cc,0);put(p+0x1734,0);put(p+0x1740,0);
+   p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,0x208);put(p+0x41c,0x41a80000);put(p+0x430,0x41b00000);
+   m->sequence_time=21;m->sequence_window=1;m->step_dt=1;
+   for(unsigned seed=0;;seed++){
+    uint32_t a,b;C(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+    C(!gh_game_mt_next_0030f348(&expected,&a)&&!gh_game_mt_next_0030f348(&expected,&b));
+    if((a&7u)&&(b%3u==0)==refund)break;
+   }
+   const gh_game_mt prior=init->random;
+   for(unsigned bad=0;bad<3;bad++){
+    if(bad==0)put(p+0x560,0x3c3);
+    if(bad==1)m->original_call.candidate_offset+=4;
+    if(bad==2)put(p+0x3ac,8);
+    gh_enemy202_hit_call refuse={0};
+    C(gh_enemy202_hit_0020a178(&refuse,enemy,&player,5,&pc)&&pc==0x20a178&&!refuse.phase&&
+      word(p+0x548)>>16==88&&!memcmp(&init->random,&prior,sizeof(prior)));
+    put(p+0x560,0x3e3);put(p+0x3ac,0x208);if(bad==1)m->original_call.candidate_offset-=4;
+   }
+   gh_enemy202_hit_call again={0};
+   for(unsigned pass=0;pass<2;pass++){
+    int result=gh_enemy202_hit_0020a178(&again,enemy,&player,5,&pc);
+    if(result)fprintf(stderr,"carrier row%zX refund%u pc%X phase%u\n",row,refund,pc,again.phase);
+    C(!result&&again.phase==5&&again.reacted==!refund&&word(p+0x17ac)==88&&
+      word(p+0x548)>>16==(refund?88u:76u)&&word(p+0x2f4)==(refund?0x1401u:0x701u)&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   if(refund){
+    C(!gh_game_mt_next_0030f348(&expected,&draw));
+    gh_enemy202_move flip={.stage=8};
+    C(gh_enemy202_move_00208be0(&flip,enemy,&player,elf,elf_bytes)&&
+      flip.frontier==0x26ef60&&m->motion.offset==word(r.bytes+0xb2c)&&
+      m->sequence_offset==word(r.bytes+0xb30)&&m->flags==2u*(draw&1u)&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   }
+  }
   put(score,score_before);
  }
  /* The upstairs carrier is braced before the first SEQ800 frame. A

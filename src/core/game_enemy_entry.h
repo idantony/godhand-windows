@@ -40,6 +40,7 @@ int gh_enemy_entry_model_is_default_counter(const gh_actor_model *);
 /* Original11C608 MD1/MD4 lender, including the registered R103 EM04 MD1. */
 int gh_enemy_entry_model_is_long_grab_lender(const gh_actor_model *);
 int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *);
+int gh_enemy_entry_model_is_r101_md2_carrier(const gh_actor_model *);
 int gh_enemy_entry_model_is_r101_slide_owner(const gh_actor_model *);
 int gh_enemy_entry_model_is_r200(const gh_actor_model *);
 /* Actual2905D0 resource/factory/manager/virtual9C ordered prefix for202/20A.
