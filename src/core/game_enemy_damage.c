@@ -1678,6 +1678,13 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
        if((word(interval+4)&3u)&&half(interval+2)<=m->sequence_time)return 1;
     return 0;
  }
+ /* 259A88 has bound a flip with a three-frame blend. Give07 can
+  * reach the clear gap between SEQ208 and the final SEQ10 track.
+  * 20A178 replaces the action before Move consumes the same sample. */
+ if(m->blend_frames==3&&!flags&&(action==0x11401u||action==1))
+    return (!check_status||(card_behavior(p,0x04200002u)&&word(p+0x16d4)==0x08000000u))&&
+       (arena_motion_sample_flags(m,p,0x618,3,m->flags,2,0)||
+        arena_motion_sample_flags(m,p,0x620,3,m->flags,2,0));
  /* A new Give07 can interrupt 24DC38's two-frame front reaction.
   * Before 20A178 replaces the ledger, prove the preceding strong hit.
   * Afterward the new Take owns the ledger and 2E0/2E8 is still bound. */

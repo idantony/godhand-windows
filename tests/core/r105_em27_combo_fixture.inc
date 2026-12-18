@@ -189,6 +189,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int gave=tail||late_combo;
  const int counter_end=row==0x3a4,grab_end=grab&&frame>=44&&!activation;
  const int short_give=row==0x6b8&&!triangle;
+ const int flipping=row==0x618||row==0x620;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery||counter_end;
  const int incoming_6b=recovery&&contact.counter==CASE_6B;
  /* HP before this hit and the previous Take ledger are independent.
@@ -217,6 +218,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(recoil)sample=triangle?(interrupted){0x10101,171,183,12,29}:(interrupted){0x10101,303,309,6,4};
  if(row==0x6b8)sample=(interrupted){0x11500,168,218,12,29};
  if(counter_end)sample=(interrupted){0,96,96,4,0};
+ if(flipping)sample=(interrupted){0x11401,24,36,12,0};
  if(grab_end)sample=(interrupted){0x14b00,235,239,4,0};
  if(short_give)sample=(interrupted){0x11500,235,239,4,0};
  if(recoil&&frame==55)sample=(interrupted){0x10101,186,198,12,4};
@@ -286,7 +288,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     waiting?(obscured?0x04000402:0x04200402):0x04200002;
  const uint32_t status_bits=(activation||grab_end||short_flinch||(hot_combo&&recoil))?0x08000000:(md4_attack||md4_recovery||md4_front||md4_walk||md2_chase||md0_projectile||falling_shot)?0x08000000:
     md2_finish&&md2_recoil&&!md2_fifth?0x08000001:(md2_landing||md2_idle||md2_recoil||row==0xb2c)?0x08000000:
-    turn||(rank==2&&recoil&&!stunned)?0x08000001:(stunned||rising||evading||waiting||gave||recoil)?0x08000000:0x08000400;
+    turn||(rank==2&&recoil&&!stunned)?0x08000001:(flipping||stunned||rising||evading||waiting||gave||recoil)?0x08000000:0x08000400;
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
@@ -443,11 +445,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(guard)C(flags[frame]==(stamp==1||late_guard||md4_guard?0:0xc0));
  if(rising)C(flags[frame]==0x208);
  else if(landed)C(flags[frame]==0x218);
- else if(waiting||turn||stunned||evading)C(!flags[frame]);
+ else if(flipping||waiting||turn||stunned||evading)C(!flags[frame]);
  if(gave)put(a+0x5fc,1);
- put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
+ put(a+0x2f4,action);put(a+0x570,0xffff);a[0x17c3]=(uint8_t)(row==0xb2c||(md2_recoil&&mirror)||mirrored_recoil||(mirror&&(flipping||turn||guard||grab||landed||rising||row==0x138))||(lethal_grab&&frame==14));put(a+0x5a8,0x3f800000);
  C(!gh_actor_motion_call_open_parameters_002a8578(&call,m,&m->b,word(resource->bytes+row),
-   word(resource->bytes+seq_row),0,((md0_projectile&&!recovery)||falling_shot)?5:escape?0:(md4_front||recoil||md2_recoil||short_flinch)?2:rising?10:(landed||md2_landing)?5:(md4_impact||guard||stunned||evading||row==0xb2c)?3:turn?5:10,
+   word(resource->bytes+seq_row),0,((md0_projectile&&!recovery)||falling_shot)?5:escape?0:(md4_front||recoil||md2_recoil||short_flinch)?2:rising?10:(landed||md2_landing)?5:(flipping||md4_impact||guard||stunned||evading||row==0xb2c)?3:turn?5:10,
    evading?0x40:a[0x17c3]?2:0,!escape&&!incoming_6b)&&!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
  put(a+0x548,(hp<<16)|((hot_kick||md1_expiry||late_md0||md4_swing||airborne)?74:md2_kick?148:322));put(a+0x54c,0);put(a+0x16d0,behavior);put(a+0x16d4,status_bits);
  put(a+0x6ec,0);put(a+0x760,1008042240u);put(a+0x104,1065792187u);
@@ -2042,7 +2044,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   }
   if(bad==4)put(take.bytes+0x4c,triangle?11:12);
   if(bad==5)put(a+0x6ec,1);
-  if(bad==6){if(gave)put(a+0x5fc,0);else put(a+0x16d4,(waiting||grab_end||stunned||rising||evading||recoil)?0x08000400:0x08000000);}
+  if(bad==6){if(gave)put(a+0x5fc,0);else put(a+0x16d4,(flipping||waiting||grab_end||stunned||rising||evading||recoil)?0x08000400:0x08000000);}
   if(bad==7)put(a+0x16d0,obscured?behavior^0x1000u:waiting?0x04200002:0x04200402);
   if(recoil){
    if(bad==8)a[0x17c3]^=1;
@@ -2468,7 +2470,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   /* 20CD60 and 20D210 both exit before drawing on SEQ100. */
   gh_game_mt miss=before;uint32_t draw;
   if(!critical)C(!gh_game_mt_next_0030f348(&miss,&draw)&&!gh_game_mt_next_0030f348(&miss,&draw));
-  C(word(a+0x16e8)==5&&!memcmp(&miss,&after,sizeof(miss)));
+  C(word(a+0x16e8)==(dim?0u:5u)&&!memcmp(&miss,&after,sizeof(miss)));
  }
  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&(word(a+0x548)>>16)==hp-actual&&
    !memcmp(&after,&b->entry.init->random,sizeof(after)));
