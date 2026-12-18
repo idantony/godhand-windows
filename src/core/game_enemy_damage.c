@@ -8232,7 +8232,8 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  const int dying=landed&&word(p+0x2f4)==0x00010102u;
  const int owner=rank&&rank<=5&&(rank<=2||half(p+0x54a)||finished||dying)&&stamp<2&&word(p+0x564)==0x214u+stamp&&
     p[0x17b8]==1&&p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
-    mirror<=1&&(!getup||(!p[0x436]&&gh_twin_getup_damage(p)))&&
+    mirror<=1&&(!getup||(!p[0x436]&&(half(p+0x3ac)==8?
+        gh_twin_radial_damage(p)||gh_twin_live_fall_damage(p):gh_twin_getup_damage(p))))&&
     !word(p+0x6ec)&&isfinite(number(p+0x17cc))&&
     number(p+0x1740)<=0&&number(p+0x1734)<=0&&
     entry->initialize.model.occurrence==3u+stamp&&
@@ -8260,6 +8261,8 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  /* An interrupted turn can retain bit zero through the original
   * front stun, fall, follow-up and get-up. The 20B630 rolls ignore it. */
  if((word(p+0x16d4)&~(landed?0u:1u))!=0x08001000u||m->flags!=2*mirror)return 0;
+ if(getup&&half(p+0x3ac)==8)return behavior==0x04200002u&&
+    word(p+0x16d4)==0x08001000u&&gh_twin_radial_rise_sample(m,p);
  if(getup)return m->blend_frames==10&&gh_twin_rise_contact(m,p,behavior);
  return word(p+0x2f4)==(landed&&p[0x436]?0x0d01u:0x00010701u)&&
     gh_twin_recovery_flags(m,p,behavior&~0x80u,0x04201002u)&&m->blend_frames==5&&
@@ -9031,6 +9034,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (call->phase<3?gh_twin_live_fall_damage(p):
          (landed_retry&&word(p+0x17ac)&&gh_twin_lethal_fall_damage(p)&&call->effect==0x12));
     if(!formation_amplified&&(twin_fall||twin_ground||twin_interrupted)&&(!registered_twin_retake(enemy,player,rank,twin_ground)||
+        (call->phase<3&&word(p+0x2f4)==0x10d01u&&half(p+0x3ac)==8&&!gh_twin_radial_damage(p))||
         (!landed_finish&&(call->phase<3?half(p+0x54a)<=follow_loss:
          (call->effect!=0x12||!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+follow_loss||word(p+0x17b4)!=12)))))
         return guarded_damage_stop(frontier,0x20a7e0,"twin_retake",__func__,

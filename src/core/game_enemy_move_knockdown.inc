@@ -515,6 +515,12 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             isfinite(number(word(p+0x17cc)))&&completed_registered_motion_call(s,0,5,flags)&&
             gh_actor_motion_twin_contact_sample(s->runtime.motion,p,row,1);
     }
+    if(power==12&&half(p+0x3ac)==8){
+        const uint8_t *rise=elf_span(s->elf,s->elf_bytes,0x442478+4u*stamp,4);
+        return rise&&word(rise)==0x2579c0&&word(p+0x16d4)==0x08001000u&&
+            (word(p+0x16d0)&~0x1000u)==0x04200002u&&
+            completed_registered_motion_call(s,0,10,flags)&&gh_twin_radial_rise_sample(s->runtime.motion,p);
+    }
     if(power==12&&half(p+0x3ac)==0x208){
         /* 20B798 -> 20CA90 has already replaced 0D01 by 0701p0.
          * The 358/368 binding still identifies the interrupted get-up. */
@@ -1039,7 +1045,15 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
         (word(p+0x2f4)==0x10d01u||(s->wait_resource.owner&&s->pending_ai_pc==0x257948));
     const int wall=gh_twin_wall_damage(p)&&e->resource.file_extent>=0x628&&
         (half(p+0x2f4)==0x1401||(s->wait_resource.owner&&s->pending_ai_pc==0x259a88));
-    const int radial=gh_twin_radial_damage(p)&&e->resource.file_extent>=0x628;
+    /* 20B630 refunds the new Give12 before a flip. The interrupted
+     * 360 and its replacement 620 both lack SEQ200. The paired
+     * landing takes 618 instead. */
+    const int refunded=e->resource.bytes&&e->resource.file_extent>=0x628&&positive_hp(p)&&
+        prior==hp&&hp<=half(p+0x548)&&word(p+0x17b4)==12&&
+        (half(p+0x2f4)==0x1401||(s->wait_resource.owner&&s->pending_ai_pc==0x259a88))&&
+        (bound_recovery_row(s,0x360)||bound_recovery_row(s,0x620)||
+         (s->substate67_motion.active&&!s->substate67_motion.complete&&recovery_call_has_row(s,0x620)));
+    const int radial=(gh_twin_radial_damage(p)||refunded)&&e->resource.file_extent>=0x628;
     if(stamp>1||(!radial&&!wall&&!paired&&!retained_rise&&!gh_twin_live_fall_damage(p))||
        !registered_arena_boss_owner(s,p)||e->initialize.model.occurrence!=3+stamp||
        invalid_registered_motion_witness(s)||m->b.model->motion_owner!=m||m->b.borrowed_resource_snapshot_known||
@@ -1068,6 +1082,8 @@ static int registered_twin_recovery(const gh_enemy202_move *s,const uint8_t *p)
             call->blend_frames==blend&&call->flags==flags&&call->release_previous;
     }
     if(radial){
+        if(refunded&&!p[0x2f6]&&(!resuming||!s->substate67_stage))
+            return flip&&completed_registered_motion_call(s,0,10,flags)&&gh_twin_radial_rise_sample(m,p);
         if(!p[0x2f6]&&(!resuming||!s->substate67_stage))
             return (half(p+0x3ac)&0x218u)==0x18u&&p[0x436]&&
                 bound_recovery_row(s,0x5c0)&&completed_registered_motion_call(s,0,3,flags);

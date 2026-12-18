@@ -473,6 +473,23 @@ static inline int gh_twin_recovery_flags(const gh_actor_motion *m,const uint8_t 
 /* 257D74 binds 358 with a positive stagger timer, otherwise 368.
  * Use the issued invocation because the timer can subsequently expire.
  * The 46-frame rise can retain or clear the stagger flag at contact. */
+/* The 2579C0 recovery from a radial launch uses the 59-frame 360
+ * motion. Only SEQ8 is present before 35, unlike 358 and 368. */
+static inline int gh_twin_radial_rise_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags;
+ const uint8_t *gates=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!gates||count!=2||flags!=8||p[0x436]||m->b.resource_bytes<0x368||
+    m->motion.frames!=59||m->blend_frames!=10||m->step_dt!=1||
+    !(m->sequence_time>=0&&m->sequence_time<=34))return 0;
+ uint32_t pair[2];uint16_t intervals[8];
+ memcpy(pair,m->b.resource+0x360,sizeof(pair));memcpy(intervals,gates,sizeof(intervals));
+ const float next=m->sequence_time+1;
+ return pair[0]==m->motion.offset&&pair[1]==m->sequence_offset&&!memcmp(p+0x430,&next,4)&&
+    !intervals[0]&&intervals[1]==34&&intervals[2]==8&&!intervals[3]&&
+    intervals[4]==42&&intervals[5]==59&&intervals[6]==16&&!intervals[7];
+}
+
 static inline int gh_twin_rise_contact(const gh_actor_motion *m,const uint8_t *p,uint32_t behavior)
 {
  if(!gh_twin_recovery_flags(m,p,behavior&~0x80u,0x04200002u))return 0;
