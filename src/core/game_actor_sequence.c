@@ -9,6 +9,9 @@
 #include <fenv.h>
 static uint32_t w(const void*p){uint32_t n;memcpy(&n,p,4);return n;}static unsigned h(const uint8_t*p){return p[0]|(unsigned)p[1]<<8;}static float rf(const void*p){float n;memcpy(&n,p,4);return n;}static void put(void*p,uint32_t n){memcpy(p,&n,4);}static void sh(uint8_t*p,unsigned n){p[0]=(uint8_t)n;p[1]=(uint8_t)(n>>8);}static float mul(float a,float b){volatile float n=a*b;return n;}static float add(float a,float b){volatile float n=a+b;return n;}static int span(size_t n,size_t o,size_t z){return o<=n&&z<=n-o;}static gh_actor_motion_status fail(uint32_t*f,uint32_t pc,gh_actor_motion_status e){*f=pc;return e;}
 
+static unsigned surface(unsigned,const unsigned [4],unsigned);
+static const unsigned player_walk_surface[4]={0x48,0x55,0x52,0x4c};
+
 /* Host ownership/extent verification only; never executes a game instruction. */
 int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_sequence_sound_proof *out)
 {
@@ -22,7 +25,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  const uint8_t *data=s->b.resource;
  size_t n=s->b.resource_bytes;
  const size_t o=s->sequence_offset;
- int borrowed=0,literal_core_origin=0;
+ int borrowed=0,literal_core_origin=0,release_steps=0;
  if(gh_enemy_entry_model_is_registered(m)||gh_enemy_entry_model_is_registered_heavy(m)||
     gh_enemy_entry_model_is_r101_ema3(m)){
   const gh_object_view *resource=&m->enemy_entry->resource;
@@ -131,6 +134,7 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
       s->start_frame_bits||s->flags||s->blend_frames!=((long_grab&&(state==0x00070b01||dead_long))||paired_release||borrowed?3:0))return 0;
    /* Allocation padding is not authored SEQ data. */
    n=resource->file_extent;
+   release_steps=paired_release;
    literal_core_origin=escape||paired_release||boss_throw||devil_hold||twin_grab;
   }else if(s->b.borrowed_resource_handle||s->b.borrowed_resource_entry||s->b.borrowed_resource_pools||gh_bundle_open(data,n,&bundle)||gh_bundle_find(&bundle,"MD",0,&md)||
      m->script.bytes!=md.bytes||m->script.size!=md.size)return 0;
@@ -145,9 +149,15 @@ int gh_actor_motion_sequence_sound_proof(const gh_motion_sound_request *r,gh_seq
  if(count>(n-table)/12||s->sequence_index>=count||r->sequence_record_index!=s->sequence_index)return 0;
  const uint8_t *record=data+table+s->sequence_index*12;
  if(memcmp(record,r->sequence_record,12)||s->sequence_source_flags!=record[6])return 0;
- /* The authored 538 and C90 records use literal CORE programs with no remap or
-  * variations. A copied/changed request cannot claim a different cue. */
- if(literal_core_origin&&(r->part||r->bank||r->program!=(int16_t)h(record+2)||
+ /* C90 starts with CD and 29. Its later CORE46 footsteps use the
+  * player's surface and costume selected before the first audio attempt. */
+ unsigned expected=h(record+2);
+ if(release_steps&&expected==0x46){
+    if(!s->b.save_binding_known||(s->b.save.bytes&&s->b.save.size<=0xae))return 0;
+    const unsigned costume=s->b.save.bytes?s->b.save.bytes[0xae]:0;
+    expected=costume==4||costume==5?0x109:surface(r->sequence_surface,player_walk_surface,expected);
+ }
+ if(literal_core_origin&&(r->part||r->bank||r->program!=(int16_t)expected||
     h(record+4)||record[6]||w(record+8)))return 0;
  if(borrowed&&(count!=1||r->part||r->bank||r->program!=0x11c||
     w(record)!=0x011c0019u||w(record+4)||w(record+8)))return 0;
@@ -206,7 +216,7 @@ static int normalize_weapon_swing_program(gh_actor_motion *s,unsigned program)
  return (program==0x113||program==0x111)&&s->b.work->room==0x101&&dependency==0x203&&
         h(p+0x640)==13&&!p[0x1650]&&kind==0x361;
 }
-static gh_actor_motion_status normalize(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b.model->root.bytes;gh_motion_sound_request*q=&s->pending_sound;unsigned program=(uint16_t)q->program,id=h(p+0x2fe);if(s->sequence_pending==1){if(id==0x100){if(program==0x4a||program==0x1e||program==0x46){static const unsigned walk[4]={0x48,0x55,0x52,0x4c},run[4]={0x4b,0x57,0x54,0x4e};q->program=(int16_t)surface(w(p+0x474),program==0x4a?run:walk,program);s->sequence_costume_override=(uint8_t)(program==0x4a?0x0b:0x09);s->sequence_pending=2;}else if(program==0x113||program==0x114||program==0x111||program==0x112||program==0x11d)return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);else s->sequence_pending=3;}else if(id>=0x200&&id<=0x2ff){if(program==0xaa||program==0xae){q->sequence_surface=w(p+0x474);q->program=(int16_t)surface(q->sequence_surface,program==0xaa?enemy_walk_surface:enemy_run_surface,program);if(local_footstep(w(p+0x564))){q->bank=1;q->program=(int16_t)((h(p+0x424)+0x11)&0xffff);}}else if((program==0x111||program==0x112||program==0x113||program==0x114||program==0x11d)&&!normalize_weapon_swing_program(s,program))return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);s->sequence_pending=3;}else s->sequence_pending=3;}
+static gh_actor_motion_status normalize(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b.model->root.bytes;gh_motion_sound_request*q=&s->pending_sound;unsigned program=(uint16_t)q->program,id=h(p+0x2fe);if(s->sequence_pending==1){if(id==0x100){if(program==0x4a||program==0x1e||program==0x46){static const unsigned run[4]={0x4b,0x57,0x54,0x4e};q->sequence_surface=w(p+0x474);q->program=(int16_t)surface(q->sequence_surface,program==0x4a?run:player_walk_surface,program);s->sequence_costume_override=(uint8_t)(program==0x4a?0x0b:0x09);s->sequence_pending=2;}else if(program==0x113||program==0x114||program==0x111||program==0x112||program==0x11d)return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);else s->sequence_pending=3;}else if(id>=0x200&&id<=0x2ff){if(program==0xaa||program==0xae){q->sequence_surface=w(p+0x474);q->program=(int16_t)surface(q->sequence_surface,program==0xaa?enemy_walk_surface:enemy_run_surface,program);if(local_footstep(w(p+0x564))){q->bank=1;q->program=(int16_t)((h(p+0x424)+0x11)&0xffff);}}else if((program==0x111||program==0x112||program==0x113||program==0x114||program==0x11d)&&!normalize_weapon_swing_program(s,program))return fail(f,0x3a5678,GH_ACTOR_MOTION_UNSUPPORTED);s->sequence_pending=3;}else s->sequence_pending=3;}
  if(s->sequence_pending==2){if(!s->b.save_binding_known)return fail(f,0x1fc0a8,GH_ACTOR_MOTION_UNSUPPORTED);unsigned costume=0;if(s->b.save.bytes){if(s->b.save.size<=0xae)return fail(f,0x1fc0a8,GH_ACTOR_MOTION_BOUNDS);costume=s->b.save.bytes[0xae];}if(costume==4||costume==5)q->program=(int16_t)(0x100|s->sequence_costume_override);s->sequence_pending=3;}
  return GH_ACTOR_MOTION_OK;}
 static gh_actor_motion_status sound(gh_actor_motion*s,uint32_t*f){uint8_t*p=s->b.model->root.bytes;gh_actor_motion_status e=normalize(s,f);if(e)return e;if(s->sequence_pending==3){if((s->sequence_source_flags&1)&&p[0x436]){s->sequence_pending=0;s->sequence_index++;return GH_ACTOR_MOTION_OK;}unsigned id=h(p+0x2fe),index=UINT32_MAX;gh_motion_sound_request*q=&s->pending_sound;if(id==0x350)index=1;else if(id==0x359)index=5;else if(id>=0x200&&id<=0x2ff&&w(p+0x564)==0x26a)index=16;if(index!=UINT32_MAX&&p[0x2b4]>index){if(index>=s->b.model->part_count||!s->b.model->parts[index].bytes)return fail(f,0x2c7fd0,GH_ACTOR_MOTION_BOUNDS);q->part=&s->b.model->parts[index];}if(id>=0x200&&id<=0x2ff&&q->bank!=0&&q->bank!=2&&!s->b.sound)return fail(f,0x2cb418,GH_ACTOR_MOTION_UNSUPPORTED);if(s->sequence_variations){

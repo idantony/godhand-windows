@@ -85,6 +85,55 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
      word(p+0x2f4)==0x10500&&m->motion.offset==word(r.bytes+0xb0)&&m->sequence_offset==word(r.bytes+0xb4)&&
      word(p+0x5f4)==120+draw%60&&m->flags==2*side&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  /* Formation 1B8 hands off at the last sample. The B8 chase
+   * wraps and may call the selector twice on that same step. */
+  for(unsigned chase=0;chase<2;chase++){
+   init->random=before;memcpy(p,saved,actor->view.size);
+   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   put(p+0x2f4,chase?0x01000700:0x4200);p[0x17c3]=(uint8_t)side;put(p+0x570,0xffff);
+   put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000000);put(p+0x16c4,0);put(p+0x16c0,0);
+   put(p+0x1734,chase?0:0x3f800000);put(p+0x618,0x4175facb);put(p+0x104,0);put(p+0x5a8,0x3f800000);
+   memset(actor->view.alias_f0,0,12);put(p+0x54c,0);p[0x1864]=0;
+   const unsigned row=chase?0xb8:0x1b8;
+   bind=(gh_actor_motion_call){0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row),word(r.bytes+row+4),
+     0,chase?10:5,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   p[0x2f6]=1;put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,chase?0x428a0000:0x42700000);
+   int ended=0;
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended&&
+     m->sequence_time==(chase?69:60)&&p[0x436]&&m->motion.frames==(chase?70u:61u));
+   for(unsigned rejected=0;rejected<3;rejected++){
+    gh_enemy202_move choose={.stage=10,.pending_ai_pc=chase?0x213ea8:0x230f20,.substate67_stage=chase?203:233};
+    if(!rejected)p[0x436]=0;
+    if(rejected==1)m->original_call.release_previous=0;
+    gh_enemy202_move_00208be0(&choose,enemy,&player,elf,elf_bytes);
+    if(rejected<2)C(choose.frontier==0x2705d8&&word(p+0x2f4)==(chase?0x1010700u:0x14200u));
+    else C(choose.frontier!=0x2705d8&&word(p+0x2f4)==(chase?0:0x8900u));
+    C(!memcmp(&init->random,&before,sizeof(before)));
+    p[0x436]=1;m->original_call.release_previous=1;
+   }
+  }
+  for(unsigned variant=0;variant<2;variant++){
+   memcpy(p,saved,actor->view.size);init->random=before;
+   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   put(p+0x2f4,0x900u|(variant<<24));p[0x17c3]=(uint8_t)side;put(p+0x570,0xffff);
+   put(p+0x16d0,0x04200402);put(p+0x16d4,0);put(p+0x16c4,0);put(p+0x16c0,0);
+   put(p+0x1734,0x3f800000);put(p+0x618,0x4175facb);put(p+0x104,0);put(p+0x5a8,0x3f800000);
+   p[0x1864]=0;const unsigned row=(side^variant)?0xd4:0xcc;
+   bind=(gh_actor_motion_call){0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row),word(r.bytes+row+4),
+     0,10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   p[0x2f6]=1;put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,0x42a40000);
+   int ended=0;
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended&&
+     m->sequence_time==82&&p[0x436]&&m->motion.frames==83);
+   gh_enemy202_move choose={.stage=10,.pending_ai_pc=0x2147d0,.substate67_stage=106};
+   p[0x2f7]^=1;
+   C(gh_enemy202_move_00208be0(&choose,enemy,&player,elf,elf_bytes)&&choose.frontier==0x2705d8);
+   p[0x2f7]^=1;
+   gh_enemy202_move_00208be0(&choose,enemy,&player,elf,elf_bytes);
+   C(choose.frontier!=0x2705d8&&word(p+0x2f4)==0x8900u&&!memcmp(&init->random,&before,sizeof(before)));
+  }
  }
  init->random=before;enemy->b.canonical_rate=rate;
  memcpy(p,saved,actor->view.size);free(saved);*m=original;live.model->motion_owner=previous;
@@ -237,6 +286,12 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  }
  if(stamp==7){
   C(word(p+0x560)==0x3e3);
+  C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
+  enemy->entry.request.flags=0;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));
+  enemy->entry.request.flags=0x08000000u;
+  put(p+0x1644,0);C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));put(p+0x1644,0x08000000u);
+  p[0x1650]=0;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));p[0x1650]=1;
+  C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
   memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
   puts("PASS R101 MD2 card carrier with both 8E4 sequences and the alternate 8CC");
   return;

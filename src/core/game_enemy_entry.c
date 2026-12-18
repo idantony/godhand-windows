@@ -48,7 +48,9 @@ int gh_enemy_entry_model_is_md2_grab_lender(const gh_actor_model *model)
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  if(model->work!=entry->b.work||(model->work->room!=0x100&&
-    !(model->work->room==0x101&&entry->request.entry_number==20)))return 0;
+    !(model->work->room==0x101&&(entry->request.entry_number==20||
+      (entry->request.entry_number==7&&entry->request.appearance==1&&
+       entry->request.flags==0x08000000u&&word(model->root.bytes,0x1644)==0x08000000u)))))return 0;
  return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
     !entry->request.dependency_flags&&entry->initialize.model.occurrence==2&&
     model->root.bytes[0x1650]==entry->request.appearance&&

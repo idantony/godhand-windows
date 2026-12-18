@@ -3260,6 +3260,7 @@ static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const u
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_attack_sample(const gh_enemy202_move *,const uint8_t *);
 static int registered_gate_unarmed(const gh_enemy202_move *,const uint8_t *);
+static int registered_gate_actor(const gh_enemy202_move *,const uint8_t *);
 static int registered_exchanged_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_default_grab_motion(const gh_enemy202_move *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
@@ -3426,7 +3427,8 @@ static int exchanged_stride_return(const gh_enemy202_move *s,const uint8_t *p)
         s->pending_ai_pc!=0x213ea8&&s->pending_ai_pc!=0x2147d0)||
        p[0x17c3]>1||p[0x1864]>1||
        !(registered_balcony_unarmed(s,p)||registered_em27_default_placement(s,p)||
-         (s->pending_ai_pc==0x2130c8&&registered_gate_unarmed(s,p)))||
+         (s->pending_ai_pc==0x2130c8&&registered_gate_unarmed(s,p))||
+         ((s->pending_ai_pc==0x213ea8||s->pending_ai_pc==0x2147d0)&&registered_gate_actor(s,p)))||
        !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
     switch(s->pending_ai_pc){
     case 0x2130c8:
@@ -3557,7 +3559,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int linked_turn_return=s->pending_ai_pc==0x230f20&&s->substate67_stage==233&&
         word(p+0x2f4)==0x00014200u&&p[0x1864]<=1&&
         (gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)||
-         (registered_balcony_unarmed(s,p)&&positive_hp(p)&&p[0x17c3]<=1&&
+         ((registered_gate_unarmed(s,p)||registered_balcony_unarmed(s,p))&&positive_hp(p)&&p[0x17c3]<=1&&
           return_motion->b.model->motion_owner==return_motion&&completed_interval_sample(return_motion,p,6)))&&
         completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&bound_recovery_row(s,0x1b8)&&
         card_attack_ended(return_motion,p,61,0x10);
@@ -5749,9 +5751,14 @@ static int registered_em00_escape_counter_owner(const gh_enemy202_move *s,const 
  * the call to 262AA8, without probing a second time or advancing RNG. */
 static int registered_gate_unarmed(const gh_enemy202_move *s,const uint8_t *p)
 {
+    return !p[0x2f7]&&registered_gate_actor(s,p);
+}
+
+static int registered_gate_actor(const gh_enemy202_move *s,const uint8_t *p)
+{
     const gh_enemy_entry *e=s->runtime.entry;
     return e&&e->b.work&&r101_gate_exchanged_enemy(e->b.work,p)&&e->request.appearance==4&&
-        !p[0x2f7]&&p[0x17c3]<=1&&
+        p[0x2f7]<=1&&p[0x17c3]<=1&&
         e->request.dependency_kind==0x200&&!e->request.flags&&e->request.dependency_flags==1&&
         registered_em27_resource_owner(s,p)&&s->runtime.motion==&s->enemy->motion.motion&&
         gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)&&

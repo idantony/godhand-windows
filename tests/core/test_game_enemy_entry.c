@@ -107,6 +107,36 @@ static uint8_t *borrowed_proof(gh_disc *disc,gh_enemy_entry_bindings *b,int long
  if(paired){
   C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof)&&!proof.borrowed_grab_impact);
   motion.blend_frames=0;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));motion.blend_frames=3;
+  /* C90 steps at frames 19, 21, 32 and 35 normalize PL00's CORE46
+   * against the captured surface. A retry keeps the sampled surface. */
+  const gh_motion_sound_request original_request=motion.pending_sound;
+  uint8_t save[0xaf]={0};
+  motion.b.save_binding_known=1;motion.b.save=(gh_core_save_view){save,sizeof(save)};
+  C(count==6);
+  const unsigned frames[]={19,21,32,35},terrain[]={0,2,3,4,6},cue[]={0x46,0x48,0x55,0x52,0x4c};
+  for(unsigned j=2;j<count;j++){
+   const uint8_t *step=seq+table+j*12;
+   C(step[0]==frames[j-2]&&!step[1]&&step[2]==0x46&&!step[3]);
+   motion.pending_sound.sequence_record_index=motion.sequence_index=j;
+   memcpy(motion.pending_sound.sequence_record,step,12);
+   for(unsigned k=0;k<5;k++){
+    motion.pending_sound.sequence_surface=terrain[k];motion.pending_sound.program=(int16_t)cue[k];
+    C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof)&&
+      proof.record_index==j&&proof.source_program==0x46&&proof.program==(int)cue[k]&&
+      proof.surface==terrain[k]&&!proof.borrowed_grab_impact);
+    motion.pending_sound.program^=1;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+    for(unsigned costume=4;costume<=5;costume++){
+     save[0xae]=(uint8_t)costume;motion.pending_sound.program=0x109;
+     C(gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+     motion.pending_sound.program=(int16_t)cue[k];C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+    }
+    save[0xae]=0;
+   }
+  }
+  motion.b.save.size=0xae;C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+  motion.b.save=(gh_core_save_view){0};motion.b.save_binding_known=0;
+  C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
+  motion.pending_sound=original_request;motion.sequence_index=index;
   /* C90 CD cannot inherit C88's independent 11C impact privileges. */
   motion.pending_sound.program=0x11c;
   C(!gh_actor_motion_sequence_sound_proof(&motion.pending_sound,&proof));
