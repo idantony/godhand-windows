@@ -156,7 +156,12 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
  CHECK(gh_om_retire_entry(record.type)==cfg->destructor);
  CHECK(!gh_om_factory_create_record(&factory,&record,&original)&&original&&factory.count==1);
  gh_om_object *object=&factory.objects[0];gh_om303_state *state=(gh_om303_state*)object->initialization;
- uint8_t *actor=object->view.bytes;CHECK(actor[0x60c]==cfg->count&&state->common.model.part_count==cfg->count);
+ uint8_t *actor=object->view.bytes;
+ /* OM318 has six model parts. 193148 reserves only five records.
+  * 1C35B8 and 1C35D4 stop the loop at the first of these limits. */
+ const unsigned parts=cfg->kind==0x318?6:cfg->count;
+ CHECK(actor[0x60c]==cfg->count&&state->common.model.part_count==parts&&actor[0x2b4]==parts);
+ CHECK(0x620u+cfg->count*0x60u<=object->view.size);
  CHECK(object->resource.file_extent==resource_size&&object->source.index==cfg->row&&object->registered);
  const uint8_t *node;gh_collision_pair_shape sphere;
  CHECK(!!state->sphere_created==cfg->sphere);
@@ -190,7 +195,7 @@ static int gh_run_fragment_break_fixture(int argc,char **argv,const gh_fragment_
    CHECK(!gh_om338_break_owner(&unrelated_pool,&object->view));
    gh_actor_model copied_model=state->common.model;
    CHECK(!gh_om_fragment_break_factory(&copied_model));
-   if(cfg->kind==0x31a||cfg->kind==0x31b||cfg->kind==0x339){
+   if(cfg->kind==0x317||cfg->kind==0x318||cfg->kind==0x31a||cfg->kind==0x31b||cfg->kind==0x339){
     /* Same real OMS owner, independently corrupted identities. None may
      * borrow its positional effect or attached breaking voice. */
     gh_object_view saved_resource=object->resource;
