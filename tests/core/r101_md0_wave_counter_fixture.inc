@@ -2036,6 +2036,36 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    C(gh_enemy202_move_00208be0(&walk,enemy,&player,elf,elf_bytes)&&walk.frontier==0x157c18&&
      word(p+0x2f4)==0x10500&&m->motion.offset==word(r.bytes+0xb0)&&m->sequence_offset==word(r.bytes+0xb4)&&
      m->flags==2&&word(p+0x5f4)==120+draw%60&&!memcmp(&expected,&init->random,sizeof(expected)));
+  /* A later Give12 interrupted the two-frame front recoil. 20CEE8
+   * restored HP, so 214DE0 seeks frame five without another draw. */
+  memcpy(p,saved,actor->view.size);put(p+0x2f4,0xa00);put(p+0x16d0,0x24200002);
+  put(p+0x16d4,0x08000000);p[0x17c3]=0;put(p+0x17c4,UINT32_MAX);put(p+0x17c8,0);
+  put(p+0x548,50u<<16|74);put(p+0x17ac,50);put(p+0x17b4,12);
+  put(p+0x5a8,0x3f800000);put(p+0x104,0);put(p+0x54c,0);memset(actor->view.alias_f0,0,12);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  gh_actor_motion_call recoil={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&recoil,m,&mb,word(r.bytes+0x2e0),word(r.bytes+0x2e4),
+    0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&recoil)&&recoil.complete);
+  put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,0x40000000);
+  int ended=0;
+  C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&m->sequence_time==2);
+  gh_enemy202_move evade={.stage=10,.pending_ai_pc=0x214de0,.damage={.phase=5,.effect=0x12}};
+  for(unsigned bad=0;bad<4;bad++){
+   gh_enemy202_move reject=evade;
+   if(!bad)put(p+0x17ac,62);
+   if(bad==1)reject.damage.reacted=1;
+   if(bad==2)put(body->bytes+0x4c,11);
+   if(bad==3)m->original_call.candidate_offset++;
+   C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elf_bytes)&&reject.frontier==0x214de0&&
+     !reject.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+   put(p+0x17ac,50);put(body->bytes+0x4c,12);
+   if(bad==3)m->original_call.candidate_offset--;
+  }
+  for(unsigned pass=0;pass<2;pass++)
+   C(gh_enemy202_move_00208be0(&evade,enemy,&player,elf,elf_bytes)&&evade.frontier==0x157c18&&
+     word(p+0x2f4)==0x10a00&&m->motion.offset==word(r.bytes+0xec)&&m->sequence_offset==word(r.bytes+0xf0)&&
+     m->original_call.start_frame_bits==0x40a00000&&m->flags==0x40&&word(p+0x54c)==0x41700000&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
   enemy->b.canonical_rate=rate;
   goto restore_wave;
  }

@@ -9621,15 +9621,19 @@ static int unarmed_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
     /* Give12 can miss 20D398 and take the secondary 20CD00 draw.
      * Both refund HP and retain the very same front recoil and Take.
      * Only the selected 0A00 seeks five frames into the rear evade. */
-    if(power==12&&gh_enemy_room363_attached(s->enemy))
-        return word(p+0x16d0)==0x04200102u&&word(p+0x16d4)==0x08000000u&&
+    if(power==12){
+        const gh_enemy_entry *entry=s->runtime.entry;
+        const unsigned room=entry->b.work->room;
+        uint32_t behavior;
+        if(gh_enemy_room363_attached(s->enemy))behavior=0x04200102u;
+        else if(room==0x105&&entry->request.entry_number)behavior=0x24200102u;
+        else if(room==0x101&&entry->request.appearance==6&&p[0x1650]==6&&
+                registered_unarmed_em00_choice_owner(s,p))behavior=0x24200002u;
+        else return 0;
+        return word(p+0x16d0)==behavior&&word(p+0x16d4)==0x08000000u&&
             s->runtime.motion->blend_frames==2&&gh_actor_motion_registered_md0_wave_counter(&s->runtime.motion->b)&&
             wave_counter_entry(s,p,heat_category(s),1,0);
-    if(power==12&&s->runtime.entry->b.work->room==0x105)
-        return s->runtime.entry->request.entry_number&&word(p+0x16d0)==0x24200102u&&
-            word(p+0x16d4)==0x08000000u&&s->runtime.motion->blend_frames==2&&
-            gh_actor_motion_registered_md0_wave_counter(&s->runtime.motion->b)&&
-            wave_counter_entry(s,p,heat_category(s),1,0);
+    }
     /* 20CEE8's ordinary Give07 counter restores HP and seeks frame five. */
     const gh_actor_motion *m=s->runtime.motion;
     uint16_t count,flags;
