@@ -935,6 +935,40 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
    m->original_call.candidate_offset++;
    C(!gh_enemy_md2_heat_reaction(enemy,&player)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  /* The same actor receives 1142E0 after the last Heat kick.
+   * 20A5E4 now retains five and the rank-five pressure increments once. */
+  uint8_t old_heat_data[sizeof(init->heat)];memcpy(old_heat_data,init->heat,sizeof(old_heat_data));
+  north_activation_packet(raw,body);put(raw+0x2f4,0x10900);init->heat[0x10]=0;
+  for(unsigned fault=0;fault<7;fault++){
+   memcpy(p,saved,actor->view.size);release=(turn_release_probe){0};
+   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+   put(p+0x2f4,0x11500);p[0x17c3]=0;
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0x8e4),word(r.bytes+0x8ec),
+     0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   put(p+0x548,124u<<16|148u);put(p+0x17ac,fault==2?147:148);put(p+0x17b4,12);
+   put(p+0x16d0,0x24200002);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+   put(p+0x16e8,fault==3?196:100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+   p[0x17bc]=0;p[0x17bd]=1;put(p+0x3ac,fault==4?0x8800:0);
+   m->sequence_time=46.24999f;m->sequence_window=1.25f;
+   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1.25f},4);
+   if(fault==1)m->original_call.candidate_offset++;
+   if(fault==5)p[0x17c3]=1;
+   if(fault==6)raw[0x1684]=0;
+   gh_enemy202_hit_call hit={0};pc=0;
+   const int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+   if(!!rc!=!!fault)fprintf(stderr,"MD2 exhaustion bad%u pc%X phase%u hp%u state%X\n",
+     fault,pc,hit.phase,word(p+0x548)>>16,word(p+0x2f4));
+   if(fault)C(rc&&!hit.phase&&word(p+0x548)>>16==124&&word(p+0x16e8)==(fault==3?196u:100u));
+   else{
+    C(!rc&&hit.phase==5&&hit.reacted&&word(p+0x2f4)==0x101&&gh_enemy_heat_exhaustion_post(enemy,p,&player));
+    C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&word(p+0x17ac)==124&&
+      word(p+0x548)>>16==119&&word(p+0x17b4)==5&&word(p+0x16e8)==105);
+    put(p+0x16d4,0x08000000);C(gh_enemy_heat_exhaustion_post(enemy,p,&player));
+   }
+   C(!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  memcpy(init->heat,old_heat_data,sizeof(old_heat_data));
   init->heat[0x10]=old_heat;*source=prior;memcpy(body->bytes,packet,sizeof(packet));
   memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
   live.model->blend_globals=old_blend;
@@ -2039,18 +2073,22 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
   static const struct { unsigned row,delta,blend,action,hp,flags;float sample; } contacts[]={
    {0x1b8,4,5,0x14200,74,0x10,57},{0x1c0,4,10,0x16500,74,0,16},
    {0x1ac,8,10,0x11500,50,0,32},{0x18c,8,10,0x11500,74,0x900,14.4f},
-   {0x2e8,4,2,0x10101,2,0x10,44}
+   {0x2e8,4,2,0x10101,2,0x10,44},
+   {0x12c,8,10,0x11500,2,0x840,8.75f},{0x1ac,8,10,0x11500,2,0x800,10.5f},
+   {0x380,4,5,0x10102,0,0x208,10},{0x388,4,5,0x10102,0,0x208,10}
   };
   for(unsigned j=0;j<sizeof(contacts)/sizeof(*contacts);j++){
    const unsigned at=contacts[j].row,hp=contacts[j].hp,flags=contacts[j].flags;
-   const unsigned power=(flags&0x100)?24:12;
-   memcpy(p,saved,actor->view.size);memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=1;
+   const int expired=flags==0x840||flags==0x800||flags==0x208;
+   const unsigned power=expired?5:(flags&0x100)?24:12;
+   memcpy(p,saved,actor->view.size);memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=!expired;
    memcpy(score,&(uint16_t){4000},2);*source=&player;put(raw+0x15f4,0x530);
    put(body->bytes+0x40,0);put(body->bytes+0x44,0x0012000a);put(body->bytes+0x4c,12);put(body->bytes+0x60,3);
    put(p+0x2f4,contacts[j].action);put(p+0x548,hp<<16|74u);put(p+0x54c,0);
    put(p+0x16d0,0x24200002);put(p+0x16d4,contacts[j].action==0x11500?0x08000400:0x08000000);
    put(p+0x17cc,0);put(p+0x1740,0);put(p+0x1734,0);put(p+0x770,0);put(p+0x16e8,0);
-   put(p+0x17ac,hp==74?0:hp+24);put(p+0x17b4,hp==74?0:12);
+   put(p+0x17ac,!hp||hp==74?0:hp+24);put(p+0x17b4,hp==74?0:12);
+   if(expired){north_activation_packet(raw,body);put(raw+0x2f4,0x10900);}
    p[0x17c3]=0;memset(p+0x17b9,1,5);
    put(p+0x760,0x3f800000);put(p+0x5a8,0x3f800000);put(p+0x104,0);memset(actor->view.alias_f0,0,12);
    turn_release_probe release={0};
@@ -2060,32 +2098,58 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+at),
      word(r.bytes+at+contacts[j].delta),0,contacts[j].blend,0,1)&&
      !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-   m->sequence_time=contacts[j].sample;m->sequence_window=at==0x18c?1.2f:1;
+   m->sequence_time=contacts[j].sample;m->sequence_window=at==0x18c?1.2f:at==0x12c?1.25f:at==0x1ac&&expired?1.5f:1;
    put(p+0x3ac,flags);memcpy(p+0x41c,&m->sequence_time,4);
    memcpy(p+0x430,&(float){m->sequence_time+m->sequence_window},4);
    init->random=saved_mt;
    for(unsigned fault=0;fault<3;fault++){
     if(!fault)m->original_call.candidate_offset++;
     if(fault==1)p[0x3ac]^=4;
-    if(fault==2)raw[0x15f4]^=0x10;
+    if(fault==2)raw[expired?0x1684:0x15f4]^=0x10;
     gh_enemy202_hit_call invalid={0};
     C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,5,&pc)&&!invalid.phase&&
       word(p+0x548)>>16==hp&&!memcmp(&init->random,&saved_mt,sizeof(saved_mt)));
     if(!fault)m->original_call.candidate_offset--;
     if(fault==1)p[0x3ac]^=4;
-    if(fault==2)raw[0x15f4]^=0x10;
+    if(fault==2)raw[expired?0x1684:0x15f4]^=0x10;
    }
    gh_enemy202_hit_call hit={0};
    const int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
    if(rc||hit.phase!=5)fprintf(stderr,"Heat row%X pc%X phase%u hp%u action%X\n",at,pc,hit.phase,word(p+0x548)>>16,word(p+0x2f4));
    C(!rc&&hit.reacted&&hit.phase==5&&word(p+0x17ac)==hp&&word(p+0x17b4)==power&&
-     word(p+0x2f4)==(hp<=power*2||power==24?0x701u:0x101u));
+     word(p+0x2f4)==(expired?(hp?0x301u:0x1301u):hp<=power*2||power==24?0x701u:0x101u));
    const gh_game_mt after=init->random;
    C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&word(p+0x17ac)==hp&&
      word(p+0x548)>>16==(hp>power*2?hp-power*2:0)&&!memcmp(&init->random,&after,sizeof(after)));
+   if(expired){
+    gh_game_mt expected=saved_mt;uint32_t draw;
+    if(!hp)C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+    C(gh_enemy_md0_exhaustion_reaction(enemy,&player)&&!memcmp(&expected,&after,sizeof(after)));
+    put(p+0x17ac,hp?6:1);C(!gh_enemy_md0_exhaustion_reaction(enemy,&player));put(p+0x17ac,hp);
+    put(p+0x16d4,0x08000000);C(gh_enemy_md0_exhaustion_reaction(enemy,&player));
+    if(!hp){
+     stamp9_6b_sound_probe voice={.pause=1};
+     m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&voice;
+     gh_enemy202_move move={.stage=8,.player_aux_698_known=1,.damage=hit};
+     C(!gh_enemy202_move_bind_opacity(&move,&opacity));
+     const unsigned count=p[0x1866];
+     C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2cba48&&
+       move.pending_ai_pc==0x259548&&voice.calls==1&&p[0x1866]==(uint8_t)(count+1));
+     C(!gh_game_mt_next_0030f348(&expected,&draw)&&p[0x17c3]==(draw&1)&&
+       m->motion.offset==word(r.bytes+0x608)&&m->sequence_offset==word(r.bytes+0x60c)&&
+       m->blend_frames==3&&m->flags==2*p[0x17c3]);
+     m->original_call.candidate_offset++;
+     C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x259548&&voice.calls==1);
+     m->original_call.candidate_offset--;voice.pause=0;
+     C(!gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.original_returned&&voice.calls==2&&
+       p[0x1866]==(uint8_t)(count+1)&&gh_actor_motion_bound_landed_wave(m)&&
+       word(p+0x2f4)==0x11301u&&word(p+0x3ac)==0x208&&!memcmp(&expected,&init->random,sizeof(expected)));
+    }
+   }
   }
   memcpy(p,saved,actor->view.size);memcpy(body->bytes,packet,sizeof(packet));
   init->random=saved_mt;memcpy(init->heat,heat,sizeof(heat));put(raw+0x15f4,0x520);
+  memset(raw+0x1660,0,0x25);put(raw+0x2f4,0x10b00);
   put(score,old_score);*source=old;*m=original;live.model->motion_owner=owner_motion;live.model->blend_globals=previous_blend;
   {
   /* 2516C8's mode-four body contact is power one. The second actor

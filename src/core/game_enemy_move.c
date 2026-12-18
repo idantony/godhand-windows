@@ -2535,7 +2535,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int recoil_landing=s->pending_ai_pc==0x24f638&&p[0x2f6]==3&&!p[0x2f7]&&
         ((word(p+0x17b4)==80&&gh_enemy203_is_r104_entry(&s->runtime.entry->request,work->room))||
          (half(p+0x3ae)==1&&recoil_ground_sample(s)&&
-          (word(p+0x17b4)==80||gh_actor_motion_bound_md2_exhaustion(s->runtime.motion))));
+          (word(p+0x17b4)==80||gh_actor_motion_bound_md2_exhaustion(s->runtime.motion)||
+           (word(p+0x17b4)==5&&gh_actor_motion_bound_em00_recoil(s->runtime.motion)))));
     const int r200_melee=work->room==0x200&&dependency==0x21a&&!half(p+0x640)&&
         s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&s->reaction_resource_offset==0x114c;
     const int side_evade=s->pending_ai_pc==0x214de0&&s->enemy&&r101_arena_em0f(s->enemy)&&
@@ -3057,7 +3058,7 @@ static int ground_pitch_caller(const gh_enemy202_move *s,const uint8_t *p)
     const int north_wall=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x2508d8&&p[0x2f6]==5&&
         registered_north_wall_motion(s,p);
     const int landed_wave=s->dispatch_pc==0x24c0f0&&s->pending_ai_pc==0x259548&&
-        half(p+0x3ac)==0x208&&gh_actor_motion_bound_arena_md2_landed_wave(s->runtime.motion);
+        half(p+0x3ac)==0x208&&gh_actor_motion_bound_landed_wave(s->runtime.motion);
     return registered_twin_radial_landing(s,p)||landed_wave||north_wall||recoil_ground_sample(s)||r100_om307_landing_sequence(s,p)||registered_em27_landing_sequence(s,p)||catapult_landing||counter||twin||em0a_formation||
         bound_em0a_charge_followup(s,p)||em0a_fall||blast_fall||em0f_grab_pitch||arena_slide||bound_slide||
         (s->dispatch_pc==0x25e600&&(s->pending_ai_pc==0x25e790||s->pending_ai_pc==0x25ed00||

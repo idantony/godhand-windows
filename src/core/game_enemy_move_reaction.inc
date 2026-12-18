@@ -310,7 +310,8 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
     if(entry->b.work&&entry->b.work->room==0x101&&word(p+0x17b4)==5&&positive_hp(p)&&
        word(p+0x17ac)==half(p+0x54a)+5u&&word(p+0x17ac)<=half(p+0x548)){
         if(!p[0x2f6])return s->damage.phase==12&&s->damage.reacted&&s->damage.effect==0x2a&&
-            gh_enemy_md2_activation_reaction(s->enemy,s->player);
+            (gh_enemy_md2_activation_reaction(s->enemy,s->player)||
+             (entry->request.appearance==6&&gh_enemy_heat_exhaustion_post(s->enemy,p,s->player)));
         return !half(p+0x3ac)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&
             (bound_recovery_row(s,0x9d0)||bound_recovery_row(s,0x9d8));
     }

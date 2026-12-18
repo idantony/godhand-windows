@@ -116,7 +116,7 @@ static int check_arena_md2_heat_wave(gh_enemy_actor *enemy,gh_title_player_view 
     status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
     if(status)fprintf(stderr,"landed wave status%u pc%x stage%u phase%u\n",status,move.frontier,move.stage,move.state1_phase);
     CHECK(!status&&move.original_returned&&probe.calls==2&&p[0x1866]==(uint8_t)(old_count+1)&&
-          word(p+0x2f4)==0x11301u&&gh_actor_motion_bound_arena_md2_landed_wave(m)&&
+          word(p+0x2f4)==0x11301u&&gh_actor_motion_bound_landed_wave(m)&&
           m->sequence_time==0&&word(p+0x3ac)==0x208&&!memcmp(&expected,&init->random,sizeof(expected)));
     init->random=before;
    }

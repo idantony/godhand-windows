@@ -411,7 +411,8 @@ static gh_actor_motion_status enemy_recoil_clear_wall_00271eb0(gh_enemy202_move 
             const int em0a=enemy&&(enemy->entry.b.work->room==0x100||
                 (enemy->entry.b.work->room==0x101&&(p[0x2f6]==1||p[0x2f6]==2)&&
                  gh_actor_motion_bound_md2_exhaustion(s->runtime.motion)))&&registered_em0a_heavy_recoil(s,p);
-            const int live_default=enemy&&positive_hp(p)&&s->runtime.entry==&enemy->entry&&
+            const int live_default=enemy&&(positive_hp(p)||(word(p+0x17b4)==5&&
+                gh_actor_motion_bound_em00_recoil(s->runtime.motion)))&&s->runtime.entry==&enemy->entry&&
                 s->runtime.motion==&enemy->motion.motion&&enemy->entry.object.view.bytes==p&&
                 (gh_actor_motion_bound_em00_recoil(s->runtime.motion)||
                  (enemy->entry.b.work->room==0x101&&(p[0x2f6]==1||p[0x2f6]==2)&&
@@ -501,7 +502,8 @@ static int registered_em00_shockwave_recoil(const gh_enemy202_move *s,const uint
        half(p+0x2f4)!=0x0301||motion->b.model!=&entry->initialize.model.model)return 0;
     if(!p[0x2f6])return (gh_actor_motion_registered_em00_recoil(&motion->b)||
         gh_actor_motion_registered_arena_recoil(&motion->b))&&
-        gh_enemy_registered_roulette_shockwave_take(s->enemy);
+        (gh_enemy_registered_roulette_shockwave_take(s->enemy)||
+         (s->damage.effect==0x2a&&s->damage.reacted&&gh_enemy_md0_exhaustion_reaction(s->enemy,s->player)));
     return gh_actor_motion_bound_em00_recoil(motion)||gh_actor_motion_bound_arena_recoil(motion);
 }
 
@@ -615,7 +617,7 @@ static gh_actor_motion_status advance_boss_heavy_recoil_0024f638(gh_enemy202_mov
     const int em03=s->enemy&&gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         word(p+0x17b4)==80;
     const int registered_em0a=registered_em0a_heavy_recoil(s,p);
-    const int exhausted=registered_em0a&&word(p+0x17b4)==5;
+    const int exhausted=word(p+0x17b4)==5&&(registered_em0a||registered_em00_shockwave_recoil(s,p));
     /* IMPACT_PEER selects 0301 variant 1 when the partner leaves 3B.
      * The flank is recoiling from the broken pair, without a new Take. */
     const int flank=half(p+0x2f4)==0x0301&&p[0x2f7]==1&&registered_arena_boss_owner(s,p)&&
@@ -1950,23 +1952,29 @@ static int arena_landed_wave(const gh_enemy202_move *s,const uint8_t *p)
     const gh_enemy_entry *entry=s->runtime.entry;
     const gh_actor_motion *m=s->runtime.motion;
     if(!s->enemy||entry!=&s->enemy->entry||entry->object.view.bytes!=p||
-       s->runtime.hitareas!=&s->enemy->hitareas||!r103_arena_em0a(entry)||
-       m!=&s->enemy->motion.motion||m->b.model!=&entry->initialize.model.model||
-       !gh_effect_registered_em0a_charge_owner(m->b.model,&entry->object.view)||
+       s->runtime.hitareas!=&s->enemy->hitareas||
+       m!=&s->enemy->motion.motion||m->b.model!=&entry->initialize.model.model)return 0;
+    const int side=entry->request.appearance==6&&entry->b.work&&entry->b.work->room==0x101&&
+        p[0x1650]==6&&gh_actor_motion_registered_md0_wave_counter(&m->b);
+    const size_t row=side?0x608:0xb1c;
+    if((!side&&(!r103_arena_em0a(entry)||
+       !gh_effect_registered_em0a_charge_owner(m->b.model,&entry->object.view)))||
        m->b.model->motion_owner!=m||m->b.work!=entry->b.work||
        m->b.resource!=entry->resource.bytes||m->b.resource_bytes!=entry->resource.file_extent||
-       m->b.resource_bytes<0xb4c||m->b.borrowed_resource_snapshot_known||
+       m->b.resource_bytes<(side?0x610u:0xb4cu)||m->b.borrowed_resource_snapshot_known||
        invalid_registered_motion_witness(s)||half(p+0x54a)||word(p+0x17ac)||word(p+0x17b4)!=5||
        half(p+0x2f4)!=0x1301||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
        word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||word(p+0x704))return 0;
-    if(!p[0x2f6]&&s->state1_phase<=6)return gh_enemy_md2_landed_wave(s->enemy,s->player);
+    if(!p[0x2f6]&&s->state1_phase<=6)return side?gh_enemy_md0_exhaustion_reaction(s->enemy,s->player):
+        gh_enemy_md2_landed_wave(s->enemy,s->player);
     if(s->state1_phase==7){
         const gh_actor_motion_call *call=&s->substate67_motion;
-        return !call->active||(recovery_call_has_row(s,0xb1c)&&call->next.model==m->b.model&&
+        if(s->reaction_resource_offset!=row)return 0;
+        return !call->active||(recovery_call_has_row(s,row)&&call->next.model==m->b.model&&
             call->next.work==entry->b.work&&call->next.resource_bytes==m->b.resource_bytes&&
             !call->start_frame_bits&&call->blend_frames==3&&call->flags==2u*p[0x17c3]&&call->release_previous);
     }
-    return completed_registered_motion_call(s,0,3,2u*p[0x17c3])&&bound_recovery_row(s,0xb1c);
+    return completed_registered_motion_call(s,0,3,2u*p[0x17c3])&&bound_recovery_row(s,row);
 }
 
 static gh_actor_motion_status advance_landed_wave_00259548(gh_enemy202_move *s,uint8_t *p)
@@ -1982,13 +1990,15 @@ static gh_actor_motion_status advance_landed_wave_00259548(gh_enemy202_move *s,u
             if(gh_game_mt_next_0030f348(&s->enemy->entry.b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
             p[0x17c3]=(uint8_t)(draw&1);
-            s->reaction_resource_offset=0xb1c;
+            /* 2595E8 defaults to 608/60C for the MD0 SEQ200 landing.
+             * 259630 selects B1C/B20 for the MD2 instead. */
+            s->reaction_resource_offset=word(p+0x564)==0x200?0x608:0xb1c;
             s->state1_phase=BIND;
         }else s->state1_phase=DISABLE;
     }
     if(s->state1_phase==BIND){
         gh_actor_motion_call *call=&s->substate67_motion;
-        const uint8_t *row=m->b.resource+0xb1c;
+        const uint8_t *row=m->b.resource+s->reaction_resource_offset;
         if(!call->active){
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,m,&m->b,word(row),word(row+4),0,3,2u*p[0x17c3],1);
@@ -2256,7 +2266,8 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
              r102_em00_stamp11(work,p)||
              r102_em00_stamp7_grab(work,p)||
              (r102_gate_em0a(work,p)&&p[0x2f6]<=1&&!p[0x2f7])))||
-            (arena_em0a&&(p[0x2f5]==1||p[0x2f5]==7||p[0x2f5]==0xd||p[0x2f5]==0xf||arena_landed_wave(s,p)))||
+            (arena_em0a&&(p[0x2f5]==1||p[0x2f5]==7||p[0x2f5]==0xd||p[0x2f5]==0xf))||
+            (p[0x2f5]==0x13&&arena_landed_wave(s,p))||
             ((dependency==0x200||dependency==0x202||dependency==0x203)&&p[0x2f5]==0x11)))
             return stop(s,0x24c0f0,GH_ACTOR_MOTION_UNSUPPORTED);
     }

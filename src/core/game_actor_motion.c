@@ -175,7 +175,9 @@ static int registered_em00_recoil_resource(const gh_actor_motion_bindings *b)
  const uint8_t *p=b->model->root.bytes;
  if(half(p+0x2f4)!=0x0301||p[0x2f6]>3||p[0x2f7]||
     !registered_unarmed_resource(b,0x200,0,0x570))return 0;
- if(!half(p+0x54a))return rd(p+0x17b4)==80;
+ if(!half(p+0x54a))return rd(p+0x17b4)==80||
+    (rd(p+0x17b4)==5&&rd(p+0x17ac)&&rd(p+0x17ac)<=5&&b->work&&b->work->room==0x101&&
+     p[0x1650]==6&&gh_actor_motion_registered_md0_wave_counter(b));
  /* The live charge enters 24F638 with its registered body Take. Its
   * callbacks use this receiver's MD0 and the same default 548..568 rows. */
  return live_charge_receiver(b);
@@ -988,9 +990,13 @@ int gh_actor_motion_arena_md2_deflect(const gh_actor_motion_bindings *b)
     b->model->root.bytes[0x17c3]<=1;
 }
 
-int gh_actor_motion_bound_arena_md2_landed_wave(const gh_actor_motion *m)
+int gh_actor_motion_bound_landed_wave(const gh_actor_motion *m)
 {
- if(!m||!registered_arena_md2_resource(&m->b,0xb24)||!bound_resource_rows(m,0xb1c,0xb1c)||
+ if(!m)return 0;
+ const int side=gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+    m->b.work->room==0x101&&m->b.model->root.bytes[0x1650]==6;
+ const size_t row=side?0x608:0xb1c;
+ if((!side&&!registered_arena_md2_resource(&m->b,0xb24))||!bound_resource_rows(m,row,row)||
     m->b.model->root.size<=0x17c3)return 0;
  const uint8_t *p=m->b.model->root.bytes;
  const gh_actor_motion_invocation *c=&m->original_call;

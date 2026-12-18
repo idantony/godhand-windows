@@ -4459,14 +4459,20 @@ static int registered_md2_exhaustion(const gh_enemy_actor *enemy,const uint8_t *
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const int arena=r103_arena_em0a(enemy,p);
+ const int side=enemy->entry.request.appearance==6&&
+    gh_enemy_entry_model_is_r101_slide_owner(&enemy->entry.initialize.model.model)&&side_pursuit_sample_owner(m,p);
  if(word(p+0x564)!=0x20a||!centered_heat_give(player)||
     (arena?!registered_r103_md2_take_owner(enemy,&enemy->hitareas.units[0],player):
-     enemy->entry.b.work->room!=0x105||!registered_md2_player_ledger(enemy,&enemy->hitareas.units[0],player))||
+     (!side&&enemy->entry.b.work->room!=0x105)||!registered_md2_player_ledger(enemy,&enemy->hitareas.units[0],player))||
     !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
-    (word(p+0x16d0)&~0x200u)!=0x04200002u)return 0;
+    (!side&&(word(p+0x16d0)&~0x200u)!=0x04200002u))return 0;
  /* 1142E0 can reach the other MD2 during 21A538 while the first
   * opponent is falling. The old 8E4 and attack bit survive Take. */
- const int melee=arena&&word(p+0x16d4)==0x08000400u&&arena_motion_sample(m,p,0x8e4,10,7,0);
+ const int melee=side?
+    (word(p+0x16d4)==0x08000400u||(word(p+0x2f4)==0x101u&&word(p+0x16d4)==0x08000000u))&&
+     arena_motion_sample_pair(m,p,0x8e4,0x8ec,10,m->flags,7,0):
+    arena&&word(p+0x16d4)==0x08000400u&&arena_motion_sample(m,p,0x8e4,10,7,0);
+ if(side&&!melee)return 0;
  const int landed=arena&&word(p+0x16d4)==0x08000000u&&arena_motion_sample(m,p,0xb44,5,1,0x208);
  if(!melee&&!landed&&(word(p+0x16d4)!=0x08000000u||!md2_front_recoil_sample(m,p)))return 0;
  const unsigned action=word(p+0x2f4),hp=half(p+0x54a),saved=word(p+0x17ac),power=word(p+0x17b4);
@@ -4565,11 +4571,39 @@ static int registered_heat_exhaustion_contact(const gh_enemy_actor *enemy,
        north_fall_exhaustion(enemy,p,player))));
 }
 
+/* 1142E0 delivers Give2A after 2A9CC8 has cleared Heat. The same
+ * packet can catch the outgoing swing or a completed SEQ208 landing. */
+static int side_md0_exhaustion(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ if(!enemy||!p||!player||enemy->entry.request.dependency_kind!=0x200||
+    enemy->entry.request.appearance!=6||enemy->entry.object.view.bytes!=p||
+    !registered_heat_exhaustion_contact(enemy,player,0x2a,5)||!centered_heat_give(player)||
+    !owned_reaction_invocation(enemy)||!side_pursuit_sample_owner(&enemy->motion.motion,p))return 0;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
+ if(flags==0x208)return !half(p+0x54a)&&(action==0x10102u||action==0x1301u)&&
+    word(p+0x16d4)==0x08000000u&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+    default_landed_sample_flags(m,p,m->flags);
+ return (action==0x11500u||action==0x301u)&&(flags==0x840||flags==0x800)&&
+    (word(p+0x16d4)==0x08000400u||(action==0x301u&&word(p+0x16d4)==0x08000000u))&&
+    side_md0_short_sample(m,p);
+}
+
 int gh_enemy_md2_activation_reaction(const gh_enemy_actor *enemy,const gh_title_player_view *player)
 {
  if(!enemy||!player||!player->bytes||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x17c3)return 0;
  const unsigned action=word(enemy->entry.object.view.bytes+0x2f4);
  return (action==0x101u||action==0x301u)&&street_md2_activation(enemy,player);
+}
+
+int gh_enemy_md0_exhaustion_reaction(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!player||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x17cb)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ unsigned action=word(p+0x2f4),prior=word(p+0x17ac);
+ return !half(p+0x54a)&&word(p+0x17b4)==5&&prior<=half(p+0x548)&&
+    (action==0x1301?!prior:action==0x301&&prior&&prior<=5)&&side_md0_exhaustion(enemy,p,player);
 }
 
 int gh_enemy_md2_landed_wave(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -8863,7 +8897,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int street_expiry=heat_contact&&enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
         word(p+0x564)==0x200&&(word(p+0x16d4)&0x400u)&&word(player->bytes+0x2f4)==0x10900u;
-    if(street_expiry&&(!street_md0_exhaustion_swing(enemy,p,player)||
+    const int side_expiry=heat_contact&&rank==5&&side_md0_exhaustion(enemy,p,player);
+    const int side_landed=side_expiry&&word(p+0x2f4)==0x10102u;
+    if(side_expiry&&call->phase<5&&(!(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
+       !(number(p+0x17cc)<=0)||p[0x17bd]!=1||p[0x17bc]!=1||
+       word(p+0x16e8)>(call->phase<3?195u:200u)||
+       (call->phase<3?(word(p+0x17b4)!=12||(side_landed?word(p+0x17ac)!=0:
+          (!half(p+0x54a)||half(p+0x54a)>5||word(p+0x17ac)!=half(p+0x54a)+24u))):
+          (half(p+0x54a)||word(p+0x17b4)!=5||(side_landed?word(p+0x17ac)!=0:
+           (!word(p+0x17ac)||word(p+0x17ac)>5))))))return stop(frontier,0x20a178);
+    if(street_expiry&&((!side_expiry&&!street_md0_exhaustion_swing(enemy,p,player))||
        !registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))||
        (call->phase<5&&word(p+0x2f4)!=0x11500u)))return stop(frontier,0x20a178);
     const int r105_exhaustion=heat_contact&&rank==2&&enemy->entry.b.work->room==0x105&&
@@ -8891,6 +8934,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         return stop(frontier,0x20a178);
     const int md2_activation=heat_contact&&r103_arena_em0a(enemy,p)&&half(player->bytes+0x2f4)==0x0800;
     const int arena_expiry=heat_contact&&r103_arena_em0a(enemy,p)&&half(player->bytes+0x2f4)==0x0900;
+    const int side_md2_expiry=heat_contact&&enemy->entry.request.appearance==6&&word(p+0x564)==0x20a&&
+        registered_md2_exhaustion(enemy,p,player);
+    if(side_md2_expiry&&call->phase<5&&(rank!=5||word(p+0x2f4)!=0x11500u||p[0x17bc]||p[0x17bd]!=1||
+       !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
+       (call->phase<3?(half(p+0x54a)<=5||word(p+0x16e8)>195u||word(p+0x17ac)!=half(p+0x54a)+24u):
+          (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||word(p+0x17b4)!=5))))
+        return stop(frontier,0x20a178);
     const int arena_melee_expiry=arena_expiry&&(word(p+0x16d4)&0x400u);
     const int arena_landed_expiry=arena_expiry&&!half(p+0x54a)&&word(p+0x2f4)==0x10102u;
     if(arena_landed_expiry&&(!rank||rank>3||!(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
@@ -9636,7 +9686,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * A retry at the draw must never restore the previous lethal HP. */
     const int twin_corpse=boss_strike&&triangle&&word(p+0x2f4)==0x00010102u&&
         (call->phase<3||(!word(p+0x17ac)&&call->effect==0x12))&&registered_twin_retake(enemy,player,rank,1);
-    const int corpse_sequence=(ordinary_corpse||landed_em27||md2_contact==MD2_LANDED||arena_landed_expiry||twin_corpse)&&!half(p+0x54a)&&
+    const int corpse_sequence=(ordinary_corpse||landed_em27||md2_contact==MD2_LANDED||arena_landed_expiry||side_landed||twin_corpse)&&!half(p+0x54a)&&
         half(p+0x2f4)==0x0102&&(p[0x2f6]==1||arena_landing)&&!p[0x2f7]&&
         (half(p+0x3ac)&0x12cu)==8&&!(word(p+0x16d0)&0x80e020u)&&
         !(word(p+0x16d4)&0x180040u)&&dead_motion->bound&&dead_motion->complete&&dead_motion->sequence_valid&&
@@ -9711,7 +9761,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const float block = number(p + 0x1740), armor = number(p + 0x1734);
         const uint16_t hp = half(p + 0x54a);
         uint16_t flags = half(p + 0x3ac);
-        if(hp<=5&&!arena_landed_expiry&&registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))&&
+        if(hp<=5&&!arena_landed_expiry&&!side_expiry&&registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))&&
            !(hp&&rank==2&&registered_md2_exhaustion(enemy,p,player)&&word(p+0x17b4)==12&&
              word(p+0x17ac)==hp+24u&&!p[0x17bc]&&p[0x17bd]==1&&block<=0&&armor<=0))
             return stop(frontier,0x20a394);
@@ -9839,7 +9889,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||street_expiry||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
+        if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||street_expiry||md2_activation||arena_expiry||side_md2_expiry)&&p[0x17bd]==1&&rank>=3)||
                             (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
@@ -9944,7 +9994,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        if(arena_landed_expiry&&corpse_sequence){
+        if((arena_landed_expiry||side_landed)&&corpse_sequence){
             /* 431244 selects 20B778. After 20A524 copied zero HP,
              * recovery still draws but cannot restore the actor. */
             int recovered;
@@ -9964,7 +10014,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             }
             /* Depleted HP branches at 20BB40 before 20CAC8. Dispatch
              * 431620[(2A-1)] -> 20BC2C -> 20CA90, with no counter roll. */
-            if(!half(p+0x54a)&&(street_heat||(rank==2&&word(p+0x2f4)==0x10101u&&
+            if(!half(p+0x54a)&&(street_heat||side_expiry||(rank==2&&word(p+0x2f4)==0x10101u&&
                registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))&&
                registered_md2_exhaustion(enemy,p,player)))){
                 put(p+0x2f4,0x301);call->reacted=1;call->phase=5;
@@ -10011,7 +10061,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             const int registered_standing=(boss_strike||street_heat||md2_activation||registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))&&
                 !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
                 !(status&0x00080040u)&&(int16_t)half(p+0x54a)>0&&
-                (status&status_mask)==(boss_strike?0x1000u:(street_heat||street_expiry||md2_activation||arena_melee_expiry||latched_expiry)?0x400u:0u)&&
+                (status&status_mask)==(boss_strike?0x1000u:(street_heat||street_expiry||md2_activation||arena_melee_expiry||side_md2_expiry||latched_expiry)?0x400u:0u)&&
                 gh_enemy_entry_model_is_registered(standing_model)&&
                 enemy->motion.motion.b.model==standing_model&&
                 standing_resource->file_extent_known&&
@@ -11090,6 +11140,7 @@ static gh_actor_motion_status take_impact_00271810(gh_enemy202_hit_call *call,
     const int registered_heat=enemy&&call->effect==0x2a&&body->size>=0x64&&
         !manager_active&&!(half(p+0x3ac)&0x100u)&&!word(player->bytes+0x5fc)&&
         (word(p+0x2f4)==0x0101u||(word(p+0x2f4)==0x301u&&north_fall_exhaustion(enemy,p,player))||
+         gh_enemy_md0_exhaustion_reaction(enemy,player)||
          (word(p+0x2f4)==0x301u&&!half(p+0x54a)&&
           (registered_md2_exhaustion(enemy,p,player)||street_md2_activation(enemy,player)))||
          (call->reacted&&word(p+0x2f4)==0x10d01u&&registered_twin_heat_rise(enemy,body,player)))&&
@@ -11378,7 +11429,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         (word(player->bytes+0x15f4)&0x10u);
     const int exhausted_impact=call->effect==0x2a&&(reaction==0x0101||
         (word(p+0x2f4)==0x301u&&half(p+0x54a)&&north_fall_exhaustion(enemy,p,player))||
-        ((word(p+0x2f4)==0x301u||word(p+0x2f4)==0x1301u)&&!half(p+0x54a)&&registered_md2_exhaustion(enemy,p,player)))&&
+        ((word(p+0x2f4)==0x301u||word(p+0x2f4)==0x1301u)&&!half(p+0x54a)&&
+         (registered_md2_exhaustion(enemy,p,player)||gh_enemy_md0_exhaustion_reaction(enemy,player))))&&
         r103_heat_exhaustion_contact(enemy,player,take_effect,take_power)&&
         !gh_hitarea_object_last_hit_actor(body,&heat_source)&&heat_source==player;
     const int active_side_square=!call->effect&&take_power==3&&
