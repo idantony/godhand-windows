@@ -13102,8 +13102,9 @@ static int registered_md2_followup_sample(const gh_enemy202_move *s,const uint8_
         return m->motion.frames==108&&m->sequence_time>=85&&m->sequence_time<108&&
             completed_interval_sample(m,p,4);
     }
-    if(s->pending_ai_pc!=0x21a538||s->substate67_stage!=MELEE_FOLLOWUP_STAGE||
-       word(p+0x2f4)!=0x11500||!(half(p+0x3ac)&0x10u)||p[0x1864]||
+    const int wide=s->pending_ai_pc==0x232500&&word(p+0x2f4)==0x14500;
+    if((!wide&&(s->pending_ai_pc!=0x21a538||word(p+0x2f4)!=0x11500))||
+       s->substate67_stage!=MELEE_FOLLOWUP_STAGE||!(half(p+0x3ac)&0x10u)||p[0x1864]||
        p[0x17c3]>1||!registered_unarmed_em0a_attack(s,p)||
        !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
     return completed_md2_melee_sample(s,p);

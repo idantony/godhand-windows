@@ -5972,6 +5972,25 @@ static int twin_air_recoil(const gh_enemy_actor *enemy,const gh_enemy202_hit_cal
     return rank<3||(!word(p+0x16ec)&&points<=200);
 }
 
+static int r101_carrier_brace(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+    return word(p+0x16d0)==0x04a00202u&&word(p+0x16d4)==0x08000400u&&
+        word(p+0x2f4)==0x14b00&&enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
+        enemy->entry.request.entry_number==7&&
+        gh_enemy_entry_model_is_md2_grab_lender(&enemy->entry.initialize.model.model);
+}
+
+static int r101_carrier_brace_scenery(const gh_enemy_actor *enemy,const uint8_t *p,
+    const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+    const gh_om_object *object=registered_zero_power_scenery(enemy,body,player);
+    return r101_carrier_brace(enemy,p)&&
+        half(p+0x3ac)==0x800&&!p[0x17c3]&&owned_reaction_invocation(enemy)&&
+        issued_motion_interval(&enemy->motion.motion,p,0xc5c,0xc60,10,0,4,0x800)&&
+        object&&object->source.type==0x303&&
+        (int16_t)half(p+0x54a)>0&&!body->state->heat[0x10];
+}
+
 static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const gh_enemy_entry *entry, const gh_hitarea_object *body, gh_enemy_actor *enemy,
     const gh_title_player_view *source, const gh_title_player_view *player,
@@ -6020,6 +6039,8 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int scenery_counter_source=enemy&&effect==0x2e&&
         gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
         registered_zero_power_scenery(enemy,body,player);
+    const int carrier_scenery=enemy&&rank==3&&source_kind==0x303&&
+        r101_carrier_brace_scenery(enemy,p,body,player);
     const uint32_t om_behavior=word(p+0x16d0);
     const int om_counter=om_behavior==0x04202402u&&
         (call->phase||(word(p+0x2f4)==0x01016900u&&(int16_t)half(p+0x54a)>10));
@@ -6157,7 +6178,7 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         word(source->bytes + 0x214) != source_vtable ||
         actor->original_vtable214 != 0x4479c8 || word(p + 0x214) != 0x4479c8 ||
         (!devil_scenery && !devil_recoil && (!enemy || (half(p + 0x2fe) != 0x202 && !arena_counter && !catapult) ||
-          (!explosive && !catapult && !recoil && !arena_charge && !crossfire && !west_em0a && !registered_om307 && !protected_body && !slide_body && !scenery_reaction_enemy(enemy,p)))) ||
+          (!explosive && !catapult && !recoil && !arena_charge && !crossfire && !west_em0a && !registered_om307 && !protected_body && !slide_body && !carrier_scenery && !scenery_reaction_enemy(enemy,p)))) ||
         word(body->bytes + 0x40) != UINT32_MAX)
         return guarded_damage_stop(frontier,0x20a178,"environment_hit.source_or_receiver",
             __func__,__LINE__,call,entry,body,source,player,rank);
@@ -6277,6 +6298,14 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
         const int scenery_counter=scenery_counter_source&&rank==1&&p[0x17bc]==1&&
             !(flags&0x12cu)&&!body->state->heat[0x10]&&player&&player->bytes&&
             player->size>=0x600&&!word(player->bytes+0x5fc);
+        /* Give2E on the live C5C brace follows 20AF20 -> 20B390 ->
+         * 20B8A8. Keep the grab and its elapsed sample across recoil. */
+        if(carrier_scenery&&behavior==0x04a00202u&&flags==0x800){
+            recoil_angle_0026a338(p);
+            call->reacted=1;
+            call->phase=5;
+            return GH_ACTOR_MOTION_OK;
+        }
         if((om307||scenery_counter)&&(behavior&0x2000u)){
             /* 430ECC/430F60 ->20B05C tests the actual OM source, not PL00. */
             const float facing=number(p+0x760),timer=number(p+0x173c);
@@ -9973,7 +10002,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int md2_grab=(effect==0x12||(effect==7&&rank==2&&enemy->entry.b.work&&
             enemy->entry.b.work->room==0x105))&&source==player&&
             word(p+0x2f4)==0x14b00&&status==0x08000400u&&
-            ((rank==2&&behavior==0x04a00002u)||(rank==1&&behavior==0x04a00102u&&flags==0x800))&&
+            ((rank==2&&behavior==0x04a00002u)||(rank==1&&behavior==0x04a00102u&&flags==0x800)||
+             (rank==3&&r101_carrier_brace(enemy,p)))&&
             (!flags||flags==0x800)&&word(p+0x17b4)==word(body->bytes+0x4c)&&
             word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
             md2_player_strike_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
@@ -11312,6 +11342,9 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     if (amplified && !manager_active && ((word((const uint8_t *)enemy->entry.b.work + 0x590) & 0x800u) ||
                       (word(p + 0x16d4) & 0x8000u)))
         return stop(frontier, 0x271d7c);
+    const int carrier_scenery=call->effect==0x2e&&call->reacted&&!manager_active&&!amplified&&
+        !word(p+0x17b4)&&word(p+0x17ac)==half(p+0x54a)&&
+        r101_carrier_brace_scenery(enemy,p,body,player);
     const int slide_body=call->effect==0x2e&&call->reacted&&!manager_active&&!amplified&&
         enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&word(p+0x2f4)==0x1101&&
         word(p+0x17b4)==10&&registered_em0a_body_take(enemy,0x2e);
@@ -11319,7 +11352,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         reaction==(dependency==0x20a?0x1101:0x0301)&&!p[0x2f6]&&!p[0x2f7]&&registered_em0a_body_take(enemy,0x2f);
     const int balcony_square=take_effect==7&&!call->effect&&reaction==1&&
         gh_enemy_balcony_strike_post(enemy,player);
-    if ((!r105_square && !balcony_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !slide_body && !scenery_reaction_enemy(enemy,p) :
+    if ((!r105_square && !balcony_square && !charge_body && !amplified_scenery && !thrown_box && !grenade && !shockwave && !catapult && !exhausted_impact && !r104_punch && !stamp8_square && (call->effect == 0x2e ? !recoil && !slide_body && !carrier_scenery && !scenery_reaction_enemy(enemy,p) :
             dependency != 0x20a && !r100_stamp19(enemy, p) && !r100_stamp20(enemy, p) &&
             !triangle_take_supported(enemy,p,call->effect) && !back_circle &&
             !standing &&

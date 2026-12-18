@@ -70,7 +70,7 @@ static void r101_card_attack_area(gh_test_r200_entry *f,gh_actor_motion *motion,
  puts("PASS registered R101 MD0 row144 profile1 Give37/20, original HitArea initializer, source/SEQ/parameter negatives and unchanged RNG");
 }
 static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,int interrupted){
- const int r101_card=room_id==0x101&&(stamp==9||stamp==21)&&(member==0x2c||member==0x2b||member==0x31||member==0x46||member==0x5a);
+ const int r101_card=room_id==0x101&&(stamp==9||stamp==10||stamp==11||stamp==21)&&(member==0x2c||member==0x2b||member==0x31||member==0x46||member==0x5a);
  const int default_em00=room_id==0x100&&stamp==10&&(member==0x2c||member==0x5a||member==0x2b||member==0x46);
  gh_test_r200_entry*f=room_id==0x200?gh_test_r200_entry_create(d,stamp):gh_test_room_entry_create(d,room_id,"em/em02.dat",stamp);
  size_t cn;uint8_t*core=gh_test_r200_asset(d,"etc/core.dat",&cn);
@@ -87,6 +87,16 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
  gh_camera_envelope camera={0};uint32_t frontier=0;
  C(!gh_game_camera_envelope_from_elf(&camera,elf,en,&frontier));
  gh_actor_model*m=&f->entry->initialize.model.model;
+ if(room_id==0x101&&(stamp==10||stamp==11)){
+  /* This isolated effect fixture ends before 207D90. Supply its retained
+   * drop, then reject a mismatched live item and the fixed keycard. */
+  C(!gh_effect_r101_em27_attack_owner(m,&f->entry->object.view));
+  f->entry->exchange_item=interrupted?0x3c3:0x9c1;
+  memcpy(m->root.bytes+0x560,&(uint32_t){0x3e3},4);
+  C(!gh_effect_r101_em27_attack_owner(m,&f->entry->object.view));
+  memcpy(m->root.bytes+0x560,&(uint32_t){f->entry->exchange_item},4);
+  C(gh_effect_r101_em27_attack_owner(m,&f->entry->object.view));
+ }
  const int alias=member!=0x2d;
  gh_game_scene_tables actors={0};if(alias)C(!gh_scene_actors_0012e670(&actors,&room));
  const unsigned expected_rows=(member==0x2b||member==0x46)?6:member==0x31?11:4;
@@ -291,7 +301,7 @@ static void run_room(gh_disc*d,unsigned room_id,unsigned stamp,unsigned member,i
   C(gh_effect_create_actor_sequence_model_0014fb48(&create,&request,effect_scale,copy)==GH_EFFECT_UNSUPPORTED&&!create.active);
   const uint8_t room_resource=f->entry->resource_from_room;f->entry->resource_from_room=!room_resource;
   C(gh_effect_create_actor_sequence_model_0014fb48(&create,&request,effect_scale,m)==GH_EFFECT_UNSUPPORTED&&!create.active);f->entry->resource_from_room=room_resource;
-  if(stamp==0x0b){gh_effect_create_request wrong_member=request;wrong_member.index=0x31;
+  if(stamp==0x0b){gh_effect_create_request wrong_member=request;wrong_member.index=member==0x31?0x46:0x31;
    C(gh_effect_create_actor_sequence_model_0014fb48(&create,&wrong_member,effect_scale,m)==GH_EFFECT_UNSUPPORTED&&!create.active);}
   if(default_em00){
    gh_title_player_view clone=f->entry->object.view;gh_effect_create_request bad_actor=request;bad_actor.actor=&clone;
@@ -438,6 +448,10 @@ int main(int argc,char **argv)
  /* Both live R101 exchanges issue the same four normal and alternate
   * 144 / 19C trails, even if the attack ends before the EST. */
  for(unsigned interrupted=0;interrupted<2;interrupted++){
+  for(unsigned stamp=10;stamp<=11;stamp++){
+   run_room(disc,0x101,stamp,0x46,interrupted);
+   run_room(disc,0x101,stamp,0x31,interrupted);
+  }
   run_room(disc,0x101,21,0x2c,interrupted);
   run_room(disc,0x101,21,0x2b,interrupted);
   run_room(disc,0x101,21,0x5a,interrupted);

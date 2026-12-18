@@ -3501,8 +3501,11 @@ static int em02_em03_attack_actor(const gh_title_player_view *actor)
  * and EST trails. Keep the placement-specific Take and drops separate. */
 int gh_effect_r101_em27_attack_owner(const gh_actor_model *model,const gh_title_player_view *actor)
 {
+ /* 21A538 can dispatch the same authored short pair or 6B8 for either
+  * gate guard. Other short-owner consumers still require stamp 9. */
  return gh_effect_registered_r101_em27_short_owner(model,actor)||
-    (model&&model->work&&model->work->room==0x101&&gh_enemy_entry_model_is_placed_em27(model)&&
+    (model&&model->work&&model->work->room==0x101&&
+     (gh_enemy_entry_model_is_placed_em27(model)||gh_enemy_entry_model_is_r101_gate_guard(model))&&
      actor==&model->enemy_entry->object.view);
 }
 

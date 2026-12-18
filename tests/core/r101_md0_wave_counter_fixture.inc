@@ -538,12 +538,13 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  };
  for(unsigned j=0;j<sizeof(follow)/sizeof(follow[0]);j++)
  for(unsigned alt=0;alt<2;alt++)
- for(unsigned scenario=0;scenario<(follow[j].row==0xc5c?5u:2u);scenario++){
-  const int exited=scenario>=2,bad=scenario==1||scenario>2;
+ for(unsigned wide=0;wide<=(follow[j].row==0x8f0);wide++)
+ for(unsigned scenario=0;scenario<(follow[j].row==0xc5c?5u:wide?4u:2u);scenario++){
+  const int exited=!wide&&scenario>=2,bad=wide?scenario!=0:scenario==1||scenario>2;
   init->random=expected;memcpy(p,saved,actor->view.size);
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
   const int grab=follow[j].row==0xc5c;
-  const unsigned action=exited?0:grab?0x14b00:0x11500;
+  const unsigned action=exited?0:grab?0x14b00:wide?0x14500:0x11500;
   release=(turn_release_probe){0};put(p+0x2f4,action);p[0x17c3]=(uint8_t)alt;put(p+0x17cc,0);
   gh_actor_motion_call bind={0};
   const unsigned slot=follow[j].row;
@@ -553,16 +554,25 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   put(p+0x1734,0x3f800000);put(p+0x16c0,0);put(p+0x618,0x40800000);put(p+0x760,0);
   put(p+0x3ac,0x10);p[0x1864]=0;put(raw+0x15f4,0);
   m->sequence_time=exited?106.5f:(float)(follow[j].first-bad);m->sequence_window=0;
-  m->step_dt=1;p[0x436]=exited&&scenario!=3;
-  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){exited?107.f:m->sequence_time+1},4);
+  if(wide){
+   m->sequence_time=scenario==1?45.f:46.5f;
+   if(scenario==2)p[0x17c3]^=1;
+   if(scenario==3)put(p+0x3ac,0);
+  }
+  m->step_dt=wide?1.5f:1.f;p[0x436]=exited&&scenario!=3;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){exited?107.f:m->sequence_time+m->step_dt},4);
   gh_enemy202_move move={.stage=10,.dispatch_pc=0x20f3c0,
-    .pending_ai_pc=grab?0x234d30:0x21a538,.substate67_stage=grab?180:169,
+    .pending_ai_pc=grab?0x234d30:wide?0x232500:0x21a538,.substate67_stage=grab?180:169,
     .state71_exit=exited&&scenario!=4};
   int status=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
-  if(move.frontier!=(bad?0x262aa8u:0x26ef60u))
+  /* An inconsistent side fails in the caller. No SEQ10 leaves the
+   * same action running without entering the next-action selector. */
+  const uint32_t expect_pc=wide&&scenario==2?0x232500u:
+    bad&&!(wide&&scenario==3)?0x262aa8u:0x26ef60u;
+  if(move.frontier!=expect_pc)
    fprintf(stderr,"NORTH_TAIL row%X alt%u scenario%u status%d pc%X state%X stage%u\n",
     slot,alt,scenario,status,move.frontier,word(p+0x2f4),move.substate67_stage);
-  C(status&&move.frontier==(bad?0x262aa8u:0x26ef60u)&&
+  C(status&&move.frontier==expect_pc&&
     word(p+0x2f4)==(bad?action:0x8900u)&&!memcmp(&init->random,&expected,sizeof(expected)));
  }
  /* A kick lands before bit 100. Authenticate the actual published
@@ -603,6 +613,32 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
      reply.frontier==0x2cba48&&voice.calls==2&&reply.state1_phase==8);
   }
   C(!memcmp(&init->random,&after,sizeof(after)));
+ }
+ /* The upstairs carrier is braced before the first SEQ800 frame. A
+  * failed validation after the debit must not spend another twelve HP. */
+ if(stamp==7)for(unsigned late=0;late<=1;late++){
+  memcpy(p,saved,actor->view.size);init->random=expected;release=(turn_release_probe){0};
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x14b00);p[0x17c3]=0;
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xc5c),
+    word(r.bytes+0xc60),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  put(p+0x548,(124u<<16)|148u);put(p+0x17ac,0);put(p+0x17b4,0);
+  put(p+0x16d0,0x04a00202);put(p+0x16d4,0x08000400);put(p+0x54c,0);
+  put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,late?0x800:0);
+  m->sequence_time=late?11.f:4.f;m->sequence_window=0;m->step_dt=1;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
+  gh_enemy202_hit_call hit={0};
+  m->original_call.candidate_offset+=4;
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc);
+  if(pc!=0x20a7e0)fprintf(stderr,"BRACE stale late%u rc%d pc%X phase%u hp%u\n",late,rc,pc,hit.phase,word(p+0x548)>>16);
+  C(rc&&pc==0x20a7e0&&hit.phase==3&&word(p+0x548)>>16==112);
+  m->original_call.candidate_offset-=4;
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&hit.phase==5&&hit.reacted);
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,3,&pc)&&word(p+0x2f4)==0x14b00&&
+    word(p+0x17ac)==124&&word(p+0x17b4)==12&&word(p+0x548)>>16==112&&
+    !memcmp(&init->random,&expected,sizeof(expected)));
  }
  /* Interrupt each 21A538 track with a published Give12. The completed
   * sample is authoritative even when the next cursor has another mask. */
