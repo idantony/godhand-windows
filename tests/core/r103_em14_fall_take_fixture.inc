@@ -40,7 +40,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
     const unsigned mirror=heated||clip==14||ended_fall||clip==4||clip==5||clip==10||clip==11;
     const unsigned expected_flags=amplified?(clip==15?0x921:0x920):formation?0x820:clip==7?0x21:flank?0x31:landed?0x218:getup?0x208:4;
     const size_t fall=mirror?0x5e8:0x5e0,row=formation?0x1b8:flank?0x1ad8:rise?0x368:getup?0x358:fall;
-    const float sample=amplified?(clip==15?(stamp?30:25):(stamp?31:22)):rise?(mirror?1:5):formation?(stamp?10:14):clip==7?4:flank?9:ended_fall?47:(heated||finisher)?44:landed?40:clip==1?5:2;
+    const float sample=amplified?(clip==15?(stamp?30:25):(stamp?31:22)):rise?(mirror?1:5):formation?(stamp?10:14):clip==7?4:flank?(stamp?8:9):ended_fall?47:(heated||finisher)?44:landed?40:clip==1?5:2;
     memcpy(p+0x2f4,&(uint32_t){formation?0x4200:flank?0xc3c00:getup?0xd01:0x701},4);p[0x17c3]=(uint8_t)mirror;
     gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
     CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
@@ -146,6 +146,9 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
          * independent mirror for 5E8 after the interrupted flank. */
         {11,0,3,487,0,0x04300002,36,503,4286278813u,2058033374u,0},
         {11,1,3,487,0,0x04300002,38,361,674548117u,2272080683u,0},
+        /* After 26ECD0 the same SEQ31 flank can still take a kick.
+         * A live timer does not draw a second recovery roll. */
+        {6,1,5,532,0,0x04300002,38,361,674548117u,2272080683u,0},
         /* Before the movement interval, 20B968 still sees bit 20. */
         {7,0,2,597,0,0x04300002,36,503,4286278813u,2058033374u,0},
         /* full52/side and double interrupt 230F20 after the peer marker. */
@@ -230,7 +233,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                 memcpy(body->bytes+0x46,&(uint16_t){0x12},2);
                 memcpy(body->bytes+0x4c,&(uint32_t){12},4);
             }
-            if(!trial&&(clip==5||clip==4)){
+            if(!trial&&(clip==5||clip==4||(flank&&rank==5))){
                 p[0x16d1]|=8;
                 for(unsigned bad=0;bad<3;bad++){
                     memcpy(p+0x16ec,&(uint32_t){bad==0?0:bad==1?301:252},4);

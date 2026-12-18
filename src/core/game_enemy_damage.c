@@ -8126,7 +8126,9 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
  if(dying)return !half(p+0x54a)&&word(p+0x17ac)<=12&&
     word(p+0x17b4)==12&&behavior==0x04200002u&&word(p+0x16d4)==0x08001000u&&
     gh_actor_motion_twin_death_sample(m,p);
- if(word(p+0x2f4)==0x000d3c00u)return !grounded&&behavior==0x04300002u&&
+ /* The 26ECD0 timer can survive into 22D4E4. It does not replace
+  * the 1AD8 invocation or its two published Give records. */
+ if(word(p+0x2f4)==0x000d3c00u)return !grounded&&gh_twin_recovery_flags(m,p,behavior,0x04300002u)&&
     word(p+0x16d4)==0x08001004u&&gh_actor_motion_twin_flank_sample(m,p);
  /* An interrupted turn can retain bit zero through the original
   * front stun, fall, follow-up and get-up. The 20B630 rolls ignore it. */
