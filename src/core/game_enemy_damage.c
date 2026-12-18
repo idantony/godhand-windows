@@ -1245,6 +1245,23 @@ int gh_enemy_md4_heat_debit(const gh_enemy_actor *enemy)
     (half(p+0x2f4)==0x701&&p[0x2f6]<=1&&prior<=24);
 }
 
+/* 21A538 shares these unarmed attacks between MD1 and MD4. Only
+ * three rows have a second sequence. Re-read the selected track at
+ * the completed sample even if +430 has already left the Give window. */
+static int unarmed_attack_sample(const gh_actor_motion *m,const uint8_t *p,
+ unsigned flags,int alternate)
+{
+ if(alternate){
+    const unsigned side=2u*p[0x17c3];
+    if(arena_motion_sample_pair(m,p,0x6a4,0x6ac,10,side,5,flags)||
+       arena_motion_sample_pair(m,p,0x6dc,0x6e4,10,side,4,flags)||
+       arena_motion_sample_pair(m,p,0x6f4,0x6fc,10,side,4,flags))return 1;
+ }
+ return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
+    arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
+    arena_motion_sample(m,p,0x69c,10,5,flags);
+}
+
 int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
 {
  if(!enemy||enemy->entry.request.dependency_kind!=0x202||!enemy->entry.object.view.bytes||
@@ -1320,14 +1337,9 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
      (action==0x7000&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
       half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)))&&
     p[0x17c3]<=1){
-    const unsigned side=2u*p[0x17c3];
-    if(arena_motion_sample_pair(m,p,0x6a4,0x6ac,10,side,5,flags)||
-       arena_motion_sample_pair(m,p,0x6dc,0x6e4,10,side,4,flags)||
-       arena_motion_sample_pair(m,p,0x6f4,0x6fc,10,side,4,flags))return 1;
+    return unarmed_attack_sample(m,p,flags,1);
  }
- return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
-    arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
-    arena_motion_sample(m,p,0x69c,10,5,flags);
+ return unarmed_attack_sample(m,p,flags,0);
 }
 
 /* A second 20A178 can interrupt either the next swing or the
@@ -2948,19 +2960,17 @@ static int unarmed_md1_critical_sample(const gh_actor_model *model,int move)
  if(model->root.size<0x17b8||word(p+0x564)!=0x203||entry->request.dependency_kind!=0x203||
     entry->request.dependency_flags||entry->initialize.model.occurrence!=1||
     !gh_enemy_entry_model_has_registered_resource(model)||word(p+0x6ec)||
-    word(p+0x2f4)!=0x701||word(p+0x17b4)!=24||word(p+0x16d0)!=0x04200002u||
+    word(p+0x2f4)!=0x701||word(p+0x17b4)!=24||
     word(p+0x16d4)!=(move?0x08000000u:0x08000400u))return 0;
  const unsigned saved=word(p+0x17ac),hp=half(p+0x54a),flags=half(p+0x3ac);
  const gh_actor_motion *m=model->motion_owner;
  if(!saved||saved>half(p+0x548)||hp!=(saved>24?saved-24:0)||!(flags&0x100u)||
     (!registered_reaction_invocation(entry,m,0)&&!registered_reaction_call(entry,m,0,0)))return 0;
- /* The near variants share a motion but can select the second
-  * sequence at rank five. Re-read the actual inclusive intervals. */
- return arena_motion_sample(m,p,0x6a4,10,5,flags)||
-    arena_motion_sample_pair(m,p,0x6a4,0x6ac,10,0,5,flags)||
-    arena_motion_sample(m,p,0x6b0,10,6,flags)||
-    arena_motion_sample(m,p,0x6f4,10,4,flags)||
-    arena_motion_sample_pair(m,p,0x6f4,0x6fc,10,0,4,flags);
+ /* 260B30 sets +16D0:100000 when the enemy's own Give opens.
+  * 271D5C can run on that same tick, before the boxes are retired. */
+ const unsigned behavior=word(p+0x16d0);
+ if(behavior!=0x04200002u&&(behavior!=0x04300002u||!(flags&3u)))return 0;
+ return unarmed_attack_sample(m,p,flags,1);
 }
 
 /* 20C2D4 replaces 4700 with 0301. Give12 instead selects 0701 for

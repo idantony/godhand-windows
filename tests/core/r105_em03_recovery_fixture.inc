@@ -407,6 +407,44 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
  gh_hitarea_frame_bindings ledger;uint32_t pause[2];float matrices[2][16];
  publish_em27_strike(enemy,actor,NULL,&player,elf,elfBytes,12,give,&take,matrices,&ledger,pause);
  enemy->hitareas.units[0]=take;
+ /* A simultaneous outgoing Give and amplified Take can straddle the
+  * last active interval. Use the issued clip for audio and Move. */
+ {
+  const gh_actor_motion before=*m;
+  const unsigned attacks[][3]={{0x69c,4,61},{0x6a4,4,32},{0x6a4,8,32},{0x6b0,4,48},
+     {0x6dc,4,24},{0x6dc,8,24},{0x6f4,4,24},{0x6f4,8,24}};
+  expected=b->entry.init->random;
+  for(unsigned i=0;i<sizeof(attacks)/sizeof(attacks[0]);i++){
+   const unsigned row=attacks[i][0],seq=row+attacks[i][1];
+   gh_actor_motion_call attack={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&attack,m,&m->b,word(m->b.resource+row),
+      word(m->b.resource+seq),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&attack)&&attack.complete);
+   a[0x17c3]=0;put(a+0x548,(40u<<16)|74u);put(a+0x17ac,64);put(a+0x17b4,24);
+   put(a+0x2f4,0x701);put(a+0x16d0,0x04300002);put(a+0x16d4,0x08000400);
+   a[0x17b0]=15;a[0x17ca]=10;a[0x17cb]=0;
+   const unsigned bits=row==0x6a4?0x1c3:row==0x6dc||row==0x6f4?0x901:0x981;
+   m->sequence_time=(float)attacks[i][2];
+   if(seq==0x6e4)memcpy(&m->sequence_time,&(uint32_t){0x41bffffe},4);
+   memcpy(a+0x41c,&m->sequence_time,4);put(a+0x430,0x41cbfffe);put(a+0x3ac,bits);
+   C(gh_enemy_em03_swing_critical_post(live.model)&&!gh_enemy_em03_unarmed_knockdown(enemy,&player));
+   m->original_call.candidate_offset+=4;C(!gh_enemy_em03_swing_critical_post(live.model));
+   m->original_call.candidate_offset-=4;
+   put(a+0x3ac,bits^1);C(!gh_enemy_em03_swing_critical_post(live.model));put(a+0x3ac,bits);
+   put(a+0x17ac,63);C(!gh_enemy_em03_swing_critical_post(live.model));put(a+0x17ac,64);
+   if(seq==0x6e4){
+    const float saved=m->sequence_time;
+    m->sequence_time=25;memcpy(a+0x41c,&m->sequence_time,4);
+    C(!gh_enemy_em03_swing_critical_post(live.model));
+    put(a+0x3ac,0x100);C(!gh_enemy_em03_swing_critical_post(live.model));
+    m->sequence_time=saved;memcpy(a+0x41c,&saved,4);put(a+0x3ac,bits);
+   }
+   put(a+0x16d4,0x08000000);a[0x17b0]=14;a[0x17ca]=9;
+   C(gh_enemy_em03_unarmed_knockdown(enemy,&player)&&!gh_enemy_em03_swing_critical_post(live.model));
+   C(gh_enemy_em03_unarmed_knockdown(enemy,&player)&&word(a+0x17ac)==64&&
+     word(a+0x548)>>16==40&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   *m=before;
+  }
+ }
  gh_actor_motion_call swing={0};
  C(!gh_actor_motion_call_open_parameters_002a8578(&swing,m,&m->b,word(m->b.resource+0x6a4),
    word(m->b.resource+0x6a8),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&swing)&&swing.complete);
