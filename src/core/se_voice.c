@@ -2097,14 +2097,15 @@ static int md2_clip_origin(const struct voice *v,const gh_sequence_sound_proof *
  const gh_actor_motion_invocation *call=&m->original_call;
  unsigned frame=0;
  if(recovery){
-  /* Rows B84..BA4 are shared. Only 6B selects BAC. */
+  /* 23C620 draws B84..BAC with random % 6. Both 6B and 6C
+   * can emit local 6 from BAC's frame-38 record. */
   static const struct {uint16_t row;uint8_t index,frame,program;} cues[]={
    {0xb84,0,20,11},{0xb8c,0,20,10},{0xb94,2,17,10},
    {0xb9c,0,41,4},{0xb9c,1,69,4},{0xba4,0,30,11},{0xbac,0,38,6}};
   if(o->resource_bytes<0xbb4||h(p+0x2fe)!=0x202)return 0;
   for(unsigned i=0;i<sizeof(cues)/sizeof(*cues);i++){
    const size_t row=cues[i].row;
-   if((row!=0xbac||state==0x00016b00u)&&o->record_index==cues[i].index&&
+   if(o->record_index==cues[i].index&&
       o->source_program==cues[i].program&&m->motion.offset==w(r+row)&&
       o->sequence_offset==w(r+row+4)){frame=cues[i].frame;break;}
   }

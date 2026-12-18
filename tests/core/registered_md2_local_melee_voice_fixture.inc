@@ -69,6 +69,46 @@ static void check_md2_local_melee(gh_enemy_entry *entry,gh_audio_registry *regis
   for(unsigned k=before;k<submissions;k++)if(submitted[k].frames==frames&&submitted[k].hash==hash)found++;
   C(found==1&&!gh_actor_attached_sound_abort(source)&&!model->sound_borrowers&&stops==submissions);
  }
+ /* The sixth recovery pair is shared. BAC has one local 6 at
+  * frame 38. Its already selected sound consumes no random draw. */
+ for(unsigned mode=0;mode<2;mode++)for(unsigned side=0;side<2;side++){
+  memcpy(actor,saved,model->root.size);
+  memcpy(actor+0x2f4,&(uint32_t){mode?0x16c00:0x16b00},4);actor[0x17c3]=(uint8_t)side;
+  store(actor+0x430,38);store(actor+0x41c,37);store(actor+0x444,1);store(actor+0x3a8,1);
+  store(actor+0x440,1);store(actor+0x5a8,1);actor[0x420]|=1;
+  const size_t mtb=word(r+0xbac),seq=word(r+0xbb0);
+  const unsigned before=submissions;
+  const gh_game_mt prior=*binding->random;
+  gh_frame_random frame={.auxiliary_word=103,.policy=GH_FRAME_CHOP_REFERENCE};
+  square4_sequence_sound sink={.source=source,.require_registered_proof=1};
+  gh_actor_motion motion={.b={.model=model,.resource=r,.resource_bytes=size,.work=entry->b.work,
+    .sound=square4_sequence_consumer,.sound_context=&sink,.sequence_random=&frame},
+    .sequence_offset=seq,.sequence_valid=1,.bound=1,.complete=1,.blend_frames=10,.flags=2*side,
+    .original_call={.model=model,.work=entry->b.work,.resource=r,.resource_bytes=size,
+      .motion_offset=mtb,.candidate_offset=seq,.blend_frames=10,.flags=2*side,.complete=1,.release_previous=1}};
+  C(!gh_motion_open_mtb3(r,size,mtb,&motion.motion));model->motion_owner=&motion;
+  C(!gh_actor_attached_sound_bind(source,binding)&&!gh_actor_attached_sound_bind_scene_tables(source,tables));
+  uint32_t pc=0;
+  motion.original_call.candidate_offset+=4;
+  C(gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    pc==0x2cbf78&&!sink.handle&&submissions==before);
+  /* A rejected ownership claim can reserve an unsupported voice.
+   * Abort that request before issuing the valid owner on the same record. */
+  C(!gh_actor_attached_sound_abort(source)&&!model->sound_borrowers&&stops==submissions);
+  C(!gh_actor_attached_sound_bind(source,binding)&&!gh_actor_attached_sound_bind_scene_tables(source,tables));
+  motion.original_call.candidate_offset=seq;pc=0;
+  const int rc=gh_actor_motion_sequence_002c7fd0(&motion,1,GH_STATIC_BINARY32_REFERENCE,&pc);
+  if(rc||pc||sink.calls!=2||!sink.handle||sink.request.program!=6||sink.request.bank!=1)
+   fprintf(stderr,"BAC retry mode%u side%u rc%d pc%X calls%u handle%u program%d bank%d\n",
+      mode,side,rc,pc,sink.calls,sink.handle,sink.request.program,sink.request.bank);
+  C(!rc&&!pc&&sink.calls==2&&sink.handle&&sink.request.program==6&&sink.request.bank==1);
+  gh_se_voice_info info;
+  C(!gh_se_voice_update(voices)&&!gh_se_voice_query(voices,sink.handle,&info)&&info.native_voice&&
+    !info.pending&&info.bank==bank&&info.program==6&&info.sample_slot==5&&info.rate==11025&&
+    submissions==before+1&&!memcmp(&prior,binding->random,sizeof(prior)));
+  C(!gh_actor_attached_sound_abort(source)&&!model->sound_borrowers&&stops==submissions);
+ }
+ puts("PASS MD2 6B/6C BAC local 6, both mirrors, stale sequence rejection and one submission on retry");
  *binding->random=rng;memcpy(actor,saved,model->root.size);free(saved);model->motion_owner=owner;
  entry->b.work->room=room;entry->b.work->phase569=phase;
  puts("PASS MD2 six attacks with both local 4 variants, shared frame 44/4, deferred sample retry and both grab SEQs with no draw");

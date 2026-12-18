@@ -11273,13 +11273,22 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
     return !p[0x2f6]||bound_unarmed_melee_pair(s);
 }
 
+static int bound_attack_pair(const gh_enemy202_move *,const uint16_t *,size_t);
+
 /* 21D0A0's far choice 3 publishes profile 12 for MD2 row 930.
- * +430 has advanced. Give belongs to the completed sample at +41C. */
+ * +430 has advanced. Give belongs to the completed sample at +41C.
+ * Both R101 actors can retain 934 or 938 after the rank changes. */
 static int registered_md2_long_kick(const gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->pending_ai_pc!=0x21a538||s->runtime.entry->b.work->room!=0x105||
-       word(p+0x2f4)!=0x11500||p[0x17c3]>1||!registered_em0a_locomotion_owner(s,p)||
-       !completed_registered_motion_call(s,0,10,2u*p[0x17c3])||!bound_recovery_row(s,0x930))return 0;
+    if(s->pending_ai_pc!=0x21a538||word(p+0x2f4)!=0x11500||p[0x17c3]>1||
+       !registered_em0a_locomotion_owner(s,p)||
+       !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
+    const unsigned room=s->runtime.entry->b.work->room;
+    if(room==0x101){
+        if(!gh_enemy_entry_model_is_md2_grab_lender(s->runtime.motion->b.model)||
+           !s->runtime.motion->sequence_valid||
+           !bound_attack_pair(s,(const uint16_t[]){0x930},1))return 0;
+    }else if(room!=0x105||!bound_recovery_row(s,0x930))return 0;
     const gh_actor_motion *m=s->runtime.motion;
     static const uint16_t intervals[][4]={{37,44,1,0},{32,45,0x100,0},{88,105,0x10,0},{17,44,0x800,0}};
     uint16_t count,flags;

@@ -341,6 +341,35 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   /* REL0528 sets the card after the real EMS call. */
   put(p+0x560,0x3e3);put(saved+0x560,0x3e3);
  }
+ /* 21D0A0 issues either SEQ on 930. The 37.5 sample owns Give37
+  * even when +430 has advanced to 39 or the player rank changes. */
+ for(unsigned alt=0;alt<2;alt++)for(unsigned side=0;side<2;side++){
+  memcpy(p,saved,actor->view.size);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x11500);p[0x17c3]=(uint8_t)side;
+  gh_actor_motion_call far={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&far,m,&mb,word(r.bytes+0x930),
+    word(r.bytes+(alt?0x938:0x934)),0,10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&far)&&far.complete);
+  put(p+0x1870,12);put(p+0x1874,15);put(p+0x1878,0x37);put(p+0x187c,UINT32_MAX);put(p+0x1880,0);
+  put(p+0x114,0x3f800000);put(p+0x76c,0x3f800000);put(p+0x16ec,0);
+  put(p+0x3ac,0x901);put(p+0x430,0x421c0000);m->sequence_window=1.5f;
+  gh_enemy202_move area={.enemy=enemy,.pending_ai_pc=0x21a538,
+    .runtime={&enemy->entry,&enemy->b,&enemy->nodes,&enemy->hitareas,m,&enemy->timers}};
+  for(unsigned fault=0;fault<5;fault++){
+   m->sequence_time=fault==0?36:37.5f;memcpy(p+0x41c,&m->sequence_time,4);
+   if(fault==1)m->original_call.candidate_offset+=4;
+   if(fault==2)++enemy->entry.resource.source.generation;
+   if(fault==3)p[0x17c3]^=1;
+   const int result=gh_enemy_attack_area_00260b30(&area);
+   if(fault==1)m->original_call.candidate_offset-=4;
+   if(fault==2)--enemy->entry.resource.source.generation;
+   if(fault==3)p[0x17c3]^=1;
+   if(fault<4)C(result&&area.frontier==0x260b30);
+   else C(!result&&word(enemy->hitareas.units[4].bytes+0x4c)==15&&
+          word(enemy->hitareas.units[4].bytes+0x44)>>16==0x37);
+   C(!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+ }
  for(unsigned variant=0;variant<3;variant++)for(unsigned side=0;side<=(variant!=0);side++){
   memcpy(p,saved,actor->view.size);
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
