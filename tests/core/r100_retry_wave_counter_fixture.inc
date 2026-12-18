@@ -49,6 +49,38 @@ static int check_retry_wave_counter(gh_enemy_actor *enemy,gh_game_title_player *
   }
   e[0x17b0]=14;e[0x17ca]=9;memcpy(e+0x3ac,&(uint16_t){landed?0x208:lethal?0:grab?0x900:0x902},2);
   m->sequence_time=landed?16:lethal?6:grab?24:28;memcpy(e+0x41c,&m->sequence_time,4);memcpy(e+0x430,&(float){m->sequence_time+1},4);
+  if(landed){
+   /* 20A524 publishes zero before 20B630. Even a successful roll cannot
+    * restore the two remaining HP from the earlier lethal kick. */
+   uint8_t after[GH_EM202_BYTES];memcpy(after,e,sizeof(after));
+   gh_game_init_state *checkpoint=malloc(sizeof(*checkpoint));CHECK(checkpoint);*checkpoint=*init;
+   for(unsigned trial=0;trial<4;++trial){
+    memcpy(e,after,sizeof(after));*init=*checkpoint;
+    memcpy(e+0x2f4,&(uint32_t){0x10102},4);e[0x17ca]=0;e[0x17b0]=0;
+    memcpy(e+0x17ac,&(uint32_t){trial==0?13:trial==3?0:2},4);
+    if(trial==1)m->original_call.candidate_offset++;
+    gh_game_mt mt=init->random;uint32_t roll,pc=0;
+    if(trial>=2){
+     for(unsigned seed=0;;++seed){
+      CHECK(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);mt=init->random;
+      CHECK(!gh_game_mt_next_0030f348(&mt,&roll));
+      if(((roll&7u)==0)==(trial==2))break;
+     }
+    }
+    gh_enemy202_hit_call retake={0};
+    int rc=gh_enemy202_hit_0020a178(&retake,enemy,&player->view,2,&pc);
+    if(trial<2){
+     CHECK(rc&&pc==0x20a178&&!retake.phase&&!death_half(e+0x54a)&&
+       word(e+0x17ac)==(trial?2u:13u)&&!memcmp(&mt,&init->random,sizeof(mt)));
+     m->original_call.candidate_offset=m->sequence_offset;
+    }else{
+     CHECK(!rc&&!pc&&retake.phase==5&&retake.reacted&&
+       word(e+0x2f4)==0x701&&!death_half(e+0x54a)&&!word(e+0x17ac)&&word(e+0x17b4)==12&&
+       !memcmp(&mt,&init->random,sizeof(mt)));
+    }
+   }
+   *init=*checkpoint;free(checkpoint);memcpy(e,after,sizeof(after));
+  }
   CHECK(gh_enemy_em00_unarmed_knockdown(enemy,&player->view)&&!gh_enemy_em00_unarmed_knockdown(enemy,&entry->object.view));
   for(unsigned bad=0;bad<6;bad++){
    if(!bad)enemy->hitareas.units[0].bytes[0x4c]=11;

@@ -3235,8 +3235,10 @@ static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_ti
   * falling. A later zero-HP Take overwrites it with zero. Both reach
   * the 20B630 draw and neither can recover at 20B6A0. */
  const gh_enemy_entry *e=&enemy->entry;
- return e->b.work&&e->b.work->room==0x105&&e->request.dependency_kind==0x200&&
-    !e->initialize.model.occurrence&&gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
+ return e->b.work&&e->request.dependency_kind==0x200&&!e->request.dependency_flags&&
+    !e->initialize.model.occurrence&&gh_enemy_entry_model_is_default_counter(&e->initialize.model.model)&&
+    gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)&&
+    unarmed_fall(enemy,p,0x04200002u)&&
     word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
     half(p+0x3ac)==0x208&&
     registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
