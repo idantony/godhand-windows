@@ -5275,7 +5275,11 @@ static int registered_em02_destination_idle(const gh_enemy202_move *s,const uint
     }else if(!registered_md1_unarmed_walk(s,p)){
         /* After 2112F0 the home timer has expired. The issued
          * unarmed 648/650 pair still enters 262AA8 at 212634. */
-        if(s->substate67_stage!=46||word(p+0x2f4)!=0x10000u||!md1_home_ready(s,p))return 0;
+        /* The idle hands off to phase two. 212560 enters phase three
+         * and 2125F4 can reset the phase when
+         * facing the player. 21262C still consumes the same issued pair. */
+        if(s->substate67_stage!=46||half(p+0x2f4)||p[0x2f6]>3||p[0x2f7]||
+           !md1_home_ready(s,p))return 0;
     }
     return bound_em02_idle_pair(s,mirror);
 }

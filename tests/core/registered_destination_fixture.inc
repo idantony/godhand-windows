@@ -14,7 +14,7 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
  word_at(player->bytes+0x548,0x00640002); /* Live two-HP caller, as in the replay. */
  for(unsigned variant=0;variant<3;++variant)for(unsigned trial=0;trial<11;++trial){
   const unsigned mode=variant==2?6:variant;
-  if(mode==6&&trial>3)break;
+  if(mode==6&&trial>8)break;
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,GH_EM202_BYTES);
   enemy->entry.request=*request;enemy->entry.resource=*resource;enemy->entry.published=1;
   enemy->entry.initialize.model.occurrence=occurrence;model->native_identity=model;
@@ -76,14 +76,23 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
     gh_enemy202_move idle={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1};
     /* At distance 16 enter approach. A running home timer wins even
      * at melee range. Neither decision should use the attack roll. */
-    if(trial==2){
+    if(trial!=3){
+     /* Turning starts with phase two on 648, advances to three
+      * on 650 and can clear the phase at 2125F4. */
+     static const uint32_t turns[]={0x20000u,0x30000u,0,0x40000u,0x1010000u};
+     if(trial>=4)word_at(raw+0x2f4,turns[trial-4]);
      target[2]+=15;memcpy(raw+0x16a0,target,12);memcpy(raw+0x1690,target,12);
      memcpy(player->bytes+0xf0,target,12);word_at(raw+0x618,0x43800000);
     }else word_at(raw+0x16c0,0x3f800000);
     (void)gh_enemy202_move_00208be0(&idle,enemy,player,elf,elf_bytes);
-    if(read_word(raw+0x2f4)!=(trial==2?0x600u:0x1300u))
+    if(trial>=7){
+     C(idle.frontier==0x262aa8&&read_word(raw+0x2f4)==(trial==7?0x40000u:0x1010000u)&&
+       !memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
+     continue;
+    }
+    if(read_word(raw+0x2f4)!=(trial!=3?0x600u:0x1300u))
      fprintf(stderr,"MD1 return trial%u pc%X state%X\n",trial,idle.frontier,read_word(raw+0x2f4));
-    C(read_word(raw+0x2f4)==(trial==2?0x600u:0x1300u)&&
+    C(read_word(raw+0x2f4)==(trial!=3?0x600u:0x1300u)&&
       !memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
     continue;
    }
