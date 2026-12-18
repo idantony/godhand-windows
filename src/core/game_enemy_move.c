@@ -3242,6 +3242,7 @@ static int registered_em27_strong_front(const gh_enemy202_move *,const uint8_t *
 static int registered_unarmed_em00_choice_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_unarmed16_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_em27_attack_sample(const gh_enemy202_move *,const uint8_t *);
+static int registered_gate_unarmed(const gh_enemy202_move *,const uint8_t *);
 static int registered_exchanged_grab_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_default_grab_motion(const gh_enemy202_move *);
 static int registered_released_triangle_reaction(const gh_enemy202_move *,const uint8_t *);
@@ -3388,12 +3389,13 @@ static int exchanged_stride_return(const gh_enemy202_move *s,const uint8_t *p)
     if((s->pending_ai_pc!=0x2130c8&&s->pending_ai_pc!=0x213710&&
         s->pending_ai_pc!=0x213ea8&&s->pending_ai_pc!=0x2147d0)||
        p[0x17c3]>1||p[0x1864]>1||
-       !(registered_balcony_unarmed(s,p)||registered_em27_default_placement(s,p))||
+       !(registered_balcony_unarmed(s,p)||registered_em27_default_placement(s,p)||
+         (s->pending_ai_pc==0x2130c8&&registered_gate_unarmed(s,p)))||
        !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
     switch(s->pending_ai_pc){
     case 0x2130c8:
         /* ATTACK calls 262AA8 at 188, CHOOSE calls 2705D8 at 190. */
-        return (stage==190||(stage==188&&registered_north_exchange(s,p)))&&
+        return (stage==190||(stage==188&&(registered_north_exchange(s,p)||registered_gate_unarmed(s,p))))&&
             action==0x10500&&bound_recovery_row(s,0xb0);
     case 0x213710:
         /* 213E48 still selects when 213C74 was skipped at long range.
@@ -3496,7 +3498,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     if(s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&p[0x1864]<=1&&
        (gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)||
         gh_enemy_entry_model_is_placed_em27(&enemy->entry.initialize.model.model)||
-        r103_balcony_actor(&enemy->entry,p))){
+        registered_gate_unarmed(s,p)||r103_balcony_actor(&enemy->entry,p))){
         const uint8_t *record=NULL;
         /* 21F8B8 consumes the ended 6B8/6C0 call, independently of its frame-one EST. */
         if(return_motion&&return_resource->file_extent>=0x6c4&&
@@ -3505,7 +3507,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
                 return_motion==&enemy->motion.motion&&return_motion->b.model==&enemy->entry.initialize.model.model&&
                 return_motion->b.model->motion_owner==return_motion&&card_attack_ended(return_motion,p,176,0xd0)&&
                 gh_effect_registered_em27_long_source(return_motion->b.model,&enemy->entry.object.view);
-        else if(return_motion&&(r103_balcony_actor(&enemy->entry,p)||
+        else if(return_motion&&(r103_balcony_actor(&enemy->entry,p)||registered_gate_unarmed(s,p)||
                 gh_effect_r101_em27_attack_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view))){
             const gh_em27_short_attack *r=gh_em27_short_pair(return_motion->b.resource,
                 return_motion->b.resource_bytes,return_motion->motion.offset,return_motion->sequence_offset,NULL);
@@ -5707,6 +5709,18 @@ static int registered_em00_escape_counter_owner(const gh_enemy202_move *s,const 
 /* 21FC4C follows the sampled attack, well after the first-frame effect.
  * Check the original pair and the actual interval flags on both sides of
  * the call to 262AA8, without probing a second time or advancing RNG. */
+static int registered_gate_unarmed(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_enemy_entry *e=s->runtime.entry;
+    return e&&e->b.work&&r101_gate_exchanged_enemy(e->b.work,p)&&e->request.appearance==4&&
+        !p[0x2f7]&&p[0x17c3]<=1&&
+        e->request.dependency_kind==0x200&&!e->request.flags&&e->request.dependency_flags==1&&
+        registered_em27_resource_owner(s,p)&&s->runtime.motion==&s->enemy->motion.motion&&
+        gh_enemy_entry_model_has_registered_resource(s->runtime.motion->b.model)&&
+        gh_enemy_entry_has_exchange_item(e)&&positive_hp(p)&&!word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&
+        !gh_enemy_timers_held_weapon(&s->enemy->timers)&&!gh_enemy_timers_room_weapon(&s->enemy->timers);
+}
+
 static int registered_em27_attack_sample(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(s->pending_ai_pc!=0x21a538||word(p+0x2f4)!=0x11500||p[0x17c3]>1)return 0;
@@ -5715,7 +5729,7 @@ static int registered_em27_attack_sample(const gh_enemy202_move *s,const uint8_t
         gh_effect_r101_em27_attack_owner(s->runtime.motion->b.model,&e->object.view)&&
         !word(p+0x6ec)&&!word(p+0x6f0)&&!word(p+0x708)&&
         !s->enemy->timers.held&&!s->enemy->timers.room_weapon_handle&&!s->enemy->timers.room_weapon_stage;
-    if(!street&&!registered_balcony_unarmed(s,p))return 0;
+    if(!street&&!registered_balcony_unarmed(s,p)&&!registered_gate_unarmed(s,p))return 0;
     const gh_actor_motion *m=s->runtime.motion;
     if(gh_effect_registered_em27_long_source(m->b.model,&s->runtime.entry->object.view))
         return completed_interval_sample(m,p,6);
@@ -8187,7 +8201,7 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
         !p[0x1650]&&!p[0x2f7];
     /* 2130C8 treats released 202 and 203 alike at 650/654. The 454
      * override at 213398 requires a currently attached object. */
-    const int north_walk=dependency==0x227&&registered_north_exchange(s,p)&&
+    const int north_walk=dependency==0x227&&(registered_north_exchange(s,p)||registered_gate_unarmed(s,p))&&
         ((half(p+0x2f4)==0x500&&p[0x2f6]<=1)||(s->substate67_stage>=5&&s->substate67_stage<=32));
     const int existing_profile = north_walk || r101 || em0f || r102 || r105 || r200 || area11 ||
         released_em02_action(s,p,0x500,0x650,0,10)||registered_em02_pursuit_step(s,p,0x500)||md1_walk||
@@ -13146,7 +13160,7 @@ static gh_actor_motion_status advance_attack_0021a538(gh_enemy202_move *s,uint8_
     const int arena=r103_arena_jumper(runtime->entry);
     const int arena_em27=s->pending_ai_pc==0x21a538&&!p[0x2f7]&&
         (r101_arena_em27(work,p)||(half(p+0x2f4)==0x1500&&p[0x2f6]<=1&&p[0x17c3]<=1&&
-         (registered_balcony_unarmed(s,p)||registered_em27_default_placement(s,p))));
+         (registered_gate_unarmed(s,p)||registered_balcony_unarmed(s,p)||registered_em27_default_placement(s,p))));
     const int em27=dependency==0x227&&(r200_alias||r105||east_em27||r101_scenery_enemy(work,p)||arena_em27);
     const int em00_family=dependency==0x200||em27;
     const int boss=r103_arena_boss(runtime->entry);

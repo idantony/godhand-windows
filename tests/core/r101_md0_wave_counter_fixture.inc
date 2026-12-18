@@ -1,3 +1,80 @@
+/* The two upper gate guards retain their own MD0, unlike the fixed
+ * card drop on stamp 9. Check a real attack tail and the next walk. */
+static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,uint8_t stamp)
+{
+ unsigned i=0;
+ while(i<room->active[8]&&room->active[12+i*24+0x13]!=stamp)++i;
+ C(i<room->active[8]);
+ uint8_t *row=room->active+12+i*24;const uint8_t enabled=row[11];row[11]&=0x7f;
+ gh_game_title_player *actor=NULL;gh_enemy_ems_set_call set={0};uint32_t pc=0,handle=0;
+ C(!gh_enemy_ems_set_002952d0(owner,&set,stamp,&actor,&pc)&&actor);
+ row[11]=enabled;
+ gh_enemy_ems_live live={0};
+ C(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&
+   live.enemy202&&live.model&&gh_enemy_entry_model_has_registered_resource(live.model));
+ gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
+ C(entry->request.entry_number==stamp&&entry->request.appearance==4&&gh_enemy_entry_has_exchange_item(entry));
+ gh_actor_motion *m=&enemy->motion.motion;
+ const gh_actor_motion original=*m;const gh_actor_motion *previous=live.model->motion_owner;
+ const float *rate=enemy->b.canonical_rate;
+ const gh_object_view r=entry->resource;
+ uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size);C(saved);memcpy(saved,p,actor->view.size);
+ uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player={0};
+ C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x548,0x640064);put(raw+0x15f4,0);
+ memcpy(player.alias_f0,(float[]){0,0,7},12);
+ gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
+ turn_release_probe release={0};
+ const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
+   .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
+ const gh_game_mt before=init->random;
+ for(unsigned side=0;side<2;side++){
+  memcpy(p,saved,actor->view.size);init->random=before;
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x11500);p[0x17c3]=(uint8_t)side;put(p+0x570,0xffff);
+  put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000400);put(p+0x16c4,0);put(p+0x16c0,0);
+  put(p+0x1734,0x3f800000);put(p+0x618,0x40800000);put(p+0x104,0);put(p+0x5a8,0x3f800000);
+  memcpy(p+0x16a0,player.alias_f0,12);
+  gh_actor_motion_call bind={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0x150),
+    word(r.bytes+0x158),0,10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  p[0x436]=1;p[0x1864]=1;put(p+0x3ac,0x10);put(p+0x430,0x42300000);
+  m->step_dt=m->sequence_window=1.5f;m->sequence_time=43.499996f;
+  memcpy(p+0x41c,&m->sequence_time,4);
+  for(unsigned bad=0;bad<5;bad++){
+   gh_enemy202_move end={.stage=10,.pending_ai_pc=0x21a538,.substate67_stage=166,.state71_exit=1};
+   if(bad==0)put(p+0x560,0x3e3);
+   if(bad==1)put(p+0x6ec,1);
+   if(bad==2)p[0x436]=0;
+   if(bad==3)m->original_call.release_previous=0;
+   int rc=gh_enemy202_move_00208be0(&end,enemy,&player,elf,elf_bytes);
+   if(bad<4)C(rc&&word(p+0x2f4)==0x11500&&end.frontier==(bad<2?0x21a538u:0x2705d8u));
+   else C(word(p+0x2f4)==0x8900);
+   C(!memcmp(&init->random,&before,sizeof(before)));
+   put(p+0x560,entry->exchange_item);put(p+0x6ec,0);p[0x436]=1;m->original_call.release_previous=1;
+  }
+  put(p+0x2f4,0x500);put(p+0x1734,0);p[0x1864]=0;
+  enemy->b.canonical_rate=NULL;
+  for(unsigned stale=0;stale<2;stale++){
+   gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x2130c8};
+   if(!stale)p[0x2f7]=1;else p[0x17c3]=2;
+   C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elf_bytes)&&reject.frontier==0x2130c8&&
+     !reject.substate67_motion.active&&!memcmp(&before,&init->random,sizeof(before)));
+   p[0x2f7]=0;p[0x17c3]=(uint8_t)side;
+  }
+  gh_enemy202_move walk={.stage=10,.pending_ai_pc=0x2130c8};
+  gh_game_mt expected=before;uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));
+  for(unsigned pass=0;pass<2;pass++){
+   C(gh_enemy202_move_00208be0(&walk,enemy,&player,elf,elf_bytes)&&walk.frontier==0x157c18&&
+     word(p+0x2f4)==0x10500&&m->motion.offset==word(r.bytes+0xb0)&&m->sequence_offset==word(r.bytes+0xb4)&&
+     word(p+0x5f4)==120+draw%60&&m->flags==2*side&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+ }
+ init->random=before;enemy->b.canonical_rate=rate;
+ memcpy(p,saved,actor->view.size);free(saved);*m=original;live.model->motion_owner=previous;
+}
+
 static void north_activation_packet(uint8_t *raw,gh_hitarea_object *take)
 {
  put(raw+0x2f4,0x10800);put(raw+0x15f4,16);raw[0x1684]=1;
