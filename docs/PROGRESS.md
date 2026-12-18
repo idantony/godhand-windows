@@ -5,6 +5,35 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r101-cards"></a>
+## R101 second keycard / R101 第二张钥匙卡
+
+Two Windows CPU replays on `5bce1db6` used identical inputs from New Game
+with no memory card and no continues. The first keycard entered the
+inventory at tick 59,526. The second carrier's landing triggered a demon
+spawn before the carrier left the roster. The card count changed during
+that overlap and stayed at two through the stop.
+
+| Tick / 步 | Observed change / 观测结果 | HP / 玩家生命 | Cards / 卡数 |
+| ---: | --- | ---: | ---: |
+| 62,729 | Carrier has 4 HP left / 持卡敌人剩 4 点生命 | 11 | 1 |
+| 62,732 | Carrier reaches zero HP / 持卡敌人生命归零 | 11 | 1 |
+| 62,746 | Player takes damage / 玩家受击 | 1 | 1 |
+| 62,767 | One 330 HP demon appears / 一只 330 点生命的恶魔登场 | 1 | 1 |
+| 62,793 | Second award and inventory change / 第二次拾卡，背包数量同步增加 | 1 | 2 |
+| 62,810 | Carrier leaves the roster / 持卡敌人退场 | 1 | 2 |
+| 62,886 | Unfinished retreat at `00217980` / 恶魔后撤逻辑尚未完成 | 1 | 2 |
+
+The same source passed 446 standard and 20 opt-in native tests. The main
+Windows executable and ten tools were built and checked. Gate use, rendering
+and audible output here, persistent save/load and later play remain unverified.
+
+两次 Windows CPU 回放都以相同操作从无记忆卡的新游戏开始，全程未续关。第 59,526 步
+拿到第一张卡。持卡敌人倒地后，恶魔先登场，玩家随后拿到第二张卡，最后持卡敌人才退场。
+直到停止，背包里一直有两张卡。同一版本通过 446 项常规测试与 20 项可选测试，
+并核对了 Windows 主程序和 10 个工具的构建结果。仍需验证开门、这段的画面与可听声音、
+存读档以及后续流程。
+
 <a id="r101-upper"></a>
 ## R101 upper room / R101 楼上区域
 
@@ -34,11 +63,10 @@ The latter still showed 29 HP with damage pending.
 10 个工具的构建结果。两次回放都没有续关，楼上两名逃跑的角色也计入场上人数。持卡敌人仍有
 148 点生命。第一条路线在第 62,208 步打中持卡敌人时停下。另一条在第
 62,224 步停在守卫攻击的扣血判定前，显示的 29 点生命尚未扣除本次伤害。
-还需验证取得第二张卡后的流程，以及这一段的实际画面、可听声音和存读档。
+当时还未拿到第二张卡。后续回放见[第二张钥匙卡](#r101-cards)。
 
-These checks cover native state and replay timing. Collecting the second
-keycard, rendering and listening through this segment, and saving and
-loading on this route remain open.
+These earlier checks covered native state and replay timing up to the
+carrier fight. The [next replay](#r101-cards) verifies the second pickup.
 
 <a id="twin-exit"></a>
 ## R103 twin fight and exit / R103 双首领战与出口

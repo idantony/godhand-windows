@@ -1263,6 +1263,14 @@ take another hit. A visible pickup can precede disposal. Recheck the
 inventory after the next grab, release and room transition. Bind the
 new group to its own placement records and the item selected at spawn.
 
+When a defeated actor spawns a replacement, record both handles across
+the overlap. Match the new actor's position, variant and flags to the
+submitted request. Check the decision's random draw and cooldown before
+and after a suspended retry. The original item can still be awarded while
+both actors are present. Check inventory again after the parent retires.
+If the replacement has multiple entry flags, follow each through its
+first shared movement callback and test a mismatched live flag.
+
 Before comparing runs, check that the diagnostic trace spans the entire
 comparison interval. Keep its extra updates outside the continuous run's
 evidence, even if they differ by only one or two frames.

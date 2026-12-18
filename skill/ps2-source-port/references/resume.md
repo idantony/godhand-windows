@@ -1,5 +1,17 @@
 # God Hand — active native source-port checkpoint
 
+## R101 second keycard, 2026-12-19
+
+Use `verify_upper_cards.py` in the private room-controls directory. Source
+5bce1db6, CPU build 4377, New Game replays 4378 and 4379, input 4373A.
+Confirm both inventory increments at 59526 and 62793. At 62732 stamp 7
+drops from 4 HP to zero. Its ABC landing requests a single EM20 child at
+62767 using dependency 221 and flags 02000000. The parent leaves at 62810.
+At 62886 the player has 1 HP and two cards. Follow the child's retreat
+at 217980, then the 213EA8 chase. Check the live spawn flags against the
+original request and the registered resource. Keep gate use, rendering,
+audio output and persistent save/load open.
+
 ## R101 first upper defeat, 2026-12-19
 
 Run `verify_r101_upper_defeat.py` in the private room-controls directory.
