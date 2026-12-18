@@ -208,6 +208,14 @@ int gh_enemy_entry_model_is_r101_ema3(const gh_actor_model *model)
     model->script.bytes==script.bytes&&model->script.size==script.size;
 }
 
+/* 28645C reads the item chosen by Init. Only the observed 3C8
+ * branch has the same direct attach and award as the opening room. */
+int gh_enemy_entry_r101_offer_owner(const gh_actor_model *model,uint32_t handle)
+{
+ return gh_enemy_entry_model_is_r101_ema3(model)&&model->root.size>=0x15c8&&
+    model->enemy_entry->handle==handle&&word(model->root.bytes,0x560)==0x3c8;
+}
+
 int gh_enemy_entry_is_released_formation(const gh_enemy_entry *entry)
 {
  if(!entry||!gh_enemy_entry_model_is_registered(&entry->initialize.model.model))return 0;

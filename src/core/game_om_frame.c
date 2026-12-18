@@ -1,6 +1,7 @@
 /* Readable original waiting-state Move for verified R100 OM classes.
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
+#include "game_enemy_entry.h"
 #include "game_om31a.h"
 #include "game_om_box_lottery.h"
 #ifdef GH_NATIVE_STARTUP_QA
@@ -2444,9 +2445,12 @@ static gh_object_step_status r101_item_move(gh_om_frame_state *s,const gh_boot_w
   const gh_om_init_state *init=s->object->initialization;
   gh_title_player_view owner={0};
   uint32_t pc=0;
-  if(room!=0x100||kind!=0x3c8||!init->item_attachment_owner||!s->runtime.resolve_actor||
+  const gh_actor_model *carrier=init->item_attachment_owner;
+  const int street=room==0x101&&gh_enemy_entry_r101_offer_owner(carrier,attached)&&
+     word(p+0x634)==10&&word(carrier->root.bytes+0x15c4)==s->object->handle;
+  if((room!=0x100&&!street)||kind!=0x3c8||!carrier||!s->runtime.resolve_actor||
      s->runtime.resolve_actor(s->runtime.context,attached,&owner,&pc)||
-     owner.bytes!=init->item_attachment_owner->root.bytes)
+     owner.bytes!=carrier->root.bytes)
    return fail(s,pc?pc:0x1c2378,f,GH_OBJSTEP_UNSUPPORTED);
  }
  if(p[0x2f6]==0){

@@ -97,6 +97,35 @@ static void registered_ema3_retire_fixture(gh_disc *disc,const gh_enemy_ems_bind
   const gh_object_view resource=source->resource;
   check_ema3_turn_cue(live.model,&resource,0x30200,elf,elf_bytes);
   check_ema3_turn_cue(live.model,&resource,0x50000,elf,elf_bytes);
+  {
+   uint8_t *p=actor->view.bytes;const uint32_t item=word(p+0x560);
+   put(p+0x560,0x3c8);
+   C(gh_enemy_entry_r101_offer_owner(live.model,handle)&&
+     !gh_enemy_entry_r101_offer_owner(live.model,handle+1));
+   p[0x1561]^=1;
+   C(!gh_enemy_entry_r101_offer_owner(live.model,handle));
+   p[0x1561]^=1;
+   /* A stale node link must not detach a different owner's reward. */
+   gh_room_pools *pools=live.model->pools;uint8_t bytes[0x690]={0};
+   gh_om_object offer={.runtime_created=1,.runtime_kind=0x3c8,.registered=1};
+   offer.view.bytes=bytes;offer.view.size=sizeof(bytes);
+   gh_om_factory factory={.objects=&offer,.count=1,.capacity=1,.bound=1,
+    .bindings={.pools=pools,.work=live.model->work}};
+   gh_om_init_state init={.object=&offer,.item_attachment_owner=live.model};
+   init.model=(gh_actor_model){.root=offer.view,.pools=pools,.native_identity=&init.model};
+   offer.initialization=&init;
+   C(!word(p+0x15c4)&&!gh_room_object_register(pools,&offer,&factory,GH_ROOM_OBJECT_OM,9,&offer.handle));
+   put(p+0x15c4,offer.handle);put(bytes+0x630,handle+1);put(bytes+0x634,10);
+   C(gh_enemy_detach_offer_001c2370(live.model,&pc)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     word(p+0x15c4)==offer.handle&&init.item_attachment_owner==live.model);
+   put(bytes+0x630,handle);
+   C(!gh_enemy_detach_offer_001c2370(live.model,&pc)&&!pc&&!word(p+0x15c4)&&
+     !word(bytes+0x630)&&!init.item_attachment_owner&&!bytes[0x660]&&
+     !gh_enemy_detach_offer_001c2370(live.model,&pc)&&!gh_room_object_unregister(pools,offer.handle,&factory));
+   put(p+0x560,0x3d0);
+   C(!gh_enemy_entry_r101_offer_owner(live.model,handle));
+   put(p+0x560,item);
+  }
   /* At 286274, EMA3 goes straight to E0. Pause before 5D and prove
    * retries validate the same placement without consuming an MT draw. */
   {

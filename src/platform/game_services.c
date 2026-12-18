@@ -8419,8 +8419,13 @@ static gh_actor_motion_status heavy_offer_item_0028645c(void *context,gh_om_box_
  const gh_title_player_view *actor=&owner->root;
  const gh_room_state *room=&s->room_state;
  const uint8_t *p=actor->bytes;
- if(s->b.work->room!=0x100||!p||actor->size<0x642||!actor->alias_f0||!handle||
-    actor->original_vtable214!=0x448ca0||(u32(p+0x640)&0xffffu)!=6||u32(p+0x560)!=0x3c8||
+ const unsigned stamp=p&&actor->size>=0x644?u32(p+0x640)&0xffffu:0xffffu;
+ const int opening=s->b.work->room==0x100&&stamp==6;
+ const int street=s->b.work->room==0x101&&owner->work==s->b.work&&
+    gh_enemy_entry_r101_offer_owner(owner,handle)&&u32(p+0x2f4)==0x90000&&
+    (u32(p+0x3ac)&1u)&&!u32(p+0x15c4);
+ if((!opening&&!street)||!actor->alias_f0||!handle||
+    actor->original_vtable214!=0x448ca0||u32(p+0x560)!=0x3c8||
     !room->active||room->size<12u||12u+24u*room->active[8]>room->size){
   *frontier=0x2923e8;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
@@ -8442,7 +8447,7 @@ static gh_actor_motion_status heavy_offer_item_0028645c(void *context,gh_om_box_
  }
  for(unsigned row=0;row<room->active[8];++row){
   uint8_t *placement=room->active+12u+24u*row;
-  if(placement[0x13]==6){placement[0x14]=1;break;}
+  if(placement[0x13]==stamp){placement[0x14]=1;break;}
  }
  *frontier=0;
  return GH_ACTOR_MOTION_OK;
