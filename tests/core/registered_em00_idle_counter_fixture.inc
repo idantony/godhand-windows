@@ -82,11 +82,11 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
  uint8_t hit[0x64];memcpy(hit,body->bytes,sizeof(hit));
  const uint32_t old_flags=word(p+0x15f4);
  entry->b.work->room=0x102;init->heat[0x10]=1;
- for(unsigned pose=0;pose<11;++pose)for(unsigned fault=0;fault<4;++fault){
-  const int triangle=pose==1,r105=pose>=8,grab=pose==10;
+ for(unsigned pose=0;pose<14;++pose)for(unsigned fault=0;fault<4;++fault){
+  const int triangle=pose==1,r105=pose>=8,grab=pose==10,attack=pose>=4&&pose<=10;
   memcpy(e,saved,entry->object.view.size);*m=bound;
   if(pose>=2){
-   static const unsigned rows[]={0x2d0,0x2d8,0x12c,0x1ac,0x150,0x19c,0x12c,0x19c,0x50c};
+   static const unsigned rows[]={0x2d0,0x2d8,0x12c,0x1ac,0x150,0x19c,0x12c,0x19c,0x50c,0x98,0x2d0,0x2d8};
    if(r105){
     entry->b.work->room=0x105;entry->request.entry_number=e[0x640]=0;
     entry->request.appearance=e[0x1650]=0;
@@ -94,21 +94,25 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
    }
    const uint8_t *front=entry->resource.bytes+rows[pose-2];
    bind=(gh_actor_motion_call){0};
-   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,pose>=4?10:2,0,1)&&
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,(attack||pose==11)?10:2,0,1)&&
          !gh_actor_motion_call_step_002a8578(&bind));
    memcpy(e+0x2f4,&(uint32_t){0x10001},4);memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
   }
   memcpy(body->bytes,hit,sizeof(hit));memcpy(p+0x15f4,&(uint32_t){fault==1?0:16},4);
   memcpy(e+0x548,&(uint32_t){0x004a004a},4);e[0x622]=0;e[0x17bf]=0;
-  if(pose>=4){
+  if(pose==11){
+   memcpy(e+0x2f4,&(uint32_t){0x10000},4);
+   memcpy(e+0x16d0,&(uint32_t){0x04200402},4);
+  }
+  if(attack){
    memcpy(e+0x2f4,&(uint32_t){grab?0x14b00:0x11500},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
    static const unsigned motion[]={0x194b40,0x1a98c0,0x19a500,0x1a8280,0x194b40,0x1a8280,0x23edc0};
    static const unsigned seq[]={0x195dc0,0x1ab340,0x19bcc0,0x1a9680,0x195dc0,0x1a9680,0x240c40};
    CHECK(m->motion.offset==motion[pose-4]&&m->sequence_offset==seq[pose-4]);
   }
-  float frame=grab?5:pose==9?13:pose==8?2:pose==7?15:pose>=4?0:4;
+  float frame=grab?5:pose==9?13:pose==8?2:pose==7?15:attack?0:pose>=12?9:4;
   memcpy(e+0x430,&frame,4);
-  const unsigned expected_flags=pose==6?0x880:pose==4||(pose>=7&&!grab)?0x800:0;
+  const unsigned expected_flags=pose==6?0x880:pose==4||(attack&&pose>=7&&!grab)?0x800:0;
   /* 19C frame 15 publishes CORE131 before the SEQ intervals. */
   close_sample_cue cue={.actor=m->b.model};
   const gh_motion_sound_consumer sound=m->b.sound;void *context=m->b.sound_context;
@@ -180,26 +184,37 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
  entry->b.work->room=0x102;
  /* A final Square on either short recoil clamps HP before 271810.
   * Validate power, reaction and the three impact draws on replay. */
- for(unsigned side=0;side<2;++side){
+ for(unsigned side=0;side<5;++side){
+  const int r105=side>=2,swing=side==4;
   memcpy(e,saved,entry->object.view.size);*m=bound;
-  entry->request.entry_number=e[0x640]=11;entry->request.appearance=e[0x1650]=5;
+  entry->b.work->room=r105?0x105:0x102;
+  entry->request.entry_number=e[0x640]=r105?0:11;entry->request.appearance=e[0x1650]=r105?0:5;
   memcpy(body->bytes,hit,sizeof(hit));memcpy(p+0x15f4,&(uint32_t){16},4);
-  const uint8_t *front=entry->resource.bytes+0x2d0+side*8;
+  const uint8_t *front=entry->resource.bytes+(swing?0x12c:0x2d0+(side&1u)*8);
   bind=(gh_actor_motion_call){0};
-  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,2,0,1)&&
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(front),word(front+4),0,swing?10:2,0,1)&&
         !gh_actor_motion_call_step_002a8578(&bind));
-  memcpy(e+0x2f4,&(uint32_t){0x10001},4);memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
-  const unsigned prior=side?2:2*power;
+  if(swing)memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+  memcpy(e+0x2f4,&(uint32_t){swing?0x11500:0x10001},4);memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
+  const unsigned prior=swing?5:side==2?1:side?2:2*power;
   memcpy(e+0x548,&(uint32_t){(prior<<16)|74},4);e[0x622]=0;e[0x17bf]=0;
-  memcpy(e+0x430,&(float){9},4);
-  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&!death_half(e+0x3ac));
-  memcpy(e+0x430,&(float){10},4);
+  memcpy(e+0x430,&(float){swing?4:9},4);
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==(swing?0x800:0));
+  memcpy(e+0x430,&(float){swing?5:10},4);
   gh_game_mt expected=init->random;gh_enemy202_hit_call call={0};
   const gh_actor_motion_status finish=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
   if(finish)fprintf(stderr,"Heat finish power%u side%u pc%X hp%u phase%u\n",power,side,pc,death_half(e+0x54a),call.phase);
   CHECK(!finish&&call.phase==5&&call.reacted&&
         word(e+0x2f4)==2&&!death_half(e+0x54a)&&word(e+0x17ac)==prior&&word(e+0x17b4)==power&&
         !memcmp(&expected,&init->random,sizeof(expected)));
+  if(r105){
+   memset(e+0x5b4,0,4);
+   m->original_call.candidate_offset+=4;
+   CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(e+0x5b4));
+   m->original_call.candidate_offset-=4;
+   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==10&&
+         !memcmp(&expected,&init->random,sizeof(expected)));
+  }
   call.phase=9;uint32_t draw;
   for(unsigned j=0;j<3;++j)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&

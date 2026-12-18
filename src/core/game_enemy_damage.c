@@ -2870,7 +2870,7 @@ int gh_enemy_em00_approach_counter_sample(const gh_enemy_actor *enemy,const uint
 static int em00_square_attack_sample(const gh_actor_motion *m,const uint8_t *p,int retained)
 {
  const unsigned flags=half(p+0x3ac);
- return word(p+0x2f4)==(retained?1u:0x11500u)&&word(p+0x16d0)==0x04200002u&&
+ return (retained||word(p+0x2f4)==0x11500u)&&word(p+0x16d0)==0x04200002u&&
     word(p+0x16d4)==0x08000400u&&!m->flags&&!(flags&~0x8c0u)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
     md0_attack_sample(m,p,0x11500u,0,flags);
@@ -2903,7 +2903,7 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
  const unsigned power=word(body->bytes+0x4c),program=half(body->bytes+0x44);
  const unsigned behavior=word(p+0x16d0),action=word(p+0x2f4);
  /* 208F34 still sees the issued swing after Take changes the state. */
- const int retained=!incoming&&action==1&&enemy->entry.b.work->room==0x105;
+ const int retained=!incoming&&(action==1||action==2)&&enemy->entry.b.work->room==0x105;
  const int attack=effect==7&&em00_square_attack_sample(m,p,retained);
  const int grab=effect==7&&(action==0x14b00u||retained)&&behavior==0x04200002u&&
     word(p+0x16d4)==0x08000400u&&md0_grab_windup(m,p);
@@ -2926,12 +2926,15 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
     const int recoil=behavior==0x04200002u&&
         (arena_motion_sample(m,p,0x2d0,2,0,0)||arena_motion_sample(m,p,0x2d8,2,0,0));
     if(!(((power==3||power==4)&&program==100)||(power==6&&program==10)))return 0;
-    /* Before 20A4CC, +17AC and +17B4 can still belong to the pulse.
-     * The same sampled swing must survive the debit and the CD00 test. */
-    if(incoming)return (attack||grab)&&hp>power*2&&hp<=half(p+0x548);
-    if(word(p+0x17b4)!=power)return 0;
-    if(action==2)return recoil&&!hp&&prior&&prior<=power*2&&prior<=half(p+0x548);
-    return ((idle&&action==0x10000u)||(recoil&&action==0x10001u)||attack||grab)&&hp&&prior==hp+power*2;
+    /* Before 20A4CC the ledger belongs to the pulse or preceding
+     * punch. Retain the same idle, flinch, swing or grab sample after
+     * 20BB80 replaces the action and skips the live rolls on zero HP. */
+    const int passive=(idle&&action==0x10000u)||(recoil&&action==0x10001u);
+    const int sampled=passive||attack||grab||(retained&&(idle||recoil));
+    if(incoming)return sampled&&hp&&hp<=half(p+0x548);
+    if(word(p+0x17b4)!=power||!prior||prior>half(p+0x548))return 0;
+    if(action==2)return (recoil||sampled)&&!hp&&prior<=power*2;
+    return sampled&&(hp?prior==hp+power*2:!retained&&prior<=power*2);
  }
  if(effect!=0x12||power!=12||program!=10)return 0;
  /* 20A524 replaces the pre-lethal HP with zero on a grounded
@@ -8997,7 +9000,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int rank_two_square=rank==2&&((dependency==0x200&&occurrence==0)||
             (dependency==0x202&&occurrence==4));
         const int registered_square_lethal=(rank==1||rank_two_square)&&effect==7&&source==player&&ordinary_square_sequence(p)&&
-            registered_default_contact_owner(enemy,p,effect)&&
+            (heated_swing||registered_default_contact_owner(enemy,p,effect))&&
             gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model);
         /* 20A7B8 skips mode-1 pressure at rank two. SEQ10 clears the
          * 20B528/20B960 masks, so the lethal flip joins 20BB9C directly.
@@ -9603,6 +9606,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
     const int balcony_square=effect==7&&gh_enemy_balcony_strike_post(enemy,amplified_source);
     const int r105_square=effect==7&&((word(p+0x2f4)==1u&&enemy->entry.b.work->room==0x105&&
         registered_heat_square_post(enemy,amplified_source)&&em00_heat_contact(enemy,p,7))||
+        (word(p+0x2f4)==2u&&enemy->entry.b.work->room==0x105&&em00_heat_contact(enemy,p,7))||
         r105_combo_square(enemy,p,body,amplified_source,R105_DAMAGE)||
         r105_expired_counter_take(enemy,p,body,amplified_source,1));
     if (!isfinite(timer) || (!catapult && !grenade && !shockwave && !r104_punch && !r105_square && !balcony_square && !body_collateral &&
