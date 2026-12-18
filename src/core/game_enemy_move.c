@@ -10860,6 +10860,8 @@ static int bound_pursuit_sidestep(const gh_enemy202_move *s)
         (bound_recovery_row(s,0x66c)||bound_recovery_row(s,0x674));
 }
 
+static int registered_unarmed_guard_exit(const gh_enemy202_move *,const uint8_t *);
+
 static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,int bound)
 {
     const int arena=arena_unarmed_pair_owner(s,p,1);
@@ -10867,14 +10869,19 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
         const uint32_t mode=word(p+0x16c4);
         if(arena){
             if(s->runtime.entry->resource.file_extent<0x6f4)return 0;
-        }else if((mode!=2&&(mode||word(p+0x564)!=0x203))||!registered_pursuit_owner(s,p,mode))return 0;
+        }else if((mode!=2&&(mode>1||word(p+0x564)!=0x203))||!registered_pursuit_owner(s,p,mode))return 0;
         /* 21FCAC, approach and front recoil can all reach 18.
          * Once 223470 starts releasing the old SEQ its C1 is gone. */
         if(!bound&&!s->substate67_motion.active){
             const int approach=(mode==0||mode==2)&&completed_registered_motion_call(s,0,10,0)&&
                 bound_recovery_row(s,mode?0x648:0x674);
-            const int sidestep=!arena&&mode==2&&bound_pursuit_sidestep(s);
-            if(!approach&&!sidestep&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
+            /* 223470 reads the rank and side, not the patrol mode. 262AA8
+             * can dispatch it directly from either sidestep or the end of
+             * the empty-handed 7C4 guard before the new C1 is issued. */
+            const int md1=!arena&&word(p+0x564)==0x203&&positive_hp(p);
+            const int sidestep=!arena&&(mode==2||md1)&&bound_pursuit_sidestep(s);
+            const int guard=md1&&registered_unarmed_guard_exit(s,p);
+            if(!approach&&!sidestep&&!guard&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
         }
     }
     const gh_actor_motion *motion=s->runtime.motion;
@@ -10912,8 +10919,9 @@ static int registered_unarmed_guard_exit(const gh_enemy202_move *s,const uint8_t
 {
     const gh_actor_motion *m=s->runtime.motion;
     /* 23B39C counts down 600 independently of the looping 7C4. */
+    const unsigned mode=word(p+0x16c4);
     return !half(p+0x3ac)&&number(word(p+0x173c))<=0&&number(word(p+0x600))<=0&&
-        positive_hp(p)&&(registered_md1_walk_owner(s,p,0)||unarmed_md4_counter_owner(s,p))&&
+        positive_hp(p)&&((mode<=1&&registered_md1_walk_owner(s,p,mode))||unarmed_md4_counter_owner(s,p))&&
         completed_registered_motion_call(s,0,3,0)&&bound_recovery_row(s,0x7c4)&&
         m->sequence_time>=0&&m->sequence_time<m->motion.frames&&!memcmp(p+0x41c,&m->sequence_time,4);
 }

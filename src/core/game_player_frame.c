@@ -1478,7 +1478,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     * the unarmed pursuit actors use profile 15 before the grab. */
    const int pursuit_capture=unarmed&&source->size>=0x1882&&unarmed->work==b->work&&unarmed->enemy_entry->b.init==b->init&&
      (dependency==0x202||dependency==0x203)&&unarmed->enemy_entry->request.dependency_kind==dependency&&
-     w(source->bytes+0x16c4)==2;
+     (w(source->bytes+0x16c4)==2||(dependency==0x203&&w(source->bytes+0x16c4)<=1));
    const int capture_take=(arena_em03_owner||pursuit_capture)&&s->pending_damage_kind==0x4a&&
      source->size>=0x1882&&w(source->bytes+0x2f4)==0x00011800&&w(source->bytes+0x1870)==15&&
      !w(source->bytes+0x1874)&&w(source->bytes+0x1878)==0x4a&&w(source->bytes+0x187c)==UINT32_MAX&&
@@ -1846,7 +1846,9 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      ((s->pending_damage_kind==0x3e&&(dependency==0x200||dependency==0x202||dependency==0x203)&&
        unarmed->enemy_entry->request.dependency_kind==dependency)||
       (s->pending_damage_kind==0x3f&&dependency==0x227&&
-       gh_effect_registered_r101_em27_short_owner(unarmed,source)))&&
+       (gh_effect_registered_r101_em27_short_owner(unarmed,source)||
+        (gh_enemy_entry_model_is_r105_em27(unarmed)&&source==&unarmed->enemy_entry->object.view&&
+         gh_enemy_entry_has_exchange_item(unarmed->enemy_entry)))))&&
      override_bank==UINT32_MAX&&!cue&&w(take+0x60)==3&&
      take_power>0&&take_power<=INT32_MAX&&
      half(take+0x46)==s->pending_damage_kind&&residual==take_power/4u&&

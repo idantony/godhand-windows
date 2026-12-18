@@ -271,8 +271,11 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
  C(e->initialize.model.occurrence==(e->request.dependency_kind==0x203?1u:4u));
  gh_game_mt_seed_0030f2b0(&e->b.init->random,11);
  const gh_game_mt expected=e->b.init->random;
- for(unsigned side=0;side<2;side++){
-  const unsigned row=0x66c+side*8;
+ const unsigned trials=e->request.dependency_kind==0x203?6u:2u;
+ for(unsigned trial=0;trial<trials;trial++){
+  const int guard=trial>=4;
+  const unsigned side=trial<2?trial:0,mode=trial<2?2:(trial&1u);
+  const unsigned row=guard?0x7c4:0x66c+side*8;
   memcpy(p,baseline,GH_EM202_BYTES);
   landing_release_probe release={.actor=&model->root};
   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=model,.work=e->b.work,
@@ -281,12 +284,20 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
   gh_actor_motion_call step={0};
   word_at(p+0x570,7);word_at(p+0x574,2);
   C(!gh_actor_motion_call_open_parameters_002a8578(&step,m,&m->b,read_word(r+row),read_word(r+row+4),
-    0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&step));
-  word_at(p+0x2f4,0x1800);word_at(p+0x16c4,2);word_at(p+0x548,0x004a004a);
+    0,guard?3:10,0,1)&&!gh_actor_motion_call_step_002a8578(&step));
+  if(guard){
+   m->sequence_time=15;
+   word_at(p+0x41c,0x41700000);word_at(p+0x430,0x41800000);
+   word_at(p+0x600,0);word_at(p+0x173c,0);word_at(p+0x3ac,0);
+  }
+  word_at(p+0x2f4,0x1800);word_at(p+0x16c4,mode);word_at(p+0x548,0x004a004a);
   word_at(p+0x16d0,0x04200002);word_at(p+0x16d4,0x08000000);p[0x17c3]=(uint8_t)side;
   word_at(p+0x570,7);word_at(p+0x574,2);
   release=(landing_release_probe){.actor=&model->root,.reject=1};
-  for(unsigned bad=0;bad<3;bad++){
+  for(unsigned bad=0;bad<(guard?6u:3u);bad++){
+   if(bad==3)word_at(p+0x600,0x3f800000);
+   if(bad==4)word_at(p+0x173c,0x3f800000);
+   if(bad==5)word_at(p+0x41c,0x41800000);
    if(!bad)m->original_call.candidate_offset++;
    if(bad==1)m->b.borrowed_resource_handle=1;
    if(bad==2)enemy->timers.room_weapon_handle=7;
@@ -295,6 +306,7 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
    C(denied.frontier==0x223470&&!release.attempts&&!memcmp(&expected,&e->b.init->random,sizeof(expected)));
    m->original_call.candidate_offset=m->sequence_offset;m->b.borrowed_resource_handle=0;
    enemy->timers.room_weapon_handle=0;
+   if(guard){word_at(p+0x600,0);word_at(p+0x173c,0);word_at(p+0x41c,0x41700000);}
   }
   if(side){
    C(!gh_actor_motion_parameters_supported(&m->b,read_word(r+0x6e8),read_word(r+0x648),0,3,2));
