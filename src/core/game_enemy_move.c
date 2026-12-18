@@ -13958,6 +13958,7 @@ static int em00_wave_counter_sample(const gh_enemy202_move *s,const uint8_t *p,u
        s->runtime.entry->b.work->room==0x103)
         return gh_enemy_em00_attack_counter_sample(s->enemy,p);
     if(s->runtime.entry->b.work->room!=0x101)return 0;
+    if(s->runtime.entry->request.appearance==6&&gh_enemy_em00_attack_counter_sample(s->enemy,p))return 1;
     /* 20D398 can replace the unarmed 23C340 6B motion with 7000.
      * Its five rows have no SEQ intervals and exclude weapon row 3E4. */
     if(word(p+0x16d0)==0x04008000u&&word(p+0x16d4)==0x08000000u&&

@@ -2006,6 +2006,32 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    put(p+0x17ac,13);C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));put(p+0x17ac,2);
    m->original_call.candidate_offset++;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
   }
+  /* 20D398 refunds the raw Take during several 21A538 swings. The
+   * original actor still owns the sampled low-rank sequence at 23E784. */
+  static const unsigned refund[][3]={{0x12c,11,0x840},{0x18c,8,0x800},{0x19c,6,0x800}};
+  for(unsigned i=0;i<sizeof(refund)/sizeof(*refund);i++){
+   const unsigned clip=refund[i][0];
+   memcpy(p,saved,actor->view.size);put(p+0x2f4,0x11500);put(p+0x548,14u<<16|74u);
+   put(p+0x16d0,0x24200002);put(p+0x16d4,0x08000000);p[0x17c3]=0;
+   turn_release_probe release={0};
+   *m=(gh_actor_motion){.bound=1,.complete=1,.b={.model=live.model,.work=work,.resource=r.bytes,
+     .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release}};
+   live.model->motion_owner=m;
+   gh_actor_motion_call bind={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+clip),word(r.bytes+clip+4),
+     0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+   const float time=(float)refund[i][1];
+   put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);memcpy(p+0x430,&time,4);
+   int ended=0;
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+     m->sequence_time==time&&(word(p+0x3ac)&65535)==refund[i][2]);
+   put(p+0x2f4,0x7000);put(p+0x17ac,14);put(p+0x17b4,12);
+   C(gh_enemy_em00_attack_counter_sample(enemy,p));
+   p[0x3ad]^=8;C(!gh_enemy_em00_attack_counter_sample(enemy,p));p[0x3ad]^=8;
+   p[0x17ac]++;C(!gh_enemy_em00_attack_counter_sample(enemy,p));p[0x17ac]--;
+   p[0x17c3]=1;C(!gh_enemy_em00_attack_counter_sample(enemy,p));p[0x17c3]=0;
+   m->original_call.candidate_offset++;C(!gh_enemy_em00_attack_counter_sample(enemy,p));
+  }
   /* The same 230F20 leader takes Give12 on both sides of SEQ100.
    * A second contact during 253DE8 uses the already bound 5E0. */
   for(unsigned trial=0;trial<3;trial++){

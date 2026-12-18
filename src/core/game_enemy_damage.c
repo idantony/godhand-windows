@@ -2688,10 +2688,13 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
         !(flags&~0x810u)&&registered_363_swing_sample(&enemy->entry,m,p);
  }
  const int delayed=m->b.work->room==0x105&&enemy->entry.request.entry_number;
- return (arena||m->b.work->room==0x105||m->b.work->room==0x102)&&
+ /* 20D398 restores Give12 during a side-arena swing. Pursuit keeps
+  * 16D0:20000000 and the issued MD0 pair until 23E784 opens C1. */
+ const int side=!arena&&!word(p+0x6ec)&&side_pursuit_sample_owner(m,p);
+ return (arena||side||m->b.work->room==0x105||m->b.work->room==0x102)&&
     word(p+0x2f4)==0x7000&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
-    word(p+0x16d0)==(delayed?0x24200102u:0x04200002u)&&
+    (side||word(p+0x16d0)==(delayed?0x24200102u:0x04200002u))&&
     word(p+0x16d4)==0x08000000u&&!(flags&~0x8d0u)&&!p[0x436]&&owned_reaction_invocation(enemy)&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
     m->step_dt>0&&isfinite(m->step_dt)&&number(p+0x430)==m->sequence_time+m->step_dt&&
