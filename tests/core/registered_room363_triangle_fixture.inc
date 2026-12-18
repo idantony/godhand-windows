@@ -557,6 +557,53 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
     CHECK(!gh_actor_motion_registered_card_air(&actual->b));
    }
   }
+  /* The next 138 swing takes the lethal hit before SEQ100.
+   * The room's direct 3C3 stays tied to this actor's death cursor. */
+  {
+   *actual=idle_source;memcpy(e,saved_source,bytes);memcpy(body->bytes,published,sizeof(published));
+   memcpy(e+0x2f4,&(uint32_t){0x11600},4);e[0x17c3]=0;
+   memcpy(e+0x16d0,&(uint32_t){0x04200802},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+   memcpy(e+0x16ec,&(uint32_t){120},4);memset(e+0x16e8,0,4);
+   memset(e+0x54c,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
+   memcpy(e+0x54a,&(uint16_t){10},2);memcpy(e+0x17ac,&(uint32_t){10},4);
+   memcpy(e+0x17b4,&(uint32_t){12},4);
+   gh_actor_motion_call issue={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&issue,actual,&actual->b,
+     word(resource.bytes+0x138),word(resource.bytes+0x13c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&issue));
+   memcpy(e+0x430,&(float){4},4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
+   int ended=0;
+   CHECK(!gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+      !ended&&death_half(e+0x3ac)==0x8c0);
+   gh_enemy202_hit_call hit={0};
+   const gh_game_mt expected=init->random;
+   for(unsigned bad=0;bad<5;bad++){
+    if(!bad)actual->original_call.candidate_offset++;
+    if(bad==1)enemy->timers.room_weapon_drop_stage=1;
+    if(bad==2)e[0x560]^=1;
+    if(bad==3)e[0x17ac]^=1;
+    if(bad==4)e[0x16ec]=0;
+    CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc)&&pc==0x20a178&&
+      !hit.phase&&death_half(e+0x54a)==10&&!memcmp(&expected,&init->random,sizeof(expected)));
+    if(!bad)actual->original_call.candidate_offset--;
+    if(bad==1)enemy->timers.room_weapon_drop_stage=0;
+    if(bad==2)e[0x560]^=1;
+    if(bad==3)e[0x17ac]^=1;
+    if(bad==4)e[0x16ec]=120;
+   }
+   status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc);
+   CHECK(!status&&!pc&&hit.phase==5&&hit.reacted&&!death_half(e+0x54a)&&
+      word(e+0x17ac)==10&&word(e+0x17b4)==12&&word(e+0x2f4)==0x701&&
+      !memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(e+0x2f4,&(uint32_t){0x202},4);memcpy(e+0x16d4,&(uint32_t){0x08000002},4);
+   gh_enemy202_move fade={.enemy=enemy,.runtime={.entry=&enemy->entry},.stage=8,.dispatch_pc=0x25e600,
+     .pending_ai_pc=0x25f1f0,.death_fade_phase=16,.death_item=0x3c3};
+   CHECK(gh_enemy202_move_has_selected_currency_drop(&fade,enemy,0x3c3));
+   enemy->timers.room_weapon_handle=held;
+   CHECK(!gh_enemy202_move_has_selected_currency_drop(&fade,enemy,0x3c3));
+   enemy->timers.room_weapon_handle=0;
+   e[0x560]^=1;
+   CHECK(!gh_enemy202_move_has_selected_currency_drop(&fade,enemy,0x3c3));
+  }
   /* 20B630 tests the saved HP, even if 28FB88 just clamped 11 to
    * zero. 227 uses the low bit. Replaying either arm consumes one draw. */
   for(unsigned refund=0;refund<2;refund++){

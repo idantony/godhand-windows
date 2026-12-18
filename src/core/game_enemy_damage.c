@@ -8454,7 +8454,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x17ac)<=half(p+0x548)&&street_card_owner(&enemy->entry.initialize.model.model)&&
         registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p);
     const int dead_kick=triangle&&dependency==0x227&&!half(p+0x54a)&&
-        (balcony_strike||(((rank==2&&gh_enemy_em27_unarmed_exchange(enemy))||
+        (balcony_strike||((((rank==2||rank==3)&&gh_enemy_em27_unarmed_exchange(enemy))||
          ((rank==1||r105_second_rank)&&gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model)))&&
          registered_player_ledger(enemy,body,player)&&gh_enemy_em27_triangle_take(enemy,p)));
     /* 25ED00 keeps the zero-HP Take body until the fade. 20A524
@@ -8517,7 +8517,18 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_em27_unarmed_exchange(enemy)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
         gh_enemy_em27_triangle_take(enemy,p)&&registered_card_fall_interval(enemy,p)&&
         (call->phase>=3||registered_card_triangle_sample(enemy,p,CARD_INCOMING));
-    const int card_triangle=released_fall_kick||(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
+    /* 255CE0 can finish with the restored HP still in 17AC.
+     * A new Give12 may land during the next 21FF40 wind-up. */
+    const int released_finish=triangle&&dependency==0x227&&rank==3&&!body->state->heat[0x10]&&
+        word(p+0x2f4)==0x11600&&half(p+0x3ac)==0x8c0&&word(p+0x16d4)==0x08000400u&&
+        word(p+0x17ac)&&word(p+0x17ac)<=12&&word(p+0x17b4)==12&&
+        half(p+0x54a)==(call->phase<3?word(p+0x17ac):0)&&
+        (word(p+0x16d0)&0x800u)&&card_behavior(p,0x04200002u)&&
+        p[0x17b8]==2&&!p[0x622]&&p[0x17c3]<=1&&enemy->motion.motion.flags==2u*p[0x17c3]&&
+        gh_enemy_em27_unarmed_exchange(enemy)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
+        gh_enemy_em27_triangle_take(enemy,p)&&owned_reaction_invocation(enemy)&&
+        md0_attack_sample(&enemy->motion.motion,p,0x11600,0,0x8c0);
+    const int card_triangle=released_finish||released_fall_kick||(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
         (rank==2||(rank==3&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x71600||
          word(p+0x2f4)==0x10500||word(p+0x2f4)==0x14700||word(p+0x2f4)==0x51600||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01||
          word(p+0x2f4)==0x10101)))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
@@ -8562,6 +8573,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (balcony_strike||released_fall_kick||((rank==3||rank==5)&&!body->state->heat[0x10]&&
          street_exchange_owner(&enemy->entry.initialize.model.model)&&p[0x17b8]==2))&&
         registered_card_fall_interval(enemy,p);
+    const int finish_card_kick=exchange_fall||exchange_rise||released_finish;
     if(card_triangle&&call->phase<5){
         const unsigned power=(half(p+0x3ac)&0x100u)?24u:12u;
         const unsigned damage=power*(body->state->heat[0x10]?2u:1u);
@@ -8571,9 +8583,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         if((!call->phase&&power==24&&half(p+0x17ca))||!(number(p+0x1734)<=0)||
            !(number(p+0x1740)<=0)||(!(number(p+0x17cc)<=0)&&!stun_kick&&!exchange_rise&&!r105_stunned_fall(enemy,p))||
            !isfinite(number(p+0x760))||
-           !isfinite(number(p+0x5a8))||(call->phase<3?(!exchange_fall&&!exchange_rise&&half(p+0x54a)<=damage):
+           !isfinite(number(p+0x5a8))||(call->phase<3?(!finish_card_kick&&half(p+0x54a)<=damage):
              ((!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+damage)&&
-              !((exchange_fall||exchange_rise)&&!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=damage))||
+              !(finish_card_kick&&!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=damage))||
              word(p+0x17b4)!=power))
             return stop(frontier,0x20a178);
     }
@@ -9511,7 +9523,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
         /* 20BB80 checks the clamped HP before the three counter probes.
          * A second kick on 2E0/2E8 can finish the target during recoil. */
-        const int lethal_em27=(r105_square&&p[0x17bd]==2&&word(p+0x2f4)==0x10f01&&
+        const int lethal_em27=released_finish||(r105_square&&p[0x17bd]==2&&word(p+0x2f4)==0x10f01&&
              word(p+0x17ac)&&word(p+0x17ac)<=word(p+0x17b4)&&word(p+0x17b4)==word(body->bytes+0x4c))||
             ((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||
             (balcony_strike&&triangle&&p[0x17bd]==2&&

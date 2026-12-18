@@ -270,7 +270,7 @@ int gh_om_runtime_item_resource(const gh_om_object *o)
 int gh_om_runtime_pickup_supported(int16_t room,uint16_t kind)
 {
  /* The two currency sizes share a constructor. Track pickup coverage separately. */
- if(kind==0x3c3)return room==0x101||room==0x103||room==0x105;
+ if(kind==0x3c3)return (room>=0x101&&room<=0x103)||room==0x105;
  if(kind==0x3c4)return (room>=0x100&&room<=0x103)||room==0x105;
  return gh_om_item_factory_class(kind)||
         ((room==0x100||room==0x102||room==0x105)&&kind==0x3d8)||

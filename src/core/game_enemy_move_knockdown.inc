@@ -403,7 +403,10 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
           /* 2090C4 clears 16EC on death and retains behavior bit 800. */
           (lethal&&word(p+0x16d0)==0x04200802&&!word(p+0x16ec))||
           (word(p+0x16d0)==0x04200882&&word(p+0x16ec)&&word(p+0x16ec)<=150))&&
-         ((bound_recovery_row(s,0x358)&&completed_registered_motion_call(s,0,10,2u*mirror)&&
+         ((lethal&&before&&half(p+0x3ac)==0x8c0&&number(word(p+0x17cc))<=0&&
+           bound_recovery_row(s,0x138)&&completed_registered_motion_call(s,0,10,2u*mirror)&&
+           completed_interval_sample(s->runtime.motion,p,8))||
+          (bound_recovery_row(s,0x358)&&completed_registered_motion_call(s,0,10,2u*mirror)&&
            half(p+0x3ac)==0x208&&completed_interval_sample(s->runtime.motion,p,2))||
           (number(word(p+0x17cc))>0&&bound_recovery_row(s,0x5f0)&&
            completed_registered_motion_call(s,0,3,2u*mirror)&&completed_interval_sample(s->runtime.motion,p,0))))||

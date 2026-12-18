@@ -224,7 +224,8 @@ static int exchanged_authored_currency(const gh_enemy_actor *enemy)
  return p&&e->object.view.size>=0x16d8&&word(p+0x2f4)==0x0202&&
     e->exchange_item==0x3c3&&gh_enemy_entry_has_exchange_item(e)&&
     word(p+0x564)==0x227&&!half(p+0x54a)&&(word(p+0x16d4)&0x101002u)==2&&
-    ((half(p+0x640)==2&&gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model))||
+    (gh_enemy_em27_unarmed_exchange(enemy)||
+     (half(p+0x640)==2&&gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model))||
      gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model));
 }
 
