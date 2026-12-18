@@ -68,8 +68,16 @@ static gh_scene_step_status gh_roulette_r103_command7(const gh_enemy_ems_live *l
  if(!handle&&!gh_rc7_word(player->bytes+0x640)){*pc=0;return GH_SCENE_STEP_OK;}
  const gh_title_player_view *target=gh_roulette_r103_owner(live,work,init,handle);
  if(!target||!slot||slot->known!=1||slot->view!=target||slot->expected_guest_token!=handle||
-    gh_rc7_word(player->bytes+0x640)!=handle||live->enemy202->entry.request.entry_number<2||
-    (gh_rc7_word(target->bytes+0x2fe)&0xffffu)!=0x204||target->original_vtable214!=0x4479c8)
+    gh_rc7_word(player->bytes+0x640)!=handle||!target->bytes||target->size<0x168c||
+    (gh_rc7_word(target->bytes+0x2fe)&0xffffu)!=0x204||target->original_vtable214!=0x4479c8||
+    gh_rc7_word(target->bytes+0x214)!=target->original_vtable214)
+  return GH_SCENE_STEP_UNSUPPORTED;
+ /* 125FF0 only changes the range for 260, 264, 265 and 26A.
+  * The two registered EM14/15 actors use the ordinary 49 test. */
+ const gh_enemy_request *request=&live->enemy202->entry.request;
+ if(request->entry_number<2&&
+    (gh_rc7_word(target->bytes+0x564)!=request->dependency_kind||
+     (gh_rc7_word(target->bytes+0x640)&0xffffu)!=request->entry_number))
   return GH_SCENE_STEP_UNSUPPORTED;
  fenv_t env;if(feholdexcept(&env))return GH_SCENE_STEP_UNSUPPORTED;
  if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_SCENE_STEP_UNSUPPORTED;}

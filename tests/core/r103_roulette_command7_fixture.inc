@@ -1,10 +1,10 @@
 #include "../../src/platform/roulette_r103_command7.h"
-/* Real registered non-boss owner; controlled axis-aligned numeric inputs. */
+/* Exercise both registered bosses and a regular fighter on the same XZ boundary. */
 static int check_r103_roulette_command7(gh_enemy_ems *owner,gh_game_init_state *init,
- gh_boot_work *work,const uint8_t *elf,size_t elf_size)
+ gh_boot_work *work,const uint8_t *elf,size_t elf_size,unsigned stamp)
 {
  gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
- CHECK(!gh_enemy_manager_get_00290868(init,2,&actor)&&actor&&
+ CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
   !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live));
  CHECK(live.enemy202&&gh_roulette_r103_owner(&live,work,init,handle)==&actor->view);
  const size_t size=actor->view.size;uint8_t *saved=malloc(size),*before=malloc(size);CHECK(saved&&before);
@@ -14,7 +14,7 @@ static int check_r103_roulette_command7(gh_enemy_ems *owner,gh_game_init_state *
  gh_player_tail_target_slot slot={.known=1,.view=&actor->view,.expected_guest_token=handle};
  const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
  uint8_t expected_player[GH_TITLE_PLAYER_BYTES],*expected_target=malloc(size);CHECK(expected_target);
- for(unsigned trial=0;trial<18;++trial){
+ for(unsigned trial=0;trial<(stamp<2?21u:19u);++trial){
   memcpy(actor->view.bytes,saved,size);memset(raw,0,sizeof(raw));
   CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
   memcpy(raw+0x2fe,&(uint16_t){0x100},2);
@@ -38,6 +38,9 @@ static int check_r103_roulette_command7(gh_enemy_ems *owner,gh_game_init_state *
   if(trial==15){token=0;memset(raw+0x640,0,4);}
   if(trial==16)memcpy(raw+0x640,&(uint32_t){handle+1},4);
   if(trial==17)memcpy(raw+0x2f4,&(uint32_t){0x00012b01},4);
+  if(trial==18)actor->view.bytes[0x214]^=1;
+  if(trial==19)actor->view.bytes[0x564]^=1;
+  if(trial==20)actor->view.bytes[0x640]^=1;
   uint8_t snapshot[GH_TITLE_PLAYER_BYTES];memcpy(snapshot,raw,sizeof(snapshot));memcpy(before,actor->view.bytes,size);
   const int mode=trial<4?modes[trial]:FE_TONEAREST;
   CHECK(!fesetround(mode)&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));
@@ -58,6 +61,7 @@ static int check_r103_roulette_command7(gh_enemy_ems *owner,gh_game_init_state *
    if(trial==15)CHECK(!memcmp(before,actor->view.bytes,size));
   }else{
    CHECK(status&&!memcmp(snapshot,raw,sizeof(raw)));
+   if(trial>=18)CHECK(pc==0x125f38&&!memcmp(before,actor->view.bytes,size));
    if(trial==11)CHECK(pc==0x12ac28);if(trial==12)CHECK(pc==0x12b928);
    if(trial>=11&&trial<=13){
     memset(raw+0x698,0,4);memset(raw+0x6a0,0,4);
@@ -67,17 +71,12 @@ static int check_r103_roulette_command7(gh_enemy_ems *owner,gh_game_init_state *
    }
   }
  }
- gh_game_title_player *boss=NULL;gh_enemy_ems_live boss_live={0};uint32_t boss_handle;
- CHECK(!gh_enemy_manager_get_00290868(init,0,&boss)&&boss&&
-  !gh_enemy_ems_handle_for_actor(owner,boss,&boss_handle)&&!gh_enemy_ems_live_at(owner,boss_handle,&boss_live));
- memcpy(raw+0x2f4,&(uint32_t){0x00012b00},4);memcpy(raw+0x640,&boss_handle,4);
- gh_player_tail_target_slot boss_slot={.known=1,.view=&boss->view,.expected_guest_token=boss_handle};
- CHECK(gh_roulette_r103_command7(&boss_live,work,init,boss_handle,&player.view,&boss_slot,elf,elf_size,&pc)&&pc==0x125f38);
+ memcpy(actor->view.bytes,saved,size);
  /* No target selection or room widening is inferred from a command token. */
  const uint16_t room=work->room;work->room=0x102;
  CHECK(gh_roulette_r103_command7(&live,work,init,handle,&player.view,&slot,elf,elf_size,&pc)&&pc==0x125f38);
  work->room=room;
  memcpy(actor->view.bytes,saved,size);free(saved);free(before);free(expected_target);
- puts("PASS R103 command7 actual registered non-boss: original XZ49 gate, unchanged Y, SDK-facing +VU-bearing local(-.14,0,1.34), retained voice, fourFEnv and strict owner/aux/numeric/retry guards");
+ printf("PASS R103 command7 registered stamp %u: original XZ49 gate, unchanged Y, SDK-facing +VU-bearing local(-.14,0,1.34), retained voice, fourFEnv and strict owner/aux/numeric/retry guards\n",stamp);
  return 0;
 }

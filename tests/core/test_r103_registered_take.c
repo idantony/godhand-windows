@@ -1334,7 +1334,7 @@ int main(int argc,char **argv)
     CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,4,10,40,0x42,0,0xf5,0x3fc00000,60,80));
     for(unsigned i=4;i<=5;i++)CHECK(!check_r103_md2_mirror(owner,init,elf,elf_size,i,disc));
     CHECK(!check_r103_ground_charge(owner,init));
-    CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size));
+    for(unsigned i=0;i<3;i++)CHECK(!check_r103_roulette_command7(owner,init,&work,elf,elf_size,i));
     CHECK(!check_r103_effect19_take(disc,owner,&bindings.actor,elf,elf_size));
     for(unsigned i=2;i<=7;i++)CHECK(!check_r103_melee_followup(owner,init,i));
     for(unsigned i=2;i<=3;i++)CHECK(!check_r103_md0_guard_retake(owner,init,i));
