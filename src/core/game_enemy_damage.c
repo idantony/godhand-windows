@@ -2540,6 +2540,12 @@ static int exchanged_counter_sample(const gh_enemy_actor *enemy,const uint8_t *p
   * approach, even though 7000 replaced its action. */
  if(balcony&&word(p+0x16d0)==0x04200002u&&status==0x08000000u&&!flags&&
     (arena_motion_sample(m,p,0x98,10,0,0)||default_6c_sample(m,p)||em27_stride_sample(m,p,0,1)))return 1;
+ /* At samples 60..62 of 6B8, bit 400 joins 8C0 before 100
+  * turns on. 20D398 can refund Give12 after the attack bit has
+  * cleared. Require that exact issued 6B8/6C0 interval. */
+ if(balcony&&flags==0xcc0&&status==0x08000000u&&m->motion.frames==176&&
+    m->sequence_time>=60&&m->sequence_time<63)
+    return arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,flags);
  /* 20D398 can preempt 21A538, including the six-interval 6B8/6C0. */
  if(balcony)return m->blend_frames==10&&!(flags&~0x8d0u)&&(status&~0x400u)==0x08000000u&&
     (md0_attack_sample(m,p,0x11500,0,flags)||md0_attack_sample(m,p,0x11600,0,flags)||balcony_grab_interrupt(m,p));

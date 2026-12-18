@@ -46,16 +46,16 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
         !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
     p[0x2f6]=1;
     memcpy(p+0x430,&(float){stagger?3.0f:guard&&low_rank?2.0f:idle&&low_rank<3?0.0f:idle||step||turn?2.0f:grab&&low_rank?42.0f:
-        low_rank==4?18.0f:low_rank&&!finish?76.0f:recoil?44.0f:guard?(square?14.0f:2.0f):
+        swing&&low_rank?60.0f:low_rank==4?18.0f:low_rank&&!finish?76.0f:recoil?44.0f:guard?(square?14.0f:2.0f):
         finish?2.0f:leap?12.0f:grab?21.0f:swing?91.0f:32.4f},4);
     memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-        (word(p+0x3ac)&0xffff)==(rising?0x208:guard?0xc0:low_rank==4?0x9c1:low_rank?0:recoil?0x10:finish?0:leap?0x820:grab?0x900:swing?0xdc2:0x9c1));
+        (word(p+0x3ac)&0xffff)==(rising?0x208:guard?0xc0:swing&&low_rank?0xcc0:low_rank==4?0x9c1:low_rank?0:recoil?0x10:finish?0:leap?0x820:grab?0x900:swing?0xdc2:0x9c1));
     memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
     memset(p+0x54c,0,4);memset(p+0x17cc,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
     memcpy(p+0x16d0,&(uint32_t){guard?0x04202402:stagger?0x04200082:idle||step?0x04200402:(low_rank&&low_rank!=4)||recoil||grab||leap||finish?0x04200002:0x04300002},4);
-    memcpy(p+0x16d4,&(uint32_t){turn?0x08000001:(grab&&!low_rank)||swing?0x08000400:0x08000000},4);
+    memcpy(p+0x16d4,&(uint32_t){turn?0x08000001:(grab||swing)&&!low_rank?0x08000400:0x08000000},4);
     p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;
     p[0x17bb]=1;p[0x17bf]=3;p[0x17c1]=0;
     memcpy(p+0x760,&(uint32_t){1026756608},4);memcpy(p+0x104,&(uint32_t){3222190866u},4);
@@ -153,6 +153,16 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
             word(p+0x17ac)==hp&&word(p+0x17b4)==12&&(word(p+0x548)>>16)==(low_rank==3?310:322)&&
             word(p+0x16e8)==(finish&&low_rank==3?0u:20u)&&!memcmp(&expected,&init->random,sizeof(expected)));
         CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&word(p+0x2f4)==action);
+        if(swing){
+            CHECK(gh_enemy_em27_counter_sample(enemy,p));
+            m->original_call.release_previous=0;
+            CHECK(!gh_enemy_em27_counter_sample(enemy,p));m->original_call.release_previous=1;
+            p[0x3ad]^=4;
+            CHECK(!gh_enemy_em27_counter_sample(enemy,p));p[0x3ad]^=4;
+            m->original_call.candidate_offset+=4;
+            CHECK(!gh_enemy_em27_counter_sample(enemy,p));m->original_call.candidate_offset-=4;
+            CHECK(gh_enemy_em27_counter_sample(enemy,p));
+        }
     }else if(guard||recoil){
         uint32_t reset;
         if(guard&&low_rank)delay=0x41000000u;
@@ -226,6 +236,7 @@ static int balcony_contact_case(gh_enemy_ems *owner,gh_game_init_state *init,gh_
 static int balcony_contact(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_title_player *actor,
     unsigned mirror,unsigned row,unsigned variant,unsigned square)
 {
+    if(row==0x6b8)CHECK(!balcony_contact_case(owner,init,actor,mirror,row,variant,square,1));
     if(!mirror&&!variant&&row==0x138){
         CHECK(!balcony_contact_case(owner,init,actor,0,0x98,0,0,1));
         CHECK(!balcony_contact_case(owner,init,actor,0,0x98,0,0,2));
