@@ -1,5 +1,51 @@
 # God Hand — active native source-port checkpoint
 
+## R101 keycard after the twins and northern stairs, 2026-12-19
+
+In room-controls replay the four private verifiers in order. These runs
+start from New Game without a memory card. Each checks the ordinary CPU
+binary, controls and the 92 scheduled audio waits. They do not establish
+device playback, graphics or the second key.
+
+- `verify_r101_approach.py` checks branch 4070, cpu4061 on bbd44722.
+  After 4046E use F335.R26.F135.T180. The 200 G credit is at 58002.
+  Gene enters the lower room at 58105 and heals from 53 to 83 at 58234.
+- `verify_r101_first_card.py` checks branch 4078 on the same build.
+  Extend with L56.F25.T114.G30.T542.G30.T223.G30.N540. G alternates
+  fresh face-button presses and a rightward stick sample. Check
+  test_grab_encoding.py against the historical controller recording.
+  Stamp 9 takes 16 hits. The three grab escapes enter 117600 at 58586,
+  59159 and 59412. At 59443 its HP reaches zero. The 3E3 award and
+  inventory change from zero to one both occur at 59526. The carrier
+  leaves at 59543. At 59959 Gene has 83 HP, 2300 G and one card.
+- `verify_r101_sidestep.py` compares 4085 to 4092. Native4089, source4091
+  and cpu4091 on e209195c check both directions with mirroring. Stamp 21
+  joins 18, 19 and 20 at 60480. Its registered MD0 sidestep advances at
+  60572 and becomes an attack at 60594. A separate turn stops at 60771.
+- `verify_r101_north_turn.py` compares 4092 to 4101 and 4102. Native4098,
+  source4100 and cpu4100 on f439441d cover the turn, including a sound
+  retry and two selector calls. The lower path matches 194976 actor
+  records through 60770, finishes the turn and reaches 60860 with 53 HP.
+  Keep hr4096C for the stairs. It matches the approach through 60571.
+  At 60794 Gene has 83 HP at (-2.22, 4.97, -51.81). The next 262AA8
+  comes from 21A538, stamp 19, stage 169, dependency 203. The private
+  sample is 69C+4, 137 frames, five intervals, sample 127. Also compare
+  hr4096A, which reaches the same selector on a different attack.
+
+Continue from hr4096C in home4093 for short tests. Replay branch 4102
+from scratch after any source changes. Avoid changing the 92 audio waits.
+The input from 55796 is
+
+`F30.T119.P18.T105.V27.T159.N96.R44.F124.J16.T389.F42.T236.R80.F188.T224.F335.R26.F135.T180.L56.F25.T114.G30.T542.G30.T223.G30.N540.R10.F126.L14.F41.L15.F169.R16.F153.R10.F65.L12.F116.R15.F124.R15.F110`
+
+An alternate approach, hr4082C, hits the separate OM308 break at 18AA60.
+That branch remains open. The recorded early street path is below.
+
+The cold rebuild now also runs compact_cpu_archives.py on older proof
+binaries. The first pass verified 383 receipts and retained their paths.
+Use test_compact_cpu_archives.py and test-maintain-godhand-builds.py
+before changing the filters.
+
 ## R101 four street defeats and two recovery routes, 2026-12-19
 
 In room-controls verify the no-card boots in order. Inspect

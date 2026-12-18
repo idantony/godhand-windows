@@ -1,5 +1,18 @@
 # Replay verification
 
+## Separate repeated calls to the same combat selector
+
+Group failures by the actor, calling action, stage, clip and sequence,
+not just the guest address. A turn can ask for an attack while moving,
+on its last sample and after the state has already reset. Check both
+directions, mirroring and each call site with the same registered model.
+Test a mismatched row or blend before retrying. Include any pending sound
+in the final sample. Verify that a retry does not replay the cue.
+
+For grabs, compare individual pressed and released samples to an earlier
+recording. Check the escape state, damage to the carrier, the drop,
+the inventory delta and the carrier's removal at their own ticks.
+
 ## Verify drops through the benefit and its sound
 
 When a break or pickup can pause, keep independent evidence for the
@@ -69,6 +82,12 @@ Check live reads, final bytes, hash and allocated size after flushing.
 Rotate shared build outputs between jobs under the same locks as the
 builders. Preserve inputs, saves and manifests. Verify a cold rebuild
 before archiving its predecessor. Skip the rotation during source edits.
+
+Treat a binary pinned by a replay receipt as evidence. For in-place
+NTFS compression, require a matching successful build report and file
+digest. Skip recent files, links, sparse files and reparse points. Check
+the file identity, length, modification time and digest after compression.
+Report the change in allocated bytes separately from volume free space.
 
 For a host with several drives, verify the actual scratch directory,
 compiler caches and child process temp paths. Check the free space of the
