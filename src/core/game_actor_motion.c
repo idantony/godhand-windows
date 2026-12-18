@@ -367,7 +367,7 @@ int gh_actor_motion_registered_card_air(const gh_actor_motion_bindings *b)
  const gh_enemy_entry *e=b->model->enemy_entry;
  if(b->work!=e->b.work||b->resource!=e->resource.bytes||
     b->resource_bytes!=e->resource.file_extent||b->resource_bytes<0x5e8||
-    (!gh_enemy_em27_knockdown_owner(b->model)&&!gh_registered_em27_room363(b->model,NULL)))return 0;
+    (!gh_enemy_em27_knockdown_owner(b->model)&&!gh_registered_em27_room_air(b->model)))return 0;
  const uint8_t *p=b->model->root.bytes;
  return half(p+0x2f4)==0x0901&&p[0x2f6]<=3&&!p[0x2f7]&&p[0x17c3]<=1&&
     (int16_t)half(p+0x54a)>0&&

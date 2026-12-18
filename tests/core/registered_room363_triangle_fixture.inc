@@ -1,4 +1,5 @@
 #include "game_om382.h"
+#include "game_actor_motion_card_air.h"
 /* R102 stamp3: original 0200 factory -> registered MD0/0200.
  * Pose/HP are explicit component inputs; Give/Take comes from real collision. */
 #include "registered_room363_drop_fixture.inc"
@@ -506,6 +507,55 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
    CHECK(!status&&!hit.reacted&&hit.phase==5&&word(e+0x2f4)==0x7000&&
      death_half(e+0x54a)==167&&word(e+0x17ac)==167&&word(e+0x17b4)==12&&
      word(e+0x16e8)==20&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  /* 20DA18 tests the saved HP after the clamp. The amplified
+   * swing has already dropped the weapon before this second Take. */
+  for(unsigned refund=0;refund<2;refund++){
+   *actual=idle_source;memcpy(e,saved_source,bytes);memcpy(body->bytes,published,sizeof(published));
+   e[0x17c3]=0;
+   gh_actor_motion_call issue={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&issue,actual,&actual->b,
+     word(resource.bytes+0x5e0),word(resource.bytes+0x5e4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&issue));
+   memcpy(e+0x2f4,&(uint32_t){0x10701},4);
+   memcpy(e+0x16d0,&(uint32_t){0x04201002},4);memcpy(e+0x16d4,&(uint32_t){0x08000000},4);
+   memset(e+0x16e8,0,8);memset(e+0x54c,0,4);memset(e+0x17cc,0,4);memset(e+0x17ca,0,2);
+   memcpy(e+0x54a,&(uint16_t){10},2);memcpy(e+0x17ac,&(uint32_t){34},4);memcpy(e+0x17b4,&(uint32_t){24},4);
+   memcpy(e+0x430,&(float){2},4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
+   int ended=0;
+   CHECK(!gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+     !ended&&death_half(e+0x3ac)==4);
+   gh_game_mt expected;
+   for(unsigned seed=1;;seed++){
+    CHECK(seed<1024);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+    uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    if((!(draw&3u))==refund)break;
+   }
+   const gh_game_mt original=init->random;
+   gh_enemy202_hit_call hit={0};
+   for(unsigned bad=0;bad<4;bad++){
+    if(!bad)actual->original_call.candidate_offset++;
+    if(bad==1)enemy->timers.room_weapon_drop_stage=1;
+    if(bad==2)e[0x560]^=1;
+    if(bad==3)e[0x17ac]^=1;
+    CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc)&&pc==0x20a178&&
+      !hit.phase&&death_half(e+0x54a)==10&&!memcmp(&original,&init->random,sizeof(original)));
+    if(!bad)actual->original_call.candidate_offset--;
+    if(bad==1)enemy->timers.room_weapon_drop_stage=0;
+    if(bad==2)e[0x560]^=1;
+    if(bad==3)e[0x17ac]^=1;
+   }
+   status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc);
+   fprintf(stderr,"released fall refund%u status%u pc%X phase%u hp%u state%X MT%u/%u\n",
+     refund,status,pc,hit.phase,death_half(e+0x54a),word(e+0x2f4),init->random.index,expected.index);
+   CHECK(!status&&!pc&&hit.phase==5&&hit.reacted==!refund&&death_half(e+0x54a)==10*refund&&
+     word(e+0x17ac)==10&&word(e+0x17b4)==12&&word(e+0x2f4)==(refund?0x901:0x10701)&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   if(refund){
+    memcpy(e+0x16d0,&(uint32_t){0x04200002},4);
+    CHECK(gh_enemy_em27_fall_recovery_post(enemy,&player->view)&&gh_actor_motion_registered_card_air(&actual->b));
+    e[0x560]^=1;
+    CHECK(!gh_actor_motion_registered_card_air(&actual->b));
+   }
   }
   /* 20B630 tests the saved HP, even if 28FB88 just clamped 11 to
    * zero. 227 uses the low bit. Replaying either arm consumes one draw. */

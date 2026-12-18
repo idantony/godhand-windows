@@ -8510,7 +8510,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x2f4),word(p+0x16d0),word(p+0x16d4));
     const int east_exchange=rank==3&&dependency==0x227&&p[0x17bd]==2&&
         r102_exchange_approach(enemy,p,body,player);
-    const int card_triangle=(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
+    /* 26B1E8 consumed the typed handle during the amplified knockdown.
+     * The following Give12 still lands on the same MD0 falling row. */
+    const int released_fall_kick=triangle&&dependency==0x227&&rank==3&&!body->state->heat[0x10]&&
+        word(p+0x2f4)==0x10701u&&half(p+0x3ac)==4&&p[0x17b8]==2&&
+        gh_enemy_em27_unarmed_exchange(enemy)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
+        gh_enemy_em27_triangle_take(enemy,p)&&registered_card_fall_interval(enemy,p)&&
+        (call->phase>=3||registered_card_triangle_sample(enemy,p,CARD_INCOMING));
+    const int card_triangle=released_fall_kick||(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
         (rank==2||(rank==3&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x71600||
          word(p+0x2f4)==0x10500||word(p+0x2f4)==0x14700||word(p+0x2f4)==0x51600||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01||
          word(p+0x2f4)==0x10101)))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
@@ -8552,7 +8559,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20DA18 rolls against saved HP even when Give12 clamped the
      * current HP to zero. Both EM04 exchanges use selector two. */
     const int exchange_fall=card_triangle&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==4&&
-        (balcony_strike||((rank==3||rank==5)&&!body->state->heat[0x10]&&
+        (balcony_strike||released_fall_kick||((rank==3||rank==5)&&!body->state->heat[0x10]&&
          street_exchange_owner(&enemy->entry.initialize.model.model)&&p[0x17b8]==2))&&
         registered_card_fall_interval(enemy,p);
     if(card_triangle&&call->phase<5){
@@ -8697,7 +8704,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * or recoil still owns the Take across both sound requests. */
     const int falling_pressure=r105_second_rank&&!body->state->heat[0x10]&&
         half(p+0x3ac)==4&&r105_stunned_fall(enemy,p)&&registered_card_fall_interval(enemy,p);
-    const int card_pressure=card_triangle&&(falling_pressure||attached_exchange_kick(enemy,p)||((rank==3||rank==5)&&
+    const int card_pressure=card_triangle&&(released_fall_kick||falling_pressure||attached_exchange_kick(enemy,p)||((rank==3||rank==5)&&
         street_exchange_owner(&enemy->entry.initialize.model.model)));
     const unsigned card_loss=(half(p+0x3ac)&0x100u?24u:12u)*(body->state->heat[0x10]?2u:1u);
     const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||

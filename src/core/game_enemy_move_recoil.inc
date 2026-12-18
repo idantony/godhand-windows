@@ -1230,6 +1230,7 @@ static int arena_twin_air_owner(const gh_enemy202_move *s,const uint8_t *p)
 static int card_air_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     const int armed=registered_exchanged_pickup_owner(s,p)&&r102_armed_em27(s->enemy,p);
+    if(!armed&&s->runtime.entry->b.work->room==0x102&&!gh_enemy_em27_unarmed_exchange(s->enemy))return 0;
     if((!armed&&!registered_unarmed16_owner(s,p)&&!registered_balcony_unarmed(s,p))||
        invalid_registered_motion_witness(s)||!same_wait_resource(s,s->runtime.entry)||
        s->enemy->timers.held||(!armed&&s->enemy->timers.room_weapon_handle)||

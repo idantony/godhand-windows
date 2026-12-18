@@ -260,6 +260,25 @@ static inline const gh_om_object *gh_registered_em27_room363(const gh_actor_mode
 {
  return gh_registered_em27_room363_mode(parent,requested,8);
 }
+/* 20DA18 can select the same 2558E4 clip immediately after
+ * 26B1E8. The actor and its local bank survive the detached OM.
+ * A child which still names this parent must pass the held check. */
+static inline int gh_registered_em27_room_air(const gh_actor_model *parent)
+{
+ if(gh_registered_em27_room363(parent,NULL))return 1;
+ if(!parent||!parent->work||parent->work->room!=0x102||
+    !gh_registered_exchanged_pickup_owner(parent->enemy_entry,parent->motion_owner)||
+    !gh_enemy_entry_has_exchange_item(parent->enemy_entry))return 0;
+ const gh_room_pools *pools=parent->pools;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object)continue;
+  const gh_om_object *o=binding->object;
+  if(o->runtime_kind==0x363&&o->initialization&&o->initialization->model.external_parent==parent)return 0;
+ }
+ return 1;
+}
 /* 26E588 sets the return-home destination and mode6. The previously
  * acquired room object stays attached while the actor turns or walks. */
 static inline const gh_om_object *gh_registered_em27_home363(const gh_actor_model *parent,
