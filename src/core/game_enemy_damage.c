@@ -1779,15 +1779,25 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
  if(!e->b.work||e->b.work->room!=0x105||!registered_player_take_mode(enemy,body,player,0x202,heat)||
     (heat&&(!(word(player->bytes+0x15f4)&0x10u)||p[0x622]||!registered_em27_contact_owner(enemy,p)))||
     !square_combo_packet(body)||!gh_enemy_entry_has_exchange_item(e)||word(p+0x6ec)||
-    !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!(number(p+0x17cc)<=0)||
+    !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||!isfinite(number(p+0x17cc))||
     p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
+ const int stunned=number(p+0x17cc)>0;
  const int amplified=(half(p+0x3ac)&0x100u)!=0;
  const unsigned power=word(body->bytes+0x4c)*(1u+amplified),hp=half(p+0x54a);
  const unsigned loss=power*(1u+heat);
  if(stage!=R105_INCOMING){
-    if(word(p+0x2f4)!=(amplified?0x101u:1u)||!hp||word(p+0x17b4)!=power||
+    if(word(p+0x2f4)!=((stunned||amplified)?0x101u:1u)||!hp||word(p+0x17b4)!=power||
        !gh_enemy_front_combo_debit(e,word(p+0x17ac),hp,power,0))return 0;
  }else if(word(p+0x2f4)==1||word(p+0x2f4)==0x101||hp<=loss)return 0;
+ /* 20BD7C selects the strong reaction for stun, but only SEQ100
+  * doubles power. The previous 2580B8 clip survives until Move. */
+ if(stunned){
+    const gh_actor_motion *m=&enemy->motion.motion;
+    return !heat&&!p[0x622]&&(stage!=R105_INCOMING||word(p+0x2f4)==0x10f01u)&&
+       word(p+0x16d0)==0x04200082u&&word(p+0x16d4)==0x08000000u&&
+       owned_reaction_invocation_flags(enemy,2)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+       arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0);
+ }
  return r105_interrupted_sample(enemy,stage!=R105_MOVE);
 }
 
@@ -1797,8 +1807,8 @@ int gh_enemy_r105_strong_square_post(const gh_enemy_actor *enemy,const gh_title_
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
- return word(p+0x2f4)==0x101&&word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
-    r105_combo_square(enemy,p,&enemy->hitareas.units[0],player,R105_MOVE);
+ return word(p+0x2f4)==0x101&&word(p+0x16d0)==(number(p+0x17cc)>0?0x04200082u:0x04200002u)&&
+    word(p+0x16d4)==0x08000000u&&r105_combo_square(enemy,p,&enemy->hitareas.units[0],player,R105_MOVE);
 }
 
 /* 21FD50 uses 138/13C below rank five. The 114120 contact replaces

@@ -920,7 +920,10 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
 {
  const uint32_t power=word(p+0x17b4);
  if(half(p+0x2f4)!=0x101||p[0x2f6]>1||p[0x2f7]||!positive_hp(p)||
-    (power!=6&&power!=8&&power!=12&&power!=24)||!gh_enemy_front_combo_debit(
+    (power!=6&&power!=8&&power!=12&&power!=24&&
+      !((power==3||power==4)&&word(p+0x564)==0x227&&s->runtime.entry&&
+        gh_enemy_entry_model_is_r105_em27(&s->runtime.entry->initialize.model.model)&&
+        number(word(p+0x17cc))>0&&word(p+0x16d0)==0x04200082))||!gh_enemy_front_combo_debit(
         s->runtime.entry,word(p+0x17ac),half(p+0x54a),power,p[0x2f6])||
     !s->enemy||s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
     invalid_registered_motion_witness(s))return 0;
@@ -947,6 +950,13 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
 static int card_front_stun_hit(const gh_enemy202_move *s,const uint8_t *p)
 {
  const unsigned power=word(p+0x17b4);
+ if((power==3||power==4||power==6)&&s->enemy&&s->runtime.entry==&s->enemy->entry&&
+    s->runtime.motion==&s->enemy->motion.motion&&
+    gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&
+    gh_enemy_entry_has_exchange_item(s->runtime.entry)&&
+    (half(p+0x2f4)==0x101||(word(p+0x2f4)==0xf01&&(bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8)))))
+    return word(p+0x17ac)==half(p+0x54a)+power&&word(p+0x17ac)<=half(p+0x548)&&
+       (word(p+0x16d0)&0x80u);
  if(power==5&&s->enemy&&s->runtime.entry==&s->enemy->entry&&
     s->runtime.motion==&s->enemy->motion.motion&&s->runtime.entry->b.work->room==0x101&&
     gh_enemy_entry_model_is_placed_em27(s->runtime.motion->b.model)&&gh_enemy_entry_has_exchange_item(s->runtime.entry))
@@ -1219,7 +1229,7 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const int boss_triangle=arena_boss&&triangle;
     /* 43DFE0 enters 24DBEC directly for the exchanged actor. A zero
      * variant keeps the room pickup and skips the weapon-drop draw. */
-    const int linked_front=triangle&&((word(p+0x17b4)==5&&card_front_stun_hit(s,p))||
+    const int linked_front=triangle&&((word(p+0x17b4)<=6&&card_front_stun_hit(s,p))||
         (heated_kick_loss(p)&&registered_north_exchange(s,p))||
         (word(p+0x17b4)==12&&!p[0x2f7]&&
         (r102_armed_em27(s->enemy,p)||gh_enemy_em27_unarmed_exchange(s->enemy))&&
@@ -1389,7 +1399,7 @@ resume_drop:
             }
             if(linked_front&&(word(p+0x17b4)==12||word(p+0x17b4)==24||
                card_front_stun_hit(s,p))&&((int32_t)word(p+0x5b4)>=200||
-               (word(p+0x17b4)==5&&number(word(p+0x17cc))>0))){
+               (word(p+0x17b4)<=6&&number(word(p+0x17cc))>0))){
                 if(!registered_em27_stun_owner(s,p))return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
                 s->wait_resource=owner->resource.source;
             }

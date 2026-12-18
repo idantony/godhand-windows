@@ -224,6 +224,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(recoil&&frame==55)sample=(interrupted){0x10101,186,198,12,4};
  if(row==0x138&&counter)sample=(interrupted){0x11600,219,231,12,29};
  if(stunned)sample=early_stun?(interrupted){0x10101,181,193,12,29}:(interrupted){0x10f01,219,231,12,29};
+ const int stun_punch=row==0x5f0&&!triangle;
+ if(stun_punch)sample=(interrupted){0x10f01,21,24,3,power==3?0:power==4?4:10};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  if(lethal_recoil)sample=mirror?(interrupted){0x10101,4,16,12,29}:(interrupted){0x10101,12,24,12,29};
  const int short_flinch=(hot_combo||expiry)&&(row==0x2d0||row==0x2d8);
@@ -2462,14 +2464,15 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    result,pc,hit.phase,word(a+0x2f4),word(a+0x548)>>16,word(a+0x17ac),word(a+0x17b4));
  const int critical=(flags[frame]&0x100u)!=0;
  const unsigned actual=power*(critical?2:1);
- C(!result&&hit.phase==5&&word(a+0x2f4)==(critical?0x101u:1u)&&(word(a+0x548)>>16)==hp-actual&&
+ const int strong=stun_punch||critical;
+ C(!result&&hit.phase==5&&word(a+0x2f4)==(strong?0x101u:1u)&&(word(a+0x548)>>16)==hp-actual&&
    word(a+0x17ac)==hp&&word(a+0x17b4)==actual);
  C(word(a+0x560)==expected_item&&gh_enemy_entry_has_exchange_item(&enemy->entry));
  const gh_game_mt after=b->entry.init->random;
  if(rank==2){
   /* 20CD60 and 20D210 both exit before drawing on SEQ100. */
   gh_game_mt miss=before;uint32_t draw;
-  if(!critical)C(!gh_game_mt_next_0030f348(&miss,&draw)&&!gh_game_mt_next_0030f348(&miss,&draw));
+  if(!strong)C(!gh_game_mt_next_0030f348(&miss,&draw)&&!gh_game_mt_next_0030f348(&miss,&draw));
   C(word(a+0x16e8)==(dim?0u:5u)&&!memcmp(&miss,&after,sizeof(miss)));
  }
  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&(word(a+0x548)>>16)==hp-actual&&
@@ -2481,7 +2484,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  put(a+0x17ac,hp);put(a+0x17b4,power==3?4:3);
  C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(a+0x5b4));
  put(a+0x17b4,actual);
- C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(critical?30u:10u)&&word(a+0x5b8)==0x42b40000);
+ C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(stun_punch?0u:critical?30u:10u)&&(stun_punch||word(a+0x5b8)==0x42b40000));
  hit.phase=9;
  m->sequence_offset+=4;
  C(gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&pc==(critical?0x271cf8:0x271810)&&hit.phase==9);
@@ -2547,19 +2550,20 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    moved,move.frontier,word(a+0x2f4),move.state1_phase,move.reaction_resource_offset,
    sound.calls,move.substate67_motion.complete);
  C(moved&&move.frontier==0x2cba48&&move.state1_phase==8&&sound.calls==1&&
-   move.reaction_resource_offset==(critical?0x2e0+(roll&1)*8:((roll&1)?0x2d0:0x2d8))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   move.reaction_resource_offset==(strong?0x2e0+(roll&1)*8:((roll&1)?0x2d0:0x2d8))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes)&&move.frontier==0x2cba48&&sound.calls==2&&
    !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
  sound.pause=0;
  const int resumed=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elfBytes);
- if(critical){
+ if(strong){
   uint32_t delay,short_wait;
   C(!gh_game_mt_next_0030f348(&expected,&delay)&&!gh_game_mt_next_0030f348(&expected,&short_wait));
   if(move.frontier!=0x26ef60)fprintf(stderr,"R105 hit strong move pc%X phase%u state%X\n",move.frontier,move.state1_phase,word(a+0x2f4));
   C(resumed&&move.frontier==0x26ef60&&word(a+0x2f4)==0x10101&&word(a+0x430)==0x3f800000&&
     m->original_call.blend_frames==2&&m->original_call.release_previous&&
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
-  puts("PASS R105 EM27 SEQ100 Square reaches the strong front clip and resumes the voice once");
+  if(stun_punch)C(!(word(a+0x568)&0xffff)&&word(a+0x17cc)==0x42ea0000);
+  puts("PASS R105 EM27 strong front clip resumes the voice once");
   goto release_contact;
  }
  /* With no opacity service the fixture stops after the sampled frame. */
