@@ -343,9 +343,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    enemy->entry.request.dependency_kind==0x200&&enemy->entry.request.dependency_flags==1&&
    !enemy->entry.request.appearance&&word(a+0x560)==expected_item&&
    gh_enemy_entry_has_exchange_item(&enemy->entry)&&enemy->hitareas.created[0]);
- if(stamp==2&&contact.row==0x50c&&contact.frame==4&&contact.power==12)
+ if(stamp==2&&contact.row==0x50c&&contact.frame==4&&contact.power==12){
   C(!verify_registered_unarmed_take(owner,b,elf,elfBytes,stamp,2,40,0x3f,
      UINT32_MAX,0,0x3fc00000,60,80));
+  C(!verify_registered_unarmed_take(owner,b,elf,elfBytes,stamp,2,30,0x3e,
+     UINT32_MAX,0,0x3fc00000,45,85));
+ }
  gh_title_player_view player;
  uint8_t *pl=calloc(1,GH_TITLE_PLAYER_BYTES);
  C(pl&&!gh_title_player_construct_00107e40(pl,GH_TITLE_PLAYER_BYTES,&player));

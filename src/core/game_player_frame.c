@@ -1838,16 +1838,17 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 231144 publishes EM00's profile-2 Give3E through the same 260B30
     * as EM02/EM03. At 1099E0 only the committed power selects the split.
     * The registered unarmed source may already have changed actions. */
-   /* The R101 card carrier exchanges MD0 for EM27 at entry. Give3F
-    * shares 1099E0's split with Give3E, then uses its own reaction
-    * table after the HP update. Authenticate the actual EMS owner. */
+   /* The R105 card carrier also publishes 231144's Give3E after
+    * exchanging MD0 for EM27. The HP split uses the scaled Take power.
+    * Preserve the separate Give3F reaction after the HP update. */
    const int ordinary_unarmed_fall=unarmed&&unarmed->work==b->work&&
      unarmed->enemy_entry->b.init==b->init&&
      ((s->pending_damage_kind==0x3e&&(dependency==0x200||dependency==0x202||dependency==0x203)&&
        unarmed->enemy_entry->request.dependency_kind==dependency)||
-      (s->pending_damage_kind==0x3f&&dependency==0x227&&
-       (gh_effect_registered_r101_em27_short_owner(unarmed,source)||
-        (gh_enemy_entry_model_is_r105_em27(unarmed)&&source==&unarmed->enemy_entry->object.view&&
+      (dependency==0x227&&
+       ((s->pending_damage_kind==0x3f&&gh_effect_registered_r101_em27_short_owner(unarmed,source))||
+        ((s->pending_damage_kind==0x3e||s->pending_damage_kind==0x3f)&&
+         gh_enemy_entry_model_is_r105_em27(unarmed)&&source==&unarmed->enemy_entry->object.view&&
          gh_enemy_entry_has_exchange_item(unarmed->enemy_entry)))))&&
      override_bank==UINT32_MAX&&!cue&&w(take+0x60)==3&&
      take_power>0&&take_power<=INT32_MAX&&
