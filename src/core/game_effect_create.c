@@ -1029,7 +1029,7 @@ static int16_t em00_escape_effect_room(const gh_title_player_view *actor)
 
 static int em0a_timed_index(unsigned index)
 {
- return index==0x20||index==0x22||index==0x24;
+ return index==0x20||index==0x22||index==0x24||index==0x26;
 }
 
 static int em0a_attack_index(unsigned index)
@@ -1041,7 +1041,7 @@ static int em0a_attack_index(unsigned index)
  * sweep also has the part 10 pair and two independent emitters. */
 static unsigned em0a_melee_rows(unsigned member)
 {
- return member==0x1d?6u:(member==0x1e||member==0x22)?2u:(member==0x20||member==0x24)?4u:0;
+ return (member==0x1d||member==0x26)?6u:(member==0x1e||member==0x22)?2u:(member==0x20||member==0x24)?4u:0;
 }
 
 static unsigned em0a_attack_effect_count(int16_t room,unsigned index)
@@ -1057,9 +1057,9 @@ static int em0a_attack_effect_row(const uint8_t *row,unsigned index)
  if(row[0x128]||row[0x136])return 0;
  const unsigned part=row[0xbe],type=row[0x133];
  const uint32_t flags=w(row),flags4=w(row+4);
- if(index==0x1d&&!part&&!type)
+ if((index==0x1d||index==0x26)&&!part&&!type)
   return (flags==0x1efee010u&&flags4==0x00800000u)||(flags==0x1efe8010u&&flags4==0x00c00000u);
- return (part==16||((index==0x1d||index==0x20||index==0x24)&&part==10))&&flags4==0x00c00000u&&
+ return (part==16||((index==0x1d||index==0x20||index==0x24||index==0x26)&&part==10))&&flags4==0x00c00000u&&
         ((type==9&&flags==0x1e3e8010u)||(type==0x12&&flags==0x1efe8010u));
 }
 
@@ -1732,7 +1732,8 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
 {
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
  const int long_em27=row==0x6b8,attack=long_em27||row==0x19c||row==0x144;
- const int md2_alt=(row==0x8cc&&index==0x22)||(row==0x8e4&&index==0x24);
+ const int sweep=row==0x8d8&&index==0x26;
+ const int md2_alt=sweep||(row==0x8cc&&index==0x22)||(row==0x8e4&&index==0x24);
  const size_t candidate=row+((long_em27||md2_alt||index==0x46||index==0x5a)?8u:4u);
  const int directional=attack||md2_alt||(row==0x8e4&&index==0x20);
  if(directional&&(entry->object.view.size<=0x17c3||entry->object.view.bytes[0x17c3]>1))return NULL;
@@ -1756,8 +1757,8 @@ static const uint8_t *own_attack_record(const gh_actor_model *model,size_t row,
  if(memcmp(seq,"SEQ\0",4)||seq[0x1c]!=1||h(seq+0x16)!=1||
     offset<0x20||offset>r->file_extent-m->sequence_offset||r->file_extent-m->sequence_offset-offset<12)return NULL;
  const uint8_t *record=seq+offset;
- return !w(record)&&h(record+4)==(long_em27?1:0)&&record[7]==0x58&&record[8]==index&&
-    record[9]==0xff&&record[10]==(attack?3:7)?record:NULL;
+ return !w(record)&&h(record+4)==(long_em27||sweep?1:0)&&record[7]==0x58&&record[8]==index&&
+    record[9]==0xff&&record[10]==(attack||sweep?3:7)?record:NULL;
 }
 
 /* 21F658 calls 2A8578 with a3=10 and t1=0. 2C7F00 emits 58:31
@@ -3683,6 +3684,8 @@ int gh_effect_registered_em0a_melee_owner(const gh_actor_model *model,
 static int registered_em0a_trail_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
+ if(member==0x26)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8e4)&&
+    gh_enemy_entry_model_is_r101_slide_owner(model);
  if(member==0x22||member==0x24)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8f0)&&
     model->work&&model->work->room==0x101&&
     (model->enemy_entry->request.entry_number==20||model->enemy_entry->request.entry_number==7);
@@ -3712,6 +3715,9 @@ const uint8_t *gh_effect_registered_em0a_timed_record(const gh_actor_model *mode
  /* 8CC/8D4 issues 58:22 at frame zero. Only part 16 is attached. */
  if(!record&&registered_em0a_trail_owner(model,actor,0x22))
     record=own_attack_record(model,0x8cc,10,0x22);
+ /* 8D8/8E0 publishes 58:26 on frame one with flags 3. */
+ if(!record&&registered_em0a_trail_owner(model,actor,0x26))
+    record=own_attack_record(model,0x8d8,10,0x26);
  return record&&!record[6]&&!record[11]?record:NULL;
 }
 
@@ -5445,7 +5451,7 @@ int gh_effect_em00_attack_esp_is_bound(const gh_game_effects *owner,const gh_eff
  const int r200_wave=profile==0x002c0058u&&r200_short_attack_trail_actor(v->actor);
  if(!wave4_short&&!r200_wave&&!em00_family_attack_actor(v->actor)&&!em0a_attack_room(v->actor))return 0;
  const unsigned index=v->payload[0x23c]|((unsigned)v->payload[0x23d]<<8);
- if(v->type!=9&&v->type!=0x12&&v->type!=0x1a&&v->type!=0x20&&(index!=0x1d||v->type))return 0;
+ if(v->type!=9&&v->type!=0x12&&v->type!=0x1a&&v->type!=0x20&&((index!=0x1d&&index!=0x26)||v->type))return 0;
  gh_effect_emitter_view emitter;
  if(!gh_effect_create_emitter_at(owner,v->emitter_slot,&emitter)&&emitter.serial==v->emitter_serial)
     return emitter.actor==v->actor&&emitter.selector==v->selector&&

@@ -1484,7 +1484,8 @@ static int exchanged_grounded_rise(const gh_enemy_actor *enemy,const uint8_t *p,
  if(word(p+0x2f4)!=state||!card_behavior(p,timer>0?0x04200082u:0x04200002u)||
     (word(p+0x16d4)&(released?~1u:~0u))!=0x08000000u||!isfinite(timer)||p[0x436]||
     word(p+0x6ec)||p[0x622]||!enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
-    (!released&&!gh_enemy_entry_model_is_r105_em27(m->b.model)&&!gh_enemy_entry_model_is_r103_balcony(m->b.model))||
+    (!released&&!gh_enemy_entry_model_is_r105_em27(m->b.model)&&!gh_enemy_entry_model_is_r103_balcony(m->b.model)&&
+     !gh_enemy_entry_model_is_r101_gate_guard(m->b.model))||
     !owned_reaction_invocation(enemy)||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  return arena_motion_sample_flags(m,p,0x358,10,m->flags,2,0x208)||
@@ -9149,7 +9150,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * would require an unverified 26ECD0 pressure sound. */
     if(balcony_heat_kick&&call->phase<5&&((rank!=5&&rank!=3)||word(p+0x16e8)>(call->phase<3?180u:200u)))
         return stop(frontier,0x20a178);
-    const int exchange_rise=released_kick&&exchanged_grounded_rise(enemy,p,0x10d01);
+    const int gate_rise=rank==5&&triangle&&dependency==0x227&&
+        gh_enemy_entry_model_is_r101_gate_guard(&enemy->entry.initialize.model.model)&&
+        gh_enemy_em27_triangle_take(enemy,p)&&word(p+0x17b4)==12&&
+        word(p+0x17ac)<=half(p+0x548)&&(word(p+0x17ac)==half(p+0x54a)+12u||
+        (call->phase==2&&word(p+0x17ac)==half(p+0x54a)));
+    const int exchange_rise=(released_kick||gate_rise)&&exchanged_grounded_rise(enemy,p,0x10d01);
     /* 20A7B8 and 20A7D0 join at 20A7E4. The square probe still
      * uses 17B9 at 20CE78, independently of the pressure selector. */
     const int east_square=rank==3&&effect==7&&source==player&&

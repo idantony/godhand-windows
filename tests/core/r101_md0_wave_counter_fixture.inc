@@ -220,6 +220,50 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
   }
   C(!memcmp(&init->random,&after,sizeof(after))&&(word(p+0x548)>>16)==hp);
  }
+ /* 257948 selected 368 on the guard. 20B528 sees the completed
+  * SEQ208 before the next 0701 fall. Keep the previous drop intact. */
+ memcpy(p,saved,actor->view.size);init->random=before;put(p+0x54c,0);
+ put(raw+0x250,word(raw+0x250)&~0x8000u);put(p+0x250,word(p+0x250)&~0x8000u);
+ memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
+ memcpy(player.alias_f0,(float[]){1000,0,1001,1},16);
+ gh_hitarea_object give[5],take,old=enemy->hitareas.units[0];
+ gh_hitarea_frame_bindings lb;uint32_t pause[2];float matrices[2][16];
+ publish_em27_strike(enemy,actor,NULL,&player,elf,elf_bytes,12,give,&take,matrices,&lb,pause);
+ enemy->hitareas.units[0]=take;
+ for(unsigned fault=0;fault<=3;fault++){
+  memcpy(p,saved,actor->view.size);init->random=before;
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x2f4,0x10d01);p[0x17c3]=0;put(p+0x570,0xffff);
+  gh_actor_motion_call rise={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&rise,m,&mb,word(r.bytes+0x368),
+    word(r.bytes+0x36c),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&rise)&&rise.complete);
+  put(p+0x548,286u<<16|322u);put(p+0x17ac,298);put(p+0x17b4,12);p[0x17b8]=2;
+  put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000000);put(p+0x54c,0);
+  put(p+0x16e8,0);put(p+0x16ec,0);put(p+0x1740,0);put(p+0x1734,0);put(p+0x17cc,0);
+  put(p+0x41c,0x40400000);put(p+0x430,0x40800000);put(p+0x3ac,0x208);
+  p[0x436]=0;m->sequence_time=3;m->sequence_window=1;m->step_dt=1;
+  if(!fault)put(p+0x560,0x3e3);
+  if(fault==1)m->original_call.release_previous=0;
+  if(fault==2)put(p+0x17ac,297);
+  gh_enemy202_hit_call hit={0};
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
+  if(fault<3){
+   C(rc&&pc==0x20a178&&!hit.phase&&word(p+0x548)>>16==286&&!memcmp(&before,&init->random,sizeof(before)));
+  }else{
+   gh_game_mt expected=before;uint32_t first,second;
+   C(!gh_game_mt_next_0030f348(&expected,&first)&&!gh_game_mt_next_0030f348(&expected,&second));
+   const int restored=!(first&1u)||second%3u==0;
+   if(rc)fprintf(stderr,"GATE_RISE %u status%d pc%X phase%u\n",stamp,rc,pc,hit.phase);
+   C(!rc&&hit.phase==5&&hit.reacted==!restored&&word(p+0x17ac)==286&&
+     word(p+0x548)>>16==(restored?286u:274u)&&word(p+0x2f4)==(restored?0x1401u:0x701u)&&
+     gh_enemy_entry_has_exchange_item(entry)&&!memcmp(&expected,&init->random,sizeof(expected)));
+   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+ }
+ enemy->hitareas.units[0]=old;
+ for(unsigned i=0;i<5;i++)C(!gh_hitarea_shapes_abort_object(give+i,&pc)&&
+    !gh_hitarea_object_release_empty_001fe278(give+i,&pc));
+ C(!gh_hitarea_shapes_abort_object(&take,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc));
  put(rank,old_rank);
  init->random=before;enemy->b.canonical_rate=rate;
  memcpy(p,saved,actor->view.size);free(saved);*m=original;live.model->motion_owner=previous;
@@ -643,17 +687,19 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
    C(!memcmp(&expected,&init->random,sizeof(expected)));
   }
  }
- for(unsigned variant=0;variant<3;variant++)for(unsigned side=0;side<=(variant!=0);side++){
+ for(unsigned variant=0;variant<4;variant++)for(unsigned side=0;side<=(variant!=0);side++){
   memcpy(p,saved,actor->view.size);
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
   put(p+0x2f4,0x11500);p[0x17c3]=(uint8_t)side;put(p+0x114,0x3f800000);
   gh_actor_motion_call bind={0};
-  const unsigned row_id=variant==2?0x8cc:0x8e4;
+  const unsigned row_id=variant==3?0x8d8:variant==2?0x8cc:0x8e4;
   C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),
     word(r.bytes+row_id+(variant?8:4)),0,10,2*side,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
-  const unsigned member=variant==2?0x22:variant?0x24:0x20;
+  const unsigned member=variant==3?0x26:variant==2?0x22:variant?0x24:0x20;
   const uint8_t *seq=r.bytes+m->sequence_offset,*record=seq+(word(seq+0x14)&0xffffu);
-  C(m->motion.frames==(variant==2?61:77)&&word(seq+0x14)>>16==1&&word(record+8)==(0x7ff00u|member)&&
+  C(m->motion.frames==(variant==3?91:variant==2?61:77)&&word(seq+0x14)>>16==1&&
+    word(record+4)==(variant==3?0x58000001u:0x58000000u)&&
+    word(record+8)==((variant==3?0x3ff00u:0x7ff00u)|member)&&
     gh_effect_registered_em0a_timed_record(live.model,&actor->view)==record);
   gh_effect_create_call call={0};
   gh_effect_create_request req={.actor=&actor->view,.bank=0x58,.selector=-1,.index=variant==2?0x24:(member^4u)};
@@ -678,7 +724,7 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
   memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
   live.model->blend_globals=old_blend;
-  puts("PASS R101 MD2 card carrier with both 8E4 sequences and the alternate 8CC");
+  puts("PASS R101 MD2 card carrier with both 8E4 sequences and alternate 8CC and 8D8");
   return;
  }
  memcpy(p,saved,actor->view.size);*m=original_motion;live.model->motion_owner=old_owner;

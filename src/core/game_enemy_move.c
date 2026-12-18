@@ -2497,10 +2497,14 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int west_em0a=s->pending_ai_pc==0x21a538&&work->room==0x100&&dependency==0x20a&&
         !half(p+0x640)&&p[0x1650]==3;
     const uint8_t *md2_record=registered_em0a_melee_record(s,p);
+    /* 21A538 can resume the 8D8 sweep on the next tick after its
+     * selector scratch was reset. The published MOT and SEQ still own it. */
+    const int upper=s->pending_ai_pc==0x21a538&&dependency==0x20a&&work->room==0x101&&
+        !md2_record&&gh_enemy_entry_model_is_r101_slide_owner(&s->runtime.entry->initialize.model.model);
     const int timed_strike=s->pending_ai_pc==0x21a538&&dependency==0x20a&&
-        (s->reaction_resource_offset==0x8e4||(s->reaction_resource_offset==0x8cc&&!md2_record&&
-         work->room==0x101&&(s->runtime.entry->request.entry_number==20||
-                             s->runtime.entry->request.entry_number==7)));
+        (s->reaction_resource_offset==0x8e4||(upper&&(s->reaction_resource_offset==0x8cc||
+         gh_effect_registered_em0a_timed_record(&s->runtime.entry->initialize.model.model,
+            &s->runtime.entry->object.view))));
     const int em0a=west_em0a||r102_em0a||arena_em0a||md2_record||timed_strike;
     const int route=((s->pending_ai_pc==0x218c48||s->pending_ai_pc==0x21a218)&&r102_route_runner(work,p))||
         (s->enemy&&r101_arena_em0f(s->enemy)&&(s->pending_ai_pc==0x213710||
