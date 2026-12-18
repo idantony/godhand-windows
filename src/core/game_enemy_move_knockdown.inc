@@ -1104,8 +1104,8 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
     if(ordinary&&!arena&&gh_enemy_unarmed_rise_flip(s->enemy,s->player))return 1;
     /* A critical Heat kick keeps power 24 and debits 48. The original
      * landing can choose 259A88 before the next Take replaces this pair. */
-    const int amplified=north&&word(p+0x17b4)==24&&p[0x17b8]==2&&
-        word(p+0x17ac)==half(p+0x54a)+48u;
+    const int amplified=(ordinary&&md0_heat_fall_debit(s->runtime.entry,p))||
+        (north&&word(p+0x17b4)==24&&p[0x17b8]==2&&word(p+0x17ac)==half(p+0x54a)+48u);
     if(north&&((word(p+0x17b4)!=12&&!amplified)||word(p+0x17ac)>half(p+0x548)))return 0;
     /* 254414 selected a flip directly on landing. Unlike 20B6BC
      * the last Take still carries the HP before the airborne hit. */

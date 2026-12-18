@@ -504,8 +504,11 @@ static int registered_default_triangle_post(const gh_enemy_actor *enemy,const ui
     !registered_room363_triangle_contact(enemy,actor,effect)))return 0;
  const uint32_t power=2u*word(enemy->hitareas.units[0].bytes+0x4c);
  const uint32_t previous=word(actor+0x17ac);
+ const unsigned damage=enemy->entry.request.dependency_kind==0x200&&
+    enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
+    enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]&&!actor[0x622]?power*2:power;
  return previous>0&&previous<=INT16_MAX&&word(actor+0x17b4)==power&&
-    half(actor+0x54a)==(previous>power?previous-power:0u);
+    half(actor+0x54a)==(previous>damage?previous-damage:0u);
 }
 
 static int registered_em00_square(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
@@ -1821,6 +1824,24 @@ static int md0_amplified_sample(const gh_actor_motion *m,const uint8_t *p)
     arena_motion_sample(m,p,0x50c,10,4,0x900);
 }
 
+static int em00_heat_critical_swing(const gh_actor_motion *m,const uint8_t *p)
+{
+ const unsigned flags=half(p+0x3ac);
+ return m->b.work&&m->b.work->room==0x105&&!p[0x622]&&!m->flags&&
+    (flags==0x940u||flags==0x900u)&&md0_attack_sample(m,p,0x11500u,0,flags);
+}
+
+/* CORE01 and the following 253DE8 share the debit made at 28FCD8.
+ * The original +17B4 still holds the SEQ-amplified 24. */
+static int em00_critical_loss(const gh_enemy_entry *e,const gh_actor_motion *m,const uint8_t *p)
+{
+ const uint32_t prior=word(p+0x17ac),hp=half(p+0x54a);
+ if(!prior||prior>half(p+0x548)||word(p+0x17b4)!=24)return 0;
+ if(e->b.work&&e->b.work->room==0x105&&e->b.init&&e->b.init->heat[0x10])
+    return hp&&prior==hp+48u&&em00_heat_critical_swing(m,p);
+ return hp==(prior>24?prior-24:0)&&md0_amplified_sample(m,p);
+}
+
 int gh_enemy_em00_critical_post(const gh_actor_model *model)
 {
  if(!model||!model->work||!model->motion_owner||
@@ -1834,15 +1855,12 @@ int gh_enemy_em00_critical_post(const gh_actor_model *model)
  if(!p||p!=e->object.view.bytes||model->root.size<0x17cc)return 0;
  /* 271CF8 tests the interrupted sequence bit even when 20A4CC
   * clamps HP to zero. The recorded power stays doubled in both cases. */
- const uint32_t before=word(p+0x17ac),power=word(p+0x17b4);
- return before&&before<=half(p+0x548)&&power==24&&
-    half(p+0x54a)==(before>power?before-power:0)&&
-    e->request.dependency_kind==0x200&&!e->request.dependency_flags&&!e->initialize.model.occurrence&&
+ return e->request.dependency_kind==0x200&&!e->request.dependency_flags&&!e->initialize.model.occurrence&&
     word(p+0x564)==0x200&&half(p+0x640)==e->request.entry_number&&!word(p+0x6ec)&&
     word(p+0x2f4)==0x701&&
     p[0x17b0]==15&&half(p+0x17ca)==10&&(half(p+0x3ac)&0x100u)&&
     registered_reaction_invocation(e,m,2u)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
-    md0_amplified_sample(m,p);
+    em00_critical_loss(e,m,p);
 }
 
 /* 21FD50 can bind 138/140 at the highest heat category. Keep 114120's
@@ -2889,6 +2907,14 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
  const int attack=effect==7&&em00_square_attack_sample(m,p,retained);
  const int grab=effect==7&&(action==0x14b00u||retained)&&behavior==0x04200002u&&
     word(p+0x16d4)==0x08000400u&&md0_grab_windup(m,p);
+ /* 20A574 doubles the incoming power first. The independent Heat
+  * multiplier at 28FCD8 changes HP loss, not the stored attack power. */
+ if(effect==0x12&&behavior==0x04200002u&&word(p+0x16d4)==0x08000400u&&
+    power==12&&program==10&&em00_heat_critical_swing(m,p)){
+    const uint32_t hp=half(p+0x54a),prior=word(p+0x17ac);
+    if(action==0x11500u)return hp&&hp<=half(p+0x548);
+    return action==0x701u&&hp&&word(p+0x17b4)==24&&prior==hp+48&&prior<=half(p+0x548);
+ }
  const int swing=effect==0x12&&behavior==0x04200002u&&
     word(p+0x16d4)==0x08000400u&&em00_heat_swing_sample(m,p);
  if(!attack&&!grab&&!swing&&word(p+0x16d4)!=0x08000000u)return 0;
@@ -3430,9 +3456,8 @@ int gh_enemy_em00_unarmed_knockdown(const gh_enemy_actor *enemy,const gh_title_p
          arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))||
        (reinforcement_md0(enemy,p)&&
         arena_motion_sample_flags(&enemy->motion.motion,p,0x18c,10,2u*p[0x17c3],4,0x900)))&&
-      word(p+0x17b4)==24&&word(p+0x17ac)==half(p+0x54a)+24u&&
       (half(p+0x3ac)&0x100u)&&owned_reaction_invocation(enemy)&&
-      md0_amplified_sample(&enemy->motion.motion,p)))&&
+      em00_critical_loss(entry,&enemy->motion.motion,p)))&&
     registered_triangle_take(enemy,p)&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
@@ -7739,8 +7764,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int amplified_swing=attached_swing&&half(p+0x3ac)==0x900;
     const int pending_combo=finishing_swing&&word(p+0x16d4)==0x08000400u;
     if((amplified_swing||pending_combo)&&!call->phase&&half(p+0x17ca))return stop(frontier,0x20a178);
-    const unsigned retake_power=(finishing_swing||amplified_swing)&&(half(p+0x3ac)&0x100u)?24u:12u;
-    const unsigned retake_damage=heat_retake?24u:retake_power;
+    const unsigned retake_power=(finishing_swing||amplified_swing||heat_retake)&&(half(p+0x3ac)&0x100u)?24u:12u;
+    const unsigned retake_damage=heat_retake?2u*retake_power:retake_power;
     /* At rank one these OM361 recoveries enter the ordinary D140
      * threshold after CAC8. D398 has no rank-one draw. */
     const int attached_step=attached&&attached_walk_interrupt(enemy,p)&&

@@ -5347,6 +5347,17 @@ static int registered_landing_selected(const gh_enemy202_move *s,const uint8_t *
         !s->pending_transform_resource&&s->wait_resource.owner&&!half(p+0x54a)&&word(p+0x2f4)==0x102;
 }
 
+/* 28FCD8 doubles the SEQ-amplified Take a second time. On entry
+ * check the swing in registered_unarmed_fall. After 254028 the
+ * issued fall owns the sample and the original HP delta remains. */
+static int md0_heat_fall_debit(const gh_enemy_entry *entry,const uint8_t *p)
+{
+    return entry->request.dependency_kind==0x200&&!entry->request.dependency_flags&&
+        entry->b.work&&entry->b.work->room==0x105&&entry->b.init&&entry->b.init->heat[0x10]&&
+        !p[0x622]&&p[0x17b8]==1&&word(p+0x17b4)==24&&positive_hp(p)&&
+        word(p+0x17ac)==half(p+0x54a)+48u&&word(p+0x17ac)<=half(p+0x548);
+}
+
 static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_enemy_entry *entry=s->runtime.entry;
@@ -5389,6 +5400,7 @@ static int registered_unarmed_recovery(const gh_enemy202_move *s,const uint8_t *
         return (power==24&&saved&&saved<=24)||
             (power==12&&!saved&&(released||entry->b.work->room==0x105));
     }
+    if(md0&&entry->resource.file_extent>=0x620&&md0_heat_fall_debit(entry,p))return 1;
     /* 20B6BC restores HP on a grounded counter. A flip selected
      * directly at 254414 keeps the last airborne debit instead. */
     if(half(p+0x2f4)==0x1401&&(!md0||s->pending_ai_pc!=0x253de8)){
