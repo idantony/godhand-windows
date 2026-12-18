@@ -468,11 +468,13 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,30,57,47};
  /* Keep each post-windup setup in its own four-case group. The final
   * evade strikes use Give18. The last Give12 interrupts a rear evade. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
   const unsigned group=pass<step_start?EXTRA_GROUPS:(pass-step_start)/4;
+  const int special=group==SPECIAL_PUNCH,fast_grab=group==GRAB_RANK_DROP;
+  if((special&&stamp)||(fast_grab&&trial!=1&&trial!=2))continue;
   const int windup=group==COMBO_WINDUP;
   const int repeat=group==COMBO_REPEAT;
   const int short_recovery=pass<step_start-4&&pass>=step_start-8;
@@ -725,6 +727,24 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    }
    CHECK(!(word(p+0x3ac)&0xffffu)&&(held_timer?m->sequence_time>1&&m->sequence_time<2:
      rear?m->sequence_time>2&&m->sequence_time<3:m->sequence_time==52));
+  }else if(special||fast_grab){
+   /* The fast grab was issued at rank five. The simultaneous player
+    * Take lowers rank before the enemy can dispatch its counter. */
+   if(fast_grab)memcpy(score,&(uint16_t){4000},2);
+   const unsigned pair=special?0x1b18:0x1b4c;
+   const int fast=fast_grab||rank==5;
+   memcpy(p+0x2f4,&(uint32_t){special?0x1500:0x4b00},4);
+   memcpy(p+0x54a,&(uint16_t){special?586:598},2);
+   gh_actor_motion_call previous={0};int ended=0;
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&previous,m,&m->b,word(r.bytes+pair),
+    word(r.bytes+pair+(fast?8:4)),0,10,2u*p[0x17c3],1)&&
+    !gh_actor_motion_call_step_002a8578(&previous)&&previous.complete);
+   p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   memcpy(p+0x430,&(uint32_t){special?0x408ffffdu:0x41bffffeu},4);
+   CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&(word(p+0x3ac)&0xffffu)==(special?0x80u:0u));
+   if(fast)CHECK(gh_twin_fast_sample(m)&&word(p+0x430)==(special?0x40bffffcu:0x41cbfffeu));
+   if(fast_grab)memcpy(score,&(uint16_t){3000},2);
   }else if(grab){
    /* EM15 at the rank-two threshold is struck between samples 1 and 2.
     * Both registered bosses share this row, with an alternate rank-five SEQ. */
@@ -836,6 +856,24 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
     word(p+0x16e8)==(crossing||held_timer?0u:trial?200u:185u));
    CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
     cue.calls==(crossing?4u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  if(special||fast_grab){
+   const gh_actor_motion issued=*m;
+   for(unsigned bad=0;bad<5;++bad){
+    gh_enemy202_move reject=move;
+    if(!bad)m->original_call.candidate_offset++;
+    if(bad==1)p[0x3ac]^=1;
+    if(bad==2)m->sequence_time++;
+    if(bad==3)m->original_call.release_previous=0;
+    if(bad==4){
+     if(fast_grab)m->step_dt=1;
+     else m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(rank==5?0x1b1c:0x1b20));
+    }
+    CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
+     reject.frontier==0x23e6b0&&!reject.substate67_stage&&!memcmp(&expected,&init->random,sizeof(expected)));
+    *m=issued;
+    if(bad==1)p[0x3ac]^=1;
+   }
   }
   if(turn&&!trial)CHECK(counter==1924988392u&&expected.index==135&&expected.words[0]==3842864249u);
   if(turn)CHECK((word(p+0x548)>>16)==141&&word(p+0x17ac)==141);

@@ -13679,6 +13679,14 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     const unsigned cleared=s->damage.cleared_amplification?0x100u:0;
     if(cleared&&(word(p+0x2f4)!=0x7000||s->damage.effect!=0x12||
        s->damage.phase!=5||s->damage.reacted||!half(p+0x17ca)||half(p+0x17ca)>10))return 0;
+    /* 21A654 can choose the EM14-only 1B18 special. The single
+     * Give at 18..19 can overlap the 80 interval at 0..45. */
+    if(!half(p+0x640)&&word(p+0x564)==0x214&&r->file_extent>=0x1b24&&
+       m->motion.offset==word(r->bytes+0x1b18)){
+        return !cleared&&!p[0x436]&&m->motion.frames==56&&m->sequence_time<55&&
+            m->sequence_offset==word(r->bytes+(rank==5?0x1b20:0x1b1c))&&
+            completed_interval_sample(m,p,2);
+    }
     unsigned variant;
     const gh_em27_short_attack *short_attack=gh_twin_short_pair(m,&variant);
     if(short_attack)return variant==(rank==5)&&!p[0x436]&&m->sequence_time<m->motion.frames-1&&
@@ -13699,8 +13707,13 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
     if(!combo&&half(p+0x3ac)&&!grab_active)return 0;
     if(!recovery&&!sidestep){
         const size_t row=combo?pair:0x1b4c;
-        if(r->file_extent<row+12||m->motion.offset!=word(r->bytes+row)||
-           m->sequence_offset!=word(r->bytes+row+(rank==5?8:4)))return 0;
+        if(r->file_extent<row+12||m->motion.offset!=word(r->bytes+row))return 0;
+        /* 23566C chose the SEQ before the player's rank dropped.
+         * The old 1B54 sample keeps its fast step until 23E6B0. */
+        if(m->sequence_offset!=word(r->bytes+row+(rank==5?8:4))&&
+           (combo||rank!=3||m->sequence_offset!=word(r->bytes+0x1b54)||
+            m->motion.frames!=66||p[0x436]||!gh_twin_fast_sample(m)||
+            !completed_interval_sample(m,p,2)))return 0;
     }
     const size_t o=m->sequence_offset,n=r->file_extent;
     const unsigned count=combo?(stamp?8:6):sidestep?0:recovery?1:2;
