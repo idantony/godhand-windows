@@ -268,6 +268,65 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
    }
   }
  }
+ /* The same registered MD0 is interrupted on 4C0, in recoil, on
+  * the way down and during the SEQ208 rise. Timers may advance
+  * before Move, but cannot authorize a different weapon or sample. */
+ if(exchanged)for(unsigned i=0;i<4;i++){
+  static const struct {unsigned row,frame,blend,seq,state,behavior;} cases[]={
+    {0x2e8,2,2,0,0x10101,0x04200882},{0x7a4,0,10,0x208,0x10d01,0x04200882},
+    {0x5e0,2,5,4,0x10701,0x04201882},{0x4c0,8,5,0,0x31600,0x04200802}};
+  const unsigned row=cases[i].row;
+  *m=old;memcpy(a,backup,entry->object.view.size);memset(init->heat,0,sizeof(init->heat));
+  memcpy(save+0x1c,&(uint16_t){2000},2);
+  memcpy(a+0x54a,&(uint16_t){142},2);memset(a+0x54c,0,4);
+  memcpy(a+0x16d0,&cases[i].behavior,4);memcpy(a+0x16d4,&(uint32_t){i==3?0x08000400:0x08000000},4);
+  memcpy(a+0x16c4,&(uint32_t){8},4);memcpy(a+0x16e8,&(uint32_t){20},4);
+  memcpy(a+0x16ec,&(uint32_t){150},4);
+  a[0x17b8]=a[0x17b9]=a[0x17ba]=a[0x17bc]=a[0x17bd]=2;a[0x17bb]=1;
+  a[0x17bf]=a[0x17c1]=a[0x17c3]=0;memset(a+0x17ca,0,2);memset(a+0x770,0,4);
+  memset(a+0x1734,0,4);memset(a+0x1740,0,4);memset(a+0x5b4,0,8);
+  memcpy(a+0x17cc,&(float){i==3?0:135},4);
+  memcpy(a+0x760,&(float){.25f},4);memcpy(a+0x5a8,&rate,4);
+  memcpy(a+0x17ac,&(uint32_t){154},4);memcpy(a+0x17b4,&(uint32_t){12},4);
+  gh_actor_motion_call start={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,m,&m->b,word(r.bytes+row),word(r.bytes+row+4),
+    0,cases[i].blend,0,1)&&!gh_actor_motion_call_step_002a8578(&start));
+  memcpy(a+0x2f4,&cases[i].state,4);memcpy(a+0x430,&(float){cases[i].frame},4);
+  memcpy(a+0x444,&rate,4);memcpy(a+0x3a8,&rate,4);
+  uint32_t pc=0;int ended=0;
+  m->sequence_held_weapon=&weapon->view;
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&m->sequence_time==cases[i].frame&&death_half(a+0x3ac)==cases[i].seq);
+  m->sequence_held_weapon=NULL;
+  gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;
+  gh_enemy202_hit_call hit={0};
+  for(unsigned bad=0;bad<(i==3?2u:3u);bad++){
+   if(!bad)weapon->resource.source.generation++;
+   if(bad==1)m->original_call.candidate_offset++;
+   if(bad==2)memset(a+0x16ec,0,4);
+   CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc)&&pc==0x20a178&&
+      !hit.phase&&death_half(a+0x54a)==142&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(!bad)weapon->resource.source.generation--;
+   if(bad==1)m->original_call.candidate_offset--;
+   if(bad==2)memcpy(a+0x16ec,&(uint32_t){150},4);
+  }
+  int status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,3,&pc);
+  fprintf(stderr,"TXE stun %X status%d pc%X phase%u HP%u state%X MT%u/%u\n",row,
+    status,pc,hit.phase,death_half(a+0x54a),word(a+0x2f4),init->random.index,expected.index);
+  CHECK(!status&&hit.phase==5&&word(a+0x17ac)==142&&death_half(a+0x54a)==130&&word(a+0x17b4)==12&&
+    word(a+0x2f4)==(i==3?0x101u:i==2?0x10701u:0x701u));
+  uint32_t draw;
+  const unsigned draws=i==1?2:i==3?3:0;
+  for(unsigned n=0;n<draws;n++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!memcmp(&expected,&init->random,sizeof(expected)));
+  if(i==3)memcpy(a+0x16d4,&(uint32_t){0x08000000},4);
+  if(i!=2){
+    CHECK(gh_enemy_em27_room363_kick_post(enemy,a,&player->view));
+    weapon->resource.source.generation++;
+    CHECK(!gh_enemy_em27_room363_kick_post(enemy,a,&player->view));
+    weapon->resource.source.generation--;
+  }
+ }
  *m=old;memcpy(a,backup,entry->object.view.size);free(backup);entry->b.save=saved;enemy->b.canonical_rate=old_rate;
  init->enemies[0x518]=ambient;init->random=rng;memcpy(init->heat,heat,sizeof(heat));init->active_camera=active;init->camera=camera_state;
  puts("PASS room363 swing and front retake, second swing and 3E4 recovery, rank-two and rank-three refunds, armed 3AC without a draw and both exits");return 0;

@@ -2666,6 +2666,18 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
     registered_363_swing_sample(&enemy->entry,motion,p))return 1;
  if(kick&&!refunded&&p[0x17b8]==2&&p[0x17c3]<=1&&motion->flags==2u*p[0x17c3]&&
     word(p+0x16d4)==0x08000000&&word(p+0x17ac)<=half(p+0x548)){
+    /* 253DE8 can take another kick before the stun timer runs out.
+     * Keep checking the C1 pair which actually produced the interval. */
+    if(word(p+0x17b4)==12&&isfinite(number(p+0x17cc))&&number(p+0x17cc)>0){
+       if(state==0x10701&&card_behavior(p,0x04201082u)&&default_falling_sample(enemy,p))return 1;
+       if(card_behavior(p,0x04200082u)&&owned_reaction_invocation_flags(enemy,2)){
+          const unsigned seq=half(p+0x3ac);
+          if((state==0x10d01||state==0x701)&&!p[0x436]&&(seq&8)&&
+             arena_motion_sample_flags(motion,p,(seq&0x200)?0x7a4:0x7ac,10,motion->flags,1,seq))return 1;
+          if((state==0x10101||state==0x701)&&
+             front_recoil_pair_flags(motion,p,0x2e0,seq,motion->flags))return 1;
+       }
+    }
     if(((state==0x10701&&(word(p+0x16d0)&~0x800u)==0x04201002u)||
         (state==0x901&&(word(p+0x16d0)&~0x800u)==0x04200002u))&&default_falling_sample(enemy,p))return 1;
     if(default_held_ground_sample(enemy,p))return 1;
@@ -2689,7 +2701,10 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
     owned_reaction_invocation_flags(enemy,2)&&
     (arena_motion_sample_flags(motion,p,0xdc,5,motion->flags,0,0)||
      arena_motion_sample_flags(motion,p,0xe4,5,motion->flags,0,0));
- if(kick)return (state==0x31600||retained)&&word(p+0x16d4)==0x08000400&&
+ /* The attack bit is transient. The previous 4C0 certificate and
+  * saved debit survive the timer pass up to the first Move. */
+ if(kick)return (state==0x31600||retained)&&
+    (word(p+0x16d4)==0x08000400||(retained&&word(p+0x16d4)==0x08000000))&&
     gh_om363_combo_motion_matches(model)&&
     (arena_motion_sample_pair(motion,p,0x4c0,0x4c4,5,motion->flags,0,0)||
      arena_motion_sample_pair(motion,p,0x4c0,0x4c8,5,motion->flags,0,0));
@@ -3817,6 +3832,13 @@ static int attached_exchange_kick(const gh_enemy_actor *enemy,const uint8_t *p)
   * below still has to match the actual C1 and the live room item. */
  switch(behavior){
  case 0x04200002:break;
+ case 0x04200082:case 0x04200882:
+    if(state!=0x10101&&state!=0x701&&state!=0x10d01)return 0;
+    if(!card_behavior(p,0x04200082u)||!isfinite(number(p+0x17cc))||!(number(p+0x17cc)>0))return 0;
+    break;
+ case 0x04201082:case 0x04201882:
+    if(!card_behavior(p,0x04201082u)||state!=0x10701)return 0;
+    break;
  case 0x04201002:case 0x04201802:
     if(state!=0x10701&&state!=0x701&&state!=0x1401)return 0;
     break;
@@ -8468,7 +8490,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int street_stun=(released_kick&&word(p+0x2f4)==0x10f01&&card_stun_interval(enemy,p))||
         (triangle&&dependency==0x227&&(rank==3||rank==5)&&gh_enemy_em27_street_stun_sample(enemy,p,0)&&
          gh_enemy_em27_triangle_take(enemy,p));
-    const int stun_kick=street_stun||(triangle&&dependency==0x227&&rank==5&&card_stun_kick(enemy,p,0));
+    const int armed_stun=triangle&&dependency==0x227&&(rank==2||rank==3)&&
+        (word(p+0x16d0)&0x80u)&&attached_exchange_kick(enemy,p);
+    const int stun_kick=street_stun||armed_stun||(triangle&&dependency==0x227&&rank==5&&card_stun_kick(enemy,p,0));
     const int balcony_heat_kick=triangle&&dependency==0x227&&body->state->heat[0x10]&&
         gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
     /* 20A800 adds 20. Do not start this Take if the next operation
@@ -9232,7 +9256,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             return GH_ACTOR_MOTION_OK;
         }
         const int pickup_ground=effect==0x12&&(flags&8u)&&((rank==1&&registered_room363_ground_contact(enemy,p))||
-            (card_triangle&&attached_exchange_kick(enemy,p)&&default_held_ground_sample(enemy,p)));
+            (card_triangle&&attached_exchange_kick(enemy,p)&&(armed_stun||default_held_ground_sample(enemy,p))));
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
         /* 20B528 checks bit 8 even when 28FB88 just clamped HP to zero. */
         const int street_rise=high_rank&&

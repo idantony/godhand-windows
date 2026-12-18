@@ -1427,6 +1427,14 @@ static int registered_card_stun_motion(const gh_enemy202_move *s,const uint8_t *
  const uint8_t *recover=elf_span(s->elf,s->elf_bytes,0x4428f4,4);
  if(!start||word(start)!=0x2581fc||!recover||word(recover)!=0x25886c)return 0;
  const unsigned phase=p[0x2f6];
+ if(!phase&&p[0x436]&&word(p+0x17b4)==12&&exchanged_stun_target(s,p)&&
+    (bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac))){
+    const gh_actor_motion *m=s->runtime.motion;
+    return !half(p+0x568)&&number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
+       !half(p+0x3ac)&&m->motion.frames&&m->sequence_time==m->motion.frames-1&&
+       word(p+0x430)==bits(m->sequence_time)&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+       completed_interval_sample(m,p,1);
+ }
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
     (card_front_stun_hit(s,p)?
         (!half(p+0x568)&&registered_card_front_clip(s,p)):
