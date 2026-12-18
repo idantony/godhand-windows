@@ -11000,7 +11000,10 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
             const int md1=!arena&&word(p+0x564)==0x203&&positive_hp(p);
             /* 211C08 and 2130C8 leave 648/650 bound on a mode-zero
              * 262AA8 selection. The chooser can change +17C3 first. */
-            const int approach=(md1&&!mode&&bound_em02_idle_pair(s,0))||
+            /* 213710 can also hand its 660 walk directly to 262AA8.
+             * The chooser may have changed the side before 223470. */
+            const int approach=(md1&&mode<=2&&bound_md1_approach(s))||
+                (md1&&!mode&&bound_em02_idle_pair(s,0))||
                 ((mode==0||mode==2)&&completed_registered_motion_call(s,0,10,0)&&
                  bound_recovery_row(s,mode?0x648:0x674));
             const int sidestep=!arena&&(mode==2||md1)&&bound_pursuit_sidestep(s);

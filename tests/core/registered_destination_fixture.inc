@@ -275,7 +275,8 @@ static void check_gate_capture(const uint8_t *elf,size_t size,gh_enemy_actor *en
   * or turn where the capture chooser has already changed the side. */
  static const struct {unsigned row,mode,side;} cases[]={
   {0x66c,2,0},{0x674,2,1},{0x66c,0,0},{0x66c,1,0},
-  {0x7c4,0,0},{0x7c4,1,1},{0x648,0,0},{0x650,0,1}};
+  {0x7c4,0,0},{0x7c4,1,1},{0x648,0,0},{0x650,0,1},
+  {0x660,0,0},{0x660,1,1},{0x660,2,1}};
  const unsigned trials=e->request.dependency_kind==0x203?sizeof(cases)/sizeof(*cases):2u;
  for(unsigned trial=0;trial<trials;trial++){
   const unsigned row=cases[trial].row,mode=cases[trial].mode,side=cases[trial].side;
