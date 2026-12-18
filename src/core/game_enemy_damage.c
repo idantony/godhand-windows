@@ -1785,15 +1785,18 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
  const int amplified=(half(p+0x3ac)&0x100u)!=0;
  const unsigned power=word(body->bytes+0x4c)*(1u+amplified),hp=half(p+0x54a);
  const unsigned loss=power*(1u+heat);
- if(stage!=R105_INCOMING){
+ if(stage==R105_DAMAGE&&stunned&&word(p+0x2f4)==2){
+    if(hp||!word(p+0x17ac)||word(p+0x17ac)>power||word(p+0x17b4)!=power)return 0;
+ }else if(stage!=R105_INCOMING){
     if(word(p+0x2f4)!=((stunned||amplified)?0x101u:1u)||!hp||word(p+0x17b4)!=power||
        !gh_enemy_front_combo_debit(e,word(p+0x17ac),hp,power,0))return 0;
- }else if(word(p+0x2f4)==1||word(p+0x2f4)==0x101||hp<=loss)return 0;
+ }else if(word(p+0x2f4)==1||word(p+0x2f4)==0x101||!hp||(!stunned&&hp<=loss))return 0;
  /* 20BD7C selects the strong reaction for stun, but only SEQ100
   * doubles power. The previous 2580B8 clip survives until Move. */
  if(stunned){
     const gh_actor_motion *m=&enemy->motion.motion;
-    return !heat&&!p[0x622]&&(stage!=R105_INCOMING||word(p+0x2f4)==0x10f01u)&&
+    return !heat&&!p[0x622]&&word(p+0x564)==0x227&&gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model)&&
+       (stage!=R105_INCOMING||word(p+0x2f4)==0x10f01u)&&
        word(p+0x16d0)==0x04200082u&&word(p+0x16d4)==0x08000000u&&
        owned_reaction_invocation_flags(enemy,2)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
        arena_motion_sample_flags(m,p,0x5f0,3,m->flags,0,0);
@@ -9138,7 +9141,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
         /* 20BB80 checks the clamped HP before the three counter probes.
          * A second kick on 2E0/2E8 can finish the target during recoil. */
-        const int lethal_em27=((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||
+        const int lethal_em27=(r105_square&&p[0x17bd]==2&&word(p+0x2f4)==0x10f01&&
+             word(p+0x17ac)&&word(p+0x17ac)<=word(p+0x17b4)&&word(p+0x17b4)==word(body->bytes+0x4c))||
+            ((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||
             (balcony_strike&&triangle&&p[0x17bd]==2&&
              balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p));
         if ((opening_pair || r102_em00 || gate_em0a_lethal || arena_em0a || boss_strike || lethal_em27 ||

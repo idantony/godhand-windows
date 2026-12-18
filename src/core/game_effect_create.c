@@ -3209,6 +3209,10 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
       * requires registered_card_stun_actor and its damage ledger. */
      (north_recoil_owner(view->model,actor,0)&&
       view->model->part_count==view->model->parts_allocated)||
+     (gh_enemy_entry_model_is_r105_em27(view->model)&&
+      actor==&view->model->enemy_entry->object.view&&actor->size>=0x17d0&&
+      gh_enemy_entry_has_exchange_item(view->model->enemy_entry)&&
+      view->model->part_count==view->model->parts_allocated)||
      street_stun_model(view->model,actor)||registered_stun_actor(view->model,actor))&&
     view->model->root.bytes==actor->bytes&&view->model->part_count>4&&
     view->part==view->model->parts+4&&payload&&view->payload_size==0x260&&

@@ -1431,7 +1431,9 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
              * has replaced its hit reaction and HP has reached zero. */
             const int card=registered_em27_stun_owner(s,p)||
                 (timer<=0&&(flags&0x80u)&&(registered_balcony_unarmed(s,p)||
-                 (work->room==0x101&&gh_enemy_entry_model_is_placed_em27(&actor->entry->initialize.model.model)&&
+                 ((work->room==0x101||
+                   (work->room==0x105&&!half(p+0x54a)&&word(p+0x564)==0x227&&(word(p+0x2f4)&0xff)==2))&&
+                  gh_enemy_entry_model_is_placed_em27(&actor->entry->initialize.model.model)&&
                   gh_enemy_entry_has_exchange_item(actor->entry))));
             const int transformed=registered_transform_stun_owner(s,p);
             if(!transformed&&!md2&&!arena&&!boss&&!card&&!side&&!registered_r102_em03&&!registered_r102_area11_stun_owner(s,p)&&!r101_arena_em27(work,p)&&(work->room!=0x102||word(p+0x564)!=0x200||half(p+0x640)!=0x10||p[0x1650]))
