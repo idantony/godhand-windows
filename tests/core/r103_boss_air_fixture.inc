@@ -66,6 +66,7 @@ static int check_twin_heavy_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,g
        !ended&&(word(p+0x3ac)&0xffff)==5);
  memcpy(give->bytes+0x4c,&(uint32_t){10},4);
  CHECK(!check_twin_air_contact(owner,sender,player,elf,elf_size,voices,effects,TWIN_HEAVY,3,0));
+ CHECK(!check_twin_air_contact(owner,sender,player,elf,elf_size,voices,effects,TWIN_PINCER,5,0));
  memcpy(give->bytes+0x4c,&(uint32_t){1},4);
  memcpy(p,copy,n);*m=prior;*m->b.model=model;
  for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+i*0x220,0x220);

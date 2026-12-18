@@ -4982,15 +4982,28 @@ static int twin_heavy_body_take(const gh_enemy_actor *enemy,enum twin_air_stage 
     const gh_actor_motion *m=&enemy->motion.motion;
     const unsigned hp=half(p+0x54a);
     const int reacted=stage==TWIN_AIR_REACTED;
-    if(stage==TWIN_AIR_CUE||word(p+0x2f4)!=(reacted?0x1101u:0x10000u)||
+    /* 22C80C binds 1AA0 with blend 3 and no release, ignoring
+     * the previous mirror byte. 20A7F0 skips the twenty pressure
+     * points while the countdown from 26ECD0 is positive. */
+    const int paired=m->blend_frames==3;
+    if(paired){
+        if(!registered_reaction_call(entry,m,0,0)||m->motion.frames!=58||
+           !(m->sequence_time>=0&&m->sequence_time<57)||
+           !motion_sample_data(m,p,0x1aa0,0x1aa4,3,0,0,0)||
+           !(word(p+0x16d0)&0x800u)||!gh_twin_recovery_flags(m,p,word(p+0x16d0),0x04200002u)||
+           (word(p+0x16d4)!=0x08001004u&&!(reacted&&word(p+0x16d4)==0x08001000u)))return 0;
+    }else if(!registered_reaction_invocation(entry,m,2)||m->flags!=2*p[0x17c3]||
        (word(p+0x16d0)!=0x04200402u&&!(reacted&&word(p+0x16d0)==0x04200002u))||
-       word(p+0x16d4)!=0x08001000u||p[0x17bc]||p[0x17bd]!=1||word(p+0x16ec)||
-       word(p+0x16e8)>(reacted?200u:180u)||!hp||hp>half(p+0x548)||p[0x436]||
+       word(p+0x16d4)!=0x08001000u||word(p+0x16ec)||
+       word(p+0x16e8)>(reacted?200u:180u)||m->motion.frames!=121||
+       !(m->sequence_time>=0&&m->sequence_time<120)||
+       !arena_motion_sample_flags(m,p,0x10a8,10,m->flags,0,0))return 0;
+    if(stage==TWIN_AIR_CUE||word(p+0x2f4)!=(reacted?0x1101u:paired?0x73b00u:0x10000u)||
+       p[0x17bc]||p[0x17bd]!=1||!hp||hp>half(p+0x548)||p[0x436]||
        (reacted?(word(p+0x17ac)!=hp+10||word(p+0x17ac)>half(p+0x548)||
           word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u):hp<=10)||
        !(number(p+0x1740)<=0&&number(p+0x1734)<=0&&number(p+0x17cc)<=0)||
-       m->start_frame_bits||m->motion.frames!=121||!(m->sequence_time>=0&&m->sequence_time<120)||
-       !arena_motion_sample_flags(m,p,0x10a8,10,m->flags,0,0))return 0;
+       m->start_frame_bits)return 0;
     const gh_hitarea_object *body=&enemy->hitareas.units[0];
     gh_title_player_view *target=NULL;
     const gh_title_player_view *source=NULL;
@@ -5021,12 +5034,13 @@ static int registered_twin_air_take(const gh_enemy_actor *enemy,enum twin_air_st
        !r103_boss_player_strike_target(enemy,p)||word(p+0x214)!=0x4479c8||half(p+0x2fe)!=0x204||
        half(p+0x640)!=1||word(p+0x564)!=0x215||p[0x1650]!=15||entry->initialize.model.occurrence!=4||
        !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)||
-       !registered_reaction_call_at(entry,m,2,1,counter?0x40000000u:0)||p[0x17c3]>1||m->flags!=2*p[0x17c3]||
+       p[0x17c3]>1||
        !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=entry->b.init||
        word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000u||
        word(body->bytes+0x60)!=3)return 0;
     if(word(body->bytes+0x4c)==10)return twin_heavy_body_take(enemy,stage);
-    if(word(body->bytes+0x4c)!=1)return 0;
+    if(word(body->bytes+0x4c)!=1||!registered_reaction_call_at(entry,m,2,1,counter?0x40000000u:0)||
+       m->flags!=2*p[0x17c3])return 0;
     /* Retain the interrupted 24DD10 or 231268 C1 through impact.
      * Both front reactions are hittable before their SEQ10 interval. */
     /* At 23C92C the twins also bind 1A98 during 6C. The approach
@@ -5714,7 +5728,8 @@ static int twin_air_recoil(const gh_enemy_actor *enemy,const gh_enemy202_hit_cal
     const unsigned points=word(p+0x16e8);
     if(cue)return rank>=3&&!call->reacted&&call->effect==0x2e&&
         !word(p+0x16ec)&&points>200&&points<=205;
-    if(word(p+0x2f4)==0x11101u)return !points&&word(p+0x16ec)&&word(p+0x16ec)<=300;
+    if(word(p+0x2f4)==0x11101u||word(p+0x2f4)==0x73b00u)
+        return !points&&word(p+0x16ec)&&word(p+0x16ec)<=300;
     return rank<3||(!word(p+0x16ec)&&points<=200);
 }
 

@@ -14,14 +14,15 @@ static gh_actor_motion_status twin_body_sound(void *ctx,const gh_motion_sound_re
  *handle=*key;*pc=0;audio->issued++;return GH_ACTOR_MOTION_OK;
 }
 
-/* Use the Give actually issued by 255C98 and the two recorded EM15
- * receiver clips. Retain the EMS sender throughout the impact retry. */
-enum { TWIN_RECOVERING=2, TWIN_FINISHING=3, TWIN_COUNTER=4, TWIN_HEAVY=5 };
+/* Keep the real 255C98 or 2501C0 Give and its EMS sender through
+ * the EM15 impact retries and the 258D80 reaction. */
+enum { TWIN_RECOVERING=2, TWIN_FINISHING=3, TWIN_COUNTER=4, TWIN_HEAVY=5, TWIN_PINCER=6 };
 
 static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_title_player_view *player,
  const uint8_t *elf,size_t elf_size,gh_se_voice_engine *voices,const gh_effect_create_bindings *effects,int partner,unsigned rank,int recoil)
 {
- const int long_recoil=recoil==1,repeat=recoil==2,heavy=partner==TWIN_HEAVY;
+ const int long_recoil=recoil==1,repeat=recoil==2;
+ const int paired=partner==TWIN_PINCER,heavy=partner==TWIN_HEAVY||paired;
  const unsigned power=heavy?10:1;
  const int recovery=partner==TWIN_RECOVERING||partner==TWIN_FINISHING;
  const int ended_6c=partner==TWIN_FINISHING,counter=partner==TWIN_COUNTER;
@@ -37,8 +38,8 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
        (heavy?word(source->bytes+0x2f4)==0x10301u:
         gh_actor_motion_bound_boss_air(air)&&word(source->bytes+0x2f4)==(repeat?0x20901u:0x10901u))&&
        word(give->bytes+0x40)==UINT32_MAX&&word(give->bytes+0x44)==0x002e0000&&word(give->bytes+0x4c)==power);
- const unsigned hp=heavy?621:counter?459:recovery?603:partner?585:repeat?217:long_recoil?218:537;
- const unsigned row=heavy?0x10a8:counter?0x3b4:recovery?0x1a98:partner?0x1c0:repeat?0x5f8:long_recoil?0x1248:0x1250;
+ const unsigned hp=paired?485:heavy?621:counter?459:recovery?603:partner?585:repeat?217:long_recoil?218:537;
+ const unsigned row=paired?0x1aa0:heavy?0x10a8:counter?0x3b4:recovery?0x1a98:partner?0x1c0:repeat?0x5f8:long_recoil?0x1248:0x1250;
  const gh_object_view r=enemy->entry.resource;const gh_game_mt initial=init->random;
  const gh_actor_motion old=*m;const gh_actor_model model=*live.model;
  const size_t n=other->view.size;
@@ -69,21 +70,26 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
   memcpy(p+0x17ac,&(uint32_t){218},4);memcpy(p+0x17b4,&(uint32_t){1},4);
   memset(p+0x17ca,0,2);
  }
- p[0x17bc]=0;p[0x17c3]=(uint8_t)counter;p[0x17bd]=1;
+ if(paired){
+  memcpy(p+0x2f4,&(uint32_t){0x63b00},4);memcpy(p+0x16ec,&(uint32_t){18},4);
+  memcpy(p+0x16d0,&(uint32_t){0x04200802},4);memcpy(p+0x16d4,&(uint32_t){0x08001004},4);
+ }
+ p[0x17bc]=0;p[0x17c3]=(uint8_t)(counter||paired);p[0x17bd]=1;
  m->b.effect=r103_md2_release;m->b.context=enemy->entry.b.effects;
  gh_actor_motion_call bind={0};
  /* 23E784 selects the ten-tick cooldown and 3B4 together. The
   * earlier cooldown has expired by the observed contact. */
  if(counter)memcpy(p+0x54c,&(float){10},4);
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),word(r.bytes+row+4),
-       counter?0x40000000u:0,counter?2:partner?10:repeat?3:2,counter?2:0,1)&&
+       counter?0x40000000u:0,counter?2:paired?3:partner?10:repeat?3:2,counter?2:0,!paired)&&
        !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  if(counter)memset(p+0x54c,0,4);
- p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
- const float sample_at=heavy?13:counter?9:ended_6c?72:recovery?66:partner?10:repeat?14:2;
+ p[0x2f6]=paired?7:1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+ const float sample_at=paired?12.9800215f:heavy?13:counter?9:ended_6c?72:recovery?66:partner?10:repeat?14:2;
  memcpy(p+0x430,&sample_at,4);int ended;
  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended==ended_6c&&
-       !memcmp(p+0x430,&(float){ended?sample_at:sample_at+1},4)&&(word(p+0x3ac)&0xffff)==(counter?0x80:0));
+       !memcmp(p+0x41c,&sample_at,4)&&
+       !memcmp(p+0x430,&(float){ended?sample_at:paired?13.0f:sample_at+1},4)&&(word(p+0x3ac)&0xffff)==(counter?0x80:0));
  if(ended_6c)memset(p+0x2f4,0,4);
  memcpy(body->bytes+0x40,give->bytes+0x40,8);memcpy(body->bytes+0x4c,give->bytes+0x4c,4);
  memcpy(body->bytes+0x60,&(uint32_t){3},4);*last=source;
@@ -141,6 +147,18 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
    if(bad==4)p[0x17b4]^=1;
   }
  }
+ if(paired){
+  /* 22C80C leaves the mirror byte set but binds without flags.
+   * An expired timer or a stale pressure count cannot use this path. */
+  const uint32_t invalid[][2]={{0,0},{0,301},{1,18}};
+  for(unsigned i=0;i<sizeof(invalid)/sizeof(*invalid);i++){
+   memcpy(p+0x16e8,invalid[i],8);
+   memcpy(before,p,n);gh_enemy202_hit_call call={0};
+   CHECK(gh_enemy202_hit_0020a178(&call,enemy,player,rank,&pc)&&pc==0x20a178&&
+         !call.phase&&!memcmp(before,p,n)&&!memcmp(&initial,&init->random,sizeof(initial)));
+  }
+  memset(p+0x16e8,0,4);memcpy(p+0x16ec,&(uint32_t){18},4);
+ }
  for(unsigned bad=0;bad<19;bad++){
   uint8_t *fields[]={body->bytes+0x40,body->bytes+0x44,body->bytes+0x4c,body->bytes+0x60,
     p+0x2f5,p+0x640,p+0x17bc,p+0x41c,p+0x3ac,source->bytes+0x2f6,source->bytes+0x640,player->bytes+0x5fc};
@@ -150,7 +168,7 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
   if(bad==13)sender->entry.resource.source.generation++;
   if(bad==14)enemy->entry.resource.source.generation++;
   if(bad==15)air->original_call.candidate_offset++;
-  if(bad==16)m->original_call.release_previous=0;
+  if(bad==16)m->original_call.release_previous^=1;
   if(bad==17)m->sequence_pending=1;
   memcpy(before,p,n);gh_enemy202_hit_call call={0};
   CHECK(gh_enemy202_hit_0020a178(&call,enemy,player,bad==18?(rank>=3?1:3):rank,&pc)&&pc==0x20a178&&
@@ -160,7 +178,7 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
   if(bad==13)sender->entry.resource.source.generation--;
   if(bad==14)enemy->entry.resource.source.generation--;
   if(bad==15)air->original_call.candidate_offset--;
-  if(bad==16)m->original_call.release_previous=1;
+  if(bad==16)m->original_call.release_previous^=1;
   if(bad==17)m->sequence_pending=0;
  }
  gh_game_mt expected=initial;uint32_t random;
@@ -168,7 +186,7 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
  for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&random));
  gh_enemy202_move move={.stage=2};
  arena_front_probe pressure={.entry=&enemy->entry};
- if(rank==5&&!repeat){
+ if(rank==5&&!repeat&&!paired){
   m->b.sound=arena_pressure_sound;m->b.sound_context=&pressure;
   for(unsigned cue=0;cue<2;cue++){
    CHECK(gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size)&&move.frontier==0x2cba48&&
@@ -185,8 +203,8 @@ static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_
  for(unsigned i=0;i<2;i++){
   const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_size);
   if(move.frontier!=0x306838)fprintf(stderr,"twin air body %X pc%X phase%u\n",row,move.frontier,move.damage.phase);
-  CHECK(word(p+0x16e8)==(rank==5?0u:rank==3?points+(heavy?20u:5u):points)&&word(p+0x16ec)==(repeat?285u:rank==5?300u:0u)&&
-        pressure.calls==(rank==5&&!repeat?4u:0u));
+  CHECK(word(p+0x16e8)==(rank==5?0u:rank==3?points+(heavy?20u:5u):points)&&word(p+0x16ec)==(paired?18u:repeat?285u:rank==5?300u:0u)&&
+        pressure.calls==(rank==5&&!repeat&&!paired?4u:0u));
   CHECK(status&&move.frontier==0x306838&&move.damage.phase==10&&move.damage.reacted&&move.damage.effect==0x2e&&
         move.damage.impact.bank==0x58&&move.damage.impact.index==0x10&&word(p+0x2f4)==0x1101&&
         word(p+0x17ac)==hp&&word(p+0x17b4)==power&&(word(p+0x548)>>16)==hp-power&&word(p+0x54c)==0x41700000&&
