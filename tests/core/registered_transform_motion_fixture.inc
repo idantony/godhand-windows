@@ -633,10 +633,12 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
     emit.part=effect.model->parts;
     TM_CHECK(!gh_effect_devil_emitter_is_bound(fx,&emit));
    }
-   transform_triangle_take_component(e,&finish,b);
+   if(flags==0x01000000u)transform_triangle_take_component(e,&finish,b);
    transform_attack_component(e,&init.motion.motion,&finish,b,&effect);
-   transform_recovery_component(e,&init.motion.motion,&finish,b,&effect);
-   transform_grab_component(e,&init.motion.motion,&finish,b,&effect);
+   if(flags==0x01000000u){
+    transform_recovery_component(e,&init.motion.motion,&finish,b,&effect);
+    transform_grab_component(e,&init.motion.motion,&finish,b,&effect);
+   }
    puts("PASS rank-five child bound all eight CORE 58/03 rows and rejected stale generation and wrong part");
   }else{
   transform_timer_effect_component(e,b,&finish,&init.motion.motion,&effect);
@@ -689,7 +691,7 @@ static void transform_motion_hook(gh_enemy_devil_entry*call,gh_enemy_entry_tail*
   free(emitters);free(esp);free(fx);free(room_data);free(core);
  }
  if(!street)transform_wake_component(e,&init.motion.motion,b);
- transform_idle_component(e,&init.motion.motion,b);
+ if(!street||flags==0x01000000u)transform_idle_component(e,&init.motion.motion,b);
  gh_actor_motion_call release={0};TM_CHECK(!gh_actor_motion_call_open_release_002a84a8(&release,&init.motion.motion,NULL,NULL)&&!gh_actor_motion_call_release_step_002a84a8(&release));
  /* Native fixture teardown after real release; no game step reads this stack owner. */
  e->initialize.model.model.motion_owner=NULL;e->request.appearance=saved_app;
@@ -705,7 +707,7 @@ static void check_registered_transform_motion(gh_disc*disc,const gh_enemy_actor_
  const size_t entries_bytes=bar->entry_count*sizeof(*bar->entries);void*entries=malloc(entries_bytes?entries_bytes:1);TM_CHECK(entries);
  if(entries_bytes)memcpy(entries,bar->entries,entries_bytes);
  gh_enemy_entry_bindings entry=b->entry;entry.boot_elf=elf;entry.boot_elf_bytes=elf_size;
- transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_vectors(disc,&entry,transform_motion_hook,&probe,0,1,transform_motion_hook);
+ transform_motion_probe probe={.disc=disc,.b=b};check_transform_factory_vectors(disc,&entry,transform_motion_hook,&probe,0,1,transform_motion_hook,transform_motion_hook);
  *b->entry.init=*saved;*b->entry.factory_serial=serial;
  if(entries_bytes)memcpy(saved_bar.entries,entries,entries_bytes);*bar=saved_bar;
  free(entries);free(saved);

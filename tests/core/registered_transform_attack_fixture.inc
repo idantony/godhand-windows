@@ -178,7 +178,7 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
     truncated=1;player.size=sizeof(player_bytes);
     status=gh_enemy_devil_move_00208be0(&move,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
    }
-   if(status)fprintf(stderr,"TRANSFORM_ATTACK room%X high%u far%u frame%u status%u pc%08X stage%u state%08X sample%08X\n",rooms[rr],high,far,count,status,move.frontier,move.substate67_stage,word(a+0x2f4),word(a+0x430));
+   if(status)fprintf(stderr,"TRANSFORM_ATTACK room%X high%u far%u frame%u status%u pc%08X stage%u state%08X sample%08X\n",e->b.work->room,high,far,count,status,move.frontier,move.substate67_stage,word(a+0x2f4),word(a+0x430));
    TM_CHECK(!status&&move.original_returned&&!move.enemy);
    const size_t row=street?(far?(rr?0x1c28:0x1cc4):(rr?0x1cb8:0x1c30)):(far?0x1c44:0x1c30);
    const size_t seq=row+(high&&row!=0x1c28&&row!=0x1c44?8:4);
@@ -257,12 +257,12 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
   const uint32_t next=high?0x01001200u:0;
   if(word(a+0x2f4)!=next)fprintf(stderr,"ATTACK_NEXT %X/%X heat10%u\n",word(a+0x2f4),next,e->b.init->heat[0x10]);
   TM_CHECK((street||truncated)&&count>1&&count<200&&word(a+0x2f4)==next&&!sound.pending);
-  if(memcmp(&expected,&e->b.init->random,sizeof(expected)))fprintf(stderr,"ATTACK_MT room%X high%u far%u index%u/%u base%u\n",rooms[rr],high,far,e->b.init->random.index,expected.index,random.index);
+  if(memcmp(&expected,&e->b.init->random,sizeof(expected)))fprintf(stderr,"ATTACK_MT room%X high%u far%u index%u/%u base%u\n",e->b.work->room,high,far,e->b.init->random.index,expected.index,random.index);
   TM_CHECK(!memcmp(&expected,&e->b.init->random,sizeof(expected)));
   if(street&&!far&&!mirror)street_attack_trails(e,effects,rr?0x39+high:0xaeu+high);
   gh_actor_motion_call end={0};gh_actor_motion_status release_status=gh_actor_motion_call_open_release_002a84a8(&end,motion,original_motion_release,&release);
   if(!release_status)release_status=gh_actor_motion_call_release_step_002a84a8(&end);
-  if(release_status)fprintf(stderr,"ATTACK_RELEASE room%X high%u far%u status%u pc%08X kind%X mode%X\n",rooms[rr],high,far,release_status,end.frontier,death_half(a+0x570),word(a+0x574));
+  if(release_status)fprintf(stderr,"ATTACK_RELEASE room%X high%u far%u status%u pc%08X kind%X mode%X\n",e->b.work->room,high,far,release_status,end.frontier,death_half(a+0x570),word(a+0x574));
   TM_CHECK(!release_status);
  }
  {
@@ -322,16 +322,25 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
     if(bad==2)e->resource.source.generation++;
     TM_CHECK(gh_enemy_devil_move_00208be0(&denied,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes)&&
       !denied.substate67_stage&&word(a+0x2f4)==0x1600&&!memcmp(&e->b.init->random,&random,sizeof(random)));
-    if(!bad)tf_put(a+0x1644,0x01000000u);
+    if(!bad)tf_put(a+0x1644,e->request.flags);
     if(bad==1)motion->original_call.candidate_offset--;
     if(bad==2)e->resource.source.generation--;
    }
   }
-  unsigned stages=0,transitions=0;
+  unsigned stages=0,transitions=0,swings=0;
   for(unsigned tick=0;tick<300&&(word(a+0x2f4)&0xffffu)==0x1600;tick++){
    gh_enemy202_move combo={.stage=10,.pending_ai_pc=0x21fd50,.impact_bindings=*effects,
     .player_aux_698_known=1,.devil_selector=transform_reaction_unused_selector};
    TM_CHECK(!gh_enemy202_move_bind_opacity(&combo,&opacity));
+   /* Phase 4 chooses one or two passes of 1C90. Capture the draw
+    * before binding and check it again after any paused audio cues. */
+   const int choose=street&&a[0x2f6]==4;
+   gh_game_mt selected;uint32_t draw;
+   if(choose){
+    selected=e->b.init->random;
+    TM_CHECK(!swings&&!gh_game_mt_next_0030f348(&selected,&draw));
+    swings=1u+(draw&1u);
+   }
    gh_actor_motion_status rc=gh_enemy_devil_move_00208be0(&combo,&runtime,&player,e->b.boot_elf,e->b.boot_elf_bytes);
    /* The finisher may publish two distinct cues on one sample. */
    for(unsigned retry=0;rc==GH_ACTOR_MOTION_CALLEE&&combo.frontier==0x2cba48;retry++){
@@ -343,6 +352,8 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
    }
    if(rc)fprintf(stderr,"combo FX mirror%u tick%u pc%X stage%u state%X rc%u\n",mirror,tick,combo.frontier,combo.substate67_stage,word(a+0x2f4),rc);
    TM_CHECK(!rc&&combo.original_returned&&motion->original_call.complete);
+   if(choose)TM_CHECK(a[0x2f6]==5&&death_half(a+0x568)==swings&&
+     !memcmp(&selected,&e->b.init->random,sizeof(selected)));
    if(street&&(a[0x2f6]==4||a[0x2f6]==6)){
     /* The phase is changed before the last 260B30 call. Only the
      * first transition keeps the light Give active on this sample. */
@@ -350,7 +361,9 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
     const size_t row=first?0x1c7c:0x1c90;
     TM_CHECK(motion->motion.offset==word(e->resource.bytes+row)&&
       motion->sequence_offset==word(e->resource.bytes+row+8)&&
-      word((const uint8_t*)&motion->sequence_time)==(first?0x41e3fffeu:0x418ffffcu)&&word(a+0x5f4)&&
+      tick==(first?19u:20u+12u*swings)&&
+      word((const uint8_t*)&motion->sequence_time)==(first?0x41e3fffeu:swings==2?0x418ffff8u:0x418ffffcu)&&
+      (first||(swings&&!death_half(a+0x568)))&&word(a+0x5f4)&&
       (death_half(a+0x3ac)&3u)==(unsigned)first);
     if(first){
      const uint8_t *give=finish->hitareas.units[4].bytes;
@@ -382,6 +395,12 @@ static void transform_attack_component(gh_enemy_entry *e,gh_actor_motion *motion
      }
      TM_CHECK(!memcmp(bitmap,effects->storage.emitters+0x26000,32));
      motion->original_call.candidate_offset--;
+     if(street){
+      tf_put(a+0x1644,e->request.flags^0x03000000u);
+      TM_CHECK(gh_effect_create_actor_sequence_model_0014fb48(&fx,&request,word(a+0x114),effects->model)==GH_EFFECT_UNSUPPORTED&&
+        !memcmp(bitmap,effects->storage.emitters+0x26000,32));
+      tf_put(a+0x1644,e->request.flags);
+     }
     }
     stages|=1u<<phase;
    }

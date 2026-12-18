@@ -150,7 +150,7 @@ static void verify_registered_transform_frame2(gh_disc*disc,const gh_enemy_entry
  const gh_game_mt random=entry->init->random;gh_game_cockpit*c;C(!gh_game_cockpit_create(runtime,ids,&entry->init->random,&c)&&!gh_game_cockpit_initialize_00140c88(c,entry->save));
  transform_frame2_fixture f={.disc=disc,.registry=local_registry,.dvd=&jobs,.cockpit=c,.binding=&local_binding};
  const uint32_t flags=word((uint8_t*)entry->work+0x5e4);memcpy((uint8_t*)entry->work+0x5e4,&(uint32_t){flags|0x20000000u},4);
- check_transform_factory_vectors(disc,&local_entry,transform_frame2_hook,&f,1,0,transform_frame2_hook);
+ check_transform_factory_vectors(disc,&local_entry,transform_frame2_hook,&f,1,0,transform_frame2_hook,NULL);
  memcpy((uint8_t*)entry->work+0x5e4,&flags,4);C(!gh_game_cockpit_destroy(c));gh_id_runtime_destroy(runtime);free(ids);free(core);entry->init->random=random;
  C(!gh_enemy_se_banks_destroy(banks));gh_se_voice_destroy(loading_voices);C(!gh_heap_used(sound_heap)&&!gh_heap_destroy(sound_heap));gh_audio_registry_destroy(local_registry);
 }

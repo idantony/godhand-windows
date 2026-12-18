@@ -5,7 +5,7 @@ static void tf_put(void*p,uint32_t v){memcpy(p,&v,4);}
 typedef void (*gh_transform_factory_fixture_hook)(gh_enemy_devil_entry *,gh_enemy_entry_tail *,void *);
 static void check_transform_factory_vectors(gh_disc*disc,const gh_enemy_entry_bindings*input,
  gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned,int include_escape,
- gh_transform_factory_fixture_hook street_hook)
+ gh_transform_factory_fixture_hook street_hook,gh_transform_factory_fixture_hook landing_hook)
 {
  gh_enemy_entry_bindings b=*input;const uint16_t old_room=b.work->room;b.work->room=0x102;
  size_t rn,pn,cn;uint8_t*room=load(disc,"st1/r102.dat",&rn),*parent_data=load(disc,"em/em00.dat",&pn),*child_data=load(disc,"em/em20.dat",&cn);
@@ -117,6 +117,7 @@ static void check_transform_factory_vectors(gh_disc*disc,const gh_enemy_entry_bi
   tf_put(root+0x640,stamp);
   C(gh_enemy_entry_r101_devil_matches(&street.entry,root));
   if(!fall)street_hook(&street,&tail,hook_context);
+  else if(landing_hook)landing_hook(&street,&tail,hook_context);
   C(!gh_enemy_devil_entry_abort_prefix(&street));
  }
  C(!gh_enemy_entry_abort_prefix(&parent));gh_game_objects_destroy(md2_objects);free(md2);
@@ -126,7 +127,7 @@ static void check_transform_factory_vectors(gh_disc*disc,const gh_enemy_entry_bi
 
 static void check_transform_factory_with_hook_policy(gh_disc*disc,const gh_enemy_entry_bindings*input,
  gh_transform_factory_fixture_hook hook,void*hook_context,int final_source_replaced_pinned)
-{check_transform_factory_vectors(disc,input,hook,hook_context,final_source_replaced_pinned,0,NULL);}
+{check_transform_factory_vectors(disc,input,hook,hook_context,final_source_replaced_pinned,0,NULL,NULL);}
 static void check_transform_factory_with_hook(gh_disc*disc,const gh_enemy_entry_bindings*input,
  gh_transform_factory_fixture_hook hook,void*hook_context)
 {check_transform_factory_with_hook_policy(disc,input,hook,hook_context,0);}

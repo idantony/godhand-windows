@@ -1891,15 +1891,15 @@ static int street_attack_index(unsigned index)
 static int street_attack_request(const gh_actor_model *model,const gh_effect_create_request *q)
 {
  if(q->mode||q->bank!=0x58||q->selector!=-1||!street_attack_index(q->index)||
-    !transform_recoil_effect_owner(model,q->actor,0)||model->enemy_entry->request.dependency_kind!=0x221||
-    w(q->actor->bytes+0x564)!=0x221)return 0;
+    !transform_recoil_effect_owner(model,q->actor,0)||
+    !gh_enemy_entry_r101_devil_matches(model->enemy_entry,q->actor->bytes))return 0;
  if(street_melee_rows(q->index)){
   unsigned index;
   return w(q->actor->bytes+0x2f4)==(q->index>=0xae?0x1500u:0x11500u)&&
      gh_actor_motion_street_melee(model->motion_owner,&index)&&index==q->index;
  }
  if(devil_combo_effect_rows(q->index))
-  return w(q->actor->bytes+0x1644)==0x01000000u&&registered_devil_attack_owner(model,q->actor,q->index);
+  return registered_devil_attack_owner(model,q->actor,q->index);
  return w(q->actor->bytes+0x2f4)==0x02012300&&
     gh_actor_motion_transform_ranged_effect(model->motion_owner)==q->index;
 }

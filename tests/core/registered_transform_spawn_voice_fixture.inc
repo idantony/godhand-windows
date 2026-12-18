@@ -311,6 +311,6 @@ static void verify_registered_transform_spawn_voice(gh_disc *disc,
    .playback_flags=word((uint8_t *)entry->work+0x5e4)};
  fixture.construction_flags=fixture.playback_flags|0x20000000u;
  memcpy((uint8_t *)entry->work+0x5e4,&fixture.construction_flags,4);
- check_transform_factory_vectors(disc,entry,transform_spawn_voice_hook,&fixture,0,0,transform_spawn_voice_hook);
+ check_transform_factory_vectors(disc,entry,transform_spawn_voice_hook,&fixture,0,0,transform_spawn_voice_hook,NULL);
  memcpy((uint8_t *)entry->work+0x5e4,&fixture.playback_flags,4);
 }
