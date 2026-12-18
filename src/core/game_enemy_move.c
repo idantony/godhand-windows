@@ -13748,11 +13748,19 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
         if(r102_armed_em27(s->enemy,p)&&registered_exchanged_pickup_owner(s,p)){
             if((rank!=2&&rank!=3)||entry->b.init->heat[0x10])return 0;
             if(s->substate67_motion.active)return 1;
-            if(word(p+0x16d4)!=0x08000000u||half(p+0x3ac)||p[0x17c3]>1)return 0;
+            if(word(p+0x16d4)!=0x08000000u||p[0x17c3]>1)return 0;
             const gh_actor_motion *m=s->runtime.motion;
-            if(m->blend_frames==5)return rank==2&&gh_om363_combo_motion_matches(&entry->initialize.model.model)&&
-                completed_interval_sample(m,p,0);
             if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+            if(m->blend_frames==3)return !(half(p+0x3ac)&~0x810u)&&
+                completed_registered_motion_call(s,0,3,2u*p[0x17c3])&&
+                ((bound_recovery_row(s,0x474)&&completed_interval_sample(m,p,3))||
+                 (bound_recovery_row(s,0x4a4)&&completed_interval_sample(m,p,4)));
+            if(half(p+0x3ac)&~0x10u)return 0;
+            if(m->blend_frames==5)return gh_om363_combo_motion_matches(&entry->initialize.model.model)&&
+                completed_interval_sample(m,p,0);
+            if(bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))
+                return completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&completed_interval_sample(m,p,1);
+            if(half(p+0x3ac))return 0;
             if(bound_recovery_row(s,0x3e4))return rank==2&&
                 completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&completed_interval_sample(m,p,0);
             return bound_recovery_row(s,0x4e0)&&completed_registered_motion_call(s,0,2,2u*p[0x17c3])&&

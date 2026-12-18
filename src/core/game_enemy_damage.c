@@ -1609,12 +1609,13 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
  * suspend for the 7C cue. 20B1E8 restores HP and selects 6F without
  * a draw when the timer has reached or crossed zero. */
 static int armed_em27_guard_kick(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
- const gh_title_player_view *player,int resumed)
+ const gh_title_player_view *player,unsigned resume_rank)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
  const uint32_t state=word(p+0x2f4);
- return (resumed?state==0x01006900u:(state&~0x01000000u)==0x16900u)&&
-    number(p+0x173c)>0&&word(p+0x564)==0x227&&p[0x17c3]<=1&&
+ return (resume_rank?state==0x01006900u:(state&~0x01000000u)==0x16900u)&&
+    /* 20B184 can clear a positive timer before the suspended 7C cue. */
+    (number(p+0x173c)>0||(resume_rank==3&&!word(p+0x173c)))&&word(p+0x564)==0x227&&p[0x17c3]<=1&&
     enemy->motion.motion.flags==2u*p[0x17c3]&&registered_room363_guard(enemy)&&
     r105_counter_clip(enemy,p)&&registered_player_take(enemy,body,player,0x202)&&
     half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12;
@@ -2629,6 +2630,11 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
  const int retained=kick&&state==(refunded?0x01006900u:0x101u)&&word(p+0x17b4)==12&&
     word(p+0x17ac)==half(p+0x54a)+(refunded?0u:12u)&&word(p+0x17ac)<=half(p+0x548);
  if(refunded&&(!retained||!half(p+0x54a)))return 0;
+ /* 233738 keeps both the wind-up and follow-through on the
+  * registered swing. SEQ100 takes the amplified branch separately. */
+ if(kick&&(state==0x14700||retained)&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
+    p[0x17c3]<=1&&motion->flags==2u*p[0x17c3]&&!(half(p+0x3ac)&~0x810u)&&
+    registered_363_swing_sample(&enemy->entry,motion,p))return 1;
  /* 21FD50's second swing clears the amplified mask at sample
   * 17. Give12 can hit through sample 49 before SEQ10 opens. */
  if(kick&&(state==0x71600||retained)&&word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&
@@ -6604,7 +6610,7 @@ static int arena_front_counter_take(const gh_enemy_actor *enemy,const gh_hitarea
  * Revalidate the live OM363 attachment on a paused 7C call. */
 static int room363_guard_cue(const gh_actor_model *model,unsigned rank)
 {
-    if(rank!=2||!model||!model->motion_owner||!gh_registered_em27_room363(model,NULL))return 0;
+    if((rank!=2&&rank!=3)||!model||!model->motion_owner||!gh_registered_em27_room363(model,NULL))return 0;
     const gh_actor_motion *m=model->motion_owner;
     const uint8_t *p=model->root.bytes;
     return (word(p+0x2f4)&~0x01010000u)==0x6900u&&word(p+0x17b4)==12&&
@@ -6639,9 +6645,9 @@ static gh_actor_motion_status counter_cue_00274238(
             return stop(frontier,0x274238);
     }else if(domain==COUNTER_EM27_GUARD){
         if(model->motion_owner!=motion||
-           !((rank==3||rank==5)?(gh_enemy_entry_model_is_r103_balcony(model)||street_exchange_owner(model)):
+           !(room363_guard_cue(model,rank)||((rank==3||rank==5)?(gh_enemy_entry_model_is_r103_balcony(model)||street_exchange_owner(model)):
              (rank<=2&&gh_enemy_entry_model_is_r105_em27(model))||
-             (rank==2&&gh_enemy_entry_model_is_r103_balcony(model))||room363_guard_cue(model,rank))||
+             (rank==2&&gh_enemy_entry_model_is_r103_balcony(model))))||
            !(word(entry->object.view.bytes+0x16d0)&0x2000u))return stop(frontier,0x274238);
     }else if(domain!=COUNTER_ORDINARY||!ordinary_counter_model(model))
         return stop(frontier,0x274238);
@@ -6885,7 +6891,7 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
             half(p+0x54a)==(resumed?saved:saved>power?saved-power:0);
     }
     if(word(p+0x564)==0x227)
-        return ((rank==2&&armed_em27_guard_kick(enemy,body,player,resumed))||
+        return (((rank==2||rank==3)&&armed_em27_guard_kick(enemy,body,player,resumed?rank:0))||
             (em27_uses_guard_clip(&entry->initialize.model.model,rank)?
             em27_guard_strike(enemy,player,resumed):
             (rank==1||(rank==2&&registered_em27_contact_owner(enemy,p)))&&r105_guard_kick(enemy,body,player,resumed)))&&
@@ -8423,7 +8429,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int east_exchange=rank==3&&dependency==0x227&&p[0x17bd]==2&&
         r102_exchange_approach(enemy,p,body,player);
     const int card_triangle=(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
-        (rank==2||(rank==3&&word(p+0x2f4)==0x71600))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
+        (rank==2||(rank==3&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x71600||
+         word(p+0x2f4)==0x14700||word(p+0x2f4)==0x10101)))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
          balcony_heat_kick||
          ((rank==3||rank==5)&&street_exchange_owner(&enemy->entry.initialize.model.model)&&
@@ -8434,7 +8441,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         (body->state->heat[0x10]?hot_square:r105_combo_square(enemy,p,body,player,R105_INCOMING));
     /* 20A7D0 reaches 20A800 at rank two for selector two. 16EC
      * gates the +5 (ordinary punch) or +20 (kick) increase. */
-    const int equipped_kick_guard=rank==2&&triangle&&dependency==0x227&&
+    const int equipped_kick_guard=(rank==2||rank==3)&&triangle&&dependency==0x227&&
         armed_em27_guard_kick(enemy,body,player,0);
     const int em27_guard=equipped_kick_guard||(dependency==0x227&&(em27_uses_guard_clip(&enemy->entry.initialize.model.model,rank)?
         ((triangle||(rank==3&&effect==7))&&em27_guard_strike(enemy,player,0)):

@@ -218,9 +218,9 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
   CHECK(death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&death_half(body->bytes+0x44)==10);
   CHECK(!check_room363_swing_counter(enemy,player,weapon,elf,elf_size));
   CHECK(!check_exchanged_room363_counter(enemy,player,weapon));
-  /* Give12 reached 20B1B0 on the first 39C sample. Selector two
-   * skips CAC8. 274238 keeps the timer, then resumes its 7C cue. */
-  {
+  /* Give12 reached 20B1B0 on the live 39C guard. Selector two
+   * skips the CAC8 draw. Rank three rolls the timer before 274238. */
+  for(unsigned guard_rank=2;guard_rank<=3;guard_rank++){
    const gh_actor_motion old=*actual;const gh_game_mt saved=init->random;
    const size_t size=enemy->entry.object.view.size;
    uint8_t *snapshot=malloc(size);CHECK(snapshot);memcpy(snapshot,e,size);
@@ -232,33 +232,39 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
    memcpy(e+0x16c4,&(uint32_t){8},4);memcpy(e+0x16d0,&(uint32_t){0x04202402},4);
    memcpy(e+0x16d4,&(uint32_t){0x08000000},4);memcpy(e+0x173c,&(float){16},4);
    memcpy(e+0x54a,&(uint16_t){262},2);memset(e+0x54c,0,4);memset(e+0x16e8,0,8);
-   memset(e+0x430,0,4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
+   const float sample=guard_rank==2?0:2;
+   memcpy(e+0x430,&sample,4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
    float xyz[3],target[3];memcpy(xyz,player->view.alias_f0,12);
    memcpy(target,enemy->entry.object.view.alias_f0,12);target[2]+=1;memcpy(player->view.alias_f0,target,12);
    unsigned requests=0;int ended=0;
    actual->sequence_held_weapon=&weapon->view;
    CHECK(!gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-      !ended&&actual->sequence_time==0&&death_half(e+0x3ac)==0xc0);
+      !ended&&actual->sequence_time==sample&&death_half(e+0x3ac)==0xc0);
    actual->sequence_held_weapon=NULL;
    actual->b.sound=room363_counter_sound;actual->b.sound_context=&requests;
    gh_enemy202_hit_call contact={0};
    actual->original_call.candidate_offset+=4;
-   CHECK(gh_enemy202_hit_0020a178(&contact,enemy,&player->view,2,&pc)&&pc==0x20a178&&
+   CHECK(gh_enemy202_hit_0020a178(&contact,enemy,&player->view,guard_rank,&pc)&&pc==0x20a178&&
      !contact.phase&&!requests&&death_half(e+0x54a)==262&&!memcmp(&saved,&init->random,sizeof(saved)));
    actual->original_call.candidate_offset-=4;
-   status=gh_enemy202_hit_0020a178(&contact,enemy,&player->view,2,&pc);
-   if(pc!=0x2cba48)fprintf(stderr,"armed guard status%u pc%X phase%u action%X HP%u\n",
-     status,pc,contact.phase,word(e+0x2f4),death_half(e+0x54a));
+   gh_game_mt expected=saved;uint32_t reset,delay=0x41800000;
+   if(guard_rank==3){
+    CHECK(!gh_game_mt_next_0030f348(&expected,&reset));
+    if(gh_frame_unit_bits_0030f518_word(reset)<=0x3f000000u)delay=0;
+   }
+   status=gh_enemy202_hit_0020a178(&contact,enemy,&player->view,guard_rank,&pc);
+   fprintf(stderr,"armed guard rank%u status%u pc%X phase%u action%X HP%u saved%u power%u pressure%u timer%X MT%u/%u calls%u\n",
+     guard_rank,status,pc,contact.phase,word(e+0x2f4),death_half(e+0x54a),word(e+0x17ac),word(e+0x17b4),
+     word(e+0x16e8),word(e+0x173c),init->random.index,expected.index,requests);
    CHECK(status&&pc==0x2cba48&&requests==1&&word(e+0x2f4)==0x1006900&&
      word(e+0x16e8)==20&&word(e+0x17ac)==262&&death_half(e+0x54a)==262&&word(e+0x17b4)==12&&
-     word(e+0x173c)==0x41800000&&!memcmp(&saved,&init->random,sizeof(saved)));
+     word(e+0x173c)==delay&&!memcmp(&expected,&init->random,sizeof(expected)));
    enemy->timers.room_weapon_handle++;
-   CHECK(gh_enemy202_hit_0020a178(&contact,enemy,&player->view,2,&pc)&&pc==0x274238&&
-      requests==1&&word(e+0x16e8)==20&&!memcmp(&saved,&init->random,sizeof(saved)));
+   CHECK(gh_enemy202_hit_0020a178(&contact,enemy,&player->view,guard_rank,&pc)&&pc==0x274238&&
+      requests==1&&word(e+0x16e8)==20&&!memcmp(&expected,&init->random,sizeof(expected)));
    enemy->timers.room_weapon_handle--;
-   gh_game_mt expected=saved;uint32_t reset;
    CHECK(!gh_game_mt_next_0030f348(&expected,&reset));
-   CHECK(!gh_enemy202_hit_0020a178(&contact,enemy,&player->view,2,&pc)&&contact.phase==5&&
+   CHECK(!gh_enemy202_hit_0020a178(&contact,enemy,&player->view,guard_rank,&pc)&&contact.phase==5&&
      !contact.reacted&&requests==2&&word(e+0x16e8)==20&&death_half(e+0x54a)==262&&
      e[0x17bf]==reset%3u&&!memcmp(&expected,&init->random,sizeof(expected)));
    memcpy(player->view.alias_f0,xyz,12);memcpy(e,snapshot,size);free(snapshot);*actual=old;init->random=saved;

@@ -22,16 +22,18 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
  gh_object_opacity_environment opacity={init,&camera,&player->view,1};
  const int exchanged=word(a+0x564)==0x227;
  if(exchanged)init->enemies[0x518]=0; /* Match this actor's unlit 16D0. */
- static const struct {unsigned row,time,flags;} samples[]={
-  {0x474,21,0x800},{0x4a4,11,0x800},{0x2e0,46,0x10},{0x2e8,49,0x10},
-  {0x474,60,0},{0x4a4,53,0x10},{0x4c0,8,0},{0x4c0,8,0},
-  {0x4e0,49,0},{0x3e4,83,0}};
+ static const struct {unsigned row,time,flags,exchange_rank;} samples[]={
+  {0x474,21,0x800,0},{0x4a4,11,0x800,0},{0x2e0,46,0x10,0},{0x2e8,49,0x10,0},
+  {0x474,60,0,0},{0x4a4,53,0x10,0},{0x4c0,8,0,2},{0x4c0,8,0,2},
+  {0x4e0,49,0,3},{0x3e4,83,0,2},{0x474,60,0,3},{0x4a4,22,0,3},{0x4c0,8,0,3},
+  {0x2e8,2,0,3},{0x2e0,1,0,3},{0x4a4,3,0x800,3},{0x474,21,0x800,3}};
  /* The TXE actor retains the opening 4C0 row during 20D398. Check
   * each 23EE04 exit on its own real PL00 collision ledger. */
  for(unsigned i=exchanged?6:0;i<(exchanged?sizeof(samples)/sizeof(*samples):6);i++)for(unsigned refund=exchanged;refund<((i==2||i==3)?4u:2u);refund++){
   const unsigned row=samples[i].row,swing=row==0x474||row==0x4a4;
-  const unsigned strike=row==0x4e0?0x71600:row==0x3e4?0x16c00:0x31600;
-  const unsigned rank=row==0x4e0?3:refund==1||refund==2?2:1;
+  const unsigned strike=swing?0x14700:(row==0x2e0||row==0x2e8)?0x10101:
+     row==0x4e0?0x71600:row==0x3e4?0x16c00:0x31600;
+  const unsigned rank=exchanged?samples[i].exchange_rank:refund==1||refund==2?2:1;
   memcpy(save+0x1c,&(uint16_t){rank==3?2000:1000},2);
   memcpy(a,backup,entry->object.view.size);*m=old;memset(init->heat,0,sizeof(init->heat));
   memcpy(a+0x2f4,&(uint32_t){swing?0x4700:0x101},4);a[0x17c3]=0;
@@ -40,7 +42,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   if(exchanged){
     memcpy(a+0x2f4,&strike,4);
     memcpy(a+0x16d0,&(uint32_t){row==0x3e4?0x04200402:0x04200002},4);
-    memcpy(a+0x16d4,&(uint32_t){row==0x4c0?0x08000400:0x08000000},4);
+    memcpy(a+0x16d4,&(uint32_t){row==0x4c0||samples[i].flags==0x800?0x08000400:0x08000000},4);
     a[0x17b9]=a[0x17ba]=a[0x17bc]=a[0x17bd]=2;
     memset(a+0x16e8,0,8);
   }
@@ -120,7 +122,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
     word(a+0x17b4)==12&&death_half(a+0x54a)==(refund?62:50)&&word(a+0x2f4)==(refund?0x7000:0x101)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   if(!refund)continue;
-  if(row==0x4e0||row==0x3e4){
+  if(rank==3||row==0x3e4){
    CHECK(word(a+0x16e8)==20);
    gh_enemy202_move stale=move;m->original_call.candidate_offset++;
    CHECK(gh_enemy202_move_00208be0(&stale,enemy,&player->view,elf,elf_size)&&
