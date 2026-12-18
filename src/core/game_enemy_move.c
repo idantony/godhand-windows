@@ -10916,7 +10916,13 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
                  bound_recovery_row(s,mode?0x648:0x674));
             const int sidestep=!arena&&(mode==2||md1)&&bound_pursuit_sidestep(s);
             const int guard=md1&&registered_unarmed_guard_exit(s,p);
-            if(!approach&&!sidestep&&!guard&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
+            /* 214298 can also finish the unarmed turn before 262AA8
+             * selects 18. Its 11-frame clip uses a five-frame blend. */
+            const int turn=!arena&&mode==2&&word(p+0x564)==0x202&&
+                completed_registered_motion_call(s,0,5,0)&&
+                (bound_recovery_row(s,0x67c)||bound_recovery_row(s,0x684))&&
+                card_attack_ended(s->runtime.motion,p,11,0);
+            if(!approach&&!sidestep&&!turn&&!guard&&!(arena&&(bound_unarmed_melee_pair(s)||bound_md1_front_pair(s,p))))return 0;
         }
     }
     const gh_actor_motion *motion=s->runtime.motion;

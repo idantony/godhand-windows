@@ -1220,7 +1220,8 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
     if(((action&~0x01000000u)==0x16900||action==0x01006900)&&word(p+0x16d0)==0x24202502u&&
        isfinite(number(p+0x173c))&&number(p+0x173c)>0&&
        arena_motion_sample(m,p,0x7c4,3,0,0))return 1;
-    if((after||(walking&&action==0x16c00))&&default_6c_sample(m,p))return 1;
+    if((after||((walking||word(p+0x16d0)==0x24200402u)&&action==0x16c00))&&
+       default_6c_sample(m,p))return 1;
     if((after||(walking&&action==0x10700))&&arena_motion_sample(m,p,0x658,10,0,0))return 1;
     /* 258D80 draws one of these two rows after Give2E. The next
      * 20A5DC updates saved HP and 20A608 replaces the power before
@@ -1228,6 +1229,17 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
     if((after||(action==0x11101&&word(p+0x16d0)==0x24200102u))&&
        (arena_motion_sample_flags(m,p,0x5f8,3,m->flags,0,0)||
         arena_motion_sample_flags(m,p,0x600,3,m->flags,0,0)))return 1;
+ }
+ /* 223470 and 213710 leave the issued C1 in place across 20D398.
+  * A successful counter refunds the debit before 23E6B0 runs. */
+ if(!flags&&p[0x17c3]<=1){
+    const int after=action==0x101||action==0x701||
+        (action==0x7000&&word(p+0x17b4)==12&&half(p+0x54a)&&
+         word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548));
+    if((after||(action==0x11800&&word(p+0x16d0)==0x24200002u&&word(p+0x16d4)==0x08000400u))&&
+       m->sequence_time<10&&arena_motion_sample_flags(m,p,0x6e8,3,2u*p[0x17c3],5,0))return 1;
+    if((after||(action==0x10600&&word(p+0x16d0)==0x24200402u&&word(p+0x16d4)==0x08000000u))&&
+       arena_motion_sample_flags(m,p,0x660,10,2u*p[0x17c3],0,0))return 1;
  }
  /* 21F658 issued 6A4/6AC. At 28.5 the previous sample is
   * 8C0 even though the next cursor (30) is already in SEQ100.

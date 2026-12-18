@@ -173,9 +173,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int late_md0=reinforcement&&((row==0x18c&&triangle&&rank==2)||md0_projectile);
  const int md4_idle=row==0x648;
  const int md4_impact=triangle&&(row==0x5f8||row==0x600);
- const int md4_recovery=reinforcement&&triangle&&(md4_impact||row==0x658||(row>=0x3c4&&row<=0x3ec));
+ const int md4_capture=reinforcement&&triangle&&(row==0x67c||row==0x684);
+ const int md4_recovery=reinforcement&&triangle&&(md4_impact||row==0x660||row==0x658||(row>=0x3c4&&row<=0x3ec));
  const int md4_guard=reinforcement&&triangle&&row==0x7c4&&rank==1;
- const int md4_swing=md4_guard||md4_recovery||md4_projectile||md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||(!md1_expiry&&(row==0x6dc||(row==0x69c&&!airborne)));
+ const int md4_swing=md4_capture||md4_guard||md4_recovery||md4_projectile||md4_idle||(row==0x6f4&&!projectile)||(row==0x6a4&&!projectile)||row==0x6b0||(!md1_expiry&&(row==0x6dc||(row==0x69c&&!airborne)));
  const int md2_idle=row==0x828||row==0x830;
  const int md2_step=row==0x84c||row==0x854;
  const int md2_landing=row==0xabc;
@@ -241,7 +242,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(placed_step)sample=(interrupted){row==0xcc?0x10900:0x01010900,70,74,12,29};
  if(late_dodge&&placed_swing)sample=(interrupted){row==0xb8?0x10700:0x11500,row==0xb8?74:54,0,0,29};
  if(late_md0||md4_swing)sample=(interrupted){0x11500,74,0,0,29};
- if(md4_recovery)sample=(interrupted){row==0x658?0x10700:0x16c00,38,38,12,29};
+ if(md4_recovery)sample=(interrupted){row==0x660?0x10600:row==0x658?0x10700:0x16c00,38,38,12,29};
+ if(md4_capture)sample=(interrupted){0x1800,74,0,0,29};
  if(md2_kick)sample=(interrupted){row==0x828?0x10000:row==0x830?0x10500:0x11500,148,0,0,triangle?29:0};
  if(md2_recoil)sample=(interrupted){0x10101,triangle?124:136,148,triangle?12:6,triangle?29:10};
  if(row==0x9b0)sample=(interrupted){0x10001,120,128,4,13};
@@ -288,7 +290,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t behavior=md2_grab?(rank==1?0x04a00102:0x04a00002):falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
     md2_chase?0x04200502:md0_projectile?(recovery?0x24200502:0x24200102):(counter_attack||row==0x8d8)?0x04200102:
     projectile?((md2_idle||exchanged_shot)?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
-    (late_md0||md4_impact)?0x24200102:md4_recovery?0x24200502:md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
+    (late_md0||md4_impact)?0x24200102:md4_recovery?(row==0x660||street_test?0x24200402:0x24200502):md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
     (giving||short_give)?0x04300002:md2_idle?0x04200602:
     (row==0x8e4||row==0x930||row==0x93c||row==0xb2c)&&!(md2_fifth&&(md2_heat||row==0x8e4))?0x04200202:
     dim?0x04200802:landed?0x04201082:incoming_6b?0x04008400:stunned?0x04200082:
@@ -921,6 +923,26 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   goto release_contact;
  }
  if(md4_swing&&!md4_guard){
+  if(md4_capture){
+   /* The selector has changed to 18, but 214298's turn is still bound. */
+   put(a+0x16c4,2);put(a+0x16d4,0x08000000);put(a+0x104,0);
+   put(a+0x430,word(a+0x41c));m->step_dt=1;
+   const gh_game_mt random=b->entry.init->random;
+   gh_enemy202_move grab={.stage=10,.pending_ai_pc=0x223470};
+   a[0x436]=0;
+   C(gh_enemy202_move_00208be0(&grab,enemy,&player,elf,elfBytes)&&grab.frontier==0x223470&&
+     !grab.substate67_motion.active&&!memcmp(&random,&b->entry.init->random,sizeof(random)));
+   a[0x436]=1;
+   const int rc=gh_enemy202_move_00208be0(&grab,enemy,&player,elf,elfBytes);
+   if(grab.frontier!=0x26ef60)fprintf(stderr,"MD4 capture pc%X stage%u\n",grab.frontier,grab.substate67_stage);
+   C(rc&&grab.frontier==0x26ef60&&word(a+0x2f4)==0x11800&&
+     m->motion.offset==word(resource->bytes+0x6e8)&&m->sequence_offset==word(resource->bytes+0x6ec)&&
+     m->original_call.complete&&m->blend_frames==3&&!memcmp(&random,&b->entry.init->random,sizeof(random)));
+   m->sequence_time=row==0x67c?6:4;
+   memcpy(a+0x41c,&m->sequence_time,4);memcpy(a+0x430,&(float){m->sequence_time+1},4);
+   put(a+0x3ac,0);
+   C(gh_enemy_md4_interrupted_sample(enemy));
+  }
   if(md4_recovery){
    const uint32_t stale=row==0x658?0x16c00:0x10700;
    put(a+0x2f4,stale);
@@ -956,7 +978,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(rc&&response.frontier==0x2cba48&&response.state1_phase==8&&response.substate67_motion.complete&&
      m->motion.offset==word(resource->bytes+0x784+8*(draw&1))&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   }
-  if(md4_recovery)goto release_contact;
+  if(md4_capture||md4_recovery)goto release_contact;
   if(row==0x6f4&&counter==1){
    /* The unarmed MD4 can restart melee on the live front reaction. */
    cue.pause=0;put(a+0x2f4,0x1500);put(a+0x16d0,0x24200102);put(a+0x16d4,0x08000000);
