@@ -496,10 +496,14 @@ static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const u
  return effect==0x12&&registered_default_contact_owner(enemy,actor,effect);
 }
 
+static int attached_exchange_kick(const gh_enemy_actor *,const uint8_t *);
+
 /* The manager reaches 208E48 after the registered Take has committed its
  * amplified power. A lethal contact clamps HP but retains the full power. */
 static int registered_default_triangle_post(const gh_enemy_actor *enemy,const uint8_t *actor,uint16_t effect)
 {
+ if(effect==0x12&&word(actor+0x2f4)==0x701&&word(actor+0x564)==0x227&&
+    (half(actor+0x3ac)&0x100u)&&attached_exchange_kick(enemy,actor))return 1;
  if(effect==0x12&&(half(actor+0x3ac)&0x100u)&&word(actor+0x564)==0x227&&
     gh_enemy_em27_triangle_take(enemy,actor)&&
     (registered_card_triangle_sample(enemy,actor,CARD_REACTION)||
@@ -2098,8 +2102,28 @@ static int street_active_short_kick(const gh_actor_motion *m,const uint8_t *p)
     arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,0xdc2);
 }
 
+/* 21FD50 keeps 4CC bound to the exchanged pickup through both
+ * Give windows. At the POST pass the completed hit still owns C1. */
+static int room363_first_combo(const gh_actor_model *model,int post)
+{
+ if(!model||!model->root.bytes||model->root.size<0x17ce||!model->motion_owner)return 0;
+ const uint8_t *p=model->root.bytes;const unsigned flags=half(p+0x3ac);
+ if(word(p+0x564)!=0x227||word(p+0x2f4)!=(post?0x701u:0x51600u)||
+    (flags!=0x900&&flags!=0x901)||word(p+0x16d4)!=0x08000000u||
+    (word(p+0x16d0)!=0x04200002u&&word(p+0x16d0)!=0x04200802u&&
+     !(flags==0x901&&word(p+0x16d0)==0x04300002u))||
+    p[0x17c3]>1||!gh_registered_em27_room363_attack_motion(model))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
+ return e->b.init&&!e->b.init->heat[0x10]&&p==e->object.view.bytes&&
+    (!post||(word(p+0x17b4)==24&&half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)&&
+       word(p+0x17ac)==half(p+0x54a)+24u))&&
+    registered_reaction_invocation(e,m,2)&&m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample_flags(m,p,0x4cc,2,2u*p[0x17c3],3,flags);
+}
+
 int gh_enemy_em27_critical_post(const gh_actor_model *model)
 {
+ if(room363_first_combo(model,1))return 1;
  /* 271D5C requests CORE 01 while the interrupted attack is still
   * bound. Check the retained 21A538/21FD50 before 24DA80 binds recoil. */
  if(gh_enemy_entry_model_is_r103_balcony(model)&&model->motion_owner){
@@ -2635,6 +2659,12 @@ static int room363_ordinary_strike(const gh_enemy_actor *enemy,const uint8_t *p,
  if(kick&&(state==0x14700||retained)&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
     p[0x17c3]<=1&&motion->flags==2u*p[0x17c3]&&!(half(p+0x3ac)&~0x810u)&&
     registered_363_swing_sample(&enemy->entry,motion,p))return 1;
+ if(kick&&!refunded&&p[0x17b8]==2&&p[0x17c3]<=1&&motion->flags==2u*p[0x17c3]&&
+    word(p+0x16d4)==0x08000000&&word(p+0x17ac)<=half(p+0x548)){
+    if(state==0x10701&&(word(p+0x16d0)&~0x800u)==0x04201002u&&default_falling_sample(enemy,p))return 1;
+    if(default_held_ground_sample(enemy,p))return 1;
+ }
+ if(kick&&!refunded&&(state==0x51600||state==0x701)&&room363_first_combo(model,state==0x701))return 1;
  /* 21FD50's second swing clears the amplified mask at sample
   * 17. Give12 can hit through sample 49 before SEQ10 opens. */
  if(kick&&(state==0x71600||retained)&&word(p+0x16d4)==0x08000000&&p[0x17c3]<=1&&
@@ -3773,9 +3803,26 @@ static int attached_exchange_kick(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  if(!enemy||enemy->entry.object.view.bytes!=p||enemy->entry.object.view.size<0x17ce||
     word(p+0x564)!=0x227||p[0x17bc]!=2||p[0x17bd]!=2)return 0;
- if(word(p+0x16d0)!=0x04200002&&
-    !(word(p+0x16d0)==0x04200402&&(word(p+0x2f4)==0x16c00||word(p+0x2f4)==0x101)&&
-      arena_motion_sample_flags(&enemy->motion.motion,p,0x3e4,10,2u*p[0x17c3],0,0)))return 0;
+ const unsigned state=word(p+0x2f4),behavior=word(p+0x16d0);
+ /* The pressure bit can outlive the two 26ECD0 cues. The Take
+  * below still has to match the actual C1 and the live room item. */
+ switch(behavior){
+ case 0x04200002:break;
+ case 0x04201002:case 0x04201802:
+    if(state!=0x10701&&state!=0x701&&state!=0x1401)return 0;
+    break;
+ case 0x04200802:
+    if(state!=0x51600&&state!=0x701&&state!=0x10101&&state!=0x101&&state!=0x31600)return 0;
+    break;
+ case 0x04300002:
+    if(half(p+0x3ac)!=0x901||(state!=0x51600&&state!=0x701))return 0;
+    break;
+ case 0x04200402:
+    if((state!=0x16c00&&state!=0x101)||
+       !arena_motion_sample_flags(&enemy->motion.motion,p,0x3e4,10,2u*p[0x17c3],0,0))return 0;
+    break;
+ default:return 0;
+ }
  const gh_hitarea_object *body=&enemy->hitareas.units[0];
  const gh_title_player_view *pl=NULL;
  return !gh_hitarea_object_last_hit_actor(body,&pl)&&room363_ordinary_strike(enemy,p,body,pl,0)&&
@@ -3785,7 +3832,8 @@ int gh_enemy_em27_room363_kick_post(const gh_enemy_actor *enemy,const uint8_t *p
     const gh_title_player_view *player)
 {
  const gh_title_player_view *source=NULL;
- return player&&attached_exchange_kick(enemy,p)&&word(p+0x2f4)==0x101&&
+ return player&&attached_exchange_kick(enemy,p)&&(word(p+0x2f4)==0x101||word(p+0x2f4)==0x701||
+     (word(p+0x2f4)==0x1401&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)))&&
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
@@ -8430,7 +8478,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         r102_exchange_approach(enemy,p,body,player);
     const int card_triangle=(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
         (rank==2||(rank==3&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x71600||
-         word(p+0x2f4)==0x14700||word(p+0x2f4)==0x10101)))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
+         word(p+0x2f4)==0x14700||word(p+0x2f4)==0x51600||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01||
+         word(p+0x2f4)==0x10101)))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
         (stun_kick||rank==1||rank==2||(balcony_strike&&word(p+0x2f4)==0x10701)||
          balcony_heat_kick||
          ((rank==3||rank==5)&&street_exchange_owner(&enemy->entry.initialize.model.model)&&
@@ -8614,7 +8663,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * or recoil still owns the Take across both sound requests. */
     const int falling_pressure=r105_second_rank&&!body->state->heat[0x10]&&
         half(p+0x3ac)==4&&r105_stunned_fall(enemy,p)&&registered_card_fall_interval(enemy,p);
-    const int card_pressure=card_triangle&&(falling_pressure||((rank==3||rank==5)&&
+    const int card_pressure=card_triangle&&(falling_pressure||attached_exchange_kick(enemy,p)||((rank==3||rank==5)&&
         street_exchange_owner(&enemy->entry.initialize.model.model)));
     const unsigned card_loss=(half(p+0x3ac)&0x100u?24u:12u)*(body->state->heat[0x10]?2u:1u);
     const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||balcony_strike||twin_pressure||amplified_pressure||
@@ -9172,7 +9221,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             call->phase=5;
             return GH_ACTOR_MOTION_OK;
         }
-        const int pickup_ground=rank==1&&effect==0x12&&(flags&8u)&&registered_room363_ground_contact(enemy,p);
+        const int pickup_ground=effect==0x12&&(flags&8u)&&((rank==1&&registered_room363_ground_contact(enemy,p))||
+            (card_triangle&&attached_exchange_kick(enemy,p)&&default_held_ground_sample(enemy,p)));
         const int slide_ground=md2_contact==R103_MD2_SLIDE_GROUND;
         /* 20B528 checks bit 8 even when 28FB88 just clamped HP to zero. */
         const int street_rise=high_rank&&

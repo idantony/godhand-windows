@@ -151,6 +151,67 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
     word(a+0x2f4)==((i&1)?0x4700:0x1600)&&death_half(a+0x17ca)==30&&
     (exchanged?gh_enemy_timers_room_weapon(&enemy->timers)==weapon:gh_enemy_room363_attached(enemy))&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
+ /* Interrupt 21FD50 on the same registered room weapon and PL00
+  * collision. Follow the actual Take, stun, impact and 253E6C draw. */
+ if(exchanged)for(unsigned i=0;i<3;i++){
+  const unsigned rank=i?3:2;
+  *m=old;memcpy(a,backup,entry->object.view.size);
+  memset(init->heat,0,sizeof(init->heat));memset(a+0x54c,0,4);
+  memcpy(save+0x1c,&(uint16_t){rank==3?2000:1000},2);
+  memcpy(a+0x54a,&(uint16_t){286},2);memcpy(a+0x2f4,&(uint32_t){0x51600},4);
+  memcpy(a+0x16d0,&(uint32_t){0x04200002},4);memcpy(a+0x16d4,&(uint32_t){0x08000000},4);
+  memcpy(a+0x16c4,&(uint32_t){8},4);memset(a+0x16e8,0,8);
+  a[0x17b8]=a[0x17b9]=a[0x17ba]=a[0x17bc]=a[0x17bd]=2;a[0x17bb]=1;
+  a[0x17bf]=a[0x17c1]=a[0x17c3]=0;memset(a+0x17ca,0,2);memset(a+0x770,0,4);
+  memset(a+0x1734,0,4);memset(a+0x1740,0,4);memset(a+0x17cc,0,4);memset(a+0x5b4,0,8);
+  memcpy(a+0x760,&(float){.25f},4);memcpy(a+0x5a8,&rate,4);
+  const float sample=!i?20:i==1?18:26;
+  if(i==2)memcpy(a+0x16d0,&(uint32_t){0x04300002},4);
+  memcpy(a+0x430,&sample,4);memcpy(a+0x444,&rate,4);memcpy(a+0x3a8,&rate,4);
+  uint32_t pc=0,draw;int ended=0;
+  m->sequence_held_weapon=&weapon->view;
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+    !ended&&m->sequence_time==sample&&death_half(a+0x3ac)==(i==2?0x901:0x900));
+  m->sequence_held_weapon=NULL;
+  gh_game_mt_seed_0030f2b0(&init->random,7);gh_game_mt expected=init->random;
+  gh_enemy202_hit_call hit={0};
+  weapon->resource.source.generation++;
+  CHECK(gh_enemy202_hit_0020a178(&hit,enemy,&player->view,rank,&pc)&&pc==0x20a178&&
+     !hit.phase&&death_half(a+0x54a)==286&&!memcmp(&expected,&init->random,sizeof(expected)));
+  weapon->resource.source.generation--;
+  int status=gh_enemy202_hit_0020a178(&hit,enemy,&player->view,rank,&pc);
+  fprintf(stderr,"TXE amplified rank%u status%d pc%08X phase%u hp%u state%X mt%u/%u\n",
+    rank,status,pc,hit.phase,death_half(a+0x54a),word(a+0x2f4),init->random.index,expected.index);
+  CHECK(!status&&hit.phase==5&&hit.reacted&&death_half(a+0x54a)==262&&word(a+0x17ac)==286&&
+    word(a+0x17b4)==24&&word(a+0x16e8)==20&&word(a+0x2f4)==0x701&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&gh_enemy_em27_critical_post(m->b.model));
+  m->original_call.candidate_offset++;
+  CHECK(!gh_enemy_em27_critical_post(m->b.model));
+  m->original_call.candidate_offset--;
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(45u<<(draw&1u))&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+  hit.phase=9;
+  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,&player->view,&pc)&&hit.phase==10&&
+    hit.impact.bank==0x58&&hit.impact.index==0x12&&!memcmp(&expected,&init->random,sizeof(expected)));
+  /* 2090C4 clears the active attack bit before Move. */
+  memcpy(a+0x16d0,&(uint32_t){0x04200002},4);
+  gh_enemy202_move fall={.stage=8,.dispatch_pc=0x24c0f0};
+  enemy->timers.room_weapon_handle++;
+  CHECK(gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size)&&fall.frontier==0x24c0f0&&
+    !fall.state1_phase&&!memcmp(&expected,&init->random,sizeof(expected)));
+  enemy->timers.room_weapon_handle--;
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&(draw&3));
+  for(unsigned retry=0;retry<2;retry++){
+   status=gh_enemy202_move_00208be0(&fall,enemy,&player->view,elf,elf_size);
+   fprintf(stderr,"TXE fall status%d pc%08X phase%u mt%u/%u\n",status,fall.frontier,
+     fall.state1_phase,init->random.index,expected.index);
+   CHECK(status&&fall.frontier==0x2a8608&&fall.state1_phase==8&&
+    m->original_call.complete&&m->motion.offset==word(r.bytes+0x5e0)&&m->sequence_offset==word(r.bytes+0x5e4)&&
+    gh_enemy_timers_room_weapon(&enemy->timers)==weapon&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+ }
  *m=old;memcpy(a,backup,entry->object.view.size);free(backup);entry->b.save=saved;enemy->b.canonical_rate=old_rate;
  init->enemies[0x518]=ambient;init->random=rng;memcpy(init->heat,heat,sizeof(heat));init->active_camera=active;init->camera=camera_state;
  puts("PASS room363 swing and front retake, second swing and 3E4 recovery, rank-two and rank-three refunds, armed 3AC without a draw and both exits");return 0;

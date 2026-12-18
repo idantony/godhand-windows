@@ -904,6 +904,15 @@ static int registered_default_zero_hp_fall(const gh_enemy202_move *s,const uint8
 static int registered_room363_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
  const uint32_t power=word(p+0x17b4),prior=word(p+0x17ac);
+ if(word(p+0x564)==0x227){
+    if(half(p+0x2f4)!=0x701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||(power!=24&&power!=12)||
+       !half(p+0x54a)||prior!=half(p+0x54a)+power||prior>half(p+0x548)||
+       !registered_exchanged_pickup_owner(s,p)||!r102_armed_em27(s->enemy,p)||
+       invalid_registered_motion_witness(s))return 0;
+    if(!p[0x2f6])return gh_enemy_em27_room363_kick_post(s->enemy,p,s->player);
+    return bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)&&
+        completed_registered_motion_call(s,0,5,2u*p[0x17c3]);
+ }
  if(!s->enemy||half(p+0x2f4)!=0x0701||p[0x2f6]>1||p[0x2f7]||p[0x17c3]||
     /* 20B988 can publish another hit after HP reached zero. Only
      * an already installed 5E0 may retain a zero snapshot. */

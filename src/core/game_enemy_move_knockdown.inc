@@ -570,11 +570,13 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int registered=registered_md2_knockdown(s,p);
     const int card=word(p+0x564)==0x227&&entry->request.dependency_kind==0x200&&
         entry->request.dependency_flags==1;
-    if(card&&(!s->wait_resource.owner||!registered_card_knockdown(s,p)))
+    const int equipped=card&&entry->b.work->room==0x102&&s->wait_resource.owner&&
+        (r102_armed_em27(s->enemy,p)||(s->state1_phase==18&&rt->timers->room_weapon_drop_stage));
+    if(card&&!equipped&&(!s->wait_resource.owner||!registered_card_knockdown(s,p)))
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int md0=!card&&s->wait_resource.owner&&entry->request.dependency_kind==0x200&&registered_unarmed_fall(s,p);
-    const int pickup=!card&&!md0&&s->wait_resource.owner&&entry->request.dependency_kind==0x200&&
-        entry->b.work->room==0x102;
+    const int pickup=equipped||(!card&&!md0&&s->wait_resource.owner&&entry->request.dependency_kind==0x200&&
+        entry->b.work->room==0x102);
     if(!card&&!md0&&!pickup&&s->wait_resource.owner&&entry->request.dependency_kind==0x200)
         return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int own_md1=s->wait_resource.owner&&entry->request.dependency_kind==0x203&&
@@ -1088,7 +1090,8 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
  const int ordinary=!s->runtime.entry->request.dependency_flags&&
     (s->runtime.entry->request.dependency_kind==0x203||s->runtime.entry->request.dependency_kind==0x200);
  const int north=registered_north_exchange(s,p);
- if(!arena&&!attached&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
+ const int pickup=!arena&&r102_armed_em27(s->enemy,p);
+ if(!arena&&!attached&&!pickup&&(ordinary?(!registered_unarmed_recovery(s,p)||s->runtime.motion!=&s->enemy->motion.motion):
     (!north&&!gh_enemy_em27_unarmed_exchange(s->enemy)&&
      !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_balcony_unarmed(s,p))))return 0;
  if(p[0x2f6])
@@ -1099,11 +1102,21 @@ static int registered_rise_flip_owner(const gh_enemy202_move *s,const uint8_t *p
  const gh_actor_motion_call *call=&s->substate67_motion;
  if(s->pending_ai_pc==0x259a88&&s->state1_phase==6&&call->active&&!call->complete)
     return same_wait_resource(s,s->runtime.entry)&&s->runtime.entry->resource.file_extent>=0x620&&
-       recovery_call_has_row(s,(arena||attached)&&!(half(p+0x3ac)&0x200u)?0x620:0x618)&&
+       recovery_call_has_row(s,(arena||attached||pickup)&&!(half(p+0x3ac)&0x200u)?0x620:0x618)&&
        call->flags==2u*p[0x17c3]&&call->blend_frames==3&&
        !call->start_frame_bits&&call->release_previous&&call->next.model==s->runtime.motion->b.model&&
        call->next.work==s->runtime.entry->b.work&&own_motion_resource(&call->next)&&
        call->next.resource_bytes==s->runtime.entry->resource.file_extent;
+ if(pickup){
+    const float cooldown=number(word(p+0x54c));
+    if(s->substate67_stage||!(cooldown>0&&cooldown<=5))return 0;
+    if(word(p+0x17ac)==half(p+0x54a))return !p[0x1866]&&word(p+0x17c4)==UINT32_MAX&&
+        !half(p+0x17c8)&&number(word(p+0x17cc))<=0&&gh_enemy_em27_room363_kick_post(s->enemy,p,s->player);
+    /* 254414 selects the flip directly from the previous debit. */
+    return !word(p+0x5f0)&&heat_category(s)>=2&&(half(p+0x3ac)&8u)&&
+        bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)&&completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&
+        completed_fall_sample(s->runtime.motion,p);
+ }
  if(attached){
     if(s->substate67_stage)return 0;
     if(gh_enemy_em03_attached_rise_flip(s->enemy,s->player))return 1;
@@ -1210,7 +1223,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
     }
     if(s->substate67_stage==FLIP_SELECT){
         /* 2740D8 permits mirroring when these four original object slots are clear. */
-        if(!((enemy&&enemy->timers.held)||word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||word(p+0x704))){
+        if(!((enemy&&enemy->timers.held)||r102_armed_em27(enemy,p)||word(p+0x6ec)||word(p+0x6f0)||word(p+0x700)||word(p+0x704))){
             uint32_t draw;
             if(gh_game_mt_next_0030f348(&entry->b.init->random,&draw))
                 return stop(s,0x31cfe0,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -1243,7 +1256,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
         if(!call->active){
             const gh_enemy_timers *t=s->runtime.timers;
             const int pickup=!flip&&canonical_getup&&
-                ((entry->request.dependency_kind==0x203&&t->held)||gh_enemy_room363_attached(enemy));
+                ((entry->request.dependency_kind==0x203&&t->held)||gh_enemy_room363_attached(enemy)||r102_armed_em27(enemy,p));
             if(!flip&&(word(p+0x6ec)||(!pickup&&(gh_enemy_timers_weapon_kind(t)||
                t->room_weapon_stage||t->room_weapon_handle||t->room_weapon_factory))))
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);

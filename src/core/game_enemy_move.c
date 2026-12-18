@@ -5515,6 +5515,14 @@ static int registered_em00_getup_resource(const gh_enemy202_move *s)
  }
  if(entry->request.dependency_flags){
     const gh_enemy_timers *t=&s->enemy->timers;
+    if(half(p+0x2f4)==0x1401&&positive_hp(p)&&p[0x17c3]<=1&&p[0x17b8]==2&&
+       word(p+0x17ac)<=half(p+0x548)&&((word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a))||
+       ((word(p+0x17b4)==12||word(p+0x17b4)==24)&&word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)))&&
+       registered_exchanged_pickup_owner(s,p)&&r102_armed_em27(s->enemy,p))return 1;
+    if(half(p+0x2f4)==0xd01&&positive_hp(p)&&p[0x17c3]<=1&&word(p+0x17ac)<=half(p+0x548)&&
+       (word(p+0x17b4)==24||word(p+0x17b4)==12)&&word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
+       registered_exchanged_pickup_owner(s,p)&&
+       (r102_armed_em27(s->enemy,p)||gh_enemy_em27_unarmed_exchange(s->enemy)))return 1;
     return entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
        (registered_em27_resource_owner(s,p)||registered_balcony_unarmed(s,p))&&
        s->runtime.motion->b.model==model&&
@@ -5540,7 +5548,9 @@ static int registered_em00_getup_motion(const gh_enemy202_move *s)
     if(t->held)return bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac);
  }
  if(t->room_weapon_stage||t->room_weapon_factory||t->room_weapon_handle)
-    return gh_enemy_room363_attached(s->enemy)&&(bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac));
+    return (gh_enemy_room363_attached(s->enemy)||(r102_armed_em27(s->enemy,s->runtime.entry->object.view.bytes)&&
+        m->original_call.flags==2*s->runtime.entry->object.view.bytes[0x17c3]))&&
+        (bound_recovery_row(s,0x7a4)||bound_recovery_row(s,0x7ac));
  for(size_t row=0x358;row<=0x368;row+=8)
   if(m->motion.offset==word(r->bytes+row)&&m->sequence_offset==word(r->bytes+row+4))return 1;
  return 0;
@@ -5596,7 +5606,7 @@ static int registered_em00_getup_owner(const gh_enemy202_move *s,const uint8_t *
  if(s->runtime.entry->request.dependency_kind!=0x203&&
     !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&
     !gh_enemy_entry_model_is_r103_balcony(s->runtime.motion->b.model)&&
-    !gh_enemy_em27_unarmed_exchange(s->enemy))return 1;
+    !gh_enemy_em27_unarmed_exchange(s->enemy)&&!r102_armed_em27(s->enemy,p))return 1;
  return p[0x436]&&bound_recovery_row(s,p[0x17c3]?0x5e8:0x5e0)&&
     completed_registered_motion_call(s,0,5,2*p[0x17c3]);
 }
