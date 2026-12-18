@@ -149,8 +149,9 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
  return 0;
 }
 
-/* Command 7 hits the pre-activation sample of the same thrust. */
-static int check_twin_command7(gh_enemy_actor *enemy,gh_title_player_view *player,unsigned mirror,int recovery)
+/* The same thrust can be interrupted by either Roulette attack. */
+static int check_twin_roulette(gh_enemy_actor *enemy,gh_title_player_view *player,
+ unsigned mirror,int recovery,int radial)
 {
  gh_enemy_entry *entry=&enemy->entry;
  gh_game_init_state *init=entry->b.init;
@@ -176,19 +177,22 @@ static int check_twin_command7(gh_enemy_actor *enemy,gh_title_player_view *playe
  memcpy(p+0x16e8,&points,4);memset(p+0x16ec,0,4);memset(p+0x17ca,0,2);
  memcpy(p+0x5fc,&(uint32_t){recovery},4);
  memcpy(p+0x5a8,&(float){1},4);memset(p+0x17cc,0,4);
- memcpy(a+0x2f4,&(uint32_t){0x12000},4);memcpy(a+0x5e8,&(uint32_t){29},4);a[0x1684]=1;
+ const uint32_t power=radial?90:50,effect=radial?0x1c:0x22;
+ const uint16_t program=radial?0x123:10;
+ memcpy(a+0x2f4,&(uint32_t){radial?0x11900:0x12000},4);memcpy(a+0x5e8,&(uint32_t){29},4);a[0x1684]=1;
  for(unsigned i=0;i<2;i++){
-    memcpy(a+0x1660+4*i,&(uint32_t){0x16},4);memcpy(a+0x1668+4*i,&(uint32_t){50},4);
-    memcpy(a+0x1670+4*i,&(uint32_t){0x22},4);memset(a+0x1678+4*i,0,4);
-    memcpy(a+0x1680+2*i,&(uint16_t){10},2);
+    memcpy(a+0x1660+4*i,&(uint32_t){radial?0xe:0x16},4);memcpy(a+0x1668+4*i,&power,4);
+    memcpy(a+0x1670+4*i,&effect,4);memset(a+0x1678+4*i,0,4);
+    memcpy(a+0x1680+2*i,&program,2);
  }
- memcpy(packet+0x44,&(uint32_t){0x22000a},4);memcpy(packet+0x4c,&(uint32_t){50},4);
+ memcpy(packet+0x44,&(uint32_t){effect<<16|program},4);memcpy(packet+0x4c,&power,4);
+ memcpy(init->heat,&(float[]){120,20,20},12);
  gh_game_mt expected=init->random;
  uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
  const unsigned offsets[]={0x3ad,0x17ba,0x17bc,0x17c3,0x5fc,0x41c,0x16d5};
- for(unsigned i=0;i<12;i++){
+ for(unsigned i=0;i<14;i++){
     gh_enemy202_hit_call bad={0};
-    uint8_t *changed=i<7?p+offsets[i]:i==7?a+0x166c:i==8?packet+0x4c:NULL;
+    uint8_t *changed=i<7?p+offsets[i]:i==7?a+0x166c:i==8?packet+0x4c:i==12?packet+0x44:i==13?a+0x1660:NULL;
     if(changed)*changed^=1;
     if(i==9)p[0x16e8]=181;
     if(i==10)m->original_call.candidate_offset++;
@@ -199,11 +203,15 @@ static int check_twin_command7(gh_enemy_actor *enemy,gh_title_player_view *playe
     if(i==9)p[0x16e8]=(uint8_t)points;
     if(i==10)m->original_call.candidate_offset--;
  }
+ const int easy=!(word(entry->b.save.bytes+0x14)&0x4000000u)&&!entry->b.save.bytes[0x1f];
+ const float gauge=radial?(easy?23.75f:23.0f):20.0f;
  gh_enemy202_hit_call hit={0};
  for(unsigned i=0;i<2;i++)CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&hit.reacted&&
-    hit.phase==5&&hit.effect==0x22&&word(p+0x2f4)==1&&(word(p+0x548)>>16)==hp-50&&
-    word(p+0x17ac)==hp&&word(p+0x17b4)==50&&word(p+0x16e8)==points+20&&
-    !memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
+    hit.phase==5&&hit.effect==effect&&word(p+0x2f4)==(radial?0x02000801u:1u)&&(word(p+0x548)>>16)==hp-power&&
+    word(p+0x17ac)==hp&&word(p+0x17b4)==power&&word(p+0x16e8)==points+20&&
+    word(p+0x54c)==(radial?0x41700000u:0x40400000u)&&
+    !memcmp(init->heat+4,&gauge,4)&&!memcmp(init->heat+8,&gauge,4)&&
+    (radial||!memcmp(heat,init->heat,sizeof(heat)))&&!memcmp(&expected,&init->random,sizeof(expected)));
  /* The old thrust remains attached during stun and impact. */
  p[0x5fc]^=1;
  CHECK(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&

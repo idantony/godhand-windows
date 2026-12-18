@@ -29,11 +29,12 @@ int gh_player_command7_give_side(const gh_title_player_view *player,unsigned sid
 }
 
 /* Normal 10F1F0. The animation may already have ended before 10A438. */
-static int roulette_radial_side(const gh_title_player_view *player,unsigned side)
+int gh_player_radial_give_side(const gh_title_player_view *player,unsigned side)
 {
+    if(!player||!player->bytes||player->size<=0x1684||side>1)return 0;
     const uint8_t *p=player->bytes;
     const uint32_t state=word(p+0x2f4);
-    return player->size>0x1684&&player->original_vtable214==0x41d220&&
+    return word(p+0x1660+side*4)==0xe&&player->original_vtable214==0x41d220&&
         word(p+0x214)==0x41d220&&(word(p+0x2fe)&0xffffu)==0x100&&
         ((state&0xff00ffffu)==0x1900u||!state)&&p[0x1684]==1&&
         word(p+0x1668+side*4)==90&&word(p+0x1670+side*4)==0x1c&&
@@ -74,7 +75,7 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const int centered_box = shape_class == 0x17;
     /* 41BB70[16h]->10A86C, the recovered 112318 command7 producer.
      * The completion frame can already have cleared the original state. */
-    const int radial=shape_class==0xe&&roulette_radial_side(player,side);
+    const int radial=shape_class==0xe&&gh_player_radial_give_side(player,side);
     const int command7=shape_class==0x16&&gh_player_command7_give_side(player,side);
     /* 41BB70[2] -> 10A768 sets local (0,0,.7), then 10ADC8
      * publishes a 1.8 x .8 x 1.8 box with the original yaw vector. */

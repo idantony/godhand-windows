@@ -6,6 +6,7 @@
 extern "C" {
 #endif
 /* Original 124E58 initializes both sides before the 10A86C Give. */
+int gh_player_radial_give_side(const gh_title_player_view *player,unsigned side);
 int gh_player_command7_give_side(const gh_title_player_view *player,unsigned side);
 /* Original 10A438 after the motion sequence publishes player+3AC.
  * Class 0 uses the same five Give DamageUnits created by player Init. */
