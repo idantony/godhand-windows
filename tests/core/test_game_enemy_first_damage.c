@@ -4210,6 +4210,48 @@ static int check_em00_heat_recovery(gh_enemy_actor *enemy,gh_game_title_player *
         for(unsigned i=0;i<3;++i)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
         CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&
               !call.impact.bank&&call.impact.index==0x40&&!memcmp(&expected,&init->random,sizeof(expected)));
+        if(test>=12&&edges[test-12].sample==(second?30u:27u)&&offset!=0x144){
+            /* 21ACD4/21AD2C end on SEQ10. The next Take can precede
+             * the first idle bind, with the completed far attack intact. */
+            const uint8_t *row_end=enemy->entry.resource.bytes+offset;
+            CHECK(word(row_end)==m->motion.offset&&m->motion.frames==(second?34:31));
+            memcpy(pl+0x2f4,&(uint32_t){0x10b00},4);memcpy(pl+0x5e8,&(uint32_t){29},4);
+            memcpy(pl+0x15f4,&(uint32_t){0x510},4);
+            memcpy(hit+0x4c,&(uint32_t){12},4);memcpy(hit+0x46,&(uint16_t){0x12},2);
+            memset(e+0x2f4,0,4);e[0x436]=1;memset(e+0x54c,0,4);
+            memcpy(e+0x54a,&(uint16_t){69},2);memcpy(e+0x17ac,&(uint32_t){74},4);
+            memcpy(e+0x17b4,&(uint32_t){5},4);
+            memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
+            memset(e+0x5b4,0,8);memset(e+0x17ca,0,2);memset(e+0x17cc,0,4);
+            sample=(float)(m->motion.frames-1);memcpy(e+0x430,&sample,4);
+            CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+                  death_half(e+0x3ac)==0x10);
+            uint8_t finished[0x1944];memcpy(finished,e,sizeof(finished));
+            const gh_actor_motion terminal=*m;
+            for(unsigned bad=0;bad<6;++bad){
+                *m=terminal;memcpy(e,finished,sizeof(finished));call=(gh_enemy202_hit_call){0};
+                if(bad==0)e[0x436]=0;
+                if(bad==1)memcpy(e+0x430,&(float){sample-1},4);
+                if(bad==2)memset(e+0x3ac,0,2);
+                if(bad==3)m->original_call.candidate_offset+=4;
+                if(bad==4)memcpy(e+0x54a,&(uint16_t){24},2);
+                memcpy(before,e,sizeof(before));pc=0;expected=init->random;
+                gh_actor_motion_status result=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
+                if(bad<5){
+                    CHECK(result&&pc==0x20a178&&!call.phase&&!memcmp(before,e,sizeof(before))&&
+                        !memcmp(&expected,&init->random,sizeof(expected)));
+                }else{
+                    CHECK(!result&&!pc&&call.phase==5&&call.reacted&&call.effect==0x12&&
+                        death_half(e+0x54a)==45&&word(e+0x17ac)==69&&word(e+0x17b4)==12&&
+                        word(e+0x2f4)==0x101);
+                    expected=init->random;
+                    CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&
+                        death_half(e+0x54a)==45&&!memcmp(&expected,&init->random,sizeof(expected)));
+                }
+            }
+            memcpy(pl+0x2f4,&(uint32_t){0x10800},4);memcpy(pl+0x5e8,&(uint32_t){114},4);
+            memcpy(pl+0x15f4,&(uint32_t){0x10},4);memcpy(hit+0x46,&(uint16_t){0x2a},2);
+        }
     }
     *m=saved_motion;memcpy(init->enemies+0x514,&manager,4);
     for(unsigned j=0;j<model->part_count;++j)memcpy(model->parts[j].bytes,parts+j*0x220,0x220);

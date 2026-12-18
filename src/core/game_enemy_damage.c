@@ -3007,9 +3007,14 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
     if(action==0x11500u)return hp&&hp<=half(p+0x548);
     return action==0x701u&&hp&&word(p+0x17b4)==24&&prior==hp+48&&prior<=half(p+0x548);
  }
+ /* The far attack clears its action before Move issues the next clip.
+  * 20A178 still reads SEQ10 and 28FCD8 doubles the HP loss only. */
+ const int finished=effect==0x12&&behavior==0x04200002u&&word(p+0x16d4)==0x08000400u&&
+    p[0x436]==1&&m->sequence_time==m->motion.frames-1&&number(p+0x430)==m->sequence_time&&
+    (arena_motion_sample(m,p,0x18c,10,4,0x10)||arena_motion_sample(m,p,0x19c,10,5,0x10));
  const int swing=effect==0x12&&behavior==0x04200002u&&
     word(p+0x16d4)==0x08000400u&&em00_heat_swing_sample(m,p);
- if(!attack&&!grab&&!swing&&word(p+0x16d4)!=0x08000000u)return 0;
+ if(!attack&&!grab&&!swing&&!finished&&word(p+0x16d4)!=0x08000000u)return 0;
  const int idle=behavior==0x04200402u&&arena_motion_sample(m,p,0x98,10,0,0);
  const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
  if(effect==7){
@@ -3036,8 +3041,9 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
     default_landed_sample_flags(m,p,2u*p[0x17c3]))
     return action==0x10102u||(action==0x701u&&!prior);
  const int recoil=behavior==0x04200002u&&front_recoil_sample(m,p,0x10);
+ if(finished&&!action)return hp&&hp<=half(p+0x548);
  if((idle&&action==0x10000u)||(recoil&&action==0x10101u)||(swing&&action==0x11500u))return 1;
- if((!idle&&!recoil&&!swing)||word(p+0x17b4)!=12)return 0;
+ if((!idle&&!recoil&&!swing&&!finished)||word(p+0x17b4)!=12)return 0;
  if(action==0x101u)return hp&&prior==hp+24;
  return recoil&&action==0x701u&&!hp&&prior&&prior<=24&&prior<=half(p+0x548);
 }
@@ -7999,7 +8005,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if((heat_retake||attached)&&call->phase<5&&
        ((rank!=2&&!(rank==3&&attached_pressure)&&!high_ground&&!high_air&&
          !(rank==1&&(heat_retake||finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
-        (!finishing_swing&&!attached_step&&p[0x2f6]!=1)||
+        (!finishing_swing&&!attached_step&&p[0x2f6]!=1&&!(heat_retake&&!word(p+0x2f4)))||
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
