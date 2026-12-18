@@ -416,6 +416,7 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
         }
         const unsigned previous_world=sink.world,previous_actors=sink.actor;
         const uint32_t previous_player=snapshot.player_handle,previous_hp=snapshot.player_hp;
+        sink.display_read_mask=0;
         const auto host_tick_started=std::chrono::steady_clock::now();
         gh_startup_host_tick(host);
         const auto host_tick_finished=std::chrono::steady_clock::now();
@@ -448,7 +449,12 @@ static int replay(gh_startup_host *host,fixture_sink &sink,const char *ffmpeg,gh
             retry.observe(snapshot,game_over);
             retry.presented(snapshot,game_over,false);
         }
-        if(raw||observe_over||retry.enabled||observe_room)qa_trace_native_state(host,snapshot,controls);
+        if(raw||observe_over||retry.enabled||observe_room){
+            qa_trace_native_state(host,snapshot,controls);
+            if(sink.display_read_mask)
+                QA_TRACE_LINE("QA_DISPLAY_BASE0 {\"tick\":%llu,\"mask\":%u}\n",
+                    (unsigned long long)snapshot.ticks,sink.display_read_mask);
+        }
         punch.observe(host,snapshot,controls);
         if(buffered_trace&&!(timed_ticks&7u)&&std::fflush(stderr))return fail("writing CPU trace");
         observations+=std::chrono::steady_clock::now()-snapshot_finished;

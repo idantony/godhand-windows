@@ -84,6 +84,33 @@ class DrawPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'one to eight'):
             planner.plan(states, 800, 1900, 2000)
 
+    def test_resume_draws_back_up_through_display_reads(self):
+        reads = {tick: 1 for tick in [802, 803, 830, 831, 832, 949, 950]}
+        plan = planner.plan(self.states(), 800, 950, 1000,
+                            retain_draw_intervals=['832:862'], display_reads=reads)
+        self.assertEqual(plan['skip_draw_intervals'], ['800:829', '862:948'])
+        self.assertEqual(plan['retained_draw_ranges'], [[829, 862], [948, 950]])
+        self.assertEqual(plan['restored_for_display_reads'], [[829, 832], [948, 950]])
+        self.assertEqual(plan['omitted_ticks'], 115)
+        with self.assertRaisesRegex(ValueError, 'no eligible'):
+            planner.plan(self.states(), 800, 950, 1000,
+                         display_reads={t: 2 for t in range(801, 951)})
+
+    def test_display_reads_bridge_retained_ranges(self):
+        result = planner.plan(self.states(), 800, 950, 1000,
+                              retain_draw_intervals=['820:830', '835:860'],
+                              display_reads={t: 3 for t in range(831, 836)})
+        self.assertEqual(result['retained_draw_ranges'], [[820, 860]])
+        self.assertEqual(result['skip_draw_intervals'], ['800:820', '860:950'])
+
+    def test_display_read_is_bound_to_its_state(self):
+        for row in ([], {}, dict(tick=801, mask=1), dict(tick=True, mask=2),
+                    dict(tick=800, mask=True), dict(tick=800, mask=4)):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, 'display read'):
+                planner.add_display_read({}, row, 800)
+        with self.assertRaisesRegex(ValueError, 'display read'):
+            planner.add_display_read({800: 3}, dict(tick=800, mask=2), 800)
+
     def test_sealed_case_identity_and_coverage(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -93,6 +120,14 @@ class DrawPlanTests(unittest.TestCase):
             report = dict(status='verified-prefix', trace_sha256=planner.digest(trace), terminal=states[1000])
             (root/'verification.json').write_text(json.dumps(report))
             self.assertEqual(planner.from_case(root,800,950)['skip_draw_intervals'], ['800:950'])
+            trace.write_text(''.join('QA_NATIVE_STATE '+json.dumps(r)+'\n' +
+                ('QA_DISPLAY_BASE0 '+json.dumps(dict(tick=t, mask=2))+'\n' if t==950 else '')
+                for t,r in states.items()))
+            report['trace_sha256'] = planner.digest(trace)
+            (root/'verification.json').write_text(json.dumps(report))
+            result = planner.from_case(root,800,950)
+            self.assertEqual(result['display_read_ticks'], 1)
+            self.assertEqual(result['skip_draw_intervals'], ['800:949'])
             trace.write_text(trace.read_text()+'changed bytes\n')
             with self.assertRaisesRegex(ValueError,'hash-bound'):
                 planner.from_case(root,800,950)

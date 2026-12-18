@@ -15,7 +15,17 @@ def digest(path):
     return result.hexdigest()
 
 
-def plan(states, first, end, cap, padding=16, retain_draw_intervals=None):
+def add_display_read(reads, row, current):
+    if not isinstance(row, dict):
+        raise ValueError('invalid display read')
+    tick, mask = row.get('tick'), row.get('mask')
+    if (type(tick) is not int or tick <= 0 or tick != current or tick in reads
+            or type(mask) is not int or mask not in (1, 2, 3)):
+        raise ValueError('display read must identify the current tick and geometry source once')
+    reads[tick] = mask
+
+
+def plan(states, first, end, cap, padding=16, retain_draw_intervals=None, *, display_reads=None):
     qa_draw_skip.validate((first, end), cap, measured=True, first_tick=1, capture=True)
     if type(padding) is not int or not 16 <= padding <= 1000:
         raise ValueError('retain at least16 drawn ticks on each side of a non-gameplay range')
@@ -71,13 +81,26 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None):
             drawn[-1][1] = max(b, drawn[-1][1])
         else:
             drawn.append([a, b])
-    omitted, cursor = [], first
-    for a, b in drawn:
-        if cursor < a:
-            omitted.append([cursor, a])
+    # A skipped draw invalidates display base0. If the first resumed
+    # submission samples it, back up through the entire chain until the
+    # first actual draw is independent. Interior skipped reads need no GPU.
+    reads = display_reads or {}
+    omitted, cursor, restored = [], first, []
+    for a, b in drawn + [[end, end]]:
+        resume = a
+        while resume > cursor and resume in reads:
+            resume -= 1
+        if resume < a:
+            restored.append([resume, a])
+        if cursor < resume:
+            omitted.append([cursor, resume])
         cursor = b
-    if cursor < end:
-        omitted.append([cursor, end])
+    if restored:
+        drawn, cursor = [], first
+        for a, b in omitted + [[end, end]]:
+            if cursor < a:
+                drawn.append([cursor, a])
+            cursor = b
     if not omitted:
         raise ValueError('no eligible interval remains; draw this route normally')
     arguments = [f'{a}:{b}' for a, b in omitted]
@@ -90,6 +113,9 @@ def plan(states, first, end, cap, padding=16, retain_draw_intervals=None):
         replay_arguments=['--skip-draw-intervals', *arguments],
         scope='Planning only. Requires the existing measured device replay, actual '
               'presentation/history/capture checks and complete input/state comparison.')
+    if reads:
+        result['display_read_ticks'] = len(reads)
+        result['restored_for_display_reads'] = restored
     if has_scenes:
         result['scene_discontinuities'] = scene_breaks
     if retain_draw_intervals is not None:
@@ -111,7 +137,7 @@ def from_case(reference, first, end, padding=16, retain_draw_intervals=None):
     if (type(cap) is not int or terminal.get('phase') != 0 or
             terminal.get('frontier') != '00000000'):
         raise ValueError('CPU terminal must be a complete bounded update')
-    states = {}
+    states, reads = {}, {}
     with trace.open(encoding='utf-8') as stream:
         for line in stream:
             if line.startswith('QA_NATIVE_STATE '):
@@ -120,9 +146,11 @@ def from_case(reference, first, end, padding=16, retain_draw_intervals=None):
                 if type(tick) is not int or tick in states or tick != len(states) + 1:
                     raise ValueError('CPU states must be unique and contiguous from1')
                 states[tick] = row
+            elif line.startswith('QA_DISPLAY_BASE0 '):
+                add_display_read(reads, json.loads(line.split(' ', 1)[1]), len(states))
     if len(states) != cap or states.get(cap) != terminal:
         raise ValueError('CPU state coverage or terminal differs from verification')
-    result = plan(states, first, end, cap, padding, retain_draw_intervals)
+    result = plan(states, first, end, cap, padding, retain_draw_intervals, display_reads=reads)
     if digest(trace) != trace_sha or digest(report_path) != report_sha:
         raise ValueError('CPU trace or verification changed during planning')
     return dict(result, reference=str(reference), cap=cap, trace_sha256=trace_sha,

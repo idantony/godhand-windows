@@ -67,6 +67,7 @@ __typeof__(&waveOutRestart) __imp_waveOutRestart=sink_device;
 
 typedef struct {
  unsigned world,actor,shadow,effects,ui,movie;
+ unsigned display_read_mask; /* current tick, static=1, actor=2 */
  unsigned render_warm_resets;uint32_t last_reset_parity;
  const gh_screen_textures *screen_textures;unsigned display_initializations;
 } fixture_sink;
@@ -103,9 +104,21 @@ static gh_id_error scene_radar(void *p,const gh_cockpit_radar_quad *quad,uint32_
 static gh_scene_ui_status scene_message(void *p,const gh_scene_message_glyph_pair *pair,uint32_t *frontier)
 {(void)frontier;GH_CPU_SINK_CHECK(p&&pair);return GH_SCENE_UI_OK;}
 static gh_object_step_status world(void *p,const gh_object_static_command *command,uint32_t *frontier)
-{(void)frontier;fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(command);f->world++;return GH_OBJSTEP_OK;}
+{
+ (void)frontier;fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(command);
+ if(command->kind==GH_OBJECT_NODE_GEOMETRY&&command->display_base0_streams)f->display_read_mask|=1;
+ f->world++;return GH_OBJSTEP_OK;
+}
 static gh_actor_model_status actor(void *p,const gh_actor_draw_command *command,uint32_t *frontier)
-{(void)frontier;fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(command);f->actor++;return GH_ACTOR_MODEL_OK;}
+{
+ (void)frontier;fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(command);
+ if(command->kind==GH_ACTOR_DRAW_GEOMETRY||command->kind==GH_ACTOR_DRAW_OPACITY_GEOMETRY){
+  const gh_actor_materials *m=&command->materials;
+  GH_CPU_SINK_CHECK(m->count<=sizeof(m->streams)/sizeof(m->streams[0]));
+  for(size_t i=0;i<m->count;i++)if(m->streams[i].samples_display_base0){f->display_read_mask|=2;break;}
+ }
+ f->actor++;return GH_ACTOR_MODEL_OK;
+}
 static gh_actor_model_status shadow(void *p,const gh_shadow_group *command,uint32_t *frontier)
 {(void)frontier;fixture_sink *f=(fixture_sink *)p;GH_CPU_SINK_CHECK(command);f->shadow++;return GH_ACTOR_MODEL_OK;}
 static gh_effect_status effect(void *p,const gh_effect_trans_packet *packet)
