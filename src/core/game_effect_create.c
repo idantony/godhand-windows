@@ -3371,18 +3371,41 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
     w(payload+0x18c)==0x003e0000u&&w(payload+0x110)==UINT32_MAX;
 }
 
+/* 26B1E8 can detach the OM before 306200 releases the attack trail.
+ * The existing emitter still belongs to the same registered object.
+ * New EST creation continues to require the hand attachment. */
+static int released_swing_emitter(const gh_effect_emitter_view *v)
+{
+ const emitter_metadata *m=emitter_creator_record(v);
+ if(!m||!m->initialized||!m->model||m->model->external_parent||m->model->external_owner||
+    m->object.model!=m->model||!object_owner_live(&m->object)||!m->object.factory||
+    !m->selector||w(m->selector->bytes+0x564)!=0x227)return 0;
+ void *object=NULL;
+ if(gh_room_object_lookup(m->object.pools,m->object.handle,GH_ROOM_OBJECT_OM,
+      m->object.factory,&object)||!object)return 0;
+ const gh_om_object *weapon=object;
+ return weapon->registered&&weapon->runtime_created&&weapon->runtime_kind==0x363&&
+    weapon->handle==m->object.handle&&m->actor==&weapon->view&&weapon->resource_manager&&weapon->resource.file_extent_known&&
+    weapon->resource.file_extent<=weapon->resource.size&&m->source.owner==weapon->resource_manager&&
+    m->source.generation==weapon->resource.source.generation&&
+    !gh_game_objects_validate_source(weapon->resource_manager,&m->source,
+       weapon->resource.bytes,weapon->resource.file_extent);
+}
+
 int gh_effect_r101_weapon_emitter_is_bound(const gh_effect_emitter_view *v)
 {
  if(!v)return 0;
  const int16_t room=weapon_swing_room(v->actor,v->selector);
- if(!room||!weapon_effect_model(v->model,v->actor,v->selector)||!v->model||!v->model->work||
+ if(!room||!v->model||!v->model->work||
     (room!=REGISTERED_EM02_SWING&&v->model->work->room!=room)||
     v->model->root.bytes!=v->actor->bytes||
     v->model->part_count<=3||v->part!=v->model->parts+3||
     !v->payload||v->payload_size!=0x260||
     !v->record.bytes||v->record.size!=0x2f0)return 0;
- if(room==0x102&&(!v->model->external_parent||
-    v->model->external_parent->root.bytes!=v->selector->bytes))return 0;
+ if(room==0x102&&!v->model->external_parent){
+  if(!released_swing_emitter(v))return 0;
+ }else if(!weapon_effect_model(v->model,v->actor,v->selector)||
+    (room==0x102&&v->model->external_parent->root.bytes!=v->selector->bytes))return 0;
  const uint32_t profile=w(v->payload+0x18c);
  const uint8_t *row=v->record.bytes;
  if((profile&0xffffu)!=0x58||w(v->payload+0x110))return 0;
@@ -4464,7 +4487,8 @@ gh_effect_status gh_effect_create_emitter_at(const gh_game_effects*s,unsigned sl
  }else if(m->ambient_member&&m->initialized&&!ambient_emitter_actor_live(m))return GH_EFFECT_UNSUPPORTED;
  const gh_actor_part*part=NULL;if(m->model){if(gh_actor_model_part_at(m->model,m->part_index,&part)||part->handle!=m->part_handle)return GH_EFFECT_UNSUPPORTED;}
  uint8_t *payload=n->emitters+(size_t)slot*0x260;
- const int with_owner=m->counter_handle||m->burst.handle||m->street_grab||w(payload+0x18c)==0x00250000u;
+ const int with_owner=m->counter_handle||m->burst.handle||m->street_grab||
+    (m->object.handle&&m->selector&&m->selector!=m->actor)||w(payload+0x18c)==0x00250000u;
  *out=(gh_effect_emitter_view){.record={m->record,0x2f0},.actor=m->actor,.selector=m->selector,.model=m->model,.part=part,.serial=m->serial,.initialized=m->initialized,.payload=payload,.payload_size=0x260,.first_esp_child=m->first_esp_child,
    .creator=with_owner?s:NULL,.creator_identity=with_owner?n->identity:0,.cleanup_only=m->ambient_destroying};return GH_EFFECT_OK;
 }

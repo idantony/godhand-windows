@@ -305,7 +305,48 @@ static int check_registered_em27_room363_attack(const gh_enemy_actor_bindings *b
  for(unsigned drain=0;drain<600;drain++)CHECK(!gh_game_effects_frame_update_0030f228(&frame,&fxb));
  for(unsigned i=0;i<8;i++)CHECK(!word(emit+0x26000+i*4));
  for(unsigned i=0;i<32;i++)CHECK(!word(esp+0x100000+i*4));
+ /* 253DE8 can detach the weapon before the next 2A8578 releases
+  * its selector's trail. Retain the original 7C row and factory. */
+ gh_effect_create_bindings swing_fx=fx;
+ swing_fx.model=&weapon_state->common.model;
+ gh_effect_create_call trail={0};
+ const gh_title_player_view *selector=&enemy->entry.object.view;
+ CHECK(!gh_effect_create_r101_weapon_002a8608(&trail,&weapon->view,selector,0x7c,word(e+0x114))&&
+       !gh_game_effect_create_00306528(&trail,&swing_fx)&&trail.complete);
+ unsigned sample_slot=1024;
+ gh_effect_esp_view child;
+ for(unsigned n=0;n<5&&sample_slot==1024;n++){
+  CHECK(!gh_game_effects_frame_update_0030f228(&frame,&fxb));
+  for(unsigned i=0;i<1024;i++)
+   if(!gh_effect_create_esp_at(effects,i,&child)&&child.type==9&&child.initialized){
+    sample_slot=i;break;
+   }
+ }
+ CHECK(sample_slot<1024&&gh_effect_weapon_esp_is_bound(effects,&child));
  CHECK(!gh_enemy_timers_drop_room_weapon_0026b1e8(&enemy->timers,&enemy->entry,&room_actors,&scroll,&pc));
+ gh_effect_emitter_view emitter;
+ CHECK(!gh_effect_create_emitter_at(effects,child.emitter_slot,&emitter)&&
+   !emitter.model->external_parent&&!emitter.model->external_owner&&
+   gh_effect_r101_weapon_emitter_is_bound(&emitter)&&gh_effect_weapon_esp_is_bound(effects,&child));
+ gh_effect_emitter_view stale=emitter;
+ stale.serial++;CHECK(!gh_effect_r101_weapon_emitter_is_bound(&stale));
+ stale=emitter;stale.creator_identity++;CHECK(!gh_effect_r101_weapon_emitter_is_bound(&stale));
+ weapon->resource.source.generation++;
+ CHECK(!gh_effect_r101_weapon_emitter_is_bound(&emitter)&&!gh_effect_weapon_esp_is_bound(effects,&child));
+ weapon->resource.source.generation--;
+ gh_effect_create_call rejected_trail={0};
+ CHECK(!gh_effect_create_r101_weapon_002a8608(&rejected_trail,&weapon->view,selector,0x7c,word(e+0x114))&&
+    gh_game_effect_create_00306528(&rejected_trail,&swing_fx)==GH_EFFECT_UNSUPPORTED&&
+    rejected_trail.frontier==0x303a30);
+ const gh_game_mt before_release=init->random;
+ unsigned released=0;
+ CHECK(!gh_game_effect_release_00306200(&fx.storage,selector,0,1,&pc,&released)&&
+   (word(esp+0x100080+4*(sample_slot>>5))&(0x80000000u>>(sample_slot&31)))&&
+   !gh_game_effect_release_00306200(&fx.storage,selector,0,1,&pc,&released)&&
+   !memcmp(&before_release,&init->random,sizeof(before_release)));
+ for(unsigned n=0;n<120;n++)CHECK(!gh_game_effects_frame_update_0030f228(&frame,&fxb));
+ for(unsigned i=0;i<8;i++)CHECK(!word(emit+0x26000+i*4));
+ for(unsigned i=0;i<32;i++)CHECK(!word(esp+0x100000+i*4));
  CHECK(!check_registered_em27_grab(enemy,player,elf,elf_size,rank_raw,mirror,&opacity,&navigation,&fx));
  CHECK(!check_registered_em27_exhaustion(enemy,player,give,ledger,lb,pre_attack,actor_bytes,&opacity,&navigation,&fx));
  CHECK(!gh_effect_create_begin_native_shutdown(effects));gh_effect_create_forget_on_owner_destroy(effects);
