@@ -4359,6 +4359,22 @@ static int r105_em27_exhaustion(const gh_enemy_actor *enemy,const uint8_t *p,
     (saved==hp+power*2||(saved==hp&&half(p+0x17ca)==10));
 }
 
+/* 1142E0 can interrupt the MD0 19C attack while the alternate
+ * sequence still publishes 0x802. 20C8D8 keeps this binding
+ * until Move consumes the standing reaction. */
+static int street_md0_exhaustion_swing(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ return enemy->entry.request.dependency_kind==0x200&&!enemy->entry.initialize.model.occurrence&&
+    enemy->entry.b.init&&!enemy->entry.b.init->heat[0x10]&&registered_default_heat_owner(enemy)&&
+    centered_heat_give(player)&&owned_reaction_invocation(enemy)&&
+    unarmed_street_fall(enemy,p,0x04300002u)&&word(p+0x16d4)==0x08000400u&&
+    (word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x101u)&&
+    m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+    arena_motion_sample_pair(m,p,0x19c,0x1a4,10,0,5,0x802);
+}
+
 /* The unarmed MD1 is still swinging when the exhaustion box overlaps
  * it. 20BCE8 ignores the attack latch at +16D4 bit 10. */
 static int r105_md1_exhaustion_swing(const gh_enemy_actor *enemy,const uint8_t *p,
@@ -8575,6 +8591,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
 #endif
     const int triangle = triangle_take_supported(enemy, p, effect);
     const int heat_contact=r103_give2a_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
+    const int street_expiry=heat_contact&&enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
+        word(p+0x564)==0x200&&(word(p+0x16d4)&0x400u)&&word(player->bytes+0x2f4)==0x10900u;
+    if(street_expiry&&(!street_md0_exhaustion_swing(enemy,p,player)||
+       !registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c))||
+       (call->phase<5&&word(p+0x2f4)!=0x11500u)))return stop(frontier,0x20a178);
     const int r105_exhaustion=heat_contact&&rank==2&&enemy->entry.b.work->room==0x105&&
         word(player->bytes+0x2f4)==0x10900u&&!body->state->heat[0x10];
     const int card_exhaustion=heat_contact&&enemy->entry.b.work->room==0x101&&
@@ -9545,7 +9566,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         put(p + 0x16dc, 0); /* 26EE40(actor, 0, 0) */
         /* 20A7B8/20A7D0 converge at 20A7E4. Add pressure exactly once
          * before 26ECD0(actor,0) tests the default threshold of 200. */
-        if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
+        if(word(p+0x17ac)&&(((triangle||twin_command||approach_wake||east_square||opening_square_pressure||pressured_square||attached_punch||street_heat||street_expiry||md2_activation||arena_expiry)&&p[0x17bd]==1&&rank>=3)||
                             (selector_two_pressure&&p[0x17bd]==2&&rank>=2))){
             const uint32_t increase=(int32_t)word(p+0x16ec)<1?(power>9?20u:5u):0u;
             const uint32_t total=word(p+0x16e8)+increase;
@@ -9717,7 +9738,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             const int registered_standing=(boss_strike||street_heat||md2_activation||registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c)))&&
                 !(half(p+0x2f4)==0x1601&&p[0x2f6]<4)&&
                 !(status&0x00080040u)&&(int16_t)half(p+0x54a)>0&&
-                (status&status_mask)==(boss_strike?0x1000u:(street_heat||md2_activation||arena_melee_expiry||latched_expiry)?0x400u:0u)&&
+                (status&status_mask)==(boss_strike?0x1000u:(street_heat||street_expiry||md2_activation||arena_melee_expiry||latched_expiry)?0x400u:0u)&&
                 gh_enemy_entry_model_is_registered(standing_model)&&
                 enemy->motion.motion.b.model==standing_model&&
                 standing_resource->file_extent_known&&

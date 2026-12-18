@@ -143,7 +143,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int obscured=(contact.counter&CASE_OBSCURED)!=0;
  const int street_md0_guard=contact.row==0x39c&&(contact.counter&CASE_STREET);
  const int street_heat_kick=(contact.counter&(CASE_STREET|CASE_HEAT))==(CASE_STREET|CASE_HEAT);
- const unsigned rank=street_md0_guard||street_heat_kick?5u:contact.counter&CASE_RANK3?3u:contact.counter&CASE_RANK2?2u:1u;
+ const int street_expiry=contact.row==0x19c&&(contact.counter&CASE_STREET)&&(contact.counter&CASE_EXHAUST);
+ const unsigned rank=street_md0_guard||street_heat_kick||street_expiry?5u:contact.counter&CASE_RANK3?3u:contact.counter&CASE_RANK2?2u:1u;
  const int dim=(contact.counter&CASE_DIM)!=0,placed_entry=(contact.counter&CASE_PLACED)!=0;
  const int hot_combo=!street_heat_kick&&(contact.counter&CASE_HEAT)&&contact.row<0x600;
  const int md2_heat=!street_heat_kick&&(contact.counter&CASE_HEAT)&&!hot_combo;
@@ -295,8 +296,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(hot_kick)sample=(interrupted){0x11500,row==0x12c?53:69,0,0,29};
  if(expiry)sample=md1_expiry?(interrupted){0x11500,74,0,0,4}:
     grab?(interrupted){0x14b00,268,276,4,13}:(interrupted){0x10001,262,270,4,13};
+ if(street_expiry)sample=(interrupted){0x11500,26,50,12,4};
  if(activation)sample=(interrupted){row==0x98?0x1500:grab?0x14b00:0x11600,295,301,6,13};
- const uint32_t behavior=mirrored_finish?0x04200002:md2_grab?(rank==1?0x04a00102:0x04a00002):falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
+ const uint32_t behavior=street_expiry?0x04300002:mirrored_finish?0x04200002:md2_grab?(rank==1?0x04a00102:0x04a00002):falling_shot?(md0_projectile?0x24201102:0x04201102):md4_projectile?(md4_walk?0x24200502:0x24200102):
     md2_chase?0x04200502:md0_projectile?(recovery?0x24200502:0x24200102):(counter_attack||row==0x8d8)?0x04200102:
     projectile?((md2_idle||exchanged_shot)?0x04200502:0x04200102):late_dodge?0x24200102:md2_landing?0x04201002:
     (late_md0||md4_impact)?0x24200102:md4_recovery?(row==0x660||street_test?0x24200402:0x24200502):md4_swing?0x24200002:(md2_exhaust||(md2_finish&&!md2_fifth))?0x04200202:
@@ -310,7 +312,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
- const int placed=(row==0x150||placed_finish||hot_kick||(street_heat_kick&&!md4_swing))&&triangle;
+ const int placed=street_expiry||((row==0x150||placed_finish||hot_kick||(street_heat_kick&&!md4_swing))&&triangle);
  const int md1_punch=row==0x7c4&&power==3&&rank==2;
  const unsigned stamp=md1_expiry||md1_punch?1:late_guard?6:(late_md0||late_dodge)?7:md4_swing?8:md2_fifth?5:md2_kick?3:(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
  /* EMS physical rows are packed. The two AT0 actors use stamps 3
@@ -451,7 +453,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const gh_object_view *resource=&enemy->entry.resource;
  uint16_t flags[256];
  const int street_strike=md4_swing&&(row==0x6a4||row==0x6dc||row==0x6f4)&&street_test;
- const unsigned seq_row=row+(row==0x6b8||street_strike||(street_heat_kick&&!md4_swing)?8:4);
+ const unsigned seq_row=row+(row==0x6b8||street_strike||street_expiry||(street_heat_kick&&!md4_swing)?8:4);
  const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,seq_row,flags,sizeof(flags)/sizeof(*flags));
  if(span<=frame)fprintf(stderr,"R105 hit row%X sample%u span%u\n",row,frame,span);
  C(span>frame&&((turn||short_flinch)?span==11:span>14)&&span<=sizeof(flags)/sizeof(*flags));
@@ -563,6 +565,13 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(activation||expiry){
   gh_game_init_state *init=b->entry.init;
   const uint8_t previous=init->heat[0x10];init->heat[0x10]=(uint8_t)activation;
+  const unsigned saved_room=b->entry.work->room;
+  if(street_expiry){
+   b->entry.work->room=0x101;put(a+0x548,(hp<<16)|74);put(a+0x16c4,1);memset(a+0x17b9,1,5);
+   put(a+0x41c,0x41866665);put(a+0x430,0x418ffffe);
+   memcpy(&m->sequence_time,a+0x41c,4);m->sequence_window=1.2f;
+   C(flags[frame]==0x802);
+  }
   put(pl+0x2f4,expiry?0x10900:0x10800);put(pl+0x15f4,0x10);pl[0x1684]=1;
   for(unsigned i=0;i<2;++i){
    put(pl+0x1660+i*4,0x17);put(pl+0x1668+i*4,5);put(pl+0x1670+i*4,0x2a);put(pl+0x1678+i*4,0);
@@ -576,7 +585,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    if(bad==1)put(pl+0x166c,10);
    if(bad==2){if(activation)put(a+0x560,0);else put(pl+0x1674,0);}
    if(bad==3)put(a+0x3ac,flags[frame]^0x100);
-   if(bad==4)put(a+0x2f4,md1_expiry?0x11600:0x11500);
+   if(bad==4)put(a+0x2f4,md1_expiry||street_expiry?0x11600:0x11500);
    if(bad==5)m->original_call.candidate_offset+=4;
    C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
      (word(a+0x548)>>16)==hp&&!word(a+0x16e8)&&!memcmp(&init->random,&expected,sizeof(expected)));
@@ -585,7 +594,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    put(a+0x3ac,flags[frame]);put(a+0x2f4,action);m->original_call.candidate_offset=m->sequence_offset;
   }
   gh_enemy202_hit_call wave={0};
-  if(md1_expiry)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  if(md1_expiry||street_expiry)C(!gh_game_mt_next_0030f348(&expected,&draw));
   for(unsigned retry=0;retry<2;retry++){
    int rc=gh_enemy202_hit_0020a178(&wave,enemy,&player,rank,&pc);
    if(rc)fprintf(stderr,"wave row%X status%d pc%X phase%u\n",row,rc,pc,wave.phase);
@@ -601,6 +610,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_impact_00271810(&wave,enemy,&player,&pc)&&wave.phase==10&&
     wave.impact.bank==(activation?0:0x58)&&wave.impact.index==(activation?0x40:0x10)&&
     !memcmp(&expected,&init->random,sizeof(expected)));
+  if(street_expiry)puts("PASS R101 Heat expiration on alternate MD0 19C attack with one Take roll and one pressure increment");
+  b->entry.work->room=saved_room;
   init->heat[0x10]=previous;
   goto release_contact;
  }
