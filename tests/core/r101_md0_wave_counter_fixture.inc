@@ -47,6 +47,21 @@ static void check_street_em27_return(gh_enemy_actor *enemy,const gh_actor_motion
     m->original_call.release_previous&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
     word(p+0x5f0)==9&&!memcmp(&expected,&init->random,sizeof(expected)));
  }
+ /* 211BB4 and 211BDC both finish at 2705D8. The random decision
+  * at 211B64, when required, has already been made at stage 91. */
+ put(p+0x1734,0);p[0x1864]=0;
+ memset(p+0x16a0,0,12);put(p+0x16a8,0x40400000);
+ for(unsigned attempt=0;attempt<4;attempt++){
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2112f0,.substate67_stage=91};
+  m->original_call.candidate_offset=m->sequence_offset+(attempt==0?4:0);
+  put(p+0x6ec,attempt==1?1:0);
+  put(p+0x16c0,attempt==2?0x3f800000:0);
+  (void)gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
+  if(attempt<2)C(move.frontier==0x2705d8&&word(p+0x2f4)==0x10300);
+  else C(move.frontier!=0x2705d8&&word(p+0x2f4)==(attempt==2?0x1300u:0u));
+  C(!memcmp(&expected,&init->random,sizeof(expected)));
+  if(attempt==2)put(p+0x2f4,0x10300);
+ }
 }
 
 /* The two upper gate guards retain their own MD0, unlike the fixed

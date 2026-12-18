@@ -12,11 +12,13 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
  const uint32_t player_hp=read_word(player->bytes+0x548);
  uint8_t saved_player_pose[24];memcpy(saved_player_pose,player->bytes+0xf0,sizeof(saved_player_pose));
  word_at(player->bytes+0x548,0x00640002); /* Live two-HP caller, as in the replay. */
- for(unsigned mode=0;mode<2;++mode)for(unsigned trial=0;trial<11;++trial){
+ for(unsigned variant=0;variant<3;++variant)for(unsigned trial=0;trial<11;++trial){
+  const unsigned mode=variant==2?6:variant;
+  if(mode==6&&trial>3)break;
   uint8_t *raw=model->root.bytes;memcpy(raw,baseline,GH_EM202_BYTES);
   enemy->entry.request=*request;enemy->entry.resource=*resource;enemy->entry.published=1;
   enemy->entry.initialize.model.occurrence=occurrence;model->native_identity=model;
-  work->room=0x100;word_at((uint8_t *)work+0x210,1);
+  work->room=mode==6?0x101:0x100;word_at((uint8_t *)work+0x210,1);
   landing_release_probe release={.actor=&model->root};
   enemy->motion.motion=(gh_actor_motion){.b={.model=model,.work=work,
    .resource=resource->bytes,.resource_bytes=resource->file_extent,.ik_globals=ik,
@@ -25,7 +27,8 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
   word_at(raw+0x570,7);word_at(raw+0x574,2);
   gh_actor_motion_call call={0};
   C(!gh_actor_motion_call_open_parameters_002a8578(&call,&enemy->motion.motion,
-   &enemy->motion.motion.b,read_word(resource->bytes+0x648),read_word(resource->bytes+0x64c),0,10,0,1));
+   &enemy->motion.motion.b,read_word(resource->bytes+(mode==6&&(trial&1u)?0x650:0x648)),
+   read_word(resource->bytes+(mode==6&&(trial&1u)?0x654:0x64c)),0,10,0,1));
   C(!gh_actor_motion_call_step_002a8578(&call)&&call.complete);
   word_at(raw+0x2f4,0x10000);word_at(raw+0x548,0x004a004a);word_at(raw+0x16c4,mode);
   word_at(raw+0x16c0,0);word_at(raw+0x1734,0);word_at(raw+0x770,0);word_at(raw+0x17cc,0);
@@ -43,7 +46,7 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
    memcpy(raw+0x1690,target,12);
   }
   word_at(raw+0x6ec,0);word_at(raw+0x16ec,0);word_at(raw+0x17d0,0);raw[0x17c3]=0;
-  switch(trial){
+  if(mode!=6)switch(trial){
    case 2:model->native_identity=NULL;break;
    case 3:enemy->entry.published=0;break;
    case 4:enemy->motion.motion.original_call.blend_frames=3;break;
@@ -56,7 +59,81 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
   }
   uint8_t before[GH_EM202_BYTES];memcpy(before,raw,sizeof(before));
   gh_game_mt_seed_0030f2b0(&enemy->entry.b.init->random,91);
-  const gh_game_mt expected=enemy->entry.b.init->random;
+  gh_game_mt expected=enemy->entry.b.init->random;
+  if(mode==6){
+   const uint32_t saved_lock=read_word(enemy->entry.b.init->enemies+0x510);
+   const gh_enemy_hitareas saved_hits=enemy->hitareas;
+   /* A close player meets the unarmed guard as its return expires. Both
+    * idle rows keep their original C1 until the first attack releases it. */
+   gh_actor_motion *m=&enemy->motion.motion;
+   release=(landing_release_probe){.actor=&model->root};
+   target[2]-=15;memcpy(raw+0x16a0,target,12);memcpy(raw+0x1690,target,12);
+   memcpy(player->bytes+0xf0,target,12);word_at(player->bytes+0x104,0x40490fdb);
+   memcpy(raw+0x1660,target,12);word_at(raw+0x16c8,0x42000000);
+   word_at(raw+0x618,0x3f800000);word_at(raw+0x16d0,0x04200502);
+   word_at(raw+0x1644,0);word_at(raw+0x16d8,0);word_at(raw+0x5f4,0);
+   if(trial>=2){
+    gh_enemy202_move idle={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1};
+    /* At distance 16 enter approach. A running home timer wins even
+     * at melee range. Neither decision should use the attack roll. */
+    if(trial==2){
+     target[2]+=15;memcpy(raw+0x16a0,target,12);memcpy(raw+0x1690,target,12);
+     memcpy(player->bytes+0xf0,target,12);word_at(raw+0x618,0x43800000);
+    }else word_at(raw+0x16c0,0x3f800000);
+    (void)gh_enemy202_move_00208be0(&idle,enemy,player,elf,elf_bytes);
+    if(read_word(raw+0x2f4)!=(trial==2?0x600u:0x1300u))
+     fprintf(stderr,"MD1 return trial%u pc%X state%X\n",trial,idle.frontier,read_word(raw+0x2f4));
+    C(read_word(raw+0x2f4)==(trial==2?0x600u:0x1300u)&&
+      !memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
+    continue;
+   }
+   for(unsigned action=0;action<2;action++){
+    const uint32_t pc=action?0x21a538:0x211c08;
+    gh_enemy202_move entry={.stage=10,.pending_ai_pc=pc,.substate67_stage=action?0:46,.player_aux_698_known=1};
+    /* 262AF8 accepts a positive timer and selects 1300. It is
+     * only invalid here once a melee call is requested. */
+    for(unsigned bad=action?0:1;bad<3;bad++){
+     word_at(raw+0x16c0,bad==0?0x3f800000:0);
+     m->original_call.candidate_offset=m->sequence_offset+(bad==1?4:0);
+     enemy->entry.initialize.model.occurrence=bad==2?0:occurrence;
+     memcpy(before,raw,sizeof(before));
+     gh_enemy202_move denied=entry;
+     (void)gh_enemy202_move_00208be0(&denied,enemy,player,elf,elf_bytes);
+     if(denied.frontier!=(action?0x21a538:0x262aa8)||release.attempts||memcmp(before,raw,sizeof(before))||
+        memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)))
+      fprintf(stderr,"MD1 return row%u action%u bad%u pc%X release%u raw%d rng%u/%u\n",trial,action,bad,denied.frontier,
+        release.attempts,memcmp(before,raw,sizeof(before)),enemy->entry.b.init->random.index,expected.index);
+     C(denied.frontier==(action?0x21a538:0x262aa8)&&!release.attempts&&
+       !memcmp(before,raw,sizeof(before))&&!memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
+    }
+    enemy->entry.initialize.model.occurrence=occurrence;
+    if(!action){
+     uint32_t choice;
+     C(!gh_game_mt_next_0030f348(&expected,&choice));
+     (void)gh_enemy202_move_00208be0(&entry,enemy,player,elf,elf_bytes);
+     if(read_word(raw+0x2f4)!=0x1500||memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)))
+      fprintf(stderr,"MD1 return row%u pc%X state%X rng%u/%u\n",trial,entry.frontier,read_word(raw+0x2f4),enemy->entry.b.init->random.index,expected.index);
+     C(read_word(raw+0x2f4)==0x1500&&!memcmp(&expected,&enemy->entry.b.init->random,sizeof(expected)));
+    }else{
+     gh_game_mt next=expected;uint32_t draw;
+     C(!gh_game_mt_next_0030f348(&next,&draw));
+     word_at(raw+0x570,7);word_at(raw+0x574,2);
+     for(unsigned i=1;i<5;i++){enemy->hitareas.created[i]=1;enemy->hitareas.units[i].fallback=1;}
+     release=(landing_release_probe){.actor=&model->root,.reject=1};
+     for(unsigned attempt=1;attempt<=2;attempt++){
+      (void)gh_enemy202_move_00208be0(&entry,enemy,player,elf,elf_bytes);
+      if(entry.frontier!=0x306200||release.attempts!=attempt||memcmp(&next,&enemy->entry.b.init->random,sizeof(next)))
+       fprintf(stderr,"MD1 return melee row%u pc%X rng%u/%u release%u stage%u\n",trial,entry.frontier,
+         enemy->entry.b.init->random.index,next.index,release.attempts,entry.substate67_stage);
+      C(entry.frontier==0x306200&&release.attempts==attempt&&entry.substate67_motion.pending&&
+        !memcmp(&next,&enemy->entry.b.init->random,sizeof(next)));
+     }
+    }
+   }
+   enemy->hitareas=saved_hits;
+   word_at(enemy->entry.b.init->enemies+0x510,saved_lock);
+   continue;
+  }
   gh_enemy202_move move={.stage=10,.pending_ai_pc=0x211c08,.substate67_stage=46,.player_aux_698_known=1};
   const gh_actor_motion_status status=gh_enemy202_move_00208be0(&move,enemy,player,elf,elf_bytes);
   if(trial<2){
@@ -142,6 +219,8 @@ static void registered_md1_destination_idle(const uint8_t *elf,size_t elf_bytes,
  enemy->entry.initialize.model.occurrence=occurrence;model->native_identity=model;
  memcpy(player->bytes+0xf0,saved_player_pose,sizeof(saved_player_pose));
  word_at(player->bytes+0x548,player_hp);
+ work->room=0x100;
+ puts("PASS MD1 expired return 648/650 to close melee, one draw per selector, release retry and stale owner, pair or timer rejection");
  puts("PASS canonical MD1 modes 0/1 idle212670: real C1, far approach and wait-clock tail, fullMT/HP/retry and 18 owner/unsupported-call negatives");
 }
 
@@ -382,7 +461,7 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   word_at((uint8_t *)&work+0x5e4,0);enemy->stage=13;enemy->b.entry=enemy->entry.b;
   gh_actor_model *model=&enemy->entry.initialize.model.model;
   gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
-  uint8_t player_raw[0x640]={0};
+  uint8_t player_raw[0x69c]={0};
   const gh_title_player_view player={.bytes=player_raw,.size=sizeof(player_raw),.alias_f0=player_raw+0xf0};
   uint8_t baseline[GH_EM202_BYTES];memcpy(baseline,model->root.bytes,sizeof(baseline));
   const gh_object_view original_resource=enemy->entry.resource;

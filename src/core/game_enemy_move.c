@@ -3492,6 +3492,8 @@ static int registered_em27_default_approach(const gh_enemy202_move *s,const uint
     return completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&bound_recovery_row(s,0xc0);
 }
 
+static int registered_home_002112f0(const gh_enemy202_move *,const uint8_t *);
+
 static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -3658,8 +3660,13 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int exchanged_entry=dependency==0x227&&s->pending_ai_pc==0x20fbb8&&
         s->substate67_stage==93&&word(p+0x2f4)==0x20100u&&registered_em27_default_placement(s,p)&&
         completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&bound_recovery_row(s,0x98);
+    /* 2112F0 can reach 2705D8 after the periodic path check and
+     * its single draw. The 98/9C home idle is still bound here. */
+    const int street_home=dependency==0x227&&s->pending_ai_pc==0x2112f0&&
+        s->substate67_stage==91&&word(p+0x2f4)==0x10300&&
+        (registered_north_exchange(s,p)||registered_gate_unarmed(s,p))&&registered_home_002112f0(s,p);
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
-        !r101_em27_run_tail&&!exchanged_entry&&!linked_turn_return&&
+        !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
         !(s->pending_ai_pc==0x2580b8&&p[0x2f6]==9&&registered_card_stun_motion(s,p))&&
@@ -5238,6 +5245,13 @@ static int released_em02_action(const gh_enemy202_move *s,const uint8_t *p,
     return (mirror==0||mirror==2)&&completed_registered_motion_call(s,start,blend,mirror)&&
         bound_recovery_row(s,row);
 }
+/* An expired mode-six return reaches the same unarmed selector as
+ * an approach. Preserve the issued idle until 21F658 releases it. */
+static int md1_home_ready(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return !word(p+0x16c0)&&p[0x17c3]<=1&&registered_md1_walk_owner(s,p,6);
+}
+
 static int bound_em02_idle_pair(const gh_enemy202_move *s,unsigned mirror)
 {
     return completed_registered_motion_call(s,0,10,mirror)&&
@@ -5258,7 +5272,11 @@ static int registered_em02_destination_idle(const gh_enemy202_move *s,const uint
         if(!registered_em02_after_drop(s,p))return 0;
         mirror=s->runtime.motion->original_call.flags;
         if(mirror!=0&&mirror!=2)return 0;
-    }else if(!registered_md1_unarmed_walk(s,p))return 0;
+    }else if(!registered_md1_unarmed_walk(s,p)){
+        /* After 2112F0 the home timer has expired. The issued
+         * unarmed 648/650 pair still enters 262AA8 at 212634. */
+        if(s->substate67_stage!=46||word(p+0x2f4)!=0x10000u||!md1_home_ready(s,p))return 0;
+    }
     return bound_em02_idle_pair(s,mirror);
 }
 
@@ -5939,7 +5957,10 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int md1_choice=md1_evade||md1_front||rear_square||registered_md1_melee_followup(s,p)||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
         (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
         em02_locomotion_call(s,0));
-    const int locomotion=md1_choice||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
+    /* Once outside twelve units the same idle enters the far path. */
+    const int home_idle_far=distance>144.0f&&dependency==0x203&&home_mode==6&&
+        registered_em02_destination_idle(s,p);
+    const int locomotion=md1_choice||home_idle_far||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
     if((canonical_em00||locomotion)&&number(word(p+0x16c0))<=0){
         /*274150 is originally a no-op outside200/204. Reuse its existing
          * scene-region consumer there before reading override1734. */
@@ -11230,7 +11251,7 @@ static int bound_unarmed_melee_pair(const gh_enemy202_move *s)
 static int registered_md1_melee_window(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(s->pending_ai_pc!=0x21a538||!(half(p+0x3ac)&0x10u)||p[0x1864]||p[0x17c3]||
-       !registered_md1_walk_owner(s,p,0)||!bound_unarmed_melee_pair(s))return 0;
+       (!registered_md1_walk_owner(s,p,0)&&!md1_home_ready(s,p))||!bound_unarmed_melee_pair(s))return 0;
     const gh_actor_motion *m=s->runtime.motion;
     uint16_t count,observed;
     const uint8_t *track=gh_twin_sample_intervals(m,p,1,&count,&observed);
@@ -11252,11 +11273,14 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
      * same 21A538 selector and 21F658 release. Neither consumes a draw
      * on the continuation of an already installed attack. */
     if(!registered_em02_after_drop(s,p)){
-        if(!registered_md1_walk_owner(s,p,0)&&!registered_pursuit_owner(s,p,2)&&
+        const int home=md1_home_ready(s,p);
+        if(!home&&!registered_md1_walk_owner(s,p,0)&&!registered_pursuit_owner(s,p,2)&&
            !unarmed_md4_counter_owner(s,p))return 0;
         /* 211C08, 213EA8 and 2147D0 can also select 1500 through
          * 262AA8. Validate the preceding pair before releasing it. */
-        if(!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
+        if(home&&!s->substate67_stage&&!p[0x2f6]&&!bound_em02_idle_pair(s,2u*p[0x17c3])&&
+           !registered_md1_melee_window(s,p))return 0;
+        if(!home&&!s->substate67_stage&&!p[0x2f6]&&!bound_md1_approach(s)&&
            !registered_md1_front_pair(s,p)&&!registered_md1_rear_square(s,p)&&
            !(unarmed_md4_counter_owner(s,p)&&bound_md1_front_pair(s,p))&&
            !registered_em02_counter_exit(s,p)&&!registered_unarmed_guard_exit(s,p)&&
