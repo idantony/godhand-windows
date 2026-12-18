@@ -4124,6 +4124,17 @@ static gh_actor_motion_status fixture_heat_wave_take(gh_enemy202_hit_call *call,
 }
 /* The same 114120 Give/Take collision as the other activation receivers,
  * interrupting the two far attacks of the ordinary registered EM00. */
+static gh_actor_motion_status heat_swing_sound(void *context,const gh_motion_sound_request *request,
+    uint32_t *handle,uint32_t *frontier)
+{
+    scenery_sound_check *proof=context;
+    if(!request->bank&&request->program==0x83&&request->actor->bytes==proof->actor->bytes&&
+       request->model&&!request->part&&!request->other_actor&&!request->argument7&&!request->argument8){
+        ++proof->sequence_count;*handle=1;*frontier=0;return GH_ACTOR_MOTION_OK;
+    }
+    return scenery_sound(context,request,handle,frontier);
+}
+
 static int check_em00_heat_recovery(gh_enemy_actor *enemy,gh_game_title_player *player)
 {
     gh_actor_motion *m=&enemy->motion.motion;const gh_actor_motion saved_motion=*m;
@@ -4137,7 +4148,9 @@ static int check_em00_heat_recovery(gh_enemy_actor *enemy,gh_game_title_player *
     memset(pl+0x5fc,0,4);memcpy(pl+0x5e8,&(uint32_t){114},4);
     static const struct {unsigned row,sample,flags,steps,accept;} edges[]={
         {0x18c,20,0,1,1},{0x18c,27,0,1,1},{0x19c,23,0,0,1},{0x19c,30,0,0,1},
-        {0x18c,19,0x800,0,0},{0x18c,32,0,0,0},{0x19c,37,0,0,0},
+        {0x18c,12,0x800,0,1},{0x18c,13,0x900,0,0},{0x18c,18,0x900,0,0},
+        {0x18c,19,0x800,0,1},{0x18c,32,0,0,0},{0x19c,37,0,0,0},
+        {0x19c,8,0x800,0,1},{0x19c,15,0x800,1,1},{0x19c,16,0x802,0,0},
         {0x144,10,0x840,0,1},{0x144,17,0x840,0,1},{0x144,18,0x940,0,0},
         {0x144,23,0x141,0,0},{0x144,24,0x40,0,1},{0x144,31,0x40,0,1},{0x144,33,0x50,0,1}
     };
@@ -4156,7 +4169,7 @@ static int check_em00_heat_recovery(gh_enemy_actor *enemy,gh_game_title_player *
               !gh_actor_motion_call_step_002a8578(&bind));
         float sample=test>=12?edges[test-12].sample:second?31:28;
         scenery_sound_check cue={.actor=&model->root};
-        m->b.sound=scenery_sound;m->b.sound_context=&cue;
+        m->b.sound=heat_swing_sound;m->b.sound_context=&cue;
         memcpy(e+0x430,&sample,4);
         CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc));
         CHECK(death_half(e+0x3ac)==(test>=12?edges[test-12].flags:0x10)&&

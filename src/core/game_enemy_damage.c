@@ -3756,10 +3756,14 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
        (word(p+0x2f4)!=0x0101u&&word(p+0x2f4)!=0x00011500u)||
        word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
        p[0x17bc]!=1||p[0x17bd]!=1||!owned_reaction_invocation(enemy))return 0;
-    /* 21ACD4/21AD2C: the last attack interval ends before SEQ10
-     * opens. Take reads the completed sample, even if +430 is
-     * already over that boundary. Exclude the trailing idle sample. */
+    /* 20A4D0 and 20A53C test SEQ100 for amplification. SEQ800 alone
+     * also occurs before the first active swing in 21ACD4/21AD2C.
+     * Check the completed sample even when +430 has advanced into
+     * an active interval. Keep the live attack and SEQ100 paths out. */
     const float t=m->sequence_time;
+    if(half(p+0x3ac)==0x800)
+        return t>=0&&((t<=19&&arena_motion_sample(m,p,0x18c,10,4,0x800))||
+                      (t<16&&arena_motion_sample(m,p,0x19c,10,5,0x800)));
     return em00_heat_swing_sample(m,p)||
            (t>19&&t<=31&&arena_motion_sample(m,p,0x18c,10,4,t<28?0:0x10))||
            (t>22&&t<=36&&arena_motion_sample(m,p,0x19c,10,5,t<31?0:0x10));
