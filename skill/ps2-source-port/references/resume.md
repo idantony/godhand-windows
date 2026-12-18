@@ -1,5 +1,38 @@
 # God Hand — active native source-port checkpoint
 
+## Six opening fighters and a pickup, 2026-12-18
+
+Use .work/verification/arena-dec15. Source2852 at 739eead5 produced
+cpu2852 and gpu2852. Check milestone2852.json and windows2852.
+From room-controls run arena_six_compare.py 2855 2854. Keep fixture-ha2853,
+fixture-sx2854, gate-2855 and their build receipts. Observed-2856 matched
+48,156 states and 156,554 enemy records. The live route reaches
+48,156 with 40 HP. Stamps 0 and 1 remain on the balcony. Stamps 8 and 9
+have joined on the floor. Continue with controls after the pickup.
+
+Check the 117 held updates before comparing inputs. The lethal kick
+lands at 47,890. A different input delay can produce a real counter,
+restore 11 HP and lead to another attack. Holding Triangle can also
+restart an already lethal fall. Require a persistent absence from
+the live cast before reporting a removal. Keep the item search and
+the second draw for the empty nearby-target result in order.
+
+## 41 HP arena entry and four removals, 2026-12-18
+
+Use .work/verification/arena-dec15. Source2773 at cce74bf6 produced
+cpu2773, gpufresh2773 and gate-2775. Verify with room-controls/arena_high_compare.py
+2775 2777. Keep gate-2726 and its 66 wait records, fixture-ha2722,
+fixture-ha2774 and fixture-sx2777. The arena probe at 719 saves time
+on input trials. Its RNG cursor at 720 differs for one update from the
+full launch. Use the street probe from 1981 for exact comparisons.
+Observed-2776 independently matched 47,128 states and 152,758 actor rows.
+
+The cutscene unloads all eight actors at 44,452. Count from their
+new handles at 45,334. The two MD1 actors leave at 46,642 and 46,921.
+The player has 10 HP and full Heat. Use the newer route for stamps 4 and 5.
+Direct2776 uses gpufresh2773. Check the 86 capture pairs under pixels2776.
+
+
 ## R102 gate with six credits and 41 HP, 2026-12-18
 
 Use .work/verification/arena-dec15. Source2698 at fc6ee62a passed

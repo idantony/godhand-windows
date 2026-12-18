@@ -1,5 +1,42 @@
 # Replay verification
 
+## Reuse the original reaction order for simultaneous contacts
+
+One radial attack can hit a standing opponent and a defeated one in
+the same update. Record the outgoing motion and active sequence flags
+on each target. Test both with a real published contact. A zero-HP
+receiver can still consume the grounded counter draws before the
+saved HP check. Interrupt the sound callback, corrupt a retained clip
+or owner, then resume with the original data. Require one HP change,
+the exact draw count and one advance of the animation counter.
+
+Check the actor clock and the scheduler separately while reinforcements
+enter. Match the complete input stream including repeated actor times.
+Require the pickup code and the HP change in the same update.
+
+## Check the load before comparing a fight
+
+Compare a fast room probe with an uninterrupted run from the title.
+If only one random cursor differs during loading, retain both records.
+Start a second probe one room earlier and keep the full transition.
+Compare every state and actor through the last input, including the
+disputed update. Use the closer probe for trying controls until its
+own load history is verified. Record any differences in the evidence.
+
+An event can remove an entire cast and recreate the same slots with
+new handles. Confirm the incoming dependencies and HP. Count combat
+removals only from the restored live roster. Reject missing samples,
+a recycled handle within the fight, or an actor that disappears
+without a confirmed defeat. Keep save records separate from transient
+gameplay state.
+
+For private route trials, compare the expanded physical input rows.
+Suppress a repeated blocked prefix only with the same executable,
+admission, input base, timing, runner, trace settings and stop policy.
+Keep a margin for the next sampled update. Mark skipped trials unrun.
+Always replay a successful candidate independently on a clean build.
+
+
 ## Separate damage, defeat credit and removal
 
 Track each actor by room entry and identity. Record the first transition

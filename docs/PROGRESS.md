@@ -6,6 +6,65 @@ See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
 <a id="opening-replay"></a>
+## R103 reinforcements and pickup / R103 擂台增援与拾取
+
+**Windows CPU.** On `739eead5` an empty-card New Game run cleared R105,
+selected Continue in R002 and opened the R102 gate with 41 HP. Control
+passed to R103 at tick 44,448. The opening event unloaded all eight
+actors at 44,452 and restored them with new handles at 45,334.
+The table counts only the subsequent fight. Times are input ticks.
+
+| R103 stamp / 编号 | Zero HP / 生命归零 | First absent / 首次离场 |
+| ---: | ---: | ---: |
+| 2 | 45,650 | 45,821 |
+| 3 | 45,650 | 45,822 |
+| 6 | 46,514 | 46,642 |
+| 7 | 46,692 | 46,921 |
+| 5 | 47,552 | 47,659 |
+| 4 | 47,890 | 48,146 |
+
+The player clock held for 117 updates. Reinforcements 8 and 9 arrived
+at 48,046 and 48,075 with 322 HP each. At 48,129, pickup `03C8` raised
+the player's HP from 10 to 40. The replay stopped at 48,156 with
+opponents 0, 1, 8 and 9 present. A separate diagnostic starting in R102
+matched 10,008 states and 67,243 enemy records after aligning clocks
+and handles and excluding the diagnostic card. A shorter arena probe
+showed a different random cursor for one loading update. The comparison
+uses the longer probe, which includes that update. All 446 requested
+native tests passed and the 11 Windows targets built. The 20 optional
+checks are outside these totals.
+
+**Direct3D 11.** On `cce74bf6` the muted device replay and its paired
+CPU reference reached the first four arena removals, ending at 47,128
+with 10 HP. The renderer presented 46,973 scene frames and 90 movie
+frames and submitted 41,863,016 world packets. We checked 86 pairs of
+world and composite images, 21,837 opening updates, 14,332 later input
+samples and 66 sound waits. A faint foreground silhouette in street frame 43,470 and the motion
+blur in arena frame 45,971 still need comparison with original footage.
+The later pair, the rest of this fight, audible playback and persistent
+save/load still need separate verification on Windows.
+
+**Windows CPU。** `739eead5` 从空卡槽开始新游戏，打通 R105，在 R002
+选择“继续”，以 41 点生命打开 R102 的大门。第 44,448 次更新进入 R103。
+开场事件在 44,452 卸载了全部八人，又在 45,334 以新对象编号重新加载。
+表中只统计之后实战的生命归零和退场时间。
+
+主角计时暂停了 117 次更新。8 号和 9 号增援分别在 48,046 和 48,075 登场，
+各有 322 点生命。第 48,129 次更新拾取道具 `03C8`，主角生命从 10 恢复到
+40。回放在 48,156 结束，场上还有 0、1、8、9 号。对齐时钟和对象编号、
+排除诊断卡槽后，从 R102 开始的独立诊断与完整回放的 10,008 条状态和
+67,243 条敌人记录一致。仅从擂台开始的短回放在加载时有一次随机数位置
+不同，因此这里使用覆盖整个加载过程的较长记录核对。446 项原生测试全部
+通过，11 个 Windows 目标构建成功，另有 20 项可选检查未运行。
+
+**Direct3D 11。** `cce74bf6` 的静音图形回放及配对 CPU 记录验证到擂台
+前四名敌人退场，第 47,128 次更新时主角剩 10 点生命。程序呈现 46,973
+帧场景和 90 帧影片，提交 41,863,016 个场景绘制包。检查了 86 组场景和
+合成画面，核对了 21,837 次开局更新、14,332 次后续输入和 66 次声音等待。
+街区第 43,470 帧的半透明前景人影和擂台第 45,971 帧的动态模糊仍需与原版对照。
+增援画面、后续战斗、实际听感和存读档仍需单独验证。
+
+<a id="r102-gate-41"></a>
 ## R102 gate with 41 HP / 剩余 41 点生命打开 R102 大门
 
 **Windows CPU.** The `fc6ee62a` run started New Game with an empty
