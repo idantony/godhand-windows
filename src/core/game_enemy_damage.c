@@ -1646,7 +1646,15 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
     return 0;
  }
  if(!owned_reaction_invocation_flags(enemy,2))return 0;
- if((flags&~0x9d0u)||m->sequence_time<0||!(m->sequence_time<m->motion.frames))return 0;
+ if(m->sequence_time<0||!(m->sequence_time<m->motion.frames))return 0;
+ /* 6B8/6C0: 260B30 can publish Give over 68..96. Its 16D0
+  * bit 100000 lasts until 2090C4, past 20A4CC's SEQ100 test. */
+ if(flags==0xdc2&&(action==0x11500||action==0x101)&&m->motion.frames==176&&
+    m->sequence_time>=68&&m->sequence_time<=96&&
+    arena_motion_sample_flags(m,p,0x6b8,10,m->flags,6,flags))
+    return !check_status||((card_behavior(p,0x04300002u)||card_behavior(p,0x04200002u))&&
+       word(p+0x16d4)==0x08000400u);
+ if(flags&~0x9d0u)return 0;
  /* 20A4CC doubles Give07 on SEQ100. 20BD7C..20BE0C commits
   * the stronger 0101 reaction while the original sample is still live. */
  if(flags&0x100u){
@@ -1701,8 +1709,15 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
  const int resting=((action==0x10000||action==0x1500||action==0x1600||action==1)&&
     arena_motion_sample(m,p,0x98,10,0,0))||
     ((action==0x30000||action==1)&&arena_motion_sample(m,p,0xb0,10,0,0))||
+    /* 23AFD8 can retire phase 3 before the next AI dispatch. */
+    ((action==0||action==1)&&p[0x436]&&m->motion.frames==16&&m->sequence_time==15&&
+     arena_motion_sample_flags(m,p,0x3a4,10,m->flags,0,0))||
     ((action==0x16c00||action==1)&&default_6c_sample(m,p))||
     em27_stride_sample(m,p,action,action==1);
+ /* 234DE0's 50C clears the attack bit after the catch expires.
+  * A regular Give07 can still interrupt the recovery at 44..60. */
+ if((action==0x14b00||action==1)&&flags==0x10&&balcony_grab_interrupt(m,p)&&
+    (!check_status||(card_behavior(p,0x04200002u)&&word(p+0x16d4)==0x08000000u)))return 1;
  /* 21FD50 latches +5FC on the first active Give and clears 400.
   * The trailing clear interval still belongs to the issued attack. */
  if(!resting&&(action==0x11600||action==1)&&!flags&&word(p+0x5fc)==1&&
