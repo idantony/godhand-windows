@@ -8396,7 +8396,7 @@ static gh_actor_motion_status west_devil_drop_item_002923e8(void *context,gh_om_
  const uint8_t *p=source?source->bytes:NULL;
  if(!s||!drop||!frontier||!p||!source->alias_f0||source->size<0x642||
     source->original_vtable214!=0x4479c8||!s->b.work||
-    !gh_om_runtime_pickup_supported(s->b.work->room,0x3d8)||
+    (s->b.work->room!=0x100&&!registered_devil_retirement_room(s->b.work->room))||
     (registered_devil_retirement_room(s->b.work->room)&&
      (!gh_enemy_ems_transform_take_model(s->enemies,source)||
       u32(p+0x2f4)!=0x30202||u32(p+0x560)!=kind||source->size<0x16d8||
@@ -8672,7 +8672,10 @@ static gh_object_step_status om_item_award_001c2408(void *context,gh_om_item_pic
   return status;
  }
  const gh_om_health_pickup *heal=gh_om_item_health_001c0678(&s->om_factory,item,(uint16_t)kind);
- if(kind==0x3d6||kind==0x3d7||((kind==0x3c3||kind==0x3c4||kind==0x3d8)&&room==0x105)){
+ /* The arena 30A drop also uses the live D8 item. 429AC0 selects
+  * 1C1610, which awards 2000 and chooses CORE DC or transformed 2:C8. */
+ if(kind==0x3d6||kind==0x3d7||(kind==0x3d8&&room==0x103)||
+    ((kind==0x3c3||kind==0x3c4||kind==0x3d8)&&room==0x105)){
   const gh_om_object *owner=NULL;
   if(!gh_om_factory_runtime_item_owner(&s->om_factory,item,kind,&owner))return GH_OBJSTEP_ARGUMENT;
  }
