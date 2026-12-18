@@ -9201,11 +9201,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int r105_pressure=r105_second_rank&&(r105_square||expired_em27||em27_guard||interrupted_kick||em27_kick);
     /* 20A7B8 selects the rank-three threshold for the original MD2
      * selector one. The live wide kick keeps its row until 20B528. */
-    const int md2_pressure=rank==3&&triangle&&effect==0x12&&word(p+0x2f4)==0x14500u&&
+    const int carrier_pressure=(rank==3||rank==5)&&triangle&&effect==0x12&&
+        word(p+0x2f4)==0x10101u&&word(p+0x16d0)==0x04200202u&&word(p+0x16d4)==0x08000000u&&
+        gh_enemy_entry_model_is_r101_md2_carrier(&enemy->entry.initialize.model.model)&&
+        registered_md2_player_contact(enemy,body,player)&&owned_reaction_invocation(enemy)&&
+        md2_front_recoil_sample(&enemy->motion.motion,p);
+    const int md2_pressure=carrier_pressure||(rank==3&&triangle&&effect==0x12&&word(p+0x2f4)==0x14500u&&
         word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
         half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
         registered_r103_md2_take_owner(enemy,body,player)&&
-        arena_motion_sample(&enemy->motion.motion,p,0x8f0,10,4,0x800);
+        arena_motion_sample(&enemy->motion.motion,p,0x8f0,10,4,0x800));
     /* 20A4E8 gives ranks one and two the same Heat. 20A7D0 starts
      * adding pressure for selector two at rank two, after doubling. */
     const int swing_square=effect==7&&source==player&&(rank==1||rank==2)&&

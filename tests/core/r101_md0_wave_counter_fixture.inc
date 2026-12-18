@@ -51,6 +51,8 @@ static void check_r101_gate_guard(gh_enemy_ems *owner,gh_room_state *room,gh_gam
  entry->b.effects=prior_effects;
  C(!verify_registered_unarmed_take(owner,&enemy->b,elf,elf_bytes,stamp,2,30,0x3e,
     UINT32_MAX,0,0x3fc00000,45,85));
+ C(!verify_registered_unarmed_take(owner,&enemy->b,elf,elf_bytes,stamp,2,40,0x3f,
+    UINT32_MAX,0,0x3fc00000,60,80));
  gh_actor_motion *m=&enemy->motion.motion;
  const gh_actor_motion original=*m;const gh_actor_motion *previous=live.model->motion_owner;
  const float *rate=enemy->b.canonical_rate;
@@ -402,6 +404,36 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
    }
   }
   put(score,score_before);
+ }
+ /* The threshold is crossed on a second Give12 while 9D8 is live.
+  * Retry the two sound requests independently without replaying 28FB88. */
+ if(md2)for(unsigned level=3;level<=5;level+=2){
+  memcpy(p,saved,actor->view.size);init->random=before;
+  *m=(gh_actor_motion){.b=mb,.complete=1,.bound=1};live.model->motion_owner=m;
+  put(p+0x570,0xffff);put(p+0x2f4,0x10101);p[0x17c3]=0;
+  gh_actor_motion_call recoil={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&recoil,m,&mb,word(r.bytes+0x9d8),
+    word(r.bytes+0x9dc),0,2,0,1)&&!gh_actor_motion_call_step_002a8578(&recoil)&&recoil.complete);
+  put(p+0x548,40u<<16|148u);put(p+0x17ac,52);put(p+0x17b4,12);
+  put(p+0x16d0,0x04200202);put(p+0x16d4,0x08000000);put(p+0x54c,0);
+  put(p+0x16e8,200);put(p+0x16ec,0);put(p+0x1740,0);put(p+0x1734,0);put(p+0x17cc,0);
+  p[0x17bc]=0;p[0x17bd]=1;put(p+0x3ac,0);put(p+0x41c,0x42400000);put(p+0x430,0x42440000);
+  m->sequence_time=48;m->sequence_window=1;m->step_dt=1;
+  voice=(stamp9_6b_sound_probe){.pause=1};
+  gh_enemy202_hit_call contact={0};
+  for(unsigned pass=0;pass<3;pass++){
+   voice.pause=pass?2:1;
+   int rc=gh_enemy202_hit_0020a178(&contact,enemy,&player,level,&pc);
+   if(pc!=0x2cba48)fprintf(stderr,"pressure %u pass%u rc%d pc%X phase%u\n",level,pass,rc,pc,contact.phase);
+   C(rc&&pc==0x2cba48&&voice.calls==(pass?pass+2:1)&&voice.bank==!!pass&&
+     (unsigned)voice.program==(pass?word(p+0x424)+0x14:0xf7)&&word(p+0x548)>>16==28&&
+     word(p+0x17ac)==40&&word(p+0x17b4)==12&&word(p+0x16e8)==220&&!word(p+0x16ec)&&
+     !memcmp(&init->random,&before,sizeof(before)));
+  }
+  voice.pause=0;
+  C(!gh_enemy202_hit_0020a178(&contact,enemy,&player,level,&pc)&&contact.phase==5&&
+    !word(p+0x16e8)&&word(p+0x16ec)==300&&voice.calls==5&&word(p+0x548)>>16==28);
+  C(!gh_enemy202_hit_0020a178(&contact,enemy,&player,level,&pc)&&voice.calls==5&&word(p+0x548)>>16==28);
  }
  /* The upstairs carrier is braced before the first SEQ800 frame. A
   * failed validation after the debit must not spend another twelve HP. */
