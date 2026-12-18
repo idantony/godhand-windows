@@ -1,5 +1,61 @@
 # God Hand — active native source-port checkpoint
 
+## R101 critical hits, Retry and gate guards, 2026-12-19
+
+Use room-controls on E for the private evidence. Run the checks below
+in order. No memory card was present. The room's keycards are separate
+from the save device. These tests measure native execution without
+display or listening acceptance.
+
+- `verify_factory_serial.py` and `verify_r101_interruption.py` cover the
+  measured factory counter and the interrupted MD1 attack in 4219.
+  Carry the counter value 10 from the 4221 donor into the short probe.
+  At 286D10, actor +2FC and work +210 affect the turn. Missing this
+  state first changed stamp 16 before the player or RNG diverged.
+  hr4223A and the full run now agree through 61610 on 5815 player and
+  roster frames and 20594 enemy records. Keep the diagnostic clock
+  shift of 54997 separate from the player's age shift of 43742.
+- `verify_r101_critical_flip.py` checks branch 4233 on aafb25d2.
+  Stamps 0 and 20 each take 24 on 61610. MD1 and MD2 retain their
+  own issued sequence, land and resume. The player dies on 61674.
+- `verify_r101_retry.py` checks the 4236 control, the exhausted tape
+  in 4240 and the successful 4244/4248 pair on 044a7cdf. On 4235F,
+  5549 room inputs lead to KO on 61345. The real cockpit permits
+  Cross at 61509. Continue increments once. The same-room handoff
+  starts on 61541 and the keycard count drops from one to zero at
+  61543. The 13 extra waits captured after the first 92 replayed
+  exactly. At 61611 the player is live with 100 HP. The 98 actual
+  device samples cover walking, returning to idle and attacking.
+  Replay with `branch_retry_closed.py` and a fresh label. The test
+  confirms the native result only. Original hardware parity is open.
+- `verify_r101_guard_hit.py` checks branch 4250 on ec8f4ee7, 4235E.
+  The short and normal runs agree on all 3840 enemy records in the
+  last 385 ticks. Guard 10 catches the player with MD0 50C and 518.
+  HP falls to 1 before the player hits stamps 0 and 10 together.
+  Guard 10 falls from 322 to 298 and then 286. Its last 5E0 sample
+  is 47 with window 1. The 1401 landing stops at 24C0F0 on 61631.
+  Both guards use assigned drops. Keep stamp 9's 3E3 path distinct.
+- `verify_r101_gate_flip.py` checks 4256 and 4257 on 75963afe.
+  The 4235E tape agrees through 61630 with 202396 enemy records.
+  Guard 10 flips at 61631 and is back to idle at 61670. The player
+  dies on 61633. The independent 4235F closed retry repeated all
+  98 device samples and the full state digest through 61709.
+- `verify_r101_guard_carrier.py` checks 4263 on 1b6fe962, 4258D.
+  At 61564 the same input takes 12 HP from stamp 7 and 24 from
+  guard 10. At 61577 guard 10 starts the 1401 flip with a retained
+  322 to 298 debit. This is the 13/14 sample with 20C and +17B8
+  equal to 2. The later 47/47 sample belongs to a different run.
+  All 3590 enemy records and 359 player and roster frames match
+  hr4260A from 61247 through 61605. The carrier resumes attacking
+  and the player dies on 61605.
+
+For route selection, keep hr4258A-F as separate diagnostics. A reaches
+the carrier's BAC retreat cue at 2CBF78, bank 7 program 6. B reaches
+260B30 at the carrier's 930/938 attack. E interrupts a guard's 50C/514
+catch with power 10. Confirm the next route on a committed cold boot
+before reporting a new carrier hit or inventory change. Preserve the
+independent retry check. No second keycard is verified yet.
+
 ## R101 upper room and shared build maintenance, 2026-12-19
 
 Run the following private checks from room-controls in order. Use a

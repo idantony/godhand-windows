@@ -1,5 +1,28 @@
 # Replay verification
 
+## Align fast replays and prove a retry
+
+Record the original factory sequence at the room boundary along with
+RNG and active slots. Object creation order can alter a direction
+choice long before damage changes. Compare the first divergent actor,
+then player, camera and RNG. Normalize each independent clock and map
+allocation handles to stable actor identities. Keep the room, actual
+input, health, active action, transform, ordering and inventory in the
+comparison. Match every observed frame and fail on missing rows.
+Keep a known divergent run as a negative control. Cache fast probes by
+the executable, donor evidence, controls and observation interval.
+
+Use the active menu, selected row, dead pose and resource epoch to
+authorize one normal confirmation edge. Record the release, exact
+counter change, handoff and first live, newly loaded scene. Check
+inventory before and after. Distinguish a respawn from survival and a
+return to title from continued play. A recorded launch may run out of
+sound waits when a new scene transition occurs. Preserve the failure,
+capture further waits with the real readiness checks, then replay the
+combined schedule with extension disabled. Compare gameplay through
+the first actions after reload. Verify actual device samples if a later
+input layer can override a scheduled row. Report presentation separately.
+
 ## Verify retained collisions and pauses in player input
 
 Check a collision at the frame when the receiver reads it. The source
