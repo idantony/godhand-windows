@@ -2445,7 +2445,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const int pincer_charge=(s->pending_ai_pc==0x22c3f8||s->pending_ai_pc==0x22cbc8)&&
         r103_arena_boss(s->runtime.entry)&&p[0x2f6]==11&&!p[0x2f7];
     const int flank_followup=s->pending_ai_pc==0x22cbc8&&r103_arena_boss(s->runtime.entry)&&!p[0x2f7];
-    const int flank_lunge=flank_followup&&p[0x2f6]==15;
+    const int flank_lunge=flank_followup&&(p[0x2f6]==15||
+        (p[0x2f6]==16&&registered_arena_boss_owner(s,p)&&gh_twin_blocked_lunge(s->runtime.motion,p)));
     const int flank_recover=flank_followup&&p[0x2f6]==17;
     const int arena_slide=s->pending_ai_pc==0x2236e8&&r103_arena_em0a(s->runtime.entry);
     const uint8_t *slide_record=NULL;
@@ -2634,6 +2635,16 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
      * separately; an unexpected nonempty queue remains unsupported. */
     if((registered_devil_grab||registered_devil_hold||devil_grab||devil_hold)&&count)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(count>8)return stop(s,0x14fb48,GH_ACTOR_MOTION_BOUNDS);
+    /* At 22D87C the phase can already be 16 while the two 1AE0
+     * records are pending. Validate both before emitting the first. */
+    if(flank_lunge&&p[0x2f6]==16){
+        if(count!=2||s->death_effect_cursor>count)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
+        for(unsigned i=0;i<2;i++){
+            const uint8_t *entry=p+0x3b0+i*12;
+            if(entry[0]!=0x58||entry[1]!=(i?0x4f:0x34)||word(entry+4)||
+               entry[8]!=0xff||entry[9]!=(i?5u:7u))return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
+    }
     if(charge_records&&(count>2||s->death_effect_cursor>count))
         return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);
     if((bound_slide||md2_record)&&count>1)return stop(s,0x14fb48,GH_ACTOR_MOTION_UNSUPPORTED);

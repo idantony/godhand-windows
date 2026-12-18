@@ -8159,7 +8159,8 @@ static int registered_twin_retake(const gh_enemy_actor *enemy,
     gh_actor_motion_twin_death_sample(m,p);
  /* The 26ECD0 timer can survive into 22D4E4. It does not replace
   * the 1AD8 invocation or its two published Give records. */
- if(word(p+0x2f4)==0x000d3c00u)return !grounded&&gh_twin_recovery_flags(m,p,behavior,0x04300002u)&&
+ if(word(p+0x2f4)==0x000d3c00u||word(p+0x2f4)==0x000e3c00u)
+    return !grounded&&gh_twin_recovery_flags(m,p,behavior,0x04300002u)&&
     word(p+0x16d4)==0x08001004u&&gh_actor_motion_twin_flank_sample(m,p);
  /* An interrupted turn can retain bit zero through the original
   * front stun, fall, follow-up and get-up. The 20B630 rolls ignore it. */
@@ -8891,7 +8892,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20B528 tests SEQ8 first. 430FF0/430FF4 select 20B630.
      * A declined roll reaches 4311E4 -> 20B798 and restarts 0701. */
     const int twin_ground=live_twin&&(half(p+0x2f4)==0x0d01||half(p+0x2f4)==0x0701||word(p+0x2f4)==0x01030301u)&&(half(p+0x3ac)&8u);
-    const int twin_interrupted=live_twin&&((half(p+0x2f4)==0x3c00&&(p[0x2f6]==11||p[0x2f6]==13))||
+    const int twin_interrupted=live_twin&&((half(p+0x2f4)==0x3c00&&(p[0x2f6]==11||p[0x2f6]==13||p[0x2f6]==14))||
         (half(p+0x2f4)==0x4200&&p[0x2f6]==1&&(half(p+0x3ac)&0x20u)));
     const unsigned follow_loss=twin_ground&&twin_heat?18u:12u;
     const int landed_finish=twin_ground&&!twin_heat&&word(p+0x2f4)==0x10701u&&

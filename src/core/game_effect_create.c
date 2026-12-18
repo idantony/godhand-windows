@@ -1375,7 +1375,8 @@ static int r103_pincer_effect_actor(const gh_title_player_view *actor,uint32_t i
  if(!r103_pincer_boss(actor))return 0;
  const uint8_t *p=actor->bytes;
  const unsigned phase=(index==0x34||index==0x4f)?15:11;
- return !p[0x2f4]&&p[0x2f5]==(index==0x32?0x3b:0x3c)&&p[0x2f6]==phase&&!p[0x2f7];
+ return !p[0x2f4]&&p[0x2f5]==(index==0x32?0x3b:0x3c)&&
+    (p[0x2f6]==phase||(phase==15&&p[0x2f6]==16))&&!p[0x2f7];
 }
 
 static int r103_pincer_effect_row(const uint8_t *row,uint32_t index,unsigned ordinal)
@@ -2341,6 +2342,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
  if(pincer_rows&&c->configuration_nested_scale){
   if(c->count!=pincer_rows||b->work->room!=0x103||!b->model||b->model->work!=b->work||
      !r103_pincer_effect_actor(c->request.actor,c->request.index)||
+     (c->request.actor->bytes[0x2f6]==16&&
+      (!registered_twin_effect_actor(b->model,c->request.actor)||
+       !gh_twin_blocked_lunge(b->model->motion_owner,c->request.actor->bytes)))||
      b->model->root.bytes!=c->request.actor->bytes)return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
   for(unsigned i=0;i<c->count;i++)
    if(!r103_pincer_effect_row(entry.bytes+16+i*0x2f0,c->request.index,i))

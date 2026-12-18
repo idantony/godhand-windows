@@ -154,6 +154,28 @@ static inline int gh_actor_motion_twin_death_sample(const gh_actor_motion *m,con
     m->sequence_time>=0&&m->sequence_time<frames-1&&next==m->sequence_time+1.0f;
 }
 
+/* 22D73C samples 1AE0 before 22D87C changes the phase at a wall.
+ * Both queued effects still come from frame zero of that invocation. */
+static inline int gh_twin_blocked_lunge(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags;
+ const uint8_t *spans=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ if(!spans||count!=1||flags!=0x21||m->b.resource_bytes<0x1ae8||m->flags||m->blend_frames||
+    m->motion.frames!=11||m->sequence_time!=0||p[0x436])return 0;
+ uint16_t interval[4];memcpy(interval,spans,8);
+ if(interval[0]||interval[1]!=11||interval[2]!=flags||interval[3]||
+    m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
+    m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known)return 0;
+ uint32_t pair[2],next,state;
+ memcpy(pair,m->b.resource+0x1ae0,8);memcpy(&next,p+0x430,4);memcpy(&state,p+0x2f4,4);
+ const gh_actor_motion_invocation *c=&m->original_call;
+ return state==0x103c00u&&next==0x3f800000u&&pair[0]==m->motion.offset&&pair[1]==m->sequence_offset&&
+    m->b.model->motion_owner==m&&!m->start_frame_bits&&c->complete&&!c->release_previous&&
+    !c->flags&&!c->blend_frames&&!c->start_frame_bits&&c->model==m->b.model&&c->work==m->b.work&&
+    c->resource==m->b.resource&&c->resource_bytes==m->b.resource_bytes&&
+    c->motion_offset==pair[0]&&c->candidate_offset==pair[1];
+}
+
 /* 22D4D8 and 22D4E4 bind the flank's 1AD8 recovery. Its two
  * authored Give records remain on the actor after a 20DA18 decision.
  * Callers separately check the issued C1, EMS registration and Take. */
@@ -162,7 +184,14 @@ static inline int gh_actor_motion_twin_flank_sample(const gh_actor_motion *m,con
  uint16_t count,flags;
  const uint8_t *records=gh_twin_sample_intervals(m,p,1,&count,&flags);
  if(!records||count!=3||m->b.model->root.size<0x1898||m->b.resource_bytes<0x1ae0||
-    m->flags||m->blend_frames||p[0x436]||p[0x17c3]>1||p[0x1864])return 0;
+    m->flags||m->blend_frames||p[0x17c3]>1||p[0x1864]||m->motion.frames!=11)return 0;
+ /* 22D6B0 advances the phase before 22D6D4 reads the final Give.
+  * The next 1AE0 invocation has not run yet. After Take, the same
+  * sample may still be bound when the fall or recovery starts. */
+ uint32_t state;float next;memcpy(&state,p+0x2f4,4);memcpy(&next,p+0x430,4);
+ const int finished=p[0x436]==1&&m->sequence_time==10&&next==10;
+ if((p[0x436]&&!finished)||(state==0xe3c00u&&!finished)||
+    (state==0xd3c00u&&finished))return 0;
  /* 22D4E4 binds 1AD8 with zero flags. The retained mirror is
   * consumed independently when 253EB8 chooses the next fall. */
  uint32_t pair[2];memcpy(pair,m->b.resource+0x1ad8,8);
