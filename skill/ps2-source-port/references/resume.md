@@ -1,8 +1,31 @@
 # God Hand — active native source-port checkpoint
 
+## Inactive wake kick and retained fast combo, 2026-12-18
+
+The clean Windows and native checks use a9b68d91, source3525,
+windows3525 and milestone3525.json. The startup CPU executable in
+cpu3529 has a separate receipt. Use verify_twin_branch.py 3530 3525
+3528 in the private room-controls directory. The no-card New Game
+run matches 12,829 scheduler states and 75,597 enemy rows from the
+longer street probe. The short arena probe differs in its random
+cursor during loading at 44449 and agrees again before combat.
+
+At 50882 EM14 approaches at 586 HP. The held wake kick at 50883
+leaves 576 HP with a standing reaction. Confirm the ordinary 58:10
+impact and pressure increase in the registered Take test. At 50977
+PL00 has 1 HP against 576 and 431. The next attack is lethal if
+the kick input is held. This is a CPU replay without presentation.
+
+For the alternate 1 HP route use the controls from dw3509b2n0 as a
+diagnostic starting point. On ha3506 the fast combo at 8291 retains
+the SEQ issued before the rank drop. Check the last *surviving* hit at 8382 against
+340 and 295 HP. Redirect before the grab. Never count a damage
+exchange on the KO tick as a surviving checkpoint. Replay any longer
+prefix on the current clean build before claiming progress.
+
 ## Twin radial launch and recovery, 2026-12-18
 
-The latest full check is 54dd768e. Use source3469, windows3469 and
+The preceding full check used 54dd768e. Use source3469, windows3469 and
 milestone3469.json. The CPU executable archived under cpu3471 was
 built from source3469 and matches its startup-cpu-qa target. In the
 private room-controls directory run verify_twin_branch.py 3472 3469

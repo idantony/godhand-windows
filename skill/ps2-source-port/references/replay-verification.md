@@ -144,6 +144,12 @@ different rank. Verify the recorded motion, side, interval and owner on
 resume. Check the zero-HP tail after the hit record has expired as well as
 the initial transition while its source is still available.
 
+A final simultaneous hit can lower both bars on the losing frame. Keep
+the damage in the trace. For input search, score the HP immediately
+before the lethal exchange or the start of the forced grab. Backtrack
+only as far as a valid control window and verify the unchanged prefix
+including any neutral samples before the stick edge.
+
 ## Verify an interrupted attachment
 
 An attack may end after the character drops its weapon. Capture the
@@ -218,6 +224,13 @@ the readback hash to a normal file and verify that a second create fails.
 Keep hot files on the project SSD. Check space during active development.
 Rotate only known build roots while idle, preserve input and proof files,
 and verify the fresh binaries and tests before archiving old objects.
+A successful rebuild and a successful archive are separate events.
+Look for verified batches with payloads still on the SSD even if the
+rebuild timer is current. Exercise the interrupted archive path without
+starting a second clean build. For older recordings, require a closed
+run, the expected path in its manifest and the original digest. Skip
+links, active files and uncertain ownership. Check content again after
+in-place compression and report allocated bytes on the actual volume.
 
 ## Retiming a transition
 
