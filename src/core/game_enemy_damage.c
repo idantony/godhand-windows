@@ -3356,8 +3356,9 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
   * The incoming hit can still hold the lethal HP. 20A524 will save
   * zero on this contact and its retries. */
  const int released=released_street_weapon(enemy);
+ const int arena_md1=gh_actor_motion_registered_arena_deflect(&m->b);
  const int md1_ground=e->request.dependency_kind==0x203&&word(p+0x16d0)==0x04200002u&&
-    (!word(p+0x17ac)||released||(e->b.work&&e->b.work->room==0x102&&
+    (!word(p+0x17ac)||released||(e->b.work&&(e->b.work->room==0x102||arena_md1)&&
       unarmed_fall(enemy,p,0x04200002u)))&&half(p+0x3ac)==0x208;
  const int md0_ground=md0&&half(p+0x3ac)==0x208&&unarmed_street_fall(enemy,p,0x04200002u);
  /* The MD1 in 102 keeps behavior bit 100 throughout its 380 landing,
@@ -3370,7 +3371,8 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
     word(p+0x17ac)>(move?0u:12u)||word(p+0x17ac)>half(p+0x548)||word(p+0x6ec)||
     word(p+0x16d4)!=0x08000000u||p[0x17c3]>1||enemy->timers.held||
     gh_enemy_timers_room_weapon(&enemy->timers)||!gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
-    !registered_player_ledger(enemy,&enemy->hitareas.units[0],player)||!owned_reaction_invocation(enemy))return 0;
+    !registered_player_take(enemy,&enemy->hitareas.units[0],player,arena_md1?0x204:0x202)||
+    !owned_reaction_invocation(enemy))return 0;
  if(md0){
     if(!e->request.entry_number||!gh_actor_motion_registered_md0_wave_counter(&m->b))return 0;
  }else if(e->request.dependency_kind!=0x203||e->initialize.model.occurrence!=1)return 0;
@@ -9206,8 +9208,14 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             source==player&&canonical_triangle&&behavior==0x04201002u&&status==0x08000000u&&
             word(p+0x2f4)==0x10701u&&p[0x17b8]==1&&released_street_weapon(enemy)&&
             saved_hp<=half(p+0x548)&&p[0x17c3]<=1&&fall_motion->flags==2u*p[0x17c3]&&default_falling_sample(enemy,p);
+        /* A second Give12 can arrive inside the arena MD1's 5E0 fall.
+         * 20B988 still reaches the rank-dependent 20DA18 draw. */
+        const int arena_md1_fall=high_rank&&live_arena_fall&&dependency==0x203&&
+            behavior==0x04201002u&&gh_actor_motion_registered_arena_deflect(&fall_motion->b)&&
+            registered_player_take(enemy,body,player,0x204)&&unarmed_fall(enemy,p,behavior)&&
+            owned_reaction_invocation(enemy)&&arena_motion_sample(fall_motion,p,0x5e0,5,3,4);
         const int ordinary_fall=(live_arena_fall||(dependency==0x200&&clamped_fall)||fall_finish)&&canonical_triangle&&source==player&&
-            (rank==1||rank==2||pursuit_fall||street_fall||high_air)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
+            (rank==1||rank==2||pursuit_fall||street_fall||arena_md1_fall||high_air)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
             (behavior==0x04201002u||pursuit_fall||attached_airborne||(behavior==0x24201102u&&dependency==0x200&&
               enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
               registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&

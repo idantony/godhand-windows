@@ -1507,10 +1507,15 @@ int gh_actor_motion_arena_critical(const gh_actor_motion *m)
         m->sequence_time>=29&&m->sequence_time<=31&&half(p+0x3ac)==0x9c0;
     const int follow=bound_zero_start_call(m,3)&&bound_resource_rows(m,0x6e8,0x6e8)&&
         m->sequence_time>=22&&m->sequence_time<=27&&half(p+0x3ac)==0x900;
-    return grab&&(attack||follow)&&registered_arena_md1_resource(&m->b)&&
+    /* The 69C track adds the grab bit only on frames 61 and 62. */
+    const int wide=bound_zero_start_call(m,10)&&bound_resource_rows(m,0x69c,0x69c)&&
+        m->sequence_time>=58&&m->sequence_time<=63&&
+        half(p+0x3ac)==((m->sequence_time>=61&&m->sequence_time<63)?0x981:0x980);
+    const unsigned before=rd(p+0x17ac);
+    return grab&&(attack||follow||wide)&&registered_arena_md1_resource(&m->b)&&
         !p[0x17c3]&&!m->step_stage&&!m->sequence_stage&&!m->sequence_pending&&
-        !memcmp(p+0x41c,&m->sequence_time,4)&&!half(p+0x54a)&&rd(p+0x17b4)==24&&
-        rd(p+0x17ac)>0&&rd(p+0x17ac)<=24&&rd(p+0x17ac)<=half(p+0x548);
+        !memcmp(p+0x41c,&m->sequence_time,4)&&rd(p+0x17b4)==24&&before&&
+        before<=half(p+0x548)&&half(p+0x54a)==(before>24?before-24:0);
  }
  if(!bound_zero_start_call(m,10)||!registered_arena_md2_resource(&m->b,0xc64))return 0;
  const size_t row=grab?0xc5c:0x930;

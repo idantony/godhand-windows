@@ -84,8 +84,31 @@ static int check_r103_md1_critical(gh_enemy_ems *owner,gh_game_init_state *init,
   memcpy(p+0x2f4,&(uint32_t){0x701},4);memset(p+0x54a,0,2);
   memcpy(p+0x17ac,&(uint32_t){14},4);memcpy(p+0x17b4,&(uint32_t){24},4);
   CHECK(gh_actor_motion_arena_critical(m)==(frame>=22&&frame<=27));
-  if(frame==27)CHECK(!arena_critical_voice(enemy,disc,entry->b.boot_elf,entry->b.boot_elf_bytes));
+  if(frame==27){
+   CHECK(!arena_critical_voice(enemy,disc,entry->b.boot_elf,entry->b.boot_elf_bytes));
+   memcpy(p+0x17ac,&(uint32_t){50},4);memcpy(p+0x54a,&(uint16_t){26},2);
+   CHECK(gh_actor_motion_arena_critical(m)&&!arena_critical_voice(enemy,disc,entry->b.boot_elf,entry->b.boot_elf_bytes));
+   p[0x54a]++;
+   CHECK(!gh_actor_motion_arena_critical(m));
+  }
   memcpy(p+0x2f4,&(uint32_t){0x11800},4);memcpy(p+0x54a,&(uint16_t){14},2);
+ }
+ /* 69C adds bit 1 only inside the two middle frames of 980. */
+ memcpy(p+0x2f4,&(uint32_t){0x1500},4);
+ bind=(gh_actor_motion_call){0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+0x69c),
+  word(r.bytes+0x6a0),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ memcpy(p+0x17ac,&(uint32_t){74},4);memcpy(p+0x54a,&(uint16_t){50},2);
+ for(unsigned frame=0;frame<=64;frame++){
+  memcpy(p+0x2f4,&(uint32_t){0x11500},4);
+  CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
+  if(frame<57)continue;
+  memcpy(p+0x2f4,&(uint32_t){0x701},4);
+  CHECK(gh_actor_motion_arena_critical(m)==(frame>=58&&frame<=63));
+  if(frame==61){
+   CHECK(!arena_critical_voice(enemy,disc,entry->b.boot_elf,entry->b.boot_elf_bytes));
+   p[0x3ac]^=1;CHECK(!gh_actor_motion_arena_critical(m));p[0x3ac]^=1;
+  }
  }
  *source=previous;entry->resource=r;memcpy(body->bytes,packet,sizeof(packet));memcpy(init->heat,heat,sizeof(heat));
  memcpy(score,&old_score,4);memcpy(p,saved,actor->view.size);*m=old;*live.model=model;

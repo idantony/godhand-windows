@@ -64,13 +64,14 @@ static int check_registered_landed_take(gh_enemy_ems *owner,gh_game_init_state *
  }
  CHECK(seeds[0]&&seeds[1]);
  /* Rank one for ordinary actors uses the existing broad SEQ8 branch.
-  * MD2 and the street MD0 consume the additional roll from rank three. */
- const unsigned maximum=street?5u:md2?3u:2u;
- for(unsigned rank=maximum;rank;rank--)for(unsigned trial=0;trial<(md2?19:street||rank==2?14:2);trial++){
+  * MD2, the arena MD1 back landing and street MD0 take a second roll at rank three. */
+ const int arena_back=!street&&back&&entry->request.dependency_kind==0x203;
+ const unsigned maximum=street?5u:md2||arena_back?3u:2u;
+ for(unsigned rank=maximum;rank;rank--)for(unsigned trial=0;trial<(md2?19:street||rank>=2?14:2);trial++){
   if(street&&rank==1&&trial>=2)continue;
   memcpy(p,bound,n);*m=issued;entry->resource=resource;
   memcpy(body->bytes+0x4c,&(uint32_t){trial==10?11:12},4);
-  if(street)memcpy(p+0x17ac,&(uint32_t){trial==1?2:0},4);
+  if(street||arena_back)memcpy(p+0x17ac,&(uint32_t){trial==1?2:0},4);
   if(trial==2)m->original_call.release_previous=0;
   if(trial==3)m->original_call.blend_frames=m->blend_frames=3;
   if(trial==4)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+(md2?(back?0xb40:0xb48):(back?0x374:0x384)));
@@ -92,6 +93,8 @@ static int check_registered_landed_take(gh_enemy_ems *owner,gh_game_init_state *
   gh_game_mt expected=init->random;uint32_t draw;gh_enemy202_hit_call hit={0};
   gh_actor_motion_status status=gh_enemy202_hit_0020a178(&hit,enemy,&player,trial==13?maximum+1:rank,&pc);
   if(trial>=2&&trial!=14&&trial!=15){
+   if(!status||!pc||hit.phase)fprintf(stderr,"landed stamp%u row%zX rank%u invalid trial%u pc%X phase%u\n",
+    stamp,row,rank,trial,pc,hit.phase);
    CHECK(status&&pc&&!hit.phase&&!memcmp(p,before,n)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }else{
    CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
