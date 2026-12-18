@@ -1,5 +1,16 @@
 # God Hand — active native source-port checkpoint
 
+## R101 first upper defeat, 2026-12-19
+
+Run `verify_r101_upper_defeat.py` in the private room-controls directory.
+Use 4325 on 04d17a61, branch 4326 from 4324B and 4327 from 4324A.
+Stamp 0 has 2 HP saved before the 5E0 follow-up at 62021. The recovery
+roll fails. Confirm removal at 62146 after the player escaped stamp 7.
+Branch 4326 stops at 62224 on 12C0F8 with 29 HP, before applying the
+guard's 45 split into 34 and 11. Branch 4327 stops on 20A4E8 when the
+carrier takes a kick at 62208. The player has 15 HP there. Keep the
+second key and the next transition open.
+
 ## R101 upper guards and return to idle, 2026-12-19
 
 Use the private room-controls verifiers on E. Each compares raw control

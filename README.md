@@ -9,6 +9,14 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Back in R101 after the twins.** Two Windows CPU replays from New Game
+on `04d17a61` reached the upper room without a memory card. At tick
+62,146 the first upstairs opponent left the roster. Gene escaped the
+keycard carrier's grab and still had 29 HP and one keycard. The second
+keycard is still with the carrier. The two input sequences reached
+different unfinished combat branches.
+[Upper room checks](docs/PROGRESS.md#r101-upper)
+
 **R103 twin fight from New Game.** Two Windows CPU replays on `fe0d8c0f`
 reached tick 54,450 without a memory card. The arena script confirmed
 both defeats at tick 54,335 and opened the return exit at tick 54,411.
@@ -571,6 +579,12 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**双首领战后返回 R101。** 在 `04d17a61` 上，两条 Windows CPU 回放都从无记忆卡的
+新游戏进入楼上区域。第 62,146 步，楼上第一名被击败的敌人退场。吉恩挣脱了
+持卡敌人的抓取，当时还剩 29 点生命和 1 张钥匙卡。第二张卡仍在敌人身上。
+两条路线随后分别停在尚未恢复的战斗分支。
+[楼上区域验证记录](docs/PROGRESS.md#r101-upper)
 
 **从新游戏打完 R103 双首领战。** 在 `fe0d8c0f` 上，Windows CPU 回放从无记忆卡的
 新游戏开始，两次都运行到第 54,450 步。竞技场脚本在第 54,335 步确认两名首领死亡，

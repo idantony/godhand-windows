@@ -5,6 +5,41 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r101-upper"></a>
+## R101 upper room / R101 楼上区域
+
+On `04d17a61`, two Windows CPU replays started from New Game without
+a memory card. Both reached R101 after the twin fight. The player
+hit the same enemy twice, then escaped a grab while that
+enemy's death animation was finishing. Both runs retained one keycard
+and used no continues.
+
+| Tick / 步 | Event / 事件 | Player HP / 玩家生命 | Target HP / 敌人生命 |
+| ---: | --- | ---: | ---: |
+| 62,017 | Before the kick / 踢击前 | 29 | 26 |
+| 62,018 | First kick / 第一脚 | 29 | 2 |
+| 62,021 | Hit during the fall / 倒地中再次受击 | 29 | 0 |
+| 62,050 | Carrier grabs the player / 持卡敌人抓住玩家 | 29 | 0 |
+| 62,146 | Player free, roster drops from ten to nine / 玩家已挣脱，场上角色从十个减至九个 | 29 | — |
+
+All 446 standard and 20 opt-in native checks passed on the same source.
+The Windows build checks covered the main executable and ten tools.
+
+The roster includes two fleeing characters. The carrier still had 148 HP.
+One run stopped at tick 62,208 on a hit against the carrier. The other
+stopped at 62,224 before applying a gate guard's attack to the player.
+The latter still showed 29 HP with damage pending.
+
+同一版本通过了 446 项常规测试和 20 项可选测试，并核对了 Windows 主程序与
+10 个工具的构建结果。两次回放都没有续关，楼上两名逃跑的角色也计入场上人数。持卡敌人仍有
+148 点生命。第一条路线在第 62,208 步打中持卡敌人时停下。另一条在第
+62,224 步停在守卫攻击的扣血判定前，显示的 29 点生命尚未扣除本次伤害。
+还需验证取得第二张卡后的流程，以及这一段的实际画面、可听声音和存读档。
+
+These checks cover native state and replay timing. Collecting the second
+keycard, rendering and listening through this segment, and saving and
+loading on this route remain open.
+
 <a id="twin-exit"></a>
 ## R103 twin fight and exit / R103 双首领战与出口
 
