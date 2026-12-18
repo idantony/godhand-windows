@@ -1660,7 +1660,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   stamp9_6b_sound_probe sound={.pause=1};
   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
   gh_enemy202_hit_call hit={0};
-  if(late_guard&&row==0x7c4&&frame==3){
+  if(late_guard&&row==0x7c4&&(frame==3||frame==4)){
    /* Stamp 6 leaves the loop through 3A4 with its guard flag set.
     * The expired timer refunds the kick before the 3BC deflection. */
    gh_actor_motion_call exit_call={0},deflect={0};
@@ -1684,6 +1684,65 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    int ended=0;
    C(!gh_actor_motion_step_00157c18(m,*b->canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
      !ended&&m->sequence_time==10&&(word(a+0x3ac)&0xffff)==0x10);
+   if(frame==4){
+    /* Keep the real 3BC call and take the rank-two 23DCC0 exit. */
+    uint8_t *score=enemy->entry.b.save.bytes+0x1c;
+    const uint32_t old_score=word(score);
+    memcpy(score,&(uint16_t){1000},2);
+    for(unsigned seed=0;;seed++){
+     C(seed<128);
+     gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+     expected=b->entry.init->random;
+     C(!gh_game_mt_next_0030f348(&expected,&draw));
+     if(!(draw&3))continue;
+     C(!gh_game_mt_next_0030f348(&expected,&draw));
+     if(draw%6==0)break;
+    }
+    put(a+0x16dc,100);put(a+0x17c8,0);put(a+0x16c4,0);
+    gh_enemy202_move decide={.stage=10,.pending_ai_pc=0x23d7d0,.substate67_stage=107};
+    int rc=gh_enemy202_move_00208be0(&decide,enemy,&player,elf,elfBytes);
+    if(decide.frontier!=0x26ef60)fprintf(stderr,"MD1 guard decision pc%X stage%u state%X\n",decide.frontier,decide.substate67_stage,word(a+0x2f4));
+    C(rc&&decide.frontier==0x26ef60&&word(a+0x2f4)==0x01000a00&&
+      !word(a+0x16dc)&&(word(a+0x17c8)>>16)==30&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    put(a+0x16d0,0x04200002);put(a+0x618,0x41340000);put(a+0x17cc,0);
+    turn_release_probe release={.pause=1};
+    m->b.effect=turn_release;m->b.context=&release;
+    memcpy(a+0x570,&(uint16_t){321},2);put(a+0x574,2);
+    gh_enemy202_move evade={.stage=10,.pending_ai_pc=0x214de0};
+    m->original_call.candidate_offset++;
+    C(gh_enemy202_move_00208be0(&evade,enemy,&player,elf,elfBytes)&&evade.frontier==0x214de0&&!release.sentinel_calls);
+    m->original_call.candidate_offset--;
+    rc=gh_enemy202_move_00208be0(&evade,enemy,&player,elf,elfBytes);
+    gh_actor_motion_call *call=&evade.substate67_motion;
+    if(evade.frontier!=0x306200)fprintf(stderr,"MD1 evade bind pc%X stage%u\n",evade.frontier,evade.substate67_stage);
+    C(rc&&evade.frontier==0x306200&&release.sentinel_calls==1&&!call->start_frame_bits&&call->blend_frames==3&&
+      call->flags==0x40&&call->candidate_offset==word(resource->bytes+0xf0));
+    call->candidate_offset++;
+    C(gh_enemy202_move_00208be0(&evade,enemy,&player,elf,elfBytes)&&evade.frontier==0x214de0&&release.sentinel_calls==1);
+    call->candidate_offset--;release.pause=0;
+    rc=gh_enemy202_move_00208be0(&evade,enemy,&player,elf,elfBytes);
+    if(evade.frontier!=0x26ef60)fprintf(stderr,"MD1 evade retry pc%X stage%u\n",evade.frontier,evade.substate67_stage);
+    C(rc&&evade.frontier==0x26ef60&&word(a+0x2f4)==0x01010a00&&release.sentinel_calls==2&&
+      m->sequence_time==0&&m->motion.offset==word(resource->bytes+0xec)&&
+      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    for(unsigned step=0;step<30&&word(a+0x2f4)==0x01010a00u;step++){
+     gh_enemy202_move next={.stage=10,.pending_ai_pc=0x214de0};
+     rc=gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes);
+     if(next.frontier==0x2cba48){
+      C(sound.calls==1&&sound.pause&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+      sound.pause=0;
+      rc=gh_enemy202_move_00208be0(&next,enemy,&player,elf,elfBytes);
+      C(sound.calls==2);
+     }
+     if(next.frontier!=0x26ef60)fprintf(stderr,"MD1 step%u pc%X stage%u state%X\n",step,next.frontier,next.substate67_stage,word(a+0x2f4));
+     C(rc&&next.frontier==0x26ef60&&release.sentinel_calls==2);
+     if(word(a+0x2f4)==0x01010a00u)C(!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    }
+    C(sound.calls>=2&&word(a+0x2f4)!=0x01010a00u&&(word(a+0x3ac)&0x10));
+    put(score,old_score);
+    puts("PASS R105 guard to variant-one EC/F0 evade, stale sample, retry and SEQ10 choice");
+    goto release_contact;
+   }
    put(a+0x2f4,0x1500);put(a+0x16d0,0x04200102);
    gh_enemy202_move follow={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x21a538};
    m->original_call.release_previous=0;

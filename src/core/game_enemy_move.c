@@ -3207,6 +3207,7 @@ static int registered_motion_invocation(const gh_enemy202_move *s,uint32_t start
 static int completed_registered_motion_call(const gh_enemy202_move *s,uint32_t start,unsigned blend,uint16_t flags)
 { return registered_motion_invocation(s,start,blend,flags,1,1); }
 
+static int registered_md1_evade_exit(const gh_enemy202_move *,const uint8_t *);
 /* 215924 or 262AA8 can already have changed the destination and mirror
  * when 215C60 calls the selector. Authenticate the issued EC/F0 instead. */
 static int completed_default_evade(const gh_enemy202_move *s)
@@ -3445,9 +3446,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         mode==0x6900&&p[0x2f6]==3&&p[0x2f7]<=1&&p[0x1864]<=1&&
         completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u);
     const int registered_evade_return=s->pending_ai_pc==0x214de0&&s->substate67_stage==245&&
-        p[0x1864]<=1&&dependency==0x227&&
+        p[0x1864]<=1&&(registered_md1_evade_exit(s,p)||(dependency==0x227&&
         ((enemy->entry.request.object_kind==0x202&&return_resource->kind==0x202)||
-         registered_balcony_unarmed(s,p))&&completed_default_evade(s);
+         registered_balcony_unarmed(s,p))&&completed_default_evade(s)));
     /* Original2357D4 returns the ended default4B call to this same selector. */
     const int registered_grab_attempt_return=s->pending_ai_pc==0x234d30&&s->substate67_stage==174&&
         mode==0x4b00&&p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&dependency==0x227&&
@@ -5743,7 +5744,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
      * Square keeps the 540/544 pair and its 40 playback flag. */
     const int rear_square=s->pending_ai_pc==0x24c3c8&&s->state1_phase==40&&
         word(p+0x2f4)==0x30001u&&registered_md1_rear_square(s,p);
-    const int md1_choice=md1_front||rear_square||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
+    const int md1_evade=s->pending_ai_pc==0x214de0&&s->substate67_stage==244&&
+        word(p+0x2f4)==0x01010a00u&&registered_md1_evade_exit(s,p);
+    const int md1_choice=md1_evade||md1_front||rear_square||((((distance>144.0f||chase_choice)&&registered_md1_walk_owner(s,p,0))||
         (home_mode==6&&isfinite(home_timer)&&home_timer>0&&registered_md1_walk_owner(s,p,6)))&&
         em02_locomotion_call(s,0));
     const int locomotion=md1_choice||registered_em02_equipped_choice(s,p)||registered_em02_pursuit_choice(s,p);
@@ -9375,7 +9378,7 @@ static int wave_counter_entry(const gh_enemy202_move *,const uint8_t *,unsigned,
 
 static int default_deflect_window(const gh_actor_motion *,const uint8_t *);
 
-static int em00_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
+static int unarmed_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
 {
     const unsigned power=word(p+0x17b4);
     /* 43B330[0] -> 23DC58. A rank-two deflection may select 0A/1
@@ -9421,12 +9424,13 @@ static int em00_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
 
 static int registered_default_reaction_owner(const gh_enemy202_move *,const uint8_t *);
 static int room_pickup_pending(const gh_enemy_timers *);
-static int registered_em00_evade(const gh_enemy202_move *s,const uint8_t *p,int binding,int returning)
+static int registered_unarmed_evade(const gh_enemy202_move *s,const uint8_t *p,int binding,int returning)
 {
     const gh_actor_motion *m=s->runtime.motion;
     const gh_actor_motion_call *call=&s->substate67_motion;
-    /* 214E80 subtracts 205. MD0 goes directly to EC/F0 even with a
-     * real room pickup. The 2150E8 drop belongs to a different case. */
+    /* 214E80 subtracts 205. MD0 and MD1 both take EC/F0.
+     * MD1 reaches variant one from deflection, not 24E524 recoil. */
+    const int md1=word(p+0x564)==0x203;
     const int armed=gh_enemy_room363_attached(s->enemy)&&!s->enemy->timers.room_weapon_drop_stage;
     if(!s->enemy||m!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
        s->runtime.timers!=&s->enemy->timers||s->enemy->timers.held||
@@ -9435,12 +9439,15 @@ static int registered_em00_evade(const gh_enemy202_move *s,const uint8_t *p,int 
        m->b.model->motion_owner!=m||!own_motion_resource(&m->b)||m->b.resource_bytes<0xf4||
        m->b.resource_bytes!=s->runtime.entry->resource.file_extent||
        !gh_enemy_entry_model_has_registered_resource(m->b.model))return 0;
+    if(md1&&(armed||!registered_md1_walk_owner(s,p,0)))return 0;
     if(returning)return completed_default_evade(s);
+    if(md1&&p[0x2f7]!=1)return 0;
     if(half(p+0x2f4)!=0xa00||p[0x2f6]!=(binding?0:1)||p[0x2f7]>1)return 0;
     const uint32_t start=p[0x2f7]?0:0x40a00000u;
     const uint16_t flags=p[0x17c3]?0x42:0x40;
     if(!binding)return bound_recovery_row(s,0xec)&&completed_registered_motion_call(s,start,3,flags);
-    if(!call->active)return (!armed||word(p+0x17b4)==12)&&em00_evade_predecessor(s,p);
+    if(!call->active)return (!armed||word(p+0x17b4)==12)&&
+        (!md1||gh_actor_motion_bound_deflect(m,0x3bc))&&unarmed_evade_predecessor(s,p);
     /* Opening C1 clears the old receipt before releasing its effects. */
     return recovery_call_has_row(s,0xec)&&!call->complete&&call->release_previous&&
         call->next.model==m->b.model&&call->next.work==m->b.work&&own_motion_resource(&call->next)&&
@@ -9448,7 +9455,16 @@ static int registered_em00_evade(const gh_enemy202_move *s,const uint8_t *p,int 
         call->blend_frames==3&&call->flags==flags;
 }
 
-/* Original 214DE0 rear evade. EM00 uses EC/F0 and R104 EM03 uses 194C/1950. */
+/* 436310[3] reaches 215330. Both outcomes keep the issued EC/F0
+ * invocation through the attack choice and the 2705D8 return. */
+static int registered_md1_evade_exit(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return word(p+0x564)==0x203&&registered_md1_walk_owner(s,p,0)&&
+        !s->runtime.motion->original_call.start_frame_bits&&completed_default_evade(s)&&
+        (p[0x436]||((half(p+0x3ac)&0x10u)&&number(word(p+0x17cc))<=0));
+}
+
+/* Original 214DE0 rear evade. EM00 and EM03 use EC/F0. R104 uses 194C/1950. */
 static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,uint8_t *p)
 {
     enum { BIND=240, TURN, SAMPLE, CHOOSE, ATTACK, RESET, ROTATE, TRANSLATE };
@@ -9473,13 +9489,13 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
     const int released_em02=variant==1&&word(p+0x564)==0x202&&
         enemy->entry.initialize.model.occurrence==4&&registered_em02_after_drop(s,p);
     const unsigned stage=s->substate67_stage;
-    const int registered_em00=word(p+0x564)==0x200&&registered_em00_evade(s,p,
+    const int unarmed_evade=(word(p+0x564)==0x200||word(p+0x564)==0x203)&&registered_unarmed_evade(s,p,
         stage==BIND||(!stage&&!p[0x2f6]),stage==RESET||(stage>=5&&stage<=38));
     /* A 20CEE8 refund cannot become 24E524's variant-one recoil by
      * changing the variant byte. Keep the original registered binding. */
     const int restored_approach=opening&&stamp==8&&word(p+0x16c4)==3&&
         !p[0x2f6]&&word(p+0x17ac)==half(p+0x54a)&&(word(p+0x16d0)&~0x400u)==0x24200202u;
-    if(!registered_em00&&(restored_approach||(!opening&&!arena&&!boss&&!r104&&!side_em00&&!side_em0f&&!side_em27&&!registered_em27&&!released_em02)||
+    if(!unarmed_evade&&(restored_approach||(!opening&&!arena&&!boss&&!r104&&!side_em00&&!side_em0f&&!side_em27&&!registered_em27&&!released_em02)||
        (variant!=1&&!(variant==0&&(r104||boss||registered_em27)))))
         return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -9497,7 +9513,7 @@ static gh_actor_motion_status advance_rear_evade_00214de0(gh_enemy202_move *s,ui
             gh_enemy_entry_model_is_registered(motion->b.model);
         if(boss&&!variant&&!registered_boss)
             return stop(s,0x214de0,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!registered_boss&&!registered_em27&&!released_em02&&!registered_em00)
+        if(p[0x17c3]&&!side_em0f&&!side_em27&&!r104&&!registered_boss&&!registered_em27&&!released_em02&&!unarmed_evade)
             return stop(s,0x276468,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
         if(!call->active){
