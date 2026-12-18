@@ -488,7 +488,7 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
   }
   /* 214298 asks for an attack both during the turn and on
    * its last sample. A cleared action must retain the last sample. */
-  for(unsigned right=0;right<2;right++)for(unsigned pass=0;pass<3;pass++){
+  for(unsigned right=0;right<2;right++)for(unsigned pass=0;pass<4;pass++){
    memcpy(p,saved,actor->view.size);*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
    const unsigned turn_row=right?0xe4:0xdc;
    put(p+0x2f4,0x10800);p[0x17c3]=(uint8_t)mirror;
@@ -506,11 +506,12 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
     C(footstep.calls==1&&!m->sequence_pending);
    }
    C(!turn_status&&finished==!!pass);
-   const unsigned action=pass==2?0:0x10800;
+   const unsigned action=pass==2?0:pass==3?0x1010800u:0x10800u;
+   put(p+0x16c4,pass==3?6:0);
    put(p+0x2f4,action);put(p+0x618,0x42600000);put(p+0x16c0,0x41200000);
    put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000001);put(p+0x1734,0);
    put(p+0x16d8,0);put(p+0x760,0);
-   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x214298,.substate67_stage=pass==1?56:59};
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x214298,.substate67_stage=pass==1||pass==3?56:59};
    if(pass)p[0x436]=0;else m->original_call.blend_frames=10;
    C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&
      move.frontier==0x262aa8&&word(p+0x2f4)==action&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -518,6 +519,7 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
    gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
    C(move.frontier!=0x262aa8&&word(p+0x2f4)==0x1300&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  put(p+0x16c4,0);
   /* 214184 clears 0700 after the last B8 sample. 2141EC can
    * immediately ask again at distance > 3 using the same call. */
   put(p+0x2f4,0x01000700);put(p+0x618,0x4175facb);put(p+0x16c0,0);put(p+0x1734,0);
@@ -541,6 +543,49 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
      stage,move.frontier,word(p+0x2f4));
    C(move.frontier!=0x2705d8&&!word(p+0x2f4)&&!memcmp(&init->random,&expected,sizeof(expected)));
   }
+  /* 218C48 replaces the chase C0/C4 with C0/C8 in home mode.
+   * Neither a stale pickup nor the chase pair can resume that walk. */
+  memcpy(p,saved,actor->view.size);*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
+  p[0x17c3]=(uint8_t)mirror;
+  put(p+0x2f4,0x1300);put(p+0x16c4,6);put(p+0x16d0,0x04200000);put(p+0x16d4,0x08000000);
+  put(p+0x16c0,0x43e10000);put(p+0x104,0);put(p+0x5a8,0x3f800000);
+  memset(actor->view.alias_f0,0,12);memcpy(p+0x16a0,player.alias_f0,12);
+  bind=(gh_actor_motion_call){0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+0xc0),
+     word(r.bytes+0xc4),0,10,2*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  for(unsigned bad=0;bad<3;bad++){
+   gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x218c48};
+   if(!bad)put(p+0x560,0x3e3);
+   if(bad==1)p[0x2f6]=1;
+   if(bad==2)put(p+0x6ec,1);
+   C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elf_bytes)&&reject.frontier==0x218c48&&
+     !reject.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+   put(p+0x560,entry->exchange_item);p[0x2f6]=0;put(p+0x6ec,0);
+  }
+  enemy->b.canonical_rate=NULL;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x218c48};
+  for(unsigned pass=0;pass<2;pass++){
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x157c18&&
+     move.substate67_stage==96&&move.substate67_motion.complete&&word(p+0x2f4)==0x11300&&
+     m->motion.offset==word(r.bytes+0xc0)&&m->sequence_offset==word(r.bytes+0xc8)&&
+     m->original_call.release_previous&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
+     word(p+0x5f0)==90&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  /* A stale walk cannot stand in for the already issued home idle. */
+  put(p+0x2f4,0x10300);put(p+0x16c0,0);put(p+0x16ec,0);
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2112f0};
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2112f0&&
+    !move.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+  p[0x2f6]=0;
+  move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2112f0};
+  for(unsigned pass=0;pass<2;pass++){
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x157c18&&
+     move.substate67_stage==81&&move.substate67_motion.complete&&word(p+0x2f4)==0x10300&&
+     m->motion.offset==word(r.bytes+0x98)&&m->sequence_offset==word(r.bytes+0x9c)&&
+     m->original_call.release_previous&&m->original_call.blend_frames==10&&m->flags==2*mirror&&
+     word(p+0x5f0)==9&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  enemy->b.canonical_rate=saved_rate;
   /* 211C08 switches the phase before the attack check. The previous
    * MD0 call is authoritative for both transitions, even on a retry. */
   for(unsigned turn=0;turn<2;turn++)for(unsigned wrong=0;wrong<2;wrong++){

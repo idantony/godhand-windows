@@ -3361,12 +3361,13 @@ static int registered_linked_partner(const gh_enemy202_move *,const uint8_t *,in
 static int registered_em27_default_placement(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(!s->enemy||!s->runtime.entry||!s->runtime.motion||s->runtime.motion!=&s->enemy->motion.motion||
-       !registered_em27_resource_owner(s,p)||p[0x2f7]>((s->pending_ai_pc==0x213ea8||
-       (s->pending_ai_pc==0x2147d0&&s->runtime.entry->b.work&&
-        s->runtime.entry->b.work->room==0x101&&gh_enemy_entry_has_exchange_item(s->runtime.entry))||
-       s->pending_ai_pc==0x214de0||s->pending_ai_pc==0x23afd8)?1u:0u)||
-       word(p+0x6ec)||gh_enemy_timers_held_weapon(&s->enemy->timers)||
+       !registered_em27_resource_owner(s,p)||word(p+0x6ec)||gh_enemy_timers_held_weapon(&s->enemy->timers)||
        gh_enemy_timers_room_weapon(&s->enemy->timers))return 0;
+    const uint32_t pc=s->pending_ai_pc;
+    const int north_variant=(pc==0x2147d0||(pc==0x214298&&s->substate67_stage==56&&word(p+0x16c4)==6))&&
+        s->runtime.entry->b.work&&s->runtime.entry->b.work->room==0x101&&
+        gh_enemy_entry_has_exchange_item(s->runtime.entry);
+    if(p[0x2f7]>(unsigned)(pc==0x213ea8||pc==0x214de0||pc==0x23afd8||north_variant))return 0;
     return !word(p+0x6f0)&&!word(p+0x708)&&positive_hp(p)&&p[0x17c3]<=1&&
         gh_enemy_entry_model_is_placed_em27(s->runtime.motion->b.model);
 }
@@ -5751,7 +5752,9 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
      * turning, or after 2705D8 has cleared the finished action. */
     const int north_turn=s->pending_ai_pc==0x214298&&registered_north_exchange(s,p)&&
         (ended_em27_turn(s,p)||
-         (word(p+0x2f4)==0x10800&&completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&
+         ((word(p+0x2f4)==0x10800||
+           (word(p+0x2f4)==0x1010800&&s->substate67_stage==56&&word(p+0x16c4)==6))&&
+          completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&
           (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4))&&
           s->runtime.motion->motion.frames==11&&completed_interval_sample(s->runtime.motion,p,0)&&
           (s->substate67_stage==59||(s->substate67_stage==56&&card_attack_ended(s->runtime.motion,p,11,0)))));
@@ -7323,7 +7326,7 @@ static int registered_home_owner(const gh_enemy202_move *s,const uint8_t *p)
     }else if(word(p+0x564)==0x227){
         if(word(p+0x16c4)!=6||word(p+0x6ec)||s->runtime.entry!=&s->enemy->entry||
            s->runtime.motion!=&s->enemy->motion.motion||!registered_motion(&s->runtime)||
-           !gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model))return 0;
+           (!gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&!registered_north_exchange(s,p)))return 0;
     }else if(!registered_canonical_em02_grab_owner(s,p))return 0;
     return registered_own_motion_resource(s);
 }
@@ -9181,7 +9184,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int r105_return=mode==6&&work->room==0x105&&s->runtime.entry==&enemy->entry&&
         s->runtime.motion==motion&&registered_motion(&s->runtime)&&
         gh_enemy_entry_model_is_r105_em27(motion->b.model);
-    const int exchanged_owner=(r105_return||registered_exchanged_pickup_owner(s,p))&&!word(p+0x6ec)&&
+    const int north_return=mode==6&&registered_north_exchange(s,p);
+    const int exchanged_owner=(north_return||r105_return||registered_exchanged_pickup_owner(s,p))&&!word(p+0x6ec)&&
         !gh_enemy_timers_held_weapon(&enemy->timers)&&!gh_enemy_timers_room_weapon(&enemy->timers);
     const int exchanged_walk=exchanged_owner&&completed_registered_motion_call(s,0,10,p[0x17c3]?2u:0u)&&
         motion->motion.offset==word(enemy->entry.resource.bytes+0xc0)&&
@@ -9192,7 +9196,9 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int exchanged_route=exchanged_owner&&
         ((half(p+0x2f4)==0x1300&&!p[0x2f7]&&
           (!p[0x2f6]||(p[0x2f6]==1&&exchanged_walk)))||exchanged_resume);
-    const int r105_home=exchanged_route&&r105_return;
+    /* The placed MD0 retains its assigned drop while turning back.
+     * 218C48 uses C0/C8 here, even when C0/C4 was active in pursuit. */
+    const int placed_home=exchanged_route&&(north_return||r105_return);
     /* 436690[8] -> 218D04 -> 218D30. The ordinary MD0 walk
      * reads C0/C4. Its exchanged counterpart above takes C0/C8. */
     const int pickup_owner=mode==8&&registered_unarmed_em00_choice_owner(s,p)&&
@@ -9211,7 +9217,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
          (dependency==0x202&&stamp==1&&!p[0x1650])||r200_em1a_home||
          (dependency==0x200&&stamp==2&&!p[0x1650]&&half(p+0x2f4)==0x1300&&
           p[0x2f6]<=1&&!p[0x2f7]&&gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)));
-    if(!registered_walk&&!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!r105_home&&!pickup_route&&!r200_home&&(work->room!=0x100||
+    if(!registered_walk&&!r102&&!approach&&!camera_walk&&!explosive_escape&&!r101_home&&!r102_home&&!placed_home&&!pickup_route&&!r200_home&&(work->room!=0x100||
        (!em0a_formation&&(mode!=6||(dependency!=0x203&&!em00&&!em02_home&&!em0a)))))
         return stop(s,0x218c48,GH_ACTOR_MOTION_UNSUPPORTED);
     if(!s->substate67_stage){
@@ -9379,7 +9385,7 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
         int selected;
         gh_actor_motion_status status=enemy_door_ray_0024bb68(s,p,&selected);
         if(status)return status;
-        s->substate67_stage=!selected&&(registered_walk||r102_home||r105_home||pickup_route||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
+        s->substate67_stage=!selected&&(registered_walk||r102_home||placed_home||pickup_route||approach||camera_walk||r102||r200_home||explosive_escape)?103:5;
     }
     if(s->substate67_stage==103){
         gh_actor_motion_status status=gh_enemy_door_jump_0024bda0(s,s->runtime.entry,s->elf,s->elf_bytes);
