@@ -701,8 +701,9 @@ static void check_upper_slide_from(gh_enemy_ems *owner,gh_game_init_state *init,
  const uint32_t old_source=word(sender->view.bytes+0x2f4),manager=word(init->enemies+0x514);
  const uint8_t heat=init->heat[0x10];
  init->heat[0x10]=0;put(init->enemies+0x514,0);
- const unsigned stamps[]={0,10,11,from==7?20u:7u};
- for(unsigned i=0;i<4;i++){
+ const int side=from==33;
+ const unsigned stamps[]={side?24u:0u,10,11,from==7?20u:7u};
+ for(unsigned i=0;i<(side?1u:4u);i++){
   gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};
   C(!gh_enemy_manager_get_00290868(init,stamps[i],&actor));
   if(!actor){
@@ -726,10 +727,16 @@ static void check_upper_slide_from(gh_enemy_ems *owner,gh_game_init_state *init,
    memcpy(p,saved,actor->view.size);init->random=before;
    const int crossing=from==7&&i==3&&!alternate;
    put(sender->view.bytes+0x2f4,alternate?0x61900:0x31900);
-   put(p+0x2f4,!i?0x11500:i==3?(crossing?0x31900:alternate?0x14500:0x11500):(alternate?0x11600:0x10500));
+   put(p+0x2f4,side?0x11600:!i?0x11500:i==3?(crossing?0x31900:alternate?0x14500:0x11500):(alternate?0x11600:0x10500));
    put(p+0x548,hp<<16|hp);put(p+0x54c,0);put(p+0x3ac,crossing?0x921:0);put(p+0x770,0);
    put(p+0x16d0,0x04200002);put(p+0x16d4,0x08000000);put(p+0x1740,0);put(p+0x1734,0);
    put(p+0x16e8,0);put(p+0x16ec,0);p[0x17bc]=i?2:1;p[0x17bd]=1;
+   if(side){
+    put(p+0x16d0,0x24200002);
+    C(p[0x1650]==6);
+    p[0x1650]=0;C(!gh_enemy_registered_body_collateral_take(enemy));p[0x1650]=6;
+    put(p+0x6ec,1);C(!gh_enemy_registered_body_collateral_take(enemy));put(p+0x6ec,0);
+   }
    C(gh_enemy_registered_body_collateral_take(enemy));
    if(from==7){
     C(word(sender->view.bytes+0x560)==0x3e3);
@@ -887,6 +894,17 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   m->original_call.release_previous=1;
   C(!gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)&&call.active&&
     call.configuration_model==live.model&&call.request.index==member&&!memcmp(&init->random,&expected,sizeof(expected)));
+ }
+ if(stamp==33){
+  C(gh_enemy_entry_model_is_r101_slide_owner(live.model)&&!gh_enemy_entry_model_is_md2_grab_lender(live.model));
+  for(unsigned j=0;j<4;j++){
+   uint8_t *field=p+(unsigned[]){0x560,0x6ec,0x1644,0x1650}[j];
+   *field^=1;C(!gh_enemy_entry_model_is_r101_slide_owner(live.model));*field^=1;
+  }
+  memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
+  live.model->blend_globals=old_blend;
+  puts("PASS R101 side MD2 8E4, 8CC and 8D8 trails with authenticated stamp and resource");
+  return;
  }
  if(stamp==7){
   C(word(p+0x560)==0x3e3);

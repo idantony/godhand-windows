@@ -83,6 +83,14 @@ static void r101_linked_partner_row(const uint8_t *elf,size_t elf_bytes,gh_enemy
     read_word(p+0x41c)==0x41300000&&!read_word(p+0x3ac));
   word_at(p+0x430,0x41400000);
  }
+ if(row==0x138){
+  const float sample=21.599998f;
+  uint32_t pc=0;
+  C(e->request.appearance==6&&m->motion.frames==96&&delta==8);
+  memcpy(p+0x430,&sample,4);
+  C(!gh_actor_motion_sequence_002c7fd0(m,1.2f,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    (read_word(p+0x3ac)&0xffff)==0x9c0);
+ }
  /* Retain the interrupted 1AC/1B0 sample from the cold start. */
  if(row==0x1ac&&delta==4){
   C(m->motion.offset==0x1a98c0&&m->sequence_offset==0x1ab340);

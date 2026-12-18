@@ -915,6 +915,8 @@ static int r101_slide_actor(const gh_title_player_view *actor)
     w(actor->bytes+0x214)==0x4479c8&&(w(actor->bytes+0x2fc)>>16)==0x202&&
     w(actor->bytes+0x564)==0x20a&&
     (((w(actor->bytes+0x640)&0xffffu)==20&&!actor->bytes[0x1650])||
+     ((w(actor->bytes+0x640)&0xffffu)==33&&actor->bytes[0x1650]==6&&
+      !w(actor->bytes+0x1644)&&w(actor->bytes+0x560)==0xffff&&!w(actor->bytes+0x6ec))||
      ((w(actor->bytes+0x640)&0xffffu)==7&&actor->bytes[0x1650]==1&&
       w(actor->bytes+0x1644)==0x08000000u&&w(actor->bytes+0x560)==0x3e3));
 }
@@ -3692,8 +3694,7 @@ static int registered_em0a_trail_owner(const gh_actor_model *model,
  if(member==0x26)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8e4)&&
     gh_enemy_entry_model_is_r101_slide_owner(model);
  if(member==0x22||member==0x24)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8f0)&&
-    model->work&&model->work->room==0x101&&
-    (model->enemy_entry->request.entry_number==20||model->enemy_entry->request.entry_number==7);
+    gh_enemy_entry_model_is_r101_slide_owner(model);
  if(member==0x20)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8ec);
  return gh_effect_registered_em0a_melee_owner(model,actor,member);
 }

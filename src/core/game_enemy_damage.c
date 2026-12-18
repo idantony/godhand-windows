@@ -5173,7 +5173,11 @@ static int registered_em0a_body_take(const gh_enemy_actor *enemy,uint16_t effect
         const int partner=!r->entry_number&&r->dependency_kind==0x203&&!r->dependency_flags&&
             r->appearance==1&&entry->initialize.model.occurrence==1;
         const int md2=gh_enemy_entry_model_is_r101_slide_owner(&entry->initialize.model.model);
-        if(!md2&&(r->flags||r->object_kind!=0x202||(!guard&&!partner)||
+        const int side=r->appearance==6&&r->dependency_kind==0x200&&!r->dependency_flags&&
+            gh_enemy202_is_room_supported_profile(r,0x101)&&!entry->initialize.model.occurrence&&
+            gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+            !word(entry->object.view.bytes+0x6ec);
+        if(!md2&&(r->flags||r->object_kind!=0x202||(!guard&&!partner&&!side)||
            !gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)))return 0;
     }else if(!entry->b.work||(effect==0x2e&&entry->b.work->room!=0x102)||
        (!arena&&(entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200))||

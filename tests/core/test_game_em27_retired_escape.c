@@ -1119,6 +1119,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  C(physical<room.active[8]&&physical<64);
  uint8_t *row=room.active+12+physical*24;
  C(row[0x10]==6&&!row[0x11]&&row[0x12]==2);
+ const uint8_t full_count=room.active[8];
  room.active[8]=(uint8_t)(physical+1);
  row[11]&=0x7f;
  gh_em_resource_prefix prefix={.stage=5,.prefix_complete=1,.page=room.active,.spawn_cursor=physical};
@@ -1363,6 +1364,20 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  check_r101_gate_guard(owner,&room,init,&work,elf,elfBytes,10,effects);
  check_r101_gate_guard(owner,&room,init,&work,elf,elfBytes,11,effects);
  check_upper_slide_contacts(owner,init,elf,elfBytes);
+ /* The bounded stamp 30 setup omitted the side MD2. Restore the original EMS page. */
+ room.active[8]=full_count;
+ check_north_timed_strike(owner,&room,init,&work,elf,elfBytes,33);
+ {
+  unsigned slot=0;
+  while(slot<full_count&&room.active[12+slot*24+0x13]!=24)++slot;
+  C(slot<full_count);
+  uint8_t *flags=room.active+12+slot*24+11,prior=*flags;
+  *flags&=0x7f;
+  gh_enemy_ems_set_call set={0};gh_game_title_player *receiver=NULL;
+  C(!gh_enemy_ems_set_002952d0(owner,&set,24,&receiver,&frontier)&&receiver);
+  *flags=prior;
+  check_upper_slide_from(owner,init,elf,elfBytes,33);
+ }
  r101_md0_wave_counter(owner,&room,init,&work,elf,elfBytes,23,effects);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));

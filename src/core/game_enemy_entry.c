@@ -82,19 +82,24 @@ int gh_enemy_entry_model_is_r101_md2_carrier(const gh_actor_model *model)
 int gh_enemy_entry_model_is_r101_slide_owner(const gh_actor_model *model)
 {
  /* 2236E8 uses MD2 for both upstairs placements. The second retains
-  * its keycard through the attack and its delayed dust and voice cues. */
+  * its keycard through the attack and its delayed dust and voice cues.
+  * The appearance-6 actor uses the same MD2 and carries no key. */
  if(gh_enemy_entry_model_is_r101_md2_carrier(model))return 1;
  if(!model||!model->work||model->work->room!=0x101||
     !gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  return entry->request.object_kind==0x202&&entry->request.dependency_kind==0x20a&&
-    entry->request.entry_number==20&&!entry->request.appearance&&!model->root.bytes[0x1650]&&
+    model->root.bytes[0x1650]==entry->request.appearance&&
+    ((entry->request.entry_number==20&&!entry->request.appearance)||
+     (entry->request.appearance==6&&gh_enemy202_is_room_supported_profile(&entry->request,0x101)&&
+      !entry->exchange_item&&word(model->root.bytes,0x560)==0xffff&&
+      !word(model->root.bytes,0x1644)&&!word(model->root.bytes,0x6ec)))&&
     !entry->request.flags&&!entry->request.dependency_flags&&entry->initialize.model.occurrence==2&&
     entry->resource.file_extent>=0x9b0;
 }
 
 /* 274FE8 may enter 257948 without changing the retained Take.
- * Both MD2s can complete a slide with no prior hit or with a 12-point
+ * MD2 can complete a slide with no prior hit or with a 12-point
  * kick still recorded. Check that same loss across C1 and 262AA8. */
 int gh_enemy_entry_model_has_r101_md2_recovery(const gh_actor_model *model)
 {

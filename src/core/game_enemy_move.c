@@ -11346,7 +11346,7 @@ static int bound_attack_pair(const gh_enemy202_move *,const uint16_t *,size_t);
 
 /* 21D0A0's far choice 3 publishes profile 12 for MD2 row 930.
  * +430 has advanced. Give belongs to the completed sample at +41C.
- * Both R101 actors can retain 934 or 938 after the rank changes. */
+ * R101 MD2s can retain 934 or 938 after the rank changes. */
 static int registered_md2_long_kick(const gh_enemy202_move *s,const uint8_t *p)
 {
     if(s->pending_ai_pc!=0x21a538||word(p+0x2f4)!=0x11500||p[0x17c3]>1||
@@ -11354,7 +11354,9 @@ static int registered_md2_long_kick(const gh_enemy202_move *s,const uint8_t *p)
        !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
     const unsigned room=s->runtime.entry->b.work->room;
     if(room==0x101){
-        if(!gh_enemy_entry_model_is_md2_grab_lender(s->runtime.motion->b.model)||
+        if((!gh_enemy_entry_model_is_md2_grab_lender(s->runtime.motion->b.model)&&
+            !(s->runtime.entry->request.appearance==6&&
+              gh_enemy_entry_model_is_r101_slide_owner(s->runtime.motion->b.model)))||
            !s->runtime.motion->sequence_valid||
            !bound_attack_pair(s,(const uint16_t[]){0x930},1))return 0;
     }else if(room!=0x105||!bound_recovery_row(s,0x930))return 0;
@@ -15083,6 +15085,14 @@ static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p
     if(!completed_registered_motion_call(s,0,10,flags))return 0;
     /* 26EC60 can interrupt an arena chase before 231254 releases C0/C4.
      * The previous sequence sample belongs to this actor's own MD0. */
+    if(s->runtime.entry->request.appearance==6&&
+       bound_attack_pair(s,(const uint16_t[]){0x138},1)){
+        /* 26EC60 can also select this actor during the 138 swing.
+         * Its two SEQs retain the eight intervals until 231254. */
+        const gh_actor_motion *m=s->runtime.motion;
+        return registered_unarmed_em00_choice_owner(s,p)&&m->motion.frames==96&&
+            m->sequence_time>=0&&m->sequence_time<96&&completed_interval_sample(m,p,8);
+    }
     if(bound_recovery_row(s,0xc0)){
         const gh_actor_motion *m=s->runtime.motion;
         return s->runtime.entry->request.appearance==6&&registered_unarmed_em00_choice_owner(s,p)&&
