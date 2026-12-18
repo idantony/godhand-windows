@@ -1,5 +1,21 @@
 # Replay verification
 
+## Identify the attack that was actually interrupted
+
+If one attack works on only one side, log the issued motion and
+sequence offsets together with the resource identity, side, interval
+count, last sampled time and next window. Check both neighboring
+sequence pointers against the live binding. For God Hand, the entry
+at row +8 can own a different track from row +4 for the same motion.
+Verify the last fractional sample, the end marker, both sides and a
+mismatched pair. Include a retry after a blocked release and verify
+that the debit and RNG draws happen once.
+
+Track the initial HP debit, any counter refund and the first zero
+separately. Keep sampling until the actor leaves the roster. Check the
+player's HP at the same ticks. A clean process exit after the player's
+defeat is a useful regression but cannot establish a surviving route.
+
 ## Compare the first active frames after a return
 
 Check input in the scheduler's order when several samples share a

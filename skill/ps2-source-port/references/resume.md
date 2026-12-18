@@ -1,5 +1,33 @@
 # God Hand — active native source-port checkpoint
 
+## R101 street approach after the twins, 2026-12-18
+
+Use back-3956 through tick 55796. In room-controls run
+`verify_r101_combo.py refund`, `verify_r101_combo.py fight` and
+`verify_r101_md4.py`. Each reads private no-card New Game traces.
+The rank 5 MD1 tests in native3999 cover the mirrored combo end,
+two RNG draws, the refund and the fixed counter. Use source4002 and
+cpu4002 on 70b19b99. Branch 4003 agrees with 3989 through tick 56004
+and 182846 enemy observations. The counter now restores stamp 13
+to 74 HP at tick 56005. The player falls at 56025.
+
+For the winning approach, replay 4001K with branch_home.py. The
+suffix F30.T119.P18.T105.V27.T159 has 458 inputs. Branch 4004
+records 12 damage changes. Stamps 13 and 12 reach zero at 56003 and
+56117. At 56254 the player still has 3 HP and 1900 G. Continue
+with N96.R44. The roster drops to four by 56399. All 92 sound waits
+agree. These are CPU checks only.
+
+On 34afdaff use native4015, source4016 and cpu4016 for the MD4
+sequences. Branch 4017 with 4008I (F130.T231) agrees with the
+former failure 4010 through 56542. Stamp 5 counters at 56543 with
+74 HP, and the player falls at 56560. Branch 4018 with 4008E
+(F122.T231) reduces the same enemy to 62 at 56587 and 50 at
+56590, then the player falls at 56614. Keep both as regressions.
+For Heat use 4009C (F124.J16.T260). Branch 4011 on 70b19b99
+reaches 20A178 at tick 56657 on a 12-power hit with flags 80.
+Verify the next response from a full boot before advancing.
+
 ## R101 after defeating both opponents, 2026-12-18
 
 Use the return to R102 below and the no-card boot back-3956 on
@@ -32,8 +60,7 @@ active 900 sample. Use source3981, cpu3981 and branch-3982 for the
 ordinary test. It matches 55866 ticks and 182018 enemy rows before
 the handoff. Stamp 13 enters 6500 and finishes the response at
 55917. The player loses the remaining 3 HP at 55888. A clean end at
-56085 validates that fix only. Continue from back-3956 with a different
-approach. Preserve the boss route and use ordinary inputs.
+56085 validates that fix only. For the surviving approach, see branch 4004 above.
 
 ## R103 simultaneous death polls and return jump, 2026-12-18
 
