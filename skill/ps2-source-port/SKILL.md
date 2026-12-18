@@ -1271,6 +1271,14 @@ both actors are present. Check inventory again after the parent retires.
 If the replacement has multiple entry flags, follow each through its
 first shared movement callback and test a mismatched live flag.
 
+When a door removes a whole group, trace the last live roster, any empty
+frames and the first complete replacement roster. Check outstanding emitters,
+particles and trails against every retiring handle. Distinguish a request
+to pause from the later destruction pass. If the original draws a particle
+after its actor leaves, retain only the required display values. Check
+slot reuse against the original serial and exercise shutdown on both sides
+of the transition. A successful release alone does not verify the next draw.
+
 Before comparing runs, check that the diagnostic trace spans the entire
 comparison interval. Keep its extra updates outside the continuous run's
 evidence, even if they differ by only one or two frames.

@@ -1,5 +1,18 @@
 # God Hand — active native source-port checkpoint
 
+## R101 side arena entry, 2026-12-19
+
+Run `verify_arena_entry.py` in private room-controls for CPU 4481,
+source 1dcab74f, replays 4482 and 4485, controls 4480A. Confirm no
+continues and both card awards. Street actors leave at 64321 and the
+first three appear at 64336. Check all three through the last complete
+frame. At 64453 stamp 22 is switching from C0/C4 chase to 1C0/1C4
+partner response at 2311A8. Preserve the release and voice retry order.
+An idle player at 1 HP dies shortly after this transition. Branch on
+inputs before impact. Compare early and late hits on the leader's 1B8
+sequence against its sampled flags. Verify the four waves before the
+third card and the main gate. Graphics, audio and save/load remain open.
+
 ## R101 second keycard, 2026-12-19
 
 Use `verify_upper_cards.py` in the private room-controls directory. Source

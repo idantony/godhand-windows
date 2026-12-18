@@ -2,6 +2,56 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-19",
+    "native_receipt_created_utc": "2026-12-18T21:19:00.245465+00:00",
+    "full_verification_source": "1dcab74f9530cf9eca8866eb314803ccf88762ae",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 466,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two independent Windows CPU replays from New Game without a memory card through the first R101 side arena wave entry. Direct3D 11 coverage on this route ends at tick 51458 on 78740e1f.",
+    "cpu_r101_side_arena": {
+      "source": "1dcab74f9530cf9eca8866eb314803ccf88762ae",
+      "room": "0101",
+      "runs": 2,
+      "keycard_ticks": [
+        59526,
+        62793
+      ],
+      "door_tick": 64319,
+      "street_roster_cleared_tick": 64321,
+      "first_wave_tick": 64336,
+      "first_wave_stamps": [
+        22,
+        32,
+        23
+      ],
+      "initial_hp_each": 74,
+      "key_cards": 2,
+      "continues": 0,
+      "player_hp": 1,
+      "ticks": 64453,
+      "frontier": "002311A8",
+      "blocked_action": "pursuit to partner response",
+      "comparison_ticks": [
+        64277,
+        64453
+      ],
+      "enemy_records_compared_per_run": 747
+    },
+    "remaining": [
+      "Verify the paired attack and all four side arena waves, third card and main gate.",
+      "Check graphics and audible output on this route.",
+      "Verify persistent save and load and the remaining game progression."
+    ]
+  },
+  "milestone_5bce1db6": {
+    "date": "2026-12-19",
     "native_receipt_created_utc": "2026-12-18T19:57:17.828311+00:00",
     "full_verification_source": "5bce1db6a85d80a0fbdc4c2021b957b652095e86",
     "native_tests_passed": 446,

@@ -5,6 +5,36 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r101-side-arena"></a>
+## R101 side arena / R101 侧门战斗区
+
+Two independent Windows CPU runs on `1dcab74f` used identical inputs
+from New Game without a memory card. Both collected cards at 59,526 and
+62,793 and reached the side arena with 1 HP, two cards and no continues.
+The two runs agreed through the stop. For each run, a shorter diagnostic
+replay also matched all 177 player states, 177 rosters and 747 individual
+enemy records from 64,277 through 64,453.
+
+| Tick / 步 | Observation / 观测结果 |
+| ---: | --- |
+| 64,319 | Player reaches the side door / 吉恩进入侧门，位置约为 (−9.38, 0, −32.22) |
+| 64,320 | Nine street actors remain, including the 330 HP demon / 街上还有 9 个对象，恶魔剩 330 点生命 |
+| 64,321 | Street roster clears / 原有对象全部退场 |
+| 64,336 | First wave appears, three enemies at 74 HP each / 第一波 3 名敌人登场，各有 74 点生命 |
+| 64,453 | Pursuit to partner action stops at `002311A8` / 追赶转配合攻击的动作切换尚未完成 |
+
+两次 Windows CPU 回放都从无记忆卡的新游戏开始，使用相同输入，未续关。
+第 59,526 和 62,793 步各拿到一张卡。进入侧门后仍有两张卡和 1 点生命。
+两次回放到停止位置的记录一致。过门前后另用短回放逐帧核对了 177 帧玩家状态、
+177 份对象名单及 747 条敌人状态。
+
+The same source passed 446 standard and 20 optional tests. The main program
+and ten Windows tools were built and checked. The third card, the main gate,
+rendering and audio here, persistent saves and later play remain unverified.
+
+同一版源码通过了 446 项常规测试和 20 项可选测试。已构建并核对主程序和 10 个
+Windows 工具。第三张卡、主门、这一段的画面和声音、持久存读档及后续流程仍待验证。
+
 <a id="r101-cards"></a>
 ## R101 second keycard / R101 第二张钥匙卡
 

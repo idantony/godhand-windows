@@ -9,11 +9,17 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Entered the R101 side arena with two keycards.** On `1dcab74f`, two
+Windows CPU replays from New Game reached the same three enemies with
+1 HP and no continues. Both stopped at tick 64,453 as one enemy switched
+from pursuit to a paired attack. The third card and the main gate remain ahead.
+[Side arena evidence](docs/PROGRESS.md#r101-side-arena)
+
 **Both R101 keycards collected.** Two Windows CPU replays on `5bce1db6`
 used the same inputs from New Game without a memory card or continues.
 The second card entered the inventory at tick 62,793 with 1 HP left.
 Both runs stopped at tick 62,886 when the newly spawned demon started
-to retreat. Opening the gate and playing beyond it remain unverified.
+to retreat.
 [Card pickup and transformation](docs/PROGRESS.md#r101-cards)
 
 **Earlier return to R101 after the twins.** Two Windows CPU replays from New Game
@@ -587,9 +593,14 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
+**已带两张钥匙卡进入 R101 侧门战斗区。** 在 `1dcab74f` 上，两次 Windows CPU
+回放都从新游戏开始，全程未续关。第一波 3 名敌人登场，吉恩还剩 1 点生命。
+两次均停在第 64,453 步，一名敌人正从追赶转入配合攻击。第三张卡和主门仍待验证。
+[侧门战斗区验证记录](docs/PROGRESS.md#r101-side-arena)
+
 **已在 R101 拿到两张钥匙卡。** 在 `5bce1db6` 上，两次 Windows CPU 回放以相同输入
 从新游戏开始，均未使用记忆卡或续关。第 62,793 步，第二张卡进入背包，吉恩还剩
-1 点生命。两次都停在第 62,886 步新生成的恶魔开始后撤时。开门及之后的流程仍待验证。
+1 点生命。两次都停在第 62,886 步新生成的恶魔开始后撤时。
 [拾卡与变身验证记录](docs/PROGRESS.md#r101-cards)
 
 **此前从双首领战返回 R101。** 在 `04d17a61` 上，两条 Windows CPU 回放都从无记忆卡的
