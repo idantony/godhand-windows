@@ -1565,7 +1565,10 @@ static int r105_guard_square(const gh_enemy_actor *enemy,const gh_hitarea_object
  const gh_title_player_view *player,int resumed)
 {
  const uint8_t *p=enemy->entry.object.view.bytes;
- return word(p+0x2f4)==(resumed?0x01006900u:0x01016900u)&&number(p+0x173c)>0&&
+ /* 20B05C reads bit 2000 before 274238 writes the new variant.
+  * Only a resumed 7C cue requires variant 1. */
+ const uint32_t action=word(p+0x2f4);
+ return (resumed?action==0x01006900u:(action&~0x01000000u)==0x16900u)&&number(p+0x173c)>0&&
     !enemy->entry.b.init->heat[0x10]&&r105_counter_clip(enemy,p)&&
     registered_player_ledger(enemy,body,player)&&!word(player->bytes+0x5fc)&&
     square_combo_packet(body);
@@ -6651,6 +6654,19 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         !entry->request.dependency_flags&&!enemy->timers.held&&!enemy->timers.loose&&
         !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&
         (word(p+0x16d0)&~0x100u)==0x04202402u;
+    /* A second Square on 7C4 takes the same selector-one probe as a
+     * kick. 20CC04 rejects Give07 after the draw. Keep the issued
+     * guard and the debited or refunded ledger across the 7C cue. */
+    if(half(body->bytes+0x46)==7){
+        const unsigned power=word(body->bytes+0x4c);
+        return guard_md1&&state==(resumed?0x01006900u:0x01016900u)&&
+            p[0x17bc]==1&&p[0x17bd]==1&&word(p+0x16d4)==0x08000000u&&
+            !word(p+0x6ec)&&(!resumed||number(p+0x173c)>0)&&
+            square_combo_packet(body)&&registered_player_take(enemy,body,player,0x202)&&!word(player->bytes+0x5fc)&&
+            gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)&&
+            registered_em03_guard_sample(enemy,p)&&word(p+0x17b4)==power&&
+            saved>power&&saved<=half(p+0x548)&&half(p+0x54a)==(resumed?saved:saved-power);
+    }
     /* The retained 39C guard can still carry the approach's 0200 bit.
      * 20AF18 selects on 2000, then 20B05C reads facing and timer. */
     const int street_guard=rank==5&&unarmed_street_fall(enemy,p,0x04202402u);
@@ -8946,7 +8962,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                 word(p+0x17ac),rank,word(p+0x760),word(p+0x173c),p[0x17bc],flags,behavior,status,
                 body->state->heat[0x10],word(player->bytes+0x5fc),body->state->random.index);
 #endif
-        const int ordinary_guard=(effect==0x12||em27_guard)&&ordinary_guard_take(enemy,body,player,rank,0);
+        const int ordinary_guard=(effect==0x12||em27_guard||(dependency==0x203&&effect==7&&rank==2))&&
+            ordinary_guard_take(enemy,body,player,rank,0);
         if(attached_guard&&!ordinary_guard)return stop(frontier,0x20b05c);
         if(ordinary_counter_retake||ordinary_guard||expired_em27){
             /* 430E20[7-3] -> 20B05C checks facing and 173C before death.

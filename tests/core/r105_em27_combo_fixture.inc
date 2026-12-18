@@ -288,7 +288,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
  const int placed=(row==0x150||placed_finish||hot_kick)&&triangle;
- const unsigned stamp=md1_expiry?1:late_guard?6:(late_md0||late_dodge)?7:md4_swing?8:md2_fifth?5:md2_kick?3:(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
+ const int md1_punch=row==0x7c4&&power==3&&rank==2;
+ const unsigned stamp=md1_expiry||md1_punch?1:late_guard?6:(late_md0||late_dodge)?7:md4_swing?8:md2_fifth?5:md2_kick?3:(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
  /* EMS physical rows are packed. The two AT0 actors use stamps 3
   * and 5, so a stamp is not an array index. */
  unsigned physical=0;
@@ -1633,9 +1634,10 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   const int street_guard=row==0x7c4&&rank==2&&!late_guard;
   const unsigned guard_room=enemy->entry.b.work->room;
   if(street_md0_guard)enemy->entry.b.work->room=0x101;
-  const uint32_t before=street_md0_guard?(frame==2?50:26):md4_guard?14:rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
+  const uint32_t before=md1_punch?45:street_md0_guard?(frame==2?50:26):md4_guard?14:rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
   const uint32_t timer=street_md0_guard?0x41400000:md4_guard?(frame==2?0x4132f82cu:0x4162f82cu):rank==3?1075024728u:street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
-  put(a+0x2f4,street_md0_guard||(stamp&&!lethal&&(!md4_guard||frame==2))?0x01016900:0x00016900);
+  const int side_zero=exchanged_guard&&!triangle&&frame==11;
+  put(a+0x2f4,street_md0_guard||(stamp&&!lethal&&!side_zero&&(!md4_guard||frame==2))?0x01016900:0x00016900);
   put(a+0x548,(before<<16)|(exchanged_guard?322:74));put(a+0x16d0,md4_guard?0x24202502:late_guard?0x04202502:
       !stamp&&frame==18?0x04202602:0x04202402);
   if(md4_guard){put(a+0x17ac,frame==2?14:26);put(a+0x17b4,12);put(a+0x16c4,2);}

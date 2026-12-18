@@ -1353,6 +1353,7 @@ int main(int argc,char**argv){
  gh_disc *disc;
  C(!gh_disc_open(argv[1],&disc));
  static const r105_contact_case contacts[]={
+  {0x39c,11,4,CASE_RANK2|1},{0x7c4,23,3,CASE_RANK2},
   {0x39c,2,12,CASE_RANK2|1},{0x39c,13,4,CASE_RANK2|CASE_MIRROR|1},
   {0x5e8,47,12,CASE_RANK2|CASE_MIRROR},
   {0x358,3,12,CASE_RANK2},{0x368,3,12,CASE_RANK2|CASE_MIRROR},{0x368,3,12,CASE_RANK2|CASE_MIRROR|1},
