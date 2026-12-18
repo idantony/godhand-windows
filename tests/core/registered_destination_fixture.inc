@@ -475,6 +475,14 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
    * the independent idle trials, regardless of the order of the mode tests. */
   init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;
   if(d==2)registered_md1_destination_idle(elf,elf_bytes,enemy,&player,&ik,baseline,&request,&original_resource);
+  if(d==3){
+   /* The destination trials above change rooms. Restore the factory
+    * room before exercising the partner selected by the upstairs group. */
+   work.room=cases[d].room;model->native_identity=model;
+   memcpy(model->root.bytes,baseline,sizeof(baseline));
+   enemy->entry.request=request;enemy->entry.resource=original_resource;enemy->entry.published=1;
+   r101_linked_partner_row(elf,elf_bytes,enemy,&player,&ik,0x6dc,8);
+  }
  cleanup:
   init->enemy_actors[enemy->entry.slot]=&enemy->entry.object;model->native_identity=model;
   enemy->entry.request=request;enemy->entry.resource=original_resource;enemy->entry.published=1;

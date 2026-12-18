@@ -2476,7 +2476,8 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
     const uint8_t *md2_record=registered_em0a_melee_record(s,p);
     const int timed_strike=s->pending_ai_pc==0x21a538&&dependency==0x20a&&
         (s->reaction_resource_offset==0x8e4||(s->reaction_resource_offset==0x8cc&&!md2_record&&
-         work->room==0x101&&s->runtime.entry->request.entry_number==20));
+         work->room==0x101&&(s->runtime.entry->request.entry_number==20||
+                             s->runtime.entry->request.entry_number==7)));
     const int em0a=west_em0a||r102_em0a||arena_em0a||md2_record||timed_strike;
     const int route=((s->pending_ai_pc==0x218c48||s->pending_ai_pc==0x21a218)&&r102_route_runner(work,p))||
         (s->enemy&&r101_arena_em0f(s->enemy)&&(s->pending_ai_pc==0x213710||
@@ -14936,6 +14937,9 @@ static int linked_partner_predecessor(const gh_enemy202_move *s,const uint8_t *p
          * blend 3. Neither 26EC60 nor 2311A8 tests the outgoing SEQ mask. */
         if(bound_recovery_row(s,0x474)||bound_recovery_row(s,0x4a4))
             return !word(p+0x6ec)&&completed_registered_motion_call(s,0,3,flags);
+        /* 26EC60 may interrupt a live 21F658 attack. Its alternate
+         * SEQ is still bound when 231254 releases the outgoing call. */
+        if(!flags&&!word(p+0x6ec)&&bound_unarmed_melee_pair(s))return 1;
         return bound_recovery_row(s,0x4b8)&&completed_registered_motion_call(s,0,10,flags);
     }
     if(!completed_registered_motion_call(s,0,10,flags))return 0;
@@ -14952,10 +14956,11 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
     const gh_enemy_request *request=&entry->request;
     const int em03=request->dependency_kind==0x203;
     const int balcony=word(p+0x564)==0x227;
+    const int opening_partner=em03&&entry->b.work&&r101_em03_stamp0(entry->b.work->room,p);
     if(balcony){
         if(!registered_balcony_unarmed(s,p)||p[0x1864]>1)return 0;
     }else if(!entry->b.work||entry->b.work->room!=0x101||request->dependency_flags||
-       request->flags!=(em03?1u:0u)||request->appearance!=(em03?0:4)||p[0x1650]!=request->appearance||
+       request->flags!=(em03&&!opening_partner?1u:0u)||request->appearance!=(opening_partner?1:em03?0:4)||p[0x1650]!=request->appearance||
        !gh_enemy202_is_room_supported_profile(request,entry->b.work->room))return 0;
     if(!registered_linked_motion_owner(s,p,0x1c8)||
        !own_motion_resource(&motion->b)||!gh_enemy_entry_model_has_registered_resource(motion->b.model))

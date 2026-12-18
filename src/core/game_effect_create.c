@@ -3669,7 +3669,8 @@ static int registered_em0a_trail_owner(const gh_actor_model *model,
  const gh_title_player_view *actor,unsigned member)
 {
  if(member==0x22||member==0x24)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8f0)&&
-    model->work&&model->work->room==0x101&&model->enemy_entry->request.entry_number==20;
+    model->work&&model->work->room==0x101&&
+    (model->enemy_entry->request.entry_number==20||model->enemy_entry->request.entry_number==7);
  if(member==0x20)return registered_enemy_effect_owner(model,actor,0x20a,2,0x8ec);
  return gh_effect_registered_em0a_melee_owner(model,actor,member);
 }

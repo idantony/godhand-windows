@@ -12,14 +12,14 @@ static void north_activation_packet(uint8_t *raw,gh_hitarea_object *take)
 /* 21D194's alternate C1 keeps the 8E4 motion but emits a different
  * EST. An EST from the other sequence must not authenticate on retry. */
 static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
- gh_boot_work *work,const uint8_t *elf,size_t elf_bytes)
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,unsigned stamp)
 {
  unsigned i=0;
- while(i<room->active[8]&&room->active[12+i*24+0x13]!=20)++i;
+ while(i<room->active[8]&&room->active[12+i*24+0x13]!=stamp)++i;
  C(i<room->active[8]);
  uint8_t *row=room->active+12+i*24;const uint8_t original=row[11];row[11]&=0x7f;
  gh_game_title_player *actor=NULL;gh_enemy_ems_set_call set={0};uint32_t pc=0,handle=0;
- C(!gh_enemy_ems_set_002952d0(owner,&set,20,&actor,&pc)&&actor);
+ C(!gh_enemy_ems_set_002952d0(owner,&set,(uint8_t)stamp,&actor,&pc)&&actor);
  row[11]=original;
  gh_enemy_ems_live live={0};
  C(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&
@@ -35,14 +35,11 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
  const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
    .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
  const gh_game_mt expected=init->random;
- /* 11BAF8 borrows C88 through this live EMS entry. The lender must
-  * retain the room appearance, model occurrence and published handle. */
- C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
- p[0x1650]^=1;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));p[0x1650]^=1;
- put(p+0x6ec,1);C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));put(p+0x6ec,0);
- const uint32_t saved_handle=enemy->entry.handle;
- enemy->entry.handle=0;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));
- enemy->entry.handle=saved_handle;C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
+ C(enemy->entry.request.entry_number==stamp&&word(p+0x564)==0x20a);
+ if(stamp==7){
+  /* REL0528 sets the card after the real EMS call. */
+  put(p+0x560,0x3e3);put(saved+0x560,0x3e3);
+ }
  for(unsigned variant=0;variant<3;variant++)for(unsigned side=0;side<=(variant!=0);side++){
   memcpy(p,saved,actor->view.size);
   *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
@@ -68,6 +65,21 @@ static void check_north_timed_strike(gh_enemy_ems *owner,gh_room_state *room,gh_
   C(!gh_effect_create_actor_sequence_model_0014fb48(&call,&req,word(p+0x114),live.model)&&call.active&&
     call.configuration_model==live.model&&call.request.index==member&&!memcmp(&init->random,&expected,sizeof(expected)));
  }
+ if(stamp==7){
+  C(word(p+0x560)==0x3e3);
+  memcpy(p,saved,actor->view.size);free(saved);*m=original_motion;live.model->motion_owner=old_owner;
+  puts("PASS R101 MD2 card carrier with both 8E4 sequences and the alternate 8CC");
+  return;
+ }
+ memcpy(p,saved,actor->view.size);*m=original_motion;live.model->motion_owner=old_owner;
+ /* 11BAF8 borrows C88 through this live EMS entry. The lender must
+  * retain the room appearance, model occurrence and published handle. */
+ C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
+ p[0x1650]^=1;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));p[0x1650]^=1;
+ put(p+0x6ec,1);C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));put(p+0x6ec,0);
+ const uint32_t saved_handle=enemy->entry.handle;
+ enemy->entry.handle=0;C(!gh_enemy_entry_model_is_md2_grab_lender(live.model));
+ enemy->entry.handle=saved_handle;C(gh_enemy_entry_model_is_md2_grab_lender(live.model));
  /* 254414 uses the latest debit, and 2740D8 selects the mirror once. */
  uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player={0};
  C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
