@@ -80,7 +80,9 @@ static int check_registered_em27_room363_chase(gh_enemy_actor *enemy,gh_om_objec
  /* The turn, pursuit and sidestep tails all need the original release flag.
   * At squared distance 25 the armed selector must not draw from MT. */
  const uint32_t yaw=word(player->view.bytes+0x104);
- for(unsigned mode=0;mode<3;mode++)for(unsigned side=0;side<2;side++){
+ for(unsigned path=0;path<4;path++)for(unsigned side=0;side<2;side++){
+  const int reset=path==3;
+  const unsigned mode=reset?0:path;
   const uint32_t action=mode==0?0x10800:mode==1?0x10700:0x10900;
   const unsigned variant=mode==2?side^(saved[0x17c3]!=0):mode==1?side:0;
   memcpy(p,saved,bytes);*motion=saved_motion;enemy->timers=timers;
@@ -97,8 +99,19 @@ static int check_registered_em27_room363_chase(gh_enemy_actor *enemy,gh_om_objec
   gh_actor_motion_call turn={0};
   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&turn,motion,&motion->b,
     word(r+row),word(r+row+4),0,mode?10:5,p[0x17c3]?2:0,1)&&!gh_actor_motion_call_step_002a8578(&turn));
+  if(reset){
+   uint32_t pc=0;int ended=0;
+   memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+   memcpy(p+0x430,&(float){10},4);
+   const int result=gh_actor_motion_step_00157c18(motion,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+   if(result||!ended)fprintf(stderr,"turn step status%d pc%X t%g dt%g ended%d\n",
+     result,pc,motion->sequence_time,motion->step_dt,ended);
+   CHECK(!result&&ended&&motion->sequence_time==10&&p[0x436]==1);
+   memset(p+0x2f4,0,4);
+  }
   const gh_actor_motion_invocation issued=motion->original_call;
-  for(unsigned trial=0;trial<3;trial++){
+  for(int trial=reset?-1:0;trial<3;trial++){
+   if(reset)p[0x436]=trial>=0;
    motion->original_call=issued;
    if(trial==0)motion->original_call.release_previous=0;
    if(trial==1)motion->original_call.candidate_offset++;
@@ -110,10 +123,10 @@ static int check_registered_em27_room363_chase(gh_enemy_actor *enemy,gh_om_objec
    const gh_game_mt before=init->random;
    gh_actor_motion_status rc=gh_enemy202_move_00208be0(&move,enemy,&player->view,elf,elf_size);
    if((trial==2&&rc)||(trial<2&&move.frontier!=(mode==1?0x2140e8:0x263560)))
-    fprintf(stderr,"EM27 approach mode%u side%u trial%u pc%X stage%u action%X\n",
-     mode,side,trial,move.frontier,move.substate67_stage,word(p+0x2f4));
+    fprintf(stderr,"EM27 approach path%u side%u trial%d pc%X stage%u action%X\n",
+     path,side,trial,move.frontier,move.substate67_stage,word(p+0x2f4));
    if(trial<2){CHECK(rc&&move.frontier==(mode==1?0x2140e8:0x263560));}
-   else CHECK(!rc&&move.original_returned&&word(p+0x2f4)==(action|(variant<<24)));
+   else CHECK(!rc&&move.original_returned&&word(p+0x2f4)==(reset?0:(action|(variant<<24))));
    CHECK(!memcmp(&before,&init->random,sizeof(before))&&!move.substate67_motion.active);
   }
  }

@@ -3303,6 +3303,16 @@ static int card_attack_ended(const gh_actor_motion *m,const uint8_t *p,unsigned 
         word(p+0x41c)==bits(m->sequence_time)&&half(p+0x3ac)==flags;
 }
 
+/* 2147AC rechecks the rank even if 2705D8 cleared the turn.
+ * The model still holds the last sample issued by 214298. */
+static int ended_em27_turn(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return s->pending_ai_pc==0x214298&&s->substate67_stage==59&&
+        !word(p+0x2f4)&&p[0x17c3]<=1&&
+        completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&
+        (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4))&&card_attack_ended(s->runtime.motion,p,11,0);
+}
+
 /* 157C18 wraps a looping clip to the excess beyond its last sample.
  * The sequence still reports the pre-wrap sample. */
 static int stride_wrapped(const gh_actor_motion *m,const uint8_t *p,unsigned frames)
@@ -4624,6 +4634,7 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
               p[0x2f6]==1&&p[0x2f7]<=1&&
               completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&
               (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4)))||
+             ended_em27_turn(s,p)||
              /* 24DA80 can reselect at recovery with the issued 2E0/2E8
               * stun still bound. The attack motion was already replaced. */
              (s->pending_ai_pc==0x24da80&&p[0x2f6]==1&&registered_em27_strong_front(s,p))||
@@ -5681,12 +5692,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
         (distance<=144.0f||!(word(p+0x16d0)&0x200000u));
     const int r101_box=r101_scenery_enemy(enemy->b.entry.work,p);
     const int r101_gate=r101_gate_exchanged_enemy(enemy->b.entry.work,p);
-    /* 2147AC can run the rank test again after 2705D8 reset the
-     * substate. The completed DC/E4 turn still belongs to this Move. */
-    const int balcony_tail=s->pending_ai_pc==0x214298&&s->substate67_stage==59&&
-        !word(p+0x2f4)&&r103_balcony_actor(&enemy->entry,p)&&p[0x17c3]<=1&&
-        completed_registered_motion_call(s,0,5,2u*p[0x17c3])&&
-        (bound_recovery_row(s,0xdc)||bound_recovery_row(s,0xe4))&&card_attack_ended(s->runtime.motion,p,11,0);
+    const int balcony_tail=r103_balcony_actor(&enemy->entry,p)&&ended_em27_turn(s,p);
     /* DECIDE in 23AFD8 also calls 262AA8 after its looping 39C
      * sample. Keep the issued MD0 call, including variant-one impulse. */
     const int balcony_guard=s->pending_ai_pc==0x23afd8&&s->substate67_stage==109&&

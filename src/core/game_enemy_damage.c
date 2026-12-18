@@ -2439,6 +2439,10 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
       * The two unarmed 09 variants retain their empty SEQ and C1. */
      (!delayed&&m->b.work->room==0x105&&!flags&&
        (arena_motion_sample(m,p,0xcc,10,0,0)||arena_motion_sample(m,p,0xd4,10,0,0)))||
+     /* 213794's unarmed C0/C4 stride can still own the last sample
+      * when 20D398 refunds Give12 before the first attack bind. */
+     (m->b.work->room==0x102&&!word(p+0x6ec)&&!flags&&!p[0x17c3]&&
+        arena_motion_sample(m,p,0xc0,10,0,0))||
      (delayed&&!flags&&arena_motion_sample(m,p,0xb8,10,0,0)));
 }
 

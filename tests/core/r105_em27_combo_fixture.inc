@@ -2314,6 +2314,30 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
      !memcmp(&expected,&init->random,sizeof(expected)));
   }
   put(score,old_score);
+  if(placed_dodge&&row==0x19c&&!late_dodge){
+   /* The R102 stride precedes the attack bind. A Take refund does
+    * not replace the last sampled motion or the saved HP. */
+   gh_actor_motion_call stride_call={0};
+   gh_enemy_entry *e=&enemy->entry;
+   e->b.work->room=0x102;e->request.entry_number=3;e->request.appearance=1;
+   memcpy(a+0x640,&(uint16_t){3},2);a[0x1650]=1;a[0x17c3]=0;
+   put(a+0x2f4,0x10600);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+   C(!gh_actor_motion_call_open_parameters_002a8578(&stride_call,m,&m->b,
+     word(resource->bytes+0xc0),word(resource->bytes+0xc4),0,10,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&stride_call)&&stride_call.complete);
+   int end=0;
+   memcpy(a+0x430,&(float){4},4);
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&end,&pc)&&!end);
+   put(a+0x2f4,0x7000);
+   C(gh_enemy_em00_attack_counter_sample(enemy,a));
+   m->original_call.candidate_offset=word(resource->bytes+0xc8);
+   C(!gh_enemy_em00_attack_counter_sample(enemy,a));
+   m->original_call.candidate_offset=word(resource->bytes+0xc4);
+   put(a+0x17ac,hp-1);C(!gh_enemy_em00_attack_counter_sample(enemy,a));put(a+0x17ac,hp);
+   a[0x17c3]=1;C(!gh_enemy_em00_attack_counter_sample(enemy,a));a[0x17c3]=0;
+   e->request.entry_number=0;e->request.appearance=0;
+   memcpy(a+0x640,&(uint16_t){0},2);a[0x1650]=0;e->b.work->room=0x105;
+  }
   puts("PASS R105 20D398 dodge from the interrupted sample and one 3AC draw on retry");
   goto release_contact;
  }
