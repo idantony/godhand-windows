@@ -3542,6 +3542,26 @@ static int placed_em27_activation(const gh_enemy_actor *enemy,const gh_title_pla
     m->sequence_time<44&&flags<=1&&arena_motion_sample_pair(m,p,0x50c,0x514,10,m->flags,4,flags);
 }
 
+/* 114120 publishes the same centered Give on the R105 exchange.
+ * An idle choice still owns 98/9C. After the last contact, 21FD50
+ * and 235338 retain their own empty or recovery interval until Move. */
+static int r105_em27_activation_sample(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned action=word(p+0x2f4);
+ const int post=action==0x101u;
+ if(!gh_enemy_entry_model_is_r105_em27(m->b.model)||!gh_enemy_entry_has_exchange_item(&enemy->entry)||
+    p[0x622]||p[0x17b8]!=2||!half(p+0x54a)||half(p+0x54a)>half(p+0x548)||
+    word(p+0x16d4)!=0x08000000u||!registered_reaction_invocation(&enemy->entry,m,2u)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ if((post||action==0x1500u||action==0x1600u)&&
+    (word(p+0x16d0)==0x04200402u||(post&&word(p+0x16d0)==0x04200002u))&&
+    arena_motion_sample(m,p,0x98,10,0,0))return 1;
+ if(word(p+0x16d0)!=0x04200002u)return 0;
+ return ((post||action==0x11600u)&&arena_motion_sample_flags(m,p,0x138,10,m->flags,8,0xc0))||
+    ((post||action==0x14b00u)&&arena_motion_sample_flags(m,p,0x50c,10,m->flags,4,0x10));
+}
+
 static int registered_default_heat_activation(const gh_enemy_actor *enemy,
     const gh_title_player_view *player)
 {
@@ -3559,8 +3579,9 @@ static int registered_default_heat_activation(const gh_enemy_actor *enemy,
     if(word(p+0x564)==0x227&&placed_em27_activation(enemy,player))return 1;
     if(word(p+0x564)==0x227)return registered_em27_contact_owner(enemy,p)&&centered_heat_give(player)&&
         m->b.model->motion_owner==m&&
-        ((word(p+0x2f4)==0x11600u||(balcony&&word(p+0x2f4)==0x11500u))?em27_activation_clip(m->b.model):
-            em27_activation_post(m->b.model)||card_stun_activation_clip(enemy,p));
+        (r105_em27_activation_sample(enemy,p)||
+         ((word(p+0x2f4)==0x11600u||(balcony&&word(p+0x2f4)==0x11500u))?em27_activation_clip(m->b.model):
+            em27_activation_post(m->b.model)||card_stun_activation_clip(enemy,p)));
     if(enemy->entry.request.dependency_kind!=0x200||!registered_default_heat_owner(enemy)||
        (word(p+0x2f4)!=0x0101u&&word(p+0x2f4)!=0x00011500u)||
        word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000400u||
@@ -7604,7 +7625,9 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int placed_activation=default_activation&&word(p+0x564)==0x227&&placed_em27_activation(enemy,player);
     if(placed_activation&&call->phase<5&&(rank!=5||(word(p+0x2f4)!=0x14b00u&&word(p+0x2f4)!=0x11600u)||
        !(number(p+0x17cc)<=0)||word(p+0x16e8)>(call->phase<3?195u:200u)))return stop(frontier,0x20a178);
-    const int em27_activation=balcony_activation||card_activation||placed_activation;
+    const int r105_activation=default_activation&&word(p+0x564)==0x227&&
+        gh_enemy_entry_model_is_r105_em27(&enemy->entry.initialize.model.model);
+    const int em27_activation=balcony_activation||card_activation||placed_activation||r105_activation;
     const int stun_activation=card_activation&&rank==5&&word(p+0x2f4)==0x10f01u&&
         (call->phase>=2||word(p+0x17ac)!=half(p+0x54a))&&
         card_stun_activation_clip(enemy,p)&&word(p+0x17b4)==(call->phase<3?6u:5u)&&
@@ -7616,7 +7639,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * Keep unverified pressure, armor and lethal paths before the HP write. */
     if(balcony_activation&&call->phase<5&&(rank!=5||
        word(p+0x16e8)>(call->phase<3?195u:200u)))return stop(frontier,0x20a178);
-    if(default_activation&&call->phase<5&&(!rank||(rank>2&&!stun_activation&&!balcony_activation&&!placed_activation)||p[0x2f6]!=1||
+    if(default_activation&&call->phase<5&&(!rank||(rank>2&&!stun_activation&&!balcony_activation&&!placed_activation)||
+       (p[0x2f6]!=1&&!(r105_activation&&!p[0x2f6]))||
        !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
        (call->phase<3?half(p+0x54a)<=5:(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+5u||
         word(p+0x17b4)!=5))))return stop(frontier,0x20a178);
