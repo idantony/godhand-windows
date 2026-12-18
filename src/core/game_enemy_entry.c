@@ -8,20 +8,28 @@ static void put(uint8_t*p,size_t o,uint32_t v){memcpy(p+o,&v,4);}
 static void half(uint8_t*p,size_t o,uint16_t v){memcpy(p+o,&v,2);}
 static gh_actor_model_status fail(gh_enemy_entry*s,uint32_t pc){s->frontier=pc;return GH_ACTOR_MODEL_UNSUPPORTED;}
 static int same_request(const gh_enemy_request*a,const gh_enemy_request*b){return a->object_kind==b->object_kind&&!memcmp(a->position_xyz,b->position_xyz,12)&&a->yaw_bits==b->yaw_bits&&a->flags==b->flags&&a->dependency_kind==b->dependency_kind&&a->dependency_flags==b->dependency_flags&&a->appearance==b->appearance&&a->entry_number==b->entry_number;}
-int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
+/* 290770 detaches the manager slot. A marked actor's existing objects
+ * and effects keep their room registration until 30F8B0. */
+static int manager_slot_matches(const gh_enemy_entry *entry,int unlinked)
+{
+ if(!entry->b.init||entry->slot<0||entry->slot>=64)return 0;
+ const int owns=entry->b.init->enemy_actors[entry->slot]==&entry->object;
+ if(unlinked)return !entry->published&&!owns&&
+    (word(entry->object.view.bytes,0x250)&0x80000002u)==0x80000002u;
+ return entry->published&&owns&&entry->b.init->enemies[entry->slot*20+16]==1;
+}
+
+static int entry_model_matches(const gh_actor_model *model,int unlinked)
 {
  if(!model||model->native_identity!=model||!model->bound||!model->parts_ready||
     !model->root.bytes||model->root.size<0x1978||!model->enemy_entry)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- if(model!=&entry->initialize.model.model||!entry->published||!entry->handle||
-    entry->slot<0||entry->slot>=64||!entry->b.init||!entry->b.work||!entry->b.pools||
+ if(model!=&entry->initialize.model.model||!entry->handle||!entry->b.work||!entry->b.pools||
     model->work!=entry->b.work||model->pools!=entry->b.pools||
     model->root.bytes!=entry->object.view.bytes||
     model->root.size!=entry->object.view.size||
     model->root.alias_f0!=entry->object.view.alias_f0||
-    entry->b.init->enemy_actors[entry->slot]!=&entry->object||
-    entry->b.init->enemies[entry->slot*20+16]!=1||
-    model->root.original_vtable214!=0x4479c8||word(model->root.bytes,0x214)!=0x4479c8)return 0;
+    !manager_slot_matches(entry,unlinked)||model->root.original_vtable214!=0x4479c8||word(model->root.bytes,0x214)!=0x4479c8)return 0;
  void *registered=NULL;
  if(gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)||
     registered!=&entry->object)return 0;
@@ -38,6 +46,11 @@ int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
  return (word(actor,0x2fc)>>16)==entry->request.object_kind&&
     word(actor,0x564)==expected_dependency&&
     (word(actor,0x640)&0xffffu)==entry->request.entry_number;
+}
+
+int gh_enemy_entry_model_is_registered(const gh_actor_model *model)
+{
+ return entry_model_matches(model,0);
 }
 
 /* 23566C and 11BAF8 share EM02 MD2. Match the published lender,
@@ -130,9 +143,8 @@ int gh_enemy_entry_model_is_r103_balcony(const gh_actor_model *model)
 
 /* These placements request EM00 on MD0. Registration checks the actual
  * stamp, slot, runtime exchange to EM27 and retained MD resource. */
-int gh_enemy_entry_model_is_placed_em27(const gh_actor_model *model)
+static int placed_em27(const gh_actor_model *model)
 {
- if(!model||!model->work||!gh_enemy_entry_model_has_registered_resource(model))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const unsigned stamp=entry->request.entry_number;
  const int placed=(model->work->room==0x101&&stamp==21&&entry->resource.file_extent>=0x540)||
@@ -143,14 +155,25 @@ int gh_enemy_entry_model_is_placed_em27(const gh_actor_model *model)
     !entry->request.appearance&&!model->root.bytes[0x1650]&&!entry->initialize.model.occurrence;
 }
 
+int gh_enemy_entry_model_is_placed_em27(const gh_actor_model *model)
+{
+ return model&&model->work&&gh_enemy_entry_model_has_registered_resource(model)&&placed_em27(model);
+}
+
+int gh_enemy_entry_model_is_marked_em27(const gh_actor_model *model)
+{
+ return model&&model->work&&model->enemy_entry&&!model->enemy_entry->published&&
+    gh_enemy_entry_model_has_marked_resource(model)&&placed_em27(model);
+}
+
 int gh_enemy_entry_model_is_r105_em27(const gh_actor_model *model)
 {
  return model&&model->work&&model->work->room==0x105&&gh_enemy_entry_model_is_placed_em27(model);
 }
 
-int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
+static int entry_model_resource_matches(const gh_actor_model *model,int unlinked)
 {
- if(!gh_enemy_entry_model_is_registered(model))return 0;
+ if(!entry_model_matches(model,unlinked))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
  const gh_object_view *resource=&entry->resource;
  gh_game_objects *holder=entry->resource_from_room?entry->b.room_objects:entry->b.global_objects;
@@ -165,6 +188,16 @@ int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
     model->script.bytes==md.bytes&&model->script.size==md.size;
 }
 
+int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *model)
+{
+ return entry_model_resource_matches(model,0);
+}
+
+int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *model)
+{
+ return entry_model_resource_matches(model,1);
+}
+
 /* 284AF8 has a separate native virtual-Init owner. Its factory publishes the
  * same actor/registry/resource contract, without pretending to be an EM202. */
 static int registered_heavy_model(const gh_actor_model *model,unsigned kind,int unlinked)
@@ -172,8 +205,7 @@ static int registered_heavy_model(const gh_actor_model *model,unsigned kind,int 
  if(!model||model->native_identity!=model||!model->bound||!model->parts_ready||
     !model->ready||!model->root.bytes||model->root.size<0x15c4||!model->enemy_entry)return 0;
  const gh_enemy_entry *entry=model->enemy_entry;
- if(entry->heavy_model!=model||!entry->handle||entry->slot<0||entry->slot>=64||
-    !entry->b.init||!entry->b.work||!entry->b.pools||model->work!=entry->b.work||model->pools!=entry->b.pools||
+ if(entry->heavy_model!=model||!entry->handle||!entry->b.work||!entry->b.pools||model->work!=entry->b.work||model->pools!=entry->b.pools||
     model->root.bytes!=entry->object.view.bytes||model->root.size!=entry->object.view.size||
     model->root.alias_f0!=entry->object.view.alias_f0||
     model->root.original_vtable214!=0x448ca0||word(model->root.bytes,0x214)!=0x448ca0||
@@ -181,11 +213,7 @@ static int registered_heavy_model(const gh_actor_model *model,unsigned kind,int 
     (word(model->root.bytes,0x2fc)>>16)!=entry->request.object_kind||
     (word(model->root.bytes,0x640)&0xffffu)!=entry->request.entry_number||
     !entry->resource.bytes||!entry->resource.file_extent_known||entry->resource.file_extent>entry->resource.size)return 0;
- if(unlinked){
-    if(entry->published||entry->b.init->enemy_actors[entry->slot]==&entry->object||
-       (word(model->root.bytes,0x250)&0x80000002u)!=0x80000002u)return 0;
- }else if(!entry->published||entry->b.init->enemy_actors[entry->slot]!=&entry->object||
-          entry->b.init->enemies[entry->slot*20+16]!=1)return 0;
+ if(!manager_slot_matches(entry,unlinked))return 0;
  void *registered=NULL;
  return !gh_room_object_lookup(entry->b.pools,entry->handle,GH_ROOM_OBJECT_ENEMY,entry,&registered)&&
     registered==&entry->object;

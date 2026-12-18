@@ -1164,8 +1164,11 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
   /* original death producer's RoomSave acknowledgement */
  C(!gh_enemy_ems_retired_em27_escape(owner,handle,&player.view));
  C(gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player.view));
- /* The same physical native source now traverses the actual MODE3 destructor. */
- put(actor->view.bytes+0x250,word(actor->view.bytes+0x250)|0xa0000000u);
+ /* Carry both original 312708 mark bits into the MODE3 preflight.
+  * Marking alone cannot substitute for the subsequent manager unlink. */
+ put(actor->view.bytes+0x250,word(actor->view.bytes+0x250)|0xa0000002u);
+ C(gh_enemy_entry_model_has_registered_resource(live.model)&&
+   !gh_enemy_entry_model_has_marked_resource(live.model));
  uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);
  C(esp&&emitters);
  size_t effect_bytes;
@@ -1203,6 +1206,16 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  int removed=0;
  C(!gh_enemy_ems_remove_00290770(owner,&removal,handle,unlink_voices,&removed,&frontier)&&removed);
  C(!live.enemy202->entry.published&&live.model->ready);
+ C(!gh_enemy_entry_model_is_registered(live.model)&&!gh_enemy_entry_model_has_registered_resource(live.model)&&
+    gh_enemy_entry_model_has_marked_resource(live.model));
+ ++live.enemy202->entry.resource.source.generation;
+ C(!gh_enemy_entry_model_has_marked_resource(live.model));
+ --live.enemy202->entry.resource.source.generation;
+ const uint32_t marked_flags=word(actor->view.bytes+0x250);
+ put(actor->view.bytes+0x250,marked_flags&~0x80000000u);
+ C(!gh_enemy_entry_model_has_marked_resource(live.model));
+ put(actor->view.bytes+0x250,marked_flags);
+ C(gh_enemy_entry_model_has_marked_resource(live.model)&&!gh_enemy_entry_model_is_marked_em27(live.model));
  const size_t unlinked_heap=gh_heap_used(heap);
  C(gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource));
  C(gh_enemy_ems_unlinked_em27_escape(owner,handle,&player.view,&actor->view,&escape_resource)&&

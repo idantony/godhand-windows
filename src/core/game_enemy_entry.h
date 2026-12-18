@@ -21,6 +21,9 @@ typedef struct gh_enemy_entry {gh_enemy_entry_bindings b;gh_enemy_request reques
  gh_enemy_initialize initialize;} gh_enemy_entry;
 /* Authenticates the original immutable request through the same published owner. */
 int gh_enemy_entry_model_is_registered(const gh_actor_model *);
+/* Existing borrows only. The manager no longer publishes this model. */
+int gh_enemy_entry_model_has_marked_resource(const gh_actor_model *);
+int gh_enemy_entry_model_is_marked_em27(const gh_actor_model *);
 /* Same published model plus its constructor-captured resource generation,
  * selected room/global holder and authored MD. Does not require a live clip. */
 int gh_enemy_entry_model_has_registered_resource(const gh_actor_model *);

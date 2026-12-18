@@ -3857,7 +3857,12 @@ int gh_effect_r200_attack_emitter_is_bound(const gh_game_effects *owner,
     !v->record.bytes||v->record.size!=0x2f0||(w(v->payload+0x18c)&0xffffu)!=0x58||
     w(v->payload+0x110)||v->payload[0x1ec]!=0xff)return 0;
  const unsigned member=w(v->payload+0x18c)>>16,part=v->record.bytes[0xbe];
- if(!r200_attack_owner(v->model,v->actor,member)||part>=v->model->part_count||
+ /* The 6B8 attack on the street can still have active emitters when
+  * 290770 hands the room to the event. This check applies only to
+  * already issued slots, never a request to start another attack. */
+ const int marked=member==0x31&&v->model&&v->model->work&&v->model->work->room==0x101&&
+    gh_enemy_entry_model_is_marked_em27(v->model)&&v->actor==&v->model->enemy_entry->object.view;
+ if((!marked&&!r200_attack_owner(v->model,v->actor,member))||part>=v->model->part_count||
     v->part!=v->model->parts+part||!r200_attack_row(owner,member,v->record))return 0;
  const uintptr_t start=(uintptr_t)owner->native->emitters,at=(uintptr_t)v->payload;
  if(at<start||at-start>=256u*0x260u||(at-start)%0x260u)return 0;
