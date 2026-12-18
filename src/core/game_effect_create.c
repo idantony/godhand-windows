@@ -1212,6 +1212,28 @@ static int devil_player_hold_room(const gh_boot_work *work)
   * grab. Its seven CORE38 records still attach to PL00 after release. */
  return work&&(work->room==0x100||work->room==0x101||work->room==0x102||work->room==0x105);
 }
+/* PL00 C8/CC uses the thirteen original CORE24 emitter records. */
+static int player_radial_row(const uint8_t *row,unsigned i)
+{
+ static const struct {uint32_t a,b;uint8_t type,part,texture;} rows[]={
+  {0x1ebea010,0xe03000,9,7,24},{0x1ebea010,0xe03000,9,7,24},
+  {0x1ebea010,0xe03000,9,9,24},{0x1ebea010,0xe03000,9,9,24},
+  {0x1ebea010,0xe03000,9,10,24},
+  {0x1e3e8010,0x802000,7,10,0},{0x1e3e0010,0x802000,7,10,0},
+  {0x1ebe4010,0xc02000,0x15,10,1},{0x1e3e8010,0xc02000,0x15,10,2},
+  {0x1e3e8010,0xc02000,0x15,10,2},{0x1e3e8010,0xc02000,0x15,10,0},
+  {0x1efe0010,0x802000,4,0,5},{0x1efe0010,0x802000,4,0,5}
+ };
+ static const uint32_t spacing[]={0,0x3ecccccdu,0x3f800000u,0x3e4ccccdu};
+ if(!row||i>=13||w(row)!=rows[i].a||w(row+4)!=rows[i].b||
+    row[0x133]!=rows[i].type||row[0xbe]!=rows[i].part||row[0xbf]!=(i<7?255:0)||
+    row[0x12e]!=rows[i].texture||row[0x128]||row[0x136]||row[0x28c]||row[0x28d])return 0;
+ if(i<7)return 1;
+ if(w(row+0x170)||w(row+0x174))return 0;
+ if(i>=11)return w(row+0x16c)==2&&!w(row+0x18c)&&w(row+0x13c)==0x40a00000u;
+ return !w(row+0x16c)&&w(row+0x18c)==((i&1)?8u:15u)&&w(row+0x13c)==spacing[i-7];
+}
+
 static int devil_player_hold_row(const uint8_t *row,unsigned index)
 {
  static const uint32_t headers[]={0x1e3e0010,0x1e3e0010,0x1efe8010,0x1efe8010,0x1efe8010,0x1efe0010,0x1efe0010};
@@ -1530,6 +1552,11 @@ gh_effect_status gh_effect_create_actor_sequence_in_room_0014fb48(gh_effect_crea
   if(scale!=0x3f800000u||!actor->bytes||actor->size<0x300||
      actor->original_vtable214!=0x41d220||(w(actor->bytes+0x2fc)>>16)!=0x100||
      w(actor->bytes+0x2f4)!=0x00030901u)return GH_EFFECT_UNSUPPORTED;
+ }else if(request->bank==0&&request->index==0x24&&!request->mode){
+  if(!work||work->room!=0x103||!actor->bytes||actor->size<=0x1684||
+     actor->original_vtable214!=0x41d220||w(actor->bytes+0x214)!=0x41d220||
+     (w(actor->bytes+0x2fc)>>16)!=0x100||w(actor->bytes+0x2f4)!=0x00011900u||
+     scale!=w(actor->bytes+0x114)||actor->bytes[0x1684]!=1)return GH_EFFECT_UNSUPPORTED;
  }else if(request->bank==0&&request->index==0x39&&request->mode==0){
   if(!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x41d220||
      (w(actor->bytes+0x2fc)>>16)!=0x100||actor->bytes[0x2f4]||actor->bytes[0x2f5]!=0x23||
@@ -2546,6 +2573,17 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    if(!r103_boss_throw_effect_row(entry.bytes+16+i*0x2f0,c->request.index,i))
     return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
  }
+ if(c->request.bank==0&&c->request.index==0x24){
+  const gh_title_player_view *p=c->request.actor;
+  if(b->work->room!=0x103||!c->configuration_nested_scale||c->request.mode||c->request.selector!=-1||
+     !p||!p->bytes||p->size<=0x1684||p->original_vtable214!=0x41d220||
+     w(p->bytes+0x2f4)!=0x00011900u||c->configuration_nested_scale!=w(p->bytes+0x114)||
+     c->count!=13||!b->model||b->model->work!=b->work||!b->model->parts_ready||
+     b->model->root.bytes!=p->bytes||b->model->part_count<=10)
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+  for(unsigned i=0;i<13;++i)if(!player_radial_row(entry.bytes+16+i*0x2f0,i))
+   return fail(c,0x3066d0,GH_EFFECT_UNSUPPORTED);
+ }
  if(c->request.bank==0&&c->request.index==0x38){
   const gh_title_player_view *actor=c->request.actor;
   if(!c->configuration_nested_scale||!devil_player_hold_room(b->work)||c->request.mode||c->request.selector!=-1||
@@ -3319,6 +3357,13 @@ int gh_effect_player_attachment_emitter_is_bound(const gh_effect_emitter_view *v
    if(type==0)return (part==8||part==9||part==10)&&
       (texture==14||texture==0||texture==51||texture==6||texture==11);
   }
+  return 0;
+ }
+ /* The player state can change while the original attachments remain live. */
+ if(profile==0x00240000u&&!w(payload+0x110)&&view->model->work&&view->model->work->room==0x103){
+  const unsigned part=record[0xbe];
+  if(part>=view->model->part_count||view->part!=view->model->parts+part)return 0;
+  for(unsigned i=0;i<13;++i)if(player_radial_row(record,i))return 1;
   return 0;
  }
  /* PL00 motion 0450 uses CORE39's original roulette launch sequence.
@@ -5641,7 +5686,8 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
  const int held_impact=player_attachment&&attack_profile==0x001900a8u&&r104_held_impact_row(r,5);
  const int devil_player_hold=player_attachment&&attack_profile==0x00380000u&&
     !w(source.payload+0x110)&&(devil_player_hold_row(r,5)||devil_player_hold_row(r,6));
- if(type==4&&!paired_kick&&!roulette_charge&&!om307_child&&!held_impact&&!devil_player_hold){
+ const int radial=player_attachment&&attack_profile==0x00240000u&&!w(source.payload+0x110);
+ if(type==4&&!radial&&!paired_kick&&!roulette_charge&&!om307_child&&!held_impact&&!devil_player_hold){
   const uint32_t tag=w(source.payload+0x18c);
   const int paired_throw=tag==0x003b006cu&&
       (r103_boss_throw_effect_row(r,0x3b,10)||r103_boss_throw_effect_row(r,0x3b,11));
@@ -5660,7 +5706,7 @@ gh_effect_status gh_effect_create_esp_allocate_002faa88(const gh_effect_release_
     player_heat_activation_row(r,20)&&w(r+0x18c)==15;
   const int em03_ground=tag==0x000300a8u&&mode==UINT32_MAX&&!source.actor&&!source.selector&&
     r104_em03_ground_record(e,source.record,4);
-  if(!em03_ground&&(!player_attachment||(!boost&&!boss_throw&&!heat_activation))){
+  if(!em03_ground&&!radial&&(!player_attachment||(!boost&&!boss_throw&&!heat_activation))){
    *f=0x2faca8;return GH_EFFECT_UNSUPPORTED;
   }
  }
@@ -5952,7 +5998,7 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
   return gh_effect_devil_esp_is_bound(e,v);
  if(tag==0x003b006cu||tag==0x0001006cu||tag==0x00350000u||tag==0x00420000u||tag==0x00270058u||tag==0x00590058u||
     tag==0x005d0058u||tag==0x005f0058u||tag==0x00050058u||tag==0x00170000u||tag==0x00220000u||tag==0x00280000u||tag==0x00190000u||
-    tag==0x002e0000u||tag==0x00390000u)
+    tag==0x002e0000u||tag==0x00390000u||tag==0x00240000u)
   return gh_effect_player_attachment_esp_is_bound(e,v);
  if(tag==0x00130006u){
   if(!gh_effect_event_part_is_bound(v->record,v->actor,v->selector))return 0;
@@ -5995,6 +6041,13 @@ unsigned gh_effect_esp_type15_copies(const gh_game_effects *e,const gh_effect_es
     r104_em03_ground_record(e,v->record,4))return 16;
  if(!gh_effect_player_attachment_esp_is_bound(e,v))return 0;
  const uint8_t *row=v->record.bytes;
+ if(tag==0x00240000u&&!mode){
+  gh_effect_view group;
+  if(gh_effect_est_at_00306030(e,0,0x24,&group)||!group.bytes||group.size<16+13*0x2f0||w(group.bytes+4)!=13)return 0;
+  for(unsigned i=7;i<=10;i++)
+   if(row==group.bytes+16+i*0x2f0&&player_radial_row(row,i))return w(row+0x18c)+1;
+  return 0;
+ }
  if(tag==0x004e0000u&&mode==5&&player_attack_boost_row(row,9))return 16;
  if(tag==0x00220000u&&mode==UINT32_MAX&&player_heat_activation_row(row,20)&&w(row+0x18c)==15)return 16;
  return mode==UINT32_MAX?r103_boss_throw_sparks(tag,row):0;

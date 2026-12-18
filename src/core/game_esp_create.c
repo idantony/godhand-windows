@@ -59,7 +59,8 @@ static gh_effect_status initial_scale(gh_esp_create_call*c,uint8_t*p,const gh_ef
  const uint8_t *r=emitter->record.bytes,*source=emitter->payload;
  const int event_scale=h(source+0x18c)==6&&r[0x133]==0&&
     gh_effect_event_part_is_bound(emitter->record,emitter->actor,emitter->selector);
- const int roulette_scale=w(source+0x18c)==0x00390000u&&r[0x133]==0&&r[0xbe]==0&&
+ const int roulette_scale=((w(source+0x18c)==0x00390000u&&r[0x133]==0&&r[0xbe]==0)||
+    (w(source+0x18c)==0x00240000u&&r[0x133]==0x15&&r[0xbe]==10&&w(r)==0x1ebe4010u))&&
     gh_effect_player_attachment_emitter_is_bound(emitter);
  if(r[0x290]==1&&(gh_effect_r003_esp08_row(emitter->record)||event_scale||roulette_scale)){
   /* 301648–301878 scale mode1 seeds the local transform from the first
@@ -480,7 +481,7 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
   /* With authored detach delay zero, 2F2898 records the world position. */
   const unsigned count=gh_effect_esp_type15_copies(b->storage.effects,&view);
   if(!count||w(p+0xf0)!=0x44ef08u||p[0x103]||w(r+0x16c)||w(r+0x170)||
-     w(r+0x18c)!=count-1||w(r+0x13c)!=0x3e4ccccdu)
+     w(r+0x18c)!=count-1||(w(p+0x23a)!=0x00240000u&&w(r+0x13c)!=0x3e4ccccdu))
    return fail(c,0x2f2898,GH_EFFECT_UNSUPPORTED);
   uint32_t pc=0;
   float origin[4];

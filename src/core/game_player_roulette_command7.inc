@@ -1,19 +1,23 @@
 #include "game_player_attack_recent.h"
-/* Original PL00 00/20 (Roulette command7), independently from command14. */
-static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s)
+/* PL00 00/19 and 00/20 use the same charge, camera and release helpers.
+ * 10F1F0 pays on entry and handles input before voice. 112318 pays on
+ * a retained contact and handles input after voice. Keep those edges
+ * explicit so a suspended provider cannot apply either debit twice. */
+static gh_player_frame_status roulette_attack_0010f1f0_00112318(gh_game_player_frame *s)
 {
  enum {RECENT=1,CONSUME,SELECT,CHARGE,BIND,RATE,CAMERA,SAMPLE,RELEASE,RELEASE_FLAGS,
-       EXIT_CAMERA,ROTATE,TRANSLATE,GIVE,ATTACK_RATE,VOICE,INPUT};
+       EXIT_CAMERA,ROTATE,TRANSLATE,GIVE,ATTACK_RATE,VOICE,INPUT,FACE,PRE_GIVE_RATE,FINISH};
+ const int radial=s->state_entry==0x10f1f0;
  const gh_player_frame_bindings *b=&s->b;gh_title_player_view *actor=&b->player->view;
  uint8_t *p=actor->bytes;uint32_t pc=0;
  if(b->work->room!=0x103||!b->model||b->model->root.bytes!=p||
-    (!s->hurt_phase&&(p[0x2f7]||half(p+0x2f4)!=0x2000)))
-  return fail(s,0x112318,GH_PLAYER_FRAME_UNSUPPORTED);
+    (!s->hurt_phase&&(p[0x2f7]||half(p+0x2f4)!=(radial?0x1900:0x2000))))
+  return fail(s,s->state_entry,GH_PLAYER_FRAME_UNSUPPORTED);
  if(!s->hurt_phase){
   put(p+0x54c,0x41f00000);uint8_t *enemies=b->init->enemies;
   if((int32_t)w(enemies+0x514)<2)put(enemies+0x514,2);
   if((int8_t)enemies[0x538]<2)enemies[0x538]=2;
-  put(p+0x15f4,w(p+0x15f4)|0x200u);s->hurt_phase=RECENT;
+  put(p+0x15f4,w(p+0x15f4)|0x200u);s->hurt_phase=radial?SELECT:RECENT;
  }
  if(s->hurt_phase==RECENT){
   if(p[0x2f6]&&!p[0x649]){
@@ -23,22 +27,27 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
    if(hit){p[0x649]=1;s->hurt_phase=CONSUME;}else s->hurt_phase=SELECT;
   }else s->hurt_phase=SELECT;
  }
+consume_slot:
  if(s->hurt_phase==CONSUME){
   if(!(w((const uint8_t*)b->work+0x58c)&0x80000u)){
    if(!b->save.bytes||b->save.size<0xae)return fail(s,0x1fac00,GH_PLAYER_FRAME_ARGUMENT);
    memmove(b->save.bytes+0xa8,b->save.bytes+0xa9,5);b->save.bytes[0xad]=0;
   }
-  s->hurt_phase=SELECT;
+  if(radial)p[0x1684]=1;
+  s->hurt_phase=radial?BIND:SELECT;
  }
  if(s->hurt_phase==SELECT){
   if(!p[0x2f6]){
    /* 124E58 clears only the selected target640 and timer648. The distinct
     * target644 owner remains live until the original 12CC00 frame tail. */
-   put(p+0x640,0);p[0x648]=0;
-   sh(p+0x5e0,0);sh(p+0x5e2,0);
-   for(unsigned side=0;side<2;++side){put(p+0x1668+side*4,50);put(p+0x1660+side*4,0x16);
-    put(p+0x1670+side*4,0x22);put(p+0x1678+side*4,0);sh(p+0x1680+side*2,10);}
-   p[0x1684]=1;s->pending_effect=(gh_player_frame_effect_request){0};
+   if(!radial){
+    put(p+0x640,0);p[0x648]=0;
+    sh(p+0x5e0,0);sh(p+0x5e2,0);
+    for(unsigned side=0;side<2;++side){put(p+0x1668+side*4,50);put(p+0x1660+side*4,0x16);
+     put(p+0x1670+side*4,0x22);put(p+0x1678+side*4,0);sh(p+0x1680+side*2,10);}
+    p[0x1684]=1;
+   }
+   s->pending_effect=(gh_player_frame_effect_request){0};
    if(w(p+0x15f4)&0x20u){
     if(!b->save.bytes||b->save.size<=0xae)return fail(s,0x1fc0a8,GH_PLAYER_FRAME_ARGUMENT);
     const unsigned type=b->save.bytes[0xae];
@@ -46,7 +55,7 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
     put(p+0x15f4,w(p+0x15f4)&~0x20u);
    }
    s->hurt_phase=CHARGE;
-  }else s->hurt_phase=p[0x2f6]==1?CAMERA:GIVE;
+  }else s->hurt_phase=p[0x2f6]==1?CAMERA:radial?PRE_GIVE_RATE:GIVE;
  }
  if(s->hurt_phase==CHARGE){
   if(s->pending_effect.actor){
@@ -55,17 +64,29 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
    if(status)return fail(s,pc?pc:0x306528,status);
    s->pending_effect=(gh_player_frame_effect_request){0};
   }
-  p[0x649]=0;s->hurt_phase=BIND;
+  p[0x649]=0;
+  if(radial){
+   sh(p+0x5e0,0);sh(p+0x5e2,0);put(p+0x640,0);p[0x648]=0;
+   for(unsigned side=0;side<2;++side){
+    put(p+0x1668+side*4,90);put(p+0x1660+side*4,0xe);
+    put(p+0x1670+side*4,0x1c);put(p+0x1678+side*4,0);sh(p+0x1680+side*2,0x123);
+   }
+   s->hurt_phase=CONSUME;
+   goto consume_slot;
+  }
+  s->hurt_phase=BIND;
  }
  if(s->hurt_phase==BIND){
-  if(!b->initialize_motion||!b->resource||b->resource_bytes<0x220||!b->rate)return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
+  const unsigned offset=radial?0xc8:0x218;
+  if(!b->initialize_motion||!b->resource||b->resource_bytes<offset+8||!b->rate)return fail(s,0x2a8578,GH_PLAYER_FRAME_UNSUPPORTED);
   const gh_player_motion_request request={.player=b->player,.model=b->model,.work=b->work,
    .resource=b->resource,.resource_bytes=b->resource_bytes,.rate=b->rate,
-   .motion_offset=w(b->resource+0x218),.sequence_candidate_offset=w(b->resource+0x21c),
+   .motion_offset=w(b->resource+offset),.sequence_candidate_offset=w(b->resource+offset+4),
    .blend_frames=3,.release_previous_sequence=1};
   const gh_player_init_status status=b->initialize_motion(b->motion_context,&request,&pc);
   if(status)return fail(s,pc?pc:0x2a8578,status==GH_PLAYER_INIT_UNSUPPORTED?GH_PLAYER_FRAME_UNSUPPORTED:GH_PLAYER_FRAME_CALLEE);
-  s->hurt_phase=RATE;
+  if(radial){++p[0x2f6];s->hurt_phase=CAMERA;}
+  else s->hurt_phase=RATE;
  }
  if(s->hurt_phase==RATE){
   if(!b->roulette_time_scale)return fail(s,0x292f38,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -78,6 +99,11 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
   const gh_player_frame_status status=b->grab_camera(b->motion_context,b->model,&pc);
   if(status)return fail(s,pc?pc:0x124ec0,status);
   put(p+0x15f4,w(p+0x15f4)|2u); /* 124F3C..124F4C, after the real camera bind. */
+  s->hurt_phase=radial?FACE:SAMPLE;
+ }
+ if(s->hurt_phase==FACE){
+  /* 124E68 returns for the target cleared at 10F274. */
+  if(w(p+0x640))return fail(s,0x124e68,GH_PLAYER_FRAME_UNSUPPORTED);
   s->hurt_phase=SAMPLE;
  }
  if(s->hurt_phase==SAMPLE){
@@ -88,6 +114,7 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
   if(status)return fail(s,pc?pc:0x157c18,status);
   s->hurt_phase=ended?RELEASE:ROTATE;
  }
+release_attack:
  if(s->hurt_phase==RELEASE){
   if(!s->pending_effect.actor&&!(w(p+0x15f4)&0x10u)){
    if(!b->save.bytes||b->save.size<=0xae)return fail(s,0x1fc0a8,GH_PLAYER_FRAME_ARGUMENT);
@@ -107,12 +134,14 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
   if(!b->roulette_stop_sound)return fail(s,0x1296d8,GH_PLAYER_FRAME_UNSUPPORTED);
   const gh_player_frame_status status=b->roulette_stop_sound(b->effect_context,0,&pc);
   if(status)return fail(s,pc?pc:0x1296d8,status);
+  if(radial&&!s->input_result)memset(p+0x2f4,0,4);
   s->hurt_phase=EXIT_CAMERA;
  }
  if(s->hurt_phase==EXIT_CAMERA){
   const gh_player_frame_status status=roulette_restore_camera(s);if(status)return status;
   if(s->input_result)return GH_PLAYER_FRAME_OK;
-  memset(p+0x2f4,0,4);s->hurt_phase=ROTATE;
+  if(!radial)memset(p+0x2f4,0,4);
+  s->hurt_phase=ROTATE;
  }
  if(s->hurt_phase==ROTATE){
   if(gh_player_root_rotation_0014f9f0(actor,b->work,GH_STATIC_BINARY32_REFERENCE,&pc))return fail(s,pc?pc:0x14f9f0,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -120,22 +149,25 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
  }
  if(s->hurt_phase==TRANSLATE){
   if(gh_player_root_translation_0014f928(actor,b->work,GH_STATIC_BINARY32_REFERENCE,&pc))return fail(s,pc?pc:0x14f928,GH_PLAYER_FRAME_UNSUPPORTED);
-  s->hurt_phase=GIVE;
+  s->hurt_phase=radial?PRE_GIVE_RATE:GIVE;
  }
- if(s->hurt_phase==GIVE){
-  if(!b->give_binding_known||b->give_present_mask!=31||!b->give_objects)return fail(s,0x10a438,GH_PLAYER_FRAME_UNSUPPORTED);
-  const gh_hitarea_status status=gh_player_attack_hitarea_0010a438(actor,b->give_objects,&pc);
-  if(status)return fail(s,pc?pc:0x10a438,GH_PLAYER_FRAME_UNSUPPORTED);
-  s->hurt_phase=ATTACK_RATE;
- }
- if(s->hurt_phase==ATTACK_RATE){
+attack_rate:
+ if(s->hurt_phase==PRE_GIVE_RATE||s->hurt_phase==ATTACK_RATE){
   if(half(p+0x3ac)&0x100u){
    if(!b->roulette_time_scale)return fail(s,0x292f38,GH_PLAYER_FRAME_UNSUPPORTED);
    const gh_player_frame_status status=b->roulette_time_scale(b->effect_context,0x3dcccccdu,&pc);
    if(status)return fail(s,pc?pc:0x292f38,status);
   }
-  s->hurt_phase=VOICE;
+  s->hurt_phase=radial?GIVE:VOICE;
  }
+ if(s->hurt_phase==GIVE){
+  if(!b->give_binding_known||b->give_present_mask!=31||!b->give_objects)return fail(s,0x10a438,GH_PLAYER_FRAME_UNSUPPORTED);
+  const gh_hitarea_status status=gh_player_attack_hitarea_0010a438(actor,b->give_objects,&pc);
+  if(status)return fail(s,pc?pc:0x10a438,GH_PLAYER_FRAME_UNSUPPORTED);
+  s->hurt_phase=radial?INPUT:ATTACK_RATE;
+  if(!radial)goto attack_rate;
+ }
+stop_voice:
  if(s->hurt_phase==VOICE){
   if(half(p+0x3ac)&1u){
    if(!b->roulette_stop_sound)return fail(s,0x2cbba0,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -143,7 +175,7 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
    if(status)return fail(s,pc?pc:0x2cbba0,status);
    put(p+0x161c,0);
   }
-  s->hurt_phase=INPUT;
+  s->hurt_phase=radial?FINISH:INPUT;
  }
  if(s->hurt_phase==INPUT){
   if(!b->idle_input||!b->idle_input_bindings)return fail(s,0x123938,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -151,7 +183,11 @@ static gh_player_frame_status roulette_command7_00112318(gh_game_player_frame *s
    if(status)return fail(s,0x123938,status);s->input_started=1;}
   const gh_player_frame_status status=gh_game_player_dodge_input_00123938(b->idle_input,b->idle_input_bindings,&s->input_result);
   if(status)return fail(s,b->idle_input->frontier?b->idle_input->frontier:0x123938,status);
-  if(s->input_result){s->hurt_phase=RELEASE;return roulette_command7_00112318(s);}
+  if(s->input_result){s->hurt_phase=RELEASE;goto release_attack;}
+  if(radial){s->hurt_phase=VOICE;goto stop_voice;}
+  s->hurt_phase=FINISH;
+ }
+ if(s->hurt_phase==FINISH){
   put(p+0x674,0x3d4ccccd);sh(p+0x3ac,half(p+0x3ac)|0x800u);
  }
  return GH_PLAYER_FRAME_OK;

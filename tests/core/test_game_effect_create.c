@@ -248,6 +248,41 @@ static void test_em0a_player_hold_impact(const void *core,size_t core_size,const
  work->room=saved_room;put(player->bytes+0x2f4,saved_state);
 }
 
+static void test_r103_radial_effect(const void *core,size_t core_size,const gh_bundle *room,
+ gh_actor_model *model,gh_title_player_view *player,gh_boot_work *work)
+{
+ const uint16_t old_room=work->room;const uint32_t old_state=w(player->bytes+0x2f4);
+ const uint8_t active=player->bytes[0x1684];const uint32_t scale=w(player->bytes+0x114);
+ const gh_effect_create_request request={.bank=0,.index=0x24,.mode=0,.selector=-1,.actor=player};
+ gh_effect_create_call call={0};
+ work->room=0x102;put(player->bytes+0x2f4,0x00011900);player->bytes[0x1684]=1;
+ C(gh_effect_create_actor_sequence_in_room_0014fb48(&call,&request,scale,work)==GH_EFFECT_UNSUPPORTED);
+ work->room=0x103;player->bytes[0x1684]=0;
+ C(gh_effect_create_actor_sequence_in_room_0014fb48(&call,&request,scale,work)==GH_EFFECT_UNSUPPORTED);
+ player->bytes[0x1684]=1;
+ uint8_t *esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);gh_game_effects *effects=calloc(1,sizeof(*effects));
+ C(esp&&emitters&&effects&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,core,core_size,room));
+ gh_game_mt random;gh_game_mt_seed_0030f2b0(&random,123);const gh_game_mt original=random;
+ gh_effect_create_bindings b={.storage={.effects=effects,.esp=esp,.emitters=emitters,.esp_bytes=0x100180,.emitter_bytes=0x26060},
+   .work=work,.model=model,.random=&random};
+ const gh_effect_view table=effects->resources[0].tbl1;uint8_t *copy=malloc(table.size);C(copy);
+ memcpy(copy,table.bytes,table.size);copy[w(copy+0x24*4)+16+10*0x2f0+0x18c]^=1;
+ effects->resources[0].tbl1=(gh_effect_view){copy,table.size};
+ C(!gh_effect_create_actor_sequence_in_room_0014fb48(&call,&request,scale,work)&&
+   gh_game_effect_create_00306528(&call,&b)==GH_EFFECT_UNSUPPORTED&&call.frontier==0x3066d0&&
+   !w(emitters+0x26000)&&!memcmp(&random,&original,sizeof(random)));
+ effects->resources[0].tbl1=table;free(copy);call=(gh_effect_create_call){0};
+ C(!gh_effect_create_actor_sequence_in_room_0014fb48(&call,&request,scale,work));
+ C(!gh_game_effect_create_00306528(&call,&b)&&call.count==13);
+ put(player->bytes+0x2f4,0);
+ for(unsigned i=0;i<13;++i){
+  gh_effect_emitter_view v;C(!gh_effect_create_emitter_at(effects,i,&v));
+  C(v.initialized&&v.actor==player&&v.model==model&&gh_effect_player_attachment_emitter_is_bound(&v));
+ }
+ gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(emitters);free(esp);
+ work->room=old_room;put(player->bytes+0x2f4,old_state);player->bytes[0x1684]=active;
+}
+
 static void test_devil_player_hold_effect(const void *core,size_t core_size,const gh_bundle *room,
  gh_actor_model *model,gh_title_player_view *player,gh_boot_work *work,const void *elf,size_t elf_size,
  uint16_t room_id)
@@ -2314,6 +2349,7 @@ int main(int argc,char**argv){C(argc==3);test_r102_charge_sequence_owner();conte
  test_r103_boss_throw_effects(d,core,core_size,&c.model,&player.view,&work);
  test_em0a_player_hold_impact(core,core_size,&bundle,&c.model,&player.view,&work);
  test_r100_item_and_roulette_player_effects(core,core_size,&bundle,&c.model,&player.view,&work);
+ test_r103_radial_effect(core,core_size,&bundle,&c.model,&player.view,&work);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x100);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x101);
  test_devil_player_hold_effect(core,core_size,&bundle,&c.model,&player.view,&work,c.elf,c.elf_size,0x102);

@@ -28,6 +28,18 @@ int gh_player_command7_give_side(const gh_title_player_view *player,unsigned sid
         !word(p+0x1678+side*4)&&((unsigned)p[0x1680+side*2]|(unsigned)p[0x1681+side*2]<<8)==10;
 }
 
+/* Normal 10F1F0. The animation may already have ended before 10A438. */
+static int roulette_radial_side(const gh_title_player_view *player,unsigned side)
+{
+    const uint8_t *p=player->bytes;
+    const uint32_t state=word(p+0x2f4);
+    return player->size>0x1684&&player->original_vtable214==0x41d220&&
+        word(p+0x214)==0x41d220&&(word(p+0x2fe)&0xffffu)==0x100&&
+        ((state&0xff00ffffu)==0x1900u||!state)&&p[0x1684]==1&&
+        word(p+0x1668+side*4)==90&&word(p+0x1670+side*4)==0x1c&&
+        !word(p+0x1678+side*4)&&p[0x1680+side*2]==0x23&&p[0x1681+side*2]==1;
+}
+
 /* 10E3BC/E4 issue identical slots. PL00 1B4 only activates side zero. */
 static int evade_strike_box(const gh_title_player_view *player)
 {
@@ -62,11 +74,12 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
     const int centered_box = shape_class == 0x17;
     /* 41BB70[16h]->10A86C, the recovered 112318 command7 producer.
      * The completion frame can already have cleared the original state. */
+    const int radial=shape_class==0xe&&roulette_radial_side(player,side);
     const int command7=shape_class==0x16&&gh_player_command7_give_side(player,side);
     /* 41BB70[2] -> 10A768 sets local (0,0,.7), then 10ADC8
      * publishes a 1.8 x .8 x 1.8 box with the original yaw vector. */
     const int strike=shape_class==2&&evade_strike_box(player);
-    if (shape_class > 1 && !strike && !kick && !back_circle && !centered_box && !command7)
+    if (shape_class > 1 && !strike && !kick && !back_circle && !centered_box && !command7 && !radial)
         return stop(frontier, 0x10a608, GH_HITAREA_UNSUPPORTED);
     if (!give) return stop(frontier, 0x10a438, GH_HITAREA_ARGUMENT);
 
@@ -125,6 +138,20 @@ gh_hitarea_status gh_player_attack_hitarea_0010a438(
         gh_collision_pair_shape_offset_002bb258(&shapes[4], base_box, frontier))
         return GH_HITAREA_UNSUPPORTED;
 
+    if(radial){
+        /* 41BB70[0E] -> 10ACA0, first object at +5B0 and a zero vector. */
+        int16_t index;
+        memcpy(&index,p+0x5b4,sizeof(index));
+        uint8_t *area=give[0].bytes;
+        memcpy(area+0x46,p+0x1670+side*4,2);
+        gh_hitarea_status status=gh_hitarea_object_set_active_001fd668(&give[0],1,frontier);
+        if(status)return status;
+        status=gh_hitarea_object_set_node_scalar_001fd7b0(&give[0],index,0x40c00000u,frontier);
+        if(status)return status;
+        memcpy(area+0x4c,&power,4);
+        memset(area+0x10,0,12);
+        return GH_HITAREA_OK;
+    }
     if(command7){
         const float offset[3]={0,.9f,.5f};
         if(gh_collision_pair_shape_offset_002bb258(&shapes[1],offset,frontier))return GH_HITAREA_UNSUPPORTED;

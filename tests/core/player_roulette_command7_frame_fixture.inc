@@ -7,8 +7,9 @@ typedef struct {const uint8_t *resource;size_t bytes;unsigned effects,binds,rate
  unsigned block,ended;uint32_t last_stop;int last_effect;} command7_frame_probe;
 static gh_player_init_status command7_begin(void *opaque,const gh_player_motion_request *r,uint32_t *pc){
  command7_frame_probe *p=opaque;++p->binds;
- C(r->resource==p->resource&&r->resource_bytes==p->bytes&&r->motion_offset==w(p->resource+0x218)&&
-  r->sequence_candidate_offset==w(p->resource+0x21c)&&r->blend_frames==3&&!r->start_frame_bits&&!r->flags&&r->release_previous_sequence==1);
+ const unsigned offset=r->player->view.bytes[0x2f5]==0x19?0xc8:0x218;
+ C(r->resource==p->resource&&r->resource_bytes==p->bytes&&r->motion_offset==w(p->resource+offset)&&
+  r->sequence_candidate_offset==w(p->resource+offset+4)&&r->blend_frames==3&&!r->start_frame_bits&&!r->flags&&r->release_previous_sequence==1);
  *pc=0x2a8578;return p->block==2?GH_PLAYER_INIT_UNSUPPORTED:GH_PLAYER_INIT_OK;
 }
 static gh_player_frame_status command7_effect(void *opaque,const gh_player_frame_effect_request *r,uint32_t *pc){
@@ -169,6 +170,44 @@ static void check_command7_frame(gh_game_title_player *player,gh_actor_model *mo
   C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x112318&&
    !memcmp(snapshot,p,sizeof(snapshot))&&probe.effects==old_effects);
  }
+ /* 10F1F0 clears the target only after the charge callback. Stock is
+  * spent before binding, with no repeated debit on a provider retry. */
+ work->room=0x103;put((uint8_t*)work+0x58c,w((uint8_t*)work+0x58c)&~0x80000u);
+ probe=(command7_frame_probe){.resource=resource,.bytes=bytes,.block=1};
+ put(p+0x2f4,0x1900);put(p+0x15f4,0x20);put(p+0x640,123);p[0x648]=90;
+ put(p+0x161c,88);put(p+0x1610,0x3f800000);p[0x649]=5;
+ save.bytes[0xae]=0;for(unsigned i=0;i<6;++i)save.bytes[0xa8+i]=(uint8_t)(i+1);
+ frame=(gh_game_player_frame){.b=b,.bound=1,.stage=15,.state_entry=0x10f1f0};
+ C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x306528&&
+   w(p+0x640)==123&&p[0x648]==90&&save.bytes[0xa8]==1&&probe.last_effect==0x19);
+ probe.block=2;
+ for(unsigned retry=0;retry<2;retry++){
+  C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2a8578&&
+   !w(p+0x640)&&!p[0x648]&&!p[0x649]&&save.bytes[0xa8]==2&&save.bytes[0xac]==6&&!save.bytes[0xad]&&
+   p[0x1684]==1&&w(p+0x1680)==0x01230123&&w(p+0x1668)==90&&w(p+0x166c)==90&&
+   w(p+0x1660)==14&&w(p+0x1664)==14&&w(p+0x1670)==28&&w(p+0x1674)==28);
+ }
+ probe.block=4;
+ C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x124ec0&&
+   !probe.rates&&p[0x2f6]==1);
+ probe.block=0;
+ C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x123938&&
+   !probe.stops&&w(p+0x161c)==88&&probe.samples==1&&save.bytes[0xa8]==2);
+ gh_collision_pair_shape radial;
+ C(!gh_hitarea_node_at(give,0,&node,&radial)&&w(radial.record+0x1f4)==0x40c00000&&
+   w(give[0].bytes+0x44)==0x001c0123&&w(give[0].bytes+0x4c)==90&&
+   !w(give[0].bytes+0x10)&&!w(give[0].bytes+0x14)&&!w(give[0].bytes+0x18));
+ for(unsigned side=0;side<2;++side){
+  p[0x3ac]=(uint8_t)(1u<<side);
+  C(!gh_player_attack_hitarea_0010a438(&player->view,give,&pc));
+  put(p+0x1668+4*side,91);
+  C(gh_player_attack_hitarea_0010a438(&player->view,give,&pc)==GH_HITAREA_UNSUPPORTED&&pc==0x10a608);
+  put(p+0x1668+4*side,90);
+ }
+ put(p+0x2f4,0x01001900);
+ frame=(gh_game_player_frame){.b=b,.bound=1,.stage=15,.state_entry=0x10f1f0};
+ C(command7_checked_step(&frame,&b)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x10f1f0&&
+   save.bytes[0xa8]==2);
  C(!memcmp(&random,&init->random,sizeof(random)));
  for(unsigned i=0;i<5;++i)C(!gh_hitarea_object_set_active_001fd668(give+i,0,&pc));
  memcpy(player->view.bytes,raw,sizeof(raw));memcpy(save.bytes,saved_save,sizeof(saved_save));

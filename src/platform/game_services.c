@@ -7604,7 +7604,8 @@ static gh_player_frame_status player_frame_effect_create(void*p,const gh_player_
  const int devil_hold=r->actor==&s->title_player.view&&
    !request.bank&&request.index==0x38&&!request.mode&&request.selector==-1&&
    u32(r->actor->bytes+0x2f4)==0x00010d01u;
- if(!c->active||c->complete){e=r->sequence_scale?(devil_hold?
+ const int radial=r->actor==&s->title_player.view&&!request.bank&&request.index==0x24&&!request.mode;
+ if(!c->active||c->complete){e=r->sequence_scale?((devil_hold||radial)?
    gh_effect_create_actor_sequence_in_room_0014fb48(c,&request,r->sequence_scale,s->b.work):
    gh_effect_create_actor_sequence_0014fb48(c,&request,r->sequence_scale)):
    gh_effect_create_begin(c,&request);
