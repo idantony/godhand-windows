@@ -8250,7 +8250,8 @@ static gh_actor_motion_status advance_substate5_002130c8(gh_enemy202_move *s,uin
         r102_east_em27(work,p);
     const unsigned stamp=half(p+0x640);
     const int r101_side=r101_arena_airborne(enemy)&&!p[0x2f7]&&
-        ((dependency==0x200&&stamp==0x18)||(dependency==0x203&&stamp==0x28));
+        ((dependency==0x200&&p[0x17c3]<=1&&p[0x1650]==6&&stamp==enemy->entry.request.entry_number&&
+          registered_unarmed_em00_choice_owner(s,p))||(dependency==0x203&&stamp==0x28));
     const int em0f=r101_arena_em0f(enemy)&&!p[0x2f7];
     const int r101=r101_em00_stamp12(work->room,p)||r101_em00_stamp15(work->room,p)||
         r101_em02_stamp5(work->room,p)||r101_em03_stamp0(work->room,p)||r101_side||

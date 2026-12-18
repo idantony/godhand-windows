@@ -2008,6 +2008,35 @@ static void r101_md0_wave_counter(gh_enemy_ems *owner,gh_room_state *room,gh_gam
    }
   }
   puts("PASS R101 side arena 230F20 Give12, doubled damage and a second airborne Take");
+  /* After 259A88 the mirrored 98/9C idle yields to B0/B4. */
+  memcpy(p,saved,actor->view.size);p[0x17c3]=1;put(p+0x2f4,0x500);
+  put(p+0x5a8,0x3f800000);put(p+0x618,0x40800000);put(p+0x1734,0);put(p+0x104,0);
+  memset(actor->view.alias_f0,0,12);memcpy(p+0x16a0,(float[]){0,0,4},12);
+  turn_release_probe release={0};
+  const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
+    .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  gh_actor_motion_call idle={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&idle,m,&mb,word(r.bytes+0x98),word(r.bytes+0x9c),
+    0,10,2,1)&&!gh_actor_motion_call_step_002a8578(&idle)&&idle.complete);
+  const float *rate=enemy->b.canonical_rate;enemy->b.canonical_rate=NULL;
+  gh_game_mt expected=init->random;
+  for(unsigned bad=0;bad<3;bad++){
+   if(!bad)p[0x17c3]=2;
+   if(bad==1)p[0x2f7]=1;
+   if(bad==2)put(p+0x6ec,1);
+   gh_enemy202_move reject={.stage=10,.pending_ai_pc=0x2130c8};
+   C(gh_enemy202_move_00208be0(&reject,enemy,&player,elf,elf_bytes)&&reject.frontier==0x2130c8&&
+     !reject.substate67_motion.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+   p[0x17c3]=1;p[0x2f7]=0;put(p+0x6ec,0);
+  }
+  uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw));
+  gh_enemy202_move walk={.stage=10,.pending_ai_pc=0x2130c8};
+  for(unsigned pass=0;pass<2;pass++)
+   C(gh_enemy202_move_00208be0(&walk,enemy,&player,elf,elf_bytes)&&walk.frontier==0x157c18&&
+     word(p+0x2f4)==0x10500&&m->motion.offset==word(r.bytes+0xb0)&&m->sequence_offset==word(r.bytes+0xb4)&&
+     m->flags==2&&word(p+0x5f4)==120+draw%60&&!memcmp(&expected,&init->random,sizeof(expected)));
+  enemy->b.canonical_rate=rate;
   goto restore_wave;
  }
  for(unsigned test=0;test<8;test++){

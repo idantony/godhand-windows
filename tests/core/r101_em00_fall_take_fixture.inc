@@ -12,6 +12,7 @@ static void r101_em00_fall_take(gh_enemy_ems *owner,const gh_enemy_actor_binding
  gh_enemy_actor *enemy=live.enemy202;uint8_t *p=actor->view.bytes;
  gh_actor_motion *motion=&enemy->motion.motion;const gh_actor_motion original=*motion;
  const gh_actor_motion *owner_motion=live.model->motion_owner;
+ const gh_motion_ik_globals *old_blend=live.model->blend_globals;
  const gh_object_view r=enemy->entry.resource;
  uint8_t *saved=malloc(actor->view.size);
  C(saved&&r.file_extent>=0x1c0);memcpy(saved,p,actor->view.size);
@@ -79,6 +80,7 @@ static void r101_em00_fall_take(gh_enemy_ems *owner,const gh_enemy_actor_binding
  C(!gh_hitarea_object_clear_shapes_001fd580(&take,&present,&pc)&&
    !gh_hitarea_object_release_empty_001fe278(&take,&pc)&&!gh_hitarea_forget_actor_native(init,&player.view));
  memcpy(p,saved,actor->view.size);free(saved);*motion=original;live.model->motion_owner=owner_motion;
+ live.model->blend_globals=old_blend;
  init->continue_count=old_continues;memcpy(init->heat,old_heat,sizeof(old_heat));memcpy(b->entry.save.bytes,old_save,sizeof(old_save));
  puts("PASS R101 EM00 230F20 1B8/921 Give3E 30 -> Take23+7 -> CORE6E once, ELF living/dead exits");
 }
