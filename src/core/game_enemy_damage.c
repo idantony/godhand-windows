@@ -1044,6 +1044,23 @@ static size_t md2_getup_row(const gh_enemy_actor *enemy)
 
 static int arena_motion_sample(const gh_actor_motion *,const uint8_t *,size_t,unsigned,unsigned,unsigned);
 
+/* 257AC4 can issue any of the three get-ups. The grounded Give12
+ * and 253DE8 both see the same completed sample, even after 20B630
+ * selects 0701 and before the fall replaces the get-up. */
+int gh_enemy_r105_md2_grounded_getup(const gh_enemy_actor *enemy)
+{
+ if(!enemy||!enemy->entry.b.work||enemy->entry.b.work->room!=0x105||
+    !enemy->entry.b.init||enemy->entry.b.init->heat[0x10]||
+    !owned_reaction_invocation(enemy))return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const size_t row=md2_getup_row(enemy);
+ if(!row||!p||enemy->entry.object.view.size<0x17c4||
+    (word(p+0x16d0)&0x80e020u)||(word(p+0x16d4)&0x180040u)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+ return arena_motion_sample(m,p,row,10,2,row==0xb0c?8:0x208);
+}
+
 static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
     const gh_hitarea_object *body,const gh_title_player_view *player,unsigned rank)
 {
@@ -1059,6 +1076,7 @@ static unsigned registered_md2_ground_contact(const gh_enemy_actor *enemy,
   * Check the completed sample before the rank-two lethal-only cases. */
  if(state==0x0701&&word(p+0x2f4)==0x10701&&flags==0x218&&
     arena_motion_sample(m,p,0xabc,5,3,flags))return MD2_GROUNDED_FALL;
+ if(rank==2&&state==0x0d01&&gh_enemy_r105_md2_grounded_getup(enemy))return MD2_GETUP;
  /* 20A524 replaces the last lethal HP with zero before 20B630.
   * The rank-two roll still belongs to this second grounded Take. */
  if(rank==2){

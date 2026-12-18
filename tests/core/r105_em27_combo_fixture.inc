@@ -251,6 +251,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(md2_finish)sample=(interrupted){0x10101,11,23,12,29};
  if(md2_grab)sample=(interrupted){0x14b00,148,0,0,triangle?29:10};
  if(md2_landing)sample=(interrupted){0x10701,76,124,24,29};
+ if(md2_landing&&triangle&&!md2_heat)sample=(interrupted){0xd01,100,112,12,29};
  if(row==0xb2c)sample=(interrupted){0x11401,md2_fifth?76:100,md2_fifth?124:148,24,29};
  if(row==0x8d8)sample=(interrupted){0x11500,4,28,24,29};
  if(row==0x918)sample=(interrupted){0x11500,3,15,12,29};
@@ -1215,6 +1216,52 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!result&&word(enemy->hitareas.units[4].bytes+0x4c)==15&&
     (word(enemy->hitareas.units[4].bytes+0x44)>>16)==0x37&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   puts("PASS R105 MD2 row 930 long kick validates the sampled Give before publishing");
+  goto release_contact;
+ }
+ if(md2_landing&&triangle&&!md2_heat){
+  /* ABC ends with SEQ218. A new Give12 can arrive on the very
+   * first sample of the get-up selected by 257AC4. */
+  gh_game_init_state *init=b->entry.init;
+  const uint32_t old_score=word(enemy->entry.b.save.bytes+0x1c);
+  memcpy(enemy->entry.b.save.bytes+0x1c,&(uint16_t){1000},2);
+  init->heat[0x10]=0;put(a+0x16d0,0x04200002);
+  C(rank==2&&flags[frame]==0x218&&frame==54);
+  gh_game_mt expected=init->random;uint32_t draw;
+  gh_enemy202_move stale={.stage=8},rise={.stage=8};
+  put(a+0x17ac,hp+11);
+  C(gh_enemy202_move_00208be0(&stale,enemy,&player,elf,elfBytes)&&stale.frontier==0x24c0f0&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  put(a+0x17ac,saved_hp);
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  const size_t selected=draw&1?0xb04:0xb14;
+  int rc=gh_enemy202_move_00208be0(&rise,enemy,&player,elf,elfBytes);
+  if(rise.frontier!=0x26ef60)fprintf(stderr,"MD2 get-up pc%X state%X\n",rise.frontier,word(a+0x2f4));
+  C(rc&&rise.frontier==0x26ef60&&word(a+0x2f4)==0x10d01&&
+    m->motion.offset==word(resource->bytes+selected)&&m->sequence_offset==word(resource->bytes+selected+4)&&
+    !m->sequence_time&&(word(a+0x3ac)&0xffffu)==0x208&&!memcmp(&expected,&init->random,sizeof(expected)));
+  gh_enemy202_hit_call hit={0};
+  m->original_call.candidate_offset+=4;
+  C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!hit.phase&&
+    !memcmp(&expected,&init->random,sizeof(expected))&&(word(a+0x548)>>16)==hp);
+  m->original_call.candidate_offset-=4;
+  C(!gh_game_mt_next_0030f348(&expected,&draw));
+  rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
+  if(rc||!hit.reacted)fprintf(stderr,"MD2 take pc%X state%X phase%u draw%X\n",pc,word(a+0x2f4),hit.phase,draw);
+  C(!rc&&hit.phase==5&&hit.reacted&&word(a+0x2f4)==0x701&&word(a+0x17ac)==hp&&
+    (word(a+0x548)>>16)==hp-12&&!memcmp(&expected,&init->random,sizeof(expected)));
+  gh_enemy202_move bad={.stage=8},fall={.stage=8};
+  put(a+0x41c,0x3f800000);
+  C(gh_enemy202_move_00208be0(&bad,enemy,&player,elf,elfBytes)&&bad.frontier==0x24c0f0&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  put(a+0x41c,0);
+  C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.frontier==0x2a8608&&
+    fall.state1_phase==8&&m->motion.offset==word(resource->bytes+0xabc)&&
+    m->sequence_offset==word(resource->bytes+0xac0)&&m->original_call.blend_frames==5&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  C(gh_enemy202_move_00208be0(&fall,enemy,&player,elf,elfBytes)&&fall.frontier==0x2a8608&&
+    fall.state1_phase==8&&(word(a+0x548)>>16)==hp-12&&!memcmp(&expected,&init->random,sizeof(expected)));
+  put(enemy->entry.b.save.bytes+0x1c,old_score);
+  puts("PASS R105 MD2 get-up interrupted by a grounded kick, one roll and one debit");
   goto release_contact;
  }
  if(md2_heat){

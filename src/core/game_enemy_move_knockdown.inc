@@ -213,14 +213,16 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     if(!p[0x2f6]){
         const gh_title_player_view *source=NULL;
         /* 28FB88 clamps HP at zero but preserves the full selected
-         * power. Only the live amplified fall uses the exact HP delta. */
+         * power. A living interrupted get-up preserves the unscaled debit. */
         const uint32_t saved=word(p+0x17ac),power=word(p+0x17b4);
         const int amplified=positive_hp(p)&&
             ((power==24&&saved==half(p+0x54a)+24u)||
              ((power==24||power==12)&&gh_enemy_md2_heat_reaction(s->enemy,s->player)));
         const int lethal=!half(p+0x54a)&&power==12&&saved<=power&&
             (saved||registered_md2_zero_hp_restart(s,p));
-        return (amplified||lethal||registered_md2_stunned_fall(s,p))&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
+        const int rise=positive_hp(p)&&power==12&&saved==half(p+0x54a)+12u&&
+            saved<=half(p+0x548)&&heat_category(s)==2&&gh_enemy_r105_md2_grounded_getup(s->enemy);
+        return (amplified||lethal||rise||registered_md2_stunned_fall(s,p))&&gh_enemy_em0a_triangle_take(s->enemy,p)&&
             !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
     }
     const gh_actor_motion *motion=s->runtime.motion;

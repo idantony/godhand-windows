@@ -1973,7 +1973,9 @@ static int registered_em0a_recovery_owner(const gh_enemy202_move *s,const uint8_
     ((!s->enemy->entry.b.init->heat[0x10]&&heat_category(s)==1)||
      (positive_hp(p)&&word(p+0x17b4)==12&&word(p+0x17ac)<=half(p+0x548)&&
       (half(p+0x2f4)==0xd01||s->pending_ai_pc==0x257948)&&
-      ((s->runtime.entry->b.work->room==0x105&&word(p+0x17ac)==half(p+0x54a)+24u)||
+      ((s->runtime.entry->b.work->room==0x105&&
+        (word(p+0x17ac)==half(p+0x54a)+24u||
+         (heat_category(s)==2&&!s->enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)==half(p+0x54a)+12u)))||
        (s->runtime.entry->b.work->room==0x101&&s->runtime.entry->request.entry_number==20&&
         !s->enemy->entry.b.init->heat[0x10]&&word(p+0x17ac)==half(p+0x54a)+12u))))))return 0;
  if(word(p+0x17b4)==10||(word(p+0x17b4)==80&&
