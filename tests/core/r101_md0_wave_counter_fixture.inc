@@ -285,6 +285,38 @@ static void north_guard_retakes(gh_enemy_ems_live live,gh_boot_work *work,
  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&hit.phase==5);
  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&voice.calls==2&&
     word(p+0x548)>>16==hp&&p[0x17bf]==draw%3&&!memcmp(&init->random,&expected,sizeof(expected)));
+ /* 20DA68 still sees the saved two HP. Run both outcomes of the
+  * selector-one draw on the issued 5E0 sample, then retry the same hit. */
+ if(!md2)for(unsigned recover=0;recover<2;recover++){
+  memcpy(p,saved,actor->view.size);release=(turn_release_probe){0};
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  put(p+0x570,0xffff);put(p+0x2f4,0x10701);p[0x17c3]=0;
+  gh_actor_motion_call fall={0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&mb,word(r.bytes+0x5e0),
+    word(r.bytes+0x5e4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+  put(p+0x548,(2u<<16)|74u);put(p+0x17ac,26);put(p+0x17b4,24);
+  put(p+0x16d0,0x04201002);put(p+0x16d4,0x08000000);put(p+0x54c,0);
+  put(p+0x16e8,100);put(p+0x16ec,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);
+  p[0x17b8]=p[0x17bd]=1;p[0x17ca]=7;p[0x17cb]=0;put(p+0x3ac,4);
+  m->sequence_time=2;m->sequence_window=1;m->step_dt=1;put(p+0x41c,0x40000000);put(p+0x430,0x40400000);
+  for(unsigned seed=0;;seed++){
+   C(seed<128);gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   if((draw%6==0)==recover)break;
+  }
+  gh_enemy202_hit_call contact={0};
+  m->original_call.candidate_offset+=4;
+  const gh_game_mt prior=init->random;
+  int rejected=gh_enemy202_hit_0020a178(&contact,enemy,&player,5,&pc);
+  if(pc!=0x20a7e0)fprintf(stderr,"NORTH_FALL bad%u pc%X phase%u hp%u\n",recover,pc,contact.phase,word(p+0x548)>>16);
+  C(rejected&&pc==0x20a7e0&&contact.phase==3&&word(p+0x548)==74&&word(p+0x17ac)==2&&
+    !memcmp(&init->random,&prior,sizeof(prior)));
+  m->original_call.candidate_offset-=4;
+  C(!gh_enemy202_hit_0020a178(&contact,enemy,&player,5,&pc)&&contact.phase==5&&contact.reacted==!recover);
+  C(!gh_enemy202_hit_0020a178(&contact,enemy,&player,5,&pc)&&word(p+0x17ac)==2&&word(p+0x17b4)==12&&
+    word(p+0x548)>>16==(recover?2u:0u)&&word(p+0x2f4)==(recover?0x901u:0x10701u)&&
+    !memcmp(&init->random,&expected,sizeof(expected)));
+ }
  /* The upstairs carrier is braced before the first SEQ800 frame. A
   * failed validation after the debit must not spend another twelve HP. */
  if(md2)for(unsigned late=0;late<=1;late++){

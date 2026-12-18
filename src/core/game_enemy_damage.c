@@ -9890,8 +9890,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             behavior==0x04201002u&&gh_actor_motion_registered_arena_deflect(&fall_motion->b)&&
             registered_player_take(enemy,body,player,0x204)&&unarmed_fall(enemy,p,behavior)&&
             owned_reaction_invocation(enemy)&&arena_motion_sample(fall_motion,p,0x5e0,5,3,4);
-        const int ordinary_fall=(live_arena_fall||(dependency==0x200&&clamped_fall)||fall_finish)&&canonical_triangle&&source==player&&
-            (rank==1||rank==2||pursuit_fall||street_fall||arena_md1_fall||high_air)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
+        /* Give12 can spend the last HP of the upstairs MD1 on the
+         * active 5E0 fall. 20DA68 still uses the saved positive HP. */
+        const int north_fall=clamped_fall&&rank==5&&dependency==0x203&&
+            enemy->entry.b.work&&enemy->entry.b.work->room==0x101&&
+            !enemy->entry.request.entry_number&&!enemy->entry.request.flags&&
+            !enemy->entry.request.dependency_flags&&enemy->entry.request.appearance==1&&
+            !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_factory&&
+            !enemy->timers.room_weapon_stage&&behavior==0x04201002u&&flags==4;
+        const int ordinary_fall=(live_arena_fall||(dependency==0x200&&clamped_fall)||north_fall||fall_finish)&&canonical_triangle&&source==player&&
+            (rank==1||rank==2||pursuit_fall||street_fall||arena_md1_fall||north_fall||high_air)&&word(p+0x2f4)==0x00010701u&&p[0x17b8]==1&&
             (behavior==0x04201002u||pursuit_fall||attached_airborne||(behavior==0x24201102u&&dependency==0x200&&
               enemy->entry.b.work&&enemy->entry.b.work->room==0x105&&
               registered_default_contact_owner(enemy,p,effect)&&gh_enemy_entry_model_is_default_counter(fall_motion->b.model)))&&
