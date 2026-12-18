@@ -1,5 +1,22 @@
 # God Hand — active native source-port checkpoint
 
+## Two R103 reinforcements defeated, 2026-12-18
+
+Use .work/verification/arena-dec15. Source2974 at b98c8081 produced
+cpu2974 and gpu2974. Use milestone2974.json and the eleven windows2974
+receipts. From room-controls run arena_eight_compare.py 2976 2975.
+Keep fixture-ha2974, fixture-sx2975, gate-2976, observed-2977 and live2977.
+The independent replay matched 50,109 states and 163,555 enemy rows.
+The first held interval spans 47,988 through 48,104 and the second
+49,989 through 50,047. Track pickups at 48,129, 49,312 and 50,072.
+Stamps 9 and 8 leave at 49,320 and 50,089. The remaining fighters have
+621 HP each. PL00 has 10 HP. Continue using the controller tape.
+
+The verified device run direct2856 at 739eead5 reaches six removals,
+both arrivals and the first healing item. Keep its 56 image pairs.
+Verify an extended device replay against its own receipts before
+counting any of the later CPU events as visible.
+
 ## Six opening fighters and a pickup, 2026-12-18
 
 Use .work/verification/arena-dec15. Source2852 at 739eead5 produced

@@ -1,5 +1,22 @@
 # Replay verification
 
+## Follow hit timing across a temporary bonus
+
+Capture the bonus flag both when the enemy enters a reaction and
+when the next contact arrives. A stun animation may last longer than
+the bonus. Check the current hit packet, retained damage, saved and
+clamped HP and the active motion sample separately. Cover both mirror
+directions, a stale sequence and a retry with the same random cursor.
+Keep input updates running during clock holds. Check each contiguous
+hold separately, and match resource changes to the actual award tick.
+
+For short controller searches, pin the successful prefix and allow
+changes only after its verified hit. If different tapes repeatedly
+lead to the same lethal outcomes, vary the timing before the build-up
+to the hit. Compare the last live states and retain the logs. Identical
+observations suffice for scheduling trials. They cannot establish that
+unobserved game state matches.
+
 ## Reuse the original reaction order for simultaneous contacts
 
 One radial attack can hit a standing opponent and a defeated one in

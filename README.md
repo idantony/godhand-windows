@@ -9,13 +9,14 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**From New Game to the next pair in the R103 arena.** A Windows CPU
-replay on `739eead5` cleared R105, selected Continue in R002 and
+**From New Game through eight R103 arena defeats.** The Windows CPU
+replay on `b98c8081` cleared R105, selected Continue in R002 and
 opened the R102 gate after six defeats. In R103, six of the eight
-starting opponents left the fight and two reinforcements joined.
-A pickup restored 30 HP, leaving the player at 40 HP. The muted
-Direct3D 11 replay on `cce74bf6` covers the first four arena defeats.
-The fight continues beyond both recordings. Save/load remains untested.
+starting opponents and both reinforcements left the fight. The player
+collected two healing items and 500 in cash. Two opponents remain,
+each at 621 HP. The player has 10 HP. The muted Direct3D 11 replay
+on `739eead5` covers the first six defeats and the first healing item.
+The rest of the fight and persistent save/load remain unverified.
 [Replay scope and remaining work](docs/PROGRESS.md#opening-replay)
 
 **R101 keycard and enemy transformation.** A continuous Direct3D 11 replay
@@ -545,11 +546,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**从新游戏到 R103 擂台增援登场。** `739eead5` 的 Windows CPU 回放打通 R105，
-在 R002 选择“继续”，击败 R102 的六名对手并开门。进入 R103 后，首批八名对手
-已有六名被击败并退场，两名增援入场。主角拾取道具恢复 30 点生命，回放结束时
-剩余 40 点。`cce74bf6` 的 Direct3D 11 静音回放覆盖擂台前四名对手退场。
-这场战斗还未结束，存读档也尚未验证。
+**从新游戏到击败 R103 擂台的八名对手。** `b98c8081` 的 Windows CPU 回放
+打通 R105，在 R002 选择“继续”，击败 R102 的六名对手并开门。进入 R103 后，
+首批八人中的六人和两名增援相继退场。主角拾取两次回血道具和 500 金钱，
+结束时剩 10 点生命，场上两名对手各剩 621 点。`739eead5` 的 Direct3D 11
+静音回放覆盖擂台前六人退场和第一次回血。后续战斗和存读档仍待验证。
 [回放范围和待解决的问题](docs/PROGRESS.md#opening-replay)
 
 **R101 门卡与敌人变身。** Direct3D 11 连续回放已显示拾取门卡和两名增援
