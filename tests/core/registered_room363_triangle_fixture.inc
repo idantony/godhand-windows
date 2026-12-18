@@ -25,7 +25,7 @@ static gh_actor_motion_status room363_counter_sound(void *context,const gh_motio
  *handle=1;*pc=0;return GH_ACTOR_MOTION_OK;
 }
 
-/* Reuse the actual Square collision. Test 20D30C on a 21FD50 opening
+/* Reuse the actual Square and Triangle collisions. Test 20D30C on a 21FD50 opening
  * clip, including a suspended 274238 sound and the post-cue reset. */
 static int check_exchanged_room363_counter(gh_enemy_actor *enemy,gh_game_title_player *player,
  gh_om_object *weapon)
@@ -33,6 +33,8 @@ static int check_exchanged_room363_counter(gh_enemy_actor *enemy,gh_game_title_p
  gh_enemy_entry *entry=&enemy->entry;
  gh_game_init_state *init=entry->b.init;
  const gh_game_mt initial=init->random;
+ const int kick=death_half(enemy->hitareas.units[0].bytes+0x46)==0x12;
+ const unsigned pressure=kick?20:5;
  gh_actor_motion *motion=&enemy->motion.motion,old=*motion;
  uint8_t *a=entry->object.view.bytes,*before=malloc(entry->object.view.size);
  CHECK(before);memcpy(before,a,entry->object.view.size);
@@ -57,6 +59,11 @@ static int check_exchanged_room363_counter(gh_enemy_actor *enemy,gh_game_title_p
     CHECK(seed<1024);
     gh_game_mt_seed_0030f2b0(&init->random,seed);expected=init->random;
     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    /* Give12 takes 20D398 before the shared 20CD00 probe. */
+    if(kick){
+     if(!(draw&3))continue;
+     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+    }
     if((draw&15)==3)continue;
     CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
     if(draw&3)continue;
@@ -69,12 +76,28 @@ static int check_exchanged_room363_counter(gh_enemy_actor *enemy,gh_game_title_p
  if(pc!=0x2cba48)fprintf(stderr,"EM27 counter %u pc%X phase%u state%X MT%u/%u HP%u\n",
   status,pc,take.phase,word(a+0x2f4),init->random.index,expected.index,death_half(a+0x54a));
  CHECK(status&&pc==0x2cba48&&calls==1&&death_half(a+0x54a)==307&&word(a+0x17ac)==307&&
-   word(a+0x17b4)==4&&word(a+0x16e8)==5&&word(a+0x2f4)==0x1006900&&word(a+0x173c)==delay&&
+   word(a+0x17b4)==(kick?12:4)&&word(a+0x16e8)==pressure&&word(a+0x2f4)==0x1006900&&word(a+0x173c)==delay&&
    !memcmp(&init->random,&expected,sizeof(expected)));
+ if(kick){
+  for(unsigned bad=0;bad<3;bad++){
+   if(!bad)take.pressure_sound.program++;
+   if(bad==1)motion->original_call.candidate_offset++;
+   if(bad==2)weapon->resource.source.generation++;
+   CHECK(gh_enemy202_hit_0020a178(&take,enemy,&player->view,2,&pc)&&pc==0x274238&&calls==1&&
+     word(a+0x16e8)==pressure&&death_half(a+0x54a)==307&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(!bad)take.pressure_sound.program--;
+   if(bad==1)motion->original_call.candidate_offset--;
+   if(bad==2)weapon->resource.source.generation--;
+  }
+ }
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  CHECK(!gh_enemy202_hit_0020a178(&take,enemy,&player->view,2,&pc)&&!pc&&calls==2&&
-    take.phase==5&&!take.reacted&&a[0x17bf]==draw%3&&word(a+0x16e8)==5&&
+    take.phase==5&&!take.reacted&&a[0x17bf]==draw%3&&word(a+0x16e8)==pressure&&
     !memcmp(&init->random,&expected,sizeof(expected)));
+ if(kick){
+  init->random=initial;*motion=old;memcpy(a,before,entry->object.view.size);free(before);
+  return 0;
+ }
  /* After the timer expires the same Square deflects through 20B1E8.
   * Set the heading and advance the real 39C clip to sample 17. */
  gh_actor_motion_call guard={0};
@@ -194,6 +217,52 @@ static int check_registered_room363_contact(unsigned square_rank,const gh_enemy_
  if(kick){
   CHECK(death_half(body->bytes+0x46)==0x12&&word(body->bytes+0x4c)==12&&death_half(body->bytes+0x44)==10);
   CHECK(!check_room363_swing_counter(enemy,player,weapon,elf,elf_size));
+  CHECK(!check_exchanged_room363_counter(enemy,player,weapon));
+  /* Give12 reached 20B1B0 on the first 39C sample. Selector two
+   * skips CAC8. 274238 keeps the timer, then resumes its 7C cue. */
+  {
+   const gh_actor_motion old=*actual;const gh_game_mt saved=init->random;
+   const size_t size=enemy->entry.object.view.size;
+   uint8_t *snapshot=malloc(size);CHECK(snapshot);memcpy(snapshot,e,size);
+   gh_actor_motion_call guard={0};
+   CHECK(!gh_actor_motion_call_open_parameters_002a8578(&guard,actual,&actual->b,
+     word(resource.bytes+0x39c),word(resource.bytes+0x3a0),0,3,0,1)&&
+     !gh_actor_motion_call_step_002a8578(&guard));
+   memcpy(e+0x2f4,&(uint32_t){0x16900},4);e[0x17c3]=0;memset(e+0x104,0,4);
+   memcpy(e+0x16c4,&(uint32_t){8},4);memcpy(e+0x16d0,&(uint32_t){0x04202402},4);
+   memcpy(e+0x16d4,&(uint32_t){0x08000000},4);memcpy(e+0x173c,&(float){16},4);
+   memcpy(e+0x54a,&(uint16_t){262},2);memset(e+0x54c,0,4);memset(e+0x16e8,0,8);
+   memset(e+0x430,0,4);memcpy(e+0x444,&rate,4);memcpy(e+0x3a8,&rate,4);
+   float xyz[3],target[3];memcpy(xyz,player->view.alias_f0,12);
+   memcpy(target,enemy->entry.object.view.alias_f0,12);target[2]+=1;memcpy(player->view.alias_f0,target,12);
+   unsigned requests=0;int ended=0;
+   actual->sequence_held_weapon=&weapon->view;
+   CHECK(!gh_actor_motion_step_00157c18(actual,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
+      !ended&&actual->sequence_time==0&&death_half(e+0x3ac)==0xc0);
+   actual->sequence_held_weapon=NULL;
+   actual->b.sound=room363_counter_sound;actual->b.sound_context=&requests;
+   gh_enemy202_hit_call contact={0};
+   actual->original_call.candidate_offset+=4;
+   CHECK(gh_enemy202_hit_0020a178(&contact,enemy,&player->view,2,&pc)&&pc==0x20a178&&
+     !contact.phase&&!requests&&death_half(e+0x54a)==262&&!memcmp(&saved,&init->random,sizeof(saved)));
+   actual->original_call.candidate_offset-=4;
+   status=gh_enemy202_hit_0020a178(&contact,enemy,&player->view,2,&pc);
+   if(pc!=0x2cba48)fprintf(stderr,"armed guard status%u pc%X phase%u action%X HP%u\n",
+     status,pc,contact.phase,word(e+0x2f4),death_half(e+0x54a));
+   CHECK(status&&pc==0x2cba48&&requests==1&&word(e+0x2f4)==0x1006900&&
+     word(e+0x16e8)==20&&word(e+0x17ac)==262&&death_half(e+0x54a)==262&&word(e+0x17b4)==12&&
+     word(e+0x173c)==0x41800000&&!memcmp(&saved,&init->random,sizeof(saved)));
+   enemy->timers.room_weapon_handle++;
+   CHECK(gh_enemy202_hit_0020a178(&contact,enemy,&player->view,2,&pc)&&pc==0x274238&&
+      requests==1&&word(e+0x16e8)==20&&!memcmp(&saved,&init->random,sizeof(saved)));
+   enemy->timers.room_weapon_handle--;
+   gh_game_mt expected=saved;uint32_t reset;
+   CHECK(!gh_game_mt_next_0030f348(&expected,&reset));
+   CHECK(!gh_enemy202_hit_0020a178(&contact,enemy,&player->view,2,&pc)&&contact.phase==5&&
+     !contact.reacted&&requests==2&&word(e+0x16e8)==20&&death_half(e+0x54a)==262&&
+     e[0x17bf]==reset%3u&&!memcmp(&expected,&init->random,sizeof(expected)));
+   memcpy(player->view.alias_f0,xyz,12);memcpy(e,snapshot,size);free(snapshot);*actual=old;init->random=saved;
+  }
   /* 24E168 has finished the front timer. Seed the completed recoil
    * and let the real 258290 drop fail and retry at its ground query. */
   gh_actor_motion_call recoil={0};
