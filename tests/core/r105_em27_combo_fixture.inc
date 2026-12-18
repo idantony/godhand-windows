@@ -142,10 +142,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int mirror=(contact.counter&CASE_MIRROR)!=0;
  const int obscured=(contact.counter&CASE_OBSCURED)!=0;
  const int street_md0_guard=contact.row==0x39c&&(contact.counter&CASE_STREET);
- const unsigned rank=street_md0_guard?5u:contact.counter&CASE_RANK3?3u:contact.counter&CASE_RANK2?2u:1u;
+ const int street_heat_kick=(contact.counter&(CASE_STREET|CASE_HEAT))==(CASE_STREET|CASE_HEAT);
+ const unsigned rank=street_md0_guard||street_heat_kick?5u:contact.counter&CASE_RANK3?3u:contact.counter&CASE_RANK2?2u:1u;
  const int dim=(contact.counter&CASE_DIM)!=0,placed_entry=(contact.counter&CASE_PLACED)!=0;
- const int hot_combo=(contact.counter&CASE_HEAT)&&contact.row<0x600;
- const int md2_heat=(contact.counter&CASE_HEAT)&&!hot_combo;
+ const int hot_combo=!street_heat_kick&&(contact.counter&CASE_HEAT)&&contact.row<0x600;
+ const int md2_heat=!street_heat_kick&&(contact.counter&CASE_HEAT)&&!hot_combo;
  const int md2_fifth=(contact.counter&CASE_MD2_FIFTH)!=0;
  const int expiry=(contact.counter&CASE_EXHAUST)&&contact.row<0x800;
  const int md1_expiry=expiry&&(contact.row==0x69c||contact.row==0x6dc);
@@ -309,7 +310,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const uint32_t hp=sample.hp,action=sample.state,saved_hp=sample.prior_hp,saved_power=sample.prior_power;
  C(room->active[8]>=3&&room->active[12+2*24+0x13]==2);
  const int exchanged_guard=guard&&counter;
- const int placed=(row==0x150||placed_finish||hot_kick)&&triangle;
+ const int placed=(row==0x150||placed_finish||hot_kick||(street_heat_kick&&!md4_swing))&&triangle;
  const int md1_punch=row==0x7c4&&power==3&&rank==2;
  const unsigned stamp=md1_expiry||md1_punch?1:late_guard?6:(late_md0||late_dodge)?7:md4_swing?8:md2_fifth?5:md2_kick?3:(placed||placed_dodge)?0:guard&&triangle&&!exchanged_guard?(row==0x7c4):2;
  /* EMS physical rows are packed. The two AT0 actors use stamps 3
@@ -450,7 +451,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const gh_object_view *resource=&enemy->entry.resource;
  uint16_t flags[256];
  const int street_strike=md4_swing&&(row==0x6a4||row==0x6dc||row==0x6f4)&&street_test;
- const unsigned seq_row=row+(row==0x6b8||street_strike?8:4);
+ const unsigned seq_row=row+(row==0x6b8||street_strike||(street_heat_kick&&!md4_swing)?8:4);
  const unsigned span=test_attack_intervals(resource->bytes,resource->file_extent,row,seq_row,flags,sizeof(flags)/sizeof(*flags));
  if(span<=frame)fprintf(stderr,"R105 hit row%X sample%u span%u\n",row,frame,span);
  C(span>frame&&((turn||short_flinch)?span==11:span>14)&&span<=sizeof(flags)/sizeof(*flags));
@@ -900,6 +901,65 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    puts("PASS R105 escape counter end to flip, paid damage, one mirror draw and release retry");
   }
   printf("PASS R105 exchanged short hold 518 frame %u, live 538 and timer-zero borrow\n",frame);
+  goto release_contact;
+ }
+ if(street_heat_kick){
+  gh_game_init_state *init=b->entry.init;
+  const unsigned previous_room=b->entry.work->room,prior=row==0x6f4?2:row==0x6a4?26:74;
+  const unsigned remaining=prior>24?prior-24:0;
+  const uint8_t previous_heat=init->heat[0x10];
+  b->entry.work->room=0x101;init->heat[0x10]=1;put(pl+0x15f4,0x510);
+  put(a+0x548,(prior<<16)|74);put(a+0x2f4,0x11500);put(a+0x16c4,1);
+  put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000400);put(a+0x5b4,0);
+  put(a+0x17ac,prior==74?0:prior+24);put(a+0x17b4,prior==74?0:12);
+  memset(a+0x17b9,1,5);a[0x17b9]=!md4_swing;
+  C(flags[frame]==(row==0x69c?0x80:row==0x6a4?0x8c0:row==0x6f4?0x800:row==0x12c?0x840:0));
+  gh_game_mt expected=init->random;
+  for(unsigned fault=0;fault<4;fault++){
+   gh_enemy202_hit_call invalid={0};
+   if(!fault)m->original_call.candidate_offset+=4;
+   if(fault==1)put(pl+0x15f4,0x500);
+   if(fault==2)a[0x622]=1;
+   if(fault==3)a[0x17c3]=1;
+   C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&pc==0x20a178&&!invalid.phase&&
+     word(a+0x548)==((prior<<16)|74)&&!memcmp(&init->random,&expected,sizeof(expected)));
+   if(!fault)m->original_call.candidate_offset-=4;
+   put(pl+0x15f4,0x510);a[0x622]=0;a[0x17c3]=0;
+  }
+  gh_enemy202_hit_call hit={0};
+  int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
+  if(rc||!hit.reacted)fprintf(stderr,"R101 Heat row%X pc%X phase%u hp%u flags%X\n",
+    row,pc,hit.phase,word(a+0x548)>>16,flags[frame]);
+  C(!rc&&hit.phase==5&&hit.reacted&&word(a+0x17ac)==prior&&word(a+0x17b4)==12&&
+    word(a+0x548)==((remaining<<16)|74)&&word(a+0x2f4)==(remaining?0x101:0x701));
+  expected=init->random;
+  C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&word(a+0x548)==((remaining<<16)|74)&&
+    !memcmp(&init->random,&expected,sizeof(expected)));
+  if(md4_swing){
+   C(gh_enemy_md4_heat_debit(enemy)&&gh_enemy_md4_interrupted_sample(enemy));
+   put(a+0x17ac,remaining?prior-1:25);
+   C(!gh_enemy_md4_heat_debit(enemy)&&gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34);
+   put(a+0x17ac,prior);
+  }
+  a[0x17b0]=15;
+  C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc));
+  hit.phase=9;a[0x538]=1;init->enemies[0x538]=0;
+  C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10);
+  if(md4_swing&&remaining){
+   put(a+0x104,0);put(a+0x16d4,0x08000000);
+   turn_release_probe release={0};m->b.effect=turn_release;m->b.context=&release;
+   stamp9_6b_sound_probe cue={.pause=1};m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&cue;
+   gh_enemy202_move response={.stage=8};
+   uint32_t draw;expected=init->random;
+   C(!gh_game_mt_next_0030f348(&expected,&draw));
+   for(unsigned retry=0;retry<2;retry++){
+    rc=gh_enemy202_move_00208be0(&response,enemy,&player,elf,elfBytes);
+    C(rc&&response.frontier==0x2cba48&&response.state1_phase==8&&response.substate67_motion.complete&&
+      m->motion.offset==word(resource->bytes+0x784+8*(draw&1))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+  }
+  b->entry.work->room=previous_room;init->heat[0x10]=previous_heat;
+  printf("PASS R101 rank 5 Heat kick %X/%X HP %u to %u retained 12\n",row,seq_row,prior,remaining);
   goto release_contact;
  }
  if(street_strike){

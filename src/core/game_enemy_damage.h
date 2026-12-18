@@ -128,6 +128,7 @@ int gh_enemy_em03_opening_counter(const gh_enemy_actor *);
 int gh_enemy_em03_combo_knockdown(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em03_swing_recoil_entry(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em27_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
+int gh_enemy_md4_heat_debit(const gh_enemy_actor *);
 int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *);
 int gh_enemy_md2_heat_reaction(const gh_enemy_actor *,const gh_title_player_view *player);
 int gh_enemy_em0a_triangle_take(const gh_enemy_actor *,const uint8_t *actor);

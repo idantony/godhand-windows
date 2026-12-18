@@ -483,6 +483,7 @@ static int registered_em02_square_owner(const gh_enemy_actor *enemy,const uint8_
 static float number(const uint8_t *);
 static int registered_em03_attached_triangle(const gh_enemy_actor *,const uint8_t *);
 static int registered_em00_heat_triangle(const gh_enemy_actor *,const uint8_t *);
+static int registered_md4_heat_kick(const gh_enemy_actor *,const uint8_t *);
 enum card_sample_role { CARD_INCOMING, CARD_REACTION, CARD_COUNTER };
 static int registered_card_triangle_sample(const gh_enemy_actor *,const uint8_t *,enum card_sample_role);
 
@@ -490,6 +491,9 @@ static int registered_default_triangle_owner(const gh_enemy_actor *enemy,const u
 {
  if(effect==0x12&&enemy&&enemy->entry.request.dependency_kind==0x203&&enemy->timers.held)
     return registered_em03_attached_triangle(enemy,actor);
+ if(effect==0x12&&enemy&&enemy->entry.request.dependency_kind==0x202&&
+    enemy->entry.initialize.model.occurrence==4&&enemy->entry.b.init&&enemy->entry.b.init->heat[0x10])
+    return registered_md4_heat_kick(enemy,actor);
  if(effect==0x12&&enemy&&enemy->entry.request.dependency_kind==0x200&&
     enemy->entry.b.init&&enemy->entry.b.init->heat[0x10])
     return registered_em00_heat_triangle(enemy,actor);
@@ -1224,6 +1228,23 @@ static int unarmed_street_fall(const gh_enemy_actor *enemy,const uint8_t *p,uint
  return e->b.work&&e->b.work->room==0x101&&unarmed_fall(enemy,p,behavior);
 }
 
+/* 28FCD8 doubles HP loss for this unarmed Heat target. 28FD34
+ * clamps lethal hits. The reaction and impact still use raw Give12.
+ * Move can run after the body ledger was cleared. */
+int gh_enemy_md4_heat_debit(const gh_enemy_actor *enemy)
+{
+ if(!enemy||!enemy->entry.b.init||enemy->entry.b.init->heat[0x10]!=1||
+    enemy->entry.request.dependency_kind!=0x202||enemy->entry.request.dependency_flags||
+    enemy->entry.initialize.model.occurrence!=4||enemy->entry.object.view.size<=0x17c3)return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ if(!p||p[0x622]||!enemy->entry.b.work||enemy->entry.b.work->room!=0x101||
+    word(p+0x17b4)!=12||p[0x17c3]||p[0x2f7])return 0;
+ const unsigned prior=word(p+0x17ac),hp=half(p+0x54a);
+ if(!prior||prior>half(p+0x548))return 0;
+ return hp?(half(p+0x2f4)==0x101&&p[0x2f6]<=1&&prior==hp+24):
+    (half(p+0x2f4)==0x701&&p[0x2f6]<=1&&prior<=24);
+}
+
 int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
 {
  if(!enemy||enemy->entry.request.dependency_kind!=0x202||!enemy->entry.object.view.bytes||
@@ -1294,7 +1315,8 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
  if(unarmed_street_fall(enemy,p,0x04200002u)&&
     ((action==0x11500&&word(p+0x16d4)==0x08000400u)||
      ((action==0x101||action==0x701)&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
-      word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548))||
+      word(p+0x17b4)==12&&word(p+0x17ac)<=half(p+0x548)&&
+      (word(p+0x17ac)==half(p+0x54a)+12u||gh_enemy_md4_heat_debit(enemy)))||
      (action==0x7000&&word(p+0x16d4)==0x08000000u&&word(p+0x17b4)==12&&
       half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548)))&&
     p[0x17c3]<=1){
@@ -1306,6 +1328,31 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
  return arena_motion_sample(m,p,0x6f4,10,4,flags)||arena_motion_sample(m,p,0x6a4,10,5,flags)||
     arena_motion_sample(m,p,0x6b0,10,6,flags)||arena_motion_sample(m,p,0x6dc,10,4,flags)||
     arena_motion_sample(m,p,0x69c,10,5,flags);
+}
+
+/* A second 20A178 can interrupt either the next swing or the
+ * standing response. Authenticate the issued pair before and after
+ * 20A524 replaces the saved HP. */
+static int registered_md4_heat_kick(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ const gh_enemy_entry *entry=&enemy->entry;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ const gh_title_player_view *player=NULL;
+ if(entry->request.dependency_kind!=0x202||entry->request.dependency_flags||
+    !p||entry->object.view.bytes!=p||entry->object.view.size<=0x17c3||word(p+0x564)!=0x202||
+    p[0x622]||p[0x17b9]||p[0x17ba]!=1||p[0x17bb]!=1||p[0x17bc]!=1||p[0x17bd]!=1||p[0x17c3]||
+    !unarmed_street_fall(enemy,p,0x04200002u)||!gh_enemy_entry_model_is_default_counter(&entry->initialize.model.model)||
+    !enemy->hitareas.created[0]||gh_hitarea_object_last_hit_actor(body,&player)||
+    !registered_player_take_mode(enemy,body,player,0x202,1)||!(word(player->bytes+0x15f4)&0x10u)||
+    word(body->bytes+0x44)!=0x12000a||word(body->bytes+0x4c)!=12||
+    !gh_enemy_md4_interrupted_sample(enemy))return 0;
+ const unsigned state=word(p+0x2f4),hp=half(p+0x54a),prior=word(p+0x17ac);
+ const unsigned status=word(p+0x16d4),blend=enemy->motion.motion.blend_frames;
+ if(state==0x11500)return blend==10&&hp&&hp<=half(p+0x548)&&status==0x08000400;
+ if(state==0x10101)return blend==2&&status==0x08000000&&hp&&prior<=half(p+0x548)&&
+    word(p+0x17b4)==12&&(prior==hp+24||prior==hp);
+ return (state==0x101||state==0x701)&&(status&~0x400u)==0x08000000&&
+    (blend==2||blend==10)&&gh_enemy_md4_heat_debit(enemy);
 }
 
 /* 23D134 publishes the same zero-event flag track on either side of
@@ -3297,7 +3344,10 @@ static int em00_heat_sample(const gh_enemy_actor *enemy,const uint8_t *p,uint16_
     p[0x436]==1&&m->sequence_time==m->motion.frames-1&&number(p+0x430)==m->sequence_time&&
     (arena_motion_sample(m,p,0x18c,10,4,0x10)||arena_motion_sample(m,p,0x19c,10,5,0x10));
  const int swing=effect==0x12&&behavior==0x04200002u&&
-    word(p+0x16d4)==0x08000400u&&em00_heat_swing_sample(m,p);
+    word(p+0x16d4)==0x08000400u&&(em00_heat_swing_sample(m,p)||
+       (unarmed_street_fall(enemy,p,0x04200002u)&&!(half(p+0x3ac)&0x12cu)&&
+        (arena_motion_sample_pair(m,p,0x1ac,0x1b4,10,0,4,half(p+0x3ac))||
+         arena_motion_sample_pair(m,p,0x12c,0x134,10,0,5,half(p+0x3ac)))));
  if(!attack&&!grab&&!swing&&!finished&&word(p+0x16d4)!=0x08000000u)return 0;
  const int idle=behavior==0x04200402u&&arena_motion_sample(m,p,0x98,10,0,0);
  const unsigned hp=half(p+0x54a),prior=word(p+0x17ac);
@@ -8668,7 +8718,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * intermediate value as another incoming kick at 20A178. */
     if(!call->phase&&canonical_triangle&&dependency==0x200&&enemy->timers.room_weapon_factory&&
        word(p+0x2f4)==0x10101&&word(p+0x17ac)==half(p+0x54a))return stop(frontier,0x20a178);
-    const int heat_retake=canonical_triangle&&dependency==0x200&&body->state->heat[0x10];
+    const int heat_retake=canonical_triangle&&body->state->heat[0x10]&&
+        (dependency==0x200||(dependency==0x202&&registered_md4_heat_kick(enemy,p)));
+    const int street_heat_kick=heat_retake&&enemy->entry.b.work&&enemy->entry.b.work->room==0x101;
+    if(!call->phase&&street_heat_kick&&dependency==0x202&&word(p+0x2f4)==0x10101&&
+       word(p+0x17ac)==half(p+0x54a))return stop(frontier,0x20a178);
     const int attached=canonical_triangle&&dependency==0x203&&enemy->timers.held;
     const int finishing_swing=attached&&(word(p+0x2f4)==0x51600||word(p+0x2f4)==0x71600);
     const int combo_opening=attached&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x41600);
@@ -8700,7 +8754,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * the previous receipt once. 28FB88 clamps HP but retains raw 12. */
     const int heat_ground=heat_retake&&word(p+0x2f4)==0x10102u&&
         (call->phase<3||(!word(p+0x17ac)&&call->effect==0x12));
-    const int heat_finish=heat_retake&&word(p+0x2f4)==0x10101u&&word(p+0x17b4)==12&&
+    const int heat_finish=heat_retake&&(word(p+0x2f4)==0x10101u||
+        (street_heat_kick&&word(p+0x2f4)==0x11500))&&word(p+0x17b4)==12&&
         word(p+0x17ac)<=half(p+0x548)&&(call->phase<3?
           (half(p+0x54a)&&half(p+0x54a)<=24&&word(p+0x17ac)==half(p+0x54a)+24u):
           (!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=24&&call->effect==0x12));
@@ -8716,7 +8771,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
        (call->phase>=5&&(p[0x2f6]||call->reacted!=(word(p+0x2f4)==0x6f00u)))))
         return stop(frontier,0x20a178);
     if((heat_retake||attached)&&call->phase<5&&
-       ((rank!=2&&!combo_pressure&&!(rank==3&&attached_pressure)&&!high_ground&&!high_air&&
+       ((rank!=2&&!combo_pressure&&!(high_rank&&street_heat_kick)&&!(rank==3&&attached_pressure)&&!high_ground&&!high_air&&
          !(rank==1&&(heat_retake||finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
         (!finishing_swing&&!combo_opening&&!attached_step&&p[0x2f6]!=1&&!(heat_retake&&!word(p+0x2f4)))||
         (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
@@ -11020,9 +11075,11 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     /* 271CF8 tests the interrupted SEQ, then 271D7C/271DF4 follow
      * even if PL00 has already taken a lethal hit on this same tick. */
     const int heat_fall=call->effect==0x12&&call->reacted&&reaction==0x0701&&init->heat[0x10]&&
-        (registered_em00_heat_triangle(enemy,p)||gh_enemy_em14_triangle_contact(enemy,player)||gh_enemy_em27_triangle_take(enemy,p));
+        (registered_em00_heat_triangle(enemy,p)||registered_md4_heat_kick(enemy,p)||
+         gh_enemy_em14_triangle_contact(enemy,player)||gh_enemy_em27_triangle_take(enemy,p));
     const int heat_retake=call->effect==0x12&&call->reacted&&word(p+0x2f4)==0x0101u&&
-        init->heat[0x10]&&(registered_em00_heat_triangle(enemy,p)||gh_enemy_em27_triangle_take(enemy,p));
+        init->heat[0x10]&&(registered_em00_heat_triangle(enemy,p)||registered_md4_heat_kick(enemy,p)||
+         gh_enemy_em27_triangle_take(enemy,p));
     const int md2_heat=(call->effect==0x12||(!call->effect&&take_effect==7))&&call->reacted&&
         init->heat[0x10]&&gh_enemy_md2_heat_reaction(enemy,player);
     /* 20BB9C has already selected 02/00. 271DA8 still dispatches

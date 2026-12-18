@@ -856,11 +856,12 @@ static int unarmed_md4_reaction(const gh_enemy202_move *s,const uint8_t *p)
     /* The unarmed 202 arm of 253DE8 reaches the same 5E0 call as
      * 203. After release only the new fall can witness the transition. */
     if(!half(p+0x54a)&&half(p+0x2f4)==0x701&&p[0x2f6]<=1){
-        if(word(p+0x17ac)>12)return 0;
+        if(word(p+0x17ac)>12&&!gh_enemy_md4_heat_debit(enemy))return 0;
         if(p[0x2f6]||s->state1_phase>=7)return registered_default_fall_call(s,p);
         return (word(p+0x17ac)||half(p+0x3ac)==0x208)&&gh_enemy_md4_interrupted_sample(enemy);
     }
-    if(!positive_hp(p)||half(p+0x2f4)!=0x101||word(p+0x17ac)!=half(p+0x54a)+12u)return 0;
+    if(!positive_hp(p)||half(p+0x2f4)!=0x101||
+       (word(p+0x17ac)!=half(p+0x54a)+12u&&!gh_enemy_md4_heat_debit(enemy)))return 0;
     if(p[0x2f6]==1)return completed_registered_motion_call(s,0,2,0)&&
         (bound_recovery_row(s,0x784)||bound_recovery_row(s,0x78c));
     if(p[0x2f6]==3)return completed_registered_motion_call(s,0,2,0x40)&&bound_recovery_row(s,0x540);
