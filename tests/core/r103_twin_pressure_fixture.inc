@@ -18,6 +18,10 @@ static const struct twin_square_case {
  unsigned row,action,skill,power,points,flags,player;
  float sample;
 } twin_squares[]={
+ /* A normal-speed thrust interrupted at the first active sample.
+  * The second Give07 arrives during the resulting front recoil. */
+ {0x1b40,0x01011700,0,3,20,0x901,0x10b00,23},
+ {0x1248,0x10101,4,4,25,0,0x10b00,13},
  /* Opening punches and the two already published sidesteps. */
  {0x18c,0x11500,0,3, 0,0x800,0x10b00,9.6f},
  {0x18c,0x11500,0,3, 0,0x800,0x02010600,8.4f},
@@ -47,12 +51,14 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
  uint8_t *p=entry->object.view.bytes,*packet=enemy->hitareas.units[0].bytes;
  const unsigned row=c->row,action=c->action,power=c->power,skill=c->skill,points=c->points,flags=c->flags;
  const int rise=flags==0x208,late=power==6,guard=row==0x1b80;
- const unsigned blend=row==0x1250?2:(row==0xec||guard)?3:10;
+ const int thrust=row==0x1b40,front=row==0x1248;
+ const unsigned rank=thrust||front?3:5;
+ const unsigned blend=row==0x1250||front?2:(row==0xec||guard||thrust)?3:10;
  const float sample=row==0x18c&&stamp?8.4f:c->sample;
  gh_actor_motion_call bind={0};
  memcpy(p+0x2f4,&(uint32_t){action&~0x10000u},4);p[0x17c3]=0;
  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(r.bytes+row),
-  word(r.bytes+row+((flags&0x800)?8:4)),0,blend,row==0xec?0x40:0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  word(r.bytes+row+((flags&0x800)&&!thrust?8:4)),0,blend,row==0xec?0x40:0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
  p[0x2f6]=1;
  memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);memcpy(p+0x430,&sample,4);
  uint32_t pc=0;int ended=0;
@@ -60,8 +66,15 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
     !ended&&word(p+0x2f4)==action&&(word(p+0x3ac)&0xffffu)==flags);
  memcpy(p+0x548,&(uint32_t){594u<<16|621},4);
  memcpy(p+0x5a8,&(float){1},4);memset(p+0x17cc,0,4);memset(p+0x1740,0,4);
- memcpy(p+0x16d0,&(uint32_t){guard?0x04202402:0x04200002},4);
- memcpy(p+0x16d4,&(uint32_t){(flags&0x800)?0x08001400:0x08001000},4);
+ memcpy(p+0x16d0,&(uint32_t){thrust?0x04300002:guard?0x04202402:0x04200002},4);
+ memcpy(p+0x16d4,&(uint32_t){(flags&0x800)&&!thrust?0x08001400:0x08001000},4);
+ if(thrust||front){
+    memcpy(p+0x5fc,&(uint32_t){thrust?1:0},4);
+    memcpy(p+0x17ac,&(uint32_t){thrust?606:600},4);
+    memcpy(p+0x17b4,&(uint32_t){thrust?12:6},4);
+    memset(p+0x17ca,0,2);
+    memcpy(init->heat,(float[]){120,22,22,120},16);
+ }
  memcpy(p+0x16e8,&points,4);memset(p+0x16ec,0,4);
  memcpy(p+0x17b8,&(uint32_t){0x01020101},4);p[0x17bf]=0;p[0x17c1]=0;
  memcpy(player->bytes+0x2f4,&c->player,4);
@@ -83,11 +96,12 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
  }
  CHECK(seed<4096);gh_game_mt_seed_0030f2b0(&init->random,seed);
  /* With no guard timer, 20B140 restores HP and selects 6F00 before CD00. */
- if(guard)expected=init->random;
+ /* An active SEQ100 skips the standing counter draws entirely. */
+ if(guard||thrust)expected=init->random;
  const gh_game_mt before=init->random;
  const gh_actor_motion issued=*m;
  const int step=(c->player>>24)>=2;
- for(unsigned fault=0;fault<(step?8u:5u);fault++){
+ for(unsigned fault=0;fault<(step||thrust?8u:5u);fault++){
     gh_enemy202_hit_call bad={0};
     if(fault==0)m->original_call.release_previous=0;
     if(fault==1)entry->resource.source.generation++;
@@ -97,7 +111,7 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
     if(fault==5)player->bytes[0x2f6]=2;
     if(fault==6)player->bytes[0x2f7]=1;
     if(fault==7)player->bytes[0x5e8]=skill?0:10;
-    CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,5,&pc)&&!bad.phase&&
+    CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,rank,&pc)&&!bad.phase&&
        (word(p+0x548)>>16)==594&&word(p+0x16e8)==points&&
        !memcmp(&init->random,&before,sizeof(before)));
     memcpy(player->bytes+0x2f4,&c->player,4);
@@ -105,20 +119,28 @@ static int check_twin_swing_square(gh_enemy_actor *enemy,gh_title_player_view *p
     *m=issued;entry->resource=r;packet[0x44]=late?10:100;p[0x17c3]=0;
  }
  gh_enemy202_hit_call hit={0};
- CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&!pc&&hit.phase==5);
- const unsigned next=guard?0x6f00u:rise?(restore?0x1401u:action):0xa00u;
+ CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!pc&&hit.phase==5);
+ const unsigned next=thrust?0x101u:guard?0x6f00u:rise?(restore?0x1401u:action):0xa00u;
  if(word(p+0x2f4)!=next||memcmp(&expected,&init->random,sizeof(expected)))
     fprintf(stderr,"twin Square stamp%u row%x state%x want%x hp%u points%u rng%u want%u\n",
        stamp,row,word(p+0x2f4),next,word(p+0x548)>>16,word(p+0x16e8),init->random.index,expected.index);
+ const unsigned remaining=thrust?588u:restore?594u:590u;
  CHECK(word(p+0x2f4)==next&&
-    (word(p+0x548)>>16)==(restore?594u:590u)&&word(p+0x17ac)==594&&
-    word(p+0x17b4)==power&&word(p+0x16e8)==points+5&&
+    (word(p+0x548)>>16)==remaining&&word(p+0x17ac)==594&&
+    word(p+0x17b4)==(thrust?2*power:power)&&word(p+0x16e8)==points+5&&
     !memcmp(&expected,&init->random,sizeof(expected)));
  if(!restore){
     CHECK(gh_twin_rise_damage(p,4)&&!gh_twin_rise_damage(p,5)&&gh_twin_getup_damage(p));
     p[0x17ac]^=1;CHECK(!gh_twin_getup_damage(p));p[0x17ac]^=1;
  }
- CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&
+ const uint32_t retained_heat=word(init->heat+4);
+ if(thrust||front){
+    const int easy=!(word(entry->b.save.bytes+0x14)&0x4000000u)&&!entry->b.save.bytes[0x1f];
+    const float gauge=thrust?(easy?28.0f:26.8f):(easy?23.0f:22.8f);
+    CHECK(!memcmp(init->heat+4,&gauge,4)&&!memcmp(init->heat+8,&gauge,4));
+ }
+ CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&
+    (word(p+0x548)>>16)==remaining&&word(init->heat+4)==retained_heat&&
     word(p+0x16e8)==points+5&&!memcmp(&expected,&init->random,sizeof(expected)));
  return 0;
 }

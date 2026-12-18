@@ -6288,8 +6288,15 @@ static int twin_pressure_square(const gh_enemy_actor *enemy,const gh_hitarea_obj
            word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
            m->sequence_time>25&&arena_motion_sample_pair(m,p,0x368,0x36c,10,mirror,2,0);
     const int punch=move==0xb00u||move==0x10b00u;
+    /* The first Square can meet 230EB0 after 230EC8 latches +5FC.
+     * SEQ100 doubles Give07 before the selector-one pressure test. */
+    if(action==0x01011700u)
+        return rank==3&&move==0x10b00u&&power==3&&!skill&&!word(p+0x16ec)&&
+            word(p+0x5fc)==1&&half(p+0x3ac)==0x901u&&word(p+0x16d0)==0x04300002u&&
+            word(p+0x16d4)==0x08001000u&&!word(p+0x6ec)&&!gh_enemy_timers_weapon_kind(&enemy->timers)&&
+            gh_twin_amplified_thrust(m,p);
     if(action==0x10101u)
-        return rank==5&&punch&&first_pair&&!word(p+0x16ec)&&
+        return (rank==5||rank==3)&&punch&&first_pair&&!word(p+0x16ec)&&
            word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08001000u&&
            front_recoil_pair_flags(m,p,0x1248,half(p+0x3ac),mirror);
     /* The player can enter either lateral dodge before the second
@@ -8381,13 +8388,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u&&
         half(p+0x3ac)==0x0840u&&!word(p+0x16ec);
     const int pressured_square=effect==7&&twin_pressure_square(enemy,body,player,rank);
+    const int thrust_square=pressured_square&&word(p+0x2f4)==0x01011700u;
     if(effect==7&&rank>=3&&call->phase<5&&r103_boss_player_strike_target(enemy,p)&&
        (((word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x01016900u)&&
          ((word(p+0x16d0)&0x800u)||(int32_t)word(p+0x16ec)>0))||
         ((word(p+0x2f4)==0x11500u||word(p+0x2f4)==0x11600u||
           word(p+0x2f4)==0x10101u||word(p+0x2f4)==0x10d01u||
-          word(p+0x2f4)==0x01010a00u||word(p+0x2f4)==0x01016900u)&&p[0x17bd]==1))){
-        const unsigned power=word(body->bytes+0x4c);
+          word(p+0x2f4)==0x01010a00u||word(p+0x2f4)==0x01016900u||
+          word(p+0x2f4)==0x01011700u)&&p[0x17bd]==1))){
+        const unsigned power=word(body->bytes+0x4c)*(thrust_square?2u:1u);
         if(!pressured_square||(call->phase<3?half(p+0x54a)<=power:
             (!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+power||word(p+0x17b4)!=power)))
             return stop(frontier,0x26ecd0);
@@ -9052,12 +9061,12 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int balcony_combo=balcony_strike&&amplified_triangle&&owned_reaction_invocation(enemy)&&
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
-        const int verified_motion = balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int verified_motion = thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
         if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) ||
-            (!canonical_square&&!canonical_triangle&&!boss_amplified&&(p[0x2f4]||p[0x2f7])) || !rank)
+            (!canonical_square&&!canonical_triangle&&!boss_amplified&&!thrust_square&&(p[0x2f4]||p[0x2f7])) || !rank)
             return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__,
                 __LINE__, call, &enemy->entry, body, source, player, rank);
         /* 20A4CC adds a separate Heat gain before switching on the hit kind. */
