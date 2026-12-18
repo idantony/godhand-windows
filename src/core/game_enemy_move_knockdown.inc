@@ -423,6 +423,27 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }
 
+/* 23566C has already selected the grab SEQ before the lethal hit.
+ * Read that binding, since the attacker's rank can change before Move.
+ * Both 1B50 and 1B54 open their first contact interval at frame 26. */
+static int lethal_twin_grab_windup(const gh_enemy202_move *s,const uint8_t *p)
+{
+    const gh_actor_motion *m=s->runtime.motion;
+    const gh_object_view *r=&s->runtime.entry->resource;
+    uint16_t count,flags;
+    const uint8_t *gates=gh_twin_sample_intervals(m,p,1,&count,&flags);
+    static const uint16_t grab[]={26,30,1,0,55,66,0x10,0};
+    if(!gates||count!=2||flags||memcmp(gates,grab,sizeof(grab))||
+       r->file_extent<0x1b58||m->motion.offset!=word(r->bytes+0x1b4c)||
+       m->motion.frames!=66||p[0x436]||!(m->sequence_time>=0&&m->sequence_time<26)||
+       !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
+    const int fast=m->sequence_offset==word(r->bytes+0x1b54);
+    if(fast?!gh_twin_fast_sample(m):
+       (m->sequence_offset!=word(r->bytes+0x1b50)||m->step_dt!=1))return 0;
+    float next;
+    return gh_twin_next_cursor(m,&next)&&word(p+0x430)==bits(next);
+}
+
 /* 253EB8 XORs variant zero with the retained mirror. The two tables
  * select 253F04 (5E0, 58:2F) or 254080 (5E8, 58:30) for both twins.
  * The hit packet belongs to the transition only. Later ticks follow the
@@ -453,11 +474,11 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
     }
     if(!gh_enemy_em14_triangle_contact(s->enemy,s->player))return 0;
     if(!positive_hp(p)){
-        /* A lethal repeat during 24DD10 can preempt 268788's mode-five
-         * effect release on the tick that 16EC reaches zero. */
+        /* Death zeros 16EC in 2090C4 before 268788 releases the
+         * mode-five effect. Either 24DD10 or 23566C can still own C1. */
         if(word(p+0x16d0)==0x04200802u&&word(p+0x16d4)==0x08001000u)
             return !word(p+0x16ec)&&word(p+0x17ac)&&half(p+0x17ca)>0&&half(p+0x17ca)<=10&&
-                boss_counter_front_recoil(s,p);
+                (boss_counter_front_recoil(s,p)||lethal_twin_grab_windup(s,p));
         /* 253EC0 still reads the mirror at zero HP. */
         if((word(p+0x16d0)&~0x1000u)!=0x04200002u||word(p+0x16d4)!=0x08001000u)return 0;
         /* 20B798 restarts the fall after a published hit on 0102p1.
@@ -477,15 +498,7 @@ static int registered_em14_knockdown(const gh_enemy202_move *s,const uint8_t *p)
             return !(word(p+0x16d0)&0x1000u)&&!word(p+0x16ec)&&
                 completed_registered_motion_call(s,0,3,0x40u|flags)&&
                 gh_twin_rear_evade_sample(s->runtime.motion,p);
-        /* Both 439E08/0C dispatch 235338. A lethal hit can interrupt
-         * its 1B4C/1B50 grab before the first active SEQ1 interval.
-         * Check the same issued C1 and windup as the 7000 counter. */
-        if(!half(p+0x3ac)){
-            const unsigned rank=heat_category(s);
-            const gh_actor_motion *m=s->runtime.motion;
-            return rank&&bound_recovery_row(s,0x1b4c)&&!p[0x436]&&m->motion.frames==66&&
-                number(word(p+0x430))==m->sequence_time+1.0f&&boss_counter_interrupted_motion(s,p,rank);
-        }
+        if(!half(p+0x3ac))return heat_category(s)&&lethal_twin_grab_windup(s,p);
         return completed_registered_motion_call(s,0,10,flags)&&
             (gh_actor_motion_twin_attack_window(s->runtime.motion,p,0,0)||
              gh_actor_motion_twin_attack_window(s->runtime.motion,p,1,0));

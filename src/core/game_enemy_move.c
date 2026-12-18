@@ -13724,8 +13724,9 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
         /* 20D45C reads the completed sample at +41C. Before SEQ100
          * starts at 13, 1B24 carries 800 and 138 additionally carries
          * C0. At rank five the cursor may already have crossed 13. */
+        float next;
         if(p[0x436]||m->motion.frames!=(stamp?96:78)||m->sequence_time>=m->motion.frames-1||
-           (stamp&&rank==5&&!(m->sequence_time+m->step_dt<=95)))return 0;
+           (stamp&&rank==5&&(!gh_twin_next_cursor(m,&next)||next>95)))return 0;
         if(half(p+0x3ac))
             return !(half(p+0x3ac)&0x12cu)&&completed_interval_with_mask(m,p,count,cleared);
         /* Recovery begins after all overlapping flags have cleared. */

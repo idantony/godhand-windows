@@ -490,7 +490,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
  static const float jab_samples[]={39,33,41,39},thrust_samples[]={47,45,57,30};
  /* Keep each post-windup setup in its own four-case group. The final
   * evade strikes use Give18. The last Give12 interrupts a rear evade. */
- enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, SWEEP_PRESSURE, GRAB_WINDUP, PAIRED_STRIDE, IDLE_EVADE, SPECIAL_PRESSURE, PARTNER_RESPONSE, COMBO_END, THRUST_FAST_END, EXTRA_GROUPS };
+ enum { STEP, RECOIL, COMBO_WINDUP, COMBO_RECOVERY, COMBO_REPEAT, JAB_RECOVERY, THRUST_RECOVERY, PAIRED_SWEEP, SWEEP_RANK_DROP, TURN, TURN_ACTIVE, APPROACH, REAR_EVADE, GRAB_MISS, EVADE_STEP, EVADE_ATTACK, LETHAL_EVADE, GUARD_HIT, SPECIAL_PUNCH, GRAB_RANK_DROP, THRUST_CLAMP, SWEEP_PRESSURE, GRAB_WINDUP, PAIRED_STRIDE, IDLE_EVADE, SPECIAL_PRESSURE, PARTNER_RESPONSE, COMBO_END, THRUST_FAST_END, GRAB_LETHAL, EXTRA_GROUPS };
  const unsigned step_start=16+4*sizeof(windups)/sizeof(*windups);
  for(unsigned pass=0;pass<step_start+4*EXTRA_GROUPS;pass++){
   const unsigned trial=pass&3;
@@ -507,6 +507,8 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   if(combo_end&&(!stamp||!(trial&1)))continue;
   const int combo=windup||repeat||group==COMBO_RECOVERY||combo_end,turn=group==TURN||group==TURN_ACTIVE;
   const int moving_turn=group==TURN_ACTIVE,approach=group==APPROACH;
+  const int lethal_grab=group==GRAB_LETHAL;
+  if(lethal_grab&&(!stamp||trial!=3))continue;
   const int lethal_evade=group==LETHAL_EVADE;
   if(lethal_evade&&(trial!=1||!stamp))continue;
   const int rear=group==REAR_EVADE||lethal_evade,miss=group==GRAB_MISS;
@@ -812,23 +814,37 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    }
    CHECK(!(word(p+0x3ac)&0xffffu)&&(held_timer?m->sequence_time>1&&m->sequence_time<2:
      rear?m->sequence_time>2&&m->sequence_time<3:m->sequence_time==52));
-  }else if(special||fast_grab){
+  }else if(special||fast_grab||lethal_grab){
    /* The fast grab was issued at rank five. The simultaneous player
     * Take lowers rank before the enemy can dispatch its counter. */
    if(fast_grab)memcpy(score,&(uint16_t){4000},2);
    const unsigned pair=special?0x1b18:0x1b4c;
    const int fast=fast_grab||rank==5;
    memcpy(p+0x2f4,&(uint32_t){special?0x1500:0x4b00},4);
-   memcpy(p+0x54a,&(uint16_t){special?586:598},2);
+   memcpy(p+0x54a,&(uint16_t){lethal_grab?11:special?586:598},2);
    gh_actor_motion_call previous={0};int ended=0;
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&previous,m,&m->b,word(r.bytes+pair),
     word(r.bytes+pair+(fast?8:4)),0,10,2u*p[0x17c3],1)&&
     !gh_actor_motion_call_step_002a8578(&previous)&&previous.complete);
    p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
    if(special_pressure)memcpy(p+0x16d4,&(uint32_t){0x08001400},4);
-   memcpy(p+0x430,&(uint32_t){special_pressure?0x4157fffcu:special?0x408ffffdu:0x41bffffeu},4);
+   memcpy(p+0x430,&(uint32_t){lethal_grab?0x41b3fffeu:special_pressure?0x4157fffcu:special?0x408ffffdu:0x41bffffeu},4);
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
     !ended&&(word(p+0x3ac)&0xffffu)==(special?0x80u:0u));
+   if(lethal_grab){
+    CHECK(gh_twin_fast_sample(m)&&word(p+0x430)==0x41bffffeu&&p[0x17c3]==1);
+    gh_enemy202_hit_call hit={0};
+    p[0x16d1]|=8;memcpy(p+0x16ec,&(uint32_t){148},4);
+    const gh_game_mt before=init->random;
+    CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player.view,rank,&pc)&&!pc&&hit.reacted&&
+     word(p+0x2f4)==0x701&&!(word(p+0x548)>>16)&&word(p+0x17ac)==11&&word(p+0x17b4)==12&&
+     !memcmp(&init->random,&before,sizeof(before)));
+    /* Resume at state one after the zero-HP timer update. */
+    memset(p+0x16ec,0,4);memcpy(p+0x17ca,&(uint16_t){9},2);p[0x17b0]=14;
+    m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
+    CHECK(!em14_knockdown(enemy,&player.view,disc,elf,elf_size,&effects));
+    continue;
+   }
    if(fast)CHECK(gh_twin_fast_sample(m)&&word(p+0x430)==(special_pressure?0x416ffffcu:special?0x40bffffcu:0x41cbfffeu));
    if(fast_grab)memcpy(score,&(uint16_t){3000},2);
   }else if(grab){

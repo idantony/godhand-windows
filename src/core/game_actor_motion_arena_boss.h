@@ -150,6 +150,21 @@ static inline int gh_twin_fast_sample(const gh_actor_motion *m)
  return gh_twin_fast_span(m,m->motion.frames);
 }
 
+/* 157C18 adds the sampled delta in round-to-nearest mode, including
+ * when the caller is running Move with truncation enabled. Return the
+ * cursor before any end clamp or loop wrap. */
+static inline int gh_twin_next_cursor(const gh_actor_motion *m,float *out)
+{
+ if(!(m->sequence_time>=0&&m->sequence_time<m->motion.frames&&
+      m->step_dt>0&&m->step_dt<=m->motion.frames))return 0;
+ fenv_t env;
+ if(feholdexcept(&env))return 0;
+ if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return 0;}
+ volatile float cursor=m->sequence_time+m->step_dt;
+ *out=m->step_dt==1?(float)(int)(cursor+0.0001f):cursor;
+ return !fesetenv(&env);
+}
+
 /* 215C60 issues the rear evade with flag 40. The zero-start EC/F0
  * survives both the pressure cues and the 20D398 change to action 70. */
 static inline int gh_twin_rear_evade_sample(const gh_actor_motion *m,const uint8_t *p)
@@ -162,13 +177,8 @@ static inline int gh_twin_rear_evade_sample(const gh_actor_motion *m,const uint8
     !(m->step_dt>0&&m->step_dt<=20-m->sequence_time))return 0;
  uint32_t pair[2];memcpy(pair,m->b.resource+0xec,sizeof(pair));
  memcpy(span,interval,sizeof(span));
- /* 157C18 advances at nearest even when Move runs in chop mode. */
- fenv_t env;
- if(feholdexcept(&env))return 0;
- if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return 0;}
- volatile float cursor=m->sequence_time+m->step_dt;
- const float next=m->step_dt==1?(float)(int)(cursor+0.0001f):cursor;
- if(fesetenv(&env))return 0;
+ float next;
+ if(!gh_twin_next_cursor(m,&next))return 0;
  return span[0]==16&&span[1]==21&&span[2]==0x10&&m->motion.offset==pair[0]&&
     m->sequence_offset==pair[1]&&!memcmp(p+0x430,&next,4);
 }
@@ -390,8 +400,9 @@ static inline int gh_twin_terminal_sample(const gh_actor_motion *m,const uint8_t
  float cursor;memcpy(&cursor,p+0x430,4);
  if((m->motion.flags&1u)||p[0x436]!=1||cursor!=last||
     !(m->sequence_time>=0&&m->sequence_time<=last))return 0;
- return fast?(gh_twin_fast_sample(m)&&m->sequence_time+m->step_dt>last):
-    (m->step_dt==1&&m->sequence_time==last);
+ float next;
+ return (fast?gh_twin_fast_sample(m):(m->step_dt==1&&m->sequence_time==last))&&
+    gh_twin_next_cursor(m,&next)&&next>last;
 }
 
 /* 221758 steps the combo before 2705D8 changes the action. EM15

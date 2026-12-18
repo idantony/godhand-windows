@@ -127,10 +127,12 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
  /* The early 0101 recoil already received the second punch. Keep its
   * lethal HP until 0102p1 instead of adding an airborne contact. */
  const int first_death=lethal&&m->blend_frames==2&&m->sequence_time==2;
- const int expired=first_death&&(word(p+0x16d0)&0x800u);
+ const int fast_grab=lethal&&m->motion.offset==word(resource.bytes+0x1b4c)&&
+   m->sequence_offset==word(resource.bytes+0x1b54);
+ const int expired=(first_death||fast_grab)&&(word(p+0x16d0)&0x800u);
  gh_effect_create_bindings release=*effects;
  if(expired){
-  CHECK(!word(p+0x16ec)&&word(p+0x17ac)==1);
+  CHECK(!word(p+0x16ec)&&word(p+0x17ac)==(fast_grab?11:1));
   release.storage.actor_match=gh_effect_create_actor_match;
   release.storage.context=release.storage.effects;
   effects=&release;
@@ -183,7 +185,26 @@ static int em14_knockdown(gh_enemy_actor *enemy,gh_title_player_view *player,
    *fields[bad]^=1;
   }
  }
- if(lethal&&m->motion.offset==word(resource.bytes+0x1b4c)){
+ if(fast_grab){
+  const gh_actor_motion issued=*m;
+  CHECK(expired&&prior==11&&word(p+0x41c)==0x41b3fffeu&&word(p+0x430)==0x41bffffeu);
+  for(unsigned bad=0;bad<7;bad++){
+   gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
+   if(!bad)p[0x430]^=1;
+   if(bad==1)p[0x436]=1;
+   if(bad==2)m->step_dt=1;
+   if(bad==3)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+0x1b50);
+   if(bad==4)p[0x16ec]=1;
+   if(bad==5)p[0x17ca]=0;
+   if(bad==6)m->motion.frames++;
+   CHECK(gh_enemy202_move_00208be0(&probe,enemy,player,elf,elf_size)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     probe.frontier==0x24c0f0&&!probe.state1_phase&&!probe.substate67_motion.active&&
+     !memcmp(&saved,&init->random,sizeof(saved)));
+   *m=issued;
+   if(!bad)p[0x430]^=1;
+   p[0x436]=0;p[0x16ec]=0;p[0x17ca]=9;
+  }
+ }else if(lethal&&m->motion.offset==word(resource.bytes+0x1b4c)){
   CHECK(prior==9&&m->sequence_time==15&&word(p+0x430)==0x41800000u);
   for(unsigned bad=0;bad<3;++bad){
    gh_enemy202_move probe={.stage=8,.player_aux_698_known=1};
