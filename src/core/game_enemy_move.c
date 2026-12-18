@@ -3362,6 +3362,8 @@ static int registered_em27_default_placement(const gh_enemy202_move *s,const uin
 {
     if(!s->enemy||!s->runtime.entry||!s->runtime.motion||s->runtime.motion!=&s->enemy->motion.motion||
        !registered_em27_resource_owner(s,p)||p[0x2f7]>((s->pending_ai_pc==0x213ea8||
+       (s->pending_ai_pc==0x2147d0&&s->runtime.entry->b.work&&
+        s->runtime.entry->b.work->room==0x101&&gh_enemy_entry_has_exchange_item(s->runtime.entry))||
        s->pending_ai_pc==0x214de0||s->pending_ai_pc==0x23afd8)?1u:0u)||
        word(p+0x6ec)||gh_enemy_timers_held_weapon(&s->enemy->timers)||
        gh_enemy_timers_room_weapon(&s->enemy->timers))return 0;
@@ -3404,6 +3406,12 @@ static int exchanged_stride_return(const gh_enemy202_move *s,const uint8_t *p)
              (stage==203&&stride_wrapped(s->runtime.motion,p,70))||
              (stage==207&&!p[0x2f7]&&number(word(p+0x618))>9.0f));
     case 0x2147d0:
+        /* 214D10 asks 262AA8 on each eligible sample, before
+         * the sidestep wraps and 2705D8 can clear the action. */
+        if(stage==109&&half(p+0x2f4)==0x900&&p[0x2f6]==1&&p[0x2f7]<=1&&
+           registered_north_exchange(s,p)&&s->runtime.motion->motion.frames==83)
+            return bound_recovery_row(s,gh_enemy_sidestep_row(0x227,p[0x2f7]^p[0x17c3],0))&&
+                completed_interval_sample(s->runtime.motion,p,0);
         if(!stride_wrapped(s->runtime.motion,p,83))return 0;
         if(!action)return stage==109&&(bound_recovery_row(s,0xcc)||bound_recovery_row(s,0xd4));
         return stage==106&&half(p+0x2f4)==0x900&&p[0x2f6]==1&&p[0x2f7]<=1&&
@@ -7023,7 +7031,8 @@ static gh_actor_motion_status advance_substate9_002147d0(gh_enemy202_move *s,uin
     uint32_t pc=0;
     const uint32_t dependency=word(p+0x564);
     const int em27=r105_exchanged_enemy(work,p)||r101_scenery_enemy(work,p)||
-        r101_gate_exchanged_enemy(work,p)||r102_east_em27(work,p)||r101_arena_em27(work,p)||r103_balcony_movement(s,p);
+        r101_gate_exchanged_enemy(work,p)||r102_east_em27(work,p)||r101_arena_em27(work,p)||r103_balcony_movement(s,p)||
+        (half(p+0x2f4)==0x900&&p[0x2f6]<=1&&registered_north_exchange(s,p));
     const int boss=r103_arena_boss(&enemy->entry);
     const int em0f=r101_arena_em0f(enemy);
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room);

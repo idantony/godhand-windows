@@ -447,6 +447,45 @@ static void check_em27_default_entry(gh_enemy_ems *owner,gh_room_state *room,gh_
    }
   }
   put(score,old_score);init->random=expected;enemy->b.canonical_rate=saved_rate;
+  /* 2147D0 chooses CC or D4 once, then 214D10 can ask for
+   * an attack while the 83-frame sidestep is still in motion. */
+  for(unsigned variant=0;variant<2;variant++){
+   const unsigned side_row=(variant^mirror)?0xd4:0xcc;
+   const unsigned state=0x900u|(variant<<24);
+   memcpy(p,saved,actor->view.size);*m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};
+   put(p+0x2f4,state);p[0x17c3]=(uint8_t)mirror;put(p+0x618,0x42600000);
+   put(p+0x5a8,0x3f800000);put(p+0x104,0);memset(actor->view.alias_f0,0,12);
+   put(p+0x16d0,0x04000002);put(p+0x16d4,0x08000000);put(p+0x16d8,0);
+   const uint32_t drop=word(p+0x560);
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2147d0};
+   put(p+0x560,0x3e3);
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&
+     move.frontier==0x2147d0&&!move.substate67_stage&&word(p+0x2f4)==state&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+   put(p+0x560,drop);
+   enemy->b.canonical_rate=NULL;
+   for(unsigned pass=0;pass<2;pass++){
+    C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&
+      move.frontier==0x157c18&&move.reaction_resource_offset==side_row&&
+      word(p+0x2f4)==(state|0x10000)&&m->motion.offset==word(r.bytes+side_row)&&
+      m->sequence_offset==word(r.bytes+side_row+4)&&m->motion.frames==83&&
+      m->original_call.complete&&m->original_call.blend_frames==10&&
+      m->original_call.release_previous&&m->flags==2*mirror&&!memcmp(&expected,&init->random,sizeof(expected)));
+   }
+   enemy->b.canonical_rate=saved_rate;
+   put(p+0x444,0x3f800000);put(p+0x3a8,0x3f800000);put(p+0x430,0);
+   int wrapped=0;
+   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&wrapped,&pc)&&!wrapped);
+   put(p+0x16c0,0x41200000);put(p+0x1734,0);put(p+0x760,0);
+   move=(gh_enemy202_move){.stage=10,.pending_ai_pc=0x2147d0,.substate67_stage=109};
+   p[0x2f7]^=1;
+   C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&
+     move.frontier==0x262aa8&&move.substate67_stage==109&&!memcmp(&expected,&init->random,sizeof(expected)));
+   p[0x2f7]^=1;
+   gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+   C(move.frontier!=0x262aa8&&word(p+0x2f4)==0x1300&&
+     word(p+0x560)==drop&&!memcmp(&expected,&init->random,sizeof(expected)));
+  }
   /* 214184 clears 0700 after the last B8 sample. 2141EC can
    * immediately ask again at distance > 3 using the same call. */
   put(p+0x2f4,0x01000700);put(p+0x618,0x4175facb);put(p+0x16c0,0);put(p+0x1734,0);
