@@ -3768,7 +3768,10 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
  const int released=released_street_weapon(enemy);
  const int arena_md1=gh_actor_motion_registered_arena_deflect(&m->b);
  const int md1_ground=e->request.dependency_kind==0x203&&word(p+0x16d0)==0x04200002u&&
-    (!word(p+0x17ac)||released||(e->b.work&&(e->b.work->room==0x102||arena_md1)&&
+    (!word(p+0x17ac)||released||(e->b.work&&(e->b.work->room==0x102||
+      /* The R105 placed MD1 can finish pursuit before 25EDF4.
+       * Both 380 and 388 retain the pre-lethal HP until 20A524. */
+      e->b.work->room==0x105||arena_md1)&&
       unarmed_fall(enemy,p,0x04200002u)))&&half(p+0x3ac)==0x208;
  const int md0_ground=md0&&half(p+0x3ac)==0x208&&
     (unarmed_street_fall(enemy,p,0x04200002u)||delayed_unarmed_pursuit(enemy,p,0x24200002u));

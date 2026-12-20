@@ -96,7 +96,8 @@ static void check_ground_retake_behavior(gh_enemy_actor *enemy,gh_title_player_v
     !memcmp(&expected,&init->random,sizeof(expected)));
   enemy->entry.b.work->room=0x101;
  }
- if(street||(md1&&enemy->entry.b.work->room==0x102)){
+ if(street||(md1&&(enemy->entry.b.work->room==0x102||
+    (enemy->entry.b.work->room==0x105&&prior&&!turned)))){
   /* A dangling attachment cannot authorize an unarmed retry. */
   put(a+0x708,1);
   C(gh_enemy202_hit_0020a178(&landed,enemy,player,rank,&pc)&&pc==0x20a178&&!landed.phase&&
@@ -2309,6 +2310,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    C(ended&&landed.frontier==0x26ef60&&word(a+0x2f4)==0x102&&init->enemies[0x53e]==5&&
       !landed.pending_transform_resource&&!memcmp(&expected,&init->random,sizeof(expected)));
    check_r105_ground_retake(enemy,&player,rank,0x5e0,34,0,4,&expected);
+   check_ground_retake_behavior(enemy,&player,2,0x380,17,0,2,&expected,0);
+   check_ground_retake_behavior(enemy,&player,2,0x388,17,0,2,&expected,0);
    check_r105_ground_retake(enemy,&player,rank,0x380,13,0,4,&expected);
    check_r105_ground_retake(enemy,&player,rank,0x388,13,0,4,&expected);
    check_r105_ground_retake(enemy,&player,3,0x380,16,0,0,&expected);
