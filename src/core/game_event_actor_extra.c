@@ -365,9 +365,20 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
                 return GH_EVENT_CALLEE;
         }
     }
+    /* Original REL2820/2830, reached by these authored EV2A rows. */
+    if(request->data&&request->data->components&&request->info&&
+       request->data->components->event_no==0x2a&&!request->info[4]){
+        if(request->actor_index==5&&request->source_kind==0x21c){
+            put(request->work+0x34,0x21c);p[0x2fa0]=1;request->work[0x24]|=8;
+        }
+        if(request->actor_index==6&&request->source_kind==0x366)
+            put(p+0x250,word(p+0x250)|0x40000u);
+    }
     if (request->source_kind == 0x650) p[0x2b5] = (uint8_t)-10;
     if (request->packed_resource || request->source_kind == 0x61a || request->source_kind == 0x630 || request->source_kind == 0x631 ||
         request->source_kind == 0x634 || request->source_kind == 0x639) p[0x4d8] = 1;
+    if(request->source_kind==0x63b&&request->data&&request->data->components&&request->info&&
+       gh_event_actor_authored_03_09_10(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]))p[0x4d8]=1;
     static const uint8_t one_body_meshes[][9] = {"HD_01", "z_hana", "z_hana_m"};
     if (request->packed_resource || request->source_kind == 0x61a) {
         /* 2B83B8 sets one-body and hides the same three child meshes. */
@@ -548,7 +559,7 @@ static gh_game_event_status extra_el05(gh_event_actor_extra *s,
     if (!b->roster || !b->creation || request->data != b->creation->bindings.data ||
         request->actor_index >= b->roster->capacity || request->actor_index >= request->data->actor_count)
         return GH_EVENT_ARGUMENT;
-    if (request->data->components->event_no != 2 || request->actor_index != 3)
+    if (!gh_event_actor_el05_jacket(request->data->components->event_no,request->actor_index))
         return GH_EVENT_UNSUPPORTED;
     gh_event_actor_factory *actor = &b->roster->rows[request->actor_index];
     if (!handle || handle != actor->handle || b->creation->actor_handles[request->actor_index] != handle ||
@@ -648,7 +659,17 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
         gh_event_actor_ev08_el5b(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
     const int ev2c_prop=request->data&&request->data->components&&request->info&&
         gh_event_actor_ev2c_prop(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
-    if (request->packed_resource || ev08_actor || ev2c_prop)
+    const int authored=request->data&&request->data->components&&request->info&&
+        gh_event_actor_authored_03_09_10(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
+    if(authored){
+        if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
+        if(request->source_kind==0x611||request->source_kind==0x612)return attach_el_pair(s,request,handle,original_success,frontier);
+        if(request->source_kind==0x668||request->source_kind==0x656||request->source_kind==0x63b||request->source_kind==0x460)
+            return extra_standalone(s,request,handle,original_success,frontier);
+    }
+    const int ev2a_prop=request->data&&request->data->components&&request->info&&
+        gh_event_actor_ev2a_prop(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
+    if (request->packed_resource || ev08_actor || ev2c_prop || ev2a_prop)
         return extra_standalone(s, request, handle, original_success, frontier);
     if (request->source_kind == 0x630 || request->source_kind == 0x631 ||
         request->source_kind == 0x634 || request->source_kind == 0x639 ||

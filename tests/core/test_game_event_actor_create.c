@@ -745,14 +745,18 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
  puts("PASS actual EV2C R204 entry: original playStart/resource/cuts,6 actors from real205/A2pack occurrences+58/B7props,12 preallocation negatives,complete Create/Extra/first3ActorPlay,normal actor/resource/work release; no event audio/effect/camera claim");
 }
 
+#include "r203_ev2a_fixture.inc"
+#include "r202_authored_actors_fixture.inc"
+
 int main(int argc, char **argv) {
-    CHECK(argc == 2 || (argc == 3 && !strcmp(argv[2], "--ev02")));
-    const int ev02 = argc == 3;
+    CHECK(argc == 2 || (argc == 3 && (!strcmp(argv[2], "--ev02")||!strcmp(argv[2],"--events"))));
+    const int ev02 = argc == 3&&!strcmp(argv[2],"--ev02");
     gh_disc *disc = NULL;
     CHECK(gh_disc_open(argv[1], &disc) == GH_DISC_OK);
     const size_t elf_bytes = (size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf = malloc(elf_bytes);
     CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, elf_bytes) == GH_DISC_OK);
+    if(argc==3&&!strcmp(argv[2],"--events")){check_03_09_10_rosters(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
     gh_game_event event = {0};
     CHECK(gh_game_event_from_elf(&event, elf, elf_bytes) == GH_EVENT_OK);
     event.fields.data_number = 1;
@@ -965,6 +969,7 @@ int main(int argc, char **argv) {
     CHECK(gh_game_player_child_attach_00100ed8(&attachment, &child, &parent, &parent_model,
         17, bindings.save) == GH_PLAYER_OK);
     CHECK(attachment.attached && parent_model.external_borrowers == 1);
+    check_r203_ev2a(disc,elf,elf_bytes);
     put_word(child.object.view.bytes + 0x250, 0x8002);
     put_word(child.object.view.bytes + 0x2f0, 0x20);
     gh_event_weapon_slot weapon = {0};

@@ -166,13 +166,18 @@ static void test_ev04_light(gh_disc *disc, gh_heap *heap, gh_dvd_jobs *dvd,
 }
 
 
+#include "r203_event_tracks_fixture.inc"
+#include "r202_event_tracks_fixture.inc"
+
 int main(int argc, char **argv) {
-    CHECK(argc == 2);
+    CHECK(argc==2||(argc==3&&!strcmp(argv[2],"--events")));
     gh_disc *disc = NULL;
     CHECK(gh_disc_open(argv[1], &disc) == GH_DISC_OK);
     const size_t elf_bytes = (size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf = malloc(elf_bytes);
     CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, elf_bytes) == GH_DISC_OK);
+    if(argc==3){check_03_09_10_event_tracks(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
+    check_r203_r205_event_tracks(disc,elf,elf_bytes);
     gh_game_event event = {0};
     CHECK(gh_game_event_from_elf(&event, elf, elf_bytes) == GH_EVENT_OK);
     gh_game_event_config config = {0};

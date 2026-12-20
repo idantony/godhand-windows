@@ -109,7 +109,11 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
         gh_event_actor_ev08_el5b(request->data->components->event_no,request->actor_index,source,request->info[4]);
     const int ev2c_prop=request->info&&request->data&&request->data->components&&
         gh_event_actor_ev2c_prop(request->data->components->event_no,request->actor_index,source,request->info[4]);
-    if ((!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop &&
+    const int ev2a_prop=request->info&&request->data&&request->data->components&&
+        gh_event_actor_ev2a_prop(request->data->components->event_no,request->actor_index,source,request->info[4]);
+    const int authored=request->info&&request->data&&request->data->components&&
+        gh_event_actor_authored_03_09_10(request->data->components->event_no,request->actor_index,source,request->info[4]);
+    if ((!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop && !ev2a_prop && !authored &&
         (source < 0x600 || source > 0x602) && (source < 0x60a || source > 0x60d) &&
         (source < 0x605 || source > 0x607) && source != 0x630 && source != 0x631 && source != 0x634 && source != 0x639 &&
         source != 0x641 && source != 0x642 && source != 0x646 && source != 0x647 &&
@@ -143,7 +147,7 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
         memcpy(p + 0x2fe, &kind, sizeof(kind));
         memcpy(p + 0x300, &kind, sizeof(kind));
         const uint32_t category = kind == 0x253 || packed_enemy ? 0x40000000 :
-            kind == 0x367 || ev1b_prop || ev2c_prop ? 0x20000000 : 0x800000;
+            kind == 0x367 || ev1b_prop || ev2c_prop || ev2a_prop || (authored&&source==0x460) ? 0x20000000 : 0x800000;
         put(p + 0x2d0, category);
         s->stage = 1;
     }
@@ -242,7 +246,7 @@ gh_game_event_status gh_event_actor_factory_initialize_model(gh_event_actor_fact
             request->source_kind == 0x600 || request->source_kind == 0x605 ||
             s->kind == 0x60a || s->kind == 0x610 || s->kind == 0x615 || s->kind == 0x620 ||
             s->kind == 0x625 || s->kind == 0x6f4 ||
-            s->kind == 0x630 || s->kind == 0x631 || s->kind == 0x634 || s->kind == 0x639 || s->kind == 0x641 || s->kind == 0x646;
+            s->kind == 0x630 || s->kind == 0x631 || s->kind == 0x634 || s->kind == 0x639 || s->kind==0x63b || s->kind == 0x641 || s->kind == 0x646;
         const unsigned profile = s->kind == 0x640 ? 2 : full_body ? 3 : 0;
         put(p + 0x4dc, profile);
         if (profile) {

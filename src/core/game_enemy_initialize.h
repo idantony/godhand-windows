@@ -10,7 +10,7 @@ extern "C" {
 typedef struct {uint32_t object_kind,position_xyz[3],yaw_bits,flags,dependency_kind,dependency_flags;uint8_t appearance,entry_number;} gh_enemy_request;
 typedef struct {
  gh_enemy_model model;const gh_title_player_view *root;gh_enemy_request request;uint32_t stage,frontier;
- gh_game_effects *effects;gh_effect_view effect_bank;
+ gh_game_effects *effects;gh_effect_view effect_bank,second_effect_bank;
  /* Original virtual-entry a2, retained without truncating a native pointer. */
  const gh_title_player_view *entry_parent;
 } gh_enemy_initialize;

@@ -26,9 +26,9 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     * the +98 rest pair, 229 selects the +648 pair. */
    switch(word(p,0x564)){
    case 0x202:case 0x229:first=0x648;break;
-   case 0x20a:first=0x828;break; /* 42D4C0[20A-202] -> 203778 */
-   case 0x21a:first=0x10a8;break;
-   case 0x205:case 0x206:first=0x1560;break; /* 203818 */
+   case 0x20a:case 0x20b:first=0x828;break; /* 42D4C0[20A-202] -> 203778 */
+   case 0x21a:case 0x21c:first=0x10a8;break;
+   case 0x205:case 0x206:case 0x208:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
    }
    /* 20394C indexes the runtime dependency, then 203A20 sets detail 1.
@@ -37,9 +37,14 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     first=word(p,0x564)==0x21a?0x1418:0x40c;
     detail=1;
    }else if(e->request.appearance==2)first=0x41c;
+   if(e->request.appearance==12){
+    /* 203E6C: retain the dependency motion and authored airborne offset. */
+    put(p,0x6d0,e->request.dependency_kind==0x208?0x4009db23:0xc01e147b);
+    put(p,0x6d4,0x40900000);put(p,0x6d8,0xc1200000);put(p,0x6e0,0);detail=1;
+   }
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);
-   substate=e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
+   substate=e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
@@ -98,7 +103,8 @@ gh_actor_motion_status gh_enemy_motion_initial_step_00204abc(gh_enemy_motion*s,f
  if(s->stage==2){gh_actor_motion_status status=gh_actor_motion_step_00157c18(&s->motion,rate,policy,ended,&s->frontier);if(status)return status;s->initial_ended=*ended;s->stage=3;}
  *ended=s->initial_ended;
  if(s->stage==3){if(word(p,0x1644)&0x80000){
-   if(!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)){
+   if(!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&
+      !gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room)){
     s->frontier=0x204ae8;return GH_ACTOR_MOTION_UNSUPPORTED;
    }
    gh_enemy_start_action_00272570(p);

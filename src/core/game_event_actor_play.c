@@ -109,8 +109,7 @@ static gh_game_event_status hide_inactive(const gh_event_actor_extra *extra, siz
     const int event=extra->bindings.creation->bindings.data->components->event_no;
     if ((associated == 0x253 || associated == 0x257) && (event==4||event==7))
         return ev04_accessory_visibility(extra, actor, associated, 0, 0);
-    if (associated == 0x102 && actor == 3 &&
-        extra->bindings.creation->bindings.data->components->event_no == 2) return GH_EVENT_OK;
+    if (associated == 0x102 && gh_event_actor_el05_jacket(event,actor)) return GH_EVENT_OK;
     if (associated == 0x101 && actor == 0) {
         if (extra->weapon) {
             const gh_title_player_view *weapon = extra->weapon->weapon;
@@ -176,7 +175,7 @@ static gh_game_event_status activate_related(gh_event_actor_play *s, gh_actor_mo
         return GH_EVENT_OK;
     }
     const int el00 = associated == 0x101 && s->row == 0;
-    const int el05 = associated == 0x102 && s->row == 3 && data->components->event_no == 2;
+    const int el05 = associated == 0x102 && gh_event_actor_el05_jacket(data->components->event_no,s->row);
     if (!el00 && !el05) return fail(s, frontier, 0x3810, 1, GH_EVENT_UNSUPPORTED);
 
     unsigned bit = 0;

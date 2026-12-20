@@ -1,4 +1,5 @@
 #include "game_event_side_play.h"
+#include "game_event_authored_tracks.h"
 #include "game_event_light_filter.h"
 #include "game_message_step.h"
 
@@ -39,9 +40,12 @@ static gh_game_event_status get_component(const gh_event_data_prefix *data, unsi
          (index == 0 || index == 5 || index == 9 || index == 10)) ||
         ((data->components->event_no == 4 || data->components->event_no == 5 || data->components->event_no == 6 || data->components->event_no == 7 ||
           data->components->event_no == 8 || data->components->event_no == 0x1a ||
-          data->components->event_no == 0x1b || data->components->event_no == 0x2c) &&
+          data->components->event_no == 0x1b || data->components->event_no == 0x1e ||
+          data->components->event_no == 0x2a || data->components->event_no == 0x2c) &&
          (index == 0 || index == 1 || index == 5 || index == 9 || index == 10)))
         return GH_EVENT_OK;
+    if(gh_event_authored_camera_count(data->components->event_no)==data->camera_count&&
+       (index==0||index==1||index==5||index==9||index==10))return GH_EVENT_OK;
     return GH_EVENT_UNSUPPORTED;
 }
 
@@ -67,7 +71,9 @@ static gh_game_event_status scroll_light_track(const gh_event_data_prefix *data,
     if (status) return status;
     if (word(component->bytes + 0x10) || word(component->bytes + 0x14) != track->count)
         return GH_EVENT_UNSUPPORTED;
-    if (data->components->event_no == 1 || data->components->event_no == 0x1b || data->components->event_no == 0x2c)
+    if(gh_event_authored_camera_count(data->components->event_no))
+        return gh_event_authored_track_domain(data->components->event_no,data->camera_count,5,track)?GH_EVENT_OK:GH_EVENT_UNSUPPORTED;
+    if (data->components->event_no == 1 || data->components->event_no == 0x1b || data->components->event_no == 0x2a || data->components->event_no == 0x2c)
         return !track->records && !track->count ? GH_EVENT_OK : GH_EVENT_UNSUPPORTED;
     const unsigned event = data->components->event_no;
     const unsigned keys = (event == 0x1a || event == 8) ? 1 : event == 4 ? 9 : event == 6 ? 11 : event == 7 ? 18 : 2;
@@ -84,7 +90,7 @@ static gh_game_event_status scroll_light_track(const gh_event_data_prefix *data,
     for (unsigned i = 0; i < track->count; ++i) {
         const uint8_t *row = track->records + i * track->stride;
         const unsigned cut = (event == 0x1a || event == 8) ? 0 : event == 4 ? row[3] : event == 5 ? ev05_cuts[i] :
-            event == 6 ? ev06_cuts[i] : event == 7 ? ev07_cuts[i] : 26u + i;
+            event == 6 ? ev06_cuts[i] : event == 7 ? ev07_cuts[i] : event == 0x1e ? i : 26u + i;
         const unsigned frame = half(row + 6);
         uint16_t length;
         if (word(row) != (cut << 24 | 0xffffu) || half(row + 4) ||
@@ -377,9 +383,11 @@ static gh_game_event_status scroll_layer_track(const gh_event_data_prefix *data,
     if (status) return status;
     if (word(component->bytes + 0x10) || word(component->bytes + 0x14) != track->count)
         return GH_EVENT_ARGUMENT;
+    if(gh_event_authored_camera_count(data->components->event_no))
+        return gh_event_authored_track_domain(data->components->event_no,data->camera_count,10,track)?GH_EVENT_OK:GH_EVENT_UNSUPPORTED;
     if (!track->records) return track->count ? GH_EVENT_ARGUMENT : GH_EVENT_OK;
     const unsigned event=data->components->event_no;
-    if ((event != 4 && (event != 5 || track->count != 1) && (event != 6 || track->count != 5) && (event != 7 || track->count != 2) && (event != 8 || track->count != 1)) || !track->count || track->stride != 0x28 ||
+    if ((event != 4 && (event != 5 || track->count != 1) && (event != 6 || track->count != 5) && (event != 7 || track->count != 2) && (event != 8 || track->count != 1) && (event != 0x2a || track->count != 1)) || !track->count || track->stride != 0x28 ||
         track->bytes != track->count * track->stride) return GH_EVENT_UNSUPPORTED;
     return GH_EVENT_OK;
 }
@@ -406,7 +414,7 @@ gh_game_event_status gh_event_scr_layer_init_00008948(const gh_event_data_prefix
         /* BA70 maps anonymous camera keys to owner -1. The EV04 keys all
          * start at frame zero of the first camera lane. */
         if (half(row) != UINT16_MAX || row[2] || row[3] >= data->camera_count ||
-            word(row + 4)) return GH_EVENT_UNSUPPORTED;
+            half(row+4)||(!gh_event_authored_camera_count(data->components->event_no)&&half(row+6))) return GH_EVENT_UNSUPPORTED;
         if (row[3] == 0) initial = row + 8;
     }
     *relative = 0;
@@ -461,7 +469,7 @@ gh_game_event_status gh_event_scr_layer_move_00008a40(const gh_event_data_prefix
             const uint8_t *row = track.records + i * track.stride;
             const int cut = row[3];
             if (cut > camera_cut || cut < selected_cut ||
-                (cut == camera_cut && !lane && frame < 0.0f)) continue;
+                (cut == camera_cut && !lane && frame < (float)(int16_t)half(row+6))) continue;
             selected_cut = cut;
             source = row + 8;
         }

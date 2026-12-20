@@ -44,6 +44,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   static const uint16_t hp205[]={111,148,185,222,259,296,333,370};
   static const uint16_t hp206[]={373,500,622,747,871,996,1120,1245};
   const int em06=r200&&runtime_dependency==0x206;
+  const int em06_boss=r200&&(runtime_dependency==0x208||runtime_dependency==0x20b||runtime_dependency==0x21c);
   const uint16_t *hp=hp200;
   if(devil)hp=hp220;
   else if(exchange)hp=hp227;
@@ -52,6 +53,9 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   else if(e->request.dependency_kind==0x20a||r200_heavy)hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
   uint32_t value=r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
+  /* Original203108/20312C/203150 are fixed elite values, with no Heat bonus. */
+  if(em06_boss)value=level==4?(runtime_dependency==0x208?1050u:runtime_dependency==0x20b?1220u:1000u):
+      runtime_dependency==0x21c&&level==8?1000u:800u;
   /* Actual1FABB0 visits atmostsix equippedA8 bytes whenroomhigh!=0.
    * The 20A and 200 bonus-switch default is 0; no globalplayerHP read occurs. */
   uint8_t equipped=0;if(((uint16_t)e->b.work->room>>8)!=0){unsigned n=save.bytes[0x156];if(n>6)n=6;for(unsigned i=0;i<n;i++)if(save.bytes[0xa8+i])equipped++;}
@@ -79,9 +83,9 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
     value=(uint32_t)(((uint64_t)value*UINT64_C(13421773))>>24);
    }else if(difficulty==2)value+=20;
   }
-  if(devil||exchange||r103_boss||r104_boss||r200_heavy||em06)p[0x17c1]=1;
+  if(devil||exchange||r103_boss||r104_boss||r200_heavy||em06||em06_boss)p[0x17c1]=1;
   if(r104_boss){uint32_t timer=0x40a00000;memcpy(p+0x54c,&timer,4);}
-  p[0x622]=(uint8_t)(devil||r103_boss||r104_boss||em06);uint16_t small=(uint16_t)value;memcpy(p+0x548,&small,2);memcpy(p+0x54a,&small,2);
+  p[0x622]=(uint8_t)(devil||r103_boss||r104_boss||em06||em06_boss);uint16_t small=(uint16_t)value;memcpy(p+0x548,&small,2);memcpy(p+0x54a,&small,2);
   s->tail=t;s->hp=value;s->equipped_count=equipped;s->stage=1;
   if(devil){
    s->transform_entry=e;s->transform_resource=e->resource.bytes;

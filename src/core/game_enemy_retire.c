@@ -353,7 +353,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 /* Original 42C810 -> 2020C8 releases the embedded bank 64. */
                 if(!init->effect_bank.bytes||gh_enemy204_release_effect_bank_00305778(init))
                     return stop(frontier,0x305778);
-            }else if((r103&&(dependency==0x214||dependency==0x215))||(r200_live&&dependency==0x21a)){
+            }else if((r103&&(dependency==0x214||dependency==0x215))||(r200_live&&(dependency==0x21a||dependency==0x208||dependency==0x20b||dependency==0x21c))){
                 /* 42C848 branches to 202278 to release EM1A bank 72. */
                 if(gh_enemy204_release_effect_bank_00305778(&entry.enemy202->entry.initialize))
                     return stop(frontier,0x305778);
@@ -403,6 +403,10 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
             for(unsigned i=0;i<2;++i)
                 if(manager->enemy_r103_boss[i]==entry.actor)
                     manager->enemy_r103_boss[i]=NULL;
+        }
+        if(r200_live){
+            gh_game_init_state *manager=entry.enemy202->b.entry.init;
+            for(unsigned i=0;i<3;i++)if(manager->enemy_r203_boss[i]==entry.actor)manager->enemy_r203_boss[i]=NULL;
         }
         put(bytes+0x214,0x44ae28);
         put(bytes+0x214,0x41ebe8);

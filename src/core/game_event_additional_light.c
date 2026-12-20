@@ -1,4 +1,5 @@
 #include "game_event_additional_light.h"
+#include "game_event_authored_tracks.h"
 
 #include <math.h>
 #include <string.h>
@@ -58,12 +59,13 @@ static gh_game_event_status track_at(gh_event_link *link, const gh_event_data_pr
     if (status) return status;
     if (word(component->bytes + 0x14) != track->count) return GH_EVENT_FORMAT;
     const unsigned event = link->components.event_no;
-    if (event != 1 && event != 2 && event != 4 && event != 5 && event != 6 && event != 7 && event != 8 && event != 0x1a && event != 0x1b && event != 0x2c)
+    if(gh_event_authored_camera_count(event))return gh_event_authored_track_domain(event,data->camera_count,14,track)?GH_EVENT_OK:GH_EVENT_UNSUPPORTED;
+    if (event != 1 && event != 2 && event != 4 && event != 5 && event != 6 && event != 7 && event != 8 && event != 0x1a && event != 0x1b && event != 0x1e && event != 0x2a && event != 0x2c)
         return GH_EVENT_UNSUPPORTED;
     const unsigned cuts = event == 1 ? EV01_CUTS : event == 2 ? EV02_CUTS :
-        event == 4 ? EV04_CUTS : event == 5 ? EV05_CUTS : event == 6 ? EV06_CUTS : event == 7 ? 22 : event == 8 ? 16 : event == 0x1a ? EV1A_CUTS : event == 0x2c ? 5 : EV1B_CUTS;
+        event == 4 ? EV04_CUTS : event == 5 ? EV05_CUTS : event == 6 ? EV06_CUTS : event == 7 ? 22 : event == 8 ? 16 : event == 0x1a ? EV1A_CUTS : event == 0x2c ? 5 : event == 0x2a ? 8 : event == 0x1e ? 2 : EV1B_CUTS;
     const unsigned rows = event == 1 ? EV01_ROWS : event == 2 ? EV02_ROWS :
-        event == 4 ? EV04_ROWS : event == 5 ? EV05_ROWS : event == 6 ? EV06_ROWS : event == 7 ? 65 : event == 8 ? 51 : event == 0x1a ? EV1A_ROWS : event == 0x2c ? 9 : EV1B_ROWS;
+        event == 4 ? EV04_ROWS : event == 5 ? EV05_ROWS : event == 6 ? EV06_ROWS : event == 7 ? 65 : event == 8 ? 51 : event == 0x1a ? EV1A_ROWS : event == 0x2c ? 9 : event == 0x2a ? 32 : event == 0x1e ? 6 : EV1B_ROWS;
     if (data->camera_count != cuts || track->count != rows || track->stride != ROW_SIZE ||
         track->bytes != rows * ROW_SIZE || !track->records)
         return GH_EVENT_UNSUPPORTED;
@@ -74,7 +76,7 @@ static gh_game_event_status map_keys(const gh_event_data_prefix *data,
     gh_event_sequence_view track, uint16_t *cut_start)
 {
     const unsigned event = data->components->event_no;
-    const unsigned key_flags = event == 1 ? 4u : (event == 2 || event == 8) ? 5u : event == 4 ? 0x15u : event == 5 ? 2u : (event == 0x1a || event==7) ? 0x11u : 1u;
+    const unsigned key_flags = event == 0x2a ? 7u : event == 0x1e ? 0u : event == 1 ? 4u : (event == 2 || event == 8) ? 5u : event == 4 ? 0x15u : event == 5 ? 2u : (event == 0x1a || event==7) ? 0x11u : 1u;
     for (unsigned cut = 0; cut < data->camera_count; ++cut) {
         gh_event_camera_cut camera;
         uint16_t length;
@@ -84,12 +86,39 @@ static gh_game_event_status map_keys(const gh_event_data_prefix *data,
             return GH_EVENT_UNSUPPORTED;
         cut_start[cut + 1] = (uint16_t)(cut_start[cut] + length);
     }
+    if(gh_event_authored_camera_count(event)){
+        if(!gh_event_authored_track_domain(event,data->camera_count,14,&track))return GH_EVENT_UNSUPPORTED;
+        for(unsigned i=0;i<track.count;i++)for(unsigned j=0;j<9;j++)
+            if(!isfinite(number(track.records+i*ROW_SIZE+0x14+j*4)))return GH_EVENT_FORMAT;
+        return GH_EVENT_OK;
+    }
     unsigned last_time = 0;
     for (unsigned i = 0; i < track.count; ++i) {
         const uint8_t *key = track.records + i * ROW_SIZE;
         const unsigned cut = key[3], frame = half(key + 6), id = half(key + 0x10);
         const int ev05_extra=event==5&&i==33&&cut==10&&!frame&&id==4&&
             key[0x0d]==2&&key[0x0e]==2;
+        /* EV2A's fourth light is an authored kind-zero installation (flags3),
+         * not an actor attachment. REL4140/2D90B0 treats it like the other IDs.
+         * Keep the exact supported authored times, modes and IDs before entry. */
+        const int ev2a_fourth=event==0x2a&&id==4;
+        if(event==0x2a){
+            static const uint8_t keys[32][5]={
+                {0,0,1,2,1},{0,0,1,2,2},{0,0,1,2,3},{0,0,3,0,4},
+                {1,0,1,2,1},{1,0,1,2,2},{1,0,1,2,3},{1,0,3,0,4},
+                {2,0,1,2,1},{2,0,1,2,2},{2,0,1,2,3},{2,0,3,2,4},
+                {3,0,5,2,1},{3,0,5,2,2},{3,0,5,2,3},{3,144,1,2,1},
+                {3,144,1,2,3},{3,144,1,2,2},{4,0,5,2,1},{4,0,1,2,2},
+                {4,0,5,2,3},{4,80,1,2,1},{4,80,1,2,3},{5,0,1,2,1},
+                {5,0,1,2,2},{5,0,1,2,3},{6,0,1,2,2},{6,0,1,2,1},
+                {6,0,1,2,3},{7,0,1,2,1},{7,0,1,2,2},{7,0,1,2,3},
+            };
+            const uint8_t *expected=keys[i];
+            if(cut!=expected[0]||frame!=expected[1]||key[0x0d]!=expected[2]||key[0x0e]!=expected[3]||id!=expected[4]||
+               half(key+8)!=(id==4?0:UINT16_MAX)||half(key+0xa))return GH_EVENT_UNSUPPORTED;
+        }
+        if(event==0x1e&&(cut!=i/3||frame||key[0x0d]||key[0x0e]!=2||id!=i%3+1||
+           half(key+8)!=UINT16_MAX||half(key+0xa)))return GH_EVENT_UNSUPPORTED;
         if (event == 0x2c) {
             static const uint8_t ids[]={2,3,1,2,3,1,1,2,3};
             if (cut!=(i<3?0:i<6?3:4) || frame || key[0x0d] || id!=ids[i] ||
@@ -104,8 +133,8 @@ static gh_game_event_status map_keys(const gh_event_data_prefix *data,
             cut_start[cut] + frame < last_time ||
             key[0x0c] || (key[0x0d] & ~key_flags) ||
             (key[0x0e] != 2 && (event == 1 || key[0x0e] != 1) &&
-             ((event != 4 && event != 5 && event != 6 && event != 7 && event != 0x1a && event != 0x2c) || key[0x0e])) || key[0x0f] ||
-            id < 1 || (id > 3 && !ev05_extra) || (event==5&&key[0x0d]&&!ev05_extra))
+             ((event != 4 && event != 5 && event != 6 && event != 7 && event != 0x1a && event != 0x2a && event != 0x2c) || key[0x0e])) || key[0x0f] ||
+            id < 1 || (id > 3 && !ev05_extra && !ev2a_fourth) || (event==5&&key[0x0d]&&!ev05_extra))
             return GH_EVENT_UNSUPPORTED;
         if (event == 0x1a && (cut != i / 3 || frame || id != i % 3 + 1 ||
             key[0x0e] != (cut == 1 ? 0 : 2) || key[0x0d] != (i == 3 ? 0x10 : 1)))
@@ -215,6 +244,7 @@ static void set_key(gh_event_additional_light *state, const uint8_t *key,
     const uint32_t flags = 0xf0800000u |
         ((key[0x0d] & 2u) ? 0x400000u : 0) |
         ((key[0x0d] & 1u) ? 0x80000u : 0) |
+        ((key[0x0d] & 8u) ? 0x200000u : 0) |
         ((key[0x0d] & 0x10u) ? 0x100000u : 0);
     put(p + 0x58, flags);
     put_half(p + 0x5c, half(key + 0x42));

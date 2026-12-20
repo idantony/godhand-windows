@@ -70,6 +70,7 @@ static gh_game_event_status actor_source_kind(const uint8_t *info, uint16_t *kin
     if (info[0] == 'e' && info[1] == 'l') *kind = (uint16_t)(0x600 + hi * 16 + lo);
     else if (info[0] == 'e' && info[1] == 'm') *kind = (uint16_t)(0x200 + hi * 16 + lo);
     else if (info[0] == 'o' && info[1] == 'm') *kind = (uint16_t)(0x300 + hi * 16 + lo);
+    else if (info[0] == 'o' && info[1] == 'l') *kind = (uint16_t)(0x400 + hi * 16 + lo);
     else return GH_EVENT_UNSUPPORTED;
     return GH_EVENT_OK;
 }
@@ -98,6 +99,20 @@ int gh_event_actor_ev08_el5b(int32_t event,size_t row,uint16_t source,uint8_t co
     return event==8&&row==7&&source==0x65b&&!code;
 }
 
+/* These exact source/code rows take the recovered ordinary Event actor class.
+ * EL05's jacket branch is shared with the original EV02 row. */
+int gh_event_actor_authored_03_09_10(int32_t event,size_t row,uint16_t source,uint8_t code)
+{
+ static const uint16_t ev03[]={0x605,0x606,0x607,0x60a,0x60b,0x60c,0x641,0x642,0x646,0x647,0x652,0x668,0x668,0x367};
+ static const uint16_t ev09[]={0x600,0x601,0x602,0x610,0x611,0x612,0x630,0x634,0x63b,0x460};
+ static const uint16_t ev10[]={0x600,0x601,0x602,0x610,0x611,0x612,0x656};
+ const uint16_t *k=event==3?ev03:event==9?ev09:event==0x10?ev10:NULL;
+ const size_t count=event==3?sizeof(ev03)/sizeof(*ev03):event==9?sizeof(ev09)/sizeof(*ev09):event==0x10?sizeof(ev10)/sizeof(*ev10):0;
+ return k&&row<count&&source==k[row]&&code==(event==3&&row==12);
+}
+int gh_event_actor_el05_jacket(int32_t event,size_t row)
+{return (event==2&&row==3)||(event==3&&row==0);}
+
 int gh_event_actor_ev04_source_kind(uint16_t kind)
 {
     return (kind >= 0x610 && kind <= 0x612) || (kind >= 0x615 && kind <= 0x618) ||
@@ -110,8 +125,17 @@ int gh_event_actor_ev04_source_kind(uint16_t kind)
 int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t code)
 { return event==0x2c&&!code&&((row==4&&source==0x358)||(row==5&&source==0x3b7)); }
 
+/* Authored EV2A rows 6/7 use Event.rel+1A30's ordinary prop tail.
+ * The three preceding enemies are selected from the actual room pack below. */
+int gh_event_actor_ev2a_prop(int32_t event,size_t row,uint16_t source,uint8_t code)
+{ return event==0x2a&&!code&&((row==6&&source==0x366)||(row==7&&source==0x367)); }
+
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
+    if(event==0x2a&&row>=3&&row<=5){
+        static const uint16_t kinds[]={0x208,0x20b,0x21c};
+        return source==kinds[row-3]&&!code;
+    }
     if(event==0x2c&&row<4){
         static const uint16_t kinds[]={0x200,0x202,0x20a,0x2a2};
         return source==kinds[row]&&!code;
@@ -174,7 +198,9 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
     const int ev07_actor=gh_event_actor_ev07_shared_source_kind(b->components->event_no,index,source,info[4]);
     const int ev08_actor=gh_event_actor_ev08_el5b(b->components->event_no,index,source,info[4]);
     const int ev2c_prop=gh_event_actor_ev2c_prop(b->components->event_no,index,source,info[4]);
-    if (!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop &&
+    const int ev2a_prop=gh_event_actor_ev2a_prop(b->components->event_no,index,source,info[4]);
+    const int authored=gh_event_actor_authored_03_09_10(b->components->event_no,index,source,info[4]);
+    if (!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop && !ev2a_prop && !authored &&
         (source < 0x600 || source > 0x602) && (source < 0x60a || source > 0x60c) &&
         (source < 0x605 || source > 0x607) && source != 0x630 && source != 0x631 && source != 0x634 && source != 0x639 &&
         source != 0x641 && source != 0x642 && source != 0x646 && source != 0x647 &&

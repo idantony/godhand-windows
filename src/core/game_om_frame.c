@@ -166,7 +166,8 @@ static int r101_item(const gh_om_object *o)
      o->initialization->bindings->work&&gh_om_currency_item(o,o->initialization->bindings->work->room))||
      gh_om_runtime_field_item(o->runtime_kind)||
      (o->runtime_kind==0x3da&&o->view.bytes&&o->view.size>=0x690&&(word(o->view.bytes+0x560)==0x905||word(o->view.bytes+0x560)==0xa5d));
- return (o->source.type>=0x3d3&&o->source.type<=0x3d5)||(o->source.type==0x3da&&o->initialization&&o->initialization->bindings&&gh_om_placed_item_class(o,o->initialization->bindings->work->room));
+ return (o->source.type>=0x3d3&&o->source.type<=0x3d5)||(o->source.type==0x3da&&o->initialization&&o->initialization->bindings&&o->initialization->bindings->work&&
+  gh_om_placed_item_class(o,o->initialization->bindings->work->room));
 }
 static int fragment_cylinders(const gh_om_object *o)
 {

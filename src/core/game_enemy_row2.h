@@ -37,6 +37,10 @@ int gh_enemy204_is_r103_entry(const gh_enemy_request *,uint16_t room);
 /* Original 2070CC default body radius, explicit bounded ChopZero. */
 int gh_enemy202_body_radius_002070cc(uint32_t scale,uint32_t nominal,uint32_t *bits);
 
+/* Original fixed directory word, bounded by the next populated sparse member. */
+gh_actor_model_status gh_enemy_resource_directory_entry(const gh_object_view *,size_t,
+ const char *tag,gh_bundle_entry *);
+
 /* Verified subset of original 2DDEA0. Unsupported pairs leave output alone. */
 gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
     uint32_t dependency, unsigned *occurrence);

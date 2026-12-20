@@ -15,6 +15,10 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
  void **boss_slot=NULL;
  if(gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2)
   boss_slot=e->b.init->enemy_r103_boss+e->request.entry_number;
+ const int em06_boss=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room)&&
+    e->request.object_kind==0x206;
+ if(em06_boss)boss_slot=e->b.init->enemy_r203_boss+
+    (e->request.dependency_kind==0x208?0:e->request.dependency_kind==0x20b?1:2);
  if(!s->stage){if(manager->unit_head!=manager->native_units)return GH_ACTOR_MOTION_ARGUMENT;unsigned count=0;for(gh_collision_solid_unit*u=manager->native_units;u;u=u->next){if(++count>manager->unit_count||u->manager!=manager)return GH_ACTOR_MOTION_ARGUMENT;if(u->object&&u->object->bytes==p)return GH_ACTOR_MOTION_BUSY;}
   if(boss_slot){
    if(*boss_slot&&*boss_slot!=&e->object){s->frontier=0x204b4c;return GH_ACTOR_MOTION_BUSY;}
@@ -27,7 +31,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
   const uint32_t xyz[]={0,0x3f000000,0};
   const uint32_t dependency=e->request.dependency_kind;
   const int r200_heavy=dependency==0x20c&&gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
-  const uint32_t radius=(dependency==0x20a||dependency==0x250||r200_heavy)?0x3f333333u:dependency==0x20f?0x3e99999au:0x3f000000u;
+  const uint32_t radius=(dependency==0x20a||dependency==0x250||dependency==0x20b||r200_heavy)?0x3f333333u:dependency==0x20f?0x3e99999au:0x3f000000u;
   gh_solid_unit_status status=gh_collision_solid_create_sphere_00134880(
       manager,&e->object.view,p+0x80,xyz,radius,&s->sphere,&s->frontier);
   if(status)return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -48,7 +52,10 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
  }
  if(s->stage==3&&boss_slot){
   /* 20542C sets the middle boss's own collision priority and suppresses the random check. */
-  p[0x531]=6;p[0x1868]=0;put(p,0x16f0,0x3f800000);s->stage=4;
+  if(em06_boss&&e->request.dependency_kind==0x21c&&((const uint8_t *)e->b.work)[0x5b1]==8)
+   p[0x1868]=(word(p,0x1644)&0x20000)?0:1; /* 205418 bypasses20542C. */
+  else {p[0x531]=6;p[0x1868]=0;}
+  put(p,0x16f0,0x3f800000);s->stage=4;
  }
  if(s->stage==3){p[0x1868]=(word(p,0x1644)&0x20000)?0:1;/* Original273D28 simpleSB. */put(p,0x16f0,0x3f800000);
   if(gh_enemy_manager_random_check_002949e8(e->b.init,32,&s->random_result)){s->frontier=0x2949e8;return GH_ACTOR_MOTION_UNSUPPORTED;}
@@ -66,6 +73,7 @@ gh_actor_motion_status gh_enemy_solids_abort_prefix(gh_enemy_solids*s){
   void **slot=e->b.init->enemy_r103_boss+e->request.entry_number;
   if(*slot==&e->object)*slot=NULL;
  }
+ for(unsigned i=0;i<3;i++)if(e->b.init->enemy_r203_boss[i]==&e->object)e->b.init->enemy_r203_boss[i]=NULL;
  *s=(gh_enemy_solids){0};return GH_ACTOR_MOTION_OK;
 }
 

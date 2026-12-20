@@ -1,4 +1,5 @@
 #include "game_event_light_filter.h"
+#include "game_event_authored_tracks.h"
 
 #include <fenv.h>
 #include <math.h>
@@ -135,7 +136,9 @@ static gh_game_event_status mapped_keys(const gh_event_data_prefix *data,
 {
     const unsigned event = data->components->event_no;
     const int object_light = index == OBJECT_LIGHT;
+    if(gh_event_authored_camera_count(event))return gh_event_authored_track_domain(event,data->camera_count,index,track)?GH_EVENT_OK:GH_EVENT_UNSUPPORTED;
     const int ev2c = event == 0x2c;
+    const int ev2a = event == 0x2a, ev1e = event == 0x1e;
     if(ev2c && object_light)
         return data->camera_count==5&&!track->records&&!track->count ? GH_EVENT_OK : GH_EVENT_UNSUPPORTED;
     const int ev05 = event == 5;
@@ -144,14 +147,14 @@ static gh_game_event_status mapped_keys(const gh_event_data_prefix *data,
     const int ev08 = event == 8;
     const int ev1a = event == 0x1a;
     const int ev1b = event == 0x1b;
-    if ((!ev05 && !ev06 && !ev07 && !ev08 && !ev1a && !ev1b && !ev2c && event != 1 && event != 2 && event != 4) ||
-        data->camera_count != (ev2c ? 5 : ev05 ? 18 : ev06 ? 14 : ev07 ? 22 : ev08 ? 16 : ev1a ? 11 : ev1b ? 12 : event == 1 ? 10 : event == 2 ? 28 : 24))
+    if ((!ev05 && !ev06 && !ev07 && !ev08 && !ev1a && !ev1b && !ev2c && !ev2a && !ev1e && event != 1 && event != 2 && event != 4) ||
+        data->camera_count != (ev2a ? 8 : ev1e ? 2 : ev2c ? 5 : ev05 ? 18 : ev06 ? 14 : ev07 ? 22 : ev08 ? 16 : ev1a ? 11 : ev1b ? 12 : event == 1 ? 10 : event == 2 ? 28 : 24))
         return GH_EVENT_UNSUPPORTED;
     static const uint8_t ev1b_light_cuts[] = {0, 6, 7, 8, 11};
     static const uint8_t ev1b_filter_cuts[] = {1, 2, 4, 5, 7, 8, 9, 10, 11};
     static const uint8_t ev05_filter_cuts[] = {1,7,8,9,12,15,16};
     static const uint8_t ev06_filter_cuts[] = {0,1,2,3,5,7,8,9,10,11,12,13};
-    const unsigned count = ev2c ? 5 : ev08 ? (object_light ? 2 : 16) : ev07 ? (object_light ? 1 : 24) : ev05 ? (object_light ? 1 : sizeof(ev05_filter_cuts)) :
+    const unsigned count = ev2a ? (object_light ? 1 : 8) : ev1e ? (object_light ? 2 : 1) : ev2c ? 5 : ev08 ? (object_light ? 2 : 16) : ev07 ? (object_light ? 1 : 24) : ev05 ? (object_light ? 1 : sizeof(ev05_filter_cuts)) :
         ev06 ? (object_light ? 1 : sizeof(ev06_filter_cuts)) :
         ev1a ? (object_light ? 1 : 8) :
         ev1b ? (object_light ? sizeof(ev1b_light_cuts) : sizeof(ev1b_filter_cuts)) :
@@ -162,7 +165,9 @@ static gh_game_event_status mapped_keys(const gh_event_data_prefix *data,
     for (unsigned i = 0; i < count; ++i) {
         const uint8_t *key = track->records + i * stride;
         unsigned cut = i;
-        if (ev05) cut = object_light ? 0 : ev05_filter_cuts[i];
+        if (ev2a) cut = object_light ? 0 : i;
+        else if (ev1e) cut = object_light ? i : 1;
+        else if (ev05) cut = object_light ? 0 : ev05_filter_cuts[i];
         else if (ev06) cut = object_light ? 0 : ev06_filter_cuts[i];
         else if (ev07 && !object_light) cut=i<=12 ? i : i<=14 ? 12 : i-2;
         else if (ev08 && object_light) cut = i * 10u;

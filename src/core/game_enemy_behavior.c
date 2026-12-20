@@ -32,6 +32,9 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    p[0x17b9]=(dependency==0x202||dependency==0x20a)?0:dependency==0x20c?2:1;
    if(dependency==0x21a||dependency==0x20c)p[0x17ba]=p[0x17bc]=0;
    if(dependency==0x20c)p[0x17b8]=p[0x17bd]=2;
+   if(dependency==0x208||dependency==0x20b||dependency==0x21c){
+    p[0x17b8]=p[0x17bd]=2;p[0x17b9]=3;p[0x17ba]=p[0x17bc]=0;
+   }
    if(dependency==0x205||dependency==0x206){
     p[0x17b8]=p[0x17b9]=2;
     p[0x17ba]=p[0x17bc]=0;
@@ -51,6 +54,11 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
     if(level!=1){s->frontier=0x2068a8;return GH_ACTOR_MOTION_UNSUPPORTED;}
     speed=0x3fc00000;
    }
+  }
+  if(r200&&(dependency==0x208||dependency==0x20b||dependency==0x21c)){
+   /* 42F3D0 selects274140; 42F5B0 selects2.0 before the rank product. */
+   uint32_t flags=word(p,0x16d4)|0x1000u;memcpy(p+0x16d4,&flags,4);
+   speed+=0x00800000u; /* Exact positive finite binary32 multiplication by2. */
   }
   const uint32_t runtime_dependency=word(p,0x564);
   if((runtime_dependency>=0x227&&runtime_dependency<=0x229)||(r200&&dependency==0x20c)){

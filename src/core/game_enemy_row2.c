@@ -389,6 +389,13 @@ int gh_enemy205_is_r204_entry(const gh_enemy_request *request,uint16_t room)
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
 {
+ /* Original R203 EMS uses the same cEm00 virtual Init with three EM06 models. */
+ if(room==0x203&&request&&request->object_kind==0x206&&!request->dependency_flags){
+  static const uint16_t deps[]={0x20b,0x208,0x21c};
+  static const uint32_t flags[]={0x00080000,0x10000000,0x10000008};
+  const unsigned i=request->entry_number;
+  return i<3&&request->dependency_kind==deps[i]&&request->appearance==(i?12:0)&&request->flags==flags[i];
+ }
  /* R205 SetEm deposits. The top bit gates the deferred placements and
   * is consumed before this call. The A3 actor has a separate factory. */
  if(room==0x205&&request&&request->object_kind==0x201){
@@ -487,6 +494,13 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x20c: *occurrence=3; return GH_ACTOR_MODEL_OK;
         case 0x202: *occurrence=4; return GH_ACTOR_MODEL_OK;
         }
+    } else if (kind==0x206) {
+        /* Original 44D620[6] -> 2DDFA4, selectors2DE964/2DE95C/2DE970. */
+        switch(dependency){
+        case 0x21c:*occurrence=0;return GH_ACTOR_MODEL_OK;
+        case 0x208:*occurrence=1;return GH_ACTOR_MODEL_OK;
+        case 0x20b:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        }
     } else if (kind==0x208) {
         /* 44D620[8] -> 2DE010 -> 44DA50. */
         switch (dependency) {
@@ -516,6 +530,33 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         return GH_ACTOR_MODEL_OK;
     }
     return GH_ACTOR_MODEL_UNSUPPORTED;
+}
+
+gh_actor_model_status gh_enemy_resource_directory_entry(const gh_object_view *r,size_t directory,
+ const char *tag,gh_bundle_entry *out)
+{
+ if(!r||!out||!tag||!r->bytes||!r->file_extent_known||r->file_extent>r->size||
+    r->file_extent<4||directory<4||(directory&3))return GH_ACTOR_MODEL_BOUNDS;
+ uint32_t count;memcpy(&count,r->bytes,4);
+ const size_t index=(directory-4)/4;
+ if(count>(r->file_extent-4)/8||index>=count)return GH_ACTOR_MODEL_BOUNDS;
+ const uint8_t *tags=r->bytes+4+4*(size_t)count;
+ unsigned occurrence=0;
+ for(size_t i=0;i<=index;i++){
+  const uint8_t *t=tags+4*i;
+  if(t[0]&&t[1]&&t[2]&&t[3])return GH_ACTOR_MODEL_BOUNDS;
+  if(!strcmp((const char *)t,tag)){
+   if(i==index){
+    gh_bundle_entry entry;
+    if(gh_enemy_bundle_find(r->bytes,r->file_extent,tag,occurrence,&entry))return GH_ACTOR_MODEL_BOUNDS;
+    uint32_t offset;memcpy(&offset,r->bytes+directory,4);
+    if(entry.offset!=offset||!entry.size)return GH_ACTOR_MODEL_BOUNDS;
+    *out=entry;return GH_ACTOR_MODEL_OK;
+   }
+   ++occurrence;
+  }
+ }
+ return GH_ACTOR_MODEL_BOUNDS;
 }
 
 static gh_actor_model_status select_initial_motion(const gh_object_view *resource,
