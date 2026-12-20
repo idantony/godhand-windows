@@ -68,7 +68,8 @@ gh_actor_motion_status gh_enemy_actor_enter_002905d0(gh_enemy_actor*s,const gh_e
   const int em06_boss=gh_enemy_is_cem00_placement(&s->request,s->b.entry.work->room)&&
       s->request.object_kind==0x206&&
       (s->request.dependency_kind!=0x21c||((const uint8_t *)s->b.entry.work)[0x5b1]!=8);
-  if((gh_enemy204_is_r103_entry(&s->request,s->b.entry.work->room)&&s->request.entry_number<2)||em06_boss){
+  if((gh_enemy204_is_r103_entry(&s->request,s->b.entry.work->room)&&s->request.entry_number<2)||em06_boss||
+     gh_enemy278_is_r303_entry(&s->request,s->b.entry.work->room)){
    if(gh_game_cockpit_register_middle_boss_0013f558(s->b.cockpit,s->b.entry.work,&s->entry.object.view))
     return stop(s,0x13f558,GH_ACTOR_MOTION_UNSUPPORTED);
    s->entry.object.view.bytes[0x616]=1;

@@ -329,6 +329,7 @@ NATIVE_MODULES = [("qa_cpu_actor_timing", "src/core/qa_cpu_actor_timing.c"), ("r
                ("game_om382", "src/core/game_om382.c"),
                ("game_om309", "src/core/game_om309.c"),
                ("game_om3eb", "src/core/game_om3eb.c"),
+               ("game_om371", "src/core/game_om371.c"),
                ("game_om041c", "src/core/game_om041c.c"),
                ("game_om31a", "src/core/game_om31a.c"),
                ("game_enemy_placements", "src/core/game_enemy_placements.c"),

@@ -30,6 +30,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x21a:case 0x21c:case 0x21e:case 0x22f:case 0x249:case 0x24e:first=0x10a8;break;
    case 0x205:case 0x206:case 0x208:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
+   case 0x278:first=0x1fb0;break; /* 42D4C0 ->20378C */
    }
    /* 20394C indexes the runtime dependency, then 203A20 sets detail 1.
     * Appearance 2 instead takes the independent 203C38 selector. */

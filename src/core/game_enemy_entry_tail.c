@@ -91,11 +91,13 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
   if(r200&&(runtime_dependency==0x20c||runtime_dependency==0x205||runtime_dependency==0x206||runtime_dependency==0x208||runtime_dependency==0x20b))
    scale=0x3f800000; /* 2029CC */
   if(r200&&runtime_dependency==0x21c)scale=((const uint8_t *)e->b.work)[0x5b1]==8?0x3f933333:0x3f828f5c; /* 202A14 */
-  if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)){
+  if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)||
+     gh_enemy278_is_r303_entry(&e->request,e->b.work->room)){
    /* 42CD00 indexes from204, as202918 explicitly subtracts. */
    if(runtime_dependency==0x205||runtime_dependency==0x245)scale=0x3f800000;
    else if(runtime_dependency==0x22b)scale=0x3f99999a;
    else if(runtime_dependency==0x22f)scale=0x3f933333;
+   else if(runtime_dependency==0x278)scale=0x3f99999a; /* 42CD00 ->202AEC */
   }
   if(gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)){
    if(runtime_dependency==0x24a)scale=0x3f99999a; /* 202AB0 */

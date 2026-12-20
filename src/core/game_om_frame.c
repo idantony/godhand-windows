@@ -2,6 +2,7 @@
  * Patched SLUS_215.03; semantic host pointers replace raw644/634/414. */
 #include "game_om_frame.h"
 #include "game_om3bb.h"
+#include "game_om371.h"
 #include "game_om3b5.h"
 #include "game_actor_finish_model.h"
 #include "game_player_frame.h"
@@ -256,7 +257,7 @@ static int plain(const gh_om_object*o){return o&&(o->source.type==0x40a||o->sour
 static int ol12_pair(const gh_om_object *o){return o&&(o->source.type==0x412||o->source.type==0x413);}
 static int segments(const gh_om_object*o){return o&&(ol12_pair(o)||o->source.type==0x322||o->source.type==0x323||o->source.type==0x346);}
 static int door(const gh_om_object*o){return o&&(o->source.type==0x300||o->source.type==0x30f||o->source.type==0x313||o->source.type==0x330||o->source.type==0x333||o->source.type==0x354);}
-static gh_om_init_state*common(const gh_om_frame_state*s){gh_om_object*o=s->object;if(!o)return NULL;if(om_b5(o)||tutorial(o)||mount(o)||catapult(o)||r204_fire(o)||parent35c(o)||r201_arm(o))return o->initialization;if(devil_projectile(o))return &((gh_om3be_state *)o->initialization)->common;if(em0f_throw(o))return &((gh_om364_state *)o->initialization)->common;if(weapon(o))return &((gh_om382_state*)o->initialization)->common;if(door(o)||r101_item(o)||o->source.type==0x351||o->source.type==0x355||o->source.type==0x356||base_scenery(o)||o->source.type==0x35a||o->source.type==0x34f||o->source.type==0x35e||o->source.type==0x35f)return o->initialization;if(o->source.type==0x41c||o->source.type==0x357||o->source.type==0x40c)return &((gh_om041c_state*)o->initialization)->common;if(o->source.type==0x35d)return &((gh_om35d_state*)o->initialization)->common;if(o->source.type==0x307)return &((gh_om307_state*)o->initialization)->common;if(o->source.type==0x311)return &((gh_om311_state*)o->initialization)->common;if(o->source.type==0x310)return &((gh_om310_state*)o->initialization)->base.common;if(o->source.type==0x322)return &((gh_om322_state*)o->initialization)->common;if(o->source.type==0x323)return &((gh_om323_state*)o->initialization)->common;if(o->source.type==0x346||ol12_pair(o))return &((gh_om346_state*)o->initialization)->common;return fragments(o)||simple(o)||plain(o)||fragment_cylinders(o)?&((gh_om303_state*)o->initialization)->common:NULL;}
+static gh_om_init_state*common(const gh_om_frame_state*s){gh_om_object*o=s->object;if(!o)return NULL;if((o->runtime_created&&o->runtime_kind==0x371)||om_b5(o)||tutorial(o)||mount(o)||catapult(o)||r204_fire(o)||parent35c(o)||r201_arm(o))return o->initialization;if(devil_projectile(o))return &((gh_om3be_state *)o->initialization)->common;if(em0f_throw(o))return &((gh_om364_state *)o->initialization)->common;if(weapon(o))return &((gh_om382_state*)o->initialization)->common;if(door(o)||r101_item(o)||o->source.type==0x351||o->source.type==0x355||o->source.type==0x356||base_scenery(o)||o->source.type==0x35a||o->source.type==0x34f||o->source.type==0x35e||o->source.type==0x35f)return o->initialization;if(o->source.type==0x41c||o->source.type==0x357||o->source.type==0x40c)return &((gh_om041c_state*)o->initialization)->common;if(o->source.type==0x35d)return &((gh_om35d_state*)o->initialization)->common;if(o->source.type==0x307)return &((gh_om307_state*)o->initialization)->common;if(o->source.type==0x311)return &((gh_om311_state*)o->initialization)->common;if(o->source.type==0x310)return &((gh_om310_state*)o->initialization)->base.common;if(o->source.type==0x322)return &((gh_om322_state*)o->initialization)->common;if(o->source.type==0x323)return &((gh_om323_state*)o->initialization)->common;if(o->source.type==0x346||ol12_pair(o))return &((gh_om346_state*)o->initialization)->common;return fragments(o)||simple(o)||plain(o)||fragment_cylinders(o)?&((gh_om303_state*)o->initialization)->common:NULL;}
 static uint32_t state_entry(uint32_t kind,unsigned index){
  static const uint32_t entries[][5]={{0x412,0x175e00,0x175ed8,0x175f38,0x176738},{0x413,0x177488,0x177560,0x1775c0,0x177dc0},{0x410,0x173de8,0x173e60,0x173ec0,0x1741e8},{0x419,0x179358,0x1793d0,0x179470,0x179798},{0x41a,0x17a108,0x17a180,0x17a1e0,0x17a508},{0x411,0x174bb0,0x174c28,0x174c88,0x174fb0},{0x307,0x1896e0,0x1897b8,0x189818,0x18a110},{0x30a,0x18c4a8,0x18c520,0x18c580,0x18c8a8},{0x310,0x18f5d0,0x18f618,0x18f858,0x18fbf0},{0x33f,0x19f4b0,0x19f528,0x19f588,0x19f8b0},{0x309,0x18b6a0,0x18b718,0x18b778,0x18baa0},{0x325,0x1993c8,0x199440,0x1994a0,0x1997c8},{0x40a,0x1bfc88,0x1bfce0,0x1bfd28,0x1bff48},{0x30e,0x1bfc88,0x1bfce0,0x1bfd28,0x1bff48},{0x324,0x1bfc88,0x1bfce0,0x1bfd28,0x1bff48},{0x326,0x1bfc88,0x1bfce0,0x1bfd28,0x1bff48},{0x322,0x1968a0,0x196978,0x1969d8,0x197188},{0x323,0x197ec8,0x197fa0,0x198000,0x1987b0},{0x346,0x1a1690,0x1a1768,0x1a17c8,0x1a20a8}};
  for(unsigned i=0;i<sizeof(entries)/sizeof(entries[0]);i++)if(entries[i][0]==kind)return index<4?entries[i][index+1]:0;return 0;
@@ -406,9 +407,10 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
   if(o->runtime_created||o->stage!=7||o->view.size!=GH_OM40C_BYTES||!flag->initialized||o->view.original_vtable214!=0x420ca0||word(o->view.bytes+0x214)!=0x420ca0||half(o->view.bytes+0x2fe)!=0x40c||flag->common.model.native_identity!=&flag->common.model||flag->common.model.root.bytes!=o->view.bytes||!flag->common.model.ready||!o->resource_manager||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);}
  if((o->source.type==0x35e||o->source.type==0x35f)&&gh_om35ef_registered_owner(&o->initialization->model,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(o->source.type==0x3da&&(!gh_om_placed_item_class(o,w->room)||o->initialization->stage!=4||word(o->view.bytes+0x560)!=0x3d0||word(o->view.bytes+0x670)||!(word(o->view.bytes+0x5b0)&0x20u)||word(o->view.bytes+0x214)!=0x429b88||!o->resource_manager||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent)||gh_om_registered_model_owner(&o->initialization->model,NULL)!=o))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
+ if(o->runtime_created&&o->runtime_kind==0x371&&gh_om371_registered_owner(&o->initialization->model,NULL)!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(s->bound)return s->factory==f&&s->object==o&&s->handle==q->handle&&s->entry==q->original_entry?GH_OBJSTEP_OK:fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  const gh_om_fragment_profile *fragment=profile;
- uint32_t expected=om_b5(o)?(o->runtime_created?0x1b6968:0x1b5a58):fragment?fragment->move:o->source.type==0x300?0x186928:o->source.type==0x30f?0x18f0a0:o->source.type==0x313?0x191f30:o->source.type==0x330?0x19c518:(o->source.type==0x331||o->source.type==0x332)?0x19c848:o->source.type==0x333?0x19d538:o->source.type==0x355?0x1a85b8:o->source.type==0x356?0x1a8778:o->source.type==0x358?0x1a9720:(o->source.type==0x35b||o->source.type==0x34e||o->source.type==0x40f)?0x1b7168:o->source.type==0x34f?0x1a4528:o->source.type==0x35a?0x1ac838:o->source.type==0x351?0x1a6188:o->source.type==0x354?0x1a82d8:o->source.type==0x303?0x187c18:o->source.type==0x304?0x187fe8:o->source.type==0x305?0x188c88:o->source.type==0x317?0x192ef8:o->source.type==0x318?0x193180:o->source.type==0x31a?0x1933f8:o->source.type==0x320?0x195e58:o->source.type==0x307?0x1895d8:o->source.type==0x30a?0x18c370:o->source.type==0x411?0x174a78:o->source.type==0x410?0x173cb0:o->source.type==0x419?0x179220:o->source.type==0x41a?0x179fd0:o->source.type==0x412?0x175b58:o->source.type==0x413?0x1771e0:o->source.type==0x310?0x18f488:o->source.type==0x311?0x190948:o->source.type==0x338?0x19e150:o->source.type==0x339?0x19e3d8:o->source.type==0x33f?0x19f378:o->source.type==0x309?0x18b568:o->source.type==0x308?0x18a870:o->source.type==0x30b?0x18d160:o->source.type==0x30c?0x18df18:o->source.type==0x30e?0x18ee38:o->source.type==0x40a?0x170e90:o->source.type==0x324?0x198f48:o->source.type==0x325?0x199290:o->source.type==0x326?0x199f60:o->source.type==0x322?0x1965f8:o->source.type==0x323?0x197c20:o->source.type==0x346?0x1a13e8:r101_item(o)?0x1c0378:weapon(o)?0x1c9860:o->source.type==0x35d?0x1aedb0:o->source.type==0x35e?0x1b0468:o->source.type==0x35f?0x1b0c78:o->source.type==0x40c?0x171200:o->source.type==0x41c?0x17ba28:o->source.type==0x357?0x1a8a70:tutorial(o)?0x1bf518:mount(o)?0x1a7880:r201_arm(o)?0x1aa188:catapult(o)?0x1b8990:r204_fire(o)?0x1b8228:parent35c(o)?0x1adc38:devil_projectile(o)?0x1b92f0:em0f_throw(o)?0x1b0f70:0;
+ uint32_t expected=(o->runtime_created&&o->runtime_kind==0x371)?0x1b1c78:om_b5(o)?(o->runtime_created?0x1b6968:0x1b5a58):fragment?fragment->move:o->source.type==0x300?0x186928:o->source.type==0x30f?0x18f0a0:o->source.type==0x313?0x191f30:o->source.type==0x330?0x19c518:(o->source.type==0x331||o->source.type==0x332)?0x19c848:o->source.type==0x333?0x19d538:o->source.type==0x355?0x1a85b8:o->source.type==0x356?0x1a8778:o->source.type==0x358?0x1a9720:(o->source.type==0x35b||o->source.type==0x34e||o->source.type==0x40f)?0x1b7168:o->source.type==0x34f?0x1a4528:o->source.type==0x35a?0x1ac838:o->source.type==0x351?0x1a6188:o->source.type==0x354?0x1a82d8:o->source.type==0x303?0x187c18:o->source.type==0x304?0x187fe8:o->source.type==0x305?0x188c88:o->source.type==0x317?0x192ef8:o->source.type==0x318?0x193180:o->source.type==0x31a?0x1933f8:o->source.type==0x320?0x195e58:o->source.type==0x307?0x1895d8:o->source.type==0x30a?0x18c370:o->source.type==0x411?0x174a78:o->source.type==0x410?0x173cb0:o->source.type==0x419?0x179220:o->source.type==0x41a?0x179fd0:o->source.type==0x412?0x175b58:o->source.type==0x413?0x1771e0:o->source.type==0x310?0x18f488:o->source.type==0x311?0x190948:o->source.type==0x338?0x19e150:o->source.type==0x339?0x19e3d8:o->source.type==0x33f?0x19f378:o->source.type==0x309?0x18b568:o->source.type==0x308?0x18a870:o->source.type==0x30b?0x18d160:o->source.type==0x30c?0x18df18:o->source.type==0x30e?0x18ee38:o->source.type==0x40a?0x170e90:o->source.type==0x324?0x198f48:o->source.type==0x325?0x199290:o->source.type==0x326?0x199f60:o->source.type==0x322?0x1965f8:o->source.type==0x323?0x197c20:o->source.type==0x346?0x1a13e8:r101_item(o)?0x1c0378:weapon(o)?0x1c9860:o->source.type==0x35d?0x1aedb0:o->source.type==0x35e?0x1b0468:o->source.type==0x35f?0x1b0c78:o->source.type==0x40c?0x171200:o->source.type==0x41c?0x17ba28:o->source.type==0x357?0x1a8a70:tutorial(o)?0x1bf518:mount(o)?0x1a7880:r201_arm(o)?0x1aa188:catapult(o)?0x1b8990:r204_fire(o)?0x1b8228:parent35c(o)?0x1adc38:devil_projectile(o)?0x1b92f0:em0f_throw(o)?0x1b0f70:0;
  if(!expected||q->original_entry!=expected)return fail(s,q->original_entry,pc,GH_OBJSTEP_UNSUPPORTED);
  /* Bind before first original Move; constructor1BBEB8 established these.
   * A nonzero guest pointer can never be silently adopted as host634. */
@@ -4122,6 +4124,54 @@ static gh_object_step_status om35e_cold_001b0838(gh_om_frame_state*s,gh_static_t
  return GH_OBJSTEP_OK;
 }
 
+/* cOm71 state and physics, before the inherited1B76D8 tail. */
+static gh_object_step_status chihuahua_move(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f)
+{
+ gh_om371_state*dog=(gh_om371_state*)s->object->initialization;gh_om_init_state*c=&dog->common;uint8_t*p=s->object->view.bytes;uint32_t pc=0;
+ if(s->special_phase==9)return fail(s,0x1b1f58,f,GH_OBJSTEP_UNSUPPORTED);
+ if(!s->runtime_bound||!s->runtime.canonical_rate||!s->runtime.init||s->runtime.init!=c->bindings->init||s->runtime.solids!=c->bindings->solids||!s->runtime.scene_tables)return fail(s,0x1b1c78,f,GH_OBJSTEP_UNSUPPORTED);
+ if(!s->special_phase){
+  if(p[0x2f4]>1)return fail(s,p[0x2f4]==2?0x1b79b0:0x1b1c98,f,GH_OBJSTEP_UNSUPPORTED);
+  if(!p[0x2f4]){
+   if(dog->default_wait.complete)dog->default_wait=(gh_actor_motion_call){0};
+   const gh_actor_motion_bindings b={.model=&c->model,.work=c->bindings->work,.resource=s->object->resource.bytes,.resource_bytes=s->object->resource.file_extent,.effect=s->runtime.release_effect,.context=s->runtime.context,.ik_globals=s->runtime.ik_globals};
+   if(gh_om371_wait_001b1f00(s->object,&dog->default_wait,&b,&pc))return fail(s,pc?pc:0x1b1f00,f,GH_OBJSTEP_UNSUPPORTED);
+   p[0x2f4]=1;s->special_phase=5;
+  }else{put(p+0x600,word(p+0x600)&~0x100u);s->special_phase=1;}
+ }
+ if(s->special_phase==1){
+  int ended=0;if(gh_actor_motion_step_00157c18(&dog->motion,*s->runtime.canonical_rate,policy,&ended,&pc))return fail(s,pc?pc:0x157c18,f,GH_OBJSTEP_UNSUPPORTED);
+  s->special_phase=ended?2:3;
+ }
+ if(s->special_phase==2){
+  if(word(p+0x600)&8u){put(p+0x600,word(p+0x600)&~8u);s->special_phase=9;return fail(s,0x1b1f58,f,GH_OBJSTEP_UNSUPPORTED);}
+  put(p+0x600,word(p+0x600)|0x100u);s->special_phase=3;
+ }
+ if(s->special_phase==3){
+  if(gh_player_root_rotation_0014f9f0(&s->object->view,w,policy,&pc))return fail(s,pc?pc:0x14f9f0,f,GH_OBJSTEP_UNSUPPORTED);s->special_phase=4;
+ }
+ if(s->special_phase==4){
+  /* State0 never invokes the state's root-motion calls. */
+  if(!(word(p+0x600)&0x80u)&&gh_player_root_translation_0014f928(&s->object->view,w,policy,&pc))return fail(s,pc?pc:0x14f928,f,GH_OBJSTEP_UNSUPPORTED);
+  s->special_phase=5;
+ }
+ if(s->special_phase==5){int hit;
+  if((word(p+0x600)&0x40u)&&gh_collision_solid_step_resume_001348e8(s->runtime.solids,&s->object->view,policy,&s->solid_frame,&hit,&pc))return fail(s,pc?pc:0x1348e8,f,GH_OBJSTEP_UNSUPPORTED);
+  s->special_phase=6;
+ }
+ const gh_player_terrain_bindings terrain={.tables=s->runtime.scene_tables,.actor=&s->object->view,.sphere_query=gh_terrain_sphere_query_001321d8,.sphere_context=&s->om35e.sphere};
+ if(s->special_phase==6){int hit=0;s->om35e.sphere.work=s->factory->bindings.work;
+  if((word(p+0x600)&0x20u)&&gh_player_terrain_wall_00132da0(&s->om35e.wall,&terrain,.3f,0,s->om35e.wall_position,NULL,0,NULL,&hit,&pc))return fail(s,pc?pc:0x132da0,f,GH_OBJSTEP_UNSUPPORTED);
+  if(hit){memcpy(s->object->view.alias_f0,s->om35e.wall_position,4);memcpy(s->object->view.alias_f0+8,s->om35e.wall_position+2,4);}s->special_phase=7;
+ }
+ if(s->special_phase==7){int hit=0;
+  if((word(p+0x600)&0x10u)&&gh_player_terrain_floor_001329c0(&s->om35e.floor,&terrain,20,s->om35e.floor_position,NULL,NULL,&hit,&pc))return fail(s,pc?pc:0x1329c0,f,GH_OBJSTEP_UNSUPPORTED);
+  if(hit)memcpy(s->object->view.alias_f0+4,s->om35e.floor_position+1,4);s->special_phase=8;
+ }
+ if(half(p+0x3ae))return fail(s,0x14fb48,f,GH_OBJSTEP_UNSUPPORTED);
+ return GH_OBJSTEP_OK;
+}
+
 static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_static_transform_policy policy,uint32_t*f){
  uint8_t*p=s->object->view.bytes;gh_om_init_state*c=common(s);
  if(!s->phase){if(word((const uint8_t*)w+0x5d8)&0x20000000u){s->complete=1;return GH_OBJSTEP_OK;}put(p+0x5b4,0);s->phase=1;}
@@ -4130,6 +4180,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   if(status)return status;
   s->phase=4;
  }
+ if(s->phase==1&&s->object->runtime_created&&s->object->runtime_kind==0x371){gh_object_step_status e=chihuahua_move(s,w,policy,f);if(e)return e;s->phase=4;}
  if(s->phase==1&&r201_arm(s->object))return r201_arm_move(s,w,policy,f);
  if(s->phase==1&&om_b5(s->object)){gh_object_step_status e=b5_wait(s,w,policy,f);if(e)return e;s->phase=4;}
  if(s->phase==1&&r204_fire(s->object))return r204_fire_move(s,w,policy,f);
@@ -4493,7 +4544,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
  }
  if(s->phase==7){if(!s->object->view.alias_f0)return fail(s,0x1b7880,f,GH_OBJSTEP_ARGUMENT);memmove(p+0x490,s->object->view.alias_f0,12);memmove(p+0x5d0,p+0x100,12);s->phase=8;}
  if ((!c||!c->model.external_owner)&&number(s->object->view.alias_f0+4)<-1000) {
-  if (!plain(s->object)&&!base_scenery(s->object)&&s->object->source.type!=0x41c&&!weapon(s->object)&&!mount(s->object)&&!parent35c(s->object)&&s->object->source.type!=0x34f) return fail(s,0x1b79b0,f,GH_OBJSTEP_UNSUPPORTED);
+  if (!plain(s->object)&&!base_scenery(s->object)&&s->object->source.type!=0x41c&&!weapon(s->object)&&!mount(s->object)&&!parent35c(s->object)&&s->object->runtime_kind!=0x371&&s->object->source.type!=0x34f) return fail(s,0x1b79b0,f,GH_OBJSTEP_UNSUPPORTED);
   gh_object_step_status status = remove_object(s, f);
   if (status) return status;
  }

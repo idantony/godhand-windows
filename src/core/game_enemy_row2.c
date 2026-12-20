@@ -387,6 +387,13 @@ int gh_enemy205_is_r204_entry(const gh_enemy_request *request,uint16_t room)
  return 0;
 }
 
+/* Original R303 EMS0 uses3130E0/2022D0, with native EM78 selectors. */
+int gh_enemy278_is_r303_entry(const gh_enemy_request *r,uint16_t room)
+{
+ return room==0x303&&r&&r->object_kind==0x278&&r->dependency_kind==0x278&&
+  !r->entry_number&&!r->appearance&&!r->flags&&!r->dependency_flags;
+}
+
 int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
 {
  if(!request||request->object_kind!=0x20b)return 0;
@@ -488,7 +495,7 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
 
 int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 {
- return gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room);
+ return gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room);
 }
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)

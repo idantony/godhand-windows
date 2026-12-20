@@ -1,0 +1,72 @@
+/* Original3161C0/1B1B38 cOm71. Shared methods are independent of room. */
+#include "game_om371.h"
+#include "game_om_base.h"
+#include "game_om_frame.h"
+#include "game_actor_model_material.h"
+#include <string.h>
+static uint32_t word(const uint8_t *p){uint32_t n;memcpy(&n,p,4);return n;}
+static void put(uint8_t *p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
+static gh_scene_placement_status stop(gh_om371_state*s,uint32_t pc){s->common.frontier=pc;return GH_PLACE_UNSUPPORTED;}
+gh_scene_placement_status gh_om371_construct_001b1b38(void*p,size_t n,gh_title_player_view*v){
+ if(!p||!v||n!=0x610)return GH_PLACE_ARGUMENT;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(p,n,v);if(e)return e;
+ put(p,0x214,0x4283d8);put(p,0x600,0);memset((uint8_t*)p+0x604,0,2);v->original_vtable214=0x4283d8;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_om371_initialize_001b1bd0(gh_om371_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out){
+ if(!s||!o||!b||!out||!o->runtime_created||o->runtime_kind!=0x371||o->source.bytes||
+    o->view.size!=0x610||o->view.original_vtable214!=0x4283d8||word(o->view.bytes+0x214)!=0x4283d8||o->resource.kind!=0x371)return GH_PLACE_ARGUMENT;
+ *out=0;int common=0;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(&s->common,o,b,&common);if(e)return e;if(!common)return stop(s,0x1b6fb8);
+ uint8_t*p=o->view.bytes;uint32_t pc=0;
+ if(s->common.stage==3){put(p,0x5b8,word(p+0x5b8)|8u);if(!b->solids)return stop(s,0x1346f8);
+  if(gh_collision_solid_create_unit_001346f8(b->solids,b->packet_heap,&o->view,6,0x3dcccccd,&s->solid,&pc))return stop(s,pc?pc:0x1346f8);
+  s->solid_created=1;s->common.stage=4;}
+ if(s->common.stage==4){const uint32_t center[3]={0,0x3f000000,0};
+  if(gh_collision_solid_create_sphere_00134880(b->solids,&o->view,p+0x80,center,0x3ecccccd,&s->sphere,&pc))return stop(s,pc?pc:0x134880);
+  p[0x2f4]=0;s->common.stage=5;}
+ s->common.frontier=0;*out=1;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_om371_abort(gh_om371_state*s){
+ if(!s)return GH_PLACE_ARGUMENT;
+ if(s->solid_created){uint32_t pc=0;if(!s->common.bindings||!s->common.object||gh_collision_solid_release_unit_001347e8(s->common.bindings->solids,&s->common.object->view,&pc))return stop(s,pc?pc:0x1347e8);s->solid_created=0;s->solid=NULL;s->sphere=NULL;}
+ return gh_om_initialize_abort(&s->common);
+}
+const gh_om_object *gh_om371_registered_owner(const gh_actor_model*m,const gh_om_factory**out){
+ if(out)*out=NULL;
+ if(!m||m->native_identity!=m||!m->ready||!m->parts_ready||!m->pools||!m->work||!m->root.bytes||m->root.size!=0x610||m->root.original_vtable214!=0x4283d8||word(m->root.bytes+0x214)!=0x4283d8||(word(m->root.bytes+0x2fc)>>16)!=0x371)return NULL;
+ const gh_room_pools*p=m->pools;if(!p->initialized||!p->objects||p->object_slots>p->object_capacity)return NULL;
+ for(size_t i=0;i<p->object_slots;i++){const gh_room_object_binding*b=p->objects+i;if(b->kind!=GH_ROOM_OBJECT_OM||!b->owner||!b->object)continue;
+  const gh_om_factory*f=b->owner;const gh_om_object*o=b->object;
+  if(!f->bound||f->bindings.pools!=p||f->bindings.work!=m->work||!o->runtime_created||o->runtime_kind!=0x371||o->runtime_resource_id!=0xffff||o->source.bytes||o->stage!=4||!o->registered||o->handle!=b->handle||!o->acquired||!o->initialization||&o->initialization->model!=m||o->initialization->stage!=5||o->initialization->bindings!=f->bindings.initializer||o->view.bytes!=m->root.bytes||o->view.alias_f0!=m->root.alias_f0||o->view.original_vtable214!=0x4283d8||o->view.size!=0x610||o->resource.kind!=0x371||!o->resource_manager||!o->resource.file_extent_known||!o->resource.file_extent||o->resource.file_extent>o->resource.size||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))continue;
+  void*same=NULL;gh_actor_model*model=NULL;if(gh_room_object_lookup(p,o->handle,GH_ROOM_OBJECT_OM,f,&same)||same!=o||gh_om_factory_model_at(f,o->handle,&model)||model!=m)continue;
+  if(out)*out=f;return o;
+ }return NULL;
+}
+int gh_om371_wait_parameters(const gh_actor_motion_bindings*b,size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags){
+ const gh_om_object*o=b?gh_om371_registered_owner(b->model,NULL):NULL;
+ return o&&b->work==b->model->work&&b->resource==o->resource.bytes&&b->resource_bytes==o->resource.file_extent&&b->resource_bytes>=0x14&&!start&&blend==5&&!flags&&candidate==SIZE_MAX&&motion==word(b->resource+0x10);
+}
+gh_actor_motion_status gh_om371_wait_001b1f00(gh_om_object*o,gh_actor_motion_call*call,const gh_actor_motion_bindings*b,uint32_t*pc){
+ if(pc)*pc=0;if(!o||!call||!b||!pc||gh_om371_registered_owner(b->model,NULL)!=o)return GH_ACTOR_MOTION_ARGUMENT;
+ gh_om371_state*s=(gh_om371_state*)o->initialization;
+ if(b->resource!=o->resource.bytes||b->resource_bytes!=o->resource.file_extent||b->work!=b->model->work)return GH_ACTOR_MOTION_ARGUMENT;
+ if(call->active&&(call->current!=&s->motion||call->next.model!=b->model||call->next.work!=b->work||call->next.resource!=b->resource||call->next.resource_bytes!=b->resource_bytes||call->next.ik_globals!=b->ik_globals||call->next.effect!=b->effect||call->next.context!=b->context))return GH_ACTOR_MOTION_ARGUMENT;
+ if(b->resource_bytes<0x14)return GH_ACTOR_MOTION_BOUNDS;
+ if(!call->active){
+  if(!s->motion.bound){
+   /* Constructor has no prior motion. Enter the same original invocation at
+    * fresh157568; it still performs the real570 release before bind. */
+   s->motion.b=*b;*call=(gh_actor_motion_call){.current=&s->motion,.next=*b,.motion_offset=word(b->resource+0x10),.candidate_offset=SIZE_MAX,.stage=3,.blend_frames=5,.active=1,.release_previous=1};
+  }else{gh_actor_motion_status e=gh_actor_motion_call_open_parameters_002a8578(call,&s->motion,b,word(b->resource+0x10),SIZE_MAX,0,5,0,1);if(e){*pc=call->frontier?call->frontier:0x2a8578;return e;}}
+ }
+ gh_actor_motion_status e=gh_actor_motion_call_step_002a8578(call);if(e){*pc=call->frontier?call->frontier:0x2a8578;return e;}
+ put(o->view.bytes,0x444,0x3f800000);return GH_ACTOR_MOTION_OK;
+}
+gh_scene_placement_status gh_om371_texture_001b2118(gh_om_object*o,uint16_t color,uint32_t*pc){
+ if(pc)*pc=0;if(!o||!pc||!o->initialization||gh_om371_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;
+ if(color>=5)return GH_PLACE_OK;
+ uint16_t half=(uint16_t)color;memcpy(o->view.bytes+0x604,&half,2);if(!color)return GH_PLACE_OK;
+ gh_bundle bundle;gh_bundle_entry txe={0};if(gh_bundle_open(o->resource.bytes,o->resource.file_extent,&bundle)){*pc=0x31ccf0;return GH_PLACE_BOUNDS;}
+ gh_bundle_error found=gh_bundle_find(&bundle,"TXE",0,&txe);if(found&&found!=GH_BUNDLE_NOT_FOUND){*pc=0x31ccf0;return GH_PLACE_BOUNDS;}
+ uint8_t mapped[16];int applied=0;gh_actor_model_status e=gh_actor_texture_exchange_00149ad8(&o->initialization->texture,&txe,color-1,mapped,&applied);
+ if(e){*pc=0x149ad8;return GH_PLACE_BOUNDS;}if(applied)memcpy(o->view.bytes+0x2d4,mapped,16);put(o->view.bytes,0x254,word(o->view.bytes+0x254)|0x10000000u);return GH_PLACE_OK;
+}

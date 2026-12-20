@@ -19,6 +19,15 @@ int main(void){gh_game_checkpoint s={0};gh_boot_work w={.room=0x20};gh_checkpoin
  CHECK(u32(save+0xc)==0x12340020&&u32(save+0x80)==160&&u32(save+0x84)==1234&&u32(save)==0x9a9a9a9a&&save[0x1f]==0x9a);
  CHECK(!memcmp(dst,save,GH_CORE_SAVE_BYTES)&&!memcmp(dst+0x14a0,prepare->fields+0x1660,0x9c30)&&!memcmp(dst+0xb0d0,&s.tail,0x20));
  CHECK(s.tail.position[0]==0x3f800000&&s.tail.position[1]==0xc0000000&&s.tail.position[2]==0x40400000&&s.tail.rotation[0]==0x3e800000&&s.tail.heat==0x41a00000&&s.tail.heat_max==0x42f00000);
+ /* R303 REL44C: retry at the authored camera-facing pose, with live vitality. */
+ const uint32_t entry[3]={0x42b2999a,0x40400000,0xc2166666},yaw[3]={0,0xc03cc65a,0};
+ const gh_checkpoint_tail32 live=s.tail;
+ for(unsigned mask=1;mask<4;mask++){
+  CHECK(!gh_game_checkpoint_pose_002c05b0(&s,&b,mask&1?entry:NULL,mask&2?yaw:NULL));
+  CHECK(!memcmp(s.tail.position,mask&1?entry:live.position,12)&&!memcmp(s.tail.rotation,mask&2?yaw:live.rotation,12));
+  CHECK(!memcmp(player.view.alias_f0,live.position,12)&&!memcmp(player.view.bytes+0x100,live.rotation,12));
+  CHECK(!memcmp(dst+0xb0d0,&s.tail,0x20)&&s.tail.heat==live.heat&&s.tail.heat_max==live.heat_max);
+ }
  CHECK(gh_game_title_player_release(&player)==GH_PLAYER_OK);profile=(gh_title_memory_profile){GH_TITLE_MEMORY_ZERO_REFERENCE,0,0};CHECK(gh_game_title_player_create_reference_0031c4e0(&player,h,&w,&profile)==GH_PLAYER_OK);w.flags598=0x08000000u;
  CHECK(gh_game_checkpoint_002bf8f8(&s,&b)==GH_CHECKPOINT_OK&&save[0x154]==13&&u32(save+0x80)==360&&u32(save+0x84)==1);
  put(save+0x20,123);put(save+0x14,0x10000020);

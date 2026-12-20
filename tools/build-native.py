@@ -950,6 +950,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-services-deferred", "tests/platform/test_game_services_deferred.c", "none"),
         ("game-services-r101-deferred", "tests/platform/test_game_services_r101_deferred.c", "none"),
         ("game-services-r206", "tests/platform/test_game_services_r206.c", "both"),
+        ("game-services-r305", "tests/platform/test_game_services_r305.c", "both"),
         ("game-services-observation", "tests/platform/test_game_services_observation.c", "none"),
         ("game-enemy-actor", "tests/core/test_game_enemy_actor.c", "iso"),
         ("game-effect-r200-em0c-producer", "tests/core/test_game_effect_r200_em0c_producer.c", "iso"),

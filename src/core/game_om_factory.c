@@ -2,6 +2,7 @@
  * Shared room arena, serial, source registries and lists are borrowed owners. */
 #include "game_om_factory.h"
 #include "game_om3bb.h"
+#include "game_om371.h"
 #include "game_om3b5.h"
 #include "game_enemy_entry.h"
 #include "game_om_initialize.h"
@@ -122,6 +123,7 @@ static gh_scene_placement_status initialize_class(gh_om_factory*f,gh_om_object*o
  case 0x356:return gh_om_common_initialize_001b6fb8(o->initialization,o,b,out); /* 1A8758 */case 0x35a:return gh_om35a_initialize_001abe80((gh_om35a_state*)o->initialization,o,b,out);
  case 0x35e:case 0x35f:return gh_om35ef_initialize((gh_om35ef_state*)o->initialization,o,b,out);case 0x35d:return gh_om35d_initialize_001ae928((gh_om35d_state*)o->initialization,o,b,out);case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return gh_om382_initialize_001c9268((gh_om382_state*)o->initialization,o,b,out);case 0x308:return gh_om308_initialize_0018a680((gh_om309_state*)o->initialization,o,b,out);case 0x309:return gh_om309_initialize_0018b378((gh_om309_state*)o->initialization,o,b,out);case 0x3da:case 0x3d3:case 0x3d4:case 0x3d5:return gh_om_r101_item_initialize_001c0128(o->initialization,o,b,out);case 0x40c:return gh_om40c_initialize_00171140((gh_om041c_state*)o->initialization,o,b,out);case 0x357:case 0x41c:return gh_om041c_initialize_0017b940((gh_om041c_state*)o->initialization,o,b,out);default:return GH_PLACE_UNSUPPORTED;}}
 static gh_scene_placement_status abort_class(gh_om_object*o){if(o->runtime_created){
+ if(o->runtime_kind==0x371)return gh_om371_abort((gh_om371_state*)o->initialization);
  if(o->runtime_kind==0x359)return gh_om359_abort((gh_om359_state *)o->initialization);
  if(o->runtime_kind==0x3b6)return gh_om_initialize_abort(o->initialization);
  if(o->runtime_kind==0x3bb)return gh_om3bb_abort((gh_om3bb_state *)o->initialization);
@@ -382,17 +384,18 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
  const int ticket=kind==0x3da&&(room==0x102||room==0x104);
  const int catapult=kind==0x3bd&&room==0x200;
  const int r204_fire=kind==0x3bb&&room==0x204;
+ const int chihuahua=kind==0x371;
  const int child_b6=kind==0x3b6;
  const int parent35c=kind==0x35c&&room==0x201;
  const int r201_arm=kind==0x359&&room==0x201;
  const int projectile=kind==0x3be&&(transform_shot||room==0x100||room==0x103||room==0x104||room==0x200);
  const int item=gh_om_placed_currency_value(room,kind)||gh_om_runtime_pickup_supported(room,kind);
- if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!em0f_throw&&!mount&&!catapult&&!r204_fire&&!child_b6&&!r201_arm&&!projectile&&!item&&!ticket&&!parent35c))
+ if(id!=0xffff||(kind!=0x3eb&&!paper&&!room_weapon&&!em0f_throw&&!mount&&!catapult&&!r204_fire&&!child_b6&&!chihuahua&&!r201_arm&&!projectile&&!item&&!ticket&&!parent35c))
   return fail(f,0x30fe68,kind,GH_PLACE_UNSUPPORTED);
  const int weapon=paper||room_weapon;
  const size_t bytes=child_b6?0x630:r201_arm?0xa00:weapon?0x790:em0f_throw?0x680:catapult?0x640:(mount||projectile||parent35c)?0x630:(item||ticket)?0x690:0x610;
- const uint32_t constructor=child_b6?0x1b6710:r201_arm?0x1a9858:weapon?0x1c9140:em0f_throw?0x1b0ce8:catapult?0x1b87a8:r204_fire?0x1b8108:parent35c?0x1adb88:mount?0x1a7788:projectile?0x1b8ff8:(item||ticket)?0x1c0068:0x1bf478;
- const uint32_t creator=child_b6?0x316460:r201_arm?0x315e40:weapon?0x316150:em0f_throw?0x3160e0:catapult?0x3165b0:r204_fire?0x3164d0:parent35c?0x315f20:mount?0x315ba0:projectile?0x316620:(item||ticket)?0x316540:0x316850;
+ const uint32_t constructor=chihuahua?0x1b1b38:child_b6?0x1b6710:r201_arm?0x1a9858:weapon?0x1c9140:em0f_throw?0x1b0ce8:catapult?0x1b87a8:r204_fire?0x1b8108:parent35c?0x1adb88:mount?0x1a7788:projectile?0x1b8ff8:(item||ticket)?0x1c0068:0x1bf478;
+ const uint32_t creator=chihuahua?0x3161c0:child_b6?0x316460:r201_arm?0x315e40:weapon?0x316150:em0f_throw?0x3160e0:catapult?0x3165b0:r204_fire?0x3164d0:parent35c?0x315f20:mount?0x315ba0:projectile?0x316620:(item||ticket)?0x316540:0x316850;
  if(!c->bound){c->factory=f;c->kind=kind;c->resource_id=id;c->bound=1;}
  if(!c->object){const gh_room_vector*all,*om;if(gh_room_registry_view(f->bindings.pools,0x754c30,&all)||gh_room_registry_view(f->bindings.pools,0x754c58,&om))return fail(f,0x30fb70,0,GH_PLACE_ARGUMENT);
   if(all->count>=all->capacity||om->count>=om->capacity){c->complete=1;return GH_PLACE_OK;}
@@ -406,7 +409,7 @@ static gh_scene_placement_status create_runtime(gh_om_factory*f,gh_om_runtime_cr
   gh_room_pool_status pe=gh_room_arena_allocate_002a9538(f->bindings.pools,0x754c10,flags,bytes,16,&o->allocation);if(pe)return fail(f,0x2a9538,pe,GH_PLACE_MEMORY);
   if(!o->allocation.pointer){c->complete=1;return GH_PLACE_OK;}
   memset(o->allocation.pointer,0,bytes);
-  gh_scene_placement_status e=child_b6?gh_om3b6_construct_001b6710(o->allocation.pointer,bytes,&o->view):r201_arm?gh_om359_construct_001a9858(o->allocation.pointer,bytes,&o->view):weapon?gh_om382_construct_001c9140(o->allocation.pointer,bytes,&o->view):
+  gh_scene_placement_status e=chihuahua?gh_om371_construct_001b1b38(o->allocation.pointer,bytes,&o->view):child_b6?gh_om3b6_construct_001b6710(o->allocation.pointer,bytes,&o->view):r201_arm?gh_om359_construct_001a9858(o->allocation.pointer,bytes,&o->view):weapon?gh_om382_construct_001c9140(o->allocation.pointer,bytes,&o->view):
       catapult?gh_om3bd_construct_001b87a8(o->allocation.pointer,bytes,&o->view):
       r204_fire?gh_om3bb_construct_001b8108(o->allocation.pointer,bytes,&o->view):
       parent35c?gh_om35c_construct_001adb88(o->allocation.pointer,bytes,&o->view):
@@ -477,6 +480,16 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_35c(gh_om_factory *f,
  gh_scene_placement_status status=gh_om35c_initialize_001adbe8(s,o,f->bindings.initializer,&original);
  return status||!original?fail(f,s->common.frontier?s->common.frontier:0x1adbe8,0x35c,
     status?status:GH_PLACE_UNSUPPORTED):GH_PLACE_OK;
+}
+
+gh_scene_placement_status gh_om_factory_initialize_runtime_371(gh_om_factory*f,gh_om_object*o)
+{
+ if(!f||!f->bound||!o||!o->runtime_created||o->runtime_kind!=0x371||o->runtime_resource_id!=0xffff||!o->registered||o->stage!=4||!o->acquired)return GH_PLACE_ARGUMENT;
+ void*same=NULL;if(gh_room_object_lookup(f->bindings.pools,o->handle,GH_ROOM_OBJECT_OM,f,&same)||same!=o)return GH_PLACE_ARGUMENT;
+ const gh_om_initializer_bindings*b=f->bindings.initializer;if(!b||b->work!=f->bindings.work)return GH_PLACE_ARGUMENT;
+ if(!o->initialization){o->initialization=calloc(1,sizeof(gh_om371_state));if(!o->initialization)return GH_PLACE_MEMORY;}
+ int original=0;gh_om371_state*s=(gh_om371_state*)o->initialization;gh_scene_placement_status e=gh_om371_initialize_001b1bd0(s,o,b,&original);
+ return e||!original?fail(f,s->common.frontier?s->common.frontier:0x1b1bd0,0x371,e?e:GH_PLACE_UNSUPPORTED):GH_PLACE_OK;
 }
 
 gh_scene_placement_status gh_om_factory_initialize_runtime_3bb(gh_om_factory *f,gh_om_object *o)

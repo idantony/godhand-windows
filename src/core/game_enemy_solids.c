@@ -15,6 +15,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
  void **boss_slot=NULL;
  if(gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2)
   boss_slot=e->b.init->enemy_r103_boss+e->request.entry_number;
+ const int r303_boss=gh_enemy278_is_r303_entry(&e->request,e->b.work->room);
  const int em06_boss=gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&
     e->request.object_kind==0x206;
  if(em06_boss)boss_slot=e->b.init->enemy_r203_boss+
@@ -31,7 +32,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
   const uint32_t xyz[]={0,0x3f000000,0};
   const uint32_t dependency=e->request.dependency_kind;
   const int r200_heavy=dependency==0x20c&&gh_enemy_is_cem00_placement(&e->request,e->b.work->room);
-  const uint32_t radius=(dependency==0x20a||dependency==0x250||dependency==0x20b||dependency==0x245||r200_heavy)?0x3f333333u:dependency==0x20f?0x3e99999au:0x3f000000u;
+  const uint32_t radius=(dependency==0x20a||dependency==0x250||dependency==0x20b||dependency==0x245||dependency==0x278||r200_heavy)?0x3f333333u:dependency==0x20f?0x3e99999au:0x3f000000u;
   gh_solid_unit_status status=gh_collision_solid_create_sphere_00134880(
       manager,&e->object.view,p+0x80,xyz,radius,&s->sphere,&s->frontier);
   if(status)return GH_ACTOR_MOTION_UNSUPPORTED;
@@ -50,7 +51,7 @@ gh_actor_motion_status gh_enemy_solids_initialize_00204b4c(gh_enemy_solids*s,gh_
   s->frontier=e->frontier=0x306528;
   return GH_ACTOR_MOTION_UNSUPPORTED;
  }
- if(s->stage==3&&boss_slot){
+ if(s->stage==3&&(boss_slot||r303_boss)){
   /* 20542C sets the middle boss's own collision priority and suppresses the random check. */
   if(em06_boss&&e->request.dependency_kind==0x21c&&((const uint8_t *)e->b.work)[0x5b1]==8)
    p[0x1868]=(word(p,0x1644)&0x20000)?0:1; /* 205418 bypasses20542C. */

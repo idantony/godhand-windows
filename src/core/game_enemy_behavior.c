@@ -41,7 +41,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
     p[0x17bd]=dependency==0x206?2:1;
    }
   }
-  if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)){
+  if(gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)||
+     gh_enemy278_is_r303_entry(&e->request,e->b.work->room)){
    /* Six independent original selectors use the runtime texture variant. */
    switch(runtime_dependency){
    case 0x200:p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=1;break;
@@ -50,6 +51,7 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    case 0x245:p[0x17b8]=p[0x17bd]=1;p[0x17b9]=p[0x17ba]=p[0x17bc]=0;break;
    case 0x22b:p[0x17b8]=p[0x17b9]=p[0x17ba]=p[0x17bc]=p[0x17bd]=2;break;
    case 0x22f:p[0x17b8]=p[0x17b9]=p[0x17bd]=2;p[0x17ba]=p[0x17bc]=0;break;
+   case 0x278:p[0x17b8]=2;p[0x17b9]=3;p[0x17ba]=p[0x17bc]=0;p[0x17bd]=1;break;
    }
   }
   if(gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)){
@@ -70,7 +72,7 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
     speed=0x3fc00000;
    }
   }
-  if(r200&&(dependency==0x208||dependency==0x20b||dependency==0x21c)){
+  if(r200&&(dependency==0x208||dependency==0x20b||dependency==0x21c||dependency==0x278)){
    /* 42F3D0 selects274140; 42F5B0 selects2.0 before the rank product. */
    uint32_t flags=word(p,0x16d4)|0x1000u;memcpy(p+0x16d4,&flags,4);
    speed+=0x00800000u; /* Exact positive finite binary32 multiplication by2. */

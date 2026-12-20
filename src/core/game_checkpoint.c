@@ -11,7 +11,7 @@ static uint32_t u32(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void w(uint8_t*p,uint32_t n){memcpy(p,&n,4);}
 static void h(uint8_t*p,uint16_t n){memcpy(p,&n,2);}
 static gh_checkpoint_status capture(gh_game_checkpoint*s,const gh_checkpoint_bindings*b,
- const uint8_t *door_backup,uint32_t output_mode){
+ const uint8_t *door_backup,uint32_t output_mode,const uint32_t *position,const uint32_t *rotation){
  if(!s||!b||!b->work)return GH_CHECKPOINT_ARGUMENT;s->frontier=0;s->last_skipped=0;
  if(!b->save.bytes||b->save.size<GH_CORE_SAVE_BYTES||!b->prepare||!b->init||!b->player||!b->destination)return GH_CHECKPOINT_ARGUMENT;
  if(b->destination_size<GH_CHECKPOINT_BYTES)return GH_CHECKPOINT_BOUNDS;
@@ -31,8 +31,9 @@ static gh_checkpoint_status capture(gh_game_checkpoint*s,const gh_checkpoint_bin
  if(r!=GH_PLAYER_OK){s->frontier=frontier?frontier:0x1f9bec;return r==GH_PLAYER_UNSUPPORTED?GH_CHECKPOINT_UNSUPPORTED:GH_CHECKPOINT_ARGUMENT;}
  w(save+0x84,hp>0?(uint32_t)hp:1); /*1FAC98, no clamp to vitalMax*/
  uintptr_t base=(uintptr_t)b->player->bytes,pos=(uintptr_t)b->player->alias_f0;
- if(pos<base||pos-base>b->player->size||b->player->size-(size_t)(pos-base)<12){s->frontier=0x31c350;return GH_CHECKPOINT_BOUNDS;}
- memcpy(s->tail.position,b->player->alias_f0,12);memcpy(s->tail.rotation,b->player->bytes+0x100,12);
+ if(!position&&(pos<base||pos-base>b->player->size||b->player->size-(size_t)(pos-base)<12)){s->frontier=0x31c350;return GH_CHECKPOINT_BOUNDS;}
+ memcpy(s->tail.position,position?(const void *)position:b->player->alias_f0,12);
+ memcpy(s->tail.rotation,rotation?(const void *)rotation:b->player->bytes+0x100,12);
  s->tail.heat=u32(b->init->heat+4);s->tail.heat_max=u32(b->init->heat);
  memcpy(b->destination,save,GH_CORE_SAVE_BYTES);
  memcpy(b->destination+0x14a0,b->prepare->fields+0x1660,0x9c30);
@@ -40,10 +41,13 @@ static gh_checkpoint_status capture(gh_game_checkpoint*s,const gh_checkpoint_bin
  s->captured=1;return GH_CHECKPOINT_OK;
 }
 gh_checkpoint_status gh_game_checkpoint_002c05b0(gh_game_checkpoint*s,const gh_checkpoint_bindings*b)
-{return capture(s,b,NULL,0);}
+{return capture(s,b,NULL,0,NULL,NULL);}
+gh_checkpoint_status gh_game_checkpoint_pose_002c05b0(gh_game_checkpoint*s,const gh_checkpoint_bindings*b,
+ const uint32_t position[3],const uint32_t rotation[3])
+{return capture(s,b,NULL,0,position,rotation);}
 gh_checkpoint_status gh_game_checkpoint_full_002c05b0(gh_game_checkpoint*s,const gh_checkpoint_bindings*b,
  const uint8_t door_backup[24],uint32_t output_mode)
-{return door_backup?capture(s,b,door_backup,output_mode):GH_CHECKPOINT_ARGUMENT;}
+{return door_backup?capture(s,b,door_backup,output_mode,NULL,NULL):GH_CHECKPOINT_ARGUMENT;}
 gh_checkpoint_status gh_game_checkpoint_002bf8f8(gh_game_checkpoint*s,const gh_checkpoint_bindings*b){
  if(!s||!b||!b->work)return GH_CHECKPOINT_ARGUMENT;s->frontier=0;s->last_skipped=0;
  if((b->work->flags598&0x800u)||(b->work->flags&0x08000000u)){s->last_skipped=1;return GH_CHECKPOINT_SKIPPED;}

@@ -17,6 +17,10 @@ typedef enum {GH_CHECKPOINT_OK,GH_CHECKPOINT_SKIPPED,GH_CHECKPOINT_ARGUMENT,
 /* Original direct full0 checkpoint with NULL position and rotation overrides.
  * The scene-entry suppression flags belong to 2BF8F8, not to this call. */
 gh_checkpoint_status gh_game_checkpoint_002c05b0(gh_game_checkpoint *,const gh_checkpoint_bindings *);
+/* 31C350 uses each non-null pose argument independently. These vectors
+ * affect the retry snapshot only, never the live actor or scene camera. */
+gh_checkpoint_status gh_game_checkpoint_pose_002c05b0(gh_game_checkpoint *,
+ const gh_checkpoint_bindings *,const uint32_t position[3],const uint32_t rotation[3]);
 gh_checkpoint_status gh_game_checkpoint_full_002c05b0(gh_game_checkpoint *,
  const gh_checkpoint_bindings *,const uint8_t door_backup[24],uint32_t output_mode);
 /* Actual2BF8F8 gate->2C05B0(full0,posNULL,rotNULL), including1F9B88snapshot
