@@ -25,6 +25,7 @@
 #include "native_frontier_summary.h"
 #include "game_om_frame.h"
 #include "game_om3bb.h"
+#include "game_om31f.h"
 #include "game_om371.h"
 #include "game_om_plank.h"
 #include "registered_em27_room363.h"
@@ -55,6 +56,7 @@ struct voice {
  size_t counter_resource_bytes;
  uint8_t registered_core_counter,registered_transform_spawn,sequence_default_knockdown;
  uint8_t registered_r204_fire;gh_object_view r204_fire_resource;
+ uint8_t registered_r404_press;gh_object_view r404_press_resource;
  uint8_t registered_transform_fade;
  /* 1C9D6C is shared by room OM363 and detached EMS OM361/OM363.
   * Retain the resource kind through deferred PCM submission. */
@@ -4943,6 +4945,35 @@ static int r204_3bb_voice_profile(const struct voice *v,int16_t bank,int16_t pro
       w(sample+8)==0x5fc080ffu&&w(sample+12)==(unsigned)fire));
 }
 
+/* R404's real31F uses direct2CBA48 at194994.
+ * Authenticate the issued request once; queued voices retain the registered
+ * resource and exact SES/sample across later machine states. */
+static int r404_press_voice_live(const struct voice *v)
+{
+ if(!v->registered_r404_press||!v->direct_request||!v->source_owner||v->part_index!=1||!v->model)return 0;
+ const gh_om_factory *factory=NULL;const gh_om_object *o=gh_om31f_registered_owner(v->model,&factory);
+ const gh_object_view *r=&v->r404_press_resource;
+ return o&&factory==v->object_factory&&o->handle==v->object_handle&&o->resource.bytes==r->bytes&&
+   o->resource.file_extent==r->file_extent&&same_finite_source(&o->resource.source,&r->source)&&
+   !gh_game_objects_validate_source(o->resource_manager,&r->source,r->bytes,r->file_extent);
+}
+static int r404_press_bank(const gh_audio_registry *registry)
+{
+ gh_sound_span programs,sys,samples,afd;
+ return !gh_audio_bank_views(registry,2,&programs,&sys,&samples,&afd)&&programs.size==9344&&sys.size==256&&
+   samples.size==113152&&afd.size==176&&w(programs.data)==188&&w(programs.data+4)==32&&
+   w(sys.data+80)==0x11b70&&w(sys.data+84)==16000&&w(sys.data+88)==0x5fc080ffu&&w(sys.data+92)==1;
+}
+static int r404_press_voice_profile(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *p,const uint8_t *sample)
+{
+ if(bank!=2||v->requested_bank!=2||v->requested_program!=0xb5||program!=0xb5||!r404_press_voice_live(v))return 0;
+ return w(p)==0x00b50002u&&w(p+4)==0x04140005u&&w(p+8)==0x27cu&&w(p+12)==0x00200000u&&
+   w(p+16)==0x005a005au&&w(p+20)==0x005a0040u&&!w(p+24)&&w(p+28)==0x00040000u&&
+   w(p+32)==0x00030004u&&w(p+36)==0x302u&&w(p+40)==0xffffu&&!w(p+44)&&
+   (!sample||(w(sample)==0x11b70u&&w(sample+4)==16000&&w(sample+8)==0x5fc080ffu&&w(sample+12)==1));
+}
+
 static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,int16_t program,const uint8_t*p,struct voice*candidate,uint16_t selected_pitch){
 #ifdef GH_NATIVE_STARTUP_QA
  if(candidate->r100_direct5_origin||r100_stamp10_direct5_actor(candidate))
@@ -5237,21 +5268,26 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
  const int fire_cue=r204_3bb_voice_profile(candidate,bank,program,p,descriptor.data);
  if(candidate->registered_r204_fire&&(!fire_cue||!r204_internal_bank(s->registry)))return PCM_UNSUPPORTED();
  const int fire_loop=fire_cue&&program==0x15;
- if(emad_loop||gate_loop||ts_loop||fuse_loop||fire_loop){
+ const int press_cue=r404_press_voice_profile(candidate,bank,program,p,descriptor.data);
+ if(candidate->registered_r404_press&&(!press_cue||!r404_press_bank(s->registry)))return PCM_UNSUPPORTED();
+ const int press_loop=press_cue&&program==0xb5;
+ if(emad_loop||gate_loop||ts_loop||fuse_loop||fire_loop||press_loop){
   const int lava=ts_loop&&bank==2&&(program==0x18||program==0x19);
   const unsigned rate=fire_loop?18000u:fuse_loop?20000u:lava&&program==0x18?18000u:16000u;
-  const size_t extent=fire_loop?15312u:lava?(program==0x18?14080u:17872u):ts_loop?13440u:emad_loop?12736u:fuse_loop?8544u:13040u;
+  const size_t extent=press_loop?4640u:fire_loop?15312u:lava?(program==0x18?14080u:17872u):ts_loop?13440u:emad_loop?12736u:fuse_loop?8544u:13040u;
   /* Both Stage 2 loops use identical ADPCM blocks, shifted by the
    * R204 internal sample table. The loop endpoints remain unchanged. */
   const uint32_t shift=lava&&r204_internal_bank(s->registry)?0x970u:0;
-  const uint32_t offset=fire_loop?0u:lava?(program==0x18?0x8cf0u:0xc3f0u)+shift:
+  const uint32_t offset=press_loop?0x11b70u:fire_loop?0u:lava?(program==0x18?0x8cf0u:0xc3f0u)+shift:
     ts_loop?0xdf40u:emad_loop?0:fuse_loop?0x2f0c0u:0x2b80u;
   if(w(descriptor.data)!=offset||w(descriptor.data+4)!=rate||
      adsr1!=0x80ff||adsr2!=(emad_loop?0x5fcb:0x5fc0)||w(descriptor.data+12)!=1||
      (emad_loop?tail.size!=extent:tail.size<extent))return PCM_UNSUPPORTED();
   result=gh_audio_decode_ps_adpcm_loop(tail.data,extent,&candidate->pcm);
   if(result){s->frontier=0x35fc;return result;}
-  if((fire_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=957u*28u||
+  if((press_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=290u*28u||
+       candidate->pcm.loop_frames!=213u*28u))||
+     (fire_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=957u*28u||
        candidate->pcm.loop_frames!=634u*28u))||
 (gate_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_frames!=814u*28u))||
      (fuse_loop&&(candidate->pcm.source_bytes!=extent||candidate->pcm.loop_first!=534u*28u||
@@ -5281,7 +5317,7 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   for(size_t i=candidate->pcm.loop_first;i<candidate->pcm.frames;i++)
    candidate->pcm.samples[i]=(int16_t)floor_shift((int64_t)candidate->pcm.samples[i]*env.level,15);
   candidate->emad_loop=(uint8_t)emad_loop;
-  if(fuse_loop||fire_loop)candidate->combat_profile=1;
+  if(fuse_loop||fire_loop||press_loop)candidate->combat_profile=1;
   candidate->info.pitch_q12=pitch;
   candidate->info.stop_current=0x7f00;
   candidate->base_gain=gate_loop?(uint16_t)((uint64_t)s->mix.se_level_q8*(h(p+0x10)<<8)/0x7f00u):0;
@@ -6301,7 +6337,7 @@ gh_voice_status gh_se_voice_update_ts_002cbf48(gh_se_voice_engine *s,uint32_t ha
 }
 
 static int source_inside(const uint8_t*base,size_t bytes,const uint8_t*ptr,size_t n){return base&&ptr&&(uintptr_t)ptr>=(uintptr_t)base&&(uintptr_t)ptr-(uintptr_t)base<=bytes&&n<=bytes-((uintptr_t)ptr-(uintptr_t)base);}
-static gh_voice_status source_position(struct voice*v,int offset){const uint8_t*p;if(!v->model)return GH_VOICE_ARGUMENT;if(v->model->native_identity!=v->model||!v->model->bound)return GH_VOICE_ARGUMENT;if(v->object_handle){if(v->registered_finite_voice&&v->requested_bank==2&&v->requested_program==0xc8){if(!r305_bark_live(v,v->finite_resource,v->finite_resource_bytes))return GH_VOICE_ARGUMENT;}else if(v->registered_r204_fire){if(!r204_3bb_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_om363_ground){if(!om363_ground_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_item_spawn){if(!registered_item_spawn_live(v))return GH_VOICE_ARGUMENT;}else{const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);if(!object||object->handle!=v->object_handle||factory!=v->object_factory)return GH_VOICE_ARGUMENT;}}if(v->part_index<0){p=v->model->root.alias_f0;if(!source_inside(v->model->root.bytes,v->model->root.size,p,16))return GH_VOICE_BOUNDS;}else{if((unsigned)v->part_index>=v->model->part_count)return GH_VOICE_BOUNDS;gh_actor_part*part=v->model->parts+v->part_index;p=part->alias_f0;if(!source_inside(part->bytes,0x220,p,16))return GH_VOICE_BOUNDS;}float position[4];memcpy(position,p,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;if(!isfinite(position[1]))return GH_VOICE_UNSUPPORTED;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}
+static gh_voice_status source_position(struct voice*v,int offset){const uint8_t*p;if(!v->model)return GH_VOICE_ARGUMENT;if(v->model->native_identity!=v->model||!v->model->bound)return GH_VOICE_ARGUMENT;if(v->object_handle){if(v->registered_finite_voice&&v->requested_bank==2&&v->requested_program==0xc8){if(!r305_bark_live(v,v->finite_resource,v->finite_resource_bytes))return GH_VOICE_ARGUMENT;}else if(v->registered_r204_fire){if(!r204_3bb_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_r404_press){if(!r404_press_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_om363_ground){if(!om363_ground_voice_live(v))return GH_VOICE_ARGUMENT;}else if(v->registered_item_spawn){if(!registered_item_spawn_live(v))return GH_VOICE_ARGUMENT;}else{const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om_registered_model_owner(v->model,&factory);if(!object||object->handle!=v->object_handle||factory!=v->object_factory)return GH_VOICE_ARGUMENT;}}if(v->part_index<0){p=v->model->root.alias_f0;if(!source_inside(v->model->root.bytes,v->model->root.size,p,16))return GH_VOICE_BOUNDS;}else{if((unsigned)v->part_index>=v->model->part_count)return GH_VOICE_BOUNDS;gh_actor_part*part=v->model->parts+v->part_index;p=part->alias_f0;if(!source_inside(part->bytes,0x220,p,16))return GH_VOICE_BOUNDS;}float position[4];memcpy(position,p,16);for(unsigned i=0;i<4;i++)if(!isfinite(position[i]))return GH_VOICE_UNSUPPORTED;if(offset){volatile float y=position[1]+1.3f;position[1]=y;if(!isfinite(position[1]))return GH_VOICE_UNSUPPORTED;}memcpy(v->info.source_position,position,16);return GH_VOICE_OK;}
 static int remap_bank_program(int16_t program){int p=program;return (p>=200&&p<=232)||(p>=0xee&&p<=0xef)||(p>=0xf2&&p<=0xf3)||(p>=0xf8&&p<=0xf9)||p==0xea||p==0x109||p==0x10b;}
 static int scene_door_open_profile(const struct voice *v)
 {
@@ -6507,6 +6543,7 @@ static int legacy_attached_descriptor(const gh_se_voice_engine *s,const struct v
 {
  if((candidate->info.bank!=2||candidate->info.program!=10||candidate->descriptor[0x22]!=3)&&
     !r204_3bb_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
+    !r404_press_voice_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&
     !scene_door_open_profile(candidate)&&!room_prop_break_profile(candidate)&&
     !om_rocker_profile(candidate,candidate->info.bank,candidate->info.program,candidate->descriptor,NULL)&&!item_drop_profile(candidate)&&
     !core_grab_sequence(candidate)&&!core_heavy_recoil_sequence(s,candidate)&&!r103_dialogue_clip(s,candidate)&&!r103_roulette_windup_cue(candidate)&&
@@ -6804,6 +6841,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     w(model->root.bytes+0x2f4)==0x0701&&!h(model->root.bytes+0x54a)&&(h(model->root.bytes+0x3ac)&0x100u)&&
     w(model->root.bytes+0x17b4)==24&&(part!=-1||!registered_opening_lethal_critical(model)))
     return unsupported(s,0x2cbf78);
+ const int press_site=bank==2&&program==0xb5&&
+    model->root.size>=0x300&&h(model->root.bytes+0x2fe)==0x31f;
+ const int press_birth=!origin&&part==1&&press_site&&
+    gh_om31f_direct_sound_request(model,(const gh_motion_sound_request*)key);
+ if(index==64&&press_site&&!press_birth)return unsupported(s,0x2cbf78);
  const gh_enemy_weapon *ems363=NULL;
  if(index==64&&!bank&&(program==0x115||program==0x11e)&&
     (h(model->root.bytes+0x2fe)==0x363||h(model->root.bytes+0x2fe)==0x361)){
@@ -6818,6 +6860,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
  }
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
   if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&(program==0x106||program==0x107)&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
+  if(press_birth){
+   const gh_om_object *object=gh_om31f_registered_owner(model,&v->object_factory);
+   if(!object)return unsupported(s,0x2cbf78);
+   v->registered_r404_press=1;v->object_handle=object->handle;v->r404_press_resource=object->resource;
+  }
   if(landing_363){v->registered_om363_ground=1;v->object_factory=landing_factory;v->object_handle=landing_363->handle;v->om363_resource=landing_363->resource;}
   if(ems363){v->registered_om363_ground=1;v->ems363_factory=ems363;v->object_handle=ems363->handle;v->om363_resource=ems363->resource;}
   if(item_spawn){
@@ -7757,7 +7804,7 @@ static gh_voice_status spatial_update(gh_se_voice_engine *s,struct voice *v,
   if(blocked){v->info.pending=0;return GH_VOICE_OK;}
  }
  int occluded=0;
- if((v->registered_r204_fire||v->emad_loop||r101_om364_fuse_loop(v,v->info.bank,v->info.program,v->descriptor))&&(v->flags18&0x200u)){
+ if((v->registered_r204_fire||v->registered_r404_press||v->emad_loop||r101_om364_fuse_loop(v,v->info.bank,v->info.program,v->descriptor))&&(v->flags18&0x200u)){
   gh_voice_status status=sound_occluded(s,v,env,&occluded);
   if(status)return status;
  }
@@ -7990,6 +8037,12 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   if(gh_audio_get_program(s->registry,0,v->requested_program,0,descriptor)||memcmp(descriptor,v->descriptor,48)||
      gh_audio_sample_at(s->registry,0,om361?136:144,&sample,&tail)||sample.size!=16||
      !om363_ground_voice_profile(v,0,v->requested_program,descriptor,sample.data))return unsupported(s,0x2ce588);
+ }
+ if(v->registered_r404_press&&v->info.pending){
+  uint8_t descriptor[48];gh_sound_span sample,tail;
+  if(!r404_press_bank(s->registry)||gh_audio_get_program(s->registry,2,0xb5,0,descriptor)||
+     memcmp(descriptor,v->descriptor,48)||gh_audio_sample_at(s->registry,2,5,&sample,&tail)||sample.size!=16||
+     !r404_press_voice_profile(v,2,0xb5,descriptor,sample.data))return unsupported(s,0x2ce588);
  }
  if(v->registered_item_spawn&&v->info.pending&&v->model&&!registered_item_spawn_live(v))
   return unsupported(s,0x2ce588);

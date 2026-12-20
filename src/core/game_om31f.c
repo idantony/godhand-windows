@@ -41,6 +41,27 @@ int gh_om31f_init_effect_request(const gh_actor_model*m,const gh_effect_create_c
  return s->stage==10&&c==&s->init_effect&&c->request.actor==&o->view&&c->request.bank==1&&c->request.index==1&&c->request.mode==1&&c->request.selector==-1&&
    !c->configuration_model&&!c->attachment_selector&&rd(o->view.bytes+0x548)==0x00780078&&!rd(o->view.bytes+0x600)&&!rd(o->view.bytes+0x2f4);
 }
+int gh_om31f_direct_sound_request(const gh_actor_model *m,const gh_motion_sound_request *r)
+{
+ const gh_om_object *o=gh_om31f_registered_owner(m,NULL);if(!o||!r)return 0;
+ const gh_om31f_state *s=(const gh_om31f_state *)o->initialization;const gh_actor_part *part=NULL;
+ if(!s->direct_sound_active||r!=&s->direct_sound||s->stage!=12||
+    gh_actor_model_part_at(m,1,&part)||r->model!=m||r->actor!=&o->view||r->other_actor||r->part!=part||
+    r->bank!=2||r->argument7||r->argument8||r->sequence_owner)return 0;
+ const uint8_t *p=o->view.bytes;
+ /* First invocation of original1947C8, before its B20 handle write. */
+ return s->direct_sound_site==0x194994&&r->program==0xb5&&rd(p+0x2f4)==1&&!rd(p+0xb20);
+}
+int gh_om31f_cycle_effect_request(const gh_actor_model *m,const gh_effect_create_call *c)
+{
+ const gh_om_object *o=gh_om31f_registered_owner(m,NULL);if(!o||!c||!c->active)return 0;
+ const gh_om31f_state *s=(const gh_om31f_state *)o->initialization;
+ return s->stage==12&&c==&s->cycle_effect&&c->request.bank==0x177&&c->request.index==1&&
+  c->request.actor==&o->view&&!c->request.mode&&c->request.selector==-1&&!c->configuration_model&&!c->attachment_selector&&
+  rd(o->view.bytes+0x2f4)==0x00020201u&&o->view.bytes[0xaf3]==1&&o->view.bytes[0x990]==7&&
+  s->press_motion.stage==2&&s->press_motion.model==m&&s->press_motion.record==o->view.bytes+0x990&&
+  s->press_motion.part_index==2&&!s->press_output.moving&&s->press_applied==s->press_output.count;
+}
 static gh_scene_placement_status layer(gh_om31f_state*s,unsigned value,int visible)
 {
  for(unsigned i=0;i<s->common.model.script.mesh_count;++i){const gh_actor_node_packets*n;if(gh_actor_model_packet_at(&s->common.model,i,&n))return fail(s,0x14b6f8);

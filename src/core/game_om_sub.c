@@ -36,7 +36,7 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
  if(!work||bytes<GH_OM_SUB_BYTES||!random||!output||!frontier)return GH_ACTOR_MOTION_ARGUMENT;
  *output=(gh_om_sub_output){0};*frontier=0x1c3fc0;
  const float in=gate_float(work+0x130),out=gate_float(work+0x134);
- if(work[2]||work[3]!=9||work[0]>7||!isfinite(in)||!isfinite(out)||in<0||out<0||(double)in+(double)out>=1||
+ if(work[2]||(work[3]!=1&&work[3]!=9)||work[0]>7||!isfinite(in)||!isfinite(out)||in<0||out<0||(double)in+(double)out>=1||
     !isfinite(gate_float(work+0x30))||gate_float(work+0x30)<=0)return GH_ACTOR_MOTION_UNSUPPORTED;
     float elapsed=gate_float(work+0x2c);
     const float total=gate_float(work+0x30);
@@ -50,16 +50,19 @@ gh_actor_motion_status gh_om_sub_step_001c3fc0(uint8_t *work,size_t bytes,float 
         (void)fesetenv(&saved);
         return GH_ACTOR_MOTION_UNSUPPORTED;
     }
-    uint32_t raw,angular;
-    if(gh_game_mt_next_0030f348(random,&raw)||gh_game_mt_next_0030f348(random,&angular)){
-        (void)fesetenv(&saved);
-        *frontier=0x31d020;
-        return GH_ACTOR_MOTION_CALLEE;
+    float vibration=0;
+    if(work[3]&8u){
+        uint32_t raw,angular;
+        if(gh_game_mt_next_0030f348(random,&raw)||gh_game_mt_next_0030f348(random,&angular)){
+            (void)fesetenv(&saved);
+            *frontier=0x31d020;
+            return GH_ACTOR_MOTION_CALLEE;
+        }
+        const uint32_t jitter_bits=gh_frame_jitter_bits_0031d020_word(raw);
+        const float amp=gate_float(work+(elapsed<=gate_float(work+0x140)?0x148:
+            elapsed>gate_vector_add(total,-gate_float(work+0x144))?0x150:0x14c));
+        vibration=gate_vector_mul(0.01f,gate_vector_mul(gate_float(&jitter_bits),amp));
     }
-    const uint32_t jitter_bits=gh_frame_jitter_bits_0031d020_word(raw);
-    const float amp=gate_float(work+(elapsed<=gate_float(work+0x140)?0x148:
-        elapsed>gate_vector_add(total,-gate_float(work+0x144))?0x150:0x14c));
-    const float vibration=gate_vector_mul(0.01f,gate_vector_mul(gate_float(&jitter_bits),amp));
     float start[3],base[3],extra[3]={0,vibration,0};
     memcpy(start,work+0xd0,sizeof(start));
     memcpy(base,work+0xb0,sizeof(base));

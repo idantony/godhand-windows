@@ -1144,6 +1144,23 @@ static int registered_em02_counter_seek(const gh_actor_motion_bindings *b,
 
 /* 2311DC calls 276468. Both registered MD1 and MD4 use the default
  * pair at 231214 with mirror 2 when the actor's own 17C3 is nonzero. */
+/* Original241F58/2420F0 preserve276468 into this own20F scripted entrance. */
+static int registered_r303_partner_motion(const gh_actor_motion_bindings *b,
+ size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model||!b->work||!b->resource||start||flags!=2||
+    !gh_enemy_entry_model_is_registered(b->model)||!gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;const uint8_t *p=b->model->root.bytes;
+ if(!gh_enemy278_is_r303_partner(&e->request,b->work->room)||e->b.work!=b->work||
+    b->model!=&e->initialize.model.model||e->initialize.model.occurrence!=1||p[0x17c3]!=1||
+    rd(p+0x564)!=0x20f||rd(p+0x1644)!=e->request.flags||rd(p+0x1648)!=0x20f||p[0x1650]!=13||p[0x1651]!=1||
+    b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ const size_t row=rd(p+0x2f4)==0x7b00&&!blend?0xd60:rd(p+0x2f4)==0x27b00&&blend==3?0xd68:0;
+ return row&&span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+}
+
 static int registered_default_partner_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
@@ -2158,6 +2175,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  }
  const int em27=registered_em27_motion_parameters(b,motion,candidate,start,blend,flags);
  if(flags==2&&registered_em02_counter_seek(b,motion,candidate,start,blend,flags))return 1;
+ if(registered_r303_partner_motion(b,motion,candidate,start,blend,flags))return 1;
  if(registered_default_partner_motion(b,motion,candidate,start,blend,flags))return 1;
  const int registered_mirror=registered_enemy_mirror_backend(b,motion,candidate,start,blend,flags);
  /* An accepted own-resource mirror has already validated its flags and

@@ -952,6 +952,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-services-r206", "tests/platform/test_game_services_r206.c", "both"),
         ("game-services-r302", "tests/platform/test_game_services_r302.c", "both"),
         ("game-services-r404", "tests/platform/test_game_services_r404.c", "both"),
+        ("game-services-r404-press", "tests/platform/test_game_services_r404_press.c", "both"),
         ("game-services-r305", "tests/platform/test_game_services_r305.c", "both"),
         ("game-om371-motion", "tests/core/test_game_om371_motion.c", "both"),
         ("game-services-observation", "tests/platform/test_game_services_observation.c", "none"),

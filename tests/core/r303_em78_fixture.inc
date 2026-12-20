@@ -1,4 +1,27 @@
 /* Original R303 whole EMS: row0 EM78 boss; row1 remains deferred EM78/20F. */
+/* Component fixture uses original missing-local-bank and queued-core branches.
+ * The production voice engine receives each genuine sequence request. */
+typedef struct {gh_enemy_se_banks *banks;gh_se_voice_engine *voices;gh_boot_work *work;unsigned local,core;} r303_partner_audio;
+static gh_voice_status r303_partner_probe(void *context,const float position[4],int seh,gh_se_attached_environment *env,uint32_t *pc)
+{
+ r303_partner_audio *a=context;(void)position;(void)seh;
+ *env=(gh_se_attached_environment){.system_flags_5e4=word((const uint8_t*)a->work+0x5e4),.output_mode=1,.gain64_bits=0x3f800000,.se_level_q8=0x5a00};
+ *pc=0;return GH_VOICE_OK;
+}
+static gh_actor_motion_status r303_partner_sound(void *context,const gh_motion_sound_request *request,uint32_t *handle,uint32_t *pc)
+{
+ r303_partner_audio *a=context;C(request&&request->sequence_owner&&request->model==request->sequence_owner->b.model);
+ *handle=0;*pc=0;
+ if(request->bank==1){int32_t bank;C(!gh_enemy_se_resolve_002cb418(a->banks,0x20f,&bank)&&bank==-1);a->local++;return GH_ACTOR_MOTION_OK;}
+ C(!request->bank);gh_voice_status status=gh_se_voice_request_attached_sequence(a->voices,a,request,request->model,-1,
+  request->bank,request->program,request->argument7,(int32_t)request->argument8,r303_partner_probe,a,NULL,NULL,handle,request);
+ if(status){*pc=gh_se_voice_frontier(a->voices);return GH_ACTOR_MOTION_UNSUPPORTED;}
+ C(*handle);gh_se_voice_info info={0};
+ C(!gh_se_voice_query(a->voices,*handle,&info)&&info.pending&&info.attached_model==request->model&&
+   info.bank==request->bank&&info.program==request->program);
+ a->core++;return GH_ACTOR_MOTION_OK;
+}
+
 static gh_id_error r303_hud_resolve(void *context,uint32_t handle,gh_title_player_view *view,uint32_t *frontier)
 {
  gh_enemy_ems_live live={0};
@@ -360,6 +383,92 @@ static void check_r303_em78_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
   C(!gh_enemy_ems_start_stamp_action_00295ce8(owner,init,1,&pc)&&(word(cp+0x16d0)&0x20000000u)&&word(cp+0x2f4)==0x7b00&&
     !memcmp(&expected_partner,&init->random,sizeof(expected_partner)));
   puts("PASS R303 originalREL644 SetEm1/StartAction,actual278 MD1/29parts/20F HP66/app13 CF8/7B00,noBossFX/HUD/springs,6orderedMT,8request refusals/rate pause/retry/idempotence");
+  /* Full Move uses genuine R303 PFD/AT, active PL camera and opacity. */
+  gh_game_title_player target={0};int present;C(!gh_game_player_construct_00312f00(&target,&pools,&work,&present)&&present);
+  const uint32_t target_xyz[3]={1119158281u,1077936128u,3251109817u};
+  put(target.view.bytes+0x548,0x00330064);put(target.view.bytes+0x574,2);put(target.view.bytes+0x104,3225647636u);
+  put(target.view.bytes+0x15f4,32);memcpy(target.view.alias_f0,target_xyz,12);memcpy(target.view.bytes+0x630,target_xyz,12);
+  gh_bundle_entry pfd;gh_scene_nearcheck nav={0};gh_scene_at_manager at={0};
+  C(!gh_bundle_find(&room_bundle,"PFD",0,&pfd)&&!gh_scene_nearcheck_bind_0031c1d0(&nav,&pfd)&&
+    !gh_scene_at_initialize_units_002c0f90(&at,&room_bundle,heap,0x303,1));
+  gh_game_pl_camera pl_camera={0};gh_game_camera *prior=init->active_camera;
+  C(!gh_game_camera_construct_pl_00139bc8(&pl_camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));init->active_camera=pl_camera.identity;
+  memcpy(pl_camera.fields+0x200,partner->view.alias_f0,12);memcpy(pl_camera.fields+0x210,target_xyz,12);
+  gh_object_opacity_environment opacity={init,&pl_camera,&target.view,1};
+  uint8_t *ep=partner->view.bytes;ep[0x17c3]=(uint8_t)(live_case&1u);
+  gh_sound_control audio_control={0};gh_dvd_jobs audio_dvd;gh_dvd_jobs_init(&audio_dvd,disc);
+  C(!gh_audio_startup_load(registry,disc)&&!gh_sound_control_from_startup(&audio_control,disc,registry));
+  gh_enemy_se_bindings bank_bindings={.control=&audio_control,.registry=registry,.disc=disc,.dvd=&audio_dvd,.default_heap=heap,.room_heap=heap};
+  gh_enemy_se_banks *banks=NULL;C(!gh_enemy_se_banks_from_startup(&bank_bindings,&banks));
+  r303_partner_audio audio={banks,voices,&work,0,0};em->motion.motion.b.sound=r303_partner_sound;em->motion.motion.b.sound_context=&audio;
+  const gh_game_mt move_mt=init->random;
+  for(unsigned bad=0;bad<8;bad++){
+   gh_enemy_entry *entry=&em->entry;gh_actor_motion *m=&em->motion.motion;
+   const uint32_t flags=entry->request.flags,raw=word(ep+0x1644),dep=word(ep+0x564);
+   const uint8_t appearance=ep[0x1650],mirror=ep[0x17c3];const uint8_t *resource=m->b.resource;
+   gh_actor_model *identity=companion.model->native_identity;
+   if(!bad)entry->request.flags=1;if(bad==1)put(ep+0x1644,1);if(bad==2)companion.model->native_identity=NULL;
+   if(bad==3)entry->resource.source.generation++;if(bad==4)m->b.resource=resource+16;if(bad==5)ep[0x17c3]=2;
+   if(bad==6)ep[0x1650]=0;if(bad==7)put(ep+0x564,0x278);
+   const uint64_t before=hash(ep,partner->view.size);gh_enemy202_move denied={0};
+   C(gh_enemy202_move_00208be0(&denied,em,&target.view,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+     denied.frontier==0x208be0&&!denied.stage&&hash(ep,partner->view.size)==before&&!memcmp(&move_mt,&init->random,sizeof(move_mt)));
+   entry->request.flags=flags;put(ep+0x1644,raw);companion.model->native_identity=identity;
+   if(bad==3)entry->resource.source.generation--;m->b.resource=resource;ep[0x17c3]=mirror;ep[0x1650]=appearance;put(ep+0x564,dep);
+  }
+  const gh_effect_create_bindings impact={.storage={effects,esp,emit,0x100180,0x26060,gh_effect_create_actor_match,effects},
+   .work=&work,.random=&init->random,.model=companion.model,.atan_coeff=camera.atan_coeff};
+  unsigned frames=0,entrance_frames=0,landing_frames=0;uint32_t first_sample=0;
+  while(ep[0x2f6]<4&&frames<240){
+   const uint8_t old_phase=ep[0x2f6];gh_enemy202_move move={0};
+   C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&room_bundle)&&!gh_enemy202_move_bind_opacity(&move,&opacity));
+   if(old_phase!=2)C(!gh_enemy202_move_bind_impact(&move,&impact));
+   if(!frames)put(ep+0x1860,1);
+   gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,em,&target.view,elf,elf_bytes);
+   if(old_phase==2){
+    C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x306528&&!move.original_returned&&move.substate67_stage==9);
+    const uint32_t sample=word(ep+0x430),timer=word(ep+0x16e4);const size_t used=gh_heap_used(heap);
+    const gh_game_mt before_effect=init->random;
+    for(unsigned bad=0;bad<3;bad++){
+     const uint8_t index=ep[0x3b1],flags=ep[0x3b9];
+     if(!bad)ep[0x3b1]++;if(bad==1)ep[0x3b9]=0;if(bad==2)em->entry.resource.source.generation++;
+     gh_actor_motion_status rejected=gh_enemy202_move_00208be0(&move,em,&target.view,elf,elf_bytes);
+     C(rejected==GH_ACTOR_MOTION_UNSUPPORTED&&
+       move.frontier==(bad==2?0x208be0u:0x306900u)&&word(ep+0x430)==sample&&word(ep+0x16e4)==timer&&
+       gh_heap_used(heap)==used&&!memcmp(&before_effect,&init->random,sizeof(before_effect)));
+     ep[0x3b1]=index;ep[0x3b9]=flags;if(bad==2)em->entry.resource.source.generation--;
+    }
+    C(!gh_enemy202_move_bind_impact(&move,&impact));
+    moved=gh_enemy202_move_00208be0(&move,em,&target.view,elf,elf_bytes);
+    C(!moved&&move.death_effect_create.complete&&move.death_effect_create.request.bank==0x58&&
+      move.death_effect_create.request.index==2&&move.death_effect_cursor==1&&word(ep+0x430)==sample&&word(ep+0x16e4)==timer);
+    C(move.death_effect_create.row==1&&move.death_effect_create.count==1&&!memcmp(&before_effect,&init->random,sizeof(before_effect)));
+   }
+   if(!frames){
+    if(moved!=GH_ACTOR_MOTION_UNSUPPORTED||move.frontier!=0x2714e8)fprintf(stderr,"partner first status%d pc%X stage%u sub%u ai%X sample%X\n",moved,move.frontier,move.stage,move.substate67_stage,move.pending_ai_pc,word(ep+0x430));
+    C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2714e8&&!move.original_returned);
+    const uint32_t sample=word(ep+0x430),yaw=word(ep+0x104),timer=word(ep+0x16e4);const size_t used=gh_heap_used(heap);
+    uint32_t xyz[3];memcpy(xyz,partner->view.alias_f0,12);
+    C(gh_enemy202_move_00208be0(&move,em,&target.view,elf,elf_bytes)==moved&&move.frontier==0x2714e8&&
+      word(ep+0x430)==sample&&word(ep+0x104)==yaw&&word(ep+0x16e4)==timer&&!memcmp(xyz,partner->view.alias_f0,12)&&gh_heap_used(heap)==used);
+    put(ep+0x1860,0);moved=gh_enemy202_move_00208be0(&move,em,&target.view,elf,elf_bytes);
+    C(word(ep+0x430)==sample&&word(ep+0x104)==yaw&&word(ep+0x16e4)==timer&&gh_heap_used(heap)==used);first_sample=sample;
+   }
+   if(moved)fprintf(stderr,"partner frame%u state%X status%d pc%X stage%u sub%u ai%X sample%X\n",frames,word(ep+0x2f4),moved,move.frontier,move.stage,move.substate67_stage,move.pending_ai_pc,word(ep+0x430));
+   C(!moved&&move.original_returned&&word(ep+0x548)==0x00010001&&!memcmp(&move_mt,&init->random,sizeof(move_mt)));
+   const uint64_t returned=hash(ep,partner->view.size);C(!gh_enemy202_move_00208be0(&move,em,&target.view,elf,elf_bytes)&&hash(ep,partner->view.size)==returned);
+   if(old_phase<=1){entrance_frames++;C(em->motion.motion.motion.offset==word(em->entry.resource.bytes+0xd60)&&
+     word(em->hitareas.units[5].bytes+0x4c)==1);}
+   else {landing_frames++;C(em->motion.motion.motion.offset==word(em->entry.resource.bytes+0xd68));}
+   frames++;
+  }
+  fprintf(stderr,"partner complete mirror%u frames%u entrance%u landing%u first%X final%X\n",ep[0x17c3],frames,entrance_frames,landing_frames,first_sample,word(ep+0x2f4));
+  C(ep[0x2f6]==4&&entrance_frames==22&&landing_frames==19&&first_sample==0x3f800000);
+  C(audio.local&&audio.core&&gh_se_voice_active_nodes(voices)==audio.core&&!gh_se_voice_abort_attached_owner(voices,&audio)&&!companion.model->sound_borrowers);em->motion.motion.b.sound=NULL;em->motion.motion.b.sound_context=NULL;
+  C(!gh_enemy_se_banks_destroy(banks));
+  init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&target));
+  puts("PASS R303 partner full7B D60/HP1/bodyGive2E1 and D68 landing,both mirrors,noMT,8owner denials/3effect mutations,postpose pause/stable retry/idempotence");
+
  }
  gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);C(!gh_scene_dynamic_release(&dynamic));
  puts("PASS R303 EM78 manager/direct mark,6owner negatives,2Trans aging/mode3/sound-borrow retry,D0+9E release,savedHP page/recreate freshHP/newhandle/4MT/HUDincrement/idempotence");

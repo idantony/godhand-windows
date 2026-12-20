@@ -5056,6 +5056,16 @@ static int authored_event_attached_row(const uint8_t *record,unsigned part,unsig
   {0x1e3e0010u, 0x00800000u, 0xff0a0001u, 0x000a0009u, 0x07000001u, 10, 0x620},
   {0x1efe8010u, 0x00800000u, 0x00040401u, 0x0046000au, 0x00000001u, 4, 0x610},
   {0x1efe8010u, 0x00800000u, 0x00040401u, 0x001e0000u, 0x00000001u, 4, 0x610},
+  /* EV13 EST09 and EST11/15/17/18. EL16 uses part zero on the
+   * attached model, with its own lifetime, even when EL15 is visible. */
+  {0x1efe8010u,0x00800000u,0x00140002u,0x000a0009u,1,20,0x615},
+  {0x1efe8010u,0x00800000u,0x00180002u,0x000b000au,1,24,0x615},
+  {0x1e3e2010u,0x00800000u,1,0x00060005u,0x08000001u,0,0x616},
+  {0x1e3e6010u,0x00800000u,1,0x0010000fu,0x08000001u,0,0x616},
+  {0x1e3e2010u,0x00800000u,1,0x001a0019u,0x08000001u,0,0x616},
+  {0x1e3e0010u,0x00800000u,1,0x00010000u,0x08000001u,0,0x616},
+  {0x1e3e0010u,0x00800000u,1,0x00010000u,0x08000001u,0,0x615},
+  {0x1e3e0010u,0x00800000u,0,0x00010000u,0x08000001u,0,0x615},
   /* EV11 EL10 hand at cut 6. */
   {0x1efe8010u, 0x00800000u, 0x00040000u, 0x005a003cu, 0x00000001u, 4, 0x610},
  };
@@ -5197,7 +5207,7 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
  }
  /* The original event lookup retries EL05 as EL00 when EL05 is absent. */
  if(!selector&&!(row_actor&0xffffu)&&((source==0x605&&(kind==0x605||kind==0x600))||
-     ((source==0x600||source==0x610||source==0x612||source==0x615||source==0x620||source==0x659)&&source==kind))&&authored_event_attached_row(row.bytes,part,source))return 1;
+     ((source==0x600||source==0x610||source==0x612||source==0x615||source==0x616||source==0x620||source==0x659)&&source==kind))&&authored_event_attached_row(row.bytes,part,source))return 1;
  if(row_actor!=(uint32_t)kind<<16)return 0;
  const uint32_t flags=w(row.bytes+4);
  /* R002 EFF bank 1 entry 2 rows 0, 2 and 3 bind EV07 EL10 part 29.
