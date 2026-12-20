@@ -478,6 +478,14 @@ int gh_actor_motion_bound_card_air(const gh_actor_motion *motion)
  return motion&&gh_actor_motion_registered_card_air(&motion->b)&&bound_default_air(motion);
 }
 
+static int registered_attached_air(const gh_actor_motion_bindings *b)
+{
+ return b->work&&b->work->room==0x101&&registered_unarmed_resource(b,0x203,1,0x5f0)&&
+    gh_registered_em03_owner361(b->model->enemy_entry)&&b->model->external_borrowers&&
+    !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_handle&&
+    !b->borrowed_resource_pools&&!b->borrowed_resource_snapshot_known;
+}
+
 int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
 {
  if(!motion)return 0;
@@ -488,7 +496,8 @@ int gh_actor_motion_bound_em00_air_recovery(const gh_actor_motion *motion)
     gh_enemy_entry_model_has_registered_resource(b->model)&&half(b->model->root.bytes+0x640)==2&&
     b->model->root.bytes[0x1650]==5&&!rd(b->model->root.bytes+0x16c4);
  const int arena=gate||registered_arena_md2_resource(b,0xa94);
- if(!arena&&(!registered_unarmed_resource(&motion->b,0x200,0,0x5e0)||
+ const int attached=registered_attached_air(b);
+ if(!arena&&!attached&&(!registered_unarmed_resource(&motion->b,0x200,0,0x5e0)||
     !gh_enemy_entry_model_has_registered_resource(motion->b.model)))return 0;
  const uint8_t *p=motion->b.model->root.bytes;
  if(half(p+0x2f4)!=0x0901||p[0x2f7]||p[0x2f6]<1||p[0x2f6]>3||
@@ -1951,6 +1960,14 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
   return (!root[0x2f6]||land)&&!root[0x2f7]&&!start&&root[0x17c3]<=1&&
      flags==2u*root[0x17c3]&&blend==(land?0u:3u)&&
      registered_transform_row(b,land?0x5d8:0x1d10,motion,candidate);
+ }
+ if(root&&b->model->root.size>0x17c3&&half(root+0x2f4)==0x0901&&rd(root+0x564)==0x203){
+  const int land=root[0x2f6]==2;
+  const size_t row=land?0x5d8:0x5d0;
+  return registered_attached_air(b)&&(!root[0x2f6]||land)&&!root[0x2f7]&&!start&&
+     (int16_t)half(root+0x54a)>0&&rd(root+0x17ac)==half(root+0x54a)&&rd(root+0x17b4)==12&&
+     root[0x17c3]<=1&&flags==2u*root[0x17c3]&&blend==(land?0u:3u)&&
+     motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
  }
  if(root&&b->model->root.size>=0x568&&half(root+0x2f4)==0x0901&&b->work&&
     ((b->work->room==0x103&&(rd(root+0x564)==0x214||rd(root+0x564)==0x215))||

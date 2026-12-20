@@ -32,6 +32,55 @@ static gh_actor_motion_status md1_fall_sound(void *opaque,const gh_motion_sound_
 #include "r101_attached_fall_retake_fixture.inc"
 #include "r101_attached_ground_take_fixture.inc"
 #include "r101_attached_getup_sound_fixture.inc"
+
+/* Called on the real held OM361 fatal253DE8 after native frame2,
+ * before mandatory25E630 drops the attachment. No synthetic fallC1. */
+static int check_md1_held_fatal_retake(gh_enemy_actor *enemy,gh_title_player_view *player,gh_enemy_weapon_init *held)
+{
+ gh_enemy_entry *entry=&enemy->entry;gh_game_init_state *init=entry->b.init;gh_actor_motion *m=&enemy->motion.motion;
+ uint8_t *p=entry->object.view.bytes;uint8_t saved[0x1944],before[0x1944],heat[sizeof(init->heat)];
+ memcpy(saved,p,sizeof(saved));memcpy(heat,init->heat,sizeof(heat));const gh_game_mt initial=init->random;
+ const gh_actor_motion issued=*m;const gh_object_view resource=entry->resource;const uint32_t score=word(entry->b.save.bytes+0x1c);
+ CHECK(gh_enemy_timers_held_weapon(&enemy->timers)==held&&gh_registered_equipment_owner(entry,held,0x361)&&
+  !death_half(p+0x54a)&&word(p+0x17ac)==2&&word(p+0x17b4)==12&&word(p+0x2f4)==0x10701u&&
+  m->sequence_time==2&&death_half(p+0x3ac)==4&&m->original_call.complete&&m->original_call.release_previous);
+ memcpy(entry->b.save.bytes+0x1c,&(uint16_t){72},2);unsigned rank=0;
+ CHECK(!gh_core_save_game_level_001fa010(entry->b.save,entry->b.boot_elf,entry->b.boot_elf_bytes,&rank)&&rank==1);
+ memset(p+0x54c,0,4);memcpy(p+0x17ca,&(uint16_t){7},2);memcpy(before,p,sizeof(before));
+ gh_hitarea_object *body=&enemy->hitareas.units[0];const uint32_t packet=word(body->bytes+0x44),power=word(body->bytes+0x4c);
+ CHECK(packet==0x12000au&&power==12);
+ for(unsigned fault=0;fault<11;fault++){
+  if(!fault)held->attach_stage=4;if(fault==1)entry->resource.source.generation++;
+  if(fault==2)m->original_call.release_previous=0;if(fault==3)m->original_call.candidate_offset++;
+  if(fault==4)m->sequence_time++;if(fault==5)p[0x17b8]=2;if(fault==6)p[0x17ca]=11;
+  if(fault==7)p[0x17ac]=13;if(fault==8)p[0x3ac]^=8;
+  if(fault==9)body->bytes[0x44]^=1;if(fault==10)body->bytes[0x4c]^=1;
+  uint8_t refused[0x1944];memcpy(refused,p,sizeof(refused));gh_enemy202_hit_call bad={0};uint32_t pc=0;
+  for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_hit_0020a178(&bad,enemy,player,rank,&pc)&&pc==0x20a178&&
+   !bad.phase&&!memcmp(refused,p,sizeof(refused))&&!memcmp(&initial,&init->random,sizeof(initial)));
+  held->attach_stage=5;entry->resource=resource;*m=issued;memcpy(p,before,sizeof(before));
+  memcpy(body->bytes+0x44,&packet,4);memcpy(body->bytes+0x4c,&power,4);
+ }
+ for(unsigned contact=0;contact<2;contact++){
+  /* Second fresh packet sees the zero-saved receipt produced by the
+   * first; timer expiry alone permits it, never a positive HP refund. */
+  memset(p+0x54c,0,4);memcpy(p+0x17ca,&(uint16_t){7},2);
+  const unsigned a=word(p+0x17a4),b=word(p+0x17a8);gh_enemy202_hit_call hit={0};uint32_t pc=0;
+  CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&hit.phase==5&&hit.reacted&&hit.effect==0x12&&
+   word(p+0x2f4)==0x10701u&&!death_half(p+0x54a)&&!word(p+0x17ac)&&word(p+0x17b4)==12&&
+   death_half(p+0x17ca)==10&&word(p+0x54c)==0x40400000u&&word(p+0x17a4)==a+12&&word(p+0x17a8)==b+12&&
+   !memcmp(&issued,m,sizeof(issued))&&!memcmp(heat,init->heat,sizeof(heat))&&!memcmp(&initial,&init->random,sizeof(initial)));
+  uint8_t complete[0x1944];memcpy(complete,p,sizeof(complete));const gh_enemy202_hit_call done=hit;
+  for(unsigned retry=0;retry<3;retry++)CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&
+   !memcmp(complete,p,sizeof(complete))&&!memcmp(&initial,&init->random,sizeof(initial)));
+  entry->resource.source.generation++;
+  CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&pc==0x20a178&&!memcmp(&done,&hit,sizeof(hit))&&
+   !memcmp(complete,p,sizeof(complete))&&!memcmp(&initial,&init->random,sizeof(initial)));entry->resource=resource;
+ }
+ memcpy(p,saved,sizeof(saved));*m=issued;entry->resource=resource;memcpy(entry->b.save.bytes+0x1c,&score,4);
+ memcpy(init->heat,heat,sizeof(heat));init->random=initial;
+ puts("PASS realR101 heldOM361 fatal5E0/5E8 frame2: saved2->0,17CA7->10,thenfreshsaved0Take;zeroMT/Heat,11refusals twice and completed retries");return 0;
+}
 static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
  const gh_effect_create_bindings *effects,gh_enemy_actor *enemy,gh_game_title_player *player,
  gh_enemy_weapon_init *held,const md1_combo_fall_snapshot *post,int detach)
@@ -126,6 +175,7 @@ static int check_r101_combo_fall(gh_disc *disc,const gh_bundle *room,
   }
   if(!detach&&frame==2)CHECK(!check_md1_retake(enemy,&player->view,held));
   if(!detach&&frame==3)CHECK(!check_md1_ground_take(enemy,&player->view,row));
+  if(detach==2&&frame==2)CHECK(!check_md1_held_fatal_retake(enemy,&player->view,held));
   if(detach==1&&frame==2){
    /* Replay the same 5E0 sample after the real release with a live
     * receiver, then with the last two HP. A stale weapon cannot own

@@ -1,5 +1,112 @@
 #include "r101_attached_recoil_fixture.inc"
 
+/* R101 stamp13 owns native 4A4 sample5/next6, SEQ800,
+ * HP26 refunded by D398 before the fixed dep203 23E7F0 counter. */
+static int check_r101_attached_counter13(gh_enemy_actor *enemy,gh_game_title_player *player,
+ gh_enemy_weapon_init *held)
+{
+ gh_actor_motion *m=&enemy->motion.motion;gh_game_init_state *init=enemy->entry.b.init;
+ const gh_actor_motion original=*m;const gh_object_view resource=enemy->entry.resource;
+ const gh_enemy_request request=enemy->entry.request;const gh_game_mt random=init->random;
+ const float *rate=enemy->b.canonical_rate;const unsigned attach_stage=held->attach_stage;
+ uint8_t *p=enemy->entry.object.view.bytes,*hit=enemy->hitareas.units[0].bytes;
+ const uint8_t *r=resource.bytes;uint8_t saved[0x1944],heat[sizeof(init->heat)];
+ memcpy(saved,p,sizeof(saved));memcpy(heat,init->heat,sizeof(heat));
+ const uint32_t take_power=word(hit+0x4c);
+ CHECK(enemy->entry.b.work->room==0x101&&enemy->entry.request.entry_number==13&&
+   enemy->entry.request.dependency_kind==0x203&&enemy->entry.initialize.model.occurrence==1&&
+   word(r+0x4a4)==0x230140&&word(r+0x4a8)==0x232040&&word(hit+0x44)==0x0012000a&&take_power==12);
+ memcpy(p+0x548,&(uint32_t){0x001a004a},4);memcpy(p+0x2f4,&(uint32_t){0x14700},4);
+ memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
+ memset(p+0x5fc,0,4);memset(p+0x1740,0,4);memset(p+0x17cc,0,4);
+ memset(p+0x16e8,0,8);p[0x17c3]=0;init->heat[0x10]=0;
+ /* Use the production 233738 bind, including the row-selection draw. */
+ uint32_t pc=0,draw=0;gh_game_mt_seed_0030f2b0(&init->random,0xd8a9523du);
+ for(unsigned j=0;j<3*624+498;j++)CHECK(!gh_game_mt_next_0030f348(&init->random,&draw));
+ gh_enemy202_move producer={.stage=10,.pending_ai_pc=0x233738};
+ memcpy(p+0x17ac,&(uint32_t){38},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+ p[0x2f6]=0;
+ const int bind_rc=gh_enemy202_move_00208be0(&producer,enemy,&player->view,enemy->entry.b.boot_elf,enemy->entry.b.boot_elf_bytes);
+ CHECK(bind_rc&&producer.frontier==0x2a8608&&producer.substate67_motion.complete&&producer.reaction_resource_offset==0x4a4&&
+   m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&m->motion.frames==61);
+ p[0x2f6]=1;memcpy(p+0x430,&(float){5},4);
+ CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+   m->sequence_time==5&&word(p+0x41c)==0x40a00000&&death_half(p+0x3ac)==0x800);
+ /* A single-frame interval has sample 5 and next cursor 6. */
+ m->step_dt=1;CHECK(m->sequence_window==1&&!p[0x436]);memcpy(p+0x430,&(float){6},4);
+ /* A known real two-draw selector1/D398 stream. The native replay's
+  * own MT index261 is evidence, not fabricated as this component seed. */
+ gh_game_mt entry;gh_game_mt_seed_0030f2b0(&entry,0xd8a9523du);
+ for(unsigned j=0;j<3*624+498;j++)CHECK(!gh_game_mt_next_0030f348(&entry,&draw));
+ gh_game_mt expected=entry;
+ CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==2971906405u);
+ CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!(draw&3u));
+ init->random=entry;gh_enemy202_hit_call hit_call={0};
+ CHECK(!gh_enemy202_hit_0020a178(&hit_call,enemy,&player->view,2,&pc)&&!pc&&
+   hit_call.phase==5&&!hit_call.reacted&&word(p+0x2f4)==0x7000&&
+   death_half(p+0x54a)==26&&word(p+0x17ac)==26&&word(p+0x17b4)==12&&
+   word(p+0x54c)==0x40000000&&word(p+0x17c4)==UINT32_MAX&&!death_half(p+0x17c8)&&
+   !word(p+0x16e8)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ CHECK(!gh_enemy202_hit_0020a178(&hit_call,enemy,&player->view,2,&pc)&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+ /* 208F34's timer pass clears the transient attack bit before Move. */
+ memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+ CHECK(gh_enemy_em03_opening_counter(enemy));
+ const gh_actor_motion sampled=*m;uint8_t actor[sizeof(saved)];memcpy(actor,p,sizeof(actor));
+ for(unsigned bad=1;bad<=23;bad++){
+  *m=sampled;memcpy(p,actor,sizeof(actor));enemy->entry.resource=resource;enemy->entry.request=request;
+  held->attach_stage=attach_stage;memcpy(hit+0x4c,&take_power,4);init->heat[0x10]=0;
+  switch(bad){
+   case 1:held->attach_stage=4;break;
+   case 2:m->original_call.release_previous=0;break;
+   case 3:m->original_call.candidate_offset+=4;break;
+   case 4:m->blend_frames=m->original_call.blend_frames=2;break;
+   case 5:m->sequence_time++;break;
+   case 6:memcpy(p+0x430,&(float){7},4);break;
+   case 7:memcpy(p+0x3ac,&(uint16_t){0x900},2);break;
+   case 8:memcpy(p+0x3ac,&(uint16_t){0},2);break;
+   case 9:memcpy(p+0x17ac,&(uint32_t){38},4);break;
+   case 10:memcpy(p+0x17b4,&(uint32_t){10},4);break;
+   case 11:memcpy(p+0x548,&(uint16_t){25},2);break;
+   case 12:memcpy(p+0x2f4,&(uint32_t){0x101},4);break;
+   case 13:memcpy(p+0x16d4,&(uint32_t){0x08000400},4);break;
+   case 14:memcpy(p+0x5fc,&(uint32_t){1},4);break;
+   case 15:m->b.borrowed_resource_handle=1;break;
+   case 16:++enemy->entry.resource.source.generation;break;
+   case 17:enemy->entry.request.dependency_flags=1;break;
+   case 18:++p[0x1650];break;
+   case 19:memcpy(hit+0x4c,&(uint32_t){11},4);break;
+   case 20:m->sequence_valid=0;break;
+   case 21:memset(p+0x54c,0,4);break;
+   case 22:memset(p+0x17c4,0,4);break;
+   case 23:memcpy(p+0x17c8,&(uint16_t){1},2);break;
+  }
+  const gh_actor_motion before=*m;uint8_t frozen[sizeof(saved)];memcpy(frozen,p,sizeof(frozen));
+  for(unsigned retry=0;retry<2;retry++)CHECK(!gh_enemy_em03_opening_counter(enemy)&&
+     !memcmp(&before,m,sizeof(before))&&!memcmp(frozen,p,sizeof(frozen))&&
+     !memcmp(&expected,&init->random,sizeof(expected)));
+ }
+ *m=sampled;memcpy(p,actor,sizeof(actor));enemy->entry.resource=resource;enemy->entry.request=request;
+ held->attach_stage=attach_stage;memcpy(hit+0x4c,&take_power,4);init->heat[0x10]=0;
+ enemy->b.canonical_rate=NULL;gh_enemy202_move counter={.stage=10,.pending_ai_pc=0x23e6b0};
+ CHECK(gh_enemy202_move_00208be0(&counter,enemy,&player->view,enemy->entry.b.boot_elf,enemy->entry.b.boot_elf_bytes)&&
+   counter.frontier==0x157c18&&word(p+0x2f4)==0x17000&&
+   m->motion.offset==word(r+0x3ac)&&m->sequence_offset==word(r+0x3b0)&&
+   m->original_call.complete&&m->original_call.release_previous&&
+   m->original_call.start_frame_bits==0x40000000&&m->blend_frames==2&&!m->flags&&
+   !memcmp(&expected,&init->random,sizeof(expected)));
+ /* Once bound, own3AC is the proof. Do not demand the preceding Take
+  * or 4A4 certificate again on a paused retry. */
+ memcpy(hit+0x4c,&(uint32_t){11},4);CHECK(!gh_enemy_em03_opening_counter(enemy));
+ CHECK(gh_enemy202_move_00208be0(&counter,enemy,&player->view,enemy->entry.b.boot_elf,enemy->entry.b.boot_elf_bytes)&&
+   counter.frontier==0x157c18&&!memcmp(&expected,&init->random,sizeof(expected)));
+ memcpy(hit+0x4c,&take_power,4);enemy->b.canonical_rate=rate;
+ *m=original;memcpy(p,saved,sizeof(saved));enemy->entry.resource=resource;enemy->entry.request=request;
+ held->attach_stage=attach_stage;init->random=random;memcpy(init->heat,heat,sizeof(heat));
+ puts("PASS R101 stamp13 native4A4 sample5 SEQ800 refundedGive12, original fixed3AC,23 atomic certificate rejects and owned-bind retry without additional MT");
+ return 0;
+}
+
 /* Published skill37/29 Take during 233738. Test the last sample of
  * each windup interval, including +430 already inside the next one. */
 static int check_r101_attached_swings(gh_disc *disc,const gh_bundle *room_bundle,const gh_effect_create_bindings *effects,
@@ -14,6 +121,7 @@ static int check_r101_attached_swings(gh_disc *disc,const gh_bundle *room_bundle
  const gh_actor_motion prior=*m;uint8_t saved[0x1944],heat[sizeof(init->heat)];
  memcpy(saved,e,sizeof(saved));memcpy(heat,init->heat,sizeof(heat));
  memset(heat+4,0,4);
+ if(!combo)CHECK(!check_r101_attached_counter13(enemy,player,held));
  static const struct {unsigned row,frame,flags;} cases[]={
   {0x474,7,0},{0x4a4,17,0x900},{0x474,3,0},{0x474,14,0},{0x474,15,0x800},
   {0x474,29,0x800},{0x474,7,0},{0x474,33,0x900},{0x4a4,2,0},

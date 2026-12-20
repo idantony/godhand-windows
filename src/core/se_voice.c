@@ -56,7 +56,7 @@ struct voice {
  uint8_t registered_om363_ground;gh_object_view om363_resource;
  const gh_enemy_weapon *ems363_factory;
  uint8_t registered_item_spawn,registered_transform_critical,registered_transform_deflect,registered_transform_air,registered_transform_step;
- uint8_t registered_r103_md2_pressure,registered_r103_em27_pressure,registered_reinforcement_rear,registered_em00_parry,registered_r103_default_deflect,registered_r103_md2_deflect,registered_r103_md2_air,registered_gate_md2_air,registered_r103_boss_air,registered_card_air;gh_object_view parry_resource;
+ uint8_t registered_r103_md2_pressure,registered_r103_em27_pressure,registered_reinforcement_rear,registered_em00_parry,registered_md1_air,registered_r103_default_deflect,registered_r103_md2_deflect,registered_r103_md2_air,registered_gate_md2_air,registered_r103_boss_air,registered_card_air;gh_object_view parry_resource;
  uint8_t registered_critical;gh_object_view critical_resource;
  gh_object_view item_spawn_resource;
  uint32_t roulette_item_handle;
@@ -3883,7 +3883,10 @@ static int em00_parry_resource(const gh_actor_model *model)
 static int registered_em00_parry_voice(const struct voice *v)
 {
  if(!v->direct_request||v->part_index!=-1)return 0;
- if(v->registered_card_air){
+ if(v->registered_md1_air){
+  if(!v->model||!gh_registered_em03_owner361(v->model->enemy_entry)||
+     v->model!=&v->model->enemy_entry->initialize.model.model)return 0;
+ }else if(v->registered_card_air){
   if(!v->model||!v->model->enemy_entry||
      !(gh_effect_registered_r101_em27_short_owner(v->model,&v->model->enemy_entry->object.view)||
        gh_enemy_entry_model_is_r105_em27(v->model)||
@@ -3899,19 +3902,21 @@ static int registered_em00_parry_voice(const struct voice *v)
 
 /* 2559F0 and 255A14 issue local4 and CORE F6 before phase 1.
  * 255A38 adds 999 pressure, then 26ED8C/26EDC0 issue F7 and local14.
- * Require the issued A84 (MD2) or 5D0 (boss or card carrier). */
+ * Require the issued A84 (MD2) or 5D0 (MD1, boss or card carrier). */
 static int air_recovery_cue(const gh_actor_model *model,int16_t bank,int16_t program,int boss,
- int card,const gh_audio_registry *registry)
+ int card,int attached,const gh_audio_registry *registry)
 {
  const gh_actor_motion *m=model->motion_owner;const uint8_t *p=model->root.bytes;
  if(!m||model->root.size<0x17c4||!gh_enemy_entry_model_has_registered_resource(model)||
     w(p+0x2f4)!=0x0901||w(p+0x424)||p[0x17c3]>1||!(w(p+0x16d0)&0x1000u)||
     !h(p+0x54a)||w(p+0x17ac)!=h(p+0x54a)||w(p+0x17b4)!=12)return 0;
  int32_t local_bank=boss?1:8;
+ if(attached&&(!model->external_borrowers||!gh_registered_em03_owner361(model->enemy_entry)||
+    h(p+0x2fe)!=0x202||w(p+0x6f0)||w(p+0x700)||w(p+0x704)))return 0;
  if(!card&&!boss&&h(p+0x2fe)==0x202&&bank){
   const gh_enemy_se_banks *banks=model->enemy_entry->b.banks;
   if(!gh_enemy_se_banks_uses_registry(banks,registry)||
-     gh_enemy_se_resolve_002cb418(banks,0x20a,&local_bank)||local_bank<=0)return 0;
+     gh_enemy_se_resolve_002cb418(banks,attached?0x203:0x20a,&local_bank)||local_bank<=0)return 0;
  }
  if(card){
   const gh_enemy_se_banks *banks=model->enemy_entry->b.banks;
@@ -3928,12 +3933,13 @@ static int air_recovery_cue(const gh_actor_model *model,int16_t bank,int16_t pro
  if(boss)return m->b.model==model&&gh_actor_motion_bound_boss_air(m);
  const gh_object_view *r=&model->enemy_entry->resource;
  const gh_actor_motion_invocation *c=&m->original_call;
- if(r->file_extent<0xa8c||m->b.model!=model||m->b.work!=model->work||
+ const size_t row=attached?0x5d0:0xa84;
+ if(r->file_extent<row+8||m->b.model!=model||m->b.work!=model->work||
     !m->bound||!m->complete||!m->sequence_valid||m->b.resource!=r->bytes||
     m->b.resource_bytes!=r->file_extent||m->motion.bytes!=r->bytes||m->motion.size!=r->file_extent||
     m->b.borrowed_resource_owner||m->b.borrowed_resource_entry||m->b.borrowed_resource_pools||
     m->b.borrowed_resource_handle||m->b.borrowed_resource_snapshot_known||
-    m->motion.offset!=w(r->bytes+0xa84)||m->sequence_offset!=w(r->bytes+0xa88)||
+    m->motion.offset!=w(r->bytes+row)||m->sequence_offset!=w(r->bytes+row+4)||
     m->start_frame_bits||m->blend_frames!=3||m->flags!=2u*p[0x17c3]||
     !c->complete||!c->release_previous||c->model!=model||c->work!=model->work||
     c->resource!=r->bytes||c->resource_bytes!=r->file_extent||c->motion_offset!=m->motion.offset||
@@ -6557,8 +6563,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      gh_enemy_entry_model_is_r103_balcony(model));
  const int gate_air=air_cue&&air_kind==0x20a&&model->work&&model->work->room==0x102&&
     h(model->root.bytes+0x2fe)==0x202;
- if((arena_air||gate_air||card_air)&&(origin||part!=-1||
-    !air_recovery_cue(model,bank,program,boss_air,card_air,s->registry)))return unsupported(s,0x2cbf78);
+ const int attached_air=air_cue&&air_kind==0x203&&model->work&&model->work->room==0x101;
+ if((arena_air||gate_air||card_air||attached_air)&&(origin||part!=-1||
+    !air_recovery_cue(model,bank,program,boss_air,card_air,attached_air,s->registry)))return unsupported(s,0x2cbf78);
  const int arena_deflect=index==64&&!bank&&program==0xf6&&model->work&&model->work->room==0x103&&
     h(model->root.bytes+0x2fe)==0x204&&(air_kind==0x203||(air_kind==0x227&&!card_air)||(air_kind==0x20a&&!arena_air));
  const int md2_deflect=arena_deflect&&air_kind==0x20a;
@@ -6636,6 +6643,9 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(transform_air){
    v->registered_transform_air=1;v->parry_resource=model->enemy_entry->resource;
+  }
+  if(attached_air){
+   v->registered_md1_air=1;v->parry_resource=model->enemy_entry->resource;
   }
   if(card_air){
    v->registered_card_air=1;v->parry_resource=model->enemy_entry->resource;
@@ -7719,7 +7729,7 @@ static gh_voice_status attached_update(gh_se_voice_engine *s,struct voice *v)
   return unsupported(s,0x2cbf78);
  if((v->registered_reinforcement_rear||v->registered_r103_em27_pressure||v->registered_r103_md2_pressure||v->registered_r103_default_deflect||v->registered_r103_md2_deflect||v->registered_gate_md2_air||v->registered_r103_md2_air||v->registered_r103_boss_air)&&v->info.pending&&!registered_r103_parry_voice(v))
   return unsupported(s,0x2cbf78);
- if((v->registered_em00_parry||v->registered_card_air)&&v->info.pending&&v->model&&!registered_em00_parry_voice(v))
+ if((v->registered_em00_parry||v->registered_md1_air||v->registered_card_air)&&v->info.pending&&v->model&&!registered_em00_parry_voice(v))
   return unsupported(s,0x2cbf78);
  if(v->registered_transform_critical&&v->info.pending&&v->model&&!registered_transform_critical_source(v))
   return unsupported(s,0x2ce588);

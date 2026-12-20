@@ -3555,7 +3555,7 @@ static int registered_em03_attached_sample(const gh_enemy_actor *enemy,const uin
  const unsigned state=word(p+0x2f4);
  if(effect==0x12&&attached_walk_interrupt(enemy,p))return 1;
  if(effect==0x12&&p[0x17b8]==1&&default_held_ground_sample(enemy,p))return 1;
- if(effect==0x12&&state==0x10701&&(word(p+0x16d0)&~0x200u)==0x04201002u&&p[0x17b8]==1)
+ if(effect==0x12&&(state==0x10701||state==0x901)&&(word(p+0x16d0)&~0x200u)==0x04201002u&&p[0x17b8]==1)
     return default_falling_sample(enemy,p);
  if(word(p+0x16d0)==0x04202402u)
     return effect==0x12&&registered_em03_guard_sample(enemy,p);
@@ -3616,7 +3616,33 @@ int gh_enemy_em03_opening_counter(const gh_enemy_actor *enemy)
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<=0x17ce)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
- return word(p+0x2f4)==0x7000&&word(p+0x16d4)==0x08000000u&&attached_combo_opening(enemy,p);
+ if(word(p+0x2f4)!=0x7000||word(p+0x16d4)!=0x08000000u)return 0;
+ if(attached_combo_opening(enemy,p))return 1;
+ /* 20D9A8..20D9F4 refunds the real Give12 and enters 7000 while
+  * 233A80's attached 4A4 C1 still owns SEQ800. 43B534 dispatches
+  * dep203 directly to 23E7F0: fixed 3AC/start2/blend2, no new draw. */
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned hp=half(p+0x54a);
+ return enemy->entry.request.dependency_kind==0x203&&enemy->entry.initialize.model.occurrence==1&&
+    half(p+0x640)==enemy->entry.request.entry_number&&p[0x1650]==enemy->entry.request.appearance&&
+    gh_enemy_timers_held_weapon(&enemy->timers)&&registered_default_contact_profile(enemy,p,0x12,1)&&
+    hp&&hp<=half(p+0x548)&&word(p+0x17ac)==hp&&word(p+0x17b4)==12&&
+    word(p+0x54c)==0x40000000u&&word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&
+    word(p+0x16d0)==0x04200002u&&half(p+0x3ac)==0x800&&!p[0x436]&&
+    m->sequence_window==1.0f&&m->step_dt==1.0f&&number(p+0x430)==m->sequence_time+1.0f&&
+    registered_em03_swing_sample(&enemy->entry,m,p,1)&&arena_motion_sample(m,p,0x4a4,3,4,0x800);
+}
+
+/* A later Give12 can reach the still-attached fatal 5E0/5E8 after
+ * 17CA has ticked below ten. 20A524 replaces the positive lethal
+ * receipt with zero; 20DA68 then declines recovery without drawing. */
+static int attached_spent_fall_take(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ return !half(p+0x54a)&&word(p+0x2f4)==0x10701u&&half(p+0x3ac)==4&&
+    word(p+0x16d0)==0x04201002u&&word(p+0x16d4)==0x08000000u&&
+    word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548)&&
+    half(p+0x17ca)<=10&&p[0x17b8]==1&&
+    registered_em03_attached_sample(enemy,p,0x12);
 }
 
 static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const uint8_t *p)
@@ -3639,6 +3665,11 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
     if(word(p+0x2f4)==0x14700)return 1;
  }else{
     if(!registered_em03_attached_sample(enemy,p,0x12))return 0;
+    /* 20B6BC can refund the fall contact before the dispatcher polls
+     * the completed Take again. The old 5E0/5E8 still owns that sample. */
+    if(state==0x901)return half(p+0x3ac)==4&&p[0x17c3]<=1&&
+       half(p+0x54a)&&half(p+0x54a)<=half(p+0x548)&&word(p+0x17ac)==half(p+0x54a)&&
+       word(p+0x17b4)==12&&default_falling_sample(enemy,p);
     if(word(p+0x16d0)==0x04202402u){
        const unsigned guard_state=word(p+0x2f4),hp=half(p+0x54a);
        if((guard_state&~0x01000000u)==0x16900u)return hp<=half(p+0x548);
@@ -3654,7 +3685,8 @@ static int registered_em03_attached_triangle(const gh_enemy_actor *enemy,const u
     }
     if(word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01){
        const unsigned hp=half(p+0x54a),power=word(p+0x17b4),prior=word(p+0x17ac);
-       if(!hp&&word(p+0x2f4)==0x10701&&half(p+0x3ac)==4)return attached_clamped_hit(p);
+       if(!hp&&word(p+0x2f4)==0x10701&&half(p+0x3ac)==4)
+          return attached_clamped_hit(p)||attached_spent_fall_take(enemy,p);
        return hp&&prior<=half(p+0x548)&&(power==12||power==24)&&
           (prior==hp+power||(prior==hp&&half(p+0x17ca)==10));
     }
@@ -10277,6 +10309,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int attached_pressure=combo_pressure||attached_step||attached_swing||attached_airborne||attached_ground||pending_combo||
         (attached_hurt&&word(p+0x16d0)==0x04000002u);
     const int attached_fall=attached&&(word(p+0x2f4)==0x10701u||attached_ground);
+    const int attached_spent_fall=attached_fall&&rank==1&&attached_spent_fall_take(enemy,p);
     const int attached_guard=attached&&word(p+0x16d0)==0x04202402u;
     /* The lethal Give12 table precedes CAC8 and D398. 20A524 replaces
      * the previous receipt once. 28FB88 clamps HP but retains raw 12. */
@@ -10289,7 +10322,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
           (!half(p+0x54a)&&word(p+0x17ac)&&word(p+0x17ac)<=24&&call->effect==0x12));
     const int last_kick=call->phase<3?(half(p+0x54a)&&half(p+0x54a)<=12):attached_clamped_hit(p);
     const int front_finish=attached_hurt&&last_kick;
-    const int fall_finish=high_air&&last_kick;
+    const int fall_finish=attached_spent_fall||(high_air&&last_kick);
     if(attached&&word(p+0x2f4)==0x0701u&&
        (call->phase<5||!call->reacted||call->effect!=0x12||(rank!=1&&rank!=2&&
          !high_ground&&!(half(p+0x3ac)==0x900&&word(p+0x17b4)==24&&
@@ -10303,7 +10336,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          !(rank==1&&(heat_retake||finishing_swing||attached_recovery||attached_swing||attached_hurt||attached_guard||attached_fall)))||
         (!finishing_swing&&!combo_opening&&!attached_step&&p[0x2f6]!=1&&
          !(heat_retake&&(!word(p+0x2f4)||(street_heat_kick&&dependency==0x200&&word(p+0x2f4)==0x1000a00u))))||
-        (attached_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
+        (attached_fall&&!attached_spent_fall&&call->phase<2&&word(p+0x17ac)==half(p+0x54a))||
         (attached_hurt&&call->phase<2&&!attached_previous_front_hit(p))||!(number(p+0x17cc)<=0)||
         !(number(p+0x1734)<=0)||!(number(p+0x1740)<=0)||
         (!front_finish&&!fall_finish&&!heat_finish&&!heat_ground&&(call->phase<3?half(p+0x54a)<=retake_damage:(!half(p+0x54a)||
