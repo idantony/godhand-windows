@@ -1231,6 +1231,19 @@ static int unarmed_fall(const gh_enemy_actor *enemy,const uint8_t *p,uint32_t be
     !t->room_weapon_handle&&!t->room_weapon_factory&&!t->room_weapon_stage&&!t->room_weapon_drop_stage;
 }
 
+/* 2736F8 consumes the trigger on the delayed MD0 and MD4 actors.
+ * Their later falls can retain pursuit without the turn bit. Verify
+ * the live EMS identity before reusing their fall and landing checks. */
+static int delayed_unarmed_pursuit(const gh_enemy_actor *enemy,const uint8_t *p,uint32_t behavior)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ return e->b.work&&e->b.work->room==0x105&&e->request.flags==0x50100000u&&
+    word(p+0x1644)==(e->request.flags&0xefff7fffu)&&word(p+0x16c4)==2&&
+    half(p+0x640)==e->request.entry_number&&p[0x1650]==e->request.appearance&&
+    !e->request.dependency_flags&&word(p+0x564)==e->request.dependency_kind&&
+    unarmed_fall(enemy,p,behavior);
+}
+
 /* 12C748 tests the remaining boost ticks at contact. 28FCA0 applies
  * 1.5 to HP only. The retained Give12 still selects the ordinary front
  * reaction and 271DA8 requests CORE40 followed by sound 121. */
@@ -1304,13 +1317,15 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
   * sees the newly saved zero HP and keeps the active fall.
   * At frame 13 the simultaneous bit 8 takes priority instead. */
  const int restarted=!word(p+0x17ac)&&unarmed_street_fall(enemy,p,0x04201002u);
- if(flags==4)return word(p+0x2f4)==0x10701&&(word(p+0x16d0)==0x24201102u||restarted)&&
+ if(flags==4)return word(p+0x2f4)==0x10701&&
+    (word(p+0x16d0)==0x24201102u||delayed_unarmed_pursuit(enemy,p,0x24201002u)||restarted)&&
     word(p+0x16d4)==0x08000000u&&!half(p+0x54a)&&word(p+0x17ac)<=12&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
     !enemy->timers.room_weapon_stage&&arena_motion_sample(m,p,0x5e0,5,3,4);
  /* 20B798 restarts 0701 without restoring the credited HP. This
   * clip remains installed until 253DE8 replaces it. */
- if(flags==0x208&&(word(p+0x16d0)==0x24200102u||unarmed_street_fall(enemy,p,0x04200002u))&&word(p+0x16d4)==0x08000000u&&
+ if(flags==0x208&&(word(p+0x16d0)==0x24200102u||delayed_unarmed_pursuit(enemy,p,0x24200002u)||
+    unarmed_street_fall(enemy,p,0x04200002u))&&word(p+0x16d4)==0x08000000u&&
     !half(p+0x54a)&&word(p+0x17b4)==12&&word(p+0x17ac)<=12&&word(p+0x17ac)<=half(p+0x548))
     return (word(p+0x2f4)==0x10102||(word(p+0x2f4)==0x701&&!word(p+0x17ac)))&&
         !enemy->timers.room_weapon_stage&&default_landed_sample(m,p);
@@ -1680,7 +1695,9 @@ static int arena_leader_loss(const gh_enemy_actor *enemy,const gh_title_player_v
     word(p+0x16d0)==0x24200002u&&word(p+0x16d4)==0x08000000u&&
     !enemy->timers.held&&!enemy->timers.loose&&!enemy->timers.room_weapon_factory&&
     !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&!enemy->timers.room_weapon_drop_stage;
- return (side||street)&&(flags==0x820u||flags==0x920u)&&e->request.dependency_kind==0x200&&
+ /* 20B960 needs the airborne bit, including the lead-in before
+  * 800 opens. Match the full sampled mask against the six intervals. */
+ return (side||street)&&(flags&0x20u)&&!(flags&8u)&&e->request.dependency_kind==0x200&&
     !e->request.dependency_flags&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
     !word(p+0x6ec)&&!p[0x17c3]&&!p[0x622]&&p[0x17b8]==1&&p[0x17bd]==1&&
     registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&owned_reaction_invocation(enemy)&&
@@ -3753,7 +3770,8 @@ static int arena_landed_kick(const gh_enemy_actor *enemy,const uint8_t *p,const 
  const int md1_ground=e->request.dependency_kind==0x203&&word(p+0x16d0)==0x04200002u&&
     (!word(p+0x17ac)||released||(e->b.work&&(e->b.work->room==0x102||arena_md1)&&
       unarmed_fall(enemy,p,0x04200002u)))&&half(p+0x3ac)==0x208;
- const int md0_ground=md0&&half(p+0x3ac)==0x208&&unarmed_street_fall(enemy,p,0x04200002u);
+ const int md0_ground=md0&&half(p+0x3ac)==0x208&&
+    (unarmed_street_fall(enemy,p,0x04200002u)||delayed_unarmed_pursuit(enemy,p,0x24200002u));
  /* The MD1 in 102 keeps behavior bit 100 throughout its 380 landing,
   * as in 105. Reject stale weapon stages before checking the issued pair. */
  const int unarmed_md1=e->request.dependency_kind==0x203&&half(p+0x3ac)==0x208&&
@@ -10514,8 +10532,13 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int side_fall=high_rank&&enemy->entry.request.appearance==6&&p[0x1650]==6&&
             unarmed_street_fall(enemy,p,0x24201002u)&&gh_enemy202_is_room_supported_profile(&enemy->entry.request,0x101)&&
             gh_actor_motion_registered_md0_wave_counter(&fall_motion->b);
+        /* A delayed MD0 can leave 230F20 directly for 253DE8, keeping
+         * pursuit without bit 100. 20DA68 tests the saved HP, including
+         * the second kick that just clamped the current HP to zero. */
+        const int delayed_fall=rank==2&&delayed_unarmed_pursuit(enemy,p,0x24201002u)&&
+            gh_actor_motion_registered_md0_wave_counter(&fall_motion->b)&&(live_arena_fall||clamped_fall);
         const int pursuit_fall=behavior==0x24201002u&&dependency==0x200&&
-            ((word(p+0x16c4)==2&&rank==3)||side_fall)&&live_arena_fall&&canonical_triangle&&
+            (delayed_fall||(((word(p+0x16c4)==2&&rank==3)||side_fall)&&live_arena_fall))&&canonical_triangle&&
             registered_default_contact_owner(enemy,p,effect)&&
             gh_enemy_entry_model_is_default_counter(fall_motion->b.model)&&default_falling_sample(enemy,p);
         const int street_fall=high_rank&&live_arena_fall&&dependency==0x200&&

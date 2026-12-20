@@ -74,7 +74,7 @@ static void check_ground_retake_behavior(gh_enemy_actor *enemy,gh_title_player_v
  const int md4=enemy->entry.request.dependency_kind==0x202;
  put(a+0x2f4,fall?0x102:0x10102);put(a+0x3ac,fall?0x218:0x208);put(a+0x54c,0);
  const int street=enemy->entry.b.work->room==0x101;
- put(a+0x16d0,street?0x04200002:(late||md4)?0x24200102:fall?0x04201102:md1&&turned?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
+ put(a+0x16d0,street?0x04200002:(late||md4)?(turned?0x24200102:0x24200002):fall?0x04201102:md1&&turned?0x04200102:0x04200002);put(a+0x16d4,0x08000000);
  m->sequence_time=(float)frame;memcpy(a+0x41c,&m->sequence_time,4);
  memcpy(a+0x430,&(float){(float)(frame+1)},4);
  put(a+0x17ac,prior);put(a+0x17b4,12);
@@ -1168,10 +1168,15 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
      release.sentinel_calls==2&&m->motion.offset==word(resource->bytes+0x5e0)&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    put(a+0x2f4,0x10701);put(a+0x3ac,4);put(a+0x54c,0);
-   put(a+0x16d0,0x24201102);put(a+0x16d4,0x08000000);
+   C(enemy->entry.request.flags==0x50100000u&&word(a+0x1644)==0x50100000u&&
+     !gh_enemy_clear_set_flags_002736f8(&actor->view,room,&pc)&&word(a+0x1644)==0x40100000u);
+   put(a+0x16c4,2);put(a+0x16d0,0x24201102);put(a+0x16d4,0x08000000);
    m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);
    gh_enemy202_hit_call repeat={0};
    const unsigned score=word(a+0x16e8);
+   C(gh_enemy_md4_interrupted_sample(enemy));put(a+0x16d0,0x24201002);
+   put(a+0x1644,0x50100000);C(!gh_enemy_md4_interrupted_sample(enemy));put(a+0x1644,0x40100000);
+   C(gh_enemy_md4_interrupted_sample(enemy));
    for(unsigned bad=0;bad<3;bad++){
     if(bad==0)m->original_call.candidate_offset++;
     if(bad==1)put(a+0x17ac,13);
@@ -1195,6 +1200,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    check_r105_ground_retake(enemy,&player,5,0x388,12,0,2,&expected);
    C(gh_enemy_md4_interrupted_sample(enemy));
    enemy->entry.b.work->room=original_room;
+   put(a+0x16c4,2);
+   check_ground_retake_behavior(enemy,&player,rank,0x380,17,0,2,&expected,0);
+   C(gh_enemy_md4_interrupted_sample(enemy));
    check_r105_ground_retake(enemy,&player,rank,0x388,16,0,0,&expected);
    C(gh_enemy_md4_interrupted_sample(enemy));
    put(a+0x17ac,1);C(!gh_enemy_md4_interrupted_sample(enemy));put(a+0x17ac,0);
@@ -1844,7 +1852,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   gh_game_mt expected;uint32_t draw;
   const int recover=frame==19;
   const unsigned debit=frame==23?24:12;
-  C(flags[frame]==(debit==24?0x920:0x820)&&a[0x17b8]==1);
+  C(flags[frame]==(debit==24?0x920:frame==9?0x20:0x820)&&a[0x17b8]==1);
   put(a+0x16c4,2);put(a+0x17cc,0);put(a+0x1740,0);put(a+0x1734,0);
   for(unsigned seed=1;;seed++){
    C(seed<256);gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
@@ -1867,7 +1875,33 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    m->original_call.candidate_offset+=4;C(!gh_enemy_em00_unarmed_knockdown(enemy,&player));
    m->original_call.candidate_offset-=4;
   }
-  puts("PASS R105 formation leader airborne Triangle recovery and critical loss");
+  if(!recover){
+   /* The next Give12 arrives during 5E0. Force both outcomes of
+    * selector one with a lethal debit, plus an ordinary live debit. */
+   const unsigned prior=frame==23?50:2;
+   const int refund=frame==9;
+   gh_actor_motion_call fall={0};
+   C(!gh_actor_motion_call_open_parameters_002a8578(&fall,m,&m->b,word(resource->bytes+0x5e0),
+     word(resource->bytes+0x5e4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&fall)&&fall.complete);
+   m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);put(a+0x3ac,4);
+   put(a+0x2f4,0x10701);put(a+0x16d0,0x24201002);put(a+0x16d4,0x08000000);
+   put(a+0x548,(prior<<16)|74);put(a+0x17ac,prior+debit);put(a+0x54c,0);a[0x17ca]=0;a[0x17b0]=0;
+   for(unsigned seed=1;;seed++){
+    C(seed<256);gh_game_mt_seed_0030f2b0(&b->entry.init->random,seed);
+    expected=b->entry.init->random;
+    C(!gh_game_mt_next_0030f348(&expected,&draw));if((draw%6==0)==refund)break;
+   }
+   gh_enemy202_hit_call again={0};
+   gh_game_mt before=b->entry.init->random;
+   m->original_call.candidate_offset+=4;
+   C(gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&pc==0x20a7e0&&again.phase==3&&
+     !memcmp(&before,&b->entry.init->random,sizeof(before)));
+   m->original_call.candidate_offset-=4;
+   C(!gh_enemy202_hit_0020a178(&again,enemy,&player,rank,&pc)&&again.phase==5&&again.reacted==!refund&&
+     word(a+0x17ac)==prior&&word(a+0x17b4)==12&&word(a+0x2f4)==(refund?0x901:0x10701)&&
+     (word(a+0x548)>>16)==(refund?prior:prior>12?prior-12:0)&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+  }
+  puts("PASS R105 formation leader airborne Triangle, fall recovery and critical loss");
   goto release_contact;
  }
  if(late_md0&&!late_md0_guard){
@@ -2020,6 +2054,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   }
   put(a+0x548,74);put(a+0x16ec,0);a[0x17ca]=0;a[0x17b0]=0;
   expected=b->entry.init->random;
+  put(a+0x16c4,2);
+  check_ground_retake_behavior(enemy,&player,rank,0x388,20,0,2,&expected,0);
   check_r105_ground_retake(enemy,&player,rank,0x380,16,0,0,&expected);
   const unsigned original_room=enemy->entry.b.work->room;
   enemy->entry.b.work->room=0x101;
