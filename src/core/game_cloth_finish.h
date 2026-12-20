@@ -5,6 +5,7 @@
 extern "C" {
 #endif
 extern const gh_cloth_sphere gh_cloth_250_spheres[2];
+extern const gh_cloth_sphere gh_cloth_252_spheres[6];
 typedef struct {gh_cloth_distances *distances;uint32_t frontier,rotated_parts,point_hits;uint8_t complete;} gh_cloth_finish;
 /* Actual105A94..1061C0 finalrestlength/bodyresponse/velocity/boneworldrotation.
  * Samechildparts80/B0 and originalrecords, sequentialXYZaliases. Domain: floor

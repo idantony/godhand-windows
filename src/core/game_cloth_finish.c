@@ -6,6 +6,16 @@
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
+/* Original 2DF950 profiles 2A0 and 252 share the same six records. */
+const gh_cloth_sphere gh_cloth_252_spheres[6] = {
+    {0,4,4,1,0.075f,0,{0,0.06f,0.02f,1},{0,0.06f,0.02f,1}},
+    {0,4,4,1,0.075f,0,{0,0.02f,0.02f,1},{0,0.02f,0.02f,1}},
+    {0,3,3,1,0.055f,0,{0,0.01f,0,1},{0,0.01f,0,1}},
+    {0,2,2,1,0.09f,0,{0,0.195f,-0.03f,1},{0,0.195f,-0.03f,1}},
+    {0,5,5,1,0.09f,0,{-0.03f,-0.015f,0,1},{-0.03f,-0.015f,0,1}},
+    {0,11,11,1,0.09f,0,{0.03f,-0.015f,0,1},{0.03f,-0.015f,0,1}},
+};
+
 /* Original 2DF950 writes these records for dependency 250/251. */
 const gh_cloth_sphere gh_cloth_250_spheres[2] = {
     {0,18,18,1,.24f,0,{0,0,0,1},{0,0,0,1}},

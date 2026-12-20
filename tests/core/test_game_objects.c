@@ -97,7 +97,19 @@ static void verify_live_update(gh_disc *disc){
  gh_object_source_witness forged=witness;forged.size++;
  CHECK(gh_game_objects_validate_source(test.objects,&forged,bytes,1)==GH_OBJECT_MISSING);
  CHECK(!gh_game_objects_update_bound_001fe748(test.objects,&test.bindings,&frontier)&&gh_heap_used(heap)==held_bytes);
+ /* A pinned child outlives a removed parent independently of the
+  * effect probe. Replacing only one of two aliases cannot free it. */
+ int pinned=0;const uint8_t replacement[16]={0};
+ CHECK(witness.size>64);
+ CHECK(!gh_game_objects_add_pinned_001fece0(test.objects,0x253,bytes+16,16,&pinned)&&pinned);
+ CHECK(!gh_game_objects_add_pinned_001fece0(test.objects,0x369,bytes+32,16,&pinned)&&pinned);
  hold.hold=0;
+ CHECK(!gh_game_objects_update_bound_001fe748(test.objects,&test.bindings,&frontier)&&gh_heap_used(heap)==held_bytes);
+ CHECK(!gh_game_objects_add_pinned_001fece0(test.objects,0x253,replacement,16,&pinned)&&pinned);
+ gh_game_objects_bind_source_borrower(test.objects,NULL,NULL);
+ CHECK(!gh_game_objects_update_bound_001fe748(test.objects,&test.bindings,&frontier)&&gh_heap_used(heap)==held_bytes);
+ CHECK(!gh_game_objects_validate_source(test.objects,&witness,bytes+32,16));
+ CHECK(!gh_game_objects_add_pinned_001fece0(test.objects,0x369,replacement,16,&pinned)&&pinned);
  CHECK(!gh_game_objects_update_bound_001fe748(test.objects,&test.bindings,&frontier)&&!gh_heap_used(heap));
  CHECK(gh_game_objects_validate_source(test.objects,&witness,bytes,1)==GH_OBJECT_MISSING);
  CHECK(!gh_game_objects_update_bound_001fe748(test.objects,&test.bindings,&frontier)&&!gh_heap_used(heap));

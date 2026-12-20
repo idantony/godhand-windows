@@ -11960,7 +11960,8 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   gh_actor_motion_status e=gh_enemy202_move_bind_navigation(move,&s->step.nearcheck);
   if(!e&&((s->b.work->room==0x103&&enemy.enemy202->entry.request.object_kind==0x204&&
      enemy.enemy202->entry.request.entry_number<2)||
-     gh_enemy203_is_r104_entry(&enemy.enemy202->entry.request,s->b.work->room))){
+     gh_enemy203_is_r104_entry(&enemy.enemy202->entry.request,s->b.work->room)||
+     gh_enemy252_is_r302_entry(&enemy.enemy202->entry.request,s->b.work->room))){
    const gh_cloth_step_bindings cloth={.templates=s->b.cloth_templates,.globals=s->b.cloth_globals,
     .random=&s->b.init->random,.actors=&s->scene_tables,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,
     .random_policy=GH_FRAME_CHOP_REFERENCE};
@@ -11975,9 +11976,10 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(!e)e=gh_enemy202_move_bind_near_sound(move,enemy_ema2_near_sound,s);
   if(!e)e=gh_enemy202_move_bind_room_state(move,&s->room_state);
   /* 274150 uses the active damage regions in both R200 and R204.
-   * Bind the same scene owner for the Stage 2 room jump lookups. */
+   * Use the live scene owner for the periodic 24BDA0 jump lookup too. */
   if(!e&&((s->b.work->room>=0x101&&s->b.work->room<=0x105)||
-          (s->b.work->room>=0x200&&s->b.work->room<=0x207))){
+          (s->b.work->room>=0x200&&s->b.work->room<=0x207)||
+          (s->b.work->room>=0x300&&s->b.work->room<=0x305)||s->b.work->room==0x404)){
    gh_bundle room;
    if(gh_game_room_pack_bundle(&s->room_pack,&room)){*f=0x31ccf0;return GH_SERVICES_ASSET;}
    e=gh_enemy202_move_bind_scene_jump(move,&s->scene_at,&room);

@@ -2,6 +2,11 @@ typedef struct {unsigned event,room,actors,cuts,bytes,resource_count;const char 
 static const authored1112_case authored1112_cases[]={
  {17,2,18,13,1099920,21,"st0/r002.dat",{0x610,0x611,0x612,0x615,0x616,0x617,0x618,0x620,0x621,0x622,0x625,0x626,0x627,0x660,0x660,0x661,0x662,0x674},{0x610,0x611,0x612,0x615,0x616,0x617,0x618,0x620,0x621,0x622,0x625,0x626,0x627,0x660,0x661,0x662,0x674,0x253,0x628,0x100,0x101},{"el/el10.dat","el/el11.dat","el/el12.dat","el/el15.dat","el/el16.dat","el/el17.dat","el/el18.dat","el/el20.dat","el/el21.dat","el/el22.dat","el/el25.dat","el/el26.dat","el/el27.dat","el/el60.dat","el/el61.dat","el/el62.dat","el/el74.dat","em/em53.dat","el/el28.dat","pl/pl00.dat","pl/pl01.dat"}},
  {18,2,7,13,855088,10,"st0/r002.dat",{0x600,0x601,0x602,0x60a,0x60b,0x60c,0x657},{0x600,0x601,0x602,0x60a,0x60b,0x60c,0x657,0x60d,0x100,0x101},{"el/el00.dat","el/el01.dat","el/el02.dat","el/el0a.dat","el/el0b.dat","el/el0c.dat","el/el57.dat","el/el0d.dat","pl/pl00.dat","pl/pl01.dat"}},
+ {19,0x302,11,19,1276624,14,"st3/r302.dat",
+  {0x600,0x601,0x602,0x615,0x616,0x617,0x618,0x658,0x663,0x664,0x676},
+  {0x600,0x601,0x602,0x615,0x616,0x617,0x618,0x658,0x663,0x664,0x676,0x253,0x100,0x101},
+  {"el/el00.dat","el/el01.dat","el/el02.dat","el/el15.dat","el/el16.dat","el/el17.dat","el/el18.dat",
+   "el/el58.dat","el/el63.dat","el/el64.dat","el/el76.dat","em/em53.dat","pl/pl00.dat","pl/pl01.dat"}},
 };
 typedef struct {gh_event_actor_roster *roster;gh_game_player_factory *player;gh_game_player_child *child;} authored1112_views;
 static gh_game_event_status authored1112_view(void *opaque,uint32_t handle,gh_title_player_view *out,uint32_t *frontier)
@@ -73,7 +78,7 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
    !gh_event_actor_authored_source_kind(e->event,i+32,e->source[i],info[4])&&
    !gh_event_actor_authored_source_kind(e->event,i,e->source[i]^1,info[4])&&
    !gh_event_actor_authored_source_kind(e->event,i,e->source[i],info[4]^2));
-  if(e->source[i]!=0x674&&e->source[i]!=0x657)continue;
+  if(e->source[i]!=0x674&&e->source[i]!=0x657&&e->source[i]!=0x676)continue;
   for(unsigned neg=0;neg<4;neg++){
    uint8_t bad_info[8];memcpy(bad_info,info,8);
    gh_event_actor_create_request q={.info=bad_info,.data=&data,.actor_index=i,.source_kind=e->source[i],.create_kind=e->source[i],.resource_kind=e->source[i],.create_argument=0xffff};
@@ -82,7 +87,8 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
    CHECK(gh_event_actor_factory_run(&denied,&q,&nonnull,&frontier)==GH_EVENT_UNSUPPORTED&&!nonnull&&!denied.stage&&gh_heap_used(heap)==before&&serial==serial_before);negatives++;
   }
  }
- if(e->event==0x11)for(unsigned j=0;j<2;j++)for(unsigned neg=0;neg<3;neg++){
+ const unsigned accessory_count=e->event==0x11?2u:e->event==0x13?1u:0u;
+ for(unsigned j=0;j<accessory_count;j++)for(unsigned neg=0;neg<3;neg++){
   gh_event_actor_create_request q={.data=&data,.actor_index=j?10:3,.source_kind=j?0x628:0x253,.create_kind=j?0x628:0x253,.resource_kind=j?0x628:0x253,.create_argument=0xffff};
   CHECK(gh_event_actor_authored_accessory(&q));
   if(!neg)q.actor_index++;if(neg==1)q.resource_kind=0x2fe;if(neg==2)q.create_argument=0;
@@ -117,8 +123,9 @@ static void check_authored1112_roster(gh_disc *disc,const uint8_t *elf,size_t el
   if(source==0x63b)CHECK(r->object.view.bytes[0x4d8]&&word(r->object.view.bytes+0x4dc)==3);
   if(source==0x460)for(unsigned j=0;j<r->model.script.mesh_count;j++){const uint8_t *node;size_t mesh;CHECK(!gh_actor_model_node_at(&r->model,j,&node,&mesh));if(node[0x40c]>=0x40)CHECK(word(node+0x380)&1);}
  }
- if(e->event==0x11){
-  for(unsigned j=0;j<2;j++){
+ if(e->event==0x13)CHECK(rows[10].object.view.bytes[0x2b5]==(uint8_t)-10);
+ if(accessory_count){
+  for(unsigned j=0;j<accessory_count;j++){
    gh_event_actor_factory *aux=&extra.ev04_accessory[j];const unsigned row=j?10:3,part=j?17:2;
    CHECK(aux->handle&&aux->kind==(j?0x628:0x253)&&aux->actor_index==row&&aux->init_stage==3&&aux->model.ready&&
     aux->model.external_owner==aux&&aux->model.external_parent==&rows[row].model&&aux->model.external_parent_index==part&&

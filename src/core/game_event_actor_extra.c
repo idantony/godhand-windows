@@ -374,7 +374,8 @@ static gh_game_event_status extra_standalone(gh_event_actor_extra *s,
         if(request->actor_index==6&&request->source_kind==0x366)
             put(p+0x250,word(p+0x250)|0x40000u);
     }
-    if (request->source_kind == 0x650) p[0x2b5] = (uint8_t)-10;
+    /* Both EL50 and EV13 EL76 take REL252C before common REL284C. */
+    if (request->source_kind == 0x650 || request->source_kind == 0x676) p[0x2b5] = (uint8_t)-10;
     if (request->packed_resource || request->source_kind == 0x61a || request->source_kind == 0x630 || request->source_kind == 0x631 ||
         request->source_kind == 0x634 || request->source_kind == 0x639) p[0x4d8] = 1;
     if(request->source_kind==0x63b&&request->data&&request->data->components&&request->info&&
@@ -665,7 +666,8 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
     if(authored){
         if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
         if(request->source_kind==0x611||request->source_kind==0x612)return attach_el_pair(s,request,handle,original_success,frontier);
-        if(request->source_kind==0x65a||request->source_kind==0x65d||request->source_kind==0x3a9||
+        if(request->source_kind==0x658||request->source_kind==0x663||request->source_kind==0x664||
+           request->source_kind==0x676||request->source_kind==0x65a||request->source_kind==0x65d||request->source_kind==0x3a9||
            request->source_kind==0x668||request->source_kind==0x656||request->source_kind==0x63b||request->source_kind==0x460||request->source_kind==0x674||request->source_kind==0x657)
             return extra_standalone(s,request,handle,original_success,frontier);
     }

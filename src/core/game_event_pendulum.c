@@ -22,16 +22,6 @@ static gh_game_event_status simulate(gh_event_pendulum_call *call, const gh_clot
     return gh_cloth_frame_00104010(call,operands,bindings,pivot,frontier)?GH_EVENT_UNSUPPORTED:GH_EVENT_OK;
 }
 
-/* Original 2DF950 profiles 2A0 and 252 share the same six records. */
-static const gh_cloth_sphere paired_spheres[] = {
-    {0,4,4,1,0.075f,0,{0,0.06f,0.02f,1},{0,0.06f,0.02f,1}},
-    {0,4,4,1,0.075f,0,{0,0.02f,0.02f,1},{0,0.02f,0.02f,1}},
-    {0,3,3,1,0.055f,0,{0,0.01f,0,1},{0,0.01f,0,1}},
-    {0,2,2,1,0.09f,0,{0,0.195f,-0.03f,1},{0,0.195f,-0.03f,1}},
-    {0,5,5,1,0.09f,0,{-0.03f,-0.015f,0,1},{-0.03f,-0.015f,0,1}},
-    {0,11,11,1,0.09f,0,{0.03f,-0.015f,0,1},{0.03f,-0.015f,0,1}},
-};
-
 static const gh_cloth_sphere el26_spheres[] = {
     {0,4,4,1,.05f,0,{0,.12f,.08f,1},{0,.12f,.08f,1}},
     {0,4,4,1,.06f,0,{0,.08f,.08f,1},{0,.08f,.08f,1}},
@@ -52,8 +42,8 @@ gh_game_event_status gh_game_event_pendulum_002df860(gh_event_pendulum_call *cal
     const gh_actor_external_parent_set *links = actor->model.external_parts;
     const gh_event_spring_profile *profile;
     const gh_actor_model *parent;
-    const gh_cloth_sphere *spheres = paired_spheres;
-    size_t sphere_count = sizeof(paired_spheres)/sizeof(*paired_spheres);
+    const gh_cloth_sphere *spheres = gh_cloth_252_spheres;
+    size_t sphere_count = sizeof(gh_cloth_252_spheres)/sizeof(*gh_cloth_252_spheres);
     uint32_t kind, scratch;
     switch (actor->kind) {
     case 0x60b:

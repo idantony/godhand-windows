@@ -757,6 +757,7 @@ int main(int argc, char **argv) {
     const size_t elf_bytes = (size_t)gh_disc_boot_elf_size(disc);
     uint8_t *elf = malloc(elf_bytes);
     CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, elf_bytes) == GH_DISC_OK);
+    if(argc==2)check_authored1112_roster(disc,elf,elf_bytes,2);
     if(argc==3&&!strcmp(argv[2],"--events")){check_03_09_10_rosters(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
     if(argc==3&&!strcmp(argv[2],"--events11")){check_11_12_rosters(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
     gh_game_event event = {0};

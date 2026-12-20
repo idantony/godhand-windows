@@ -107,7 +107,7 @@ static gh_game_event_status hide_inactive(const gh_event_actor_extra *extra, siz
     const uint32_t associated = word(row + 0x30);
     if (!associated) return GH_EVENT_OK;
     const int event=extra->bindings.creation->bindings.data->components->event_no;
-    if ((associated == 0x253 || associated == 0x257) && (event==4||event==7||event==0x11))
+    if ((associated == 0x253 || associated == 0x257) && (event==4||event==7||event==0x11||event==0x13))
         return ev04_accessory_visibility(extra, actor, associated, 0, 0);
     if (associated == 0x102 && gh_event_actor_el05_jacket(event,actor)) return GH_EVENT_OK;
     if (associated == 0x101 && actor == 0) {
@@ -155,7 +155,8 @@ static gh_game_event_status activate_related(gh_event_actor_play *s, gh_actor_mo
     gh_event_actor_extra *extra = s->bindings.extra;
     const gh_event_data_prefix *data = s->bindings.creation->bindings.data;
     const uint32_t associated = word(row + 0x30);
-    if (data->components->event_no == 4 || data->components->event_no == 7 || data->components->event_no == 0x11) {
+    if (data->components->event_no == 4 || data->components->event_no == 7 ||
+        data->components->event_no == 0x11 || data->components->event_no == 0x13) {
         if (associated == 0x253 || associated == 0x257) {
             gh_game_event_status status = ev04_accessory_visibility(extra, s->row, associated, 1,
                 s->rows[s->row].transition);

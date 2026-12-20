@@ -64,7 +64,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  }
  if(s->stage==1){int original=0;gh_actor_model_status status=gh_enemy_base_initialize_0028ebf0(&s->base,&e->object.view,&e->request,e->argument,c,&e->b.init->random,&original);if(status){s->frontier=s->base.frontier;return status;}if(original!=1)return GH_ACTOR_MODEL_ARGUMENT;s->stage=2;}
  if(s->stage==2){/* Actual150128(self,4), notplayer's twoextraflagwrites. */p[0x140]=4;
-  /* 42FB70[208] ->2080A0 pins the embedded OM367 without creating an actor. */
+  /* 2080A0/20811C/20818C register the embedded DAT in 5864E0 (room). */
   if(r200&&(e->request.dependency_kind==0x208||e->request.dependency_kind==0x21e)){
    const uint32_t runtime=word(p,0x564);
    const size_t directory=runtime==0x208?0x1e64:runtime==0x22f?0x1514:0x1510;
@@ -74,8 +74,8 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
     s->frontier=0x2080a0;return GH_ACTOR_MODEL_BOUNDS;
    }
    int added=0;
-   if(gh_game_objects_add_pinned_001fece0(e->b.global_objects,kind,member.bytes,member.size,&added)||
-      (added&&gh_game_objects_set_file_extent(e->b.global_objects,kind,member.bytes,member.size))){
+   if(gh_game_objects_add_pinned_001fece0(e->b.room_objects,kind,member.bytes,member.size,&added)||
+      (added&&gh_game_objects_set_file_extent(e->b.room_objects,kind,member.bytes,member.size))){
     s->frontier=0x1fece0;return GH_ACTOR_MODEL_UNSUPPORTED;
    }
   }

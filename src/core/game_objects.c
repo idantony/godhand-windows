@@ -46,7 +46,26 @@ void gh_game_objects_bind_source_borrower(gh_game_objects *s,gh_object_source_bo
  s->source_borrowed_context=context;
 }
 
-/* Native leases keep a live EST row readable after the original record is
+static int source_contains(const uint8_t *,size_t,const void *,size_t);
+/* 1FECE0 can publish an embedded DAT in a second slot (e.g. EM52's
+ * EM53 accessory). Unlinking the parent must not invalidate that view.
+ * Check only published pinned slots. A deferred source never pins itself. */
+static gh_object_status source_in_use(gh_game_objects*s,const void *base,size_t bytes,int *used)
+{
+ *used=0;
+ if(s->source_borrowed){
+  gh_object_status e=s->source_borrowed(s->source_borrowed_context,base,bytes,used);
+  if(e||*used)return e;
+ }
+ for(unsigned j=0;j<s->slots->count;j++){
+  const uint8_t *p=s->records[j];
+  if(!(u32(p+4)&0x80000000u)||u32(p+0x10)!=j+1||s->source[j].allocation.pointer)continue;
+  if(source_contains(base,bytes,s->source[j].bytes,s->source[j].size)){*used=1;break;}
+ }
+ return GH_OBJECT_OK;
+}
+
+/* Native leases keep a live EST row or embedded DAT readable after the original record is
  * removed. They neither hold the old object slot nor block the event task. */
 static gh_object_status recycle_sources(gh_game_objects *s);
 
@@ -55,10 +74,8 @@ static gh_object_status retire_source(gh_game_objects *s,unsigned i)
  const gh_r207_allocation allocation=s->source[i].allocation;
  const size_t size=s->source[i].size;
  int borrowed=0;
- if(s->source_borrowed){
-  gh_object_status status=s->source_borrowed(s->source_borrowed_context,allocation.pointer,size,&borrowed);
-  if(status)return status;
- }
+ gh_object_status probe=source_in_use(s,allocation.pointer,size,&borrowed);
+ if(probe)return probe;
  if(!borrowed)return gh_heap_release(s->source[i].heap,allocation)?GH_OBJECT_BUSY:GH_OBJECT_OK;
  for(unsigned pass=0;pass<2;++pass){
   for(unsigned slot=0;slot<sizeof(s->deferred)/sizeof(s->deferred[0]);++slot){
@@ -83,12 +100,11 @@ static gh_object_status retire_source(gh_game_objects *s,unsigned i)
 
 static gh_object_status recycle_sources(gh_game_objects *s)
 {
- if(!s->source_borrowed)return GH_OBJECT_OK;
  for(unsigned i=0;i<sizeof(s->deferred)/sizeof(s->deferred[0]);++i){
   gh_object_deferred_source *source=&s->deferred[i];
   if(!source->allocation.pointer)continue;
   int borrowed;
-  gh_object_status status=s->source_borrowed(s->source_borrowed_context,
+  gh_object_status status=source_in_use(s,
       source->allocation.pointer,source->bytes,&borrowed);
   if(status)return status;
   if(borrowed)continue;

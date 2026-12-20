@@ -102,7 +102,8 @@ static void check_r302_em52(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
  for(unsigned i=0;i<3;i++){
   gh_bundle_entry member;gh_object_view pinned;const uint32_t directory[]={0x24dc,0x24e0,0x24e4},kinds[]={0x253,0x103,0x369};
   C(!gh_enemy_resource_directory_entry(&live.enemy202->entry.resource,directory[i],"DAT",&member)&&
-    !gh_game_objects_find(global,kinds[i],&pinned)&&pinned.bytes==member.bytes&&pinned.file_extent_known&&pinned.file_extent==member.size);
+    gh_game_objects_find(global,kinds[i],&pinned)==GH_OBJECT_MISSING&&
+    !gh_game_objects_find(objects,kinds[i],&pinned)&&pinned.bytes==member.bytes&&pinned.file_extent_known&&pinned.file_extent==member.size);
  }
  gh_game_mt expected=initial;uint32_t drawn[4];for(unsigned i=0;i<4;i++)C(!gh_game_mt_next_0030f348(&expected,drawn+i));
  C(!memcmp(&expected,&init->random,sizeof(expected))&&!memcmp(drawn,live.enemy202->timers.words,3*sizeof(*drawn))&&live.enemy202->final.final_random==drawn[3]);
@@ -135,6 +136,54 @@ static void check_r302_em52(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
  p[0x186b]=0;saved[0x1f]=1;gh_enemy_hp rank0={0};
  C(gh_enemy_hp_initialize_00202b88(&rank0,&live.enemy202->tail,b.numeric_policy)==GH_ACTOR_MODEL_UNSUPPORTED&&rank0.hp==2206);
  memcpy(saved,original_save,sizeof(saved));put(init->heat+4,old_heat);memcpy(p,copy,actor->view.size);free(copy);
+ /* A real Move uses the entry clip, then the six-sphere cloth solver.
+  * Pause before 2714E8 and resume the same Move without reissuing the clip. */
+ gh_game_title_player player={0};int present;
+ C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);
+ const uint32_t origin[]={1096810572,0,1101529163};
+ memcpy(player.view.alias_f0,origin,12);memcpy(player.view.bytes+0x630,origin,12);
+ put(player.view.bytes+0x548,0x00330064);put(player.view.bytes+0x574,2);put(player.view.bytes+0x15f4,32);
+ gh_scene_nearcheck nav={0};gh_scene_at_manager at={0};gh_bundle_entry pfd;
+ C(!gh_bundle_find(&room_bundle,"PFD",0,&pfd)&&!gh_scene_nearcheck_bind_0031c1d0(&nav,&pfd)&&
+   !gh_scene_at_initialize_units_002c0f90(&at,&room_bundle,heap,0x302,1));
+ gh_game_pl_camera pl={0};gh_game_camera *prior=init->active_camera;
+ C(!gh_game_camera_construct_pl_00139bc8(&pl,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));init->active_camera=pl.identity;
+ memcpy(pl.fields+0x200,actor->view.alias_f0,12);memcpy(pl.fields+0x210,origin,12);
+ gh_object_opacity_environment opacity={init,&pl,&player.view,1};
+ gh_cloth_templates templates={0};gh_cloth_runtime_globals globals={0};gh_player_shared_vector pivot={0};
+ C(!gh_cloth_templates_from_elf(&templates,elf,elf_bytes)&&!gh_cloth_templates_initialize_00100fb8(&templates,1,0xffff)&&
+   !gh_cloth_runtime_from_elf(&globals,elf,elf_bytes)&&!gh_cloth_runtime_initialize_00107de0(&globals,1,0xffff)&&
+   !gh_player_shared_vector_from_elf(&pivot,elf,elf_bytes));
+ const gh_cloth_step_bindings cloth={.templates=&templates,.globals=&globals,.random=&init->random,
+  .actors=&actors,.matrix_policy=GH_STATIC_BINARY32_REFERENCE,.random_policy=GH_FRAME_CHOP_REFERENCE};
+ gh_enemy202_move move={0};
+ for(unsigned bad=0;bad<4;bad++){
+  const gh_enemy_request original=live.enemy202->entry.request;
+  if(!bad)live.enemy202->entry.request.appearance=1;
+  if(bad==1)live.enemy202->entry.request.flags=0;
+  if(bad==2)live.enemy202->entry.resource.source.generation++;
+  if(bad==3)put(p+0x564,0x250);
+  const uint64_t unchanged=hash(p,actor->view.size);gh_enemy202_move denied={0};
+  C(gh_enemy202_move_00208be0(&denied,live.enemy202,&player.view,elf,elf_bytes)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    denied.frontier==0x208be0&&!denied.original_returned&&unchanged==hash(p,actor->view.size));
+  if(bad==2)live.enemy202->entry.resource.source.generation--;
+  put(p+0x564,0x252);live.enemy202->entry.request=original;
+ }
+ C(!gh_enemy202_move_bind_navigation(&move,&nav)&&!gh_enemy202_move_bind_scene_jump(&move,&at,&room_bundle)&&
+   !gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_room_state(&move,&room));
+ gh_actor_motion_status moved=gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elf_bytes);
+ if(move.frontier!=0x2714e8)fprintf(stderr,"EM52 Move %d pc%X stage%u\n",moved,move.frontier,move.stage);
+ C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&move.frontier==0x2714e8&&!move.original_returned);
+ const gh_actor_motion *motion=&live.enemy202->motion.motion;
+ C(motion->motion.offset==word(em+0x24ec)&&motion->sequence_offset==word(em+0x24f0));
+ const uint32_t sample=word(p+0x430),timer=word(p+0x16e4);
+ C(!gh_enemy204_move_bind_springs(&move,&cloth,&pivot));
+ moved=gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elf_bytes);
+ if(moved)fprintf(stderr,"EM52 Resume %d pc%X stage%u\n",moved,move.frontier,move.stage);
+ C(!moved&&move.original_returned&&word(p+0x430)==sample&&word(p+0x16e4)==timer);
+ const uint64_t returned=hash(p,actor->view.size);
+ C(!gh_enemy202_move_00208be0(&move,live.enemy202,&player.view,elf,elf_bytes)&&returned==hash(p,actor->view.size));
+ init->active_camera=prior;C(!gh_scene_at_units_release(&at));gh_scene_nearcheck_release(&nav);C(!gh_game_title_player_release(&player));
  C(!gh_enemy_ems_release_native(&owner,&pc)&&!owner&&!r302_bank_refs(effects,0x72)&&!r302_bank_refs(effects,0xaa)&&
    !effects->emd_tables[0x72].bytes&&!effects->emd_tables[0xaa].bytes&&!init->enemy_top&&!init->enemy_last&&
    gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));

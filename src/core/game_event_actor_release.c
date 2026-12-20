@@ -169,7 +169,7 @@ static gh_game_event_status release_associated(gh_event_actor_release *s, size_t
         if (accessory->bound) {
             if (frontier) *frontier = 0x312778;
             const int event=s->bindings.creation->bindings.data->components->event_no;
-            if ((event!=4&&event!=7&&event!=0x11) ||
+            if ((event!=4&&event!=7&&event!=0x11&&event!=0x13) ||
                 accessory->actor_index != index || accessory->kind != (em57 ? 0x628 : 0x253))
                 return GH_EVENT_ARGUMENT;
             gh_game_event_status status = check_effect_borrows(s, accessory, frontier);

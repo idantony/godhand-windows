@@ -532,7 +532,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
       actor->entry.initialize.effect_bank.bytes==member.bytes&&actor->entry.initialize.effect_bank.size==member.size);
     const unsigned kind=runtime==0x22f?0x370:0x36c;gh_object_view item;
     C(!gh_enemy_resource_directory_entry(&actor->entry.resource,runtime==0x22f?0x1514:0x1510,"DAT",&member)&&
-      !gh_game_objects_find(global,kind,&item)&&item.bytes==member.bytes&&item.file_extent_known&&item.file_extent==member.size);
+      !gh_game_objects_find(objects,kind,&item)&&item.bytes==member.bytes&&item.file_extent_known&&item.file_extent==member.size);
    }else C(!actor->entry.initialize.effect_bank.bytes);
    const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&actor->timers);
    if(request.flags&8){C(held&&held->weapon->kind==0x366&&held->attach_stage==5&&held->weapon->object.view.bytes[0x2f5]==6&&
@@ -692,7 +692,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
   status=gh_enemy_ems_spawn_00294ca0(&owner,&prefix,&room,&eb,&pc,&detail);
   if(status)fprintf(stderr,"R203 final status%d pc%X cursor%u serial%u\n",status,pc,prefix.spawn_cursor,serial);
   C(!status&&owner&&prefix.stage==9&&prefix.spawn_cursor==3&&serial==4&&word(init->enemies+0x55c)==3);
-  gh_object_view registered;C(!gh_game_objects_find(global,0x367,&registered)&&registered.bytes==embedded.bytes&&
+  gh_object_view registered;C(!gh_game_objects_find(objects,0x367,&registered)&&registered.bytes==embedded.bytes&&
     registered.file_extent_known&&registered.file_extent==embedded.size);
   for(unsigned i=0;i<3;i++){
    gh_game_title_player *object=init->enemy_actors[i];uint32_t handle=0;gh_enemy_ems_live live={0};
@@ -750,7 +750,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
     !init->enemy_r203_boss[0]&&!init->enemy_r203_boss[1]&&!init->enemy_r203_boss[2]&&
     gh_collision_solid_units_empty(&solids)&&!gh_collision_pair_shapes_have_live(&pairs));
   for(unsigned i=0;i<64;i++)C(effects->resources[i].kind!=0x63&&effects->resources[i].kind!=0x72);
-  C(!gh_game_objects_find(global,0x367,&registered)&&registered.bytes==embedded.bytes);
+  C(!gh_game_objects_find(objects,0x367,&registered)&&registered.bytes==embedded.bytes);
   free(foreign63);free(foreign72);
  }else if(street){
   size_t wn;uint8_t *weapon=load(disc,"om/om68.dat",&wn);
