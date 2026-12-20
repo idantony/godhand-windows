@@ -911,6 +911,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-om346", "tests/core/test_game_om346.c", "both"),
         ("game-om354", "tests/core/test_game_om354.c", "both"),
         ("game-om3b0", "tests/core/test_game_om3b0.c", "both"),
+        ("game-om3b0-physics-prefix", "tests/core/test_game_om3b0_physics_prefix.c", "both"),
         ("r003-om355", "tests/core/test_r003_om355.c", "both"),
         ("game-om35d", "tests/core/test_game_om35d.c", "both"),
         ("game-om309", "tests/core/test_game_om309.c", "both"),

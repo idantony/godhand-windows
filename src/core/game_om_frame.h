@@ -49,6 +49,8 @@ typedef struct gh_om_frame_runtime {
  /* Explicit original SetEffect integer ABI; caller retains retry cursor. */
  gh_object_step_status (*create_effect)(void *,gh_effect_create_call *,const gh_actor_model *,uint32_t *);
  gh_motion_sound_consumer break_sound;
+ /* Original global2CB8A0 default-argument call. No actor attachment. */
+ gh_object_step_status (*origin_sound)(void *,int16_t bank,int16_t program,uint32_t *frontier);
  gh_om_break_collision break_collision;
  gh_om_remove_sound remove_sound;
  gh_om_stop_sound stop_sound;

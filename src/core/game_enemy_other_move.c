@@ -1156,6 +1156,100 @@ static uint32_t heavy_part_spring_002890a0(gh_enemy2a2_init *prefix)
     return 0;
 }
 
+/* 3C0438 ->287E50. The R500 app9 retains its own cup while the
+ * original drinking idle alternates168/16C and170/174. Each external
+ * call has a separate continuation: no repeated bind, HP debit or timer
+ * decrement when an authored SEQ/voice consumer suspends. */
+enum { HEAVY_DRINK_SOLID=130,HEAVY_DRINK_BIND,HEAVY_DRINK_STEP,
+       HEAVY_DRINK_SINK,HEAVY_DRINK_TIMER_A,HEAVY_DRINK_VOICE_A,
+       HEAVY_DRINK_RANDOM_A,HEAVY_DRINK_TIMER_B,HEAVY_DRINK_VOICE_B,
+       HEAVY_DRINK_RANDOM_B };
+static gh_actor_motion_status heavy_drinking_00287e50(gh_enemy_other_move *s,
+ gh_enemy2a2_virtual_init *actor)
+{
+ gh_enemy2a2_init *prefix=&actor->prefix;gh_title_player_view *root=prefix->root;
+ uint8_t *p=root->bytes;uint32_t pc=0;
+ if(s->stage==5){
+  if(!gh_enemy2a2_is_r500_entry(&prefix->request,prefix->bindings.work->room)||
+     !gh_enemy_entry_model_is_registered_heavy(&prefix->model.model)||
+     half(p+0x640)!=10||word(p+0x564)!=0x2a2||p[0x2f6]>3)
+   return stop(s,0x287e50,GH_ACTOR_MOTION_UNSUPPORTED);
+  put(p+0x15b0,word(p+0x15b0)|0x10000u);put_float(p+0x54c,3.0f);
+  s->stage=HEAVY_DRINK_SOLID;
+ }
+ if(s->stage==HEAVY_DRINK_SOLID){
+  if(gh_collision_solid_set_enabled_001351d8(actor->pose.bindings.solids,root,0,&pc))
+   return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
+  put(p+0x258,word(p+0x258)|0x80000000u);
+  s->stage=(p[0x2f6]&1u)?HEAVY_DRINK_STEP:HEAVY_DRINK_BIND;
+ }
+ if(s->stage==HEAVY_DRINK_BIND){
+  const gh_object_view *r=&prefix->resource;const size_t pair=p[0x2f6]==2?0x170:0x168;
+  if(!r->bytes||!r->file_extent_known||r->file_extent>r->size||r->file_extent<pair+8||
+     prefix->motion.b.resource!=r->bytes)return stop(s,0x287e50,GH_ACTOR_MOTION_BOUNDS);
+  if(!s->motion.active){gh_actor_motion_bindings b=prefix->motion.b;
+   b.effect=s->effect;b.context=s->effect_context;b.sound=s->sound;b.sound_context=s->sound_context;
+   gh_actor_motion_status x=gh_actor_motion_call_open_parameters_002a8578(&s->motion,
+    &prefix->motion,&b,word(r->bytes+pair),word(r->bytes+pair+4),0,3,0,1);
+   if(x)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,x);
+  }
+  gh_actor_motion_status x=gh_actor_motion_call_step_002a8578(&s->motion);
+  if(x)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,x);
+  if(p[0x2f6]==2)put_half(p+0x54a,(uint16_t)(half(p+0x54a)-50u));
+  ++p[0x2f6];s->stage=HEAVY_DRINK_STEP;
+ }
+ if(s->stage==HEAVY_DRINK_STEP){
+  if(!actor->pose.bindings.rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+  int ended;gh_actor_motion_status x=gh_actor_motion_step_00157c18(&prefix->motion,
+   *actor->pose.bindings.rate,prefix->bindings.policy,&ended,&pc);
+  if(x)return stop(s,pc?pc:0x157c18,x);
+  if(p[0x2f6]==3&&ended)p[0x2f6]=0;
+  s->stage=HEAVY_DRINK_SINK;
+ }
+ if(s->stage==HEAVY_DRINK_SINK){
+  if((int16_t)half(p+0x54a)<=0){
+   fenv_t env;if(!begin(&env))return stop(s,0x287f88,GH_ACTOR_MOTION_CALLEE);
+   const float y=sub(scalar(root->alias_f0+4),mul(scalar(p+0x5a8),.1f));
+   if(fesetenv(&env)||!isfinite(y))return stop(s,0x287f88,GH_ACTOR_MOTION_UNSUPPORTED);
+   put_float(root->alias_f0+4,y);
+   if(y < -5.0f){p[0x2f4]=2;p[0x2f5]=2;p[0x2f6]=p[0x2f7]=0;}
+  }
+  s->stage=HEAVY_DRINK_TIMER_A;
+ }
+ for(unsigned which=0;which<2;which++){
+  const unsigned timer_stage=which?HEAVY_DRINK_TIMER_B:HEAVY_DRINK_TIMER_A;
+  const unsigned voice_stage=which?HEAVY_DRINK_VOICE_B:HEAVY_DRINK_VOICE_A;
+  const unsigned random_stage=which?HEAVY_DRINK_RANDOM_B:HEAVY_DRINK_RANDOM_A;
+  const size_t offset=which?0x604:0x600;
+  if(s->stage==timer_stage){
+   fenv_t env;const float previous=scalar(p+offset),rate=scalar(p+0x5a8);
+   if(!isfinite(previous)||!isfinite(rate)||!begin(&env))return stop(s,0x287fe0,GH_ACTOR_MOTION_UNSUPPORTED);
+   const float timer=sub(previous,rate);
+   if(fesetenv(&env)||!isfinite(timer))return stop(s,0x287fe0,GH_ACTOR_MOTION_CALLEE);
+   put_float(p+offset,timer);
+   if(timer<=0){s->sound_request=(gh_motion_sound_request){.model=&prefix->model.model,
+     .actor=root,.bank=2,.program=which?0x51:0x60};s->stage=(uint8_t)voice_stage;}
+   else s->stage=which?12:HEAVY_DRINK_TIMER_B;
+  }
+  if(s->stage==voice_stage){
+   if(!s->sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
+   uint32_t handle;gh_actor_motion_status x=s->sound(s->sound_context,&s->sound_request,&handle,&pc);
+   if(x)return stop(s,pc?pc:0x2cba48,x);
+   s->stage=(uint8_t)random_stage;
+  }
+  if(s->stage==random_stage){
+   fenv_t env;if(!prefix->bindings.random||!begin(&env))return stop(s,0x31d000,GH_ACTOR_MOTION_UNSUPPORTED);
+   uint32_t raw;if(gh_game_mt_next_0030f348(prefix->bindings.random,&raw)){
+    (void)fesetenv(&env);return stop(s,0x31d000,GH_ACTOR_MOTION_ARGUMENT);}
+   const uint32_t bits=gh_frame_unit_bits_0030f518_word(raw);
+   const float timer=add(mul(scalar(&bits),which?4.0f:60.0f),which?8.0f:90.0f);
+   if(fesetenv(&env))return stop(s,0x31d000,GH_ACTOR_MOTION_CALLEE);
+   put_float(p+offset,timer);s->stage=which?12:HEAVY_DRINK_TIMER_B;
+  }
+ }
+ return GH_ACTOR_MOTION_OK;
+}
+
 static gh_actor_motion_status heavy_move_tail(gh_enemy_other_move *s,gh_enemy2a2_virtual_init *actor)
 {
     gh_enemy2a2_init *prefix=&actor->prefix;
@@ -1470,6 +1564,11 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
                 gh_enemy2a2_is_stage3_entry(&actor->prefix.request,work->room))))||
              (s->stage>=R200_EMA3_BIND&&s->stage<=R200_EMA3_TEST)){
         gh_actor_motion_status status=r200_ema3_wait_00286aa8(s,actor);
+        if(status)return status;
+    }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==8&&
+              gh_enemy2a2_is_r500_entry(&actor->prefix.request,work->room))||
+             (s->stage>=HEAVY_DRINK_SOLID&&s->stage<=HEAVY_DRINK_RANDOM_B)){
+        gh_actor_motion_status status=heavy_drinking_00287e50(s,actor);
         if(status)return status;
     }else if(s->stage<12||(s->stage>=HEAVY_TIMER_CONVERT&&s->stage<=HEAVY_TIMER_DRAW)||
              (s->stage>=HEAVY_LEAVE_BIND&&s->stage<=HEAVY_LEAVE_ROOT)){

@@ -2,6 +2,7 @@
  * wrappers and the existing verified R1051C3FC0 path; original zero-ramp
  * guards1C4418/4510. No actor lookup, invented trajectory or device work. */
 #include "game_om_sub.h"
+#include "game_actor_matrix.h"
 #include <math.h>
 #include <fenv.h>
 #include <string.h>
@@ -170,8 +171,8 @@ gh_actor_motion_status gh_om_sub_apply_translation(gh_om_sub_binding *s,const fl
  *frontier=0;return GH_ACTOR_MOTION_OK;
 }
 
-gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *s,uint8_t *record,size_t bytes,
- gh_actor_model *model,int32_t part_index,unsigned count,const float offset[3],float in,float out,uint32_t *frontier)
+static gh_actor_motion_status sub_init(gh_om_sub_binding *s,uint8_t *record,size_t bytes,
+ gh_actor_model *model,int32_t part_index,unsigned count,const float offset[3],float in,float out,unsigned mode,uint32_t *frontier)
 {
  if(!s||!record||bytes<GH_OM_SUB_BYTES||!model||!offset||!frontier||!count||count>0x1000000u||
     !isfinite(in)||!isfinite(out)||in<0||out<0||(double)in+(double)out>=1)return GH_ACTOR_MOTION_ARGUMENT;
@@ -179,7 +180,7 @@ gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *s,uin
  *frontier=0x1c6898;
  if(s->stage){
   if(s->model!=model||s->record!=record||s->record_bytes!=bytes||s->part_index!=part_index||s->count!=count||
-     memcmp(s->offset_bits,offset,12)||memcmp(s->ramp_bits,&in,4)||memcmp(s->ramp_bits+1,&out,4))return GH_ACTOR_MOTION_BUSY;
+     (record[3]&3u)!=mode||memcmp(s->offset_bits,offset,12)||memcmp(s->ramp_bits,&in,4)||memcmp(s->ramp_bits+1,&out,4))return GH_ACTOR_MOTION_BUSY;
   if(s->stage==2){*frontier=0;return GH_ACTOR_MOTION_OK;}
  }else{
   for(unsigned offset=0x0c;offset<=0x28;offset+=4)if(word(record+offset)){
@@ -203,8 +204,8 @@ gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *s,uin
   /* MIT cOmSub_initMove1_pos/001C6968/SubInit_init. Opaque references+4/+8
    * and+40 are represented by binding, not truncated native addresses. */
   memcpy(record+0x70,base,12);memcpy(record+0x80,angles,12);
-  memcpy(record+0x90,offset,12);memcpy(record+0xa0,angles,12);
-  record[0]=0;record[2]=0;record[3]=1;
+  memcpy(record+0x90,mode==2?base:offset,12);memcpy(record+0xa0,mode==2?offset:angles,12);
+  record[0]=0;record[2]=0;record[3]=(uint8_t)mode;
   const float total=(float)count;memcpy(record+0x30,&total,4);
   memcpy(record+0x130,&in,4);memcpy(record+0x134,&out,4);
   memcpy(record+0x138,&in,4);memcpy(record+0x13c,&out,4);
@@ -212,10 +213,39 @@ gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *s,uin
   if(status)return status;
   binding.stage=1;*s=binding;
  }
- gh_actor_motion_status status=gh_om_sub_apply_translation(s,s->initial,0,1,frontier);
+ gh_actor_motion_status status=mode==2?
+  gh_om_sub_apply_rotation(s,(const float*)(const void*)(record+0xe0),0,1,frontier):
+  gh_om_sub_apply_translation(s,s->initial,0,1,frontier);
  if(!status)s->stage=2;
  return status;
 }
+
+/* 1C7310/1C77D8 angular lane: form desired-current, add to current,
+ * wrap XYZ by1F7DA0, then1C762C/1C7AF4 refresh the owning model. */
+gh_actor_motion_status gh_om_sub_apply_rotation(gh_om_sub_binding *s,const float value[3],int relative,int refresh,uint32_t *pc)
+{
+ if(!s||!value||!pc||(relative!=0&&relative!=1))return GH_ACTOR_MOTION_ARGUMENT;
+ *pc=0x1c7310;gh_actor_motion_status e=sub_target(s,pc);if(e)return e;
+ if(!s->record||s->record_bytes<GH_OM_SUB_BYTES)return GH_ACTOR_MOTION_ARGUMENT;
+ for(unsigned o=0xc;o<=0x28;o+=4)if(word(s->record+o))return GH_ACTOR_MOTION_UNSUPPORTED;
+ float old[4],next[4],wrapped[4];memcpy(old,s->angles,16);memcpy(next,old,16);
+ for(unsigned i=0;i<3;i++)if(!isfinite(old[i])||!isfinite(value[i]))return GH_ACTOR_MOTION_UNSUPPORTED;
+ fenv_t env;if(!gate_round(&env))return GH_ACTOR_MOTION_UNSUPPORTED;
+ for(unsigned i=0;i<3;i++){float delta=relative?value[i]:gate_vector_add(value[i],-old[i]);next[i]=gate_vector_add(old[i],delta);}
+ if(fesetenv(&env))return GH_ACTOR_MOTION_UNSUPPORTED;
+ if(gh_actor_euler_adjust_001f7da0(next,wrapped,GH_STATIC_BINARY32_REFERENCE,pc))return GH_ACTOR_MOTION_UNSUPPORTED;
+ memcpy(s->angles,wrapped,12);
+ if(refresh&&gh_actor_model_update_hierarchy_00149eb8(s->model,GH_STATIC_BINARY32_REFERENCE)){
+  *pc=s->model->frontier?s->model->frontier:0x149eb8;return GH_ACTOR_MOTION_CALLEE;
+ }
+ *pc=0;return GH_ACTOR_MOTION_OK;
+}
+gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *s,uint8_t *record,size_t bytes,
+ gh_actor_model *model,int32_t part,unsigned count,const float offset[3],float in,float out,uint32_t *pc)
+{return sub_init(s,record,bytes,model,part,count,offset,in,out,1,pc);}
+gh_actor_motion_status gh_om_sub_init_rotation_001c6988(gh_om_sub_binding *s,uint8_t *record,size_t bytes,
+ gh_actor_model *model,int32_t part,unsigned count,const float offset[3],float in,float out,uint32_t *pc)
+{return sub_init(s,record,bytes,model,part,count,offset,in,out,2,pc);}
 
 static gh_actor_motion_status scroll_target(const gh_om_sub_scroll_binding*s,gh_title_player_view*v,uint32_t*pc){
  const gh_scene_mesh_object*o=NULL;if(!s||!s->meshes||s->meshes->scp.bytes!=s->scp_identity||gh_scene_meshes_registered_root(s->meshes,s->handle,&o,v)||v->bytes!=s->root_identity||(word(v->bytes+0x250)&0x80000000u)){*pc=0x1c7310;return GH_ACTOR_MOTION_ARGUMENT;}

@@ -1,4 +1,8 @@
-static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
+typedef struct {gh_enemy_ems *enemies;gh_om_factory *objects;} r500_ema2_targets;
+static gh_player_target_status r500_ema2_target(void *context,uint32_t handle,gh_title_player_view *view,uint32_t *pc)
+{r500_ema2_targets *c=context;*pc=0;gh_enemy_ems_live live;if(!gh_enemy_ems_live_at(c->enemies,handle,&live)&&live.actor){*view=live.actor->view;return GH_PLAYER_TARGET_OK;}return gh_om_factory_object_view(c->objects,handle,view)?GH_PLAYER_TARGET_UNSUPPORTED:GH_PLAYER_TARGET_OK;}
+
+static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent,unsigned component_mode)
 {
  const uint16_t target=0x500;const int common3=0;
  const int arms=target==0x201,street=target==0x205,bosses=target==0x203,heavy3=(target==0x300||target==0x304||target==0x305)&&!common3;
@@ -91,6 +95,44 @@ static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_b
  fprintf(stderr,"R500 EMA2 totalInit MT%u\n",total_draws);C(total_draws==41);
  for(unsigned bad=0;bad<6;bad++){gh_enemy_request q=hv.enemy2a2->prefix.request;if(!bad)q.appearance++;if(bad==1)q.entry_number++;if(bad==2)q.object_kind++;if(bad==3)q.dependency_kind++;if(bad==4)q.flags=1;if(bad==5)q.dependency_flags=1;C(!gh_enemy2a2_is_r500_entry(&q,0x500));}
  C(!gh_enemy2a2_is_r500_entry(&hv.enemy2a2->prefix.request,0x501));
+ gh_game_title_player player={0};int present=0;C(!gh_game_player_construct_00312f00(&player,&pools,&work,&present)&&present);
+ put(player.view.bytes+0x548,0x00640064);put(player.view.bytes+0x574,2);memcpy(player.view.alias_f0,ha->view.alias_f0,12);
+ r500_ema2_targets target_context={owner,&factory};
+ gh_player_target_bindings targets={.pools=&pools,.player=&player.view,.resolve=r500_ema2_target,.context=&target_context,.elf=elf,.elf_bytes=elf_bytes};
+ const gh_game_mt cold_mt=init->random;uint8_t *hraw=ha->view.bytes;
+ if(component_mode){
+  /* Explicit component invocation inputs on the original fully entered actor;
+   * not a claim that the R500 room script has issued this transition yet. */
+  hraw[0x2f6]=2;
+  if(component_mode==2){put(hraw+0x548,0x00280384);put(ha->view.alias_f0+4,0xc09fae14);}
+  gh_enemy_other_move phase2={0};C(!gh_enemy_other_move_bind_targets(&phase2,&targets));
+  gh_actor_motion_status moved=gh_enemy2a2_move_002856c0(&phase2,hv.enemy2a2,&player.view);
+  if(moved)fprintf(stderr,"R500 EMA2 phase2 mode%u status%d PC%X stage%u\n",component_mode,moved,phase2.frontier,phase2.stage);
+  C(!moved&&phase2.original_returned&&hv.enemy2a2->prefix.motion.motion.offset==word(heavy+0x170)&&hv.enemy2a2->prefix.motion.sequence_offset==word(heavy+0x174)&&hv.enemy2a2->prefix.motion.blend_frames==3&&word(hraw+0x600)==0x41e80000&&word(hraw+0x604)==0x41e80000&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
+  C((word(hraw+0x548)>>16)==(component_mode==2?0xfff6u:850u));
+  const uint32_t sample=word(hraw+0x430),hp=word(hraw+0x548);C(!gh_enemy2a2_move_002856c0(&phase2,hv.enemy2a2,&player.view)&&word(hraw+0x548)==hp&&word(hraw+0x430)==sample);
+  if(component_mode==2){C(word(hraw+0x2f4)==0x202);float y;memcpy(&y,ha->view.alias_f0+4,4);C(y < -5.0f);}
+  else{
+   C(word(hraw+0x2f4)==0x030800);
+   gh_enemy_other_move phase3={0};C(!gh_enemy_other_move_bind_targets(&phase3,&targets));C(!gh_enemy2a2_move_002856c0(&phase3,hv.enemy2a2,&player.view)&&phase3.original_returned&&word(hraw+0x548)==hp&&word(hraw+0x600)==0x41e00000&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
+  }
+  puts("PASS R500 EMA2 explicit component287F28:own170/174 bind3/one signedHP50 debit/stable retry/phase3 follow or lethal sink0202, zeroMT");
+ }else{
+ for(unsigned tick=0;tick<29;tick++){
+  gh_enemy_other_move move={0};C(!gh_enemy_other_move_bind_targets(&move,&targets));
+  gh_actor_motion_status moved=gh_enemy2a2_move_002856c0(&move,hv.enemy2a2,&player.view);
+  if(moved)fprintf(stderr,"R500 EMA2 cold tick%u status%d PC%X stage%u SEQ%X sample%X timers%X/%X\n",tick,moved,move.frontier,move.stage,word(hraw+0x3ac)&65535u,word(hraw+0x430),word(hraw+0x600),word(hraw+0x604));
+  C(!moved&&move.original_returned&&hraw[0x2f6]==1&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
+  float timer=29.0f-(float)tick;uint32_t bits;memcpy(&bits,&timer,4);
+  C(word(hraw+0x600)==bits&&word(hraw+0x604)==bits&&(word(hraw+0x15b0)&0x10000u)&&word(hraw+0x54c)==0x40400000u&&
+    hv.enemy2a2->prefix.motion.motion.offset==word(heavy+0x168)&&hv.enemy2a2->prefix.motion.sequence_offset==word(heavy+0x16c)&&hv.enemy2a2->prefix.motion.blend_frames==3);
+  const gh_game_mt returned_mt=init->random;const uint32_t sample=word(hraw+0x430);C(!gh_enemy2a2_move_002856c0(&move,hv.enemy2a2,&player.view)&&word(hraw+0x430)==sample&&!memcmp(&returned_mt,&init->random,sizeof(returned_mt)));
+ }
+ gh_enemy_other_move voice={0};C(!gh_enemy_other_move_bind_targets(&voice,&targets));
+ C(gh_enemy2a2_move_002856c0(&voice,hv.enemy2a2,&player.view)==GH_ACTOR_MOTION_UNSUPPORTED&&voice.frontier==0x2cba48&&!voice.original_returned&&voice.sound_request.bank==2&&voice.sound_request.program==0x60&&voice.sound_request.model==hm&&voice.sound_request.actor==&ha->view&&word(hraw+0x600)==0&&word(hraw+0x604)==0x3f800000u&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
+ const uint32_t due_sample=word(hraw+0x430);C(gh_enemy2a2_move_002856c0(&voice,hv.enemy2a2,&player.view)==GH_ACTOR_MOTION_UNSUPPORTED&&voice.frontier==0x2cba48&&word(hraw+0x430)==due_sample&&word(hraw+0x604)==0x3f800000u&&!memcmp(&cold_mt,&init->random,sizeof(cold_mt)));
+ } C(!gh_game_title_player_release(&player));
+ puts("PASS actual R500 EMA2 cold287E50:29 wholeMoves/zeroMT/original3blend/dual30countdown, authenticpending2:60 voice atMove30 with stable retry");
  gh_audio_registry *registry;gh_se_mix mix;gh_se_voice_engine *voices;max_align_t unused_output;
  C(!gh_audio_registry_create(&registry)&&!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE)&&!gh_se_voice_create(registry,(gh_audio_output*)&unused_output,&mix,&voices));
  const gh_game_mt mark_mt=init->random;gh_enemy_manager_remove remove={.r200_release_all=1};int removed=0;
@@ -108,7 +150,7 @@ static void verify_r500_ema2_drinking_entry(gh_disc *disc,const gh_enemy_actor_b
 }
 static void verify_r500_ems_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent)
 {
- verify_r500_ema2_drinking_entry(disc,parent);
+ for(unsigned mode=0;mode<3;mode++)verify_r500_ema2_drinking_entry(disc,parent,mode);
  const uint16_t target=0x500;const int common3=0;
  const int arms=target==0x201,street=target==0x205,bosses=target==0x203,heavy3=(target==0x300||target==0x304||target==0x305)&&!common3;
  char stage3_path[24];snprintf(stage3_path,sizeof(stage3_path),"st3/r%03x.dat",target);

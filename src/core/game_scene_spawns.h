@@ -8,6 +8,8 @@ extern "C" {
 typedef struct {uint32_t index;uint16_t stage,kind,serial,extra;
  uint8_t flags;int8_t yaw_two_degrees;int16_t position_tenths[3];} gh_saved_item_spawn;
 typedef enum {GH_SPAWN_OK,GH_SPAWN_ARGUMENT,GH_SPAWN_BOUNDS,GH_SPAWN_UNSUPPORTED,GH_SPAWN_FOUND} gh_saved_item_spawn_status;
+gh_saved_item_spawn_status gh_core_save_translate_items_001fb4d8(gh_core_save_view save,
+ uint16_t destination,uint16_t source,const float matrix[16],uint32_t *frontier);
 /* Scan the 128 serialized slots starting at first_slot (128 denotes the end).
  * A matching slot returns GH_SPAWN_FOUND and its decoded fields.
  * The room loader advances only after it finishes restoring that object. */

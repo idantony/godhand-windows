@@ -5981,6 +5981,11 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
   {0x39,16,8,1,48,100,1,62266,110561,0x0501bb80,0x02007f7f},
   {0x3a,18,9,1,49,100,1,52474,93153,0x0501bb80,0x02007f7f}
  };
+ /* Original R508 bridge global1F/20, AFD rows0/2 and real mono ADX0/1. */
+ static const sequence_clip r508_bridge[]={
+  {0x1f,0,0,1,48,100,1,78484,139403,0x0501bb80,0x02007f7f},
+  {0x20,2,1,1,49,100,1,39622,70333,0x0501bb80,0x02007f7f}
+ };
  static const sequence_clip sword={0x137,40,10,1,48,100,1,24484,43408,0x0501bb80,0x0200657f};
  static const sequence_clip recoil={0x2e,10,1,2,48,100,1,141322,125551,0x0901bb80,0x02007f7f};
  if(!bank&&program==0x2e&&!strcmp(archive,"se/core.afs"))return &recoil;
@@ -5991,6 +5996,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!bank&&program==5&&!strcmp(archive,"se/core.afs"))return &devil_spawn;
  if(!bank&&program==6&&!strcmp(archive,"se/core.afs"))return &devil_fade;
  if(bank!=2)return NULL;
+ if(!strcmp(archive,"se/r508.afs"))return program>=0x1f&&program<=0x20?r508_bridge+(program-0x1f):NULL;
  if(!strcmp(archive,"se/r103.afs")){
   for(unsigned i=0;i<sizeof(r103_arena)/sizeof(r103_arena[0]);++i)
    if(r103_arena[i].program==program)return r103_arena+i;
@@ -6017,13 +6023,16 @@ static uint32_t sequence_clip_rate(const struct voice *v)
  return !v->info.bank&&(v->info.program==5||v->info.program==6)?24000u:48000u;
 }
 
-static int sequence_profile(const sequence_clip *clip,const uint8_t p[48])
+static int sequence_profile_mode(const sequence_clip *clip,const uint8_t p[48],unsigned position_mode)
 {
  return w(p+4)==(((uint32_t)clip->group_size_minus_one<<24)|((uint32_t)clip->first_channel<<16))&&
-  w(p+8)==(0x200u|clip->priority)&&w(p+0xc)==0x00220000&&
+  w(p+8)==(position_mode|clip->priority)&&w(p+0xc)==0x00220000&&
   w(p+0x10)==0x007f007f&&w(p+0x14)==0x005a0040&&!w(p+0x18)&&!w(p+0x1c)&&
   w(p+0x20)==0x00030004&&!w(p+0x24)&&w(p+0x28)==clip->row&&!w(p+0x2c);
 }
+
+static int sequence_profile(const sequence_clip *clip,const uint8_t p[48])
+{return sequence_profile_mode(clip,p,0x200u);}
 
 /* R103 REL0448 attaches each original line to its authored arena stamp. */
 static const sequence_clip *r103_dialogue_clip(const gh_se_voice_engine *s,const struct voice *v)
@@ -6240,16 +6249,26 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
  const int r300_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r300.afs");
  const int r303_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r303.afs");
  const int r304_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r304.afs");
+ const int bridge_wobble=bank==2&&program==0x1e&&archive&&!strcmp(archive,"se/r508.afs");
  const int stage2_unlock=r204_unlock||r205_unlock||r300_unlock||r303_unlock||r304_unlock||
    (bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r200.afs"));
- if((!title&&!sequence&&!empty_load&&!results_count&&!gate_loop&&!gate_close&&!r101_side_door&&!stage2_unlock&&(bank || (program!=0x2d && program!=0x15e && program!=0x15f && program!=0x160 && program!=0x161))) || arg3!=-1 || arg4!=-1 || flags || delay)return unsupported(s,0x2cb8a0);
+ if((!title&&!sequence&&!empty_load&&!results_count&&!gate_loop&&!gate_close&&!r101_side_door&&!stage2_unlock&&!bridge_wobble&&(bank || (program!=0x2d && program!=0x15e && program!=0x15f && program!=0x160 && program!=0x161))) || arg3!=-1 || arg4!=-1 || flags || delay)return unsupported(s,0x2cb8a0);
  if(s->mix.system_flags&0x08000040)return unsupported(s,0x2ce588);
  if(gh_audio_get_program(s->registry,bank,program,0,p)!=GH_AUDIO_OK)return unsupported(s,0x374cb8);
  /* Exact audited subsets; +21 controls random variants, +22 duplicate age
   * window. +09 is origin/output selection, not variant count. */
  if(sequence){
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
-  if(!sequence_profile(sequence,p))return unsupported(s,0x2cdff0);
+  const int bridge_sequence=archive&&!strcmp(archive,"se/r508.afs")&&(program==0x1f||program==0x20);
+  if(!sequence_profile_mode(sequence,p,bridge_sequence?0u:0x200u))return unsupported(s,0x2cdff0);
+ }else if(bridge_wobble){
+  if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
+  if(w(p)!=0x001e0002u||w(p+4)!=0x02260002u||w(p+8)!=0x5au||w(p+12)!=0x00200000u||
+     w(p+16)!=0x00780078u||w(p+20)!=0x005a0040u||w(p+24)!=0x0080ff80u||w(p+28)||
+     w(p+32)!=0x00030004u||w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))return unsupported(s,0x2cdff0);
+  gh_sound_span sample,tail;
+  if(gh_audio_sample_at(s->registry,2,2,&sample,&tail)||sample.size!=16||w(sample.data)!=0x2b80u||
+     w(sample.data+4)!=16000u||w(sample.data+8)!=0x5fc080ffu||w(sample.data+12))return unsupported(s,0x35fc);
  }else if(r101_side_door){
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
   if(w(p)!=0x00030002u||w(p+4)!=0x02170001u||w(p+8)!=0x250u||
@@ -6317,8 +6336,8 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
   if(p[6]!=15||p[7]!=1||p[8]!=104||p[9]!=2||h(p+0xe)!=0x21||w(p+0x20)!=0x00030005||h(p+0x10)!=90)return unsupported(s,0x2cdff0);
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
  }else if(p[6]||p[7]!=4||p[8]!=120||p[9]||h(p+0xe)!=0x23||w(p+0x20))return unsupported(s,0x2cdff0);
- if(!sequence&&!gate_close&&!r101_side_door&&!stage2_unlock&&(h(p+0x10)!=h(p+0x12)||h(p+0x14)!=64||h(p+0x16)!=90||(!empty_load&&!results_count&&w(p+0x18))||h(p+0x1c)||h(p+0x28)!=65535||h(p+0x2a)||w(p+0x2c)))return unsupported(s,0x2cdff0);
- if(!title&&!sequence&&!gate_loop&&!gate_close&&!r101_side_door&&!stage2_unlock&&(h(p+0x1e)!=255||w(p+0x24)))return unsupported(s,0x2cdff0);
+ if(!sequence&&!gate_close&&!r101_side_door&&!stage2_unlock&&!bridge_wobble&&(h(p+0x10)!=h(p+0x12)||h(p+0x14)!=64||h(p+0x16)!=90||(!empty_load&&!results_count&&w(p+0x18))||h(p+0x1c)||h(p+0x28)!=65535||h(p+0x2a)||w(p+0x2c)))return unsupported(s,0x2cdff0);
+ if(!title&&!sequence&&!gate_loop&&!gate_close&&!r101_side_door&&!stage2_unlock&&!bridge_wobble&&(h(p+0x1e)!=255||w(p+0x24)))return unsupported(s,0x2cdff0);
  if(bank==0&&program==0x15f&&(h(p+4)!=171||h(p+0x10)!=75))
   return unsupported(s,0x2cdff0);
  /* Actual2CBF78 compares bank AND program; duplicate-age suppression for
@@ -6336,7 +6355,7 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
    memcpy(candidate.descriptor,p,sizeof(candidate.descriptor));
    candidate.origin_right_gain=(uint16_t)((uint64_t)s->mix.se_level_q8*(h(p+0x12)<<8)/0x7f00u);
   }
-  if(results_count)memcpy(candidate.descriptor,p,sizeof(candidate.descriptor));
+  if(results_count||bridge_wobble)memcpy(candidate.descriptor,p,sizeof(candidate.descriptor));
   if(empty_load){
    memcpy(candidate.descriptor,p,sizeof(candidate.descriptor));
    candidate.info.pitch_q12=0;
@@ -8101,15 +8120,13 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
          v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
          w(v->descriptor+0x10)==0x00280028u;
  }
- /* PL00 chooses CORE52/53 or 55/56 from the floor material.
-  * R508 uses the same 52/53 slots as the R102 ramp. The exact resource,
-  * model, descriptor and selected variation are checked below. */
- /* A matching floor sound on a different room's live model does not
-  * own the old voice. Capture the room at the original borrow, before
-  * the mutable work record can move on to another scene. */
- if(v->attached_room!=v->model->work->room)return 0;
+ /* PL00 chooses CORE52/53 or 55/56 from the floor material. The
+  * model's mutable work record can move to another room before detach.
+  * Only these footsteps require a matching room at the original borrow.
+  * Already playing roulette cues can legitimately span the transition. */
  const int ramp=v->requested_program==0x52;
  const int factory=v->requested_program==0x55&&v->source_owner;
+ if((ramp||factory)&&v->attached_room!=v->model->work->room)return 0;
  /* CORE channel 0B includes the directly submitted 1D and 29 cues.
   * It uses one fixed PCM row, no alternate selection or attached part. */
  const int direct=(room==0x200||(room>=0x400&&room<=0x409&&

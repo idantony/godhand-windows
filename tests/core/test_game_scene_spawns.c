@@ -69,4 +69,19 @@ int main(void){check_pose();uint32_t frontier=99;gh_saved_item_spawn request;CHE
  CHECK(gh_core_save_next_room_item(v,0x120,129,&request)==GH_SPAWN_BOUNDS);
  CHECK(gh_core_save_spawn_items_001fb330((gh_core_save_view){save,1},0x120,&request,&frontier)==GH_SPAWN_BOUNDS);
  CHECK(gh_core_save_spawn_items_001fb330((gh_core_save_view){save,1},0x20,&request,&frontier)==GH_SPAWN_OK);
+ /* R503 translation also scans slot 127. Keep row metadata and other rooms intact. */
+ {
+  uint8_t *row=save+0x28a+127*16,*first=save+0x28a;
+  const float m[16]={0,0,-1,0,0,1,0,0,1,0,0,0,5,1,-2,1};
+  h(row,0x501);h(row+8,10);h(row+10,20);h(row+12,(uint16_t)-30);
+  memcpy(first,row,16);
+  CHECK(!gh_core_save_translate_items_001fb4d8(v,0x503,0x501,m,&frontier)&&!frontier);
+  CHECK(!memcmp(first,row,16));
+  CHECK(gh_core_save_next_room_item(v,0x503,1,&request)==GH_SPAWN_FOUND&&request.index==127&&
+    request.serial==0x1234&&request.extra==0x9876&&request.yaw_two_degrees==-1&&request.flags==0xa5);
+  CHECK(request.position_tenths[0]==20&&request.position_tenths[1]==30&&request.position_tenths[2]==-30);
+  CHECK(gh_core_save_next_room_item(v,0x120,0,&request)==GH_SPAWN_FOUND&&request.index==5);
+  CHECK(!gh_core_save_translate_items_001fb4d8(v,0x503,0x501,m,&frontier));
+  CHECK(gh_core_save_next_room_item(v,0x501,0,&request)==GH_SPAWN_OK);
+ }
  free(save);puts("PASS originalroomhighbytegate/128slotfilter/signeditemdata/exactCreateObjfrontier");return 0;}

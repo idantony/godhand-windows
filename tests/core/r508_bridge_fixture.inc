@@ -1,4 +1,7 @@
 #include "game_ol1b.h"
+#ifdef GH_TEST_R508_PCM_TRANSPORT
+#include "r508_bridge_voice_fixture.inc"
+#endif
 static void check_r508_bridge(gh_disc *disc,const uint8_t *elf,size_t elf_size)
 {
  const unsigned room_id=0x508,kind=0x41b,expected=2;
@@ -50,8 +53,13 @@ static void check_r508_bridge(gh_disc *disc,const uint8_t *elf,size_t elf_size)
  }
  C(count==2&&!memcmp(&before,&hitstate->random,sizeof(before)));
  const float rate=1;gh_game_action_buttons actions={0};gh_game_action_buttons_reset_001f72c0(&actions);gh_om_frame_runtime runtime={.init=hitstate,.canonical_rate=&rate,.solids=&solids,.scene_tables=&tables,.action_buttons=&actions};
+#ifdef GH_TEST_R508_PCM_TRANSPORT
+ r508_bridge_voice_probe voice={0};r508_bridge_voice_open(&voice,disc,&work,&hitstate->random,&room,heap);
+ C(!gh_se_voice_bind_external_adx(voice.voices,disc,&voice.control,elf,elf_size));
+ {uint32_t handle=0;const gh_game_mt mt=hitstate->random;C(gh_se_voice_request_origin(voice.voices,2,0x1e,-2,-1,0,0,&handle)==GH_VOICE_UNSUPPORTED&&gh_se_voice_frontier(voice.voices)==0x2cb8a0&&!handle&&!gh_se_voice_active_nodes(voice.voices)&&!memcmp(&mt,&hitstate->random,sizeof(mt)));}
+#endif
  for(unsigned i=0;i<count;i++){
-  gh_om_object*o=factory.objects+i;gh_actor_model*m=&o->initialization->model;gh_object_move_request q={.handle=o->handle,.original_entry=0x17ade0,.actor=o->view};
+  const gh_game_mt cold=hitstate->random;gh_om_object*o=factory.objects+i;gh_actor_model*m=&o->initialization->model;gh_object_move_request q={.handle=o->handle,.original_entry=0x17ade0,.actor=o->view};
   for(unsigned n=0;n<6;n++){gh_om_frame_state frame={0};gh_object_move_request bad=q;if(!n)o->resource.source.generation++;if(n==1)o->view.bytes[0x214]^=1;if(n==2)m->native_identity=NULL;if(n==3)o->view.bytes[0x2fe]^=1;if(n==4)bad.original_entry+=8;if(n==5)bad.handle++;
    C(gh_om_frame_move(&frame,&factory,&bad,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)!=GH_OBJSTEP_OK&&!frame.bound);if(!n)o->resource.source.generation--;if(n==1)o->view.bytes[0x214]^=1;if(n==2)m->native_identity=m;if(n==3)o->view.bytes[0x2fe]^=1;
   }
@@ -59,12 +67,69 @@ static void check_r508_bridge(gh_disc *disc,const uint8_t *elf,size_t elf_size)
   C(gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2db6b0&&frame.special_phase==1&&!frame.complete);
   const gh_game_mt paused=hitstate->random;const size_t used=gh_heap_used(heap);C(gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2db6b0&&frame.special_phase==1&&gh_heap_used(heap)==used&&!memcmp(&paused,&hitstate->random,sizeof(paused)));
   C(!gh_om_frame_bind_environment(&frame,&env));
-  for(unsigned tick=0;tick<3;tick++){if(tick)C(!gh_om_frame_next_call(&frame));gh_object_step_status e=gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier);if(e)fprintf(stderr,"OL1B row%u Move%d pc%X phase%u special%u\n",i,e,frontier,frame.phase,frame.special_phase);C(!e&&frame.complete&&frame.phase==8&&!frame.opacity_complete&&!memcmp(&before,&hitstate->random,sizeof(before)));}
-  const uint8_t states[]={1,2};for(unsigned n=0;n<2;n++){gh_om_frame_state denied={0};o->view.bytes[0x2f4]=states[n];C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==(n?0x17b2e0u:0x17b0d8u)&&!denied.complete);}o->view.bytes[0x2f4]=0;
+  for(unsigned tick=0;tick<3;tick++){if(tick)C(!gh_om_frame_next_call(&frame));gh_object_step_status e=gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier);if(e)fprintf(stderr,"OL1B row%u Move%d pc%X phase%u special%u\n",i,e,frontier,frame.phase,frame.special_phase);C(!e&&frame.complete&&frame.phase==8&&!frame.opacity_complete&&!memcmp(&cold,&hitstate->random,sizeof(cold)));}
+  gh_om_frame_state opening={0};o->view.bytes[0x2f4]=1;C(gh_om_frame_move(&opening,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x17b0d8&&!opening.complete);o->view.bytes[0x2f4]=0;
   /* Damage-dependent wobble remains an honest original sound boundary. */
-  const uint16_t timer=6;memcpy(o->view.bytes+0x606,&timer,2);gh_om_frame_state denied={0};C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cb8a0&&o->view.bytes[0x606]==5&&denied.special_phase==2&&!memcmp(&before,&hitstate->random,sizeof(before)));
-  C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cb8a0&&o->view.bytes[0x606]==5&&denied.special_phase==2&&!memcmp(&before,&hitstate->random,sizeof(before)));memset(o->view.bytes+0x606,0,2);
+  const uint16_t timer=6;memcpy(o->view.bytes+0x606,&timer,2);gh_om_frame_state denied={0};C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cb8a0&&o->view.bytes[0x606]==5&&denied.special_phase==2&&!memcmp(&cold,&hitstate->random,sizeof(cold)));
+  C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cb8a0&&o->view.bytes[0x606]==5&&denied.special_phase==2&&!memcmp(&cold,&hitstate->random,sizeof(cold)));memset(o->view.bytes+0x606,0,2);
+#ifdef GH_TEST_R508_PCM_TRANSPORT
+  /* Six real damage-wobble invocations: five MT draws, six global calls.
+   * A corrupt real PCM row pauses AFTER decrement and BEFORE MT/publication. */
+  gh_om_frame_runtime voiced=runtime;voiced.context=&voice;voiced.origin_sound=r508_bridge_origin_sound;
+  gh_game_mt oracle=hitstate->random;memcpy(o->view.bytes+0x606,&timer,2);
+  gh_om_frame_state wobble={0};C(!gh_om_frame_bind_runtime(&wobble,&voiced)&&!gh_om_frame_bind_environment(&wobble,&env));
+  gh_sound_span sample,tail;C(!gh_audio_sample_at(voice.registry,2,2,&sample,&tail));const uint32_t rate_bits=w(sample.data+4),bad_rate=16001;
+  memcpy((uint8_t*)sample.data+4,&bad_rate,4);const unsigned requests=voice.requests,nodes=gh_se_voice_active_nodes(voice.voices);
+  for(unsigned retry=0;retry<2;retry++)C(gh_om_frame_move(&wobble,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x35fc&&o->view.bytes[0x606]==5&&wobble.special_phase==2&&voice.requests==requests&&gh_se_voice_active_nodes(voice.voices)==nodes&&!memcmp(&oracle,&hitstate->random,sizeof(oracle)));
+  memcpy((uint8_t*)sample.data+4,&rate_bits,4);
+  for(unsigned tick=0;tick<6;tick++){
+   if(tick)C(!gh_om_frame_next_call(&wobble));
+   const int rounding=fegetround();C(!fesetround(FE_DOWNWARD));C(!gh_om_frame_move(&wobble,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&wobble.complete&&fegetround()==FE_DOWNWARD);C(!fesetround(rounding));
+   C(o->view.bytes[0x606]==5-tick);const gh_actor_part*leaf;C(!gh_actor_model_part_at(m,0,&leaf));
+   if(tick<5){uint32_t draw;C(!gh_game_mt_next_0030f348(&oracle,&draw));const uint32_t b=gh_frame_jitter_bits_0031d020_word(draw),r=0x3c8efa35;float jitter,rad,base;memcpy(&jitter,&b,4);memcpy(&rad,&r,4);memcpy(&base,o->view.bytes+0x608,4);volatile float twice=jitter+jitter,delta=twice*rad,angle=base+delta;C(!memcmp(leaf->bytes+0x100,(const void*)&angle,4));}
+   else C(w(leaf->bytes+0x100)==w(o->view.bytes+0x608));
+   C(!memcmp(&oracle,&hitstate->random,sizeof(oracle)));r508_bridge_voice_flush(&voice);
+  }
+  C(voice.requests==requests+6&&!m->sound_borrowers);
+#endif
+  /* Original17B6E8 starts the actual dual-leaf90-frame angular operation.
+   * Init keeps positions/mount words/W, and does not sample MT. */
+  C(!gh_ol1b_close_0017b6e8(o,&frontier)&&w(o->view.bytes+0x2f4)==2&&o->view.bytes[0x600]==1);
+  gh_om_frame_state close={0};gh_om_frame_runtime closing=runtime;
+#ifdef GH_TEST_R508_PCM_TRANSPORT
+  closing.context=&voice;closing.origin_sound=r508_bridge_origin_sound;
+#endif
+  C(!gh_om_frame_bind_runtime(&close,&closing)&&!gh_om_frame_bind_environment(&close,&env));const gh_game_mt close_random=hitstate->random;
+  uint32_t original_position[2][4];for(unsigned n=0;n<2;n++)memcpy(original_position[n],m->parts[2*n].alias_d0,16);
+  for(unsigned tick=0;tick<8;tick++){
+   if(tick)C(!gh_om_frame_next_call(&close));C(!gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&close.complete&&o->view.bytes[0x2f5]==1&&(int16_t)(o->view.bytes[0x604]|o->view.bytes[0x605]<<8)==6-(int)tick&&!memcmp(&close_random,&hitstate->random,sizeof(close_random)));
+   for(unsigned n=0;n<2;n++){uint8_t*sub=o->view.bytes+(n?0x770:0x610);C(sub[3]==10&&!sub[0]&&!sub[1]&&!sub[2]&&w(sub+0x30)==0x42b40000&&w(sub+0x130)==0x3e4ccccd&&!w(sub+0x134)&&w(sub+0xa0)==0x3fb2b8c2&&!w(sub+0xa4)&&!w(sub+0xa8)&&w(sub+0x140)==0x40a00000&&w(sub+0x144)==0x40a00000&&w(sub+0x148)==0x40000000&&w(sub+0x14c)==0x3f000000&&w(sub+0x150)==0x40000000&&!w(sub+4)&&!w(sub+8)&&!w(sub+0x40)&&!memcmp(original_position[n],m->parts[2*n].alias_d0,16));}
+  }
+  {gh_ol1b_state *b=(gh_ol1b_state*)o->initialization;C(b->initialized_leaves==2);const float angle[3]={1.39626336f,0,0};
+   for(unsigned n=0;n<2;n++){uint8_t*sub=o->view.bytes+(n?0x770:0x610),saved[GH_OM_SUB_BYTES],angles[16];memcpy(saved,sub,sizeof(saved));memcpy(angles,m->parts[2*n].bytes+0x100,16);
+    C(b->leaves[n].part==m->parts+2*n&&b->leaves[n].stage==2);
+    C(gh_om_sub_init_rotation_001c6988(b->leaves+n,sub,GH_OM_SUB_BYTES,m,(int32_t)(2*(1-n)),90,angle,.2f,0,&frontier)==GH_ACTOR_MOTION_BUSY);
+    C(gh_om_sub_init_position_001c6898(b->leaves+n,sub,GH_OM_SUB_BYTES,m,(int32_t)(2*n),90,angle,.2f,0,&frontier)==GH_ACTOR_MOTION_BUSY);
+    sub[0xc]=1;C(gh_om_sub_apply_rotation(b->leaves+n,angle,0,1,&frontier)==GH_ACTOR_MOTION_UNSUPPORTED&&frontier==0x1c7310);sub[0xc]=0;
+    C(!memcmp(saved,sub,sizeof(saved))&&!memcmp(angles,m->parts[2*n].bytes+0x100,16)&&!memcmp(&close_random,&hitstate->random,sizeof(close_random)));
+   }
+  }
+  C(!gh_om_frame_next_call(&close));
+#ifdef GH_TEST_R508_PCM_TRANSPORT
+  C(!gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&close.complete&&o->view.bytes[0x2f5]==2&&o->view.bytes[0x604]==0xfe&&o->view.bytes[0x605]==0xff);
+  r508_bridge_voice_flush(&voice);C(!gh_om_frame_next_call(&close));
+  for(unsigned retry=0;retry<2;retry++)C(gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1c3fc0&&!close.complete&&o->view.bytes[0x604]==0xfe&&!memcmp(&close_random,&hitstate->random,sizeof(close_random)));
+#else
+  for(unsigned retry=0;retry<2;retry++)C(gh_om_frame_move(&close,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cb8a0&&!close.complete&&close.special_phase==2&&o->view.bytes[0x2f5]==2&&o->view.bytes[0x604]==0xff&&o->view.bytes[0x605]==0xff&&!memcmp(&close_random,&hitstate->random,sizeof(close_random)));
+#endif
+  C(!m->sound_borrowers);
  }
+#ifdef GH_TEST_R508_PCM_TRANSPORT
+ /* The original17B4CC completion cue is checked separately, without
+  * pretending the missing angular Move has completed. */
+ C(!r508_bridge_origin_sound(&voice,2,0x20,&frontier));r508_bridge_voice_flush(&voice);
+ r508_bridge_voice_close(&voice);
+#endif
  /* R508 loaded after a checkpoint with the drawbridge already down. */
  for(unsigned i=0;i<count;i++){
   gh_om_object *o=factory.objects+i;

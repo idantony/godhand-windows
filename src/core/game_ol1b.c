@@ -65,6 +65,15 @@ gh_scene_placement_status gh_ol1b_target_position_0017b568(gh_om303_state*s,floa
  float y;memcpy(&y,p+0x8d4,4);volatile float raised=y+4.1f;memcpy(p+0x8d4,(const void*)&raised,4);memcpy(out,p+0x8d0,12);*pc=0;return GH_PLACE_OK;
 }
 
+gh_scene_placement_status gh_ol1b_close_0017b6e8(gh_om_object *o,uint32_t *pc)
+{
+ if(!o||!pc||!o->registered||o->runtime_created||o->source.type!=0x41b||
+    !o->view.bytes||o->view.size!=0x8e0||!o->initialization||
+    gh_om_registered_model_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;
+ *pc=0;if(o->view.bytes[0x601]==1){o->view.bytes[0x600]=1;put(o->view.bytes+0x2f4,2);}
+ return GH_PLACE_OK;
+}
+
 gh_scene_placement_status gh_ol1b_close_fix_0017b718(gh_om_object *o,uint32_t *pc)
 {
  if(!o||!pc||!o->registered||o->runtime_created||o->source.type!=0x41b||

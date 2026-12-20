@@ -24,6 +24,11 @@ gh_actor_motion_status gh_om_sub_scroll_move_001c3f38(gh_om_sub_scroll_binding *
  * Nonzero guest mount words remain unsupported; R105 retains its typed mount adapter. */
 gh_actor_motion_status gh_om_sub_init_position_001c6898(gh_om_sub_binding *,uint8_t *,size_t,
  gh_actor_model *,int32_t,unsigned,const float[3],float,float,uint32_t *);
+/* Original angular-only Init1C6988 (flags2). Its numeric Move remains
+ * explicit at1C3FC0 until the angular coefficient/output service is restored. */
+gh_actor_motion_status gh_om_sub_init_rotation_001c6988(gh_om_sub_binding *,uint8_t *,size_t,
+ gh_actor_model *,int32_t,unsigned,const float[3],float,float,uint32_t *);
+gh_actor_motion_status gh_om_sub_apply_rotation(gh_om_sub_binding *,const float[3],int,int,uint32_t *);
 gh_actor_motion_status gh_om_sub_apply_translation(gh_om_sub_binding *,const float[3],int,int,uint32_t *);
 gh_actor_motion_status gh_om_sub_vibration_001c7d50(uint8_t *,size_t,int,int,float,float,float,uint32_t *);
 /* Raw original numeric record only; native actor/part references stay typed. */

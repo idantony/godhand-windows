@@ -56,6 +56,52 @@ static float asin_original(float x){
  else{uint32_t bitsroot;memcpy(&bitsroot,&root,4);float truncated=bits(bitsroot&0xfffff000u),correction=divide(sub(t,mul(truncated,truncated)),add(root,truncated));float v=sub(mul(add(root,root),divide(p,q)),sub(lo,add(correction,correction)));float w=sub(bits(0x3f490fdb),add(truncated,truncated));result=sub(bits(0x3f490fdb),sub(v,w));}
  return raw&0x80000000u?-result:result;
 }
+/* Actual15A590 ->15A040 ->15A3E8, bounded original small-angle arm.
+ * Share the same original sine/asin/atan kernels as native two-bone math. */
+static int roll_cosine_003a18f0(float x,float *out)
+{
+ uint32_t raw;memcpy(&raw,&x,4);raw&=0x7fffffffu;if(raw>0x3e999999u)return 0;
+ if(raw<0x32000000u){*out=1;return 1;}
+ float z=mul(x,x),r=bits(0xad47d74e);r=add(mul(z,r),bits(0x310f74f6));
+ r=add(mul(z,r),bits(0xb493f27c));r=add(mul(z,r),bits(0x37d00d01));
+ r=add(mul(z,r),bits(0xbab60b61));r=add(mul(z,r),bits(0x3d2aaaab));
+ r=mul(z,r);*out=sub(1,sub(mul(z,.5f),mul(z,r)));return 1;
+}
+gh_actor_motion_status gh_actor_roll_euler_0015a590(const float *angles,const float *delta,
+ float radius,const float *coeff,float *out,gh_static_transform_policy policy,uint32_t *frontier)
+{
+ if(!angles||!delta||!coeff||!out||!frontier)return GH_ACTOR_MOTION_ARGUMENT;*frontier=0;
+ if(policy!=GH_STATIC_BINARY32_REFERENCE||!isfinite(radius)||radius<=0)return GH_ACTOR_MOTION_UNSUPPORTED;
+ for(unsigned i=0;i<3;i++)if(!isfinite(angles[i])||!isfinite(delta[i]))return GH_ACTOR_MOTION_BOUNDS;
+ for(unsigned i=0;i<8;i++)if(!isfinite(coeff[i]))return GH_ACTOR_MOTION_BOUNDS;
+ fenv_t env;if(feholdexcept(&env))return GH_ACTOR_MOTION_UNSUPPORTED;if(fesetround(FE_TONEAREST)){(void)fesetenv(&env);return GH_ACTOR_MOTION_UNSUPPORTED;}
+ gh_actor_motion_status status=GH_ACTOR_MOTION_UNSUPPORTED;float si[3],co[3],q[4],result[3];
+ for(unsigned i=0;i<3;i++){float h=mul(angles[i],.5f);if(fabsf(h)>bits(0x3f490fd8)||!roll_cosine_003a18f0(h,co+i)){*frontier=0x3a18f0;goto done;}si[i]=fabsf(h)<bits(0x32000000)?h:sine_fast(h);}
+ q[0]=sub(mul(mul(si[0],co[1]),co[2]),mul(mul(co[0],si[1]),si[2]));
+ q[1]=add(mul(mul(co[0],co[2]),si[1]),mul(mul(si[0],si[2]),co[1]));
+ q[2]=sub(mul(mul(co[0],co[1]),si[2]),mul(mul(si[0],si[1]),co[2]));
+ q[3]=add(mul(mul(co[0],co[2]),co[1]),mul(mul(si[0],si[2]),si[1]));
+ float horizontal=sqrtf(add(mul(delta[0],delta[0]),mul(delta[2],delta[2]))),direction[4]={0,0,0,1};
+ if(horizontal>0){float inv=divide(1,horizontal);direction[0]=mul(delta[0],inv);direction[2]=mul(delta[2],inv);}
+ const float up[4]={0,1,0,1};float axis[4];cross(axis,direction,up);normalize(axis);
+ float half=mul(divide(-horizontal,radius),.5f),sinhalf,coshalf;
+ if(gh_id_sincos_reference(half,&sinhalf,&coshalf)){*frontier=0x1f7ef0;goto done;}
+ float old[4];memcpy(old,q,16);
+ q[0]=add(mul(add(sub(mul(axis[1],old[2]),mul(axis[2],old[1])),mul(axis[0],old[3])),sinhalf),mul(coshalf,old[0]));
+ q[1]=add(mul(add(sub(mul(axis[2],old[0]),mul(axis[0],old[2])),mul(axis[1],old[3])),sinhalf),mul(coshalf,old[1]));
+ q[2]=add(mul(add(sub(mul(axis[0],old[1]),mul(axis[1],old[0])),mul(axis[2],old[3])),sinhalf),mul(coshalf,old[2]));
+ q[3]=add(mul(add(add(mul(axis[0],old[0]),mul(axis[1],old[1])),mul(axis[2],old[2])),-sinhalf),mul(coshalf,old[3]));
+ const float xx=add(q[0],q[0]),yy=add(q[1],q[1]),zz=add(q[2],q[2]);
+ float pitch=-sub(mul(q[0],zz),mul(q[3],yy));if(pitch>1)pitch=1;if(pitch< -1)pitch=-1;
+ result[1]=asin_original(pitch);
+ if(!(result[1]<bits(0x3fc90fdb)&&result[1]>bits(0xbfc90fdb))){*frontier=0x15a520;goto done;}
+ result[0]=atan_original(add(mul(q[1],zz),mul(q[3],xx)),sub(1,add(mul(q[0],xx),mul(q[1],yy))),coeff);
+ result[2]=atan_original(add(mul(q[0],yy),mul(q[3],zz)),sub(1,add(mul(q[1],yy),mul(q[2],zz))),coeff);
+ for(unsigned i=0;i<3;i++)if(!isfinite(result[i])){*frontier=0x15a3e8;goto done;}
+ status=GH_ACTOR_MOTION_OK;
+ done:if(fesetenv(&env))return GH_ACTOR_MOTION_UNSUPPORTED;if(!status)memcpy(out,result,12);return status;
+}
+
 static gh_actor_motion_status rebuild_body(gh_actor_model*m,unsigned i,gh_static_transform_policy policy,uint32_t*f){
  if(!m||!f||i>=m->part_count||!m->parts[i].bytes||!m->parts[i].alias_d0)return GH_ACTOR_MOTION_ARGUMENT;
  uint8_t*p=m->parts[i].bytes;float angle[4],wrapped[4],scale[3],position[3],matrix[16];for(unsigned j=0;j<3;j++)angle[j]=add(rf(p+0x100+j*4),rf(p+0x130+j*4));angle[3]=1;memcpy(scale,p+0x110,12);memcpy(position,m->parts[i].alias_d0,12);

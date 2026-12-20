@@ -49,8 +49,10 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t en)
   C(!gh_om3b0_registered_owner(&s->common.model,NULL));gh_om_frame_state rejected={0};C(gh_om_frame_move(&rejected,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&pc)!=GH_OBJSTEP_OK);
   if(!bad)o->resource.source.generation--;put(o->view.bytes+0x214,vt);s->stage=stage;o->source.type=kind;
  }
+ /* This constructor fixture deliberately omits runtime rate and collision
+  * tables. The physics fixture supplies both and checks integrated motion. */
  gh_om_frame_state frame={0};
- for(unsigned retry=0;retry<3;retry++)C(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x1b27a8&&!frame.complete&&!memcmp(&mt,&hit->random,sizeof(mt)));
+ for(unsigned retry=0;retry<3;retry++)C(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_ARGUMENT&&pc==0x1b27a8&&!frame.complete&&!memcmp(&mt,&hit->random,sizeof(mt)));
  /* Real room-exit death marks preserve the original destructor1B2520:
   * its sole child is1B6F38, whose ordered receiver sweep owns this sphere. */
  gh_audio_registry*registry;gh_se_mix mix;gh_se_voice_engine*voice;max_align_t output;
@@ -62,6 +64,6 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t en)
  gh_se_voice_destroy(voice);gh_audio_registry_destroy(registry);C(!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
  C(!gh_game_object_pool_release_001fdfa8(hit,&pc)&&!gh_collision_pairs_release(&pairs)&&!memcmp(&mt,&hit->random,sizeof(mt)));free(hit);gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);
- puts("PASS actualR505 row0 OM3B0 ctor/Init/receiver2.25/2retry/4owner-negative/originalMovefrontier/base-mode3/heap0/noMT");
+ puts("PASS actualR505 row0 OM3B0 ctor/Init/receiver2.25/2retry/4owner-negative/unbound-motion-retry/base-mode3/heap0/noMT");
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*disc;C(!gh_disc_open(argv[1],&disc));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);check(disc,elf,(size_t)n);free(elf);gh_disc_close(disc);return 0;}

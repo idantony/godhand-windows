@@ -16,6 +16,8 @@ gh_actor_motion_status gh_actor_quaternion_matrix_001478a8(const float quaternio
 gh_actor_motion_status gh_actor_part_extract_rebuild_00147c88(gh_actor_model *,unsigned,const float atan_coeff[8],gh_static_transform_policy,uint32_t *frontier);
 /* Pure original147C88 mode0 extraction; reuses the exact part helper kernel,
  * no actor/part mutation, finite atomic output and caller FEnv preserved. */
+/* Original quaternion rolling chain; bounded small Euler halves and finite displacement. */
+gh_actor_motion_status gh_actor_roll_euler_0015a590(const float angles[3],const float displacement[3],float radius,const float atan_coeff[8],float output[3],gh_static_transform_policy,uint32_t *frontier);
 /* Same original148160 columnlength kernel; zero scales remain zero. */
 gh_actor_motion_status gh_actor_matrix_extract_scale_00148160(const float matrix[16],float out_xyz[3],gh_static_transform_policy,uint32_t *frontier);
 
