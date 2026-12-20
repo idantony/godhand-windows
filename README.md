@@ -9,11 +9,12 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**An assisted Windows test reached Stage 3 loading (R300).**
-The game followed the results, save and map transitions into R300 and ran
-its initial room setup. The test skipped objectives, fights and cutscenes.
-Stage 3 player control and an ordinary Stage 2 clear remain unverified.
-[What ran and what was skipped](docs/PROGRESS.md#stage3-loading)
+**Stage 3 now runs its first room with enemies and objects in an assisted Windows test.**
+After the Stage 2 results and map transitions, R300 ran 1,442 consecutive
+game updates. A direct room test ran 898 updates. Both used private test
+controls without graphics presentation. The unassisted New Game record
+remains the R103 twin fight.
+[Routes, assists and remaining work](docs/PROGRESS.md#stage3-updates)
 
 **Stage 2 development tests reached the R204 bomb fight and R205 loading.**
 One assisted run played the R204 introduction and lit the bombs. Another
@@ -639,10 +640,11 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**Windows 辅助测试已到第三关首个房间 R300 的加载阶段。**
-游戏经结算、存档和地图切换进入 R300，执行了房间预初始化。测试跳过了部分目标、
-战斗和剧情。第二关正常通关和第三关可操作性仍待验证。
-[各条路线的实测范围和跳过项](docs/PROGRESS.md#stage3-loading)
+**Windows 辅助测试已能在第三关首个房间 R300 带敌人和物件连续运行。**
+经第二关结算和地图切换进入 R300 后，游戏逻辑连续更新了 1,442 帧。直接跳房复测
+连续更新了 898 帧。两次均使用开发辅助，未显示游戏画面。无辅助新游戏的最远
+实测位置仍是 R103 双人战。
+[测试路线、辅助方式和待验证内容](docs/PROGRESS.md#stage3-updates)
 
 **第二关的开发测试已到 R204 炸弹战和 R205 加载阶段。**
 一条辅助路线播放了 R204 开场并点燃炸弹。另一条跳过这场战斗和 R201 的机械装置，

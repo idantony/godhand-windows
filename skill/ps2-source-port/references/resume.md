@@ -1,5 +1,21 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 3 room updates, 2026-12-21
+
+* Source 7aac483d passed 447 standard and 20 optional tests and eleven
+  Windows builds. The private assisted CPU route runs R300 with the original
+  initial enemy and object placement for 1,442 consecutive updates after
+  the results chain. Direct travel runs 898 updates in R300 and 914 in R206.
+  R304 and R305 both reach scenario init. Ordinary New Game remains at R103.
+* Test the locked R300 exit with zero, one and surplus keys. REL0CE8 clears
+  the entire positive balance before SeCall. REL0D48 resets JMP1 after
+  confirmation and before setting bit 0x800000. Validate message layout,
+  selection of bank 2 program 0x14 and the actual destination independently.
+  A callback return alone cannot establish travel.
+* Set RoomSave free[0] to seven on a separate developer branch to exercise
+  the rooftop checkpoint at REL12DC. Keep unmodified defeat counting as a
+  separate check. Track direct room placement issues by object and row.
+
 ## Results to the next stage, 2026-12-21
 
 * Source 9e745d56 passed 446 standard and 20 optional tests plus eleven

@@ -2,6 +2,85 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T19:47:33.182720+00:00",
+    "full_verification_source": "7aac483d75a2fe3ad2129b9795cee438a8a1ff2f",
+    "native_tests_passed": 447,
+    "native_steps_passed": 1340,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 467,
+    "native_modules_prepared": 398,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Separate assisted Windows CPU runs without presentation. Unassisted New Game remains at the R103 twin fight.",
+    "assisted_room_updates": {
+      "source": "7aac483d",
+      "assisted": true,
+      "state": 4,
+      "initial_enemies": true,
+      "initial_objects": true,
+      "graphics_presented": false,
+      "skipped": [
+        "Objectives and encounters on the way to R300",
+        "Selected room tasks and event playback in Stage 2"
+      ],
+      "controls": [
+        "Last HP floor",
+        "Inventory grants",
+        "Position and room jumps",
+        "Reduced boss health",
+        "Fresh in-memory target placement page on direct routes"
+      ],
+      "runs": [
+        {
+          "room": "R300",
+          "via": [
+            "R202",
+            "R021",
+            "R002",
+            "R021",
+            "R003",
+            "R300"
+          ],
+          "first_tick": 13152,
+          "last_tick": 14593,
+          "updates": 1442
+        },
+        {
+          "room": "R300",
+          "via": [
+            "R101",
+            "R300"
+          ],
+          "first_tick": 896,
+          "last_tick": 1793,
+          "updates": 898
+        },
+        {
+          "room": "R206",
+          "via": [
+            "R101",
+            "R206"
+          ],
+          "first_tick": 880,
+          "last_tick": 1793,
+          "updates": 914
+        }
+      ]
+    },
+    "placement_only": {
+      "rooms": [
+        "R304",
+        "R305"
+      ],
+      "stopped_at": "0x002C3440",
+      "stage": 30
+    }
+  },
+  "milestone_9e745d56": {
+    "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T18:53:23.841308+00:00",
     "full_verification_source": "9e745d56132059cdca6752b48e8fe1633fa925ed",
     "native_tests_passed": 446,

@@ -5,6 +5,34 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage3-updates"></a>
+## Live room updates in Stage 3 / 第三关房间持续运行
+
+Source `7aac483d` passed 447 standard and 20 optional tests. All eleven
+Windows targets built. Separate Windows CPU runs used private diagnostic
+overlays on the same game code. Each interval below contains consecutive
+state 4 ticks with no reported stop. All three ran to the prescribed limit.
+
+| Arrival | Room | Inclusive ticks | Updates |
+| --- | --- | --- | ---: |
+| Stage 2 results, save, results and map | R300 | 13152–14593 | 1,442 |
+| Direct jump from the R101 test capture | R300 | 896–1793 | 898 |
+| Direct jump from the R101 test capture | R206 | 880–1793 | 914 |
+
+The long route supplied inventory, protected the last HP, reduced boss HP,
+moved the player and skipped objectives, room tasks, encounters and selected
+event playback. The direct route reset the destination's placement page in
+memory. Both kept R300's initial enemy and object placement enabled. The
+room installed its door, roof and defeat-count tasks, and the EMAD actor
+played its room cue. Separate R304 and R305 runs completed placement and
+stopped at scenario initialization. The tests did not check presentation,
+ordinary combat completion or an unassisted route through Stage 2.
+
+第三关首间的两次测试均保留初始敌人和场景物件。长路线使用锁血、补给、
+降低首领血量、传送和跳过部分目标、战斗及剧情等辅助，短路线只在内存中重置
+目标房间的数据。R206 单独跑了 914 帧。R304 和 R305 已完成初始配置，停在
+场景脚本入口。以上记录只验证了逻辑运行，画面和无辅助通关仍待验证。
+
 <a id="stage3-loading"></a>
 ## First Stage 3 load / 首次进入第三关加载流程
 

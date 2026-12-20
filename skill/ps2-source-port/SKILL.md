@@ -717,6 +717,22 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+* For direct travel, dispatch through the existing room request and the
+  destination's authored spawn. After room selection and before placement,
+  verify the target handle, owner and extent. Reset only the target's volatile
+  page on an isolated fresh-entry run. A reused page can import prior enemy
+  health and hide the real failing row. Preserve restored-save runs separately.
+* Pair the direct run with an assisted in-order run of the same binary. Check
+  the first failing operation, placement index, kind and number created.
+  A matching program counter alone can hide two different failures. Keep
+  independent switches for enemies, objects and script triggers. Retain the
+  full-placement controls when reporting a room as running.
+* With per-tick JSON logs, run `scripts/check-room-window.py LOG --room 0x300
+  --last 14593 --minimum 1442 --via 0x21 0x2 0x21 0x3 0x300` or adapt
+  the tag, route and state to the title. Pin the intended terminal tick
+  before launching. The check rejects gaps, repeats, stops and truncated runs.
+  Check process cleanup and presentation separately.
+
 * Branch a deterministic replay at the last useful room boundary. Keep
   independent controls for damage floor, scripted positioning, inventory,
   encounter setup and event playback. Run an ordinary damage/death control
