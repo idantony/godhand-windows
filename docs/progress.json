@@ -2,6 +2,157 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T22:05:15.324967+00:00",
+    "full_verification_source": "8625d4d70b82f3cd028901baff01fc46f55d7ea4",
+    "native_tests_passed": 454,
+    "native_steps_passed": 1356,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 474,
+    "native_modules_prepared": 400,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Assisted CPU runs without presentation. Unassisted New Game remains at the R103 twin fight.",
+    "assisted_handoffs": {
+      "source": "8625d4d7",
+      "assisted": true,
+      "graphics_presented": false,
+      "via": [
+        "R101",
+        "R300",
+        "R303",
+        "R304",
+        "R305",
+        "R302",
+        "R021",
+        "R002",
+        "R021",
+        "R004",
+        "R400",
+        "R402",
+        "R408"
+      ],
+      "controls": [
+        "Travel to R300 from R101",
+        "Fresh in-memory destination pages, health floor, keys, door callbacks and confirmations",
+        "R302 boss movement held and defeat marked",
+        "R400, R402 and R408 enemy placements marked defeated"
+      ],
+      "skipped": [
+        "R303 intro",
+        "R302 intro and victory events",
+        "EV15, EV16 and EV40",
+        "Ordinary encounter objectives"
+      ],
+      "states_before_final_room": [
+        3,
+        4,
+        5
+      ],
+      "preload_state_2": [
+        "R002"
+      ],
+      "completed_room_updates": [
+        103,
+        376,
+        376,
+        382,
+        376,
+        64,
+        227,
+        2,
+        189,
+        2,
+        367,
+        360
+      ],
+      "loading_stop": {
+        "room": "R408",
+        "state": 3,
+        "first_tick": 3945,
+        "tick": 3956,
+        "frontier": "0x002C3440",
+        "object_placements": 16
+      }
+    },
+    "assisted_room_updates": {
+      "source": "8625d4d7",
+      "assisted": true,
+      "graphics_presented": false,
+      "state": 4,
+      "runs": [
+        {
+          "room": "R021",
+          "via": [
+            "R101",
+            "R300",
+            "R303",
+            "R304",
+            "R305",
+            "R302",
+            "R021"
+          ],
+          "first_tick": 2677,
+          "last_tick": 5893,
+          "updates": 3217
+        },
+        {
+          "room": "R400",
+          "via": [
+            "R101",
+            "R400"
+          ],
+          "first_tick": 857,
+          "last_tick": 2893,
+          "updates": 2037
+        },
+        {
+          "room": "R402",
+          "via": [
+            "R101",
+            "R402"
+          ],
+          "first_tick": 856,
+          "last_tick": 1693,
+          "updates": 838
+        },
+        {
+          "room": "R402",
+          "via": [
+            "R101",
+            "R300",
+            "R303",
+            "R304",
+            "R305",
+            "R302",
+            "R021",
+            "R002",
+            "R021",
+            "R004",
+            "R400",
+            "R402"
+          ],
+          "first_tick": 3567,
+          "last_tick": 3893,
+          "updates": 327
+        },
+        {
+          "room": "R404",
+          "via": [
+            "R101",
+            "R404"
+          ],
+          "first_tick": 882,
+          "last_tick": 1793,
+          "updates": 912
+        }
+      ]
+    }
+  },
+  "milestone_b898f707": {
+    "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T20:55:50.942802+00:00",
     "full_verification_source": "b898f707ddc1fd2d01959f7353d972bf6dcdaa8a",
     "native_tests_passed": 449,

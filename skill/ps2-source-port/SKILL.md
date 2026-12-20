@@ -717,6 +717,21 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+* For a large encounter, mark only the chosen placement rows defeated in
+  a private in-memory page after binding. Record the room, row count and
+  mask. Distinguish placement index from enemy stamp. Keep a second run
+  with no mask. Never write the modified page to a player's save file.
+* Stop sending confirmations as soon as the menu accepts them. A later
+  button edge can hit a different room when asynchronous loads finish.
+  In a route with a preload phase, pass `--preload-room ID` to
+  `check-room-window.py` with `--loading-stop`. Only the named rooms must
+  follow 2/3/4/5. All other completed legs still require 3/4/5.
+* Check embedded resource ranges before freeing the containing pack.
+  Track the owning manager and generation across actor creation, deferred
+  audio and effect release. A fresh actor may still borrow the previous
+  pack during room teardown. Run each pending-operation variant with a
+  fresh owner, then run the entire test in one process.
+
 * Keep a fast route and a control route on the same revision. For combat,
   exercise a movement or impact with an HP floor, then remove the floor for
   the death and cleanup test. For transitions, first hold just the selected

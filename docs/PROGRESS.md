@@ -5,6 +5,47 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage4-approach"></a>
+## Stage 3 results and the factory approach / 第三关结算与第四关入口
+
+Source `8625d4d7` passed 454 standard and 20 optional tests across
+400 native modules. All eleven Windows targets built. These were Windows
+CPU replays with private controls and no graphics presentation.
+
+| Route / 路线 | Verified result / 验证结果 |
+| --- | --- |
+| R300 → R303 → R304 → R305 → R302 → R021 | 3,217 consecutive updates in results / 结算连续更新 3,217 帧 |
+| Same route, then / 续接 R002 → R021 → R004 → R400 → R402 → R408 | R400 × 367, R402 × 360, R408 loading / 加载 3,945–3,956 |
+| R402 → R408 | R402 × 361, same loading stop / 同一加载停点 |
+| Direct / 直达 R400, R402, R404 | 2,037 / 838 / 912 updates respectively / 分别连续更新 |
+
+The long route traveled from R101 to R300, reset destination placement
+pages in memory, protected player HP and supplied keys. It invoked gate
+and door actions with scripted confirmations. R303 skipped the intro.
+R302 kept the boss registered, held its movement, marked the boss dead
+and treated the two events as seen. The next two interludes and R400
+intro were skipped. The test marked the R400, R402 and R408 enemy rows
+defeated. R408 loaded its 16 object placements and stopped at room init
+`002C3440`. No normal boss victory or persistent save was verified.
+
+The direct R404 run kept its enemies and ambient effects. Its press
+tests also exercised impact particles, sound and recovery. With R302
+boss movement enabled and the intro skipped, the first hit reached
+the player damage routine at `0012C0F8`. Playing the intro instead
+reached an unfinished effect at `002FACA8`. R400 still needs EV40
+and enemy 210. R402 and R408 still need their 20A groups.
+
+长路线从 R101 跳到 R300，在内存中重置目标房间的布置，保护玩家生命值，
+提供钥匙，调用门的原始回调并输入确认。R303 跳过开场。R302 保留 Boss
+实体，暂停其移动，再设置死亡与两段剧情已看标记。随后跳过两段过场和
+R400 开场，将 R400、R402 和 R408 的敌人标为已击败。R408 已处理全部
+16 个物件，停在房间初始化 `002C3440`。尚未验证正常击败 Boss 和存档衔接。
+
+直接进入 R404 时保留了敌人和环境特效。独立测试还覆盖压力机撞击、粒子、
+声音和复位。R302 跳过开场、开启 Boss 行动后，第一次命中到达玩家受击逻辑
+`0012C0F8`。正常播放开场则停在特效 `002FACA8`。R400 的 EV40 和 210
+敌人，以及 R402 和 R408 的 20A 敌人仍待接入。
+
 <a id="stage3-doors"></a>
 ## Four Stage 3 doors / 第三关连续通过四道门
 

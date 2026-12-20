@@ -1,5 +1,20 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 4 approach, 2026-12-21
+
+* Source 8625d4d7. Assisted route R101 → R300 → R303 → R304 → R305 →
+  R302 → R021 → R002 → R021 → R004 → R400 → R402 → R408. The initial
+  trip to R300 used developer travel. R002 alone had state 2 before
+  loading. Expect state 3 at tick 3945 in R408 and PC 002C3440 at 3956.
+  Marking the last three enemy groups defeated only proves handoffs.
+  Keep the fresh placement page, intro skips, boss movement hold,
+  defeat flags and supplied keys confined to private tests.
+* Replay R404 separately with enemies and all five presses for 912
+  updates. R302 without the intro suppression stops on ESP08. With only
+  the intro marked seen, PL00 receives a pending hit with damage 69 and Give 55.
+  The player damage step at 0012C0F8 is still open. Keep R103 twins
+  as the last unassisted New Game result.
+
 ## Stage 3 door transitions, 2026-12-21
 
 * Source b898f707 passed 449 standard and 20 optional tests and all eleven
