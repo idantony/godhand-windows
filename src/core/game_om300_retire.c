@@ -44,7 +44,7 @@ static uint32_t om_kind(const gh_om_object *actor)
 static int r101_currency_item(const gh_om_object *actor)
 {
  const unsigned kind=om_kind(actor);
- if(!actor->runtime_created)return kind>=0x3d3&&kind<=0x3d5;
+ if(!actor->runtime_created)return (kind>=0x3d3&&kind<=0x3d5)||(kind==0x3da&&actor->initialization&&actor->initialization->bindings&&gh_om_placed_item_class(actor,actor->initialization->bindings->work->room));
  const gh_om_init_state *init=actor->initialization;
  return init&&init->bindings&&init->bindings->work&&
      gh_om_currency_item(actor,init->bindings->work->room);
@@ -103,7 +103,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x35a)return 0x427e60;
  if(om_kind(actor)==0x35e)return 0x428160;
  if(om_kind(actor)==0x35f)return 0x428228;
- if(actor->runtime_created&&om_kind(actor)==0x3da)return 0x429b88;
+ if(om_kind(actor)==0x3da)return 0x429b88;
  if(om_kind(actor)==0x40c)return 0x420ca0;
  if(om_kind(actor)==0x41c)return 0x421bb8;
  if(om_kind(actor)==0x357)return 0x427a58;
