@@ -673,7 +673,7 @@ static gh_scene_status room_results_init(void *context,uint32_t *frontier)
 }
 
 /* REL0BF8 counts stage HMS from the existing WorldTime+4 owner.
- * For the original R104 predecessor, bonus thresholds are REL2D4C. */
+ * The nine 0x54-byte award records at REL2CF8 are identical. */
 static void room_results_time_award(gh_game_services *s)
 {
  const uint32_t ticks=s->prepare.global_0061a994;
@@ -748,7 +748,7 @@ static gh_scene_status room_results_count_continue_or_npc(gh_game_services *s,ui
  const unsigned count_entry=npc?14:12;
  const unsigned award_entry=count_entry-1;
  const uint8_t *work=(const uint8_t *)s->b.work;
- if(work[0x5b7]!=1||(u32(work+0x1a0)&0x10000000u)){
+ if(!gh_game_stage_route(work[0x5b7])||(u32(work+0x1a0)&0x10000000u)){
   *frontier=npc?0x19a8:0x16b4;
   s->frontier_module_code=1;
   return GH_SCENE_UNSUPPORTED;
@@ -883,23 +883,25 @@ static gh_scene_status room_results_open_save(gh_game_services *s,uint32_t *fron
  const uint32_t unlocked=u32(s->b.save.bytes+0xa4);
  unsigned stage=1;
  while(stage<9&&((u32(work+0x59c)&0x80000u)||(unlocked&(1u<<stage))))++stage;
- /* REL1C40 takes the last contiguous cleared stage. REL1FB0 for 0200
-  * saves the authored stage jump, then points the card at the EV08 room. */
+ /* REL1C40 takes the last contiguous cleared stage. REL1FB0 reserves
+  * its destination's pose, then points the card at the interlude room. */
  *frontier=0x1fb0;s->frontier_module_code=1;
- if(stage!=2||!s->b.event_reserve||!s->b.children||!*s->b.children)return GH_SCENE_UNSUPPORTED;
- const uint16_t destination=0x200;
+ const gh_stage_route *route=gh_game_stage_route(stage-1);
+ if(!route||!route->intro_event||!s->b.event_reserve||!s->b.children||!*s->b.children)
+  return GH_SCENE_UNSUPPORTED;
+ const uint16_t destination=route->destination;
  gh_game_assets *assets=s->b.assets;
  *frontier=0x2008b8;s->frontier_module_code=0;
  if(gh_game_door_set_casino_jump_point_002008b8(&s->door,assets->room_jump.pointer,
      assets->room_jump_size,destination,0))return GH_SCENE_CALLEE;
- gh_event_reserve_work reserve={.flags=3,.mode=8,.destination_room=destination};
+ gh_event_reserve_work reserve={.flags=3,.mode=route->intro_event,.destination_room=destination};
  memcpy(reserve.position,s->door.backup,12);
  memcpy(&reserve.yaw,s->door.backup+12,4);
  *s->b.event_reserve=reserve;
- s->door.backup[16]=3;
+ s->door.backup[16]=route->interlude_room;
  s->door.backup[17]=0;
  const gh_save_map_bindings map={.work=s->b.work,.player=&s->title_player,
-  .map_room=destination,.target_room=3};
+  .map_room=destination,.target_room=route->interlude_room};
  int started=0;
  *frontier=0x160020;
  if(gh_game_children_save_map_open_variant_00160020(*s->b.children,&map,1,&started,frontier))
@@ -956,7 +958,7 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
   room_results_slide_heading(s,1);
  }else if(s->results_state==1){
   const uint8_t *work=(const uint8_t *)s->b.work;
-  if(work[0x5b7]!=1){
+  if(!gh_game_stage_route(work[0x5b7])){
    *frontier=0x0cec;s->frontier_module_code=1;return GH_SCENE_UNSUPPORTED;
   }
   switch(s->results_phase){
@@ -992,7 +994,7 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
   const uint8_t *work=(const uint8_t *)s->b.work;
   uint8_t *save=s->b.save.bytes;
   /* REL06A4 resets per-stage data before releasing the results ID Base.
-   * REL1D10 then records cumulative stage 1 via original 1FBF90. */
+   * REL1D10 then records the cumulative clear mask via 1FBF90. */
   if(!s->results_phase){
    if(gh_game_stage_clear_002bf8c8(&s->prepare,s->b.save,s->b.work->room)){
     *frontier=0x2bf8c8;return GH_SCENE_UNSUPPORTED;
@@ -1003,16 +1005,17 @@ static gh_scene_status room_results_move(void *context,uint32_t *frontier)
   }
   const gh_scene_status status=room_results_release(s,frontier);
   if(status)return status;
-  if(work[0x5b7]!=1){
+  const unsigned cleared=work[0x5b7];
+  const gh_stage_route *route=gh_game_stage_route(cleared);
+  if(!route||!route->outro_event){
    *frontier=0x1d10;s->frontier_module_code=1;return GH_SCENE_UNSUPPORTED;
   }
-  /* 1FBF90 includes bits 0 and 1 when recording stage 1. */
-  w32(save+0xa4,3);
-  /* REL1D78 clears Event+38, reserves EV07 and asks cScenario for R002.
+  w32(save+0xa4,gh_game_stage_clear_mask_001fbf90(cleared));
+  /* REL1D78..1EAC reserve the selected outro and request R002.
    * REL2A68 reads bit 3, clear in the newly authored flags, so force is 1. */
   *frontier=0x1d78;
   if(!s->b.event_reserve||!s->b.begin_event_room_jump)return GH_SCENE_UNSUPPORTED;
-  *s->b.event_reserve=(gh_event_reserve_work){.flags=3,.mode=7,.destination_room=0x21};
+  *s->b.event_reserve=(gh_event_reserve_work){.flags=3,.mode=route->outro_event,.destination_room=0x21};
   if(s->b.work->room!=2){
    const float zero[3]={0};
    *frontier=0x2c4548;
@@ -7811,7 +7814,7 @@ const char *gh_game_services_frontier_module(const gh_game_services*s)
 {
  if(!s)return NULL;
  switch(s->frontier_module_code){
- case 1:return "r020.rel";
+ case 1:return s->b.work&&s->b.work->room==0x21?"r021.rel":"r020.rel";
  case 2:return "r100.rel";
  case 3:return "r003.rel";
  case 4:return "r105.rel";

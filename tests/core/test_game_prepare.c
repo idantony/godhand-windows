@@ -4,6 +4,17 @@
 #include <string.h>
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 int main(void){
+ const uint16_t targets[]={0,0x200,0x300,0x400,0x500,0x600,0x700,0x802,0x806};
+ const uint8_t intro[]={0,8,0x12,0x16,0x20,0x24,0x28,0,0};
+ const uint8_t outro[]={0,7,0x11,0x15,0x19,0x23,0x27,0,0};
+ const uint8_t intermediate[]={0,3,3,4,8,4,4,0,0};
+ CHECK(!gh_game_stage_route(0)&&!gh_game_stage_route(9));
+ for(unsigned stage=1;stage<=8;stage++){
+  const gh_stage_route *route=gh_game_stage_route(stage);
+  CHECK(route&&route->destination==targets[stage]&&route->intro_event==intro[stage]&&
+        route->outro_event==outro[stage]&&route->interlude_room==intermediate[stage]);
+  CHECK(gh_game_stage_clear_mask_001fbf90(stage)==((1u<<(stage+1))-1u));
+ }
  gh_game_prepare *s=malloc(sizeof(*s));uint8_t bytes[GH_CORE_SAVE_BYTES],expected[GH_CORE_SAVE_BYTES],state;
  gh_core_save_view save={bytes,sizeof(bytes)};CHECK(s);
  for(unsigned mode=0;mode<2;mode++){

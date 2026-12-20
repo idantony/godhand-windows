@@ -10,6 +10,23 @@ void gh_room_save_system_init_002beb80(gh_game_prepare *storage)
  memset(storage->fields+8,0,0x1650);
  memset(storage->fields,0,4);
 }
+const gh_stage_route *gh_game_stage_route(unsigned cleared)
+{
+ static const gh_stage_route routes[]={
+  {0x200,7,8,3},{0x300,0x11,0x12,3},{0x400,0x15,0x16,4},
+  {0x500,0x19,0x20,8},{0x600,0x23,0x24,4},{0x700,0x27,0x28,4},
+  /* The last two destinations use different results paths. */
+  {0x802,0,0,0},{0x806,0,0,0}
+ };
+ return cleared&&cleared<=sizeof(routes)/sizeof(routes[0])?routes+cleared-1:NULL;
+}
+
+uint32_t gh_game_stage_clear_mask_001fbf90(unsigned cleared)
+{
+ /* SetClearStage accumulates bits zero through the given index. */
+ return cleared>=31?UINT32_MAX:(UINT32_C(2)<<cleared)-1;
+}
+
 gh_init_status gh_game_stage_clear_002bf8c8(gh_game_prepare *s,gh_core_save_view save,int16_t room){
  if(!s||(!save.bytes&&save.size)||(save.bytes&&save.size<GH_CORE_SAVE_BYTES))return GH_INIT_ARGUMENT;
  /* Original CoreSave1F9B10, in original call order. */

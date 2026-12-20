@@ -1,6 +1,7 @@
 /* Native readable recovery of1612C8/15FD98 and their9vtable-derivedmethods.
  * Exactmapping and unchangedbytes:game-children-evidence.json. */
 #include "game_cockpit.h"
+#include "game_prepare.h"
 #include "game_subscreen_save.h"
 #include "id_jobs.h"
 #include <stdlib.h>
@@ -342,8 +343,8 @@ static unsigned save_map_stage(uint32_t mask)
 
 static uint16_t save_map_next_room(unsigned stage)
 {
-    static const uint16_t target[]={0,0x200,0x300,0x400,0x500,0x600,0x700,0x802,0x806};
-    return target[stage];
+    const gh_stage_route *route=gh_game_stage_route(stage);
+    return route?route->destination:0;
 }
 
 /* 163C58 draws both halves of the highlighted route before IDBase Trans. */
