@@ -612,7 +612,7 @@ static void check_registered_card_triangle(gh_disc *disc,gh_enemy_actor *enemy,g
      if(stride&&rank==1)C(draw==(pickup?1735039578u:3352957812u)&&hp==310);
      if(recoil)C(hp==(active?250:298)&&word(a+0x17ac)==initial&&word(a+0x17b4)==12&&
        (active||draw==3662084139u));
-     C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(15u<<(draw&1u))*(amplified?3u:1u)&&
+     C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(12u<<(draw&1u))*(amplified?3u:1u)&&
        !memcmp(&expected,&init->random,sizeof(before)));
      hit.phase=9;status=gh_enemy202_impact_00271810(&hit,enemy,player,&pc);
      if(status)fprintf(stderr,"CARD_IMPACT row%X trial%u pc%X phase%u\n",row,trial,pc,hit.phase);

@@ -82,7 +82,7 @@ static void check_card_exhaustion(gh_disc *disc,gh_enemy_actor *enemy,gh_title_p
      word(a+0x16e8)==(trial?100:105)&&!memcmp(&start,&init->random,sizeof(start))&&!word(init->heat+4));
    gh_game_mt expected=start;
    C(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==186199681u);
-   C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==30&&!memcmp(&expected,&init->random,sizeof(expected)));
+   C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==24&&!memcmp(&expected,&init->random,sizeof(expected)));
    for(unsigned j=0;j<3;j++)C(!gh_game_mt_next_0030f348(&expected,&draw));
    hit.phase=9;
    C(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&hit.impact.bank==0x58&&

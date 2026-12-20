@@ -94,7 +94,7 @@ static int balcony_heat_kick(gh_enemy_actor *enemy,gh_title_player_view *player,
     (word(p+0x548)>>16)==(finish?0:hp-24)&&word(p+0x17b4)==12&&word(p+0x16e8)==pressure+20&&
     !memcmp(&expected,&init->random,sizeof(expected)));
  CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
-    word(p+0x5b4)==(stun||landed?0:15u<<(draw&1))&&!memcmp(&expected,&init->random,sizeof(expected)));
+    word(p+0x5b4)==(stun||landed?0:12u<<(draw&1))&&!memcmp(&expected,&init->random,sizeof(expected)));
  hit.phase=9;
  for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
  CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&

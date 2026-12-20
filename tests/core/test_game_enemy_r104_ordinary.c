@@ -278,7 +278,7 @@ static void check_second_contact(uint32_t power,unsigned parity,unsigned hp,int 
     CHECK(!memcmp(before,f->actor,sizeof(before)) && !memcmp(heat,f->init.heat,24));
     CHECK(!memcmp(&mt,&f->init.random,sizeof(mt)));
     CHECK(!gh_enemy202_hit_stun_0028ed28(&f->enemy,&frontier));
-    CHECK(word(f->actor+0x5b4)==10 && !memcmp(&mt,&f->init.random,sizeof(mt)));
+    CHECK(word(f->actor+0x5b4)==5 && !memcmp(&mt,&f->init.random,sizeof(mt)));
     f->enemy.entry.object.view.alias_f0=f->actor+0xb0;put(f->actor+0xbc,0x3f800000);
     put(f->enemy.hitareas.units[0].bytes+0x20,0x3f800000);
     call.phase=9;

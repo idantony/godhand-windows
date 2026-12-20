@@ -82,7 +82,7 @@ static int check_registered_em27_triangle(const gh_enemy_actor_bindings *binding
    word(e+0x2f4)==0x101&&e[0x17bf]==1&&word(init->heat+4)==0x40000000u&&!memcmp(&expected,&init->random,sizeof(expected)));
   const uint32_t heat_gain=word(init->heat+4);CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&
    death_half(e+0x54a)==310&&word(init->heat+4)==heat_gain&&!memcmp(&expected,&init->random,sizeof(expected)));
-  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=15u<<(draw&1u);
+  CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=12u<<(draw&1u);
   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==stun&&word(e+0x5b8)==0x42b40000u&&!memcmp(&expected,&init->random,sizeof(expected)));
   for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));call.phase=9;
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&call.impact.bank==0x58&&call.impact.index==0x10&&

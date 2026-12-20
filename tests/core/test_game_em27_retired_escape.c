@@ -1024,6 +1024,19 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  size_t elfBytes=(size_t)gh_disc_boot_elf_size(disc);
  uint8_t*elf=malloc(elfBytes);
  C(elf&&!gh_disc_read_boot_elf(disc,0,elf,elfBytes));
+ /* Check every branch slot against SLUS-21503's first PT_LOAD,
+  * including dependencies not present in this room. */
+ C(elfBytes>=52&&word(elf+28)<=elfBytes-32);
+ const uint8_t *segment=elf+word(elf+28);
+ C(word(segment)==1&&word(segment+8)==0x100000u&&word(segment+16)>=0x33049cu&&
+   word(segment+4)<=elfBytes&&word(segment+16)<=elfBytes-word(segment+4));
+ const uint8_t *image=elf+word(segment+4);
+ for(unsigned i=0;i<123;i++){
+  const unsigned fixed=word(image+0x3300c0+i*4),variable=word(image+0x3302b0+i*4);
+  C(gh_enemy_stun_base_00208e08(i+0x204,0)==(fixed==0x208e38?8u:fixed==0x208e40?5u:fixed==0x208f30?10u:0u));
+  C(gh_enemy_stun_base_00208e08(i+0x204,1)==(variable==0x208e78?12u:variable==0x208e80?8u:variable==0x208e84?15u:0u));
+ }
+ C(gh_enemy_stun_base_00208e08(0x203,0)==10&&gh_enemy_stun_base_00208e08(0x27f,1)==15);
  uint64_t roomHash=hash(roomData,roomBytes),emHash=hash(emData,emBytes),coreHash=hash(coreData,coreBytes);
  gh_bundle roomBundle,coreBundle;
  C(!gh_bundle_open(roomData,roomBytes,&roomBundle)&&!gh_bundle_open(coreData,coreBytes,&coreBundle));

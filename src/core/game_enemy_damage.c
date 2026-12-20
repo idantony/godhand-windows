@@ -11340,6 +11340,27 @@ gh_actor_motion_status gh_enemy202_hit_rank_001fa280(
     return gh_enemy202_hit_rank_points_001fa280(enemy, thresholds, 4, frontier);
 }
 
+/* The two 123-entry tables at 4300C0 and 4302B0 split on the
+ * runtime dependency (+564), including TXE exchanges. The first
+ * supplies fixed Give07 points. The second supplies the base before
+ * 208E84 doubles it according to one MT bit. */
+unsigned gh_enemy_stun_base_00208e08(uint32_t dependency,int variable)
+{
+    switch(dependency){
+    case 0x227: case 0x228: case 0x229: case 0x22a: case 0x22b:
+    case 0x22c: case 0x22d: case 0x22e: case 0x22f:
+    case 0x23a: case 0x241: case 0x24a: case 0x24b: case 0x25a:
+        return variable?12u:8u;
+    case 0x204: case 0x209: case 0x21f: case 0x220: case 0x221:
+    case 0x222: case 0x223: case 0x244: case 0x24f: case 0x250:
+    case 0x251: case 0x252: case 0x256: case 0x25b: case 0x260:
+    case 0x264: case 0x265: case 0x26a: case 0x275: case 0x276:
+    case 0x278: case 0x279: case 0x27e:
+        return variable?8u:5u;
+    default:return variable?15u:10u;
+    }
+}
+
 gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint32_t *frontier) {
     if (!frontier) return GH_ACTOR_MOTION_ARGUMENT;
     *frontier = 0;
@@ -11415,12 +11436,14 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         r104_amplified_triangle_fall(enemy,p) || r103_first_wave_em00(enemy) || r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p))) &&
          !registered_default_amplified_post(enemy,p,effect) && !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
         return stop(frontier, 0x208f34);
-    unsigned increment = 10;
-    if (body_collateral || ceramic || triangle || standing || effect == 0x52 || grenade || heat_contact || shockwave || back_circle || om307) {
+    const int variable=body_collateral||ceramic||triangle||standing||effect==0x52||
+        grenade||heat_contact||shockwave||back_circle||om307;
+    unsigned increment=gh_enemy_stun_base_00208e08(word(p+0x564),variable);
+    if (variable) {
         uint32_t random;
         if (gh_game_mt_next_0030f348(&enemy->entry.b.init->random, &random))
             return stop(frontier, 0x31cfe0);
-        increment = 15u << (random & 1u);
+        increment <<= random & 1u;
     }
     /* 208F58 triples the selected stun increment for the same hit marker. */
     if (amplified) increment *= 3;
@@ -12134,7 +12157,7 @@ gh_actor_motion_status gh_enemy_devil_take_post_00208be0(gh_enemy202_hit_call *c
              * Give03 alone selects the separate 208E98 probability branch. */
             /* Give7 ->430004/208E08, dep220 ->430130/208E40 is
              * fixed5, before the common amplified multiplier; no MT. */
-            unsigned increment=transform_punch?5u:8u<<(draw&1u);
+            unsigned increment=gh_enemy_stun_base_00208e08(word(p+0x564),!transform_punch)<<(draw&1u);
             if(amplified)increment*=3;
             if(timer<=0){
                 const int32_t sum=(int32_t)(word(p+0x5b4)+increment);

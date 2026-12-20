@@ -73,7 +73,7 @@ static void check_rise_take(gh_enemy_actor *enemy,gh_title_player_view *player,
  C(!gh_enemy202_hit_0020a178(&hit,enemy,player,1,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
  put(p+0x5b4,0);
  C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
-   word(p+0x5b4)==(live?0:(15u<<(draw&1u))));
+   word(p+0x5b4)==(live?0:(12u<<(draw&1u))));
  hit.phase=9;
  for(unsigned axis=0;axis<3;axis++)C(!gh_game_mt_next_0030f348(&expected,&draw));
  C(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&hit.phase==10&&

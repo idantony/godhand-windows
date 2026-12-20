@@ -51,7 +51,7 @@ static int check_registered_em27_heat_square(gh_enemy_actor *enemy,gh_game_title
    word(e+0x17ac)==previous&&word(e+0x17b4)==power&&word(e+0x2f4)==1);
   const gh_game_mt after_take=init->random;
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!memcmp(&after_take,&init->random,sizeof(after_take)));
-  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==10&&
+  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==(ordinary?10u:8u)&&
    word(e+0x5b8)==0x42b40000u&&!memcmp(&after_take,&init->random,sizeof(after_take)));
   const gh_object_view resource=enemy->entry.resource;const gh_actor_motion_bindings motion=enemy->motion.motion.b;
   uint8_t published[0x64];memcpy(published,body->bytes,sizeof(published));

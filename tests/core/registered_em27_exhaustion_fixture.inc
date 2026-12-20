@@ -60,7 +60,7 @@ static int check_registered_heat_exhaustion(gh_enemy_actor *enemy,gh_game_title_
    death_half(e+0x54a)==hp-5&&word(e+0x17b4)==5&&word(e+0x17ac)==hp&&!word(init->heat+4)&&
    !memcmp(&take_expected,&init->random,sizeof(take_expected)));
   CHECK(!gh_enemy202_hit_0020a178(&call,enemy,&player->view,1,&pc)&&!memcmp(&take_expected,&init->random,sizeof(take_expected)));
-  gh_game_mt expected=take_expected;uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=15u<<(draw&1u);
+  gh_game_mt expected=take_expected;uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));const unsigned stun=(ordinary?15u:12u)<<(draw&1u);
   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(e+0x5b4)==stun&&!memcmp(&expected,&init->random,sizeof(expected)));
   for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));call.phase=9;
   CHECK(!gh_enemy202_impact_00271810(&call,enemy,&player->view,&pc)&&call.phase==10&&call.impact.bank==0x58&&

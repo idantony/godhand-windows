@@ -162,6 +162,7 @@ gh_actor_motion_status gh_enemy202_hit_rank_001fa280(
     gh_enemy_actor *, const uint8_t *thresholds, uint32_t *frontier);
 gh_actor_motion_status gh_enemy202_hit_rank_points_001fa280(
     gh_enemy_actor *, const uint8_t *thresholds, unsigned points, uint32_t *frontier);
+unsigned gh_enemy_stun_base_00208e08(uint32_t dependency,int variable);
 gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *, uint32_t *frontier);
 /* Position and stage the original unattached 306838 request. The effect
  * consumer owns allocation. A pending request keeps the three MT draws. */

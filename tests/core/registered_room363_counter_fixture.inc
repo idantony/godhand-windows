@@ -205,7 +205,7 @@ static int check_room363_swing_counter(gh_enemy_actor *enemy,gh_game_title_playe
   CHECK(!gh_enemy_em27_critical_post(m->b.model));
   m->original_call.candidate_offset--;
   CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
-  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(45u<<(draw&1u))&&
+  CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(a+0x5b4)==(36u<<(draw&1u))&&
     !memcmp(&expected,&init->random,sizeof(expected)));
   for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   hit.phase=9;

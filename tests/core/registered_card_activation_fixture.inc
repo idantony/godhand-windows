@@ -76,7 +76,7 @@ static void check_card_activation(gh_disc *disc,gh_enemy_actor *enemy,gh_title_p
    C(!gh_game_mt_next_0030f348(&expected,&draw)&&draw==2375893700u);
    /* The draw at 208E84 precedes 208F44's positive-timer branch.
     * A running stun keeps both the original timer and its accumulator. */
-   C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==(stun?0:critical?45:15)&&
+   C(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==(stun?0:critical?36:12)&&
      word(p+0x17cc)==(stun?0x42ac0000u:0)&&!memcmp(&expected,&init->random,sizeof(expected)));
    for(unsigned j=0;j<3;j++)C(!gh_game_mt_next_0030f348(&expected,&draw));
    hit.phase=9;
