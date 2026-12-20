@@ -36,8 +36,8 @@ static const room_module_profile profiles[]={
   {0x7e,0xf6,0xf1,0xdc,0xf6,0x9e,0x10,0xc8,0x8f,0xa8,0xe0,0x36,0xfa,0x70,0x09,0x4e,0x18,0x1a,0x05,0x1b,0xa0,0xc3,0x64,0xe4,0xc1,0xba,0x32,0xe0,0x22,0x16,0xb1,0x95}},
  {0x105,"dll/debugoptimize/r105.rel",12628,0x1a8,0x398,0,
   {0x96,0xfe,0xb0,0x23,0x8a,0xce,0x6b,0x3f,0xfb,0x53,0x9a,0x76,0xf7,0xce,0x53,0x3f,0xdd,0xf6,0x78,0x70,0x1c,0xf1,0x0c,0xef,0x41,0x3a,0xc0,0x3e,0xeb,0x19,0x10,0x37}},
- /* Original stage2 modules with empty constructor lists; active exports
-  * stay unresolved. R206 has a real constructor and is deliberately omitted. */
+ /* Original stage2 profiles; active exports stay unresolved. R206
+  * publishes its recovered nonempty static initialization before binding. */
  {0x201,"dll/debugoptimize/r201.rel",20464,0x1a0,0x750,0,
   {0xab,0x2b,0xd6,0x56,0xb5,0xa1,0xc5,0x04,0x21,0xb8,0x58,0x2f,0xc9,0xcf,0x70,0x15,0x00,0x3a,0x33,0x10,0xdf,0xe8,0x6e,0xbf,0xc6,0xc1,0xf8,0x23,0xa2,0x31,0x6b,0x73}},
  {0x202,"dll/debugoptimize/r202.rel",4031,0x1e8,0x250,0,
@@ -48,6 +48,8 @@ static const room_module_profile profiles[]={
   {0xfe,0x02,0xa7,0x5e,0x41,0x3d,0xa3,0x16,0xab,0xfa,0xf3,0x71,0x35,0x95,0xb8,0x71,0x33,0x27,0x84,0x94,0xb6,0xfe,0x33,0x4e,0x32,0x8f,0xe2,0x91,0x78,0xa9,0x4d,0x83}},
  {0x205,"dll/debugoptimize/r205.rel",11527,0x1a0,0x2f8,0,
   {0x9c,0xe4,0x3b,0x65,0xec,0xec,0xa0,0x9c,0x9d,0x95,0xc1,0x4b,0x49,0xe3,0xb6,0x01,0x05,0xdb,0x97,0xd0,0x81,0x3b,0xb4,0xbd,0xd2,0x8b,0x9d,0x0e,0xe4,0x60,0x05,0x75}},
+ {0x206,"dll/debugoptimize/r206.rel",12632,0x1a0,0x778,0,
+  {0x96,0x4f,0x07,0x0b,0xcc,0xbe,0x10,0x25,0x7c,0xc9,0x90,0xde,0xaa,0xba,0x26,0xed,0x2c,0x77,0x3f,0x79,0x46,0xb3,0xb0,0x5e,0x2b,0x03,0x59,0x11,0xd0,0xc3,0x15,0xe0}},
  {0x207,"dll/debugoptimize/r207.rel",1720,0x1a0,0x1d0,0,
   {0xea,0x59,0x93,0x23,0x01,0x34,0x5e,0x48,0xad,0xd7,0xa3,0xef,0xf0,0x29,0xb7,0xd0,0xd0,0x13,0x8f,0xff,0x1a,0xbc,0x67,0x56,0x94,0x67,0x88,0x06,0x78,0xc6,0x53,0xc1}},
 };
@@ -75,6 +77,30 @@ static gh_room_module_status version(const uint8_t*b,size_t size,const room_modu
  if(alg)(void)close(alg,0);FreeLibrary(dll);if(st<0)return GH_ROOM_MODULE_PLATFORM;
  return memcmp(digest,profile->sha256,32)?GH_ROOM_MODULE_VERSION:GH_ROOM_MODULE_OK;
 }
+/* Original __main19D0 -> ctors1920, list1B04(count1) -> 18A8 -> 1818.
+ * The pinned source has no allocations/import calls in this constructor. */
+static gh_room_module_status r206_construct(gh_room_module *s)
+{
+ const uint8_t *b=s->input.allocation.pointer;
+ static const uint32_t words[2][4]={
+  {0xc1e26666,0x3dcccccd,0x420b3333,0x3f800000},
+  {0xc1133333,0x3dcccccd,0x41dfae14,0x3f800000}};
+ if(s->input.file_bytes!=12632||u32(b+0x18)!=0x1920||u32(b+0x1c)!=0x18c8||
+    u32(b+0x1b04)!=1||u32(b+0x1b08)!=0x18a8||u32(b+0x1b0c)||
+    u32(b+0x1b10)||u32(b+0x1b14)||u32(b+0x1c30))return GH_ROOM_MODULE_VERSION;
+ for(unsigned i=0;i<8;++i)if(u32(b+0x1c00+4*i))return GH_ROOM_MODULE_VERSION;
+ memcpy(s->r206_globals.vectors_1c00_1c10,words,sizeof(words));
+ s->r206_globals.constructor_calls=1;s->r206_globals.done=1;
+ return GH_ROOM_MODULE_OK;
+}
+
+const gh_room_r206_globals *gh_room_module_r206_globals(const gh_room_module *s)
+{
+ return s&&s->bound&&s->room==0x206&&s->input.allocation.pointer&&
+  s->input.file_bytes==12632&&s->r206_globals.done&&
+  s->r206_globals.constructor_calls==1?&s->r206_globals:NULL;
+}
+
 gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t room){
  size_t index;gh_disc_entry entry;gh_dvd_error de;gh_room_module_status e;
  if(!s||!s->input.dvd||!s->input.dvd->disc||!s->input.heap||!s->input.threads)return GH_ROOM_MODULE_ARGUMENT;
@@ -84,6 +110,7 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
   if(profiles[i].room==room){profile=profiles+i;break;}
  }
  if(!profile){s->frontier=0x2be708;return GH_ROOM_MODULE_UNSUPPORTED;}
+ memset(&s->r206_globals,0,sizeof(s->r206_globals));
  const char *path=profile->path;
  if(gh_disc_find(s->input.dvd->disc,path,&index)||gh_disc_entry_at(s->input.dvd->disc,index,&entry))return GH_ROOM_MODULE_DVD;
  s->input.file_bytes=(size_t)entry.size;s->room=room;
@@ -92,6 +119,9 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
  de=gh_dvd_check_wait_frame(s->input.dvd,s->input.job,s->input.threads);
  if(de){s->detail=de;s->frontier=0x201108;return GH_ROOM_MODULE_DVD;}
  e=version(s->input.allocation.pointer,s->input.file_bytes,profile);if(e){s->frontier=0x394dd8;return e;}
+ if(room==0x206){e=r206_construct(s);if(e){s->frontier=0x394dd8;return e;}}
+ /* R206 Main reloc368/369, symbols1231/1232, bind003C2A58+8/+C;
+  * +4 is unpatched zero. There is no R206 PreInit export. */
  /* Actual main SNR2 reloc300/301 patch record003C2774+8/+C using
   * u16 symbols1185/1186, not the symbol byte assumed by old inventory code.
   * +4 is unpatched zero. Empty constructor list at3D80 is proven by hash. */
@@ -107,5 +137,6 @@ gh_room_module_status gh_room_module_load_002be708(gh_room_module*s,uint16_t roo
 gh_room_module_status gh_room_module_release(gh_room_module*s){
  if(!s)return GH_ROOM_MODULE_ARGUMENT;
  gh_room_pack_status e=gh_game_room_pack_release(&s->input);if(e)return e==GH_PACK_BUSY?GH_ROOM_MODULE_BUSY:GH_ROOM_MODULE_DVD;
+ memset(&s->r206_globals,0,sizeof(s->r206_globals));
  s->bound=0;s->hook4=(gh_scene_hook){0};s->hook8=(gh_scene_hook){0};s->hook12=(gh_scene_hook){0};return GH_ROOM_MODULE_OK;
 }

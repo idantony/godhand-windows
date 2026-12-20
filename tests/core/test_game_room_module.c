@@ -6,6 +6,7 @@
 #include "game_objects.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 
@@ -36,6 +37,7 @@ int main(int argc,char **argv)
   {0x203,6179,0x1a8,0x268,0},
   {0x204,14783,0x1a0,0x340,0},
   {0x205,11527,0x1a0,0x2f8,0},
+  {0x206,12632,0x1a0,0x778,0},
   {0x207,1720,0x1a0,0x1d0,0},
  };
  gh_disc *disc;
@@ -51,7 +53,7 @@ int main(int argc,char **argv)
  CHECK(gh_room_module_load_002be708(&module,0x208)==GH_ROOM_MODULE_UNSUPPORTED&&!module.bound&&!gh_heap_used(heap));
 
  for(size_t i=0;i<sizeof(profiles)/sizeof(profiles[0]);++i){
-  for(int corrupt=1;corrupt>=0;--corrupt){
+  for(int corrupt=profiles[i].room==0x206?3:1;corrupt>=0;--corrupt){
    context c={.module=&module,.room=profiles[i].room};
    int32_t slot;
    CHECK(gh_task_threads_start(threads,1,load,&c,0,&slot)==GH_THREAD_OK);
@@ -60,16 +62,22 @@ int main(int argc,char **argv)
     CHECK(gh_tasks_run_matching_002d52a0(&manager).status==GH_TASK_OK);
     if(!visits){
      CHECK(module.input.allocation.pointer&&module.input.job&&!module.bound);
+     CHECK(!gh_room_module_r206_globals(&module));
      CHECK(gh_room_module_release(&module)==GH_ROOM_MODULE_BUSY);
     }
     CHECK(gh_dvd_pump(&dvd)==GH_DVD_OK);
     /* Mutate only this owned native buffer after the disc read. */
-    if(!visits&&corrupt)((uint8_t*)module.input.allocation.pointer)[0x100]^=1;
+    if(!visits&&corrupt){
+     const size_t at=corrupt==3?0x1b08:corrupt==2?0x1818:0x100;
+     ((uint8_t*)module.input.allocation.pointer)[at]^=1;
+    }
     ++visits;
    }
    CHECK(c.returned&&visits==3&&module.input.file_bytes==profiles[i].bytes);
    if(corrupt){
     CHECK(c.result==GH_ROOM_MODULE_VERSION&&!module.bound&&module.frontier==0x394dd8);
+    CHECK(!gh_room_module_r206_globals(&module)&&!module.r206_globals.done&&
+      !module.r206_globals.constructor_calls);
    }else{
     CHECK(c.result==GH_ROOM_MODULE_OK&&module.bound&&module.room==profiles[i].room);
     CHECK(module.hook8.kind==GH_SCENE_HOOK_UNRESOLVED&&module.hook12.kind==GH_SCENE_HOOK_UNRESOLVED);
@@ -84,6 +92,25 @@ int main(int argc,char **argv)
     }else{
      CHECK(module.hook4.kind==((module.room==0x100||module.room==0x202)?GH_SCENE_HOOK_UNRESOLVED:GH_SCENE_HOOK_ABSENT)&&!module.hook4.call);
     }
+    if(module.room==0x206){
+     static const uint32_t expected[2][4]={
+      {0xc1e26666,0x3dcccccd,0x420b3333,0x3f800000},
+      {0xc1133333,0x3dcccccd,0x41dfae14,0x3f800000}};
+     const gh_room_r206_globals *g=gh_room_module_r206_globals(&module);
+     CHECK(g==&module.r206_globals&&g->done&&g->constructor_calls==1);
+     CHECK(!memcmp(g->vectors_1c00_1c10,expected,sizeof(expected)));
+     const uint8_t *raw=module.input.allocation.pointer;
+     for(unsigned n=0;n<32;++n)CHECK(!raw[0x1c00+n]);
+     CHECK(!raw[0x1c30]&&module.hook4.kind==GH_SCENE_HOOK_ABSENT);
+     gh_boot_work work={0};uint8_t scenario[0x114]={0};uint8_t em=1;
+     gh_task_manager sm={0};
+     gh_scene_scenario_view sv={scenario,sizeof(scenario),&sm};uint32_t frontier=1;
+     CHECK(gh_scene_before_objects_002c33d8(sv,&work,&em,module.hook4,&frontier)==GH_SCENE_OK&&!em&&!frontier);
+     CHECK(module.hook8.kind==GH_SCENE_HOOK_UNRESOLVED&&!module.hook8.call);
+     gh_room_module copy=module;copy.bound=0;CHECK(!gh_room_module_r206_globals(&copy));
+     copy=module;copy.room=0x205;CHECK(!gh_room_module_r206_globals(&copy));
+     copy=module;copy.r206_globals.constructor_calls=2;CHECK(!gh_room_module_r206_globals(&copy));
+    }else CHECK(!gh_room_module_r206_globals(&module));
     if(module.room==0x103){
      const uint8_t *bytes=module.input.allocation.pointer;
      static const uint8_t original_move[]={0x08,0x00,0xe0,0x03,0,0,0,0};
@@ -92,6 +119,8 @@ int main(int argc,char **argv)
     CHECK(gh_room_module_load_002be708(&module,profiles[i].room)==GH_ROOM_MODULE_BUSY);
    }
    CHECK(gh_room_module_release(&module)==GH_ROOM_MODULE_OK&&!module.bound&&!gh_heap_used(heap));
+   gh_room_r206_globals zero={0};CHECK(!memcmp(&module.r206_globals,&zero,sizeof(zero)));
+   CHECK(!gh_room_module_r206_globals(&module));
   }
  }
  /* R200 JMP2 really enters R204. Check the original payload, then the
@@ -220,6 +249,6 @@ int main(int argc,char **argv)
  free(room);
  CHECK(gh_task_threads_destroy(threads)==GH_THREAD_OK&&gh_heap_destroy(heap)==GH_MEM_OK);
  gh_disc_close(disc);
- puts("PASS original room modules through R200/R201-R205/R207, corruption rejection, R102/R105/R203 PreInit, R103 return and R200 JMP2 into R204");
+ puts("PASS original room modules R201-R207 including R206 real ctor, immutable REL, absent PreInit, lifecycle and corruption rejection; prior profiles/return/JMP regressions");
  return 0;
 }

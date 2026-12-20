@@ -5723,6 +5723,8 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  static const sequence_clip devil_spawn={5,0,0,2,49,114,0,80734,71689,0x09015dc0,0x02007f7f};
  /* CORE06 selects a different AFD row and control word for the same ADX. */
  static const sequence_clip devil_fade={6,2,0,2,49,112,1,80734,71689,0x09015dc0,0x02007f7f};
+ /* R201 REL179C calls room program 96 after releasing both guards. */
+ static const sequence_clip r201_intro={0x96,8,4,2,48,100,1,288058,256000,0x0901bb80,0x02007f7f};
  static const sequence_clip r200_catapult={0x32,0,0,2,49,100,1,218578,194212,0x0901bb80,0x02007f7f};
  static const sequence_clip r105_gate={0x32,2,1,1,48,100,1,38992,69209,0x0501bb80,0x02005a71};
  static const sequence_clip critical={1,26,3,2,49,114,1,146902,130514,0x09015dc0,0x0200717f};
@@ -5766,6 +5768,7 @@ static const sequence_clip *find_sequence_clip(const char *archive,int16_t bank,
  if(!strcmp(archive,"se/r101.afs"))
   return program>=0x28&&program<=0x29?r101_gate+(program-0x28):NULL;
  if(!strcmp(archive,"se/r200.afs"))return program==0x32?&r200_catapult:NULL;
+ if(!strcmp(archive,"se/r201.afs"))return program==0x96?&r201_intro:NULL;
  if(!strcmp(archive,"se/r105.afs"))return program==0x32?&r105_gate:NULL;
  if(!strcmp(archive,"se/r102.afs")){
   if(program==0x0e)return r102_gate;
@@ -6002,7 +6005,9 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
  const int results_count=bank==0&&program==0x165;
  const int r101_side_door=bank==2&&program==3&&archive&&!strcmp(archive,"se/r101.afs");
  const int r204_unlock=bank==2&&program==0x14&&!archive&&r204_internal_bank(s->registry);
- const int stage2_unlock=r204_unlock||(bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r200.afs"));
+ const int r205_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r205.afs");
+ const int stage2_unlock=r204_unlock||r205_unlock||
+   (bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r200.afs"));
  if((!title&&!sequence&&!empty_load&&!results_count&&!gate_loop&&!gate_close&&!r101_side_door&&!stage2_unlock&&(bank || (program!=0x2d && program!=0x15e && program!=0x15f && program!=0x160 && program!=0x161))) || arg3!=-1 || arg4!=-1 || flags || delay)return unsupported(s,0x2cb8a0);
  if(s->mix.system_flags&0x08000040)return unsupported(s,0x2ce588);
  if(gh_audio_get_program(s->registry,bank,program,0,p)!=GH_AUDIO_OK)return unsupported(s,0x374cb8);
@@ -6024,13 +6029,16 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
    return unsupported(s,0x35fc);
  }else if(stage2_unlock){
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
-  if(w(p)!=0x00140002u||w(p+4)!=0x02280002u||w(p+8)!=0x5au||
+  /* The R205 bank uses sample 1 for this cue. R200 and R204 use sample 2. */
+  const unsigned slot=r205_unlock?1:2;
+  const uint32_t offset=r205_unlock?0xe830u:r204_unlock?0x11330u:0x109c0u;
+  if(w(p)!=0x00140002u||w(p+4)!=(0x02280000u|slot)||w(p+8)!=0x5au||
      w(p+12)!=0x00210000u||w(p+16)!=0x00780078u||w(p+20)!=0x005a0040u||
      w(p+24)!=0x0000ff00u||w(p+28)!=0x00ff0000u||w(p+32)!=0x00030004u||
      w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))return unsupported(s,0x2cdff0);
   gh_sound_span descriptor,tail;
-  if(gh_audio_sample_at(s->registry,bank,2,&descriptor,&tail)!=GH_AUDIO_OK||
-     descriptor.size!=16||w(descriptor.data)!=(r204_unlock?0x11330u:0x109c0u)||
+  if(gh_audio_sample_at(s->registry,bank,slot,&descriptor,&tail)!=GH_AUDIO_OK||
+     descriptor.size!=16||w(descriptor.data)!=offset||
      w(descriptor.data+4)!=16000||
      w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))
    return unsupported(s,0x35fc);
