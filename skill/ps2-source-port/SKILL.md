@@ -1334,6 +1334,22 @@ Compare every observed record in order. A capped run can emit its last
 state before sampling the next input. Compare the common complete ticks
 through the preceding tick, and report the terminal state separately.
 
+Identify each trace clock at the writer. In God Hand a diagnostic run
+numbers CPU snapshots from its own startup but restores work +210.
+Item award, credit and recovery callbacks use this restored counter.
+The R103 wave trace uses it as frame_clock. Adding the admission offset
+a second time invents a mismatch. Check a real award and credit on both
+routes, and test that deliberately shifting a callback fails comparison.
+Separate the logical readiness values exposed to the game from physical
+audio queue counts. Matching the former cannot certify audible output.
+
+Room-ready can be followed by one Move, a long intro hold and a second
+resumption. Verify accepted input at the reader. Permit omission of a
+held interval only with evidence that the omitted samples are neutral.
+Check the first sampled action after the hold. Re-read a shuffled menu
+on every opening. Verify the selected command and the later dispatched
+action independently before replaying the same controls from New Game.
+
 For an interrupted motion, trace the issued model, resource, motion and
 sequence pair, mirror, blend and release mode through the next bind.
 A selector may already be zero or refer to the new action. Validate the
@@ -1342,6 +1358,15 @@ mirror choice, the first and last active sample, stale calls, and a
 second hit before the replacement bind. At zero HP distinguish the
 preceding lethal debit from a follow-up whose saved HP is already zero.
 Check draw counts and retries separately for both cases.
+
+When a defeated actor can damage a second enemy, trace who publishes
+the Give record, who receives Take and whose HP gates each branch.
+God Hand can retain a zero-HP sender through the collision. Check the
+sender's registered identity and generation even on a completed retry.
+On the receiver inspect the motion and sequence already sampled before
+the new action. Compare the published sample with the original interval
+mask at fractional speed. Test adjacent noncritical and critical ranges
+and a stale owner without changing health, pressure or random state.
 
 Collect a timeline in a single pass before choosing a fork. For the God
 Hand trace, run `python -B tools/wave-timeline.py LOG --room 0x101
