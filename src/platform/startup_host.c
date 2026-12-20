@@ -563,11 +563,14 @@ static gh_id_error scene_cockpit_trans(void *context,gh_id_base *base,uint32_t *
     }
     return GH_ID_OK;
 }
+static gh_child_status scene_menu_cover(void *,const gh_child_cover_quad *,int *,uint32_t *);
 static gh_id_error scene_cockpit_order(void *context,uint32_t bank,uint32_t depth,uint32_t *frontier)
 {
-    gh_startup_host *h=context;(void)frontier;
-    if(!h->draw_env.ready)return GH_ID_ARGUMENT;
-    h->draw_env.scalar.bank=bank;h->draw_env.scalar.depth=depth;return GH_ID_OK;
+    gh_startup_host *h=context;
+    if(!h->draw_env.ready||bank!=6||depth!=5)return GH_ID_ARGUMENT;
+    gh_child_status e=gh_game_children_depth_clear_002c7850(scene_menu_cover,h,frontier);
+    return e==GH_CHILD_OK?GH_ID_OK:e==GH_CHILD_MEMORY?GH_ID_MEMORY:
+        e==GH_CHILD_UNSUPPORTED?GH_ID_UNSUPPORTED:GH_ID_ARGUMENT;
 }
 static gh_id_error scene_cockpit_fan(void *context,const gh_cockpit_fan *fan,uint32_t *frontier)
 {
@@ -1600,7 +1603,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         if(!e&&map.active){
             const gh_save_map_bindings bindings=scene_save_map_bindings(h,&s);
             e=gh_game_children_save_map_move_001601d8(h->game_children,&bindings,frontier);
-        }else if(!e)e=gh_game_children_move_001601d8(h->game_children,&h->work,frontier);
+        }else if(!e)e=gh_game_children_move_with_cover_001601d8(h->game_children,&h->work,scene_menu_cover,h,frontier);
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
     }else if(address==0x2c5470){
         gh_object_step_status e=gh_game_object_step_forward_scroll_002c5470(&h->object_step,s.pools,&h->work,frontier);

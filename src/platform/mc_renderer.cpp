@@ -519,9 +519,13 @@ extern "C" gh_id_error gh_mc_renderer_queue_cover(gh_mc_renderer*r,const gh_chil
     if(!r||!r->begun||!cover||!tag)return GH_ID_ARGUMENT;
     if(r->flushing||r->queue_failed||r->status.jobs)return GH_ID_BUSY;
     static const float xyzw[4][4]={{-1,-1,0,1},{513,-1,0,1},{-1,449,0,1},{513,449,0,1}};
+    static const float clear[4][4]={{0,0,0,1},{512,0,0,1},{0,448,0,1},{512,448,0,1}};
+    const bool z_only=cover->mode==1&&cover->descriptor_flags==0x20&&cover->bank==6&&cover->depth==5&&
+        cover->alpha==UINT64_C(0x8000000044)&&cover->test_override==0x32001&&cover->rgba==0x80808080u&&
+        !std::memcmp(cover->vertices,clear,sizeof(clear));
     bool known=cover->mode==1&&cover->descriptor_flags==1&&cover->bank==6&&cover->depth==5&&cover->alpha==UINT64_C(0x8000000044)&&cover->test_override==0x3001d;
     for(unsigned i=0;i<4;i++)for(unsigned k=0;k<4;k++)if(cover->vertices[i][k]!=xyzw[i][k])known=false;
-    if(!known||(cover->rgba>>24)>1){r->status.frontier=0x15b880;return GH_ID_UNSUPPORTED;}
+    if(!z_only&&(!known||(cover->rgba>>24)>1)){r->status.frontier=0x15b880;return GH_ID_UNSUPPORTED;}
     if(r->queued.size()>=8192)return GH_ID_CAPACITY;
     try {QueuedCommand c;c.kind=CommandKind::COVER;c.cover=*cover;r->queued.push_back(c);*tag={6,5,r->queued.size()-1};return GH_ID_OK;}
     catch(const std::bad_alloc&){return GH_ID_MEMORY;}
@@ -814,7 +818,15 @@ static gh_id_error flush_queued(gh_mc_renderer *r,const size_t *order,size_t cou
                 gh_ui_depth_write plane={depth_samples.data(),depth_samples.size(),command.id.z};
                 error=render_indexed_quad(r,command.number,&gpu,depth_known&&command.id.z_known?&plane:nullptr);r->status.id_error=error;r->status.gpu_error=(unsigned)gpu;
                 if(error==GH_ID_OK){r->frame.swap(r->next);++r->status.jobs;}else r->status.frontier=0x2c6d48;}
-            else if(command.kind==CommandKind::COVER){r->status.consumer=0x160d50;r->status.frontier=0;r->status.opcode=0;r->status.id_error=GH_ID_OK;r->status.gpu_error=0;++r->status.jobs;error=GH_ID_OK;} /* alpha test KEEP discards color AND Z */
+            else if(command.kind==CommandKind::COVER){
+                const bool z_only=command.cover.test_override==0x32001;
+                /* 2C7850 emits a full 512x448 strip at Z=0. TEST=32001
+                 * writes only Z. The 160D50 cover uses KEEP and discards both. */
+                if(z_only&&depth_known)std::fill(depth_samples.begin(),depth_samples.end(),0u);
+                r->status.consumer=z_only?0x2c7850:0x160d50;
+                r->status.frontier=0;r->status.opcode=0;r->status.id_error=GH_ID_OK;
+                r->status.gpu_error=0;++r->status.jobs;error=GH_ID_OK;
+            }
             else if(command.kind==CommandKind::MESSAGE){
                 r->status.consumer=0x2a5930;r->status.frontier=0;r->status.opcode=0;
                 r->status.gpu_error=0;error=GH_ID_OK;

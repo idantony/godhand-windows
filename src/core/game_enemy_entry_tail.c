@@ -87,7 +87,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
   if(r104)scale=0x3f99999a;
   if(r200&&(runtime_dependency==0x20c||runtime_dependency==0x205||runtime_dependency==0x206||runtime_dependency==0x208||runtime_dependency==0x20b))
    scale=0x3f800000; /* 2029CC */
-  if(r200&&runtime_dependency==0x21c)scale=0x3f99999a; /* 202940 */
+  if(r200&&runtime_dependency==0x21c)scale=((const uint8_t *)e->b.work)[0x5b1]==8?0x3f933333:0x3f828f5c; /* 202A14 */
   put(p,0x110,scale);put(p,0x118,scale);put(p,0x114,scale);s->stage=3;
  }
  /* Actual271410 dependency20A is another switchdefault with noallocations.

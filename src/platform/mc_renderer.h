@@ -61,7 +61,7 @@ gh_id_error gh_mc_renderer_queue_radar(gh_mc_renderer *,const gh_cockpit_radar_q
 gh_id_error gh_mc_renderer_queue_fade(gh_mc_renderer *,const gh_fade_draw *,const gh_ui_fade_context *,gh_ui_ot_tag *);
 /* Actual160D50 cover packet, TEST3001D. Alpha0/1 is a genuine GREATER1
  * discard (including Z), retained as ONE packet group, never NULL sentinel.
- * Positive alpha currently remains explicit15B880 frontier. */
+ * 2C7850 also submits the authenticated Z-only clear (TEST 32001). */
 gh_id_error gh_mc_renderer_queue_cover(gh_mc_renderer *,const gh_child_cover_quad *,gh_ui_ot_tag *);
 /* Original glyph and shadow groups. Publish two tags or none. Groups whose
  * samples all fail TEST have no color or depth writes. */

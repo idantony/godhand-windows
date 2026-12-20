@@ -7,6 +7,15 @@
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}
 static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static void half(uint8_t*p,size_t o,uint16_t n){memcpy(p+o,&n,2);}
+static gh_child_status depth_clear(void *ctx,const gh_child_cover_quad *q,int *emitted,uint32_t *pc)
+{
+ unsigned *calls=ctx;(*calls)++;
+ C(q->bank==6&&q->depth==5&&q->mode==1&&q->descriptor_flags==0x20);
+ C(q->test_override==0x32001&&q->rgba==0x80808080u&&q->alpha==UINT64_C(0x8000000044));
+ for(unsigned i=0;i<4;i++)C(q->vertices[i][0]==((i&1)?512:0)&&q->vertices[i][1]==((i&2)?448:0)&&
+   q->vertices[i][2]==0&&q->vertices[i][3]==1);
+ *emitted=1;*pc=0;return GH_CHILD_OK;
+}
 static void test_original_open(void)
 {
  const uint32_t blocked[]={0x20000000,0x10000000,0x40,0x200000};
@@ -83,5 +92,10 @@ int main(void){
  p[0xed4]=2;put(p,0xed8,0xffffffff);memcpy(before,p,size);C(gh_game_children_alpha_step_00160c48(s,&frontier)==GH_CHILD_UNSUPPORTED&&frontier==0x160c48&&!memcmp(before,p,size));
  p[0xed4]=2;put(p,0xed8,1);half(p,0x50,0);work.flags=0x20000;
  C(gh_game_children_move_001601d8(s,&work,&frontier)==GH_CHILD_UNSUPPORTED&&frontier==0x2c7850&&w(p+0xed8)==2&&w(p+0xed0)==0x20bbccdd);
+ unsigned calls=0;
+ C(!gh_game_children_move_with_cover_001601d8(s,&work,depth_clear,&calls,&frontier));
+ C(!frontier&&calls==1&&w(p+0xed8)==3&&w(p+0xed0)==0x40bbccddu);
+ work.flags=0;
+ C(!gh_game_children_move_with_cover_001601d8(s,&work,depth_clear,&calls,&frontier)&&calls==1);
  gh_game_children_destroy(s);puts("PASS actualR020 coldchildrenstate, same9owners/nativebases, selectedchild/gates, nullselectedtransitions, exactquarteralpha andsourcefrontiers");return 0;
 }

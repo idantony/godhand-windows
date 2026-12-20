@@ -32,6 +32,33 @@ static gh_id_error scene_draw(void *opaque, size_t marker, uint8_t *rgba, size_t
     return GH_ID_OK;
 }
 
+static void check_depth_clear(gh_mc_renderer *renderer)
+{
+    gh_mc_renderer_begin(renderer);
+    gh_child_cover_quad quad={{{0,0,0,1},{512,0,0,1},{0,448,0,1},{512,448,0,1}},
+        0x80808080u,1,6,5,0x20,UINT64_C(0x8000000044),0x32001};
+    gh_ui_ot_tag tag={};
+    quad.vertices[3][1]=447;
+    CHECK(gh_mc_renderer_queue_cover(renderer,&quad,&tag)==GH_ID_UNSUPPORTED);
+    quad.vertices[3][1]=448;
+    CHECK(!gh_mc_renderer_queue_cover(renderer,&quad,&tag)&&tag.bank==6&&tag.depth==5&&tag.index==0);
+    std::vector<uint32_t> depth(512*448,4112);
+    std::vector<uint8_t> rgba(depth.size()*4,73);
+    const gh_mc_scene_draw draws[]={{0,0},{1,1}};
+    const size_t order[]={0};
+    unsigned visits=0;
+    auto inspect=[](void *ctx,size_t marker,uint8_t *color,size_t bytes,uint32_t *z,size_t count){
+        CHECK(marker==(*static_cast<unsigned *>(ctx))++);
+        for(size_t i=0;i<bytes;++i)CHECK(color[i]==73);
+        for(size_t i=0;i<count;++i)CHECK(z[i]==(marker?0u:4112u));
+        return GH_ID_OK;
+    };
+    CHECK(!gh_mc_renderer_flush_queued_with_scene_draws(renderer,order,1,rgba.data(),rgba.size(),
+        depth.data(),depth.size(),draws,2,inspect,&visits)&&visits==2);
+    CHECK(depth[0]==4112);
+    puts("PASS 2C7850 depth-only clear in UI order with unchanged color");
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2);
@@ -69,6 +96,7 @@ int main(int argc, char **argv)
     CHECK(!gh_font_draw_quad(&fonts,&state,14,213.25f,189.125f,65535,&pair.shadow.quad));
     gh_mc_renderer *renderer=nullptr;
     CHECK(!gh_mc_renderer_create(elf.data(),elf.size(),1,&renderer));
+    check_depth_clear(renderer);
     gh_mc_renderer_begin(renderer);
     gh_ui_ot_tag tags[2];
     CHECK(!gh_mc_renderer_queue_message(renderer,&pair,tags));

@@ -584,7 +584,7 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
    C(actor->request.dependency_kind==deps[i]&&actor->entry.initialize.model.occurrence==occ[i]&&
      actor->motion.motion_offset==word(em+initial[i])&&actor->motion.sequence_offset==word(em+initial[i]+4)&&
      word(p+0x548)==830u*0x10001u&&p[0x17c1]==1&&p[0x622]==1&&
-     word(p+0x110)==(i==2?0x3f99999a:0x3f800000)&&word(p+0x118)==word(p+0x110)&&
+     word(p+0x110)==(i==2?0x3f828f5c:0x3f800000)&&word(p+0x118)==word(p+0x110)&&
      p[0x17b8]==2&&p[0x17b9]==3&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==2&&
      word(p+0x76c)==0x4019999a&&(word(p+0x16d4)&0x1000)&&p[0x531]==6&&!p[0x1868]&&p[0x616]==1&&
      init->enemy_r203_boss[i==0?1:i==1?0:2]==object&&

@@ -95,6 +95,26 @@ gh_child_status gh_game_children_alpha_step_00160c48(gh_game_children*s,uint32_t
  w32(p,0xed8,count+1);return GH_CHILD_OK;
 }
 gh_child_status gh_game_children_move_001601d8(gh_game_children*s,gh_boot_work*work,uint32_t*f){
+ return gh_game_children_move_with_cover_001601d8(s,work,NULL,NULL,f);
+}
+
+/* 160B68..74 and the cockpit tail both issue 2C7850(6,5). ATE=1,
+ * ATST=NEVER, AFAIL=ZB_ONLY and ZTST=ALWAYS clear only the depth plane. */
+gh_child_status gh_game_children_depth_clear_002c7850(gh_child_cover_submit submit,void *context,uint32_t *f)
+{
+ if(f)*f=0;
+ if(!submit)return child_stop(f,0x2c7850,GH_CHILD_UNSUPPORTED);
+ const gh_child_cover_quad quad={{{0,0,0,1},{512,0,0,1},{0,448,0,1},{512,448,0,1}},
+   0x80808080u,1,6,5,0x20,UINT64_C(0x8000000044),UINT64_C(0x32001)};
+ int emitted=-1;
+ uint32_t pc=0;
+ gh_child_status status=submit(context,&quad,&emitted,&pc);
+ if(status)return child_stop(f,pc?pc:0x15b880,status);
+ return emitted==0||emitted==1?GH_CHILD_OK:GH_CHILD_ARGUMENT;
+}
+
+gh_child_status gh_game_children_move_with_cover_001601d8(gh_game_children*s,gh_boot_work*work,
+ gh_child_cover_submit submit,void *context,uint32_t*f){
  const gh_game_child_view*active=NULL;if(f)*f=0;if(!s||!work)return GH_CHILD_ARGUMENT;
  uint8_t*raw=(uint8_t*)work,*p=s->bytes;
  /* ActualLW747A2C = Work+58C, distinctfromflags584/systemflags5D8. */
@@ -121,7 +141,7 @@ gh_child_status gh_game_children_move_001601d8(gh_game_children*s,gh_boot_work*w
   break; /* actualout-of-range state also visits160C48 */
  }
  e=gh_game_children_alpha_step_00160c48(s,f);if(e)return e;
- if(work->flags&0x20000u)return child_stop(f,0x2c7850,GH_CHILD_UNSUPPORTED);
+ if(work->flags&0x20000u)return gh_game_children_depth_clear_002c7850(submit,context,f);
  return GH_CHILD_OK;
 }
 

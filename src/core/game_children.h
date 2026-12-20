@@ -54,6 +54,9 @@ gh_child_status gh_game_children_move_001601d8(gh_game_children *,gh_boot_work *
  * emitted mustbeexplicitlywritten0/1. Bank/depthareoriginalOTcoordinates. */
 typedef struct {float vertices[4][4];uint32_t rgba,mode,bank,depth,descriptor_flags;uint64_t alpha,test_override;} gh_child_cover_quad;
 typedef gh_child_status (*gh_child_cover_submit)(void *,const gh_child_cover_quad *,int *original_packet_emitted,uint32_t *frontier);
+gh_child_status gh_game_children_depth_clear_002c7850(gh_child_cover_submit,void *,uint32_t *frontier);
+gh_child_status gh_game_children_move_with_cover_001601d8(gh_game_children *,gh_boot_work *,
+    gh_child_cover_submit,void *,uint32_t *frontier);
 gh_child_status gh_game_children_cover_00160d50(const gh_game_children *,gh_render_draw_env *,gh_child_cover_submit,void *,uint32_t *frontier);
 /* Actual160B90: Work58C/sign and5DC/100000gates; unconditionalcover THEN
  * sharedDrawInit/bank7depth1 THENselectedchild/state/drawgates. Unknownactive
