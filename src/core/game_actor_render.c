@@ -2,6 +2,7 @@
 #include "game_enemy_marker_quad.h"
 #include <string.h>
 #include <math.h>
+#include <float.h>
 #include "id_animation.h"
 
 static int same(const gh_actor_render_bindings *a,const gh_actor_render_bindings *b)
@@ -250,9 +251,13 @@ gh_actor_model_status gh_enemy_marker_after_shadow_0028edd0(gh_actor_render_call
  }
  float length=sqrtf(marker_dot(eye_forward,eye_forward));
  float distance=sqrtf(marker_dot(player_to_enemy,player_to_enemy));
- if(!isfinite(length)||!isfinite(distance)||length<=0||distance<=0)
+ /* At coincident positions 30A370 multiplies the zero components
+  * by the saturated VU reciprocal, just as in the point-light path.
+  * Reject an underflowed nonzero vector and invalid camera basis. */
+ if(!isfinite(length)||!isfinite(distance)||length<=0||
+    (!distance&&(player_to_enemy[0]||player_to_enemy[1]||player_to_enemy[2])))
   return marker_stop(f,0x30a370);
- volatile float inverse_length=1.0f/length,inverse_distance=1.0f/distance;
+ volatile float inverse_length=1.0f/length,inverse_distance=distance?1.0f/distance:FLT_MAX;
  for(unsigned i=0;i<3;i++){
   eye_forward[i]=marker_mul(eye_forward[i],inverse_length);
   player_to_enemy[i]=marker_mul(player_to_enemy[i],inverse_distance);

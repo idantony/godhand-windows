@@ -3577,7 +3577,9 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     const int linked_turn_return=s->pending_ai_pc==0x230f20&&s->substate67_stage==233&&
         word(p+0x2f4)==0x00014200u&&p[0x1864]<=1&&
         (gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)||
-         ((registered_gate_unarmed(s,p)||registered_balcony_unarmed(s,p))&&positive_hp(p)&&p[0x17c3]<=1&&
+         ((registered_gate_unarmed(s,p)||registered_balcony_unarmed(s,p)||
+           (gh_enemy_entry_model_is_r101_wave4(return_motion->b.model)&&registered_unarmed16_owner(s,p)&&
+            !invalid_registered_motion_witness(s)))&&positive_hp(p)&&p[0x17c3]<=1&&
           return_motion->b.model->motion_owner==return_motion&&completed_interval_sample(return_motion,p,6)))&&
         completed_registered_motion_call(s,0,5,p[0x17c3]?2u:0u)&&bound_recovery_row(s,0x1b8)&&
         card_attack_ended(return_motion,p,61,0x10);
@@ -15134,7 +15136,11 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
     const int opening_partner=em03&&entry->b.work&&r101_em03_stamp0(entry->b.work->room,p);
     const int arena=request->dependency_kind==0x200&&request->appearance==6;
     if(balcony){
-        if(!registered_balcony_unarmed(s,p)||p[0x1864]>1)return 0;
+        /* EM00 equipped by the fourth-wave EMS entry dispatches through
+         * runtime EM27 as well. The partner still owns its own MD0. */
+        const int side=gh_enemy_entry_model_is_r101_wave4(motion->b.model)&&
+            registered_unarmed16_owner(s,p)&&!invalid_registered_motion_witness(s);
+        if((!side&&!registered_balcony_unarmed(s,p))||p[0x1864]>1)return 0;
     }else if(!entry->b.work||entry->b.work->room!=0x101||request->dependency_flags||
        request->flags!=(em03&&!opening_partner?1u:0u)||(!arena&&request->appearance!=(opening_partner?1:em03?0:4))||
        half(p+0x640)!=request->entry_number||p[0x1650]!=request->appearance||

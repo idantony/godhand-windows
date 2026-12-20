@@ -942,6 +942,84 @@ static void north_activation_packet(uint8_t *raw,gh_hitarea_object *take)
  put(take->bytes+0x44,0x2a000a);put(take->bytes+0x4c,5);
 }
 
+static void check_wave4_partner(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,
+ gh_boot_work *work,const uint8_t *elf,size_t elf_bytes,unsigned stamp)
+{
+ unsigned i=0;
+ while(i<room->active[8]&&room->active[12+i*24+0x13]!=stamp)++i;
+ C(i<room->active[8]);
+ uint8_t *row=room->active+12+i*24;const uint8_t original=row[11];row[11]&=0x7f;
+ gh_game_title_player *actor=NULL;gh_enemy_ems_set_call set={0};uint32_t pc=0,handle=0;
+ C(!gh_enemy_ems_set_002952d0(owner,&set,(uint8_t)stamp,&actor,&pc)&&actor);
+ row[11]=original;
+ gh_enemy_ems_live live={0};
+ C(!gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&
+   live.enemy202&&live.model&&gh_enemy_entry_model_has_registered_resource(live.model));
+ gh_enemy_actor *enemy=live.enemy202;
+ gh_actor_motion *m=&enemy->motion.motion;
+ const gh_actor_motion original_motion=*m;const gh_actor_motion *old_owner=live.model->motion_owner;
+ const gh_object_view r=enemy->entry.resource;uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size);
+ const gh_motion_ik_globals *old_blend=live.model->blend_globals;
+ C(saved&&gh_enemy_entry_model_is_r101_wave4(live.model)&&word(p+0x564)==0x227);
+ memcpy(saved,p,actor->view.size);
+ gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_bytes));
+ turn_release_probe release={0};
+ const gh_actor_motion_bindings mb={.model=live.model,.work=work,.resource=r.bytes,
+   .resource_bytes=r.file_extent,.ik_globals=&ik,.effect=turn_release,.context=&release};
+ const gh_game_mt before=init->random;
+ gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
+ C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);put(raw+0x548,0x640064);
+ p[0x1650]=4;C(!gh_enemy_entry_model_is_r101_wave4(live.model));p[0x1650]=6;
+ enemy->entry.request.dependency_flags=0;C(!gh_enemy_entry_model_is_r101_wave4(live.model));
+ enemy->entry.request.dependency_flags=1;
+ for(unsigned pass=0;pass<2;pass++){
+  memcpy(p,saved,actor->view.size);p[0x17c3]=p[0x1864]=0;put(p+0x54c,0);
+  put(p+0x104,0);put(p+0x570,0xffff);put(p+0x5a8,0x3f800000);
+  put(p+0x2f4,pass?0x6500:0x11500);
+  *m=(gh_actor_motion){.b=mb,.bound=1,.complete=1};live.model->motion_owner=m;
+  gh_actor_motion_call bind={0};release=(turn_release_probe){0};
+  C(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+(pass?0xc0:0x19c)),
+    word(r.bytes+(pass?0xc4:0x1a4)),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  m->sequence_time=pass?21.f:0.f;m->sequence_window=m->step_dt=1;
+  memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+1},4);
+  if(!pass){
+   m->sequence_effect_gate=1;p[0x410]|=0x80;put(p+0x3ac,0x10000);
+   const uint8_t *cue=gh_effect_registered_em27_short_source(live.model,&actor->view);
+   C(cue&&cue[7]==0x58&&cue[8]==0x46&&cue[10]==3&&gh_effect_registered_em27_short_record(live.model,&actor->view)==cue);
+   gh_title_player_view copy=actor->view;
+   C(!gh_effect_registered_em27_short_source(live.model,&copy));
+   m->original_call.candidate_offset++;
+   C(!gh_effect_registered_em27_short_source(live.model,&actor->view));
+   continue;
+  }
+  put(p+0x430,0x41a80000);
+  C(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+    word(p+0x41c)==0x41a80000&&!word(p+0x3ac));
+  put(p+0x430,0x41b00000);put(p+0x570,321);put(p+0x574,2);
+  release=(turn_release_probe){.pause=1};
+  gh_enemy202_move move={.stage=10,.pending_ai_pc=0x2311a8};
+  gh_actor_motion_call *next=&move.substate67_motion;
+  int rc=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes);
+  if(move.frontier!=0x306200)fprintf(stderr,"WAVE4_PARTNER rc%d pc%X release%u stage%u\n",rc,move.frontier,release.sentinel_calls,move.substate67_stage);
+  C(rc&&move.frontier==0x306200&&
+    release.sentinel_calls==1&&next->release_previous&&!next->start_frame_bits&&next->blend_frames==10&&
+    !next->flags&&next->motion_offset==word(r.bytes+0x1c0)&&next->candidate_offset==word(r.bytes+0x1c4));
+  next->candidate_offset++;
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2311a8&&release.sentinel_calls==1);
+  next->candidate_offset--;next->next.borrowed_resource_snapshot_known=1;
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2311a8&&release.sentinel_calls==1);
+  next->next.borrowed_resource_snapshot_known=0;release.pause=0;
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2cba48&&
+    next->complete&&release.sentinel_calls==2);
+  m->original_call.release_previous=0;
+  C(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_bytes)&&move.frontier==0x2311a8&&release.sentinel_calls==2);
+ }
+ C(!memcmp(&before,&init->random,sizeof(before)));
+ *m=original_motion;live.model->motion_owner=old_owner;live.model->blend_globals=old_blend;
+ memcpy(p,saved,actor->view.size);free(saved);
+}
+
 /* 21D194's alternate C1 keeps the 8E4 motion but emits a different
  * EST. An EST from the other sequence must not authenticate on retry. */
 static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_init_state *init,

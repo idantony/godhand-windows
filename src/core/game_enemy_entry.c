@@ -120,6 +120,20 @@ int gh_enemy_entry_has_exchange_item(const gh_enemy_entry *entry)
     word(entry->object.view.bytes,0x560)==entry->exchange_item;
 }
 
+/* 2952D0 requested EM00 and TXE0 published EM27. Keep the
+ * original resource and occurrence through the fourth arena wave. */
+int gh_enemy_entry_model_is_r101_wave4(const gh_actor_model *model)
+{
+ if(!model||!model->work||model->work->room!=0x101||
+    !gh_enemy_entry_model_has_registered_resource(model))return 0;
+ const gh_enemy_entry *entry=model->enemy_entry;
+ const gh_enemy_request *r=&entry->request;
+ return gh_enemy202_is_r101_wave4_stamp(r->entry_number)&&r->appearance==6&&
+    gh_enemy202_is_room_supported_profile(r,0x101)&&model->root.size>0x1650&&
+    model->root.bytes[0x1650]==6&&word(model->root.bytes,0x564)==0x227&&
+    !entry->initialize.model.occurrence;
+}
+
 /* The two upstairs MD0 guards use TXE0's 227 handler. Registration
  * verifies the live stamp, runtime dependency, selected MD and generation.
  * The assigned drop distinguishes both guards from stamp 9's keycard. */

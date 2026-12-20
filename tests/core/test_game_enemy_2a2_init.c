@@ -137,6 +137,11 @@ static int check_enemy_marker(gh_enemy2a2_virtual_init *full,gh_boot_work *work,
           frontier==0x28f108&&word(actor+0x644)==0x3f4ccccd&&word(actor+0x650)==anchor);
     call.marker_stage=0;
     actor[0x614]=1;
+    memcpy(player_bytes+0xb0,enemy,12);
+    CHECK(gh_enemy_marker_after_shadow_0028edd0(&call,&frontier)==GH_ACTOR_MODEL_UNSUPPORTED&&
+          frontier==0x28f5b0&&call.marker_stage==2&&call.marker_distance==0&&call.marker_facing==0);
+    call.marker_stage=0;
+    memcpy(player_bytes+0xb0,near,12);
     CHECK(gh_enemy_marker_after_shadow_0028edd0(&call,&frontier)==GH_ACTOR_MODEL_UNSUPPORTED&&
           frontier==0x28f5b0);
     const float screen[16]={16,0,0,0,0,16,0,0,0,0,0,0,2048,2048,1024,1};

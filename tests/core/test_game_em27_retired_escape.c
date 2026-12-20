@@ -1381,6 +1381,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
  }
  r101_md0_wave_counter(owner,&room,init,&work,elf,elfBytes,23,effects);
  check_md3_strike(owner,&room,init,&work,elf,elfBytes,28);
+ check_wave4_partner(owner,&room,init,&work,elf,elfBytes,31);
  C(!gh_enemy_ems_release_native(&owner,&frontier));
  C(effect_hash==hash(effect_data,effect_bytes));
  free(effect_data);

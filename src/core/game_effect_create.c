@@ -225,6 +225,7 @@ static int linked_md0_owner(const gh_actor_model *model,const gh_title_player_vi
  if(gh_enemy_entry_model_is_r103_balcony(model)||gh_enemy_entry_model_is_r101_gate_guard(model))
     return actor==&model->enemy_entry->object.view;
  if(gh_effect_registered_r101_em27_short_owner(model,actor))return 1;
+ if(gh_enemy_entry_model_is_r101_wave4(model))return actor==&model->enemy_entry->object.view;
  return gh_enemy_entry_model_is_placed_em27(model)&&actor==&model->enemy_entry->object.view&&
     actor->size>0x1650&&w(actor->bytes+0x564)==0x227;
 }
@@ -3515,8 +3516,8 @@ int gh_effect_r101_em27_attack_owner(const gh_actor_model *model,const gh_title_
   * gate guard. Other short-owner consumers still require stamp 9. */
  return gh_effect_registered_r101_em27_short_owner(model,actor)||
     (model&&model->work&&model->work->room==0x101&&
-     (gh_enemy_entry_model_is_placed_em27(model)||gh_enemy_entry_model_is_r101_gate_guard(model))&&
-     actor==&model->enemy_entry->object.view);
+     (gh_enemy_entry_model_is_placed_em27(model)||gh_enemy_entry_model_is_r101_gate_guard(model)||
+      gh_enemy_entry_model_is_r101_wave4(model))&&actor==&model->enemy_entry->object.view);
 }
 
 int gh_effect_registered_r101_em27_short_owner(const gh_actor_model *model,
