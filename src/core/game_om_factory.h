@@ -22,7 +22,9 @@ typedef struct {gh_room_arena_allocation allocation;gh_title_player_view view;
  uint32_t item_creator,item_constructor;uint16_t item_kind;
 } gh_om_object;
 typedef struct gh_om_factory {gh_om_factory_bindings bindings;gh_om_object *objects;size_t capacity,count;
- uint32_t frontier,detail;uint8_t bound;void *runtime_pending;} gh_om_factory;
+ uint32_t frontier,detail;uint8_t bound;void *runtime_pending;
+ /* A placed Init can itself call originalCreateObj; retain its reserved slot. */
+ gh_om_object *placement_pending;} gh_om_factory;
 gh_scene_placement_status gh_om_factory_bind(gh_om_factory *,const gh_om_factory_bindings *,size_t capacity);
 /* Real300 door allocation/constructor and originalfactory resourceprefix.
  * Unknown classes stop attheiractualcreator; virtual1B7118 remainsunported.

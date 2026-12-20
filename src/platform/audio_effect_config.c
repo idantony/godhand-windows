@@ -17,7 +17,7 @@ static int read_at(const effect_elf *elf,uint64_t offset,void *out,size_t size)
 }
 static gh_voice_status read_config(gh_audio_effect_config *s,const effect_elf *elf)
 {
- unsigned char header[52],ph[32],rows[24],masks[8],table[40];
+ unsigned char header[52],ph[32],rows[4*24],masks[8],table[40];
  struct {uint32_t address;unsigned char *buffer;size_t size;int found;} spans[]={
   {0x44ccc0,rows,sizeof(rows),0},{0x44ce40,masks,sizeof(masks),0},{0x3f2160,table,sizeof(table),0}};
  if(!read_at(elf,0,header,sizeof(header))||memcmp(header,"\177ELF\1\1\1",7)||h(header+18)!=8||h(header+42)!=32)return GH_VOICE_BOUNDS;
@@ -38,8 +38,11 @@ static gh_voice_status read_config(gh_audio_effect_config *s,const effect_elf *e
  gh_audio_effect_config c={0};c.group=-1;c.initialized=1;
  for(unsigned i=0;i<10;i++)c.lookup[i]=w(table+i*4);
  for(unsigned i=0;i<2;i++){
-  const unsigned char*r=rows+i*12;
-  c.group0[i]=(gh_audio_effect_parameters){h(r),h(r+2),h(r+4),h(r+6),h(r+8),h(r+10),w(masks+i*4)};
+  for(unsigned group=0;group<4;group++){
+   const unsigned char*r=rows+group*24+i*12;
+   gh_audio_effect_parameters *pair=group?c.room_groups[group-1]:c.group0;
+   pair[i]=(gh_audio_effect_parameters){h(r),h(r+2),h(r+4),h(r+6),h(r+8),h(r+10),w(masks+i*4)};
+  }
   c.pending[i]=(gh_audio_effect_record){.type=1,.left=128,.right=128,
    .mask=0x1fffffu-i*0x20000u,.lookup_value=c.lookup[1],.core=(uint16_t)i};
  }
@@ -65,12 +68,18 @@ gh_voice_status gh_audio_effect_store_003749d8(gh_audio_effect_config*s,int slot
  r.field08=p->field08;r.field0a=p->field0a;r.mask=p->mask;r.lookup_value=s->lookup[p->type];
  s->pending[slot]=r;return GH_VOICE_OK;
 }
-gh_voice_status gh_audio_effect_group0_002ca390(gh_audio_effect_config*s)
+gh_voice_status gh_audio_effect_select_002ca390(gh_audio_effect_config*s,uint32_t group)
 {
  if(!s||!s->initialized)return GH_VOICE_ARGUMENT;
- if(s->group==0)return GH_VOICE_OK;
- for(int i=0;i<2;i++){gh_voice_status e=gh_audio_effect_store_003749d8(s,i,&s->group0[i]);if(e)return e;}
- s->group=0;return GH_VOICE_OK;
+ if(group>=4)return GH_VOICE_BOUNDS;
+ if(s->group==(int32_t)group)return GH_VOICE_OK;
+ const gh_audio_effect_parameters *pair=group?s->room_groups[group-1]:s->group0;
+ for(int i=0;i<2;i++){gh_voice_status e=gh_audio_effect_store_003749d8(s,i,pair+i);if(e)return e;}
+ s->group=(int32_t)group;return GH_VOICE_OK;
+}
+gh_voice_status gh_audio_effect_group0_002ca390(gh_audio_effect_config*s)
+{
+ return gh_audio_effect_select_002ca390(s,0);
 }
 gh_voice_status gh_audio_effect_publish_00374b00(gh_audio_effect_config*s)
 {

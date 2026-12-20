@@ -18,7 +18,7 @@ typedef struct {
 } gh_audio_effect_parameters;
 typedef struct {
  gh_audio_effect_record pending[2],published[2];
- gh_audio_effect_parameters group0[2];
+ gh_audio_effect_parameters group0[2],room_groups[3][2];
  uint32_t lookup[10];
  int32_t group;
  uint8_t initialized;
@@ -30,8 +30,9 @@ gh_voice_status gh_audio_effect_config_from_disc(gh_audio_effect_config *,gh_dis
 /* 3749D8: validates BEFORE writing; retains the remainder of the 32-byte row. */
 gh_voice_status gh_audio_effect_store_003749d8(gh_audio_effect_config *,int,
  const gh_audio_effect_parameters *);
-/* Proven group0 table only. Like 2CA390, each successful row commits even
- * when a subsequent row fails; group updates only after both succeeded. */
+/* ELF 44CCC0 has four pairs of rows. 2CA390 commits each successful
+ * row immediately and publishes the group number after both stores. */
+gh_voice_status gh_audio_effect_select_002ca390(gh_audio_effect_config *,uint32_t);
 gh_voice_status gh_audio_effect_group0_002ca390(gh_audio_effect_config *);
 /* 374B00: complete two-record snapshot, deliberately separate from store.
  * This is publication to a native consumer, NOT rendering or RPC success. */

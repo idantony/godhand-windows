@@ -142,7 +142,7 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
      model->root.original_vtable214!=0x426180&&model->root.original_vtable214!=0x426268&&
      model->root.original_vtable214!=0x4277b8&&
      model->root.original_vtable214!=0x427880&&model->root.original_vtable214!=0x427b20&&
-     model->root.original_vtable214!=0x427cf0&&model->root.original_vtable214!=0x427f48&&model->root.original_vtable214!=0x427e60&&model->root.original_vtable214!=0x428a20&&model->root.original_vtable214!=0x42aa98)||
+     model->root.original_vtable214!=0x427cf0&&model->root.original_vtable214!=0x427f48&&model->root.original_vtable214!=0x427e60&&model->root.original_vtable214!=0x428a20&&model->root.original_vtable214!=0x428840&&model->root.original_vtable214!=0x428928&&model->root.original_vtable214!=0x42aa98)||
     model->external_owner||model->external_parts||model->external_borrowers||model->sound_borrowers)
   return retirement_error(frontier,0x1496c0);
  struct gh_actor_model_nodes *nodes=model->nodes;

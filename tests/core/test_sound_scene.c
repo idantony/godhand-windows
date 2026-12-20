@@ -84,5 +84,16 @@ int main(int argc,char**argv){gh_disc*d;gh_audio_registry*r;gh_sound_control con
   CHECK(row->offset==0x10+i*0x50&&row->flags0c==1&&!row->volume10&&
         !row->voice14&&!row->disabled12&&!row->state13);
  }
+ /* R203 supplies an SEH 1.1 header and selects effect pair 2 for both cores. */
+ CHECK(gh_audio_release_bank(r,2)==GH_AUDIO_OK);
+ control.room_heaps[1].closed=1;scene=(gh_sound_scene){0};
+ CHECK(gh_sound_scene_from_startup(&scene,&control,r)==GH_SOUND_SCENE_OK);
+ free(pack);pack=read_file(d,"st2/r203.dat",&n);CHECK(gh_bundle_open(pack,n,&bundle)==GH_BUNDLE_OK);
+ w.room=0x203;c.returned=0;c.status=GH_SOUND_SCENE_OK;visits=0;
+ CHECK(gh_task_threads_start(t,2,load,&c,0,&slot)==GH_THREAD_OK);
+ while(!c.returned&&visits++<12){CHECK(gh_tasks_run_matching_002d52a0(&m).status==GH_TASK_OK);CHECK(gh_dvd_pump(&dvd)==GH_DVD_OK);}
+ CHECK(c.returned&&c.status==GH_SOUND_SCENE_OK&&scene.ready&&!scene.loading.pointer);
+ CHECK(scene.seh.bytes&&scene.sample_budget==0xc8000&&control.effects.group==2&&gh_audio_token_complete(r,scene.bank2));
+ for(unsigned i=0;i<2;i++)CHECK(control.effects.pending[i].type==1&&control.effects.pending[i].left==45&&control.effects.pending[i].right==45);
  CHECK(gh_task_threads_destroy(t)==GH_THREAD_OK&&gh_heap_destroy(h)==GH_MEM_OK);free(pack);gh_audio_registry_destroy(r);gh_disc_close(d);
  puts("PASS soundscene realR020/DVD/fiber/ownedbank2/defaults and same-owner R100/R102 external AFS reload plus authored R102 TS state");return 0;}

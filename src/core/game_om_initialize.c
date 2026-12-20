@@ -1,6 +1,7 @@
 /*Actual1B7118->1867E8 common1B6FB8, independent readable nativeC.*/
 #include "game_om_initialize.h"
 #include "game_om3bb.h"
+#include "game_om3b5.h"
 #include "game_om_base.h"
 #include "game_player_node_cache.h"
 #include "game_om_factory.h"
@@ -9,6 +10,7 @@
 #include "game_actor_model_material.h"
 #include <string.h>
 #include <math.h>
+#include <stdlib.h>
 #include "game_om_base.h"
 #include "game_scene_at_geometry.h"
 #include "frame_state.h"
@@ -45,8 +47,8 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
      ((kind!=0x3d8&&kind!=0x3d9)||gh_om_runtime_pickup_supported(b->work->room,kind));
  const int runtime=o->runtime_created&&!o->source.bytes&&
    (kind==0x3eb||kind==0x376||kind==0x363||kind==0x364||kind==0x353||kind==0x3be||
-    (kind==0x3bd&&b->work->room==0x200)||(kind==0x3bb&&b->work->room==0x204)||(kind==0x359&&b->work->room==0x201)||kind==0x3da||kind==0x35c||field_item||gh_om_currency_item(o,b->work->room));
- if(!runtime&&!gh_om_fragment_profile_for(o->source.type)&&(o->source.type!=0x300&&o->source.type!=0x303&&o->source.type!=0x304&&o->source.type!=0x305&&o->source.type!=0x307&&o->source.type!=0x30a&&o->source.type!=0x30e&&o->source.type!=0x310&&o->source.type!=0x311&&o->source.type!=0x313&&o->source.type!=0x317&&o->source.type!=0x318&&o->source.type!=0x31a&&o->source.type!=0x320&&o->source.type!=0x322&&o->source.type!=0x323&&o->source.type!=0x324&&o->source.type!=0x325&&o->source.type!=0x326&&o->source.type!=0x330&&o->source.type!=0x331&&o->source.type!=0x332&&o->source.type!=0x333&&o->source.type!=0x338&&o->source.type!=0x339&&o->source.type!=0x351&&o->source.type!=0x33f&&o->source.type!=0x346&&o->source.type!=0x354&&o->source.type!=0x355&&o->source.type!=0x356&&o->source.type!=0x357&&o->source.type!=0x358&&o->source.type!=0x35b&&o->source.type!=0x40f&&o->source.type!=0x35a&&o->source.type!=0x35d&&o->source.type!=0x382&&o->source.type!=0x3b4&&o->source.type!=0x308&&o->source.type!=0x309&&o->source.type!=0x30b&&o->source.type!=0x30c&&o->source.type!=0x3d3&&o->source.type!=0x3d4&&o->source.type!=0x3d5&&o->source.type!=0x41c))return GH_PLACE_ARGUMENT;
+    kind==0x3b6||(kind==0x3bd&&b->work->room==0x200)||(kind==0x3bb&&b->work->room==0x204)||(kind==0x359&&b->work->room==0x201)||kind==0x3da||kind==0x35c||field_item||gh_om_currency_item(o,b->work->room));
+ if(!runtime&&!gh_om_fragment_profile_for(o->source.type)&&(o->source.type!=0x300&&o->source.type!=0x303&&o->source.type!=0x304&&o->source.type!=0x305&&o->source.type!=0x307&&o->source.type!=0x30a&&o->source.type!=0x30e&&o->source.type!=0x310&&o->source.type!=0x311&&o->source.type!=0x313&&o->source.type!=0x317&&o->source.type!=0x318&&o->source.type!=0x31a&&o->source.type!=0x320&&o->source.type!=0x322&&o->source.type!=0x323&&o->source.type!=0x324&&o->source.type!=0x325&&o->source.type!=0x326&&o->source.type!=0x330&&o->source.type!=0x331&&o->source.type!=0x332&&o->source.type!=0x333&&o->source.type!=0x338&&o->source.type!=0x339&&o->source.type!=0x351&&o->source.type!=0x33f&&o->source.type!=0x346&&o->source.type!=0x354&&o->source.type!=0x355&&o->source.type!=0x356&&o->source.type!=0x357&&o->source.type!=0x358&&o->source.type!=0x35b&&o->source.type!=0x40f&&o->source.type!=0x35a&&o->source.type!=0x35d&&o->source.type!=0x382&&o->source.type!=0x3b4&&o->source.type!=0x3b5&&o->source.type!=0x308&&o->source.type!=0x309&&o->source.type!=0x30b&&o->source.type!=0x30c&&o->source.type!=0x3d3&&o->source.type!=0x3d4&&o->source.type!=0x3d5&&o->source.type!=0x41c))return GH_PLACE_ARGUMENT;
  if(!runtime&&(!o->source.bytes||o->source.size<0x2e))return GH_PLACE_BOUNDS;
  if(runtime&&w(o->view.bytes+0x5e0))return fail(s,0x1b7de8,GH_PLACE_UNSUPPORTED);
  *out=0;s->frontier=0;
@@ -647,6 +649,65 @@ gh_scene_placement_status gh_om35c_initialize_001adbe8(gh_om35c_state *s,gh_om_o
  if(s->common.stage==3){uint8_t *p=o->view.bytes;put(p,0x250,w(p+0x250)|0x10000u);
   put(p,0x600,0);put(p,0x5b8,w(p+0x5b8)&~0x40u);s->common.stage=4;}
  return GH_PLACE_OK;
+}
+
+/* Original310B68->312198->3163F0, not the unrelated371 creator3161C0. */
+gh_scene_placement_status gh_om3b5_construct_001b56d8(void *data,size_t bytes,gh_title_player_view *view)
+{
+ if(!data||!view||bytes!=0x860)return GH_PLACE_ARGUMENT;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,bytes,view);if(e)return e;
+ uint8_t *p=data;put(p,0x214,0x428840);view->original_vtable214=0x428840;
+ for(unsigned i=0;i<6;i++){for(unsigned j=0;j<5;j++){memset(p+0x610+i*0x60+j*16,0,12);put(p,0x61c+i*0x60+j*16,0x3f800000);}p[0x664+i*0x60]=0;}
+ put(p,0x600,0);put(p,0x604,0);put(p,0x608,0);return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_om3b6_construct_001b6710(void *data,size_t bytes,gh_title_player_view *view)
+{
+ if(!data||!view||bytes!=0x630)return GH_PLACE_ARGUMENT;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(data,bytes,view);if(e)return e;
+ uint8_t *p=data;put(p,0x214,0x428928);view->original_vtable214=0x428928;
+ for(unsigned i=0;i<2;i++){memset(p+0x600+i*16,0,12);put(p,0x60c+i*16,0x3f800000);}
+ put(p,0x620,0);put(p,0x624,0);return GH_PLACE_OK;
+}
+static void capture_b5(gh_om3b5_state *s,const gh_om_object *o)
+{s->resource_source=o->resource.source;s->resource_identity=o->resource.bytes;s->resource_extent=o->resource.file_extent;}
+gh_scene_placement_status gh_om3b6_initialize_001b67d0(gh_om3b5_state *s,gh_om_object *o,const gh_om_initializer_bindings *b,int *out)
+{
+ if(!s||!o||!b||!out||!o->runtime_created||o->runtime_kind!=0x3b6||o->source.bytes||o->view.size!=0x630||!b->init||!b->shapes)return GH_PLACE_ARGUMENT;
+ int ready;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(&s->common,o,b,&ready);if(e||!ready)return e?e:GH_PLACE_UNSUPPORTED;*out=0;
+ gh_om_init_state *c=&s->common;uint32_t pc=0;int present,index;
+ if(!s->stage){capture_b5(s,o);if(gh_hitarea_object_create_001fe0e8(b->init,&o->view,2,&c->catapult_attack,&present,&pc))return fail(c,pc?pc:0x1fe0e8,GH_PLACE_UNSUPPORTED);c->catapult_attack_created=(uint8_t)(present&&!c->catapult_attack.fallback);s->stage=1;}
+ while(s->stage<=3){static const uint32_t z[]={0x3f000000,0,0xbf000000};const uint32_t v[]={0,0,z[s->stage-1]};
+  if(c->catapult_attack_created&&gh_hitarea_add_sphere_001fdaf0(&c->catapult_attack,b->shapes,o->view.bytes+0x80,v,0x3e800000,&index,&pc))return fail(c,pc?pc:0x1fdaf0,GH_PLACE_UNSUPPORTED);s->stage++;}
+ if(s->stage==4){if(c->catapult_attack_created){uint8_t *a=c->catapult_attack.bytes;
+  if(gh_hitarea_object_set_active_001fd668(&c->catapult_attack,0,&pc))return fail(c,pc?pc:0x1fd668,GH_PLACE_UNSUPPORTED);
+  put(a,0,w(a)|1u);item_put_half(a+0x46,0x41);put(a,0x4c,20);item_put_half(a+0x44,0xf0);put(a,0x40,0);put(a,0x10,0);put(a,0x14,0);put(a,0x18,0x3f800000);}
+  put(o->view.bytes,0x5b8,w(o->view.bytes+0x5b8)&~1u);s->stage=8;}
+ *out=1;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_om3b5_initialize_001b57e8(gh_om3b5_state *s,gh_om_object *o,const gh_om_initializer_bindings *b,gh_om_factory *factory,int *out)
+{
+ if(!s||!o||!b||!factory||!out||o->runtime_created||o->source.type!=0x3b5||o->view.size!=0x860||!b->init||!b->shapes)return GH_PLACE_ARGUMENT;
+ int ready;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(&s->common,o,b,&ready);if(e||!ready)return e?e:GH_PLACE_UNSUPPORTED;*out=0;
+ gh_om_init_state *c=&s->common;uint32_t pc=0;int present,index;
+ if(!s->stage){capture_b5(s,o);s->stage=1;}
+ while(s->stage<=2){unsigned i=s->stage-1;e=gh_om_factory_create_0030fa98(factory,s->create+i,0x3b6,0xffff,s->children+i);
+  if(e)return fail(c,factory->frontier?factory->frontier:0x30fa98,e);s->child_handle[i]=s->children[i]?s->children[i]->handle:0;s->stage++;}
+ while(s->stage<=4){unsigned i=s->stage-3;gh_om_object *child=s->children[i];
+  if(child){void *live=NULL;if(gh_room_object_lookup(factory->bindings.pools,s->child_handle[i],GH_ROOM_OBJECT_OM,factory,&live)||live!=child)return fail(c,0x30fa98,GH_PLACE_ARGUMENT);
+   if(!child->initialization){child->initialization=calloc(1,sizeof(gh_om3b5_state));if(!child->initialization)return fail(c,0x149738,GH_PLACE_MEMORY);}
+   int child_ready;e=gh_om3b6_initialize_001b67d0((gh_om3b5_state*)child->initialization,child,b,&child_ready);if(e||!child_ready)return fail(c,child->initialization->frontier?child->initialization->frontier:0x1b67d0,e?e:GH_PLACE_UNSUPPORTED);
+   put(child->view.bytes,0x62c,w(child->view.bytes+0x62c)&0x7fffffffu);}
+  s->stage++;}
+ if(s->stage==5){if(gh_hitarea_object_create_001fe218(b->init,&o->view,2,&c->hitarea,&present,&pc))return fail(c,pc?pc:0x1fe218,GH_PLACE_UNSUPPORTED);c->hitarea_created=(uint8_t)present;s->stage=6;}
+ if(s->stage==6){const uint32_t zero[]={0,0,0},size[]={0x3f800000,0x40000000,0x3f800000};
+  if(c->hitarea_created&&gh_hitarea_add_box_001fd9d8(&c->hitarea,b->shapes,o->view.bytes+0x80,zero,zero,size,&index,&pc))return fail(c,pc?pc:0x1fd9d8,GH_PLACE_UNSUPPORTED);s->stage=7;}
+ if(s->stage==7){uint8_t *p=o->view.bytes;if(c->hitarea_created&&gh_hitarea_object_set_active_001fd668(&c->hitarea,1,&pc))return fail(c,pc?pc:0x1fd668,GH_PLACE_UNSUPPORTED);
+  item_put_half(p+0x548,10);item_put_half(p+0x54a,10);
+  for(unsigned i=0;i<c->model.script.mesh_count;i++){const gh_actor_node_packets *packet;if(gh_actor_model_packet_at(&c->model,i,&packet))return fail(c,0x14b6f8,GH_PLACE_BOUNDS);
+   if(packet->node[0x40c]==0)put(packet->node,0x380,w(packet->node+0x380)&~1u);else if(packet->node[0x40c]==0x40)put(packet->node,0x380,w(packet->node+0x380)|1u);}
+  for(unsigned i=1;i<c->model.part_count&&i<6;i++){const gh_actor_part *part;if(gh_actor_model_part_at(&c->model,i,&part))return fail(c,0x14bfe0,GH_PLACE_BOUNDS);put(part->bytes,0x154,w(part->bytes+0x154)|0x18u);}
+  put(p,0x5b8,(w(p+0x5b8)&~1u)|0x80u);s->stage=8;}
+ c->frontier=0;*out=1;return GH_PLACE_OK;
 }
 
 gh_scene_placement_status gh_om_initialize_abort(gh_om_init_state*s){if(!s)return GH_PLACE_ARGUMENT;

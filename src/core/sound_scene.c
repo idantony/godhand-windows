@@ -61,8 +61,22 @@ gh_sound_scene_status gh_sound_scene_initialize_002cabe8(gh_sound_scene*s,
   * next consumer is not recovered. Never treat malformed lookup as absent. */
  be=gh_bundle_find(b,"BMH",0,&e);if(be==GH_BUNDLE_OK)s->bmh=e;else if(be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,be,GH_SOUND_SCENE_ASSET);
  be=gh_bundle_find(b,"SEH",0,&e);if(be==GH_BUNDLE_OK)s->seh=e;else if(be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,be,GH_SOUND_SCENE_ASSET);
- if(s->seh.bytes||s->bmh.bytes)return fail(s,s->seh.bytes?0x2ca390:0x2d2cf0,0,GH_SOUND_SCENE_UNSUPPORTED);
- if(s->control->effects.group!=0)return fail(s,0x2ca390,0,GH_SOUND_SCENE_UNSUPPORTED);
+ if(s->bmh.bytes)return fail(s,0x2d2cf0,0,GH_SOUND_SCENE_UNSUPPORTED);
+ /* 2CAC50..2CAC88 keeps only SEH version 1.1. Missing or mismatched
+  * headers use the default budget and the two group-zero rows. */
+ uint32_t group=0;
+ s->sample_budget=0xc8000;
+ if(s->seh.bytes){
+  if(s->seh.size<8)return fail(s,0x2cac58,0,GH_SOUND_SCENE_ASSET);
+  if(word(s->seh.bytes+4)!=0x3f8ccccdu)s->seh=(gh_bundle_entry){0};
+  else{
+   if(s->seh.size<0x14)return fail(s,0x2cac7c,0,GH_SOUND_SCENE_ASSET);
+   group=word(s->seh.bytes+0x10);
+   s->sample_budget=word(s->seh.bytes+0xc);
+  }
+ }
+ gh_voice_status config=gh_audio_effect_select_002ca390(&s->control->effects,group);
+ if(config)return fail(s,0x2ca390,config,GH_SOUND_SCENE_UNSUPPORTED);
  be=gh_bundle_find(b,"TS",0,&ts);
  if(be!=GH_BUNDLE_OK&&be!=GH_BUNDLE_NOT_FOUND)return fail(s,0x31ccf0,be,GH_SOUND_SCENE_ASSET);
  if(be==GH_BUNDLE_NOT_FOUND)ts=(gh_bundle_entry){0};
@@ -72,7 +86,6 @@ gh_sound_scene_status gh_sound_scene_initialize_002cabe8(gh_sound_scene*s,
   * release/update path; preserve registry generation rather than guessing. */
  ar=gh_audio_bank_views(s->registry,2,&programs,&sys,&samples,&afd);
  if(ar!=GH_AUDIO_NOT_FOUND)return fail(s,0x2cf600,ar,GH_SOUND_SCENE_UNSUPPORTED);
- s->sample_budget=0xc8000;
  (void)snprintf(path,sizeof(path),"se/r%03x.ses",(unsigned)(uint16_t)w->room&0xfffu);
  if(gh_disc_find(d->disc,path,&index)!=GH_DISC_OK){
   memcpy(path,"se/r100.ses",11);

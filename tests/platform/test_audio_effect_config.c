@@ -31,6 +31,12 @@ int main(int argc,char**argv)
  memcpy(row,row_save,4);memcpy(lookup,lookup_save,4);
  before=s;C(gh_audio_effect_config_from_elf(&s,elf,51)==GH_VOICE_BOUNDS&&!memcmp(&s,&before,sizeof(s)));
  unsigned char saved=elf[0];elf[0]=0;C(gh_audio_effect_config_from_elf(&s,elf,(size_t)size)==GH_VOICE_BOUNDS&&!memcmp(&s,&before,sizeof(s)));elf[0]=saved;
+ gh_audio_effect_config room=s;
+ C(!gh_audio_effect_select_002ca390(&room,2)&&room.group==2);
+ for(unsigned i=0;i<2;i++)C(room.pending[i].type==1&&room.pending[i].left==45&&room.pending[i].right==45);
+ before=room;C(gh_audio_effect_select_002ca390(&room,4)==GH_VOICE_BOUNDS&&!memcmp(&before,&room,sizeof(room)));
+ C(!gh_audio_effect_group0_002ca390(&room)&&room.group==0&&room.pending[0].type==3&&!room.pending[1].type);
+ before=s;
  /* Tail identity survives stores; publication copies EVERY byte, both rows. */
  s.pending[0].core=7;s.pending[0].retained16[4]=0xbee1;s.pending[1].retained16[0]=0xabc2;
  C(!gh_audio_effect_group0_002ca390(&s)&&s.group==0&&s.pending[0].type==3&&s.pending[0].lookup_value==18496);
