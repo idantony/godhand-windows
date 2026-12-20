@@ -140,3 +140,203 @@ static int balcony_partner(gh_enemy_ems *owner,gh_game_init_state *init,gh_game_
  free(parts);free(saved);
  return 0;
 }
+
+/* Registered EM04 MD0's real 518 C1 enters original 25BCC0. The
+ * counter owns its subsequent 528 C1 after the pre-grab Take expires. */
+typedef struct {
+ gh_enemy_entry *entry;unsigned release_calls,sound_calls;int pause_release,pause_sound;
+} r103_escape_counter_probe;
+static gh_actor_motion_status r103_escape_counter_release(void *opaque,const gh_title_player_view *actor,
+ int32_t kind,uint32_t mode,uint32_t *pc)
+{
+ r103_escape_counter_probe *s=opaque;CHECK(actor&&actor->bytes==s->entry->object.view.bytes);
+ ++s->release_calls;
+ if(s->pause_release){*pc=0x306200;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ return r103_md2_release(s->entry->b.effects,actor,kind,mode,pc);
+}
+static gh_actor_motion_status r103_escape_counter_sound(void *opaque,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ r103_escape_counter_probe *s=opaque;gh_sequence_sound_proof proof;
+ CHECK(cue->model==&s->entry->initialize.model.model&&cue->actor==&cue->model->root&&
+  cue->actor->bytes==s->entry->object.view.bytes&&
+  gh_actor_motion_sequence_sound_proof(cue,&proof)&&proof.resource==s->entry->resource.bytes);
+ ++s->sound_calls;*handle=0;*pc=0;
+ if(s->pause_sound){s->pause_sound=0;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ return GH_ACTOR_MOTION_OK;
+}
+static int check_r103_escape_counter(gh_enemy_ems *owner,const gh_enemy_actor_bindings *b,
+ const uint8_t *elf,size_t elf_size,unsigned stamp,const uint8_t *core,size_t core_size,const gh_bundle *room)
+{
+ gh_game_init_state *init=b->entry.init;gh_game_title_player *actor=NULL;
+ gh_enemy_ems_live live={0};uint32_t handle=0,pc=0;
+ CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
+  !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&
+  live.enemy202&&gh_enemy_entry_model_is_r103_balcony(live.model));
+ gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *entry=&enemy->entry;
+ gh_actor_motion *m=&enemy->motion.motion;const gh_actor_motion old_motion=*m;
+ const gh_actor_model old_model=*live.model;const gh_object_view resource=entry->resource;
+ const gh_enemy_request request=entry->request;const gh_core_save_view save=entry->b.save;
+ const gh_game_mt random=init->random;const float *rate=enemy->b.canonical_rate;
+ uint8_t *p=actor->view.bytes,*saved=malloc(actor->view.size),*parts=malloc(0x220u*old_model.part_count);
+ uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
+ /* This isolated counter runs without the frame tick which retires
+  * emitters from earlier tests. Give it its own real CORE pool. */
+ gh_game_effects *previous=entry->b.effects,*provider=calloc(1,sizeof(*provider));
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ CHECK(saved&&parts&&provider&&esp&&emit&&((const uint8_t *)entry->b.work)[0x5b1]<=1&&
+  !gh_game_effects_initialize_00305a68(provider,esp,0x100180,emit,0x26060,core,core_size,room));
+ entry->b.effects=provider;
+ const gh_effect_create_bindings isolated={
+  .storage={provider,esp,emit,0x100180,0x26060,gh_effect_create_actor_match,provider},
+  .work=entry->b.work,.random=&init->random,.model=live.model,.atan_coeff=enemy->b.atan_coeff};
+ const gh_effect_create_bindings *effects=&isolated;
+ memcpy(saved,p,actor->view.size);
+ for(unsigned i=0;i<old_model.part_count;i++)memcpy(parts+0x220u*i,old_model.parts[i].bytes,0x220);
+ const gh_game_camera camera_identity=init->camera;gh_game_camera *old_camera=init->active_camera;
+ gh_game_pl_camera camera={0};CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
+ uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player={0};
+ CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
+ memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x10a01},4);
+ memcpy(raw+0x548,&(uint32_t){(1u<<16)|100},4);
+ gh_object_opacity_environment opacity={init,&camera,&player,1};
+ const float step=1;enemy->b.canonical_rate=&step;
+ memset(init->heat,0,sizeof(init->heat));memcpy(init->heat,&(float){120},4);
+ uint8_t initial_heat[sizeof(init->heat)],expected_heat[sizeof(init->heat)];
+ memcpy(initial_heat,init->heat,sizeof(initial_heat));
+ CHECK(!gh_game_heat_gain_002a9978(init,entry->b.work,entry->b.save,10,&pc));
+ memcpy(expected_heat,init->heat,sizeof(expected_heat));memcpy(init->heat,initial_heat,sizeof(initial_heat));
+ r103_escape_counter_probe probe={.entry=entry};
+ m->b.effect=r103_escape_counter_release;m->b.context=&probe;
+ m->b.sound=r103_escape_counter_sound;m->b.sound_context=&probe;
+ memcpy(p+0x2f4,&(uint32_t){0x4d00},4);memcpy(p+0x570,&(uint16_t){0xffff},2);
+ gh_actor_motion_call hold={0};
+ CHECK(!gh_actor_motion_call_open_parameters_002a8578(&hold,m,&m->b,word(resource.bytes+0x518),
+  word(resource.bytes+0x51c),0,0,0,1)&&!gh_actor_motion_call_step_002a8578(&hold)&&hold.complete);
+ p[0x2f6]=1;memcpy(p+0x430,&(float){20},4);memcpy(p+0x444,&step,4);memcpy(p+0x3a8,&step,4);
+ int ended=0;CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+  m->sequence_time==20&&(word(p+0x3ac)&0xffff)==0x10);
+ memcpy(p+0x2f4,&(uint32_t){0x01001d01},4);memset(p+0x568,0,2);
+ const unsigned hp=stamp==8?298:322;
+ memcpy(p+0x548,&(uint32_t){(hp<<16)|322u},4);
+ memcpy(p+0x17ac,&(uint32_t){stamp==8?310u:0u},4);memcpy(p+0x17b4,&(uint32_t){stamp==8?12u:0u},4);
+ memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+ memcpy(p+0x618,&(float){7},4);memset(p+0x1734,0,4);memset(p+0x17cc,0,4);memset(p+0x1704,0,4);
+ CHECK(gh_enemy_ems_begin_em27_escape(owner,handle,&actor->view,&player));
+ memcpy(raw+0x2f4,&(uint32_t){0x00013900},4);memset(raw+0x56e,0,2);
+ CHECK(gh_enemy_ems_em27_escape_motion(owner,handle,&player,NULL));
+ const gh_actor_motion sampled=*m;uint8_t *held=malloc(actor->view.size);CHECK(held);memcpy(held,p,actor->view.size);
+ const unsigned released=probe.release_calls;
+ for(unsigned bad=0;bad<15;bad++){
+  memcpy(p,held,actor->view.size);*m=sampled;*live.model=old_model;live.model->motion_owner=m;
+  entry->request=request;entry->resource=resource;entry->initialize.model.occurrence=0;
+  if(bad==0)m->original_call.release_previous=0;if(bad==1)m->original_call.candidate_offset++;
+  if(bad==2)m->original_call.complete=0;if(bad==3)m->b.resource++;
+  if(bad==4)m->b.borrowed_resource_handle=handle;if(bad==5)m->b.borrowed_resource_snapshot_known=1;
+  if(bad==6)entry->resource.source.generation++;if(bad==7)entry->initialize.model.occurrence=1;
+  if(bad==8)entry->request.object_kind=0x202;if(bad==9)entry->request.dependency_kind=0x203;
+  if(bad==10)p[0x2f7]=0;if(bad==11)memcpy(p+0x568,&(uint16_t){1},2);
+  if(bad==12)p[0x3ac]=0;if(bad==13)m->original_call.flags=2;
+  if(bad==14){m->sequence_time=25;memcpy(p+0x41c,&(float){25},4);memcpy(p+0x430,&(float){26},4);}
+  gh_enemy202_move denied={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+  CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player,elf,elf_size)&&!denied.substate67_motion.active&&
+   (word(p+0x548)>>16)==hp&&probe.release_calls==released&&!memcmp(initial_heat,init->heat,sizeof(initial_heat))&&
+   !memcmp(&random,&init->random,sizeof(random)));
+ }
+ memcpy(p,held,actor->view.size);*m=sampled;*live.model=old_model;live.model->motion_owner=m;
+ entry->request=request;entry->resource=resource;entry->initialize.model.occurrence=0;
+ probe.pause_sound=1;enemy->b.canonical_rate=NULL;
+ gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+ CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,effects));
+ /* The real hold has no old SEQ effects. Pause the next original
+  * sample through an absent rate, after C1 and its preview have completed. */
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)&&move.frontier==0x157c18&&
+  move.substate67_motion.complete&&move.pending_ai_pc==0x25bcc0&&move.substate67_stage==235&&
+  m->original_call.release_previous&&m->motion.offset==word(resource.bytes+0x528)&&
+  r103_borrowed_sample(p)==0&&(word(p+0x548)>>16)==hp&&!(word(p+0x568)&0xffff)&&
+  word(p+0x5f4)==1&&!memcmp(&random,&init->random,sizeof(random)));
+ m->original_call.flags=2;
+ CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)&&move.frontier==0x25bcc0&&
+  (word(p+0x548)>>16)==hp&&r103_borrowed_sample(p)==0&&!memcmp(&random,&init->random,sizeof(random)));
+ m->original_call.flags=0;enemy->b.canonical_rate=&step;
+ gh_effect_view est;CHECK(!gh_effect_est_at_00306030(effects->storage.effects,0x58,0x27,&est)&&word(est.bytes+4)==4);
+ gh_game_mt expected=random;uint32_t draw;
+ for(unsigned i=0;i<4;i++)if(!est.bytes[16+i*0x2f0+0x28e])CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
+ int result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size);
+ if(result)fprintf(stderr,"R103 counter bind stamp%u pc%X stage%u phase%u\n",stamp,move.frontier,move.substate67_stage,move.state1_phase);
+ CHECK(!result&&move.original_returned&&word(p+0x2f4)==0x01011d01&&m->original_call.release_previous&&
+  m->motion.offset==word(resource.bytes+0x528)&&m->sequence_time==0&&(word(p+0x548)>>16)==hp&&word(p+0x5f4)==1&&
+  !memcmp(&expected,&init->random,sizeof(expected)));
+ unsigned attachments=0;
+ for(unsigned i=0;i<256;i++){
+  gh_effect_emitter_view v;
+  if(!gh_effect_create_emitter_at(effects->storage.effects,i,&v)&&v.actor==&actor->view&&
+   word(v.payload+0x18c)==0x00270058u){CHECK(gh_effect_player_attachment_emitter_is_bound(&v));attachments++;}
+ }
+ CHECK(attachments==4&&move.death_effect_create.complete&&move.death_effect_create.original_return&&
+  move.death_effect_create.configuration_model==live.model&&move.death_effect_create.request.bank==0x58&&
+  move.death_effect_create.request.index==0x27&&move.death_effect_create.configuration_nested_scale==word(p+0x114));
+ /* The raw legacy API has no registered model and must remain closed.
+  * The completed real Move above must use the typed model API instead. */
+ gh_effect_create_call legacy={0};
+ const gh_effect_create_request raw_counter={.bank=0x58,.index=0x27,.actor=&actor->view,.mode=0,.selector=-1};
+ CHECK(gh_effect_create_actor_sequence_in_room_0014fb48(&legacy,&raw_counter,word(p+0x114),NULL)&&!legacy.active);
+ for(unsigned bad=0;bad<8;bad++){
+  const gh_actor_motion_invocation issued=m->original_call;gh_actor_model copied=*live.model;
+  gh_title_player_view copied_actor=actor->view;
+  gh_effect_create_request q={.bank=0x58,.index=bad==5?0x59:0x27,.actor=bad==6?&copied_actor:&actor->view,
+   .mode=0,.selector=-1};
+  if(bad==0)m->original_call.release_previous=0;if(bad==1)m->original_call.candidate_offset++;
+  if(bad==2)m->b.borrowed_resource_handle=handle;if(bad==3)entry->resource.source.generation++;
+  if(bad==7)entry->resource.kind=0x202;
+  gh_effect_create_call denied={0};
+  CHECK(gh_effect_create_actor_sequence_model_0014fb48(&denied,&q,word(p+0x114),bad==4?&copied:live.model)&&
+   !denied.active&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(bad==0)CHECK(gh_enemy_counter_heat_002a9978(enemy,&pc)&&pc==0x2a9978&&
+   !memcmp(initial_heat,init->heat,sizeof(initial_heat)));
+  m->original_call=issued;m->b.borrowed_resource_handle=0;entry->resource=resource;
+ }
+ unsigned heat_retry=0,sound_retry=0;
+ for(unsigned tick=0;tick<110&&word(p+0x2f4)==0x01011d01;tick++){
+  move=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0,.player_aux_698_known=1};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity)&&!gh_enemy202_move_bind_impact(&move,effects));
+  const int heat_fault=!heat_retry&&(word(p+0x3ac)&2u)&&word(p+0x5f4);
+  if(heat_fault)entry->b.save.size=0;
+  result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size);
+  if(result&&move.frontier==0x2cba48){
+   CHECK(!sound_retry++&&probe.sound_calls==1&&(word(p+0x548)>>16)==hp&&
+    !memcmp(initial_heat,init->heat,sizeof(initial_heat))&&!memcmp(&expected,&init->random,sizeof(expected)));
+   result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size);
+  }
+  if(heat_fault){
+   CHECK(result&&move.frontier==0x2a9978&&move.substate67_stage==234&&(word(p+0x548)>>16)==hp-50&&
+    !word(p+0x5f4)&&!memcmp(initial_heat,init->heat,sizeof(initial_heat)));
+   entry->b.save=save;
+   m->original_call.release_previous=0;
+   CHECK(gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size)&&move.frontier==0x25bcc0&&
+    (word(p+0x548)>>16)==hp-50&&!memcmp(initial_heat,init->heat,sizeof(initial_heat)));
+   m->original_call.release_previous=1;heat_retry++;
+   result=gh_enemy202_move_00208be0(&move,enemy,&player,elf,elf_size);
+  }
+  if(result)fprintf(stderr,"R103 counter frame stamp%u tick%u pc%X stage%u time%f\n",stamp,tick,move.frontier,move.substate67_stage,m->sequence_time);
+  CHECK(!result&&move.original_returned&&!memcmp(&expected,&init->random,sizeof(expected))&&
+   (word(raw+0x548)>>16)==1&&!memcmp(heat_retry?expected_heat:initial_heat,init->heat,sizeof(initial_heat)));
+ }
+ CHECK(word(p+0x2f4)==0xd01&&m->sequence_time==95&&p[0x436]&&(word(p+0x3ac)&0xffff)==0x208&&
+  (word(p+0x548)>>16)==hp-50&&!word(p+0x5f4)&&heat_retry==1&&sound_retry==1&&probe.sound_calls==6&&
+  word(p+0x17ac)==(stamp==8?310u:0u)&&word(p+0x17b4)==(stamp==8?12u:0u));
+ CHECK(!r103_md2_release(entry->b.effects,&actor->view,0,2,&pc));
+ gh_enemy_ems_end_em27_escape(owner,&player);
+ memcpy(init->heat,heat,sizeof(heat));init->camera=camera_identity;init->active_camera=old_camera;
+ enemy->b.canonical_rate=rate;entry->b.save=save;
+ *m=old_motion;*live.model=old_model;memcpy(p,saved,actor->view.size);
+ for(unsigned i=0;i<old_model.part_count;i++)memcpy(old_model.parts[i].bytes,parts+0x220u*i,0x220);
+ /* Original effect initialization consumes the documented seeds. Restore
+  * this independent fixture's stream before other original callers run. */
+ entry->b.effects=previous;gh_effect_create_forget_on_owner_destroy(provider);free(provider);free(esp);free(emit);
+ init->random=random;free(held);free(parts);free(saved);
+ printf("PASS registered R103 stamp%u original1D/25BCC0 actual518 C1->528 C1, four real58:27 attachments, singleHIT50/Heat10, sample/sound/Heat retries,24 refusals, complete counter tail to0D, retainedTake unchanged\n",stamp);
+ return 0;
+}

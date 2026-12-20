@@ -5726,9 +5726,10 @@ static int registered_counter_heat_owner(const gh_enemy_actor *enemy)
  const gh_actor_motion *motion=&enemy->motion.motion;
  const gh_actor_motion_invocation *call=&motion->original_call;
  const gh_object_view *resource=&entry->resource;
+ const int balcony=gh_enemy_entry_model_is_r103_balcony(model);
  if(!gh_enemy_entry_model_has_registered_resource(model)||
-    entry->request.object_kind!=0x202||entry->request.dependency_kind!=0x200||
-    (entry->request.dependency_flags&&(!gh_enemy_entry_model_is_r105_em27(model)||
+    entry->request.object_kind!=(balcony?0x204u:0x202u)||entry->request.dependency_kind!=0x200||
+    (entry->request.dependency_flags&&((!balcony&&!gh_enemy_entry_model_is_r105_em27(model))||
      word(entry->object.view.bytes+0x564)!=0x227))||
     entry->initialize.model.occurrence||word(entry->object.view.bytes+0x2f4)!=0x01011d01u||
     resource->file_extent<0x538||motion->b.model!=model||motion->b.work!=entry->b.work||

@@ -1885,7 +1885,10 @@ static int registered_attack_sequence(const gh_enemy202_move *s,const uint8_t **
     if(!unarmed_rows&&!default_em00&&!r101_short&&!r101_counter&&!em0c&&((authored!=0x200&&authored!=0x201)||!(entry->request.dependency_flags&1u)))return 0;
     const uint32_t dependency=word(entry->object.view.bytes+0x564);
     const gh_object_view *resource=&entry->resource;
-    if(((unarmed_rows||default_em00||canonical_counter)?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=((unarmed_rows||default_em00||east27||r101_short||r101_counter)?0x202u:0x201u)||
+    /* The completed25BCC0 C1 keeps the registered EM04 MD0 bundle.
+     * Preserve its kind204 when choosing the typed SEQ effect path. */
+    const int balcony_counter=r101_counter&&gh_enemy_entry_model_is_r103_balcony(&entry->initialize.model.model);
+    if(((unarmed_rows||default_em00||canonical_counter)?dependency!=authored:em0c?dependency!=0x20c:(dependency!=0x227&&dependency!=0x228))||resource->kind!=(balcony_counter?0x204u:(unarmed_rows||default_em00||east27||r101_short||r101_counter)?0x202u:0x201u)||
        !resource->file_extent_known||resource->file_extent>resource->size||resource->file_extent<0x6c4||
        motion->b.model!=&entry->initialize.model.model||motion->b.work!=entry->b.work||
        motion->b.resource!=resource->bytes||motion->b.resource_bytes!=resource->file_extent||
@@ -5844,8 +5847,10 @@ static int exchanged_escape_entry(const gh_enemy202_move *s)
 {
  const gh_enemy_entry *entry=s->runtime.entry;
  return s->enemy&&entry==&s->enemy->entry&&s->runtime.motion==&s->enemy->motion.motion&&
-    gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)&&
-    word(entry->object.view.bytes+0x564)==0x227&&half(entry->object.view.bytes+0x640)==2&&
+    (gh_enemy_entry_model_is_r103_balcony(&entry->initialize.model.model)||
+     (gh_enemy_entry_model_is_r105_em27(&entry->initialize.model.model)&&
+      half(entry->object.view.bytes+0x640)==2))&&
+    word(entry->object.view.bytes+0x564)==0x227&&
     !word(entry->object.view.bytes+0x6ec)&&!gh_enemy_timers_weapon_kind(&s->enemy->timers)&&
     registered_motion(&s->runtime)&&own_motion_resource(&s->runtime.motion->b);
 }
@@ -5872,16 +5877,14 @@ static int registered_em00_escape_counter_owner(const gh_enemy202_move *s,const 
        /* 25BCC0 has already previewed damage and replaced the hold timer
         * with the lethal selector. Resume only that same pending C1. */
        const gh_enemy_entry *entry=s->runtime.entry;
-       const gh_object_view *r=&entry->resource;
        const size_t row=half(p+0x568)?0x530:0x528;
        return s->pending_ai_pc==0x25bcc0&&s->substate67_stage==231&&half(p+0x568)<=1&&
-          !call->complete&&call->current==s->runtime.motion&&call->next.model==&entry->initialize.model.model&&
-          call->next.work==entry->b.work&&call->next.resource==r->bytes&&call->next.resource_bytes==r->file_extent&&
-          own_motion_resource(&call->next)&&r->file_extent>=row+8&&call->motion_offset==word(r->bytes+row)&&
-          call->candidate_offset==word(r->bytes+row+4)&&!call->start_frame_bits&&
-          !call->blend_frames&&!call->flags&&call->release_previous==1;
+          gh_actor_motion_matches_pending_enemy_call(entry,call,s->runtime.motion,row,row+4,0,0,0,1);
     }
-    return (int16_t)half(p+0x568)<1&&registered_motion_invocation(s,0,0,0,1,0)&&
+    /* The registered EM04 exchange issued C1 at 236190. The existing
+     * R105 no-release hold is C0. Both retain their actual sampled 518. */
+    const int release=gh_enemy_entry_model_is_r103_balcony(s->runtime.motion->b.model);
+    return (int16_t)half(p+0x568)<1&&registered_motion_invocation(s,0,0,0,1,release)&&
        bound_recovery_row(s,0x518)&&gh_em27_hold_sample(s->runtime.motion,p);
  }
  return registered_unarmed_em00_choice_owner(s,p)&&
