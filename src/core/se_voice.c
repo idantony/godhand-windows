@@ -3360,14 +3360,16 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
  /* Local 16 and 40 in EM00 use a one-tick duplicate window. Keep other
   * 85 callers (including MD0 combo 5) on their own birth checks. */
  const int local40=v->requested_program==40;
- /* EM0E uses the entry's dependency bank. EM03 and EM4B program 16
-  * have the same one-frame age rule as EM00, with different PCM rows.
-  * finite_voice_owner checks the active bank against that dependency. */
+ /* Local program 16 uses the normalized bank key, just like 2CB418.
+  * In R500 the 24B dependency shares EM16's PCM, not EM4B's slot 11.
+  * Both callers have verified the live entry and bank in finite_voice_owner. */
  const uint8_t *actor=v->model&&v->model->root.size>=0x568?v->model->root.bytes:NULL;
- const uint32_t em0e=actor&&h(actor+0x2fe)==0x20e&&v->info.bank?w(actor+0x564):0;
- const int em03=em0e==0x203,em4b=em0e==0x24b;
+ int32_t key=0;
+ if(actor&&h(actor+0x2fe)==0x20e&&v->info.bank&&v->requested_program==16&&
+    gh_enemy_se_normalize_002cb3a8(v->model->enemy_entry->b.banks,w(actor+0x564),&key))return 0;
+ const int em03=key==0x203,em4b=key==0x24b,em16=key==0x216;
  const unsigned slot16=em4b?11u:12u;
- const uint32_t offset16=em03?0x12d20u:em4b?0x160d0u:0x131a0u;
+ const uint32_t offset16=em03?0x12d20u:em4b?0x160d0u:em16?0x11200u:0x131a0u;
  const int sequence_age_one=!v->direct_request&&(v->requested_program==16||local40)&&
     v->info.program==v->requested_program&&!v->variants&&h(p+4)==(local40?15u:slot16)&&
     w(p+32)==0x00010085&&w(p+36)==(local40?0x401u:0x400u)&&
@@ -3402,8 +3404,8 @@ static int finite_voice_parameters(const gh_se_voice_engine *s,const struct voic
     (h(sample->data+10)!=0x5fc0&&h(sample->data+10)!=0x5fcb)||w(sample->data+12))return 0;
  if(sequence_age_one&&(w(sample->data)!=(local40?0x3430u:offset16)||w(sample->data+4)!=11025||
     w(sample->data+8)!=0x5fcb80ffu))return 0;
- if(sequence_age_one&&!local40&&(em03||em4b)&&
-    (w(p+4)!=(em4b?0x022b000bu:0x022d000cu)||w(p+8)!=0x255||w(p+12)!=0x00200000||
+ if(sequence_age_one&&!local40&&(em03||em4b||em16)&&
+    (w(p+4)!=(em4b?0x022b000bu:em16?0x022b000cu:0x022d000cu)||w(p+8)!=0x255||w(p+12)!=0x00200000||
      w(p+16)!=(em4b?0x00780078u:0x007d007du)||w(p+24)!=0x0064ff38||w(p+28)!=0x00030000))return 0;
  if(melee){
     if(!em0a_local_voice_pcm(v->info.program,p,sample->data)&&

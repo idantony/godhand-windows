@@ -705,6 +705,10 @@ gh_scene_placement_status gh_ol30_initialize_00182958(gh_om041c_state*s,gh_om_ob
  }
  *out=1;return GH_PLACE_OK;
 }
+gh_scene_placement_status gh_ol30_reset_pose_00182ff8(gh_om041c_state*s)
+{
+ if(!s||!s->initialized||!is_laundry_430(s))return GH_PLACE_ARGUMENT;return laundry_pose_00182ff8(s);
+}
 gh_scene_placement_status gh_ol30_set_position_00183240(gh_om041c_state*s,const void*position)
 {
  if(!s||!s->initialized||!is_laundry_430(s)||!position)return GH_PLACE_ARGUMENT;

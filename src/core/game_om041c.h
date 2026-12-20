@@ -20,6 +20,8 @@ typedef struct {
 
 gh_scene_placement_status gh_ol30_construct_00182888(void *,size_t,gh_title_player_view *);
 gh_scene_placement_status gh_ol30_initialize_00182958(gh_om041c_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
+/* R507 CF0 passes the SAME current root position/rotation to182FF8. */
+gh_scene_placement_status gh_ol30_reset_pose_00182ff8(gh_om041c_state *);
 gh_scene_placement_status gh_ol30_set_position_00183240(gh_om041c_state *,const void *);
 gh_scene_placement_status gh_ol30_set_euler_001832a8(gh_om041c_state *,const void *);
 gh_scene_placement_status gh_ol30_move_00182ae0(gh_om041c_state *,const gh_motion_ik_globals *,uint8_t *);

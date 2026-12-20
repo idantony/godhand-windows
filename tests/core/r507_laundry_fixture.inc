@@ -1,3 +1,60 @@
+static void r507_wind_advance(gh_game_mt*expected,unsigned count){uint32_t v;while(count--)C(!gh_game_mt_next_0030f348(expected,&v));}
+static void check_r507_wind_task(gh_om_factory*f,gh_boot_work*work,gh_game_init_state*init,const gh_motion_ik_globals*ik,
+ const gh_om_frame_runtime*runtime,const gh_object_opacity_environment*environment)
+{
+ uint8_t raw[0x190];memset(raw,0xa5,sizeof(raw));for(unsigned i=0;i<8;i++){uint8_t*p=raw+0x10+0x30*i;memset(p,0,12);memset(p+0x10,0,12);const uint32_t one=0x3f800000;memcpy(p+12,&one,4);memcpy(p+0x1c,&one,4);}
+ uint8_t pristine[sizeof(raw)];memcpy(pristine,raw,sizeof(raw));uint32_t pc=0;gh_r507_wind state={0};gh_game_mt expected=init->random;
+ gh_om_object*o=f->objects;gh_om041c_state*cloth=(gh_om041c_state*)o->initialization;uint8_t points[8][14*0x50];for(unsigned i=0;i<8;i++)memcpy(points[i],f->objects[i].view.bytes+0x600,sizeof(points[i]));
+ for(unsigned bad=0;bad<5;bad++){
+  gh_r507_wind denied={0};if(!bad)o->source.type=0x42f;if(bad==1)o->view.bytes[0x214]^=1;if(bad==2)o->resource.source.generation++;if(bad==3)cloth->common.model.native_identity=NULL;if(bad==4)o->view.bytes[0x2fe]^=1;
+  C(gh_r507_move_wind_00000cf0(&denied,work,raw,sizeof(raw),f,&init->random,ik,NULL,NULL,&pc)!=GH_R003_OK&&pc==0x2ae218&&!memcmp(raw,pristine,sizeof(raw))&&!memcmp(&expected,&init->random,sizeof(expected)));
+  if(!bad)o->source.type=0x430;if(bad==1)o->view.bytes[0x214]^=1;if(bad==2)o->resource.source.generation--;if(bad==3)cloth->common.model.native_identity=&cloth->common.model;if(bad==4)o->view.bytes[0x2fe]^=1;
+ }
+ /* First call performs all eight original reset poses, forty shared MT
+  * draws, then its first interval's position/countdown BEFORE VecRotVec. */
+ C(gh_r507_move_wind_00000cf0(&state,work,raw,sizeof(raw),f,&init->random,NULL,NULL,NULL,&pc)==GH_R003_UNSUPPORTED&&pc==0x150830&&state.stage==4&&!state.cursor&&state.pending==o);
+ r507_wind_advance(&expected,40);C(!memcmp(&expected,&init->random,sizeof(expected))&&!memcmp(raw,pristine,0x10));
+ for(unsigned i=0;i<8;i++){float row[12];memcpy(row,raw+0x10+0x30*i,sizeof(row));C(row[2]==.5f&&row[6]==0&&row[9]==29&&w((uint8_t*)row+12)==0x3f800000&&w((uint8_t*)row+28)==0x3f800000&&w((uint8_t*)row+40)==0xa5a5a5a5&&w((uint8_t*)row+44)==0xa5a5a5a5);memcpy(points[i],f->objects[i].view.bytes+0x600,sizeof(points[i]));}
+ uint8_t paused[sizeof(raw)];memcpy(paused,raw,sizeof(raw));
+ for(unsigned retry=0;retry<2;retry++)C(gh_r507_move_wind_00000cf0(&state,work,raw,sizeof(raw),f,&init->random,NULL,NULL,NULL,&pc)==GH_R003_UNSUPPORTED&&pc==0x150830&&!memcmp(paused,raw,sizeof(raw))&&!memcmp(&expected,&init->random,sizeof(expected)));
+ gh_r507_wind copied=state;C(gh_r507_move_wind_00000cf0(&copied,work,raw,sizeof(raw),f,&init->random,ik,NULL,NULL,&pc)==GH_R003_ARGUMENT&&!memcmp(paused,raw,sizeof(raw))&&!memcmp(&expected,&init->random,sizeof(expected)));
+ o->resource.source.generation++;C(gh_r507_move_wind_00000cf0(&state,work,raw,sizeof(raw),f,&init->random,ik,NULL,NULL,&pc)!=GH_R003_OK&&pc==0x2ae218&&!memcmp(paused,raw,sizeof(raw))&&!memcmp(&expected,&init->random,sizeof(expected)));o->resource.source.generation--;
+ /* Original per-target AddWind expressed directly through the already
+  * verified vector and cloth leaves, including the opposite-facing bridge. */
+ const int saved_round=fegetround();uint8_t oracle[8][14*0x50];unsigned affected=0,flipped=0;
+ for(unsigned i=0;i<8;i++){
+  gh_om_object*actor=f->objects+i;float row[12],angles[3],rotation[16],offset[4],direction[4],center[3];memcpy(row,raw+0x10+0x30*i,sizeof(row));memcpy(angles,actor->view.bytes+0x100,12);
+  C(!gh_actor_matrix_rotation_00147728(angles,0,rotation,GH_STATIC_BINARY32_REFERENCE,&pc)&&!gh_scene_at_apply_world_001508d8(rotation,row,offset)&&!gh_scene_at_apply_world_001508d8(rotation,ik->default_axis,direction));
+  C(!fesetround(FE_TOWARDZERO));volatile float dot=direction[0]*ik->default_axis[0];volatile float dy=direction[1]*ik->default_axis[1],dz=direction[2]*ik->default_axis[2];dot=dot+dy;dot=dot+dz;
+  if(dot<0){flipped++;for(unsigned n=0;n<3;n++)direction[n]=-direction[n];}
+  C(!fesetround(FE_TONEAREST));for(unsigned n=0;n<3;n++){float p;memcpy(&p,actor->view.alias_f0+4*n,4);volatile float sum=p+offset[n];center[n]=sum;}
+  C(!gh_om041c_add_wind_002ae218((gh_om041c_state*)actor->initialization,center,direction,.7f,row[8]));memcpy(oracle[i],actor->view.bytes+0x600,sizeof(oracle[i]));affected+=memcmp(points[i],oracle[i],sizeof(points[i]))!=0;memcpy(actor->view.bytes+0x600,points[i],sizeof(points[i]));
+ }
+ C(flipped>0);C(!fesetround(saved_round));
+ f->objects[3].resource.source.generation++;
+ for(unsigned retry=0;retry<2;retry++){
+  C(gh_r507_move_wind_00000cf0(&state,work,raw,sizeof(raw),f,&init->random,ik,NULL,NULL,&pc)!=GH_R003_OK&&pc==0x2ae218&&state.stage==4&&state.cursor==3&&!memcmp(paused,raw,sizeof(raw))&&!memcmp(&expected,&init->random,sizeof(expected)));
+  for(unsigned i=0;i<8;i++)C(!memcmp(i<3?oracle[i]:points[i],f->objects[i].view.bytes+0x600,sizeof(points[i])));
+ }
+ f->objects[3].resource.source.generation--;
+ C(!gh_r507_move_wind_00000cf0(&state,work,raw,sizeof(raw),f,&init->random,ik,NULL,NULL,&pc)&&!pc&&state.stage==3&&!state.cursor&&!state.pending&&!memcmp(&expected,&init->random,sizeof(expected)));
+ for(unsigned i=0;i<8;i++)C(!memcmp(oracle[i],f->objects[i].view.bytes+0x600,sizeof(oracle[i])));
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ for(unsigned tick=1;tick<=1200;tick++){
+  if(tick>1){C(!fesetround(modes[tick%4])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_DIVBYZERO));const int exceptions=fetestexcept(FE_ALL_EXCEPT);
+   C(!gh_r507_move_wind_00000cf0(&state,work,raw,sizeof(raw),f,&init->random,ik,NULL,NULL,&pc)&&!pc&&fegetround()==modes[tick%4]&&fetestexcept(FE_ALL_EXCEPT)==exceptions);
+   if(tick%30==0)r507_wind_advance(&expected,40);C(!memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  for(unsigned i=0;i<8;i++){gh_om_object*actor=f->objects+i;gh_object_move_request q={.handle=actor->handle,.original_entry=0x182a18,.actor=actor->view};gh_om_frame_state frame={0};C(!gh_om_frame_bind_runtime(&frame,runtime)&&!gh_om_frame_bind_environment(&frame,environment));gh_object_step_status e=gh_om_frame_move(&frame,f,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);if(e)fprintf(stderr,"R507 wind tick%u actor%u Move%d PC%X\n",tick,i,e,pc);C(!e&&frame.complete&&!memcmp(&expected,&init->random,sizeof(expected)));}
+ }
+ C(!fesetround(saved_round));for(unsigned i=0;i<8;i++){float timer;memcpy(&timer,raw+0x34+0x30*i,4);C(timer==30);}
+ /* Unlike R203's missing single flag, R507 still advances ALL eight wind
+  * records and draws forty words when every authored SearchOM is absent. */
+ uint8_t names[8][8];for(unsigned i=0;i<8;i++){memcpy(names[i],f->objects[i].view.bytes+0x538,8);f->objects[i].view.bytes[0x538]^=0x80;memcpy(points[i],f->objects[i].view.bytes+0x600,sizeof(points[i]));}
+ gh_r507_wind missing={0};memcpy(raw,pristine,sizeof(raw));C(!gh_r507_move_wind_00000cf0(&missing,work,raw,sizeof(raw),f,&init->random,NULL,NULL,NULL,&pc)&&!pc&&missing.stage==3);r507_wind_advance(&expected,40);C(!memcmp(&expected,&init->random,sizeof(expected)));
+ for(unsigned i=0;i<8;i++){C(!memcmp(points[i],f->objects[i].view.bytes+0x600,sizeof(points[i])));memcpy(f->objects[i].view.bytes+0x538,names[i],8);}
+ printf("PASS R507 CF0 real8laundry: once reset/40MT,1200 wind+fullMove ticks/1640MT,exact8AddWind oracle/opposite yaw%u/affectedfirst%u,4FEnv,pending owner/IK retry,no redraw/reapply,missingALL still40MT\n",flipped,affected);
+}
 static void check_r507_laundry(gh_disc *disc,const uint8_t *elf,size_t elf_size)
 {
  const unsigned room_id=0x507,kind=0x430,expected=8;
@@ -62,6 +119,7 @@ static void check_r507_laundry(gh_disc *disc,const uint8_t *elf,size_t elf_size)
   C(!gh_om_frame_bind_environment(&late,&env)&&!gh_om_frame_move(&late,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&late.complete&&!memcmp(paused_points,o->view.bytes+0x600,sizeof(paused_points)));
   gh_om_frame_state denied={0};o->view.bytes[0x2f4]=2;C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x182a18&&!denied.complete);o->view.bytes[0x2f4]=0;
  }
+ check_r507_wind_task(&factory,&work,hitstate,&ik,&runtime,&env);
  gh_collision_scroll_mutation scroll={0};gh_om300_retire_bindings rb={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids};
  for(unsigned i=0;i<count;i++){gh_om_object*o=factory.objects+i;const uint32_t flags=w(o->view.bytes+0x250)|0xa0000002u;memcpy(o->view.bytes+0x250,&flags,4);gh_om300_full_retirement retired={0};gh_room_pool_status e=gh_om_retire_0030f8b0(&retired,&rb,o->handle);if(e)fprintf(stderr,"OL30 retire%d pc%X prefix%u full%u\n",e,retired.frontier,retired.prefix.stage,retired.stage);C(!e&&retired.stage==5&&!o->view.bytes&&!o->registered&&!o->acquired);}
  C(!pools.vectors[0].count&&!pools.vectors[3].count&&!gh_om_factory_release_retired(&factory)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));

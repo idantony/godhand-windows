@@ -158,6 +158,110 @@ gh_r003_status gh_r003_move_flags_000003d8(gh_r003_event *room,const gh_om_facto
 }
 
 static uint32_t r203_word(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
+
+/* Original R507 CF0. Source names are REL1558; V0011's ELF export names
+ * 3BD8C0, borrowed from the SAME mutable motion-IK globals. This is a task
+ * interval, not another frame loop or RNG. Cursor resumes an actual callee. */
+static const char*const r507_laundry_names[8]={"Lndry001","Lndry002","Lndry003","Lndry004","Lndry005","Lndry006","Lndry007","Lndry008"};
+static uint32_t r507_owner(const gh_om_factory*f,const gh_om_object*o)
+{
+ if(!o||!o->registered||o->runtime_created||o->stage!=7||o->source.type!=0x430||!o->initialization||
+    o->view.size!=GH_OL30_BYTES||o->view.original_vtable214!=0x422a80||r203_word(o->view.bytes+0x214)!=0x422a80||
+    o->view.bytes[0x2fe]!=0x30||o->view.bytes[0x2ff]!=4||!o->resource_manager||!o->resource.file_extent_known||
+    gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return 0x2ae218;
+ const gh_om041c_state*c=(const gh_om041c_state*)o->initialization;const gh_om_factory*owner=NULL;
+ if(!c->initialized||c->common.object!=o||gh_om_registered_model_owner(&c->common.model,&owner)!=o||owner!=f)return 0x2ae218;
+ return 0;
+}
+static uint32_t r507_find(gh_r507_wind*s,gh_r100_om_scalar_view other,void*context,const gh_om_object**out)
+{
+ *out=NULL;
+ if(s->pending){void*found=NULL;
+  if(gh_room_object_lookup(s->factory->bindings.pools,s->pending_handle,GH_ROOM_OBJECT_OM,s->factory,&found)||found!=s->pending)return 0x14fd98;
+  const gh_om_object*o=found;
+  if(r507_owner(s->factory,o)||o->resource.bytes!=s->pending_resource.bytes||o->resource.file_extent!=s->pending_resource.file_extent||
+     gh_game_objects_validate_source(o->resource_manager,&s->pending_resource.source,s->pending_resource.bytes,s->pending_resource.file_extent))return 0x2ae218;
+  *out=o;return 0;
+ }
+ flag_lookup lookup={.factory=s->factory,.other_view=other,.other_context=context};gh_r100_om_view found={0};uint32_t pc=0;
+ if(gh_r100_find_om_0014fd98(s->factory->bindings.pools,object_view,&lookup,r507_laundry_names[s->cursor],&found,&pc))return pc?pc:0x14fd98;
+ if(!found.identity)return 0;
+ const gh_om_object*o=lookup.matched_owner;
+ if(!o||found.identity!=o||r507_owner(s->factory,o))return 0x2ae218;
+ s->pending=o;s->pending_handle=o->handle;s->pending_resource=o->resource;*out=o;return 0;
+}
+static void r507_next(gh_r507_wind*s){s->pending=NULL;s->pending_handle=0;s->pending_resource=(gh_object_view){0};++s->cursor;}
+static uint32_t r507_seed(gh_game_mt*mt,float row[12])
+{
+ if(!random_range(mt,-1.8f,1.8f,row)||!random_range(mt,-.2f,.5f,row+1)||
+    !random_range(mt,-.18f,.18f,row+4)||!random_range(mt,-.02f,.05f,row+5)||
+    !random_range(mt,.05f,.45f,row+8))return 0x31d050;
+ row[2]=.5f;row[6]=0;row[9]=30;return 0;
+}
+static uint32_t r507_update_words(gh_r507_wind*s,int initial)
+{
+ uint8_t words[0x180];memcpy(words,(uint8_t*)s->room_work+0x10,sizeof(words));gh_game_mt mt=*s->random;
+ for(unsigned i=0;i<8;i++){
+  float row[12];memcpy(row,words+0x30*i,sizeof(row));
+  if(!initial){
+   for(unsigned n=0;n<3;n++)if(!isfinite(row[n])||!isfinite(row[4+n]))return 0xcf0;
+   if(!isfinite(row[8])||row[8]<.05f||row[8]>.45f||!isfinite(row[9])||row[9]<0||row[9]>30)return 0xcf0;
+   if(fesetround(FE_TONEAREST))return 0xcf0;
+   for(unsigned n=0;n<3;n++)row[n]=add(row[n],row[4+n]);
+   if(fesetround(FE_TOWARDZERO))return 0xcf0;
+   row[9]=add(row[9],-1);
+  }
+  if(initial||row[9]<=0){uint32_t pc=r507_seed(&mt,row);if(pc)return pc;}
+  memcpy(words+0x30*i,row,sizeof(row));
+ }
+ memcpy((uint8_t*)s->room_work+0x10,words,sizeof(words));*s->random=mt;return 0;
+}
+static uint32_t r507_apply(gh_r507_wind*s,const gh_om_object*o,const gh_motion_ik_globals*g)
+{
+ if(!g||!g->initialized)return 0x150830;
+ for(unsigned n=0;n<3;n++)if(!isfinite(g->default_axis[n]))return 0x150830;
+ if(s->globals&&s->globals!=g)return 0x150830;s->globals=g;
+ float row[12],rotation[16],angles[3],offset[4],direction[4],center[3];uint32_t pc=0;
+ memcpy(row,(uint8_t*)s->room_work+0x10+0x30*s->cursor,sizeof(row));memcpy(angles,o->view.bytes+0x100,12);
+ if(gh_actor_matrix_rotation_00147728(angles,0,rotation,GH_STATIC_BINARY32_REFERENCE,&pc)||
+    gh_scene_at_apply_world_001508d8(rotation,row,offset)||
+    gh_scene_at_apply_world_001508d8(rotation,g->default_axis,direction))return pc?pc:0x150830;
+ float dot=mul(direction[0],g->default_axis[0]);dot=add(dot,mul(direction[1],g->default_axis[1]));dot=add(dot,mul(direction[2],g->default_axis[2]));
+ if(dot<0)for(unsigned n=0;n<3;n++)direction[n]=-direction[n];
+ if(fesetround(FE_TONEAREST))return 0x150830;
+ for(unsigned n=0;n<3;n++){float position;memcpy(&position,o->view.alias_f0+4*n,4);center[n]=add(position,offset[n]);}
+ if(fesetround(FE_TOWARDZERO))return 0x150830;
+ gh_om041c_state*c=(gh_om041c_state*)o->initialization;
+ if(gh_om041c_add_wind_002ae218(c,center,direction,.7f,row[8]))return c->frontier?c->frontier:0x2ae218;
+ return 0;
+}
+gh_r003_status gh_r507_move_wind_00000cf0(gh_r507_wind*s,gh_boot_work*work,void*words,size_t bytes,
+ const gh_om_factory*f,gh_game_mt*mt,const gh_motion_ik_globals*g,gh_r100_om_scalar_view other,void*context,uint32_t*frontier)
+{
+ if(!frontier)return GH_R003_ARGUMENT;*frontier=0xcf0;
+ if(!s||!work||work->room!=0x507||!words||bytes<0x190||!f||!f->bound||f->bindings.work!=work||!mt)return GH_R003_ARGUMENT;
+ if(!s->stage){s->native_identity=s;s->work=work;s->factory=f;s->objects=f->objects;s->random=mt;s->room_work=words;s->room_bytes=bytes;s->stage=1;}
+ if(s->native_identity!=s||s->work!=work||s->factory!=f||s->objects!=f->objects||s->random!=mt||s->room_work!=words||s->room_bytes!=bytes||s->stage>4||s->cursor>8)return GH_R003_ARGUMENT;
+ fenv_t saved;if(fegetenv(&saved)||fesetround(FE_TOWARDZERO))return GH_R003_UNSUPPORTED;uint32_t pc=0;
+ if(s->stage==1){
+  while(s->cursor<8){const gh_om_object*o;pc=r507_find(s,other,context,&o);if(pc)goto finish;
+   if(o){gh_om041c_state*c=(gh_om041c_state*)o->initialization;
+    if(gh_ol30_reset_pose_00182ff8(c)){pc=c->frontier?c->frontier:0x182ff8;goto finish;}}
+   r507_next(s);
+  }
+  s->stage=2;s->cursor=0;
+ }
+ if(s->stage==2){pc=r507_update_words(s,1);if(pc)goto finish;s->stage=3;}
+ if(s->stage==3){pc=r507_update_words(s,0);if(pc)goto finish;s->stage=4;s->cursor=0;}
+ while(s->cursor<8){const gh_om_object*o;pc=r507_find(s,other,context,&o);if(pc)goto finish;
+  if(o){pc=r507_apply(s,o,g);if(pc)goto finish;}
+  r507_next(s);
+ }
+ s->stage=3;s->cursor=0;
+finish:
+ if(fesetenv(&saved)&&!pc)pc=0xcf0;*frontier=pc;return pc?GH_R003_UNSUPPORTED:GH_R003_OK;
+}
+
 /* Original R203 REL620, called by Move268. Four scalar words are the
  * room Init1A8 allocation: timer,phase,speed,amplitude (only first8 initialized). */
 gh_r003_status gh_r203_move_flag_wind_00000620(gh_boot_work *work,void *wind_words,

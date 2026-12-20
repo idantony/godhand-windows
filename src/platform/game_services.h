@@ -225,8 +225,8 @@ gh_action_step_status gh_game_services_stage2_gate_action(void *,uint32_t,void *
 static inline int gh_room_exit_jump_index(unsigned room)
 {
  switch(room){
- case 0x400:case 0x500:return 0;
- case 0x402:case 0x403:case 0x406:case 0x407:case 0x408:case 0x409:return 1;
+ case 0x400:case 0x500:case 0x507:return 0;
+ case 0x402:case 0x403:case 0x406:case 0x407:case 0x408:case 0x409:case 0x506:return 1;
  case 0x404:return 5;
  default:return -1;
  }
