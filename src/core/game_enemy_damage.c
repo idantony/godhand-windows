@@ -5475,9 +5475,6 @@ static int twin_paired_stride(const gh_enemy_actor *enemy,const uint8_t *p)
         motion_sample_data(m,p,0x10c0,0x10c8,10,0,0,0);
 }
 
-/* 11B280 also reaches 11B2E8 through held input with variant zero.
- * The twins' approach binds the fast 10C8 SEQ with release_previous=0.
- * 20C8D8 changes the action only, leaving that sample for 271810. */
 /* 11B2E8 publishes the same mode-zero Give2A10 during a plain
  * sweep recovery or early rear evade. These ownC1 samples survive the
  * standing20C8D8 reaction; no current skill or player HP selects power. */
@@ -5490,19 +5487,24 @@ static int registered_twin_recovery_wake(const gh_enemy_actor *enemy,
        !owned_reaction_invocation_flags(enemy,0x42u)||m->blend_frames!=3||
        !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
        (post&&word(p+0x17ac)>half(p+0x548)))return 0;
-    if(!stamp){
+    if((post||action==0x01011700u)&&gh_twin_sweep_row(m,p)==0x1b30){
         float next;
-        return (post||action==0x01011700u)&&wake_kick_packet(player,body,0x00010401u)&&
-            gh_twin_sweep_row(m,p)==0x1b30&&m->sequence_time>29&&
+        /* Both 11B280 input paths publish the same two hand packets. */
+        const uint32_t wake=word(player->bytes+0x2f4);
+        return (wake==0x10401u||wake==0x01010401u)&&wake_kick_packet(player,body,wake)&&
+            m->sequence_time>29&&
             m->sequence_window==1&&m->sequence_rate_bits==0x3f800000u&&
             word(p+0x444)==0x3f800000u&&word(p+0x3a8)==0x3f800000u&&
             m->step_dt==1&&word(p+0x440)==0x3f800000u&&
             gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
     }
-    return (post||action==0x01010a00u)&&wake_kick_packet(player,body,0x01010401u)&&
+    return stamp&&(post||action==0x01010a00u)&&wake_kick_packet(player,body,0x01010401u)&&
         gh_twin_rear_evade_sample(m,p)&&gh_actor_motion_fast_cursor(m,p,m->motion.frames);
 }
 
+/* 11B280 also reaches 11B2E8 through held input with variant zero.
+ * The twins' approach binds the fast 10C8 SEQ with release_previous=0.
+ * 20C8D8 changes the action only, leaving that sample for 271810. */
 static int registered_twin_inactive_wake(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -5533,9 +5535,14 @@ static int registered_twin_inactive_wake(const gh_enemy_actor *enemy,
     if(!wake_kick_packet(player,body,0x01010401u)||word(player->bytes+0x15f4)!=0x20u||
        !owned_reaction_invocation(enemy)||p[0x17c3]>1||p[0x436]||
        (!gh_twin_fast_sample(m)&&!sweep_windup))return 0;
-    if(word(p+0x16d4)==0x08001000u)
-        return (post||action==0x14b00u)&&m->sequence_time>30&&m->sequence_time<55&&
-            arena_motion_sample_pair(m,p,0x1b4c,0x1b54,10,2u*p[0x17c3],2,0);
+    /* The 235338 brace is still set at the interruption before
+     * frame 26. A missed grab clears it before the recovery. */
+    if((post||action==0x14b00u)&&gh_twin_grab_intervals(m,p)&&
+       arena_motion_sample_pair(m,p,0x1b4c,0x1b54,10,2u*p[0x17c3],2,0)){
+        if(word(p+0x16d4)==0x08001400u)
+            return m->sequence_time<26&&gh_actor_motion_fast_cursor(m,p,m->motion.frames);
+        return word(p+0x16d4)==0x08001000u&&m->sequence_time>30&&m->sequence_time<55;
+    }
     if(word(p+0x16d4)!=0x08001400u||(!post&&action!=0x11500u))return 0;
     if(sweep_windup)return 1;
     /* 150 is still winding up, before SEQ100. The 19C kick is in recovery. */

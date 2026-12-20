@@ -503,12 +503,8 @@ static int lethal_twin_grab_windup(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
     const gh_object_view *r=&s->runtime.entry->resource;
-    uint16_t count,flags;
-    const uint8_t *gates=gh_twin_sample_intervals(m,p,1,&count,&flags);
-    static const uint16_t grab[]={26,30,1,0,55,66,0x10,0};
-    if(!gates||count!=2||flags||memcmp(gates,grab,sizeof(grab))||
-       r->file_extent<0x1b58||m->motion.offset!=word(r->bytes+0x1b4c)||
-       m->motion.frames!=66||p[0x436]||!(m->sequence_time>=0&&m->sequence_time<26)||
+    if(!gh_twin_grab_intervals(m,p)||r->file_extent<0x1b58||
+       m->motion.offset!=word(r->bytes+0x1b4c)||!(m->sequence_time>=0&&m->sequence_time<26)||
        !completed_registered_motion_call(s,0,10,2u*p[0x17c3]))return 0;
     const int fast=m->sequence_offset==word(r->bytes+0x1b54);
     if(fast?!gh_twin_fast_sample(m):

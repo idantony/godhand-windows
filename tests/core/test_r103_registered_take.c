@@ -825,11 +825,32 @@ static int check_r103_em27_pressure_pcm(gh_disc *,gh_enemy_actor *,const gh_moti
 
 /* PL00 11B280 wake-up strike configured by 10A408/10A420, mode zero.
  * The shape shares Give2A with Heat transitions but publishes power ten. */
-/* Real live wake0401 contacts: EM14 plain1B30 recovery45 and
- * EM15 earlyEC sample1.299999, with their original incoming Give2A10.
- * The player is alive at1/12HP, independent of the retained old skill29. */
-static int registered_recovery_wake(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp)
+typedef struct wake_grab_observation {
+ const gh_actor_model *model;
+ unsigned count;
+} wake_grab_observation;
+
+static gh_actor_motion_status wake_grab_cue(void *context,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
 {
+ gh_sequence_sound_proof proof;
+ wake_grab_observation *observed=context;
+ CHECK(cue->model==observed->model&&gh_actor_motion_sequence_sound_proof(cue,&proof)&&
+  proof.resource_bytes>=0x1b58&&proof.sequence_offset==word(proof.resource+0x1b54));
+ CHECK(!observed->count&&proof.record_index==0&&cue->bank==1&&cue->program==6&&
+  word(cue->sequence_record)==0x00060006u);
+ observed->count++;
+ *handle=0;*pc=0;
+ return GH_ACTOR_MOTION_OK;
+}
+
+/* Live 11B280 contacts with 1 or 12 HP. EM14 receives either
+ * variant after a sweep. EM15 can also be evading,
+ * starting a grab or recovering from the same sweep. */
+static int registered_recovery_wake(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,unsigned row,unsigned variant)
+{
+ const int grab=row==0x1b4c,evade=row==0xec,sweep=row==0x1b30;
+ CHECK(stamp<=1&&variant<=1&&(sweep||(stamp&&variant&&(grab||evade))));
  gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
   !gh_enemy_ems_handle_for_actor(owner,actor,&handle)&&!gh_enemy_ems_live_at(owner,handle,&live)&&live.enemy202);
@@ -847,31 +868,35 @@ static int registered_recovery_wake(gh_enemy_ems *owner,gh_game_init_state *init
  for(unsigned mirror=0;mirror<2;mirror++)for(unsigned edge=0;edge<2;edge++){
   memcpy(p,saved,n);*m=old;*live.model=old_model;live.model->motion_owner=m;e->resource=resource;init->random=random;
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
-  memcpy(e->b.save.bytes+0x1c,&(uint16_t){stamp?4534:4214},2);
-  const unsigned hp=stamp?352:376,row=stamp?0xec:0x1b30;
-  memcpy(p+0x2f4,&(uint32_t){stamp?0x01000a00u:0x01001700u},4);p[0x17c3]=(uint8_t)mirror;p[0x622]=1;
-  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+  memcpy(e->b.save.bytes+0x1c,&(uint16_t){stamp&&sweep?4562:evade?4534:variant?4554:4214},2);
+  const unsigned hp=variant?352:376;
+  const uint32_t status=grab?0x08001400u:0x08001000u;
+  memcpy(p+0x2f4,&(uint32_t){grab?0x4b00u:evade?0x01000a00u:0x01001700u},4);p[0x17c3]=(uint8_t)mirror;p[0x622]=1;
+  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&status,4);
   m->b.effect=r103_md2_release;m->b.context=e->b.effects;
   gh_actor_motion_call bind={0};int ended=0;
-  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),word(resource.bytes+row+4),
-   0,3,(stamp?0x40u:0u)|2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(resource.bytes+row),word(resource.bytes+row+(grab?8:4)),
+   0,grab?10:3,(evade?0x40u:0u)|2u*mirror,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
   p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);memcpy(p+0x440,&(float){1},4);
-  memcpy(p+0x430,&(float){stamp?0:45},4);
-  for(unsigned step=0;step<(stamp?2u:1u);step++){
+  memcpy(p+0x430,&(float){!sweep?0:stamp?56:variant?47:45},4);
+  wake_grab_observation cue={live.model,0};
+  if(grab){m->b.sound=wake_grab_cue;m->b.sound_context=&cue;}
+  for(unsigned step=0;step<(grab?6u:evade?2u:1u);step++){
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
-   memcpy(p+0x3a8,p+0x440,4);
+   CHECK(word(p+0x3a8)==word(p+0x440));
   }
-  CHECK(word(p+0x41c)==(stamp?0x3fa66661u:0x42340000u)&&word(p+0x430)==(stamp?0x40266661u:0x42380000u)&&
-   word(p+0x440)==(stamp?0x3fa66661u:0x3f800000u)&&!(word(p+0x3ac)&0xffffu)&&
-   m->motion.frames==(stamp?21u:60u)&&m->original_call.complete&&m->original_call.release_previous);
+  CHECK(cue.count==(unsigned)grab);
+  CHECK(word(p+0x41c)==(grab?0x40effffbu:evade?0x3fa66661u:stamp?0x42600000u:variant?0x423c0000u:0x42340000u)&&word(p+0x430)==(grab?0x410ffffdu:evade?0x40266661u:stamp?0x42640000u:variant?0x42400000u:0x42380000u)&&
+   word(p+0x440)==(grab?0x3fbffffcu:evade?0x3fa66661u:0x3f800000u)&&!(word(p+0x3ac)&0xffffu)&&
+   m->motion.frames==(grab?66u:evade?21u:60u)&&m->original_call.complete&&m->original_call.release_previous);
   memcpy(p+0x548,&(uint32_t){hp<<16|621u},4);memcpy(p+0x17ac,&(uint32_t){hp+12u},4);
   memcpy(p+0x17b4,&(uint32_t){12},4);memset(p+0x17a4,0,8);memset(p+0x5b4,0,8);
   memset(p+0x54c,0,4);memset(p+0x17ca,0,6);memset(p+0x1734,0,4);memset(p+0x173c,0,8);memset(p+0x770,0,4);
-  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
-  memcpy(p+0x16e8,&(uint32_t){edge?180u:120u},4);memset(p+0x16ec,0,4);
+  memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&status,4);
+  memcpy(p+0x16e8,&(uint32_t){edge?180u:variant&&!stamp?160u:120u},4);memset(p+0x16ec,0,4);
   p[0x17b9]=p[0x17bb]=p[0x17bd]=1;p[0x17ba]=2;p[0x17bc]=0;p[0x17c1]=1;
-  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){stamp?0x01010401u:0x00010401u},4);
-  memcpy(raw+0x548,&(uint32_t){(stamp?12u:1u)<<16|100u},4);raw[0x1684]=0;
+  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){variant?0x01010401u:0x00010401u},4);
+  memcpy(raw+0x548,&(uint32_t){(variant?12u:1u)<<16|100u},4);raw[0x1684]=0;
   memcpy(raw+0x5e8,&(uint32_t){29},4);memcpy(raw+0x15f4,&(uint32_t){0x20},4);memset(raw+0x5fc,0,4);
   memcpy(raw+0x1610,&(float){1},4);
   for(unsigned side=0;side<2;side++){
@@ -882,12 +907,16 @@ static int registered_recovery_wake(gh_enemy_ems *owner,gh_game_init_state *init
   memcpy(body->bytes+0x4c,&(uint32_t){10},4);memcpy(body->bytes+0x60,&(uint32_t){3},4);*source=&player;
   memcpy(bound,p,n);memcpy(raw_bound,raw,sizeof(raw));memcpy(take,body->bytes,sizeof(take));const gh_actor_motion carried=*m;
   uint8_t before_heat[sizeof(init->heat)];memcpy(before_heat,init->heat,sizeof(before_heat));
-  for(unsigned bad=0;bad<25;bad++){
+  for(unsigned bad=0;bad<(grab?26u:25u);bad++){
+   if(bad==25){
+    m->sequence_time=26;memcpy(p+0x41c,&m->sequence_time,4);
+    float next;CHECK(gh_twin_next_cursor(m,&next));memcpy(p+0x430,&next,4);
+   }
    if(bad==23)p[0x3a8]^=1;if(bad==24)p[0x440]^=1;
    if(!bad)m->original_call.release_previous=0;if(bad==1)m->original_call.candidate_offset++;
    if(bad==2)e->resource.source.generation++;if(bad==3)raw[0x166c]=5;if(bad==4)raw[0x1684]=1;
-   if(bad==5)raw[0x15f4]=0;if(bad==6)raw[0x2f7]^=1;if(bad==7)p[0x2f7]^=1;
-   if(bad==8)p[0x3ac]^=1;if(bad==9)p[0x17c3]^=1;if(bad==10)m->step_dt=stamp?1:1.5f;
+   if(bad==5)raw[0x15f4]=0;if(bad==6)raw[0x2f7]^=sweep?2:1;if(bad==7)p[0x2f7]^=1;
+   if(bad==8)p[0x3ac]^=1;if(bad==9)p[0x17c3]^=1;if(bad==10)m->step_dt=sweep?1.5f:1;
    if(bad==11)p[0x430]^=1;if(bad==12)p[0x41c]^=1;if(bad==13)p[0x16d5]^=4;
    if(bad==14)p[0x16d1]^=4;if(bad==15)p[0x17bc]=1;if(bad==16)body->bytes[0x4c]=9;
    if(bad==17)raw[0x5fc]=1;if(bad==18)raw[0x1660]^=1;if(bad==19)p[0x6ec]=1;
@@ -901,8 +930,8 @@ static int registered_recovery_wake(gh_enemy_ems *owner,gh_game_init_state *init
   gh_enemy202_hit_call hit={0};
   CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&!pc&&hit.phase==5&&hit.reacted&&hit.effect==0x2a&&
    word(p+0x2f4)==0x101u&&(word(p+0x548)>>16)==hp-10&&word(p+0x17ac)==hp&&word(p+0x17b4)==10&&
-   word(p+0x17a4)==10&&word(p+0x17a8)==10&&word(p+0x16e8)==(edge?200u:140u)&&!word(p+0x16ec)&&
-   (word(raw+0x548)>>16)==(stamp?12u:1u)&&!memcmp(before_heat,init->heat,sizeof(before_heat))&&!memcmp(&random,&init->random,sizeof(random)));
+   word(p+0x17a4)==10&&word(p+0x17a8)==10&&word(p+0x16e8)==(edge?200u:variant&&!stamp?180u:140u)&&!word(p+0x16ec)&&
+   (word(raw+0x548)>>16)==(variant?12u:1u)&&!memcmp(before_heat,init->heat,sizeof(before_heat))&&!memcmp(&random,&init->random,sizeof(random)));
   memcpy(before,p,n);CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc)&&!memcmp(before,p,n));
   gh_game_mt expected=random;uint32_t draw;CHECK(!gh_game_mt_next_0030f348(&expected,&draw));
   CHECK(!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&word(p+0x5b4)==(15u<<(draw&1u))&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -916,8 +945,8 @@ static int registered_recovery_wake(gh_enemy_ems *owner,gh_game_init_state *init
  for(unsigned i=0;i<live.model->part_count;i++)memcpy(live.model->parts[i].bytes,parts+i*0x220u,0x220);
  init->random=random;memcpy(init->heat,heat,sizeof(heat));memcpy(e->b.save.bytes+0x1c,&score,4);memcpy(init->enemies+0x514,&manager,4);
  free(parts);free(before);free(bound);free(saved);
- puts(stamp?"PASS live12HP wake2A10 on EM15 earlyEC,352->342,25 atomic rejects,pressure140/200,stun1MT/58:10 impact3MT,bothmirrors":
-  "PASS live1HP wake2A10 on EM14 plain1B30 recovery45,376->366,25 atomic rejects,pressure140/200,stun1MT/58:10 impact3MT,bothmirrors");return 0;
+ printf("PASS wake 2A/10 variant %u against EM%u row %X, HP %u to %u, both mirrors, stun and impact verified\n",
+  variant,14+stamp,row,variant?352:376,variant?342:366);return 0;
 }
 
 static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view *player,unsigned stamp,size_t row)
@@ -1516,7 +1545,11 @@ int main(int argc,char **argv)
         CHECK(!check_arena_front_counter(owner,init,disc,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=0;stamp<2;++stamp)for(size_t row=0x1238;row<=0x1240;row+=8)
         CHECK(!check_arena_front_counter(owner,init,disc,elf,elf_size,stamp,row,&deflect_effects));
-    for(unsigned stamp=0;stamp<2;++stamp)CHECK(!registered_recovery_wake(owner,init,stamp));
+    CHECK(!registered_recovery_wake(owner,init,0,0x1b30,0));
+    CHECK(!registered_recovery_wake(owner,init,0,0x1b30,1));
+    CHECK(!registered_recovery_wake(owner,init,1,0xec,1));
+    CHECK(!registered_recovery_wake(owner,init,1,0x1b4c,1));
+    CHECK(!registered_recovery_wake(owner,init,1,0x1b30,1));
     for(unsigned stamp=0;stamp<2;++stamp){
         if(!stamp)CHECK(!registered_boss_bound_take(owner,init,stamp,0x10c0,0));
         const size_t interrupted[]={0x1b4c,0x19c,0x150,0x1ac};

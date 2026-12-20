@@ -180,6 +180,18 @@ static inline int gh_actor_motion_fast_cursor(const gh_actor_motion *m,const uin
     gh_twin_next_cursor(m,&next)&&next<=m->motion.frames-1&&!memcmp(p+0x430,&next,4);
 }
 
+/* 23566C binds 1B50 or 1B54. Both open Give at frame 26 and
+ * release the miss at 55. Validate the actual intervals even when
+ * neither is active in the completed sample. */
+static inline int gh_twin_grab_intervals(const gh_actor_motion *m,const uint8_t *p)
+{
+ uint16_t count,flags;
+ const uint8_t *gates=gh_twin_sample_intervals(m,p,1,&count,&flags);
+ static const uint16_t grab[]={26,30,1,0,55,66,0x10,0};
+ return gates&&count==2&&!flags&&!memcmp(gates,grab,sizeof(grab))&&
+    m->motion.frames==66&&!p[0x436];
+}
+
 /* 215C60 issues the rear evade with flag 40. The zero-start EC/F0
  * survives both the pressure cues and the 20D398 change to action 70. */
 static inline int gh_twin_rear_evade_sample(const gh_actor_motion *m,const uint8_t *p)
