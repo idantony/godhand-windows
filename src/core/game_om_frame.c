@@ -4594,8 +4594,8 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
        box_break(s,w,policy,f):remove_object(s,f);
    if(status)return status;
    s->phase=4;
-  } else if(s->object->source.type==0x402&&p[0x2f4]==2){
-   /* VT420240+C4 ->16FBF8. This is a bank25A attached effect, not306838.
+  } else if(gh_om_fragment_effect_bank(s->object->source.type)&&p[0x2f4]==2){
+   /* OL00/02 +C4 ->16F608/16FBF8. Attached effect on bank 258/25A.
     * Preserve the original call boundary until its real effect is restored. */
    return fail(s,0x306528,f,GH_OBJSTEP_UNSUPPORTED);
   } else if((gh_om_is_ceramic_fragment(s->object->source.type)||s->object->source.type==0x305)&&

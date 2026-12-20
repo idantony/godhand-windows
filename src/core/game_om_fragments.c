@@ -5,6 +5,9 @@
 #include <string.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static const gh_om_fragment_profile profiles[]={
+    /* R500 SML, 3168C0 -> 16F3B0. OL00 has six pieces and no 5A0 bit 4. */
+    {0x400,0x860,0x3168c0,0x420070,0x16f438,0x16f5e8,
+     0,{0x3fcccccd,0x3f800000,0x3f99999a},6,0},
     /* 3169A0 ->16F988, original OL02, nine fragment records and one box. */
     {0x402,0x980,0x3169a0,0x420240,0x16fa10,0x16fbd8,
      0,{0x40266666,0x3fe66666,0x3f99999a},9,0},
@@ -83,14 +86,14 @@ gh_scene_placement_status gh_om_fragment_construct(const gh_om_fragment_profile 
     return GH_PLACE_OK;
 }
 
-/* 16FB90 passes the bounded EFF member addressed by original DATword3.
+/* 16F5A8 / 16FB90 passes the bounded EFF member addressed by original DATword3.
  * Registration follows1C28A0 and does not consume MT. Retain the exact asset
  * and table across retries; a different host effects owner is never adopted. */
-static gh_scene_placement_status om402_register(gh_om303_state *base,gh_om_object *o,
+static gh_scene_placement_status ol_fragment_register(gh_om303_state *base,gh_om_object *o,
  const gh_om_initializer_bindings *b)
 {
- gh_om402_state *s=(gh_om402_state*)base;const gh_object_view *r=&o->resource;
- if(!o->registered||o->runtime_created||o->source.type!=0x402||r->kind!=0x402||
+ gh_om_ol_fragment_state *s=(gh_om_ol_fragment_state*)base;const gh_object_view *r=&o->resource;
+ if(!o->registered||o->runtime_created||!gh_om_fragment_effect_bank(o->source.type)||r->kind!=o->source.type||
     !r->bytes||!r->file_extent_known||!o->resource_manager||
     gh_game_objects_validate_source(o->resource_manager,&r->source,r->bytes,r->file_extent))return GH_PLACE_ARGUMENT;
  if(!b->effects||!b->init||!b->effects->storage.effects||b->effects->work!=b->work||
@@ -107,23 +110,25 @@ static gh_scene_placement_status om402_register(gh_om303_state *base,gh_om_objec
  if(r->file_extent<16||gh_bundle_open(r->bytes,r->file_extent,&bundle)||
     gh_bundle_find(&bundle,"EFF",0,&eff)||w(r->bytes+12)!=eff.offset){base->frontier=0x305758;return GH_PLACE_BOUNDS;}
  s->effects=b->effects->storage.effects;s->effect_data=(gh_effect_view){eff.bytes,eff.size};s->resource=*r;
- gh_effect_status status=gh_game_effects_register_25a_00305758(s->effects,s->effect_data);
+ gh_effect_status status=gh_game_effects_register_ol_fragment_00305758(s->effects,
+  gh_om_fragment_effect_bank(r->kind),s->effect_data);
  if(status){base->frontier=s->effects->frontier?s->effects->frontier:0x305758;return GH_PLACE_UNSUPPORTED;}
  s->bank_registered=1;return GH_PLACE_OK;
 }
 
-gh_scene_placement_status gh_om402_release_effect_0016fa10(gh_om402_state *s)
+gh_scene_placement_status gh_om_ol_fragment_release_effect(gh_om_ol_fragment_state *s)
 {
  if(!s)return GH_PLACE_ARGUMENT;if(!s->bank_registered)return GH_PLACE_OK;
- gh_effect_status status=gh_game_effects_release_25a_00305778(s->effects,s->effect_data);
+ gh_effect_status status=gh_game_effects_release_ol_fragment_00305778(s->effects,
+  gh_om_fragment_effect_bank(s->resource.kind),s->effect_data);
  if(status){s->fragment.frontier=s->effects->frontier?s->effects->frontier:0x305778;return GH_PLACE_UNSUPPORTED;}
  s->bank_registered=0;return GH_PLACE_OK;
 }
 
-gh_scene_placement_status gh_om402_abort(gh_om402_state *s)
+gh_scene_placement_status gh_om_ol_fragment_abort(gh_om_ol_fragment_state *s)
 {
  if(!s)return GH_PLACE_ARGUMENT;
- gh_scene_placement_status e=gh_om402_release_effect_0016fa10(s);if(e)return e;
+ gh_scene_placement_status e=gh_om_ol_fragment_release_effect(s);if(e)return e;
  return gh_om303_abort(&s->fragment);
 }
 
@@ -200,12 +205,13 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         }
         s->stage=4;
     }
+    const unsigned bank=gh_om_fragment_effect_bank(profile->kind);
     if(s->stage==2||s->stage==4){
         put(actor,0x5e4,profile->kind==0x349?1:0);
-        put(actor,0x5e8,profile->kind==0x402?0x25a:0);
+        put(actor,0x5e8,bank);
         const int grave=profile->kind>=0x340&&profile->kind<=0x345;
-        put(actor,0x5ec,profile->kind==0x402?1:(grave||profile->kind==0x302||profile->kind==0x418)?0x11:profile->kind==0x349?2:7);
-        put(actor,0x5f0,profile->kind==0x402?0x25a:0);
+        put(actor,0x5ec,bank?1:(grave||profile->kind==0x302||profile->kind==0x418)?0x11:profile->kind==0x349?2:7);
+        put(actor,0x5f0,bank);
         const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, secondary=profile->kind==0x302?0x89:profile->kind==0x418?5:(grave||profile->kind==0x349)?0x2e:0;
         memcpy(actor+0x5f4,&no_collision,2);
         memcpy(actor+0x5f6,&secondary,2);
@@ -220,9 +226,9 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         if(profile->kind==0x349)put(actor,0x5b8,w(actor+0x5b8)|0x180u);
         s->stage=5;
     }
-    if(profile->kind==0x402){
-        status=om402_register(s,object,b);if(status)return status;
-        put(actor,0x5a0,w(actor+0x5a0)|0x10u);
+    if(bank){
+        status=ol_fragment_register(s,object,b);if(status)return status;
+        if(profile->kind==0x402)put(actor,0x5a0,w(actor+0x5a0)|0x10u);
     }
     s->frontier=0;
     *out=1;

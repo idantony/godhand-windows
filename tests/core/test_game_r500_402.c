@@ -24,7 +24,7 @@ static uint32_t word(const uint8_t *p){uint32_t value;memcpy(&value,p,4);return 
 static uint16_t half(const uint8_t *p){uint16_t value;memcpy(&value,p,2);return value;}
 static void put_word(uint8_t *p,uint32_t value){memcpy(p,&value,4);}
 
-typedef struct {gh_om300_retire_bindings bindings;gh_om300_full_retirement state;unsigned calls;} retire_probe;
+typedef struct {gh_om300_retire_bindings bindings;gh_om300_full_retirement state;unsigned calls;uint32_t destructor;} retire_probe;
 static gh_object_step_status retire_resolve(void *raw,uint32_t handle,gh_title_player_view *view,uint32_t *frontier)
 {
  retire_probe *probe=raw;*frontier=0;
@@ -33,7 +33,7 @@ static gh_object_step_status retire_resolve(void *raw,uint32_t handle,gh_title_p
 static gh_object_step_status retire_invoke(void *raw,const gh_object_trans_request *request,
  const gh_boot_work *work,uint32_t *frontier)
 {
- retire_probe *probe=raw;CHECK(work->room==probe->bindings.factory->bindings.work->room&&request->original_entry==0x16fa10&&request->argument==3);
+ retire_probe *probe=raw;CHECK(work->room==probe->bindings.factory->bindings.work->room&&request->original_entry==probe->destructor&&request->argument==3);
  CHECK(gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry,request->original_vtable));
  CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry+4,request->original_vtable));
  CHECK(!gh_om_fragment_destroy_descriptor(probe->bindings.factory,request->handle,&request->actor,request->original_entry,request->original_vtable+4));
@@ -61,10 +61,14 @@ static uint8_t *load(gh_disc *disc,const char *path,size_t *size)
  return p;
 }
 
-int main(int argc,char **argv){
- const gh_fragment_break_fixture_config config={"st5/r500.dat","ol/ol02.dat",0x500,0x402,0,9,0x16fbd8,0x16fa10,0};
- const gh_fragment_break_fixture_config *cfg=&config;
- CHECK(argc==3);
+static void check_room(char **argv,int small){
+ const gh_fragment_break_fixture_config cases[]={
+  {"st5/r500.dat","ol/ol02.dat",0x500,0x402,0,9,0x16fbd8,0x16fa10,0},
+  {"st5/r500.dat","ol/ol00.dat",0x500,0x400,7,6,0x16f5e8,0x16f438,0}
+ };
+ const gh_fragment_break_fixture_config *cfg=cases+small;
+ const unsigned placements=small?3:5;
+ const int fx_id=small?0x258:0x25a;
  FILE *file=fopen(argv[2],"rb");
  CHECK(file&&!fseek(file,0,SEEK_END));
  long elf_size=ftell(file);
@@ -128,8 +132,8 @@ int main(int argc,char **argv){
 
 
  const unsigned rows[]={0,1,2,3,6};gh_game_mt after_init={0};gh_effect_resource *bank=NULL;
- for(unsigned i=0;i<5;i++){
-  gh_om_placement_record record;CHECK(!gh_om_scene_record_at(&records,rows[i],&record)&&record.type==0x402);
+ for(unsigned i=0;i<placements;i++){
+  gh_om_placement_record record;CHECK(!gh_om_scene_record_at(&records,small?cfg->row+i:rows[i],&record)&&record.type==cfg->kind);
   /* First pending Init proves that bank registration is mandatory and resumable.
    * A second identical call cannot allocate another actor or consume MT. */
   if(!i){
@@ -142,16 +146,16 @@ int main(int argc,char **argv){
    init.effects=&fx;
   }
   CHECK(!gh_om_factory_create_record(&factory,&record,&original)&&original&&factory.count==i+1);
-  gh_om_object *o=&factory.objects[i];gh_om402_state *st=(gh_om402_state*)o->initialization;
-  uint8_t *a=o->view.bytes;CHECK(o->stage==7&&o->view.size==0x980&&word(a+0x214)==0x420240&&st->fragment.stage==5);
-  CHECK(st->bank_registered&&st->effects==effects&&st->resource.bytes==resource&&st->effect_data.bytes==resource+0x6b80&&st->effect_data.size==0x2280);
-  CHECK(a[0x60c]==9&&st->fragment.common.model.part_count==9&&st->fragment.segments==a+0x620);
-  CHECK(word(a+0x5ec)==1&&word(a+0x5e8)==0x25a&&word(a+0x5f0)==0x25a&&half(a+0x5f4)==0xffff&&!half(a+0x5f6)&&half(a+0x548)==1&&half(a+0x54a)==1&&(word(a+0x5a0)&0x10));
-  const uint8_t *node;gh_collision_pair_shape shape;const uint32_t dims[]={0x40266666,0x3fe66666,0x3f99999a},zero[]={0,0,0};
+  gh_om_object *o=&factory.objects[i];gh_om_ol_fragment_state *st=(gh_om_ol_fragment_state*)o->initialization;
+  uint8_t *a=o->view.bytes;CHECK(o->stage==7&&o->view.size==(small?0x860:0x980)&&word(a+0x214)==(small?0x420070:0x420240)&&st->fragment.stage==5);
+  CHECK(st->bank_registered&&st->effects==effects&&st->resource.bytes==resource&&st->effect_data.bytes==resource+(small?0x3d40:0x6b80)&&st->effect_data.size==(small?0x1cc0:0x2280));
+  CHECK(a[0x60c]==cfg->count&&st->fragment.common.model.part_count==cfg->count&&st->fragment.segments==a+0x620);
+  CHECK(word(a+0x5ec)==1&&word(a+0x5e8)==(uint32_t)fx_id&&word(a+0x5f0)==(uint32_t)fx_id&&half(a+0x5f4)==0xffff&&!half(a+0x5f6)&&half(a+0x548)==1&&half(a+0x54a)==1&&((word(a+0x5a0)&0x10)!=0)==!small);
+  const uint8_t *node;gh_collision_pair_shape shape;const uint32_t dims[]={small?0x3fcccccd:0x40266666,small?0x3f800000:0x3fe66666,0x3f99999a},zero[]={0,0,0};
   CHECK(!gh_hitarea_node_at(&st->fragment.common.hitarea,0,&node,&shape)&&word(shape.record+0xe0)==4&&!memcmp(shape.record+0x1f0,dims,12)&&!memcmp(shape.record+0x130,zero,12));
   CHECK(gh_hitarea_node_at(&st->fragment.common.hitarea,1,&node,&shape));
-  bank=NULL;for(unsigned j=0;j<64;j++)if(effects->resources[j].kind==0x25a)bank=effects->resources+j;
-  CHECK(bank&&bank->references==i+1&&effects->emd_tables[0x25a].bytes==resource+0x8de0);
+  bank=NULL;for(unsigned j=0;j<64;j++)if(effects->resources[j].kind==fx_id)bank=effects->resources+j;
+  CHECK(bank&&bank->references==i+1&&effects->emd_tables[fx_id].bytes==resource+(small?0x59c0:0x8de0));
  }
  after_init=hitareas->random;
  gh_audio_registry *audio;gh_se_voice_engine *voices;gh_se_mix mix;
@@ -159,10 +163,10 @@ int main(int argc,char **argv){
   !gh_se_voice_create(audio,(gh_audio_output*)(void*)&work,&mix,&voices));
  gh_object_opacity_environment environment={.init=hitareas};const float rate=1;
  gh_game_collision_solids solids={0};put_word((uint8_t*)&work+0x574,0x3f800000);put_word(hitareas->enemies+0x548,0x3f800000);
- for(unsigned i=0;i<5;i++){
+ for(unsigned i=0;i<placements;i++){
   gh_om_object *o=&factory.objects[i];gh_om_frame_state frame={0};gh_om_frame_runtime runtime={.init=hitareas,.canonical_rate=&rate,.solids=&solids};
   CHECK(!gh_om_frame_bind_environment(&frame,&environment)&&!gh_om_frame_bind_runtime(&frame,&runtime));
-  gh_object_move_request request={.handle=o->handle,.original_entry=0x16fbd8,.actor=o->view};
+  gh_object_move_request request={.handle=o->handle,.original_entry=cfg->move,.actor=o->view};
   for(unsigned j=0;j<3;j++){
    CHECK(!gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)&&frame.complete&&!frontier);
    CHECK(!gh_om_frame_next_call(&frame));
@@ -171,18 +175,18 @@ int main(int argc,char **argv){
   gh_om_frame_state bad={0};gh_object_move_request wrong=request;wrong.original_entry+=4;
   CHECK(gh_om_frame_move(&bad,&factory,&wrong,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
   wrong=request;wrong.handle++;memset(&bad,0,sizeof(bad));CHECK(gh_om_frame_move(&bad,&factory,&wrong,&work,GH_STATIC_BINARY32_REFERENCE,&frontier));
-  /* Explicit component input at the next genuine break call: bank25A, not
+  /* Explicit component input at the next genuine break call: OL bank, not
    * a successful generic positional effect or fabricated ready particles. */
   put_word(o->view.bytes+0x2f4,2);
   CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x306528);
   CHECK(gh_om_frame_move(&frame,&factory,&request,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x306528);
   CHECK(!memcmp(&after_init,&hitareas->random,sizeof(after_init)));
-  CHECK(gh_om_retire_entry(0x402)==0x16fa10&&!gh_om_retire_mark_00312708(&factory,o->handle,voices,&frontier));
+  CHECK(gh_om_retire_entry(cfg->kind)==cfg->destructor&&!gh_om_retire_mark_00312708(&factory,o->handle,voices,&frontier));
  }
  gh_collision_scroll_mutation scroll={0};
- for(unsigned i=0;i<5;i++){
+ for(unsigned i=0;i<placements;i++){
   gh_om_object *o=&factory.objects[i];const uint32_t handle=o->handle;
-  retire_probe retirement={.bindings={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,.effects=fx.storage}};
+  retire_probe retirement={.destructor=cfg->destructor,.bindings={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,.effects=fx.storage}};
   gh_game_object_step trans={0};CHECK(!gh_game_object_step_construct_002c53a8(&trans,hitareas));
   trans.live_objects=(gh_object_move_bindings){.resolve=retire_resolve,.context=&retirement,.elf=elf,.elf_bytes=(size_t)elf_size};trans.live_bound=1;
   gh_object_trans_bindings tb={.invoke=retire_invoke,.context=&retirement};CHECK(!gh_game_object_step_bind_trans(&trans,&tb));
@@ -192,10 +196,10 @@ int main(int argc,char **argv){
    CHECK(!x);
   }
   CHECK(erased&&retirement.calls==1&&!o->registered&&!o->view.bytes&&!o->initialization);
-  CHECK(bank->references==4-i&&(i==4?bank->kind==5:bank->kind==0x25a));
+  CHECK(bank->references==placements-1-i&&(i+1==placements?bank->kind==5:bank->kind==fx_id));
   CHECK(!memcmp(&after_init,&hitareas->random,sizeof(after_init)));
  }
- CHECK(!effects->emd_tables[0x25a].bytes);
+ CHECK(!effects->emd_tables[fx_id].bytes);
  gh_se_voice_destroy(voices);gh_audio_registry_destroy(audio);
  free(effects);free(esp);free(emit);free(core);
  CHECK(!gh_om_factory_release(&factory)&&gh_heap_used(heap)==baseline);
@@ -204,6 +208,14 @@ int main(int argc,char **argv){
  gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  CHECK(!gh_game_room_pools_release(&unrelated_pool));
  CHECK(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
- puts("PASS real R500 five OL02 constructors/Init/coldMoves, mandatory25A retry/refcounts, exact box/9fragments, original break frontier and native mode3 retirement; heap0");
- free(hitareas);free(resource);free(room_data);free(elf);gh_disc_close(disc);return 0;
+ free(hitareas);free(resource);free(room_data);free(elf);gh_disc_close(disc);
+}
+
+int main(int argc,char **argv)
+{
+ CHECK(argc==3);
+ check_room(argv,0);
+ check_room(argv,1);
+ puts("PASS R500 five OL02 and three OL00 placements, shape, effect lifetime, Move and retirement");
+ return 0;
 }
