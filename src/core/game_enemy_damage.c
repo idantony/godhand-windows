@@ -5478,6 +5478,31 @@ static int twin_paired_stride(const gh_enemy_actor *enemy,const uint8_t *p)
 /* 11B280 also reaches 11B2E8 through held input with variant zero.
  * The twins' approach binds the fast 10C8 SEQ with release_previous=0.
  * 20C8D8 changes the action only, leaving that sample for 271810. */
+/* 11B2E8 publishes the same mode-zero Give2A10 during a plain
+ * sweep recovery or early rear evade. These ownC1 samples survive the
+ * standing20C8D8 reaction; no current skill or player HP selects power. */
+static int registered_twin_recovery_wake(const gh_enemy_actor *enemy,
+    const gh_title_player_view *player,const uint8_t *p,const gh_hitarea_object *body,
+    const gh_actor_motion *m,unsigned stamp,unsigned action,int post)
+{
+    if(word(player->bytes+0x15f4)!=0x20u||p[0x17c3]>1||
+       word(p+0x16d4)!=0x08001000u||half(p+0x3ac)||p[0x436]||
+       !owned_reaction_invocation_flags(enemy,0x42u)||m->blend_frames!=3||
+       !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||
+       (post&&word(p+0x17ac)>half(p+0x548)))return 0;
+    if(!stamp){
+        float next;
+        return (post||action==0x01011700u)&&wake_kick_packet(player,body,0x00010401u)&&
+            gh_twin_sweep_row(m,p)==0x1b30&&m->sequence_time>29&&
+            m->sequence_window==1&&m->sequence_rate_bits==0x3f800000u&&
+            word(p+0x444)==0x3f800000u&&word(p+0x3a8)==0x3f800000u&&
+            m->step_dt==1&&word(p+0x440)==0x3f800000u&&
+            gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
+    }
+    return (post||action==0x01010a00u)&&wake_kick_packet(player,body,0x01010401u)&&
+        gh_twin_rear_evade_sample(m,p)&&gh_actor_motion_fast_cursor(m,p,m->motion.frames);
+}
+
 static int registered_twin_inactive_wake(const gh_enemy_actor *enemy,
     const gh_title_player_view *player,uint16_t effect,int32_t power)
 {
@@ -5496,6 +5521,7 @@ static int registered_twin_inactive_wake(const gh_enemy_actor *enemy,
     if(post&&(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+10u||word(p+0x17b4)!=10))return 0;
     if(wake_kick_packet(player,body,0x00010401u)&&!word(player->bytes+0x15f4))
         return !stamp&&!p[0x17c3]&&(post||action==0x13c00u)&&twin_paired_stride(enemy,p);
+    if(registered_twin_recovery_wake(enemy,player,p,body,m,stamp,action,post))return 1;
     /* 11B280 variant one can interrupt a missed 23566C grab
      * or a 21F658 strike outside its active Give interval. 1AC/1B4
      * has its own fast0..29 span, before its frame25 SEQ100. */
