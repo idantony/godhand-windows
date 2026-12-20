@@ -467,6 +467,25 @@ int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *request,uint16_t room
 /* R404 actual EM0A placement family; positions are original inputs.
  * Original SetEm consumes only the deferred bit before the same Init. */
 int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request*r,uint16_t room){
+ /* R402 shares the original EM0A factory with R404. Its authored page
+  * adds appearance6 but keeps the same 240/249 texture and Init selectors. */
+ if(r&&room==0x402&&r->object_kind==0x20a){
+  static const struct{uint8_t stamp,dependency,appearance,exchange;uint32_t flags;} rows[]={
+   {0,0x40,0,0,0x00000000u},
+   {1,0x49,0,1,0x00000000u},
+   {2,0x49,0,0,0x00000000u},
+   {4,0x40,0,0,0x00000040u},
+   {5,0x40,0,0,0x00000000u},
+   {6,0x40,6,1,0x50120000u},
+   {7,0x40,6,0,0x50120000u},
+   {8,0x40,6,0,0x50120000u},
+  };
+  for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);i++)if(r->entry_number==rows[i].stamp)
+   return r->dependency_kind==0x200u+rows[i].dependency&&r->appearance==rows[i].appearance&&
+    r->dependency_flags==rows[i].exchange&&r->flags==rows[i].flags;
+  return 0;
+ }
+
  if(!r||room!=0x404||r->object_kind!=0x20a||r->appearance)return 0;
  static const struct{uint8_t stamp,dependency,exchange;uint32_t flags;} rows[]={
   {0,0x40,0,0x00000000u},

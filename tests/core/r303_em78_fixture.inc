@@ -2,6 +2,12 @@
 /* Component fixture uses original missing-local-bank and queued-core branches.
  * The production voice engine receives each genuine sequence request. */
 #include "game_actor_sequence.h"
+#include "game_effects_frame.h"
+#include "game_effects_trans.h"
+static uint32_t r303_fx_clock(void *context){uint32_t *clock=context;return ++*clock;}
+static gh_effect_status r303_fx_packet(void *context,const gh_effect_trans_packet *packet)
+{unsigned *count=context;C(packet);if(packet->kind==GH_EFFECT_PASS_SPRITE){C(packet->quad_count||packet->triangle_vertices);++*count;}return GH_EFFECT_OK;}
+
 typedef struct {gh_enemy_se_banks *banks;gh_se_voice_engine *voices;gh_boot_work *work;unsigned local,core;
  gh_audio_registry *registry;gh_game_mt *random,expected;uint32_t local_handle;uint8_t local_owner;int actual_local;} r303_partner_audio;
 static gh_voice_status r303_partner_random(void *context,uint32_t *out,uint32_t *pc)
@@ -519,6 +525,60 @@ static void check_r303_em78_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
   }
   fprintf(stderr,"partner complete mirror%u frames%u entrance%u landing%u first%X final%X\n",ep[0x17c3],frames,entrance_frames,landing_frames,first_sample,word(ep+0x2f4));
   C(ep[0x2f6]==4&&entrance_frames==22&&landing_frames==19&&first_sample==0x3f800000);
+  /* Actual qa7694: the D68 emitter must update its real ESP1A, draw and expire. */
+  gh_effect_emitter_view dust={0};C(!gh_effect_create_emitter_at(effects,0,&dust)&&dust.actor==&em->entry.object.view&&
+    gh_effect_stamp19_death_part_is_bound(&dust)&&dust.part==companion.model->parts);
+  for(unsigned bad=0;bad<5;bad++){
+   gh_effect_emitter_view changed=dust;const uint8_t stamp=ep[0x1651];
+   if(!bad)changed.serial++;if(bad==1)changed.part++;if(bad==2)changed.record.bytes++;
+   if(bad==3)em->entry.resource.source.generation++;if(bad==4)ep[0x1651]=2;
+   C(!gh_effect_stamp19_death_part_is_bound(&changed));
+   if(bad==3)em->entry.resource.source.generation--;ep[0x1651]=stamp;
+  }
+  gh_effects_frame_globals fg={0};gh_game_scene_aux effect_profile={0};gh_display_state display={0};uint32_t effect_clock=0;
+  C(!gh_effects_frame_globals_from_elf(&fg,elf,elf_bytes)&&!gh_display_state_from_elf(&display,elf,elf_bytes)&&
+    !gh_display_static_initialize_002a48a8(&display,1,0xffff));
+  const gh_camera_projection_display screen={&display.screen_width,&display.screen_height_bits,&display.pixel_aspect_bits,&display.initialized,GH_CAMERA_NATIVE_BINARY32_REFERENCE};
+  C(!gh_game_camera_project_00138740(&pl_camera,&screen,&pc));
+  gh_effects_frame_bindings update={.storage=impact.storage,.work=&work,.init=init,.current_player=&target.view,
+    .globals=&fg,.profile=&effect_profile,.clock=r303_fx_clock,.clock_context=&effect_clock,.atan_coeff=camera.atan_coeff,
+    .policy=GH_STATIC_BINARY32_REFERENCE,.actors=&actors,.camera=&pl_camera,.display=&display};
+  gh_stage_textures *textures=NULL;C(!gh_stage_textures_create(&textures));unsigned packets=0;
+  const gh_effects_trans_bindings draw={.storage=impact.storage,.work=&work,.globals=&fg,.display=&display,.policy=GH_STATIC_BINARY32_REFERENCE,
+    .cvt_policy=GH_FRAME_CHOP_REFERENCE,.emit=r303_fx_packet,.context=&packets,.camera=&pl_camera,.init=init,.textures=textures,.scene_tables=&actors};
+  gh_game_effects_frame fx={0};em->entry.resource.source.generation++;
+  C(gh_game_effects_frame_update_0030f228(&fx,&update)==GH_EFFECT_UNSUPPORTED&&fx.frontier==0x2b61b0&&fx.emitter_stage==2);
+  const uint64_t frozen_emitter=hash(emit,0x26060),frozen_esp=hash(esp,0x100180);const gh_game_mt fx_mt=init->random;
+  C(gh_game_effects_frame_update_0030f228(&fx,&update)==GH_EFFECT_UNSUPPORTED&&fx.frontier==0x2b61b0&&
+    frozen_emitter==hash(emit,0x26060)&&frozen_esp==hash(esp,0x100180)&&!memcmp(&fx_mt,&init->random,sizeof(fx_mt)));
+  em->entry.resource.source.generation--;
+  unsigned age=0,children=0,ambient_seeds=0;
+  for(;age<128;age++){
+   gh_effect_status advanced=gh_game_effects_frame_update_0030f228(&fx,&update);
+   if(advanced)fprintf(stderr,"R303 FX age%u status%d pc%X em%u stage%u esp%u espstage%u\n",age,advanced,fx.frontier,fx.emitter_index,fx.emitter_stage,fx.esp_index,fx.esp_stage);
+   C(!advanced);
+   if(!age){
+    /* Original R303 SSD0 starts one seed0 emitter; its first ESP also draws once. */
+    for(unsigned i=0;i<256;i++){gh_effect_emitter_view ambient={0};
+     if(!gh_effect_create_emitter_at(effects,i,&ambient)&&!ambient.actor&&word(ambient.payload+0x18c)==3&&word(ambient.payload+0x110)==0x2200){
+      C(!ambient.record.bytes[0x28e]&&gh_effect_ambient_row_is_bound(effects,0,ambient.record));ambient_seeds++;}}
+    C(ambient_seeds==1);
+   }
+   if(age<=1){gh_game_mt expected=fx_mt;uint32_t draw;
+    for(unsigned i=0;i<=age;i++)C(!gh_game_mt_next_0030f348(&expected,&draw));
+    C(!memcmp(&expected,&init->random,sizeof(expected)));}
+   gh_game_effects_trans trans={0};gh_effect_status drawn=gh_game_effects_trans_002fb310(&trans,&draw);
+   if(drawn)fprintf(stderr,"R303 FX Trans age%u status%d pc%X\n",age,drawn,trans.frontier);C(!drawn);
+   unsigned owned=0;
+   for(unsigned i=0;i<1024;i++){gh_effect_esp_view child={0};if(!gh_effect_create_esp_at(effects,i,&child)&&child.actor==&em->entry.object.view){
+    C(child.type==0x1a&&gh_effect_knockdown_esp_is_bound(effects,&child));children++;owned++;}}
+   if(!word(emit+0x26000)&&!owned)break;
+  }
+  fprintf(stderr,"R303 ground FX age%u childframes%u packets%u ambientMT2\n",age,children,packets);
+  gh_game_mt oracle=fx_mt;uint32_t seed;
+  for(unsigned i=0;i<2;i++)C(!gh_game_mt_next_0030f348(&oracle,&seed));
+  C(age<128&&children&&packets&&ambient_seeds==1&&!memcmp(&oracle,&init->random,sizeof(oracle)));
+  gh_stage_textures_destroy(textures);
   C(audio.local&&audio.core&&gh_se_voice_active_nodes(local_voices)==audio.core+(audio.actual_local?1u:0u)&&!gh_se_voice_abort_attached_owner(local_voices,&audio));
   if(audio.actual_local){
    C(em->motion.motion.motion.offset==word(em->entry.resource.bytes+0xd68));

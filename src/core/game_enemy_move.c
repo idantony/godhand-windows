@@ -3836,7 +3836,12 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
      * must not repeat the draw or substitute the later 414 exit. */
     const int exchanged_entry=s->pending_ai_pc==0x20fbb8&&s->substate67_stage==93&&
         word(p+0x2f4)==(dependency==0x252?0x01020100u:0x20100u)&&completed_registered_motion_call(s,0,0,2u*p[0x17c3])&&
-        ((dependency==0x252&&registered_r302_em52_owner(&s->runtime)&&bound_recovery_row(s,0x24ec))||
+        ((enemy->entry.request.object_kind==0x20a&&!enemy->entry.request.appearance&&
+          gh_enemy_stage4_is_cem00_entry(&enemy->entry.request,work->room)&&
+          gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
+          ((dependency==0x240&&bound_recovery_row(s,0x98))||
+           ((dependency==0x249||dependency==0x24e)&&bound_recovery_row(s,0x10a8))))||
+         (dependency==0x252&&registered_r302_em52_owner(&s->runtime)&&bound_recovery_row(s,0x24ec))||
          (dependency==0x227&&registered_em27_default_placement(s,p)&&bound_recovery_row(s,0x98))||
          (dependency==0x20b&&work->room==0x203&&
           gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room)&&bound_recovery_row(s,0x828)));
@@ -6985,6 +6990,14 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
         case 0x214:case 0x215:
             if(!r103_arena_boss(actor_state->entry))return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
             offset=0x10a8;
+            break;
+        case 0x240:case 0x24a:case 0x249:case 0x24e:
+            /* 434C70 dispatches on the live post-exchange dependency. */
+            if(held||!s->enemy||actor_state->entry->request.object_kind!=0x20a||
+               !gh_enemy_stage4_is_cem00_entry(&actor_state->entry->request,room_work->room)||
+               !gh_enemy_entry_model_has_registered_resource(&actor_state->entry->initialize.model.model))
+                return stop(s,0x211c08,GH_ACTOR_MOTION_UNSUPPORTED);
+            offset=dependency==0x240||dependency==0x24a?0x98:0x10a8;
             break;
         case 0x220:case 0x221:offset=0x1bc0;break;
         case 0x252:

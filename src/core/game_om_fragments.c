@@ -5,6 +5,10 @@
 #include <string.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static const gh_om_fragment_profile profiles[]={
+    /* R403 scrn panels. 187838 sets eight pieces, a type B box
+     * and the secondary item 89 before the shared 1C28A0. */
+    {0x302,0x920,0x313b40,0x423148,0x1877d8,0x187958,
+     0,{0x40000000,0x40000000,0x3fcccccd},8,0},
     /* 178368/178618/178B20/178E18 all finish through1C28A0;
      * all four original Move wrappers directlycall1C29D0. */
     {0x414,0x860,0x3170a0,0x4213c0,0x178340,0x1784f8,
@@ -153,9 +157,9 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         put(actor,0x5e4,profile->kind==0x349?1:0);
         put(actor,0x5e8,0);
         const int grave=profile->kind>=0x340&&profile->kind<=0x345;
-        put(actor,0x5ec,(grave||profile->kind==0x418)?0x11:profile->kind==0x349?2:7);
+        put(actor,0x5ec,(grave||profile->kind==0x302||profile->kind==0x418)?0x11:profile->kind==0x349?2:7);
         put(actor,0x5f0,0);
-        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, secondary=profile->kind==0x418?5:(grave||profile->kind==0x349)?0x2e:0;
+        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, secondary=profile->kind==0x302?0x89:profile->kind==0x418?5:(grave||profile->kind==0x349)?0x2e:0;
         memcpy(actor+0x5f4,&no_collision,2);
         memcpy(actor+0x5f6,&secondary,2);
         memcpy(actor+0x548,&health,2);

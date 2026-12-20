@@ -8041,7 +8041,7 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  const int ramp=(room==0x102||room==0x200||room==0x201||room==0x204)&&v->requested_program==0x52;
  /* The R400 exit uses CORE55/56. Both rows share the same PCM, but the
   * selected slot and the narrow pitch range survive the fade. */
- const int factory=(room==0x400||room==0x402)&&v->requested_program==0x55&&v->source_owner;
+ const int factory=room>=0x400&&room<=0x409&&v->requested_program==0x55&&v->source_owner;
  /* CORE channel 0B includes the directly submitted 1D and 29 cues.
   * It uses one fixed PCM row, no alternate selection or attached part. */
  const int direct=room==0x200&&!v->info.pending&&v->source_owner&&

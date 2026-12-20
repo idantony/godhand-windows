@@ -864,7 +864,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
   * +650 box before 199084 calls the 1C7DE0 base. */
  if(kind==0x325)return factory->bindings.work&&
     (factory->bindings.work->room==0x200||factory->bindings.work->room==0x204||
-     factory->bindings.work->room==0x408);
+     factory->bindings.work->room==0x403||factory->bindings.work->room==0x408);
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
  return gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||kind==0x40a||kind==0x3b4||kind==0x3a9||kind==0x3aa||kind==0x35a||kind==0x34f;

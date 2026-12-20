@@ -49,6 +49,7 @@ typedef struct {gh_room_pools *pools;const gh_enemy_entry *entry;uint32_t handle
 typedef struct {gh_object_source_witness source;object_effect_owner object;const gh_title_player_view *actor,*selector;const gh_actor_model *model,*provider_model;uint32_t part_index,part_handle;
  const uint8_t *record;uint32_t serial;uint8_t associated,initialized,quiesced;
  uint8_t ambient_member,cleanup_stage,street_grab,arena_md2_recoil;gh_object_source_witness recoil_source;
+ uint8_t partner_landing;gh_object_view partner_resource;
  const gh_enemy_entry *ambient_entry;uint32_t ambient_handle;
  gh_room_pools *ambient_pools;gh_object_view ambient_resource;gh_effect_view ambient_md;int32_t first_esp_child;
  gh_room_pools *counter_pools;const gh_enemy_entry *counter_entry;uint32_t counter_handle;
@@ -77,6 +78,34 @@ static uint32_t w(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
 static uint16_t h(const uint8_t*p){uint16_t v;memcpy(&v,p,2);return v;}
 static void ww(uint8_t*p,uint32_t v){memcpy(p,&v,4);}
 static void half(uint8_t*p,uint16_t v){memcpy(p,&v,2);}
+
+/* 241EB0's D68 SEQ issues the same CORE58:02 explicit-root landing.
+ * The effect retains actor/resource ownership after the original C1 returns. */
+static int r303_partner_landing_source(const gh_actor_model *model,const gh_title_player_view *actor,int issuing)
+{
+ if(!model||!actor||!actor->bytes||actor->size<0x1898||
+    !gh_enemy_entry_model_is_registered(model)||!gh_enemy_entry_model_has_registered_resource(model)||
+    !model->enemy_entry||!model->work)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const uint8_t *p=actor->bytes;
+ if(!gh_enemy278_is_r303_partner(&e->request,model->work->room)||actor!=&e->object.view||
+    model!=&e->initialize.model.model||model->root.bytes!=p||e->initialize.model.occurrence!=1||model->part_count!=29||
+    w(p+0x1644)!=e->request.flags||w(p+0x1648)!=0x20f||w(p+0x164c)||p[0x1650]!=13||p[0x1651]!=1||
+    w(p+0x564)!=0x20f||p[0x17c3]>1)return 0;
+ if(!issuing)return 1;
+ const gh_actor_motion *m=model->motion_owner;const uint8_t *r=e->resource.bytes;
+ const size_t n=e->resource.file_extent;
+ if(!m||m->b.model!=model||m->b.resource!=r||m->b.resource_bytes!=n||n<0xd70||
+    !m->bound||!m->complete||!m->sequence_valid||m->motion.bytes!=r||m->motion.size!=n||
+    m->motion.offset!=w(r+0xd68)||m->sequence_offset!=w(r+0xd6c)||
+    (w(p+0x2f4)!=0x37b00&&w(p+0x2f4)!=0x47b00)||h(p+0x3ae)!=1||
+    w(p+0x3b0)!=0x258||w(p+0x3b4)!=UINT32_MAX||w(p+0x3b8)!=0x100)return 0;
+ const gh_actor_motion_invocation *call=&m->original_call;
+ return call->complete&&!call->release_previous&&call->model==model&&call->work==model->work&&call->resource==r&&
+    call->resource_bytes==n&&call->motion_offset==m->motion.offset&&call->candidate_offset==m->sequence_offset&&
+    !call->start_frame_bits&&!m->start_frame_bits&&call->blend_frames==3&&m->blend_frames==3&&
+    call->flags==m->flags&&m->flags==2u*p[0x17c3];
+}
+
 static gh_effect_status fail(gh_effect_create_call*c,uint32_t pc,gh_effect_status e){c->frontier=pc;return e;}
 #ifdef GH_NATIVE_STARTUP_QA
 /* Multiple EST guards report the same original call site. Keep the
@@ -2891,6 +2920,9 @@ static gh_effect_status select_est(gh_effect_create_call*c,const gh_effect_creat
    if(!transform_root_row(entry.bytes+16+i*0x2f0,c->request.index,i))
     return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
  }
+ if(c->configuration_death_part_zero==1&&b->model&&b->model->enemy_entry&&b->work&&
+    gh_enemy278_is_r303_partner(&b->model->enemy_entry->request,b->work->room)&&
+    !r303_partner_landing_source(b->model,c->request.actor,1))return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
  if(c->configuration_death_part_zero==1&&
     (c->count!=1||entry.bytes[16+0xbe]||entry.bytes[16+0x128]||entry.bytes[16+0x136]))
   return fail(c,0x306900,GH_EFFECT_UNSUPPORTED);
@@ -3000,6 +3032,12 @@ static gh_effect_status allocate(gh_effect_create_call*c,const gh_effect_create_
     r103_md2_exhaustion_recoil_birth(b->model,actor)){
   e->native->slots[slot].arena_md2_recoil=1;
   e->native->slots[slot].recoil_source=b->model->enemy_entry->resource.source;
+ }
+ if(c->configuration_death_part_zero==1&&c->request.bank==0x58&&c->request.index==2&&
+    c->request.mode==-1&&c->request.selector==-1&&r303_partner_landing_source(b->model,actor,1)){
+  emitter_metadata *issued=e->native->slots+slot;const gh_enemy_entry *entry=b->model->enemy_entry;
+  issued->partner_landing=1;issued->partner_resource=entry->resource;issued->provider_model=b->model;
+  issued->counter_entry=entry;issued->counter_pools=entry->b.pools;issued->counter_handle=entry->handle;
  }
  /* Preserve the specific 11BAF8 grant across PL00's release, without
   * retaining a pointer to the lender or accepting another room's 035. */
@@ -4568,6 +4606,18 @@ int gh_effect_stamp19_death_part_is_bound(const gh_effect_emitter_view *v)
     !v->record.bytes||v->record.size!=0x2f0||!v->payload||v->payload_size!=0x260||
     w(v->payload+0x18c)!=0x00020058u||v->payload[0x1ec]||
     v->record.bytes[0xbe]||v->record.bytes[0x128]||v->record.bytes[0x136])return 0;
+ if(v->model->enemy_entry&&v->model->work&&
+    gh_enemy278_is_r303_partner(&v->model->enemy_entry->request,v->model->work->room)){
+  const emitter_metadata *m=emitter_creator_record(v);gh_effect_view est;
+  if(!m||!m->partner_landing||!counter_emitter_actor_live(m)||!r303_partner_landing_source(v->model,v->actor,0)||
+     !m->partner_resource.file_extent_known||m->partner_resource.bytes!=v->model->enemy_entry->resource.bytes||
+     m->partner_resource.file_extent!=v->model->enemy_entry->resource.file_extent||
+     !m->partner_resource.source.owner||gh_game_objects_validate_source(m->partner_resource.source.owner,
+       &m->partner_resource.source,m->partner_resource.bytes,m->partner_resource.file_extent)||
+     gh_effect_est_at_00306030(v->creator,0x58,2,&est)||est.size!=16+0x2f0||w(est.bytes+4)!=1)return 0;
+  return v->record.bytes==est.bytes+16&&w(v->record.bytes)==0x1e3e8010u&&
+    w(v->record.bytes+4)==0x00c00000u&&v->record.bytes[0x133]==0x1a&&w(v->payload+0x110)==UINT32_MAX;
+ }
  if(transform_root_emitter(v,2)||enemy_landing_emitter(v)||r100_west_death_owner(v->actor,v->model->work))return 1;
  /* The original default fall SEQ retains its registered part-zero owner
   * for CORE58:2 while the emitter and its children finish. */
@@ -6799,6 +6849,20 @@ int gh_effect_esp_trail_is_bound(const gh_game_effects *e,const gh_effect_esp_vi
  if(v->type==0x20&&gh_effect_em00_attack_esp_is_bound(e,v))return 1;
  gh_effect_view est;
  if(v->type==9){
+  /* The last two rows of the R401 room EST have no actor. Their
+   * history lives with the current ambient effect bank. */
+  if(e&&e->native&&e->native->owner==e&&v->payload&&v->payload_size==0x400&&
+     w(v->payload+0x23a)==3&&!v->actor&&!v->selector&&
+     v->record.bytes&&v->record.size==0x2f0){
+   gh_effect_create_call lookup={.owner=e->native->owner,.request={.index=0}};
+   if(!ambient_est(&lookup)&&lookup.count==24&&lookup.est.bytes){
+    const uint8_t *r=v->record.bytes;
+    for(unsigned i=22;i<=23;i++)if(r==lookup.est.bytes+16+i*0x2f0)
+     return w(r)==0x1e3e8010u&&w(r+4)==0x801000u&&w(r+0xbc)==(i==22?0xffff1901u:0xffff0803u)&&
+         w(r+0xc0)==0xffff0000u&&w(r+0x128)==0xff000100u&&w(r+0x130)==0x09000001u&&
+         w(r+0x18c)==(i==22?0x701u:0x401u);
+   }
+  }
   if(v->payload&&v->payload_size==0x400&&e&&e->event_registered_41c&&
      gh_effect_event_part_is_bound(v->record,v->actor,v->selector)){
    const uint32_t tag=w(v->payload+0x23a);
