@@ -4275,7 +4275,11 @@ int gh_enemy_r103_md2_triangle_rear_move(const gh_enemy_actor *enemy,const gh_ti
  /* A second Give12 can interrupt 24EB58 itself. Its previous sample
   * belongs to the 24E980 C1 (blend two, flags 40), not the attack. */
  if(m->flags)return arena_motion_sample_flags(m,p,0x9f0,2,0x40,1,0);
- return (m->sequence_time>38&&(flags==0||flags==0x10)&&arena_motion_sample(m,p,0x8e4,10,7,flags))||
+ /* 930's 800 window ends at 31. The next sample adds the critical
+  * bit and cannot be the ordinary twelve-point debit above. */
+ return (m->motion.frames==105&&m->sequence_time<32&&(flags==0||flags==0x800)&&
+     arena_motion_sample(m,p,0x930,10,4,flags))||
+    (m->sequence_time>38&&(flags==0||flags==0x10)&&arena_motion_sample(m,p,0x8e4,10,7,flags))||
     (m->sequence_time<13&&(flags==0||flags==0x800)&&
      arena_motion_sample(m,p,0x8fc,3,4,flags));
 }
@@ -10390,7 +10394,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
      * 235Axx switches to 4C00 with the trigger bit still present when
      * 20A4CC reads the previous PL00 Give on the next enemy update. */
     const unsigned md2_sequence=half(p+0x3ac)&~0x8000u;
-    /* 20A4E8 selects +4 Heat for both ranks. 20A574 doubles Give07
+    /* 20A4E8 selects +4 Heat below rank five. 20A574 doubles Give07
      * and Give12, clearing the grab brace before the standing probes.
      * Authenticate before the first Heat grant and again on resume. */
     const int arena_md2_amplified=r103_arena_em0a(enemy,p)&&(md2_sequence&0x100u)&&
@@ -10399,7 +10403,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     if(arena_md2_amplified){
         const int committed=call->phase==3||call->phase==4;
         const unsigned power=word(body->bytes+0x4c)*2u;
-        if((rank!=1&&rank!=2)||p[0x2f6]!=1||p[0x2f7]||
+        if((rank!=1&&rank!=2&&!(rank==3&&effect==0x12))||p[0x2f6]!=1||p[0x2f7]||
            (call->phase&&call->effect!=(effect==0x12?0x12:0))||
            !registered_r103_md2_amplified_take(enemy,body,player,0)||
            word(p+0x16d0)!=(effect==0x12&&!committed?0x04a00002u:0x04200002u)||

@@ -2126,7 +2126,7 @@ static int arena_md2_fall_flip(const gh_enemy202_move *s,const uint8_t *p,int ga
     /* 20A4CC doubles the retained power. Only active Heat doubles
      * the HP debit again. ABC can outlive Heat, so use the recorded loss. */
     return ((s->runtime.entry->b.work->room==0x105&&(prior==hp+power||prior==hp+2*power))||
-        (north&&!s->enemy->entry.b.init->heat[0x10]&&prior==hp+power))&&
+        ((north||e->b.work->room==0x103)&&!e->b.init->heat[0x10]&&prior==hp+power))&&
         prior<=half(p+0x548)&&
         !word(p+0x5f0)&&heat_category(s)>=2&&(flags==0x20c||flags==0x208)&&completed_fall_sample(m,p);
  }

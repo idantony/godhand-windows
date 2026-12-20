@@ -119,18 +119,19 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
   * 930. All three can enter the same 24E75C rear leaf. */
  gh_hitarea_object *body=&enemy->hitareas.units[0];uint8_t packet[0x64];
  memcpy(packet,body->bytes,sizeof(packet));
- for(int trial=13;trial>=-8;--trial){
+ for(int trial=13;trial>=-10;--trial){
   const int reject=trial>1,rear=trial<0,triangle=trial<=-3,short_delay=trial==-2||trial==-4||trial==-6||trial==-8;
-  const unsigned hp=trial==-8?76:trial==-7?124:triangle?(trial==-6?88:136):118;
+  const int kick=trial<=-9;
+  const unsigned hp=kick?112:trial==-8?76:trial==-7?124:triangle?(trial==-6?88:136):118;
   if(rear)memcpy(player->view.alias_f0,(float[]){0,0,-2},12);
   memcpy(p,saved,entry->object.view.size);*m=active;entry->resource=r;probe.calls=0;
   *m->b.model=model;
   for(unsigned i=0;i<model.part_count;i++)memcpy(model.parts[i].bytes,parts+0x220*i,0x220);
   if(triangle){
-   const int timed=trial>=-4,repeat=trial<=-7;
-   const size_t input=repeat?0x9f0:timed?0x8e4:0x8fc;
-   const unsigned sample=repeat?3:trial==-3?48:trial==-4?68:trial==-5?1:5;
-   const unsigned seq=trial==-4?0x10:trial==-6?0x800:0;
+   const int timed=trial>=-4||kick,repeat=trial<=-7&&!kick;
+   const size_t input=kick?0x930:repeat?0x9f0:timed?0x8e4:0x8fc;
+   const unsigned sample=kick?(trial==-9?16:31):repeat?3:trial==-3?48:trial==-4?68:trial==-5?1:5;
+   const unsigned seq=trial==-4?0x10:(trial==-6||trial==-10)?0x800:0;
    memcpy(p+0x2f4,&(uint32_t){repeat?0x20101:timed?0x1500:0x4400},4);
    if(timed||repeat){
     gh_actor_motion_call bind={0};
@@ -153,7 +154,8 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
    int ended;uint32_t pc=0;
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
     (word(p+0x3ac)&65535)==seq&&m->sequence_time==sample&&
-    m->motion.offset==(repeat?0x36b680:timed?0x342840:0x346600)&&m->sequence_offset==(repeat?0x36cd00:timed?0x344a40:0x348140));
+    m->motion.offset==(kick?word(r.bytes+0x930):repeat?0x36b680:timed?0x342840:0x346600)&&
+    m->sequence_offset==(kick?word(r.bytes+0x934):repeat?0x36cd00:timed?0x344a40:0x348140));
    memcpy(player->view.bytes+0x5e8,&(uint32_t){29},4);
    memcpy(body->bytes+0x44,&(uint16_t){10},2);memcpy(body->bytes+0x46,&(uint16_t){0x12},2);
    memcpy(body->bytes+0x4c,&(uint32_t){12},4);
@@ -165,7 +167,7 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
    for(unsigned bad=0;bad<16;bad++){
     if(!bad)m->original_call.release_previous=0;
     if(bad==1)m->sequence_time++;
-    if(bad==2){m->sequence_time=repeat?m->motion.frames:timed?27:15;memcpy(p+0x41c,&m->sequence_time,4);}
+    if(bad==2){m->sequence_time=kick?32:repeat?m->motion.frames:timed?27:15;memcpy(p+0x41c,&m->sequence_time,4);}
     if(bad==3)m->original_call.blend_frames=m->blend_frames=timed?3:10;
     if(bad==4)m->motion.offset=m->original_call.motion_offset=word(r.bytes+(timed?0x8fc:0x8e4));
     if(bad==5)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+(timed?0x8ec:0x904));
@@ -296,7 +298,7 @@ static int check_r103_md2_amplified_move(gh_enemy_actor *enemy,gh_game_title_pla
  CHECK(!check_md2_stunned_square(enemy,player,&probe,&opacity));
  init->active_camera=old_camera;init->camera=identity;memcpy(score,&old_score,4);
  free(parts);free(saved);
- puts("PASS R103 MD2 8E4, 8FC and interrupted 9F0 rear Give12, six cases, 15 refusals each");
+ puts("PASS R103 MD2 8E4, 8FC, 930 and interrupted 9F0 rear Give12, eight cases, 15 refusals each");
  puts("PASS R103 MD2 930 amplified Move, 9D0/9D8 and 9F0 C1, 3 draws, 12 entry, 7 retry and 5 rear refusals");
  return 0;
 }

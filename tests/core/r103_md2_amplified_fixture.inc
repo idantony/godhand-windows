@@ -3,7 +3,7 @@
 /* C5C grab and 930 kick, both before the first trigger. Run the
  * original C1 and Step, then retain that sample across the Take. */
 static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init,unsigned stamp,
- gh_disc *disc,const void *elf,size_t elf_size)
+ gh_disc *disc,const void *elf,size_t elf_size,unsigned rank)
 {
  gh_game_title_player *actor=NULL,player={0};gh_enemy_ems_live live={0};uint32_t handle,pc=0;
  CHECK(!gh_enemy_manager_get_00290868(init,stamp,&actor)&&actor&&
@@ -24,7 +24,7 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
  memcpy(raw+0x2fe,&(uint16_t){0x100},2);memcpy(raw+0x2f4,&(uint32_t){0x00010b00},4);
  const int grab=stamp==4;
  const size_t row=grab?0xc5c:0x930;
- const unsigned hp=grab?64:124,power=grab?12:3,rank=grab?1:2;
+ const unsigned hp=rank==3?88:grab?64:124,power=grab?12:3;
  const float sample=grab?27:36;
  memcpy(raw+0x5e8,&(uint32_t){grab?29:0},4);
  m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
@@ -42,6 +42,12 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
  memcpy(p+0x16d0,&(uint32_t){grab?0x04a00002:0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000400},4);
  memset(p+0x1734,0,4);memset(p+0x1740,0,4);memset(p+0x6ec,0,4);memset(p+0x17ca,0,2);
  memset(p+0x5b4,0,8);p[0x17b9]=p[0x17ba]=p[0x17bc]=0;p[0x17bb]=p[0x17bd]=1;
+ if(rank==3){
+  /* The preceding kick spent 12 HP. The new impact must save 88,
+   * clear the C5C brace and retain the full doubled power. */
+  memcpy(p+0x17ac,&(uint32_t){100},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+  memcpy(p+0x173c,&(uint32_t){0xbf773f40u},4);
+ }
  memcpy(bound,p,actor->view.size);const gh_actor_motion active=*m;
  for(int trial=18;trial>=0;--trial){
   memcpy(p,bound,actor->view.size);*m=active;entry->resource=r;entry->published=1;
@@ -77,7 +83,7 @@ static int check_r103_md2_amplified(gh_enemy_ems *owner,gh_game_init_state *init
    memcpy(expected_heat,init->heat,sizeof(heat));memset(init->heat,0,sizeof(heat));memcpy(init->heat,&(float){100},4);
    enemy->b.actors=NULL; /* Stop at the wall probe after the damage commit. */
   }
-  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,trial==18?3:rank,&pc);
+  gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player.view,trial==18?(grab?4:3):rank,&pc);
   if(trial){
    if(!status||call.phase)fprintf(stderr,"amplification %zX trial%d pc%08X phase%u\n",row,trial,pc,call.phase);
    CHECK(status&&!call.phase&&!call.reacted&&!memcmp(&random,&init->random,sizeof(random))&&

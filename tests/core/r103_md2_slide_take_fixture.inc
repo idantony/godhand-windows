@@ -186,15 +186,18 @@ static int check_r103_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor_bin
   memcpy(p,bound,actor->view.size);*m=canonical;entry->resource=resource;
   entry->request=request;entry->published=1;live.model->motion_owner=m;
   unsigned land_sounds=0;m->b.sound=r103_multiclock_sound;m->b.sound_context=&land_sounds;
-  for(unsigned late=0;late<2;++late){
-   if(late){memcpy(p,bound,actor->view.size);*m=canonical;}
-   const unsigned hp=late?4u:76u;
+  for(unsigned i=0;i<4;++i){
+   const int late=i&1,critical=i>=2;
+   if(i){memcpy(p,bound,actor->view.size);*m=canonical;}
+   const unsigned hp=critical?64u:late?4u:76u;
+   const unsigned debit=critical?24u:12u;
+   if(critical)memcpy(entry->b.save.bytes+0x1c,&(uint16_t){3048},2);
    memcpy(p+0x430,&(float){late?34:12},4);
    CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
     (word(p+0x3ac)&0xffffu)==(late?0x208:0x20c)&&land_sounds);
    memcpy(p+0x430,&(float){late?35:13},4);
    memcpy(p+0x2f4,&(uint32_t){0x1401},4);memcpy(p+0x548,&(uint32_t){(hp<<16)|148u},4);
-   memcpy(p+0x17ac,&(uint32_t){hp+12},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+   memcpy(p+0x17ac,&(uint32_t){hp+debit},4);memcpy(p+0x17b4,&debit,4);
    memcpy(p+0x54c,&(float){5},4);memset(p+0x5f0,0,4);memset(p+0x17cc,0,4);
    memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
    memcpy(bound,p,actor->view.size);canonical=*m;
@@ -234,7 +237,7 @@ static int check_r103_reaction_clip(gh_enemy_ems *owner,const gh_enemy_actor_bin
    }
   }
   memcpy(entry->b.save.bytes+0x1c,&old_score,4);
-  puts("PASS R103 MD2 ABC samples12/34, SEQ20C/208, flip B2C, mirror, camera retry and eight refusals each");
+  puts("PASS R103 MD2 ABC normal and critical samples 12/34, SEQ20C/208, flip B2C, mirror, camera retry and eight refusals each");
  }
  if(!stage){
   /* The hit lands before the grab's first cue. Use the real C5C call

@@ -1507,7 +1507,8 @@ int main(int argc,char **argv)
     for(unsigned i=4;i<=5;i++){
         CHECK(!check_arena_md2_trail_retirement(owner,init,elf,elf_size,effect_core,effect_bytes,&room_bundle,i));
         CHECK(!check_r103_md2_flip_lethal(owner,init,i,&deflect_effects));
-        CHECK(!check_r103_md2_amplified(owner,init,i,disc,elf,elf_size));
+        CHECK(!check_r103_md2_amplified(owner,init,i,disc,elf,elf_size,i==4?1:2));
+        if(i==4)CHECK(!check_r103_md2_amplified(owner,init,i,disc,elf,elf_size,3));
     }
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,4));
     CHECK(!check_r103_md2_front(owner,init,elf,elf_size,5));
