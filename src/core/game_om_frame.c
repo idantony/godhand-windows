@@ -3845,7 +3845,7 @@ static const gh_room_object_binding *fragment_break_binding(const gh_room_pools 
      (expected_model&&canonical!=expected_model))continue;
   /* 192EF8 and 193180 forward to 1C29D0 with the same break
    * callbacks as 1933F8. Require the original placed resource. */
-  if((kind==0x317||kind==0x318||kind==0x31a||kind==0x31b||kind==0x339)&&
+  if((kind==0x317||kind==0x318||kind==0x31a||kind==0x31b||kind==0x337||kind==0x339)&&
      gh_om_registered_model_owner(canonical,NULL)!=object)continue;
   return binding;
  }
