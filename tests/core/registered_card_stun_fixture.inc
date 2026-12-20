@@ -157,6 +157,40 @@ static void check_card_stun(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_
     C(gh_game_effect_create_00306528(&denied,&effects)==GH_EFFECT_UNSUPPORTED&&denied.frontier==0x303a30);
     C(!gh_game_mt_next_0030f348(&expected,&draw));
    }
+   if(!square&&tick==48){
+    /* Interrupt the actual 2581FC loop, then restore it to exercise
+     * natural expiry too. Neither a stale ledger nor a replaced 5F0
+     * call may debit HP or advance the counter draw. */
+    uint8_t saved[sizeof(actor)];memcpy(saved,p,sizeof(saved));
+    uint8_t saved_heat[sizeof(heat)];memcpy(saved_heat,init->heat,sizeof(saved_heat));
+    const gh_actor_motion issued=*m;
+    const unsigned rank=odd?3u:5u;
+    put(p+0x54c,0);put(p+0x16e8,0);
+    m->sequence_time=33.f;memcpy(p+0x41c,&m->sequence_time,4);
+    memcpy(p+0x430,&(float){34.f},4);
+    for(unsigned bad=0;bad<4;bad++){
+     gh_enemy202_hit_call denied={0};
+     if(!bad)put(p+0x17ac,149);
+     if(bad==1)put(p+0x17ac,173);
+     if(bad==2)m->original_call.release_previous=0;
+     if(bad==3)m->sequence_offset+=4;
+     C(gh_enemy202_hit_0020a178(&denied,enemy,player,rank,&pc)&&!denied.phase&&
+       (word(p+0x548)>>16)==149&&!memcmp(&expected,&init->random,sizeof(expected)));
+     put(p+0x17ac,161);m->original_call=issued.original_call;m->sequence_offset=issued.sequence_offset;
+    }
+    /* With +17CC live, Take skips the counter draws. The
+     * separate 208E48 manager update has not run here. */
+    const gh_game_mt after=expected;
+    gh_enemy202_hit_call kick={0};
+    int result=gh_enemy202_hit_0020a178(&kick,enemy,player,rank,&pc);
+    if(result||!kick.reacted||memcmp(&after,&init->random,sizeof(after)))
+     fprintf(stderr,"CARD_STUN_KICK pc%X rank%u phase%u mt%u/%u state%X flags%X/%X saved%u hp%u\n",
+      pc,rank,kick.phase,init->random.index,after.index,word(p+0x2f4),word(p+0x16d0),word(p+0x16d4),
+      word(p+0x17ac),word(p+0x548)>>16);
+    C(!result&&kick.reacted&&word(p+0x2f4)==0x701&&word(p+0x17ac)==149&&(word(p+0x548)>>16)==137&&
+      word(p+0x17b4)==12&&gh_enemy_em27_street_stun_sample(enemy,p,1)&&!memcmp(&after,&init->random,sizeof(after)));
+    *m=issued;memcpy(p,saved,sizeof(saved));memcpy(init->heat,saved_heat,sizeof(saved_heat));init->random=expected;
+   }
    if(tick==0||tick==149)for(unsigned i=0;i<2;i++){
     gh_effect_emitter_view view;
     C(!gh_effect_create_emitter_at(fx,i,&view)&&view.actor==&e->object.view&&view.initialized&&

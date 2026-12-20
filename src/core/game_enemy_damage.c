@@ -2545,6 +2545,11 @@ int gh_enemy_em27_street_stun_sample(const gh_enemy_actor *enemy,const uint8_t *
     (before!=hp+12&&(post||before!=hp||half(p+0x17ca)!=10)))return 0;
  if((timer>0||half(p+0x3ac)==0x208)&&street_rise_sample(enemy,p,post?0x701u:0x10d01u))return 1;
  if(timer<=0)return 0;
+ /* 2581FC keeps the same 5F0 pair through the next 20BEF4 Take.
+  * 28FCB0 is inactive here. The ordinary 12-point ledger above
+  * applies both before the hit and after 0701 replaces 10F01. */
+ if(!side&&word(p+0x2f4)==(post?0x701u:0x10f01u)&&p[0x17c3]<=1&&
+    m->flags==2u*p[0x17c3]&&card_stun_interval(enemy,p))return 1;
  /* 20B528 tests ground before air. Both bits are set at frame 13.
   * The last sample persists into 0D01 until 257D30 binds the rise. */
  const unsigned flags=half(p+0x3ac),action=word(p+0x2f4);
