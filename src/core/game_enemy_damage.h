@@ -13,6 +13,8 @@ gh_actor_motion_status gh_enemy_pressure_cues_0026ed68(gh_enemy_actor *,unsigned
 int gh_enemy_r103_md2_pressure_voice(const gh_actor_model *);
 /* Registered EM04/EM27 body Take, queued26ED68 before1101. */
 int gh_enemy_r103_counter_body_pressure_voice(const gh_actor_model *);
+/* Retained fast short C1 after a registered twin activation Take. */
+int gh_enemy_r103_twin_activation_short_post(const gh_actor_model *);
 /* The Take and its immediate direction check borrow the same Give source. */
 int gh_enemy_r102_om338_take(const gh_enemy_actor *,const gh_title_player_view *);
 /* Original stamp20 counter Heat gain uses the canonical R100 Heat owner. */
@@ -90,6 +92,8 @@ int gh_enemy_room363_triangle_take(const gh_enemy_actor *,const uint8_t *actor);
 int gh_enemy_registered_om307_take(const gh_enemy_actor *);
 int gh_enemy_md2_activation_reaction(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_md2_activation_critical(const gh_actor_model *);
+/* Registered R103 twin Give2A critical producer before271D5C/271DF4. */
+int gh_enemy_r103_twin_activation_critical(const gh_actor_model *);
 int gh_enemy_md2_charge_critical_post(const gh_actor_model *);
 int gh_enemy_md2_heat_critical_post(const gh_actor_model *);
 int gh_enemy_md0_exhaustion_reaction(const gh_enemy_actor *,const gh_title_player_view *);

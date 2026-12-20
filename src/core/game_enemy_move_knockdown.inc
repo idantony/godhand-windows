@@ -1601,6 +1601,13 @@ static int registered_card_stun_motion(const gh_enemy202_move *s,const uint8_t *
        word(p+0x430)==bits(m->sequence_time)&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
        completed_interval_sample(m,p,1);
  }
+ /* 24EB84/24EBA4/24EC08 select010F from the issued rear540.
+  * 2581FC consumes that invocation, independently of front2E0/get-up. */
+ if(!phase&&word(p+0x17b4)==24&&registered_balcony_unarmed(s,p)&&
+    number(word(p+0x17cc))>0&&!half(p+0x568)&&
+    completed_registered_motion_call(s,0,2,0x40u|2u*p[0x17c3])&&
+    bound_recovery_row(s,0x540)&&s->runtime.motion->motion.frames==39&&
+    completed_interval_sample(s->runtime.motion,p,1))return 1;
  if(!phase)return number(word(p+0x17cc))>0&&(word(p+0x16d0)&0x80u)&&
     (card_front_stun_hit(s,p)?
         (!half(p+0x568)&&registered_card_front_clip(s,p)):

@@ -518,6 +518,17 @@ static inline int gh_twin_amplified_thrust(const gh_actor_motion *m,const uint8_
  return (active==0x900||active==0x901)&&flags==active;
 }
 
+/* 230CC4's fast 1B48 retains its own [0,61) speed after Heat
+ * activation. Take reads +41C; +430 may already cross the Give edge23. */
+static inline int gh_twin_fast_thrust_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!gh_twin_amplified_thrust(m,p)||m->b.resource_bytes<0x1b4c||
+    m->motion.frames!=61||!gh_twin_fast_sample(m))return 0;
+ uint32_t seq;float next;memcpy(&seq,m->b.resource+0x1b48,4);
+ return m->sequence_offset==seq&&!memcmp(p+0x440,&m->step_dt,4)&&
+    gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
+}
+
 /* Before 253DE8 binds the fall, 271810 and both direct cues still
  * see the interrupted 21F658 C1. Require its own completed attack. */
 static inline int gh_twin_heat_impact(const gh_actor_motion *m,const uint8_t *p)

@@ -709,6 +709,28 @@ static int reinforcement_triangle_rear_owner(gh_enemy202_move *s,const uint8_t *
  return 1;
 }
 
+/* 24E9BC's critical deferred-MD0 caller owns540, not the unrelated
+ * 25BCC0/530 counter. The live Take can expire once this C1 is issued. */
+static int reinforcement_critical_rear_stun(gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_entry *e=s->runtime.entry;
+ if(!registered_balcony_unarmed(s,p)||invalid_registered_motion_witness(s)||
+    !registered_own_motion_resource(s)||!same_wait_resource(s,e)||!positive_hp(p)||
+    word(p+0x17b4)!=24||word(p+0x17ac)!=half(p+0x54a)+24u||
+    word(p+0x17ac)>half(p+0x548)||p[0x622]||p[0x17c3]>1||p[0x621]>1||
+    half(p+0x2f4)!=0x101||(p[0x2f6]!=2&&p[0x2f6]!=3)||p[0x2f7]||
+    (word(p+0x16d0)&~0x80u)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    p[0x17b8]!=2||p[0x17b9]!=2||p[0x17ba]!=2||p[0x17bb]!=1||p[0x17bc]!=2||p[0x17bd]!=2||
+    !isfinite(number(word(p+0x17cc)))||number(word(p+0x17cc))>150||
+    ((word(p+0x16d0)&0x80u)&&!(number(word(p+0x17cc))>0))||
+    !registered_em27_triangle_rear_call(s,p)||
+    s->runtime.motion->flags!=(0x40u|2u*p[0x17c3])||
+    (p[0x2f6]==2&&half(p+0x3ac)!=0x940)||
+    (s->recovery.phase&&(!s->wait_resource.owner||word(p+0x5b4)||word(p+0x17cc)!=0x43160000u)))return 0;
+ s->reaction_resource_offset=0x540;s->wait_resource=e->resource.source;
+ return 1;
+}
+
 static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s,uint8_t *p)
 {
     const gh_enemy_move_actor *runtime=&s->runtime;
@@ -723,13 +745,19 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         !p[0x1650]&&!word(p+0x16c4)&&positive_hp(p)&&!p[0x2f7]&&
         half(p+0x2f4)==0x0101&&(p[0x2f6]==2||p[0x2f6]==3);
     if(!s->enemy&&!devil)return stop(s,0x24e95c,GH_ACTOR_MOTION_UNSUPPORTED);
-    /* Only this newly admitted normal12 caller needs the fresh/pending/
-     * bound distinction. Preserve the existing critical and Heat routes. */
+    const int critical_domain=s->enemy&&owner->request.object_kind==0x204&&
+        owner->request.dependency_kind==0x200&&owner->request.dependency_flags==1&&
+        owner->request.appearance==10&&word(p+0x17b4)==24&&
+        (s->state1_phase>=31||p[0x2f6]==3);
+    int critical_rear=critical_domain&&reinforcement_critical_rear_stun(s,p);
+    if(critical_domain&&!critical_rear)return stop(s,0x24da80,GH_ACTOR_MOTION_UNSUPPORTED);
+    /* Normal12 still authenticates its separate fresh/pending/bound call.
+     * Critical24 uses the issued540 receipt before and after26F120. */
     if(s->enemy&&owner->request.object_kind==0x204&&owner->request.dependency_kind==0x200&&
        owner->request.dependency_flags==1&&owner->request.appearance==10&&
        owner->request.entry_number>=8&&owner->request.entry_number<=9&&
        ((word(p+0x17b4)!=24&&word(p+0x17b4)!=5)||
-        (s->reaction_resource_offset==0x540&&s->wait_resource.owner))&&
+        (!critical_rear&&s->reaction_resource_offset==0x540&&s->wait_resource.owner))&&
        !reinforcement_triangle_rear_owner(s,p))
         return stop(s,0x24da80,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==30){
@@ -761,6 +789,12 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         const gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(call);
         if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         s->state1_phase=31;
+        /* In an uninterrupted call the new C1 first exists here. */
+        if(s->enemy&&owner->request.object_kind==0x204&&owner->request.dependency_kind==0x200&&
+           owner->request.dependency_flags==1&&owner->request.appearance==10&&word(p+0x17b4)==24){
+            critical_rear=reinforcement_critical_rear_stun(s,p);
+            if(!critical_rear)return stop(s,0x24da80,GH_ACTOR_MOTION_UNSUPPORTED);
+        }
     }
     if(s->state1_phase==31){
         if(!motion->b.sound)return stop(s,0x2cba48,GH_ACTOR_MOTION_UNSUPPORTED);
@@ -772,7 +806,13 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         s->state1_phase=32;
     }
     if(s->state1_phase==32){
-        if((int32_t)word(p+0x5b4)>199)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(critical_rear){
+            int triggered;
+            const gh_actor_motion_status status=gh_enemy_recovery_0026f120(&s->recovery,
+                &owner->object.view,motion->b.model,motion->b.sound,motion->b.sound_context,
+                &init->random,&triggered,&pc);
+            if(status)return stop(s,pc?pc:0x26f120,status);
+        }else if((int32_t)word(p+0x5b4)>199)return stop(s,0x26f120,GH_ACTOR_MOTION_UNSUPPORTED);
         const unsigned rank=heat_category(s);
         if(!rank)return stop(s,0x1fa010,GH_ACTOR_MOTION_UNSUPPORTED);
         uint32_t delay,short_wait,yaw_draw;
@@ -807,19 +847,38 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
         s->state1_phase=ended?34:35;
     }
     if(s->state1_phase==34){
-        if(number(word(p+0x17cc))>0)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
-        const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):choose_after_substate_002705d8(s,p);
-        if(status)return status;
+        if(number(word(p+0x17cc))>0){
+            if(!critical_rear)return stop(s,0x270c78,GH_ACTOR_MOTION_UNSUPPORTED);
+            /* 270C78's265/279 special cases do not apply to227. */
+            enemy_decision(p,1,0x0f,0);
+        }else{
+            const gh_actor_motion_status status=devil?choose_devil_002705d8(s,p):choose_after_substate_002705d8(s,p);
+            if(status)return status;
+        }
         s->state1_phase=35;
     }
     if(s->state1_phase==35){
         if(p[0x2f7]){s->state1_phase=17;return GH_ACTOR_MOTION_OK;}
         const float resistance=number(word(p+0x17cc));
-        if(!isfinite(resistance)||resistance>0)return stop(s,0x24ebd0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(!isfinite(resistance))return stop(s,0x24ebd0,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(resistance>0){
+            if(!critical_rear)return stop(s,0x24ebd0,GH_ACTOR_MOTION_UNSUPPORTED);
+            const float timer=number(word(p+0x600)),rate=number(word(p+0x5a8));
+            fenv_t env;
+            if(!isfinite(timer)||!isfinite(rate)||!set_round(&env,FE_TOWARDZERO))
+                return stop(s,0x24ebd8,GH_ACTOR_MOTION_UNSUPPORTED);
+            const float remaining=sub(timer,rate);
+            if(fesetenv(&env))return stop(s,0x24ebd8,GH_ACTOR_MOTION_CALLEE);
+            put(p+0x600,bits(remaining));
+            if(remaining<=0)enemy_decision(p,1,0x0f,0);
+        }
         const uint32_t wait=(half(p+0x3ac)&0x10u)?0:word(p+0x5f4);
         if(wait){
             put(p+0x5f4,wait-1);
             s->state1_phase=38;
+        }else if(resistance>0){
+            /* 24EC54 does not draw an attack while26F1D8 is positive. */
+            put(p+0x5f4,0);s->state1_phase=38;
         }else{
             const float distance=number(word(p+0x618)),cooldown=number(word(p+0x1740));
             uint32_t draw;
@@ -1375,6 +1434,14 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const gh_hitarea_object *body=&runtime->hitareas->units[0];
     uint32_t pc=0;
     const int triangle=s->pending_ai_pc==0x24da80;
+    /* Reject a corrupt issued540 before a false rear predicate can route
+     * the same native call to an unrelated historical short-rear gate. */
+    if(triangle&&s->enemy&&owner->request.object_kind==0x204&&
+       owner->request.dependency_kind==0x200&&owner->request.dependency_flags==1&&
+       owner->request.appearance==10&&word(p+0x17b4)==24&&
+       ((s->state1_phase>=31&&s->state1_phase<=40)||
+        (half(p+0x2f4)==0x101&&p[0x2f6]==3))&&
+       !reinforcement_critical_rear_stun(s,p))return stop(s,0x24da80,GH_ACTOR_MOTION_UNSUPPORTED);
     if(triangle&&owner->request.dependency_kind==0x20f&&work->room==0x101&&
        ((s->state1_phase==7||s->state1_phase==30)&&s->substate67_motion.active)&&
        (!registered_em0f_kick_reaction(s,p)||p[0x2f6]!=(s->state1_phase==30?2:0)))

@@ -9,6 +9,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
     const uint8_t power=p[0x17b4];
     const uint8_t flags_hi=p[0x3ad];
     const uint32_t saved_hp=word(p+0x17ac);
+    const int twin_activation=gh_enemy_r103_twin_activation_critical(model);
     const int clamped=word(p+0x2f4)==0x0701&&!(word(p+0x548)>>16)&&power==24;
     const int lethal_fall=clamped&&model->work->room==0x100;
     const int md1=word(p+0x564)==0x203&&!lethal_fall;
@@ -128,6 +129,11 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         if(trial==5)enemy->entry.published=0;
         gh_voice_status status=gh_se_voice_request_attached(voices,enemy,&handle,model,-1,0,1,0,0,
             linked_voice_probe,&env,linked_voice_draw,&random,&handle);
+        if(twin_activation&&trial<6){
+            uint32_t refused_follow=0;
+            CHECK(gh_se_voice_request_attached(voices,enemy,&refused_follow,model,-1,0,0x121,0,0,
+                linked_voice_probe,&env,linked_voice_draw,&random,&refused_follow)&&!refused_follow&&!random.calls);
+        }
         if(trial==0)--enemy->entry.resource.source.generation;
         if(trial==1)memcpy(p+0x17ac,&saved_hp,4);
         if(trial==2)p[0x17b4]=power;
@@ -145,7 +151,7 @@ static int arena_critical_voice(gh_enemy_actor *enemy,gh_disc *disc,const void *
         }
     }
     uint32_t follow=0;
-    if(!md1&&((power==6&&gh_enemy_entry_model_is_r103_balcony(model))||gh_enemy_r103_leap_critical_post(model)||charge||reverse||gh_enemy_md2_heat_critical_post(model)||lethal_fall||saved_hp==(word(p+0x548)>>16)+36u||(power==5&&word(p+0x564)==0x227))){
+    if(!md1&&((power==6&&gh_enemy_entry_model_is_r103_balcony(model))||gh_enemy_r103_leap_critical_post(model)||charge||reverse||gh_enemy_md2_heat_critical_post(model)||lethal_fall||saved_hp==(word(p+0x548)>>16)+36u||gh_enemy_r103_twin_activation_critical(model)||(power==5&&word(p+0x564)==0x227))){
         /* The separate 271DF4 request uses the existing finite CORE transport. */
         CHECK(!gh_se_voice_request_attached(voices,enemy,&follow,model,-1,0,0x121,0,0,
             linked_voice_probe,&env,linked_voice_draw,&random,&follow)&&follow&&

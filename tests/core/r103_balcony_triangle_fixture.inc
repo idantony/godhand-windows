@@ -75,6 +75,191 @@ static int check_reinforcement_rear_voice_pcm(gh_disc *disc,gh_enemy_actor *enem
  CHECK(!r103_md2_voice_close(&rig));e->b.banks=banks;*m=bound;e->resource=resource;e->request=request;model->script=script;
  memcpy(p,saved,e->object.view.size);free(saved);return 0;
 }
+typedef struct {
+ gh_enemy_entry *entry;r103_md2_voice_rig *rig;uint32_t key;
+ unsigned calls,footsteps;int resume;
+ linked_voice_environment environment;linked_voice_random draws;
+} reinforcement_rear_stun_probe;
+static gh_actor_motion_status reinforcement_rear_stun_sound(void *context,
+ const gh_motion_sound_request *request,uint32_t *handle,uint32_t *pc)
+{
+ reinforcement_rear_stun_probe *q=context;gh_se_voice_info info;
+ CHECK(request->model==&q->entry->initialize.model.model&&
+  request->actor==(request->sequence_owner?&request->model->root:&q->entry->object.view));
+ if(request->sequence_owner){
+  gh_sequence_sound_proof proof;CHECK(gh_actor_motion_sequence_sound_proof(request,&proof)&&
+    gh_actor_sequence_core_footstep_base(&proof)==0xaa&&q->footsteps<3&&
+    proof.record_index==(q->footsteps==2?3:q->footsteps));
+  ++q->footsteps;*handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+ }
+ CHECK(!request->bank&&request->program==0x8c);
+ ++q->calls;
+ CHECK(!gh_se_voice_request_attached(q->rig->voices,q,&q->key,request->model,-1,0,0x8c,0,0,
+  linked_voice_probe,&q->environment,linked_voice_draw,&q->draws,&q->key)&&q->key&&
+  !gh_se_voice_query(q->rig->voices,q->key,&info)&&info.pending&&!info.bank&&info.program==0x8c&&
+  info.frames&&info.rate==14000&&info.attached_model==request->model&&info.attached_part==-1&&!q->draws.calls);
+ const int16_t *pcm=NULL;size_t frames=0;
+ CHECK(!gh_se_voice_pcm_view(q->rig->voices,q->key,&pcm,&frames)&&pcm&&frames==info.frames);
+ if(!q->resume){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
+ *handle=q->key;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+/* This component starts after the original critical24 Take,540 C1
+ * and local0 PCM already exercised by the caller. Drive the public Move
+ * controller from its parked32 boundary, then fresh Move ticks to010F
+ * and the original2581FC5F0 bind. No direct recovery helper is called. */
+static int check_reinforcement_rear_stun(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player)
+{
+ gh_enemy_entry *e=&enemy->entry;gh_game_init_state *init=e->b.init;
+ gh_actor_motion *m=&enemy->motion.motion;gh_actor_model *model=m->b.model;
+ const gh_actor_motion old_motion=*m;const gh_object_view resource=e->resource;
+ const gh_game_mt original_random=init->random;const float *old_rate=enemy->b.canonical_rate;
+ const size_t size=e->object.view.size,part_bytes=model->part_count*0x220u;
+ uint8_t *p=e->object.view.bytes,*saved=malloc(size),*before=malloc(size),*parts=malloc(part_bytes);
+ CHECK(saved&&before&&parts&&gh_enemy_entry_model_is_r103_balcony(model)&&
+  word(p+0x2f4)==0x20101&&word(p+0x17b4)==24&&word(p+0x17ac)==56&&
+  (word(p+0x548)>>16)==32&&m->motion.frames==39&&
+  m->motion.offset==word(resource.bytes+0x540)&&m->sequence_offset==word(resource.bytes+0x544));
+ memcpy(saved,p,size);for(unsigned i=0;i<model->part_count;i++)memcpy(parts+i*0x220u,model->parts[i].bytes,0x220);
+ const uint32_t old_score=word(e->b.save.bytes+0x1c),score=4452,pressure=200;
+ memcpy(e->b.save.bytes+0x1c,&score,4);
+ uint8_t old_heat[sizeof(init->heat)];memcpy(old_heat,init->heat,sizeof(old_heat));
+ gh_title_player_view **source=&init->hitarea_native->last_hit_actors[enemy->hitareas.units[0].index];
+ gh_title_player_view *old_source=*source;
+ const gh_game_camera identity=init->camera;gh_game_camera *old_camera=init->active_camera;
+ gh_game_pl_camera camera={0};CHECK(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));
+ init->active_camera=camera.identity;
+ memcpy(camera.fields+0x210,(float[]){0,4,-3,1},16);memcpy(camera.fields+0x200,(float[]){0,0,0,1},16);
+ gh_object_opacity_environment opacity={init,&camera,player,1};
+ r103_md2_voice_rig rig={0};CHECK(!r103_md2_voice_open(&rig,disc,model));
+ const float one=1;
+ for(unsigned ending=0;ending<2;ending++){
+  memcpy(p,saved,size);*m=old_motion;e->resource=resource;
+  for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
+  memcpy(p+0x5b4,&(uint32_t){200},4);memcpy(p+0x16e8,&pressure,4);memset(p+0x17cc,0,4);memset(p+0x568,0,2);p[0x621]=0;
+  memcpy(p+0x3a8,&one,4);memcpy(p+0x5a8,&one,4);memcpy(p+0x440,&one,4);
+  memset(init->heat,0,sizeof(init->heat));enemy->b.canonical_rate=NULL;
+  gh_game_mt_seed_0030f2b0(&init->random,7u+ending);const gh_game_mt initial=init->random;
+  reinforcement_rear_stun_probe probe={.entry=e,.rig=&rig};
+  m->b.sound=reinforcement_rear_stun_sound;m->b.sound_context=&probe;
+  const gh_actor_motion bound=*m;
+  for(unsigned bad=0;bad<11;bad++){
+   if(!bad)m->original_call.candidate_offset++;if(bad==1)m->original_call.release_previous=0;
+   if(bad==2)m->blend_frames++;if(bad==3)e->resource.source.generation++;
+   if(bad==4)p[0x17b4]=25;if(bad==5)p[0x17ac]++;
+   if(bad==6)m->b.borrowed_resource_snapshot_known=1;if(bad==7)p[0x2f7]=1;
+   if(bad==8)p[0x3ac]^=1;if(bad==9)p[0x17c3]^=1;if(bad==10)p[0x6ec]=1;
+   memcpy(before,p,size);
+   gh_enemy202_move denied={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x24da80,.state1_phase=32};
+   for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&denied,enemy,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+    denied.frontier==0x24da80&&!denied.recovery.phase&&!probe.calls&&!memcmp(before,p,size)&&
+    !memcmp(&initial,&init->random,sizeof(initial)));
+   memcpy(p,saved,size);memcpy(p+0x5b4,&(uint32_t){200},4);memcpy(p+0x16e8,&pressure,4);memset(p+0x17cc,0,4);memset(p+0x568,0,2);p[0x621]=0;
+   memcpy(p+0x3a8,&one,4);memcpy(p+0x5a8,&one,4);memcpy(p+0x440,&one,4);*m=bound;e->resource=resource;
+  }
+  gh_enemy202_move move={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x24da80,.state1_phase=32};
+  CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));
+  for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&move,enemy,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+   move.frontier==0x2cba48&&move.state1_phase==32&&move.recovery.phase==1&&
+   !word(p+0x5b4)&&word(p+0x17cc)==0x43160000u&&probe.calls==retry+1&&probe.key&&
+   !memcmp(&initial,&init->random,sizeof(initial))&&word(p+0x17ac)==56&&word(p+0x17b4)==24&&
+   (word(p+0x548)>>16)==32&&word(p+0x16e8)==pressure&&word(e->b.save.bytes+0x1c)==score);
+  const gh_actor_motion pcm_bound=*m;const gh_actor_motion_invocation receipt=m->original_call;
+  for(unsigned bad=0;bad<10;bad++){
+   uint32_t rejected=0;linked_voice_random draws={0};
+   if(!bad)m->original_call.candidate_offset++;if(bad==1)m->original_call.release_previous=0;
+   if(bad==2)e->resource.source.generation++;if(bad==3)p[0x17b4]=25;
+   if(bad==4)p[0x5b4]=1;if(bad==5)memset(p+0x17cc,0,4);
+   if(bad==6)m->b.borrowed_resource_snapshot_known=1;
+   if(bad==7)m->original_call.flags^=0x40;
+   if(bad==8)p[0x3ad]^=1;
+   CHECK(gh_se_voice_request_attached(rig.voices,&rejected,&rejected,model,bad==9?0:-1,0,0x8c,0,0,
+    linked_voice_probe,&probe.environment,linked_voice_draw,&draws,&rejected)&&!rejected&&!draws.calls);
+   CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&rejected));
+   *m=pcm_bound;e->resource=resource;memcpy(p,saved,size);memset(p+0x5b4,0,4);
+   memcpy(p+0x17cc,&(uint32_t){0x43160000u},4);memcpy(p+0x16e8,&pressure,4);p[0x621]=0;
+   memcpy(p+0x3a8,&one,4);memcpy(p+0x5a8,&one,4);memcpy(p+0x440,&one,4);
+  }
+  /* A genuine completed530 C1, not just a swapped candidate number,
+   * still cannot originate the540-only direct26F120 CORE8C. */
+  uint8_t *paused=malloc(size);CHECK(paused);memcpy(paused,p,size);
+  memcpy(p+0x2f4,&(uint32_t){0x01011d01},4);memcpy(p+0x568,&(uint16_t){1},2);
+  gh_actor_motion_call counter={0};uint32_t rejected=0;linked_voice_random no_draw={0};
+  CHECK(!gh_actor_motion_call_open_parameters_002a8578(&counter,m,&m->b,
+   word(resource.bytes+0x530),word(resource.bytes+0x534),0,0,0,1)&&
+   !gh_actor_motion_call_step_002a8578(&counter)&&counter.complete&&m->motion.frames==96&&
+   m->motion.offset==word(resource.bytes+0x530)&&m->sequence_offset==word(resource.bytes+0x534));
+  CHECK(gh_se_voice_request_attached(rig.voices,&rejected,&rejected,model,-1,0,0x8c,0,0,
+   linked_voice_probe,&probe.environment,linked_voice_draw,&no_draw,&rejected)&&!rejected&&!no_draw.calls);
+  CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&rejected));
+  memcpy(p,paused,size);free(paused);*m=pcm_bound;m->original_call=receipt;
+  for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
+  for(unsigned bad=0;bad<4;bad++){
+   const gh_object_source_witness wait=move.wait_resource;
+   if(!bad)m->original_call.candidate_offset++;if(bad==1)m->original_call.release_previous=0;
+   if(bad==2)e->resource.source.generation++;if(bad==3)move.wait_resource.generation++;
+   memcpy(before,p,size);
+   for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&move,enemy,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+    move.frontier==0x24da80&&move.state1_phase==32&&move.recovery.phase==1&&probe.calls==2&&
+    !memcmp(before,p,size)&&!memcmp(&initial,&init->random,sizeof(initial)));
+   *m=pcm_bound;m->original_call=receipt;e->resource=resource;move.wait_resource=wait;
+  }
+  gh_game_mt expected=initial;uint32_t selection,draw[3];
+  CHECK(!gh_game_mt_next_0030f348(&expected,&selection));
+  for(unsigned i=0;i<3;i++)CHECK(!gh_game_mt_next_0030f348(&expected,draw+i));
+  probe.resume=1;
+  for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&move,enemy,player,e->b.boot_elf,e->b.boot_elf_bytes)&&
+   move.frontier==0x157c18&&move.state1_phase==33&&!move.recovery.phase&&
+   probe.calls==3&&!word(p+0x5b4)&&word(p+0x17cc)==0x43160000u&&p[0x621]==(selection&1u)&&
+   p[0x2f6]==3&&word(p+0x5f4)==(draw[1]%4?draw[0]%45+15:15)&&
+   word(p+0x600)==0x41200000u&&word(p+0x604)==0x40000000u&&!memcmp(&expected,&init->random,sizeof(expected)));
+  /* Force only the authentic timer input, not a chosen outcome: the
+   * other arm lets the real39-frame540 end before600 reaches zero. */
+  memcpy(p+0x600,&(float){ending?100.0f:.5f},4);memcpy(p+0x444,&one,4);enemy->b.canonical_rate=&one;*source=NULL;
+  unsigned ticks=0;
+  while(word(p+0x2f4)==0x30101u&&ticks++<50){
+   if(ticks>1){move=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0};CHECK(!gh_enemy202_move_bind_opacity(&move,&opacity));}
+   int status=gh_enemy202_move_00208be0(&move,enemy,player,e->b.boot_elf,e->b.boot_elf_bytes);
+   if(ticks==1){
+    /* This rig has no ESP pool. Verify the first 268508 suspension,
+     * then supply its live marker for the remaining timer ticks. */
+    CHECK(status==GH_ACTOR_MOTION_ARGUMENT&&move.frontier==0x268508&&move.substate67_stage==18&&
+     !(word(p+0x16d0)&0x80u)&&!memcmp(&expected,&init->random,sizeof(expected)));
+    memcpy(p+0x16d0,&(uint32_t){word(p+0x16d0)|0x80u},4);
+    status=gh_enemy202_move_00208be0(&move,enemy,player,e->b.boot_elf,e->b.boot_elf_bytes);
+   }
+   CHECK(!status&&move.original_returned&&
+    (word(p+0x548)>>16)==32&&word(p+0x17ac)==56&&word(p+0x17b4)==24&&
+    word(p+0x16e8)==pressure&&word(e->b.save.bytes+0x1c)==score&&probe.calls==3&&
+    !memcmp(&expected,&init->random,sizeof(expected)));
+  }
+  /* Fast 540 publishes cues 10, 17 and 37. It skips cue 33 as the
+   * authored speed returns to one, then reaches terminal 38 on tick 28. */
+  CHECK(word(p+0x2f4)==0xf01&&ticks<50&&
+   (ending?(p[0x436]==1&&m->sequence_time==38&&(word(p+0x3ac)&0xffffu)==0x10&&probe.footsteps==3&&ticks==28):
+           (!p[0x436]&&m->sequence_time==0&&word(p+0x600)==0xbf000000u)));
+  /* The already queued8C may outlive0101 and the rear invocation. */
+  e->resource.source.generation++;CHECK(gh_se_voice_update(rig.voices)&&gh_se_voice_frontier(rig.voices)==0x2cbf78);
+  e->resource=resource;
+  CHECK(!gh_se_voice_update(rig.voices));gh_se_voice_info info;
+  CHECK(!gh_se_voice_query(rig.voices,probe.key,&info)&&info.native_voice&&!info.pending&&!probe.draws.calls);
+  gh_enemy202_move stun={.stage=8,.dispatch_pc=0x24c0f0};CHECK(!gh_enemy202_move_bind_opacity(&stun,&opacity));
+  CHECK(!gh_enemy202_move_00208be0(&stun,enemy,player,e->b.boot_elf,e->b.boot_elf_bytes)&&stun.original_returned&&
+   stun.pending_ai_pc==0x2580b8&&word(p+0x2f4)==0x10f01u&&
+   m->motion.offset==word(resource.bytes+0x5f0)&&m->sequence_offset==word(resource.bytes+0x5f4)&&
+   m->original_call.complete&&m->original_call.release_previous&&m->blend_frames==3&&m->flags==2u*p[0x17c3]&&
+   (word(p+0x548)>>16)==32&&!memcmp(&expected,&init->random,sizeof(expected)));
+  CHECK(!gh_se_voice_abort_attached_owner(rig.voices,&probe)&&!model->sound_borrowers);
+ }
+ CHECK(!r103_md2_voice_close(&rig));e->resource=resource;*m=old_motion;memcpy(p,saved,size);
+ for(unsigned i=0;i<model->part_count;i++)memcpy(model->parts[i].bytes,parts+i*0x220u,0x220);
+ init->random=original_random;enemy->b.canonical_rate=old_rate;*source=old_source;
+ memcpy(e->b.save.bytes+0x1c,&old_score,4);
+ memcpy(init->heat,old_heat,sizeof(old_heat));init->camera=identity;init->active_camera=old_camera;
+ free(parts);free(before);free(saved);
+ puts("PASS R103 critical rear540: realCORE8C PCM/retry, one recoveryMT plus3 waitMT, strict530 isolation, timer/end010F and5F0 continuation");return 0;
+}
+
 static int check_reinforcement_triangle_rear(gh_disc *disc,gh_enemy_actor *enemy,gh_title_player_view *player,unsigned sample)
 {
  const int flourish=sample!=0;
@@ -638,6 +823,7 @@ static int balcony_contact_case(gh_disc *disc,gh_enemy_ems *owner,gh_game_init_s
             CHECK(!gh_actor_motion_call_open_parameters_002a8578(&start,m,&m->b,word(r+0x540),word(r+0x544),0,2,flags,1)&&
                 !gh_actor_motion_call_step_002a8578(&start)&&start.complete);
             CHECK(!check_reinforcement_rear_voice_pcm(disc,enemy));
+            if(!i)CHECK(!check_reinforcement_rear_stun(disc,enemy,&player));
             if(!i){
                 memcpy(p+0x430,&(float){3},4);
                 CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&!(word(p+0x3ac)&0xffff));

@@ -440,6 +440,15 @@ static int reinforcement_rear_voice_producer(const gh_actor_model *model)
     m->blend_frames==2&&m->flags==(0x40u|2u*p[0x17c3]);
 }
 
+/* Direct26F120 CORE8C follows24E9B4 on the same completed540 C1.
+ * Keep the530 counter's sequence transport outside this direct caller. */
+static int reinforcement_rear_stun_voice_producer(const gh_actor_model *model)
+{
+ if(!reinforcement_rear_voice_producer(model))return 0;
+ const uint8_t *p=model->root.bytes;
+ return w(p+0x17b4)==24&&!w(p+0x5b4)&&w(p+0x17cc)==0x43160000u;
+}
+
 /* 24E064 requests local0 from the newly bound front pair. Capture the
  * same resource certificate as the rear producer; no expired Take needed. */
 static int reinforcement_front_voice_producer(const gh_actor_model *model)
@@ -3761,7 +3770,8 @@ static int recovery_footing_profile(const struct voice *voice,const uint8_t *row
     w(actor+0x564)==0x202&&!actor[0x1650]&&w(actor+0x16c4)==2&&
     state==1&&!actor[0x2f6]&&!actor[0x2f7]&&!w(actor+0x5b4)&&
     w(actor+0x17cc)==0x43160000u&&power==3;
- if(!player&&!gate_guard&&!arena_stun&&!east_rear&&!side_em00&&!side_em27&&!r102_em03&&!r102_em02)return 0;
+ const int rear_stun=reinforcement_rear_stun_voice_producer(model);
+ if(!player&&!gate_guard&&!arena_stun&&!east_rear&&!side_em00&&!side_em27&&!r102_em03&&!r102_em02&&!rear_stun)return 0;
  return w(row)==0x008c0000u&&h(row+4)==91&&w(row+6)==0x024b020eu&&
     h(row+0xa)==0&&h(row+0xc)==0&&h(row+0xe)==0x20&&w(row+0x10)==0x00460046u&&
     w(row+0x14)==0x005a0040u&&!w(row+0x18)&&w(row+0x1c)==0x00010000u&&w(row+0x20)==5&&
@@ -5358,6 +5368,7 @@ static int registered_critical_birth(const struct voice *v)
  if(gh_enemy_entry_model_is_r103_balcony(m)&&w(a+0x17b4)==6&&
     gh_enemy_em27_critical_post(m))return 1;
  if(gh_enemy_r103_leap_critical_post(m))return 1;
+ if(gh_enemy_r103_twin_activation_critical(m))return 1;
  if(v->requested_program!=1)return 0;
  /* 20B960 sees the airborne bit during EM0F's grab. CORE01
   * belongs to the retained FEC/FF0 sample, before the fall binds. */
@@ -6434,6 +6445,27 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     .requested_bank=bank,.requested_program=program};
   if(!registered_critical_birth(&gate))return unsupported(s,0x2cbf78);
  }
+ /* The retained twin Give2A emits both271D5C and271DF4. CORE121's
+  * generic PCM fallback must not bypass this producer's birth proof. */
+ if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&model->work&&model->work->room==0x103&&
+    model->root.size>=0x17b8&&h(model->root.bytes+0x2fe)==0x204&&
+    (w(model->root.bytes+0x564)==0x214||w(model->root.bytes+0x564)==0x215)&&
+    h(model->root.bytes+0x2f4)==0x101u&&
+    (w(model->root.bytes+0x17b4)==5||w(model->root.bytes+0x17ac)==h(model->root.bytes+0x54a)+5u)){
+  /* The ordinary 271DA8 arm also requests CORE121 during SEQ800.
+   * A forged cleared bit cannot turn an authored critical into that arm. */
+  const uint8_t *actor=model->root.bytes;
+  const gh_actor_motion *motion=model->motion_owner;
+  uint16_t count,flags;
+  const uint8_t *rows=gh_twin_sample_intervals(motion,actor,1,&count,&flags);
+  int amplified=!!(h(actor+0x3ac)&0x100u);
+  if(rows)for(unsigned i=0;!amplified&&i<count;i++){
+   const uint8_t *span=rows+8*i;
+   amplified=(h(span+4)&0x100u)&&motion->sequence_time>=h(span)&&motion->sequence_time<=h(span+2);
+  }
+  if((amplified||program==1)&&(part!=-1||!gh_enemy_r103_twin_activation_critical(model)))
+   return unsupported(s,0x2cbf78);
+ }
  /* This literal R103 producer is274238(arg1), after its01006900 store.
   * Do not let the generic CORE fallback admit a fresh wrong-phase/owner cue. */
  if(index==64&&!origin&&!bank&&program==0x7c&&model->work&&model->work->room==0x103&&
@@ -6486,6 +6518,14 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      gh_enemy_se_resolve_002cb418(model->enemy_entry->b.banks,0x227,&actual_bank)||bank!=actual_bank)
    return unsupported(s,0x2cbf78);
  }
+ /* CORE8C is a direct26F120 call, not a530 SEQ or local0 cue. */
+ const int reinforcement_stun_site=!origin&&!bank&&program==0x8c&&model->work&&
+    model->work->room==0x103&&air_kind==0x227&&h(model->root.bytes+0x2fe)==0x204&&
+    /* Front recoil (0101) has its own existing direct stun producer. */
+    (w(model->root.bytes+0x2f4)==0x20101u||h(model->root.bytes+0x2f4)==0x1d01u);
+ const int reinforcement_stun=reinforcement_stun_site&&part==-1&&
+    reinforcement_rear_stun_voice_producer(model);
+ if(index==64&&reinforcement_stun_site&&!reinforcement_stun)return unsupported(s,0x2cbf78);
  const int boss_air=air_kind==0x214||air_kind==0x215;
  const int air_cue=h(model->root.bytes+0x2f4)==0x0901&&
     (program==0xf6||program==0xf7||program==4||program==0x14);
@@ -6588,7 +6628,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }
   if(em27_pressure){v->registered_r103_em27_pressure=1;v->parry_resource=model->enemy_entry->resource;}
   if(ordinary_pressure){v->registered_r103_md2_pressure=1;v->parry_resource=model->enemy_entry->resource;}
-  if(reinforcement_rear){v->registered_reinforcement_rear=1;v->parry_resource=model->enemy_entry->resource;}
+  if(reinforcement_rear||reinforcement_stun){v->registered_reinforcement_rear=1;v->parry_resource=model->enemy_entry->resource;}
   if(arena_air||gate_air){
    v->registered_gate_md2_air=(uint8_t)gate_air;
    v->registered_r103_md2_air=(uint8_t)(arena_air&&!boss_air);

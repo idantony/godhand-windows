@@ -5567,6 +5567,72 @@ static int registered_twin_activation(const gh_enemy_actor *enemy,const gh_hitar
         p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&m->blend_frames==10;
 }
 
+/* 271CF8 reads the interrupted short C1 after Give2A committed0101.
+ * Both twins retain five damage points while SEQ100 selects only the
+ * critical impact/voice. Audio captures its resource independently. */
+int gh_enemy_r103_twin_activation_short_post(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_registered(model)||!gh_enemy_entry_model_has_registered_resource(model)||
+    !model->motion_owner||!model->enemy_entry->b.work||
+    model->root.size<0x1944)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;const unsigned stamp=half(p+0x640),flags=half(p+0x3ac);
+ if(stamp>=2||e->request.object_kind!=0x204||e->request.dependency_kind!=0x214u+stamp||
+    e->request.entry_number!=stamp||e->initialize.model.occurrence!=3u+stamp||
+    !gh_enemy204_is_r103_entry(&e->request,e->b.work->room)||e->object.view.bytes!=p||
+    model!=&e->initialize.model.model||model->root.original_vtable214!=0x4479c8||word(p+0x214)!=0x4479c8||
+    word(p+0x564)!=0x214u+stamp||word(p+0x2f4)!=0x101u||p[0x622]!=1||
+    !gh_twin_rise_damage(p,5)||word(p+0x6ec)||word(p+0x16d4)!=0x08001400u||
+    word(p+0x16d0)!=((flags&1u)?0x04300002u:0x04200002u)||p[0x436]||p[0x17c3]>1||
+    m->b.borrowed_resource_snapshot_known||!registered_reaction_invocation(e,m,2u)||
+    m->blend_frames!=10||m->flags!=2u*p[0x17c3]||!gh_twin_fast_sample(m))return 0;
+ unsigned variant=0;const gh_em27_short_attack *pair=gh_twin_short_pair(m,&variant);
+ if(!pair||variant!=1||!((pair->row==0x12c&&flags==0x941)||
+    (pair->row==0x150&&flags==0x980)||(pair->row==0x18c&&flags==0x900))||
+    !arena_motion_sample_pair(m,p,pair->row,pair->row+8,10,m->flags,pair->intervals,flags))return 0;
+ float next;
+ return !memcmp(p+0x440,&m->step_dt,4)&&gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
+}
+
+/* 114358's Give2A can interrupt the already active 230EB0 thrust.
+ * The receiver certificate survives 20C8D8 changing11700 to0101.
+ * Source/Take validation belongs to the hit caller, not queued PCM. */
+static int r103_twin_thrust_activation_owner(const gh_actor_model *model,int post)
+{
+ if(!model||!model->enemy_entry||!model->motion_owner||model->root.size<=0x17c3)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;
+ return p&&e->b.work&&e->b.init&&e->b.init->heat[0x10]==1&&
+    model==&e->initialize.model.model&&p==e->object.view.bytes&&m->b.model==model&&
+    e->request.object_kind==0x204&&e->request.dependency_kind==0x214&&!e->request.entry_number&&
+    gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->initialize.model.occurrence==3&&
+    word(p+0x564)==0x214&&!half(p+0x640)&&p[0x622]==1&&!word(p+0x6ec)&&
+    word(p+0x2f4)==(post?0x101u:0x11700u)&&word(p+0x5fc)==1&&
+    word(p+0x16d0)==0x04300002u&&word(p+0x16d4)==0x08001000u&&half(p+0x3ac)==0x901&&
+    p[0x17b9]==1&&p[0x17ba]==2&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+    p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
+    gh_enemy_entry_model_has_registered_resource(model)&&registered_reaction_invocation(e,m,2u)&&
+    gh_twin_fast_thrust_sample(m,p)&&half(p+0x54a)&&half(p+0x54a)<=half(p+0x548)&&
+    (!post||(word(p+0x17b4)==5&&word(p+0x17ac)==half(p+0x54a)+5u&&
+       word(p+0x17ac)<=half(p+0x548)&&half(p+0x17ca)==10));
+}
+
+static int registered_twin_thrust_activation(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ return r103_twin_thrust_activation_owner(&enemy->entry.initialize.model.model,0)&&
+    registered_player_take_mode(enemy,body,player,0x204,1)&&
+    half(body->bytes+0x44)==10&&half(body->bytes+0x46)==0x2a&&word(body->bytes+0x4c)==5&&
+    r103_heat_activation_contact(enemy,player,0x2a,5);
+}
+
+/* The common 271CF8 producer is shared by the certified fast short
+ * attacks and thrust. Each owns its row, mask, C1 and five-point ledger. */
+int gh_enemy_r103_twin_activation_critical(const gh_actor_model *model)
+{
+ return gh_enemy_r103_twin_activation_short_post(model)||r103_twin_thrust_activation_owner(model,1);
+}
+
 /* The same registered get-up reaches Take, impact and the next Move.
  * Its SEQ8 remains published until the motion advances again. */
 static int registered_twin_heat_rise(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
@@ -7932,7 +7998,11 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     /* Variant one can still be tracking. The activation pass in
      * 230EB0..230EC8 publishes the Give before latching +5FC. */
     const int paired=half(p+0x2f4)==0x1700&&p[0x2f6]==1&&p[0x2f7]<=1;
-    const int opening=!heated&&valid_rank&&paired&&!word(p+0x5fc)&&
+    /* Heat does not advance a completed sample across the Give edge.
+     * EM15 can retain variant0/latch0 with the next cursor already24. */
+    const int heat_opening=heated&&rank==5&&stamp==1&&word(p+0x2f4)==0x11700u&&
+        half(p+0x3ac)==0x900&&gh_twin_fast_thrust_sample(m,p);
+    const int opening=(!heated||heat_opening)&&valid_rank&&paired&&!word(p+0x5fc)&&
         m->sequence_time<23&&word(p+0x16d4)==0x08001400u;
     /* 230EB0 publishes the thrust before 230EC8 latches 5FC.
      * Phase one can still have variant zero after the first contact. */
@@ -10576,6 +10646,15 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         balcony_strike||
         registered_heat_exhaustion_contact(enemy,player,effect,(int32_t)word(body->bytes+0x4c));
     const int boss_strike=(effect==7||triangle||heat_contact||back_circle||evade||twin_command)&&r103_boss_player_strike_target(enemy,p);
+    const int twin_activation_thrust=heat_contact&&boss_strike&&rank==5&&
+        registered_twin_thrust_activation(enemy,body,player);
+    /* Reject a malformed active thrust before Heat, cooldown, HP or MT.
+     * Give2A skips amplification and retains its fixed five-point loss. */
+    if(heat_contact&&boss_strike&&word(p+0x2f4)==0x11700u&&(half(p+0x3ac)&0x100u)&&
+       (!twin_activation_thrust||(call->phase<3?half(p+0x54a)<=5:
+        (word(p+0x17b4)!=5||word(p+0x17ac)!=half(p+0x54a)+5u))))
+        return guarded_damage_stop(frontier,0x20a4e8,"amplified_thrust_activation",__func__,
+            __LINE__,call,&enemy->entry,body,source,player,rank);
     /* Give12 can cross 200 on the second kick during a front recoil.
      * Both twin dependencies take 26ED10 and the two cues at 26ED68.
      * Preserve the original motion and Take across both sound retries. */
@@ -10994,7 +11073,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int formation_capture = amplified_triangle && dependency == 0x202 &&
             r100_west_em02_em03(enemy,p) && p[0x2f5] == 0x18 && p[0x2f6] == 1;
         const int boss_heat=heat_contact&&boss_strike&&p[0x2f6]==1&&
-            (p[0x2f5]==0x4b||(dependency==0x214&&p[0x2f5]==0x16));
+            (p[0x2f5]==0x4b||(dependency==0x214&&p[0x2f5]==0x16)||twin_activation_thrust);
         const int east_square_windup=rank==1&&effect==7&&r102_east_em00_square(enemy,p)&&
             half(p+0x2f4)==0x4700&&p[0x2f6]==1&&!p[0x2f7]&&half(p+0x3ac)==0x900&&
             word(p+0x16d0)==0x04200002u&&word(p+0x16d4)==0x08000400u;
@@ -12569,7 +12648,10 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const int activation_critical=call->effect==0x2a&&call->reacted&&(half(p+0x3ac)&0x100u)&&
         (int32_t)word(init->enemies+0x514)<=0&&
         (gh_enemy_em27_activation_take(enemy,p,player)||registered_twin_activation_combo(enemy,body,player)||
-         street_md2_activation(enemy,player));
+         (gh_enemy_r103_twin_activation_critical(&enemy->entry.initialize.model.model)&&
+          registered_player_take_mode(enemy,body,player,0x204,1)&&half(body->bytes+0x44)==10&&
+          half(body->bytes+0x46)==0x2a&&word(body->bytes+0x4c)==5&&
+          r103_heat_activation_contact(enemy,player,0x2a,5))||street_md2_activation(enemy,player));
     if((call->effect==0x32||activation_critical)&&(half(p+0x3ac)&0x100u)){
         gh_actor_motion_status status=gh_enemy202_impact_position_00271518(
             enemy,call->impact.position,frontier);
