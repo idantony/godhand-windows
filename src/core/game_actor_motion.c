@@ -1786,10 +1786,23 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
        b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent)return 0;
     const uint32_t action=rd(p+0x2f4);
     size_t row=0;
+    size_t pair=4;
     if(flags==0x42&&action==0x20101&&blend==2)row=0x540;
+    if(flags==0x42&&action==0x1000a00&&blend==3)row=0xd08;
     if(flags==2){
-       if(action==0x66300&&blend==3)row=0x104c;
-       if(action==0x1000800&&blend==5)row=0xd40;
+       /* 239B88 issues four consecutive pairs at phases 0,2,4,6.
+        * 214298 picks the turn length before testing the yaw sign. */
+       if((action&~0x60000u)==0x6300&&blend==(action==0x6300?5u:3u))
+          row=0x1034u+4u*p[0x2f6];
+       if((action==0x800||action==0x1000800)&&blend==5){
+          row=p[0x2f7]?0xd40:0xd28;
+          if(b->resource_bytes>=row+16&&motion==rd(b->resource+row+8))row+=8;
+       }
+       if(action==0x1003400&&blend==3)row=0xdd0;
+       if(action==0x3400&&blend==3){
+          row=0xdc4;
+          if(b->resource_bytes>=row+12&&candidate==rd(b->resource+row+8))pair=8;
+       }
        if(action==0x4b00&&blend==10)row=0xfec;
        if(!action&&blend==10)row=0xd18;
        if((action==0x1300||action==0x1001300)&&blend==10)row=0xd10;
@@ -1799,7 +1812,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
        if(action==0x102&&blend==5&&gh_enemy202_is_r101_em0f_defeat(&b->model->root))
           row=half(p+0x3ac)&0x200u?0xf6c:0xf64;
     }
-    if(row)return b->resource_bytes>=row+8&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+    if(row)return b->resource_bytes>=row+pair+4&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+pair);
  }
  if(start&&registered_em27_idle_seek(b,motion,candidate,start,blend,flags))return 1;
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))

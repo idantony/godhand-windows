@@ -38,7 +38,7 @@ static gh_actor_motion_status select_death_after_landing(gh_enemy202_move *s,uin
        !half(p+0x54a)&&p[0x2f6]==1&&
        /* 25FE98 has no dependency test. The issued 5E0/5E8 owns
         * a lethal MD0/MD1 landing after its Give packet has expired. */
-       (registered_md2_knockdown(s,p)||registered_md1_combo_fall(s,p)||registered_room363_fall(s,p)||
+       (registered_em0f_fall(s,p)||registered_md2_knockdown(s,p)||registered_md1_combo_fall(s,p)||registered_room363_fall(s,p)||
         (s->wait_resource.owner&&(registered_unarmed_fall(s,p)||north_lethal_fall(s,p)))||
         (registered_default_zero_hp_fall(s,p)&&registered_default_fall_call(s,p)))&&
        gh_enemy_manager_consume_wait_00294998(s->enemy->entry.b.init)){
@@ -632,6 +632,10 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int boss=r103_arena_boss(entry);
     /* 253EB8..253ED0 XORs the selected side before the 440300
      * dispatch. Mirrored 20A takes 254090, preserving 276468 flags. */
+    if(entry->request.dependency_kind==0x20f&&entry->b.work->room==0x101&&
+       s->state1_phase==7&&s->substate67_motion.active&&
+       (p[0x2f6]||!registered_em0f_fall(s,p)))
+        return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int md3=r101_arena_em0f(enemy);
     const int mirror=(em03||boss||card||md1||md0||md3||registered)&&p[0x17c3];
     const unsigned side=p[0x2f7]^mirror;

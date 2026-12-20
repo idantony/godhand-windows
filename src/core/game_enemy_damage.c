@@ -4201,6 +4201,32 @@ int gh_enemy_em27_room363_kick_post(const gh_enemy_actor *enemy,const uint8_t *p
     !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&source==player;
 }
 
+/* 22AD10 may be interrupted between creating and tossing OM364.
+ * 24C0F0 detaches the same object before selecting the hurt clip. */
+static int md3_throw_hands(const gh_enemy_entry *entry,const uint8_t *p,const gh_actor_motion *m)
+{
+ const unsigned hand=p[0x17c3];
+ if(hand>1||word(p+0x6e4+4*(1-hand)))return 0;
+ const uint32_t handle=word(p+0x6e4+4*hand);
+ if(!handle)return 1;
+ const gh_room_pools *pools=entry->b.pools;
+ if(!pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+ for(size_t i=0;i<pools->object_slots;i++){
+    const gh_room_object_binding *b=pools->objects+i;
+    if(b->kind!=GH_ROOM_OBJECT_OM||b->handle!=handle||!b->owner||!b->object)continue;
+    const gh_om_factory *factory=b->owner;
+    const gh_om_object *o=b->object;
+    if(!o->registered||!o->runtime_created||o->runtime_kind!=0x364||o->handle!=handle||
+       o->view.original_vtable214!=0x4282f0||o->view.size!=0x680||!o->view.bytes||
+       factory->bindings.pools!=pools||factory->bindings.work!=entry->b.work)return 0;
+    const gh_om364_state *t=(const gh_om364_state *)o->initialization;
+    return t&&t->parent==m->b.model&&t->parent_handle==entry->handle&&
+       word(o->view.bytes+0x600)==entry->handle&&word(o->view.bytes+0x604)==(hand?16u:10u)&&
+       t->fuse_sound_submitted&&o->view.bytes[0x667];
+ }
+ return 0;
+}
+
 /* 20A178 can replace the action before 208F34 and 271810 read the
  * retained Take. 239B88 binds the last lunge with no previous release,
  * while 214298 releases the prior clip for the D40 turn. */
@@ -4238,14 +4264,35 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
     return arena_motion_sample_flags(m,p,0xf64,5,mirror,1,8)||
            arena_motion_sample_flags(m,p,0xf6c,5,mirror,1,0x208);
  }
+ /* 235338's side grab has its own SEQ100 interval. The original
+  * 20A4CC decision belongs to the common power stage, including
+  * suppression by 17CA. 20A524 saves HP before 28FB88 checks the
+  * same interval again with the suppressed bit. */
+ const unsigned seq=half(p+0x3ac);
+ const int grab=(post||action==0x14b00)&&
+    (word(p+0x16d4)==0x08000400||(post&&word(p+0x16d4)==0x08000000))&&
+    registered_reaction_call(e,m,2,1)&&m->motion.frames==102&&
+    (arena_motion_sample_flags(m,p,0xfec,10,mirror,5,seq)||
+     ((post||word(p+0x17ac)==hp)&&seq==0x800&&half(p+0x17ca)==10&&
+      issued_motion_interval(m,p,0xfec,0xff0,10,mirror,5,0x900)));
  if(post){
-    const unsigned prior=word(p+0x17ac);
-    if(!prior||prior>half(p+0x548)||word(p+0x17b4)!=12||
-       (hp?((action!=0x101&&action!=0x20101)||prior!=hp+12):(action!=0x701||prior>12)))return 0;
+    const unsigned prior=word(p+0x17ac),debit=grab&&(seq&0x100u)?24u:12u;
+    if(!prior||prior>half(p+0x548)||word(p+0x17b4)!=debit||
+       (hp?((action!=0x101&&action!=0x20101)||prior!=hp+debit):(action!=0x701||prior>debit)))return 0;
  }
+ if(grab)return 1;
+ /* The evade ends before the idle rebind, leaving the D08
+  * invocation and its last interval live for this frame. */
+ if((post||!action)&&p[0x436]&&word(p+0x16d4)==0x08000000&&
+    registered_reaction_call(e,m,0x42,1)&&m->motion.frames==40&&
+    arena_motion_sample_flags(m,p,0xd08,3,0x40u|mirror,2,0))return 1;
  /* 219358's mode-seven escape retains the D10 pair, without the
   * previous release used by 213A58 for the same pair. */
- if((post||action==0x11300||action==0x1011300)&&word(p+0x16d4)==0x08000000&&
+ const unsigned status=word(p+0x16d4);
+ const int escape=(post||action==0x11300||action==0x1011300)&&!(status&~0x08000000u);
+ /* 218C48 can select a turn before the final D10 sample. */
+ const int turning=(post||action==0x1000800)&&(status&~0x08000000u)==1;
+ if((escape||turning)&&
     (post||word(p+0x16d0)==0x24200402)&&registered_reaction_call(e,m,2,0)&&
     arena_motion_sample_flags(m,p,0xd10,10,mirror,0,0))return 1;
  /* 211C08 installs the idle pair before 262AA8 can change the
@@ -4253,10 +4300,37 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
  if((post||action==0x10000||action==0x1300||action==0x1001300)&&
     word(p+0x16d4)==0x08000000&&registered_reaction_call(e,m,2,1)&&
     arena_motion_sample_flags(m,p,0xd18,10,mirror,0,0))return 1;
+ /* 214298 picks D28/D30 for the full turn and D40/D48 for
+  * the short one. The attack can interrupt either signed yaw. */
+ if((status&~0x08000000u)==1&&registered_reaction_call(e,m,2,1)){
+    if((post||action==0x10800)&&
+       ((m->motion.frames==43&&arena_motion_sample_flags(m,p,0xd28,5,mirror,0,0))||
+        (m->motion.frames==45&&arena_motion_sample_flags(m,p,0xd30,5,mirror,0,0))))return 1;
+    if((post||action==0x1010800)&&m->motion.frames==15&&
+       (arena_motion_sample_flags(m,p,0xd40,5,mirror,0,0)||
+        arena_motion_sample_flags(m,p,0xd48,5,mirror,0,0)))return 1;
+ }
+ /* The long throw selects DC4+8 at rank five. 239B88 uses
+  * 1044 in phase five before switching to 104C. */
+ if((post||action==0x13400)&&status==0x08000000&&
+    md3_throw_hands(e,p,m)&&registered_reaction_call(e,m,2,0)&&
+    arena_motion_sample_pair(m,p,0xdc4,0xdcc,3,mirror,2,0))return 1;
+ if((post||action==0x46300)&&status==0x08000000&&
+    registered_reaction_call(e,m,2,0)&&m->motion.frames==28&&
+    arena_motion_sample_flags(m,p,0x103c,3,mirror,1,0))return 1;
+ if((post||action==0x56300)&&status==0x08000000&&
+    registered_reaction_call(e,m,2,0)&&m->motion.frames==22&&
+    arena_motion_sample_flags(m,p,0x1044,3,mirror,0,0))return 1;
+ /* 22AD10 returns to idle before the next bind. Its completed
+  * close throw still owns DD0/DD4 after both objects were released. */
+ if((post||!action)&&p[0x436]&&word(p+0x16d4)==0x08000000&&
+    !word(p+0x6e4)&&!word(p+0x6e8)&&registered_reaction_call(e,m,2,0)&&
+    arena_motion_sample_flags(m,p,0xdd0,3,mirror,2,0))return 1;
  /* A later published PL00 contact can interrupt the first recoil.
   * 24DB6C changes only the reaction phase before the rear C1 call. */
- if((post||word(p+0x17ac)==hp+12||word(p+0x17ac)==hp)&&word(p+0x17b4)==12&&
-    (word(p+0x16d4)==0x08000000||word(p+0x16d4)==0x08000001)&&
+ const unsigned power=word(p+0x17b4);
+ if((power==12||power==24)&&(post||word(p+0x17ac)==hp+power||word(p+0x17ac)==hp)&&
+    !(status&~0x08000001u)&&
     registered_reaction_call(e,m,0x42,1)){
     const unsigned mask=half(p+0x3ac);
     if((mask==0||mask==0x10)&&
@@ -4265,12 +4339,9 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
            arena_motion_sample_flags(m,p,0x78c,2,mirror,1,mask)))||
         ((post||action==0x30101)&&arena_motion_sample_flags(m,p,0x540,2,0x40u|mirror,1,mask))))return 1;
  }
- return ((post||action==0x76300)&&word(p+0x16d4)==0x08000000&&
-          registered_reaction_call(e,m,2,0)&&m->motion.frames==36&&
-          arena_motion_sample_flags(m,p,0x104c,3,mirror,1,0))||
-        ((post||action==0x1010800)&&word(p+0x16d4)==0x08000001&&
-          registered_reaction_call(e,m,2,1)&&m->motion.frames==15&&
-          arena_motion_sample_flags(m,p,0xd40,5,mirror,0,0));
+ return (post||action==0x76300)&&status==0x08000000&&
+    registered_reaction_call(e,m,2,0)&&m->motion.frames==36&&
+    (seq==0||seq==0xc000)&&arena_motion_sample_flags(m,p,0x104c,3,mirror,1,seq);
 }
 
 int gh_enemy_r101_em0f_kick_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
@@ -9970,7 +10041,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const int balcony_combo=balcony_strike&&amplified_triangle&&owned_reaction_invocation(enemy)&&
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
-        const int verified_motion = thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
+        const int side_grab=triangle&&dependency==0x20f&&word(p+0x2f4)==0x14b00;
+        const int verified_motion = side_grab || thrust_square || balcony_combo || r105_square || attached19 || card_turn || card_triangle || interrupted_kick || boss_amplified || armed_square || card_combo || canonical_square || canonical_triangle || east_square_windup || md2_amplified || (r200_triangle&&p[0x2f5]==0x15&&p[0x2f6]==1) || (r104_triangle&&em03_combo) || boss_heat || ((amplified_triangle || heat_contact || boss_square || opening_attack_contact || back_circle || r102_em00 || r101_square ||
             (r102_stamp2_punch(enemy, p, effect) && p[0x2f6] == 1)) && p[0x2f5] == 0x15) ||
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
@@ -11192,7 +11264,7 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         (amplified && !attached19 && !ceramic && !grenade && !shockwave && !heat_contact && !back_circle && !boss_square && !r104_punch &&
          !r101_key_carrier_punch(enemy,p,effect) &&
          !(enemy->entry.b.work->room==0x101&&original_em27_punch(enemy,p,effect)) && !r101_side_arena_punch(enemy,p,effect) &&
-         !registered_amplified && !r105_square && !(triangle && (registered_default_triangle_post(enemy,p,effect)||
+         !registered_amplified && !r105_square && !(triangle && (word(p+0x564)==0x20f||registered_default_triangle_post(enemy,p,effect)||
         r200_em02_triangle_recoil(enemy,p)||r100_amplified_triangle_receiver(enemy,p) ||
         r104_amplified_triangle_fall(enemy,p) || r103_first_wave_em00(enemy) || r103_arena_em0a(enemy,p) || r103_boss_player_strike_target(enemy,p))) &&
          !registered_default_amplified_post(enemy,p,effect) && !r102_close_em00_punch(enemy, p, effect) && !r102_stamp2_punch(enemy, p, effect)))
@@ -11491,7 +11563,8 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
         return take_impact_00271810(call,&enemy->entry,body,enemy,player,frontier);
     const gh_title_player_view *triangle_source=NULL;
     const int registered_triangle=call->effect==0x12&&(int32_t)word(init->enemies+0x514)<=0&&
-        registered_default_triangle_post(enemy,p,half(body->bytes+0x46))&&
+        (registered_default_triangle_post(enemy,p,half(body->bytes+0x46))||
+         (word(p+0x564)==0x20f&&(half(p+0x3ac)&0x100u)&&gh_enemy_r101_em0f_kick_post(enemy,player)))&&
         !gh_hitarea_object_last_hit_actor(body,&triangle_source)&&triangle_source==player;
     const gh_title_player_view *square_source=NULL;
     const int registered_square=!call->effect&&(int32_t)word(init->enemies+0x514)<=0&&

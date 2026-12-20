@@ -988,19 +988,26 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
  static const struct {
   unsigned row,action,blend,release,hp,mask;
  } clips[]={
-  {0x104c,0x66300,3,0,37,0}, {0xd40,0x1000800,5,1,37,0},
+  {0x104c,0x66300,3,0,37,0}, {0x104c,0x66300,3,0,13,0xc000}, {0xd40,0x1000800,5,1,37,0},
   {0xfec,0x4b00,10,1,37,0},  {0xd10,0x1300,10,0,37,0},
   {0x784,0x101,2,1,25,0},    {0x78c,0x101,2,1,25,0}, {0x540,0x20101,2,1,25,0},
   {0x784,0x101,2,1,1,0},     {0x78c,0x101,2,1,1,0},  {0x540,0x20101,2,1,1,0},
   {0xefc,0x701,5,1,0,4},     {0xd18,0,10,1,13,0},
+  {0xd10,0x1001300,10,0,13,0}, {0xd30,0x800,5,1,37,0},
+  {0xd28,0x800,5,1,37,0},     {0xd48,0x1000800,5,1,13,0},
+  {0xdc4,0x3400,3,0,37,0},     {0xdd0,0x1003400,3,0,37,0},
+  {0x103c,0x26300,3,0,37,0}, {0xd10,0x1300,10,0,25,0},
+  {0xd08,0x1000a00,3,1,13,0},         {0x1044,0x46300,3,0,37,0},
+  {0xfec,0x4b00,10,1,37,0x900}, {0xfec,0x4b00,10,1,25,0x900},
   {0xf64,0x102,5,1,0,8},     {0xf6c,0x102,5,1,0,0x208},
  };
  for(unsigned k=0;k<sizeof(clips)/sizeof(*clips);k++)for(unsigned mirror=0;mirror<2;mirror++){
   const unsigned at=clips[k].row,hp=clips[k].hp;
-  const int turn=at==0xd40,grab=at==0xfec,rear=at==0x540,escape=at==0xd10;
+  const int turn=at==0xd40||at==0xd30||at==0xd28||at==0xd48,grab=at==0xfec&&!clips[k].mask,rear=at==0x540,escape=at==0xd10;
   const int airborne=at==0xefc,idle=at==0xd18;
   const int retake=clips[k].blend==2,landed=!hp&&!airborne,lethal=hp<=12;
-  const unsigned remaining=lethal?0:hp-12,reaction=airborne?0x10701:lethal?0x701:0x101;
+  const int windup=at==0xfec&&!grab,ended=at==0xd08||at==0xdd0,critical=windup&&hp==37;
+  const unsigned debit=critical?24:12,remaining=lethal?0:hp-debit,reaction=airborne?0x10701:lethal?0x701:0x101;
   memcpy(p,saved,actor->view.size);init->random=before;
   put(p+0x250,word(p+0x250)&~0x8000u);
   memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
@@ -1012,21 +1019,33 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
   }
   gh_actor_motion_call bind={0};release=(turn_release_probe){0};
   const unsigned row_id=airborne&&mirror?0xf04:at;
-  int opened=gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),word(r.bytes+row_id+4),
-    0,clips[k].blend,2*mirror+(rear?0x40:0),clips[k].release);
+  int opened=gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),word(r.bytes+row_id+(at==0xdc4?8:4)),
+    0,clips[k].blend,2*mirror+((rear||at==0xd08)?0x40:0),clips[k].release);
   if(!opened)opened=gh_actor_motion_call_step_002a8578(&bind);
   if(opened)fprintf(stderr,"MD3_BIND k%u mirror%u rc%d pc%X stage%u detail%u\n",k,mirror,opened,bind.frontier,bind.stage,m->detail);
   C(!opened&&bind.complete);
-  if(idle)put(p+0x2f4,0x1001300);else ++p[0x2f6];
+  if(idle)put(p+0x2f4,0x1001300);
+  else if(ended){p[0x436]=1;put(p+0x2f4,0);}
+  else if(escape&&hp==25)put(p+0x2f4,0x1000800);
+  else if(at==0x103c)p[0x2f6]=4;
+  else ++p[0x2f6];
   put(p+0x548,hp<<16|37u);put(p+0x17ac,landed?1:retake?hp+12:0);put(p+0x17b4,retake||!hp?12:0);
-  put(p+0x16d0,airborne?0x24201002:(escape||idle)?0x24200402:grab?0x24200202:0x24200002);put(p+0x16d4,grab?0x08000400:turn?0x08000001:0x08000000);
+  put(p+0x16d0,airborne?0x24201002:(escape||idle)?0x24200402:grab?0x24200202:0x24200002);
+  put(p+0x16d4,(grab||windup)?0x08000400:turn?(at==0xd48?1:0x08000001):escape&&hp==13?0:escape&&hp==25?1:0x08000000);
   put(p+0x54c,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);put(p+0x5b4,0);
   put(p+0x16e8,0);put(p+0x16ec,0);p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,clips[k].mask);
   p[0x17bc]=p[0x17bb]=p[0x17ba]=p[0x17b9]=0;p[0x17bd]=2;
-  m->sequence_time=(retake||airborne)?2:(grab||idle)?0:turn?9:10;m->sequence_window=m->step_dt=turn?1.5f:2.f;
+  if(windup&&!critical)p[0x17ca]=1;
+  m->sequence_time=at==0x104c&&clips[k].mask?32:ended?m->motion.frames-1:windup?44:at==0xdc4?69:(retake||airborne)?2:(grab||idle)?0:turn?9:10;m->sequence_window=m->step_dt=turn?1.5f:2.f;
+  if(windup)m->sequence_window=m->step_dt=1;
   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+m->step_dt},4);
   if(grab){
-   for(unsigned valid=0;valid<2;valid++){
+   for(unsigned tail_end=0;tail_end<2;tail_end++)for(unsigned valid=0;valid<2;valid++){
+    if(tail_end){
+     put(p+0x2f4,0);put(p+0x3ac,8);p[0x436]=1;
+     m->sequence_time=101;m->sequence_window=m->step_dt=1;
+     memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){102},4);
+    }
     gh_enemy202_move tail={.stage=10,.dispatch_pc=0x20f3c0,.pending_ai_pc=0x234d30,.substate67_stage=180};
     m->original_call.release_previous=valid;
     int rc=gh_enemy202_move_00208be0(&tail,enemy,&player,elf,elf_bytes);
@@ -1047,11 +1066,11 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
    put(p+0x17ac,hp+12);
   }
   int rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
-  if(rc)fprintf(stderr,"MD3_STRIKE turn%d mirror%u rc%d pc%X phase%u\n",turn,mirror,rc,pc,hit.phase);
+  if(rc)fprintf(stderr,"MD3_STRIKE row%X mirror%u rc%d pc%X phase%u\n",at,mirror,rc,pc,hit.phase);
   C(!rc&&hit.phase==5&&hit.reacted&&hit.effect==0x12);
   rc=gh_enemy202_hit_0020a178(&hit,enemy,&player,5,&pc);
   C(!rc&&word(p+0x2f4)==reaction);
-  C(word(p+0x17ac)==hp&&word(p+0x17b4)==12&&word(p+0x548)>>16==remaining);
+  C(word(p+0x17ac)==hp&&word(p+0x17b4)==debit&&word(p+0x548)>>16==remaining);
   gh_game_mt expected=before;uint32_t draw;
   /* Even at zero HP the grounded rank-five counter consumes two draws.
    * The cleared snapshot prevents restoring life or adding pressure. */
@@ -1062,7 +1081,7 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
     !memcmp(&init->random,&expected,sizeof(expected)));
   m->original_call.release_previous=clips[k].release;
   C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
-    word(p+0x5b4)==(15u<<(draw&1u))&&!memcmp(&init->random,&expected,sizeof(expected)));
+    word(p+0x5b4)==(critical?3u:1u)*(15u<<(draw&1u))&&!memcmp(&init->random,&expected,sizeof(expected)));
   for(unsigned j=0;j<3;j++)C(!gh_game_mt_next_0030f348(&expected,&draw));
   if(lethal){
    C(gh_enemy202_is_r101_em0f_defeat(&actor->view));
@@ -1070,9 +1089,57 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
   }else C(!gh_enemy202_is_r101_em0f_defeat(&actor->view));
   hit.phase=9;
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&hit.phase==10&&
-    hit.impact.bank==0x58&&hit.impact.index==0x10);
+    hit.impact.bank==0x58&&hit.impact.index==(critical?(init->enemies[0x538]?0:0x12):0x10)&&hit.impact.heat_after_critical==critical);
   C(!gh_enemy202_impact_00271810(&hit,enemy,&player,&pc)&&word(p+0x548)>>16==remaining&&
     !memcmp(&init->random,&expected,sizeof(expected)));
+  /* An interrupted release has already invalidated the old invocation.
+   * Retry the same C1 and reject a different resource or motion pair
+   * before any additional release, damage or random draw. */
+  if((at==0x104c&&!clips[k].mask)||(at==0x540&&hp==25)||(at==0x784&&hp==1)){
+   const unsigned reason=lethal?0x253de8:0x24da80;
+   const unsigned target=lethal?(mirror?0xf04:0xefc):rear?0x540:0x784;
+   if(rear)p[0x2f6]=2;
+   if(lethal)put(p+0x16d0,word(p+0x16d0)|0x1000u);
+   put(p+0x570,321);put(p+0x574,2);release=(turn_release_probe){.pause=1};
+   gh_enemy202_move resume={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=reason,
+     .state1_phase=rear?30:7,.reaction_resource_offset=target};
+   gh_actor_motion_call *c=&resume.substate67_motion;
+   for(unsigned n=0;n<2;n++){
+    rc=gh_enemy202_move_00208be0(&resume,enemy,&player,elf,elf_bytes);
+    if(resume.frontier!=0x306200)fprintf(stderr,"MD3_RELEASE %X %u pc%X rc%d phase%u\n",target,n,resume.frontier,rc,resume.state1_phase);
+    C(rc&&resume.frontier==0x306200&&release.sentinel_calls==n+1&&!m->original_call.complete&&
+      c->active&&!c->complete&&c->motion_offset==word(r.bytes+target)&&
+      c->candidate_offset==word(r.bytes+target+4)&&c->release_previous&&
+      c->flags==(2u*mirror+(rear?0x40u:0u))&&c->blend_frames==(lethal?5u:2u));
+    if(!n){
+     const gh_actor_motion_call valid=*c;
+     for(unsigned bad=0;bad<11;bad++){
+      switch(bad){
+       case 0:c->candidate_offset+=4;break;
+       case 1:c->motion_offset+=4;break;
+       case 2:c->next.resource_bytes--;break;
+       case 3:c->flags^=2;break;
+       case 4:c->blend_frames++;break;
+       case 5:c->release_previous=0;break;
+       case 6:c->next.model=NULL;break;
+       case 7:c->next.work=NULL;break;
+       case 8:c->next.resource++;break;
+       case 9:c->start_frame_bits=0x3f800000;break;
+       default:resume.reaction_resource_offset+=8;break;
+      }
+      rc=gh_enemy202_move_00208be0(&resume,enemy,&player,elf,elf_bytes);
+      C(rc&&resume.frontier==reason&&release.sentinel_calls==1&&
+        !memcmp(&init->random,&expected,sizeof(expected))&&word(p+0x548)>>16==remaining);
+      *c=valid;resume.reaction_resource_offset=target;
+     }
+    }
+   }
+   release.pause=0;
+   (void)gh_enemy202_move_00208be0(&resume,enemy,&player,elf,elf_bytes);
+   C(c->complete&&release.sentinel_calls==3&&m->original_call.complete&&m->original_call.release_previous&&
+     m->original_call.motion_offset==word(r.bytes+target)&&m->original_call.candidate_offset==word(r.bytes+target+4)&&
+     word(p+0x548)>>16==remaining);
+  }
  }
  enemy->hitareas.units[0]=old;
  for(unsigned j=0;j<5;j++)C(!gh_hitarea_shapes_abort_object(give+j,&pc)&&

@@ -2029,6 +2029,7 @@ static int bound_recovery_row(const gh_enemy202_move *s,size_t row)
 }
 
 static int completed_registered_motion_call(const gh_enemy202_move *,uint32_t,unsigned,uint16_t);
+static int registered_motion_invocation(const gh_enemy202_move *,uint32_t,unsigned,uint16_t,int,int);
 
 /* Read the completed sample at +41C, even when +430 has advanced to
  * the next clip. Fall and attack intervals can overlap. */
@@ -2513,7 +2514,11 @@ gh_actor_motion_status gh_enemy_sequence_effects_0014fb48(gh_enemy202_move *s)
         (s->enemy&&r101_arena_em0f(s->enemy)&&(s->pending_ai_pc==0x213710||
          (s->pending_ai_pc==0x218c48&&word(p+0x16c4)==7&&
           ((p[0x2f6]==1&&p[0x2f7]<=1)||
-           (half(p+0x2f4)==0x0800&&!p[0x2f6]&&p[0x2f7]==1)))));
+           (half(p+0x2f4)==0x0800&&!p[0x2f6]&&p[0x2f7]==1)||
+           (!word(p+0x2f4)&&!word(p+0x16c0)&&(word(p+0x16d4)&1u)&&
+            half(p+0x3ae)==1&&half(p+0x3b0)==0x5d58&&!word(p+0x3b4)&&half(p+0x3b8)==0x5ff&&
+            p[0x17c3]<=1&&!invalid_registered_motion_witness(s)&&bound_recovery_row(s,0xd10)&&
+            registered_motion_invocation(s,0,10,2u*p[0x17c3],1,0))))));
     const int wave4_short=s->pending_ai_pc==0x21a538&&s->reaction_resource_offset==0x144&&
         r101_arena_em27(work,p)&&p[0x2f6]==1&&!p[0x2f7];
     const int em0f_strike=s->pending_ai_pc==0x21a538&&s->enemy&&r101_arena_em0f(s->enemy)&&
@@ -15619,7 +15624,8 @@ static gh_actor_motion_status advance_substate4b_00234d30(gh_enemy202_move *s,ui
             (word(p+0x2f4)==0x14b00||(word(p+0x2f4)==0x4e00&&(flags&1))||
              (!word(p+0x2f4)&&p[0x436]&&(flags&0x10)))&&
             arena_rank_grab_sample(s,p,0x7cc,61);
-        const int side_grab=em0f&&p[0x17c3]<=1&&word(p+0x2f4)==0x14b00&&positive_hp(p)&&
+        const int side_grab=em0f&&p[0x17c3]<=1&&positive_hp(p)&&
+            (word(p+0x2f4)==0x14b00||(!word(p+0x2f4)&&p[0x436]&&flags==8))&&
             gh_enemy_entry_model_has_registered_resource(motion->b.model)&&!invalid_registered_motion_witness(s)&&
             bound_recovery_row(s,0xfec)&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
             motion->motion.frames==102&&completed_interval_sample(motion,p,5);

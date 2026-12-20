@@ -693,6 +693,7 @@ static gh_actor_motion_status advance_triangle_rear_0024e95c(gh_enemy202_move *s
             /* EM03 uses the live EM02 motion directory after the TXE exchange. */
             const gh_object_view *resource=&owner->resource;
             size_t offset=0x540;
+            if(owner->request.dependency_kind==0x20f)s->reaction_resource_offset=offset;
             if(r103_arena_em0a(owner)){
                 if(!arena_md2_rear_dispatch(s))return stop(s,0x24e75c,GH_ACTOR_MOTION_UNSUPPORTED);
                 offset=0x9f0;
@@ -894,6 +895,19 @@ static int room_pickup_pending(const gh_enemy_timers *t)
 }
 
 /* 440328 and 440508 select EM0F's own two 253DE8 fall pairs. */
+/* Opening C1 invalidates the interrupted invocation before the outgoing
+ * effects have necessarily been released. A retry owns the pending pair. */
+static int pending_em0f_reaction(const gh_enemy202_move *s,size_t row,unsigned blend,unsigned flags)
+{
+ const gh_actor_motion_call *c=&s->substate67_motion;
+ const gh_enemy_entry *e=s->runtime.entry;
+ return c->active&&!c->complete&&s->reaction_resource_offset==row&&
+    e->resource.file_extent>=row+8&&recovery_call_has_row(s,row)&&
+    c->next.model==s->runtime.motion->b.model&&c->next.work==e->b.work&&
+    c->next.resource_bytes==e->resource.file_extent&&!c->start_frame_bits&&
+    c->blend_frames==blend&&c->flags==flags&&c->release_previous==1;
+}
+
 static int registered_em0f_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(word(p+0x564)!=0x20f||!r101_arena_em0f(s->enemy)||half(p+0x2f4)!=0x701||
@@ -905,6 +919,8 @@ static int registered_em0f_fall(const gh_enemy202_move *s,const uint8_t *p)
  const unsigned mirror=p[0x17c3];
  const uint8_t *leaf=elf_span(s->elf,s->elf_bytes,mirror?0x440508:0x440328,4);
  if(!leaf||word(leaf)!=(mirror?0x254128u:0x253facu))return 0;
+ if(!p[0x2f6]&&s->state1_phase==7&&s->substate67_motion.active)
+    return pending_em0f_reaction(s,mirror?0xf04:0xefc,5,2u*mirror);
  if(!p[0x2f6]&&s->state1_phase<=6)return gh_enemy_r101_em0f_kick_post(s->enemy,s->player);
  return bound_recovery_row(s,mirror?0xf04:0xefc)&&completed_registered_motion_call(s,0,5,2u*mirror);
 }
@@ -1143,8 +1159,9 @@ static int registered_em02_363_reaction(const gh_enemy202_move *s,const uint8_t 
 static int registered_em0f_kick_reaction(const gh_enemy202_move *s,const uint8_t *p)
 {
  if(word(p+0x564)!=0x20f||!r101_arena_em0f(s->enemy)||half(p+0x2f4)!=0x101||
-    p[0x2f6]>3||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||word(p+0x17b4)!=12||
-    word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17ac)>half(p+0x548)||
+    p[0x2f6]>3||p[0x2f7]||p[0x17c3]>1||!positive_hp(p)||
+    (word(p+0x17b4)!=12&&word(p+0x17b4)!=24)||
+    word(p+0x17ac)!=half(p+0x54a)+word(p+0x17b4)||word(p+0x17ac)>half(p+0x548)||
     s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     s->runtime.hitareas!=&s->enemy->hitareas||s->enemy->entry.object.view.bytes!=p||
     !registered_motion(&s->runtime)||invalid_registered_motion_witness(s))return 0;
@@ -1153,9 +1170,15 @@ static int registered_em0f_kick_reaction(const gh_enemy202_move *s,const uint8_t
  const uint8_t *rear=elf_span(s->elf,s->elf_bytes,0x43e32c,4);
  if(!rear||word(rear)!=0x24e74c)return 0;
  if(p[0x2f6]>=2){
+    if(p[0x2f6]==2&&s->state1_phase==30&&s->substate67_motion.active)
+       return pending_em0f_reaction(s,0x540,2,0x40u|2u*p[0x17c3]);
     if(p[0x2f6]==2&&s->state1_phase<=30)
        return gh_enemy_r101_em0f_kick_post(s->enemy,s->player);
     return completed_registered_motion_call(s,0,2,0x40u|2u*p[0x17c3])&&bound_recovery_row(s,0x540);
+ }
+ if(!p[0x2f6]&&s->state1_phase==7&&s->substate67_motion.active){
+    const size_t row=s->reaction_resource_offset;
+    return (row==0x784||row==0x78c)&&pending_em0f_reaction(s,row,2,2u*p[0x17c3]);
  }
  if(!p[0x2f6]&&s->state1_phase<=7)
     return gh_enemy_r101_em0f_kick_post(s->enemy,s->player);
@@ -1279,6 +1302,10 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     const gh_hitarea_object *body=&runtime->hitareas->units[0];
     uint32_t pc=0;
     const int triangle=s->pending_ai_pc==0x24da80;
+    if(triangle&&owner->request.dependency_kind==0x20f&&work->room==0x101&&
+       ((s->state1_phase==7||s->state1_phase==30)&&s->substate67_motion.active)&&
+       (!registered_em0f_kick_reaction(s,p)||p[0x2f6]!=(s->state1_phase==30?2:0)))
+        return stop(s,0x24da80,GH_ACTOR_MOTION_UNSUPPORTED);
     const int strike=s->pending_ai_pc==0x24f050;
     const uint32_t entry=strike?0x24f050:triangle?0x24da80:0x24c3c8;
     if(strike&&(!s->wait_resource.owner||!twin_evade_recoil(s,p)))
