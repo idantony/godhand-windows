@@ -5,6 +5,59 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r101-wave-three"></a>
+## All eight enemies retired in wave three / R101 第三波八名敌人均已退场
+
+Two Windows CPU replays on `036a6119` started from New Game without
+a memory card. Both reached the third wave at tick 66,785 with two
+keycards and 7 HP. A pickup restored 20 HP at 67,160. At 67,589 the
+player dropped to 1 HP. Both routes reached the fourth wave without
+a continue. The last enemy in wave three fell to a blast on route A
+and a kick on route B. The table separates zero HP from the first
+complete roster that no longer includes the actor.
+
+两次 Windows CPU 回放使用 `036a6119`，均从新游戏开始，未加载记忆卡。
+第 66,785 步进入第三波，玩家持有两张钥匙卡，剩 7 点生命。第 67,160 步
+拾取道具后恢复至 27 点，第 67,589 步受伤后剩 1 点。两次都未续关。
+第三波最后一人分别死于爆炸和踢击。下表区分生命归零和首次从完整名单消失的时间。
+
+| Enemy / 敌人 | Zero HP / 生命归零 | First absent / 首次退场 |
+| --- | ---: | ---: |
+| 28 | 66,944 | 67,113 |
+| 29 | 66,996 | 67,174 |
+| 26 | 67,048 | 67,170 |
+| 36 | 67,266 | 67,411 |
+| 35 | 67,484 | 67,714 |
+| 34 | 67,588 | 67,717 |
+| 27 | 67,589 | 67,734 |
+| 37 · A | 67,845 | 67,981 |
+| 37 · B | 68,067 | 68,196 |
+
+All three equipped placements (30, 31 and 38) entered with 322 HP each,
+landed and pursued the player. The higher difficulty adds 31. Both runs
+stopped at `002311A8` when 30 started a partner response. From tick
+66,877 the two runs matched their respective diagnostic traces for
+player state, random state, roster and individual enemies.
+
+第四波 30、31、38 号各有 322 点生命，均已落地并追击玩家。31 号在较高难度下
+加入。两次回放都在 30 号开始响应同伴时停在 `002311A8`。从第 66,877 步起，
+玩家状态、随机数、敌人名单和单个敌人的记录均与各自的短回放逐步吻合。
+
+| Route / 路线 | Wave four / 第四波登场 | First stop / 停止步 | Matched steps / 比对步数 | Enemy records / 敌人记录 |
+| --- | ---: | ---: | ---: | ---: |
+| A | 68,008 | 68,134 | 1,258 | 5,376 |
+| B | 68,214 | 68,335 | 1,459 | 5,576 |
+
+The native test suite passed 446 standard and 20 optional tests. The
+Windows program and ten tools built from the same source. Graphics on
+this route were last checked through tick 51,458 on `78740e1f`.
+The fourth fight, third card, gate, live presentation and persistent
+save and load need further verification.
+
+446 项常规测试和 20 项可选测试均通过。Windows 主程序及十项工具使用同一版源码构建。
+这条路线的图形验证仍停在 `78740e1f` 的第 51,458 步。第四波战斗、第三张卡、
+开门、实时画面和声音、存档读取仍待验证。
+
 <a id="r101-wave-two"></a>
 ## R101 second wave cleared / R101 第二波战斗结束
 

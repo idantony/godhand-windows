@@ -9,6 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Wave three cleared. All three fourth-wave enemies landed and pursued the player.**
+Two Windows CPU runs from New Game on `036a6119` reached the same
+partner response with 1 HP, two keycards and no continues. The fourth
+fight, third keycard and gate still need verification. These CPU runs do
+not verify the rendered scene or live audio.
+[Third-wave results and fourth-wave pursuit](docs/PROGRESS.md#r101-wave-three)
+
 **Cleared wave two and reached all eight enemies in wave three.** Two
 Windows CPU replays from New Game on `2747f475` reached different attacks
 after all eight enemies landed. The player retained two keycards and 7 HP
@@ -604,6 +611,12 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**已打完 R101 侧门战斗区第三波，第四波三名敌人均已落地并开始追击。**
+在 `036a6119` 上，两次 Windows CPU 回放都从新游戏开始，全程未续关。
+玩家剩 1 点生命，持有两张钥匙卡，两次均在同一个敌人响应同伴的动作上停下。
+第四波战斗、第三张卡和开门流程仍待验证。此处的实际画面和现场音频尚未核验。
+[第三波战斗和第四波追击记录](docs/PROGRESS.md#r101-wave-three)
 
 **已打完 R101 侧门战斗区第二波，第三波八名敌人均已登场。** 在 `2747f475` 上，
 两次 Windows CPU 回放均从新游戏开始，全程未续关。玩家还剩 7 点生命，持有两张钥匙卡。

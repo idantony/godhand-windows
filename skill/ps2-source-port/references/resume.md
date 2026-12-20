@@ -1,5 +1,20 @@
 # God Hand — active native source-port checkpoint
 
+## R101 fourth-wave pursuit, 2026-12-20
+
+From room-controls, run `verify_md3_retire.py` for the losing route 4662,
+`verify_md3_clear.py` for the two pre-fix landings 4677/4678, and
+`verify_fourth_pursuit.py` for 4681/4682 on 036a6119. Each uses a new
+game without a memory card. The last two controls are hr4679A and
+hr4679B. They share an item pickup at 67160, a drop from 27 HP to 1 at
+67589 and two keycards. All eight EM0F actors leave. Fourth-wave EMS
+requests 30, 31 and 38 are equipped EM00, runtime EM27. The high-level
+member is 31. Check the slot, registration and original action separately.
+After all three land, 30 receives 6500 on its C0 chase. Check the original
+2311A8 branch, response row 1C0 and voice. Continue with the last wave,
+card and gate. Keep the 22B358 grenade and 129718 grab branches separate.
+The last confirmed Direct3D coverage remains tick 51458 on 78740e1f.
+
 ## R101 third wave entering combat, 2026-12-20
 
 The interrupted 4622 replay and full4621 report are incomplete. Run

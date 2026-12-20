@@ -2,6 +2,126 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T06:41:45.650359+00:00",
+    "full_verification_source": "036a611975ac2ae38f8325c253b62e76cc1a3909",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 466,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two Windows CPU runs from New Game without a memory card. All eight wave-three actors retired. Three fourth-wave actors landed and pursued the player. Direct3D 11 coverage on this route ends at tick 51458 on 78740e1f.",
+    "cpu_r101_side_arena": {
+      "source": "036a611975ac2ae38f8325c253b62e76cc1a3909",
+      "room": "0101",
+      "runs": 2,
+      "key_cards": 2,
+      "continues": 0,
+      "player_hp": 1,
+      "third_wave_tick": 66785,
+      "hp_changes": [
+        [
+          66785,
+          7
+        ],
+        [
+          67160,
+          27
+        ],
+        [
+          67589,
+          1
+        ]
+      ],
+      "third_wave_initial_hp_each": 37,
+      "third_wave_common_defeats": [
+        {
+          "stamp": 28,
+          "zero_hp_tick": 66944,
+          "first_absent_tick": 67113
+        },
+        {
+          "stamp": 29,
+          "zero_hp_tick": 66996,
+          "first_absent_tick": 67174
+        },
+        {
+          "stamp": 26,
+          "zero_hp_tick": 67048,
+          "first_absent_tick": 67170
+        },
+        {
+          "stamp": 36,
+          "zero_hp_tick": 67266,
+          "first_absent_tick": 67411
+        },
+        {
+          "stamp": 35,
+          "zero_hp_tick": 67484,
+          "first_absent_tick": 67714
+        },
+        {
+          "stamp": 34,
+          "zero_hp_tick": 67588,
+          "first_absent_tick": 67717
+        },
+        {
+          "stamp": 27,
+          "zero_hp_tick": 67589,
+          "first_absent_tick": 67734
+        }
+      ],
+      "fourth_wave_stamps": [
+        30,
+        38,
+        31
+      ],
+      "fourth_wave_initial_hp_each": 322,
+      "routes": [
+        {
+          "last_defeat": {
+            "stamp": 37,
+            "zero_hp_tick": 67845,
+            "first_absent_tick": 67981
+          },
+          "fourth_wave_tick": 68008,
+          "comparison_ticks": [
+            66877,
+            68134
+          ],
+          "enemy_records_compared": 5376,
+          "frontier": "002311A8",
+          "blocked_action": "Enemy 30 enters its partner response from pursuit"
+        },
+        {
+          "last_defeat": {
+            "stamp": 37,
+            "zero_hp_tick": 68067,
+            "first_absent_tick": 68196
+          },
+          "fourth_wave_tick": 68214,
+          "comparison_ticks": [
+            66877,
+            68335
+          ],
+          "enemy_records_compared": 5576,
+          "frontier": "002311A8",
+          "blocked_action": "Enemy 30 enters its partner response from pursuit"
+        }
+      ]
+    },
+    "remaining": [
+      "Finish wave four, collect the third card and verify the gate.",
+      "Check rendered output and live audio on this route.",
+      "Verify persistent save and load and later gameplay."
+    ]
+  },
+  "milestone_2747f475": {
+    "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T05:36:40.907997+00:00",
     "full_verification_source": "2747f475401228dd62869b4b8d024deb13524619",
     "native_tests_passed": 446,

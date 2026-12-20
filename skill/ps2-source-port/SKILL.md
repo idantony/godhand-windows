@@ -1307,6 +1307,21 @@ and one that attacks again during landing. Compare saved HP, the second
 hit, counter draws and retirement on each route. Qualify the completed
 motion sample before checking the next cursor.
 
+Collect a timeline in a single pass before choosing a fork. For the God
+Hand trace, run `python -B tools/wave-timeline.py LOG --room 0x101
+--first 66785 --last 68133 --actions` on run 4681. Track the handle and
+room epoch, since a placement can return under another handle or keep
+its handle through a dependency exchange. Exclude the unfinished stop
+frame. An interrupted roster with zero entries does not prove retirement.
+Record the input branch point in raw tick coordinates, reconstruct the
+parent tape, then require an identical prefix and a changed first input
+window. Replay the selected candidates from New Game.
+
+When a motion switch clears the old invocation before releasing effects,
+check the pending model, work, resource extent, pair, start, blend, flags
+and release mode on retry. Pause the same release twice. Reject changed
+fields before the next callback and verify unchanged HP and random state.
+
 When several source checks miss the same placements, compare lists with
 one complete live roster before fixing any individual branch. In God Hand
 use `python -B tools/audit-wave-stamps.py LOG --room 0x101 --dependency
