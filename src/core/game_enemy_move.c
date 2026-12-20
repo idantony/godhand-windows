@@ -11287,8 +11287,9 @@ static int registered_em02_capture(const gh_enemy202_move *s,const uint8_t *p,in
 
 /* The 202/203 arm of 21A538 consumes one %3 roll. Keep the already
  * selected normal/level5 SEQ when stepping it or resuming a sampled call. */
-/* 23EE04 can select either 15 or 16. Authenticate the same completed
- * 3AC seek at both consumers before they release the interrupted clip. */
+/* 23EE04 and 23DC58 can select either 15 or 16. Both consumers
+ * release the counter seek (3AC) or the MD1 deflection (3BC).
+ * Their start frame, blend and exit interval differ. */
 static int unarmed_md4_counter_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
     return word(p+0x564)==0x202&&s->enemy&&s->runtime.motion==&s->enemy->motion.motion&&
@@ -11298,8 +11299,10 @@ static int unarmed_md4_counter_owner(const gh_enemy202_move *s,const uint8_t *p)
 static int registered_em02_counter_exit(const gh_enemy202_move *s,const uint8_t *p)
 {
     const gh_actor_motion *m=s->runtime.motion;
-    return positive_hp(p)&&(registered_md1_walk_owner(s,p,0)||arena_unarmed_pair_owner(s,p,1)||
-        unarmed_md4_counter_owner(s,p))&&p[0x17c3]<=1&&
+    if(!positive_hp(p)||p[0x17c3]>1)return 0;
+    const int md1=registered_md1_walk_owner(s,p,0);
+    if(md1&&gh_actor_motion_bound_deflect(m,0x3bc))return default_deflect_window(m,p);
+    return (md1||arena_unarmed_pair_owner(s,p,1)||unarmed_md4_counter_owner(s,p))&&
         completed_registered_motion_call(s,0x40000000u,2,2u*p[0x17c3])&&bound_recovery_row(s,0x3ac)&&
         ((half(p+0x3ac)==0x10&&m->sequence_time>=10&&m->sequence_time<=18)||
          (p[0x436]&&m->sequence_time>=m->motion.frames-1))&&
@@ -11374,9 +11377,7 @@ static int registered_em02_unarmed_melee(const gh_enemy202_move *s,const uint8_t
            !(unarmed_md4_counter_owner(s,p)&&bound_md1_front_pair(s,p))&&
            !registered_em02_counter_exit(s,p)&&!registered_unarmed_guard_exit(s,p)&&
            /* 262AA8 can select another 1500 while the old C1 remains bound. */
-           !(word(p+0x2f4)==0x1500&&registered_md1_melee_window(s,p))&&
-           !(positive_hp(p)&&registered_md1_walk_owner(s,p,0)&&
-             gh_actor_motion_bound_deflect(s->runtime.motion,0x3bc)&&default_deflect_window(s->runtime.motion,p))){
+           !(word(p+0x2f4)==0x1500&&registered_md1_melee_window(s,p))){
             /* 2147D0 can hand either sidestep to 262AA8. The issued
              * 66C/674 pair is retained across a denied 21F658 release. */
             const int sidestep=bound_pursuit_sidestep(s);

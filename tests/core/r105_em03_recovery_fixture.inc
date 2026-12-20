@@ -246,6 +246,34 @@ static void check_r105_em03_recovery(gh_enemy_actor_bindings *b,gh_room_state *r
      m->original_call.flags==(front?0:2*(i&1))&&m->original_call.start_frame_bits==0x40000000u&&
      m->original_call.blend_frames==2&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    const unsigned combo=i==3;
+   if(i==2){
+    const gh_actor_motion issued=*m;
+    uint8_t *after=malloc(actor->view.size);C(after);memcpy(after,a,actor->view.size);
+    gh_actor_motion_call deflect={0};put(a+0x570,0xffff);put(a+0x2f4,0x6f00);
+    C(!gh_actor_motion_call_open_parameters_002a8578(&deflect,m,&m->b,word(m->b.resource+0x3bc),
+      word(m->b.resource+0x3c0),0,1,0,1)&&!gh_actor_motion_call_step_002a8578(&deflect)&&deflect.complete);
+    put(a+0x2f4,0x1600);put(a+0x3ac,0x10);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
+    m->sequence_time=10;put(a+0x41c,0x41200000);put(a+0x430,0x41300000);
+    gh_enemy202_move chain={.stage=10,.pending_ai_pc=0x21fd50};
+    for(unsigned bad=0;bad<3;bad++){
+     if(!bad)m->original_call.candidate_offset++;
+     if(bad==1)m->original_call.blend_frames=2;
+     if(bad==2)put(a+0x3ac,0);
+     C(gh_enemy202_move_00208be0(&chain,enemy,&player,elf,elfBytes)&&chain.frontier==0x21fd50&&
+       !chain.substate67_motion.active&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+     if(!bad)m->original_call.candidate_offset--;
+     m->original_call.blend_frames=1;put(a+0x3ac,0x10);
+    }
+    release.pause=1;a[0x570]=65;a[0x571]=1;put(a+0x574,2);
+    C(gh_enemy202_move_00208be0(&chain,enemy,&player,elf,elfBytes)&&chain.frontier==0x306200&&
+      !chain.substate67_motion.complete&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    release.pause=0;
+    C(gh_enemy202_move_00208be0(&chain,enemy,&player,elf,elfBytes)&&chain.frontier==0x26ef60&&
+      word(a+0x2f4)==0x11600u&&chain.substate67_motion.complete&&m->original_call.blend_frames==10&&
+      m->motion.offset==word(m->b.resource+0x6c4)&&m->sequence_offset==word(m->b.resource+0x6c8)&&
+      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    *m=issued;memcpy(a,after,actor->view.size);free(after);
+   }
    put(a+0x2f4,combo?0x1600:0x1500);put(a+0x3ac,0x10);put(a+0x16d0,0x04200002);put(a+0x16d4,0x08000000);
    m->sequence_time=10;put(a+0x41c,0x41200000);put(a+0x430,0x41300000);
    const uint32_t next_pc=combo?0x21fd50:0x21a538;
