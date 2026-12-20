@@ -93,6 +93,13 @@ static int registered_md2_drop_domain(const gh_enemy202_move *s)
     s->runtime.entry->request.dependency_kind==0x20a;
 }
 
+static int r101_md3_drop_domain(const gh_enemy202_move *s)
+{
+    return s->enemy&&s->runtime.entry==&s->enemy->entry&&
+        s->runtime.entry->request.dependency_kind==0x20f&&
+        s->runtime.entry->b.work&&s->runtime.entry->b.work->room==0x101;
+}
+
 static int arena_pair_drop_domain(const gh_enemy202_move *s)
 {
     if(!s->enemy||s->enemy->entry.request.object_kind!=0x204)return 0;
@@ -114,6 +121,9 @@ static int registered_default_drop_owner(const gh_enemy202_move *s)
          gh_enemy_em27_unarmed_exchange(s->enemy)||
          (entry->b.work->room==0x101&&gh_enemy_entry_model_is_placed_em27(model)));
     return (indirect||gh_enemy_entry_model_is_default_counter(model)||
+        (r101_md3_drop_domain(s)&&r101_arena_em0f(s->enemy)&&
+         gh_enemy202_is_r101_em0f_defeat(actor)&&entry->initialize.model.occurrence==3&&
+         entry->request.entry_number==half(actor->bytes+0x640))||
         (arena_pair_drop_domain(s)&&arena_unarmed_pair_owner(s,actor->bytes,
             entry->request.dependency_kind==0x203))||
         (registered_md2_drop_domain(s)&&(entry->request.object_kind==0x204?
@@ -189,7 +199,7 @@ static int r100_opening_death_drop(const gh_boot_work *work,const uint8_t *actor
 
 static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
 {
-    if(s->death_drop_registered||registered_md2_drop_domain(s)||arena_pair_drop_domain(s)||
+    if(s->death_drop_registered||registered_md2_drop_domain(s)||r101_md3_drop_domain(s)||arena_pair_drop_domain(s)||
        gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model)){
         if(!registered_default_drop_owner(s))return 0;
         s->death_drop_registered=1;
@@ -202,9 +212,8 @@ static int fallback_drop_owner(gh_enemy202_move *s,const uint8_t *p)
     const int side=r101_arena_airborne(s->enemy)&&
         ((word(p+0x564)==0x200&&half(p+0x640)==0x16)||
          (word(p+0x564)==0x203&&half(p+0x640)==0x20));
-    const int md3=r101_arena_em0f(s->enemy)&&gh_enemy202_is_r101_em0f_defeat(&entry->object.view);
     const int east=r102_em03_stamp8(work,p)&&gh_enemy_entry_model_is_registered(&entry->initialize.model.model);
-    return west||side||md3||east||r102_em00_stamp3(work,p)||
+    return west||side||east||r102_em00_stamp3(work,p)||
         registered_r102_area11_stun_owner(s,p)||r101_arena_em27(work,p);
 }
 
@@ -252,7 +261,7 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
 {
     gh_game_init_state *init=s->enemy->b.entry.init;
     if(s->death_fade_phase>=DEATH_DROP_FALLBACK_DRAW&&s->death_fade_phase<=DEATH_DROP_FALLBACK_CONTINUES&&
-       (s->death_drop_registered||registered_md2_drop_domain(s)||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model))){
+       (s->death_drop_registered||registered_md2_drop_domain(s)||r101_md3_drop_domain(s)||gh_enemy_entry_model_is_default_counter(&s->enemy->entry.initialize.model.model))){
         /* Once this invocation uses the registered native domain, a stale
          * source must not fall through an older room/item exception. */
         if(!registered_default_drop_owner(s)){
@@ -370,7 +379,6 @@ static gh_actor_motion_status death_drop_002923e8(gh_enemy202_move *s,uint8_t *p
            !(r101_arena_em27(s->enemy->b.entry.work,p)&&(s->death_item==0x3c3||s->death_item==0x3df||
              (s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN&&s->death_item==0x3c1)))&&
            !(s->death_item==0x3e0&&gh_enemy204_is_r103_entry(&s->enemy->entry.request,work->room))&&
-           (s->death_item!=0x3e0||!r101_arena_em0f(s->enemy)||!gh_enemy202_is_r101_em0f_defeat(&s->enemy->entry.object.view))&&
            !((s->death_item==0x3c8||
               (s->death_item==0x3c1&&s->death_fade_phase==DEATH_DROP_FALLBACK_SPAWN))&&
              r103_arena_em0a(&s->enemy->entry)))

@@ -1791,6 +1791,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
        if(action==0x66300&&blend==3)row=0x104c;
        if(action==0x1000800&&blend==5)row=0xd40;
        if(action==0x4b00&&blend==10)row=0xfec;
+       if(!action&&blend==10)row=0xd18;
        if((action==0x1300||action==0x1001300)&&blend==10)row=0xd10;
        if(action==0x101&&blend==2&&b->resource_bytes>=0x794)
           row=motion==rd(b->resource+0x784)?0x784:0x78c;

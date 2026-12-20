@@ -4216,18 +4216,25 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
     e->request.entry_number!=half(p+0x640)||e->initialize.model.occurrence!=3||
     half(p+0x2fe)!=0x202||word(p+0x564)!=0x20f||
     !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
-    (word(p+0x16d0)&~0x400u)!=0x24200002||p[0x17bd]!=2||
+    p[0x17bd]!=2||
     p[0x17bc]||p[0x17bb]||p[0x17ba]||p[0x17b9]||
     gh_hitarea_object_last_hit_actor(body,&player)||!registered_player_ledger(enemy,body,player)||
     half(body->bytes+0x46)!=0x12||half(body->bytes+0x44)!=10||word(body->bytes+0x4c)!=12||
     !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
  const unsigned action=word(p+0x2f4),hp=half(p+0x54a);
+ const unsigned behavior=word(p+0x16d0),mirror=2u*p[0x17c3];
+ /* 20B988 keeps a falling body in 07/01 on SEQ4. No second
+  * fall bind, recovery roll or restoration of the lethal snapshot. */
+ if(action==0x10701&&!hp&&word(p+0x17ac)<=12&&word(p+0x17b4)==12&&
+    behavior==0x24201002&&registered_reaction_call(e,m,2,1))
+    return (!post||!word(p+0x17ac))&&
+       arena_motion_sample_flags(m,p,mirror?0xf04:0xefc,5,mirror,3,4);
+ if((behavior&~0x400u)!=0x24200002)return 0;
  /* On 25ED00's SEQ8, 20A524 replaces the previous lethal snapshot
   * with zero. 20B630 still draws before declining a recovery. */
  if(!hp&&word(p+0x17ac)<=12&&word(p+0x17b4)==12&&
     (post?(action==0x701&&!word(p+0x17ac)):action==0x10102)&&
     registered_reaction_call(e,m,2,1)){
-    const unsigned mirror=2u*p[0x17c3];
     return arena_motion_sample_flags(m,p,0xf64,5,mirror,1,8)||
            arena_motion_sample_flags(m,p,0xf6c,5,mirror,1,0x208);
  }
@@ -4236,12 +4243,16 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
     if(!prior||prior>half(p+0x548)||word(p+0x17b4)!=12||
        (hp?((action!=0x101&&action!=0x20101)||prior!=hp+12):(action!=0x701||prior>12)))return 0;
  }
- const unsigned mirror=2u*p[0x17c3];
  /* 219358's mode-seven escape retains the D10 pair, without the
   * previous release used by 213A58 for the same pair. */
  if((post||action==0x11300||action==0x1011300)&&word(p+0x16d4)==0x08000000&&
     (post||word(p+0x16d0)==0x24200402)&&registered_reaction_call(e,m,2,0)&&
     arena_motion_sample_flags(m,p,0xd10,10,mirror,0,0))return 1;
+ /* 211C08 installs the idle pair before 262AA8 can change the
+  * action to escape. Until 219358, the old SEQ is still current. */
+ if((post||action==0x10000||action==0x1300||action==0x1001300)&&
+    word(p+0x16d4)==0x08000000&&registered_reaction_call(e,m,2,1)&&
+    arena_motion_sample_flags(m,p,0xd18,10,mirror,0,0))return 1;
  /* A later published PL00 contact can interrupt the first recoil.
   * 24DB6C changes only the reaction phase before the rear C1 call. */
  if((post||word(p+0x17ac)==hp+12||word(p+0x17ac)==hp)&&word(p+0x17b4)==12&&
@@ -9770,7 +9781,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         arena_motion_sample_pair(&enemy->motion.motion,p,0x8f0,0x8f8,10,enemy->motion.motion.flags,4,0);
     const int pressure_cue=exchange_rise||card_pressure||r105_pressure||md2_pressure||
         md2_ground_pressure||side_wide_pressure||balcony_strike||twin_pressure||amplified_pressure||attached_pressure||attached_punch;
-    const int continued_fall=triangle&&(lethal_follow||md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
+    const int continued_fall=triangle&&(em0f_kick||lethal_follow||md2_contact==MD2_AIRBORNE||canonical_triangle||west_em00||r100_west_em02_em03(enemy,p))&&
         half(p+0x2f4)==0x0701&&p[0x2f6]==1&&!p[0x2f7]&&
         !half(p+0x54a)&&(half(p+0x3ac)&4u);
 

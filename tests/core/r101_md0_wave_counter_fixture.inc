@@ -992,13 +992,15 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
   {0xfec,0x4b00,10,1,37,0},  {0xd10,0x1300,10,0,37,0},
   {0x784,0x101,2,1,25,0},    {0x78c,0x101,2,1,25,0}, {0x540,0x20101,2,1,25,0},
   {0x784,0x101,2,1,1,0},     {0x78c,0x101,2,1,1,0},  {0x540,0x20101,2,1,1,0},
+  {0xefc,0x701,5,1,0,4},     {0xd18,0,10,1,13,0},
   {0xf64,0x102,5,1,0,8},     {0xf6c,0x102,5,1,0,0x208},
  };
  for(unsigned k=0;k<sizeof(clips)/sizeof(*clips);k++)for(unsigned mirror=0;mirror<2;mirror++){
   const unsigned at=clips[k].row,hp=clips[k].hp;
   const int turn=at==0xd40,grab=at==0xfec,rear=at==0x540,escape=at==0xd10;
-  const int retake=clips[k].blend==2,landed=hp==0,lethal=hp<=12;
-  const unsigned remaining=lethal?0:hp-12,reaction=lethal?0x701:0x101;
+  const int airborne=at==0xefc,idle=at==0xd18;
+  const int retake=clips[k].blend==2,landed=!hp&&!airborne,lethal=hp<=12;
+  const unsigned remaining=lethal?0:hp-12,reaction=airborne?0x10701:lethal?0x701:0x101;
   memcpy(p,saved,actor->view.size);init->random=before;
   put(p+0x250,word(p+0x250)&~0x8000u);
   memcpy(actor->view.alias_f0,(float[]){1000,0,1000,1},16);
@@ -1009,18 +1011,19 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
    put(p+0x548,37);put(p+0x17ac,1);put(p+0x17b4,12);put(p+0x3ac,clips[k].mask);
   }
   gh_actor_motion_call bind={0};release=(turn_release_probe){0};
-  int opened=gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+at),word(r.bytes+at+4),
+  const unsigned row_id=airborne&&mirror?0xf04:at;
+  int opened=gh_actor_motion_call_open_parameters_002a8578(&bind,m,&mb,word(r.bytes+row_id),word(r.bytes+row_id+4),
     0,clips[k].blend,2*mirror+(rear?0x40:0),clips[k].release);
   if(!opened)opened=gh_actor_motion_call_step_002a8578(&bind);
   if(opened)fprintf(stderr,"MD3_BIND k%u mirror%u rc%d pc%X stage%u detail%u\n",k,mirror,opened,bind.frontier,bind.stage,m->detail);
   C(!opened&&bind.complete);
-  ++p[0x2f6];
-  put(p+0x548,hp<<16|37u);put(p+0x17ac,landed?1:retake?hp+12:0);put(p+0x17b4,retake||landed?12:0);
-  put(p+0x16d0,escape?0x24200402:grab?0x24200202:0x24200002);put(p+0x16d4,grab?0x08000400:turn?0x08000001:0x08000000);
+  if(idle)put(p+0x2f4,0x1001300);else ++p[0x2f6];
+  put(p+0x548,hp<<16|37u);put(p+0x17ac,landed?1:retake?hp+12:0);put(p+0x17b4,retake||!hp?12:0);
+  put(p+0x16d0,airborne?0x24201002:(escape||idle)?0x24200402:grab?0x24200202:0x24200002);put(p+0x16d4,grab?0x08000400:turn?0x08000001:0x08000000);
   put(p+0x54c,0);put(p+0x1734,0);put(p+0x1740,0);put(p+0x17cc,0);put(p+0x5b4,0);
   put(p+0x16e8,0);put(p+0x16ec,0);p[0x17ca]=p[0x17cb]=0;put(p+0x3ac,clips[k].mask);
   p[0x17bc]=p[0x17bb]=p[0x17ba]=p[0x17b9]=0;p[0x17bd]=2;
-  m->sequence_time=retake?2:grab?0:turn?9:10;m->sequence_window=m->step_dt=turn?1.5f:2.f;
+  m->sequence_time=(retake||airborne)?2:(grab||idle)?0:turn?9:10;m->sequence_window=m->step_dt=turn?1.5f:2.f;
   memcpy(p+0x41c,&m->sequence_time,4);memcpy(p+0x430,&(float){m->sequence_time+m->step_dt},4);
   if(grab){
    for(unsigned valid=0;valid<2;valid++){
@@ -1053,7 +1056,7 @@ static void check_md3_strike(gh_enemy_ems *owner,gh_room_state *room,gh_game_ini
   /* Even at zero HP the grounded rank-five counter consumes two draws.
    * The cleared snapshot prevents restoring life or adding pressure. */
   if(landed)for(unsigned j=0;j<2;j++)C(!gh_game_mt_next_0030f348(&expected,&draw));
-  C(word(p+0x16e8)==(landed?0u:20u)&&!memcmp(&init->random,&expected,sizeof(expected)));
+  C(word(p+0x16e8)==(hp?20u:0u)&&!memcmp(&init->random,&expected,sizeof(expected)));
   m->original_call.release_previous=!clips[k].release;
   C(gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&pc==0x208f34&&!word(p+0x5b4)&&
     !memcmp(&init->random,&expected,sizeof(expected)));
