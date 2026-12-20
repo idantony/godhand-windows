@@ -1,6 +1,7 @@
 /*Actual1B7118->1867E8 common1B6FB8, independent readable nativeC.*/
 #include "game_om_initialize.h"
 #include "game_om3bb.h"
+#include "game_om_base.h"
 #include "game_player_node_cache.h"
 #include "game_om_factory.h"
 #include "game_om_fragments.h"
@@ -44,7 +45,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
      ((kind!=0x3d8&&kind!=0x3d9)||gh_om_runtime_pickup_supported(b->work->room,kind));
  const int runtime=o->runtime_created&&!o->source.bytes&&
    (kind==0x3eb||kind==0x376||kind==0x363||kind==0x364||kind==0x353||kind==0x3be||
-    (kind==0x3bd&&b->work->room==0x200)||(kind==0x3bb&&b->work->room==0x204)||kind==0x3da||field_item||gh_om_currency_item(o,b->work->room));
+    (kind==0x3bd&&b->work->room==0x200)||(kind==0x3bb&&b->work->room==0x204)||(kind==0x359&&b->work->room==0x201)||kind==0x3da||kind==0x35c||field_item||gh_om_currency_item(o,b->work->room));
  if(!runtime&&!gh_om_fragment_profile_for(o->source.type)&&(o->source.type!=0x300&&o->source.type!=0x303&&o->source.type!=0x304&&o->source.type!=0x305&&o->source.type!=0x307&&o->source.type!=0x30a&&o->source.type!=0x30e&&o->source.type!=0x310&&o->source.type!=0x311&&o->source.type!=0x313&&o->source.type!=0x317&&o->source.type!=0x318&&o->source.type!=0x31a&&o->source.type!=0x320&&o->source.type!=0x322&&o->source.type!=0x323&&o->source.type!=0x324&&o->source.type!=0x325&&o->source.type!=0x326&&o->source.type!=0x330&&o->source.type!=0x331&&o->source.type!=0x332&&o->source.type!=0x333&&o->source.type!=0x338&&o->source.type!=0x339&&o->source.type!=0x351&&o->source.type!=0x33f&&o->source.type!=0x346&&o->source.type!=0x354&&o->source.type!=0x355&&o->source.type!=0x356&&o->source.type!=0x357&&o->source.type!=0x358&&o->source.type!=0x35b&&o->source.type!=0x35a&&o->source.type!=0x35d&&o->source.type!=0x382&&o->source.type!=0x3b4&&o->source.type!=0x308&&o->source.type!=0x309&&o->source.type!=0x30b&&o->source.type!=0x30c&&o->source.type!=0x3d3&&o->source.type!=0x3d4&&o->source.type!=0x3d5&&o->source.type!=0x41c))return GH_PLACE_ARGUMENT;
  if(!runtime&&(!o->source.bytes||o->source.size<0x2e))return GH_PLACE_BOUNDS;
  if(runtime&&w(o->view.bytes+0x5e0))return fail(s,0x1b7de8,GH_PLACE_UNSUPPORTED);
@@ -625,6 +626,26 @@ gh_scene_placement_status gh_om3bd_initialize_001b8868(gh_om_init_state *s,
   s->stage=8;
  }
  *result=1;
+ return GH_PLACE_OK;
+}
+
+/* Actual315F20 zeroes630 bytes before1ADB88; Init44 targets1ADBE8. */
+gh_scene_placement_status gh_om35c_construct_001adb88(void *memory,size_t bytes,gh_title_player_view *view)
+{
+ if(!memory||!view)return GH_PLACE_ARGUMENT;if(bytes<0x630)return GH_PLACE_BOUNDS;
+ gh_scene_placement_status status=gh_om_base_construct_001b6e90(memory,bytes,view);
+ if(status)return status;put(memory,0x214,0x427f48);put(memory,0x620,0);
+ view->original_vtable214=0x427f48;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_om35c_initialize_001adbe8(gh_om35c_state *s,gh_om_object *o,
+ const gh_om_initializer_bindings *b,int *out)
+{
+ if(!s||!o||!b||!out||!o->runtime_created||o->runtime_kind!=0x35c||
+    o->view.size!=0x630||o->view.original_vtable214!=0x427f48)return GH_PLACE_ARGUMENT;
+ gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(&s->common,o,b,out);
+ if(status||!*out)return status;
+ if(s->common.stage==3){uint8_t *p=o->view.bytes;put(p,0x250,w(p+0x250)|0x10000u);
+  put(p,0x600,0);put(p,0x5b8,w(p+0x5b8)&~0x40u);s->common.stage=4;}
  return GH_PLACE_OK;
 }
 

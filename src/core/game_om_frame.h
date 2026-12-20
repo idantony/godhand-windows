@@ -86,6 +86,7 @@ gh_object_step_status gh_om_frame_next_call(gh_om_frame_state *);
  * raw25C pointers or copy another actor/model. Output unchanged on failure. */
 gh_object_step_status gh_om_frame_model_at(const gh_om_frame_state *,gh_actor_model **out);
 /* Borrow without requiring or executing original Move. */
+const gh_om_object *gh_om35c_registered_owner(const gh_actor_model *,const gh_om_factory **);
 gh_object_step_status gh_om_factory_model_at(const gh_om_factory *,uint32_t handle,gh_actor_model **out);
 /* Canonical live non-runtime OMS owner; no Move or resource reconstruction. */
 const gh_om_object *gh_om_registered_model_owner(const gh_actor_model *,const gh_om_factory **);

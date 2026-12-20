@@ -37,6 +37,12 @@ typedef struct {const void *identity;gh_game_effects *owner;gh_effect_create_req
 gh_effect_status gh_effect_create_ev07_nested_002effec(gh_effect_create_call *,uint32_t tag,const float position[3],
  const float rotation[3],const float color[4],float scale);
 gh_effect_status gh_effect_create_begin(gh_effect_create_call *,const gh_effect_create_request *);
+/* Explicit host companion for original 1AA000's actor-pointer selector. */
+#define GH_EFFECT_SELECTOR_OM359 INT32_MIN
+gh_effect_status gh_effect_create_r201_om359_begin(gh_effect_create_call *,const gh_actor_model *,unsigned index);
+gh_effect_status gh_effect_create_esp26_initialize_002f9d30(gh_game_effects *,unsigned,uint32_t);
+gh_effect_status gh_effect_create_esp26_anchor_002f9dc8(gh_game_effects *,unsigned,uint32_t,uint32_t *);
+
 gh_effect_status gh_effect_create_r101_weapon_002a8608(gh_effect_create_call *,
  const gh_title_player_view *weapon,const gh_title_player_view *selector,uint32_t index,uint32_t scale);
 /* Only the known non-NULL305E88 configuration (unit scales/VF0 vectors,

@@ -6,6 +6,10 @@
 #include "game_om041c.h"
 #include "game_om35d.h"
 #include "game_om35a.h"
+#include "game_om359.h"
+#include "game_esp_create.h"
+#include "game_effects_frame.h"
+#include "game_camera_envelope.h"
 #include "game_om324.h"
 #include "game_om310.h"
 #include "game_actor_model_nodes.h"
@@ -582,6 +586,162 @@ static void check_r201_35a(gh_disc *disc,const uint8_t *elf,size_t elf_size)
  puts("PASS R201 real35A: full Init/hitarea+scene owners,24 completefade/idle Move calls,5 owner negatives,open/close/mode/fade setters,52 hide Moves,strict newdamage,real room12ECF0 then mode3 retirement; no mechanical reaction/audio claim");
 }
 
+static uint32_t r201_359_effect_clock(void *raw){uint32_t *clock=raw;return ++*clock;}
+static void check_r201_359(gh_disc *disc,const uint8_t *elf,size_t elf_size)
+{
+ size_t rn;uint8_t *raw=load(disc,"st2/r201.dat",&rn);gh_bundle room;gh_bundle_entry oms;
+ C(!gh_bundle_open(raw,rn,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));
+ gh_om_scene_placements placement={0};int original=0;C(gh_om_scene_bind_001c3cb8(&placement,&oms,&original)==GH_PLACE_UNSUPPORTED&&placement.count==30);
+ gh_game_prepare prepare={0};uint8_t state=0;gh_room_state room_state;
+ C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x201,&state)&&!gh_room_state_select_002bebc8(&prepare,0x201,0,&room_state));
+ gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(48*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));
+ gh_stage_slots gs={0},rs={0};gh_game_objects *global,*local;
+ C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&local)&&!gh_stage_slots_reset(&gs,NULL)&&!gh_stage_slots_reset(&rs,NULL));
+ const unsigned kinds[]={0x359};const char *paths[]={"om/om59.dat"};
+ uint8_t *files[4];size_t sizes[4];for(unsigned i=0;i<1;i++){int added;files[i]=load(disc,paths[i],sizes+i);C(!gh_game_objects_add_pinned_001fece0(global,kinds[i],files[i],sizes[i],&added)&&added&&!gh_game_objects_set_file_extent(global,kinds[i],files[i],sizes[i]));}
+ gh_boot_work work={0};gh_boot_work_system_start_0030b728(&work);work.room=0x201;gh_game_math_globals math={0};
+ C(!gh_game_math_globals_from_elf(&math,elf,elf_size)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));
+ gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));
+ gh_game_init_state *hitstate=malloc(sizeof(*hitstate));C(hitstate);gh_game_init_state_initialize(hitstate);uint32_t frontier=0;
+ C(!gh_hitarea_objects_construct_001fde00(hitstate,&frontier)&&!gh_game_object_pool_reset_001fdea8(hitstate)&&!gh_game_enemy_reset_00290230(hitstate));
+ gh_hitarea_shape_bindings shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE};
+ uint8_t player_bytes[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view player;
+ C(!gh_title_player_construct_00107e40(player_bytes,sizeof(player_bytes),&player));
+ gh_hitarea_object foreign;int nonnull;C(!gh_hitarea_object_create_001fe218(hitstate,&player,0,&foreign,&nonnull,&frontier)&&nonnull);
+ gh_game_pl_camera camera={0};C(!gh_game_camera_construct_pl_00139bc8(&camera,&hitstate->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));hitstate->active_camera=&hitstate->camera;
+ gh_object_opacity_environment env={hitstate,&camera,&player,1};
+ gh_game_scene_tables tables={0};C(!gh_scene_actors_0012e670(&tables,&room));gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&tables,heap));
+ gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);
+ size_t core_size;uint8_t *core=load(disc,"etc/core.dat",&core_size),*esp=calloc(1,0x100180),*emitters=calloc(1,0x26060);
+ gh_game_effects *effects=calloc(1,sizeof(*effects));C(effects&&esp&&emitters&&!gh_game_effects_initialize_00305a68(effects,esp,0x100180,emitters,0x26060,core,core_size,&room));
+ uint32_t fog=0x123456;uint8_t serial=0;gh_game_action_buttons actions={0};gh_game_action_buttons_reset_001f72c0(&actions);
+ gh_om_initializer_bindings init={.work=&work,.packet_heap=heap,.fog_rgb=&fog,.init=hitstate,.shapes=&shapes,.dynamic=&dynamic,.solids=&solids,.elf=elf,.elf_bytes=elf_size};
+ gh_object_resource_bindings resources={0};gh_om_factory_bindings b={.pools=&pools,.work=&work,.room_state=&room_state,.objects=global,.room_objects=local,.factory_serial=&serial,.initializer=&init,.resources=&resources};
+ gh_om_factory factory={0};C(!gh_om_factory_bind(&factory,&b,3));
+ gh_om_runtime_create create={0};gh_om_object *o=NULL;
+ C(!gh_om_factory_create_0030fa98(&factory,&create,0x359,0xffff,&o)&&o&&o->stage==4&&o->view.size==0xa00&&o->view.original_vtable214==0x427cf0);
+ C(!o->initialization&&!w(o->view.bytes+0x9a0)&&w(o->view.bytes+0x9ec)==0x4e2&&w(o->view.bytes+0x9f0)==0x101);
+ const uint32_t settings[]={1,3,1,0xb};memcpy(o->view.bytes+0x9ec,settings,16);
+ /* RealR201 caller stops here until both native FX dependencies are supplied. */
+ C(gh_om_factory_initialize_runtime_359(&factory,o,NULL)==GH_PLACE_UNSUPPORTED&&factory.frontier==0x1a9fd4);
+ gh_om359_state *s=(gh_om359_state*)o->initialization;gh_actor_model*m=&s->common.model;
+ C(s->stage==14&&s->solid&&s->common.hitarea_created&&s->attack_created&&s->boxes[0]&&s->boxes[1]&&s->boxes[2]&&tables.pending_actor_count==3);
+ C(w(o->view.bytes+0x548)==0x00c800c8u&&o->view.bytes[0x2f5]==0&&s->attack.bytes[0x46]==0x52&&w(s->attack.bytes+0x4c)==20);
+ const gh_actor_part *p4,*p10;C(!gh_actor_model_part_at(m,4,&p4)&&!gh_actor_model_part_at(m,10,&p10));
+ const uint8_t *node,*matrix;gh_collision_pair_shape shape;
+ C(!gh_hitarea_node_at(&s->common.hitarea,0,&node,&shape)&&!gh_collision_pair_shape_source_matrix(&shape,&matrix)&&matrix==p4->bytes+0x80);
+ C(!gh_hitarea_node_at(&s->attack,0,&node,&shape)&&!gh_collision_pair_shape_source_matrix(&shape,&matrix)&&matrix==p10->bytes+0x80);
+ C(!gh_hitarea_node_at(&s->attack,1,&node,&shape)&&!gh_collision_pair_shape_source_matrix(&shape,&matrix)&&matrix==p4->bytes+0x80);
+ const gh_game_mt before=hitstate->random;const size_t used=gh_heap_used(heap);const gh_hitarea_object receiving=s->common.hitarea,attack=s->attack;
+ for(unsigned repeat=0;repeat<2;repeat++)C(gh_om_factory_initialize_runtime_359(&factory,o,NULL)==GH_PLACE_UNSUPPORTED&&s->stage==14&&gh_heap_used(heap)==used&&tables.pending_actor_count==3&&!memcmp(&before,&hitstate->random,sizeof(before))&&!memcmp(&receiving,&s->common.hitarea,sizeof(receiving))&&!memcmp(&attack,&s->attack,sizeof(attack)));
+ gh_effect_release_bindings storage={.effects=effects,.esp=esp,.emitters=emitters,.esp_bytes=0x100180,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=effects};
+ gh_effects_frame_globals globals={0};gh_camera_envelope envelope={0};
+ C(!gh_effects_frame_globals_from_elf(&globals,elf,elf_size)&&!gh_game_camera_envelope_from_elf(&envelope,elf,elf_size,&frontier));
+ gh_effect_create_bindings fx={.storage=storage,.work=&work,.random=&hitstate->random,.model=m,.atan_coeff=envelope.atan_coeff};
+ gh_scene_placement_status status=gh_om_factory_initialize_runtime_359(&factory,o,&fx);
+ if(status)fprintf(stderr,"R201359 Init%d pc%X stage%u fx0pc%X fx1pc%X\n",status,factory.frontier,s->stage,s->init_effects[0].frontier,s->init_effects[1].frontier);
+ C(!status&&s->stage==17&&s->init_effects[0].complete&&s->init_effects[1].complete&&s->init_effects[0].count==1&&s->init_effects[1].count==3&&w(o->view.bytes+0x2f4)==0x400);
+ C(gh_om359_registered_owner(m,NULL)==o&&!gh_om359_init_effect_request(m,s->init_effects));
+ const float rate=1;gh_om_frame_runtime runtime={.init=hitstate,.canonical_rate=&rate,.solids=&solids,.scene_tables=&tables,.action_buttons=&actions};
+ gh_object_move_request q={.handle=o->handle,.original_entry=0x1aa188,.actor=o->view};
+ gh_om_frame_state frame={0};C(!gh_om_frame_bind_runtime(&frame,&runtime)&&!gh_om_frame_bind_environment(&frame,&env));
+ const gh_game_mt at_move=hitstate->random;
+ for(unsigned tick=0;tick<3;tick++){if(tick)C(!gh_om_frame_next_call(&frame));gh_object_step_status moved=gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier);
+  if(moved)fprintf(stderr,"R201359 Move%u error%d pc%X special%u motionpc%X/detail%X\n",tick,moved,frontier,frame.special_phase,s->motion.frontier,s->motion.detail);
+  C(!moved&&frame.complete&&frame.phase==8&&s->motion.complete&&s->motion.sequence_valid&&o->view.bytes[0x2f6]==1&&!memcmp(&at_move,&hitstate->random,sizeof(at_move)));
+ }
+ /* Actual1AA058 changes center only for originalactive ownB node. */
+ float target_position[3];C(!gh_om359_target_position_001aa058(s,NULL,target_position)&&!memcmp(target_position,o->view.alias_f0,12));
+ C(!gh_hitarea_object_set_active_001fd668(&s->common.hitarea,1,&frontier));
+ uint8_t old_target[12];memcpy(old_target,o->view.bytes+0x630,12);
+ C(gh_om359_target_position_001aa058(s,NULL,target_position)==GH_PLACE_UNSUPPORTED&&!memcmp(old_target,o->view.bytes+0x630,12));
+ const uint8_t *target_node,*center;gh_collision_pair_shape target_shape;
+ C(!gh_hitarea_node_at(&s->common.hitarea,0,&target_node,&target_shape)&&!gh_collision_pair_shape_position(&target_shape,&center));
+ float expected_position[3];memcpy(expected_position,center,12);expected_position[1]-=2;float floor_y;memcpy(&floor_y,player.alias_f0+4,4);floor_y+=.5f;if(expected_position[1]<floor_y)expected_position[1]=floor_y;
+ C(!gh_om359_target_position_001aa058(s,&player,target_position)&&!memcmp(expected_position,target_position,12)&&!memcmp(target_position,o->view.bytes+0x630,12));
+ C(!gh_hitarea_object_set_active_001fd668(&s->common.hitarea,0,&frontier));
+ for(unsigned neg=0;neg<5;neg++){gh_om_frame_state denied={0};gh_object_move_request bad=q;
+  if(neg==0)o->resource.source.generation++;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=NULL;if(neg==3)o->view.bytes[0x2fe]^=1;if(neg==4)bad.handle++;
+  C(gh_om_frame_move(&denied,&factory,&bad,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)!=GH_OBJSTEP_OK&&!denied.phase);
+  if(neg==0)o->resource.source.generation--;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=m;if(neg==3)o->view.bytes[0x2fe]^=1;
+ }
+ /* One actual init emitter seed and one ESP38 seed use the global MT. */
+ gh_game_mt after_init=before;uint32_t draw;
+ C(!gh_game_mt_next_0030f348(&after_init,&draw)&&!memcmp(&after_init,&hitstate->random,sizeof(after_init)));
+ C(s->init_effects[1].request.selector==GH_EFFECT_SELECTOR_OM359&&s->init_effects[1].attachment_selector==&o->view);
+ const gh_game_mt before_children=hitstate->random;
+ const gh_esp_create_bindings children={.storage=storage,.random=&hitstate->random,.work=&work,
+   .policy=GH_STATIC_BINARY32_REFERENCE,.globals=&globals,.atan_coeff=envelope.atan_coeff,.actors=&tables};
+ for(unsigned i=0;i<4;i++){
+  gh_effect_emitter_view source_view;C(!gh_effect_create_emitter_at(effects,i,&source_view)&&
+    (i?gh_effect_registered_object_emitter_is_bound(effects,&source_view):gh_effect_registered_object_root_emitter_is_bound(effects,&source_view)));
+  gh_esp_create_call child={0};gh_effect_esp_view particle;
+  gh_effect_status status=gh_esp_create_begin_00300e30(&child,i,source_view.serial);
+  if(!status)status=gh_game_esp_create_00300e30(&child,&children);
+  if(status)fprintf(stderr,"359 child%u status%u pc%X stage%u\n",i,status,child.frontier,child.stage);
+  C(!status&&child.complete&&child.allocated&&!gh_effect_create_esp_at(effects,child.slot,&particle)&&
+    particle.type==(i?0:0x26)&&particle.actor==&o->view&&particle.selector==&o->view&&
+    gh_effect_registered_object_esp_is_bound(effects,&particle));
+  if(!i)C(w(particle.payload+0xf0)==0x44f880&&w(particle.payload+0x2b0)==0x41f00000&&
+    w(particle.payload+0x2b8)==0x40400000&&w(particle.payload+0x2bc)==0x42200000&&w(particle.payload+0x2b4)==5);
+  gh_esp_update_call update={0};const gh_esp_update_bindings step={.storage=storage,.work=&work,.globals=&globals,
+    .atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.random=&hitstate->random};
+  status=gh_game_esp_update_002fbed0(&update,&step,child.slot,child.serial);
+  if(status)fprintf(stderr,"359 childMove%u status%u pc%X stage%u\n",i,status,update.frontier,update.stage);
+  C(!status&&update.complete);
+ }
+ gh_game_mt after_children=before_children;C(!gh_game_mt_next_0030f348(&after_children,&draw)&&
+   !memcmp(&after_children,&hitstate->random,sizeof(after_children)));
+ gh_effect_create_call forged={0};C(!gh_effect_create_r201_om359_begin(&forged,m,0xb));
+ const uint32_t mask_before=w(emitters+0x26000);
+ C(gh_game_effect_create_00306528(&forged,&fx)==GH_EFFECT_UNSUPPORTED&&forged.frontier==0x303a30&&
+   w(emitters+0x26000)==mask_before&&!memcmp(&after_children,&hitstate->random,sizeof(after_children)));
+ /* Real modes3/B/A are released before native owner abort, never pool-zeroed. */
+ gh_collision_scroll_mutation scroll={0};gh_om300_retire_bindings rb={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,.effects=storage};
+ uint32_t flags=0xa0000002u;memcpy(o->view.bytes+0x250,&flags,4);gh_om300_full_retirement retired={0};
+ const gh_game_mt before_pause=hitstate->random;
+ for(unsigned retry=0;retry<2;retry++){
+  C(gh_om_retire_0030f8b0(&retired,&rb,o->handle)==GH_POOL_UNSUPPORTED&&retired.frontier==0x306200&&
+    o->view.bytes&&o->registered&&m->ready&&s->retire_effect==3&&!s->common.hitarea_created&&!s->attack_created&&
+    !s->boxes[0]&&!s->boxes[1]&&!s->boxes[2]&&!memcmp(&before_pause,&hitstate->random,sizeof(before_pause)));
+ }
+ int live=0;C(!gh_effect_create_actor_has_live_refs(effects,&o->view,&live)&&live);
+ gh_game_effects *baseline=calloc(1,sizeof(*baseline));uint8_t *baseline_esp=calloc(1,0x100180),*baseline_emitters=calloc(1,0x26060);
+ gh_game_init_state *baseline_init=malloc(sizeof(*baseline_init));C(baseline&&baseline_esp&&baseline_emitters&&baseline_init);
+ memcpy(baseline_init,hitstate,sizeof(*baseline_init));
+ C(!gh_game_effects_initialize_00305a68(baseline,baseline_esp,0x100180,baseline_emitters,0x26060,core,core_size,&room));
+ gh_effect_release_bindings baseline_storage={.effects=baseline,.esp=baseline_esp,.emitters=baseline_emitters,.esp_bytes=0x100180,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=baseline};
+ gh_effects_frame_globals baseline_globals=globals;
+ gh_game_scene_aux baseline_profile={0};uint32_t baseline_clock=0;gh_game_effects_frame baseline_frame={0};
+ const gh_effects_frame_bindings baseline_bind={.storage=baseline_storage,.work=&work,.init=baseline_init,.current_player=&player,
+   .globals=&baseline_globals,.profile=&baseline_profile,.clock=r201_359_effect_clock,.clock_context=&baseline_clock,
+   .atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&camera,.actors=&tables};
+ gh_game_scene_aux profile={0};uint32_t clock=0;gh_game_effects_frame effects_frame={0};
+ const gh_effects_frame_bindings frame_bind={.storage=storage,.work=&work,.init=hitstate,.current_player=&player,
+   .globals=&globals,.profile=&profile,.clock=r201_359_effect_clock,.clock_context=&clock,
+   .atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&camera,.actors=&tables};
+ for(unsigned pass=0;live&&pass<6;pass++){
+  gh_effect_status result=gh_game_effects_frame_update_0030f228(&effects_frame,&frame_bind);
+  if(result)fprintf(stderr,"359 FX drain%u status%u pc%X stage%u emitter%u esp%u\n",pass,result,effects_frame.frontier,effects_frame.stage,effects_frame.emitter_index,effects_frame.esp_index);
+  C(!result&&!gh_effect_create_actor_has_live_refs(effects,&o->view,&live));
+  C(!gh_game_effects_frame_update_0030f228(&baseline_frame,&baseline_bind)&&
+    !memcmp(&baseline_init->random,&hitstate->random,sizeof(hitstate->random)));
+ }
+ C(!live);gh_effect_create_forget_on_owner_destroy(baseline);
+ free(baseline);free(baseline_esp);free(baseline_emitters);free(baseline_init);
+
+ gh_room_pool_status retired_status=gh_om_retire_0030f8b0(&retired,&rb,o->handle);
+ if(retired_status)fprintf(stderr,"R201359 retire%d pc%X prefix%u/%X stage%u\n",retired_status,retired.frontier,retired.prefix.stage,retired.prefix.frontier,retired.stage);
+ C(!retired_status&&retired.stage==5&&!o->view.bytes&&!tables.pending_actor_count&&gh_collision_solid_units_empty(&solids));
+ C(!gh_om_factory_release_retired(&factory)&&!gh_collision_scroll_mutation_release(&scroll)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables));
+ gh_effect_create_forget_on_owner_destroy(effects);
+
+ C(!gh_hitarea_shapes_abort_object(&foreign,&frontier)&&!gh_hitarea_object_release_empty_001fe278(&foreign,&frontier)&&!gh_game_object_pool_release_001fdfa8(hitstate,&frontier)&&!gh_collision_pairs_release(&pairs));free(hitstate);
+ gh_game_objects_destroy(local);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));
+ free(effects);free(esp);free(emitters);free(core);free(files[0]);free(raw);
+ puts("PASS R201 runtime359: actualresource/constructor/fullInit twoFX, realB/A/solid/3boxes,missingFX retry,3 completeunparentedidle Move calls,5ownernegatives,nativeESP38/3sprites Move/typedB/MTambientcomparison/FXdrain/fullmode3retire; noattached/combat claim");
+}
+
 static void check_gold_queue(void)
 {
  gh_boot_work work={0};
@@ -696,7 +856,7 @@ static void check_351_rock(gh_om_factory *factory,const gh_om_object *object,gh_
  puts("PASS R101 OM351 ground reaction, registered cue 2/96 retry, two draws and six ticks");
 }
 
-int main(int argc,char**argv){C(argc==3);check_gold_queue();check_carry_entries();FILE*ef=fopen(argv[2],"rb");C(ef&&!fseek(ef,0,SEEK_END));long en=ftell(ef);C(en>0&&!fseek(ef,0,SEEK_SET));uint8_t*elf=malloc((size_t)en);C(elf&&fread(elf,1,(size_t)en,ef)==(size_t)en);fclose(ef);gh_disc*d;C(!gh_disc_open(argv[1],&d));check_r204_scenery(d,elf,(size_t)en);check_r201_static(d,elf,(size_t)en);check_r201_35a(d,elf,(size_t)en);size_t rn,fn,f3n,f4n,f5n,f7n,fan,fen,f10n,f20n,f22n,f23n,f24n,f3fn,f46n,f54n,f5dn,f9n;uint8_t*raw=load(d,"st1/r100.dat",&rn),*file=load(d,"om/om00.dat",&fn);uint8_t*file3=load(d,"om/om03.dat",&f3n);uint8_t*file4=load(d,"om/om04.dat",&f4n);uint8_t*file5=load(d,"om/om05.dat",&f5n);uint8_t*file7=load(d,"om/om07.dat",&f7n);uint8_t*filea=load(d,"om/om0a.dat",&fan);uint8_t*filee=load(d,"om/om0e.dat",&fen);uint8_t*file10=load(d,"om/om10.dat",&f10n);uint8_t*file20=load(d,"om/om20.dat",&f20n);uint8_t*file22=load(d,"om/om22.dat",&f22n);uint8_t*file23=load(d,"om/om23.dat",&f23n);uint8_t*file24=load(d,"om/om24.dat",&f24n);uint8_t*file3f=load(d,"om/om3f.dat",&f3fn);uint8_t*file46=load(d,"om/om46.dat",&f46n);uint8_t*file54=load(d,"om/om54.dat",&f54n);uint8_t*file5d=load(d,"om/om5d.dat",&f5dn);uint8_t*file9=load(d,"om/om09.dat",&f9n);gh_bundle room;gh_bundle_entry oms;C(!gh_bundle_open(raw,rn,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));gh_om_scene_placements placement={0};int original;C(gh_om_scene_bind_001c3cb8(&placement,&oms,&original)==GH_PLACE_UNSUPPORTED);gh_om_placement_record first;C(!gh_om_scene_record_at(&placement,0,&first)&&first.type==0x300&&first.bytes[0x2d]==0);gh_game_prepare prepare={0};uint8_t state=0;C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x100,&state));gh_room_state room_state;C(!gh_room_state_select_002bebc8(&prepare,0x100,0,&room_state));gh_heap*heap;gh_room_pools pools={0};C(!gh_heap_create(16*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));size_t baseline=gh_heap_used(heap);gh_stage_slots gs={0},rs={0};gh_game_objects*global,*local;C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&local)&&!gh_stage_slots_reset(&gs,NULL)&&!gh_stage_slots_reset(&rs,NULL));int added;C(!gh_game_objects_add_pinned_001fece0(global,0x300,file,fn,&added)&&!gh_game_objects_set_file_extent(global,0x300,file,fn));C(!gh_game_objects_add_pinned_001fece0(global,0x303,file3,f3n,&added)&&!gh_game_objects_set_file_extent(global,0x303,file3,f3n));C(!gh_game_objects_add_pinned_001fece0(global,0x304,file4,f4n,&added)&&!gh_game_objects_set_file_extent(global,0x304,file4,f4n));C(!gh_game_objects_add_pinned_001fece0(global,0x305,file5,f5n,&added)&&!gh_game_objects_set_file_extent(global,0x305,file5,f5n));C(!gh_game_objects_add_pinned_001fece0(global,0x307,file7,f7n,&added)&&!gh_game_objects_set_file_extent(global,0x307,file7,f7n));C(!gh_game_objects_add_pinned_001fece0(global,0x30a,filea,fan,&added)&&!gh_game_objects_set_file_extent(global,0x30a,filea,fan));C(!gh_game_objects_add_pinned_001fece0(global,0x30e,filee,fen,&added)&&!gh_game_objects_set_file_extent(global,0x30e,filee,fen));C(!gh_game_objects_add_pinned_001fece0(global,0x310,file10,f10n,&added)&&!gh_game_objects_set_file_extent(global,0x310,file10,f10n));C(!gh_game_objects_add_pinned_001fece0(global,0x320,file20,f20n,&added)&&!gh_game_objects_set_file_extent(global,0x320,file20,f20n));C(!gh_game_objects_add_pinned_001fece0(global,0x322,file22,f22n,&added)&&!gh_game_objects_set_file_extent(global,0x322,file22,f22n));C(!gh_game_objects_add_pinned_001fece0(global,0x323,file23,f23n,&added)&&!gh_game_objects_set_file_extent(global,0x323,file23,f23n));C(!gh_game_objects_add_pinned_001fece0(global,0x324,file24,f24n,&added)&&!gh_game_objects_set_file_extent(global,0x324,file24,f24n));C(!gh_game_objects_add_pinned_001fece0(global,0x33f,file3f,f3fn,&added)&&!gh_game_objects_set_file_extent(global,0x33f,file3f,f3fn));C(!gh_game_objects_add_pinned_001fece0(global,0x346,file46,f46n,&added)&&!gh_game_objects_set_file_extent(global,0x346,file46,f46n));C(!gh_game_objects_add_pinned_001fece0(global,0x354,file54,f54n,&added)&&!gh_game_objects_set_file_extent(global,0x354,file54,f54n));C(!gh_game_objects_add_pinned_001fece0(global,0x35d,file5d,f5dn,&added)&&!gh_game_objects_set_file_extent(global,0x35d,file5d,f5dn));C(!gh_game_objects_add_pinned_001fece0(global,0x309,file9,f9n,&added)&&!gh_game_objects_set_file_extent(global,0x309,file9,f9n));gh_boot_work work={0};uint8_t serial=0;uint32_t fog=0x123456;gh_om_initializer_bindings init={.work=&work,.packet_heap=heap,.fog_rgb=&fog};gh_om_factory_bindings b={.pools=&pools,.work=&work,.room_state=&room_state,.objects=global,.room_objects=local,.factory_serial=&serial,.initializer=&init};const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};gh_game_math_globals math={0};C(!gh_game_math_globals_from_elf(&math,elf,(size_t)en)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));baseline=gh_heap_used(heap);gh_game_init_state*hitstate=malloc(sizeof(*hitstate));C(hitstate);gh_game_init_state_initialize(hitstate);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(hitstate,&frontier)&&!gh_game_object_pool_reset_001fdea8(hitstate));gh_hitarea_shape_bindings shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE};uint8_t foreign_raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view foreign_actor;C(!gh_title_player_construct_00107e40(foreign_raw,sizeof(foreign_raw),&foreign_actor));gh_hitarea_object foreign_unit;int nonnull;C(!gh_hitarea_object_create_001fe218(hitstate,&foreign_actor,0,&foreign_unit,&nonnull,&frontier)&&nonnull);uint32_t zero[3]={0};int index;C(!gh_hitarea_add_sphere_001fdaf0(&foreign_unit,&shapes,foreign_raw+0x80,zero,0x3e800000,&index,&frontier)&&index==0);const uint8_t*foreign_node;gh_collision_pair_shape foreign_shape;C(!gh_hitarea_node_at(&foreign_unit,0,&foreign_node,&foreign_shape));gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);gh_collision_solid_unit*foreign_solid;gh_collision_native_sphere*foreign_solid_sphere;C(!gh_collision_solid_create_unit_001346f8(&solids,heap,&foreign_actor,5,0x3e4ccccd,&foreign_solid,&frontier)&&!gh_collision_solid_create_sphere_00134880(&solids,&foreign_actor,foreign_raw+0x80,zero,0x3f000000,&foreign_solid_sphere,&frontier));baseline=gh_heap_used(heap);gh_game_scene_tables tables={0};C(!gh_scene_actors_0012e670(&tables,&room));gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&tables,heap));gh_om_door_shared shared={0};C(!gh_om_door_shared_from_elf(&shared,elf,(size_t)en));
+int main(int argc,char**argv){C(argc==3);check_gold_queue();check_carry_entries();FILE*ef=fopen(argv[2],"rb");C(ef&&!fseek(ef,0,SEEK_END));long en=ftell(ef);C(en>0&&!fseek(ef,0,SEEK_SET));uint8_t*elf=malloc((size_t)en);C(elf&&fread(elf,1,(size_t)en,ef)==(size_t)en);fclose(ef);gh_disc*d;C(!gh_disc_open(argv[1],&d));check_r204_scenery(d,elf,(size_t)en);check_r201_static(d,elf,(size_t)en);check_r201_35a(d,elf,(size_t)en);check_r201_359(d,elf,(size_t)en);size_t rn,fn,f3n,f4n,f5n,f7n,fan,fen,f10n,f20n,f22n,f23n,f24n,f3fn,f46n,f54n,f5dn,f9n;uint8_t*raw=load(d,"st1/r100.dat",&rn),*file=load(d,"om/om00.dat",&fn);uint8_t*file3=load(d,"om/om03.dat",&f3n);uint8_t*file4=load(d,"om/om04.dat",&f4n);uint8_t*file5=load(d,"om/om05.dat",&f5n);uint8_t*file7=load(d,"om/om07.dat",&f7n);uint8_t*filea=load(d,"om/om0a.dat",&fan);uint8_t*filee=load(d,"om/om0e.dat",&fen);uint8_t*file10=load(d,"om/om10.dat",&f10n);uint8_t*file20=load(d,"om/om20.dat",&f20n);uint8_t*file22=load(d,"om/om22.dat",&f22n);uint8_t*file23=load(d,"om/om23.dat",&f23n);uint8_t*file24=load(d,"om/om24.dat",&f24n);uint8_t*file3f=load(d,"om/om3f.dat",&f3fn);uint8_t*file46=load(d,"om/om46.dat",&f46n);uint8_t*file54=load(d,"om/om54.dat",&f54n);uint8_t*file5d=load(d,"om/om5d.dat",&f5dn);uint8_t*file9=load(d,"om/om09.dat",&f9n);gh_bundle room;gh_bundle_entry oms;C(!gh_bundle_open(raw,rn,&room)&&!gh_bundle_find(&room,"OMS",0,&oms));gh_om_scene_placements placement={0};int original;C(gh_om_scene_bind_001c3cb8(&placement,&oms,&original)==GH_PLACE_UNSUPPORTED);gh_om_placement_record first;C(!gh_om_scene_record_at(&placement,0,&first)&&first.type==0x300&&first.bytes[0x2d]==0);gh_game_prepare prepare={0};uint8_t state=0;C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x100,&state));gh_room_state room_state;C(!gh_room_state_select_002bebc8(&prepare,0x100,0,&room_state));gh_heap*heap;gh_room_pools pools={0};C(!gh_heap_create(16*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&room,heap));size_t baseline=gh_heap_used(heap);gh_stage_slots gs={0},rs={0};gh_game_objects*global,*local;C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&local)&&!gh_stage_slots_reset(&gs,NULL)&&!gh_stage_slots_reset(&rs,NULL));int added;C(!gh_game_objects_add_pinned_001fece0(global,0x300,file,fn,&added)&&!gh_game_objects_set_file_extent(global,0x300,file,fn));C(!gh_game_objects_add_pinned_001fece0(global,0x303,file3,f3n,&added)&&!gh_game_objects_set_file_extent(global,0x303,file3,f3n));C(!gh_game_objects_add_pinned_001fece0(global,0x304,file4,f4n,&added)&&!gh_game_objects_set_file_extent(global,0x304,file4,f4n));C(!gh_game_objects_add_pinned_001fece0(global,0x305,file5,f5n,&added)&&!gh_game_objects_set_file_extent(global,0x305,file5,f5n));C(!gh_game_objects_add_pinned_001fece0(global,0x307,file7,f7n,&added)&&!gh_game_objects_set_file_extent(global,0x307,file7,f7n));C(!gh_game_objects_add_pinned_001fece0(global,0x30a,filea,fan,&added)&&!gh_game_objects_set_file_extent(global,0x30a,filea,fan));C(!gh_game_objects_add_pinned_001fece0(global,0x30e,filee,fen,&added)&&!gh_game_objects_set_file_extent(global,0x30e,filee,fen));C(!gh_game_objects_add_pinned_001fece0(global,0x310,file10,f10n,&added)&&!gh_game_objects_set_file_extent(global,0x310,file10,f10n));C(!gh_game_objects_add_pinned_001fece0(global,0x320,file20,f20n,&added)&&!gh_game_objects_set_file_extent(global,0x320,file20,f20n));C(!gh_game_objects_add_pinned_001fece0(global,0x322,file22,f22n,&added)&&!gh_game_objects_set_file_extent(global,0x322,file22,f22n));C(!gh_game_objects_add_pinned_001fece0(global,0x323,file23,f23n,&added)&&!gh_game_objects_set_file_extent(global,0x323,file23,f23n));C(!gh_game_objects_add_pinned_001fece0(global,0x324,file24,f24n,&added)&&!gh_game_objects_set_file_extent(global,0x324,file24,f24n));C(!gh_game_objects_add_pinned_001fece0(global,0x33f,file3f,f3fn,&added)&&!gh_game_objects_set_file_extent(global,0x33f,file3f,f3fn));C(!gh_game_objects_add_pinned_001fece0(global,0x346,file46,f46n,&added)&&!gh_game_objects_set_file_extent(global,0x346,file46,f46n));C(!gh_game_objects_add_pinned_001fece0(global,0x354,file54,f54n,&added)&&!gh_game_objects_set_file_extent(global,0x354,file54,f54n));C(!gh_game_objects_add_pinned_001fece0(global,0x35d,file5d,f5dn,&added)&&!gh_game_objects_set_file_extent(global,0x35d,file5d,f5dn));C(!gh_game_objects_add_pinned_001fece0(global,0x309,file9,f9n,&added)&&!gh_game_objects_set_file_extent(global,0x309,file9,f9n));gh_boot_work work={0};uint8_t serial=0;uint32_t fog=0x123456;gh_om_initializer_bindings init={.work=&work,.packet_heap=heap,.fog_rgb=&fog};gh_om_factory_bindings b={.pools=&pools,.work=&work,.room_state=&room_state,.objects=global,.room_objects=local,.factory_serial=&serial,.initializer=&init};const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};gh_game_math_globals math={0};C(!gh_game_math_globals_from_elf(&math,elf,(size_t)en)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));gh_collision_pairs pairs={0};C(!gh_collision_pairs_construct_002b8ae0(&pairs,heap)&&!gh_collision_pairs_initialize_002b8b50(&pairs));baseline=gh_heap_used(heap);gh_game_init_state*hitstate=malloc(sizeof(*hitstate));C(hitstate);gh_game_init_state_initialize(hitstate);uint32_t frontier;C(!gh_hitarea_objects_construct_001fde00(hitstate,&frontier)&&!gh_game_object_pool_reset_001fdea8(hitstate));gh_hitarea_shape_bindings shapes={&pairs,&math,GH_STATIC_BINARY32_REFERENCE};uint8_t foreign_raw[GH_TITLE_PLAYER_BYTES]={0};gh_title_player_view foreign_actor;C(!gh_title_player_construct_00107e40(foreign_raw,sizeof(foreign_raw),&foreign_actor));gh_hitarea_object foreign_unit;int nonnull;C(!gh_hitarea_object_create_001fe218(hitstate,&foreign_actor,0,&foreign_unit,&nonnull,&frontier)&&nonnull);uint32_t zero[3]={0};int index;C(!gh_hitarea_add_sphere_001fdaf0(&foreign_unit,&shapes,foreign_raw+0x80,zero,0x3e800000,&index,&frontier)&&index==0);const uint8_t*foreign_node;gh_collision_pair_shape foreign_shape;C(!gh_hitarea_node_at(&foreign_unit,0,&foreign_node,&foreign_shape));gh_game_collision_solids solids={0};gh_game_collision_solids_reset_00134690(&solids);gh_collision_solid_unit*foreign_solid;gh_collision_native_sphere*foreign_solid_sphere;C(!gh_collision_solid_create_unit_001346f8(&solids,heap,&foreign_actor,5,0x3e4ccccd,&foreign_solid,&frontier)&&!gh_collision_solid_create_sphere_00134880(&solids,&foreign_actor,foreign_raw+0x80,zero,0x3f000000,&foreign_solid_sphere,&frontier));baseline=gh_heap_used(heap);gh_game_scene_tables tables={0};C(!gh_scene_actors_0012e670(&tables,&room));gh_scene_dynamic_owner dynamic={0};C(!gh_scene_dynamic_bind(&dynamic,&tables,heap));gh_om_door_shared shared={0};C(!gh_om_door_shared_from_elf(&shared,elf,(size_t)en));
 
  _Alignas(16) uint8_t fragment308[0x920];
  memset(fragment308,0xa5,sizeof(fragment308));

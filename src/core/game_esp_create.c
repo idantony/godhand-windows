@@ -53,7 +53,7 @@ static int authored_actor_scale(const gh_esp_create_call *c,float scale)
     gh_effect_player_attachment_emitter_is_bound(&emitter)||
     gh_effect_enemy_light_emitter_is_bound(c->b.storage.effects,&emitter)||
     gh_effect_devil_emitter_is_bound(c->b.storage.effects,&emitter)||
-    (gh_effect_em03_emitter_is_bound(c->b.storage.effects,&emitter)||gh_effect_registered_object_emitter_is_bound(c->b.storage.effects,&emitter));
+    (gh_effect_registered_object_root_emitter_is_bound(c->b.storage.effects,&emitter)||gh_effect_em03_emitter_is_bound(c->b.storage.effects,&emitter)||gh_effect_registered_object_emitter_is_bound(c->b.storage.effects,&emitter));
 }
 static gh_effect_status initial_scale(gh_esp_create_call*c,uint8_t*p,const gh_effect_emitter_view *emitter){
  const uint8_t *r=emitter->record.bytes,*source=emitter->payload;
@@ -393,6 +393,11 @@ static gh_effect_status create_body(gh_esp_create_call*c,const gh_esp_create_bin
  if(c->stage==7){status=initial_direction(c,p,r,source);if(status)return status;c->stage=8;}
  if(c->stage==8){status=initial_colour(c,p,r,source);if(status)return status;c->stage=9;}
  if(c->stage==9){status=finish_source(c,p,r);if(status)return status;c->stage=10;}
+ if(view.type==0x26&&c->stage==10){
+  status=gh_effect_create_esp26_initialize_002f9d30(b->storage.effects,c->slot,c->serial);
+  if(status)return fail(c,0x2f9d30,status);
+  c->complete=1;c->stage=12;return GH_EFFECT_OK;
+ }
  if(view.type==0&&c->stage==10){
   /* Original 2FBEC8 has no body beyond returning 1. */
   if(w(p+0xf0)!=0x44fad0u)

@@ -231,10 +231,15 @@ static gh_effect_status body(gh_esp_update_call*c,const gh_esp_update_bindings*b
  gh_effect_esp_view v;if(gh_effect_create_esp_at(b->storage.effects,slot,&v)||v.serial!=serial||!v.initialized||v.globals!=b->globals||v.payload!=b->storage.esp+(size_t)slot*0x400||v.payload_size!=0x400||v.record.size!=0x2f0)return stop(c,0x2fbed0,GH_EFFECT_ARGUMENT);uint8_t*p=v.payload;const uint8_t*r=v.record.bytes;uint32_t vtable=v.type==0?0x44fad0u:v.type==3?GH_ESP03_VTABLE:v.type==4?GH_ESP04_VTABLE:v.type==5?0x44e640u:v.type==6?0x44e6d8u:v.type==7?0x44e770u:v.type==8?0x44e820u:v.type==9?0x44e8c8u:v.type==0x12?0x44eb70u:v.type==0x13?0x44ec68u:v.type==0x14?GH_ESP14_VTABLE:v.type==0x15?0x44ef08u:v.type==0x18?0x44f078u:v.type==0x1a?0x44f270u:v.type==0x1f?0x44f448u:v.type==0x20?0x44f4f8u:v.type==0x24?0x44f6d8u:0;
  if(v.type==1)vtable=0x44e090u;
  if(v.type==0x10)vtable=0x44eab8u;
+ if(v.type==0x26)vtable=0x44f880u;
  if(!vtable||w(p+0xf0)!=vtable)return stop(c,0x2fbed0,GH_EFFECT_UNSUPPORTED);
  /* 2F01B8 calls the base Move before three optional oscillations. */
  if(v.type==0x12&&(rf(p+0x2c8)!=0.0f||rf(p+0x2cc)!=0.0f||rf(p+0x2dc)!=0.0f))
     return stop(c,0x2f01b8,GH_EFFECT_UNSUPPORTED);
+ if(!c->identity&&v.type==0x26){
+  uint32_t pc=0;gh_effect_status anchored=gh_effect_create_esp26_anchor_002f9dc8(b->storage.effects,slot,serial,&pc);
+  if(anchored)return stop(c,pc?pc:0x2f9dc8,anchored);
+ }
  if(!c->identity){
   if(v.type==8){
    if(v.actor||v.selector||v.parent_emitter!=-1||!gh_effect_esp08_screen_row(v.record))

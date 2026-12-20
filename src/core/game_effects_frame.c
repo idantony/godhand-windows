@@ -451,6 +451,7 @@ static int esp_update_class(const gh_effect_esp_view *view)
  case 0x1a: return vtable==0x44f270;
  case 0x20: return vtable==0x44f4f8;
  case 0x24: return vtable==0x44f6d8;
+ case 0x26: return vtable==0x44f880; /* original2F9DC8 -> base2FBED0 */
  default: return 0;
  }
 }

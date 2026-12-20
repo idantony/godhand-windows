@@ -1395,12 +1395,12 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
          * 227's table entry at 44621C, return from 271410 without using 1860. */
         uint32_t dependency=word(p+0x564);
         /* Original table 4461E8 selects 2714A0 without allocating +1860. */
-        const int r200_021a=dependency==0x21a&&gh_enemy201_is_r200_entry(
-            &actor->entry->request,actor->entry->b.work->room);
+        const int stage2=gh_enemy_stage2_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room);
+        const int stage2_021a=dependency==0x21a&&stage2;
         /* 44621C/446220/446224 all select 2714A0: no spring allocation.
          * Keep the same canonical owner and original-zero +1860 checks. */
-        const int r200_elite=dependency>=0x227&&dependency<=0x229&&
-            gh_enemy_entry_model_is_r200(&actor->entry->initialize.model.model);
+        const int stage2_elite=dependency>=0x227&&dependency<=0x229&&stage2&&
+            gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
         /* 446200 and 446204 both jump to 2714A0. A registered 221
          * therefore runs 2714E8 with the factory-zero spring pointer. */
         const int street_child=!s->enemy&&dependency==0x221&&
@@ -1412,7 +1412,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const gh_actor_motion_status status=boss_spring_frame_002714e8(s,p);
             if(status)return status;
         }else if(actor->entry->object.view.initial_memory!=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO||
-            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!r200_021a&&!r200_elite&&!street_child)||
+            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!stage2_021a&&!stage2_elite&&!street_child)||
             word(p+0x1860))return stop(s,0x2714e8,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=18;
     }

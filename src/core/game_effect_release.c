@@ -20,6 +20,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
       (profile>>16)>=0x29&&(profile>>16)<=0x2b;
   const int em03_effect=kind==0&&(profile&0xffffu)==0xa8u;
   const int catapult=kind==0&&profile==0x00130000u;
+  const int om359=(kind==3&&profile==0x00030001u)||(kind==0xb&&profile==0x000b0001u);
   const int pressure=kind==5&&profile==0x00070058u;
   const int enemy_ambient=kind==4&&(profile==0x000b0058u||profile==0x000c0058u||profile==0x000e0058u);
   const int attached=(kind==7&&profile==0x00050058u)||kind==4||(kind==5&&profile==0x004e0000u)||(kind==3&&(profile==0x00040000u||profile==0x00210000u||profile==0x00250000u))||
@@ -43,6 +44,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
          gh_effect_devil_emitter_is_bound(b->effects,&view)||
          ((pressure||enemy_ambient)&&gh_effect_enemy_light_emitter_is_bound(b->effects,&view))||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
+         (om359&&(gh_effect_registered_object_emitter_is_bound(b->effects,&view)||gh_effect_registered_object_root_emitter_is_bound(b->effects,&view)))||
          (kind==0&&(gh_effect_em03_emitter_is_bound(b->effects,&view)||gh_effect_registered_object_emitter_is_bound(b->effects,&view)))||
          (attached&&(gh_effect_player_attachment_emitter_is_bound(&view)||
           gh_effect_player_heat_root_emitter_is_bound(&view))))))){
@@ -68,6 +70,7 @@ static gh_effect_status scan(const gh_effect_release_bindings*b,const gh_title_p
          gh_effect_devil_esp_is_bound(b->effects,&view)||
          ((pressure||enemy_ambient)&&gh_effect_enemy_light_esp_is_bound(b->effects,&view))||
          (catapult&&gh_effect_r200_catapult_part_is_bound(view.record,view.actor,view.selector))||
+         (om359&&gh_effect_registered_object_esp_is_bound(b->effects,&view))||
          (kind==0&&(gh_effect_em03_esp_is_bound(b->effects,&view)||gh_effect_registered_object_esp_is_bound(b->effects,&view)))||
          (em03_effect&&gh_effect_attack_esp_is_bound(b->effects,&view))||
          ((kind==0||boss_strike)&&
