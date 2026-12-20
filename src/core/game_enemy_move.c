@@ -14162,7 +14162,8 @@ static int wave_counter_entry(const gh_enemy202_move *s,const uint8_t *p,unsigne
         }
         const int street=(rank==3||rank==5)&&entry->b.work->room==0x101&&
             gh_enemy_em27_wave_counter_owner(&entry->initialize.model.model);
-        if((rank!=2&&!street)||entry->b.init->heat[0x10])return 0;
+        const int released=rank==3&&gh_enemy_em27_unarmed_exchange(s->enemy);
+        if((rank!=2&&!street&&!released)||entry->b.init->heat[0x10])return 0;
         return s->substate67_motion.active?gh_enemy_em27_triangle_take(s->enemy,p):
             gh_enemy_em27_counter_sample(s->enemy,p);
     }

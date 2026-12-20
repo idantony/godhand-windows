@@ -2696,11 +2696,93 @@ static int released_windup_counter(const gh_enemy_actor *enemy,const uint8_t *p,
 {
  const unsigned hp=half(p+0x54a),before=word(p+0x17ac);
  const unsigned action=word(p+0x2f4);
- return rank==2&&p[0x17bc]==2&&p[0x17bd]==2&&word(p+0x16d4)==0x08000400u&&
+ return (rank==2||rank==3)&&p[0x17bc]==2&&p[0x17bd]==2&&word(p+0x16d4)==0x08000400u&&
     word(p+0x17b4)==12&&hp&&before<=half(p+0x548)&&before==hp+(resumed?0:12)&&
     (resumed?action==0x01006900u:(action==0x11600u||action==0x14b00u))&&
     !word(player->bytes+0x5fc)&&gh_enemy_em27_triangle_take(enemy,p)&&
     released_windup_sample(enemy,p,resumed?0:action);
+}
+
+/* Fresh R102 TXE0 is already native EM27 before its first pickup.
+ * Its registered MD0 owner is distinct from a completed mode8 release. */
+static int fresh_r102_em27_owner(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ if(!registered_em27_contact_owner(enemy,p)||!enemy->entry.b.work||
+    enemy->entry.b.work->room!=0x102||word(p+0x16c4)||
+    !gh_enemy_entry_model_is_placed_em27(&enemy->entry.initialize.model.model)||
+    !gh_enemy_entry_has_exchange_item(&enemy->entry)||p[0x17b8]!=2||p[0x622])return 0;
+ const gh_enemy_timers *t=&enemy->timers;
+ return !t->held&&!t->room_weapon_factory&&!t->room_weapon_handle&&!t->room_weapon_stage&&
+    !t->room_weapon_drop_stage&&!word(p+0x6e4)&&!word(p+0x6e8)&&!word(p+0x6ec);
+}
+
+/* The turn can retain the low status bit into a 24DC38 recoil.
+ * Use the issued clip once the response has replaced the action. */
+static int r102_em27_idle_or_recoil(const gh_actor_motion *m,const uint8_t *p,int resumed)
+{
+ const unsigned behavior=word(p+0x16d0),status=word(p+0x16d4);
+ if(behavior==0x04000402u&&status==0x08000000u&&!half(p+0x3ac)&&
+    (resumed||word(p+0x2f4)==0x10000u))
+    return arena_motion_sample_flags(m,p,0x98,10,m->flags,0,0);
+ return (resumed||word(p+0x2f4)==0x10101u)&&
+    ((behavior==0x04000002u&&status==0x08000000u)||
+     (card_behavior(p,0x04200002u)&&(status&~1u)==0x08000000u))&&
+    front_recoil_pair_flags(m,p,0x2e0,half(p+0x3ac),m->flags);
+}
+
+static int r102_em27_unarmed_sample(const gh_enemy_actor *enemy,const uint8_t *p,enum card_sample_role role)
+{
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const unsigned action=word(p+0x2f4),flags=half(p+0x3ac),behavior=word(p+0x16d0),status=word(p+0x16d4);
+ const int incoming=role==CARD_INCOMING;
+ const int fresh=fresh_r102_em27_owner(enemy,p);
+ if((!fresh&&!gh_enemy_em27_unarmed_exchange(enemy))||enemy->entry.b.init->heat[0x10]||p[0x17c3]>1||
+    m->flags!=2u*p[0x17c3]||!owned_reaction_invocation(enemy)||
+    !(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !isfinite(number(p+0x17cc))||number(p+0x17cc)>0||p[0x17b8]!=2||p[0x622])return 0;
+ if(role==CARD_COUNTER)return (action==0x7000u||action==0x01006900u)&&
+    word(p+0x17b4)==12&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
+    word(p+0x17ac)<=half(p+0x548)&&r102_em27_idle_or_recoil(m,p,1);
+ if(!incoming&&(action!=0x101u||!half(p+0x54a)||word(p+0x17b4)!=12||
+    word(p+0x17ac)!=half(p+0x54a)+12u||word(p+0x17ac)>half(p+0x548)))return 0;
+ if((fresh||m->blend_frames==2)&&r102_em27_idle_or_recoil(m,p,!incoming))
+    return m->blend_frames==10||(word(p+0x17b4)==12&&half(p+0x54a)&&
+       word(p+0x17ac)==half(p+0x54a)+12u&&word(p+0x17ac)<=half(p+0x548));
+ /* 21ADA0/21ADA8 bind 6B8/6C0; 21FF4C/50 bind138/13C.
+  * Keep the actual column and sample: C0 and8C0 are both unamplified. */
+ if(behavior==0x04200002u&&status==0x08000400u){
+    if((!incoming||action==0x11500u)&&(flags==0xc0||flags==0x8c0))
+       return arena_motion_sample_pair(m,p,0x6b8,0x6c0,10,m->flags,6,flags);
+    if(fresh&&(!incoming||action==0x11600u)&&flags==0x8c0)
+       return arena_motion_sample_pair(m,p,0x138,0x13c,10,m->flags,8,flags);
+ }
+ if(!fresh)return 0;
+ /* 4359DC/435BDC select DC/E4, and2146BC passes blend5.
+  * Status bit1 belongs to this same issued turn until the next C1. */
+ if(behavior==0x04200002u&&status==0x08000001u&&!flags&&
+    (!incoming||action==0x01000800u||action==0x01010800u))
+    return arena_motion_sample_flags(m,p,0xdc,5,m->flags,0,0)||
+       arena_motion_sample_flags(m,p,0xe4,5,m->flags,0,0);
+ return 0;
+}
+
+int gh_enemy_em27_pre_pickup_reply(const gh_enemy_actor *enemy,const uint8_t *p)
+{
+ if(!enemy||!p||!enemy->entry.b.init||enemy->entry.object.view.size<=0x17d0)return 0;
+ return fresh_r102_em27_owner(enemy,p)&&r102_em27_unarmed_sample(enemy,p,CARD_COUNTER);
+}
+
+/* 20D348 commits the 69 counter before the 7C callback. The refund
+ * replaces both the old action and its preceding HP debit. */
+static int r102_unarmed_counter(const gh_enemy_actor *enemy,const uint8_t *p,
+ const gh_title_player_view *player,int resumed)
+{
+ if(!player||!player->bytes||player->size<0x600||word(player->bytes+0x5fc)||
+    !gh_enemy_em27_triangle_take(enemy,p))return 0;
+ if(resumed)return word(p+0x2f4)==0x01006900u&&r102_em27_unarmed_sample(enemy,p,CARD_COUNTER);
+ return (fresh_r102_em27_owner(enemy,p)||gh_enemy_em27_unarmed_exchange(enemy))&&
+    word(p+0x17b4)==12&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+12u&&
+    word(p+0x17ac)<=half(p+0x548)&&r102_em27_idle_or_recoil(&enemy->motion.motion,p,0);
 }
 
 static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uint8_t *p,enum card_sample_role role)
@@ -2717,6 +2799,8 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
  }
  if(enemy->entry.b.init&&enemy->entry.b.init->heat[0x10]&&gh_enemy_entry_model_is_r103_balcony(m->b.model))
     return role!=CARD_COUNTER&&balcony_heat_kick_sample(enemy,p,post);
+ if(r102_em27_unarmed_sample(enemy,p,role))return 1;
+ if(fresh_r102_em27_owner(enemy,p))return 0;
  const int unarmed=gh_enemy_em27_unarmed_exchange(enemy)&&!enemy->entry.b.init->heat[0x10]&&
     (word(p+0x16d4)&~0x400u)==0x08000000u&&p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&
     isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0;
@@ -2754,6 +2838,8 @@ static int registered_card_triangle_sample(const gh_enemy_actor *enemy,const uin
     if((post||action==0x11600u||action==0x14b00u)&&
        word(p+0x16d4)==(role==CARD_COUNTER?0x08000000u:0x08000400u)&&
        released_windup_sample(enemy,p,post?0:action))return 1;
+    if(role==CARD_COUNTER&&(flags==0xc0||flags==0x8c0)&&word(p+0x16d4)==0x08000000u&&
+       card_behavior(p,0x04200002u)&&arena_motion_sample_pair(m,p,0x6b8,0x6c0,10,m->flags,6,flags))return 1;
     if(flags==0x840||flags==0x9c0||flags==0x940||flags==0xc0){
        const int critical=!!(flags&0x100u);
        const unsigned attack=flags==0x9c0?0x11600:0x11500;
@@ -9343,7 +9429,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         const gh_actor_motion *m=&enemy->motion.motion;
         if((rank!=2&&rank!=3)||call->reacted||p[0x17bc]!=2||p[0x17bd]!=2||
            (!room363_ordinary_strike(enemy,p,body,player,1)&&
-            (source!=player||!released_windup_counter(enemy,p,player,rank,1)))||
+            (source!=player||(!released_windup_counter(enemy,p,player,rank,1)&&
+             !r102_unarmed_counter(enemy,p,player,1))))||
            (pending->model&&(pending->model!=m->b.model||pending->actor!=owner||
             pending->bank||pending->program!=0x7c)))return stop(frontier,0x274238);
         goto counter_cue;
@@ -9870,7 +9957,10 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         !(word(p+0x16d0)&0x80e020u)&&!(word(p+0x16d4)&0x180040u)&&
         (word(p+0x2f4)==0x00010700u||word(p+0x2f4)==0x00010101u);
     /* 20A5DC refreshes the ledger between entry and the actual debit. */
-    const int released_kick=triangle&&dependency==0x227&&rank==2&&!body->state->heat[0x10]&&
+    /* 20B65C adds the rank3 draw on this same issued358/368 get-up.
+     * A positive stun timer is tested after both draws, not at admission. */
+    const int released_kick=triangle&&dependency==0x227&&
+        (rank==2||(rank==3&&exchanged_grounded_rise(enemy,p,0x10d01)))&&!body->state->heat[0x10]&&
         (word(p+0x16d4)&~1u)==0x08000000&&word(p+0x17b4)==12&&p[0x17b8]==2&&
         gh_enemy_em27_unarmed_exchange(enemy)&&gh_enemy_em27_triangle_take(enemy,p)&&
         word(p+0x17ac)<=half(p+0x548)&&(word(p+0x17ac)==half(p+0x54a)+12u||
@@ -9922,7 +10012,11 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
         gh_enemy_em27_unarmed_exchange(enemy)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
         gh_enemy_em27_triangle_take(enemy,p)&&owned_reaction_invocation(enemy)&&
         md0_attack_sample(&enemy->motion.motion,p,0x11600,0,0x8c0);
-    const int card_triangle=released_finish||released_fall_kick||(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
+    const int street_unarmed_take=triangle&&dependency==0x227&&(rank==2||rank==3)&&
+        gh_enemy_em27_triangle_take(enemy,p)&&(r102_em27_unarmed_sample(enemy,p,CARD_INCOMING)||
+         (rank==3&&word(p+0x16d4)==0x08000400u&&
+          (word(p+0x2f4)==0x14b00u||word(p+0x2f4)==0x11600u)&&released_windup_sample(enemy,p,word(p+0x2f4))));
+    const int card_triangle=street_unarmed_take||released_finish||released_fall_kick||(east_exchange&&triangle)||exchange_rise||street_stun||(triangle&&
         (rank==2||(rank==3&&(word(p+0x2f4)==0x31600||word(p+0x2f4)==0x71600||
          word(p+0x2f4)==0x10500||word(p+0x2f4)==0x14700||word(p+0x2f4)==0x51600||word(p+0x2f4)==0x10701||word(p+0x2f4)==0x10d01||
          word(p+0x2f4)==0x10101)))&&attached_exchange_kick(enemy,p))||(triangle&&dependency==0x227&&
@@ -11334,6 +11428,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
                         0x2e0,kick_flags,enemy->motion.motion.flags);
                 const int balcony_counter=balcony_strike&&balcony_counter_source(enemy,player,effect,kick_flags);
                 const int em27_counter=east_exchange||room_swing||
+                    (street_unarmed_take&&source==player&&r102_unarmed_counter(enemy,p,player,0))||
                     (card_triangle&&(attached_exchange_kick(enemy,p)||released_windup_counter(enemy,p,player,rank,0)))||
                     r105_square||recoil_kick||(interrupted_kick&&kick_power==12)||
                     balcony_counter||key_carrier||(em27_punch&&enemy->entry.b.work->room==0x101);

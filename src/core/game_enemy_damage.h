@@ -75,6 +75,7 @@ int gh_enemy_transform_takeoff_hit(const gh_actor_model *);
 /* 26AB20 attachment, 21FD50 C1 and published Give12 are separate lifetimes. */
 int gh_enemy_room363_attached(const gh_enemy_actor *);
 int gh_enemy_em27_unarmed_exchange(const gh_enemy_actor *);
+int gh_enemy_em27_pre_pickup_reply(const gh_enemy_actor *,const uint8_t *);
 int gh_enemy_twin_radial_post(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em27_airborne_turn_post(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_wave4_grenade_post(const gh_enemy_actor *);
