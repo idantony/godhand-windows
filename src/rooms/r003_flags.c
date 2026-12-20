@@ -1,5 +1,7 @@
 #include "r003_flags.h"
 #include "r100_scripts.h"
+#include "../core/id_layout_rotation.h"
+#include "../core/game_om_frame.h"
 #include "../core/game_actor_matrix.h"
 #include "../core/game_om041c.h"
 #include "../core/game_scene_at_geometry.h"
@@ -153,4 +155,63 @@ gh_r003_status gh_r003_move_flags_000003d8(gh_r003_event *room,const gh_om_facto
     if(!room||!room->initialized)return GH_R003_ARGUMENT;
     return gh_room_move_flag_wind(room->bindings.play.work,room->work.pointer,
         factory,mt,random,other_view,other_context,0x3d8,frontier);
+}
+
+static uint32_t r203_word(const uint8_t*p){uint32_t v;memcpy(&v,p,4);return v;}
+/* Original R203 REL620, called by Move268. Four scalar words are the
+ * room Init1A8 allocation: timer,phase,speed,amplitude (only first8 initialized). */
+gh_r003_status gh_r203_move_flag_wind_00000620(gh_boot_work *work,void *wind_words,
+ const gh_om_factory *factory,gh_game_mt *mt,gh_r100_om_scalar_view other_view,
+ void *other_context,uint32_t *frontier)
+{
+ if(!frontier)return GH_R003_ARGUMENT;*frontier=0x620;
+ if(!work||work->room!=0x203||!wind_words||!factory||!factory->bound||
+    factory->bindings.work!=work||!mt)return GH_R003_ARGUMENT;
+ flag_lookup lookup={.factory=factory,.other_view=other_view,.other_context=other_context};
+ gh_r100_om_view found={0};
+ if(gh_r100_find_om_0014fd98(factory->bindings.pools,object_view,&lookup,"flag_01",&found,frontier))return GH_R003_CALLEE;
+ if(!found.identity){*frontier=0;return GH_R003_OK;} /* Original6A4: no timer/MT change. */
+ const gh_om_object*o=lookup.matched_owner;
+ if(!o||found.identity!=o||o->runtime_created||o->source.type!=0x40c||o->stage!=7||!o->initialization||
+    o->view.size!=GH_OM40C_BYTES||o->view.bytes[0x2fe]!=0x0c||o->view.bytes[0x2ff]!=4||o->view.original_vtable214!=0x420ca0||
+    r203_word(o->view.bytes+0x214)!=0x420ca0||!o->resource_manager||
+    gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent)){
+  *frontier=0x2ae218;return GH_R003_UNSUPPORTED;
+ }
+ gh_om041c_state*flag=(gh_om041c_state*)o->initialization;
+ if(!flag->initialized||flag->common.object!=o||gh_om_registered_model_owner(&flag->common.model,NULL)!=o){*frontier=0x2ae218;return GH_R003_ARGUMENT;}
+ float state[4];memcpy(state,wind_words,sizeof(state));
+ if((r203_word((const uint8_t*)state)&0x7f800000u)==0x7f800000u)return GH_R003_UNSUPPORTED;
+ fenv_t saved;if(fegetenv(&saved)||fesetround(FE_TOWARDZERO))return GH_R003_UNSUPPORTED;
+ uint32_t pc=0;
+ if(state[0]>0){
+  /* Original854 subtracts binary32(1/30), not canonicalRate or a Move count. */
+  state[0]=add(state[0],-0x1.111112p-5f);
+  if(state[0]<=0){
+   state[1]=0;
+   if(!random_range(mt,0.003f,0.01f,state+2)||!random_range(mt,0.1f,0.32f,state+3))pc=0x31d050;
+  }
+ }else{
+  if(!isfinite(state[1])||state[1]<0||state[1]>1||!isfinite(state[2])||state[2]<0.003f||state[2]>0.01f||
+     !isfinite(state[3])||state[3]<0.1f||state[3]>0.32f){pc=0x620;goto finish;}
+  float local[3]={add(mul(state[1],6.0f),-3.0f),2.5f,-0.2f};
+  float angles[3],rotation[16],center[4],direction[4];uint32_t at=0;
+  memcpy(angles,o->view.bytes+0x100,12);const float forward[3]={0,0,1};
+  if(gh_actor_matrix_rotation_00147728(angles,0,rotation,GH_STATIC_BINARY32_REFERENCE,&at)||
+     gh_scene_at_apply_world_001508d8(rotation,local,center)||
+     gh_scene_at_apply_world_001508d8(rotation,forward,direction)){pc=at?at:0x150830;goto finish;}
+  if(fesetround(FE_TONEAREST)){pc=0x150830;goto finish;}
+  for(unsigned i=0;i<3;++i){float position;memcpy(&position,o->view.alias_f0+4*i,4);center[i]=add(center[i],position);}
+  if(fesetround(FE_TOWARDZERO)){pc=0x150830;goto finish;}
+  float cosine;const float theta=add(mul(state[1],0x1.921fb6p+2f),-0x1.921fb6p+1f);
+  if(gh_id_cos_reference_001f7fb8(theta,&cosine)){pc=0x1f7fb8;goto finish;}
+  float strength=mul(state[3],cosine);if(strength<0)strength=0;
+  if(gh_om041c_add_wind_002ae218(flag,center,direction,1.7f,strength)){pc=flag->frontier?flag->frontier:0x2ae218;goto finish;}
+  state[1]=add(state[1],state[2]);
+  if(state[1]>=1&&!random_range(mt,1.0f,6.0f,state))pc=0x31d050;
+ }
+finish:
+ if(fesetenv(&saved)&&!pc)pc=0x620;
+ if(!pc)memcpy(wind_words,state,sizeof(state));
+ *frontier=pc;return pc?GH_R003_UNSUPPORTED:GH_R003_OK;
 }

@@ -5,6 +5,8 @@
 #include "game_om300_retire.h"
 #include "game_object_live_trans.h"
 #include "game_om041c.h"
+#include "r003_flags.h"
+#include "id_layout_rotation.h"
 #include "game_om35d.h"
 #include "game_om35a.h"
 #include "game_om35ef.h"
@@ -835,6 +837,62 @@ static void check_r205_40f(gh_disc*disc,const uint8_t*elf,size_t elf_size)
 #include "game_om3b5.h"
 #include "r205_3b5_fixture.inc"
 /* Actual R203 OMS0 flag_01,40C:35 point cloth, not static40F. */
+static void check_r203_room_wind(gh_om_factory*factory,gh_om_object*o,gh_boot_work*work)
+{
+ gh_om041c_state*flag=(gh_om041c_state*)o->initialization;uint8_t initial[35*0x50];memcpy(initial,o->view.bytes+0x600,sizeof(initial));
+ gh_game_mt mt,expected;gh_game_mt_seed_0030f2b0(&mt,5489);expected=mt;
+ float state[4]={1,0,0,0};uint32_t pc=1;
+ /* Missing named flag returns before reading countdown or drawing RNG. */
+ o->view.bytes[0x538]^=1;float untouched[4];memcpy(untouched,state,sizeof(state));
+ C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc&&!memcmp(state,untouched,sizeof(state))&&!memcmp(&mt,&expected,sizeof(mt)));o->view.bytes[0x538]^=1;
+ for(unsigned bad=0;bad<5;++bad){
+  if(bad==0)o->source.type=0x40f;if(bad==1)o->view.bytes[0x214]^=1;if(bad==2)o->resource.source.generation++;if(bad==3)o->initialization->model.native_identity=NULL;if(bad==4)o->view.bytes[0x2fe]^=1;
+  C(gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)!=GH_R003_OK&&!memcmp(state,untouched,sizeof(state))&&!memcmp(&mt,&expected,sizeof(mt))&&!memcmp(initial,o->view.bytes+0x600,sizeof(initial)));
+  if(bad==0)o->source.type=0x40c;if(bad==1)o->view.bytes[0x214]^=1;if(bad==2)o->resource.source.generation--;if(bad==3)o->initialization->model.native_identity=&o->initialization->model;if(bad==4)o->view.bytes[0x2fe]^=1;
+ }
+ /* Original Init only writes timer1/phase0: speed/amplitude are ignored while waiting. */
+ const uint32_t poison[4]={0x3f800000,0,0x7fc00000,0x7fc00001};memcpy(state,poison,sizeof(state));
+ const int saved_round=fegetround();C(!fesetround(FE_TOWARDZERO));volatile float countdown=1.0f-0x1.111112p-5f;
+ C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc&&state[0]==countdown&&!memcmp(state+1,poison+1,12)&&!memcmp(&mt,&expected,sizeof(mt)));
+ /* Expiry initializes two scalars, performs no wind, and consumes exactly two MT words. */
+ state[0]=0x1.111112p-5f;uint32_t draw;C(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_game_mt_next_0030f348(&expected,&draw));
+ C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc&&!state[0]&&!state[1]&&state[2]>=.003f&&state[2]<=.01f&&state[3]>=.1f&&state[3]<=.32f&&!memcmp(&mt,&expected,sizeof(mt))&&!memcmp(initial,o->view.bytes+0x600,sizeof(initial)));
+ /* Negative cosine is clamped before the shared wind leaf, with no extra RNG. */
+ C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc&&state[1]==state[2]&&!memcmp(&mt,&expected,sizeof(mt))&&!memcmp(initial,o->view.bytes+0x600,sizeof(initial)));
+ const int rounds[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};
+ for(unsigned mode=0;mode<4;++mode){
+  memcpy(o->view.bytes+0x600,initial,sizeof(initial));float center[3],direction[3]={0,0,1};memcpy(center,o->view.alias_f0,12);
+  C(!fesetround(FE_TONEAREST));center[1]+=2.5f;center[2]+=-.2f;
+  float cosine;C(!gh_id_cos_reference_001f7fb8(0,&cosine));C(!fesetround(FE_TOWARDZERO));volatile float strength=.2f*cosine;
+  C(!gh_om041c_add_wind_002ae218(flag,center,direction,1.7f,strength));uint8_t expected_points[sizeof(initial)];memcpy(expected_points,o->view.bytes+0x600,sizeof(initial));
+  unsigned affected=0;for(unsigned i=0;i<35;++i)if(memcmp(initial+i*0x50+0x10,expected_points+i*0x50+0x10,12))++affected;C(affected>0);
+  memcpy(o->view.bytes+0x600,initial,sizeof(initial));state[0]=0;state[1]=.5f;state[2]=.003f;state[3]=.2f;
+  C(!fesetround(rounds[mode])&&!feclearexcept(FE_ALL_EXCEPT)&&!feraiseexcept(FE_INVALID));int exceptions=fetestexcept(FE_ALL_EXCEPT);
+  C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc&&fegetround()==rounds[mode]&&fetestexcept(FE_ALL_EXCEPT)==exceptions&&!memcmp(expected_points,o->view.bytes+0x600,sizeof(initial))&&!memcmp(&mt,&expected,sizeof(mt)));
+ }
+ /* A real native SetEuler rotates both the cloth and source wind geometry.
+  * Yaw pi/2 sends +Z to +X, and local -.2Z to -.2X. */
+ float authored_angles[3];memcpy(authored_angles,o->view.bytes+0x100,12);const float quarter_turn[3]={0,0x1.921fb6p+0f,0};
+ C(!gh_om40c_set_euler_00171a70(flag,quarter_turn));uint8_t rotated_initial[sizeof(initial)];memcpy(rotated_initial,o->view.bytes+0x600,sizeof(initial));
+ float rotated_center[3],rotated_direction[3]={1,0,0};memcpy(rotated_center,o->view.alias_f0,12);C(!fesetround(FE_TONEAREST));rotated_center[0]+=-.2f;rotated_center[1]+=2.5f;
+ float rotated_cosine;C(!gh_id_cos_reference_001f7fb8(0,&rotated_cosine));C(!fesetround(FE_TOWARDZERO));volatile float rotated_strength=.2f*rotated_cosine;
+ C(!gh_om041c_add_wind_002ae218(flag,rotated_center,rotated_direction,1.7f,rotated_strength));uint8_t rotated_expected[sizeof(initial)];memcpy(rotated_expected,o->view.bytes+0x600,sizeof(initial));
+ unsigned rotated_affected=0;for(unsigned i=0;i<35;++i)if(memcmp(rotated_initial+i*0x50+0x10,rotated_expected+i*0x50+0x10,12))++rotated_affected;C(rotated_affected>0);
+ memcpy(o->view.bytes+0x600,rotated_initial,sizeof(initial));state[0]=0;state[1]=.5f;state[2]=.003f;state[3]=.2f;
+ C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc&&!memcmp(rotated_expected,o->view.bytes+0x600,sizeof(initial))&&!memcmp(&mt,&expected,sizeof(mt)));
+ C(!gh_om40c_set_euler_00171a70(flag,authored_angles));
+ /* Completed pulse draws exactly one wait duration [1,6], then only subtracts1/30. */
+ memcpy(o->view.bytes+0x600,initial,sizeof(initial));state[0]=0;state[1]=1;state[2]=.003f;state[3]=.2f;
+ C(!gh_game_mt_next_0030f348(&expected,&draw));C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc&&state[0]>=1&&state[0]<=6&&state[1]>1&&!memcmp(&mt,&expected,sizeof(mt)));
+ float waiting=state[0];C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc&&state[0]<waiting&&!memcmp(&mt,&expected,sizeof(mt)));
+ /* Full natural cycle from actual Init scalars, independent RNG-count receipt. */
+ gh_game_mt_seed_0030f2b0(&mt,5489);expected=mt;state[0]=1;state[1]=0;state[2]=state[3]=0;unsigned starts=0,ends=0;
+ for(unsigned tick=0;tick<1200;++tick){const float old=state[0];C(!gh_r203_move_flag_wind_00000620(work,state,factory,&mt,NULL,NULL,&pc)&&!pc);if(old>0&&state[0]<=0)++starts;else if(old<=0&&state[0]>0)++ends;}
+ C(starts>=2&&ends>=1);for(unsigned i=0;i<2*starts+ends;++i)C(!gh_game_mt_next_0030f348(&expected,&draw));C(!memcmp(&mt,&expected,sizeof(mt)));
+ memcpy(o->view.bytes+0x600,initial,sizeof(initial));C(!fesetround(saved_round));
+ puts("PASS real R203 flag_01 REL620 wind: timer/2+1 globalMT,1200 natural ticks,exact shared-cloth forces,4FEnv preservation,missing flag/5owner negatives; no auxRNG");
+}
+
 static void check_r203_40c(gh_disc*disc,const uint8_t*elf,size_t elf_size)
 {
  size_t rn,fn;uint8_t*raw=load(disc,"st2/r203.dat",&rn),*file=load(disc,"ol/ol0c.dat",&fn);
@@ -875,6 +933,7 @@ static void check_r203_40c(gh_disc*disc,const uint8_t*elf,size_t elf_size)
   C(gh_om_frame_move(&denied,&factory,&bad,&work,GH_STATIC_BINARY32_REFERENCE,&pc)!=GH_OBJSTEP_OK&&!denied.phase);
   if(n==2)o->view.bytes[0x214]^=1;if(n==3)o->resource.source.generation--;if(n==4)m->native_identity=m;if(n==5)o->view.bytes[0x2fe]^=1;C(!memcmp(before,o->view.bytes,sizeof(before)));
  }
+ check_r203_room_wind(&factory,o,&work);
  C(m->part_count==35&&w(o->view.bytes+0x1ae0)==4&&w(o->view.bytes+0x1ae4)==6&&w(o->view.bytes+0x1ae8)==106);
  float total_mass=0;for(unsigned i=0;i<35;i++){float mass;const uint8_t*p=o->view.bytes+0x600+i*0x50;memcpy(&mass,p+0x40,4);total_mass+=mass;C(isfinite(mass)&&mass>0&&w(p+0xc)==0x3f800000);}
  C(fabsf(total_mass-5)<.00001f);

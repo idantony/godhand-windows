@@ -81,6 +81,8 @@ int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 int gh_event_actor_ev2a_prop(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_authored_03_09_10(int32_t,size_t,uint16_t,uint8_t);
 int gh_event_actor_el05_jacket(int32_t,size_t);
+int gh_event_actor_authored_source_kind(int32_t,size_t,uint16_t,uint8_t);
+int gh_event_actor_authored_accessory(const gh_event_actor_create_request *);
 
 /* After the actual Env allocation, run REL+0AC0, +0BA8 and +0D20.
  * Success here means the original create task was registered. Its first

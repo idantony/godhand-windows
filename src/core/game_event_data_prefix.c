@@ -294,6 +294,27 @@ gh_game_event_status gh_event_data_bind_tail_00297880(
     return GH_EVENT_OK;
 }
 
+gh_game_event_status gh_event_sequence_absent(const gh_event_data_prefix *p, unsigned index)
+{
+    gh_event_sequence_view seq;
+    gh_game_event_status status = gh_event_sequence_at(p, index, &seq);
+    if (status) return status;
+    for (size_t i = 0; i < sizeof(tail_bindings) / sizeof(*tail_bindings); ++i) {
+        const sequence_binding *b = &tail_bindings[i];
+        if (b->component != index) continue; /* Effect sequence precedes its bank. */
+        gh_event_component_view view;
+        if (!span(p->bytes, b->header_word, 4) ||
+            gh_event_component_at((gh_event_components *)p->components, index, &view) ||
+            !view.bytes || view.size < 0x18 || view.original_offset != b->component_offset)
+            return GH_EVENT_ARGUMENT;
+        if (word(p->data + b->header_word) || seq.records || seq.resource_offset ||
+            seq.bytes || seq.stride || seq.count || word(view.bytes+0x10) || word(view.bytes+0x14))
+            return GH_EVENT_UNSUPPORTED;
+        return GH_EVENT_OK;
+    }
+    return GH_EVENT_ARGUMENT;
+}
+
 gh_game_event_status gh_event_sequence_at(const gh_event_data_prefix *p, unsigned component,
                                         gh_event_sequence_view *out) {
     if (!current(p) || !out || component >= GH_EVENT_COMPONENT_COUNT) return GH_EVENT_ARGUMENT;

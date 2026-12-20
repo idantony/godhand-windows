@@ -70,6 +70,8 @@ gh_game_event_status gh_event_data_bind_tail_00297880(
     gh_event_data_prefix *, gh_event_components *, gh_event_effect_data_register,
     void *context, uint32_t *frontier);
 /* Index is the canonical component index from gh_event_component_at. */
+/* Validates the original offset, bound sequence, and component cursors. */
+gh_game_event_status gh_event_sequence_absent(const gh_event_data_prefix *, unsigned component);
 gh_game_event_status gh_event_sequence_at(const gh_event_data_prefix *, unsigned component,
                                         gh_event_sequence_view *);
 

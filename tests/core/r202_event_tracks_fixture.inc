@@ -3,6 +3,7 @@
 #include "game_event_env_frame.h"
 #include "game_event_play_env.h"
 #include "game_stage.h"
+#include "game_event_effect_play.h"
 
 static uint32_t authored_track_word(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
 static unsigned authored_track_half(const uint8_t *p){return p[0]|(unsigned)p[1]<<8;}
@@ -126,6 +127,40 @@ static void check_03_09_10_event_tracks(gh_disc *disc,const uint8_t *elf,size_t 
    * fixture: end cleanup must stay closed, independently of the event ID. */
   CHECK(!gh_event_scr_layer_quit_00008af0(&data,&pools,&meshes,&pc,&relative));
   CHECK(!gh_event_scr_light_quit_00009728(&cinematic,&config,&parts,&pc,&relative));
+  CHECK(!gh_event_sequence_absent(&data,8)&&!gh_event_sequence_absent(&data,13));
+  CHECK(!gh_event_fade_init_00006c70(&link.components,&data,&pc));
+  data.sequences[13].resource_offset=0x100;
+  CHECK(gh_event_sequence_absent(&data,13)==GH_EVENT_UNSUPPORTED);
+  data.sequences[13].resource_offset=0;
+  CHECK(!gh_event_fade_move_00006ca0(&link.components,&data,&fade,&display,&work,&pc,&relative));
+  if(variant){
+   gh_event_effect_play play={0};
+   CHECK(data.sequences[4].count==2);
+   uint8_t *second=(uint8_t*)data.sequences[4].records+0x2c;
+   second[0x20]^=1;
+   CHECK(gh_event_effect_init_00005000(&play,&data,&config,&work,effects,&pc)==GH_EVENT_UNSUPPORTED);
+   second[0x20]^=1;
+   CHECK(!gh_event_effect_init_00005000(&play,&data,&config,&work,effects,&pc));
+   /* Isolate the sequence clock from the independent cut-start sweep.
+    * Stop at the missing parent, then retry without recreating row zero. */
+   gh_event_component_view camera;
+   CHECK(!gh_event_component_at(&link.components,1,&camera));
+   put_word(camera.bytes+4,(unsigned)second[3]<<16);
+   put_word(camera.bytes+8,0);put_word(camera.bytes+0x0c,0);
+   put_word(env.bytes+0x10,second[3]);put_word(env.bytes+0x14,0x3f800000);
+   put_word(env.bytes+0x28,1);
+   gh_game_mt rng;gh_game_mt_seed_0030f2b0(&rng,123);
+   gh_effect_create_bindings producer={.work=&work,.random=&rng,
+     .storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emitters,.emitter_bytes=0x26060}};
+   CHECK(gh_event_effect_move_00005050(&play,&producer,&pc,&relative)==GH_EVENT_UNSUPPORTED);
+   CHECK(play.stage==4&&play.sequence_index==1&&play.due_mask==(variant==2?3:2)&&pc==0x306528);
+   CHECK(variant!=2||play.create.complete);
+   const gh_game_mt before=rng;
+   const unsigned serial=play.create.row;
+   CHECK(gh_event_effect_move_00005050(&play,&producer,&pc,&relative)==GH_EVENT_UNSUPPORTED);
+   CHECK(play.stage==4&&play.sequence_index==1&&play.create.row==serial&&!memcmp(&before,&rng,sizeof(rng)));
+   gh_effect_create_forget_on_owner_destroy(effects);
+  }
   CHECK(!gh_event_timing_abort(&timing)&&!gh_scene_meshes_release_prefix(&meshes));gh_stage_textures_destroy(textures);
   CHECK(!gh_game_room_pools_release(&pools)&&!gh_game_world_light_release_presets(world));
   CHECK(!gh_game_event_resource_abort(&resource)&&!gh_game_event_module_abort(&module)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));

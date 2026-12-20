@@ -19,7 +19,7 @@ typedef struct {
     const uint8_t *esp, *emitters;
     uint32_t cut;
     unsigned next_esp;
-    uint8_t stage;
+    uint8_t stage, sequence_index, due_mask;
 } gh_event_effect_play;
 
 /* The bound sequence is genuinely absent in EV01. Cut-start effects still

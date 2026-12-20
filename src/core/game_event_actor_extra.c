@@ -619,7 +619,8 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
     if (request->data && request->data->components &&
         (request->data->components->event_no == 4 ||
          (request->info && gh_event_actor_ev07_shared_source_kind(request->data->components->event_no,
-            request->actor_index,request->source_kind,request->info[4])))) {
+            request->actor_index,request->source_kind,request->info[4]))||
+         (request->info&&gh_event_actor_authored_source_kind(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4])))) {
         switch (request->source_kind) {
         case 0x610:
             return extra_el10(s, request, handle, original_success, frontier);
@@ -660,11 +661,11 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
     const int ev2c_prop=request->data&&request->data->components&&request->info&&
         gh_event_actor_ev2c_prop(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
     const int authored=request->data&&request->data->components&&request->info&&
-        gh_event_actor_authored_03_09_10(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
+        gh_event_actor_authored_source_kind(request->data->components->event_no,request->actor_index,request->source_kind,request->info[4]);
     if(authored){
         if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
         if(request->source_kind==0x611||request->source_kind==0x612)return attach_el_pair(s,request,handle,original_success,frontier);
-        if(request->source_kind==0x668||request->source_kind==0x656||request->source_kind==0x63b||request->source_kind==0x460)
+        if(request->source_kind==0x668||request->source_kind==0x656||request->source_kind==0x63b||request->source_kind==0x460||request->source_kind==0x674||request->source_kind==0x657)
             return extra_standalone(s,request,handle,original_success,frontier);
     }
     const int ev2a_prop=request->data&&request->data->components&&request->info&&

@@ -747,9 +747,10 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
 
 #include "r203_ev2a_fixture.inc"
 #include "r202_authored_actors_fixture.inc"
+#include "r002_authored_actors_fixture.inc"
 
 int main(int argc, char **argv) {
-    CHECK(argc == 2 || (argc == 3 && (!strcmp(argv[2], "--ev02")||!strcmp(argv[2],"--events"))));
+    CHECK(argc == 2 || (argc == 3 && (!strcmp(argv[2], "--ev02")||!strcmp(argv[2],"--events")||!strcmp(argv[2],"--events11"))));
     const int ev02 = argc == 3&&!strcmp(argv[2],"--ev02");
     gh_disc *disc = NULL;
     CHECK(gh_disc_open(argv[1], &disc) == GH_DISC_OK);
@@ -757,6 +758,7 @@ int main(int argc, char **argv) {
     uint8_t *elf = malloc(elf_bytes);
     CHECK(elf && gh_disc_read_boot_elf(disc, 0, elf, elf_bytes) == GH_DISC_OK);
     if(argc==3&&!strcmp(argv[2],"--events")){check_03_09_10_rosters(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
+    if(argc==3&&!strcmp(argv[2],"--events11")){check_11_12_rosters(disc,elf,elf_bytes);free(elf);gh_disc_close(disc);return 0;}
     gh_game_event event = {0};
     CHECK(gh_game_event_from_elf(&event, elf, elf_bytes) == GH_EVENT_OK);
     event.fields.data_number = 1;

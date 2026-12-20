@@ -110,6 +110,23 @@ int gh_event_actor_authored_03_09_10(int32_t event,size_t row,uint16_t source,ui
  const size_t count=event==3?sizeof(ev03)/sizeof(*ev03):event==9?sizeof(ev09)/sizeof(*ev09):event==0x10?sizeof(ev10)/sizeof(*ev10):0;
  return k&&row<count&&source==k[row]&&code==(event==3&&row==12);
 }
+/* The same REL1A30 leaves are shared by the two R002 scenes. */
+int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source,uint8_t code)
+{
+ static const uint16_t ev11[]={0x610,0x611,0x612,0x615,0x616,0x617,0x618,0x620,0x621,0x622,0x625,0x626,0x627,0x660,0x660,0x661,0x662,0x674};
+ static const uint16_t ev12[]={0x600,0x601,0x602,0x60a,0x60b,0x60c,0x657};
+ if(event==0x11)return row<sizeof(ev11)/sizeof(*ev11)&&source==ev11[row]&&code==(row==14);
+ if(event==0x12)return row<sizeof(ev12)/sizeof(*ev12)&&source==ev12[row]&&!code;
+ return gh_event_actor_authored_03_09_10(event,row,source,code);
+}
+int gh_event_actor_authored_accessory(const gh_event_actor_create_request *q)
+{
+ const uint8_t *info;
+ if(!q||!q->data||!q->data->components||q->data->components->event_no!=0x11||
+    gh_event_actor_info_at(q->data,q->actor_index,&info)||info[4])return 0;
+ return (q->actor_index==3&&q->source_kind==0x253&&!memcmp(info,"el15",4))||
+    (q->actor_index==10&&q->source_kind==0x628&&!memcmp(info,"el25",4));
+}
 int gh_event_actor_el05_jacket(int32_t event,size_t row)
 {return (event==2&&row==3)||(event==3&&row==0);}
 
@@ -199,7 +216,7 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
     const int ev08_actor=gh_event_actor_ev08_el5b(b->components->event_no,index,source,info[4]);
     const int ev2c_prop=gh_event_actor_ev2c_prop(b->components->event_no,index,source,info[4]);
     const int ev2a_prop=gh_event_actor_ev2a_prop(b->components->event_no,index,source,info[4]);
-    const int authored=gh_event_actor_authored_03_09_10(b->components->event_no,index,source,info[4]);
+    const int authored=gh_event_actor_authored_source_kind(b->components->event_no,index,source,info[4]);
     if (!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop && !ev2a_prop && !authored &&
         (source < 0x600 || source > 0x602) && (source < 0x60a || source > 0x60c) &&
         (source < 0x605 || source > 0x607) && source != 0x630 && source != 0x631 && source != 0x634 && source != 0x639 &&
