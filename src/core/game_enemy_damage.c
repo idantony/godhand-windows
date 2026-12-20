@@ -3988,21 +3988,42 @@ static int rank_two_default_death_sample(const gh_enemy_actor *enemy,const gh_ti
 /* 224498 chooses 95C/964 at rank 3 with C0, start 0 and blend 3. Its
  * authored speed 1.4999977 and two intervals publish 9C1 through the
  * 17-frame charge. The end counter records completed loops. */
-static int registered_r103_md2_charge_critical(const gh_enemy_actor *enemy,
- const gh_hitarea_object *body,const gh_title_player_view *player)
+static int r103_md2_charge_sample(const gh_actor_model *model)
 {
- const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
- const gh_actor_motion *m=&enemy->motion.motion;
- return r103_arena_em0a(enemy,p)&&gh_effect_registered_em0a_charge_owner(m->b.model,&e->object.view)&&
-    registered_player_take(enemy,body,player,0x204)&&half(body->bytes+0x46)==0x12&&
-    half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
+ if(!model||!model->root.bytes||model->root.size<0x17d0||!model->enemy_entry||
+    !model->motion_owner||model->enemy_entry->request.object_kind!=0x204||
+    !gh_effect_registered_em0a_charge_owner(model,&model->enemy_entry->object.view))return 0;
+ const gh_enemy_entry *e=model->enemy_entry;
+ const uint8_t *p=model->root.bytes;
+ const gh_actor_motion *m=model->motion_owner;
+ return p==e->object.view.bytes&&m->b.model==model&&
     !p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
     !p[0x17c3]&&!p[0x622]&&word(p+0x16d0)==0x04301002u&&word(p+0x16d4)==0x08000000u&&
-    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&number(p+0x1734)<=0&&number(p+0x1740)<=0&&
-    word(p+0x16e8)<=200&&registered_reaction_call(e,m,0,0)&&m->motion.frames==17&&
+    registered_reaction_call(e,m,0,0)&&m->motion.frames==17&&
     m->sequence_time>=0&&m->sequence_time<16&&word(p+0x3a8)==0x3fbfffedu&&
     m->sequence_window==number(p+0x3a8)&&m->step_dt==number(p+0x3a8)&&
     arena_motion_sample_pair(m,p,0x95c,0x964,3,0,2,0x9c1);
+}
+
+/* 271D5C and 271DF4 issue CORE 01 and 121 before 253DE8 binds ABC.
+ * Validate the same C0 at birth. Pending voices retain their own owner. */
+int gh_enemy_md2_charge_critical_post(const gh_actor_model *model)
+{
+ if(!r103_md2_charge_sample(model))return 0;
+ const uint8_t *p=model->root.bytes;
+ return word(p+0x2f4)==0x701u&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)+24u&&
+    word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==24;
+}
+
+static int registered_r103_md2_charge_critical(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *player)
+{
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return r103_arena_em0a(enemy,p)&&registered_player_take(enemy,body,player,0x204)&&
+    half(body->bytes+0x46)==0x12&&half(body->bytes+0x44)==10&&word(body->bytes+0x4c)==12&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&number(p+0x1734)<=0&&number(p+0x1740)<=0&&
+    word(p+0x16e8)<=200&&enemy->motion.motion.b.model->motion_owner==&enemy->motion.motion&&
+    r103_md2_charge_sample(enemy->motion.motion.b.model);
 }
 
 /* Both C5C and 930 overlap SEQ100 and SEQ800 before their first

@@ -5289,7 +5289,8 @@ static int registered_critical_birth(const struct voice *v)
     (v->requested_program!=1&&v->requested_program!=0x121)||
     !gh_enemy_entry_model_has_registered_resource(m))return 0;
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
- if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m))return 1;
+ if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m)||
+    (r103_em0a_voice_actor(v)&&gh_enemy_md2_charge_critical_post(m)))return 1;
  if(v->requested_program!=1)return 0;
  /* 20B960 sees the airborne bit during EM0F's grab. CORE01
   * belongs to the retained FEC/FF0 sample, before the fall binds. */
