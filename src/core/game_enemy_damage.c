@@ -1964,7 +1964,9 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
     if(!grab&&((action!=0x11500&&action!=0x11600&&action!=0x101)||m->blend_frames!=10||
        !md0_attack_sample(m,p,action,action==0x101,flags)))return 0;
     if(!check_status)return 1;
-    if(word(p+0x16d0)!=0x04200002u)return 0;
+    /* 268788's pressure timer can span a new 15/16 and the front
+     * reaction. SEQ100 still comes from the interrupted attack. */
+    if(!card_behavior(p,0x04200002u))return 0;
     if(word(p+0x16d4)==0x08000400u)return 1;
     /* 21FD50 latches the first Give at +5FC and clears 16D4:400.
      * A later SEQ100 interval still doubles the incoming punch. */
@@ -1998,7 +2000,7 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
     return (action==1||((short_clip?weak:strong)&&hp&&
            saved<=half(p+0x548)&&(prior==5?saved==hp+5:
             gh_enemy_front_combo_debit(&enemy->entry,saved,hp,prior,1))))&&
-       (!check_status||(word(p+0x16d0)==0x04200002u&&(word(p+0x16d4)&~1u)==0x08000000u))&&
+       (!check_status||(card_behavior(p,0x04200002u)&&(word(p+0x16d4)&~1u)==0x08000000u))&&
        gh_enemy_entry_has_exchange_item(&enemy->entry)&&p[0x17c3]<=1&&
        m->flags==(p[0x17c3]?2u:0u)&&(short_clip||front_recoil_pair_flags(m,p,0x2e0,flags,m->flags));
  }
@@ -2023,8 +2025,9 @@ static int r105_interrupted_sample(const gh_enemy_actor *enemy,int check_status)
     ((action==0x16c00||action==1)&&default_6c_sample(m,p))||
     em27_stride_sample(m,p,action,action==1);
  /* 234DE0's 50C clears the attack bit after the catch expires.
-  * A regular Give07 can still interrupt the recovery at 44..60. */
- if((action==0x14b00||action==1)&&flags==0x10&&balcony_grab_interrupt(m,p)&&
+  * The clear interval through 43 and SEQ10 at 44..60 both retain
+  * the grab pair. Never treat the wind-up as the release. */
+ if((action==0x14b00||action==1)&&m->sequence_time>=28&&balcony_grab_interrupt(m,p)&&
     (!check_status||(card_behavior(p,0x04200002u)&&word(p+0x16d4)==0x08000000u)))return 1;
  /* 21FD50 latches +5FC on the first active Give and clears 400.
   * The trailing clear interval still belongs to the issued attack. */
@@ -2083,12 +2086,29 @@ static int r105_combo_square(const gh_enemy_actor *enemy,const uint8_t *p,
  const int amplified=(half(p+0x3ac)&0x100u)!=0;
  const unsigned power=word(body->bytes+0x4c)*(1u+amplified),hp=half(p+0x54a);
  const unsigned loss=power*(1u+heat);
+ /* 20BB80 reaches 20BB9C on a grounded Give07 before the two
+  * counter rolls. +2F4 becomes 2, but the interrupted attack and
+  * its SEQ flags survive through the manager's stun and impact. */
+ const unsigned action=word(p+0x2f4),flags=half(p+0x3ac);
+ if(!stunned&&(stage==R105_INCOMING?hp<=loss:!hp)){
+    const gh_actor_motion *m=&enemy->motion.motion;
+    const int post=stage==R105_DAMAGE;
+    if(heat||amplified||(flags&0x2cu)||p[0x622]||
+       !gh_enemy_entry_model_is_r105_em27(&e->initialize.model.model)||
+       !card_behavior(p,0x04200002u)||word(p+0x16d4)!=0x08000400u||
+       !owned_reaction_invocation_flags(enemy,2)||
+       !(m->sequence_time>=0&&m->sequence_time<m->motion.frames))return 0;
+    if(post){
+       if(action!=2||hp||!word(p+0x17ac)||word(p+0x17ac)>power||word(p+0x17b4)!=power)return 0;
+    }else if(stage!=R105_INCOMING||!hp||(action!=0x11500&&action!=0x11600))return 0;
+    return md0_attack_sample(m,p,action,post,flags)&&m->blend_frames==10;
+ }
  if(stage==R105_DAMAGE&&stunned&&word(p+0x2f4)==2){
     if(hp||!word(p+0x17ac)||word(p+0x17ac)>power||word(p+0x17b4)!=power)return 0;
  }else if(stage!=R105_INCOMING){
     if(word(p+0x2f4)!=((stunned||amplified)?0x101u:1u)||!hp||word(p+0x17b4)!=power||
        !gh_enemy_front_combo_debit(e,word(p+0x17ac),hp,power,0))return 0;
- }else if(word(p+0x2f4)==1||word(p+0x2f4)==0x101||!hp||(!stunned&&hp<=loss))return 0;
+ }else if(word(p+0x2f4)==1||word(p+0x2f4)==0x101||!hp)return 0;
  /* 20BD7C selects the strong reaction for stun, but only SEQ100
   * doubles power. The previous 2580B8 clip survives until Move. */
  if(stunned){
@@ -2108,7 +2128,7 @@ int gh_enemy_r105_strong_square_post(const gh_enemy_actor *enemy,const gh_title_
 {
  if(!enemy||!enemy->entry.object.view.bytes||enemy->entry.object.view.size<0x17d0)return 0;
  const uint8_t *p=enemy->entry.object.view.bytes;
- return word(p+0x2f4)==0x101&&word(p+0x16d0)==(number(p+0x17cc)>0?0x04200082u:0x04200002u)&&
+ return word(p+0x2f4)==0x101&&card_behavior(p,number(p+0x17cc)>0?0x04200082u:0x04200002u)&&
     word(p+0x16d4)==0x08000000u&&r105_combo_square(enemy,p,&enemy->hitareas.units[0],player,R105_MOVE);
 }
 
@@ -10802,7 +10822,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             word(p+0x17ac)<=4&&word(p+0x17b4)==4&&word(p+0x17c4)==1&&half(p+0x17c8)==0x2a;
         /* 20BB80 checks the clamped HP before the three counter probes.
          * A second kick on 2E0/2E8 can finish the target during recoil. */
-        const int lethal_em27=released_finish||heat_recoil_finish||(r105_square&&p[0x17bd]==2&&word(p+0x2f4)==0x10f01&&
+        const int lethal_em27=released_finish||heat_recoil_finish||(r105_square&&p[0x17bd]==2&&
+             (word(p+0x2f4)==0x10f01||word(p+0x2f4)==0x11500||word(p+0x2f4)==0x11600)&&
              word(p+0x17ac)&&word(p+0x17ac)<=word(p+0x17b4)&&word(p+0x17b4)==word(body->bytes+0x4c))||
             ((interrupted_kick||em27_kick)&&lethal_interruption&&word(p+0x17b4)==12)||
             (balcony_strike&&triangle&&p[0x17bd]==2&&

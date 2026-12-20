@@ -196,9 +196,9 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int lethal_recoil=triangle&&recoil&&rank==2&&counter==7;
  const int lethal_kick=lethal_grab||lethal_attack||lethal_recoil;
  const int stride=row==0xcc||row==0xd4,tail=row==0x138&&frame>=64;
- const int late_combo=row==0x138&&frame==53;
+ const int late_combo=row==0x138&&(frame==53||frame==54);
  const int gave=tail||late_combo;
- const int counter_end=row==0x3a4,grab_end=grab&&frame>=44&&!activation;
+ const int counter_end=row==0x3a4,grab_end=grab&&frame>=28&&!activation;
  const int short_give=row==0x6b8&&!triangle;
  const int flipping=row==0x618||row==0x620;
  const int recovery=row>=0x3c4&&row<=0x3ec,waiting=stride||row==0x98||row==0xb0||recovery||counter_end;
@@ -210,7 +210,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(!second)sample=(interrupted){0x11600,322,0,0,4};
  if(triangle)sample=frame==13?(interrupted){sample.state,306,306,12,29}:(interrupted){sample.state,318,318,6,29};
  if(grab)sample=triangle?(interrupted){0x14b00,219,219,12,29}:(interrupted){0x14b00,301,307,6,4};
- if(dim)sample=grab?(interrupted){0x14b00,64,76,12,29}:(interrupted){0x11600,81,81,12,29};
+ if(dim&&triangle)sample=grab?(interrupted){0x14b00,64,76,12,29}:(interrupted){0x11600,81,81,12,29};
  if(lethal_grab)sample=(interrupted){0x14b00,frame==14?3:12,frame==14?15:24,12,29};
  if(row==0x98)sample=triangle?(interrupted){0x10000,171,171,12,29}:(interrupted){0x10000,315,318,3,4};
  if(row==0x98&&rank==2&&power==4)sample=(interrupted){frame==6?0x1500:0x1600,300,303,3,4};
@@ -239,6 +239,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(stun_punch)sample=(interrupted){0x10f01,21,24,3,power==3?0:power==4?4:10};
  const int lethal_stun=stun_punch&&frame==2&&power==4;
  if(lethal_stun)sample=(interrupted){0x10f01,4,7,3,4};
+ const int finish_attack=rank==2&&power==3&&((row==0x138&&frame==1)||(row==0x144&&frame==8));
+ if(finish_attack)sample=second?(interrupted){0x11500,3,7,4,0}:(interrupted){0x11600,1,7,6,0};
  if(evading)sample=(interrupted){0x01010a00,243,255,12,29};
  if(lethal_recoil)sample=mirror?(interrupted){0x10101,4,16,12,29}:(interrupted){0x10101,12,24,12,29};
  const int short_flinch=(hot_combo||expiry)&&(row==0x2d0||row==0x2d8);
@@ -461,7 +463,8 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if(row==0x1ac)C(flags[frame]==(frame>=25&&frame<=27?0x900:frame>=10&&frame<=30?0x800:0));
  if(row==0x138)C(flags[frame]==(activation?0xc0:tail?0:(frame==13||late_combo)?0x9c0:0x8c0));
  if(short_give)C(flags[frame]==0xdc2);
- if(grab)C(flags[frame]==(frame>=44?0x10:hot_combo?0x900:frame<10?0:0x800));
+ if(grab)C(flags[frame]==(frame>=44?0x10:grab_end?0:hot_combo?0x900:frame<10?0:0x800));
+ if(recoil&&frame==37)C(flags[frame]==0x10);
  if(guard)C(flags[frame]==(stamp==1||late_guard||md4_guard?0:0xc0));
  if(rising)C(flags[frame]==0x208);
  else if(landed)C(flags[frame]==0x218);
@@ -2450,7 +2453,12 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   gh_enemy202_hit_call invalid={0};
   C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
     !word(a+0x16e8)&&(word(a+0x548)>>16)==hp&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
-  put(a+0x16ec,46);
+  if(!triangle&&(late_combo||recoil||row==0x144)){
+   put(a+0x16ec,301);
+   C(gh_enemy202_hit_0020a178(&invalid,enemy,&player,rank,&pc)&&!invalid.phase&&
+     !word(a+0x16e8)&&(word(a+0x548)>>16)==hp&&!memcmp(&before,&b->entry.init->random,sizeof(before)));
+  }
+  put(a+0x16ec,late_combo?300:recoil?1:46);
  }
  const size_t sequence=m->sequence_offset;
  if(rank==2&&recoil){
@@ -2899,17 +2907,20 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  const int critical=(flags[frame]&0x100u)!=0;
  const unsigned actual=power*(critical?2:1);
  const int strong=stun_punch||critical;
- C(!result&&hit.phase==5&&word(a+0x2f4)==(lethal_stun?2u:strong?0x101u:1u)&&(word(a+0x548)>>16)==hp-actual&&
+ const unsigned lost=finish_attack?hp:actual;
+ const int dead=lethal_stun||finish_attack;
+ C(!result&&hit.phase==5&&word(a+0x2f4)==(dead?2u:strong?0x101u:1u)&&(word(a+0x548)>>16)==hp-lost&&
    word(a+0x17ac)==hp&&word(a+0x17b4)==actual);
  C(word(a+0x560)==expected_item&&gh_enemy_entry_has_exchange_item(&enemy->entry));
  const gh_game_mt after=b->entry.init->random;
  if(rank==2){
   /* 20CD60 and 20D210 both exit before drawing on SEQ100. */
   gh_game_mt miss=before;uint32_t draw;
-  if(!strong)C(!gh_game_mt_next_0030f348(&miss,&draw)&&!gh_game_mt_next_0030f348(&miss,&draw));
+  if(!strong&&!dead)C(!gh_game_mt_next_0030f348(&miss,&draw)&&!gh_game_mt_next_0030f348(&miss,&draw));
   C(word(a+0x16e8)==(dim?0u:5u)&&!memcmp(&miss,&after,sizeof(miss)));
+  if(dim)C(word(a+0x16ec)==(late_combo?300u:recoil?1u:46u));
  }
- C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&(word(a+0x548)>>16)==hp-actual&&
+ C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&(word(a+0x548)>>16)==hp-lost&&
    !memcmp(&after,&b->entry.init->random,sizeof(after)));
  /* 208F34 and 271810 still read the old motion after state 1 wins. */
  hit.phase=8;
@@ -2940,7 +2951,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  turn_release_probe release={0};
  m->b.effect=turn_release;m->b.context=&release;
  m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
- if(lethal_stun){
+ if(dead){
   gh_enemy202_move death={.stage=8,.damage=hit};
   uint32_t draw;
   C(!gh_game_mt_next_0030f348(&expected,&draw));
@@ -2965,7 +2976,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended);
   const gh_effect_create_bindings fx={.work=b->entry.work,.random=&b->entry.init->random,.atan_coeff=b->atan_coeff};
   C(!verify_registered_ground_retirement(disc,bundle,enemy,&player,&fx,elf,elfBytes));
-  puts("PASS R105 lethal stun punch, one death selection across voice retries and bound death sample");
+  puts("PASS R105 lethal punch, one death selection across voice retries and bound death sample");
   goto release_contact;
  }
  for(unsigned bad=0;bad<3;bad++){
