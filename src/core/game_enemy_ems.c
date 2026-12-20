@@ -538,8 +538,7 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
                 if(status&&!entry->enemy202)return GH_PLACE_MEMORY;
             }else if(gh_enemy204_is_r103_entry(&request,bindings->actor.entry.work->room)||
                      gh_enemy203_is_r104_entry(&request,bindings->actor.entry.work->room)||
-                     gh_enemy205_is_r204_entry(&request,bindings->actor.entry.work->room)||
-                     (request.object_kind==0x208&&gh_enemy_stage2_is_cem00_entry(&request,bindings->actor.entry.work->room))){
+                     gh_enemy_stage2_is_cem00_entry(&request,bindings->actor.entry.work->room)){
                 status=enter_202(entry,bindings,&request,frontier);
                 if(status&&!entry->enemy202)return GH_PLACE_MEMORY;
             }else if (bindings->names_2a2 &&

@@ -53,7 +53,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
  /* 208268 selects the EM00 exchange from the original dependency and
   * placement flag. Keep authored selection after runtime227/228/229 aliasing. */
  const uint32_t authored_dependency=word(root->bytes,0x1648);
- const int r200_exchange=((kind==0x201&&work->room==0x200)||(kind==0x205&&work->room==0x204))&&
+ const int r200_exchange=((kind==0x201&&(work->room==0x200||work->room==0x205))||(kind==0x205&&work->room==0x204))&&
   (authored_dependency>=0x200&&authored_dependency<=0x202);
  const unsigned txe_occurrence=r200_exchange?(unsigned)(authored_dependency-0x200):0;
  const uint32_t exchanged_dependency=0x227+txe_occurrence;
@@ -66,7 +66,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
  if(exchange)dependency=authored_dependency;
  unsigned occurrence;
  if((kind!=0x220&&kind!=0x202&&!(kind==0x204&&work->room==0x103)&&
-          !(kind==0x201&&work->room==0x200)&&!(kind==0x205&&work->room==0x204)&&
+          !(kind==0x201&&(work->room==0x200||work->room==0x205))&&!(kind==0x205&&work->room==0x204)&&
           !(kind==0x208&&work->room==0x201)&&
           !(kind==0x203&&work->room==0x104&&dependency==0x250))||
      gh_enemy_model_occurrence_002ddea0(kind,dependency,&occurrence)){

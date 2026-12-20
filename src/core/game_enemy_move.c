@@ -6134,7 +6134,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int free_r100_enemy=r100_at2_enemy(room_work,p)||r100_at3_enemy(room_work,p);
     const int r100_formation=distance<=144.0f&&(r100_at2_formation(room_work,p)||free_r100_enemy);
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,room);
-    const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,room);
+    const int stage2=gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,room);
     /* AT06 EMS 6 and 7 use the generic near checks before the
      * dependency switch at 2631E8, including the height test. */
     const unsigned stamp=half(p+0x640);
@@ -6143,7 +6143,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
      * 268068/ordinary selector. Both outcomes belong to this same call. */
     const int r200_em0c=dependency==0x20c&&stamp==12;
     const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650];
-    if(r200&&(distance>144.0f||r200_em00||dependency==0x202||dependency==0x21a||
+    if(stage2&&(distance>144.0f||r200_em00||dependency==0x202||dependency==0x21a||
        r200_at06||r200_em0c)){
         if(number(word(p+0x16c0))<=0){
             float duration=number(word(p+0x1734));
@@ -11151,8 +11151,11 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
     const int r200_recovery =
         (!substate6c || dependency == 0x21a || r200_wave || em0c_6c) &&
         !p[0x2f7] && gh_enemy201_is_r200_entry(&runtime->entry->request, work->room);
+    const int r204_carrier = !substate6c && dependency==0x202 && work->room==0x204 &&
+        !p[0x2f7] && held && held->weapon && held->weapon->kind==0x3b7 &&
+        held->parent_model==motion->b.model && gh_enemy_entry_model_requests_weapon(held->parent_model,0x3b7);
     const int known_recovery_variant =
-        devil || r200_recovery || r101_held || r101_em0f ||
+        devil || r200_recovery || r204_carrier || r101_held || r101_em0f ||
         r101_side_unarmed_6c || r101_em00_recovery || r101_em02_6b || r101_em03_recovery ||
         r105 || r102_em00_6b || r102_em03_6b || r104_em03_recovery ||
         em27_recovery || r102_em00_6c || r102_armed_6c || r102_area11_6c ||
@@ -11215,14 +11218,14 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
         }else{
             /* 23C308 overrides the default MT-selected resource when the
              * actor has a weapon. The default dispatch still draws once. */
-            s->reaction_resource_offset=(r101_held||attached_362)?0x3e4:default_6b_row(random);
+            s->reaction_resource_offset=(r101_held||attached_362||r204_carrier)?0x3e4:default_6b_row(random);
         }
         s->substate67_stage=START_MOTION;
     }
     if(s->substate67_stage==START_MOTION){
         if(registered_devil&&s->reaction_resource_offset!=0x1d68&&s->reaction_resource_offset!=0x1d70)
             return stop(s,0x23c168,GH_ACTOR_MOTION_UNSUPPORTED);
-        if((!r101_held&&!r100_armed_6c&&!attached_362&&(word(p+0x6ec)||(held&&!(r200_recovery&&held->weapon&&held->weapon->kind==0x366))))||
+        if((!r101_held&&!r100_armed_6c&&!attached_362&&!r204_carrier&&(word(p+0x6ec)||(held&&!(r200_recovery&&held->weapon&&held->weapon->kind==0x366))))||
            (room_weapon&&!r102_armed_6c&&!exchanged_6c))
             return stop(s,substate6c?0x23d0f4:0x23c308,GH_ACTOR_MOTION_UNSUPPORTED);
         gh_actor_motion_call *call=&s->substate67_motion;
@@ -11252,7 +11255,7 @@ static gh_actor_motion_status advance_substate6b_or_6c(gh_enemy202_move *s,uint8
                 call,motion,&motion->b,word(row),word(row+4),0,10,p[0x17c3]?2:0,
                 /* Arena EM03 and the twins (43AF28/2C -> 23C92C) reach
                  * 23D134 with t1=0. 2A85B8 releases the old SEQ. */
-                boss||(arena&&r103_arena_em03(runtime->entry))||unarmed_em00||em0c_6c||devil||md2_wait||exchanged_6c||!(r200_recovery||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
+                boss||(arena&&r103_arena_em03(runtime->entry))||unarmed_em00||em0c_6c||devil||md2_wait||exchanged_6c||!(r200_recovery||r204_carrier||common_6b||r101_em00_recovery||r101_em02_6b||r101_em0f||r101_side_unarmed_6c||r101_em03_recovery||r102_em00_6b||r102_em03_6b||r104_em03_recovery||em27_recovery||gate_em0a||r105||stamp8_6c||r102_em00_6c||
                   r102_armed_6c||r102_area11_6c||arena||west_step));
             if(status)return stop(s,call->frontier?call->frontier:0x2a8578,status);
         }

@@ -31,9 +31,15 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x205:case 0x206:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
    }
+   /* 20394C indexes the runtime dependency, then 203A20 sets detail 1.
+    * Appearance 2 instead takes the independent 203C38 selector. */
+   if(e->request.appearance==4){
+    first=word(p,0x564)==0x21a?0x1418:0x40c;
+    detail=1;
+   }else if(e->request.appearance==2)first=0x41c;
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);
-   substate=e->request.appearance==14?0x7c:1; /* 203F28 or 20393C */
+   substate=e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}

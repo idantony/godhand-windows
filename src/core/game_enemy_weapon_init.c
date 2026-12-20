@@ -225,11 +225,10 @@ gh_actor_model_status gh_enemy_weapon_initialize_001c9268(gh_enemy_weapon_init *
 
 /* Native proof of the original R200 flag10 producer, before the parent ctor
  * completes. Model publication/immutable request, not AI phase, authenticates it. */
-static int r200_368_parent(const gh_actor_model *model,const gh_title_player_view *parent)
+static int weapon_368_parent(const gh_actor_model *model,const gh_title_player_view *parent)
 {
-    if(!gh_enemy_entry_model_is_r200(model))return 0;
-    const gh_enemy_entry *entry=model->enemy_entry;
-    return parent==&entry->object.view&&entry->request.entry_number==0x11;
+    return gh_enemy_entry_model_requests_weapon(model,0x368)&&
+        parent==&model->enemy_entry->object.view;
 }
 
 gh_actor_model_status gh_om_weapon_bind_0026ab20(const gh_event_weapon_attachment *a,
@@ -247,7 +246,7 @@ gh_actor_model_status gh_om_weapon_bind_0026ab20(const gh_event_weapon_attachmen
     if(kind==0x3b7&&(!gh_enemy_entry_model_requests_weapon(a->parent_model,kind)||
        a->parent!=&a->parent_model->enemy_entry->object.view))
         return GH_ACTOR_MODEL_ARGUMENT;
-    if(kind==0x368&&!r200_368_parent(a->parent_model,a->parent))
+    if(kind==0x368&&!weapon_368_parent(a->parent_model,a->parent))
         return GH_ACTOR_MODEL_ARGUMENT;
     uint8_t *p=a->weapon->bytes;
     gh_actor_model *model=a->weapon_model;
@@ -336,7 +335,7 @@ gh_actor_model_status gh_enemy_weapon_attach_0026ab20(gh_enemy_weapon_init *s,
     if(s->weapon->kind==0x3b7&&!weapon3b7)return GH_ACTOR_MODEL_ARGUMENT;
     const int r200_weapon=s->weapon->kind==0x368&&
         s->weapon->bindings.work==parent_model->work&&s->weapon->bindings.pools==parent_model->pools&&
-        r200_368_parent(parent_model,parent);
+        weapon_368_parent(parent_model,parent);
     if(s->weapon->kind==0x368&&!r200_weapon)
         return GH_ACTOR_MODEL_ARGUMENT;
     if((parent_kind!=0x202&&!standard_weapon&&!shield&&!r200_weapon&&!weapon3b7)||

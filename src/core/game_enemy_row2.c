@@ -389,6 +389,21 @@ int gh_enemy205_is_r204_entry(const gh_enemy_request *request,uint16_t room)
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
 {
+ /* R205 SetEm deposits. The top bit gates the deferred placements and
+  * is consumed before this call. The A3 actor has a separate factory. */
+ if(room==0x205&&request&&request->object_kind==0x201){
+  static const struct {uint16_t dep;uint8_t appearance,exchange;uint32_t flags;} rows[]={
+   {0x202,0,1,0x40000010},{0x201,0,1,0x40000000},
+   {0x21a,0,0,8},{0x21a,0,0,8},{0x21a,4,0,0},{0x201,4,0,0},
+   {0x201,0,0,0x40000000},{0x201,0,0,0x40000000},
+   {0x21a,2,0,0x40000000},{0x21a,2,0,0x40000000},
+   {0,0,0,0},{0x201,4,0,0x40000000}
+  };
+  const unsigned i=request->entry_number;
+  return i<sizeof(rows)/sizeof(rows[0])&&rows[i].dep&&
+   request->dependency_kind==rows[i].dep&&request->appearance==rows[i].appearance&&
+   request->flags==rows[i].flags&&request->dependency_flags==rows[i].exchange;
+ }
  /* R201 EM08 in the original room page. The two appearance-14
   * placements share a motion bank with the later EM06 dependency. */
  if(room==0x201&&request&&request->object_kind==0x208&&!request->dependency_flags){
