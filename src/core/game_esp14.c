@@ -1267,7 +1267,7 @@ gh_effect_status gh_effect_actor_sprite_alpha_002fec38(const gh_game_effects *ow
         !isfinite(alpha) || !isfinite(fade)) return GH_EFFECT_ARGUMENT;
     if (!gh_esp14_nested_sprite_is_bound(v->record, v->actor, v->selector) &&
         !gh_effect_event_part_is_bound(v->record, v->actor, v->selector) &&
-        !gh_effect_ev05_partless_is_bound(v->record, v->actor, v->selector) &&
+        !gh_effect_event_without_part_is_bound(v->record, v->actor, v->selector) &&
         !gh_effect_r101_door_break_part_is_bound(v->record,v->actor,v->selector) &&
         !gh_effect_r200_catapult_part_is_bound(v->record,v->actor,v->selector) &&
         !gh_effect_attack_esp_is_bound(owner,v) &&

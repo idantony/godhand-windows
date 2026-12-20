@@ -157,7 +157,7 @@ static int em0f_throw(const gh_om_object *o)
 {
  return o&&o->runtime_created&&o->runtime_kind==0x364&&!o->source.bytes&&o->view.original_vtable214==0x4282f0;
 }
-static int weapon(const gh_om_object*o){return o&&(o->source.type==0x382||o->source.type==0x3b4||paper(o)||(o->runtime_created&&o->runtime_kind==0x363&&!o->source.bytes));}
+static int weapon(const gh_om_object*o){return o&&(o->source.type==0x382||o->source.type==0x3b4||o->source.type==0x3aa||paper(o)||(o->runtime_created&&o->runtime_kind==0x363&&!o->source.bytes));}
 static int r101_item(const gh_om_object *o)
 {
  if(!o)return 0;
@@ -342,8 +342,8 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
    return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  }
  const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(o->source.type);
- if(profile||o->source.type==0x3b4){
-  gh_om_init_state *c=o->source.type==0x3b4?&((gh_om382_state*)o->initialization)->common:
+ if(profile||o->source.type==0x3b4||o->source.type==0x3aa){
+  gh_om_init_state *c=(o->source.type==0x3b4||o->source.type==0x3aa)?&((gh_om382_state*)o->initialization)->common:
     &((gh_om303_state*)o->initialization)->common;
   const uint32_t vt=profile?profile->vtable:0x42aa98;
   if(o->runtime_created||o->stage!=7||!o->source.bytes||o->source.size<64||

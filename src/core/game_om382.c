@@ -47,7 +47,7 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
     if(!s||!object||!b||!out)return GH_PLACE_ARGUMENT;
     const int paper=object->runtime_created&&object->runtime_kind==0x376&&!object->source.bytes;
     const int room_weapon=object->runtime_created&&object->runtime_kind==0x363&&!object->source.bytes;
-    if(!paper&&!room_weapon&&(object->runtime_created||(object->source.type!=0x382&&object->source.type!=0x3b4)))return GH_PLACE_ARGUMENT;
+    if(!paper&&!room_weapon&&(object->runtime_created||(object->source.type!=0x382&&object->source.type!=0x3b4&&object->source.type!=0x3aa)))return GH_PLACE_ARGUMENT;
     *out=0;
     s->frontier=0;
     int initialized=0;
@@ -61,7 +61,7 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
         put(p+0x600,0);
         put(p+0x604,0);
         put(p+0x630,0);
-        put(p+0x668,object->source.type==0x3b4?60:room_weapon?60:100);
+        put(p+0x668,(object->source.type==0x3b4||object->source.type==0x3aa)?60:room_weapon?60:100);
         s->common.stage=4;
     }
     if(s->common.stage==4){
@@ -86,8 +86,8 @@ gh_scene_placement_status gh_om382_initialize_001c9268(gh_om382_state *s,gh_om_o
             }
         }
         p[0x2f4]=0;
-        p[0x2f5]=(paper||room_weapon||object->source.type==0x3b4)?0:0x17;
-        p[0x2f6]=object->source.type==0x3b4?3:(paper||room_weapon)?2:0;
+        p[0x2f5]=(paper||room_weapon||object->source.type==0x3b4||object->source.type==0x3aa)?0:0x17;
+        p[0x2f6]=(object->source.type==0x3b4||object->source.type==0x3aa)?3:(paper||room_weapon)?2:0;
         p[0x2f7]=0;
         put(p+0x5b8,word(p+0x5b8)&~0x40u);
         p[0x688]=0;
@@ -442,7 +442,7 @@ gh_object_step_status gh_om382_move_prefix_001c9860(gh_om382_state *s,const gh_o
         if(!status)*phase=6;
         return status;
     }
-    if(!object->runtime_created&&object->source.type==0x3b4){
+    if(!object->runtime_created&&(object->source.type==0x3b4||object->source.type==0x3aa)){
         const gh_om_factory *factory=NULL;
         if(gh_om_registered_model_owner(&s->common.model,&factory)!=object||
             !factory||object->stage!=7||object->view.size!=0x790||

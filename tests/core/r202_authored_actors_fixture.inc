@@ -148,6 +148,18 @@ static void check_authored_event_roster(gh_disc *disc,const uint8_t *elf,size_t 
    }
   }else{
    if(e->event==9){
+    CHECK(!gh_effect_est_at_00306030(fx,6,5,&group)&&group.size>=16+5*0x2f0);
+    uint8_t root_payload[0x400]={0};
+    put_word(root_payload+0x23a,0x50006);put_word(root_payload+0x10c,0x2504);
+    gh_effect_esp_view root={.record={group.bytes+16+2*0x2f0,0x2f0},.actor=&rows[7].object.view,
+      .payload=root_payload,.payload_size=sizeof(root_payload),.type=7};
+    CHECK(gh_effect_event_actor_root_is_bound(root.record,root.actor,NULL));
+    CHECK(gh_effect_event_without_part_is_bound(root.record,root.actor,NULL));
+    CHECK(!gh_effect_event_part_is_bound(root.record,root.actor,NULL));
+    CHECK(gh_effect_esp_type7_record_bound(fx,&root));
+    root.actor=&rows[3].object.view;
+    CHECK(!gh_effect_event_actor_root_is_bound(root.record,root.actor,NULL));
+    CHECK(!gh_effect_esp_type7_record_bound(fx,&root));
     CHECK(!gh_effect_est_at_00306030(fx,6,3,&group)&&group.size>=16+2*0x2f0&&word(group.bytes+4)==2);
     for(unsigned i=0;i<2;i++){
      gh_effect_view row={group.bytes+16+i*0x2f0,0x2f0};

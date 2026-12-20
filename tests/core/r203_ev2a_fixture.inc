@@ -95,6 +95,26 @@ static void check_r203_ev2a(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
   CHECK(!status&&!gh_event_actor_creation_poll_00297a68(&components,&ready));
  }
  CHECK(ready&&creation.actor_cursor==8&&!creation.task_live&&serial==serial_before+8&&extra.finish_stage==2);
+ {
+  size_t cn;uint8_t *core=load(disc,"etc/core.dat",&cn);
+  gh_game_effects *fx=calloc(1,sizeof(*fx));
+  uint8_t *sprites=calloc(1,0x100180),*emitters=calloc(1,0x26060);
+  const size_t offset=word(data.data+0x1c);
+  CHECK(core&&fx&&sprites&&emitters&&offset&&offset<data.bytes);
+  CHECK(!gh_game_effects_initialize_00305a68(fx,sprites,0x100180,emitters,0x26060,core,cn,&room));
+  CHECK(!gh_game_effects_register_event_002fa0b0(fx,data.data+offset,data.bytes-offset));
+  for(unsigned group=2;group<=8;group+=6){
+   gh_effect_view est;const unsigned count=group==2?3:4;
+   CHECK(!gh_effect_est_at_00306030(fx,6,group,&est)&&est.size>=16+count*0x2f0&&word(est.bytes+4)==count);
+   for(unsigned row=0;row<count;row++){
+    const gh_effect_view record={est.bytes+16+row*0x2f0,0x2f0};
+    const unsigned who=group==2&&row!=1?3:6;
+    CHECK(gh_effect_event_part_is_bound(record,&rows[who].object.view,NULL));
+    CHECK(!gh_effect_event_part_is_bound(record,&rows[9-who].object.view,NULL));
+   }
+  }
+  free(emitters);free(sprites);free(fx);free(core);
+ }
  for(unsigned i=0;i<8;i++){
   gh_event_actor_factory *r=rows+i;CHECK(r->kind==pack[i]&&r->handle==creation.actor_handles[i]&&r->init_stage==4&&r->model.ready&&r->model.native_identity==&r->model);
   CHECK((word(r->object.view.bytes+0x2fc)>>16)==source[i]&&word(r->object.view.bytes+0x2d0)==(i>=3&&i<6?0x40000000u:i>=6?0x20000000u:0x800000u));

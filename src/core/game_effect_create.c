@@ -5027,11 +5027,27 @@ static int authored_event_attached_row(const uint8_t *record,unsigned part,unsig
  return 0;
 }
 
-/* EST06's part -1 keeps the event actor for lifetime but uses the
- * unattached cNode transform, as in 303A30 and 302B24. */
-int gh_effect_ev05_partless_is_bound(gh_effect_view row,const gh_title_player_view *actor,
+/* Part -2 is the actor root itself (303FD4, 304014). It has no
+ * model part handle. A part -1 row instead uses the emitter's own node. */
+int gh_effect_event_actor_root_is_bound(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector)
 {
+ if(!row.bytes||row.size!=0x2f0||!actor||selector||!actor->bytes||actor->size<0x300||
+    actor->original_vtable214!=0x44b528u)return 0;
+ const uint8_t *r=row.bytes;
+ const uint32_t id=w(r+0x2a0),mode=w(r+0x128),time=w(r+0xc0);
+ return (w(actor->bytes+0x2fc)>>16)==(id>>16)&&w(r)==0x1e3e0010u&&w(r+4)==0x800000u&&
+    w(r+0xbc)==0xfe0001u&&w(r+0x130)==0x07000001u&&!w(r+0x134)&&
+    ((id==0x06340000u&&mode==0xff000000u&&time==0x1e001du)||
+     (id==0x06100000u&&mode==0xff000002u&&time==0x130012u));
+}
+
+/* EST06's part -1 keeps the event actor for lifetime but uses the
+ * unattached cNode transform, as in 303A30 and 302B24. */
+int gh_effect_event_without_part_is_bound(gh_effect_view row,const gh_title_player_view *actor,
+ const gh_title_player_view *selector)
+{
+ if(gh_effect_event_actor_root_is_bound(row,actor,selector))return 1;
  return row.bytes&&row.size==0x2f0&&actor&&!selector&&actor->bytes&&actor->size>=0x300&&
     actor->original_vtable214==0x44b528u&&(w(actor->bytes+0x2fc)>>16)==0x610u&&
     w(row.bytes)==0x1e3e8010u&&w(row.bytes+4)==0x00800000u&&
@@ -5067,6 +5083,42 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     (w(row.bytes+0xbc)==0x09040401u||w(row.bytes+0xbc)==0x08040501u))return 1;
  const unsigned source=row_actor>>16;
  const unsigned part=row.bytes[0xbe];
+ /* EV2A uses the scene actor's source kind, even when the resource
+  * came from the shared EM06 pack. The floor dust attaches to part 0. */
+ if(!selector&&row_actor==kind<<16&&w(row.bytes+0x128)==0xff000000u&&!w(row.bytes+0x134)){
+  const uint32_t header=w(row.bytes),flags=w(row.bytes+4);
+  const uint32_t texture=w(row.bytes+0xbc),children=w(row.bytes+0x130);
+  if(children==0x1a000001u){
+   if((kind==0x208||kind==0x366)&&header==0x1efe8010u&&flags==0x800000u&&texture==3)return 1;
+   if(kind==0x366&&(header==0x1ef68010u||header==0x1ef60010u)&&flags==0xc00000u&&
+      (texture==0x90001u||texture==0x40001u||texture==0x40002u))return 1;
+  }
+  if(kind==0x634&&header==0x1efe0010u&&flags==0xc00000u&&texture==8&&children==1&&
+     w(row.bytes+0xc0)==0x00240023u)return 1;
+  if(kind==0x321&&header==0x1efe8010u&&flags==0x800000u&&texture==5&&children==1&&
+     w(row.bytes+0xc0)==0x00680067u)return 1;
+ }
+ /* EV03 repeated contact rows differ in the cut frame, not attachment. */
+ if(!selector&&row_actor==kind<<16&&(kind==0x605||kind==0x641||kind==0x646)&&!w(row.bytes+0x134)){
+  const uint32_t header=w(row.bytes),flags=w(row.bytes+4),tex=w(row.bytes+0xbc);
+  const uint32_t children=w(row.bytes+0x130),mode=w(row.bytes+0x128);
+  if(mode==0xff000000u&&children==1&&flags==0xc00000u&&header==0x1efe8010u&&
+     ((kind==0x605&&tex==0x150005u)||(kind==0x641&&
+       (tex==0x150001u||tex==0x150201u||tex==0x180201u))))return 1;
+  if(flags==0x800000u){
+   if(mode==0xff000100u&&children==1){
+    if(header==0x1efe8010u&&kind==0x605&&(tex==0x90002u||tex==0x100002u||tex==0x40003u))return 1;
+    if(header==0x1efee010u&&((kind==0x605&&tex==0x40103u)||(kind==0x646&&tex==0xa0105u)))return 1;
+   }
+   if(mode==0xff000000u){
+    if(header==0x1efe8010u&&kind==0x605&&tex==15&&children==1)return 1;
+    if(header==0x1e3e0010u&&children==0x07000001u&&
+       ((kind==0x605&&(tex==0x100001u||tex==0x40001u))||(kind==0x641&&tex==1)))return 1;
+    if(header==0x1e3e0010u&&kind==0x605&&tex==0x40001u&&children==0x18000001u)return 1;
+    if(header==0x1e3e8010u&&kind==0x641&&tex==0xff090001u&&children==0x09000001u)return 1;
+   }
+  }
+ }
  /* EL10's 15-sample trail is reused in EV09/10/11. The cut supplies
   * the one-frame interval. The spring coefficients are checked by 2F5788. */
  if(!selector&&row_actor==0x06100000u&&kind==0x610&&el10_short_trail(row))return 1;
@@ -5074,7 +5126,7 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     row.bytes[0x12e]==132&&w(row.bytes+0x128)==0xff000000u){
   const uint32_t header=w(row.bytes),flags=w(row.bytes+4),delay=w(row.bytes+0x134);
   if((kind==0x641||kind==0x646)&&(part==21||part==24)&&header==0x1efe8010u&&
-     flags==0xc00000u&&!delay&&(row.bytes[0xbd]==6||row.bytes[0xbd]==10))return 1;
+     flags==0xc00000u&&!delay&&(row.bytes[0xbd]==6||row.bytes[0xbd]==8||row.bytes[0xbd]==10))return 1;
   if((kind==0x60a||kind==0x605)&&!part&&(header==0x1efe8010u||header==0x1eff8010u)&&
      flags==0x800000u&&(!delay||delay==0xa1eu||delay==0x810u))return 1;
  }
@@ -5634,7 +5686,7 @@ int gh_effect_em03_esp_is_bound(const gh_game_effects *owner,const gh_effect_esp
 static int sprite_binding(gh_effect_view row,const gh_title_player_view *actor,
  const gh_title_player_view *selector){
  return gh_esp14_nested_sprite_is_bound(row,actor,selector)||gh_effect_event_part_is_bound(row,actor,selector)||
-    gh_effect_ev05_partless_is_bound(row,actor,selector)||
+    gh_effect_event_without_part_is_bound(row,actor,selector)||
         gh_effect_r101_door_break_part_is_bound(row,actor,selector)||
         gh_effect_r200_catapult_part_is_bound(row,actor,selector);
 }
@@ -6337,6 +6389,9 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
  }
  if((tag&0xffffu)==6&&e&&e->event_registered_41c&&w(v->payload+0x10c)==(tag>>16)+0x24ffu){
   const uint8_t *row=v->record.bytes;
+  if((gh_effect_event_actor_root_is_bound(v->record,v->actor,v->selector)||
+     (gh_effect_event_part_is_bound(v->record,v->actor,v->selector)&&
+      w(row)==0x1e3e0010u&&w(row+0x130)==0x07000001u))&&event_owns_row(e,tag,v->record))return 1;
   if(!v->actor&&!v->selector&&w(row)==0x1e3e0010u&&w(row+4)==0x00800000u&&
      w(row+0xbc)==0x00ff0001u&&w(row+0x128)==0xff000000u&&!w(row+0x2a0)&&
      w(row+0x130)==0x07000001u&&!w(row+0x134)&&event_owns_row(e,tag,v->record))return 1;

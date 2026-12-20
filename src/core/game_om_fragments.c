@@ -5,6 +5,16 @@
 #include <string.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static const gh_om_fragment_profile profiles[]={
+    /* 178368/178618/178B20/178E18 all finish through1C28A0;
+     * all four original Move wrappers directlycall1C29D0. */
+    {0x414,0x860,0x3170a0,0x4213c0,0x178340,0x1784f8,
+     0,{0x3f19999a,0x3fc00000,0x3f19999a},6,0},
+    {0x415,0x920,0x317110,0x4214a8,0x1785f0,0x1787a0,
+     0,{0,0,0},8,0},
+    {0x417,0x920,0x3171f0,0x421658,0x178af8,0x178cc0,
+     0,{0x406ccccd,0x3fc00000,0x3fad0e56},8,0},
+    {0x418,0xce0,0x317260,0x421740,0x178db8,0x178f58,
+     0,{0x4099999a,0x40400000,0x4099999a},18,1},
     /* R202 grave00..05. Their constructors, box extents and fragment
      * counts come in two families. Each Move delegates to 1C29D0. */
     {0x340,0x860,0x315580,0x4268c8,0x19ff30,0x1a00b0,
@@ -66,6 +76,9 @@ gh_scene_placement_status gh_om_fragment_construct(const gh_om_fragment_profile 
     return GH_PLACE_OK;
 }
 
+static int fragment_has_sphere(unsigned kind)
+{return kind==0x349||kind==0x414||kind==0x415||kind==0x417;}
+
 static gh_scene_placement_status fragment_fail(gh_om303_state *s,uint32_t frontier,
     gh_scene_placement_status status)
 {
@@ -102,9 +115,9 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
             uint32_t frontier;
             int index;
             if(!b->shapes)return fragment_fail(s,0x1fd9d8,GH_PLACE_UNSUPPORTED);
-            const gh_hitarea_status shape=profile->kind==0x349?
+            const gh_hitarea_status shape=(profile->kind==0x349||profile->kind==0x415)?
                 gh_hitarea_add_cylinder_001fdc00(&s->common.hitarea,b->shapes,
-                    actor+0x80,center,rotation,0x400ccccd,0x3f4ccccd,&index,&frontier):
+                    actor+0x80,center,rotation,profile->kind==0x415?0x3f800000:0x400ccccd,profile->kind==0x415?0x3f800000:0x3f4ccccd,&index,&frontier):
                 gh_hitarea_add_box_001fd9d8(&s->common.hitarea,b->shapes,
                     actor+0x80,center,rotation,profile->box_extent,&index,&frontier);
             if(shape)
@@ -116,21 +129,21 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         }
         s->stage=2;
     }
-    if(s->stage==2&&profile->kind==0x349){
+    if(s->stage==2&&fragment_has_sphere(profile->kind)){
         uint32_t frontier=0;int present=0;
         if(gh_hitarea_object_create_001fe0e8(b->init,&object->view,0,&s->sphere_unit,&present,&frontier))
             return fragment_fail(s,frontier?frontier:0x1fe0e8,GH_PLACE_UNSUPPORTED);
         s->sphere_created=(uint8_t)(present&&!s->sphere_unit.fallback);
         put(actor,0x604,0);s->stage=3;
     }
-    if(s->stage==3&&profile->kind==0x349){
+    if(s->stage==3&&fragment_has_sphere(profile->kind)){
         if(s->sphere_unit.bytes){
-            const uint32_t center[3]={0,0x40400000,0};uint32_t frontier=0;int index;
+            const uint32_t center[3]={0,profile->kind==0x349?0x40400000:0,0};uint32_t frontier=0;int index;
             if(gh_hitarea_add_sphere_001fdaf0(&s->sphere_unit,b->shapes,actor+0x80,
-                center,0x3fc00000,&index,&frontier))
+                center,profile->kind==0x414?0x3f800000:profile->kind==0x415?0x40400000:profile->kind==0x417?0x40000000:0x3fc00000,&index,&frontier))
                 return fragment_fail(s,frontier?frontier:0x1fdaf0,GH_PLACE_UNSUPPORTED);
-            const uint16_t attack=0x52;memcpy(s->sphere_unit.bytes+0x46,&attack,2);
-            put(s->sphere_unit.bytes,0x4c,20);
+            const uint16_t attack=profile->kind==0x349?0x52:0x2e;memcpy(s->sphere_unit.bytes+0x46,&attack,2);
+            put(s->sphere_unit.bytes,0x4c,profile->kind==0x349?20:0);
             if(gh_hitarea_object_set_active_001fd668(&s->sphere_unit,0,&frontier))
                 return fragment_fail(s,frontier?frontier:0x1fd668,GH_PLACE_UNSUPPORTED);
         }
@@ -140,9 +153,9 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         put(actor,0x5e4,profile->kind==0x349?1:0);
         put(actor,0x5e8,0);
         const int grave=profile->kind>=0x340&&profile->kind<=0x345;
-        put(actor,0x5ec,grave?0x11:profile->kind==0x349?2:7);
+        put(actor,0x5ec,(grave||profile->kind==0x418)?0x11:profile->kind==0x349?2:7);
         put(actor,0x5f0,0);
-        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, secondary=(grave||profile->kind==0x349)?0x2e:0;
+        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, secondary=profile->kind==0x418?5:(grave||profile->kind==0x349)?0x2e:0;
         memcpy(actor+0x5f4,&no_collision,2);
         memcpy(actor+0x5f6,&secondary,2);
         memcpy(actor+0x548,&health,2);
@@ -150,6 +163,7 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
         put(actor,0x608,0);
         s->segments=actor+0x620;
         actor[0x60c]=profile->fragments;
+        if(profile->kind==0x418)put(actor,0x5b8,w(actor+0x5b8)|0x800u);
         status=gh_om_fragments_initialize_001c28a0(&s->common);
         if(status)return fragment_fail(s,s->common.frontier,status);
         if(profile->kind==0x349)put(actor,0x5b8,w(actor+0x5b8)|0x180u);
