@@ -665,7 +665,8 @@ gh_game_event_status gh_event_actor_extra_run(void *opaque, const gh_event_actor
     if(authored){
         if(request->source_kind==0x610)return extra_el10(s,request,handle,original_success,frontier);
         if(request->source_kind==0x611||request->source_kind==0x612)return attach_el_pair(s,request,handle,original_success,frontier);
-        if(request->source_kind==0x668||request->source_kind==0x656||request->source_kind==0x63b||request->source_kind==0x460||request->source_kind==0x674||request->source_kind==0x657)
+        if(request->source_kind==0x65a||request->source_kind==0x65d||request->source_kind==0x3a9||
+           request->source_kind==0x668||request->source_kind==0x656||request->source_kind==0x63b||request->source_kind==0x460||request->source_kind==0x674||request->source_kind==0x657)
             return extra_standalone(s,request,handle,original_success,frontier);
     }
     const int ev2a_prop=request->data&&request->data->components&&request->info&&

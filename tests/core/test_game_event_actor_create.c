@@ -971,7 +971,8 @@ int main(int argc, char **argv) {
     CHECK(gh_game_player_child_attach_00100ed8(&attachment, &child, &parent, &parent_model,
         17, bindings.save) == GH_PLAYER_OK);
     CHECK(attachment.attached && parent_model.external_borrowers == 1);
-    check_r203_ev2a(disc,elf,elf_bytes);
+    check_room_enemy_event(disc,elf,elf_bytes,0);
+    check_room_enemy_event(disc,elf,elf_bytes,1);
     put_word(child.object.view.bytes + 0x250, 0x8002);
     put_word(child.object.view.bytes + 0x2f0, 0x20);
     gh_event_weapon_slot weapon = {0};

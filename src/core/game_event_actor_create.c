@@ -115,6 +115,9 @@ int gh_event_actor_authored_source_kind(int32_t event,size_t row,uint16_t source
 {
  static const uint16_t ev11[]={0x610,0x611,0x612,0x615,0x616,0x617,0x618,0x620,0x621,0x622,0x625,0x626,0x627,0x660,0x660,0x661,0x662,0x674};
  static const uint16_t ev12[]={0x600,0x601,0x602,0x60a,0x60b,0x60c,0x657};
+ /* EV3A EL5A/5D and OMA9 take REL1E44 and REL1C84 respectively. */
+ if(event==0x3a)return !code&&((row==3&&source==0x65a)||(row==4&&source==0x65d)||
+    (row==6&&source==0x3a9));
  if(event==0x11)return row<sizeof(ev11)/sizeof(*ev11)&&source==ev11[row]&&code==(row==14);
  if(event==0x12)return row<sizeof(ev12)/sizeof(*ev12)&&source==ev12[row]&&!code;
  return gh_event_actor_authored_03_09_10(event,row,source,code);
@@ -149,6 +152,7 @@ int gh_event_actor_ev2a_prop(int32_t event,size_t row,uint16_t source,uint8_t co
 
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
+    if(event==0x3a)return row==5&&source==0x278&&!code;
     if(event==0x2a&&row>=3&&row<=5){
         static const uint16_t kinds[]={0x208,0x20b,0x21c};
         return source==kinds[row-3]&&!code;

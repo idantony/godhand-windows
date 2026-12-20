@@ -28,7 +28,7 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
   static const uint16_t zero[]={0x6ec,0x6f0,0x6f8,0x6fc,0x700,0x704,0x708,0x734,0x6f4,0x70c,0x1964,0x196c,0x1970,0x1974,0x740,0x744,0x748,0x74c,0x750};
   for(unsigned i=0;i<sizeof(zero)/sizeof(zero[0]);i++)put(p,zero[i],0);s->stage=2;
  }
- const int em1a=r200&&(r->dependency_kind==0x21a||r->dependency_kind==0x21e);
+ const int em1a=r200&&(r->dependency_kind==0x21a||r->dependency_kind==0x21e||r->dependency_kind==0x249);
  const int em0c=r200&&r->dependency_kind==0x20c;
  if(s->stage==2&&(r104||(r103&&r->entry_number<2)||em1a||em0c)&&!s->effect_bank.bytes){
   /* 2022D0 registers the dependency-specific embedded bundle before the model. */
@@ -41,7 +41,7 @@ gh_actor_model_status gh_enemy202_initialize_prefix_002022d0(gh_enemy_initialize
   const uint32_t offset=word(resource->bytes,directory);
   if(offset<directory+4||offset>=resource->file_extent){s->frontier=0x2024f8;return GH_ACTOR_MODEL_BOUNDS;}
   gh_effect_view bank={resource->bytes+offset,resource->file_extent-offset};
-  if(r->object_kind==0x20b){
+  if(r->object_kind==0x20b||r->object_kind==0x20a){
    gh_bundle_entry member;
    if(gh_enemy_resource_directory_entry(resource,directory,"EFF",&member)){
     s->frontier=0x2027a0;return GH_ACTOR_MODEL_BOUNDS;
@@ -91,7 +91,7 @@ gh_actor_model_status gh_enemy204_release_effect_bank_00305778(gh_enemy_initiali
        gh_game_effects_release_em06_00305778(s->effects,s->effect_bank):
        s->request.dependency_kind==0x20c?
        gh_game_effects_release_20c_00305778(s->effects,s->effect_bank):
-       (s->request.dependency_kind==0x21a||s->request.dependency_kind==0x21e)?
+       (s->request.dependency_kind==0x21a||s->request.dependency_kind==0x21e||s->request.dependency_kind==0x249)?
        gh_game_effects_release_21a_00305778(s->effects,s->effect_bank):
        s->request.dependency_kind==0x250?gh_game_effects_release_250_00305778(s->effects,s->effect_bank):
        gh_game_effects_release_204_00305778(s->effects,s->effect_bank)))){

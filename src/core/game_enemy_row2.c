@@ -444,6 +444,28 @@ int gh_enemy_stage3_is_cem00_entry(const gh_enemy_request *request,uint16_t room
  return 0;
 }
 
+/* R404 actual EM0A placement family; positions are original inputs.
+ * Original SetEm consumes only the deferred bit before the same Init. */
+int gh_enemy_stage4_is_cem00_entry(const gh_enemy_request*r,uint16_t room){
+ if(!r||room!=0x404||r->object_kind!=0x20a||r->appearance)return 0;
+ static const struct{uint8_t stamp,dependency,exchange;uint32_t flags;} rows[]={
+  {0,0x40,0,0x00000000u},
+  {1,0x40,0,0x00000000u},
+  {2,0x40,1,0x00000000u},
+  {3,0x49,0,0x00000000u},
+  {4,0x49,1,0x00000000u},
+  {5,0x40,0,0x50000000u},
+  {6,0x40,0,0x50000000u},
+  {7,0x40,0,0x50000000u},
+  {8,0x40,0,0x50000000u},
+  {9,0x40,0,0x50000000u},
+  {10,0x40,0,0x50000000u},
+ };
+ for(unsigned i=0;i<sizeof(rows)/sizeof(*rows);++i)if(r->entry_number==rows[i].stamp)
+  return r->dependency_kind==0x200u+rows[i].dependency&&r->flags==rows[i].flags&&r->dependency_flags==rows[i].exchange;
+ return 0;
+}
+
 /* Pure supported subset of original42FD60. Authored model admission remains
  * separate; a set bit on dependency205 deliberately performs no exchange. */
 int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t flags,
@@ -457,6 +479,8 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  case 0x202:selected=2;runtime=0x229;break;
  case 0x204:selected=4;runtime=0x22b;break; /* 2083FC */
  case 0x21e:selected=9;runtime=0x22f;break; /* 20850C */
+ case 0x240:selected=8;runtime=0x24a;break; /* 208440: resource64 */
+ case 0x249:selected=17;runtime=0x24e;break; /* 208594: resource88 */
  default:return 0;
  }
  *occurrence=selected;*runtime_dependency=runtime;return 1;
@@ -464,7 +488,7 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
 
 int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 {
- return gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room);
+ return gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room);
 }
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
@@ -576,6 +600,11 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
     uint32_t dependency, unsigned *occurrence)
 {
     if (!occurrence) return GH_ACTOR_MODEL_ARGUMENT;
+    /* 44D620[78] -> 2DE83C, selected by both live and cutscene actors. */
+    if(kind==0x278&&(dependency==0x278||dependency==0x20f)){
+        *occurrence=dependency==0x20f;
+        return GH_ACTOR_MODEL_OK;
+    }
     /* 44D620[20] -> 2DE46C. The two explicit cases branch to
      * 2DE954 and 2DE95C respectively. Select matching MD and TM3. */
     if(kind==0x220&&(dependency==0x220||dependency==0x221)){
@@ -614,6 +643,15 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x21c:*occurrence=0;return GH_ACTOR_MODEL_OK;
         case 0x208:*occurrence=1;return GH_ACTOR_MODEL_OK;
         case 0x20b:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        }
+    } else if(kind==0x20a){
+        /* Original44D620[0A] ->2DE040. */
+        switch(dependency){
+        case 0x240:*occurrence=0;return GH_ACTOR_MODEL_OK;
+        case 0x207:*occurrence=1;return GH_ACTOR_MODEL_OK;
+        case 0x248:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        case 0x21d:*occurrence=3;return GH_ACTOR_MODEL_OK;
+        case 0x249:*occurrence=4;return GH_ACTOR_MODEL_OK;
         }
     } else if(kind==0x20c){
         /* 44D620[0C] ->2DE0D0; dependency table44DA90. */

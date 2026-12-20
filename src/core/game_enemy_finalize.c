@@ -17,7 +17,10 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
  const int stage3_exchange=gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)&&
     gh_enemy_texture_exchange_selection_002082c0(e->request.dependency_kind,e->request.dependency_flags,
       &selected_txe,&selected_runtime)&&runtime_dependency==selected_runtime;
- const int exchange=stage3_exchange||(runtime_dependency>=0x227&&runtime_dependency<=0x229&&
+ const int later_exchange=gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)&&
+    gh_enemy_texture_exchange_selection_002082c0(e->request.dependency_kind,e->request.dependency_flags,
+      &selected_txe,&selected_runtime)&&runtime_dependency==selected_runtime;
+ const int exchange=later_exchange||stage3_exchange||(runtime_dependency>=0x227&&runtime_dependency<=0x229&&
     runtime_dependency==e->request.dependency_kind+0x27&&
     (e->request.dependency_flags&1u)&&
     (gh_enemy_is_cem00_placement(&e->request,e->b.work->room)||
@@ -29,7 +32,7 @@ gh_actor_motion_status gh_enemy_finalize_00207d40(gh_enemy_finalize*s,gh_enemy_h
       !gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))return GH_ACTOR_MOTION_ARGUMENT;
  if(!s->stage){/* Actual26B9E8 only211 creates3B8;20Aguardreturnswithoutwrites. */
   s->hitareas=hitareas;put(p,0x560,0xffff);put(p,0x1728,0);put(p,0x17a4,0);put(p,0x17a8,0);p[0x17be]=0;put(p,0x624,0);
-  if(exchange){
+  if(exchange&&runtime_dependency!=0x24e){
    uint32_t loot;
    if(gh_game_mt_next_0030f348(&e->b.init->random,&loot)){s->frontier=0x31cfe0;return GH_ACTOR_MOTION_ARGUMENT;}
    e->exchange_item=(loot&1)?0x3c3:0x9c1;

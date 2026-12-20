@@ -76,7 +76,7 @@ static gh_actor_model_status shadow_prefix(gh_actor_trans_call*c,uint32_t*f){
  return callee(c,0x14efa8,f);
 }
 static int same(const gh_actor_trans_bindings*a,const gh_actor_trans_bindings*b){return a->work==b->work&&a->camera==b->camera&&a->world_light==b->world_light&&a->depth_shift==b->depth_shift&&a->elf==b->elf&&a->elf_bytes==b->elf_bytes&&a->shadow==b->shadow&&a->callee==b->callee&&a->context==b->context&&a->numeric_policy==b->numeric_policy;}
-static gh_actor_model_status run(gh_actor_trans_call*c,uint32_t*f){
+static gh_actor_model_status run(gh_actor_trans_call*c,uint32_t*f,int empty_root){
  uint8_t*p=c->model->root.bytes;const uint8_t*w=(const uint8_t*)c->bindings.work;gh_actor_model_status e;uint32_t entry=0;
  if(c->phase==0){c->parity=word(w+0x210)&1u;if(word(p+0x2c0)==10){
   if(!c->bindings.camera||!c->bindings.camera->constructed||!c->bindings.depth_shift||!c->model->root.alias_f0)return stop(f,0x31a6b0,GH_ACTOR_MODEL_UNSUPPORTED);
@@ -88,7 +88,10 @@ static gh_actor_model_status run(gh_actor_trans_call*c,uint32_t*f){
  if(c->phase==3){c->distance=signed16(half(p+0x2ac))+(int)(int8_t)p[0x2b5]+50;c->depth=c->distance;e=method(c,0x38,&entry,f);if(e)return e;
   if(entry==0x12bbe0)e=shadow_prefix(c,f);else if(entry==0x14e4c8){uint32_t first,delay;if(!elfword(&c->bindings,entry,&first)||!elfword(&c->bindings,entry+4,&delay)||first!=0x03e00008||delay)return stop(f,entry,GH_ACTOR_MODEL_UNSUPPORTED);}else e=callee(c,entry,f);if(e)return e;c->phase=4;
  }
- if(c->phase==4){put(p+0x250,word(p+0x250)&~0x200000u);size_t mesh=0;if(gh_actor_model_node_at(c->model,0,&c->first_node,&mesh))return stop(f,0x14b6f8,GH_ACTOR_MODEL_UNSUPPORTED);c->first_mesh=mesh;c->phase=5;}
+ if(c->phase==4){put(p+0x250,word(p+0x250)&~0x200000u);
+  /* 14B6F8(0) reads +25C. 14A4C4 returns without touching a packet. */
+  if(empty_root){c->complete=1;return GH_ACTOR_MODEL_OK;}
+  size_t mesh=0;if(gh_actor_model_node_at(c->model,0,&c->first_node,&mesh))return stop(f,0x14b6f8,GH_ACTOR_MODEL_UNSUPPORTED);c->first_mesh=mesh;c->phase=5;}
  if(c->phase==5){uint32_t flags=word(c->first_node+0x380);int distance=c->distance,max=signed16(half(p+0x2ae));
   if(!(flags&0x2000u)){
    if(word(p+0x254)&0x80000000u){int begin=max-(int)p[0x2b0];if(begin<distance){if(!p[0x2b0])return stop(f,0x14a3e8,GH_ACTOR_MODEL_UNSUPPORTED);float a=mul(sub(1,divide((float)(distance-begin),(float)p[0x2b0])),255);if(!isfinite(a)||a>=256)return stop(f,0x14a3e8,GH_ACTOR_MODEL_UNSUPPORTED);p[0x2b7]=a>=0?(uint8_t)(int32_t)a:0;}if(max<distance)p[0x2b7]=0;if(distance<=begin)p[0x2b7]=255;}
@@ -110,6 +113,23 @@ static gh_actor_model_status run(gh_actor_trans_call*c,uint32_t*f){
  if(c->phase==8){e=callee(c,0x31a600,f);if(e)return e;c->complete=1;c->phase=9;}
  return GH_ACTOR_MODEL_OK;
 }
+gh_actor_model_status gh_actor_trans_empty_root_0014a3e8(const gh_title_player_view *root,
+ const gh_actor_trans_bindings *b,uint32_t *f)
+{
+ if(f)*f=0;
+ if(!f||!root||!root->bytes||root->size<0x5a4||!root->alias_f0||word(root->bytes+0x25c)||
+    root->bytes[0x2b1]||root->bytes[0x2b4]||!b||!b->work||b->numeric_policy!=GH_STATIC_BINARY32_REFERENCE||
+    b->callee||b->shadow||word(root->bytes+0x214)!=0x4275c8||root->original_vtable214!=0x4275c8)
+    return GH_ACTOR_MODEL_ARGUMENT;
+ gh_actor_model view={.root=*root};
+ gh_actor_trans_call call={.model=&view,.bindings=*b};
+ fenv_t env;if(feholdexcept(&env))return GH_ACTOR_MODEL_UNSUPPORTED;
+ if(fesetround(FE_TONEAREST)){fesetenv(&env);return GH_ACTOR_MODEL_UNSUPPORTED;}
+ gh_actor_model_status status=run(&call,f,1);
+ if(fesetenv(&env))return GH_ACTOR_MODEL_UNSUPPORTED;
+ return status;
+}
+
 #ifdef GH_NATIVE_STARTUP_QA
 #include "qa_cpu_actor_timing.h"
 #define GH_QA_TIMED_FUNCTION gh_actor_model_trans_0014a3e8_timed_body
@@ -120,7 +140,7 @@ gh_actor_model_status GH_QA_TIMED_FUNCTION(gh_actor_trans_call*c,gh_actor_model*
  if(f)*f=0;if(!c||!m||!b||!m->bound||m->native_identity!=m||!m->root.bytes||m->root.size<0x2d0||!b->work||m->work!=b->work||b->numeric_policy!=GH_STATIC_BINARY32_REFERENCE)return GH_ACTOR_MODEL_ARGUMENT;
  if(c->active){if(c->model!=m||!same(&c->bindings,b)||c->root_identity!=m->root.bytes||c->alias_identity!=m->root.alias_f0)return GH_ACTOR_MODEL_BUSY;}
  else{memset(c,0,sizeof(*c));c->model=m;c->bindings=*b;c->root_identity=m->root.bytes;c->alias_identity=m->root.alias_f0;c->active=1;}
- if(c->complete)return GH_ACTOR_MODEL_OK;fenv_t env;if(feholdexcept(&env))return GH_ACTOR_MODEL_UNSUPPORTED;if(fesetround(FE_TONEAREST)){fesetenv(&env);return GH_ACTOR_MODEL_UNSUPPORTED;}gh_actor_model_status e=run(c,f);if(fesetenv(&env))return GH_ACTOR_MODEL_UNSUPPORTED;return e;
+ if(c->complete)return GH_ACTOR_MODEL_OK;fenv_t env;if(feholdexcept(&env))return GH_ACTOR_MODEL_UNSUPPORTED;if(fesetround(FE_TONEAREST)){fesetenv(&env);return GH_ACTOR_MODEL_UNSUPPORTED;}gh_actor_model_status e=run(c,f,0);if(fesetenv(&env))return GH_ACTOR_MODEL_UNSUPPORTED;return e;
 }
 
 #ifdef GH_NATIVE_STARTUP_QA

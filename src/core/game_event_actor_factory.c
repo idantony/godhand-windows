@@ -148,7 +148,7 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
         memcpy(p + 0x2fe, &kind, sizeof(kind));
         memcpy(p + 0x300, &kind, sizeof(kind));
         const uint32_t category = kind == 0x253 || packed_enemy ? 0x40000000 :
-            kind == 0x367 || ev1b_prop || ev2c_prop || ev2a_prop || (authored&&source==0x460) ? 0x20000000 : 0x800000;
+            kind == 0x367 || ev1b_prop || ev2c_prop || ev2a_prop || (authored&&(source==0x460||source==0x3a9)) ? 0x20000000 : 0x800000;
         put(p + 0x2d0, category);
         s->stage = 1;
     }

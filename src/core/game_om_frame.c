@@ -157,7 +157,7 @@ static int em0f_throw(const gh_om_object *o)
 {
  return o&&o->runtime_created&&o->runtime_kind==0x364&&!o->source.bytes&&o->view.original_vtable214==0x4282f0;
 }
-static int weapon(const gh_om_object*o){return o&&(o->source.type==0x382||o->source.type==0x3b4||o->source.type==0x3aa||paper(o)||(o->runtime_created&&o->runtime_kind==0x363&&!o->source.bytes));}
+static int weapon(const gh_om_object*o){return o&&(o->source.type==0x382||o->source.type==0x3b4||o->source.type==0x3a9||o->source.type==0x3aa||paper(o)||(o->runtime_created&&o->runtime_kind==0x363&&!o->source.bytes));}
 static int r101_item(const gh_om_object *o)
 {
  if(!o)return 0;
@@ -291,10 +291,24 @@ static int exchanged_weapon_follow_parent(const gh_actor_model *model,const gh_o
   c->resource_bytes==m->b.resource_bytes&&c->motion_offset==m->motion.offset&&c->candidate_offset==m->sequence_offset&&
   c->start_frame_bits==m->start_frame_bits&&c->blend_frames==m->blend_frames&&c->flags==m->flags;
 }
+/* R304 REL1D4 only constructs OM353. Before its virtual Init the rate
+ * walk at 14E4D0 ends at a null first node. Retain the common Move tail. */
+int gh_om_pending_mount(const gh_om_object *o,const gh_boot_work *w)
+{
+ if(!mount(o)||!w||w->room!=0x304||o->stage!=4||o->initialization||!o->acquired||
+    !o->view.bytes||o->view.size<0x616||o->view.original_vtable214!=0x4275c8||
+    !o->view.alias_f0||!o->resource.bytes||o->resource.kind!=0x353)return 0;
+ const uint8_t *p=o->view.bytes;
+ return word(p+0x214)==0x4275c8&&half(p+0x2fe)==0x353&&!word(p+0x2f4)&&
+    !word(p+0x25c)&&!p[0x2b1]&&!p[0x2b4]&&!p[0x615]&&!word(p+0x5b0)&&!(word(p+0x5b8)&~0x10u)&&
+    o->resource_manager&&o->resource.file_extent_known&&
+    !gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent)&&
+    !memcmp(p+0x490,o->view.alias_f0,12)&&!memcmp(p+0x5d0,p+0x100,12);
+}
 static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,const gh_object_move_request*q,const gh_boot_work*w,uint32_t*pc){
  if(!s||!f||!f->bound||!q||!w||f->bindings.work!=w)return GH_OBJSTEP_ARGUMENT;
  gh_om_object*o=NULL;for(size_t i=0;i<f->count;i++)if(f->objects[i].handle==q->handle){o=f->objects+i;break;}
- void*registered=NULL;if(!o||!o->registered||!o->initialization||!o->view.bytes||o->view.size<0x600||q->actor.bytes!=o->view.bytes||q->actor.size!=o->view.size||q->this_delta||gh_room_object_lookup(f->bindings.pools,q->handle,GH_ROOM_OBJECT_OM,f,&registered)||registered!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
+ void*registered=NULL;if(!o||!o->registered||(!o->initialization&&!gh_om_pending_mount(o,w))||!o->view.bytes||o->view.size<0x600||q->actor.bytes!=o->view.bytes||q->actor.size!=o->view.size||q->this_delta||gh_room_object_lookup(f->bindings.pools,q->handle,GH_ROOM_OBJECT_OM,f,&registered)||registered!=o)return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  if(gh_om_item_factory_class(o->runtime_kind)&&!gh_om_runtime_item_resource(o))return fail(s,0x1c0378,pc,GH_OBJSTEP_ARGUMENT);
  if(om_b5(o)){
   const gh_actor_model *m=&o->initialization->model;
@@ -358,8 +372,8 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
    return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  }
  const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(o->source.type);
- if(profile||o->source.type==0x3b4||o->source.type==0x3aa){
-  gh_om_init_state *c=(o->source.type==0x3b4||o->source.type==0x3aa)?&((gh_om382_state*)o->initialization)->common:
+ if(profile||o->source.type==0x3b4||o->source.type==0x3a9||o->source.type==0x3aa){
+  gh_om_init_state *c=(o->source.type==0x3b4||o->source.type==0x3a9||o->source.type==0x3aa)?&((gh_om382_state*)o->initialization)->common:
     &((gh_om303_state*)o->initialization)->common;
   const uint32_t vt=profile?profile->vtable:0x42aa98;
   if(o->runtime_created||o->stage!=7||!o->source.bytes||o->source.size<64||
@@ -4429,6 +4443,26 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   if(status)return status;
  }
  if((word(p+0x5b0)&1)&&!(word(p+0x5b8)&0x200)&&!(word((const uint8_t*)w+0x5e4)&0x1000000))put(p+0x5b8,word(p+0x5b8)&~0x40u);s->phase=5;}
+ if(s->phase==5&&!c){
+  if(!gh_om_pending_mount(s->object,w))return fail(s,0x14e4d0,f,GH_OBJSTEP_ARGUMENT);
+  if(policy!=GH_STATIC_BINARY32_REFERENCE)return fail(s,0x149eb8,f,GH_OBJSTEP_UNSUPPORTED);
+  /* 1B7864: even with no part list, the constructor's dirty bit requires
+   * the 149EB8 root matrix and blend flag before 14A018 returns. */
+  if(word(p+0x5b8)&0x10u){
+   const uint32_t flags=word(p+0x250);
+   if(!isfinite(number(p+0x27c)))return fail(s,0x149eb8,f,GH_OBJSTEP_UNSUPPORTED);
+   if(!(flags&0x800u)){
+    float position[3],angles[3],scale[3],matrix[16];uint32_t pc=0;
+    memcpy(position,s->object->view.alias_f0,12);memcpy(angles,p+0x100,12);memcpy(scale,p+0x110,12);
+    if(gh_actor_matrix_compose_00147a48(position,angles,scale,p[0x140],matrix,policy,&pc))
+     return fail(s,pc?pc:0x147a48,f,GH_OBJSTEP_CALLEE);
+    memcpy(p+0x80,matrix,64);memcpy(p+0x120,scale,12);
+   }
+   put(p+0x250,number(p+0x27c)>0?flags|4u:flags&~4u);
+   put(p+0x5b8,word(p+0x5b8)&~0x10u);
+  }
+  s->phase=7;
+ }
  if(s->phase==5){if(policy!=GH_STATIC_BINARY32_REFERENCE)return fail(s,0x149220,f,GH_OBJSTEP_UNSUPPORTED);gh_object_step_status e=model_rate(s,weapon(s->object)?s->runtime_rate:1,f);if(e)return e;s->phase=6;}
  if(s->phase==6){const int weapon_model=weapon(s->object);
   if(weapon_model&&word(p+0x600))return fail(s,0x1cf3a8,f,GH_OBJSTEP_UNSUPPORTED);
@@ -4458,7 +4492,7 @@ static gh_object_step_status body(gh_om_frame_state*s,const gh_boot_work*w,gh_st
   if(changed){if(gh_actor_model_update_hierarchy_00149eb8(&c->model,policy))return fail(s,c->model.frontier?c->model.frontier:0x149eb8,f,GH_OBJSTEP_CALLEE);if(!weapon_model)put(p+0x5b8,word(p+0x5b8)&~0x10u);}s->phase=7;
  }
  if(s->phase==7){if(!s->object->view.alias_f0)return fail(s,0x1b7880,f,GH_OBJSTEP_ARGUMENT);memmove(p+0x490,s->object->view.alias_f0,12);memmove(p+0x5d0,p+0x100,12);s->phase=8;}
- if (!c->model.external_owner&&number(s->object->view.alias_f0+4)<-1000) {
+ if ((!c||!c->model.external_owner)&&number(s->object->view.alias_f0+4)<-1000) {
   if (!plain(s->object)&&!base_scenery(s->object)&&s->object->source.type!=0x41c&&!weapon(s->object)&&!mount(s->object)&&!parent35c(s->object)&&s->object->source.type!=0x34f) return fail(s,0x1b79b0,f,GH_OBJSTEP_UNSUPPORTED);
   gh_object_step_status status = remove_object(s, f);
   if (status) return status;

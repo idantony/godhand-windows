@@ -5036,7 +5036,13 @@ int gh_effect_event_actor_root_is_bound(gh_effect_view row,const gh_title_player
     actor->original_vtable214!=0x44b528u)return 0;
  const uint8_t *r=row.bytes;
  const uint32_t id=w(r+0x2a0),mode=w(r+0x128),time=w(r+0xc0);
- return (w(actor->bytes+0x2fc)>>16)==(id>>16)&&w(r)==0x1e3e0010u&&w(r+4)==0x800000u&&
+ if((w(actor->bytes+0x2fc)>>16)!=(id>>16))return 0;
+ /* EV3A EST02 row 0 binds part -2 to EL5A itself. It has no ESP07
+  * child. The actor-root transform is shared with EV09. */
+ if(id==0x065a0000u)return w(r)==0x1e300010u&&w(r+4)==0x800000u&&
+    w(r+0xbc)==0xfffe0001u&&time==0x10000u&&mode==0xff000000u&&
+    w(r+0x130)==1&&!w(r+0x134);
+ return w(r)==0x1e3e0010u&&w(r+4)==0x800000u&&
     w(r+0xbc)==0xfe0001u&&w(r+0x130)==0x07000001u&&!w(r+0x134)&&
     ((id==0x06340000u&&mode==0xff000000u&&time==0x1e001du)||
      (id==0x06100000u&&mode==0xff000002u&&time==0x130012u));
@@ -5083,11 +5089,19 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     (w(row.bytes+0xbc)==0x09040401u||w(row.bytes+0xbc)==0x08040501u))return 1;
  const unsigned source=row_actor>>16;
  const unsigned part=row.bytes[0xbe];
+ if(!selector&&kind==0x65a&&row_actor==0x065a0000u&&w(row.bytes)==0x1efe8010u&&
+    w(row.bytes+4)==0x800000u&&w(row.bytes+0xbc)==0x201&&w(row.bytes+0xc0)==0xffff0000u&&
+    w(row.bytes+0x128)==0xff000100u&&w(row.bytes+0x130)==1&&!w(row.bytes+0x134))return 1;
  /* EV2A uses the scene actor's source kind, even when the resource
   * came from the shared EM06 pack. The floor dust attaches to part 0. */
  if(!selector&&row_actor==kind<<16&&w(row.bytes+0x128)==0xff000000u&&!w(row.bytes+0x134)){
   const uint32_t header=w(row.bytes),flags=w(row.bytes+4);
   const uint32_t texture=w(row.bytes+0xbc),children=w(row.bytes+0x130);
+  if(kind==0x65a&&header==0x1efe8010u&&flags==0x800000u&&children==0x1a000001u){
+   const uint32_t time=w(row.bytes+0xc0);
+   return (time==0x3c0000u&&texture==0x10301u)||
+       (time==0xaa006eu&&(texture==0x10301u||texture==0x20301u||texture==0x30300u||texture==0x40300u));
+  }
   if(children==0x1a000001u){
    if((kind==0x208||kind==0x366)&&header==0x1efe8010u&&flags==0x800000u&&texture==3)return 1;
    if(kind==0x366&&(header==0x1ef68010u||header==0x1ef60010u)&&flags==0xc00000u&&
@@ -6390,8 +6404,8 @@ int gh_effect_esp_type7_record_bound(const gh_game_effects *e,const gh_effect_es
  if((tag&0xffffu)==6&&e&&e->event_registered_41c&&w(v->payload+0x10c)==(tag>>16)+0x24ffu){
   const uint8_t *row=v->record.bytes;
   if((gh_effect_event_actor_root_is_bound(v->record,v->actor,v->selector)||
-     (gh_effect_event_part_is_bound(v->record,v->actor,v->selector)&&
-      w(row)==0x1e3e0010u&&w(row+0x130)==0x07000001u))&&event_owns_row(e,tag,v->record))return 1;
+      gh_effect_event_part_is_bound(v->record,v->actor,v->selector))&&
+     w(row)==0x1e3e0010u&&w(row+0x130)==0x07000001u&&event_owns_row(e,tag,v->record))return 1;
   if(!v->actor&&!v->selector&&w(row)==0x1e3e0010u&&w(row+4)==0x00800000u&&
      w(row+0xbc)==0x00ff0001u&&w(row+0x128)==0xff000000u&&!w(row+0x2a0)&&
      w(row+0x130)==0x07000001u&&!w(row+0x134)&&event_owns_row(e,tag,v->record))return 1;

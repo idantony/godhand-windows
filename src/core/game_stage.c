@@ -85,9 +85,10 @@ gh_stage_status gh_stage_tim2_sprite_resolve(gh_stage_textures*s,const void*raw,
  /* 151990 uses 309C30's even GS pitch for both 64- and 128-wide
   * indexed pictures. EV02's cut6 uses the 64x64 PSMT4 variant. */
  const int size4=(picture.width==128&&(picture.height==128||picture.height==64))||
-    (picture.width==64&&picture.height==64);
+    (picture.width==64&&picture.height==64)||
+    (picture.width==32&&picture.height==32); /* EV3A, 309C70 rounds 1 GS block to 2. */
  const int indexed4=size4&&picture.image_type==4&&picture.clut_type==3&&picture.colors==16&&psm==20&&
-    tw==(picture.width==128?7u:6u)&&th==(picture.height==128?7u:6u);
+    (1u<<tw)==picture.width&&(1u<<th)==picture.height;
  /* The actual 58:2F trail uses this single-picture, linear TIM2 PSMT8 profile. */
  const int indexed8=picture.width==64&&picture.height==64&&picture.image_type==5&&
     picture.clut_type==3&&picture.colors==256&&psm==19&&tw==6&&th==6;

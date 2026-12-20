@@ -119,6 +119,7 @@ int gh_enemy2ad_is_room_supported_profile(const gh_enemy_request *request,uint16
     if(!request||request->object_kind!=0x2ad||request->dependency_kind!=0x2ad)return 0;
     if(room==0x300)return request->entry_number==19&&!request->appearance&&!request->flags&&!request->dependency_flags;
     if(request->entry_number!=0x3f)return 0;
+    if(room==0x404)return !request->appearance&&!request->flags&&!request->dependency_flags;
     return room==0x105||((room==0x102||room==0x204)&&!request->appearance&&!request->flags&&
         !request->dependency_flags);
 }

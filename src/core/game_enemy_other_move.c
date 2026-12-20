@@ -867,7 +867,9 @@ static gh_actor_motion_status r200_ema3_wait_00286aa8(gh_enemy_other_move *s,
     gh_title_player_view *root=prefix->root;
     uint8_t *p=root->bytes;
     if(s->stage==5){
-        if(p[0x2f6]>1||p[0x2f7]!=3)
+        const int variant4=prefix->bindings.work->room==0x304&&
+            prefix->request.appearance==10&&gh_enemy2a2_is_stage3_entry(&prefix->request,0x304);
+        if(p[0x2f6]>1||p[0x2f7]!=(variant4?4:3))
             return stop(s,0x286aa8,GH_ACTOR_MOTION_UNSUPPORTED);
         int found;
         gh_actor_motion_status status=mode1_lookup_00291010(s,actor,&found);
@@ -883,9 +885,15 @@ static gh_actor_motion_status r200_ema3_wait_00286aa8(gh_enemy_other_move *s,
             bindings.context=s->effect_context;
             bindings.sound=s->sound;
             bindings.sound_context=s->sound_context;
+            /* 448BF0[3,4] -> 286B84/286B94. Both calls start at
+             * sample zero and blend for ten frames, even after a frozen Init. */
+            const size_t pair=p[0x2f7]==4?0x148:0xd8;
+            if(!prefix->resource.file_extent_known||prefix->resource.file_extent<pair+8||
+               prefix->resource.file_extent>prefix->resource.size||bindings.resource!=prefix->resource.bytes)
+                return stop(s,0x286ba0,GH_ACTOR_MOTION_BOUNDS);
             gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
-                &s->motion,&prefix->motion,&bindings,word(prefix->resource.bytes+0xd8),
-                word(prefix->resource.bytes+0xdc),0,10,0,0);
+                &s->motion,&prefix->motion,&bindings,word(prefix->resource.bytes+pair),
+                word(prefix->resource.bytes+pair+4),0,10,0,0);
             if(status)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->motion);
@@ -1454,8 +1462,10 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
              (s->stage>=HEAVY_IDLE_BIND&&s->stage<=HEAVY_IDLE_RECOVER_CUE)){
         gh_actor_motion_status status=heavy_idle_00285f78(s,actor);
         if(status)return status;
-    }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==3&&work->room==0x200&&
-              gh_enemy2a2_is_r200_entry(&actor->prefix.request))||
+    }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==3&&
+              ((work->room==0x200&&gh_enemy2a2_is_r200_entry(&actor->prefix.request))||
+               (work->room==0x304&&actor->prefix.request.appearance==10&&
+                gh_enemy2a2_is_stage3_entry(&actor->prefix.request,work->room))))||
              (s->stage>=R200_EMA3_BIND&&s->stage<=R200_EMA3_TEST)){
         gh_actor_motion_status status=r200_ema3_wait_00286aa8(s,actor);
         if(status)return status;

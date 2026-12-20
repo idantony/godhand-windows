@@ -166,7 +166,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
      * placement and room independently of the prior 2908C0 pass. */
     const unsigned room=b->player.model&&b->player.model->work?b->player.model->work->room:0;
     state->enemy_mark.r200_release_all=(uint8_t)(kind==0x202&&
-        ((room>>8)==2||room==0x300||room==0x304));
+        ((room>>8)==2||room==0x300||room==0x304||room==0x404));
     gh_actor_motion_status enemy=gh_enemy_death_mark_00312708(&state->enemy_mark,
      b->enemies,handle,b->voices,&frontier);
     if(enemy)return fail(state,handle,frontier?frontier:0x312708);

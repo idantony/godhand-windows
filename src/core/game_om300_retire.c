@@ -53,7 +53,7 @@ static int r101_currency_item(const gh_om_object *actor)
 
 static int weapon_destructor(uint32_t kind)
 {
- return kind==0x363||kind==0x376||kind==0x382||kind==0x3b4||kind==0x3aa;
+ return kind==0x363||kind==0x376||kind==0x382||kind==0x3b4||kind==0x3a9||kind==0x3aa;
 }
 
 static uint32_t class_vtable(const gh_om_object *actor)
@@ -334,7 +334,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x41c:return 0x17b8f0;
  case 0x357:return 0x1a8930;
  case 0x3d3:case 0x3d4:case 0x3d5:return 0x1c00c8;
- case 0x363:case 0x376:case 0x382:case 0x3b4:case 0x3aa:return 0x1c91b0;
+ case 0x363:case 0x376:case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x1c91b0;
  case 0x364:return 0x1b0d30;
  case 0x3bd:return 0x1b87f0;
  case 0x3be:return 0x1b9030;
@@ -836,7 +836,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
     (factory->bindings.work->room==0x200||factory->bindings.work->room==0x204);
  /* Matched18ECD0 clears the same +600 hitarea then calls1BFB00,
   * already implemented for30E/324/326 in retire_prefix. */
- return gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||kind==0x40a||kind==0x3b4||kind==0x3aa||kind==0x35a||kind==0x34f;
+ return gh_om_is_ceramic_fragment(kind)||gh_om_fragment_profile_for(kind)||kind==0x30e||kind==0x40a||kind==0x3b4||kind==0x3a9||kind==0x3aa||kind==0x35a||kind==0x34f;
 }
 
 int gh_om_fragment_destroy_descriptor(gh_om_factory *factory,uint32_t handle,

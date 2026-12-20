@@ -24,6 +24,10 @@ typedef struct {gh_actor_model *model;gh_actor_trans_bindings bindings;const uin
  * the SAME cursor/model/bindings. Opaque native packet/body calls are required
  * callbacks at exact addresses, never guestcode or successful draw stubs. */
 gh_actor_model_status gh_actor_model_trans_0014a3e8(gh_actor_trans_call *,gh_actor_model *,const gh_actor_trans_bindings *,uint32_t *frontier);
+/* Constructor-only root. Runs depth, visibility and the virtual +38
+ * callback before the null first-node branch. Does not publish a model. */
+gh_actor_model_status gh_actor_trans_empty_root_0014a3e8(const gh_title_player_view *,
+ const gh_actor_trans_bindings *,uint32_t *frontier);
 /* Actual1F8AD8 CLIP-history equivalent finite affine domain. */
 gh_actor_model_status gh_actor_model_box_visible_001f8ad8(const gh_actor_model *,const gh_game_pl_camera *,int *visible,uint32_t *frontier);
 #ifdef __cplusplus
