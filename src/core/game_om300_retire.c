@@ -192,7 +192,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
     !gh_game_objects_validate_source(actor->resource_manager,&actor->resource.source,
       actor->resource.bytes,actor->resource.file_extent)?actor:NULL;
  }
- if(om_kind(actor)==0x31f)return gh_om31f_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
+ if(om_kind(actor)==0x31f)return actor->stage==7&&((gh_om31f_state*)actor->initialization)->stage==12&&gh_om31f_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x34f)return !actor->runtime_created&&actor->view.size==0x7a0&&actor->initialization->stage==6?actor:NULL;
  if(om_kind(actor)==0x35a){
   const gh_om35a_state *door=(const gh_om35a_state*)actor->initialization;
@@ -478,6 +478,31 @@ static gh_om_object *door2_retire_resume(const gh_om300_retirement *state,
  return o;
 }
 
+/* A suspended193FD8 has already rewritten the live VT or released177.
+ * Its retained invocation, canonical registry and resource are the witnesses;
+ * it must not regain admission as a new live31F producer. */
+static gh_om_object *resume_om31f_retirement(const gh_om300_retirement *s,
+ const gh_om300_retire_bindings *b,uint32_t handle)
+{
+ void *found=NULL;
+ if(!s->stage||s->stage>7||!s->object||s->handle!=handle||s->bindings.factory!=b->factory||
+    gh_room_object_lookup(b->factory->bindings.pools,handle,GH_ROOM_OBJECT_OM,b->factory,&found)||found!=s->object)return NULL;
+ gh_om_object *o=found;if(!o->initialization||!o->view.bytes||o->handle!=handle)return NULL;const gh_actor_model *m=&o->initialization->model;
+ const gh_om31f_state *press=(const gh_om31f_state*)o->initialization;
+ if(o->runtime_created||o->stage!=7||o->source.type!=0x31f||!o->source.bytes||o->source.size!=64||
+    gh_om_record_type(o->source.bytes,o->source.version)!=0x31f||o->view.size!=0xb30||
+    o->view.original_vtable214!=0x424b68||(word(o->view.bytes+0x2fc)>>16)!=0x31f||!o->registered||press->stage!=12||press->common.object!=o||
+    press->common.bindings!=b->factory->bindings.initializer||press->effects!=b->effects.effects||
+    m->native_identity!=m||!m->ready||!m->parts_ready||m->root.bytes!=o->view.bytes||m->root.size!=o->view.size||m->root.alias_f0!=o->view.alias_f0||
+    m->pools!=b->factory->bindings.pools||m->work!=b->factory->bindings.work||
+    !m->work||m->work->room!=0x404||(word(o->view.bytes+0x250)&0xa0000000u)!=0xa0000000u||
+    (s->stage<7&&(!o->acquired||!o->resource_manager||gh_game_objects_validate_source(o->resource_manager,
+       &o->resource.source,o->resource.bytes,o->resource.file_extent))))return NULL;
+ const uint32_t vt=word(o->view.bytes+0x214);
+ if((s->stage<=2&&vt!=0x424b68)||(s->stage==3&&vt!=0x424b68&&vt!=0x428a20)||
+    ((s->stage==4||s->stage==5)&&vt!=0x428a20)||(s->stage>=6&&vt!=0x41eaf0))return NULL;
+ return o;
+}
 static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
  const gh_om300_retire_bindings *bindings,uint32_t handle)
 {
@@ -485,8 +510,10 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   return GH_POOL_ARGUMENT;
  gh_om_object *object=registered_om(bindings->factory,handle);
  if(!object)object=door2_retire_resume(state,bindings,handle);
+ if(!object)object=resume_om31f_retirement(state,bindings,handle);
  if(!object)return GH_POOL_ARGUMENT;
- if(om_kind(object)==0x31f)return fail(&state->frontier,0x193fd8);
+ if(om_kind(object)==0x31f){const gh_om31f_state *press=(const gh_om31f_state*)object->initialization;
+  if(press->effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;}
  if(om_kind(object)==0x359){const gh_om359_state*arm=(const gh_om359_state*)object->initialization;
   if(arm->effects&&arm->effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;}
 
@@ -544,6 +571,13 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    if(init->hitarea_created){if(release_hitarea(&init->hitarea,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);init->hitarea_created=0;}
    if(pair->b2_created){if(release_hitarea(&pair->box_b2,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);pair->b2_created=0;}
    if(pair->a_created){if(release_hitarea(&pair->box_a,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);pair->a_created=0;}
+  }else if(om_kind(object)==0x31f){
+   gh_om31f_state *press=(gh_om31f_state*)init;
+   /* Original193FD8/194004/194024: B604 then A608. */
+   if(word(actor+0x604))return fail(&state->frontier,0x1fe278);
+   if(init->hitarea_created){if(release_hitarea(&init->hitarea,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe278);init->hitarea_created=0;put(actor+0x604,0);}
+   if(word(actor+0x608))return fail(&state->frontier,0x1fe148);
+   if(press->attack_created){if(release_hitarea(&press->attack,&state->frontier))return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);press->attack_created=0;put(actor+0x608,0);}
   }else if(om_kind(object)==0x359){
    gh_om359_state *arm=(gh_om359_state*)init;
    /* Original1A9938: B604, A608, then threeboxes, namedFX3/B/A, cOm. */
@@ -727,6 +761,16 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
            om_kind(object)==0x311||om_kind(object)==0x3bd||gh_om_runtime_field_item(om_kind(object))||
            om_kind(object)==0x3da||om_kind(object)==0x308||om_kind(object)==0x351||r101_currency_item(object)){
    /* These classes reach 1B6F38 without a remaining derived HitArea. */
+  }else if(om_kind(object)==0x31f){
+   gh_om31f_state *press=(gh_om31f_state*)init;
+   /* Cold/default cycle has no derived614 box. A future collapse box
+    * must supply its own typed12EC58 owner before this branch expands. */
+   if(word(actor+0x614)||init->geometry_state.box)return fail(&state->frontier,0x12ec58);
+   int live=0;if(gh_effect_create_actor_has_live_refs(press->effects,&object->view,&live)||live)return fail(&state->frontier,0x305b90);
+   if(press->bank_registered){
+    if(gh_game_effects_release_177_00305778(press->effects,press->effect_bank))return fail(&state->frontier,press->effects->frontier?press->effects->frontier:0x305778);
+    press->bank_registered=0;
+   }
   }else if(om_kind(object)==0x359){
    gh_om359_state *arm=(gh_om359_state*)init;
    for(unsigned i=0;i<3;i++)if(arm->boxes[i]){
@@ -859,7 +903,6 @@ gh_room_pool_status gh_om_retire_0030f8b0(gh_om300_full_retirement *state,
  gh_room_pools *pools=factory->bindings.pools;
  if(!state->stage){
   gh_om_object *object=registered_om(factory,handle);
-  if(object&&om_kind(object)==0x31f)return fail(&state->frontier,0x193fd8);
   const gh_room_vector *primary,*dynamic;
   if(!object||word(object->view.bytes+0x214)!=class_vtable(object)||
      (word(object->view.bytes+0x250)&0xa0000000u)!=0xa0000000u||
@@ -906,6 +949,7 @@ static int placed_model_destructor(const gh_om_factory *factory,const gh_om_obje
       word(object->view.bytes+0x2f4)==3&&(word(object->view.bytes+0x9d0)&0xc0000000u)==0xc0000000u;
  /* The placed R101 cylinder's 18DCE0 and the layered 19C610 release
   * the same +650 hit area before calling 1C7DE0. */
+ if(kind==0x31f)return gh_om31f_registered_owner(&object->initialization->model,NULL)==object;
  if(kind==0x30b||kind==0x30c)return factory->bindings.work&&factory->bindings.work->room==0x101;
  /* R200 OM325 inherits the pushable destructor. 199074 releases its
   * +650 box before 199084 calls the 1C7DE0 base. */

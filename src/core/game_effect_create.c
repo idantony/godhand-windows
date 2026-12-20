@@ -7569,7 +7569,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  /* The placed OM35D is shorter than an enemy. Only its own stopped
   * CORE4A/CORE50 emitters and unlinked children may release these borrows. */
  const unsigned kind=w(actor->bytes+0x2fc)>>16;
- const int om35d=kind==0x35d,om3be=kind==0x3be,om3bd=kind==0x3bd,om425=kind==0x425;
+ const int om35d=kind==0x35d,om3be=kind==0x3be,om3bd=kind==0x3bd,om31f=kind==0x31f,om425=kind==0x425;
  if(om35d){
   if(actor->size<0xb00||actor->original_vtable214!=0x428090||w(actor->bytes+0x214)!=0x428090)
    return GH_EFFECT_ARGUMENT;
@@ -7582,6 +7582,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
    return GH_EFFECT_ARGUMENT;
  }else if(om425){
   if(actor->size!=0x600||actor->original_vtable214!=0x422240||w(actor->bytes+0x214)!=0x422240)return GH_EFFECT_ARGUMENT;
+ }else if(om31f){
+  if(actor->size!=0xb30||actor->original_vtable214!=0x424b68||w(actor->bytes+0x214)!=0x424b68)return GH_EFFECT_ARGUMENT;
  }else if(actor->size<0x1560)return GH_EFFECT_ARGUMENT;
  struct gh_effect_native *native=effects->native;
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
@@ -7601,6 +7603,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   if(om3be&&(!devil||view.actor->bytes!=actor->bytes||view.part!=view.model->parts))
    return GH_EFFECT_UNSUPPORTED;
   if(om425&&!om425_emitter_bound(effects,&view))return GH_EFFECT_UNSUPPORTED;
+  if(om31f&&(!view.actor||view.actor->bytes!=actor->bytes||
+      (!om31f_emitter_bound(effects,&view)&&!om31f_impact_emitter_bound(effects,&view))))return GH_EFFECT_UNSUPPORTED;
   const int catapult=om3bd&&stopped_catapult_emitter(effects,&view);
   if(om3bd&&!catapult)return GH_EFFECT_UNSUPPORTED;
   const int heat_ready=player&&w(view.payload+0x18c)==0x00250000u&&
@@ -7634,6 +7638,10 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     (!view.type||(!om3be&&view.type==0x1f))&&gh_effect_devil_esp_is_bound(effects,&view);
   if(om3be&&(!devil||view.actor->bytes!=actor->bytes))return GH_EFFECT_UNSUPPORTED;
   if(om425&&!om425_particle_bound(effects,&view))return GH_EFFECT_UNSUPPORTED;
+  /* Root26 retains its own captured OM1F owner after the old source
+   * emitter has naturally expired or its slot has been reused. */
+  if(om31f&&(!view.actor||view.actor->bytes!=actor->bytes||
+      (!om31f_particle_bound(effects,&view)&&!om31f_impact_particle_bound(effects,&view))))return GH_EFFECT_UNSUPPORTED;
   const int catapult=om3bd&&stopped_catapult_particle(effects,&view);
   if(om3bd&&!catapult)return GH_EFFECT_UNSUPPORTED;
   const int heat_ready=player&&w(view.payload+0x23a)==0x00250000u&&

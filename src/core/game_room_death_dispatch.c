@@ -210,7 +210,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
       actor->original_vtable214==0x41d220&&word(actor->bytes+0x214)==0x41d220&&
       (flags&0xe0000000u)==0xe0000000u;
   gh_actor_model *object_model=NULL;
-  const int exiting_object=borrowed&&(kind==0x35d||kind==0x3be||kind==0x3bd||kind==0x425)&&actor==&om_view&&b->door.factory&&
+  const int exiting_object=borrowed&&(kind==0x31f||kind==0x35d||kind==0x3be||kind==0x3bd||kind==0x425)&&actor==&om_view&&b->door.factory&&
       !gh_om_factory_model_at(b->door.factory,handle,&object_model)&&object_model&&
       object_model->pools==pools&&object_model->native_identity==object_model&&object_model->ready&&
       object_model->root.bytes==actor->bytes;

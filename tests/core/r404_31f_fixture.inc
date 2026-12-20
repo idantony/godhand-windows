@@ -1,6 +1,9 @@
 #include "game_om31f.h"
+#include "game_room_death_dispatch.h"
+static uint32_t r404_31f_effect_clock(void *raw){uint32_t *clock=raw;return ++*clock;}
 static void check_r404_31f(gh_disc *disc,const uint8_t *elf,size_t elf_size)
 {
+ for(unsigned cohort=0;cohort<2;cohort++){
  const unsigned room_id=0x404,expected=5;
  char path[32];snprintf(path,sizeof(path),"st4/r%03x.dat",room_id);
  size_t rn;uint8_t *raw=load(disc,path,&rn);gh_bundle room;gh_bundle_entry oms;
@@ -72,19 +75,63 @@ static void check_r404_31f(gh_disc *disc,const uint8_t *elf,size_t elf_size)
  }
  /* A matching packet from a fresh invocation is not the retained Init producer. */
  gh_effect_create_call forged={0};gh_om_object*first=factory.objects;const gh_effect_create_request rq={1,1,&first->view,1,-1};C(!gh_effect_create_begin(&forged,&rq));gh_effect_create_bindings forged_fx=fx;forged_fx.model=&first->initialization->model;const uint32_t mask=w(emitters+0x26000);C(gh_game_effect_create_00306528(&forged,&forged_fx)==GH_EFFECT_UNSUPPORTED&&forged.frontier==0x303a30&&w(emitters+0x26000)==mask&&!memcmp(&init_expected,&hitstate->random,sizeof(init_expected)));
- const gh_esp_create_bindings children={.storage=storage,.random=&hitstate->random,.work=&work,.policy=GH_STATIC_BINARY32_REFERENCE,.globals=&globals,.atan_coeff=envelope.atan_coeff,.actors=&tables};
- for(unsigned i=0;i<5;++i){gh_om_object*o=factory.objects+i;gh_effect_emitter_view source;C(!gh_effect_create_emitter_at(effects,i,&source)&&source.actor==&o->view&&gh_effect_registered_object_root_emitter_is_bound(effects,&source));
-  gh_esp_create_call child={0};gh_effect_esp_view v;gh_effect_status status=gh_esp_create_begin_00300e30(&child,i,source.serial);if(!status)status=gh_game_esp_create_00300e30(&child,&children);if(status)fprintf(stderr,"31F ESP%u status%d pc%X stage%u\n",i,status,child.frontier,child.stage);
-  C(!status&&child.complete&&child.allocated&&!gh_effect_create_esp_at(effects,child.slot,&v)&&v.type==0x26&&gh_effect_registered_object_esp_is_bound(effects,&v)&&w(v.payload+0x2b4)==2&&w(v.payload+0x2b0)==0x41f00000&&w(v.payload+0x2b8)==0x40400000&&w(v.payload+0x2bc)==0x42200000);
-  gh_esp_update_call update={0};const gh_esp_update_bindings step={.storage=storage,.work=&work,.globals=&globals,.atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.random=&hitstate->random};C(!gh_game_esp_update_002fbed0(&update,&step,child.slot,child.serial)&&update.complete);
-  float position[3];C(!gh_effect_create_esp26_draw_source_002f9e80(effects,child.slot,child.serial,position,&frontier));
+ /* Full original FX frames, including the actual R404 region/ambient path.
+  * The five real root26 creations draw5; the independent ambient stream
+  * starts after those same5 draws, without an artificial Work skip flag. */
+ work.canonical_rate574=1;C(!gh_effects_frame_set_speed_00292f38(&globals,hitstate,&globals.canonical_ratio_754c48,0x3f800000));
+ gh_game_effects *baseline=calloc(1,sizeof(*baseline));uint8_t *baseline_esp=calloc(1,0x100180),*baseline_emitters=calloc(1,0x26060);gh_game_init_state *baseline_init=malloc(sizeof(*baseline_init));C(baseline&&baseline_esp&&baseline_emitters&&baseline_init);memcpy(baseline_init,hitstate,sizeof(*baseline_init));gh_game_mt root_expected=init_expected;for(unsigned i=0;i<5;i++)C(!gh_game_mt_next_0030f348(&root_expected,&word));baseline_init->random=root_expected;
+ C(!gh_game_effects_initialize_00305a68(baseline,baseline_esp,0x100180,baseline_emitters,0x26060,core,core_size,&room));
+ gh_effect_release_bindings baseline_storage={.effects=baseline,.esp=baseline_esp,.emitters=baseline_emitters,.esp_bytes=0x100180,.emitter_bytes=0x26060,.actor_match=gh_effect_create_actor_match,.context=baseline};
+ gh_effects_frame_globals baseline_globals=globals;gh_game_scene_aux baseline_profile={0},profile={0};uint32_t clock=0,baseline_clock=0;gh_game_effects_frame frame={0},baseline_frame={0};
+ const gh_effects_frame_bindings frame_bind={.storage=storage,.work=&work,.init=hitstate,.current_player=&player,.globals=&globals,.profile=&profile,.clock=r404_31f_effect_clock,.clock_context=&clock,.atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.camera=&camera,.actors=&tables};
+ gh_effects_frame_bindings baseline_bind=frame_bind;baseline_bind.storage=baseline_storage;baseline_bind.init=baseline_init;baseline_bind.globals=&baseline_globals;baseline_bind.profile=&baseline_profile;baseline_bind.clock_context=&baseline_clock;
+ for(unsigned age=0;age<(cohort?6u:1u);age++){
+  gh_effect_status e=gh_game_effects_frame_update_0030f228(&frame,&frame_bind);if(e)fprintf(stderr,"31Fcleanup FX%u e%d pc%X stage%u emitter%u esp%u\n",age,e,frame.frontier,frame.stage,frame.emitter_index,frame.esp_index);C(!e);
+  e=gh_game_effects_frame_update_0030f228(&baseline_frame,&baseline_bind);if(e)fprintf(stderr,"31Fbaseline FX%u e%d pc%X\n",age,e,baseline_frame.frontier);C(!e&&!memcmp(&hitstate->random,&baseline_init->random,sizeof(hitstate->random)));
  }
- gh_game_mt child_expected=init_expected;for(unsigned i=0;i<5;++i)C(!gh_game_mt_next_0030f348(&child_expected,&word));C(!memcmp(&child_expected,&hitstate->random,sizeof(child_expected)));
- /* Host abort may not discard live original FX consumers. This does not
-  * claim the as-yet unrecovered193FD8 gameplay destructor. */
- gh_collision_scroll_mutation scroll={0};gh_om300_retire_bindings rb={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,.effects=storage};gh_om_object*retained=factory.objects;const uint32_t old_flags=w(retained->view.bytes+0x250),marked=old_flags|0xa0000002u;memcpy(retained->view.bytes+0x250,&marked,4);gh_om300_full_retirement frontier_only={0};C(gh_om_retire_entry(0x31f)==0x193fd8&&gh_om_retire_0030f8b0(&frontier_only,&rb,retained->handle)==GH_POOL_UNSUPPORTED&&frontier_only.frontier==0x193fd8&&retained->registered&&w(retained->view.bytes+0x214)==0x424b68);memcpy(retained->view.bytes+0x250,&old_flags,4);
- C(gh_om_factory_release(&factory)==GH_PLACE_BUSY&&factory.count==5&&factory.objects[0].registered);
- C(!gh_effect_create_begin_native_shutdown(effects)&&!gh_om_factory_release(&factory)&&gh_collision_solid_units_empty(&solids));
+ unsigned root_slot[5];uint32_t root_serial[5],source_slot[5],source_serial[5];unsigned roots=0;
+ for(unsigned slot=0;slot<1024;slot++){gh_effect_esp_view v;if(gh_effect_create_esp_at(effects,slot,&v)||v.type!=0x26)continue;
+  C(roots<5&&v.initialized&&v.actor&&v.actor==v.selector&&v.parent_emitter==-1&&gh_effect_registered_object_esp_is_bound(effects,&v)&&w(v.payload+0x2b4)==2&&w(v.payload+0x2b0)==0x41f00000&&w(v.payload+0x2b8)==0x40400000&&w(v.payload+0x2bc)==0x42200000);
+  float position[3];C(!gh_effect_create_esp26_draw_source_002f9e80(effects,slot,v.serial,position,&frontier));
+  root_slot[roots]=slot;root_serial[roots]=v.serial;source_slot[roots]=v.emitter_slot;source_serial[roots++]=v.emitter_serial;
+ }C(roots==5);
+ const gh_game_mt child_expected=hitstate->random;
+ /* Actual State5 stop -> repeated death visits -> original193FD8.
+  * No shutdown shortcut: paused root26s outlive their own emitter slots. */
+ gh_audio_registry *registry=NULL;C(!gh_audio_registry_create(&registry));max_align_t audio_identity={0};gh_se_mix mix;
+ C(!gh_se_mix_boot_defaults_002c9e78(&mix,0,GH_SE_DSP_NATIVE_LINEAR_REFERENCE));gh_se_voice_engine *voices=NULL;C(!gh_se_voice_create(registry,(gh_audio_output*)&audio_identity,&mix,&voices));
+ gh_scene_meshes meshes={.pools=&pools};gh_collision_scroll_mutation scroll={0};
+ gh_om300_retire_bindings rb={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids,.effects=storage};
+ gh_room_death_bindings death_bind={.scroll_meshes=&meshes,.door=rb,.hitarea=hitstate,.pairs=&pairs,.dynamic=&dynamic,.effects=effects,.voices=voices,.enemy={.effects=effects}};
+ gh_room_death_dispatch death={0};
+ for(unsigned pass=0;pass<2;pass++)C(!gh_room_death_dispatch_0030f8b0(&death,&death_bind));
+ C(gh_room_death_dispatch_0030f8b0(&death,&death_bind)==GH_POOL_UNSUPPORTED&&death.frontier==0x305b90&&factory.objects[0].registered);
+ gh_om31f_state *first_state=(gh_om31f_state*)factory.objects[0].initialization;
+ C(first_state->bank_registered&&first_state->attack_created&&first_state->common.hitarea_created&&!memcmp(&child_expected,&hitstate->random,sizeof(child_expected)));
+ const uint32_t occupied=w(esp+0x100000);unsigned cursor=0;C(!gh_game_effect_sweep_003062a8(&storage,&cursor,0,-1,0,&frontier)&&!cursor&&w(esp+0x100000)==occupied);
+ for(unsigned i=0;i<5;i++){gh_effect_esp_view v;C(!gh_effect_create_esp_at(effects,root_slot[i],&v)&&v.serial==root_serial[i]&&v.parent_emitter==-1&&(w(esp+0x100080+(root_slot[i]>>5)*4)&(UINT32_C(0x80000000)>>(root_slot[i]&31))));}
+ unsigned expired=0,reused=0;
+ for(unsigned i=0;i<5;i++){gh_effect_emitter_view source;const gh_effect_status e=gh_effect_create_emitter_at(effects,source_slot[i],&source);if(e||source.serial!=source_serial[i])expired++;if(!e&&source.serial!=source_serial[i])reused++;
+  gh_effect_esp_view v;C(!gh_effect_create_esp_at(effects,root_slot[i],&v)&&v.serial==root_serial[i]&&gh_effect_registered_object_esp_is_bound(effects,&v));
+ }C(expired==(cohort?5u:0u));printf("31F paused root26 source expired%u/reused%u through actual R404ambient\n",expired,reused);
+ int live=0;C(!gh_effect_create_actor_has_live_refs(effects,&first->view,&live)&&live);
+ /* Neither a stale receiver nor a linked/unknown native child can be swept. */
+ first->resource.source.generation++;C(gh_effect_create_quiesce_actor_room_exit(effects,&first->view)==GH_EFFECT_UNSUPPORTED&&!gh_effect_create_actor_has_live_refs(effects,&first->view,&live)&&live);first->resource.source.generation--;
+ gh_effect_esp_view badroot;C(!gh_effect_create_esp_at(effects,root_slot[0],&badroot));uint32_t token=1;memcpy(badroot.payload+4,&token,4);C(gh_effect_create_quiesce_actor_room_exit(effects,&first->view)==GH_EFFECT_UNSUPPORTED&&!gh_effect_create_actor_has_live_refs(effects,&first->view,&live)&&live);memset(badroot.payload+4,0,4);
+ /* The genuine default614 isNULL; an unbound future collapse box stays strict. */
+ memcpy(first->view.bytes+0x614,&token,4);C(gh_room_death_dispatch_0030f8b0(&death,&death_bind)==GH_POOL_UNSUPPORTED&&death.frontier==0x12ec58&&death.door.prefix.stage==2&&first_state->bank_registered&&!first_state->attack_created&&!first_state->common.hitarea_created);
+ C(!gh_effect_create_actor_has_live_refs(effects,&first->view,&live)&&!live&&w(esp+0x100000)==occupied);memset(first->view.bytes+0x614,0,4);
+ tables.actors_ready=0;C(gh_room_death_dispatch_0030f8b0(&death,&death_bind)==GH_POOL_UNSUPPORTED&&death.frontier==0x1331b8&&death.door.prefix.stage==3&&!first_state->bank_registered&&w(first->view.bytes+0x214)==0x428a20);
+ unsigned bank_refs=0;for(unsigned i=0;i<64;i++)if(effects->resources[i].kind==0x177)bank_refs=effects->resources[i].references;C(bank_refs==4);
+ const size_t pause_heap=gh_heap_used(heap);const gh_game_mt pause_mt=hitstate->random;C(!gh_om31f_registered_owner(&first_state->common.model,NULL));
+ first->resource.source.generation++;C(gh_room_death_dispatch_0030f8b0(&death,&death_bind)==GH_POOL_UNSUPPORTED&&death.door.prefix.stage==3&&gh_heap_used(heap)==pause_heap&&!memcmp(&pause_mt,&hitstate->random,sizeof(pause_mt)));first->resource.source.generation--;
+ tables.actors_ready=1;gh_room_pool_status done=gh_room_death_dispatch_0030f8b0(&death,&death_bind);if(done)fprintf(stderr,"31F death%d pc%X handle%u prefix%u\n",done,death.frontier,death.blocked_handle,death.door.prefix.stage);C(!done&&!pools.vectors[0].count&&!pools.vectors[3].count&&gh_collision_solid_units_empty(&solids));
+ for(unsigned i=0;i<5;i++){C(!factory.objects[i].registered&&!factory.objects[i].view.bytes);gh_effect_esp_view v;C(gh_effect_create_esp_at(effects,root_slot[i],&v)==GH_EFFECT_UNSUPPORTED);}
+ for(unsigned i=0;i<64;i++)C(effects->resources[i].kind!=0x177||!effects->resources[i].references);
+ C(w(esp+0x100000)==occupied&&!memcmp(&pause_mt,&hitstate->random,sizeof(pause_mt))&&!gh_room_death_dispatch_0030f8b0(&death,&death_bind));
+ C(!gh_om_factory_release_retired(&factory)&&!gh_collision_scroll_mutation_release(&scroll));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
+ gh_effect_create_forget_on_owner_destroy(baseline);free(baseline);free(baseline_esp);free(baseline_emitters);free(baseline_init);
  C(!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&tables)&&!gh_game_object_pool_release_001fdfa8(hitstate,&frontier)&&!gh_collision_pairs_release(&pairs));free(hitstate);gh_game_objects_destroy(local);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(esp);free(emitters);free(core);free(file);free(raw);
- puts("PASS R404 five real31F Init120/part2 dualboxes/solid/layers/177bank/trueEST1,3coldMove each/owner negatives/state1frontier,5ESP38InitMoveDrawsource/10MT/borrow-blockedhostcleanup/zeroheap");
+ puts("PASS R404 five real31F Init120/part2 dualboxes/solid/layers/177bank/trueEST1,3coldMove each/owner negatives/state1frontier,5ESP38InitMoveDrawsource/10ownMT+matchedAmbient/borrow-blocked/originalStop/expiredRoot/dispatch193FD8retry/fullretire/zeroheap");
+ }
 }
