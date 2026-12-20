@@ -1036,6 +1036,25 @@ static int registered_em27_strong_front(const gh_enemy202_move *s,const uint8_t 
     !s->enemy||s->runtime.motion!=&s->enemy->motion.motion||s->runtime.entry!=&s->enemy->entry||
     invalid_registered_motion_witness(s))return 0;
  if(registered_balcony_unarmed(s,p)){
+    if(power==6){
+        const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+        const gh_actor_motion_call *c=&s->substate67_motion;
+        if(word(p+0x16d0)!=0x04200002u||(word(p+0x16d4)&~0x400u)!=0x08000000u||
+           !isfinite(number(word(p+0x17cc)))||number(word(p+0x17cc))>0||
+           word(p+0x17ac)>half(p+0x548)||p[0x17c3]>1)return 0;
+        if(!p[0x2f6]&&s->state1_phase<=7){
+            if(s->state1_phase==7&&c->active){
+                const size_t row=s->reaction_resource_offset;
+                return (row==0x2e0||row==0x2e8)&&
+                    gh_actor_motion_matches_pending_enemy_call(e,c,m,row,row+4,0,2,2u*p[0x17c3],1);
+            }
+            return gh_enemy_r103_grab_square_post(s->enemy,s->player);
+        }
+        /* C1 invalidates the old grab receipt. The bound recoil owns later
+         * calls, even after the player Take expires or a Move object ends. */
+        return (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
+            completed_registered_motion_call(s,0,2,2u*p[0x17c3]);
+    }
     if(power!=12&&power!=24)return 0;
     if(!p[0x2f6])return power==12?gh_enemy_balcony_strike_post(s->enemy,s->player):
         gh_enemy_em27_critical_post(s->runtime.motion->b.model)&&gh_enemy_em27_triangle_take(s->enemy,p);
@@ -1426,6 +1445,13 @@ static gh_actor_motion_status advance_first_reaction_0024c3c8(gh_enemy202_move *
     /* 24DA80 handles amplified Square and ordinary Triangle contacts.
      * After C1 both have the same 2E0/2E8 invocation and wait logic. */
     const int strong_front=triangle&&registered_em27_strong_front(s,p);
+    /* The pending 24E020 call owns the interrupted grab's six-point
+     * loss. Reject a changed receipt before stepping its release again. */
+    if(triangle&&s->state1_phase==7&&s->substate67_motion.active&&
+       owner->request.dependency_kind==0x200&&owner->request.dependency_flags&&
+       gh_enemy204_is_r103_entry(&owner->request,work->room)&&
+       (word(p+0x17b4)==6||word(p+0x17ac)==half(p+0x54a)+6u)&&!strong_front)
+        return stop(s,entry,GH_ACTOR_MOTION_UNSUPPORTED);
     const int triangle_wait=strong_front||(triangle&&(registered_default_standing_reaction(s,p)||registered_default_triangle_rear(s,p)))||card_amplified_recovery||em0a_reaction||boss_triangle||r200||side_heat_finish||side_heat_start||
         (triangle&&(opening_triangle||r104||r103_arena_jumper(owner)));
     const int gate_guard=(dependency==0x200&&stamp==0x10&&

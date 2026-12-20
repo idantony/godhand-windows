@@ -201,11 +201,53 @@ static int registered_md2_stunned_fall(const gh_enemy202_move *s,const uint8_t *
     !gh_hitarea_object_last_hit_actor(&s->enemy->hitareas.units[0],&source)&&source==s->player;
 }
 
+/* The ordinary lethal attack still owns its original sampled C1 until
+ * 253DE8 replaces it. After open clears that receipt, authenticate the
+ * pending AC4 invocation; later frames own the completed AC4 instead. */
+static int registered_arena_md2_lethal_fall(const gh_enemy202_move *s,const uint8_t *p)
+{
+ const gh_enemy_entry *e=s->runtime.entry;const gh_actor_motion *m=s->runtime.motion;
+ if(!s->enemy||e!=&s->enemy->entry||m!=&s->enemy->motion.motion||e->object.view.bytes!=p||
+    !r103_arena_em0a(e)||!own_motion_resource(&m->b)||
+    !gh_effect_registered_em0a_charge_owner(m->b.model,&e->object.view)||
+    invalid_registered_motion_witness(s)||!same_wait_resource(s,e))return 0;
+ const uint8_t *descriptor=elf_span(s->elf,s->elf_bytes,0x3bf770,8);
+ const uint8_t *back=elf_span(s->elf,s->elf_bytes,0x4404f4,4);
+ if(!descriptor||half(descriptor)||half(descriptor+2)!=0xffff||word(descriptor+4)!=0x253de8||
+    !back||word(back)!=0x254090)return 0;
+ /* Phase1 never re-reads the first Take. A later 20A524 may replace
+  * 17AC with zero while the same AC4 keeps playing; its completed C1
+  * remains the authority after binding, including the direct-cue retry. */
+ if(p[0x2f6]||s->state1_phase>=8)
+  return half(p+0x2f4)==0x0701&&p[0x2f6]<=1&&!p[0x2f7]&&p[0x17c3]==1&&!half(p+0x54a)&&
+    completed_registered_motion_call(s,0,5,2)&&bound_recovery_row(s,0xac4);
+ /* Fresh and still-pending replacement calls retain their existing
+  * positive-saved-HP/full-power admission; the native C1 gate is unchanged. */
+ if(!gh_actor_motion_registered_arena_md2_lethal_fall(&m->b))return 0;
+ const gh_actor_motion_call *call=&s->substate67_motion;
+ if(s->state1_phase==7&&call->active&&!p[0x2f6])
+  return s->reaction_resource_offset==0xac4&&
+    gh_actor_motion_matches_pending_enemy_call(e,call,m,0xac4,0xac8,0,5,2,1);
+ const gh_hitarea_object *body=&s->enemy->hitareas.units[0];
+ const gh_title_player_view *source=NULL;gh_title_player_view *receiver=NULL;
+ if(!s->enemy->hitareas.created[0]||!body->bytes||body->size<0x64||body->fallback||body->group!=2||
+    body->state!=e->b.init||gh_hitarea_object_actor(body,&receiver)||receiver!=&e->object.view||
+    gh_hitarea_object_last_hit_actor(body,&source)||source!=s->player||!source||!source->bytes||source->size<0x15f8||
+    source->original_vtable214!=0x41d220||word(source->bytes+0x214)!=0x41d220||half(source->bytes+0x2fe)!=0x100||
+    word(body->bytes+0x40)||half(body->bytes+0x44)!=10||half(body->bytes+0x46)!=0x12||
+    word(body->bytes+0x4c)!=12||word(body->bytes+0x60)!=3||(half(p+0x3ac)&0x100u)||
+    p[0x436]||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !completed_registered_motion_call(s,0,10,2))return 0;
+ return (bound_recovery_row(s,0x8cc)&&completed_interval_sample(m,p,5))||
+        (bound_recovery_row(s,0x8e4)&&completed_interval_sample(m,p,7));
+}
+
 /* The registered own-MD2 Triangle receiver reaches selector07. The user's
  * ELF maps dep20A through440300/4404E0 to ABC/AC4; this is not the B4C
  * scenery fall. The north MD2 can be interrupted on either side. */
 static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
 {
+    if(registered_arena_md2_lethal_fall(s,p))return 1;
     if(!s->enemy||s->runtime.entry!=&s->enemy->entry||
        s->runtime.motion!=&s->enemy->motion.motion||
        !gh_actor_motion_registered_em0a_resource(&s->runtime.motion->b)||
@@ -624,6 +666,10 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     const int em03=gh_enemy203_is_r104_entry(&entry->request,entry->b.work->room)&&
         r104_knockdown_motion(p);
     const int registered=registered_md2_knockdown(s,p);
+    if(r103_arena_em0a(entry)&&p[0x17c3]&&!registered)
+        return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
+    if(registered&&r103_arena_em0a(entry)&&!s->wait_resource.owner)
+        s->wait_resource=entry->resource.source;
     const int card=word(p+0x564)==0x227&&entry->request.dependency_kind==0x200&&
         entry->request.dependency_flags==1;
     const int equipped=card&&entry->b.work->room==0x102&&s->wait_resource.owner&&
@@ -1405,7 +1451,7 @@ static gh_actor_motion_status advance_em00_getup_00257948(gh_enemy202_move *s,ui
                res->file_extent>res->size||motion->b.resource!=res->bytes)
                 return stop(s,0x257d34,GH_ACTOR_MOTION_UNSUPPORTED);
             if(!flip&&canonical_getup&&bound_recovery_row(s,0x528)&&
-               gh_enemy_entry_model_is_r105_em27(motion->b.model))
+               (gh_enemy_entry_model_is_r105_em27(motion->b.model)||gh_enemy_entry_model_is_r103_balcony(motion->b.model)))
                 s->wait_resource=res->source;
             const gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
                 call,motion,&motion->b,word(res->bytes+row),word(res->bytes+row+4),0,flip?3:10,p[0x17c3]?2:0,flip?1:!(em03_getup||r200));

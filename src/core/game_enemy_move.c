@@ -5817,20 +5817,18 @@ static int registered_em00_getup_owner(const gh_enemy202_move *s,const uint8_t *
 {
  if(half(p+0x2f4)!=0x0d01||p[0x2f7]||p[0x2f6]>1||!registered_em00_getup_resource(s))return 0;
  if(p[0x2f6])return registered_em00_getup_motion(s);
- if(gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)&&bound_recovery_row(s,0x528)){
+ if((gh_enemy_entry_model_is_r105_em27(s->runtime.motion->b.model)||
+     gh_enemy_entry_model_is_r103_balcony(s->runtime.motion->b.model))&&bound_recovery_row(s,0x528)){
     const gh_actor_motion_call *call=&s->substate67_motion;
     if(p[0x17c3]>1)return 0;
     if(!s->substate67_stage)return exchanged_escape_end(s,p);
     /* 2A8578 cleared original_call before the release callback paused.
      * Only the pending 2579C0 pair can resume it. */
     const gh_enemy_entry *e=s->runtime.entry;
-    return s->pending_ai_pc==0x257948&&s->state1_phase==6&&!call->complete&&
+    const size_t row=number(word(p+0x17cc))>0?0x358:0x368;
+    return s->pending_ai_pc==0x257948&&s->state1_phase==6&&
        s->wait_resource.owner&&same_wait_resource(s,e)&&
-       recovery_call_has_row(s,number(word(p+0x17cc))>0?0x358:0x368)&&
-       !call->start_frame_bits&&call->blend_frames==10&&call->flags==2u*p[0x17c3]&&
-       call->release_previous&&call->next.model==s->runtime.motion->b.model&&
-       call->next.work==e->b.work&&own_motion_resource(&call->next)&&
-       call->next.resource_bytes==e->resource.file_extent;
+       gh_actor_motion_matches_pending_enemy_call(e,call,s->runtime.motion,row,row+4,0,10,2u*p[0x17c3],1);
  }
  /* Otherwise the exchanged 227 enters from a finished mirrored fall.
   * Preserve the other MD0 entry paths from counters and landings. */
@@ -5986,7 +5984,8 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int exchanged_front=s->pending_ai_pc==0x24da80&&s->state1_phase==22&&
         (word(p+0x2f4)==0x10101||ended_front)&&p[0x17c3]<=1&&
         (registered_balcony_unarmed(s,p)||(registered_north_exchange(s,p)))&&
-        (word(p+0x17b4)==5||word(p+0x17b4)==12||word(p+0x17b4)==24)&&positive_hp(p)&&
+        (word(p+0x17b4)==5||word(p+0x17b4)==12||word(p+0x17b4)==24||
+         (word(p+0x17b4)==6&&registered_balcony_unarmed(s,p)&&word(p+0x17ac)<=half(p+0x548)))&&positive_hp(p)&&
         (word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)||
          heated_kick_loss(p))&&
         (bound_recovery_row(s,0x2e0)||bound_recovery_row(s,0x2e8))&&
@@ -6002,9 +6001,15 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     const int balcony_rise=s->pending_ai_pc==0x257948&&s->substate67_stage==236&&
         registered_balcony_unarmed(s,p)&&registered_em00_getup_motion(s)&&
         p[0x17c3]<=1&&(half(p+0x3ac)&0x10u)&&
-        (word(p+0x2f4)==0x10d01||(word(p+0x2f4)==0x800&&
+        (word(p+0x2f4)==0x10d01||((!word(p+0x2f4)||word(p+0x2f4)==0x800)&&
          card_attack_ended(s->runtime.motion,p,s->runtime.motion->motion.frames,0x10)))&&
-        positive_hp(p)&&word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
+        positive_hp(p)&&((word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u)||
+         /* 25BCC0 separately applies 50, leaving the earlier Take intact. */
+         (bound_recovery_row(s,0x368)&&completed_interval_sample(s->runtime.motion,p,2)&&
+          s->runtime.motion->motion.frames==46&&!word(p+0x5f4)&&!half(p+0x568)&&
+          word(p+0x17ac)<=half(p+0x548)&&
+          ((word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+62u)||
+           (!word(p+0x17b4)&&!word(p+0x17ac)&&half(p+0x548)==half(p+0x54a)+50u))))&&
         s->runtime.motion->flags==2u*p[0x17c3];
     /* 257E64 also runs in the 360 window after the 2508D8 wall
      * recovery. +17AC still includes the pulse and 28FB88 losses. */
@@ -15450,6 +15455,12 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
             return completed_registered_motion_call(s,0,3,flags)&&motion->motion.frames==31&&
                 motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames&&
                 completed_interval_sample(motion,p,1);
+        /* 23E784 selects 3B4 at high rank. Its C1 seeks to frame
+         * two before 26EC60 can reassign the dodging partner. */
+        if(registered_balcony_unarmed(s,p)&&bound_recovery_row(s,0x3b4))
+            return completed_registered_motion_call(s,0x40000000u,2,flags)&&motion->motion.frames==41&&
+                motion->sequence_time>=2&&motion->sequence_time<motion->motion.frames&&
+                completed_interval_sample(motion,p,3);
         /* A second leader can select the first before its 230F20
          * windup has ended. 1B8 uses five blend frames, not ten. */
         if(gh_enemy_entry_model_is_r101_wave4(motion->b.model)&&bound_recovery_row(s,0x1b8))

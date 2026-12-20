@@ -1563,7 +1563,7 @@ int main(int argc,char **argv)
             CHECK(!balcony_activation(owner,init,actor,mirror,RELEASE_FINISH,stamp==8?0x2e8:0x2e0));
             CHECK(!balcony_activation(owner,init,actor,mirror,track,0x5f0));
             CHECK(!balcony_activation(owner,init,actor,mirror,track,mirror?0x5e8:0x5e0));
-            const unsigned partner_rows[]={0x6b8,0x138,0xc0,0x39c,0x3a4,0x3ec,0x1ac};
+            const unsigned partner_rows[]={0x6b8,0x138,0xc0,0x39c,0x3b4,0x3a4,0x3ec,0x1ac};
             for(unsigned i=0;i<sizeof(partner_rows)/sizeof(*partner_rows);++i)
                 CHECK(!balcony_partner(owner,init,actor,elf,elf_size,mirror,partner_rows[i]));
             CHECK(!balcony_contact(disc,owner,init,actor,mirror,0x2e0,0,1));
@@ -1583,6 +1583,8 @@ int main(int argc,char **argv)
     }
     for(unsigned stamp=8;stamp<=9;stamp++)CHECK(!check_r103_balcony_escape(disc,owner,&bindings.actor,elf,elf_size,stamp));
     for(unsigned stamp=8;stamp<=9;stamp++)CHECK(!check_r103_escape_counter(owner,&bindings.actor,elf,elf_size,stamp,effect_core,effect_bytes,&room_bundle));
+    CHECK(!registered_r103_escape_counter_voices(owner,init,disc,elf,elf_size,8));
+    CHECK(!check_r103_counter_body(owner,&bindings.actor,elf,elf_size));
     CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));

@@ -435,6 +435,22 @@ static int reinforcement_rear_voice_producer(const gh_actor_model *model)
     m->blend_frames==2&&m->flags==(0x40u|2u*p[0x17c3]);
 }
 
+/* 24E064 requests local0 from the newly bound front pair. Capture the
+ * same resource certificate as the rear producer; no expired Take needed. */
+static int reinforcement_front_voice_producer(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_r103_balcony(model)||model->root.size<0x17d0)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
+ const uint8_t *p=model->root.bytes;const gh_object_view *r=&e->resource;
+ if(!gh_actor_motion_matches_enemy_call(e,m,2,1,0)||r->file_extent<0x2f0||
+    w(p+0x2f4)!=0x101u||w(p+0x424)||!h(p+0x54a)||w(p+0x17b4)!=6||
+    w(p+0x17ac)!=h(p+0x54a)+6u||w(p+0x17ac)>h(p+0x548)||w(p+0x6ec)||p[0x17c3]>1||
+    w(p+0x16d0)!=0x04200002u||(w(p+0x16d4)&~0x400u)!=0x08000000u||
+    m->blend_frames!=2||m->flags!=2u*p[0x17c3])return 0;
+ return (m->motion.offset==w(r->bytes+0x2e0)&&m->sequence_offset==w(r->bytes+0x2e4))||
+    (m->motion.offset==w(r->bytes+0x2e8)&&m->sequence_offset==w(r->bytes+0x2ec));
+}
+
 static int r104_em03_take_profile(const struct voice *,int16_t,int16_t,const uint8_t *,const uint8_t *);
 static int enemy_reaction_profile(const struct voice *v,int16_t bank,int16_t program,
  const uint8_t *p,const uint8_t *sample)
@@ -599,11 +615,12 @@ static int r105_em27_voice_source(const struct voice *v)
     h(root->bytes+0x2fe)==0x202&&w(root->bytes+0x564)==0x227&&h(root->bytes+0x640)==2;
 }
 
-static int r105_escape_counter_clip(const struct voice *v)
+static int registered_em27_escape_counter_clip(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
- if(!r105_em27_voice_source(v)||!gh_enemy_entry_model_is_r105_em27(model)||
-    w(model->root.bytes+0x2f4)!=0x01011d01u||!model->motion_owner)return 0;
+ const int old_owner=r105_em27_voice_source(v)&&gh_enemy_entry_model_is_r105_em27(model);
+ const int balcony=v->source_owner&&v->part_index==-1&&gh_enemy_entry_model_is_r103_balcony(model);
+ if((!old_owner&&!balcony)||w(model->root.bytes+0x2f4)!=0x01011d01u||!model->motion_owner)return 0;
  const gh_actor_motion *m=model->motion_owner;
  const gh_actor_motion_invocation *c=&m->original_call;
  const gh_object_view *r=&model->enemy_entry->resource;
@@ -618,6 +635,13 @@ static int r105_escape_counter_clip(const struct voice *v)
  for(unsigned row=0x528;row<=0x530;row+=8)
     if(m->motion.offset==w(r->bytes+row)&&m->sequence_offset==w(r->bytes+row+4))return 1;
  return 0;
+}
+
+/* Keep legacy direct-profile callers on their original R105 domain. */
+static int r105_escape_counter_clip(const struct voice *v)
+{
+ return r105_em27_voice_source(v)&&gh_enemy_entry_model_is_r105_em27(v->model)&&
+    registered_em27_escape_counter_clip(v);
 }
 
 static const uint8_t *r104_em03_voice_actor(const struct voice *v)
@@ -5181,6 +5205,7 @@ static int default_grab_sequence_resource(const struct voice *v)
 {
  const gh_actor_model *model=v->model;
  if(!model||(!gh_enemy_entry_model_is_default_counter(model)&&
+    !gh_enemy_entry_model_is_r103_balcony(model)&&
     !(r105_em27_voice_source(v)&&gh_enemy_entry_model_is_r105_em27(model))))return 0;
  const gh_enemy_entry *entry=model->enemy_entry;const gh_object_view *r=&entry->resource;
  const gh_object_source_witness *captured=&v->default_grab_source,*current=&r->source;
@@ -5201,7 +5226,8 @@ static int default_grab_sequence_origin(const struct voice *v,
     !origin||origin->source_bank||origin->bank||origin->source_program!=program||
     origin->program!=(int)program||origin->source_flags||origin->variations||
     !default_grab_sequence_resource(v))return 0;
- if(r105_em27_voice_source(v)&&!r105_escape_counter_clip(v))return 0;
+ if((r105_em27_voice_source(v)||gh_enemy_entry_model_is_r103_balcony(v->model))&&
+    !registered_em27_escape_counter_clip(v))return 0;
  const gh_actor_motion *motion=v->model->motion_owner;
  if(!motion)return 0;
  const gh_actor_motion_invocation *call=&motion->original_call;
@@ -5309,6 +5335,8 @@ static int registered_critical_birth(const struct voice *v)
   * a changed resource generation during pending preparation. */
  if(r103_em0a_voice_actor(v)&&m->motion_owner&&m->motion_owner->b.model==m&&
     m->motion_owner->blend_frames==3&&gh_actor_motion_arena_critical(m->motion_owner))return 1;
+ if(gh_enemy_entry_model_is_r103_balcony(m)&&w(a+0x17b4)==6&&
+    gh_enemy_em27_critical_post(m))return 1;
  if(v->requested_program!=1)return 0;
  /* 20B960 sees the airborne bit during EM0F's grab. CORE01
   * belongs to the retained FEC/FF0 sample, before the fall binds. */
@@ -6362,6 +6390,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
        !same_finite_source(&v->item_spawn_resource.source,&roulette->source))))
    return unsupported(s,0x2cbf78);
  }
+ if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&
+    gh_enemy_entry_model_is_r103_balcony(model)&&model->root.size>0x17b7&&
+    w(model->root.bytes+0x17b4)==6){
+  const struct voice gate={.model=model,.part_index=part,.direct_request=1,.source_owner=owner,
+    .requested_bank=bank,.requested_program=program};
+  if(!registered_critical_birth(&gate))return unsupported(s,0x2cbf78);
+ }
  /* A clamped EM04 MD2 critical cannot use CORE121's generic PCM
   * fallback when its actual producer receipt is stale or contradictory. */
  if(index==64&&!origin&&!bank&&(program==1||program==0x121)&&model->work&&model->work->room==0x103&&
@@ -6396,8 +6431,11 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
      (bank&&bank!=local_bank))return unsupported(s,0x2cbf78);
  }
  const int reinforcement_rear_site=!origin&&!program&&model->work&&model->work->room==0x103&&
-    air_kind==0x227&&h(model->root.bytes+0x2fe)==0x204&&w(model->root.bytes+0x2f4)==0x20101u;
- const int reinforcement_rear=reinforcement_rear_site&&part==-1&&reinforcement_rear_voice_producer(model);
+    air_kind==0x227&&h(model->root.bytes+0x2fe)==0x204&&
+    (w(model->root.bytes+0x2f4)==0x20101u||
+     (w(model->root.bytes+0x2f4)==0x101u&&w(model->root.bytes+0x17b4)==6));
+ const int reinforcement_rear=reinforcement_rear_site&&part==-1&&
+    (reinforcement_rear_voice_producer(model)||reinforcement_front_voice_producer(model));
  if(index==64&&reinforcement_rear_site){
   int32_t actual_bank=-1;
   if(!reinforcement_rear||!gh_enemy_se_banks_uses_registry(model->enemy_entry->b.banks,s->registry)||
@@ -6548,11 +6586,12 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     v->registered_transform_step=1;v->counter_resource=origin->resource;v->counter_resource_bytes=origin->resource_bytes;
    }
    if(!bank&&(program==7||program==0x134)&&model->enemy_entry&&
-      model->enemy_entry->request.object_kind==0x202&&
-      model->enemy_entry->request.dependency_kind>=0x200&&
-      model->enemy_entry->request.dependency_kind<=0x203&&
-      ((w(model->root.bytes+0x564)>=0x200&&w(model->root.bytes+0x564)<=0x203)||
-       (r105_em27_voice_source(v)&&h(model->root.bytes+0x2f4)==0x1d01))){
+      ((model->enemy_entry->request.object_kind==0x202&&
+        model->enemy_entry->request.dependency_kind>=0x200&&
+        model->enemy_entry->request.dependency_kind<=0x203&&
+        ((w(model->root.bytes+0x564)>=0x200&&w(model->root.bytes+0x564)<=0x203)||
+         (r105_em27_voice_source(v)&&h(model->root.bytes+0x2f4)==0x1d01)))||
+       gh_enemy_entry_model_is_r103_balcony(model))){
     /* The same completed caller authors CORE7 and134. Retain its exact
      * requested program as well as C1/source; it is not a model allowlist. */
     v->sequence_default_grab=2;v->counter_resource=origin->resource;

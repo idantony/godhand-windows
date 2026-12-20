@@ -555,6 +555,22 @@ static int registered_arena_md2_resource(const gh_actor_motion_bindings *b,size_
     b->resource_bytes>=extent;
 }
 
+int gh_actor_motion_registered_arena_md2_lethal_fall(const gh_actor_motion_bindings *b)
+{
+ if(!registered_arena_md2_resource(b,0xacc)||!b->model->root.bytes||
+    b->model->root.size<0x17d0||!gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const uint8_t *p=b->model->root.bytes;
+ const gh_actor_motion *m=b->model->motion_owner;
+ const uint32_t saved=rd(p+0x17ac),behavior=rd(p+0x16d0);
+ return m&&m->b.model==b->model&&m->b.work==b->work&&m->b.resource==b->resource&&
+    m->b.resource_bytes==b->resource_bytes&&half(p+0x2f4)==0x0701&&p[0x2f6]<=1&&!p[0x2f7]&&
+    p[0x17c3]==1&&!half(p+0x54a)&&saved&&saved<=12&&saved<=half(p+0x548)&&rd(p+0x17b4)==12&&
+    (behavior==0x04200002u||behavior==0x04201002u)&&rd(p+0x16d4)==0x08000000u&&
+    rd(p+0x16c4)==2&&!p[0x17b9]&&!p[0x17ba]&&p[0x17bb]==1&&!p[0x17bc]&&p[0x17bd]==1&&
+    !rd(p+0x6e4)&&!rd(p+0x6e8)&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&
+    !rd(p+0x704)&&!rd(p+0x70c)&&!rd(p+0x730)&&!rd(p+0x738);
+}
+
 /* The ordinary front response uses EM04's own MD2, not a borrowed EM02. */
 int gh_actor_motion_registered_arena_md2_front(const gh_actor_motion_bindings *b)
 {
@@ -1372,6 +1388,10 @@ static int arena_md2_mirror_pair(const gh_actor_motion_bindings *b,size_t motion
      ((motion==rd(b->resource+0xacc)&&candidate==rd(b->resource+0xad0))||
       (motion==rd(b->resource+0xad4)&&candidate==rd(b->resource+0xad8)));
  }
+ /* 253EC0 reads the retained side even after 28FB88 clamped HP.
+  * 4404F4 selects254090: own AC4/AC8, start0, blend5, flags2. */
+ if(!p[0x2f6]&&blend==5&&gh_actor_motion_registered_arena_md2_lethal_fall(b))
+  return motion==rd(b->resource+0xac4)&&candidate==rd(b->resource+0xac8);
  if(!half(p+0x54a)||half(p+0x54a)>=0x8000u||rd(p+0x6e4)||rd(p+0x6e8)||
     rd(p+0x6ec)||rd(p+0x70c)||rd(p+0x730)||rd(p+0x738))return 0;
  const unsigned state=half(p+0x2f4),variant=p[0x2f7];

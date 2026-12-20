@@ -1614,6 +1614,44 @@ static int balcony_grab_critical(const gh_actor_motion *m,const uint8_t *p)
      arena_motion_sample_pair(m,p,0x50c,0x514,10,m->flags,4,flags));
 }
 
+/* Give07 on 234DE0's own 50C interval reaches 20A574 unchanged.
+ * The incoming Square is power three; six belongs only to the saved debit. */
+static int balcony_grab_square_packet(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!enemy||!balcony_player_strike(enemy,player))return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ return half(body->bytes+0x46)==7&&half(body->bytes+0x44)==100&&word(body->bytes+0x4c)==3&&
+    p[0x17b8]==2&&p[0x17c3]<=1&&!p[0x622]&&word(p+0x16d0)==0x04200002u&&
+    (word(p+0x16d4)&~0x400u)==0x08000000u&&owned_reaction_invocation(enemy)&&
+    isfinite(number(p+0x17cc))&&number(p+0x17cc)<=0&&
+    isfinite(number(p+0x1734))&&number(p+0x1734)<=0&&
+    isfinite(number(p+0x1740))&&number(p+0x1740)<=0&&
+    balcony_grab_critical(&enemy->motion.motion,p);
+}
+
+static int balcony_grab_square_critical(const gh_actor_model *model)
+{
+ if(!gh_enemy_entry_model_is_r103_balcony(model)||!model->motion_owner)return 0;
+ const gh_enemy_entry *e=model->enemy_entry;const uint8_t *p=model->root.bytes;
+ return e->b.init&&!e->b.init->heat[0x10]&&p==e->object.view.bytes&&
+    word(p+0x2f4)==0x101u&&half(p+0x54a)&&word(p+0x17b4)==6&&
+    word(p+0x17ac)==half(p+0x54a)+6u&&word(p+0x17ac)<=half(p+0x548)&&
+    p[0x17b8]==2&&p[0x17c3]<=1&&!p[0x622]&&!word(p+0x6ec)&&
+    p[0x17b9]==2&&p[0x17ba]==2&&p[0x17bb]==1&&p[0x17bc]==2&&p[0x17bd]==2&&
+    word(p+0x16d0)==0x04200002u&&(word(p+0x16d4)&~0x400u)==0x08000000u&&
+    registered_reaction_invocation(e,model->motion_owner,2u)&&
+    balcony_grab_critical(model->motion_owner,p);
+}
+
+int gh_enemy_r103_grab_square_post(const gh_enemy_actor *enemy,const gh_title_player_view *player)
+{
+ if(!balcony_grab_square_packet(enemy,player))return 0;
+ const uint8_t *p=enemy->entry.object.view.bytes;
+ return word(p+0x2f4)==0x101u&&half(p+0x54a)&&word(p+0x17b4)==6&&
+    word(p+0x17ac)==half(p+0x54a)+6u&&word(p+0x17ac)<=half(p+0x548);
+}
+
 static int md0_grab_windup(const gh_actor_motion *m,const uint8_t *p)
 {
  return m->sequence_time>=0&&m->sequence_time<20&&m->sequence_time<m->motion.frames&&
@@ -2413,6 +2451,7 @@ int gh_enemy_em27_critical_post(const gh_actor_model *model)
     const uint8_t *a=model->root.bytes;
     const gh_actor_motion *motion=model->motion_owner;
     if(e->b.init&&e->b.init->heat[0x10])return (half(a+0x3ac)&0x100u)&&em27_activation_post(model);
+    if(balcony_grab_square_critical(model))return 1;
     /* 271CF8 still submits CORE01 when 20A4CC clamps the last HP. */
     if(word(a+0x2f4)==0x701)
         return e->b.init&&!e->b.init->heat[0x10]&&word(a+0x17b4)==24&&
@@ -6282,6 +6321,78 @@ static int md1_airborne_collision(const gh_enemy_actor *enemy,int committed)
     return m&&m->b.model==&sender->initialize.model.model&&gh_actor_motion_bound_md2_exhaustion(m);
 }
 
+/* 25BCC0 ->262750 publishes ordinary Give2E/10. Its Take may be read
+ * after the source has sampled past SEQ1: retain the issued 528 C1, rather
+ * than require the sender's current interval to repeat the publishing bit. */
+static const gh_enemy_entry *registered_counter_body_sender(const gh_enemy_entry *receiver,
+ const gh_title_player_view *source)
+{
+ if(!source||!source->bytes||source->size<0x1944||source->original_vtable214!=0x4479c8||
+    word(source->bytes+0x214)!=0x4479c8||half(source->bytes+0x2fe)!=0x204||
+    word(source->bytes+0x564)!=0x227||word(source->bytes+0x2f4)!=0x01011d01u)return NULL;
+ const gh_enemy_entry *sender=registered_body_sender(receiver,source);
+ if(!sender||!gh_enemy_entry_model_is_r103_balcony(&sender->initialize.model.model)||
+    sender->resource.file_extent<0x530)return NULL;
+ const gh_actor_motion *m=sender->initialize.model.model.motion_owner;
+ if(!m||!registered_reaction_invocation(sender,m,0)||m->blend_frames||
+    m->motion.offset!=word(sender->resource.bytes+0x528)||
+    m->sequence_offset!=word(sender->resource.bytes+0x52c))return NULL;
+ return sender;
+}
+
+/* Living EM27's completed 138/140 attack has no airborne/grounded SEQ
+ * bits after frame63. 20B528 ->20BCE8 ->431834 ->20C784 selects1101.
+ * Selector2 rejects Give2E at20CC20 before any counter-selection RNG. */
+static int registered_counter_body_take(const gh_enemy_actor *enemy,int committed)
+{
+ if(!enemy||!enemy->hitareas.created[0])return 0;
+ const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;const gh_hitarea_object *body=&enemy->hitareas.units[0];
+ if(!p||e->object.view.size<0x1944||!gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model)||
+    word(p+0x564)!=0x227||word(p+0x6ec)||gh_enemy_timers_held_weapon(&enemy->timers)||
+    gh_enemy_timers_room_weapon(&enemy->timers)||p[0x17bc]!=2||p[0x17bd]!=2||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||
+    !isfinite(number(p+0x1740))||number(p+0x1740)>0||
+    !isfinite(number(p+0x1734))||number(p+0x1734)>0||
+    word(p+0x16e8)>(committed?200u:180u)||!owned_reaction_invocation(enemy)||
+    m->motion.frames!=96||m->sequence_time<64||m->sequence_time>=96||p[0x436]||
+    !arena_motion_sample_pair(m,p,0x138,0x140,10,0,8,0)||
+    !body->bytes||body->size<0x64||body->fallback||body->group!=2||body->state!=e->b.init||
+    word(body->bytes+0x40)!=UINT32_MAX||word(body->bytes+0x44)!=0x002e0000u||
+    word(body->bytes+0x4c)!=10||word(body->bytes+0x60)!=3)return 0;
+ const int hp=(int16_t)half(p+0x54a);
+ if(committed){
+    if(word(p+0x2f4)!=0x1101u||hp<=0||word(p+0x17ac)!=(uint32_t)hp+10u||
+       word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=10||word(p+0x54c)!=0x41700000u)return 0;
+ }else if(word(p+0x2f4)!=0x11600u||hp<=10||hp>half(p+0x548))return 0;
+ gh_title_player_view *target=NULL;const gh_title_player_view *source=NULL;
+ return !gh_hitarea_object_actor(body,&target)&&target==&e->object.view&&
+    !gh_hitarea_object_last_hit_actor(body,&source)&&source!=target&&
+    registered_counter_body_sender(e,source)!=NULL;
+}
+
+/* 20A178 can still see Give2E after 25EDF4 selected the grounded
+ * death. Verify the issuer and the landed C1 before 20A3D8 tests HP. */
+static int registered_counter_landed_take(const gh_enemy_actor *enemy,
+ const gh_hitarea_object *body,const gh_title_player_view *source)
+{
+ const gh_enemy_entry *e=&enemy->entry;
+ const gh_actor_motion *m=&enemy->motion.motion;
+ const uint8_t *p=e->object.view.bytes;
+ if(!enemy->hitareas.created[0]||body!=&enemy->hitareas.units[0]||!body->bytes||body->size<0x64||
+    body->fallback||body->group!=2||body->state!=e->b.init||word(body->bytes+0x40)!=UINT32_MAX||
+    word(body->bytes+0x44)!=0x002e0000u||word(body->bytes+0x4c)!=10||word(body->bytes+0x60)!=3||
+    !gh_enemy_entry_model_is_r103_balcony(&e->initialize.model.model)||!p||e->object.view.size<0x17d0||
+    word(p+0x2f4)!=0x10102||half(p+0x54a)||word(p+0x564)!=0x227||word(p+0x6ec)||
+    word(p+0x16d0)!=0x04200002u||word(p+0x16d4)!=0x08000000u||p[0x17c3]>1||
+    !owned_reaction_invocation(enemy)||!(m->sequence_time>=0&&m->sequence_time<m->motion.frames)||
+    !(arena_motion_sample_flags(m,p,0x380,5,2u*p[0x17c3],1,0x208)||
+      arena_motion_sample_flags(m,p,0x388,5,2u*p[0x17c3],1,0x208)))return 0;
+ gh_title_player_view *target=NULL;const gh_title_player_view *last=NULL;
+ return !gh_hitarea_object_actor(body,&target)&&target==&e->object.view&&source!=target&&
+    !gh_hitarea_object_last_hit_actor(body,&last)&&last==source&&registered_counter_body_sender(e,source);
+}
+
 static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
 {
     if(!enemy||!enemy->hitareas.created[0])return 0;
@@ -6294,6 +6405,7 @@ static int registered_recoil_take(const gh_enemy_actor *enemy,int committed)
        body->state!=entry->b.init||word(body->bytes+0x40)!=UINT32_MAX||
        word(body->bytes+0x44)!=0x002e0000u||word(body->bytes+0x4c)!=10||word(body->bytes+0x60)!=3)
         return 0;
+    if(registered_counter_body_take(enemy,committed))return 1;
     if(entry->b.work->room==0x105&&entry->request.dependency_kind==0x203)
         return md1_counter_knockout(enemy,committed)||md1_airborne_collision(enemy,committed);
     const int recovery=entry->b.work->room==0x101&&entry->request.dependency_kind==0x200;
@@ -7045,14 +7157,17 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int twin=body_source&&source_kind==0x204&&entry->request.dependency_kind==0x215;
     const int twin_recoil=twin&&twin_air_recoil(enemy,call,rank,impact);
     const int protected_wall=body_source&&source_kind==0x204&&!call->phase&&twin_wall_contact(enemy,body,source);
+    const int counter_body=body_source&&source_kind==0x204&&registered_counter_body_take(enemy,call->phase!=0);
     const int body_recoil=protected_wall||twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
-        (call->phase?impact:md1_recoil?rank==2:
+        (call->phase?impact:counter_body?rank==5:md1_recoil?rank==2:
           (source_kind==0x204&&(half(p+0x3ac)==0x80||half(p+0x3ac)==0x880||entry->request.dependency_kind==0x200))?rank==3:
           rank==1||(rank==2&&counter_recoil&&word(p+0x2f4)==0x11500u))&&
         registered_recoil_take(enemy,call->phase!=0));
     const int slide_body=enemy&&source_kind==0x202&&effect==0x2e&&
         entry->b.work&&entry->b.work->room==0x101&&registered_em0a_body_take(enemy,0x2e);
-    const int recoil = body_recoil || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
+    const int landed_counter=!call->phase&&body_source&&source_kind==0x204&&
+        registered_counter_landed_take(enemy,body,source);
+    const int recoil = body_recoil || landed_counter || (enemy && (r103_heavy_recoil_collateral(enemy,source,power)||
         r200_heavy_recoil_collateral(call,enemy,source,power)));
     const int arena_counter = recoil || arena_charge || (enemy && r103_counter_collateral(enemy,source,power));
     const int recoil_body=source_kind==0x202&&source!=player&&registered_r102_recoil_take(enemy,body,source);
@@ -10143,8 +10258,24 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     const int balcony_attack=rank==2&&triangle&&dependency==0x227&&pre_hit_hp>kick_power&&
         gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model)&&
         balcony_rank_two_sample(enemy,p,kick_flags);
-    const int balcony_strike=dependency==0x227&&(rank==3||(rank==5&&triangle)||balcony_attack)&&
-        balcony_player_strike(enemy,player);
+    const int balcony_square_scope=dependency==0x227&&rank==5&&effect==7&&
+        word(p+0x2f4)==0x14b00u&&gh_enemy_entry_model_is_r103_balcony(&enemy->entry.initialize.model.model);
+    const int balcony_square_grab=balcony_square_scope&&balcony_grab_square_packet(enemy,player);
+    if(balcony_square_scope&&(call->phase<5||call->phase==amplified_power_ready)){
+        const int committed=call->phase==3||call->phase==4;
+        /* Refuse unproved lethal/cue crossings before any Heat, HP or MT.
+         * A suspended wall probe must still own the exact saved debit. */
+        if(!balcony_square_grab||(!call->phase&&half(p+0x17ca))||
+           (call->phase&&call->effect)||!isfinite(number(p+0x760))||!isfinite(number(p+0x5a8))||
+           (committed?(!half(p+0x54a)||word(p+0x17ac)!=half(p+0x54a)+6u||word(p+0x17b4)!=6):
+             (half(p+0x54a)<=6||half(p+0x54a)>half(p+0x548)||
+              word(p+0x16d4)!=0x08000400u||
+              (int32_t)(word(p+0x16e8)+((int32_t)word(p+0x16ec)<1?5u:0u))>200)))
+            return guarded_damage_stop(frontier,0x20a178,"r103_grab_square",__func__,__LINE__,
+                call,&enemy->entry,body,source,player,rank);
+    }
+    const int balcony_strike=balcony_square_grab||
+        (dependency==0x227&&(rank==3||(rank==5&&triangle)||balcony_attack)&&balcony_player_strike(enemy,player));
     /* A new Give12 can reach 20A178 during the carrier's zero-HP
      * landing. 20A524 replaces the saved lethal HP with zero. */
     const int carrier_retake=triangle&&dependency==0x227&&!half(p+0x54a)&&
@@ -10768,7 +10899,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
          * default owner, unarmed selectors and retained Give contract. */
         const int canonical_square=effect==7&&registered_default_contact_profile(enemy,p,effect,1);
         const int armed_square=em27_punch&&swing_square;
-        const int balcony_combo=balcony_strike&&amplified_triangle&&owned_reaction_invocation(enemy)&&
+        const int balcony_combo=balcony_strike&&(amplified_triangle||balcony_square_grab)&&owned_reaction_invocation(enemy)&&
             ((word(p+0x2f4)==0x11600&&md0_attack_sample(&enemy->motion.motion,p,0x11600,0,half(p+0x3ac)))||
              (word(p+0x2f4)==0x14b00&&balcony_grab_critical(&enemy->motion.motion,p)));
         const int side_grab=triangle&&dependency==0x20f&&word(p+0x2f4)==0x14b00;
@@ -10777,7 +10908,7 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             formation_capture || ((r102_em00 || r101_square) && p[0x2f5] == 0x4b && p[0x2f6] == 1) ||
             (effect==7&&r101_wave4_em27(enemy,p)&&p[0x2f5]==0x16&&p[0x2f6]==1);
         if ((!verified_motion&&(!r104_punch||r104_recovery||r104_braced)) ||
-            (!canonical_square&&!canonical_triangle&&!boss_amplified&&!thrust_square&&(p[0x2f4]||p[0x2f7])) || !rank)
+            (!balcony_square_grab&&!canonical_square&&!canonical_triangle&&!boss_amplified&&!thrust_square&&(p[0x2f4]||p[0x2f7])) || !rank)
             return guarded_damage_stop(frontier, 0x20a4e8, "amplified_motion", __func__,
                 __LINE__, call, &enemy->entry, body, source, player, rank);
         /* 20A4CC adds a separate Heat gain before switching on the hit kind. */
@@ -12027,10 +12158,11 @@ gh_actor_motion_status gh_enemy202_hit_stun_0028ed28(gh_enemy_actor *enemy, uint
         !gh_hitarea_object_last_hit_actor(body,&amplified_source)&&
         (registered_md2_amplified_post(enemy,body,amplified_source,0)||
          gh_enemy_md2_heat_reaction(enemy,amplified_source)||
-         (effect==7&&exchanged_363_square(enemy,p,amplified_source,1)));
+         (effect==7&&(exchanged_363_square(enemy,p,amplified_source,1)||
+          gh_enemy_r103_grab_square_post(enemy,amplified_source))));
     if((!half(p+0x54a)||word(p+0x17ac)<=24u)&&amplified&&r103_arena_em0a(enemy,p)&&!registered_amplified)
         return stop(frontier,0x208f34);
-    const int balcony_square=effect==7&&gh_enemy_balcony_strike_post(enemy,amplified_source);
+    const int balcony_square=effect==7&&(gh_enemy_balcony_strike_post(enemy,amplified_source)||gh_enemy_r103_grab_square_post(enemy,amplified_source));
     const int r105_square=effect==7&&((word(p+0x2f4)==1u&&enemy->entry.b.work->room==0x105&&
         registered_heat_square_post(enemy,amplified_source)&&em00_heat_contact(enemy,p,7))||
         (word(p+0x2f4)==2u&&enemy->entry.b.work->room==0x105&&em00_heat_contact(enemy,p,7))||
@@ -12356,7 +12488,7 @@ gh_actor_motion_status gh_enemy202_impact_00271810(
     const gh_title_player_view *square_source=NULL;
     const int registered_square=!call->effect&&(int32_t)word(init->enemies+0x514)<=0&&
         (registered_default_amplified_post(enemy,p,half(body->bytes+0x46))||
-         exchanged_363_square(enemy,p,player,1))&&
+         exchanged_363_square(enemy,p,player,1)||gh_enemy_r103_grab_square_post(enemy,player))&&
         !gh_hitarea_object_last_hit_actor(body,&square_source)&&square_source==player;
     if(registered_triangle||registered_square||(registered_md2_amplified_post(enemy,body,player,0)&&
        (call->effect==0x12||(!call->effect&&half(body->bytes+0x46)==7)))){
