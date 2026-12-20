@@ -25,6 +25,7 @@
 #include "../core/game_om_factory.h"
 #include "../core/game_om_box_lottery.h"
 #include "../core/game_om_frame.h"
+#include "../core/game_om3bb.h"
 #include "../core/game_om_plank.h"
 #include "../core/game_om382.h"
 #include "../core/game_player_factory.h"
@@ -5841,6 +5842,26 @@ static int room_r204_create_bombs(gh_game_services *s,uint32_t *pc)
  return 0;
 }
 
+static gh_om_frame_runtime room_om_runtime(gh_game_services *s);
+static int room_r204_dead(gh_game_services *,uint8_t,int *);
+
+/* 295F28 checks cEm00 before calling 26ECC0. 4479C8 identifies that
+ * native class even when its EMS resource is shared by several aliases. */
+static int room_r204_active(gh_game_services *s,uint8_t stamp,int *active)
+{
+ gh_game_title_player *actor=NULL;
+ if(gh_enemy_manager_get_00290868(s->b.init,stamp,&actor)){
+  s->r204_task_frontier=0x295978;return 1;
+ }
+ *active=0;
+ if(!actor||actor->view.original_vtable214!=0x4479c8)return 0;
+ if(!actor->view.bytes||actor->view.size<0x16d4){
+  s->r204_task_frontier=0x26ecc0;return 1;
+ }
+ *active=(u32(actor->view.bytes+0x16d0)&2u)!=0;
+ return 0;
+}
+
 /* REL09C8 has its own scheduler slot. Do not advance the second group
  * until the cutscene thread publishes Sys+5EC bit 31. */
 static void room_r204_bombs_000009c8(void *context,int32_t argument)
@@ -5857,9 +5878,11 @@ static void room_r204_bombs_000009c8(void *context,int32_t argument)
  uint8_t *counter=s->room_state.active+0x161c;
  const uint8_t *system=(const uint8_t *)s->b.work+0x5ec;
  w32(flags,u32(flags)|0x80000000u);
- int started=0;
+ static const uint8_t first[]={0,3,4},second[]={5,6,7};
+ unsigned phase=0,delay=0;
+ int sent_one=0,sent_seven=0;
  while(!u32(s->r204_work.pointer)&&!(u32(system)&0x40000000u)){
-  if(!started){
+  if(!phase){
    if(room_r204_create_bombs(s,pc))return;
    gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};
    int32_t slot;
@@ -5868,9 +5891,8 @@ static void room_r204_bombs_000009c8(void *context,int32_t argument)
     return;
    }
    s->b.sound_control->bgm_state_13c=2;
-   started=1;
-  }else if(u32(system)&0x80000000u){
-   static const uint8_t first[]={0,3,4},second[]={5,6,7};
+   phase=1;
+  }else if(phase==1&&(u32(system)&0x80000000u)){
    for(unsigned i=0;i<sizeof(first);i++){
     if(room_r204_set_enemy(s,first[i])||
        gh_enemy_ems_set_stamp_radar_type_00295ee0(s->enemies,s->b.init,first[i],4,pc))return;
@@ -5878,8 +5900,65 @@ static void room_r204_bombs_000009c8(void *context,int32_t argument)
    }
    for(unsigned i=0;i<sizeof(second);i++)if(room_r204_set_enemy(s,second[i]))return;
    w32(counter,u32(counter)+1);
-   *pc=0x1b8480; /* setFire */
-   return;
+   const gh_om_frame_runtime runtime=room_om_runtime(s);
+   gh_om3bb_fire_call fire={0};
+   if(gh_om3bb_set_fire_001b8480(&fire,&s->om_factory,s->r204_bombs[0].object,&runtime,pc)){
+    if(!*pc)*pc=0x1b8480;
+    return;
+   }
+   phase=2;delay=450;
+  }else if(phase==2){
+   const uint32_t i=u32(counter);
+   if(i>=sizeof(first)){*pc=0xdb0;return;}
+   if(delay)delay--;
+   int active;
+   if(room_r204_active(s,first[i],&active))return;
+   if(active||!delay){
+    if(!active&&gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,first[i],pc))return;
+    w32(counter,i+1);
+    phase=3;
+   }
+  }else if(phase==3){
+   for(unsigned i=0;i<2;i++){
+    unsigned bomb;
+    if(gh_om3bb_ck_bomb_001b8718(&s->om_factory,s->r204_bombs[i].object,&bomb)){
+     *pc=0x1b8718;return;
+    }
+    if(bomb){*pc=0x1558;return;}
+   }
+   /* REL1A48 counts dead stamps in both lists and 1. REL19A8 counts
+    * survivors of the first three only. No global enemy total is used. */
+   static const uint8_t order[]={0,3,4,1,5,6,7};
+   unsigned deaths=0,alive_first=0;
+   for(unsigned i=0;i<sizeof(order);i++){
+    int dead;
+    if(room_r204_dead(s,order[i],&dead))return;
+    deaths+=dead!=0;
+    alive_first+=i<3&&!dead;
+   }
+   if(deaths==7){*pc=0x12d8;return;}
+   const uint32_t i=u32(counter);
+   if(i<sizeof(first)&&alive_first<2){
+    w32(counter,i+1);
+    if(gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,first[i],pc))return;
+   }
+   if(deaths>=4&&!sent_one){
+    int active;
+    if(room_r204_active(s,1,&active))return;
+    if(!active){
+     float destination[3];
+     if(!s->title_player.view.alias_f0){*pc=0x295f80;return;}
+     memcpy(destination,s->title_player.view.alias_f0,sizeof(destination));
+     if(gh_enemy_ems_set_stamp_goto_00295f80(s->enemies,s->b.init,1,destination,2,0,pc))return;
+    }
+    sent_one=1;
+   }
+   if(deaths>=6&&!sent_seven){
+    int active;
+    if(room_r204_active(s,7,&active))return;
+    if(!active&&gh_enemy_ems_start_stamp_action_00295ce8(s->enemies,s->b.init,7,pc))return;
+    sent_seven=1;
+   }
   }
   if(gh_task_threads_sleep(s->scenario_threads,1)!=GH_THREAD_OK){*pc=0x2d5aa0;return;}
   if(*pc)return;
@@ -9407,6 +9486,20 @@ static gh_actor_motion_status spawn_stamp8_devil(void *context,const gh_enemy_ac
      s->enemy_sound.bound?&s->enemy_sound:NULL,frontier);
 }
 
+/* Share the real effect, SE and collision callbacks between cOm Move and
+ * the room scenario's direct calls to the same objects. */
+static gh_om_frame_runtime room_om_runtime(gh_game_services *s)
+{
+ return (gh_om_frame_runtime){.init=s->b.init,.canonical_rate=s->b.rate,
+   .solids=&s->collision_solids,.context=s,.break_effect=om_break_effect,.create_effect=om_create_effect,
+   .break_sound=om_break_sound,.break_collision=om_break_collision,.remove_sound=om_remove_sound,.stop_sound=om_stop_sound,.catapult_impact_sound=om_catapult_impact_sound,.ik_globals=s->b.motion_ik_globals,.release_effect=om_motion_effect,
+  .throw_fuse_effect=om364_fuse_effect,.throw_blast_effect=om364_blast_effect,.stop_throw_voice=om364_stop_voice,
+   .fragment_atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL,
+   .action_buttons=&s->action_buttons,.resolve_actor=om_canopy_actor,.scene_tables=&s->scene_tables,
+   .drop_item=om_box_drop_item_002923e8,.award_item=om_item_award_001c2408,
+   .mount_release=room_r102_mount_release_001a7f58};
+}
+
 gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services*s,uint32_t handle,
  uint32_t entry,int16_t delta,const gh_title_player_view*v,const gh_boot_work*work,
  const gh_game_actor_render_provider*provider,uint32_t*f){
@@ -9630,14 +9723,7 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   gh_object_opacity_environment environment={s->b.init,enemy_scene_camera(s),&s->title_player.view,1};
   gh_object_step_status environment_status=gh_om_frame_bind_environment(state,&environment);
   if(environment_status){*f=state->frontier?state->frontier:entry;return GH_SERVICES_ASSET;}
-  gh_om_frame_runtime runtime={.init=s->b.init,.canonical_rate=s->b.rate,
-   .solids=&s->collision_solids,.context=s,.break_effect=om_break_effect,.create_effect=om_create_effect,
-   .break_sound=om_break_sound,.break_collision=om_break_collision,.remove_sound=om_remove_sound,.stop_sound=om_stop_sound,.catapult_impact_sound=om_catapult_impact_sound,.ik_globals=s->b.motion_ik_globals,.release_effect=om_motion_effect,
-  .throw_fuse_effect=om364_fuse_effect,.throw_blast_effect=om364_blast_effect,.stop_throw_voice=om364_stop_voice,
-   .fragment_atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL,
-   .action_buttons=&s->action_buttons,.resolve_actor=om_canopy_actor,.scene_tables=&s->scene_tables,
-   .drop_item=om_box_drop_item_002923e8,.award_item=om_item_award_001c2408,
-   .mount_release=room_r102_mount_release_001a7f58};
+  gh_om_frame_runtime runtime=room_om_runtime(s);
   gh_object_step_status runtime_status=gh_om_frame_bind_runtime(state,&runtime);
   if(runtime_status){*f=state->frontier?state->frontier:entry;return GH_SERVICES_ASSET;}
   if(state->complete){gh_object_step_status e=gh_om_frame_next_call(state);if(e){*f=state->frontier?state->frontier:entry;return GH_SERVICES_ASSET;}}

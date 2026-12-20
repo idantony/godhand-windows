@@ -1,5 +1,22 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 2 room branches, 2026-12-21
+
+* 397b8226 is the published Stage 2 entry checkpoint. ac52b7a0 fixed
+  catapult retirement and 3c3b752e added R204 setup. Local 570e9a8f
+  passed 35 focused checks. R204 is reached with both R200 catapults.
+* Private CPU shortcut qa6825 bypassed the bomb task, supplied one key
+  and positioned at R204's door. The game consumed the key, set the
+  unlock bit and ran the far-side actors through local tick 12893.
+  qa6824 bypassed intermediate volumes, loaded R201 meshes and reached
+  EMS index 2 (208/205). qa6826 kept the R204 intro and stopped on EV2C
+  EST4 at 2B61B0. qa6832 skipped only that event in R204, exposing the
+  point where the scenario lights its first bomb. These downstream
+  checks are separate from the clean New Game and GPU routes below.
+* Keep frequently read data and the two shared build pools on E. The
+  HDD is cold storage. Reuse verified modules even on a failed fixture
+  compilation, after joining all module jobs (318b5f36).
+
 ## Stage 1 results and Stage 2 gates, 2026-12-20
 
 * Clean Windows executable 83489db6 reached the same R103 fight from

@@ -717,6 +717,20 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+* Branch a deterministic replay at the last useful room boundary. Keep
+  independent controls for damage floor, scripted positioning, inventory,
+  encounter setup and event playback. Run an ordinary damage/death control
+  separately. Record which assists were used. A bypass can expose later
+  work immediately, but only the unmodified branch can verify the skipped
+  mechanic. Keep the controls in private build overlays.
+* When a factory and model expose different views of one actor, authenticate
+  both views, the live handle and the resource lifetime. Exercise retirement
+  with a live child effect. For adjacent classes verify the constructor
+  call target, allocation size and vtable before sharing behavior.
+* Reuse the original class and flag dispatch across rooms when its inputs
+  agree. Batch-check real placements and one invalid combination. Distinguish
+  successful scene update from projection and presentation.
+
 When a runner writes its own paired receipt, recheck it in memory. Compare
 the recomputed proof with the stored one and retain exclusive creation
 for new outputs. Compare a small window around the first wrong frame in
