@@ -199,7 +199,7 @@ const gh_actor_model *gh_enemy_ems_om363_sweep_take_model(const gh_enemy_ems *ow
 const gh_actor_model *gh_enemy_ems_armed_combo_take_model(const gh_enemy_ems *owner,
     const gh_title_player_view *view,unsigned kind,unsigned cue)
 {
- if(!owner||!view||(cue!=0x11d&&cue!=0x112))return NULL;
+ if(!owner||!view||(cue!=0x111&&cue!=0x11d&&cue!=0x112))return NULL;
  for(unsigned i=0;i<EMS_ROWS;i++){
   const ems_entry *row=owner->entries+i;
   const gh_enemy_actor *enemy=row->enemy202;
@@ -208,7 +208,26 @@ const gh_actor_model *gh_enemy_ems_armed_combo_take_model(const gh_enemy_ems *ow
   if(!row->entered||enemy->stage!=13||model->enemy_entry!=&enemy->entry||
      model->motion_owner!=&enemy->motion.motion||model->root.bytes!=view->bytes||
      !gh_enemy_entry_model_is_registered(model))return NULL;
+  if(enemy->entry.request.dependency_kind==0x203){
+   /* 221E94 publishes the same 3A/3B combination for the actual
+    * attached OM361. Resolve its entered MD1 and resource generations;
+    * the consumer must not replace scaled Take power with authored20/40. */
+   const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
+   gh_object_view weapon_resource;
+   if(cue!=0x111||!enemy->entry.b.work||enemy->entry.b.work->room!=0x101||
+      enemy->entry.initialize.model.occurrence!=1||!actor_registered(owner,row)||
+      enemy->entry.request.object_kind!=0x202||enemy->entry.request.dependency_flags||
+      object_word(view->bytes+0x6f0)||object_word(view->bytes+0x708)||
+      enemy->timers.room_weapon_factory||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||
+      !gh_registered_equipment_owner(&enemy->entry,held,0x361)||
+      !gh_registered_equipment_resource(held->weapon,&weapon_resource)||
+      !gh_enemy_entry_model_has_registered_resource(model)||
+      !gh_actor_motion_matches_enemy_call(&enemy->entry,&enemy->motion.motion,2,1,0)||
+      !gh_armed_combo_give_matches(model,kind,cue))return NULL;
+   return model;
+  }
   if(enemy->entry.request.dependency_kind==0x202){
+   if(cue!=0x112&&cue!=0x11d)return NULL;
    const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
    if(!actor_registered(owner,row)||enemy->timers.room_weapon_handle||enemy->timers.room_weapon_stage||
       !gh_registered_em02_attachment(&enemy->entry,held,cue==0x112?0x362:0x363)||

@@ -335,11 +335,11 @@ static inline int gh_registered_em27_room363_attack_motion(const gh_actor_model 
 {
  return gh_registered_em27_room363(model,NULL)&&gh_om363_combo_motion_matches(model);
 }
-/* 221DD0 (362) and 221E10 (363) each publish two rows. The player consumes the power retained by
+/* 221E94 (361), 221DD0 (362) and 221E10 (363) each publish two rows. The player consumes the power retained by
  * 260B30, after the original attack and work multipliers have been applied. */
 static inline int gh_armed_combo_give_matches(const gh_actor_model *model,unsigned kind,unsigned cue)
 {
- if((kind!=0x3a&&kind!=0x3b)||(cue!=0x112&&cue!=0x11d)||!gh_om363_issued_motion(model))return 0;
+ if((kind!=0x3a&&kind!=0x3b)||(cue!=0x111&&cue!=0x112&&cue!=0x11d)||!gh_om363_issued_motion(model))return 0;
  const uint8_t *p=model->root.bytes;
  const gh_actor_motion *m=model->motion_owner;
  if(model->root.size<0x1896||gh_pickup_word(p+0x6ec)||p[0x2f7]||

@@ -5750,6 +5750,35 @@ static int check_registered_timer_material(gh_enemy_actor *enemy,const void *elf
     word(ref->bytes+0x3a8)==(override?0x3f800000u:0x3f400000u)&&word(ref->bytes+0x3ac)==word(tint[i]+12));
   }
  }
+ /* Exercise the 250/251 layout with genuine registered mesh references.
+  * Alias an extra slot to the first group so a skipped or repeated write
+  * cannot be hidden by three identical colours. */
+ if(present==3)for(unsigned dep=0x250;dep<=0x251;++dep){
+  gh_enemy_node_cache nodes=enemy->nodes;
+  memset(nodes.nodes,0,6*sizeof(nodes.nodes[0]));
+  nodes.nodes[0]=nodes.nodes[6];nodes.nodes[5]=nodes.nodes[7];
+  memcpy(a,saved,sizeof(saved));memcpy(a+0x564,&dep,4);
+  memset(a+0x1774,0,0x28);memcpy(a+0x16ec,&(uint32_t){UINT32_MAX},4);
+  memcpy(a+0x16d0,&(uint32_t){0x40000u},4);memcpy(a+0x16f0,&(uint32_t){0x3ecccccd},4);
+  gh_enemy202_move move={.runtime={entry,&enemy->b,&nodes,&enemy->hitareas,
+   &enemy->motion.motion,&enemy->timers},.elf=elf,.elf_bytes=elf_size};
+  nodes.nodes[0].owner=NULL;
+  CHECK(gh_enemy_timer_effect_00268788(&move)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==0x2689f0&&move.timer_tint_node==3&&word(a+0x16f0)==0x3f000000&&
+    word(nodes.nodes[6].bytes+0x3a0)==0x3f19999a);
+  nodes.nodes[0]=nodes.nodes[6];nodes.nodes[5].owner=NULL;
+  CHECK(gh_enemy_timer_effect_00268788(&move)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==0x268a70&&move.timer_tint_node==8&&
+    word(nodes.nodes[6].bytes+0x3a0)==0x3f733333&&word(nodes.nodes[7].bytes+0x3a0)==0x3f19999a);
+  nodes.nodes[5]=nodes.nodes[7];a[0x1798]=1;
+  CHECK(gh_enemy_timer_effect_00268788(&move)==GH_ACTOR_MOTION_UNSUPPORTED&&
+    move.frontier==0x268afc&&move.timer_tint_node==9);
+  a[0x1798]=0;
+  CHECK(!gh_enemy_timer_effect_00268788(&move)&&!move.frontier&&
+    word(nodes.nodes[7].bytes+0x3a0)==0x3f733333&&word(nodes.nodes[8].bytes+0x3a0)==0x3f19999a&&
+    word(a+0x16f0)==0x3f000000&&!memcmp(&random,&entry->b.init->random,sizeof(random)));
+  for(unsigned i=0;i<3;++i)CHECK(word(nodes.nodes[6+i].bytes+0x3ac)==word(tint[i]+12));
+ }
  for(unsigned i=0;i<3;++i)if(enemy->nodes.nodes[6+i].bytes)
   memcpy((uint8_t*)enemy->nodes.nodes[6+i].bytes+0x3a0,tint[i],16);
  memcpy(a,saved,sizeof(saved));
@@ -10810,6 +10839,14 @@ static int run_fixture(int argc,char **argv,int attack_effect)
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,0,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
         CHECK(!verify_registered_unarmed_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100));
         CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100,1));
+        /* QA6630: actual OM361 combo source, Give20 -> scaled Take30,
+         * HP51/rank2, unsplit. Cover both original rows, unit/1.5 rates,
+         * and <=10HP lethal continuation with the same registered owner. */
+        CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0x13,20,0x3a,0,0x111,0x3f800000,20,39,2));
+        CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0x13,20,0x3a,0,0x111,0x3fc00000,30,33,2));
+        CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0x12,40,0x3b,0,0x111,0x3f800000,40,27,2));
+        CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0x12,40,0x3b,0,0x111,0x3fc00000,60,15,2));
+        CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,19,0x13,20,0x3a,0,0x111,0x3fc00000,30,0,3));
         CHECK(!verify_registered_player_take(owner,&bindings.actor,elf,elf_size,18,0,0,0x49,UINT32_MAX,0,0x3f800000,0,100,0));
     }
     profile[4]=first_damage_profile_clock();

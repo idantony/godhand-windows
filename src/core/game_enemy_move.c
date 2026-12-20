@@ -918,22 +918,27 @@ static gh_actor_motion_status apply_timer_node_tints_00268788(gh_enemy202_move *
         if(!isfinite(number(rgb[k]))){valid=0;break;}
     }
     if(fesetenv(&env)||!valid)return stop(s,0x268950,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(word(p+0x16d0)&0x40000u){rgb[0]=rgb[1]=0x3f19999a;rgb[2]=0x3f800000;}
-    /* Each completed original mesh write precedes the next pointer read. */
-    for(;s->timer_tint_node<3;++s->timer_tint_node){
-        const unsigned k=6+s->timer_tint_node;
+    /* 268938 tints +178C first. 250/251 additionally visit +1774 and
+     * +1780, using the unmodified fade even during the blue override.
+     * Keep the cursor in original write order for a failed node lookup. */
+    const int extra=dependency==0x250||dependency==0x251;
+    static const uint32_t blue[3]={0x3f19999a,0x3f19999a,0x3f800000};
+    static const uint32_t lookup[3]={0x268938,0x2689f0,0x268a70};
+    static const uint32_t write_pc[3]={0x26895c,0x268a0c,0x268a8c};
+    for(;s->timer_tint_node<(extra?9:3);++s->timer_tint_node){
+        const unsigned index=s->timer_tint_node,group=index/3,k=index<3?index+6:index-3;
         const gh_player_mesh_reference *node=&runtime->nodes->nodes[k];
-        if(word(p+0x1774+4*k))return stop(s,0x268938,GH_ACTOR_MOTION_UNSUPPORTED);
+        if(word(p+0x1774+4*k))return stop(s,lookup[group],GH_ACTOR_MOTION_UNSUPPORTED);
         if(!node->bytes)continue;
         const uint8_t *bytes=NULL;size_t mesh=0;
         if(node->owner!=model||gh_actor_model_node_at(model,(unsigned)node->mesh_index,&bytes,&mesh)||
            mesh!=node->mesh_index||bytes!=node->bytes)
-            return stop(s,0x268938,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(gh_actor_model_node_set_rgb(model,(unsigned)node->mesh_index,rgb))
-            return stop(s,0x26895c,GH_ACTOR_MOTION_UNSUPPORTED);
+            return stop(s,lookup[group],GH_ACTOR_MOTION_UNSUPPORTED);
+        const uint32_t *color=!group&&(word(p+0x16d0)&0x40000u)?blue:rgb;
+        if(gh_actor_model_node_set_rgb(model,(unsigned)node->mesh_index,color))
+            return stop(s,write_pc[group],GH_ACTOR_MOTION_UNSUPPORTED);
     }
-    if(dependency==0x250||dependency==0x251)return stop(s,0x2689f0,GH_ACTOR_MOTION_UNSUPPORTED);
-    if(dependency==0x20b&&word(p+0x1798))return stop(s,0x268afc,GH_ACTOR_MOTION_UNSUPPORTED);
+    if((dependency==0x20b||extra)&&word(p+0x1798))return stop(s,0x268afc,GH_ACTOR_MOTION_UNSUPPORTED);
     if(dependency==0x252)return stop(s,0x268b78,GH_ACTOR_MOTION_UNSUPPORTED);
     return GH_ACTOR_MOTION_OK;
 }
