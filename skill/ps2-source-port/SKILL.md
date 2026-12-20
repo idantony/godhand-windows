@@ -1326,6 +1326,14 @@ and elapsed time separately. In two R105 trials smaller logs
 had little effect on CPU time. Run successful inputs again with the full
 observation interval before testing from New Game.
 
+Before trusting a new shortcut, leave one unmodified segment out of
+the alignment work. Compare its controls and every complete state with a
+longer run. Log any admission mismatch, including the RNG cursor even
+when the sampled value happens to match. Quarantine that frame. Require
+a sustained exact match before the first edited input and rerun the
+winner from the earlier start, then from boot. Record any callback tags
+absent from either run as unverified.
+
 When a shortened route starts at a room entry, verify the card state,
 movie schedule and earlier waits against the pinned full run. Rebase
 simulation ticks, scenes, input indices, handles and room epochs
@@ -1377,6 +1385,19 @@ frame. An interrupted roster with zero entries does not prove retirement.
 Record the input branch point in raw tick coordinates, reconstruct the
 parent tape, then require an identical prefix and a changed first input
 window. Replay the selected candidates from New Game.
+
+With `--resources`, the timeline also reports observed Heat and wallet
+changes. The card reader runs only in R101. A null card count in R102
+or R103 means unobserved. Check HP reaching zero, the room script
+counting the defeat and the actor leaving the roster separately. A
+script may begin the next encounter before all bodies have disappeared.
+
+If an effect keeps producing particles, trace the owner's release
+arguments before assuming a leak. In God Hand, 2A8608 publishes kind
+zero and mode two. Exercise 2A84A8 on the owning motion and check that
+emission stops, detached particles finish and the allocation count
+returns to baseline. Pause an actual ground query and retry it twice
+without allocating a second particle or consuming another random draw.
 
 When a motion switch clears the old invocation before releasing effects,
 check the pending model, work, resource extent, pair, start, blend, flags

@@ -21,6 +21,27 @@ def frame(tick, actors=(), epoch=9, phase=0, count=None):
 
 
 class Timeline(unittest.TestCase):
+    def test_non_card_rooms_keep_retry_and_wallet_evidence(self):
+        def sample(tick, money):
+            rows = [x.replace(b'"room": 257', b'"room": 258') for x in frame(tick)]
+            rows[-1] = rows[-1].replace(b'"key_cards": 2, ', b'')
+            roster = json.loads(rows[0].split(b" ", 1)[1])
+            roster["resources"] = {"known": True, "save": {"money": money}}
+            rows[0] = wave.ROSTER + b" " + json.dumps(roster).encode() + b"\n"
+            return rows
+
+        trace = sample(9, 0) + sample(10, 0) + sample(11, 500)
+        result = wave.summarize(trace, 0x102, 9, 11, resources=True)
+        self.assertEqual(result["cards_continues_retry"], [[9, [None, 0, 0]]])
+        self.assertEqual(result["money"], [[9, 0], [11, 500]])
+        self.assertNotIn("item_awards", result)
+        self.assertNotIn("money", wave.summarize(trace, 0x102, 9, 11))
+        for field in (b"continue_count", b"retry_ready"):
+            with self.assertRaises(ValueError):
+                wave.summarize([x.replace(field, b"missing") for x in trace], 0x102, 9, 11)
+        with self.assertRaises(ValueError):
+            wave.summarize([x.replace(b"key_cards", b"missing") for x in frame(9)], 0x101, 9, 9)
+
     def test_optional_resources_and_distinct_clocks(self):
         def enriched(tick, bits):
             rows = frame(tick)

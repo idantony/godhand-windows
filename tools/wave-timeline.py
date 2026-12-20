@@ -4,7 +4,10 @@ Each entry follows one registered handle. A zero-HP actor can still occupy
 its slot. Only a complete later roster establishes absence. End the window
 before an interrupted frame, which has no authoritative roster.
 
-Optional resources preserve authored heat bits and decode finite binary32 values.
+The QA reader only samples key cards in R101. A null card count in another
+room means the count was not observed. Continue and retry data remain required.
+Optional resources preserve authored heat bits, decode finite binary32 values
+and track observed wallet changes independently of item callbacks.
 Item award ticks use the raw work clock. Association with the
 following complete frame uses stream order only and is labelled explicitly; no
 clock offset or award-caused HP/heat delta is inferred. Missing resources are
@@ -35,7 +38,7 @@ def summarize(lines, room, first, last, actions=False, resources=False):
     epoch = None
     actors, current, live = {}, {}, set()
     player_hp, inventory = [], []
-    heat, awards, pending_awards, award_samples = [], [], [], []
+    heat, awards, pending_awards, award_samples, money = [], [], [], [], []
     frame = {}
     for line in lines:
         if resources and line.startswith(b"QA_ITEM_AWARD "):
@@ -80,6 +83,9 @@ def summarize(lines, room, first, last, actions=False, resources=False):
             kind = facts.get("last_award_kind")
             if facts.get("known") is True and type(kind) is int and 0 < kind < 0xffff:
                 award_samples.append([tick, kind])
+            wallet = facts.get("save") if facts.get("known") is True else None
+            if isinstance(wallet, dict) and type(wallet.get("money")) is int:
+                change(money, tick, wallet["money"])
             if isinstance(raw_heat, dict):
                 sample = dict(raw_heat)
                 for name in ("max", "current", "peak"):
@@ -96,7 +102,12 @@ def summarize(lines, room, first, last, actions=False, resources=False):
                                        **{k: v for k, v in award.items() if k != "tick"}))
             pending_awards.clear()
         change(player_hp, tick, state["player"][0])
-        change(inventory, tick, [row[k] for k in ("key_cards", "continue_count", "retry_ready")])
+        # startup_qa_raw_pad_tape.h omits key_cards outside R101.
+        if any(type(row.get(k)) is not int for k in ("continue_count", "retry_ready")):
+            raise ValueError(f"missing continue or retry state at tick {tick}")
+        if (room == 0x101 or "key_cards" in row) and type(row.get("key_cards")) is not int:
+            raise ValueError(f"invalid card count at tick {tick}")
+        change(inventory, tick, [row.get("key_cards"), row["continue_count"], row["retry_ready"]])
         for handle in live - current.keys():
             actors[handle]["first_absent"] = tick
         for handle, enemy in current.items():
@@ -118,6 +129,8 @@ def summarize(lines, room, first, last, actions=False, resources=False):
             result = dict(room=room, room_epoch=epoch, first=first, last=last,
                           player_hp=player_hp, cards_continues_retry=inventory, actors=list(actors.values()))
             if resources:
+                if money:
+                    result["money"] = money
                 if heat:
                     result["heat"] = heat
                 if awards:
@@ -136,7 +149,7 @@ if __name__ == "__main__":
     parser.add_argument("--first", required=True, type=int)
     parser.add_argument("--last", required=True, type=int)
     parser.add_argument("--actions", action="store_true", help="include state changes for each actor")
-    parser.add_argument("--resources", action="store_true", help="include available heat changes and item awards; award clocks remain raw, frame association uses log order")
+    parser.add_argument("--resources", action="store_true", help="include observed Heat, money and item awards with raw callback clocks")
     args = parser.parse_args()
     with args.trace.open("rb") as stream:
         print(json.dumps(summarize(stream, args.room, args.first, args.last, args.actions, args.resources), indent=2))
