@@ -20,23 +20,28 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
  uint8_t *saved=malloc(entry->object.view.size);CHECK(saved);
  memcpy(saved,e,entry->object.view.size);
  const gh_actor_motion bound=*m;const gh_object_view resource=entry->resource;
- for(unsigned trial=0;trial<20;++trial){
+ for(unsigned trial=0;trial<40;++trial){
   memcpy(e,saved,entry->object.view.size);*m=bound;
-  const int turning=trial>=12&&trial<16,swing=trial>=16;
-  if(turning||swing){
-   const uint8_t *clip=entry->resource.bytes+(turning?0xb0:0x144);
+  const int turning=trial>=12&&trial<16,swing=trial>=16&&trial<20,grab=trial>=20;
+  if(turning||swing||grab){
+   const uint8_t *clip=entry->resource.bytes+(turning?0xb0:grab?0x50c:0x144);
    bind=(gh_actor_motion_call){0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,word(clip),word(clip+4),0,10,0,1)&&
          !gh_actor_motion_call_step_002a8578(&bind));
-   CHECK(m->motion.offset==(turning?0x17f340:0x198c00)&&m->sequence_offset==(turning?0x1810c0:0x19a380));
-   memcpy(e+0x2f4,&(uint32_t){turning?0x30000:0x11500},4);
-   if(swing){
+   if(grab)CHECK(m->motion.frames==61&&m->motion.offset==word(clip)&&m->sequence_offset==word(clip+4));
+   else CHECK(m->motion.offset==(turning?0x17f340:0x198c00)&&m->sequence_offset==(turning?0x1810c0:0x19a380));
+   memcpy(e+0x2f4,&(uint32_t){turning?0x30000:grab?0x14b00:0x11500},4);
+   if(swing||grab){
     memcpy(e+0x16d0,&(uint32_t){0x04200002},4);memcpy(e+0x16d4,&(uint32_t){0x08000400},4);
    }
   }
-  float sample=swing?38:trial==2?0:trial==3?99:4;
+  /* Both counter outcomes at the start, observed frame7 and both sides
+   * of SEQ800, including its last noncritical sample. */
+  static const float grab_samples[]={0,7,9,10,19};
+  float sample=grab?(trial<30?grab_samples[(trial-20)/2]:7):swing?38:trial==2?0:trial==3?99:4;
   memcpy(e+0x430,&sample,4);
-  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&death_half(e+0x3ac)==(swing?0x50:0));
+  CHECK(!gh_actor_motion_sequence_002c7fd0(m,1,GH_STATIC_BINARY32_REFERENCE,&pc)&&
+        death_half(e+0x3ac)==(grab&&sample>=10?0x800:swing?0x50:0));
   sample+=1;memcpy(e+0x430,&sample,4);
   switch(trial){
   case 4:m->original_call.release_previous=0;break;
@@ -48,7 +53,11 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
   case 10:entry->resource.source.owner=NULL;break;
   case 11:m->motion.offset=m->original_call.motion_offset=word(entry->resource.bytes+0xb0);break;
   case 14:case 18:m->original_call.candidate_offset+=4;break;
-  case 15:case 19:m->sequence_time+=1;break;
+  case 15:case 19:case 34:case 35:m->sequence_time+=1;break;
+  case 30:case 31:m->original_call.candidate_offset+=4;break;
+  case 32:case 33:m->original_call.release_previous=0;break;
+  case 36:case 37:m->b.borrowed_resource_handle=1;break;
+  case 38:case 39:e[0x17c3]=1;break;
   }
   const unsigned counter=trial&1u;
   gh_game_mt expected;uint32_t draw;
@@ -60,7 +69,7 @@ static int check_em00_idle_counter(gh_enemy_actor *enemy,gh_game_title_player *p
   const gh_game_mt initial=init->random;
   gh_enemy202_hit_call call={0};
   const gh_actor_motion_status status=gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc);
-  if((trial>=4&&trial<12)||(trial>=12&&(trial&2u))){
+  if((trial>=4&&trial<12)||(trial>=12&&trial<20&&(trial&2u))||trial>=30){
    CHECK(status&&pc==0x20cd00&&call.phase==3&&death_half(e+0x54a)==71u-power&&
      !memcmp(&initial,&init->random,sizeof(initial)));
    CHECK(gh_enemy202_hit_0020a178(&call,enemy,&player->view,2,&pc)&&pc==0x20cd00&&

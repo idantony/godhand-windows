@@ -3629,6 +3629,7 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
 {
     const int idle=(action==0x10000u||action==0x30000u)&&behavior==0x04200402u&&status==0x08000000u;
     const int close=action==0x00011500u&&behavior==0x04200002u&&status==0x08000400u;
+    const int grab=action==0x00014b00u&&behavior==0x04200002u&&status==0x08000400u;
     /* 20CE78 sees the completed MD0 sample during the R100 approach.
      * Authenticate the bound clip and recompute its flag intervals. */
     const int advancing=(((action==0x11500u||action==0x14b00u)&&behavior==0x24200202u&&status==0x08000400u)||
@@ -3638,10 +3639,14 @@ static int registered_em00_square_probe(const gh_enemy_actor *enemy,const uint8_
     const gh_actor_motion *m=&enemy->motion.motion;
     if(effect==7&&enemy->entry.b.init&&enemy->entry.b.init->heat[0x10])
         return em00_heat_contact(enemy,p,effect);
-    if((!idle&&!close&&!advancing)||!registered_em00_square(enemy,p,effect)||
+    if((!idle&&!close&&!grab&&!advancing)||!registered_em00_square(enemy,p,effect)||
        !gh_enemy_entry_model_is_default_counter(model)||!gh_enemy_entry_model_has_registered_resource(model)||
        !owned_reaction_invocation(enemy)||!(m->sequence_time>=0))return 0;
     if(advancing)return gh_enemy_em00_approach_counter_sample(enemy,p);
+    /* 234DE0/235670 issues the same MD0 50C at start0/blend10.
+     * Give07 reaches 20CE78 during its clear and SEQ800 windup.
+     * Preserve the issued mirror and reject the critical catch interval. */
+    if(grab)return p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&md0_grab_windup(m,p);
     /* Turning still owns B0/B4. The 144 swing can publish SEQ10
      * alongside 40 after the active Give, before changing state. */
     if(idle)return m->sequence_time<m->motion.frames&&arena_motion_sample(m,p,action==0x30000u?0xb0:0x98,10,0,0);
@@ -8101,17 +8106,25 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         entry->request.flags==0x50100000u&&word(p+0x16d0)==0x24202402u&&
         gh_actor_motion_registered_md0_wave_counter(&enemy->motion.motion.b)&&
         !enemy->timers.held&&!enemy->timers.loose;
+    /* 20AF18 checks guard bit 2000 before 20B05C tests facing and
+     * 173C. The unarmed MD0 keeps this bit through its 3A4 exit.
+     * Below rank three, 20B15C skips the extra timer draw. */
+    const int md0_guard=rank==2&&placed&&p[0x17bc]==1&&p[0x17bd]==1&&
+        !entry->initialize.model.occurrence&&half(p+0x640)==entry->request.entry_number&&
+        unarmed_fall(enemy,p,0x04202402u)&&!body->state->heat[0x10]&&!word(player->bytes+0x5fc)&&
+        enemy->motion.motion.sequence_time>=0&&enemy->motion.motion.sequence_time<enemy->motion.motion.motion.frames;
     const int placed_guard=placed&&p[0x17bc]==1&&p[0x17bd]==1&&half(p+0x3ac)==0xc0&&
-        (street_guard||reinforcement_guard||(rank==3&&word(p+0x16d0)==0x04202402u)||(rank==1&&word(p+0x16d0)==0x04202602u));
+        (md0_guard||street_guard||reinforcement_guard||(rank==3&&word(p+0x16d0)==0x04202402u)||(rank==1&&word(p+0x16d0)==0x04202602u));
     /* 23AFD8 keeps bit 2000 set while 3A4 plays. A frontal kick
      * after 173C expires reaches 20B1E8 even in phase three. */
-    const int exit_md1=guard_md1&&!resumed&&state==0x01036900u&&number(p+0x173c)<=0&&
-        entry->initialize.model.occurrence==1&&gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
+    const int exit_guard=(md0_guard||(guard_md1&&entry->initialize.model.occurrence==1))&&
+        !resumed&&state==0x01036900u&&number(p+0x173c)<=0&&
+        gh_enemy_entry_model_has_registered_resource(&entry->initialize.model.model)&&
         enemy->motion.motion.sequence_time>=0&&enemy->motion.motion.sequence_time<enemy->motion.motion.motion.frames&&
         owned_reaction_invocation_flags(enemy,0)&&
         arena_motion_sample(&enemy->motion.motion,p,0x3a4,10,0,0);
-    return (guard_md1||placed_guard||(rank==1&&word(p+0x16d0)==0x04202402u))&&
-        (resumed?state==0x01006900u:exit_md1||(state&~0x01000000u)==0x00016900u)&&
+    return (guard_md1||placed_guard||exit_guard||(rank==1&&word(p+0x16d0)==0x04202402u))&&
+        (resumed?state==0x01006900u:exit_guard||(state&~0x01000000u)==0x00016900u)&&
         word(p+0x16d4)==0x08000000u&&
         p[0x1650]==entry->request.appearance&&isfinite(number(p+0x173c))&&
         (!resumed||number(p+0x173c)>0||((north_md1||((rank==3||street_guard)&&placed_guard))&&!word(p+0x173c)))&&
@@ -8119,10 +8132,10 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
         word(p+0x17b4)==12&&saved&&saved<=half(p+0x548)&&
         half(p+0x54a)==(resumed?saved:saved>12?saved-12:0)&&
         (md1?(enemy->timers.held?(saved>12&&registered_em03_attached_sample(enemy,p,0x12)):
-            (registered_default_triangle_owner(enemy,p,0x12)&&(exit_md1||registered_em03_guard_sample(enemy,p)))):
+            (registered_default_triangle_owner(enemy,p,0x12)&&(exit_guard||registered_em03_guard_sample(enemy,p)))):
             ((placed||r103_first_wave_em00(enemy))&&entry->initialize.model.occurrence==0&&
-             registered_default_triangle_owner(enemy,p,0x12)&&owned_reaction_invocation(enemy)&&
-             arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac))));
+             registered_default_triangle_owner(enemy,p,0x12)&&(exit_guard||(owned_reaction_invocation(enemy)&&
+             arena_motion_sample(&enemy->motion.motion,p,0x39c,3,1,half(p+0x3ac))))));
 }
 
 static gh_actor_motion_status finish_default_d140_counter(gh_enemy202_hit_call *call,

@@ -1244,9 +1244,10 @@ static int registered_default_evade_motion(const gh_actor_motion_bindings *b,siz
  const gh_enemy_entry *entry=b->model->enemy_entry;
  const uint8_t *p=b->model->root.bytes;
  const unsigned dependency=rd(p+0x564);
- /* MD0's nonzero seek belongs to 20CEE8's unmirrored Square counter.
-  * The ordinary zero-start mirror is already handled by 157568. */
- const int em00=dependency==0x200&&start&&!p[0x2f6]&&!p[0x17c3]&&
+ /* 214E68 reads the mirror through 276468 before the variant
+  * branch. 215238 combines it with 40 even on the frame-five seek.
+  * registered_unarmed_resource validates the selector below. */
+ const int em00=dependency==0x200&&start&&!p[0x2f6]&&
     registered_unarmed_resource(b,0x200,0,0xf4)&&
     gh_enemy_entry_model_is_default_counter(b->model)&&gh_enemy_entry_model_has_registered_resource(b->model)&&
     p[0x17b9]==1&&!b->borrowed_resource_owner&&!b->borrowed_resource_entry&&

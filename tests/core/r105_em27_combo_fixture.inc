@@ -2100,10 +2100,11 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
  if((stamp<2&&!placed_dodge)||late_md0_guard||late_guard||md4_guard||exchanged_guard){
   const int lethal=stamp==1&&frame==27;
   const int street_guard=row==0x7c4&&rank==2&&!late_guard;
+  const int placed_md0_guard=rank==2&&!stamp&&row==0x39c;
   const unsigned guard_room=enemy->entry.b.work->room;
   if(street_md0_guard)enemy->entry.b.work->room=0x101;
-  const uint32_t before=late_md0_guard?14:md1_punch?45:street_md0_guard?(frame==2?50:26):md4_guard?14:rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
-  const uint32_t timer=street_md0_guard?0x41400000:md4_guard?(frame==2?0x4132f82cu:0x4162f82cu):rank==3?1075024728u:street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
+  const uint32_t before=placed_md0_guard?50:late_md0_guard?14:md1_punch?45:street_md0_guard?(frame==2?50:26):md4_guard?14:rank==3?50:street_guard?26:late_guard?50:exchanged_guard?(triangle?171:counter==4?power:counter==5?1:259):lethal?9:stamp?33:26;
+  const uint32_t timer=placed_md0_guard?0x40856bc0:street_md0_guard?0x41400000:md4_guard?(frame==2?0x4132f82cu:0x4162f82cu):rank==3?1075024728u:street_guard?1105881780u:exchanged_guard?(triangle?1096737564:1083703224):lethal?1097123948:stamp?1109076522:1096818092;
   const int side_zero=exchanged_guard&&!triangle&&frame==11;
   put(a+0x2f4,street_md0_guard||(stamp&&!late_md0_guard&&!lethal&&!side_zero&&(!md4_guard||frame==2))?0x01016900:0x00016900);
   put(a+0x548,(before<<16)|(exchanged_guard?322:74));put(a+0x16d0,late_md0_guard?0x24202402:md4_guard?0x24202502:late_guard?0x04202502:
@@ -2116,24 +2117,31 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   stamp9_6b_sound_probe sound={.pause=1};
   m->b.sound=stamp9_6b_record_sound;m->b.sound_context=&sound;
   gh_enemy202_hit_call hit={0};
-  if(late_guard&&row==0x7c4&&(frame==3||frame==4)){
-   /* Stamp 6 leaves the loop through 3A4 with its guard flag set.
+  if((placed_md0_guard&&frame==3)||(late_guard&&row==0x7c4&&(frame==3||frame==4))){
+   /* Both MD0 and MD1 leave the loop through 3A4 with bit 2000 set.
     * The expired timer refunds the kick before the 3BC deflection. */
+   const unsigned exiting_hp=placed_md0_guard?26:52;
    gh_actor_motion_call exit_call={0},deflect={0};
    put(a+0x2f4,0x01026900);
    C(!gh_actor_motion_call_open_parameters_002a8578(&exit_call,m,&m->b,word(resource->bytes+0x3a4),
       word(resource->bytes+0x3a8),0,10,0,1)&&!gh_actor_motion_call_step_002a8578(&exit_call)&&exit_call.complete);
-   put(a+0x2f4,0x01036900);put(a+0x548,(52u<<16)|74);put(a+0x173c,3210263168u);
-   put(a+0x3ac,0);m->sequence_time=2;put(a+0x41c,0x40000000);put(a+0x430,0x40400000);
+   put(a+0x2f4,0x01036900);put(a+0x548,(exiting_hp<<16)|74);put(a+0x173c,placed_md0_guard?0xbf0859c0:3210263168u);
+   put(a+0x3ac,0);m->sequence_time=placed_md0_guard?3:2;
+   put(a+0x41c,placed_md0_guard?0x40400000:0x40000000);put(a+0x430,placed_md0_guard?0x40800000:0x40400000);
    m->original_call.candidate_offset++;
    C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!sound.calls&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
    m->original_call.candidate_offset--;
    const int damage=gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc);
-   if(damage)fprintf(stderr,"MD1 exit Take pc%X phase%u hp%u\n",pc,hit.phase,word(a+0x548)>>16);
+   if(damage)fprintf(stderr,"MD%u exit Take pc%X phase%u hp%u\n",!placed_md0_guard,pc,hit.phase,word(a+0x548)>>16);
    C(!damage&&hit.phase==5&&hit.reacted&&!sound.calls&&word(a+0x2f4)==0x6f00&&
-     word(a+0x17ac)==52&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==52&&
+     word(a+0x17ac)==exiting_hp&&word(a+0x17b4)==12&&(word(a+0x548)>>16)==exiting_hp&&
      !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+   if(placed_md0_guard){
+    C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!sound.calls&&
+      (word(a+0x548)>>16)==exiting_hp&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
+    goto release_contact;
+   }
    C(!gh_actor_motion_call_open_parameters_002a8578(&deflect,m,&m->b,word(resource->bytes+0x3bc),
       word(resource->bytes+0x3c0),0,1,0,1)&&!gh_actor_motion_call_step_002a8578(&deflect)&&deflect.complete);
    put(a+0x2f4,0x16f00);put(a+0x16d0,0x04200402);put(a+0x430,0x41200000);
@@ -2233,7 +2241,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
    goto release_contact;
   }
   put(a+0x16e8,0);put(a+0x16ec,0);
-  if(exchanged_guard||md4_guard||street_md0_guard){
+  if(exchanged_guard||md4_guard||street_md0_guard||placed_md0_guard){
    put(a+0x173c,0x7fc00000);
    C(gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!hit.phase&&
      (word(a+0x548)>>16)==before&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
@@ -2254,7 +2262,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
     !memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   /* The reinforcing MD1 has pressure selector 1 (rank 3+).
    * Only the exchanged EM27 uses selector 2 in these rank-two cases. */
-  if(rank==2)C(a[0x17bd]==(late_guard||late_md0_guard||street_guard?1:2));
+  if(rank==2)C(a[0x17bd]==(late_guard||late_md0_guard||placed_md0_guard||street_guard?1:2));
   const unsigned pressure=rank>=3?20u:rank==2&&a[0x17bd]==2?(triangle?20u:5u):0u;
   C(word(a+0x16e8)==pressure);
   put(a+0x17b4,power+1);
@@ -2268,7 +2276,7 @@ static void check_r105_combo(gh_disc *disc,gh_enemy_actor_bindings *b,gh_room_st
   C(!gh_enemy202_hit_0020a178(&hit,enemy,&player,rank,&pc)&&!hit.reacted&&hit.phase==5&&
     sound.calls==2&&a[0x17bf]==draw%3&&!memcmp(&expected,&b->entry.init->random,sizeof(expected)));
   C(word(a+0x16e8)==pressure);
-  if(street_md0_guard||late_md0_guard){
+  if(street_md0_guard||late_md0_guard||placed_md0_guard){
    C(word(a+0x548)>>16==before&&word(a+0x17ac)==before);
    enemy->entry.b.work->room=guard_room;
    goto release_contact;

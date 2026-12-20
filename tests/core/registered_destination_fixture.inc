@@ -504,7 +504,8 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
   {0x101,0x200,4,12,0},{0x100,0x200,5,8,0x48800000u},
   {0x100,0x202,0,32,0x04000000u},
   {0x102,0x202,0,25,0},{0x102,0x203,0,26,0},{0x101,0x200,6,22,0},
-  {0x101,0x200,6,23,0},{0x101,0x203,6,32,0},{0x101,0x200,6,25,0}
+  {0x101,0x200,6,23,0},{0x101,0x203,6,32,0},{0x101,0x200,6,25,0},
+  {0x102,0x200,0,16,0x10000000u}
  };
  for(unsigned d=0;d<sizeof(cases)/sizeof(*cases);++d){
   gh_heap *heap;gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&heap));
@@ -555,7 +556,8 @@ static void registered_destination_rows(const uint8_t *elf,size_t elf_bytes,
    check_md4_approach(elf,elf_bytes,enemy,&player,&ik,baseline);
    goto cleanup;
   }
-  if(d==3||d==5||d==6)registered_rear_evade(elf,elf_bytes,enemy,&player,&ik,baseline);
+  if(d==3||d==5||d==6||d==14)registered_rear_evade(elf,elf_bytes,enemy,&player,&ik,baseline);
+  if(d==14)goto cleanup;
   if(d==6){
    registered_deflect_combo(elf,elf_bytes,enemy,&player,&ik,heap);
    goto cleanup;

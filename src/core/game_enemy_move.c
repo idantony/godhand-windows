@@ -9703,6 +9703,26 @@ static int unarmed_evade_predecessor(const gh_enemy202_move *s,const uint8_t *p)
      * Both refund HP and retain the very same front recoil and Take.
      * Only the selected 0A00 seeks five frames into the rear evade. */
     if(power==12){
+        /* Give12 also reaches 432010[6] -> 20CE78 after 20D398
+         * declines. 20CEE8's successful roll restores HP and selects
+         * 0A00 while the long 21A538 step still owns 19C/1A0.
+         * Keep this first uninterrupted 800 interval separate from
+         * the grab and from the later 100 damage-amplifying window. */
+        const gh_actor_motion *m=s->runtime.motion;
+        uint16_t count,flags;
+        const uint8_t *a=gh_twin_sample_intervals(m,p,1,&count,&flags);
+        static const uint16_t step[][4]={{21,22,1,0},{17,22,0x100,0},
+            {31,36,0x10,0},{16,17,2,0},{0,22,0x800,0}};
+        if(registered_unarmed_em00_choice_owner(s,p)&&
+           gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+           heat_category(s)>=2&&word(p+0x16d0)==0x04200002u&&
+           word(p+0x16d4)==0x08000000u&&word(p+0x17ac)==half(p+0x54a)&&
+           word(p+0x17ac)<=half(p+0x548)&&word(p+0x17c4)==UINT32_MAX&&!half(p+0x17c8)&&
+           bound_recovery_row(s,0x19c)&&completed_registered_motion_call(s,0,10,2u*p[0x17c3])&&
+           a&&count==5&&flags==0x800&&!memcmp(a,step,sizeof(step))&&m->motion.frames==34&&
+           !p[0x436]&&m->sequence_time>=0&&m->sequence_time<16&&
+           m->step_dt>0&&isfinite(m->step_dt)&&number(word(p+0x430))==m->sequence_time+m->step_dt)
+            return 1;
         const gh_enemy_entry *entry=s->runtime.entry;
         const unsigned room=entry->b.work->room;
         uint32_t behavior;
