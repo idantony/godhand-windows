@@ -15,6 +15,11 @@ gh_scene_placement_status gh_om371_abort(gh_om371_state *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_371(gh_om_factory *,gh_om_object *);
 const gh_om_object *gh_om371_registered_owner(const gh_actor_model *,const gh_om_factory **);
 int gh_om371_wait_parameters(const gh_actor_motion_bindings *,size_t,size_t,uint32_t,uint32_t,uint16_t);
+int gh_om371_motion_parameters(const gh_actor_motion_bindings *,size_t,size_t,uint32_t,uint32_t,uint16_t);
+/* One original setter invocation. Zero a new cursor for a new call;
+ * repeated calls with a pending/completed cursor resume that invocation. */
+gh_actor_motion_status gh_om371_set_motion(gh_om_object *,gh_actor_motion_call *,const gh_actor_motion_bindings *,uint32_t entry,uint32_t *);
+
 gh_actor_motion_status gh_om371_wait_001b1f00(gh_om_object *,gh_actor_motion_call *,const gh_actor_motion_bindings *,uint32_t *);
 gh_scene_placement_status gh_om371_texture_001b2118(gh_om_object *,uint16_t,uint32_t *);
 #ifdef __cplusplus

@@ -1384,6 +1384,7 @@ gh_actor_motion_status gh_enemy_timer_effect_00268788(gh_enemy202_move *s)
     return GH_ACTOR_MOTION_OK;
 }
 
+static int registered_r303_em78_owner(const gh_enemy_move_actor *);
 static int registered_boss_stun_owner(const gh_enemy202_move *,const uint8_t *);
 static int registered_boss_reaction_owner(const gh_enemy202_move *,const uint8_t *);
 
@@ -1414,6 +1415,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
         const int em0a_no_spring=(dependency==0x240||dependency==0x24a||dependency==0x249||dependency==0x24e)&&
             gh_enemy_stage4_is_cem00_entry(&actor->entry->request,actor->entry->b.work->room)&&
             gh_enemy_entry_model_has_registered_resource(&actor->entry->initialize.model.model);
+        const int em78_no_spring=dependency==0x278&&registered_r303_em78_owner(actor);
         const int street_child=!s->enemy&&dependency==0x221&&
             actor->entry->request.dependency_kind==dependency&&
             gh_enemy_entry_has_registered_transform_resource(actor->entry);
@@ -1423,7 +1425,7 @@ static gh_actor_motion_status advance_post_pose(gh_enemy202_move *s,uint8_t *p)
             const gh_actor_motion_status status=boss_spring_frame_002714e8(s,p);
             if(status)return status;
         }else if(actor->entry->object.view.initial_memory!=GH_TITLE_MEMORY_ORIGINAL_FACTORY_ZERO||
-            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!stage2_021a&&!stage2_elite&&!street_child&&!em0b_no_spring&&!em0a_no_spring)||
+            (dependency>=0x214&&dependency!=0x220&&dependency!=0x227&&!stage2_021a&&!stage2_elite&&!street_child&&!em0b_no_spring&&!em0a_no_spring&&!em78_no_spring)||
             word(p+0x1860))return stop(s,0x2714e8,GH_ACTOR_MOTION_UNSUPPORTED);
         s->substate67_stage=18;
     }
@@ -7217,6 +7219,20 @@ static int registered_motion(const gh_enemy_move_actor *actor)
         motion->b.resource == entry->resource.bytes;
 }
 
+/* Original278 is cEm00 MD0. Its Init qualification deliberately stays
+ * separate from EM0B's Move selectors; capture the same published resource. */
+static int registered_r303_em78_owner(const gh_enemy_move_actor *rt)
+{
+ const gh_enemy_entry *e=rt?rt->entry:NULL;const gh_actor_motion *m=rt?rt->motion:NULL;
+ if(!e||!e->b.work||!m||!gh_enemy278_is_r303_entry(&e->request,e->b.work->room)||
+    !registered_motion(rt)||!gh_enemy_entry_model_has_registered_resource(m->b.model)||
+    m->b.model!=&e->initialize.model.model||e->initialize.model.occurrence||
+    m->b.resource_bytes!=e->resource.file_extent)return 0;
+ const uint8_t *p=e->object.view.bytes;
+ return word(p+0x1644)==e->request.flags&&word(p+0x1648)==0x278&&!word(p+0x164c)&&
+  !p[0x1650]&&!p[0x1651]&&p[0x17c3]<=1;
+}
+
 static gh_actor_motion_status advance_substate8_00214298(gh_enemy202_move *s,uint8_t *p)
 {
     gh_enemy_actor *enemy=s->enemy;
@@ -7910,6 +7926,9 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
         gh_enemy_entry_model_has_registered_resource(motion->b.model);
     if(enemy->entry.request.object_kind==0x20b&&!em0b)
         return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int r303_em78=registered_r303_em78_owner(&s->runtime);
+    if(dependency==0x278&&(!r303_em78||p[0x2f6]>1))
+        return stop(s,p[0x2f6]>1?0x210a58:0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
     const int em0a_appearance5=dependency==0x20a&&appearance==5;
     const int em0f_appearance0=dependency==0x20f&&appearance==0;
     const int em27_appearance0=dependency==0x227&&appearance==0;
@@ -7939,7 +7958,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             return stop(s,p[0x2f6]>1?0x210a58:0x210590,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!(((appearance==0||appearance==5)&&(dependency==0x200||dependency==0x203))||
             ((appearance==9&&dependency==0x202)||r102_armed_em00)||em0a_appearance5||em0f_appearance0||em27_appearance0||
-            common_appearance1||em0a_entry||registered_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||stage2||em0b))
+            common_appearance1||em0a_entry||registered_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||stage2||em0b||r303_em78))
             return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         switch(p[0x2f6]){
@@ -7970,7 +7989,10 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             const gh_object_view *resource=&enemy->entry.resource;
             unsigned offset,sequence;
             uint32_t start=0;
-            if(r104_boss){
+            if(r303_em78){
+                /* 4331E0[278-202] ->20FD28, before the shared210584 call. */
+                offset=0x1fb0;sequence=0x1fb4;
+            }else if(r104_boss){
                 offset=0x18f0;
                 sequence=0x18f4;
             }else if(em0b){
@@ -18865,6 +18887,8 @@ static gh_actor_motion_status enemy_move(gh_enemy202_move *s,gh_enemy_actor *ene
     gh_title_player_view *view=&rt->entry->object.view;
     uint8_t *p=view->bytes;
     if(view->size<0x1774||view->original_vtable214!=0x4479c8)return GH_ACTOR_MOTION_ARGUMENT;
+    if(half(p+0x2fe)==0x278&&!registered_r303_em78_owner(rt))
+        return stop(s,0x208be0,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->runtime.entry&&(s->runtime.entry!=rt->entry||s->enemy!=enemy||s->player!=player||
         s->elf!=elf||s->elf_bytes!=elf_bytes))return GH_ACTOR_MOTION_BUSY;
     s->runtime=*rt;s->enemy=enemy;s->player=player;s->elf=elf;s->elf_bytes=elf_bytes;

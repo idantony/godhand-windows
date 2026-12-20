@@ -87,6 +87,7 @@
 #include "../core/game_actor_aux.h"
 #include "../core/game_actor_model_light.h"
 #include "../core/game_player_targets.h"
+#include "../core/id_layout_rotation.h"
 #include "../core/game_enemy_motion.h"
 #include "../core/game_event_resource.h"
 #include <math.h>
@@ -174,7 +175,8 @@ struct gh_game_services {
  uint32_t r205_task_frontier;
  gh_r207_allocation r305_work;
  struct {gh_om_runtime_create create;gh_actor_motion_call wait;gh_om_object *actor;
-  float position[4],yaw,scale;uint16_t color;uint8_t init_phase,main_phase;} r305_dogs[27];
+  float position[4],yaw,scale;uint32_t motion_entry;
+  uint16_t color;uint8_t init_phase,main_phase,bark;} r305_dogs[27];
  uint32_t r305_task_frontier;uint8_t r305_init_stage,r305_move_index;
 
  gh_r207_allocation r206_work;
@@ -3575,7 +3577,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
       (!identity||unit->bytes==identity)){index=gate->jump;break;}
   }
   if(!index)return GH_AT_UNSUPPORTED;
- }else if(room!=0x101&&room!=0x102&&room!=0x103&&room!=0x201&&room!=0x203&&room!=0x206&&room!=0x303&&room!=0x304)return GH_AT_UNSUPPORTED;
+ }else if(room!=0x101&&room!=0x102&&room!=0x103&&room!=0x201&&room!=0x203&&room!=0x206&&room!=0x303&&room!=0x304&&room!=0x305)return GH_AT_UNSUPPORTED;
  const uint8_t kind=room==0x103?1:0;
  gh_scene_at_status status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
  /* 2C20A8 takes the jump number from the triggering unit. R102 has
@@ -3591,6 +3593,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
     bytes[0x3a]!=0x20||bytes[0x3b]!=8||u32(bytes+0x3c)||u32(bytes+0x40)||
     bytes[0x5e]!=kind||u32(bytes+0x70)||u32(bytes+0x74)||bytes[0x79]!=index||bytes[0x7a])
   return GH_AT_UNSUPPORTED;
+ if(room==0x305&&(!(bytes[0x34]&1)||!services->r305_work.pointer||services->r305_init_stage!=30))return GH_AT_UNSUPPORTED;
  if(room==0x102&&(!(bytes[0x34]&1)||bytes[0x36]!=(index==1?1:0xff)||bytes[0x37]!=(index==1?0:0xff)))
   return GH_AT_UNSUPPORTED;
  *frontier=0;
@@ -5404,32 +5407,135 @@ static int room_r305_choose(gh_game_services *s,uint8_t *p,uint32_t *pc)
  return 0;
 }
 
+static int room_r305_random(gh_game_services *s,uint8_t *value,uint32_t *pc)
+{
+ if(!gh_frame_random_byte_0031cef8(s->b.frame_random,value))return 0;
+ *pc=0x31cef8;return 1;
+}
+
+/* 2A7498 receives pi/8 or pi/16 and applies the work rate once. */
+static int room_r305_turn(gh_game_services *s,gh_om_object *o,const uint8_t *target,float dot,uint32_t *pc)
+{
+ float from[3],to[3],yaw,rate,delta,next;
+ memcpy(from,o->view.alias_f0,12);memcpy(to,target,12);
+ memcpy(&yaw,o->view.bytes+0x104,4);memcpy(&rate,(const uint8_t*)s->b.work+0x55c,4);
+ const float limit=room_r305_mul(dot<0?0x1.921fb6p-2f:0x1.921fb6p-3f,rate);
+ if(gh_player_target_angle_002da038(s->b.boot_elf,s->b.boot_elf_bytes,from,to,yaw,limit,&delta,pc)){
+  if(!*pc)*pc=0x2da038;
+  return 1;
+ }
+ if(gh_id_angle_reference_001f7d48(room_r305_add(yaw,delta),&next)){*pc=0x1f7d48;return 1;}
+ memcpy(o->view.bytes+0x104,&next,4);
+ return 0;
+}
+
+/* REL998/C18 chase the player or return to the authored home point.
+ * REL7D8/F28 share the wait timer. Preserve selection, draws and yaw on
+ * suspension so re-entering a pending SE or motion does not advance twice. */
+static gh_scene_status room_r305_action(gh_game_services *s,unsigned i,uint8_t *p,
+ gh_om_object *o,uint32_t *pc)
+{
+ const uint32_t state=u32(p+4),sub=u32(p+8),timer=u32(p+0xc);
+ uint8_t random;
+ if(s->r305_dogs[i].main_phase==1){
+  uint32_t motion=0;
+  if(state==0||state==5){
+   if(!sub){
+    if(state==5){
+     if(room_r305_random(s,&random,pc))return GH_SCENE_CALLEE;
+     w32(p+0xc,((random&3u)+3u)*30u);
+    }
+    motion=state?0x1b2018:0x1b1f00;
+   }else if(sub==1){
+    if(timer)w32(p+0xc,timer-1);
+    else{w32(p+8,2);w32(p+0x14,u32(p+0x14)|1u);}
+   }
+  }else if(state==2||state==3){
+   const int chase=state==2;
+   float dot,range;
+   memcpy(&dot,p+(chase?0x64:0x84),4);memcpy(&range,p+(chase?0x60:0x80),4);
+   if(sub==0){
+    if(chase){
+     if(room_r305_random(s,&random,pc))return GH_SCENE_CALLEE;
+     const float radius=room_r305_add(1.0f,room_r305_mul((float)(random%6u),0.1f));
+     memcpy(p+0x10,&radius,4);
+     if(room_r305_random(s,&random,pc))return GH_SCENE_CALLEE;
+     w32(p+0xc,(random%3u+3u)*30u);
+    }
+    const uint32_t bits=0x401c61aa;float angle,threshold;
+    memcpy(&angle,&bits,4);
+    if(gh_id_cos_reference_001f7fb8(angle,&threshold)){*pc=0x1f7fb8;return GH_SCENE_CALLEE;}
+    motion=dot<threshold?0x1b1fe0:0x1b1f58;
+   }else if(sub==1){
+    if(o->view.bytes[0x601]&1u)motion=0x1b1f58;
+   }else if(sub==2){
+    if(room_r305_turn(s,o,p+(chase?0x20:0x70),dot,pc))return GH_SCENE_CALLEE;
+    float radius=1.0f;
+    if(chase)memcpy(&radius,p+0x10,4);
+    if(range<radius||(chase&&!timer))motion=0x1b1f00;
+    else if(chase)w32(p+0xc,timer-1);
+   }else if(sub==3){
+    if(timer)w32(p+0xc,timer-1);
+    else{
+     if(!chase&&room_r305_random(s,&random,pc))return GH_SCENE_CALLEE;
+     if(!chase&&!random){w32(p+4,5);w32(p+8,0);w32(p+0x14,u32(p+0x14)&~1u);}
+     else{w32(p+8,4);w32(p+0x14,u32(p+0x14)|1u);}
+    }
+   }
+   if(chase&&motion==0x1b1f58){
+    if(room_r305_random(s,&random,pc))return GH_SCENE_CALLEE;
+    s->r305_dogs[i].bark=random%7u==0;
+   }
+  }else{*pc=state==1?0x888:state==4?0xdc0:0x79c;return GH_SCENE_UNSUPPORTED;}
+  if(!motion)return GH_SCENE_OK;
+  s->r305_dogs[i].motion_entry=motion;
+  s->r305_dogs[i].wait=(gh_actor_motion_call){0};
+  s->r305_dogs[i].main_phase=2;
+ }
+ if(s->r305_dogs[i].main_phase==2){
+  if(s->r305_dogs[i].bark){
+   if(actor_sound_prepare(s,&s->om_sound,pc)||!s->om_sound.bound){if(!*pc)*pc=0x2cba48;return GH_SCENE_CALLEE;}
+   const gh_motion_sound_request sound={.model=&o->initialization->model,.actor=&o->view,.bank=2,.program=0xc8};
+   uint32_t handle;
+   if(gh_actor_attached_sound_motion(&s->om_sound,&sound,&handle,pc)){
+    if(!*pc)*pc=0x2cba48;
+    return GH_SCENE_CALLEE;
+   }
+   s->r305_dogs[i].bark=0;
+  }
+  s->r305_dogs[i].main_phase=3;
+ }
+ const uint32_t motion=s->r305_dogs[i].motion_entry;
+ if(s->r305_dogs[i].main_phase==3){
+  const gh_actor_motion_bindings b={.model=&o->initialization->model,.work=s->b.work,
+   .resource=o->resource.bytes,.resource_bytes=o->resource.file_extent,
+   .ik_globals=s->b.motion_ik_globals,.effect=om_motion_effect,.context=s};
+  if(gh_om371_set_motion(o,&s->r305_dogs[i].wait,&b,motion,pc))return GH_SCENE_CALLEE;
+  s->r305_dogs[i].main_phase=4;
+ }
+ if(motion==0x1b1f00){
+  if(room_r305_random(s,&random,pc))return GH_SCENE_CALLEE;
+  w32(p+0xc,state==0?(random%3u+1u)*20u:(random&3u)*30u);
+ }
+ w32(p+8,motion==0x1b1f58?2:sub+1);
+ return GH_SCENE_OK;
+}
+
 static gh_scene_status room_r305_move_body(gh_game_services*s,uint32_t*pc){
  while(s->r305_move_index<27){const unsigned i=s->r305_move_index;uint8_t*p=(uint8_t*)s->r305_work.pointer+i*0x90;gh_om_object*o=s->r305_dogs[i].actor;
   if(!u32(p)){s->r305_move_index++;continue;}
-  if(!o||u32(p)!=o->handle||gh_om371_registered_owner(&o->initialization->model,NULL)!=o){*pc=0x770;return GH_SCENE_CALLEE;}
+  if(!o||!o->initialization||u32(p)!=o->handle||gh_om371_registered_owner(&o->initialization->model,NULL)!=o){*pc=0x770;return GH_SCENE_CALLEE;}
   if(!s->r305_dogs[i].main_phase){
    memcpy(p+0x40,o->view.alias_f0,12);memcpy(p+0x50,o->view.bytes+0x100,12);
    if(room_r305_vector(s,p,0x70,0x80,0x84,pc))return GH_SCENE_CALLEE;
    const gh_title_player_view*player=s->title_player.view.bytes?&s->title_player.view:NULL;
    if(player){if(!player->alias_f0||player->size<0x10c){*pc=0x1160;return GH_SCENE_CALLEE;}
     memcpy(p+0x20,player->alias_f0,12);memcpy(p+0x30,player->bytes+0x100,12);if(room_r305_vector(s,p,0x20,0x60,0x64,pc))return GH_SCENE_CALLEE;}
-   if(u32(p+0x14)&1u){
-    if(room_r305_choose(s,p,pc))return GH_SCENE_CALLEE;
-    s->r305_dogs[i].wait=(gh_actor_motion_call){0};
-   }
-   if(u32(p+4)){static const uint16_t entries[]={0x7d8,0x888,0x998,0xc18,0xdc0,0xf28};unsigned state=u32(p+4);*pc=state<6?entries[state]:0x79c;return GH_SCENE_UNSUPPORTED;}
+   if(room_r305_choose(s,p,pc))return GH_SCENE_CALLEE;
    s->r305_dogs[i].main_phase=1;
   }
-  if(s->r305_dogs[i].main_phase==1){const uint32_t sub=u32(p+8);
-   if(!sub){const gh_actor_motion_bindings b={.model=&o->initialization->model,.work=s->b.work,.resource=o->resource.bytes,.resource_bytes=o->resource.file_extent,.ik_globals=s->b.motion_ik_globals,.effect=om_motion_effect,.context=s};
-    if(gh_om371_wait_001b1f00(o,&s->r305_dogs[i].wait,&b,pc))return GH_SCENE_CALLEE;
-    uint8_t random;
-    if(gh_frame_random_byte_0031cef8(s->b.frame_random,&random)){*pc=0x31cef8;return GH_SCENE_CALLEE;}
-    w32(p+8,1);w32(p+0xc,(random%3u+1u)*20u);
-   }else if(sub==1){const uint32_t timer=u32(p+0xc);if(timer)w32(p+0xc,timer-1);else{w32(p+8,2);w32(p+0x14,u32(p+0x14)|1u);}}
-   s->r305_dogs[i].main_phase=2;
-  }
+  gh_scene_status status=room_r305_action(s,i,p,o,pc);
+  if(status)return status;
   s->r305_move_index++;
  }
  s->r305_move_index=0;for(unsigned i=0;i<27;i++)s->r305_dogs[i].main_phase=0;return GH_SCENE_OK;
@@ -7284,8 +7390,8 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *context,
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
  const int opened=request->entry_address==0x2c2078;
- if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&s->b.work->room!=0x300&&s->b.work->room!=0x303&&s->b.work->room!=0x304&&
-     !(!opened&&(s->b.work->room==0x205||s->b.work->room==0x305))&&!(opened&&(s->b.work->room==0x201||s->b.work->room==0x203||s->b.work->room==0x206)))||
+ if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&s->b.work->room!=0x300&&s->b.work->room!=0x303&&s->b.work->room!=0x304&&s->b.work->room!=0x305&&
+     !(!opened&&s->b.work->room==0x205)&&!(opened&&(s->b.work->room==0x201||s->b.work->room==0x203||s->b.work->room==0x206)))||
     request->argument_mode!=2||request->raw_argument||
     (!opened&&request->entry_address!=0x2c2138))return GH_AT_UNSUPPORTED;
  gh_at_native_unit unit;

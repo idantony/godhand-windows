@@ -1905,7 +1905,7 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
- if(b->model->root.original_vtable214==0x4283d8)return gh_om371_wait_parameters(b,motion,candidate,start,blend,flags);
+ if(b->model->root.original_vtable214==0x4283d8)return gh_om371_motion_parameters(b,motion,candidate,start,blend,flags);
  /* 276468 mirrors these MD3 C1 pairs independently of the prior clip.
   * The rear hit also passes bit 6, unlike the two frontal variants. */
  if(!start&&(flags==2||flags==0x42)&&b->work&&b->work->room==0x101&&

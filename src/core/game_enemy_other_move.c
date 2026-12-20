@@ -438,7 +438,9 @@ static gh_actor_motion_status heavy_reaction_002887d0(gh_enemy_other_move *s,
         const int opening_reaction=room==0x100&&stamp==6;
         const int r102_reaction=room==0x102&&stamp==14&&
             gh_enemy2a2_is_r102_entry(&prefix->request);
-        if(word(p+0x564)!=0x2a2||p[0x2f5]!=1||(!opening_reaction&&!r102_reaction))
+        const int street_reaction=room==0x304&&stamp==prefix->request.entry_number&&
+            gh_enemy2a2_is_stage3_entry(&prefix->request,room);
+        if(word(p+0x564)!=0x2a2||p[0x2f5]!=1||(!opening_reaction&&!r102_reaction&&!street_reaction))
             return stop(s,0x288570,GH_ACTOR_MOTION_UNSUPPORTED);
         s->stage=HEAVY_REACTION_SOLID;
     }

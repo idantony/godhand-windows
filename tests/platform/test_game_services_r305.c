@@ -20,7 +20,7 @@ static void check_r305(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  gh_game_services*s=calloc(1,sizeof(*s));C(s);size_t rn,fn;uint8_t*raw=r305_load(disc,"st3/r305.dat",&rn),*file=r305_load(disc,"om/om71.dat",&fn);gh_bundle room;C(!gh_bundle_open(raw,rn,&room));
  gh_game_prepare prepare={0};uint8_t state=0;C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x305,&state)&&!gh_room_state_select_002bebc8(&prepare,0x305,0,&s->room_state));
  gh_heap*heap;C(!gh_heap_create(48*1024*1024,&heap)&&!gh_game_room_pools_initialize_002a5d80(&s->pools,&room,heap));
- gh_boot_work work={0};work.room=0x305;gh_game_assets assets={.work=&work,.heap=heap};s->b.work=&work;s->b.assets=&assets;
+ gh_boot_work work={0};work.room=0x305;gh_game_assets assets={.work=&work,.heap=heap};s->b.work=&work;s->b.assets=&assets;s->b.boot_elf=elf;s->b.boot_elf_bytes=elf_size;
  gh_game_init_state*init=malloc(sizeof(*init));C(init);gh_game_init_state_initialize(init);s->b.init=init;
  gh_game_math_globals math={0};C(!gh_game_math_globals_from_elf(&math,elf,elf_size)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));
  gh_motion_ik_globals ik={0};C(!gh_motion_ik_globals_from_elf(&ik,elf,elf_size));s->b.motion_ik_globals=&ik;
@@ -91,6 +91,51 @@ static void check_r305(gh_disc*disc,const uint8_t*elf,size_t elf_size){
     (distance<3?((draw&1)?0:3):distance<8?((draw%3)?2:0):((draw%3)?3:5)));
   C(!memcmp(&expected,&init->random,sizeof(expected))&&rnd.auxiliary_word==seed);
  }
+ /* Drive the same real dog through 998, C18 and F28 with known inputs.
+  * One action call consumes one game tick. A chase turns before stopping. */
+ {
+  uint8_t row[0x90]={0};
+  const uint16_t saved_seed=rnd.auxiliary_word;
+  w32((uint8_t*)&work+0x55c,0x3f800000);
+  w32(row+4,2);w32(row+0x64,0xbf800000);
+  seed=r305_next_seed(seed);
+  const float radius=1.0f+(float)((seed&255u)%6u)*0.1f;
+  seed=r305_next_seed(seed);
+  const unsigned duration=((seed&255u)%3u+3u)*30u;
+  s->r305_dogs[0].main_phase=1;
+  C(!room_r305_action(s,0,row,dog0,&pc)&&u32(row+8)==1&&u32(row+12)==duration);
+  C(!memcmp(row+16,&radius,4)&&owner->motion.motion.offset==u32(file+0x20)&&rnd.auxiliary_word==seed);
+  dog0->view.bytes[0x601]&=0xfe;
+  s->r305_dogs[0].main_phase=1;
+  C(!room_r305_action(s,0,row,dog0,&pc)&&u32(row+8)==1&&rnd.auxiliary_word==seed);
+  dog0->view.bytes[0x601]|=1;
+  /* Force a non-barking roll in this isolated fixture. */
+  rnd.auxiliary_word=seed=0x3224;
+  seed=r305_next_seed(seed);C((seed&255u)%7u);
+  s->r305_dogs[0].main_phase=1;
+  C(!room_r305_action(s,0,row,dog0,&pc)&&u32(row+8)==2&&rnd.auxiliary_word==seed);
+  C(owner->motion.motion.offset==u32(file+0x14));
+  memcpy(row+0x20,dog0->view.alias_f0,12);
+  float goal;memcpy(&goal,row+0x20,4);goal+=4;memcpy(row+0x20,&goal,4);
+  w32(row+0x60,0x40800000);w32(dog0->view.bytes+0x104,0);
+  s->r305_dogs[0].main_phase=1;
+  C(!room_r305_action(s,0,row,dog0,&pc)&&u32(row+8)==2&&u32(row+12)==duration-1);
+  C((u32(dog0->view.bytes+0x104)&0x7fffffffu)==0x3ec90fdb);
+  w32(row+0x60,0);s->r305_dogs[0].main_phase=1;
+  C(!room_r305_action(s,0,row,dog0,&pc)&&u32(row+8)==3);
+  seed=r305_next_seed(seed);C(rnd.auxiliary_word==seed&&u32(row+12)==(seed&3u)*30u);
+  w32(row+12,0);s->r305_dogs[0].main_phase=1;
+  C(!room_r305_action(s,0,row,dog0,&pc)&&u32(row+8)==4&&u32(row+0x14)==1);
+  w32(row+4,3);w32(row+8,0);w32(row+0x14,0);
+  s->r305_dogs[0].main_phase=1;
+  C(!room_r305_action(s,0,row,dog0,&pc)&&u32(row+8)==2&&rnd.auxiliary_word==seed);
+  w32(row+4,5);w32(row+8,0);
+  s->r305_dogs[0].main_phase=1;
+  C(!room_r305_action(s,0,row,dog0,&pc)&&u32(row+8)==1&&owner->motion.motion.offset==u32(file+0x38));
+  seed=r305_next_seed(seed);
+  C(rnd.auxiliary_word==seed&&u32(row+12)==((seed&3u)+3u)*30u&&!memcmp(&expected,&init->random,sizeof(expected)));
+  rnd.auxiliary_word=seed=saved_seed;s->r305_dogs[0].main_phase=0;
+ }
  /* Strict actual actor/resource owner and authoredAT dispatch negatives. */
  for(unsigned bad=0;bad<6;bad++){
   const uint32_t rawvt=u32(dog0->view.bytes+0x214),kind=u32(dog0->view.bytes+0x2fc);const uint8_t acquired=dog0->acquired;const uint32_t resource_kind=dog0->resource.kind;const size_t extent=dog0->resource.file_extent;gh_actor_model*identity=owner->common.model.native_identity;
@@ -98,6 +143,17 @@ static void check_r305(gh_disc*disc,const uint8_t*elf,size_t elf_size){
   const uint16_t color=(uint16_t)u32(dog0->view.bytes+0x604);C(!gh_om371_registered_owner(&owner->common.model,NULL)&&gh_om371_texture_001b2118(dog0,1,&pc)==GH_PLACE_ARGUMENT&&(uint16_t)u32(dog0->view.bytes+0x604)==color);
   w32(dog0->view.bytes+0x214,rawvt);w32(dog0->view.bytes+0x2fc,kind);dog0->acquired=acquired;dog0->resource.kind=resource_kind;dog0->resource.file_extent=extent;owner->common.model.native_identity=identity;
  }
+ /* JMP 1 is the ordinary exit to R302. Area 1 is a different unit. */
+ gh_at_native_unit gate={0},resolved={0};
+ C(!gh_scene_at_get_jump_002c2ae0(&s->scene_at,1,&gate)&&gate.bytes);
+ C(!room_action_jump_unit(s,gate.bytes,&resolved,&pc)&&!pc&&resolved.bytes==gate.bytes);
+ gh_scene_at_task_request door_offer={gate,4,0x20,0x2c2078,0,2};
+ gh_game_action_buttons_reset_001f72c0(&s->action_buttons);
+ C(!gh_game_services_stage2_action_offer(s,&door_offer,&pc)&&!pc);
+ door_offer.unit.handle++;
+ C(gh_game_services_stage2_action_offer(s,&door_offer,&pc)==GH_AT_UNSUPPORTED);
+ gate.bytes[0x34]^=1;C(room_action_jump_unit(s,gate.bytes,&resolved,&pc)==GH_AT_UNSUPPORTED);gate.bytes[0x34]^=1;
+ w32(gate.bytes+0x3c,0x508);C(room_action_jump_unit(s,gate.bytes,&resolved,&pc)==GH_AT_UNSUPPORTED);w32(gate.bytes+0x3c,0);
  gh_at_native_unit button;
  C(!gh_scene_at_find_id_002c3118(&s->scene_at,1,&button)&&button.bytes&&u32(button.bytes+0x3c)==0x508);
  gh_game_action_buttons_reset_001f72c0(&s->action_buttons);
@@ -122,6 +178,6 @@ static void check_r305(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  else e=gh_om_retire_0030f8b0(&death,&rb,o->handle);if(e)fprintf(stderr,"retire i%u e%d pc%x stage%u prefix%u\n",i,e,death.frontier,death.stage,death.prefix.stage);C(!e&&death.stage==5&&!o->registered);}
  C(gh_collision_solid_units_empty(&solids)&&!gh_om_factory_release_retired(&s->om_factory)&&!gh_collision_scroll_mutation_release(&s->r100.collision)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&s->scene_tables));
  C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));free(init);gh_game_objects_destroy(local);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&s->pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);free(s);
- printf("PASS R305: real REL/27 OM371 Init+solid retries/54+27 Rnd/12F8 MT and Rnd/5TXE colors/nativeMoveAKG/waitIK retry/normalwait/monitor/mode3 heap0\n");
+ printf("PASS R305: real REL/27 OM371 Init+solid retries/54+27 Rnd/12F8 MT and Rnd/5TXE colors/nativeMoveAKG/waitIK retry/wait/chase/return/010/monitor/mode3 heap0\n");
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);check_r305(d,elf,(size_t)n);free(elf);gh_disc_close(d);return 0;}

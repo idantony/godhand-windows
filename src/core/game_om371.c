@@ -45,21 +45,38 @@ int gh_om371_wait_parameters(const gh_actor_motion_bindings*b,size_t motion,size
  const gh_om_object*o=b?gh_om371_registered_owner(b->model,NULL):NULL;
  return o&&b->work==b->model->work&&b->resource==o->resource.bytes&&b->resource_bytes==o->resource.file_extent&&b->resource_bytes>=0x14&&!start&&blend==5&&!flags&&candidate==SIZE_MAX&&motion==word(b->resource+0x10);
 }
-gh_actor_motion_status gh_om371_wait_001b1f00(gh_om_object*o,gh_actor_motion_call*call,const gh_actor_motion_bindings*b,uint32_t*pc){
- if(pc)*pc=0;if(!o||!call||!b||!pc||gh_om371_registered_owner(b->model,NULL)!=o)return GH_ACTOR_MOTION_ARGUMENT;
+/* SetMotionWait/Run/Turn/010 read their own authored directory slots.
+ * Only Run has the original room305 NULL-SEQ special case. */
+static int motion_request(const gh_actor_motion_bindings*b,uint32_t entry,size_t*motion,size_t*sequence,uint32_t*blend){
+ const gh_om_object*o=b?gh_om371_registered_owner(b->model,NULL):NULL;
+ if(!o||b->work!=b->model->work||b->resource!=o->resource.bytes||b->resource_bytes!=o->resource.file_extent||b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||b->borrowed_resource_handle||b->borrowed_resource_snapshot_known||b->borrowed_sequence_resource)return 0;
+ size_t row=0,seq=SIZE_MAX;uint32_t frames=5;
+ switch(entry){case 0x1b1f00:row=0x10;break;case 0x1b1f58:row=0x14;if(b->work->room!=0x305)seq=0x18;break;case 0x1b1fe0:row=0x20;break;case 0x1b2018:row=0x38;frames=10;break;default:return 0;}
+ if(b->resource_bytes<row+4||(seq!=SIZE_MAX&&b->resource_bytes<seq+4))return 0;
+ *motion=word(b->resource+row);*sequence=seq==SIZE_MAX?SIZE_MAX:word(b->resource+seq);*blend=frames;return 1;
+}
+int gh_om371_motion_parameters(const gh_actor_motion_bindings*b,size_t motion,size_t candidate,uint32_t start,uint32_t blend,uint16_t flags){
+ if(start||flags)return 0;const uint32_t methods[]={0x1b1f00,0x1b1f58,0x1b1fe0,0x1b2018};
+ for(unsigned i=0;i<4;i++){size_t mot,seq;uint32_t frames;if(motion_request(b,methods[i],&mot,&seq,&frames)&&motion==mot&&candidate==seq&&blend==frames)return 1;}return 0;
+}
+gh_actor_motion_status gh_om371_set_motion(gh_om_object*o,gh_actor_motion_call*call,const gh_actor_motion_bindings*b,uint32_t entry,uint32_t*pc){
+ if(pc)*pc=entry;if(!o||!call||!b||!pc||gh_om371_registered_owner(b->model,NULL)!=o)return GH_ACTOR_MOTION_ARGUMENT;
+ size_t motion,sequence;uint32_t blend;if(!motion_request(b,entry,&motion,&sequence,&blend))return GH_ACTOR_MOTION_UNSUPPORTED;
  gh_om371_state*s=(gh_om371_state*)o->initialization;
- if(b->resource!=o->resource.bytes||b->resource_bytes!=o->resource.file_extent||b->work!=b->model->work)return GH_ACTOR_MOTION_ARGUMENT;
- if(call->active&&(call->current!=&s->motion||call->next.model!=b->model||call->next.work!=b->work||call->next.resource!=b->resource||call->next.resource_bytes!=b->resource_bytes||call->next.ik_globals!=b->ik_globals||call->next.effect!=b->effect||call->next.context!=b->context))return GH_ACTOR_MOTION_ARGUMENT;
- if(b->resource_bytes<0x14)return GH_ACTOR_MOTION_BOUNDS;
+ if(call->active&&(call->current!=&s->motion||call->next.model!=b->model||call->next.work!=b->work||call->next.resource!=b->resource||call->next.resource_bytes!=b->resource_bytes||call->next.ik_globals!=b->ik_globals||call->next.effect!=b->effect||call->next.context!=b->context||call->motion_offset!=motion||call->candidate_offset!=sequence||call->start_frame_bits||call->blend_frames!=blend||call->flags||!call->release_previous))return GH_ACTOR_MOTION_BUSY;
  if(!call->active){
   if(!s->motion.bound){
-   /* Constructor has no prior motion. Enter the same original invocation at
-    * fresh157568; it still performs the real570 release before bind. */
-   s->motion.b=*b;*call=(gh_actor_motion_call){.current=&s->motion,.next=*b,.motion_offset=word(b->resource+0x10),.candidate_offset=SIZE_MAX,.stage=3,.blend_frames=5,.active=1,.release_previous=1};
-  }else{gh_actor_motion_status e=gh_actor_motion_call_open_parameters_002a8578(call,&s->motion,b,word(b->resource+0x10),SIZE_MAX,0,5,0,1);if(e){*pc=call->frontier?call->frontier:0x2a8578;return e;}}
+   /* No old clip exists in the constructor. Fresh157568 still performs
+    * original570 release; subsequent setters use full2A84A8 below. */
+   s->motion.b=*b;*call=(gh_actor_motion_call){.current=&s->motion,.next=*b,.motion_offset=motion,.candidate_offset=sequence,.stage=3,.blend_frames=blend,.active=1,.release_previous=1};
+  }else{gh_actor_motion_status e=gh_actor_motion_call_open_parameters_002a8578(call,&s->motion,b,motion,sequence,0,blend,0,1);if(e){*pc=call->frontier?call->frontier:0x2a8578;return e;}}
  }
+ if(call->complete){*pc=0;return GH_ACTOR_MOTION_OK;}
  gh_actor_motion_status e=gh_actor_motion_call_step_002a8578(call);if(e){*pc=call->frontier?call->frontier:0x2a8578;return e;}
- put(o->view.bytes,0x444,0x3f800000);return GH_ACTOR_MOTION_OK;
+ if(entry==0x1b1f00)put(o->view.bytes,0x444,0x3f800000);*pc=0;return GH_ACTOR_MOTION_OK;
+}
+gh_actor_motion_status gh_om371_wait_001b1f00(gh_om_object*o,gh_actor_motion_call*call,const gh_actor_motion_bindings*b,uint32_t*pc){
+ return gh_om371_set_motion(o,call,b,0x1b1f00,pc);
 }
 gh_scene_placement_status gh_om371_texture_001b2118(gh_om_object*o,uint16_t color,uint32_t*pc){
  if(pc)*pc=0;if(!o||!pc||!o->initialization||gh_om371_registered_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;

@@ -224,6 +224,7 @@ static gh_actor_motion_status square4_sequence_consumer(void *opaque,
 #include "registered_md2_local_melee_voice_fixture.inc"
 #include "registered_md0_combo_voice_fixture.inc"
 #include "registered_finite_seq_voice_fixture.inc"
+#include "registered_finite_age1_voice_fixture.inc"
 #include "registered_md2_critical_retry_fixture.inc"
 #include "registered_long_grab_death_voice_fixture.inc"
 #include "registered_long_grab_b4_voice_fixture.inc"
@@ -2915,6 +2916,7 @@ gh_game_title_player *slide_actor=&slide_entry.object;
   C(!gh_game_room_pools_release(&rpool)&&!gh_scene_actors_reset_0012e800(&rt));free(rdata);free(sesdata);
   printf("PASS registered %s originalEM02 3E4/2092C0 frame7 bank1->7/10 ownPCM; reservation retry, one consumption, duplicate suppression, detached deferred retry, noMT and nine owner/resource rejects\n",em03?"R100 stamp5 EM03":"R102 stamp16 EM00");
  }
+ check_registered_finite_age1_voice(disc,heap,banks,registry,voices,&binding,&work);
  C(!gh_enemy_se_banks_destroy(banks));
  gh_se_voice_destroy(voices);
  C(!gh_game_room_pools_release(&pools)&&!gh_task_threads_destroy(threads)&&!gh_heap_destroy(heap));

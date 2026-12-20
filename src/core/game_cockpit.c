@@ -460,6 +460,7 @@ gh_id_error gh_game_cockpit_register_middle_boss_0013f558(gh_game_cockpit *s,
  if(index>=5)return GH_ID_OK;
  s->middle_boss_actors[index]=actor;
  s->middle_boss_bars[index]=base(s,widget+0xc0+index*0x50);
+ s->middle_boss_draw_order[index]=s->middle_boss_bars[index]; /* Original13F5B0 +35C store. */
  w32(s,widget+0xa8+index*4,0);
  ++s->fields[widget+0x358];
  return GH_ID_OK;
@@ -1614,10 +1615,9 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
  if((u32(work_bytes+0x584)&8)||(u32(work_bytes+0x58c)&0x80000000u))return GH_ID_OK;
  if(!(s->hud_cold_known&2))return frame_stop(s,0x140860);
  if(!s->fields[widget+0x358]&&!u32(s->fields+widget+0xa0))return GH_ID_OK;
- /* The initialized widget has no actor reads until the first publication.
-  * Only the R103 roster currently supports nonempty update and draw. */
- if((work_state->room!=0x103&&s->fields[widget+0x358])||
-    s->fields[widget+0x358]>2||s->middle_boss.stage!=8||
+ /* Original13F5D0 is shared across rooms; only recovered name profiles
+  * below are admitted. Keep the verified two-bar layout bound. */
+ if(s->fields[widget+0x358]>2||s->middle_boss.stage!=8||
     !s->gameplay.room||!u32(s->fields+widget+0xa0))return frame_stop(s,0x140860);
  TRY(middle_boss_cleanup_00140860(s,!!(u32(work_bytes+0x5e4)&0x20000000u)));
  const unsigned count=s->fields[widget+0x358];
@@ -1630,8 +1630,8 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   const unsigned bank=i*4,uv=i*16;
   const uint8_t *actor=s->middle_boss_actors[i]->bytes;
   const uint32_t dependency=u32(actor+0x564);
-  if(dependency!=0x214&&dependency!=0x215)return frame_stop(s,0x13ffd0);
-  const int em15=dependency==0x215;
+  if(dependency!=0x214&&dependency!=0x215&&dependency!=0x278)return frame_stop(s,0x13ffd0);
+  const int em15=dependency==0x215,em78=dependency==0x278;
   int16_t maximum,current,timer;
   memcpy(&maximum,actor+0x548,2);
   memcpy(&current,actor+0x54a,2);
@@ -1645,11 +1645,11 @@ static gh_id_error middle_boss_move_0013f5d0(gh_game_cockpit *s,const gh_boot_wo
   TRY(work(s,bar,1,0,&fill));
   TRY(work(s,bar,2,0,&lag));
   if(!(flags&0x40000000u)){
-   TRY(gh_id_texture_open(s->manager,0xd,2+(unsigned)em15,s->middle_boss_names+i));
+   TRY(gh_id_texture_open(s->manager,0xd,em78?12u:2u+(unsigned)em15,s->middle_boss_names+i));
    w32(s,widget+0x308+uv,0x3f200000u);
-   w32(s,widget+0x30c+uv,em15?0x3e8f5c29u:0x3e1eb852u);
+   w32(s,widget+0x30c+uv,em78?0x3f65a1cbu:em15?0x3e8f5c29u:0x3e1eb852u);
    w32(s,widget+0x310+uv,0x3f300000u);
-   w32(s,widget+0x314+uv,em15?0x3e99db23u:0x3e2f9db2u);
+   w32(s,widget+0x314+uv,em78?0x3f6ef9dbu:em15?0x3e99db23u:0x3e2f9db2u);
    position->color_base=(position->color_base&0xffffffu)|(i?0x20000000u:0x80000000u);
    wf(s,widget+0x274+uv,root->pos_y);
    wf(s,widget+0x2e8+bank,hp);
