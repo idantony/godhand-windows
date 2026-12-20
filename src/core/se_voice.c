@@ -7781,9 +7781,9 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
          v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
          w(v->descriptor+0x10)==0x00280028u;
  }
- /* Floor 4 selects CORE52/53 on the R102 ramp and both Stage 2 exits.
+ /* Floor 4 selects CORE52/53 on the R102 ramp and Stage 2 exits.
   * Share the PL00 identity, sample and fade path across those rooms. */
- const int ramp=(room==0x102||room==0x200||room==0x204)&&v->requested_program==0x52;
+ const int ramp=(room==0x102||room==0x200||room==0x201||room==0x204)&&v->requested_program==0x52;
  /* CORE channel 0B includes the directly submitted 1D and 29 cues.
   * It uses one fixed PCM row, no alternate selection or attached part. */
  const int direct=room==0x200&&!v->info.pending&&v->source_owner&&

@@ -359,7 +359,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                     return stop(frontier,0x305778);
             }else if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&
                dependency!=0x20a&&dependency!=0x227&&!(r104&&dependency==0x250)&&
-               !(r200_live&&dependency==0x201)&&
+               /* 2020A0 bypasses the switch for EM05/06 as well. */
+               !(r200_live&&(dependency==0x201||dependency==0x205||dependency==0x206))&&
                !r200_exchanged_destructor_owner(&entry,dependency)&&!r102_runner&&!r101_em0f&&!devil)
                 return stop(frontier,0x202098);
         }else if(heavy){

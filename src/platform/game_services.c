@@ -3458,7 +3458,7 @@ static gh_scene_at_status room_action_jump_unit(gh_game_services *services,const
       (!identity||unit->bytes==identity)){index=gate->jump;break;}
   }
   if(!index)return GH_AT_UNSUPPORTED;
- }else if(room!=0x101&&room!=0x102&&room!=0x103)return GH_AT_UNSUPPORTED;
+ }else if(room!=0x101&&room!=0x102&&room!=0x103&&room!=0x201)return GH_AT_UNSUPPORTED;
  const uint8_t kind=room==0x103?1:0;
  gh_scene_at_status status=gh_scene_at_get_jump_002c2ae0(&services->scene_at,index,unit);
  /* 2C20A8 takes the jump number from the triggering unit. R102 has
@@ -5814,7 +5814,8 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *context,
  if(!s||!request||!frontier)return GH_AT_ARGUMENT;
  *frontier=0x1f7858;
  const int opened=request->entry_address==0x2c2078;
- if((s->b.work->room!=0x200&&s->b.work->room!=0x204)||request->argument_mode!=2||request->raw_argument||
+ if((s->b.work->room!=0x200&&s->b.work->room!=0x204&&!(opened&&s->b.work->room==0x201))||
+    request->argument_mode!=2||request->raw_argument||
     (!opened&&request->entry_address!=0x2c2138))return GH_AT_UNSUPPORTED;
  gh_at_native_unit unit;
  const gh_scene_at_status resolved=opened?room_action_jump_unit(s,request->unit.bytes,&unit,frontier):
@@ -9771,7 +9772,10 @@ gh_game_services_status gh_game_services_move_actor_with_render(gh_game_services
   if(!e)e=gh_enemy202_move_bind_opacity(move,&s->enemy_opacity);
   if(!e)e=gh_enemy202_move_bind_near_sound(move,enemy_ema2_near_sound,s);
   if(!e)e=gh_enemy202_move_bind_room_state(move,&s->room_state);
-  if(!e&&((s->b.work->room>=0x101&&s->b.work->room<=0x105)||s->b.work->room==0x200)){
+  /* 274150 uses the active damage regions in both R200 and R204.
+   * Bind the same scene owner for the Stage 2 room jump lookups. */
+  if(!e&&((s->b.work->room>=0x101&&s->b.work->room<=0x105)||
+          (s->b.work->room>=0x200&&s->b.work->room<=0x207))){
    gh_bundle room;
    if(gh_game_room_pack_bundle(&s->room_pack,&room)){*f=0x31ccf0;return GH_SERVICES_ASSET;}
    e=gh_enemy202_move_bind_scene_jump(move,&s->scene_at,&room);

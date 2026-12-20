@@ -3604,7 +3604,8 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
     gh_boot_work *work=enemy->b.entry.work;
     if(word(p+0x738))return stop(s,0x1d0408,GH_ACTOR_MOTION_UNSUPPORTED);
     uint32_t dependency=word(p+0x564);
-    const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
+    const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)||
+        gh_enemy205_is_r204_entry(&enemy->entry.request,work->room);
     const int r101_box=r101_scenery_enemy(work,p)&&
         ((p[0x2f4]==1&&(p[0x2f5]==0x11||(!p[0x2f5]&&p[0x2f6]==1)))||(p[0x2f4]==0&&
         ((p[0x2f5]==1&&p[0x2f6]==2)||(p[0x2f5]==9&&p[0x2f6]==1)||
@@ -7866,12 +7867,10 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const unsigned dependency=word(p+0x564);
     const unsigned appearance=p[0x1650];
     const unsigned weapon=gh_enemy_timers_weapon_kind(&enemy->timers);
-    const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)||
-        (enemy->entry.request.object_kind==0x208&&
-         gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room))||
-        gh_enemy_entry_model_is_em0c(&enemy->entry.initialize.model.model);
+    const int stage2=gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,work->room)&&
+        (dependency!=0x20c||gh_enemy_entry_model_is_em0c(&enemy->entry.initialize.model.model));
     /* The original 21058C tests +6EC. OM366 is retained in +6F0. */
-    const int held=weapon!=0&&!(r200&&weapon==0x366);
+    const int held=weapon!=0&&!(stage2&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
     const float distance=number(word(p+0x618));
     uint32_t pc=0;
@@ -7882,8 +7881,10 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const int em0a_entry=dependency==0x20a&&
         appearance==enemy->entry.request.appearance&&
         (appearance==0||appearance==1||appearance==5)&&
-        registered_motion(&s->runtime)&&
-        gh_actor_motion_registered_em0a_resource(&motion->b);
+        ((registered_motion(&s->runtime)&&gh_actor_motion_registered_em0a_resource(&motion->b))||
+         (stage2&&!appearance&&gh_enemy_entry_model_has_registered_resource(&enemy->entry.initialize.model.model)&&
+          motion->b.model==&enemy->entry.initialize.model.model&&
+          motion->b.resource==enemy->entry.resource.bytes&&enemy->entry.request.dependency_kind==dependency));
     const int em0a_appearance5=dependency==0x20a&&appearance==5;
     const int em0f_appearance0=dependency==0x20f&&appearance==0;
     const int em27_appearance0=dependency==0x227&&appearance==0;
@@ -7913,7 +7914,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             return stop(s,p[0x2f6]>1?0x210a58:0x210590,GH_ACTOR_MOTION_UNSUPPORTED);
         if(!(((appearance==0||appearance==5)&&(dependency==0x200||dependency==0x203))||
             ((appearance==9&&dependency==0x202)||r102_armed_em00)||em0a_appearance5||em0f_appearance0||em27_appearance0||
-            common_appearance1||em0a_entry||registered_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||r200))
+            common_appearance1||em0a_entry||registered_entry||r105_entry||r105_stamp8||unarmed_em02||r103_minion||r104_boss||stage2))
             return stop(s,0x20fbb8,GH_ACTOR_MOTION_UNSUPPORTED);
         put(p+0x16d0,word(p+0x16d0)|0x400u);
         switch(p[0x2f6]){
@@ -7947,7 +7948,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
             if(r104_boss){
                 offset=0x18f0;
                 sequence=0x18f4;
-            }else if(r200){
+            }else if(stage2){
                 /* Appearance 0 uses 4331E0 on entry and 433E70 on phase 2. */
                 if(enter){
                     offset=0x98;
@@ -7956,6 +7957,7 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
                     case 0x21a:offset=0x10a8;break;
                     case 0x20c:offset=0x1eac;break;
                     case 0x206:offset=0x1560;break; /* 20FDB4 */
+                    case 0x20a:offset=0x828;break;  /* 20FD18 */
                     }
                     sequence=dependency==0x202?0x9c:offset+4;
                 }else{

@@ -269,15 +269,22 @@ static gh_actor_motion_status heavy_root_motion_002da9b8(gh_enemy_other_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
-static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
+/* 287090 and 287268 share the disabled solid, horizontal root motion
+ * and timed room-bank voice. Only 287268 samples the two bomb slots. */
+static gh_actor_motion_status heavy_poison_or_fire_wait(gh_enemy_other_move *s,
     gh_enemy2a2_virtual_init *actor)
 {
     gh_enemy2a2_init *prefix=&actor->prefix;
     gh_title_player_view *root=prefix->root;
     uint8_t *p=root->bytes;
     uint32_t pc=0;
+    const int fire=p[0x2f5]==6;
     if(s->stage==5){
-        if(prefix->bindings.work->room!=0x102||half(p+0x640)!=0x11||
+        if(fire){
+            if(!gh_enemy2a2_is_r204_entry(&prefix->request,prefix->bindings.work->room)||
+               half(p+0x640)!=13||word(p+0x564)!=0x2a2||!actor->pose.bindings.init)
+                return stop(s,0x287268,GH_ACTOR_MOTION_UNSUPPORTED);
+        }else if(prefix->bindings.work->room!=0x102||half(p+0x640)!=0x11||
            word(p+0x564)!=0x2a2||p[0x2f6]>3)
             return stop(s,0x287090,GH_ACTOR_MOTION_UNSUPPORTED);
         s->stage=HEAVY_POISON_SOLID;
@@ -285,8 +292,8 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
     if(s->stage==HEAVY_POISON_SOLID){
         if(gh_collision_solid_set_enabled_001351d8(actor->pose.bindings.solids,root,0,&pc))
             return stop(s,pc?pc:0x1351d8,GH_ACTOR_MOTION_UNSUPPORTED);
-        if(!p[0x2f6])put(p+0x15b0,word(p+0x15b0)|1u);
-        s->stage=p[0x2f6]==2?HEAVY_POISON_DEATH_BIND:
+        if(!p[0x2f6])put(p+0x15b0,word(p+0x15b0)|(fire?0x10u:1u));
+        s->stage=fire&&p[0x2f6]>1?HEAVY_POISON_COUNTDOWN:p[0x2f6]==2?HEAVY_POISON_DEATH_BIND:
             p[0x2f6]?HEAVY_POISON_STEP:HEAVY_POISON_BEGIN;
     }
     /* 2871C8: binding precedes 28FB08 and 1FBEE8; a paused cue must
@@ -332,16 +339,16 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
     }
     if(s->stage==HEAVY_POISON_BEGIN){
         const gh_object_view *resource=&prefix->resource;
-        if(!resource->bytes||!resource->file_extent_known||resource->file_extent<0x118||
+        if(!resource->bytes||!resource->file_extent_known||resource->file_extent<(fire?0x128u:0x118u)||
            resource->file_extent>resource->size||prefix->motion.b.resource!=resource->bytes)
             return stop(s,0x287090,GH_ACTOR_MOTION_BOUNDS);
         if(!s->motion.active){
             gh_actor_motion_bindings b=prefix->motion.b;
             b.effect=s->effect;b.context=s->effect_context;
             b.sound=s->sound;b.sound_context=s->sound_context;
-            const uint8_t *row=resource->bytes+0x110;
-            gh_actor_motion_status status=gh_actor_motion_call_open_002a8578(
-                &s->motion,&prefix->motion,&b,word(row),word(row+4),0);
+            const uint8_t *row=resource->bytes+(fire?0x120:0x110);
+            gh_actor_motion_status status=gh_actor_motion_call_open_parameters_002a8578(
+                &s->motion,&prefix->motion,&b,word(row),word(row+4),0,fire?10:0,0,1);
             if(status)return stop(s,s->motion.frontier?s->motion.frontier:0x2a8578,status);
         }
         gh_actor_motion_status status=gh_actor_motion_call_step_002a8578(&s->motion);
@@ -351,6 +358,7 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
         s->stage=HEAVY_POISON_STEP;
     }
     if(s->stage==HEAVY_POISON_STEP){
+        if(fire)put_float(p+0x54c,3.0f);
         if(!actor->pose.bindings.rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
         int ended;
         gh_actor_motion_status status=gh_actor_motion_step_00157c18(&prefix->motion,
@@ -362,6 +370,19 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
         gh_actor_motion_status status=heavy_root_motion_002da9b8(s,prefix);
         if(status)return status;
         s->stage=p[0x2f6]==3?12:HEAVY_POISON_COUNTDOWN;
+    }
+    if(s->stage==HEAVY_POISON_COUNTDOWN&&fire){
+        /* 289418 calls 2948C8, then 1B8640. A quiet pair resets the
+         * delay without drawing a random number or queuing a voice. */
+        int lit=0;
+        for(unsigned i=0;i<2&&!lit;i++){
+            const gh_title_player_view *bomb=actor->pose.bindings.init->enemy_rate_receivers[i];
+            if(!bomb)continue;
+            if(!bomb->bytes||bomb->size<0x610||bomb->original_vtable214!=0x428b58||
+               half(bomb->bytes+0x2fe)!=0x3bb)return stop(s,0x1b8640,GH_ACTOR_MOTION_UNSUPPORTED);
+            lit=bomb->bytes[0x600]!=0;
+        }
+        if(!lit){put_float(p+0x600,10.0f);s->stage=12;}
     }
     if(s->stage==HEAVY_POISON_COUNTDOWN){
         fenv_t env;
@@ -394,7 +415,7 @@ static gh_actor_motion_status heavy_poison_00287090(gh_enemy_other_move *s,
             return stop(s,0x31d000,GH_ACTOR_MOTION_ARGUMENT);
         }
         const uint32_t bits=gh_frame_unit_bits_0030f518_word(raw);
-        const float timer=add(mul(scalar(&bits),60.0f),90.0f);
+        const float timer=add(mul(scalar(&bits),fire?30.0f:60.0f),fire?60.0f:90.0f);
         if(fesetenv(&env))return stop(s,0x31d000,GH_ACTOR_MOTION_CALLEE);
         put_float(p+0x600,timer);
         s->stage=12;
@@ -1415,10 +1436,10 @@ gh_actor_motion_status gh_enemy2a2_move_002856c0(gh_enemy_other_move *s,
        (s->stage>=HEAVY_REACTION_SOLID&&s->stage<=HEAVY_REACTION_WORLD)){
         gh_actor_motion_status status=heavy_reaction_002887d0(s,actor);
         if(status)return status;
-    }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==5)||
+    }else if((s->stage==5&&!p[0x2f4]&&(p[0x2f5]==5||(p[0x2f5]==6&&work->room==0x204)))||
              (s->stage>=HEAVY_POISON_SOLID&&s->stage<=HEAVY_POISON_RELOAD)||
              (s->stage>=HEAVY_POISON_DEATH_BIND&&s->stage<=HEAVY_POISON_DEATH_VOICE)){
-        gh_actor_motion_status status=heavy_poison_00287090(s,actor);
+        gh_actor_motion_status status=heavy_poison_or_fire_wait(s,actor);
         if(status)return status;
     }else if((s->stage==5&&!p[0x2f4]&&p[0x2f5]==4)||
              (s->stage>=HEAVY_HOME_ROUTE&&s->stage<=HEAVY_HOME_ARRIVAL)){
@@ -1538,14 +1559,18 @@ static gh_actor_motion_status weapon_move_001c9860(gh_enemy_other_move *s,
                 gh_om363_ground_001c9af0(&receiver,ground,&s->ground_phase,scalar(p+0x5a8),&pc);
             if(fesetenv(&env)||status)return stop(s,pc?pc:0x1c9af0,GH_ACTOR_MOTION_UNSUPPORTED);
             s->stage=7;
-        /* The R200 left shield follows PMF 3BDEC8 while its parent carries it. */
-        }else if(kind==0x366&&kind==actor->weapon->kind&&work->room==0x200&&p[0x2f5]==6){
+        /* Both Stage 2 shield carriers use PMF 3BDEC8. */
+        }else if(kind==0x366&&kind==actor->weapon->kind&&p[0x2f5]==6&&
+            (work->room==0x200||(work->room==0x204&&
+            gh_enemy_entry_model_requests_weapon(actor->parent_model,kind)))){
             const gh_actor_motion_status status=shield_idle_001cb030(s,actor,p);
             if(status)return status;
             s->stage=7;
         }else{
         /* PMF 3BDEA0 selects 1CA040 for the ordinary held weapon kinds. */
-        if(p[0x2f5]!=1||((kind<0x361||kind>0x363)&&!(kind==0x368&&work->room==0x200))||
+        const int carried_b7=kind==0x3b7&&actor->model.external_parent==actor->parent_model&&
+            gh_enemy_entry_model_requests_weapon(actor->parent_model,kind);
+        if(p[0x2f5]!=1||((kind<0x361||kind>0x363)&&!(kind==0x368&&work->room==0x200)&&!carried_b7)||
            kind!=actor->weapon->kind)
             return stop(s,0x1c9a50,GH_ACTOR_MOTION_UNSUPPORTED);
         if(p[0x2f6]==0){

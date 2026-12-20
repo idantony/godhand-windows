@@ -2,6 +2,8 @@
 #include "game_enemy_route_graph.h"
 #include "game_enemy_request.h"
 #include "game_enemy_ems.h"
+#include "game_enemy_other_move.h"
+#include "game_effect_release.h"
 #include "game_enemy_row2.h"
 #include "game_enemy_move.h"
 #include <math.h>
@@ -408,6 +410,14 @@ static void verify_r200_sound_owner(gh_disc *disc)
  puts("PASS genuine R200 EntryEm sound-owner authentication, live state independence, copied/foreign/stale placement rejection, borrower-blocked release/retry and reentry");
 }
 
+static gh_actor_motion_status stage2_release_weapon_effect(void *context,const gh_title_player_view *actor,
+ int32_t kind,uint32_t mode,uint32_t *frontier)
+{
+ unsigned slot;
+ return gh_game_effect_release_00306200(context,actor,kind,mode,frontier,&slot)?
+    GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_OK;
+}
+
 /* R201 EM08 and R204 EM05, including an initially deferred-only EMS owner.
  * The ordinary cEm00 virtual Init remains the sole implementation. */
 static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *parent,uint16_t target)
@@ -518,6 +528,16 @@ static void verify_stage2_entry(gh_disc *disc,const gh_enemy_actor_bindings *par
       attach==5&&!memcmp(weapon_before,held->weapon->object.view.bytes,sizeof(weapon_before))&&
       !memcmp(&rng,&init->random,sizeof(rng)));
     e->request=expected;e->resource=resource;
+   }
+   gh_effect_release_bindings release={.effects=effects,.esp=esp,.esp_bytes=0x100180,
+      .emitters=emit,.emitter_bytes=0x26060};
+   gh_enemy_weapon_init *runtime=gh_enemy_timers_held_weapon_runtime(&batch[i].enemy202->timers);
+   C(runtime==held);
+   for(unsigned step=0;step<2;step++){
+    gh_enemy_other_move move={0};
+    C(!gh_enemy363_move_001c9860(&move,runtime,stage2_release_weapon_effect,&release)&&
+      move.original_returned&&word(runtime->weapon->object.view.bytes+0x2f4)==0x10100&&
+      runtime->model.external_parent==batch[i].model);
    }
   }
   gh_game_mt retry=init->random;gh_game_title_player *same=NULL;const unsigned serial_before=serial;
