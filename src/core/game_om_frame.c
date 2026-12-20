@@ -213,7 +213,7 @@ gh_object_step_status gh_om_carry_drop_0012b928(const gh_title_player_view *view
 /* Original base cOm35B and the 600-byte cOm58 share the complete
  * 1B76B0/1B76D8 model-update tail, without a derived hitarea prefix. */
 static int base_scenery(const gh_om_object *o)
-{ return o&&!o->runtime_created&&(o->source.type==0x358||o->source.type==0x35b||o->source.type==0x40f); }
+{ return o&&!o->runtime_created&&(o->source.type==0x358||o->source.type==0x35b||o->source.type==0x34e||o->source.type==0x40f); }
 static gh_om_init_state*common(const gh_om_frame_state*s);
 /* Complete1B7EE0 wrapper called by349 after its shared fragmentMove. */
 static gh_object_step_status r201_object_prompt(gh_om_frame_state *s,float radius_squared,uint32_t *f)
@@ -307,8 +307,8 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
      gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))
    return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
  }
- if(o->source.type==0x32b||o->source.type==0x32c||o->source.type==0x349||o->source.type==0x3b4){
-  const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(o->source.type);
+ const gh_om_fragment_profile *profile=gh_om_fragment_profile_for(o->source.type);
+ if(profile||o->source.type==0x3b4){
   gh_om_init_state *c=o->source.type==0x3b4?&((gh_om382_state*)o->initialization)->common:
     &((gh_om303_state*)o->initialization)->common;
   const uint32_t vt=profile?profile->vtable:0x42aa98;
@@ -341,8 +341,8 @@ static gh_object_step_status bind(gh_om_frame_state*s,const gh_om_factory*f,cons
  if(o->source.type==0x40c){const gh_om041c_state*flag=(const gh_om041c_state*)o->initialization;
   if(o->runtime_created||o->stage!=7||o->view.size!=GH_OM40C_BYTES||!flag->initialized||o->view.original_vtable214!=0x420ca0||word(o->view.bytes+0x214)!=0x420ca0||half(o->view.bytes+0x2fe)!=0x40c||flag->common.model.native_identity!=&flag->common.model||flag->common.model.root.bytes!=o->view.bytes||!flag->common.model.ready||!o->resource_manager||gh_game_objects_validate_source(o->resource_manager,&o->resource.source,o->resource.bytes,o->resource.file_extent))return fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);}
  if(s->bound)return s->factory==f&&s->object==o&&s->handle==q->handle&&s->entry==q->original_entry?GH_OBJSTEP_OK:fail(s,0x30f15c,pc,GH_OBJSTEP_ARGUMENT);
- const gh_om_fragment_profile *fragment=gh_om_fragment_profile_for(o->source.type);
- uint32_t expected=om_b5(o)?(o->runtime_created?0x1b6968:0x1b5a58):fragment?fragment->move:o->source.type==0x300?0x186928:o->source.type==0x313?0x191f30:o->source.type==0x330?0x19c518:(o->source.type==0x331||o->source.type==0x332)?0x19c848:o->source.type==0x333?0x19d538:o->source.type==0x355?0x1a85b8:o->source.type==0x356?0x1a8778:o->source.type==0x358?0x1a9720:(o->source.type==0x35b||o->source.type==0x40f)?0x1b7168:o->source.type==0x34f?0x1a4528:o->source.type==0x35a?0x1ac838:o->source.type==0x351?0x1a6188:o->source.type==0x354?0x1a82d8:o->source.type==0x303?0x187c18:o->source.type==0x304?0x187fe8:o->source.type==0x305?0x188c88:o->source.type==0x317?0x192ef8:o->source.type==0x318?0x193180:o->source.type==0x31a?0x1933f8:o->source.type==0x320?0x195e58:o->source.type==0x307?0x1895d8:o->source.type==0x30a?0x18c370:o->source.type==0x310?0x18f488:o->source.type==0x311?0x190948:o->source.type==0x338?0x19e150:o->source.type==0x339?0x19e3d8:o->source.type==0x33f?0x19f378:o->source.type==0x309?0x18b568:o->source.type==0x308?0x18a870:o->source.type==0x30b?0x18d160:o->source.type==0x30c?0x18df18:o->source.type==0x30e?0x18ee38:o->source.type==0x324?0x198f48:o->source.type==0x325?0x199290:o->source.type==0x326?0x199f60:o->source.type==0x322?0x1965f8:o->source.type==0x323?0x197c20:o->source.type==0x346?0x1a13e8:r101_item(o)?0x1c0378:weapon(o)?0x1c9860:o->source.type==0x35d?0x1aedb0:o->source.type==0x40c?0x171200:o->source.type==0x41c?0x17ba28:o->source.type==0x357?0x1a8a70:tutorial(o)?0x1bf518:mount(o)?0x1a7880:r201_arm(o)?0x1aa188:catapult(o)?0x1b8990:r204_fire(o)?0x1b8228:parent35c(o)?0x1adc38:devil_projectile(o)?0x1b92f0:em0f_throw(o)?0x1b0f70:0;
+ const gh_om_fragment_profile *fragment=profile;
+ uint32_t expected=om_b5(o)?(o->runtime_created?0x1b6968:0x1b5a58):fragment?fragment->move:o->source.type==0x300?0x186928:o->source.type==0x313?0x191f30:o->source.type==0x330?0x19c518:(o->source.type==0x331||o->source.type==0x332)?0x19c848:o->source.type==0x333?0x19d538:o->source.type==0x355?0x1a85b8:o->source.type==0x356?0x1a8778:o->source.type==0x358?0x1a9720:(o->source.type==0x35b||o->source.type==0x34e||o->source.type==0x40f)?0x1b7168:o->source.type==0x34f?0x1a4528:o->source.type==0x35a?0x1ac838:o->source.type==0x351?0x1a6188:o->source.type==0x354?0x1a82d8:o->source.type==0x303?0x187c18:o->source.type==0x304?0x187fe8:o->source.type==0x305?0x188c88:o->source.type==0x317?0x192ef8:o->source.type==0x318?0x193180:o->source.type==0x31a?0x1933f8:o->source.type==0x320?0x195e58:o->source.type==0x307?0x1895d8:o->source.type==0x30a?0x18c370:o->source.type==0x310?0x18f488:o->source.type==0x311?0x190948:o->source.type==0x338?0x19e150:o->source.type==0x339?0x19e3d8:o->source.type==0x33f?0x19f378:o->source.type==0x309?0x18b568:o->source.type==0x308?0x18a870:o->source.type==0x30b?0x18d160:o->source.type==0x30c?0x18df18:o->source.type==0x30e?0x18ee38:o->source.type==0x324?0x198f48:o->source.type==0x325?0x199290:o->source.type==0x326?0x199f60:o->source.type==0x322?0x1965f8:o->source.type==0x323?0x197c20:o->source.type==0x346?0x1a13e8:r101_item(o)?0x1c0378:weapon(o)?0x1c9860:o->source.type==0x35d?0x1aedb0:o->source.type==0x40c?0x171200:o->source.type==0x41c?0x17ba28:o->source.type==0x357?0x1a8a70:tutorial(o)?0x1bf518:mount(o)?0x1a7880:r201_arm(o)?0x1aa188:catapult(o)?0x1b8990:r204_fire(o)?0x1b8228:parent35c(o)?0x1adc38:devil_projectile(o)?0x1b92f0:em0f_throw(o)?0x1b0f70:0;
  if(!expected||q->original_entry!=expected)return fail(s,q->original_entry,pc,GH_OBJSTEP_UNSUPPORTED);
  /* Bind before first original Move; constructor1BBEB8 established these.
   * A nonzero guest pointer can never be silently adopted as host634. */

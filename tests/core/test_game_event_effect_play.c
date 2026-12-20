@@ -541,6 +541,9 @@ int main(int argc, char **argv) {
     CHECK(!gh_event_component_at(components, 3, &vertex));
     CHECK(!gh_event_component_at(components, 4, &effect));
     CHECK(!gh_event_vertex_init_absent_0000a200(&prefix, &frontier) && !frontier);
+    prefix.sequences[3].resource_offset=0x100;
+    CHECK(gh_event_vertex_move_absent_0000a220(&prefix,&frontier)==GH_EVENT_UNSUPPORTED&&frontier==0xa220);
+    prefix.sequences[3].resource_offset=0;
     CHECK(!memcmp(vertex.bytes, "VERTEX", sizeof("VERTEX")));
     gh_event_effect_play state = {0};
     gh_game_effects wrong = {.ready = 1};

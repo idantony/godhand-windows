@@ -1,6 +1,7 @@
 /* Original149738 whole ordered node loop,14B640 boxunion and14BFE0.
  * Native semantic packetrefs replace PS2 DMA addresses; no skin execution. */
 #include "game_actor_model_nodes.h"
+#include "game_om_fragments.h"
 #include <stdlib.h>
 #include <string.h>
 #include <fenv.h>
@@ -103,6 +104,15 @@ static gh_actor_model_status retirement_error(uint32_t *frontier,uint32_t entry)
  return GH_ACTOR_MODEL_BUSY;
 }
 
+/* Factory, Move and retirement use the same fragment class table.
+ * The base destructor has already replaced the live vtable at +214. */
+static int fragment_root(const gh_title_player_view *root)
+{
+ if(!root->bytes||root->size<0x300)return 0;
+ const gh_om_fragment_profile *p=gh_om_fragment_profile_for(w(root->bytes+0x2fc)>>16);
+ return p&&root->size>=p->bytes&&p->vtable==root->original_vtable214;
+}
+
 gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
  gh_actor_model_retirement *state,uint32_t *frontier)
 {
@@ -113,9 +123,8 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
      model->root.original_vtable214!=0x423400&&model->root.original_vtable214!=0x423608&&
      model->root.original_vtable214!=0x4238d8&&model->root.original_vtable214!=0x423c70&&
      model->root.original_vtable214!=0x423e48&&model->root.original_vtable214!=0x423f58&&
-     model->root.original_vtable214!=0x424128&&model->root.original_vtable214!=0x424790&&
+     model->root.original_vtable214!=0x424128&&!fragment_root(&model->root)&&
      model->root.original_vtable214!=0x425c78&&model->root.original_vtable214!=0x425d48&&
-     model->root.original_vtable214!=0x425fb0&&model->root.original_vtable214!=0x426098&&
      model->root.original_vtable214!=0x424c30&&
      model->root.original_vtable214!=0x424e18&&model->root.original_vtable214!=0x424f28&&
      model->root.original_vtable214!=0x425000&&model->root.original_vtable214!=0x4250f0&&
@@ -131,8 +140,7 @@ gh_actor_model_status gh_actor_model_retire_001496c0(gh_actor_model *model,
      model->root.original_vtable214!=0x4237e8&&model->root.original_vtable214!=0x423700&&
      model->root.original_vtable214!=0x4239c8&&model->root.original_vtable214!=0x423ab8&&
      model->root.original_vtable214!=0x4244d8&&model->root.original_vtable214!=0x4245c0&&
-     model->root.original_vtable214!=0x425630&&model->root.original_vtable214!=0x425718&&
-     model->root.original_vtable214!=0x427148&&model->root.original_vtable214!=0x4259d8&&model->root.original_vtable214!=0x425b90&&
+     model->root.original_vtable214!=0x425b90&&
      model->root.original_vtable214!=0x427400&&
      model->root.original_vtable214!=0x427a58&&
      model->root.original_vtable214!=0x428c20&&model->root.original_vtable214!=0x4282f0&&model->root.original_vtable214!=0x4290c8&&

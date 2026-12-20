@@ -5,6 +5,20 @@
 #include <string.h>
 static uint32_t w(const uint8_t*p){uint32_t n;memcpy(&n,p,4);return n;}static void put(uint8_t*p,size_t o,uint32_t n){memcpy(p+o,&n,4);}
 static const gh_om_fragment_profile profiles[]={
+    /* R202 grave00..05. Their constructors, box extents and fragment
+     * counts come in two families. Each Move delegates to 1C29D0. */
+    {0x340,0x860,0x315580,0x4268c8,0x19ff30,0x1a00b0,
+     0,{0x3f99999a,0x3fc00000,0x3f99999a},6,0},
+    {0x341,0x800,0x3155f0,0x4269b0,0x1a01a8,0x1a0320,
+     0,{0x3f800000,0x40000000,0x3f800000},5,0},
+    {0x342,0x860,0x315660,0x426a98,0x1a0418,0x1a0598,
+     0,{0x3f99999a,0x3fc00000,0x3f99999a},6,0},
+    {0x343,0x860,0x3156d0,0x426b80,0x1a0690,0x1a0810,
+     0,{0x3f99999a,0x3fc00000,0x3f99999a},6,0},
+    {0x344,0x800,0x315740,0x426c68,0x1a0908,0x1a0a80,
+     0,{0x3f800000,0x40000000,0x3f800000},5,0},
+    {0x345,0x860,0x3157b0,0x426d50,0x1a0b78,0x1a0cf8,
+     0,{0x3f99999a,0x3fc00000,0x3f99999a},6,0},
     /* R201 original19AA80/19AD00 share1C28A0/1C29D0, seven pieces. */
     {0x32b,0x8c0,0x314c50,0x425630,0x19aa20,0x19aba8,
      0,{0x40333333,0x3f800000,0x3fcccccd},7,0},
@@ -125,11 +139,12 @@ gh_scene_placement_status gh_om_fragment_initialize(const gh_om_fragment_profile
     if(s->stage==2||s->stage==4){
         put(actor,0x5e4,profile->kind==0x349?1:0);
         put(actor,0x5e8,0);
-        put(actor,0x5ec,profile->kind==0x349?2:7);
+        const int grave=profile->kind>=0x340&&profile->kind<=0x345;
+        put(actor,0x5ec,grave?0x11:profile->kind==0x349?2:7);
         put(actor,0x5f0,0);
-        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, zero=profile->kind==0x349?0x2e:0;
+        const uint16_t no_collision=profile->kind==0x349?0x2d:0xffff, health=profile->kind==0x349?50:1, secondary=(grave||profile->kind==0x349)?0x2e:0;
         memcpy(actor+0x5f4,&no_collision,2);
-        memcpy(actor+0x5f6,&zero,2);
+        memcpy(actor+0x5f6,&secondary,2);
         memcpy(actor+0x548,&health,2);
         memcpy(actor+0x54a,&health,2);
         put(actor,0x608,0);
