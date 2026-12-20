@@ -537,7 +537,7 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   memcpy(enemy->tail.spring_records.pointer,springs,sizeof(springs));
   memcpy(init->heat,heat,sizeof(heat));init->heat[0x10]=0;
   const unsigned rank=trial==0?2:trial==3?5:3;
-  memcpy(score,&(uint16_t){rank==2?1000:rank==3?3000:4000},2);
+  memcpy(score,&(uint16_t){stride&&trial==1?3944:rank==2?1000:rank==3?3000:4000},2);
   p[0x17c3]=(trial&1)^(recovery||moving||combo||turn);
   boss70_probe prior_probe={0};
   if(idle||guard){
@@ -776,16 +776,28 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    const unsigned seq=stride?0x10c8:rank==5?0x1b54:0x1b50;
    memcpy(p+0x2f4,&(uint32_t){stride?0x3c00:0x4b00},4);
    memcpy(p+0x16d4,&(uint32_t){stride?0x08001004:0x08001400},4);
-   memcpy(p+0x54a,&(uint16_t){395},2);
+   memcpy(p+0x54a,&(uint16_t){stride&&trial==1?436:395},2);
    p[0x17c3]=(uint8_t)stamp;
    gh_actor_motion_call prior={0};
    CHECK(!gh_actor_motion_call_open_parameters_002a8578(&prior,m,&m->b,word(r.bytes+row),
      word(r.bytes+seq),0,10,stride?0:2*stamp,!stride)&&!gh_actor_motion_call_step_002a8578(&prior)&&prior.complete);
    p[0x2f6]=1;memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
-   memcpy(p+0x430,&(float){stride?15:9},4);
+   const float sample=stride?(trial==1?0x1.7ffff2p+1f:15):9;
    int ended=0;
+   if(stride&&trial==1){
+    /* Run the previous samples as well. 2C7FD0 copies the previous
+     * speed into the window and publishes +440 for the next tick. */
+    memset(p+0x430,0,4);
+    for(unsigned tick=0;tick<2;tick++)
+     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
+      word(p+0x3a8)==0x3fbffff9u);
+    CHECK(!memcmp(p+0x430,&sample,4));
+   }else memcpy(p+0x430,&sample,4);
    CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&
-      !(word(p+0x3ac)&0xffffu)&&m->sequence_time==(stride?15:9));
+      !(word(p+0x3ac)&0xffffu)&&m->sequence_time==sample);
+   if(stride&&trial==1)CHECK(word(p+0x41c)==0x403ffff9u&&word(p+0x430)==0x408ffffbu&&
+      word(p+0x440)==0x3fbffff9u&&!m->flags&&!m->original_call.release_previous&&
+      m->motion.offset==0x41a880&&m->sequence_offset==0x41be00&&m->motion.frames==36);
   }else if(rear||miss){
    /* A rear evade can take Give12 at 2.6, a missed grab at 52.
     * Use the real C1 and a completed sample for the two pressure cues. */
@@ -906,10 +918,10 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
    memcpy(p+0x16d4,&(uint32_t){0x08001000},4);memcpy(p+0x5fc,&(uint32_t){1},4);
   }
   const int pressure_case=step_pressure||idle_evade||special_pressure||guard||recoil||clear_recovery||combo||rear||miss||paired_cue||stride||braced;
-  const int crossing=pressure_case&&(trial==1||trial==3);
+  const int crossing=pressure_case&&(trial==1||trial==3)&&(!stride||trial==3);
   if(pressure_case){
    m->b.sound=arena_pressure_sound;m->b.sound_context=&cue;
-   memcpy(p+0x16e8,&(uint32_t){held_timer?0:trial==2?180:185},4);
+   memcpy(p+0x16e8,&(uint32_t){stride&&trial==1?40:held_timer?0:trial==2?180:185},4);
    memcpy(p+0x16ec,&(uint32_t){held_timer?148:0},4);
    if(held_timer)p[0x16d1]|=8;
   }
@@ -1014,13 +1026,66 @@ static int check_r103_boss_counter70(gh_enemy_ems *owner,gh_game_init_state *ini
   }
   if(pressure_case){
    CHECK(cue.calls==(crossing?4u:0u)&&word(p+0x16ec)==(crossing?300u:held_timer?148u:0u)&&
-    word(p+0x16e8)==(crossing||held_timer?0u:trial?200u:185u));
+    word(p+0x16e8)==(crossing||held_timer?0u:stride?60u:trial?200u:185u));
    CHECK(!gh_enemy202_hit_0020a178(&move.damage,enemy,&player.view,rank,&pc)&&
     cue.calls==(crossing?4u:0u)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
   if(stride||braced){
-   CHECK((word(p+0x548)>>16)==395&&word(p+0x17ac)==395&&word(p+0x17b4)==12);
-   if(stride)continue;
+   const unsigned hp=stride&&trial==1?436:395;
+   CHECK((word(p+0x548)>>16)==hp&&word(p+0x17ac)==hp&&word(p+0x17b4)==12);
+   if(stride){
+    /* Resume at the selector after the actual209040 caller mask.
+     * The native refund carry has cooldown9 at score3944/HP436. */
+    memcpy(p+0x16d4,&(uint32_t){word(p+0x16d4)&0xffb1dbbbu},4);
+    if(trial==1){
+     memcpy(p+0x17ca,&(uint16_t){9},2);
+     CHECK(rank==3&&(word(score)&0xffffu)==3944&&word(p+0x16e8)==60&&!word(p+0x16ec));
+    }
+    const gh_actor_motion carried=*m;
+    const uint16_t carried_score=(uint16_t)word(score);
+    uint8_t *carry=malloc(actor->view.size),*before=malloc(actor->view.size);CHECK(carry&&before);
+    memcpy(carry,p,actor->view.size);
+    for(unsigned bad=0;bad<30;bad++){
+     gh_enemy202_move reject=move;
+     if(bad==0)m->original_call.release_previous=1;
+     if(bad==1)m->original_call.candidate_offset++;
+     if(bad==2)m->sequence_offset=m->original_call.candidate_offset=word(r.bytes+0x10c4);
+     if(bad==3)m->flags=m->original_call.flags=2;
+     if(bad==4)m->blend_frames=m->original_call.blend_frames=3;
+     if(bad==5)m->start_frame_bits=m->original_call.start_frame_bits=1;
+     if(bad==6)p[0x41c]^=1;
+     if(bad==7)p[0x430]^=1;
+     if(bad==8)m->step_dt=1;
+     if(bad==9)p[0x440]^=1;
+     if(bad==10)p[0x436]=1;
+     if(bad==11)m->motion.frames++;
+     if(bad==12)p[0x3ac]^=1;
+     if(bad==13)m->original_call.work=NULL;
+     if(bad==14)m->b.borrowed_resource_handle=1;
+     if(bad==15)entry->resource.source.generation++;
+     if(bad==16)reject.damage.phase=0;
+     if(bad==17)reject.damage.reacted=1;
+     if(bad==18)body->bytes[0x4c]=11;
+     if(bad==19)*source=NULL;
+     if(bad==20)memcpy(score,&(uint16_t){999},2);
+     if(bad==21)p[0x17ac]^=1;
+     if(bad==22)body->bytes[0x44]=11;
+     if(bad==23)p[0x16d4]^=4;
+     if(bad==24)m->sequence_window=0;
+     if(bad==25)m->sequence_pending=1;
+     if(bad==26)m->sequence_rate_bits^=1;
+     if(bad==27)m->motion.flags^=1;
+     if(bad==28)p[0x3a8]^=1;
+     if(bad==29)m->sequence_window=2;
+     memcpy(before,p,actor->view.size);
+     CHECK(gh_enemy202_move_00208be0(&reject,enemy,&player.view,elf,elf_size)&&
+      reject.frontier==0x23e6b0&&!reject.substate67_stage&&!reject.substate67_motion.active&&
+      !memcmp(before,p,actor->view.size)&&!memcmp(&expected,&init->random,sizeof(expected)));
+     memcpy(p,carry,actor->view.size);*m=carried;entry->resource=r;*source=&player.view;
+     body->bytes[0x4c]=12;body->bytes[0x44]=10;memcpy(score,&carried_score,2);
+    }
+    free(before);free(carry);
+   }
   }
   if(special||fast_grab){
    const gh_actor_motion issued=*m;

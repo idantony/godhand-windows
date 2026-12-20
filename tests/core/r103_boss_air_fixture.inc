@@ -75,7 +75,7 @@ static int check_twin_heavy_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,g
 }
 
 static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
- const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc,gh_enemy_ems *contact,int partner)
+ const uint8_t *elf,size_t elf_size,const gh_effect_create_bindings *effects,gh_disc *disc,gh_enemy_ems *contact,int partner,gh_enemy_ems *all_actors)
 {
  gh_enemy_entry *e=&enemy->entry;gh_actor_motion *m=&enemy->motion.motion;
  gh_game_init_state *init=e->b.init;uint8_t *p=e->object.view.bytes;
@@ -203,6 +203,7 @@ static int check_twin_air(gh_enemy_actor *enemy,gh_title_player_view *player,
    CHECK(!gh_se_voice_query(audio.voices,audio.handles[i],&submitted)&&!submitted.pending&&submitted.native_voice);
   }
   if(!tick)CHECK(audio.issued==4&&!audio.parked&&word(p+0x16ec)==150&&!word(p+0x16e8));
+  if(!tick&&(word(p+0x640)&0xffffu)==1)CHECK(!check_twin_5e0_collateral(all_actors,enemy,player));
   if(contact&&!tick){
    if(partner){
     CHECK(!check_twin_heavy_contact(contact,enemy,player,elf,elf_size,audio.voices,effects));

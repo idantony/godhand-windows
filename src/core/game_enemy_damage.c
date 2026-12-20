@@ -5497,13 +5497,21 @@ static int registered_twin_inactive_wake(const gh_enemy_actor *enemy,
     if(wake_kick_packet(player,body,0x00010401u)&&!word(player->bytes+0x15f4))
         return !stamp&&!p[0x17c3]&&(post||action==0x13c00u)&&twin_paired_stride(enemy,p);
     /* 11B280 variant one can interrupt a missed 23566C grab
-     * or a 21F658 strike outside its active Give interval. */
+     * or a 21F658 strike outside its active Give interval. 1AC/1B4
+     * has its own fast0..29 span, before its frame25 SEQ100. */
+    float sweep_next;
+    const int sweep_windup=m->motion.frames==51&&m->sequence_time>=10&&m->sequence_time<25&&
+        gh_twin_fast_span(m,29)&&!memcmp(p+0x440,&m->step_dt,4)&&
+        gh_twin_next_cursor(m,&sweep_next)&&!memcmp(p+0x430,&sweep_next,4)&&
+        arena_motion_sample_pair(m,p,0x1ac,0x1b4,10,2u*p[0x17c3],4,0x800);
     if(!wake_kick_packet(player,body,0x01010401u)||word(player->bytes+0x15f4)!=0x20u||
-       !owned_reaction_invocation(enemy)||p[0x17c3]>1||p[0x436]||!gh_twin_fast_sample(m))return 0;
+       !owned_reaction_invocation(enemy)||p[0x17c3]>1||p[0x436]||
+       (!gh_twin_fast_sample(m)&&!sweep_windup))return 0;
     if(word(p+0x16d4)==0x08001000u)
         return (post||action==0x14b00u)&&m->sequence_time>30&&m->sequence_time<55&&
             arena_motion_sample_pair(m,p,0x1b4c,0x1b54,10,2u*p[0x17c3],2,0);
     if(word(p+0x16d4)!=0x08001400u||(!post&&action!=0x11500u))return 0;
+    if(sweep_windup)return 1;
     /* 150 is still winding up, before SEQ100. The 19C kick is in recovery. */
     if(m->motion.frames==45)
         return m->sequence_time>=0&&m->sequence_time<17&&
@@ -7107,6 +7115,44 @@ static int registered_om307_fall_retake(const gh_enemy_actor *enemy,const gh_ene
     (call->phase<=4?word(p+0x2f4)==0x00030a01u:call->reacted&&word(p+0x2f4)==0x0a01u);
 }
 
+/* 20A3B0 refreshes17CA, then20A3EC declines a Give2E while the
+ * receiver's 2543xx fall still has behavior1000. Its old12-point ledger
+ * and issued5E0 C1 must survive this one-point collateral contact. */
+static int twin_5e0_collateral(const gh_enemy_actor *enemy,const gh_hitarea_object *body,
+ const gh_title_player_view *source)
+{
+ const gh_enemy_entry *e=&enemy->entry;const uint8_t *p=e->object.view.bytes;
+ const gh_actor_motion *m=&enemy->motion.motion;gh_title_player_view *owner=NULL;const gh_title_player_view *last=NULL;
+ if(!p||e->object.view.size<0x1944||!r103_boss_player_strike_target(enemy,p)||
+    e->request.dependency_kind!=0x214||e->request.entry_number||e->initialize.model.occurrence!=3||
+    word(p+0x564)!=0x214||half(p+0x640)||half(p+0x2fe)!=0x204||p[0x1650]!=15||
+    e->object.view.original_vtable214!=0x4479c8||word(p+0x214)!=0x4479c8||
+    word(p+0x2f4)!=0x10701u||p[0x622]!=1||p[0x17c3]||p[0x17bc]||p[0x17bd]!=1||
+    word(p+0x16d0)!=0x04201002u||word(p+0x16d4)!=0x08001000u||word(p+0x6ec)||
+    !half(p+0x54a)||half(p+0x54a)>=0x8000u||word(p+0x17ac)!=half(p+0x54a)+12u||
+    word(p+0x17ac)>half(p+0x548)||word(p+0x17b4)!=12||p[0x436]||
+    !isfinite(number(p+0x1740))||number(p+0x1740)>0||!isfinite(number(p+0x1734))||number(p+0x1734)>0||
+    !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
+    !owned_reaction_invocation_flags(enemy,0)||m->blend_frames!=5||m->motion.frames!=48||
+    !(m->sequence_time>=0&&m->sequence_time<13)||
+    !arena_motion_sample_flags(m,p,0x5e0,5,0,3,4)||
+    !enemy->hitareas.created[0]||body!=&enemy->hitareas.units[0]||!body->bytes||body->size<0x64||
+    body->fallback||body->group!=2||body->state!=e->b.init||word(body->bytes+0x40)!=UINT32_MAX||
+    word(body->bytes+0x44)!=0x002e0000u||word(body->bytes+0x4c)!=1||word(body->bytes+0x60)!=3||
+    gh_hitarea_object_actor(body,&owner)||owner!=&e->object.view||source==owner||
+    gh_hitarea_object_last_hit_actor(body,&last)||last!=source||!source||!source->bytes||source->size<0x1944||
+    source->original_vtable214!=0x4479c8||word(source->bytes+0x214)!=0x4479c8||
+    half(source->bytes+0x2fe)!=0x204||half(source->bytes+0x640)!=1||
+    word(source->bytes+0x564)!=0x215||word(source->bytes+0x2f4)!=0x10901u||
+    !(word(source->bytes+0x16d0)&0x1000u))return 0;
+ const gh_enemy_entry *sender=registered_body_sender(e,source);
+ if(!sender||sender->request.dependency_kind!=0x215||sender->request.entry_number!=1||
+    sender->initialize.model.occurrence!=4||sender->resource.bytes!=e->resource.bytes)return 0;
+ const gh_actor_motion *air=sender->initialize.model.model.motion_owner;
+ return air&&registered_reaction_invocation(sender,air,2)&&gh_actor_motion_bound_boss_air(air)&&
+    !air->step_stage&&!air->sequence_stage&&!air->sequence_pending;
+}
+
 /* Both partners can hit the same wall after a single shockwave.
  * 250914 protects each receiver. 20A3B0 refreshes 17CA before
  * 20A3EC declines Give2E without changing HP or drawing. */
@@ -7307,12 +7353,14 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
     const int impact=call->phase>=5&&call->phase<=12&&call->reacted&&call->effect==0x2e;
     const int twin=body_source&&source_kind==0x204&&entry->request.dependency_kind==0x215;
     const int twin_recoil=twin&&twin_air_recoil(enemy,call,rank,impact);
+    const int protected_fall=body_source&&source_kind==0x204&&rank==5&&!call->reacted&&
+        (!call->phase||(call->phase==5&&call->effect==0x2e))&&twin_5e0_collateral(enemy,body,source);
     const int protected_wall=body_source&&source_kind==0x204&&!call->phase&&twin_wall_contact(enemy,body,source);
     const int counter_pressure=(call->phase==PRESSURE_CORE_SOUND||call->phase==PRESSURE_LOCAL_SOUND)&&
         rank==5&&!call->reacted&&call->effect==0x2e;
     const int counter_body=body_source&&source_kind==0x204&&
         registered_counter_body_take(enemy,counter_pressure?2:call->phase!=0);
-    const int body_recoil=protected_wall||twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
+    const int body_recoil=protected_fall||protected_wall||twin_recoil||(!twin&&body_source&&(source_kind==0x204||md1_recoil||counter_recoil)&&
         (call->phase?(impact||(counter_pressure&&counter_body)):counter_body?rank==5:md1_recoil?rank==2:
           (source_kind==0x204&&(half(p+0x3ac)==0x80||half(p+0x3ac)==0x880||entry->request.dependency_kind==0x200))?rank==3:
           rank==1||(rank==2&&counter_recoil&&word(p+0x2f4)==0x11500u))&&

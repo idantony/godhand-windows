@@ -165,6 +165,21 @@ static inline int gh_twin_next_cursor(const gh_actor_motion *m,float *out)
  return !fesetenv(&env);
 }
 
+/* In a completed 2C7FD0 sample the SEQ cue window used the previous
+ * rate, then +440 was copied into +3A8 for the following update. Both
+ * a unit first window and an already accelerated window occur. Check
+ * only a non-wrapping fast span. The caller verifies the row and C0/C1. */
+static inline int gh_actor_motion_fast_cursor(const gh_actor_motion *m,const uint8_t *p,unsigned stop)
+{
+ float next;
+ const float unit=1;
+ return m&&p&&m->b.model&&m->b.model->root.bytes==p&&m->b.model->root.size>=0x448&&
+    gh_twin_fast_span(m,stop)&&(m->sequence_window==1||m->sequence_window==m->step_dt)&&
+    m->sequence_rate_bits==0x3f800000u&&!memcmp(p+0x444,&unit,4)&&
+    !memcmp(p+0x440,&m->step_dt,4)&&!memcmp(p+0x3a8,&m->step_dt,4)&&
+    gh_twin_next_cursor(m,&next)&&next<=m->motion.frames-1&&!memcmp(p+0x430,&next,4);
+}
+
 /* 215C60 issues the rear evade with flag 40. The zero-start EC/F0
  * survives both the pressure cues and the 20D398 change to action 70. */
 static inline int gh_twin_rear_evade_sample(const gh_actor_motion *m,const uint8_t *p)

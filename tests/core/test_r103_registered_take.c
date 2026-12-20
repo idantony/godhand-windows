@@ -831,15 +831,17 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
     gh_game_init_state *init=entry->b.init;gh_hitarea_object *body=&enemy->hitareas.units[0];
     uint8_t *p=entry->object.view.bytes,*raw=player->bytes;const size_t n=entry->object.view.size;
     uint8_t *bound=malloc(n),*pre=malloc(n);CHECK(bound&&pre&&p[0x622]==1);
+    const uint32_t saved_score=word(entry->b.save.bytes+0x1c);
+    if(row==0x1ac)memcpy(entry->b.save.bytes+0x1c,&(uint16_t){4344},2);
     const gh_object_view resource=entry->resource;const gh_actor_motion issued=*m;
     const int approach=row==0x10c0;
-    const int interrupted=row==0x1b4c||row==0x19c||row==0x150;
+    const int interrupted=row==0x1b4c||row==0x19c||row==0x150||row==0x1ac;
     const int inactive=approach||interrupted;
     const unsigned rank=inactive?5:2;
     if(inactive){
         const uint32_t status=approach?0x08001004:row==0x1b4c?0x08001000:0x08001400;
         memcpy(p+0x16d4,&status,4);p[0x17c1]=1;
-        memcpy(p+0x16e8,&(uint32_t){40},4);memset(p+0x16ec,0,4);
+        memcpy(p+0x16e8,&(uint32_t){row==0x1ac?140u:40u},4);memset(p+0x16ec,0,4);
     }
     memcpy(raw+0x15f4,&(uint32_t){approach?0:interrupted?32:16},4);memcpy(raw+0x5e8,&(uint32_t){29},4);
     memcpy(raw+0x1610,&(float){1},4);
@@ -848,13 +850,13 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
         memcpy(raw+0x1670+4*side,&(uint32_t){0x2a},4);memset(raw+0x1678+4*side,0,4);
         memcpy(raw+0x1680+2*side,&(uint16_t){10},2);
     }
-    const int sidestep=!inactive&&row!=0x1b38;const unsigned hp=inactive?(stamp?509:586):sidestep?585:541;
+    const int sidestep=!inactive&&row!=0x1b38;const unsigned hp=inactive?(row==0x1ac?508u:stamp?509u:586u):sidestep?585u:541u;
     memcpy(p+0x548,&(uint32_t){hp<<16|621},4);memset(p+0x5b4,0,8);
-    memcpy(p+0x17ac,&(uint32_t){hp+(inactive?12:18)},4);memcpy(p+0x17b4,&(uint32_t){12},4);
+    memcpy(p+0x17ac,&(uint32_t){hp+(row==0x1ac?0u:inactive?12u:18u)},4);memcpy(p+0x17b4,&(uint32_t){12},4);
     memset(p+0x17cc,0,4);memcpy(p+0x16d0,&(uint32_t){sidestep?0x04200402:0x04200002},4);
     memcpy(body->bytes+0x46,&(uint16_t){0x2a},2);memcpy(body->bytes+0x44,&(uint16_t){10},2);
     memcpy(bound,p,n);
-    for(unsigned trial=0;trial<(inactive?24u:18u);trial++){
+    for(unsigned trial=0;trial<(row==0x1ac?28u:inactive?24u:18u);trial++){
         memcpy(p,bound,n);*m=issued;entry->resource=resource;
         memcpy(raw+0x2f4,&(uint32_t){trial==1?0x10800:trial==2?0x10900:(approach^(trial==18))?0x10401:0x01010401},4);
         raw[0x1684]=(uint8_t)(trial==1||trial==2||trial==3);
@@ -874,6 +876,15 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
         if(trial==21)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+row+4);
         if(trial==22)raw[0x15f4]^=0x20;
         if(trial==23)p[0x41c]^=1;
+        if(trial==24)m->step_dt=1;
+        if(trial==25)p[0x430]^=1;
+        if(trial==26)p[0x440]^=1;
+        if(trial==27){
+            /* A fabricated800 mask at the native25 critical boundary
+             * cannot authenticate the earlier ordinary windup. */
+            m->sequence_time=25;memcpy(p+0x41c,&m->sequence_time,4);
+            float next;CHECK(gh_twin_next_cursor(m,&next));memcpy(p+0x430,&next,4);
+        }
         raw[0x166c]=(uint8_t)(trial==12?5:10);
         raw[0x5fc]=(uint8_t)(trial==13);
         gh_game_mt expected=init->random;uint32_t pc=0,draw;
@@ -889,7 +900,7 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
             (word(p+0x548)>>16)==hp-10&&word(p+0x17ac)==hp&&word(p+0x17b4)==10&&
             word(p+0x17a4)==10&&word(p+0x17a8)==10&&!memcmp(heat,init->heat,sizeof(heat))&&
             !memcmp(&expected,&init->random,sizeof(expected)));
-        CHECK(word(p+0x54c)==0x40400000u&&(!inactive||word(p+0x16e8)==60));
+        CHECK(word(p+0x54c)==0x40400000u&&(!inactive||word(p+0x16e8)==(row==0x1ac?160u:60u)));
         memcpy(pre,p,n);CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,rank,&pc)&&!memcmp(pre,p,n));
         CHECK(!gh_game_mt_next_0030f348(&expected,&draw)&&!gh_enemy202_hit_stun_0028ed28(enemy,&pc)&&
             word(p+0x5b4)==(15u<<(draw&1u))&&!memcmp(&expected,&init->random,sizeof(expected)));
@@ -901,9 +912,9 @@ static int registered_boss_wake_kick(gh_enemy_actor *enemy,gh_title_player_view 
             !memcmp(&expected,&init->random,sizeof(expected)));
         CHECK(!gh_enemy202_impact_00271810(&hit,enemy,player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
     }
-    free(pre);free(bound);
+    free(pre);free(bound);memcpy(entry->b.save.bytes+0x1c,&saved_score,4);
     printf("PASS R103 boss%u wake-up %zX Give2A/10 %u to%u, stun + %s, retry and %u refusals\n",
-        stamp,row,hp,hp-10,inactive?"58:10":"CORE40",inactive?23:17);
+        stamp,row,hp,hp-10,inactive?"58:10":"CORE40",row==0x1ac?27:inactive?23:17);
     return 0;
 }
 
@@ -932,7 +943,7 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
     uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));
     m->b.effect=r103_md2_release;m->b.context=entry->b.effects;
     const int approach=row==0x10c0,sidestep=row==0x10e4||row==0x10ec,rise=row!=0x1b80;
-    const int interrupted=row==0x1b4c||row==0x19c||row==0x150;
+    const int interrupted=row==0x1b4c||row==0x19c||row==0x150||row==0x1ac;
     const int fast=approach||interrupted;
     const unsigned variant=(row==0x10ec)^mirror;
     const uint32_t action=approach?0x3c00:sidestep?(variant<<24|0x0900):
@@ -944,15 +955,15 @@ static int registered_boss_bound_take(gh_enemy_ems *owner,gh_game_init_state *in
         word(resource.bytes+row+(fast?8:4)),0,sidestep||fast?10:3,mirror?2:0,!approach)&&
         !gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
     const float sample=row==0x1b4c?(stamp?0x1.37fffep+5f:0x1.97fffep+5f):
-        row==0x19c?0x1.b9999cp+4f:row==0x150?0x1.7ffff8p+1f:
+        row==0x19c?0x1.b9999cp+4f:row==0x150?0x1.7ffff8p+1f:row==0x1ac?0x1.07fff4p+4f:
         approach?23.99999f:sidestep?6:rise?61:24;
     p[0x2f6]=1;memcpy(p+0x430,&sample,4);memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
     int ended;
     CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&
-        m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==(row==0x150?0x880u:0));
+        m->sequence_time==sample&&(word(p+0x3ac)&0xffffu)==(row==0x150?0x880u:row==0x1ac?0x800u:0));
     if(interrupted){
-        const uint32_t next=row==0x1b4c?(stamp?0x4221ffffu:0x4251ffffu):row==0x19c?0x41e66668u:0x408ffffdu;
-        CHECK(!ended&&gh_twin_fast_sample(m)&&word(p+0x430)==next);
+        const uint32_t next=row==0x1b4c?(stamp?0x4221ffffu:0x4251ffffu):row==0x19c?0x41e66668u:row==0x1ac?0x418ffffau:0x408ffffdu;
+        CHECK(!ended&&(row==0x1ac?gh_twin_fast_span(m,29):gh_twin_fast_sample(m))&&word(p+0x430)==next);
     }else if(!approach)CHECK(word(p+0x430)==(sidestep?0x40e00000u:rise?0x42780000u:0x41c80000u));
     gh_title_player_view player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};
     CHECK(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player));
@@ -1412,7 +1423,7 @@ int main(int argc,char **argv)
         CHECK(!check_arena_front_counter(owner,init,disc,elf,elf_size,stamp,row,&deflect_effects));
     for(unsigned stamp=0;stamp<2;++stamp){
         if(!stamp)CHECK(!registered_boss_bound_take(owner,init,stamp,0x10c0,0));
-        const size_t interrupted[]={0x1b4c,0x19c,0x150};
+        const size_t interrupted[]={0x1b4c,0x19c,0x150,0x1ac};
         for(unsigned mirror=0;mirror<=1;mirror++)for(unsigned i=0;i<sizeof(interrupted)/sizeof(*interrupted);i++)
             CHECK(!registered_boss_bound_take(owner,init,stamp,interrupted[i],mirror));
         CHECK(!registered_boss_bound_take(owner,init,stamp,0x1b80,0));
@@ -1589,6 +1600,8 @@ int main(int argc,char **argv)
     for(unsigned stamp=8;stamp<=9;stamp++)CHECK(!check_r103_escape_counter(owner,&bindings.actor,elf,elf_size,stamp,effect_core,effect_bytes,&room_bundle));
     CHECK(!registered_r103_escape_counter_voices(owner,init,disc,elf,elf_size,8));
     CHECK(!check_r103_counter_body(disc,owner,&bindings.actor,elf,elf_size,effect_core,effect_bytes,&room_bundle));
+    for(unsigned stamp=8;stamp<=9;stamp++)
+        CHECK(!check_r103_rear_retaken(disc,owner,init,stamp,effect_core,effect_bytes,&room_bundle));
     CHECK(!check_r103_md1_deflect(disc,owner,&bindings.actor,elf,elf_size,&deflect_effects));
     CHECK(!check_r103_md1_borrowed_sequence(disc,&owner,&bindings.actor,elf,elf_size));
     CHECK(!gh_enemy_ems_release_native(&owner,&frontier));

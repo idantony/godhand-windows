@@ -472,12 +472,20 @@ static int reinforcement_leap_fall_voice_producer(const gh_actor_model *model)
  if(!gh_enemy_entry_model_is_r103_balcony(model)||model->root.size<0x17d0)return 0;
  const gh_enemy_entry *e=model->enemy_entry;const gh_actor_motion *m=model->motion_owner;
  const uint8_t *p=model->root.bytes;const gh_object_view *r=&e->resource;
- return gh_actor_motion_matches_enemy_call(e,m,0,1,0)&&r->file_extent>=0x5e8&&
-    w(p+0x2f4)==0x701u&&!w(p+0x424)&&!p[0x17c3]&&h(p+0x54a)&&
-    w(p+0x17b4)==24&&w(p+0x17ac)==h(p+0x54a)+24u&&w(p+0x17ac)<=h(p+0x548)&&
-    p[0x17b8]==2&&!p[0x622]&&!w(p+0x6ec)&&
-    (w(p+0x16d0)&~0x1000u)==0x04200002u&&w(p+0x16d4)==0x08000000u&&
-    m->blend_frames==5&&!m->flags&&m->motion.offset==w(r->bytes+0x5e0)&&m->sequence_offset==w(r->bytes+0x5e4);
+ const unsigned mirror=p[0x17c3],power=w(p+0x17b4);
+ float stun;memcpy(&stun,p+0x17cc,4);
+ const int leap=!mirror&&power==24&&(w(p+0x16d0)&~0x1000u)==0x04200002u;
+ /* 2541C8 has the same SoundNo0 after a live-stun rear retake.
+  * The new5E8 is selected by the old mirror; the released540 is past. */
+ const int retaken=power==12&&isfinite(stun)&&stun>0&&
+    (w(p+0x16d0)&~0x1000u)==0x04200082u&&h(p+0x17ca)&&h(p+0x17ca)<=10;
+ const unsigned row=mirror?0x5e8u:0x5e0u;
+ return mirror<=1&&gh_actor_motion_matches_enemy_call(e,m,2,1,0)&&r->file_extent>=row+8&&
+    w(p+0x2f4)==0x701u&&!w(p+0x424)&&h(p+0x54a)&&
+    (leap||retaken)&&w(p+0x17ac)==h(p+0x54a)+power&&w(p+0x17ac)<=h(p+0x548)&&
+    p[0x17b8]==2&&!p[0x622]&&!w(p+0x6ec)&&w(p+0x16d4)==0x08000000u&&
+    m->blend_frames==5&&m->flags==2u*mirror&&
+    m->motion.offset==w(r->bytes+row)&&m->sequence_offset==w(r->bytes+row+4);
 }
 
 static int r104_em03_take_profile(const struct voice *,int16_t,int16_t,const uint8_t *,const uint8_t *);
@@ -6509,7 +6517,13 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
     air_kind==0x227&&h(model->root.bytes+0x2fe)==0x204&&
     (w(model->root.bytes+0x2f4)==0x20101u||
      (w(model->root.bytes+0x2f4)==0x101u&&w(model->root.bytes+0x17b4)==6)||
-     (w(model->root.bytes+0x2f4)==0x701u&&w(model->root.bytes+0x17b4)==24));
+     (w(model->root.bytes+0x2f4)==0x701u&&
+      (w(model->root.bytes+0x17b4)==24||
+       /* The rear retake has a live stun and no 26ECD0 hold bit.
+        * A timed front fall can independently issue the same cue. */
+       (h(model->root.bytes+0x54a)&&(w(model->root.bytes+0x16d0)&0x880u)==0x80u&&
+        (w(model->root.bytes+0x17b4)==12||
+         w(model->root.bytes+0x17ac)==h(model->root.bytes+0x54a)+12u)))));
  const int reinforcement_rear=reinforcement_rear_site&&part==-1&&
     (reinforcement_rear_voice_producer(model)||reinforcement_front_voice_producer(model)||reinforcement_leap_fall_voice_producer(model));
  if(index==64&&reinforcement_rear_site){

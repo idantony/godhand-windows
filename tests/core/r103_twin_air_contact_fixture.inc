@@ -18,6 +18,83 @@ static gh_actor_motion_status twin_body_sound(void *ctx,const gh_motion_sound_re
  * the EM15 impact retries and the 258D80 reaction. */
 enum { TWIN_RECOVERING=2, TWIN_FINISHING=3, TWIN_COUNTER=4, TWIN_HEAVY=5, TWIN_PINCER=6 };
 
+static gh_actor_motion_status twin_5e0_sample_sound(void *context,const gh_motion_sound_request *cue,
+ uint32_t *handle,uint32_t *pc)
+{
+ const gh_actor_model *model=context;gh_sequence_sound_proof proof;
+ CHECK(cue->model==model&&cue->actor==&model->root&&cue->sequence_owner==model->motion_owner&&
+  gh_actor_motion_sequence_sound_proof(cue,&proof)&&proof.resource==model->enemy_entry->resource.bytes);
+ *handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+}
+
+/* Called after the real EM15 255C98 producer has returned, including
+ * its original air prefix and cloth. Only the ignored receiver is isolated. */
+static int check_twin_5e0_collateral(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_title_player_view *player)
+{
+ gh_game_init_state *init=sender->entry.b.init;gh_game_title_player *actor=NULL;gh_enemy_ems_live live={0};uint32_t h=0,pc=0;
+ CHECK(owner&&word(sender->entry.object.view.bytes+0x564)==0x215&&
+  !gh_enemy_manager_get_00290868(init,0,&actor)&&actor&&!gh_enemy_ems_handle_for_actor(owner,actor,&h)&&
+  !gh_enemy_ems_live_at(owner,h,&live)&&live.enemy202);
+ gh_enemy_actor *enemy=live.enemy202;gh_enemy_entry *e=&enemy->entry;gh_actor_motion *m=&enemy->motion.motion,*air=&sender->motion.motion;
+ gh_hitarea_object *body=&enemy->hitareas.units[0],*give=&sender->hitareas.units[5];gh_title_player_view *producer=NULL;
+ CHECK(sender->hitareas.created[5]&&!gh_hitarea_object_actor(give,&producer)&&producer==&sender->entry.object.view&&
+  gh_actor_motion_bound_boss_air(air)&&word(sender->entry.object.view.bytes+0x2f4)==0x10901u&&
+  word(give->bytes+0x40)==UINT32_MAX&&word(give->bytes+0x44)==0x002e0000u&&word(give->bytes+0x4c)==1);
+ uint8_t *p=actor->view.bytes,*s=sender->entry.object.view.bytes,*saved=malloc(actor->view.size),*before=malloc(actor->view.size),*expected=malloc(actor->view.size);
+ const gh_actor_motion old=*m;const gh_object_view resource=e->resource,sender_resource=sender->entry.resource;const gh_game_mt mt=init->random;
+ const size_t part_bytes=live.model->part_count*0x220u;uint8_t *parts=malloc(part_bytes);CHECK(saved&&before&&expected&&parts);
+ memcpy(saved,p,actor->view.size);for(unsigned i=0;i<live.model->part_count;i++)memcpy(parts+0x220u*i,live.model->parts[i].bytes,0x220);
+ uint8_t packet[0x64];memcpy(packet,body->bytes,sizeof(packet));gh_title_player_view *last=init->hitarea_native->last_hit_actors[body->index],clone=sender->entry.object.view;
+ const uint32_t boost=word(player->bytes+0x5fc),score=word(e->b.save.bytes+0x1c);const uint8_t heat=init->heat[0x10];
+ memset(player->bytes+0x5fc,0,4);init->heat[0x10]=0;memcpy(e->b.save.bytes+0x1c,&(uint16_t){4762},2);
+ memcpy(p+0x2f4,&(uint32_t){0x701},4);memcpy(p+0x548,&(uint32_t){(424u<<16)|621u},4);
+ memcpy(p+0x17ac,&(uint32_t){436},4);memcpy(p+0x17b4,&(uint32_t){12},4);memcpy(p+0x16d0,&(uint32_t){0x04201002},4);
+ memcpy(p+0x16d4,&(uint32_t){0x08001000},4);memcpy(p+0x16e8,&(uint32_t){40},4);memset(p+0x16ec,0,4);
+ memset(p+0x54c,0,4);memset(p+0x770,0,4);memset(p+0x1740,0,4);memset(p+0x1734,0,4);memset(p+0x6ec,0,4);
+ p[0x622]=1;p[0x17c3]=0;p[0x17bc]=0;p[0x17bd]=1;
+ m->b.effect=r103_md2_release;m->b.context=e->b.effects;m->b.sound=twin_5e0_sample_sound;m->b.sound_context=live.model;
+ gh_actor_motion_call bind={0};CHECK(!gh_actor_motion_call_open_parameters_002a8578(&bind,m,&m->b,
+  word(resource.bytes+0x5e0),word(resource.bytes+0x5e4),0,5,0,1)&&!gh_actor_motion_call_step_002a8578(&bind)&&bind.complete);
+ p[0x2f6]=1;memcpy(p+0x430,&(float){5},4);memcpy(p+0x444,&(float){1},4);memcpy(p+0x3a8,&(float){1},4);
+ int ended=0;CHECK(!gh_actor_motion_step_00157c18(m,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&!ended&&m->sequence_time==5&&
+  word(p+0x430)==0x40c00000u&&(word(p+0x3ac)&0xffff)==4);
+ memcpy(p+0x17ca,&(uint16_t){7},2);memcpy(body->bytes+0x40,give->bytes+0x40,8);memcpy(body->bytes+0x4c,give->bytes+0x4c,4);
+ memcpy(body->bytes+0x60,&(uint32_t){3},4);init->hitarea_native->last_hit_actors[body->index]=&sender->entry.object.view;
+ const gh_actor_motion issued=*m,source_call=*air;
+ for(unsigned bad=0;bad<18;bad++){
+  uint8_t *flip=bad==0?body->bytes+0x40:bad==1?body->bytes+0x44:bad==2?body->bytes+0x4c:bad==3?body->bytes+0x60:
+   bad==4?p+0x17ac:bad==5?p+0x17b4:bad==6?p+0x16d1:bad==7?p+0x3ac:bad==8?p+0x41c:bad==9?p+0x17c3:
+   bad==10?s+0x2f7:bad==11?player->bytes+0x5fc:NULL;
+  if(flip)*flip^=1;if(bad==12)m->original_call.release_previous=0;if(bad==13)e->resource.source.generation++;
+  if(bad==14)sender->entry.resource.source.generation++;if(bad==15)air->original_call.candidate_offset++;
+  if(bad==16)init->hitarea_native->last_hit_actors[body->index]=&clone;
+  memcpy(before,p,actor->view.size);gh_enemy202_hit_call rejected={0};
+  for(unsigned retry=0;retry<2;retry++){
+   int status=gh_enemy202_hit_0020a178(&rejected,enemy,player,bad==17?3:5,&pc);
+   if(!status||pc!=0x20a178||rejected.phase)fprintf(stderr,"5E0 refusal %u pc%08x phase%u\n",bad,pc,rejected.phase);
+   CHECK(status&&pc==0x20a178&&!rejected.phase&&!memcmp(before,p,actor->view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
+  }
+  if(flip)*flip^=1;*m=issued;*air=source_call;e->resource=resource;sender->entry.resource=sender_resource;
+  init->hitarea_native->last_hit_actors[body->index]=&sender->entry.object.view;
+ }
+ memcpy(expected,p,actor->view.size);memcpy(expected+0x17ca,&(uint16_t){10},2);gh_enemy202_hit_call hit={0};
+ for(unsigned retry=0;retry<3;retry++)CHECK(!gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&hit.phase==5&&!hit.reacted&&
+  hit.effect==0x2e&&!memcmp(expected,p,actor->view.size)&&!memcmp(&issued,m,sizeof(issued))&&!memcmp(&mt,&init->random,sizeof(mt)));
+ const gh_enemy202_hit_call complete=hit;
+ for(unsigned bad=0;bad<3;bad++){
+  if(!bad)body->bytes[0x4c]^=1;if(bad==1)sender->entry.resource.source.generation++;if(bad==2)m->original_call.release_previous=0;
+  for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_hit_0020a178(&hit,enemy,player,5,&pc)&&pc==0x20a178&&
+   !memcmp(&hit,&complete,sizeof(hit))&&!memcmp(expected,p,actor->view.size)&&!memcmp(&mt,&init->random,sizeof(mt)));
+  if(!bad)body->bytes[0x4c]^=1;sender->entry.resource=sender_resource;*m=issued;
+ }
+ CHECK(!gh_enemy_registered_body_collateral_take(enemy));
+ *m=old;e->resource=resource;memcpy(p,saved,actor->view.size);memcpy(body->bytes,packet,sizeof(packet));
+ init->hitarea_native->last_hit_actors[body->index]=last;memcpy(player->bytes+0x5fc,&boost,4);init->heat[0x10]=heat;
+ memcpy(e->b.save.bytes+0x1c,&score,4);for(unsigned i=0;i<live.model->part_count;i++)memcpy(live.model->parts[i].bytes,parts+0x220u*i,0x220);
+ free(parts);free(expected);free(before);free(saved);
+ puts("PASS registered EM15 native255C98 Give2E1 into EM14 own5E0/5/SEQ4:17CA7->10 only,HP424/saved436/power12/pressure40 unchanged,zeroMT,18fresh and3completed rejects twice plus completion retries");return 0;
+}
+
 static int check_twin_air_contact(gh_enemy_ems *owner,gh_enemy_actor *sender,gh_title_player_view *player,
  const uint8_t *elf,size_t elf_size,gh_se_voice_engine *voices,const gh_effect_create_bindings *effects,int partner,unsigned rank,int recoil)
 {

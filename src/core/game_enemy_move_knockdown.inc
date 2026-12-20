@@ -460,7 +460,14 @@ static int registered_card_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         (word(p+0x16d0)&0x80u)&&number(word(p+0x17cc))>0&&
         gh_enemy_balcony_strike_post(s->enemy,s->player)&&
         (registered_card_front_clip(s,p)||
-         (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror)));
+         (bound_recovery_row(s,0x5f0)&&completed_registered_motion_call(s,0,3,2u*mirror))||
+         /* 20BEF4 observes the live26F120 timer on another Give12.
+          * 20BFFC selects0701 while the rear540 C1 is still attached. */
+         (word(p+0x16d0)==0x04200082u&&word(p+0x16d4)==0x08000000u&&
+          isfinite(number(word(p+0x17cc)))&&bound_recovery_row(s,0x540)&&
+          completed_registered_motion_call(s,0,2,0x40u|2u*mirror)&&
+          s->runtime.motion->motion.frames==39&&!p[0x436]&&!half(p+0x3ac)&&
+          completed_interval_sample(s->runtime.motion,p,1)&&gh_actor_motion_fast_cursor(s->runtime.motion,p,32)));
     return s->state1_phase<=6&&(critical?gh_enemy_em27_critical_post(&entry->initialize.model.model):
         interrupted||north_lethal_fall(s,p)||gh_enemy_em27_street_stun_sample(s->enemy,p,1)||
         gh_enemy_r105_kick_fall(s->enemy)||

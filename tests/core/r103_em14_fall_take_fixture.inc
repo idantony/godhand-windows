@@ -394,7 +394,7 @@ static int check_r103_twin_fall_clip(gh_enemy_ems *owner,gh_game_init_state *ini
                     call.impact.bank==(heated?0u:0x58u)&&call.impact.index==(heated?0x40u:amplified?0x12u:0x10u)&&!call.impact.heat_after_critical&&
                     !gh_enemy202_impact_00271810(&call,enemy,&player,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
             }else if(!ground)CHECK(!check_twin_air(enemy,&player,elf,elf_size,effects,disc,
-                !stamp&&(!clip||formation)?owner:NULL,formation));
+                !stamp&&(!clip||formation)?owner:NULL,formation,owner));
             printf("PASS EM%02X %zX SEQ%X HP%u to%u state%X next%u rank%u, damage and MT verified\n",
                 0x14+stamp,row,expected_flags,hp,word(p+0x548)>>16,word(p+0x2f4),cases[i].next,rank);
             if(radial&&recover){

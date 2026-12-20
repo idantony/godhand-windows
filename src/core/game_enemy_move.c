@@ -13984,6 +13984,16 @@ static int boss_counter_interrupted_motion(const gh_enemy202_move *s,const uint8
 {
     const gh_actor_motion *m=s->runtime.motion;
     const gh_object_view *r=&s->runtime.entry->resource;
+    /* 22C4FC/22CCD8 bind the paired stride with flags0/release0.
+     * D398 refunds HP without replacing that C0. 209040 clears status4
+     * before this selector. Keep its fast10C8 separate from C1 approach. */
+    if(r->bytes&&r->file_extent>=0x10cc&&m->motion.offset==word(r->bytes+0x10c0)&&
+       m->sequence_offset==word(r->bytes+0x10c8)){
+        return (rank==3||rank==5)&&p[0x17c3]<=1&&word(p+0x16d4)==0x08001000u&&
+            gh_twin_recovery_flags(m,p,word(p+0x16d0),0x04200002u)&&
+            registered_motion_invocation(s,0,10,0,1,0)&&m->motion.frames==36&&m->motion.flags==1&&!p[0x436]&&
+            completed_interval_sample(m,p,0)&&gh_actor_motion_fast_cursor(m,p,36);
+    }
     /* Both 438EBC/C0 enter 22FBA0. The thrust at 22FC4C uses 1B44
      * (1B48 at rank five), with the original blend of three at 230CF8. */
     const int thrust=m->blend_frames==3,turn=m->blend_frames==5;
