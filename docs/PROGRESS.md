@@ -5,6 +5,49 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r101-wave-two"></a>
+## R101 second wave cleared / R101 第二波战斗结束
+
+Two Windows CPU runs on `2747f475` started from New Game without
+a memory card. Both collected the second card at tick 62,793 and entered
+wave two at 65,862. The player retained 7 HP without a continue.
+The last enemy reached zero HP at the same tick in both runs.
+Different follow-up inputs changed when the actor left the roster.
+
+两次原生 Windows CPU 回放均从新游戏开始，未加载记忆卡，全程未续关。两次都在
+第 62,793 步拿到第二张卡，第 65,862 步进入第二波。玩家剩余 7 点生命。
+最后一名敌人生命归零的时间相同，后续输入不同，敌人实际退场的时间也不同。
+
+| Enemy / 敌人 | Initial HP / 初始生命 | Zero HP / 生命归零 | First absent / 首次离场 |
+| --- | ---: | ---: | ---: |
+| 25 | 74 | 66,153 | 66,293 |
+| 24 | 74 | 66,244 | 66,395 |
+| 33 | 148 | 66,576 | 66,767 or 66,914 |
+
+Wave three placed eight MD3 actors with 37 HP each. Each had a
+distinct handle and passed all four entrance phases. From tick 65,837,
+each run matched its own diagnostic replay for player state, random
+state, roster and individual enemy records.
+
+第三波同时出现八名敌人，每名 37 点生命，八个对象的句柄互不重复，均经历了
+四个登场阶段。从第 65,837 步起，两条路线分别与对应的短回放逐步比对，
+玩家状态、随机数状态、敌人名单与逐个敌人的记录均一致。
+
+| Route / 路线 | Third wave / 第三波登场 | Matched steps / 匹配步数 | Enemy records / 敌人记录 | First unhandled action / 首个未处理动作 |
+| --- | ---: | ---: | ---: | --- |
+| Lunge / 冲刺 | 66,785 | 1,053 | 2,708 | 66,889 · `0020A178` · player kick against enemy 26 / 玩家踢中 26 号 |
+| Grab / 抓取 | 66,941 | 1,163 | 2,487 | 66,999 · `0026F1D8` · enemy 29 checks a follow-up / 29 号检查后续动作 |
+
+All 446 standard and 20 additional native tests passed. The main
+executable and ten Windows tools were checked against the same source.
+These runs generated drawing commands without presenting graphics.
+The fight, third card, gate, later progression, displayed output,
+live audio and persistent saves still need verification.
+
+同一版源码的 446 项常规测试、20 项附加测试全部通过，主程序与十个 Windows
+工具均已核验。回放生成了绘制指令，未显示图像。余下战斗、第三张卡、大门、
+后续流程、实际画面、实机声音与存读档仍待验证。
+
 <a id="r101-wave-one"></a>
 ## R101 first wave cleared / R101 第一波战斗结束
 

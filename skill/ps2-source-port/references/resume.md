@@ -1,5 +1,19 @@
 # God Hand — active native source-port checkpoint
 
+## R101 third wave entering combat, 2026-12-20
+
+The interrupted 4622 replay and full4621 report are incomplete. Run
+`verify_third_wave.py` in room-controls for 4624 on 1abdb623 and
+`verify_third_wave_entry.py` for 4628 and 4630 on 2747f475. All three
+are New Game CPU replays. On 2747f475, the third wave starts at 66785
+or 66941. Eight distinct actors use EM0F, MD3, 37 HP. The authored
+placements are 26–29 and 34–37. After entry, branch 4628 reaches a kick
+on 104C at 66889. Branch 4630 reaches 235D04 on FEC at 66999. Preserve
+the two different previous-release flags. Check the corresponding
+D40 turn and the 43D88C wall-table entry before handling recoil.
+Full4627 has 446 plus 20 tests. GPU coverage remains separate.
+Trace all eight through retirement, then the last wave, card and gate.
+
 ## R101 second wave, first confirmed loss, 2026-12-19
 
 Run `verify_wave_two_loss.py` in private room-controls for CPU 4570

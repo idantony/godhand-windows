@@ -1,6 +1,89 @@
 {
   "schema_version": 1,
   "current_milestone": {
+    "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T05:36:40.907997+00:00",
+    "full_verification_source": "2747f475401228dd62869b4b8d024deb13524619",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 466,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two Windows CPU runs from New Game, no memory card, through wave two and all eight wave three entrances. Direct3D 11 coverage on this route ends at tick 51458 on 78740e1f.",
+    "cpu_r101_side_arena": {
+      "source": "2747f475401228dd62869b4b8d024deb13524619",
+      "room": "0101",
+      "runs": 2,
+      "key_cards": 2,
+      "continues": 0,
+      "player_hp": 7,
+      "second_wave_tick": 65862,
+      "second_wave_defeats": [
+        {
+          "stamp": 25,
+          "zero_hp_tick": 66153,
+          "first_absent_tick": 66293
+        },
+        {
+          "stamp": 24,
+          "zero_hp_tick": 66244,
+          "first_absent_tick": 66395
+        },
+        {
+          "stamp": 33,
+          "zero_hp_tick": 66576,
+          "first_absent_by_route": [
+            66767,
+            66914
+          ]
+        }
+      ],
+      "third_wave_stamps": [
+        26,
+        27,
+        34,
+        35,
+        28,
+        29,
+        36,
+        37
+      ],
+      "initial_hp_each": 37,
+      "routes": [
+        {
+          "third_wave_tick": 66785,
+          "comparison_ticks": [
+            65837,
+            66889
+          ],
+          "enemy_records_compared": 2708,
+          "frontier": "0020A178",
+          "blocked_action": "Kick against lunging enemy 26"
+        },
+        {
+          "third_wave_tick": 66941,
+          "comparison_ticks": [
+            65837,
+            66999
+          ],
+          "enemy_records_compared": 2487,
+          "frontier": "0026F1D8",
+          "blocked_action": "Grab follow-up check on enemy 29"
+        }
+      ]
+    },
+    "remaining": [
+      "Finish waves three and four, collect the third card and verify the gate.",
+      "Check rendered output and live audio on this route.",
+      "Verify persistent save and load and later gameplay."
+    ]
+  },
+  "milestone_558891fd": {
     "date": "2026-12-19",
     "native_receipt_created_utc": "2026-12-18T22:07:19.419561+00:00",
     "full_verification_source": "558891fd980890873dcad43392ae6e928cea3011",

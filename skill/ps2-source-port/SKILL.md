@@ -1292,6 +1292,13 @@ after its actor leaves, retain only the required display values. Check
 slot reuse against the original serial and exercise shutdown on both sides
 of the transition. A successful release alone does not verify the next draw.
 
+When several consumers list only part of a spawn group, decode the
+complete placement table from the supplied disc. Test group membership
+against every row and out-of-range IDs. Share the lookup across motion,
+sound, damage, effects and retirement only when the original branches
+agree. Keep each caller's separate owner, resource generation, attack
+and phase checks. Verify the first action after every actor lands.
+
 For multi-wave encounters, record each actor's last positive HP, first
 zero HP, last registered tick and first absent tick. Verify wave changes
 against the new identities and the original trigger. Continue the trace
