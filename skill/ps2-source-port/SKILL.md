@@ -717,6 +717,20 @@ sample. Compare isolated warm runs before attributing gains to a change.
 
 ## Shorten the verification loop
 
+* For each blocked encounter, run three variants from the same entry.
+  Clear the spawn rows, restore the ordinary group, then restore the story
+  actor. Use the original placement indices. Report the earliest failed
+  call in each variant. Keep health protection and story flags in private QA.
+* To validate every handoff and a live destination together, use
+  `scripts/check-room-window.py` with `--via`, `--room`, `--last`,
+  `--minimum 1`, `--final-updates N` and any `--preload-room` entries.
+  For a known loading failure, use `--loading-stop PC` instead.
+* Check object creators against the user's executable before grouping
+  adjacent IDs. A changed constructor may consume a different number
+  of random draws and invalidate old controller and sound schedules.
+  Retain the failed run, then compare every logged state against a run
+  ending its sound schedule at the last actual transition.
+
 * For a large encounter, mark only the chosen placement rows defeated in
   a private in-memory page after binding. Record the room, row count and
   mask. Distinguish placement index from enemy stamp. Keep a second run

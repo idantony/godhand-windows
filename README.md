@@ -9,15 +9,17 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
-**An assisted run now crosses the Stage 3 results screen and two Stage 4 rooms.**
-The native Windows CPU test reached R408 loading after R400 and R402.
-It used test keys, enemy defeat flags, scripted door actions and event
-skips. A separate R404 test ran 912 updates with live enemies and five
-presses. These runs had no graphics presentation. The furthest verified
-unassisted New Game run remains the R103 twin fight.
-[Conditions and results](docs/PROGRESS.md#stage4-approach)
+**An assisted Windows test now crosses all ten Stage 4 rooms and enters Stage 5.**
+The CPU replay ran 367 updates in R500 and stopped while loading R507.
+It used health protection, enemy defeat flags, puzzle presets, scripted door
+actions and event skips. It did not display graphics. With all R500 actors
+enabled, loading stops at the hostage. The old New Game input recording
+now ends at the R102 retry prompt. The R103 runs below are historical.
+[Route, test controls and remaining work](docs/PROGRESS.md#stage5-entry)
 
-**Stage 3 now runs its first room with enemies and objects in an assisted Windows test.**
+### Earlier builds
+
+**Stage 3 runs its first room with enemies and objects in an assisted Windows test.**
 After the Stage 2 results and map transitions, R300 ran 1,442 consecutive
 game updates. A direct room test ran 898 updates. Both used private test
 controls without graphics presentation. The unassisted New Game record
@@ -648,12 +650,14 @@ substantial verified milestones.
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
 
-**辅助测试已通过第三关结算和第四关前两个房间。**
-Windows 原生 CPU 测试经过 R400、R402，进入 R408 加载。测试补了钥匙，
-设置敌人已击败标记，跳过部分剧情并主动触发门的回调。另一次测试直接进入
-R404，保留敌人和五台压力机，连续更新 912 帧。这些测试没有显示画面。
-无辅助新游戏的最远实测位置仍为 R103 双人战。
-[测试条件和结果](docs/PROGRESS.md#stage4-approach)
+**Windows 辅助测试已穿过第四关全部十个房间，进入第五关。**
+CPU 回放在 R500 连续更新 367 帧，进入 R507 加载时停止。测试启用了锁血、
+敌人已击败标记、机关预设、门的脚本操作和部分剧情跳过，未显示游戏画面。
+保留 R500 全部角色时，加载停在人质初始化。旧的无辅助新游戏输入在当前版本
+止于 R102 重试提示。下文的 R103 记录来自历史版本。
+[路线、测试条件和待完成项](docs/PROGRESS.md#stage5-entry)
+
+### 历史版本
 
 **Windows 辅助测试已能在第三关首个房间 R300 带敌人和物件连续运行。**
 经第二关结算和地图切换进入 R300 后，游戏逻辑连续更新了 1,442 帧。直接跳房复测

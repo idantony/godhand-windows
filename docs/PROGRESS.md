@@ -5,6 +5,58 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="stage5-entry"></a>
+## Assisted route to Stage 5 / 辅助路线进入第五关
+
+Source `091c5333` passed 459 standard and 20 optional tests. All eleven
+Windows targets built. The following CPU runs had no graphics presentation.
+
+**Route** / **路线**
+
+R101 → R300 → R303 → R304 → R305 → R302 → R021 → R002 → R021 → R004
+→ R400 → R402 → R408 → R403 → R404 → R405 → R409 → R406 → R407 → R401
+→ R021 → R002 → R021 → R008 → R500 → R507.
+
+All 25 visits before R507 loaded, updated and exited in order. Both R002
+visits also preloaded. The five R404 presses and R405 and R409 room
+initializers ran. R500 placed all 16 objects and ran the opening tasks.
+
+| Test / 测试 | Result / 结果 |
+| --- | --- |
+| R500 cleared, exit confirmed / 清场后确认出门 | 367 updates, then R507 object 430 at tick 8,671 / 更新后停在 R507 物件 430 |
+| R500 cleared, stay / 清场后停留 | 1,530 updates, ticks 8,264–9,793 / 连续更新 |
+| Six attackers / 仅保留六名敌人 | All six entered, first Move stopped at 20FBB8 / 生成成功，首次更新受阻 |
+| All seven actors / 七名角色全开 | EMA2 hostage setup at 2905D0 / 人质初始化受阻 |
+
+Private test controls traveled from R101 to R300, reset placement pages in
+memory, protected HP, supplied keys, triggered actions and confirmed menus.
+They skipped selected story events, held or marked encounters as won and
+preset switches and lifts. R405 used the indexed exit before its story
+event. R407 bypassed shutter movement. The tests establish room transfers
+and lifecycle handling. Normal play through those chapters is still open.
+
+The object dispatch audit caught incorrect creator bindings. After these
+corrections, the old New Game recording ended at tick 49,928 in R102
+with 0 HP, one defeat credited, retry ready and zero continues. The
+old exit schedule matched 53 of 66 entries. Its last 13 assume entry to
+R103, so cleanup failed. Replaying only the schedule through R102 consumed
+53 of 53 entries and cleaned up successfully. All 49,928 logged native
+states matched the first run. Neither replay completed the gameplay probe.
+
+`091c5333` 通过 459 项常规和 20 项可选检查，11 个 Windows 目标构建成功。
+上述路线在进入 R507 前逐一核对了 25 次加载、更新和退出，两次 R002 均预载。
+R404 的五台压力机、R405 与 R409 的房间初始化均已执行。R500 完成全部 16 个
+物件的生成并调度开场任务。
+
+测试从 R101 直达 R300，重置内存中的放置记录，锁血、补钥匙、自动触发门并
+确认菜单。部分剧情、战斗和机关用了预设状态。R405 直接调用出口，R407
+跳过卷闸门运动。结果只验证房间切换与资源生命周期，未显示画面，未验证正常通关。
+
+核对原版物件分派表并纠正绑定后，旧的新游戏输入在第 49,928 帧停在 R102，
+玩家生命为零，击倒一人，可以重试，未续关。原声音时序表只匹配 53/66 条，
+后 13 条依赖进入 R103，退出校验失败。仅保留到 R102 为止的声音时序后，
+53 条全部匹配，清理成功。两次全部 49,928 条逐帧状态一致，均未完成原测试目标。
+
 <a id="stage4-approach"></a>
 ## Stage 3 results and the factory approach / 第三关结算与第四关入口
 

@@ -1,5 +1,20 @@
 # God Hand — active native source-port checkpoint
 
+## Stage 5 entry, 2026-12-21
+
+* Source 091c5333 passed 479 checks and built 11 Windows targets. Use
+  the route in docs/progress.json for both results and R002 preloads.
+  With placement masks and event assists, R500 ran 1,530 live updates
+  or exited after 367 updates into R507 loading at object 430.
+* R500 all rows stop at EMA2 app9. It needs a real 3B1 child on part 2.
+  Six attackers enter without the hostage. Their first Move needs the
+  authored MOT and SEQ pair. Keep both variants alongside the cleared run.
+* The old New Game tape reaches retry in R102 after the factory binding
+  corrections. R103 measurements are historical. The full sound schedule
+  expects an R103 transition, so compare the R102 prefix separately.
+  Use tools/check-om-dispatch.py with the local executable before assigning
+  an object ID to a new native factory.
+
 ## Stage 4 approach, 2026-12-21
 
 * Source 8625d4d7. Assisted route R101 → R300 → R303 → R304 → R305 →

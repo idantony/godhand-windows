@@ -62,15 +62,21 @@ def inspect(lines, room, last, minimum, state=4, tag="QA_NATIVE_STATE", via=()):
                 rng_changes=changes, route=[hex(n) for n in route])
 
 
-def check_handoffs(lines, via, last, frontier, tag="QA_NATIVE_STATE", minimum=1, preload_rooms=()):
-    """Check load, update and exit on each leg before a known final loading stop."""
+def check_handoffs(lines, via, last, frontier, tag="QA_NATIVE_STATE", minimum=1,
+                   preload_rooms=(), final_updates=None):
+    """Check every transfer, then a specific loading stop or a live final room."""
     if minimum < 1:
         raise ValueError("the update minimum must be positive")
-    if len(via) < 2 or not frontier or frontier < 0:
-        raise ValueError("specify at least two rooms and a nonzero loading frontier")
+    live = final_updates is not None
+    if len(via) < 2 or (live and (final_updates < 1 or frontier is not None)):
+        raise ValueError("specify a route and exactly one valid endpoint")
+    if not live and (not frontier or frontier < 0):
+        raise ValueError("a loading stop needs a nonzero frontier")
+    end_tick = None
     visits = []
     stopped = False
     for tick, room, pc, row in records(lines, tag):
+        end_tick = tick
         if stopped:
             raise ValueError("extra record after loading stop")
         if not visits or visits[-1]["room"] != room:
@@ -81,20 +87,24 @@ def check_handoffs(lines, via, last, frontier, tag="QA_NATIVE_STATE", minimum=1,
         if not states or states[-1] != state:
             states.append(state)
         if pc or row["phase"]:
-            if tick != last or room != via[-1] or pc != frontier or not row["phase"]:
+            if live or tick != last or room != via[-1] or pc != frontier or not row["phase"]:
                 raise ValueError(f"unexpected stop at tick {tick} in room {room:#x}")
             stopped = True
         elif state == 4:
             visit["updates"] += 1
     chain = visits[-len(via):]
-    if not stopped or [v["room"] for v in chain] != list(via):
-        raise ValueError("missing loading stop or incorrect room order")
+    if end_tick != last or stopped == live or [v["room"] for v in chain] != list(via):
+        raise ValueError("incorrect endpoint or room order")
     if set(preload_rooms) - set(via[:-1]):
         raise ValueError("each preload room must be a completed leg")
     for visit in chain[:-1]:
         expected = [2, 3, 4, 5] if visit["room"] in preload_rooms else [3, 4, 5]
         if visit["states"] != expected or visit["updates"] < minimum:
             raise ValueError(f"incomplete handoff in room {visit['room']:#x}")
+    if live:
+        if chain[-1]["states"] != [3, 4] or chain[-1]["updates"] < final_updates:
+            raise ValueError("missing or incomplete final room updates")
+        return dict(visits=chain, last=last, final_updates=chain[-1]["updates"])
     if chain[-1]["states"] != [3]:
         raise ValueError("the final room must stop during loading")
     return dict(visits=chain, last=last, loading_frontier=hex(frontier))
@@ -109,20 +119,24 @@ def main():
     parser.add_argument("--state", type=number, default=4)
     parser.add_argument("--tag", default="QA_NATIVE_STATE")
     parser.add_argument("--via", type=number, nargs="+", default=(), help="Expected final room sequence")
-    parser.add_argument("--loading-stop", type=number,
+    endpoint = parser.add_mutually_exclusive_group()
+    endpoint.add_argument("--final-updates", type=number,
+                          help="Require this many live updates after the final handoff")
+    endpoint.add_argument("--loading-stop", type=number,
                         help="Check state 3/4/5 handoffs ending at this loading frontier")
     parser.add_argument("--preload-room", type=number, action="append", default=[],
                         help="Require state 2 before 3/4/5 for this room in a handoff check")
     args = parser.parse_args()
-    if args.preload_room and args.loading_stop is None:
-        parser.error("--preload-room requires --loading-stop")
+    handoffs = args.loading_stop is not None or args.final_updates is not None
+    if args.preload_room and not handoffs:
+        parser.error("--preload-room requires --loading-stop or --final-updates")
     try:
         with args.log.open("rb") as stream:
-            if args.loading_stop is not None:
+            if handoffs:
                 if not args.via or args.via[-1] != args.room or args.state != 4:
                     parser.error("use --via ending at --room and the default state")
                 result = check_handoffs(stream, args.via, args.last, args.loading_stop, args.tag, args.minimum,
-                                        args.preload_room)
+                                        args.preload_room, args.final_updates)
             else:
                 result = inspect(stream, args.room, args.last, args.minimum, args.state, args.tag, args.via)
     except (OSError, KeyError, TypeError, ValueError) as exc:
