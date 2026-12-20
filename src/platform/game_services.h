@@ -225,7 +225,7 @@ static inline int gh_factory_jump_index(unsigned room)
 {
  switch(room){
  case 0x400:return 0;
- case 0x402:case 0x403:case 0x406:case 0x407:case 0x408:return 1;
+ case 0x402:case 0x403:case 0x406:case 0x407:case 0x408:case 0x409:return 1;
  case 0x404:return 5;
  default:return -1;
  }
@@ -234,6 +234,7 @@ gh_scene_at_status gh_game_services_stage2_action_offer(void *,const gh_scene_at
 gh_scene_at_status gh_game_services_r200_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 /* R206 original SCA callbacks 1600/1638/1678, module code17. */
 gh_scene_at_status gh_game_services_r206_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
+gh_scene_at_status gh_game_services_r409_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r201_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r204_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);
 gh_scene_at_status gh_game_services_r101_area_dispatch(void *,uint32_t,gh_at_native_unit,uint8_t,int *,uint32_t *);

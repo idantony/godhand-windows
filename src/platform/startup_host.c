@@ -1574,11 +1574,13 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             .spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks r206={.context=h->services,.dispatch=gh_game_services_r206_area_dispatch,
             .spawn=gh_game_services_stage2_action_offer};
+        const gh_scene_at_step_callbacks r409={.context=h->services,.dispatch=gh_game_services_r409_area_dispatch,
+            .spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks stage2_jump={.context=h->services,.spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks *callbacks=h->work.room==0x100?&r100:
             h->work.room==0x105?&r105:h->work.room==0x101?&r101:h->work.room==0x102?&r102:
             h->work.room==0x103?&r103:h->work.room==0x200?&r200:
-            h->work.room==0x201?&r201:h->work.room==0x204?&r204:h->work.room==0x206?&r206:(h->work.room==0x203||h->work.room==0x205||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_factory_jump_index(h->work.room)>=0)?&stage2_jump:NULL;
+            h->work.room==0x201?&r201:h->work.room==0x204?&r204:h->work.room==0x206?&r206:h->work.room==0x409?&r409:(h->work.room==0x203||h->work.room==0x205||h->work.room==0x300||h->work.room==0x303||h->work.room==0x304||h->work.room==0x305||gh_factory_jump_index(h->work.room)>=0)?&stage2_jump:NULL;
         int original_return;
         gh_scene_at_status e=gh_scene_at_step_native_002c1618(s.scene_at,s.scene_tables,&s.title_player->view,
             &h->work,callbacks,&original_return,frontier);
