@@ -136,6 +136,19 @@ static const gh_enemy_actor *registered_take_actor(
     return enemy&&!enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage?enemy:NULL;
 }
 
+/* Shared cEm00 Take lifetime contract. The ledger owns the published Give;
+ * later AI rows and attack parameter stores do not re-author that packet. */
+const gh_actor_model *gh_enemy_ems_cem00_take_model(const gh_enemy_ems *owner,const gh_title_player_view *view)
+{
+ if(!view||!view->bytes||view->size<0x1898)return NULL;
+ const gh_enemy_actor *enemy=registered_take_actor(owner,view,
+    (unsigned)view->bytes[0x2fe]|(unsigned)view->bytes[0x2ff]<<8);
+ if(!enemy)return NULL;
+ const gh_enemy_entry *e=&enemy->entry;const gh_actor_model *m=&e->initialize.model.model;
+ return e->b.work&&gh_enemy_is_cem00_placement(&e->request,e->b.work->room)&&
+    gh_enemy_entry_model_has_registered_resource(m)&&m->motion_owner==&enemy->motion.motion?m:NULL;
+}
+
 static const gh_enemy_actor *registered_unarmed_take_actor(
     const gh_enemy_ems *owner, const gh_title_player_view *view, unsigned kind)
 {

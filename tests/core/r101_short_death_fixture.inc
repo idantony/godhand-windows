@@ -11,7 +11,7 @@ static void check_r101_short_death(uint8_t *elf, size_t bytes) {
       uint8_t raw[GH_TITLE_PLAYER_BYTES] = {0};
       gh_game_title_player player = {0};
       C(!gh_title_player_construct_00107e40(raw, sizeof(raw), &player.view));
-      gh_boot_work work = {.room = variant == 4 ? 0x999 : 0x101};
+      gh_boot_work work = {.room = variant == 4 ? 0x302 : 0x101};
       gh_player_frame_bindings b = {
           .player = &player, .work = &work, .init = init, .elf = elf, .elf_bytes = bytes};
       gh_game_player_frame frame = {.b = b,
@@ -31,7 +31,7 @@ static void check_r101_short_death(uint8_t *elf, size_t bytes) {
       C(!fesetround(modes[mode]) && !feclearexcept(FE_ALL_EXCEPT) && !feraiseexcept(FE_INEXACT));
       C(gh_game_player_frame_00108ab0(&frame, &b) == GH_PLAYER_FRAME_UNSUPPORTED);
       C(fegetround() == modes[mode] && fetestexcept(FE_ALL_EXCEPT) == FE_INEXACT);
-      if (variant == 0) {
+      if (variant == 0 || variant == 4) {
         C(frame.frontier == 0x1351d8 && frame.stage == 11 && frame.damage_stage == 7 &&
           w(raw + 0x2f4) == 2);
       } else {
@@ -52,7 +52,7 @@ static void check_r101_short_death(uint8_t *elf, size_t bytes) {
       free(init);
     }
   C(!fesetenv(&original));
-  puts("PASS R101 kind37 short death actual ELF, malformed/truncated retry, unknown kind/room "
+  puts("PASS R101 kind37 short death actual ELF, malformed/truncated retry, unknown kind, shared room selector "
        "guards, no HP/cooldown re-debit, four FENV");
   const uint16_t rooms[] = {0x100,0x101,0x102,0x103,0x104,0x105,0x200,0x999};
   for(unsigned i=0;i<sizeof(rooms)/sizeof(*rooms);++i){

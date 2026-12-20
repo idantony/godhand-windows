@@ -1540,7 +1540,12 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
    /* 109928 consumes the published Take, not the attacker's current AI
     * parameters. Original 3D is unsplit; 3E queues signed power/4. The
     * canonical room owner authenticates the source once before HP commits. */
-   const gh_actor_model *take_model=gh_enemy_ems_r200_take_model(b->enemies,source);
+   const gh_actor_model *legacy_take_model=gh_enemy_ems_r200_take_model(b->enemies,source);
+   const gh_actor_model *take_model=legacy_take_model;
+   /* Original109928/260C20 share this published Take class with other
+    * recovered cEm00 factories. Preserve legacy MD0..4/arena admission. */
+   if(!take_model&&source_kind!=0x202&&source_kind!=0x204)
+    take_model=gh_enemy_ems_cem00_take_model(b->enemies,source);
    const int registered_r200=take_model&&take_model->work==b->work&&
      take_model->enemy_entry->b.init==b->init;
    const int r200_em0c=registered_r200&&
@@ -1564,7 +1569,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
      const uint32_t power=w(take+0x4c);
      if(power>0&&power<=INT32_MAX){
        const int light=s->pending_damage_kind==0x37||s->pending_damage_kind==0x3d;
-       const int heavy=producer==dependency&&producer==0x202&&s->pending_damage_kind==0x3e;
+       const int heavy=producer==dependency&&(producer==0x202||
+         (!legacy_take_model))&&s->pending_damage_kind==0x3e;
        const uint32_t retained=heavy?power/4u:0u;
        r200_default_take=(light||heavy)&&residual==retained&&
          s->pending_damage==(int32_t)(power-retained);
@@ -2027,11 +2033,8 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     p[0x2f4]=1;p[0x2f5]=3;p[0x2f6]=0;p[0x2f7]=variant;
    }
   }else if((int16_t)half(p+0x54a)<=0){
-   const int fall=(kind==0x3e&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102||
-       b->work->room==0x103||b->work->room==0x104||b->work->room==0x105))||
-       (kind==0x3b&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102));
-   const int short_hit=(kind==0x37&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102||
-                       b->work->room==0x103||b->work->room==0x105))||
+   const int fall=kind==0x3e||kind==0x3b; /* 41BA70, independent of room. */
+   const int short_hit=kind==0x37|| /* Original global109DE8 table. */
                        kind==0x3d|| /* Original 109DE8 table has no room predicate. */
                        (kind==0x3a&&(b->work->room==0x100||b->work->room==0x101||b->work->room==0x102))||
                        kind==0x3c||
@@ -2074,8 +2077,7 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
     return GH_PLAYER_FRAME_OK;
    }
    const int fall=s->pending_damage_kind==0x3e||s->pending_damage_kind==0x3b;
-   if((b->work->room==0x102&&fall)||(b->work->room==0x101&&kind==0x3e)||
-      (b->work->room==0x100&&kind==0x3b)){
+   if(fall){
     uint32_t target;
     if(!elf_word(b,0x41baf0+4*(s->pending_damage_kind-0x37),&target)||target!=0x10a064u)
      return fail(s,0x109f80,GH_PLAYER_FRAME_UNSUPPORTED);
@@ -5102,9 +5104,7 @@ static gh_player_frame_status body(gh_game_player_frame*s){const gh_player_frame
  if(s->stage==14&&s->state_entry==0x10b6b0){if(p[0x2f5]>0x46)p[0x2f5]=0;uint32_t method,descriptor;if(!elf_word(b,0x3bd0f0+(uint32_t)p[0x2f5]*8,&descriptor)||!elf_word(b,0x3bd0f4+(uint32_t)p[0x2f5]*8,&method))return fail(s,0x10b6b0,GH_PLAYER_FRAME_ARGUMENT);if((int16_t)(descriptor>>16)>=0||(int16_t)descriptor)return fail(s,0x10b6b0,GH_PLAYER_FRAME_UNSUPPORTED);s->state_entry=method;s->stage=15;}
  if(s->stage==14&&s->state_entry==0x122c48){
   const unsigned selector=p[0x2f5];
-  if((b->work->room!=0x100&&b->work->room!=0x101&&b->work->room!=0x102&&b->work->room!=0x103&&
-      b->work->room!=0x104&&b->work->room!=0x105)||
-     selector>1||(int16_t)half(p+0x54a)>0)
+  if(selector>1||(int16_t)half(p+0x54a)>0)
    return fail(s,0x122c48,GH_PLAYER_FRAME_UNSUPPORTED);
   p[0x648]=0;put(p+0x640,0);
   if(!b->auxiliary_bindings_known||b->aux_698||w(p+0x698))

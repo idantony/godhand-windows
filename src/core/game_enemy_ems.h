@@ -73,6 +73,8 @@ typedef struct {
 } gh_enemy_ems_live;
 /* First-authentication lookup for a published ledger Take source. No view/container cast. */
 const gh_actor_model *gh_enemy_ems_r200_take_model(const gh_enemy_ems *,const gh_title_player_view *);
+/* Same native EMS/model/resource ownership for recovered cEm00 factories. */
+const gh_actor_model *gh_enemy_ems_cem00_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Same published typed EMS lifetime contract, independent of mutable AI rows. */
 const gh_actor_model *gh_enemy_ems_unarmed_take_model(const gh_enemy_ems *,const gh_title_player_view *);
 /* Default EM02 deflection retains a typed 26AB20 attachment. */

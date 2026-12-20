@@ -1,3 +1,91 @@
+#include "game_player_frame.h"
+typedef struct {unsigned sounds,aborts;int block,release;} r302_take_probe;
+static gh_actor_motion_status r302_take_sound(void *ctx,const gh_motion_sound_request *r,uint32_t *h,uint32_t *pc)
+{
+ r302_take_probe *q=ctx;q->sounds++;C(!r->bank&&r->program==0x6e&&!r->other_actor);*h=0;
+ if(q->block){q->block=0;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}return GH_ACTOR_MOTION_OK;
+}
+static gh_player_frame_status r302_take_abort(void *ctx,const gh_player_frame_bindings *b,uint32_t *pc)
+{
+ (void)b;r302_take_probe *q=ctx;q->aborts++;*pc=0x126770;
+ return q->release?GH_PLAYER_FRAME_OK:GH_PLAYER_FRAME_UNSUPPORTED;
+}
+/* Isolated original109928 caller contract. The actual EMS/MD0 actor,
+ * original21A538 parameters and260B30 geometry publish the real collision.
+ * Only its SEQ hit-bit caller input is staged; audio/abort are observed seams.
+ * Complete damage settlement stops at the intentionally absent player solid. */
+static void r302_player_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const gh_enemy_actor_bindings *b,
+ const gh_bundle *room,const uint8_t *elf,size_t elf_bytes,gh_enemy202_move *attack)
+{
+ gh_scene_at_manager at={0};C(!gh_scene_at_initialize_units_002c0f90(&at,room,b->entry.room_heap,0x302,1));
+ gh_enemy_actor *enemy=live->enemy202;uint8_t *p=live->actor->view.bytes;gh_game_init_state *init=b->entry.init;
+ C(gh_enemy_ems_cem00_take_model(owner,&live->actor->view)==live->model);
+ gh_title_player_view copied=live->actor->view;C(!gh_enemy_ems_cem00_take_model(owner,&copied));
+ uint8_t *old=malloc(live->actor->view.size);C(old);memcpy(old,p,live->actor->view.size);
+ C(word(p+0x1874)==20&&word(p+0x1878)==0x37&&word(p+0x1888)==20&&word(p+0x188c)==0x3e&&word(p+0x76c)==0x405fffff);
+ const int modes[]={FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO};fenv_t original;C(!fegetenv(&original));
+ uint8_t saved[GH_CORE_SAVE_BYTES];C(b->entry.save.size==sizeof(saved));memcpy(saved,b->entry.save.bytes,sizeof(saved));
+ uint8_t heat[sizeof(init->heat)];memcpy(heat,init->heat,sizeof(heat));const gh_game_mt random=init->random;
+ for(unsigned rounding=0;rounding<4;rounding++)for(unsigned which=0;which<6;which++){
+  memcpy(p,old,live->actor->view.size);memcpy(init->heat,heat,sizeof(heat));
+  const unsigned heavy=which>=4,power=69,pending=heavy?52:69;
+  const unsigned hp=(const unsigned[]){51,100,11,10,100,10}[which];
+  const unsigned expected_hp=(const unsigned[]){20,69,1,0,77,0}[which];
+  const uint32_t expected_state=(const uint32_t[]){0x101,0x601,0x101,2,0x301,0x102}[which];
+  gh_game_title_player player={0};uint8_t raw[GH_TITLE_PLAYER_BYTES]={0};C(!gh_title_player_construct_00107e40(raw,sizeof(raw),&player.view));
+  put(raw+0x548,hp*0x10000u+100);put(raw+0x5a8,0x3f800000);put(raw+0x15d0,0);put(raw+0x15f4,0);put(raw+0x5f4,which==1?100:0);
+  gh_hitarea_object take;uint32_t pc=0;int present,index;
+  C(!gh_hitarea_object_create_001fe218(init,&player.view,0,&take,&present,&pc)&&present);
+  float matrix[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};const uint32_t zero[3]={0};
+  C(!gh_hitarea_add_sphere_001fdaf0(&take,&b->shapes,(const uint8_t*)matrix,zero,0x41200000,&index,&pc)&&!gh_hitarea_object_set_active_001fd668(&take,1,&pc));
+  C(!gh_actor_model_update_hierarchy_00149eb8(live->model,GH_STATIC_BINARY32_REFERENCE));
+  memcpy(p+0x3ac,&(uint16_t){heavy?2:1},2);C(!gh_enemy_attack_area_00260b30(attack));
+  C(word(enemy->hitareas.units[4].bytes+0x4c)==power);
+  {const uint8_t *node,*world;gh_collision_pair_shape shape;
+   C(!gh_hitarea_node_at(&enemy->hitareas.units[4],0,&node,&shape)&&!gh_collision_pair_shape_source_matrix(&shape,&world));
+   memcpy(matrix+12,world+48,12);memcpy(player.view.alias_f0,live->actor->view.alias_f0,16);
+  }
+  C(!gh_collision_pairs_step_002b9d58(b->shapes.pairs,GH_STATIC_BINARY32_REFERENCE,&pc));
+  uint32_t pauses[2];C(!gh_hitarea_pause_words_from_elf(elf,elf_bytes,pauses));
+  gh_hitarea_frame ledger={0};gh_hitarea_frame_bindings lb={.tables=b->actors,.boot_elf=elf,.boot_elf_size=elf_bytes,.current_player=&player.view,.player_pause_words=pauses};
+  C(!gh_hitarea_frame_resume_bound_001fdfd8(init,b->entry.work,1,GH_STATIC_BINARY32_REFERENCE,&ledger,&lb,&pc));
+  const gh_title_player_view *source=NULL;C(!gh_hitarea_object_last_hit_actor(&take,&source)&&source==&live->actor->view&&word(take.bytes+0x4c)==power&&word(take.bytes+0x40)==UINT32_MAX&&
+   (take.bytes[0x46]|(unsigned)take.bytes[0x47]<<8)==(heavy?0x3e:0x37));
+  /* The already-published ledger survives a later AI/parameter change. */
+  put(p+0x2f4,0);memset(p+0x1870,0,0x28);
+  /* Sound seam never dereferences this offline model token; no PL00 skin/PCM claim. */
+  gh_actor_model sound_model={0};r302_take_probe probe={.block=1};gh_player_frame_bindings pb={.player=&player,.work=b->entry.work,.init=init,.save=b->entry.save,.elf=elf,.elf_bytes=elf_bytes,
+   .model=&sound_model,.scene_at=&at,.take_object=&take,.take_binding_known=1,.enemies=owner,.damage_sound=r302_take_sound,.damage_sound_context=&probe,.damage_abort=r302_take_abort,.damage_context=&probe};
+  gh_game_player_frame frame={.b=pb,.bound=1,.stage=10};
+  C(!fesetround(modes[rounding]));
+  /* Each malformed retained packet must pause twice before any HP/audio. */
+  for(unsigned bad=0;bad<6;bad++){
+   const uint32_t flags=word(take.bytes+0x60),retained=heavy?17:0;const int owner_slot=enemy->entry.slot;const uint8_t publication=init->enemies[owner_slot*20+16];const size_t extent=enemy->entry.resource.file_extent;
+   if(!bad)put(take.bytes+0x40,0);if(bad==1)put(take.bytes+0x60,0);
+   if(bad==2)enemy->entry.resource.source.generation++;if(bad==3)enemy->entry.resource.file_extent--;
+   if(bad==4)put(raw+0x160c,retained+1);if(bad==5)init->enemies[owner_slot*20+16]=0;
+   for(unsigned retry=0;retry<2;retry++){gh_player_frame_status st=gh_game_player_frame_00108ab0(&frame,&pb);C(st==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x12c0f8&&frame.damage_stage==4&&
+    (word(raw+0x548)>>16)==hp&&!probe.sounds&&!probe.aborts);}
+   put(take.bytes+0x40,UINT32_MAX);put(take.bytes+0x60,flags);if(bad==2)enemy->entry.resource.source.generation--;enemy->entry.resource.file_extent=extent;put(raw+0x160c,retained);init->enemies[owner_slot*20+16]=publication;
+  }
+  gh_player_frame_status committed=gh_game_player_frame_00108ab0(&frame,&pb);C(committed==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x2cba48&&frame.damage_stage==6&&frame.pending_damage==(int32_t)pending&&
+   (word(raw+0x548)>>16)==expected_hp&&word(raw+0x160c)==(heavy?17:0)&&probe.sounds==1);
+  const uint32_t committed_heat=word(init->heat+4);const int slot=enemy->entry.slot;const uint8_t published=init->enemies[slot*20+16];init->enemies[slot*20+16]=0;
+  C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x126770&&probe.sounds==2&&probe.aborts==1);
+  probe.release=1;
+  C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x1351d8&&frame.stage==11&&word(raw+0x2f4)==expected_state);
+  const uint32_t stagger=word(raw+0x5f4),cooldown=word(raw+0x5f8);
+  for(unsigned retry=0;retry<2;retry++)C(gh_game_player_frame_00108ab0(&frame,&pb)==GH_PLAYER_FRAME_UNSUPPORTED&&frame.frontier==0x1351d8&&
+   (word(raw+0x548)>>16)==expected_hp&&word(init->heat+4)==committed_heat&&probe.sounds==2&&probe.aborts==2&&word(raw+0x5f4)==stagger&&word(raw+0x5f8)==cooldown&&
+   word(raw+0x2f4)==expected_state&&!memcmp(&random,&init->random,sizeof(random))&&fegetround()==modes[rounding]);
+  init->enemies[slot*20+16]=published;
+  C(!gh_hitarea_object_clear_shapes_001fd580(&take,&present,&pc)&&!gh_hitarea_object_release_empty_001fe278(&take,&pc)&&!gh_hitarea_forget_actor_native(init,&player.view));
+  C(!gh_collision_pairs_sweep_002ba250(b->shapes.pairs,&pc)&&!gh_collision_pairs_sweep_002ba250(b->shapes.pairs,&pc));
+ }
+ memcpy(b->entry.save.bytes,saved,sizeof(saved));C(!gh_scene_at_units_release(&at));C(!fesetenv(&original));memcpy(p,old,live->actor->view.size);memcpy(init->heat,heat,sizeof(heat));free(old);
+ puts("PASS real R302 EM52 authored20/native69 collision Take37/3E, living/stagger130/survival1/lethal<=10, sound/abort retry and four FENV; isolated damage caller through original reaction selector");
+}
+
 /* Original R302 whole EMS: row0 EM52 boss; rows1/2 remain deferred EM52/204,21E. */
 static unsigned r302_bank_refs(const gh_game_effects *effects,int bank)
 {for(unsigned i=0;i<64;i++)if(effects->resources[i].kind==bank)return effects->resources[i].references;return 0;}
@@ -219,6 +307,7 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
    C(!moved&&attack.original_returned&&p[0x2f6]==1&&word(p+0x5f0)==(high?49:36));
    uint32_t cloth_draw;C(!gh_game_mt_next_0030f348(&expected,&cloth_draw)&&!memcmp(&expected,&init->random,sizeof(expected)));
   }
+  if(variant==3&&!activation&&!high)r302_player_take(owner,&live,&b,&room_bundle,elf,elf_bytes,&attack);
   if(variant>=2){
    for(unsigned bad=0;bad<2;bad++){
     const uint32_t mode=word(p+0x2f4);const gh_game_mt no_draw=init->random;
