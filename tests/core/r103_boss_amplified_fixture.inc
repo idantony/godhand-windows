@@ -139,10 +139,14 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         {{0x144,0x1.67fff6p+4f,0x141,509},5,0,0},
         /* SEQ800 has closed. The retained fast sample still has
          * SEQ100 even when the next cursor has crossed frame 22. */
+        {{0x150,0x1.37fffcp+4f,0x180,400},5,0,0},
         {{0x150,20,0x180,580},5,0,0},
         {{0x150,0x1.4ffffcp+4f,0x180,580},5,0,0},
         /* EM14 and EM15 retain different 221718 pairs. On the last
          * EM15 contact the next cursor has already crossed frame 56. */
+        /* Heat on the retained fast 1B24 between punches,
+         * after the second Give. Capture both binary32 cursors exactly. */
+        {{0x1b24,0x1.2dfffcp+5f,0x900,621},5,1,0},
         {{0x1b24,0x1.2ffffap+4f,0x901,63},5,0,0},
         {{0x1b24,20,0x900,463},5,0,0},
         {{0x1b24,16,0x900,618},5,0,0},{{0x1b24,42,0x900,558},5,0,0},
@@ -221,6 +225,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 if(row==0x1ac&&sample==29)rate=1;
             }
             next=sample+rate;
+            if(high&&fast[index].heat&&row==0x1b24)next=0x1.37fffcp+5f;
             gh_actor_motion_call attack={0};
             memcpy(p+0x2f4,&(uint32_t){row==0x1b4c?0x4b00:row==0x1b40?0x01001700:(row==0x1250||row==0x1248)?0x0101:(row==0x1b24||row==0x138)?0x1600:0x1500},4);p[0x17c3]=(uint8_t)(trial&1);
             m->b.sound=row==0x150?twin_swing_150_sound:twin_attack_sample_sound;
@@ -358,12 +363,22 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         const unsigned prior=word(p+0x548)>>16;
         const int lethal=prior&&prior<=12;
         const int heated=high?fast[index].heat:!active_jab&&(word(p+0x3ac)&0xffffu)==0x902;
+        const int heat_combo=heated&&high&&fast[index].hit.row==0x1b24;
         if(heated){
             init->heat[0x10]=1;p[0x622]=1;
             const int windup=high&&fast[index].hit.row==0x12c&&fast[index].hit.sample<18;
             if(windup)CHECK(word(p+0x41c)==0x418bfffbu&&word(p+0x430)==0x4195fffbu);
-            memcpy(p+0x16d0,&(uint32_t){windup?0x04200002:0x04300002},4);
-            memcpy(raw+0x2f4,&(uint32_t){0x10002},4);memcpy(raw+0x15f4,&(uint32_t){0x510},4);
+            memcpy(p+0x16d0,&(uint32_t){windup||heat_combo?0x04200002:0x04300002},4);
+            if(heat_combo){
+                CHECK(word(p+0x41c)==0x4216fffeu&&word(p+0x430)==0x421bfffeu&&
+                    word(p+0x440)==0x3f9ffffbu&&m->sequence_offset==0x4ed8c0&&
+                    m->motion.offset==0x4eb2c0&&m->motion.frames==78);
+                memcpy(p+0x5fc,&(uint32_t){1},4);
+                memcpy(p+0x16d4,&(uint32_t){0x08001000},4);
+                memset(p+0x16e8,0,8);
+            }
+            memcpy(raw+0x2f4,&(uint32_t){heat_combo?0x10b00:0x10002},4);
+            memcpy(raw+0x15f4,&(uint32_t){0x510},4);
         }
         const int thrust=word(p+0x2f4)==0x01011700u;
         if(thrust&&!high){
@@ -386,6 +401,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
         if(high&&fast[index].hit.row==0x150){
             const gh_actor_motion saved=*m;
             const uint32_t bits=word(p+0x41c);
+            if(fast[index].hit.hp==400)CHECK(bits==0x419bfffeu&&word(p+0x430)==0x41a7fffeu);
             for(unsigned i=0;i<2;i++){
                 /* A matching cursor cannot authenticate a stale mask. */
                 m->sequence_time=i?22.0f:19.0f;
@@ -420,6 +436,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             entry->resource.size=resource.size;
         }
         if(high&&word(p+0x2f4)==0x11600){
+            uint8_t combo_heat[sizeof(init->heat)];memcpy(combo_heat,init->heat,sizeof(combo_heat));
             CHECK(gh_twin_amplified_combo(m,p,stamp)&&!gh_twin_amplified_combo(m,p,stamp^1));
             if(rank==2&&stamp){
                 const size_t issued_sequence=m->original_call.candidate_offset;
@@ -427,7 +444,7 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 m->original_call.candidate_offset=word(resource.bytes+0x13c);
                 gh_enemy202_hit_call stale={0};memcpy(pre,p,n);
                 CHECK(gh_enemy202_hit_0020a178(&stale,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
-                    !stale.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
+                    !stale.phase&&!memcmp(pre,p,n)&&!memcmp(combo_heat,init->heat,sizeof(combo_heat))&&
                     !memcmp(&init->random,&random,sizeof(random)));
                 m->original_call.candidate_offset=issued_sequence;
             }
@@ -436,9 +453,35 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
                 gh_enemy202_hit_call reject={0};
                 *key[k]^=1;memcpy(pre,p,n);
                 CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
-                    !reject.phase&&!memcmp(pre,p,n)&&!memcmp(heat,init->heat,sizeof(heat))&&
+                    !reject.phase&&!memcmp(pre,p,n)&&!memcmp(combo_heat,init->heat,sizeof(combo_heat))&&
                     !memcmp(&init->random,&random,sizeof(random)));
                 *key[k]^=1;
+            }
+            if(heat_combo){
+                CHECK(gh_twin_heat_combo_sample(m,p));
+                const gh_actor_motion genuine=*m;
+                const gh_object_view genuine_resource=entry->resource;
+                uint8_t *bad[]={p+0x5fc,p+0x622,p+0x16d4,p+0x440,p+0x430,
+                    p+0x16d0,body->bytes+0x44,body->bytes+0x4c};
+                for(unsigned k=0;k<sizeof(bad)/sizeof(*bad);++k){
+                    *bad[k]^=1;memcpy(pre,p,n);
+                    gh_enemy202_hit_call reject={0};
+                    CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
+                        !reject.phase&&!memcmp(pre,p,n)&&!memcmp(combo_heat,init->heat,sizeof(combo_heat))&&
+                        !memcmp(&init->random,&random,sizeof(random)));
+                    *bad[k]^=1;
+                }
+                for(unsigned k=0;k<4;++k){
+                    if(k==0)m->step_dt=1;
+                    if(k==1)m->sequence_offset=m->original_call.candidate_offset=word(resource.bytes+0x1b28);
+                    if(k==2)m->original_call.candidate_offset++;
+                    if(k==3)entry->resource.source.generation++;
+                    memcpy(pre,p,n);gh_enemy202_hit_call reject={0};
+                    CHECK(gh_enemy202_hit_0020a178(&reject,enemy,&player,rank,&pc)&&pc==0x20a4e8&&
+                        !reject.phase&&!memcmp(pre,p,n)&&!memcmp(combo_heat,init->heat,sizeof(combo_heat))&&
+                        !memcmp(&init->random,&random,sizeof(random)));
+                    *m=genuine;entry->resource=genuine_resource;
+                }
             }
         }
         memcpy(pre,p,n);gh_enemy202_hit_call hit={0};
@@ -491,6 +534,9 @@ static int registered_em14_amplified(gh_enemy_ems *owner,gh_game_init_state *ini
             CHECK(!result&&!pc&&hit.reacted&&word(p+0x2f4)==0x0701&&
                 (word(p+0x548)>>16)==(word(pre+0x548)>>16)-(heated?36u:trial>=STUN?12u:24u)&&
                 p[0x17c3]==pre[0x17c3]);
+            if(heat_combo)CHECK(prior==621&&(word(p+0x548)>>16)==585&&word(p+0x17ac)==621&&
+                word(p+0x17b4)==24&&(word(p+0x17ca)&0xffffu)==10&&word(p+0x16e8)==20&&
+                !word(p+0x16ec)&&word(p+0x5fc)==1&&word(raw+0x2f4)==0x10b00&&word(raw+0x15f4)==0x510);
             if(heated)CHECK(!check_twin_heat_impact(enemy,&player,hit,disc,elf,elf_size,next,prior));
             CHECK(!em14_knockdown(enemy,&player,disc,elf,elf_size,effects));
             if(heated){

@@ -287,13 +287,22 @@ static int check_arena_recoil_contact(gh_enemy_ems *owner,gh_game_init_state *in
  return 0;
 }
 
-typedef struct { gh_enemy_entry *entry;unsigned calls,accepted; } r103_counter_recoil_probe;
+typedef struct { gh_enemy_entry *entry;unsigned calls,accepted,steps; } r103_counter_recoil_probe;
 static gh_actor_motion_status r103_counter_recoil_sound(void *context,const gh_motion_sound_request *cue,
  uint32_t *handle,uint32_t *pc)
 {
  r103_counter_recoil_probe *q=context;
- CHECK(cue->actor==&q->entry->object.view&&cue->model==&q->entry->initialize.model.model);
- if(cue->sequence_owner){*handle=0;*pc=0;return GH_ACTOR_MOTION_OK;}
+ CHECK(cue->model==&q->entry->initialize.model.model);
+ if(cue->sequence_owner){
+  static const unsigned frame[2][3]={{12,20,34},{15,21,27}};
+  const gh_actor_motion *m=cue->sequence_owner;
+  const unsigned alt=m->motion.offset==word(q->entry->resource.bytes+0x600);
+  CHECK(m==cue->model->motion_owner&&cue->actor==&cue->model->root&&
+   q->steps<3&&cue->sequence_record_index==q->steps&&!cue->bank&&cue->program==0xaa&&
+   cue->sequence_record[0]==frame[alt][q->steps]);
+  ++q->steps;*handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
+ }
+ CHECK(cue->actor==&q->entry->object.view);
  CHECK(cue->bank==1&&cue->program==(int16_t)word(cue->actor->bytes+0x424));
  if(!q->calls++){*pc=0x2cba48;return GH_ACTOR_MOTION_CALLEE;}
  ++q->accepted;*handle=0;*pc=0;return GH_ACTOR_MOTION_OK;
@@ -369,6 +378,9 @@ static int check_r103_counter_body(gh_disc *disc,gh_enemy_ems *owner,const gh_en
  CHECK(!memcmp(&original,&init->random,sizeof(original)));
  const uint32_t samples[]={0x42900001u,0x4294cccdu,0x4294cccdu};const unsigned hp[]={298,202,202};
  for(unsigned sample=0;sample<3;sample++){
+  /* The component has no floor mesh. Start each independent receiver
+   * at its registered pose, without a previous case's accumulated fall. */
+  memcpy(p,saved_r,a[1]->view.size);*rm=old_r;*live[1].model=old_model[1];
   memcpy(p+0x2f4,&(uint32_t){0x11600},4);memcpy(p+0x548,&(uint32_t){(hp[sample]<<16)|322u},4);
   memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
   memset(p+0x16e8,0,8);memset(p+0x54c,0,4);memset(p+0x770,0,4);memset(p+0x1734,0,4);memset(p+0x1740,0,4);
@@ -457,6 +469,9 @@ static int check_r103_counter_body(gh_disc *disc,gh_enemy_ems *owner,const gh_en
   /* Continue the living 1101 selected by the real counter body above.
    * Original258DF8 draws once, binds own5F8/600, then Bank1 can pause.
    * Keep the grounded zero-HP cases below independent and unchanged. */
+  /* The interrupted combo sampled at 1.2. 157568 reads the receiver's
+   * current unit rate from +5A8 for the replacement 37-frame clip. */
+  memcpy(p+0x5a8,&step,4);
   const gh_actor_motion_bindings sound_binding=rm->b;
   const gh_game_mt entry_mt=init->random;
   const uint32_t pressure=word(p+0x16e8),stun=word(p+0x5b4),cool=word(p+0x54c);
@@ -529,11 +544,79 @@ static int check_r103_counter_body(gh_disc *disc,gh_enemy_ems *owner,const gh_en
    word(p+0x2f4)==0x11101&&word(p+0x5f0)==8&&voice.calls==2&&voice.accepted==1&&
    (word(p+0x548)>>16)==hp[sample]-10&&word(p+0x16e8)==pressure&&
    !memcmp(&after_bind,&init->random,sizeof(after_bind)));
+  /* Continue the same C1, with no surviving Give source, through its
+   * terminal36. The final157C18 is isolated at the genuine2705D8 caller. */
+  for(unsigned tick=0;word(p+0x430)!=0x42100000u;tick++){
+   CHECK(tick<40);next=(gh_enemy202_move){.stage=8,.dispatch_pc=0x24c0f0};
+   CHECK(!gh_enemy202_move_bind_opacity(&next,&opacity)&&!gh_enemy202_move_bind_impact(&next,&fx));
+   CHECK(!gh_enemy202_move_00208be0(&next,enemy,&player,elf,elf_size)&&next.original_returned&&
+    word(p+0x2f4)==0x11101&&voice.calls==2&&voice.accepted==1&&!memcmp(&after_bind,&init->random,sizeof(after_bind)));
+  }
+  CHECK(voice.steps==3&&rm->sequence_time==35&&!p[0x436]&&rm->motion.frames==37);
+  CHECK(!gh_actor_motion_step_00157c18(rm,1,GH_STATIC_BINARY32_REFERENCE,&ended,&pc)&&ended&&
+   rm->sequence_time==36&&word(p+0x41c)==0x42100000u&&word(p+0x430)==0x42100000u&&p[0x436]==1);
+  /* The active timer reaches hold263 with bit800 set.
+   * The other route has pressure60 and no hold. */
+  /* This isolated rig has no arena terrain. Supply the grounded
+   * 209D00 result from the real call, just like the timer inputs. */
+  CHECK((word(p+0x16d0)&~0x04000000u)==(sample==2?0x00200802u:0x00200002u));
+  memcpy(p+0x16d0,&(uint32_t){word(p+0x16d0)|0x04000000u},4);
+  if(sample==2)memcpy(p+0x16ec,&(uint32_t){263},4);
+  if(sample==0)memcpy(p+0x16e8,&(uint32_t){60},4);
+  const uint32_t end_pressure=word(p+0x16e8),end_hold=word(p+0x16ec);
+  const gh_actor_motion terminal_motion=*rm;
+  uint8_t *terminal_bytes=malloc(a[1]->view.size);CHECK(terminal_bytes);memcpy(terminal_bytes,p,a[1]->view.size);
+  for(unsigned bad=0;bad<15;bad++){
+   gh_enemy202_move denied={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x258d80,.state1_phase=12,
+    .wait_resource=resources[1].source,.reaction_resource_offset=recoil_row};
+   if(bad==0)rm->original_call.release_previous=0;if(bad==1)rm->original_call.candidate_offset++;
+   if(bad==2)enemy->entry.resource.source.generation++;if(bad==3)denied.wait_resource.generation++;
+   if(bad==4)p[0x17ac]^=1;if(bad==5)p[0x17b4]^=1;if(bad==6)p[0x41c]^=1;
+   if(bad==7)p[0x436]=0;if(bad==8)p[0x1864]=1;if(bad==9)p[0x3ac]=1;
+   if(bad==10)rm->step_stage=1;if(bad==11)p[0x2f6]=2;
+   if(bad==12)rm->b.borrowed_resource_snapshot_known=1;if(bad==13)p[0x17c3]=1;
+   if(bad==14)p[0x16d3]^=4;
+   memcpy(before,p,a[1]->view.size);
+   const uint32_t refused=bad<4||bad==12||bad==13?0x24c0f0u:0x2705d8u;
+   for(unsigned retry=0;retry<2;retry++)CHECK(gh_enemy202_move_00208be0(&denied,enemy,&player,elf,elf_size)&&
+    denied.frontier==refused&&!memcmp(before,p,a[1]->view.size)&&!memcmp(&after_bind,&init->random,sizeof(after_bind)));
+   *rm=terminal_motion;enemy->entry.resource=resources[1];memcpy(p,terminal_bytes,a[1]->view.size);
+  }
+  const uint32_t work_flags=word((const uint8_t *)b->entry.work+0x5e4);
+  memset((uint8_t *)b->entry.work+0x5e4,0,4);
+  for(unsigned back=0;back<2;back++){
+   *rm=terminal_motion;memcpy(p,terminal_bytes,a[1]->view.size);
+   float target[3];memcpy(target,a[1]->view.alias_f0,12);if(back)target[0]+=1.0f;target[2]+=back?-10.0f:10.0f;
+   memcpy(p+0x16a0,target,12);memset(p+0x104,0,4);memset(p+0x16c0,0,4);memset(p+0x1734,0,4);
+   gh_enemy202_move finish={.stage=8,.dispatch_pc=0x24c0f0,.pending_ai_pc=0x258d80,.state1_phase=12,
+    .wait_resource=resources[1].source,.reaction_resource_offset=recoil_row};
+   CHECK(gh_enemy202_move_00208be0(&finish,enemy,&player,elf,elf_size)&&finish.frontier==0x2db6b0&&
+    finish.state1_phase==15&&finish.substate67_stage==37&&word(p+0x2f4)==(back?0x800u:0u)&&
+    (word(p+0x548)>>16)==hp[sample]-10&&word(p+0x17ac)==hp[sample]&&word(p+0x17b4)==10&&
+    word(p+0x16e8)==end_pressure&&word(p+0x16ec)==end_hold&&rm->sequence_time==36&&p[0x436]==1&&
+    !memcmp(&after_bind,&init->random,sizeof(after_bind)));
+   memcpy(before,p,a[1]->view.size);
+   CHECK(gh_enemy202_move_00208be0(&finish,enemy,&player,elf,elf_size)&&finish.frontier==0x2db6b0&&
+    !memcmp(before,p,a[1]->view.size)&&!memcmp(&after_bind,&init->random,sizeof(after_bind)));
+   CHECK(!gh_enemy202_move_bind_opacity(&finish,&opacity));
+   CHECK(!gh_enemy202_move_00208be0(&finish,enemy,&player,elf,elf_size)&&finish.original_returned&&
+    word(p+0x2f4)==(back?0x800u:0u)&&word(p+0x16e8)==end_pressure&&word(p+0x16ec)==end_hold&&
+    (word(p+0x548)>>16)==hp[sample]-10&&word(p+0x17ac)==hp[sample]&&word(p+0x17b4)==10&&
+    voice.calls==2&&voice.accepted==1&&!memcmp(&after_bind,&init->random,sizeof(after_bind)));
+  }
+  memcpy((uint8_t *)b->entry.work+0x5e4,&work_flags,4);free(terminal_bytes);
   init->hitarea_native->last_hit_actors[body->index]=&a[0]->view;rm->b=sound_binding;
  }
  gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(emit);free(esp);
  enemy->entry.b.effects=old_effects;enemy->b.entry.effects=old_binding;enemy->b.canonical_rate=receiver_rate;
- memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memset(p+0x16ec,0,4);
+ /* Start a separate grounded contact independent of the terminal
+  * camera and motion checks. Use the packet issued by the same sender. */
+ memcpy(p,saved_r,a[1]->view.size);*rm=old_r;*live[1].model=old_model[1];
+ memcpy(body->bytes+0x40,give->bytes+0x40,8);memcpy(body->bytes+0x4c,give->bytes+0x4c,4);
+ memcpy(body->bytes+0x60,&(uint32_t){3},4);init->hitarea_native->last_hit_actors[body->index]=&a[0]->view;
+ memcpy(p+0x16d0,&(uint32_t){0x04200002},4);memcpy(p+0x16d4,&(uint32_t){0x08000000},4);
+ memset(p+0x16e8,0,8);memset(p+0x17cc,0,4);p[0x17c3]=0;
+ memcpy(p+0x440,&step,4);memcpy(p+0x5a8,&step,4);
  /* 25EDF4 can retain this Take on a grounded, zero-HP target.
   * 20A3D8 must return before another debit, pressure update or stun. */
  for(unsigned row=0x380;row<=0x388;row+=8){

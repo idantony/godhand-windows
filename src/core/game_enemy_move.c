@@ -3591,6 +3591,20 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         registered_motion_invocation(s,0,3,2u*p[0x17c3],1,0)&&bound_recovery_row(s,0x10c)&&
         card_attack_ended(return_motion,p,16,0);
     const gh_object_view *return_resource=&enemy->entry.resource;
+    /* 25915C's ended37-frame scenery recoil calls2705D8 at2591AC.
+     * The sender/Take may already have expired; the issued C1 and its
+     * committed10-point ledger authenticate this registered MD0 return. */
+    const int registered_counter_body_return=s->pending_ai_pc==0x258d80&&s->state1_phase==12&&
+        word(p+0x2f4)==0x11101u&&!p[0x1864]&&!p[0x17c3]&&positive_hp(p)&&
+        registered_balcony_unarmed(s,p)&&!invalid_registered_motion_witness(s)&&
+        !return_motion->b.borrowed_resource_snapshot_known&&s->wait_resource.owner&&
+        same_wait_resource(s,&enemy->entry)&&word(p+0x17b4)==10&&
+        word(p+0x17ac)==half(p+0x54a)+10u&&word(p+0x17ac)<=half(p+0x548)&&
+        (word(p+0x16d0)&~0x800u)==0x04200002u&&word(p+0x16d4)==0x08000000u&&
+        word(p+0x16e8)<=200u&&word(p+0x16ec)<=300u&&
+        completed_registered_motion_call(s,0,3,0)&&
+        (bound_recovery_row(s,0x5f8)||bound_recovery_row(s,0x600))&&
+        card_attack_ended(return_motion,p,37,0);
     int registered_short_return=0;
     if(s->pending_ai_pc==0x21a538&&word(p+0x2f4)==0x00011500u&&p[0x1864]<=1&&
        (gh_effect_registered_r101_em27_short_owner(&enemy->entry.initialize.model.model,&enemy->entry.object.view)||
@@ -3725,7 +3739,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         s->substate67_stage==91&&word(p+0x2f4)==0x10300&&
         (registered_north_exchange(s,p)||registered_gate_unarmed(s,p))&&registered_home_002112f0(s,p);
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
-        !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&
+        !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&!registered_counter_body_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
         !(s->pending_ai_pc==0x2580b8&&p[0x2f6]==9&&registered_card_stun_motion(s,p))&&

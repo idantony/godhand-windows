@@ -432,6 +432,30 @@ static inline int gh_twin_amplified_combo(const gh_actor_motion *m,const uint8_t
     m->sequence_time>=13&&m->sequence_time<=(stamp?60:45);
 }
 
+/* 21FD50's fast 1B24 SEQ runs at its authored rate on [9,78).
+ * After 223418 latches the first Give, 223434 clears status400.
+ * A Heat kick between punches retains SEQ900 and this same C1 through
+ * the critical impact. Callers check EMS ownership, C1 and the HP ledger. */
+static inline int gh_twin_heat_combo_sample(const gh_actor_motion *m,const uint8_t *p)
+{
+ if(!m||!p||!m->b.model||m->b.model->root.bytes!=p||m->b.model->root.size<=0x17c3||
+    !m->b.resource||m->b.resource_bytes<0x1b30||p[0x622]!=1||p[0x17c3]>1||
+    m->flags!=2u*p[0x17c3])return 0;
+ uint32_t dependency,latch,seq;uint16_t stamp,flags;
+ memcpy(&dependency,p+0x564,4);memcpy(&stamp,p+0x640,2);memcpy(&latch,p+0x5fc,4);
+ memcpy(&flags,p+0x3ac,2);memcpy(&seq,m->b.resource+0x1b2c,4);
+ if(dependency!=0x214||stamp||latch!=1||flags!=0x900||m->sequence_offset!=seq||
+    !gh_twin_amplified_combo(m,p,0))return 0;
+ const size_t n=m->b.resource_bytes;
+ if(seq>n||n-seq<40)return 0;
+ uint16_t speed[4];memcpy(speed,m->b.resource+seq+8,4);
+ memcpy(speed+2,m->b.resource+seq+32,4);
+ float next;
+ return speed[0]==32&&speed[1]==1&&speed[2]==9&&speed[3]==78&&
+    m->step_dt>1&&m->step_dt<2&&!memcmp(&m->step_dt,m->b.resource+seq+36,4)&&
+    !memcmp(p+0x440,&m->step_dt,4)&&gh_twin_next_cursor(m,&next)&&!memcmp(p+0x430,&next,4);
+}
+
 /* The 21A654 attack and its distance overrides share the 21F658 C1.
  * Rebuild the overlapping SEQ intervals at the last completed sample.
  * EM04 row 144 publishes 940 before the attack and 941 on frame 22.
@@ -445,12 +469,13 @@ static inline int gh_actor_motion_twin_attack_window(const gh_actor_motion *m,co
  unsigned variant;
  const gh_em27_short_attack *r=gh_twin_short_pair(m,&variant);
  if(!r||variant!=(unsigned)high_rank||count!=r->intervals)return 0;
- /* 150 closes SEQ800 at frame 20. SEQ100 remains set before the
+ /* 150 closes SEQ800 after inclusive frame 19, even on a fractional
+  * fast sample. SEQ100 remains set before the
   * outgoing Give at 22. Check the actual overlap again below. */
  /* The fast 144 jab has an additional overlap. After 22 the
   * reach bit 800 drops before 100 and Give1 expire at 23. */
  const int late=amplified&&((r->row==0x150&&flags==0x180&&
-    m->sequence_time>=20&&m->sequence_time<22)||
+    m->sequence_time>19&&m->sequence_time<22)||
     (r->row==0x144&&variant&&flags==0x141&&m->sequence_time>22&&m->sequence_time<=23));
  if(!late&&(flags&0x900u)!=(amplified?0x900u:0x800u))return 0;
  unsigned active=0,first_amplified=UINT16_MAX;
@@ -503,7 +528,8 @@ static inline int gh_twin_heat_impact(const gh_actor_motion *m,const uint8_t *p)
  if(power!=24)return 0;
  const int thrust=m->blend_frames==3;
  if(thrust?!gh_twin_amplified_thrust(m,p):
-    (!gh_actor_motion_twin_attack_sample(m,p)&&!gh_actor_motion_twin_attack_window(m,p,1,1)))return 0;
+    (!gh_actor_motion_twin_attack_sample(m,p)&&!gh_actor_motion_twin_attack_window(m,p,1,1)&&
+     !gh_twin_heat_combo_sample(m,p)))return 0;
  uint32_t state;memcpy(&state,p+0x2f4,4);
  const gh_actor_motion_invocation *c=&m->original_call;
  return state==0x0701&&c->complete&&c->release_previous&&c->model==m->b.model&&c->work==m->b.work&&

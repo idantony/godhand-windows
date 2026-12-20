@@ -7944,7 +7944,9 @@ static int registered_twin_amplified_take(const gh_enemy_actor *enemy,
     if(thrust&&(!r->file_extent_known||r->file_extent>r->size))return 0;
     /* The owned call and gh_twin_amplified_thrust check the actual
      * 1B40 pair, including a fast SEQ retained after Heat expires. */
-    const int combo=!heated&&stamp<2&&word(p+0x2f4)==0x11600;
+    /* Heat preserves the already issued EM14 combo between punches.
+     * Its fast SEQ, completed sample and first-Give latch remain owned. */
+    const int combo=(!heated||gh_twin_heat_combo_sample(m,p))&&stamp<2&&word(p+0x2f4)==0x11600;
     /* 2233D0 clears the opening 400 bit after the first contact. The
      * emitted 1B24 C1 remains active for the later SEQ100 intervals. */
     const int latched=combo&&!stamp&&word(p+0x5fc)==1;
