@@ -58,7 +58,8 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
  const int stage3_exchange=kind==0x20b&&(work->room==0x300||work->room==0x304)&&
     (authored_dependency==0x204||authored_dependency==0x21e);
  const int later_exchange=(kind==0x20a&&(work->room==0x402||work->room==0x404)&&(authored_dependency==0x240||authored_dependency==0x249))||
-    (kind==0x210&&work->room==0x400&&(authored_dependency==0x248||authored_dependency==0x21a||authored_dependency==0x21d));
+    (kind==0x210&&work->room==0x400&&(authored_dependency==0x248||authored_dependency==0x21a||authored_dependency==0x21d))||
+    (kind==0x20e&&work->room==0x500&&(authored_dependency==0x203||authored_dependency==0x216));
  unsigned txe_occurrence=0;uint32_t exchanged_dependency=0x227;
  if((r200_exchange||stage3_exchange||later_exchange)&&
     !gh_enemy_texture_exchange_selection_002082c0(authored_dependency,word(root->bytes,0x164c),
@@ -82,6 +83,7 @@ gh_actor_model_status gh_enemy_model_initialize_00208268(gh_enemy_model*s,const 
           !(kind==0x20c&&work->room==0x206)&&
           !(kind==0x20a&&(work->room==0x402||work->room==0x404))&&
           !(kind==0x210&&work->room==0x400)&&
+          !(kind==0x20e&&work->room==0x500)&&
           !(kind==0x203&&work->room==0x104&&dependency==0x250))||
      gh_enemy_model_occurrence_002ddea0(kind,dependency,&occurrence)){
   s->frontier=0x2ddea0;return GH_ACTOR_MODEL_UNSUPPORTED;

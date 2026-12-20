@@ -375,6 +375,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                /* 2020A0 bypasses the switch for EM05/06 as well. */
                !(r200_live&&(dependency==0x201||dependency==0x205||dependency==0x206||dependency==0x240||dependency==0x24a))&&
                !(em0b&&(dependency==0x22b||dependency==0x245))&&
+               !(r200_live&&gh_enemy_stage5_is_cem00_entry(&entry.enemy202->entry.request,entry.enemy202->entry.b.work->room)&&
+                 (dependency==0x216||dependency==0x245||dependency==0x22a||dependency==0x24b))&&
                !r200_exchanged_destructor_owner(&entry,dependency)&&!r102_runner&&!r101_em0f&&!devil)
                 return stop(frontier,0x202098);
         }else if(heavy){

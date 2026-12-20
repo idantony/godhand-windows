@@ -25,6 +25,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    /* Runtime aliases use the original 42D4C0 selector: 227/228 retain
     * the +98 rest pair, 229 selects the +648 pair. */
    switch(word(p,0x564)){
+   case 0x203:case 0x216:case 0x22a:case 0x24b:
    case 0x202:case 0x229:first=0x648;break;
    case 0x20a:case 0x20b:case 0x245:first=0x828;break; /* 42D4C0[20A-202] -> 203778 */
    case 0x21a:case 0x21c:case 0x21e:case 0x22f:case 0x249:case 0x24e:case 0x248:case 0x24c:case 0x21d:case 0x22c:case 0x22e:first=0x10a8;break;
@@ -52,7 +53,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    }
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);
-   substate=gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
+   substate=(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&e->request.appearance==0x1a)?0x90:gh_enemy278_is_r303_partner(&e->request,e->b.work->room)?0x7b:e->request.appearance==6?2:e->request.appearance==12?0x74:e->request.appearance==14?0x7c:e->request.appearance==2?0x71:1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}

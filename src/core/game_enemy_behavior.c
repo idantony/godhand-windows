@@ -54,6 +54,12 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    case 0x278:p[0x17b8]=2;p[0x17b9]=3;p[0x17ba]=p[0x17bc]=0;p[0x17bd]=1;break;
    }
   }
+  if(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)){
+   /* Six original selector tables, indexed by the runtime dependency. */
+   const int elite=runtime_dependency==0x22a||runtime_dependency==0x24b;
+   p[0x17b8]=p[0x17bd]=elite?2:1;p[0x17b9]=elite?2:runtime_dependency==0x216?1:0;
+   p[0x17ba]=p[0x17bc]=elite?2:(runtime_dependency==0x203||runtime_dependency==0x216);p[0x17bb]=1;
+  }
   if(gh_enemy252_is_r302_entry(&e->request,e->b.work->room)){
    p[0x17b8]=p[0x17bd]=2;p[0x17b9]=3;p[0x17ba]=p[0x17bc]=0;
   }
@@ -94,7 +100,8 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    speed=((((speed>>23)&0xffu)+1u+normalized)<<23)|((uint32_t)(product>>(23+normalized))&0x7fffff);
   }
   const uint32_t runtime_dependency=word(p,0x564);
-  if((gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x24a||runtime_dependency==0x22c||runtime_dependency==0x22e))||
+  if((gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x22a||runtime_dependency==0x24b))||
+     (gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x24a||runtime_dependency==0x22c||runtime_dependency==0x22e))||
      (runtime_dependency>=0x227&&runtime_dependency<=0x229)||(r200&&dependency==0x20c)||
      (gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x22b||runtime_dependency==0x22f))){
    /* Original 227/228/229 branches206828/2068B8/206838 each select1.5

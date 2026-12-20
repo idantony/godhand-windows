@@ -531,6 +531,8 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  case 0x200:selected=0;runtime=0x227;break;
  case 0x201:selected=1;runtime=0x228;break;
  case 0x202:selected=2;runtime=0x229;break;
+ case 0x203:selected=3;runtime=0x22a;break; /* 2083B8, DAT+50 */
+ case 0x216:selected=10;runtime=0x24b;break; /* 2085D8, DAT+6C */
  case 0x204:selected=4;runtime=0x22b;break; /* 2083FC */
  case 0x21e:selected=9;runtime=0x22f;break; /* 20850C */
  case 0x240:selected=8;runtime=0x24a;break; /* 208440: resource64 */
@@ -543,9 +545,22 @@ int gh_enemy_texture_exchange_selection_002082c0(uint32_t dependency,uint32_t fl
  *occurrence=selected;*runtime_dependency=runtime;return 1;
 }
 
+/* Original R500 EM0E placements share the cEm00 constructor and Init.
+ * The seventh EMA2 row is a different native factory and stays separate. */
+int gh_enemy_stage5_is_cem00_entry(const gh_enemy_request *r,uint16_t room)
+{
+ if(!r||room!=0x500||r->object_kind!=0x20e||r->entry_number>=6)return 0;
+ static const struct{uint16_t dependency;uint8_t exchange;} rows[]={
+  {0x203,1},{0x216,0},{0x245,0},{0x203,0},{0x216,1},{0x20a,0}
+ };
+ const unsigned i=r->entry_number;
+ return r->dependency_kind==rows[i].dependency&&r->dependency_flags==rows[i].exchange&&
+  r->appearance==(i<3?0:0x1a)&&r->flags==(i<3?0:0x14000000u);
+}
+
 int gh_enemy_is_cem00_placement(const gh_enemy_request *request,uint16_t room)
 {
- return gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
+ return gh_enemy_stage5_is_cem00_entry(request,room)||gh_enemy_stage2_is_cem00_entry(request,room)||gh_enemy_stage3_is_cem00_entry(request,room)||gh_enemy_stage4_is_cem00_entry(request,room)||gh_enemy278_is_r303_entry(request,room)||gh_enemy278_is_r303_partner(request,room)||gh_enemy252_is_r302_entry(request,room);
 }
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
@@ -714,6 +729,15 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x248:*occurrence=2;return GH_ACTOR_MODEL_OK;
         case 0x21d:*occurrence=3;return GH_ACTOR_MODEL_OK;
         case 0x249:*occurrence=4;return GH_ACTOR_MODEL_OK;
+        }
+    } else if(kind==0x20e){
+        /* Original44D620[0E] ->2DE120, including both delay-slot returns. */
+        switch(dependency){
+        case 0x245:*occurrence=0;return GH_ACTOR_MODEL_OK;
+        case 0x216:*occurrence=1;return GH_ACTOR_MODEL_OK;
+        case 0x20a:*occurrence=2;return GH_ACTOR_MODEL_OK;
+        case 0x21b:*occurrence=3;return GH_ACTOR_MODEL_OK;
+        case 0x203:*occurrence=4;return GH_ACTOR_MODEL_OK;
         }
     } else if(kind==0x210){
         /* 44D620[10] ->2DE1AC, shared return2DE954/95C/964. */

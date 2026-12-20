@@ -37,7 +37,8 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   /* Original 42CEF0 sends runtime227/228/229 to202C04, then the same
    * 42D110 rank table and elite17C1 flag. Bonus table42D2F0 defaults to0. */
   const uint32_t runtime_dependency=word(p,0x564);
-  const int exchange=(gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x24a||runtime_dependency==0x22c||runtime_dependency==0x22e))||
+  const int exchange=(gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)&&
+    (runtime_dependency==0x22a||runtime_dependency==0x24b))||(gh_enemy_stage4_is_cem00_entry(&e->request,e->b.work->room)&&(runtime_dependency==0x24a||runtime_dependency==0x22c||runtime_dependency==0x22e))||
 (runtime_dependency>=0x227&&runtime_dependency<=0x229)||
     (gh_enemy_stage3_is_cem00_entry(&e->request,e->b.work->room)&&
      (runtime_dependency==0x22b||runtime_dependency==0x22f));

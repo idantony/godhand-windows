@@ -67,15 +67,16 @@ gh_scene_placement_status gh_ol11_initialize_00174890(gh_om30a_state *s,gh_om_ob
  }
  *out=1;return GH_PLACE_OK;
 }
-/* 316EE0/3172D0/317340 ->1739F0/178FC8/179D58 share1C7D98.
+/* 317500 ->17C620 adds OL1F, the same six-record1C7D98 constructor.
+ * 316EE0/3172D0/317340 ->1739F0/178FC8/179D58 share1C7D98.
  * OL1A adds nine records and its height1/radius.6 cylinder. */
 gh_scene_placement_status gh_ol10_19_construct(unsigned kind,void *data,size_t n,gh_title_player_view *out)
 {
- if((kind!=0x410&&kind!=0x419&&kind!=0x41a)||!data||!out)return GH_PLACE_ARGUMENT;
+ if((kind!=0x410&&kind!=0x419&&kind!=0x41a&&kind!=0x41f)||!data||!out)return GH_PLACE_ARGUMENT;
  if(n<(kind==0x41a?0x9c0u:0x8a0u))return GH_PLACE_BOUNDS;
  gh_scene_placement_status status=gh_om_pushable_construct_001c7d98(data,n,out);
  if(status)return status;
- uint8_t *p=data;out->original_vtable214=kind==0x410?0x420fe0:kind==0x41a?0x421938:0x421848;put(p,0x214,out->original_vtable214);
+ uint8_t *p=data;out->original_vtable214=kind==0x410?0x420fe0:kind==0x41a?0x421938:kind==0x41f?0x421d68:0x421848;put(p,0x214,out->original_vtable214);
  for(unsigned i=0;i<(kind==0x41a?9u:6u);i++){const size_t r=0x660+(size_t)i*0x60;for(unsigned v=0;v<5;v++)vf0(p,r+v*16);p[r+0x54]=0;}
  return GH_PLACE_OK;
 }
@@ -84,7 +85,7 @@ gh_scene_placement_status gh_ol10_19_construct(unsigned kind,void *data,size_t n
 gh_scene_placement_status gh_ol10_19_initialize(gh_om30a_state *s,gh_om_object *o,
  const gh_om_initializer_bindings *b,int *out)
 {
- if(!s||!o||(o->source.type!=0x410&&o->source.type!=0x419&&o->source.type!=0x41a)||!out)return GH_PLACE_ARGUMENT;
+ if(!s||!o||(o->source.type!=0x410&&o->source.type!=0x419&&o->source.type!=0x41a&&o->source.type!=0x41f)||!out)return GH_PLACE_ARGUMENT;
  *out=0;s->frontier=0;int original=0;
  gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(&s->common,o,b,&original);
  if(status)return fail(s,s->common.frontier,status);

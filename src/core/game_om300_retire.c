@@ -75,6 +75,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x410)return 0x420fe0;
  if(om_kind(actor)==0x419)return 0x421848;
  if(om_kind(actor)==0x41a)return 0x421938;
+ if(om_kind(actor)==0x41f)return 0x421d68;
  if(om_kind(actor)==0x412)return 0x4211d8;
  if(om_kind(actor)==0x413)return 0x4212e8;
  if(om_kind(actor)==0x30e)return 0x423c70;
@@ -242,7 +243,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
  case 0x305:extent=0x860;break;
  case 0x30a:extent=0x9c0;break;
  case 0x411:extent=0xb40;break;
- case 0x410:case 0x419:extent=0x8a0;break;
+ case 0x410:case 0x419:case 0x41f:extent=0x8a0;break;
  case 0x41a:extent=0x9c0;break;
  case 0x30e:case 0x330:case 0x406:case 0x407:case 0x408:case 0x409:extent=0x610;break;
  case 0x310:extent=0x920;break;
@@ -311,6 +312,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x410:return 0x173a78;
  case 0x419:return 0x179050;
  case 0x41a:return 0x179de0;
+ case 0x41f:return 0x17c6a8;
  case 0x412:return 0x175630;
  case 0x413:return 0x176cb8;
  case 0x313:return 0x191dc0;
@@ -548,7 +550,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   size_t box_field=gh_om_runtime_field_item(om_kind(object))?0x680:0x600;
   switch(om_kind(object)){
   case 0x304:box_field=0x604;break;
-  case 0x410:case 0x419:case 0x41a:case 0x411:case 0x30a:case 0x33f:case 0x309:case 0x325:case 0x30b:case 0x30c:case 0x332:box_field=0x650;break;
+  case 0x410:case 0x419:case 0x41a:case 0x41f:case 0x411:case 0x30a:case 0x33f:case 0x309:case 0x325:case 0x30b:case 0x30c:case 0x332:box_field=0x650;break;
   case 0x351:box_field=0x608;break;
   case 0x34f:box_field=0x764;break;
   case 0x35a:box_field=0x624;break;
@@ -807,7 +809,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
      return fail(&state->frontier,state->frontier?state->frontier:0x1fe148);
     plank->a_created=0;
    }
-  }else if(om_kind(object)==0x41a||om_kind(object)==0x410||om_kind(object)==0x419||om_kind(object)==0x411||om_kind(object)==0x30a||om_kind(object)==0x33f||om_kind(object)==0x309||om_kind(object)==0x325||
+  }else if(om_kind(object)==0x41f||om_kind(object)==0x41a||om_kind(object)==0x410||om_kind(object)==0x419||om_kind(object)==0x411||om_kind(object)==0x30a||om_kind(object)==0x33f||om_kind(object)==0x309||om_kind(object)==0x325||
            om_kind(object)==0x30b||om_kind(object)==0x30c||om_kind(object)==0x332){
    put(actor+0x214,0x429dd8); /* 1C7DE0 */
   }else if(gh_om_simple_box_kind(om_kind(object))||om_kind(object)==0x30e||om_kind(object)==0x324||om_kind(object)==0x326){
@@ -988,7 +990,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   const int placed_door=object&&om_kind(object)==0x333&&!object->runtime_created&&
       factory->bindings.work&&factory->bindings.work->room==0x102&&
       gh_om_door_break_room(&object->view)==0x102&&object->view.bytes[0x2f4]==3;
-  if(!object||(!r101_placed&&!placed_fragment&&!placed_door&&om_kind(object)!=0x300&&om_kind(object)!=0x30f&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&om_kind(object)!=0x411&&om_kind(object)!=0x410&&om_kind(object)!=0x419&&om_kind(object)!=0x41a&&om_kind(object)!=0x412&&om_kind(object)!=0x413&&
+  if(!object||(!r101_placed&&!placed_fragment&&!placed_door&&om_kind(object)!=0x300&&om_kind(object)!=0x30f&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&om_kind(object)!=0x411&&om_kind(object)!=0x410&&om_kind(object)!=0x419&&om_kind(object)!=0x41a&&om_kind(object)!=0x41f&&om_kind(object)!=0x412&&om_kind(object)!=0x413&&
       om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
      om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&
      om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x34e&&om_kind(object)!=0x40b&&om_kind(object)!=0x40f&&om_kind(object)!=0x35e&&om_kind(object)!=0x35f&&om_kind(object)!=0x40a&&om_kind(object)!=0x40d&&om_kind(object)!=0x35a&&om_kind(object)!=0x40c&&om_kind(object)!=0x359&&om_kind(object)!=0x35c&&om_kind(object)!=0x371&&om_kind(object)!=0x34f&&om_kind(object)!=0x363&&

@@ -219,12 +219,12 @@ gh_action_step_status gh_game_services_player_pickup_action_002dbe08(gh_game_ser
 gh_action_step_status gh_game_services_player_interact_action_002dc1d0(gh_game_services *,void *,uint32_t *);
 gh_action_step_status gh_game_services_r105_scenery_action(void *,uint32_t,void *,uint32_t *);
 gh_action_step_status gh_game_services_stage2_gate_action(void *,uint32_t,void *,uint32_t *);
-/* Generated Stage 4 JMP records. The host, callback and ownership
+/* Stage 4 generated jumps and the R500 SCA exit. The host, callback and ownership
  * check must agree on which exit belongs to each loaded module. */
-static inline int gh_factory_jump_index(unsigned room)
+static inline int gh_room_exit_jump_index(unsigned room)
 {
  switch(room){
- case 0x400:return 0;
+ case 0x400:case 0x500:return 0;
  case 0x402:case 0x403:case 0x406:case 0x407:case 0x408:case 0x409:return 1;
  case 0x404:return 5;
  default:return -1;
