@@ -126,13 +126,23 @@ static void runtime_pickup_room(gh_om_factory_bindings *binding,gh_om_initialize
  initializer->work->room=0x200;
  C(gh_om_factory_create_0030fa98(&factory,&create,kind,kind==0x3e0?0:0xffff,&object)==GH_PLACE_UNSUPPORTED&&!object&&factory.frontier==0x30fe68&&!factory.count);
  initializer->work->room=room;
+ if(kind==0x3df&&room==0x103){
+  /* 292990 passes the selected 3DF and selector FFFF to the
+   * normal 312238 item path. Selector zero cannot create a drop. */
+  C(gh_om_factory_create_0030fa98(&factory,&create,kind,0,&object)==GH_PLACE_UNSUPPORTED&&
+    !object&&!create.bound&&!factory.count&&factory.frontier==0x30fe68&&gh_heap_used(initializer->packet_heap)==baseline);
+  C(!gh_om_runtime_pickup_supported(0x104,kind));
+ }
  C(!gh_om_factory_create_0030fa98(&factory,&create,kind,0xffff,&object)&&object&&object->registered&&object->view.size==0x690);
  const uint32_t handle=object->handle;const uint8_t serial=*b.factory_serial;
  C(!gh_om_factory_create_0030fa98(&factory,&create,kind,0xffff,&object)&&object->handle==handle&&*b.factory_serial==serial);
  int original;C(!gh_om_factory_initialize_runtime_item_001c0128(&factory,object,&original)&&original&&object->initialization->model.ready&&
      object->initialization->geometry.bytes&&object->initialization->texture.bytes&&h(save+0x28a)==room&&h(save+0x28c)==kind);
  C(gh_om_runtime_pickup_supported(room,kind)&&gh_om_runtime_pickup_supported(0x200,kind)==(kind==0x3e0)&&gh_om_runtime_pickup_supported(0x200,0x3d9));
- if(kind==0x3d8&&room==0x103){
+ if((kind==0x3d8||kind==0x3df)&&room==0x103){
+  C(object->runtime_kind==kind&&object->runtime_resource_id==UINT16_MAX&&object->item_kind==kind&&
+    object->item_factory==&factory&&object->item_creator==0x316540&&object->item_constructor==0x1c0068&&
+    object->view.original_vtable214==0x429b88&&object->view.original_kind4ac==0x4298b0);
   const gh_om_object *owner=NULL;
   C(gh_om_factory_runtime_item_owner(&factory,&object->view,kind,&owner)&&owner==object);
   gh_title_player_view other=object->view;
@@ -193,6 +203,7 @@ static uint8_t *runtime_pickup_checks(gh_disc *disc,gh_om_factory_bindings *bind
   runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,0x102);
   runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,0x103);
  }
+ if(kind==0x3df)runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,0x103);
  if(kind==0x3df||kind==0x3d8)runtime_pickup_room(binding,initializer,tables,dynamic,shapes,init,kind,0x105);
  return resource;
 }
