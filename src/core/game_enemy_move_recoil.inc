@@ -2290,7 +2290,7 @@ static gh_actor_motion_status advance_state1_0024c0f0(gh_enemy202_move *s,uint8_
             if(!s->enemy||!r101_arena_em0f(s->enemy))return stop(s,0x26a938,GH_ACTOR_MOTION_UNSUPPORTED);
             /* 24C0F0 drops both hands with the ordinary 150-frame fuse. */
             for(unsigned hand=0;hand<2;++hand){
-                const gh_actor_motion_status result=em0f_release_throw(s,p,hand,1);
+                const gh_actor_motion_status result=em0f_release_throw(s,p,hand,1,0);
                 if(result)return result;
             }
         }

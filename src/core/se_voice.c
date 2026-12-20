@@ -985,7 +985,8 @@ static int enemy_attack_sequence_profile(const struct voice *v,int16_t bank,int1
  const uint32_t em0f_offset=program==4?0x6850:program==5?0x6d10:0x76b0;
  const int em0f_state=side_em0f&&
     ((landing_cue&&actor[0x2f6]==1&&
-      (((h(actor+0x2f4)==0x7500||h(actor+0x2f4)==0x6300||h(actor+0x2f4)==0x4b00)&&!actor[0x2f7])||
+      (((h(actor+0x2f4)==0x7500||h(actor+0x2f4)==0x6300||h(actor+0x2f4)==0x4b00||
+         h(actor+0x2f4)==0x3600)&&!actor[0x2f7])||
        (h(actor+0x2f4)==0x3400&&actor[0x2f7]<=1)))||
      (run_cue&&!actor[0x2f7]&&((h(actor+0x2f4)==0x0600&&actor[0x2f6]<=1)||
       (h(actor+0x2f4)==0x1500&&actor[0x2f6]==1)||

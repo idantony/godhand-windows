@@ -4300,7 +4300,10 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
  if((behavior&~0x400u)!=0x24200002)return 0;
  /* On 25ED00's SEQ8, 20A524 replaces the previous lethal snapshot
   * with zero. 20B630 still draws before declining a recovery. */
- if(!hp&&word(p+0x17ac)<=12&&word(p+0x17b4)==12&&
+ const int blast_fall=!post&&word(p+0x17b4)==50&&
+    word(p+0x17ac)<=half(p+0x548)&&word(p+0x17ac)<=50&&
+    !word(p+0x6e4)&&!word(p+0x6e8)&&word(p+0x16d4)==0x08000000;
+ if(!hp&&((word(p+0x17ac)<=12&&word(p+0x17b4)==12)||blast_fall)&&
     (post?(action==0x701&&!word(p+0x17ac)):action==0x10102)&&
     registered_reaction_call(e,m,2,1)){
     return arena_motion_sample_flags(m,p,0xf64,5,mirror,1,8)||
@@ -4357,7 +4360,13 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
  if((post||action==0x13400)&&status==0x08000000&&
     md3_throw_hands(e,p,m)&&registered_reaction_call(e,m,2,0)&&
     arena_motion_sample_pair(m,p,0xdc4,0xdcc,3,mirror,2,0))return 1;
- if((post||action==0x46300)&&status==0x08000000&&
+ /* The held approach and lunge can be interrupted before either
+  * distance/timeout test advances the phase. */
+ if(status==0x08000000&&(post||behavior==0x24200402)&&
+    md3_throw_hands(e,p,m)&&registered_reaction_call(e,m,2,0)&&
+    (((post||action==0x33600)&&m->motion.frames==25&&arena_motion_sample_flags(m,p,0xde4,3,mirror,0,0))||
+     ((post||action==0x53600)&&m->motion.frames==33&&arena_motion_sample_flags(m,p,0xdec,3,mirror,0,0))))return 1;
+ if((post||action==0x36300||action==0x46300)&&status==0x08000000&&
     registered_reaction_call(e,m,2,0)&&m->motion.frames==28&&
     arena_motion_sample_flags(m,p,0x103c,3,mirror,1,0))return 1;
  if((post||action==0x56300)&&status==0x08000000&&
@@ -9310,7 +9319,8 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
     /* 20A5DC refreshes 17AC only inside Take. Never admit that
      * intermediate value as another incoming kick at 20A178. */
     if(!call->phase&&triangle&&dependency==0x20f&&
-       (word(p+0x2f4)==0x10101||word(p+0x2f4)==0x30101)&&
+       (word(p+0x2f4)==0x10101||word(p+0x2f4)==0x30101||
+        (word(p+0x2f4)==0x10102&&word(p+0x17b4)==50))&&
        word(p+0x17ac)==half(p+0x54a))return stop(frontier,0x20a178);
     if(!call->phase&&canonical_triangle&&dependency==0x200&&enemy->timers.room_weapon_factory&&
        word(p+0x2f4)==0x10101&&word(p+0x17ac)==half(p+0x54a))return stop(frontier,0x20a178);
