@@ -33,9 +33,12 @@ typedef struct {gh_effect_release_bindings storage;const gh_boot_work *work;gh_e
  gh_static_transform_policy policy;gh_frame_numeric_policy cvt_policy;
  gh_effect_trans_emit emit;void *context;
  const gh_game_pl_camera *camera;const gh_game_init_state *init;gh_stage_textures *textures;
- const struct gh_esp14_provider *model_effect;} gh_effects_trans_bindings;
+ const struct gh_esp14_provider *model_effect;
+ gh_game_scene_tables *scene_tables; /* Original131E10 current collision owner. */
+} gh_effects_trans_bindings;
 typedef struct {const void *identity;gh_effects_trans_bindings b;unsigned esp_index,sprite_instance;uint32_t serial,call_stage,frontier,enqueued;uint8_t bound,pending,complete,entered;uint32_t gate_10000;
  gh_effect_trans_packet packet;
+ uint8_t shadow_prepared;float shadow_factor,shadow_alpha;
  gh_effect_sprite_projection sprite;float sprite_fade;const gh_stage_material *sprite_material;} gh_game_effects_trans;
 /* One actual2FB310 pass. Failed emit must leave no queued group; onOK the
  * provider owns a copy until ONEOT consumes/discards it. Retry retains pending

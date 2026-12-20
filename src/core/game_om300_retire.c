@@ -101,6 +101,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x34f)return 0x427230;
  if(om_kind(actor)==0x35a)return 0x427e60;
  if(actor->runtime_created&&om_kind(actor)==0x3da)return 0x429b88;
+ if(om_kind(actor)==0x40c)return 0x420ca0;
  if(om_kind(actor)==0x41c)return 0x421bb8;
  if(om_kind(actor)==0x357)return 0x427a58;
  if(r101_currency_item(actor))return 0x429b88;
@@ -181,8 +182,8 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
   return actor->view.size>=0xb00&&((gh_om35d_state *)actor->initialization)->stage==6?actor:NULL;
  if(om_kind(actor)==0x355)
   return actor->view.size>=GH_OM355_BYTES&&actor->initialization->stage==4?actor:NULL;
- if(om_kind(actor)==0x41c||om_kind(actor)==0x357){
-  const size_t extent=om_kind(actor)==0x357?GH_OM357_BYTES:GH_OM041C_BYTES;
+ if(om_kind(actor)==0x40c||om_kind(actor)==0x41c||om_kind(actor)==0x357){
+  const size_t extent=om_kind(actor)==0x40c?GH_OM40C_BYTES:om_kind(actor)==0x357?GH_OM357_BYTES:GH_OM041C_BYTES;
   return actor->view.size>=extent&&((gh_om041c_state *)actor->initialization)->initialized?actor:NULL;
  }
  if(r101_currency_item(actor))
@@ -301,6 +302,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x3b6:return 0x1b6758;
  case 0x34f:return 0x1a43b8;
  case 0x35a:return 0x1abe08;
+ case 0x40c:return 0x1710f0;
  case 0x41c:return 0x17b8f0;
  case 0x357:return 0x1a8930;
  case 0x3d3:case 0x3d4:case 0x3d5:return 0x1c00c8;
@@ -439,9 +441,9 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   case 0x310:box_field=0x654;break;
   default:break;
   }
-  if(om_kind(object)==0x41c||om_kind(object)==0x357){
+  if(om_kind(object)==0x40c||om_kind(object)==0x41c||om_kind(object)==0x357){
    /* Both authored cloth class destructors call 2AD288 with mode2. */
-   const size_t cloth=om_kind(object)==0x357?0xe40:0xd80;
+   const size_t cloth=om_kind(object)==0x40c?0x1ae0:om_kind(object)==0x357?0xe40:0xd80;
    put(actor+cloth+0x10,0);
    put(actor+cloth+0x14,0);
   }else if(om_kind(object)==0x359){
@@ -579,7 +581,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   }else if(om_kind(object)==0x35c){
    /* 1ADBC0 calls cOm directly: +600 flags and +604/+608 borrowed arms
     * are not owned HitAreas and the original destructor does not delete arms. */
-  }else if(om_kind(object)==0x41c||om_kind(object)==0x357){
+  }else if(om_kind(object)==0x40c||om_kind(object)==0x41c||om_kind(object)==0x357){
    /* The base destructor follows the already cleared embedded cloth. */
   }else if(om_kind(object)==0x307||om_kind(object)==0x346){
    gh_hitarea_object *box_b2,*box_a;
@@ -829,7 +831,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   if(!object||(!r101_placed&&!placed_fragment&&!placed_door&&om_kind(object)!=0x300&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&
       om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
      om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&
-     om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x40f&&om_kind(object)!=0x35a&&om_kind(object)!=0x359&&om_kind(object)!=0x35c&&om_kind(object)!=0x34f&&om_kind(object)!=0x363&&
+     om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x40f&&om_kind(object)!=0x35a&&om_kind(object)!=0x40c&&om_kind(object)!=0x359&&om_kind(object)!=0x35c&&om_kind(object)!=0x34f&&om_kind(object)!=0x363&&
      om_kind(object)!=0x376&&om_kind(object)!=0x382&&om_kind(object)!=0x3b4&&om_kind(object)!=0x3b5&&om_kind(object)!=0x3b6&&om_kind(object)!=0x3bd&&om_kind(object)!=0x364&&om_kind(object)!=0x3be&&!gh_om_runtime_field_item(om_kind(object)))||
      object->view.bytes!=actor->bytes||object->view.size!=actor->size||
      word(actor->bytes+0x214)!=class_vtable(object)||original!=gh_om_retire_entry(om_kind(object))||

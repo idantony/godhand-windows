@@ -7,6 +7,7 @@
 #include "game_actor_matrix.h"
 #include "id_layout_rotation.h"
 #include "game_scene_at_geometry.h"
+#include "game_ray_query.h"
 #include <string.h>
 #include <math.h>
 #include <fenv.h>
@@ -14,7 +15,7 @@ static uint32_t word(const void*p){uint32_t n;memcpy(&n,p,4);return n;}
 static float number(const void*p){float n;memcpy(&n,p,4);return n;}
 static float multiply(float a,float b){volatile float n=a*b;return n;}
 static gh_effect_status fail(gh_game_effects_trans*s,uint32_t f,gh_effect_status e){s->frontier=f;return e;}
-static int same(const gh_effects_trans_bindings*a,const gh_effects_trans_bindings*b){return a->storage.effects==b->storage.effects&&a->storage.esp==b->storage.esp&&a->storage.emitters==b->storage.emitters&&a->storage.esp_bytes==b->storage.esp_bytes&&a->storage.emitter_bytes==b->storage.emitter_bytes&&a->work==b->work&&a->globals==b->globals&&a->display==b->display&&a->policy==b->policy&&a->cvt_policy==b->cvt_policy&&a->model_effect==b->model_effect&&(a->camera==b->camera||(!a->camera&&b->camera))&&(a->init==b->init||(!a->init&&b->init))&&(a->textures==b->textures||(!a->textures&&b->textures))&&((a->emit==b->emit&&a->context==b->context)||(!a->emit&&b->emit));}
+static int same(const gh_effects_trans_bindings*a,const gh_effects_trans_bindings*b){return a->storage.effects==b->storage.effects&&a->storage.esp==b->storage.esp&&a->storage.emitters==b->storage.emitters&&a->storage.esp_bytes==b->storage.esp_bytes&&a->storage.emitter_bytes==b->storage.emitter_bytes&&a->work==b->work&&a->globals==b->globals&&a->display==b->display&&a->policy==b->policy&&a->cvt_policy==b->cvt_policy&&a->model_effect==b->model_effect&&(a->scene_tables==b->scene_tables||(!a->scene_tables&&b->scene_tables))&&(a->camera==b->camera||(!a->camera&&b->camera))&&(a->init==b->init||(!a->init&&b->init))&&(a->textures==b->textures||(!a->textures&&b->textures))&&((a->emit==b->emit&&a->context==b->context)||(!a->emit&&b->emit));}
 static int cvt_byte(float x,uint8_t*out){if(!isfinite(x)||x < -2147483648.0f||x>=2147483648.0f)return 0;*out=(uint8_t)(int32_t)x;return 1;}
 static void vertex(gh_effect_trans_vertex*v,int x,int y,unsigned u,unsigned t,uint32_t rgba,uint32_t z){*v=(gh_effect_trans_vertex){.x12_4=x,.y12_4=y,.z=z,.u12_4=(uint16_t)u,.v12_4=(uint16_t)t,.rgba=rgba,.q=1};}
 static void quad(gh_effect_trans_quad*q,int x0,int y0,int x1,int y1,unsigned u0,unsigned v0,unsigned u1,unsigned v1,uint32_t rgba){q->vertex_count=4;vertex(q->vertices,x0,y0,u0,v0,rgba,0);vertex(q->vertices+1,x1,y0,u1,v0,rgba,0);vertex(q->vertices+2,x0,y1,u0,v1,rgba,0);vertex(q->vertices+3,x1,y1,u1,v1,rgba,0);}
@@ -78,7 +79,7 @@ static gh_effect_status packet_sprite(gh_game_effects_trans*s,const gh_effect_es
  const int grenade_gradient=gradient&&word(p+0x23a)==0x00060058u;
  if(grenade_gradient&&(v->actor||v->selector||word(v->record.bytes+4)!=0x00c00000u))
   return fail(s,0x2e1730,GH_EFFECT_UNSUPPORTED);
- const uint32_t vtable=gradient?0x44e090u:v->type==0x15?0x44ef08u:v->type==0x1a?0x44f270u:0x44fad0u;
+ const uint32_t vtable=gradient?0x44e090u:v->type==0x15?0x44ef08u:v->type==0x1a?0x44f270u:v->type==0x26?0x44f880u:0x44fad0u;
  if(word(p+0xf0)!=vtable)return fail(s,0x2feb18,GH_EFFECT_UNSUPPORTED);
  if(!s->call_stage){
   const uint32_t actor_flags=v->retired_actor.valid?v->retired_actor.flags:
@@ -117,6 +118,47 @@ static gh_effect_status packet_sprite(gh_game_effects_trans*s,const gh_effect_es
  uint32_t bank=2;int depth=s->sprite.original_depth;if(!(flags&0x1000000u)){bank=4;switch(cls){case -2:depth=12;break;case -1:depth=11;break;case 0:depth=10;break;case 1:depth=9;break;case 2:depth=8;break;case 3:bank=6;depth=7;break;case 4:bank=6;depth=3;break;default:return fail(s,0x2ff748,GH_EFFECT_UNSUPPORTED);}}else {if(depth>1020)depth=1020;if(depth<0)depth=0;}if(flags&0x2000u){bank=3;depth=flags&0x4000u?1:2;}else if(flags&0x4000u){bank=3;depth=5;}if(cls>2){if(cls==3){bank=6;depth=7;}else if(cls==4){bank=6;depth=3;}}if(depth==0)return fail(s,0x14ff00,GH_EFFECT_UNSUPPORTED);packet.order=(gh_ui_order_group){.bank=bank,.depth=(uint32_t)depth,.identity=((uint64_t)v->serial<<32)|((uint64_t)s->esp_index<<8)|s->sprite_instance};s->packet=packet;s->pending=1;}
  return GH_EFFECT_OK;
 }
+/* Original2F9E80: foot world position, segmented ground ray, temporary alpha,
+ * then the existing2FEB18 sprite path. No new renderer or material domain. */
+static gh_effect_status shadow_002f9e80(gh_game_effects_trans *s,const gh_effect_esp_view *v)
+{
+ if(!s->shadow_prepared){
+  float position[3];uint32_t pc=0;
+  gh_effect_status e=gh_effect_create_esp26_draw_source_002f9e80(s->b.storage.effects,s->esp_index,v->serial,position,&pc);
+  if(e)return fail(s,pc?pc:0x2f9e80,e);
+  if(!s->b.scene_tables)return fail(s,0x131e10,GH_EFFECT_ARGUMENT);
+  float hit_position[4]={0,0,0,1};
+  gh_scene_ray_request ray={.mask=2,.segmented=1,.hit_position=hit_position};
+  memcpy(ray.from,position,12);memcpy(ray.to,position,12);ray.from[3]=ray.to[3]=1;
+  ray.from[1]=add(ray.from[1],1);
+  ray.to[1]=add(ray.to[1],-add(number(v->payload+0x2b0),1));
+  int hit=0;
+  gh_scene_ray_status traced=gh_scene_ray_query_00131e10(s->b.scene_tables,&ray,&hit,&pc);
+  if(traced)return fail(s,pc?pc:0x131e10,GH_EFFECT_UNSUPPORTED);
+  if(hit==1)hit_position[1]=add(hit_position[1],number(v->record.bytes+0x140));
+  e=gh_effect_node_set_position_native(s->b.storage.effects,0,s->esp_index,v->serial,hit_position,&pc);
+  if(e)return fail(s,pc?pc:0x2b6288,e);
+  float height=add(position[1],-hit_position[1]),near=number(v->payload+0x2b8);
+  s->shadow_factor=height<near?0.9f:add(1,-divide(add(height,-near),number(v->payload+0x2bc)));
+  if(!isfinite(s->shadow_factor))return fail(s,0x2f9fd8,GH_EFFECT_UNSUPPORTED);
+  s->shadow_alpha=number(v->payload+0x194);s->shadow_prepared=1;
+ }
+ if(!s->pending){
+  const float current=number(v->payload+0x194),scaled=multiply(s->shadow_alpha,s->shadow_factor);
+  memcpy(v->payload+0x194,&scaled,4);
+  gh_effect_status e=packet_sprite(s,v);
+  memcpy(v->payload+0x194,&current,4);
+  if(e)return e;
+ }
+ if(s->pending){
+  if(!s->b.emit)return fail(s,0x2f9e80,GH_EFFECT_UNSUPPORTED);
+  gh_effect_status e=s->b.emit(s->b.context,&s->packet);
+  if(e)return fail(s,0x2f9e80,e);
+  s->pending=0;s->enqueued++;
+ }
+ s->shadow_prepared=0;s->serial=s->call_stage=0;s->sprite_material=NULL;return GH_EFFECT_OK;
+}
+
 /* Original 2F2A00, mode0. Each copy rotates the live displacement from the
  * initial local position and adds its own deterministic vertical variation. */
 static gh_effect_status draw_sprite_copies_002f2a00(gh_game_effects_trans *s,const gh_effect_esp_view *v)
@@ -554,7 +596,7 @@ static gh_effect_status packet_type12(gh_game_effects_trans*s,const gh_effect_es
 
 gh_effect_status gh_effects_trans_begin_002fb310(gh_game_effects_trans*s){if(!s)return GH_EFFECT_ARGUMENT;if(s->identity&&(s->identity!=s||!s->complete))return GH_EFFECT_ARGUMENT;*s=(gh_game_effects_trans){.identity=s};return GH_EFFECT_OK;}
 static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bindings*b){
- if(!s||!b||!b->work)return GH_EFFECT_ARGUMENT;if(s->identity&&s->identity!=s)return GH_EFFECT_ARGUMENT;if(s->bound&&!same(&s->b,b))return fail(s,0x2fb310,GH_EFFECT_ARGUMENT);if(s->bound&&!s->b.emit&&b->emit){s->b.emit=b->emit;s->b.context=b->context;}if(s->bound){if(!s->b.camera)s->b.camera=b->camera;if(!s->b.init)s->b.init=b->init;if(!s->b.textures)s->b.textures=b->textures;}s->frontier=0;if(s->complete)return GH_EFFECT_OK;if(!s->bound){s->identity=s;s->b=*b;s->bound=1;}if(!s->entered){s->gate_10000=word((const uint8_t*)b->work+0x5e4)&0x10000u;if((word((const uint8_t*)b->work+0x5e0)&0x10000000u)||(word((const uint8_t*)b->work+0x58c)&0x400u)){s->complete=1;return GH_EFFECT_OK;}s->entered=1;}
+ if(!s||!b||!b->work)return GH_EFFECT_ARGUMENT;if(s->identity&&s->identity!=s)return GH_EFFECT_ARGUMENT;if(s->bound&&!same(&s->b,b))return fail(s,0x2fb310,GH_EFFECT_ARGUMENT);if(s->bound&&!s->b.emit&&b->emit){s->b.emit=b->emit;s->b.context=b->context;}if(s->bound){if(!s->b.camera)s->b.camera=b->camera;if(!s->b.init)s->b.init=b->init;if(!s->b.textures)s->b.textures=b->textures;if(!s->b.scene_tables)s->b.scene_tables=b->scene_tables;}s->frontier=0;if(s->complete)return GH_EFFECT_OK;if(!s->bound){s->identity=s;s->b=*b;s->bound=1;}if(!s->entered){s->gate_10000=word((const uint8_t*)b->work+0x5e4)&0x10000u;if((word((const uint8_t*)b->work+0x5e0)&0x10000000u)||(word((const uint8_t*)b->work+0x58c)&0x400u)){s->complete=1;return GH_EFFECT_OK;}s->entered=1;}
  if(!b->storage.effects||!b->storage.effects->ready||!b->storage.esp||b->storage.esp_bytes<0x100180||!b->globals||!b->globals->initialized)return fail(s,0x2fb310,GH_EFFECT_ARGUMENT);uint8_t*base=b->storage.esp;
  for(;s->esp_index<1024;s->esp_index++){unsigned index=s->esp_index,offset=(index>>5)*4;uint32_t mask=0x80000000u>>(index&31);if(!(word(base+0x100000+offset)&mask)||(word(base+0x100080+offset)&mask)||(word(base+0x100100+offset)&mask)){if(s->serial)return fail(s,0x2fb310,GH_EFFECT_ARGUMENT);continue;}gh_effect_esp_view v;if(gh_effect_create_esp_at(b->storage.effects,index,&v)||!v.initialized||v.payload!=base+(size_t)index*0x400||v.globals!=b->globals)return fail(s,0x2fb310,GH_EFFECT_UNSUPPORTED);if(s->serial&&s->serial!=v.serial)return fail(s,0x2fb310,GH_EFFECT_ARGUMENT);if(((v.actor||v.selector)&&!gh_esp14_nested_sprite_is_bound(v.record,v.actor,v.selector)&&
     !(gh_effect_event_part_is_bound(v.record,v.actor,v.selector)||gh_effect_ev05_partless_is_bound(v.record,v.actor,v.selector)||gh_effect_r101_door_break_part_is_bound(v.record,v.actor,v.selector)||
@@ -624,6 +666,7 @@ static gh_effect_status body(gh_game_effects_trans*s,const gh_effects_trans_bind
    }
    s->serial=s->call_stage=0;continue;
  }
+ if(v.type==0x26){gh_effect_status e=shadow_002f9e80(s,&v);if(e)return e;continue;}
  if(v.type==0x15){
   const gh_effect_status status=draw_sprite_copies_002f2a00(s,&v);
   if(status)return status;

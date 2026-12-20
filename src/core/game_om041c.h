@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-enum {GH_OM041C_BYTES=0x1db0,GH_OM357_BYTES=0x1e70};
+enum {GH_OM041C_BYTES=0x1db0,GH_OM357_BYTES=0x1e70,GH_OM40C_BYTES=0x2b10};
 typedef struct {
     gh_om_init_state common;
     const uint8_t *part_bases,*point_setup,*spring_setup;
@@ -32,6 +32,11 @@ gh_scene_placement_status gh_om041c_move_0017baf0(gh_om041c_state *,const gh_mot
 gh_scene_placement_status gh_om357_move_001a8b38(gh_om041c_state *,const gh_motion_ik_globals *,
     const gh_room_pools *,gh_object_move_resolve,void *,uint8_t *);
 gh_scene_placement_status gh_om041c_abort(gh_om041c_state *);
+gh_scene_placement_status gh_om40c_construct_00171070(void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_om40c_initialize_00171140(gh_om041c_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
+gh_scene_placement_status gh_om40c_set_position_00171a08(gh_om041c_state *,const void *);
+gh_scene_placement_status gh_om40c_set_euler_00171a70(gh_om041c_state *,const void *);
+gh_scene_placement_status gh_om40c_move_001712c8(gh_om041c_state *,const gh_motion_ik_globals *,uint8_t *);
 
 #ifdef __cplusplus
 }

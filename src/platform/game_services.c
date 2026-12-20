@@ -7561,6 +7561,7 @@ const char *gh_game_services_frontier_module(const gh_game_services*s)
  case 9:return "r104.rel";
  case 10:return "r200.rel";
  case 11:return "r204.rel";
+ case 12:return "r201.rel";
  default:return NULL;
  }
 }

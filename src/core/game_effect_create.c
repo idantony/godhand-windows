@@ -6182,6 +6182,21 @@ gh_effect_status gh_effect_create_esp26_anchor_002f9dc8(gh_game_effects *effects
  return gh_effect_node_set_position_native(effects,0,slot,serial,zero,frontier);
 }
 
+gh_effect_status gh_effect_create_esp26_draw_source_002f9e80(gh_game_effects *effects,unsigned slot,uint32_t serial,float position[3],uint32_t *frontier)
+{
+ if(!position||!frontier)return GH_EFFECT_ARGUMENT;*frontier=0x2f9e80;
+ gh_effect_esp_view v;
+ if(gh_effect_create_esp_at(effects,slot,&v)||v.serial!=serial||v.type!=0x26||!v.initialized||
+    w(v.payload+0xf0)!=0x44f880||!om359_particle_bound(effects,&v)||w(v.payload+0x2b4)!=5||
+    w(v.payload+0x2b0)!=0x41f00000||w(v.payload+0x2b8)!=0x40400000||w(v.payload+0x2bc)!=0x42200000)
+  return GH_EFFECT_UNSUPPORTED;
+ const esp_metadata *m=effects->native->esps+slot;const gh_actor_part *part=NULL;
+ if(gh_actor_model_part_at(m->object.model,5,&part)||!part||!part->bytes)return GH_EFFECT_UNSUPPORTED;
+ float point[3];memcpy(point,part->bytes+0xb0,12);
+ for(unsigned i=0;i<3;i++)if(!isfinite(point[i]))return GH_EFFECT_UNSUPPORTED;
+ memcpy(position,point,12);*frontier=0;return GH_EFFECT_OK;
+}
+
 gh_effect_status gh_effect_create_esp_init_type1_002e16d8(gh_game_effects *effects,
  unsigned slot,uint32_t serial)
 {

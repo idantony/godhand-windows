@@ -1689,7 +1689,7 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
             .emitters=s.scene_buffer_b,.emitter_bytes=s.scene_buffer_b_size,.actor_match=gh_effect_create_actor_match,.context=s.effects},
             .work=&h->work,.globals=&h->effects_globals,.display=&h->display,.policy=GH_STATIC_BINARY32_REFERENCE,.cvt_policy=GH_FRAME_CHOP_REFERENCE,
             .emit=h->effect_emit,.context=h->effect_context,.camera=camera,.init=&h->game_init,.textures=h->game_stage.textures,
-            .model_effect=s.model_effect};
+            .model_effect=s.model_effect,.scene_tables=s.scene_tables};
         gh_effect_status e=gh_game_effects_trans_002fb310(&h->effects_trans,&b);
         if(e&&frontier)*frontier=h->effects_trans.frontier?h->effects_trans.frontier:address;
         return e?GH_SCENE_STEP_CALLEE:GH_SCENE_STEP_OK;
