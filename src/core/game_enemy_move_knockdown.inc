@@ -219,7 +219,10 @@ static int registered_md2_knockdown(const gh_enemy202_move *s,const uint8_t *p)
         const int north=owner->b.work->room==0x101&&owner->request.entry_number==20&&positive_hp(p);
         const int street=owner->b.work->room==0x105&&heat_category(s)==2&&
             (p[0x2f6]||gh_enemy_r105_md2_interrupted_melee(s->enemy)||
-             (positive_hp(p)&&(registered_md2_stunned_fall(s,p)||gh_enemy_md2_grounded_getup(s->enemy,2)))||
+             (positive_hp(p)&&registered_md2_stunned_fall(s,p))||
+             /* The outgoing get-up also owns a lethal 28FB88 debit.
+              * Check the saved HP and the Triangle source below. */
+             gh_enemy_md2_grounded_getup(s->enemy,2)||
              (s->pending_ai_pc==0x253de8&&s->state1_phase>=8&&s->reaction_resource_offset==0xac4&&
               bound_recovery_row(s,0xac4)&&completed_registered_motion_call(s,0,5,2)));
         const int gate=gate_md2_recovery(s,p)&&(p[0x2f6]||registered_md2_stunned_fall(s,p)||

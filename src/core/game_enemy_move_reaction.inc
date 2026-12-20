@@ -333,13 +333,14 @@ static int registered_em0a_front_reaction(const gh_enemy202_move *s,const uint8_
             motion->motion.frames==51&&motion->sequence_time>=0&&motion->sequence_time<51&&
             completed_registered_motion_call(s,0,10,2)&&completed_interval_sample(motion,p,4)&&
             motion->motion.offset==word(resource->bytes+0x8f0)&&motion->sequence_offset==word(resource->bytes+0x8f8);
-        /* 2147D0 swaps the two sidestep rows once and retains the
-         * mirror in the issued call. Neither sequence has any intervals. */
+        /* 214298 and 2147D0 choose a side before 0101 replaces the
+         * selector. Both pairs have empty SEQ tracks, with different blends. */
         const int step=street&&!p[0x2f6]&&!half(p+0x3ac)&&
-            completed_registered_motion_call(s,0,10,2)&&completed_interval_sample(motion,p,0)&&
             motion->sequence_time>=0&&motion->sequence_time<motion->motion.frames&&
-            ((bound_recovery_row(s,0x84c)&&motion->motion.frames==51)||
-             (bound_recovery_row(s,0x854)&&motion->motion.frames==53));
+            completed_interval_sample(motion,p,0)&&
+            ((registered_em0a_locomotion_call(s,0x214298,2)&&motion->motion.frames==31)||
+             (registered_em0a_locomotion_call(s,0x2147d0,2)&&
+              motion->motion.frames==(bound_recovery_row(s,0x84c)?51:53)));
         const int flip=!north&&!street&&!p[0x2f6]&&half(p+0x3ac)==0x10&&completed_registered_motion_call(s,0,3,2)&&
             bound_recovery_row(s,0xb2c)&&gh_actor_motion_arena_md2_flip_sample(motion,p);
         const int recoil=!half(p+0x3ac)&&completed_registered_motion_call(s,0,2,2)&&

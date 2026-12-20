@@ -1114,7 +1114,7 @@ static void run_room(gh_disc *disc,unsigned room_id,r105_contact_case contact){
 
  if(room_id==0x105){
   uint8_t *particles=NULL,*emitters=NULL,*core=NULL;
-  if((contact.row==0x8cc||contact.row==0x8e4||contact.row==0x930||contact.row==0x84c||contact.row==0x854)&&contact.power==12){
+  if((contact.row==0x8cc||contact.row==0x8e4||contact.row==0x930||contact.row==0x84c||contact.row==0x854||contact.row==0x85c||contact.row==0x864)&&contact.power==12){
    size_t bytes;
    core=load(disc,"etc/core.dat",&bytes);
    particles=calloc(1,0x100180);emitters=calloc(1,0x26060);
@@ -1508,6 +1508,7 @@ int main(int argc,char**argv){
   {0xb2c,62,12,CASE_RANK2|CASE_HEAT},{0xb2c,60,12,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},
   {0xabc,12,12,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},{0xabc,14,12,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},
   {0x84c,5,12,CASE_RANK2},{0x854,6,12,CASE_RANK2|CASE_MD2_FIFTH},
+  {0x85c,9,12,CASE_RANK2|CASE_MD2_FIFTH},{0x864,10,12,CASE_RANK2},
   {0xabc,44,12,CASE_RANK2|CASE_HEAT|CASE_MD2_FIFTH},{0xabc,54,12,CASE_RANK2},{0xac4,54,12,CASE_RANK2},
   {0x8cc,10,12,CASE_RANK2|CASE_MIRROR},{0x8e4,73,12,CASE_RANK2|CASE_MIRROR},
   {0x924,10,12,CASE_RANK2|CASE_MIRROR},

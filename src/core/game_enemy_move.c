@@ -5418,12 +5418,12 @@ static int registered_em0a_locomotion_owner(const gh_enemy202_move *s,const uint
 
 static int registered_em0a_front_reaction(const gh_enemy202_move *,const uint8_t *);
 
-static int registered_em0a_locomotion_choice(const gh_enemy202_move *s,const uint8_t *p)
+/* A Take can replace the selector before Move. The completed invocation
+ * still owns the same pair, blend and mirror as at the choice site. */
+static int registered_em0a_locomotion_call(const gh_enemy202_move *s,uint32_t pc,uint16_t flags)
 {
-    if(!registered_em0a_locomotion_owner(s,p))return 0;
-    const uint16_t flags=s->runtime.motion->original_call.flags;
-    if((flags&~2u)||!completed_registered_motion_call(s,0,s->pending_ai_pc==0x214298?5:10,flags))return 0;
-    switch(s->pending_ai_pc){
+    if((flags&~2u)||!completed_registered_motion_call(s,0,pc==0x214298?5:10,flags))return 0;
+    switch(pc){
     case 0x211c08:return bound_recovery_row(s,0x828)||bound_recovery_row(s,0x830);
     case 0x2130c8:return bound_recovery_row(s,0x830);
     case 0x213710:return bound_recovery_row(s,0x840);
@@ -5432,6 +5432,12 @@ static int registered_em0a_locomotion_choice(const gh_enemy202_move *s,const uin
     case 0x2147d0:return bound_recovery_row(s,0x84c)||bound_recovery_row(s,0x854);
     default:return 0;
     }
+}
+
+static int registered_em0a_locomotion_choice(const gh_enemy202_move *s,const uint8_t *p)
+{
+    return registered_em0a_locomotion_owner(s,p)&&
+        registered_em0a_locomotion_call(s,s->pending_ai_pc,s->runtime.motion->original_call.flags);
 }
 
 static int registered_em0a_approach(const gh_enemy202_move *s,const uint8_t *p,unsigned mode)
