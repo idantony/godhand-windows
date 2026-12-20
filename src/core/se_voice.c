@@ -99,7 +99,7 @@ struct voice {
  gh_actor_model *model;int32_t part_index;const void *source_owner,*request_key;
  gh_se_attached_probe probe;void *probe_context;gh_se_attached_random random;void *random_context;
  uint8_t direct_request,registered_amplified_direct;
- uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program;
+ uint8_t descriptor[48],setup_stage,variants,r104_footstep_queued,r100_direct5_origin,r100_slide18_origin;int16_t requested_bank,requested_program,attached_room;
  const gh_se_attached_environment *ts_environment;uint16_t ts_distance;
  uint32_t flags18,flags1c;uint16_t selected_pitch,submitted_pitch;int16_t selected_offset;uint8_t pitch_setup,spatial_slow,combat_profile,external_channels,door_spatial,emad_loop,emad_occluded,verified_live_gain;
  uint8_t mono_start_level;uint16_t spatial_gain;};
@@ -7020,7 +7020,7 @@ static gh_voice_status attached_request_body(gh_se_voice_engine*s,const void*own
   }else if(!(ems363=gh_ems_landing_owner(model,&model->root,kind)))return unsupported(s,0x2cbf78);
  }
  if(index==64){gh_sound_span a,b,c,d;gh_audio_status ready=gh_audio_bank_views(s->registry,bank,&a,&b,&c,&d);if(ready==GH_AUDIO_NOT_FOUND){*disposition="bank_missing";return GH_VOICE_OK;}if(ready)return unsupported(s,0x2cfc68);for(index=0;index<64&&s->voices[index].used;index++){}if(index==64){*disposition="pool_full";return GH_VOICE_OK;}/* GenuineEEpoolfull BEFOREMT. */
-  if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;if((!bank&&(program==0x106||program==0x107)&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
+  if(gh_actor_model_sound_borrow(model))return GH_VOICE_ARGUMENT;struct voice*v=s->voices+index;memset(v,0,sizeof(*v));v->used=2;v->info.channel=NONE;v->model=model;v->attached_room=model->work?model->work->room:0;if((!bank&&(program==0x106||program==0x107)&&h(model->root.bytes+0x2fe)==0x35d)||(bank==2&&program==0xf&&gh_om_r101_cylinder_break_factory(model,NULL))){const gh_om_object *object=gh_om_registered_model_owner(model,&v->object_factory);if(object)v->object_handle=object->handle;}v->part_index=part;v->source_owner=owner;v->request_key=key;v->requested_bank=bank;v->requested_program=program;v->direct_request=(uint8_t)(origin==NULL);v->probe=probe;v->probe_context=probe_context;v->random=random;v->random_context=random_context;
   if(press_birth){
    const gh_om_object *object=gh_om31f_registered_owner(model,&v->object_factory);
    if(!object)return unsupported(s,0x2cbf78);
@@ -8104,6 +8104,10 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
  /* PL00 chooses CORE52/53 or 55/56 from the floor material.
   * R508 uses the same 52/53 slots as the R102 ramp. The exact resource,
   * model, descriptor and selected variation are checked below. */
+ /* A matching floor sound on a different room's live model does not
+  * own the old voice. Capture the room at the original borrow, before
+  * the mutable work record can move on to another scene. */
+ if(v->attached_room!=v->model->work->room)return 0;
  const int ramp=v->requested_program==0x52;
  const int factory=v->requested_program==0x55&&v->source_owner;
  /* CORE channel 0B includes the directly submitted 1D and 29 cues.

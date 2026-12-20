@@ -103,7 +103,7 @@ static void check_live_walk(gh_audio_registry *registry,gh_disc *disc,
   if(trial==5)memcpy(raw+0x214,&(uint32_t){0x4479c8},4);
   if(trial==6)model.root.original_vtable214=0x4479c8;
   if(trial==7)memcpy(raw+0x2fe,&(uint16_t){0x202},2);
-  if(trial==8)work.room=slope?0x100:0x103;
+  if(trial==8)work.room=room==0x508?0x102:slope?0x100:0x103;
   if(trial==9)memcpy(raw+0x5a8,&(float){.75f},4);
   if(trial==10)environment.output_mode=2;
   if(trial==13)environment.game_flags_5d8|=0x40;
@@ -152,6 +152,8 @@ static void check_r102_live_walk_variant(gh_audio_registry *registry,gh_disc *di
  /* R102 JMP1 at 9041 and 9043 retains both floor-four variants. */
  check_live_walk(registry,disc,0x102,0x52,0);
  check_live_walk(registry,disc,0x102,0x52,1);
+ check_live_walk(registry,disc,0x508,0x52,0);
+ check_live_walk(registry,disc,0x508,0x52,1);
  check_live_walk(registry,disc,0x200,0x52,0);
  check_live_walk(registry,disc,0x200,0x52,1);
  check_live_walk(registry,disc,0x200,0x1d,0);
