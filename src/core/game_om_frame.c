@@ -4186,17 +4186,23 @@ static gh_object_step_status chihuahua_move(gh_om_frame_state*s,const gh_boot_wo
 
 /* R404 cOm1F state1 through its original first impact request. Each
  * completed method runs194558, then the SAME solid and base model tails. */
-static gh_object_step_status om31f_start_sound(gh_om_frame_state *f,uint32_t *pc)
+static gh_object_step_status om31f_direct_sound(gh_om_frame_state *f,unsigned program,uint32_t site,uint32_t *result,uint32_t *pc)
 {
  gh_om31f_state *s=(gh_om31f_state *)f->object->initialization;
  const gh_actor_part *part=NULL;if(gh_actor_model_part_at(&s->common.model,1,&part))return fail(f,0x14bfe0,pc,GH_OBJSTEP_UNSUPPORTED);
  if(!s->direct_sound_active){s->direct_sound=(gh_motion_sound_request){.model=&s->common.model,
-   .actor=&f->object->view,.part=part,.bank=2,.program=0xb5};s->direct_sound_site=0x194994;s->direct_sound_active=1;}
- if(!gh_om31f_direct_sound_request(&s->common.model,&s->direct_sound))return fail(f,0x2cba48,pc,GH_OBJSTEP_ARGUMENT);
+   .actor=&f->object->view,.part=part,.bank=2,.program=(int16_t)program};s->direct_sound_site=site;s->direct_sound_active=1;}
+ if(s->direct_sound.program!=(int16_t)program||s->direct_sound_site!=site||
+    !gh_om31f_direct_sound_request(&s->common.model,&s->direct_sound))return fail(f,0x2cba48,pc,GH_OBJSTEP_ARGUMENT);
  if(!f->runtime.break_sound)return fail(f,0x2cba48,pc,GH_OBJSTEP_UNSUPPORTED);
  uint32_t handle=0,at=0;const gh_actor_motion_status e=f->runtime.break_sound(f->runtime.context,&s->direct_sound,&handle,&at);
  if(e)return fail(f,at?at:0x2cba48,pc,e==GH_ACTOR_MOTION_UNSUPPORTED?GH_OBJSTEP_UNSUPPORTED:GH_OBJSTEP_CALLEE);
- s->direct_sound_active=0;put(f->object->view.bytes+0xb20,handle);return GH_OBJSTEP_OK;
+ s->direct_sound_active=0;if(result)*result=handle;return GH_OBJSTEP_OK;
+}
+static gh_object_step_status om31f_start_sound(gh_om_frame_state *f,uint32_t *pc)
+{
+ uint32_t handle=0;const gh_object_step_status e=om31f_direct_sound(f,0xb5,0x194994,&handle,pc);
+ if(!e)put(f->object->view.bytes+0xb20,handle);return e;
 }
 static float om31f_track_axis(float position,float target,float speed)
 {
@@ -4241,22 +4247,26 @@ static gh_object_step_status om31f_press_action(gh_om_frame_state *f,uint32_t *p
 {
  gh_om31f_state *s=(gh_om31f_state *)f->object->initialization;uint8_t *p=f->object->view.bytes;
  const gh_actor_part *part;if(gh_actor_model_part_at(&s->common.model,2,&part)||!part->alias_d0)return fail(f,0x14bfe0,pc,GH_OBJSTEP_UNSUPPORTED);
- if(f->special_phase==7)return fail(f,0x306528,pc,GH_OBJSTEP_UNSUPPORTED);
+ /* Stages7/8 and3/9 retain the real effect/sound calls across failures. */
  if(!f->special_phase){const unsigned step=p[0x2f6];
   if(step<=1){
-   if(!step){memcpy(p+0xb08,part->alias_d0+4,4);sh(p+0xaf0,30);p[0x2f6]=1;p[0xaf3]=p[0x2f7]=0;}
+   if(!step){memcpy(p+0xb08,part->alias_d0+4,4);sh(p+0xaf0,30);p[0x2f6]=1;p[0xaf3]=p[0x2f7]=0;s->cycle_effect=(gh_effect_create_call){0};}
    uint32_t draw;if(gh_game_mt_next_0030f348(&f->runtime.init->random,&draw))return fail(f,0x31d020,pc,GH_OBJSTEP_UNSUPPORTED);
    const uint32_t bits=gh_frame_jitter_bits_0031d020_word(draw);
    const float y=add(number(p+0xb08),mul(number((const uint8_t *)&bits),0x1.99999ap-5f));
    memcpy(part->alias_d0+4,&y,4);const uint16_t timer=(uint16_t)(half(p+0xaf0)-1u);sh(p+0xaf0,timer);
    if(!(timer&0x8000u))return GH_OBJSTEP_OK;
    memcpy(part->alias_d0+4,p+0xb08,4);f->special_phase=1;
-  }else if(step==2){uint32_t at=0;
+  }else if(step==2||step==4){uint32_t at=0;
    if(s->press_motion.stage!=2||s->press_motion.model!=&s->common.model||s->press_motion.record!=p+0x990||s->press_motion.part_index!=2)
     return fail(f,0x1c3f38,pc,GH_OBJSTEP_ARGUMENT);
    if(gh_om_sub_step_001c3fc0(p+0x990,GH_OM_SUB_BYTES,number(f->runtime.init->enemies+0x548),*f->runtime.canonical_rate,
        &f->runtime.init->random,&s->press_output,&at))return fail(f,at?at:0x1c3fc0,pc,GH_OBJSTEP_UNSUPPORTED);
    s->press_applied=0;f->special_phase=4;
+  }else if(step==3){const uint16_t timer=(uint16_t)(half(p+0xaf0)-1u);sh(p+0xaf0,timer);
+   if(timer&0x8000u){put(p+0x9c0,0x41f00000);f->special_phase=3;}else f->special_phase=6;
+  }else if(step==5){if(p[0xaf2]>2)return fail(f,0x19501c,pc,GH_OBJSTEP_UNSUPPORTED);
+   p[0x2f5]=p[0xaf2];p[0x2f6]=p[0x2f7]=0;f->special_phase=6;
   }else return fail(f,0x194d10,pc,GH_OBJSTEP_UNSUPPORTED);
  }
  if(f->special_phase==1){uint32_t at=0;
@@ -4268,6 +4278,10 @@ static gh_object_step_status om31f_press_action(gh_om_frame_state *f,uint32_t *p
    return fail(f,at?at:0x1c6898,pc,GH_OBJSTEP_UNSUPPORTED);
   p[0xaf3]=1;p[0x2f6]=2;p[0x2f7]=0;f->special_phase=6;
  }
+ if(f->special_phase==3){uint32_t at=0;float initial[3];
+  if(gh_om_sub_reverse_001c7ca0(p+0x990,GH_OM_SUB_BYTES,1,initial,&at))return fail(f,at?at:0x1c7ca0,pc,GH_OBJSTEP_UNSUPPORTED);
+  f->special_phase=9;
+ }
  if(f->special_phase==4){uint32_t at=0;
   while(s->press_applied<s->press_output.count){const unsigned i=s->press_applied;
    if(gh_om_sub_apply_translation(&s->press_motion,s->press_output.value[i],s->press_output.relative[i],0,&at))
@@ -4278,12 +4292,27 @@ static gh_object_step_status om31f_press_action(gh_om_frame_state *f,uint32_t *p
  }
  if(f->special_phase==5){
   if(gh_actor_model_update_hierarchy_00149eb8(&s->common.model,GH_STATIC_BINARY32_REFERENCE))return fail(f,0x149eb8,pc,GH_OBJSTEP_CALLEE);
-  if(!s->press_output.moving){
+  if(!s->press_output.moving&&p[0x2f6]==2){
    if(!s->cycle_effect.active){const gh_effect_create_request request={0x177,1,&f->object->view,0,-1};
     if(gh_effect_create_begin(&s->cycle_effect,&request))return fail(f,0x306528,pc,GH_OBJSTEP_ARGUMENT);}
-   f->special_phase=7;return fail(f,0x306528,pc,GH_OBJSTEP_UNSUPPORTED);
+   f->special_phase=7;
+  }else{
+   if(!s->press_output.moving){p[0xaf3]=0;p[0x2f6]=5;p[0x2f7]=0;}
+   f->special_phase=6;
   }
-  f->special_phase=6;
+ }
+ if(f->special_phase==7){uint32_t at=0;
+  if(!f->runtime.create_effect)return fail(f,0x306528,pc,GH_OBJSTEP_UNSUPPORTED);
+  const gh_object_step_status e=f->runtime.create_effect(f->runtime.context,&s->cycle_effect,&s->common.model,&at);
+  if(e)return fail(f,at?at:0x306528,pc,e);
+  if(!s->cycle_effect.complete)return fail(f,0x306528,pc,GH_OBJSTEP_CALLEE);
+  f->special_phase=8;
+ }
+ if(f->special_phase==8){gh_object_step_status e=om31f_direct_sound(f,0xb6,0x194f58,NULL,pc);if(e)return e;
+  sh(p+0xaf0,60);p[0x2f6]=3;f->special_phase=6;
+ }
+ if(f->special_phase==9){gh_object_step_status e=om31f_direct_sound(f,0xb7,0x194fe4,NULL,pc);if(e)return e;
+  p[0x2f6]=4;p[0x2f7]=0;f->special_phase=6;
  }
  if(f->special_phase==6&&p[0xaf3]==1){gh_object_step_status e=r201_object_prompt(f,mul(0x1.266666p+1f,0x1.266666p+1f),pc);if(e)return e;}
  return GH_OBJSTEP_OK;

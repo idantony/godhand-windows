@@ -153,9 +153,10 @@ gh_scene_placement_status gh_om325_initialize_001990a0(gh_om309_state *s,gh_om_o
 {
  if(!s||!o||!b||!b->work||!out||o->source.type!=0x325)return GH_PLACE_ARGUMENT;
  *out=0;
- /* Stage 2 rooms place this class through the original 3149B0
+ /* Stage 2 and R408 place this class through the original 3149B0
   * creator. 1990A0 builds one type B box and nine pushable segments. */
- if(b->work->room!=0x200&&b->work->room!=0x203&&b->work->room!=0x204&&b->work->room!=0x205)
+ if(b->work->room!=0x200&&b->work->room!=0x203&&b->work->room!=0x204&&b->work->room!=0x205&&
+    b->work->room!=0x408)
   return fail(s,0x1990a0,GH_PLACE_UNSUPPORTED);
  int initialized=0;
  gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(&s->common,o,b,&initialized);

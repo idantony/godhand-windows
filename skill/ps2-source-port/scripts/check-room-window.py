@@ -62,7 +62,7 @@ def inspect(lines, room, last, minimum, state=4, tag="QA_NATIVE_STATE", via=()):
                 rng_changes=changes, route=[hex(n) for n in route])
 
 
-def check_handoffs(lines, via, last, frontier, tag="QA_NATIVE_STATE", minimum=1):
+def check_handoffs(lines, via, last, frontier, tag="QA_NATIVE_STATE", minimum=1, preload_rooms=()):
     """Check load, update and exit on each leg before a known final loading stop."""
     if minimum < 1:
         raise ValueError("the update minimum must be positive")
@@ -89,8 +89,11 @@ def check_handoffs(lines, via, last, frontier, tag="QA_NATIVE_STATE", minimum=1)
     chain = visits[-len(via):]
     if not stopped or [v["room"] for v in chain] != list(via):
         raise ValueError("missing loading stop or incorrect room order")
+    if set(preload_rooms) - set(via[:-1]):
+        raise ValueError("each preload room must be a completed leg")
     for visit in chain[:-1]:
-        if visit["states"] != [3, 4, 5] or visit["updates"] < minimum:
+        expected = [2, 3, 4, 5] if visit["room"] in preload_rooms else [3, 4, 5]
+        if visit["states"] != expected or visit["updates"] < minimum:
             raise ValueError(f"incomplete handoff in room {visit['room']:#x}")
     if chain[-1]["states"] != [3]:
         raise ValueError("the final room must stop during loading")
@@ -108,13 +111,18 @@ def main():
     parser.add_argument("--via", type=number, nargs="+", default=(), help="Expected final room sequence")
     parser.add_argument("--loading-stop", type=number,
                         help="Check state 3/4/5 handoffs ending at this loading frontier")
+    parser.add_argument("--preload-room", type=number, action="append", default=[],
+                        help="Require state 2 before 3/4/5 for this room in a handoff check")
     args = parser.parse_args()
+    if args.preload_room and args.loading_stop is None:
+        parser.error("--preload-room requires --loading-stop")
     try:
         with args.log.open("rb") as stream:
             if args.loading_stop is not None:
                 if not args.via or args.via[-1] != args.room or args.state != 4:
                     parser.error("use --via ending at --room and the default state")
-                result = check_handoffs(stream, args.via, args.last, args.loading_stop, args.tag, args.minimum)
+                result = check_handoffs(stream, args.via, args.last, args.loading_stop, args.tag, args.minimum,
+                                        args.preload_room)
             else:
                 result = inspect(stream, args.room, args.last, args.minimum, args.state, args.tag, args.via)
     except (OSError, KeyError, TypeError, ValueError) as exc:

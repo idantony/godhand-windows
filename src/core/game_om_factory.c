@@ -146,6 +146,30 @@ gh_scene_placement_status gh_om_factory_bind(gh_om_factory*f,const gh_om_factory
  if(f->bound||f->objects)return GH_PLACE_BUSY;gh_om_object*o=calloc(capacity,sizeof(*o));if(!o)return GH_PLACE_MEMORY;
  f->objects=o;f->capacity=capacity;f->bindings=*b;f->bound=1;return GH_PLACE_OK;
 }
+/* The 2C3 item indirection uses the *ready* room list, in slot order.
+ * 292AF0 rechecks the count after each rejected entry. With no match
+ * 1C3E38 bypasses both the load and the extra bank request. */
+static gh_scene_placement_status box_enemy_resource_00292af0(gh_om_factory *f)
+{
+ const gh_om_factory_bindings *b=&f->bindings;
+ if(!b->resources)return fail(f,0x292af0,0,GH_PLACE_UNSUPPORTED);
+ for(int i=0;;i++){
+  uint32_t pc=0,kind;
+  int count;
+  gh_object_status e=gh_game_objects_ready_count_0028fe58(b->room_objects,b->resources,&count,&pc);
+  if(e)return fail(f,pc?pc:0x28fe58,e,GH_PLACE_UNSUPPORTED);
+  if(i>=count)return GH_PLACE_OK;
+  e=gh_game_objects_ready_kind_0028fed8(b->room_objects,b->resources,i,&kind,&pc);
+  if(e)return fail(f,pc?pc:0x28fed8,e,GH_PLACE_UNSUPPORTED);
+  switch(kind){
+  case 0x202:case 0x208:case 0x278: /* 20F */
+  case 0x207:case 0x20d:case 0x270: /* 210 */
+  case 0x21d:case 0x276:             /* 226 */
+   return fail(f,0x1fe9b8,kind,GH_PLACE_UNSUPPORTED);
+  }
+ }
+}
+
 gh_scene_placement_status gh_om_factory_create_record(gh_om_factory*f,const gh_om_placement_record*r,int*out){
  if(!f||!f->bound||!r||!r->bytes||r->size<64||!out)return GH_PLACE_ARGUMENT;*out=0;f->frontier=0;f->detail=0;
  /* OM and OL share the low byte. Reject a mismatched decoded kind before
@@ -225,7 +249,10 @@ gh_scene_placement_status gh_om_factory_create_record(gh_om_factory*f,const gh_o
   o->stage=6;
  }
  if(o->stage==5){/*Actual1C3CB8 doorvirtual+74/+7C, after1B7118.*/if(gh_om_fragment_profile_for(r->type)||r->type==0x303||r->type==0x305||r->type==0x317||r->type==0x318||r->type==0x31a||r->type==0x320||r->type==0x338||r->type==0x339){gh_om303_state*state=(gh_om303_state*)o->initialization;gh_scene_placement_status e=gh_om303_set_position_001c3778(state,r->bytes);if(e)return fail(f,state->frontier,r->index,e);e=gh_om303_set_euler_001c3988(state,r->bytes+0x10);if(e)return fail(f,state->frontier,r->index,e);}else{memcpy(p+0x490,r->bytes,12);memcpy(o->view.alias_f0,p+0x490,12);put(p,0x5b8,word(p+0x5b8)|0x10u);memcpy(p+0x100,r->bytes+0x10,12);put(p,0x5b8,word(p+0x5b8)|0x10u);}o->stage=6;}
- if(o->stage==6){if(word(r->bytes+0x20)==0x2c3)return fail(f,0x292af0,r->index,GH_PLACE_UNSUPPORTED);
+ if(o->stage==6){if(word(r->bytes+0x20)==0x2c3){
+   gh_scene_placement_status e=box_enemy_resource_00292af0(f);
+   if(e)return e;
+  }
   if(r->version){float field2ae;memcpy(&field2ae,r->bytes+0x28,4);if(!isfinite(field2ae)||field2ae>=2147483648.0f)return fail(f,0x1c3cb8,r->index,GH_PLACE_UNSUPPORTED);if(field2ae>.001f)half(p,0x2ae,(uint16_t)(int32_t)field2ae);if(r->version>=2){memcpy(p+0x538,r->bytes+0x30,8);memcpy(p+0x540,r->bytes+0x38,8);p[0x2fd]=r->bytes[0x2f];}}o->stage=7;}
  if(f->placement_pending==o)f->placement_pending=NULL;else f->count++;*out=1;return GH_PLACE_OK;
 }

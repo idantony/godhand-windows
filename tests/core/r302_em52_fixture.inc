@@ -234,6 +234,9 @@ static void check_r302_em52_case(gh_disc *disc,const uint8_t *elf,size_t elf_byt
     if(moved||p[0x2f5]!=0x15){fprintf(stderr,"A15 continuation h%u a%u v%u frame%u status%d pc%X state%X stage%u sample%08X flags%X\n",high,activation,variant,frame,moved,attack.frontier,word(p+0x2f4),attack.substate67_stage,word(p+0x430),(unsigned)(p[0x3ac]|p[0x3ad]<<8));break;}
    }
    C(moved==GH_ACTOR_MOTION_UNSUPPORTED&&attack.frontier==0x2cb418);
+#ifdef GH_TEST_R302_ATTACK_VOICE
+   em52_voice_resume(disc,&attack,live.enemy202,&player.view,elf,elf_bytes,&actors,heap);
+#endif
   }
   attack15_cases++;
  }

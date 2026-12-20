@@ -2,6 +2,8 @@
 #include "disc.h"
 #include "game_stage.h"
 #include "game_math_globals.h"
+#include "game_esp_create.h"
+#include "game_effects_frame.h"
 #define C(x) do{if(!(x)){fprintf(stderr,"R404press line%d %s\n",__LINE__,#x);exit(1);}}while(0)
 static uint8_t*load(gh_disc*d,const char*path,size_t*n){size_t i;gh_disc_entry e;C(!gh_disc_find(d,path,&i)&&!gh_disc_entry_at(d,i,&e));*n=(size_t)e.size;uint8_t*b=malloc(*n);C(b&&!gh_disc_read(d,i,0,b,*n));return b;}
 static uint64_t hash(const void*v,size_t n){const uint8_t*p=v;uint64_t h=UINT64_C(14695981039346656037);while(n--)h=(h^*p++)*UINT64_C(1099511628211);return h;}
@@ -16,14 +18,56 @@ static void (*r404_press_voice_open_hook)(gh_disc *,gh_boot_work *,gh_game_mt *,
 static void (*r404_press_voice_flush_hook)(void);
 static void (*r404_press_voice_close_hook)(void);
 #include "../core/r404_31f_voice_transport.inc"
-typedef struct {unsigned requests;int allow_real;} r404_press_sound_context;
+typedef struct {unsigned requests,programs[3],effects,children,paused;int allow_real;gh_effect_create_bindings fx;
+ unsigned child_slot[2];uint32_t child_serial[2];gh_esp_create_bindings child_bindings;gh_effects_frame_globals globals;} r404_press_sound_context;
 static gh_actor_motion_status r404_press_sound(void *context,const gh_motion_sound_request *q,uint32_t *handle,uint32_t *pc)
 {
- r404_press_sound_context *probe=context;probe->requests++;
- C(gh_om31f_direct_sound_request(q->model,q)&&q->bank==2&&q->program==0xb5);
+ r404_press_sound_context *probe=context;probe->requests++;probe->programs[q->program-0xb5]++;
+ C(gh_om31f_direct_sound_request(q->model,q)&&q->bank==2&&q->program>=0xb5&&q->program<=0xb7);
  gh_motion_sound_request copy=*q;C(!gh_om31f_direct_sound_request(q->model,&copy));
  if(!probe->allow_real||!r404_press_real_sound){*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}
+ if(q->program!=0xb5){const unsigned bit=1u<<(q->program-0xb5);if(!(probe->paused&bit)){probe->paused|=bit;*pc=0x2cba48;return GH_ACTOR_MOTION_UNSUPPORTED;}}
  return r404_press_real_sound(r404_press_real_context,q,handle,pc);
+}
+static gh_object_step_status r404_press_create(void *context,gh_effect_create_call *call,const gh_actor_model *model,uint32_t *pc)
+{
+ r404_press_sound_context *p=context;gh_effect_create_bindings b=p->fx;b.model=model;
+ C(gh_om31f_cycle_effect_request(model,call));gh_effect_create_call copy=*call;C(!gh_om31f_cycle_effect_request(model,&copy));
+ uint32_t previous[256]={0};for(unsigned i=0;i<256;i++){gh_effect_emitter_view v;if(!gh_effect_create_emitter_at(b.storage.effects,i,&v))previous[i]=v.serial;}
+ if(!p->effects){gh_effect_view est;C(!gh_effect_est_at_00306030(b.storage.effects,0x177,1,&est)&&u32(est.bytes+4)==2);
+  uint8_t *field=(uint8_t*)est.bytes+16+0x144;const uint8_t old=*field;*field^=1;const gh_game_mt mt=*b.random;
+  for(unsigned retry=0;retry<2;retry++)C(gh_game_effect_create_00306528(call,&b)==GH_EFFECT_UNSUPPORTED&&call->frontier==0x3066d0&&!memcmp(&mt,b.random,sizeof(mt)));
+  *field=old;
+ }
+ gh_effect_status e=gh_game_effect_create_00306528(call,&b);if(e){*pc=call->frontier;return GH_OBJSTEP_UNSUPPORTED;}
+ C(call->complete&&call->count==2);unsigned found=0;
+ for(unsigned i=0;i<256;i++){gh_effect_emitter_view v;if(!gh_effect_create_emitter_at(b.storage.effects,i,&v)&&v.serial!=previous[i]){
+  C(found<2&&gh_effect_registered_object_emitter_is_bound(b.storage.effects,&v)&&u32(v.payload+0x18c)==0x10177);
+  p->child_slot[found]=i;p->child_serial[found++]=v.serial;
+ }}C(found==2);p->effects++;return GH_OBJSTEP_OK;
+}
+static void r404_press_children(r404_press_sound_context *p)
+{
+ for(unsigned i=0;i<2;i++){gh_esp_create_call c={0};C(!gh_esp_create_begin_00300e30(&c,p->child_slot[i],p->child_serial[i]));
+  gh_effect_status e=gh_game_esp_create_00300e30(&c,&p->child_bindings);if(e)fprintf(stderr,"child%u e%d pc%X stage%u\n",i,e,c.frontier,c.stage);
+  C(!e&&c.complete&&c.allocated);gh_effect_esp_view view;C(!gh_effect_create_esp_at(p->fx.storage.effects,c.slot,&view)&&view.initialized&&gh_effect_registered_object_esp_is_bound(p->fx.storage.effects,&view));
+  C(view.type==(i?0x18:0x1a));if(!i)C(c.detach.complete&&c.stage==17);else C(u32(view.payload+0x2b8)==0x461c4000u);
+  const gh_game_mt mt=*p->fx.random;const size_t serial=c.serial;C(!gh_game_esp_create_00300e30(&c,&p->child_bindings)&&c.serial==serial&&!memcmp(&mt,p->fx.random,sizeof(mt)));p->children++;
+  gh_esp_update_call update={0};const gh_esp_update_bindings ub={.storage=p->child_bindings.storage,.work=p->child_bindings.work,
+   .globals=p->child_bindings.globals,.atan_coeff=p->child_bindings.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,
+   .random=p->child_bindings.random,.camera=p->child_bindings.camera,.active_camera=p->child_bindings.active_camera};
+  gh_effect_emitter_view emitter;C(!gh_effect_create_emitter_at(p->fx.storage.effects,p->child_slot[i],&emitter));
+  gh_om_object *owner=(gh_om_object*)gh_om31f_registered_owner(emitter.model,NULL);C(owner);const uint64_t generation=owner->resource.source.generation;
+  owner->resource.source.generation++;
+  C(!gh_effect_registered_object_emitter_is_bound(p->fx.storage.effects,&emitter)&&!gh_effect_registered_object_esp_is_bound(p->fx.storage.effects,&view));
+  C(gh_game_esp_update_002fbed0(&update,&ub,c.slot,c.serial)==GH_EFFECT_UNSUPPORTED&&update.frontier==0x2fbed0&&!u32(view.payload+0x228)&&!memcmp(&mt,p->fx.random,sizeof(mt)));
+  owner->resource.source.generation=generation;
+  unsigned moves=0;do{
+   if(moves)update=(gh_esp_update_call){0};e=gh_game_esp_update_002fbed0(&update,&ub,c.slot,c.serial);if(e)fprintf(stderr,"childMove%u e%d pc%X stage%u\n",i,e,update.frontier,update.stage);
+   C(!e&&update.complete&&!memcmp(&mt,p->fx.random,sizeof(mt)));moves++;
+  }while(!update.retired&&moves<32);
+  C(update.retired&&moves==(i?1u:26u));
+ }
 }
 static void check_r404_press_prefix(gh_game_services *s,gh_disc *disc,gh_boot_work *work,
  gh_game_init_state *init,gh_game_collision_solids *solids,const gh_bundle *room,gh_heap *heap)
@@ -35,8 +79,11 @@ static void check_r404_press_prefix(gh_game_services *s,gh_disc *disc,gh_boot_wo
  gh_game_pl_camera camera={0};C(!gh_game_camera_construct_pl_00139bc8(&camera,&init->camera,GH_CAMERA_NATIVE_BINARY32_REFERENCE));init->active_camera=&init->camera;
  const float identity[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};memcpy(camera.fields,identity,64);
  work->canonical_rate574=1;gh_om_initializer_bindings *binding=(gh_om_initializer_bindings *)s->om_factory.bindings.initializer;binding->player=&s->title_player.view;
- const gh_object_opacity_environment environment={init,&camera,&s->title_player.view,1};r404_press_sound_context sound={0};
- const gh_om_frame_runtime runtime={.init=init,.canonical_rate=&work->canonical_rate574,.solids=solids,.context=&sound,.break_sound=r404_press_sound,.scene_tables=&s->scene_tables};
+ const gh_object_opacity_environment environment={init,&camera,&s->title_player.view,1};r404_press_sound_context sound={.fx=*binding->effects};
+ C(!gh_effects_frame_globals_from_elf(&sound.globals,s->b.boot_elf,s->b.boot_elf_bytes));
+ sound.child_bindings=(gh_esp_create_bindings){.storage=sound.fx.storage,.random=&init->random,.work=work,.policy=GH_STATIC_BINARY32_REFERENCE,
+  .globals=&sound.globals,.actors=&s->scene_tables,.atan_coeff=sound.fx.atan_coeff,.camera=&camera,.active_camera=&init->camera};
+ const gh_om_frame_runtime runtime={.init=init,.canonical_rate=&work->canonical_rate574,.solids=solids,.context=&sound,.break_sound=r404_press_sound,.create_effect=r404_press_create,.scene_tables=&s->scene_tables};
  if(r404_press_voice_open_hook)r404_press_voice_open_hook(disc,work,&init->random,room,&s->scene_tables,heap);
  unsigned impacts=0;gh_game_mt expected=init->random;
  for(unsigned index=0;index<5;index++){
@@ -51,36 +98,54 @@ static void check_r404_press_prefix(gh_game_services *s,gh_disc *disc,gh_boot_wo
    if(!r404_press_real_sound)continue;
    sound.allow_real=1;
   }
-  unsigned jitter=0,calls=0;float home_y=0;int stopped=0;
-  for(unsigned tick=0;tick<180;tick++){
+  unsigned jitter=0,calls=0,cycles=0;float home_y=0;int stopped=0;
+  unsigned prior_effects=sound.effects,prior_b6=sound.programs[1],prior_b7=sound.programs[2];
+  for(unsigned tick=0;tick<600;tick++){
    const uint32_t before=u32(o->view.bytes+0x2f4);const uint16_t before_timer=(uint16_t)(o->view.bytes[0xaf0]|(unsigned)o->view.bytes[0xaf1]<<8);uint32_t draw=0;
-   if((before&0xffffu)==0x201&&((before>>16)&255u)<=1){C(!gh_game_mt_next_0030f348(&expected,&draw));jitter++;}
-   const int serial_failure=index==2&&(before&0xffffffu)==0x010201u&&!before_timer;
-   const int heat_failure=index==3&&(before&0xffffffu)==0x000201u;
+   const int warm=(before&0xffffu)==0x201&&((before>>16)&255u)<=1;
+   if(warm){C(!gh_game_mt_next_0030f348(&expected,&draw));jitter++;}
+   const int serial_failure=index==2&&cycles==0&&(before&0xffffffu)==0x010201u&&!before_timer;
+   const int heat_failure=index==3&&cycles==0&&(before&0xffffffu)==0x000201u;
    if(serial_failure)state->attack.serial++;
    if(heat_failure)init->heat[0x10]=1;
+   const unsigned created=sound.effects;
    gh_object_step_status e=gh_om_frame_move(&frame,&s->om_factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);calls++;
+   if(sound.effects!=created){C(sound.effects==created+1);for(unsigned n=0;n<2;n++){uint32_t v;C(!gh_game_mt_next_0030f348(&expected,&v));}}
    if(serial_failure||heat_failure){const uint32_t stop=serial_failure?0x1fd718:0x1fdd38;C(e!=GH_OBJSTEP_OK&&pc==stop&&!frame.complete&&!memcmp(&expected,&init->random,sizeof(expected)));
     const size_t paused_heap=gh_heap_used(heap);C(gh_om_frame_move(&frame,&s->om_factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)!=GH_OBJSTEP_OK&&pc==stop&&gh_heap_used(heap)==paused_heap&&!memcmp(&expected,&init->random,sizeof(expected)));
     if(serial_failure)state->attack.serial--;
     if(heat_failure)init->heat[0x10]=0;
     e=gh_om_frame_move(&frame,&s->om_factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
    }
-   if(e){if(pc!=0x306528)fprintf(stderr,"press%u tick%u status%d pc%x state%x phase%u special%u\n",index,tick,e,pc,u32(o->view.bytes+0x2f4),frame.phase,frame.special_phase);C(e==GH_OBJSTEP_UNSUPPORTED&&pc==0x306528&&!frame.complete);stopped=1;break;}
+   if(e&&r404_press_real_sound&&pc==0x2cba48&&state->direct_sound_active){
+    C((state->direct_sound.program==0xb6||state->direct_sound.program==0xb7)&&!frame.complete&&state->cycle_effect.complete);
+    const uint32_t phase=u32(o->view.bytes+0x2f4);const size_t paused_heap=gh_heap_used(heap);const unsigned effects=sound.effects;
+    uint8_t sub[GH_OM_SUB_BYTES];memcpy(sub,o->view.bytes+0x990,sizeof(sub));const uint16_t timer=(uint16_t)(o->view.bytes[0xaf0]|(unsigned)o->view.bytes[0xaf1]<<8);
+    sound.allow_real=0;C(gh_om_frame_move(&frame,&s->om_factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x2cba48&&!frame.complete&&sound.effects==effects&&u32(o->view.bytes+0x2f4)==phase&&gh_heap_used(heap)==paused_heap&&!memcmp(sub,o->view.bytes+0x990,sizeof(sub))&&!memcmp(&expected,&init->random,sizeof(expected))&&(uint16_t)(o->view.bytes[0xaf0]|(unsigned)o->view.bytes[0xaf1]<<8)==timer);
+    sound.allow_real=1;e=gh_om_frame_move(&frame,&s->om_factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc);
+    C(sound.effects==effects&&!memcmp(&expected,&init->random,sizeof(expected)));
+    /* Requests include the two deliberate original-provider retries. */
+    sound.programs[state->direct_sound.program-0xb5]-=2;
+   }
+   if(e){fprintf(stderr,"press%u tick%u status%d pc%x state%x phase%u special%u MT%d effects%u\n",index,tick,e,pc,u32(o->view.bytes+0x2f4),frame.phase,frame.special_phase,memcmp(&expected,&init->random,sizeof(expected)),sound.effects);
+    C(!r404_press_real_sound&&e==GH_OBJSTEP_UNSUPPORTED&&pc==0x2cba48&&!frame.complete&&state->cycle_effect.complete&&state->cycle_effect.count==2&&state->direct_sound.program==0xb6);
+    C(!memcmp(&expected,&init->random,sizeof(expected)));stopped=1;break;}
    C(frame.complete&&!memcmp(&expected,&init->random,sizeof(expected)));
+   if(sound.effects!=created){r404_press_children(&sound);for(unsigned n=0;n<2;n++){uint32_t v;C(!gh_game_mt_next_0030f348(&expected,&v));}C(!memcmp(&expected,&init->random,sizeof(expected)));}
    if(r404_press_voice_flush_hook)r404_press_voice_flush_hook();
-   if((before&0xffffu)==0x201&&((before>>16)&255u)<=1){
-    const gh_actor_part *part;C(!gh_actor_model_part_at(&state->common.model,2,&part));if(((before>>16)&255u)==0)memcpy(&home_y,o->view.bytes+0xb08,4);
+   if(warm){const gh_actor_part *part;C(!gh_actor_model_part_at(&state->common.model,2,&part));if(((before>>16)&255u)==0)memcpy(&home_y,o->view.bytes+0xb08,4);
     float expected_y=home_y;
     if(before_timer||((before>>16)&255u)==0){const uint32_t noise=gh_frame_jitter_bits_0031d020_word(draw);float value;memcpy(&value,&noise,4);volatile float term=value*.05f;volatile float y=home_y+term;expected_y=y;}
     C(!memcmp(part->alias_d0+4,&expected_y,4));
    }
+   const uint32_t after=u32(o->view.bytes+0x2f4);
+   if((before&0xffffffu)==0x050201u){cycles++;C(o->view.bytes[0xaf3]==0&&o->view.bytes[0x2f5]==(index<2?0:1)&&o->view.bytes[0x2f6]==0&&sound.effects==prior_effects+cycles&&sound.programs[1]==prior_b6+cycles&&sound.programs[2]==prior_b7+cycles);}
    C(!gh_om_frame_next_call(&frame));
+   if(cycles==2){C(jitter==62&&after==((index<2)?1u:0x101u));break;}
   }
-  C(stopped&&jitter==31&&u32(o->view.bytes+0x2f4)==0x20201&&o->view.bytes[0xaf3]==1&&o->view.bytes[0x990]==7&&state->press_motion.stage==2&&!state->press_output.moving&&gh_om31f_cycle_effect_request(&state->common.model,&state->cycle_effect)&&!state->cycle_effect.complete);
-  C(!memcmp(&expected,&init->random,sizeof(expected)));const size_t used=gh_heap_used(heap);uint8_t frozen[GH_OM_SUB_BYTES];memcpy(frozen,o->view.bytes+0x990,sizeof(frozen));
-  for(unsigned retry=0;retry<3;retry++)C(gh_om_frame_move(&frame,&s->om_factory,&q,work,GH_STATIC_BINARY32_REFERENCE,&pc)==GH_OBJSTEP_UNSUPPORTED&&pc==0x306528&&!frame.complete&&!memcmp(frozen,o->view.bytes+0x990,sizeof(frozen))&&!memcmp(&expected,&init->random,sizeof(expected))&&gh_heap_used(heap)==used);
-  C(gh_om_frame_next_call(&frame)==GH_OBJSTEP_CALLEE);impacts++;printf("actual press%u reaches177:1 after%u calls with%u exactjitter/noSubMT\n",index,calls,jitter);
+  C((r404_press_real_sound&&cycles==2)||(!r404_press_real_sound&&stopped&&jitter==31));
+  C(!memcmp(&expected,&init->random,sizeof(expected)));impacts++;printf("actual press%u completecycles%u calls%u exactjitter%u / FX2MTpercycle / Sub0MT\n",index,cycles,calls,jitter);
+
  }
  C(impacts==(r404_press_real_sound?5u:3u));
  if(r404_press_voice_close_hook)r404_press_voice_close_hook();binding->player=NULL;free(player_bytes);s->title_player.view=(gh_title_player_view){0};
@@ -158,10 +223,10 @@ static void check(gh_disc*disc,const uint8_t*elf,size_t elf_size,uint32_t flags)
  C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));gh_game_objects_destroy(local);gh_game_objects_destroy(global);
  C(!gh_game_room_pools_release(&s->pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));gh_stage_textures_destroy(textures);free(light);
  C(hash(raw,rn)==rh&&!memcmp(&cleanup_mt,&init->random,sizeof(cleanup_mt)));free(init);for(unsigned i=0;i<5;i++)free(files[i]);free(raw);gh_effect_create_forget_on_owner_destroy(effects);free(effects);free(esp);free(emitters);free(core);free(s);
- printf("PASS R404 press prefix flags%08x: real23OMS Init, B5 original-provider boundary,31jitter/press,linearSub zeroMT,late retries,177:1 frontier,hostcleanup heap0\n",flags);
+ printf("PASS R404 press cycle flags%08x: real23OMS Init, B5 original-provider boundary,31jitter/press,linearSub zeroMT,late retries,177:1 real2rows / B6 B7 / two fullcycles,hostcleanup heap0\n",flags);
 }
-int main(int argc,char**argv){C(argc==3);
+int main(int argc,char**argv){C(argc==3||(argc==4&&!strcmp(argv[3],"--no-voice")));
 #ifdef GH_TEST_R404_PCM_TRANSPORT
- r404_press_configure_real_voice();
+ if(argc==3)r404_press_configure_real_voice();
 #endif
 gh_disc*d;C(!gh_disc_open(argv[1],&d));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);check(d,elf,(size_t)n,0);free(elf);gh_disc_close(d);return 0;}

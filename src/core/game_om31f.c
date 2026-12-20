@@ -50,7 +50,12 @@ int gh_om31f_direct_sound_request(const gh_actor_model *m,const gh_motion_sound_
     r->bank!=2||r->argument7||r->argument8||r->sequence_owner)return 0;
  const uint8_t *p=o->view.bytes;
  /* First invocation of original1947C8, before its B20 handle write. */
- return s->direct_sound_site==0x194994&&r->program==0xb5&&rd(p+0x2f4)==1&&!rd(p+0xb20);
+ if(s->direct_sound_site==0x194994&&r->program==0xb5)return rd(p+0x2f4)==1&&!rd(p+0xb20);
+ if(s->direct_sound_site==0x194f58&&r->program==0xb6)return rd(p+0x2f4)==0x00020201u&&
+  s->cycle_effect.complete&&s->cycle_effect.count==2&&gh_om31f_cycle_effect_request(m,&s->cycle_effect);
+ if(s->direct_sound_site==0x194fe4&&r->program==0xb7)return rd(p+0x2f4)==0x00030201u&&hh(p+0xaf0)==0xffff&&
+  p[0xaf3]==1&&p[0x990]==0&&p[0x991]==1&&rd(p+0x9c0)==0x41f00000u&&s->cycle_effect.complete;
+ return 0;
 }
 int gh_om31f_cycle_effect_request(const gh_actor_model *m,const gh_effect_create_call *c)
 {

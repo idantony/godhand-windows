@@ -62,7 +62,13 @@ static void check_r404_31f(gh_disc *disc,const uint8_t *elf,size_t elf_size)
    C(gh_om_frame_move(&denied,&factory,&bad,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)!=GH_OBJSTEP_OK&&!denied.bound);if(neg==0)o->resource.source.generation--;if(neg==1)o->view.bytes[0x214]^=1;if(neg==2)m->native_identity=m;if(neg==3)o->view.bytes[0x2fe]^=1;}
   gh_om_frame_state frame={0};C(!gh_om_frame_bind_runtime(&frame,&runtime)&&!gh_om_frame_bind_environment(&frame,&env));
   for(unsigned tick=0;tick<3;++tick){if(tick)C(!gh_om_frame_next_call(&frame));gh_object_step_status status=gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier);if(status)fprintf(stderr,"31F Move%u/%u status%d pc%X phase%u\n",i,tick,status,frontier,frame.phase);C(!status&&frame.complete&&!memcmp(&init_expected,&hitstate->random,sizeof(init_expected)));}
-  o->view.bytes[0x2f4]=1;C(!gh_om_frame_next_call(&frame)&&gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1946e0&&!frame.complete);o->view.bytes[0x2f4]=0;
+  /* State 1 now runs horizontal motion, a hold and the press. Reject
+   * the first unassigned selector before movement or an MT draw. */
+  const uint32_t saved=w(o->view.bytes+0x2f4);
+  o->view.bytes[0x2f4]=1;o->view.bytes[0x2f5]=3;
+  C(!gh_om_frame_next_call(&frame)&&gh_om_frame_move(&frame,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x1946e0&&!frame.complete);
+  C(!memcmp(&init_expected,&hitstate->random,sizeof(init_expected)));
+  memcpy(o->view.bytes+0x2f4,&saved,4);
  }
  /* A matching packet from a fresh invocation is not the retained Init producer. */
  gh_effect_create_call forged={0};gh_om_object*first=factory.objects;const gh_effect_create_request rq={1,1,&first->view,1,-1};C(!gh_effect_create_begin(&forged,&rq));gh_effect_create_bindings forged_fx=fx;forged_fx.model=&first->initialization->model;const uint32_t mask=w(emitters+0x26000);C(gh_game_effect_create_00306528(&forged,&forged_fx)==GH_EFFECT_UNSUPPORTED&&forged.frontier==0x303a30&&w(emitters+0x26000)==mask&&!memcmp(&init_expected,&hitstate->random,sizeof(init_expected)));

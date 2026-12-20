@@ -970,6 +970,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-enemy-r200-alias", "tests/core/test_game_enemy_r200_alias.c", "iso"),
         ("game-r102-hold-voice", "tests/core/test_game_r102_hold_voice.c", "iso"),
         ("game-registered-seq-sound", "tests/core/test_game_registered_seq_sound.c", "iso"),
+        ("game-r302-attack-voice", "tests/core/test_game_r302_attack_voice.c", "iso"),
         ("game-registered-seq-a0", "tests/core/test_game_registered_seq_a0.c", "iso"),
         ("game-registered-seq-turn", "tests/core/test_game_registered_seq_turn.c", "iso"),
         ("game-registered-seq-core-attack", "tests/core/test_game_registered_seq_core_attack.c", "iso"),
@@ -1247,7 +1248,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
     recording_transport_tests = {
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
         "game-enemy-state71-sound", "game-enemy-6b-sound", "se-adx-sequence",
-        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice", "game-registered-seq-sound", "game-registered-seq-aa", "game-registered-seq-turn", "game-registered-seq-a0", "game-registered-seq-core-attack",
+        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice", "game-r302-attack-voice", "game-registered-seq-sound", "game-registered-seq-aa", "game-registered-seq-turn", "game-registered-seq-a0", "game-registered-seq-core-attack",
     }
     recording_voice_object = output / "se_voice_recording_transport.o"
     recording_a0_voice_object = output / "se_voice_recording_a0_boundary.o"
@@ -1468,7 +1469,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
 
     def compile_extra_test(test):
         name, source, _ = test
-        if name in ("se-adx-sequence", "game-enemy-6b-sound"):
+        if name in ("se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice"):
             transport = [recording_sequence_voice_object]
         elif name == "game-registered-seq-core-attack":
             transport = [recording_core_attack_voice_object]
@@ -1570,7 +1571,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             functions = ("play", "active", "stop", "voice_gain", "voice_pitch_ratio")
             symbols = ["-Dgh_audio_output_" + name + "=__wrap_gh_audio_output_" + name
                        for name in functions]
-            if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:
+            if recorded - {"game-r302-attack-voice", "se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:
                 compile_object("compile-se-voice-recording-transport",
                                "src/core/se_voice.c", recording_voice_object, symbols)
             if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack")):
@@ -1583,7 +1584,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                         compile_object("compile-se-voice-" + test_name + "-data-boundary", "src/core/se_voice.c",
                                        target_object,
                                        [*symbols, *stereo, *("-D" + name + "=__wrap_" + name for name in boundary_symbols)])
-            if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound")):
+            if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice")):
                 compile_object("compile-se-voice-recording-sequence", "src/core/se_voice.c",
                                recording_sequence_voice_object,
                                [*symbols,
@@ -1621,14 +1622,14 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             artifacts.add(native_archive)
         artifacts.update(command[0] for _, command in focused_commands)
         artifacts.update(Path(entry["path"]) for entry in manifest["response_files"])
-        if recorded - {"se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:
+        if recorded - {"game-r302-attack-voice", "se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:
             artifacts.add(recording_voice_object)
         if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack")):
             if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn")):
                 artifacts.add(recording_a0_voice_object)
             if "game-registered-seq-core-attack" in recorded:
                 artifacts.add(recording_core_attack_voice_object)
-        if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound")):
+        if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice")):
             artifacts.add(recording_sequence_voice_object)
         private_tail(deferred,extra_test_command,artifacts)
         finish_build("focused-passed", artifacts)
