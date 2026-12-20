@@ -1,4 +1,5 @@
 #include "game_actor_attached_sound.h"
+#include "game_scene_meshes.h"
 #include "game_om_item_benefit.h"
 #include "enemy_se_banks.h"
 #include <string.h>
@@ -55,6 +56,11 @@ gh_actor_motion_status gh_actor_attached_sound_motion(void *opaque,const gh_moti
     if(actual_bank==-1)return GH_ACTOR_MOTION_OK;
     bank=(int16_t)actual_bank;
  }else if(bank==1){*f=s->frontier=0x2cb3a8;return GH_ACTOR_MOTION_UNSUPPORTED;}int32_t part=-1;if(r->part){unsigned i;for(i=0;i<r->model->part_count;i++)if(r->part==r->model->parts+i){part=(int32_t)i;break;}if(i==r->model->part_count)return GH_ACTOR_MOTION_ARGUMENT;}int32_t delay;memcpy(&delay,&r->argument8,4);gh_voice_status e=gh_se_voice_request_attached_sequence_resolved(s->b.voices,s,r,r->model,part,bank,r->program,r->argument7,delay,probe,s,random_word,s,handle,r,s->b.control->enemy_se_banks);s->detail=(int)e;s->frontier=gh_se_voice_frontier(s->b.voices);if(e){*f=s->frontier?s->frontier:0x2cba48;return e==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:e==GH_VOICE_ARGUMENT||e==GH_VOICE_BOUNDS?GH_ACTOR_MOTION_ARGUMENT:GH_ACTOR_MOTION_CALLEE;}return GH_ACTOR_MOTION_OK;}
+gh_actor_motion_status gh_actor_attached_sound_r407_shutter(void*opaque,const struct gh_scene_meshes*meshes,uint32_t mesh,const void*key,uint32_t*handle,uint32_t*pc){
+ gh_actor_attached_sound*s=opaque;if(!s||!s->bound||!meshes||meshes->work!=s->b.work||meshes->tables!=s->scene_tables||!handle||!pc)return GH_ACTOR_MOTION_ARGUMENT;
+ gh_voice_status e=gh_se_voice_request_r407_shutter_002cba48(s->b.voices,s,key,meshes,mesh,probe,s,random_word,s,handle);s->detail=e;s->frontier=gh_se_voice_frontier(s->b.voices);*pc=s->frontier;
+ return !e?GH_ACTOR_MOTION_OK:e==GH_VOICE_UNSUPPORTED?GH_ACTOR_MOTION_UNSUPPORTED:GH_ACTOR_MOTION_CALLEE;
+}
 gh_voice_status gh_actor_attached_sound_abort(gh_actor_attached_sound*s){if(!s)return GH_VOICE_ARGUMENT;if(!s->bound)return GH_VOICE_OK;gh_voice_status e=gh_se_voice_abort_attached_owner(s->b.voices,s);if(e){s->frontier=gh_se_voice_frontier(s->b.voices);return e;}s->bound=0;s->frontier=0;s->scene_tables=NULL;return GH_VOICE_OK;}
 gh_voice_status gh_actor_attached_sound_cancel_request(gh_actor_attached_sound *s,const gh_motion_sound_request *request)
 {

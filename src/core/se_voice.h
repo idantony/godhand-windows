@@ -34,6 +34,10 @@ typedef struct {uint32_t system_flags_5e4,game_flags_5d8,gain64_bits;int32_t deb
  uint32_t gain68_bits;uint8_t gain68_known;} gh_se_attached_environment;
 typedef gh_voice_status (*gh_se_attached_probe)(void *,const float position[4],int check_seh,gh_se_attached_environment *,uint32_t *frontier);
 typedef gh_voice_status (*gh_se_attached_random)(void *,uint32_t *word,uint32_t *frontier);
+struct gh_scene_meshes;
+/* Registered R407 REL364 scroll-root direct SeCall; no skeletal model cast. */
+gh_voice_status gh_se_voice_request_r407_shutter_002cba48(gh_se_voice_engine *,const void *owner,const void *key,const struct gh_scene_meshes *,uint32_t,gh_se_attached_probe,void *,gh_se_attached_random,void *,uint32_t *);
+gh_voice_status gh_se_voice_detach_scroll_002ce488(gh_se_voice_engine *,const struct gh_scene_meshes *,uint32_t);
 typedef enum gh_se_dsp_policy {GH_SE_DSP_NATIVE_LINEAR_REFERENCE=1} gh_se_dsp_policy;
 typedef struct gh_se_mix {uint16_t se_level_q8;uint8_t output_mode;uint32_t system_flags;gh_se_dsp_policy dsp_policy;} gh_se_mix;
 /* Scalar mixer portion of actual boot settings2C9E78→375630: stereo and

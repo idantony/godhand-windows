@@ -4,6 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#include "game_scene_meshes.h"
 #define GH_OM_SUB_BYTES 0x158u
 typedef struct {float value[2][3];uint8_t relative[2],count,moving;} gh_om_sub_output;
 typedef struct {
@@ -11,6 +12,13 @@ typedef struct {
  uint8_t *position,*angles,*record;size_t record_bytes;int32_t part_index;
  uint32_t count,offset_bits[3],ramp_bits[2];float initial[3];uint8_t stage;
 } gh_om_sub_binding;
+typedef struct {
+ const gh_scene_meshes *meshes;const uint8_t *root_identity,*scp_identity;uint32_t handle;
+ uint8_t *record;size_t record_bytes;unsigned count;uint32_t offset_bits[3],ramp_bits[2];
+ gh_om_sub_output output;uint8_t stage,pending,applied;
+} gh_om_sub_scroll_binding;
+gh_actor_motion_status gh_om_sub_scroll_init_position_001c6898(gh_om_sub_scroll_binding *,uint8_t *,size_t,const gh_scene_meshes *,uint32_t,unsigned,const float[3],float,float,uint32_t *);
+gh_actor_motion_status gh_om_sub_scroll_move_001c3f38(gh_om_sub_scroll_binding *,float,gh_game_mt *,int *,uint32_t *);
 /* Part>=0 selects its original D0 alias; -1 selects the model's F0 alias.
  * Host ownership is retained semantically, never stored as guest pointers.
  * Nonzero guest mount words remain unsupported; R105 retains its typed mount adapter. */

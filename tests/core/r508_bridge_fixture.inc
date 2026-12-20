@@ -1,3 +1,4 @@
+#include "game_ol1b.h"
 static void check_r508_bridge(gh_disc *disc,const uint8_t *elf,size_t elf_size)
 {
  const unsigned room_id=0x508,kind=0x41b,expected=2;
@@ -63,6 +64,18 @@ static void check_r508_bridge(gh_disc *disc,const uint8_t *elf,size_t elf_size)
   /* Damage-dependent wobble remains an honest original sound boundary. */
   const uint16_t timer=6;memcpy(o->view.bytes+0x606,&timer,2);gh_om_frame_state denied={0};C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cb8a0&&o->view.bytes[0x606]==5&&denied.special_phase==2&&!memcmp(&before,&hitstate->random,sizeof(before)));
   C(gh_om_frame_move(&denied,&factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&frontier)==GH_OBJSTEP_UNSUPPORTED&&frontier==0x2cb8a0&&o->view.bytes[0x606]==5&&denied.special_phase==2&&!memcmp(&before,&hitstate->random,sizeof(before)));memset(o->view.bytes+0x606,0,2);
+ }
+ /* R508 loaded after a checkpoint with the drawbridge already down. */
+ for(unsigned i=0;i<count;i++){
+  gh_om_object *o=factory.objects+i;
+  C(!gh_ol1b_close_fix_0017b718(o,&frontier)&&!frontier);
+  C(!o->view.bytes[0x600]&&!o->view.bytes[0x601]&&!w(o->view.bytes+0x2f4));
+  for(unsigned j=0;j<=2;j+=2){
+   const gh_actor_part *leaf;
+   C(!gh_actor_model_part_at(&o->initialization->model,j,&leaf));
+   C(w(leaf->bytes+0x100)==0x3fb2b8c2&&!w(leaf->bytes+0x104)&&!w(leaf->bytes+0x108));
+  }
+  C(!gh_ol1b_close_fix_0017b718(o,&frontier)&&!frontier);
  }
  gh_collision_scroll_mutation scroll={0};gh_om300_retire_bindings rb={.factory=&factory,.tables=&tables,.scroll=&scroll,.solids=&solids};
  for(unsigned i=0;i<count;i++){gh_om_object*o=factory.objects+i;const uint32_t flags=w(o->view.bytes+0x250)|0xa0000002u;memcpy(o->view.bytes+0x250,&flags,4);const uint16_t timer=7;memcpy(o->view.bytes+0x604,&timer,2);gh_om300_full_retirement retired={0};gh_room_pool_status e=gh_om_retire_0030f8b0(&retired,&rb,o->handle);if(e)fprintf(stderr,"OL1B retire%d pc%X prefix%u full%u\n",e,retired.frontier,retired.prefix.stage,retired.stage);C(!e&&retired.stage==5&&!o->view.bytes&&!o->registered&&!o->acquired);}

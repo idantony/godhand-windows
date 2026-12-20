@@ -15,6 +15,8 @@ gh_voice_status gh_actor_attached_sound_bind(gh_actor_attached_sound *,const gh_
 /* Directrealprovider for motion.bindings.sound. Completes EEvoice construction
  * andownedPCM pendingqueue, actualoutput startsat ordinarySEupdate. */
 gh_actor_motion_status gh_actor_attached_sound_motion(void *,const gh_motion_sound_request *,uint32_t *original_handle,uint32_t *frontier);
+struct gh_scene_meshes;
+gh_actor_motion_status gh_actor_attached_sound_r407_shutter(void *,const struct gh_scene_meshes *,uint32_t,const void *,uint32_t *,uint32_t *);
 /* Hostshutdown/cancel only; call BEFORE anymodel/resource/pools release.
  * Stopsownednativevoices/cancelsreservations, notanoriginalroomcleanupack. */
 gh_voice_status gh_actor_attached_sound_abort(gh_actor_attached_sound *);

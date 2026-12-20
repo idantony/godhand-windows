@@ -64,3 +64,23 @@ gh_scene_placement_status gh_ol1b_target_position_0017b568(gh_om303_state*s,floa
  uint8_t*p=s->common.object->view.bytes;memcpy(p+0x8d0,s->common.model.root.alias_f0,12);
  float y;memcpy(&y,p+0x8d4,4);volatile float raised=y+4.1f;memcpy(p+0x8d4,(const void*)&raised,4);memcpy(out,p+0x8d0,12);*pc=0;return GH_PLACE_OK;
 }
+
+gh_scene_placement_status gh_ol1b_close_fix_0017b718(gh_om_object *o,uint32_t *pc)
+{
+ if(!o||!pc||!o->registered||o->runtime_created||o->source.type!=0x41b||
+    !o->view.bytes||o->view.size!=0x8e0||!o->initialization||
+    gh_om_registered_model_owner(&o->initialization->model,NULL)!=o)return GH_PLACE_ARGUMENT;
+ *pc=0;
+ uint8_t *p=o->view.bytes;
+ if(p[0x601]!=1)return GH_PLACE_OK;
+ const gh_actor_model *model=&o->initialization->model;
+ for(unsigned i=0;i<=2&&i<model->part_count;i+=2){
+  const gh_actor_part *part;
+  if(gh_actor_model_part_at(model,i,&part)){*pc=0x14bfe0;return GH_PLACE_BOUNDS;}
+  put(part->bytes+0x100,0x3fb2b8c2u);
+  put(part->bytes+0x104,0);put(part->bytes+0x108,0);
+ }
+ p[0x600]=p[0x601]=0;
+ put(p+0x2f4,0);
+ return GH_PLACE_OK;
+}

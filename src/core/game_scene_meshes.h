@@ -2,6 +2,7 @@
 #define GH_GAME_SCENE_MESHES_H
 #include "game_scene_tables.h"
 #include "game_room_pools.h"
+#include "game_title_player.h"
 #include "game_world_light.h"
 #include "../assets/model.h"
 #ifdef __cplusplus
@@ -38,7 +39,7 @@ typedef struct {
 } gh_scene_mesh_object;
 typedef struct {const gh_stage_textures *textures;const gh_game_world_light *light;
  const void *elf;size_t elf_bytes;} gh_scene_mesh_construction_bindings;
-typedef struct {
+typedef struct gh_scene_meshes {
  gh_room_pools *pools;gh_heap *heap;gh_game_scene_tables *tables;gh_boot_work *work;
  gh_bundle scp;gh_scene_mesh_descriptor *descriptors;size_t count;
  gh_scene_mesh_object first;uint32_t frontier;int detail;uint8_t prepared;
@@ -83,6 +84,9 @@ gh_scene_mesh_status gh_scene_meshes_construct_0031d1b0(gh_scene_meshes *,gh_gam
  * consuming them. Caller FEnv is restored. */
 gh_scene_mesh_status gh_scene_meshes_finish_first_reference(gh_scene_meshes *,
  const gh_stage_textures *,const gh_game_world_light *,const void *elf,size_t);
+/* Registered type0 cObj root, using its real +30/+B0 native aliases. */
+gh_scene_mesh_status gh_scene_meshes_registered_root(const gh_scene_meshes *,uint32_t,const gh_scene_mesh_object **,gh_title_player_view *);
+gh_scene_mesh_status gh_scene_meshes_root_refresh_00149eb8(const gh_scene_meshes *,uint32_t,uint32_t *);
 /* Releases only the native-owned prefix above. No unknown original virtual
  * destructor is claimed. Full initialized actor teardown remains separate. */
 gh_scene_mesh_status gh_scene_meshes_release_prefix(gh_scene_meshes *);

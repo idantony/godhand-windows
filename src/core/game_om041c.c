@@ -22,10 +22,11 @@ static float divide(float a,float b){volatile float v=a/b;return v;}
 static void vf0(uint8_t *p){memset(p,0,12);put(p+12,0x3f800000);}
 static uint8_t *point(uint8_t *root,unsigned i){return root+0x600+i*POINT_BYTES;}
 static int is_flag_40c(const gh_om041c_state*s){return s->common.object&&s->common.object->source.type==0x40c;}
-static unsigned point_count(const gh_om041c_state*s){return is_flag_40c(s)?35:POINT_COUNT;}
-static unsigned grid_width(const gh_om041c_state*s){return is_flag_40c(s)?5:3;}
-static unsigned spring_count(const gh_om041c_state*s){return is_flag_40c(s)?106:s->common.object->source.type==0x357?38:SPRING_COUNT;}
-static uint8_t *spring(const gh_om041c_state*s,uint8_t *root,unsigned i){return root+(is_flag_40c(s)?0x10f0:0xab0)+i*SPRING_BYTES;}
+static int is_laundry_430(const gh_om041c_state*s){return s->common.object&&s->common.object->source.type==0x430;}
+static unsigned point_count(const gh_om041c_state*s){return is_laundry_430(s)?14:is_flag_40c(s)?35:POINT_COUNT;}
+static unsigned grid_width(const gh_om041c_state*s){return is_laundry_430(s)?7:is_flag_40c(s)?5:3;}
+static unsigned spring_count(const gh_om041c_state*s){return is_laundry_430(s)?7:is_flag_40c(s)?106:s->common.object->source.type==0x357?38:SPRING_COUNT;}
+static uint8_t *spring(const gh_om041c_state*s,uint8_t *root,unsigned i){return root+(is_laundry_430(s)?0xa60:is_flag_40c(s)?0x10f0:0xab0)+i*SPRING_BYTES;}
 
 static gh_scene_placement_status fail(gh_om041c_state *s,uint32_t pc,gh_scene_placement_status status)
 {
@@ -95,13 +96,13 @@ static int is_r101_canopy(const gh_om041c_state *s)
 static gh_scene_placement_status bind_tables(gh_om041c_state *s,const gh_om_initializer_bindings *b)
 {
     const int canopy=is_r101_canopy(s);
-    const unsigned springs_count=spring_count(s),points_count=point_count(s),width=grid_width(s),height=is_flag_40c(s)?7:5;
-    const unsigned columns=is_flag_40c(s)?5:2;
-    const uint8_t *part_bases=elf_span(b->elf,b->elf_bytes,is_flag_40c(s)?0x4209e8:canopy?0x427948:0x421ad0,columns);
-    const uint8_t *points=elf_span(b->elf,b->elf_bytes,is_flag_40c(s)?0x4209f8:canopy?0x427958:0x421ae0,4*points_count);
-    const uint8_t *springs=elf_span(b->elf,b->elf_bytes,is_flag_40c(s)?0x420a88:canopy?0x427998:0x421b20,5*springs_count);
+    const unsigned springs_count=spring_count(s),points_count=point_count(s),width=grid_width(s),height=is_laundry_430(s)?2:is_flag_40c(s)?7:5;
+    const unsigned columns=is_laundry_430(s)?7:is_flag_40c(s)?5:2;
+    const uint8_t *part_bases=elf_span(b->elf,b->elf_bytes,is_laundry_430(s)?0x422a10:is_flag_40c(s)?0x4209e8:canopy?0x427948:0x421ad0,columns);
+    const uint8_t *points=elf_span(b->elf,b->elf_bytes,is_laundry_430(s)?0x422a20:is_flag_40c(s)?0x4209f8:canopy?0x427958:0x421ae0,4*points_count);
+    const uint8_t *springs=elf_span(b->elf,b->elf_bytes,is_laundry_430(s)?0x422a58:is_flag_40c(s)?0x420a88:canopy?0x427998:0x421b20,5*springs_count);
     const uint8_t *coefficients=elf_span(b->elf,b->elf_bytes,0x3c238c,24);
-    const uint8_t *reset=elf_span(b->elf,b->elf_bytes,is_flag_40c(s)?0x3bda00:0x3bda50,1);
+    const uint8_t *reset=elf_span(b->elf,b->elf_bytes,is_laundry_430(s)?0x3bdb30:is_flag_40c(s)?0x3bda00:0x3bda50,1);
     if(!part_bases||!points||!springs||!coefficients||!reset)return fail(s,0x2ad2b8,GH_PLACE_BOUNDS);
     if(word(coefficients)!=3||*reset)return fail(s,0x2ad590,GH_PLACE_UNSUPPORTED);
     uint64_t seen=0;
@@ -136,7 +137,7 @@ static void reset_cloth(gh_om041c_state *s,uint8_t *root)
 {
     const int canopy=is_r101_canopy(s);
     const unsigned springs_count=spring_count(s),points_count=point_count(s),width=grid_width(s);
-    const float total_per_weight=divide(5.0f,is_flag_40c(s)?212.0f:canopy?76.0f:62.0f);
+    const float total_per_weight=divide(5.0f,is_laundry_430(s)?14.0f:is_flag_40c(s)?212.0f:canopy?76.0f:62.0f);
     for(unsigned i=0;i<points_count;i++){
         const uint8_t *p=s->point_setup+4*i;
         uint8_t *out=point(root,width*p[1]+p[0]);
@@ -251,6 +252,7 @@ gh_scene_placement_status gh_om041c_initialize_0017b940(gh_om041c_state *s,gh_om
 
 gh_scene_placement_status gh_om041c_set_position_0017c3a0(gh_om041c_state *s,const void *position)
 {
+    if(s&&is_laundry_430(s))return gh_ol30_set_position_00183240(s,position);
     if(s&&is_flag_40c(s))return gh_om40c_set_position_00171a08(s,position);
     if(!s||!s->initialized||!position)return GH_PLACE_ARGUMENT;
     s->frontier=0;
@@ -262,6 +264,7 @@ gh_scene_placement_status gh_om041c_set_position_0017c3a0(gh_om041c_state *s,con
 
 gh_scene_placement_status gh_om041c_set_euler_0017c408(gh_om041c_state *s,const void *angle)
 {
+    if(s&&is_laundry_430(s))return gh_ol30_set_euler_001832a8(s,angle);
     if(s&&is_flag_40c(s))return gh_om40c_set_euler_00171a70(s,angle);
     if(!s||!s->initialized||!angle)return GH_PLACE_ARGUMENT;
     s->frontier=0;
@@ -646,6 +649,109 @@ gh_scene_placement_status gh_om40c_move_001712c8(gh_om041c_state*s,const gh_moti
  *phase=2;return GH_PLACE_OK;
 }
 
+
+
+/* Actual317B90->182888/182958 and182FF8: seven independent two-part
+ * hanging chains. Reuse the original2AD2B8/2AD590 numeric cloth solver;
+ * layout, masses, spring list and part map come from this class's ELF data. */
+gh_scene_placement_status gh_ol30_construct_00182888(void*memory,size_t bytes,gh_title_player_view*out)
+{
+ if(!memory||!out)return GH_PLACE_ARGUMENT;if(bytes<GH_OL30_BYTES)return GH_PLACE_BOUNDS;
+ gh_scene_placement_status e=gh_om_base_construct_001b6e90(memory,bytes,out);if(e)return e;
+ uint8_t*p=memory,*cloth=p+0xb10;put(p+0x214,0x422a80);out->original_vtable214=0x422a80;
+ for(unsigned i=0;i<14;i++)for(unsigned v=0;v<4;v++)vf0(point(p,i)+16*v);
+ put(cloth,6);put(cloth+4,1);put(cloth+8,7);memset(cloth+12,0,12);
+ for(unsigned i=0;i<128;i++)vf0(cloth+0x30+i*0x20);return GH_PLACE_OK;
+}
+static const uint8_t*laundry_parent(const gh_actor_model*m,const gh_actor_part*p)
+{
+ if(p->parent_is_model)return m->root.bytes;
+ return p->parent>=0&&(unsigned)p->parent<m->part_count?m->parts[p->parent].bytes:NULL;
+}
+static gh_scene_placement_status laundry_pose_00182ff8(gh_om041c_state*s)
+{
+ gh_actor_model*m=&s->common.model;uint8_t*p=m->root.bytes;uint32_t pc=0;
+ if(!m->ready||m->part_count!=15||m->external_parts||m->external_owner)return fail(s,0x182ff8,GH_PLACE_ARGUMENT);
+ fenv_t saved;if(feholdexcept(&saved))return fail(s,0x182ff8,GH_PLACE_UNSUPPORTED);
+ if(fesetround(FE_TONEAREST)){(void)fesetenv(&saved);return fail(s,0x182ff8,GH_PLACE_UNSUPPORTED);}
+ pc=root_world(m,GH_STATIC_BINARY32_REFERENCE);
+ for(unsigned row=0;!pc&&row<2;row++)for(unsigned col=0;!pc&&col<7;col++){
+  const unsigned index=s->part_bases[col]+row;gh_actor_part*part=m->parts+index;
+  if(gh_actor_part_rebuild_00150138(m,index,GH_STATIC_BINARY32_REFERENCE,&pc)){if(!pc)pc=0x150138;break;}
+  const uint8_t*parent=laundry_parent(m,part);
+  if(!parent||gh_actor_part_world_001501d0(part,parent,word(p+0x250),GH_STATIC_BINARY32_REFERENCE,&pc)){if(!pc)pc=0x1501d0;break;}
+  memcpy(point(p,7*row+col),part->bytes+0xb0,12);
+ }
+ if(!pc)reset_cloth(s,p);if(fesetenv(&saved)&&!pc)pc=0x182ff8;
+ return pc?fail(s,pc,GH_PLACE_UNSUPPORTED):GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol30_initialize_00182958(gh_om041c_state*s,gh_om_object*o,const gh_om_initializer_bindings*b,int*out)
+{
+ if(!s||!o||o->runtime_created||o->source.type!=0x430||o->view.size!=GH_OL30_BYTES||!b||!out)return GH_PLACE_ARGUMENT;
+ *out=0;s->frontier=0;int complete=0;gh_scene_placement_status e=gh_om_common_initialize_001b6fb8(&s->common,o,b,&complete);
+ if(e||!complete)return fail(s,s->common.frontier?s->common.frontier:0x1b6fb8,e?e:GH_PLACE_UNSUPPORTED);
+ if(!s->initialized){
+  e=bind_tables(s,b);if(e)return e;
+  if(s->common.model.part_count!=15)return fail(s,0x182958,GH_PLACE_UNSUPPORTED);
+  for(unsigned col=0;col<7;col++){
+   if(s->part_bases[col]!=1+2*col)return fail(s,0x182958,GH_PLACE_UNSUPPORTED);
+   for(unsigned row=0;row<2;row++){const gh_actor_part*part=s->common.model.parts+1+2*col+row;
+    if(!part->bytes||!part->alias_d0||!laundry_parent(&s->common.model,part)||
+       (row&&(part->parent_is_model||part->parent!=(int)(1+2*col))))return fail(s,0x182958,GH_PLACE_UNSUPPORTED);}
+  }
+  e=laundry_pose_00182ff8(s);if(e)return e;
+  for(unsigned col=0;col<7;col++){uint8_t*part=s->common.model.parts[s->part_bases[col]].bytes;put(part+0x154,word(part+0x154)|0x18u);}
+  s->initialized=1;
+ }
+ *out=1;return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_ol30_set_position_00183240(gh_om041c_state*s,const void*position)
+{
+ if(!s||!s->initialized||!is_laundry_430(s)||!position)return GH_PLACE_ARGUMENT;
+ uint8_t*p=s->common.model.root.bytes;memmove(p+0x490,position,12);memmove(s->common.model.root.alias_f0,p+0x490,12);return laundry_pose_00182ff8(s);
+}
+gh_scene_placement_status gh_ol30_set_euler_001832a8(gh_om041c_state*s,const void*angles)
+{
+ if(!s||!s->initialized||!is_laundry_430(s)||!angles)return GH_PLACE_ARGUMENT;
+ memmove(s->common.model.root.bytes+0x100,angles,12);return laundry_pose_00182ff8(s);
+}
+gh_scene_placement_status gh_ol30_move_00182ae0(gh_om041c_state*s,const gh_motion_ik_globals*globals,uint8_t*phase)
+{
+ if(!s||!s->initialized||!is_laundry_430(s)||!phase||*phase>2)return GH_PLACE_ARGUMENT;s->frontier=0;
+ if(*phase==2)return GH_PLACE_OK;if(!globals||!globals->initialized)return fail(s,0x15a190,GH_PLACE_UNSUPPORTED);
+ gh_actor_model*m=&s->common.model;uint8_t*p=m->root.bytes;uint32_t pc=0;const gh_static_transform_policy policy=GH_STATIC_BINARY32_REFERENCE;
+ if(m->part_count!=15||!m->parts_ready||m->external_parts||m->external_owner)return fail(s,0x182ae0,GH_PLACE_ARGUMENT);
+ for(unsigned col=0;col<7;col++){
+  if(s->part_bases[col]!=1+2*col)return fail(s,0x182ae0,GH_PLACE_ARGUMENT);
+  for(unsigned row=0;row<2;row++){const gh_actor_part*part=m->parts+1+2*col+row;
+   if(!part->bytes||!part->alias_d0||!laundry_parent(m,part)||
+      (row&&(part->parent_is_model||part->parent!=(int)(1+2*col))))return fail(s,0x182ae0,GH_PLACE_ARGUMENT);}
+ }
+ if(!*phase){
+  pc=root_world(m,policy);
+  for(unsigned col=0;!pc&&col<7;col++){unsigned index=s->part_bases[col];gh_actor_part*part=m->parts+index;
+   if(gh_actor_part_rebuild_00150138(m,index,policy,&pc)){if(!pc)pc=0x150138;break;}
+   const uint8_t*parent=laundry_parent(m,part);
+   if(!parent||gh_actor_part_world_001501d0(part,parent,word(p+0x250),policy,&pc)){if(!pc)pc=0x1501d0;break;}
+   memcpy(point(p,col),part->bytes+0xb0,12);
+  }
+  if(!pc)pc=integrate_cloth(s,p);if(pc)return fail(s,pc,GH_PLACE_UNSUPPORTED);*phase=1;
+ }
+ for(unsigned col=0;col<7;col++)for(unsigned row=0;row<2;row++){
+  const unsigned index=s->part_bases[col]+row;gh_actor_part*part=m->parts+index;const uint8_t*parent=laundry_parent(m,part);
+  if(!parent)return fail(s,0x1501d0,GH_PLACE_ARGUMENT);
+  float local[16]={1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};memcpy(local+12,part->alias_d0,12);
+  if(!row){float delta[3],parent_world[16],quaternion[4],rotation[16],adjusted[16];const uint8_t*a=point(p,col),*b=point(p,7+col);
+   for(unsigned axis=0;axis<3;axis++)delta[axis]=add(value(b+4*axis),-value(a+4*axis));memcpy(parent_world,parent+0x80,64);
+   pc=orient_bone(globals,parent_world,delta,quaternion,policy);if(pc)return fail(s,pc,GH_PLACE_UNSUPPORTED);
+   if(gh_actor_quaternion_matrix_001478a8(quaternion,rotation,policy,&pc)||gh_actor_matrix_product_00147548(local,rotation,adjusted,policy,&pc))return fail(s,pc?pc:0x147bb0,GH_PLACE_UNSUPPORTED);memcpy(local,adjusted,64);
+  }
+  /*182F1C..182FC0 overwrites each independent tip with translation-only
+   * local/world, as in the recovered041C/40C final publication. */
+  memcpy(part->bytes,local,64);if(gh_actor_part_world_001501d0(part,parent,word(p+0x250),policy,&pc))return fail(s,pc?pc:0x1501d0,GH_PLACE_UNSUPPORTED);
+ }
+ *phase=2;return GH_PLACE_OK;
+}
 
 /* 136640 clamps the two closest coordinates, including degenerate edges. */
 static void canopy_segment_delta(const float a[3],const float b[3],

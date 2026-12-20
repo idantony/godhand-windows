@@ -18357,6 +18357,87 @@ static gh_actor_motion_status advance_boss_pincer(gh_enemy202_move *s,uint8_t *p
     return advance_state0_tail(s,p);
 }
 
+/* R500 native appearance1A/0090: actual246698 phase0/1, including the
+ * independent StartAction bit. The alive registered cEm00 is itself a valid
+ * 292DC8(radius10) result; that original scan does not exclude its caller. */
+static gh_actor_motion_status advance_r500_appearance1a_00246698(gh_enemy202_move *s,uint8_t *p)
+{
+ enum{BIND=100,DRAW,SAMPLE,ROTATE,TRANSLATE,WAIT,CUE,TAIL};
+ gh_enemy_actor *enemy=s->enemy;const gh_enemy_entry *e=enemy?&enemy->entry:NULL;
+ gh_actor_motion *m=enemy?&enemy->motion.motion:NULL;uint32_t pc=0;
+ if(!e||!gh_enemy_stage5_is_cem00_entry(&e->request,e->b.work->room)||e->request.appearance!=0x1a||
+    half(p+0x2f4)!=0x9000||p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||
+    (int16_t)half(p+0x54a)<=0||word(p+0x6ec)||gh_enemy_timers_weapon_kind(&enemy->timers)||
+    !gh_enemy_entry_model_has_registered_resource(&e->initialize.model.model)||
+    m->b.model!=&e->initialize.model.model||m->b.resource!=e->resource.bytes||m->b.resource_bytes!=e->resource.file_extent)
+  return stop(s,p[0x2f6]>1?0x246a5c:0x246698,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(s->substate67_stage==CUE)return stop(s,0x2744e0,GH_ACTOR_MOTION_UNSUPPORTED);
+ if(!s->substate67_stage)s->substate67_stage=p[0x2f6]?SAMPLE:BIND;
+ if(s->substate67_stage==BIND){
+  const size_t row=word(p+0x564)==0x20a?0xbf8:0x43c;
+  static const uint32_t samples[]={0,0x41f00000,0x41700000,0x42340000,0x41200000,0x42200000,0x40a00000,0x41c80000};
+  if(!s->substate67_motion.active){
+   p[0x1864]=0;
+   if(e->resource.file_extent<row+8)return stop(s,0x246724,GH_ACTOR_MOTION_BOUNDS);
+   gh_actor_motion_status x=gh_actor_motion_call_open_parameters_002a8578(&s->substate67_motion,m,&m->b,
+    word(e->resource.bytes+row),word(e->resource.bytes+row+4),samples[e->request.entry_number&7u],10,p[0x17c3]?2:0,1);
+   if(x)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,x);
+  }
+  gh_actor_motion_status x=gh_actor_motion_call_step_002a8578(&s->substate67_motion);
+  if(x)return stop(s,s->substate67_motion.frontier?s->substate67_motion.frontier:0x2a8578,x);
+  put(p+0x5f0,1);s->substate67_stage=DRAW;
+ }
+ if(s->substate67_stage==DRAW){
+  uint32_t raw;if(gh_game_mt_next_0030f348(&e->b.init->random,&raw))return stop(s,0x31d020,GH_ACTOR_MOTION_ARGUMENT);
+  const float jitter=number(gh_frame_jitter_bits_0031d020_word(raw));fenv_t env;
+  if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x246968,GH_ACTOR_MOTION_CALLEE);
+  const float timer=add(mul(jitter,300.0f),150.0f);
+  if(fesetenv(&env)||!isfinite(timer))return stop(s,0x246968,GH_ACTOR_MOTION_CALLEE);
+  put(p+0x600,bits(timer));p[0x2f6]++;s->substate67_stage=SAMPLE;
+ }
+ if(s->substate67_stage==SAMPLE){
+  if(!enemy->b.canonical_rate)return stop(s,0x157c18,GH_ACTOR_MOTION_UNSUPPORTED);
+  int ended;gh_actor_motion_status x=gh_actor_motion_step_00157c18(m,*enemy->b.canonical_rate,GH_STATIC_BINARY32_REFERENCE,&ended,&pc);
+  if(x)return stop(s,pc?pc:0x157c18,x);s->substate67_stage=ROTATE;
+ }
+ if(s->substate67_stage==ROTATE){
+  if(gh_player_root_rotation_0014f9f0(&e->object.view,e->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f9f0,GH_ACTOR_MOTION_UNSUPPORTED);
+  s->substate67_stage=TRANSLATE;
+ }
+ if(s->substate67_stage==TRANSLATE){
+  if(gh_player_root_translation_0014f928(&e->object.view,e->b.work,GH_STATIC_BINARY32_REFERENCE,&pc))return stop(s,pc?pc:0x14f928,GH_ACTOR_MOTION_UNSUPPORTED);
+  s->substate67_stage=WAIT;
+ }
+ if(s->substate67_stage==WAIT){
+  if(word(p+0x16d0)&0x20000000u){
+   /* The first actual speech remains its original2744E0 frontier. */
+   if((half(p+0x3ac)&3u)&&word(p+0x5f0)){
+    put(p+0x5f0,0);s->substate67_stage=CUE;
+    return stop(s,0x2744e0,GH_ACTOR_MOTION_UNSUPPORTED);
+   }
+   if(e->b.init->enemies[0x540]){
+    uint32_t raw;if(gh_game_mt_next_0030f348(&e->b.init->random,&raw))return stop(s,0x31d020,GH_ACTOR_MOTION_ARGUMENT);
+    const float jitter=number(gh_frame_jitter_bits_0031d020_word(raw));fenv_t env;
+    if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x246a1c,GH_ACTOR_MOTION_CALLEE);
+    const float timer=add(mul(jitter,300.0f),150.0f);if(fesetenv(&env)||!isfinite(timer))return stop(s,0x246a1c,GH_ACTOR_MOTION_CALLEE);
+    put(p+0x600,bits(timer));
+   }else{
+    fenv_t env;if(!set_round(&env,FE_TOWARDZERO))return stop(s,0x246a34,GH_ACTOR_MOTION_CALLEE);
+    const float timer=sub(number(word(p+0x600)),number(word(p+0x5a8)));
+    if(fesetenv(&env)||!isfinite(timer))return stop(s,0x246a34,GH_ACTOR_MOTION_UNSUPPORTED);
+    put(p+0x600,bits(timer));if(timer<=0){e->b.init->enemies[0x540]=10;p[0x2f6]=2;}
+   }
+  }
+  s->substate67_stage=TAIL;
+ }
+ if(s->substate67_stage==TAIL){
+  if(number(word(p+0x16c0))>0||(int32_t)word(p+0x16ec)>0||word(p+0x738))
+   return stop(s,word(p+0x738)?0x1d0408:0x2705d8,GH_ACTOR_MOTION_UNSUPPORTED);
+  s->substate67_stage=5;
+ }
+ return advance_state0_tail(s,p);
+}
+
 static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     const float actor[3],const float player[3])
 {
@@ -18418,6 +18499,7 @@ static gh_actor_motion_status advance_target(gh_enemy202_move *s,uint8_t *p,
     if(s->pending_ai_pc==0x241eb0)return advance_partner_00241eb0(s,p);
     if(s->pending_ai_pc==0x242388)return advance_throw_wait_00242388(s,p);
     if(s->pending_ai_pc==0x2426a0)return advance_r103_boss_idle_002426a0(s,p);
+    if(s->pending_ai_pc==0x246698)return advance_r500_appearance1a_00246698(s,p);
     if(s->pending_ai_pc==0x23f028)return advance_substate71_0023f028(s,p);
     if(s->pending_ai_pc==0x20fbb8)return advance_substate1_0020fbb8(s,p);
     if(s->pending_ai_pc==0x210ee8)return advance_airborne_wait_00210ee8(s,p);

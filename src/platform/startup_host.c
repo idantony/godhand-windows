@@ -475,6 +475,16 @@ static gh_checkpoint_bindings scene_checkpoint_bindings(gh_startup_host *h,
         .destination_size=sizeof(h->game_stage.work_area)
     };
 }
+static gh_door_status scene_request_indexed_jump(void *context,const gh_bundle_entry *jump,
+    uint8_t index,uint8_t kind,uint32_t flags,uint32_t *frontier)
+{
+    gh_startup_host *h=context;gh_game_services_scene_view s;
+    if(gh_game_services_get_scene_view(h->services,&s))return GH_DOOR_ARGUMENT;
+    const gh_game_door_bindings b=scene_door_bindings(h,&s);
+    const gh_door_status e=gh_game_door_request_jump_002004c8(s.door,&b,jump,index,kind,flags,0);
+    if(e&&frontier)*frontier=s.door->frontier;
+    return e;
+}
 static gh_door_status scene_request_room_jump(void *context,uint16_t room,const float position[3],
     float yaw,uint8_t kind,uint32_t flags,uint8_t force,uint32_t *frontier)
 {
@@ -2143,6 +2153,7 @@ static int service_state(gh_startup_host *h,unsigned state)
         b.bgm_requests=h->bgm;
         b.sound_scene=&h->sound_scene;
         b.event=&h->event;b.event_reserve=&h->event_reserve;
+        b.begin_indexed_jump=scene_request_indexed_jump;
         b.begin_event_room_jump=scene_request_room_jump;b.event_room_context=h;
         b.display=&h->display;
         b.screen_state_5cae40=&h->screen_state_5cae40;

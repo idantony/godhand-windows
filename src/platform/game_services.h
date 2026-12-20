@@ -111,6 +111,7 @@ typedef struct {
  gh_door_status (*begin_event_room_jump)(void *,uint16_t,const float[3],float,
     uint8_t,uint32_t,uint8_t,uint32_t *);
  void *event_room_context;
+ gh_door_status (*begin_indexed_jump)(void *,const gh_bundle_entry *,uint8_t,uint8_t,uint32_t,uint32_t *);
 } gh_game_services_bindings;
 typedef struct {
  uint32_t frontier;int detail;uint8_t state;unsigned scenario_active;

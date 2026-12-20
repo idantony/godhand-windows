@@ -88,7 +88,7 @@ static gh_room_pool_status retire(gh_room_death_pass *pass,gh_scene_meshes *mesh
  return GH_POOL_OK;
 }
 
-static gh_room_pool_status traverse(gh_room_death_pass *pass,gh_scene_meshes *meshes,int destroy,int closing)
+static gh_room_pool_status traverse(gh_room_death_pass *pass,gh_scene_meshes *meshes,int destroy,int closing,gh_se_voice_engine *voices)
 {
  if(!pass||!meshes||!meshes->pools||(pass->owner&&pass->owner!=meshes))
   return GH_POOL_ARGUMENT;
@@ -112,13 +112,14 @@ static gh_room_pool_status traverse(gh_room_death_pass *pass,gh_scene_meshes *me
   }
   if(mesh->handle!=handle||!mesh->constructor_complete||!mesh->allocation.pointer)
    return block(pass,handle,0x312708);
+  if(voices&&gh_se_voice_detach_scroll_002ce488(voices,meshes,handle))return block(pass,handle,0x2ce488);
   uint8_t *bytes=mesh->allocation.pointer;
   if(bytes[0x2fe]||bytes[0x2ff])return block(pass,handle,0x312708);
   uint32_t flags=read_u32(bytes+0x250);
   if(closing&&(flags&0xe0000000u)!=0xe0000000u)return block(pass,handle,0x30f5f0);
   if(!(flags&0x80000000u)){
-   /* 2CBE18 has no attachment to this static object in the native voice
-    * namespace. Static type0 VT 450CE8+4C is the exact empty 14E928. */
+   /* Bound scroll voices were detached above through original2CE488.
+    * The static object's empty +4C callback remains14E928. */
    flags|=0x80000002u;
   }
   if(flags&0x20000000u){
@@ -136,19 +137,23 @@ static gh_room_pool_status traverse(gh_room_death_pass *pass,gh_scene_meshes *me
 }
 
 
+gh_room_pool_status gh_room_death_scroll_with_voices(gh_room_death_pass*pass,gh_scene_meshes*meshes,gh_se_voice_engine*voices,int closing){
+ if(closing!=0&&closing!=1)return GH_POOL_ARGUMENT;return traverse(pass,meshes,1,closing,voices);
+}
+
 gh_room_pool_status gh_room_death_mark_scroll_0030f8b0(gh_room_death_pass *pass,gh_scene_meshes *meshes)
 {
- return traverse(pass,meshes,0,0);
+ return traverse(pass,meshes,0,0,NULL);
 }
 
 gh_room_pool_status gh_room_death_scroll_0030f8b0(gh_room_death_pass *pass,gh_scene_meshes *meshes)
 {
- return traverse(pass,meshes,1,0);
+ return traverse(pass,meshes,1,0,NULL);
 }
 
 gh_room_pool_status gh_room_death_release_scroll(gh_room_death_pass *pass,gh_scene_meshes *meshes)
 {
- return traverse(pass,meshes,1,1);
+ return traverse(pass,meshes,1,1,NULL);
 }
 
 

@@ -961,6 +961,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
         ("game-services-r404", "tests/platform/test_game_services_r404.c", "both"),
         ("game-services-r408", "tests/platform/test_game_services_r408.c", "both"),
         ("game-services-r409", "tests/platform/test_game_services_r409.c", "both"),
+        ("game-services-r407-shutter", "tests/platform/test_game_services_r407_shutter.c", "both"),
         ("game-services-r404-press", "tests/platform/test_game_services_r404_press.c", "both"),
         ("game-services-r305", "tests/platform/test_game_services_r305.c", "both"),
         ("game-om371-motion", "tests/core/test_game_om371_motion.c", "both"),
@@ -1255,9 +1256,19 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
 
     recording_transport_tests = {
         "game-om324-started-pitch", "game-enemy-started-pitch", "game-ema2-impact-sound", "game-enemy-impact-sound",
-        "game-enemy-state71-sound", "game-enemy-6b-sound", "se-adx-sequence",
-        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice", "game-r302-attack-voice", "game-registered-seq-sound", "game-registered-seq-aa", "game-registered-seq-turn", "game-registered-seq-a0", "game-registered-seq-core-attack",
+        "game-enemy-state71-sound",
+        "save-map-sound", "r101-live-mono-gain", "game-enemy-r200-alias", "game-r102-hold-voice",
+        "game-registered-seq-sound", "game-registered-seq-aa",
     }
+    # Select, compile and archive the same audio recorder for each fixture.
+    sequence_transport_tests = {
+        "se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice",
+        "game-services-r407-shutter",
+    }
+    boundary_transport_tests = {
+        "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack",
+    }
+    recording_transport_tests.update(sequence_transport_tests | boundary_transport_tests)
     recording_voice_object = output / "se_voice_recording_transport.o"
     recording_a0_voice_object = output / "se_voice_recording_a0_boundary.o"
     recording_core_attack_voice_object = output / "se_voice_recording_core_attack_boundary.o"
@@ -1477,7 +1488,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
 
     def compile_extra_test(test):
         name, source, _ = test
-        if name in ("se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice"):
+        if name in sequence_transport_tests:
             transport = [recording_sequence_voice_object]
         elif name == "game-registered-seq-core-attack":
             transport = [recording_core_attack_voice_object]
@@ -1579,10 +1590,10 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             functions = ("play", "active", "stop", "voice_gain", "voice_pitch_ratio")
             symbols = ["-Dgh_audio_output_" + name + "=__wrap_gh_audio_output_" + name
                        for name in functions]
-            if recorded - {"game-r302-attack-voice", "se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:
+            if recorded - sequence_transport_tests - boundary_transport_tests:
                 compile_object("compile-se-voice-recording-transport",
                                "src/core/se_voice.c", recording_voice_object, symbols)
-            if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack")):
+            if recorded.intersection(boundary_transport_tests):
                 boundary_symbols = ("gh_audio_get_program", "gh_audio_sample_at",
                                     "gh_audio_decode_ps_adpcm", "gh_audio_decode_ps_adpcm_loop")
                 for test_name, target_object in (("game-registered-seq-a0", recording_a0_voice_object),
@@ -1592,7 +1603,7 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
                         compile_object("compile-se-voice-" + test_name + "-data-boundary", "src/core/se_voice.c",
                                        target_object,
                                        [*symbols, *stereo, *("-D" + name + "=__wrap_" + name for name in boundary_symbols)])
-            if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice")):
+            if recorded.intersection(sequence_transport_tests):
                 compile_object("compile-se-voice-recording-sequence", "src/core/se_voice.c",
                                recording_sequence_voice_object,
                                [*symbols,
@@ -1630,14 +1641,14 @@ def build_native(args, parser, scratch, compiler_cache, cache_root, archive_repo
             artifacts.add(native_archive)
         artifacts.update(command[0] for _, command in focused_commands)
         artifacts.update(Path(entry["path"]) for entry in manifest["response_files"])
-        if recorded - {"game-r302-attack-voice", "se-adx-sequence", "game-enemy-6b-sound", "game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack"}:
+        if recorded - sequence_transport_tests - boundary_transport_tests:
             artifacts.add(recording_voice_object)
-        if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn", "game-registered-seq-core-attack")):
+        if recorded.intersection(boundary_transport_tests):
             if recorded.intersection(("game-registered-seq-a0", "game-registered-seq-turn")):
                 artifacts.add(recording_a0_voice_object)
             if "game-registered-seq-core-attack" in recorded:
                 artifacts.add(recording_core_attack_voice_object)
-        if recorded.intersection(("se-adx-sequence", "game-enemy-6b-sound", "game-r302-attack-voice")):
+        if recorded.intersection(sequence_transport_tests):
             artifacts.add(recording_sequence_voice_object)
         private_tail(deferred,extra_test_command,artifacts)
         finish_build("focused-passed", artifacts)

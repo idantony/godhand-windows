@@ -1,4 +1,6 @@
 #include "game_scene_meshes.h"
+#include "game_actor_matrix.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 static uint32_t u32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
@@ -182,6 +184,29 @@ static gh_scene_mesh_status run_construction(gh_scene_meshes*s){
   s->constructed_count++;s->current_index++;
  }
  s->frontier=0;s->detail=0;return GH_MESH_OK;
+}
+
+/* Registry lookup precedes every retained object access. A scroll has one
+ * static node, not a fabricated gh_actor_model or skeletal part array. */
+gh_scene_mesh_status gh_scene_meshes_registered_root(const gh_scene_meshes*s,uint32_t handle,const gh_scene_mesh_object**out,gh_title_player_view*view){
+ if(out)*out=NULL;if(!s||!out||!view||!s->pools||!s->prepared||!s->scp.bytes||!handle)return GH_MESH_ARGUMENT;
+ void *found=NULL;if(gh_room_object_lookup(s->pools,handle,GH_ROOM_OBJECT_SCROLL_MESH,s,&found))return GH_MESH_ARGUMENT;
+ for(size_t i=0;i<s->constructed_count;i++){const gh_scene_mesh_object*o=NULL;if(gh_scene_meshes_object_at(s,i,&o)||o!=found)continue;
+  size_t bytes=0;if(!s->heap||gh_heap_allocation_bytes(s->heap,o->allocation,&bytes)||bytes!=0x360)return GH_MESH_ARGUMENT;uint8_t*p=o->allocation.pointer;if(o->handle!=handle||!o->factory_ready||!o->constructor_complete||!p||!o->node||!o->node_handle||!o->object_packet_allocation.pointer||u32(p+0x2fc)>>16||p[0x2b4]||p[0x2b1]!=1||o->local_matrix_offset!=0x30||o->rotation_matrix_offset!=0xb0)return GH_MESH_UNSUPPORTED;
+  *out=o;*view=(gh_title_player_view){.bytes=p,.size=0x360,.alias_d0=p+0x30,.alias_f0=p+0xb0};return GH_MESH_OK;
+ }return GH_MESH_ARGUMENT;
+}
+gh_scene_mesh_status gh_scene_meshes_root_refresh_00149eb8(const gh_scene_meshes*s,uint32_t handle,uint32_t*pc){
+ if(pc)*pc=0;const gh_scene_mesh_object*o=NULL;gh_title_player_view v;
+ if(!pc||gh_scene_meshes_registered_root(s,handle,&o,&v))return GH_MESH_ARGUMENT;
+ uint8_t*p=v.bytes;const uint32_t flags=u32(p+0x250);float position[3],angles[3],scale[3],matrix[16];
+ if(flags&0x200000u)return GH_MESH_OK;
+ float radius;memcpy(&radius,p+0x27c,4);if(!isfinite(radius)){*pc=0x149eb8;return GH_MESH_UNSUPPORTED;}
+ if(!(flags&0x800u)){memcpy(position,v.alias_f0,12);memcpy(angles,p+0x100,12);memcpy(scale,p+0x110,12);
+  if(gh_actor_matrix_compose_00147a48(position,angles,scale,p[0x140],matrix,GH_STATIC_BINARY32_REFERENCE,pc))return GH_MESH_UNSUPPORTED;
+  memcpy(p+0x80,matrix,64);memcpy(p+0x120,scale,12);
+ }
+ w32(p+0x250,radius>0?flags|4u:flags&~4u);return GH_MESH_OK;
 }
 
 gh_scene_mesh_status gh_scene_meshes_release_prefix(gh_scene_meshes*s){

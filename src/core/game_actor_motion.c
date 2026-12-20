@@ -1918,10 +1918,32 @@ static int registered_state71_idle_seek(const gh_actor_motion_bindings *b,size_t
     motion==rd(b->resource+0x41c)&&candidate==rd(b->resource+0x420);
 }
 
+/* Original246698 entry: the authored1A group seeks its own dependency row
+ * by stamp&7 before StartAction. No other row, owner or shifted sample uses
+ * this admission; the existing dispatcher still owns all later phases. */
+static int r500_appearance1a_motion(const gh_actor_motion_bindings *b,size_t motion,
+ size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
+{
+ if(!b||!b->model||!b->work||b->model->native_identity!=b->model||!b->model->root.bytes||
+    b->model->root.size<0x1978||b->model->root.original_vtable214!=0x4479c8)return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;const uint8_t *p=b->model->root.bytes;
+ if(!e||!gh_enemy_stage5_is_cem00_entry(&e->request,b->work->room)||e->request.appearance!=0x1a||
+    e->b.work!=b->work||b->model->work!=b->work||e->object.view.bytes!=p||
+    p[0x1650]!=0x1a||rd(p+0x2f4)!=0x9000||p[0x17c3]>1||
+    half(p+0x640)!=e->request.entry_number||!gh_enemy_entry_model_has_registered_resource(b->model)||
+    b->resource!=e->resource.bytes||b->resource_bytes!=e->resource.file_extent||
+    blend!=10||flags!=(p[0x17c3]?2u:0u))return 0;
+ static const uint32_t samples[]={0,0x41f00000,0x41700000,0x42340000,0x41200000,0x42200000,0x40a00000,0x41c80000};
+ const uint32_t dep=rd(p+0x564);const size_t row=dep==0x20a?0xbf8:0x43c;
+ return (dep==0x203||dep==0x24b||dep==0x20a)&&start==samples[e->request.entry_number&7u]&&
+  b->resource_bytes>=row+8&&motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+}
+
 int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_t motion,
  size_t candidate,uint32_t start,uint32_t blend,uint16_t flags)
 {
  if(!b||!b->model)return 0;
+ if(r500_appearance1a_motion(b,motion,candidate,start,blend,flags))return 1;
  if(b->model->root.original_vtable214==0x4283d8)return gh_om371_motion_parameters(b,motion,candidate,start,blend,flags);
  /* 276468 mirrors these MD3 C1 pairs independently of the prior clip.
   * The rear hit also passes bit 6, unlike the two frontal variants. */
@@ -2277,6 +2299,7 @@ int gh_actor_motion_seek_start(const gh_actor_motion_bindings *b,uint32_t start_
 int gh_actor_motion_seek_start_for_motion(const gh_actor_motion_bindings *b,
  size_t motion,size_t candidate,uint32_t start_bits,uint32_t blend_frames,uint16_t flags)
 {
+ if(r500_appearance1a_motion(b,motion,candidate,start_bits,blend_frames,flags))return 1;
  /* 4333E0/433600 stagger groups 24 and 25 by the original EMS stamp.
   * Check the active MD pair here as well as the requested sample. */
  if(start_bits&&b&&b->model&&b->model->root.bytes&&b->model->root.size>0x17c3&&

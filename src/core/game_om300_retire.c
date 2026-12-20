@@ -126,6 +126,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x3da)return 0x429b88;
  if(om_kind(actor)==0x40c)return 0x420ca0;
  if(om_kind(actor)==0x41c)return 0x421bb8;
+ if(om_kind(actor)==0x430)return 0x422a80;
  if(om_kind(actor)==0x357)return 0x427a58;
  if(r101_currency_item(actor))return 0x429b88;
  if(weapon_destructor(om_kind(actor)))return 0x42aa98;
@@ -222,8 +223,8 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
   return actor->view.size>=0xb00&&((gh_om35d_state *)actor->initialization)->stage==6?actor:NULL;
  if(om_kind(actor)==0x355)
   return actor->view.size>=GH_OM355_BYTES&&actor->initialization->stage==4?actor:NULL;
- if(om_kind(actor)==0x40c||om_kind(actor)==0x41c||om_kind(actor)==0x357){
-  const size_t extent=om_kind(actor)==0x40c?GH_OM40C_BYTES:om_kind(actor)==0x357?GH_OM357_BYTES:GH_OM041C_BYTES;
+ if(om_kind(actor)==0x430||om_kind(actor)==0x40c||om_kind(actor)==0x41c||om_kind(actor)==0x357){
+  const size_t extent=om_kind(actor)==0x430?GH_OL30_BYTES:om_kind(actor)==0x40c?GH_OM40C_BYTES:om_kind(actor)==0x357?GH_OM357_BYTES:GH_OM041C_BYTES;
   return actor->view.size>=extent&&((gh_om041c_state *)actor->initialization)->initialized?actor:NULL;
  }
  if(r101_currency_item(actor))
@@ -367,6 +368,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x35a:return 0x1abe08;
  case 0x40c:return 0x1710f0;
  case 0x41c:return 0x17b8f0;
+ case 0x430:return 0x182908;
  case 0x357:return 0x1a8930;
  case 0x3d3:case 0x3d4:case 0x3d5:return 0x1c00c8;
  case 0x363:case 0x3b1:case 0x376:case 0x382:case 0x3b4:case 0x3a9:case 0x3aa:return 0x1c91b0;
@@ -565,9 +567,9 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
    gh_ol25_state *ol=(gh_ol25_state*)init;
    if(ol->effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;
    if(gh_ol25_release_effect_0017ec40(ol))return fail(&state->frontier,ol->common.frontier);
-  }else if(om_kind(object)==0x40c||om_kind(object)==0x41c||om_kind(object)==0x357){
+  }else if(om_kind(object)==0x430||om_kind(object)==0x40c||om_kind(object)==0x41c||om_kind(object)==0x357){
    /* Both authored cloth class destructors call 2AD288 with mode2. */
-   const size_t cloth=om_kind(object)==0x40c?0x1ae0:om_kind(object)==0x357?0xe40:0xd80;
+   const size_t cloth=om_kind(object)==0x430?0xb10:om_kind(object)==0x40c?0x1ae0:om_kind(object)==0x357?0xe40:0xd80;
    put(actor+cloth+0x10,0);
    put(actor+cloth+0x14,0);
   }else if(om_kind(object)==0x412||om_kind(object)==0x413){
@@ -736,7 +738,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   }else if(om_kind(object)==0x35c){
    /* 1ADBC0 calls cOm directly: +600 flags and +604/+608 borrowed arms
     * are not owned HitAreas and the original destructor does not delete arms. */
-  }else if(om_kind(object)==0x40c||om_kind(object)==0x41c||om_kind(object)==0x357){
+  }else if(om_kind(object)==0x430||om_kind(object)==0x40c||om_kind(object)==0x41c||om_kind(object)==0x357){
    /* The base destructor follows the already cleared embedded cloth. */
   }else if(om_kind(object)==0x307||om_kind(object)==0x346){
    gh_hitarea_object *box_b2,*box_a;
@@ -996,7 +998,7 @@ gh_room_pool_status gh_om_destroy_detached_mode3(gh_om300_full_retirement *state
   const int placed_door=object&&om_kind(object)==0x333&&!object->runtime_created&&
       factory->bindings.work&&factory->bindings.work->room==0x102&&
       gh_om_door_break_room(&object->view)==0x102&&object->view.bytes[0x2f4]==3;
-  if(!object||(!r101_placed&&!placed_fragment&&!placed_door&&om_kind(object)!=0x300&&om_kind(object)!=0x30f&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&om_kind(object)!=0x411&&om_kind(object)!=0x410&&om_kind(object)!=0x419&&om_kind(object)!=0x41a&&om_kind(object)!=0x41f&&om_kind(object)!=0x41b&&om_kind(object)!=0x412&&om_kind(object)!=0x413&&
+  if(!object||(!r101_placed&&!placed_fragment&&!placed_door&&om_kind(object)!=0x300&&om_kind(object)!=0x30f&&om_kind(object)!=0x304&&om_kind(object)!=0x305&&om_kind(object)!=0x307&&om_kind(object)!=0x309&&om_kind(object)!=0x30a&&om_kind(object)!=0x411&&om_kind(object)!=0x410&&om_kind(object)!=0x419&&om_kind(object)!=0x41a&&om_kind(object)!=0x41f&&om_kind(object)!=0x41b&&om_kind(object)!=0x430&&om_kind(object)!=0x412&&om_kind(object)!=0x413&&
       om_kind(object)!=0x331&&om_kind(object)!=0x332&&om_kind(object)!=0x33f&&om_kind(object)!=0x346&&
      om_kind(object)!=0x313&&om_kind(object)!=0x324&&om_kind(object)!=0x326&&om_kind(object)!=0x356&&
      om_kind(object)!=0x358&&om_kind(object)!=0x35b&&om_kind(object)!=0x34e&&om_kind(object)!=0x40b&&om_kind(object)!=0x40f&&om_kind(object)!=0x35e&&om_kind(object)!=0x35f&&om_kind(object)!=0x40a&&om_kind(object)!=0x40d&&om_kind(object)!=0x35a&&om_kind(object)!=0x40c&&om_kind(object)!=0x359&&om_kind(object)!=0x35c&&om_kind(object)!=0x371&&om_kind(object)!=0x34f&&om_kind(object)!=0x363&&

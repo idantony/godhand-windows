@@ -110,8 +110,7 @@ static gh_room_pool_status dispatch(gh_room_death_dispatch *state,
   if(status)return status;
  }
  for(;;){
-  gh_room_pool_status status=closing?gh_room_death_release_scroll(&state->scan,b->scroll_meshes):
-   gh_room_death_scroll_0030f8b0(&state->scan,b->scroll_meshes);
+  gh_room_pool_status status=gh_room_death_scroll_with_voices(&state->scan,b->scroll_meshes,b->voices,closing);
   if(!status)return GH_POOL_OK;
   if(status!=GH_POOL_UNSUPPORTED||state->scan.frontier!=0x312708)
    return fail(state,state->scan.blocked_handle,state->scan.frontier?state->scan.frontier:0x30f8b0);
