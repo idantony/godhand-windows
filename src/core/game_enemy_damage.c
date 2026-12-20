@@ -5,6 +5,7 @@
 #include "game_enemy_damage.h"
 #include "game_player_frame.h"
 #include "game_enemy_recovery_rows.h"
+#include "game_enemy_home_rows.h"
 #include "game_enemy_md2_take.h"
 #include "game_enemy_counter_timer.h"
 #include "registered_em27_room363.h"
@@ -1350,7 +1351,14 @@ int gh_enemy_md4_interrupted_sample(const gh_enemy_actor *enemy)
          word(p+0x17ac)==half(p+0x54a)&&word(p+0x17ac)<=half(p+0x548));
     if((after||(action==0x11800&&word(p+0x16d0)==0x24200002u&&word(p+0x16d4)==0x08000400u))&&
        m->sequence_time<10&&arena_motion_sample_flags(m,p,0x6e8,3,2u*p[0x17c3],5,0))return 1;
-    if((after||(action==0x10600&&word(p+0x16d0)==0x24200402u&&word(p+0x16d4)==0x08000000u))&&
+    /* 2311EC falls through to 1C0 for dep202, even though this is
+     * MD4. Keep the issued partner call through 20D398 and 24DCD8. */
+    if((after||action==0x16500)&&word(p+0x16d0)==0x24200002u&&
+       word(p+0x16d4)==0x08000000u&&m->motion.frames==51&&
+       arena_motion_sample_flags(m,p,gh_enemy_partner_row(enemy->entry.request.dependency_kind),10,2u*p[0x17c3],0,0))return 1;
+    /* 213710 can zero the action after a stride. The next Take runs
+     * before dispatch installs a new motion, still on the empty 660 SEQ. */
+    if((after||((!action||action==0x10600)&&word(p+0x16d0)==0x24200402u&&word(p+0x16d4)==0x08000000u))&&
        arena_motion_sample_flags(m,p,0x660,10,2u*p[0x17c3],0,0))return 1;
  }
  /* Rank five selects the alternate SEQ on three 21A538 rows.
@@ -1664,9 +1672,16 @@ static int arena_leader_loss(const gh_enemy_actor *enemy,const gh_title_player_v
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned flags=half(p+0x3ac),power=flags&0x100u?24u:12u;
  const uint8_t *give=enemy->hitareas.units[0].bytes;
- return (flags==0x820u||flags==0x920u)&&e->b.work&&e->b.work->room==0x101&&e->request.dependency_kind==0x200&&
-    e->request.appearance==6&&p[0x1650]==6&&!e->request.dependency_flags&&
-    gh_enemy202_is_room_supported_profile(&e->request,0x101)&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
+ const int side=e->b.work&&e->b.work->room==0x101&&e->request.appearance==6&&p[0x1650]==6&&
+    gh_enemy202_is_room_supported_profile(&e->request,0x101);
+ /* 2736F8 has consumed the Set bit on the delayed reinforcement.
+  * The registered MD0 binding checks both the request and the live flags. */
+ const int street=e->b.work&&e->b.work->room==0x105&&e->request.flags==0x50100000u&&
+    word(p+0x16d0)==0x24200002u&&word(p+0x16d4)==0x08000000u&&
+    !enemy->timers.held&&!enemy->timers.loose&&!enemy->timers.room_weapon_factory&&
+    !enemy->timers.room_weapon_handle&&!enemy->timers.room_weapon_stage&&!enemy->timers.room_weapon_drop_stage;
+ return (side||street)&&(flags==0x820u||flags==0x920u)&&e->request.dependency_kind==0x200&&
+    !e->request.dependency_flags&&gh_actor_motion_registered_md0_wave_counter(&m->b)&&
     !word(p+0x6ec)&&!p[0x17c3]&&!p[0x622]&&p[0x17b8]==1&&p[0x17bd]==1&&
     registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&owned_reaction_invocation(enemy)&&
     half(give+0x46)==0x12&&word(give+0x4c)==12&&half(p+0x54a)>0&&
@@ -2801,17 +2816,23 @@ int gh_enemy_em00_attack_counter_sample(const gh_enemy_actor *enemy,const uint8_
         !(flags&~0x810u)&&registered_363_swing_sample(&enemy->entry,m,p);
  }
  const int delayed=m->b.work->room==0x105&&enemy->entry.request.entry_number;
+ if(!owned_reaction_invocation(enemy))return 0;
+ const int attack=md0_attack_sample(m,p,0x11500u,0,flags);
  /* 20D398 restores Give12 during a side-arena swing. Pursuit keeps
   * 16D0:20000000 and the issued MD0 pair until 23E784 opens C1. */
  const int side=!arena&&!word(p+0x6ec)&&side_pursuit_sample_owner(m,p);
  return (arena||side||m->b.work->room==0x105||m->b.work->room==0x102)&&
     word(p+0x2f4)==0x7000&&half(p+0x54a)&&word(p+0x17ac)==half(p+0x54a)&&
     word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
-    (side||word(p+0x16d0)==(delayed?0x24200102u:0x04200002u))&&
-    word(p+0x16d4)==0x08000000u&&!(flags&~0x8d0u)&&!p[0x436]&&owned_reaction_invocation(enemy)&&
+    (side||word(p+0x16d0)==(delayed?0x24200102u:0x04200002u)||
+     /* A delayed 230F20 leader can be in pursuit on a later 21A538.
+      * Hold the short attack to its own issued C1, not the prior 1B8. */
+     (delayed&&word(p+0x16d0)==0x24200002u&&word(p+0x16c4)==2&&!word(p+0x6ec)&&
+      p[0x17c3]<=1&&m->flags==2u*p[0x17c3]&&attack))&&
+    word(p+0x16d4)==0x08000000u&&!(flags&~0x8d0u)&&!p[0x436]&&
     m->sequence_time>=0&&m->sequence_time<m->motion.frames-1&&
     m->step_dt>0&&isfinite(m->step_dt)&&number(p+0x430)==m->sequence_time+m->step_dt&&
-    (md0_attack_sample(m,p,0x11500u,0,flags)||
+    (attack||
      /* At rank five 21F658 can bind 1A4 instead of 1A0. Read the
       * retained C1 and its actual interval before opening the counter. */
      (side&&m->motion.frames==34&&arena_motion_sample_pair(m,p,0x19c,0x1a4,10,m->flags,5,flags))||
@@ -8053,8 +8074,14 @@ static int ordinary_guard_take(const gh_enemy_actor *enemy,const gh_hitarea_obje
     /* The retained 39C guard can still carry the approach's 0200 bit.
      * 20AF18 selects on 2000, then 20B05C reads facing and timer. */
     const int street_guard=rank==5&&unarmed_street_fall(enemy,p,0x04202402u);
+    /* 23AFD8 retains pursuit bit 20000000 on the delayed MD0.
+     * 20B140 still uses selector one and rank two skips the timer roll. */
+    const int reinforcement_guard=rank==2&&entry->b.work&&entry->b.work->room==0x105&&
+        entry->request.flags==0x50100000u&&word(p+0x16d0)==0x24202402u&&
+        gh_actor_motion_registered_md0_wave_counter(&enemy->motion.motion.b)&&
+        !enemy->timers.held&&!enemy->timers.loose;
     const int placed_guard=placed&&p[0x17bc]==1&&p[0x17bd]==1&&half(p+0x3ac)==0xc0&&
-        (street_guard||(rank==3&&word(p+0x16d0)==0x04202402u)||(rank==1&&word(p+0x16d0)==0x04202602u));
+        (street_guard||reinforcement_guard||(rank==3&&word(p+0x16d0)==0x04202402u)||(rank==1&&word(p+0x16d0)==0x04202602u));
     /* 23AFD8 keeps bit 2000 set while 3A4 plays. A frontal kick
      * after 173C expires reaches 20B1E8 even in phase three. */
     const int exit_md1=guard_md1&&!resumed&&state==0x01036900u&&number(p+0x173c)<=0&&
