@@ -5,6 +5,60 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r103-six-no-continue"></a>
+## No continues through six defeats in each room / 未续关打倒 R102、R103 各六名敌人
+
+Two Windows CPU runs started from New Game without a memory card on
+`1ace940b`. Restoring both original stun tables changed later random
+draws. The earlier R101 card route remains evidence for its listed
+builds. We rebuilt the controls through R102 and R103 and checked the
+new route from boot.
+
+在 `1ace940b` 上，两次 Windows CPU 回放均从无记忆卡的新游戏开始。
+恢复原版两张眩晕判定表后，后续随机数序列发生了变化。旧版 R101 收集钥匙卡的
+记录仍对应各自的版本。本轮重新规划了 R102 和 R103 的操作，并从启动开始复验。
+
+R102 registered the sixth required defeat at tick 42,127. Money rose
+from 1,300 to 1,800 at 42,152 and to 2,000 at 42,414. The player entered
+R103 at 43,416 with 1 HP. Two roulette attacks took down the first two
+pairs. Heat and ordinary kicks finished the third pair.
+
+R102 在第 42,127 步登记了第六次目标击倒。第 42,152 步和第 42,414 步，
+持有金钱从 1,300 增至 1,800，再增至 2,000。玩家带着 1 点生命在第 43,416 步
+进入 R103。两次轮盘技分别打倒前两组敌人，随后用爆气和普通踢击打倒第三组。
+
+| R103 enemy / 敌人编号 | Zero HP / 生命归零 | First positive defeat check / 剧情首次确认 | First absent / 首次退场 |
+| --- | ---: | ---: | ---: |
+| 2 | 44,655 | 44,786 | 44,828 |
+| 3 | 44,655 | 44,774 | 44,816 |
+| 6 | 45,082 | 45,204 | 45,246 |
+| 7 | 45,082 | 45,214 | 45,256 |
+| 5 | 45,920 | 46,271 | 46,078 |
+| 4 | 46,174 | 46,271 | 46,430 |
+
+The script counted six defeats at 46,271. Both reinforcements were
+ready at 46,388, before enemy 4 left the roster. At the chosen end
+tick of 46,482 the player still had 1 HP, enemies 8 and 9 had 322 HP
+each, and the two bosses had 621 HP each. The fight remains open.
+
+剧情在第 46,271 步确认六人均已被打倒。第 46,388 步两名援兵就绪时，4 号仍在
+敌人名单中。验证主动截止于第 46,482 步。此时玩家剩 1 点生命，8、9 号援兵
+各有 322 点生命，两名首领各有 621 点生命，战斗尚未结束。
+
+Each run matched the diagnostic replay across 10,013 complete snapshots
+from 36,470 through 46,482, including 72,146 individual enemy records.
+Both boot runs produced identical room script callbacks. Audio queue
+depth varied while the game saw the same readiness results. All 446 default
+and 20 optional native tests passed. The Windows program and ten tools
+built on the same source. Rendering, live audio, persistent save and load,
+and the rest of this route still need verification.
+
+每次从启动开始的回放都与诊断回放逐步比对了第 36,470 至 46,482 步的
+10,013 个完整状态，包含 72,146 条敌人记录。两次从启动开始的回放中，剧情回调一致。
+音频队列长度有差异，游戏读取到的就绪结果一致。
+446 项常规测试和 20 项可选测试均通过，Windows 主程序与十项工具来自同一版源码。
+本版仍需验证画面、实际播放的声音、持久化存读档和后续流程。
+
 <a id="r101-wave-three"></a>
 ## All eight enemies retired in wave three / R101 第三波八名敌人均已退场
 

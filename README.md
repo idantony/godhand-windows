@@ -9,6 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Six enemies defeated in R102 and six more in R103 without a continue.**
+Two Windows CPU replays from New Game on `1ace940b` reached both
+reinforcements with 1 HP. This route uses the corrected stun tables.
+The earlier R101 results below belong to older builds. The new runs
+end before the next hit and cover game logic only.
+[Combat results and verification limits](docs/PROGRESS.md#r103-six-no-continue)
+
 **Wave three cleared. All three fourth-wave enemies landed and pursued the player.**
 Two Windows CPU runs from New Game on `036a6119` reached the same
 partner response with 1 HP, two keycards and no continues. The fourth
@@ -611,6 +618,12 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**从新游戏出发，未续关打倒 R102 的六名目标和 R103 的前六名敌人。**
+`1ace940b` 修正了眩晕判定表。两次 Windows CPU 回放都在玩家剩 1 点生命时
+迎来两名援兵，验证截止到下一次受击之前。本轮只验证了游戏逻辑。
+下方 R101 的记录对应各自的旧版本。
+[战斗记录与验证范围](docs/PROGRESS.md#r103-six-no-continue)
 
 **已打完 R101 侧门战斗区第三波，第四波三名敌人均已落地并开始追击。**
 在 `036a6119` 上，两次 Windows CPU 回放都从新游戏开始，全程未续关。
