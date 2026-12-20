@@ -39,9 +39,16 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
   static const uint16_t hp227[]={322,388,455,544,610,677,766,832};
   /* 42CEF0[0x0F] -> 202D9C -> the 42D190 level table. */
   static const uint16_t hp20f[]={37,51,66,81,96,111,125,140};
+  /* 202EE8 / 202F58 select 42D1F0 / 42D210. Only the latter goes
+   * through 20345C and sets both the elite and status bytes. */
+  static const uint16_t hp205[]={111,148,185,222,259,296,333,370};
+  static const uint16_t hp206[]={373,500,622,747,871,996,1120,1245};
+  const int em06=r200&&runtime_dependency==0x206;
   const uint16_t *hp=hp200;
   if(devil)hp=hp220;
   else if(exchange)hp=hp227;
+  else if(em06)hp=hp206;
+  else if(r200&&runtime_dependency==0x205)hp=hp205;
   else if(e->request.dependency_kind==0x20a||r200_heavy)hp=hp20a;
   else if(e->request.dependency_kind==0x20f)hp=hp20f;
   uint32_t value=r104_boss?1000u:r103_boss?580u:level>=2&&level<=8?hp[level-1]:hp[0];
@@ -72,9 +79,9 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
     value=(uint32_t)(((uint64_t)value*UINT64_C(13421773))>>24);
    }else if(difficulty==2)value+=20;
   }
-  if(devil||exchange||r103_boss||r104_boss||r200_heavy)p[0x17c1]=1;
+  if(devil||exchange||r103_boss||r104_boss||r200_heavy||em06)p[0x17c1]=1;
   if(r104_boss){uint32_t timer=0x40a00000;memcpy(p+0x54c,&timer,4);}
-  p[0x622]=(uint8_t)(devil||r103_boss||r104_boss);uint16_t small=(uint16_t)value;memcpy(p+0x548,&small,2);memcpy(p+0x54a,&small,2);
+  p[0x622]=(uint8_t)(devil||r103_boss||r104_boss||em06);uint16_t small=(uint16_t)value;memcpy(p+0x548,&small,2);memcpy(p+0x54a,&small,2);
   s->tail=t;s->hp=value;s->equipped_count=equipped;s->stage=1;
   if(devil){
    s->transform_entry=e;s->transform_resource=e->resource.bytes;

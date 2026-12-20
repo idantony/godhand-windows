@@ -1,6 +1,7 @@
 #include "game_actor_motion_md1_recoil.h"
 #include "game_actor_motion_r104_wall.h"
 #include "game_actor_motion_step.h"
+#include "game_om3bb.h"
 #include "game_enemy_row2.h"
 #include "game_actor_motion_arena_boss.h"
 #include "game_actor_matrix.h"
@@ -222,10 +223,30 @@ static int registered_default_standing_death_sample(const gh_actor_motion *s)
  return row_known&&!gh_motion_open_mtb3(r->bytes,r->file_extent,s->motion.offset,&clip)&&
     !clip.flags&&clip.frames==s->motion.frames&&clip.count==s->motion.count;
 }
+/* 1B83E8/1B840C retain bit8 on cOmbb's own MOT0 while it burns. */
+static int registered_om3bb_sample(const gh_actor_motion *s)
+{
+ const gh_actor_model *model=s->b.model;
+ const gh_om_object *object=gh_om3bb_registered_owner(model,NULL);
+ if(!object)return 0;
+ const gh_om3bb_state *fire=(const gh_om3bb_state *)object->initialization;
+ const uint8_t *p=model->root.bytes;
+ if(&fire->motion!=s||model->motion_owner!=s||!s->bound||!s->complete||s->flags||
+    s->start_frame_bits||s->blend_frames||s->sequence_valid||s->sequence_offset!=SIZE_MAX||
+    p[0x2f4]||p[0x2f6]!=3||s->b.work!=model->work||
+    s->b.resource!=object->resource.bytes||s->b.resource_bytes!=object->resource.file_extent||
+    s->b.borrowed_resource_owner||s->b.borrowed_resource_entry||s->b.borrowed_resource_snapshot_known||
+    !fire->clip.bytes||s->motion.offset!=fire->clip.offset||
+    fire->clip.bytes!=object->resource.bytes+fire->clip.offset)return 0;
+ gh_motion_view clip;
+ return !gh_motion_open_mtb3(object->resource.bytes,object->resource.file_extent,fire->clip.offset,&clip)&&
+   clip.frames==s->motion.frames&&clip.count==s->motion.count&&clip.flags==s->motion.flags;
+}
 static unsigned motion_flags_allowed(const gh_actor_motion *s){
  const gh_actor_model *model=s->b.model;
  const uint8_t *p=model->root.bytes;
  const unsigned admitted=gh_actor_motion_begin_flags(&s->b)|(s->flags&2u);
+ if(registered_om3bb_sample(s))return admitted|8u;
  if(s->b.borrowed_resource_snapshot_known&&model->root.size>=GH_TITLE_PLAYER_BYTES&&
     half(p+0x2f4)==0x0b01u&&p[0x2f6]==5)
   return admitted|(gh_actor_motion_bound_long_grab_death(s)?8u:0u);

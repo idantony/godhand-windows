@@ -389,6 +389,16 @@ int gh_enemy205_is_r204_entry(const gh_enemy_request *request,uint16_t room)
 
 int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
 {
+ /* R201 EM08 in the original room page. The two appearance-14
+  * placements share a motion bank with the later EM06 dependency. */
+ if(room==0x201&&request&&request->object_kind==0x208&&!request->dependency_flags){
+  static const uint16_t dependencies[]={0x205,0x205,0x202,0x200,0x206};
+  const unsigned stamp=request->entry_number;
+  if(stamp<2||stamp>6)return 0;
+  return request->dependency_kind==dependencies[stamp-2]&&
+      request->appearance==(stamp<4?14:0)&&
+      request->flags==(stamp<4?0x40020000u:stamp<6?0x40000000u:0);
+ }
  return gh_enemy201_is_r200_entry(request,room)||gh_enemy205_is_r204_entry(request,room);
 }
 
@@ -461,6 +471,15 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x20a: *occurrence=2; return GH_ACTOR_MODEL_OK;
         case 0x20c: *occurrence=3; return GH_ACTOR_MODEL_OK;
         case 0x202: *occurrence=4; return GH_ACTOR_MODEL_OK;
+        }
+    } else if (kind==0x208) {
+        /* 44D620[8] -> 2DE010 -> 44DA50. */
+        switch (dependency) {
+        case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;
+        case 0x202: *occurrence=1; return GH_ACTOR_MODEL_OK;
+        case 0x205: *occurrence=2; return GH_ACTOR_MODEL_OK;
+        case 0x20f: *occurrence=3; return GH_ACTOR_MODEL_OK;
+        case 0x206: *occurrence=4; return GH_ACTOR_MODEL_OK;
         }
     } else if (kind==0x203 && dependency==0x250) {
         *occurrence=0;

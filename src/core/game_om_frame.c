@@ -3310,9 +3310,11 @@ static gh_object_step_status r204_fire_control(gh_om3bb_fire_call *call,const gh
   call->sound=(gh_motion_sound_request){.model=model,.actor=&object->view,.bank=2,.program=clear?0x16:0x15};
   if(!runtime->break_sound){*frontier=0x2cba48;return GH_OBJSTEP_UNSUPPORTED;}
   uint32_t handle=0;
+  ((gh_om3bb_state *)object->initialization)->sound_call=call;
   if(runtime->break_sound(runtime->context,&call->sound,&handle,&pc)){
    *frontier=pc?pc:0x2cba48;return GH_OBJSTEP_CALLEE;
   }
+  ((gh_om3bb_state *)object->initialization)->sound_call=NULL;
   if(!clear)put(p+0x608,handle);
   call->stage=5;
  }
@@ -3334,6 +3336,22 @@ gh_object_step_status gh_om3bb_set_fire_001b8480(gh_om3bb_fire_call *c,const gh_
 gh_object_step_status gh_om3bb_clear_fire_001b8518(gh_om3bb_fire_call *c,const gh_om_factory *f,
  gh_om_object *o,const gh_om_frame_runtime *b,uint32_t *pc)
 {return r204_fire_control(c,f,o,b,1,pc);}
+int gh_om3bb_fire_voice_issued(const gh_actor_model *model,int16_t program,const void *key)
+{
+ const gh_om_factory *factory=NULL;const gh_om_object *object=gh_om3bb_registered_owner(model,&factory);
+ if(!object||(program!=0x15&&program!=0x16))return 0;
+ const gh_om3bb_state *state=(const gh_om3bb_state *)object->initialization;
+ const gh_om3bb_fire_call *call=state->sound_call;
+ return call&&call->bound&&!call->complete&&call->stage==4&&call->factory==factory&&
+   call->object==object&&call->handle==object->handle&&call->clear==(program==0x16)&&
+   key==&call->sound&&call->sound.model==model&&call->sound.actor==&object->view&&
+   call->sound.bank==2&&call->sound.program==program&&!call->sound.part&&
+   !call->sound.argument7&&!call->sound.argument8&&call->effect.complete&&
+   call->effect.request.bank==1&&call->effect.request.index==(program==0x15?1u:2u)&&
+   call->effect.request.actor==&object->view&&!call->effect.request.mode&&
+   call->effect.request.selector==-1&&call->effect.count==(program==0x15?6u:2u);
+}
+
 gh_object_step_status gh_om3bb_ck_bomb_001b8718(const gh_om_factory *factory,
  const gh_om_object *object,unsigned *bomb)
 {

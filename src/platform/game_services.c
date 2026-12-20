@@ -26,6 +26,7 @@
 #include "../core/game_om_box_lottery.h"
 #include "../core/game_om_frame.h"
 #include "../core/game_om3bb.h"
+#include "../core/game_om35a.h"
 #include "../core/game_om_plank.h"
 #include "../core/game_om382.h"
 #include "../core/game_player_factory.h"
@@ -151,6 +152,10 @@ struct gh_game_services {
  uint64_t qa_r100_west_tick,qa_r100_west_signature,qa_r100_west_open_tick;
 #endif
  gh_r102_room r102;
+ gh_r207_allocation r201_work;
+ gh_object_resource_load r201_load[2];
+ gh_om_runtime_create r201_machine[3];
+ uint8_t r201_init_stage;
  gh_r207_allocation r204_work;
  gh_object_resource_load r204_load;
  uint8_t r204_init_stage;
@@ -160,6 +165,8 @@ struct gh_game_services {
  uint8_t r200_init_stage,r200_entry_started;
  uint32_t r200_task_frontier,r204_task_frontier;
  gh_om_runtime_create r204_bombs[2];
+ gh_om_frame_runtime r204_bomb_runtime;
+ gh_om3bb_fire_call r204_ignition;
  gh_r207_allocation r104_work;
  gh_om_runtime_create r104_reward;
  uint32_t r104_task_frontier;
@@ -308,6 +315,12 @@ static gh_game_services_status release_r101_room_init(gh_game_services *s)
 }
 static gh_game_services_status release_stage2_room_init(gh_game_services *s)
 {
+ if(s->r201_work.pointer&&gh_heap_release(s->b.assets->heap,s->r201_work)!=GH_MEM_OK)
+  return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
+ s->r201_work=(gh_r207_allocation){0};
+ memset(s->r201_load,0,sizeof(s->r201_load));
+ memset(s->r201_machine,0,sizeof(s->r201_machine));
+ s->r201_init_stage=0;
  if(s->r204_work.pointer&&gh_heap_release(s->b.assets->heap,s->r204_work)!=GH_MEM_OK)
   return fail(s,GH_SERVICES_ASSET,0x30ee08,0);
  s->r204_work=(gh_r207_allocation){0};
@@ -323,6 +336,8 @@ static gh_game_services_status release_stage2_room_init(gh_game_services *s)
  s->r200_task_frontier=0;
  s->r204_task_frontier=0;
  memset(s->r204_bombs,0,sizeof(s->r204_bombs));
+ s->r204_bomb_runtime=(gh_om_frame_runtime){0};
+ s->r204_ignition=(gh_om3bb_fire_call){0};
  return GH_SERVICES_OK;
 }
 static gh_game_services_status cancel_item_benefits(gh_game_services *s)
@@ -4932,6 +4947,83 @@ static gh_scene_status bind_room_area_callbacks(gh_game_services *s,
  return GH_SCENE_OK;
 }
 
+/* R201 REL01A0. Each slot holds a registered handle in place of the EE
+ * pointer. The HUD, preloads and door mutations precede runtime creation. */
+static gh_scene_status room_r201_init(void *context,uint32_t *frontier)
+{
+ gh_game_services *s=context;
+ if(!s||!frontier||!s->module.bound||s->module.room!=0x201||
+    s->module.init_offset!=0x1a0||s->b.work->room!=0x201)return GH_SCENE_ARGUMENT;
+ *frontier=0;
+ if(!s->r201_work.pointer){
+  if(gh_heap_allocate(s->b.assets->heap,0x1c,16,&s->r201_work)!=GH_MEM_OK){
+   *frontier=0x30f550;return GH_SCENE_CALLEE;
+  }
+  memset(s->r201_work.pointer,0,0x1c);
+ }
+ uint8_t *work=s->r201_work.pointer;
+ if(!s->r201_init_stage){
+  const gh_id_error hud=gh_game_cockpit_load_middle_boss_0013f330(
+    s->cockpit,s->b.id,s->b.assets->dvd,s->b.assets->heap);
+  if(hud){
+   *frontier=gh_game_cockpit_frontier(s->cockpit);
+   if(!*frontier)*frontier=0x13f330;
+   return hud==GH_ID_UNSUPPORTED?GH_SCENE_UNSUPPORTED:GH_SCENE_CALLEE;
+  }
+  s->r201_init_stage=1;
+ }
+ static const char *const names[]={"door_55","dr_01","dr_02"};
+ while(s->r201_init_stage<=3){
+  const unsigned i=s->r201_init_stage-1;
+  gh_r100_om_view door={0};
+  if(gh_r100_find_om_0014fd98(&s->pools,room_r100_om_view,s,names[i],&door,frontier))
+   return GH_SCENE_CALLEE;
+  if(door.bytes){
+   const gh_om_object *o=room_registered_om(s,&door);
+   if(!o||door.size<0x254){*frontier=0x14fd98;return GH_SCENE_CALLEE;}
+   w32(work+0x10+i*4,o->handle);
+   if(!i&&(o->source.type!=0x35a||
+      gh_om35a_set_fix((gh_om35a_state *)o->initialization,1))){
+    *frontier=0x1ad918;return GH_SCENE_CALLEE;
+   }
+   w32(door.bytes+0x250,u32(door.bytes+0x250)|2u);
+  }
+  ++s->r201_init_stage;
+ }
+ while(s->r201_init_stage<=5){
+  const unsigned i=s->r201_init_stage-4;
+  gh_object_view view={0};
+  const gh_object_status status=gh_game_objects_load_wait_001fe8a0(&s->r201_load[i],
+    s->objects,i?0x35c:0x359,&s->object_resources,1,&view,frontier);
+  if(status)return status==GH_OBJECT_UNSUPPORTED?GH_SCENE_UNSUPPORTED:GH_SCENE_CALLEE;
+  ++s->r201_init_stage;
+ }
+ while(s->r201_init_stage<=8){
+  const unsigned i=s->r201_init_stage-6;
+  gh_om_object *object=NULL;
+  const gh_scene_placement_status status=gh_om_factory_create_0030fa98(
+   &s->om_factory,&s->r201_machine[i],i?0x359:0x35c,0xffff,&object);
+  if(status||!object){
+   *frontier=s->om_factory.frontier?s->om_factory.frontier:0x30fa98;
+   return status==GH_PLACE_UNSUPPORTED?GH_SCENE_UNSUPPORTED:GH_SCENE_CALLEE;
+  }
+  w32(work+(i?i*4:12),object->handle);
+  ++s->r201_init_stage;
+ }
+ *frontier=0x488;
+ return GH_SCENE_UNSUPPORTED;
+}
+
+static gh_scene_status room_r201_move(void *context,uint32_t *frontier)
+{
+ gh_game_services *s=context;
+ if(!s||!frontier||!s->r201_work.pointer||s->b.work->room!=0x201)return GH_SCENE_ARGUMENT;
+ *frontier=0;
+ if(u32(s->r201_work.pointer)!=1||(u32(s->room_state.active+4)&0x08000000u))return GH_SCENE_OK;
+ *frontier=0x78c;
+ return GH_SCENE_UNSUPPORTED;
+}
+
 static gh_scene_status room_r204_init(void *context,uint32_t *frontier)
 {
  gh_game_services *s=context;
@@ -5900,9 +5992,10 @@ static void room_r204_bombs_000009c8(void *context,int32_t argument)
    }
    for(unsigned i=0;i<sizeof(second);i++)if(room_r204_set_enemy(s,second[i]))return;
    w32(counter,u32(counter)+1);
-   const gh_om_frame_runtime runtime=room_om_runtime(s);
-   gh_om3bb_fire_call fire={0};
-   if(gh_om3bb_set_fire_001b8480(&fire,&s->om_factory,s->r204_bombs[0].object,&runtime,pc)){
+   /* SE can retain the issuing request until the next sound update. */
+   s->r204_bomb_runtime=room_om_runtime(s);
+   if(gh_om3bb_set_fire_001b8480(&s->r204_ignition,&s->om_factory,s->r204_bombs[0].object,
+      &s->r204_bomb_runtime,pc)){
     if(!*pc)*pc=0x1b8480;
     return;
    }
@@ -7209,6 +7302,7 @@ gh_game_services_status gh_game_services_state3(gh_game_services*s){
    case 0x103:init=room_r103_init;move=room_r103_move;break;
    case 0x104:init=room_r104_init;move=room_r104_move;break;
    case 0x200:init=room_r200_init;move=room_r200_move;break;
+   case 0x201:init=room_r201_init;move=room_r201_move;break;
    case 0x204:init=room_r204_init;move=room_r204_move;break;
    default:return fail(s,GH_SERVICES_FRONTIER,0x2c3440,GH_SCENE_UNSUPPORTED);
   }

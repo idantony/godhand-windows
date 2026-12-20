@@ -115,9 +115,10 @@ static gh_game_event_status check_effect_borrows(const gh_event_actor_release *s
     const gh_event_actor_factory *actor, uint32_t *frontier) {
     if (!s->bindings.effects) return GH_EVENT_OK;
     if (frontier) *frontier = 0x312778;
-    if (s->bindings.creation->bindings.data->components->event_no==7 &&
-        actor->kind==0x610 && !actor->actor_index) {
-        const gh_effect_status status=gh_effect_create_detach_ev07_stopped_effects(s->bindings.effects,&actor->object.view);
+    const int event=s->bindings.creation->bindings.data->components->event_no;
+    if ((event==7 && actor->kind==0x610 && !actor->actor_index) ||
+        (event==0x2c && actor->kind==0x3b7 && actor->actor_index==5)) {
+        const gh_effect_status status=gh_effect_create_detach_stopped_event_effects(s->bindings.effects,&actor->object.view);
         if(status)return status==GH_EFFECT_UNSUPPORTED?GH_EVENT_UNSUPPORTED:GH_EVENT_CALLEE;
     }
     int borrowed;

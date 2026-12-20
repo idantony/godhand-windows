@@ -32,6 +32,11 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
    p[0x17b9]=(dependency==0x202||dependency==0x20a)?0:dependency==0x20c?2:1;
    if(dependency==0x21a||dependency==0x20c)p[0x17ba]=p[0x17bc]=0;
    if(dependency==0x20c)p[0x17b8]=p[0x17bd]=2;
+   if(dependency==0x205||dependency==0x206){
+    p[0x17b8]=p[0x17b9]=2;
+    p[0x17ba]=p[0x17bc]=0;
+    p[0x17bd]=dependency==0x206?2:1;
+   }
   }
   s->stage=1;
  }

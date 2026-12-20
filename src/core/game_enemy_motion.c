@@ -28,10 +28,12 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
    case 0x202:case 0x229:first=0x648;break;
    case 0x20a:first=0x828;break; /* 42D4C0[20A-202] -> 203778 */
    case 0x21a:first=0x10a8;break;
+   case 0x205:case 0x206:first=0x1560;break; /* 203818 */
    case 0x20c:first=0x1eac;break;
    }
    if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
-   a=word(r->bytes,first);b=word(r->bytes,first+4);substate=1;
+   a=word(r->bytes,first);b=word(r->bytes,first+4);
+   substate=e->request.appearance==14?0x7c:1; /* 203F28 or 20393C */
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */
    if(r->file_extent<0x18f8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}

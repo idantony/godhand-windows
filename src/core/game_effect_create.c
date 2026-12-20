@@ -4954,6 +4954,14 @@ int gh_effect_event_part_is_bound(gh_effect_view row,const gh_title_player_view 
     actor->original_vtable214!=0x44b528u||row.bytes[0x136])return 0;
  unsigned kind=actor->bytes[0x2fe]|(unsigned)actor->bytes[0x2ff]<<8;
  const uint32_t row_actor=w(row.bytes+0x2a0);
+ /* EV2C REL5288 passes OM B7 itself to SetEffect(bank1,EST4,mode1).
+  * Unlike cut-bank rows these two original records have no actor tag:
+  * 303A30 binds part4 on both rows; 302BB4 copies each part's complete basis. */
+ if(kind==0x3b7&&selector==actor&&!row_actor&&
+    w(row.bytes)==0x1efe8010u&&w(row.bytes+4)==0x00800000u&&
+    w(row.bytes+0xc0)==0xffff0000u&&w(row.bytes+0x128)==0xff000100u&&
+    w(row.bytes+0x130)==1u&&!w(row.bytes+0x134)&&
+    (w(row.bytes+0xbc)==0x09040401u||w(row.bytes+0xbc)==0x08040501u))return 1;
  const unsigned source=row_actor>>16;
  const unsigned part=row.bytes[0xbe];
  /* The original event lookup retries EL05 as EL00 when EL05 is absent. */
@@ -7363,20 +7371,26 @@ gh_effect_status gh_effect_create_prepare_actor_retirement(gh_game_effects *e,
  return GH_EFFECT_OK;
 }
 
-/* EV07 EventEffect::Quit stopped the room bank 1 emitters and unlinked
- * their particles before original 312778 deletes EL10. The next native
- * effect ticks still own the stopped nodes and their R002 EST source. */
-gh_effect_status gh_effect_create_detach_ev07_stopped_effects(gh_game_effects *e,
+/* EventEffect::Quit has stopped the emitters and unlinked their ESP00
+ * children. Detach the event model before 312778 deletes it. The room
+ * retains both the EST rows and the stopped nodes for the ordinary sweep.
+ * Validate the whole set before changing the first reference. */
+gh_effect_status gh_effect_create_detach_stopped_event_effects(gh_game_effects *e,
  const gh_title_player_view *actor)
 {
- if(!e||!actor||!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x44b528u||
-    (w(actor->bytes+0x2fc)>>16)!=0x610)return GH_EFFECT_ARGUMENT;
+ if(!e||!actor||!actor->bytes||actor->size<0x300||actor->original_vtable214!=0x44b528u)
+  return GH_EFFECT_ARGUMENT;
+ const unsigned kind=w(actor->bytes+0x2fc)>>16;
+ const int prop=kind==0x3b7;
+ if(!prop&&kind!=0x610)return GH_EFFECT_ARGUMENT;
  if(!e->native)return GH_EFFECT_OK;
  struct gh_effect_native *n=e->native;
  if(n->owner!=e)return GH_EFFECT_ARGUMENT;
+ const unsigned index=prop?4:2,rows=prop?2:4,mode=prop?1:2;
+ const uint32_t tag=(index<<16)|1u;
  gh_effect_view est;
- if(gh_effect_est_at_00306030(e,1,2,&est)||!est.bytes||
-    est.size<16+4*0x2f0||w(est.bytes+4)!=4)return GH_EFFECT_ARGUMENT;
+ if(gh_effect_est_at_00306030(e,1,index,&est)||!est.bytes||
+    est.size<16+rows*0x2f0||w(est.bytes+4)!=rows)return GH_EFFECT_ARGUMENT;
  unsigned emitters[256],particles[1024],emitter_count=0,particle_count=0;
  for(unsigned i=0;i<256;i++){
   const unsigned off=(i>>5)*4;
@@ -7385,9 +7399,11 @@ gh_effect_status gh_effect_create_detach_ev07_stopped_effects(gh_game_effects *e
   if(!(w(n->emitters+0x26000+off)&bit)||!attaches_actor(m->actor,m->selector,actor))continue;
   const uint8_t *p=n->emitters+i*0x260;
   if(!m->associated||!m->initialized||m->quiesced||m->first_esp_child!=-1||
-     !(w(p+0x114)&0x40000000u)||w(p+0x118)!=2u||w(p+0x18c)!=0x00020001u||
-     w(p+0x110)!=2u||w(p+0xf0)!=0x44fd58u||w(p+4)||w(p+8)||w(p+0x10)||
-     (m->record!=est.bytes+16&&m->record!=est.bytes+16+2*0x2f0&&m->record!=est.bytes+16+3*0x2f0))
+     !(w(p+0x114)&0x40000000u)||w(p+0x118)!=2u||w(p+0x18c)!=tag||
+     w(p+0x110)!=mode||w(p+0xf0)!=0x44fd58u||w(p+4)||w(p+8)||w(p+0x10)||
+     (prop?(m->actor!=actor||m->selector!=actor||m->part_index!=4||!m->model||
+       m->model->root.bytes!=actor->bytes||(m->record!=est.bytes+16&&m->record!=est.bytes+16+0x2f0)):
+      m->record!=est.bytes+16&&m->record!=est.bytes+16+2*0x2f0&&m->record!=est.bytes+16+3*0x2f0))
    return GH_EFFECT_UNSUPPORTED;
   emitters[emitter_count++]=i;
  }
@@ -7400,9 +7416,11 @@ gh_effect_status gh_effect_create_detach_ev07_stopped_effects(gh_game_effects *e
   if(!m->associated||!m->initialized||m->quiesced||m->type||
      !((w(n->esp+0x100080+off)|w(n->esp+0x100100+off))&bit)||
      m->parent_emitter!=-1||m->previous!=-1||m->next!=-1||
-     w(p+0x104)!=2u||w(p+0x23a)!=0x00020001u||w(p+0x10c)!=2u||
+     w(p+0x104)!=2u||w(p+0x23a)!=tag||w(p+0x10c)!=mode||
      w(p+4)||w(p+8)||w(p+0xc)||w(p+0x10)||
-     (m->record.bytes!=est.bytes+16+2*0x2f0&&m->record.bytes!=est.bytes+16+3*0x2f0))
+     (prop?(m->actor!=actor||m->selector!=actor||
+       (m->record.bytes!=est.bytes+16&&m->record.bytes!=est.bytes+16+0x2f0)):
+      m->record.bytes!=est.bytes+16+2*0x2f0&&m->record.bytes!=est.bytes+16+3*0x2f0))
    return GH_EFFECT_UNSUPPORTED;
   particles[particle_count++]=i;
  }

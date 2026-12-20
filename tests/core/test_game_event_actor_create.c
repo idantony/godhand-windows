@@ -578,6 +578,80 @@ static gh_game_event_status ev2c_view(void *opaque,uint32_t handle,gh_title_play
   return gh_event_actor_factory_view(roster->rows+i,handle,out);
  if(frontier)*frontier=0x308a38;return GH_EVENT_ARGUMENT;
 }
+static void check_ev2c_particles(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,
+ const gh_bundle *room,gh_boot_work *work,gh_event_actor_factory *actor)
+{
+ size_t core_bytes;uint8_t *core=load(disc,"etc/core.dat",&core_bytes);
+ gh_game_effects *effects=calloc(1,sizeof(*effects));
+ gh_game_init_state *init=calloc(1,sizeof(*init));
+ uint8_t *esp=calloc(1,0x100180),*emit=calloc(1,0x26060);
+ CHECK(effects&&init&&esp&&emit&&!gh_game_effects_initialize_00305a68(effects,
+   esp,0x100180,emit,0x26060,core,core_bytes,room));
+ gh_game_init_state_initialize(init);gh_game_mt_seed_0030f2b0(&init->random,123);
+ put_word((uint8_t *)work+0x574,0x3f800000);
+ const uint32_t flags=word((uint8_t *)work+0x5e4);put_word((uint8_t *)work+0x5e4,flags|0x10000);
+ gh_effect_release_bindings storage={.effects=effects,.esp=esp,.esp_bytes=0x100180,.emitters=emit,.emitter_bytes=0x26060};
+ gh_effect_create_bindings producer={.storage=storage,.work=work,.random=&init->random,.model=&actor->model};
+ gh_effect_create_request request={.bank=1,.index=4,.actor=&actor->object.view,.mode=1,.selector=-1};
+ gh_effect_create_call call={0};CHECK(!gh_effect_create_begin(&call,&request));call.configuration_05288=1;
+ CHECK(!gh_game_effect_create_00306528(&call,&producer)&&call.complete&&call.count==2);
+ /* Both real rows certify only their original source, attachment and ESP00.
+  * Classifier negatives copy data rather than corrupt the ISO-backed table. */
+ const gh_game_mt unchanged=init->random;
+ for(unsigned slot=0;slot<2;slot++){
+  gh_effect_emitter_view v;CHECK(!gh_effect_create_emitter_at(effects,slot,&v));
+  CHECK(v.model==&actor->model&&v.actor==&actor->object.view&&v.selector==v.actor&&
+    v.part==actor->model.parts+4&&gh_effect_event_part_is_bound(v.record,v.actor,v.selector));
+  static const unsigned offsets[]={0,4,0xbc,0xbe,0xc0,0x128,0x130,0x133,0x134,0x136,0x2a0};
+  for(unsigned n=0;n<sizeof(offsets)/sizeof(*offsets);n++){
+   uint8_t wrong[0x2f0];memcpy(wrong,v.record.bytes,sizeof(wrong));wrong[offsets[n]]^=1;
+   CHECK(!gh_effect_event_part_is_bound((gh_effect_view){wrong,sizeof(wrong)},v.actor,v.selector));
+  }
+  uint8_t wrong_actor[0x300];memcpy(wrong_actor,v.actor->bytes,sizeof(wrong_actor));
+  gh_title_player_view fake=*v.actor;fake.bytes=wrong_actor;fake.size=sizeof(wrong_actor);
+  wrong_actor[0x2fe]^=1;CHECK(!gh_effect_event_part_is_bound(v.record,&fake,&fake));
+  wrong_actor[0x2fe]^=1;fake.original_vtable214^=1;CHECK(!gh_effect_event_part_is_bound(v.record,&fake,&fake));
+  CHECK(!gh_effect_event_part_is_bound(v.record,v.actor,NULL)&&
+    !gh_effect_event_part_is_bound(v.record,v.actor,&fake));
+ }
+ CHECK(!memcmp(&unchanged,&init->random,sizeof(unchanged)));
+ gh_effects_frame_globals globals={0};gh_camera_envelope envelope={0};uint32_t frontier,clock=0;
+ CHECK(!gh_effects_frame_globals_from_elf(&globals,elf,elf_bytes));globals.factor_741dc0=0x3f800000;
+ CHECK(!gh_game_camera_envelope_from_elf(&envelope,elf,elf_bytes,&frontier));
+ gh_game_scene_aux aux={0};gh_game_scene_tables actors={0};CHECK(!gh_scene_actors_0012e670(&actors,room));
+ gh_effects_frame_bindings bindings={.storage=storage,.work=work,.init=init,.globals=&globals,.profile=&aux,
+   .clock=effect_clock,.clock_context=&clock,.atan_coeff=envelope.atan_coeff,.policy=GH_STATIC_BINARY32_REFERENCE,.actors=&actors};
+ gh_game_effects_frame frame={0};unsigned children=0;
+ for(unsigned tick=0;tick<60;tick++){
+  gh_effect_status status=gh_game_effects_frame_update_0030f228(&frame,&bindings);
+  if(status)fprintf(stderr,"EV2C FX tick%u status%d pc%X emitter%u/%u esp%u/%u\n",tick,status,frame.frontier,frame.emitter_index,frame.emitter_stage,frame.esp_index,frame.esp_stage);
+  CHECK(!status);
+  for(unsigned i=0;i<1024;i++){gh_effect_esp_view v;if(!gh_effect_create_esp_at(effects,i,&v)){CHECK(!v.type&&v.actor==&actor->object.view&&v.selector==v.actor);++children;}}
+ }
+ CHECK(children);
+ int borrowed=0;
+ CHECK(gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view)==GH_EFFECT_UNSUPPORTED);
+ CHECK(!gh_effect_create_actor_has_live_refs(effects,&actor->object.view,&borrowed)&&borrowed);
+ /* EventEffect::Quit's first sweep sets stopped nodes pending retirement.
+  * Retrying the completed sweep must not draw MT or create more children. */
+
+ unsigned cursor=0;CHECK(!gh_game_effect_sweep_003062a8(&storage,&cursor,2,0xd7,1,&frontier));
+ const gh_game_mt stopped=init->random;
+ CHECK(!gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view));
+ CHECK(!gh_effect_create_actor_has_live_refs(effects,&actor->object.view,&borrowed)&&!borrowed);
+ CHECK(!gh_effect_create_detach_stopped_event_effects(effects,&actor->object.view));
+ CHECK(!gh_game_effect_sweep_003062a8(&storage,&cursor,2,0xd7,1,&frontier)&&
+   !memcmp(&stopped,&init->random,sizeof(stopped)));
+ for(unsigned tick=0;tick<300;tick++){
+  gh_effect_status status=gh_game_effects_frame_update_0030f228(&frame,&bindings);
+  if(status)fprintf(stderr,"EV2C FX retire tick%u status%d pc%X\n",tick,status,frame.frontier);CHECK(!status);
+ }
+ CHECK(!word(emit+0x26000));for(unsigned i=0;i<32;i++)CHECK(!word(esp+0x100000+4*i));
+ gh_scene_ray_triangle_state_release(&actors);gh_effect_create_forget_on_owner_destroy(effects);
+ free(effects);free(init);free(esp);free(emit);free(core);put_word((uint8_t *)work+0x5e4,flags);
+ puts("PASS EV2C actual R204 EST4 part4/texture4,5 ESP00 updates and original sweep/retirement");
+}
+
 static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,const gh_title_player_view *player)
 {
  gh_heap *heap;CHECK(!gh_heap_create(64*1024*1024,&heap));
@@ -658,6 +732,7 @@ static void check_r204_ev2c(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,co
   float value=(float)frame;memcpy(env.bytes+0x14,&value,4);gh_game_event_status status=gh_event_actor_play_move_000014c8(&play,&pb,&frontier);
   if(status)fprintf(stderr,"EV2C frame%u row%zu status%d pc%X\n",frame,play.row,status,frontier);CHECK(!status);
  }
+ check_ev2c_particles(disc,elf,elf_bytes,&room,&work,rows+5);
  gh_sound_control sound={.initialized=1,.recent_initialized=1};gh_event_actor_release release={0};
  gh_event_actor_release_bindings rb={.creation=&creation,.roster=&roster,.extra=&extra,.play=&play,.sound=&sound};
  CHECK(!gh_event_actor_quit_00001588(&release,&rb,&frontier)&&!gh_event_actor_start_release_00297a88(&release,&frontier));
