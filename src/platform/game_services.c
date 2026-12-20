@@ -27,6 +27,7 @@
 #include "../core/game_om_frame.h"
 #include "../core/game_om3bb.h"
 #include "../core/game_om35a.h"
+#include "../core/game_om359.h"
 #include "../core/game_om_plank.h"
 #include "../core/game_om382.h"
 #include "../core/game_player_factory.h"
@@ -410,7 +411,11 @@ static gh_game_services_status finalize_room_lifetime(gh_game_services*s){
  for(unsigned i=0;i<8;i++)if(in_pack(s->scene_at.jump_slots[i].bytes,base,bytes)){s->scene_at.jump_slots[i]=(gh_at_unit_view){0};changed=1;}
  if(changed)s->scene_at.ready=0;
  detach_bundle(&s->em_placements.file,base,bytes);detach_bundle(&s->em_placements.source_entries,base,bytes);
- if(in_pack(s->acd.records,base,bytes)){s->acd.records=NULL;s->acd.record_bytes=0;}
+ /* 137C1C compares an ACD record pointer. Its one-based native index
+  * cannot refer to an unrelated record in the next room's pack. */
+ if(in_pack(s->acd.records,base,bytes)){
+  s->acd.records=NULL;s->acd.record_bytes=0;s->acd.field30=0;
+ }
  s->em_resources=(gh_em_resource_prefix){0};
  s->em_resource_bindings=(gh_em_resource_bindings){0};
  s->enemy_bindings=(gh_enemy_ems_bindings){0};
@@ -5010,8 +5015,64 @@ static gh_scene_status room_r201_init(void *context,uint32_t *frontier)
   w32(work+(i?i*4:12),object->handle);
   ++s->r201_init_stage;
  }
- *frontier=0x488;
- return GH_SCENE_UNSUPPORTED;
+ /* REL0444..04D8 initializes the children before their common parent.
+  * An effect may pause Init. Do not recreate the other arm on retry. */
+ const gh_effect_create_bindings effects={.storage=player_effect_storage(s),.work=s->b.work,
+    .random=&s->b.init->random,
+    .atan_coeff=s->b.camera_envelope?s->b.camera_envelope->atan_coeff:NULL};
+ while(s->r201_init_stage<=10){
+  gh_om_object *arm=s->r201_machine[s->r201_init_stage-8].object;
+  if(!arm||arm->view.size<0x9fc){*frontier=0x444;return GH_SCENE_CALLEE;}
+  static const uint32_t banks[]={1,3,1,0xb};
+  if(!arm->initialization)memcpy(arm->view.bytes+0x9ec,banks,sizeof(banks));
+  const gh_scene_placement_status status=gh_om_factory_initialize_runtime_359(&s->om_factory,arm,&effects);
+  if(status){
+   *frontier=s->om_factory.frontier?s->om_factory.frontier:0x1a9a30;
+   return status==GH_PLACE_UNSUPPORTED?GH_SCENE_UNSUPPORTED:GH_SCENE_CALLEE;
+  }
+  ++s->r201_init_stage;
+ }
+ gh_om_object *parent=s->r201_machine[0].object;
+ if(s->r201_init_stage==11){
+  const gh_scene_placement_status status=gh_om_factory_initialize_runtime_35c(&s->om_factory,parent);
+  if(status){
+   *frontier=s->om_factory.frontier?s->om_factory.frontier:0x1adbe8;
+   return status==GH_PLACE_UNSUPPORTED?GH_SCENE_UNSUPPORTED:GH_SCENE_CALLEE;
+  }
+  static const uint32_t position[]={0x3d13dd98,0x40097f63,0x420302de,0x3f800000};
+  static const uint32_t rotation[]={0,0x3fc90fdb,0,0x3f800000};
+  memcpy(parent->view.alias_f0,position,sizeof(position));
+  memcpy(parent->view.bytes+0x100,rotation,sizeof(rotation));
+  ++s->r201_init_stage;
+ }
+ while(s->r201_init_stage<=13){
+  const unsigned i=s->r201_init_stage-12;
+  const float zero[4]={0,0,0,1},opposite[4]={0,0x1.921fb6p+1f,0,1};
+  if(gh_om35c_set_arm_001ae5b0(parent,i,s->r201_machine[1+i].object,zero,i?opposite:zero)){
+   *frontier=0x1ae5b0;return GH_SCENE_CALLEE;
+  }
+  ++s->r201_init_stage;
+ }
+ if(s->r201_init_stage==14){
+  w32(parent->view.bytes+0x250,u32(parent->view.bytes+0x250)|2u);
+  if(gh_game_cockpit_hide_middle_boss(s->cockpit)){*frontier=0x624;return GH_SCENE_CALLEE;}
+  ++s->r201_init_stage;
+ }
+ static const room_area_callback rows[]={
+  {0,0x828,0},{2,0x828,1},{1,0xa88,0},{3,0xa88,1},
+  {5,0x1248,0},{7,0x21b0,0},{6,0x27b0,0},{10,0x2810,0}
+ };
+ uint8_t cursor=(uint8_t)(s->r201_init_stage-14);
+ const gh_scene_status binding=bind_room_area_callbacks(s,rows,sizeof(rows)/sizeof(rows[0]),&cursor,frontier);
+ s->r201_init_stage=(uint8_t)(cursor+14);
+ if(binding)return binding;
+ gh_at_native_unit unit;
+ int original;
+ if(gh_scene_at_find_id_002c3118(&s->scene_at,9,&unit)||
+    gh_scene_at_set_enabled(&s->scene_at,unit,0,&original)){
+  *frontier=0x2c29f8;return GH_SCENE_CALLEE;
+ }
+ return GH_SCENE_OK;
 }
 
 static gh_scene_status room_r201_move(void *context,uint32_t *frontier)
@@ -10094,6 +10155,21 @@ static int enemy_destroy_descriptor(const gh_object_trans_request *q)
    (q->original_entry==0x284a90&&q->original_vtable==0x448ca0)||
    (q->original_entry==0x28e068&&q->original_vtable==0x44a528));
 }
+static int registered_machine_destroy_descriptor(const gh_game_services *s,const gh_object_trans_request *q)
+{
+ if(s->b.work->room!=0x201)return 0;
+ const int parent=q->original_entry==0x1adbc0&&q->original_vtable==0x427f48;
+ if(!parent&&(q->original_entry!=0x1a9938||q->original_vtable!=0x427cf0))return 0;
+ void *registered=NULL;
+ if(gh_room_object_lookup(&s->pools,q->handle,GH_ROOM_OBJECT_OM,&s->om_factory,&registered))return 0;
+ gh_om_object *o=registered;
+ if(!o||!o->initialization||o->view.bytes!=q->actor.bytes||o->view.size!=q->actor.size||
+    o->view.original_vtable214!=q->original_vtable)return 0;
+ const gh_om_factory *factory=NULL;
+ const gh_om_object *owner=parent?gh_om35c_registered_owner(&o->initialization->model,&factory):
+    gh_om359_registered_owner(&o->initialization->model,&factory);
+ return owner==o&&factory==&s->om_factory;
+}
 static int registered_weapon_destroy_descriptor(const gh_game_services *s,const gh_object_trans_request *q)
 {
  return q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
@@ -10416,7 +10492,8 @@ gh_game_services_status gh_game_services_release_enemies_002908c0(gh_game_servic
   int removed=0;
   /* The map save after JMP2 takes the same 2908C0 path as REL0830.
    * Save all live EMS rows before unlinking, including the second group. */
-  s->enemy_removal.r200_release_all=s->b.work->room==0x200||s->b.work->room==0x204;
+  s->enemy_removal.r200_release_all=s->b.work->room==0x200||s->b.work->room==0x201||
+    s->b.work->room==0x204||s->b.work->room==0x205;
   gh_actor_motion_status status=gh_enemy_ems_remove_00290770(s->enemies,&s->enemy_removal,
    handle,s->b.voices,&removed,frontier);
   if(status)return enemy_retire_status(status,0x290770,frontier);
@@ -10436,7 +10513,8 @@ gh_game_services_status gh_game_services_trans_actor(gh_game_services*s,const gh
  if(f)*f=0;if(!s||!q||!provider||!f||work!=s->b.work)return GH_SERVICES_ARGUMENT;
  if(registered_weapon_destroy_descriptor(s,q))return destroy_ems_weapon(s,q,f);
  if(q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&
-    ((gh_om_fragment_destroy_descriptor(&s->om_factory,q->handle,&q->actor,q->original_entry,q->original_vtable))||
+    (registered_machine_destroy_descriptor(s,q)||
+     (gh_om_fragment_destroy_descriptor(&s->om_factory,q->handle,&q->actor,q->original_entry,q->original_vtable))||
      (q->original_entry==0x1867c0&&q->original_vtable==0x422f90)||
      (q->original_entry==0x1c00c8&&q->original_vtable==0x429b88)||
      (q->original_entry==0x187d10&&q->original_vtable==0x423338)||

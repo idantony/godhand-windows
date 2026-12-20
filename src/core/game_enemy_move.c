@@ -6871,7 +6871,7 @@ static gh_actor_motion_status advance_substate0_00211c08(gh_enemy202_move *s,uin
     const int r102_em00=room_work->room==0x102&&dependency==0x200;
     const int r104_boss=gh_enemy203_is_r104_entry(&actor_state->entry->request,room_work->room);
     const int player_alive=(int16_t)half(s->player->bytes+0x54a)>0;
-    const int r200=gh_enemy201_is_r200_entry(&actor_state->entry->request,room_work->room);
+    const int r200=gh_enemy_stage2_is_cem00_entry(&actor_state->entry->request,room_work->room);
     const unsigned weapon=gh_enemy_timers_weapon_kind(actor_state->timers);
     const unsigned held=r200&&weapon==0x366?0:weapon;
     uint32_t pc=0;
@@ -8921,8 +8921,10 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int r200_wave_em01=r200_em01;
     const int r200_em0c=dependency==0x20c&&stamp==12&&!p[0x2f7];
     const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650]&&!p[0x2f7];
-    const int r200=((dependency==0x202&&stamp==1)||r200_em1a||r200_wave_em01||r200_em0c||r200_em00)&&
-        gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
+    const int carrier=dependency==0x202&&work->room==0x204&&
+        gh_enemy_entry_model_requests_weapon(&enemy->entry.initialize.model.model,0x3b7);
+    const int r200=carrier||(((dependency==0x202&&stamp==1)||r200_em1a||r200_wave_em01||r200_em0c||r200_em00)&&
+        gh_enemy201_is_r200_entry(&enemy->entry.request,work->room));
     if((!canonical_approach&&!r200&&!r100&&!r101&&!r101_unarmed&&!registered_em03&&!released_formation&&!registered_destination&&!r101_scenery&&!r102&&!r105&&!arena&&!arena_em0a&&!r104&&!r100_at2_enemy(work,p)&&
         ((dependency!=0x200&&!r100_em03&&!r100_at2_formation(work,p)&&!em0a)||work->room!=0x100))||
        !isfinite(distance)||distance<0)
@@ -8943,7 +8945,9 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     }
     if(s->substate67_stage==72){
         const gh_enemy_weapon_init *held=gh_enemy_timers_held_weapon(&enemy->timers);
-        if(word(p+0x6ec)||(held&&!equipped_em02&&(!held->weapon||(!r101&&!r100&&!(r200&&r200_em0c))||
+        const int held_b7=carrier&&held&&held->weapon&&held->weapon->kind==0x3b7&&
+            held->parent_model==&enemy->entry.initialize.model.model;
+        if(word(p+0x6ec)||(held&&!equipped_em02&&!held_b7&&(!held->weapon||(!r101&&!r100&&!(r200&&r200_em0c))||
            held->weapon->kind!=(r100?0x363:r200_em0c?0x366:0x361))))
             return stop(s,0x213a5c,GH_ACTOR_MOTION_UNSUPPORTED);
         const gh_object_view *resource=&enemy->entry.resource;

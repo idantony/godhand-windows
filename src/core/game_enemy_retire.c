@@ -185,7 +185,7 @@ static int r200_em201(const gh_enemy_ems_live *entry,uint32_t kind)
  * room registry still own this same EMS actor through physical mode3. */
 static int r200_exchanged_destructor_owner(const gh_enemy_ems_live *live,uint32_t dependency)
 {
-    if((dependency!=0x228&&dependency!=0x229)||!r200_em201(live,0x201)||!live->model)
+    if((dependency!=0x228&&dependency!=0x229)||!stage2_cem00(live,0x201)||!live->model)
         return 0;
     const gh_enemy_entry *entry=&live->enemy202->entry;
     const gh_actor_model *model=&entry->initialize.model.model;

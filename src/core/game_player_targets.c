@@ -1,4 +1,5 @@
 #include "game_player_targets.h"
+#include "game_om359.h"
 #include "game_scene_at_geometry.h"
 #include "game_camera.h"
 #include "game_actor_inverse.h"
@@ -87,6 +88,35 @@ gh_player_target_status gh_player_target_inside_arc_002da2d0(const void *elf, si
     return status;
 }
 static int point(const gh_title_player_view*v,float*out){if(!v->bytes||!v->alias_f0||(uintptr_t)v->alias_f0<(uintptr_t)v->bytes||(uintptr_t)v->alias_f0-(uintptr_t)v->bytes>v->size||12>v->size-((uintptr_t)v->alias_f0-(uintptr_t)v->bytes))return 0;memcpy(out,v->alias_f0,12);for(unsigned k=0;k<3;k++)if(!isfinite(out[k]))return 0;return 1;}
+/* The three target consumers use the same +68 position virtual. 359
+ * returns a height-clamped point on the active shape of the selected arm. */
+static gh_player_target_status object_target_position(const gh_player_target_bindings *b,
+ uint32_t handle,const gh_title_player_view *view,float position[3],uint32_t call_pc,uint32_t *frontier)
+{
+ const uint8_t *method=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x68,8);
+ if(!method||half(method))return fail(frontier,call_pc,GH_PLAYER_TARGET_UNSUPPORTED);
+ if(w(method+4)==0x1aa058&&view->original_vtable214==0x427cf0&&b->pools&&handle){
+  for(size_t i=0;i<b->pools->object_slots;i++){
+   const gh_room_object_binding *slot=b->pools->objects+i;
+   if(slot->handle!=handle||slot->kind!=GH_ROOM_OBJECT_OM||!slot->object||!slot->owner)continue;
+   gh_om_object *arm=slot->object;
+   if(arm->view.bytes!=view->bytes||arm->view.size!=view->size||arm->view.alias_f0!=view->alias_f0||
+      arm->handle!=handle||arm->runtime_kind!=0x359||!arm->initialization)break;
+   gh_om359_state *state=(gh_om359_state *)arm->initialization;
+   const gh_om_factory *owner=NULL;
+   if(gh_om359_registered_owner(&state->common.model,&owner)!=arm||owner!=slot->owner)break;
+   if(gh_om359_target_position_001aa058(state,b->player,position))
+    return fail(frontier,state->common.frontier?state->common.frontier:0x1aa058,GH_PLAYER_TARGET_UNSUPPORTED);
+   return GH_PLAYER_TARGET_OK;
+  }
+  return fail(frontier,0x1aa058,GH_PLAYER_TARGET_UNSUPPORTED);
+ }
+ const uint8_t *data=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x80,8);
+ if(w(method+4)!=0x2a93a8||!data||half(data)||w(data+4)!=0x2a9458)
+  return fail(frontier,call_pc,GH_PLAYER_TARGET_UNSUPPORTED);
+ return point(view,position)?GH_PLAYER_TARGET_OK:
+    fail(frontier,call_pc==0x124e68?0x2a93a8:0x2a9458,GH_PLAYER_TARGET_ARGUMENT);
+}
 static float distance(const float*a,const float*b){float x=sub(a[0],b[0]),y=sub(a[1],b[1]),z=sub(a[2],b[2]);return add(add(mul(x,x),mul(y,y)),mul(z,z));}
 static int pickup_kind(unsigned id){switch(id){case 0x361:case 0x362:case 0x363:case 0x368:case 0x36d:case 0x375:case 0x377:case 0x378:case 0x379:case 0x37b:case 0x380:case 0x390:case 0x3a8:case 0x3a9:case 0x3aa:case 0x3ab:case 0x3ad:case 0x3ae:case 0x3af:case 0x3b4:case 0x3b7:return 1;default:return 0;}}
 static gh_player_target_status query(const gh_player_target_bindings*b,int kind,gh_player_target*out,uint32_t*f){const gh_room_vector*v=NULL;if(!b->pools||gh_room_registry_view(b->pools,0x754c58,&v)||!v||v->count>v->capacity||(v->count&&!v->allocation.pointer))return fail(f,0x129cc8,GH_PLAYER_TARGET_ARGUMENT);gh_player_target selected={0};if(!v->count){*out=selected;return GH_PLAYER_TARGET_OK;}if(!b->resolve)return fail(f,kind==0?0x12a610:kind==1?0x12b328:0x129cc8,GH_PLAYER_TARGET_UNSUPPORTED);float origin[4],matrix[16],local[3]={0,0,kind==1?.8f:0},player_point[3],table[19];for(unsigned k=0;k<16;k++){matrix[k]=number(w(b->player->bytes+0x80+k*4));if(!isfinite(matrix[k]))return fail(f,0x30a2b0,GH_PLAYER_TARGET_NUMERIC);}if(!point(b->player,player_point))return fail(f,0x2db6b0,GH_PLAYER_TARGET_ARGUMENT);if(gh_scene_at_apply_world_001508d8(matrix,local,origin))return fail(f,0x30a2b0,GH_PLAYER_TARGET_NUMERIC);int have_constants=0;float nearest=2.25f;
@@ -272,12 +302,9 @@ static gh_player_target_status enemy_focus(const gh_player_target_bindings *b,
   const uint32_t flags=w(p+0x5b8);
   if((mode!=FOCUS_FALLBACK&&!(flags&0x1000u))||(w(p+0x5b0)&4u)||!gh_player_target_object_eligible_001b79e0(&view))continue;
 
-  const uint8_t *method=elf_span(b->elf,b->elf_bytes,view.original_vtable214+0x68,8);
-  const uint8_t *position=elf_span(b->elf,b->elf_bytes,view.original_vtable214+0x80,8);
-  if(!method||half(method)||w(method+4)!=0x2a93a8||!position||half(position)||w(position+4)!=0x2a9458)
-   return fail(f,0x2915ac,GH_PLAYER_TARGET_UNSUPPORTED);
   float candidate[3];
-  if(!point(&view,candidate))return fail(f,0x2a9458,GH_PLAYER_TARGET_ARGUMENT);
+  status=object_target_position(b,handle,&view,candidate,0x2915ac,f);
+  if(status)return status;
   const int wide=(flags&0x400u)!=0;
   int accepted;
   status=consider_focus(b,origin,candidate,heading,wide?add(range,range):range,
@@ -421,11 +448,8 @@ static gh_player_target_status keep_attack_target(const gh_player_target_binding
   gh_player_target_status status=gh_enemy_target_position_00275978(target,position);
   if(status)return fail(f,0x275978,status);
  }else{
-  const uint8_t *method=elf_span(b->elf,b->elf_bytes,target->original_vtable214+0x68,8);
-  const uint8_t *data=elf_span(b->elf,b->elf_bytes,target->original_vtable214+0x80,8);
-  if(!method||half(method)||w(method+4)!=0x2a93a8||!data||half(data)||w(data+4)!=0x2a9458)
-   return fail(f,0x124d60,GH_PLAYER_TARGET_UNSUPPORTED);
-  if(!point(target,position))return fail(f,0x2a9458,GH_PLAYER_TARGET_ARGUMENT);
+  gh_player_target_status status=object_target_position(b,current->handle,target,position,0x124d60,f);
+  if(status)return status;
  }
  float x=sub(origin[0],position[0]),z=sub(origin[2],position[2]);
  float squared=add(mul(x,x),mul(z,z));
@@ -538,11 +562,7 @@ gh_player_target_status gh_player_throw_target_position(const gh_player_target_b
   const gh_player_target_status status=gh_enemy_target_position_00275978(view,position);
   return status?fail(frontier,0x275978,status):GH_PLAYER_TARGET_OK;
  }
- const uint8_t *method=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x68,8);
- const uint8_t *position_method=elf_span(b->elf,b->elf_bytes,view->original_vtable214+0x80,8);
- if(!method||half(method)||w(method+4)!=0x2a93a8||!position_method||half(position_method)||w(position_method+4)!=0x2a9458)
-  return fail(frontier,0x124e68,GH_PLAYER_TARGET_UNSUPPORTED);
- return point(view,position)?GH_PLAYER_TARGET_OK:fail(frontier,0x2a93a8,GH_PLAYER_TARGET_ARGUMENT);
+ return object_target_position(b,target->handle,view,position,0x124e68,frontier);
 }
 
 gh_player_target_status gh_player_throw_target_00124540(const gh_player_target_bindings *b,

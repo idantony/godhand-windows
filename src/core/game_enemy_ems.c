@@ -2721,11 +2721,7 @@ gh_actor_motion_status gh_enemy_ems_mark_held_weapon_00312708(gh_enemy_ems *owne
        held->model.root.bytes!=actor||object_word(actor+0x214)!=0x42aa98||
        ((held->weapon->kind<0x361||held->weapon->kind>0x363)&&
         !(held->weapon->bindings.work==entry->enemy202->entry.b.work&&
-          ((held->weapon->kind==0x366&&entry->enemy202->entry.request.dependency_kind==0x21a&&
-            gh_enemy201_is_r200_entry(&entry->enemy202->entry.request,
-                entry->enemy202->entry.b.work->room))||
-           (held->weapon->kind==0x368&&entry->enemy202->entry.request.entry_number==0x11&&
-            gh_enemy_entry_model_is_r200(held->parent_model)))))||
+          gh_enemy_entry_model_requests_weapon(held->parent_model,held->weapon->kind)))||
        (object_word(actor+0x2fc)>>16)!=held->weapon->kind)
         return retire_stop(frontier,0x312748);
     if(!(object_word(actor+0x250)&0x80000000u)){
@@ -2788,8 +2784,10 @@ static gh_actor_motion_status retire_weapon_mode3(gh_enemy_ems *owner,
     /* The registered retiring holder was authenticated before ending its
      * parent borrow. 366/368 use the same original 42AA98 destructor; only
      * 03AE takes its extra bank branch in 1C91B0. */
-    if((kind<0x361||kind>0x363)&&
-       !((kind==0x366||kind==0x368)&&weapon->bindings.work->room==0x200))
+    const unsigned room=weapon->bindings.work->room;
+    const int stage2=(kind==0x366&&(room==0x200||room==0x204||room==0x205))||
+        (kind==0x368&&(room==0x200||room==0x205))||(kind==0x3b7&&room==0x204);
+    if((kind<0x361||kind>0x363)&&!stage2)
         return retire_stop(frontier,0x1c91b0);
     if(!call->stage){
         const gh_room_vector *primary,*secondary;

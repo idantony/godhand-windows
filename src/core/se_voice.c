@@ -17,6 +17,7 @@
 #include "game_actor_motion_step.h"
 #include "game_enemy_entry.h"
 #include "game_enemy_row2.h"
+#include "game_enemy_2a2.h"
 #include "game_enemy_damage.h"
 #include "game_effect_create.h"
 #include "game_effect_attack.h"
@@ -1692,6 +1693,23 @@ static int ema2_death_cue_profile(const struct voice *v,int16_t bank,int16_t pro
  for(unsigned i=0;i<12;i++)if(w(p+4*i)!=row[i])return 0;
  return !sample||(w(sample)==0x3570&&w(sample+4)==11025&&
     w(sample+8)==0x5fcb80ff&&!w(sample+12));
+}
+
+/* The R204 EMA2 cry is a four-way local 60 request. Keep the descriptor
+ * and the resolved sample bound to this room's internal sound bank. */
+static int r204_ema2_voice(const struct voice *v,int16_t bank,int16_t program,
+ const uint8_t *p,const uint8_t *sample)
+{
+ if(!v->source_owner||bank!=2||v->requested_bank!=bank||v->requested_program!=0x60||
+    program<0x60||program>0x63||v->part_index!=-1||!gh_enemy_entry_model_is_registered_heavy(v->model)||
+    !gh_enemy2a2_is_r204_entry(&v->model->enemy_entry->request,v->model->work->room))return 0;
+ static const uint32_t offsets[]={0x12550,0x141a0,0x16010,0x17e80};
+ const unsigned i=(unsigned)program-0x60;
+ return h(p)==2&&h(p+2)==(unsigned)program&&w(p+4)==0x011a0009u+i&&
+    w(p+8)==0x250&&w(p+12)==0x00200000&&w(p+16)==(i<2?0x006e006eu:0x007f007fu)&&
+    w(p+20)==0x005a0040&&!w(p+24)&&!w(p+28)&&w(p+32)==(i?4u:0x304u)&&
+    w(p+36)==0x401&&w(p+40)==0xffff&&!w(p+44)&&w(sample)==offsets[i]&&
+    w(sample+4)==11025&&w(sample+8)==0x5fc080ff&&!w(sample+12);
 }
 
 /* 287090 uses the R102 room bank for EMA2's two poisoned cries.
@@ -5134,7 +5152,8 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
      ema3_recovery_cue(candidate,bank,program,p,descriptor.data)||
      ema2_home_cue_profile(candidate,bank,program,p,descriptor.data)||
      ema2_death_cue_profile(candidate,bank,program,p,descriptor.data)))||
-    (adsr2==0x5fc0&&r102_ema2_poison_profile(candidate,bank,program,p,descriptor.data));
+    (adsr2==0x5fc0&&(r102_ema2_poison_profile(candidate,bank,program,p,descriptor.data)||
+     (r204_ema2_voice(candidate,bank,program,p,descriptor.data)&&r204_internal_bank(s->registry))));
  /* The loop bit also requires the physical ADPCM repeat markers and stable
   * predictor history validated by the decoder. */
  const int emad_loop=emad_room_loop(candidate,bank,program,p);
