@@ -3413,6 +3413,7 @@ static int stride_wrapped(const gh_actor_motion *m,const uint8_t *p,unsigned fra
  * update. The first choice clears 2F4, but does not replace the C1.
  * Verify the same owner and row on both sides of that choice. */
 enum { PARTNER_CHOOSE=242 };
+static int registered_em27_airborne(const gh_enemy202_move *,const uint8_t *);
 static int registered_linked_partner(const gh_enemy202_move *,const uint8_t *,int);
 
 /* TXE0 keeps the unarmed MD0 owner and initial appearance. Validate
@@ -3602,6 +3603,12 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         registered_balcony_unarmed(s,p)&&(word(p+0x17b4)==3||word(p+0x17b4)==4||word(p+0x17b4)==6)&&
         word(p+0x17ac)==half(p+0x54a)+word(p+0x17b4)&&
         (bound_recovery_row(s,0x2d0)||bound_recovery_row(s,0x2d8))&&card_attack_ended(return_motion,p,11,0);
+    /* 254450's fast recovery (phase 5) chooses immediately after the
+     * final 5C8/5CC sample. Ordinary phase 3 takes 274FE8 instead. */
+    const int em27_roll_return=s->pending_ai_pc==0x254450&&s->dispatch_pc==0x24c0f0&&
+        dependency==0x227&&mode==0x801&&p[0x2f6]==5&&p[0x1864]<=1&&
+        registered_em27_airborne(s,p)&&card_attack_ended(return_motion,p,25,0x10)&&
+        completed_interval_sample(return_motion,p,1);
     const int registered_reaction_return=(balcony_square_return||
         (s->pending_ai_pc==0x24da80&&mode==0x0101&&s->state1_phase==13))&&
         p[0x2f6]==1&&!p[0x2f7]&&p[0x1864]<=1&&
@@ -3692,7 +3699,7 @@ static gh_actor_motion_status choose_after_substate_002705d8(gh_enemy202_move *s
         s->substate67_stage==91&&word(p+0x2f4)==0x10300&&
         (registered_north_exchange(s,p)||registered_gate_unarmed(s,p))&&registered_home_002112f0(s,p);
     if(dependency!=0x200&&dependency!=0x202&&dependency!=0x203&&dependency!=0x20a&&!r101_em0f_return&&
-        !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&
+        !r101_em27_run_tail&&!exchanged_entry&&!street_home&&!linked_turn_return&&!em27_roll_return&&
         !(dependency==0x227&&s->pending_ai_pc==0x2311a8&&s->substate67_stage==PARTNER_CHOOSE&&
           word(p+0x2f4)==0x16500&&registered_linked_partner(s,p,0))&&
         !(s->pending_ai_pc==0x2580b8&&p[0x2f6]==9&&registered_card_stun_motion(s,p))&&
@@ -4006,6 +4013,8 @@ static gh_actor_motion_status enemy_home_range_0026e588(gh_enemy202_move *s,
     return GH_ACTOR_MOTION_OK;
 }
 
+static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *,uint8_t *,int *);
+
 /* Ordinary active dependencies beyond every 211C08 attack radius. */
 static gh_actor_motion_status attack_choice_ordinary_far(gh_enemy202_move *s,
     uint8_t *p, float distance, float face, int *chosen)
@@ -4019,7 +4028,10 @@ static gh_actor_motion_status attack_choice_ordinary_far(gh_enemy202_move *s,
     if(number(word(p+0x16c0))>0)enemy_decision(p,0,0x13,0);
     else if(number(word(p+0x1734))>0)enemy_decision(p,0,0x89,0);
     else{
-        if((int32_t)word(manager+0x530)>0)return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
+        if((int32_t)word(manager+0x530)>0){
+            const gh_actor_motion_status status=arena_explosive_escape_0026e258(s,p,chosen);
+            if(status||*chosen)return status;
+        }
         gh_actor_motion_status status=enemy_home_range_0026e588(s,p,distance,chosen);
         if(status||*chosen)return status;
         if(registered_unarmed_em00_choice_owner(s,p)&&enemy->b.entry.work->room==0x501&&
@@ -4852,8 +4864,20 @@ static gh_actor_motion_status attack_in_range_002630f0(gh_enemy202_move *s,uint8
 }
 
 
-static gh_actor_motion_status em0f_explosive_escape_0026e258(gh_enemy202_move *s,uint8_t *p,int *chosen)
+static int wave4_explosive_owner(const gh_enemy202_move *s,const uint8_t *p)
 {
+    return s->enemy&&s->runtime.motion==&s->enemy->motion.motion&&
+        registered_em27_resource_owner(s,p)&&gh_enemy_entry_model_is_r101_wave4(s->runtime.motion->b.model)&&
+        !word(p+0x6ec)&&!gh_enemy_timers_held_weapon(&s->enemy->timers)&&
+        !gh_enemy_timers_room_weapon(&s->enemy->timers)&&p[0x17c3]<=1;
+}
+
+/* The manager's two-frame warning can outlast the enemy that threw
+ * the grenade. 4457B0 selects 26E318 for both 20F and runtime 227. */
+static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *s,uint8_t *p,int *chosen)
+{
+    if(!r101_arena_em0f(s->enemy)&&!wave4_explosive_owner(s,p))
+        return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
     const uint8_t *manager=s->enemy->b.entry.init->enemies;
     float position_at[3],explosive[3];
     if(!position(&s->enemy->entry.object.view,position_at))
@@ -4897,8 +4921,7 @@ static gh_actor_motion_status attack_choice_common(gh_enemy202_move *s,uint8_t *
     else if(override>0)enemy_decision(p,0,0x89,0);
     else{
         if((int32_t)word(manager+0x530)>0){
-            if(!r101_arena_em0f(enemy))return stop(s,0x26e258,GH_ACTOR_MOTION_UNSUPPORTED);
-            const gh_actor_motion_status status=em0f_explosive_escape_0026e258(s,p,chosen);
+            const gh_actor_motion_status status=arena_explosive_escape_0026e258(s,p,chosen);
             if(status||*chosen)return status;
         }
         gh_actor_motion_status status=enemy_home_range_0026e588(s,p,distance,chosen);
@@ -9298,7 +9321,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
     const int registered_pursuit=dependency==0x200&&
         registered_unarmed_destination_kind(s,p,3)&&
         ((half(p+0x2f4)==0x1300&&p[0x2f6]<=1&&!p[0x2f7])||destination_resume);
-    const int explosive_escape=mode==7&&r101_arena_em0f(enemy)&&p[0x2f7]<=1;
+    const int explosive_escape=mode==7&&p[0x2f7]<=1&&
+        (r101_arena_em0f(enemy)||wave4_explosive_owner(s,p));
     const int r105=mode==2&&r105_battle_enemy(work,p);
     const int area11=work->room==0x102&&mode==2&&
         ((stamp==0x17&&dependency==0x202)||(stamp==7&&dependency==0x200));
@@ -9389,7 +9413,8 @@ static gh_actor_motion_status advance_substate13_00218c48(gh_enemy202_move *s,ui
             if(registered_destination||registered_pursuit||registered_walk)row=destination_row;
             if(r200_home)row=dependency==0x20c?0x1ec4:r200_em1a_home?0x10c0:
                 dependency==0x202?0x660:0xc0;
-            if(explosive_escape)row=0xd10;
+            /* Mode 7 uses 436AE0, not the pursuit table at 4366E0. */
+            if(explosive_escape)row=dependency==0x227?0x114:0xd10;
             if(arena_boss)row=0x10b0;
             if(r101_armed)row=0x4b8;
             if(r102)row=held?(held->weapon->kind==0x3b7?0x4f4:0x4b8):word(p+0x6ec)?0x4b8:0xd10;
@@ -15337,6 +15362,12 @@ static int registered_linked_partner(const gh_enemy202_move *s,const uint8_t *p,
             return completed_registered_motion_call(s,0,5,flags)&&motion->motion.frames==61&&
                 completed_interval_sample(motion,p,6);
         if(!completed_registered_motion_call(s,0,10,flags))return 0;
+        /* 26EC60 can interrupt the B0 walk or the faster B8 run. */
+        if(gh_enemy_entry_model_is_r101_wave4(motion->b.model)){
+            const unsigned frames=bound_recovery_row(s,0xb0)?61:bound_recovery_row(s,0xb8)?70:0;
+            if(frames)return motion->motion.frames==frames&&motion->sequence_time>=0&&
+                motion->sequence_time<frames&&completed_interval_sample(motion,p,0);
+        }
         const int chase=bound_recovery_row(s,0xc0);
         if(chase||bound_recovery_row(s,0x3a4))
             return motion->motion.frames==(chase?36u:16u)&&

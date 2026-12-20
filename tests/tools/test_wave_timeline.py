@@ -21,6 +21,53 @@ def frame(tick, actors=(), epoch=9, phase=0, count=None):
 
 
 class Timeline(unittest.TestCase):
+    def test_optional_resources_and_distinct_clocks(self):
+        def enriched(tick, bits):
+            rows = frame(tick)
+            tag, raw = rows[0].split(b" ", 1)
+            row = json.loads(raw)
+            row["resources"] = {"known": True, "heat": {"current_bits": bits}}
+            rows[0] = tag + b" " + json.dumps(row).encode() + b"\n"
+            return rows
+        award = b'QA_ITEM_AWARD {"tick":55008,"room":257,"kind":968}\n'
+        trace = enriched(10, 0x3f800000) + [award] + enriched(11, 0x40000000)
+        self.assertNotIn("heat", wave.summarize(trace, 257, 10, 11))
+        result = wave.summarize(trace, 257, 10, 11, resources=True)
+        self.assertEqual([v[1]["current"] for v in result["heat"]], [1., 2.])
+        self.assertEqual(result["item_awards"][0]["native_tick"], 11)
+        self.assertEqual(result["item_awards"][0]["work_clock"], 55008)
+        self.assertEqual(result["item_awards"][0]["association"], "following_complete_frame")
+        self.assertNotIn("heat", wave.summarize(frame(1), 257, 1, 1, resources=True))
+        self.assertNotIn("item_awards", wave.summarize(frame(1), 257, 1, 1, resources=True))
+        # Changing the clock difference does not affect stream association.
+        trace[3] = award.replace(b"55008", b"123")
+        self.assertEqual(wave.summarize(trace, 257, 10, 11, resources=True)["item_awards"][0]["work_clock"], 123)
+
+    def test_award_samples_without_log_and_pre_window_filter(self):
+        def with_kind(tick, kind):
+            rows = frame(tick)
+            roster = json.loads(rows[0].split(b" ", 1)[1])
+            roster["resources"] = {"known": True, "last_award_kind": kind}
+            rows[0] = wave.ROSTER + b" " + json.dumps(roster).encode() + b"\n"
+            return rows
+        old = b'QA_ITEM_AWARD {"tick":922,"room":257,"kind":968}\n'
+        trace = [old] + frame(8) + with_kind(9, 65535) + with_kind(10, 0x3e2)
+        result = wave.summarize(trace, 257, 9, 10, resources=True)
+        self.assertNotIn("item_awards", result)
+        self.assertEqual(result["last_award_samples"], [[10, 0x3e2]])
+
+    def test_resource_filtering_and_unknown_heat(self):
+        award = b'QA_ITEM_AWARD {"tick":777,"room":258,"kind":968}\n'
+        self.assertNotIn("item_awards", wave.summarize([award] + frame(10), 257, 10, 10, resources=True))
+        rows = frame(10)
+        row = json.loads(rows[0].split(b" ", 1)[1])
+        row["resources"] = {"known": False, "heat": {"current_bits": 0}}
+        rows[0] = wave.ROSTER + b" " + json.dumps(row).encode() + b"\n"
+        self.assertNotIn("heat", wave.summarize(rows, 257, 10, 10, resources=True))
+        # An incomplete frame must never publish its queued pickup.
+        with self.assertRaises(ValueError):
+            wave.summarize([award] + frame(10)[:-1], 257, 10, 10, resources=True)
+
     def test_retirement_and_reused_stamp(self):
         trace = frame(9) + frame(10, [(12, 37, 13, 527)]) + frame(11, [(12, 37, 0, 527)])
         trace += frame(12, [(12, 37, 0, 527)]) + frame(13) + frame(14, [(13, 37, 322, 551)])

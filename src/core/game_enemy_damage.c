@@ -1681,14 +1681,16 @@ static int balcony_leap_sample(const gh_actor_motion *m,const uint8_t *p)
 
 /* 20B960 tests SEQ20 independently of the remaining HP. Retain
  * 28FB88's exact nonlethal loss for the counter and the 0701 fall. */
-static int balcony_leap_loss(const gh_enemy_actor *enemy,const uint8_t *p)
+static int unarmed_em27_leap_loss(const gh_enemy_actor *enemy,const uint8_t *p)
 {
  const gh_actor_motion *m=&enemy->motion.motion;
  const unsigned hp=half(p+0x54a);
  return hp&&word(p+0x17ac)==hp+12u&&word(p+0x17ac)<=half(p+0x548)&&word(p+0x17b4)==12&&
     p[0x17b8]==2&&!p[0x17c3]&&!p[0x622]&&!word(p+0x6ec)&&word(p+0x16d4)==0x08000000u&&
-    gh_enemy_entry_model_is_r103_balcony(m->b.model)&&owned_reaction_invocation(enemy)&&
-    balcony_leap_sample(m,p);
+    (gh_enemy_entry_model_is_r103_balcony(m->b.model)||
+     (gh_enemy_entry_model_is_r101_wave4(m->b.model)&&gh_enemy_entry_has_exchange_item(&enemy->entry)&&
+      word(p+0x16d0)==0x24200002u&&!word(p+0x6f0)&&!word(p+0x708)))&&
+    owned_reaction_invocation(enemy)&&balcony_leap_sample(m,p);
 }
 
 /* Give12 uses 431664 -> 20BBB0. Unless the target is already
@@ -1784,7 +1786,7 @@ int gh_enemy_r105_kick_fall(const gh_enemy_actor *enemy)
         exchange_landed_sample(enemy,p));
  return gh_enemy_entry_has_exchange_item(&enemy->entry)&&word(p+0x564)==0x227&&
     word(p+0x17b4)==12&&word(p+0x17ac)==half(p+0x54a)+12u&&
-    word(p+0x17ac)<=half(p+0x548)&&((word(p+0x2f4)==0x701&&balcony_leap_loss(enemy,p))||
+    word(p+0x17ac)<=half(p+0x548)&&((word(p+0x2f4)==0x701&&unarmed_em27_leap_loss(enemy,p))||
         r105_short_kick_sample(enemy,p,1)||exchanged_grounded_rise(enemy,p,0x701)||
         r105_stunned_ground(enemy,p,1));
 }
@@ -4322,8 +4324,9 @@ static int r101_em0f_kick(const gh_enemy_actor *enemy,const uint8_t *p,int post)
       issued_motion_interval(m,p,0xfec,0xff0,10,mirror,5,0x900)));
  if(post){
     const unsigned prior=word(p+0x17ac),debit=grab&&(seq&0x100u)?24u:12u;
+    const int rising_grab=grab&&seq==0x920&&action==0x701;
     if(!prior||prior>half(p+0x548)||word(p+0x17b4)!=debit||
-       (hp?((action!=0x101&&action!=0x20101)||prior!=hp+debit):(action!=0x701||prior>debit)))return 0;
+       (hp?((action!=0x101&&action!=0x20101&&!rising_grab)||prior!=hp+debit):(action!=0x701||prior>debit)))return 0;
  }
  if(grab)return 1;
  /* The evade ends before the idle rebind, leaving the D08
@@ -6164,14 +6167,60 @@ static int r200_catapult_contact(const gh_enemy_actor *enemy,const gh_hitarea_ob
 static int r101_grenade_contact(const gh_enemy_actor *enemy,const gh_title_player_view *source,
     uint16_t effect,uint32_t power)
 {
-    if(effect!=0x30||power!=50||!source||!source->bytes||source->size!=0x680||
+    if(effect!=0x30||power!=50||!enemy||!source||!source->bytes||source->size!=0x680||
        source->original_vtable214!=0x4282f0||word(source->bytes+0x214)!=0x4282f0||
        half(source->bytes+0x2fe)!=0x364||source->bytes[0x2f4]!=3||
        !enemy->entry.b.work||enemy->entry.b.work->room!=0x101)return 0;
     const uint8_t *actor=enemy->entry.object.view.bytes;
     const unsigned stamp=half(actor+0x640);
-    return word(actor+0x564)==0x20f&&actor[0x1650]==6&&
-        gh_enemy202_is_r101_em0f_stamp(stamp);
+    if(word(actor+0x564)==0x20f)
+        return actor[0x1650]==6&&gh_enemy202_is_r101_em0f_stamp(stamp);
+    /* The last OM364 of an earlier wave is still a real two-group
+     * attacker when the next EMS batch enters. Match its live owner,
+     * the actual Take packet and the receiver's registered resource. */
+    const gh_enemy_entry *entry=&enemy->entry;
+    const gh_hitarea_object *body=&enemy->hitareas.units[0];
+    const gh_room_pools *pools=entry->b.pools;
+    gh_title_player_view *receiver=NULL;
+    const gh_title_player_view *giver=NULL;
+    if(!gh_enemy_entry_model_is_r101_wave4(&entry->initialize.model.model)||
+       !enemy->hitareas.created[0]||!body->bytes||body->size<0x64||body->fallback||
+       body->state!=entry->b.init||body->group!=2||word(body->bytes+0x60)!=3||
+       word(body->bytes+0x40)!=UINT32_MAX||half(body->bytes+0x44)||
+       half(body->bytes+0x46)!=effect||word(body->bytes+0x4c)!=power||
+       gh_hitarea_object_actor(body,&receiver)||receiver!=&entry->object.view||
+       gh_hitarea_object_last_hit_actor(body,&giver)||giver!=source||
+       !pools||!pools->initialized||!pools->objects||pools->object_slots>pools->object_capacity)return 0;
+    for(size_t i=0;i<pools->object_slots;i++){
+        const gh_room_object_binding *binding=pools->objects+i;
+        if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->object||!binding->owner)continue;
+        const gh_om_object *object=binding->object;
+        if(source!=&object->view)continue;
+        const gh_om_factory *factory=binding->owner;
+        const gh_om364_state *state=(const gh_om364_state *)object->initialization;
+        return object->registered&&object->runtime_created&&object->runtime_kind==0x364&&
+            object->runtime_resource_id==0xffff&&object->handle==binding->handle&&
+            factory->bindings.pools==pools&&factory->bindings.work==entry->b.work&&
+            state&&state->setup_stage==8&&!state->parent&&!state->parent_handle&&
+            !word(source->bytes+0x600)&&state->areas_created[0]&&state->areas_created[1]&&
+            /* 1B0F70 cleared both Give groups after the collision
+             * pass. The receiver's Take still owns the selected packet. */
+            state->areas[0].bytes&&state->areas[1].bytes&&state->areas[0].size>=0x50&&state->areas[1].size>=0x50&&
+            !half(state->areas[0].bytes+0x46)&&!word(state->areas[0].bytes+0x4c)&&
+            !half(state->areas[1].bytes+0x46)&&!word(state->areas[1].bytes+0x4c);
+    }
+    return 0;
+}
+
+int gh_enemy_wave4_grenade_post(const gh_enemy_actor *enemy)
+{
+    if(!enemy||!gh_enemy_entry_model_is_r101_wave4(&enemy->entry.initialize.model.model))return 0;
+    const uint8_t *p=enemy->entry.object.view.bytes;
+    const gh_title_player_view *source=NULL;
+    return word(p+0x2f4)==0x02000801&&word(p+0x17b4)==50&&half(p+0x54a)&&
+        word(p+0x17ac)==half(p+0x54a)+50u&&word(p+0x17ac)<=half(p+0x548)&&
+        !gh_hitarea_object_last_hit_actor(&enemy->hitareas.units[0],&source)&&
+        r101_grenade_contact(enemy,source,0x30,50);
 }
 
 /* The R100 OM307's authored A-box (1891CC/1891E0) publishes Give53/10.
@@ -6834,7 +6883,10 @@ static gh_actor_motion_status environment_hit(gh_enemy202_hit_call *call,
 
         /* A living Give53 at 630 sample zero also reaches 20BCE8.
          * Selector 1 draws once at 20CB18, then 4318C8 selects 20C9A8.
-         * The remaining counter tables reject 2E/52/53 before RNG. */
+         * The remaining counter tables reject 2E/52/53 before RNG.
+         * For Give30, 20CAC8 likewise draws only for 17BC==1.
+         * 43237C/431F6C/4321FC point directly to the false exits
+         * 20D3EC/20D11C/20D380, independent of rank and 17BB. */
         if (((effect != 0x52 && !grenade) || !dead) && p[0x17bc] == 1) {
             uint32_t random;
             if (gh_game_mt_next_0030f348(&body->state->random, &random))
@@ -7877,10 +7929,13 @@ static int em27_guard_strike(const gh_enemy_actor *enemy,const gh_title_player_v
     const uint8_t *p=enemy->entry.object.view.bytes;
     const gh_actor_motion *m=&enemy->motion.motion;
     const uint32_t state=word(p+0x2f4);
+    const int side=gh_enemy_entry_model_is_r101_wave4(m->b.model)&&
+        gh_enemy_entry_has_exchange_item(&enemy->entry)&&registered_em27_contact_owner(enemy,p);
     return (resumed?state==0x1006900u:(state&~0x1000000u)==0x16900u)&&
-        card_behavior(p,0x04202402u)&&word(p+0x16d4)==0x08000000u&&
+        (side?em27_mode_behavior(m->b.model,p,0x04202402u):card_behavior(p,0x04202402u))&&
+        word(p+0x16d4)==0x08000000u&&
         p[0x17bc]==2&&p[0x17bd]==2&&!word(p+0x6ec)&&isfinite(number(p+0x173c))&&
-        (balcony_player_strike(enemy,player)||(street_card_owner(m->b.model)&&
+        (balcony_player_strike(enemy,player)||((side||street_card_owner(m->b.model))&&
           !enemy->entry.b.init->heat[0x10]&&registered_player_ledger(enemy,&enemy->hitareas.units[0],player)&&
           gh_enemy_em27_triangle_take(enemy,p)))&&
         owned_reaction_invocation(enemy)&&arena_motion_sample_flags(m,p,0x39c,3,m->flags,1,0xc0);
@@ -10443,10 +10498,16 @@ gh_actor_motion_status gh_enemy202_hit_0020a178(
             (card_turn||(rank==1&&!(flags&0x100u)&&registered_em00_square_owner(enemy,p,effect)));
         const int airborne_balcony=balcony_strike&&triangle&&flags==0x820&&
             word(p+0x2f4)==0x14200u&&p[0x17b8]==2&&
-            (balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||balcony_leap_loss(enemy,p));
+            (balcony_lethal_attack(&enemy->entry,&enemy->motion.motion,p)||unarmed_em27_leap_loss(enemy,p));
         const int airborne_leader=triangle&&source==player&&word(p+0x2f4)==0x14200u&&
             arena_leader_loss(enemy,player,p);
-        const int airborne_triangle=airborne_balcony||airborne_leader||twin_interrupted||(card_triangle&&(flags&0x20u));
+        /* A kick on the rising interval of the registered EM0F grab
+         * takes 20B960 before the standing selector. SEQ100 vetoes
+         * the recovery draw at 20DA18 even when HP is still positive. */
+        const int airborne_grab=em0f_kick&&word(p+0x2f4)==0x14b00&&flags==0x920&&
+            word(p+0x17b4)==24&&saved_hp==half(p+0x54a)+24u;
+        const int airborne_triangle=airborne_balcony||airborne_leader||airborne_grab||
+            twin_interrupted||(card_triangle&&(flags&0x20u));
         /* 20DA68 tests the saved HP, even when 28FB88 clamped the current
          * value to zero. Stun still prevents recovery at 20DA18. */
         const int card_fall=card_triangle&&flags==4&&word(p+0x2f4)==0x10701u&&

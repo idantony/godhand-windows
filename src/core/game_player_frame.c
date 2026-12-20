@@ -1858,6 +1858,10 @@ static gh_player_frame_status damage_frame(gh_game_player_frame*s){const gh_play
        unarmed->enemy_entry->request.dependency_kind==dependency)||
       (dependency==0x227&&
        ((s->pending_damage_kind==0x3f&&gh_effect_registered_r101_em27_short_owner(unarmed,source))||
+        /* The fourth wave's registered 231144 sender publishes 30
+         * scaled by 260B30 to 45. 1099E0 retains eleven for the fall. */
+        (s->pending_damage_kind==0x3e&&take_power==45&&
+         gh_enemy_entry_model_is_r101_wave4(unarmed)&&source==&unarmed->enemy_entry->object.view)||
         /* The gate pair publishes the same profile-2 Give3E and Give3F.
          * Keep the assigned exchange item and the actual EMS sender. */
         (((s->pending_damage_kind==0x3e&&take_power==45)||

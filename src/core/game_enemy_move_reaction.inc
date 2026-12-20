@@ -910,9 +910,12 @@ static int pending_em0f_reaction(const gh_enemy202_move *s,size_t row,unsigned b
 
 static int registered_em0f_fall(const gh_enemy202_move *s,const uint8_t *p)
 {
+ const unsigned hp=half(p+0x54a),prior=word(p+0x17ac),power=word(p+0x17b4);
+ const int lethal=!hp&&power==12&&prior<=12;
+ const int rising=hp&&power==24&&prior==hp+24u&&prior<=half(p+0x548);
  if(word(p+0x564)!=0x20f||!r101_arena_em0f(s->enemy)||half(p+0x2f4)!=0x701||
-    p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||half(p+0x54a)||word(p+0x17b4)!=12||
-    word(p+0x17ac)>12||word(p+0x6ec)||s->enemy->timers.held||
+    p[0x2f6]>1||p[0x2f7]||p[0x17c3]>1||(!lethal&&!rising)||
+    word(p+0x6ec)||s->enemy->timers.held||
     s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
     s->runtime.hitareas!=&s->enemy->hitareas||s->enemy->entry.object.view.bytes!=p||
     !registered_motion(&s->runtime)||invalid_registered_motion_witness(s))return 0;

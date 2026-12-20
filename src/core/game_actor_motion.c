@@ -301,6 +301,32 @@ static int em27_launch_owner(const gh_actor_motion_bindings *b,unsigned lost)
     e->resource.file_extent==b->resource_bytes;
 }
 
+/* 254450 takes the default air pair for a surviving OM364 victim.
+ * Its Take source can retire during flight. Retain the receiver's loss,
+ * registered MD0 and original call instead of holding the OM slot. */
+static int wave4_blast_resource(const gh_actor_motion_bindings *b)
+{
+ if(!b||!gh_enemy_entry_model_is_r101_wave4(b->model)||b->model->root.size<=0x17c3||
+    b->borrowed_resource_owner||b->borrowed_resource_entry||b->borrowed_resource_pools||
+    b->borrowed_resource_handle||b->borrowed_resource_snapshot_known)return 0;
+ const gh_enemy_entry *entry=b->model->enemy_entry;
+ const uint8_t *p=b->model->root.bytes;
+ return b->work==entry->b.work&&b->resource==entry->resource.bytes&&
+    b->resource_bytes==entry->resource.file_extent&&b->resource_bytes>=0x5d0&&
+    half(p+0x2f4)==0x0801&&p[0x2f7]==2&&p[0x2f6]<=5&&p[0x17c3]<=1&&
+    (int16_t)half(p+0x54a)>0&&rd(p+0x17b4)==50&&rd(p+0x17ac)==half(p+0x54a)+50u&&
+    rd(p+0x17ac)<=half(p+0x548)&&!rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x700)&&!rd(p+0x704);
+}
+
+int gh_actor_motion_bound_wave4_blast(const gh_actor_motion *m)
+{
+ if(!m||!wave4_blast_resource(&m->b)||!bound_zero_start_call(m,3))return 0;
+ const uint8_t *p=m->b.model->root.bytes;
+ /* 254C7C sets bit 8 on the last air sample after the ray has committed phase 2 or 4. */
+ return (p[0x2f6]==1||p[0x2f6]==2||p[0x2f6]==4)&&m->flags==2u*p[0x17c3]&&
+    bound_resource_rows(m,0x5b8,0x5b8);
+}
+
 static int em27_recoil_resource(const gh_actor_motion_bindings *b)
 {
  if(!em27_launch_owner(b,5))return 0;
@@ -803,6 +829,10 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
    if(span(b->resource_bytes,row,8)&&motion==rd(b->resource+row)&&
       candidate==rd(b->resource+row+4))return 1;
  }
+ if(blend==3&&wave4_blast_resource(b)&&!(p[0x2f6]&1)){
+  const size_t row=p[0x2f6]==4?0x5c8:p[0x2f6]==2?0x5c0:0x5b8;
+  return motion==rd(b->resource+row)&&candidate==rd(b->resource+row+4);
+ }
  /* 2740D8 can change the mirror before 259A88. All subsequent
   * MD0 rows still come from the same registered factory bundle. */
  const int md0=(entry->request.object_kind==0x202&&entry->resource.kind==0x202)||
@@ -860,6 +890,8 @@ static int registered_em27_motion_parameters(const gh_actor_motion_bindings *b,s
           !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&
           !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known)row=0x1c0;
   else if(mode==0x0700&&variant<=1)row=0xb8;
+  else if(mode==0x1300&&variant<=1&&rd(p+0x16c4)==7&&p[0x17c3]==1&&
+          gh_enemy_entry_model_is_r101_wave4(b->model))row=0x114;
   else if(mode==0x4b00&&!variant&&p[0x17c3]==1&&gh_enemy_entry_model_is_r103_balcony(b->model)){
    /* 235670 retains the mirror for both 50C sequences. */
    return span(b->resource_bytes,0x50c,12)&&motion==rd(b->resource+0x50c)&&

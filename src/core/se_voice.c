@@ -5291,6 +5291,23 @@ static int registered_critical_birth(const struct voice *v)
  const gh_enemy_entry *e=m->enemy_entry;const uint8_t *a=m->root.bytes;
  if(registered_opening_lethal_critical(m)||gh_enemy_md2_activation_critical(m))return 1;
  if(v->requested_program!=1)return 0;
+ /* 20B960 sees the airborne bit during EM0F's grab. CORE01
+  * belongs to the retained FEC/FF0 sample, before the fall binds. */
+ if(m->work&&m->work->room==0x101&&m->root.size>=0x17c4&&
+    e->request.dependency_kind==0x20f&&e->request.appearance==6&&
+    e->initialize.model.occurrence==3&&gh_enemy202_is_r101_em0f_stamp(e->request.entry_number)&&
+    w(a+0x2f4)==0x701&&h(a+0x3ac)==0x920&&w(a+0x17b4)==24&&
+    h(a+0x54a)&&w(a+0x17ac)==h(a+0x54a)+24u&&w(a+0x17ac)<=h(a+0x548)){
+    const gh_actor_motion *motion=m->motion_owner;
+    const gh_object_view *r=&e->resource;
+    return motion&&motion->b.model==m&&motion->bound&&motion->complete&&motion->sequence_valid&&
+       r->file_extent>=0xff4&&motion->b.resource==r->bytes&&motion->b.resource_bytes==r->file_extent&&
+       motion->motion.offset==w(r->bytes+0xfec)&&motion->sequence_offset==w(r->bytes+0xff0)&&
+       motion->original_call.complete&&motion->original_call.model==m&&motion->original_call.release_previous&&
+       motion->original_call.resource==r->bytes&&motion->original_call.motion_offset==motion->motion.offset&&
+       motion->original_call.candidate_offset==motion->sequence_offset&&motion->original_call.blend_frames==10&&
+       !motion->original_call.start_frame_bits&&motion->original_call.flags==2u*a[0x17c3];
+ }
  /* 271D5C also issues CORE01 after a surviving R100 EM00 recipient
   * enters 0701. Check the amplified damage at issue, before Move can
   * advance the phase. The resource generation remains pinned on retry. */

@@ -209,7 +209,7 @@ static void publish_em27_strike(gh_enemy_actor *candidate,gh_game_title_player *
   if(power==12)emit_em27_triangle(candidate,player,give,matrices[0]);
   else{
    C(!gh_hitarea_object_create_001fe0e8(init,secondary?secondary:player,0,give,&present,&pc)&&present);
-   put(give->bytes+0x40,secondary?UINT32_MAX:0);put(give->bytes+0x44,secondary?0x002e0000:power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
+   put(give->bytes+0x40,secondary?UINT32_MAX:0);put(give->bytes+0x44,secondary?(power==50?0x00300000:0x002e0000):power==6?0x0007000a:0x00070064);put(give->bytes+0x4c,power);
    C(!gh_hitarea_add_sphere_001fdaf0(give,&candidate->b.shapes,(const uint8_t *)matrices[0],offset,0x40000000,&index,&pc));
    C(!gh_hitarea_object_set_active_001fd668(give,1,&pc));
   }

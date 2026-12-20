@@ -46,11 +46,14 @@ static int r101_grenade_knockdown(const gh_enemy_actor *enemy,const uint8_t *act
  * Once airborne the player may have gone on to a different attack. */
 static int registered_em27_airborne(const gh_enemy202_move *s,const uint8_t *p)
 {
- if(half(p+0x2f4)!=0x0801||p[0x2f7]!=1||p[0x2f6]>5||!positive_hp(p)||
+ const int blast=p[0x2f7]==2&&wave4_explosive_owner(s,p)&&
+    word(p+0x17b4)==50&&word(p+0x17ac)==half(p+0x54a)+50u&&word(p+0x17ac)<=half(p+0x548);
+ if(half(p+0x2f4)!=0x0801||(!blast&&p[0x2f7]!=1)||p[0x2f6]>5||!positive_hp(p)||
     !registered_em27_resource_owner(s,p)||s->runtime.motion!=&s->enemy->motion.motion||
     gh_enemy_timers_held_weapon(&s->enemy->timers)||word(p+0x6ec)||word(p+0x6f0)||
     word(p+0x700)||word(p+0x704)||invalid_registered_motion_witness(s))return 0;
- if(!p[0x2f6])return gh_enemy_em27_airborne_turn_post(s->enemy,s->player);
+ if(!p[0x2f6])return blast?gh_enemy_wave4_grenade_post(s->enemy):
+    gh_enemy_em27_airborne_turn_post(s->enemy,s->player);
  const size_t row=p[0x2f6]==3?0x5c0:p[0x2f6]==5?0x5c8:0x5b8;
  return p[0x17c3]<=1&&bound_recovery_row(s,row)&&
     completed_registered_motion_call(s,0,3,p[0x17c3]?2:0);
@@ -86,7 +89,10 @@ static gh_actor_motion_status advance_em0a_blowaway_00254450(gh_enemy202_move *s
     const int west_landing=west_scope&&r100_om307_landing_owner(s,p);
     const int em27_air=word(p+0x564)==0x227&&p[0x2f7]==1;
     const int twin_air=r103_arena_boss(&enemy->entry)&&p[0x2f7]==2;
-    const int default_air=em27_air||twin_air;
+    /* Variant 2 uses 254574's speed. 440774 skips the multiplier,
+     * 440948 selects the same 2547B0 draw and rows as variant 1. */
+    const int blast_air=word(p+0x564)==0x227&&p[0x2f7]==2&&wave4_explosive_owner(s,p);
+    const int default_air=em27_air||blast_air||twin_air;
     if(west_scope&&!west_landing)return stop(s,0x254ca8,GH_ACTOR_MOTION_UNSUPPORTED);
     if(s->state1_phase==START){
         if(west_landing||registered_landing){

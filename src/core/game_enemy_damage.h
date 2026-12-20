@@ -77,6 +77,7 @@ int gh_enemy_room363_attached(const gh_enemy_actor *);
 int gh_enemy_em27_unarmed_exchange(const gh_enemy_actor *);
 int gh_enemy_twin_radial_post(const gh_enemy_actor *,const gh_title_player_view *);
 int gh_enemy_em27_airborne_turn_post(const gh_enemy_actor *,const gh_title_player_view *);
+int gh_enemy_wave4_grenade_post(const gh_enemy_actor *);
 int gh_enemy_em27_room363_square_post(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
 int gh_enemy_em27_room363_kick_post(const gh_enemy_actor *,const uint8_t *,const gh_title_player_view *);
 int gh_enemy_room363_take_clip(const gh_actor_model *);

@@ -653,7 +653,8 @@ static gh_actor_motion_status advance_knockdown_reaction_00253de8(gh_enemy202_mo
     if(s->state1_phase==6){
         const int arena_em0a=r103_arena_em0a(entry);
         const int arena=r103_arena_em00(entry)||r103_arena_em03(entry)||arena_em0a;
-        if((positive_hp(p)&&!devil&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!md1&&!md0)||
+        if((positive_hp(p)&&!devil&&!arena&&!em03&&!registered&&!pickup&&!boss&&!card&&!md1&&!md0&&
+            !(md3&&registered_em0f_fall(s,p)))||
            p[0x2f6]>1||p[0x2f7]>1||(p[0x17c3]&&!mirror)||
            word(p+0x6ec)||(!pickup&&!md1&&gh_enemy_timers_weapon_kind(rt->timers)))
             return stop(s,0x253de8,GH_ACTOR_MOTION_UNSUPPORTED);
