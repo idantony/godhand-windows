@@ -22,7 +22,7 @@ gh_actor_model_status gh_enemy_hp_initialize_00202b88(gh_enemy_hp*s,gh_enemy_ent
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r103_boss=r103&&e->request.entry_number<2;
  const int r104_boss=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy201_is_r200_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
  const int r200_heavy=r200&&e->request.dependency_kind==0x20c;
  if(!save.bytes||save.size<GH_CORE_SAVE_BYTES||(!devil&&!r103&&!r104_boss&&!r200&&(e->request.object_kind!=0x202||
     (e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))))

@@ -13,7 +13,7 @@ gh_actor_motion_status gh_enemy_hitareas_initialize_00207018(gh_enemy_hitareas*s
  if(!e->b.init->hitarea_cold_constructed){s->frontier=0x1fde00;return GH_ACTOR_MOTION_UNSUPPORTED;}
  uint32_t scale=word(p,0x118);
  const int devil=transform&&scale==0x3f99999a;
- if(scale!=0x3f800000&&!devil&&!gh_enemy201_is_r200_entry(&e->request,e->b.work->room)&&!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)){
+ if(scale!=0x3f800000&&!devil&&!gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room)&&!gh_enemy203_is_r104_entry(&e->request,e->b.work->room)&&!gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)){
   s->frontier=0x2070cc;return GH_ACTOR_MOTION_UNSUPPORTED;
  }
  if(!s->stage){s->behavior=behavior;s->b=*b;for(unsigned i=0;i<9;i++)s->indices[i]=-1;s->stage=1;}

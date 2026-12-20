@@ -360,6 +360,38 @@ int gh_enemy201_is_r200_entry(const gh_enemy_request *request,uint16_t room)
     return 0;
 }
 
+/* R204 EMS, after the original SetEm clears only the deferred bit.
+ * Positions remain SetEm inputs; this authenticates the class/configuration,
+ * without adding a second actor implementation or admitting other rooms. */
+int gh_enemy205_is_r204_entry(const gh_enemy_request *request,uint16_t room)
+{
+ if(!request||room!=0x204||request->object_kind!=0x205||request->appearance)return 0;
+ static const struct {uint8_t stamp;uint16_t dependency;uint32_t flags,dependency_flags;} rows[]={
+  {0x00,0x202,0x44000020u,0},
+  {0x01,0x21a,0x44000008u,0},
+  {0x03,0x200,0x54000020u,0},
+  {0x04,0x200,0x54000020u,0},
+  {0x05,0x20a,0x44000000u,1},
+  {0x06,0x200,0x44000000u,0},
+  {0x07,0x20c,0x54000000u,0},
+  {0x08,0x200,0x44000000u,0},
+  {0x09,0x200,0x44000000u,0},
+  {0x0a,0x200,0x44000000u,0},
+  {0x0b,0x200,0x44000000u,0},
+  {0x0c,0x200,0x04000000u,1},
+ };
+ for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);++i)
+  if(request->entry_number==rows[i].stamp)
+   return request->dependency_kind==rows[i].dependency&&request->flags==rows[i].flags&&
+      request->dependency_flags==rows[i].dependency_flags;
+ return 0;
+}
+
+int gh_enemy_stage2_is_cem00_entry(const gh_enemy_request *request,uint16_t room)
+{
+ return gh_enemy201_is_r200_entry(request,room)||gh_enemy205_is_r204_entry(request,room);
+}
+
 int gh_enemy203_is_r104_entry(const gh_enemy_request *request,uint16_t room)
 {
     return room==0x104&&request&&request->object_kind==0x203&&
@@ -419,6 +451,15 @@ gh_actor_model_status gh_enemy_model_occurrence_002ddea0(uint32_t kind,
         case 0x201: *occurrence=1; return GH_ACTOR_MODEL_OK;
         case 0x20c: *occurrence=2; return GH_ACTOR_MODEL_OK;
         case 0x21a: *occurrence=3; return GH_ACTOR_MODEL_OK;
+        case 0x202: *occurrence=4; return GH_ACTOR_MODEL_OK;
+        }
+    } else if (kind==0x205) {
+        /* 44D620[5] -> 2DDF7C; original dependency table at 44D9E0. */
+        switch (dependency) {
+        case 0x200: *occurrence=0; return GH_ACTOR_MODEL_OK;
+        case 0x21a: *occurrence=1; return GH_ACTOR_MODEL_OK;
+        case 0x20a: *occurrence=2; return GH_ACTOR_MODEL_OK;
+        case 0x20c: *occurrence=3; return GH_ACTOR_MODEL_OK;
         case 0x202: *occurrence=4; return GH_ACTOR_MODEL_OK;
         }
     } else if (kind==0x203 && dependency==0x250) {

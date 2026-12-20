@@ -70,6 +70,7 @@ static void load_tutorial(void *context,int32_t arg)
 }
 
 #include "r101_retry_retirement.inc"
+#include "r200_catapult_retirement.inc"
 
 int main(int argc,char**argv){C(argc==3);context c={0};FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long size=ftell(f);C(size>0&&!fseek(f,0,SEEK_SET));c.elf_size=(size_t)size;c.elf=malloc(c.elf_size);C(c.elf&&fread(c.elf,1,c.elf_size,f)==c.elf_size);fclose(f);C(!gh_player_shared_vector_from_elf(&c.vector,c.elf,c.elf_size));gh_player_node_names names={0};C(!gh_player_node_names_from_elf(&names,c.elf,c.elf_size)&&names.initialized);gh_game_math_globals math={0};gh_boot_work work={.room=0x100};C(!gh_game_math_globals_from_elf(&math,c.elf,c.elf_size)&&!gh_game_math_static_initialize_003079c8(&math,&work,1,0xffff));gh_game_init_state*init=malloc(sizeof(*init));C(init);gh_game_init_state_initialize(init);C(!gh_hitarea_objects_construct_001fde00(init,NULL)&&!gh_game_object_pool_reset_001fdea8(init));uint8_t save_bytes[GH_CORE_SAVE_BYTES];c.save=(gh_core_save_view){save_bytes,sizeof(save_bytes)};C(!gh_core_save_system_init(c.save)&&!gh_core_save_game_init(c.save,&work));gh_disc*d;C(!gh_disc_open(argv[1],&d));size_t room_size,pl_size,child_size;uint8_t*room=load(d,"st1/r100.dat",&room_size),*pl=load(d,"pl/pl00.dat",&pl_size),*hair=load(d,"pl/pl01.dat",&child_size);gh_bundle bundle;C(!gh_bundle_open(room,room_size,&bundle));gh_room_pools pools={0};C(!gh_heap_create(32*1024*1024,&c.heap)&&!gh_game_room_pools_initialize_002a5d80(&pools,&bundle,c.heap));gh_game_world_light*light=calloc(1,sizeof(*light));C(light);c.light=light;C(!gh_game_world_light_construct_002d6d80(light)&&!gh_game_world_light_initialize_with_heap_002d6f40(light,&bundle,c.heap));gh_stage_slots gs={0},rs={0};gh_game_objects*global,*objects;C(!gh_game_objects_create(&gs,0,&global)&&!gh_game_objects_create(&rs,1,&objects)&&!gh_stage_slots_reset(&gs,NULL)&&!gh_stage_slots_reset(&rs,NULL));int added;C(!gh_game_objects_add_pinned_001fece0(global,0x100,pl,pl_size,&added)&&!gh_game_objects_set_file_extent(global,0x100,pl,pl_size)&&!gh_game_objects_add_pinned_001fece0(global,0x101,hair,child_size,&added)&&!gh_game_objects_set_file_extent(global,0x101,hair,child_size));uint8_t serial=33;
  gh_game_scene_tables tables={0};C(!gh_scene_actors_0012e670(&tables,&bundle));
@@ -394,6 +395,8 @@ gh_game_title_player player={0};gh_game_player_factory factory={0};c.factory=&fa
  puts("PASS retired PL00/PL01 cursors accept a fresh actual PL00 constructor");
  test_player_heat_retirement(&c,fb,&bindings,0x101);
  test_player_heat_retirement(&c,fb,&bindings,0x003);
+ test_r200_catapult_retirement(&c,fb,&bindings,&om_bindings,0);
+ test_r200_catapult_retirement(&c,fb,&bindings,&om_bindings,1);
  C(!gh_om_factory_release_retired(&doors)&&!doors.bound&&!doors.objects&&!doors.capacity&&
    !doors.count&&!doors.runtime_pending);
  C(!gh_om_factory_bind(&doors,&om_bindings,6)&&doors.bound&&doors.capacity==6);

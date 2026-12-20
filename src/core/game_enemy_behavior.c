@@ -7,7 +7,7 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
  gh_enemy_entry*e=timers->nodes->solids->shadow->pose->motion->hp->tail->entry;uint8_t*p=e->object.view.bytes;
  const int r104_boss=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
  const int r103_boss=gh_enemy204_is_r103_entry(&e->request,e->b.work->room)&&e->request.entry_number<2;
- const int r200=gh_enemy201_is_r200_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
  const uint32_t dependency=e->request.dependency_kind;
  const int devil=gh_enemy_entry_has_registered_transform_resource(e);
  if((e->request.object_kind==0x220||dependency==0x220)&&!devil)
@@ -29,7 +29,7 @@ gh_actor_motion_status gh_enemy_behavior_initialize_002064fc(gh_enemy_behavior*s
   if(r103_boss){p[0x17b9]=1;p[0x17ba]=2;p[0x17bc]=0;}
   if(r200&&!exchange){
    /* 2064FC uses six independent tables for these behavior selectors. */
-   p[0x17b9]=dependency==0x202?0:dependency==0x20c?2:1;
+   p[0x17b9]=(dependency==0x202||dependency==0x20a)?0:dependency==0x20c?2:1;
    if(dependency==0x21a||dependency==0x20c)p[0x17ba]=p[0x17bc]=0;
    if(dependency==0x20c)p[0x17b8]=p[0x17bd]=2;
   }

@@ -50,6 +50,8 @@ int gh_enemy_entry_model_is_r101_md2_carrier(const gh_actor_model *);
 int gh_enemy_entry_model_is_r101_slide_owner(const gh_actor_model *);
 int gh_enemy_entry_model_has_r101_md2_recovery(const gh_actor_model *);
 int gh_enemy_entry_model_is_r200(const gh_actor_model *);
+/* Original EM0C actor in either authenticated stage2 cEm00 resource family. */
+int gh_enemy_entry_model_is_em0c(const gh_actor_model *);
 /* Actual2905D0 resource/factory/manager/virtual9C ordered prefix for202/20A.
  * Original actor return remainsNULL until wholevirtualInit is recovered.
  * Current successful model prefix stops precisely28EBF0 with published=1. */

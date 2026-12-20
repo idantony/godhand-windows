@@ -151,6 +151,7 @@ static gh_player_frame_status take_abort(void *ctx,const gh_player_frame_binding
  (void)b;take_probe*x=ctx;x->aborts++;*pc=0x126770;return GH_PLAYER_FRAME_UNSUPPORTED;
 }
 #include "r200_recovery_voice_fixture.inc"
+#include "r200_approach_fixture.inc"
 static void verify_em0c_take(gh_enemy_ems *owner,gh_enemy_ems_live *live,const gh_enemy_actor_bindings *b,const gh_bundle *room,const uint8_t *elf,size_t elfbytes,unsigned profile){
  const unsigned second=profile==1||profile==3, normal=profile>=2;
  const int timed_light=profile==11,typed_light=profile==10;
@@ -490,6 +491,20 @@ int main(int argc,char**argv){C(argc==2);gh_disc*disc;C(!gh_disc_open(argv[1],&d
  C(!gh_scene_dynamic_release(&dynamic));gh_se_voice_destroy(voices);gh_audio_registry_destroy(registry);
  puts("PASS actual R200 SetEm11 OM0368 real Init/attach/Move, parent borrow, original mark and3visit weapon destruction without fabricated age flags");
 
+ /* Every authenticated raw201 default approach: AT06 and deferred0D.
+  * Read original placements and complete nativeEntryEm, never edit a stamp. */
+ for(unsigned i=0;i<3;i++){
+  const unsigned stamp=(unsigned[]){6,7,13}[i];uint8_t *record=room.active+12+stamp*24;
+  put(record+8,word(record+8)&0x7fffffffu);
+  gh_enemy_request request;int spawn;int16_t savedHP;
+  C(!gh_enemy_request_from_room_00294ca0(&room,stamp,GH_EM_NUMERIC_PCSX2_CHOPZERO_REFERENCE,&request,&spawn,&savedHP,&frontier)&&spawn);
+  gh_enemy_actor *enemy=calloc(1,sizeof(*enemy));gh_game_title_player *object=NULL;C(enemy);
+  gh_actor_motion_status entered=gh_enemy_actor_enter_002905d0(enemy,&b,&request,0,0,&object);
+  C(!entered&&object==&enemy->entry.object&&enemy->final.complete&&word(object->view.bytes+0x564)==0x201);
+  verify_r200_approach(enemy,&roomBundle,elf,elfBytes,&effect_bindings);
+  C(!gh_enemy_actor_shutdown_native(enemy));free(enemy);
+  C(!gh_collision_pairs_sweep_002ba250(&pairs,&frontier)&&!gh_collision_pairs_sweep_002ba250(&pairs,&frontier));
+ }
  const unsigned indices[]={11,17,21};
  for(unsigned branch=0;branch<3;branch++){
   uint8_t *row=room.active+12+indices[branch]*24;

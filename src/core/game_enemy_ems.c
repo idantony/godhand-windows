@@ -537,7 +537,8 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
                 status=enter_202(entry,bindings,&request,frontier);
                 if(status&&!entry->enemy202)return GH_PLACE_MEMORY;
             }else if(gh_enemy204_is_r103_entry(&request,bindings->actor.entry.work->room)||
-                     gh_enemy203_is_r104_entry(&request,bindings->actor.entry.work->room)){
+                     gh_enemy203_is_r104_entry(&request,bindings->actor.entry.work->room)||
+                     gh_enemy205_is_r204_entry(&request,bindings->actor.entry.work->room)){
                 status=enter_202(entry,bindings,&request,frontier);
                 if(status&&!entry->enemy202)return GH_PLACE_MEMORY;
             }else if (bindings->names_2a2 &&
@@ -603,10 +604,10 @@ gh_scene_placement_status gh_enemy_ems_spawn_00294ca0(gh_enemy_ems **slot,
     gh_enemy_ems *owner=*slot;
     if(owner&&(owner->running||owner->closing||owner->prefix!=prefix||owner->room!=room||
         owner->bindings!=bindings||owner->page!=room->active))return GH_PLACE_BUSY;
-    if(prefix->stage==9)return GH_PLACE_OK;
+    if(prefix->stage==9&&(!prefix->prefix_complete||!room->active[8]))return GH_PLACE_OK;
     *frontier=0x2905d0;
     *detail=(int)prefix->spawn_cursor;
-    if(prefix->stage!=5||!prefix->prefix_complete||prefix->page!=room->active)return GH_PLACE_BUSY;
+    if((prefix->stage!=5&&prefix->stage!=9)||!prefix->prefix_complete||prefix->page!=room->active)return GH_PLACE_BUSY;
     if(!valid_page(room)||prefix->spawn_cursor>room->active[8])return GH_PLACE_BOUNDS;
     if(!owner){
         owner=calloc(1,sizeof(*owner));
@@ -617,6 +618,9 @@ gh_scene_placement_status gh_enemy_ems_spawn_00294ca0(gh_enemy_ems **slot,
         owner->bindings=bindings;
         *slot=owner;
     }
+    /* A fully loaded, deferred-only page still owns later SetEm calls.
+     * Stop-gate early returns above do not manufacture an EMS owner. */
+    if(prefix->stage==9){*frontier=0;*detail=0;return GH_PLACE_OK;}
     owner->running=1;
     gh_scene_placement_status status=spawn(owner,frontier,detail);
     owner->running=0;
@@ -705,7 +709,7 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
         (request->appearance==0||request->appearance==3);
     if(gh_enemy202_is_room_supported_profile(request,room)||default20a||gate_appearance3||
        (gh_enemy204_is_r103_entry(request,room)&&request->appearance==10)||
-       gh_enemy201_is_r200_entry(request,room)){
+       gh_enemy_stage2_is_cem00_entry(request,room)){
         status=enter_202(entry,owner->bindings,request,frontier);
         if(!entry->enemy202)return GH_PLACE_MEMORY;
     }else if((heavy||(room==0x101&&gh_enemy2a2_is_r101_entry(request))||

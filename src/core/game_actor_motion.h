@@ -79,6 +79,8 @@ int gh_actor_motion_bound_em27_recoil(const gh_actor_motion *);
 int gh_actor_motion_bound_wave4_blast(const gh_actor_motion *);
 int gh_actor_motion_em27_wall_resource(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_em27_wall(const gh_actor_motion *);
+/* Actual R200201/MD1 owner of213794 C0/C4, including deferred spawns. */
+int gh_actor_motion_r200_em01_approach_owner(const gh_actor_motion_bindings *);
 int gh_actor_motion_registered_arena_recoil(const gh_actor_motion_bindings *);
 int gh_actor_motion_bound_arena_recoil(const gh_actor_motion *);
 int gh_actor_motion_bound_arena_wall(const gh_actor_motion *);

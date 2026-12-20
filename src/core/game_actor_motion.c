@@ -780,6 +780,23 @@ int gh_actor_motion_mirror_supported(const gh_actor_model *model){
                  gh_actor_motion_registered_em00_recoil(&motion->b)));
 }
 
+int gh_actor_motion_r200_em01_approach_owner(const gh_actor_motion_bindings *b)
+{
+ if(!b||!b->model||!b->work||b->model->work!=b->work||
+    !gh_enemy_entry_model_is_r200(b->model)||!gh_enemy_entry_model_has_registered_resource(b->model))return 0;
+ const gh_enemy_entry *e=b->model->enemy_entry;const gh_object_view *r=&e->resource;
+ const uint8_t *p=e->object.view.bytes;
+ return b->work==e->b.work&&b->model==&e->initialize.model.model&&b->model->root.bytes==p&&
+    e->object.view.size>=0x17d4&&e->object.view.original_vtable214==0x4479c8&&rd(p+0x214)==0x4479c8&&
+    half(p+0x2fe)==0x201&&e->request.dependency_kind==0x201&&!e->request.dependency_flags&&
+    rd(p+0x564)==0x201&&half(p+0x640)==e->request.entry_number&&p[0x1650]==e->request.appearance&&
+    (int16_t)half(p+0x54a)>0&&p[0x17c3]<=1&&e->initialize.model.occurrence==1&&r->kind==0x201&&
+    r->file_extent_known&&r->file_extent>=0xc8&&b->resource==r->bytes&&b->resource_bytes==r->file_extent&&
+    !b->borrowed_resource_owner&&!b->borrowed_resource_entry&&!b->borrowed_resource_pools&&
+    !b->borrowed_resource_handle&&!b->borrowed_resource_snapshot_known&&
+    !rd(p+0x6ec)&&!rd(p+0x6f0)&&!rd(p+0x6f4)&&!rd(p+0x708)&&!rd(p+0x730)&&!rd(p+0x738);
+}
+
 unsigned gh_actor_motion_begin_flags(const gh_actor_motion_bindings *b)
 {
  const gh_title_player_view *root=&b->model->root;
@@ -1930,6 +1947,13 @@ int gh_actor_motion_parameters_supported(const gh_actor_motion_bindings *b,size_
  if((flags==2||start)&&gh_actor_motion_registered_transform_retreat(b,motion,candidate,start,blend,flags))
   return 1;
  const uint8_t *root=b->model->root.bytes;
+ /* 21376C underflows for201. The original276468 mirror belongs to
+  * this C0/C4 C1, not every movement row in the EM01 resource. */
+ if(root&&b->model->root.size>=0x17d4&&b->work&&b->work->room==0x200&&
+    half(root+0x2fe)==0x201&&rd(root+0x564)==0x201&&half(root+0x2f4)==0x0600){
+    return gh_actor_motion_r200_em01_approach_owner(b)&&!root[0x2f6]&&!root[0x2f7]&&
+       !start&&blend==10&&flags==2u*root[0x17c3]&&motion==rd(b->resource+0xc0)&&candidate==rd(b->resource+0xc4);
+ }
  /* 2515DC/2519DC:250 uses its own four wall pairs, never default578. */
  if(root&&b->model->root.size>=0x17d0&&half(root+0x2fe)==0x203&&rd(root+0x564)==0x250&&
     half(root+0x2f4)==0x0401){

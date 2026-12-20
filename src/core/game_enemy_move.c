@@ -4108,6 +4108,32 @@ static gh_actor_motion_status enemy_home_range_0026e588(gh_enemy202_move *s,
 
 static gh_actor_motion_status arena_explosive_escape_0026e258(gh_enemy202_move *,uint8_t *,int *);
 
+/* Registered R200201/MD1 uses213794 independently of its EMS stamp.
+ * Reject typed equipment even when its guest pointer is represented by0.
+ * A resumed phase1 owns the completed C0 C1 and its original side. */
+static int registered_r200_em01_approach(const gh_enemy202_move *s,const uint8_t *p)
+{
+ if(!s->enemy||s->runtime.entry!=&s->enemy->entry||s->runtime.motion!=&s->enemy->motion.motion||
+    s->runtime.timers!=&s->enemy->timers||s->runtime.entry->object.view.bytes!=p||
+    !gh_actor_motion_r200_em01_approach_owner(&s->runtime.motion->b)||invalid_registered_motion_witness(s))return 0;
+ const gh_enemy_timers *t=s->runtime.timers;
+ if(t->held||t->room_weapon_factory||t->room_weapon_handle||t->room_weapon_stage||t->room_weapon_drop_stage)return 0;
+ const gh_actor_motion_call *c=&s->substate67_motion;
+ if(half(p+0x2f4)==0x0600&&!p[0x2f6]&&!p[0x2f7]){
+    if(c->active&&!c->complete)return s->pending_ai_pc==0x213710&&s->substate67_stage==72&&
+       s->substate67_phase<=1&&c->current==s->runtime.motion&&
+       gh_actor_motion_r200_em01_approach_owner(&c->next)&&c->next.model==s->runtime.motion->b.model&&
+       !c->start_frame_bits&&c->blend_frames==10&&c->flags==2u*s->substate67_phase&&c->release_previous&&
+       recovery_call_has_row(s,0xc0);
+    return 1;
+ }
+ if(!((half(p+0x2f4)==0x0600&&p[0x2f6]==1&&!p[0x2f7])||
+      (s->pending_ai_pc==0x213710&&s->substate67_stage>=74&&s->substate67_stage<=81)))return 0;
+ const gh_actor_motion *m=s->runtime.motion;
+ return !(m->original_call.flags&~2u)&&completed_registered_motion_call(s,0,10,m->original_call.flags)&&
+    bound_recovery_row(s,0xc0);
+}
+
 /* Ordinary active dependencies beyond every 211C08 attack radius. */
 static gh_actor_motion_status attack_choice_ordinary_far(gh_enemy202_move *s,
     uint8_t *p, float distance, float face, int *chosen)
@@ -6111,7 +6137,7 @@ static gh_actor_motion_status attack_choice_00262aa8(gh_enemy202_move *s,uint8_t
     /* AT06 EMS 6 and 7 use the generic near checks before the
      * dependency switch at 2631E8, including the height test. */
     const unsigned stamp=half(p+0x640);
-    const int r200_at06=dependency==0x201&&(stamp==6||stamp==7);
+    const int r200_at06=dependency==0x201&&((stamp==6||stamp==7)||registered_r200_em01_approach(s,p));
     /* 44414C -> 263214 tests the near rear-reaction before the shared
      * 268068/ordinary selector. Both outcomes belong to this same call. */
     const int r200_em0c=dependency==0x20c&&stamp==12;
@@ -7840,7 +7866,8 @@ static gh_actor_motion_status advance_substate1_0020fbb8(gh_enemy202_move *s,uin
     const unsigned dependency=word(p+0x564);
     const unsigned appearance=p[0x1650];
     const unsigned weapon=gh_enemy_timers_weapon_kind(&enemy->timers);
-    const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room);
+    const int r200=gh_enemy201_is_r200_entry(&enemy->entry.request,work->room)||
+        gh_enemy_entry_model_is_em0c(&enemy->entry.initialize.model.model);
     /* The original 21058C tests +6EC. OM366 is retained in +6F0. */
     const int held=weapon!=0&&!(r200&&weapon==0x366);
     const int periodic=((word((const uint8_t *)work+0x210)^word(p+0x17d0))&7u)==0;
@@ -8866,7 +8893,10 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
         (registered_unarmed_destination_owner(s,p)||
          md1_home_approach(s,p)||(p[0x2f6]?registered_md1_approach_call(s,p):registered_md1_unarmed_walk(s,p)));
     const int equipped_em02=em02_equipped_approach(s,p,0x600,0);
-    const int canonical_approach=md2_approach||registered_unarmed_em00_approach(s,p)||equipped_em02||
+    const int r200_em01=registered_r200_em01_approach(s,p);
+    if(work->room==0x200&&registered->object_kind==0x201&&registered->dependency_kind==0x201&&
+       !registered->dependency_flags&&!r200_em01)return stop(s,0x213710,GH_ACTOR_MOTION_UNSUPPORTED);
+    const int canonical_approach=r200_em01||md2_approach||registered_unarmed_em00_approach(s,p)||equipped_em02||
         (dependency==0x227&&registered_em27_default_approach(s,p))||
         registered_md4_approach(s,p)||registered_em02_pursuit_step(s,p,0x600);
     if(registered_unarmed_em00_choice_owner(s,p)&&!canonical_approach)
@@ -8881,9 +8911,9 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
     const int r104=gh_enemy203_is_r104_entry(&enemy->entry.request,work->room);
     const int r100=r100_armed_em02(enemy,p);
     const int r200_em1a=dependency==0x21a&&!stamp&&!p[0x2f7];
-    /* R200 AT06 starts stamps 6 and 7. The dep0201 subtract underflows
-     * and binds the original C0/C4 default at 213794. */
-    const int r200_wave_em01=dependency==0x201&&(stamp==6||stamp==7)&&!p[0x2f7];
+    /* 213794 also owns deferred201, including the witnessed EMS0D.
+     * Runtime228 and typed/equipped201 cannot use this default pair. */
+    const int r200_wave_em01=r200_em01;
     const int r200_em0c=dependency==0x20c&&stamp==12&&!p[0x2f7];
     const int r200_em00=dependency==0x200&&stamp==2&&!p[0x1650]&&!p[0x2f7];
     const int r200=((dependency==0x202&&stamp==1)||r200_em1a||r200_wave_em01||r200_em0c||r200_em00)&&
@@ -8918,6 +8948,7 @@ static gh_actor_motion_status advance_substate6_00213710(gh_enemy202_move *s,uin
             const size_t row=(held||equipped_em27)?0x4b8:r104?0x1908:(boss||r200_em1a)?0x10c0:
                 r200_em0c?0x1ec4:em0a?0x840:side_em0f?0xd10:
                 (dependency==0x202||dependency==0x203)?0x660:0xc0;
+            if(r200_em01)s->substate67_phase=p[0x17c3];
             if(!resource->bytes||!resource->file_extent_known||resource->file_extent<row+8||
                 resource->file_extent>resource->size||motion->b.resource!=resource->bytes)
                 return stop(s,0x213a58,GH_ACTOR_MOTION_BOUNDS);

@@ -49,7 +49,7 @@ static gh_actor_model_status continue_entry(gh_enemy_entry_tail*s,gh_enemy_entry
  if(s->stage&&s->entry!=e)return GH_ACTOR_MODEL_BUSY;
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r104=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy201_is_r200_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
  if(!devil&&!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room)))){s->frontier=0x2022d0;return GH_ACTOR_MODEL_UNSUPPORTED;}
  if(!s->stage){s->entry=e;s->stage=1;}
  uint8_t*p=e->object.view.bytes;

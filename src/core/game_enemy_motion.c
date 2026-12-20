@@ -14,7 +14,7 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
  gh_enemy_entry*e=hp->tail->entry;uint8_t*p=e->object.view.bytes;
  const int r103=gh_enemy204_is_r103_entry(&e->request,e->b.work->room);
  const int r104=gh_enemy203_is_r104_entry(&e->request,e->b.work->room);
- const int r200=gh_enemy201_is_r200_entry(&e->request,e->b.work->room);
+ const int r200=gh_enemy_stage2_is_cem00_entry(&e->request,e->b.work->room);
  if(!r103&&!r104&&!r200&&(e->request.object_kind!=0x202||(e->request.dependency_kind!=0x20a&&!gh_enemy202_is_room_supported_profile(&e->request,e->b.work->room))))return GH_ACTOR_MOTION_ARGUMENT;
  if(!s->stage){const gh_object_view*r=&e->resource;if(!r->bytes||!r->file_extent_known||r->file_extent>r->size||r->file_extent<0xc10)return GH_ACTOR_MOTION_BOUNDS;
   size_t a,b;
@@ -26,10 +26,11 @@ gh_actor_motion_status gh_enemy_motion_initialize_002036b0(gh_enemy_motion*s,gh_
     * the +98 rest pair, 229 selects the +648 pair. */
    switch(word(p,0x564)){
    case 0x202:case 0x229:first=0x648;break;
+   case 0x20a:first=0x828;break; /* 42D4C0[20A-202] -> 203778 */
    case 0x21a:first=0x10a8;break;
    case 0x20c:first=0x1eac;break;
    }
-   if(r->kind!=0x201||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
+   if(r->kind!=e->request.object_kind||r->file_extent<first+8){s->frontier=0x2036b0;return GH_ACTOR_MOTION_BOUNDS;}
    a=word(r->bytes,first);b=word(r->bytes,first+4);substate=1;
   }else if(r104){
    /* 2036B0 uses the 250 rest pair. Appearance zero sets selector 00/01. */

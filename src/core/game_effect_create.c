@@ -6885,6 +6885,63 @@ static int attaches_actor(const gh_title_player_view *actor,const gh_title_playe
  return (actor&&actor->bytes==owner->bytes)||(selector&&selector->bytes==owner->bytes);
 }
 
+/* 305B90 stops CORE00:13 before State5 retires its runtime catapult.
+ * Keep the real factory/model and exact original EST row until all paused
+ * children have been checked. No guest emitter or particle is freed here. */
+static int stopped_catapult_emitter(const gh_game_effects *effects,
+ const gh_effect_emitter_view *v)
+{
+ if(!v||!v->initialized||!v->model||!v->model->ready||
+    v->model->native_identity!=v->model||!v->model->work||v->model->work->room!=0x200||
+    !v->model->pools||!v->model->pools->initialized||!v->model->pools->objects||
+    v->model->pools->object_slots>v->model->pools->object_capacity||
+    !gh_effect_r200_catapult_part_is_bound(v->record,v->actor,v->selector)||
+    w(v->actor->bytes+0x214)!=0x428c20||v->model->root.bytes!=v->actor->bytes||
+    !v->model->part_count||v->part!=v->model->parts||!v->part->handle||
+    w(v->payload+0xf0)!=0x44fd58||w(v->payload+0x110)||
+    w(v->payload+0x18c)!=0x00130000u)return 0;
+ gh_effect_view est;
+ if(gh_effect_est_at_00306030(effects,0,0x13,&est)||est.size<16+3*0x2f0||w(est.bytes+4)!=3)
+  return 0;
+ unsigned row=0;
+ for(;row<3;row++)if(v->record.bytes==est.bytes+16+row*0x2f0)break;
+ if(row==3)return 0;
+ const gh_actor_part *part=NULL;
+ if(gh_actor_model_part_at(v->model,0,&part)||part!=v->part)return 0;
+ const gh_room_pools *pools=v->model->pools;
+ for(size_t i=0;i<pools->object_slots;i++){
+  const gh_room_object_binding *binding=pools->objects+i;
+  if(binding->kind!=GH_ROOM_OBJECT_OM||!binding->owner||!binding->object)continue;
+  const gh_om_factory *factory=binding->owner;
+  const gh_om_object *object=binding->object;
+  if(!factory->bound||factory->bindings.pools!=pools||factory->bindings.work!=v->model->work||
+     !object->runtime_created||object->runtime_kind!=0x3bd||object->runtime_resource_id!=0xffff||
+     object->source.bytes||object->stage!=4||!object->registered||!object->acquired||
+     object->handle!=binding->handle||!object->resource_manager||
+     (v->actor!=&object->view&&v->actor!=&v->model->root)||
+     object->resource.kind!=0x3bd||!object->resource.bytes||!object->resource.file_extent_known||
+     !object->resource.file_extent||object->resource.file_extent>object->resource.size||
+     gh_game_objects_validate_source(object->resource_manager,&object->resource.source,
+       object->resource.bytes,object->resource.file_extent))continue;
+  gh_actor_model *model=NULL;
+  if(!gh_om_factory_model_at(factory,object->handle,&model)&&model==v->model)return 1;
+ }
+ return 0;
+}
+
+static int stopped_catapult_particle(const gh_game_effects *effects,
+ const gh_effect_esp_view *v)
+{
+ if(!v||v->type!=1||w(v->payload+0xf0)!=0x44e090||
+    w(v->payload+0x23a)!=0x00130000u)return 0;
+ gh_effect_emitter_view source;
+ return !gh_effect_create_emitter_at(effects,v->emitter_slot,&source)&&
+   source.serial==v->emitter_serial&&stopped_catapult_emitter(effects,&source)&&
+   (w(source.payload+0x114)&0x40000000u)&&source.first_esp_child==-1&&
+   source.actor==v->actor&&source.selector==v->selector&&
+   source.record.bytes==v->record.bytes&&source.record.size==v->record.size;
+}
+
 gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effects,
  const gh_title_player_view *actor)
 {
@@ -6894,7 +6951,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
  /* The placed OM35D is shorter than an enemy. Only its own stopped
   * CORE4A/CORE50 emitters and unlinked children may release these borrows. */
  const unsigned kind=w(actor->bytes+0x2fc)>>16;
- const int om35d=kind==0x35d,om3be=kind==0x3be;
+ const int om35d=kind==0x35d,om3be=kind==0x3be,om3bd=kind==0x3bd;
  if(om35d){
   if(actor->size<0xb00||actor->original_vtable214!=0x428090||w(actor->bytes+0x214)!=0x428090)
    return GH_EFFECT_ARGUMENT;
@@ -6902,6 +6959,9 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   /* Only subtype 3 publishes 58:40 via 1BB548. The four stopped
    * emitters and all remaining children must refer to this actor. */
   if(!devil_projectile_effect_actor(actor)||w(actor->bytes+0x214)!=0x4290c8)return GH_EFFECT_ARGUMENT;
+ }else if(om3bd){
+  if(actor->size!=0x640||actor->original_vtable214!=0x428c20||w(actor->bytes+0x214)!=0x428c20)
+   return GH_EFFECT_ARGUMENT;
  }else if(actor->size<0x1560)return GH_EFFECT_ARGUMENT;
  struct gh_effect_native *native=effects->native;
  const int player=actor->original_vtable214==0x41d220u&&w(actor->bytes+0x2fc)>>16==0x100;
@@ -6920,6 +6980,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     gh_effect_devil_emitter_is_bound(effects,&view);
   if(om3be&&(!devil||view.actor->bytes!=actor->bytes||view.part!=view.model->parts))
    return GH_EFFECT_UNSUPPORTED;
+  const int catapult=om3bd&&stopped_catapult_emitter(effects,&view);
+  if(om3bd&&!catapult)return GH_EFFECT_UNSUPPORTED;
   const int heat_ready=player&&w(view.payload+0x18c)==0x00250000u&&
     gh_effect_player_attachment_emitter_is_bound(&view);
   const uint32_t profile=w(view.payload+0x18c);
@@ -6930,7 +6992,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
      gh_effect_player_heat_root_emitter_is_bound(&view));
   const int pincer=(profile&0xffffu)==0x58&&r103_pincer_effect_rows(profile>>16)&&
     gh_effect_em00_attack_emitter_is_bound(&view);
-  if(!gh_effect_registered_object_root_emitter_is_bound(effects,&view)&&!devil&&!heat_ready&&!heat_active&&(!gh_effect_emad_emitter_is_bound(effects,&view)&&!(gh_effect_em03_emitter_is_bound(effects,&view)||gh_effect_registered_object_emitter_is_bound(effects,&view)))&&
+  if(!gh_effect_registered_object_root_emitter_is_bound(effects,&view)&&!catapult&&!devil&&!heat_ready&&!heat_active&&(!gh_effect_emad_emitter_is_bound(effects,&view)&&!(gh_effect_em03_emitter_is_bound(effects,&view)||gh_effect_registered_object_emitter_is_bound(effects,&view)))&&
      !gh_effect_enemy_light_emitter_is_bound(effects,&view)&&!pincer)
    return GH_EFFECT_UNSUPPORTED;
   emitters[emitter_count++]=i;
@@ -6950,6 +7012,8 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
   const int devil=w(view.payload+0x23a)==(om3be?0x00400058u:0x00030058u)&&
     (!view.type||(!om3be&&view.type==0x1f))&&gh_effect_devil_esp_is_bound(effects,&view);
   if(om3be&&(!devil||view.actor->bytes!=actor->bytes))return GH_EFFECT_UNSUPPORTED;
+  const int catapult=om3bd&&stopped_catapult_particle(effects,&view);
+  if(om3bd&&!catapult)return GH_EFFECT_UNSUPPORTED;
   const int heat_ready=player&&w(view.payload+0x23a)==0x00250000u&&
     (view.type==0||view.type==9)&&gh_effect_player_attachment_esp_is_bound(effects,&view);
   const uint32_t profile=w(view.payload+0x23a);
@@ -6963,7 +7027,7 @@ gh_effect_status gh_effect_create_quiesce_actor_room_exit(gh_game_effects *effec
     gh_effect_player_attachment_esp_is_bound(effects,&view);
   const int pincer=(profile&0xffffu)==0x58&&r103_pincer_effect_rows(profile>>16)&&
     gh_effect_attack_esp_is_bound(effects,&view);
-  if(!devil&&!heat_ready&&!heat_active&&(!gh_effect_emad_esp_is_bound(effects,&view)&&!(gh_effect_em03_esp_is_bound(effects,&view)||gh_effect_registered_object_esp_is_bound(effects,&view)))&&
+  if(!catapult&&!devil&&!heat_ready&&!heat_active&&(!gh_effect_emad_esp_is_bound(effects,&view)&&!(gh_effect_em03_esp_is_bound(effects,&view)||gh_effect_registered_object_esp_is_bound(effects,&view)))&&
      !gh_effect_enemy_light_esp_is_bound(effects,&view)&&!pincer)return GH_EFFECT_UNSUPPORTED;
   const int known_trail=((devil||heat_active||gh_effect_enemy_light_esp_is_bound(effects,&view))&&view.type==0x1f)||(heat_ready&&view.type==9);
   if(m->trail_pools&&(!known_trail||m->trail_pools!=native->trail_pools))
