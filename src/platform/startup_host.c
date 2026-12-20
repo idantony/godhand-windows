@@ -1565,7 +1565,8 @@ static gh_scene_step_status scene_consumer(void *context,uint32_t address,uint32
         const gh_scene_at_step_callbacks r103={.context=h->services,.spawn=gh_game_services_r103_action_offer};
         const gh_scene_at_step_callbacks r200={.context=h->services,.dispatch=gh_game_services_r200_area_dispatch,
             .spawn=gh_game_services_stage2_action_offer};
-        const gh_scene_at_step_callbacks r201={.context=h->services,.spawn=gh_game_services_stage2_action_offer};
+        const gh_scene_at_step_callbacks r201={.context=h->services,.dispatch=gh_game_services_r201_area_dispatch,
+            .spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks r204={.context=h->services,.dispatch=gh_game_services_r204_area_dispatch,
             .spawn=gh_game_services_stage2_action_offer};
         const gh_scene_at_step_callbacks *callbacks=h->work.room==0x100?&r100:

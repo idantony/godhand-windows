@@ -42,6 +42,8 @@ gh_scene_placement_status gh_om3bd_construct_001b87a8(void *,size_t,gh_title_pla
 gh_scene_placement_status gh_om3bd_initialize_001b8868(gh_om_init_state *,gh_om_object *,
  const gh_om_initializer_bindings *,int *);
 gh_scene_placement_status gh_om_initialize_abort(gh_om_init_state *);
+gh_scene_placement_status gh_om34f_construct_001a42e8(void *,size_t,gh_title_player_view *);
+gh_scene_placement_status gh_om34f_initialize_001a4430(gh_om_init_state *,gh_om_object *,const gh_om_initializer_bindings *,int *);
 /* cOm5C stores two borrowed original cOm59 pointers. Native handles retain
  * the original relation without converting a guest word into a host pointer. */
 typedef struct {

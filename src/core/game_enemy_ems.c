@@ -683,14 +683,31 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
         }
         if(existing){call->stage=2;return GH_PLACE_OK;}
         ems_entry *entry=&owner->entries[index];
-        if(entry->enemy202||entry->enemy2a2||entry->enemy2ad||entry->entered)return GH_PLACE_BUSY;
+        unsigned slot=index;
+        if(entry->enemy202||entry->enemy2a2||entry->enemy2ad||entry->entered){
+            /* REL0828 unlinks EM08 stamps 2 and 3 and immediately replaces
+             * them. The old objects still occupy their original 30F650
+             * nodes until Trans. Keep them intact and allocate the new
+             * owners outside the authored row range. */
+            if(!entry->entered||!entry->enemy202||entry->enemy202->entry.published||
+               entry->actor!=&entry->enemy202->entry.object||stamp<2||stamp>3||
+               entry->enemy202->entry.request.entry_number!=stamp||
+               !gh_enemy_stage2_is_cem00_entry(&entry->enemy202->entry.request,0x201)||
+               owner->bindings->actor.entry.work->room!=0x201)return GH_PLACE_BUSY;
+            for(slot=owner->page[8];slot<EMS_ROWS;slot++){
+                const ems_entry *spare=&owner->entries[slot];
+                if(!spare->entered&&!spare->actor&&!spare->enemy202&&!spare->enemy2a2&&
+                   !spare->enemy2ad&&!spare->retiring_weapon.held&&!spare->retiring_weapon.loose)break;
+            }
+            if(slot==EMS_ROWS)return GH_PLACE_MEMORY;
+        }
         row[11]&=0x7fu; /* Original SetEm activates this RoomSave row before CreateEm. */
         int spawn_row;int16_t ignored_saved_hp;
         gh_scene_placement_status status=gh_enemy_request_from_room_00294ca0(owner->room,index,
             owner->bindings->actor.numeric_policy,&call->request,&spawn_row,&ignored_saved_hp,frontier);
         if(status)return status;
         if(!spawn_row){*frontier=0x2951b0;return GH_PLACE_UNSUPPORTED;}
-        call->index=(uint8_t)index;call->stage=1;
+        call->index=(uint8_t)slot;call->stage=1;
     }
     ems_entry *entry=&owner->entries[call->index];
     const gh_enemy_request *request=&call->request;

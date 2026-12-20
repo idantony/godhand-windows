@@ -48,7 +48,7 @@ gh_scene_placement_status gh_om_common_initialize_001b6fb8(gh_om_init_state*s,gh
  const int runtime=o->runtime_created&&!o->source.bytes&&
    (kind==0x3eb||kind==0x376||kind==0x363||kind==0x364||kind==0x353||kind==0x3be||
     kind==0x3b6||(kind==0x3bd&&b->work->room==0x200)||(kind==0x3bb&&b->work->room==0x204)||(kind==0x359&&b->work->room==0x201)||kind==0x3da||kind==0x35c||field_item||gh_om_currency_item(o,b->work->room));
- if(!runtime&&!gh_om_fragment_profile_for(o->source.type)&&(o->source.type!=0x300&&o->source.type!=0x303&&o->source.type!=0x304&&o->source.type!=0x305&&o->source.type!=0x307&&o->source.type!=0x30a&&o->source.type!=0x30e&&o->source.type!=0x310&&o->source.type!=0x311&&o->source.type!=0x313&&o->source.type!=0x317&&o->source.type!=0x318&&o->source.type!=0x31a&&o->source.type!=0x320&&o->source.type!=0x322&&o->source.type!=0x323&&o->source.type!=0x324&&o->source.type!=0x325&&o->source.type!=0x326&&o->source.type!=0x330&&o->source.type!=0x331&&o->source.type!=0x332&&o->source.type!=0x333&&o->source.type!=0x338&&o->source.type!=0x339&&o->source.type!=0x351&&o->source.type!=0x33f&&o->source.type!=0x346&&o->source.type!=0x354&&o->source.type!=0x355&&o->source.type!=0x356&&o->source.type!=0x357&&o->source.type!=0x358&&o->source.type!=0x35b&&o->source.type!=0x40f&&o->source.type!=0x35a&&o->source.type!=0x35d&&o->source.type!=0x382&&o->source.type!=0x3b4&&o->source.type!=0x3b5&&o->source.type!=0x308&&o->source.type!=0x309&&o->source.type!=0x30b&&o->source.type!=0x30c&&o->source.type!=0x3d3&&o->source.type!=0x3d4&&o->source.type!=0x3d5&&o->source.type!=0x41c))return GH_PLACE_ARGUMENT;
+ if(!runtime&&!gh_om_fragment_profile_for(o->source.type)&&(o->source.type!=0x300&&o->source.type!=0x303&&o->source.type!=0x304&&o->source.type!=0x305&&o->source.type!=0x307&&o->source.type!=0x30a&&o->source.type!=0x30e&&o->source.type!=0x310&&o->source.type!=0x311&&o->source.type!=0x313&&o->source.type!=0x317&&o->source.type!=0x318&&o->source.type!=0x31a&&o->source.type!=0x320&&o->source.type!=0x322&&o->source.type!=0x323&&o->source.type!=0x324&&o->source.type!=0x325&&o->source.type!=0x326&&o->source.type!=0x330&&o->source.type!=0x331&&o->source.type!=0x332&&o->source.type!=0x333&&o->source.type!=0x338&&o->source.type!=0x339&&o->source.type!=0x351&&o->source.type!=0x34f&&o->source.type!=0x33f&&o->source.type!=0x346&&o->source.type!=0x354&&o->source.type!=0x355&&o->source.type!=0x356&&o->source.type!=0x357&&o->source.type!=0x358&&o->source.type!=0x35b&&o->source.type!=0x40f&&o->source.type!=0x35a&&o->source.type!=0x35d&&o->source.type!=0x382&&o->source.type!=0x3b4&&o->source.type!=0x3b5&&o->source.type!=0x308&&o->source.type!=0x309&&o->source.type!=0x30b&&o->source.type!=0x30c&&o->source.type!=0x3d3&&o->source.type!=0x3d4&&o->source.type!=0x3d5&&o->source.type!=0x41c))return GH_PLACE_ARGUMENT;
  if(!runtime&&(!o->source.bytes||o->source.size<0x2e))return GH_PLACE_BOUNDS;
  if(runtime&&w(o->view.bytes+0x5e0))return fail(s,0x1b7de8,GH_PLACE_UNSUPPORTED);
  *out=0;s->frontier=0;
@@ -629,6 +629,49 @@ gh_scene_placement_status gh_om3bd_initialize_001b8868(gh_om_init_state *s,
  }
  *result=1;
  return GH_PLACE_OK;
+}
+
+/* Actual3159E0 allocates and zeroes7A0, then invokes1A42E8. */
+gh_scene_placement_status gh_om34f_construct_001a42e8(void *memory,size_t bytes,gh_title_player_view *view)
+{
+ if(!memory||!view)return GH_PLACE_ARGUMENT;if(bytes<0x7a0)return GH_PLACE_BOUNDS;
+ gh_scene_placement_status status=gh_om_base_construct_001b6e90(memory,bytes,view);if(status)return status;
+ uint8_t *p=memory;put(p,0x214,0x427230);view->original_vtable214=0x427230;
+ for(unsigned off=0x650;off<=0x720;off+=16){memset(p+off,0,12);put(p,off+12,0x3f800000);}
+ for(unsigned off=0x770;off<=0x780;off+=16){memset(p+off,0,12);put(p,off+12,0x3f800000);}
+ memset(p+0x600,0,3);const unsigned fields[]={0x604,0x608,0x630,0x634,0x638,0x63c,0x730,0x734,0x738,0x73c,0x790};
+ for(unsigned i=0;i<sizeof(fields)/sizeof(*fields);i++)put(p,fields[i],0);
+ memset(p+0x60c,0,32);return GH_PLACE_OK;
+}
+gh_scene_placement_status gh_om34f_initialize_001a4430(gh_om_init_state *s,gh_om_object *o,
+ const gh_om_initializer_bindings *b,int *out)
+{
+ if(!s||!o||!b||!out||o->runtime_created||o->source.type!=0x34f||o->view.size!=0x7a0)return GH_PLACE_ARGUMENT;
+ int original=0;*out=0;gh_scene_placement_status status=gh_om_common_initialize_001b6fb8(s,o,b,&original);
+ if(status||!original)return status?status:fail(s,0x1b6fb8,GH_PLACE_UNSUPPORTED);
+ uint8_t *p=o->view.bytes;uint32_t pc=0;
+ if(s->stage==3){
+  if(!b->init)return fail(s,0x1fe218,GH_PLACE_UNSUPPORTED);int present=0;
+  gh_hitarea_status hit=gh_hitarea_object_create_001fe218(b->init,&o->view,1,&s->hitarea,&present,&pc);
+  if(hit)return fail(s,pc?pc:0x1fe218,GH_PLACE_UNSUPPORTED);s->hitarea_created=(uint8_t)present;put(p,0x764,0);s->stage=4;
+ }
+ if(s->stage==4){
+  const uint32_t offset[]={0,0,0x3f333333u};
+  if(s->hitarea_created){if(!b->shapes)return fail(s,0x1fdaf0,GH_PLACE_UNSUPPORTED);int index;
+   if(gh_hitarea_add_sphere_001fdaf0(&s->hitarea,b->shapes,p+0x80,offset,0x3f000000u,&index,&pc))return fail(s,pc?pc:0x1fdaf0,GH_PLACE_UNSUPPORTED);}
+  const uint16_t hp=9999;memcpy(p+0x548,&hp,2);memcpy(p+0x54a,&hp,2);memcpy(p+0x770,offset,12);s->stage=5;
+ }
+ if(s->stage==5){
+  /* 1A4FE0 retains both authored limits and writes selected part0 pitch. */
+  put(p,0x794,0x3f860a92u);put(p,0x798,0xbf860a92u);
+  if(s->model.part_count){const gh_actor_part *part;if(gh_actor_model_part_at(&s->model,0,&part))return fail(s,0x14bfe0,GH_PLACE_BOUNDS);
+   put(part->bytes,0x100,p[0x761]==1?0x3f860a92u:0xbf860a92u);put(part->bytes,0x104,0);put(part->bytes,0x108,0);}
+  put(p,0x5b8,w(p+0x5b8)|8u);p[0x762]=0;p[0x760]=0;
+  /* 1A4E88 is a no-op on original constructor761==0. */
+  if(p[0x761])return fail(s,0x1a4e88,GH_PLACE_UNSUPPORTED);
+  p[0x763]=1;s->stage=6;
+ }
+ s->frontier=0;*out=1;return GH_PLACE_OK;
 }
 
 /* Actual315F20 zeroes630 bytes before1ADB88; Init44 targets1ADBE8. */
