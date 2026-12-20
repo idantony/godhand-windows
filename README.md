@@ -9,6 +9,13 @@ recovers readable original behavior and replaces platform services, following
 the OpenGOAL approach. The standalone program loads the user's own game data;
 it does not ship a PS2 emulator or use a gameplay remake.
 
+**Both R103 reinforcements defeated. The twin fight is in progress.**
+Two Windows CPU runs from New Game on `83489db6` reached tick 49,928
+without a memory card or continues. The player had 31 HP, and the two
+bosses had 376 and 352 HP. This route uses the corrected stun tables.
+The runs verify gameplay logic. Graphics and audible output remain open.
+[Eight defeats and the twin handoff](docs/PROGRESS.md#r103-eight-twins)
+
 **Six enemies defeated in R102 and six more in R103 without a continue.**
 Two Windows CPU replays from New Game on `1ace940b` reached both
 reinforcements with 1 HP. This route uses the corrected stun tables.
@@ -618,6 +625,12 @@ substantial verified milestones.
 
 这是尚未完成的《神之手》PS2→Windows 原生源码移植。项目采用 OpenGOAL 式方法，恢复可读的
 原游戏行为，并替换平台服务。独立程序加载用户自己的游戏数据，不打包 PS2 模拟器，也不重做玩法。
+
+**R103 两名增援均已击败，正在验证双头目战。**
+在 `83489db6` 上，两次 Windows CPU 回放均从无记忆卡的新游戏开始，未续关，
+到达第 49,928 步时主角剩 31 点生命，两名头目分别剩 376 和 352 点。
+本轮使用修正后的眩晕判定表，验证范围为游戏逻辑。画面和实际声音仍待验收。
+[八名敌人的击倒记录和双头目战](docs/PROGRESS.md#r103-eight-twins)
 
 **从新游戏出发，未续关打倒 R102 的六名目标和 R103 的前六名敌人。**
 `1ace940b` 修正了眩晕判定表。两次 Windows CPU 回放都在玩家剩 1 点生命时

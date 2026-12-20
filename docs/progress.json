@@ -2,6 +2,155 @@
   "schema_version": 1,
   "current_milestone": {
     "date": "2026-12-20",
+    "native_receipt_created_utc": "2026-12-20T14:16:34.245533+00:00",
+    "full_verification_source": "83489db6c9276489d9e882d8ab6e4757255d0307",
+    "native_tests_passed": 446,
+    "native_steps_passed": 1335,
+    "optional_checks_unrequested": 0,
+    "optional_tests_passed": 20,
+    "distinct_native_tests_passed": 466,
+    "native_modules_prepared": 395,
+    "windows_targets_verified": 11,
+    "windows_main_built": true,
+    "windows_cpu_built": true,
+    "windows_device_qa_built": true,
+    "comparison_scope": "Two no-card Windows CPU runs from New Game with corrected stun tables. Eight R103 enemies retired. The twin fight remains open. Earlier R101 results belong to their recorded builds.",
+    "cpu_r102_r103": {
+      "source": "83489db6c9276489d9e882d8ab6e4757255d0307",
+      "runs": 2,
+      "continues": 0,
+      "player_hp_at_cap": 31,
+      "comparison_ticks": [
+        36470,
+        49928
+      ],
+      "matched_complete_snapshots_per_run": 13459,
+      "enemy_records_compared_per_run": 82690,
+      "raw_inputs_compared": 13458,
+      "accepted_inputs": 11541,
+      "neutral_without_sample": 1917,
+      "same_logical_sound_ready": true,
+      "same_device_queue_counts": false,
+      "live_audio_verified": false,
+      "graphics_verified": false,
+      "r102": {
+        "six_registered": 42127,
+        "door_bit29_and_area15": 42312,
+        "credits": [
+          {
+            "tick": 42152,
+            "before": 1300,
+            "after": 1800
+          },
+          {
+            "tick": 42414,
+            "before": 1800,
+            "after": 2000
+          }
+        ]
+      },
+      "r103": {
+        "entry": 43416,
+        "room_ready": 43446,
+        "observed_script_callbacks_per_boot": 21,
+        "defeats": [
+          {
+            "stamp": 2,
+            "zero_hp_tick": 44655,
+            "first_dead_poll_true": 44786,
+            "first_absent_tick": 44828
+          },
+          {
+            "stamp": 3,
+            "zero_hp_tick": 44655,
+            "first_dead_poll_true": 44774,
+            "first_absent_tick": 44816
+          },
+          {
+            "stamp": 6,
+            "zero_hp_tick": 45082,
+            "first_dead_poll_true": 45204,
+            "first_absent_tick": 45246
+          },
+          {
+            "stamp": 7,
+            "zero_hp_tick": 45082,
+            "first_dead_poll_true": 45214,
+            "first_absent_tick": 45256
+          },
+          {
+            "stamp": 5,
+            "zero_hp_tick": 45920,
+            "first_dead_poll_true": 46299,
+            "first_absent_tick": 46078
+          },
+          {
+            "stamp": 4,
+            "zero_hp_tick": 46202,
+            "first_dead_poll_true": 46299,
+            "first_absent_tick": 46458
+          },
+          {
+            "stamp": 9,
+            "zero_hp_tick": 47877,
+            "first_dead_poll_true": 48530,
+            "first_absent_tick": 48015
+          },
+          {
+            "stamp": 8,
+            "zero_hp_tick": 48472,
+            "first_dead_poll_true": 48530,
+            "first_absent_tick": 48631
+          }
+        ],
+        "six_registered": 46299,
+        "reinforcements_ready": 46416,
+        "eight_registered": 48530,
+        "boss_ready": 48589,
+        "credits": [
+          {
+            "tick": 46460,
+            "before": 2000,
+            "after": 2200
+          },
+          {
+            "tick": 47998,
+            "before": 2200,
+            "after": 2700
+          },
+          {
+            "tick": 49070,
+            "before": 2700,
+            "after": 2900
+          }
+        ],
+        "healing": [
+          {
+            "tick": 46501,
+            "before": 1,
+            "after": 21
+          },
+          {
+            "tick": 48614,
+            "before": 1,
+            "after": 31
+          }
+        ],
+        "hp_at_cap_by_stamp": {
+          "0": 376,
+          "1": 352
+        },
+        "cap": 49928
+      }
+    },
+    "remaining": [
+      "Finish the twin fight and verify the exit with corrected stun behavior.",
+      "Recheck later R101 card progression with corrected stun logic.",
+      "Verify graphics, live audio, persistent save and load, and subsequent play."
+    ]
+  },
+  "milestone_1ace940b": {
+    "date": "2026-12-20",
     "native_receipt_created_utc": "2026-12-20T11:53:17.528597+00:00",
     "full_verification_source": "1ace940b2c21d46711de9a700a0afab066312828",
     "native_tests_passed": 446,

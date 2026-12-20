@@ -5,6 +5,54 @@ The chosen route is readable recovery with native platform adaptation.
 See `current_milestone` in [progress.json](progress.json) for the latest
 verified machine-readable state. Older sections retain their own build scope.
 
+<a id="r103-eight-twins"></a>
+## Eight defeats and the twin fight / 八名敌人退场，进入双头目战
+
+Two clean Windows CPU runs on `83489db6` started from New Game without a
+memory card. They reached R103 at tick 43,416 with 1 HP and no continues.
+Both stopped at the selected bound of 49,928 with 31 HP and 2,900 G.
+The bosses started at 621 HP each. Enemy 0 had 376 HP left and enemy 1
+had 352. This route has yet to finish the fight or verify the exit.
+
+在 `83489db6` 上，两次 Windows CPU 回放均从无记忆卡的新游戏开始，
+全程未续关。主角以 1 点生命在第 43,416 步进入 R103，到预定终点
+49,928 步时剩 31 点生命，持有 2,900 G。两名头目初始生命均为 621 点，
+此时 0 号剩 376 点，1 号剩 352 点。这条路线还需打完双头目战并验证出口。
+
+| Enemy / 敌人编号 | Zero HP / 生命归零 | First positive script check / 剧情首次确认 | First absent / 首次退场 |
+| --- | ---: | ---: | ---: |
+| 2 | 44,655 | 44,786 | 44,828 |
+| 3 | 44,655 | 44,774 | 44,816 |
+| 6 | 45,082 | 45,204 | 45,246 |
+| 7 | 45,082 | 45,214 | 45,256 |
+| 5 | 45,920 | 46,299 | 46,078 |
+| 4 | 46,202 | 46,299 | 46,458 |
+| 9 | 47,877 | 48,530 | 48,015 |
+| 8 | 48,472 | 48,530 | 48,631 |
+
+The script marked the reinforcements ready at 46,416 and the bosses
+ready at 48,589. The last reinforcement stayed in the roster for another
+42 ticks. The two healing pickups raised HP from 1 to 21 at 46,501 and
+from 1 to 31 at 48,614.
+
+剧情在第 46,416 步确认增援就绪，第 48,589 步确认两名头目就绪。
+此时最后一名增援仍在角色列表中，42 步后才退场。主角两次拾取回血道具，
+在第 46,501 步从 1 点回到 21 点，又在第 48,614 步从 1 点回到 31 点。
+
+Each run matched the diagnostic replay from 36,470 through 49,928 across
+13,459 complete states, 82,690 enemy records and 13,458 input intervals.
+All 21 observed R103 script callbacks matched between boots. Device
+queue counts differed while the sound readiness values seen by the game
+agreed. The 446 standard and 20 optional tests passed. The Windows game
+and ten tools built from that revision. Graphics, audible playback,
+persistent saves and later play still need verification on this route.
+
+两次回放分别与诊断回放逐步比对，范围为第 36,470 至 49,928 步，每次覆盖
+13,459 个完整状态、82,690 条敌人记录和 13,458 个输入区间。两次从启动开始的
+回放中，R103 的 21 次剧情回调一致。音效队列数量有差异，游戏读取到的就绪
+结果一致。446 项常规测试和 20 项可选测试均通过。Windows 主程序和十项工具
+由同一版源码构建。这条路线仍需验证画面、实际播放的声音、持久化存读档及后续流程。
+
 <a id="r103-six-no-continue"></a>
 ## No continues through six defeats in each room / 未续关打倒 R102、R103 各六名敌人
 

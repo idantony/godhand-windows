@@ -1,5 +1,24 @@
 # God Hand — active native source-port checkpoint
 
+## R103 eight defeats and the active twin fight, 2026-12-20
+
+Frozen build 6380 (83489db6) has two clean no-card New Game CPU runs,
+6382 and 6388. Both match re6381 through local 14091, absolute 49928.
+Run repath_cpu_evidence.py 6382 6388 --last 14091 in room-controls.
+The comparison covers 13,459 complete snapshots and 82,690 enemy
+records per run. Logical readiness agrees. Device queue lengths differ.
+No graphics or live audio qualification follows from this check.
+
+Use ac6376 as the parent control plan for that cut. At 49928 the
+player has 31 HP and the twins have 376 and 352. The short run loses
+HP on the next update. Earlier milestones used other control suffixes.
+The script checks both reinforcements at frame clock 48530, marks
+boss_ready at 48589, and removes the last reinforcement at tick 48631.
+A live roster entry after a positive death check can be legitimate.
+The tool twin_trial.py can clip overlays for local tests. Retrieve
+full_planned_mods if present, check the original tape prefix, then
+verify joins through the unmodified full comparator before booting.
+
 ## R103 reinforcements and twin activation, 2026-12-20
 
 On e81f548c the private CPU build 6090 from frozen source6090 reached

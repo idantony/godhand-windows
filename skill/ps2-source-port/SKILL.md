@@ -1403,6 +1403,27 @@ the new action. Compare the published sample with the original interval
 mask at fractional speed. Test adjacent noncritical and critical ranges
 and a stale owner without changing health, pressure or random state.
 
+For repeated input trials, measure host time, comparison time and the
+first losing update separately. Limit a tactical trial to the decision
+window. Clip each overlay at the same absolute tick, preserving its
+original edge phase and the order of overlapping edits. Keep the full
+plan for later extensions. On at least one shortened run compare the
+raw tape byte for byte, then compare every retained state and actor
+against the longer run. A shorter log has its own digest. Test the new
+loader against the original comparator on the *same* file. An earlier
+cut cannot prove a later outcome. Re-run the chosen route from boot.
+
+For fast attacks, test the real fractional sample immediately after an
+inclusive interval end. Recompute the mask from the issued sequence.
+Verify separately the window used for cues, the motion delta and the
+next cursor. A speed change may skip a cue even when both adjacent
+frames are sampled. During a hit that replaces the action, check how
+the original motion was opened before requiring a release. Test a
+real open with each release mode and a reversed flag. Where a cue is
+shared by ordinary and critical hits, replay both paths before and
+after the change. Check live device queue counts independently from
+the readiness value the game reads.
+
 Collect a timeline in a single pass before choosing a fork. For the God
 Hand trace, run `python -B tools/wave-timeline.py LOG --room 0x101
 --first 66785 --last 68133 --actions` on run 4681. Track the handle and
