@@ -45,6 +45,8 @@ gh_effect_status gh_game_effects_release_278_00305778(gh_game_effects *,unsigned
 gh_effect_status gh_game_effects_release_em06_00305778(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_21a_00305758(gh_game_effects *,gh_effect_view);
 gh_effect_status gh_game_effects_register_2ad_00305758(gh_game_effects *,gh_effect_view);
+gh_effect_status gh_game_effects_register_177_00305758(gh_game_effects *,gh_effect_view);
+gh_effect_status gh_game_effects_release_177_00305778(gh_game_effects *,gh_effect_view);
 /* Host shutdown only, after native effects have relinquished actor borrows. */
 /* Live caller must validate the D7 bundle has no outstanding consumers. */
 gh_effect_status gh_game_effects_release_20c_00305778(gh_game_effects *,gh_effect_view);

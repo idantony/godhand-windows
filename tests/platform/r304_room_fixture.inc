@@ -3,7 +3,7 @@ static uint8_t *load(gh_disc*d,const char*p,size_t*n){return r206_load(d,p,n);}
 static uint64_t r304_source_hash(const uint8_t*p,size_t n){uint64_t h=UINT64_C(14695981039346656037);for(size_t i=0;i<n;i++)h=(h^p[i])*UINT64_C(1099511628211);return h;}
 typedef struct{gh_game_services*s;int returned;gh_room_module_status result;}r304_loader;
 static void r304_load_task(void*p,int32_t arg){r304_loader*c=p;C(!arg);c->result=gh_room_module_load_002be708(&c->s->module,0x304);c->returned=1;}
-static void check_r304_room(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
+static void check_r304_room(gh_disc *disc,const uint8_t *elf,size_t elf_bytes,unsigned branch)
 {
  const uint16_t target=0x304;const int completed=0;gh_game_cockpit *cockpit=NULL;
  gh_game_services *s=calloc(1,sizeof(*s));C(s);
@@ -141,13 +141,38 @@ static void check_r304_room(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
  gh_game_title_player *same=NULL;C(ordinary&&!gh_enemy_manager_get_00290868(init,(uint8_t)u32(ordinary->view.bytes+0x640),&same)&&same==ordinary);const uint8_t old614=ordinary->view.bytes[0x614];ordinary->view.bytes[0x614]=1;
  C(!room_live_enemy_count(s,&expected)&&expected==7);ordinary->view.bytes[0x614]=old614;
  const gh_scene_scenario_view scene={s->scenario_scalar,sizeof(s->scenario_scalar),&s->scenario};C(!gh_scenario_quit_002c32c0(scene,s->scenario_threads,&pc)&&!r206_running(s));
- /* Each real monitor branch keeps exact priority/flag prefix and stops at its original unrecovered task body. */
- for(unsigned branch=0;branch<3;branch++){
+ /* Every encounter starts with a fresh EMS, OMS, scenario and room save. */
+ {
   for(unsigned i=0;i<3;i++){gh_at_native_unit area;C(!gh_scene_at_find_id_002c3118(&s->scene_at,(unsigned[]){8,9,5}[i],&area));w32(area.bytes+0x50,i>=branch?0x80000000u:0);}
   w32((uint8_t*)&work+0x5ec,0);s->r304_task_frontier=0;
-  C(!gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r304_watch,s,0,&slot,&pc));r206_visits(s,3);
-  C((s->r304_task_frontier==(uint32_t[]){0x698,0x7a8,0x8a8}[branch]&&u32((uint8_t*)&work+0x5ec)==(uint32_t[]){0x80000000u,0x40000000u,0x20000000u}[branch]&&!r206_running(s)));
-  uint32_t frontier;C(gh_game_services_task_status(s,&frontier)==GH_SCENE_STEP_UNSUPPORTED&&frontier==s->r304_task_frontier&&!strcmp(gh_game_services_frontier_module(s),"r304.rel"));
+  C(!gh_scenario_exec_002c3890(scene,s->scenario_threads,-1,room_r304_watch,s,0,&slot,&pc));
+  r206_visits(s,10);
+  if(s->r304_task_frontier)fprintf(stderr,"R304 branch%u pc%X live%u serial%u\n",branch,s->r304_task_frontier,r206_running(s),serial);
+  C((!s->r304_task_frontier&&u32((uint8_t*)&work+0x5ec)==(uint32_t[]){0x80000000u,0x40000000u,0x20000000u}[branch]));
+  for(unsigned i=0;i<3;i++){
+   gh_at_native_unit area;
+   C(!gh_scene_at_find_id_002c3118(&s->scene_at,(unsigned[]){8,9,5}[i],&area)&&area.bytes&&!(area.bytes[0x34]&1));
+  }
+  for(unsigned i=15;i<19;i++){
+   gh_om_object *door=s->om_factory.objects+i;
+   C(door->source.type==0x354&&(u32(door->view.bytes+0x620)&3u)==(branch==2?3u:2u));
+  }
+  for(unsigned i=0;i<2;i++){
+   gh_game_title_player *actor=NULL;float center[4];
+   C(!gh_enemy_manager_get_00290868(init,i?15:9,&actor)&&actor&&!room_r304_center(s,6+i,center));
+   C(!memcmp(center,branch==1&&!i?actor->view.alias_f0:actor->view.bytes+0x1590,12));
+   if(branch==1&&i)C(u32(actor->view.bytes+0x15b0)&8u);
+  }
+  if(branch<2){
+   C(r206_running(s)==3&&mount->initialization&&mount->initialization->stage==4);
+   C(u32(mount->view.alias_f0)==0x419d999a&&u32(mount->view.alias_f0+4)==0x41200000&&
+      u32(mount->view.alias_f0+8)==0xc2c80000&&u32(mount->view.bytes+0x104)==0x4096cbe4);
+   C(serial==37&&!memcmp(&random,&init->random,sizeof(random)));
+   C(!gh_scenario_quit_002c32c0(scene,s->scenario_threads,&pc)&&!r206_running(s));
+  }else{
+   C(!mount->initialization&&!r206_running(s)&&u32((uint8_t*)s->r304_work.pointer+4)==10);
+   for(unsigned i=21;i<=22;i++){gh_game_title_player *actor=NULL;C(!gh_enemy_manager_get_00290868(init,i,&actor)&&actor);}
+  }
  }
  C(!gh_task_threads_destroy(s->scenario_threads));s->scenario_threads=NULL;
  C(!gh_heap_release(heap,s->r304_work));s->r304_work=(gh_r207_allocation){0};
@@ -160,5 +185,5 @@ static void check_r304_room(gh_disc *disc,const uint8_t *elf,size_t elf_bytes)
  C(rh==r304_source_hash(rd,rn)&&eh==r304_source_hash(em,en)&&ah==r304_source_hash(scenery,an));
  C(!gh_game_cockpit_destroy(cockpit)&&!gh_id_runtime_destroy(runtime));free(id);free(language_data);
  for(unsigned i=0;i<omcount;i++)free(omdata[i]);free(mount_data);free(init);free(effects);free(esp);free(emit);free(rd);free(em);free(heavy);free(scenery);free(aux);free(core);free(s);
- puts("PASS R304 true24row EMS/26row OMS, moduleInit/Move,353 constructor-only retry,roof-bounds retry,2tasks/noMT/AT waits/three strict unresolved branches/cleanup/sourceimmutable");
+ puts("PASS R304 true24row EMS/26row OMS, moduleInit/Move,353 constructor-only retry,roof-bounds retry,AT priority/encounter/doors/escape/cleanup/sourceimmutable");
 }

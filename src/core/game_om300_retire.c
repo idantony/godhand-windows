@@ -20,6 +20,7 @@
 #include "game_om35ef.h"
 #include "game_om3b5.h"
 #include "game_om359.h"
+#include "game_om31f.h"
 #include "game_om371.h"
 #include "game_hitarea_internal.h"
 #include <string.h>
@@ -98,6 +99,7 @@ static uint32_t class_vtable(const gh_om_object *actor)
  if(om_kind(actor)==0x330)return 0x425b90;
  if(om_kind(actor)==0x351)return 0x427400;
  if(om_kind(actor)==0x31a)return 0x4246a8;
+ if(om_kind(actor)==0x31f)return 0x424b68;
  if(om_kind(actor)==0x331||om_kind(actor)==0x332)return 0x425c78;
  if(om_kind(actor)==0x333)return 0x425d48;
  if(om_kind(actor)==0x338)return 0x426180;
@@ -179,6 +181,7 @@ static gh_om_object *registered_om(gh_om_factory *factory,uint32_t handle)
     !gh_game_objects_validate_source(actor->resource_manager,&actor->resource.source,
       actor->resource.bytes,actor->resource.file_extent)?actor:NULL;
  }
+ if(om_kind(actor)==0x31f)return gh_om31f_registered_owner(&actor->initialization->model,NULL)==actor?actor:NULL;
  if(om_kind(actor)==0x34f)return !actor->runtime_created&&actor->view.size==0x7a0&&actor->initialization->stage==6?actor:NULL;
  if(om_kind(actor)==0x35a){
   const gh_om35a_state *door=(const gh_om35a_state*)actor->initialization;
@@ -320,6 +323,7 @@ uint32_t gh_om_retire_entry(uint32_t kind)
  case 0x330:return 0x19c3a8;
  case 0x351:return 0x1a6038;
  case 0x31a:return 0x193278;
+ case 0x31f:return 0x193fd8;
  case 0x331:case 0x332:return 0x19c610;
  case 0x333:return 0x19d3c8;
  case 0x338:return 0x19df58;
@@ -445,6 +449,7 @@ static gh_room_pool_status retire_prefix(gh_om300_retirement *state,
   return GH_POOL_ARGUMENT;
  gh_om_object *object=registered_om(bindings->factory,handle);
  if(!object)return GH_POOL_ARGUMENT;
+ if(om_kind(object)==0x31f)return fail(&state->frontier,0x193fd8);
  if(om_kind(object)==0x359){const gh_om359_state*arm=(const gh_om359_state*)object->initialization;
   if(arm->effects&&arm->effects!=bindings->effects.effects)return GH_POOL_ARGUMENT;}
 
@@ -804,6 +809,7 @@ gh_room_pool_status gh_om_retire_0030f8b0(gh_om300_full_retirement *state,
  gh_room_pools *pools=factory->bindings.pools;
  if(!state->stage){
   gh_om_object *object=registered_om(factory,handle);
+  if(object&&om_kind(object)==0x31f)return fail(&state->frontier,0x193fd8);
   const gh_room_vector *primary,*dynamic;
   if(!object||word(object->view.bytes+0x214)!=class_vtable(object)||
      (word(object->view.bytes+0x250)&0xa0000000u)!=0xa0000000u||

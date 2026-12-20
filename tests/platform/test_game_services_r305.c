@@ -12,6 +12,10 @@ static unsigned r305_running(gh_game_services*s){unsigned n=0;for(unsigned i=0;i
 typedef struct{gh_game_services*s;gh_om300_retire_bindings bindings;gh_om300_full_retirement*death;} r305_trans_case;
 static gh_object_step_status r305_trans_resolve(void*p,uint32_t handle,gh_title_player_view*out,uint32_t*pc){r305_trans_case*c=p;*pc=0;return gh_om_factory_object_view(c->bindings.factory,handle,out)?GH_OBJSTEP_CALLEE:GH_OBJSTEP_OK;}
 static gh_object_step_status r305_trans_destroy(void*p,const gh_object_trans_request*q,const gh_boot_work*w,uint32_t*pc){r305_trans_case*c=p;(void)w;C(q->kind==GH_OBJECT_TRANS_DESTROY&&q->argument==3&&!q->this_delta&&registered_machine_destroy_descriptor(c->s,q));gh_room_pool_status e=gh_om_destroy_detached_mode3(c->death,&c->bindings,q->handle,&q->actor,q->original_entry);*pc=c->death->frontier;return e?GH_OBJSTEP_CALLEE:GH_OBJSTEP_OK;}
+static uint16_t r305_next_seed(uint16_t seed){
+ const uint16_t n=(uint16_t)(seed*5u);
+ return (uint16_t)((n<<8)|(n>>8));
+}
 static void check_r305(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  gh_game_services*s=calloc(1,sizeof(*s));C(s);size_t rn,fn;uint8_t*raw=r305_load(disc,"st3/r305.dat",&rn),*file=r305_load(disc,"om/om71.dat",&fn);gh_bundle room;C(!gh_bundle_open(raw,rn,&room));
  gh_game_prepare prepare={0};uint8_t state=0;C(!gh_game_prepare_002a5d40(&prepare,(gh_core_save_view){0},0x305,&state)&&!gh_room_state_select_002bebc8(&prepare,0x305,0,&s->room_state));
@@ -34,11 +38,21 @@ static void check_r305(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  for(unsigned n=0;!load.returned&&n<8;++n){r305_visits(s,1);C(!gh_dvd_pump(&dvd));}C(load.returned&&!load.result&&s->module.bound&&s->module.room==0x305);
  C(!r305_running(s)&&!gh_scene_at_initialize_units_002c0f90(&s->scene_at,&room,heap,0x305,1));
  unsigned present=0;for(unsigned id=2;id<29;id++){gh_at_native_unit u;C(!gh_scene_at_find_id_002c3118(&s->scene_at,id,&u));present+=u.bytes!=NULL;}C(present==27);
+ gh_frame_random rnd={.auxiliary_word=0x3124,.policy=GH_FRAME_CHOP_REFERENCE};
+ s->b.frame_random=&rnd;
  const size_t before=gh_heap_used(heap);const gh_game_mt initial=init->random;work.room=0x304;C(room_r305_init(s,&pc)==GH_SCENE_ARGUMENT&&!s->r305_work.pointer&&gh_heap_used(heap)==before);work.room=0x305;
  gh_scene_status first=room_r305_init(s,&pc);C(first==GH_SCENE_CALLEE&&pc==0x1346f8&&s->r305_init_stage==1&&s->om_factory.count==1&&serial==1);
+ C(rnd.auxiliary_word==0xc988);
  const gh_game_mt stopped=init->random;size_t paused_heap=gh_heap_used(heap);C(room_r305_init(s,&pc)==GH_SCENE_CALLEE&&pc==0x1346f8&&!memcmp(&stopped,&init->random,sizeof(stopped))&&gh_heap_used(heap)==paused_heap&&serial==1);
  initializer.solids=&solids;C(!room_r305_init(s,&pc)&&!pc&&s->r305_init_stage==30&&s->om_factory.count==27&&serial==27&&solids.unit_count==27);
- gh_game_mt expected=initial;uint32_t random;for(unsigned i=0;i<54;i++)C(!gh_game_mt_next_0030f348(&expected,&random));C(!memcmp(&expected,&init->random,sizeof(expected)));
+ gh_game_mt expected=initial;uint8_t random;
+ uint16_t seed=0x3124;
+ for(unsigned i=0;i<27;i++){
+  seed=r305_next_seed(seed);const float scale=1.0f-(float)((seed&255u)%20u)*0.01f;
+  seed=r305_next_seed(seed);
+  C(s->r305_dogs[i].color==(seed&255u)%5u&&s->r305_dogs[i].scale==scale);
+ }
+ C(rnd.auxiliary_word==seed&&!memcmp(&expected,&init->random,sizeof(expected)));
  const size_t after=gh_heap_used(heap);C(!room_r305_init(s,&pc)&&gh_heap_used(heap)==after&&serial==27&&r305_running(s)==1);
  for(unsigned i=0;i<27;i++){gh_om_object*o=s->r305_dogs[i].actor;gh_om371_state*dog=(gh_om371_state*)o->initialization;uint8_t*p=(uint8_t*)s->r305_work.pointer+i*0x90;
   C(o&&gh_om371_registered_owner(&dog->common.model,NULL)==o&&u32(p)==o->handle&&o->view.size==0x610&&u32(o->view.bytes+0x600)==0x70&&dog->solid&&dog->sphere&&dog->solid->type==6&&dog->solid->bound_radius_bits==0x3dcccccd&&dog->sphere->radius_bits==0x3ecccccd&&!dog->common.hitarea_created&&!memcmp(p+0x70,s->r305_dogs[i].position,12));
@@ -59,11 +73,24 @@ static void check_r305(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  C(!memcmp(&expected,&init->random,sizeof(expected)));
  s->b.motion_ik_globals=NULL;C(room_r305_move(s,&pc)==GH_SCENE_CALLEE&&pc==0x156d70&&s->r305_move_index==0&&!memcmp(&expected,&init->random,sizeof(expected)));s->b.motion_ik_globals=&ik;
  const int rounding=fegetround();C(!fesetround(FE_DOWNWARD));gh_scene_status move=room_r305_move(s,&pc);if(move)fprintf(stderr,"RELMove status%d pc%x index%u\n",move,pc,s->r305_move_index);C(!move&&!pc&&fegetround()==FE_DOWNWARD&&!fesetround(rounding));
- for(unsigned i=0;i<27;i++){C(!gh_game_mt_next_0030f348(&expected,&random));uint8_t*p=(uint8_t*)s->r305_work.pointer+i*0x90;gh_om371_state*dog=(gh_om371_state*)s->r305_dogs[i].actor->initialization;
+ for(unsigned i=0;i<27;i++){seed=r305_next_seed(seed);random=(uint8_t)seed;uint8_t*p=(uint8_t*)s->r305_work.pointer+i*0x90;gh_om371_state*dog=(gh_om371_state*)s->r305_dogs[i].actor->initialization;
   C(u32(p+8)==1&&u32(p+0xc)==(random%3u+1u)*20u&&s->r305_dogs[i].wait.complete&&dog->motion.motion.offset==u32(file+0x10)&&!dog->motion.sequence_valid&&dog->motion.blend_frames==5);}
- C(!memcmp(&expected,&init->random,sizeof(expected))&&!room_r305_move(s,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ C(rnd.auxiliary_word==seed&&!memcmp(&expected,&init->random,sizeof(expected))&&!room_r305_move(s,&pc)&&!memcmp(&expected,&init->random,sizeof(expected)));
+ C(rnd.auxiliary_word==seed);
  for(unsigned tick=0;tick<2;tick++)for(unsigned i=0;i<27;i++){gh_om_object*o=s->r305_dogs[i].actor;const gh_object_move_request q={.handle=o->handle,.actor=o->view,.original_entry=0x1b1c78};C(!gh_om_frame_next_call(frames+i));gh_object_step_status e=gh_om_frame_move(frames+i,&s->om_factory,&q,&work,GH_STATIC_BINARY32_REFERENCE,&pc);if(e)fprintf(stderr,"laterCore tick%u i%u e%d pc%x\n",tick,i,e,pc);C(!e&&frames[i].complete);}
  C(!memcmp(&expected,&init->random,sizeof(expected)));
+ /* 12F8 threshold equality and repeated calls cannot consume an extra draw. */
+ for(unsigned i=0;i<36;i++){
+  uint8_t scratch[0x90]={0};float distance=(float[]){2.99f,3,7.99f,8}[i%4];
+  memcpy(scratch+0x60,&distance,4);w32(scratch+0x14,0x41);w32(scratch+8,2);
+  uint32_t draw=0;
+  if(distance<8)C(!gh_game_mt_next_0030f348(&expected,&draw));
+  else{seed=r305_next_seed(seed);draw=seed&255u;}
+  C(!room_r305_choose(s,scratch,&pc)&&!room_r305_choose(s,scratch,&pc));
+  C(u32(scratch+0x14)==0x40&&!u32(scratch+8)&&u32(scratch+4)==
+    (distance<3?((draw&1)?0:3):distance<8?((draw%3)?2:0):((draw%3)?3:5)));
+  C(!memcmp(&expected,&init->random,sizeof(expected))&&rnd.auxiliary_word==seed);
+ }
  /* Strict actual actor/resource owner and authoredAT dispatch negatives. */
  for(unsigned bad=0;bad<6;bad++){
   const uint32_t rawvt=u32(dog0->view.bytes+0x214),kind=u32(dog0->view.bytes+0x2fc);const uint8_t acquired=dog0->acquired;const uint32_t resource_kind=dog0->resource.kind;const size_t extent=dog0->resource.file_extent;gh_actor_model*identity=owner->common.model.native_identity;
@@ -95,6 +122,6 @@ static void check_r305(gh_disc*disc,const uint8_t*elf,size_t elf_size){
  else e=gh_om_retire_0030f8b0(&death,&rb,o->handle);if(e)fprintf(stderr,"retire i%u e%d pc%x stage%u prefix%u\n",i,e,death.frontier,death.stage,death.prefix.stage);C(!e&&death.stage==5&&!o->registered);}
  C(gh_collision_solid_units_empty(&solids)&&!gh_om_factory_release_retired(&s->om_factory)&&!gh_collision_scroll_mutation_release(&s->r100.collision)&&!gh_scene_dynamic_release(&dynamic)&&!gh_scene_actors_reset_0012e800(&s->scene_tables));
  C(!gh_game_object_pool_release_001fdfa8(init,&pc)&&!gh_collision_pairs_release(&pairs));free(init);gh_game_objects_destroy(local);gh_game_objects_destroy(global);C(!gh_game_room_pools_release(&s->pools)&&!gh_heap_used(heap)&&!gh_heap_destroy(heap));free(file);free(raw);free(s);
- printf("PASS R305: real REL/27 OM371 Init+solid retries/54+27 MT/5TXE colors/nativeMoveAKG/waitIK retry/normalwait/monitor/mode3 heap0\n");
+ printf("PASS R305: real REL/27 OM371 Init+solid retries/54+27 Rnd/12F8 MT and Rnd/5TXE colors/nativeMoveAKG/waitIK retry/normalwait/monitor/mode3 heap0\n");
 }
 int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);check_r305(d,elf,(size_t)n);free(elf);gh_disc_close(d);return 0;}

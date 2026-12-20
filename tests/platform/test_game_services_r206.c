@@ -87,4 +87,4 @@ static void r206_component(gh_disc*disc,const uint8_t*elf,size_t elf_size,int re
  printf("PASS R206 %s: real module/7 OMS Init/retry/AT/wait tasks/target crossing/gate steps/native mode3 cleanup, noMT;850 missing-wrapper exact902-visit gap\n",restored?"restored":"fresh");
 }
 #include "r304_room_fixture.inc"
-int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);r206_component(d,elf,(size_t)n,0);r206_component(d,elf,(size_t)n,1);check_r304_room(d,elf,(size_t)n);free(elf);gh_disc_close(d);return 0;}
+int main(int argc,char**argv){C(argc==3);gh_disc*d;C(!gh_disc_open(argv[1],&d));FILE*f=fopen(argv[2],"rb");C(f&&!fseek(f,0,SEEK_END));long n=ftell(f);C(n>0&&!fseek(f,0,SEEK_SET));uint8_t*elf=malloc((size_t)n);C(elf&&fread(elf,1,(size_t)n,f)==(size_t)n);fclose(f);r206_component(d,elf,(size_t)n,0);r206_component(d,elf,(size_t)n,1);for(unsigned branch=0;branch<3;branch++)check_r304_room(d,elf,(size_t)n,branch);free(elf);gh_disc_close(d);return 0;}

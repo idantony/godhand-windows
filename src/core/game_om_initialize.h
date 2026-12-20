@@ -15,7 +15,9 @@ typedef struct gh_om_initializer_bindings {gh_boot_work *work;gh_heap *packet_he
  gh_scene_dynamic_owner *dynamic;const gh_om_door_shared *door_shared;
  const gh_title_player_view *player;gh_game_collision_solids *solids;
  const void *elf;size_t elf_bytes;gh_core_save_view save;
- const gh_room_state *room_state;} gh_om_initializer_bindings;
+ const gh_room_state *room_state;
+ const gh_effect_create_bindings *effects; /* borrowed real room effects for placed Init */
+} gh_om_initializer_bindings;
 typedef struct gh_om_init_state {gh_actor_model model;gh_bundle_entry geometry,texture;
  gh_hitarea_object hitarea;gh_om_door_geometry geometry_state;uint8_t *door_segments;gh_om_object *object;const gh_om_initializer_bindings *bindings;
  uint32_t stage,texture_mode,frontier;int model_return;uint8_t hitarea_created;
