@@ -443,7 +443,9 @@ gh_actor_motion_status gh_enemy_timers_with_weapon_00205ae4(gh_enemy_timers*s,
    if(items==0x10&&e->request.entry_number==0x11&&
       gh_enemy_entry_model_is_r200(&e->initialize.model.model))
     kind=0x368; /* Original205BA8/205BB8, same factory and real virtual Init. */
-   if(items==8&&gh_enemy201_is_r200_entry(&e->request,e->b.work->room))
+   if(items==0x20&&gh_enemy_entry_model_requests_weapon(&e->initialize.model.model,0x3b7))
+    kind=0x3b7; /* Original205BE0/205BF0, same cOmWeapon constructor/Init. */
+   if(items==8&&gh_enemy_entry_model_requests_weapon(&e->initialize.model.model,0x366))
     kind=0x366; /* 205C18 attaches the authored left-hand shield. */
    if(!kind||!shapes||!actors||!scroll){
     s->frontier=0x26aa30;return GH_ACTOR_MOTION_UNSUPPORTED;

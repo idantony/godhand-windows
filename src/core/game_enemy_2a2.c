@@ -29,6 +29,12 @@ int gh_enemy2a2_is_r200_entry(const gh_enemy_request *request)
          (request->entry_number==0x1a && request->dependency_flags==1));
 }
 
+int gh_enemy2a2_is_r204_entry(const gh_enemy_request *request,uint16_t room)
+{
+    return room==0x204&&request&&request->object_kind==0x2a2&&request->dependency_kind==0x2a2&&
+        request->entry_number==0x0d&&request->appearance==7&&!request->flags&&!request->dependency_flags;
+}
+
 int gh_enemy2a2_is_r102_entry(const gh_enemy_request *request)
 {
     return request && request->object_kind == 0x2a2 &&

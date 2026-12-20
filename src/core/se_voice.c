@@ -4807,6 +4807,19 @@ static void qa_pcm_prepare(gh_se_voice_engine *s,const struct voice *v,int16_t b
 #else
 #define PCM_UNSUPPORTED() unsupported(s,0x35fc)
 #endif
+/* R204 has no external AFD section. Identify its internal bank from the
+ * registered sections and the key sound's sample, before checking each
+ * requested program descriptor. */
+static int r204_internal_bank(const gh_audio_registry *registry)
+{
+ gh_sound_span programs,sys,samples,afd;
+ return !gh_audio_bank_views(registry,2,&programs,&sys,&samples,&afd)&&
+    programs.size==5184&&sys.size==256&&samples.size==137488&&!afd.size&&
+    w(programs.data)==101&&w(programs.data+4)==32&&
+    w(sys.data+32)==0x11330&&w(sys.data+36)==16000&&
+    w(sys.data+40)==0x5fc080ffu&&!w(sys.data+44);
+}
+
 static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,int16_t program,const uint8_t*p,struct voice*candidate,uint16_t selected_pitch){
 #ifdef GH_NATIVE_STARTUP_QA
  if(candidate->r100_direct5_origin||r100_stamp10_direct5_actor(candidate))
@@ -5101,7 +5114,11 @@ static gh_voice_status prepare_pcm_with_pitch(gh_se_voice_engine*s,int16_t bank,
   const int lava=ts_loop&&bank==2&&(program==0x18||program==0x19);
   const unsigned rate=fuse_loop?20000u:lava&&program==0x18?18000u:16000u;
   const size_t extent=lava?(program==0x18?14080u:17872u):ts_loop?13440u:emad_loop?12736u:fuse_loop?8544u:13040u;
-  const uint32_t offset=lava?(program==0x18?0x8cf0u:0xc3f0u):ts_loop?0xdf40u:emad_loop?0:fuse_loop?0x2f0c0u:0x2b80u;
+  /* Both Stage 2 loops use identical ADPCM blocks, shifted by the
+   * R204 internal sample table. The loop endpoints remain unchanged. */
+  const uint32_t shift=lava&&r204_internal_bank(s->registry)?0x970u:0;
+  const uint32_t offset=lava?(program==0x18?0x8cf0u:0xc3f0u)+shift:
+    ts_loop?0xdf40u:emad_loop?0:fuse_loop?0x2f0c0u:0x2b80u;
   if(w(descriptor.data)!=offset||w(descriptor.data+4)!=rate||
      adsr1!=0x80ff||adsr2!=(emad_loop?0x5fcb:0x5fc0)||w(descriptor.data+12)!=1||
      (emad_loop?tail.size!=extent:tail.size<extent))return PCM_UNSUPPORTED();
@@ -5929,8 +5946,9 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
  const int empty_load=bank==0&&program==0x122;
  const int results_count=bank==0&&program==0x165;
  const int r101_side_door=bank==2&&program==3&&archive&&!strcmp(archive,"se/r101.afs");
- const int r200_jmp3_unlock=bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r200.afs");
- if((!title&&!sequence&&!empty_load&&!results_count&&!gate_loop&&!gate_close&&!r101_side_door&&!r200_jmp3_unlock&&(bank || (program!=0x2d && program!=0x15e && program!=0x15f && program!=0x160 && program!=0x161))) || arg3!=-1 || arg4!=-1 || flags || delay)return unsupported(s,0x2cb8a0);
+ const int r204_unlock=bank==2&&program==0x14&&!archive&&r204_internal_bank(s->registry);
+ const int stage2_unlock=r204_unlock||(bank==2&&program==0x14&&archive&&!strcmp(archive,"se/r200.afs"));
+ if((!title&&!sequence&&!empty_load&&!results_count&&!gate_loop&&!gate_close&&!r101_side_door&&!stage2_unlock&&(bank || (program!=0x2d && program!=0x15e && program!=0x15f && program!=0x160 && program!=0x161))) || arg3!=-1 || arg4!=-1 || flags || delay)return unsupported(s,0x2cb8a0);
  if(s->mix.system_flags&0x08000040)return unsupported(s,0x2ce588);
  if(gh_audio_get_program(s->registry,bank,program,0,p)!=GH_AUDIO_OK)return unsupported(s,0x374cb8);
  /* Exact audited subsets; +21 controls random variants, +22 duplicate age
@@ -5949,7 +5967,7 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
      descriptor.size!=16||w(descriptor.data)!=0x1e00||w(descriptor.data+4)!=14000||
      w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))
    return unsupported(s,0x35fc);
- }else if(r200_jmp3_unlock){
+ }else if(stage2_unlock){
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
   if(w(p)!=0x00140002u||w(p+4)!=0x02280002u||w(p+8)!=0x5au||
      w(p+12)!=0x00210000u||w(p+16)!=0x00780078u||w(p+20)!=0x005a0040u||
@@ -5957,7 +5975,8 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
      w(p+36)!=0x300u||w(p+40)!=0xffffu||w(p+44))return unsupported(s,0x2cdff0);
   gh_sound_span descriptor,tail;
   if(gh_audio_sample_at(s->registry,bank,2,&descriptor,&tail)!=GH_AUDIO_OK||
-     descriptor.size!=16||w(descriptor.data)!=0x109c0||w(descriptor.data+4)!=16000||
+     descriptor.size!=16||w(descriptor.data)!=(r204_unlock?0x11330u:0x109c0u)||
+     w(descriptor.data+4)!=16000||
      w(descriptor.data+8)!=0x5fc080ffu||w(descriptor.data+12))
    return unsupported(s,0x35fc);
  }else if(gate_loop){
@@ -6001,8 +6020,8 @@ gh_voice_status gh_se_voice_request_origin(gh_se_voice_engine *s,int16_t bank,in
   if(p[6]!=15||p[7]!=1||p[8]!=104||p[9]!=2||h(p+0xe)!=0x21||w(p+0x20)!=0x00030005||h(p+0x10)!=90)return unsupported(s,0x2cdff0);
   if(!s->origin_scene_bound||s->origin_seh||s->origin_seh_size)return unsupported(s,0x2cae10);
  }else if(p[6]||p[7]!=4||p[8]!=120||p[9]||h(p+0xe)!=0x23||w(p+0x20))return unsupported(s,0x2cdff0);
- if(!sequence&&!gate_close&&!r101_side_door&&!r200_jmp3_unlock&&(h(p+0x10)!=h(p+0x12)||h(p+0x14)!=64||h(p+0x16)!=90||(!empty_load&&!results_count&&w(p+0x18))||h(p+0x1c)||h(p+0x28)!=65535||h(p+0x2a)||w(p+0x2c)))return unsupported(s,0x2cdff0);
- if(!title&&!sequence&&!gate_loop&&!gate_close&&!r101_side_door&&!r200_jmp3_unlock&&(h(p+0x1e)!=255||w(p+0x24)))return unsupported(s,0x2cdff0);
+ if(!sequence&&!gate_close&&!r101_side_door&&!stage2_unlock&&(h(p+0x10)!=h(p+0x12)||h(p+0x14)!=64||h(p+0x16)!=90||(!empty_load&&!results_count&&w(p+0x18))||h(p+0x1c)||h(p+0x28)!=65535||h(p+0x2a)||w(p+0x2c)))return unsupported(s,0x2cdff0);
+ if(!title&&!sequence&&!gate_loop&&!gate_close&&!r101_side_door&&!stage2_unlock&&(h(p+0x1e)!=255||w(p+0x24)))return unsupported(s,0x2cdff0);
  if(bank==0&&program==0x15f&&(h(p+4)!=171||h(p+0x10)!=75))
   return unsupported(s,0x2cdff0);
  /* Actual2CBF78 compares bank AND program; duplicate-age suppression for
@@ -6037,13 +6056,15 @@ static int ts_voice_program(const uint8_t *p)
   w(p+32)==4&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44);
 }
 
-static int r200_ts_voice_program(const gh_audio_registry *registry,int16_t program,const uint8_t *p)
+static int stage2_ts_voice_program(const gh_audio_registry *registry,int16_t program,const uint8_t *p)
 {
  const char *archive=NULL;
- if((program!=0x18&&program!=0x19)||gh_audio_external_path(registry,2,&archive)||
-    strcmp(archive,"se/r200.afs"))return 0;
+ if(program!=0x18&&program!=0x19)return 0;
+ const int r204=r204_internal_bank(registry);
+ if(!r204&&(gh_audio_external_path(registry,2,&archive)||strcmp(archive,"se/r200.afs")))return 0;
  const int large=program==0x19;
- return w(p+4)==(large?0x04140004u:0x08160003u)&&w(p+8)==(large?0x7au:0x27cu)&&
+ return w(p+4)==((large?0x04140004u:0x08160003u)+(r204?2u:0u))&&
+  w(p+8)==(large?(r204?0x78u:0x7au):0x27cu)&&
   w(p+12)==0x00200000u&&w(p+16)==(large?0x00280028u:0x005a005au)&&
   w(p+20)==0x005a0040u&&!w(p+24)&&w(p+28)==(large?0:0x00040000u)&&
   w(p+32)==0x00060004u&&w(p+36)==0x300u&&w(p+40)==0xffffu&&!w(p+44);
@@ -6087,7 +6108,7 @@ static gh_voice_status request_positioned_002cb968(gh_se_voice_engine *s,int16_t
     w(descriptor.data+4)!=(bank?16000u:18000u)||w(descriptor.data+8)!=0x5fc080ffu||
     w(descriptor.data+12))return unsupported(s,0x35fc);
  }else if(bank!=2||(!(program==0x22&&ts_voice_program(candidate.descriptor))&&
-    !r200_ts_voice_program(s->registry,program,candidate.descriptor)))return unsupported(s,0x2cdff0);
+    !stage2_ts_voice_program(s->registry,program,candidate.descriptor)))return unsupported(s,0x2cdff0);
  for(unsigned axis=0;axis<4;++axis)if(!isfinite(position[axis]))return unsupported(s,0x2cde28);
  memcpy(candidate.info.source_position,position,16);
  candidate.info.source_position[1]+=1.3f;
@@ -7716,9 +7737,9 @@ static int save_map_live_mono_gain_cue(const struct voice *v)
          v->flags18==5&&v->flags1c==5&&w(actor+0x5a8)==0x3f800000u&&
          w(v->descriptor+0x10)==0x00280028u;
  }
- /* Floor 4 selects CORE52/53 in both the R102 ramp and R200 exit.
+ /* Floor 4 selects CORE52/53 on the R102 ramp and both Stage 2 exits.
   * Share the PL00 identity, sample and fade path across those rooms. */
- const int ramp=(room==0x102||room==0x200)&&v->requested_program==0x52;
+ const int ramp=(room==0x102||room==0x200||room==0x204)&&v->requested_program==0x52;
  /* CORE channel 0B includes the directly submitted 1D and 29 cues.
   * It uses one fixed PCM row, no alternate selection or attached part. */
  const int direct=room==0x200&&!v->info.pending&&v->source_owner&&

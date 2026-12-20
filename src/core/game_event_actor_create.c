@@ -105,8 +105,17 @@ int gh_event_actor_ev04_source_kind(uint16_t kind)
         (kind >= 0x660 && kind <= 0x662);
 }
 
+/* EV2C's two original non-enemy rows take the same REL1A30 default
+ * prop category/layer-hide tail as EV1B's props. */
+int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t code)
+{ return event==0x2c&&!code&&((row==4&&source==0x358)||(row==5&&source==0x3b7)); }
+
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code)
 {
+    if(event==0x2c&&row<4){
+        static const uint16_t kinds[]={0x200,0x202,0x20a,0x2a2};
+        return source==kinds[row]&&!code;
+    }
     if (event == 0x1a && row >= 3 && row <= 9) {
         static const uint16_t kinds[] = {0x200,0x200,0x203,0x203,0x20a,0x214,0x215};
         return source == kinds[row - 3] && code == (row == 4 || row == 6);
@@ -164,7 +173,8 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
     const int ev05_ev06_actor=!info[4]&&gh_event_actor_ev05_ev06_source_kind(b->components->event_no,index,source);
     const int ev07_actor=gh_event_actor_ev07_shared_source_kind(b->components->event_no,index,source,info[4]);
     const int ev08_actor=gh_event_actor_ev08_el5b(b->components->event_no,index,source,info[4]);
-    if (!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop &&
+    const int ev2c_prop=gh_event_actor_ev2c_prop(b->components->event_no,index,source,info[4]);
+    if (!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop &&
         (source < 0x600 || source > 0x602) && (source < 0x60a || source > 0x60c) &&
         (source < 0x605 || source > 0x607) && source != 0x630 && source != 0x631 && source != 0x634 && source != 0x639 &&
         source != 0x641 && source != 0x642 && source != 0x646 && source != 0x647 &&
@@ -208,6 +218,10 @@ static gh_game_event_status create_row(gh_event_actor_create *s, size_t index) {
             const uint32_t pack = word(slots->records + (size_t)i * 0x5c + 0x20);
             if (pack != 0xffff && !gh_enemy_model_occurrence_002ddea0(pack, source, &request.pack_index)) {
                 request.packed_resource = 1;
+                /* Original REL0EDC/0F48 uses selected pack s1 as the
+                 * CreateEventObj resource/class argument, not source s0. */
+                request.create_kind=request.resource_kind=(uint16_t)pack;
+                put(row+0x40,pack);
                 break;
             }
         }

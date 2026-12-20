@@ -1,5 +1,6 @@
 #include "game_event_actor_factory.h"
 #include "game_enemy_model.h"
+#include "game_enemy_row2.h"
 
 #include <string.h>
 
@@ -88,9 +89,11 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
         request->data->components->event_no == 4;
     const int ev1b_el40 = source == 0x640 && request->actor_index == 0 && request->data &&
         request->data->components && request->data->components->event_no == 0x1b;
+    unsigned occurrence=0;
     const int packed_enemy = request->packed_resource && request->info && request->data &&
         request->data->components && gh_event_actor_packed_enemy(request->data->components->event_no,
-            request->actor_index,source,request->info[4]);
+            request->actor_index,source,request->info[4]) &&
+        !gh_enemy_model_occurrence_002ddea0(kind,source,&occurrence)&&occurrence==request->pack_index;
     const int ev1b_prop = ((request->actor_index == 5 && source == 0x338) ||
         (request->actor_index == 6 && source == 0x3bc)) && request->data &&
         request->data->components && request->data->components->event_no == 0x1b;
@@ -104,13 +107,15 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
            (source==0x628&&request->actor_index==11))));
     const int ev08_actor=request->data&&request->data->components&&request->info&&
         gh_event_actor_ev08_el5b(request->data->components->event_no,request->actor_index,source,request->info[4]);
-    if ((!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop &&
+    const int ev2c_prop=request->info&&request->data&&request->data->components&&
+        gh_event_actor_ev2c_prop(request->data->components->event_no,request->actor_index,source,request->info[4]);
+    if ((!ev04_actor && !ev05_ev06_actor && !ev07_actor && !ev08_actor && !ev1b_el40 && !packed_enemy && !ev1b_prop && !ev2c_prop &&
         (source < 0x600 || source > 0x602) && (source < 0x60a || source > 0x60d) &&
         (source < 0x605 || source > 0x607) && source != 0x630 && source != 0x631 && source != 0x634 && source != 0x639 &&
         source != 0x641 && source != 0x642 && source != 0x646 && source != 0x647 &&
         (source < 0x650 || source > 0x652) && source != 0x659 && source != 0x667 && source != 0x367) ||
-        request->resource_kind != source ||
-        request->create_argument != 0xffff || (kind != source && !variant)) {
+        request->resource_kind != (packed_enemy?kind:source) ||
+        request->create_argument != 0xffff || (kind != source && !variant && !packed_enemy)) {
         return GH_EVENT_UNSUPPORTED;
     }
     if (s->stage && (s->kind != kind || s->actor_index != request->actor_index)) return GH_EVENT_ARGUMENT;
@@ -138,7 +143,7 @@ gh_game_event_status gh_event_actor_factory_run(void *opaque, const gh_event_act
         memcpy(p + 0x2fe, &kind, sizeof(kind));
         memcpy(p + 0x300, &kind, sizeof(kind));
         const uint32_t category = kind == 0x253 || packed_enemy ? 0x40000000 :
-            kind == 0x367 || ev1b_prop ? 0x20000000 : 0x800000;
+            kind == 0x367 || ev1b_prop || ev2c_prop ? 0x20000000 : 0x800000;
         put(p + 0x2d0, category);
         s->stage = 1;
     }

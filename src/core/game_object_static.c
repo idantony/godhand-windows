@@ -253,7 +253,8 @@ static gh_object_step_status plan_scroll_forward(const gh_game_object_step *s,
  const gh_scene_mesh_descriptor *d=&object->descriptor;
  const uint8_t *raw=d->script.bytes+d->mesh.descriptor_offset;
  uint32_t info=w(raw+0x34);
- const int yaw_only=work->room==0x200&&(info==0x42104100u||info==0x42004200u);
+ const int yaw_only=(work->room==0x200||work->room==0x204)&&
+    (info==0x42104100u||info==0x42004200u);
  if(!(w(p+0x350)&0x20000000u)||
     (!yaw_only&&(!(info&0x20u)||(info&0x06000000u))))
   return stop(frontier,0x319520,GH_OBJSTEP_UNSUPPORTED);

@@ -590,6 +590,29 @@ static void check_r200_jmp3_unlock(gh_audio_registry *registry,gh_disc *disc,
     printf("PASS actual R200 2:14 slot2 rate16000 submitted %zu mono frames PCM %016llx, other archive and bad selector rejected\n",
         voice->frames,(unsigned long long)voice->hash);
     gh_se_voice_destroy(voices);
+
+    /* R204 has an internal PCM bank with no AFD directory. */
+    const unsigned second=transport.count;
+    ses=read_asset(disc,"se/r204.ses",&ses_bytes);
+    const char *path=NULL;
+    CHECK(!gh_audio_commit_se_with_external_index(registry,2,ses,ses_bytes,disc,&token)&&
+          gh_audio_token_complete(registry,token));
+    free(ses);
+    CHECK(gh_audio_external_path(registry,2,&path)==GH_AUDIO_NOT_FOUND);
+    voices=new_engine(registry,disc,control,elf,elf_bytes);
+    CHECK(gh_se_voice_request_origin(voices,2,0x14,0,-1,0,0,&handle)==GH_VOICE_UNSUPPORTED);
+    CHECK(!handle&&gh_se_voice_frontier(voices)==0x2cb8a0&&transport.count==second);
+    handle=request(voices,0x14);
+    cue=voice_info(voices,handle);
+    CHECK(cue.pending&&cue.sample_slot==2&&cue.rate==16000&&cue.adsr1==0x80ff&&cue.adsr2==0x5fc0);
+    CHECK(!gh_sound_control_flush_se_002ca5d8(control,voices));
+    cue=voice_info(voices,handle);
+    CHECK(!cue.pending&&cue.native_voice&&transport.count==second+1);
+    voice=transport.voices+cue.native_voice-1;
+    CHECK(voice->channels==1&&voice->frames&&!voice->loop_frames&&voice->gain==voice->right_gain);
+    printf("PASS actual R204 2:14 slot2 rate16000 submitted %zu mono frames PCM %016llx, bad selector rejected\n",
+        voice->frames,(unsigned long long)voice->hash);
+    gh_se_voice_destroy(voices);
 }
 
 static gh_voice_status fixed_local_variant(void *context,uint32_t *word,uint32_t *frontier)

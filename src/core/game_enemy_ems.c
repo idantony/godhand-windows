@@ -545,7 +545,8 @@ static gh_scene_placement_status spawn(gh_enemy_ems *owner,uint32_t *frontier,in
                 ((index==5 && request.entry_number==6 && request.object_kind==0x2a2 &&
                   request.dependency_kind==0x2a2 && request.appearance==0) ||
                  (bindings->actor.entry.work->room==0x102 && gh_enemy2a2_is_r102_entry(&request)) ||
-                 (bindings->actor.entry.work->room==0x200 && gh_enemy2a2_is_r200_entry(&request)))) {
+                 (bindings->actor.entry.work->room==0x200 && gh_enemy2a2_is_r200_entry(&request)) ||
+                 gh_enemy2a2_is_r204_entry(&request,bindings->actor.entry.work->room))) {
                 if(!entry->enemy2a2)entry->enemy2a2=calloc(1,sizeof(*entry->enemy2a2));
                 if(!entry->enemy2a2)return GH_PLACE_MEMORY;
                 status=enter_2a2(entry,bindings,&request,frontier);
@@ -713,7 +714,8 @@ gh_scene_placement_status gh_enemy_ems_set_002952d0(gh_enemy_ems *owner,
         status=enter_202(entry,owner->bindings,request,frontier);
         if(!entry->enemy202)return GH_PLACE_MEMORY;
     }else if((heavy||(room==0x101&&gh_enemy2a2_is_r101_entry(request))||
-              (room==0x200&&gh_enemy2a2_is_r200_entry(request)))&&owner->bindings->names_2a2){
+              (room==0x200&&gh_enemy2a2_is_r200_entry(request))||
+              gh_enemy2a2_is_r204_entry(request,room))&&owner->bindings->names_2a2){
         if(!entry->enemy2a2)entry->enemy2a2=calloc(1,sizeof(*entry->enemy2a2));
         if(!entry->enemy2a2)return GH_PLACE_MEMORY;
         status=enter_2a2(entry,owner->bindings,request,frontier);
@@ -1577,6 +1579,20 @@ gh_actor_motion_status gh_enemy_ems_set_stamp_suspend_00295bc0(const gh_enemy_em
     return status;
 }
 
+gh_actor_motion_status gh_enemy_ems_set_stamp_radar_type_00295ee0(const gh_enemy_ems *owner,
+    const gh_game_init_state *manager,uint8_t stamp,int8_t type,uint32_t *frontier)
+{
+    if(!frontier||!manager)return GH_ACTOR_MOTION_ARGUMENT;
+    *frontier=0x295ee0;const ems_entry *entry;
+    gh_actor_motion_status status=find_stamp_entry(owner,manager,stamp,&entry,frontier);
+    if(status)return status;
+    if(entry){
+        if(!entry->actor->view.bytes||entry->actor->view.size<=0x531)return GH_ACTOR_MOTION_BOUNDS;
+        entry->actor->view.bytes[0x531]=(uint8_t)type;
+    }
+    *frontier=0;return GH_ACTOR_MOTION_OK;
+}
+
 gh_actor_motion_status gh_enemy_ems_set_stamp_alpha_00296230(const gh_enemy_ems *owner,
     const gh_game_init_state *manager,uint8_t stamp,int enabled,uint32_t *frontier)
 {
@@ -1892,10 +1908,15 @@ gh_actor_motion_status gh_enemy_ems_start_stamp_action_00295ce8(const gh_enemy_e
     if(status)return status;
     if(entry){
         const gh_title_player_view *view=&entry->actor->view;
-        if(!entry->enemy202||!suspend_view(view,0x4479c8,0x1978)){
-            *frontier=0x295ce8;return GH_ACTOR_MOTION_UNSUPPORTED;
+        if(entry->enemy2a2&&suspend_view(view,0x448ca0,GH_EM2A2_BYTES)&&
+           gh_enemy_entry_model_is_registered_heavy(entry->enemy2a2->entry.heavy_model)){
+            /* Original448CA0+D8/+DC is28FE48: JR RA / NOP. */
+        }else{
+            if(!entry->enemy202||!suspend_view(view,0x4479c8,0x1978)){
+                *frontier=0x295ce8;return GH_ACTOR_MOTION_UNSUPPORTED;
+            }
+            gh_enemy_start_action_00272570(view->bytes);
         }
-        gh_enemy_start_action_00272570(view->bytes);
     }
     *frontier=0;
     return GH_ACTOR_MOTION_OK;
@@ -2222,8 +2243,8 @@ gh_actor_motion_status gh_enemy_ems_remove_00290770(gh_enemy_ems *owner,gh_enemy
         const unsigned request_stamp=actor->request.entry_number;
         const int r200_key=kind==0x201&&!hp&&bytes[0x2f4]==2&&bytes[0x2f5]==2&&
             (request_stamp==0||request_stamp==11)&&gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
-        const int r200_release_all=call->r200_release_all&&kind==0x201&&
-            gh_enemy201_is_r200_entry(&actor->request,actor->b.work->room);
+        const int r200_release_all=call->r200_release_all&&kind==actor->request.object_kind&&
+            gh_enemy_stage2_is_cem00_entry(&actor->request,actor->b.work->room);
         const int street_devil=devil&&kind==0x220&&request_stamp==0xff&&
             actor->transform_owner==&owner->devil->factory&&
             gh_enemy_entry_r101_devil_matches(actor,bytes)&&gh_enemy_entry_has_registered_transform_resource(actor);

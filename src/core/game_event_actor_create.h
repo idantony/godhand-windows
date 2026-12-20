@@ -77,6 +77,7 @@ int gh_event_actor_ev08_el5b(int32_t event,size_t row,uint16_t source,uint8_t co
 int gh_event_actor_ev07_shared_source_kind(int32_t event,size_t row,uint16_t source,uint8_t code);
 int gh_event_actor_ev04_source_kind(uint16_t);
 int gh_event_actor_packed_enemy(int32_t event,size_t row,uint16_t source,uint8_t code);
+int gh_event_actor_ev2c_prop(int32_t event,size_t row,uint16_t source,uint8_t code);
 
 /* After the actual Env allocation, run REL+0AC0, +0BA8 and +0D20.
  * Success here means the original create task was registered. Its first

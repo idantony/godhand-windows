@@ -54,6 +54,8 @@ typedef struct gh_game_init_state {
  /* Original world-active byte saved by 1F9DD0 and restored by 1F9E00. */
  uint8_t world_active_005e85f8;
  gh_game_cheat_state cheat_00568240;
+ /* Typed original cEmManage+5AC/+5B0, registered by294898. */
+ const gh_title_player_view *enemy_rate_receivers[2];
 } gh_game_init_state;
 /* Host storage initialization, not the earlier complete PS2 boot. Existing
  * save data must separately be system-initialized or loaded by its owner. */

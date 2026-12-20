@@ -338,6 +338,14 @@ int gh_enemy_entry_model_is_em0c(const gh_actor_model *model)
     model->enemy_entry->request.dependency_kind==0x20c&&word(model->root.bytes,0x564)==0x20c;
 }
 
+int gh_enemy_entry_model_requests_weapon(const gh_actor_model *model,uint16_t kind)
+{
+ if(!gh_enemy_entry_model_has_registered_resource(model)||
+    !gh_enemy_stage2_is_cem00_entry(&model->enemy_entry->request,model->work->room))return 0;
+ const unsigned items=model->enemy_entry->request.flags&255u;
+ return (kind==0x366&&items==8)||(kind==0x3b7&&items==0x20);
+}
+
 typedef enum { ORDINARY_ENTRY, HEAVY_ENTRY, DEVIL_ENTRY, SCENERY_ENTRY } entry_profile;
 static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry_bindings*b,const gh_enemy_request*r,int32_t kind,uint32_t argument,int*ready,entry_profile profile){
  if(!s||!b||!ready||!b->init||!b->pools||!b->room_objects||!b->global_objects||!b->work||!b->room_heap||!b->packet_heap||!b->fog_rgb||!b->factory_serial||!b->scenario14||!b->save.bytes)return GH_ACTOR_MODEL_ARGUMENT;
@@ -346,7 +354,7 @@ static gh_actor_model_status prepare_entry(gh_enemy_entry*s,const gh_enemy_entry
   const int entry_r102=b->work->room==0x102&&gh_enemy2a2_is_r102_entry(r);
   const int entry_r101=b->work->room==0x101&&gh_enemy2a2_is_r101_entry(r);
   const int entry_r200=b->work->room==0x200&&gh_enemy2a2_is_r200_entry(r);
-  if(!entry_r101&&!entry_r102&&!entry_r200&&(r->object_kind!=0x2a2||r->appearance||r->flags||r->dependency_flags||
+  if(!entry_r101&&!entry_r102&&!entry_r200&&!gh_enemy2a2_is_r204_entry(r,b->work->room)&&(r->object_kind!=0x2a2||r->appearance||r->flags||r->dependency_flags||
      !((r->dependency_kind==0x2a2&&r->entry_number==6)||
        (r->dependency_kind==0x2a3&&r->entry_number==14))))return fail(s,0x2905d0);
  }else if(profile==SCENERY_ENTRY){

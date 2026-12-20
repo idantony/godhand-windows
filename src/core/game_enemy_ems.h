@@ -162,6 +162,10 @@ gh_actor_motion_status gh_enemy_ems_set_stamp_suspend_00295bc0(const gh_enemy_em
     const gh_game_init_state *,uint8_t stamp,int suspend,uint32_t *frontier);
 gh_actor_motion_status gh_enemy_ems_set_stamp_lock_off_00295c10(const gh_game_init_state *,
     uint8_t stamp,int enabled,uint32_t *frontier);
+/* Original cEmWrap295EE0 rechecks the stamp, then stores signed byte531. */
+gh_actor_motion_status gh_enemy_ems_set_stamp_radar_type_00295ee0(const gh_enemy_ems *,
+    const gh_game_init_state *,uint8_t stamp,int8_t type,uint32_t *frontier);
+
 gh_actor_motion_status gh_enemy_ems_set_stamp_alpha_00296230(const gh_enemy_ems *,
     const gh_game_init_state *,uint8_t stamp,int enabled,uint32_t *frontier);
 /* One cEmWrap SetPos on a registered weaponless EM02. The wrapper applies

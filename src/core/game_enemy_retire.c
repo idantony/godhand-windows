@@ -164,6 +164,15 @@ static int r104_203(const gh_enemy_ems_live *entry,uint32_t kind)
         gh_enemy203_is_r104_entry(&enemy->entry.request,enemy->entry.b.work->room);
 }
 
+static int stage2_cem00(const gh_enemy_ems_live *entry,uint32_t kind)
+{
+    const gh_enemy_actor *enemy=entry->enemy202;
+    const gh_title_player_view *view=&entry->actor->view;
+    return enemy&&kind==enemy->entry.request.object_kind&&view->size>=0x1978&&
+        view->original_vtable214==0x4479c8&&
+        gh_enemy_stage2_is_cem00_entry(&enemy->entry.request,enemy->entry.b.work->room);
+}
+
 static int r200_em201(const gh_enemy_ems_live *entry,uint32_t kind)
 {
     const gh_enemy_actor *enemy=entry->enemy202;
@@ -235,7 +244,7 @@ gh_actor_motion_status gh_enemy_death_mark_00312708(gh_enemy_death_mark *state,
     const unsigned kind=(unsigned)view->bytes[0x2fe]|(unsigned)view->bytes[0x2ff]<<8;
     const int em202=(kind==0x202&&vtable==0x4479c8&&entry.enemy202&&view->size>=0x1978)||
         devil_220(&entry,kind)||r103_204(&entry,kind)||r104_203(&entry,kind)||
-        r200_key_carrier(&entry,kind)||(state->r200_release_all&&r200_em201(&entry,kind));
+        r200_key_carrier(&entry,kind)||(state->r200_release_all&&stage2_cem00(&entry,kind));
     const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
     const int em2a2=(kind==0x2a2||ema3)&&vtable==0x448ca0&&entry.enemy2a2&&view->size>=0x15f0;
     const int em2ad=scenery_2ad(&entry,kind);
@@ -301,7 +310,7 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
     const int r103=r103_204(&entry,kind);
     const int r104=r104_203(&entry,kind);
     const int r200_key=r200_key_carrier(&entry,kind);
-    const int r200_live=r200_em201(&entry,kind);
+    const int r200_live=stage2_cem00(&entry,kind);
     const int standard=(kind==0x202&&entry.enemy202&&view->size>=0x1978&&view->original_vtable214==0x4479c8)||
         devil||r103||r104||r200_key||r200_live;
     const int ema3=kind==0x2a3&&gh_enemy_ems_ema3_retirement_owner(owner,handle);
@@ -337,9 +346,8 @@ gh_actor_motion_status gh_enemy_destroy_prefix_mode3(gh_enemy_destructor *state,
                 entry.model->work->room==0x101&&gh_enemy202_is_r101_em0f_defeat(view);
             /* 0200/0202/0203 lie below the switch; 020A/0227 jump to 2022A0.
              * R104's kind0203 also branches directly there at 202094. */
-            const int r200_em0c=kind==0x201&&dependency==0x20c&&entry.enemy202&&
-                entry.enemy202->entry.request.dependency_kind==dependency&&
-                gh_enemy201_is_r200_entry(&entry.enemy202->entry.request,entry.model->work->room);
+            const int r200_em0c=r200_live&&dependency==0x20c&&
+                entry.enemy202->entry.request.dependency_kind==dependency;
             if(r200_em0c){
                 gh_enemy_initialize *init=&entry.enemy202->entry.initialize;
                 /* Original 42C810 -> 2020C8 releases the embedded bank 64. */

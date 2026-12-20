@@ -44,6 +44,7 @@ gh_scene_placement_status gh_om_factory_initialize_runtime_ticket_001c0128(gh_om
 gh_scene_placement_status gh_om_factory_initialize_runtime_364(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_3eb(gh_om_factory *,gh_om_object *,int *original_return);
 gh_scene_placement_status gh_om_factory_initialize_runtime_376(gh_om_factory *,gh_om_object *);
+gh_scene_placement_status gh_om_factory_initialize_runtime_3bb(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_3bd(gh_om_factory *,gh_om_object *);
 gh_scene_placement_status gh_om_factory_initialize_runtime_3be(gh_om_factory *,gh_om_object *);
 /* Gold carried by the three R101 placements in the original item award table. */
